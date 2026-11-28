@@ -2109,8 +2109,8 @@ in its set (plan 2.2). It's in the model's entry:
   and rider are one figure, one skin, its root joint the horse's (`mount_hips`), which needed nothing here, as nothing
   looks for a joint of its own by name, only a shot's, as its manifest names it. The Dragoons' followed, since
   models-realistic-cc0 97fec702, who trot as the Cavalry do, with the same keys, and the Knights', since its b0d0b355,
-  who trot under their horses' caparisons, which drape as they fall, and the Crusaders' the same way, since its
-  feea69af.
+  who trot under their horses' caparisons, which drape as they fall, and the Crusaders', since its feea69af, who trot
+  and drape as the Knights do.
 - **Setting off and stopping** (#1410): short of its stride, as it gets going and as it stops, its figures play
   `move` over `idle`, as far as it's short (`Walker#stride`, its speed over its full pace unhurried; `ClipUnder`).
   So they ease from how they idled on the square they left into their walk, and from their walk into how they'll idle
