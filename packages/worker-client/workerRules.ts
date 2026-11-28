@@ -131,7 +131,7 @@ export type WorkerRules = {
    * The age `player` is in, which the map draws their cities in (D9): sent as the `era` AdditionalData of your own
    *  player, and on a rival's stand-in, read as it's sent. Under rules without it, a player goes with none.
    */
-  era?: (player: Player) => Era | null;
+  era?: (player: Player) => Era;
   /**
    * Whether having seen a city a player holds or founded counts as meeting them, for naming them (`hasMet`). Yes by
    *  default, as the client has always had it (Civ1); Civ2's rules say no, as the Apollo Program shows every city

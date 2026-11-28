@@ -14,7 +14,7 @@ import latestTier from '@civ-clone/civ1-enhanced/lib/latestTier';
  * The era each of civ1-enhanced's research tiers draws a city in (D9), by the tier's index: its eight ages
  *  (`Ages`) folded into the six the map draws, its Electric age with the Industrial and its Space age with the Modern.
  */
-const tierEras: Era[] = [
+const tierEras: readonly Era[] = [
   'ancient',
   'classical',
   'medieval',
@@ -34,17 +34,17 @@ export const era = (
   game: TiersGame = defaultGame,
   playerResearchRegistry: PlayerResearchRegistry = playerResearchRegistryInstance
 ): Era => {
+  let playerResearch;
+
   try {
-    return tierEras[
-      Math.min(
-        latestTier(game, playerResearchRegistry.getByPlayer(player)),
-        tierEras.length - 1
-      )
-    ];
+    playerResearch = playerResearchRegistry.getByPlayer(player);
   } catch {
     // A player with no research yet, as one is while it's added.
     return 'ancient';
   }
+
+  // Past the last tier, should a set add more, it's the last age.
+  return tierEras[latestTier(game, playerResearch)] ?? 'modern';
 };
 
 /** `era` for your own player: a rival's goes on its stand-in (`WorkerRules.era`). */

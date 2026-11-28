@@ -251,10 +251,11 @@ prerequisite P1) with a `walled` flag on every city, the first piece of `appeara
     medieval.
   - **Your own player** has it as AdditionalData. **A rival** has it on its stand-in, read as the stand-in is sent, so
     the page has every rival's age, with or without an embassy. A city's owner is a ref to one or the other.
-  - **When it changes:** an advance that starts a new age sends it again. Your own player's `era` goes on its own,
-    then your cities' squares. A rival's cities you've been sent go again with their squares. The first advance each
-    player gains after the client starts counts as a new age, as the one before it can't be worked out. An observer
-    watching several players gets a member's new age when that member next goes in full.
+  - **When it changes:** an advance that starts a new age sends it again, in the patch with the advance. Your own
+    player's `era` goes on its own, with your cities' squares, as does any player's an observer watches. A rival's
+    cities you've been sent go again with their squares. The client works every player's age out as it starts, so an
+    advance in the same age sends nothing more. A player who joins later counts as changed on their first advance, as
+    the age before it can't be worked out once it's known.
 - **Rivals' Wonders** are a follow-up. At first, Wonders stand beside your own cities only. Your own Wonders are
   already known to the page, through the Wonders report's `own` rows and your cities' data.
 

@@ -204,8 +204,8 @@ export interface Player extends EntityInstance {
   actions: PlayerAction[];
   civilization: Civilization;
   cities: City[];
-  // Its age, a rival's too (its stand-in carries it), under rules that say. `null` where they give it none.
-  era?: Era | null;
+  // Its age, a rival's too (its stand-in carries it), under rules that say.
+  era?: Era;
   government: PlayerGovernment;
   mandatoryActions: PlayerAction[];
   research: PlayerResearch;

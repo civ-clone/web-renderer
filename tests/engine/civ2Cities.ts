@@ -478,6 +478,7 @@ const run = async (): Promise<void> => {
         view,
         cities: defaultGame.cities,
         units: defaultGame.units,
+        players: defaultGame.players,
         cityNews: { of: () => ({}) },
         dataFilter: () => (object: any) => object,
         patches: {
@@ -548,13 +549,6 @@ const run = async (): Promise<void> => {
 
     const theirCity = unknownCityOf(theirs),
       theirResearch = defaultGame.playerResearch.getByPlayer(them);
-
-    // Their first advance since the client started counts as a new age (D9), as the one before it can't be known.
-    expect(
-      "a rival's first advance: its city's square goes again, with its age",
-      emit('player:research-complete', theirResearch),
-      [`tile ${tileId(theirs.tile())}`]
-    );
 
     expect(
       "a rival's advance that doesn't change its cities' era sends nothing",

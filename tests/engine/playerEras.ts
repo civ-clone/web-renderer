@@ -4,10 +4,11 @@
 // - your own player's `era`: the latest of civ1-enhanced's research tiers they know an advance of, its eight ages
 //   folded into six (Electric with Industrial, Space with Modern), with none of civ1-enhanced's rules registered;
 // - a rival's stand-in carries `era` too, read as it's sent;
-// - an advance raised through the engine that starts a new age sends it again: your own player's `era` key, then your
-//   cities' squares, in that order; a rival's cities the player has been sent, with their squares. The first advance
-//   after the client starts counts as a new age, as what came before it can't be worked out. An advance in the same
-//   age sends nothing more than it did before.
+// - an advance raised through the engine that starts a new age sends it again: your own player's `era` key, with your
+//   cities' squares; a rival's cities the player has been sent, with their squares; another owner's age and cities in
+//   an observer's view. The ages are worked out as the client starts, so an advance in the age a player was in sends
+//   nothing more than it did before; a player who joins later counts as changed on their first advance;
+// - what the client's own queue and filter send for it.
 
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Game';
@@ -30,6 +31,7 @@ import {
   unknownCityOf,
   unknownPlayerOf,
 } from '@civ-clone/ui-worker-client/Client/standIns';
+import ActionsState from '@civ-clone/ui-worker-client/Client/ActionsState';
 import Added from '@civ-clone/core-player/Rules/Added';
 import City from '@civ-clone/core-city/City';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
@@ -37,10 +39,12 @@ import { Grassland } from '@civ-clone/civ1-world/Terrains';
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
+import PlayerPatches from '@civ-clone/ui-worker-client/Client/PlayerPatches';
 import World from '@civ-clone/core-world/World';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import pluginSets from '../../src/js/pluginSets';
+import { makeDataFilter } from '@civ-clone/ui-worker-client/Client/visibilityFilter';
 import { playerView } from '@civ-clone/ui-worker-client/Client/View';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { registerPatchEvents } from '@civ-clone/ui-worker-client/Client/events/patchEvents';
@@ -187,36 +191,51 @@ const run = async (): Promise<void> => {
       interactions: defaultGame.interactions,
       playerWorlds: defaultGame.playerWorlds,
     } as any),
-    listeners: { [event: string]: ((...args: any[]) => void)[] } = {},
+    // Each client's listeners, by event: ours, then an observer's.
+    clients: { [event: string]: ((...args: any[]) => void)[] }[] = [],
     patched: string[] = [];
 
-  registerPatchEvents(
-    {
-      on: (event: string, listener: (...args: any[]) => void) =>
-        (listeners[event] = [...(listeners[event] ?? []), listener]),
-      off: () => {},
-    } as any,
-    {
-      view,
-      cities: defaultGame.cities,
-      units: defaultGame.units,
-      dataFilter: () => (object: any) => object,
-      patches: {
-        tile: (tile: any) => tile && patched.push(`tile ${tile.id()}`),
-        unit: (unit: any) => patched.push(`unit ${unit.id()}`),
-        city: (city: any) => patched.push(`city ${city.name()}`),
-        update: (id: string) => patched.push(`update ${id}`),
-        playerKey: (key: string) => patched.push(`playerKey ${key}`),
-        flush: () => {},
-      },
-    } as any
-  );
+  // A client's patch events, as the client registers them, with what each queues recorded, after `prefix`.
+  const register = (clientView: typeof view, prefix: string): void => {
+    const listeners: { [event: string]: ((...args: any[]) => void)[] } = {};
+
+    clients.push(listeners);
+
+    registerPatchEvents(
+      {
+        on: (event: string, listener: (...args: any[]) => void) =>
+          (listeners[event] = [...(listeners[event] ?? []), listener]),
+        off: () => {},
+      } as any,
+      {
+        view: clientView,
+        cities: defaultGame.cities,
+        units: defaultGame.units,
+        players: defaultGame.players,
+        dataFilter: () => (object: any) => object,
+        patches: {
+          tile: (tile: any) =>
+            tile && patched.push(`${prefix}tile ${tile.id()}`),
+          unit: (unit: any) => patched.push(`${prefix}unit ${unit.id()}`),
+          city: (city: any) => patched.push(`${prefix}city ${city.name()}`),
+          update: (id: string) => patched.push(`${prefix}update ${id}`),
+          playerKey: (key: string, player: Player) =>
+            patched.push(`${prefix}playerKey ${key} ${player.id()}`),
+          flush: () => {},
+        },
+      } as any
+    );
+  };
+
+  register(view, '');
 
   // The engine's own event, as an advance raises it however it's gained (research, a hut, a theft, a parley), passed
-  //  to the client's listener: only that one, as the rest are given only what this suite needs.
+  //  to each client's listener: only that one, as the rest are given only what this suite needs.
   defaultGame.engine.on('player:research-complete', (...args: unknown[]) =>
-    listeners['player:research-complete']!.forEach((listener) =>
-      listener(...args)
+    clients.forEach((listeners) =>
+      listeners['player:research-complete']!.forEach((listener) =>
+        listener(...args)
+      )
     )
   );
 
@@ -240,33 +259,25 @@ const run = async (): Promise<void> => {
   );
 
   expect(
-    'our first advance after the client starts: our age, then our city, with our research',
-    gain(us, Alphabet),
-    [research, 'playerKey era', squareOf(ours)]
+    'our advances in the age we were in as the client started: our research alone',
+    [gain(us, Alphabet), gain(us, BronzeWorking)],
+    [[research], [research]]
   );
 
   expect(
-    'our advance in the same age: our research alone',
-    gain(us, BronzeWorking),
-    [research]
-  );
-
-  expect(
-    'our advance into a new age: our age, then our city',
+    'our advance into a new age: our age, and our city with its square',
     [gain(us, CodeOfLaws), additional(us, 'era')],
-    [[research, 'playerKey era', squareOf(ours)], 'classical']
+    [[research, `playerKey era ${us.id()}`, squareOf(ours)], 'classical']
   );
 
   expect(
-    "a rival's first advance: the city we were sent goes again with its square, the one we weren't doesn't",
-    gain(them, Alphabet),
-    [squareOf(theirs)]
+    "a rival's advances in the age it was in as the client started: nothing",
+    [gain(them, Alphabet), gain(them, Pottery)],
+    [[], []]
   );
 
-  expect("a rival's advance in the same age: nothing", gain(them, Pottery), []);
-
   expect(
-    "a rival's advance into a new age: its city's square, and its stand-in in it",
+    "a rival's advance into a new age: the city we were sent goes again with its square, and its stand-in in it",
     [
       gain(them, Writing),
       theirStandIn.era(),
@@ -283,6 +294,85 @@ const run = async (): Promise<void> => {
       knownUnknownCity(unsent),
     ],
     [true, undefined]
+  );
+
+  // A player who joins once the client has started (a civil war's rebels): their age then isn't known to it.
+  const late = addPlayer();
+
+  // The rules now loaded have added its research already.
+  late.setCivilization(new Greek());
+
+  const lateCity = new City(late, world.get(20, 20), 'Late', defaultGame.rules);
+
+  unknownCityOf(lateCity);
+
+  expect(
+    "a player who joined since: their first advance sends their city's square again, the next in that age nothing",
+    [gain(late, Alphabet), gain(late, Pottery)],
+    [[squareOf(lateCity)], []]
+  );
+
+  // An observer's view of us and them, us first: their age is ours to send too.
+  register(
+    {
+      ...view,
+      owners: () => [us, them],
+      owns: (player: Player) => player === us || player === them,
+    },
+    'observer: '
+  );
+
+  expect(
+    "another owner's advance into a new age, in an observer's view: its age, and its city with its square",
+    [gain(them, Feudalism), additional(them, 'era')],
+    [
+      [
+        squareOf(theirs),
+        `observer: update ${researchOf(them).id()}`,
+        `observer: playerKey era ${them.id()}`,
+        `observer: ${squareOf(theirs)}`,
+        // Its own there, so every one of its cities goes, the one we were never sent as a rival's too.
+        `observer: ${squareOf(unsent)}`,
+      ],
+      'medieval',
+    ]
+  );
+
+  // Through the client's own queue and filter, as the page is sent them.
+  const sent: [string, any][] = [],
+    actions = new ActionsState(),
+    patches = new PlayerPatches(
+      {
+        send: (channel: string, data: unknown) => sent.push([channel, data]),
+      } as any,
+      makeDataFilter(() => view, actions),
+      actions,
+      () => view
+    );
+
+  patches.playerKey('era');
+  // Another owner's, as an observer's view sends it.
+  patches.playerKey('era', them);
+  patches.tile(view.tile(theirs.tile()));
+  patches.flush();
+
+  const patchOf = (id: string) =>
+      (sent[0]?.[1] ?? []).find((patch: object) => id in patch)?.[id],
+    ourEra = patchOf(us.id()),
+    otherEra = patchOf(them.id()),
+    theirSquare = patchOf(view.tile(theirs.tile())!.id());
+
+  expect(
+    "as sent: our age and another owner's, each an update of that key, and a rival's square with its stand-in inline, in its age",
+    [
+      sent.map(([channel]) => channel),
+      ourEra?.index,
+      ourEra?.value?.hierarchy,
+      otherEra?.index,
+      otherEra?.value?.hierarchy,
+      theirSquare?.value?.objects?.[theirStandIn.id()]?.era,
+    ],
+    [['gameDataPatch'], 'era', 'classical', 'era', 'medieval', 'medieval']
   );
 
   finished = true;

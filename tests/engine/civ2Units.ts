@@ -372,6 +372,7 @@ const run = async (): Promise<void> => {
         } as any,
         {
           view,
+          players: defaultGame.players,
           patches: {
             tile: (tile: any) => tile && patched.push(`tile ${tile.id()}`),
             unit: (unit: Unit) => patched.push(`unit ${unit.id()}`),

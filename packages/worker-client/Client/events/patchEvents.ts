@@ -28,7 +28,7 @@ import { filterToReference, filterToReferenceAllExcept } from '../refs';
 import { knownUnknownCity } from '../standIns';
 import type UnknownCity from '../../UnknownObjects/City';
 import type { Era } from '@civ-clone/ui-protocol/types';
-import { workerRules } from '../../workerRules';
+import { currentWorkerRules, workerRules } from '../../workerRules';
 
 export type PatchEventsContext = Pick<
   ClientContext,
@@ -42,6 +42,8 @@ export type PatchEventsContext = Pick<
   //  the cities a changed square or a rival's advance changes (M2c).
   Registries<{
     cities: 'getByTile' | 'getByPlayer' | 'entries';
+    // Every player, whose ages are worked out as the client starts (D9).
+    players: 'entries';
     units: 'getByTile';
   }> & {
     // Whether this is our turn, automated, read as each event happens: automation is turned on and off mid-game.
@@ -626,9 +628,18 @@ export const registerPatchEvents = (
   );
 
   // Each player's age as this client last worked it out (D9), under rules that say: an advance can start a new one,
-  //  which sends the player's cities again with their squares, as the map draws them in it. A player not in it yet
-  //  counts as changed: the advance is already known when it's told of, so what came before it can't be worked out.
-  const eras: WeakMap<Player, Era | null> = new WeakMap();
+  //  which sends the player's cities again with their squares, as the map draws them in it. Worked out for every player
+  //  as the client starts, where the rules are in (as they are in a game), as every payload reads it afresh and only
+  //  an advance changes it. A player not worked out then counts as changed on their first advance, as what came before
+  //  it can't be worked out once it's known.
+  const eras: WeakMap<Player, Era> = new WeakMap(),
+    startingEraOf = currentWorkerRules()?.era;
+
+  if (startingEraOf !== undefined) {
+    ctx.players
+      .entries()
+      .forEach((player: Player) => eras.set(player, startingEraOf(player)));
+  }
 
   const eraChanged = (player: Player): boolean => {
     const eraOf = workerRules().era;
@@ -638,7 +649,7 @@ export const registerPatchEvents = (
     }
 
     const era = eraOf(player),
-      changed = !eras.has(player) || eras.get(player) !== era;
+      changed = eras.get(player) !== era;
 
     eras.set(player, era);
 
@@ -678,10 +689,10 @@ export const registerPatchEvents = (
       playerResearch.toPlainObject(ctx.dataFilter(filterToReference(Player)))
     );
 
-    // Our own age goes as an update of that key alone, ahead of our cities' squares, as patches are built in order.
-    //  Only the primary player's: another owner in an observer's view goes with its age when it goes in full.
-    if (newEra && player === ctx.view.primary()) {
-      ctx.patches.playerKey('era');
+    // Our own age goes as an update of that key alone, any other owner's in an observer's view too, with our cities'
+    //  squares in the same patch, which the page takes in whole before it draws again.
+    if (newEra) {
+      ctx.patches.playerKey('era', player);
       citySquaresAgain(player);
     }
   });
