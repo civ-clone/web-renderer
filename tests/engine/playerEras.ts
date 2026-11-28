@@ -193,7 +193,7 @@ const run = async (): Promise<void> => {
       interactions: defaultGame.interactions,
       playerWorlds: defaultGame.playerWorlds,
     } as any),
-    // Each client's listeners, by event: ours, then an observer's.
+    // Each client's listeners, by event: ours, then an observer's, the whole map's and a new game's seat's.
     clients: { [event: string]: ((...args: any[]) => void)[] }[] = [],
     patched: string[] = [];
 
@@ -362,6 +362,12 @@ const run = async (): Promise<void> => {
     ]
   );
 
+  expect(
+    "a rival's advance into a new age, in the whole map's view: its city's square alone, its age going with it",
+    gain(them, Banking).filter((patch) => patch.startsWith('whole map: ')),
+    [`whole map: ${squareOf(theirs)}`]
+  );
+
   // A new game's seat: the player made, with its starting advances, then its client, then the player registered.
   const seat = new Player(defaultGame.rules);
 
@@ -420,7 +426,7 @@ const run = async (): Promise<void> => {
       otherEra?.value?.hierarchy,
       theirSquare?.value?.objects?.[theirStandIn.id()]?.era,
     ],
-    [['gameDataPatch'], 'era', 'medieval', 'era', 'medieval', 'medieval']
+    [['gameDataPatch'], 'era', 'medieval', 'era', 'renaissance', 'renaissance']
   );
 
   finished = true;

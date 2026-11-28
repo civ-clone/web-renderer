@@ -255,9 +255,10 @@ prerequisite P1) with a `walled` flag on every city, the first piece of `appeara
     player's `era` goes on its own, with your cities' squares, as does any player's an observer watches, and the main
     player's in the whole map's view. A rival's cities you've been sent go again with their squares. The client works
     the ages out as it starts, for the players registered and its own, so an advance in the same age sends nothing
-    more. A player it didn't know then counts as changed on their first advance, as the age before it can't be worked
-    out once it's known: rebels from a civil war, or in a new game a computer player seated after yours, as each
-    client is made before its player is registered.
+    more. Its own player is worked out from its view, as a new game makes each client before registering its player.
+    A player it didn't know then counts as changed on their first advance, as the age before it can't be worked out
+    once it's known: rebels from a civil war, or in a new game a computer player seated after yours, made only once
+    your client is.
 - **Rivals' Wonders** are a follow-up. At first, Wonders stand beside your own cities only. Your own Wonders are
   already known to the page, through the Wonders report's `own` rows and your cities' data.
 

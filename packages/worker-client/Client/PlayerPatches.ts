@@ -231,7 +231,7 @@ export class PlayerPatches {
 
   // One of the player's keys on its own, as an update of that key (#411): the list of its units or cities when one is
   //  added, which go as refs, as each is sent on its own, or its age when an advance starts a new one (D9), which can
-  //  be another owner's in an observer's view.
+  //  be another owner's in an observer's view, or the whole map's main player's.
   playerKey(
     key: 'cities' | 'era' | 'units',
     player: Player = this.#view().primary()

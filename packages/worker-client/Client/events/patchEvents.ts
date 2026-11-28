@@ -630,9 +630,10 @@ export const registerPatchEvents = (
   // Each player's age as this client last worked it out (D9), under rules that say: an advance can start a new one,
   //  which sends the player's cities again with their squares, as the map draws them in it. Worked out as the client
   //  starts, where the rules are in (as they are in a game), for the players registered and the view's own, as every
-  //  payload reads it afresh and only an advance changes it. A player not worked out then counts as changed on their
-  //  first advance, as what came before it can't be worked out once it's known: in a new game, a computer player
-  //  seated after the client's, which is made before its player is registered.
+  //  payload reads it afresh and only an advance changes it (the view's own, as a new game makes each client before
+  //  registering its player). A player not worked out then counts as changed on their first advance, as what came
+  //  before it can't be worked out once it's known: in a new game, a computer player seated after the client's, made
+  //  only once the client is.
   const eras: WeakMap<Player, Era> = new WeakMap(),
     startingEraOf = currentWorkerRules()?.era;
 
