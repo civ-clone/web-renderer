@@ -230,24 +230,28 @@ export class PlayerPatches {
   }
 
   // One of the player's keys on its own, as an update of that key (#411): the list of its units or cities when one is
-  //  added, which go as refs, as each is sent on its own.
-  playerKey(key: 'cities' | 'units'): void {
-    if (this.#queued.has(`${this.#view().primary().id()} ${key}`)) {
+  //  added, which go as refs, as each is sent on its own, or its age when an advance starts a new one (D9), which can
+  //  be another owner's in an observer's view, or the whole map's main player's.
+  playerKey(
+    key: 'cities' | 'era' | 'units',
+    player: Player = this.#view().primary()
+  ): void {
+    if (this.#queued.has(`${player.id()} ${key}`)) {
       return;
     }
 
-    this.#queued.add(`${this.#view().primary().id()} ${key}`);
+    this.#queued.add(`${player.id()} ${key}`);
 
     this.#dataQueue.update(
-      this.#view().primary().id(),
+      player.id(),
       () =>
         serialisePlayerPart(
           this.#dataFilter,
-          this.#view().primary(),
+          player,
           additionalDataRegistryInstance
             .getByType(Player)
             .find((additionalData) => additionalData.key() === key)!
-            .data(this.#view().primary()),
+            .data(player),
           filterToReferenceAllExcept()
         ),
       key

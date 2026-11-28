@@ -498,7 +498,8 @@ const transport = {
           overshare.length > 0 ||
           players.some((player) =>
             Object.keys(player).some(
-              (key) => !['_', '__', 'id', 'civilization'].includes(key)
+              // A rival's age (`era`) is public, for the map to draw their cities in (D9).
+              (key) => !['_', '__', 'id', 'civilization', 'era'].includes(key)
             )
           )
         ) {

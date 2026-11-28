@@ -27,7 +27,8 @@ import { ClientContext, Disposer, Registries } from '../ClientContext';
 import { filterToReference, filterToReferenceAllExcept } from '../refs';
 import { knownUnknownCity } from '../standIns';
 import type UnknownCity from '../../UnknownObjects/City';
-import { workerRules } from '../../workerRules';
+import type { Era } from '@civ-clone/ui-protocol/types';
+import { currentWorkerRules, workerRules } from '../../workerRules';
 
 export type PatchEventsContext = Pick<
   ClientContext,
@@ -41,6 +42,8 @@ export type PatchEventsContext = Pick<
   //  the cities a changed square or a rival's advance changes (M2c).
   Registries<{
     cities: 'getByTile' | 'getByPlayer' | 'entries';
+    // Every player, whose ages are worked out as the client starts (D9).
+    players: 'entries';
     units: 'getByTile';
   }> & {
     // Whether this is our turn, automated, read as each event happens: automation is turned on and off mid-game.
@@ -624,10 +627,67 @@ export const registerPatchEvents = (
     })
   );
 
+  // Each player's age as this client last worked it out (D9), under rules that say: an advance can start a new one,
+  //  which sends the player's cities again with their squares, as the map draws them in it. Worked out as the client
+  //  starts, where the rules are in (as they are in a game), for the players registered and the view's own, as every
+  //  payload reads it afresh and only an advance changes it (the view's own, as a new game makes each client before
+  //  registering its player). A player not worked out then counts as changed on their first advance, as what came
+  //  before it can't be worked out once it's known: in a new game, a computer player seated after the client's, made
+  //  only once the client is.
+  const eras: WeakMap<Player, Era> = new WeakMap(),
+    startingEraOf = currentWorkerRules()?.era;
+
+  if (startingEraOf !== undefined) {
+    [...ctx.players.entries(), ...ctx.view.owners()].forEach((player: Player) =>
+      eras.set(player, startingEraOf(player))
+    );
+  }
+
+  const eraChanged = (player: Player): boolean => {
+    const eraOf = workerRules().era;
+
+    if (eraOf === undefined) {
+      return false;
+    }
+
+    const era = eraOf(player),
+      changed = eras.get(player) !== era;
+
+    eras.set(player, era);
+
+    return changed;
+  };
+
+  // The squares of `player`'s cities the view knows. A rival's stand-in reads its owner's age as it's sent, so each
+  //  goes with the age it's in now; only those the player has been sent, as one never sent has nothing to draw again.
+  //  A square that goes for its style as well goes once: the queue sends each once a flush.
+  const citySquaresAgain = (player: Player): void =>
+    ctx.cities.getByPlayer(player).forEach((city: City) => {
+      const playerTile = ctx.view.tile(city.tile());
+
+      if (!playerTile || (!ctx.view.owns(player) && !knownUnknownCity(city))) {
+        return;
+      }
+
+      ctx.patches.tile(playerTile);
+    });
+
   // The advance is told of in `Client/notifications/player.ts`.
   on('player:research-complete', (playerResearch) => {
-    if (!ctx.view.owns(playerResearch.player())) {
-      redrawRivalCities(ctx.cities.getByPlayer(playerResearch.player()));
+    const player = playerResearch.player(),
+      newEra = eraChanged(player);
+
+    if (!ctx.view.owns(player)) {
+      redrawRivalCities(ctx.cities.getByPlayer(player));
+
+      if (newEra) {
+        // A view that owns nobody (the whole map's) still sends its main player as the payload's own.
+        if (player === ctx.view.primary()) {
+          ctx.patches.playerKey('era', player);
+        }
+
+        citySquaresAgain(player);
+      }
 
       return;
     }
@@ -635,6 +695,13 @@ export const registerPatchEvents = (
     ctx.patches.update(playerResearch.id(), () =>
       playerResearch.toPlainObject(ctx.dataFilter(filterToReference(Player)))
     );
+
+    // Our own age goes as an update of that key alone, any other owner's in an observer's view too, with our cities'
+    //  squares in the same patch, which the page takes in whole before it draws again.
+    if (newEra) {
+      ctx.patches.playerKey('era', player);
+      citySquaresAgain(player);
+    }
   });
 
   // The cities whose improvements are gone (#184). The player is told in `Client/notifications/city.ts`.

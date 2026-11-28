@@ -138,6 +138,7 @@ const run = async (): Promise<void> => {
       view,
       cities: defaultGame.cities,
       units: defaultGame.units,
+      players: defaultGame.players,
       dataFilter: () => (object: any) => object,
       patches: {
         tile: (tile: any) => tile && patched.push(`tile ${tile.id()}`),
