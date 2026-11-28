@@ -58,15 +58,7 @@ import {
 import { IN_FRONT_OF_CITY } from '../markers/drawMarker';
 import disorderPieces, { Roof } from './disorder';
 import celebrationPieces from './celebration';
-import {
-  EraLook,
-  ROOFS,
-  ROOF_RISE,
-  STOREY,
-  UNDATED,
-  buildingOf,
-  lookOf,
-} from './eras';
+import { EraLook, ROOFS, STOREY, UNDATED, buildingOf, lookOf } from './eras';
 import { ditherRank } from './thinning';
 import { standAt } from './stands';
 import { RiverPath } from '../terrain/relief';
@@ -1711,14 +1703,13 @@ const fields = (
   }
 };
 
-// The colours a city's roofs come in with no era, how tall a storey is and how high a roof rises (`eras.ts`), as the
-//  suites read them from here.
-export { ROOFS, ROOF_RISE, STOREY };
+// The colours a city's roofs come in with no era (`eras.ts`), as the suites read them from here.
+export { ROOFS };
 
 // A city's paving, and how wide a building's walls are, under the eaves of a roof its lot's width. Its buildings'
 //  walls and roofs are its era's (`eras.ts`), each building's seeded: none in its owner's colours, which its name
-//  carries, so a city taken looks the same, as its marker does, till its battle's blow, as it's laid till then
-//  (`Land#keepCities`).
+//  carries. So a city taken looks the same, as its marker does, till its battle's blow, as it's laid till then
+//  (`Land#keepCities`); then in its new owner's era.
 const PAVING = '#a39a88',
   WALLED = 0.86;
 
@@ -1800,11 +1791,7 @@ const heightsIn = (lot: Lot, look: EraLook): Heights => {
 const houseHeights = (
   layer: Layer,
   lot: Lot,
-  { storey, storeys, rise }: Heights = {
-    storey: STOREY,
-    storeys: lot.storeys,
-    rise: ROOF_RISE,
-  }
+  { storey, storeys, rise }: Heights
 ): { low: number; top: number; peak: number } => {
   const grounds = [[lot.at[0], lot.at[1]] as const, ...footprintOf(lot)].map(
       ([gu, gv]) => layer.ground(gu, gv)
@@ -1846,7 +1833,7 @@ const house = (
     roofCss = roof ?? building.roof;
 
   // Round walls under a cone, as a hut's, or four under the roof its era has.
-  if (look.round) {
+  if (look.roofing === 'conical') {
     layer.solid(
       cylinder,
       [bu, (low + top) / 2, bv],

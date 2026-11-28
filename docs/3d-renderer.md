@@ -1288,8 +1288,8 @@ All of these are driven by map events (§8):
     colour of its own lot's, none the owner's.
   - A city attacked is laid as it was till the battle's blow, as its marker shows it: one that shrinks loses its outer
     houses then, and one destroyed its whole town.
-  - Still to come: side streets following the land, worked squares further out, eras' buildings, landmarks and the
-    palace, docks.
+  - Still to come: side streets following the land, worked squares further out, modernising a few lots at a time,
+    landmarks and the palace, docks.
 - **As built (4.1, second part: neighbouring squares;** `suburb` in `overlay/sprawl.ts`, laid by `overlayMesh.ts`):
   - From size 4, a city's houses spill onto the squares round it. Each square lays them on its own ground, as each lays
     its own half of a road, from the city beside it (`overlayFor`'s `suburbs`: its seed, how far it's spread, and the
@@ -1353,11 +1353,14 @@ How the kit is made:
     - **renaissance:** ochre stucco under hipped roofs of tile, a little taller a storey;
     - **industrial:** brick under slate gables, a storey taller;
     - **modern:** concrete and glass blocks with flat roofs, twice as many storeys and one more, so those near the
-      middle, taller as the city grows, stand over the rest.
+      middle, taller as the city grows, stand over the rest; nine at the most (`TOWERS`), so a city's middle doesn't
+      hide its units, which stand in front of it, from a camera turned to look across it low.
   - Fires in disorder and flags celebrating stand on the roofs as each era builds them: in every era, over 8 seeds
     of the suites' cities, every city had as many as its size has.
-  - The whole city changes at once, as the owner's age does. The plan's gradual rebuilding, a few lots a turn (§7.2),
-    would need the turn each age began, which the page isn't sent.
+  - The whole city changes at once, as the owner's age does. §7.2's gradual rebuilding, a few lots a turn, would need
+    the turn each age began, which the page isn't sent.
+  - A city taken stays in its old owner's age till its battle's blow, as its town's kept till then, and is then in its
+    new owner's.
 
 Landmark buildings replace ordinary lots near the middle:
 

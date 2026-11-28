@@ -8,15 +8,15 @@ import type { Lot } from './sprawl';
 
 /**
  * A roof's shape: four slopes to a point (`hipped`), two to a ridge running back from the building's front, its
- *  gable end to the street (`gabled`), a cone over round walls (`conical`), or a slab (`flat`).
+ *  gable end to the street (`gabled`), a cone over round walls, a hut's (`conical`), or a slab (`flat`).
  */
 export type Roofing = 'hipped' | 'gabled' | 'conical' | 'flat';
 
 /**
  * How an era's buildings look: their walls' and roofs' colours, each building's seeded, none its owner's, which its
  *  name carries; how tall a storey is; how high a roof rises over its eaves, as a share of its width (a flat roof's
- *  slab); its shape; whether its walls are round; and how many storeys a building has, from its lot's (`Lot#storeys`:
- *  one or two, more near the middle as the city grows).
+ *  slab); its shape, round walls under a cone; and how many storeys a building has, from its lot's (`Lot#storeys`: one
+ *  or two, more near the middle as the city grows).
  */
 export type EraLook = {
   walls: readonly string[];
@@ -24,7 +24,6 @@ export type EraLook = {
   storey: number;
   rise: number;
   roofing: Roofing;
-  round: boolean;
   storeys: (lotStoreys: number) => number;
 };
 
@@ -34,6 +33,9 @@ export const ROOFS = ['#9c5a3c', '#7d4a36', '#6f6a64', '#8b6b4a'] as const;
 /** How tall a city's building's storey is, and how high its roof rises over its eaves, as a share of its width. */
 export const STOREY = 0.045,
   ROOF_RISE = 0.4;
+
+/** How many storeys a modern city's tallest towers have. */
+export const TOWERS = 9;
 
 /** A city's buildings' walls, with no era. */
 export const HOUSE = '#c4b8a2';
@@ -45,7 +47,6 @@ export const UNDATED: EraLook = {
   storey: STOREY,
   rise: ROOF_RISE,
   roofing: 'hipped',
-  round: false,
   storeys: (lotStoreys) => lotStoreys,
 };
 
@@ -58,7 +59,6 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     storey: 0.036,
     rise: 0.55,
     roofing: 'conical',
-    round: true,
     storeys: () => 1,
   },
   // Whitewashed stone under low terracotta roofs.
@@ -68,7 +68,6 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     storey: STOREY,
     rise: 0.22,
     roofing: 'hipped',
-    round: false,
     storeys: (lotStoreys) => lotStoreys,
   },
   // Timber and plaster under steep gables of slate, shingle and thatch, their gable ends to the street.
@@ -78,7 +77,6 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     storey: STOREY,
     rise: 0.6,
     roofing: 'gabled',
-    round: false,
     storeys: (lotStoreys) => lotStoreys,
   },
   // Ochre stucco under hipped roofs of tile, a little taller a storey.
@@ -88,7 +86,6 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     storey: 0.048,
     rise: 0.35,
     roofing: 'hipped',
-    round: false,
     storeys: (lotStoreys) => lotStoreys,
   },
   // Brick terraces under slate, a storey taller.
@@ -98,19 +95,18 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     storey: STOREY,
     rise: 0.28,
     roofing: 'gabled',
-    round: false,
     storeys: (lotStoreys) => lotStoreys + 1,
   },
   // Concrete and glass blocks with flat roofs, twice as many storeys and one more, so those near the middle, taller as
-  //  the city grows, stand over the rest.
+  //  the city grows, stand over the rest; nine at the most, so a city's middle doesn't hide its units, which stand in
+  //  front of it, from a camera turned to look across it low.
   modern: {
     walls: ['#b8bdc2', '#a9b1b9', '#c8c5be', '#9ea6ad'],
     roofs: ['#7d838a', '#6f757c'],
     storey: 0.042,
     rise: 0.05,
     roofing: 'flat',
-    round: false,
-    storeys: (lotStoreys) => lotStoreys * 2 + 1,
+    storeys: (lotStoreys) => Math.min(TOWERS, lotStoreys * 2 + 1),
   },
 };
 

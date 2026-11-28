@@ -603,7 +603,7 @@ Since #1335, farms have their buildings, mines their headframes and tunnels, for
 
 - **What:**
   - each player's age, as AdditionalData, rivals included;
-  - each city's landmarks, decided in the worker by each rule set's own hook;
+  - each city's landmarks (in the end needing no hook: see below);
   - Wonders for your own cities.
 - **Follow-up:** rivals' Wonders.
 - **Civ1's era:** from the owner's advances, by the tiers the ages and research-cost sets share. That may mean lifting
@@ -634,7 +634,7 @@ round it, further each size up to 15, lining the roads into town and thinning ou
 from the city beside it, on land that isn't the sea, mountains, a mine, a fortress or an airbase. Fields give way to
 them, and trees keep clear.
 
-Still to do: worked squares further out, side streets, eras and modernising.
+Still to do: worked squares further out, side streets, and modernising a few lots at a time (eras are 4.2's).
 
 ### 4.2 The building kit
 
