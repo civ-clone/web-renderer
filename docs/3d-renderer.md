@@ -241,7 +241,7 @@ prerequisite P1) with a `walled` flag on every city, the first piece of `appeara
   Complete Civ2 support probably needs this anyway. A city's `era` is its owner's age.
 
   **As built (2026-11-28):** each player's age is `era` on their `Player`, one of `ancient`, `classical`, `medieval`,
-  `renaissance`, `industrial` and `modern` (the protocol's `Era`). Nothing draws it yet.
+  `renaissance`, `industrial` and `modern` (the protocol's `Era`). The map draws a city's buildings in it (§7.3).
   - **The rule set decides it** through the worker rules' `era` hook. Under rules without one, no player has it.
   - **Civ1:** the latest of civ1-enhanced's research tiers the player knows an advance of (`lib/latestTier`, the tiers
     its ages and research costs use), whether the ages are on or not. Its eight ages are folded into six: Electric
@@ -1353,8 +1353,9 @@ How the kit is made:
     - **renaissance:** ochre stucco under hipped roofs of tile, a little taller a storey;
     - **industrial:** brick under slate gables, a storey taller;
     - **modern:** concrete and glass blocks with flat roofs, twice as many storeys and one more, so those near the
-      middle, taller as the city grows, stand over the rest; nine at the most (`TOWERS`), so a city's middle doesn't
-      hide its units, which stand in front of it, from a camera turned to look across it low.
+      middle, taller as the city grows, stand over the rest; nine at the most (`TOWERS`), so a big city's middle
+      doesn't tower without limit over its units, which stand in front of it (a camera turned to look across it at
+      its lowest can still lose a unit behind one).
   - Fires in disorder and flags celebrating stand on the roofs as each era builds them: in every era, over 8 seeds
     of the suites' cities, every city had as many as its size has.
   - The whole city changes at once, as the owner's age does. §7.2's gradual rebuilding, a few lots a turn, would need

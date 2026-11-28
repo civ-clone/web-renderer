@@ -16,7 +16,13 @@ import * as Civ1Features from '@civ-clone/civ1-world/TerrainFeatures';
 import * as Civ2Features from '@civ-clone/civ2-world/TerrainFeatures';
 import { Color, Vector3 } from 'three';
 import { Era, Tile } from '@civ-clone/ui-protocol/types';
-import { HOUSE, LOOKS, UNDATED } from '@civ-clone/ui-map-3d/overlay/eras';
+import {
+  HOUSE,
+  LOOKS,
+  TOWERS,
+  UNDATED,
+  buildingOf,
+} from '@civ-clone/ui-map-3d/overlay/eras';
 import {
   specialLook,
   specialTable,
@@ -3110,15 +3116,18 @@ const landOf = (
 //  alike: its plan carries the era, and none with no age, so it's laid as it always has been; the same lots in every
 //  era; laid in its era's walls, none of another era's or those with no era; every roof out to its lot's edges and no
 //  further, its walls under the eaves; huts round, lower than houses with no era, and modern blocks taller, their
-//  roofs slabs; and a city's houses on a neighbour's square in its era too.
+//  roofs slabs, a big city's tallest `TOWERS` storeys and no more; gables' ridges to their lots' edges, running back
+//  from the street, and the other roofs pitched to a point; rioting, its fires rising from its roofs' eaves, and
+//  celebrating, its flags from their tops, as each era builds them; and a city's houses on a neighbour's square in its
+//  era too.
 {
-  const eraCity = (era?: Era, rioting = false, celebrating = false) =>
+  const eraCity = (era?: Era, rioting = false, celebrating = false, size = 8) =>
       ({
         ...square(['Road']),
         city: {
           id: 'City-Era',
           name: 'Era',
-          growth: { size: 8 },
+          growth: { size },
           player: era ? { era } : {},
           civilDisorderDeclared: rioting,
           celebrateLeader: celebrating,
@@ -3420,6 +3429,53 @@ const landOf = (
     [undefined, ...eras].map(flying),
     [undefined, ...eras].map(() => [flagsFor(8), true])
   );
+
+  // A big modern city, on flat land: how many storeys its tallest building has, and how tall its tallest roof stands
+  //  over its walls' foot, sunk a little under the ground, against `TOWERS` storeys and a slab on the widest lot.
+  {
+    const flat = place(17, 3, { height: () => 0.05 }),
+      big = overlayFor(eraCity('modern', false, false, 30), [])!,
+      bigLots = sprawl(flat, big.city!, units).lots,
+      // Each point laid on the flat land in one of `colours`, how high.
+      heights = (colours: readonly string[]) => {
+        const laid = soup(),
+          wanted = colours.map((css) => new Color(css)),
+          found: number[] = [];
+
+        layOverlay(big, flat, laid);
+
+        for (let point = 0; point < laid.colours.length; point += 3) {
+          if (
+            wanted.some(
+              ({ r, g, b }) =>
+                Math.abs(laid.colours[point]! - r) < 1e-4 &&
+                Math.abs(laid.colours[point + 1]! - g) < 1e-4 &&
+                Math.abs(laid.colours[point + 2]! - b) < 1e-4
+            )
+          ) {
+            found.push(laid.positions[point + 1]!);
+          }
+        }
+
+        return found;
+      },
+      foot = Math.min(...heights(LOOKS.modern.walls)),
+      top = Math.max(...heights(LOOKS.modern.roofs)),
+      widest = Math.max(...bigLots.map(({ width }) => width)),
+      capped = TOWERS * LOOKS.modern.storey;
+
+    expect(
+      'a big modern city: its tallest towers TOWERS storeys, and no taller as drawn',
+      [
+        Math.max(
+          ...bigLots.map((lot) => buildingOf(lot, LOOKS.modern).storeys)
+        ),
+        top - foot >= capped,
+        top - foot <= capped + LOOKS.modern.rise * widest + 0.005 + 1e-6,
+      ],
+      [TOWERS, true, true]
+    );
+  }
 
   expect(
     "a city's houses on a neighbour's square in its era, none with no age",

@@ -612,7 +612,7 @@ Since #1335, farms have their buildings, mines their headframes and tunnels, for
 
 **First part, each player's age: done** (spec D9, "As built"). Every player the page is sent has `era`, your own and
 rivals', and it's sent again when an advance starts a new age. Civ1's comes from civ1-enhanced's tiers, imported on
-their own with no lifting needed; Civ2's from its citizens' row. Nothing draws it yet.
+their own with no lifting needed; Civ2's from its citizens' row. Drawn since 4.2's first part.
 
 **Landmarks and your own Wonders need no more data.** Your own cities' buildings, Wonders among them (a Wonder is a
 city improvement), already reach the page by type name with each city, and a rival's one public landmark, its walls,

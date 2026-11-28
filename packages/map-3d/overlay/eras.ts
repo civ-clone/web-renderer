@@ -98,8 +98,8 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     storeys: (lotStoreys) => lotStoreys + 1,
   },
   // Concrete and glass blocks with flat roofs, twice as many storeys and one more, so those near the middle, taller as
-  //  the city grows, stand over the rest; nine at the most, so a city's middle doesn't hide its units, which stand in
-  //  front of it, from a camera turned to look across it low.
+  //  the city grows, stand over the rest; nine at the most, so a big city's middle doesn't tower without limit over
+  //  its units, which stand in front of it.
   modern: {
     walls: ['#b8bdc2', '#a9b1b9', '#c8c5be', '#9ea6ad'],
     roofs: ['#7d838a', '#6f757c'],
