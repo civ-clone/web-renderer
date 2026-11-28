@@ -614,7 +614,10 @@ Since #1335, farms have their buildings, mines their headframes and tunnels, for
 rivals', and it's sent again when an advance starts a new age. Civ1's comes from civ1-enhanced's tiers, imported on
 their own with no lifting needed; Civ2's from its citizens' row. Nothing draws it yet.
 
-Still to do: drawing cities by their era (4.2), each city's landmarks, and Wonders for your own cities.
+**Landmarks and your own Wonders need no more data.** Your own cities' buildings, Wonders among them (a Wonder is a
+city improvement), already reach the page by type name with each city, and a rival's one public landmark, its walls,
+with its stand-in (`walled`). So, rather than a hook for each rule set, a model set maps a building's type name to its
+model, as it does a unit's. What's left is drawing them (4.2, 5.1, 5.2).
 
 ### 4.1 Sprawl
 
@@ -642,6 +645,13 @@ Still to do: worked squares further out, side streets, eras and modernising.
   - walls with gates;
   - docks;
   - styles for each civilization where the set has them.
+
+**First part, a look for each era: done** (spec §7.3, "As built"). A city's buildings stand in its owner's age, a
+rival's too, on the same lots in every era: huts, whitewash and terracotta, timber gables, ochre stucco, brick
+terraces, concrete blocks. Its suburbs on its neighbours' squares go with it. With no age, they're as they were.
+
+Still to do: modernising a few lots a turn (it needs the turn an age began), landmarks for your own buildings, the
+palace, walls with gates, docks, and civilizations' styles.
 
 ### 4.3 Banners and states
 

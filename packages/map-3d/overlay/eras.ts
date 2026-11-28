@@ -1,0 +1,143 @@
+// How a city's buildings look in each era (docs/3d-renderer.md §7.3, plan 4.2): each lot's building as its owner's age
+//  has it (D9), the same lots in every era, so a city that enters a new one keeps its streets and the places its
+//  buildings stand, and only what stands there changes. With no era (a world with no game, or rules that send none),
+//  as the map has always drawn them.
+
+import type { Era } from '@civ-clone/ui-protocol/types';
+import type { Lot } from './sprawl';
+
+/**
+ * A roof's shape: four slopes to a point (`hipped`), two to a ridge running back from the building's front, its
+ *  gable end to the street (`gabled`), a cone over round walls (`conical`), or a slab (`flat`).
+ */
+export type Roofing = 'hipped' | 'gabled' | 'conical' | 'flat';
+
+/**
+ * How an era's buildings look: their walls' and roofs' colours, each building's seeded, none its owner's, which its
+ *  name carries; how tall a storey is; how high a roof rises over its eaves, as a share of its width (a flat roof's
+ *  slab); its shape; whether its walls are round; and how many storeys a building has, from its lot's (`Lot#storeys`:
+ *  one or two, more near the middle as the city grows).
+ */
+export type EraLook = {
+  walls: readonly string[];
+  roofs: readonly string[];
+  storey: number;
+  rise: number;
+  roofing: Roofing;
+  round: boolean;
+  storeys: (lotStoreys: number) => number;
+};
+
+/** The colours a city's roofs come in, each building's seeded, with no era. */
+export const ROOFS = ['#9c5a3c', '#7d4a36', '#6f6a64', '#8b6b4a'] as const;
+
+/** How tall a city's building's storey is, and how high its roof rises over its eaves, as a share of its width. */
+export const STOREY = 0.045,
+  ROOF_RISE = 0.4;
+
+/** A city's buildings' walls, with no era. */
+export const HOUSE = '#c4b8a2';
+
+/** As the map has always drawn a city's buildings: with no era. */
+export const UNDATED: EraLook = {
+  walls: [HOUSE],
+  roofs: ROOFS,
+  storey: STOREY,
+  rise: ROOF_RISE,
+  roofing: 'hipped',
+  round: false,
+  storeys: (lotStoreys) => lotStoreys,
+};
+
+/** Each era's buildings. */
+export const LOOKS: { readonly [era in Era]: EraLook } = {
+  // Huts: round daub walls under thatched cones, a storey each, lower than a house's.
+  ancient: {
+    walls: ['#a88d68', '#9b8060', '#b09672'],
+    roofs: ['#b59d5e', '#a68f52', '#c0a868'],
+    storey: 0.036,
+    rise: 0.55,
+    roofing: 'conical',
+    round: true,
+    storeys: () => 1,
+  },
+  // Whitewashed stone under low terracotta roofs.
+  classical: {
+    walls: ['#e2dac8', '#d6ccb6', '#e8e0d0'],
+    roofs: ['#b8613f', '#a9563a', '#c26d47'],
+    storey: STOREY,
+    rise: 0.22,
+    roofing: 'hipped',
+    round: false,
+    storeys: (lotStoreys) => lotStoreys,
+  },
+  // Timber and plaster under steep gables of slate, shingle and thatch, their gable ends to the street.
+  medieval: {
+    walls: ['#d8ccae', '#c9b996', '#bfae8c'],
+    roofs: ['#5f5852', '#6e5c4a', '#7d6a52', '#8a7a5a'],
+    storey: STOREY,
+    rise: 0.6,
+    roofing: 'gabled',
+    round: false,
+    storeys: (lotStoreys) => lotStoreys,
+  },
+  // Ochre stucco under hipped roofs of tile, a little taller a storey.
+  renaissance: {
+    walls: ['#dcc394', '#cfb07c', '#e2cfa8'],
+    roofs: ROOFS,
+    storey: 0.048,
+    rise: 0.35,
+    roofing: 'hipped',
+    round: false,
+    storeys: (lotStoreys) => lotStoreys,
+  },
+  // Brick terraces under slate, a storey taller.
+  industrial: {
+    walls: ['#9a5843', '#8b4d3a', '#a5624b', '#7f4a3a'],
+    roofs: ['#4f545b', '#5a6067', '#464a50'],
+    storey: STOREY,
+    rise: 0.28,
+    roofing: 'gabled',
+    round: false,
+    storeys: (lotStoreys) => lotStoreys + 1,
+  },
+  // Concrete and glass blocks with flat roofs, twice as many storeys and one more, so those near the middle, taller as
+  //  the city grows, stand over the rest.
+  modern: {
+    walls: ['#b8bdc2', '#a9b1b9', '#c8c5be', '#9ea6ad'],
+    roofs: ['#7d838a', '#6f757c'],
+    storey: 0.042,
+    rise: 0.05,
+    roofing: 'flat',
+    round: false,
+    storeys: (lotStoreys) => lotStoreys * 2 + 1,
+  },
+};
+
+/** How a city's buildings look in `era`: as the map has always drawn them, with none. */
+export const lookOf = (era?: Era | null): EraLook =>
+  era ? LOOKS[era] ?? UNDATED : UNDATED;
+
+/** What stands on a lot, as `look` has it: its walls' and roof's colours, its storeys, and how tall each is. */
+export type Building = {
+  walls: string;
+  roof: string;
+  storeys: number;
+  storey: number;
+};
+
+// The share of a lot's roof (`Lot#roof`, its own, from 0 to 1) its walls are picked by, apart from its roof's.
+const WALLS_FROM_ROOF = 7;
+
+/** The building `look` puts on `lot`: its colours by the lot's own share, and its storeys from the lot's. */
+export const buildingOf = (lot: Lot, look: EraLook): Building => ({
+  walls:
+    look.walls[
+      Math.floor(((lot.roof * WALLS_FROM_ROOF) % 1) * look.walls.length)
+    ]!,
+  roof: look.roofs[Math.floor(lot.roof * look.roofs.length)]!,
+  storeys: look.storeys(lot.storeys),
+  storey: look.storey,
+});
+
+export default lookOf;

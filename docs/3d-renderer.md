@@ -1339,6 +1339,25 @@ How the kit is made:
 - **The built-in kit** makes buildings by code, from a footprint, a number of floors, a roof type and materials.
 - **A model set** can replace any building, or the whole kit, for each era. It can also give a civilization a style of
   its own, as Civ2's art does [verified: `cities.styles` in `packages/tileset-civ2/civ2.json`].
+- **As built (4.2, first part: a look for each era;** `overlay/eras.ts`, laid by `overlayMesh.ts`'s `house`):
+  - A city's plan carries its owner's age (`CityPlan#era`, from `city.player.era`, D9), a rival's as its stand-in
+    carries it, and so does each square its houses spill onto (`SuburbPlan#era`). A new era changes the plan, so its
+    squares are laid again. With no age (a world with no game), there's none, and it's laid as it always was.
+  - The lots are the same in every era: the streets, where each building stands, how wide it is and which way it
+    faces. Only what stands there changes. Every building's roof still reaches its lot's edges and no further, with its
+    walls under its eaves.
+  - Each era's buildings (`LOOKS`), their walls and roofs in colours seeded by lot, none their owner's:
+    - **ancient:** huts, round daub walls under thatched cones, a storey each, lower than a house;
+    - **classical:** whitewashed stone under low hipped roofs of terracotta;
+    - **medieval:** timber and plaster under steep gables of slate, shingle and thatch, their gable ends to the street;
+    - **renaissance:** ochre stucco under hipped roofs of tile, a little taller a storey;
+    - **industrial:** brick under slate gables, a storey taller;
+    - **modern:** concrete and glass blocks with flat roofs, twice as many storeys and one more, so those near the
+      middle, taller as the city grows, stand over the rest.
+  - Fires in disorder and flags celebrating stand on the roofs as each era builds them: in every era, over 8 seeds
+    of the suites' cities, every city had as many as its size has.
+  - The whole city changes at once, as the owner's age does. The plan's gradual rebuilding, a few lots a turn (§7.2),
+    would need the turn each age began, which the page isn't sent.
 
 Landmark buildings replace ordinary lots near the middle:
 

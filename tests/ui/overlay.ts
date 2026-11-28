@@ -15,7 +15,8 @@
 import * as Civ1Features from '@civ-clone/civ1-world/TerrainFeatures';
 import * as Civ2Features from '@civ-clone/civ2-world/TerrainFeatures';
 import { Color, Vector3 } from 'three';
-import { Tile } from '@civ-clone/ui-protocol/types';
+import { Era, Tile } from '@civ-clone/ui-protocol/types';
+import { HOUSE, LOOKS, UNDATED } from '@civ-clone/ui-map-3d/overlay/eras';
 import {
   specialLook,
   specialTable,
@@ -3101,6 +3102,257 @@ const landOf = (
       wallReach.every((share) => share < 0.9),
     ],
     [11, true, true, true]
+  );
+}
+
+// A city in each era (spec §7.3, `eras.ts`), its owner's age (D9) as its player carries it, a rival's stand-in's
+//  alike: its plan carries the era, and none with no age, so it's laid as it always has been; the same lots in every
+//  era; laid in its era's walls, none of another era's or those with no era; every roof out to its lot's edges and no
+//  further, its walls under the eaves; huts round, lower than houses with no era, and modern blocks taller, their
+//  roofs slabs; and a city's houses on a neighbour's square in its era too.
+{
+  const eraCity = (era?: Era, rioting = false) =>
+      ({
+        ...square(['Road']),
+        city: {
+          id: 'City-Era',
+          name: 'Era',
+          growth: { size: 8 },
+          player: era ? { era } : {},
+          civilDisorderDeclared: rioting,
+        },
+      } as unknown as Parameters<typeof overlayFor>[0]),
+    at = place(17, 3),
+    units: [number, number] = [at.centre[0], at.centre[1] + IN_FRONT_OF_CITY],
+    eras = Object.keys(LOOKS) as Era[],
+    undated = overlayFor(eraCity(), [])!,
+    { lots } = sprawl(at, undated.city!, units),
+    // Each point laid in one of `colours`: where it is, and how high.
+    pointsIn = (overlay: SquareOverlay, colours: readonly string[]) => {
+      const laid = soup(),
+        wanted = colours.map((css) => new Color(css)),
+        found: [number, number, number][] = [];
+
+      layOverlay(overlay, at, laid);
+
+      for (let point = 0; point < laid.colours.length; point += 3) {
+        if (
+          wanted.some(
+            ({ r, g, b }) =>
+              Math.abs(laid.colours[point]! - r) < 1e-4 &&
+              Math.abs(laid.colours[point + 1]! - g) < 1e-4 &&
+              Math.abs(laid.colours[point + 2]! - b) < 1e-4
+          )
+        ) {
+          found.push([
+            laid.positions[point]!,
+            laid.positions[point + 1]!,
+            laid.positions[point + 2]!,
+          ]);
+        }
+      }
+
+      return found;
+    },
+    // The lot a point's most within, and how far out it is, as a share of the half-width, along the lot's own sides.
+    lotOf = ([u, , v]: [number, number, number]) =>
+      lots
+        .map((lot) => {
+          const du = u - lot.at[0],
+            dv = v - lot.at[1];
+
+          return {
+            lot,
+            share:
+              Math.max(
+                Math.abs(du * Math.cos(lot.facing) - dv * Math.sin(lot.facing)),
+                Math.abs(du * Math.sin(lot.facing) + dv * Math.cos(lot.facing))
+              ) /
+              (lot.width / 2),
+          };
+        })
+        .reduce((best, each) => (each.share < best.share ? each : best)),
+    wallsOf = (era?: Era) => (era ? LOOKS[era].walls : [HOUSE]),
+    // Laid in each era, and with none: its walls' and its roofs' points.
+    laid = [undefined, ...eras].map((era) => {
+      const overlay = overlayFor(eraCity(era), [])!;
+
+      return {
+        era,
+        overlay,
+        walls: pointsIn(overlay, wallsOf(era)),
+        roofs: pointsIn(overlay, era ? LOOKS[era].roofs : ROOFS),
+        others: pointsIn(
+          overlay,
+          [undefined, ...eras]
+            .filter((other) => other !== era)
+            .flatMap((other) => wallsOf(other))
+        ),
+      };
+    }),
+    shares = (points: [number, number, number][]) =>
+      points.map((point) => lotOf(point).share),
+    tallest = (era?: Era) => {
+      const each = laid.find((one) => one.era === era)!;
+
+      return Math.max(...each.roofs.map(([, y]) => y));
+    },
+    // How far each lot's roof rises, from its lowest point to its highest.
+    rises = (era?: Era) => {
+      const each = laid.find((one) => one.era === era)!,
+        byLot = new Map<Lot, number[]>();
+
+      each.roofs.forEach((point) => {
+        const { lot } = lotOf(point);
+
+        byLot.set(lot, [...(byLot.get(lot) ?? []), point[1]]);
+      });
+
+      return [...byLot].map(
+        ([lot, ys]) => (Math.max(...ys) - Math.min(...ys)) / lot.width
+      );
+    },
+    // How far out each lot's roof's highest points reach, as a share of its half-width: 0 for a peak, 1 for a slab.
+    topsReach = (era?: Era) => {
+      const each = laid.find((one) => one.era === era)!,
+        byLot = new Map<Lot, [number, number, number][]>();
+
+      each.roofs.forEach((point) => {
+        const { lot } = lotOf(point);
+
+        byLot.set(lot, [...(byLot.get(lot) ?? []), point]);
+      });
+
+      return [...byLot.values()].map((points) => {
+        const top = Math.max(...points.map(([, y]) => y));
+
+        return Math.max(
+          ...points
+            .filter(([, y]) => y > top - 1e-6)
+            .map((point) => lotOf(point).share)
+        );
+      });
+    },
+    // A neighbour's square with a city of size 20 beside it, west, in `era`.
+    suburbIn = (era?: Era) =>
+      overlayFor(square(['Irrigation'], { terrain: 'Grassland' }), [
+        {
+          offset: [-1, 0],
+          tile: {
+            improvements: [],
+            city: {
+              id: 'City-Big',
+              name: 'Big',
+              growth: { size: 20 },
+              player: era ? { era } : {},
+            },
+          },
+        } as unknown as OverlayNeighbour,
+      ])!;
+
+  expect(
+    'its plan carries its era, none with no age, and its lots are the same in every era',
+    [
+      eras.map((era) => overlayFor(eraCity(era), [])!.city!.era),
+      'era' in undated.city!,
+      eras.every(
+        (era) =>
+          JSON.stringify(
+            sprawl(at, overlayFor(eraCity(era), [])!.city!, units).lots
+          ) === JSON.stringify(lots)
+      ),
+    ],
+    [eras, false, true]
+  );
+
+  expect(
+    "each laid in its era's walls, none of another's; every roof out to its lot's edges and no further, its walls " +
+      'under the eaves',
+    laid.map(({ era, walls, roofs, others }) => [
+      era ?? 'none',
+      walls.length > 0,
+      others.length,
+      shares(roofs).every((share) => share <= 1 + 1e-4),
+      shares(roofs).some((share) => share > 1 - 1e-4),
+      shares(walls).every((share) => share < 0.9),
+    ]),
+    [undefined, ...eras].map((era) => [
+      era ?? 'none',
+      true,
+      0,
+      true,
+      true,
+      true,
+    ])
+  );
+
+  expect(
+    'huts round, lower than houses with no era; modern blocks taller, their roofs slabs; the rest pitched',
+    [
+      Math.min(...shares(laid.find(({ era }) => era === 'ancient')!.walls)) <
+        0.7,
+      Math.min(...shares(laid.find(({ era }) => era === undefined)!.walls)) >
+        0.85,
+      tallest('ancient') < tallest(),
+      tallest('modern') > tallest(),
+      rises('modern').every((rise) => rise <= LOOKS.modern.rise + 1e-6),
+      topsReach('modern').every((reach) => reach > 1 - 1e-4),
+      topsReach().every((reach) => reach < 1e-4),
+      [undefined, ...eras]
+        .filter((era) => era !== 'modern')
+        .every((era) =>
+          rises(era).every(
+            (rise) => Math.abs(rise - (era ? LOOKS[era] : UNDATED).rise) < 1e-4
+          )
+        ),
+    ],
+    [true, true, true, true, true, true, true, true]
+  );
+
+  // Rioting, in each era: how many roofs burn, and whether each one's flames start from its eaves as it's laid under
+  //  them.
+  const burning = (era?: Era) => {
+    const rioting = overlayFor(eraCity(era, true), [])!,
+      roofs = pointsIn(rioting, era ? LOOKS[era].roofs : ROOFS),
+      flames = pointsIn(rioting, FLAMES),
+      lowest = (points: [number, number, number][]) => {
+        const byLot = new Map<Lot, number>();
+
+        points.forEach((point) => {
+          const { lot } = lotOf(point);
+
+          byLot.set(lot, Math.min(byLot.get(lot) ?? Infinity, point[1]));
+        });
+
+        return byLot;
+      },
+      eaves = lowest(roofs),
+      fires = lowest(flames);
+
+    return [
+      fires.size,
+      Math.max(
+        ...[...fires].map(([lot, base]) => Math.abs(base - eaves.get(lot)!))
+      ) < 1e-4,
+    ];
+  };
+
+  expect(
+    'rioting, in each era: its fires on its roofs as that era builds them, each rising from its roof’s eaves',
+    [undefined, ...eras].map(burning),
+    [undefined, ...eras].map(() => [3, true])
+  );
+
+  expect(
+    "a city's houses on a neighbour's square in its era, none with no age",
+    [
+      suburbIn('medieval').suburbs.map(({ era }) => era),
+      suburbIn().suburbs.map((plan) => 'era' in plan),
+      pointsIn(suburbIn('medieval'), LOOKS.medieval.walls).length > 0,
+      pointsIn(suburbIn('medieval'), [HOUSE]).length,
+      pointsIn(suburbIn(), [HOUSE]).length > 0,
+    ],
+    [['medieval'], [false], true, 0, true]
   );
 }
 
