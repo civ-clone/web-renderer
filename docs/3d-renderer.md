@@ -2050,10 +2050,10 @@ in its set (plan 2.2). It's in the model's entry:
   from that joint to its target, as its kind flies. A shot may be given only in a role that has a clip. The set says
   what flies, as its model knows what it holds, not the unit's type.
 - **`strikes`** say when, in seconds into a role's clip, its blow lands, hand to hand, where it lets nothing fly: the
-  Fanatic's torch thrust, `"strikes": { "fight": 0.5 }`, or the Cavalry's sabre slash and the Knights' lance, 0.55.
-  Without one, the blow falls a fifth of a second in, which only a quick jab fits. Given only in a role that has a clip,
-  after its start and no later than its clip's over (to a thousandth of a second, as a file keeps a clip's times in 32
-  bits).
+  Fanatic's torch thrust, `"strikes": { "fight": 0.5 }`, or the Cavalry's sabre slash and the Knights' lance thrust,
+  0.55. Without one, the blow falls a fifth of a second in, which only a quick jab fits. Given only in a role that has
+  a clip, after its start and no later than its clip's end, to a thousandth of a second, as a file keeps clip times in
+  32 bits.
 - **Checked as it's read** (`modelSet.ts`): its file as a model's is, a name for each clip, each shot's time, joint
   and kind, of those the map draws, and each strike's time, over 0, in a role with a clip. A clip for a role the map
   doesn't play, as a later one may, is left out. One the map can't play is dropped, and its model's drawn as it
