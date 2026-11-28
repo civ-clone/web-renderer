@@ -1994,7 +1994,7 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
   - 20 models, each drawing a unit type: Settlers, Warrior, Knight, Explorer, Sail, Crusader, Musketman, Rifleman,
     Cavalry, Dragoon, Alpine Troops, Partisan, Spy, Marine, Engineer, Bomber, Stealth Bomber, Frigate, Ironclad and
     Transport;
-  - about 8.2 MB in all, and 5.9 MB more for the rigged copies of those that have clips.
+  - about 8.2 MB in all, and 6.7 MB more for the rigged copies of those that have clips.
 
 - **Realistic units adapted from their authors'**
   ([civ-clone/models-realistic-by](https://github.com/civ-clone/models-realistic-by), CC BY 4.0, from Sketchfab, but
@@ -2050,9 +2050,10 @@ in its set (plan 2.2). It's in the model's entry:
   from that joint to its target, as its kind flies. A shot may be given only in a role that has a clip. The set says
   what flies, as its model knows what it holds, not the unit's type.
 - **`strikes`** say when, in seconds into a role's clip, its blow lands, hand to hand, where it lets nothing fly: the
-  Fanatic's torch thrust, `"strikes": { "fight": 0.5 }`, or the Cavalry's sabre slash, 0.55. Without one, the blow
-  falls a fifth of a second in, which only a quick jab fits. Given only in a role that has a clip, after its start and
-  no later than its clip's over (to a thousandth of a second, as a file keeps a clip's times in 32 bits).
+  Fanatic's torch thrust, `"strikes": { "fight": 0.5 }`, or the Cavalry's sabre slash and the Knights' lance, 0.55.
+  Without one, the blow falls a fifth of a second in, which only a quick jab fits. Given only in a role that has a clip,
+  after its start and no later than its clip's over (to a thousandth of a second, as a file keeps a clip's times in 32
+  bits).
 - **Checked as it's read** (`modelSet.ts`): its file as a model's is, a name for each clip, each shot's time, joint
   and kind, of those the map draws, and each strike's time, over 0, in a role with a clip. A clip for a role the map
   doesn't play, as a later one may, is left out. One the map can't play is dropped, and its model's drawn as it
@@ -2084,7 +2085,8 @@ in its set (plan 2.2). It's in the model's entry:
   from there into how they idle (below). The Cavalry's followed, since models-realistic-cc0 9b87297e, who trot: horse
   and rider are one figure, one skin, its root joint the horse's (`mount_hips`), which needed nothing here, as nothing
   looks for a joint of its own by name, only a shot's, as its manifest names it. The Dragoons' followed, since
-  models-realistic-cc0 97fec702, who trot as the Cavalry do, with the same keys.
+  models-realistic-cc0 97fec702, who trot as the Cavalry do, with the same keys, and the Knights', since its b0d0b355,
+  who trot under their horses' caparisons, which drape as they fall.
 - **Setting off and stopping** (#1410): short of its stride, as it gets going and as it stops, its figures play
   `move` over `idle`, as far as it's short (`Walker#stride`, its speed over its full pace unhurried; `ClipUnder`).
   So they ease from how they idled on the square they left into their walk, and from their walk into how they'll idle
