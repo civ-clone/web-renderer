@@ -1120,6 +1120,95 @@ const unitMoves = (state: GameState, id: string): number | undefined =>
   );
 }
 
+// D9: a player's age, which the map draws their cities in, read from the city's square as the map is handed it
+//  (`city.player.era`). Ours goes as an update of that key alone, with our city's square in the same batch, as the
+//  worker sends them; a rival's on its stand-in, inline with its city's square.
+{
+  const objectMap = makeMap(),
+    city = (id: string, player: string, tile: string): PlainObject => ({
+      _: 'City',
+      __: ['City', 'DataObject'],
+      id,
+      civilDisorderDeclared: false,
+      growth: { size: 1 },
+      name: id,
+      player: ref(player),
+      tile: ref(tile),
+    }),
+    square = (id: string, x: number, cityId: string): PlainObject => ({
+      ...playerTile(id, x),
+      city: ref(cityId),
+    }),
+    rival = (era: string): PlainObject => ({
+      _: 'Player',
+      __: ['Player', 'DataObject'],
+      id: 'Player-2',
+      era,
+    });
+
+  Object.assign(objectMap.objects, {
+    'City-1': city('City-1', 'Player-1', 'Tile-1'),
+    'City-2': city('City-2', 'Player-2', 'Tile-2'),
+    'Player-2': rival('ancient'),
+    'Tile-1': square('Tile-1', 0, 'City-1'),
+    'Tile-2': square('Tile-2', 1, 'City-2'),
+  });
+  Object.assign(objectMap.objects['Player-1'] as PlainObject, {
+    cities: [ref('City-1')],
+    era: 'ancient',
+  });
+
+  const { queued, state } = setup(objectMap),
+    // Each square queued, and the era of the city on it as the map reads it once the update's done: from the world's
+    //  tiles, as it redraws a square queued from those (`MapView3D#takeTiles`).
+    eras = (): string => {
+      state.update();
+
+      return queued
+        .splice(0)
+        .map(({ id }) => {
+          const tile = (state.data().player.world.tiles as PlainObject[]).find(
+            (worldTile) => worldTile.id === id
+          );
+
+          return `${id} ${tile?.city?.player?.era}`;
+        })
+        .join(', ');
+    };
+
+  state.update();
+  queued.splice(0);
+
+  state.applyPatches([
+    {
+      'Player-1': {
+        type: 'update',
+        index: 'era',
+        value: { hierarchy: 'classical', objects: {} },
+      },
+    },
+    update('Tile-1', ref('Tile-1'), {
+      'Tile-1': square('Tile-1', 0, 'City-1'),
+    }),
+  ]);
+  check(
+    "our age sent as that key alone, with our city's square: the map reads the city in it",
+    eras() === 'Tile-1 classical'
+  );
+
+  state.applyPatches([
+    update('Tile-2', ref('Tile-2'), {
+      'Tile-2': square('Tile-2', 1, 'City-2'),
+      'City-2': city('City-2', 'Player-2', 'Tile-2'),
+      'Player-2': rival('medieval'),
+    }),
+  ]);
+  check(
+    "a rival's age on its stand-in, inline with its city's square: the map reads the city in it",
+    eras() === 'Tile-2 medieval'
+  );
+}
+
 finished = true;
 
 if (failures.length > 0) {

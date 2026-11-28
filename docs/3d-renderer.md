@@ -241,7 +241,7 @@ prerequisite P1) with a `walled` flag on every city, the first piece of `appeara
   Complete Civ2 support probably needs this anyway. A city's `era` is its owner's age.
 
   **As built (2026-11-28):** each player's age is `era` on their `Player`, one of `ancient`, `classical`, `medieval`,
-  `renaissance`, `industrial` and `modern` (the protocol's `Era`). Nothing draws it yet.
+  `renaissance`, `industrial` and `modern` (the protocol's `Era`). The map draws a city's buildings in it (§7.3).
   - **The rule set decides it** through the worker rules' `era` hook. Under rules without one, no player has it.
   - **Civ1:** the latest of civ1-enhanced's research tiers the player knows an advance of (`lib/latestTier`, the tiers
     its ages and research costs use), whether the ages are on or not. Its eight ages are folded into six: Electric
@@ -1288,8 +1288,8 @@ All of these are driven by map events (§8):
     colour of its own lot's, none the owner's.
   - A city attacked is laid as it was till the battle's blow, as its marker shows it: one that shrinks loses its outer
     houses then, and one destroyed its whole town.
-  - Still to come: side streets following the land, worked squares further out, eras' buildings, landmarks and the
-    palace, docks.
+  - Still to come: side streets following the land, worked squares further out, modernising a few lots at a time,
+    landmarks and the palace, docks.
 - **As built (4.1, second part: neighbouring squares;** `suburb` in `overlay/sprawl.ts`, laid by `overlayMesh.ts`):
   - From size 4, a city's houses spill onto the squares round it. Each square lays them on its own ground, as each lays
     its own half of a road, from the city beside it (`overlayFor`'s `suburbs`: its seed, how far it's spread, and the
@@ -1339,6 +1339,29 @@ How the kit is made:
 - **The built-in kit** makes buildings by code, from a footprint, a number of floors, a roof type and materials.
 - **A model set** can replace any building, or the whole kit, for each era. It can also give a civilization a style of
   its own, as Civ2's art does [verified: `cities.styles` in `packages/tileset-civ2/civ2.json`].
+- **As built (4.2, first part: a look for each era;** `overlay/eras.ts`, laid by `overlayMesh.ts`'s `house`):
+  - A city's plan carries its owner's age (`CityPlan#era`, from `city.player.era`, D9), a rival's as its stand-in
+    carries it, and so does each square its houses spill onto (`SuburbPlan#era`). A new era changes the plan, so its
+    squares are laid again. With no age (a world with no game), there's none, and it's laid as it always was.
+  - The lots are the same in every era: the streets, where each building stands, how wide it is and which way it
+    faces. Only what stands there changes. Every building's roof still reaches its lot's edges and no further, with its
+    walls under its eaves.
+  - Each era's buildings (`LOOKS`), their walls and roofs in colours seeded by lot, none their owner's:
+    - **ancient:** huts, round daub walls under thatched cones, a storey each, lower than a house;
+    - **classical:** whitewashed stone under low hipped roofs of terracotta;
+    - **medieval:** timber and plaster under steep gables of slate, shingle and thatch, their gable ends to the street;
+    - **renaissance:** ochre stucco under hipped roofs of tile, a little taller a storey;
+    - **industrial:** brick under slate gables, a storey taller;
+    - **modern:** concrete and glass blocks with flat roofs, twice as many storeys and one more, so those near the
+      middle, taller as the city grows, stand over the rest; nine at the most (`TOWERS`), so a big city's middle
+      doesn't tower without limit over its units, which stand in front of it (a camera turned to look across it at
+      its lowest can still lose a unit behind one).
+  - Fires in disorder and flags celebrating stand on the roofs as each era builds them: in every era, over 8 seeds
+    of the suites' cities, every city had as many as its size has.
+  - The whole city changes at once, as the owner's age does. §7.2's gradual rebuilding, a few lots a turn, would need
+    the turn each age began, which the page isn't sent.
+  - A city taken stays in its old owner's age till its battle's blow, as its town's kept till then, and is then in its
+    new owner's.
 
 Landmark buildings replace ordinary lots near the middle:
 

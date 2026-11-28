@@ -17,9 +17,12 @@
 //    left standing as a road's built keeping its fire, and its smoke the same, almost always;
 //  - celebrating (`celebration.ts`), flags on its roofs, each pole rising from a roof's peak, its pennant from the top
 //    along the city's one wind, clear of every other roof and of its units' room, as many as its size has or as there
-//    are roofs for; the same for the same city.
+//    are roofs for; the same for the same city;
+//  - both of those in every era (`eras.ts`), its roofs as that era builds them, over fewer seeds.
 
 import { Color, Euler, Mesh, Vector3 } from 'three';
+import { LOOKS, buildingOf, lookOf } from '@civ-clone/ui-map-3d/overlay/eras';
+import type { Era } from '@civ-clone/ui-protocol/types';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import Land from '@civ-clone/ui-map-3d/Land';
 import World from '@civ-clone/ui-map/components/World';
@@ -41,12 +44,7 @@ import sprawl, {
   suburbStepsFor,
   tierFor,
 } from '@civ-clone/ui-map-3d/overlay/sprawl';
-import {
-  ROOFS,
-  ROOF_RISE,
-  STOREY,
-  roadHalf,
-} from '@civ-clone/ui-map-3d/overlay/overlayMesh';
+import { ROOFS, roadHalf } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
 import { OverlayMesh } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
 import {
   IN_FRONT_OF_CITY,
@@ -95,6 +93,24 @@ Object.assign(globalThis, {
 });
 
 type Point = readonly [number, number];
+
+// Every era a city's buildings are built in (`eras.ts`).
+const ERAS = Object.keys(LOOKS) as Era[];
+
+// A roof as the overlay lays it on flat land `ground` high, its building in `era` (none: as with no era): its eaves
+//  over its storeys, each its era's height, and its peak over them, as high as its era's roofs rise.
+const roofIn = (lot: Lot, era: Era | undefined, ground: number) => {
+  const look = lookOf(era),
+    { storeys, storey } = buildingOf(lot, look),
+    eaves = ground + storeys * storey;
+
+  return {
+    at: lot.at,
+    width: lot.width,
+    eaves,
+    peak: eaves + lot.width * look.rise,
+  };
+};
 
 // A square on a square grid, at (`x`, `y`).
 const squareAt = (x: number, y: number): SprawlPlace => ({
@@ -1589,17 +1605,9 @@ expect(
     seas: (readonly (readonly [number, number])[])[] = [[], [north], [west]],
     perColumn = 2 + DISORDER.puffs,
     ground = 0.02,
-    // A roof as the overlay lays it, on flat land 0.02 up: its eaves over its storeys, and its peak over them.
-    roofOf = (lot: Lot) => {
-      const eaves = ground + lot.storeys * STOREY;
-
-      return {
-        at: lot.at,
-        width: lot.width,
-        eaves,
-        peak: eaves + lot.width * ROOF_RISE,
-      };
-    },
+    // A roof as the overlay lays it, on flat land 0.02 up, in the era being swept (`eras.ts`): its eaves over its
+    //  storeys, and its peak over them.
+    roofOf = (lot: Lot) => roofIn(lot, era, ground),
     // How far a point is from a lot's square, along the ground, its roof's eaves out to the square's edges, turned as
     //  it faces: 0 within.
     fromSquare = (
@@ -1616,102 +1624,110 @@ expect(
       );
     },
     wrong: string[] = [];
-  // How many cities had no roof to burn, and how many fewer columns than their size has.
+  // How many cities had no roof to burn, and how many fewer columns than their size has; and the era being swept.
   let behindPlaza = 0,
-    short = 0;
+    short = 0,
+    era: Era | undefined;
 
-  for (let seed = 1; seed <= 30; seed++) {
-    sizes.forEach((size) =>
-      wayss.forEach((ways) =>
-        seas.forEach((sea) => {
-          const columns = disorderColumns(size),
-            { lots } = sprawl(place, planFor(seed, size, ways, sea), units),
-            pieces = disorderPieces({
-              centre,
-              units,
-              roofs: lots.map(roofOf),
-              seed,
-              columns,
-              ground: () => ground,
-            }),
-            count = pieces.length / perColumn,
-            fires = pieces.filter((piece) => piece.kind === 'fire'),
-            onGround = fires.every(
-              ({ at: [u, , v] }) =>
-                Math.abs(u - centre[0]) <= DISORDER.fireWidth &&
-                Math.abs(v - (centre[1] - DISORDER.behindPlaza)) <= 1e-9
-            ),
-            name = `${seed} ${size} ${ways.join('|')} ${sea.join('|')}`;
+  // With no era, 30 seeds; in each era, its own buildings' heights, 8.
+  for (const sweep of [undefined, ...ERAS])
+    for (let seed = 1; seed <= (sweep ? 8 : 30); seed++) {
+      era = sweep;
+      sizes.forEach((size) =>
+        wayss.forEach((ways) =>
+          seas.forEach((sea) => {
+            const columns = disorderColumns(size),
+              { lots } = sprawl(place, planFor(seed, size, ways, sea), units),
+              pieces = disorderPieces({
+                centre,
+                units,
+                roofs: lots.map(roofOf),
+                seed,
+                columns,
+                ground: () => ground,
+              }),
+              count = pieces.length / perColumn,
+              fires = pieces.filter((piece) => piece.kind === 'fire'),
+              onGround = fires.every(
+                ({ at: [u, , v] }) =>
+                  Math.abs(u - centre[0]) <= DISORDER.fireWidth &&
+                  Math.abs(v - (centre[1] - DISORDER.behindPlaza)) <= 1e-9
+              ),
+              name = `${era ?? 'none'} ${seed} ${size} ${ways.join(
+                '|'
+              )} ${sea.join('|')}`;
 
-          behindPlaza += onGround ? 1 : 0;
-          short += count < columns ? 1 : 0;
+            behindPlaza += onGround ? 1 : 0;
+            short += count < columns ? 1 : 0;
 
-          if (!Number.isInteger(count) || count < 1 || count > columns) {
-            wrong.push(`${name}: ${pieces.length} pieces`);
-          }
-
-          // Each flame on a roof behind the middle, rising from its eaves, half as wide as it, within it.
-          fires.forEach(({ at: [u, y, v], size: [width, height] }) => {
-            const base = y - height / 2;
-
-            if (
-              !onGround &&
-              !lots.some(
-                (lot) =>
-                  lot.at[1] < centre[1] &&
-                  Math.hypot(u - lot.at[0], v - lot.at[1]) + width / 2 <=
-                    lot.width / 2 + 1e-9 &&
-                  Math.abs(width - lot.width / 2) < 1e-9 &&
-                  Math.abs(base - roofOf(lot).eaves) < 1e-9
-              )
-            ) {
-              wrong.push(`${name}: a fire off a roof at ${u},${v}`);
-            }
-          });
-
-          // Clear of its units, and its smoke over every roof it reaches.
-          pieces.forEach((piece) => {
-            if (nearestTo(piece, units) < DISORDER_ROOM - 1e-9) {
-              wrong.push(`${name}: a ${piece.kind} in its units' room`);
+            if (!Number.isInteger(count) || count < 1 || count > columns) {
+              wrong.push(`${name}: ${pieces.length} pieces`);
             }
 
-            if (
-              piece.kind === 'smoke' &&
-              lots.some(
-                (lot) =>
-                  fromSquare(lot, piece.at[0], piece.at[2]) <
-                    piece.size[0] / 2 &&
-                  piece.at[1] - piece.size[1] / 2 < roofOf(lot).peak
-              )
-            ) {
-              wrong.push(`${name}: smoke in a roof`);
-            }
-          });
-
-          for (let column = 0; column < count; column++) {
-            const smoke = pieces
-                .slice(column * perColumn, (column + 1) * perColumn)
-                .filter((piece) => piece.kind === 'smoke'),
-              fromUnits = (piece: DisorderPiece) =>
-                Math.hypot(piece.at[0] - units[0], piece.at[2] - units[1]);
-
-            smoke.slice(1).forEach((piece, at) => {
-              const under = smoke[at]!;
+            // Each flame on a roof behind the middle, rising from its eaves, half as wide as it, within it.
+            fires.forEach(({ at: [u, y, v], size: [width, height] }) => {
+              const base = y - height / 2;
 
               if (
-                piece.at[1] <= under.at[1] ||
-                piece.size[0] <= under.size[0] ||
-                fromUnits(piece) <= fromUnits(under) ||
-                piece.alpha >= under.alpha
+                !onGround &&
+                !lots.some(
+                  (lot) =>
+                    lot.at[1] < centre[1] &&
+                    Math.hypot(u - lot.at[0], v - lot.at[1]) + width / 2 <=
+                      lot.width / 2 + 1e-9 &&
+                    Math.abs(width - lot.width / 2) < 1e-9 &&
+                    Math.abs(base - roofOf(lot).eaves) < 1e-9
+                )
               ) {
-                wrong.push(`${name}: column ${column} puff ${at + 1}`);
+                wrong.push(`${name}: a fire off a roof at ${u},${v}`);
               }
             });
-          }
-        })
-      )
-    );
-  }
+
+            // Clear of its units, and its smoke over every roof it reaches.
+            pieces.forEach((piece) => {
+              if (nearestTo(piece, units) < DISORDER_ROOM - 1e-9) {
+                wrong.push(`${name}: a ${piece.kind} in its units' room`);
+              }
+
+              if (
+                piece.kind === 'smoke' &&
+                lots.some(
+                  (lot) =>
+                    fromSquare(lot, piece.at[0], piece.at[2]) <
+                      piece.size[0] / 2 &&
+                    piece.at[1] - piece.size[1] / 2 < roofOf(lot).peak
+                )
+              ) {
+                wrong.push(`${name}: smoke in a roof`);
+              }
+            });
+
+            for (let column = 0; column < count; column++) {
+              const smoke = pieces
+                  .slice(column * perColumn, (column + 1) * perColumn)
+                  .filter((piece) => piece.kind === 'smoke'),
+                fromUnits = (piece: DisorderPiece) =>
+                  Math.hypot(piece.at[0] - units[0], piece.at[2] - units[1]);
+
+              smoke.slice(1).forEach((piece, at) => {
+                const under = smoke[at]!;
+
+                if (
+                  piece.at[1] <= under.at[1] ||
+                  piece.size[0] <= under.size[0] ||
+                  fromUnits(piece) <= fromUnits(under) ||
+                  piece.alpha >= under.alpha
+                ) {
+                  wrong.push(`${name}: column ${column} puff ${at + 1}`);
+                }
+              });
+            }
+          })
+        )
+      );
+    }
+
+  era = undefined;
 
   const same = (seed: number) =>
     JSON.stringify(
@@ -1894,16 +1910,8 @@ expect(
     centre = place.centre,
     units = inFrontOf(centre),
     ground = 0.02,
-    roofOf = (lot: Lot) => {
-      const eaves = ground + lot.storeys * STOREY;
-
-      return {
-        at: lot.at,
-        width: lot.width,
-        eaves,
-        peak: eaves + lot.width * ROOF_RISE,
-      };
-    },
+    // A roof as the overlay lays it, in the era being swept (`eras.ts`).
+    roofOf = (lot: Lot) => roofIn(lot, era, ground),
     // How far a point is from a lot's square, along the ground, turned as it faces: 0 within.
     fromSquare = ({ at: [lu, lv], width, facing }: Lot, u: number, v: number) =>
       Math.hypot(
@@ -1963,138 +1971,152 @@ expect(
   let cities = 0,
     flown = 0,
     wanted = 0,
-    none = 0;
+    none = 0,
+    era: Era | undefined;
 
-  for (let seed = 1; seed <= 30; seed++) {
-    [1, 2, 3, 4, 6, 8, 12, 20].forEach((size) =>
-      [[], [east], [north, south], [east, north, west, south]].forEach((ways) =>
-        [[], [north], [west]].forEach((sea) => {
-          const { plan, flags, lots, pieces } = piecesOf(seed, size, ways, sea),
-            poles = pieces.filter(({ kind }) => kind === 'pole'),
-            pennants = pieces.filter(({ kind }) => kind === 'pennant'),
-            name = `${seed} ${size} ${ways.join('|')} ${sea.join('|')}`,
-            winds = new Set<string>();
+  // With no era, 30 seeds; in each era, its own buildings' heights, 8.
+  for (const sweep of [undefined, ...ERAS])
+    for (let seed = 1; seed <= (sweep ? 8 : 30); seed++) {
+      era = sweep;
+      [1, 2, 3, 4, 6, 8, 12, 20].forEach((size) =>
+        [[], [east], [north, south], [east, north, west, south]].forEach(
+          (ways) =>
+            [[], [north], [west]].forEach((sea) => {
+              const { plan, flags, lots, pieces } = piecesOf(
+                  seed,
+                  size,
+                  ways,
+                  sea
+                ),
+                poles = pieces.filter(({ kind }) => kind === 'pole'),
+                pennants = pieces.filter(({ kind }) => kind === 'pennant'),
+                name = `${era ?? 'none'} ${seed} ${size} ${ways.join(
+                  '|'
+                )} ${sea.join('|')}`,
+                winds = new Set<string>();
 
-          cities++;
-          flown += poles.length;
-          wanted += flags;
-          none += poles.length === 0 ? 1 : 0;
-
-          if (
-            plan.celebration !== flags ||
-            poles.length !== pennants.length ||
-            poles.length > flags
-          ) {
-            wrong.push(`${name}: ${poles.length} of ${flags} flags`);
-          }
-
-          poles.forEach((pole: CelebrationPiece, index) => {
-            const pennant = pennants[index]!,
-              lot = lots.find(
-                ({ at: [lu, lv] }) =>
-                  Math.hypot(lu - pole.at[0], lv - pole.at[2]) < 1e-9
-              ),
-              top = pole.at[1] + pole.size[1] / 2,
-              du = pennant.at[0] - pole.at[0],
-              dv = pennant.at[2] - pole.at[2],
-              low = pennant.at[1] - pennant.size[1] / 2;
-
-            winds.add(Math.atan2(dv, du).toFixed(9));
-
-            if (
-              lot === undefined ||
-              Math.abs(pole.at[1] - pole.size[1] / 2 - roofOf(lot).peak) >
-                1e-9 ||
-              Math.abs(pole.size[1] - CELEBRATION.pole) > 1e-9 ||
-              Math.abs(pennant.at[1] + pennant.size[1] / 2 - top) > 1e-9 ||
-              Math.abs(Math.hypot(du, dv) * 2 - pennant.size[0]) > 1e-9 ||
-              Math.abs(Math.sin((pennant.turn + Math.atan2(dv, du)) / 2)) > 1e-9
-            ) {
-              wrong.push(`${name}: flag ${index} off its roof or pole`);
-
-              return;
-            }
-
-            [0, 0.25, 0.5, 0.75, 1].forEach((along) => {
-              const pu = pole.at[0] + du * 2 * along,
-                pv = pole.at[2] + dv * 2 * along;
+              cities++;
+              flown += poles.length;
+              wanted += flags;
+              none += poles.length === 0 ? 1 : 0;
 
               if (
-                Math.hypot(pu - units[0], pv - units[1]) <
-                DISORDER_ROOM - 1e-9
+                plan.celebration !== flags ||
+                poles.length !== pennants.length ||
+                poles.length > flags
               ) {
-                wrong.push(`${name}: flag ${index} in its units' room`);
+                wrong.push(`${name}: ${poles.length} of ${flags} flags`);
               }
 
-              if (
-                lots.some(
-                  (other) =>
-                    other !== lot &&
-                    fromSquare(other, pu, pv) <= 0 &&
-                    low < roofOf(other).peak
-                )
-              ) {
-                wrong.push(`${name}: flag ${index} in a roof`);
+              poles.forEach((pole: CelebrationPiece, index) => {
+                const pennant = pennants[index]!,
+                  lot = lots.find(
+                    ({ at: [lu, lv] }) =>
+                      Math.hypot(lu - pole.at[0], lv - pole.at[2]) < 1e-9
+                  ),
+                  top = pole.at[1] + pole.size[1] / 2,
+                  du = pennant.at[0] - pole.at[0],
+                  dv = pennant.at[2] - pole.at[2],
+                  low = pennant.at[1] - pennant.size[1] / 2;
+
+                winds.add(Math.atan2(dv, du).toFixed(9));
+
+                if (
+                  lot === undefined ||
+                  Math.abs(pole.at[1] - pole.size[1] / 2 - roofOf(lot).peak) >
+                    1e-9 ||
+                  Math.abs(pole.size[1] - CELEBRATION.pole) > 1e-9 ||
+                  Math.abs(pennant.at[1] + pennant.size[1] / 2 - top) > 1e-9 ||
+                  Math.abs(Math.hypot(du, dv) * 2 - pennant.size[0]) > 1e-9 ||
+                  Math.abs(Math.sin((pennant.turn + Math.atan2(dv, du)) / 2)) >
+                    1e-9
+                ) {
+                  wrong.push(`${name}: flag ${index} off its roof or pole`);
+
+                  return;
+                }
+
+                [0, 0.25, 0.5, 0.75, 1].forEach((along) => {
+                  const pu = pole.at[0] + du * 2 * along,
+                    pv = pole.at[2] + dv * 2 * along;
+
+                  if (
+                    Math.hypot(pu - units[0], pv - units[1]) <
+                    DISORDER_ROOM - 1e-9
+                  ) {
+                    wrong.push(`${name}: flag ${index} in its units' room`);
+                  }
+
+                  if (
+                    lots.some(
+                      (other) =>
+                        other !== lot &&
+                        fromSquare(other, pu, pv) <= 0 &&
+                        low < roofOf(other).peak
+                    )
+                  ) {
+                    wrong.push(`${name}: flag ${index} in a roof`);
+                  }
+                });
+              });
+
+              if (winds.size > 1) {
+                wrong.push(`${name}: ${winds.size} winds`);
               }
-            });
-          });
 
-          if (winds.size > 1) {
-            wrong.push(`${name}: ${winds.size} winds`);
-          }
+              // Its wind within 50° of east or west, and its flags apart: each pennant from every other pole and
+              //  pennant.
+              pennants.forEach((pennant, index) => {
+                const pole = poles[index]!,
+                  wind = Math.atan2(
+                    pennant.at[2] - pole.at[2],
+                    pennant.at[0] - pole.at[0]
+                  ),
+                  from: [number, number] = [pole.at[0], pole.at[2]],
+                  tip: [number, number] = [
+                    pole.at[0] + (pennant.at[0] - pole.at[0]) * 2,
+                    pole.at[2] + (pennant.at[2] - pole.at[2]) * 2,
+                  ];
 
-          // Its wind within 50° of east or west, and its flags apart: each pennant from every other pole and pennant.
-          pennants.forEach((pennant, index) => {
-            const pole = poles[index]!,
-              wind = Math.atan2(
-                pennant.at[2] - pole.at[2],
-                pennant.at[0] - pole.at[0]
-              ),
-              from: [number, number] = [pole.at[0], pole.at[2]],
-              tip: [number, number] = [
-                pole.at[0] + (pennant.at[0] - pole.at[0]) * 2,
-                pole.at[2] + (pennant.at[2] - pole.at[2]) * 2,
-              ];
+                sides.add(Math.cos(wind) > 0 ? 'east' : 'west');
+                colours.add(pennant.colour);
 
-            sides.add(Math.cos(wind) > 0 ? 'east' : 'west');
-            colours.add(pennant.colour);
+                if (
+                  Math.abs(Math.cos(wind)) <
+                  Math.cos(CELEBRATION.windFromEastWest) - 1e-9
+                ) {
+                  wrong.push(`${name}: its wind ${wind}`);
+                }
 
-            if (
-              Math.abs(Math.cos(wind)) <
-              Math.cos(CELEBRATION.windFromEastWest) - 1e-9
-            ) {
-              wrong.push(`${name}: its wind ${wind}`);
-            }
+                pennants.forEach((other, at) => {
+                  const otherPole = poles[at]!,
+                    otherFrom: [number, number] = [
+                      otherPole.at[0],
+                      otherPole.at[2],
+                    ],
+                    otherTip: [number, number] = [
+                      otherPole.at[0] + (other.at[0] - otherPole.at[0]) * 2,
+                      otherPole.at[2] + (other.at[2] - otherPole.at[2]) * 2,
+                    ];
 
-            pennants.forEach((other, at) => {
-              const otherPole = poles[at]!,
-                otherFrom: [number, number] = [
-                  otherPole.at[0],
-                  otherPole.at[2],
-                ],
-                otherTip: [number, number] = [
-                  otherPole.at[0] + (other.at[0] - otherPole.at[0]) * 2,
-                  otherPole.at[2] + (other.at[2] - otherPole.at[2]) * 2,
-                ];
-
-              if (
-                at !== index &&
-                Math.min(
-                  toSegment(otherFrom, from, tip),
-                  toSegment(otherTip, from, tip),
-                  toSegment(from, otherFrom, otherTip),
-                  toSegment(tip, otherFrom, otherTip)
-                ) <
-                  CELEBRATION.apart - 1e-9
-              ) {
-                wrong.push(`${name}: flags ${index} and ${at} together`);
-              }
-            });
-          });
-        })
-      )
-    );
-  }
+                  if (
+                    at !== index &&
+                    Math.min(
+                      toSegment(otherFrom, from, tip),
+                      toSegment(otherTip, from, tip),
+                      toSegment(from, otherFrom, otherTip),
+                      toSegment(tip, otherFrom, otherTip)
+                    ) <
+                      CELEBRATION.apart - 1e-9
+                  ) {
+                    wrong.push(`${name}: flags ${index} and ${at} together`);
+                  }
+                });
+              });
+            })
+        )
+      );
+    }
 
   const same = (seed: number) =>
     JSON.stringify(piecesOf(seed, 9, [east], []).pieces);

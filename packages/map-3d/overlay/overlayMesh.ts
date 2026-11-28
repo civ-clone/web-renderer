@@ -58,6 +58,7 @@ import {
 import { IN_FRONT_OF_CITY } from '../markers/drawMarker';
 import disorderPieces, { Roof } from './disorder';
 import celebrationPieces from './celebration';
+import { EraLook, ROOFS, STOREY, UNDATED, buildingOf, lookOf } from './eras';
 import { ditherRank } from './thinning';
 import { standAt } from './stands';
 import { RiverPath } from '../terrain/relief';
@@ -1702,20 +1703,15 @@ const fields = (
   }
 };
 
-/** The colours a city's roofs come in, each building's seeded. */
-export const ROOFS = ['#9c5a3c', '#7d4a36', '#6f6a64', '#8b6b4a'] as const;
+// The colours a city's roofs come in with no era (`eras.ts`), as the suites read them from here.
+export { ROOFS };
 
-// A city's paving, its buildings' walls, and their roofs, each building's seeded: none in its owner's colours, which its
-//  name carries, so a city taken looks the same, as its marker does, till its battle's blow, as it's laid till then
-//  (`Land#keepCities`).
+// A city's paving, and how wide a building's walls are, under the eaves of a roof its lot's width. Its buildings'
+//  walls and roofs are its era's (`eras.ts`), each building's seeded: none in its owner's colours, which its name
+//  carries. So a city taken looks the same, as its marker does, till its battle's blow, as it's laid till then
+//  (`Land#keepCities`); then in its new owner's era.
 const PAVING = '#a39a88',
-  HOUSE = '#c4b8a2',
-  // How wide a building's walls are, under the eaves of a roof its lot's width.
   WALLED = 0.86;
-
-/** How tall a city's building's storey is, and how high its roof rises over its eaves, as a share of its width. */
-export const STOREY = 0.045,
-  ROOF_RISE = 0.4;
 
 /**
  * A city's sprawl on its lot (`sprawl.ts`): its plaza paved, its streets out to the roads and its quay, and a building
@@ -1733,12 +1729,15 @@ const city = (layer: Layer, plan: CityPlan): void => {
   streets.forEach(([from, to]) =>
     layer.strip(from, to, STREET, PAVING, LIFT.road, true)
   );
-  lots.forEach((lot) => house(layer, lot));
+  // Each building in its owner's era (`eras.ts`), on the same lots as in any other.
+  const look = lookOf(plan.era);
+
+  lots.forEach((lot) => house(layer, lot, { look }));
 
   // Its houses' roofs, as they're laid, for what's laid on them.
   const roofs = (): Roof[] =>
     lots.map((lot) => {
-      const { top, peak } = houseHeights(layer, lot);
+      const { top, peak } = houseHeights(layer, lot, heightsIn(lot, look));
 
       return { at: lot.at, width: lot.width, eaves: top, peak };
     });
@@ -1775,59 +1774,123 @@ const city = (layer: Layer, plan: CityPlan): void => {
   }
 };
 
+/** How tall a building stands: its storeys, each `storey` tall, and how high its roof rises over its eaves (`rise`). */
+type Heights = { storey: number; storeys: number; rise: number };
+
+// How tall the building `look` puts on `lot` stands.
+const heightsIn = (lot: Lot, look: EraLook): Heights => {
+  const { storeys, storey } = buildingOf(lot, look);
+
+  return { storey, storeys, rise: look.rise };
+};
+
 /**
- * How a house on `lot` stands, each storey `storey` tall: from the lowest of the ground under it, so it stands on a
- *  slope with no gap under any corner, to its storeys over the highest, and its roof's peak over that.
+ * How a house on `lot` stands: from the lowest of the ground under it, so it stands on a slope with no gap under any
+ *  corner, to its storeys over the highest, and its roof's peak over that (a flat roof's slab).
  */
 const houseHeights = (
   layer: Layer,
   lot: Lot,
-  storey = STOREY
+  { storey, storeys, rise }: Heights
 ): { low: number; top: number; peak: number } => {
   const grounds = [[lot.at[0], lot.at[1]] as const, ...footprintOf(lot)].map(
       ([gu, gv]) => layer.ground(gu, gv)
     ),
-    top = Math.max(...grounds) + storey * lot.storeys;
+    top = Math.max(...grounds) + storey * storeys;
 
   return {
     low: Math.min(...grounds) - 0.005,
     top,
-    peak: top + lot.width * ROOF_RISE,
+    peak: top + lot.width * rise,
   };
 };
 
-// A house on its lot, facing its way, its roof's eaves out to the lot's edges, standing on the land where it is: a
-//  city's, unless it's given walls, a roof and a storey's height of its own.
+/**
+ * A house on its lot, facing its way, its roof's eaves out to the lot's edges, standing on the land where it is: in a
+ *  city's era (`look`, `eras.ts`), as the map has always drawn them with none, unless it's given walls, a roof and a
+ *  storey's height of its own (a farmhouse's).
+ */
 const house = (
   layer: Layer,
   lot: Lot,
   {
-    walls = HOUSE,
-    roof = ROOFS[Math.floor(lot.roof * ROOFS.length)]!,
-    storey = STOREY,
-  }: { walls?: string; roof?: string; storey?: number } = {}
+    look = UNDATED,
+    walls,
+    roof,
+    storey,
+  }: { look?: EraLook; walls?: string; roof?: string; storey?: number } = {}
 ): void => {
   const {
       at: [bu, bv],
       width,
       facing,
     } = lot,
-    { low, top } = houseHeights(layer, lot, storey);
+    building = buildingOf(lot, look),
+    heights = { ...heightsIn(lot, look), storey: storey ?? building.storey },
+    { low, top } = houseHeights(layer, lot, heights),
+    rise = width * look.rise,
+    wallsCss = walls ?? building.walls,
+    roofCss = roof ?? building.roof;
+
+  // Round walls under a cone, as a hut's, or four under the roof its era has.
+  if (look.roofing === 'conical') {
+    layer.solid(
+      cylinder,
+      [bu, (low + top) / 2, bv],
+      [width * WALLED, top - low, width * WALLED],
+      wallsCss,
+      [0, facing, 0]
+    );
+    layer.solid(cone, [bu, top + rise / 2, bv], [width, rise, width], roofCss, [
+      0,
+      facing,
+      0,
+    ]);
+
+    return;
+  }
 
   layer.solid(
     box,
     [bu, (low + top) / 2, bv],
     [width * WALLED, top - low, width * WALLED],
-    walls,
+    wallsCss,
     [0, facing, 0]
   );
+
+  if (look.roofing === 'flat') {
+    // A slab over its walls, out to the lot's edges.
+    layer.solid(box, [bu, top + rise / 2, bv], [width, rise, width], roofCss, [
+      0,
+      facing,
+      0,
+    ]);
+
+    return;
+  }
+
+  if (look.roofing === 'gabled') {
+    // Two slopes to a ridge running back from its front, out to the lot's edges, its gable end to the street. A prism's
+    //  triangle's base is 0.866 across and a quarter below its middle, its peak half above.
+    layer.solid(
+      prism,
+      [bu, top + rise / 3, bv],
+      [width / (Math.sqrt(3) / 2), width, rise / 0.75],
+      roofCss,
+      [-Math.PI / 2, facing, 0],
+      'YXZ'
+    );
+
+    return;
+  }
+
   // A four-sided cone, turned an eighth to square with the walls: its base's corners at half its size, so a base
   //  `width` across, out to the lot's edges.
   layer.solid(
     pyramid,
-    [bu, top + (width * ROOF_RISE) / 2, bv],
-    [width * Math.SQRT2, width * ROOF_RISE, width * Math.SQRT2],
-    roof,
+    [bu, top + rise / 2, bv],
+    [width * Math.SQRT2, rise, width * Math.SQRT2],
+    roofCss,
     [0, facing + Math.PI / 4, 0]
   );
 };
@@ -1879,17 +1942,18 @@ const suburbs = (
       // And out of the rivers' channels.
       channels: layer.channels,
     },
+    // Each with the era its city's built in (`eras.ts`), as on its own square.
     lots = overlay.suburbs.flatMap((plan) =>
       suburb(place, plan, {
         ...clear,
         others: overlay.beside
           .filter((offset) => !same(offset, plan.city))
           .map((offset) => place.toward(offset)),
-      })
+      }).map((lot): [Lot, EraLook] => [lot, lookOf(plan.era)])
     );
 
-  return lots.map((lot) => {
-    house(layer, lot);
+  return lots.map(([lot, look]) => {
+    house(layer, lot, { look });
     // Round its corners, so what's round it keeps clear of every one.
     layer.taken.push([lot.at[0], lot.at[1], (lot.width / 2) * Math.SQRT2]);
 

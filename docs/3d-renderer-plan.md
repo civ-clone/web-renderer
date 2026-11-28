@@ -603,7 +603,7 @@ Since #1335, farms have their buildings, mines their headframes and tunnels, for
 
 - **What:**
   - each player's age, as AdditionalData, rivals included;
-  - each city's landmarks, decided in the worker by each rule set's own hook;
+  - each city's landmarks (in the end needing no hook: see below);
   - Wonders for your own cities.
 - **Follow-up:** rivals' Wonders.
 - **Civ1's era:** from the owner's advances, by the tiers the ages and research-cost sets share. That may mean lifting
@@ -612,9 +612,12 @@ Since #1335, farms have their buildings, mines their headframes and tunnels, for
 
 **First part, each player's age: done** (spec D9, "As built"). Every player the page is sent has `era`, your own and
 rivals', and it's sent again when an advance starts a new age. Civ1's comes from civ1-enhanced's tiers, imported on
-their own with no lifting needed; Civ2's from its citizens' row. Nothing draws it yet.
+their own with no lifting needed; Civ2's from its citizens' row. Drawn since 4.2's first part.
 
-Still to do: drawing cities by their era (4.2), each city's landmarks, and Wonders for your own cities.
+**Landmarks and your own Wonders need no more data.** Your own cities' buildings, Wonders among them (a Wonder is a
+city improvement), already reach the page by type name with each city, and a rival's one public landmark, its walls,
+with its stand-in (`walled`). So, rather than a hook for each rule set, a model set maps a building's type name to its
+model, as it does a unit's. What's left is drawing them (4.2, 5.1, 5.2).
 
 ### 4.1 Sprawl
 
@@ -631,7 +634,7 @@ round it, further each size up to 15, lining the roads into town and thinning ou
 from the city beside it, on land that isn't the sea, mountains, a mine, a fortress or an airbase. Fields give way to
 them, and trees keep clear.
 
-Still to do: worked squares further out, side streets, eras and modernising.
+Still to do: worked squares further out, side streets, and modernising a few lots at a time (eras are 4.2's).
 
 ### 4.2 The building kit
 
@@ -642,6 +645,13 @@ Still to do: worked squares further out, side streets, eras and modernising.
   - walls with gates;
   - docks;
   - styles for each civilization where the set has them.
+
+**First part, a look for each era: done** (spec §7.3, "As built"). A city's buildings stand in its owner's age, a
+rival's too, on the same lots in every era: huts, whitewash and terracotta, timber gables, ochre stucco, brick
+terraces, concrete blocks. Its suburbs on its neighbours' squares go with it. With no age, they're as they were.
+
+Still to do: modernising a few lots a turn (it needs the turn an age began), landmarks for your own buildings, the
+palace, walls with gates, docks, and civilizations' styles.
 
 ### 4.3 Banners and states
 
