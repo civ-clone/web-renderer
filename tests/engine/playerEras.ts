@@ -6,8 +6,10 @@
 // - a rival's stand-in carries `era` too, read as it's sent;
 // - an advance raised through the engine that starts a new age sends it again: your own player's `era` key, with your
 //   cities' squares; a rival's cities the player has been sent, with their squares; another owner's age and cities in
-//   an observer's view. The ages are worked out as the client starts, so an advance in the age a player was in sends
-//   nothing more than it did before; a player who joins later counts as changed on their first advance;
+//   an observer's view, and the main player's in the whole map's. The ages are worked out as the client starts, for
+//   the players registered and the client's own (a new game makes the client before registering its player), so an
+//   advance in the age a player was in sends nothing more than it did before; a player who joins later counts as
+//   changed on their first advance;
 // - what the client's own queue and filter send for it.
 
 import './lib/seed';
@@ -338,6 +340,52 @@ const run = async (): Promise<void> => {
     ]
   );
 
+  // The whole map's view, which owns nobody, of us: our cities go as stand-ins, and we as the payload's own player.
+  unknownCityOf(ours);
+  register({ ...view, owners: () => [], owns: () => false }, 'whole map: ');
+
+  expect(
+    "the main player's advance into a new age, in every view: its age, and its city with its square",
+    [gain(us, Feudalism), additional(us, 'era')],
+    [
+      [
+        research,
+        `playerKey era ${us.id()}`,
+        squareOf(ours),
+        `observer: ${research}`,
+        `observer: playerKey era ${us.id()}`,
+        `observer: ${squareOf(ours)}`,
+        `whole map: playerKey era ${us.id()}`,
+        `whole map: ${squareOf(ours)}`,
+      ],
+      'medieval',
+    ]
+  );
+
+  // A new game's seat: the player made, with its starting advances, then its client, then the player registered.
+  const seat = new Player(defaultGame.rules);
+
+  defaultGame.playerWorlds.register(
+    new PlayerWorld(seat, world, defaultGame.rules)
+  );
+  seat.setCivilization(new Greek());
+  researchOf(seat).addAdvance(CodeOfLaws);
+  register(
+    playerView(() => seat, {
+      cities: defaultGame.cities,
+      interactions: defaultGame.interactions,
+      playerWorlds: defaultGame.playerWorlds,
+    } as any),
+    'seat: '
+  );
+  defaultGame.players.register(seat);
+
+  expect(
+    "a new game's seat, on its client: an advance in the age it started in sends its research alone",
+    gain(seat, Writing).filter((patch) => patch.startsWith('seat: ')),
+    [`seat: update ${researchOf(seat).id()}`]
+  );
+
   // Through the client's own queue and filter, as the page is sent them.
   const sent: [string, any][] = [],
     actions = new ActionsState(),
@@ -372,7 +420,7 @@ const run = async (): Promise<void> => {
       otherEra?.value?.hierarchy,
       theirSquare?.value?.objects?.[theirStandIn.id()]?.era,
     ],
-    [['gameDataPatch'], 'era', 'classical', 'era', 'medieval', 'medieval']
+    [['gameDataPatch'], 'era', 'medieval', 'era', 'medieval', 'medieval']
   );
 
   finished = true;

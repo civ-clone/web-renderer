@@ -628,17 +628,18 @@ export const registerPatchEvents = (
   );
 
   // Each player's age as this client last worked it out (D9), under rules that say: an advance can start a new one,
-  //  which sends the player's cities again with their squares, as the map draws them in it. Worked out for every player
-  //  as the client starts, where the rules are in (as they are in a game), as every payload reads it afresh and only
-  //  an advance changes it. A player not worked out then counts as changed on their first advance, as what came before
-  //  it can't be worked out once it's known.
+  //  which sends the player's cities again with their squares, as the map draws them in it. Worked out as the client
+  //  starts, where the rules are in (as they are in a game), for the players registered and the view's own, as every
+  //  payload reads it afresh and only an advance changes it. A player not worked out then counts as changed on their
+  //  first advance, as what came before it can't be worked out once it's known: in a new game, a computer player
+  //  seated after the client's, which is made before its player is registered.
   const eras: WeakMap<Player, Era> = new WeakMap(),
     startingEraOf = currentWorkerRules()?.era;
 
   if (startingEraOf !== undefined) {
-    ctx.players
-      .entries()
-      .forEach((player: Player) => eras.set(player, startingEraOf(player)));
+    [...ctx.players.entries(), ...ctx.view.owners()].forEach((player: Player) =>
+      eras.set(player, startingEraOf(player))
+    );
   }
 
   const eraChanged = (player: Player): boolean => {
@@ -679,6 +680,11 @@ export const registerPatchEvents = (
       redrawRivalCities(ctx.cities.getByPlayer(player));
 
       if (newEra) {
+        // A view that owns nobody (the whole map's) still sends its main player as the payload's own.
+        if (player === ctx.view.primary()) {
+          ctx.patches.playerKey('era', player);
+        }
+
         citySquaresAgain(player);
       }
 
