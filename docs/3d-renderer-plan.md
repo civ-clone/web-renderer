@@ -436,6 +436,9 @@ band along a hull, the wingtips). Still to do:
 - **Clips, ninth part: done.** The Dragoons, made afresh standing, a carbine at the advance, stand, trot, fire a bullet
   from the saddle about half a second into their fight, and go over with their horses, with their own clips, made in
   their set (civ-clone/models-realistic-cc0#48), as the Cavalry's are but for their fight. That needed nothing here.
+- **Clips, tenth part: done.** The Knights stand, trot under their horses' caparisons, couch and drive their lances, the
+  blow landing 0.55 s into their fight, as their clip's `strikes` say, and go over with their horses, the caparisons
+  draping, with their own clips, made in their set (civ-clone/models-realistic-cc0#50). That needed nothing here.
 - **Clips, setting off and stopping: done.** Short of their stride, as they get going and stop, units' figures play
   their walk over their idle, so they ease from one to the other rather than snapping (#1410).
 - **Clips, as planned:** rigged copies are to sit beside the static models, which their manifests go on naming. The
