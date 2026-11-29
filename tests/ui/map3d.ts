@@ -5477,8 +5477,8 @@ expect(
     runFrames();
     workedSet.splice(0);
 
-    // The world's tiles replaced with the land as it was, but 2,1 no longer worked, nothing told of it: the band without
-    //  2,1, as a world replaced is worked out again whatever's changed.
+    // The world's tiles replaced with the land as it was, but 2,1 no longer worked, nothing told of it: the band
+    //  without 2,1, as a world replaced is worked out again whatever's changed.
     at(2, 1).workedBy = null;
     hovered.world.setTiles([...hovered.world.tiles()], true);
     hovered.flush();
@@ -5488,7 +5488,7 @@ expect(
       .splice(0)
       .map((mesh) => pointsOf(mesh) === bandOf([1, 1]));
 
-    at(2, 1).workedBy = ur;
+    Object.assign(at(2, 1), { workedBy: ur });
     told(2, 1);
     runFrames();
     workedSet.splice(0);
