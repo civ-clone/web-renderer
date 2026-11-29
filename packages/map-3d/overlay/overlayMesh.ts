@@ -56,11 +56,13 @@ import {
   UNIT_ROOM,
   WALLS,
   footprintOf,
+  share,
   siteFootprint,
   sprawl,
   suburb,
 } from './sprawl';
 import { IN_FRONT_OF_CITY } from '../markers/drawMarker';
+import { LANDMARKS, Landmark } from './landmarks';
 import disorderPieces, { Roof } from './disorder';
 import celebrationPieces from './celebration';
 import { EraLook, ROOFS, STOREY, UNDATED, buildingOf, lookOf } from './eras';
@@ -316,6 +318,8 @@ const box = new BoxGeometry(1, 1, 1),
   crown = new SphereGeometry(0.5, 5, 3),
   // A log, open at its ends, which its cut ends close, each a flat disc facing out.
   log = new CylinderGeometry(0.5, 0.5, 1, 8, 1, true),
+  // A post, six-sided and open at its ends, which stand on something and under something: a temple's column.
+  post = new CylinderGeometry(0.5, 0.5, 1, 6, 1, true),
   cutEnd = new CircleGeometry(0.5, 8);
 
 // Where on a square its mine, hut, specials and farm stand, by seeded angle and how far out: plants keep clear of them.
@@ -1742,8 +1746,7 @@ const city = (layer: Layer, plan: CityPlan): void => {
     [u, v] = place.centre,
     // Where its units stand, in front of its buildings, which keep clear of them, as its disorder does.
     units: [number, number] = [u, v + IN_FRONT_OF_CITY],
-    layout = sprawl(place, plan, units),
-    { plaza, streets, lots } = layout;
+    { plaza, streets, lots, sites = {} } = sprawl(place, plan, units);
 
   // On a bridge's deck where it's over a river, as the roads that come into it are, so they meet it at its height.
   layer.disc(plaza.at, plaza.radius, PAVING, LIFT.road, 16, true);
@@ -1755,12 +1758,13 @@ const city = (layer: Layer, plan: CityPlan): void => {
 
   lots.forEach((lot) => house(layer, lot, { look }));
 
-  // Its palace, if it's the capital, where there's room for it; and what stands there, for its smoke and flags to keep
-  //  clear of.
-  const landmarks =
-    layout.palace === undefined
-      ? []
-      : palace(layer, layout.palace, look, plan.tier);
+  // Its landmarks (`landmarks.ts`), those it has where there's room for them: its palace, if it's the capital, its
+  //  temple, its marketplace and its factory; and what stands there, for its smoke and flags to keep clear of.
+  const landmarks = LANDMARKS.flatMap((landmark) => {
+    const site = sites[landmark];
+
+    return site === undefined ? [] : BUILT[landmark](layer, site, look, plan);
+  });
 
   // Its walls, if it has them, round its buildings, with gates where its streets leave.
   if (plan.walled === true) {
@@ -1961,20 +1965,7 @@ const palace = (
       width,
       depth,
     } = site,
-    corners = siteFootprint(site),
-    // The ground at its middle, its corners and its sides' middles: it's wider than a house, so the ground can bow
-    //  between its corners.
-    grounds = [
-      site.at,
-      ...corners,
-      ...corners.map(([cu, cv], index): [number, number] => {
-        const [nu, nv] = corners[(index + 1) % corners.length]!;
-
-        return [(cu + nu) / 2, (cv + nv) / 2];
-      }),
-    ].map(([gu, gv]) => layer.ground(gu, gv)),
-    low = Math.min(...grounds) - 0.005,
-    base = Math.max(...grounds),
+    { low, base } = siteGround(layer, site),
     walls = look.walls[0]!,
     roof = look.roofs[0]!,
     // Along its front, from its middle.
@@ -2078,12 +2069,7 @@ const palace = (
 
   // What stands there, as roofs: the hall's, as wide as its corners reach from its middle, and the tower's.
   return [
-    {
-      at: site.at,
-      width: Math.hypot(width, depth) * Math.SQRT1_2,
-      eaves: top,
-      peak: top + rise,
-    },
+    siteRoof(site, top, top + rise),
     {
       at: site.at,
       width: wide,
@@ -2091,6 +2077,420 @@ const palace = (
       peak: crown + (look.roofing === 'gabled' ? wide * 0.8 : wide / 2),
     },
   ];
+};
+
+/**
+ * How a landmark on `site` stands on the land: from the lowest of the ground under it (`low`), so it stands on a slope
+ *  with no gap under any corner, its storeys rising from the highest (`base`). The ground's taken at its middle, its
+ *  corners and its sides' middles: it's wider than a house, so the ground can bow between its corners.
+ */
+const siteGround = (
+  layer: Layer,
+  site: Site
+): { low: number; base: number } => {
+  const corners = siteFootprint(site),
+    grounds = [
+      site.at,
+      ...corners,
+      ...corners.map(([cu, cv], index): [number, number] => {
+        const [nu, nv] = corners[(index + 1) % corners.length]!;
+
+        return [(cu + nu) / 2, (cv + nv) / 2];
+      }),
+    ].map(([gu, gv]) => layer.ground(gu, gv));
+
+  return { low: Math.min(...grounds) - 0.005, base: Math.max(...grounds) };
+};
+
+/** What stands on `site`, from `eaves` up to `peak`, as a roof: as wide as its corners reach from its middle. */
+const siteRoof = (site: Site, eaves: number, peak: number): Roof => ({
+  at: site.at,
+  width: Math.hypot(site.width, site.depth) * Math.SQRT1_2,
+  eaves,
+  peak,
+});
+
+/** A point `ahead` of a site's middle, the way it faces, and `across` it, to its right as it's faced. */
+const onSite = (
+  { at: [u, v], facing }: Site,
+  across: number,
+  ahead: number
+): [number, number] => [
+  u + Math.cos(facing) * across + Math.sin(facing) * ahead,
+  v - Math.sin(facing) * across + Math.cos(facing) * ahead,
+];
+
+// A temple's stone, its cella's, and how many steps its platform has, each a quarter of a storey tall and drawn in
+//  as far as `TEMPLE_STEP` all round; how many columns stand along its front and its back, and how wide each is, of
+//  the temple's width; and how many storeys an ancient temple's terraces have, each drawn in by a share of its size.
+export const TEMPLE_STONE = '#ece7dc',
+  CELLA = '#d8cfbd',
+  TEMPLE_STEPS = 3,
+  TEMPLE_STEP = 0.004,
+  TEMPLE_COLUMNS = 6,
+  TEMPLE_COLUMN = 0.07,
+  ZIGGURAT = 3,
+  ZIGGURAT_IN = 0.22;
+
+/**
+ * A temple on its site (`sprawl.ts`'s `Site`), facing the city's middle: on a stepped platform of pale stone, a row
+ *  of columns along its front and its back round its walls, each a storey taller than its era's smallest building,
+ *  under a low roof in its era's first roof colour whose gable faces the middle, a pediment over its columns. In the
+ *  ancient era, a terraced platform of mud brick, three huts' storeys tall, each terrace drawn in, with a shrine on
+ *  top under a cone. Standing on the land where it is, from the lowest of it. Returns what stands there, as roofs, for
+ *  what's laid round it to keep clear of.
+ */
+const temple = (layer: Layer, site: Site, look: EraLook): Roof[] => {
+  const {
+      at: [tu, tv],
+      facing,
+      width,
+      depth,
+    } = site,
+    { low, base } = siteGround(layer, site),
+    roof = look.roofs[0]!;
+
+  if (look.roofing === 'conical') {
+    let floor = low,
+      top = base;
+
+    for (let terrace = 0; terrace < ZIGGURAT; terrace++) {
+      const drawnIn = 1 - terrace * ZIGGURAT_IN;
+
+      top = base + look.storey * (terrace + 1);
+      layer.solid(
+        box,
+        [tu, (floor + top) / 2, tv],
+        [width * drawnIn, top - floor, depth * drawnIn],
+        look.walls[terrace % look.walls.length]!,
+        [0, facing, 0]
+      );
+      floor = top;
+    }
+
+    // Its shrine, on its top terrace, round under a cone, as its era's huts are.
+    const shrine = depth * (1 - ZIGGURAT * ZIGGURAT_IN),
+      eaves = top + look.storey * 0.7,
+      rise = shrine * look.rise;
+
+    layer.solid(
+      cylinder,
+      [tu, (top + eaves) / 2, tv],
+      [shrine * WALLED, eaves - top, shrine * WALLED],
+      look.walls[0]!
+    );
+    layer.solid(cone, [tu, eaves + rise / 2, tv], [shrine, rise, shrine], roof);
+
+    return [siteRoof(site, eaves, eaves + rise)];
+  }
+
+  // Its platform, a step at a time, each drawn in all round.
+  const step = look.storey / 4;
+
+  for (let index = 0; index < TEMPLE_STEPS; index++) {
+    const inset = index * TEMPLE_STEP * 2;
+
+    layer.solid(
+      box,
+      [tu, (low + base + step * (index + 1)) / 2, tv],
+      [width - inset, base + step * (index + 1) - low, depth - inset],
+      TEMPLE_STONE,
+      [0, facing, 0]
+    );
+  }
+
+  const floor = base + step * TEMPLE_STEPS,
+    // Its columns' width and depth, inside the platform's top step, and how tall they stand.
+    wide = width - TEMPLE_STEPS * TEMPLE_STEP * 2,
+    deep = depth - TEMPLE_STEPS * TEMPLE_STEP * 2,
+    column = width * TEMPLE_COLUMN,
+    eaves = floor + look.storey * (look.storeys(1) + 1),
+    lintel = look.storey / 4,
+    rise = wide * 0.22;
+
+  // Its walls, inside its columns, and its columns along its front and its back.
+  layer.solid(
+    box,
+    [tu, (floor + eaves) / 2, tv],
+    [wide - column * 3, eaves - floor, deep - column * 3],
+    CELLA,
+    [0, facing, 0]
+  );
+  [-1, 1].forEach((end) => {
+    for (let index = 0; index < TEMPLE_COLUMNS; index++) {
+      const [cu, cv] = onSite(
+        site,
+        ((index + 0.5) / TEMPLE_COLUMNS - 0.5) * (wide - column),
+        (end * (deep - column)) / 2
+      );
+
+      layer.solid(
+        post,
+        [cu, (floor + eaves) / 2, cv],
+        [column, eaves - floor, column],
+        TEMPLE_STONE
+      );
+    }
+  });
+  // The lintel over them, and two slopes to a ridge running back from its front, its gable over its front's columns.
+  layer.solid(
+    box,
+    [tu, eaves + lintel / 2, tv],
+    [wide, lintel, deep],
+    TEMPLE_STONE,
+    [0, facing, 0]
+  );
+  layer.solid(
+    prism,
+    [tu, eaves + lintel + rise / 3, tv],
+    [wide / (Math.sqrt(3) / 2), deep, rise / 0.75],
+    roof,
+    [-Math.PI / 2, facing, 0],
+    'YXZ'
+  );
+
+  return [siteRoof(site, eaves + lintel, eaves + lintel + rise)];
+};
+
+// A marketplace's stalls, in rows across its front and back to front; their counters' wood, how tall the counters
+//  stand, of a storey, and how wide, of a stall; how high their awnings' eaves are, of a storey, how high an awning
+//  rises over them, of its width, and the colours they come in, each stall's seeded.
+export const STALLS = [3, 2] as const,
+  COUNTER = '#8a6a48',
+  COUNTER_TALL = 0.35,
+  COUNTER_WIDE = 0.6,
+  AWNING_EAVES = 0.9,
+  AWNING_RISE = 0.4,
+  AWNINGS = [
+    '#c8402e',
+    '#e0b23a',
+    '#3d6fb0',
+    '#4f8f4a',
+    '#e8e2d4',
+    '#d0702c',
+  ] as const;
+
+// Mixed into the city's seed for its stalls' awnings, apart from what else it seeds.
+const AWNED = 0x5e1a7b3d;
+
+/**
+ * A marketplace on its site, paved over, with stalls in rows on it, each a counter under an awning, the awnings in
+ *  bright colours, each stall's seeded from the city's `seed`; a storey tall in any era, as its era's storeys are
+ *  tall. Each stall stands on its paving, from the highest of the land across the site, or of a bridge's deck under it
+ *  where a river runs across, so its counter shows over the paving everywhere. Returns what stands there, as a roof,
+ *  for what's laid round it to keep clear of.
+ */
+const marketplace = (
+  layer: Layer,
+  site: Site,
+  look: EraLook,
+  seed: number
+): Roof[] => {
+  const { facing, width, depth } = site,
+    { base } = siteGround(layer, site),
+    [across, back] = STALLS,
+    stall = Math.min(width / across, depth / back),
+    counterWide = stall * COUNTER_WIDE,
+    counterDeep = counterWide * 0.6,
+    rise = stall * AWNING_RISE,
+    // The paving's surface at a point: on the land, or on a river's deck where that's higher.
+    paved = (pu: number, pv: number) =>
+      Math.max(layer.ground(pu, pv), layer.deckAt(pu, pv)) + LIFT.road;
+  let highest = -Infinity;
+
+  // Its paving, back to front across it, as its plaza's is.
+  layer.strip(
+    onSite(site, 0, -depth / 2),
+    onSite(site, 0, depth / 2),
+    width,
+    PAVING,
+    LIFT.road,
+    true
+  );
+
+  for (let row = 0; row < back; row++) {
+    for (let column = 0; column < across; column++) {
+      const stallAcross = ((column + 0.5) / across - 0.5) * width,
+        stallAhead = ((row + 0.5) / back - 0.5) * depth,
+        [su, sv] = onSite(site, stallAcross, stallAhead),
+        // The paving under its counter, at its middle and its corners: it stands from the lowest, a little into it, and
+        //  its storey's counted from the highest, or the land's highest across the site.
+        under = [
+          [0, 0],
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ].map(([sideways, forward]) =>
+          paved(
+            ...onSite(
+              site,
+              stallAcross + (sideways! * counterWide) / 2,
+              stallAhead + (forward! * counterDeep) / 2
+            )
+          )
+        ),
+        foot = Math.min(...under) - 0.003,
+        floor = Math.max(base + LIFT.road, ...under),
+        counter = floor + look.storey * COUNTER_TALL,
+        eaves = floor + look.storey * AWNING_EAVES;
+
+      highest = Math.max(highest, eaves);
+      layer.solid(
+        box,
+        [su, (foot + counter) / 2, sv],
+        [counterWide, counter - foot, counterDeep],
+        COUNTER,
+        [0, facing, 0]
+      );
+      // A pole up the middle of it, and its awning on top, a four-sided cone turned an eighth to square with the
+      //  counter, out to the stall's edges.
+      layer.solid(
+        stem,
+        [su, (counter + eaves) / 2, sv],
+        [stall * 0.06, eaves - counter, stall * 0.06],
+        COUNTER
+      );
+      layer.solid(
+        pyramid,
+        [su, eaves + rise / 2, sv],
+        [stall * 0.9 * Math.SQRT2, rise, stall * 0.9 * Math.SQRT2],
+        AWNINGS[
+          Math.floor(
+            share(seed ^ AWNED, row * across + column) * AWNINGS.length
+          )
+        ]!,
+        [0, facing + Math.PI / 4, 0]
+      );
+    }
+  }
+
+  return [siteRoof(site, highest, highest + rise)];
+};
+
+// A factory's brick, its roof's slate and its chimneys' tops; how many storeys its shed has, as low as it's long; how
+//  many ridges its roof has, back to front, each rising over its eaves by a share of its width; and its chimneys: how
+//  many, how wide, how far out either side of its middle they stand, of its width, and how far back, of its depth, so
+//  they're at its back corners, on its roof; and how many storeys they rise over its roof, and over the city's
+//  tallest buildings, at the least.
+export const FACTORY_BRICK = '#7a3f2e',
+  FACTORY_ROOF = '#4f545b',
+  CHIMNEY_TOP = '#3a3532',
+  FACTORY_STOREYS = 2,
+  FACTORY_RIDGES = 4,
+  FACTORY_RIDGE_RISE = 0.6,
+  CHIMNEYS = 2,
+  CHIMNEY = 0.014,
+  CHIMNEY_OUT = 0.33,
+  CHIMNEY_BACK = 0.3,
+  CHIMNEY_OVER_ROOF = 4,
+  CHIMNEY_OVER_CITY = 2;
+
+/**
+ * A factory on its site, facing the city's middle: a long, low brick shed, two of its era's storeys tall, under a row
+ *  of ridges running along its front, and tall brick chimneys at its back corners, rising four storeys over its roof
+ *  and two over the city's tallest buildings, near its middle, a storey taller each six sizes than its others (`tier`,
+ *  `tierFor`). Standing on the land where it is, from the lowest of it. Returns what stands there, as roofs, for what's
+ *  laid round it to keep clear of: its shed, and each chimney.
+ */
+const factory = (
+  layer: Layer,
+  site: Site,
+  look: EraLook,
+  tier: number
+): Roof[] => {
+  const {
+      at: [fu, fv],
+      facing,
+      width,
+      depth,
+    } = site,
+    { low, base } = siteGround(layer, site),
+    storeys = FACTORY_STOREYS,
+    eaves = base + look.storey * storeys,
+    ridge = depth / FACTORY_RIDGES,
+    rise = ridge * FACTORY_RIDGE_RISE,
+    crown =
+      base +
+      look.storey *
+        Math.max(
+          storeys + CHIMNEY_OVER_ROOF,
+          look.storeys(tier + 2) + CHIMNEY_OVER_CITY
+        );
+
+  layer.solid(
+    box,
+    [fu, (low + eaves) / 2, fv],
+    [width * WALLED, eaves - low, depth * WALLED],
+    FACTORY_BRICK,
+    [0, facing, 0]
+  );
+
+  // Its ridges, each two slopes along its front, turned a quarter as a palace's hall's is.
+  for (let index = 0; index < FACTORY_RIDGES; index++) {
+    const [ru, rv] = onSite(
+      site,
+      0,
+      ((index + 0.5) / FACTORY_RIDGES - 0.5) * depth
+    );
+
+    layer.solid(
+      prism,
+      [ru, eaves + rise / 3, rv],
+      [ridge / (Math.sqrt(3) / 2), width, rise / 0.75],
+      FACTORY_ROOF,
+      [-Math.PI / 2, facing + Math.PI / 2, 0],
+      'YXZ'
+    );
+  }
+
+  // Its chimneys, at its back corners, away from the middle, either side, each up to a darker band at its top.
+  const chimneys = Array.from({ length: CHIMNEYS }, (_, index) =>
+      onSite(
+        site,
+        (index % 2 === 0 ? -1 : 1) * width * CHIMNEY_OUT,
+        -depth * CHIMNEY_BACK
+      )
+    ),
+    band = crown - CHIMNEY;
+
+  chimneys.forEach(([cu, cv]) => {
+    layer.solid(
+      cylinder,
+      [cu, (eaves + band) / 2, cv],
+      [CHIMNEY, band - eaves, CHIMNEY],
+      FACTORY_BRICK
+    );
+    layer.solid(
+      cylinder,
+      [cu, crown - CHIMNEY / 2, cv],
+      [CHIMNEY * 1.3, CHIMNEY, CHIMNEY * 1.3],
+      CHIMNEY_TOP
+    );
+  });
+
+  return [
+    siteRoof(site, eaves, eaves + rise),
+    ...chimneys.map(
+      (at): Roof => ({ at, width: CHIMNEY * 1.3, eaves: crown, peak: crown })
+    ),
+  ];
+};
+
+/** How each landmark the map draws (`landmarks.ts`) is built on its site, in its city's era, for the city's plan. */
+const BUILT: {
+  readonly [landmark in Landmark]: (
+    layer: Layer,
+    site: Site,
+    look: EraLook,
+    plan: CityPlan
+  ) => Roof[];
+} = {
+  Palace: (layer, site, look, { tier }) => palace(layer, site, look, tier),
+  Temple: (layer, site, look) => temple(layer, site, look),
+  Marketplace: (layer, site, look, { seed }) =>
+    marketplace(layer, site, look, seed),
+  Factory: (layer, site, look, { tier }) => factory(layer, site, look, tier),
 };
 
 /**

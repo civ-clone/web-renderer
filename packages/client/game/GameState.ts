@@ -65,11 +65,11 @@ const drawnUnit = (value: PlainObject | undefined): string | null =>
 //  disorder and whether it's walled (#688). Your own city's size is in its
 //  growth, a separate object; a rival's, the stand-in you are sent, holds it
 //  inline. Your own city's buildings, which the 3D map draws its landmarks from
-//  (its palace, `overlay/landmarks.ts`): references to them, so one built or
-//  lost changes them; a rival's stand-in has none. `null` for anything
-//  that is not a city. A city that changes hands to or from you changes id (your
-//  city or a rival's stand-in), so that, and a city destroyed, still rely on the
-//  worker sending the tile with it.
+//  (its palace, temple, marketplace and factory, `overlay/landmarks.ts`):
+//  references to them, so one built or lost changes them; a rival's stand-in
+//  has none. `null` for anything that is not a city. A city that changes hands
+//  to or from you changes id (your city or a rival's stand-in), so that, and a
+//  city destroyed, still rely on the worker sending the tile with it.
 const drawnCity = (
   value: PlainObject | undefined,
   growth: PlainObject | undefined
@@ -87,8 +87,8 @@ const drawnCity = (
         value.style,
         // Its walls, under rules that say (#688).
         value.walled,
-        // Your own city's buildings, for its landmarks (its palace): the banners' rule queues our city's square
-        //  whenever it's sent anyway, but this says what the map draws from it.
+        // Your own city's buildings, for its landmarks: the banners' rule queues our city's square whenever it's sent
+        //  anyway, but this says what the map draws from it.
         value.improvements,
       ])
     : null;

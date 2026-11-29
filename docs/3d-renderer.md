@@ -1367,17 +1367,53 @@ How the kit is made:
 
 Landmark buildings replace ordinary lots near the middle:
 
-- **Your own cities:** each building the set has a model for takes a lot (a Temple, a Marketplace, a Library, a
-  Factory with chimneys).
+- **Your own cities:** each building the kit draws stands among its houses (a Temple, a Marketplace, a Factory with
+  chimneys; a Library and the rest can follow the same way).
+  - **As built (4.2, fourth part;** `overlay/landmarks.ts`, sited by `sprawl.ts`, built by `overlayMesh.ts`'s
+    `temple`, `marketplace` and `factory`): the kit (`LANDMARKS`) is the Palace (below), the Temple, the Marketplace
+    and the Factory, in that order. One on a single lot didn't read among a city's houses at the default distance, so
+    each has a site of its own, about two lots across, as the palace has. Each is found room for after those before it
+    in the kit, whether the city has them or not, so no building's place moves as another's built or sold, or as the
+    capital moves. One added to the kit goes at the end, so those before it keep theirs.
+  - Each faces the middle, as near it as there's room, and then as near its heading (`FOOTINGS`): a temple, 0.1 across
+    its front by 0.08 deep, from the north-west, and a marketplace, 0.1 each way, from the east, each as far round as
+    there's room; and a factory, 0.11 by 0.08, from the north, no further round than east or west, so its middle is
+    never in front of the city's, beyond the units, as they're seen from the south. Its chimneys, at its back, are
+    behind the middle on every grid with any streets, as the sprawl suite checks. On the square, diamond and hex grids
+    every one has room at every size with any streets. A fifth larger each way, some cities on the hex grid with four
+    streets or more would have no room for a factory. A street built or lost can move them, as it moves the palace
+    (#1442).
+  - The city's lots are laid as they'd be with none, and those in the way of the ones it has go, with no others in
+    their place, the next lots out making up its size. With all four, a city of size 14 or more has about 11 fewer
+    houses on its square, and up to 18 fewer. Where its streets take most of the room, it can have as few as 4 left:
+    a city of public buildings, its houses on the squares round it as they were.
+  - A temple stands on a platform of pale stone, three steps up, with six columns along its front and six along its
+    back, round its walls, each a storey taller than its era's smallest building, under a lintel and a low roof in its
+    era's first roof colour whose gable faces the middle. An ancient one is a platform of three terraces in its era's
+    walls, each a hut's storey, drawn in as it rises, with a round shrine on top under a cone.
+  - A marketplace is paved over, with six stalls in two rows, each a counter under an awning a storey up, the awnings
+    in six bright colours, each stall's seeded from the city. Each stands on its paving, from the highest of the land
+    across its site, or of a bridge's deck under it where a river crosses, so its counter shows over the paving.
+  - A factory is a long, low brick shed, two of its era's storeys, under four slate ridges along its front, with two
+    chimneys at its back corners, on its roof, four storeys over its eaves and two over the city's tallest buildings
+    (`tierFor`).
+  - None burns in disorder or flies a flag celebrating: they stand among the roofs (`among`), so no smoke from a
+    roof's fire passes into one, nor any pennant across one, lower than its top or into a chimney. Where they stand
+    behind the middle in place of houses that would burn, a city with all four burns fewer columns in disorder than it
+    would with none in about 1% of cities (one fewer in most, two in a few), and celebrating flies fewer flags in about
+    3% (one fewer in two of three, and as many as five fewer). From size 4 it always has a fire, and a flag. A capital
+    smaller than that, with its palace and factory pushed out due north, can burn on the ground behind its plaza,
+    where its smoke isn't kept clear of them, or not burn at all (#1445).
 - **Rivals' cities:** only the landmarks the rules make public (D9): their walls, for now.
 - **The palace:** a capital's palace takes the middle.
-  - **As built (4.2, third part;** `overlay/landmarks.ts`, sited by `sprawl.ts`, built by `overlayMesh.ts`'s
-    `palace`): a city's plan carries its landmarks (`CityPlan#landmarks`), those of its buildings, by type name, that
-    the built-in kit draws (`LANDMARKS`): so far the Palace. Your own cities send their buildings and a rival's
-    stand-in doesn't, so only your own capital has one. (Civ2's `style.larger` isn't the capital: it's a Palace in a
-    person's city, or a computer player's below King.) A city that builds one, or loses one, is laid again: our
-    cities are sent in full at the hand-over, and the page queues a city's square when its buildings change
-    (`GameState`'s `drawnCity`). Its other buildings don't change its plan, so building them lays nothing again.
+  - **As built (4.2, third part;** `overlay/landmarks.ts`, sited by `sprawl.ts`, built by `overlayMesh.ts`'s `palace`):
+    a city's plan carries its landmarks (`CityPlan#landmarks`), those of its buildings, by type name, that the built-in
+    kit draws (`LANDMARKS`): the Palace, and a Temple, a Marketplace and a Factory (above). Your own cities send their
+    buildings and a rival's stand-in doesn't, so only your own cities have them, and only your capital a palace.
+    (Civ2's `style.larger` isn't the capital: it's a Palace in a person's city, or a computer player's below King.) A
+    city that builds one, or loses one, is laid again: our cities are sent in full at the hand-over, and the page
+    queues a city's square when its buildings change (`GameState`'s `drawnCity`). Buildings the kit doesn't draw don't
+    change its plan, so building them lays nothing again.
   - Its site (`Site`), 0.16 across its front by 0.1 deep, faces the middle, just behind the plaza: as near the middle as
     there's room, and as near north, so it's seen past the units through the walls' open front; then round either way a
     thirty-second of a turn at a time, as far as east and west, and further out 0.02 at a time. It's on its square,
@@ -1393,10 +1429,12 @@ Landmark buildings replace ordinary lots near the middle:
     pyramid where its era's roofs are gabled (medieval, industrial), or else a dome (classical, renaissance and modern,
     a modern one's among the flat roofs of the blocks round it, and with no era). An ancient palace is a great round
     hall three huts' storeys tall under a cone, with a hut either side.
-  - Fires in disorder and flags celebrating stay on houses' roofs, as many as the same city has when it isn't the
-    capital, and no smoke passes into the palace, nor any flag's pennant across it, lower than its top
-    (`disorderPieces`' and `celebrationPieces`' `among`).
-  - Still to come: each era's own palace, landmarks for your other buildings, and rivals' public ones.
+  - Fires in disorder and flags celebrating stay on houses' roofs, and no smoke passes into the palace, nor any flag's
+    pennant across it, lower than its top (`disorderPieces`' and `celebrationPieces`' `among`). With no other
+    landmark, a capital has as many as it would if it weren't the capital; with the rest of the kit, a few have one
+    fewer, as the kit's figures above say.
+  - It's the first of the kit (above), so it stands where it would alone, whichever others the city has.
+  - Still to come: each era's own palace, and rivals' public landmarks.
 - **City Walls:** walls in a ring around the city's square, with gates where the roads leave.
   - **As built (4.2, second part;** `cityWalls` in `overlayMesh.ts`): a city whose `walled` is set (#1170), your own or
     a rival's stand-in, has it in its plan (`CityPlan#walled`). So a city that builds its walls, or loses them, is laid
