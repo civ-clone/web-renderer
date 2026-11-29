@@ -5145,8 +5145,8 @@ expect(
   //  lunging: one shell, from the front of what's drawn (`Stage#muzzleAt`), a tenth of a second in, landing on the
   //  square attacked as a shell flies, the blow then, its burst flashing. A battleship's three guns fire one after
   //  another, each asked where it fires from, landing apart. Lost, a cannon fades where it stands, its shell landing
-  //  still. A catapult lobs a stone, and archers loose an arrow each. Spearmen still close in. A fighter closes in as
-  //  it fires a burst from its nose.
+  //  still. A catapult lobs a stone, and archers loose an arrow each, as musketmen fire a bullet each, with smoke at
+  //  each muzzle. Spearmen still close in. A fighter closes in as it fires a burst from its nose.
   const gunner = (id: string, type: string) =>
       ({ ...unitOf(id, 1), _: type } as Tile['units'][number]),
     gunFight = (
@@ -5274,6 +5274,7 @@ expect(
     cannonLost = gunFight(gunner('Unit-C', 'Cannon'), 'defender'),
     catapultWon = gunFight(gunner('Unit-K', 'Catapult'), 'attacker'),
     archersWon = gunFight(gunner('Unit-Q', 'Archer'), 'attacker'),
+    musketmenWon = gunFight(gunner('Unit-U', 'Musketman'), 'attacker'),
     spearmenWon = gunFight(gunner('Unit-P', 'Spearman'), 'attacker'),
     fighterWon = gunFight(gunner('Unit-F', 'Fighter'), 'attacker'),
     // Another player's fighter, attacked in the air.
@@ -5321,7 +5322,7 @@ expect(
   walkersPosed.clear();
 
   expect(
-    'with no clip, a cannon fires its gun from where it stands: one shell from where the stage says its gun fires from, a tenth of a second in, landing as a shell flies, bursting with a flash; a battleship’s three guns each asked where they fire from, landing apart; lost, it fades where it stands; a catapult lobs a stone, a fifth of a second in, landing as a stone flies; archers loose an arrow each, from each figure, a ragged volley, landing apart; spearmen still lunge, firing nothing; a fighter lunges as it fires a burst of three from its nose as it is then, 0.035 s apart, no flash where they land, at a fighter in the air as high as it flies, what it downs falling there; a missile stays at the edge as it strikes, fading, with no puff of its own, but one that loses has its own; a cannon out of the dark fires once it’s drawn',
+    'with no clip, a cannon fires its gun from where it stands: one shell from where the stage says its gun fires from, a tenth of a second in, landing as a shell flies, bursting with a flash; a battleship’s three guns each asked where they fire from, landing apart; lost, it fades where it stands; a catapult lobs a stone, a fifth of a second in, landing as a stone flies; archers loose an arrow each, from each figure, a ragged volley, landing apart; musketmen fire a bullet each so, a flash and smoke at each muzzle; spearmen still lunge, firing nothing; a fighter lunges as it fires a burst of three from its nose as it is then, 0.035 s apart, no flash where they land, at a fighter in the air as high as it flies, what it downs falling there; a missile stays at the edge as it strikes, fading, with no puff of its own, but one that loses has its own; a cannon out of the dark fires once it’s drawn',
     [
       [
         cannonWon.alongs.every((at) => at === 0),
@@ -5371,6 +5372,21 @@ expect(
             (at, index) => Math.abs(at - archersWon.each[index]! - 60) <= 16
           ),
         archersWon.over,
+      ],
+      [
+        musketmenWon.alongs.every((at) => at === 0),
+        musketmenWon.muzzles,
+        musketmenWon.kinds,
+        musketmenWon.landingsApart,
+        musketmenWon.left! >= 100 && musketmenWon.left! < 116,
+        // A ragged volley, each 0.08 s after the one before, to a frame.
+        musketmenWon.each
+          .slice(1)
+          .every(
+            (at, index) => Math.abs(at - musketmenWon.each[index]! - 80) <= 16
+          ),
+        musketmenWon.fromMuzzle,
+        musketmenWon.over,
       ],
       [Math.max(...spearmenWon.alongs), spearmenWon.muzzles, spearmenWon.shots],
       [
@@ -5445,6 +5461,20 @@ expect(
         true,
         true,
         [['Unit-Q', 1], null, 0, 0],
+      ],
+      [
+        true,
+        [
+          ['battle', 0],
+          ['battle', 1],
+          ['battle', 2],
+        ],
+        ['bullet'],
+        3,
+        true,
+        true,
+        true,
+        [['Unit-U', 1], null, 0, 0],
       ],
       [0.45, [], 0],
       [

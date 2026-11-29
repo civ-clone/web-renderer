@@ -201,16 +201,18 @@ export const airborne = (look: UnitLook): boolean =>
   look.shape === 'missile';
 
 /**
- * What a unit that looks like `look` fires as it attacks: a gun's shell, a catapult's stone, an archer's arrow, or an
- *  aircraft's burst of bullets; how many, one for each of a warship's guns or each of a squad's archers; where from on
- *  what's drawn, the front of its barrel or nose, a warship's guns along its hull (`front`), a helicopter's nose,
- *  short of its rotor (`nose`), the top of a catapult's arm (`top`), or each figure (`figures`); and whether it closes
- *  in as it fires, as an aircraft diving at what it attacks does (`closes`), or stands. None for one that closes in
- *  with nothing to fire. How its attack is drawn, not what it can do.
+ * What a unit that looks like `look` fires as it attacks: a gun's shell, a catapult's stone, an archer's arrow, or a
+ *  bullet, a soldier's musket or rifle's or an aircraft's; how many, one for each of a warship's guns or each of a
+ *  squad's soldiers; how many each fires one after another (`burst`), an aircraft's three, or one where it's not said;
+ *  where from on what's drawn, the front of its barrel or nose, a warship's guns along its hull (`front`), a
+ *  helicopter's nose, short of its rotor (`nose`), the top of a catapult's arm (`top`), or each figure (`figures`);
+ *  and whether it closes in as it fires, as an aircraft diving at what it attacks does (`closes`), or stands. None for
+ *  one that closes in with nothing to fire. How its attack is drawn, not what it can do.
  */
 export type UnitFire = {
   kind: 'shell' | 'stone' | 'arrow' | 'bullet';
   count: number;
+  burst?: number;
   from: 'front' | 'nose' | 'top' | 'figures';
   closes: boolean;
 };
@@ -222,7 +224,10 @@ export type UnitFire = {
 export const spentStriking = (look: UnitLook): boolean =>
   look.shape === 'missile';
 
-/** What a unit that looks like `look` fires as it attacks (`UnitFire`), or nothing, for one that closes in. */
+/**
+ * What a unit that looks like `look` fires as it attacks (`UnitFire`), or nothing, for one that closes in. Soldiers on
+ *  foot with muskets or rifles fire a ragged volley, a shot each, as archers loose theirs; mounted, they charge.
+ */
 export const unitFire = (look: UnitLook): UnitFire | null =>
   look.shape === 'ship'
     ? (look.guns ?? 0) > 0
@@ -237,10 +242,12 @@ export const unitFire = (look: UnitLook): UnitFire | null =>
     ? { kind: 'shell', count: 1, from: 'front', closes: false }
     : look.shape === 'foot' && look.gear === 'bow'
     ? { kind: 'arrow', count: look.squad, from: 'figures', closes: false }
+    : look.shape === 'foot' && (look.gear === 'musket' || look.gear === 'rifle')
+    ? { kind: 'bullet', count: look.squad, from: 'figures', closes: false }
     : look.shape === 'aircraft'
-    ? { kind: 'bullet', count: 1, from: 'front', closes: true }
+    ? { kind: 'bullet', count: 1, burst: 3, from: 'front', closes: true }
     : look.shape === 'helicopter'
-    ? { kind: 'bullet', count: 1, from: 'nose', closes: true }
+    ? { kind: 'bullet', count: 1, burst: 3, from: 'nose', closes: true }
     : null;
 
 export default unitTable;

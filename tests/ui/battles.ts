@@ -738,7 +738,8 @@ expect(
   //  shells' own is over, the last burst; its loser falling as its clip says. With a fight of its own, its clip, not
   //  its guns; with a rigged copy but no fight, its guns. Won or lost, as long as its shells' bursts or the loser's
   //  fade, the longer: a cannon's fade; a battleship's last shell, though it's lost. A catapult's stone, wound a little
-  //  longer, and three archers' arrows, a bow drawn longer still, each paced so.
+  //  longer, and three archers' arrows, a bow drawn longer still, each paced so; and three riflemen's bullets, a shot
+  //  each, a ragged volley.
   const cannon = firesShots({
       kind: 'shell',
       count: 1,
@@ -763,10 +764,17 @@ expect(
       from: 'figures',
       closes: false,
     })!,
+    riflemen = firesShots({
+      kind: 'bullet',
+      count: 3,
+      from: 'figures',
+      closes: false,
+    })!,
     // A fighter's burst of three, closing in as it fires.
     fighter = firesShots({
       kind: 'bullet',
       count: 1,
+      burst: 3,
       from: 'front',
       closes: true,
     })!,
@@ -783,7 +791,7 @@ expect(
     });
 
   expect(
-    'guns with no clip: fired from where it stands, the blow as the first shell lands, drawn till the last has burst; the loser falls as its clip says; a fight clip of its own wins; no guns, none; lost, or won, as long as its last shell’s burst or the loser’s fade, the longer; twice as quick, half as long; a catapult’s stone and archers’ arrows paced as they fly; a fighter lunges as it would, its burst’s first landing as it reaches the edge, drawn till the last has',
+    'guns with no clip: fired from where it stands, the blow as the first shell lands, drawn till the last has burst; the loser falls as its clip says; a fight clip of its own wins; no guns, none; lost, or won, as long as its last shell’s burst or the loser’s fade, the longer; twice as quick, half as long; a catapult’s stone and archers’ arrows paced as they fly; riflemen standing to fire a shot each, a ragged volley; a fighter lunges as it would, its burst’s first landing as it reaches the edge, drawn till the last has',
     [
       rounded(clipPace(pace, null, null, cannon)),
       rounded(clipPace(pace, null, null, battleship)),
@@ -797,6 +805,12 @@ expect(
       round(battleLength(quickerBattle(clipPace(pace, null, null, cannon)))),
       rounded(clipPace(pace, null, null, catapult)),
       rounded(clipPace(pace, null, null, archers)),
+      rounded(clipPace(pace, null, null, riflemen)),
+      [
+        riflemen.shots.map(({ at }) => round(at)),
+        riflemen.figures,
+        riflemen.stagger,
+      ],
       rounded(clipPace(pace, null, null, fighter)),
       fighter.shots.map(({ at }) => round(at)),
     ],
@@ -841,6 +855,17 @@ expect(
         lunge: 0,
         clips: { rate: 1, fight: false, die: false, shots: true },
       },
+      // Standing, the blow as the first rifleman's bullet lands, a little under a fifth of a second in; drawn till the
+      //  third's puff is over, 0.16 s later.
+      {
+        reach: 180,
+        back: round(100 + 160 + shotOver('bullet') - 180),
+        fade: 600,
+        lunge: 0,
+        clips: { rate: 1, fight: false, die: false, shots: true },
+      },
+      // A shot each, from three figures 0.08 s apart (`Fires#stagger`).
+      [[0.1], 3, 0.08],
       // Its first lands as it reaches the edge, a little under a fifth of a second in, the last leaving before then;
       //  the last lands and puffs as it pulls away, drawn till then.
       {

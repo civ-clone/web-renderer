@@ -1531,10 +1531,11 @@ expect(
 });
 
 // What a unit fires as it attacks (`unitFire`): a cannon, a gun or a tank a shell; a warship one for each of its guns;
-//  a catapult a stone; archers an arrow each; an aircraft or a helicopter a burst of bullets, closing in as it fires.
-//  None for those that close in with nothing to fire, as a trireme, soldiers with spears or a missile do.
+//  a catapult a stone; archers an arrow each; soldiers on foot with muskets or rifles a bullet each; an aircraft or a
+//  helicopter a burst of three bullets, closing in as it fires. None for those that close in with nothing to fire, as a
+//  trireme, soldiers with spears, mounted ones with muskets or rifles, or a missile do.
 expect(
-  'fire: a cannon, a gun or a tank a shell from its front, a warship one for each of its guns, a catapult a stone from its top, archers an arrow each from each figure; aircraft and helicopters a burst from the nose, closing in; none for the rest',
+  'fire: a cannon, a gun or a tank a shell from its front, a warship one for each of its guns, a catapult a stone from its top, archers an arrow each and soldiers on foot with muskets or rifles a bullet each, from each figure; aircraft and helicopters a burst of three from the nose, closing in; none for the rest, the Dragoons and Cavalry among them',
   Object.entries(unitTable)
     .map(([type, look]) => [type, unitFire(look)] as const)
     .filter(([, fire]) => fire !== null)
@@ -1542,28 +1543,35 @@ expect(
       type,
       fire!.kind,
       fire!.count,
+      fire!.burst ?? 1,
       fire!.from,
       fire!.closes,
     ])
     .sort(),
   [
-    ['Archer', 'arrow', 3, 'figures', false],
-    ['Artillery', 'shell', 1, 'front', false],
-    ['Battleship', 'shell', 3, 'front', false],
-    ['Bomber', 'bullet', 1, 'front', true],
-    ['Cannon', 'shell', 1, 'front', false],
-    ['Catapult', 'stone', 1, 'top', false],
-    ['Cruiser', 'shell', 2, 'front', false],
-    ['Destroyer', 'shell', 1, 'front', false],
-    ['Fighter', 'bullet', 1, 'front', true],
-    ['Frigate', 'shell', 1, 'front', false],
-    ['Helicopter', 'bullet', 1, 'nose', true],
-    ['Howitzer', 'shell', 1, 'front', false],
-    ['Ironclad', 'shell', 1, 'front', false],
-    ['MissileCruiser', 'shell', 1, 'front', false],
-    ['StealthBomber', 'bullet', 1, 'front', true],
-    ['StealthFighter', 'bullet', 1, 'front', true],
-    ['Tank', 'shell', 1, 'front', false],
+    ['AlpineTrooper', 'bullet', 3, 1, 'figures', false],
+    ['Archer', 'arrow', 3, 1, 'figures', false],
+    ['Artillery', 'shell', 1, 1, 'front', false],
+    ['Battleship', 'shell', 3, 1, 'front', false],
+    ['Bomber', 'bullet', 1, 3, 'front', true],
+    ['Cannon', 'shell', 1, 1, 'front', false],
+    ['Catapult', 'stone', 1, 1, 'top', false],
+    ['Cruiser', 'shell', 2, 1, 'front', false],
+    ['Destroyer', 'shell', 1, 1, 'front', false],
+    ['Fighter', 'bullet', 1, 3, 'front', true],
+    ['Frigate', 'shell', 1, 1, 'front', false],
+    ['Helicopter', 'bullet', 1, 3, 'nose', true],
+    ['Howitzer', 'shell', 1, 1, 'front', false],
+    ['Ironclad', 'shell', 1, 1, 'front', false],
+    ['Marine', 'bullet', 3, 1, 'figures', false],
+    ['MissileCruiser', 'shell', 1, 1, 'front', false],
+    ['Musketman', 'bullet', 3, 1, 'figures', false],
+    ['Paratrooper', 'bullet', 1, 1, 'figures', false],
+    ['Partisan', 'bullet', 3, 1, 'figures', false],
+    ['Rifleman', 'bullet', 3, 1, 'figures', false],
+    ['StealthBomber', 'bullet', 1, 3, 'front', true],
+    ['StealthFighter', 'bullet', 1, 3, 'front', true],
+    ['Tank', 'shell', 1, 1, 'front', false],
   ]
 );
 
