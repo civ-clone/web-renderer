@@ -8,6 +8,7 @@
 import { ClipShot, ShotKind } from './models/modelSet';
 import type { UnitFire } from '@civ-clone/ui-models-builtin/units';
 import { formation } from './markers/figures';
+import { FLY_OVER } from './flyOver';
 
 /**
  * A figure's shot in a clip: the figure, which of the clip's shots, the node it leaves, when, in seconds in, the time
@@ -44,6 +45,8 @@ export const SHOT_LOOKS: Readonly<Record<ShotKind, ShotLook>> = {
   bullet: { flight: 80, arc: 0, hit: 0.35, muzzle: 0.35, burst: false },
   shell: { flight: 700, arc: 0.35, hit: 1.6, muzzle: 0.8, burst: true },
   stone: { flight: 650, arc: 0.5, hit: 1.1, muzzle: 0, burst: false },
+  // Let go as a bomber comes in, falling on what it attacks: no smoke where it leaves, a shell's burst where it lands.
+  bomb: { flight: 300, arc: 0, hit: 1.4, muzzle: 0, burst: true },
 };
 
 /** What `shot` is: a bottle, where it doesn't say, as the Partisans' first was. */
@@ -84,6 +87,13 @@ export const FIRE_PACE: Readonly<
   // A squad's muskets or rifles, a volley a little ragged, the last leaving before the first lands, the blow then; or
   //  an aircraft's burst, the first landing as it reaches the edge, the blow then, all fired by then.
   bullet: { laid: 0.1, stagger: 0.03, gap: 0.035 },
+  // A bomber's stick, let go as it comes in, the first landing as it passes over (`FLY_OVER.over`), the blow then, the
+  //  rest a little after one another, all let go by then.
+  bomb: {
+    laid: (FLY_OVER.over - SHOT_LOOKS.bomb.flight) / 1000,
+    stagger: 0,
+    gap: 0.08,
+  },
 };
 
 /**
@@ -97,8 +107,10 @@ export type Fires = {
   // How many fire, and how far apart: as a squad's figures and their stagger (`shotTimes`).
   figures: number;
   stagger: number;
-  // Whether it closes in as it fires, as an aircraft does, rather than standing.
+  // Whether it closes in as it fires, as an aircraft does, rather than standing; or flies over and home, as a bomber
+  //  does (`flyOver.ts`).
   closes: boolean;
+  overflies: boolean;
 };
 
 /** What `fire` lets fly (`Fires`), paced as its kind is (`FIRE_PACE`), a burst each where it says: none for none. */
@@ -118,6 +130,7 @@ export const firesShots = (fire: UnitFire | null): Fires | null => {
     figures: fire.count,
     stagger,
     closes: fire.closes,
+    overflies: fire.overflies === true,
   };
 };
 

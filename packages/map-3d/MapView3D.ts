@@ -69,6 +69,7 @@ import {
   unitLook,
 } from '@civ-clone/ui-models-builtin/units';
 import Walks, {
+  CRUISE,
   OWN_PACE,
   RIVALS_PACE,
   WalkPoint,
@@ -1159,6 +1160,8 @@ export class MapView3D implements MapRenderer {
       defenderFlies =
         defenderShown !== undefined &&
         airborne(unitLook(defenderShown._, defenderShown.__ ?? [])),
+      from = this.#standing(attacker.tile),
+      fallsAt = this.#standing(defender.tile),
       battle = this.#battles.add(
         {
           attacker: attacker.id,
@@ -1166,9 +1169,18 @@ export class MapView3D implements MapRenderer {
           attackerSquare: attacker.tile,
           defenderSquare: defender.tile,
           won: winner === 'attacker',
-          from: this.#standing(attacker.tile),
+          from,
           edge: [fromU + du * REACH, fromV + dv * REACH],
-          fallsAt: this.#standing(defender.tile),
+          fallsAt,
+          // Flying over what it attacks, as a bomber does: over where the loser stands, the short way round the world.
+          ...(pace.flight === undefined
+            ? {}
+            : {
+                over: [
+                  from.at[0] + short(fallsAt.at[0] - from.at[0], periodU),
+                  from.at[1] + short(fallsAt.at[1] - from.at[1], periodV),
+                ] as const,
+              }),
           facing: this.#facings.get(attacker.id) ?? Math.atan2(du, dv),
           defenderFacing:
             this.#facings.get(defender.id) ?? Math.atan2(-du, -dv),
@@ -1547,8 +1559,9 @@ export class MapView3D implements MapRenderer {
       lift,
       facing,
       aloft = 0,
-    }: Pick<Walker, 'id' | 'at' | 'lift' | 'facing'> &
-      Partial<Pick<Walker, 'aloft'>>,
+    }: Pick<Walker, 'id' | 'at' | 'lift' | 'facing'> & {
+      aloft?: number | readonly [number, number, number];
+    },
     marker: TileMarker | null,
     opacity = 1,
     clip: (Fighter['clip'] & { under?: ClipUnder }) | null = null
@@ -1780,8 +1793,9 @@ export class MapView3D implements MapRenderer {
     // By the battle's clock (`fought`), not the clip its figures play: an attacker that's lost falls at the blow, its
     //  last figures' shots, quick ones landing before they've all left, still to leave (those it fires before it falls:
     //  `shotsFired`).
-    going.forEach(({ id, battle, at, lift, fallen, fought }) => {
-      const plan = this.#shotsOf.get(battle);
+    going.forEach((fighter) => {
+      const { id, battle, fallen, fought } = fighter,
+        plan = this.#shotsOf.get(battle);
 
       // Not drawn yet, as one out of the dark the page doesn't have, its shots wait till it is.
       if (
@@ -1802,7 +1816,7 @@ export class MapView3D implements MapRenderer {
             (plan.drawn
               ? this.#stage.muzzleAt?.(id, time.figure)
               : this.#stage.jointAt?.(id, time.figure, time.joint)) ??
-            this.#onLand(at, lift + SHOT_TARGET),
+            this.#flownTo(fighter, SHOT_TARGET),
           // Its target's copy nearest where it leaves, over the world's seam or not.
           { u: periodU, v: periodV } = this.#land.layout.period(),
           near = (value: number, to: number, period: number | null) =>
@@ -1911,18 +1925,44 @@ export class MapView3D implements MapRenderer {
   }
 
   // A puff of smoke where the loser `fighter` falls (`markers/puff.ts`), as far through as it's faded: its id.
-  #puff({ battle, at, lift, opacity, flies }: Fighter): string {
-    const id = `${battle}-puff`;
+  #puff(fighter: Fighter): string {
+    const { battle, opacity, flies } = fighter,
+      id = `${battle}-puff`;
 
     this.#puffs.add(id);
     // An aircraft's where it's drawn, in the air.
     this.#stage.puff(
       id,
-      this.#onLand(at, lift + (flies ? airborneMiddle(this.#unitSize) : 0)),
+      this.#flownTo(fighter, flies ? airborneMiddle(this.#unitSize) : 0),
       1 - opacity
     );
 
     return id;
+  }
+
+  // Where `fighter` is drawn, `over` that: where its stand is, or, flying over what it attacks, where it's flown to,
+  //  as high over the land under its stand as it's flown up from it (`#overheadAloft`).
+  #flownTo(fighter: Fighter, over: number): [number, number, number] {
+    const { at, lift } = fighter,
+      [du, up, dv] = this.#overheadAloft(fighter),
+      [u, , v] = this.#onLand([at[0] + du, at[1] + dv], 0);
+
+    return [u, this.#onLand(at, lift + up + over)[1], v];
+  }
+
+  // How far `fighter`'s aircraft has flown from its stand, flying over what it attacks (`flyOver.ts`), each way (`u`,
+  //  height, `v`): as high over its stand as its climb has it, and as much higher again as the land under it is higher
+  //  than the land under its stand, so it never flies into a hill or mountain it passes over. None for any other.
+  #overheadAloft({ at, overhead }: Fighter): [number, number, number] {
+    if (overhead === undefined) {
+      return [0, 0, 0];
+    }
+
+    const [du, dv] = overhead.offset,
+      under = this.#onLand([at[0] + du, at[1] + dv], 0)[1],
+      standing = this.#onLand(at, 0)[1];
+
+    return [du, overhead.climb * CRUISE + Math.max(0, under - standing), dv];
   }
 
   // The puffs of smoke not in `puffed`, drawn this frame, taken away: their battles over, or their loser no longer
@@ -2279,7 +2319,12 @@ export class MapView3D implements MapRenderer {
       ? this.#unitsMarker(fallen!)
       : this.#walkerMarker([fighter.unit]);
 
-    this.#drawFigure(fighter, marker, fighter.opacity, fighter.clip ?? null);
+    this.#drawFigure(
+      { ...fighter, aloft: this.#overheadAloft(fighter) },
+      marker,
+      fighter.opacity,
+      fighter.clip ?? null
+    );
 
     // The loser, drawn fading: what fell where it stood, or the attacker at the edge, having lost; not one spent as it
     //  struck, as a missile is, which goes in the loser's.

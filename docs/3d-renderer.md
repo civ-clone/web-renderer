@@ -1778,11 +1778,11 @@ mapEvent:
     see-through smoke, so they're drawn with the land and the units, and neither the sea nor the cloud needs drawing in
     another order round them. Not with nothing drawn falling (units hidden), and not for a battle shown at once; a
     battle ended at once, as one before its blow is by a step or a key, takes its puff with it.
-  - **Guns, catapults, bows, muskets and aircraft** (fourth to seventh parts: `unitFire` in
+  - **Guns, catapults, bows, muskets and aircraft** (fourth to seventh parts, and bombers since: `unitFire` in
     `packages/models-builtin/units.ts`, `Fires` and `FIRE_PACE` in `shots.ts`, `firePoints` in
     `markers/drawMarker.ts`, `muzzleOf` in `stage.ts`): an attacker with no clip to fight with whose look fires shoots
     from where it stands rather than lunging, as one that shoots in its clip does, but for an aircraft, which fires as
-    it closes in.
+    it closes in, and a bomber, which flies over.
     - **Guns:** a cannon, artillery, a howitzer and a tank fire a shell (`SHOT_LOOKS.shell`). A warship fires one for
       each of its guns: a frigate's broadside, an ironclad's, a destroyer's and a missile cruiser's one, a cruiser's
       two and a battleship's three. Laid for a tenth of a second, then fired, a warship's 0.15 s apart, landing a
@@ -1803,12 +1803,24 @@ mapEvent:
       a squad's shots leave from, so its Dragoons charge where the realistic sets' fire from the saddle (#1453). A
       hosted set's still model fires the volley too while its rigged copy loads, or for good if that can't be loaded,
       from 0.9 up its own model, which for the realistic Paratroopers' is by their canopy (#1453).
-    - **Aircraft** (sixth part): a fighter, a bomber or a helicopter closes in as it would (`UnitFire#closes`), and
+    - **Aircraft** (sixth part): a fighter or a helicopter closes in as it would (`UnitFire#closes`), and
       fires a burst of three bullets (`UnitFire#burst`) from its nose as it does, 0.035 s apart, the first leaving a
       tenth of a second in and landing as it reaches the edge, the blow then, the last leaving just before; it pulls
       away as the rest land. Each has a flash and smoke at the nose, a helicopter's halfway from its middle to its front
       (`nose`), short of its rotor's tip (#1407). Shots at an aircraft are aimed at its body's middle, as high as it's
       drawn (`airborneMiddle`), not at the ground beneath it, and one downed falls in its puff there.
+    - **Bombers** (ninth part: `flyOver.ts`, `UnitFire#overflies`, `BattlePace#flight`): a bomber or a stealth
+      bomber, a large aircraft, flies over what it attacks and home again, its stand staying where it stood. It sets
+      off facing as it stood, climbing off its stand over the first 0.24 s, gathering pace to the square attacked, over
+      it 0.6 s in; goes round a tight half circle past it, within that square, its heading the way it's going; and comes
+      home, losing pace, coming down over the last 0.22 s and turning to face as it set off as it lands: 1.5 s in all,
+      against the 0.8 s of a battle fought at the edge. Its stick of three bombs (`SHOT_LOOKS.bomb`, a dark round-ended
+      bomb falling nose first, no smoke where it leaves, a burst with a flash where it lands) leaves its belly 0.3 s in,
+      0.08 s apart, as it comes in, so the first lands, the blow, as it passes over. It flies at its cruise over where
+      its stand is, and higher again over land higher than that, so it never flies into a hill or a mountain it passes
+      over (`MapView3D#overheadAloft`). Lost, it's downed over the square attacked, in its puff there, its stand going
+      with it. Its battle holds the ring, as any does, till it's home. Drawn with a fight clip of its own, as no set's
+      bomber yet has, it fights as its clip has it.
     - **Missiles** (`spentStriking`, `BattleOf#spent`): a missile closes in as it would, firing nothing, and, spent
       as it strikes, stays at the edge and fades from the blow, though its loser falls first, rather than going
       back. The loser's puff is the only one: it's the missile's blast. Kept drawn, faded, till the battle's over, and
@@ -1918,9 +1930,8 @@ mapEvent:
   - A stack killed in a battle whose patch was held past the blow fades as the patch comes, the rest of it gone then.
   - Two other players' battle with their moves not shown is shown at once, but its loser fades out: a fade isn't a move.
 - **Still to come:**
-  - battles' rest (2.4): a submarine's torpedo, a bomber flying over its target and bombing it, Civ2's rounds once
-    they're sent (§8.1), and another player's unit walking onto the square it emptied rather than being put there
-    (#1255);
+  - battles' rest (2.4): a submarine's torpedo, Civ2's rounds once they're sent (§8.1), and another player's unit
+    walking onto the square it emptied rather than being put there (#1255);
   - units that go while drawn elsewhere, walking or fighting, out of sight say, fade with neither (#1255).
 
 ---
@@ -2199,8 +2210,8 @@ in its set (plan 2.2). It's in the model's entry:
 - **The roles** are `idle`, `move`, `fight`, `die`, `work` and `settle`. `clips` names the clip in the file that each
   role plays. `idle`, `move` and `work` loop; the rest play once, and `die` holds its last frame (`clips.ts`).
 - **`shots`** say when, in seconds into a role's clip, a shot leaves, from which joint, and what it is (`kind`, since
-  the sixth part: `bottle`, `arrow`, `bullet`, `shell` or, since plan 2.4's fifth part, `stone`, a bottle where it
-  doesn't say). The map draws it flying
+  the sixth part: `bottle`, `arrow`, `bullet`, `shell` or, since plan 2.4's fifth part, `stone`, or, since its ninth,
+  `bomb`, a bottle where it doesn't say). The map draws it flying
   from that joint to its target, as its kind flies. A shot may be given only in a role that has a clip. The set says
   what flies, as its model knows what it holds, not the unit's type.
 - **`strikes`** say when, in seconds into a role's clip, its blow lands, hand to hand, where it lets nothing fly: the

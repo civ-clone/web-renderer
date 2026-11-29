@@ -134,7 +134,7 @@ expect(
     };
 
   expect(
-    'a bottle goes as the first did; a bullet straight, and quickest, with smoke where it leaves; a shell slowest, with smoke, its burst flashing; a stone lobbed highest, with neither; an arrow neither; every kind the map reads has a look',
+    'a bottle goes as the first did; a bullet straight, and quickest, with smoke where it leaves; a shell slowest, with smoke, its burst flashing; a stone lobbed highest, with neither; an arrow neither; a bomb falling straight, quicker than a thrown bottle, with no smoke where it leaves but a burst where it lands; every kind the map reads has a look',
     [
       SHOT_LOOKS.bottle.flight === 350 && SHOT_LOOKS.bottle.arc === SHOT_ARC,
       SHOT_LOOKS.bottle.hit === 1 &&
@@ -151,15 +151,19 @@ expect(
         SHOT_LOOKS.stone.arc &&
         SHOT_LOOKS.stone.muzzle === 0 &&
         !SHOT_LOOKS.stone.burst,
+      SHOT_LOOKS.bomb.arc === 0 &&
+        SHOT_LOOKS.bomb.muzzle === 0 &&
+        SHOT_LOOKS.bomb.burst,
       SHOT_KINDS.every((kind) => SHOT_LOOKS[kind] !== undefined),
     ],
     [
       true,
       true,
       [1.5, 0.2, 2],
-      ['bullet', 'bottle', 'arrow', 'stone', 'shell'],
+      ['bullet', 'bomb', 'bottle', 'arrow', 'stone', 'shell'],
       true,
       0,
+      true,
       true,
       true,
       true,

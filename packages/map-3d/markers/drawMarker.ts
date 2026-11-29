@@ -915,7 +915,7 @@ export const FIRES_FROM = 'firesFrom';
 /**
  * How far up what's drawn a shot leaves it, from its foot to its top: a barrel or a warship's guns (`front`), a
  *  helicopter's nose (`nose`), a catapult's arm at the top of its swing (`top`), a bow drawn at the shoulder
- *  (`figures`), and the tip of a musket or rifle, held up by its figure's head (`muskets`).
+ *  (`figures`), the tip of a musket or rifle, held up by its figure's head (`muskets`), and a bomber's belly (`belly`).
  */
 export const FIRE_HEIGHTS: Readonly<Record<UnitFire['from'], number>> = {
   front: 0.4,
@@ -923,6 +923,7 @@ export const FIRE_HEIGHTS: Readonly<Record<UnitFire['from'], number>> = {
   top: 0.95,
   figures: 0.6,
   muskets: 0.9,
+  belly: 0.15,
 };
 
 /**
@@ -932,6 +933,7 @@ export const FIRE_HEIGHTS: Readonly<Record<UnitFire['from'], number>> = {
  *   back, as far apart as they're each the middle of a share of it;
  * - from the `nose`, halfway from the box's middle to its front, as a helicopter's rotor reaches well past its nose;
  * - from the `top`, the middle of its top;
+ * - from its `belly`, under its middle, as low as it says;
  * - from its `figures`, each in front of its own figure where the squad stands (`formation`), as far in front of it as
  *   the box reaches in front of the one furthest forward; and from their `muskets` so, as high as their tips.
  */
@@ -944,8 +946,8 @@ export const firePoints = (
       box.min.y + (box.max.y - box.min.y) * FIRE_HEIGHTS[from],
     across = (box.min.x + box.max.x) / 2;
 
-  if (fire.from === 'top') {
-    return [[across, up('top'), (box.min.z + box.max.z) / 2]];
+  if (fire.from === 'top' || fire.from === 'belly') {
+    return [[across, up(fire.from), (box.min.z + box.max.z) / 2]];
   }
 
   if (fire.from === 'nose') {

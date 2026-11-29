@@ -76,6 +76,7 @@ import { movingKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 import { YieldMesh, yieldIconSize } from '@civ-clone/ui-map-3d/yields';
 import highlightOf, { HighlightMesh } from '@civ-clone/ui-map-3d/highlight';
 import { BATTLE_LIGHT } from '@civ-clone/ui-map-3d/battleLights';
+import { FLY_OVER } from '@civ-clone/ui-map-3d/flyOver';
 import {
   onPreloadedImagesChanged,
   setSprites,
@@ -238,6 +239,9 @@ const staged: string[] = [],
   walkersPlaced = new Map<string, number[][]>(),
   // How high each walker was flown off its stand each frame it was put, by its id: an aircraft's.
   walkersAloft = new Map<string, number[]>(),
+  // How far each walker's aircraft was flown from its stand each way, each frame it was put flying over what it
+  //  attacks, as a bomber does, by its id.
+  walkersFlown = new Map<string, (readonly [number, number, number])[]>(),
   // How each walker's figures were posed each frame it was put, by its id: the clip's role, or none, and how far in.
   walkersPosed = new Map<string, [string | null, number][]>(),
   // What each walker's figures played under that each frame, by its id: the role, how far in, how much of the pose, and
@@ -352,7 +356,14 @@ const staged: string[] = [],
         ...(walkersPlaced.get(id) ?? []),
         [...at, facing],
       ]);
-      walkersAloft.set(id, [...(walkersAloft.get(id) ?? []), aloft]);
+      walkersAloft.set(id, [
+        ...(walkersAloft.get(id) ?? []),
+        typeof aloft === 'number' ? aloft : aloft[1],
+      ]);
+
+      if (typeof aloft !== 'number') {
+        walkersFlown.set(id, [...(walkersFlown.get(id) ?? []), aloft]);
+      }
     },
     poseWalker: (id, role, seconds, before, under) => {
       walkersPosed.set(id, [...(walkersPosed.get(id) ?? []), [role, seconds]]);
@@ -5839,6 +5850,138 @@ expect(
       [0, ['shell']],
     ]
   );
+
+  // A bomber flies over what it attacks and home again (`flyOver.ts`): its stand where it stood every frame, its
+  //  aircraft flown out over the square attacked as its first bomb lands, the blow, at its cruise, a stick of three
+  //  bombs from its belly, and home onto its stand once it's over; lost, its puff over the square attacked, in the
+  //  air. Other aircraft still close in, firing (above).
+  {
+    const bomberFight = (winner: 'attacker' | 'defender') => {
+        const bomber = gunner('Unit-B', 'Bomber');
+
+        repatched([1, 1, [bomber]], [2, 1, [rival]]);
+        walkersPlaced.clear();
+        walkersFlown.clear();
+        walkersAloft.clear();
+        shotLooks.clear();
+        muzzlesAsked.length = 0;
+
+        const firedAt = now,
+          frames: { since: number; stand: number[]; flown: number[] }[] = [],
+          puffsSeen = new Map<string, readonly number[]>();
+
+        fought(bomber, [1, 1], rival, [2, 1], winner);
+        patch(
+          [1, 1, winner === 'attacker' ? [bomber] : []],
+          [2, 1, winner === 'attacker' ? [] : [rival]]
+        );
+
+        for (
+          let frame = 0;
+          frame < 400 && (frame === 0 || walkers.size > 0);
+          frame++
+        ) {
+          runFrames(1);
+          walkersFlown.forEach((flown, id) => {
+            if (kind(id) === 'battle') {
+              frames.push({
+                since: now - firedAt,
+                stand: walkersPlaced.get(id)!.at(-1)!.slice(0, 3),
+                flown: [...flown.at(-1)!],
+              });
+            }
+          });
+          walkersFlown.clear();
+          puffs.forEach(({ at }, id) => {
+            if (!puffsSeen.has(id)) {
+              puffsSeen.set(id, at);
+            }
+          });
+        }
+
+        return {
+          frames,
+          // The last word on how high it's flown, as it's left: all but none, back on its stand.
+          left: [...walkersAloft.entries()]
+            .filter(([id]) => kind(id) === 'battle')
+            .map(([, aloft]) => aloft.at(-1)! < 0.01),
+          kinds: [...new Set([...shotLooks.values()].map(({ kind }) => kind))],
+          shots: shotLooks.size,
+          muzzles: muzzlesAsked.map(([id, index]) => [kind(id), index]),
+          puffsSeen,
+        };
+      },
+      [fromU, fromV] = middleOf(tiles[5] as Tile),
+      [toU, toV] = middleOf(tiles[6] as Tile),
+      bomberWon = bomberFight('attacker'),
+      bomberLost = bomberFight('defender'),
+      // The frame nearest its first bomb landing, as it passes over.
+      overhead = [...bomberWon.frames].sort(
+        (a, b) =>
+          Math.abs(a.since - FLY_OVER.over) - Math.abs(b.since - FLY_OVER.over)
+      )[0]!,
+      lostPuff = [...bomberLost.puffsSeen.entries()].find(([id]) =>
+        id.endsWith('-puff')
+      )?.[1];
+
+    // Won, its patch held past the end of its flight: drawn standing where it stood, flown none from its stand.
+    const waiting = gunner('Unit-B', 'Bomber');
+
+    repatched([1, 1, [waiting]], [2, 1, [rival]]);
+    walkersAloft.clear();
+    walkersFlown.clear();
+    fought(waiting, [1, 1], rival, [2, 1], 'attacker');
+    runFrames(120);
+
+    const heldStanding = [...walkersAloft.entries()]
+      .filter(([id]) => kind(id) === 'battle')
+      .map(([, aloft]) => aloft.at(-1));
+
+    patch([1, 1, [waiting]], [2, 1, []]);
+    runFrames();
+    repatched([1, 1, []], [2, 1, []]);
+
+    expect(
+      'a bomber flies over and home: its stand where it stood every frame; its aircraft over the square attacked as its first bomb lands, at its cruise; three bombs from its belly; home on its stand once it’s over, and drawn standing there, flown none, while its patch is held; lost, its puff over the square attacked, in the air',
+      [
+        bomberWon.frames.length > 20,
+        bomberWon.frames.every(
+          ({ stand }) =>
+            Math.abs(stand[0]! - fromU) < 1e-6 &&
+            Math.abs(stand[2]! - fromV) < 1e-6
+        ),
+        Math.hypot(
+          overhead.flown[0]! - (toU - fromU),
+          overhead.flown[2]! - (toV - fromV)
+        ) < 0.05,
+        overhead.flown[1]! > 0.25,
+        bomberWon.kinds,
+        bomberWon.shots,
+        bomberWon.muzzles,
+        bomberWon.left,
+        heldStanding,
+        lostPuff !== undefined &&
+          Math.hypot(lostPuff[0]! - toU, lostPuff[2]! - toV) < 0.05 &&
+          lostPuff[1]! > groundAt(2, 1)[1]! + 0.25,
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        ['bomb'],
+        3,
+        [
+          ['battle', 0],
+          ['battle', 0],
+          ['battle', 0],
+        ],
+        [true],
+        [0],
+        true,
+      ]
+    );
+  }
 
   // A rifleman's bullet (`SHOT_LOOKS`): drawn as a bullet, flying straight, pointing the way it goes; a flash and smoke
   //  where it leaves, from the node its clip names, as big as a muzzle's; landing as quick as a bullet flies, the blow
