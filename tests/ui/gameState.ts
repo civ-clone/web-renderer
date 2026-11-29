@@ -1209,6 +1209,86 @@ const unitMoves = (state: GameState, id: string): number | undefined =>
   );
 }
 
+// A landmark (`overlay/landmarks.ts`): our city's buildings, which the 3D map draws its palace from, read from its
+//  square as the map is handed it. The worker sends our city in full at the hand-over, as it does once its build is
+//  complete, and when a capital's lost or won (`playerKey`'s cities); its square is queued with it, built or lost, for
+//  the map to lay it again.
+{
+  const objectMap = makeMap(),
+    city = (buildings: string[]): PlainObject => ({
+      _: 'City',
+      __: ['City', 'DataObject'],
+      id: 'City-1',
+      civilDisorderDeclared: false,
+      growth: { size: 1 },
+      improvements: buildings.map((name) => ref(`${name}-1`)),
+      name: 'City-1',
+      player: ref('Player-1'),
+      tile: ref('Tile-1'),
+    }),
+    buildings = (names: string[]): PlainObject =>
+      Object.fromEntries(
+        names.map((name) => [
+          `${name}-1`,
+          {
+            _: name,
+            __: [name, 'CityImprovement', 'DataObject'],
+            id: `${name}-1`,
+          },
+        ])
+      );
+
+  Object.assign(objectMap.objects, {
+    'City-1': city([]),
+    'Tile-1': { ...playerTile('Tile-1', 0), city: ref('City-1') },
+  });
+  Object.assign(objectMap.objects['Player-1'] as PlainObject, {
+    cities: [ref('City-1')],
+  });
+
+  const { queued, state } = setup(objectMap),
+    // Each square queued, and the buildings of the city on it as the map reads them once the update's done.
+    built = (): string => {
+      state.update();
+
+      return queued
+        .splice(0)
+        .map(({ id }) => {
+          const tile = (state.data().player.world.tiles as PlainObject[]).find(
+            (worldTile) => worldTile.id === id
+          );
+
+          return `${id} ${(tile?.city?.improvements ?? [])
+            .map(({ _ }: PlainObject) => _)
+            .join('+')}`;
+        })
+        .join(', ');
+    };
+
+  state.update();
+  queued.splice(0);
+
+  state.applyPatches([
+    update(
+      'City-1',
+      city(['Temple', 'Palace']),
+      buildings(['Temple', 'Palace'])
+    ),
+  ]);
+  check(
+    'our city sent with a Palace: its square queued, the map reading its buildings in it',
+    built() === 'Tile-1 Temple+Palace'
+  );
+
+  state.applyPatches([
+    update('City-1', city(['Temple']), buildings(['Temple'])),
+  ]);
+  check(
+    'and sent without it, as when the capital moves: its square queued again',
+    built() === 'Tile-1 Temple'
+  );
+}
+
 finished = true;
 
 if (failures.length > 0) {

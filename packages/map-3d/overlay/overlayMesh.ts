@@ -52,9 +52,11 @@ import {
   Lot,
   Run,
   STREET,
+  Site,
   UNIT_ROOM,
   WALLS,
   footprintOf,
+  siteFootprint,
   sprawl,
   suburb,
 } from './sprawl';
@@ -1740,7 +1742,8 @@ const city = (layer: Layer, plan: CityPlan): void => {
     [u, v] = place.centre,
     // Where its units stand, in front of its buildings, which keep clear of them, as its disorder does.
     units: [number, number] = [u, v + IN_FRONT_OF_CITY],
-    { plaza, streets, lots } = sprawl(place, plan, units);
+    layout = sprawl(place, plan, units),
+    { plaza, streets, lots } = layout;
 
   // On a bridge's deck where it's over a river, as the roads that come into it are, so they meet it at its height.
   layer.disc(plaza.at, plaza.radius, PAVING, LIFT.road, 16, true);
@@ -1751,6 +1754,11 @@ const city = (layer: Layer, plan: CityPlan): void => {
   const look = lookOf(plan.era);
 
   lots.forEach((lot) => house(layer, lot, { look }));
+
+  // Its palace, if it's the capital, where there's room for it.
+  if (layout.palace !== undefined) {
+    palace(layer, layout.palace, look);
+  }
 
   // Its walls, if it has them, round its buildings, with gates where its streets leave.
   if (plan.walled === true) {
@@ -1916,6 +1924,125 @@ const house = (
     roofCss,
     [0, facing + Math.PI / 4, 0]
   );
+};
+
+// How many storeys a palace's hall has, as its era builds them (`EraLook#storeys`), and an ancient one's, under its
+//  cone; how many more its tower rises over the hall; how wide the tower is, of the palace's depth; and how wide an
+//  ancient palace's side huts are, of its depth.
+const PALACE_HALL = 2,
+  PALACE_HUT = 3,
+  PALACE_TOWER = 3,
+  PALACE_TOWER_WIDE = 0.6,
+  PALACE_HUTS = 0.6;
+
+/**
+ * A capital's palace on its site (`sprawl.ts`'s `Site`), in its era (`eras.ts`), its walls and roofs in its era's
+ *  first colours: a hall across its front, under a roof whose ridge runs along it (a slab, modern), and a tower over
+ *  its middle, three storeys over the hall, under a pyramid where its era's roofs are gabled, or else a dome, a
+ *  modern one's among the flat roofs of the blocks round it. In the ancient era, a great round hall under a cone, a
+ *  storey taller than a hut, with a hut either side. Standing on the land where it is, from the lowest of it.
+ */
+const palace = (layer: Layer, site: Site, look: EraLook): void => {
+  const {
+      at: [pu, pv],
+      facing,
+      width,
+      depth,
+    } = site,
+    grounds = [site.at, ...siteFootprint(site)].map(([gu, gv]) =>
+      layer.ground(gu, gv)
+    ),
+    low = Math.min(...grounds) - 0.005,
+    base = Math.max(...grounds),
+    walls = look.walls[0]!,
+    roof = look.roofs[0]!,
+    // Along its front, from its middle.
+    across = [Math.cos(facing), -Math.sin(facing)] as const;
+
+  if (look.roofing === 'conical') {
+    // A round hall, `wide` across, at (`hu`, `hv`), `storeys` tall, under a cone as its era's huts are.
+    const hut = (hu: number, hv: number, wide: number, storeys: number) => {
+      const top = base + look.storey * storeys,
+        rise = wide * look.rise;
+
+      layer.solid(
+        cylinder,
+        [hu, (low + top) / 2, hv],
+        [wide * WALLED, top - low, wide * WALLED],
+        walls
+      );
+      layer.solid(cone, [hu, top + rise / 2, hv], [wide, rise, wide], roof);
+    };
+
+    hut(pu, pv, depth, PALACE_HUT);
+    [-1, 1].forEach((side) => {
+      const out = width / 2 - (depth * PALACE_HUTS) / 2;
+
+      hut(
+        pu + across[0] * side * out,
+        pv + across[1] * side * out,
+        depth * PALACE_HUTS,
+        1
+      );
+    });
+
+    return;
+  }
+
+  const storeys = look.storeys(PALACE_HALL),
+    top = base + look.storey * storeys,
+    rise = depth * look.rise;
+
+  layer.solid(
+    box,
+    [pu, (low + top) / 2, pv],
+    [width * WALLED, top - low, depth * WALLED],
+    walls,
+    [0, facing, 0]
+  );
+
+  if (look.roofing === 'flat') {
+    layer.solid(box, [pu, top + rise / 2, pv], [width, rise, depth], roof, [
+      0,
+      facing,
+      0,
+    ]);
+  } else {
+    // Two slopes to a ridge along its front, out to its edges, as a gabled house's are, turned a quarter.
+    layer.solid(
+      prism,
+      [pu, top + rise / 3, pv],
+      [depth / (Math.sqrt(3) / 2), width, rise / 0.75],
+      roof,
+      [-Math.PI / 2, facing + Math.PI / 2, 0],
+      'YXZ'
+    );
+  }
+
+  // Its tower, over its middle.
+  const wide = depth * PALACE_TOWER_WIDE,
+    crown = top + look.storey * PALACE_TOWER;
+
+  layer.solid(
+    box,
+    [pu, (low + crown) / 2, pv],
+    [wide, crown - low, wide],
+    walls,
+    [0, facing, 0]
+  );
+
+  if (look.roofing === 'gabled') {
+    layer.solid(
+      pyramid,
+      [pu, crown + wide * 0.4, pv],
+      [wide * Math.SQRT2, wide * 0.8, wide * Math.SQRT2],
+      roof,
+      [0, facing + Math.PI / 4, 0]
+    );
+  } else {
+    // A dome, half of it over the tower's top.
+    layer.solid(sphere, [pu, crown, pv], [wide, wide, wide], roof);
+  }
 };
 
 /**

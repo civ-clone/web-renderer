@@ -81,6 +81,8 @@ import sprawl, {
   UNIT_ROOM,
   WALLS,
   citySeed,
+  fromSite,
+  siteFootprint,
 } from '@civ-clone/ui-map-3d/overlay/sprawl';
 import { IN_FRONT_OF_CITY } from '@civ-clone/ui-map-3d/markers/drawMarker';
 import {
@@ -3930,6 +3932,116 @@ const landOf = (
     [undefined, ...eras].map(flying),
     [undefined, ...eras].map(() => [flagsFor(8), true])
   );
+
+  // A capital, in each era (`landmarks.ts`): its plan has its palace, from its buildings, and a city with other
+  //  buildings, or none, has the plan it always had; its palace laid on its site as its sprawl finds it, all of it
+  //  there, on the ground, its tower two storeys over its hall's eaves and more, or an ancient one's hall three huts'
+  //  storeys tall; and rioting or celebrating it has as many fires and flags as the same city that isn't the capital.
+  {
+    const capitalOf = (
+        era?: Era,
+        buildings: string[] = ['Palace'],
+        rioting = false,
+        celebrating = false
+      ) => {
+        const tile = eraCity(era, rioting, celebrating) as unknown as {
+          city: object;
+        };
+
+        return {
+          ...tile,
+          city: { ...tile.city, improvements: buildings.map((_) => ({ _ })) },
+        } as unknown as Parameters<typeof overlayFor>[0];
+      },
+      plain = JSON.stringify(overlayFor(eraCity(), [])!.city),
+      // Each point laid on the palace's site, as its sprawl finds it, where nothing else stands; and the ground's
+      //  highest under it.
+      onSite = (era?: Era) => {
+        const overlay = overlayFor(capitalOf(era), [])!,
+          site = sprawl(at, overlay.city!, units).palace!,
+          laid = soup(),
+          found: [number, number, number][] = [];
+
+        layOverlay(overlay, at, laid);
+
+        for (let point = 0; point < laid.positions.length; point += 3) {
+          const here: [number, number, number] = [
+            laid.positions[point]!,
+            laid.positions[point + 1]!,
+            laid.positions[point + 2]!,
+          ];
+
+          if (fromSite([here[0], here[2]], site) < 1e-6) {
+            found.push(here);
+          }
+        }
+
+        const grounds = [site.at, ...siteFootprint(site)].map(([gu, gv]) =>
+          at.heightAt(gu, gv)
+        );
+
+        return {
+          found,
+          low: Math.min(...grounds),
+          base: Math.max(...grounds),
+        };
+      },
+      drawn = [undefined, ...eras].map((era) => {
+        const { found, low, base } = onSite(era),
+          look = era ? LOOKS[era] : UNDATED,
+          ys = found.map(([, y]) => y);
+
+        return [
+          found.length > 0,
+          Math.min(...ys) <= low + 1e-6,
+          Math.max(...ys) >=
+            base +
+              look.storey *
+                (look.roofing === 'conical' ? 3 : look.storeys(2) + 2) -
+              1e-6,
+        ];
+      }),
+      // Whether a capital rioting has as many fires' flames as the same city that isn't the capital, and celebrating as
+      //  many flags' poles.
+      fires = (era?: Era) =>
+        pointsIn(overlayFor(capitalOf(era, ['Palace'], true), [])!, FLAMES)
+          .length ===
+        pointsIn(overlayFor(capitalOf(era, [], true), [])!, FLAMES).length,
+      flags = (era?: Era) =>
+        pointsIn(overlayFor(capitalOf(era, ['Palace'], false, true), [])!, [
+          POLE,
+        ]).length ===
+        pointsIn(overlayFor(capitalOf(era, [], false, true), [])!, [POLE])
+          .length;
+
+    expect(
+      'a capital has its palace, from its buildings, drawn on its site in its era, on the ground, its tower over its hall; rioting or celebrating, as many fires and flags as any city',
+      [
+        overlayFor(capitalOf(), [])!.city!.landmarks,
+        overlayFor(capitalOf(undefined, ['Temple', 'Palace']), [])!.city!
+          .landmarks,
+        JSON.stringify(
+          overlayFor(capitalOf(undefined, ['Temple']), [])!.city
+        ) === plain,
+        JSON.stringify(overlayFor(capitalOf(undefined, []), [])!.city) ===
+          plain,
+        sprawl(at, overlayFor(eraCity(), [])!.city!, units).palace,
+        drawn,
+        [undefined, ...eras].map(fires),
+        [undefined, ...eras].map(flags),
+      ],
+      [
+        ['Palace'],
+        ['Palace'],
+        true,
+        true,
+        undefined,
+        [undefined, ...eras].map(() => [true, true, true]),
+        [undefined, ...eras].map(() => true),
+        [undefined, ...eras].map(() => true),
+      ]
+    );
+  }
 
   // A big modern city, on flat land: how many storeys its tallest building has, and how tall its tallest roof stands
   //  over its walls' foot, sunk a little under the ground, against `TOWERS` storeys and a slab on the widest lot.

@@ -659,8 +659,13 @@ your own and rivals' alike, laid with the land: stone lengths that step with the
 between the ways out, a gate flanked by square towers wherever a street leaves, and open in front, where its units
 stand. They replace the ring its marker had.
 
-Still to do: modernising a few lots a turn (it needs the turn an age began), landmarks for your own buildings, the
-palace, docks, and civilizations' styles.
+**Third part, the palace: done** (spec §7.3, "As built"). Your capital's palace stands behind its plaza, facing it,
+seen past its units through its walls' open front: a hall under its era's roof with a tower over its middle, domed or
+pitched, or an ancient chief's great round hall. It's the first landmark: a city's plan carries those of its buildings
+the kit draws, by type name, so landmarks for your other buildings can follow the same way.
+
+Still to do: modernising a few lots a turn (it needs the turn an age began), landmarks for your other buildings, docks,
+and civilizations' styles.
 
 ### 4.3 Banners and states
 
