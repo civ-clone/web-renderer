@@ -312,10 +312,16 @@ export class MapView3D implements MapRenderer {
   //  patch hasn't come, left off.
   #battles = new Battles();
   // Battles' squares lit with motion reduced, rather than fought (`battleLights.ts`), by their squares (`x,y`): each's
-  //  light and its band.
+  //  light, or none till its first frame, its band, when its battle was, and when another battle there was, lit
+  //  already, to light it again from its next frame (`#placeLights`).
   #lights = new Map<
     string,
-    { light: BattleLight | null; mesh: HighlightMesh; at: number }
+    {
+      light: BattleLight | null;
+      mesh: HighlightMesh;
+      at: number;
+      again: number | null;
+    }
   >();
   // Units arriving or leaving with no move (`fades.ts`): the units each square's marked with, and the square each unit's
   //  marked on, to tell, as tiles are taken, which have come and which have gone; those fading out, drawn where they
@@ -421,9 +427,14 @@ export class MapView3D implements MapRenderer {
   #hover: Hover | null = null;
   #hoverChanged = false;
   // Where the mouse rests over the map, on the canvas, or nowhere: it's left the map, or a press or a glide began. The
-  //  square under it is lit (`highlight.ts`): which, by its key, or none; and whether the land under it has changed.
+  //  square under it is lit (`highlight.ts`): which, by its key, or none; whether its band's shown, as it isn't where a
+  //  battle's lit (`#lights`); and whether the land under it has changed. Where a battle's light has gone with the
+  //  pointer still on its square, the pointer's band stays away till the pointer moves, or the map moves another square
+  //  under it (`#highlitHeld`), so it doesn't come on for a moment between one battle's light and the next's.
   #pointer: { x: number; y: number } | null = null;
   #highlit: string | null = null;
+  #highlitShown = false;
+  #highlitHeld: string | null = null;
   #highlightStale = false;
   // Where the camera was when the square under the mouse was last picked, to pick it again only once it's moved.
   #highlightView = '';
@@ -2185,18 +2196,19 @@ export class MapView3D implements MapRenderer {
       lit = this.#lights.get(key);
 
     if (lit !== undefined) {
-      // Waiting for its first frame still, it's lit as it would be; gone already, though it's not been drawn since, lit
-      //  afresh from its next frame, as a new one is.
-      lit.light =
-        lit.light === null || lightAt(lit.light, now) === null
-          ? null
-          : litAgain(lit.light, now);
-      lit.at = lit.light === null ? now : lit.at;
+      // Waiting for its first frame still, it's lit as it would be, from this battle. Lit already, it's lit again from
+      //  its next frame, as a light's first is, so it still comes up smoothly however long the page is busy first.
+      if (lit.light === null) {
+        lit.at = now;
+      } else {
+        lit.again = now;
+      }
     } else if (this.world.get(x, y).terrain._ !== 'Unknown') {
       this.#lights.set(key, {
         light: null,
         mesh: highlightOf(this.#land.layout, this.#land.surface(), x, y),
         at: now,
+        again: null,
       });
     }
 
@@ -2205,7 +2217,8 @@ export class MapView3D implements MapRenderer {
 
   // The battles' squares lit at `now` (`#lightBattle`), as bright as each is then, each lit from its first frame, and
   //  those gone no longer lit. One whose first frame comes too long after its battle (`BATTLES_BEHIND`), as one fought
-  //  while the page was hidden, isn't lit at all, as a battle that far behind is over at once.
+  //  while the page was hidden, isn't lit at all, as a battle that far behind is over at once. The square under the
+  //  pointer, lit for a battle or no longer, has its band taken away or laid again (`#showHighlight`).
   #placeLights(now: number): void {
     this.#lights.forEach((lit, key) => {
       if (lit.light === null && now - lit.at > BATTLES_BEHIND) {
@@ -2216,6 +2229,16 @@ export class MapView3D implements MapRenderer {
       }
 
       lit.light ??= battleLight(now);
+
+      // Lit again by another battle since the last frame (`#lightBattle`), as from now (`litAgain`): gone meanwhile,
+      //  afresh, as a light's first frame is; but not for a battle too far behind, as a first one isn't.
+      if (lit.again !== null) {
+        if (now - lit.again <= BATTLES_BEHIND) {
+          lit.light = litAgain(lit.light, now) ?? battleLight(now);
+        }
+
+        lit.again = null;
+      }
 
       const { mesh } = lit,
         strength = lightAt(lit.light, now);
@@ -2228,8 +2251,20 @@ export class MapView3D implements MapRenderer {
 
       if (strength === null) {
         this.#lights.delete(key);
+
+        if (key === this.#highlit) {
+          this.#highlitHeld = key;
+        }
       }
     });
+
+    if (
+      this.#highlit !== null &&
+      (this.#lights.has(this.#highlit) ||
+        this.#highlitHeld === this.#highlit) === this.#highlitShown
+    ) {
+      this.#highlightStale = true;
+    }
   }
 
   // The fades under way at `now`: those fading out drawn where they stood, as solid as they are; those fading in, as
@@ -3018,6 +3053,7 @@ export class MapView3D implements MapRenderer {
     at: { x: number; y: number; clientX: number; clientY: number } | null
   ): void {
     this.#pointer = at === null ? null : { x: at.x, y: at.y };
+    this.#highlitHeld = null;
 
     // The square under it lit, at once: a frame drawn only where that's another square.
     if (this.#showHighlight()) {
@@ -3361,22 +3397,29 @@ export class MapView3D implements MapRenderer {
       this.#minimapStale = true;
     }
 
+    // Battles' squares lit where the land under them may have changed: their bands laid again on the land as it is now,
+    //  as the pointer's is, lit on as they were from the next frame; those on a square no longer seen, no longer lit.
+    const relaid = new Set(reshaped.map(([x, y]) => `${x},${y}`));
+
+    this.#lights.forEach((lit, key) => {
+      if (!replaced && !relaid.has(key)) {
+        return;
+      }
+
+      const [x, y] = key.split(',').map(Number) as [number, number];
+
+      this.#stage.lightBattle?.(key, null, 0);
+
+      if (this.world.get(x, y).terrain._ === 'Unknown') {
+        this.#lights.delete(key);
+      } else {
+        lit.mesh = highlightOf(this.#land.layout, this.#land.surface(), x, y);
+      }
+    });
+
     if (replaced) {
       // Its tiles may yield something else, with none released: the identity of their yields says which.
       this.#yieldsStale = true;
-      // Battles' squares lit: their bands laid again on the land as it is now, as the pointer's is, lit on as they
-      //  were from the next frame; those on a square no longer seen, no longer lit.
-      this.#lights.forEach((lit, key) => {
-        const [x, y] = key.split(',').map(Number) as [number, number];
-
-        this.#stage.lightBattle?.(key, null, 0);
-
-        if (this.world.get(x, y).terrain._ === 'Unknown') {
-          this.#lights.delete(key);
-        } else {
-          lit.mesh = highlightOf(this.#land.layout, this.#land.surface(), x, y);
-        }
-      });
       this.#marked.forEach((_, key) => {
         const [x, y] = key.split(',').map(Number) as [number, number];
 
@@ -3751,16 +3794,31 @@ export class MapView3D implements MapRenderer {
       lit =
         tile === null || tile.terrain._ === 'Unknown'
           ? null
-          : `${tile.x},${tile.y}`;
+          : `${tile.x},${tile.y}`,
+      // Not where a battle's lit, which marks the square already: the two drawn alike, either might be drawn over the
+      //  other (#1458); nor where one's light has gone, till the pointer moves.
+      shown =
+        lit !== null && !this.#lights.has(lit) && lit !== this.#highlitHeld;
 
-    if (lit === this.#highlit && !this.#highlightStale) {
+    // The hold over the square whose light has gone lasts only as long as the pointer's over it: it's to bridge one
+    //  light and the next there, not to keep the band off once the map's moved under a still mouse.
+    if (lit !== this.#highlitHeld) {
+      this.#highlitHeld = null;
+    }
+
+    if (
+      lit === this.#highlit &&
+      shown === this.#highlitShown &&
+      !this.#highlightStale
+    ) {
       return false;
     }
 
     this.#highlit = lit;
+    this.#highlitShown = shown;
     this.#highlightStale = false;
     this.#stage.setHighlight(
-      tile === null || lit === null
+      tile === null || !shown
         ? null
         : highlightOf(this.#land.layout, this.#land.surface(), tile.x, tile.y)
     );

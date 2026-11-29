@@ -28,6 +28,7 @@ import {
   InstancedMesh,
   Matrix4,
   Mesh,
+  GreaterDepth,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
@@ -45,6 +46,7 @@ import { ChunkMesh } from './terrain/chunks';
 import { puffAt } from './markers/puff';
 import landMaterial from './landMaterial';
 import { HighlightMesh } from './highlight';
+import { Tone, litColours } from './battleLights';
 import gridMaterial from './grid';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import riverMaterial from './riverMaterial';
@@ -376,10 +378,21 @@ const SKY = 0x9fb3c4,
   SUN = 0xfff0d8,
   // The square under the pointer's light: a warm white.
   HIGHLIGHT_LIGHT = new Color(0xfff3d6),
-  // A battle's square's light, with motion reduced: an orange, apart from the pointer's warm white and the active
-  //  unit's ring, and light enough, once tone-mapped, to stand out from most land by how light it is, drawn half as
-  //  bright again as the pointer's (`BATTLE_LIGHT.peak`).
-  BATTLE_LIGHT_COLOUR = new Color(0xff8a4c);
+  // How far the bands are pulled in front of what they lie on (`polygonOffset`), the same for a battle's band where
+  //  it's hidden as where it isn't, so the two are drawn exactly where the other isn't.
+  HIGHLIGHT_OFFSET = { factor: -4, units: -8 } as const,
+  // A battle's square's light, with motion reduced, in two tones (`litColours`): a dark red at its edge, standing out
+  //  by how dark it is from light land (desert, plains, tundra, grassland, arctic), and a light orange within,
+  //  standing out by how light it is from dark land (forest, jungle, the sea), once tone-mapped; both apart from the
+  //  pointer's warm white and the active unit's ring, drawn half as bright again as the pointer's
+  //  (`BATTLE_LIGHT.peak`).
+  BATTLE_LIGHT_TONES = [new Color(0x6b1f08), new Color(0xff8a4c)].map(
+    ({ r, g, b }): Tone => [r, g, b]
+  ) as [Tone, Tone],
+  // How solid a battle's band is drawn where anything opaque nearer hides it, as trees, a city's buildings, units or
+  //  yields' icons do, on its square or in front of it, or a hill in front: fainter, but there, so a battle in a forest
+  //  or a city is seen too.
+  BATTLE_LIGHT_THROUGH = 0.6;
 
 /**
  * The copies of the world within `sight` of `focus`, as offsets on the ground: every multiple of the period across, and
@@ -866,8 +879,21 @@ export const createStage: StageFactory = (
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
-      polygonOffsetFactor: -4,
-      polygonOffsetUnits: -8,
+      polygonOffsetFactor: HIGHLIGHT_OFFSET.factor,
+      polygonOffsetUnits: HIGHLIGHT_OFFSET.units,
+    }),
+    // A battle's band where it's hidden (`BATTLE_LIGHT_THROUGH`): drawn only where something's nearer than it is. Its
+    //  offset is the band's own (`HIGHLIGHT_OFFSET`), so the two are drawn exactly where the other isn't.
+    battleThroughMaterial = new MeshBasicMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      transparent: true,
+      opacity: BATTLE_LIGHT_THROUGH,
+      depthWrite: false,
+      depthFunc: GreaterDepth,
+      polygonOffset: true,
+      polygonOffsetFactor: HIGHLIGHT_OFFSET.factor,
+      polygonOffsetUnits: HIGHLIGHT_OFFSET.units,
     }),
     yields = new YieldIcons(yieldIcon ?? ((): null => null)),
     water = new Water(ground, new Color(SKY)),
@@ -1226,6 +1252,7 @@ export const createStage: StageFactory = (
     // Rivers' water too, so a course across the poles' water stops at them.
     riverWater.clippingPlanes = overlayMaterial.clippingPlanes;
     highlightMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
+    battleThroughMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
     lines.clippingPlanes = overlayMaterial.clippingPlanes;
     plantModels.forEach(({ parts }) =>
       parts.forEach(({ material }) => {
@@ -2093,8 +2120,11 @@ export const createStage: StageFactory = (
             'color'
           ) as BufferAttribute;
 
-          placed.brightness.forEach((bright, at) =>
-            colours.setW(at, bright * strength)
+          litColours(
+            placed.brightness,
+            BATTLE_LIGHT_TONES,
+            strength,
+            colours.array as Float32Array
           );
           colours.needsUpdate = true;
           placed.strength = strength;
@@ -2104,19 +2134,8 @@ export const createStage: StageFactory = (
       }
 
       const geometry = new BufferGeometry(),
-        colours = new Float32Array(mesh.brightness.length * 4);
+        colours = litColours(mesh.brightness, BATTLE_LIGHT_TONES, strength);
 
-      mesh.brightness.forEach((bright, at) => {
-        colours.set(
-          [
-            BATTLE_LIGHT_COLOUR.r,
-            BATTLE_LIGHT_COLOUR.g,
-            BATTLE_LIGHT_COLOUR.b,
-            bright * strength,
-          ],
-          at * 4
-        );
-      });
       geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
       geometry.setAttribute('color', new BufferAttribute(colours, 4));
       geometry.setIndex(new BufferAttribute(mesh.indices, 1));
@@ -2133,9 +2152,13 @@ export const createStage: StageFactory = (
         strength,
         at: [0, 0, 0],
         make: () => {
-          const band = new Mesh(geometry, highlightMaterial);
+          const band = new Mesh(geometry, highlightMaterial),
+            // And fainter where anything nearer hides it.
+            through = new Mesh(geometry, battleThroughMaterial);
 
           band.renderOrder = HIGHLIGHT_ORDER;
+          through.renderOrder = HIGHLIGHT_ORDER;
+          band.add(through);
 
           return band;
         },
@@ -2285,6 +2308,7 @@ export const createStage: StageFactory = (
       highlightPlaced?.geometry.dispose();
       battleLightsPlaced.forEach(({ geometry }) => geometry.dispose());
       highlightMaterial.dispose();
+      battleThroughMaterial.dispose();
       lines.dispose();
       detail.dispose();
       renderer.dispose();

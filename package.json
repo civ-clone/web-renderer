@@ -168,6 +168,7 @@
     "test:walks": "node tools/run-suite.js ui walks",
     "test:battles": "node tools/run-suite.js ui battles",
     "test:fly-over": "node tools/run-suite.js ui flyOver",
+    "test:battle-lights": "node tools/run-suite.js ui battleLights",
     "test:fades": "node tools/run-suite.js ui fades",
     "test:wakes": "node tools/run-suite.js ui wakes",
     "test:sprawl": "node tools/run-suite.js ui sprawl",
