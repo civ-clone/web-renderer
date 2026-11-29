@@ -5318,16 +5318,24 @@ expect(
       { x: 2, y: 1 },
       { x: 1, y: 2 },
       { x: 0, y: 1 },
+      { x: 3, y: 1 },
     ];
     const yieldsBefore = [at(1, 1), at(2, 1), at(1, 2), at(0, 1)].map(
       ({ yields }) => yields
     );
 
-    // 0,1, which it doesn't work, yields food on its own, but trade to Ur, as the city's own figure says.
+    // 0,1, which it doesn't work, yields food on its own, but trade to Ur, as the city's own figure says; and 3,1, never
+    //  seen, has a figure too, as Civ2's rules give one for every square of a city's, which isn't to be shown.
+    const unseen = at(3, 1).terrain;
+
     Object.assign(ur, {
-      squareYields: [{ x: 0, y: 1, yields: [{ _: 'Trade', value: 3 }] }],
+      squareYields: [
+        { x: 0, y: 1, yields: [{ _: 'Trade', value: 3 }] },
+        { x: 3, y: 1, yields: [{ _: 'Food', value: 2 }] },
+      ],
     });
     Object.assign(at(0, 1), { yields: [{ _: 'Food', value: 1 }] });
+    at(3, 1).terrain = { ...unseen, _: 'Unknown' } as Tile['terrain'];
 
     Object.assign(at(1, 1), {
       city: ur,
@@ -5348,6 +5356,7 @@ expect(
       [1, 1],
       [2, 1],
       [1, 2],
+      [3, 1],
     ].forEach(([x, y]) => hovered.queueTile(at(x!, y!)));
     hovered.releaseTiles();
     hovered.centre(at(1, 1));
@@ -5442,10 +5451,86 @@ expect(
       yieldsAt(),
     ];
 
+    // A frame with nothing changed: neither the bands nor the yields given again.
+    yieldsSet.splice(0);
+    workedSet.splice(0);
+    hovered.portal.render();
+    runFrames();
+
+    const unchanged = [yieldsSet.length, workedSet.length];
+
+    // The world's tiles replaced, with the land under 2,1 changed to hills, as an observer's change of view may: the
+    //  same squares' band laid again on it.
+    const flat = at(2, 1).terrain;
+
+    at(2, 1).terrain = { ...flat, _: 'Hills' } as Tile['terrain'];
+    hovered.world.setTiles([...hovered.world.tiles()], true);
+    hovered.flush();
+    runFrames();
+
+    const reshapedUnder = workedSet
+      .splice(0)
+      .map((mesh) => pointsOf(mesh) === bandOf([1, 1], [2, 1]));
+
+    at(2, 1).terrain = flat;
+    told(2, 1);
+    runFrames();
+    workedSet.splice(0);
+
+    // Every square's yields shown (`y`) and hidden again while it's lit: 0,1's own, then Ur's figure for it again.
+    const iconsOn = (key: string) =>
+      (yieldsAt() ?? []).find(([at]) => at === key)?.[1] ?? 0;
+
+    hovered.toggleYields();
+    runFrames();
+
+    const toggled = [iconsOn('0,1'), iconsOn('3,1')];
+
+    hovered.toggleYields();
+    runFrames();
+    toggled.push(iconsOn('0,1'));
+
+    // With less motion, a battle on its own square, under the pointer, then a key: the hover over, the pointer's band
+    //  back on 1,1, as it gave way to the squares Ur works, not to the light alone.
+    Object.assign(window, {
+      matchMedia: (query: string) => ({ matches: query.includes('reduce') }),
+    });
+    hovered.mapEvent({
+      kind: 'battle',
+      attacker: {
+        id: rival.id,
+        type: 'Phalanx',
+        player: 'Player-2',
+        tile: { x: 2, y: 1 },
+      },
+      defender: {
+        id: walker.id,
+        type: 'Phalanx',
+        player: 'Player-1',
+        tile: { x: 1, y: 1 },
+      },
+      winner: 'defender',
+    });
+    runFrames();
+    delete (window as { matchMedia?: unknown }).matchMedia;
+    highlightsSet.splice(0);
+    workedSet.splice(0);
+    document.dispatchEvent(new Event('keydown'));
+    runFrames();
+
+    const ownSquare = pointsOf(
+        highlightOf(hovered.land().layout, hovered.land().surface(), 1, 1)
+      ),
+      keyed = [
+        workedSet.splice(0),
+        highlightsSet.splice(0).map((mesh) => pointsOf(mesh) === ownSquare),
+        yieldsAt(),
+      ];
+
     restOn('pointerleave');
     runFrames();
 
-    const left = [workedSet.splice(0), highlightsSet.splice(0), yieldsAt()];
+    const left = highlightsSet.splice(0);
 
     hovered.dispose();
     Object.assign(at(1, 1), {
@@ -5461,14 +5546,26 @@ expect(
     });
     Object.assign(at(1, 2), { yields: yieldsBefore[2] });
     Object.assign(at(0, 1), { yields: yieldsBefore[3] });
+    at(3, 1).terrain = unseen;
     yieldsSet.splice(0);
     highlightsSet.splice(0);
     workedSet.splice(0);
     battlesLit.length = 0;
 
     expect(
-      'the squares a city works lit as the mouse rests on it, once a tooltip would open: those it works, as one band, the pointer’s band giving way, with what each of its squares would yield it, worked or not; a battle’s light on one in its place till it’s gone; one no longer worked, no longer lit, its yields still shown; none once the mouse has left',
-      [beforeDwell, dwelt, yieldsDwelt, aroundBattle, released, left],
+      'the squares a city works lit as the mouse rests on it, once a tooltip would open: those it works, as one band, the pointer’s band giving way, with what each of its squares seen would yield it, worked or not; a battle’s light on one in its place till it’s gone; one no longer worked, no longer lit, its yields still shown; nothing given again for frames with nothing changed; the band laid again on land changed under it; every square’s own yields with `y`, and the city’s again without; after a battle on its own square, a key ends it and the pointer’s band is back; none once the mouse has left',
+      [
+        beforeDwell,
+        dwelt,
+        yieldsDwelt,
+        aroundBattle,
+        released,
+        unchanged,
+        reshapedUnder,
+        toggled,
+        keyed,
+        left,
+      ],
       [
         [1, [], null],
         [[true], [null]],
@@ -5488,7 +5585,11 @@ expect(
             ['2,1', 1],
           ],
         ],
-        [[null], [null], null],
+        [0, 0],
+        [true],
+        [1, 0, 3],
+        [[null], [true], null],
+        [null],
       ]
     );
   }

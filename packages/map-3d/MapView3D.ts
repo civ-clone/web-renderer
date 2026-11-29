@@ -2265,7 +2265,9 @@ export class MapView3D implements MapRenderer {
       if (strength === null) {
         this.#lights.delete(key);
 
-        if (key === this.#highlit) {
+        // Held off only where the pointer's band would otherwise come back, not where it gives way to the squares a
+        //  city works anyway, as then it'd stay off after they've gone.
+        if (key === this.#highlit && !this.#worked.has(key)) {
           this.#highlitHeld = key;
         }
       }
@@ -2316,7 +2318,17 @@ export class MapView3D implements MapRenderer {
       this.#worked = new Set(
         city ? workedSquares(city, (u, v) => this.world.get(u, v)) : []
       );
-      this.#workedRadius = new Set(city ? citySquares(city) : []);
+      // Its squares the player has seen: what one never seen yields the city isn't for the map to tell, as `y` doesn't.
+      //  One seen while it's lit is, as any tiles taken work these out again.
+      this.#workedRadius = new Set(
+        city
+          ? citySquares(city).filter((key) => {
+              const [u, v] = key.split(',').map(Number) as [number, number];
+
+              return this.world.get(u, v).terrain._ !== 'Unknown';
+            })
+          : []
+      );
     }
 
     const drawn = [...this.#worked].filter((key) => !this.#lights.has(key)),

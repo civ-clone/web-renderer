@@ -698,19 +698,20 @@ blended across squares.
     which also opens tooltips), picked as a click is (`#tileAt`, so a unit's square where a unit's under it). It's
     picked again in a frame where the camera's moved, once it's placed, as the map can move under a still mouse, and
     laid again only where it's another square or the land under it has changed. Where the square under the mouse was
-    never seen, it's picked again when squares change, as it may be seen now. A unit walking under a still mouse
-    doesn't move it. None over a square never seen, while a menu's open over the map, or once the
-    mouse has left the map or pressed. A key doesn't end it, as it does a tooltip. None on a square lit for a battle
-    with less motion asked for, nor after on it till the pointer moves or the map moves another square under it
-    (§8.2, "Lit with less motion").
+    never seen, it's picked again when squares change, as it may be seen now. A unit walking under a still mouse doesn't
+    move it. None over a square never seen, while a menu's open over the map, or once the mouse has left the map or
+    pressed. A key doesn't end it, as it does a tooltip. None on a square lit for a battle with less motion asked for,
+    nor after on it till the pointer moves or the map moves another square under it (§8.2, "Lit with less motion"),
+    unless it was giving way to the squares a city works anyway. None on a square lit for the city the mouse rests on
+    (below), till the hover ends.
   - **Cost:** a frame where the mouse moves onto another square; none as it moves within one. On a late Civ1 save,
     a move took 0.8 ms at the median and 1.6 ms at the 90th percentile, picking the square for the tooltip and the
     light. A frame where the camera's moved picks it once more; one where it hasn't, not at all.
 - **As built, the squares a city works** (`workedSquares.ts`, `Stage#setWorked`, `MapView3D#placeWorked`):
   - **When:** while the mouse rests on a city's square, or its banner, from when its tooltip would open, 0.4 s on,
     whether or not there's a tooltip, till the hover ends as a tooltip's does (the mouse moving off, leaving the map, a
-    press or a key, other players' moves, a menu opening). Not for a touch, nor from the keyboard, which can't rest
-    on a city (#1444).
+    press or a key, the camera moving, other players' moves, a menu opening). Not for a touch, nor from the keyboard,
+    which can't rest on a city (#1444).
   - **Which:** the squares of the city's own (`City#tiles`) that say it works them (`Tile#workedBy`), its own square
     among them, read from the tiles rather than the city's `tilesWorked`, as each square's patch says when that
     changes, though the city's own isn't sent in an automated turn. Only the player's own cities: a rival's city has no
@@ -726,11 +727,13 @@ blended across squares.
   - **Which comes first:** a battle's light, where one's on a square it works, which drops out of the band till the
     light's gone; then the squares it works, over the pointer's band, which gives way on any of them, the city's own
     square among them.
-  - **Its squares' yields:** while they're lit, the yields' icons stand over every square of the city's own
-    (`City#tiles`, `citySquares`), worked or not, as `y` shows every square's (§11's yields): what each would yield
-    that city, as the city screen shows it (`squareYields`, with the city's own figures where the rules have them),
-    so the squares it isn't working can be weighed against those it is. None once the hover ends. With `y` on, every
-    square's are shown, each what it yields the city on it or working it, as before.
+  - **Its squares' yields:** while they're lit, the yields' icons stand over every square of the city's own that the
+    player has seen (`City#tiles`, `citySquares`), worked or not, as what a square never seen yields isn't for the map
+    to tell, though Civ2's rules send a figure for it, as `y` shows every square's (§11's yields): what each would yield
+    that city, as the city screen shows it (`squareYields`, with the city's own figures where the rules have them), so
+    the squares it isn't working can be weighed against those it is. None once the hover ends. The cities' banners give
+    way only to `y`'s yields, so one may cover a few of the icons: the city's own, as the hover's on it, and a
+    neighbour's. With `y` on, every square's are shown, each what it yields the city on it or working it, as before.
 - **As built, grid lines** (`grid.ts`):
   - **What:** a thin dark line along every square's outline, on every grid: squares, the staggered grid's diamonds and
     hexes. An option, off as it comes ("Grid lines on the 3D map", under `?3d=1`; `lines=1` on the debug page), shown
