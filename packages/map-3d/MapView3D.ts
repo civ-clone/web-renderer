@@ -91,7 +91,7 @@ import Battles, {
 } from './battles';
 import pickGround from './camera/pick';
 import highlightOf, { HighlightMesh } from './highlight';
-import { mergedBands, workedSquares } from './workedSquares';
+import { citySquares, mergedBands, workedSquares } from './workedSquares';
 import { BattleLight, battleLight, lightAt, litAgain } from './battleLights';
 import Minimap3D from './minimap/Minimap3D';
 import { LaidYields, innerOf, laidYields, yieldMesh } from './yields';
@@ -325,11 +325,12 @@ export class MapView3D implements MapRenderer {
     }
   >();
   // The squares lit for the city the mouse rests on, or its banner (`workedSquares.ts`, plan 3.5), as its screen covers
-  //  the map while it's open (#1444): its square (`x,y`), or none; the squares it works, by key, as last worked out;
-  //  those drawn, by key, all but where a battle's lit, to lay them again only once that changes; and whether they're
-  //  to be worked out again, as tiles have been taken since.
+  //  the map while it's open (#1444): its square (`x,y`), or none; the squares it works, by key, as last worked out,
+  //  and all its own, whose yields are shown (`#showYields`); those drawn, by key, all but where a battle's lit, to lay
+  //  them again only once that changes; and whether they're to be worked out again, as tiles have been taken since.
   #workedCity: string | null = null;
   #worked: ReadonlySet<string> = new Set();
+  #workedRadius: ReadonlySet<string> = new Set();
   #workedDrawn = '';
   #workedStale = false;
   // Units arriving or leaving with no move (`fades.ts`): the units each square's marked with, and the square each unit's
@@ -2315,6 +2316,7 @@ export class MapView3D implements MapRenderer {
       this.#worked = new Set(
         city ? workedSquares(city, (u, v) => this.world.get(u, v)) : []
       );
+      this.#workedRadius = new Set(city ? citySquares(city) : []);
     }
 
     const drawn = [...this.#worked].filter((key) => !this.#lights.has(key)),
@@ -3916,10 +3918,11 @@ export class MapView3D implements MapRenderer {
   }
 
   // What each square yields, drawn again on the stage if it's out of date or others are to be drawn: every square's,
-  //  where they're shown (`y`); otherwise those of the squares lit for the city the mouse rests on (`#placeWorked`),
-  //  what each yields that city, as the city screen shows them; or none, taken away.
+  //  where they're shown (`y`), each what it yields the city on it or working it; otherwise those of the city the mouse
+  //  rests on (`#placeWorked`), all its squares, worked or not, each what it would yield that city, as the city screen
+  //  shows them; or none, taken away.
   #showYields(): void {
-    const only = this.#yieldsShown ? null : this.#worked,
+    const only = this.#yieldsShown ? null : this.#workedRadius,
       drawing =
         only === null ? 'all' : only.size === 0 ? null : [...only].join(' ');
 
@@ -3936,7 +3939,15 @@ export class MapView3D implements MapRenderer {
       return;
     }
 
-    const squares: LaidYields[] = [];
+    const squares: LaidYields[] = [],
+      [cityX, cityY] = (this.#workedCity ?? '0,0').split(',').map(Number) as [
+        number,
+        number
+      ],
+      hovered =
+        only === null || this.#workedCity === null
+          ? null
+          : this.world.get(cityX, cityY).city;
 
     (only === null
       ? this.world.tiles()
@@ -3947,7 +3958,7 @@ export class MapView3D implements MapRenderer {
         })
     ).forEach((tile) => {
       const key = `${tile.x},${tile.y}`,
-        yields = squareYields(tile, squareCity(tile));
+        yields = squareYields(tile, only === null ? squareCity(tile) : hovered);
       let kept = this.#yieldsLaid.get(key);
 
       if (kept === undefined || kept.of !== yields) {

@@ -1,8 +1,9 @@
 // The squares a city works, lit on the 3D map while the mouse rests on it (docs/3d-renderer.md §4.6, plan 3.5), as
 //  its screen covers the map while it's open (#1444): a band on each, as the square under the pointer has
 //  (`highlight.ts`), in two tones of blue (`litColours`), apart from the pointer's warm white, a battle's orange and
-//  the active unit's ring. Only where the game says which city works a square (`workedBy`), as it does for the
-//  player's own cities. Pure: the view says which city, and the stage draws them.
+//  the active unit's ring; and what each of its squares would yield it, worked or not. Only where the game says which
+//  city works a square (`workedBy`) and which squares are a city's, as it does for the player's own cities. Pure: the
+//  view says which city, and the stage draws them.
 
 import { HighlightMesh } from './highlight';
 
@@ -34,6 +35,14 @@ export const workedSquares = (
       .map(({ x, y }) => `${x},${y}`)
   ),
 ];
+
+/**
+ * The squares of `city`'s own (`tiles`), those it may work, by key (`x,y`), each once: none for a city whose squares
+ *  the game doesn't send, as a rival's.
+ */
+export const citySquares = (city: {
+  readonly tiles?: readonly Square[];
+}): string[] => [...new Set((city.tiles ?? []).map(({ x, y }) => `${x},${y}`))];
 
 /** `meshes` as one band (`HighlightMesh`), each one's points and triangles after the last's, to be drawn at once. */
 export const mergedBands = (

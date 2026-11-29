@@ -2,7 +2,11 @@
 //  §4.6): those of its own that say it works them, each once, none for a city whose squares aren't sent; and their
 //  bands drawn as one.
 
-import { mergedBands, workedSquares } from '@civ-clone/ui-map-3d/workedSquares';
+import {
+  citySquares,
+  mergedBands,
+  workedSquares,
+} from '@civ-clone/ui-map-3d/workedSquares';
 import { HighlightMesh } from '@civ-clone/ui-map-3d/highlight';
 
 const failures: string[] = [];
@@ -49,6 +53,12 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
       workedSquares({ id: 'City-1' }, tileAt),
     ],
     [['5,5', '6,5'], ['5,6'], [], []]
+  );
+
+  expect(
+    'a city’s own squares, worked or not, each once; none for a city whose squares aren’t sent',
+    [citySquares({ tiles }), citySquares({})],
+    [['5,5', '6,5', '5,6', '4,5', '9,9'], []]
   );
 }
 

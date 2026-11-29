@@ -5319,9 +5319,15 @@ expect(
       { x: 1, y: 2 },
       { x: 0, y: 1 },
     ];
-    const yieldsBefore = [at(1, 1), at(2, 1), at(1, 2)].map(
+    const yieldsBefore = [at(1, 1), at(2, 1), at(1, 2), at(0, 1)].map(
       ({ yields }) => yields
     );
+
+    // 0,1, which it doesn't work, yields food on its own, but trade to Ur, as the city's own figure says.
+    Object.assign(ur, {
+      squareYields: [{ x: 0, y: 1, yields: [{ _: 'Trade', value: 3 }] }],
+    });
+    Object.assign(at(0, 1), { yields: [{ _: 'Food', value: 1 }] });
 
     Object.assign(at(1, 1), {
       city: ur,
@@ -5352,23 +5358,25 @@ expect(
     restOn('pointermove');
     runFrames();
 
-    // The squares whose yields were last given to the stage, by where their icons stand, or none.
+    // The squares whose yields were last given to the stage, by where their icons stand, each with how many, or none.
     const yieldsAt = () => {
       const mesh = yieldsSet.at(-1);
 
-      return mesh === null || mesh === undefined
-        ? mesh
-        : [
-            ...new Set(
-              Array.from(
-                { length: mesh.count },
-                (_, index) =>
-                  `${Math.floor(mesh.anchors[index * 3]!)},${Math.floor(
-                    mesh.anchors[index * 3 + 2]!
-                  )}`
-              )
-            ),
-          ].sort();
+      if (mesh === null || mesh === undefined) {
+        return mesh;
+      }
+
+      const counts = new Map<string, number>();
+
+      Array.from(
+        { length: mesh.count },
+        (_, index) =>
+          `${Math.floor(mesh.anchors[index * 3]!)},${Math.floor(
+            mesh.anchors[index * 3 + 2]!
+          )}`
+      ).forEach((key) => counts.set(key, (counts.get(key) ?? 0) + 1));
+
+      return [...counts].sort(([a], [b]) => a.localeCompare(b));
     };
 
     const beforeDwell = [
@@ -5452,20 +5460,34 @@ expect(
       yields: yieldsBefore[1],
     });
     Object.assign(at(1, 2), { yields: yieldsBefore[2] });
+    Object.assign(at(0, 1), { yields: yieldsBefore[3] });
     yieldsSet.splice(0);
     highlightsSet.splice(0);
     workedSet.splice(0);
     battlesLit.length = 0;
 
     expect(
-      'the squares a city works lit as the mouse rests on it, once a tooltip would open: those it works, as one band, the pointer’s band giving way, with their yields; a battle’s light on one in its place till it’s gone; one no longer worked, no longer lit, nor its yields shown; none once the mouse has left',
+      'the squares a city works lit as the mouse rests on it, once a tooltip would open: those it works, as one band, the pointer’s band giving way, with what each of its squares would yield it, worked or not; a battle’s light on one in its place till it’s gone; one no longer worked, no longer lit, its yields still shown; none once the mouse has left',
       [beforeDwell, dwelt, yieldsDwelt, aroundBattle, released, left],
       [
         [1, [], null],
         [[true], [null]],
-        ['1,1', '1,2', '2,1'],
+        [
+          ['0,1', 3],
+          ['1,1', 2],
+          ['1,2', 1],
+          ['2,1', 1],
+        ],
         ['without 2,1', 'all'],
-        [[true], ['1,1', '2,1']],
+        [
+          [true],
+          [
+            ['0,1', 3],
+            ['1,1', 2],
+            ['1,2', 1],
+            ['2,1', 1],
+          ],
+        ],
         [[null], [null], null],
       ]
     );
