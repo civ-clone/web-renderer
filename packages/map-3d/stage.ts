@@ -255,8 +255,9 @@ export interface Stage {
   setHighlight(mesh: HighlightMesh | null): void;
   /**
    * A battle's square lit with motion reduced (`battleLights.ts`), by its key (`x,y`): its band (`highlight.ts`), as
-   *  bright as `strength` says, from 0 to 1, at every copy of the world in sight; or, with no band, no longer lit. Its
-   *  band's taken when it's first lit, and only its brightness after.
+   *  bright as `strength` says, a share of its band's own brightness (more than 1, brighter than the pointer's), at
+   *  every copy of the world in sight; or, with no band, no longer lit. Its band's taken when it's first lit, and only
+   *  its brightness after.
    */
   lightBattle?(key: string, mesh: HighlightMesh | null, strength: number): void;
   /**
@@ -373,8 +374,9 @@ const SKY = 0x9fb3c4,
   // The square under the pointer's light: a warm white.
   HIGHLIGHT_LIGHT = new Color(0xfff3d6),
   // A battle's square's light, with motion reduced: an orange, apart from the pointer's warm white and the active
-  //  unit's ring, red enough to stay orange once it's tone-mapped.
-  BATTLE_LIGHT_COLOUR = new Color(0xff5a1f);
+  //  unit's ring, and light enough, once tone-mapped, to stand out from most land by how light it is, drawn half as
+  //  bright again as the pointer's (`BATTLE_LIGHT.peak`).
+  BATTLE_LIGHT_COLOUR = new Color(0xff8a4c);
 
 /**
  * The copies of the world within `sight` of `focus`, as offsets on the ground: every multiple of the period across, and

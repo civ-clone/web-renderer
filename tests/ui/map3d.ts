@@ -74,7 +74,7 @@ import {
 import { FLASH_SIZE, Stage } from '@civ-clone/ui-map-3d/stage';
 import { movingKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 import { YieldMesh, yieldIconSize } from '@civ-clone/ui-map-3d/yields';
-import { HighlightMesh } from '@civ-clone/ui-map-3d/highlight';
+import highlightOf, { HighlightMesh } from '@civ-clone/ui-map-3d/highlight';
 import { BATTLE_LIGHT } from '@civ-clone/ui-map-3d/battleLights';
 import {
   onPreloadedImagesChanged,
@@ -265,9 +265,9 @@ const staged: string[] = [],
   yieldsSet: (YieldMesh | null)[] = [],
   // The square lit under the pointer, each time the stage was given it.
   highlightsSet: (HighlightMesh | null)[] = [],
-  // Battles' squares lit with motion reduced, each time the stage was told: the square, whether with its band or no
-  //  longer lit, and how bright.
-  battlesLit: [string, boolean, number][] = [],
+  // Battles' squares lit with motion reduced, each time the stage was told: the square, its band or none (no longer
+  //  lit), and how bright.
+  battlesLit: [string, HighlightMesh | null, number][] = [],
   // Whether the grid's lines are shown, each time the stage was told.
   gridsShown: boolean[] = [],
   // The square whose unit's drawn under the pointer, as the stage would say, if any; and how far it was asked to look.
@@ -435,7 +435,7 @@ const staged: string[] = [],
     setYields: (mesh) => void yieldsSet.push(mesh),
     setHighlight: (mesh) => void highlightsSet.push(mesh),
     lightBattle: (key, mesh, strength) =>
-      void battlesLit.push([key, mesh !== null, strength]),
+      void battlesLit.push([key, mesh, strength]),
     showGrid: (shown) => void gridsShown.push(shown),
     view: (orbit, height, period) => {
       lookedAt.splice(0, 3, orbit.focus[0], orbit.focus[1], height);
@@ -4599,7 +4599,7 @@ expect(
     // The squares lit, whether the last word was no longer lit, how bright at the most, and whether frames stopped.
     shown.push([
       [...new Set(battlesLit.map(([key]) => key))],
-      battlesLit.length === 0 ? null : battlesLit.at(-1)![1],
+      battlesLit.length === 0 ? null : battlesLit.at(-1)![1] !== null,
       Math.max(0, ...battlesLit.map(([, , strength]) => strength)),
       framesTaken < 300,
     ]);
@@ -4712,13 +4712,26 @@ expect(
 
     fought(walker, [1, 1], rival, [2, 1], 'defender');
     runFrames(20);
+
+    const secondFrom = now;
+
     fought(walker, [1, 1], rival, [2, 1], 'attacker');
     patch([1, 1, [walker]], [2, 1, []]);
     runFrames();
 
     const strengths = battlesLit
-        .filter(([key, band]) => key === '2,1' && band)
+        .filter(([key, band]) => key === '2,1' && band !== null)
         .map(([, , strength]) => strength),
+      // Its band, the one the pointer's square at 2,1 has.
+      band = battlesLit.find(([, mesh]) => mesh !== null)?.[1],
+      { layout } = glider.land(),
+      bandRight =
+        band !== undefined &&
+        band !== null &&
+        JSON.stringify([...band.positions]) ===
+          JSON.stringify([
+            ...highlightOf(layout, glider.land().surface(), 2, 1).positions,
+          ]),
       peaked = strengths.indexOf(Math.max(...strengths)),
       litFor = now - litFrom;
 
@@ -4729,8 +4742,9 @@ expect(
       'with less motion, two battles on one square: lit once, longer than one’s light, its light never coming up again once it’s going, then no longer lit',
       [
         [...new Set(battlesLit.map(([key]) => key))],
-        // Held from the second battle, 20 frames in, then going.
-        litFor >= 20 * 16 + BATTLE_LIGHT.hold + BATTLE_LIGHT.fall,
+        // Held from the second battle, then going.
+        litFor >= secondFrom - litFrom + BATTLE_LIGHT.hold + BATTLE_LIGHT.fall,
+        bandRight,
         strengths
           .slice(peaked)
           .every(
@@ -4739,7 +4753,32 @@ expect(
           ),
         battlesLit.at(-1)?.[1],
       ],
-      [['2,1'], true, true, false]
+      [['2,1'], true, true, true, null]
+    );
+  }
+
+  // With less motion, a battle with the page busy for 0.4 s before the next frame: its square still comes up from dark
+  //  over its first frames, rather than lit at once.
+  {
+    Object.assign(window, {
+      matchMedia: (query: string) => ({ matches: query.includes('reduce') }),
+    });
+    repatched([1, 1, [walker]], [2, 1, [rival]]);
+    battlesLit.length = 0;
+    fought(walker, [1, 1], rival, [2, 1], 'attacker');
+    patch([1, 1, [walker]], [2, 1, []]);
+    now += 400;
+    runFrames();
+
+    const firstLit = battlesLit.find(([, mesh]) => mesh !== null)?.[2];
+
+    delete (window as { matchMedia?: unknown }).matchMedia;
+    repatched([1, 1, []], [2, 1, []]);
+
+    expect(
+      'with less motion, the page busy before the next frame: lit from that frame, coming up from dark',
+      firstLit !== undefined && firstLit < BATTLE_LIGHT.peak / 2,
+      true
     );
   }
 

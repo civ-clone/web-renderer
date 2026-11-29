@@ -311,7 +311,10 @@ export class MapView3D implements MapRenderer {
   #battles = new Battles();
   // Battles' squares lit with motion reduced, rather than fought (`battleLights.ts`), by their squares (`x,y`): each's
   //  light and its band.
-  #lights = new Map<string, { light: BattleLight; mesh: HighlightMesh }>();
+  #lights = new Map<
+    string,
+    { light: BattleLight | null; mesh: HighlightMesh }
+  >();
   // Units arriving or leaving with no move (`fades.ts`): the units each square's marked with, and the square each unit's
   //  marked on, to tell, as tiles are taken, which have come and which have gone; those fading out, drawn where they
   //  stood as they were; and those fading in, by the square they're marked on. Not till the view's drawn once.
@@ -1082,9 +1085,11 @@ export class MapView3D implements MapRenderer {
       return;
     }
 
-    // With less motion asked for, lit rather than fought.
+    // With less motion asked for, lit rather than fought, where the square attacked is on the screen.
     if (prefersReducedMotion()) {
-      this.#lightBattle(defender.tile, now);
+      if (this.#visible(defender.tile.x, defender.tile.y, -0.5)) {
+        this.#lightBattle(defender.tile, now);
+      }
 
       return;
     }
@@ -2121,17 +2126,21 @@ export class MapView3D implements MapRenderer {
     this.#draw();
   }
 
-  // A battle's square, `at`, lit at `now` with less motion asked for (`battleLights.ts`), rather than fought: lit
-  //  already, lit for longer. Not a square the player hasn't seen, as the pointer's isn't.
+  // A battle's square, `at`, lit at `now` with less motion asked for (`battleLights.ts`), rather than fought: from the
+  //  next frame drawn, so it comes up there however long the page is busy before it; lit already, lit for longer. Not
+  //  a square the player hasn't seen, as the pointer's isn't.
   #lightBattle({ x, y }: Coordinate, now: number): void {
     const key = `${x},${y}`,
       lit = this.#lights.get(key);
 
     if (lit !== undefined) {
-      lit.light = litAgain(lit.light, now);
+      // Waiting for its first frame still, it's lit as it would be.
+      if (lit.light !== null) {
+        lit.light = litAgain(lit.light, now);
+      }
     } else if (this.world.get(x, y).terrain._ !== 'Unknown') {
       this.#lights.set(key, {
-        light: battleLight(now),
+        light: null,
         mesh: highlightOf(this.#land.layout, this.#land.surface(), x, y),
       });
     }
@@ -2139,10 +2148,14 @@ export class MapView3D implements MapRenderer {
     this.#draw();
   }
 
-  // The battles' squares lit at `now` (`#lightBattle`), as bright as each is then, and those gone no longer lit.
+  // The battles' squares lit at `now` (`#lightBattle`), as bright as each is then, each lit from its first frame, and
+  //  those gone no longer lit.
   #placeLights(now: number): void {
-    this.#lights.forEach(({ light, mesh }, key) => {
-      const strength = lightAt(light, now);
+    this.#lights.forEach((lit, key) => {
+      lit.light ??= battleLight(now);
+
+      const { mesh } = lit,
+        strength = lightAt(lit.light, now);
 
       this.#stage.lightBattle?.(
         key,
@@ -3283,6 +3296,9 @@ export class MapView3D implements MapRenderer {
     if (replaced) {
       // Its tiles may yield something else, with none released: the identity of their yields says which.
       this.#yieldsStale = true;
+      // Battles' squares lit on the world that was, no longer lit: their bands lie on its land.
+      this.#lights.forEach((_, key) => this.#stage.lightBattle?.(key, null, 0));
+      this.#lights.clear();
       this.#marked.forEach((_, key) => {
         const [x, y] = key.split(',').map(Number) as [number, number];
 

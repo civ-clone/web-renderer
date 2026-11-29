@@ -91,7 +91,10 @@ const sampled = (again: number[]) => {
     rising = sampled([1000 + rise / 2]),
     held = sampled([1000 + rise + hold / 2]),
     going = sampled([1000 + rise + hold + fall / 2]),
-    thrice = sampled([1300, 1700, 2100]),
+    // Lit again as it's held, and then twice more just as it would start going, each at the end of its hold.
+    twice = litAgain(battleLight(1000), 1300),
+    thriceAt = [1300, twice.until, litAgain(twice, twice.until).until],
+    thrice = sampled(thriceAt),
     goingLight = litAgain(battleLight(1000), 1000 + rise + hold + fall / 2),
     gone = litAgain(battleLight(1000), 1000 + rise + hold + fall + 10);
 
@@ -103,10 +106,13 @@ const sampled = (again: number[]) => {
       held.length,
       going.length,
       [once, rising, held, going, thrice].map(({ roseAgain }) => roseAgain),
-      // Lit again last 1100 ms in, held from then, the one between doing no more than that.
+      // Held from the last, at its brightest to the end of its hold, then going.
       thrice.length,
       round(
-        lightAt([1300, 1700, 2100].reduce(litAgain, battleLight(1000)), 2400)
+        lightAt(
+          thriceAt.reduce(litAgain, battleLight(1000)),
+          thriceAt[2]! + hold - 1
+        )
       ),
       round(lightAt(goingLight, 1000 + rise + hold + fall / 2 + hold - 1)),
       gone,
@@ -117,7 +123,7 @@ const sampled = (again: number[]) => {
       sampledFor(rise + hold / 2 + hold + fall),
       sampledFor(rise + hold + fall / 2 + hold + fall),
       [false, false, false, false, false],
-      sampledFor(2100 - 1000 + hold + fall),
+      sampledFor(thriceAt[2]! - 1000 + hold + fall),
       peak,
       peak / 2,
       battleLight(1000 + rise + hold + fall + 10),
