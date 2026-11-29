@@ -67,10 +67,9 @@ const drawnUnit = (value: PlainObject | undefined): string | null =>
 //  inline. Your own city's buildings, which the 3D map draws its landmarks from
 //  (its palace, temple, marketplace and factory, `overlay/landmarks.ts`):
 //  references to them, so one built or lost changes them; a rival's stand-in
-//  has none. `null` for anything
-//  that is not a city. A city that changes hands to or from you changes id (your
-//  city or a rival's stand-in), so that, and a city destroyed, still rely on the
-//  worker sending the tile with it.
+//  has none. `null` for anything that is not a city. A city that changes hands
+//  to or from you changes id (your city or a rival's stand-in), so that, and a
+//  city destroyed, still rely on the worker sending the tile with it.
 const drawnCity = (
   value: PlainObject | undefined,
   growth: PlainObject | undefined

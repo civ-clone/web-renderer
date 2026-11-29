@@ -2346,7 +2346,7 @@ expect(
 }
 
 // Where a city's landmarks stand, on the square grid, with every one the map draws (`landmarks.ts`): each as near the
-//  middle as there's room, then as near its heading, trying east before west, facing the middle, clear of those
+//  middle as there's room, then as near its heading, trying clockwise first, facing the middle, clear of those
 //  before it. Its palace where it stands alone (above); its temple from the north-west and its marketplace from the
 //  east, each as far round as there's room; and its factory from the north, no further round than east or west.
 {
@@ -2377,7 +2377,7 @@ expect(
       });
 
   expect(
-    'a city’s landmarks each as near the middle as there’s room, then as near its heading, east before west, facing the middle, clear of those before it: with no streets, one north, two either side of north, and every way',
+    'a city’s landmarks each as near the middle as there’s room, then as near its heading, clockwise first, facing the middle, clear of those before it: with no streets, one north, two either side of north, and every way',
     [
       sitesOf([]),
       sitesOf([[0, -1]]),
@@ -2450,8 +2450,9 @@ expect(
   );
 }
 
-// A city's landmarks (`landmarks.ts`), every one the map draws, on the square, diamond and hex grids, on four rows,
-//  with no streets, one, two, four and every way out, three cities each, at sizes 1, 8 and 20: each has room; each
+// A city's landmarks (`landmarks.ts`), every one the map draws, on the square, diamond and hex grids, on four rows:
+//  with any streets, each has room. With no streets, one, two, four and every way out, three cities each, at sizes 1,
+//  8 and 20: each
 //  stands on the city's square, inside its walls, as wide and deep as its footing says, facing its middle, clear of
 //  its plaza, its streets, its units and every other landmark; a palace and a factory behind its middle; no house
 //  stands on one; and the plain city's houses at its size, but those in their way, all still stand, so a city that
@@ -2518,6 +2519,33 @@ expect(
             .directions()
             .map((direction) => topology.offset(direction, x, y));
 
+        // Room for every one with any streets, a quay's among them: a site depends only on them, not on the city's
+        //  seed or size.
+        for (let mask = 0; mask < 1 << all.length; mask++) {
+          const { sites = {} } = sprawl(
+            place,
+            planFor(
+              1,
+              1,
+              all.filter((_, bit) => mask & (1 << bit)),
+              [],
+              0,
+              0,
+              null,
+              false,
+              [...LANDMARKS]
+            ),
+            inFront
+          );
+
+          LANDMARKS.filter((landmark) => sites[landmark] === undefined).forEach(
+            (landmark) =>
+              faults.push(
+                `${topologyId} row ${y}, streets ${mask}: no room for its ${landmark}`
+              )
+          );
+        }
+
         [0, 1, 2, 4, all.length].forEach((count) =>
           [1, 8, 20].forEach((citySize) =>
             [0, 1, 2].forEach((city) => {
@@ -2558,7 +2586,10 @@ expect(
 
               // Whichever it has, at size 8: each it has on the site it has with all of them, and no other; its houses
               //  clear of those it has, and every one of the plain city's at its size not in their way still standing.
-              if (citySize === 8) {
+              if (
+                citySize === 8 &&
+                LANDMARKS.every((landmark) => capital.sites?.[landmark])
+              ) {
                 for (let mask = 0; mask < 1 << LANDMARKS.length; mask++) {
                   const some = LANDMARKS.filter((_, bit) => mask & (1 << bit)),
                     laid = sprawl(

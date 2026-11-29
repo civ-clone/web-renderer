@@ -334,9 +334,11 @@ export const fromFootprint = (at: Point, corners: Point[]): number => {
   );
 };
 
-// How far round from its heading a landmark's site is tried, each way in turn, east first, a thirty-second of a turn
-//  at a time, as far as its footing says; and how much further out it's tried each time round.
+// How far round from its heading a landmark's site is tried, each way in turn, clockwise first (east, from north), a
+//  thirty-second of a turn at a time, as far as its footing says; and how much further out it's tried each time round.
+//  Half a turn either way is the same way, tried once.
 const SITE_TURN = Math.PI / 16,
+  HALF_TURN = 16,
   SITE_STEP = 0.02;
 
 /**
@@ -354,7 +356,7 @@ const siteFor = (
 ): Site | undefined => {
   const [u, v] = place.centre,
     turns = Array.from({ length: round + 1 }, (_, step) => step).flatMap(
-      (step) => (step === 0 ? [0] : [step, -step])
+      (step) => (step === 0 || step === HALF_TURN ? [step] : [step, -step])
     );
 
   for (

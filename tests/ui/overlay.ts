@@ -4358,12 +4358,12 @@ const landOf = (
 
   // A city's temple, marketplace and factory (`landmarks.ts`), in each era and with none: its plan has those of its
   //  buildings the map draws, in their order, whatever theirs; each laid on its site, on the ground, and every point
-  //  of them on one; a temple's ridge running back from its front, its gable over its front's columns, its stone up to
-  //  its lintel's top a storey over its era's smallest building and a storey more, as tall as the sites its footing
-  //  says, or an ancient one's terraces three huts' storeys tall and more; a marketplace's six stalls, each under an
-  //  awning; and a factory's two chimneys at its back corners, four storeys over its two-storey shed's eaves, or two
-  //  over the tallest buildings a city its size has, size 30 over every house. Rioting and celebrating with all of
-  //  them, with a street out every way, no smoke or pennant in any, lower than its top, or in a chimney.
+  //  of them on one; a temple's ridge running back from its front, its gable over its front's columns, its stone out
+  //  to its site's edges and up to its lintel's top, a storey over its era's smallest building and a storey more, or
+  //  an ancient one's three terraces, a hut's storey each; a marketplace's six stalls, each under an awning; and a
+  //  factory's two chimneys at its back corners, one either side, on its roof, four storeys over its two-storey shed's
+  //  eaves, or two over the tallest buildings a city its size has, size 30 over every house. Rioting and celebrating
+  //  with all of them, with a street out every way, no smoke or pennant in any, lower than its top, or in a chimney.
   {
     const cityWith = (
         era: Era | undefined,
@@ -4442,6 +4442,34 @@ const landOf = (
 
         return { low: Math.min(...grounds), base: Math.max(...grounds) };
       },
+      // A factory's chimneys, from their tops' points, gathered by how near they are: each one's middle, and how far
+      //  out its top reaches from it.
+      chimneysOf = (tops: { at: [number, number] }[]) =>
+        tops
+          .reduce<[number, number][][]>((groups, { at: here }) => {
+            const group = groups.find(
+              ([[gu, gv]]) => Math.hypot(here[0] - gu!, here[1] - gv!) < 0.03
+            );
+
+            if (group === undefined) {
+              groups.push([here]);
+            } else {
+              group.push(here);
+            }
+
+            return groups;
+          }, [])
+          .map((group) => {
+            const mu = group.reduce((sum, [gu]) => sum + gu, 0) / group.length,
+              mv = group.reduce((sum, [, gv]) => sum + gv, 0) / group.length;
+
+            return {
+              at: [mu, mv] as [number, number],
+              reach: Math.max(
+                ...group.map(([gu, gv]) => Math.hypot(gu - mu, gv - mv))
+              ),
+            };
+          }),
       all = ['Temple', 'Marketplace', 'Factory'],
       flamesAndFlags = [...FLAMES, POLE, ...PENNANTS],
       drawn = [undefined, ...eras].map((era) => {
@@ -4502,10 +4530,13 @@ const landOf = (
               .filter(({ y }) => y > awningTop - 1e-6)
               .map(({ at: [pu, pv] }) => `${pu.toFixed(5)},${pv.toFixed(5)}`)
           ),
-          // A factory's chimneys' tops, along its front and back to front, and how high.
+          // A factory's chimneys, how high their tops are, and where they stand, along its front and back to front.
           factorySite = sites.Factory!,
           tops = factory.filter(({ colour }) => isIn(colour, [CHIMNEY_TOP])),
-          topAxes = tops.map(({ at: here }) => axesOf(factorySite, here)),
+          chimneys = chimneysOf(tops).map(({ at: middle, reach }) => ({
+            axes: axesOf(factorySite, middle),
+            reach,
+          })),
           crown = Math.max(...tops.map(({ y }) => y)),
           factoryBase = groundOf(factorySite).base;
 
@@ -4518,8 +4549,14 @@ const landOf = (
             Object.values(sites).some((site) => fromSite(here, site!) < 1e-6)
           ),
           look.roofing === 'conical'
-            ? Math.max(...temple.map(({ y }) => y)) >
-              templeBase + look.storey * 3
+            ? // Its three terraces' tops, a hut's storey apart.
+              [1, 2, 3].every((terraces) =>
+                temple.some(
+                  ({ y, colour }) =>
+                    isIn(colour, look.walls) &&
+                    Math.abs(y - (templeBase + look.storey * terraces)) < 1e-6
+                )
+              )
             : // Its ridge running back from its front, over its middle, and its stone up to its lintel's top.
               ridgeAxes.every(([across]) => Math.abs(across) < 1e-6) &&
               Math.max(...ridgeAxes.map(([, ahead]) => Math.abs(ahead))) >
@@ -4537,9 +4574,16 @@ const landOf = (
                   templeSite.depth / 2
               ) < 1e-6,
           peaks.size,
-          topAxes.every(([, ahead]) => ahead < 0) &&
-            topAxes.some(([across]) => across < -factorySite.width / 4) &&
-            topAxes.some(([across]) => across > factorySite.width / 4),
+          // Two, at its back corners, one either side, each on its roof.
+          chimneys.length === 2 &&
+            chimneys.every(
+              ({ axes: [across, ahead], reach }) =>
+                Math.abs(across) >= factorySite.width * 0.3 &&
+                ahead <= -factorySite.depth * 0.25 &&
+                Math.abs(across) + reach <= factorySite.width / 2 &&
+                Math.abs(ahead) + reach <= factorySite.depth / 2
+            ) &&
+            chimneys[0]!.axes[0] * chimneys[1]!.axes[0] < 0,
           Math.abs(
             crown -
               (factoryBase +
@@ -4595,8 +4639,8 @@ const landOf = (
               )
             )
           ).flat(),
-          // One found, of 300 in three eras, whose smoke would cross one if it weren't told they're there.
-          [231, undefined, true] as [number, Era | undefined, boolean],
+          // The one, of 300 in three eras, whose smoke would cross one if it weren't told they're there.
+          [66, undefined, true] as [number, Era | undefined, boolean],
         ].forEach(([city, era, rioting]) => {
           const { layout, laid, points } = laidOf(
               overlayFor(
@@ -4625,36 +4669,7 @@ const landOf = (
               isIn(colour, [CHIMNEY_TOP])
             ),
             crown = Math.max(...chimneyTops.map(({ y }) => y)),
-            // Each chimney: its top's points, gathered by how near they are, their middle and how far out they
-            //  reach from it.
-            chimneys = chimneyTops
-              .reduce<[number, number][][]>((groups, { at: here }) => {
-                const group = groups.find(
-                  ([[gu, gv]]) =>
-                    Math.hypot(here[0] - gu!, here[1] - gv!) < 0.03
-                );
-
-                if (group === undefined) {
-                  groups.push([here]);
-                } else {
-                  group.push(here);
-                }
-
-                return groups;
-              }, [])
-              .map((group) => {
-                const mu =
-                    group.reduce((sum, [gu]) => sum + gu, 0) / group.length,
-                  mv =
-                    group.reduce((sum, [, gv]) => sum + gv, 0) / group.length;
-
-                return {
-                  at: [mu, mv] as [number, number],
-                  reach: Math.max(
-                    ...group.map(([gu, gv]) => Math.hypot(gu - mu, gv - mv))
-                  ),
-                };
-              }),
+            chimneys = chimneysOf(chimneyTops),
             inside = (pu: number, py: number, pv: number) =>
               (Object.keys(tops) as (keyof typeof tops)[]).some(
                 (landmark) =>

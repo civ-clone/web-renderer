@@ -317,6 +317,8 @@ const box = new BoxGeometry(1, 1, 1),
   crown = new SphereGeometry(0.5, 5, 3),
   // A log, open at its ends, which its cut ends close, each a flat disc facing out.
   log = new CylinderGeometry(0.5, 0.5, 1, 8, 1, true),
+  // A post, six-sided and open at its ends, which stand on something and under something: a temple's column.
+  post = new CylinderGeometry(0.5, 0.5, 1, 6, 1, true),
   cutEnd = new CircleGeometry(0.5, 8);
 
 // Where on a square its mine, hut, specials and farm stand, by seeded angle and how far out: plants keep clear of them.
@@ -2159,30 +2161,29 @@ const temple = (layer: Layer, site: Site, look: EraLook): Roof[] => {
       top = base;
 
     for (let terrace = 0; terrace < ZIGGURAT; terrace++) {
-      const share = 1 - terrace * ZIGGURAT_IN;
+      const drawnIn = 1 - terrace * ZIGGURAT_IN;
 
       top = base + look.storey * (terrace + 1);
       layer.solid(
         box,
         [tu, (floor + top) / 2, tv],
-        [width * share, top - floor, depth * share],
+        [width * drawnIn, top - floor, depth * drawnIn],
         look.walls[terrace % look.walls.length]!,
         [0, facing, 0]
       );
       floor = top;
     }
 
-    // Its shrine, on its top terrace, under a cone as its era's huts are.
+    // Its shrine, on its top terrace, round under a cone, as its era's huts are.
     const shrine = depth * (1 - ZIGGURAT * ZIGGURAT_IN),
       eaves = top + look.storey * 0.7,
       rise = shrine * look.rise;
 
     layer.solid(
-      box,
+      cylinder,
       [tu, (top + eaves) / 2, tv],
-      [shrine, eaves - top, shrine],
-      look.walls[0]!,
-      [0, facing, 0]
+      [shrine * WALLED, eaves - top, shrine * WALLED],
+      look.walls[0]!
     );
     layer.solid(cone, [tu, eaves + rise / 2, tv], [shrine, rise, shrine], roof);
 
@@ -2230,7 +2231,7 @@ const temple = (layer: Layer, site: Site, look: EraLook): Roof[] => {
       );
 
       layer.solid(
-        cylinder,
+        post,
         [cu, (floor + eaves) / 2, cv],
         [column, eaves - floor, column],
         TEMPLE_STONE
@@ -2325,7 +2326,7 @@ const marketplace = (
       // A pole up the middle of it, and its awning on top, a four-sided cone turned an eighth to square with the
       //  counter, out to the stall's edges.
       layer.solid(
-        cylinder,
+        stem,
         [su, (counter + eaves) / 2, sv],
         [stall * 0.06, eaves - counter, stall * 0.06],
         COUNTER
@@ -2349,7 +2350,9 @@ const marketplace = (
 
 // A factory's brick, its roof's slate and its chimneys' tops; how many storeys its shed has, as low as it's long; how
 //  many ridges its roof has, back to front, each rising over its eaves by a share of its width; and its chimneys: how
-//  many, how wide, and how many storeys they rise over its roof, and over the city's tallest buildings, at the least.
+//  many, how wide, how far out either side of its middle they stand, of its width, and how far back, of its depth, so
+//  they're at its back corners, on its roof; and how many storeys they rise over its roof, and over the city's
+//  tallest buildings, at the least.
 export const FACTORY_BRICK = '#7a3f2e',
   FACTORY_ROOF = '#4f545b',
   CHIMNEY_TOP = '#3a3532',
@@ -2358,6 +2361,8 @@ export const FACTORY_BRICK = '#7a3f2e',
   FACTORY_RIDGE_RISE = 0.6,
   CHIMNEYS = 2,
   CHIMNEY = 0.014,
+  CHIMNEY_OUT = 0.33,
+  CHIMNEY_BACK = 0.3,
   CHIMNEY_OVER_ROOF = 4,
   CHIMNEY_OVER_CITY = 2;
 
@@ -2419,16 +2424,21 @@ const factory = (
     );
   }
 
-  // Its chimneys, at its back corners, away from the middle, each with a darker band at its top.
+  // Its chimneys, at its back corners, away from the middle, either side, each up to a darker band at its top.
   const chimneys = Array.from({ length: CHIMNEYS }, (_, index) =>
-    onSite(site, ((index + 0.5) / CHIMNEYS - 0.5) * width * 0.7, -depth * 0.3)
-  );
+      onSite(
+        site,
+        (index % 2 === 0 ? -1 : 1) * width * CHIMNEY_OUT,
+        -depth * CHIMNEY_BACK
+      )
+    ),
+    band = crown - CHIMNEY;
 
   chimneys.forEach(([cu, cv]) => {
     layer.solid(
       cylinder,
-      [cu, (eaves + crown) / 2, cv],
-      [CHIMNEY, crown - eaves, CHIMNEY],
+      [cu, (eaves + band) / 2, cv],
+      [CHIMNEY, band - eaves, CHIMNEY],
       FACTORY_BRICK
     );
     layer.solid(
