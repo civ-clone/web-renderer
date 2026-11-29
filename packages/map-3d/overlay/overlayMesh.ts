@@ -1782,6 +1782,7 @@ const city = (layer: Layer, plan: CityPlan): void => {
       centre: [u, v],
       units,
       roofs: roofs(),
+      among: landmarks,
       seed: plan.seed,
       columns: plan.disorder ?? 0,
       ground: (gu, gv) => layer.ground(gu, gv),
@@ -1934,8 +1935,10 @@ const house = (
 const PALACE_HALL = 2,
   PALACE_HUT = 3,
   PALACE_TOWER = 3,
-  PALACE_TOWER_WIDE = 0.6,
   PALACE_HUTS = 0.6;
+
+/** How wide a palace's tower is, of the palace's depth. */
+export const PALACE_TOWER_WIDE = 0.6;
 
 /**
  * A capital's palace on its site (`sprawl.ts`'s `Site`), in its era (`eras.ts`), its walls and roofs in its era's
@@ -1958,9 +1961,18 @@ const palace = (
       width,
       depth,
     } = site,
-    grounds = [site.at, ...siteFootprint(site)].map(([gu, gv]) =>
-      layer.ground(gu, gv)
-    ),
+    corners = siteFootprint(site),
+    // The ground at its middle, its corners and its sides' middles: it's wider than a house, so the ground can bow
+    //  between its corners.
+    grounds = [
+      site.at,
+      ...corners,
+      ...corners.map(([cu, cv], index): [number, number] => {
+        const [nu, nv] = corners[(index + 1) % corners.length]!;
+
+        return [(cu + nu) / 2, (cv + nv) / 2];
+      }),
+    ].map(([gu, gv]) => layer.ground(gu, gv)),
     low = Math.min(...grounds) - 0.005,
     base = Math.max(...grounds),
     walls = look.walls[0]!,

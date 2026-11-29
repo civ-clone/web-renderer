@@ -660,7 +660,7 @@ between the ways out, a gate flanked by square towers wherever a street leaves, 
 stand. They replace the ring its marker had.
 
 **Third part, the palace: done** (spec §7.3, "As built"). Your capital's palace stands behind its plaza, facing it,
-seen past its units through its walls' open front: a hall under its era's roof with a tower over its middle, domed or
+seen past its units through its walls' open front: a hall in its era's colours with a tower over its middle, domed or
 pitched, or an ancient chief's great round hall. It's the first landmark: a city's plan carries those of its buildings
 the kit draws, by type name, so landmarks for your other buildings can follow the same way.
 

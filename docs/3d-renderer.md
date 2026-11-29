@@ -1385,7 +1385,8 @@ Landmark buildings replace ordinary lots near the middle:
     has room at every size with any streets; with a street every way it's pushed out to about 0.3 (0.24 on hex).
   - The city's lots are laid as they'd be with no palace, and those in its way go, with no others in their place. So
     every other house stands where it would if the city weren't the capital, at any size, and a city that becomes the
-    capital, or stops being it, keeps them. It costs a city a few lots, none at size 1.
+    capital, or stops being it, keeps them. The next lots out make up its size, so it has fewer houses only once its
+    square's full (`lotsFor`, as many as fit): hardly ever below size 8, and mostly a few fewer from about 12.
   - It's built in its era's first wall and roof colours: a hall across its front, two of its era's storeys (three,
     industrial; five, modern), under a roof whose ridge runs along it (a slab, modern); and a tower over its middle, 0.6
     of its depth across, three storeys over the hall and a storey over the city's tallest buildings (`tierFor`), under a
@@ -1393,7 +1394,8 @@ Landmark buildings replace ordinary lots near the middle:
     a modern one's among the flat roofs of the blocks round it, and with no era). An ancient palace is a great round
     hall three huts' storeys tall under a cone, with a hut either side.
   - Fires in disorder and flags celebrating stay on houses' roofs, as many as the same city has when it isn't the
-    capital, and no flag's pennant crosses the palace lower than its top (`celebrationPieces`' `among`).
+    capital, and no smoke passes into the palace, nor any flag's pennant across it, lower than its top
+    (`disorderPieces`' and `celebrationPieces`' `among`).
   - Still to come: each era's own palace, landmarks for your other buildings, and rivals' public ones.
 - **City Walls:** walls in a ring around the city's square, with gates where the roads leave.
   - **As built (4.2, second part;** `cityWalls` in `overlayMesh.ts`): a city whose `walled` is set (#1170), your own or

@@ -1212,7 +1212,8 @@ const unitMoves = (state: GameState, id: string): number | undefined =>
 // A landmark (`overlay/landmarks.ts`): our city's buildings, which the 3D map draws its palace from, read from its
 //  square as the map is handed it. The worker sends our city in full at the hand-over, as it does once its build is
 //  complete, and when a capital's lost or won (`playerKey`'s cities); its square is queued with it, built or lost, for
-//  the map to lay it again.
+//  the map to lay it again. Two rules queue it, either enough: `drawnCity`, which compares its buildings, and the
+//  banners', which queue our city's square whenever it's sent; this pins what they come to, not which.
 {
   const objectMap = makeMap(),
     city = (buildings: string[]): PlainObject => ({

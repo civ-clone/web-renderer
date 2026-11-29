@@ -40,7 +40,6 @@ import sprawl, {
   apart,
   citySeed,
   footprintOf,
-  fromSite,
   siteFootprint,
   stripOf,
   lotsFor,
@@ -2257,7 +2256,25 @@ expect(
 //  no house stands on it; and the plain city's houses at its size, but those in its way, all still stand, so a city
 //  that becomes the capital, or stops being it, keeps the rest where they were. At size 1, all five.
 {
-  const faults: string[] = [];
+  const faults: string[] = [],
+    // How far a point is from the shape round `corners`, in order round it: none inside it. Worked out here, not by the
+    //  sprawl's own `fromSite`, so a fault in that can't hide itself.
+    fromCorners = ([pu, pv]: Point, corners: Point[]): number => {
+      const crosses = corners.map((a, index) => {
+        const b = corners[(index + 1) % corners.length]!;
+
+        return (b[0] - a[0]) * (pv - a[1]) - (b[1] - a[1]) * (pu - a[0]);
+      });
+
+      return crosses.every((cross) => cross >= 0) ||
+        crosses.every((cross) => cross <= 0)
+        ? 0
+        : Math.min(
+            ...corners.map((a, index) =>
+              fromSegment([pu, pv], a, corners[(index + 1) % corners.length]!)
+            )
+          );
+    };
 
   (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
     (topologyId) => {
@@ -2367,10 +2384,10 @@ expect(
                 )
                   ? null
                   : 'off its square or through the walls',
-                fromSite([u, v], site) >= PLAZA + GAP - 1e-9
+                fromCorners([u, v], corners) >= PLAZA + GAP - 1e-9
                   ? null
                   : 'on the plaza',
-                fromSite(inFront, site) >= UNIT_ROOM + GAP - 1e-9
+                fromCorners(inFront, corners) >= UNIT_ROOM + GAP - 1e-9
                   ? null
                   : 'at the units’ feet',
                 capital.streets
