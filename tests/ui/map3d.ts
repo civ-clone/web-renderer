@@ -5319,9 +5319,25 @@ expect(
       { x: 1, y: 2 },
       { x: 0, y: 1 },
     ];
-    Object.assign(at(1, 1), { city: ur, workedBy: ur, units: [walker] });
-    Object.assign(at(2, 1), { workedBy: ur, units: [rival] });
-    Object.assign(at(1, 2), { workedBy: ur });
+    const yieldsBefore = [at(1, 1), at(2, 1), at(1, 2)].map(
+      ({ yields }) => yields
+    );
+
+    Object.assign(at(1, 1), {
+      city: ur,
+      workedBy: ur,
+      units: [walker],
+      yields: [{ _: 'Food', value: 2 }],
+    });
+    Object.assign(at(2, 1), {
+      workedBy: ur,
+      units: [rival],
+      yields: [{ _: 'Trade', value: 1 }],
+    });
+    Object.assign(at(1, 2), {
+      workedBy: ur,
+      yields: [{ _: 'Food', value: 1 }],
+    });
     [
       [1, 1],
       [2, 1],
@@ -5332,20 +5348,45 @@ expect(
     runFrames();
     highlightsSet.splice(0);
     workedSet.splice(0);
+    yieldsSet.splice(0);
     restOn('pointermove');
     runFrames();
 
-    const beforeDwell = [highlightsSet.splice(0).length, workedSet.splice(0)];
+    // The squares whose yields were last given to the stage, by where their icons stand, or none.
+    const yieldsAt = () => {
+      const mesh = yieldsSet.at(-1);
+
+      return mesh === null || mesh === undefined
+        ? mesh
+        : [
+            ...new Set(
+              Array.from(
+                { length: mesh.count },
+                (_, index) =>
+                  `${Math.floor(mesh.anchors[index * 3]!)},${Math.floor(
+                    mesh.anchors[index * 3 + 2]!
+                  )}`
+              )
+            ),
+          ].sort();
+    };
+
+    const beforeDwell = [
+      highlightsSet.splice(0).length,
+      workedSet.splice(0),
+      yieldsAt(),
+    ];
 
     await new Promise((resolve) => setTimeout(resolve, 450));
     runFrames();
 
-    const dwelt = [
-      workedSet.map(
-        (mesh) => pointsOf(mesh) === bandOf([1, 1], [2, 1], [1, 2])
-      ),
-      highlightsSet.splice(0),
-    ];
+    const yieldsDwelt = yieldsAt(),
+      dwelt = [
+        workedSet.map(
+          (mesh) => pointsOf(mesh) === bandOf([1, 1], [2, 1], [1, 2])
+        ),
+        highlightsSet.splice(0),
+      ];
 
     // With less motion, a battle on 2,1: its light there in place of its band, then back.
     Object.assign(window, {
@@ -5386,31 +5427,46 @@ expect(
     told(1, 2);
     runFrames();
 
-    const released = workedSet
-      .splice(0)
-      .map((mesh) => pointsOf(mesh) === bandOf([1, 1], [2, 1]));
+    const released = [
+      workedSet
+        .splice(0)
+        .map((mesh) => pointsOf(mesh) === bandOf([1, 1], [2, 1])),
+      yieldsAt(),
+    ];
 
     restOn('pointerleave');
     runFrames();
 
-    const left = [workedSet.splice(0), highlightsSet.splice(0)];
+    const left = [workedSet.splice(0), highlightsSet.splice(0), yieldsAt()];
 
     hovered.dispose();
-    Object.assign(at(1, 1), { city: null, workedBy: null, units: [] });
-    Object.assign(at(2, 1), { workedBy: null, units: [] });
+    Object.assign(at(1, 1), {
+      city: null,
+      workedBy: null,
+      units: [],
+      yields: yieldsBefore[0],
+    });
+    Object.assign(at(2, 1), {
+      workedBy: null,
+      units: [],
+      yields: yieldsBefore[1],
+    });
+    Object.assign(at(1, 2), { yields: yieldsBefore[2] });
+    yieldsSet.splice(0);
     highlightsSet.splice(0);
     workedSet.splice(0);
     battlesLit.length = 0;
 
     expect(
-      'the squares a city works lit as the mouse rests on it, once a tooltip would open: those it works, as one band, the pointer’s band giving way; a battle’s light on one in its place till it’s gone; one no longer worked, no longer lit; none once the mouse has left',
-      [beforeDwell, dwelt, aroundBattle, released, left],
+      'the squares a city works lit as the mouse rests on it, once a tooltip would open: those it works, as one band, the pointer’s band giving way, with their yields; a battle’s light on one in its place till it’s gone; one no longer worked, no longer lit, nor its yields shown; none once the mouse has left',
+      [beforeDwell, dwelt, yieldsDwelt, aroundBattle, released, left],
       [
-        [1, []],
+        [1, [], null],
         [[true], [null]],
+        ['1,1', '1,2', '2,1'],
         ['without 2,1', 'all'],
-        [true],
-        [[null], [null]],
+        [[true], ['1,1', '2,1']],
+        [[null], [null], null],
       ]
     );
   }

@@ -549,9 +549,10 @@ export class MapView3D implements MapRenderer {
   #ringedKey: string | null = null;
   #stopBlink: () => void = (): void => {};
   #yieldsShown = false;
-  // Whether the yields drawn are out of date (`#showYields`), and whether any are drawn.
+  // Whether the yields drawn are out of date (`#showYields`), and which are drawn: every square's (`all`), or those of
+  //  the squares lit for the city the mouse rests on, by key; or none (`null`).
   #yieldsStale = true;
-  #yieldsDrawn = false;
+  #yieldsDrawn: string | null = null;
   // Each square's yields laid out, by `x,y`, or nothing where it yields nothing, and the yields they're of: kept until
   //  its land changes or it yields something else (its city's figures, which change with the city).
   #yieldsLaid = new Map<
@@ -3914,24 +3915,37 @@ export class MapView3D implements MapRenderer {
     return true;
   }
 
-  // What each square yields, drawn again on the stage if it's out of date and shown, and taken away once it's hidden.
+  // What each square yields, drawn again on the stage if it's out of date or others are to be drawn: every square's,
+  //  where they're shown (`y`); otherwise those of the squares lit for the city the mouse rests on (`#placeWorked`),
+  //  what each yields that city, as the city screen shows them; or none, taken away.
   #showYields(): void {
-    if (!this.#yieldsShown) {
-      if (this.#yieldsDrawn) {
+    const only = this.#yieldsShown ? null : this.#worked,
+      drawing =
+        only === null ? 'all' : only.size === 0 ? null : [...only].join(' ');
+
+    if (drawing === null) {
+      if (this.#yieldsDrawn !== null) {
         this.#stage.setYields(null);
-        this.#yieldsDrawn = false;
+        this.#yieldsDrawn = null;
       }
 
       return;
     }
 
-    if (!this.#yieldsStale && this.#yieldsDrawn) {
+    if (!this.#yieldsStale && this.#yieldsDrawn === drawing) {
       return;
     }
 
     const squares: LaidYields[] = [];
 
-    this.world.tiles().forEach((tile) => {
+    (only === null
+      ? this.world.tiles()
+      : [...only].map((key) => {
+          const [x, y] = key.split(',').map(Number) as [number, number];
+
+          return this.world.get(x, y);
+        })
+    ).forEach((tile) => {
       const key = `${tile.x},${tile.y}`,
         yields = squareYields(tile, squareCity(tile));
       let kept = this.#yieldsLaid.get(key);
@@ -3963,7 +3977,7 @@ export class MapView3D implements MapRenderer {
 
     this.#stage.setYields(yieldMesh(squares));
     this.#yieldsStale = false;
-    this.#yieldsDrawn = true;
+    this.#yieldsDrawn = drawing;
   }
 
   // What's marked on the square `key` now, to tell when it changes.

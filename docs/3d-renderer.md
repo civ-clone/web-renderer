@@ -726,6 +726,9 @@ blended across squares.
   - **Which comes first:** a battle's light, where one's on a square it works, which drops out of the band till the
     light's gone; then the squares it works, over the pointer's band, which gives way on any of them, the city's own
     square among them.
+  - **Their yields:** each square's yields' icons stand over it while it's lit, as `y` shows every square's (§11's
+    yields), what it yields that city, as the city screen shows it (`squareYields`): only those squares', and none
+    once they're no longer lit. With `y` on, every square's are shown, as before.
 - **As built, grid lines** (`grid.ts`):
   - **What:** a thin dark line along every square's outline, on every grid: squares, the staggered grid's diamonds and
     hexes. An option, off as it comes ("Grid lines on the 3D map", under `?3d=1`; `lines=1` on the debug page), shown
