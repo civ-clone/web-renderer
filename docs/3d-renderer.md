@@ -1505,28 +1505,38 @@ Landmark buildings replace ordinary lots near the middle:
     (`CityPlan#docks`), has a pier out into the sea its quay's street runs down to (`quayOf`), laid with its lot, so
     it's hidden with its town (`t`). A rival's buildings aren't sent, so a rival's city has none.
   - **Where:** beside the street's end, 0.16 to one side, clear of a large ship's hull (0.09 either side of its line)
-    and the pier's head (0.05 either side of its own). It's on the side away from where a ship in port stands, in
-    front of the city's buildings, so a ship sailing from there to the sea square's middle, or back, passes it. Where
-    the street runs straight up or down the map, it's on the side the city's seed has it.
+    and the pier's head (0.05 either side of its own) (`pierSides`):
+    - on the side away from where a ship in port stands, in front of the city's buildings, so a ship sailing from
+      there to the sea square's middle, or back, passes it;
+    - where the street runs straight up or down the map, on the side with fewer of the city's other sea squares
+      beside it, so fewer ships sailing out to those pass over it, then the side the city's seed has it;
+    - and where there's no room on that side, as where Hills or Mountains beside the quay push the coast out, on the
+      other.
   - **From and to:** from the first point along that line, past the town (0.46 from the middle, outside its walls and
     a unit's stand in front of its buildings), where the land's under the sea and not a river through the city's
-    square, starting 0.02 back on the land so it meets it. Out 0.26, or as far as stops 0.28 short of the sea square's
-    middle (along its line), so a ship there, turned any way it can face, is clear of it. None where the land doesn't
-    meet the sea before then, or where that leaves under 0.08.
-  - **Past its square:** it's the first of a city's pieces laid past its own square, as a chunk's shapes may be. Each
-    sea square beside a city with docks is told by `Land` which square its quay's street runs down to (`quayOf`),
-    itself or one of its neighbours, and keeps what stands on it, a whale or fish, clear of the pier's line from the
-    town's edge out as far as it could reach, as of a road (`harbours`, `pierClearOf`). A land change near enough to
-    reshape where it meets the sea lays it again (`Land`'s overhang, out as far as a pier reads the land).
+    square, starting 0.02 back on the land so it meets it. Out 0.26, or as far as stops 0.32 short of the sea square's
+    middle (along its line), so a ship there is clear of it, turned any way it can face, or as it's turned until it's
+    first moved, toward `+v`. None where the land doesn't meet the sea before then, or where that leaves under 0.08.
+  - **Past its square:** it's the first of a city's pieces laid past its own square, as a chunk's shapes may be. For
+    each sea square beside a city with docks, `Land` lays the city's pier as `docks` does (`pierOf`), and tells the
+    sea square which square its quay's street runs down to (`quayOf`), itself or one of its neighbours, and which side
+    the pier's on. The sea square keeps what stands on it, a whale or fish, clear of the pier's line from the town's
+    edge out as far as it could reach, as of a road (`harbours`, `pierClearOf`). `Land`'s overhang reaches as far as a
+    pier reads the land, so a land change near enough to reshape where it meets the sea lets go of a chunk kept while
+    the towns are hidden (`t`); the land's own rebuild lays it again.
   - **What:** a deck 0.06 wide, 0.018 over the water, with bollards along both its edges, built in the city's era
     (`DOCK_LOOKS`): timber on timber piles to the medieval, with no era too; a stone mole built up from the sea's
     floor in the renaissance; and concrete on concrete piles with a head across its end, for ships to lie alongside,
     in the industrial and modern eras.
   - **Not yet:**
     - On Hills on the square and hex grids, the coast lies further out, past 0.7, so there's no room before a ship at
-      the sea square's middle, and the city has no pier.
+      the sea square's middle, and the city has no pier (#1467). Mountains beside a quay on a corner can leave no room
+      on either side too.
+    - A ship sailing out from port to a sea square beside the quay on the pier's side, or to a neighbouring city's,
+      can pass over the pier's landward end. On a straight coast one of those does, whichever side it's on. Where the
+      pier's had to go on the other side, a ship sailing out to the quay can too.
     - A large ship in port, turned to a corner, can reach over the pier's landward end, as it does over the town's
-      houses round it.
+      houses round it; and a Carrier at the quay, turned to a corner, over the end of its head.
   - **Still to do:** docks for cities on Hills, cranes and warehouses, ships moored alongside, and Civ2's Port
     Facility.
 

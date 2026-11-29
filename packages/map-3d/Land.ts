@@ -29,9 +29,11 @@ import { PLANT_BASE, PlantKind } from '@civ-clone/ui-models-builtin/vegetation';
 import overlayFor, {
   OverlayNeighbour,
   SquareOverlay,
+  has,
 } from './overlay/overlayFor';
 import overlayMesh, {
   NORMAL_STEP,
+  channelsOf,
   OverlayMesh,
   SMOG_REACH,
   OverlayPlace,
@@ -41,7 +43,7 @@ import overlayMesh, {
   soup,
   roadHalf,
 } from './overlay/overlayMesh';
-import { pierReach } from './overlay/docks';
+import { PierSide, pierOf, pierReach } from './overlay/docks';
 import { quayOf } from './overlay/sprawl';
 
 // A chunk's overlay being made a square at a time: which chunk, its squares, how many are made, what's laid so far,
@@ -689,7 +691,7 @@ class Land {
     return city === undefined ? tile : { ...tile, city };
   }
 
-  // What's laid on the square at (`x`, `y`), as its tile and its neighbours' say; at sea, with where the quay of each
+  // What's laid on the square at (`x`, `y`), as its tile and its neighbours' say; at sea, with where the pier of each
   //  city beside it with docks is.
   #overlayAt(x: number, y: number): SquareOverlay | null {
     const topology = this.#world.topology(),
@@ -709,8 +711,10 @@ class Land {
             {
               offset: topology.offset(direction, x, y),
               tile: neighbour,
-              ...(tile.isWater && neighbour.city
-                ? { quay: this.#quayFrom(x, y, at[0], at[1]) }
+              ...(tile.isWater &&
+              neighbour.city &&
+              has(neighbour.city, 'Harbour')
+                ? { pier: this.#pierFrom(x, y, at[0], at[1]) }
                 : {}),
             } as OverlayNeighbour,
           ];
@@ -726,14 +730,15 @@ class Land {
       : overlay;
   }
 
-  // The square the quay of the city at (`cx`, `cy`) runs down to (`quayOf`), where it has docks, by its offset from the
-  //  square at (`x`, `y`): [0, 0] for that one, or one of its neighbours'; none where it's neither, or it has none.
-  #quayFrom(
+  // The pier of the city at (`cx`, `cy`), where it has one (`pierOf`, as `overlayMesh.ts`'s `docks` lays it): the
+  //  square its quay's street runs down to (`quayOf`), by its offset from the square at (`x`, `y`), [0, 0] for that
+  //  one, or one of its neighbours', and the side of the street it's on. None where it's neither, or it has none.
+  #pierFrom(
     x: number,
     y: number,
     cx: number,
     cy: number
-  ): readonly [number, number] | null {
+  ): { quay: readonly [number, number]; side: PierSide } | null {
     const plan = this.#overlayAt(cx, cy)?.city ?? null;
 
     if (plan === null || plan.docks !== true) {
@@ -741,37 +746,44 @@ class Land {
     }
 
     const topology = this.#world.topology(),
-      [quay] = quayOf(
-        {
-          centre: this.layout.centre(cx, cy),
-          toward: ([dx, dy]) => this.layout.centre(cx + dx, cy + dy),
-          owns: (pu, pv) => {
-            const [tx, ty] = this.layout.tileAt(pu, pv);
+      place = {
+        centre: this.layout.centre(cx, cy),
+        toward: ([dx, dy]: readonly [number, number]) =>
+          this.layout.centre(cx + dx, cy + dy),
+        owns: (pu: number, pv: number) => {
+          const [tx, ty] = this.layout.tileAt(pu, pv);
 
-            return tx === cx && ty === cy;
-          },
+          return tx === cx && ty === cy;
         },
-        plan.sea
-      ),
-      way =
+        heightAt: (pu: number, pv: number) => this.surfaceAt(pu, pv),
+      },
+      [quay] = quayOf(place, plan.sea),
+      pier =
         quay === undefined
+          ? null
+          : pierOf(place, quay, plan.seed, {
+              channels: channelsOf(this.#relief.coursesAt(cx, cy)),
+              sea: plan.sea,
+            }),
+      way =
+        quay === undefined || pier === null
           ? undefined
           : topology.directions().find((direction) => {
               const [dx, dy] = topology.offset(direction, cx, cy);
 
               return dx === quay[0] && dy === quay[1];
             }),
-      at = way === undefined ? null : topology.neighbour(cx, cy, way);
+      at = way === undefined ? null : topology.neighbour(cx, cy, way),
+      offset =
+        at === null
+          ? null
+          : at[0] === x && at[1] === y
+          ? ([0, 0] as const)
+          : this.#offsetTo(x, y, at[0], at[1]);
 
-    if (at === null) {
-      return null;
-    }
-
-    if (at[0] === x && at[1] === y) {
-      return [0, 0];
-    }
-
-    return this.#offsetTo(x, y, at[0], at[1]);
+    return offset === null || pier === null
+      ? null
+      : { quay: offset, side: pier.side };
   }
 
   // The offset from the square at (`x`, `y`) to its neighbour at (`nx`, `ny`), or none where they aren't neighbours.

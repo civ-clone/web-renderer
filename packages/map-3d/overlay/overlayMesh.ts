@@ -468,6 +468,28 @@ const MATRIX = new Matrix4(),
   EULER = new Euler(),
   SCALE = new Vector3();
 
+/**
+ * The channels of the `rivers` through a square: each line of each course, with how far either side of it its
+ *  channel's flat bed reaches (its water's width and `FLOOR`).
+ */
+export const channelsOf = (
+  rivers: readonly RiverPath[]
+): [readonly [number, number], readonly [number, number], number][] =>
+  rivers.flatMap(({ points, widths }) =>
+    points
+      .slice(1)
+      .map(
+        (
+          to,
+          at
+        ): [readonly [number, number], readonly [number, number], number] => [
+          points[at]!,
+          to,
+          Math.max(widths[at] ?? 0, widths[at + 1] ?? 0) + FLOOR,
+        ]
+      )
+  );
+
 // A river through a square, for the bridges over it: its course, and a circle round all its bridges reach, past which
 //  it's nothing: (`cu`, `cv`), and the radius.
 type Water = { path: RiverPath; cu: number; cv: number; reach: number };
@@ -511,20 +533,7 @@ class Layer {
           BRIDGE.reach,
       };
     });
-    this.channels = (place.rivers ?? []).flatMap(({ points, widths }) =>
-      points
-        .slice(1)
-        .map(
-          (
-            to,
-            at
-          ): [readonly [number, number], readonly [number, number], number] => [
-            points[at]!,
-            to,
-            Math.max(widths[at] ?? 0, widths[at + 1] ?? 0) + FLOOR,
-          ]
-        )
-    );
+    this.channels = channelsOf(place.rivers ?? []);
   }
 
   // The land's height at a point; at sea, the water's surface.
@@ -1845,7 +1854,10 @@ const docks = (layer: Layer, plan: CityPlan): void => {
     pier =
       quay === undefined
         ? null
-        : pierOf(layer.place, quay, plan.seed, layer.channels);
+        : pierOf(layer.place, quay, plan.seed, {
+            channels: layer.channels,
+            sea: plan.sea,
+          });
 
   if (pier === null) {
     return;
@@ -5539,8 +5551,8 @@ export const layOverlay = (
   }
 
   // At sea, where the piers of the cities beside it with docks are (`docks.ts`), kept clear as its lines are.
-  (overlay.harbours ?? []).forEach(({ city: offset, seed, quay }) => {
-    const line = pierClearOf(place.toward(quay), place.toward(offset), seed);
+  (overlay.harbours ?? []).forEach(({ city: offset, quay, side }) => {
+    const line = pierClearOf(place.toward(quay), place.toward(offset), side);
 
     if (line !== null) {
       layer.lines.push(line);

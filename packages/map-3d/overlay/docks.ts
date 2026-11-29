@@ -1,8 +1,9 @@
 // A city's docks on the 3D map (docs/3d-renderer.md §7.3, plan 4.2): a Harbour's pier, out from its shore into the sea
 //  its quay's street runs down to (`quayOf`), built in its owner's era. Beside the street's end, to the side away from
-//  where a ship in port stands, in front of the city's buildings, so a ship sailing out to that sea, or in, passes it;
-//  from where the land meets the sea past the town, as far out as leaves a ship at that sea square's middle clear. A
-//  rival's buildings aren't sent, so only your own cities have docks. Pure: `overlayMesh.ts` lays it.
+//  where a ship in port stands, in front of the city's buildings, so a ship sailing out to that sea, or in, passes it,
+//  or the other where there's no room; from where the land meets the sea past the town, as far out as leaves a ship at
+//  that sea square's middle clear. A rival's buildings aren't sent, so only your own cities have docks. Pure:
+//  `overlayMesh.ts` lays it.
 
 import type { Era } from '@civ-clone/ui-protocol/types';
 import { share } from './sprawl';
@@ -14,7 +15,8 @@ import { share } from './sprawl';
  *  and the shortest it's built (where there's less room, none); how far from the city's middle it starts at the
  *  nearest, past its walls (`WALLS`) and the stand of a unit in front of its buildings (`IN_FRONT_OF_CITY`, and
  *  `STAND_REACH` round it); how far it starts inland, so it meets the land; how far apart it looks for the shore; and
- *  how far short of the sea square's middle it stops, so a ship there, turned any way it can face, is clear of it.
+ *  how far short of the sea square's middle it stops, so a ship there, turned any way it can face, and as it's turned
+ *  until it's moved (`+v`), is clear of it.
  */
 export const DOCKS = {
   aside: 0.16,
@@ -25,7 +27,7 @@ export const DOCKS = {
   clear: 0.46,
   inland: 0.02,
   step: 0.005,
-  stand: 0.28,
+  stand: 0.32,
 } as const;
 
 /** What a pier's laid on: a city's square, its neighbours, and the land's height, under 0 at sea. */
@@ -45,25 +47,28 @@ export type Channel = readonly [
   number
 ];
 
+/** Which side of its quay's street a pier runs, along `across`: to its right, facing out, or its left. */
+export type PierSide = 1 | -1;
+
 /**
  * A pier: from where it starts on the land (`from`) to its end out over the water (`to`), the way out (`along`, a unit
- *  long), and the way across it to its right (`across`, a unit long).
+ *  long), the way across it to its right (`across`, a unit long), and which side of the street it's on.
  */
 export type Pier = {
   from: [number, number];
   to: [number, number];
   along: [number, number];
   across: [number, number];
+  side: PierSide;
 };
 
-// The line a pier runs out along, for a city on `centre` docking toward its neighbour's middle `sea`, seeded `seed`:
-//  where it starts from (beside the city's middle, to the side away from where a ship in port stands, `+v`, or, where
-//  the way out runs straight up or down, the side its seed says), the way out, the way across, and how far out it may
-//  reach, from there, before a ship at that neighbour's middle; or none, for a neighbour on the same spot.
+// The line a pier runs out along, for a city on `centre` docking toward its neighbour's middle `sea`, to `side` of the
+//  street: where it starts from, beside the city's middle, the way out, the way across, and how far out it may reach,
+//  from there, before a ship at that neighbour's middle; or none, for a neighbour on the same spot.
 const lineOf = (
   centre: readonly [number, number],
   sea: readonly [number, number],
-  seed: number
+  side: PierSide
 ): {
   origin: [number, number];
   along: [number, number];
@@ -81,13 +86,7 @@ const lineOf = (
 
   const along: [number, number] = [du / length, dv / length],
     // To its right, seen from above, facing out: `along` turned a quarter.
-    across: [number, number] = [-along[1], along[0]],
-    side =
-      Math.abs(across[1]) > 1e-9
-        ? -Math.sign(across[1])
-        : share(seed, 0xd0c5) < 0.5
-        ? -1
-        : 1;
+    across: [number, number] = [-along[1], along[0]];
 
   return {
     origin: [
@@ -98,6 +97,45 @@ const lineOf = (
     across,
     limit: length - DOCKS.stand,
   };
+};
+
+/**
+ * Which side of the street down to its quay's middle `sea` a city on `centre`, seeded `seed`, would have its pier,
+ *  first, then the other: away from where a ship in port stands, in front of its buildings (`+v`), so a ship sailing
+ *  out to its quay passes it. Where the way out runs straight up or down, the side with fewer of its `others`, the
+ *  middles of the other sea squares beside it, so fewer ships sailing out to them pass over it; then as its seed has
+ *  it.
+ */
+export const pierSides = (
+  centre: readonly [number, number],
+  sea: readonly [number, number],
+  seed: number,
+  others: readonly (readonly [number, number])[] = []
+): [PierSide, PierSide] => {
+  const du = sea[0] - centre[0],
+    dv = sea[1] - centre[1],
+    // `across`, as `lineOf` has it, unscaled.
+    [au, av] = [-dv, du],
+    // How many of the others lie to the right of the street, less how many to its left.
+    leaning = others.reduce((sum, [ou, ov]) => {
+      const aside = (ou - centre[0]) * au + (ov - centre[1]) * av;
+
+      return sum + (aside > 1e-9 ? 1 : aside < -1e-9 ? -1 : 0);
+    }, 0),
+    first: PierSide =
+      Math.abs(av) > 1e-9 * Math.hypot(au, av)
+        ? av > 0
+          ? -1
+          : 1
+        : leaning !== 0
+        ? leaning > 0
+          ? -1
+          : 1
+        : share(seed, 0xd0c5) < 0.5
+        ? -1
+        : 1;
+
+  return [first, first === 1 ? -1 : 1];
 };
 
 // How far (`u`, `v`) is from the segment `a`–`b`.
@@ -119,19 +157,50 @@ const distanceTo = (
 };
 
 /**
- * The pier of a city on `place`, seeded `seed`, whose quay's street runs down to its neighbour `quay` (`quayOf`): from
- *  the first point beside the street, out past the town (`DOCKS.clear`), where the land's under the water and that's
- *  the sea, not a river through the city's square, in its `channels`, `DOCKS.inland` back on the land; out
- *  `DOCKS.length`, or as far as leaves the neighbour's middle clear for a ship. None where the land doesn't meet the
- *  sea before then, or there's less room than `DOCKS.shortest`.
+ * The pier of a city on `place`, seeded `seed`, whose quay's street runs down to its neighbour `quay` (`quayOf`), with
+ *  the other sea squares beside it at `sea`, by offset, and its rivers' `channels`: on the side `pierSides` has it
+ *  first, or, where there's none there, the other. From the first point beside the street, out past the town
+ *  (`DOCKS.clear`), where the land's under the water and that's the sea, not a river through the city's square,
+ *  `DOCKS.inland` back on the land; out `DOCKS.length`, or as far as leaves the neighbour's middle clear for a ship.
+ *  None on a side where the land doesn't meet the sea before then, or there's less room than `DOCKS.shortest`.
  */
 export const pierOf = (
   place: PierPlace,
   quay: readonly [number, number],
   seed: number,
-  channels: readonly Channel[] = []
+  {
+    channels = [],
+    sea = [],
+  }: {
+    channels?: readonly Channel[];
+    sea?: readonly (readonly [number, number])[];
+  } = {}
 ): Pier | null => {
-  const line = lineOf(place.centre, place.toward(quay), seed);
+  const middle = place.toward(quay),
+    others = sea
+      .filter(([dx, dy]) => dx !== quay[0] || dy !== quay[1])
+      .map((offset) => place.toward(offset));
+
+  for (const side of pierSides(place.centre, middle, seed, others)) {
+    const pier = pierOn(place, middle, side, channels);
+
+    if (pier !== null) {
+      return pier;
+    }
+  }
+
+  return null;
+};
+
+// The pier of a city on `place` out toward its neighbour's middle `sea`, to `side` of the street, as `pierOf` has it,
+//  or none.
+const pierOn = (
+  place: PierPlace,
+  sea: readonly [number, number],
+  side: PierSide,
+  channels: readonly Channel[]
+): Pier | null => {
+  const line = lineOf(place.centre, sea, side);
 
   if (line === null) {
     return null;
@@ -171,21 +240,22 @@ export const pierOf = (
         to: at(end),
         along,
         across,
+        side,
       };
 };
 
 /**
- * Where a sea square keeps what stands on it clear of the pier of a city beside it, on `city`, seeded `seed`, whose
- *  quay's street runs down to the sea square at `quay`, it or another: the pier's line, from as near the city as it
- *  starts (`DOCKS.clear`) out as far as it could reach. A river through the city's square moves only where along this
- *  line the pier starts.
+ * Where a sea square keeps what stands on it clear of the pier of a city beside it, on `city`, whose quay's street runs
+ *  down to the sea square at `quay`, it or another, on `side` of the street (`pierOf`'s): the pier's line, from as near
+ *  the city as it starts (`DOCKS.clear`) out as far as it could reach. A river through the city's square moves only
+ *  where along this line the pier starts.
  */
 export const pierClearOf = (
   quay: readonly [number, number],
   city: readonly [number, number],
-  seed: number
+  side: PierSide
 ): [[number, number], [number, number]] | null => {
-  const line = lineOf(city, quay, seed);
+  const line = lineOf(city, quay, side);
 
   if (line === null) {
     return null;
