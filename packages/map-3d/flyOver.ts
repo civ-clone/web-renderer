@@ -1,7 +1,8 @@
 // A bomber's flight over what it attacks on the 3D map (docs/3d-renderer.md §8.2, plan 2.4): off its stand, which stays
 //  where it stood, over the square it attacks, round in a tight turn past it, and home again onto its stand, turning as
-//  it comes down to face the way it attacked. Its bombs are let go as it comes in, so the first lands as it passes over
-//  (`FIRE_PACE.bomb`), the blow then. Pure: the view says where it's going and when, and lays the flight over the land.
+//  it comes down to face as it set off, the way its last step went. Its bombs are let go as it comes in, so the first
+//  lands as it passes over (`FIRE_PACE.bomb`), the blow then. Pure: the view says where it's going and when, and lays
+//  the flight over the land.
 
 /**
  * How long a flight over takes, in ms, as a battle's paced at its own pace: out to over what it attacks (`over`), round
@@ -42,8 +43,9 @@ const smooth = (t: number): number => {
 };
 
 // Its offset at `since` ms, flying over `to` (from where it stood), which is `length` away the way `along` is, `side`
-//  to its right: out along a curve gathering pace to it; round a half circle past it at a steady pace; and home along a
-//  curve losing pace, from where the turn left it going the other way.
+//  to its right: out along a curve from standing, quickest a little short of it, easing to the turn's pace over it;
+//  round a half circle past it at a steady pace; and home along a curve losing pace, from where the turn left it going
+//  the other way.
 const flightAt = (
   to: readonly [number, number],
   since: number
@@ -57,8 +59,8 @@ const flightAt = (
     { over, turn, home } = FLY_OVER;
 
   if (since <= over) {
-    // From standing, gathering pace to `speed` as it comes over `to` (a cubic from its start and its end and how fast
-    //  it's going at each).
+    // From standing to `speed` as it comes over `to`, quickest a little short of it for any square beside it (a cubic
+    //  from its start and its end and how fast it's going at each).
     const s = Math.max(0, since / over),
       k = (speed * over) / length,
       share = (3 - k) * s * s + (k - 2) * s * s * s;

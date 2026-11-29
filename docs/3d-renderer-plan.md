@@ -509,9 +509,9 @@ their own, by the built-in set or a hosted set's static model.
 **Fifth part, catapults and bows: done** (spec §8.2, "Guns, catapults and bows"). Catapults lob a stone from the top
 of their arm, and archers loose an arrow each, a ragged volley, rather than charging.
 
-**Sixth part, aircraft's bursts: done** (spec §8.2, "Aircraft"). Fighters, bombers and helicopters fire a burst of
-three bullets from the nose as they dive in, the first landing as they reach the edge. Shots at an aircraft are aimed
-at it, in the air.
+**Sixth part, aircraft's bursts: done** (spec §8.2, "Aircraft"). Fighters, bombers and helicopters fire a burst of three
+bullets from the nose as they dive in, the first landing as they reach the edge; since the ninth part, bombers fly over
+their target instead. Shots at an aircraft are aimed at it, in the air.
 
 **Seventh part, muskets and rifles: done** (spec §8.2, "Muskets and rifles"). Soldiers on foot with muskets or rifles
 fire a bullet each from their guns' tips, a volley a little ragged with smoke at each muzzle, rather than charging, as

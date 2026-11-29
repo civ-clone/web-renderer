@@ -18,7 +18,9 @@
 //   the loser plays `die` from the blow, solid till it's fallen, then fades.
 // - An attacker with no clip to play that fires as it's drawn, as a cannon, a warship, a catapult, archers or soldiers
 //   with muskets or rifles do (plan 2.4), fires from where it stands, as one that shoots in its clip does, the blow
-//   falling as its first shot lands; an aircraft fires a burst as it closes in.
+//   falling as its first shot lands; an aircraft fires a burst as it closes in, but for a bomber, which flies over the
+//   square it attacks, dropping its bombs, and home again (`flyOver.ts`), its battle paced for its flight
+//   (`BattlePace#flight`).
 //
 // Where a fighter is is on the ground (`u`, `v`), with a `lift`, as a walker's is.
 

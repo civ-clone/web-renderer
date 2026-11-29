@@ -1173,7 +1173,8 @@ export class MapView3D implements MapRenderer {
           from,
           edge: [fromU + du * REACH, fromV + dv * REACH],
           fallsAt,
-          // Flying over what it attacks, as a bomber does: over where the loser stands, the short way round the world.
+          // Flying over what it attacks, as a bomber does: over the defender's square, won or lost, the short way round
+          //  the world.
           ...(pace.flight === undefined
             ? {}
             : {

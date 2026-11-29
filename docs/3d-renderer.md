@@ -1811,17 +1811,17 @@ mapEvent:
       drawn (`airborneMiddle`), not at the ground beneath it, and one downed falls in its puff there.
     - **Bombers** (ninth part: `flyOver.ts`, `UnitFire#overflies`, `BattlePace#flight`): a bomber or a stealth bomber, a
       large aircraft, flies over what it attacks and home again, its stand staying where it stood. It sets off facing as
-      it stood, climbing off its stand over the first 0.24 s, gathering pace to the square attacked, over it 0.6 s in;
-      goes round a tight half circle past it, to its right, of 0.18 squares' radius, its heading the way it's going; and
-      comes home, losing pace, coming down over the last 0.22 s and, all but stopped, turning to face as it set off over
-      the last 0.07 s, the short way round: 1.5 s in all, against the 0.8 s of a battle fought at the edge. Its stick of
-      three bombs (`SHOT_LOOKS.bomb`, a dark round-ended bomb falling nose first, no smoke where it leaves, a burst with
-      a flash where it lands) leaves its belly 0.3 s in, 0.08 s apart, as it comes in, so the first lands, the blow, as
-      it passes over, the three landing 0.08 squares apart along its way (`stickAt`). It flies at its cruise over where
-      its stand is, and higher again over land higher than that, so it never flies into a hill or a mountain it passes
-      over (`MapView3D#overheadAloft`). Lost, it's downed over the square attacked, in its puff there, its stand going
-      with it. Its battle holds the ring, as any does, till it's home. Drawn with a fight clip of its own, as no set's
-      bomber yet has, it fights as its clip has it.
+      it stood, climbing off its stand over the first 0.24 s, quickest a little short of the square attacked and easing
+      to its turn's pace over it, 0.6 s in; goes round a tight half circle past it, to its right, of 0.18 squares'
+      radius, its heading the way it's going; and comes home, losing pace, coming down over the last 0.22 s and, all but
+      stopped, turning to face as it set off over the last 0.07 s, the short way round: 1.5 s in all, against the 0.8 s
+      of a battle fought at the edge. Its stick of three bombs (`SHOT_LOOKS.bomb`, a dark round-ended bomb falling nose
+      first, no smoke where it leaves, a burst with a flash where it lands) leaves its belly 0.3 s in, 0.08 s apart, as
+      it comes in, so the first lands, the blow, as it passes over, the three landing 0.08 squares apart along its way
+      (`stickAt`). It flies at its cruise over where its stand is, and higher again over land higher than that, so it
+      never flies into a hill or a mountain it passes over (`MapView3D#overheadAloft`). Lost, it's downed over the
+      square attacked, in its puff there, its stand going with it. Its battle holds the ring, as any does, till it's
+      home. Drawn with a fight clip of its own, as no set's bomber yet has, it fights as its clip has it.
     - **Missiles** (`spentStriking`, `BattleOf#spent`): a missile closes in as it would, firing nothing, and, spent
       as it strikes, stays at the edge and fades from the blow, though its loser falls first, rather than going
       back. The loser's puff is the only one: it's the missile's blast. Kept drawn, faded, till the battle's over, and
@@ -2356,6 +2356,7 @@ each kind goes as it would (`SHOT_LOOKS` in `shots.ts`):
 | `bullet` | 80 ms | none, straight | a bright streak trailing it, pointing the way it goes | a flash, and smoke a third as big | a puff a third as big |
 | `shell` | 700 ms | 0.35 | a dark ball | a flash, and smoke most as big | a burst: a flash, and a puff 1.6 times as big |
 | `stone` | 650 ms | 0.5 | a rough grey stone, tumbling | | a puff a little bigger than a fallen unit's |
+| `bomb` | 300 ms | none, straight | a dark round-ended bomb, pointing the way it goes | | a burst: a flash, and a puff 1.4 times as big |
 
 - **Pacing** (`clipPace`): the blow falls as the first shot to land lands, each as long after it leaves as its kind
   flies, so a bullet that leaves after a bottle can land first. The battle's drawn till the last shot's puff is over
