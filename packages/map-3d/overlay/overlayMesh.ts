@@ -350,8 +350,7 @@ export const FORTRESS = {
 
 // A city's walls (`CityPlan#walled`), on the ring its sprawl keeps for them (`WALLS`): as a fortress's, a little
 //  thinner, and its round towers narrower, so they and their roofs stand inside the ring, clear of its buildings and of
-//  the houses it spreads round it; and how many round towers stand round it, between the ways its streets can go, at
-//  most.
+//  the houses it spreads round it.
 export const CITY_WALLS = {
   thick: 0.024,
   tall: 0.05,
@@ -360,7 +359,6 @@ export const CITY_WALLS = {
   towerTall: 0.085,
   roof: 0.025,
   roofTall: 0.035,
-  towers: 8,
 } as const;
 
 // A room's middle, and eight ways round its edge, a unit out: where it's asked whether all of it is out of the water.
@@ -2525,7 +2523,8 @@ const WALL_STEP = 0.08,
  *  it), and `past` longer at each end (where lengths meet at an angle, so they join on the outside): from the lowest of
  *  the ground under it to its height over the highest, with merlons along its outer edge, as many as fit. Over a
  *  river's water, at its middle or either end, it stands clear of it, a gate for it under the wall. Its length is
- *  given, not measured, so how many merlons fit is as its caller worked it out, where it's a half to round.
+ *  given, not measured, so how many merlons fit is as its caller worked it out, where it's a half to round. Returns
+ *  how high its top is, under its merlons.
  */
 const wallLength = (
   layer: Layer,
@@ -2535,7 +2534,7 @@ const wallLength = (
   out: readonly [number, number],
   { thick, tall, merlons }: Pick<WallLook, 'thick' | 'tall' | 'merlons'>,
   past = 0
-): void => {
+): number => {
   const way = [(to[0] - from[0]) / step, (to[1] - from[1]) / step] as const,
     facing = Math.atan2(-way[1], way[0]),
     middle: [number, number] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2],
@@ -2575,21 +2574,27 @@ const wallLength = (
       [0, facing, 0]
     );
   }
+
+  return top;
 };
+
+// How far over a wall's top, under its merlons, a gate's tower stands at the least, and a round tower: as on the level.
+const OVER_WALL = { gate: 0.022, round: 0.035 } as const;
 
 /**
  * A square tower beside a gate at `at`, its sides along and across the wall (`facing`, the wall's), standing on the
- *  ground, a little over the wall's height (`tall`), under a slate roof, its eaves a hair past its walls, inside its
- *  gate's margin.
+ *  ground, a little over the wall's height (`tall`), and as high as `atLeast`, under a slate roof, its eaves a hair
+ *  past its walls, inside its gate's margin.
  */
 const gateTower = (
   layer: Layer,
   at: readonly [number, number],
   facing: number,
-  tall: number
+  tall: number,
+  atLeast = -Infinity
 ): void => {
   const [low, high] = groundUnder(layer, at, GATE_TOWER, GATE_TOWER, facing),
-    top = high + tall + 0.022;
+    top = Math.max(high + tall + OVER_WALL.gate, atLeast);
 
   layer.solid(
     box,
@@ -2608,8 +2613,8 @@ const gateTower = (
 };
 
 /**
- * A round tower at `at`, standing on the ground, `towerTall` over the highest of it, under a slate cone `roof` round and
- *  `roofTall` tall.
+ * A round tower at `at`, standing on the ground, `towerTall` over the highest of it and as high as `atLeast`, under a
+ *  slate cone `roof` round and `roofTall` tall.
  */
 const roundTower = (
   layer: Layer,
@@ -2619,13 +2624,14 @@ const roundTower = (
     towerTall,
     roof,
     roofTall,
-  }: Pick<WallLook, 'tower' | 'towerTall' | 'roof' | 'roofTall'>
+  }: Pick<WallLook, 'tower' | 'towerTall' | 'roof' | 'roofTall'>,
+  atLeast = -Infinity
 ): void => {
   const heights = ROUND.map(([du, dv]) =>
       layer.ground(u + du * tower, v + dv * tower)
     ),
     bottom = Math.min(...heights) - 0.004,
-    top = Math.max(...heights) + towerTall;
+    top = Math.max(Math.max(...heights) + towerTall, atLeast);
 
   layer.solid(
     cylinder,
@@ -2834,10 +2840,11 @@ const fortressCorners = (
  * A city's walls (`CityPlan#walled`) round its buildings, on the ring its sprawl keeps for them (`WALLS`): lengths of
  *  wall round it that step with the ground, meeting on the outside where they turn, with merlons along their outer
  *  edges; open in front, where its units stand (`units`), as far as the room its buildings keep for them, and a gate
- *  wherever one of its `streets` leaves, each flanked by two square towers, as a fortress's are; and round towers
- *  between the ways its streets can go, but by a gate, where its towers stand. Gates too near each other for a length
- *  of wall between them, with a tower each side, are one. None of it stands in the sea, where the ring reaches past the
- *  shore, nor a round tower by a river, which the walls cross, a gate for it under them.
+ *  wherever one of its `streets` leaves, each flanked by two square towers, as a fortress's are; and a round tower
+ *  between each two ways its streets can go, as the layout has them, but by a gate, where its towers stand. Gates too
+ *  near each other for a length of wall between them, with a tower each side, are one. Each tower stands over the
+ *  walls beside it, however the ground rises under them. None of it stands in the sea, where the ring reaches past the
+ *  shore, nor a tower by a river, which the walls cross, a gate for it under them.
  */
 const cityWalls = (
   layer: Layer,
@@ -2846,7 +2853,7 @@ const cityWalls = (
 ): void => {
   const [u, v] = layer.place.centre,
     { radius } = WALLS,
-    { thick, tall, tower, towers } = CITY_WALLS,
+    { thick, tall, tower } = CITY_WALLS,
     turn = Math.PI * 2,
     // The point `angle` round the ring.
     on = (angle: number): [number, number] => [
@@ -2855,6 +2862,26 @@ const cityWalls = (
     ],
     onLand = (at: readonly [number, number]): boolean =>
       layer.ground(at[0], at[1]) >= 0,
+    // Where a tower can stand: on land, and not by a river.
+    dry = (at: readonly [number, number]): boolean =>
+      onLand(at) && layer.waterAt(at[0], at[1]) === null,
+    // Each length of wall laid, as the angles round the ring it reaches from and to, and how high its top is.
+    laid: [number, number, number][] = [],
+    // How high a tower `reach` round, `angle` round the ring, stands at the least, `over` the top of the walls it's
+    //  among.
+    overWalls = (angle: number, reach: number, over: number): number =>
+      Math.max(
+        -Infinity,
+        ...laid
+          .filter(([a, b]) =>
+            [-turn, 0, turn].some(
+              (shift) =>
+                a < angle + shift + reach / radius &&
+                b > angle + shift - reach / radius
+            )
+          )
+          .map(([, , top]) => top + over)
+      ),
     // Its front, where its units stand: as far either way round as the ring's inside comes within the room its
     //  buildings keep for them (`UNIT_ROOM`), and a gap, so none of it does.
     inside = WALLS.radius - WALLS.thickness,
@@ -2936,54 +2963,75 @@ const cityWalls = (
         middle = a + step / 2;
 
       if (onLand(on(middle))) {
-        wallLength(
-          layer,
-          on(a),
-          on(a + step),
-          chord,
-          [Math.cos(middle), Math.sin(middle)],
-          CITY_WALLS,
-          past
-        );
+        laid.push([
+          a - past / radius,
+          a + step + past / radius,
+          wallLength(
+            layer,
+            on(a),
+            on(a + step),
+            chord,
+            [Math.cos(middle), Math.sin(middle)],
+            CITY_WALLS,
+            past
+          ),
+        ]);
       }
     }
 
-    // A gate's tower at each end, square to the ring there.
+    // A gate's tower at each end, square to the ring there, over the length it stands on.
     [from + GATE_TOWER / 2 / radius, to - GATE_TOWER / 2 / radius].forEach(
       (angle) => {
         const at = on(angle);
 
-        if (onLand(at)) {
+        if (dry(at)) {
           gateTower(
             layer,
             at,
             Math.atan2(-Math.cos(angle), -Math.sin(angle)),
-            tall
+            tall,
+            overWalls(angle, GATE_TOWER * Math.SQRT1_2, OVER_WALL.gate)
           );
         }
       }
     );
   });
 
-  // Round towers between the ways its streets can go, clear of the gates' towers.
-  const clear = (tower + GATE_TOWER + GAP) / radius;
+  // A round tower halfway between each two ways its streets can go, as the layout has them round it, clear of the
+  //  gates' towers, over the lengths it stands among.
+  const clear = (tower + GATE_TOWER + GAP) / radius,
+    ways = layer.place.around
+      .map((offset) => {
+        const [nu, nv] = layer.place.toward(offset),
+          angle = Math.atan2(nv - v, nu - u);
 
-  for (let k = 0; k < towers; k++) {
-    const angle = ((k + 0.5) / towers) * turn,
+        return ((angle % turn) + turn) % turn;
+      })
+      .sort((a, b) => a - b);
+
+  ways.forEach((way, index) => {
+    const next =
+        ways[(index + 1) % ways.length]! +
+        (index === ways.length - 1 ? turn : 0),
+      angle = (way + next) / 2,
       at = on(angle);
 
     if (
-      onLand(at) &&
-      layer.waterAt(at[0], at[1]) === null &&
+      dry(at) &&
       !open.some(([from, to]) =>
         [-turn, 0, turn].some(
           (shift) => angle + shift > from - clear && angle + shift < to + clear
         )
       )
     ) {
-      roundTower(layer, at, CITY_WALLS);
+      roundTower(
+        layer,
+        at,
+        CITY_WALLS,
+        overWalls(angle, tower, OVER_WALL.round)
+      );
     }
-  }
+  });
 };
 
 // Where an airbase's runway is: how far south of the square's middle, how wide, and how far it reaches either side, in

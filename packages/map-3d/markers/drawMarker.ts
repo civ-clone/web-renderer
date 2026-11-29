@@ -8,10 +8,10 @@
 //
 // Every marker shares its geometries and its materials. A unit's figures, stand and wall are one geometry for each look
 //  in each pair of colours: a mesh each, drawn as instances of one another (`instances.ts`, #1204), but for figures
-//  playing a clip. Names and flags' labels are sprites drawn on a canvas, the same size on the
-//  screen however far away. What stands over units and cities is drawn all together, in one draw call (`badges.ts`,
-//  #1424), but for the pointer. Labels no marker shows any more are let go once enough have been made (`sweep`), as
-//  cities grow and change hands.
+//  playing a clip. Names and flags' labels are sprites drawn on a canvas, the same size on the screen however far
+//  away. What stands over units and cities is drawn all together, in one draw call (`badges.ts`, #1424), but for the
+//  pointer. Labels no marker shows any more are let go once enough have been made (`sweep`), as cities grow and change
+//  hands.
 
 import {
   Box3,
