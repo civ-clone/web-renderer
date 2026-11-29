@@ -470,8 +470,8 @@ expect(
   );
 }
 
-// A unit's body is made for each pair of colours, its stand in the second. A city's walls are one, for every city: its
-//  buildings are laid with the land, roofed in no owner's colours (`overlay/sprawl.ts`).
+// A unit's body is made for each pair of colours, its stand in the second. A city's buildings and walls are laid with
+//  the land, roofed in no owner's colours (`overlay/sprawl.ts`).
 const pointsColoured = (geometry: BufferGeometry, css: string): number => {
     const attribute = geometry.getAttribute('color'),
       colour = new Color();
@@ -493,16 +493,15 @@ const pointsColoured = (geometry: BufferGeometry, css: string): number => {
   theirBody = kit.body(spearLook, others, false);
 
 expect(
-  'a unit’s body is made for each pair of colours, its stand in the second; a city’s walls are one, for every city',
+  'a unit’s body is made for each pair of colours, its stand in the second',
   [
     ourBody !== theirBody,
     pointsColoured(ourBody, colours[1]) >
       pointsColoured(kit.figure(spearLook, colours), colours[1]),
     pointsColoured(theirBody, others[1]) >
       pointsColoured(kit.figure(spearLook, others), others[1]),
-    kit.walls() === kit.walls(),
   ],
-  [true, true, true, true]
+  [true, true, true]
 );
 
 const fighter = drawn(unit('Fighter')),
@@ -644,12 +643,12 @@ expect(
   [true, true, true, true, true]
 );
 
-// A city: its buildings and walls one mesh, its name a label, and walls more of the mesh.
-const cityParts = (walled: boolean, unnamed?: true): Object3D[] => {
+// A city: its name a label, its buildings and walls laid with the land.
+const cityParts = (unnamed?: true): Object3D[] => {
   const found: Object3D[] = [];
 
   drawMarker(kit, {
-    city: { name: 'Roma', size: 7, colours, walled, disorder: false, unnamed },
+    city: { name: 'Roma', size: 7, colours, disorder: false, unnamed },
     unit: null,
   }).traverse((object) => {
     if (!(object instanceof Group)) {
@@ -661,21 +660,14 @@ const cityParts = (walled: boolean, unnamed?: true): Object3D[] => {
 };
 
 expect(
-  'a city’s marker is its walls, if it has them, one mesh, and its name: its buildings are laid with the land',
-  [
-    cityParts(false).map((object) => object.type),
-    cityParts(true).map((object) => object.type),
-    (cityParts(true)[0] as Mesh).geometry === kit.walls(),
-  ],
-  [['Sprite'], ['Mesh', 'Sprite'], true]
+  'a city’s marker is its name: its buildings and walls are laid with the land',
+  cityParts().map((object) => object.type),
+  ['Sprite']
 );
 expect(
-  'with its banner hung below it instead (the 3D map’s, from the page), no name over it',
-  [
-    cityParts(false, true).map((object) => object.type),
-    cityParts(true, true).map((object) => object.type),
-  ],
-  [[], ['Mesh']]
+  'with its banner hung below it instead (the 3D map’s, from the page), nothing',
+  cityParts(true).map((object) => object.type),
+  []
 );
 
 // A city's label is made for each size it reaches, so the kit lets go of those no marker uses, once it holds enough of
@@ -683,7 +675,7 @@ expect(
 const sweeping = new MarkerKit(),
   romeAt = (size: number): Group =>
     drawMarker(sweeping, {
-      city: { name: 'Roma', size, colours, walled: false, disorder: false },
+      city: { name: 'Roma', size, colours, disorder: false },
       unit: null,
     }),
   // A drawn city's buildings and its label's material and picture.
@@ -746,7 +738,6 @@ const garrisoned = drawMarker(kit, {
       name: 'Roma',
       size: 3,
       colours,
-      walled: false,
       disorder: false,
     },
     unit: unit('Spearman', { count: 2, active: true, health: 0.5 }),
@@ -1124,7 +1115,6 @@ sea.dispose();
         name: 'Roma',
         size: 3,
         colours,
-        walled: false,
         disorder: false,
       },
       unit: unit('Spearman'),
@@ -1265,7 +1255,7 @@ expect(
       (object.getObjectByName(FIGURES_PART) as Mesh | undefined)?.geometry,
     atSea = drawMarker(kit, { city: null, unit: unit('Trireme') }),
     inPort = drawMarker(kit, {
-      city: { name: 'Ostia', size: 2, colours, walled: false, disorder: false },
+      city: { name: 'Ostia', size: 2, colours, disorder: false },
       unit: unit('Trireme'),
     }),
     // In port with cities hidden (`t`): still in front of where the buildings stand.

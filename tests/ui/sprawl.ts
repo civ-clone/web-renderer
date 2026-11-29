@@ -44,14 +44,22 @@ import sprawl, {
   suburbStepsFor,
   tierFor,
 } from '@civ-clone/ui-map-3d/overlay/sprawl';
-import { ROOFS, roadHalf } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
-import { OverlayMesh } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
+import {
+  FORTRESS_COLOURS,
+  OverlayMesh,
+  ROOFS,
+  layOverlay,
+  roadHalf,
+  soup,
+} from '@civ-clone/ui-map-3d/overlay/overlayMesh';
+import overlayFor, {
+  OverlayNeighbour,
+} from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import {
   IN_FRONT_OF_CITY,
   MarkerKit,
   drawMarker,
 } from '@civ-clone/ui-map-3d/markers/drawMarker';
-import { wallsGeometry } from '@civ-clone/ui-map-3d/markers/figures';
 import disorderPieces, {
   DISORDER,
   DISORDER_ROOM,
@@ -140,46 +148,111 @@ const squareAt = (x: number, y: number): SprawlPlace => ({
     taken: [],
   }),
   positions = (lots: Lot[]) => lots.map(({ at }) => at.join(',')),
-  // How far out the inside of the walls is, as they're drawn: the nearest any of their faces comes to the middle, across
-  //  the ground.
-  wallsInside = (() => {
-    const geometry = wallsGeometry(),
-      at = geometry.getAttribute('position'),
-      corners =
-        geometry.index === null
-          ? Array.from({ length: at.count }, (_, index) => index)
-          : Array.from(geometry.index.array),
-      // How near the middle the edge from one point to another comes, across the ground.
-      edge = (a: number, b: number): number => {
-        const au = at.getX(a),
-          av = at.getZ(a),
-          du = at.getX(b) - au,
-          dv = at.getZ(b) - av,
+  // A walled city's walls and towers as they're laid, on flat land, with streets out every way and with none: their
+  //  stone and slate's triangles, each its three points across the ground, from its middle.
+  wallsLaid = [true, false].flatMap((streets) => {
+    const centre: Point = [5.5, 5.5],
+      ways: [number, number][] = [
+        [0, -1],
+        [1, -1],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+        [-1, 1],
+        [-1, 0],
+        [-1, -1],
+      ],
+      named = (...names: string[]) => names.map((_) => ({ _ })),
+      laid = soup(),
+      wanted = [FORTRESS_COLOURS.stone, FORTRESS_COLOURS.slate].map(
+        (css) => new Color(css)
+      ),
+      found: Point[][] = [];
+
+    layOverlay(
+      overlayFor(
+        {
+          improvements: named('Road'),
+          terrain: { _: 'Plains', features: [] },
+          goodyHut: null,
+          city: { id: 'City-W', name: 'W', growth: { size: 8 }, walled: true },
+        } as never,
+        streets
+          ? ways.map(
+              (offset): OverlayNeighbour => ({
+                offset,
+                tile: { improvements: named('Road'), city: null } as never,
+              })
+            )
+          : []
+      )!,
+      {
+        centre,
+        toward: ([dx, dy]) => [centre[0] + dx, centre[1] + dy],
+        radius: 0.5,
+        inner: 0.5,
+        heightAt: () => 0.1,
+        seed: 1,
+        latitude: 0.5,
+        outline: [
+          [5, 5],
+          [6, 5],
+          [6, 6],
+          [5, 6],
+        ],
+        owns: (u, v) => Math.floor(u) === 5 && Math.floor(v) === 5,
+        around: ways,
+        period: { u: 32, v: null },
+      },
+      laid
+    );
+
+    for (let at = 0; at < laid.positions.length; at += 9) {
+      if (
+        wanted.some(
+          ({ r, g, b }) =>
+            Math.abs(laid.colours[at]! - r) < 1e-4 &&
+            Math.abs(laid.colours[at + 1]! - g) < 1e-4 &&
+            Math.abs(laid.colours[at + 2]! - b) < 1e-4
+        )
+      ) {
+        found.push(
+          [at, at + 3, at + 6].map(
+            (point): Point => [
+              laid.positions[point]! - centre[0],
+              laid.positions[point + 2]! - centre[1],
+            ]
+          )
+        );
+      }
+    }
+
+    return found;
+  }),
+  // How far out the inside of the walls is, as they're laid: the nearest any of their faces comes to the middle, across
+  //  the ground, along each side of each, not only at their corners.
+  wallsInside = Math.min(
+    ...wallsLaid.flatMap((face) =>
+      face.map((a, index) => {
+        const b = face[(index + 1) % 3]!,
+          du = b[0] - a[0],
+          dv = b[1] - a[1],
           t =
             du === 0 && dv === 0
               ? 0
               : Math.max(
                   0,
-                  Math.min(1, -(au * du + av * dv) / (du * du + dv * dv))
+                  Math.min(1, -(a[0] * du + a[1] * dv) / (du * du + dv * dv))
                 );
 
-        return Math.hypot(au + du * t, av + dv * t);
-      };
-    let nearest = Infinity;
-
-    // Along each side of each of its faces, not only at their corners.
-    for (let face = 0; face < corners.length; face += 3) {
-      const [a, b, c] = corners.slice(face, face + 3) as [
-        number,
-        number,
-        number
-      ];
-
-      nearest = Math.min(nearest, edge(a, b), edge(b, c), edge(c, a));
-    }
-
-    return nearest;
-  })(),
+        return Math.hypot(a[0] + du * t, a[1] + dv * t);
+      })
+    )
+  ),
+  // And how far out their outside is: the furthest any point of them is.
+  wallsOutside = Math.max(
+    ...wallsLaid.flatMap((face) => face.map(([u, v]) => Math.hypot(u, v)))
+  ),
   // How far out from where it stands a unit's stand, and the ring at its feet awaiting orders, and its bank fortified,
   //  reach, as they're drawn: what's at its feet, low on the ground.
   unitsFeet = (() => {
@@ -393,15 +466,17 @@ const squareAt = (x: number, y: number): SprawlPlace => ({
 //  walls stand out beyond where the lots reach. A walking unit's figures reach no further across its way than the room
 //  kept either side of a way in with no road.
 expect(
-  'a unit’s stand, ring and bank are within the room kept for them, and the walls stand well out from the middle; a walking unit’s figures within the room kept beside a way in',
+  'a unit’s stand, ring and bank are within the room kept for them, and the walls, laid, stand well out from the middle, inside the square; a walking unit’s figures within the room kept beside a way in',
   [
     unitsFeet > 0.2,
     unitsFeet <= UNIT_ROOM,
+    wallsLaid.length > 0,
     wallsInside > 0.3,
+    wallsOutside < 0.5,
     unitsAcross > 0.1,
     unitsAcross <= WALKWAY,
   ],
-  [true, true, true, true, true]
+  [true, true, true, true, true, true, true]
 );
 
 // From the front: size by size, each one's lots are the next's first, for many cities and ways out.
@@ -906,11 +981,11 @@ expect(
   );
 }
 
-// As drawn, on every grid: a city of each size beside squares of every kind (a road, a railroad, fields, open ground,
-//  woods, mountains, the sea, a mine; on hex, with six neighbours, twice, the kinds turned two places round the second
-//  time), and another city two squares off sharing some of them. Each house's eaves, read from its roof as it's drawn:
+// As drawn, on every grid: a walled city of each size beside squares of every kind (a road, a railroad, fields, open
+//  ground, woods, mountains, the sea, a mine; on hex, with six neighbours, twice, the kinds turned two places round the
+//  second time), and another two squares off sharing some of them. Each house's eaves, read from its roof as drawn:
 //  - on its own square, a city's or a neighbour of one, and not the mountains, the sea or the mine;
-//  - outside the walls as they're drawn, but on the city's own square;
+//  - outside the walls as they're laid, but on the city's own square, and clear of the walls and towers drawn;
 //  - clear of a unit's feet in front of each city, and at the middle of each square a neighbour's;
 //  - clear of every road, railroad and field drawn, of every other house, and of the way a unit walks from its square
 //    into a city: along the road, or where there's none, as wide as its figures;
@@ -919,21 +994,9 @@ expect(
 {
   const builtOn = new Set<string>();
 
-  const wallsOutside = (() => {
-      const at = wallsGeometry().getAttribute('position');
-      let furthest = 0;
-
-      for (let index = 0; index < at.count; index++) {
-        furthest = Math.max(
-          furthest,
-          Math.hypot(at.getX(index), at.getZ(index))
-        );
-      }
-
-      return furthest;
-    })(),
-    colours = (css: readonly string[]) => css.map((one) => new Color(one)),
+  const colours = (css: readonly string[]) => css.map((one) => new Color(one)),
     roofColours = colours(ROOFS),
+    wallColours = colours([FORTRESS_COLOURS.stone, FORTRESS_COLOURS.slate]),
     // A road, a railroad's ballast and rails and sleepers, and fields' crops and ditches, as they're drawn.
     groundColours = colours([
       '#8c7a58',
@@ -977,10 +1040,11 @@ expect(
       return [...lower.slice(0, -1), ...upper.slice(0, -1)];
     },
     // Each house's eaves, as drawn: the base of each roof, a run of triangles in a roof's colour. And the triangles of
-    //  the roads, railroads and fields drawn.
+    //  the roads, railroads and fields drawn, and of the cities' walls and towers, across the ground.
     drawnIn = (mesh: OverlayMesh) => {
       const eaves: Point[][] = [],
-        ground: Point[][] = [];
+        ground: Point[][] = [],
+        walls: Point[][] = [];
       let roof: number[] = [];
       const done = () => {
         if (roof.length > 0) {
@@ -1012,8 +1076,8 @@ expect(
 
         done();
 
-        if (isOf(mesh, at, groundColours)) {
-          ground.push(
+        if (isOf(mesh, at, groundColours) || isOf(mesh, at, wallColours)) {
+          (isOf(mesh, at, wallColours) ? walls : ground).push(
             [at, at + 3, at + 6].map(
               (point) =>
                 [
@@ -1027,7 +1091,7 @@ expect(
 
       done();
 
-      return { eaves, ground };
+      return { eaves, ground, walls };
     };
 
   (
@@ -1065,6 +1129,7 @@ expect(
         id: name,
         name,
         growth: { size },
+        walled: true,
       }),
       // The kind of each of the first city's neighbours, by its place round it, turned `turn` places.
       kinds = [
@@ -1173,6 +1238,7 @@ expect(
           ),
           eaves = drawn.flatMap(({ eaves }) => eaves),
           ground = drawn.flatMap(({ ground }) => ground),
+          walls = drawn.flatMap(({ walls }) => walls),
           cities = [home, otherAt].map(([x, y]) => layout.centre(x, y)),
           // `wide` either side of the segment `a`–`b`.
           thin = ([a, b]: [Point, Point], wide: number): Point[] => {
@@ -1261,6 +1327,8 @@ expect(
                 'at the feet of the unit on its square',
               ground.some((triangle) => overlap(corners, triangle)) &&
                 'on a road, railroad or field',
+              walls.some((triangle) => overlap(corners, triangle)) &&
+                'in the walls',
               eaves
                 .slice(0, index)
                 .some((others) => overlap(corners, others)) && 'on another',

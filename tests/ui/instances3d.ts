@@ -131,7 +131,7 @@ const meshesIn = (root: Object3D): Mesh[] => {
 };
 
 // Every look a marker draws: on foot, mounted, a ship, an aircraft, fortified, awaiting orders with its ring, a
-//  model's, in a walled city.
+//  model's, in a city.
 const markers = [
     drawMarker(kit, { city: null, unit: unit('Spearman') }),
     drawMarker(kit, { city: null, unit: unit('Knights') }),
@@ -150,7 +150,7 @@ const markers = [
       unit: unit('Musketman', { model: 'musketman' }),
     }),
     drawMarker(kit, {
-      city: { name: 'Roma', size: 3, colours, walled: true, disorder: false },
+      city: { name: 'Roma', size: 3, colours, disorder: false },
       unit: unit('Musketman', { model: 'musketman', active: true }),
     }),
     drawMarker(
@@ -162,7 +162,7 @@ const markers = [
   everyMesh = markers.flatMap(meshesIn);
 
 expect(
-  'every mesh a marker draws, built-in or a model’s, its stand, wall and ring, a city’s walls and an aircraft drawn to fly, is on the instances’ layer alone, in one solid material: none’s left drawn by nothing',
+  'every mesh a marker draws, built-in or a model’s, its stand, wall and ring, and an aircraft drawn to fly, is on the instances’ layer alone, in one solid material: none’s left drawn by nothing',
   [
     everyMesh.length > 15,
     everyMesh.every(

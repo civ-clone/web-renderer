@@ -123,7 +123,7 @@ const spritesIn = (root: Object3D): Sprite[] => {
 // A city with a hurt, veteran stack of two in it, awaiting orders: its name, and the unit's bar (back and front), flag,
 //  label and pointer.
 const garrison = drawMarker(kit, {
-    city: { name: 'Roma', size: 3, colours, walled: true, disorder: false },
+    city: { name: 'Roma', size: 3, colours, disorder: false },
     unit: unit({ count: 2, veteran: true, health: 0.2, active: true }),
   }),
   all = spritesIn(garrison),

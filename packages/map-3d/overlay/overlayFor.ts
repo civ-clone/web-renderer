@@ -138,7 +138,7 @@ export const overlayFor = (
       //  comes in, as it lays its half (a road where the city's square has one too, or a railroad, which joins a city),
       //  and towards the sea. In civil disorder, fires on its roofs (`disorder.ts`); celebrating, flags on them
       //  (`celebration.ts`), as the city's shown. Built in its owner's age (`eras.ts`, D9), a rival's as its stand-in
-      //  carries it.
+      //  carries it, and walled where it has walls, a rival's as its stand-in says (#1170).
       city: planFor(
         townSeedOf(tile, city),
         city.growth?.size ?? 1,
@@ -162,7 +162,8 @@ export const overlayFor = (
         city.celebrateLeader === true && city.civilDisorderDeclared !== true
           ? flagsFor(city.growth?.size ?? 1)
           : 0,
-        city.player?.era ?? null
+        city.player?.era ?? null,
+        city.walled === true
       ),
       suburbs: [],
       beside: [],

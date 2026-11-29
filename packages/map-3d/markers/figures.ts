@@ -28,7 +28,6 @@ import {
   UnitGear,
   UnitLook,
 } from '@civ-clone/ui-models-builtin/units';
-import { WALLS } from '../overlay/sprawl';
 
 /** A unit's two colours, its owner's first and second. */
 export type FigureColours = readonly [string, string];
@@ -1232,18 +1231,3 @@ export const unitBodyGeometry = (
 
   return mergeParts(parts);
 };
-
-// A city's walls, round its sprawl's buildings.
-const wallShape = new TorusGeometry(WALLS.radius, WALLS.thickness, 6, 24);
-
-/** A city's walls, a ring round its buildings (`sprawl.ts`'s `WALLS`), as one geometry. */
-export const wallsGeometry = (): BufferGeometry =>
-  mergeParts([
-    {
-      shape: wallShape,
-      colour: '#8d8577',
-      at: [0, 0.02, 0],
-      size: [1, 1, 2.5],
-      turn: [Math.PI / 2, 0, 0],
-    },
-  ]);
