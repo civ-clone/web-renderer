@@ -4805,22 +4805,25 @@ expect(
     repatched([1, 1, [walker]], [2, 1, [rival]]);
     battlesLit.length = 0;
     fought(walker, [1, 1], rival, [2, 1], 'defender');
-    runFrames(55);
+    // 0.64 s in, 0.09 s into its fall, and the page then busy for 0.1 s more: still going at the next frame.
+    runFrames(40);
 
     const goingAt = battlesLit.at(-1)?.[2] ?? 0,
       relitFrom = battlesLit.length;
 
     fought(walker, [1, 1], rival, [2, 1], 'defender');
-    now += 300;
+    now += 100;
     runFrames();
 
     const relit = battlesLit
         .slice(relitFrom)
         .filter(([, mesh]) => mesh !== null)
         .map(([, , strength]) => strength),
+      // Dimmer at the next frame than it was, as it went on going while the page was busy, but not dark: it comes up
+      //  from there, not from dark nor at once.
       risingAgain = [
-        goingAt > 0 && goingAt < BATTLE_LIGHT.peak / 2,
-        relit[0] !== undefined && relit[0] - goingAt < 0.25,
+        goingAt > 0 && goingAt < BATTLE_LIGHT.peak,
+        relit[0] !== undefined && relit[0] > 0 && relit[0] < goingAt,
         Math.max(...relit) === BATTLE_LIGHT.peak,
       ];
 
@@ -4989,13 +4992,23 @@ expect(
     runFrames();
 
     const brightestEach = seriesFrom.map((from, index) =>
-      Math.max(
-        ...battlesLit
-          .slice(from, seriesFrom[index + 1])
-          .filter(([key, band]) => key === '2,1' && band !== null)
-          .map(([, , strength]) => strength)
-      )
-    );
+        Math.max(
+          ...battlesLit
+            .slice(from, seriesFrom[index + 1])
+            .filter(([key, band]) => key === '2,1' && band !== null)
+            .map(([, , strength]) => strength)
+        )
+      ),
+      // How dim it gets from its first time at its brightest till the last battle's light comes up: never dark between
+      //  battles, as one lit again while it's going comes up from where it is.
+      series = battlesLit
+        .filter(([key, band]) => key === '2,1' && band !== null)
+        .map(([, , strength]) => strength),
+      firstPeak = series.indexOf(BATTLE_LIGHT.peak),
+      lastFrom = battlesLit
+        .slice(0, seriesFrom[2])
+        .filter(([key, band]) => key === '2,1' && band !== null).length,
+      dimmestBetween = Math.min(...series.slice(firstPeak, lastFrom + 1));
 
     // Reshaped by its own patch, to hills, mid-light.
     battlesLit.length = 0;
@@ -5159,6 +5172,15 @@ expect(
 
     const afterLight = bandsSet();
 
+    // Zoomed in a little, the same square still under the pointer: still off.
+    pointed.setOrbit({
+      ...pointed.orbit(),
+      distance: pointed.orbit().distance * 0.95,
+    });
+    runFrames();
+
+    const zoomed = bandsSet();
+
     foughtUnder();
     runFrames();
 
@@ -5195,21 +5217,23 @@ expect(
       'with less motion: battles 0.7 s apart each bring it up to its brightest again; its land reshaped by its own patch, or its neighbour’s, its band laid again on it; lit again before its first frame, lit from the later battle; under the pointer, the pointer’s band taken away while it’s lit, not back between it and the next battle’s, and back once the pointer moves',
       [
         brightestEach,
+        dimmestBetween > BATTLE_LIGHT.peak / 2,
         reshapedLitOn,
         neighbourLitOn,
         waitedLit,
         pointedAt,
         [whileLit, litUnderPointer],
-        [afterLight, betweenLights, moved, away, back],
+        [afterLight, zoomed, betweenLights, moved, away, back],
       ],
       [
         [BATTLE_LIGHT.peak, BATTLE_LIGHT.peak, BATTLE_LIGHT.peak],
+        true,
         [true, true, true],
         true,
         ['2,1'],
         [true],
         [[null], true],
-        [[], [], [true], [false], [true]],
+        [[], [], [], [true], [false], [true]],
       ]
     );
   }

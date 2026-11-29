@@ -700,7 +700,9 @@ blended across squares.
     laid again only where it's another square or the land under it has changed. Where the square under the mouse was
     never seen, it's picked again when squares change, as it may be seen now. A unit walking under a still mouse
     doesn't move it. None over a square never seen, while a menu's open over the map, or once the
-    mouse has left the map or pressed. A key doesn't end it, as it does a tooltip.
+    mouse has left the map or pressed. A key doesn't end it, as it does a tooltip. None on a square lit for a battle
+    with less motion asked for, nor after on it till the pointer moves or the map moves another square under it
+    (§8.2, "Lit with less motion").
   - **Cost:** a frame where the mouse moves onto another square; none as it moves within one. On a late Civ1 save,
     a move took 0.8 ms at the median and 1.6 ms at the 90th percentile, picking the square for the tooltip and the
     light. A frame where the camera's moved picks it once more; one where it hasn't, not at all.
@@ -1903,20 +1905,21 @@ mapEvent:
     brightness all that changes: nothing moves and it doesn't blink. It's the one thing timed with less motion asked
     for, as everything else is at once, but for a blink the player chose for the active unit. Another battle there while
     it's lit keeps it lit, at its brightest for as long after it as a light of its own would be, so a series of battles
-    doesn't dim it away (#1458): coming up or held, it's held on, 0.55 s from then; going, it comes up again from as
-    bright as it is, smoothly over 0.15 s from the next frame drawn, as a first light does, so however long the page is
-    busy first, and is held. That's one brightening for each battle at most, and on each square under two a second,
-    below the three a second at which WCAG 2.3.1 counts flashing as a risk; battles under 0.55 s apart hold it steady.
-    Not for a square the player hasn't seen, nor for any battle not fought for another reason (no frames, moving at
-    once, other players' moves not shown, both squares off the screen, a defender the page doesn't have there), nor for
-    one whose square attacked is off the screen. The land under a band changed, by its square's patch or a neighbour's,
-    or the world's tiles replaced (as a square newly seen or an observer's change of view does), lays it again on the
-    land as it is then, lit on as it was, but for one on a square no longer seen, which goes. The pointer's band isn't
-    drawn over a square lit for a battle, which marks it already, so the two never swap which is on top; it's back once
-    the light's gone and the pointer moves, or the map moves another square under it, so it doesn't come on for a moment
-    between one battle's light and the next's. One whose first frame comes over two seconds after its battle, as with
-    the page hidden, isn't lit at all, as a battle that far behind is over at once. It never holds the game: how it went
-    is shown at once, as before, and the next unit's chosen as it would be.
+    doesn't dim it away (#1458): coming up or held, it's held on, 0.55 s from the next frame drawn; going, it comes up
+    again from as bright as it is, smoothly over 0.15 s from the next frame drawn, as a first light does, so it still
+    comes up smoothly however long the page is busy first, and is then held; but not where that frame comes over two
+    seconds after the battle, as a first light isn't. That's one brightening for each battle at most, and on each square
+    under two a second, below the three a second at which WCAG 2.3.1 counts flashing as a risk; battles under 0.55 s
+    apart hold it steady. Not for a square the player hasn't seen, nor for any battle not fought for another reason (no
+    frames, moving at once, other players' moves not shown, both squares off the screen, a defender the page doesn't
+    have there), nor for one whose square attacked is off the screen. The land under a band changed, by its square's
+    patch or a neighbour's, or the world's tiles replaced (as a square newly seen or an observer's change of view does),
+    lays it again on the land as it is then, lit on as it was, but for one on a square no longer seen, which goes. The
+    pointer's band isn't drawn over a square lit for a battle, which marks it already, so the two never swap which is on
+    top; it's back once the light's gone and the pointer moves, or the map moves another square under it, so it doesn't
+    come on for a moment between one battle's light and the next's. One whose first frame comes over two seconds after
+    its battle, as with the page hidden, isn't lit at all, as a battle that far behind is over at once. It never holds
+    the game: how it went is shown at once, as before, and the next unit's chosen as it would be.
   - **Fading:** a marker fading has materials of its own, made from the kit's, so no other unit in its colours fades
     with it; under half solid, it casts no shadow.
 - **Arriving or leaving with no move** (2.4, second part: `packages/map-3d/fades.ts`, `MapView3D`), by the clock:

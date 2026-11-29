@@ -378,6 +378,9 @@ const SKY = 0x9fb3c4,
   SUN = 0xfff0d8,
   // The square under the pointer's light: a warm white.
   HIGHLIGHT_LIGHT = new Color(0xfff3d6),
+  // How far the bands are pulled in front of what they lie on (`polygonOffset`), the same for a battle's band where
+  //  it's hidden as where it isn't, so the two are drawn exactly where the other isn't.
+  HIGHLIGHT_OFFSET = { factor: -4, units: -8 } as const,
   // A battle's square's light, with motion reduced, in two tones (`litColours`): a dark red at its edge, standing out
   //  by how dark it is from light land (desert, plains, tundra, grassland, arctic), and a light orange within,
   //  standing out by how light it is from dark land (forest, jungle, the sea), once tone-mapped; both apart from the
@@ -876,11 +879,11 @@ export const createStage: StageFactory = (
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
-      polygonOffsetFactor: -4,
-      polygonOffsetUnits: -8,
+      polygonOffsetFactor: HIGHLIGHT_OFFSET.factor,
+      polygonOffsetUnits: HIGHLIGHT_OFFSET.units,
     }),
     // A battle's band where it's hidden (`BATTLE_LIGHT_THROUGH`): drawn only where something's nearer than it is. Its
-    //  offset is the band's own (`highlightMaterial`'s), so the two are drawn exactly where the other isn't.
+    //  offset is the band's own (`HIGHLIGHT_OFFSET`), so the two are drawn exactly where the other isn't.
     battleThroughMaterial = new MeshBasicMaterial({
       color: 0xffffff,
       vertexColors: true,
@@ -889,8 +892,8 @@ export const createStage: StageFactory = (
       depthWrite: false,
       depthFunc: GreaterDepth,
       polygonOffset: true,
-      polygonOffsetFactor: -4,
-      polygonOffsetUnits: -8,
+      polygonOffsetFactor: HIGHLIGHT_OFFSET.factor,
+      polygonOffsetUnits: HIGHLIGHT_OFFSET.units,
     }),
     yields = new YieldIcons(yieldIcon ?? ((): null => null)),
     water = new Water(ground, new Color(SKY)),
@@ -2150,7 +2153,7 @@ export const createStage: StageFactory = (
         at: [0, 0, 0],
         make: () => {
           const band = new Mesh(geometry, highlightMaterial),
-            // And fainter where what stands on its square hides it.
+            // And fainter where anything nearer hides it.
             through = new Mesh(geometry, battleThroughMaterial);
 
           band.renderOrder = HIGHLIGHT_ORDER;
