@@ -1,17 +1,17 @@
 // The 3D map's markers (docs/3d-renderer-plan.md 1.3, 2.1), in three.js:
-//  - a city as a wall round it if it's walled, and its name and size over it, unless the interface's banner hangs below
-//    it instead (`banners.ts`): its buildings are laid with the land, as its sprawl (`overlay/sprawl.ts`, plan 4.1);
+//  - a city as its name and size over it, unless the interface's banner hangs below it instead (`banners.ts`): its
+//    buildings, and its walls, are laid with the land, as its sprawl (`overlay/sprawl.ts`, plan 4.1, 4.2);
 //  - a unit as its type looks in the built-in set (`figures.ts`, spec §6): soldiers in their era's kit, riders, ships,
 //    aircraft, on a stand in its owner's second colour (ships ride the water without one), behind a low wall when
 //    fortified, with its owner's flag over it (spec §6.3): the stack's size, the letter for what it's busy with, a
 //    veteran's star, and its hit points when hurt; a ring under the active one and a pointer over it.
 //
 // Every marker shares its geometries and its materials. A unit's figures, stand and wall are one geometry for each look
-//  in each pair of colours, and every city's walls one: a mesh each, drawn as instances of one another (`instances.ts`,
-//  #1204), but for figures playing a clip. Names and flags' labels are sprites drawn on a canvas, the same size on the
-//  screen however far away. What stands over units and cities is drawn all together, in one draw call (`badges.ts`,
-//  #1424), but for the pointer. Labels no marker shows any more are let go once enough have been made (`sweep`), as
-//  cities grow and change hands.
+//  in each pair of colours: a mesh each, drawn as instances of one another (`instances.ts`, #1204), but for figures
+//  playing a clip. Names and flags' labels are sprites drawn on a canvas, the same size on the screen however far
+//  away. What stands over units and cities is drawn all together, in one draw call (`badges.ts`, #1424), but for the
+//  pointer. Labels no marker shows any more are let go once enough have been made (`sweep`), as cities grow and change
+//  hands.
 
 import {
   Box3,
@@ -37,7 +37,6 @@ import {
   BodyPart,
   FigureColours,
   formation,
-  wallsGeometry,
   figureGeometry,
   unitBodyGeometry,
 } from './figures';
@@ -126,7 +125,6 @@ export class MarkerKit {
   #rigs = new Map<string, LoadedRig>();
   // Those bounded as far as their clips take them (`boundClips`): once each.
   #bounded = new WeakSet<LoadedRig>();
-  #walls: BufferGeometry | null = null;
   #flats = new Map<string, SpriteMaterial>();
   // The pointer over the unit awaiting orders, in each colour it's drawn in.
   #pointers = new Map<string, SpriteMaterial>();
@@ -434,16 +432,6 @@ export class MarkerKit {
     return geometry;
   }
 
-  /**
-   * A city's walls: one geometry for every walled city, made once. Its buildings are laid with the land
-   *  (`overlay/sprawl.ts`).
-   */
-  walls(): BufferGeometry {
-    this.#walls ??= wallsGeometry();
-
-    return this.#walls;
-  }
-
   /** A unit's figures as `look` says, in `colours`, made once for each. */
   figure(look: UnitLook, colours: FigureColours): BufferGeometry {
     const key = JSON.stringify([look, colours]);
@@ -594,8 +582,6 @@ export class MarkerKit {
     Object.values(this.geometries).forEach((geometry) => geometry.dispose());
     this.#figures.forEach((geometry) => geometry.dispose());
     this.#bodies.forEach((geometry) => geometry.dispose());
-    this.#walls?.dispose();
-    this.#walls = null;
     this.#bodies.clear();
     [...this.#models].forEach(([id, model]) => this.#letGoOfModel(id, model));
     this.figureMaterial.dispose();
@@ -695,11 +681,7 @@ const CITY_NAME_AT: [number, number, number] = [0, 0.36, 0];
 const drawCity = (kit: MarkerKit, city: CityMarker): Group => {
   const group = new Group();
 
-  // Its walls, if it has them; its buildings are laid with the land, as its sprawl (`overlay/sprawl.ts`).
-  if (city.walled) {
-    group.add(instanced(new Mesh(kit.walls(), kit.figureMaterial)));
-  }
-
+  // Its buildings and walls are laid with the land, as its sprawl (`overlay/sprawl.ts`).
   // About as tall on the screen as the 2D map's city names, whatever the distance: unless its banner says it instead.
   if (city.unnamed !== true) {
     group.add(

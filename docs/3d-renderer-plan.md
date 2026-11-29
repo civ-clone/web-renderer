@@ -631,7 +631,7 @@ model, as it does a unit's. What's left is drawing them (4.2, 5.1, 5.2).
 **First part, the city's own square: done** (spec §7.2, "As built"). A city is laid with the land round a paved plaza,
 with streets out to the roads that come in and to its quay, and houses lining them on lots that fill in as it grows,
 seeded from the city, so it keeps its buildings as it grows. They stand inside its walls, clear of a unit in front.
-Its marker keeps its walls and name.
+Its marker keeps its name (and kept its walls, a ring, till 4.2's second part laid them with the land).
 
 **Second part, neighbouring squares: done** (spec §7.2, "As built"). From size 4, a city's houses spill onto the squares
 round it, further each size up to 15, lining the roads into town and thinning outward. Each square lays them itself,
@@ -654,8 +654,13 @@ Still to do: worked squares further out, side streets, and modernising a few lot
 rival's too, on the same lots in every era: huts, whitewash and terracotta, timber gables, ochre stucco, brick
 terraces, concrete blocks. Its suburbs on its neighbours' squares go with it. With no age, they're as they were.
 
+**Second part, walls with gates: done** (spec §7.3, "As built"). A walled city's walls stand round its buildings,
+your own and rivals' alike, laid with the land: stone lengths that step with the ground under merlons, round towers
+between the ways out, a gate flanked by square towers wherever a street leaves, and open in front, where its units
+stand. They replace the ring its marker had.
+
 Still to do: modernising a few lots a turn (it needs the turn an age began), landmarks for your own buildings, the
-palace, walls with gates, docks, and civilizations' styles.
+palace, docks, and civilizations' styles.
 
 ### 4.3 Banners and states
 

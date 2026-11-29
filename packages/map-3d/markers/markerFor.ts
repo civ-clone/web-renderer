@@ -13,7 +13,6 @@ export type CityMarker = {
   name: string;
   size: number;
   colours: MarkerColours;
-  walled: boolean;
   // In civil disorder, as the engine has declared it.
   disorder: boolean;
   // Its banner hung below its square in its place (`MapView3DDeps['cityBanners']`): no name over it.
@@ -131,7 +130,6 @@ export const markerFor = (
             name: words.cityName?.(tile.city) ?? tile.city.name,
             size: tile.city.growth?.size ?? 1,
             colours: coloursOf(tile.city.player),
-            walled: tile.city.walled === true,
             disorder: tile.city.civilDisorderDeclared === true,
           }
         : null,

@@ -1088,14 +1088,13 @@ expect(
   };
 
   expect(
-    'a square with a city and a stack is marked: the city, its size, walls and colours, and its best defender with the stack’s size, its kinds, what its flag shows (fortified, a veteran, hurt, and the page’s letter for what it’s busy with)',
+    'a square with a city and a stack is marked: the city, its size and colours, and its best defender with the stack’s size, its kinds, what its flag shows (fortified, a veteran, hurt, and the page’s letter for what it’s busy with)',
     [markers.get(townKey)?.city, markers.get(townKey)?.unit],
     [
       {
         name: romaName,
         size: 3,
         colours: ['#aa0000', '#ffffff'],
-        walled: true,
         disorder: false,
       },
       {

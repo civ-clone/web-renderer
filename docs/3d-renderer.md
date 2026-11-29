@@ -1179,9 +1179,10 @@ Each is looked up by its type name in the model set.
   - On a late game (a Civ2 save at turn 271, on a 52 × 130 map), it draws in one call what took 302 a frame for each
     copy of the world drawn. At the closest zoom a frame drops from 463 calls to 162, and at the default from 1,491
     to 888.
-- **Drawn as instances** (#1204, `markers/instances.ts`): a unit's figures, stand, wall and the ring at its feet, and a
-  city's walls, are drawn as instances. All those of the same shape in the same material are one draw call, as the
-  camera sees them and again for the sun's shadows.
+- **Drawn as instances** (#1204, `markers/instances.ts`): a unit's figures, stand, wall and the ring at its feet are
+  drawn as instances (a city's walls were too, a ring round its buildings, till they were laid with the land, §7.3). All
+  those of the same shape in the same material are one draw call, as the camera sees them and again for the sun's
+  shadows.
   - Each is still a mesh in its marker, but on a layer the camera doesn't draw (`MARKER_LAYER`). As each frame's drawn,
     the stage gathers those shown, with the badges, in one walk.
   - It keeps those the camera sees, or that cast a shadow the sun's shadow map covers, and fills a batch for each
@@ -1195,16 +1196,16 @@ Each is looked up by its type name in the model set.
   - On that late game, at the default view a frame drops from 235 calls to 137, and looking low (30°) at the same
     distance from 441 to 291. Each mesh kept is drawn in both passes now, so triangles rise a little: 1.36M to 1.38M,
     and 2.59M to 2.63M.
-- **Hidden units:** `t` hides units and cities, as it does on the 2D map, so the land shows as it is. A city's walls and
-  name go, and its town: its buildings, on its square and round it, are laid with the land (§7.2), so every square with
-  a city on it or beside it is laid again as though none stood there, its woods and fields whole (but for one spot,
-  below), and its roads as they run (`Land#showTowns`). Shown again, by `t` or for a unit to give orders to, they're
-  laid again with the town. Each chunk keeps what's laid on it both ways, so after the first time, `t` takes them again
-  rather than laying them: while nothing laid on them has changed, and the land hasn't changed near enough to move the
-  heights they're laid on. A unit in a city still stands where it would in front of its buildings, so what grows on its
-  square keeps clear of that spot too, as of the middle (`front`), and a ship there is still in port. On the square
-  grid, where the spot is 0.24 from the square's edge, the trees of the square beside it can reach within about 0.13 of
-  it, clear of the unit's stand. (Chosen on 2026-11-20: `t` shows the terrain.)
+- **Hidden units:** `t` hides units and cities, as it does on the 2D map, so the land shows as it is. A city's name
+  goes, and its town: its buildings and walls, on its square and round it, are laid with the land (§7.2), so every
+  square with a city on it or beside it is laid again as though none stood there, its woods and fields whole (but for
+  one spot, below), and its roads as they run (`Land#showTowns`). Shown again, by `t` or for a unit to give orders to,
+  they're laid again with the town. Each chunk keeps what's laid on it both ways, so after the first time, `t` takes
+  them again rather than laying them: while nothing laid on them has changed, and the land hasn't changed near enough to
+  move the heights they're laid on. A unit in a city still stands where it would in front of its buildings, so what
+  grows on its square keeps clear of that spot too, as of the middle (`front`), and a ship there is still in port. On
+  the square grid, where the spot is 0.24 from the square's edge, the trees of the square beside it can reach within
+  about 0.13 of it, clear of the unit's stand. (Chosen on 2026-11-20: `t` shows the terrain.)
 
 ### 6.4 Animation
 
@@ -1271,7 +1272,8 @@ All of these are driven by map events (§8):
     once.
 - **As built (4.1, first part: the city's own square;** `overlay/sprawl.ts`, laid with the land by `overlayMesh.ts`):
   - A city's lot is laid with the land, as its overlay (`overlayFor`'s `city`): it follows the land and casts shadows,
-    and nothing else is laid there. Its marker keeps its walls, a ring round the buildings, and its name and size.
+    and nothing else is laid there. Its marker keeps its name and size. Its walls, a ring round the buildings on the
+    marker at first, are laid with it since 4.2's second part (§7.3).
   - A paved plaza at its middle, and streets from it to the edge it shares with each neighbour whose road or railroad
     comes in (where the neighbour's half arrives), and one down to its quay, to the neighbour of sea most nearly the way
     they all lie on the ground.
@@ -1370,6 +1372,40 @@ Landmark buildings replace ordinary lots near the middle:
 - **Rivals' cities:** only the landmarks the rules make public (D9): their walls, for now.
 - **The palace:** a capital's palace takes the middle.
 - **City Walls:** walls in a ring around the city's square, with gates where the roads leave.
+  - **As built (4.2, second part;** `cityWalls` in `overlayMesh.ts`): a city whose `walled` is set (#1170), your own or
+    a rival's stand-in, has it in its plan (`CityPlan#walled`). So a city that builds its walls, or loses them, is laid
+    again. They're laid with its buildings, so `t` hides them with its town, and a city attacked keeps them till the
+    blow.
+  - They stand on the ring its sprawl has always kept for them (`WALLS`: 0.42 from the middle, 0.025 either way), its
+    buildings inside and the houses it spreads onto its neighbours outside, so its lots are as they were.
+  - Stone lengths of wall, laid as a fortress's are (§5.4, with the same pieces), a little thinner (`CITY_WALLS`): each
+    no longer than 0.08, stepping with the ground from the lowest of it to 0.05 over the highest, with merlons along
+    its outer edge, the lengths meeting on the outside where they turn. Over a river, a gate for it under the wall.
+  - Open in front, where its units stand, as far round as the ring's inside comes within the room its buildings keep
+    for them (`UNIT_ROOM`), about 39° either side of south. Units stand 0.26 in front of the middle, and their stand,
+    0.2 round, reaches past the ring there (the old ring ran through it).
+  - A gate wherever a street leaves, to a road, a railroad or its quay, as wide as the street with room for a tower
+    each side. Each opening, the front's too, has a square tower under a slate roof either side. Openings too near
+    each other for a length of wall and two towers between them are one, so a city's streets south-east and
+    south-west open into its front.
+  - Round towers under slate cones, one halfway between each two ways its streets can go, as its grid has them round
+    it (eight on squares and diamonds, six on hexes: every world wraps both ways, so every square has them all), but
+    by an opening, where its gates' towers stand: six on squares and five on hexes. They're narrower than a fortress's
+    (0.022 round), so they and their roofs stay inside the ring.
+  - Every tower stands over the walls beside it, however steeply the ground rises under them: a length's top is 0.05
+    over the highest ground along it, which on a slope can be higher than a tower's own ground, so a tower among
+    lengths that stand higher than it would rises with them (a round one 0.035 over their tops, a gate's 0.022).
+  - Where the ring reaches past the shore, no length stands with an end or its middle in the sea, nor a tower with its
+    middle there, so its stone reaches no more than 0.03 past it (a tower's roof); and no tower, round or a gate's,
+    stands by a river.
+  - The same stone in every era.
+  - On the Sioux save at turn 292, with every city walled, the triangles drawn at the default view rise 3.3% (1.119M to
+    1.156M), and looking low (30°) 3.0% (1.424M to 1.467M). The draw calls are as they were, as the walls are part of
+    each chunk's overlay. The ring they replace was 288 triangles a city, drawn as instances in both passes.
+  - A unit walking into a city from a square with no road, where its walls aren't open, walks through them, as one
+    walking along a road does the houses beside it (#1282). One walking in along a street passes between its gate's
+    towers, but its stand, 0.4 across, reaches through them, as the gate's only the street's width and a little
+    (0.092 between them).
 - **A Harbour:** docks.
 
 ### 7.4 States

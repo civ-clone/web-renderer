@@ -51,7 +51,8 @@ export type CityLayout = {
  *  quay's street goes down to, by their offsets. In civil disorder, how many columns of smoke rise from fires on its
  *  roofs (`disorder.ts`); celebrating, how many flags fly from its roofs (`celebration.ts`): each none, or missing,
  *  when it isn't. The era its buildings are built in (`eras.ts`), its owner's age (D9): missing with none, so it's
- *  laid as it always has been. Its lots are the same in every era.
+ *  laid as it always has been. Its lots are the same in every era. Whether it has walls (`walled`, a rival's as its
+ *  stand-in says), standing on the ring `WALLS` keeps for them: missing where it hasn't.
  */
 export type CityPlan = {
   seed: number;
@@ -62,9 +63,13 @@ export type CityPlan = {
   disorder?: number;
   celebration?: number;
   era?: Era;
+  walled?: true;
 };
 
-/** A city's walls: the ring they stand on, from the square's middle, and how thick they are, from it each way. */
+/**
+ * A city's walls: the ring they stand on, from the square's middle, and how far they reach from it each way, their
+ *  towers too: its buildings inside, the houses it spreads round it outside.
+ */
 export const WALLS = { radius: 0.42, thickness: 0.025 } as const;
 
 /** How far from the middle a building reaches, at the most: the walls' inner edge. */
@@ -125,7 +130,7 @@ export const citySeed = (id: string): number => {
 /**
  * What a city seeded `seed` of `size` is laid out from, with its streets out the `ways`, and the `sea` beside it; and,
  *  in civil disorder, its fires' columns (`disorder`, from `disorder.ts`'s `disorderColumns`), none when it isn't;
- *  celebrating, its flags (`celebration`); and the era it's built in, none with no era.
+ *  celebrating, its flags (`celebration`); the era it's built in, none with no era; and whether it's `walled`.
  */
 export const planFor = (
   seed: number,
@@ -134,7 +139,8 @@ export const planFor = (
   sea: readonly (readonly [number, number])[] = [],
   disorder = 0,
   celebration = 0,
-  era: Era | null = null
+  era: Era | null = null,
+  walled = false
 ): CityPlan => ({
   seed,
   lots: lotsFor(size),
@@ -144,6 +150,7 @@ export const planFor = (
   ...(disorder > 0 ? { disorder } : {}),
   ...(celebration > 0 ? { celebration } : {}),
   ...(era ? { era } : {}),
+  ...(walled ? { walled: true as const } : {}),
 });
 
 /**

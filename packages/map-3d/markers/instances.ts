@@ -1,9 +1,10 @@
-// Units' and cities' meshes on the 3D map (`drawMarker.ts`: a unit's figures, stand and wall, the ring at its feet, a
-//  city's walls), drawn as instances (#1204, #1424): every one of the same shape in the same material is drawn in one
-//  draw call, where each was a draw call of its own, as the camera sees them and again for the sun's shadows. Each is
-//  still a mesh in its marker, placed, copied, walked, blinked and faded as before, but on a layer of its own
-//  (`MARKER_LAYER`) that the camera doesn't draw. The stage gathers them as it draws (`gatherDrawn`), and draws those
-//  the camera sees, or that cast a shadow the sun's shadow map covers (`MarkerInstances#draw`).
+// Units' meshes on the 3D map (`drawMarker.ts`: a unit's figures, stand and wall, the ring at its feet; a city's walls
+//  were too, till they were laid with the land), drawn as instances (#1204, #1424): every one of the same shape in the
+//  same material is drawn in one draw call, where each was a draw call of its own, as the camera sees them and again
+//  for the sun's shadows. Each is still a mesh in its marker, placed, copied, walked, blinked and faded as before, but
+//  on a layer of its own (`MARKER_LAYER`) that the camera doesn't draw. The stage gathers them as it draws
+//  (`gatherDrawn`), and draws those the camera sees, or that cast a shadow the sun's shadow map covers
+//  (`MarkerInstances#draw`).
 //
 // A unit's figures that play a clip are skinned, each posed its own way, so they stay on the camera's layer and are
 //  drawn as they were. So is one whose material can't be drawn this way: see-through, or more than one.
