@@ -201,21 +201,24 @@ export const airborne = (look: UnitLook): boolean =>
   look.shape === 'missile';
 
 /**
- * What a unit that looks like `look` fires as it attacks: a gun's shell, a catapult's stone, an archer's arrow, or a
- *  bullet, a soldier's musket or rifle's or an aircraft's; how many, one for each of a warship's guns or each of a
- *  squad's soldiers; how many each fires one after another (`burst`), an aircraft's three, or one where it's not said;
- *  where from on what's drawn, the front of its barrel or nose, a warship's guns along its hull (`front`), a
- *  helicopter's nose, short of its rotor (`nose`), the top of a catapult's arm (`top`), in front of each figure at the
- *  shoulder, where a bow's drawn (`figures`), or each figure's musket or rifle, up by its head as it's held
- *  (`muskets`); and whether it closes in as it fires, as an aircraft diving at what it attacks does (`closes`), or
- *  stands. None for one that closes in with nothing to fire. How its attack is drawn, not what it can do.
+ * What a unit that looks like `look` fires as it attacks: a gun's shell, a catapult's stone, an archer's arrow, a
+ *  bullet, a soldier's musket or rifle's or an aircraft's, or a bomber's bomb; how many, one for each of a warship's
+ *  guns or each of a squad's soldiers; how many each fires one after another (`burst`), an aircraft's three or a
+ *  bomber's stick of three, or one where it's not said; where from on what's drawn, the front of its barrel or nose, a
+ *  warship's guns along its hull (`front`), a helicopter's nose, short of its rotor (`nose`), the top of a catapult's
+ *  arm (`top`), in front of each figure at the shoulder, where a bow's drawn (`figures`), each figure's musket or
+ *  rifle, up by its head as it's held (`muskets`), or a bomber's belly (`belly`); and whether it closes in as it fires,
+ *  as an aircraft diving at what it attacks does (`closes`), flies over it and home again, as a bomber does
+ *  (`overflies`), or stands. None for one that closes in with nothing to fire. How its attack is drawn, not what it can
+ *  do.
  */
 export type UnitFire = {
-  kind: 'shell' | 'stone' | 'arrow' | 'bullet';
+  kind: 'shell' | 'stone' | 'arrow' | 'bullet' | 'bomb';
   count: number;
   burst?: number;
-  from: 'front' | 'nose' | 'top' | 'figures' | 'muskets';
+  from: 'front' | 'nose' | 'top' | 'figures' | 'muskets' | 'belly';
   closes: boolean;
+  overflies?: boolean;
 };
 
 /**
@@ -228,7 +231,8 @@ export const spentStriking = (look: UnitLook): boolean =>
 /**
  * What a unit that looks like `look` fires as it attacks (`UnitFire`), or nothing, for one that closes in. Soldiers on
  *  foot with muskets or rifles fire a volley, a shot each, as archers loose theirs; mounted, they charge, as the
- *  built-in set draws them, its riders not where a squad's shots leave from (`firePoints`).
+ *  built-in set draws them, its riders not where a squad's shots leave from (`firePoints`). A bomber, a large aircraft,
+ *  flies over what it attacks, bombing it, and home again; other aircraft dive at it, firing.
  */
 export const unitFire = (look: UnitLook): UnitFire | null =>
   look.shape === 'ship'
@@ -246,6 +250,15 @@ export const unitFire = (look: UnitLook): UnitFire | null =>
     ? { kind: 'arrow', count: look.squad, from: 'figures', closes: false }
     : look.shape === 'foot' && (look.gear === 'musket' || look.gear === 'rifle')
     ? { kind: 'bullet', count: look.squad, from: 'muskets', closes: false }
+    : look.shape === 'aircraft' && look.large === true
+    ? {
+        kind: 'bomb',
+        count: 1,
+        burst: 3,
+        from: 'belly',
+        closes: false,
+        overflies: true,
+      }
     : look.shape === 'aircraft'
     ? { kind: 'bullet', count: 1, burst: 3, from: 'front', closes: true }
     : look.shape === 'helicopter'

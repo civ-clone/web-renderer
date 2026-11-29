@@ -18,13 +18,16 @@
 //   the loser plays `die` from the blow, solid till it's fallen, then fades.
 // - An attacker with no clip to play that fires as it's drawn, as a cannon, a warship, a catapult, archers or soldiers
 //   with muskets or rifles do (plan 2.4), fires from where it stands, as one that shoots in its clip does, the blow
-//   falling as its first shot lands; an aircraft fires a burst as it closes in.
+//   falling as its first shot lands; an aircraft fires a burst as it closes in, but for a bomber, which flies over the
+//   square it attacks, dropping its bombs, and home again (`flyOver.ts`), its battle paced for its flight
+//   (`BattlePace#flight`).
 //
 // Where a fighter is is on the ground (`u`, `v`), with a `lift`, as a walker's is.
 
 import type { ClipBefore, RigFacts } from './markers/clips';
 import { ClipRole } from './models/modelSet';
 import { Fires, SHOT_LOOKS, kindOf, shotOver } from './shots';
+import { FLY_OVER_LENGTH, FlyingOver, flyingOverAt } from './flyOver';
 import { WalkPoint, WalkSquare } from './walks';
 
 /** How fast a battle goes, in ms. */
@@ -42,6 +45,9 @@ export type BattlePace = {
   falls?: number;
   // The clips its fighters play (plan 2.2): none where it's not said.
   clips?: BattleClips;
+  // Where the attacker flies over what it attacks and home again, as a bomber does (`flyOver.ts`): how long from the
+  //  start till it's home, its blow as it passes over; none where it's not said.
+  flight?: number;
 };
 
 /** The clips a battle's fighters play, and how quick. */
@@ -69,6 +75,7 @@ export const quickerBattle = (pace: BattlePace): BattlePace => ({
   back: pace.back / 2,
   fade: pace.fade / 2,
   ...(pace.falls === undefined ? {} : { falls: pace.falls / 2 }),
+  ...(pace.flight === undefined ? {} : { flight: pace.flight / 2 }),
   ...(pace.clips === undefined
     ? {}
     : { clips: { ...pace.clips, rate: pace.clips.rate * 2 } }),
@@ -144,8 +151,10 @@ export const clipPace = (
               : (fight.duration + tail(attacker)) * 1000 - reach,
             last - reach
           ),
-    // Shooting, it stands, but where it closes in as it fires, as an aircraft does.
+    // Shooting, it stands, but where it closes in as it fires, as an aircraft does; flying over, it's where its flight
+    //  has it, not lunging, home once its flight's over.
     ...(first === undefined || fires?.closes === true ? {} : { lunge: 0 }),
+    ...(fires?.overflies === true ? { flight: FLY_OVER_LENGTH } : {}),
     ...(die === undefined
       ? {}
       : { falls: (die.duration + tail(loser)) * 1000 }),
@@ -159,11 +168,15 @@ export const clipPace = (
 };
 
 // How long a battle at `pace` goes on after its blow: the attacker back where it stood, won, and the loser gone; and,
-//  where the attacker plays `fight` or fires as it's drawn, its shots landed and burst, won or lost (`clipPace`).
+//  where the attacker plays `fight` or fires as it's drawn, its shots landed and burst, won or lost (`clipPace`); and,
+//  won flying over, home again (`BattlePace#flight`).
 const afterBlow = (pace: BattlePace, won: boolean): number =>
-  won || pace.clips?.fight === true || pace.clips?.shots === true
-    ? Math.max(pace.back, (pace.falls ?? 0) + pace.fade)
-    : (pace.falls ?? 0) + pace.fade;
+  Math.max(
+    won || pace.clips?.fight === true || pace.clips?.shots === true
+      ? Math.max(pace.back, (pace.falls ?? 0) + pace.fade)
+      : (pace.falls ?? 0) + pace.fade,
+    won && pace.flight !== undefined ? pace.flight - pace.reach : 0
+  );
 
 /** How long a battle at `pace` takes, from the start to over, won or lost. */
 export const battleLength = (pace: BattlePace, won = true): number =>
@@ -194,6 +207,9 @@ export type BattleOf = {
   // Whether the attacker's spent as it strikes, as a missile is, gone with its blow though it won: fading at the edge,
   //  as one that lost does, rather than going back.
   spent?: boolean;
+  // Where it flies over, flying over what it attacks (`BattlePace#flight`): the square attacked, on the ground, the
+  //  short way round the world from where it stands.
+  over?: readonly [number, number];
 };
 
 /** A battle under way, or waiting for another to be over. */
@@ -223,6 +239,8 @@ export type Fighter = {
   //  is (`BattleOf`).
   flies: boolean;
   spent: boolean;
+  // The attacker flying over what it attacks: where its flight has it, from its stand, which stays at `at`.
+  overhead?: FlyingOver;
   // The clip its figures play, and how far in, in seconds, where its battle's paced for clips (`clipPace`); and what
   //  each plays till its own time in that comes (`poseFigures`): an attacker that's lost fights on till it falls.
   clip?: { role: ClipRole; seconds: number; before?: ClipBefore };
@@ -617,7 +635,18 @@ export class Battles {
           : {},
       fighters: Fighter[] = [],
       // Won, and moved on from: not drawn there, nor counted as drawn, so it's drawn in the next it's in.
-      first = !drawn.has(battle.attacker) && !this.#movedOn(battle);
+      first = !drawn.has(battle.attacker) && !this.#movedOn(battle),
+      // Flying over: where its flight has it, by the battle's clock at its own pace; lost, where it was at the blow.
+      { flight } = battle.pace,
+      overhead =
+        flight === undefined || battle.over === undefined
+          ? undefined
+          : flyingOverAt(
+              [battle.over[0] - from.at[0], battle.over[1] - from.at[1]],
+              ((battle.won ? now : Math.min(now, blow)) - battle.start) *
+                (FLY_OVER_LENGTH / flight),
+              battle.facing
+            );
 
     if (!this.#movedOn(battle)) {
       drawn.add(battle.attacker);
@@ -642,9 +671,10 @@ export class Battles {
           from.at[1] + (edge[1] - from.at[1]) * reach,
         ],
         lift: from.lift * (1 - reach),
-        facing: battle.facing,
+        facing: overhead?.heading ?? battle.facing,
         opacity: attacker,
         flies: battle.flies?.attacker ?? false,
+        ...(overhead === undefined ? {} : { overhead }),
         // Spent only where it won: one that lost is the loser, its puff its own.
         spent: battle.won && battle.spent === true,
         ...attackerPlays,

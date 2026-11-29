@@ -509,9 +509,9 @@ their own, by the built-in set or a hosted set's static model.
 **Fifth part, catapults and bows: done** (spec §8.2, "Guns, catapults and bows"). Catapults lob a stone from the top
 of their arm, and archers loose an arrow each, a ragged volley, rather than charging.
 
-**Sixth part, aircraft's bursts: done** (spec §8.2, "Aircraft"). Fighters, bombers and helicopters fire a burst of
-three bullets from the nose as they dive in, the first landing as they reach the edge. Shots at an aircraft are aimed
-at it, in the air.
+**Sixth part, aircraft's bursts: done** (spec §8.2, "Aircraft"). Fighters, bombers and helicopters fire a burst of three
+bullets from the nose as they dive in, the first landing as they reach the edge; since the ninth part, bombers fly over
+their target instead. Shots at an aircraft are aimed at it, in the air.
 
 **Seventh part, muskets and rifles: done** (spec §8.2, "Muskets and rifles"). Soldiers on foot with muskets or rifles
 fire a bullet each from their guns' tips, a volley a little ragged with smoke at each muzzle, rather than charging, as
@@ -522,11 +522,14 @@ their own: the realistic sets' have theirs.
 a battle that would have been fought lights the square attacked once, a soft warm band coming up and going over about
 a second, with no blinking, rather than nothing at all.
 
+**Ninth part, bombers flying over: done** (spec §8.2, "Bombers"). A bomber flies over what it attacks, letting go a
+stick of three bombs as it comes in so the first lands as it passes over, round a tight turn past it and home onto
+its stand, which stays where it stood; a battle of 1.5 s rather than 0.8 s. It flies higher over hills and mountains.
+
 **Loose ends: done.** An aircraft downed falls in its puff where it flew. A missile, spent as it strikes, fades at the
 edge as it strikes rather than going home. A squad's shots land on their own sides and don't cross (#1405); a
 helicopter fires from its cabin, not its rotor's tip (#1407); and a shot due from an attacker coming out of the dark
-waits till it's drawn (#1403). Still to do: bombers flying over their target and bombing it, a submarine's torpedo,
-Civ2's rounds, and #1255's other follow-ups.
+waits till it's drawn (#1403). Still to do: a submarine's torpedo, Civ2's rounds, and #1255's other follow-ups.
 
 - **What:**
   - melee, ranged, naval and air;

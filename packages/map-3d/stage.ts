@@ -13,6 +13,7 @@ import {
   Box3,
   BufferAttribute,
   BufferGeometry,
+  CapsuleGeometry,
   Color,
   ConeGeometry,
   CylinderGeometry,
@@ -153,13 +154,14 @@ export interface Stage {
   setWalker(id: string, marker: TileMarker | null): void;
   /**
    * Where the walker `id` is now (`u`, height, `v`, on the world's own copy) and the way its figures face, drawn there at
-   *  every copy of the world in sight; and, for an aircraft, how high it's flown off its stand, which stays there.
+   *  every copy of the world in sight; and, for an aircraft, how high it's flown off its stand, which stays there, or,
+   *  flying over what it attacks as a bomber does, how far it's flown from it each way (`u`, height, `v`).
    */
   placeWalker(
     id: string,
     at: readonly [number, number, number],
     facing: number,
-    aloft?: number
+    aloft?: number | readonly [number, number, number]
   ): void;
   /**
    * How solid the walker `id` is drawn, from 1 down to gone at 0, as a unit falling in battle fades (`battles.ts`): with
@@ -320,7 +322,8 @@ export type Placed = {
 //  drawn, and the materials of its own it's drawn with, faded.
 type Walking = Placed & {
   facing: number;
-  aloft: number;
+  // How far its aircraft's flown from its stand (`u`, height, `v`).
+  aloft: readonly [number, number, number];
   opacity: number;
   faded: Faded;
   // The rigged copy its figures are drawn with, if they are, to play its clips; and how they were last posed, to pose
@@ -810,6 +813,8 @@ export const createStage: StageFactory = (
     streakShape = new CylinderGeometry(0.0025, 0.0025, 0.09, 4),
     streakGlow = new MeshBasicMaterial({ color: new Color('#ffe08a') }),
     shellShape = new IcosahedronGeometry(0.012, 1),
+    // A bomber's bomb: long and round-ended, falling nose first.
+    bombShape = new CapsuleGeometry(0.007, 0.022, 2, 6),
     // A catapult's stone: rough, its faces flat.
     stoneShape = new IcosahedronGeometry(0.02, 0),
     stone = new MeshStandardMaterial({
@@ -984,7 +989,7 @@ export const createStage: StageFactory = (
       }
 
       if (aloft !== undefined) {
-        aloft.position.y = walker.aloft;
+        aloft.position.set(...walker.aloft);
       }
     });
 
@@ -1008,7 +1013,11 @@ export const createStage: StageFactory = (
           shot.through * Math.PI,
           0
         );
-      } else if (shot.kind === 'arrow' || shot.kind === 'bullet') {
+      } else if (
+        shot.kind === 'arrow' ||
+        shot.kind === 'bullet' ||
+        shot.kind === 'bomb'
+      ) {
         drawn.quaternion.setFromUnitVectors(
           up,
           pointing.set(...shot.heading).normalize()
@@ -1038,6 +1047,8 @@ export const createStage: StageFactory = (
       group.add(streak);
     } else if (kind === 'shell') {
       group.add(new Mesh(shellShape, iron));
+    } else if (kind === 'bomb') {
+      group.add(new Mesh(bombShape, iron));
     } else if (kind === 'stone') {
       group.add(new Mesh(stoneShape, stone));
     } else {
@@ -1785,7 +1796,7 @@ export const createStage: StageFactory = (
         walker: Walking = {
           at: old?.at ?? [0, 0, 0],
           facing: old?.facing ?? marker.unit?.facing ?? 0,
-          aloft: old?.aloft ?? 0,
+          aloft: old?.aloft ?? [0, 0, 0],
           opacity: 1,
           faded: new Map(),
           make: copyOf(original, rig !== null),
@@ -1809,7 +1820,7 @@ export const createStage: StageFactory = (
 
       walker.at = at;
       walker.facing = facing;
-      walker.aloft = aloft;
+      walker.aloft = typeof aloft === 'number' ? [0, aloft, 0] : aloft;
       walker.drawn.forEach((drawn, copy) => {
         const [offsetU, offsetV] = markerCopies[copy] ?? [0, 0];
 
@@ -2259,6 +2270,7 @@ export const createStage: StageFactory = (
       streakShape.dispose();
       streakGlow.dispose();
       shellShape.dispose();
+      bombShape.dispose();
       iron.dispose();
       stoneShape.dispose();
       stone.dispose();

@@ -25,6 +25,7 @@ import Battles, {
   quickerBattle,
 } from '@civ-clone/ui-map-3d/battles';
 import { RigFacts } from '@civ-clone/ui-map-3d/markers/clips';
+import { FLY_OVER, FLY_OVER_LENGTH } from '@civ-clone/ui-map-3d/flyOver';
 import { unitFire, unitTable } from '@civ-clone/ui-models-builtin/units';
 import {
   FIRE_PACE,
@@ -1126,6 +1127,92 @@ expect(
       [[first.id], [second.id], [first.id, second.id], 0],
       [[movedFrom.id, another.id], [another.id]],
       [battleEnds(won), 300, true],
+    ]
+  );
+}
+
+// A bomber flies over what it attacks and home again (`flyOver.ts`): its stick of three bombs let go as it comes in,
+//  the first landing, the blow, as it passes over; home once its flight's over, won; lost, its blow the end of it,
+//  drawn no longer than its bombs' bursts or its fall; twice as quick, its flight half as long. Drawn on its stand,
+//  which stays where it stood, its aircraft over where its flight has it: none from it at the start, over the square it
+//  attacks at the blow, home at the end; lost, where it was at the blow from then on.
+{
+  const bombs = firesShots(unitFire(unitTable.Bomber!))!,
+    paced = clipPace(pace, null, null, bombs),
+    over = (FLY_OVER.over - SHOT_LOOKS.bomb.flight) / 1000,
+    lastBurst = (over + 2 * FIRE_PACE.bomb.gap) * 1000 + shotOver('bomb'),
+    flyingOver = (won: boolean) => ({
+      ...battleOf('b', 'd', won),
+      over: [1, 0] as const,
+    }),
+    battles = new Battles(),
+    won = battles.add(flyingOver(true), 1000, paced),
+    lost = battles.add(
+      { ...flyingOver(false), attacker: 'c', defender: 'e' },
+      1000,
+      paced
+    ),
+    // Twice as quick: its aircraft at the blow, half as soon.
+    quickOverhead = () => {
+      const quick = new Battles(),
+        fast = quick.add(flyingOver(true), 1000, quickerBattle(paced)),
+        flying = quick
+          .at(blowAt(fast))
+          .going.find(({ fallen }) => !fallen)?.overhead;
+
+      return flying === undefined
+        ? null
+        : [flying.offset.map((value) => round(value)), round(flying.climb)];
+    },
+    // Its aircraft, from its stand, and where its stand is, at `at`.
+    flown = (battle: string, at: number) => {
+      const attacker = battles
+        .at(at)
+        .going.find(({ battle: id, fallen }) => id === battle && !fallen);
+
+      return attacker === undefined
+        ? null
+        : [
+            attacker.at.map((value) => round(value)),
+            (attacker.overhead?.offset ?? [0, 0]).map((value) => round(value)),
+            round(attacker.overhead?.climb ?? 0),
+          ];
+    };
+
+  expect(
+    'a bomber flies over and home: its bombs let go as it comes in, the first landing as it passes over, the blow; won, home once its flight is over; lost, as long as its bursts or its fall; twice as quick, half as long; its stand where it stood, its aircraft none from it at the start, over the square at the blow, held there lost',
+    [
+      bombs.shots.map(({ at, kind }) => [round(at), kind]),
+      [paced.reach, paced.lunge, paced.flight],
+      [
+        battleLength(paced),
+        battleLength(paced, false),
+        quickerBattle(paced).flight,
+      ],
+      flown(won.id, 1000),
+      flown(won.id, 1000 + FLY_OVER.over),
+      flown(lost.id, 1000 + FLY_OVER.over + 200),
+      flown(won.id, 1000 + FLY_OVER_LENGTH - 1)?.[1],
+      // Twice as quick, over the square at its blow, half as soon.
+      quickOverhead(),
+    ],
+    [
+      [
+        [round(over), 'bomb'],
+        [round(over + FIRE_PACE.bomb.gap), 'bomb'],
+        [round(over + 2 * FIRE_PACE.bomb.gap), 'bomb'],
+      ],
+      [FLY_OVER.over, 0, FLY_OVER_LENGTH],
+      [
+        FLY_OVER_LENGTH,
+        round(Math.max(lastBurst, FLY_OVER.over + pace.fade)),
+        FLY_OVER_LENGTH / 2,
+      ],
+      [[0, 0], [0, 0], 0],
+      [[0, 0], [1, 0], 1],
+      [[0, 0], [1, 0], 1],
+      [0, 0],
+      [[1, 0], 1],
     ]
   );
 }
