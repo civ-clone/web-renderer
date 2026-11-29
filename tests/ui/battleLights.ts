@@ -1,16 +1,18 @@
 // A battle's square lit with motion reduced (`battleLights.ts`, docs/3d-renderer.md §8.2): coming up, staying a little
 //  and going, once; lit again by another battle while it's lit: held on as long after it as its own light would be, or,
 //  going, coming up again smoothly from as bright as it is, so a series of battles doesn't dim it away, never more than
-//  once each rise and hold; gone, to be lit afresh. And its band's colours, as solid as its light.
+//  once each rise and hold; gone, to be lit afresh. And its band's colours, in two tones, as solid as its light.
 
 import {
   BATTLE_LIGHT,
   BattleLight,
   battleLight,
+  darkness,
   lightAt,
   litAgain,
   litColours,
 } from '@civ-clone/ui-map-3d/battleLights';
+import { HIGHLIGHT } from '@civ-clone/ui-map-3d/highlight';
 
 const failures: string[] = [];
 let checks = 0;
@@ -175,22 +177,53 @@ const sampled = (again: number[]) => {
   );
 }
 
-// Its band's colours: each point the colour given, as solid as the band there times how bright it's lit; written into
-//  the band's own where it's lit already.
+// Its band's colours, in two tones: light within, from a third of its width in, dark at the outline, and smoothly
+//  between; each as solid as the band there times how bright it's lit; written into the band's own where it's lit
+//  already.
 {
-  const brightness = new Float32Array([0, 0.5, 1]),
-    colour = [1, 0.5, 0.25] as const,
-    made = litColours(brightness, colour, peak),
-    into = new Float32Array(12).fill(9),
-    written = litColours(brightness, colour, 0.5, into);
+  const { edge } = HIGHLIGHT,
+    near = (value: number) => Math.round(value * 1e4) / 1e4,
+    // How bright the band is a third of its width in (`highlightOf`).
+    ring = edge * (1 - (1 / 9) * (3 - 2 / 3)),
+    brightness = new Float32Array([0, ring, (ring + edge) / 2, edge]),
+    tones = [
+      [0.1, 0, 0],
+      [1, 0.5, 0.25],
+    ] as const,
+    made = litColours(brightness, tones, peak),
+    into = new Float32Array(16).fill(9),
+    written = litColours(brightness, tones, 0.5, into);
 
   expect(
-    'its band’s colours: the colour given, as solid as the band there times how bright it’s lit, into its own where given',
-    [[...made].map(round), written === into, [...into].map(round)],
+    'its band’s colours: light within, dark at the outline, smoothly between, as solid as the band there times how bright it’s lit; into its own where given',
     [
-      [1, 0.5, 0.25, 0, 1, 0.5, 0.25, 0.75, 1, 0.5, 0.25, 1.5],
+      [...made].map(near),
+      written === into,
+      [...into].filter((_, at) => at % 4 === 3).map(near),
+      [0, ring, edge, edge * 1.2].map((each) => near(darkness(each))),
+    ],
+    [
+      [
+        1,
+        0.5,
+        0.25,
+        0,
+        1,
+        0.5,
+        0.25,
+        near(ring * peak),
+        0.55,
+        0.25,
+        0.125,
+        near(((ring + edge) / 2) * peak),
+        0.1,
+        0,
+        0,
+        near(edge * peak),
+      ],
       true,
-      [1, 0.5, 0.25, 0, 1, 0.5, 0.25, 0.25, 1, 0.5, 0.25, 0.5],
+      [0, ring * 0.5, (ring + edge) / 4, edge * 0.5].map(near),
+      [0, 0, 1, 1],
     ]
   );
 }

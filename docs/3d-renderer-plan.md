@@ -521,7 +521,9 @@ their own: the realistic sets' have theirs.
 **Eighth part, a battle lit with less motion: done** (spec §8.2, "Lit with less motion"). With less motion asked for,
 a battle that would have been fought lights the square attacked once, a soft warm band coming up and going over about a
 second, with no blinking, rather than nothing at all. A series of battles there keeps it lit, coming up again smoothly
-rather than dimming away, and the pointer's band gives way to it (#1458).
+rather than dimming away, and the pointer's band gives way to it (#1458). It's drawn in two tones, a dark red edge and
+a light orange within, so it's seen by its lightness on light land and dark (#1457), and fainter through trees and
+buildings.
 
 **Ninth part, bombers flying over: done** (spec §8.2, "Bombers"). A bomber flies over what it attacks, letting go a
 stick of three bombs as it comes in so the first lands as it passes over, round a tight turn past it and home onto
