@@ -75,6 +75,7 @@ import { FLASH_SIZE, Stage } from '@civ-clone/ui-map-3d/stage';
 import { movingKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 import { YieldMesh, yieldIconSize } from '@civ-clone/ui-map-3d/yields';
 import { HighlightMesh } from '@civ-clone/ui-map-3d/highlight';
+import { BATTLE_LIGHT } from '@civ-clone/ui-map-3d/battleLights';
 import {
   onPreloadedImagesChanged,
   setSprites,
@@ -264,6 +265,9 @@ const staged: string[] = [],
   yieldsSet: (YieldMesh | null)[] = [],
   // The square lit under the pointer, each time the stage was given it.
   highlightsSet: (HighlightMesh | null)[] = [],
+  // Battles' squares lit with motion reduced, each time the stage was told: the square, whether with its band or no
+  //  longer lit, and how bright.
+  battlesLit: [string, boolean, number][] = [],
   // Whether the grid's lines are shown, each time the stage was told.
   gridsShown: boolean[] = [],
   // The square whose unit's drawn under the pointer, as the stage would say, if any; and how far it was asked to look.
@@ -430,6 +434,8 @@ const staged: string[] = [],
     },
     setYields: (mesh) => void yieldsSet.push(mesh),
     setHighlight: (mesh) => void highlightsSet.push(mesh),
+    lightBattle: (key, mesh, strength) =>
+      void battlesLit.push([key, mesh !== null, strength]),
     showGrid: (shown) => void gridsShown.push(shown),
     view: (orbit, height, period) => {
       lookedAt.splice(0, 3, orbit.focus[0], orbit.focus[1], height);
@@ -4564,6 +4570,7 @@ expect(
     repatched([...from, [walker]], [...to, [rival]]);
     walkersSet.length = 0;
     puffsPlaced.clear();
+    battlesLit.length = 0;
 
     const undo = setUp();
 
@@ -4583,10 +4590,19 @@ expect(
     ];
 
     undo();
-    runFrames();
+
+    const framesTaken = runFrames();
+
     repatched([...from, []]);
     // Puffs drawn: none, unless it was fought.
     shown.push(puffsPlaced.size);
+    // The squares lit, whether the last word was no longer lit, how bright at the most, and whether frames stopped.
+    shown.push([
+      [...new Set(battlesLit.map(([key]) => key))],
+      battlesLit.length === 0 ? null : battlesLit.at(-1)![1],
+      Math.max(0, ...battlesLit.map(([, , strength]) => strength)),
+      framesTaken < 300,
+    ]);
 
     return shown;
   };
@@ -4630,17 +4646,67 @@ expect(
   runFrames();
 
   expect(
-    'moving at once, less motion, two other players’ battle with their moves not shown, or one off the screen: how it went at once; others’ shown, it’s fought',
+    'moving at once, less motion, two other players’ battle with their moves not shown, or one off the screen: how it went at once; others’ shown, it’s fought; with less motion, the square attacked lit, as brightly as it comes, then no longer, the frames stopping; lit for none of the rest',
     [offAtOnce, lessMotionBattle, othersHidden, othersShown, offTheScreen],
     [
-      [['Unit-A', 1], [], ['Unit-A', 1], null, 0],
-      [['Unit-A', 1], [], ['Unit-A', 1], null, 0],
+      [['Unit-A', 1], [], ['Unit-A', 1], null, 0, [[], null, 0, true]],
+      [
+        ['Unit-A', 1],
+        [],
+        ['Unit-A', 1],
+        null,
+        0,
+        [['2,1'], false, BATTLE_LIGHT.peak, true],
+      ],
       // Not fought, but the loser, gone with no move, fades out where it stood.
-      [['Unit-A', 1], ['fade'], ['Unit-A', 1], null, 0],
-      [null, ['battle'], null, ['Unit-R', 1], 1],
-      [['Unit-A', 1], [], ['Unit-A', 1], null, 0],
+      [['Unit-A', 1], ['fade'], ['Unit-A', 1], null, 0, [[], null, 0, true]],
+      [null, ['battle'], null, ['Unit-R', 1], 1, [[], null, 0, true]],
+      [['Unit-A', 1], [], ['Unit-A', 1], null, 0, [[], null, 0, true]],
     ]
   );
+
+  // With less motion, two battles on one square a third of a second apart: lit once, for longer than one battle's
+  //  light, never coming up again once it's going.
+  {
+    Object.assign(window, {
+      matchMedia: (query: string) => ({ matches: query.includes('reduce') }),
+    });
+    repatched([1, 1, [walker]], [2, 1, [rival]]);
+    battlesLit.length = 0;
+
+    const litFrom = now;
+
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    runFrames(20);
+    fought(walker, [1, 1], rival, [2, 1], 'attacker');
+    patch([1, 1, [walker]], [2, 1, []]);
+    runFrames();
+
+    const strengths = battlesLit
+        .filter(([key, band]) => key === '2,1' && band)
+        .map(([, , strength]) => strength),
+      peaked = strengths.indexOf(Math.max(...strengths)),
+      litFor = now - litFrom;
+
+    delete (window as { matchMedia?: unknown }).matchMedia;
+    repatched([1, 1, []], [2, 1, []]);
+
+    expect(
+      'with less motion, two battles on one square: lit once, longer than one’s light, its light never coming up again once it’s going, then no longer lit',
+      [
+        [...new Set(battlesLit.map(([key]) => key))],
+        litFor > BATTLE_LIGHT.rise + BATTLE_LIGHT.hold + BATTLE_LIGHT.fall,
+        strengths
+          .slice(peaked)
+          .every(
+            (strength, index, after) =>
+              index === 0 || strength <= after[index - 1]!
+          ),
+        battlesLit.at(-1)?.[1],
+      ],
+      [['2,1'], true, true, false]
+    );
+  }
 
   // Chosen mid-battle, moving at once ends it on the next frame, what fell gone with it, and its puff of smoke.
   repatched([1, 1, [walker]], [2, 1, [rival]]);

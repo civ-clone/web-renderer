@@ -1661,7 +1661,8 @@ mapEvent:
   - animation speed: off, fast or normal;
   - whether to show rivals' moves.
 - **Reduced motion:** every move is instant; battles show as a flash and the result
-  [verified: `packages/map/lib/reducedMotion.ts` exists].
+  [verified: `packages/map/lib/reducedMotion.ts` exists]. As built, the flash is a soft light on the square attacked,
+  coming up and going once, with no blinking (below, "Lit with less motion").
 - **The game waits** for the queue to empty before it asks you for the next unit, so the next unit isn't picked while
   the last one is still walking.
 
@@ -1874,6 +1875,15 @@ mapEvent:
   - **Not fought:** as walks aren't walked: with no frames, less motion asked for, or moving at once; two other players'
     battle with their moves not shown; one with both squares off the screen; one whose defender the page doesn't have
     where it fought. How it went is shown at once.
+  - **Lit with less motion** (`battleLights.ts`, `Stage#lightBattle`): a battle not fought only because less motion is
+    asked for lights the square attacked once instead, with a band as the square under the pointer is (§4.6), but a
+    warm orange, apart from the pointer's warm white and the active unit's pale gold ring. It comes up over 0.15 s,
+    stays 0.4 s and goes over 0.45 s, about a second in all, its brightness all that changes: nothing moves and it
+    doesn't blink. It's the one thing timed with less motion asked for, as everything else is at once. Another battle
+    there while it's lit keeps it lit for longer, from as bright as it is then, so it never comes up again once it's
+    going. Not for a square the player hasn't seen, nor for any battle not fought for another reason (no frames,
+    moving at once, other players' moves not shown, off the screen). It never holds the game: how it went is shown at
+    once, as before, and the next unit's chosen as it would be.
   - **Fading:** a marker fading has materials of its own, made from the kit's, so no other unit in its colours fades
     with it; under half solid, it casts no shadow.
 - **Arriving or leaving with no move** (2.4, second part: `packages/map-3d/fades.ts`, `MapView3D`), by the clock:
@@ -1902,8 +1912,8 @@ mapEvent:
   - Two other players' battle with their moves not shown is shown at once, but its loser fades out: a fade isn't a move.
 - **Still to come:**
   - battles' rest (2.4): a submarine's torpedo, a bomber flying over its target and bombing it, Civ2's rounds once
-    they're sent (§8.1), a flash under reduced motion, and another player's unit walking onto the square it emptied
-    rather than being put there (#1255);
+    they're sent (§8.1), and another player's unit walking onto the square it emptied rather than being put there
+    (#1255);
   - units that go while drawn elsewhere, walking or fighting, out of sight say, fade with neither (#1255).
 
 ---

@@ -254,6 +254,12 @@ export interface Stage {
    */
   setHighlight(mesh: HighlightMesh | null): void;
   /**
+   * A battle's square lit with motion reduced (`battleLights.ts`), by its key (`x,y`): its band (`highlight.ts`), as
+   *  bright as `strength` says, from 0 to 1, at every copy of the world in sight; or, with no band, no longer lit. Its
+   *  band's taken when it's first lit, and only its brightness after.
+   */
+  lightBattle?(key: string, mesh: HighlightMesh | null, strength: number): void;
+  /**
    * The camera, round its focus raised to `height`, the land's there; and the world drawn as far round as `period`
    *  says, if the view's stopped at the poles, rather than as the world wraps.
    */
@@ -365,7 +371,9 @@ const SKY = 0x9fb3c4,
   GROUND_LIGHT = 0x5b5140,
   SUN = 0xfff0d8,
   // The square under the pointer's light: a warm white.
-  HIGHLIGHT_LIGHT = new Color(0xfff3d6);
+  HIGHLIGHT_LIGHT = new Color(0xfff3d6),
+  // A battle's square's light, with motion reduced: a warm orange, apart from the pointer's and the active unit's ring.
+  BATTLE_LIGHT_COLOUR = new Color(0xff8a4c);
 
 /**
  * The copies of the world within `sight` of `focus`, as offsets on the ground: every multiple of the period across, and
@@ -872,6 +880,17 @@ export const createStage: StageFactory = (
     // The square lit now, at every copy of the world in sight, and its shape; or none.
     highlightPlaced: (Placed & { geometry: BufferGeometry }) | null = null;
 
+  // Battles' squares lit with motion reduced, by their keys, at every copy of the world in sight: each's shape, how
+  //  bright its band is at each point, and how bright it's lit (`Stage#lightBattle`).
+  const battleLightsPlaced = new Map<
+    string,
+    Placed & {
+      geometry: BufferGeometry;
+      brightness: Float32Array;
+      strength: number;
+    }
+  >();
+
   // Taken down: models loaded after are let go of.
   let disposed = false;
 
@@ -1234,6 +1253,11 @@ export const createStage: StageFactory = (
         highlightPlaced.drawn.forEach((drawn) => highlightGroup.remove(drawn));
         highlightPlaced.drawn = copiesOf(highlightPlaced, highlightGroup);
       }
+
+      battleLightsPlaced.forEach((placed) => {
+        placed.drawn.forEach((drawn) => highlightGroup.remove(drawn));
+        placed.drawn = copiesOf(placed, highlightGroup);
+      });
     }
 
     // The yields' icons are smaller, the lower the camera looks, so they still fit their squares.
@@ -2037,6 +2061,76 @@ export const createStage: StageFactory = (
       };
       highlightPlaced.drawn = copiesOf(highlightPlaced, highlightGroup);
     },
+    lightBattle: (key, mesh, strength): void => {
+      const placed = battleLightsPlaced.get(key);
+
+      if (mesh === null || mesh.indices.length === 0) {
+        placed?.drawn.forEach((drawn) => highlightGroup.remove(drawn));
+        placed?.geometry.dispose();
+        battleLightsPlaced.delete(key);
+
+        return;
+      }
+
+      // Lit already: only as bright as it is now, each point's light its band's at that point times it.
+      if (placed !== undefined) {
+        if (placed.strength !== strength) {
+          const colours = placed.geometry.getAttribute(
+            'color'
+          ) as BufferAttribute;
+
+          placed.brightness.forEach((bright, at) =>
+            colours.setW(at, bright * strength)
+          );
+          colours.needsUpdate = true;
+          placed.strength = strength;
+        }
+
+        return;
+      }
+
+      const geometry = new BufferGeometry(),
+        colours = new Float32Array(mesh.brightness.length * 4);
+
+      mesh.brightness.forEach((bright, at) => {
+        colours.set(
+          [
+            BATTLE_LIGHT_COLOUR.r,
+            BATTLE_LIGHT_COLOUR.g,
+            BATTLE_LIGHT_COLOUR.b,
+            bright * strength,
+          ],
+          at * 4
+        );
+      });
+      geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
+      geometry.setAttribute('color', new BufferAttribute(colours, 4));
+      geometry.setIndex(new BufferAttribute(mesh.indices, 1));
+      geometry.computeBoundingSphere();
+
+      // From the world's origin, as its points are, drawn as the pointer's square is, with its material.
+      const lit: Placed & {
+        geometry: BufferGeometry;
+        brightness: Float32Array;
+        strength: number;
+      } = {
+        geometry,
+        brightness: mesh.brightness,
+        strength,
+        at: [0, 0, 0],
+        make: () => {
+          const band = new Mesh(geometry, highlightMaterial);
+
+          band.renderOrder = HIGHLIGHT_ORDER;
+
+          return band;
+        },
+        drawn: [],
+      };
+
+      lit.drawn = copiesOf(lit, highlightGroup);
+      battleLightsPlaced.set(key, lit);
+    },
     view,
     loadModels: async (url, loaded, grown): Promise<void> => {
       await loadModels(
@@ -2174,6 +2268,7 @@ export const createStage: StageFactory = (
       material.dispose();
       riverWater.dispose();
       highlightPlaced?.geometry.dispose();
+      battleLightsPlaced.forEach(({ geometry }) => geometry.dispose());
       highlightMaterial.dispose();
       lines.dispose();
       detail.dispose();
