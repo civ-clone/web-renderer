@@ -1755,7 +1755,8 @@ const city = (layer: Layer, plan: CityPlan): void => {
 
   lots.forEach((lot) => house(layer, lot, { look }));
 
-  // Its palace, if it's the capital, where there's room for it; and what stands there, for its flags to keep clear of.
+  // Its palace, if it's the capital, where there's room for it; and what stands there, for its smoke and flags to keep
+  //  clear of.
   const landmarks =
     layout.palace === undefined
       ? []
@@ -1930,8 +1931,7 @@ const house = (
 };
 
 // How many storeys a palace's hall has, as its era builds them (`EraLook#storeys`), and an ancient one's, under its
-//  cone; how many more its tower rises over the hall; how wide the tower is, of the palace's depth; and how wide an
-//  ancient palace's side huts are, of its depth.
+//  cone; how many more its tower rises over the hall; and how wide an ancient palace's side huts are, of its depth.
 const PALACE_HALL = 2,
   PALACE_HUT = 3,
   PALACE_TOWER = 3,

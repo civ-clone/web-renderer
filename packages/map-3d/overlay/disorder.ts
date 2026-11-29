@@ -162,7 +162,7 @@ const column = (
  *  only on roofs behind its middle, chosen by its seed, whose whole column keeps `DISORDER_ROOM` from its units and
  *  whose smoke is over every roof it reaches, and what stands `among` them (a palace's, which burn not), as far as
  *  the roof's corners; their flames rising from the eaves, half as wide as the roof each, so they're within it. With
- *  none, one on the ground behind its plaza.
+ *  none, one on the ground behind its plaza, or further back where what stands among them is there, or none.
  */
 export const disorderPieces = ({
   centre,
@@ -228,8 +228,21 @@ export const disorderPieces = ({
     return burning.flat();
   }
 
+  // Behind its plaza, or further back where what stands among its roofs is there: a palace doesn't burn.
   const u = centre[0],
-    v = centre[1] - DISORDER.behindPlaza;
+    v = [0, 0.08, 0.16]
+      .map((further) => centre[1] - DISORDER.behindPlaza - further)
+      .find((each) =>
+        among.every(
+          (roof) =>
+            Math.hypot(u - roof.at[0], each - roof.at[1]) >=
+            roof.width * Math.SQRT1_2 + DISORDER.fireWidth / 2
+        )
+      );
+
+  if (v === undefined) {
+    return [];
+  }
 
   return column(
     u,

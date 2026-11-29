@@ -91,6 +91,7 @@ import sprawl, {
   tierFor,
 } from '@civ-clone/ui-map-3d/overlay/sprawl';
 import { IN_FRONT_OF_CITY } from '@civ-clone/ui-map-3d/markers/drawMarker';
+import { PALACE } from '@civ-clone/ui-map-3d/overlay/landmarks';
 import {
   DISORDER,
   DISORDER_ROOM,
@@ -4141,12 +4142,58 @@ const landOf = (
           look.roofing === 'conical' ||
             small.crown >=
               baseOf(small.site) + look.storey * (look.storeys(2) + 3) - 1e-6,
+          // Its tower's cap: a pyramid, 0.8 of the tower's width tall, where its era's roofs are gabled, or else a
+          //  dome, half its width.
+          look.roofing === 'conical' ||
+            Math.abs(
+              Math.max(...small.points.map(([, y]) => y)) -
+                small.crown -
+                small.site.depth *
+                  PALACE_TOWER_WIDE *
+                  (look.roofing === 'gabled' ? 0.8 : 0.5)
+            ) < 1e-6,
         ];
       }),
+      // On land with a dip under the middle of its palace's back, where its sides' middles are taken: its hall's foot
+      //  down into it.
+      dipped = (() => {
+        const [cu, cv] = at.centre,
+          // Its palace, with no streets: on the first ring due north, facing the middle, its back 0.05 behind it.
+          dip: [number, number] = [cu, cv - 0.124 - PALACE.depth / 2],
+          dipping = place(17, 3, {
+            height: (pu, pv) =>
+              0.1 -
+              0.03 *
+                Math.exp(-((pu - dip[0]) ** 2 + (pv - dip[1]) ** 2) / 0.0002),
+          }),
+          overlay = overlayFor(capitalOf(), [])!,
+          site = sprawl(dipping, overlay.city!, units).palace!,
+          laid = soup(),
+          lows: number[] = [];
+
+        layOverlay(overlay, dipping, laid);
+
+        for (let point = 0; point < laid.positions.length; point += 3) {
+          if (
+            fromSite(
+              [laid.positions[point]!, laid.positions[point + 2]!],
+              site
+            ) < 1e-6
+          ) {
+            lows.push(laid.positions[point + 1]!);
+          }
+        }
+
+        return [
+          Math.hypot(site.at[0] - cu, site.at[1] - (cv - 0.124)) < 1e-9,
+          Math.min(...lows) <= dipping.heightAt(...dip) + 1e-6,
+        ];
+      })(),
       // Rioting and celebrating, capitals with a street out every way, which pushes the palace out among the houses: 20
-      //  of size 30, and some whose smoke or pennants would cross it if they weren't told it's there. How many of their
-      //  smoke's points, and their pennants', are in its hall, on its footprint lower than its ridge, or in its
-      //  tower, lower than its top.
+      //  of size 30, with no era and in the ancient one, whose palace is a round hall among huts; and some, with no
+      //  era, found to have smoke or pennants that would cross it if they weren't told it's there. How many of their
+      //  smoke's points, and their pennants', are in its hall, on its footprint lower than its ridge, or in its tower,
+      //  lower than its top.
       crossing = (() => {
         const everyWay = [
             [0, -1],
@@ -4161,20 +4208,24 @@ const landOf = (
           pennants = PENNANTS.map((css) => new Color(css)),
           counted = { smoke: 0, pennants: 0 };
 
-        [
-          ...Array.from({ length: 20 }, (_, city) => [
-            [city, 30, true] as const,
-            [city, 30, false] as const,
-          ]).flat(),
-          [59, 20, true] as const,
-          [197, 20, true] as const,
-          [1118, 12, false] as const,
-          [1471, 20, false] as const,
-          [1477, 12, false] as const,
-        ].forEach(([city, size, rioting]) => {
+        (
+          [
+            ...Array.from({ length: 20 }, (_, city) =>
+              [undefined, 'ancient' as Era].flatMap((era) => [
+                [city, 30, true, era],
+                [city, 30, false, era],
+              ])
+            ).flat(),
+            [59, 20, true, undefined],
+            [197, 20, true, undefined],
+            [1118, 12, false, undefined],
+            [1471, 20, false, undefined],
+            [1477, 12, false, undefined],
+          ] as [number, number, boolean, Era | undefined][]
+        ).forEach(([city, size, rioting, era]) => {
           {
             const tile = capitalOf(
-                undefined,
+                era,
                 ['Palace'],
                 rioting,
                 !rioting,
@@ -4277,6 +4328,7 @@ const landOf = (
         turned,
         over,
         crossing,
+        dipped,
       ],
       [
         ['Palace'],
@@ -4288,8 +4340,9 @@ const landOf = (
         [undefined, ...eras].map(() => true),
         [undefined, ...eras].map(() => true),
         [undefined, ...eras].map(() => [true, true, true, true]),
-        [undefined, ...eras].map(() => [true, true, true]),
+        [undefined, ...eras].map(() => [true, true, true, true]),
         { smoke: 0, pennants: 0 },
+        [true, true],
       ]
     );
   }

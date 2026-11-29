@@ -1447,7 +1447,8 @@ Landmark buildings replace ordinary lots near the middle:
     as far as the roof's corners, rather than into a taller one. In the suites, over 3,600 cities laid on the square
     grid (30 seeds at 10 sizes up to 40, streets out 4 sets of ways, the sea north or west or none), each had as many
     roofs to burn as it has columns. With none behind its middle it can burn on, one burns on the ground behind its
-    plaza, which isn't checked against its houses: it's never been needed.
+    plaza, which isn't checked against its houses: it's never been needed. Where a capital's palace stands there, it
+    burns further back (0.28, then 0.36, from the middle), or not at all.
   - **Which:** chosen by where each house stands in the city, not which lot it is, and its smoke billows by that too.
     When a road's built and its street clears some lots, a house left standing keeps its fire and its smoke just as
     they were, unless a lot taken further out in place of those cleared ranks ahead of it: about one in twelve did, in

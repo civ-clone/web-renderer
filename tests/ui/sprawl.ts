@@ -2250,6 +2250,97 @@ expect(
   );
 }
 
+// With no roof to burn on, a city in disorder burns on the ground behind its plaza, 0.2 behind its middle; or further
+//  back, 0.28 or 0.36, where what stands among its roofs (a palace, which doesn't burn) is there; or not at all where
+//  it reaches all the way back.
+{
+  const behind = (among: { at: [number, number]; width: number }[]) =>
+    disorderPieces({
+      centre: [0.5, 0.5],
+      units: [0.5, 0.76],
+      roofs: [],
+      among: among.map(({ at, width }) => ({
+        at,
+        width,
+        eaves: 0.3,
+        peak: 0.4,
+      })),
+      seed: 3,
+      columns: 1,
+      ground: () => 0.1,
+    })
+      .filter(({ kind }) => kind === 'fire')
+      .map(({ at }) => Number((0.5 - at[2]).toFixed(6)))
+      // Its flames, side by side.
+      .filter((each, index, all) => all.indexOf(each) === index);
+
+  expect(
+    'with no roof to burn on, a fire on the ground behind the plaza, or further back where a palace is, or none',
+    [
+      behind([]),
+      behind([{ at: [0.5, 0.31], width: 0.06 }]),
+      behind([{ at: [0.5, 0.2], width: 0.4 }]),
+    ],
+    [[DISORDER.behindPlaza], [0.28], []]
+  );
+}
+
+// Where a capital's palace stands, on the square grid: as near the middle as there's room, and then as near north,
+//  trying east before west, facing the middle. With no streets, on the first ring due north; with one north, a ring out
+//  and five thirty-seconds of a turn east; with them north-east and north-west, two rings out, due north, between
+//  them; and with one every way, on the last ring, two thirty-seconds east.
+{
+  const place = squareAt(5, 5),
+    [u, v] = place.centre,
+    inFront: Point = [u, v + IN_FRONT_OF_CITY],
+    siteOf = (ways: [number, number][]) => {
+      const site = sprawl(
+          place,
+          planFor(7, 8, ways, [], 0, 0, null, false, ['Palace']),
+          inFront
+        ).palace!,
+        [su, sv] = site.at;
+
+      return [
+        Number(Math.hypot(su - u, sv - v).toFixed(6)),
+        Number(
+          ((Math.atan2(sv - v, su - u) + Math.PI / 2) / (Math.PI / 16)).toFixed(
+            6
+          )
+        ),
+        Math.abs(site.facing - Math.atan2(u - su, v - sv)) < 1e-9,
+      ];
+    };
+
+  expect(
+    'a capital’s palace as near the middle as there’s room, then as near north, east before west, facing the middle: with no streets, one north, two either side of north, and every way',
+    [
+      siteOf([]),
+      siteOf([[0, -1]]),
+      siteOf([
+        [1, -1],
+        [-1, -1],
+      ]),
+      siteOf([
+        [0, -1],
+        [1, -1],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+        [-1, 1],
+        [-1, 0],
+        [-1, -1],
+      ]),
+    ],
+    [
+      [0.124, 0, true],
+      [0.144, 5, true],
+      [0.164, 0, true],
+      [0.324, 2, true],
+    ]
+  );
+}
+
 // A capital's palace (`landmarks.ts`), on the square, diamond and hex grids, on four rows, with no streets, one, two,
 //  four and every way out, three cities each, at sizes 1, 8 and 20: it has room; it stands on the city's square,
 //  inside its walls, as wide and deep as a palace is, facing its middle, clear of its plaza, its streets and its units;

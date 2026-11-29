@@ -507,7 +507,8 @@ export const sprawl = (
   });
 
   // Those in its palace's way gone, and no others in their place: so the same city's houses but those are all where
-  //  they'd be if it weren't the capital, whatever its size, a size taking its houses from the front of those left.
+  //  they'd be if it weren't the capital, whatever its size, a size taking its houses from the front of those left, the
+  //  next lots out making it up.
   return {
     plaza: { at: [u, v], radius: PLAZA },
     streets,
