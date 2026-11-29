@@ -2453,14 +2453,14 @@ expect(
 }
 
 // A city's landmarks (`landmarks.ts`), every one the map draws, on the square, diamond and hex grids, on four rows:
-//  with any streets, each has room. With no streets, one, two, four and every way out, three cities each, at sizes 1,
-//  8 and 20: each
-//  stands on the city's square, inside its walls, as wide and deep as its footing says, facing its middle, clear of
-//  its plaza, its streets, its units and every other landmark; a palace and a factory behind its middle; no house
-//  stands on one; and the plain city's houses at its size, but those in their way, all still stand, so a city that
-//  builds one, or loses it, keeps the rest where they were. At size 1, all five. And at size 8, with each of the
-//  sixteen sets of them a city can have, each it has stands where it does with all of them, so none moves as another's
-//  built or lost, and its houses are the plain city's, clear of those it has, none moved but those in their way.
+//  with any streets, each has room, a palace and a factory behind its middle, and the factory's chimneys too. With no
+//  streets, one, two, four and every way out, three cities each, at sizes 1, 8 and 20: each stands on the city's
+//  square, inside its walls, as wide and deep as its footing says, facing its middle, clear of its plaza, its streets,
+//  its units and every other landmark; no house stands on one; and the plain city's houses at its size, but those in
+//  their way, all still stand, so a city that builds one, or loses it, keeps the rest where they were. At size 1, all
+//  five. And at size 8, with each of the sixteen sets of them a city can have, each it has stands where it does with
+//  all of them, so none moves as another's built or lost, and its houses are the plain city's, clear of those it has,
+//  none moved but those in their way.
 {
   const faults: string[] = [],
     // How far a point is from the shape round `corners`, in order round it: none inside it. Worked out here, not by the
@@ -2546,6 +2546,38 @@ expect(
                 `${topologyId} row ${y}, streets ${mask}: no room for its ${landmark}`
               )
           );
+
+          // Behind the middle, a palace, seen past its units, and a factory, whose chimneys tower over it; and its
+          //  chimneys too, at its back corners, either side.
+          (['Palace', 'Factory'] as const).forEach((landmark) => {
+            const site = sites[landmark];
+
+            if (site !== undefined && site.at[1] > v + 1e-9) {
+              faults.push(
+                `${topologyId} row ${y}, streets ${mask}: its ${landmark} in front of the middle`
+              );
+            }
+          });
+
+          const factory = sites.Factory;
+
+          if (
+            factory !== undefined &&
+            [-1, 1].some(
+              (side) =>
+                factory.at[1] -
+                  Math.sin(factory.facing) *
+                    side *
+                    factory.width *
+                    CHIMNEY_OUT -
+                  Math.cos(factory.facing) * factory.depth * CHIMNEY_BACK >
+                v + 1e-9
+            )
+          ) {
+            faults.push(
+              `${topologyId} row ${y}, streets ${mask}: a chimney in front of the middle`
+            );
+          }
         }
 
         [0, 1, 2, 4, all.length].forEach((count) =>
@@ -2735,25 +2767,6 @@ expect(
                   )
                     ? null
                     : 'on another landmark',
-                  // Behind the middle, a palace, seen past its units, and a factory, whose chimneys tower over it.
-                  (landmark === 'Palace' || landmark === 'Factory') &&
-                  site.at[1] > v + 1e-9
-                    ? 'in front of the middle'
-                    : null,
-                  // A factory's chimneys too, at its back corners, either side.
-                  landmark === 'Factory' &&
-                  [-1, 1].some(
-                    (side) =>
-                      site.at[1] -
-                        Math.sin(site.facing) *
-                          side *
-                          site.width *
-                          CHIMNEY_OUT -
-                        Math.cos(site.facing) * site.depth * CHIMNEY_BACK >
-                      v + 1e-9
-                  )
-                    ? 'a chimney in front of the middle'
-                    : null,
                 ]
                   .filter((fault) => fault !== null)
                   .forEach((fault) => faults.push(`${name}: ${fault}`));

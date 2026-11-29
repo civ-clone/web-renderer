@@ -1385,22 +1385,25 @@ Landmark buildings replace ordinary lots near the middle:
     (#1442).
   - The city's lots are laid as they'd be with none, and those in the way of the ones it has go, with no others in
     their place, the next lots out making up its size. With all four, a city of size 14 or more has about 11 fewer
-    houses on its square, and up to 17 fewer. Where its streets take most of the room, it can have as few as 4 left:
+    houses on its square, and up to 18 fewer. Where its streets take most of the room, it can have as few as 4 left:
     a city of public buildings, its houses on the squares round it as they were.
   - A temple stands on a platform of pale stone, three steps up, with six columns along its front and six along its
     back, round its walls, each a storey taller than its era's smallest building, under a lintel and a low roof in its
     era's first roof colour whose gable faces the middle. An ancient one is a platform of three terraces in its era's
     walls, each a hut's storey, drawn in as it rises, with a round shrine on top under a cone.
   - A marketplace is paved over, with six stalls in two rows, each a counter under an awning a storey up, the awnings
-    in six bright colours, each stall's seeded from the city.
+    in six bright colours, each stall's seeded from the city. Each stands on its paving, from the highest of the land
+    across its site, or of a bridge's deck under it where a river crosses, so its counter shows over the paving.
   - A factory is a long, low brick shed, two of its era's storeys, under four slate ridges along its front, with two
     chimneys at its back corners, on its roof, four storeys over its eaves and two over the city's tallest buildings
     (`tierFor`).
-  - None burns in disorder or flies a flag celebrating: they stand among the roofs (`among`), so no smoke passes into
-    one, nor any pennant across one, lower than its top or into a chimney. Where they stand behind the middle in place
-    of houses that would burn, a city with all four burns fewer columns in disorder than it would with none in about
-    1% of cities (one fewer in most, two in a few), and celebrating flies fewer flags in about 3% (one fewer in two of
-    three, and as many as five fewer). It always has a fire, and a flag.
+  - None burns in disorder or flies a flag celebrating: they stand among the roofs (`among`), so no smoke from a
+    roof's fire passes into one, nor any pennant across one, lower than its top or into a chimney. Where they stand
+    behind the middle in place of houses that would burn, a city with all four burns fewer columns in disorder than it
+    would with none in about 1% of cities (one fewer in most, two in a few), and celebrating flies fewer flags in about
+    3% (one fewer in two of three, and as many as five fewer). From size 4 it always has a fire, and a flag. A capital
+    smaller than that, with its palace and factory pushed out due north, can burn on the ground behind its plaza,
+    where its smoke isn't kept clear of them, or not burn at all (#1445).
 - **Rivals' cities:** only the landmarks the rules make public (D9): their walls, for now.
 - **The palace:** a capital's palace takes the middle.
   - **As built (4.2, third part;** `overlay/landmarks.ts`, sited by `sprawl.ts`, built by `overlayMesh.ts`'s `palace`):

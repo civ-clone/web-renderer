@@ -62,6 +62,7 @@ import {
   suburb,
 } from './sprawl';
 import { IN_FRONT_OF_CITY } from '../markers/drawMarker';
+import { LANDMARKS, Landmark } from './landmarks';
 import disorderPieces, { Roof } from './disorder';
 import celebrationPieces from './celebration';
 import { EraLook, ROOFS, STOREY, UNDATED, buildingOf, lookOf } from './eras';
@@ -1759,18 +1760,11 @@ const city = (layer: Layer, plan: CityPlan): void => {
 
   // Its landmarks (`landmarks.ts`), those it has where there's room for them: its palace, if it's the capital, its
   //  temple, its marketplace and its factory; and what stands there, for its smoke and flags to keep clear of.
-  const landmarks = [
-    ...(sites.Palace === undefined
-      ? []
-      : palace(layer, sites.Palace, look, plan.tier)),
-    ...(sites.Temple === undefined ? [] : temple(layer, sites.Temple, look)),
-    ...(sites.Marketplace === undefined
-      ? []
-      : marketplace(layer, sites.Marketplace, look, plan.seed)),
-    ...(sites.Factory === undefined
-      ? []
-      : factory(layer, sites.Factory, look, plan.tier)),
-  ];
+  const landmarks = LANDMARKS.flatMap((landmark) => {
+    const site = sites[landmark];
+
+    return site === undefined ? [] : BUILT[landmark](layer, site, look, plan);
+  });
 
   // Its walls, if it has them, round its buildings, with gates where its streets leave.
   if (plan.walled === true) {
@@ -2282,7 +2276,9 @@ const AWNED = 0x5e1a7b3d;
 /**
  * A marketplace on its site, paved over, with stalls in rows on it, each a counter under an awning, the awnings in
  *  bright colours, each stall's seeded from the city's `seed`; a storey tall in any era, as its era's storeys are
- *  tall. Returns what stands there, as a roof, for what's laid round it to keep clear of.
+ *  tall. Each stall stands on its paving, from the highest of the land across the site, or of a bridge's deck under it
+ *  where a river runs across, so its counter shows over the paving everywhere. Returns what stands there, as a roof,
+ *  for what's laid round it to keep clear of.
  */
 const marketplace = (
   layer: Layer,
@@ -2291,11 +2287,16 @@ const marketplace = (
   seed: number
 ): Roof[] => {
   const { facing, width, depth } = site,
-    { low, base } = siteGround(layer, site),
+    { base } = siteGround(layer, site),
     [across, back] = STALLS,
     stall = Math.min(width / across, depth / back),
-    eaves = base + look.storey * AWNING_EAVES,
-    rise = stall * AWNING_RISE;
+    counterWide = stall * COUNTER_WIDE,
+    counterDeep = counterWide * 0.6,
+    rise = stall * AWNING_RISE,
+    // The paving's surface at a point: on the land, or on a river's deck where that's higher.
+    paved = (pu: number, pv: number) =>
+      Math.max(layer.ground(pu, pv), layer.deckAt(pu, pv)) + LIFT.road;
+  let highest = -Infinity;
 
   // Its paving, back to front across it, as its plaza's is.
   layer.strip(
@@ -2309,17 +2310,36 @@ const marketplace = (
 
   for (let row = 0; row < back; row++) {
     for (let column = 0; column < across; column++) {
-      const [su, sv] = onSite(
-          site,
-          ((column + 0.5) / across - 0.5) * width,
-          ((row + 0.5) / back - 0.5) * depth
+      const stallAcross = ((column + 0.5) / across - 0.5) * width,
+        stallAhead = ((row + 0.5) / back - 0.5) * depth,
+        [su, sv] = onSite(site, stallAcross, stallAhead),
+        // The paving under its counter, at its middle and its corners: it stands from the lowest, a little into it, and
+        //  its storey's counted from the highest, or the land's highest across the site.
+        under = [
+          [0, 0],
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ].map(([sideways, forward]) =>
+          paved(
+            ...onSite(
+              site,
+              stallAcross + (sideways! * counterWide) / 2,
+              stallAhead + (forward! * counterDeep) / 2
+            )
+          )
         ),
-        counter = base + look.storey * COUNTER_TALL;
+        foot = Math.min(...under) - 0.003,
+        floor = Math.max(base + LIFT.road, ...under),
+        counter = floor + look.storey * COUNTER_TALL,
+        eaves = floor + look.storey * AWNING_EAVES;
 
+      highest = Math.max(highest, eaves);
       layer.solid(
         box,
-        [su, (low + counter) / 2, sv],
-        [stall * COUNTER_WIDE, counter - low, stall * COUNTER_WIDE * 0.6],
+        [su, (foot + counter) / 2, sv],
+        [counterWide, counter - foot, counterDeep],
         COUNTER,
         [0, facing, 0]
       );
@@ -2345,7 +2365,7 @@ const marketplace = (
     }
   }
 
-  return [siteRoof(site, eaves, eaves + rise)];
+  return [siteRoof(site, highest, highest + rise)];
 };
 
 // A factory's brick, its roof's slate and its chimneys' tops; how many storeys its shed has, as low as it's long; how
@@ -2455,6 +2475,22 @@ const factory = (
       (at): Roof => ({ at, width: CHIMNEY * 1.3, eaves: crown, peak: crown })
     ),
   ];
+};
+
+/** How each landmark the map draws (`landmarks.ts`) is built on its site, in its city's era, for the city's plan. */
+const BUILT: {
+  readonly [landmark in Landmark]: (
+    layer: Layer,
+    site: Site,
+    look: EraLook,
+    plan: CityPlan
+  ) => Roof[];
+} = {
+  Palace: (layer, site, look, { tier }) => palace(layer, site, look, tier),
+  Temple: (layer, site, look) => temple(layer, site, look),
+  Marketplace: (layer, site, look, { seed }) =>
+    marketplace(layer, site, look, seed),
+  Factory: (layer, site, look, { tier }) => factory(layer, site, look, tier),
 };
 
 /**

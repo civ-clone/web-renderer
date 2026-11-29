@@ -40,6 +40,7 @@ import overlayMesh, {
   PALACE_TOWER_WIDE,
   AWNINGS,
   CHIMNEY_TOP,
+  COUNTER,
   FACTORY_BRICK,
   FACTORY_ROOF,
   TEMPLE_STONE,
@@ -3631,6 +3632,73 @@ const landOf = (
   );
 }
 
+// Whether each of a marketplace's six stalls on `site`, in two rows of three across it, stands on its paving, by the
+//  points laid on it: each counter's foot in the paving where it stands, and its top a quarter of a storey clear of it,
+//  the paving a road's lift over what's `under` it, the land or a bridge's deck.
+const stallsStand = (
+  site: Site,
+  points: readonly { at: [number, number]; y: number; colour: number[] }[],
+  under: (u: number, v: number) => number,
+  storey: number
+): boolean => {
+  const { r, g, b } = new Color(COUNTER),
+    // Along its front from its middle, and back to front.
+    axesOf = ([pu, pv]: [number, number]): [number, number] => [
+      (pu - site.at[0]) * Math.cos(site.facing) -
+        (pv - site.at[1]) * Math.sin(site.facing),
+      (pu - site.at[0]) * Math.sin(site.facing) +
+        (pv - site.at[1]) * Math.cos(site.facing),
+    ],
+    middles = [0, 1].flatMap((row) =>
+      [0, 1, 2].map((column): [number, number] => [
+        ((column + 0.5) / 3 - 0.5) * site.width,
+        ((row + 0.5) / 2 - 0.5) * site.depth,
+      ])
+    ),
+    nearestOf = ([pa, pb]: [number, number]) =>
+      middles.reduce(
+        (best, [ma, mb], index) =>
+          Math.hypot(pa - ma, pb - mb) <
+          Math.hypot(pa - middles[best]![0], pb - middles[best]![1])
+            ? index
+            : best,
+        0
+      ),
+    counters = points
+      .filter(
+        ({ at: here, colour: [pr, pg, pb] }) =>
+          Math.abs(pr! - r) < 1e-4 &&
+          Math.abs(pg! - g) < 1e-4 &&
+          Math.abs(pb! - b) < 1e-4 &&
+          fromSite(here, site) < 1e-6
+      )
+      .map(({ at: here, y }) => ({ stall: nearestOf(axesOf(here)), y }));
+
+  return middles.every(([across, ahead], index) => {
+    // Its counter's and pole's points: the highest the pole's top, the next the counter's.
+    const mine = counters
+        .filter(({ stall }) => stall === index)
+        .map(({ y }) => y),
+      top = Math.max(...mine),
+      counterTop = Math.max(...mine.filter((y) => y < top - 1e-6)),
+      paved =
+        under(
+          site.at[0] +
+            Math.cos(site.facing) * across +
+            Math.sin(site.facing) * ahead,
+          site.at[1] -
+            Math.sin(site.facing) * across +
+            Math.cos(site.facing) * ahead
+        ) + LIFT.road;
+
+    return (
+      mine.length > 0 &&
+      Math.min(...mine) <= paved &&
+      counterTop - paved >= storey / 4
+    );
+  });
+};
+
 // A city in each era (spec §7.3, `eras.ts`), its owner's age (D9) as its player carries it, a rival's stand-in's
 //  alike: its plan carries the era, and none with no age, so it's laid as it always has been; the same lots in every
 //  era; laid in its era's walls, none of another era's or those with no era; every roof out to its lot's edges and no
@@ -4362,11 +4430,13 @@ const landOf = (
   //  to its site's edges and up to its lintel's top, a storey over its era's smallest building and a storey more, its
   //  twelve columns six along its front and six along its back, spread across it, from its floor to its lintel, or an
   //  ancient one's three terraces, a hut's storey each; a marketplace paved out to its site's edges, a road's lift over
-  //  the land, with six stalls, each under an awning; and a factory's four ridges, and its two chimneys at its back
+  //  the land, with six stalls, each under an awning, each counter standing on the paving and clear of it; and a factory's four ridges, and its two chimneys at its back
   //  corners, one either side, on its roof, four storeys over its two-storey shed's eaves, or two over the tallest
   //  buildings a city its size has, size 30 over every house. Rioting and celebrating with all of them, with a street
   //  out every way, no puff of smoke reaching into any lower than its top, or into a chimney, nor a pennant's point in
   //  one; and City-66, rioting, whose smoke would reach into a chimney if it weren't told what stands among its roofs.
+  //  The sizes and heights it's checked against are written out here, not taken from the code's own numbers, so a
+  //  change to one of those shows.
   {
     const cityWith = (
         era: Era | undefined,
@@ -4604,60 +4674,67 @@ const landOf = (
               .map(({ at: here }) => axesOf(factorySite, here)[1]!.toFixed(5))
           );
 
-        return [
-          stands('Temple', temple),
-          stands('Marketplace', market),
-          stands('Factory', factory),
+        return {
+          templeStands: stands('Temple', temple),
+          stallsStand: stallsStand(
+            sites.Marketplace!,
+            market,
+            (pu, pv) => at.heightAt(pu, pv),
+            look.storey
+          ),
+          factoryStands: stands('Factory', factory),
           // Every point not on a house, the plaza or a street on one of its landmarks' sites.
-          landmarkPoints.every(({ at: here }) =>
+          onSites: landmarkPoints.every(({ at: here }) =>
             Object.values(sites).some((site) => fromSite(here, site!) < 1e-6)
           ),
-          look.roofing === 'conical'
-            ? // Its three terraces' tops, a hut's storey apart.
-              [1, 2, 3].every((terraces) =>
-                temple.some(
-                  ({ y, colour }) =>
-                    isIn(colour, look.walls) &&
-                    Math.abs(y - (templeBase + look.storey * terraces)) < 1e-6
+          temple:
+            look.roofing === 'conical'
+              ? // Its three terraces' tops, a hut's storey apart.
+                [1, 2, 3].every((terraces) =>
+                  temple.some(
+                    ({ y, colour }) =>
+                      isIn(colour, look.walls) &&
+                      Math.abs(y - (templeBase + look.storey * terraces)) < 1e-6
+                  )
                 )
-              )
-            : // Its ridge running back from its front, over its middle, and its stone up to its lintel's top.
-              ridgeAxes.every(([across]) => Math.abs(across) < 1e-6) &&
-              Math.max(...ridgeAxes.map(([, ahead]) => Math.abs(ahead))) >
-                templeSite.depth / 3 &&
-              Math.abs(
-                Math.max(...stone.map(({ y }) => y)) -
-                  (templeBase + look.storey * (look.storeys(1) + 2))
-              ) < 1e-6 &&
-              Math.abs(
-                Math.max(...stoneAxes.map(([across]) => Math.abs(across))) -
-                  templeSite.width / 2
-              ) < 1e-6 &&
-              Math.abs(
-                Math.max(...stoneAxes.map(([, ahead]) => Math.abs(ahead))) -
-                  templeSite.depth / 2
-              ) < 1e-6 &&
-              // Twelve columns, six along its front and six along its back, each as far in from them, spread across
-              //  it, each from its floor up to its lintel.
-              columns.length === 12 &&
-              columnAxes.filter(([, ahead]) => ahead > 0).length === 6 &&
-              columnAxes.every(
-                ([, ahead]) =>
-                  Math.abs(Math.abs(ahead) - Math.abs(columnAxes[0]![1]!)) <
-                    1e-6 && Math.abs(ahead) > templeSite.depth / 4
-              ) &&
-              Math.max(...columnAxes.map(([across]) => across)) -
-                Math.min(...columnAxes.map(([across]) => across)) >
-                templeSite.width / 2 &&
-              columns.every(([cu, cv]) =>
-                stone.some(
-                  ({ at: [pu, pv], y }) =>
-                    Math.abs(y - templeEaves) < 1e-6 &&
-                    Math.hypot(pu - cu, pv - cv) < columnWide / 2 + 1e-6
-                )
-              ),
+              : // Its ridge running back from its front, over its middle, and its stone up to its lintel's top.
+                ridgeAxes.every(([across]) => Math.abs(across) < 1e-6) &&
+                Math.max(...ridgeAxes.map(([, ahead]) => Math.abs(ahead))) >
+                  templeSite.depth / 3 &&
+                Math.abs(
+                  Math.max(...stone.map(({ y }) => y)) -
+                    (templeBase + look.storey * (look.storeys(1) + 2))
+                ) < 1e-6 &&
+                Math.abs(
+                  Math.max(...stoneAxes.map(([across]) => Math.abs(across))) -
+                    templeSite.width / 2
+                ) < 1e-6 &&
+                Math.abs(
+                  Math.max(...stoneAxes.map(([, ahead]) => Math.abs(ahead))) -
+                    templeSite.depth / 2
+                ) < 1e-6 &&
+                // Twelve columns, six along its front and six along its back, each as far in from them, spread across
+                //  it, each from its floor up to its lintel.
+                columns.length === 12 &&
+                columnAxes.filter(([, ahead]) => ahead > 0).length === 6 &&
+                columnAxes.every(
+                  ([, ahead]) =>
+                    Math.abs(Math.abs(ahead) - Math.abs(columnAxes[0]![1]!)) <
+                      1e-6 && Math.abs(ahead) > templeSite.depth / 4
+                ) &&
+                Math.max(...columnAxes.map(([across]) => across)) -
+                  Math.min(...columnAxes.map(([across]) => across)) >
+                  templeSite.width / 2 &&
+                columns.every(([cu, cv]) =>
+                  stone.some(
+                    ({ at: [pu, pv], y }) =>
+                      Math.abs(y - templeEaves) < 1e-6 &&
+                      Math.hypot(pu - cu, pv - cv) < columnWide / 2 + 1e-6
+                  )
+                ),
           // Paved out to its site's edges, a road's lift over the land.
-          paving.length > 0 &&
+          paved:
+            paving.length > 0 &&
             Math.abs(
               Math.max(...pavingAxes.map(([across]) => Math.abs(across))) -
                 sites.Marketplace!.width / 2
@@ -4670,10 +4747,11 @@ const landOf = (
               ({ at: [pu, pv], y }) =>
                 Math.abs(y - at.heightAt(pu, pv) - LIFT.road) < 5e-4
             ),
-          peaks.size,
-          ridges.size,
+          awnings: peaks.size,
+          ridges: ridges.size,
           // Two, at its back corners, one either side, each on its roof.
-          chimneys.length === 2 &&
+          chimneys:
+            chimneys.length === 2 &&
             chimneys.every(
               ({ axes: [across, ahead], reach }) =>
                 Math.abs(across) >= factorySite.width * 0.3 &&
@@ -4682,12 +4760,14 @@ const landOf = (
                 Math.abs(ahead) + reach <= factorySite.depth / 2
             ) &&
             chimneys[0]!.axes[0] * chimneys[1]!.axes[0] < 0,
-          Math.abs(
-            crown -
-              (factoryBase +
-                look.storey * Math.max(2 + 4, look.storeys(tierFor(8) + 2) + 2))
-          ) < 1e-6,
-        ];
+          crown:
+            Math.abs(
+              crown -
+                (factoryBase +
+                  look.storey *
+                    Math.max(2 + 4, look.storeys(tierFor(8) + 2) + 2))
+            ) < 1e-6,
+        };
       }),
       // A size-30 city's factory: its chimneys over every house.
       overHouses = [undefined, ...eras].map((era) => {
@@ -4874,7 +4954,7 @@ const landOf = (
       })();
 
     expect(
-      'a city’s temple, marketplace and factory, from its buildings, each drawn on its site in its era, on the ground: a temple’s gable to its front and its columns along its front and back, a marketplace paved with six stalls, a factory’s four ridges and its chimneys at its back over the city; no smoke or pennant through them, where smoke would go if they weren’t there',
+      'a city’s temple, marketplace and factory, from its buildings, each drawn on its site in its era, on the ground: a temple’s gable to its front and its columns along its front and back, a marketplace paved with six stalls standing on it, a factory’s four ridges and its chimneys at its back over the city; no smoke or pennant through them, where smoke would go if they weren’t there',
       [
         overlayFor(
           cityWith(undefined, ['Factory', 'Bank', ...all.slice(0, 2)]),
@@ -4888,18 +4968,18 @@ const landOf = (
       [
         ['Temple', 'Marketplace', 'Factory'],
         ['Palace', 'Temple', 'Marketplace', 'Factory'],
-        [undefined, ...eras].map(() => [
-          true,
-          true,
-          true,
-          true,
-          true,
-          true,
-          6,
-          4,
-          true,
-          true,
-        ]),
+        [undefined, ...eras].map(() => ({
+          templeStands: true,
+          stallsStand: true,
+          factoryStands: true,
+          onSites: true,
+          temple: true,
+          paved: true,
+          awnings: 6,
+          ridges: 4,
+          chimneys: true,
+          crown: true,
+        })),
         [undefined, ...eras].map(() => true),
         { smoke: 0, pennants: 0, unwarned: true },
       ]
@@ -9252,6 +9332,72 @@ const pointsColoured = (mesh: OverlayMesh, css: string) => {
         middle.length > 0,
         middle.every(
           ([, y]) => y >= surfaceOf(0.097) + BRIDGE.clearance + LIFT.road - 1e-9
+        ),
+      ],
+      [true, true]
+    );
+  }
+
+  // A city's marketplace with a river running across its site, from north to south through its middle: its paving on
+  //  the deck there, its stalls standing on it, each counter's top clear of the paving where it stands.
+  {
+    const city = overlayFor(
+        {
+          ...square([]),
+          city: {
+            id: 'City-Market',
+            name: 'Market',
+            growth: { size: 8 },
+            improvements: [{ _: 'Marketplace' }],
+          },
+        } as unknown as Parameters<typeof overlayFor>[0],
+        []
+      )!,
+      at = place(17, 3),
+      site = sprawl(at, city.city!, [
+        at.centre[0],
+        at.centre[1] + IN_FRONT_OF_CITY,
+      ]).sites!.Marketplace!,
+      level = 0.097,
+      river: RiverPath = {
+        points: [
+          [site.at[0], 2.5],
+          [site.at[0], 3.5],
+          [site.at[0], 4.5],
+        ],
+        widths: [RIVER_WIDTH, RIVER_WIDTH, RIVER_WIDTH],
+        levels: [level, level, level],
+      },
+      land = cut(0.1, river),
+      // A bridge's deck over it, as high as `BRIDGE` has it, or none.
+      deckOf = (pu: number, pv: number) => {
+        const [distance, width] = riverNear(river, pu, pv),
+          out = Math.max(0, distance - width - BRIDGE.past);
+
+        return out <= BRIDGE.reach
+          ? surfaceOf(level) + BRIDGE.clearance - BRIDGE.slope * out
+          : -Infinity;
+      },
+      mesh = laid(city, land, [river]),
+      points = pointsOf(mesh).map(([pu, py, pv], index) => ({
+        at: [pu, pv] as [number, number],
+        y: py,
+        colour: [
+          mesh.colours[index * 3]!,
+          mesh.colours[index * 3 + 1]!,
+          mesh.colours[index * 3 + 2]!,
+        ],
+      }));
+
+    expect(
+      'a marketplace with a river across it: its stalls standing on the paving on the deck, each counter clear of it',
+      [
+        deckOf(...site.at) > land(...site.at),
+        stallsStand(
+          site,
+          points,
+          (pu, pv) => Math.max(land(pu, pv), deckOf(pu, pv)),
+          UNDATED.storey
         ),
       ],
       [true, true]
