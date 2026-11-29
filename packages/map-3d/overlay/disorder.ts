@@ -160,13 +160,15 @@ const column = (
  * What a city in disorder is laid with, `columns` columns of it (`disorderColumns`): on the middle at `centre`, its
  *  units standing at `units`, its buildings' `roofs`, seeded `seed`, and `ground` the land's height at a point. Fires
  *  only on roofs behind its middle, chosen by its seed, whose whole column keeps `DISORDER_ROOM` from its units and
- *  whose smoke is over every roof it reaches, as far as the roof's corners; their flames rising from the eaves, half
- *  as wide as the roof each, so they're within it. With none, one on the ground behind its plaza.
+ *  whose smoke is over every roof it reaches, and what stands `among` them (a palace's, which burn not), as far as
+ *  the roof's corners; their flames rising from the eaves, half as wide as the roof each, so they're within it. With
+ *  none, one on the ground behind its plaza, or further back where what stands among them is there, or none.
  */
 export const disorderPieces = ({
   centre,
   units,
   roofs,
+  among = [],
   seed,
   columns,
   ground,
@@ -174,6 +176,7 @@ export const disorderPieces = ({
   centre: readonly [number, number];
   units: readonly [number, number];
   roofs: readonly Roof[];
+  among?: readonly Roof[];
   seed: number;
   columns: number;
   ground: (u: number, v: number) => number;
@@ -187,7 +190,7 @@ export const disorderPieces = ({
         (piece) =>
           nearestTo(piece, units) >= DISORDER_ROOM &&
           (piece.kind === 'fire' ||
-            roofs.every(
+            [...roofs, ...among].every(
               (roof) =>
                 Math.hypot(
                   piece.at[0] - roof.at[0],
@@ -225,8 +228,21 @@ export const disorderPieces = ({
     return burning.flat();
   }
 
+  // Behind its plaza, or further back where what stands among its roofs is there: a palace doesn't burn.
   const u = centre[0],
-    v = centre[1] - DISORDER.behindPlaza;
+    v = [0, 0.08, 0.16]
+      .map((further) => centre[1] - DISORDER.behindPlaza - further)
+      .find((each) =>
+        among.every(
+          (roof) =>
+            Math.hypot(u - roof.at[0], each - roof.at[1]) >=
+            roof.width * Math.SQRT1_2 + DISORDER.fireWidth / 2
+        )
+      );
+
+  if (v === undefined) {
+    return [];
+  }
 
   return column(
     u,

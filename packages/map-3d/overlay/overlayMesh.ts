@@ -52,9 +52,11 @@ import {
   Lot,
   Run,
   STREET,
+  Site,
   UNIT_ROOM,
   WALLS,
   footprintOf,
+  siteFootprint,
   sprawl,
   suburb,
 } from './sprawl';
@@ -1740,7 +1742,8 @@ const city = (layer: Layer, plan: CityPlan): void => {
     [u, v] = place.centre,
     // Where its units stand, in front of its buildings, which keep clear of them, as its disorder does.
     units: [number, number] = [u, v + IN_FRONT_OF_CITY],
-    { plaza, streets, lots } = sprawl(place, plan, units);
+    layout = sprawl(place, plan, units),
+    { plaza, streets, lots } = layout;
 
   // On a bridge's deck where it's over a river, as the roads that come into it are, so they meet it at its height.
   layer.disc(plaza.at, plaza.radius, PAVING, LIFT.road, 16, true);
@@ -1751,6 +1754,13 @@ const city = (layer: Layer, plan: CityPlan): void => {
   const look = lookOf(plan.era);
 
   lots.forEach((lot) => house(layer, lot, { look }));
+
+  // Its palace, if it's the capital, where there's room for it; and what stands there, for its smoke and flags to keep
+  //  clear of.
+  const landmarks =
+    layout.palace === undefined
+      ? []
+      : palace(layer, layout.palace, look, plan.tier);
 
   // Its walls, if it has them, round its buildings, with gates where its streets leave.
   if (plan.walled === true) {
@@ -1773,6 +1783,7 @@ const city = (layer: Layer, plan: CityPlan): void => {
       centre: [u, v],
       units,
       roofs: roofs(),
+      among: landmarks,
       seed: plan.seed,
       columns: plan.disorder ?? 0,
       ground: (gu, gv) => layer.ground(gu, gv),
@@ -1789,6 +1800,7 @@ const city = (layer: Layer, plan: CityPlan): void => {
       centre: [u, v],
       units,
       roofs: roofs(),
+      among: landmarks,
       seed: plan.seed,
       flags: plan.celebration ?? 0,
     }).forEach(({ at, size, colour, turn }) =>
@@ -1916,6 +1928,169 @@ const house = (
     roofCss,
     [0, facing + Math.PI / 4, 0]
   );
+};
+
+// How many storeys a palace's hall has, as its era builds them (`EraLook#storeys`), and an ancient one's, under its
+//  cone; how many more its tower rises over the hall; and how wide an ancient palace's side huts are, of its depth.
+const PALACE_HALL = 2,
+  PALACE_HUT = 3,
+  PALACE_TOWER = 3,
+  PALACE_HUTS = 0.6;
+
+/** How wide a palace's tower is, of the palace's depth. */
+export const PALACE_TOWER_WIDE = 0.6;
+
+/**
+ * A capital's palace on its site (`sprawl.ts`'s `Site`), in its era (`eras.ts`), its walls and roofs in its era's
+ *  first colours: a hall across its front, under a roof whose ridge runs along it (a slab, modern), and a tower over
+ *  its middle, three storeys over the hall, and a storey over the tallest building a city as tall as `tier` has
+ *  (`tierFor`), under a pyramid where its era's roofs are gabled, or else a dome, a modern one's among the flat roofs
+ *  of the blocks round it. In the ancient era, a great round hall under a cone, three huts' storeys tall, with a hut
+ *  either side. Standing on the land where it is, from the lowest of it. Returns what stands there, as roofs, for
+ *  what's laid round it to keep clear of.
+ */
+const palace = (
+  layer: Layer,
+  site: Site,
+  look: EraLook,
+  tier: number
+): Roof[] => {
+  const {
+      at: [pu, pv],
+      facing,
+      width,
+      depth,
+    } = site,
+    corners = siteFootprint(site),
+    // The ground at its middle, its corners and its sides' middles: it's wider than a house, so the ground can bow
+    //  between its corners.
+    grounds = [
+      site.at,
+      ...corners,
+      ...corners.map(([cu, cv], index): [number, number] => {
+        const [nu, nv] = corners[(index + 1) % corners.length]!;
+
+        return [(cu + nu) / 2, (cv + nv) / 2];
+      }),
+    ].map(([gu, gv]) => layer.ground(gu, gv)),
+    low = Math.min(...grounds) - 0.005,
+    base = Math.max(...grounds),
+    walls = look.walls[0]!,
+    roof = look.roofs[0]!,
+    // Along its front, from its middle.
+    across = [Math.cos(facing), -Math.sin(facing)] as const;
+
+  if (look.roofing === 'conical') {
+    // A round hall, `wide` across, at (`hu`, `hv`), `storeys` tall, under a cone as its era's huts are; and its roof.
+    const hut = (
+      hu: number,
+      hv: number,
+      wide: number,
+      storeys: number
+    ): Roof => {
+      const top = base + look.storey * storeys,
+        rise = wide * look.rise;
+
+      layer.solid(
+        cylinder,
+        [hu, (low + top) / 2, hv],
+        [wide * WALLED, top - low, wide * WALLED],
+        walls
+      );
+      layer.solid(cone, [hu, top + rise / 2, hv], [wide, rise, wide], roof);
+
+      return { at: [hu, hv], width: wide, eaves: top, peak: top + rise };
+    };
+
+    return [
+      hut(pu, pv, depth, PALACE_HUT),
+      ...[-1, 1].map((side) => {
+        const out = width / 2 - (depth * PALACE_HUTS) / 2;
+
+        return hut(
+          pu + across[0] * side * out,
+          pv + across[1] * side * out,
+          depth * PALACE_HUTS,
+          1
+        );
+      }),
+    ];
+  }
+
+  const storeys = look.storeys(PALACE_HALL),
+    top = base + look.storey * storeys,
+    rise = depth * look.rise;
+
+  layer.solid(
+    box,
+    [pu, (low + top) / 2, pv],
+    [width * WALLED, top - low, depth * WALLED],
+    walls,
+    [0, facing, 0]
+  );
+
+  if (look.roofing === 'flat') {
+    layer.solid(box, [pu, top + rise / 2, pv], [width, rise, depth], roof, [
+      0,
+      facing,
+      0,
+    ]);
+  } else {
+    // Two slopes to a ridge along its front, out to its edges, as a gabled house's are, turned a quarter.
+    layer.solid(
+      prism,
+      [pu, top + rise / 3, pv],
+      [depth / (Math.sqrt(3) / 2), width, rise / 0.75],
+      roof,
+      [-Math.PI / 2, facing + Math.PI / 2, 0],
+      'YXZ'
+    );
+  }
+
+  // Its tower, over its middle: over the hall, and over the city's tallest buildings, near its middle, a storey taller
+  //  each six sizes than its others (`Lot#storeys`), and some a storey taller still.
+  const wide = depth * PALACE_TOWER_WIDE,
+    crown =
+      base +
+      look.storey *
+        Math.max(storeys + PALACE_TOWER, look.storeys(tier + 2) + 1);
+
+  layer.solid(
+    box,
+    [pu, (low + crown) / 2, pv],
+    [wide, crown - low, wide],
+    walls,
+    [0, facing, 0]
+  );
+
+  if (look.roofing === 'gabled') {
+    layer.solid(
+      pyramid,
+      [pu, crown + wide * 0.4, pv],
+      [wide * Math.SQRT2, wide * 0.8, wide * Math.SQRT2],
+      roof,
+      [0, facing + Math.PI / 4, 0]
+    );
+  } else {
+    // A dome over the tower's top.
+    layer.solid(dome, [pu, crown, pv], [wide, wide, wide], roof);
+  }
+
+  // What stands there, as roofs: the hall's, as wide as its corners reach from its middle, and the tower's.
+  return [
+    {
+      at: site.at,
+      width: Math.hypot(width, depth) * Math.SQRT1_2,
+      eaves: top,
+      peak: top + rise,
+    },
+    {
+      at: site.at,
+      width: wide,
+      eaves: crown,
+      peak: crown + (look.roofing === 'gabled' ? wide * 0.8 : wide / 2),
+    },
+  ];
 };
 
 /**

@@ -37,6 +37,7 @@ import overlayMesh, {
   BRIDGE,
   BRIDGE_COLOURS,
   CITY_WALLS,
+  PALACE_TOWER_WIDE,
   FARMSTEAD_COLOURS,
   FORTRESS,
   FORTRESS_COLOURS,
@@ -78,11 +79,19 @@ import sprawl, {
   Lot,
   ROADSIDE,
   STREET,
+  PLAZA,
+  Site,
   UNIT_ROOM,
   WALLS,
   citySeed,
+  footprintOf,
+  fromFootprint,
+  fromSite,
+  siteFootprint,
+  tierFor,
 } from '@civ-clone/ui-map-3d/overlay/sprawl';
 import { IN_FRONT_OF_CITY } from '@civ-clone/ui-map-3d/markers/drawMarker';
+import { PALACE } from '@civ-clone/ui-map-3d/overlay/landmarks';
 import {
   DISORDER,
   DISORDER_ROOM,
@@ -3930,6 +3939,413 @@ const landOf = (
     [undefined, ...eras].map(flying),
     [undefined, ...eras].map(() => [flagsFor(8), true])
   );
+
+  // A capital, in each era (`landmarks.ts`): its plan has its palace, from its buildings, and a city with other
+  //  buildings, or none, has the plan it always had; its palace laid on its site as its sprawl finds it, all of it
+  //  there, on the ground, its tower two storeys over its hall's eaves and more, or an ancient one's hall three huts'
+  //  storeys tall; and rioting or celebrating it has as many fires and flags as the same city that isn't the capital.
+  {
+    const capitalOf = (
+        era?: Era,
+        buildings: string[] = ['Palace'],
+        rioting = false,
+        celebrating = false,
+        size = 8
+      ) => {
+        const tile = eraCity(era, rioting, celebrating, size) as unknown as {
+          city: object;
+        };
+
+        return {
+          ...tile,
+          city: { ...tile.city, improvements: buildings.map((_) => ({ _ })) },
+        } as unknown as Parameters<typeof overlayFor>[0];
+      },
+      plain = JSON.stringify(overlayFor(eraCity(), [])!.city),
+      // Each point laid on the palace's site, as its sprawl finds it, where nothing else stands; and the ground's
+      //  highest under it.
+      onSite = (era?: Era) => {
+        const overlay = overlayFor(capitalOf(era), [])!,
+          site = sprawl(at, overlay.city!, units).palace!,
+          laid = soup(),
+          found: [number, number, number][] = [];
+
+        layOverlay(overlay, at, laid);
+
+        for (let point = 0; point < laid.positions.length; point += 3) {
+          const here: [number, number, number] = [
+            laid.positions[point]!,
+            laid.positions[point + 1]!,
+            laid.positions[point + 2]!,
+          ];
+
+          if (fromSite([here[0], here[2]], site) < 1e-6) {
+            found.push(here);
+          }
+        }
+
+        const grounds = [site.at, ...siteFootprint(site)].map(([gu, gv]) =>
+          at.heightAt(gu, gv)
+        );
+
+        return {
+          found,
+          low: Math.min(...grounds),
+          base: Math.max(...grounds),
+        };
+      },
+      drawn = [undefined, ...eras].map((era) => {
+        const { found, low, base } = onSite(era),
+          look = era ? LOOKS[era] : UNDATED,
+          ys = found.map(([, y]) => y);
+
+        return [
+          found.length > 0,
+          Math.min(...ys) <= low + 1e-6,
+          Math.max(...ys) >=
+            base +
+              look.storey *
+                (look.roofing === 'conical' ? 3 : look.storeys(2) + 2) -
+              1e-6,
+        ];
+      }),
+      // A capital's points that aren't on its houses' lots, its plaza or its streets, as its sprawl lays them out: its
+      //  palace's; and its houses', how high they reach.
+      palaceOf = (overlay: SquareOverlay, era?: Era) => {
+        const layout = sprawl(at, overlay.city!, units),
+          lots = layout.lots.map(footprintOf),
+          laid = soup(),
+          palacePoints: [number, number, number][] = [],
+          walls = (era ? LOOKS[era] : UNDATED).walls.map(
+            (css) => new Color(css)
+          ),
+          // Whether the point at `index` is in one of `colours`.
+          isIn = (colours: Color[], index: number) =>
+            colours.some(
+              ({ r, g, b }) =>
+                Math.abs(laid.colours[index]! - r) < 1e-4 &&
+                Math.abs(laid.colours[index + 1]! - g) < 1e-4 &&
+                Math.abs(laid.colours[index + 2]! - b) < 1e-4
+            ),
+          inWalls = (index: number) => isIn(walls, index),
+          // A fire's or a flag's, which stand on its houses' roofs, not its palace.
+          flamesAndFlags = [...FLAMES, POLE, ...PENNANTS].map(
+            (css) => new Color(css)
+          );
+        // How high its houses reach, and their walls (their eaves); and how high its palace's walls reach (its tower's
+        //  top, under its roof).
+        let houses = -Infinity,
+          eaves = -Infinity,
+          crown = -Infinity;
+
+        layOverlay(overlay, at, laid);
+
+        for (let point = 0; point < laid.positions.length; point += 3) {
+          const [pu, py, pv] = [
+            laid.positions[point]!,
+            laid.positions[point + 1]!,
+            laid.positions[point + 2]!,
+          ];
+
+          if (isIn(flamesAndFlags, point)) {
+            continue;
+          }
+
+          if (lots.some((corners) => fromFootprint([pu, pv], corners) < 1e-6)) {
+            houses = Math.max(houses, py);
+            eaves = inWalls(point) ? Math.max(eaves, py) : eaves;
+          } else if (
+            Math.hypot(pu - at.centre[0], pv - at.centre[1]) > PLAZA + 1e-6 &&
+            layout.streets.every(([[au, av], [bu, bv]]) => {
+              const du = bu - au,
+                dv = bv - av,
+                t = Math.max(
+                  0,
+                  Math.min(
+                    1,
+                    ((pu - au) * du + (pv - av) * dv) / (du * du + dv * dv)
+                  )
+                );
+
+              return (
+                Math.hypot(pu - au - du * t, pv - av - dv * t) >
+                STREET / 2 + 1e-6
+              );
+            })
+          ) {
+            palacePoints.push([pu, py, pv]);
+            crown = inWalls(point) ? Math.max(crown, py) : crown;
+          }
+        }
+
+        return {
+          site: layout.palace!,
+          points: palacePoints,
+          houses,
+          eaves,
+          crown,
+          laid,
+        };
+      },
+      // With a street north, so its palace stands turned round from it, in each era: whether it's turned, every point
+      //  of it on its site, and how far short of its site's edges it reaches, along its front and back to front.
+      turned = [undefined, ...eras].map((era) => {
+        const { site, points } = palaceOf(
+            overlayFor(capitalOf(era), [neighbour([0, -1], ['Road'])])!
+          ),
+          [cu, cv] = site.at,
+          acrossOf = ([pu, , pv]: [number, number, number]) =>
+            Math.abs(
+              (pu - cu) * Math.cos(site.facing) -
+                (pv - cv) * Math.sin(site.facing)
+            ),
+          aheadOf = ([pu, , pv]: [number, number, number]) =>
+            Math.abs(
+              (pu - cu) * Math.sin(site.facing) +
+                (pv - cv) * Math.cos(site.facing)
+            );
+
+        return [
+          Math.abs(Math.sin(site.facing)) > 0.1,
+          points.length > 0 &&
+            points.every(([pu, , pv]) => fromSite([pu, pv], site) < 1e-6),
+          site.width / 2 - Math.max(...points.map(acrossOf)) < 0.005,
+          site.depth / 2 - Math.max(...points.map(aheadOf)) < 0.005,
+        ];
+      }),
+      // A big capital, size 30, in each era: whether its palace stands over its tallest house.
+      // Its tower's walls, over its own ground, a storey over the tallest building a city its size builds, size 30
+      //  (`Lot#storeys`, up to its tier and two: as tall as its tallest houses, whose ground can lie a little higher),
+      //  and three over its hall's at size 8: none in the ancient era, whose hall stands alone. And size 30, its top
+      //  over every house's.
+      over = [undefined, ...eras].map((era) => {
+        const look = era ? LOOKS[era] : UNDATED,
+          baseOf = (site: Site) =>
+            Math.max(
+              ...[site.at, ...siteFootprint(site)].map(([gu, gv]) =>
+                at.heightAt(gu, gv)
+              )
+            ),
+          big = palaceOf(
+            overlayFor(capitalOf(era, ['Palace'], false, false, 30), [])!,
+            era
+          ),
+          small = palaceOf(overlayFor(capitalOf(era), [])!, era);
+
+        return [
+          Math.max(...big.points.map(([, y]) => y)) > big.houses,
+          look.roofing === 'conical' ||
+            big.crown >=
+              baseOf(big.site) +
+                look.storey * (look.storeys(tierFor(30) + 2) + 1) -
+                1e-6,
+          look.roofing === 'conical' ||
+            small.crown >=
+              baseOf(small.site) + look.storey * (look.storeys(2) + 3) - 1e-6,
+          // Its tower's cap: a pyramid, 0.8 of the tower's width tall, where its era's roofs are gabled, or else a
+          //  dome, half its width.
+          look.roofing === 'conical' ||
+            Math.abs(
+              Math.max(...small.points.map(([, y]) => y)) -
+                small.crown -
+                small.site.depth *
+                  PALACE_TOWER_WIDE *
+                  (look.roofing === 'gabled' ? 0.8 : 0.5)
+            ) < 1e-6,
+        ];
+      }),
+      // On land with a dip under the middle of its palace's back, where its sides' middles are taken: its hall's foot
+      //  down into it.
+      dipped = (() => {
+        const [cu, cv] = at.centre,
+          // Its palace, with no streets: on the first ring due north, facing the middle, its back 0.05 behind it.
+          dip: [number, number] = [cu, cv - 0.124 - PALACE.depth / 2],
+          dipping = place(17, 3, {
+            height: (pu, pv) =>
+              0.1 -
+              0.03 *
+                Math.exp(-((pu - dip[0]) ** 2 + (pv - dip[1]) ** 2) / 0.0002),
+          }),
+          overlay = overlayFor(capitalOf(), [])!,
+          site = sprawl(dipping, overlay.city!, units).palace!,
+          laid = soup(),
+          lows: number[] = [];
+
+        layOverlay(overlay, dipping, laid);
+
+        for (let point = 0; point < laid.positions.length; point += 3) {
+          if (
+            fromSite(
+              [laid.positions[point]!, laid.positions[point + 2]!],
+              site
+            ) < 1e-6
+          ) {
+            lows.push(laid.positions[point + 1]!);
+          }
+        }
+
+        return [
+          Math.hypot(site.at[0] - cu, site.at[1] - (cv - 0.124)) < 1e-9,
+          Math.min(...lows) <= dipping.heightAt(...dip) + 1e-6,
+        ];
+      })(),
+      // Rioting and celebrating, capitals with a street out every way, which pushes the palace out among the houses: 20
+      //  of size 30, with no era and in the ancient one, whose palace is a round hall among huts; and some, with no
+      //  era, found to have smoke or pennants that would cross it if they weren't told it's there. How many of their
+      //  smoke's points, and their pennants', are in its hall, on its footprint lower than its ridge, or in its tower,
+      //  lower than its top.
+      crossing = (() => {
+        const everyWay = [
+            [0, -1],
+            [1, -1],
+            [1, 0],
+            [1, 1],
+            [0, 1],
+            [-1, 1],
+            [-1, 0],
+            [-1, -1],
+          ].map((offset) => neighbour(offset as [number, number], ['Road'])),
+          pennants = PENNANTS.map((css) => new Color(css)),
+          counted = { smoke: 0, pennants: 0 };
+
+        (
+          [
+            ...Array.from({ length: 20 }, (_, city) =>
+              [undefined, 'ancient' as Era].flatMap((era) => [
+                [city, 30, true, era],
+                [city, 30, false, era],
+              ])
+            ).flat(),
+            [59, 20, true, undefined],
+            [197, 20, true, undefined],
+            [1118, 12, false, undefined],
+            [1471, 20, false, undefined],
+            [1477, 12, false, undefined],
+          ] as [number, number, boolean, Era | undefined][]
+        ).forEach(([city, size, rioting, era]) => {
+          {
+            const tile = capitalOf(
+                era,
+                ['Palace'],
+                rioting,
+                !rioting,
+                size
+              ) as unknown as { city: object },
+              { site, points, laid } = palaceOf(
+                overlayFor(
+                  {
+                    ...tile,
+                    city: { ...tile.city, id: `City-${city}` },
+                  } as unknown as Parameters<typeof overlayFor>[0],
+                  everyWay
+                )!
+              ),
+              // Along its front and front to back, from its middle.
+              axes = ([pu, pv]: readonly [number, number]) => [
+                Math.abs(
+                  (pu - site.at[0]) * Math.cos(site.facing) -
+                    (pv - site.at[1]) * Math.sin(site.facing)
+                ),
+                Math.abs(
+                  (pu - site.at[0]) * Math.sin(site.facing) +
+                    (pv - site.at[1]) * Math.cos(site.facing)
+                ),
+              ],
+              tower = (site.depth * PALACE_TOWER_WIDE) / 2,
+              inTower = (pu: number, pv: number) =>
+                axes([pu, pv]).every((off) => off <= tower + 1e-6),
+              ridge = Math.max(
+                ...points
+                  .filter(([pu, , pv]) => !inTower(pu, pv))
+                  .map(([, y]) => y)
+              ),
+              top = Math.max(...points.map(([, y]) => y)),
+              inside = (pu: number, py: number, pv: number) =>
+                (fromSite([pu, pv], site) === 0 && py < ridge) ||
+                (inTower(pu, pv) && py < top);
+
+            if (rioting) {
+              for (let at = 0; at < laid.smoke.positions.length; at += 3) {
+                counted.smoke += inside(
+                  laid.smoke.positions[at]!,
+                  laid.smoke.positions[at + 1]!,
+                  laid.smoke.positions[at + 2]!
+                )
+                  ? 1
+                  : 0;
+              }
+            } else {
+              for (let at = 0; at < laid.positions.length; at += 3) {
+                counted.pennants +=
+                  pennants.some(
+                    ({ r, g, b }) =>
+                      Math.abs(laid.colours[at]! - r) < 1e-4 &&
+                      Math.abs(laid.colours[at + 1]! - g) < 1e-4 &&
+                      Math.abs(laid.colours[at + 2]! - b) < 1e-4
+                  ) &&
+                  inside(
+                    laid.positions[at]!,
+                    laid.positions[at + 1]!,
+                    laid.positions[at + 2]!
+                  )
+                    ? 1
+                    : 0;
+              }
+            }
+          }
+        });
+
+        return counted;
+      })(),
+      // Whether a capital rioting has as many fires' flames as the same city that isn't the capital, and celebrating as
+      //  many flags' poles.
+      fires = (era?: Era) =>
+        pointsIn(overlayFor(capitalOf(era, ['Palace'], true), [])!, FLAMES)
+          .length ===
+        pointsIn(overlayFor(capitalOf(era, [], true), [])!, FLAMES).length,
+      flags = (era?: Era) =>
+        pointsIn(overlayFor(capitalOf(era, ['Palace'], false, true), [])!, [
+          POLE,
+        ]).length ===
+        pointsIn(overlayFor(capitalOf(era, [], false, true), [])!, [POLE])
+          .length;
+
+    expect(
+      'a capital has its palace, from its buildings, drawn on its site in its era, on the ground, its tower over its hall; rioting or celebrating, as many fires and flags as any city',
+      [
+        overlayFor(capitalOf(), [])!.city!.landmarks,
+        overlayFor(capitalOf(undefined, ['Temple', 'Palace']), [])!.city!
+          .landmarks,
+        JSON.stringify(
+          overlayFor(capitalOf(undefined, ['Temple']), [])!.city
+        ) === plain,
+        JSON.stringify(overlayFor(capitalOf(undefined, []), [])!.city) ===
+          plain,
+        sprawl(at, overlayFor(eraCity(), [])!.city!, units).palace,
+        drawn,
+        [undefined, ...eras].map(fires),
+        [undefined, ...eras].map(flags),
+        turned,
+        over,
+        crossing,
+        dipped,
+      ],
+      [
+        ['Palace'],
+        ['Palace'],
+        true,
+        true,
+        undefined,
+        [undefined, ...eras].map(() => [true, true, true]),
+        [undefined, ...eras].map(() => true),
+        [undefined, ...eras].map(() => true),
+        [undefined, ...eras].map(() => [true, true, true, true]),
+        [undefined, ...eras].map(() => [true, true, true, true]),
+        { smoke: 0, pennants: 0 },
+        [true, true],
+      ]
+    );
+  }
 
   // A big modern city, on flat land: how many storeys its tallest building has, and how tall its tallest roof stands
   //  over its walls' foot, sunk a little under the ground, against `TOWERS` storeys and a slab on the widest lot.

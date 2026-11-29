@@ -7,6 +7,7 @@
 //  that joins nothing is drawn on its own. The ways are the world's topology's, so a road follows square, hex or
 //  diamond neighbours alike. What's there is the engine's to say: this only draws it.
 
+import landmarksOf from './landmarks';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { growthOf } from '@civ-clone/ui-models-builtin/vegetation';
 import { disorderColumns } from './disorder';
@@ -138,7 +139,8 @@ export const overlayFor = (
       //  comes in, as it lays its half (a road where the city's square has one too, or a railroad, which joins a city),
       //  and towards the sea. In civil disorder, fires on its roofs (`disorder.ts`); celebrating, flags on them
       //  (`celebration.ts`), as the city's shown. Built in its owner's age (`eras.ts`, D9), a rival's as its stand-in
-      //  carries it, and walled where it has walls, a rival's as its stand-in says (#1170).
+      //  carries it, and walled where it has walls, a rival's as its stand-in says (#1170). Its landmarks
+      //  (`landmarks.ts`), those of its buildings the map draws so: your own city's, as a rival's aren't sent.
       city: planFor(
         townSeedOf(tile, city),
         city.growth?.size ?? 1,
@@ -163,7 +165,8 @@ export const overlayFor = (
           ? flagsFor(city.growth?.size ?? 1)
           : 0,
         city.player?.era ?? null,
-        city.walled === true
+        city.walled === true,
+        landmarksOf((city.improvements ?? []).map(({ _ }) => _))
       ),
       suburbs: [],
       beside: [],

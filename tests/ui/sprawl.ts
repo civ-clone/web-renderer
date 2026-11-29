@@ -32,11 +32,16 @@ import sprawl, {
   Lot,
   PLAZA,
   ROADSIDE,
+  SPRAWL_REACH,
   SprawlPlace,
   STREET,
   UNIT_ROOM,
   WALKWAY,
+  apart,
   citySeed,
+  footprintOf,
+  siteFootprint,
+  stripOf,
   lotsFor,
   planFor,
   suburb,
@@ -44,6 +49,7 @@ import sprawl, {
   suburbStepsFor,
   tierFor,
 } from '@civ-clone/ui-map-3d/overlay/sprawl';
+import { PALACE } from '@civ-clone/ui-map-3d/overlay/landmarks';
 import {
   FORTRESS_COLOURS,
   OverlayMesh,
@@ -2212,6 +2218,302 @@ expect(
       planFor(5, 9, [east], [], 0, 0).celebration,
     ],
     [[2, 2, 3, 3, 5, 7, 8], [], 0, true, 2, 5, true, true, [], undefined]
+  );
+}
+
+// What stands among a city's roofs and flies no flag, as a capital's palace: a roof whose pennant would cross it, lower
+//  than its top, flies none, whichever way the wind blows, where without it, it would.
+{
+  const roof = { at: [0.5, 0.3] as const, width: 0.05, eaves: 0.1, peak: 0.12 },
+    // Tall, and as wide round the roof as a pennant reaches, every way.
+    tower = { at: [0.5, 0.3] as const, width: 0.2, eaves: 0.5, peak: 0.6 },
+    flown = (among: (typeof tower)[]) =>
+      [1, 2, 3, 4, 5, 6, 7, 8].map(
+        (seed) =>
+          celebrationPieces({
+            centre: [0.5, 0.5],
+            units: [0.5, 0.76],
+            roofs: [roof],
+            among,
+            seed,
+            flags: 1,
+          }).length > 0
+      );
+
+  expect(
+    'a roof whose pennant would cross what stands among the roofs, lower than its top, flies no flag; without it, it does',
+    [flown([tower]), flown([])],
+    [
+      [false, false, false, false, false, false, false, false],
+      [true, true, true, true, true, true, true, true],
+    ]
+  );
+}
+
+// With no roof to burn on, a city in disorder burns on the ground behind its plaza, 0.2 behind its middle; or further
+//  back, 0.28 or 0.36, where what stands among its roofs (a palace, which doesn't burn) is there; or not at all where
+//  it reaches all the way back.
+{
+  const behind = (among: { at: [number, number]; width: number }[]) =>
+    disorderPieces({
+      centre: [0.5, 0.5],
+      units: [0.5, 0.76],
+      roofs: [],
+      among: among.map(({ at, width }) => ({
+        at,
+        width,
+        eaves: 0.3,
+        peak: 0.4,
+      })),
+      seed: 3,
+      columns: 1,
+      ground: () => 0.1,
+    })
+      .filter(({ kind }) => kind === 'fire')
+      .map(({ at }) => Number((0.5 - at[2]).toFixed(6)))
+      // Its flames, side by side.
+      .filter((each, index, all) => all.indexOf(each) === index);
+
+  expect(
+    'with no roof to burn on, a fire on the ground behind the plaza, or further back where a palace is, or none',
+    [
+      behind([]),
+      behind([{ at: [0.5, 0.31], width: 0.06 }]),
+      behind([{ at: [0.5, 0.2], width: 0.4 }]),
+    ],
+    [[DISORDER.behindPlaza], [0.28], []]
+  );
+}
+
+// Where a capital's palace stands, on the square grid: as near the middle as there's room, and then as near north,
+//  trying east before west, facing the middle. With no streets, on the first ring due north; with one north, a ring out
+//  and five thirty-seconds of a turn east; with them north-east and north-west, two rings out, due north, between
+//  them; and with one every way, on the last ring, two thirty-seconds east.
+{
+  const place = squareAt(5, 5),
+    [u, v] = place.centre,
+    inFront: Point = [u, v + IN_FRONT_OF_CITY],
+    siteOf = (ways: [number, number][]) => {
+      const site = sprawl(
+          place,
+          planFor(7, 8, ways, [], 0, 0, null, false, ['Palace']),
+          inFront
+        ).palace!,
+        [su, sv] = site.at;
+
+      return [
+        Number(Math.hypot(su - u, sv - v).toFixed(6)),
+        Number(
+          ((Math.atan2(sv - v, su - u) + Math.PI / 2) / (Math.PI / 16)).toFixed(
+            6
+          )
+        ),
+        Math.abs(site.facing - Math.atan2(u - su, v - sv)) < 1e-9,
+      ];
+    };
+
+  expect(
+    'a capital’s palace as near the middle as there’s room, then as near north, east before west, facing the middle: with no streets, one north, two either side of north, and every way',
+    [
+      siteOf([]),
+      siteOf([[0, -1]]),
+      siteOf([
+        [1, -1],
+        [-1, -1],
+      ]),
+      siteOf([
+        [0, -1],
+        [1, -1],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+        [-1, 1],
+        [-1, 0],
+        [-1, -1],
+      ]),
+    ],
+    [
+      [0.124, 0, true],
+      [0.144, 5, true],
+      [0.164, 0, true],
+      [0.324, 2, true],
+    ]
+  );
+}
+
+// A capital's palace (`landmarks.ts`), on the square, diamond and hex grids, on four rows, with no streets, one, two,
+//  four and every way out, three cities each, at sizes 1, 8 and 20: it has room; it stands on the city's square,
+//  inside its walls, as wide and deep as a palace is, facing its middle, clear of its plaza, its streets and its units;
+//  no house stands on it; and the plain city's houses at its size, but those in its way, all still stand, so a city
+//  that becomes the capital, or stops being it, keeps the rest where they were. At size 1, all five.
+{
+  const faults: string[] = [],
+    // How far a point is from the shape round `corners`, in order round it: none inside it. Worked out here, not by the
+    //  sprawl's own `fromSite`, so a fault in that can't hide itself.
+    fromCorners = ([pu, pv]: Point, corners: Point[]): number => {
+      const crosses = corners.map((a, index) => {
+        const b = corners[(index + 1) % corners.length]!;
+
+        return (b[0] - a[0]) * (pv - a[1]) - (b[1] - a[1]) * (pu - a[0]);
+      });
+
+      return crosses.every((cross) => cross >= 0) ||
+        crosses.every((cross) => cross <= 0)
+        ? 0
+        : Math.min(
+            ...corners.map((a, index) =>
+              fromSegment([pu, pv], a, corners[(index + 1) % corners.length]!)
+            )
+          );
+    };
+
+  (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
+    (topologyId) => {
+      const size = 12,
+        world = new World({
+          _: 'World',
+          __: ['World', 'DataObject'],
+          id: 'world',
+          width: size,
+          height: size,
+          topologyId,
+          tiles: Array.from({ length: size * size }, (_, index) => ({
+            x: index % size,
+            y: Math.floor(index / size),
+            terrain: { _: 'Grassland', __: ['Grassland'], features: [] },
+            improvements: [],
+            units: [],
+            city: null,
+          })) as never,
+        }),
+        topology = world.topology(),
+        { layout } = new Land(world);
+
+      [4, 5, 6, 7].forEach((y) => {
+        const x = 5,
+          [u, v] = layout.centre(x, y),
+          place: SprawlPlace = {
+            centre: [u, v],
+            toward: ([dx, dy]) => layout.centre(x + dx, y + dy),
+            owns: (pu, pv) => {
+              const [tx, ty] = layout.tileAt(pu, pv);
+
+              return tx === x && ty === y;
+            },
+          },
+          inFront: Point = [u, v + IN_FRONT_OF_CITY],
+          all = topology
+            .directions()
+            .map((direction) => topology.offset(direction, x, y));
+
+        [0, 1, 2, 4, all.length].forEach((count) =>
+          [1, 8, 20].forEach((citySize) =>
+            [0, 1, 2].forEach((city) => {
+              const seed = citySeed(`${topologyId} ${y} ${count} ${city}`),
+                ways = all.slice(0, count),
+                capital = sprawl(
+                  place,
+                  planFor(seed, citySize, ways, [], 0, 0, null, false, [
+                    'Palace',
+                  ]),
+                  inFront
+                ),
+                site = capital.palace,
+                name = `${topologyId} row ${y}, ${count} ways, city ${city}, size ${citySize}`;
+
+              if (site === undefined) {
+                faults.push(`${name}: no room`);
+
+                return;
+              }
+
+              const corners = siteFootprint(site),
+                plainAt = sprawl(place, planFor(seed, citySize, ways), inFront),
+                kept = new Set(capital.lots.map(({ at }) => at.join(',')));
+
+              [
+                site.width === PALACE.width && site.depth === PALACE.depth
+                  ? null
+                  : 'not a palace’s size',
+                // Its footprint's side nearest the middle, its front, as wide as it is, and those either side of it as
+                //  deep.
+                (() => {
+                  const sides = corners.map((corner, index) => {
+                      const next = corners[(index + 1) % 4]!;
+
+                      return {
+                        long: Math.hypot(
+                          next[0] - corner[0],
+                          next[1] - corner[1]
+                        ),
+                        off: Math.hypot(
+                          (corner[0] + next[0]) / 2 - u,
+                          (corner[1] + next[1]) / 2 - v
+                        ),
+                      };
+                    }),
+                    front = sides.indexOf(
+                      sides.reduce((a, b) => (b.off < a.off ? b : a))
+                    );
+
+                  return Math.abs(sides[front]!.long - site.width) < 1e-9 &&
+                    Math.abs(sides[(front + 1) % 4]!.long - site.depth) <
+                      1e-9 &&
+                    Math.abs(sides[(front + 3) % 4]!.long - site.depth) < 1e-9
+                    ? null
+                    : 'its footprint not as wide across its front and deep';
+                })(),
+                Math.abs(
+                  site.facing - Math.atan2(u - site.at[0], v - site.at[1])
+                ) < 1e-9
+                  ? null
+                  : 'not facing the middle',
+                corners.every(
+                  ([cu, cv]) =>
+                    place.owns(cu, cv) &&
+                    Math.hypot(cu - u, cv - v) <= SPRAWL_REACH - GAP + 1e-9
+                )
+                  ? null
+                  : 'off its square or through the walls',
+                fromCorners([u, v], corners) >= PLAZA + GAP - 1e-9
+                  ? null
+                  : 'on the plaza',
+                fromCorners(inFront, corners) >= UNIT_ROOM + GAP - 1e-9
+                  ? null
+                  : 'at the units’ feet',
+                capital.streets
+                  .map(stripOf)
+                  .every((strip) => apart(corners, strip, GAP - 1e-9))
+                  ? null
+                  : 'on a street',
+                capital.lots.every((lot) =>
+                  apart(footprintOf(lot), corners, GAP - 1e-9)
+                )
+                  ? null
+                  : 'a house on it',
+                // The plain city's houses at its size, but those in the palace's way, all still stand.
+                plainAt.lots
+                  .filter((lot) => apart(footprintOf(lot), corners, GAP))
+                  .every((lot) => kept.has(lot.at.join(',')))
+                  ? null
+                  : 'a house not in the palace’s way moved',
+                citySize === 1 && capital.lots.length !== 5
+                  ? `${capital.lots.length} lots at size 1`
+                  : null,
+              ]
+                .filter((fault) => fault !== null)
+                .forEach((fault) => faults.push(`${name}: ${fault}`));
+            })
+          )
+        );
+      });
+    }
+  );
+
+  expect(
+    'a capital’s palace has room on every grid, however many streets: on its square, inside its walls, facing the middle, clear of the plaza, streets, units and houses, those not in its way as they were',
+    faults,
+    []
   );
 }
 
