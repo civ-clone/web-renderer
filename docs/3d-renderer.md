@@ -118,7 +118,7 @@ used: its library entry gives its licence, linked, and its credit (`licence.attr
 with a link, and says what was changed.
 
 **As built (2026-11-23):** the rest are realistic units, in two sets by their licence: those made for civ.one with Meshy
-and one from Meshy's community, with an OpenGameArt molotov and a Poly Haven sabre (CC0,
+and two from Meshy's community, with an OpenGameArt molotov and a Poly Haven sabre (CC0,
 [civ-clone/models-realistic-cc0](https://github.com/civ-clone/models-realistic-cc0)),
 and those mostly adapted from their authors' on Sketchfab (CC BY 4.0,
 [civ-clone/models-realistic-by](https://github.com/civ-clone/models-realistic-by)). Each set's library entry gives its
@@ -2164,9 +2164,11 @@ in its set (plan 2.2). It's in the model's entry:
 }
 ```
 
-- **The rigged copy** is posed as the model stands (its bind pose), so the two can be swapped without a jump. Each
-  figure in it is a skin with a skeleton of its own, and a part with none, such as a cart's wheel, is moved as a node
-  is. It has at most four joints to a point, and no clip moves it off where it stands.
+- **The rigged copy** is posed as the model stands (its bind pose), so the two can be swapped without a jump, but for
+  the Settlers' shovel, which their rigged copy shows only in `work`, so it's gone while they're drawn with it
+  (civ-clone/models-realistic-cc0#54). Each person or animal in it is a skin with a skeleton of its own, and a part
+  with none, such as a cart's wheel, is moved as a node is. It has at most four joints to a point, and no clip moves
+  it off where it stands.
 - **The roles** are `idle`, `move`, `fight`, `die`, `work` and `settle`. `clips` names the clip in the file that each
   role plays. `idle`, `move` and `work` loop; the rest play once, and `die` holds its last frame (`clips.ts`).
 - **`shots`** say when, in seconds into a role's clip, a shot leaves, from which joint, and what it is (`kind`, since
@@ -2192,8 +2194,9 @@ in its set (plan 2.2). It's in the model's entry:
 - **Drawn:** a unit at rest is drawn with its model's parts, merged, as before, but for one idling near the camera
   (the fifth part, below). A walker, or a unit fighting or
   fading out, which the stage draws as one, is drawn with the rigged copy (`MarkerKit#rigFigures`): each figure a copy
-  of its own, its skeleton its own, in its owner's colour as the model's are. Each part's bounds cover every pose its
-  clips take it to (`boundClips`, since the fifth part), so it's drawn, and casts a shadow, only where it's seen. Each
+  of its own, its skeletons its own, in its owner's colour as the model's are. Each skinned part's bounds cover every
+  pose its clips take it to (`boundClips`, since the fifth part), so it's drawn, and casts a shadow, only where it's
+  seen, and a part moved as a node is culled by its own bounds wherever it's moved. Each
   copy of the world's has a copy of its own (`copyOf`, with `SkeletonUtils.clone`), and
   its skeletons' textures are let go of as it's taken away (`letGoOfSkeletons`). Copies made afresh, as the copies of
   the world in sight change, are posed as the others were.
