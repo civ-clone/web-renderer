@@ -372,8 +372,9 @@ const SKY = 0x9fb3c4,
   SUN = 0xfff0d8,
   // The square under the pointer's light: a warm white.
   HIGHLIGHT_LIGHT = new Color(0xfff3d6),
-  // A battle's square's light, with motion reduced: a warm orange, apart from the pointer's and the active unit's ring.
-  BATTLE_LIGHT_COLOUR = new Color(0xff8a4c);
+  // A battle's square's light, with motion reduced: an orange, apart from the pointer's warm white and the active
+  //  unit's ring, red enough to stay orange once it's tone-mapped.
+  BATTLE_LIGHT_COLOUR = new Color(0xff5a1f);
 
 /**
  * The copies of the world within `sight` of `focus`, as offsets on the ground: every multiple of the period across, and

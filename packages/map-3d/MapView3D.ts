@@ -1053,12 +1053,6 @@ export class MapView3D implements MapRenderer {
       return;
     }
 
-    if (prefersReducedMotion()) {
-      this.#lightBattle(defender.tile, now);
-
-      return;
-    }
-
     // As the page has it there now: walking there, or waiting for its patch, it's drawn as it's held already, and
     //  marked there once the page has it (`#mark`).
     const attackerUnit = this.world
@@ -1085,6 +1079,13 @@ export class MapView3D implements MapRenderer {
       this.#gone.has(attacker.id) ||
       !before.some(({ id }) => id === defender.id)
     ) {
+      return;
+    }
+
+    // With less motion asked for, lit rather than fought.
+    if (prefersReducedMotion()) {
+      this.#lightBattle(defender.tile, now);
+
       return;
     }
 

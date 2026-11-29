@@ -4607,37 +4607,58 @@ expect(
     return shown;
   };
 
-  const offAtOnce = atOnceWhen(() => {
+  const setMovesOff = () => {
       optionsRegistry.set(MAP3D_WALKS_OPTION, 'off');
 
       return () => optionsRegistry.set(MAP3D_WALKS_OPTION, 'normal');
-    }),
-    lessMotionBattle = atOnceWhen(() => {
+    },
+    setLessMotion = () => {
       Object.assign(window, {
         matchMedia: (query: string) => ({ matches: query.includes('reduce') }),
       });
 
       return () => delete (window as { matchMedia?: unknown }).matchMedia;
-    }),
-    othersHidden = atOnceWhen(() => {
+    },
+    setRivalsHidden = () => {
       optionsRegistry.set(MAP3D_RIVALS_WALK_OPTION, false);
 
       return () => optionsRegistry.set(MAP3D_RIVALS_WALK_OPTION, true);
-    }, ['Player-3', 'Player-2']),
+    },
+    setLookAway = () => {
+      const lookedFrom = glider.orbit();
+
+      glider.setOrbit({
+        ...lookedFrom,
+        focus: middleOf(tiles[0] as Tile),
+        distance: 0,
+      });
+      runFrames();
+
+      return () => glider.setOrbit(lookedFrom);
+    },
+    // With less motion asked for too.
+    andLessMotion = (setUp: () => () => void) => () => {
+      const undoLess = setLessMotion(),
+        undo = setUp();
+
+      return () => {
+        undo();
+        undoLess();
+      };
+    };
+
+  const offAtOnce = atOnceWhen(setMovesOff),
+    lessMotionBattle = atOnceWhen(setLessMotion),
+    othersHidden = atOnceWhen(setRivalsHidden, ['Player-3', 'Player-2']),
     othersShown = atOnceWhen(() => () => undefined, ['Player-3', 'Player-2']),
-    offTheScreen = atOnceWhen(
-      () => {
-        const lookedFrom = glider.orbit();
-
-        glider.setOrbit({
-          ...lookedFrom,
-          focus: middleOf(tiles[0] as Tile),
-          distance: 0,
-        });
-        runFrames();
-
-        return () => glider.setOrbit(lookedFrom);
-      },
+    offTheScreen = atOnceWhen(setLookAway, undefined, [2, 2], [3, 2]),
+    offAtOnceLess = atOnceWhen(andLessMotion(setMovesOff)),
+    othersHiddenLess = atOnceWhen(andLessMotion(setRivalsHidden), [
+      'Player-3',
+      'Player-2',
+    ]),
+    offTheScreenLess = atOnceWhen(
+      andLessMotion(setLookAway),
       undefined,
       [2, 2],
       [3, 2]
@@ -4646,8 +4667,17 @@ expect(
   runFrames();
 
   expect(
-    'moving at once, less motion, two other players’ battle with their moves not shown, or one off the screen: how it went at once; others’ shown, it’s fought; with less motion, the square attacked lit, as brightly as it comes, then no longer, the frames stopping; lit for none of the rest',
-    [offAtOnce, lessMotionBattle, othersHidden, othersShown, offTheScreen],
+    'moving at once, less motion, two other players’ battle with their moves not shown, or one off the screen: how it went at once; others’ shown, it’s fought; with less motion, the square attacked lit, as brightly as it comes, then no longer, the frames stopping; lit for none of the rest, less motion asked for too or not',
+    [
+      offAtOnce,
+      lessMotionBattle,
+      othersHidden,
+      othersShown,
+      offTheScreen,
+      offAtOnceLess,
+      othersHiddenLess,
+      offTheScreenLess,
+    ],
     [
       [['Unit-A', 1], [], ['Unit-A', 1], null, 0, [[], null, 0, true]],
       [
@@ -4661,6 +4691,10 @@ expect(
       // Not fought, but the loser, gone with no move, fades out where it stood.
       [['Unit-A', 1], ['fade'], ['Unit-A', 1], null, 0, [[], null, 0, true]],
       [null, ['battle'], null, ['Unit-R', 1], 1, [[], null, 0, true]],
+      [['Unit-A', 1], [], ['Unit-A', 1], null, 0, [[], null, 0, true]],
+      // With less motion too, none lit, as they'd not be fought; nor does the loser fade, as nothing does then.
+      [['Unit-A', 1], [], ['Unit-A', 1], null, 0, [[], null, 0, true]],
+      [['Unit-A', 1], [], ['Unit-A', 1], null, 0, [[], null, 0, true]],
       [['Unit-A', 1], [], ['Unit-A', 1], null, 0, [[], null, 0, true]],
     ]
   );
@@ -4695,7 +4729,8 @@ expect(
       'with less motion, two battles on one square: lit once, longer than one’s light, its light never coming up again once it’s going, then no longer lit',
       [
         [...new Set(battlesLit.map(([key]) => key))],
-        litFor > BATTLE_LIGHT.rise + BATTLE_LIGHT.hold + BATTLE_LIGHT.fall,
+        // Held from the second battle, 20 frames in, then going.
+        litFor >= 20 * 16 + BATTLE_LIGHT.hold + BATTLE_LIGHT.fall,
         strengths
           .slice(peaked)
           .every(
@@ -4705,6 +4740,48 @@ expect(
         battlesLit.at(-1)?.[1],
       ],
       [['2,1'], true, true, false]
+    );
+  }
+
+  // With less motion, a battle on a square the player hasn't seen, and one whose defender the page doesn't have there:
+  //  neither lit, as neither would be fought.
+  {
+    Object.assign(window, {
+      matchMedia: (query: string) => ({ matches: query.includes('reduce') }),
+    });
+
+    const seen = tiles[6]!.terrain;
+
+    tiles[6]!.terrain = { ...seen, _: 'Unknown' } as Tile['terrain'];
+    repatched([1, 1, [walker]], [2, 1, [rival]]);
+    battlesLit.length = 0;
+    fought(walker, [1, 1], rival, [2, 1], 'attacker');
+    patch([1, 1, [walker]], [2, 1, []]);
+    runFrames();
+
+    const unseen = battlesLit.length;
+
+    tiles[6]!.terrain = seen;
+    repatched([1, 1, [walker]], [2, 1, [rival]]);
+    battlesLit.length = 0;
+    fought(
+      walker,
+      [1, 1],
+      { ...rival, id: 'Unit-Elsewhere' },
+      [2, 1],
+      'attacker'
+    );
+    runFrames();
+
+    const elsewhere = battlesLit.length;
+
+    delete (window as { matchMedia?: unknown }).matchMedia;
+    repatched([1, 1, []], [2, 1, []]);
+
+    expect(
+      'with less motion, a battle on a square the player hasn’t seen, or with a defender the page doesn’t have there: not lit',
+      [unseen, elsewhere],
+      [0, 0]
     );
   }
 

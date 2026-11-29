@@ -1,7 +1,8 @@
 // A battle's square lit with motion reduced (docs/3d-renderer.md §8.2, plan 2.4): where a battle would be fought on
 //  the map, it isn't, as nothing moves, but the square attacked is lit once, a band as the square under the pointer is
 //  (`highlight.ts`) but warmer, coming up, staying a little and going: no movement, no blinking. Another battle there
-//  while it's lit keeps it lit for longer, from as bright as it is then, so it never comes up again once it's going.
+//  while it's held or going keeps it lit for longer, from as bright as it is then, so it never comes up again once
+//  it's going; one while it's coming up leaves it as it was.
 //  Pure: the view says when, and the stage draws it.
 
 /**
@@ -61,9 +62,9 @@ export const lightAt = (light: BattleLight, now: number): number | null => {
 };
 
 /**
- * `light`, lit again at `at` by another battle on its square: coming up still, it comes up as it was and stays its
- *  `hold` from now; otherwise it stays as bright as it is now for its `hold` from now, then goes. So it never comes up
- *  again once it's going: the square isn't lit twice. Gone already, it's lit afresh.
+ * `light`, lit again at `at` by another battle on its square: coming up still, it's lit as it was, which is held longer
+ *  than another `hold` from now; otherwise it stays as bright as it is now for its `hold` from now, then goes. So it
+ *  never comes up again once it's going: the square isn't lit twice. Gone already, it's lit afresh.
  */
 export const litAgain = (light: BattleLight, at: number): BattleLight => {
   const now = lightAt(light, at);
@@ -73,7 +74,7 @@ export const litAgain = (light: BattleLight, at: number): BattleLight => {
   }
 
   return at < light.start + BATTLE_LIGHT.rise
-    ? { ...light, until: Math.max(light.until, at + BATTLE_LIGHT.hold) }
+    ? light
     : { ...light, until: at + BATTLE_LIGHT.hold, level: now };
 };
 

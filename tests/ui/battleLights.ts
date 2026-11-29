@@ -103,7 +103,11 @@ const sampled = (again: number[]) => {
       held.length,
       going.length,
       [once, rising, held, going, thrice].map(({ roseAgain }) => roseAgain),
-      thrice.length > going.length,
+      // Lit again last 1100 ms in, held from then, the one between doing no more than that.
+      thrice.length,
+      round(
+        lightAt([1300, 1700, 2100].reduce(litAgain, battleLight(1000)), 2400)
+      ),
       round(lightAt(goingLight, 1000 + rise + hold + fall / 2 + hold - 1)),
       gone,
     ],
@@ -113,7 +117,8 @@ const sampled = (again: number[]) => {
       sampledFor(rise + hold / 2 + hold + fall),
       sampledFor(rise + hold + fall / 2 + hold + fall),
       [false, false, false, false, false],
-      true,
+      sampledFor(2100 - 1000 + hold + fall),
+      peak,
       peak / 2,
       battleLight(1000 + rise + hold + fall + 10),
     ]

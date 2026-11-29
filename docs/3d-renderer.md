@@ -1876,14 +1876,15 @@ mapEvent:
     battle with their moves not shown; one with both squares off the screen; one whose defender the page doesn't have
     where it fought. How it went is shown at once.
   - **Lit with less motion** (`battleLights.ts`, `Stage#lightBattle`): a battle not fought only because less motion is
-    asked for lights the square attacked once instead, with a band as the square under the pointer is (§4.6), but a
-    warm orange, apart from the pointer's warm white and the active unit's pale gold ring. It comes up over 0.15 s,
-    stays 0.4 s and goes over 0.45 s, about a second in all, its brightness all that changes: nothing moves and it
-    doesn't blink. It's the one thing timed with less motion asked for, as everything else is at once. Another battle
-    there while it's lit keeps it lit for longer, from as bright as it is then, so it never comes up again once it's
-    going. Not for a square the player hasn't seen, nor for any battle not fought for another reason (no frames,
-    moving at once, other players' moves not shown, off the screen). It never holds the game: how it went is shown at
-    once, as before, and the next unit's chosen as it would be.
+    asked for lights the square attacked once instead, with a band as the square under the pointer is (§4.6), but
+    orange, apart from the pointer's warm white and the active unit's ring. It comes up over 0.15 s, stays 0.4 s and
+    goes over 0.45 s, about a second in all, its brightness all that changes: nothing moves and it doesn't blink. It's
+    the one thing timed with less motion asked for, as everything else is at once, but for a blink the player chose
+    for the active unit. Another battle there while it's held or going keeps it lit for longer, from as bright as it
+    is then, so it never comes up again once it's going; one while it's coming up leaves it as it was. Not for a
+    square the player hasn't seen, nor for any battle not fought for another reason (no frames, moving at once, other
+    players' moves not shown, both squares off the screen, a defender the page doesn't have there). It never holds the
+    game: how it went is shown at once, as before, and the next unit's chosen as it would be.
   - **Fading:** a marker fading has materials of its own, made from the kit's, so no other unit in its colours fades
     with it; under half solid, it casts no shadow.
 - **Arriving or leaving with no move** (2.4, second part: `packages/map-3d/fades.ts`, `MapView3D`), by the clock:
