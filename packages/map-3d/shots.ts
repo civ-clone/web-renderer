@@ -2,8 +2,8 @@
 //  it (`ClipShot`). Each figure's shot leaves the node its clip names, at the time it names, the figure's own delay
 //  after (`FIGURE_STAGGER`), and lands on the loser's square as long after as its kind flies (`SHOT_LOOKS`), in an arc
 //  or straight, a little apart from the others. A unit drawn with no clip to play fires as its look has it, where it
-//  does: guns, a catapult or bows (plan 2.4, `Fires`). Pure: the view says where each leaves from and lands, and when,
-//  and asks where it is, and which way it's going, when it draws.
+//  does: guns, a catapult, bows, muskets and rifles, or an aircraft's guns (plan 2.4, `Fires`). Pure: the view says
+//  where each leaves from and lands, and when, and asks where it is, and which way it's going, when it draws.
 
 import { ClipShot, ShotKind } from './models/modelSet';
 import type { UnitFire } from '@civ-clone/ui-models-builtin/units';
@@ -72,27 +72,25 @@ export const shotOver = (kind: ShotKind): number =>
 /**
  * How each kind a unit fires with no clip of its own lets fly (`unitFire`), in seconds: how long after its battle
  *  starts the first leaves, as long as it takes to lay a gun, wind a catapult or draw a bow; how far apart the rest
- *  leave, a warship's turrets one after another, a squad's arrows a ragged volley; and how many each fires one after
- *  another, and how far apart, an aircraft's burst.
+ *  leave, a warship's turrets one after another, a squad's arrows or bullets a volley; and how far apart each's
+ *  burst leaves (`UnitFire#burst`), an aircraft's.
  */
 export const FIRE_PACE: Readonly<
-  Record<
-    UnitFire['kind'],
-    { laid: number; stagger: number; burst: number; gap: number }
-  >
+  Record<UnitFire['kind'], { laid: number; stagger: number; gap: number }>
 > = {
-  shell: { laid: 0.1, stagger: 0.15, burst: 1, gap: 0 },
-  stone: { laid: 0.2, stagger: 0.15, burst: 1, gap: 0 },
-  arrow: { laid: 0.25, stagger: 0.06, burst: 1, gap: 0 },
-  // An aircraft's burst, the first landing as it reaches the edge, the blow then, all fired by then.
-  bullet: { laid: 0.1, stagger: 0.05, burst: 3, gap: 0.035 },
+  shell: { laid: 0.1, stagger: 0.15, gap: 0 },
+  stone: { laid: 0.2, stagger: 0.15, gap: 0 },
+  arrow: { laid: 0.25, stagger: 0.06, gap: 0 },
+  // A squad's muskets or rifles, a volley a little ragged, the last leaving before the first lands, the blow then; or
+  //  an aircraft's burst, the first landing as it reaches the edge, the blow then, all fired by then.
+  bullet: { laid: 0.1, stagger: 0.03, gap: 0.035 },
 };
 
 /**
  * What a unit fires as it attacks where it's drawn with no clip of its own to play (`unitFire`): a shell from each of
- *  its guns, a catapult's stone, or an arrow from each of its archers, each a little after the one before, as a squad's
- *  figures fire, so each lands a little apart; each from where what's drawn says (`Stage#muzzleAt`), as there's no
- *  node to leave.
+ *  its guns, a catapult's stone, or an arrow or a bullet from each of its soldiers, each a little after the one before,
+ *  as a squad's figures fire, so each lands a little apart; each from where what's drawn says (`Stage#muzzleAt`), as
+ *  there's no node to leave.
  */
 export type Fires = {
   shots: readonly ClipShot[];
@@ -103,16 +101,16 @@ export type Fires = {
   closes: boolean;
 };
 
-/** What `fire` lets fly (`Fires`), each a burst where its kind's is (`FIRE_PACE`): none for none. */
+/** What `fire` lets fly (`Fires`), paced as its kind is (`FIRE_PACE`), a burst each where it says: none for none. */
 export const firesShots = (fire: UnitFire | null): Fires | null => {
   if (fire === null || fire.count <= 0) {
     return null;
   }
 
-  const { laid, stagger, burst, gap } = FIRE_PACE[fire.kind];
+  const { laid, stagger, gap } = FIRE_PACE[fire.kind];
 
   return {
-    shots: Array.from({ length: burst }, (_, shot) => ({
+    shots: Array.from({ length: fire.burst ?? 1 }, (_, shot) => ({
       at: laid + shot * gap,
       joint: '',
       kind: fire.kind,
