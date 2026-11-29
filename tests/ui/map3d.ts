@@ -75,6 +75,7 @@ import { FLASH_SIZE, Stage } from '@civ-clone/ui-map-3d/stage';
 import { movingKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 import { YieldMesh, yieldIconSize } from '@civ-clone/ui-map-3d/yields';
 import highlightOf, { HighlightMesh } from '@civ-clone/ui-map-3d/highlight';
+import { mergedBands } from '@civ-clone/ui-map-3d/workedSquares';
 import { BATTLE_LIGHT } from '@civ-clone/ui-map-3d/battleLights';
 import { FLY_OVER } from '@civ-clone/ui-map-3d/flyOver';
 import { CRUISE } from '@civ-clone/ui-map-3d/walks';
@@ -278,6 +279,8 @@ const staged: string[] = [],
   // Battles' squares lit with motion reduced, each time the stage was told: the square, its band or none (no longer
   //  lit), and how bright.
   battlesLit: [string, HighlightMesh | null, number][] = [],
+  // The squares a city works lit, as one band, each time the stage was given them, or none.
+  workedSet: (HighlightMesh | null)[] = [],
   // Whether the grid's lines are shown, each time the stage was told.
   gridsShown: boolean[] = [],
   // The square whose unit's drawn under the pointer, as the stage would say, if any; and how far it was asked to look.
@@ -455,6 +458,7 @@ const staged: string[] = [],
     setHighlight: (mesh) => void highlightsSet.push(mesh),
     lightBattle: (key, mesh, strength) =>
       void battlesLit.push([key, mesh, strength]),
+    setWorked: (mesh) => void workedSet.push(mesh),
     showGrid: (shown) => void gridsShown.push(shown),
     view: (orbit, height, period) => {
       lookedAt.splice(0, 3, orbit.focus[0], orbit.focus[1], height);
@@ -5234,6 +5238,179 @@ expect(
         [true],
         [[null], true],
         [[], [], [], [true], [false], [true]],
+      ]
+    );
+  }
+
+  // The squares a city works, lit as the mouse rests on it (`workedSquares.ts`, plan 3.5), once a tooltip would open:
+  //  those that say it works them, as one band, the pointer's band giving way to them; with less motion, a battle's
+  //  light on one of them in its place till it's gone; a square it no longer works no longer lit; and none once the
+  //  mouse has left. On a canvas of its own, as the 2D maps made above leave their listeners on the shared one.
+  {
+    const hovered = new MapView3D(
+        {
+          activateUnit: () => {},
+          art: {
+            id: () => 'art',
+            nativeTileSize: () => ({ width: 16, height: 16 }),
+            scale: () => 1,
+            zoom: () => 1,
+          },
+          cameraDistance: { get: () => null, set: () => {} },
+          cityOpener: { opens: () => false, open: () => {} },
+          coveredBy: [],
+          lockVerticalEdges: false,
+          mapCanvas: ownCanvas,
+          minimapCanvas: null,
+          playerId: 'Player-1',
+          squares: {
+            click: () => {},
+            prompt: () => ({ close: () => {} }),
+            menu: () => {},
+            menuOnRightClick: () => false,
+            menuOpen: () => false,
+            tooltip: () => false,
+            endTooltip: () => {},
+          },
+          transport,
+          world: new World(worldData),
+        },
+        fakeStage
+      ),
+      restOn = (type: string) =>
+        void ownCanvas.dispatchEvent(
+          Object.assign(new Event(type), {
+            clientX: box.width / 2,
+            clientY: box.height / 2,
+            buttons: 0,
+            pointerId: 1,
+            isPrimary: true,
+            pointerType: 'mouse',
+          })
+        ),
+      // A city at 1,1, Ur, working its own square, 2,1 and 1,2, but not 0,1.
+      ur = {
+        id: 'City-9',
+        name: 'Ur',
+        growth: { size: 3 },
+        player: { id: 'Player-1', civilization: { attributes: [] } },
+        originalPlayer: { civilization: { _: 'Sumerians', attributes: [] } },
+        walled: false,
+        civilDisorderDeclared: false,
+        tiles: [] as { x: number; y: number }[],
+      },
+      at = (x: number, y: number) => tiles[y * 4 + x] as Tile,
+      bandOf = (...keys: [number, number][]) =>
+        pointsOf(
+          mergedBands(
+            keys.map(([x, y]) =>
+              highlightOf(hovered.land().layout, hovered.land().surface(), x, y)
+            )
+          )
+        ),
+      told = (x: number, y: number) => {
+        hovered.queueTile(at(x, y));
+        hovered.releaseTiles();
+      };
+
+    ur.tiles = [
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+      { x: 1, y: 2 },
+      { x: 0, y: 1 },
+    ];
+    Object.assign(at(1, 1), { city: ur, workedBy: ur, units: [walker] });
+    Object.assign(at(2, 1), { workedBy: ur, units: [rival] });
+    Object.assign(at(1, 2), { workedBy: ur });
+    [
+      [1, 1],
+      [2, 1],
+      [1, 2],
+    ].forEach(([x, y]) => hovered.queueTile(at(x!, y!)));
+    hovered.releaseTiles();
+    hovered.centre(at(1, 1));
+    runFrames();
+    highlightsSet.splice(0);
+    workedSet.splice(0);
+    restOn('pointermove');
+    runFrames();
+
+    const beforeDwell = [highlightsSet.splice(0).length, workedSet.splice(0)];
+
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    runFrames();
+
+    const dwelt = [
+      workedSet.map(
+        (mesh) => pointsOf(mesh) === bandOf([1, 1], [2, 1], [1, 2])
+      ),
+      highlightsSet.splice(0),
+    ];
+
+    // With less motion, a battle on 2,1: its light there in place of its band, then back.
+    Object.assign(window, {
+      matchMedia: (query: string) => ({ matches: query.includes('reduce') }),
+    });
+    workedSet.splice(0);
+    hovered.mapEvent({
+      kind: 'battle',
+      attacker: {
+        id: walker.id,
+        type: 'Phalanx',
+        player: 'Player-1',
+        tile: { x: 1, y: 1 },
+      },
+      defender: {
+        id: rival.id,
+        type: 'Phalanx',
+        player: 'Player-2',
+        tile: { x: 2, y: 1 },
+      },
+      winner: 'defender',
+    });
+    runFrames();
+    delete (window as { matchMedia?: unknown }).matchMedia;
+
+    const aroundBattle = workedSet
+      .splice(0)
+      .map((mesh) =>
+        pointsOf(mesh) === bandOf([1, 1], [1, 2])
+          ? 'without 2,1'
+          : pointsOf(mesh) === bandOf([1, 1], [2, 1], [1, 2])
+          ? 'all'
+          : 'other'
+      );
+
+    // 1,2 worked no longer, as its patch says.
+    at(1, 2).workedBy = null;
+    told(1, 2);
+    runFrames();
+
+    const released = workedSet
+      .splice(0)
+      .map((mesh) => pointsOf(mesh) === bandOf([1, 1], [2, 1]));
+
+    restOn('pointerleave');
+    runFrames();
+
+    const left = [workedSet.splice(0), highlightsSet.splice(0)];
+
+    hovered.dispose();
+    Object.assign(at(1, 1), { city: null, workedBy: null, units: [] });
+    Object.assign(at(2, 1), { workedBy: null, units: [] });
+    highlightsSet.splice(0);
+    workedSet.splice(0);
+    battlesLit.length = 0;
+
+    expect(
+      'the squares a city works lit as the mouse rests on it, once a tooltip would open: those it works, as one band, the pointer’s band giving way; a battle’s light on one in its place till it’s gone; one no longer worked, no longer lit; none once the mouse has left',
+      [beforeDwell, dwelt, aroundBattle, released, left],
+      [
+        [1, []],
+        [[true], [null]],
+        ['without 2,1', 'all'],
+        [true],
+        [[null], [null]],
       ]
     );
   }

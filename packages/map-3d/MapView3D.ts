@@ -91,6 +91,7 @@ import Battles, {
 } from './battles';
 import pickGround from './camera/pick';
 import highlightOf, { HighlightMesh } from './highlight';
+import { mergedBands, workedSquares } from './workedSquares';
 import { BattleLight, battleLight, lightAt, litAgain } from './battleLights';
 import Minimap3D from './minimap/Minimap3D';
 import { LaidYields, innerOf, laidYields, yieldMesh } from './yields';
@@ -323,6 +324,14 @@ export class MapView3D implements MapRenderer {
       again: number | null;
     }
   >();
+  // The squares lit for the city the mouse rests on, or its banner (`workedSquares.ts`, plan 3.5), as its screen covers
+  //  the map while it's open (#1444): its square (`x,y`), or none; the squares it works, by key, as last worked out;
+  //  those drawn, by key, all but where a battle's lit, to lay them again only once that changes; and whether they're
+  //  to be worked out again, as tiles have been taken since.
+  #workedCity: string | null = null;
+  #worked: ReadonlySet<string> = new Set();
+  #workedDrawn = '';
+  #workedStale = false;
   // Units arriving or leaving with no move (`fades.ts`): the units each square's marked with, and the square each unit's
   //  marked on, to tell, as tiles are taken, which have come and which have gone; those fading out, drawn where they
   //  stood as they were; and those fading in, by the square they're marked on. Not till the view's drawn once.
@@ -452,6 +461,7 @@ export class MapView3D implements MapRenderer {
 
     this.#hover = null;
     document.removeEventListener('keydown', this.#endHover, true);
+    this.#lightWorked(null);
 
     if (hover.open) {
       this.#squares.endTooltip(this.#canvas);
@@ -2218,7 +2228,8 @@ export class MapView3D implements MapRenderer {
   // The battles' squares lit at `now` (`#lightBattle`), as bright as each is then, each lit from its first frame, and
   //  those gone no longer lit. One whose first frame comes too long after its battle (`BATTLES_BEHIND`), as one fought
   //  while the page was hidden, isn't lit at all, as a battle that far behind is over at once. The square under the
-  //  pointer, lit for a battle or no longer, has its band taken away or laid again (`#showHighlight`).
+  //  pointer, lit for a battle or no longer, has its band taken away or laid again once the squares a city works are
+  //  placed too (`#placeWorked`).
   #placeLights(now: number): void {
     this.#lights.forEach((lit, key) => {
       if (lit.light === null && now - lit.at > BATTLES_BEHIND) {
@@ -2257,14 +2268,80 @@ export class MapView3D implements MapRenderer {
         }
       }
     });
+  }
+
+  // Whether the pointer's band gives way on the square `key`: where a battle's lit, which marks it already, the two
+  //  drawn alike, so either might be drawn over the other (#1458); where one's light has gone, till the pointer moves
+  //  (`#highlitHeld`); and where the city the mouse rests on works the square, lit for it (`#placeWorked`).
+  #bandGivesWay(key: string): boolean {
+    return (
+      this.#lights.has(key) ||
+      key === this.#highlitHeld ||
+      this.#worked.has(key)
+    );
+  }
+
+  // The squares the city on `tile` works lit, as the mouse rests on it or its banner (`workedSquares.ts`), from the
+  //  next frame; or none, for a square with no city, or none at all (`null`).
+  #lightWorked(tile: Tile | null): void {
+    const city = tile?.city ? `${tile.x},${tile.y}` : null;
+
+    if (city === null && this.#workedCity === null) {
+      return;
+    }
+
+    this.#workedCity = city;
+    this.#workedStale = true;
+    this.#draw();
+  }
+
+  // The squares lit for the city the mouse rests on (`#lightWorked`), worked out again where they're stale, and laid
+  //  again where they, the land under them or the battles' squares lit among them have changed: none where a battle's
+  //  lit (`#lights`), which comes first. Then, with the battles' squares placed too (`#placeLights`), the square under
+  //  the pointer, where its band's to give way to either or no longer, has it taken away or laid again
+  //  (`#bandGivesWay`, `#showHighlight`).
+  #placeWorked(): void {
+    const again = this.#workedStale;
+
+    if (again) {
+      const [x, y] = (this.#workedCity ?? '0,0').split(',').map(Number) as [
+          number,
+          number
+        ],
+        city = this.#workedCity === null ? null : this.world.get(x, y).city;
+
+      this.#workedStale = false;
+      this.#worked = new Set(
+        city ? workedSquares(city, (u, v) => this.world.get(u, v)) : []
+      );
+    }
+
+    const drawn = [...this.#worked].filter((key) => !this.#lights.has(key)),
+      signature = drawn.join(' ');
 
     if (
       this.#highlit !== null &&
-      (this.#lights.has(this.#highlit) ||
-        this.#highlitHeld === this.#highlit) === this.#highlitShown
+      this.#bandGivesWay(this.#highlit) === this.#highlitShown
     ) {
       this.#highlightStale = true;
     }
+
+    if (!again && signature === this.#workedDrawn) {
+      return;
+    }
+
+    this.#workedDrawn = signature;
+    this.#stage.setWorked?.(
+      drawn.length === 0
+        ? null
+        : mergedBands(
+            drawn.map((key) => {
+              const [u, v] = key.split(',').map(Number) as [number, number];
+
+              return highlightOf(this.#land.layout, this.#land.surface(), u, v);
+            })
+          )
+    );
   }
 
   // The fades under way at `now`: those fading out drawn where they stood, as solid as they are; those fading in, as
@@ -3129,6 +3206,9 @@ export class MapView3D implements MapRenderer {
       return;
     }
 
+    // The squares its city works lit, where it's a city's square or banner, whether or not there's a tooltip for it.
+    this.#lightWorked(under.tile);
+
     const canvas =
         under.box === null ? null : this.#canvas.getBoundingClientRect(),
       opened = this.#squares.tooltip(
@@ -3400,6 +3480,15 @@ export class MapView3D implements MapRenderer {
     // Battles' squares lit where the land under them may have changed: their bands laid again on the land as it is now,
     //  as the pointer's is, lit on as they were from the next frame; those on a square no longer seen, no longer lit.
     const relaid = new Set(reshaped.map(([x, y]) => `${x},${y}`));
+
+    // The squares lit for the city the mouse rests on worked out again where any tiles have come, as which it works, the
+    //  land under them or the city itself may have changed.
+    if (
+      this.#workedCity !== null &&
+      (replaced || squares.length > 0 || reshaped.length > 0)
+    ) {
+      this.#workedStale = true;
+    }
 
     this.#lights.forEach((lit, key) => {
       if (!replaced && !relaid.has(key)) {
@@ -3795,10 +3884,9 @@ export class MapView3D implements MapRenderer {
         tile === null || tile.terrain._ === 'Unknown'
           ? null
           : `${tile.x},${tile.y}`,
-      // Not where a battle's lit, which marks the square already: the two drawn alike, either might be drawn over the
-      //  other (#1458); nor where one's light has gone, till the pointer moves.
-      shown =
-        lit !== null && !this.#lights.has(lit) && lit !== this.#highlitHeld;
+      // Not where a battle's lit or its light has gone till the pointer moves, nor on a square lit for the city the
+      //  mouse rests on (`#bandGivesWay`).
+      shown = lit !== null && !this.#bandGivesWay(lit);
 
     // The hold over the square whose light has gone lasts only as long as the pointer's over it: it's to bridge one
     //  light and the next there, not to keep the band off once the map's moved under a still mouse.
@@ -3934,6 +4022,7 @@ export class MapView3D implements MapRenderer {
     this.#placeBattles(started);
     this.#placeFades(started);
     this.#placeLights(started);
+    this.#placeWorked();
 
     // Centred elsewhere since: the chunks nearest the new centre are built first.
     if (`${u},${v}` !== this.#focused) {
