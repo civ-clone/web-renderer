@@ -11,6 +11,7 @@ import {
   SHOT_ARC,
   SHOT_LOOKS,
   SHOT_SPREAD,
+  STICK_SPACING,
   acrossSquad,
   kindOf,
   landsAt,
@@ -18,6 +19,7 @@ import {
   shotHeading,
   shotOver,
   shotTimes,
+  stickAt,
   shotsFired,
 } from '@civ-clone/ui-map-3d/shots';
 import { seedOf } from '@civ-clone/ui-map-3d/stage';
@@ -267,6 +269,26 @@ expect(
     ),
   ],
   [true, true, true, true]
+);
+
+// A bomber's stick (`stickAt`): along the way it's going, on the ground, each `STICK_SPACING` past the one before, its
+//  middle on where it would land; let go straight down, all on it.
+expect(
+  'a stick of three bombs lands along the way they go, each a stick spacing past the one before, its middle on the target; straight down, all on it',
+  [
+    [0, 1, 2].map((shot) =>
+      stickAt([0, 0.6, 0], [1, 0.05, 0], shot, 3).map((n) => round(n))
+    ),
+    stickAt([1, 0.6, 0], [1, 0.05, 0], 0, 3).map((n) => round(n)),
+  ],
+  [
+    [
+      [round(1 - STICK_SPACING), 0.05, 0],
+      [1, 0.05, 0],
+      [round(1 + STICK_SPACING), 0.05, 0],
+    ],
+    [1, 0.05, 0],
+  ]
 );
 
 if (failures.length > 0) {

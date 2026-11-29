@@ -1131,10 +1131,10 @@ expect(
   );
 }
 
-// A bomber flies over what it attacks and home again (`flyOver.ts`): its stick of three bombs let go as it comes in, the
-//  first landing, the blow, as it passes over; home once its flight's over, won; lost, its blow the end of it, drawn
-//  no longer than its bombs' bursts or its fall; twice as quick, its flight half as long. Drawn on its stand, which
-//  stays where it stood, its aircraft over where its flight has it: none from it at the start, over the square it
+// A bomber flies over what it attacks and home again (`flyOver.ts`): its stick of three bombs let go as it comes in,
+//  the first landing, the blow, as it passes over; home once its flight's over, won; lost, its blow the end of it,
+//  drawn no longer than its bombs' bursts or its fall; twice as quick, its flight half as long. Drawn on its stand,
+//  which stays where it stood, its aircraft over where its flight has it: none from it at the start, over the square it
 //  attacks at the blow, home at the end; lost, where it was at the blow from then on.
 {
   const bombs = firesShots(unitFire(unitTable.Bomber!))!,
@@ -1152,6 +1152,18 @@ expect(
       1000,
       paced
     ),
+    // Twice as quick: its aircraft at the blow, half as soon.
+    quickOverhead = () => {
+      const quick = new Battles(),
+        fast = quick.add(flyingOver(true), 1000, quickerBattle(paced)),
+        flying = quick
+          .at(blowAt(fast))
+          .going.find(({ fallen }) => !fallen)?.overhead;
+
+      return flying === undefined
+        ? null
+        : [flying.offset.map((value) => round(value)), round(flying.climb)];
+    },
     // Its aircraft, from its stand, and where its stand is, at `at`.
     flown = (battle: string, at: number) => {
       const attacker = battles
@@ -1181,6 +1193,8 @@ expect(
       flown(won.id, 1000 + FLY_OVER.over),
       flown(lost.id, 1000 + FLY_OVER.over + 200),
       flown(won.id, 1000 + FLY_OVER_LENGTH - 1)?.[1],
+      // Twice as quick, over the square at its blow, half as soon.
+      quickOverhead(),
     ],
     [
       [
@@ -1198,6 +1212,7 @@ expect(
       [[0, 0], [1, 0], 1],
       [[0, 0], [1, 0], 1],
       [0, 0],
+      [[1, 0], 1],
     ]
   );
 }

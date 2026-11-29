@@ -185,6 +185,33 @@ export const acrossSquad = (figure: number, figures: number): number => {
         .findIndex(([, index]) => index === figure);
 };
 
+/** How far apart a bomber's stick of bombs lands, along the way it's flying, in squares. */
+export const STICK_SPACING = 0.08;
+
+/**
+ * Where bomb `shot` of a stick of `shots` lands, let go at `from` towards `landing`: along the way it's going, on the
+ *  ground, each `STICK_SPACING` past the one before, the stick's middle on `landing`. Straight down, they land as one.
+ */
+export const stickAt = (
+  from: readonly [number, number, number],
+  landing: readonly [number, number, number],
+  shot: number,
+  shots: number
+): [number, number, number] => {
+  const du = landing[0] - from[0],
+    dv = landing[2] - from[2],
+    length = Math.hypot(du, dv),
+    past = (shot - (shots - 1) / 2) * STICK_SPACING;
+
+  return length < 1e-9
+    ? [landing[0], landing[1], landing[2]]
+    : [
+        landing[0] + (du / length) * past,
+        landing[1],
+        landing[2] + (dv / length) * past,
+      ];
+};
+
 /**
  * Where the shot of figure `figure` of `figures` lands, going from `from` to `target`: a little to one side of it or
  *  the other, across the way it goes, as the figure stands across its squad (`acrossSquad`), so a squad's don't land

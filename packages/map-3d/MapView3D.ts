@@ -32,6 +32,7 @@ import {
   ShotTime,
   firesShots,
   landsAt,
+  stickAt,
   shotAt,
   shotHeading,
   shotTimes,
@@ -1550,8 +1551,8 @@ export class MapView3D implements MapRenderer {
   }
 
   // Something walking or fighting (`id`) drawn as `marker`, where it is, `opacity` solid; an aircraft flying, `aloft`
-  //  over its stand; its figures posed as `clip` has them, with what it has under it, where they're drawn with a rigged
-  //  copy, or standing.
+  //  over its stand, or, flying over what it attacks, that far from it each way (`u`, height, `v`); its figures posed
+  //  as `clip` has them, with what it has under it, where they're drawn with a rigged copy, or standing.
   #drawFigure(
     {
       id,
@@ -1836,7 +1837,16 @@ export class MapView3D implements MapRenderer {
           battle,
           kind: time.kind,
           from,
-          to: landsAt(from, target, time.figure, plan.figures),
+          to:
+            time.kind === 'bomb'
+              ? stickAt(
+                  from,
+                  landsAt(from, target, time.figure, plan.figures),
+                  time.shot,
+                  plan.times.filter(({ figure }) => figure === time.figure)
+                    .length
+                )
+              : landsAt(from, target, time.figure, plan.figures),
           leaves,
           lands: leaves + SHOT_LOOKS[time.kind].flight / plan.rate,
           rate: plan.rate,

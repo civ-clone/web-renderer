@@ -1809,14 +1809,15 @@ mapEvent:
       away as the rest land. Each has a flash and smoke at the nose, a helicopter's halfway from its middle to its front
       (`nose`), short of its rotor's tip (#1407). Shots at an aircraft are aimed at its body's middle, as high as it's
       drawn (`airborneMiddle`), not at the ground beneath it, and one downed falls in its puff there.
-    - **Bombers** (ninth part: `flyOver.ts`, `UnitFire#overflies`, `BattlePace#flight`): a bomber or a stealth
-      bomber, a large aircraft, flies over what it attacks and home again, its stand staying where it stood. It sets
-      off facing as it stood, climbing off its stand over the first 0.24 s, gathering pace to the square attacked, over
-      it 0.6 s in; goes round a tight half circle past it, within that square, its heading the way it's going; and comes
-      home, losing pace, coming down over the last 0.22 s and turning to face as it set off as it lands: 1.5 s in all,
-      against the 0.8 s of a battle fought at the edge. Its stick of three bombs (`SHOT_LOOKS.bomb`, a dark round-ended
-      bomb falling nose first, no smoke where it leaves, a burst with a flash where it lands) leaves its belly 0.3 s in,
-      0.08 s apart, as it comes in, so the first lands, the blow, as it passes over. It flies at its cruise over where
+    - **Bombers** (ninth part: `flyOver.ts`, `UnitFire#overflies`, `BattlePace#flight`): a bomber or a stealth bomber, a
+      large aircraft, flies over what it attacks and home again, its stand staying where it stood. It sets off facing as
+      it stood, climbing off its stand over the first 0.24 s, gathering pace to the square attacked, over it 0.6 s in;
+      goes round a tight half circle past it, to its right, of 0.18 squares' radius, its heading the way it's going; and
+      comes home, losing pace, coming down over the last 0.22 s and, all but stopped, turning to face as it set off over
+      the last 0.07 s, the short way round: 1.5 s in all, against the 0.8 s of a battle fought at the edge. Its stick of
+      three bombs (`SHOT_LOOKS.bomb`, a dark round-ended bomb falling nose first, no smoke where it leaves, a burst with
+      a flash where it lands) leaves its belly 0.3 s in, 0.08 s apart, as it comes in, so the first lands, the blow, as
+      it passes over, the three landing 0.08 squares apart along its way (`stickAt`). It flies at its cruise over where
       its stand is, and higher again over land higher than that, so it never flies into a hill or a mountain it passes
       over (`MapView3D#overheadAloft`). Lost, it's downed over the square attacked, in its puff there, its stand going
       with it. Its battle holds the ring, as any does, till it's home. Drawn with a fight clip of its own, as no set's

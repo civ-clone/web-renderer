@@ -77,6 +77,7 @@ import { YieldMesh, yieldIconSize } from '@civ-clone/ui-map-3d/yields';
 import highlightOf, { HighlightMesh } from '@civ-clone/ui-map-3d/highlight';
 import { BATTLE_LIGHT } from '@civ-clone/ui-map-3d/battleLights';
 import { FLY_OVER } from '@civ-clone/ui-map-3d/flyOver';
+import { CRUISE } from '@civ-clone/ui-map-3d/walks';
 import {
   onPreloadedImagesChanged,
   setSprites,
@@ -242,6 +243,11 @@ const staged: string[] = [],
   // How far each walker's aircraft was flown from its stand each way, each frame it was put flying over what it
   //  attacks, as a bomber does, by its id.
   walkersFlown = new Map<string, (readonly [number, number, number])[]>(),
+  // The last word on how far each walker's aircraft was flown, as the view gave it, by its id.
+  walkersLastAloft = new Map<
+    string,
+    number | readonly [number, number, number]
+  >(),
   // How each walker's figures were posed each frame it was put, by its id: the clip's role, or none, and how far in.
   walkersPosed = new Map<string, [string | null, number][]>(),
   // What each walker's figures played under that each frame, by its id: the role, how far in, how much of the pose, and
@@ -364,6 +370,8 @@ const staged: string[] = [],
       if (typeof aloft !== 'number') {
         walkersFlown.set(id, [...(walkersFlown.get(id) ?? []), aloft]);
       }
+
+      walkersLastAloft.set(id, aloft);
     },
     poseWalker: (id, role, seconds, before, under) => {
       walkersPosed.set(id, [...(walkersPosed.get(id) ?? []), [role, seconds]]);
@@ -5863,12 +5871,17 @@ expect(
         walkersPlaced.clear();
         walkersFlown.clear();
         walkersAloft.clear();
+        walkersLastAloft.clear();
         shotLooks.clear();
         muzzlesAsked.length = 0;
 
         const firedAt = now,
           frames: { since: number; stand: number[]; flown: number[] }[] = [],
-          puffsSeen = new Map<string, readonly number[]>();
+          puffsSeen = new Map<string, readonly number[]>(),
+          // Where each bomb was last drawn in flight.
+          lastAt = new Map<string, readonly number[]>();
+
+        shotsDrawn.clear();
 
         fought(bomber, [1, 1], rival, [2, 1], winner);
         patch(
@@ -5892,6 +5905,14 @@ expect(
             }
           });
           walkersFlown.clear();
+          shotsDrawn.forEach((points, id) =>
+            points.forEach((at) => {
+              if (at !== null) {
+                lastAt.set(id, at);
+              }
+            })
+          );
+          shotsDrawn.clear();
           puffs.forEach(({ at }, id) => {
             if (!puffsSeen.has(id)) {
               puffsSeen.set(id, at);
@@ -5901,10 +5922,20 @@ expect(
 
         return {
           frames,
-          // The last word on how high it's flown, as it's left: all but none, back on its stand.
-          left: [...walkersAloft.entries()]
+          // The last word on how far it's flown, as it's left: all but none, back on its stand.
+          left: [...walkersLastAloft.entries()]
             .filter(([id]) => kind(id) === 'battle')
-            .map(([, aloft]) => aloft.at(-1)! < 0.01),
+            .map(([, aloft]) =>
+              (typeof aloft === 'number' ? [aloft] : aloft).every(
+                (value) => Math.abs(value) < 0.01
+              )
+            ),
+          // Where its bombs landed, to a hundredth: apart, as a stick does.
+          landings: new Set(
+            [...lastAt.values()].map(
+              (at) => `${at[0]!.toFixed(2)},${at[2]!.toFixed(2)}`
+            )
+          ).size,
           kinds: [...new Set([...shotLooks.values()].map(({ kind }) => kind))],
           shots: shotLooks.size,
           muzzles: muzzlesAsked.map(([id, index]) => [kind(id), index]),
@@ -5930,19 +5961,21 @@ expect(
     repatched([1, 1, [waiting]], [2, 1, [rival]]);
     walkersAloft.clear();
     walkersFlown.clear();
+    walkersLastAloft.clear();
     fought(waiting, [1, 1], rival, [2, 1], 'attacker');
     runFrames(120);
 
-    const heldStanding = [...walkersAloft.entries()]
+    // The last word on how far it's flown: none at all, each way, drawn standing.
+    const heldStanding = [...walkersLastAloft.entries()]
       .filter(([id]) => kind(id) === 'battle')
-      .map(([, aloft]) => aloft.at(-1));
+      .map(([, aloft]) => aloft);
 
     patch([1, 1, [waiting]], [2, 1, []]);
     runFrames();
     repatched([1, 1, []], [2, 1, []]);
 
     expect(
-      'a bomber flies over and home: its stand where it stood every frame; its aircraft over the square attacked as its first bomb lands, at its cruise; three bombs from its belly; home on its stand once it’s over, and drawn standing there, flown none, while its patch is held; lost, its puff over the square attacked, in the air',
+      'a bomber flies over and home: its stand where it stood every frame; its aircraft over the square attacked as its first bomb lands, at its cruise; three bombs from its belly, landing apart; home on its stand once it’s over, and drawn standing there, flown none, while its patch is held; lost, its puff over the square attacked, at its cruise',
       [
         bomberWon.frames.length > 20,
         bomberWon.frames.every(
@@ -5962,7 +5995,10 @@ expect(
         heldStanding,
         lostPuff !== undefined &&
           Math.hypot(lostPuff[0]! - toU, lostPuff[2]! - toV) < 0.05 &&
-          lostPuff[1]! > groundAt(2, 1)[1]! + 0.25,
+          // At its cruise over where it'd stand, its body's middle twice life size (0.63) and as high again as it's
+          //  climbed, nearly all of `CRUISE`.
+          lostPuff[1]! > groundAt(2, 1)[1]! + 0.63 + 0.9 * CRUISE,
+        bomberWon.landings,
       ],
       [
         true,
@@ -5979,6 +6015,7 @@ expect(
         [true],
         [0],
         true,
+        3,
       ]
     );
   }

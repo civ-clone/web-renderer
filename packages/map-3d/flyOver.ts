@@ -18,6 +18,12 @@ export const TURN_RADIUS = 0.18;
 /** How much of its way out it climbs over, and how much of its way home it comes down over, as shares of each. */
 export const CLIMB_SHARE = 0.4;
 
+/**
+ * How much of its way home it turns over to face as it set off, as a share of it: the last of it, all but stopped, so
+ *  it isn't drawn going backwards for long.
+ */
+export const LANDING_TURN_SHARE = 0.12;
+
 /** Where an aircraft flying over is: how far from its stand on the ground, how far through its climb, its heading. */
 export type FlyingOver = {
   // From where it stood, on the ground (`u`, `v`).
@@ -95,18 +101,41 @@ const flightAt = (
   ];
 };
 
-// The shortest way round from `from` to `to`, as angles.
-const turnedTo = (from: number, to: number, share: number): number =>
-  from +
-  (((((to - from + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) -
-    Math.PI) *
-    share;
+// An angle the short way round, from -π to π.
+const wrapped = (angle: number): number =>
+  ((((angle + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) -
+  Math.PI;
+
+// The way it's going at `since` ms flying over `to`, from just before to just after, within its flight: `otherwise`
+//  where it isn't going anywhere.
+const headingAt = (
+  to: readonly [number, number],
+  since: number,
+  otherwise: number
+): number => {
+  const before = flightAt(to, Math.max(0, since - 1)),
+    after = flightAt(to, Math.min(FLY_OVER_LENGTH, since + 1));
+
+  return Math.hypot(after[0] - before[0], after[1] - before[1]) > 1e-9
+    ? Math.atan2(after[0] - before[0], after[1] - before[1])
+    : otherwise;
+};
+
+// From `from` towards `to` by `share`, turning the way that's `turn` round from `from` to where `to` was at the
+//  blend's start, so it keeps turning that way though `to` moves: never flipping round the other way mid-turn.
+const turnedTo = (
+  from: number,
+  to: number,
+  turn: number,
+  share: number
+): number => from + (turn + wrapped(to - from - turn)) * share;
 
 /**
  * Where an aircraft flying over `to` (from where it stood, on the ground) is `since` ms into its flight, facing
  *  `facing` as it set off and as it lands: off its stand and climbing over the first `CLIMB_SHARE` of its way out,
- *  coming down over the last of its way home, its heading the way it's going, turning as it comes down to face as it
- *  set off. Standing on its stand before it sets off and once it's home.
+ *  coming down over the last of its way home, its heading the way it's going, turning to face as it set off over the
+ *  last `LANDING_TURN_SHARE` of its way home, all but stopped. Standing on its stand before it sets off and once it's
+ *  home.
  */
 export const flyingOverAt = (
   to: readonly [number, number],
@@ -120,16 +149,13 @@ export const flyingOverAt = (
   }
 
   const offset = flightAt(to, since),
-    // The way it's going: from just before to just after, within its flight.
-    before = flightAt(to, Math.max(0, since - 1)),
-    after = flightAt(to, Math.min(FLY_OVER_LENGTH, since + 1)),
-    going = Math.hypot(after[0] - before[0], after[1] - before[1]),
-    heading =
-      going > 1e-9
-        ? Math.atan2(after[0] - before[0], after[1] - before[1])
-        : facing,
+    heading = headingAt(to, since, facing),
     homeShare = (since - over - turn) / home,
     landing = Math.max(0, (homeShare - (1 - CLIMB_SHARE)) / CLIMB_SHARE),
+    turningIn = Math.max(
+      0,
+      (homeShare - (1 - LANDING_TURN_SHARE)) / LANDING_TURN_SHARE
+    ),
     climb =
       since < over
         ? smooth(since / (over * CLIMB_SHARE))
@@ -137,17 +163,41 @@ export const flyingOverAt = (
         ? 1
         : 1 - smooth(landing);
 
-  return {
-    offset,
-    climb,
-    // Setting off, it faces as it stood; coming down, it turns to face so again, as it lands.
-    heading:
-      since < over * CLIMB_SHARE
-        ? turnedTo(facing, heading, smooth(since / (over * CLIMB_SHARE)))
-        : landing > 0
-        ? turnedTo(heading, facing, smooth(landing))
-        : heading,
-  };
+  // Setting off, it turns from how it stood to the way it's going; all but home, it turns to face as it stood again.
+  //  Each the way it'd turn as it began to, chosen once, not afresh each frame.
+  if (since < over * CLIMB_SHARE) {
+    return {
+      offset,
+      climb,
+      heading: turnedTo(
+        facing,
+        heading,
+        wrapped(headingAt(to, 1, facing) - facing),
+        smooth(since / (over * CLIMB_SHARE))
+      ),
+    };
+  }
+
+  if (turningIn > 0) {
+    const turnFrom = headingAt(
+      to,
+      over + turn + home * (1 - LANDING_TURN_SHARE),
+      facing
+    );
+
+    return {
+      offset,
+      climb,
+      heading: turnedTo(
+        heading,
+        facing,
+        wrapped(facing - turnFrom),
+        smooth(turningIn)
+      ),
+    };
+  }
+
+  return { offset, climb, heading };
 };
 
 export default flyingOverAt;
