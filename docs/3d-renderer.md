@@ -1429,9 +1429,10 @@ Landmark buildings replace ordinary lots near the middle:
     pyramid where its era's roofs are gabled (medieval, industrial), or else a dome (classical, renaissance and modern,
     a modern one's among the flat roofs of the blocks round it, and with no era). An ancient palace is a great round
     hall three huts' storeys tall under a cone, with a hut either side.
-  - Fires in disorder and flags celebrating stay on houses' roofs, as many as the same city has when it isn't the
-    capital, and no smoke passes into the palace, nor any flag's pennant across it, lower than its top
-    (`disorderPieces`' and `celebrationPieces`' `among`).
+  - Fires in disorder and flags celebrating stay on houses' roofs, and no smoke passes into the palace, nor any flag's
+    pennant across it, lower than its top (`disorderPieces`' and `celebrationPieces`' `among`). With no other
+    landmark, a capital has as many as it would if it weren't the capital; with the rest of the kit, a few have one
+    fewer, as the kit's figures above say.
   - It's the first of the kit (above), so it stands where it would alone, whichever others the city has.
   - Still to come: each era's own palace, and rivals' public landmarks.
 - **City Walls:** walls in a ring around the city's square, with gates where the roads leave.

@@ -87,8 +87,8 @@ const drawnCity = (
         value.style,
         // Its walls, under rules that say (#688).
         value.walled,
-        // Your own city's buildings, for its landmarks: the banners' rule queues our city's square
-        //  whenever it's sent anyway, but this says what the map draws from it.
+        // Your own city's buildings, for its landmarks: the banners' rule queues our city's square whenever it's sent
+        //  anyway, but this says what the map draws from it.
         value.improvements,
       ])
     : null;

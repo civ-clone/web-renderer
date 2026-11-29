@@ -4430,13 +4430,13 @@ const stallsStand = (
   //  to its site's edges and up to its lintel's top, a storey over its era's smallest building and a storey more, its
   //  twelve columns six along its front and six along its back, spread across it, from its floor to its lintel, or an
   //  ancient one's three terraces, a hut's storey each; a marketplace paved out to its site's edges, a road's lift over
-  //  the land, with six stalls, each under an awning, each counter standing on the paving and clear of it; and a factory's four ridges, and its two chimneys at its back
-  //  corners, one either side, on its roof, four storeys over its two-storey shed's eaves, or two over the tallest
-  //  buildings a city its size has, size 30 over every house. Rioting and celebrating with all of them, with a street
-  //  out every way, no puff of smoke reaching into any lower than its top, or into a chimney, nor a pennant's point in
-  //  one; and City-66, rioting, whose smoke would reach into a chimney if it weren't told what stands among its roofs.
-  //  The sizes and heights it's checked against are written out here, not taken from the code's own numbers, so a
-  //  change to one of those shows.
+  //  the land, with six stalls, each under an awning, each counter standing on the paving and clear of it; and a
+  //  factory's four ridges, and its two chimneys at its back corners, one either side, on its roof, four storeys over
+  //  its two-storey shed's eaves, or two over the tallest buildings a city its size has, size 30 over every house.
+  //  Rioting and celebrating with all of them, with a street out every way, no puff of smoke reaching into any lower
+  //  than its top, or into a chimney, nor a pennant's point in one; and City-66, rioting, whose smoke would reach into
+  //  a chimney if it weren't told what stands among its roofs. The sizes and heights it's checked against are written
+  //  out here, not taken from the code's own numbers, so a change to one of those shows.
   {
     const cityWith = (
         era: Era | undefined,
