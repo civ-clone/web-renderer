@@ -52,12 +52,15 @@ const smooth = (t: number): number => {
   return clamped * clamped * (3 - 2 * clamped);
 };
 
+// How bright the band is `across` its width in from its outline, from 0 there to 1 at its inner edge, as a share of how
+//  bright it is at the outline: smoothly less, to none.
+const shareAt = (across: number): number => 1 - smooth(across);
+
 /**
  * How bright the band is at its `ring`th ring of points in from its outline, 0 the outline itself and `RINGS + 1` its
  *  inner edge, as a share of how bright it is at the outline (`HIGHLIGHT.edge`), as `highlightOf` shades it.
  */
-export const ringShare = (ring: number): number =>
-  1 - smooth(ring / (RINGS + 1));
+export const ringShare = (ring: number): number => shareAt(ring / (RINGS + 1));
 
 /**
  * The band inside the outline of the square at (`x`, `y`), as `layout` lays it, on `ground`: a strip `HIGHLIGHT.width`
@@ -116,14 +119,13 @@ export const highlightOf = (
     sea: lift,
     shade: (u, v) =>
       edge *
-      (1 -
-        smooth(
-          Math.min(
-            ...corners.map((corner, at) =>
-              offSegment([u, v], corner, corners[(at + 1) % corners.length]!)
-            )
-          ) / width
-        )),
+      shareAt(
+        Math.min(
+          ...corners.map((corner, at) =>
+            offSegment([u, v], corner, corners[(at + 1) % corners.length]!)
+          )
+        ) / width
+      ),
   });
 
   return {

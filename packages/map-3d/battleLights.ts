@@ -1,11 +1,12 @@
-// A battle's square lit with motion reduced (docs/3d-renderer.md §8.2, plan 2.4): where a battle would be fought on
-//  the map, it isn't, as nothing moves, but the square attacked is lit once, a band as the square under the pointer is
+// A battle's square lit with motion reduced (docs/3d-renderer.md §8.2, plan 2.4): where a battle would be fought on the
+//  map, it isn't, as nothing moves, but the square attacked is lit once, a band as the square under the pointer is
 //  (`highlight.ts`) but warmer, coming up, staying a little and going: no movement, no blinking. Another battle there
 //  while it's lit keeps it lit, at its brightest for as long after it as a light of its own would be: coming up or
-//  held, it's held on; going, it comes up again from as bright as it is, smoothly, so a series of battles doesn't dim
-//  it away. That's one brightening for each battle at most, and no more than one in each `rise` and `hold`, under two
-//  a second, below the three a second at which WCAG 2.3.1 counts flashing as a risk; battles that close together hold
-//  it steady. Pure: the view says when, and the stage draws it.
+//  held, it's held on; going, it comes up again from as bright as it is, smoothly, from the next frame drawn (the
+//  view's to say), so a series of battles doesn't dim it away. That's one brightening for each battle at most, and no
+//  more than one on each square in each `rise` and `hold`, under two a second, below the three a second at which WCAG
+//  2.3.1 counts flashing as a risk; battles that close together hold it steady. Pure: the view says when, and the stage
+//  draws it.
 
 import { HIGHLIGHT, ringShare } from './highlight';
 
@@ -116,9 +117,10 @@ export const solidity = (brightness: number): number =>
 /**
  * The colours of a battle's band (`highlight.ts`), four to a point, in two tones: each point its `edge` and `core`
  *  mixed as dark as it is there (`darkness`), as solid as the band is at its outline (`HIGHLIGHT.edge`) where it's
- *  solid (`solidity`), times `strength`. The dark tone stands out from light land by how dark it is, and the light one
- *  from dark land by how light it is, each across a third of the band's width, for a player who sees colours less well
- *  (#1457). Written into `into`, where it's given, as the band lit already is, and returned.
+ *  solid (`solidity`), times `strength`. The dark tone stands out from light land by how dark it is, from the outline
+ *  to a third of the band's width in, and the light one from dark land by how light it is, at two thirds, blended with
+ *  the dark between and fading within, for a player who sees colours less well (#1457). Written into `into`, where
+ *  it's given, as the band lit already is, and returned.
  */
 export const litColours = (
   brightness: ArrayLike<number>,

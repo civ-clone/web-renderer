@@ -4786,7 +4786,7 @@ expect(
   }
 
   // With less motion, a battle with the page busy for 0.4 s before the next frame: its square still comes up from dark
-  //  over its first frames, rather than lit at once.
+  //  over its first frames, rather than lit at once; and lit again while it's going, likewise from where it was.
   {
     Object.assign(window, {
       matchMedia: (query: string) => ({ matches: query.includes('reduce') }),
@@ -4800,13 +4800,56 @@ expect(
 
     const firstLit = battlesLit.find(([, mesh]) => mesh !== null)?.[2];
 
+    // Lit and going, lit again by another battle, and the page busy for 0.3 s before the next frame: it comes up again
+    //  from as bright as it was then over its next frames, rather than at once.
+    repatched([1, 1, [walker]], [2, 1, [rival]]);
+    battlesLit.length = 0;
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    runFrames(55);
+
+    const goingAt = battlesLit.at(-1)?.[2] ?? 0,
+      relitFrom = battlesLit.length;
+
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    now += 300;
+    runFrames();
+
+    const relit = battlesLit
+        .slice(relitFrom)
+        .filter(([, mesh]) => mesh !== null)
+        .map(([, , strength]) => strength),
+      risingAgain = [
+        goingAt > 0 && goingAt < BATTLE_LIGHT.peak / 2,
+        relit[0] !== undefined && relit[0] - goingAt < 0.25,
+        Math.max(...relit) === BATTLE_LIGHT.peak,
+      ];
+
+    // Lit, lit again, and the next frame two and a half seconds later, as with the page hidden: not lit again, as a
+    //  battle that far behind is over at once.
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    runFrames(4);
+
+    const hiddenFrom = battlesLit.length;
+
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    now += 2500;
+    runFrames();
+
+    const relitTooLate = battlesLit
+      .slice(hiddenFrom)
+      .filter(([, mesh]) => mesh !== null).length;
+
     delete (window as { matchMedia?: unknown }).matchMedia;
     repatched([1, 1, []], [2, 1, []]);
 
     expect(
-      'with less motion, the page busy before the next frame: lit from that frame, coming up from dark',
-      firstLit !== undefined && firstLit < BATTLE_LIGHT.peak / 2,
-      true
+      'with less motion, the page busy before the next frame: lit from that frame, coming up from dark; lit again while going, coming up from where it was over its next frames, to its brightest; lit again, its next frame over two seconds later, not lit again',
+      [
+        firstLit !== undefined && firstLit < BATTLE_LIGHT.peak / 2,
+        risingAgain,
+        relitTooLate,
+      ],
+      [true, [true, true, true], 0]
     );
   }
 
@@ -5126,6 +5169,21 @@ expect(
 
     const moved = bandsSet();
 
+    // Its light gone again, the pointer still, and the map moved under it, to 1,1 and back: the hold's over once it's
+    //  over another square, so the band's back on 2,1.
+    foughtUnder();
+    runFrames();
+    bandsSet();
+    pointed.centre(tiles[5] as Tile);
+    runFrames();
+
+    const away = bandsSet();
+
+    pointed.centre(tiles[6] as Tile);
+    runFrames();
+
+    const back = bandsSet();
+
     restOn('pointerleave');
     pointed.dispose();
     highlightsSet.splice(0);
@@ -5142,7 +5200,7 @@ expect(
         waitedLit,
         pointedAt,
         [whileLit, litUnderPointer],
-        [afterLight, betweenLights, moved],
+        [afterLight, betweenLights, moved, away, back],
       ],
       [
         [BATTLE_LIGHT.peak, BATTLE_LIGHT.peak, BATTLE_LIGHT.peak],
@@ -5151,7 +5209,7 @@ expect(
         ['2,1'],
         [true],
         [[null], true],
-        [[], [], [true]],
+        [[], [], [true], [false], [true]],
       ]
     );
   }

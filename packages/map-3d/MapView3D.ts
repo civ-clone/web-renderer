@@ -312,10 +312,16 @@ export class MapView3D implements MapRenderer {
   //  patch hasn't come, left off.
   #battles = new Battles();
   // Battles' squares lit with motion reduced, rather than fought (`battleLights.ts`), by their squares (`x,y`): each's
-  //  light and its band.
+  //  light, or none till its first frame, its band, when its battle was, and when another battle there was, lit
+  //  already, to light it again from its next frame (`#placeLights`).
   #lights = new Map<
     string,
-    { light: BattleLight | null; mesh: HighlightMesh; at: number }
+    {
+      light: BattleLight | null;
+      mesh: HighlightMesh;
+      at: number;
+      again: number | null;
+    }
   >();
   // Units arriving or leaving with no move (`fades.ts`): the units each square's marked with, and the square each unit's
   //  marked on, to tell, as tiles are taken, which have come and which have gone; those fading out, drawn where they
@@ -423,8 +429,8 @@ export class MapView3D implements MapRenderer {
   // Where the mouse rests over the map, on the canvas, or nowhere: it's left the map, or a press or a glide began. The
   //  square under it is lit (`highlight.ts`): which, by its key, or none; whether its band's shown, as it isn't where a
   //  battle's lit (`#lights`); and whether the land under it has changed. Where a battle's light has gone with the
-  //  pointer still on its square, the pointer's band stays away till the pointer moves (`#highlitHeld`), so it doesn't
-  //  come on for a moment between one battle's light and the next's.
+  //  pointer still on its square, the pointer's band stays away till the pointer moves, or the map moves another square
+  //  under it (`#highlitHeld`), so it doesn't come on for a moment between one battle's light and the next's.
   #pointer: { x: number; y: number } | null = null;
   #highlit: string | null = null;
   #highlitShown = false;
@@ -2190,18 +2196,19 @@ export class MapView3D implements MapRenderer {
       lit = this.#lights.get(key);
 
     if (lit !== undefined) {
-      // Waiting for its first frame still, it's lit as it would be, from this battle; gone already, though it's not
-      //  been drawn since, lit afresh from its next frame, as a new one is (`litAgain`).
-      lit.light = lit.light === null ? null : litAgain(lit.light, now);
-
+      // Waiting for its first frame still, it's lit as it would be, from this battle. Lit already, it's lit again from
+      //  its next frame, as a light's first is, so it still comes up smoothly however long the page is busy first.
       if (lit.light === null) {
         lit.at = now;
+      } else {
+        lit.again = now;
       }
     } else if (this.world.get(x, y).terrain._ !== 'Unknown') {
       this.#lights.set(key, {
         light: null,
         mesh: highlightOf(this.#land.layout, this.#land.surface(), x, y),
         at: now,
+        again: null,
       });
     }
 
@@ -2222,6 +2229,16 @@ export class MapView3D implements MapRenderer {
       }
 
       lit.light ??= battleLight(now);
+
+      // Lit again by another battle since the last frame (`#lightBattle`), as from now (`litAgain`): gone meanwhile,
+      //  afresh, as a light's first frame is; but not for a battle too far behind, as a first one isn't.
+      if (lit.again !== null) {
+        if (now - lit.again <= BATTLES_BEHIND) {
+          lit.light = litAgain(lit.light, now) ?? battleLight(now);
+        }
+
+        lit.again = null;
+      }
 
       const { mesh } = lit,
         strength = lightAt(lit.light, now);
@@ -3782,6 +3799,12 @@ export class MapView3D implements MapRenderer {
       //  other (#1458); nor where one's light has gone, till the pointer moves.
       shown =
         lit !== null && !this.#lights.has(lit) && lit !== this.#highlitHeld;
+
+    // The hold over the square whose light has gone lasts only as long as the pointer's over it: it's to bridge one
+    //  light and the next there, not to keep the band off once the map's moved under a still mouse.
+    if (lit !== this.#highlitHeld) {
+      this.#highlitHeld = null;
+    }
 
     if (
       lit === this.#highlit &&
