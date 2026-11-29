@@ -2222,16 +2222,42 @@ expect(
   );
 }
 
-// A capital's palace (`landmarks.ts`), on the square, diamond and hex grids, with no streets, one, two, four and every
-//  way out, at sizes 1, 8 and 20: it has room; it stands on the city's square, inside its walls, as wide and deep as
-//  a palace is, facing its middle, clear of its plaza, its streets and its units; no house stands on it; and the plain
-//  city's houses more than 0.15 from it all still stand, so a city that becomes the capital, or stops being it, keeps
-//  the rest where they were. At size 1, all five.
+// What stands among a city's roofs and flies no flag, as a capital's palace: a roof whose pennant would cross it, lower
+//  than its top, flies none, whichever way the wind blows, where without it, it would.
 {
-  const faults: string[] = [],
-    // How far from the palace a house can be moved by it: as a road built through a city clears the lots in its way,
-    //  and those it frees take others' places, rather than the city being laid out afresh.
-    NEAR_PALACE = 0.15;
+  const roof = { at: [0.5, 0.3] as const, width: 0.05, eaves: 0.1, peak: 0.12 },
+    // Tall, and as wide round the roof as a pennant reaches, every way.
+    tower = { at: [0.5, 0.3] as const, width: 0.2, eaves: 0.5, peak: 0.6 },
+    flown = (among: (typeof tower)[]) =>
+      [1, 2, 3, 4, 5, 6, 7, 8].map(
+        (seed) =>
+          celebrationPieces({
+            centre: [0.5, 0.5],
+            units: [0.5, 0.76],
+            roofs: [roof],
+            among,
+            seed,
+            flags: 1,
+          }).length > 0
+      );
+
+  expect(
+    'a roof whose pennant would cross what stands among the roofs, lower than its top, flies no flag; without it, it does',
+    [flown([tower]), flown([])],
+    [
+      [false, false, false, false, false, false, false, false],
+      [true, true, true, true, true, true, true, true],
+    ]
+  );
+}
+
+// A capital's palace (`landmarks.ts`), on the square, diamond and hex grids, on four rows, with no streets, one, two,
+//  four and every way out, three cities each, at sizes 1, 8 and 20: it has room; it stands on the city's square,
+//  inside its walls, as wide and deep as a palace is, facing its middle, clear of its plaza, its streets and its units;
+//  no house stands on it; and the plain city's houses at its size, but those in its way, all still stand, so a city
+//  that becomes the capital, or stops being it, keeps the rest where they were. At size 1, all five.
+{
+  const faults: string[] = [];
 
   (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
     (topologyId) => {
@@ -2255,7 +2281,7 @@ expect(
         topology = world.topology(),
         { layout } = new Land(world);
 
-      [5, 6].forEach((y) => {
+      [4, 5, 6, 7].forEach((y) => {
         const x = 5,
           [u, v] = layout.centre(x, y),
           place: SprawlPlace = {
@@ -2273,82 +2299,111 @@ expect(
             .map((direction) => topology.offset(direction, x, y));
 
         [0, 1, 2, 4, all.length].forEach((count) =>
-          [1, 8, 20].forEach((citySize) => {
-            const seed = citySeed(`${topologyId} ${y} ${count}`),
-              ways = all.slice(0, count),
-              capital = sprawl(
-                place,
-                planFor(seed, citySize, ways, [], 0, 0, null, false, [
-                  'Palace',
-                ]),
-                inFront
-              ),
-              site = capital.palace,
-              name = `${topologyId} row ${y}, ${count} ways, size ${citySize}`;
+          [1, 8, 20].forEach((citySize) =>
+            [0, 1, 2].forEach((city) => {
+              const seed = citySeed(`${topologyId} ${y} ${count} ${city}`),
+                ways = all.slice(0, count),
+                capital = sprawl(
+                  place,
+                  planFor(seed, citySize, ways, [], 0, 0, null, false, [
+                    'Palace',
+                  ]),
+                  inFront
+                ),
+                site = capital.palace,
+                name = `${topologyId} row ${y}, ${count} ways, city ${city}, size ${citySize}`;
 
-            if (site === undefined) {
-              faults.push(`${name}: no room`);
+              if (site === undefined) {
+                faults.push(`${name}: no room`);
 
-              return;
-            }
+                return;
+              }
 
-            const corners = siteFootprint(site),
-              plainAt = sprawl(place, planFor(seed, citySize, ways), inFront),
-              kept = new Set(capital.lots.map(({ at }) => at.join(',')));
+              const corners = siteFootprint(site),
+                plainAt = sprawl(place, planFor(seed, citySize, ways), inFront),
+                kept = new Set(capital.lots.map(({ at }) => at.join(',')));
 
-            [
-              site.width === PALACE.width && site.depth === PALACE.depth
-                ? null
-                : 'not a palace’s size',
-              Math.abs(
-                site.facing - Math.atan2(u - site.at[0], v - site.at[1])
-              ) < 1e-9
-                ? null
-                : 'not facing the middle',
-              corners.every(
-                ([cu, cv]) =>
-                  place.owns(cu, cv) &&
-                  Math.hypot(cu - u, cv - v) <= SPRAWL_REACH - GAP + 1e-9
-              )
-                ? null
-                : 'off its square or through the walls',
-              fromSite([u, v], site) >= PLAZA + GAP - 1e-9
-                ? null
-                : 'on the plaza',
-              fromSite(inFront, site) >= UNIT_ROOM + GAP - 1e-9
-                ? null
-                : 'at the units’ feet',
-              capital.streets
-                .map(stripOf)
-                .every((strip) => apart(corners, strip, GAP - 1e-9))
-                ? null
-                : 'on a street',
-              capital.lots.every((lot) =>
-                apart(footprintOf(lot), corners, GAP - 1e-9)
-              )
-                ? null
-                : 'a house on it',
-              // The plain city's houses at its size away from the palace, more than a lot's width and the room round
-              //  it, all still stand.
-              plainAt.lots
-                .filter((lot) => fromSite(lot.at, site) > NEAR_PALACE)
-                .every((lot) => kept.has(lot.at.join(',')))
-                ? null
-                : 'a house away from the palace moved',
-              citySize === 1 && capital.lots.length !== 5
-                ? `${capital.lots.length} lots at size 1`
-                : null,
-            ]
-              .filter((fault) => fault !== null)
-              .forEach((fault) => faults.push(`${name}: ${fault}`));
-          })
+              [
+                site.width === PALACE.width && site.depth === PALACE.depth
+                  ? null
+                  : 'not a palace’s size',
+                // Its footprint's side nearest the middle, its front, as wide as it is, and those either side of it as
+                //  deep.
+                (() => {
+                  const sides = corners.map((corner, index) => {
+                      const next = corners[(index + 1) % 4]!;
+
+                      return {
+                        long: Math.hypot(
+                          next[0] - corner[0],
+                          next[1] - corner[1]
+                        ),
+                        off: Math.hypot(
+                          (corner[0] + next[0]) / 2 - u,
+                          (corner[1] + next[1]) / 2 - v
+                        ),
+                      };
+                    }),
+                    front = sides.indexOf(
+                      sides.reduce((a, b) => (b.off < a.off ? b : a))
+                    );
+
+                  return Math.abs(sides[front]!.long - site.width) < 1e-9 &&
+                    Math.abs(sides[(front + 1) % 4]!.long - site.depth) <
+                      1e-9 &&
+                    Math.abs(sides[(front + 3) % 4]!.long - site.depth) < 1e-9
+                    ? null
+                    : 'its footprint not as wide across its front and deep';
+                })(),
+                Math.abs(
+                  site.facing - Math.atan2(u - site.at[0], v - site.at[1])
+                ) < 1e-9
+                  ? null
+                  : 'not facing the middle',
+                corners.every(
+                  ([cu, cv]) =>
+                    place.owns(cu, cv) &&
+                    Math.hypot(cu - u, cv - v) <= SPRAWL_REACH - GAP + 1e-9
+                )
+                  ? null
+                  : 'off its square or through the walls',
+                fromSite([u, v], site) >= PLAZA + GAP - 1e-9
+                  ? null
+                  : 'on the plaza',
+                fromSite(inFront, site) >= UNIT_ROOM + GAP - 1e-9
+                  ? null
+                  : 'at the units’ feet',
+                capital.streets
+                  .map(stripOf)
+                  .every((strip) => apart(corners, strip, GAP - 1e-9))
+                  ? null
+                  : 'on a street',
+                capital.lots.every((lot) =>
+                  apart(footprintOf(lot), corners, GAP - 1e-9)
+                )
+                  ? null
+                  : 'a house on it',
+                // The plain city's houses at its size, but those in the palace's way, all still stand.
+                plainAt.lots
+                  .filter((lot) => apart(footprintOf(lot), corners, GAP))
+                  .every((lot) => kept.has(lot.at.join(',')))
+                  ? null
+                  : 'a house not in the palace’s way moved',
+                citySize === 1 && capital.lots.length !== 5
+                  ? `${capital.lots.length} lots at size 1`
+                  : null,
+              ]
+                .filter((fault) => fault !== null)
+                .forEach((fault) => faults.push(`${name}: ${fault}`));
+            })
+          )
         );
       });
     }
   );
 
   expect(
-    'a capital’s palace has room on every grid, however many streets: on its square, inside its walls, facing the middle, clear of the plaza, streets, units and houses, those away from it as they were',
+    'a capital’s palace has room on every grid, however many streets: on its square, inside its walls, facing the middle, clear of the plaza, streets, units and houses, those not in its way as they were',
     faults,
     []
   );

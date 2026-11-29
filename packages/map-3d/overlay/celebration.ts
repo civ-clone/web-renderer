@@ -90,21 +90,24 @@ const toSegment = (
  *  `roofs`, seeded `seed`. Flags on roofs chosen by where each stands and the seed, so a house keeps its flag as the
  *  city grows, unless a lot it takes ranks ahead; each a pole rising from the peak, and a pennant from its top, all
  *  pointing the way the city's wind blows, within `windFromEastWest` of east or west; on roofs whose pennant would be
- *  clear of every other roof, past its corners or over its peak, keep the room the buildings leave its units, standing
- *  at `units`, and keep `apart` from the flags already chosen, its pennant from their poles and pennants, theirs from
- *  its pole. So they're spread over the city's houses, mostly behind its middle, as its units' room is in front. Fewer
- *  where there aren't as many such roofs; none with none.
+ *  clear of every other roof, and of what stands `among` them (a palace's, which fly none), past its corners or over
+ *  its peak, keep the room the buildings leave its units, standing at `units`, and keep `apart` from the flags already
+ *  chosen, its pennant from their poles and pennants, theirs from its pole. So they're spread over the city's houses,
+ *  mostly behind its middle, as its units' room is in front. Fewer where there aren't as many such roofs; none with
+ *  none.
  */
 export const celebrationPieces = ({
   centre,
   units,
   roofs,
+  among = [],
   seed,
   flags,
 }: {
   centre: readonly [number, number];
   units: readonly [number, number];
   roofs: readonly Roof[];
+  among?: readonly Roof[];
   seed: number;
   flags: number;
 }): CelebrationPiece[] => {
@@ -123,7 +126,7 @@ export const celebrationPieces = ({
 
         return (
           Math.hypot(pu - units[0], pv - units[1]) >= DISORDER_ROOM &&
-          roofs.every(
+          [...roofs, ...among].every(
             (other) =>
               other === roof ||
               Math.hypot(pu - other.at[0], pv - other.at[1]) >=

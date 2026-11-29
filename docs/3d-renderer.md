@@ -1375,24 +1375,25 @@ Landmark buildings replace ordinary lots near the middle:
     `palace`): a city's plan carries its landmarks (`CityPlan#landmarks`), those of its buildings, by type name, that
     the built-in kit draws (`LANDMARKS`): so far the Palace. Your own cities send their buildings and a rival's
     stand-in doesn't, so only your own capital has one. (Civ2's `style.larger` isn't the capital: it's a Palace in a
-    person's city, or a computer player's below King.) A city that builds one, or loses one, is laid again, as our
-    cities are sent in full at the hand-over with their squares. Its other buildings don't change its plan, so
-    building them lays nothing again.
-  - Its site (`Site`), 0.16 across its front by 0.1 deep, faces the middle, just behind the plaza: as near the middle
-    as there's room, and as near north, so it's seen past the units through the walls' open front; then round either
-    way a sixteenth of a turn at a time, as far as east and west, and further out 0.02 at a time. It's on its square,
+    person's city, or a computer player's below King.) A city that builds one, or loses one, is laid again: our
+    cities are sent in full at the hand-over, and the page queues a city's square when its buildings change
+    (`GameState`'s `drawnCity`). Its other buildings don't change its plan, so building them lays nothing again.
+  - Its site (`Site`), 0.16 across its front by 0.1 deep, faces the middle, just behind the plaza: as near the middle as
+    there's room, and as near north, so it's seen past the units through the walls' open front; then round either way a
+    thirty-second of a turn at a time, as far as east and west, and further out 0.02 at a time. It's on its square,
     inside the walls, and clear of the plaza, the streets and the units' room. On the square, diamond and hex grids it
     has room at every size with any streets; with a street every way it's pushed out to about 0.3 (0.24 on hex).
-  - Lots keep clear of it as they do a street: those in its way go, and those they freed can take a place near it, so
-    a city's houses more than 0.15 from it stay where they were. It costs a city a few lots, none at size 1.
-  - It's built in its era's first wall and roof colours: a hall across its front, two of its era's storeys (five,
-    modern), under a roof whose ridge runs along it (a slab, modern); and a tower over its middle, 0.6 of its depth
-    across and three storeys over the hall, under a pyramid where its era's roofs are gabled (medieval, industrial),
-    or else a dome (classical, renaissance and modern, a modern one's among the flat roofs of the blocks round it, and
-    with no era). An ancient palace is a great round hall three huts' storeys tall under a cone, with a hut either
-    side.
+  - The city's lots are laid as they'd be with no palace, and those in its way go, with no others in their place. So
+    every other house stands where it would if the city weren't the capital, at any size, and a city that becomes the
+    capital, or stops being it, keeps them. It costs a city a few lots, none at size 1.
+  - It's built in its era's first wall and roof colours: a hall across its front, two of its era's storeys (three,
+    industrial; five, modern), under a roof whose ridge runs along it (a slab, modern); and a tower over its middle, 0.6
+    of its depth across, three storeys over the hall and a storey over the city's tallest buildings (`tierFor`), under a
+    pyramid where its era's roofs are gabled (medieval, industrial), or else a dome (classical, renaissance and modern,
+    a modern one's among the flat roofs of the blocks round it, and with no era). An ancient palace is a great round
+    hall three huts' storeys tall under a cone, with a hut either side.
   - Fires in disorder and flags celebrating stay on houses' roofs, as many as the same city has when it isn't the
-    capital.
+    capital, and no flag's pennant crosses the palace lower than its top (`celebrationPieces`' `among`).
   - Still to come: each era's own palace, landmarks for your other buildings, and rivals' public ones.
 - **City Walls:** walls in a ring around the city's square, with gates where the roads leave.
   - **As built (4.2, second part;** `cityWalls` in `overlayMesh.ts`): a city whose `walled` is set (#1170), your own or

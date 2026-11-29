@@ -78,9 +78,12 @@ import sprawl, {
   Lot,
   ROADSIDE,
   STREET,
+  PLAZA,
   UNIT_ROOM,
   WALLS,
   citySeed,
+  footprintOf,
+  fromFootprint,
   fromSite,
   siteFootprint,
 } from '@civ-clone/ui-map-3d/overlay/sprawl';
@@ -3942,9 +3945,10 @@ const landOf = (
         era?: Era,
         buildings: string[] = ['Palace'],
         rioting = false,
-        celebrating = false
+        celebrating = false,
+        size = 8
       ) => {
-        const tile = eraCity(era, rioting, celebrating) as unknown as {
+        const tile = eraCity(era, rioting, celebrating, size) as unknown as {
           city: object;
         };
 
@@ -4001,6 +4005,85 @@ const landOf = (
               1e-6,
         ];
       }),
+      // A capital's points that aren't on its houses' lots, its plaza or its streets, as its sprawl lays them out: its
+      //  palace's; and its houses', how high they reach.
+      palaceOf = (overlay: SquareOverlay) => {
+        const layout = sprawl(at, overlay.city!, units),
+          lots = layout.lots.map(footprintOf),
+          laid = soup(),
+          palacePoints: [number, number, number][] = [];
+        let houses = -Infinity;
+
+        layOverlay(overlay, at, laid);
+
+        for (let point = 0; point < laid.positions.length; point += 3) {
+          const [pu, py, pv] = [
+            laid.positions[point]!,
+            laid.positions[point + 1]!,
+            laid.positions[point + 2]!,
+          ];
+
+          if (lots.some((corners) => fromFootprint([pu, pv], corners) < 1e-6)) {
+            houses = Math.max(houses, py);
+          } else if (
+            Math.hypot(pu - at.centre[0], pv - at.centre[1]) > PLAZA + 1e-6 &&
+            layout.streets.every(([[au, av], [bu, bv]]) => {
+              const du = bu - au,
+                dv = bv - av,
+                t = Math.max(
+                  0,
+                  Math.min(
+                    1,
+                    ((pu - au) * du + (pv - av) * dv) / (du * du + dv * dv)
+                  )
+                );
+
+              return (
+                Math.hypot(pu - au - du * t, pv - av - dv * t) >
+                STREET / 2 + 1e-6
+              );
+            })
+          ) {
+            palacePoints.push([pu, py, pv]);
+          }
+        }
+
+        return { site: layout.palace!, points: palacePoints, houses };
+      },
+      // With a street north, so its palace stands turned round from it, in each era: whether it's turned, every point
+      //  of it on its site, and how far short of its site's edges it reaches, along its front and back to front.
+      turned = [undefined, ...eras].map((era) => {
+        const { site, points } = palaceOf(
+            overlayFor(capitalOf(era), [neighbour([0, -1], ['Road'])])!
+          ),
+          [cu, cv] = site.at,
+          acrossOf = ([pu, , pv]: [number, number, number]) =>
+            Math.abs(
+              (pu - cu) * Math.cos(site.facing) -
+                (pv - cv) * Math.sin(site.facing)
+            ),
+          aheadOf = ([pu, , pv]: [number, number, number]) =>
+            Math.abs(
+              (pu - cu) * Math.sin(site.facing) +
+                (pv - cv) * Math.cos(site.facing)
+            );
+
+        return [
+          Math.abs(Math.sin(site.facing)) > 0.1,
+          points.length > 0 &&
+            points.every(([pu, , pv]) => fromSite([pu, pv], site) < 1e-6),
+          site.width / 2 - Math.max(...points.map(acrossOf)) < 0.005,
+          site.depth / 2 - Math.max(...points.map(aheadOf)) < 0.005,
+        ];
+      }),
+      // A big capital, size 30, in each era: whether its palace stands over its tallest house.
+      over = [undefined, ...eras].map((era) => {
+        const { points, houses } = palaceOf(
+          overlayFor(capitalOf(era, ['Palace'], false, false, 30), [])!
+        );
+
+        return Math.max(...points.map(([, y]) => y)) > houses;
+      }),
       // Whether a capital rioting has as many fires' flames as the same city that isn't the capital, and celebrating as
       //  many flags' poles.
       fires = (era?: Era) =>
@@ -4029,6 +4112,8 @@ const landOf = (
         drawn,
         [undefined, ...eras].map(fires),
         [undefined, ...eras].map(flags),
+        turned,
+        over,
       ],
       [
         ['Palace'],
@@ -4038,6 +4123,8 @@ const landOf = (
         undefined,
         [undefined, ...eras].map(() => [true, true, true]),
         [undefined, ...eras].map(() => true),
+        [undefined, ...eras].map(() => true),
+        [undefined, ...eras].map(() => [true, true, true, true]),
         [undefined, ...eras].map(() => true),
       ]
     );

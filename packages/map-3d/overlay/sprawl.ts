@@ -334,8 +334,8 @@ export const fromFootprint = (at: Point, corners: Point[]): number => {
   );
 };
 
-// How far round from north a landmark's site is tried, each way in turn, a sixteenth of a turn at a time, as far as
-//  east and west; and how much further out it's tried each time round.
+// How far round from north a landmark's site is tried, each way in turn, a thirty-second of a turn at a time, as far
+//  as east and west; and how much further out it's tried each time round.
 const SITE_TURNS = [0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap((step) =>
     step === 0 ? [0] : [step, -step].map((each) => (each * Math.PI) / 16)
   ),
@@ -499,7 +499,6 @@ export const sprawl = (
       fromFootprint([u, v], footprint) >= PLAZA + GAP &&
       fromFootprint(inFront, footprint) >= UNIT_ROOM + GAP &&
       strips.every((strip) => apart(footprint, strip, GAP)) &&
-      (palaceCorners === null || apart(footprint, palaceCorners, GAP)) &&
       footprints.every((other) => apart(footprint, other, GAP))
     ) {
       lots.push({ at, width, facing, storeys, roof });
@@ -507,10 +506,15 @@ export const sprawl = (
     }
   });
 
+  // Those in its palace's way gone, and no others in their place: so the same city's houses but those are all where
+  //  they'd be if it weren't the capital, whatever its size, a size taking its houses from the front of those left.
   return {
     plaza: { at: [u, v], radius: PLAZA },
     streets,
-    lots: lots.slice(0, built),
+    lots: (palaceCorners === null
+      ? lots
+      : lots.filter((_, index) => apart(footprints[index]!, palaceCorners, GAP))
+    ).slice(0, built),
     ...(palace === undefined ? {} : { palace }),
   };
 };
