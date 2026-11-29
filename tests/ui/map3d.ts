@@ -5289,8 +5289,8 @@ expect(
     missileLost = gunFight(gunner('Unit-M', 'CruiseMissile'), 'defender'),
     musketmenLost = gunFight(gunner('Unit-U', 'Musketman'), 'defender');
 
-  // Musketmen with a fight clip of their own, as the realistic sets' have: its shots, from the joint it names, not their
-  //  volley.
+  // Musketmen with a fight clip of their own, as the realistic sets' have: its shots, from the joint it names, not
+  //  their volley.
   rigFactsFor.set('Unit-V', {
     figures: 3,
     stagger: 0.13,
@@ -5415,6 +5415,8 @@ expect(
         musketmenLost.fadedTo.some((solid) => solid < 0.5),
         musketmenLost.shots,
         musketmenLost.muzzleSmokes,
+        // The last in flight before the blow, as the first lands, a little under a fifth of a second in.
+        musketmenLost.each.at(-1)! < 180,
         musketmenLost.over,
       ],
       [
@@ -5521,7 +5523,7 @@ expect(
         [['Unit-U', 1], null, 0, 0],
       ],
       // Lost, every musket fired before the blow, fading where they stand.
-      [true, true, 3, 3, [null, ['Unit-R', 1], 0, 0]],
+      [true, true, 3, 3, true, [null, ['Unit-R', 1], 0, 0]],
       // Their clip's: no muzzle asked of what's drawn, but its joint, of each figure.
       [true, [], 3, ['bullet'], true, true, [['Unit-V', 1], null, 0, 0]],
       [0.45, [], 0],

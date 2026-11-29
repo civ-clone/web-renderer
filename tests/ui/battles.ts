@@ -809,7 +809,12 @@ expect(
         riflemen.shots.map(({ at }) => round(at)),
         riflemen.figures,
         riflemen.stagger,
-        (VOLLEY_LAID + 2 * VOLLEY_STAGGER) * 1000 < volleyLands,
+        (VOLLEY_LAID + (riflemen.figures - 1) * VOLLEY_STAGGER) * 1000 <
+          volleyLands,
+        // Twice as quick, half as long.
+        round(
+          battleLength(quickerBattle(clipPace(pace, null, null, riflemen)))
+        ) === round(battleLength(clipPace(pace, null, null, riflemen)) / 2),
       ],
       rounded(clipPace(pace, null, null, fighter)),
       fighter.shots.map(({ at }) => round(at)),
@@ -859,7 +864,7 @@ expect(
       {
         reach: volleyLands,
         back: round(
-          (VOLLEY_LAID + 2 * VOLLEY_STAGGER) * 1000 +
+          (VOLLEY_LAID + (riflemen.figures - 1) * VOLLEY_STAGGER) * 1000 +
             shotOver('bullet') -
             volleyLands
         ),
@@ -868,8 +873,8 @@ expect(
         clips: { rate: 1, fight: false, die: false, shots: true },
       },
       // A shot each, a tenth of a second in, from three figures 0.03 s apart (`Fires#stagger`), the third leaving
-      //  before the first lands.
-      [[0.1], 3, 0.03, true],
+      //  before the first lands; twice as quick, half as long.
+      [[0.1], 3, 0.03, true, true],
       // Its first lands as it reaches the edge, a little under a fifth of a second in, the last leaving before then;
       //  the last lands and puffs as it pulls away, drawn till then.
       {
