@@ -45,6 +45,7 @@ import { ChunkMesh } from './terrain/chunks';
 import { puffAt } from './markers/puff';
 import landMaterial from './landMaterial';
 import { HighlightMesh } from './highlight';
+import { litColours } from './battleLights';
 import gridMaterial from './grid';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import riverMaterial from './riverMaterial';
@@ -379,7 +380,13 @@ const SKY = 0x9fb3c4,
   // A battle's square's light, with motion reduced: an orange, apart from the pointer's warm white and the active
   //  unit's ring, and light enough, once tone-mapped, to stand out from most land by how light it is, drawn half as
   //  bright again as the pointer's (`BATTLE_LIGHT.peak`).
-  BATTLE_LIGHT_COLOUR = new Color(0xff8a4c);
+  BATTLE_LIGHT_COLOUR = new Color(0xff8a4c),
+  // As `litColours` takes it.
+  BATTLE_LIGHT_RGB = [
+    BATTLE_LIGHT_COLOUR.r,
+    BATTLE_LIGHT_COLOUR.g,
+    BATTLE_LIGHT_COLOUR.b,
+  ] as const;
 
 /**
  * The copies of the world within `sight` of `focus`, as offsets on the ground: every multiple of the period across, and
@@ -2093,8 +2100,11 @@ export const createStage: StageFactory = (
             'color'
           ) as BufferAttribute;
 
-          placed.brightness.forEach((bright, at) =>
-            colours.setW(at, bright * strength)
+          litColours(
+            placed.brightness,
+            BATTLE_LIGHT_RGB,
+            strength,
+            colours.array as Float32Array
           );
           colours.needsUpdate = true;
           placed.strength = strength;
@@ -2104,19 +2114,8 @@ export const createStage: StageFactory = (
       }
 
       const geometry = new BufferGeometry(),
-        colours = new Float32Array(mesh.brightness.length * 4);
+        colours = litColours(mesh.brightness, BATTLE_LIGHT_RGB, strength);
 
-      mesh.brightness.forEach((bright, at) => {
-        colours.set(
-          [
-            BATTLE_LIGHT_COLOUR.r,
-            BATTLE_LIGHT_COLOUR.g,
-            BATTLE_LIGHT_COLOUR.b,
-            bright * strength,
-          ],
-          at * 4
-        );
-      });
       geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
       geometry.setAttribute('color', new BufferAttribute(colours, 4));
       geometry.setIndex(new BufferAttribute(mesh.indices, 1));

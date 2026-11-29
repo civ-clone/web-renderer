@@ -4719,8 +4719,14 @@ expect(
     ]
   );
 
+  // A band's points, to tell one laid on the land as it is from one laid on it as it was.
+  const pointsOf = (mesh: HighlightMesh | null | undefined): string | null =>
+    mesh === null || mesh === undefined
+      ? null
+      : JSON.stringify([...mesh.positions]);
+
   // With less motion, two battles on one square a third of a second apart: lit once, for longer than one battle's
-  //  light, never coming up again once it's going.
+  //  light, held on, never coming up again.
   {
     Object.assign(window, {
       matchMedia: (query: string) => ({ matches: query.includes('reduce') }),
@@ -4761,7 +4767,7 @@ expect(
     repatched([1, 1, []], [2, 1, []]);
 
     expect(
-      'with less motion, two battles on one square: lit once, longer than one’s light, its light never coming up again once it’s going, then no longer lit',
+      'with less motion, two battles on one square: lit once, longer than one’s light, held on, never coming up again, then no longer lit',
       [
         [...new Set(battlesLit.map(([key]) => key))],
         // Held from the second battle, then going.
@@ -4824,20 +4830,34 @@ expect(
     fought(walker, [1, 1], rival, [2, 1], 'defender');
     runFrames(12);
 
-    const beforeReplaced = battlesLit.length;
+    const beforeReplaced = battlesLit.length,
+      bandBefore = pointsOf(battlesLit[beforeReplaced - 1]?.[1]),
+      // Replaced with the square attacked reshaped, to hills, as an observer's change of view may.
+      grass = tiles[6]!.terrain;
 
+    tiles[6]!.terrain = { ...grass, _: 'Hills' } as Tile['terrain'];
     glider.world.setTiles([...glider.world.tiles()], true);
     glider.flush();
     runFrames();
 
     const afterReplaced = battlesLit.slice(beforeReplaced),
+      onHills = pointsOf(
+        highlightOf(glider.land().layout, glider.land().surface(), 2, 1)
+      ),
       replacedLitOn = [
-        // Taken off the stage, then laid again at once as bright as it was, held, not come up afresh; then gone.
+        // Taken off the stage, then laid again at once on the hills, as bright as it was, held, not come up afresh;
+        //  then gone.
         afterReplaced.length > 0 && afterReplaced[0]![1] === null,
         afterReplaced[1]?.[1] !== null &&
           afterReplaced[1]?.[2] === BATTLE_LIGHT.peak,
+        pointsOf(afterReplaced[1]?.[1]) === onHills && onHills !== bandBefore,
         afterReplaced.length > 0 && afterReplaced.at(-1)![1] === null,
       ];
+
+    tiles[6]!.terrain = grass;
+    glider.world.setTiles([...glider.world.tiles()], true);
+    glider.flush();
+    runFrames();
 
     // Looking from 0,0 east, with 1,1 on the screen and 2,1 not.
     const lookedFrom = glider.orbit();
@@ -4900,7 +4920,197 @@ expect(
         hiddenTooLong,
         relitFirst !== undefined && relitFirst < BATTLE_LIGHT.peak / 2,
       ],
-      [[true, true, true], [], ['1,1'], [], true]
+      [[true, true, true, true], [], ['1,1'], [], true]
+    );
+  }
+
+  // With less motion: battles 0.7 s apart on one square, as a player attacking a stack a unit at a time might, each
+  //  bringing it up to its brightest again rather than dimming it away (#1458); one whose land's reshaped by its own
+  //  patch mid-light, as by a square terraformed, its band laid again on the land as it is; one lit again before its
+  //  first frame, lit from the later battle, so not too long after it; and the square under the pointer, lit for a
+  //  battle, without the pointer's band till it's gone, so the two never swap which is on top.
+  {
+    Object.assign(window, {
+      matchMedia: (query: string) => ({ matches: query.includes('reduce') }),
+    });
+    repatched([1, 1, [walker]], [2, 1, [rival]]);
+    battlesLit.length = 0;
+
+    const seriesFrom: number[] = [];
+
+    [0, 1, 2].forEach(() => {
+      seriesFrom.push(battlesLit.length);
+      fought(walker, [1, 1], rival, [2, 1], 'defender');
+      runFrames(44);
+    });
+    runFrames();
+
+    const brightestEach = seriesFrom.map((from, index) =>
+      Math.max(
+        ...battlesLit
+          .slice(from, seriesFrom[index + 1])
+          .filter(([key, band]) => key === '2,1' && band !== null)
+          .map(([, , strength]) => strength)
+      )
+    );
+
+    // Reshaped by its own patch, to hills, mid-light.
+    battlesLit.length = 0;
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    runFrames(12);
+
+    const beforeReshaped = battlesLit.length,
+      grass = tiles[6]!.terrain;
+
+    tiles[6]!.terrain = { ...grass, _: 'Hills' } as Tile['terrain'];
+    patch([2, 1, [rival]]);
+    runFrames();
+
+    const afterReshaped = battlesLit.slice(beforeReshaped),
+      onHills = pointsOf(
+        highlightOf(glider.land().layout, glider.land().surface(), 2, 1)
+      ),
+      reshapedLitOn = [
+        afterReshaped[0]?.[1] === null,
+        pointsOf(afterReshaped[1]?.[1]) === onHills &&
+          onHills !== pointsOf(battlesLit[beforeReshaped - 1]?.[1]),
+        afterReshaped.at(-1)?.[1] === null,
+      ];
+
+    tiles[6]!.terrain = grass;
+    patch([2, 1, [rival]]);
+    runFrames();
+
+    // Lit, then lit again a second and a half later with no frame drawn between, and the page busy for another second.
+    battlesLit.length = 0;
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    now += 1500;
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    now += 1000;
+    runFrames();
+
+    const waitedLit = [
+      ...new Set(
+        battlesLit.filter(([, band]) => band !== null).map(([key]) => key)
+      ),
+    ];
+
+    // The pointer resting over the square attacked, at the middle of the map, looking at it: on a canvas of its own, as
+    //  the 2D maps made above leave their listeners on the shared one.
+    const pointed = new MapView3D(
+        {
+          activateUnit: () => {},
+          art: {
+            id: () => 'art',
+            nativeTileSize: () => ({ width: 16, height: 16 }),
+            scale: () => 1,
+            zoom: () => 1,
+          },
+          cameraDistance: { get: () => null, set: () => {} },
+          cityOpener: { opens: () => false, open: () => {} },
+          coveredBy: [],
+          lockVerticalEdges: false,
+          mapCanvas: ownCanvas,
+          minimapCanvas: null,
+          playerId: 'Player-1',
+          squares: {
+            click: () => {},
+            prompt: () => ({ close: () => {} }),
+            menu: () => {},
+            menuOnRightClick: () => false,
+            menuOpen: () => false,
+            tooltip: () => false,
+            endTooltip: () => {},
+          },
+          transport,
+          world: new World(worldData),
+        },
+        fakeStage
+      ),
+      restOn = (type: string) =>
+        void ownCanvas.dispatchEvent(
+          Object.assign(new Event(type), {
+            clientX: box.width / 2,
+            clientY: box.height / 2,
+            buttons: 0,
+            pointerId: 1,
+            isPrimary: true,
+            pointerType: 'mouse',
+          })
+        ),
+      onAttacked = () =>
+        pointsOf(
+          highlightOf(pointed.land().layout, pointed.land().surface(), 2, 1)
+        ),
+      bandsSet = () =>
+        highlightsSet
+          .splice(0)
+          .map((mesh) =>
+            mesh === null ? null : pointsOf(mesh) === onAttacked()
+          );
+
+    pointed.queueTile(tiles[5] as Tile);
+    pointed.queueTile(tiles[6] as Tile);
+    pointed.releaseTiles();
+    pointed.centre(tiles[6] as Tile);
+    runFrames();
+    highlightsSet.splice(0);
+    restOn('pointermove');
+    runFrames();
+
+    const pointedAt = bandsSet();
+
+    battlesLit.length = 0;
+    pointed.mapEvent({
+      kind: 'battle',
+      attacker: {
+        id: walker.id,
+        type: 'Phalanx',
+        player: 'Player-1',
+        tile: { x: 1, y: 1 },
+      },
+      defender: {
+        id: rival.id,
+        type: 'Phalanx',
+        player: 'Player-2',
+        tile: { x: 2, y: 1 },
+      },
+      winner: 'defender',
+    });
+    runFrames(3);
+
+    const whileLit = bandsSet(),
+      litUnderPointer = battlesLit.some(([, band]) => band !== null);
+
+    runFrames();
+
+    const afterLight = bandsSet();
+
+    restOn('pointerleave');
+    pointed.dispose();
+    highlightsSet.splice(0);
+    battlesLit.length = 0;
+    delete (window as { matchMedia?: unknown }).matchMedia;
+    repatched([1, 1, []], [2, 1, []]);
+
+    expect(
+      'with less motion: battles 0.7 s apart each bring it up to its brightest again; its land reshaped by its own patch, its band laid again on it; lit again before its first frame, lit from the later battle; under the pointer, the pointer’s band taken away while it’s lit, then laid again',
+      [
+        brightestEach,
+        reshapedLitOn,
+        waitedLit,
+        pointedAt,
+        [whileLit, litUnderPointer],
+        afterLight,
+      ],
+      [
+        [BATTLE_LIGHT.peak, BATTLE_LIGHT.peak, BATTLE_LIGHT.peak],
+        [true, true, true],
+        ['2,1'],
+        [true],
+        [[null], true],
+        [true],
+      ]
     );
   }
 

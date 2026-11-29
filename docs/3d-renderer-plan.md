@@ -519,8 +519,9 @@ archers loose their arrows. Those on horseback still charge (#1453). That's for 
 their own: the realistic sets' have theirs.
 
 **Eighth part, a battle lit with less motion: done** (spec §8.2, "Lit with less motion"). With less motion asked for,
-a battle that would have been fought lights the square attacked once, a soft warm band coming up and going over about
-a second, with no blinking, rather than nothing at all.
+a battle that would have been fought lights the square attacked once, a soft warm band coming up and going over about a
+second, with no blinking, rather than nothing at all. A series of battles there keeps it lit, coming up again smoothly
+rather than dimming away, and the pointer's band gives way to it (#1458).
 
 **Ninth part, bombers flying over: done** (spec §8.2, "Bombers"). A bomber flies over what it attacks, letting go a
 stick of three bombs as it comes in so the first lands as it passes over, round a tight turn past it and home onto

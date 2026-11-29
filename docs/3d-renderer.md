@@ -1895,15 +1895,20 @@ mapEvent:
     faintest on desert, then plains and tundra, as the pointer's is (#1457). It comes up over 0.15 s from the first
     frame drawn after the battle, stays 0.4 s and goes over 0.45 s, about a second in all, its brightness all that
     changes: nothing moves and it doesn't blink. It's the one thing timed with less motion asked for, as everything else
-    is at once, but for a blink the player chose for the active unit. Another battle there while it's held or going
-    keeps it lit for longer, from as bright as it is then, so it never comes up again once it's going; one while it's
-    coming up leaves it as it was. Not for a square the player hasn't seen, nor for any battle not fought for another
-    reason (no frames, moving at once, other players' moves not shown, both squares off the screen, a defender the page
-    doesn't have there), nor for one whose square attacked is off the screen. The world's tiles replaced, as a square
-    newly seen or an observer's change of view does, lays each band again on the land as it is then, lit on as it was,
-    but for one on a square no longer seen, which goes. One whose first frame comes over two seconds after its battle,
-    as with the page hidden, isn't lit at all, as a battle that far behind is over at once. It never holds the game: how
-    it went is shown at once, as before, and the next unit's chosen as it would be.
+    is at once, but for a blink the player chose for the active unit. Another battle there while it's lit keeps it lit,
+    at its brightest for as long after it as a light of its own would be, so a series of battles doesn't dim it away
+    (#1458): coming up or held, it's held on, 0.55 s from then; going, it comes up again from as bright as it is,
+    smoothly over 0.15 s, and is held. That's one brightening for each battle at most, and under two a second, below the
+    three a second at which WCAG 2.3.1 counts flashing as a risk; battles under 0.55 s apart hold it steady. Not for a
+    square the player hasn't seen, nor for any battle not fought for another reason (no frames, moving at once, other
+    players' moves not shown, both squares off the screen, a defender the page doesn't have there), nor for one whose
+    square attacked is off the screen. The land under a band changed, by a square's own patch or the world's tiles
+    replaced (as a square newly seen or an observer's change of view does), lays it again on the land as it is then, lit
+    on as it was, but for one on a square no longer seen, which goes. The pointer's band isn't drawn over a square lit
+    for a battle, which marks it already, so the two never swap which is on top; it's back once the light's gone. One
+    whose first frame comes over two seconds after its battle, as with the page hidden, isn't lit at all, as a battle
+    that far behind is over at once. It never holds the game: how it went is shown at once, as before, and the next
+    unit's chosen as it would be.
   - **Fading:** a marker fading has materials of its own, made from the kit's, so no other unit in its colours fades
     with it; under half solid, it casts no shadow.
 - **Arriving or leaving with no move** (2.4, second part: `packages/map-3d/fades.ts`, `MapView3D`), by the clock:

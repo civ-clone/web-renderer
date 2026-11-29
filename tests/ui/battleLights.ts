@@ -1,6 +1,7 @@
 // A battle's square lit with motion reduced (`battleLights.ts`, docs/3d-renderer.md §8.2): coming up, staying a little
-//  and going, once; lit again by another battle while it's lit, staying longer, from as bright as it is then, so it
-//  never comes up again once it's going; gone, lit afresh.
+//  and going, once; lit again by another battle while it's lit: held on as long after it as its own light would be, or,
+//  going, coming up again smoothly from as bright as it is, so a series of battles doesn't dim it away, never more than
+//  once each rise and hold; gone, to be lit afresh. And its band's colours, as solid as its light.
 
 import {
   BATTLE_LIGHT,
@@ -8,6 +9,7 @@ import {
   battleLight,
   lightAt,
   litAgain,
+  litColours,
 } from '@civ-clone/ui-map-3d/battleLights';
 
 const failures: string[] = [];
@@ -51,19 +53,21 @@ const { rise, hold, fall, peak } = BATTLE_LIGHT,
   );
 }
 
-// How bright a light is every 10 ms from 1000 till it's gone, lit again at each of `again`, in turn; and whether it
-//  ever came up again once it had started going.
+// How bright a light is every 10 ms from 1000 till it's gone, lit again at each of `again`, in turn: how long it's lit,
+//  each time it came up again once it had started going, the most it changed from one sample to the next, and how dim
+//  it was at its dimmest from its first time at its brightest till the last battle.
 const sampled = (again: number[]) => {
   let light: BattleLight = battleLight(1000),
     falling = false,
-    roseAgain = false,
-    last = 0;
-  const strengths: number[] = [];
+    last = 0,
+    peaked: number | null = null;
+  const strengths: number[] = [],
+    roseAgain: number[] = [];
 
-  for (let now = 1000; now < 5000; now += 10) {
+  for (let now = 1000; now < 9000; now += 10) {
     again
       .filter((at) => at > now - 10 && at <= now)
-      .forEach((at) => (light = litAgain(light, at)));
+      .forEach((at) => (light = litAgain(light, at) ?? battleLight(at)));
 
     const strength = lightAt(light, now);
 
@@ -74,59 +78,119 @@ const sampled = (again: number[]) => {
     if (strength < last) {
       falling = true;
     } else if (falling && strength > last) {
-      roseAgain = true;
+      roseAgain.push(now);
+      falling = false;
+    }
+
+    if (strength === peak) {
+      peaked ??= now;
     }
 
     last = strength;
     strengths.push(strength);
   }
 
-  return { length: strengths.length * 10, roseAgain };
+  const lastAgain = Math.max(0, ...again),
+    between = strengths.filter(
+      (_, index) =>
+        peaked !== null &&
+        1000 + index * 10 >= peaked &&
+        1000 + index * 10 <= lastAgain
+    );
+
+  return {
+    length: strengths.length * 10,
+    roseAgain,
+    steepest: Math.max(
+      ...strengths
+        .slice(1)
+        .map((now, index) => Math.abs(now - strengths[index]!))
+    ),
+    dimmest: between.length === 0 ? null : Math.min(...between),
+  };
 };
 
-// Lit again as it comes up, at its brightest, and as it goes: each keeps it lit longer, by as long as it holds from
-//  then, but never comes up again once it's going; lit again once it's gone, it's lit afresh.
+// Lit again as it comes up, at its brightest, and as it goes: each keeps it at its brightest as long after it as a
+//  light of its own would be; going, it comes up again; and a series, as a player attacking a stack a unit at a time,
+//  a key each, never dims away.
 {
   const once = sampled([]),
     rising = sampled([1000 + rise / 2]),
     held = sampled([1000 + rise + hold / 2]),
     going = sampled([1000 + rise + hold + fall / 2]),
-    // Lit again as it's held, and then twice more just as it would start going, each at the end of its hold.
-    twice = litAgain(battleLight(1000), 1300),
-    thriceAt = [1300, twice.until, litAgain(twice, twice.until).until],
-    thrice = sampled(thriceAt),
-    goingLight = litAgain(battleLight(1000), 1000 + rise + hold + fall / 2),
-    gone = litAgain(battleLight(1000), 1000 + rise + hold + fall + 10);
+    // Battles 0.7 s apart, as the fourth review of #1456 found dimmed it away by the third or fourth.
+    series = sampled([1700, 2400, 3100, 3800, 4500]),
+    // Battles as quick as a key each, half a second apart: held steady throughout, never coming up again.
+    quick = sampled([1500, 2000, 2500, 3000]),
+    goingAt = 1000 + rise + hold + fall / 2,
+    goingLight = litAgain(battleLight(1000), goingAt)!;
 
   expect(
-    'lit again: as it comes up, as before; held or going, held from then as bright as it is, then going; never up again once going; gone, lit afresh',
+    'lit again: coming up or held, held on as long after it as its own light would be; going, up again from as bright as it is; a series never dims away, coming up again no more than once each rise and hold, without a jump; half a second apart, steady',
     [
       once.length,
       rising.length,
       held.length,
       going.length,
-      [once, rising, held, going, thrice].map(({ roseAgain }) => roseAgain),
-      // Held from the last, at its brightest to the end of its hold, then going.
-      thrice.length,
-      round(
-        lightAt(
-          thriceAt.reduce(litAgain, battleLight(1000)),
-          thriceAt[2]! + hold - 1
-        )
+      [once, rising, held, quick].map(({ roseAgain }) => roseAgain.length),
+      going.roseAgain.length,
+      series.roseAgain.length,
+      series.roseAgain
+        .slice(1)
+        .every((at, index) => at - series.roseAgain[index]! >= rise + hold),
+      // Never dimmer, from its first time at its brightest to the last battle, than it is a third of the way through
+      //  its fall, which it's no further into when each battle comes; nor jumping, faster than its rise from dark.
+      series.dimmest !== null && series.dimmest > 0.7 * peak,
+      [once, going, series, quick].every(
+        ({ steepest }) => steepest <= (peak * 1.5 * 10) / rise + 1e-9
       ),
-      round(lightAt(goingLight, 1000 + rise + hold + fall / 2 + hold - 1)),
-      gone,
+      series.length,
+      quick.length,
+      // Lit again going: from as bright as it was, at once, up to its brightest over its rise, held, then going.
+      [
+        round(lightAt(goingLight, goingAt)),
+        round(lightAt(goingLight, goingAt + rise)),
+        round(lightAt(goingLight, goingAt + rise + hold - 1)),
+        round(lightAt(goingLight, goingAt + rise + hold + fall / 2)),
+      ],
+      // Gone: to be lit afresh.
+      litAgain(battleLight(1000), 1000 + rise + hold + fall + 10),
     ],
     [
       sampledFor(rise + hold + fall),
-      sampledFor(rise + hold + fall),
-      sampledFor(rise + hold / 2 + hold + fall),
-      sampledFor(rise + hold + fall / 2 + hold + fall),
-      [false, false, false, false, false],
-      sampledFor(thriceAt[2]! - 1000 + hold + fall),
-      peak,
-      peak / 2,
-      battleLight(1000 + rise + hold + fall + 10),
+      sampledFor(rise / 2 + rise + hold + fall),
+      sampledFor(rise + hold / 2 + rise + hold + fall),
+      sampledFor(rise + hold + fall / 2 + rise + hold + fall),
+      [0, 0, 0, 0],
+      1,
+      5,
+      true,
+      true,
+      true,
+      sampledFor(4500 - 1000 + rise + hold + fall),
+      sampledFor(3000 - 1000 + rise + hold + fall),
+      [peak / 2, peak, peak, peak / 2],
+      null,
+    ]
+  );
+}
+
+// Its band's colours: each point the colour given, as solid as the band there times how bright it's lit; written into
+//  the band's own where it's lit already.
+{
+  const brightness = new Float32Array([0, 0.5, 1]),
+    colour = [1, 0.5, 0.25] as const,
+    made = litColours(brightness, colour, peak),
+    into = new Float32Array(12).fill(9),
+    written = litColours(brightness, colour, 0.5, into);
+
+  expect(
+    'its band’s colours: the colour given, as solid as the band there times how bright it’s lit, into its own where given',
+    [[...made].map(round), written === into, [...into].map(round)],
+    [
+      [1, 0.5, 0.25, 0, 1, 0.5, 0.25, 0.75, 1, 0.5, 0.25, 1.5],
+      true,
+      [1, 0.5, 0.25, 0, 1, 0.5, 0.25, 0.25, 1, 0.5, 0.25, 0.5],
     ]
   );
 }
