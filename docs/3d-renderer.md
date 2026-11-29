@@ -1377,18 +1377,20 @@ Landmark buildings replace ordinary lots near the middle:
     capital moves. One added to the kit goes at the end, so those before it keep theirs.
   - Each faces the middle, as near it as there's room, and then as near its heading (`FOOTINGS`): a temple, 0.1 across
     its front by 0.08 deep, from the north-west, and a marketplace, 0.1 each way, from the east, each as far round as
-    there's room; and a factory, 0.11 by 0.08, from the north, no further round than east or west, so its chimneys
-    stand behind the middle, beyond the units, as they're seen from the south. On the square, diamond and hex grids
+    there's room; and a factory, 0.11 by 0.08, from the north, no further round than east or west, so its middle is
+    never in front of the city's, beyond the units, as they're seen from the south. Its chimneys, at its back, are
+    behind the middle on every grid with any streets, as the sprawl suite checks. On the square, diamond and hex grids
     every one has room at every size with any streets. A fifth larger each way, some cities on the hex grid with four
     streets or more would have no room for a factory. A street built or lost can move them, as it moves the palace
     (#1442).
   - The city's lots are laid as they'd be with none, and those in the way of the ones it has go, with no others in
-    their place, the next lots out making up its size. With all four, a city of size 14 or more, whose square is full,
-    has about 10 to 12 fewer houses of its 30, and 16 fewer at the most.
+    their place, the next lots out making up its size. With all four, a city of size 14 or more has about 11 fewer
+    houses on its square, and up to 17 fewer. Where its streets take most of the room, it can have as few as 4 left:
+    a city of public buildings, its houses on the squares round it as they were.
   - A temple stands on a platform of pale stone, three steps up, with six columns along its front and six along its
-    back, round its walls, up to a lintel a storey over its era's smallest building, under a low roof in its era's
-    first roof colour whose gable faces the middle. An ancient one is a platform of three terraces in its era's walls,
-    each a hut's storey, drawn in as it rises, with a round shrine on top under a cone.
+    back, round its walls, each a storey taller than its era's smallest building, under a lintel and a low roof in its
+    era's first roof colour whose gable faces the middle. An ancient one is a platform of three terraces in its era's
+    walls, each a hut's storey, drawn in as it rises, with a round shrine on top under a cone.
   - A marketplace is paved over, with six stalls in two rows, each a counter under an awning a storey up, the awnings
     in six bright colours, each stall's seeded from the city.
   - A factory is a long, low brick shed, two of its era's storeys, under four slate ridges along its front, with two
@@ -1404,11 +1406,11 @@ Landmark buildings replace ordinary lots near the middle:
   - **As built (4.2, third part;** `overlay/landmarks.ts`, sited by `sprawl.ts`, built by `overlayMesh.ts`'s `palace`):
     a city's plan carries its landmarks (`CityPlan#landmarks`), those of its buildings, by type name, that the built-in
     kit draws (`LANDMARKS`): the Palace, and a Temple, a Marketplace and a Factory (above). Your own cities send their
-    buildings and a rival's stand-in doesn't, so only your own capital has one. (Civ2's `style.larger` isn't the
-    capital: it's a Palace in a person's city, or a computer player's below King.) A city that builds one, or loses one,
-    is laid again: our cities are sent in full at the hand-over, and the page queues a city's square when its buildings
-    change (`GameState`'s `drawnCity`). Buildings the kit doesn't draw don't change its plan, so building them lays
-    nothing again.
+    buildings and a rival's stand-in doesn't, so only your own cities have them, and only your capital a palace.
+    (Civ2's `style.larger` isn't the capital: it's a Palace in a person's city, or a computer player's below King.) A
+    city that builds one, or loses one, is laid again: our cities are sent in full at the hand-over, and the page
+    queues a city's square when its buildings change (`GameState`'s `drawnCity`). Buildings the kit doesn't draw don't
+    change its plan, so building them lays nothing again.
   - Its site (`Site`), 0.16 across its front by 0.1 deep, faces the middle, just behind the plaza: as near the middle as
     there's room, and as near north, so it's seen past the units through the walls' open front; then round either way a
     thirty-second of a turn at a time, as far as east and west, and further out 0.02 at a time. It's on its square,

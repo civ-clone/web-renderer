@@ -25,8 +25,8 @@ export const landmarksOf = (names: readonly string[]): Landmark[] =>
 /**
  * How a landmark's place is found (`sprawl.ts`): how wide it is across its front, and how deep; the way round from
  *  north it's tried first (east of north, a whole turn being 2π); and how far round from there it's tried each way,
- *  clockwise first, in thirty-seconds of a turn: no more than a quarter turn each way from north keeps a tall one
- *  behind its city's middle, beyond its units, as they're seen from the south.
+ *  clockwise first, in thirty-seconds of a turn, sixteen at the most: no more than a quarter turn each way from north
+ *  keeps a tall one's middle no further forward than its city's, beyond its units, as they're seen from the south.
  */
 export type Footing = {
   width: number;
@@ -44,7 +44,8 @@ export type Footing = {
  *    a marketplace to the east, each as far round as there's room, and a factory, whose chimneys rise over the city,
  *    behind its middle, as a palace is. A fifth larger each way, some cities on the hex grid with four streets or
  *    more would have no room for a factory.
- *  The sprawl suite's check says where each finds room.
+ *  The sprawl suite's check says where each finds room, and that a factory's chimneys, at its back, stand behind the
+ *  middle.
  */
 export const FOOTINGS: { readonly [landmark in Landmark]: Footing } = {
   Palace: { width: 0.16, depth: 0.1, heading: 0, round: 8 },

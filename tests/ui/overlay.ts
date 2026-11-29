@@ -14,7 +14,7 @@
 
 import * as Civ1Features from '@civ-clone/civ1-world/TerrainFeatures';
 import * as Civ2Features from '@civ-clone/civ2-world/TerrainFeatures';
-import { Color, Vector3 } from 'three';
+import { Color, SphereGeometry, Vector3 } from 'three';
 import { Era, Tile } from '@civ-clone/ui-protocol/types';
 import {
   HOUSE,
@@ -101,7 +101,7 @@ import {
   Landmark,
   PALACE,
 } from '@civ-clone/ui-map-3d/overlay/landmarks';
-import {
+import disorderPieces, {
   DISORDER,
   DISORDER_ROOM,
   FLAMES,
@@ -4359,11 +4359,14 @@ const landOf = (
   // A city's temple, marketplace and factory (`landmarks.ts`), in each era and with none: its plan has those of its
   //  buildings the map draws, in their order, whatever theirs; each laid on its site, on the ground, and every point
   //  of them on one; a temple's ridge running back from its front, its gable over its front's columns, its stone out
-  //  to its site's edges and up to its lintel's top, a storey over its era's smallest building and a storey more, or
-  //  an ancient one's three terraces, a hut's storey each; a marketplace's six stalls, each under an awning; and a
-  //  factory's two chimneys at its back corners, one either side, on its roof, four storeys over its two-storey shed's
-  //  eaves, or two over the tallest buildings a city its size has, size 30 over every house. Rioting and celebrating
-  //  with all of them, with a street out every way, no smoke or pennant in any, lower than its top, or in a chimney.
+  //  to its site's edges and up to its lintel's top, a storey over its era's smallest building and a storey more, its
+  //  twelve columns six along its front and six along its back, spread across it, from its floor to its lintel, or an
+  //  ancient one's three terraces, a hut's storey each; a marketplace paved out to its site's edges, a road's lift over
+  //  the land, with six stalls, each under an awning; and a factory's four ridges, and its two chimneys at its back
+  //  corners, one either side, on its roof, four storeys over its two-storey shed's eaves, or two over the tallest
+  //  buildings a city its size has, size 30 over every house. Rioting and celebrating with all of them, with a street
+  //  out every way, no puff of smoke reaching into any lower than its top, or into a chimney, nor a pennant's point in
+  //  one; and City-66, rioting, whose smoke would reach into a chimney if it weren't told what stands among its roofs.
   {
     const cityWith = (
         era: Era | undefined,
@@ -4470,6 +4473,32 @@ const landOf = (
               ),
             };
           }),
+      // Points gathered into groups, each point within `near` of another in its group: each group's middle, the middle
+      //  of the box round it.
+      groupsOf = (from: [number, number][], near: number) => {
+        const groups: [number, number][][] = [];
+
+        from.forEach((here) => {
+          const joined = groups.filter((group) =>
+              group.some(
+                ([gu, gv]) => Math.hypot(here[0] - gu, here[1] - gv) < near
+              )
+            ),
+            merged = [here, ...joined.flat()];
+
+          joined.forEach((group) => groups.splice(groups.indexOf(group), 1));
+          groups.push(merged);
+        });
+
+        return groups.map((group): [number, number] => [
+          (Math.min(...group.map(([gu]) => gu)) +
+            Math.max(...group.map(([gu]) => gu))) /
+            2,
+          (Math.min(...group.map(([, gv]) => gv)) +
+            Math.max(...group.map(([, gv]) => gv))) /
+            2,
+        ]);
+      },
       all = ['Temple', 'Marketplace', 'Factory'],
       flamesAndFlags = [...FLAMES, POLE, ...PENNANTS],
       drawn = [undefined, ...eras].map((era) => {
@@ -4522,6 +4551,33 @@ const landOf = (
           stone = temple.filter(({ colour }) => isIn(colour, [TEMPLE_STONE])),
           stoneAxes = stone.map(({ at: here }) => axesOf(templeSite, here)),
           templeBase = groundOf(templeSite).base,
+          // Its columns: its stone's points on its floor, three quarter-storey steps up, inside its top step's
+          //  corners, gathered by column, each a ring of six; and its stone's points under its lintel, as high as a
+          //  storey over its era's smallest building.
+          templeFloor = templeBase + look.storey * 0.75,
+          templeEaves = templeFloor + look.storey * (look.storeys(1) + 1),
+          columnWide = templeSite.width * 0.07,
+          columns = groupsOf(
+            stone
+              .filter(
+                ({ at: here, y }) =>
+                  Math.abs(y - templeFloor) < 1e-6 &&
+                  Math.abs(axesOf(templeSite, here)[0]!) <
+                    templeSite.width / 2 - 0.01 &&
+                  Math.abs(axesOf(templeSite, here)[1]!) <
+                    templeSite.depth / 2 - 0.01
+              )
+              .map(({ at: here }) => here),
+            columnWide * 0.55
+          ),
+          columnAxes = columns.map((middle) => axesOf(templeSite, middle)),
+          // A marketplace's paving, and how high over the land under it.
+          paving = market.filter(({ colour }) =>
+            isIn(colour, [ROUTE_COLOURS.street])
+          ),
+          pavingAxes = paving.map(({ at: here }) =>
+            axesOf(sites.Marketplace!, here)
+          ),
           // A marketplace's awnings' peaks.
           awnings = market.filter(({ colour }) => isIn(colour, AWNINGS)),
           awningTop = Math.max(...awnings.map(({ y }) => y)),
@@ -4538,7 +4594,15 @@ const landOf = (
             reach,
           })),
           crown = Math.max(...tops.map(({ y }) => y)),
-          factoryBase = groundOf(factorySite).base;
+          factoryBase = groundOf(factorySite).base,
+          // Its ridges, by how far back to front each runs along.
+          slates = factory.filter(({ colour }) => isIn(colour, [FACTORY_ROOF])),
+          ridgeTop = Math.max(...slates.map(({ y }) => y)),
+          ridges = new Set(
+            slates
+              .filter(({ y }) => y > ridgeTop - 1e-6)
+              .map(({ at: here }) => axesOf(factorySite, here)[1]!.toFixed(5))
+          );
 
         return [
           stands('Temple', temple),
@@ -4572,8 +4636,42 @@ const landOf = (
               Math.abs(
                 Math.max(...stoneAxes.map(([, ahead]) => Math.abs(ahead))) -
                   templeSite.depth / 2
-              ) < 1e-6,
+              ) < 1e-6 &&
+              // Twelve columns, six along its front and six along its back, each as far in from them, spread across
+              //  it, each from its floor up to its lintel.
+              columns.length === 12 &&
+              columnAxes.filter(([, ahead]) => ahead > 0).length === 6 &&
+              columnAxes.every(
+                ([, ahead]) =>
+                  Math.abs(Math.abs(ahead) - Math.abs(columnAxes[0]![1]!)) <
+                    1e-6 && Math.abs(ahead) > templeSite.depth / 4
+              ) &&
+              Math.max(...columnAxes.map(([across]) => across)) -
+                Math.min(...columnAxes.map(([across]) => across)) >
+                templeSite.width / 2 &&
+              columns.every(([cu, cv]) =>
+                stone.some(
+                  ({ at: [pu, pv], y }) =>
+                    Math.abs(y - templeEaves) < 1e-6 &&
+                    Math.hypot(pu - cu, pv - cv) < columnWide / 2 + 1e-6
+                )
+              ),
+          // Paved out to its site's edges, a road's lift over the land.
+          paving.length > 0 &&
+            Math.abs(
+              Math.max(...pavingAxes.map(([across]) => Math.abs(across))) -
+                sites.Marketplace!.width / 2
+            ) < 1e-6 &&
+            Math.abs(
+              Math.max(...pavingAxes.map(([, ahead]) => Math.abs(ahead))) -
+                sites.Marketplace!.depth / 2
+            ) < 1e-6 &&
+            paving.every(
+              ({ at: [pu, pv], y }) =>
+                Math.abs(y - at.heightAt(pu, pv) - LIFT.road) < 5e-4
+            ),
           peaks.size,
+          ridges.size,
           // Two, at its back corners, one either side, each on its roof.
           chimneys.length === 2 &&
             chimneys.every(
@@ -4628,7 +4726,13 @@ const landOf = (
             [-1, 0],
             [-1, -1],
           ].map((offset) => neighbour(offset as [number, number], ['Road'])),
-          counted = { smoke: 0, pennants: 0 };
+          counted = { smoke: 0, pennants: 0 },
+          // How many points a puff of smoke has, a ball's.
+          puffPoints = new SphereGeometry(0.5, 8, 6)
+            .toNonIndexed()
+            .getAttribute('position').count;
+        // Whether City-66's smoke would reach into a chimney if it weren't told what stands among its roofs.
+        let unwarned = false;
 
         [
           ...Array.from({ length: 12 }, (_, city) =>
@@ -4642,12 +4746,11 @@ const landOf = (
           // The one, of 300 in three eras, whose smoke would cross one if it weren't told they're there.
           [66, undefined, true] as [number, Era | undefined, boolean],
         ].forEach(([city, era, rioting]) => {
-          const { layout, laid, points } = laidOf(
-              overlayFor(
-                cityWith(era, all, rioting, !rioting, 30, `City-${city}`),
-                everyWay
-              )!
-            ),
+          const overlay = overlayFor(
+              cityWith(era, all, rioting, !rioting, 30, `City-${city}`),
+              everyWay
+            )!,
+            { layout, laid, points } = laidOf(overlay),
             sites = layout.sites!,
             topOf = (landmark: Landmark, colours?: readonly string[]) =>
               Math.max(
@@ -4682,15 +4785,82 @@ const landOf = (
                     Math.hypot(pu - cu, pv - cv) < reach
                 ));
 
+          if (city === 66) {
+            // Its houses' roofs, as they're laid, and its smoke with nothing among them.
+            const look = era ? LOOKS[era] : UNDATED,
+              roofs = layout.lots.map((lot) => {
+                const { storeys, storey } = buildingOf(lot, look),
+                  top =
+                    Math.max(
+                      ...[lot.at, ...footprintOf(lot)].map(([gu, gv]) =>
+                        at.heightAt(gu, gv)
+                      )
+                    ) +
+                    storey * storeys;
+
+                return {
+                  at: lot.at,
+                  width: lot.width,
+                  eaves: top,
+                  peak: top + lot.width * look.rise,
+                };
+              });
+
+            unwarned = disorderPieces({
+              centre: at.centre,
+              units,
+              roofs,
+              seed: overlay.city!.seed,
+              columns: overlay.city!.disorder ?? 0,
+              ground: (gu, gv) => at.heightAt(gu, gv),
+            }).some(
+              ({ kind, at: [pu, py, pv], size: [wide, tall] }) =>
+                kind === 'smoke' &&
+                py - tall / 2 < crown &&
+                chimneys.some(
+                  ({ at: [cu, cv], reach }) =>
+                    Math.hypot(pu - cu, pv - cv) < wide / 2 + reach
+                )
+            );
+          }
+
           if (rioting) {
-            for (let at = 0; at < laid.smoke.positions.length; at += 3) {
-              counted.smoke += inside(
-                laid.smoke.positions[at]!,
-                laid.smoke.positions[at + 1]!,
-                laid.smoke.positions[at + 2]!
-              )
-                ? 1
-                : 0;
+            // Each puff, from its points, a ball's in turn: its middle, how far out it reaches, and its foot; in one
+            //  of them lower than its top, or reaching a chimney lower than its top.
+            for (
+              let first = 0;
+              first < laid.smoke.positions.length;
+              first += puffPoints * 3
+            ) {
+              const ball = laid.smoke.positions.slice(
+                  first,
+                  first + puffPoints * 3
+                ),
+                span = (axis: number) => {
+                  const along = ball.filter((_, index) => index % 3 === axis);
+
+                  return [Math.min(...along), Math.max(...along)] as const;
+                },
+                [[lowU, highU], [foot], [lowV, highV]] = [0, 1, 2].map(span),
+                middle: [number, number] = [
+                  (lowU! + highU!) / 2,
+                  (lowV! + highV!) / 2,
+                ],
+                reach = (highU! - lowU!) / 2;
+
+              counted.smoke +=
+                (Object.keys(tops) as (keyof typeof tops)[]).some(
+                  (landmark) =>
+                    fromSite(middle, sites[landmark]!) < reach &&
+                    foot! < tops[landmark]
+                ) ||
+                (foot! < crown &&
+                  chimneys.some(
+                    ({ at: [cu, cv], reach: wide }) =>
+                      Math.hypot(middle[0] - cu, middle[1] - cv) < reach + wide
+                  ))
+                  ? 1
+                  : 0;
             }
           } else {
             points.forEach(({ at: [pu, pv], y, colour }) => {
@@ -4700,11 +4870,11 @@ const landOf = (
           }
         });
 
-        return counted;
+        return { ...counted, unwarned };
       })();
 
     expect(
-      'a city’s temple, marketplace and factory, from its buildings, each drawn on its site in its era, on the ground: a temple’s gable to its front, a marketplace’s six stalls, a factory’s chimneys at its back over the city; no smoke or pennant through them',
+      'a city’s temple, marketplace and factory, from its buildings, each drawn on its site in its era, on the ground: a temple’s gable to its front and its columns along its front and back, a marketplace paved with six stalls, a factory’s four ridges and its chimneys at its back over the city; no smoke or pennant through them, where smoke would go if they weren’t there',
       [
         overlayFor(
           cityWith(undefined, ['Factory', 'Bank', ...all.slice(0, 2)]),
@@ -4724,12 +4894,14 @@ const landOf = (
           true,
           true,
           true,
+          true,
           6,
+          4,
           true,
           true,
         ]),
         [undefined, ...eras].map(() => true),
-        { smoke: 0, pennants: 0 },
+        { smoke: 0, pennants: 0, unwarned: true },
       ]
     );
   }

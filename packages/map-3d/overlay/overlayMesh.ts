@@ -2140,7 +2140,7 @@ export const TEMPLE_STONE = '#ece7dc',
 
 /**
  * A temple on its site (`sprawl.ts`'s `Site`), facing the city's middle: on a stepped platform of pale stone, a row
- *  of columns along its front and its back round its walls, as tall as a storey over its era's smallest building,
+ *  of columns along its front and its back round its walls, each a storey taller than its era's smallest building,
  *  under a low roof in its era's first roof colour whose gable faces the middle, a pediment over its columns. In the
  *  ancient era, a terraced platform of mud brick, three huts' storeys tall, each terrace drawn in, with a shrine on
  *  top under a cone. Standing on the land where it is, from the lowest of it. Returns what stands there, as roofs, for
@@ -2368,10 +2368,10 @@ export const FACTORY_BRICK = '#7a3f2e',
 
 /**
  * A factory on its site, facing the city's middle: a long, low brick shed, two of its era's storeys tall, under a row
- *  of ridges running along its front, each a north light, and tall brick chimneys at its back corners, rising four
- *  storeys over its roof and two over the city's tallest buildings, near its middle, a storey taller each six sizes
- *  than its others (`tier`, `tierFor`). Standing on the land where it is, from the lowest of it. Returns what stands
- *  there, as roofs, for what's laid round it to keep clear of: its shed, and each chimney.
+ *  of ridges running along its front, and tall brick chimneys at its back corners, rising four storeys over its roof
+ *  and two over the city's tallest buildings, near its middle, a storey taller each six sizes than its others (`tier`,
+ *  `tierFor`). Standing on the land where it is, from the lowest of it. Returns what stands there, as roofs, for what's
+ *  laid round it to keep clear of: its shed, and each chimney.
  */
 const factory = (
   layer: Layer,

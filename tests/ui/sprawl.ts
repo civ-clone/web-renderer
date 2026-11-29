@@ -55,6 +55,8 @@ import {
   Landmark,
 } from '@civ-clone/ui-map-3d/overlay/landmarks';
 import {
+  CHIMNEY_BACK,
+  CHIMNEY_OUT,
   FORTRESS_COLOURS,
   OverlayMesh,
   ROOFS,
@@ -2738,6 +2740,20 @@ expect(
                   site.at[1] > v + 1e-9
                     ? 'in front of the middle'
                     : null,
+                  // A factory's chimneys too, at its back corners, either side.
+                  landmark === 'Factory' &&
+                  [-1, 1].some(
+                    (side) =>
+                      site.at[1] -
+                        Math.sin(site.facing) *
+                          side *
+                          site.width *
+                          CHIMNEY_OUT -
+                        Math.cos(site.facing) * site.depth * CHIMNEY_BACK >
+                      v + 1e-9
+                  )
+                    ? 'a chimney in front of the middle'
+                    : null,
                 ]
                   .filter((fault) => fault !== null)
                   .forEach((fault) => faults.push(`${name}: ${fault}`));
@@ -2750,7 +2766,7 @@ expect(
   );
 
   expect(
-    'a city’s landmarks have room on every grid, however many streets: each on its square, inside its walls, as big as its footing, facing the middle, clear of the plaza, streets, units, houses and each other, a palace and a factory behind the middle, the houses not in their way as they were',
+    'a city’s landmarks have room on every grid, however many streets: each on its square, inside its walls, as big as its footing, facing the middle, clear of the plaza, streets, units, houses and each other, a palace and a factory behind the middle, and the factory’s chimneys, the houses not in their way as they were',
     faults,
     []
   );
