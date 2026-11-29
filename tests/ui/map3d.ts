@@ -4725,13 +4725,15 @@ expect(
       // Its band, the one the pointer's square at 2,1 has.
       band = battlesLit.find(([, mesh]) => mesh !== null)?.[1],
       { layout } = glider.land(),
+      expectedBand = highlightOf(layout, glider.land().surface(), 2, 1),
       bandRight =
         band !== undefined &&
         band !== null &&
-        JSON.stringify([...band.positions]) ===
-          JSON.stringify([
-            ...highlightOf(layout, glider.land().surface(), 2, 1).positions,
-          ]),
+        (['positions', 'indices', 'brightness'] as const).every(
+          (part) =>
+            JSON.stringify([...band[part]]) ===
+            JSON.stringify([...expectedBand[part]])
+        ),
       peaked = strengths.indexOf(Math.max(...strengths)),
       litFor = now - litFrom;
 
@@ -4779,6 +4781,110 @@ expect(
       'with less motion, the page busy before the next frame: lit from that frame, coming up from dark',
       firstLit !== undefined && firstLit < BATTLE_LIGHT.peak / 2,
       true
+    );
+  }
+
+  // With less motion: the world's tiles replaced mid-light, as by a square newly seen, its band laid again and lit on;
+  //  a battle whose square attacked is off the screen, though the attacker's is on it, not lit, but the other way
+  //  round, lit; one whose first frame comes over two seconds later, as with the page hidden, not lit; and one whose
+  //  light had gone, though not drawn since, lit afresh from dark.
+  {
+    const lessMotionOn = () =>
+        Object.assign(window, {
+          matchMedia: (query: string) => ({
+            matches: query.includes('reduce'),
+          }),
+        }),
+      bands = () =>
+        battlesLit.filter(([, mesh]) => mesh !== null).map(([key]) => key);
+
+    lessMotionOn();
+    repatched([1, 1, [walker]], [2, 1, [rival]]);
+    battlesLit.length = 0;
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    runFrames(12);
+
+    const beforeReplaced = battlesLit.length;
+
+    glider.world.setTiles([...glider.world.tiles()], true);
+    glider.flush();
+    runFrames();
+
+    const afterReplaced = battlesLit.slice(beforeReplaced),
+      replacedLitOn = [
+        // Taken off the stage, then laid again, as bright as it was, then gone.
+        afterReplaced.length > 0 && afterReplaced[0]![1] === null,
+        afterReplaced
+          .slice(1)
+          .some(
+            ([, mesh, strength]) =>
+              mesh !== null && strength === BATTLE_LIGHT.peak
+          ),
+        afterReplaced.length > 0 && afterReplaced.at(-1)![1] === null,
+      ];
+
+    // Looking from 0,0 east, with 1,1 on the screen and 2,1 not.
+    const lookedFrom = glider.orbit();
+
+    glider.setOrbit({
+      ...lookedFrom,
+      focus: middleOf(tiles[0] as Tile),
+      distance: 0,
+      yaw: -Math.PI / 2,
+    });
+    runFrames();
+    battlesLit.length = 0;
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    runFrames();
+
+    const offScreen = bands();
+
+    battlesLit.length = 0;
+    fought(rival, [2, 1], walker, [1, 1], 'defender');
+    runFrames();
+
+    const onScreen = [...new Set(bands())];
+
+    glider.setOrbit(lookedFrom);
+    runFrames();
+
+    // Its first frame two and a half seconds after it.
+    battlesLit.length = 0;
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    now += 2500;
+    runFrames();
+
+    const hiddenTooLong = bands();
+
+    // Lit, then gone by the clock with no frame drawn, lit again, and the page busy before the next frame.
+    battlesLit.length = 0;
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    runFrames(4);
+    now += BATTLE_LIGHT.rise + BATTLE_LIGHT.hold + BATTLE_LIGHT.fall + 100;
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    now += 400;
+
+    const relitFrom = battlesLit.length;
+
+    runFrames();
+
+    const relitFirst = battlesLit
+      .slice(relitFrom)
+      .find(([, mesh]) => mesh !== null)?.[2];
+
+    delete (window as { matchMedia?: unknown }).matchMedia;
+    repatched([1, 1, []], [2, 1, []]);
+
+    expect(
+      'with less motion: the world replaced mid-light, its band laid again and lit on; the square attacked off the screen, not lit, but on it, lit; a first frame over two seconds after, not lit; a light gone by the clock, lit again, from dark',
+      [
+        replacedLitOn,
+        offScreen,
+        onScreen,
+        hiddenTooLong,
+        relitFirst !== undefined && relitFirst < BATTLE_LIGHT.peak / 2,
+      ],
+      [[true, true, true], [], ['1,1'], [], true]
     );
   }
 
