@@ -1831,8 +1831,9 @@ const PIER_FOOT = -0.06,
     colour: '#3b3a38',
     apart: 0.07,
   } as const,
-  // How far across a deep-water pier's head is, and how deep, along it.
-  PIER_HEAD = { across: 0.11, along: 0.03 } as const;
+  // How far across a deep-water pier's head is, no further either side of its line than what's at sea keeps clear of it
+  //  (`LINE_CLEAR`), and how deep, along it.
+  PIER_HEAD = { across: 0.1, along: 0.03 } as const;
 
 /**
  * A city's docks, a Harbour's (`docks.ts`): its pier out from its quay's shore, beside the street down to it, built in
@@ -1841,7 +1842,10 @@ const PIER_FOOT = -0.06,
  */
 const docks = (layer: Layer, plan: CityPlan): void => {
   const [quay] = quayOf(layer.place, plan.sea),
-    pier = quay === undefined ? null : pierOf(layer.place, quay, plan.seed);
+    pier =
+      quay === undefined
+        ? null
+        : pierOf(layer.place, quay, plan.seed, layer.channels);
 
   if (pier === null) {
     return;
@@ -5534,9 +5538,9 @@ export const layOverlay = (
     pollution(layer);
   }
 
-  // At sea, where the piers of the cities beside it with docks would be (`docks.ts`), kept clear as its lines are.
-  (overlay.harbours ?? []).forEach(({ city: offset, seed }) => {
-    const line = pierClearOf(centre, place.toward(offset), seed, radius);
+  // At sea, where the piers of the cities beside it with docks are (`docks.ts`), kept clear as its lines are.
+  (overlay.harbours ?? []).forEach(({ city: offset, seed, quay }) => {
+    const line = pierClearOf(place.toward(quay), place.toward(offset), seed);
 
     if (line !== null) {
       layer.lines.push(line);

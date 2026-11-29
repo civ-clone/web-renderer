@@ -25,6 +25,10 @@ export type OverlayNeighbour = {
   offset: readonly [number, number];
   tile: Pick<Tile, 'city' | 'improvements'> &
     Partial<Pick<Tile, 'terrain' | 'x' | 'y'>>;
+  // Beside a sea square, a city's with docks: the square its quay's street runs down to (`quayOf`), by its offset from
+  //  the sea square, [0, 0] for that one; or none where it's neither that square nor one of its neighbours. Where it
+  //  isn't said, the sea square.
+  quay?: readonly [number, number] | null;
 };
 
 /**
@@ -77,9 +81,14 @@ export type SquareOverlay = {
   // Where it has them, every city beside it, whatever its size, by offset: each builds on its own side, and the ways in
   //  to each are kept clear.
   beside: (readonly [number, number])[];
-  // At sea, each city beside it with docks (`docks.ts`), by offset, and its seed: what stands at sea keeps clear of
-  //  where its pier would be, were its quay to run down to this square. None where there are none.
-  harbours?: { city: readonly [number, number]; seed: number }[];
+  // At sea, each city beside it with docks (`docks.ts`) whose pier may reach it, by offset, its seed, and the square
+  //  its quay's street runs down to, by offset, this one or a neighbour: what stands at sea keeps clear of its pier.
+  //  None where there are none.
+  harbours?: {
+    city: readonly [number, number];
+    seed: number;
+    quay: readonly [number, number];
+  }[];
   // A city's lot with its town hidden (`t`, `Land#showTowns`), laid as the land it stands on: a unit there still stands
   //  in front of where its buildings are, so what grows keeps clear of that spot, as of the middle.
   front?: true;
@@ -271,12 +280,19 @@ export const overlayFor = (
       );
   }
 
-  // At sea, the cities beside it with docks, whose piers what stands here keeps clear of.
+  // At sea, the cities beside it with docks whose piers may reach it, which what stands here keeps clear of.
   if (SEA.includes(terrain)) {
-    const harbours = neighbours.flatMap(({ offset, tile: neighbour }) =>
-      neighbour.city && has(neighbour.city, 'Harbour')
-        ? [{ city: offset, seed: townSeedOf(neighbour, neighbour.city) }]
-        : []
+    const harbours = neighbours.flatMap(
+      ({ offset, tile: neighbour, quay = [0, 0] }) =>
+        neighbour.city && has(neighbour.city, 'Harbour') && quay !== null
+          ? [
+              {
+                city: offset,
+                seed: townSeedOf(neighbour, neighbour.city),
+                quay,
+              },
+            ]
+          : []
     );
 
     if (harbours.length > 0) {
