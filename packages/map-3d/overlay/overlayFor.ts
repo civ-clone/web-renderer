@@ -77,6 +77,9 @@ export type SquareOverlay = {
   // Where it has them, every city beside it, whatever its size, by offset: each builds on its own side, and the ways in
   //  to each are kept clear.
   beside: (readonly [number, number])[];
+  // At sea, each city beside it with docks (`docks.ts`), by offset, and its seed: what stands at sea keeps clear of
+  //  where its pier would be, were its quay to run down to this square. None where there are none.
+  harbours?: { city: readonly [number, number]; seed: number }[];
   // A city's lot with its town hidden (`t`, `Land#showTowns`), laid as the land it stands on: a unit there still stands
   //  in front of where its buildings are, so what grows keeps clear of that spot, as of the middle.
   front?: true;
@@ -166,7 +169,9 @@ export const overlayFor = (
           : 0,
         city.player?.era ?? null,
         city.walled === true,
-        landmarksOf((city.improvements ?? []).map(({ _ }) => _))
+        landmarksOf((city.improvements ?? []).map(({ _ }) => _)),
+        // A Harbour's docks (`docks.ts`): your own city's, as a rival's buildings aren't sent.
+        has(city, 'Harbour')
       ),
       suburbs: [],
       beside: [],
@@ -264,6 +269,19 @@ export const overlayFor = (
         (a, b) =>
           a.seed - b.seed || a.city[0] - b.city[0] || a.city[1] - b.city[1]
       );
+  }
+
+  // At sea, the cities beside it with docks, whose piers what stands here keeps clear of.
+  if (SEA.includes(terrain)) {
+    const harbours = neighbours.flatMap(({ offset, tile: neighbour }) =>
+      neighbour.city && has(neighbour.city, 'Harbour')
+        ? [{ city: offset, seed: townSeedOf(neighbour, neighbour.city) }]
+        : []
+    );
+
+    if (harbours.length > 0) {
+      overlay.harbours = harbours;
+    }
   }
 
   if (overlay.suburbs.length > 0) {

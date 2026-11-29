@@ -82,6 +82,8 @@ export type CityPlan = {
   era?: Era;
   walled?: true;
   landmarks?: Landmark[];
+  // Docks out from its quay (`docks.ts`), where it has a Harbour and the sea's beside it.
+  docks?: true;
 };
 
 /**
@@ -148,8 +150,9 @@ export const citySeed = (id: string): number => {
 /**
  * What a city seeded `seed` of `size` is laid out from, with its streets out the `ways`, and the `sea` beside it; and,
  *  in civil disorder, its fires' columns (`disorder`, from `disorder.ts`'s `disorderColumns`), none when it isn't;
- *  celebrating, its flags (`celebration`); the era it's built in, none with no era; whether it's `walled`; and its
- *  `landmarks`, those of its buildings the map draws so.
+ *  celebrating, its flags (`celebration`); the era it's built in, none with no era; whether it's `walled`; its
+ *  `landmarks`, those of its buildings the map draws so; and whether it has `docks`, a Harbour's, where it's beside
+ *  the sea.
  */
 export const planFor = (
   seed: number,
@@ -160,7 +163,8 @@ export const planFor = (
   celebration = 0,
   era: Era | null = null,
   walled = false,
-  landmarks: readonly Landmark[] = []
+  landmarks: readonly Landmark[] = [],
+  docks = false
 ): CityPlan => ({
   seed,
   lots: lotsFor(size),
@@ -172,6 +176,7 @@ export const planFor = (
   ...(era ? { era } : {}),
   ...(walled ? { walled: true as const } : {}),
   ...(landmarks.length > 0 ? { landmarks: [...landmarks] } : {}),
+  ...(docks && sea.length > 0 ? { docks: true as const } : {}),
 });
 
 /**

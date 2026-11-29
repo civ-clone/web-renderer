@@ -1321,7 +1321,7 @@ All of these are driven by map events (§8):
   - A city attacked is laid as it was till the battle's blow, as its marker shows it: one that shrinks loses its outer
     houses then, and one destroyed its whole town.
   - Still to come: side streets following the land, worked squares further out, modernising a few lots at a time,
-    landmarks and the palace, docks.
+    landmarks and the palace; docks are 4.2's (§7.3).
 - **As built (4.1, second part: neighbouring squares;** `suburb` in `overlay/sprawl.ts`, laid by `overlayMesh.ts`):
   - From size 4, a city's houses spill onto the squares round it. Each square lays them on its own ground, as each lays
     its own half of a road, from the city beside it (`overlayFor`'s `suburbs`: its seed, how far it's spread, and the
@@ -1501,6 +1501,21 @@ Landmark buildings replace ordinary lots near the middle:
     towers, but its stand, 0.4 across, reaches through them, as the gate's only the street's width and a little
     (0.092 between them).
 - **A Harbour:** docks.
+  - **As built** (`overlay/docks.ts`, `docks` in `overlayMesh.ts`): your own city with a Harbour, and the sea beside it
+    (`CityPlan#docks`), has a pier out into the sea its quay's street runs down to (`quayOf`), laid with its lot, so
+    it's hidden with its town (`t`). A rival's buildings aren't sent, so a rival's city has none.
+  - **Where:** beside the street's end, 0.09 to one side as the city's seed has it, so a ship sailing in along the
+    street's line passes it rather than through it. From the first point along that line, out from the middle, where
+    the land's under the water, starting 0.02 back on the land so it meets it, out 0.26, or as far as leaves the sea
+    square's middle clear for a ship's stand there (0.27 from it); none where the land doesn't meet the water before
+    then, or where that leaves under 0.08. It's the first of a city's pieces laid past its own square, as a chunk's
+    shapes may be; the sea square its quay runs down to knows of each city beside it with docks (`harbours`) and keeps
+    what stands on it, a whale or fish, clear of where the pier would be, as of a road (`pierClearOf`).
+  - **What:** a deck 0.06 wide, 0.018 over the water, with bollards along both its edges, built in the city's era
+    (`DOCK_LOOKS`): timber on timber piles to the medieval, with no era too; a stone mole built up from the sea's
+    floor in the renaissance; and concrete on concrete piles with a head across its end, for ships to lie alongside,
+    in the industrial and modern eras.
+  - **Still to do:** cranes and warehouses, ships moored alongside, and Civ2's Port Facility.
 
 ### 7.4 States
 
