@@ -2841,10 +2841,11 @@ const fortressCorners = (
  *  wall round it that step with the ground, meeting on the outside where they turn, with merlons along their outer
  *  edges; open in front, where its units stand (`units`), as far as the room its buildings keep for them, and a gate
  *  wherever one of its `streets` leaves, each flanked by two square towers, as a fortress's are; and a round tower
- *  between each two ways its streets can go, as the layout has them, but by a gate, where its towers stand. Gates too
- *  near each other for a length of wall between them, with a tower each side, are one. Each tower stands over the
- *  walls beside it, however the ground rises under them. None of it stands in the sea, where the ring reaches past the
- *  shore, nor a tower by a river, which the walls cross, a gate for it under them.
+ *  between each two ways its streets can go, as its grid has them round it (every world wraps both ways, so a square
+ *  has all its grid's neighbours), but by a gate, where its towers stand. Gates too near each other for a length of wall between them, with a tower each side, are one. Each
+ *  tower stands over the walls beside it, however the ground rises under them. Where the ring reaches past the shore,
+ *  no length stands with an end or its middle in the sea, nor a tower with its middle there, so its stone reaches no
+ *  more than a tower's reach past it; and no tower stands by a river, which the walls cross, a gate for it under them.
  */
 const cityWalls = (
   layer: Layer,
@@ -2962,7 +2963,7 @@ const cityWalls = (
       const a = from + step * k,
         middle = a + step / 2;
 
-      if (onLand(on(middle))) {
+      if ([a, middle, a + step].every((at) => onLand(on(at)))) {
         laid.push([
           a - past / radius,
           a + step + past / radius,
@@ -2997,8 +2998,9 @@ const cityWalls = (
     );
   });
 
-  // A round tower halfway between each two ways its streets can go, as the layout has them round it, clear of the
-  //  gates' towers, over the lengths it stands among.
+  // A round tower halfway between each two ways its streets can go, as its grid has them round it, clear of the
+  //  gates' towers, over the lengths it stands among. On the grids there are, the round towers stand at least 22.5° from
+  //  any way and the front's edges, further than a gate and the margin (`clear`) reach: it's kept as a guard.
   const clear = (tower + GATE_TOWER + GAP) / radius,
     ways = layer.place.around
       .map((offset) => {

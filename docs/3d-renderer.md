@@ -1388,15 +1388,16 @@ Landmark buildings replace ordinary lots near the middle:
     each side. Each opening, the front's too, has a square tower under a slate roof either side. Openings too near
     each other for a length of wall and two towers between them are one, so a city's streets south-east and
     south-west open into its front.
-  - Round towers under slate cones, one halfway between each two ways its streets can go, as the layout has them round
-    it (eight on squares and diamonds, six on hexes), but by an opening, where its gates' towers stand: six on
-    squares and five on hexes, where none of those run into its front. They're narrower than a fortress's (0.022
-    round), so they and their roofs stay inside the ring.
+  - Round towers under slate cones, one halfway between each two ways its streets can go, as its grid has them round
+    it (eight on squares and diamonds, six on hexes: every world wraps both ways, so every square has them all), but
+    by an opening, where its gates' towers stand: six on squares and five on hexes. They're narrower than a fortress's
+    (0.022 round), so they and their roofs stay inside the ring.
   - Every tower stands over the walls beside it, however steeply the ground rises under them: a length's top is 0.05
     over the highest ground along it, which on a slope can be higher than a tower's own ground, so a tower among
     lengths that stand higher than it would rises with them (a round one 0.035 over their tops, a gate's 0.022).
-  - Nothing stands in the sea, where the ring reaches past the shore, and no tower, round or a gate's, stands by a
-    river.
+  - Where the ring reaches past the shore, no length stands with an end or its middle in the sea, nor a tower with its
+    middle there, so its stone reaches no more than 0.03 past it (a tower's roof); and no tower, round or a gate's,
+    stands by a river.
   - The same stone in every era.
   - On the Sioux save at turn 292, with every city walled, the triangles drawn at the default view rise 3.3% (1.119M to
     1.156M), and looking low (30°) 3.0% (1.424M to 1.467M). The draw calls are as they were, as the walls are part of
