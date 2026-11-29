@@ -74,7 +74,8 @@ import {
 import { FLASH_SIZE, Stage } from '@civ-clone/ui-map-3d/stage';
 import { movingKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 import { YieldMesh, yieldIconSize } from '@civ-clone/ui-map-3d/yields';
-import { HighlightMesh } from '@civ-clone/ui-map-3d/highlight';
+import highlightOf, { HighlightMesh } from '@civ-clone/ui-map-3d/highlight';
+import { BATTLE_LIGHT } from '@civ-clone/ui-map-3d/battleLights';
 import {
   onPreloadedImagesChanged,
   setSprites,
@@ -264,6 +265,9 @@ const staged: string[] = [],
   yieldsSet: (YieldMesh | null)[] = [],
   // The square lit under the pointer, each time the stage was given it.
   highlightsSet: (HighlightMesh | null)[] = [],
+  // Battles' squares lit with motion reduced, each time the stage was told: the square, its band or none (no longer
+  //  lit), and how bright.
+  battlesLit: [string, HighlightMesh | null, number][] = [],
   // Whether the grid's lines are shown, each time the stage was told.
   gridsShown: boolean[] = [],
   // The square whose unit's drawn under the pointer, as the stage would say, if any; and how far it was asked to look.
@@ -430,6 +434,8 @@ const staged: string[] = [],
     },
     setYields: (mesh) => void yieldsSet.push(mesh),
     setHighlight: (mesh) => void highlightsSet.push(mesh),
+    lightBattle: (key, mesh, strength) =>
+      void battlesLit.push([key, mesh, strength]),
     showGrid: (shown) => void gridsShown.push(shown),
     view: (orbit, height, period) => {
       lookedAt.splice(0, 3, orbit.focus[0], orbit.focus[1], height);
@@ -4564,6 +4570,7 @@ expect(
     repatched([...from, [walker]], [...to, [rival]]);
     walkersSet.length = 0;
     puffsPlaced.clear();
+    battlesLit.length = 0;
 
     const undo = setUp();
 
@@ -4583,45 +4590,76 @@ expect(
     ];
 
     undo();
-    runFrames();
+
+    const framesTaken = runFrames();
+
     repatched([...from, []]);
     // Puffs drawn: none, unless it was fought.
     shown.push(puffsPlaced.size);
+    // The squares lit, whether the last word left it still lit (none: no longer lit), how bright at the most, and
+    //  whether frames stopped.
+    shown.push([
+      [...new Set(battlesLit.map(([key]) => key))],
+      battlesLit.length === 0 ? null : battlesLit.at(-1)![1] !== null,
+      Math.max(0, ...battlesLit.map(([, , strength]) => strength)),
+      framesTaken < 300,
+    ]);
 
     return shown;
   };
 
-  const offAtOnce = atOnceWhen(() => {
+  const setMovesOff = () => {
       optionsRegistry.set(MAP3D_WALKS_OPTION, 'off');
 
       return () => optionsRegistry.set(MAP3D_WALKS_OPTION, 'normal');
-    }),
-    lessMotionBattle = atOnceWhen(() => {
+    },
+    setLessMotion = () => {
       Object.assign(window, {
         matchMedia: (query: string) => ({ matches: query.includes('reduce') }),
       });
 
       return () => delete (window as { matchMedia?: unknown }).matchMedia;
-    }),
-    othersHidden = atOnceWhen(() => {
+    },
+    setRivalsHidden = () => {
       optionsRegistry.set(MAP3D_RIVALS_WALK_OPTION, false);
 
       return () => optionsRegistry.set(MAP3D_RIVALS_WALK_OPTION, true);
-    }, ['Player-3', 'Player-2']),
+    },
+    setLookAway = () => {
+      const lookedFrom = glider.orbit();
+
+      glider.setOrbit({
+        ...lookedFrom,
+        focus: middleOf(tiles[0] as Tile),
+        distance: 0,
+      });
+      runFrames();
+
+      return () => glider.setOrbit(lookedFrom);
+    },
+    // With less motion asked for too.
+    andLessMotion = (setUp: () => () => void) => () => {
+      const undoLess = setLessMotion(),
+        undo = setUp();
+
+      return () => {
+        undo();
+        undoLess();
+      };
+    };
+
+  const offAtOnce = atOnceWhen(setMovesOff),
+    lessMotionBattle = atOnceWhen(setLessMotion),
+    othersHidden = atOnceWhen(setRivalsHidden, ['Player-3', 'Player-2']),
     othersShown = atOnceWhen(() => () => undefined, ['Player-3', 'Player-2']),
-    offTheScreen = atOnceWhen(
-      () => {
-        const lookedFrom = glider.orbit();
-
-        glider.setOrbit({
-          ...lookedFrom,
-          focus: middleOf(tiles[0] as Tile),
-          distance: 0,
-        });
-        runFrames();
-
-        return () => glider.setOrbit(lookedFrom);
-      },
+    offTheScreen = atOnceWhen(setLookAway, undefined, [2, 2], [3, 2]),
+    offAtOnceLess = atOnceWhen(andLessMotion(setMovesOff)),
+    othersHiddenLess = atOnceWhen(andLessMotion(setRivalsHidden), [
+      'Player-3',
+      'Player-2',
+    ]),
+    offTheScreenLess = atOnceWhen(
+      andLessMotion(setLookAway),
       undefined,
       [2, 2],
       [3, 2]
@@ -4630,17 +4668,264 @@ expect(
   runFrames();
 
   expect(
-    'moving at once, less motion, two other players’ battle with their moves not shown, or one off the screen: how it went at once; others’ shown, it’s fought',
-    [offAtOnce, lessMotionBattle, othersHidden, othersShown, offTheScreen],
+    'moving at once, less motion, two other players’ battle with their moves not shown, or one off the screen: how it went at once; others’ shown, it’s fought; with less motion, the square attacked lit, as brightly as it comes, then no longer, the frames stopping; lit for none of the rest, less motion asked for too or not',
     [
-      [['Unit-A', 1], [], ['Unit-A', 1], null, 0],
-      [['Unit-A', 1], [], ['Unit-A', 1], null, 0],
+      offAtOnce,
+      lessMotionBattle,
+      othersHidden,
+      othersShown,
+      offTheScreen,
+      offAtOnceLess,
+      othersHiddenLess,
+      offTheScreenLess,
+    ],
+    [
+      [['Unit-A', 1], [], ['Unit-A', 1], null, 0, [[], null, 0, true]],
+      [
+        ['Unit-A', 1],
+        [],
+        ['Unit-A', 1],
+        null,
+        0,
+        [['2,1'], false, BATTLE_LIGHT.peak, true],
+      ],
       // Not fought, but the loser, gone with no move, fades out where it stood.
-      [['Unit-A', 1], ['fade'], ['Unit-A', 1], null, 0],
-      [null, ['battle'], null, ['Unit-R', 1], 1],
-      [['Unit-A', 1], [], ['Unit-A', 1], null, 0],
+      [['Unit-A', 1], ['fade'], ['Unit-A', 1], null, 0, [[], null, 0, true]],
+      [null, ['battle'], null, ['Unit-R', 1], 1, [[], null, 0, true]],
+      [['Unit-A', 1], [], ['Unit-A', 1], null, 0, [[], null, 0, true]],
+      // With less motion too, none lit, as they'd not be fought; nor does the loser fade, as nothing does then.
+      [['Unit-A', 1], [], ['Unit-A', 1], null, 0, [[], null, 0, true]],
+      [['Unit-A', 1], [], ['Unit-A', 1], null, 0, [[], null, 0, true]],
+      [['Unit-A', 1], [], ['Unit-A', 1], null, 0, [[], null, 0, true]],
     ]
   );
+
+  // With less motion, two battles on one square a third of a second apart: lit once, for longer than one battle's
+  //  light, never coming up again once it's going.
+  {
+    Object.assign(window, {
+      matchMedia: (query: string) => ({ matches: query.includes('reduce') }),
+    });
+    repatched([1, 1, [walker]], [2, 1, [rival]]);
+    battlesLit.length = 0;
+
+    const litFrom = now;
+
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    runFrames(20);
+
+    const secondFrom = now;
+
+    fought(walker, [1, 1], rival, [2, 1], 'attacker');
+    patch([1, 1, [walker]], [2, 1, []]);
+    runFrames();
+
+    const strengths = battlesLit
+        .filter(([key, band]) => key === '2,1' && band !== null)
+        .map(([, , strength]) => strength),
+      // Its band, the one the pointer's square at 2,1 has.
+      band = battlesLit.find(([, mesh]) => mesh !== null)?.[1],
+      { layout } = glider.land(),
+      expectedBand = highlightOf(layout, glider.land().surface(), 2, 1),
+      bandRight =
+        band !== undefined &&
+        band !== null &&
+        (['positions', 'indices', 'brightness'] as const).every(
+          (part) =>
+            JSON.stringify([...band[part]]) ===
+            JSON.stringify([...expectedBand[part]])
+        ),
+      peaked = strengths.indexOf(Math.max(...strengths)),
+      litFor = now - litFrom;
+
+    delete (window as { matchMedia?: unknown }).matchMedia;
+    repatched([1, 1, []], [2, 1, []]);
+
+    expect(
+      'with less motion, two battles on one square: lit once, longer than one’s light, its light never coming up again once it’s going, then no longer lit',
+      [
+        [...new Set(battlesLit.map(([key]) => key))],
+        // Held from the second battle, then going.
+        litFor >= secondFrom - litFrom + BATTLE_LIGHT.hold + BATTLE_LIGHT.fall,
+        bandRight,
+        strengths
+          .slice(peaked)
+          .every(
+            (strength, index, after) =>
+              index === 0 || strength <= after[index - 1]!
+          ),
+        battlesLit.at(-1)?.[1],
+      ],
+      [['2,1'], true, true, true, null]
+    );
+  }
+
+  // With less motion, a battle with the page busy for 0.4 s before the next frame: its square still comes up from dark
+  //  over its first frames, rather than lit at once.
+  {
+    Object.assign(window, {
+      matchMedia: (query: string) => ({ matches: query.includes('reduce') }),
+    });
+    repatched([1, 1, [walker]], [2, 1, [rival]]);
+    battlesLit.length = 0;
+    fought(walker, [1, 1], rival, [2, 1], 'attacker');
+    patch([1, 1, [walker]], [2, 1, []]);
+    now += 400;
+    runFrames();
+
+    const firstLit = battlesLit.find(([, mesh]) => mesh !== null)?.[2];
+
+    delete (window as { matchMedia?: unknown }).matchMedia;
+    repatched([1, 1, []], [2, 1, []]);
+
+    expect(
+      'with less motion, the page busy before the next frame: lit from that frame, coming up from dark',
+      firstLit !== undefined && firstLit < BATTLE_LIGHT.peak / 2,
+      true
+    );
+  }
+
+  // With less motion: the world's tiles replaced mid-light, as by a square newly seen, its band laid again and lit on;
+  //  a battle whose square attacked is off the screen, though the attacker's is on it, not lit, but the other way
+  //  round, lit; one whose first frame comes over two seconds later, as with the page hidden, not lit; and one whose
+  //  light had gone, though not drawn since, lit afresh from dark.
+  {
+    const lessMotionOn = () =>
+        Object.assign(window, {
+          matchMedia: (query: string) => ({
+            matches: query.includes('reduce'),
+          }),
+        }),
+      bands = () =>
+        battlesLit.filter(([, mesh]) => mesh !== null).map(([key]) => key);
+
+    lessMotionOn();
+    repatched([1, 1, [walker]], [2, 1, [rival]]);
+    battlesLit.length = 0;
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    runFrames(12);
+
+    const beforeReplaced = battlesLit.length;
+
+    glider.world.setTiles([...glider.world.tiles()], true);
+    glider.flush();
+    runFrames();
+
+    const afterReplaced = battlesLit.slice(beforeReplaced),
+      replacedLitOn = [
+        // Taken off the stage, then laid again at once as bright as it was, held, not come up afresh; then gone.
+        afterReplaced.length > 0 && afterReplaced[0]![1] === null,
+        afterReplaced[1]?.[1] !== null &&
+          afterReplaced[1]?.[2] === BATTLE_LIGHT.peak,
+        afterReplaced.length > 0 && afterReplaced.at(-1)![1] === null,
+      ];
+
+    // Looking from 0,0 east, with 1,1 on the screen and 2,1 not.
+    const lookedFrom = glider.orbit();
+
+    glider.setOrbit({
+      ...lookedFrom,
+      focus: middleOf(tiles[0] as Tile),
+      distance: 0,
+      yaw: -Math.PI / 2,
+    });
+    runFrames();
+    battlesLit.length = 0;
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    runFrames();
+
+    const offScreen = bands();
+
+    battlesLit.length = 0;
+    fought(rival, [2, 1], walker, [1, 1], 'defender');
+    runFrames();
+
+    const onScreen = [...new Set(bands())];
+
+    glider.setOrbit(lookedFrom);
+    runFrames();
+
+    // Its first frame two and a half seconds after it.
+    battlesLit.length = 0;
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    now += 2500;
+    runFrames();
+
+    const hiddenTooLong = bands();
+
+    // Lit, then gone by the clock with no frame drawn, lit again, and the page busy before the next frame.
+    battlesLit.length = 0;
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    runFrames(4);
+    now += BATTLE_LIGHT.rise + BATTLE_LIGHT.hold + BATTLE_LIGHT.fall + 100;
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    now += 400;
+
+    const relitFrom = battlesLit.length;
+
+    runFrames();
+
+    const relitFirst = battlesLit
+      .slice(relitFrom)
+      .find(([, mesh]) => mesh !== null)?.[2];
+
+    delete (window as { matchMedia?: unknown }).matchMedia;
+    repatched([1, 1, []], [2, 1, []]);
+
+    expect(
+      'with less motion: the world replaced mid-light, its band laid again and lit on; the square attacked off the screen, not lit, but on it, lit; a first frame over two seconds after, not lit; a light gone by the clock, lit again, from dark',
+      [
+        replacedLitOn,
+        offScreen,
+        onScreen,
+        hiddenTooLong,
+        relitFirst !== undefined && relitFirst < BATTLE_LIGHT.peak / 2,
+      ],
+      [[true, true, true], [], ['1,1'], [], true]
+    );
+  }
+
+  // With less motion, a battle on a square the player hasn't seen, and one whose defender the page doesn't have there:
+  //  neither lit, as neither would be fought.
+  {
+    Object.assign(window, {
+      matchMedia: (query: string) => ({ matches: query.includes('reduce') }),
+    });
+
+    const seen = tiles[6]!.terrain;
+
+    tiles[6]!.terrain = { ...seen, _: 'Unknown' } as Tile['terrain'];
+    repatched([1, 1, [walker]], [2, 1, [rival]]);
+    battlesLit.length = 0;
+    fought(walker, [1, 1], rival, [2, 1], 'attacker');
+    patch([1, 1, [walker]], [2, 1, []]);
+    runFrames();
+
+    const unseen = battlesLit.length;
+
+    tiles[6]!.terrain = seen;
+    repatched([1, 1, [walker]], [2, 1, [rival]]);
+    battlesLit.length = 0;
+    fought(
+      walker,
+      [1, 1],
+      { ...rival, id: 'Unit-Elsewhere' },
+      [2, 1],
+      'attacker'
+    );
+    runFrames();
+
+    const elsewhere = battlesLit.length;
+
+    delete (window as { matchMedia?: unknown }).matchMedia;
+    repatched([1, 1, []], [2, 1, []]);
+
+    expect(
+      'with less motion, a battle on a square the player hasn’t seen, or with a defender the page doesn’t have there: not lit',
+      [unseen, elsewhere],
+      [0, 0]
+    );
+  }
 
   // Chosen mid-battle, moving at once ends it on the next frame, what fell gone with it, and its puff of smoke.
   repatched([1, 1, [walker]], [2, 1, [rival]]);

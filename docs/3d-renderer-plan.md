@@ -518,11 +518,15 @@ fire a bullet each from their guns' tips, a volley a little ragged with smoke at
 archers loose their arrows. Those on horseback still charge (#1453). That's for units drawn without a fight clip of
 their own: the realistic sets' have theirs.
 
+**Eighth part, a battle lit with less motion: done** (spec §8.2, "Lit with less motion"). With less motion asked for,
+a battle that would have been fought lights the square attacked once, a soft warm band coming up and going over about
+a second, with no blinking, rather than nothing at all.
+
 **Loose ends: done.** An aircraft downed falls in its puff where it flew. A missile, spent as it strikes, fades at the
 edge as it strikes rather than going home. A squad's shots land on their own sides and don't cross (#1405); a
 helicopter fires from its cabin, not its rotor's tip (#1407); and a shot due from an attacker coming out of the dark
 waits till it's drawn (#1403). Still to do: bombers flying over their target and bombing it, a submarine's torpedo,
-Civ2's rounds, a flash under reduced motion, and #1255's other follow-ups.
+Civ2's rounds, and #1255's other follow-ups.
 
 - **What:**
   - melee, ranged, naval and air;
