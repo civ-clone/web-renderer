@@ -118,7 +118,7 @@ used: its library entry gives its licence, linked, and its credit (`licence.attr
 with a link, and says what was changed.
 
 **As built (2026-11-23):** the rest are realistic units, in two sets by their licence: those made for civ.one with Meshy
-and one from Meshy's community, with an OpenGameArt molotov and a Poly Haven sabre (CC0,
+and two from Meshy's community, with an OpenGameArt molotov and a Poly Haven sabre (CC0,
 [civ-clone/models-realistic-cc0](https://github.com/civ-clone/models-realistic-cc0)),
 and those mostly adapted from their authors' on Sketchfab (CC BY 4.0,
 [civ-clone/models-realistic-by](https://github.com/civ-clone/models-realistic-by)). Each set's library entry gives its
@@ -1146,7 +1146,7 @@ Each is looked up by its type name in the model set.
   - hit points, under Civ2.
 - **Fortified:** the `fortify` clip, standing behind a low wall.
 - **Sentry, and orders:** a small symbol on the flag, from the interface art, as the 2D map does today.
-- **Working (Settlers):** the `work` clip.
+- **Working (Settlers):** the `work` clip (not played yet: #1447).
 - **The active unit:** a ring laid on the land under it. It follows the unit marker option (ring, blink or both) and the
   theme's colours [verified: `UnitMarker` and the `--ui-unit-ring` tokens, `packages/game/MapView2D.ts`].
   - As built (`MapView3D#blink`, `markers/drawMarker.ts`): the page passes the option as the 2D map reads it
@@ -2113,12 +2113,12 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
 
 - **Realistic units made for civ.one**
   ([civ-clone/models-realistic-cc0](https://github.com/civ-clone/models-realistic-cc0), CC0 1.0: generated with Meshy
-  (but for the Frigate, from Meshy's community), with Lucian Pavel's Lowpoly Molotov and Poly Haven's Wooden Handle
-  Saber, by Ulan Cabanilla):
+  (but for the Frigate and the Settlers' shovel, from Meshy's community), with Lucian Pavel's Lowpoly Molotov and Poly
+  Haven's Wooden Handle Saber, by Ulan Cabanilla):
   - 20 models, each drawing a unit type: Settlers, Warrior, Knight, Explorer, Sail, Crusader, Musketman, Rifleman,
     Cavalry, Dragoon, Alpine Troops, Partisan, Spy, Marine, Engineer, Bomber, Stealth Bomber, Frigate, Ironclad and
     Transport;
-  - about 8.2 MB in all, and 7.7 MB more for the rigged copies of those that have clips.
+  - about 8.7 MB in all, and 9.3 MB more for the rigged copies of those that have clips.
 
 - **Realistic units adapted from their authors'**
   ([civ-clone/models-realistic-by](https://github.com/civ-clone/models-realistic-by), CC BY 4.0, from Sketchfab, but
@@ -2164,8 +2164,11 @@ in its set (plan 2.2). It's in the model's entry:
 }
 ```
 
-- **The rigged copy** is posed as the model stands (its bind pose), so the two can be swapped without a jump. It has
-  one skeleton, at most four joints to a point, and no clip moves it off where it stands.
+- **The rigged copy** is posed as the model stands (its bind pose), so the two can be swapped without a jump, but for
+  the Settlers' shovel, which their rigged copy shows only in `work`, so it's gone while they're drawn with it
+  (civ-clone/models-realistic-cc0#54). Each person or animal in it is a skin with a skeleton of its own, and a part
+  with none, such as a cart's wheel, is moved as a node is. It has at most four joints to a point, and no clip moves
+  it off where it stands.
 - **The roles** are `idle`, `move`, `fight`, `die`, `work` and `settle`. `clips` names the clip in the file that each
   role plays. `idle`, `move` and `work` loop; the rest play once, and `die` holds its last frame (`clips.ts`).
 - **`shots`** say when, in seconds into a role's clip, a shot leaves, from which joint, and what it is (`kind`, since
@@ -2191,8 +2194,9 @@ in its set (plan 2.2). It's in the model's entry:
 - **Drawn:** a unit at rest is drawn with its model's parts, merged, as before, but for one idling near the camera
   (the fifth part, below). A walker, or a unit fighting or
   fading out, which the stage draws as one, is drawn with the rigged copy (`MarkerKit#rigFigures`): each figure a copy
-  of its own, its skeleton its own, in its owner's colour as the model's are. Each part's bounds cover every pose its
-  clips take it to (`boundClips`, since the fifth part), so it's drawn, and casts a shadow, only where it's seen. Each
+  of its own, its skeletons its own, in its owner's colour as the model's are. Each skinned part's bounds cover every
+  pose its clips take it to (`boundClips`, since the fifth part), so it's drawn, and casts a shadow, only where it's
+  seen, and a part moved as a node is culled by its own bounds wherever it's moved. Each
   copy of the world's has a copy of its own (`copyOf`, with `SkeletonUtils.clone`), and
   its skeletons' textures are let go of as it's taken away (`letGoOfSkeletons`). Copies made afresh, as the copies of
   the world in sight change, are posed as the others were.
@@ -2211,7 +2215,9 @@ in its set (plan 2.2). It's in the model's entry:
   looks for a joint of its own by name, only a shot's, as its manifest names it. The Dragoons' followed, since
   models-realistic-cc0 97fec702, who trot as the Cavalry do, with the same keys, and the Knights', since its b0d0b355,
   who trot under their horses' caparisons, which drape as they fall, and the Crusaders', since its feea69af, who trot
-  and drape as the Knights do.
+  and drape as the Knights do. The Settlers' followed, since its b3cbd69a: a man, a woman and a boy, each a skin of
+  their own, pulling a handcart whose wheels turn as it goes, the cart and wheels moved as nodes. That needed nothing
+  here. Their `work` and `settle` clips are in the set, but the map doesn't play them yet (#1447, #1448).
 - **Setting off and stopping** (#1410): short of its stride, as it gets going and as it stops, its figures play
   `move` over `idle`, as far as it's short (`Walker#stride`, its speed over its full pace unhurried; `ClipUnder`).
   So they ease from how they idled on the square they left into their walk, and from their walk into how they'll idle
