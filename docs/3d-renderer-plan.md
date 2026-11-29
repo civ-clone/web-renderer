@@ -616,7 +616,11 @@ Since #1335, farms have their buildings, mines their headframes and tunnels, for
 
 **3.5, second part, grid lines: done** (spec §4.6, "As built, grid lines"). An option, off as it comes: a thin dark line along every square's outline on every grid, drawn as the land's own chunks again with a shader that finds each point's nearest edge, so it costs nothing to make and follows the land exactly, faded as squares get small on the screen. Still to do in 3.5: squares not in sight dimmed, once a rule set tells them apart.
 
-**3.5, the squares a city works: parked.** Lit on the map while the city's screen is open, they'd be hidden by it: the Modern city screen covers 90% of the map, and the Classic one all of it. Another way to show them, as while the mouse rests on a city, waits for a decision.
+**3.5, the squares a city works: done** (spec §4.6, "As built, the squares a city works"). Lit on the map while the
+city's screen is open, they'd be hidden by it: the Modern city screen covers 90% of the map, and the Classic one all of
+it. So they're lit while the mouse rests on one of the player's own cities, or its banner, as its tooltip would open: a
+band in two tones of blue on each, the city's own square among them, and what each of its squares would yield it, worked
+or not. A city screen bringing its city into view on the map, or laid out round it, is for later (#1444).
 
 ---
 

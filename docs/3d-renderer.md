@@ -677,7 +677,7 @@ blended across squares.
 - **Grid lines,** an option (off by default): lines along each square's outline, laid on the land, drawn from the
   layout.
 - **The square under the pointer** gets a soft highlight in its outline. The squares a city works get one too, while
-  the city's map is shown.
+  the mouse rests on the city, as its screen covers the map while it's open (#1444).
 - **As built, the square under the pointer** (first part, `highlight.ts`):
   - **What:** a band of warm light inside its outline, `HIGHLIGHT.width` (0.09) wide all round, its inner corners where
     the bands along each side meet, as bright as `HIGHLIGHT.edge` (0.55) at the outline and fading smoothly to none at
@@ -698,14 +698,42 @@ blended across squares.
     which also opens tooltips), picked as a click is (`#tileAt`, so a unit's square where a unit's under it). It's
     picked again in a frame where the camera's moved, once it's placed, as the map can move under a still mouse, and
     laid again only where it's another square or the land under it has changed. Where the square under the mouse was
-    never seen, it's picked again when squares change, as it may be seen now. A unit walking under a still mouse
-    doesn't move it. None over a square never seen, while a menu's open over the map, or once the
-    mouse has left the map or pressed. A key doesn't end it, as it does a tooltip. None on a square lit for a battle
-    with less motion asked for, nor after on it till the pointer moves or the map moves another square under it
-    (§8.2, "Lit with less motion").
+    never seen, it's picked again when squares change, as it may be seen now. A unit walking under a still mouse doesn't
+    move it. None over a square never seen, while a menu's open over the map, or once the mouse has left the map or
+    pressed. A key doesn't end it, as it does a tooltip. None on a square lit for a battle with less motion asked for,
+    nor after on it till the pointer moves or the map moves another square under it (§8.2, "Lit with less motion"),
+    unless it was giving way to the squares a city works anyway. None on a square lit for the city the mouse rests on
+    (below), till the hover ends.
   - **Cost:** a frame where the mouse moves onto another square; none as it moves within one. On a late Civ1 save,
     a move took 0.8 ms at the median and 1.6 ms at the 90th percentile, picking the square for the tooltip and the
     light. A frame where the camera's moved picks it once more; one where it hasn't, not at all.
+- **As built, the squares a city works** (`workedSquares.ts`, `Stage#setWorked`, `MapView3D#placeWorked`):
+  - **When:** while the mouse rests on a city's square, or its banner, from when its tooltip would open, 0.4 s on,
+    whether or not there's a tooltip, till the hover ends as a tooltip's does (the mouse moving off, leaving the map, a
+    press or a key, the camera moving, other players' moves, a menu opening). Not for a touch, nor from the keyboard,
+    which can't rest on a city (#1444).
+  - **Which:** the squares of the city's own (`City#tiles`) that say it works them (`Tile#workedBy`), its own square
+    among them, read from the tiles rather than the city's `tilesWorked`, as each square's patch says when that
+    changes, though the city's own isn't sent in an automated turn. Only the player's own cities: a rival's city has no
+    squares sent, so lights none. Worked out again whenever tiles come while it's lit, as which it works, the land
+    under them or the city itself may have changed, and laid again on the land as it is.
+  - **How:** a band on each, as the square under the pointer has, all as one mesh (`mergedBands`), in two tones as a
+    battle's square is (`litColours`): a dark navy (`0x06203d`) from its outline to a third of its width in, then a
+    pale ice blue (`0xc4ecff`) at two thirds, both a little more solid than the pointer's (`WORKED_LIGHT`, 1.3), so
+    the navy stands out from light land and the blue from dark land by how dark or light they are; apart from the
+    pointer's warm white, a battle's red and orange and the active unit's gold ring, by more than their colour, as
+    blue and orange are told apart by most who confuse reds and greens. Fainter where anything nearer hides it, as a
+    battle's is.
+  - **Which comes first:** a battle's light, where one's on a square it works, which drops out of the band till the
+    light's gone; then the squares it works, over the pointer's band, which gives way on any of them, the city's own
+    square among them.
+  - **Its squares' yields:** while they're lit, the yields' icons stand over every square of the city's own that the
+    player has seen (`City#tiles`, `citySquares`), worked or not, as what a square never seen yields isn't for the map
+    to tell, though Civ2's rules send a figure for it, as `y` does (§11's yields): what each would yield that city, as
+    the city screen shows it (`squareYields`, with the city's own figures where the rules have them), so the squares it
+    isn't working can be weighed against those it is. None once the hover ends. The cities' banners give way only to
+    `y`'s yields, so one may cover a few of the icons: the city's own, as the hover's on it, and a neighbour's. With `y`
+    on, every square's are shown, each what it yields the city on it or working it, as before.
 - **As built, grid lines** (`grid.ts`):
   - **What:** a thin dark line along every square's outline, on every grid: squares, the staggered grid's diamonds and
     hexes. An option, off as it comes ("Grid lines on the 3D map", under `?3d=1`; `lines=1` on the debug page), shown
@@ -1916,10 +1944,11 @@ mapEvent:
     patch or a neighbour's, or the world's tiles replaced (as a square newly seen or an observer's change of view does),
     lays it again on the land as it is then, lit on as it was, but for one on a square no longer seen, which goes. The
     pointer's band isn't drawn over a square lit for a battle, which marks it already, so the two never swap which is on
-    top; it's back once the light's gone and the pointer moves, or the map moves another square under it, so it doesn't
-    come on for a moment between one battle's light and the next's. One whose first frame comes over two seconds after
-    its battle, as with the page hidden, isn't lit at all, as a battle that far behind is over at once. It never holds
-    the game: how it went is shown at once, as before, and the next unit's chosen as it would be.
+    top; it's back once the light's gone and the pointer moves, or the map moves another square under it, unless it was
+    giving way to the squares a city works anyway (§4.6), so it doesn't come on for a moment between one battle's light
+    and the next's. One whose first frame comes over two seconds after its battle, as with the page hidden, isn't lit at
+    all, as a battle that far behind is over at once. It never holds the game: how it went is shown at once, as before,
+    and the next unit's chosen as it would be.
   - **Fading:** a marker fading has materials of its own, made from the kit's, so no other unit in its colours fades
     with it; under half solid, it casts no shadow.
 - **Arriving or leaving with no move** (2.4, second part: `packages/map-3d/fades.ts`, `MapView3D`), by the clock:

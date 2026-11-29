@@ -47,6 +47,7 @@ import { puffAt } from './markers/puff';
 import landMaterial from './landMaterial';
 import { HighlightMesh } from './highlight';
 import { Tone, litColours } from './battleLights';
+import { WORKED_LIGHT } from './workedSquares';
 import gridMaterial from './grid';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import riverMaterial from './riverMaterial';
@@ -258,6 +259,12 @@ export interface Stage {
    */
   setHighlight(mesh: HighlightMesh | null): void;
   /**
+   * The squares a city works lit (`workedSquares.ts`), their bands as one (`mergedBands`), in two tones of blue as a
+   *  battle's are in theirs (`litColours`), and fainter where anything nearer hides them, at every copy of the world in
+   *  sight; or none: what was lit before goes.
+   */
+  setWorked?(mesh: HighlightMesh | null): void;
+  /**
    * A battle's square lit with motion reduced (`battleLights.ts`), by its key (`x,y`): its band (`highlight.ts`), as
    *  bright as `strength` says, a share of its band's own brightness (from 0, and above 1 more solid than the
    *  pointer's), at every copy of the world in sight; or, with no band, no longer lit. Its band's taken when it's first
@@ -392,7 +399,14 @@ const SKY = 0x9fb3c4,
   // How solid a battle's band is drawn where anything opaque nearer hides it, as trees, a city's buildings, units or
   //  yields' icons do, on its square or in front of it, or a hill in front: fainter, but there, so a battle in a forest
   //  or a city is seen too.
-  BATTLE_LIGHT_THROUGH = 0.6;
+  BATTLE_LIGHT_THROUGH = 0.6,
+  // The squares a city works, lit (`workedSquares.ts`), in two tones as a battle's square is: a dark navy at its edge,
+  //  standing out from light land, and a pale ice blue within, from dark land, once tone-mapped; apart from the
+  //  pointer's warm white, a battle's red and orange and the active unit's gold ring, by more than their colour for a
+  //  player who sees colours less well, as blue and orange are told apart by most who confuse reds and greens.
+  WORKED_TONES = [new Color(0x06203d), new Color(0xc4ecff)].map(
+    ({ r, g, b }): Tone => [r, g, b]
+  ) as [Tone, Tone];
 
 /**
  * The copies of the world within `sight` of `focus`, as offsets on the ground: every multiple of the period across, and
@@ -912,7 +926,9 @@ export const createStage: StageFactory = (
     // The yields drawn now, at every copy of the world in sight, or none.
     yieldsPlaced: Placed | null = null,
     // The square lit now, at every copy of the world in sight, and its shape; or none.
-    highlightPlaced: (Placed & { geometry: BufferGeometry }) | null = null;
+    highlightPlaced: (Placed & { geometry: BufferGeometry }) | null = null,
+    // The squares a city works lit now, likewise, as one; or none.
+    workedPlaced: (Placed & { geometry: BufferGeometry }) | null = null;
 
   // Battles' squares lit with motion reduced, by their keys, at every copy of the world in sight: each's shape, how
   //  bright its band is at each point, and how bright it's lit (`Stage#lightBattle`).
@@ -1290,10 +1306,12 @@ export const createStage: StageFactory = (
         yieldsPlaced.drawn = copiesOf(yieldsPlaced, yieldsGroup);
       }
 
-      if (highlightPlaced !== null) {
-        highlightPlaced.drawn.forEach((drawn) => highlightGroup.remove(drawn));
-        highlightPlaced.drawn = copiesOf(highlightPlaced, highlightGroup);
-      }
+      [highlightPlaced, workedPlaced].forEach((placed) => {
+        if (placed !== null) {
+          placed.drawn.forEach((drawn) => highlightGroup.remove(drawn));
+          placed.drawn = copiesOf(placed, highlightGroup);
+        }
+      });
 
       battleLightsPlaced.forEach((placed) => {
         placed.drawn.forEach((drawn) => highlightGroup.remove(drawn));
@@ -2102,6 +2120,46 @@ export const createStage: StageFactory = (
       };
       highlightPlaced.drawn = copiesOf(highlightPlaced, highlightGroup);
     },
+    setWorked: (mesh): void => {
+      workedPlaced?.drawn.forEach((drawn) => highlightGroup.remove(drawn));
+      workedPlaced?.geometry.dispose();
+      workedPlaced = null;
+
+      if (mesh === null || mesh.indices.length === 0) {
+        return;
+      }
+
+      const geometry = new BufferGeometry();
+
+      geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
+      geometry.setAttribute(
+        'color',
+        new BufferAttribute(
+          litColours(mesh.brightness, WORKED_TONES, WORKED_LIGHT),
+          4
+        )
+      );
+      geometry.setIndex(new BufferAttribute(mesh.indices, 1));
+      geometry.computeBoundingSphere();
+
+      // From the world's origin, as its points are, drawn as a battle's square is.
+      workedPlaced = {
+        geometry,
+        at: [0, 0, 0],
+        make: () => {
+          const band = new Mesh(geometry, highlightMaterial),
+            through = new Mesh(geometry, battleThroughMaterial);
+
+          band.renderOrder = HIGHLIGHT_ORDER;
+          through.renderOrder = HIGHLIGHT_ORDER;
+          band.add(through);
+
+          return band;
+        },
+        drawn: [],
+      };
+      workedPlaced.drawn = copiesOf(workedPlaced, highlightGroup);
+    },
     lightBattle: (key, mesh, strength): void => {
       const placed = battleLightsPlaced.get(key);
 
@@ -2306,6 +2364,7 @@ export const createStage: StageFactory = (
       material.dispose();
       riverWater.dispose();
       highlightPlaced?.geometry.dispose();
+      workedPlaced?.geometry.dispose();
       battleLightsPlaced.forEach(({ geometry }) => geometry.dispose());
       highlightMaterial.dispose();
       battleThroughMaterial.dispose();

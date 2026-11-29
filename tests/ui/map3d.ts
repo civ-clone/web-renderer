@@ -75,6 +75,7 @@ import { FLASH_SIZE, Stage } from '@civ-clone/ui-map-3d/stage';
 import { movingKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 import { YieldMesh, yieldIconSize } from '@civ-clone/ui-map-3d/yields';
 import highlightOf, { HighlightMesh } from '@civ-clone/ui-map-3d/highlight';
+import { mergedBands } from '@civ-clone/ui-map-3d/workedSquares';
 import { BATTLE_LIGHT } from '@civ-clone/ui-map-3d/battleLights';
 import { FLY_OVER } from '@civ-clone/ui-map-3d/flyOver';
 import { CRUISE } from '@civ-clone/ui-map-3d/walks';
@@ -278,6 +279,8 @@ const staged: string[] = [],
   // Battles' squares lit with motion reduced, each time the stage was told: the square, its band or none (no longer
   //  lit), and how bright.
   battlesLit: [string, HighlightMesh | null, number][] = [],
+  // The squares a city works lit, as one band, each time the stage was given them, or none.
+  workedSet: (HighlightMesh | null)[] = [],
   // Whether the grid's lines are shown, each time the stage was told.
   gridsShown: boolean[] = [],
   // The square whose unit's drawn under the pointer, as the stage would say, if any; and how far it was asked to look.
@@ -455,6 +458,7 @@ const staged: string[] = [],
     setHighlight: (mesh) => void highlightsSet.push(mesh),
     lightBattle: (key, mesh, strength) =>
       void battlesLit.push([key, mesh, strength]),
+    setWorked: (mesh) => void workedSet.push(mesh),
     showGrid: (shown) => void gridsShown.push(shown),
     view: (orbit, height, period) => {
       lookedAt.splice(0, 3, orbit.focus[0], orbit.focus[1], height);
@@ -5234,6 +5238,376 @@ expect(
         [true],
         [[null], true],
         [[], [], [], [true], [false], [true]],
+      ]
+    );
+  }
+
+  // The squares a city works, lit as the mouse rests on it (`workedSquares.ts`, plan 3.5), once a tooltip would open:
+  //  those that say it works them, as one band, the pointer's band giving way to them; with less motion, a battle's
+  //  light on one of them in its place till it's gone; a square it no longer works no longer lit; and none once the
+  //  mouse has left. On a canvas of its own, as the 2D maps made above leave their listeners on the shared one.
+  {
+    const hovered = new MapView3D(
+        {
+          activateUnit: () => {},
+          art: {
+            id: () => 'art',
+            nativeTileSize: () => ({ width: 16, height: 16 }),
+            scale: () => 1,
+            zoom: () => 1,
+          },
+          cameraDistance: { get: () => null, set: () => {} },
+          cityOpener: { opens: () => false, open: () => {} },
+          coveredBy: [],
+          lockVerticalEdges: false,
+          mapCanvas: ownCanvas,
+          minimapCanvas: null,
+          playerId: 'Player-1',
+          squares: {
+            click: () => {},
+            prompt: () => ({ close: () => {} }),
+            menu: () => {},
+            menuOnRightClick: () => false,
+            menuOpen: () => false,
+            tooltip: () => false,
+            endTooltip: () => {},
+          },
+          transport,
+          world: new World(worldData),
+        },
+        fakeStage
+      ),
+      restOn = (type: string) =>
+        void ownCanvas.dispatchEvent(
+          Object.assign(new Event(type), {
+            clientX: box.width / 2,
+            clientY: box.height / 2,
+            buttons: 0,
+            pointerId: 1,
+            isPrimary: true,
+            pointerType: 'mouse',
+          })
+        ),
+      // A city at 1,1, Ur, working its own square, 2,1 and 1,2, but not 0,1.
+      ur = {
+        id: 'City-9',
+        name: 'Ur',
+        growth: { size: 3 },
+        player: { id: 'Player-1', civilization: { attributes: [] } },
+        originalPlayer: { civilization: { _: 'Sumerians', attributes: [] } },
+        walled: false,
+        civilDisorderDeclared: false,
+        tiles: [] as { x: number; y: number }[],
+      },
+      at = (x: number, y: number) => tiles[y * 4 + x] as Tile,
+      bandOf = (...keys: [number, number][]) =>
+        pointsOf(
+          mergedBands(
+            keys.map(([x, y]) =>
+              highlightOf(hovered.land().layout, hovered.land().surface(), x, y)
+            )
+          )
+        ),
+      told = (x: number, y: number) => {
+        hovered.queueTile(at(x, y));
+        hovered.releaseTiles();
+      };
+
+    ur.tiles = [
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+      { x: 1, y: 2 },
+      { x: 0, y: 1 },
+      { x: 3, y: 1 },
+    ];
+    const yieldsBefore = [at(1, 1), at(2, 1), at(1, 2), at(0, 1)].map(
+      ({ yields }) => yields
+    );
+
+    // 0,1, which it doesn't work, yields food on its own, but trade to Ur, as the city's own figure says; and 3,1,
+    //  never seen, has a figure too, as Civ2's rules give one for every square of a city's, which isn't to be shown.
+    const unseen = at(3, 1).terrain;
+
+    Object.assign(ur, {
+      squareYields: [
+        { x: 0, y: 1, yields: [{ _: 'Trade', value: 3 }] },
+        { x: 3, y: 1, yields: [{ _: 'Food', value: 2 }] },
+      ],
+    });
+    Object.assign(at(0, 1), { yields: [{ _: 'Food', value: 1 }] });
+    at(3, 1).terrain = { ...unseen, _: 'Unknown' } as Tile['terrain'];
+
+    Object.assign(at(1, 1), {
+      city: ur,
+      workedBy: ur,
+      units: [walker],
+      yields: [{ _: 'Food', value: 2 }],
+    });
+    Object.assign(at(2, 1), {
+      workedBy: ur,
+      units: [rival],
+      yields: [{ _: 'Trade', value: 1 }],
+    });
+    Object.assign(at(1, 2), {
+      workedBy: ur,
+      yields: [{ _: 'Food', value: 1 }],
+    });
+    [
+      [1, 1],
+      [2, 1],
+      [1, 2],
+      [3, 1],
+    ].forEach(([x, y]) => hovered.queueTile(at(x!, y!)));
+    hovered.releaseTiles();
+    hovered.centre(at(1, 1));
+    runFrames();
+    highlightsSet.splice(0);
+    workedSet.splice(0);
+    yieldsSet.splice(0);
+    restOn('pointermove');
+    runFrames();
+
+    // The squares whose yields were last given to the stage, by where their icons stand, each with how many, or none.
+    const yieldsAt = () => {
+      const mesh = yieldsSet.at(-1);
+
+      if (mesh === null || mesh === undefined) {
+        return mesh;
+      }
+
+      const counts = new Map<string, number>();
+
+      Array.from(
+        { length: mesh.count },
+        (_, index) =>
+          `${Math.floor(mesh.anchors[index * 3]!)},${Math.floor(
+            mesh.anchors[index * 3 + 2]!
+          )}`
+      ).forEach((key) => counts.set(key, (counts.get(key) ?? 0) + 1));
+
+      return [...counts].sort(([a], [b]) => a.localeCompare(b));
+    };
+
+    const beforeDwell = [
+      highlightsSet.splice(0).length,
+      workedSet.splice(0),
+      yieldsAt(),
+    ];
+
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    runFrames();
+
+    const yieldsDwelt = yieldsAt(),
+      dwelt = [
+        workedSet.map(
+          (mesh) => pointsOf(mesh) === bandOf([1, 1], [2, 1], [1, 2])
+        ),
+        highlightsSet.splice(0),
+      ];
+
+    // With less motion, a battle on 2,1: its light there in place of its band, then back.
+    Object.assign(window, {
+      matchMedia: (query: string) => ({ matches: query.includes('reduce') }),
+    });
+    workedSet.splice(0);
+    hovered.mapEvent({
+      kind: 'battle',
+      attacker: {
+        id: walker.id,
+        type: 'Phalanx',
+        player: 'Player-1',
+        tile: { x: 1, y: 1 },
+      },
+      defender: {
+        id: rival.id,
+        type: 'Phalanx',
+        player: 'Player-2',
+        tile: { x: 2, y: 1 },
+      },
+      winner: 'defender',
+    });
+    runFrames();
+    delete (window as { matchMedia?: unknown }).matchMedia;
+
+    const aroundBattle = workedSet
+      .splice(0)
+      .map((mesh) =>
+        pointsOf(mesh) === bandOf([1, 1], [1, 2])
+          ? 'without 2,1'
+          : pointsOf(mesh) === bandOf([1, 1], [2, 1], [1, 2])
+          ? 'all'
+          : 'other'
+      );
+
+    // 1,2 worked no longer, as its patch says.
+    at(1, 2).workedBy = null;
+    told(1, 2);
+    runFrames();
+
+    const released = [
+      workedSet
+        .splice(0)
+        .map((mesh) => pointsOf(mesh) === bandOf([1, 1], [2, 1])),
+      yieldsAt(),
+    ];
+
+    // A frame with nothing changed: neither the bands nor the yields given again.
+    yieldsSet.splice(0);
+    workedSet.splice(0);
+    hovered.portal.render();
+    runFrames();
+
+    const unchanged = [yieldsSet.length, workedSet.length];
+
+    // The world's tiles replaced, with the land under 2,1 changed to hills, as an observer's change of view may: the
+    //  same squares' band laid again on it.
+    const flat = at(2, 1).terrain;
+
+    at(2, 1).terrain = { ...flat, _: 'Hills' } as Tile['terrain'];
+    hovered.world.setTiles([...hovered.world.tiles()], true);
+    hovered.flush();
+    runFrames();
+
+    const reshapedUnder = workedSet
+      .splice(0)
+      .map((mesh) => pointsOf(mesh) === bandOf([1, 1], [2, 1]));
+
+    at(2, 1).terrain = flat;
+    told(2, 1);
+    runFrames();
+    workedSet.splice(0);
+
+    // The world's tiles replaced with the land as it was, but 2,1 no longer worked, nothing told of it: the band
+    //  without 2,1, as a world replaced is worked out again whatever's changed.
+    at(2, 1).workedBy = null;
+    hovered.world.setTiles([...hovered.world.tiles()], true);
+    hovered.flush();
+    runFrames();
+
+    const replacedUnworked = workedSet
+      .splice(0)
+      .map((mesh) => pointsOf(mesh) === bandOf([1, 1]));
+
+    Object.assign(at(2, 1), { workedBy: ur });
+    told(2, 1);
+    runFrames();
+    workedSet.splice(0);
+
+    // Every square's yields shown (`y`) and hidden again while it's lit: 0,1's own, then Ur's figure for it again.
+    const iconsOn = (key: string) =>
+      (yieldsAt() ?? []).find(([at]) => at === key)?.[1] ?? 0;
+
+    hovered.toggleYields();
+    runFrames();
+
+    const toggled = [iconsOn('0,1'), iconsOn('3,1')];
+
+    hovered.toggleYields();
+    runFrames();
+    toggled.push(iconsOn('0,1'));
+
+    // With less motion, a battle on its own square, under the pointer, then a key: the hover over, the pointer's band
+    //  back on 1,1, as it gave way to the squares Ur works, not to the light alone.
+    Object.assign(window, {
+      matchMedia: (query: string) => ({ matches: query.includes('reduce') }),
+    });
+    hovered.mapEvent({
+      kind: 'battle',
+      attacker: {
+        id: rival.id,
+        type: 'Phalanx',
+        player: 'Player-2',
+        tile: { x: 2, y: 1 },
+      },
+      defender: {
+        id: walker.id,
+        type: 'Phalanx',
+        player: 'Player-1',
+        tile: { x: 1, y: 1 },
+      },
+      winner: 'defender',
+    });
+    runFrames();
+    delete (window as { matchMedia?: unknown }).matchMedia;
+    highlightsSet.splice(0);
+    workedSet.splice(0);
+    document.dispatchEvent(new Event('keydown'));
+    runFrames();
+
+    const ownSquare = pointsOf(
+        highlightOf(hovered.land().layout, hovered.land().surface(), 1, 1)
+      ),
+      keyed = [
+        workedSet.splice(0),
+        highlightsSet.splice(0).map((mesh) => pointsOf(mesh) === ownSquare),
+        yieldsAt(),
+      ];
+
+    restOn('pointerleave');
+    runFrames();
+
+    const left = highlightsSet.splice(0);
+
+    hovered.dispose();
+    Object.assign(at(1, 1), {
+      city: null,
+      workedBy: null,
+      units: [],
+      yields: yieldsBefore[0],
+    });
+    Object.assign(at(2, 1), {
+      workedBy: null,
+      units: [],
+      yields: yieldsBefore[1],
+    });
+    Object.assign(at(1, 2), { yields: yieldsBefore[2] });
+    Object.assign(at(0, 1), { yields: yieldsBefore[3] });
+    at(3, 1).terrain = unseen;
+    yieldsSet.splice(0);
+    highlightsSet.splice(0);
+    workedSet.splice(0);
+    battlesLit.length = 0;
+
+    expect(
+      'the squares a city works lit as the mouse rests on it, once a tooltip would open: those it works, as one band, the pointer’s band giving way, with what each of its squares seen would yield it, worked or not; a battle’s light on one in its place till it’s gone; one no longer worked, no longer lit, its yields still shown; nothing given again for frames with nothing changed; the band laid again on land changed under it; every square’s own yields with `y`, and the city’s again without; after a battle on its own square, a key ends it and the pointer’s band is back; none once the mouse has left',
+      [
+        beforeDwell,
+        dwelt,
+        yieldsDwelt,
+        aroundBattle,
+        released,
+        unchanged,
+        reshapedUnder,
+        replacedUnworked,
+        toggled,
+        keyed,
+        left,
+      ],
+      [
+        [1, [], null],
+        [[true], [null]],
+        [
+          ['0,1', 3],
+          ['1,1', 2],
+          ['1,2', 1],
+          ['2,1', 1],
+        ],
+        ['without 2,1', 'all'],
+        [
+          [true],
+          [
+            ['0,1', 3],
+            ['1,1', 2],
+            ['1,2', 1],
+            ['2,1', 1],
+          ],
+        ],
+        [0, 0],
+        [true],
+        [true],
+        [1, 0, 3],
+        [[null], [true], null],
+        [null],
       ]
     );
   }
