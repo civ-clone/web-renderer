@@ -677,7 +677,7 @@ blended across squares.
 - **Grid lines,** an option (off by default): lines along each square's outline, laid on the land, drawn from the
   layout.
 - **The square under the pointer** gets a soft highlight in its outline. The squares a city works get one too, while
-  the city's map is shown.
+  the mouse rests on the city, as its screen covers the map while it's open (#1444).
 - **As built, the square under the pointer** (first part, `highlight.ts`):
   - **What:** a band of warm light inside its outline, `HIGHLIGHT.width` (0.09) wide all round, its inner corners where
     the bands along each side meet, as bright as `HIGHLIGHT.edge` (0.55) at the outline and fading smoothly to none at
@@ -706,6 +706,26 @@ blended across squares.
   - **Cost:** a frame where the mouse moves onto another square; none as it moves within one. On a late Civ1 save,
     a move took 0.8 ms at the median and 1.6 ms at the 90th percentile, picking the square for the tooltip and the
     light. A frame where the camera's moved picks it once more; one where it hasn't, not at all.
+- **As built, the squares a city works** (`workedSquares.ts`, `Stage#setWorked`, `MapView3D#placeWorked`):
+  - **When:** while the mouse rests on a city's square, or its banner, from when its tooltip would open, 0.4 s on,
+    whether or not there's a tooltip, till the hover ends as a tooltip's does (the mouse moving off, leaving the map, a
+    press or a key, other players' moves, a menu opening). Not for a touch, nor from the keyboard, which can't rest
+    on a city (#1444).
+  - **Which:** the squares of the city's own (`City#tiles`) that say it works them (`Tile#workedBy`), its own square
+    among them, read from the tiles rather than the city's `tilesWorked`, as each square's patch says when that
+    changes, though the city's own isn't sent in an automated turn. Only the player's own cities: a rival's city has no
+    squares sent, so lights none. Worked out again whenever tiles come while it's lit, as which it works, the land
+    under them or the city itself may have changed, and laid again on the land as it is.
+  - **How:** a band on each, as the square under the pointer has, all as one mesh (`mergedBands`), in two tones as a
+    battle's square is (`litColours`): a dark navy (`0x06203d`) from its outline to a third of its width in, then a
+    pale ice blue (`0xc4ecff`) at two thirds, both a little more solid than the pointer's (`WORKED_LIGHT`, 1.3), so
+    the navy stands out from light land and the blue from dark land by how dark or light they are; apart from the
+    pointer's warm white, a battle's red and orange and the active unit's gold ring, by more than their colour, as
+    blue and orange are told apart by most who confuse reds and greens. Fainter where anything nearer hides it, as a
+    battle's is.
+  - **Which comes first:** a battle's light, where one's on a square it works, which drops out of the band till the
+    light's gone; then the squares it works, over the pointer's band, which gives way on any of them, the city's own
+    square among them.
 - **As built, grid lines** (`grid.ts`):
   - **What:** a thin dark line along every square's outline, on every grid: squares, the staggered grid's diamonds and
     hexes. An option, off as it comes ("Grid lines on the 3D map", under `?3d=1`; `lines=1` on the debug page), shown
