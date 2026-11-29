@@ -1877,20 +1877,20 @@ mapEvent:
     where it fought. How it went is shown at once.
   - **Lit with less motion** (`battleLights.ts`, `Stage#lightBattle`): a battle not fought only because less motion is
     asked for lights the square attacked once instead, with a band as the square under the pointer is (§4.6), but
-    orange, apart from the pointer's warm white and the active unit's ring, and half as bright again, so it stands out
-    from most land by how light it is, not only by its colour: faintest on desert, then plains and tundra, as the
-    pointer's is (#1457). It comes up over 0.15 s from the first frame drawn after the battle, stays 0.4 s and goes over
-    0.45 s, about a second in all, its brightness all that changes: nothing moves and it doesn't blink. It's the one
-    thing timed with less motion asked for, as everything else is at once, but for a blink the player chose for the
-    active unit. Another battle there while it's held or going keeps it lit for longer, from as bright as it is then, so
-    it never comes up again once it's going; one while it's coming up leaves it as it was. Not for a square the player
-    hasn't seen, nor for any battle not fought for another reason (no frames, moving at once, other players' moves not
-    shown, both squares off the screen, a defender the page doesn't have there), nor for one whose square attacked is
-    off the screen. The world's tiles replaced, as a square newly seen or an observer's change of view does, lays each
-    band again on the land as it is then, lit on as it was, but for one on a square no longer seen, which goes. One
-    whose first frame comes over two seconds after its battle, as with the page hidden, isn't lit at all, as a battle
-    that far behind is over at once. It never holds the game: how it went is shown at once, as before, and the next
-    unit's chosen as it would be.
+    orange, apart from the pointer's warm white and the active unit's ring, a light orange drawn half as solid again, so
+    it stands out from most land by how light it is, not only by its colour, though less than the pointer's does:
+    faintest on desert, then plains and tundra, as the pointer's is (#1457). It comes up over 0.15 s from the first
+    frame drawn after the battle, stays 0.4 s and goes over 0.45 s, about a second in all, its brightness all that
+    changes: nothing moves and it doesn't blink. It's the one thing timed with less motion asked for, as everything else
+    is at once, but for a blink the player chose for the active unit. Another battle there while it's held or going
+    keeps it lit for longer, from as bright as it is then, so it never comes up again once it's going; one while it's
+    coming up leaves it as it was. Not for a square the player hasn't seen, nor for any battle not fought for another
+    reason (no frames, moving at once, other players' moves not shown, both squares off the screen, a defender the page
+    doesn't have there), nor for one whose square attacked is off the screen. The world's tiles replaced, as a square
+    newly seen or an observer's change of view does, lays each band again on the land as it is then, lit on as it was,
+    but for one on a square no longer seen, which goes. One whose first frame comes over two seconds after its battle,
+    as with the page hidden, isn't lit at all, as a battle that far behind is over at once. It never holds the game: how
+    it went is shown at once, as before, and the next unit's chosen as it would be.
   - **Fading:** a marker fading has materials of its own, made from the kit's, so no other unit in its colours fades
     with it; under half solid, it casts no shadow.
 - **Arriving or leaving with no move** (2.4, second part: `packages/map-3d/fades.ts`, `MapView3D`), by the clock:

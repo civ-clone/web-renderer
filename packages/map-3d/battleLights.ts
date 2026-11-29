@@ -8,8 +8,8 @@
 /**
  * How long a battle's light takes to come up, in ms, how long it stays at its brightest, and how long it takes to go;
  *  and how bright it is at its brightest, a share of the band's own brightness, which is brightest at the square's
- *  outline (`HIGHLIGHT.edge`): half as bright again as the pointer's, so it stands out from the land by how light it
- *  is, not only by its colour, for a player who sees colours less well.
+ *  outline (`HIGHLIGHT.edge`): half as solid again as the pointer's, so its lighter orange stands out from most land
+ *  by how light it is, not only by its colour, for a player who sees colours less well (#1457).
  */
 export const BATTLE_LIGHT = {
   rise: 150,

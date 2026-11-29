@@ -4596,7 +4596,8 @@ expect(
     repatched([...from, []]);
     // Puffs drawn: none, unless it was fought.
     shown.push(puffsPlaced.size);
-    // The squares lit, whether the last word was no longer lit, how bright at the most, and whether frames stopped.
+    // The squares lit, whether the last word left it still lit (none: no longer lit), how bright at the most, and
+    //  whether frames stopped.
     shown.push([
       [...new Set(battlesLit.map(([key]) => key))],
       battlesLit.length === 0 ? null : battlesLit.at(-1)![1] !== null,
@@ -4812,14 +4813,10 @@ expect(
 
     const afterReplaced = battlesLit.slice(beforeReplaced),
       replacedLitOn = [
-        // Taken off the stage, then laid again, as bright as it was, then gone.
+        // Taken off the stage, then laid again at once as bright as it was, held, not come up afresh; then gone.
         afterReplaced.length > 0 && afterReplaced[0]![1] === null,
-        afterReplaced
-          .slice(1)
-          .some(
-            ([, mesh, strength]) =>
-              mesh !== null && strength === BATTLE_LIGHT.peak
-          ),
+        afterReplaced[1]?.[1] !== null &&
+          afterReplaced[1]?.[2] === BATTLE_LIGHT.peak,
         afterReplaced.length > 0 && afterReplaced.at(-1)![1] === null,
       ];
 

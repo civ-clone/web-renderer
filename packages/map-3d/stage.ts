@@ -255,9 +255,9 @@ export interface Stage {
   setHighlight(mesh: HighlightMesh | null): void;
   /**
    * A battle's square lit with motion reduced (`battleLights.ts`), by its key (`x,y`): its band (`highlight.ts`), as
-   *  bright as `strength` says, a share of its band's own brightness (more than 1, brighter than the pointer's), at
-   *  every copy of the world in sight; or, with no band, no longer lit. Its band's taken when it's first lit, and only
-   *  its brightness after.
+   *  bright as `strength` says, a share of its band's own brightness (from 0, and above 1 more solid than the
+   *  pointer's), at every copy of the world in sight; or, with no band, no longer lit. Its band's taken when it's first
+   *  lit, and only its brightness after.
    */
   lightBattle?(key: string, mesh: HighlightMesh | null, strength: number): void;
   /**
