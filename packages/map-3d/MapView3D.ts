@@ -3496,8 +3496,8 @@ export class MapView3D implements MapRenderer {
     //  as the pointer's is, lit on as they were from the next frame; those on a square no longer seen, no longer lit.
     const relaid = new Set(reshaped.map(([x, y]) => `${x},${y}`));
 
-    // The squares lit for the city the mouse rests on worked out again where any tiles have come, as which it works, the
-    //  land under them or the city itself may have changed.
+    // The squares lit for the city the mouse rests on worked out again where any tiles have come, as which it works,
+    //  the land under them or the city itself may have changed.
     if (
       this.#workedCity !== null &&
       (replaced || squares.length > 0 || reshaped.length > 0)

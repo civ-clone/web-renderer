@@ -5324,8 +5324,8 @@ expect(
       ({ yields }) => yields
     );
 
-    // 0,1, which it doesn't work, yields food on its own, but trade to Ur, as the city's own figure says; and 3,1, never
-    //  seen, has a figure too, as Civ2's rules give one for every square of a city's, which isn't to be shown.
+    // 0,1, which it doesn't work, yields food on its own, but trade to Ur, as the city's own figure says; and 3,1,
+    //  never seen, has a figure too, as Civ2's rules give one for every square of a city's, which isn't to be shown.
     const unseen = at(3, 1).terrain;
 
     Object.assign(ur, {
@@ -5477,6 +5477,22 @@ expect(
     runFrames();
     workedSet.splice(0);
 
+    // The world's tiles replaced with the land as it was, but 2,1 no longer worked, nothing told of it: the band without
+    //  2,1, as a world replaced is worked out again whatever's changed.
+    at(2, 1).workedBy = null;
+    hovered.world.setTiles([...hovered.world.tiles()], true);
+    hovered.flush();
+    runFrames();
+
+    const replacedUnworked = workedSet
+      .splice(0)
+      .map((mesh) => pointsOf(mesh) === bandOf([1, 1]));
+
+    at(2, 1).workedBy = ur;
+    told(2, 1);
+    runFrames();
+    workedSet.splice(0);
+
     // Every square's yields shown (`y`) and hidden again while it's lit: 0,1's own, then Ur's figure for it again.
     const iconsOn = (key: string) =>
       (yieldsAt() ?? []).find(([at]) => at === key)?.[1] ?? 0;
@@ -5562,6 +5578,7 @@ expect(
         released,
         unchanged,
         reshapedUnder,
+        replacedUnworked,
         toggled,
         keyed,
         left,
@@ -5586,6 +5603,7 @@ expect(
           ],
         ],
         [0, 0],
+        [true],
         [true],
         [1, 0, 3],
         [[null], [true], null],
