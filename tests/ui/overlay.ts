@@ -2298,6 +2298,9 @@ expect(
         steep = [
           (u: number, v: number) => 0.1 + 0.6 * u + 0.35 * v,
           (u: number, v: number) => 3 + 1.2 * u - 0.8 * v,
+          // Rising south: with no streets, the lengths beside the tower just south of east are laid round past east,
+          //  their angles a turn on, and stand over its own ground.
+          (_u: number, v: number) => 3 + 1.2 * v,
         ].flatMap((height) =>
           [[], roadsTo([1, 0], [-1, 0])].flatMap((around) =>
             squares.map((x) =>

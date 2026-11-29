@@ -2842,8 +2842,9 @@ const fortressCorners = (
  *  edges; open in front, where its units stand (`units`), as far as the room its buildings keep for them, and a gate
  *  wherever one of its `streets` leaves, each flanked by two square towers, as a fortress's are; and a round tower
  *  between each two ways its streets can go, as its grid has them round it (every world wraps both ways, so a square
- *  has all its grid's neighbours), but by a gate, where its towers stand. Gates too near each other for a length of wall between them, with a tower each side, are one. Each
- *  tower stands over the walls beside it, however the ground rises under them. Where the ring reaches past the shore,
+ *  has all its grid's neighbours), but by a gate, where its towers stand. Gates too near each other for a length of
+ *  wall between them, with a tower each side, are one. Each tower stands over the walls beside it, however the ground
+ *  rises under them. Where the ring reaches past the shore,
  *  no length stands with an end or its middle in the sea, nor a tower with its middle there, so its stone reaches no
  *  more than a tower's reach past it; and no tower stands by a river, which the walls cross, a gate for it under them.
  */
@@ -2998,9 +2999,10 @@ const cityWalls = (
     );
   });
 
-  // A round tower halfway between each two ways its streets can go, as its grid has them round it, clear of the
-  //  gates' towers, over the lengths it stands among. On the grids there are, the round towers stand at least 22.5° from
-  //  any way and the front's edges, further than a gate and the margin (`clear`) reach: it's kept as a guard.
+  // A round tower halfway between each two ways its streets can go, as its grid has them round it, but in an opening,
+  //  and clear of the gates' towers, over the lengths it stands among. On the grids there are, they stand at least
+  //  22.5° from any street's way and 16° from the front's edges, further than a gate and its margin (`clear`, 14.7°)
+  //  reach: the margin's kept as a guard.
   const clear = (tower + GATE_TOWER + GAP) / radius,
     ways = layer.place.around
       .map((offset) => {
