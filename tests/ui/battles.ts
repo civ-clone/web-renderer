@@ -25,6 +25,7 @@ import Battles, {
   quickerBattle,
 } from '@civ-clone/ui-map-3d/battles';
 import { RigFacts } from '@civ-clone/ui-map-3d/markers/clips';
+import { unitFire, unitTable } from '@civ-clone/ui-models-builtin/units';
 import {
   FIRE_PACE,
   HIT_PUFF,
@@ -738,8 +739,8 @@ expect(
   //  shells' own is over, the last burst; its loser falling as its clip says. With a fight of its own, its clip, not
   //  its guns; with a rigged copy but no fight, its guns. Won or lost, as long as its shells' bursts or the loser's
   //  fade, the longer: a cannon's fade; a battleship's last shell, though it's lost. A catapult's stone, wound a little
-  //  longer, and three archers' arrows, a bow drawn longer still, each paced so; and three riflemen's bullets, a shot
-  //  each, a ragged volley.
+  //  longer, and three archers' arrows, a bow drawn longer still, each paced so; and riflemen's bullets, a shot each,
+  //  as their look fires them, a volley a little ragged, every one leaving before the first lands.
   const cannon = firesShots({
       kind: 'shell',
       count: 1,
@@ -764,12 +765,10 @@ expect(
       from: 'figures',
       closes: false,
     })!,
-    riflemen = firesShots({
-      kind: 'bullet',
-      count: 3,
-      from: 'figures',
-      closes: false,
-    })!,
+    riflemen = firesShots(unitFire(unitTable.Rifleman!))!,
+    VOLLEY_LAID = FIRE_PACE.bullet.laid,
+    VOLLEY_STAGGER = FIRE_PACE.bullet.stagger,
+    volleyLands = VOLLEY_LAID * 1000 + SHOT_LOOKS.bullet.flight,
     // A fighter's burst of three, closing in as it fires.
     fighter = firesShots({
       kind: 'bullet',
@@ -791,7 +790,7 @@ expect(
     });
 
   expect(
-    'guns with no clip: fired from where it stands, the blow as the first shell lands, drawn till the last has burst; the loser falls as its clip says; a fight clip of its own wins; no guns, none; lost, or won, as long as its last shell’s burst or the loser’s fade, the longer; twice as quick, half as long; a catapult’s stone and archers’ arrows paced as they fly; riflemen standing to fire a shot each, a ragged volley; a fighter lunges as it would, its burst’s first landing as it reaches the edge, drawn till the last has',
+    'guns with no clip: fired from where it stands, the blow as the first shell lands, drawn till the last has burst; the loser falls as its clip says; a fight clip of its own wins; no guns, none; lost, or won, as long as its last shell’s burst or the loser’s fade, the longer; twice as quick, half as long; a catapult’s stone and archers’ arrows paced as they fly; riflemen standing to fire a shot each, a volley, every one leaving before the first lands; a fighter lunges as it would, its burst’s first landing as it reaches the edge, drawn till the last has',
     [
       rounded(clipPace(pace, null, null, cannon)),
       rounded(clipPace(pace, null, null, battleship)),
@@ -810,6 +809,7 @@ expect(
         riflemen.shots.map(({ at }) => round(at)),
         riflemen.figures,
         riflemen.stagger,
+        (VOLLEY_LAID + 2 * VOLLEY_STAGGER) * 1000 < volleyLands,
       ],
       rounded(clipPace(pace, null, null, fighter)),
       fighter.shots.map(({ at }) => round(at)),
@@ -855,17 +855,21 @@ expect(
         lunge: 0,
         clips: { rate: 1, fight: false, die: false, shots: true },
       },
-      // Standing, the blow as the first rifleman's bullet lands, a little under a fifth of a second in; drawn till the
-      //  third's puff is over, 0.16 s later.
+      // Standing, the blow as the first rifleman's bullet lands; drawn till the third's puff is over.
       {
-        reach: 180,
-        back: round(100 + 160 + shotOver('bullet') - 180),
+        reach: volleyLands,
+        back: round(
+          (VOLLEY_LAID + 2 * VOLLEY_STAGGER) * 1000 +
+            shotOver('bullet') -
+            volleyLands
+        ),
         fade: 600,
         lunge: 0,
         clips: { rate: 1, fight: false, die: false, shots: true },
       },
-      // A shot each, from three figures 0.08 s apart (`Fires#stagger`).
-      [[0.1], 3, 0.08],
+      // A shot each, a tenth of a second in, from three figures 0.03 s apart (`Fires#stagger`), the third leaving
+      //  before the first lands.
+      [[0.1], 3, 0.03, true],
       // Its first lands as it reaches the edge, a little under a fifth of a second in, the last leaving before then;
       //  the last lands and puffs as it pulls away, drawn till then.
       {

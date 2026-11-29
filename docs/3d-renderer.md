@@ -1793,10 +1793,14 @@ mapEvent:
       attacked.
     - **Bows:** archers loose an arrow each, from in front of each figure at the shoulder, a quarter of a second in
       and 0.06 s apart, a ragged volley landing a little apart.
-    - **Muskets and rifles:** soldiers on foot with muskets or rifles (Musketmen, Riflemen, Alpine Troops, Partisans,
-      Marines and Paratroopers) fire a bullet each from where archers loose theirs, a tenth of a second in and 0.08 s
-      apart, a ragged volley, with a flash and smoke at each muzzle, rather than charging. Those on horseback, the
-      Dragoons and Cavalry, still charge. With the realistic sets, each of those has a fight clip of its own.
+    - **Muskets and rifles** (seventh part): soldiers on foot with muskets or rifles (Musketmen, Riflemen, Alpine
+      Troops, Partisans, Marines and Paratroopers) fire a bullet each, in front of each figure as archers loose theirs
+      but from the tip of its gun, up by its head as it's held (`muskets`), a tenth of a second in and 0.03 s apart, a
+      volley a little ragged, every shot leaving before the first lands, with a flash and smoke at each muzzle, rather
+      than charging. With the realistic sets, each has a fight clip of its own, which it fires as instead. Those on
+      horseback still charge as the built-in set draws them, its riders not where a squad's shots leave from, so its
+      Dragoons charge where the realistic sets' fire from the saddle (#1453). A hosted set's still model fires so too
+      while its rigged copy loads, from where a built-in figure's gun would be (#1453).
     - **Aircraft** (sixth part): a fighter, a bomber or a helicopter closes in as it would (`UnitFire#closes`), and
       fires a burst of three bullets (`UnitFire#burst`) from its nose as it does, 0.035 s apart, the first leaving a
       tenth of a second in and landing as it reaches the edge, the blow then, the last leaving just before; it pulls
@@ -1896,9 +1900,9 @@ mapEvent:
   - A stack killed in a battle whose patch was held past the blow fades as the patch comes, the rest of it gone then.
   - Two other players' battle with their moves not shown is shown at once, but its loser fades out: a fade isn't a move.
 - **Still to come:**
-  - battles' rest (2.4): a submarine's torpedo, a bomber flying over its target and
-    bombing it, Civ2's rounds once they're sent (§8.1), a flash under reduced motion, and another player's unit
-    walking onto the square it emptied rather than being put there (#1255);
+  - battles' rest (2.4): a submarine's torpedo, a bomber flying over its target and bombing it, Civ2's rounds once
+    they're sent (§8.1), a flash under reduced motion, and another player's unit walking onto the square it emptied
+    rather than being put there (#1255);
   - units that go while drawn elsewhere, walking or fighting, out of sight say, fade with neither (#1255).
 
 ---

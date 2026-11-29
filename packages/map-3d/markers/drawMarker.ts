@@ -914,14 +914,15 @@ export const FIRES_FROM = 'firesFrom';
 
 /**
  * How far up what's drawn a shot leaves it, from its foot to its top: a barrel or a warship's guns (`front`), a
- *  helicopter's nose (`nose`), a catapult's arm at the top of its swing (`top`), and a bow drawn at the shoulder
- *  (`figures`).
+ *  helicopter's nose (`nose`), a catapult's arm at the top of its swing (`top`), a bow drawn at the shoulder
+ *  (`figures`), and the tip of a musket or rifle, held up by its figure's head (`muskets`).
  */
 export const FIRE_HEIGHTS: Readonly<Record<UnitFire['from'], number>> = {
   front: 0.4,
   nose: 0.4,
   top: 0.95,
   figures: 0.6,
+  muskets: 0.9,
 };
 
 /**
@@ -932,7 +933,7 @@ export const FIRE_HEIGHTS: Readonly<Record<UnitFire['from'], number>> = {
  * - from the `nose`, halfway from the box's middle to its front, as a helicopter's rotor reaches well past its nose;
  * - from the `top`, the middle of its top;
  * - from its `figures`, each in front of its own figure where the squad stands (`formation`), as far in front of it as
- *   the box reaches in front of the one furthest forward.
+ *   the box reaches in front of the one furthest forward; and from their `muskets` so, as high as their tips.
  */
 export const firePoints = (
   fire: UnitFire,
@@ -951,14 +952,14 @@ export const firePoints = (
     return [[across, up('nose'), (box.min.z + 3 * box.max.z) / 4]];
   }
 
-  if (fire.from === 'figures') {
+  if (fire.from === 'figures' || fire.from === 'muskets') {
     const places = formation(fire.count).map(([x, z]): [number, number] => [
         x * size,
         z * size,
       ]),
       reach = box.max.z - Math.max(...places.map(([, z]) => z));
 
-    return places.map(([x, z]) => [x, up('figures'), z + reach]);
+    return places.map(([x, z]) => [x, up(fire.from), z + reach]);
   }
 
   return Array.from({ length: fire.count }, (_, gun) => [

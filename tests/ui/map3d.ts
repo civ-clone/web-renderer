@@ -5146,7 +5146,8 @@ expect(
   //  square attacked as a shell flies, the blow then, its burst flashing. A battleship's three guns fire one after
   //  another, each asked where it fires from, landing apart. Lost, a cannon fades where it stands, its shell landing
   //  still. A catapult lobs a stone, and archers loose an arrow each, as musketmen fire a bullet each, with smoke at
-  //  each muzzle. Spearmen still close in. A fighter closes in as it fires a burst from its nose.
+  //  each muzzle, won or lost, but with a fight clip of their own fire as it has them. Spearmen still close in. A
+  //  fighter closes in as it fires a burst from its nose.
   const gunner = (id: string, type: string) =>
       ({ ...unitOf(id, 1), _: type } as Tile['units'][number]),
     gunFight = (
@@ -5265,6 +5266,8 @@ expect(
         fromMuzzle:
           muzzleOff.length > 0 &&
           muzzleOff.every((off) => JSON.stringify(off) === '[0,0.1,0]'),
+        // How many muzzles' smoke was drawn, each once.
+        muzzleSmokes: muzzleOff.length,
         over: [unitOn(1, 1), unitOn(2, 1), walkers.size, puffs.size],
       };
     };
@@ -5283,7 +5286,25 @@ expect(
       player: rival.player,
     } as Tile['units'][number]),
     missileWon = gunFight(gunner('Unit-M', 'CruiseMissile'), 'attacker'),
-    missileLost = gunFight(gunner('Unit-M', 'CruiseMissile'), 'defender');
+    missileLost = gunFight(gunner('Unit-M', 'CruiseMissile'), 'defender'),
+    musketmenLost = gunFight(gunner('Unit-U', 'Musketman'), 'defender');
+
+  // Musketmen with a fight clip of their own, as the realistic sets' have: its shots, from the joint it names, not their
+  //  volley.
+  rigFactsFor.set('Unit-V', {
+    figures: 3,
+    stagger: 0.13,
+    clips: {
+      fight: {
+        duration: 1.2,
+        shots: [{ at: 0.5, joint: 'muzzle', kind: 'bullet' }],
+      },
+    },
+  });
+
+  const musketmenClip = gunFight(gunner('Unit-V', 'Musketman'), 'attacker');
+
+  rigFactsFor.delete('Unit-V');
 
   // A cannon the page doesn't have when its battle comes, out of the dark, there only after its gun's due (#1403): its
   //  shell's fired once it's drawn, rather than lost.
@@ -5322,7 +5343,7 @@ expect(
   walkersPosed.clear();
 
   expect(
-    'with no clip, a cannon fires its gun from where it stands: one shell from where the stage says its gun fires from, a tenth of a second in, landing as a shell flies, bursting with a flash; a battleship’s three guns each asked where they fire from, landing apart; lost, it fades where it stands; a catapult lobs a stone, a fifth of a second in, landing as a stone flies; archers loose an arrow each, from each figure, a ragged volley, landing apart; musketmen fire a bullet each so, a flash and smoke at each muzzle; spearmen still lunge, firing nothing; a fighter lunges as it fires a burst of three from its nose as it is then, 0.035 s apart, no flash where they land, at a fighter in the air as high as it flies, what it downs falling there; a missile stays at the edge as it strikes, fading, with no puff of its own, but one that loses has its own; a cannon out of the dark fires once it’s drawn',
+    'with no clip, a cannon fires its gun from where it stands: one shell from where the stage says its gun fires from, a tenth of a second in, landing as a shell flies, bursting with a flash; a battleship’s three guns each asked where they fire from, landing apart; lost, it fades where it stands; a catapult lobs a stone, a fifth of a second in, landing as a stone flies; archers loose an arrow each, from each figure, a ragged volley, landing apart; musketmen fire a bullet each so, a flash and smoke at each muzzle, won or lost, but with a fight clip of their own fire as it has them; spearmen still lunge, firing nothing; a fighter lunges as it fires a burst of three from its nose as it is then, 0.035 s apart, no flash where they land, at a fighter in the air as high as it flies, what it downs falling there; a missile stays at the edge as it strikes, fading, with no puff of its own, but one that loses has its own; a cannon out of the dark fires once it’s drawn',
     [
       [
         cannonWon.alongs.every((at) => at === 0),
@@ -5379,14 +5400,36 @@ expect(
         musketmenWon.kinds,
         musketmenWon.landingsApart,
         musketmenWon.left! >= 100 && musketmenWon.left! < 116,
-        // A ragged volley, each 0.08 s after the one before, to a frame.
+        // A volley a little ragged, each 0.03 s after the one before, to a frame.
         musketmenWon.each
           .slice(1)
           .every(
-            (at, index) => Math.abs(at - musketmenWon.each[index]! - 80) <= 16
+            (at, index) => Math.abs(at - musketmenWon.each[index]! - 30) <= 16
           ),
         musketmenWon.fromMuzzle,
+        musketmenWon.muzzleSmokes,
         musketmenWon.over,
+      ],
+      [
+        musketmenLost.alongs.every((at) => at === 0),
+        musketmenLost.fadedTo.some((solid) => solid < 0.5),
+        musketmenLost.shots,
+        musketmenLost.muzzleSmokes,
+        musketmenLost.over,
+      ],
+      [
+        musketmenClip.alongs.every((at) => at === 0),
+        musketmenClip.muzzles,
+        musketmenClip.joints,
+        musketmenClip.kinds,
+        musketmenClip.left! >= 500 && musketmenClip.left! < 516,
+        // Each figure 0.13 s after the one before, as the clip's figures are, not the volley's 0.03 s, to a frame.
+        musketmenClip.each
+          .slice(1)
+          .every(
+            (at, index) => Math.abs(at - musketmenClip.each[index]! - 130) <= 16
+          ),
+        musketmenClip.over,
       ],
       [Math.max(...spearmenWon.alongs), spearmenWon.muzzles, spearmenWon.shots],
       [
@@ -5474,8 +5517,13 @@ expect(
         true,
         true,
         true,
+        3,
         [['Unit-U', 1], null, 0, 0],
       ],
+      // Lost, every musket fired before the blow, fading where they stand.
+      [true, true, 3, 3, [null, ['Unit-R', 1], 0, 0]],
+      // Their clip's: no muzzle asked of what's drawn, but its joint, of each figure.
+      [true, [], 3, ['bullet'], true, true, [['Unit-V', 1], null, 0, 0]],
       [0.45, [], 0],
       [
         0.45,

@@ -16,9 +16,9 @@
 //   the attacker plays `fight` from the start, the blow falling as its first shot lands, standing where it is to shoot,
 //   or, hand to hand, as its clip says its blow lands (`ClipFacts#strike`), lunging;
 //   the loser plays `die` from the blow, solid till it's fallen, then fades.
-// - An attacker with no clip to play that fires as it's drawn, as a cannon, a warship, a catapult or archers do (plan
-//   2.4), fires from where it stands, as one that shoots in its clip does, the blow falling as its first shot lands;
-//   an aircraft fires a burst as it closes in.
+// - An attacker with no clip to play that fires as it's drawn, as a cannon, a warship, a catapult, archers or soldiers
+//   with muskets or rifles do (plan 2.4), fires from where it stands, as one that shoots in its clip does, the blow
+//   falling as its first shot lands; an aircraft fires a burst as it closes in.
 //
 // Where a fighter is is on the ground (`u`, `v`), with a `lift`, as a walker's is.
 

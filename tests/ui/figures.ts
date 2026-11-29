@@ -1535,7 +1535,7 @@ expect(
 //  helicopter a burst of three bullets, closing in as it fires. None for those that close in with nothing to fire, as a
 //  trireme, soldiers with spears, mounted ones with muskets or rifles, or a missile do.
 expect(
-  'fire: a cannon, a gun or a tank a shell from its front, a warship one for each of its guns, a catapult a stone from its top, archers an arrow each and soldiers on foot with muskets or rifles a bullet each, from each figure; aircraft and helicopters a burst of three from the nose, closing in; none for the rest, the Dragoons and Cavalry among them',
+  'fire: a cannon, a gun or a tank a shell from its front, a warship one for each of its guns, a catapult a stone from its top, archers an arrow each from each figure, and soldiers on foot with muskets or rifles a bullet each from each one’s gun; aircraft and helicopters a burst of three from the nose, closing in; none for the rest, the Dragoons and Cavalry among them',
   Object.entries(unitTable)
     .map(([type, look]) => [type, unitFire(look)] as const)
     .filter(([, fire]) => fire !== null)
@@ -1549,7 +1549,7 @@ expect(
     ])
     .sort(),
   [
-    ['AlpineTrooper', 'bullet', 3, 1, 'figures', false],
+    ['AlpineTrooper', 'bullet', 3, 1, 'muskets', false],
     ['Archer', 'arrow', 3, 1, 'figures', false],
     ['Artillery', 'shell', 1, 1, 'front', false],
     ['Battleship', 'shell', 3, 1, 'front', false],
@@ -1563,12 +1563,12 @@ expect(
     ['Helicopter', 'bullet', 1, 3, 'nose', true],
     ['Howitzer', 'shell', 1, 1, 'front', false],
     ['Ironclad', 'shell', 1, 1, 'front', false],
-    ['Marine', 'bullet', 3, 1, 'figures', false],
+    ['Marine', 'bullet', 3, 1, 'muskets', false],
     ['MissileCruiser', 'shell', 1, 1, 'front', false],
-    ['Musketman', 'bullet', 3, 1, 'figures', false],
-    ['Paratrooper', 'bullet', 1, 1, 'figures', false],
-    ['Partisan', 'bullet', 3, 1, 'figures', false],
-    ['Rifleman', 'bullet', 3, 1, 'figures', false],
+    ['Musketman', 'bullet', 3, 1, 'muskets', false],
+    ['Paratrooper', 'bullet', 1, 1, 'muskets', false],
+    ['Partisan', 'bullet', 3, 1, 'muskets', false],
+    ['Rifleman', 'bullet', 3, 1, 'muskets', false],
     ['StealthBomber', 'bullet', 1, 3, 'front', true],
     ['StealthFighter', 'bullet', 1, 3, 'front', true],
     ['Tank', 'shell', 1, 1, 'front', false],
@@ -1676,6 +1676,7 @@ expect(
     battleship = alone('Battleship'),
     catapult = alone('Catapult'),
     archers = alone('Archer'),
+    musketmen = alone('Musketman'),
     fighter = alone('Fighter'),
     nose = muzzleOf(drawnAs('Fighter'), 0, [0, 0]),
     helicopter = alone('Helicopter'),
@@ -1709,6 +1710,9 @@ expect(
     [0, 1, 2].map((figure) =>
       rounded(muzzleOf(drawnAs('Archer'), figure, [0, 0]))
     ),
+    [0, 1, 2].map((figure) =>
+      rounded(muzzleOf(drawnAs('Musketman'), figure, [0, 0]))
+    ),
     rounded(muzzleOf(byHand, 1, [0, 0])),
     rounded(muzzleOf(byHand, 3, [5, 3])),
     muzzleOf(undefined, 0, [0, 0]),
@@ -1725,7 +1729,7 @@ expect(
   cannonEast.position.set(10, 0, -4);
 
   expect(
-    'each shot leaves the figures alone, as they face: a cannon its front, short of its stand’s rim, its copy and one fortified and twice as big as they are; a battleship along its hull; a catapult its top; archers in front of each; a fighter its nose, up in the air; a helicopter its cabin, short of its rotor; turned and placed by hand, round again; at a copy of the world; none with no figures or nothing kept',
+    'each shot leaves the figures alone, as they face: a cannon its front, short of its stand’s rim, its copy and one fortified and twice as big as they are; a battleship along its hull; a catapult its top; archers in front of each, and musketmen at each one’s gun’s tip; a fighter its nose, up in the air; a helicopter its cabin, short of its rotor; turned and placed by hand, round again; at a copy of the world; none with no figures or nothing kept',
     [...results, rounded(muzzleOf(cannonEast, 0, [10, -4]))],
     [
       // Turned a quarter, its front, +`v`, is +`u`, and its middle across, -`u`, is `v`.
@@ -1759,6 +1763,12 @@ expect(
         [0, up(archers, 0.6), archers.max.z - 0.08],
         [-0.06, up(archers, 0.6), archers.max.z],
         [0.06, up(archers, 0.6), archers.max.z],
+      ].map(rounded),
+      // Musketmen likewise, but as high as their guns' tips, up by their heads.
+      [
+        [0, up(musketmen, 0.9), musketmen.max.z - 0.08],
+        [-0.06, up(musketmen, 0.9), musketmen.max.z],
+        [0.06, up(musketmen, 0.9), musketmen.max.z],
       ].map(rounded),
       [5.2, 0.1, 2.9],
       [0.2, 0.1, -0.1],

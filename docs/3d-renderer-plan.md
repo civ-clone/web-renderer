@@ -514,9 +514,9 @@ three bullets from the nose as they dive in, the first landing as they reach the
 at it, in the air.
 
 **Seventh part, muskets and rifles: done** (spec §8.2, "Muskets and rifles"). Soldiers on foot with muskets or rifles
-fire a bullet each, a ragged volley with smoke at each muzzle, rather than charging, as archers loose their arrows.
-Those on horseback still charge. That's for units drawn without a fight clip of their own: the realistic sets' have
-theirs.
+fire a bullet each from their guns' tips, a volley a little ragged with smoke at each muzzle, rather than charging, as
+archers loose their arrows. Those on horseback still charge (#1453). That's for units drawn without a fight clip of
+their own: the realistic sets' have theirs.
 
 **Loose ends: done.** An aircraft downed falls in its puff where it flew. A missile, spent as it strikes, fades at the
 edge as it strikes rather than going home. A squad's shots land on their own sides and don't cross (#1405); a

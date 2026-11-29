@@ -72,7 +72,7 @@ export const shotOver = (kind: ShotKind): number =>
 /**
  * How each kind a unit fires with no clip of its own lets fly (`unitFire`), in seconds: how long after its battle
  *  starts the first leaves, as long as it takes to lay a gun, wind a catapult or draw a bow; how far apart the rest
- *  leave, a warship's turrets one after another, a squad's arrows or bullets a ragged volley; and how far apart each's
+ *  leave, a warship's turrets one after another, a squad's arrows or bullets a volley; and how far apart each's
  *  burst leaves (`UnitFire#burst`), an aircraft's.
  */
 export const FIRE_PACE: Readonly<
@@ -81,9 +81,9 @@ export const FIRE_PACE: Readonly<
   shell: { laid: 0.1, stagger: 0.15, gap: 0 },
   stone: { laid: 0.2, stagger: 0.15, gap: 0 },
   arrow: { laid: 0.25, stagger: 0.06, gap: 0 },
-  // A squad's muskets or rifles, a ragged volley; or an aircraft's burst, the first landing as it reaches the edge, the
-  //  blow then, all fired by then.
-  bullet: { laid: 0.1, stagger: 0.08, gap: 0.035 },
+  // A squad's muskets or rifles, a volley a little ragged, the last leaving before the first lands, the blow then; or
+  //  an aircraft's burst, the first landing as it reaches the edge, the blow then, all fired by then.
+  bullet: { laid: 0.1, stagger: 0.03, gap: 0.035 },
 };
 
 /**
