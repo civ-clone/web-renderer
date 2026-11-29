@@ -4981,6 +4981,32 @@ expect(
     patch([2, 1, [rival]]);
     runFrames();
 
+    // Its neighbour to the east, 3,1, reshaped by its own patch, to hills, mid-light: the edge they share rises, and
+    //  the band with it.
+    battlesLit.length = 0;
+    fought(walker, [1, 1], rival, [2, 1], 'defender');
+    runFrames(12);
+
+    const beforeNeighbour = battlesLit.length,
+      neighbour = tiles[7]!.terrain;
+
+    tiles[7]!.terrain = { ...neighbour, _: 'Hills' } as Tile['terrain'];
+    patch([3, 1, []]);
+    runFrames();
+
+    const afterNeighbour = battlesLit.slice(beforeNeighbour),
+      besideHills = pointsOf(
+        highlightOf(glider.land().layout, glider.land().surface(), 2, 1)
+      ),
+      neighbourLitOn =
+        afterNeighbour[0]?.[1] === null &&
+        pointsOf(afterNeighbour[1]?.[1]) === besideHills &&
+        besideHills !== pointsOf(battlesLit[beforeNeighbour - 1]?.[1]);
+
+    tiles[7]!.terrain = neighbour;
+    patch([3, 1, []]);
+    runFrames();
+
     // Lit, then lit again a second and a half later with no frame drawn between, and the page busy for another second.
     battlesLit.length = 0;
     fought(walker, [1, 1], rival, [2, 1], 'defender');
@@ -5061,30 +5087,44 @@ expect(
     const pointedAt = bandsSet();
 
     battlesLit.length = 0;
-    pointed.mapEvent({
-      kind: 'battle',
-      attacker: {
-        id: walker.id,
-        type: 'Phalanx',
-        player: 'Player-1',
-        tile: { x: 1, y: 1 },
-      },
-      defender: {
-        id: rival.id,
-        type: 'Phalanx',
-        player: 'Player-2',
-        tile: { x: 2, y: 1 },
-      },
-      winner: 'defender',
-    });
+    const foughtUnder = () =>
+      pointed.mapEvent({
+        kind: 'battle',
+        attacker: {
+          id: walker.id,
+          type: 'Phalanx',
+          player: 'Player-1',
+          tile: { x: 1, y: 1 },
+        },
+        defender: {
+          id: rival.id,
+          type: 'Phalanx',
+          player: 'Player-2',
+          tile: { x: 2, y: 1 },
+        },
+        winner: 'defender',
+      });
+
+    foughtUnder();
     runFrames(3);
 
     const whileLit = bandsSet(),
       litUnderPointer = battlesLit.some(([, band]) => band !== null);
 
+    // Its light gone, the pointer still: no band till it moves; nor between that light and the next's.
     runFrames();
 
     const afterLight = bandsSet();
+
+    foughtUnder();
+    runFrames();
+
+    const betweenLights = bandsSet();
+
+    restOn('pointermove');
+    runFrames();
+
+    const moved = bandsSet();
 
     restOn('pointerleave');
     pointed.dispose();
@@ -5094,22 +5134,24 @@ expect(
     repatched([1, 1, []], [2, 1, []]);
 
     expect(
-      'with less motion: battles 0.7 s apart each bring it up to its brightest again; its land reshaped by its own patch, its band laid again on it; lit again before its first frame, lit from the later battle; under the pointer, the pointer’s band taken away while it’s lit, then laid again',
+      'with less motion: battles 0.7 s apart each bring it up to its brightest again; its land reshaped by its own patch, or its neighbour’s, its band laid again on it; lit again before its first frame, lit from the later battle; under the pointer, the pointer’s band taken away while it’s lit, not back between it and the next battle’s, and back once the pointer moves',
       [
         brightestEach,
         reshapedLitOn,
+        neighbourLitOn,
         waitedLit,
         pointedAt,
         [whileLit, litUnderPointer],
-        afterLight,
+        [afterLight, betweenLights, moved],
       ],
       [
         [BATTLE_LIGHT.peak, BATTLE_LIGHT.peak, BATTLE_LIGHT.peak],
         [true, true, true],
+        true,
         ['2,1'],
         [true],
         [[null], true],
-        [true],
+        [[], [], [true]],
       ]
     );
   }

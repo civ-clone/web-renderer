@@ -11,8 +11,9 @@ import {
   lightAt,
   litAgain,
   litColours,
+  solidity,
 } from '@civ-clone/ui-map-3d/battleLights';
-import { HIGHLIGHT } from '@civ-clone/ui-map-3d/highlight';
+import { HIGHLIGHT, RINGS, ringShare } from '@civ-clone/ui-map-3d/highlight';
 
 const failures: string[] = [];
 let checks = 0;
@@ -35,8 +36,9 @@ const { rise, hold, fall, peak } = BATTLE_LIGHT,
   // How long `ms` is, sampled every 10 ms.
   sampledFor = (ms: number) => Math.ceil(ms / 10) * 10;
 
-// Lit at 1000: dark at its start, half way up half way through its rise, at its brightest from the end of its rise
-//  to the end of its hold, half way down half way through its fall, and gone at its end.
+// Lit at 1000: dark at its start, smoothly up, a little a quarter of the way through its rise and half way half way,
+//  at its brightest from the end of its rise to the end of its hold, smoothly down, half way half way through its fall
+//  and most of the way three quarters through, and gone at its end.
 {
   const light = battleLight(1000);
 
@@ -44,14 +46,27 @@ const { rise, hold, fall, peak } = BATTLE_LIGHT,
     'lit once: up over its rise, held, down over its fall, then gone',
     [
       1000,
+      1000 + rise / 4,
       1000 + rise / 2,
       1000 + rise,
       1000 + rise + hold - 1,
       1000 + rise + hold + fall / 2,
+      1000 + rise + hold + (fall * 3) / 4,
       1000 + rise + hold + fall - 1e-6,
       1000 + rise + hold + fall,
     ].map((now) => round(lightAt(light, now))),
-    [0, peak / 2, peak, peak, peak / 2, 0, null]
+    // Smoothly: `smooth(1 / 4)` is 5/32.
+    [
+      0,
+      round((peak * 5) / 32),
+      peak / 2,
+      peak,
+      peak,
+      peak / 2,
+      round((peak * 5) / 32),
+      0,
+      null,
+    ]
   );
 }
 
@@ -157,6 +172,8 @@ const sampled = (again: number[]) => {
       ],
       // Gone: to be lit afresh.
       litAgain(battleLight(1000), 1000 + rise + hold + fall + 10),
+      // A battle timed before the light began, as one fired in a frame before it's drawn: held no less long.
+      litAgain(battleLight(1000), 900)?.until,
     ],
     [
       sampledFor(rise + hold + fall),
@@ -173,57 +190,77 @@ const sampled = (again: number[]) => {
       sampledFor(3000 - 1000 + rise + hold + fall),
       [peak / 2, peak, peak, peak / 2],
       null,
+      1000 + rise + hold,
     ]
   );
 }
 
-// Its band's colours, in two tones: light within, from a third of its width in, dark at the outline, and smoothly
-//  between; each as solid as the band there times how bright it's lit; written into the band's own where it's lit
-//  already.
+// Its band's colours, in two tones: dark from the outline to its first ring of points in, light at its second, and
+//  smoothly between; as solid as its outline from there out, fading to none at its inner edge; times how bright it's
+//  lit; written into the band's own where it's lit already. Each sampled a quarter of the way between its rings, too,
+//  where smoothly isn't half way.
 {
   const { edge } = HIGHLIGHT,
     near = (value: number) => Math.round(value * 1e4) / 1e4,
-    // How bright the band is a third of its width in (`highlightOf`).
-    ring = edge * (1 - (1 / 9) * (3 - 2 / 3)),
-    brightness = new Float32Array([0, ring, (ring + edge) / 2, edge]),
+    // How bright the band is at its first ring of points in and its second (`highlightOf`), at a third and two thirds
+    //  of its width: 1 - smooth(1 / 3), and 1 - smooth(2 / 3).
+    [first, second] = [edge * (20 / 27), edge * (7 / 27)],
+    brightness = new Float32Array([
+      0,
+      second / 4,
+      second,
+      second + (first - second) / 4,
+      first,
+      edge,
+    ]),
     tones = [
       [0.1, 0, 0],
       [1, 0.5, 0.25],
     ] as const,
     made = litColours(brightness, tones, peak),
-    into = new Float32Array(16).fill(9),
-    written = litColours(brightness, tones, 0.5, into);
+    into = new Float32Array(24).fill(9),
+    written = litColours(brightness, tones, 0.5, into),
+    // A quarter of the way, smoothly: 5/32.
+    quarter = 5 / 32,
+    between = (dark: number) =>
+      tones[1].map((core, at) => core + (tones[0][at]! - core) * dark);
 
   expect(
-    'its band’s colours: light within, dark at the outline, smoothly between, as solid as the band there times how bright it’s lit; into its own where given',
+    'its band’s colours: dark from the outline to its first ring, light at its second, smoothly between; as solid as its outline out from its second ring, fading to none within; times how bright it’s lit; into its own where given',
     [
       [...made].map(near),
       written === into,
       [...into].filter((_, at) => at % 4 === 3).map(near),
-      [0, ring, edge, edge * 1.2].map((each) => near(darkness(each))),
+      [0, second, second + (first - second) / 4, first, edge, edge * 1.2].map(
+        (each) => near(darkness(each))
+      ),
+      [second / 4, second, edge].map(
+        (each) => Math.round(solidity(each) * 1e3) / 1e3
+      ),
+      [ringShare(1), ringShare(2), RINGS].map(near),
     ],
     [
       [
-        1,
-        0.5,
-        0.25,
+        ...between(0),
         0,
-        1,
-        0.5,
-        0.25,
-        near(ring * peak),
-        0.55,
-        0.25,
-        0.125,
-        near(((ring + edge) / 2) * peak),
-        0.1,
-        0,
-        0,
+        ...between(0),
+        near(edge * quarter * peak),
+        ...between(0),
         near(edge * peak),
-      ],
+        ...between(quarter).map(near),
+        near(edge * peak),
+        ...between(1),
+        near(edge * peak),
+        ...between(1),
+        near(edge * peak),
+      ].map(near),
       true,
-      [0, ring * 0.5, (ring + edge) / 4, edge * 0.5].map(near),
-      [0, 0, 1, 1],
+      [0, edge * quarter, edge, edge, edge, edge].map((each) =>
+        near(each * 0.5)
+      ),
+      [0, 0, near(quarter), 1, 1, 1],
+      [Math.round(quarter * 1e3) / 1e3, 1, 1],
+      [near(20 / 27), near(7 / 27), 2],
     ]
   );
 }

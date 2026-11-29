@@ -422,10 +422,13 @@ export class MapView3D implements MapRenderer {
   #hoverChanged = false;
   // Where the mouse rests over the map, on the canvas, or nowhere: it's left the map, or a press or a glide began. The
   //  square under it is lit (`highlight.ts`): which, by its key, or none; whether its band's shown, as it isn't where a
-  //  battle's lit (`#lights`); and whether the land under it has changed.
+  //  battle's lit (`#lights`); and whether the land under it has changed. Where a battle's light has gone with the
+  //  pointer still on its square, the pointer's band stays away till the pointer moves (`#highlitHeld`), so it doesn't
+  //  come on for a moment between one battle's light and the next's.
   #pointer: { x: number; y: number } | null = null;
   #highlit: string | null = null;
   #highlitShown = false;
+  #highlitHeld: string | null = null;
   #highlightStale = false;
   // Where the camera was when the square under the mouse was last picked, to pick it again only once it's moved.
   #highlightView = '';
@@ -2231,12 +2234,17 @@ export class MapView3D implements MapRenderer {
 
       if (strength === null) {
         this.#lights.delete(key);
+
+        if (key === this.#highlit) {
+          this.#highlitHeld = key;
+        }
       }
     });
 
     if (
       this.#highlit !== null &&
-      this.#lights.has(this.#highlit) === this.#highlitShown
+      (this.#lights.has(this.#highlit) ||
+        this.#highlitHeld === this.#highlit) === this.#highlitShown
     ) {
       this.#highlightStale = true;
     }
@@ -3028,6 +3036,7 @@ export class MapView3D implements MapRenderer {
     at: { x: number; y: number; clientX: number; clientY: number } | null
   ): void {
     this.#pointer = at === null ? null : { x: at.x, y: at.y };
+    this.#highlitHeld = null;
 
     // The square under it lit, at once: a frame drawn only where that's another square.
     if (this.#showHighlight()) {
@@ -3770,8 +3779,9 @@ export class MapView3D implements MapRenderer {
           ? null
           : `${tile.x},${tile.y}`,
       // Not where a battle's lit, which marks the square already: the two drawn alike, either might be drawn over the
-      //  other (#1458).
-      shown = lit !== null && !this.#lights.has(lit);
+      //  other (#1458); nor where one's light has gone, till the pointer moves.
+      shown =
+        lit !== null && !this.#lights.has(lit) && lit !== this.#highlitHeld;
 
     if (
       lit === this.#highlit &&

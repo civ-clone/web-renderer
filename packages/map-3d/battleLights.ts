@@ -7,7 +7,7 @@
 //  a second, below the three a second at which WCAG 2.3.1 counts flashing as a risk; battles that close together hold
 //  it steady. Pure: the view says when, and the stage draws it.
 
-import { HIGHLIGHT } from './highlight';
+import { HIGHLIGHT, ringShare } from './highlight';
 
 /**
  * How long a battle's light takes to come up, in ms, how long it stays at its brightest, and how long it takes to go;
@@ -92,23 +92,33 @@ export const litAgain = (
 /** A colour, as a band's points take it: red, green and blue, each from 0 to 1. */
 export type Tone = readonly [number, number, number];
 
-// How bright the band is a third of its width in, where its first ring of points in is (`highlight.ts`), as a share of
-//  how bright it is at the outline: its dark edge goes no further in.
-const EDGE_TO = 1 - smooth(1 / 3);
+// How bright the band is at its first ring of points in, and at its second, as shares of how bright it is at the
+//  outline (`ringShare`): it's all its dark tone from the outline to the first, and all its light tone at the second.
+const DARK_TO = ringShare(1),
+  LIGHT_AT = ringShare(2);
 
 /**
  * How dark a battle's band is at a point, from 0 to 1, by how bright the band is there (`brightness`, `HIGHLIGHT.edge`
- *  at the outline, as `highlightOf` makes it): all its dark edge's at the outline, none a third of its width in, and
- *  smoothly between.
+ *  at the outline, as `highlightOf` makes it): all its dark tone from the outline to its first ring of points in, a
+ *  third of its width, none from its second ring in, and smoothly between.
  */
 export const darkness = (brightness: number): number =>
-  smooth((brightness / HIGHLIGHT.edge - EDGE_TO) / (1 - EDGE_TO));
+  smooth((brightness / HIGHLIGHT.edge - LIGHT_AT) / (DARK_TO - LIGHT_AT));
 
 /**
- * The colours of a battle's band (`highlight.ts`), four to a point, in two tones: each point its `edge` and `core` mixed
- *  as dark as it is there (`darkness`), as solid as its band's `brightness` there, times `strength`. The dark edge
- *  stands out from light land by how light it is, and the light core from dark land, for a player who sees colours
- *  less well (#1457). Written into `into`, where it's given, as the band lit already is, and returned.
+ * How solid a battle's band is at a point, as a share of how solid it is at the outline, by how bright the band is
+ *  there, as `darkness` takes it: all of it out from its second ring of points in, two thirds of its width, so both
+ *  its tones are as solid as its outline, fading to none at its inner edge.
+ */
+export const solidity = (brightness: number): number =>
+  smooth(brightness / HIGHLIGHT.edge / LIGHT_AT);
+
+/**
+ * The colours of a battle's band (`highlight.ts`), four to a point, in two tones: each point its `edge` and `core`
+ *  mixed as dark as it is there (`darkness`), as solid as the band is at its outline (`HIGHLIGHT.edge`) where it's
+ *  solid (`solidity`), times `strength`. The dark tone stands out from light land by how dark it is, and the light one
+ *  from dark land by how light it is, each across a third of the band's width, for a player who sees colours less well
+ *  (#1457). Written into `into`, where it's given, as the band lit already is, and returned.
  */
 export const litColours = (
   brightness: ArrayLike<number>,
@@ -123,7 +133,7 @@ export const litColours = (
     into[at * 4] = core[0] + (edge[0] - core[0]) * dark;
     into[at * 4 + 1] = core[1] + (edge[1] - core[1]) * dark;
     into[at * 4 + 2] = core[2] + (edge[2] - core[2]) * dark;
-    into[at * 4 + 3] = bright * strength;
+    into[at * 4 + 3] = HIGHLIGHT.edge * solidity(bright) * strength;
   }
 
   return into;

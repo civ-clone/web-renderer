@@ -22,8 +22,11 @@ export type HighlightMesh = {
 
 type Point = readonly [u: number, v: number];
 
-// How many rings of points the band has between its outline and its inner edge, for its light to fade smoothly.
-const RINGS = 2;
+/**
+ * How many rings of points the band has between its outline and its inner edge, for its light to fade smoothly: two
+ *  at least, as a battle's band is drawn in two tones, one out from each (`litColours`).
+ */
+export const RINGS = 2;
 
 // How far `point` is from the segment from `a` to `b`.
 const offSegment = (
@@ -48,6 +51,13 @@ const smooth = (t: number): number => {
 
   return clamped * clamped * (3 - 2 * clamped);
 };
+
+/**
+ * How bright the band is at its `ring`th ring of points in from its outline, 0 the outline itself and `RINGS + 1` its
+ *  inner edge, as a share of how bright it is at the outline (`HIGHLIGHT.edge`), as `highlightOf` shades it.
+ */
+export const ringShare = (ring: number): number =>
+  1 - smooth(ring / (RINGS + 1));
 
 /**
  * The band inside the outline of the square at (`x`, `y`), as `layout` lays it, on `ground`: a strip `HIGHLIGHT.width`
