@@ -38,6 +38,11 @@ import overlayMesh, {
   BRIDGE_COLOURS,
   CITY_WALLS,
   PALACE_TOWER_WIDE,
+  AWNINGS,
+  CHIMNEY_TOP,
+  FACTORY_BRICK,
+  FACTORY_ROOF,
+  TEMPLE_STONE,
   FARMSTEAD_COLOURS,
   FORTRESS,
   FORTRESS_COLOURS,
@@ -91,7 +96,11 @@ import sprawl, {
   tierFor,
 } from '@civ-clone/ui-map-3d/overlay/sprawl';
 import { IN_FRONT_OF_CITY } from '@civ-clone/ui-map-3d/markers/drawMarker';
-import { PALACE } from '@civ-clone/ui-map-3d/overlay/landmarks';
+import {
+  LANDMARKS,
+  Landmark,
+  PALACE,
+} from '@civ-clone/ui-map-3d/overlay/landmarks';
 import {
   DISORDER,
   DISORDER_ROOM,
@@ -3966,7 +3975,7 @@ const landOf = (
       //  highest under it.
       onSite = (era?: Era) => {
         const overlay = overlayFor(capitalOf(era), [])!,
-          site = sprawl(at, overlay.city!, units).palace!,
+          site = sprawl(at, overlay.city!, units).sites!.Palace!,
           laid = soup(),
           found: [number, number, number][] = [];
 
@@ -4079,7 +4088,7 @@ const landOf = (
         }
 
         return {
-          site: layout.palace!,
+          site: layout.sites!.Palace!,
           points: palacePoints,
           houses,
           eaves,
@@ -4167,7 +4176,7 @@ const landOf = (
                 Math.exp(-((pu - dip[0]) ** 2 + (pv - dip[1]) ** 2) / 0.0002),
           }),
           overlay = overlayFor(capitalOf(), [])!,
-          site = sprawl(dipping, overlay.city!, units).palace!,
+          site = sprawl(dipping, overlay.city!, units).sites!.Palace!,
           laid = soup(),
           lows: number[] = [];
 
@@ -4314,14 +4323,14 @@ const landOf = (
       'a capital has its palace, from its buildings, drawn on its site in its era, on the ground, its tower over its hall; rioting or celebrating, as many fires and flags as any city',
       [
         overlayFor(capitalOf(), [])!.city!.landmarks,
-        overlayFor(capitalOf(undefined, ['Temple', 'Palace']), [])!.city!
+        overlayFor(capitalOf(undefined, ['Aqueduct', 'Palace']), [])!.city!
           .landmarks,
         JSON.stringify(
-          overlayFor(capitalOf(undefined, ['Temple']), [])!.city
+          overlayFor(capitalOf(undefined, ['Aqueduct', 'Bank']), [])!.city
         ) === plain,
         JSON.stringify(overlayFor(capitalOf(undefined, []), [])!.city) ===
           plain,
-        sprawl(at, overlayFor(eraCity(), [])!.city!, units).palace,
+        sprawl(at, overlayFor(eraCity(), [])!.city!, units).sites?.Palace,
         drawn,
         [undefined, ...eras].map(fires),
         [undefined, ...eras].map(flags),
@@ -4343,6 +4352,369 @@ const landOf = (
         [undefined, ...eras].map(() => [true, true, true, true]),
         { smoke: 0, pennants: 0 },
         [true, true],
+      ]
+    );
+  }
+
+  // A city's temple, marketplace and factory (`landmarks.ts`), in each era and with none: its plan has those of its
+  //  buildings the map draws, in their order, whatever theirs; each laid on its site, on the ground, and every point
+  //  of them on one; a temple's ridge running back from its front, its gable over its front's columns, its stone up to
+  //  its lintel's top a storey over its era's smallest building and a storey more, as tall as the sites its footing
+  //  says, or an ancient one's terraces three huts' storeys tall and more; a marketplace's six stalls, each under an
+  //  awning; and a factory's two chimneys at its back corners, four storeys over its two-storey shed's eaves, or two
+  //  over the tallest buildings a city its size has, size 30 over every house. Rioting and celebrating with all of
+  //  them, with a street out every way, no smoke or pennant in any, lower than its top, or in a chimney.
+  {
+    const cityWith = (
+        era: Era | undefined,
+        buildings: string[],
+        rioting = false,
+        celebrating = false,
+        size = 8,
+        id = 'City-Era'
+      ) => {
+        const tile = eraCity(era, rioting, celebrating, size) as unknown as {
+          city: object;
+        };
+
+        return {
+          ...tile,
+          city: {
+            ...tile.city,
+            id,
+            improvements: buildings.map((_) => ({ _ })),
+          },
+        } as unknown as Parameters<typeof overlayFor>[0];
+      },
+      // A colour's red, green and blue, for matching points laid in it.
+      rgb = (css: string) => {
+        const { r, g, b } = new Color(css);
+
+        return [r, g, b];
+      },
+      // Each point laid for `overlay`: where it is, how high, its colour; and its layout.
+      laidOf = (overlay: SquareOverlay) => {
+        const layout = sprawl(at, overlay.city!, units),
+          laid = soup(),
+          points: { at: [number, number]; y: number; colour: number[] }[] = [];
+
+        layOverlay(overlay, at, laid);
+
+        for (let point = 0; point < laid.positions.length; point += 3) {
+          points.push({
+            at: [laid.positions[point]!, laid.positions[point + 2]!],
+            y: laid.positions[point + 1]!,
+            colour: [
+              laid.colours[point]!,
+              laid.colours[point + 1]!,
+              laid.colours[point + 2]!,
+            ],
+          });
+        }
+
+        return { layout, laid, points };
+      },
+      isIn = (colour: number[], csses: readonly string[]) =>
+        csses.some((css) =>
+          rgb(css).every(
+            (part, index) => Math.abs(colour[index]! - part) < 1e-4
+          )
+        ),
+      // Along a site's front from its middle, and back to front, towards the middle.
+      axesOf = (site: Site, [pu, pv]: [number, number]) => [
+        (pu - site.at[0]) * Math.cos(site.facing) -
+          (pv - site.at[1]) * Math.sin(site.facing),
+        (pu - site.at[0]) * Math.sin(site.facing) +
+          (pv - site.at[1]) * Math.cos(site.facing),
+      ],
+      // The highest and lowest of the ground under a site, at its middle, its corners and its sides' middles.
+      groundOf = (site: Site) => {
+        const corners = siteFootprint(site),
+          grounds = [
+            site.at,
+            ...corners,
+            ...corners.map(([cu, cv], index): [number, number] => {
+              const [nu, nv] = corners[(index + 1) % 4]!;
+
+              return [(cu + nu) / 2, (cv + nv) / 2];
+            }),
+          ].map(([gu, gv]) => at.heightAt(gu, gv));
+
+        return { low: Math.min(...grounds), base: Math.max(...grounds) };
+      },
+      all = ['Temple', 'Marketplace', 'Factory'],
+      flamesAndFlags = [...FLAMES, POLE, ...PENNANTS],
+      drawn = [undefined, ...eras].map((era) => {
+        const look = era ? LOOKS[era] : UNDATED,
+          { layout, points } = laidOf(overlayFor(cityWith(era, all), [])!),
+          sites = layout.sites!,
+          // Its points not on a house's lot, the plaza or a street, but fires and flags.
+          landmarkPoints = points.filter(
+            ({ at: [pu, pv], colour }) =>
+              !isIn(colour, flamesAndFlags) &&
+              layout.lots.every(
+                (lot) => fromFootprint([pu, pv], footprintOf(lot)) > 1e-6
+              ) &&
+              Math.hypot(pu - at.centre[0], pv - at.centre[1]) > PLAZA + 1e-6 &&
+              layout.streets.every(([[au, av], [bu, bv]]) => {
+                const du = bu - au,
+                  dv = bv - av,
+                  t = Math.max(
+                    0,
+                    Math.min(
+                      1,
+                      ((pu - au) * du + (pv - av) * dv) / (du * du + dv * dv)
+                    )
+                  );
+
+                return (
+                  Math.hypot(pu - au - du * t, pv - av - dv * t) >
+                  STREET / 2 + 1e-6
+                );
+              })
+          ),
+          onSite = (landmark: Landmark) =>
+            landmarkPoints.filter(
+              ({ at: here }) => fromSite(here, sites[landmark]!) < 1e-6
+            ),
+          temple = onSite('Temple'),
+          market = onSite('Marketplace'),
+          factory = onSite('Factory'),
+          stands = (landmark: Landmark, on: typeof points) =>
+            on.length > 0 &&
+            Math.min(...on.map(({ y }) => y)) <=
+              groundOf(sites[landmark]!).low + 1e-6,
+          // A temple: its roof's highest points, along its middle back to front; its stone's top.
+          templeSite = sites.Temple!,
+          roofs = temple.filter(({ colour }) => isIn(colour, [look.roofs[0]!])),
+          ridge = Math.max(...roofs.map(({ y }) => y)),
+          ridgeAxes = roofs
+            .filter(({ y }) => y > ridge - 1e-6)
+            .map(({ at: here }) => axesOf(templeSite, here)),
+          stone = temple.filter(({ colour }) => isIn(colour, [TEMPLE_STONE])),
+          stoneAxes = stone.map(({ at: here }) => axesOf(templeSite, here)),
+          templeBase = groundOf(templeSite).base,
+          // A marketplace's awnings' peaks.
+          awnings = market.filter(({ colour }) => isIn(colour, AWNINGS)),
+          awningTop = Math.max(...awnings.map(({ y }) => y)),
+          peaks = new Set(
+            awnings
+              .filter(({ y }) => y > awningTop - 1e-6)
+              .map(({ at: [pu, pv] }) => `${pu.toFixed(5)},${pv.toFixed(5)}`)
+          ),
+          // A factory's chimneys' tops, along its front and back to front, and how high.
+          factorySite = sites.Factory!,
+          tops = factory.filter(({ colour }) => isIn(colour, [CHIMNEY_TOP])),
+          topAxes = tops.map(({ at: here }) => axesOf(factorySite, here)),
+          crown = Math.max(...tops.map(({ y }) => y)),
+          factoryBase = groundOf(factorySite).base;
+
+        return [
+          stands('Temple', temple),
+          stands('Marketplace', market),
+          stands('Factory', factory),
+          // Every point not on a house, the plaza or a street on one of its landmarks' sites.
+          landmarkPoints.every(({ at: here }) =>
+            Object.values(sites).some((site) => fromSite(here, site!) < 1e-6)
+          ),
+          look.roofing === 'conical'
+            ? Math.max(...temple.map(({ y }) => y)) >
+              templeBase + look.storey * 3
+            : // Its ridge running back from its front, over its middle, and its stone up to its lintel's top.
+              ridgeAxes.every(([across]) => Math.abs(across) < 1e-6) &&
+              Math.max(...ridgeAxes.map(([, ahead]) => Math.abs(ahead))) >
+                templeSite.depth / 3 &&
+              Math.abs(
+                Math.max(...stone.map(({ y }) => y)) -
+                  (templeBase + look.storey * (look.storeys(1) + 2))
+              ) < 1e-6 &&
+              Math.abs(
+                Math.max(...stoneAxes.map(([across]) => Math.abs(across))) -
+                  templeSite.width / 2
+              ) < 1e-6 &&
+              Math.abs(
+                Math.max(...stoneAxes.map(([, ahead]) => Math.abs(ahead))) -
+                  templeSite.depth / 2
+              ) < 1e-6,
+          peaks.size,
+          topAxes.every(([, ahead]) => ahead < 0) &&
+            topAxes.some(([across]) => across < -factorySite.width / 4) &&
+            topAxes.some(([across]) => across > factorySite.width / 4),
+          Math.abs(
+            crown -
+              (factoryBase +
+                look.storey * Math.max(2 + 4, look.storeys(tierFor(8) + 2) + 2))
+          ) < 1e-6,
+        ];
+      }),
+      // A size-30 city's factory: its chimneys over every house.
+      overHouses = [undefined, ...eras].map((era) => {
+        const { layout, points } = laidOf(
+            overlayFor(cityWith(era, ['Factory'], false, false, 30), [])!
+          ),
+          lots = layout.lots.map(footprintOf),
+          houses = Math.max(
+            ...points
+              .filter(
+                ({ at: here, colour }) =>
+                  !isIn(colour, flamesAndFlags) &&
+                  lots.some((corners) => fromFootprint(here, corners) < 1e-6)
+              )
+              .map(({ y }) => y)
+          ),
+          crown = Math.max(
+            ...points
+              .filter(({ colour }) => isIn(colour, [CHIMNEY_TOP]))
+              .map(({ y }) => y)
+          );
+
+        return crown > houses;
+      }),
+      // Rioting and celebrating with all of them, a street out every way, size 30, with no era and the modern one; and
+      //  one more rioting: smoke's and pennants' points in a temple or a marketplace lower than its top, in a factory's
+      //  shed lower than its ridges' top, or in one of its chimneys lower than its top.
+      crossing = (() => {
+        const everyWay = [
+            [0, -1],
+            [1, -1],
+            [1, 0],
+            [1, 1],
+            [0, 1],
+            [-1, 1],
+            [-1, 0],
+            [-1, -1],
+          ].map((offset) => neighbour(offset as [number, number], ['Road'])),
+          counted = { smoke: 0, pennants: 0 };
+
+        [
+          ...Array.from({ length: 12 }, (_, city) =>
+            [undefined, 'modern' as Era].flatMap((era) =>
+              [true, false].map(
+                (rioting) =>
+                  [city, era, rioting] as [number, Era | undefined, boolean]
+              )
+            )
+          ).flat(),
+          // One found, of 300 in three eras, whose smoke would cross one if it weren't told they're there.
+          [231, undefined, true] as [number, Era | undefined, boolean],
+        ].forEach(([city, era, rioting]) => {
+          const { layout, laid, points } = laidOf(
+              overlayFor(
+                cityWith(era, all, rioting, !rioting, 30, `City-${city}`),
+                everyWay
+              )!
+            ),
+            sites = layout.sites!,
+            topOf = (landmark: Landmark, colours?: readonly string[]) =>
+              Math.max(
+                ...points
+                  .filter(
+                    ({ at: here, colour }) =>
+                      fromSite(here, sites[landmark]!) < 1e-6 &&
+                      !isIn(colour, flamesAndFlags) &&
+                      (colours === undefined || isIn(colour, colours))
+                  )
+                  .map(({ y }) => y)
+              ),
+            tops = {
+              Temple: topOf('Temple'),
+              Marketplace: topOf('Marketplace'),
+              Factory: topOf('Factory', [FACTORY_ROOF]),
+            },
+            chimneyTops = points.filter(({ colour }) =>
+              isIn(colour, [CHIMNEY_TOP])
+            ),
+            crown = Math.max(...chimneyTops.map(({ y }) => y)),
+            // Each chimney: its top's points, gathered by how near they are, their middle and how far out they
+            //  reach from it.
+            chimneys = chimneyTops
+              .reduce<[number, number][][]>((groups, { at: here }) => {
+                const group = groups.find(
+                  ([[gu, gv]]) =>
+                    Math.hypot(here[0] - gu!, here[1] - gv!) < 0.03
+                );
+
+                if (group === undefined) {
+                  groups.push([here]);
+                } else {
+                  group.push(here);
+                }
+
+                return groups;
+              }, [])
+              .map((group) => {
+                const mu =
+                    group.reduce((sum, [gu]) => sum + gu, 0) / group.length,
+                  mv =
+                    group.reduce((sum, [, gv]) => sum + gv, 0) / group.length;
+
+                return {
+                  at: [mu, mv] as [number, number],
+                  reach: Math.max(
+                    ...group.map(([gu, gv]) => Math.hypot(gu - mu, gv - mv))
+                  ),
+                };
+              }),
+            inside = (pu: number, py: number, pv: number) =>
+              (Object.keys(tops) as (keyof typeof tops)[]).some(
+                (landmark) =>
+                  fromSite([pu, pv], sites[landmark]!) === 0 &&
+                  py < tops[landmark]
+              ) ||
+              (py < crown &&
+                chimneys.some(
+                  ({ at: [cu, cv], reach }) =>
+                    Math.hypot(pu - cu, pv - cv) < reach
+                ));
+
+          if (rioting) {
+            for (let at = 0; at < laid.smoke.positions.length; at += 3) {
+              counted.smoke += inside(
+                laid.smoke.positions[at]!,
+                laid.smoke.positions[at + 1]!,
+                laid.smoke.positions[at + 2]!
+              )
+                ? 1
+                : 0;
+            }
+          } else {
+            points.forEach(({ at: [pu, pv], y, colour }) => {
+              counted.pennants +=
+                isIn(colour, PENNANTS) && inside(pu, y, pv) ? 1 : 0;
+            });
+          }
+        });
+
+        return counted;
+      })();
+
+    expect(
+      'a city’s temple, marketplace and factory, from its buildings, each drawn on its site in its era, on the ground: a temple’s gable to its front, a marketplace’s six stalls, a factory’s chimneys at its back over the city; no smoke or pennant through them',
+      [
+        overlayFor(
+          cityWith(undefined, ['Factory', 'Bank', ...all.slice(0, 2)]),
+          []
+        )!.city!.landmarks,
+        LANDMARKS,
+        drawn,
+        overHouses,
+        crossing,
+      ],
+      [
+        ['Temple', 'Marketplace', 'Factory'],
+        ['Palace', 'Temple', 'Marketplace', 'Factory'],
+        [undefined, ...eras].map(() => [
+          true,
+          true,
+          true,
+          true,
+          true,
+          6,
+          true,
+          true,
+        ]),
+        [undefined, ...eras].map(() => true),
+        { smoke: 0, pennants: 0 },
       ]
     );
   }

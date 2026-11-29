@@ -15,7 +15,7 @@
 //   neighbours.
 
 import type { Era } from '@civ-clone/ui-protocol/types';
-import { Landmark, PALACE } from './landmarks';
+import { FOOTINGS, Footing, LANDMARKS, Landmark } from './landmarks';
 
 /** A square a city stands on, as the overlay knows it (`OverlayPlace`). */
 export type SprawlPlace = {
@@ -52,13 +52,13 @@ export type Site = {
 
 /**
  * A city laid out: its plaza, its streets (each from the plaza's edge to the edge of the square), its lots, and where
- *  its palace stands, if it has one and there's room (`landmarks.ts`).
+ *  each of its landmarks stands, those it has where there's room (`landmarks.ts`): missing with none.
  */
 export type CityLayout = {
   plaza: { at: readonly [number, number]; radius: number };
   streets: [readonly [number, number], readonly [number, number]][];
   lots: Lot[];
-  palace?: Site;
+  sites?: { [landmark in Landmark]?: Site };
 };
 
 /**
@@ -207,8 +207,8 @@ export const quayOf = (
       ];
 };
 
-// A share, 0 to 1, from a seed and a number: the same each time.
-const share = (seed: number, n: number): number => {
+/** A share, 0 to 1, from a seed and a number: the same each time. */
+export const share = (seed: number, n: number): number => {
   let h = Math.imul(seed ^ Math.imul(n + 1, 0x9e3779b1), 0x85ebca6b);
 
   h ^= h >>> 13;
@@ -334,35 +334,36 @@ export const fromFootprint = (at: Point, corners: Point[]): number => {
   );
 };
 
-// How far round from north a landmark's site is tried, each way in turn, a thirty-second of a turn at a time, as far
-//  as east and west; and how much further out it's tried each time round.
-const SITE_TURNS = [0, 1, 2, 3, 4, 5, 6, 7, 8].flatMap((step) =>
-    step === 0 ? [0] : [step, -step].map((each) => (each * Math.PI) / 16)
-  ),
+// How far round from its heading a landmark's site is tried, each way in turn, east first, a thirty-second of a turn
+//  at a time, as far as its footing says; and how much further out it's tried each time round.
+const SITE_TURN = Math.PI / 16,
   SITE_STEP = 0.02;
 
 /**
- * Where a landmark `width` across its front and `depth` deep stands in a city on the square at `place`: behind its
- *  plaza, facing its middle, as near it as there's room, and as near north as there's room; on its square, inside its
- *  walls, and clear of its plaza, its streets (`strips`) and the spot `inFront` where its units stand. None where
- *  there's no room.
+ * Where a landmark stands, as its `footing` (`landmarks.ts`) has it, in a city on the square at `place`: facing its
+ *  middle, as near it as there's room, and as near its heading as there's room; on its square, inside its walls, and
+ *  clear of its plaza, its streets (`strips`), the spot `inFront` where its units stand, and the landmarks found room
+ *  for before it (`taken`, their footprints). None where there's no room.
  */
 const siteFor = (
   place: SprawlPlace,
   strips: Point[][],
   inFront: Point,
-  width: number,
-  depth: number
+  taken: readonly Point[][],
+  { width, depth, heading, round }: Footing
 ): Site | undefined => {
-  const [u, v] = place.centre;
+  const [u, v] = place.centre,
+    turns = Array.from({ length: round + 1 }, (_, step) => step).flatMap(
+      (step) => (step === 0 ? [0] : [step, -step])
+    );
 
   for (
     let out = PLAZA + GAP + depth / 2;
     out + depth / 2 <= SPRAWL_REACH - GAP;
     out += SITE_STEP
   ) {
-    for (const turn of SITE_TURNS) {
-      const angle = -Math.PI / 2 + turn,
+    for (const turn of turns) {
+      const angle = -Math.PI / 2 + heading + turn * SITE_TURN,
         at: [number, number] = [
           u + Math.cos(angle) * out,
           v + Math.sin(angle) * out,
@@ -383,7 +384,8 @@ const siteFor = (
         ) &&
         fromSite([u, v], site) >= PLAZA + GAP - 1e-9 &&
         fromSite(inFront, site) >= UNIT_ROOM + GAP &&
-        strips.every((strip) => apart(corners, strip, GAP))
+        strips.every((strip) => apart(corners, strip, GAP)) &&
+        taken.every((other) => apart(corners, other, GAP))
       ) {
         return site;
       }
@@ -417,14 +419,19 @@ export const sprawl = (
       }
     ),
     strips = streets.map(stripOf),
-    // Where its palace stands, if it has one (`landmarks.ts`): behind its plaza, facing it, as near the middle as
-    //  there's room, and as near north as there's room, away from its units, so it's seen past them from the south;
-    //  round either way and further out, where its streets are in the way. On its square, inside its walls, and clear
-    //  of the plaza, its streets and its units. None where there's no room anywhere.
-    palace = landmarks.includes('Palace')
-      ? siteFor(place, strips, inFront, PALACE.width, PALACE.depth)
-      : undefined,
-    palaceCorners = palace === undefined ? null : siteFootprint(palace),
+    // Where its landmarks stand (`landmarks.ts`), each facing its middle, as near it as there's room and as near the
+    //  way its footing has it (a palace behind its plaza, to the north, away from its units, so it's seen past them
+    //  from the south), round either way and further out where its streets or those before it are in the way. Each
+    //  is found room for clear of those before it, whether the city has them or not, so its place never moves as
+    //  others are built or sold. On its square, inside its walls, and clear of the plaza, its streets and its units.
+    //  None for one where there's no room anywhere.
+    sites = landmarks.length === 0 ? {} : sitesFor(place, strips, inFront),
+    present = landmarks.flatMap((landmark): [Landmark, Site][] => {
+      const site = sites[landmark];
+
+      return site === undefined ? [] : [[landmark, site]];
+    }),
+    landmarkCorners = present.map(([, site]) => siteFootprint(site)),
     // Which way a lot at `at` faces: square to the street it's beside, towards it, if it's beside one, or else to the
     //  plaza.
     facingAt = (at: Point, width: number): number => {
@@ -506,18 +513,47 @@ export const sprawl = (
     }
   });
 
-  // Those in its palace's way gone, and no others in their place: so the same city's houses but those are all where
-  //  they'd be if it weren't the capital, whatever its size, a size taking its houses from the front of those left, the
-  //  next lots out making it up.
+  // Those in its landmarks' way gone, and no others in their place: so the same city's houses but those are all
+  //  where they'd be if it had none of them, whatever its size, a size taking its houses from the front of those left,
+  //  the next lots out making it up.
   return {
     plaza: { at: [u, v], radius: PLAZA },
     streets,
-    lots: (palaceCorners === null
-      ? lots
-      : lots.filter((_, index) => apart(footprints[index]!, palaceCorners, GAP))
-    ).slice(0, built),
-    ...(palace === undefined ? {} : { palace }),
+    lots: lots
+      .filter((_, index) =>
+        landmarkCorners.every((corners) =>
+          apart(footprints[index]!, corners, GAP)
+        )
+      )
+      .slice(0, built),
+    ...(present.length === 0 ? {} : { sites: Object.fromEntries(present) }),
   };
+};
+
+/**
+ * Where each landmark the map draws (`LANDMARKS`) stands in a city on the square at `place`, with its streets'
+ *  `strips` and its units at `inFront`, if there's room for it: in their order, each clear of those before it.
+ */
+const sitesFor = (
+  place: SprawlPlace,
+  strips: Point[][],
+  inFront: Point
+): { [landmark in Landmark]?: Site } => {
+  const taken: Point[][] = [];
+
+  return Object.fromEntries(
+    LANDMARKS.flatMap((landmark): [Landmark, Site][] => {
+      const site = siteFor(place, strips, inFront, taken, FOOTINGS[landmark]);
+
+      if (site === undefined) {
+        return [];
+      }
+
+      taken.push(siteFootprint(site));
+
+      return [[landmark, site]];
+    })
+  );
 };
 
 /** From what size a city's houses spill onto its neighbours' squares. */

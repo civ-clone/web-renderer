@@ -664,8 +664,14 @@ seen past its units through its walls' open front: a hall in its era's colours w
 pitched, or an ancient chief's great round hall. It's the first landmark: a city's plan carries those of its buildings
 the kit draws, by type name, so landmarks for your other buildings can follow the same way.
 
-Still to do: modernising a few lots a turn (it needs the turn an age began), landmarks for your other buildings, docks,
-and civilizations' styles.
+**Fourth part, a temple, a marketplace and a factory: done** (spec §7.3, "As built"). Your cities' temples, marketplaces
+and factories stand among their houses, each about two lots across, facing the middle: a temple of pale stone, its
+columns under a gable, or an ancient one's terraces; a marketplace's stalls under bright awnings; and a factory's brick
+shed with chimneys over the city, behind its middle. Each has its own place, kept whichever others a city has, so none
+moves as another's built or sold.
+
+Still to do: modernising a few lots a turn (it needs the turn an age began), landmarks for your other buildings (a
+Library and the rest, which have no outline of their own at this size yet), docks, and civilizations' styles.
 
 ### 4.3 Banners and states
 

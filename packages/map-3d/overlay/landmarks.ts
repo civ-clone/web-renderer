@@ -1,10 +1,19 @@
 // A city's landmarks on the 3D map (docs/3d-renderer.md §7.3, plan 4.0 and 4.2): those of its buildings the map draws
 //  among its houses, by their type names, as the rules name them, each where its sprawl finds room for it
-//  (`sprawl.ts`), built by code in its owner's era (`overlayMesh.ts`). So far a capital's palace. A rival's buildings
-//  aren't sent, so only your own cities have landmarks.
+//  (`sprawl.ts`), built by code in its owner's era (`overlayMesh.ts`): a capital's palace, a temple, a marketplace
+//  and a factory. A rival's buildings aren't sent, so only your own cities have landmarks.
 
-/** The buildings the map draws as landmarks, by type name, in the order they're found room for. */
-export const LANDMARKS = ['Palace'] as const;
+/**
+ * The buildings the map draws as landmarks, by type name, in the order they're found room for: each clear of those
+ *  before it, whether the city has them or not, so a building's place never moves as others are built or sold. One
+ *  added goes at the end, so those before it keep theirs.
+ */
+export const LANDMARKS = [
+  'Palace',
+  'Temple',
+  'Marketplace',
+  'Factory',
+] as const;
 
 /** A building the map draws as a landmark. */
 export type Landmark = (typeof LANDMARKS)[number];
@@ -14,10 +23,40 @@ export const landmarksOf = (names: readonly string[]): Landmark[] =>
   LANDMARKS.filter((name) => names.includes(name));
 
 /**
- * How wide a palace is across its front, and how deep: about three lots by two. With a street out every way, there's
- *  room for it on the square and diamond grids only on the last ring out its sprawl tries inside the walls, so a
- *  larger one would leave some capitals with none: the sprawl suite's check says where.
+ * How a landmark's place is found (`sprawl.ts`): how wide it is across its front, and how deep; the way round from
+ *  north it's tried first (east of north, a whole turn being 2π); and how far round from there it's tried each way,
+ *  in thirty-seconds of a turn: a quarter turn and more each way keeps a tall one behind its city's middle, beyond its
+ *  units, as they're seen from the south.
  */
-export const PALACE = { width: 0.16, depth: 0.1 } as const;
+export type Footing = {
+  width: number;
+  depth: number;
+  heading: number;
+  round: number;
+};
+
+/**
+ * Each landmark's footing.
+ *  - A palace is about three lots by two, behind the plaza, as near north as there's room. With a street out every
+ *    way, there's room for it on the square and diamond grids only on the last ring out its sprawl tries inside the
+ *    walls, so a larger one would leave some capitals with none.
+ *  - The others are about two lots across, so they stand out among the houses: a temple tried first to the north-west,
+ *    a marketplace to the east, each as far round as there's room, and a factory, whose chimneys rise over the city,
+ *    behind its middle, as a palace is. Larger, a temple, a marketplace and a factory would leave some cities on the
+ *    hex grid, with four streets or more, with no room for one.
+ *  The sprawl suite's check says where each finds room.
+ */
+export const FOOTINGS: { readonly [landmark in Landmark]: Footing } = {
+  Palace: { width: 0.16, depth: 0.1, heading: 0, round: 8 },
+  Temple: { width: 0.1, depth: 0.08, heading: -Math.PI / 4, round: 16 },
+  Marketplace: { width: 0.1, depth: 0.1, heading: Math.PI / 2, round: 16 },
+  Factory: { width: 0.11, depth: 0.08, heading: 0, round: 8 },
+};
+
+/** How wide a palace is across its front, and how deep. */
+export const PALACE = {
+  width: FOOTINGS.Palace.width,
+  depth: FOOTINGS.Palace.depth,
+} as const;
 
 export default landmarksOf;
