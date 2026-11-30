@@ -78,7 +78,7 @@ import { RIVER_LIFT, cutAlong } from '../terrain/ribbons';
 
 /**
  * The models a set draws a special with: each model's id among every set's, which a herd's beasts take in turn, and
- *  how far the first reaches from its origin in its own units, across (to either side) and along (ahead or behind).
+ *  how far the biggest of them reaches from its origin in its own units, across (to either side) and along (ahead or behind).
  */
 export type SpecialModels = {
   ids: readonly string[];

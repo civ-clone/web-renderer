@@ -485,8 +485,8 @@ class Land {
    *  terrain of its own is drawn with its own model before the kind's. Each keeps the room its model takes, by how far
    *  the model reaches round its origin for each of its height (`reaches`, by the model's id), where that's known. And
    *  the specials they draw, likewise, with which models (`specials`, by the special as a set names it, as `Horse` or
-   *  `Tundra:Game`): a feature on a terrain of its own with its own models before the feature's. Those they drew before,
-   *  where none's given.
+   *  `Tundra:Game`): a feature on a terrain of its own with its own models before the feature's. Those they drew
+   *  before, where none's given.
    */
   growWith(
     models: ReadonlyMap<string, string>,

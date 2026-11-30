@@ -416,11 +416,26 @@ const manifestOf = (special: unknown): unknown => ({
           faults.push(`${way}: ${copies.length} tuna`);
         }
 
+        // Round the shoal's middle (the ring's), each facing along it: across the way out to it.
+        const middle = [0, 2].map(
+          (axis) =>
+            copies.reduce((sum, copy) => sum + copy[axis]!, 0) / copies.length
+        );
+
         copies.forEach((copy) => {
-          const long = 2 * tuna.along * copy[3]!;
+          const long = 2 * tuna.along * copy[3]!,
+            out = [copy[0]! - middle[0]!, copy[2]! - middle[1]!],
+            outward =
+              Math.abs(
+                Math.sin(copy[4]!) * out[0]! + Math.cos(copy[4]!) * out[1]!
+              ) / Math.hypot(out[0]!, out[1]!);
 
           if (copy[1] !== 0 || !(long <= 0.065 + 1e-9 && long > 0.04)) {
             faults.push(`${way}: a tuna ${long} long at ${copy[1]}`);
+          }
+
+          if (!(outward < 1e-6)) {
+            faults.push(`${way}: a tuna facing ${outward} out of the ring`);
           }
         });
       }

@@ -873,6 +873,11 @@ export class MapView3D implements MapRenderer {
         ids = herd.filter((id) => arrived.has(id)),
         sizes = [...arrived.values()];
 
+      // None of its herd's models known by the ids its herd names: the built-in set's beasts, rather than none.
+      if (ids.length === 0) {
+        return;
+      }
+
       specials.set(special, {
         ids,
         across: Math.max(...sizes.map(({ across }) => across)),
