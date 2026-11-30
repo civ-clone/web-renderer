@@ -306,6 +306,11 @@ const staged: string[] = [],
   //  says some do, as a stage whose models have idle clips would.
   idleAsked: [string[], number][] = [],
   idleSays = { idling: false },
+  // The beasts drawn on specials that can idle, as the stage says, and each time it was asked which idle: the beasts,
+  //  in order, and how far in, by the clock; and whether it says some do.
+  beastsStanding = new Map<string, [number, number]>(),
+  beastsAsked: [string[], number][] = [],
+  beastsSay = { idling: false },
   // Each time the stage was asked to clear the cloud over squares seen: when, in seconds, and over how long; and for
   //  how many more frames it says some is still clearing.
   cloudCleared: [number, number][] = [],
@@ -394,6 +399,12 @@ const staged: string[] = [],
       idleAsked.push([[...keys].sort(), seconds]);
 
       return idleSays.idling && keys.size > 0;
+    },
+    idleBeasts: () => new Map(beastsStanding),
+    idleSpecials: (keys, seconds) => {
+      beastsAsked.push([[...keys].sort(), seconds]);
+
+      return beastsSay.idling && keys.size > 0;
     },
     jointAt: (id, figure, joint) => {
       const placed = walkersPlaced.get(id)?.at(-1);
@@ -8778,6 +8789,75 @@ expect(
       [[], true],
     ]
   );
+
+  // The beasts on specials idle as units do (`idlePoints`): those near the camera's focus asked to, by the clock, and
+  //  frames going on for them while the stage says some do, with no unit idling; none with units' moves not shown.
+  {
+    const [u, v] = middleOf(tiles[1 * 4 + 1] as Tile);
+
+    beastsStanding.set('near', [u + 0.1, v]);
+    beastsStanding.set('far', [u + 40, v + 40]);
+    idleSays.idling = false;
+    beastsSay.idling = true;
+    glider.setOrbit({ ...glider.orbit(), focus: [u, v], distance: 5 });
+    runFrames(3);
+    beastsAsked.length = 0;
+    glider.portal.render();
+    runFrames(1);
+
+    const beastsStarted = now,
+      firstBeasts = beastsAsked
+        .splice(0)
+        .map(([keys, seconds]) => [keys, seconds === beastsStarted / 1000]),
+      goingOn = runFrames(10) >= 10;
+
+    // Drawn back to 13, those idling go on; once none do, none go on further.
+    zoomTo(13)();
+    beastsAsked.length = 0;
+    runFrames(2);
+
+    const goOnAt13 = beastsAsked.splice(0).at(-1)?.[0];
+
+    beastsSay.idling = false;
+
+    const beastsStopped = runFrames() <= 2;
+
+    glider.portal.render();
+    runFrames();
+
+    const noneAt13 = beastsAsked.splice(0).at(-1)?.[0];
+
+    zoomTo(5)();
+    runFrames();
+
+    beastsSay.idling = true;
+    movesOff();
+    beastsAsked.length = 0;
+    glider.portal.render();
+
+    const movesOffStopped = runFrames(10) <= 2,
+      movesOffAsked = beastsAsked.splice(0).at(-1)?.[0];
+
+    movesOn();
+    beastsSay.idling = false;
+    beastsStanding.clear();
+    runFrames();
+    beastsAsked.length = 0;
+
+    expect(
+      'beasts on specials near the camera idle: the stage’s asked to, by the clock, the far one not; frames go on while some idle, and stop once none do; drawn back, those idling go on, and once none do none go on further; none with units’ moves not shown',
+      [
+        firstBeasts,
+        goingOn,
+        goOnAt13,
+        beastsStopped,
+        noneAt13,
+        movesOffStopped,
+        movesOffAsked,
+      ],
+      [[[['near'], true]], true, ['near'], true, [], true, []]
+    );
+  }
 
   // Asked, but none idling (their models have no idle clip, say), none go on further: drawn back to 13, none are asked.
   // A unit leaving its square isn't asked again. Taken down with a frame for them to come, the frame's given up.

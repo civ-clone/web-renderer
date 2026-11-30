@@ -70,6 +70,90 @@ export const idleSquares = (
   return idling;
 };
 
+/**
+ * How many of the beasts drawn on specials by sets' models idle at once, at most, the nearest the camera's focus: each
+ *  is a skeleton of its own, and a herd's several, where a stack's figures are one unit's.
+ */
+export const SPECIAL_IDLERS = 24;
+
+/**
+ * Of the beasts drawn on specials (`points`, each where it stands, by a key of its own), those that idle with the
+ *  camera at `orbit`, as a unit's stack would on their squares (`idleSquares`, each square where `tileAt` says): the
+ *  nearest its focus first, `SPECIAL_IDLERS` at most, those in `was` before the rest, so one idling isn't put back for
+ *  one just come as near.
+ */
+export const idlePoints = (
+  points: Iterable<readonly [string, readonly [number, number]]>,
+  orbit: Pick<Orbit, 'distance' | 'focus'>,
+  tileAt: (u: number, v: number) => readonly [number, number],
+  period: { u: number; v: number | null },
+  was: ReadonlySet<string>,
+  seen: (x: number, y: number, margin: number) => boolean
+): Set<string> => {
+  const near: [string, number, boolean][] = [],
+    { distance, focus } = orbit;
+
+  if (distance > (was.size > 0 ? IDLE_DISTANCE_OUT : IDLE_DISTANCE)) {
+    return new Set();
+  }
+
+  const apart = (value: number, from: number, span: number | null): number =>
+    span === null
+      ? value - from
+      : value - from - span * Math.round((value - from) / span);
+
+  for (const [key, [u, v]] of points) {
+    const on = was.has(key),
+      far = Math.hypot(
+        apart(u, focus[0], period.u),
+        apart(v, focus[1], period.v)
+      );
+
+    // Its square asked after only within reach: there may be every beast on the map.
+    if (far > distance * (on ? IDLE_REACH_OUT : IDLE_REACH)) {
+      continue;
+    }
+
+    const [x, y] = tileAt(u, v);
+
+    if (seen(x, y, on ? IDLE_MARGIN_OUT : IDLE_MARGIN)) {
+      near.push([key, far, on]);
+    }
+  }
+
+  return new Set(
+    near
+      .sort(([, a, wasA], [, b, wasB]) => Number(wasB) - Number(wasA) || a - b)
+      .slice(0, SPECIAL_IDLERS)
+      .map(([key]) => key)
+  );
+};
+
+/**
+ * The beasts a chunk laid at `u`, `v` draws on its specials with a model's `matrices` (`plantMatrices`, 16 numbers
+ *  each, in the order they're drawn), each by a key of its own that's the same however often the chunk's laid again
+ *  while it stands there, whatever order they're drawn in: the model's id and where it stands on the land. Each with
+ *  where it stands and which of the matrices it's drawn with.
+ */
+export const beastsLaid = (
+  id: string,
+  matrices: Float32Array,
+  [u, v]: readonly [number, number]
+): Map<string, { at: [number, number]; index: number }> => {
+  const beasts = new Map<string, { at: [number, number]; index: number }>();
+
+  for (let index = 0; index < matrices.length / 16; index++) {
+    const at: [number, number] = [
+      u + matrices[index * 16 + 12]!,
+      v + matrices[index * 16 + 14]!,
+    ];
+
+    beasts.set(`${id} ${at[0].toFixed(3)},${at[1].toFixed(3)}`, { at, index });
+  }
+
+  return beasts;
+};
+
 /** How many stacks start idling at once, at most: each is drawn afresh, with skeletons of its own. */
 export const IDLE_SWAPS = 4;
 

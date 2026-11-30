@@ -103,7 +103,12 @@ import { BattleLight, battleLight, lightAt, litAgain } from './battleLights';
 import Minimap3D from './minimap/Minimap3D';
 import { LaidYields, innerOf, laidYields, yieldMesh } from './yields';
 import { BannerSite, bannerPlaces } from './banners';
-import idleSquares, { IDLE_FRAME } from './idling';
+import idleSquares, {
+  IDLE_DISTANCE,
+  IDLE_DISTANCE_OUT,
+  IDLE_FRAME,
+  idlePoints,
+} from './idling';
 import { squareCity, squareYields } from '@civ-clone/ui-client/lib/yieldMap';
 
 // How long, in ms, each frame may go on building the land's chunks while any wait. A chunk is built whole, once a frame
@@ -517,6 +522,9 @@ export class MapView3D implements MapRenderer {
   //  to idle in the last, while any did.
   #drawnAt = -Infinity;
   #idlers: ReadonlySet<string> = new Set();
+  // The beasts drawn on specials by sets' models idling (`Stage#idleSpecials`), by their keys (`Stage#idleBeasts`), as
+  //  they were chosen to idle in the last frame, while any did.
+  #beastIdlers: ReadonlySet<string> = new Set();
   // The squares marked with a unit, which may idle.
   #unitsMarked = new Set<string>();
   // Keyed by the square, as the 2D map's: a tile waits in `#incomingTiles` until the world has it (`releaseTiles`).
@@ -4174,12 +4182,14 @@ export class MapView3D implements MapRenderer {
     }
   }
 
-  // The units idling (`Stage#idle`) posed as their clips have them `now`, by the page's clock: those near the camera,
-  //  worked out again (`again`) where anything may have changed; or none, where they may not idle now. Says whether
-  //  any idles, so another frame is to be drawn for them.
+  // The units idling (`Stage#idle`), and the beasts on specials (`Stage#idleSpecials`), posed as their clips have them
+  //  `now`, by the page's clock: those near the camera, worked out again (`again`) where anything may have changed; or
+  //  none, where they may not idle now. Says whether any idles, so another frame is to be drawn for them.
   #idle(now: number, again: boolean): boolean {
+    const beasts = this.#idleBeasts(now, again);
+
     if (this.#stage.idle === undefined) {
-      return false;
+      return beasts;
     }
 
     // Near the camera, as it looks now (`idling.ts`).
@@ -4202,6 +4212,46 @@ export class MapView3D implements MapRenderer {
     // None idling: none goes on further next time (`idleSquares`), as one idling would.
     if (!idling) {
       this.#idlers = new Set();
+    }
+
+    return idling || beasts;
+  }
+
+  // The beasts on specials idling (`Stage#idleSpecials`), as units are (`#idle`): those near the camera, the nearest
+  //  first (`idlePoints`). Says whether any idles.
+  #idleBeasts(now: number, again: boolean): boolean {
+    if (
+      this.#stage.idleSpecials === undefined ||
+      this.#stage.idleBeasts === undefined
+    ) {
+      return false;
+    }
+
+    // Drawn back too far for any to idle, the beasts aren't gathered (`idlePoints` would take none).
+    const near =
+      this.#orbit.distance <=
+      (this.#beastIdlers.size > 0 ? IDLE_DISTANCE_OUT : IDLE_DISTANCE);
+
+    if (again || !this.#mayIdle()) {
+      this.#beastIdlers =
+        this.#mayIdle() && near
+          ? idlePoints(
+              this.#stage.idleBeasts(),
+              this.#orbit,
+              (u, v) => this.#land.layout.tileAt(u, v),
+              this.#period(),
+              this.#beastIdlers,
+              (x, y, margin) => this.#visible(x, y, margin)
+            )
+          : new Set();
+    }
+
+    const idling =
+      this.#stage.idleSpecials(this.#beastIdlers, now / 1000) &&
+      this.#mayIdle();
+
+    if (!idling) {
+      this.#beastIdlers = new Set();
     }
 
     return idling;
