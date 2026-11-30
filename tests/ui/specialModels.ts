@@ -484,7 +484,8 @@ const manifestOf = (special: unknown): unknown => ({
       }
 
       // A shoal of tuna, at the surface, as many as the built-in set's, each as long as its fish and swimming round,
-      //  each apart in a room only as big as its own length; the built-in set's apart too, two of the five leaping.
+      //  each apart in a room only as big as its own length, two of the five leaping; the built-in set's apart too, two
+      //  of the five leaping.
       {
         const tuna: SpecialModels = { ids: ['tuna'], across: 0.12, along: 0.5 },
           shoal = lay('Ocean', 'Fish', tuna, -0.2),
@@ -517,10 +518,30 @@ const manifestOf = (special: unknown): unknown => ({
           faults.push(`${way}: ${copies.length} tuna`);
         }
 
+        // Two of the five leaping, as the built-in set's: clear of the water, their fronts raised; the rest at the
+        //  surface, level.
+        const leaping = copies.filter((copy) => copy[6] !== 0);
+
+        if (
+          leaping.length !== 2 ||
+          leaping.some(
+            (copy) => copy[6] !== 0.6 || Math.abs(copy[1]! - 0.025) > 1e-9
+          )
+        ) {
+          faults.push(
+            `${way}: tuna leaping ${leaping.map(
+              (copy) => `${copy[1]}, ${copy[6]}`
+            )}`
+          );
+        }
+
         copies.forEach((copy, k) => {
           const long = 2 * tuna.along * copy[3]!;
 
-          if (copy[1] !== 0 || !(long <= 0.065 + 1e-9 && long > 0.04)) {
+          if (
+            (copy[6] === 0 && copy[1] !== 0) ||
+            !(long <= 0.065 + 1e-9 && long > 0.04)
+          ) {
             faults.push(`${way}: a tuna ${long} long at ${copy[1]}`);
           }
 
@@ -536,7 +557,7 @@ const manifestOf = (special: unknown): unknown => ({
   );
 
   expect(
-    'on every grid, a herd’s beasts as many as the built-in set’s, each the next model, on the square, no bigger than the built-in beast, apart round the square, each turned its own way, no bigger than in its herd, together where there’s no room apart (the rooms they took given back), on the land on a shore, none of the built-in set’s with them; a whale and tuna at the surface, as long as the built-in set’s, the tuna apart, each in a room its own length, the built-in set’s leaping; the built-in set’s without models',
+    'on every grid, a herd’s beasts as many as the built-in set’s, each the next model, on the square, no bigger than the built-in beast, apart round the square, each turned its own way, no bigger than in its herd, together where there’s no room apart (the rooms they took given back), on the land on a shore, none of the built-in set’s with them; a whale and tuna at the surface, as long as the built-in set’s, the tuna apart, each in a room its own length, two leaping, as the built-in set’s; the built-in set’s without models',
     faults.slice(0, 6),
     []
   );

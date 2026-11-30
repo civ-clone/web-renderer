@@ -948,7 +948,9 @@ How plants are placed:
     - **Idling:** a beast whose model has a rigged copy with an idle clip (`rigged` in the manifest) idles near the
       camera, as units do (§10, its fifth part): drawn with its rigged copy in its model's place, from the
       start of its clip, where it stands as its model does, so it doesn't jump as it swaps.
-    - **Not yet:** a fish leaping.
+    - **Leaping:** every third fish leaps clear of the water as the built-in set's does, 0.025 over the surface, its
+      front (its +z) raised 0.6 radians: a plant laid with how far its front's raised (`PLANT_NUMBERS`, the seventh
+      number, none for the rest), turned about the vertical and then raised about its own across.
 - **Huts:** a hut is a small village.
 
 ### 5.3 Rivers

@@ -145,8 +145,8 @@ export const roomOf = (place: OverlayPlace, kind: PlantKind): number => {
  * A chunk's overlay as three.js takes it: triangles, each point's normal and colour, relative to its corner; its haze,
  *  see-through, as smog over pollution, and its smoke, see-through too, rising from a city in civil disorder: each
  *  triangles, each point's colour and how solid it is (four numbers a point); and the plants a set of models draws, by
- *  the model: where each stands, relative to the corner, how tall it's drawn, which way it's turned, and its rank for
- *  thinning them (`PLANT_NUMBERS` numbers each).
+ *  the model: where each stands, relative to the corner, how tall it's drawn, which way it's turned, its rank for
+ *  thinning them, and how far its front's raised (`PLANT_NUMBERS` numbers each).
  */
 export type OverlayMesh = {
   u: number;
@@ -160,11 +160,12 @@ export type OverlayMesh = {
 };
 
 /**
- * How many numbers each plant a set draws has in an overlay: where it stands (u, y, v), how tall, its turn, and its rank
+ * How many numbers each plant a set draws has in an overlay: where it stands (u, y, v), how tall, its turn, its rank
  *  among its chunk's for thinning: its lattice's dither (`ditherRank` in `thinning.ts`), or, for a plant scattered
- *  about its square, a fraction from the square's seed.
+ *  about its square, a fraction from the square's seed; and how far its front's raised, in radians (a fish leaping;
+ *  none for the rest).
  */
-export const PLANT_NUMBERS = 6;
+export const PLANT_NUMBERS = 7;
 
 // Triangles as they're made: three numbers a point for each; the haze's and the smoke's, their colours four a point;
 //  and the plants a set draws, `PLANT_NUMBERS` numbers each, by the model.
@@ -4324,6 +4325,12 @@ const inTheSea = (y: number): boolean => y < seaFloor.shore;
 // How far an oasis's palms lean out at their tops, whatever its size, as they're as tall.
 const SPECIAL_LEAN = 0.16 * Math.sin(0.15) * 0.5;
 
+// How high a leaping fish is over where it'd swim, and how far its front's raised, in radians; and whether a shoal's
+//  `index`th fish leaps (its `member`th, where they swim apart, `spreadBeasts`): every third.
+const FISH_LEAP = { above: 0.025, raised: 0.6 },
+  fishLeaps = (index: number, member: number): boolean =>
+    (index + member) % 3 === 1;
+
 // How long a special's piece drawn by a set's model is, laid round a point as the built-in set's are, at its own size:
 //  as long as the built-in set's whale (its back, 0.24 long, and its flukes past it) and fish (0.065), and the rest as
 //  a crop's.
@@ -4355,12 +4362,13 @@ const specialModels = (
       [u, v]: readonly [number, number],
       y: number,
       scale: number,
-      facing: number
+      facing: number,
+      raised = 0
     ): void => {
       const id = ids[(k + member) % ids.length]!,
         laid = layer.soup.plants.get(id) ?? [];
 
-      laid.push(u, y, v, scale, facing, 0);
+      laid.push(u, y, v, scale, facing, 0, raised);
       layer.soup.plants.set(id, laid);
     };
 
@@ -4418,7 +4426,9 @@ const specialModels = (
     );
 
   ring(layer, look.count, at, out, n).forEach(([u, v, angle], index) => {
-    const y = layer.ground(u, v, afloat);
+    const y = layer.ground(u, v, afloat),
+      // Every third fish leaping clear of the water, as the built-in set's do.
+      leaps = look.shape === 'fish' && fishLeaps(index, member);
 
     if (!afloat && inTheSea(y)) {
       return;
@@ -4428,11 +4438,12 @@ const specialModels = (
     lay(
       index,
       [u, v],
-      y,
+      leaps ? y + FISH_LEAP.above : y,
       scale,
       look.shape === 'fish'
         ? -angle
-        : fraction(seed, n * 31 + index + 17) * Math.PI * 2
+        : fraction(seed, n * 31 + index + 17) * Math.PI * 2,
+      leaps ? FISH_LEAP.raised : 0
     );
   });
 };
@@ -4624,14 +4635,14 @@ const special = (
         break;
       case 'fish': {
         // Every third leaping clear of the water, the rest at its surface, swimming round.
-        const leaps = (index + member) % 3 === 1;
+        const leaps = fishLeaps(index, member);
 
         layer.solid(
           sphere,
-          [u, y + (leaps ? 0.035 : 0.01), v],
+          [u, y + (leaps ? 0.01 + FISH_LEAP.above : 0.01), v],
           [0.024 * f, 0.018, 0.065 * f],
           look.colour,
-          [leaps ? -0.6 : 0, -angle, 0],
+          [leaps ? -FISH_LEAP.raised : 0, -angle, 0],
           'YXZ'
         );
         break;
@@ -4818,7 +4829,7 @@ const grow = (
   if (model !== null) {
     const laid = layer.soup.plants.get(model) ?? [];
 
-    laid.push(u, y, v, PLANT_HEIGHT[kind] * s, facing, rank);
+    laid.push(u, y, v, PLANT_HEIGHT[kind] * s, facing, rank, 0);
     layer.soup.plants.set(model, laid);
 
     return;
