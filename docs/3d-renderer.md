@@ -1552,6 +1552,9 @@ Landmark buildings replace ordinary lots near the middle:
     - Two cities side by side, a corner of the sea between them, can have their piers cross (#1468).
     - On a city whose own land is low, as Swamp or River can be, the land's under the water as far in as the pier
       may start, so it starts there, short of the dry land.
+    - Its shore's found along its middle, so where it starts on a corner, the outer half of its deck can lie over the
+      edge of the square beside it, and over a house or tree standing at that edge: 4 of 232 piers on the
+      staggered-iso grid in a sweep of random coasts, none on the others.
     - Its room for ships is worked out for units at their usual size. With the units drawn larger (the game's unit
       size, up to 1.5 times), a large ship at the quay or sailing along the street can reach over its end and head.
   - **Still to do:** docks for cities on Hills and Mountains, cranes and warehouses, ships moored alongside, and Civ2's
