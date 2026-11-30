@@ -43,7 +43,7 @@ import overlayMesh, {
   soup,
   roadHalf,
 } from './overlay/overlayMesh';
-import { PierSide, pierOf, pierReach } from './overlay/docks';
+import { Pier, PierSide, pierOf, pierReach } from './overlay/docks';
 import { quayOf } from './overlay/sprawl';
 
 // A chunk's overlay being made a square at a time: which chunk, its squares, how many are made, what's laid so far,
@@ -130,6 +130,16 @@ class Land {
   // Each chunk's overlay as it was last made, by `i,j`, with the towns shown and with them hidden: taken again rather
   //  than made again while its squares would be laid as they were then. Let go when the land it's laid on may move.
   #made = new Map<string, { shown?: Made; hidden?: Made }>();
+  // Each city's pier, as `#pierFrom` lays it, by the city's square, `x,y`, with the plan it was laid from (its seed and
+  //  the sea beside it, as JSON): side and all, or none, and its quay's offset. Let go when the land moves.
+  #piers = new Map<
+    string,
+    {
+      plan: string;
+      pier: Pier | null;
+      quay: readonly [number, number] | undefined;
+    }
+  >();
   // The city shown on a square, where it's shown otherwise than the world has it (`keepCities`).
   #keptCity: (x: number, y: number) => Tile['city'] | undefined = () =>
     undefined;
@@ -388,6 +398,9 @@ class Land {
     if (terrain.length === 0) {
       return terrain;
     }
+
+    // Where the land meets the sea may have moved, and the rivers with it.
+    this.#piers.clear();
 
     const near = chunksNear(this.#grid, this.layout, terrain, this.#reach).map(
       ([i, j]) => `${i},${j}`
@@ -746,25 +759,7 @@ class Land {
     }
 
     const topology = this.#world.topology(),
-      place = {
-        centre: this.layout.centre(cx, cy),
-        toward: ([dx, dy]: readonly [number, number]) =>
-          this.layout.centre(cx + dx, cy + dy),
-        owns: (pu: number, pv: number) => {
-          const [tx, ty] = this.layout.tileAt(pu, pv);
-
-          return tx === cx && ty === cy;
-        },
-        heightAt: (pu: number, pv: number) => this.surfaceAt(pu, pv),
-      },
-      [quay] = quayOf(place, plan.sea),
-      pier =
-        quay === undefined
-          ? null
-          : pierOf(place, quay, plan.seed, {
-              channels: channelsOf(this.#relief.coursesAt(cx, cy)),
-              sea: plan.sea,
-            }),
+      { pier, quay } = this.#pierOf(cx, cy, plan.seed, plan.sea),
       way =
         quay === undefined || pier === null
           ? undefined
@@ -784,6 +779,47 @@ class Land {
     return offset === null || pier === null
       ? null
       : { quay: offset, side: pier.side };
+  }
+
+  // The pier of the city at (`cx`, `cy`), seeded `seed`, with the sea at `sea` beside it, as `docks` lays it, or none,
+  //  and its quay (`quayOf`): as it was laid last, where its plan's as it was then and the land's not moved since.
+  #pierOf(
+    cx: number,
+    cy: number,
+    seed: number,
+    sea: readonly (readonly [number, number])[]
+  ): { pier: Pier | null; quay: readonly [number, number] | undefined } {
+    const key = `${cx},${cy}`,
+      plan = JSON.stringify([seed, sea]),
+      kept = this.#piers.get(key);
+
+    if (kept !== undefined && kept.plan === plan) {
+      return kept;
+    }
+
+    const place = {
+        centre: this.layout.centre(cx, cy),
+        toward: ([dx, dy]: readonly [number, number]) =>
+          this.layout.centre(cx + dx, cy + dy),
+        owns: (pu: number, pv: number) => {
+          const [tx, ty] = this.layout.tileAt(pu, pv);
+
+          return tx === cx && ty === cy;
+        },
+        heightAt: (pu: number, pv: number) => this.surfaceAt(pu, pv),
+      },
+      [quay] = quayOf(place, sea),
+      pier =
+        quay === undefined
+          ? null
+          : pierOf(place, quay, seed, {
+              channels: channelsOf(this.#relief.coursesAt(cx, cy)),
+              sea,
+            });
+
+    this.#piers.set(key, { plan, pier, quay });
+
+    return { pier, quay };
   }
 
   // The offset from the square at (`x`, `y`) to its neighbour at (`nx`, `ny`), or none where they aren't neighbours.

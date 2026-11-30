@@ -6,15 +6,16 @@
 //  `overlayMesh.ts` lays it.
 
 import type { Era } from '@civ-clone/ui-protocol/types';
-import { share } from './sprawl';
+import { WALLS, share } from './sprawl';
 
 /**
  * A pier's size, in squares: how far to one side of its quay's street it runs, clear of a ship's hull (half its
  *  beam, at the most, 0.09) and its head's reach (`overlayMesh.ts`'s `PIER_HEAD`, 0.05) either side of a ship's way
  *  out along the street; how wide it is, and its deck's height over the water; how far out it reaches at the most,
- *  and the shortest it's built (where there's less room, none); how far from the city's middle it starts at the
- *  nearest, past its walls (`WALLS`) and the stand of a unit in front of its buildings (`IN_FRONT_OF_CITY`, and
- *  `STAND_REACH` round it); how far it starts inland, so it meets the land; how far apart it looks for the shore; and
+ *  and the shortest it's built (where there's less room, none); how far from the city's middle it looks for the shore
+ *  at the nearest, past its walls (`WALLS`) and the stand of a unit in front of its buildings (`IN_FRONT_OF_CITY`,
+ *  and `STAND_REACH` round it); how far back from the shore it starts, so it meets the land (or further, to where the
+ *  land's dry, as far back as the walls); how far apart it looks for the shore and the land; and
  *  how far short of the sea square's middle it stops, so a ship there, turned any way it can face, and as it's turned
  *  until it's moved (`+v`), is clear of it.
  */
@@ -160,9 +161,10 @@ const distanceTo = (
  * The pier of a city on `place`, seeded `seed`, whose quay's street runs down to its neighbour `quay` (`quayOf`), with
  *  the other sea squares beside it at `sea`, by offset, and its rivers' `channels`: on the side `pierSides` has it
  *  first, or, where there's none there, the other. From the first point beside the street, out past the town
- *  (`DOCKS.clear`), where the land's under the water and that's the sea, not a river through the city's square,
- *  `DOCKS.inland` back on the land; out `DOCKS.length`, or as far as leaves the neighbour's middle clear for a ship.
- *  None on a side where the land doesn't meet the sea before then, or there's less room than `DOCKS.shortest`.
+ *  (`DOCKS.clear`), where the land's under the water and that's the sea, not a river through the city's square: from
+ *  `DOCKS.inland` back on the land, or, where that's under the water too, as far back as it's dry, but no nearer the
+ *  middle than its walls. Out `DOCKS.length`, or as far as leaves the neighbour's middle clear for a ship. None on a
+ *  side where the land doesn't meet the sea before then, or there's less room than `DOCKS.shortest`.
  */
 export const pierOf = (
   place: PierPlace,
@@ -232,11 +234,18 @@ const pierOn = (
   }
 
   const end = Math.min(shore + DOCKS.length, limit);
+  // Back on the land, so it meets it: where the land by the shore's low enough to be under the water, back to where
+  //  it's dry, as far as the walls.
+  let start = shore - DOCKS.inland;
+
+  while (start > WALLS.radius && place.heightAt(...at(start)) < 0) {
+    start = Math.max(WALLS.radius, start - DOCKS.step);
+  }
 
   return end - shore < DOCKS.shortest
     ? null
     : {
-        from: at(shore - DOCKS.inland),
+        from: at(start),
         to: at(end),
         along,
         across,
@@ -247,8 +256,8 @@ const pierOn = (
 /**
  * Where a sea square keeps what stands on it clear of the pier of a city beside it, on `city`, whose quay's street runs
  *  down to the sea square at `quay`, it or another, on `side` of the street (`pierOf`'s): the pier's line, from as near
- *  the city as it starts (`DOCKS.clear`) out as far as it could reach. A river through the city's square moves only
- *  where along this line the pier starts.
+ *  the city as it starts (its walls) out as far as it could reach. The land and a river through the city's square
+ *  move only where along this line the pier starts and ends.
  */
 export const pierClearOf = (
   quay: readonly [number, number],
@@ -264,7 +273,7 @@ export const pierClearOf = (
   const { origin, along, limit } = line;
 
   return [
-    [origin[0] + along[0] * DOCKS.clear, origin[1] + along[1] * DOCKS.clear],
+    [origin[0] + along[0] * WALLS.radius, origin[1] + along[1] * WALLS.radius],
     [origin[0] + along[0] * limit, origin[1] + along[1] * limit],
   ];
 };
