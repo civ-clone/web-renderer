@@ -203,9 +203,9 @@ export interface Stage {
    */
   idleBeasts?(): Map<string, [number, number]>;
   /**
-   * The beasts `keys` (`idleBeasts`) idling, each drawn with its model's rigged copy in place of its model, from the
-   *  start of its idle clip, `seconds` in by the clock, which it stands as its model does at; every other standing as
-   *  its model does. Only a few start at a time (`IDLE_SWAPS`), the rest the next. Says whether any idles, or is still
+   * The beasts `keys` (`idleBeasts`) idling, each drawn with its model's rigged copy in place of its model, `seconds`
+   *  in by the clock: standing as its model does for a while of its own (`BEAST_STAGGER`), then playing its idle clip
+   *  from its start, where it stands so too; every other standing as its model does. Only a few start at a time (`IDLE_SWAPS`), the rest the next. Says whether any idles, or is still
    *  to start: if so, it's to be asked again on the next frame.
    */
   idleSpecials?(keys: ReadonlySet<string>, seconds: number): boolean;
@@ -779,7 +779,7 @@ export const createStage: StageFactory = (
       { rig: LoadedRig; materials: MeshStandardMaterial[] }
     >(),
     // The beasts idling (`idleSpecials`), by their keys: the chunk they're laid in, and when, by the clock, each began
-    //  its clip, from the start of which it stands as its model does.
+    //  idling, standing as its model does a while of its own before its clip plays (`BEAST_STAGGER`).
     beastIdlers = new Map<string, { chunk: string; start: number }>(),
     // Each drawn copy's plants, as a set's models draw them: let go of with it. Every copy sharing a buffer of
     //  matrices is let go of at once, never some of them, as the rest would draw from the buffer let go.
