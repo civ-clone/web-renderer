@@ -1719,12 +1719,17 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
       Leonardo's and the Hoover Dam.
   - **The area:** the squares the city's sent with (`tiles`, the rules' area), but its own: under classic rules its 21,
     not the squares it works, which change as it grows. Those within two steps where none are sent.
-  - **Worked out again** only where a change could move one: a city's Wonders built, sold or lost, or a change to a
-    Wonder city's square, its area or the squares beside its area. Reading the whole world takes milliseconds.
+  - **Worked out again** only where what a Wonder hangs on has changed, as reading the whole world takes
+    milliseconds:
+    - on a Wonder city's square, its area, the squares beside its area, and those beside a city beside its sea, whose
+      quay hangs on all its own sea: the terrain and its features, the water, what takes the ground, a hut, and a city
+      there with its Wonders and its area;
+    - anywhere, a city's first Wonder.
+    - Not roads, fields or units, which move none.
   - **Choosing:** each city in turn by its seed, and each of its Wonders in the table's order, takes the best of the
     squares no Wonder has:
-    - of its kind: a `harbour` on the sea beside the land, else on the coast, else on any land; a `coast` else on any
-      land;
+    - of its kind: a `harbour` on the sea beside the land, else on the coast, else on any land a town could build on
+      (not mountains, nor a square never seen); a `coast` else on any such land;
     - the nearest ring first, a `line` the furthest;
     - then the ground it prefers, then one with no special, then a seed from the city, the Wonder and the square.
     - A `harbour`'s sea is never the square a city's street runs down to its quay on, its own city's or another's.
@@ -1743,15 +1748,17 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
   - **Clearing the ground:** no city's houses spread onto its square, nothing grows there, and woods beside it stop at
     it. No farm's built there, and fields' rows stop short of it. It's hidden with the towns (`t`).
   - **The placeholder,** the same for every Wonder: a platform of pale stone, a step at a time, with an obelisk on it.
-    - It stands behind the unit's stand at its square's middle, facing it, as near north of it as there's room. It
-      keeps the room a city's buildings do round a unit there (`UNIT_ROOM`), for its ring and a fortified unit's bank.
+    - It stands behind the unit's stand at its square's middle, facing it: as near it as there's room, and at that
+      distance as near north of it as there's room. It keeps the room a city's buildings do round a unit there
+      (`UNIT_ROOM`), for its ring and a fortified unit's bank.
     - It's clear of the square's roads, the roads past its corners, its rivers, its specials and the water, and of the
       ways units walk from its middle into the cities beside it, and where they stand there.
-    - It's the largest of three sizes with room, and none is drawn where none has.
+    - It's the largest of three sizes with room, tried first, and none is drawn where none has.
   - **Not yet:**
     - the Wonders at sea (`harbour`) are chosen but not drawn;
     - the Great Wall's run along the edge;
     - each Wonder's own placeholder, and models;
+    - keeping it off the walk north from its square, where no road takes the way (#1471);
     - ruins;
     - rivals' Wonders (D9).
 

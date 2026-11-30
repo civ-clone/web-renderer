@@ -35,7 +35,7 @@ export type WonderGround = {
   at: string;
   // How many steps from the city it is: 1 for one of its neighbours.
   ring: number;
-  // Land a town could build on, seen; or the sea. Neither, for a square never seen.
+  // Land, seen, mountains included (`steep` says); or the sea. Neither, for a square never seen.
   land: boolean;
   sea: boolean;
   // Too steep to build on: mountains.
@@ -197,9 +197,10 @@ export type WonderClear = {
 
 /**
  * Where a Wonder's placeholder stands on its square at `place`: the largest of `WONDER_FOOTINGS` with room, facing the
- *  square's middle, where a unit stands, from behind it, as near north of it as there's room, and as near it; on the
- *  square, with room to its edge, out of the water, and clear of what `clear` says. None where nothing has room. It's
- *  tried no further out than a square reaches on any grid (a diamond's corners are 0.71 from its middle).
+ *  square's middle, where a unit stands, from behind it, as near it as there's room, and at that distance as near
+ *  north of it as there's room; on the square, with room to its edge, out of the water, and clear of what `clear`
+ *  says. None where nothing has room. It's tried no further out than a little past where a square reaches on any grid
+ *  (a diamond's corners are 0.71 from its middle).
  */
 export const wonderSiteOn = (
   place: SprawlPlace,

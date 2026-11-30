@@ -152,12 +152,11 @@ class Land {
     }
   >();
   // Where each of your cities' Wonders stands (`wonderSites`), by its square, `x,y`: worked out from the world alone,
-  //  again once it's changed near enough to move one. With them, what they were worked out from: each city with
-  //  Wonders, by its square, and its Wonders, as JSON; and the squares whose changing could move one, each such city's
-  //  own, its area's and those beside its area's, for the shore and the quays.
+  //  again once what they hang on has changed. With them, what each square they hang on said then (`#printOf`), by
+  //  its square: each Wonder city's own, its area's, those beside its area's, for the shore, and those beside a city
+  //  beside its sea, whose quay hangs on its own sea.
   #wonders: Map<string, WonderPlace> | null = null;
-  #wonderCitiesSeen = new Map<string, string>();
-  #wonderReach = new Set<string>();
+  #wonderPrints = new Map<string, string>();
   // The city shown on a square, where it's shown otherwise than the world has it (`keepCities`).
   #keptCity: (x: number, y: number) => Tile['city'] | undefined = () =>
     undefined;
@@ -406,7 +405,7 @@ class Land {
     //  changed near one: that may move one, two squares from its city, so the squares any's moved from or to are laid
     //  again too. Not for a change nowhere near one, as reading the world takes milliseconds.
     const before = this.#wonders,
-      stale = squares.length === 0 || this.#wondersStale(squares);
+      stale = squares.length === 0 || always || this.#wondersStale(squares);
 
     if (stale) {
       this.#wonders = null;
@@ -458,8 +457,9 @@ class Land {
   /**
    * Shows the towns, or hides them (`t`): hidden, every square's laid as though no city stood on it, so the land shows as
    *  it is, without a city's buildings or the houses round it, and with the woods and fields they took whole again, but
-   *  for the spot a city's unit stands on, in front of where its buildings are, which what grows keeps clear of. The
-   *  squares cities stand on, and those beside them, are laid again, the nearest to (`u`, `v`) first.
+   *  for the spot a city's unit stands on, in front of where its buildings are, which what grows keeps clear of, and
+   *  without your cities' Wonders. The squares cities and Wonders stand on, and those beside them, are laid again, the
+   *  nearest to (`u`, `v`) first.
    */
   showTowns(shown: boolean, u: number, v: number): void {
     if (shown === this.#townsShown) {
@@ -805,48 +805,81 @@ class Land {
   wonderSites(): ReadonlyMap<string, WonderPlace> {
     if (this.#wonders === null) {
       const topology = this.#world.topology(),
-        cities = this.#wonderCities();
+        cities = this.#wonderCities(),
+        beside = (key: string): string[] => {
+          const [x, y] = key.split(',').map(Number) as [number, number];
+
+          return topology
+            .directions()
+            .map((direction) => topology.neighbour(x, y, direction))
+            .filter((next): next is [number, number] => next !== null)
+            .map(([nx, ny]) => `${nx},${ny}`);
+        },
+        reach = new Set<string>();
+
+      cities.forEach(({ at, ground }) => {
+        reach.add(at);
+        ground.forEach(({ at: key, sea }) => {
+          reach.add(key);
+          beside(key).forEach((next) => {
+            const [nx, ny] = next.split(',').map(Number) as [number, number];
+
+            reach.add(next);
+
+            // A city beside its sea: its quay hangs on all its own sea.
+            if (sea && this.#cityAt(nx, ny)) {
+              beside(next).forEach((far) => reach.add(far));
+            }
+          });
+        });
+      });
 
       this.#wonders = wonderSites(cities);
-      this.#wonderCitiesSeen = new Map(
-        cities.map(({ at, wonders }) => [at, JSON.stringify(wonders)])
-      );
-      this.#wonderReach = new Set(
-        cities.flatMap(({ at, ground }) => [
-          at,
-          ...ground.flatMap(({ at: key }) => {
-            const [x, y] = key.split(',').map(Number) as [number, number];
+      this.#wonderPrints = new Map(
+        [...reach].map((key) => {
+          const [x, y] = key.split(',').map(Number) as [number, number];
 
-            return [
-              key,
-              ...topology
-                .directions()
-                .map((direction) => topology.neighbour(x, y, direction))
-                .filter((next): next is [number, number] => next !== null)
-                .map(([nx, ny]) => `${nx},${ny}`),
-            ];
-          }),
-        ])
+          return [key, this.#printOf(x, y)];
+        })
       );
     }
 
     return this.#wonders;
   }
 
-  // Whether a change to `squares` could move a Wonder: one of them is a Wonder city's, in its area or beside it, or a
-  //  city on one has Wonders other than it had. Always, where they've not been worked out since the last change.
+  // What the Wonders read of the square at (`x`, `y`), as a string to compare: its terrain and features, whether it's
+  //  water, what takes its ground, a hut, and a city there, with its Wonders and its area. Not its roads, fields or
+  //  units, nor the rest of a city, which never move a Wonder.
+  #printOf(x: number, y: number): string {
+    const tile = this.#world.get(x, y),
+      city = this.#cityAt(x, y);
+
+    return JSON.stringify([
+      tile.terrain?._ ?? 'Unknown',
+      (tile.terrain?.features ?? []).map(({ _ }) => _),
+      tile.isWater === true,
+      UNBUILT.filter((name) => has(tile, name)),
+      tile.goodyHut !== null && tile.goodyHut !== undefined,
+      city === null
+        ? null
+        : [
+            this.#wondersIn(city),
+            (city.tiles ?? []).map(({ x: tx, y: ty }) => `${tx},${ty}`),
+          ],
+    ]);
+  }
+
+  // Whether a change to `squares` could move a Wonder: what one the Wonders hang on says has changed (`#printOf`), or
+  //  a city elsewhere has Wonders, its first. Always, where they've not been worked out since the last change.
   #wondersStale(squares: readonly [number, number][]): boolean {
     return (
       this.#wonders === null ||
       squares.some(([x, y]) => {
-        const key = `${x},${y}`,
-          wonders = this.#wondersIn(this.#cityAt(x, y));
+        const print = this.#wonderPrints.get(`${x},${y}`);
 
-        return (
-          this.#wonderReach.has(key) ||
-          (wonders.length === 0 ? undefined : JSON.stringify(wonders)) !==
-            this.#wonderCitiesSeen.get(key)
-        );
+        return print === undefined
+          ? this.#wondersIn(this.#cityAt(x, y)).length > 0
+          : print !== this.#printOf(x, y);
       })
     );
   }
