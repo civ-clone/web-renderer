@@ -2530,7 +2530,10 @@ stand. The map used to draw a frame only when something changed; while units idl
     a frame at most. One no longer near stands again, its matrix put back.
   - **Kept** by where it stands (`beastsLaid`: the model's id and its place on the land), so one idling idles on, as
     far into its clip as it was, however often its chunk's laid again (a road built on the square beside it, say); one
-    moved (a road on its own square takes room from it) or gone stops. A rigged copy's loaded for each model that draws a special, once the model's drawing.
+    moved (a road on its own square takes room from it) or gone stops. A rigged copy's loaded for each model that
+    draws a special, once the model's drawing.
+  - **Not in step:** each stands as its model does a while of its own, up to 2 s (`BEAST_STAGGER`, by its key), before
+    its clip plays, so a herd that begins together doesn't graze as one.
   - **Bounds:** its rigged copy's are worked out as it's loaded, as far as its clips take it (`boundClips`), as a
     unit's are, so none's measured afresh as it's first drawn.
 - **Frames:** while any idles, frames are drawn for them about 30 a second (`IDLE_FRAME`, timed by when the

@@ -102,6 +102,7 @@ import {
   ClipUnder,
   Playing,
   RigFacts,
+  IDLE_SPREAD,
   idlePhase,
   poseFigures,
   rigFacts,
@@ -375,6 +376,12 @@ type Beast = {
 
 /** What a beast idling is drawn as, in each copy of its chunk (`Beast`), its key its name's. */
 const BEAST_IDLER = 'beast idling';
+
+/**
+ * How long a beast that's begun idling stands as its model does at most, in seconds, before its clip plays: each its
+ *  own while (`idlePhase` of its key), so a herd that begins together doesn't graze as one.
+ */
+const BEAST_STAGGER = 2;
 
 // A walker as the stage has it: which way its figures face, how high an aircraft's flown off its stand, how solid it's
 //  drawn, and the materials of its own it's drawn with, faded.
@@ -1410,7 +1417,8 @@ export const createStage: StageFactory = (
     beastIdlers.delete(key);
   };
 
-  // The beasts idling posed as their clips have them `seconds` in, by the clock, each from when it began.
+  // The beasts idling posed as their clips have them `seconds` in, by the clock, each from when it began, after its
+  //  own while standing (`BEAST_STAGGER`).
   const poseBeasts = (seconds: number): void =>
     beastIdlers.forEach(({ chunk, start }, key) => {
       const beast = overlays.get(chunk)?.beasts.get(key),
@@ -1418,7 +1426,16 @@ export const createStage: StageFactory = (
 
       if (rig !== undefined) {
         beastFigures(key).forEach((figure) =>
-          poseFigures(figure, rig, 'idle', seconds - start, playing)
+          poseFigures(
+            figure,
+            rig,
+            'idle',
+            Math.max(
+              0,
+              seconds - start - (idlePhase(key) / IDLE_SPREAD) * BEAST_STAGGER
+            ),
+            playing
+          )
         );
       }
     });
@@ -1470,6 +1487,12 @@ export const createStage: StageFactory = (
     lines.clippingPlanes = overlayMaterial.clippingPlanes;
     plantModels.forEach(({ parts }) =>
       parts.forEach(({ material }) => {
+        material.clippingPlanes = overlayMaterial.clippingPlanes;
+      })
+    );
+    // And the beasts idling in their models' place, so none's cut away, nor drawn past the poles, as its model isn't.
+    specialRigs.forEach(({ materials }) =>
+      materials.forEach((material) => {
         material.clippingPlanes = overlayMaterial.clippingPlanes;
       })
     );
@@ -1846,8 +1869,9 @@ export const createStage: StageFactory = (
         });
       });
 
-      // The beasts on its specials, each by where it stands, so one idling idles on however often the chunk's laid
-      //  again while it stands there: drawn with its rigged copy in its model's place at once, or, gone, no longer idling.
+      // The beasts on its specials, each by where it stands, so one idling idles on however often the chunk's
+      //  laid again while it stands there: drawn with its rigged copy in its model's place at once, or, gone, no
+      //  longer idling.
       const beasts = new Map<string, Beast>();
 
       plants.forEach(({ id, model, matrices }) => {

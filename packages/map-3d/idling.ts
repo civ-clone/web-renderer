@@ -79,8 +79,8 @@ export const SPECIAL_IDLERS = 24;
 /**
  * Of the beasts drawn on specials (`points`, each where it stands, by a key of its own), those that idle with the
  *  camera at `orbit`, as a unit's stack would on their squares (`idleSquares`, each square where `tileAt` says): the
- *  nearest its focus first, `SPECIAL_IDLERS` at most, those in `was` before the rest, so one idling isn't put back for one
- *  just come as near.
+ *  nearest its focus first, `SPECIAL_IDLERS` at most, those in `was` before the rest, so one idling isn't put back for
+ *  one just come as near.
  */
 export const idlePoints = (
   points: Iterable<readonly [string, readonly [number, number]]>,
@@ -107,13 +107,16 @@ export const idlePoints = (
       far = Math.hypot(
         apart(u, focus[0], period.u),
         apart(v, focus[1], period.v)
-      ),
-      [x, y] = tileAt(u, v);
+      );
 
-    if (
-      far <= distance * (on ? IDLE_REACH_OUT : IDLE_REACH) &&
-      seen(x, y, on ? IDLE_MARGIN_OUT : IDLE_MARGIN)
-    ) {
+    // Its square asked after only within reach: there may be every beast on the map.
+    if (far > distance * (on ? IDLE_REACH_OUT : IDLE_REACH)) {
+      continue;
+    }
+
+    const [x, y] = tileAt(u, v);
+
+    if (seen(x, y, on ? IDLE_MARGIN_OUT : IDLE_MARGIN)) {
       near.push([key, far, on]);
     }
   }

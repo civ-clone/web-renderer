@@ -8811,9 +8811,24 @@ expect(
         .map(([keys, seconds]) => [keys, seconds === beastsStarted / 1000]),
       goingOn = runFrames(10) >= 10;
 
+    // Drawn back to 13, those idling go on; once none do, none go on further.
+    zoomTo(13)();
+    beastsAsked.length = 0;
+    runFrames(2);
+
+    const goOnAt13 = beastsAsked.splice(0).at(-1)?.[0];
+
     beastsSay.idling = false;
 
     const beastsStopped = runFrames() <= 2;
+
+    glider.portal.render();
+    runFrames();
+
+    const noneAt13 = beastsAsked.splice(0).at(-1)?.[0];
+
+    zoomTo(5)();
+    runFrames();
 
     beastsSay.idling = true;
     movesOff();
@@ -8830,9 +8845,17 @@ expect(
     beastsAsked.length = 0;
 
     expect(
-      'beasts on specials near the camera idle: the stage’s asked to, by the clock, the far one not; frames go on while some idle, and stop once none do; none with units’ moves not shown',
-      [firstBeasts, goingOn, beastsStopped, movesOffStopped, movesOffAsked],
-      [[[['near'], true]], true, true, true, []]
+      'beasts on specials near the camera idle: the stage’s asked to, by the clock, the far one not; frames go on while some idle, and stop once none do; drawn back, those idling go on, and once none do none go on further; none with units’ moves not shown',
+      [
+        firstBeasts,
+        goingOn,
+        goOnAt13,
+        beastsStopped,
+        noneAt13,
+        movesOffStopped,
+        movesOffAsked,
+      ],
+      [[[['near'], true]], true, ['near'], true, [], true, []]
     );
   }
 
