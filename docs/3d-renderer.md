@@ -1696,17 +1696,58 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
   - `line`: a run of squares (the Great Wall, below).
 - **Choosing the square:**
   - from the city's area (§7.2): its own square excluded, then its neighbours, then further out;
-  - never a square another Wonder holds, or one with a mine or fields;
+  - never a square another Wonder holds, or one whose ground a mine takes; fields give way to it (as built, below);
   - suitable squares ranked by how well they fit, ties broken by a seed from the city's square and the Wonder.
-- **Staying put:** a Wonder's square is chosen once and kept while the city stands. The city growing, its lots and its
-  worked squares never move it. Only the square itself becoming unsuitable, such as the land turning to sea, chooses
-  again.
+- **Staying put:** the city growing, its lots and its worked squares never move a Wonder, and a page loaded afresh has
+  it where the page played on did. Its square becoming unsuitable, such as the land turning to sea or a mine dug
+  there, chooses again (as built, below).
 - **The Great Wall:** a wall along the outer edge of the city's area, along hills where it can, a few squares long. Its
   gate faces the city.
 - **Lost Wonders:** a Wonder lost with its city leaves ruins for as long as the square is seen.
 - **Clearing the ground:** the Wonder's square has no lots and no scatter (§5.1).
 - **Models:** from the model set (D3: CC0 or CC BY), with a plain made-by-code placeholder for each until one is
   found.
+- **As built (5.1;** `overlay/wonders.ts`, chosen by `Land#wonderSites`, laid by `overlayMesh.ts`):
+  - **Which:** your own cities' Wonders: those of the improvements the page is sent for a city that are Wonders (to
+    the engine a Wonder is a city improvement, and its type list names `Wonder`). A rival's buildings aren't sent.
+  - **The site table** is the built-in set's (`packages/models-builtin/wonders.ts`): Civ1's and Civ2's 28, in Civ2's
+    RULES.TXT order. One it doesn't know stands on any land, choosing after those it does.
+    - `coast`: the Lighthouse and the Statue of Liberty.
+    - `harbour`: the Colossus, Magellan's and Darwin's Voyage.
+    - `line`: the Great Wall, for now a square on the outer edge of the city's area.
+    - Hills preferred: the Oracle, King Richard's, Copernicus', SETI and the Great Wall. A river: the Hanging Gardens,
+      Leonardo's and the Hoover Dam.
+  - **The area:** the squares the city's sent with (`tiles`, the rules' area), but its own: under classic rules its 21,
+    not the squares it works, which change as it grows. Those within two steps where none are sent.
+  - **Choosing:** each city in turn by its seed, and each of its Wonders in the table's order, takes the best of the
+    squares no Wonder has:
+    - of its kind: a `harbour` on the sea beside the land, else on the coast, else on any land; a `coast` else on any
+      land;
+    - the nearest ring first, a `line` the furthest;
+    - then the ground it prefers, then one with no special, then a seed from the city, the Wonder and the square.
+    - A `harbour`'s sea is never the square the city's street runs down to its quay on.
+    - A Wonder that finds no square isn't drawn: a city can have more Wonders than squares that suit them.
+  - **Taken ground:** a mine, a fortress, an airbase, a hut or a city rules a square out. Fields don't: they give way
+    to a Wonder, as to a city's houses. (Chosen on 2026-11-30: in one of my saves, the city with six Wonders had 13 land
+    squares in its area, only two of them without fields.)
+  - **Staying put, as built:** what's chosen hangs only on the world, never on what the page remembers, so a page
+    loaded afresh places them where the page played on does. (Chosen on 2026-11-30: a choice the page remembered would
+    be lost when the game's loaded again, and the map would then differ from the one played on.) What can move one:
+    - a mine, a fortress, an airbase or a hut on its square, or a city founded there;
+    - such ground freed where it would fit better;
+    - a Wonder built that's earlier in the table and wants its square.
+  - **Clearing the ground:** no city's houses spread onto its square, nothing grows there, and woods beside it stop at
+    it. No farm's built there, and fields' rows stop short of it. It's hidden with the towns (`t`).
+  - **The placeholder,** the same for every Wonder: a platform of pale stone, a step at a time, with an obelisk on it.
+    - It stands behind the unit's stand at its square's middle, facing it, as near north of it as there's room.
+    - It's clear of the square's roads, the roads past its corners, its rivers, its specials and the water.
+    - It's the largest of three sizes with room, and none is drawn where none has.
+  - **Not yet:**
+    - the Wonders at sea (`harbour`) are chosen but not drawn;
+    - the Great Wall's run along the edge;
+    - each Wonder's own placeholder, and models;
+    - ruins;
+    - rivals' Wonders (D9).
 
 ---
 

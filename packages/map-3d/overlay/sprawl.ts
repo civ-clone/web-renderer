@@ -687,8 +687,11 @@ export type SuburbClear = {
 const builtShare = (out: number): number =>
   1 - 0.55 * Math.min(1, Math.max(0, (out - 0.5) / 0.7));
 
-// A strip `wide` either side of the segment `a`–`b`.
-const strip = ([a, b]: readonly [Point, Point], wide: number): Point[] => {
+/** A strip `wide` either side of the segment `a`–`b`. */
+export const strip = (
+  [a, b]: readonly [Point, Point],
+  wide: number
+): Point[] => {
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]),
     nu = (-(b[1] - a[1]) / length) * wide,
     nv = ((b[0] - a[0]) / length) * wide;
@@ -701,9 +704,11 @@ const strip = ([a, b]: readonly [Point, Point], wide: number): Point[] => {
   ];
 };
 
-// A river's channel from `a` to `b`, `reach` either side: a strip as far either side, and as far on past each end, so it
-//  covers the channel's round ends, a little more at their corners.
-const channelStrip = ([a, b, reach]: readonly [
+/**
+ * A river's channel from `a` to `b`, `reach` either side: a strip as far either side, and as far on past each end, so
+ *  it covers the channel's round ends, a little more at their corners.
+ */
+export const channelStrip = ([a, b, reach]: readonly [
   Point,
   Point,
   number
@@ -728,8 +733,8 @@ const piecesOf = (points: readonly Point[]): [Point, Point][] =>
     .map((to, index): [Point, Point] => [points[index]!, to])
     .filter(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]) > 0);
 
-// Whether the boxes round two shapes are at least `gap` apart: a quick look before `apart`.
-const boxesApart = (p: Point[], q: Point[], gap: number): boolean =>
+/** Whether the boxes round two shapes are at least `gap` apart: a quick look before `apart`. */
+export const boxesApart = (p: Point[], q: Point[], gap: number): boolean =>
   Math.min(...q.map(([u]) => u)) - Math.max(...p.map(([u]) => u)) >= gap ||
   Math.min(...p.map(([u]) => u)) - Math.max(...q.map(([u]) => u)) >= gap ||
   Math.min(...q.map(([, v]) => v)) - Math.max(...p.map(([, v]) => v)) >= gap ||

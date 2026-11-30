@@ -766,6 +766,10 @@ the land.
   - stable as the city grows;
   - never on water unless the Wonder's site is `harbour`;
   - your own cities' Wonders; rivals' follow (D9).
+- **As built (2026-11-30):** spec §7.6's "As built (5.1)". The policy, the built-in set's site table and the ground
+  cleared, with one plain placeholder on each Wonder's square on land (`test:wonderSites`). A Wonder's square hangs only
+  on the world, not on what the page remembers, and fields give way to it. The Wonders at sea and the Great Wall's run
+  are 5.2's.
 
 ### 5.2 Models
 

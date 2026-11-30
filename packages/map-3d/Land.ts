@@ -7,13 +7,14 @@
 //  from each, along a range's ridge, and from each square of sea whose floor it moved. Most patches (a unit moving, a
 //  city growing) change no terrain, and build nothing.
 //
-// What's laid on the land (`overlay/`: roads, fields, mines, specials, huts) is a mesh for each chunk of the squares
-//  whose middles are in it. It's made again when its chunk's land is, or when a square in it or beside it is released,
-//  as roads join their neighbours: far cheaper than the land, so a road built rebuilds no land. And when the towns are
-//  hidden or shown (`t`, `showTowns`): those with a city on or beside them. Each chunk's mesh is kept, one with the
-//  towns shown and one with them hidden (one for both, where no town is on or beside its squares), and taken again
-//  while its squares would be laid as they were, so pressing `t` again only swaps them; until the land changes near
-//  enough to it to move the heights it's laid on.
+// What's laid on the land (`overlay/`: roads, fields, mines, specials, huts, your cities' Wonders) is a mesh for each
+//  chunk of the squares whose middles are in it. It's made again when its chunk's land is, or when a square in it or
+//  beside it is released, as roads join their neighbours, or where a Wonder's moved to or from: far cheaper than the
+//  land, so a road built rebuilds no land. And when the towns are hidden or shown (`t`, `showTowns`): those with a city
+//  or a Wonder on or beside them. Each chunk's mesh is kept, one with the towns shown and one with them hidden (one for
+//  both, where no town or Wonder is on or beside its squares), and taken again while its squares would be laid as they
+//  were, so pressing `t` again only swaps them; until the land changes near enough to it to move the heights it's laid
+//  on.
 
 import groundLayoutFor, { GroundLayout } from './layouts';
 import { REACH } from './terrain/kernel';
@@ -27,9 +28,14 @@ import { Tile } from '@civ-clone/ui-protocol/types';
 import { seaFloor } from '@civ-clone/ui-models-builtin/terrain';
 import { PLANT_BASE, PlantKind } from '@civ-clone/ui-models-builtin/vegetation';
 import overlayFor, {
+  NOT_SPECIALS,
   OverlayNeighbour,
+  SEA,
+  STEEP,
   SquareOverlay,
+  UNBUILT,
   has,
+  townSeedOf,
 } from './overlay/overlayFor';
 import overlayMesh, {
   NORMAL_STEP,
@@ -45,6 +51,11 @@ import overlayMesh, {
 } from './overlay/overlayMesh';
 import { Pier, PierSide, pierOf, pierReach } from './overlay/docks';
 import { quayOf } from './overlay/sprawl';
+import wonderSites, {
+  WonderCity,
+  WonderGround,
+  WonderPlace,
+} from './overlay/wonders';
 
 // A chunk's overlay being made a square at a time: which chunk, its squares, how many are made, what's laid so far,
 //  what was laid on each square made (as `overlayFor` said), the land's heights read for it, and whether it's to be
@@ -140,6 +151,9 @@ class Land {
       quay: readonly [number, number] | undefined;
     }
   >();
+  // Where each of your cities' Wonders stands (`wonderSites`), by its square, `x,y`: worked out from the world alone,
+  //  again once it's changed.
+  #wonders: Map<string, WonderPlace> | null = null;
   // The city shown on a square, where it's shown otherwise than the world has it (`keepCities`).
   #keptCity: (x: number, y: number) => Tile['city'] | undefined = () =>
     undefined;
@@ -384,12 +398,20 @@ class Land {
 
     this.#focus = [u, v];
 
+    // Where your cities' Wonders stand, worked out again: a Wonder built, or a city or the land changed near one, may
+    //  move one, two squares from its city, so the squares any's moved from or to are laid again too.
+    const before = this.#wonders;
+
+    this.#wonders = null;
+
+    const moved = before === null ? [] : this.#wondersMoved(before);
+
     // What's laid on them and beside them, as roads join their neighbours, where it's changed: every square's, for a
     //  world replaced with none released.
     this.#layAgain(
       squares.length === 0
         ? [...this.#chunksOfSquares().values()].flat()
-        : this.#besides(squares)
+        : this.#besides([...squares, ...moved])
     );
 
     // The squares released alone, unless the world itself may have been replaced.
@@ -490,9 +512,27 @@ class Land {
     });
   }
 
-  // Whether a city stands on the square at (`x`, `y`), as the world has it or as one's kept from before a battle.
+  // Whether a city stands on the square at (`x`, `y`), as the world has it or as one's kept from before a battle, or one
+  //  of its Wonders does: hidden with the towns (`t`).
   #townAt(x: number, y: number): boolean {
-    return Boolean(this.#world.get(x, y).city) || Boolean(this.#keptCity(x, y));
+    return (
+      Boolean(this.#world.get(x, y).city) ||
+      Boolean(this.#keptCity(x, y)) ||
+      this.wonderSites().has(`${x},${y}`)
+    );
+  }
+
+  // The squares where a Wonder stood, as `before` had them, or stands now, other than as it was.
+  #wondersMoved(before: ReadonlyMap<string, WonderPlace>): [number, number][] {
+    const after = this.wonderSites();
+
+    return [...new Set([...before.keys(), ...after.keys()])]
+      .filter(
+        (key) =>
+          JSON.stringify(before.get(key) ?? null) !==
+          JSON.stringify(after.get(key) ?? null)
+      )
+      .map((key) => key.split(',').map(Number) as [number, number]);
   }
 
   // The land's changed under the chunks `near` (every one, if none's given), or under what's laid on them: what's laid
@@ -709,6 +749,10 @@ class Land {
   #overlayAt(x: number, y: number): SquareOverlay | null {
     const topology = this.#world.topology(),
       tile = this.#shownAt(x, y),
+      // A Wonder there, or beside it, hidden with the towns.
+      wonderAt = (wx: number, wy: number): WonderPlace | null =>
+        this.#townsShown ? this.wonderSites().get(`${wx},${wy}`) ?? null : null,
+      wonder = wonderAt(x, y),
       overlay = overlayFor(
         tile,
         topology.directions().flatMap((direction) => {
@@ -724,6 +768,7 @@ class Land {
             {
               offset: topology.offset(direction, x, y),
               tile: neighbour,
+              ...(wonderAt(at[0], at[1]) === null ? {} : { wonder: true }),
               ...(tile.isWater &&
               neighbour.city &&
               has(neighbour.city, 'Harbour')
@@ -731,7 +776,8 @@ class Land {
                 : {}),
             } as OverlayNeighbour,
           ];
-        })
+        }),
+        wonder === null ? null : { name: wonder.wonder, kind: wonder.kind }
       ),
       kept = this.#keptCity(x, y);
 
@@ -741,6 +787,174 @@ class Land {
       Boolean(kept === undefined ? this.#world.get(x, y).city : kept)
       ? { ...overlay, front: true }
       : overlay;
+  }
+
+  /**
+   * Where each of your cities' Wonders stands (`overlay/wonders.ts`), by its square, `x,y`: its city's square, the
+   *  Wonder and the ground it found. Your own cities' only, as a rival's buildings aren't sent; a city kept as it was
+   *  before a battle (`keepCities`) with those it had then.
+   */
+  wonderSites(): ReadonlyMap<string, WonderPlace> {
+    if (this.#wonders === null) {
+      this.#wonders = wonderSites(this.#wonderCities());
+    }
+
+    return this.#wonders;
+  }
+
+  // The city on the square at (`x`, `y`), as the world has it or as it's kept from before a battle.
+  #cityAt(x: number, y: number): Tile['city'] | null {
+    const kept = this.#keptCity(x, y);
+
+    return (kept === undefined ? this.#world.get(x, y).city : kept) ?? null;
+  }
+
+  // Your cities with Wonders, by type name, each with the squares it may build on, but its own, as its Wonders' sites.
+  #wonderCities(): WonderCity[] {
+    const cities: WonderCity[] = [];
+
+    for (let y = 0; y < this.#world.height(); y++) {
+      for (let x = 0; x < this.#world.width(); x++) {
+        const city = this.#cityAt(x, y),
+          wonders = (city?.improvements ?? [])
+            .filter(({ __ }) => (__ ?? []).includes('Wonder'))
+            .map(({ _ }) => _);
+
+        if (city && wonders.length > 0) {
+          cities.push({
+            at: `${x},${y}`,
+            seed: townSeedOf({ x, y }, city),
+            wonders,
+            ground: this.#groundOf(x, y, city.tiles),
+          });
+        }
+      }
+    }
+
+    return cities;
+  }
+
+  // The squares of the city at (`x`, `y`), but its own, as a Wonder's site sees them: those it's sent (`tiles`, the
+  //  rules' area), or those within two steps where none are; each with how many steps from it it is.
+  #groundOf(
+    x: number,
+    y: number,
+    tiles: readonly { x: number; y: number }[] | undefined
+  ): WonderGround[] {
+    const topology = this.#world.topology(),
+      area =
+        tiles === undefined
+          ? null
+          : new Set(tiles.map(({ x: tx, y: ty }) => `${tx},${ty}`)),
+      rings = new Map<string, number>([[`${x},${y}`, 0]]);
+    let edge: [number, number][] = [[x, y]];
+
+    // Out a step at a time, as far as its area reaches: two steps, or as far as is needed to reach every square sent.
+    for (
+      let ring = 1;
+      edge.length > 0 &&
+      (area === null
+        ? ring <= 2
+        : [...area].some((key) => !rings.has(key)) && ring <= 4);
+      ring++
+    ) {
+      const next: [number, number][] = [];
+
+      edge.forEach(([ex, ey]) =>
+        topology.directions().forEach((direction) => {
+          const at = topology.neighbour(ex, ey, direction);
+
+          if (at !== null && !rings.has(`${at[0]},${at[1]}`)) {
+            rings.set(`${at[0]},${at[1]}`, ring);
+            next.push(at);
+          }
+        })
+      );
+      edge = next;
+    }
+
+    const seaAt = (tile: Tile): boolean =>
+        tile.isWater === true || SEA.includes(tile.terrain?._ ?? ''),
+      seenAt = (tile: Tile): boolean =>
+        (tile.terrain?._ ?? 'Unknown') !== 'Unknown',
+      quays = new Set(
+        [...rings.keys()].flatMap((key) => {
+          const [sx, sy] = key.split(',').map(Number) as [number, number];
+
+          return this.#cityAt(sx, sy) ? [this.#quayOf(sx, sy)] : [];
+        })
+      );
+
+    return [...rings]
+      .filter(([key, ring]) => ring > 0 && (area === null || area.has(key)))
+      .map(([key, ring]): WonderGround => {
+        const [sx, sy] = key.split(',').map(Number) as [number, number],
+          tile = this.#world.get(sx, sy),
+          terrain = tile.terrain?._ ?? 'Unknown',
+          seen = seenAt(tile),
+          sea = seen && seaAt(tile),
+          land = seen && !sea,
+          around = topology
+            .directions()
+            .map((direction) => topology.neighbour(sx, sy, direction))
+            .filter((at): at is [number, number] => at !== null)
+            .map(([nx, ny]) => this.#world.get(nx, ny)),
+          features = (tile.terrain?.features ?? []).map(({ _ }) => _);
+
+        return {
+          at: key,
+          ring,
+          land,
+          sea,
+          steep: STEEP.includes(terrain),
+          taken:
+            Boolean(this.#cityAt(sx, sy)) ||
+            UNBUILT.some((name) => has(tile, name)) ||
+            (tile.goodyHut !== null && tile.goodyHut !== undefined),
+          shore: land
+            ? around.some(seaAt)
+            : sea
+            ? around.some((neighbour) => seenAt(neighbour) && !seaAt(neighbour))
+            : false,
+          quay: quays.has(key),
+          hill: terrain === 'Hills',
+          river: terrain === 'River' || features.includes('River'),
+          special: features.some((feature) => !NOT_SPECIALS.includes(feature)),
+        };
+      });
+  }
+
+  // The square, `x,y`, a city on the square at (`cx`, `cy`) has its quay's street run down to (`quayOf`), as its plan
+  //  has its sea (`overlayFor`'s): none, by no key, where it has no sea beside it.
+  #quayOf(cx: number, cy: number): string {
+    const topology = this.#world.topology(),
+      ways = topology.directions().filter((direction) => {
+        const at = topology.neighbour(cx, cy, direction);
+
+        return (
+          at !== null &&
+          SEA.includes(this.#world.get(at[0], at[1]).terrain?._ ?? '')
+        );
+      }),
+      [quay] = quayOf(
+        {
+          centre: this.layout.centre(cx, cy),
+          toward: ([dx, dy]) => this.layout.centre(cx + dx, cy + dy),
+          owns: () => false,
+        },
+        ways.map((direction) => topology.offset(direction, cx, cy))
+      ),
+      way =
+        quay === undefined
+          ? undefined
+          : ways.find((direction) => {
+              const [dx, dy] = topology.offset(direction, cx, cy);
+
+              return dx === quay[0] && dy === quay[1];
+            }),
+      at = way === undefined ? null : topology.neighbour(cx, cy, way);
+
+    return at === null ? '' : `${at[0]},${at[1]}`;
   }
 
   // The pier of the city at (`cx`, `cy`), where it has one (`pierOf`, as `overlayMesh.ts`'s `docks` lays it): the
