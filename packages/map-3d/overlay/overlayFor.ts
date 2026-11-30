@@ -91,9 +91,12 @@ export type SquareOverlay = {
   // Where it has them, every city beside it, whatever its size, by offset: each builds on its own side, and the ways in
   //  to each are kept clear.
   beside: (readonly [number, number])[];
-  // Where a Wonder stands, its neighbours seen and on the land, by offset: the ways a unit walks off it, which the Wonder keeps
-  //  off where it has room (#1471). None elsewhere.
+  // Where a Wonder stands, its neighbours seen and on the land, by offset, or at sea, those of the sea: the ways a unit
+  //  walks, or a ship sails, off it, which the Wonder keeps off where it has room (#1471). None elsewhere.
   walks?: (readonly [number, number])[];
+  // Where a Wonder stands at sea, its neighbours seen and on the land, by offset: the shore it stands nearest. None
+  //  elsewhere.
+  shore?: (readonly [number, number])[];
   // At sea, each city beside it with a pier (`docks.ts`) that may reach it, by offset, the square its quay's street
   //  runs down to, by offset, this one or a neighbour, and the side of the street it's on: what stands at sea keeps
   //  clear of its pier. None where there are none.
@@ -323,14 +326,23 @@ export const overlayFor = (
   }
 
   if (wonder !== null) {
-    overlay.walks = neighbours
-      .filter(({ tile }) => {
-        const there = tile.terrain?._ ?? 'Unknown';
+    const atSea = SEA.includes(terrain),
+      // Seen, and of the sea or not.
+      ofSea = (sea: boolean) =>
+        neighbours
+          .filter(({ tile }) => {
+            const there = tile.terrain?._ ?? 'Unknown';
 
-        // Not the sea, nor a square not yet seen, where no unit walks.
-        return !SEA.includes(there) && there !== 'Unknown';
-      })
-      .map(({ offset }) => offset);
+            return there !== 'Unknown' && SEA.includes(there) === sea;
+          })
+          .map(({ offset }) => offset);
+
+    // Where a unit walks off it, or a ship sails: not a square not yet seen.
+    overlay.walks = ofSea(atSea);
+
+    if (atSea) {
+      overlay.shore = ofSea(false);
+    }
   }
 
   if (own !== null) {

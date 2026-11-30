@@ -1784,14 +1784,20 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     Marco Polo's a walled court of tents, Michelangelo's a domed chapel, Copernicus' a tower under an observatory's
     dome, Shakespeare's the Globe, Leonardo's a workshop with its wheel, J.S. Bach's a cathedral and its spire, Isaac
     Newton's a college round a court, the Statue of Liberty, the Eiffel Tower, Women's Suffrage a domed hall with its
-    banner, the Hoover Dam across its lake, the Manhattan Project a reactor and its cooling tower, the United Nations
-    a glass slab, Apollo a rocket on its pad, SETI a dish, the Cure for Cancer a hospital; and Civ2's Sun Tzu's a
-    pagoda, Adam Smith's an exchange behind its portico. The Great Wall is a stretch of wall on its square until its
-    run (below).
+    banner, the Hoover Dam across its lake, the Manhattan Project a reactor and its cooling tower, the United Nations a
+    glass slab, Apollo a rocket on its pad, SETI a dish, the Cure for Cancer a hospital; and Civ2's Sun Tzu's a pagoda,
+    Adam Smith's an exchange behind its portico. At sea, the Colossus a bronze giant astride a rock, holding up his
+    fire, Magellan's a carrack under square sails with red crosses, Darwin's Voyage the Beagle, a low dark brig. The
+    Great Wall is a stretch of wall on its square until its run (below).
     - Each part is laid in the site's own frame, its front facing the square's middle, and scaled with the site from
       the largest footing. None reaches past its footing, and none is taller than 0.3, as the plain one.
-    - The Wonders at sea (the Colossus, Magellan's, Darwin's Voyage) come with their sites (below). One the table
-      doesn't know is the plain one: a platform of pale stone, a step at a time, with an obelisk on it.
+    - One the table doesn't know is the plain one: a platform of pale stone, a step at a time, with an obelisk on it.
+  - **At sea** (`harbour`): it stands wholly in the water, from its surface with no plinth, its hull or rock a little
+    under it. It's looked for from the way to the land beside its square (`shore`, the neighbours seen and on the land,
+    their middles' mean way from its own; north where they cancel out), not north, so it's as near its shore as there's
+    room. It keeps clear of a ship at its middle and its foam (`DOCKS.stand`, as at a city's docks), of the piers of the
+    cities beside it with docks, of what swims there, and of the ways ships sail off it to the sea beside it (`walks`,
+    at sea the neighbours of the sea).
   - **Where it stands:**
     - It's the largest of three sizes with room, and none is drawn where none has. It stands as near the unit's stand
       at its square's middle as there's room, and at that distance as near north of it as there's room, facing it.
@@ -1809,9 +1815,8 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     - It's clear of the square's roads, the roads past its corners, its rivers, its specials and the water, and of the
       ways units walk from its middle into the cities beside it, and where they stand there.
   - **Not yet:**
-    - the Wonders at sea (`harbour`) are chosen but not drawn;
     - the Great Wall's run along the edge;
-    - the Wonders at sea's looks, and models;
+    - models;
     - ruins;
     - rivals' Wonders (D9).
 

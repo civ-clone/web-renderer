@@ -39,6 +39,7 @@ import {
   strip,
 } from '@civ-clone/ui-map-3d/overlay/sprawl';
 import overlayFor from '@civ-clone/ui-map-3d/overlay/overlayFor';
+import { DOCKS } from '@civ-clone/ui-map-3d/overlay/docks';
 import {
   FARMSTEAD_COLOURS,
   FIELD_COLOURS,
@@ -653,6 +654,28 @@ const hullOf = (points: readonly Point[]): Point[] => {
     [true, true, true, true, true, null]
   );
   {
+    // At sea: in the water, its every corner, looked for from the way given (east, towards the shore), facing the
+    //  middle; none where there's no water.
+    const sea = (u: number) => (u > 5.8 ? 1 : -1),
+      afloat = on({ ground: (u) => sea(u), afloat: true, from: 0 }),
+      dry = on({ ground: () => 1, afloat: true });
+
+    expect(
+      'at sea: in the water, towards its shore, facing the middle; none where it’s dry',
+      [
+        afloat !== null &&
+          [afloat.at, ...siteFootprint(afloat)].every(([u]) => sea(u) < 0),
+        afloat !== null && afloat.at[0] > 5.5,
+        afloat !== null &&
+          Math.abs(
+            afloat.facing - Math.atan2(5.5 - afloat.at[0], 5.5 - afloat.at[1])
+          ) < 1e-9,
+        dry,
+      ],
+      [true, true, true, null]
+    );
+  }
+  {
     // Pushed out by something big at its middle, as far as its edge: on the square, or none.
     const pushed = on({ taken: [[5.5, 5.5, 0.4]] });
 
@@ -826,6 +849,38 @@ const hullOf = (points: readonly Point[]): Point[] => {
 
         if (JSON.stringify(walks) !== JSON.stringify(offsets.slice(2))) {
           faults.push(`${topologyId}: walks ${JSON.stringify(walks)}`);
+        }
+
+        // At sea: its walks those of the sea, and its shore the land beside it, seen.
+        const ocean = { _: 'Ocean', __: ['Ocean'], features: [] },
+          atSea = overlayFor(
+            { terrain: ocean, improvements: [], goodyHut: null } as never,
+            offsets.map((offset, index) => ({
+              offset,
+              tile: {
+                terrain:
+                  index === 0
+                    ? forest
+                    : index === 1
+                    ? { _: 'Unknown', __: ['Unknown'], features: [] }
+                    : ocean,
+                improvements: [],
+                city: null,
+              } as never,
+            })),
+            { name: 'Colossus', kind: 'harbour' }
+          );
+
+        if (
+          JSON.stringify([atSea?.walks, atSea?.shore]) !==
+          JSON.stringify([offsets.slice(2), offsets.slice(0, 1)])
+        ) {
+          faults.push(
+            `${topologyId}: at sea ${JSON.stringify([
+              atSea?.walks,
+              atSea?.shore,
+            ])}`
+          );
         }
 
         if (crowded?.width !== WONDER_FOOTINGS[0]![0]) {
@@ -1262,6 +1317,41 @@ const hullOf = (points: readonly Point[]): Point[] => {
           [...stoneAt.keys()].sort(),
           onLand.map(([key]) => key).sort()
         );
+
+        // The Colossus at sea, in its bronze: in the water, clear of a ship at its square's middle.
+        {
+          const bronze = laidIn(
+              land,
+              WONDER_LOOKS.Colossus!.filter(
+                ({ shape }) => shape === 'obelisk'
+              ).map(({ colour }) => colour)
+            ),
+            atSea = [...land.wonderSites()].filter(
+              ([, { kind }]) => kind === 'harbour'
+            ),
+            fault = atSea.flatMap(([key]) => {
+              const [x, y] = key.split(',').map(Number) as [number, number],
+                [cu, cv] = land.layout.centre(x, y),
+                points = bronze.get(key) ?? [],
+                nearest = hullFrom(
+                  hullOf(points.map(([u, , v]) => [u, v] as const)),
+                  [cu, cv],
+                  [cu, cv]
+                );
+
+              return points.length === 0 ||
+                nearest < DOCKS.stand + GAP - 1e-6 ||
+                points.some(([u, , v]) => land.heightAt(u, v) >= 0)
+                ? [`${key}: ${points.length} points, ${nearest} out`]
+                : [];
+            });
+
+          expect(
+            `${topologyId}: the Colossus at sea, in the water, clear of a ship’s foam at its middle`,
+            [atSea.length, [...bronze.keys()].sort(), fault],
+            [1, atSea.map(([key]) => key), []]
+          );
+        }
 
         onLand.forEach(([key, { wonder: name }]) => {
           const [x, y] = key.split(',').map(Number) as [number, number],
@@ -1842,9 +1932,9 @@ const hullOf = (points: readonly Point[]): Point[] => {
   );
 }
 
-// Each Wonder's own look (`wonderLooks.ts`): every one of Civ1's and Civ2's but those at sea, which come with their
-//  sites; each its own, on its footing, standing on its plinth, no taller than the plain one; and laid on its square
-//  as its look, as big as its site.
+// Each Wonder's own look (`wonderLooks.ts`): every one of Civ1's and Civ2's; each its own, on its footing, standing on
+//  its plinth, or those at sea from a little under the water's surface, no taller than the plain one; and laid on its
+//  square as its look, as big as its site.
 {
   const atSea = Object.keys(WONDER_SITES).filter(
       (wonder) => WONDER_SITES[wonder]!.kind === 'harbour'
@@ -1876,10 +1966,8 @@ const hullOf = (points: readonly Point[]): Point[] => {
   names.forEach((name) => {
     const look = wonderLookOf(name);
 
-    if (atSea.includes(name) !== (look === WONDER_FALLBACK)) {
-      faults.push(
-        `${name}: ${look === WONDER_FALLBACK ? 'no look' : 'a look at sea'}`
-      );
+    if (look === WONDER_FALLBACK) {
+      faults.push(`${name}: no look`);
     }
   });
 
@@ -1904,7 +1992,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
         ([x, y, z]) =>
           Math.abs(x) > across / 2 + 1e-9 ||
           Math.abs(z) > deep / 2 + 1e-9 ||
-          y < -1e-9
+          y < (atSea.includes(name) ? -0.05 : 0) - 1e-9
       ) ||
       !(tallest > 0.05 && tallest <= 0.3)
     ) {
@@ -1920,7 +2008,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
   }
 
   expect(
-    'each Wonder its own look, but those at sea, on its footing, on its plinth, taller than a house and no taller than the plain one; none alike',
+    'each Wonder its own look, on its footing, on its plinth (those at sea from a little under the surface), taller than a house and no taller than the plain one; none alike',
     faults,
     []
   );

@@ -133,10 +133,79 @@ const merlons = (
     );
   });
 
-/** Each Wonder's look, by its type name, as Civ1's and Civ2's name it; the harbour Wonders' come with their sites. */
+/**
+ * Each Wonder's look, by its type name, as Civ1's and Civ2's name it. Those at sea (`harbour`) are drawn from the
+ *  water's surface, with no plinth, their hulls and rocks a little below it.
+ */
 export const WONDER_LOOKS: {
   readonly [wonder: string]: readonly WonderPart[];
 } = {
+  // The Colossus: a bronze giant astride a rock in the harbour, his fire held up.
+  Colossus: [
+    part('box', [0, -0.04, 0], [0.14, 0.06, 0.11], '#7d776c'),
+    part('box', [0, 0.02, 0], [0.08, 0.025, 0.06], '#b9ae98'),
+    part('obelisk', [-0.022, 0.045, 0], [0.024, 0.065, 0.024], BRONZE),
+    part('obelisk', [0.022, 0.045, 0], [0.024, 0.065, 0.024], BRONZE),
+    part('obelisk', [0, 0.11, 0], [0.055, 0.06, 0.055], BRONZE),
+    part('sphere', [0, 0.17, 0], [0.026, 0.028, 0.026], BRONZE),
+    part('cylinder', [0.032, 0.145, 0], [0.01, 0.055, 0.01], BRONZE),
+    part('cone', [0.032, 0.2, 0], [0.026, 0.02, 0.026], BRONZE),
+    part('sphere', [0.032, 0.215, 0], [0.02, 0.024, 0.02], '#f08a24'),
+  ],
+  // Magellan's carrack: a high-ended hull, three masts, square sails with red crosses.
+  MagellansExpedition: [
+    part('box', [0, -0.015, 0], [0.22, 0.045, 0.07], TIMBER),
+    part('box', [-0.085, 0.03, 0], [0.05, 0.03, 0.068], TIMBER),
+    part('box', [0.09, 0.03, 0], [0.04, 0.022, 0.06], TIMBER),
+    ...(
+      [
+        [-0.05, 0.12],
+        [0.005, 0.15],
+        [0.055, 0.11],
+      ] as const
+    ).flatMap(([x, tall]) => [
+      part('cylinder', [x, 0.03, 0], [0.007, tall, 0.007], TIMBER),
+      part(
+        'box',
+        [x, 0.03 + tall * 0.35, 0],
+        [0.005, tall * 0.45, 0.09],
+        WHITE
+      ),
+      part(
+        'box',
+        [x + 0.004, 0.03 + tall * 0.5, 0],
+        [0.002, tall * 0.25, 0.012],
+        RED
+      ),
+      part('box', [x + 0.004, 0.03 + tall * 0.6, 0], [0.002, 0.012, 0.05], RED),
+    ]),
+  ],
+  // Darwin's Beagle: a low dark brig, two masts under full sail, a boat alongside.
+  DarwinsVoyage: [
+    part('box', [0, -0.012, -0.01], [0.2, 0.035, 0.06], '#2e2a28'),
+    part('box', [0, 0.013, -0.01], [0.202, 0.007, 0.061], WHITE),
+    ...(
+      [
+        [-0.04, 0.15],
+        [0.045, 0.13],
+      ] as const
+    ).flatMap(([x, tall]) => [
+      part('cylinder', [x, 0.023, -0.01], [0.007, tall, 0.007], TIMBER),
+      part(
+        'box',
+        [x, 0.023 + tall * 0.2, -0.01],
+        [0.005, tall * 0.35, 0.075],
+        CANVAS
+      ),
+      part(
+        'box',
+        [x, 0.023 + tall * 0.6, -0.01],
+        [0.005, tall * 0.3, 0.06],
+        CANVAS
+      ),
+    ]),
+    part('box', [0.02, -0.005, 0.065], [0.06, 0.012, 0.025], TIMBER),
+  ],
   // A pyramid of sandstone, a lesser one beside it.
   Pyramids: [
     part('pyramid', [-0.035, 0, -0.01], [0.17, 0.13, 0.17], SANDSTONE),
