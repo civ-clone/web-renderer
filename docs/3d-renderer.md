@@ -1777,18 +1777,33 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
       seed whose area it shares.
   - **Clearing the ground:** no city's houses spread onto its square, nothing grows there, and woods beside it stop at
     it. No farm's built there, and fields' rows stop short of it. It's hidden with the towns (`t`).
-  - **The placeholder,** the same for every Wonder: a platform of pale stone, a step at a time, with an obelisk on it.
+  - **Its look** (5.2, `packages/models-builtin/wonderLooks.ts`): each Wonder's own, made by code until a set has a
+    model of it, a few plain shapes on a plinth of pale stone across its site, enough to tell one from another: the
+    Pyramids two pyramids, the Hanging Gardens green terraces, the Lighthouse a white tower and its light, the Great
+    Library a hall behind a row of columns, the Oracle a round temple, King Richard's a keep with towers at its corners,
+    Marco Polo's a walled court of tents, Michelangelo's a domed chapel, Copernicus' a tower under an observatory's
+    dome, Shakespeare's the Globe, Leonardo's a workshop with its wheel, J.S. Bach's a cathedral and its spire, Isaac
+    Newton's a college round a court, the Statue of Liberty, the Eiffel Tower, Women's Suffrage a domed hall with its
+    banner, the Hoover Dam across its lake, the Manhattan Project a reactor and its cooling tower, the United Nations
+    a glass slab, Apollo a rocket on its pad, SETI a dish, the Cure for Cancer a hospital; and Civ2's Sun Tzu's a
+    pagoda, Adam Smith's an exchange behind its portico. The Great Wall is a stretch of wall on its square until its
+    run (below).
+    - Each part is laid in the site's own frame, its front facing the square's middle, and scaled with the site from
+      the largest footing. None reaches past its footing, and none is taller than 0.3, as the plain one.
+    - The Wonders at sea (the Colossus, Magellan's, Darwin's Voyage) come with their sites (below). One the table
+      doesn't know is the plain one: a platform of pale stone, a step at a time, with an obelisk on it.
+  - **Where it stands:**
     - It's the largest of three sizes with room, and none is drawn where none has. It stands as near the unit's stand
       at its square's middle as there's room, and at that distance as near north of it as there's room, facing it.
       So it's behind the unit where it fits there, but beside or in front of it where roads leave it no room to the
       north.
     - **Off the walks** (#1471): it keeps 0.03 (`WALK_ROOM`, a unit's shoulders) either side of the way a unit walks
-      from the square's middle to each neighbour seen and on the land, where no road takes it and no city stands (a
-      city's has its lane, above), wherever it has room to on the square; where it hasn't, it's laid as if they weren't there, and a unit walks through it. On the square and
-      staggered-iso grids, with walks an eighth of a turn apart, that's the middle size, a sixteenth of a turn off
-      north; on hex-odd-r, with no neighbour due north, the largest, due north. (Chosen on 2026-11-30: a smaller
-      Wonder clear of the walks over a larger one a unit walks through; moving the unit's stand in front of it would
-      touch every walk, fortified bank and battle on the square.)
+      from the square's middle to each neighbour seen and on the land, where no road takes it and no city stands (those
+      have their own lane, below), wherever it has room to on the square; where it hasn't, it's laid as if they weren't
+      there, and a unit walks through it. On the square and staggered-iso grids, with walks an eighth of a turn apart,
+      that's the middle size, a sixteenth of a turn off north; on hex-odd-r, with no neighbour due north, the largest,
+      due north. (Chosen on 2026-11-30: a smaller Wonder clear of the walks over a larger one a unit walks through;
+      moving the unit's stand in front of it would touch every walk, fortified bank and battle on the square.)
     - It keeps the room a city's buildings do round a unit there (`UNIT_ROOM`), for its ring and a fortified unit's
       bank.
     - It's clear of the square's roads, the roads past its corners, its rivers, its specials and the water, and of the
@@ -1796,7 +1811,7 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
   - **Not yet:**
     - the Wonders at sea (`harbour`) are chosen but not drawn;
     - the Great Wall's run along the edge;
-    - each Wonder's own placeholder, and models;
+    - the Wonders at sea's looks, and models;
     - ruins;
     - rivals' Wonders (D9).
 

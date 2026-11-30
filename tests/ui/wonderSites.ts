@@ -12,6 +12,12 @@ import {
   byWonderOrder,
   wonderSiteOf,
 } from '@civ-clone/ui-models-builtin/wonders';
+import {
+  WONDER_FALLBACK,
+  WONDER_LOOKS,
+  WONDER_LOOK_FOOTING,
+  wonderLookOf,
+} from '@civ-clone/ui-models-builtin/wonderLooks';
 import wonderSites, {
   WONDER_FOOTINGS,
   WonderCity,
@@ -47,7 +53,7 @@ import Land from '@civ-clone/ui-map-3d/Land';
 import { Stage } from '@civ-clone/ui-map-3d/stage';
 import World from '@civ-clone/ui-map/components/World';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
-import { Color } from 'three';
+import { Color, Euler, Vector3 } from 'three';
 
 const failures: string[] = [];
 let checks = 0;
@@ -715,8 +721,9 @@ const hullOf = (points: readonly Point[]): Point[] => {
         // Laid with a city at `cityAt`, by offset, and a Wonder, or none.
         laid = (
           cityAt: readonly [number, number],
-          wonder: boolean
-        ): { grown: number; stone: [number, number][] } => {
+          wonder: boolean,
+          name = 'Pyramids'
+        ): { grown: number; stone: [number, number][]; top: number } => {
           const into = soup(),
             { grown } = layOverlay(
               overlayFor(
@@ -732,7 +739,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
                         : null,
                   } as never,
                 })),
-                wonder ? { name: 'Pyramids', kind: 'land' } : null
+                wonder ? { name, kind: 'land' } : null
               )!,
               place,
               into
@@ -749,7 +756,13 @@ const hullOf = (points: readonly Point[]): Point[] => {
             }
           }
 
-          return { grown: grown.length, stone };
+          return {
+            grown: grown.length,
+            stone,
+            top: Math.max(
+              ...into.positions.filter((_, index) => index % 3 === 1)
+            ),
+          };
         };
       {
         // On open ground, off every way a unit walks off it to its neighbours, where there's room on any grid; and
@@ -819,6 +832,27 @@ const hullOf = (points: readonly Point[]): Point[] => {
           faults.push(`${topologyId}: no room off the walks ${crowded?.width}`);
         }
       }
+      {
+        // Each its own look on its square: the Eiffel Tower over the Pyramids, as tall as its look over its plinth,
+        //  scaled with its site.
+        const away: [number, number] = [99, 99],
+          pyramids = laid(away, true, 'Pyramids').top,
+          eiffel = laid(away, true, 'EiffelTower').top,
+          tallest = (name: string) =>
+            Math.max(
+              ...wonderLookOf(name).map(({ at, size }) => at[1] + size[1])
+            );
+
+        if (
+          !(eiffel > pyramids + 0.05) ||
+          Math.abs(
+            eiffel / pyramids - tallest('EiffelTower') / tallest('Pyramids')
+          ) > 0.2
+        ) {
+          faults.push(`${topologyId}: Eiffel ${eiffel}, Pyramids ${pyramids}`);
+        }
+      }
+
       offsets.forEach((cityAt) => {
         const without = laid(cityAt, false),
           { grown, stone } = laid(cityAt, true),
@@ -1805,6 +1839,90 @@ const hullOf = (points: readonly Point[]): Point[] => {
       ].map(({ kind }) => kind),
     ],
     [{ kind: 'land' }, ['land']]
+  );
+}
+
+// Each Wonder's own look (`wonderLooks.ts`): every one of Civ1's and Civ2's but those at sea, which come with their
+//  sites; each its own, on its footing, standing on its plinth, no taller than the plain one; and laid on its square
+//  as its look, as big as its site.
+{
+  const atSea = Object.keys(WONDER_SITES).filter(
+      (wonder) => WONDER_SITES[wonder]!.kind === 'harbour'
+    ),
+    names = [
+      ...new Set([...Object.keys(Civ1Wonders), ...Object.keys(Civ2Wonders)]),
+    ],
+    [across, deep] = WONDER_LOOK_FOOTING,
+    // The corners of each part's box, turned and tipped as it's drawn, across, up and deep.
+    cornersOf = (look: (typeof WONDER_FALLBACK)[number]) => {
+      const [x, y, z] = look.at,
+        [w, h, d] = look.size,
+        turn = new Euler(look.tip ?? 0, look.turn ?? 0, 0, 'YXZ');
+
+      return [-1, 1].flatMap((a) =>
+        [0, 1].flatMap((b) =>
+          [-1, 1].map((c) => {
+            const corner = new Vector3((a * w) / 2, b * h - h / 2, (c * d) / 2)
+              .applyEuler(turn)
+              .add(new Vector3(x, y + h / 2, z));
+
+            return [corner.x, corner.y, corner.z] as const;
+          })
+        )
+      );
+    },
+    faults: string[] = [];
+
+  names.forEach((name) => {
+    const look = wonderLookOf(name);
+
+    if (atSea.includes(name) !== (look === WONDER_FALLBACK)) {
+      faults.push(
+        `${name}: ${look === WONDER_FALLBACK ? 'no look' : 'a look at sea'}`
+      );
+    }
+  });
+
+  [
+    ...Object.entries(WONDER_LOOKS),
+    ['fallback', WONDER_FALLBACK] as const,
+  ].forEach(([name, look]) => {
+    // A pyramid's, an obelisk's foot square, and neither tipped, nor a gable: drawn as the table says only so.
+    look
+      .filter(({ shape }) => ['pyramid', 'obelisk', 'gable'].includes(shape))
+      .forEach(({ shape, size, tip }) => {
+        if ((tip ?? 0) !== 0 || (shape !== 'gable' && size[0] !== size[2])) {
+          faults.push(`${name}: a ${shape} ${size} tipped ${tip}`);
+        }
+      });
+
+    const corners = look.flatMap(cornersOf),
+      tallest = Math.max(...corners.map(([, y]) => y));
+
+    if (
+      corners.some(
+        ([x, y, z]) =>
+          Math.abs(x) > across / 2 + 1e-9 ||
+          Math.abs(z) > deep / 2 + 1e-9 ||
+          y < -1e-9
+      ) ||
+      !(tallest > 0.05 && tallest <= 0.3)
+    ) {
+      faults.push(`${name}: off its footing or ${tallest} tall`);
+    }
+  });
+
+  if (
+    new Set(Object.values(WONDER_LOOKS).map((look) => JSON.stringify(look)))
+      .size !== Object.keys(WONDER_LOOKS).length
+  ) {
+    faults.push('two Wonders look alike');
+  }
+
+  expect(
+    'each Wonder its own look, but those at sea, on its footing, on its plinth, taller than a house and no taller than the plain one; none alike',
+    faults,
+    []
   );
 }
 
