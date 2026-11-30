@@ -4238,10 +4238,11 @@ const inTheSea = (y: number): boolean => y < seaFloor.shore;
 const SPECIAL_LEAN = 0.16 * Math.sin(0.15) * 0.5;
 
 // How long a special's piece drawn by a set's model is, laid round a point as the built-in set's are, at its own size:
-//  as long as the built-in set's whale and fish, and the rest as a crop's.
+//  as long as the built-in set's whale (its back, 0.24 long, and its flukes past it) and fish (0.065), and the rest as
+//  a crop's.
 const SPECIAL_MODEL_LENGTH: {
   readonly [shape in SpecialLook['shape']]?: number;
-} = { whale: 0.48, fish: 0.13 };
+} = { whale: 0.13 + 0.0175 + 0.12, fish: 0.065 };
 
 /**
  * One special drawn by a set's models (`models`), round `at`, as big as `room` has space for, each copy laid as a set's
@@ -4329,17 +4330,15 @@ const specialModels = (
 
   const afloat = look.shape === 'fish' || look.shape === 'whale',
     f = Math.min(1, room / (SPECIAL_REACH[look.shape] ?? room)),
-    scale =
+    out = look.count === 1 ? 0 : (look.shape === 'fish' ? 0.08 : 0.075) * f,
+    // As long as its piece, and never reaching past its room from the ring, whatever its own width.
+    scale = Math.min(
       ((SPECIAL_MODEL_LENGTH[look.shape] ?? 0.15) * f) /
-      Math.max(along * 2, 1e-6);
+        Math.max(along * 2, 1e-6),
+      Math.max(room - out, 0) / Math.max(Math.hypot(along, across), 1e-6)
+    );
 
-  ring(
-    layer,
-    look.count,
-    at,
-    (look.shape === 'fish' ? 0.08 : 0.075) * f,
-    n
-  ).forEach(([u, v, angle], index) => {
+  ring(layer, look.count, at, out, n).forEach(([u, v, angle], index) => {
     const y = layer.ground(u, v, afloat);
 
     if (!afloat && inTheSea(y)) {

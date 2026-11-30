@@ -930,12 +930,12 @@ How plants are placed:
       a feature draws it everywhere; a later set's `Tundra:Game` is drawn only where no earlier set draws `Game`
       (`drawnFirst`, as for plants). The sets that ship draw horses (three coats), bison, caribou on the tundra, foxes
       and tuna (models-realistic-cc0), and elephants, elk, seals, pheasants and blue whales (models-realistic-by).
-    - **A herd** stands as the built-in set's does, as many beasts, each the next of the special's models in their ids'
-      order, spaced by the model's own reach: as big as its room allows, and no longer than the built-in set's beast at
-      its biggest, so a herd is as big beside the rest as it was.
-    - **The rest** lie round a ring as the built-in set's pieces do, each as long as its piece: a whale (0.48 at its
-      own size) and fish (0.13) at the water's surface, on their origins (a whale's at its waterline, a fish's at its
-      middle), the rest 0.15 long on the land, none in the sea.
+    - **A herd** stands as the built-in set's does, as many beasts, each the next of the special's models in the
+      order its set names them, spaced by the biggest model's reach: as big as its room allows, and no longer than the
+      built-in set's beast at its biggest, so a herd is as big beside the rest as it was.
+    - **The rest** lie round a ring as the built-in set's pieces do, each as long as its piece and never reaching past
+      its room: a whale (0.27 at its own size, back and flukes) and fish (0.065) at the water's surface, on their
+      origins (a whale's at its waterline, a fish's at its middle), the rest 0.15 long on the land, none in the sea.
     - **Drawn** instanced, a draw for each model's parts in each chunk at each copy of the world, never thinned far
       off as trees are. A model that can't be had leaves the built-in set's beast.
     - **Not yet:** their idles (`rigged` in the manifest), played near the camera; a fish leaping.
@@ -2282,7 +2282,7 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
     letters only), drawn by one of its models;
   - each special it draws, where it draws any (`names.special`, §5.2): by the engine's name for the feature (`Horse`),
     or the feature on a terrain of its own (`Tundra:Game`), letters only and never a river, drawn by one of its models,
-    or by a list of them a herd's beasts take in turn.
+    or by a list of them a herd's beasts take in turn; never by a model that draws a plant.
 
   A manifest that isn't one is refused, saying why, and the map draws the built-in set's figures.
 - **Loading** (`loadModels.ts`): the stage fetches the manifest, then each model that draws a unit type, a plant or a

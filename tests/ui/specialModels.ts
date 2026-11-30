@@ -96,6 +96,18 @@ const manifestOf = (special: unknown): unknown => ({
     ].map((said) => said !== 'ok'),
     Array(7).fill(true)
   );
+  expect(
+    'a model drawing both a plant and a special: refused',
+    typeof readModelManifest({
+      ...(manifestOf({ Horse: ['b', 'c'] }) as object),
+      names: {
+        unit: { Warrior: 'a' },
+        plant: { conifer: 'c' },
+        special: { Horse: ['b', 'c'] },
+      },
+    }) === 'string',
+    true
+  );
 
   const manifest = readModelManifest(
     manifestOf({ Horse: ['b', 'c', 'b'], Fish: 'c' })
@@ -292,6 +304,7 @@ const manifestOf = (special: unknown): unknown => ({
               u: numbers[n * PLANT_NUMBERS]!,
               v: numbers[n * PLANT_NUMBERS + 2]!,
               scale: numbers[n * PLANT_NUMBERS + 3]!,
+              facing: numbers[n * PLANT_NUMBERS + 4]!,
             }))
           ),
           cap = (beastReach('ox').along * 1.1) / bison.along,
@@ -318,6 +331,25 @@ const manifestOf = (special: unknown): unknown => ({
         if (builtIn) {
           faults.push(`${way}: the built-in set's oxen laid too`);
         }
+
+        // Side by side, each facing (+z turned by its facing) across the line they stand along, as the built-in set's
+        //  graze: only a little off, as each is turned a little its own way and stands a little ahead or behind.
+        const ends = [...copies].sort((a, b) => a.u - b.u || a.v - b.v),
+          first = ends[0]!,
+          last = ends[ends.length - 1]!,
+          line = Math.hypot(last.u - first.u, last.v - first.v);
+
+        copies.forEach(({ facing }) => {
+          const along =
+            Math.abs(
+              (last.u - first.u) * Math.sin(facing) +
+                (last.v - first.v) * Math.cos(facing)
+            ) / line;
+
+          if (!(along < 0.5)) {
+            faults.push(`${way}: a bison facing along its herd (${along})`);
+          }
+        });
       }
 
       // A beast thin as a rake: as long as the built-in set's at its biggest, not as big as its room, which its length
@@ -351,12 +383,52 @@ const manifestOf = (special: unknown): unknown => ({
         if (none.plants.size !== 0 || none.positions.length === 0) {
           faults.push(`${way}: no built-in whale without models`);
         }
+
+        // As long as the built-in set's whale, its back and flukes, and not much shorter on a square of its own.
+        const long = 2 * whale.along * at[3]!;
+
+        if (!(long <= 0.13 + 0.0175 + 0.12 + 1e-9 && long > 0.2)) {
+          faults.push(`${way}: the whale ${long} long`);
+        }
+      }
+
+      // A whale far wider than it's long: never reaching past the most room a special takes (0.2), as its length alone
+      //  would let it.
+      {
+        const wide: SpecialModels = { ids: ['wide'], across: 40, along: 12.5 },
+          at = lay('Ocean', 'Whales', wide, -0.2).plants.get('wide') ?? [],
+          reach = Math.hypot(wide.across, wide.along) * (at[3] ?? Infinity);
+
+        if (!(reach <= 0.2 + 1e-9)) {
+          faults.push(`${way}: a wide whale reaching ${reach}`);
+        }
+      }
+
+      // A shoal of tuna, at the surface, as many as the built-in set's, each as long as its fish and swimming round.
+      {
+        const tuna: SpecialModels = { ids: ['tuna'], across: 0.12, along: 0.5 },
+          at = lay('Ocean', 'Fish', tuna, -0.2).plants.get('tuna') ?? [],
+          copies = Array.from({ length: at.length / PLANT_NUMBERS }, (_, n) =>
+            at.slice(n * PLANT_NUMBERS, (n + 1) * PLANT_NUMBERS)
+          );
+
+        if (copies.length !== specialTable.Fish!.count) {
+          faults.push(`${way}: ${copies.length} tuna`);
+        }
+
+        copies.forEach((copy) => {
+          const long = 2 * tuna.along * copy[3]!;
+
+          if (copy[1] !== 0 || !(long <= 0.065 + 1e-9 && long > 0.04)) {
+            faults.push(`${way}: a tuna ${long} long at ${copy[1]}`);
+          }
+        });
       }
     }
   );
 
   expect(
-    'on every grid, a herd’s beasts as many as the built-in set’s, each the next model, on the square, no bigger than the built-in beast, none of the built-in set’s with them; a whale at the surface; the built-in set’s without models',
+    'on every grid, a herd’s beasts as many as the built-in set’s, each the next model, on the square, no bigger than the built-in beast, facing across their line, none of the built-in set’s with them; a whale and tuna at the surface, as long as the built-in set’s; the built-in set’s without models',
     faults.slice(0, 6),
     []
   );
@@ -404,6 +476,8 @@ const manifestOf = (special: unknown): unknown => ({
     specials = new Map<string, SpecialModels>([
       ['Buffalo', { ids: ['bison'], across: 0.52, along: 1.3 }],
       ['Whales', { ids: ['whale'], across: 5.4, along: 12.5 }],
+      ['Game', { ids: ['elk'], across: 0.4, along: 1.2 }],
+      ['Tundra:Game', { ids: ['caribou'], across: 0.4, along: 1.1 }],
     ]),
     faults: string[] = [];
 
@@ -413,11 +487,20 @@ const manifestOf = (special: unknown): unknown => ({
           const x = index % size,
             y = Math.floor(index / size),
             water = y >= 20,
-            terrain = water ? 'Ocean' : 'Plains',
+            // Game in the forest and on the tundra, south of the plains.
+            terrain = water
+              ? 'Ocean'
+              : y >= 16
+              ? 'Tundra'
+              : y >= 12
+              ? 'Forest'
+              : 'Plains',
             feature =
               (x * 7 + y * 3) % 11 === 0
                 ? water
                   ? 'Whales'
+                  : y >= 12
+                  ? 'Game'
                   : 'Buffalo'
                 : null;
 
@@ -477,19 +560,17 @@ const manifestOf = (special: unknown): unknown => ({
           faults.push(`${topologyId}: chunk ${key}, towns hidden`)
         );
 
-      if (
-        ![...overlays.values()].some(
-          (laid) => laid.includes('"whale"') && laid.includes('"bison"')
-        ) &&
-        ![...overlays.values()].some((laid) => laid.includes('"whale"'))
-      ) {
-        faults.push(`${topologyId}: no whale laid`);
-      }
+      // Each drawn: the tundra's own caribou there, and elk in the forest.
+      ['whale', 'bison', 'elk', 'caribou'].forEach((id) => {
+        if (![...overlays.values()].some((laid) => laid.includes(`"${id}"`))) {
+          faults.push(`${topologyId}: no ${id} laid`);
+        }
+      });
     }
   );
 
   expect(
-    'on every grid, the land laid as a fresh map lays it once the specials’ models arrive, the towns shown and hidden, whales laid at sea',
+    'on every grid, the land laid as a fresh map lays it once the specials’ models arrive, the towns shown and hidden, whales laid at sea, caribou on the tundra and elk in the forest',
     faults.slice(0, 6),
     []
   );

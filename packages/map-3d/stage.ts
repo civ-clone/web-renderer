@@ -287,7 +287,8 @@ export interface Stage {
    *  again once its rigged copy is, where it has one. Each that draws plants (trees) is drawn wherever an overlay's
    *  plants name it, and `grown` is told of it as it's ready, with the plants it draws. Each that draws specials (a
    *  herd's beasts, a whale) is drawn likewise, each copy as big as it's laid, and never fewer far off, and
-   *  `specialised` is told of it as it's ready, with the specials it draws and how far it reaches round its origin.
+   *  `specialised` is told of it as it's ready, with the specials it draws, how far it reaches round its origin, and
+   *  for each special the models its herd's beasts take in turn (by their ids among every set's).
    *  Resolves once all have been tried, or rejects saying why there's none. A stage that draws no models has none.
    */
   loadModels?(
@@ -297,7 +298,8 @@ export interface Stage {
     specialised?: (
       id: string,
       specials: readonly string[],
-      size: SpecialSize
+      size: SpecialSize,
+      herds: readonly (readonly string[])[]
     ) => void
   ): Promise<void>;
   dispose(): void;
@@ -2321,7 +2323,7 @@ export const createStage: StageFactory = (
           grown?.(key, plants, made.reach);
         },
         // A model drawing specials: drawn wherever an overlay's specials name it, as a plant's model is.
-        (id, model, specials) => {
+        (id, model, specials, herds) => {
           if (disposed) {
             model.parts.forEach(({ geometry, map }) => {
               geometry.dispose();
@@ -2335,7 +2337,12 @@ export const createStage: StageFactory = (
             { made, size } = specialModelOf(model);
 
           plantModels.set(key, made);
-          specialised?.(key, specials, size);
+          specialised?.(
+            key,
+            specials,
+            size,
+            herds.map((herd) => herd.map((each) => modelKey(url, each)))
+          );
         }
       );
     },

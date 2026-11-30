@@ -337,6 +337,16 @@ export const readModelManifest = (json: unknown): ModelManifest | string => {
     return `special ${unspecial[0]}: not a feature, or drawn by a model the set hasn't`;
   }
 
+  // A plant's model is drawn as tall as its plant, a special's as big as its room, so no model draws both.
+  const planted = new Set(Object.values(names.plant ?? {})),
+    both = Object.entries(names.special ?? {}).find(([, ids]) =>
+      (Array.isArray(ids) ? ids : [ids]).some((id) => planted.has(id))
+    );
+
+  if (both !== undefined) {
+    return `special ${both[0]}: drawn by a model that draws a plant`;
+  }
+
   // Each model with its rigged copy as far as the map can play it, or none.
   return {
     ...json,

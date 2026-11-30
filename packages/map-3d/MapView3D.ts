@@ -542,11 +542,12 @@ export class MapView3D implements MapRenderer {
   // How far each model drawing plants reaches round its origin, for each of its height, by its id: the room it takes.
   #plantReaches = new Map<string, number>();
   // The models each special's drawn with, by the special as a set names it (`Horse`, `Tundra:Game`), from the sets of
-  //  models as each model's loaded, each by its id with how far it reaches, with the rank of the set they're from: the
-  //  earliest set that draws it draws it, and the built-in set's beasts the rest.
+  //  models as each model's loaded, each by its id with how far it reaches, the order its herd's beasts take them in
+  //  as its set names them, and the rank of the set they're from: the earliest set that draws it draws it, and the
+  //  built-in set's beasts the rest.
   #specials = new Map<
     string,
-    { rank: number; ids: Map<string, SpecialSize> }
+    { rank: number; ids: Map<string, SpecialSize>; herd: readonly string[] }
   >();
   // Whether models have arrived since the squares were last marked: they're all marked again at the next frame, once
   //  however many arrived.
@@ -822,12 +823,12 @@ export class MapView3D implements MapRenderer {
               grown = true;
             });
         },
-        (id, specials, size) => {
+        (id, specials, size, herds) => {
           if (this.#disposed) {
             return;
           }
 
-          specials.forEach((special) => {
+          specials.forEach((special, k) => {
             const drawn = this.#specials.get(special);
 
             // A herd's models, each as it arrives, from the same set; an earlier set's left as they are.
@@ -835,6 +836,7 @@ export class MapView3D implements MapRenderer {
               this.#specials.set(special, {
                 rank,
                 ids: new Map([[id, size]]),
+                herd: herds[k] ?? [id],
               });
               grown = true;
             } else if (drawn.rank === rank) {
@@ -857,8 +859,8 @@ export class MapView3D implements MapRenderer {
 
   // Every plant and special a set's models draw laid again with them: a kind on a terrain of its own with its own
   //  model, but only where no earlier set draws the kind, so the earliest set draws it, as with units; and a feature on
-  //  a terrain of its own likewise. A herd's beasts take a special's models in turn, in their ids' order, whichever
-  //  arrived first, each as far as the first reaches.
+  //  a terrain of its own likewise. A herd's beasts take a special's models in turn, in the order its set names them,
+  //  of those that arrived, each spaced as far as the biggest reaches.
   #growPlants(): void {
     const plants = new Map<string, string>(),
       specials = new Map<string, SpecialModels>();
@@ -867,10 +869,15 @@ export class MapView3D implements MapRenderer {
       plants.set(plant, this.#plants.get(plant)!.id)
     );
     drawnFirst(this.#specials).forEach((special) => {
-      const ids = [...this.#specials.get(special)!.ids.keys()].sort(),
-        { across, along } = this.#specials.get(special)!.ids.get(ids[0]!)!;
+      const { ids: arrived, herd } = this.#specials.get(special)!,
+        ids = herd.filter((id) => arrived.has(id)),
+        sizes = [...arrived.values()];
 
-      specials.set(special, { ids, across, along });
+      specials.set(special, {
+        ids,
+        across: Math.max(...sizes.map(({ across }) => across)),
+        along: Math.max(...sizes.map(({ along }) => along)),
+      });
     });
 
     this.#land.growWith(plants, ...this.#focus(), this.#plantReaches, specials);
