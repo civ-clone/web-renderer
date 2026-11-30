@@ -37,6 +37,7 @@ import {
   FARMSTEAD_COLOURS,
   FIELD_COLOURS,
   OverlayPlace,
+  WALK_ROOM,
   WONDER_STONE,
   layOverlay,
   soup,
@@ -750,6 +751,74 @@ const hullOf = (points: readonly Point[]): Point[] => {
 
           return { grown: grown.length, stone };
         };
+      {
+        // On open ground, off every way a unit walks off it to its neighbours, where there's room on any grid; and
+        //  across them, the largest, where there's none.
+        const paths = offsets.map(
+            (offset): [[number, number], [number, number]] => [
+              [place.centre[0], place.centre[1]],
+              [place.toward(offset)[0], place.toward(offset)[1]],
+            ]
+          ),
+          clear: WonderClear = {
+            lines: [],
+            line: 0.05,
+            lanes: [],
+            lane: WALKWAY,
+            channels: [],
+            taken: [],
+            stand: UNIT_ROOM,
+            ground: () => 1,
+          },
+          site = wonderSiteOn(place, { ...clear, paths, path: WALK_ROOM }),
+          corners = site === null ? [] : siteFootprint(site),
+          crowded = wonderSiteOn(place, { ...clear, paths, path: 1 });
+
+        // The middle size a sixteenth of a turn off north where walks are an eighth of a turn apart; on hex-odd-r,
+        //  with no neighbour due north, the largest, due north.
+        const [width, turn] =
+          topologyId === 'hex-odd-r'
+            ? [WONDER_FOOTINGS[0]![0], 0]
+            : [WONDER_FOOTINGS[1]![0], Math.PI / 8];
+
+        if (
+          site === null ||
+          site.width !== width ||
+          Math.abs(Math.abs(site.facing) - turn) > 1e-6 ||
+          !paths.every((path) =>
+            apart(corners, strip(path, WALK_ROOM), GAP - 1e-9)
+          )
+        ) {
+          faults.push(`${topologyId}: on open ground ${JSON.stringify(site)}`);
+        }
+
+        // Walks only to the neighbours seen and on the land.
+        const walks = overlayFor(
+          { terrain: forest, improvements: [], goodyHut: null } as never,
+          offsets.map((offset, index) => ({
+            offset,
+            tile: {
+              terrain:
+                index === 0
+                  ? { _: 'Ocean', __: ['Ocean'], features: [] }
+                  : index === 1
+                  ? { _: 'Unknown', __: ['Unknown'], features: [] }
+                  : forest,
+              improvements: [],
+              city: null,
+            } as never,
+          })),
+          { name: 'Pyramids', kind: 'land' }
+        )?.walks;
+
+        if (JSON.stringify(walks) !== JSON.stringify(offsets.slice(2))) {
+          faults.push(`${topologyId}: walks ${JSON.stringify(walks)}`);
+        }
+
+        if (crowded?.width !== WONDER_FOOTINGS[0]![0]) {
+          faults.push(`${topologyId}: no room off the walks ${crowded?.width}`);
+        }
+      }
       offsets.forEach((cityAt) => {
         const without = laid(cityAt, false),
           { grown, stone } = laid(cityAt, true),
@@ -774,6 +843,21 @@ const hullOf = (points: readonly Point[]): Point[] => {
             fromWay = hullFrom(hull, place.centre, stand),
             fromStand = hullFrom(hull, stand, stand);
 
+          // And off the ways units walk to its other neighbours (#1471).
+          const fromWalks = Math.min(
+            ...offsets
+              .filter(
+                (offset) => offset[0] !== cityAt[0] || offset[1] !== cityAt[1]
+              )
+              .map((offset) =>
+                hullFrom(hull, place.centre, place.toward(offset))
+              )
+          );
+
+          if (fromWalks < WALK_ROOM - 1e-6) {
+            faults.push(`${way}: its stone ${fromWalks} from a walk`);
+          }
+
           if (
             fromMiddle < UNIT_ROOM + GAP - 1e-6 ||
             fromWay < WALKWAY - 1e-6 ||
@@ -793,7 +877,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
   );
 
   expect(
-    'in a forest on every grid, a city beside it each way: nothing grown where a Wonder stands, its placeholder clear of the unit’s stand, ring and bank and of the way into the city',
+    'in a forest on every grid, a city beside it each way: nothing grown where a Wonder stands, its placeholder clear of the unit’s stand, ring and bank, of the way into the city, and of the ways to its other neighbours; on open ground off every walk, at least the middle size; across them, the largest, where there’s no room off them',
     [...new Set(faults)].slice(0, 6),
     []
   );

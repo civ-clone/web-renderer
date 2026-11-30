@@ -182,6 +182,13 @@ export type WonderClear = {
     readonly [number, number]
   ])[];
   lane: number;
+  // The ways units walk off it to the land beside it, where no road takes them nor a city's there, kept `path` either
+  //  side where there's room, and walked through where there's not.
+  paths?: readonly (readonly [
+    readonly [number, number],
+    readonly [number, number]
+  ])[];
+  path?: number;
   // The rivers' channels through it, each line of each course and how far either side its bed reaches.
   channels: readonly (readonly [
     readonly [number, number],
@@ -220,59 +227,70 @@ export const wonderSiteOn = (
         .map(([a, b]) => strip([a, b], clear.lane)),
       ...clear.channels.map(([a, b, reach]) => channelStrip([a, b, reach])),
     ],
+    // The ways units walk off it, each kept clear where there's room for the Wonder anywhere: first with them, then not.
+    walking = [
+      (clear.paths ?? [])
+        .filter(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]) > 0)
+        .map(([a, b]) => strip([a, b], clear.path ?? 0)),
+      [],
+    ],
     // A road on its own, a line of no length: kept clear all round it.
     points = clear.lines
       .filter(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]) === 0)
       .map(([a]) => a);
 
-  for (const [width, depth] of WONDER_FOOTINGS) {
-    for (
-      let out = clear.stand + GAP + depth / 2;
-      out - depth / 2 <= 0.75;
-      out += WONDER_OUT
-    ) {
-      for (const turn of turns) {
-        const angle = -Math.PI / 2 + turn * WONDER_TURN,
-          at: [number, number] = [
-            u + Math.cos(angle) * out,
-            v + Math.sin(angle) * out,
-          ],
-          site: Site = {
-            at,
-            facing: Math.atan2(u - at[0], v - at[1]),
-            width,
-            depth,
-          },
-          corners = siteFootprint(site),
-          edges = corners.map(([cu, cv], index): [number, number] => {
-            const [nu, nv] = corners[(index + 1) % corners.length]!;
+  for (const paths of walking.filter(
+    (each, index) => index === 0 || walking[0]!.length > 0
+  )) {
+    for (const [width, depth] of WONDER_FOOTINGS) {
+      for (
+        let out = clear.stand + GAP + depth / 2;
+        out - depth / 2 <= 0.75;
+        out += WONDER_OUT
+      ) {
+        for (const turn of turns) {
+          const angle = -Math.PI / 2 + turn * WONDER_TURN,
+            at: [number, number] = [
+              u + Math.cos(angle) * out,
+              v + Math.sin(angle) * out,
+            ],
+            site: Site = {
+              at,
+              facing: Math.atan2(u - at[0], v - at[1]),
+              width,
+              depth,
+            },
+            corners = siteFootprint(site),
+            edges = corners.map(([cu, cv], index): [number, number] => {
+              const [nu, nv] = corners[(index + 1) % corners.length]!;
 
-            return [(cu + nu) / 2, (cv + nv) / 2];
-          });
+              return [(cu + nu) / 2, (cv + nv) / 2];
+            });
 
-        // The quickest looks first.
-        if (
-          fromSite([u, v], site) >= clear.stand + GAP - 1e-9 &&
-          siteFootprint({
-            ...site,
-            width: width + GAP * 2,
-            depth: depth + GAP * 2,
-          }).every(([cu, cv]) => place.owns(cu, cv)) &&
-          [at, ...corners, ...edges].every(
-            ([gu, gv]) => clear.ground(gu, gv) >= 0
-          ) &&
-          clear.taken.every(
-            ([tu, tv, room]) => fromFootprint([tu, tv], corners) >= room + GAP
-          ) &&
-          points.every(
-            (point) => fromFootprint(point, corners) >= clear.line + GAP
-          ) &&
-          strips.every(
-            (each) =>
-              boxesApart(corners, each, GAP) || apart(corners, each, GAP)
-          )
-        ) {
-          return site;
+          // The quickest looks first.
+          if (
+            fromSite([u, v], site) >= clear.stand + GAP - 1e-9 &&
+            siteFootprint({
+              ...site,
+              width: width + GAP * 2,
+              depth: depth + GAP * 2,
+            }).every(([cu, cv]) => place.owns(cu, cv)) &&
+            [at, ...corners, ...edges].every(
+              ([gu, gv]) => clear.ground(gu, gv) >= 0
+            ) &&
+            clear.taken.every(
+              ([tu, tv, room]) => fromFootprint([tu, tv], corners) >= room + GAP
+            ) &&
+            points.every(
+              (point) => fromFootprint(point, corners) >= clear.line + GAP
+            ) &&
+            [...strips, ...paths].every(
+              (each) =>
+                boxesApart(corners, each, GAP) || apart(corners, each, GAP)
+            )
+          ) {
+            return site;
+          }
         }
       }
     }
