@@ -34,6 +34,7 @@ import overlayFor, {
   STEEP,
   SquareOverlay,
   UNBUILT,
+  WallOn,
   has,
   townSeedOf,
 } from './overlay/overlayFor';
@@ -53,9 +54,11 @@ import overlayMesh, {
 import { Pier, PierSide, pierOf, pierReach } from './overlay/docks';
 import { quayOf } from './overlay/sprawl';
 import wonderSites, {
+  WallPiece,
   WonderCity,
   WonderGround,
   WonderPlace,
+  wallRuns,
 } from './overlay/wonders';
 
 // A chunk's overlay being made a square at a time: which chunk, its squares, how many are made, what's laid so far,
@@ -157,6 +160,8 @@ class Land {
   //  its square: each Wonder city's own, its area's, those beside its area's, for the shore, and those beside a city
   //  beside its sea, whose quay hangs on its own sea.
   #wonders: Map<string, WonderPlace> | null = null;
+  // The Great Wall's runs (`wallRuns`), worked out with the Wonders' squares.
+  #walls: Map<string, WallPiece> = new Map();
   #wonderPrints = new Map<string, string>();
   // The city shown on a square, where it's shown otherwise than the world has it (`keepCities`).
   #keptCity: (x: number, y: number) => Tile['city'] | undefined = () =>
@@ -409,13 +414,15 @@ class Land {
     //  changed near one: that may move one, two squares from its city, so the squares any's moved from or to are laid
     //  again too. Not for a change nowhere near one, as reading the world takes milliseconds.
     const before = this.#wonders,
+      wallsBefore = this.#walls,
       stale = squares.length === 0 || always || this.#wondersStale(squares);
 
     if (stale) {
       this.#wonders = null;
     }
 
-    const moved = before === null || !stale ? [] : this.#wondersMoved(before);
+    const moved =
+      before === null || !stale ? [] : this.#wondersMoved(before, wallsBefore);
 
     // What's laid on them and beside them, as roads join their neighbours, where it's changed: every square's, for a
     //  world replaced with none released.
@@ -530,26 +537,50 @@ class Land {
   }
 
   // Whether a city stands on the square at (`x`, `y`), as the world has it or as one's kept from before a battle, or
-  //  one of its Wonders does: hidden with the towns (`t`).
+  //  one of its Wonders does, or a piece of the Great Wall's run: hidden with the towns (`t`).
   #townAt(x: number, y: number): boolean {
     return (
       Boolean(this.#world.get(x, y).city) ||
       Boolean(this.#keptCity(x, y)) ||
-      this.wonderSites().has(`${x},${y}`)
+      this.wonderSites().has(`${x},${y}`) ||
+      this.wallPieces().has(`${x},${y}`)
     );
   }
 
-  // The squares where a Wonder stood, as `before` had them, or stands now, other than as it was.
-  #wondersMoved(before: ReadonlyMap<string, WonderPlace>): [number, number][] {
-    const after = this.wonderSites();
+  // The squares where a Wonder stood, or a piece of a wall's run, as `before` and `wallsBefore` had them, or stands now,
+  //  other than as it was.
+  #wondersMoved(
+    before: ReadonlyMap<string, WonderPlace>,
+    wallsBefore: ReadonlyMap<string, WallPiece>
+  ): [number, number][] {
+    const after = this.wonderSites(),
+      wallsAfter = this.#walls,
+      differ = <T>(
+        was: ReadonlyMap<string, T>,
+        is: ReadonlyMap<string, T>
+      ): string[] =>
+        [...new Set([...was.keys(), ...is.keys()])].filter(
+          (key) =>
+            JSON.stringify(was.get(key) ?? null) !==
+            JSON.stringify(is.get(key) ?? null)
+        );
 
-    return [...new Set([...before.keys(), ...after.keys()])]
-      .filter(
-        (key) =>
-          JSON.stringify(before.get(key) ?? null) !==
-          JSON.stringify(after.get(key) ?? null)
-      )
-      .map((key) => key.split(',').map(Number) as [number, number]);
+    return [
+      ...new Set([
+        ...differ(before, after),
+        ...differ(wallsBefore, wallsAfter),
+      ]),
+    ].map((key) => key.split(',').map(Number) as [number, number]);
+  }
+
+  /**
+   * The Great Wall's runs (`overlay/wonders.ts`'s `wallRuns`), by square, `x,y`: worked out with your cities' Wonders'
+   *  squares (`wonderSites`), none where a run is only the Wonder's own square.
+   */
+  wallPieces(): ReadonlyMap<string, WallPiece> {
+    this.wonderSites();
+
+    return this.#walls;
   }
 
   // The land's changed under the chunks `near` (every one, if none's given), or under what's laid on them: what's laid
@@ -770,6 +801,7 @@ class Land {
       wonderAt = (wx: number, wy: number): WonderPlace | null =>
         this.#townsShown ? this.wonderSites().get(`${wx},${wy}`) ?? null : null,
       wonder = wonderAt(x, y),
+      piece = this.#townsShown ? this.wallPieces().get(`${x},${y}`) : undefined,
       overlay = overlayFor(
         tile,
         topology.directions().flatMap((direction) => {
@@ -794,7 +826,8 @@ class Land {
             } as OverlayNeighbour,
           ];
         }),
-        wonder === null ? null : { name: wonder.wonder, kind: wonder.kind }
+        wonder === null ? null : { name: wonder.wonder, kind: wonder.kind },
+        piece === undefined ? null : this.#wallOn(x, y, piece)
       ),
       kept = this.#keptCity(x, y);
 
@@ -804,6 +837,31 @@ class Land {
       Boolean(kept === undefined ? this.#world.get(x, y).city : kept)
       ? { ...overlay, front: true }
       : overlay;
+  }
+
+  // A piece of a wall's run on the square at (`x`, `y`), as its overlay takes it: the squares it joins, by offset, and
+  //  the way to its city's middle from its own, at the nearest copy of the world.
+  #wallOn(x: number, y: number, { city, joins, gate }: WallPiece): WallOn {
+    const topology = this.#world.topology(),
+      [cx, cy] = city.split(',').map(Number) as [number, number],
+      [u, v] = this.layout.centre(x, y),
+      [cu, cv] = this.layout.centre(cx, cy),
+      { u: periodU, v: periodV } = this.layout.period(),
+      round = (delta: number, period: number | null): number =>
+        period === null ? delta : delta - period * Math.round(delta / period);
+
+    return {
+      joins: topology
+        .edgeDirections()
+        .filter((direction) => {
+          const next = topology.neighbour(x, y, direction);
+
+          return next !== null && joins.includes(`${next[0]},${next[1]}`);
+        })
+        .map((direction) => topology.offset(direction, x, y)),
+      city: [round(cu - u, periodU), round(cv - v, periodV)],
+      gate,
+    };
   }
 
   /**
@@ -844,6 +902,15 @@ class Land {
       });
 
       this.#wonders = wonderSites(cities);
+      this.#walls = wallRuns(cities, this.#wonders, (key) => {
+        const [x, y] = key.split(',').map(Number) as [number, number];
+
+        return topology
+          .edgeDirections()
+          .map((direction) => topology.neighbour(x, y, direction))
+          .filter((next): next is [number, number] => next !== null)
+          .map(([nx, ny]) => `${nx},${ny}`);
+      });
       this.#wonderPrints = new Map(
         [...reach].map((key) => {
           const [x, y] = key.split(',').map(Number) as [number, number];
