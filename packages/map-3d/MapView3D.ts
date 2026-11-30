@@ -21,8 +21,15 @@ import MapRenderer from '@civ-clone/ui-map/MapRenderer';
 import type { MapHeading } from '@civ-clone/ui-client/lib/unitActionKeys';
 import groundDirections from './layouts/directions';
 import World from '@civ-clone/ui-map/components/World';
-import { FLASH_SIZE, Stage, StageFactory, createStage } from './stage';
-import { ClipRole, ShotKind } from './models/modelSet';
+import {
+  FLASH_SIZE,
+  SpecialSize,
+  Stage,
+  StageFactory,
+  createStage,
+} from './stage';
+import type { SpecialModels } from './overlay/overlayMesh';
+import { ClipRole, ShotKind, drawnFirst } from './models/modelSet';
 import { ClipUnder, RigFacts, STRIDE, idlePhase } from './markers/clips';
 import {
   HIT_PUFF,
@@ -534,6 +541,13 @@ export class MapView3D implements MapRenderer {
   #plants = new Map<string, { id: string; rank: number }>();
   // How far each model drawing plants reaches round its origin, for each of its height, by its id: the room it takes.
   #plantReaches = new Map<string, number>();
+  // The models each special's drawn with, by the special as a set names it (`Horse`, `Tundra:Game`), from the sets of
+  //  models as each model's loaded, each by its id with how far it reaches, with the rank of the set they're from: the
+  //  earliest set that draws it draws it, and the built-in set's beasts the rest.
+  #specials = new Map<
+    string,
+    { rank: number; ids: Map<string, SpecialSize> }
+  >();
   // Whether models have arrived since the squares were last marked: they're all marked again at the next frame, once
   //  however many arrived.
   #modelsArrived = false;
@@ -807,6 +821,27 @@ export class MapView3D implements MapRenderer {
               this.#plants.set(plant, { id, rank });
               grown = true;
             });
+        },
+        (id, specials, size) => {
+          if (this.#disposed) {
+            return;
+          }
+
+          specials.forEach((special) => {
+            const drawn = this.#specials.get(special);
+
+            // A herd's models, each as it arrives, from the same set; an earlier set's left as they are.
+            if (drawn === undefined || drawn.rank > rank) {
+              this.#specials.set(special, {
+                rank,
+                ids: new Map([[id, size]]),
+              });
+              grown = true;
+            } else if (drawn.rank === rank) {
+              drawn.ids.set(id, size);
+              grown = true;
+            }
+          });
         }
       )
       // Laid again once for the set, once all its models have been tried, rather than for each as it arrives.
@@ -820,21 +855,25 @@ export class MapView3D implements MapRenderer {
       );
   }
 
-  // Every plant a set's models draw laid again with them: a kind on a terrain of its own with its own model, but only
-  //  where no earlier set draws the kind, so the earliest set draws it, as with units.
+  // Every plant and special a set's models draw laid again with them: a kind on a terrain of its own with its own
+  //  model, but only where no earlier set draws the kind, so the earliest set draws it, as with units; and a feature on
+  //  a terrain of its own likewise. A herd's beasts take a special's models in turn, in their ids' order, whichever
+  //  arrived first, each as far as the first reaches.
   #growPlants(): void {
-    const plants = new Map<string, string>();
+    const plants = new Map<string, string>(),
+      specials = new Map<string, SpecialModels>();
 
-    this.#plants.forEach(({ id, rank }, plant) => {
-      const kind = plant.split(':').at(-1)!,
-        drawn = this.#plants.get(kind);
+    drawnFirst(this.#plants).forEach((plant) =>
+      plants.set(plant, this.#plants.get(plant)!.id)
+    );
+    drawnFirst(this.#specials).forEach((special) => {
+      const ids = [...this.#specials.get(special)!.ids.keys()].sort(),
+        { across, along } = this.#specials.get(special)!.ids.get(ids[0]!)!;
 
-      if (plant === kind || drawn === undefined || drawn.rank >= rank) {
-        plants.set(plant, id);
-      }
+      specials.set(special, { ids, across, along });
     });
 
-    this.#land.growWith(plants, ...this.#focus(), this.#plantReaches);
+    this.#land.growWith(plants, ...this.#focus(), this.#plantReaches, specials);
     this.#draw();
   }
 

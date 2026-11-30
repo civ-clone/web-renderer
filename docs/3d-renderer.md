@@ -923,6 +923,22 @@ How plants are placed:
     crops and turf are piles and clumps round a point; a shoal of fish swims round, one in three leaping; a whale
     spouts; an oasis's palms lean out round its pool.
   - **The debug page** lays out every special, one to a square, with `specials=1` (plan 2.1).
+  - **A set's specials** (`names.special`, §10): where a set of models draws a special, it's laid with the set's
+    models, as a set's trees are, and none of the built-in set's shapes with them (`specialModels` in
+    `overlay/overlayMesh.ts`):
+    - **Which:** `Terrain:Feature` before the feature, as the built-in table looks them up. The earliest set that draws
+      a feature draws it everywhere; a later set's `Tundra:Game` is drawn only where no earlier set draws `Game`
+      (`drawnFirst`, as for plants). The sets that ship draw horses (three coats), bison, caribou on the tundra, foxes
+      and tuna (models-realistic-cc0), and elephants, elk, seals, pheasants and blue whales (models-realistic-by).
+    - **A herd** stands as the built-in set's does, as many beasts, each the next of the special's models in their ids'
+      order, spaced by the model's own reach: as big as its room allows, and no longer than the built-in set's beast at
+      its biggest, so a herd is as big beside the rest as it was.
+    - **The rest** lie round a ring as the built-in set's pieces do, each as long as its piece: a whale (0.48 at its
+      own size) and fish (0.13) at the water's surface, on their origins (a whale's at its waterline, a fish's at its
+      middle), the rest 0.15 long on the land, none in the sea.
+    - **Drawn** instanced, a draw for each model's parts in each chunk at each copy of the world, never thinned far
+      off as trees are. A model that can't be had leaves the built-in set's beast.
+    - **Not yet:** their idles (`rigged` in the manifest), played near the camera; a fish leaping.
 - **Huts:** a hut is a small village.
 
 ### 5.3 Rivers
@@ -2263,11 +2279,14 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
   - each unit type it draws, by the engine's name for it, drawn by one of its models;
   - each plant it draws, where it draws any (`names.plant`, #1335): by the 3D map's kind (`PLANT_KINDS`: `conifer`,
     `broadleaf`, `palm`, `deadTree` and the rest), or a kind on a terrain of its own (`Jungle:broadleaf`, the terrain
-    letters only), drawn by one of its models.
+    letters only), drawn by one of its models;
+  - each special it draws, where it draws any (`names.special`, §5.2): by the engine's name for the feature (`Horse`),
+    or the feature on a terrain of its own (`Tundra:Game`), letters only and never a river, drawn by one of its models,
+    or by a list of them a herd's beasts take in turn.
 
   A manifest that isn't one is refused, saying why, and the map draws the built-in set's figures.
-- **Loading** (`loadModels.ts`): the stage fetches the manifest, then each model that draws a unit type or a plant, glTF
-  binaries read with three.js's `GLTFLoader`. Only from this site:
+- **Loading** (`loadModels.ts`): the stage fetches the manifest, then each model that draws a unit type, a plant or a
+  special, glTF binaries read with three.js's `GLTFLoader`. Only from this site:
   - each address is checked before it's fetched (`onSite`), a redirect is refused, and each model must be beside the
     manifest;
   - a model must be whole in itself (`selfContained`: its chunks read as three.js reads them, one JSON chunk and a
@@ -2324,7 +2343,8 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
   - 20 models, each drawing a unit type: Settlers, Warrior, Knight, Explorer, Sail, Crusader, Musketman, Rifleman,
     Cavalry, Dragoon, Alpine Troops, Partisan, Spy, Marine, Engineer, Bomber, Stealth Bomber, Frigate, Ironclad and
     Transport;
-  - about 8.7 MB in all, and 9.3 MB more for the rigged copies of those that have clips.
+  - 7 drawing specials: three horses, a bison, a caribou, a fox and a tuna;
+  - about 9.3 MB in all, and 10.4 MB more for the rigged copies of those that have clips.
 
 - **Realistic units adapted from their authors'**
   ([civ-clone/models-realistic-by](https://github.com/civ-clone/models-realistic-by), CC BY 4.0, from Sketchfab, but
@@ -2332,7 +2352,8 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
   - 21 models, each drawing a unit type: Diplomat, Paratrooper, Fanatic, Mech. Inf., Cannon, Artillery, Howitzer,
     Tank, Freight, Nuclear, Cruise Missile, Fighter, Helicopter, Stealth Fighter, Galleon, Destroyer, Cruiser, AEGIS
     Cruiser, Battleship, Submarine and Carrier;
-  - about 8.3 MB in all, and 2.5 MB more for the rigged copies of those that have clips.
+  - 5 drawing specials: an elephant, an elk, a seal, a pheasant and a blue whale;
+  - about 8.8 MB in all, and 1.9 MB more for the rigged copies of those that have clips.
 
   The realistic ones are reduced from far finer models, each to a few thousand triangles, with its colours baked into
   one texture (JPEG, 512 px for people and 1024 px for the rest), and a second, of up to 512 px, where a prop was put in
