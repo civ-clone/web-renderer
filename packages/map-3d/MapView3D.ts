@@ -28,7 +28,7 @@ import {
   StageFactory,
   createStage,
 } from './stage';
-import type { SpecialModels } from './overlay/overlayMesh';
+import type { SpecialModels, WonderModel } from './overlay/overlayMesh';
 import { ClipRole, ShotKind, drawnFirst } from './models/modelSet';
 import { ClipUnder, RigFacts, STRIDE, idlePhase } from './markers/clips';
 import {
@@ -557,6 +557,9 @@ export class MapView3D implements MapRenderer {
     string,
     { rank: number; ids: Map<string, SpecialSize>; herd: readonly string[] }
   >();
+  // The model each Wonder's drawn with, by the engine's name for it, from the sets of models as each model's loaded,
+  //  with the rank of the set it's from: the earliest set that draws it draws it, and the built-in set's look the rest.
+  #wonderModels = new Map<string, { rank: number; model: WonderModel }>();
   // Whether models have arrived since the squares were last marked: they're all marked again at the next frame, once
   //  however many arrived.
   #modelsArrived = false;
@@ -852,6 +855,21 @@ export class MapView3D implements MapRenderer {
               grown = true;
             }
           });
+        },
+        (id, wonders, box) => {
+          if (this.#disposed) {
+            return;
+          }
+
+          wonders
+            .filter(
+              (wonder) =>
+                (this.#wonderModels.get(wonder)?.rank ?? Infinity) > rank
+            )
+            .forEach((wonder) => {
+              this.#wonderModels.set(wonder, { rank, model: { id, ...box } });
+              grown = true;
+            });
         }
       )
       // Laid again once for the set, once all its models have been tried, rather than for each as it arrives.
@@ -893,7 +911,15 @@ export class MapView3D implements MapRenderer {
       });
     });
 
-    this.#land.growWith(plants, ...this.#focus(), this.#plantReaches, specials);
+    this.#land.growWith(
+      plants,
+      ...this.#focus(),
+      this.#plantReaches,
+      specials,
+      new Map(
+        [...this.#wonderModels].map(([wonder, { model }]) => [wonder, model])
+      )
+    );
     this.#draw();
   }
 

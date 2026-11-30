@@ -10587,6 +10587,95 @@ expect(
       ]
     );
 
+    // Wonders: each set's laid again once it's loaded; an earlier set's model of a Wonder drawn over a later's, with its
+    //  box.
+    {
+      const wonderers = new Map<
+          string,
+          {
+            wondered: (
+              id: string,
+              wonders: readonly string[],
+              box: {
+                min: readonly [number, number, number];
+                max: readonly [number, number, number];
+              }
+            ) => void;
+            done: () => void;
+          }
+        >(),
+        wondering = new MapView3D(
+          {
+            ...given!,
+            models: [
+              { url: '/sets/first.json' },
+              { url: '/sets/second.json' },
+              { url: '/sets/third.json' },
+            ],
+          },
+          () => ({
+            ...fakeStage(),
+            loadModels: (url, _loaded, _grown, _specialised, wondered) =>
+              new Promise<void>((done) =>
+                wonderers.set(url, { wondered: wondered!, done })
+              ),
+          })
+        ),
+        wonderedWith: [string, string, number][][] = [],
+        landWondering = wondering.land(),
+        growWonders = landWondering.growWith.bind(landWondering),
+        box = (across: number) => ({
+          min: [-across, 0, -1] as const,
+          max: [across, 2, 1] as const,
+        });
+
+      landWondering.growWith = (models, u, v, reaches, specials, wonders) => {
+        wonderedWith.push(
+          [...(wonders ?? new Map())]
+            .map(([wonder, { id, max }]): [string, string, number] => [
+              wonder,
+              id,
+              max[0],
+            ])
+            .sort()
+        );
+        growWonders(models, u, v, reaches, specials, wonders);
+      };
+
+      wonderers
+        .get('/sets/second.json')!
+        .wondered('pyramids-b', ['Pyramids', 'Oracle'], box(3));
+      wonderers.get('/sets/second.json')!.done();
+      await settled();
+      wonderers
+        .get('/sets/first.json')!
+        .wondered('pyramids-a', ['Pyramids'], box(5));
+      wonderers.get('/sets/first.json')!.done();
+      await settled();
+      // A later set's, arriving after: the earlier set's left as it is.
+      wonderers
+        .get('/sets/third.json')!
+        .wondered('pyramids-c', ['Pyramids'], box(7));
+      wonderers.get('/sets/third.json')!.done();
+      await settled();
+      wondering.dispose();
+
+      expect(
+        'a set’s Wonders laid once it’s loaded, each with its model’s box; an earlier set’s Wonder drawn over a later’s',
+        wonderedWith,
+        [
+          [
+            ['Oracle', 'pyramids-b', 3],
+            ['Pyramids', 'pyramids-b', 3],
+          ],
+          [
+            ['Oracle', 'pyramids-b', 3],
+            ['Pyramids', 'pyramids-a', 5],
+          ],
+        ]
+      );
+    }
+
     // A set the page asks to try out: drawn with instead of the ones that ship, not beside them.
     fresh();
     await prepareMap3D({

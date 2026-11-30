@@ -41,6 +41,11 @@ import {
   strip,
 } from '@civ-clone/ui-map-3d/overlay/sprawl';
 import overlayFor from '@civ-clone/ui-map-3d/overlay/overlayFor';
+import {
+  ModelManifest,
+  readModelManifest,
+  wondersOf,
+} from '@civ-clone/ui-map-3d/models/modelSet';
 import { DOCKS } from '@civ-clone/ui-map-3d/overlay/docks';
 import {
   WALL_STONE as GREAT_WALL_STONE,
@@ -52,6 +57,9 @@ import {
   wallLengths,
 } from '@civ-clone/ui-map-3d/overlay/walls';
 import {
+  PLANT_NUMBERS,
+  WONDER_TALL,
+  WonderModel,
   FARMSTEAD_COLOURS,
   FIELD_COLOURS,
   OverlayPlace,
@@ -898,6 +906,97 @@ const hullOf = (points: readonly Point[]): Point[] => {
           faults.push(`${topologyId}: no room off the walks ${crowded?.width}`);
         }
       }
+      {
+        // A set's model of it, in place of its look: one copy, its box within its plinth, its middle on the plinth's,
+        //  standing on it, as big as fits its site and no taller than `WONDER_TALL` of its width; none of its look.
+        const model: WonderModel = {
+            id: 'pyramids',
+            // Its origin off its box's middle and above its foot, as a model's may be.
+            min: [-200, -10, -80],
+            max: [244, 129, 104],
+          },
+          into = soup(),
+          sandstone = new Color('#d6bd85');
+
+        layOverlay(
+          overlayFor(
+            { terrain: forest, improvements: [], goodyHut: null } as never,
+            offsets.map((offset) => ({
+              offset,
+              tile: { terrain: forest, improvements: [], city: null } as never,
+            })),
+            { name: 'Pyramids', kind: 'land' }
+          )!,
+          {
+            ...place,
+            wonderModel: (wonder) => (wonder === 'Pyramids' ? model : null),
+          },
+          into
+        );
+
+        const laid = into.plants.get('pyramids') ?? [],
+          stone: [number, number, number][] = [],
+          [u, y, v, grown, facing] = laid as number[];
+
+        for (let index = 0; index < into.colours.length; index += 3) {
+          if (
+            [r, g, b].every(
+              (part, n) => Math.abs(into.colours[index + n]! - part) < 1e-4
+            )
+          ) {
+            stone.push([
+              into.positions[index]!,
+              into.positions[index + 1]!,
+              into.positions[index + 2]!,
+            ]);
+          }
+        }
+
+        const hull = hullOf(stone.map(([su, , sv]) => [su, sv] as const)),
+          top = Math.max(...stone.map(([, sy]) => sy)),
+          // The box's corners, as the model's laid: turned its way, then scaled from its origin.
+          corners = [model.min[0], model.max[0]].flatMap((x) =>
+            [model.min[2], model.max[2]].map((z): [number, number] => [
+              u! + (x * Math.cos(facing!) + z * Math.sin(facing!)) * grown!,
+              v! + (z * Math.cos(facing!) - x * Math.sin(facing!)) * grown!,
+            ])
+          ),
+          middle = [
+            corners.reduce((sum, [cu]) => sum + cu, 0) / 4,
+            corners.reduce((sum, [, cv]) => sum + cv, 0) / 4,
+          ],
+          plinth = [
+            stone.reduce((sum, [su]) => sum + su, 0) / stone.length,
+            stone.reduce((sum, [, , sv]) => sum + sv, 0) / stone.length,
+          ],
+          // How wide its site is: its plinth's across, as wide as the box at the most.
+          across = (model.max[0] - model.min[0]) * grown!,
+          look = Array.from({ length: into.colours.length / 3 }, (_, n) =>
+            into.colours.slice(n * 3, n * 3 + 3)
+          ).some(
+            (colour) =>
+              Math.abs(colour[0]! - sandstone.r) < 1e-4 &&
+              Math.abs(colour[1]! - sandstone.g) < 1e-4 &&
+              Math.abs(colour[2]! - sandstone.b) < 1e-4
+          );
+
+        if (
+          laid.length !== PLANT_NUMBERS ||
+          !corners.every((corner) => insideBy(hull, corner, -1e-6)) ||
+          Math.hypot(middle[0]! - plinth[0]!, middle[1]! - plinth[1]!) > 0.01 ||
+          Math.abs(y! + model.min[1] * grown! - top) > 1e-6 ||
+          (model.max[1] - model.min[1]) * grown! >
+            WONDER_TALL * across + 1e-9 ||
+          look
+        ) {
+          faults.push(
+            `${topologyId}: the Pyramids' model ${JSON.stringify(
+              laid
+            )}, its middle ${middle} on ${plinth}, look ${look}`
+          );
+        }
+      }
+
       {
         // Each its own look on its square: the Eiffel Tower over the Pyramids, as tall as its look over its plinth,
         //  scaled with its site.
@@ -2267,6 +2366,66 @@ const hullOf = (points: readonly Point[]): Point[] => {
       +((-3 * Math.PI) / 4).toFixed(6),
       true,
     ]
+  );
+}
+
+// `names.wonder` as a set of models' manifest names it (`modelSet.ts`): by the engine's name for each Wonder, drawn by a
+//  model the set has, and by none that draws a plant or a special.
+{
+  const manifestOf = (
+      wonder: unknown,
+      extra: Record<string, unknown> = {}
+    ) => ({
+      schema: 1,
+      kind: 'models',
+      id: 'example',
+      name: 'Example',
+      source: 'hosted',
+      licence: { name: 'CC0', url: 'https://example.com' },
+      credits: [
+        {
+          work: 'A work',
+          author: 'Someone',
+          url: 'https://example.com',
+          licence: { name: 'CC0', url: 'https://example.com' },
+        },
+      ],
+      scale: 0.1,
+      models: {
+        a: { file: 'a.glb' },
+        b: { file: 'b.glb' },
+        c: { file: 'c.glb' },
+      },
+      names: { unit: { Warrior: 'a' }, wonder, ...extra },
+    }),
+    read = (wonder: unknown, extra?: Record<string, unknown>) => {
+      const manifest = readModelManifest(manifestOf(wonder, extra));
+
+      return typeof manifest === 'string' ? manifest : 'ok';
+    };
+
+  expect(
+    'a set’s Wonders read by the engine’s names, each model with those it draws; a name not letters, a model it hasn’t, one drawing a unit, a plant or a special, or not a list: refused',
+    [
+      read({ Pyramids: 'b', EiffelTower: 'c' }),
+      read(undefined),
+      [
+        ...wondersOf(
+          readModelManifest(
+            manifestOf({ Pyramids: 'b', Oracle: 'b' })
+          ) as ModelManifest
+        ),
+      ],
+      [
+        read({ 'Great Wall': 'b' }),
+        read({ Pyramids: 'z' }),
+        read({ Pyramids: 'b' }, { plant: { conifer: 'b' } }),
+        read({ Pyramids: 'b' }, { special: { Horse: ['c', 'b'] } }),
+        read({ Pyramids: 'a' }),
+        read(['b']),
+      ].map((said) => said !== 'ok'),
+    ],
+    ['ok', 'ok', [['b', ['Pyramids', 'Oracle']]], Array(6).fill(true)]
   );
 }
 
