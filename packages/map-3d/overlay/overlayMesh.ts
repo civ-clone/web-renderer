@@ -73,6 +73,17 @@ import { ditherRank } from './thinning';
 import { standAt } from './stands';
 import { wonderSiteOn } from './wonders';
 import {
+  WALL as GREAT_WALL,
+  WALL_STONE as GREAT_WALL_STONE,
+  alongCourse,
+  courseLength,
+  wallCourse,
+  wallEnd,
+  wallGaps,
+  wallJoint,
+  wallLengths,
+} from './walls';
+import {
   WONDER_LOOK_FOOTING,
   WONDER_PLINTH,
   WonderShape,
@@ -2868,6 +2879,176 @@ const walksIn = (
         [...place.toward(offset)] as [number, number],
       ]),
   };
+};
+
+// A point on the map, across and down.
+type Point = readonly [number, number];
+
+// How much wider and taller than its towers the Great Wall's gatehouse is.
+const GATEHOUSE = 1.6,
+  GATE_TALL = 1.3;
+
+// How far along the Great Wall from an opening's edge a tower by it stands: its corners clear of the opening.
+const TOWER_IN = (GREAT_WALL.tower / 2) * Math.SQRT2;
+
+/**
+ * A piece of the Great Wall's run across the square (`walls.ts`), where its overlay has one: from joint to joint, or out
+ *  to its run's end, bowed away from its city clear of a unit at its middle, its ring and a fortified unit's bank; open
+ *  where a way a unit walks, a road, a railroad or a river crosses it, a tower either side of each opening, at its
+ *  run's end and at its middle; at the Wonder's own square, its gate, the opening at its middle between its gatehouse's
+ *  larger towers, or a gatehouse where nothing crosses. Not over the water. What's laid after it keeps off it, as off
+ *  a road.
+ */
+const greatWall = (layer: Layer, overlay: SquareOverlay): void => {
+  const piece = overlay.wall;
+
+  if (piece === undefined) {
+    return;
+  }
+
+  const { place } = layer,
+    { centre } = place,
+    city: [number, number] = [
+      centre[0] + piece.city[0],
+      centre[1] + piece.city[1],
+    ],
+    joints = piece.joins.map((offset) =>
+      wallJoint(centre, place.toward(offset), city)
+    ),
+    course = wallCourse(
+      centre,
+      joints,
+      piece.city,
+      // Its gatehouse's corners too, the widest of what stands on it.
+      UNIT_ROOM + GAP + GREAT_WALL.tower * GATEHOUSE * Math.SQRT1_2,
+      // A run's end between the ways off the square, not along one.
+      joints.length === 1
+        ? wallEnd(
+            centre,
+            joints[0]!,
+            piece.city,
+            (overlay.walks ?? []).map((offset): Point => {
+              const [wu, wv] = place.toward(offset);
+
+              return [wu - centre[0], wv - centre[1]];
+            })
+          )
+        : undefined
+    );
+
+  if (course.length === 0) {
+    return;
+  }
+
+  const walks = walksIn(layer, overlay),
+    crossings: [Point, Point, number][] = [
+      ...[...walks.lanes, ...walks.paths].map(
+        ([a, b]): [Point, Point, number] => [a, b, WALK_ROOM]
+      ),
+      ...(overlay.road !== null && drawn(overlay.road)
+        ? overlay.road.joins.flatMap((offset) => {
+            const { points } = roadHalf(place, offset);
+
+            return points
+              .slice(1)
+              .map((point, index): [Point, Point, number] => [
+                points[index]!,
+                point,
+                ROAD_HALF,
+              ]);
+          })
+        : []),
+      ...(overlay.railroad !== null && drawn(overlay.railroad)
+        ? overlay.railroad.joins.map((offset): [Point, Point, number] => [
+            centre,
+            halfway(place, offset),
+            BALLAST_HALF,
+          ])
+        : []),
+      ...layer.channels.map(([a, b, reach]): [Point, Point, number] => [
+        a,
+        b,
+        reach,
+      ]),
+    ],
+    gaps = wallGaps(course, crossings),
+    total = courseLength(course),
+    middle = total / 2,
+    gapAt = (distance: number) =>
+      gaps.find(([open, close]) => distance >= open && distance <= close),
+    tower = (distance: number, size: number, tall: number): void => {
+      const [u, v] = alongCourse(course, distance),
+        [nu, nv] = alongCourse(course, Math.min(total, distance + 0.01)),
+        [pu, pv] = alongCourse(course, Math.max(0, distance - 0.01)),
+        ground = layer.ground(u, v);
+
+      if (ground < 0) {
+        return;
+      }
+
+      layer.solid(
+        box,
+        [u, ground - 0.006 + (tall + 0.006) / 2, v],
+        [size, tall + 0.006, size],
+        GREAT_WALL_STONE,
+        [0, Math.atan2(nu - pu, nv - pv), 0]
+      );
+    };
+
+  wallLengths(course, gaps).forEach(({ from, to }) => {
+    const grounds = [layer.ground(...from), layer.ground(...to)],
+      low = Math.min(...grounds) - 0.006,
+      top = Math.max(...grounds) + GREAT_WALL.tall,
+      long = Math.hypot(to[0] - from[0], to[1] - from[1]);
+
+    layer.lines.push([from, to]);
+    layer.past.push([from, to]);
+
+    if (Math.max(...grounds) < 0) {
+      return;
+    }
+
+    layer.solid(
+      box,
+      [(from[0] + to[0]) / 2, (low + top) / 2, (from[1] + to[1]) / 2],
+      // A little long, so its lengths meet where it bends.
+      [GREAT_WALL.thick, top - low, long + GREAT_WALL.thick / 2],
+      GREAT_WALL_STONE,
+      [0, Math.atan2(to[0] - from[0], to[1] - from[1]), 0]
+    );
+  });
+
+  const gate = gapAt(middle);
+
+  // A tower either side of each opening, standing on the wall past its edge, and at the run's end; at the Wonder's own
+  //  square, its gate, the opening at its middle, its gatehouse's towers either side, larger.
+  gaps.forEach((gap) => {
+    const size = piece.gate && gap === gate ? GATEHOUSE : 1,
+      into = TOWER_IN * size;
+
+    [gap[0] - into, gap[1] + into]
+      .filter((distance) => distance > 0 && distance < total)
+      .forEach((distance) =>
+        tower(
+          distance,
+          GREAT_WALL.tower * size,
+          GREAT_WALL.towerTall * (size === 1 ? 1 : GATE_TALL)
+        )
+      );
+  });
+
+  if (piece.joins.length === 1 && gapAt(total) === undefined) {
+    tower(total, GREAT_WALL.tower, GREAT_WALL.towerTall);
+  }
+
+  // A tower at its middle, where nothing crosses it; at its gate, where nothing does, its gatehouse.
+  if (gate === undefined) {
+    tower(
+      middle,
+      GREAT_WALL.tower * (piece.gate ? GATEHOUSE : 1),
+      GREAT_WALL.towerTall * (piece.gate ? GATE_TALL : 1)
+    );
+  }
 };
 
 /**
@@ -6010,6 +6191,9 @@ export const layOverlay = (
     airbase(layer);
   }
 
+  // The Great Wall across it, kept clear by what's laid after it.
+  greatWall(layer, overlay);
+
   // Roads' and railroads' bridges' walls, open for an airbase's apron, now it's laid.
   layer.later.forEach((lay) => lay());
 
@@ -6081,8 +6265,9 @@ export const layOverlay = (
       },
       [0, 0]
     ),
+    // The Great Wall's own square, where its run's more than it: its wall and gate (`greatWall`).
     wonder =
-      overlay.wonder !== undefined
+      overlay.wonder !== undefined && overlay.wall === undefined
         ? wonderSiteOn(place, {
             lines: layer.lines,
             line: LINE_CLEAR,

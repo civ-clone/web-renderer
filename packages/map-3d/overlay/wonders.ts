@@ -152,6 +152,104 @@ export const wonderSites = (
   return placed;
 };
 
+/** One square of a `line` Wonder's run (the Great Wall): its city, the squares of the run it joins, and its gate. */
+export type WallPiece = {
+  city: string;
+  joins: string[];
+  gate: boolean;
+};
+
+/** How many squares a `line` Wonder's run reaches each way from its own square, at most. */
+export const WALL_REACH = 2;
+
+/**
+ * The runs of the `line` Wonders `placed` (the Great Wall), by square: from the Wonder's own square, its gate, along
+ *  its city's edge each way, a square at a time through the squares beside it across an edge (`edges`, by key), as
+ *  far as `WALL_REACH`: each the next of its city's squares as far out as the Wonder's own that suits it (`suits`),
+ *  with no special, and no Wonder's or other run's; hills first, then by a seed from the city and the square. Chosen
+ *  after every Wonder's square, so a run never moves one; a Wonder on a square shortens the run there. A run of one
+ *  square, the Wonder's own, where none beside it suits.
+ */
+export const wallRuns = (
+  cities: readonly WonderCity[],
+  placed: ReadonlyMap<string, WonderPlace>,
+  edges: (key: string) => readonly string[]
+): Map<string, WallPiece> => {
+  const runs = new Map<string, WallPiece>(),
+    byCity = new Map(cities.map((city) => [city.at, city]));
+
+  [...placed]
+    .filter(([, { kind }]) => kind === 'line')
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .forEach(([at, { city: cityAt }]) => {
+      const city = byCity.get(cityAt);
+
+      if (city === undefined) {
+        return;
+      }
+
+      const grounds = new Map(city.ground.map((square) => [square.at, square])),
+        ring = grounds.get(at)?.ring,
+        open = (key: string): boolean => {
+          const square = grounds.get(key);
+
+          return (
+            square !== undefined &&
+            square.ring === ring &&
+            suits('line', square) &&
+            !square.special &&
+            !placed.has(key) &&
+            !runs.has(key)
+          );
+        },
+        // The next square along from `end`, of those beside it across an edge that are open, hills first.
+        next = (end: string): string | null =>
+          edges(end)
+            .filter(open)
+            .map((key) => ({
+              key,
+              rank: [
+                grounds.get(key)!.hill ? 0 : 1,
+                citySeed(`${city.seed}:wall:${key}`),
+              ],
+            }))
+            .sort(
+              (a, b) =>
+                a.rank[0]! - b.rank[0]! ||
+                a.rank[1]! - b.rank[1]! ||
+                (a.key < b.key ? -1 : 1)
+            )[0]?.key ?? null,
+        pieces: string[] = [at];
+
+      runs.set(at, { city: cityAt, joins: [], gate: true });
+
+      // Each way from its gate in turn, as far as it reaches.
+      [0, 1].forEach(() => {
+        let end = at;
+
+        for (let step = 0; step < WALL_REACH; step++) {
+          const along = next(end);
+
+          if (along === null) {
+            break;
+          }
+
+          runs.set(along, { city: cityAt, joins: [end], gate: false });
+          runs.get(end)!.joins.push(along);
+          pieces.push(along);
+          end = along;
+        }
+      });
+
+      // A run of one: the Wonder alone, as any other.
+      if (pieces.length === 1) {
+        runs.delete(at);
+      }
+    });
+
+  return runs;
+};
+
 /**
  * How big a Wonder's plain placeholder is (plan 5.1), until the model set has its own (5.2): how wide across its front
  *  and how deep, the largest with room first.

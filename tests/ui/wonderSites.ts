@@ -19,12 +19,14 @@ import {
   wonderLookOf,
 } from '@civ-clone/ui-models-builtin/wonderLooks';
 import wonderSites, {
+  WALL_REACH,
   WONDER_FOOTINGS,
   WonderCity,
   WonderClear,
   WonderGround,
   WonderPlace,
   suits,
+  wallRuns,
   wonderSiteOn,
 } from '@civ-clone/ui-map-3d/overlay/wonders';
 import {
@@ -40,6 +42,15 @@ import {
 } from '@civ-clone/ui-map-3d/overlay/sprawl';
 import overlayFor from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import { DOCKS } from '@civ-clone/ui-map-3d/overlay/docks';
+import {
+  WALL_STONE as GREAT_WALL_STONE,
+  courseLength,
+  wallCourse,
+  wallEnd,
+  wallGaps,
+  wallJoint,
+  wallLengths,
+} from '@civ-clone/ui-map-3d/overlay/walls';
 import {
   FARMSTEAD_COLOURS,
   FIELD_COLOURS,
@@ -1308,8 +1319,10 @@ const hullOf = (points: readonly Point[]): Point[] => {
         const stoneAt = laidStone(land),
           fieldsAt = laidIn(land, FIELD_COLOURS),
           farmsAt = laidIn(land, FARMSTEAD_COLOURS),
+          // The Great Wall's own square, where its run's more than it, has its wall (below), not a placeholder.
           onLand = [...land.wonderSites()].filter(
-            ([, { kind }]) => kind !== 'harbour'
+            ([key, { kind }]) =>
+              kind !== 'harbour' && !land.wallPieces().has(key)
           );
 
         expect(
@@ -1318,7 +1331,90 @@ const hullOf = (points: readonly Point[]): Point[] => {
           onLand.map(([key]) => key).sort()
         );
 
-        // The Colossus at sea, in its bronze: in the water, clear of a ship at its square's middle.
+        // The Great Wall's run: more than its own square, each piece's wall on its square, clear of a unit at its
+        //  middle, meeting the next piece where they're laid apart.
+        {
+          const pieces = [...land.wallPieces()],
+            walled = laidIn(land, [GREAT_WALL_STONE]),
+            fault: string[] = [];
+
+          pieces.forEach(([key, { city, joins }]) => {
+            const [x, y] = key.split(',').map(Number) as [number, number],
+              [cu, cv] = land.layout.centre(x, y),
+              points = walled.get(key) ?? [],
+              [tx, ty] = city.split(',').map(Number) as [number, number],
+              [wu, wv] = land.layout.centre(tx, ty);
+
+            if (
+              points.length === 0 ||
+              points.some(
+                ([u, , v]) =>
+                  Math.hypot(u - cu, v - cv) < UNIT_ROOM + GAP - 1e-6
+              )
+            ) {
+              fault.push(`${key}: ${points.length} points`);
+            }
+
+            // Open where each way off it to the land beside it crosses it: no wall within a unit's shoulders of it.
+            world
+              .topology()
+              .directions()
+              .map((direction) => world.topology().neighbour(x, y, direction))
+              .filter(
+                (at): at is [number, number] =>
+                  at !== null && world.get(...at).isWater !== true
+              )
+              .forEach(([nx, ny]) => {
+                const [tu, tv] = land.layout.centre(nx, ny),
+                  [du, dv] = [tu - cu, tv - cv],
+                  span = Math.hypot(du, dv),
+                  near = points.filter(([u, , v]) => {
+                    const along = ((u - cu) * du + (v - cv) * dv) / span;
+
+                    return (
+                      along > 0 &&
+                      along < span &&
+                      Math.abs((u - cu) * dv - (v - cv) * du) / span < WALK_ROOM
+                    );
+                  });
+
+                if (near.length > 0) {
+                  fault.push(`${key}: its wall across the way to ${nx},${ny}`);
+                }
+              });
+
+            joins.forEach((next) => {
+              const [nx, ny] = next.split(',').map(Number) as [number, number],
+                joint = wallJoint([cu, cv], land.layout.centre(nx, ny), [
+                  wu,
+                  wv,
+                ]),
+                // How near the joint each side's wall comes.
+                nearest = (at: string) =>
+                  Math.min(
+                    ...(walled.get(at) ?? []).map(([u, , v]) =>
+                      Math.hypot(u - joint[0], v - joint[1])
+                    )
+                  ),
+                mine = nearest(key),
+                theirs = nearest(next);
+
+              if (!(mine < 0.03 && theirs < 0.03)) {
+                fault.push(
+                  `${key} to ${next}: ${mine}, ${theirs} from the joint`
+                );
+              }
+            });
+          });
+
+          expect(
+            `${topologyId}: the Great Wall’s run, each piece’s wall on its square clear of its middle, open where each way off it crosses, meeting the next`,
+            [pieces.length > 1, fault],
+            [true, []]
+          );
+        }
+
+        // The Colossus at sea, in its bronze: in the water, clear of a ship's foam at its middle.
         {
           const bronze = laidIn(
               land,
@@ -1404,11 +1500,16 @@ const hullOf = (points: readonly Point[]): Point[] => {
 
         land.showTowns(false, 0, 0);
         expect(
-          `${topologyId}: none with the towns hidden`,
-          laidStone(land).size,
-          0
+          `${topologyId}: none with the towns hidden, nor the Great Wall’s run`,
+          [laidStone(land).size, laidIn(land, [GREAT_WALL_STONE]).size],
+          [0, 0]
         );
         land.showTowns(true, 0, 0);
+        expect(
+          `${topologyId}: the Great Wall’s run again with the towns shown`,
+          [...laidIn(land, [GREAT_WALL_STONE]).keys()].sort(),
+          [...land.wallPieces().keys()].sort()
+        );
       }
 
       // A Wonder built two squares out, its city's neighbours all mined: laid where it stands as a fresh map lays it,
@@ -2011,6 +2112,161 @@ const hullOf = (points: readonly Point[]): Point[] => {
     'each Wonder its own look, on its footing, on its plinth (those at sea from a little under the surface), taller than a house and no taller than the plain one; none alike',
     faults,
     []
+  );
+}
+
+// The Great Wall's run (`wallRuns`): along its city's edge from its own square, through the squares beside each across
+//  an edge, as far out as its own, as far as `WALL_REACH` each way; hills first; none through a Wonder's square, a
+//  special, or ground that's taken; none where only its own square suits; chosen after every Wonder, so none moves.
+{
+  // A city at 0,0 on a square grid, its outer edge to the east, x = 2, from y = -2 to 2, edges up and down it.
+  const edges = (key: string) => {
+      const [x, y] = key.split(',').map(Number) as [number, number];
+
+      return [
+        [x + 1, y],
+        [x - 1, y],
+        [x, y + 1],
+        [x, y - 1],
+      ].map(([ex, ey]) => `${ex},${ey}`);
+    },
+    edge = (as: (y: number) => Partial<WonderGround> = () => ({})) =>
+      [-2, -1, 0, 1, 2].map((y) => ground(`2,${y}`, 2, as(y))),
+    runOf = (city: WonderCity) => {
+      const placed = wonderSites([city]),
+        before = JSON.stringify([...placed]),
+        runs = wallRuns([city], placed, edges);
+
+      return {
+        sites: byWonder(placed),
+        moved: JSON.stringify([...placed]) !== before,
+        run: [...runs.keys()].sort(),
+        gate: [...runs].filter(([, { gate }]) => gate).map(([key]) => key),
+        joins: Object.fromEntries(
+          [...runs].map(([key, { joins }]) => [key, [...joins].sort()])
+        ),
+      };
+    },
+    open = runOf(cityOf(['GreatWall'], edge())),
+    // Hills at the north end: its own square there, as its site prefers them, and its run down from it.
+    hills = runOf(
+      cityOf(
+        ['GreatWall'],
+        edge((y) => ({ hill: y < 0 }))
+      )
+    ),
+    // The Pyramids, then the Wall, which takes the next square: the run stops at the Pyramids'.
+    beside = runOf(
+      cityOf(
+        ['GreatWall', 'Pyramids'],
+        [ground('1,0', 1), ...edge((y) => ({ special: y === 2 }))]
+      )
+    ),
+    alone = runOf(
+      cityOf(
+        ['GreatWall'],
+        edge((y) => ({ taken: y !== 0, steep: y !== 0 }))
+      )
+    );
+
+  expect(
+    'the Great Wall’s run along its city’s edge, its gate its own square, two each way at most; hills first; stopping at a special or another Wonder’s square; none where only its own suits; no Wonder moved',
+    [
+      open.run.length,
+      open.gate,
+      open.joins[open.gate[0]!]!.length,
+      open.moved,
+      hills.sites.GreatWall,
+      hills.run.includes('2,-2') && hills.run.includes('2,-1'),
+      beside.run.includes('2,2'),
+      beside.sites.Pyramids,
+      alone.run,
+    ],
+    [
+      // As far each way as the edge goes, from its own square, at most `WALL_REACH`.
+      (() => {
+        const y = Number(open.sites.GreatWall!.split(',')[1]);
+
+        return 1 + Math.min(WALL_REACH, y + 2) + Math.min(WALL_REACH, 2 - y);
+      })(),
+      [open.sites.GreatWall],
+      open.sites.GreatWall === '2,-2' || open.sites.GreatWall === '2,2' ? 1 : 2,
+      false,
+      hills.sites.GreatWall,
+      true,
+      false,
+      '1,0',
+      [],
+    ]
+  );
+}
+
+// The wall's course across a square (`walls.ts`): its joints the same from either side; clear of the middle; open
+//  where a way crosses it.
+{
+  const city: [number, number] = [-2, 0],
+    a: [number, number] = [0, 0],
+    up: [number, number] = [0, -1],
+    down: [number, number] = [0, 1],
+    joints = [wallJoint(a, up, city), wallJoint(a, down, city)],
+    course = wallCourse(a, joints, city, 0.3),
+    end = wallCourse(a, [joints[0]!], city, 0.3),
+    // A way east, straight out across it.
+    gaps = wallGaps(course, [[a, [1, 0], 0.03]]),
+    // A river along its course near its middle, crossing no length of it.
+    alongside = wallGaps(course, [
+      [
+        [course[6]![0] + 0.01, course[6]![1] - 0.001],
+        [course[6]![0] + 0.01, course[6]![1] + 0.001],
+        0.03,
+      ],
+    ]),
+    total = courseLength(course),
+    lengths = wallLengths(course, gaps);
+
+  expect(
+    'the wall’s joints the same from either side, away from its city; its course from joint to joint, or to its end, clear of the middle; open where a way crosses it, at its middle; a run’s end between the ways off its square, turned from its joint; open where a river runs alongside it',
+    [
+      wallJoint(up, a, city).map((n) => n.toFixed(9)),
+      joints[0]![0] > 0,
+      [course[0], course[course.length - 1]],
+      Math.min(...course.map(([u, v]) => Math.hypot(u, v))) >= 0.3 - 1e-9,
+      Math.min(...end.map(([u, v]) => Math.hypot(u, v))) >= 0.3 - 1e-9,
+      gaps.length,
+      gaps[0]![0] < total / 2 && gaps[0]![1] > total / 2,
+      lengths.every(
+        ({ from, to }) =>
+          Math.abs(from[1] - 0) > 0.03 || Math.abs(to[1] - 0) > 0.03
+      ),
+      // A run's end, its joint to the north, its city south-east, with ways off every eighth of a turn: away from the
+      //  city, turned from the joint, halfway between the two ways either side, not along the way north-west.
+      +wallEnd(
+        [0, 0],
+        [0, -0.5],
+        [2, 2],
+        Array.from({ length: 8 }, (_, index): [number, number] => [
+          Math.cos((index * Math.PI) / 4),
+          Math.sin((index * Math.PI) / 4),
+        ])
+      ).toFixed(6),
+      +wallEnd([0, 0], [0, -0.5], [2, 2], []).toFixed(6),
+      alongside.length === 1 &&
+        alongside[0]![0] < total / 2 &&
+        alongside[0]![1] > total / 2,
+    ],
+    [
+      joints[0]!.map((n) => n.toFixed(9)),
+      true,
+      [joints[0], joints[1]],
+      true,
+      true,
+      1,
+      true,
+      true,
+      +(-Math.PI + Math.PI / 8).toFixed(6),
+      +((-3 * Math.PI) / 4).toFixed(6),
+      true,
+    ]
   );
 }
 

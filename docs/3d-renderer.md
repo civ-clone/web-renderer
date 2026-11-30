@@ -1742,7 +1742,7 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     RULES.TXT order. One it doesn't know stands on any land, choosing after those it does.
     - `coast`: the Lighthouse and the Statue of Liberty.
     - `harbour`: the Colossus, Magellan's and Darwin's Voyage.
-    - `line`: the Great Wall, for now a square on the outer edge of the city's area.
+    - `line`: the Great Wall, a square on the outer edge of the city's area, its gate, and its run from it (below).
     - Hills preferred: the Oracle, King Richard's, Copernicus', SETI and the Great Wall. A river: the Hanging Gardens,
       Leonardo's and the Hoover Dam.
   - **The area:** the squares the city's sent with (`tiles`, the rules' area), but its own: under classic rules the 20
@@ -1788,10 +1788,26 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     glass slab, Apollo a rocket on its pad, SETI a dish, the Cure for Cancer a hospital; and Civ2's Sun Tzu's a pagoda,
     Adam Smith's an exchange behind its portico. At sea, the Colossus a bronze giant astride a rock, holding up his
     fire, Magellan's a carrack under square sails with red crosses, Darwin's Voyage the Beagle, a low dark brig. The
-    Great Wall is a stretch of wall on its square until its run (below).
+    Great Wall is a stretch of wall on its square where its run is only that square (below).
     - Each part is laid in the site's own frame, its front facing the square's middle, and scaled with the site from
       the largest footing. None reaches past its footing, and none is taller than 0.3, as the plain one.
     - One the table doesn't know is the plain one: a platform of pale stone, a step at a time, with an obelisk on it.
+  - **The Great Wall's run** (`wonders.ts`'s `wallRuns`, `walls.ts`): from its own square, its gate, along its city's
+    edge each way, through the squares beside each across an edge, as far as two each way (`WALL_REACH`): each the next
+    of its city's squares as far out as its own that a Wonder could stand on, with no special, and no Wonder's square;
+    hills first. Chosen after every Wonder's square, so it never moves one; a Wonder on a square stops the run there.
+    Where no square beside its own suits, it's the stretch of wall on its square, as any Wonder's look.
+    - **Its wall** on each square of the run: from the edge with the next square to the edge with the one before, or
+      at the run's end out from the middle between two of the ways off the square, bowed away from the city as far as
+      keeps it, its towers and its gatehouse clear of a unit at the middle. Two squares' walls meet on the edge
+      between them, 0.15 out from its middle away from the city (`wallJoint`), worked out the same from either side,
+      so the ways units walk from one square of the run to the next don't cross it.
+    - **Open** where a way a unit walks off the square to the land beside it, a road, a railroad or a river crosses it,
+      a tower either side of each opening, one at the run's end and one at its middle; at its own square, its gate,
+      the opening at its middle between its gatehouse's larger towers, or a gatehouse where nothing crosses there.
+      (Chosen on 2026-11-30: openings, not arches, as a unit's taller than an arch the wall's height allows.)
+    - What's laid after it keeps off it, as off a road; its own square clears its ground as any Wonder's, the others
+      only under it. It's hidden with the towns (`t`), and laid again where its run changes.
   - **At sea** (`harbour`): it stands wholly in the water, from its surface with no plinth, its hull or rock a little
     under it. It's looked for from the way to the land beside its square (`shore`, the neighbours seen and on the land,
     their middles' mean way from its own; north where they cancel out), not north, so it's as near its shore as there's
@@ -1815,7 +1831,6 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     - It's clear of the square's roads, the roads past its corners, its rivers, its specials and the water, and of the
       ways units walk from its middle into the cities beside it, and where they stand there.
   - **Not yet:**
-    - the Great Wall's run along the edge;
     - models;
     - ruins;
     - rivals' Wonders (D9).
