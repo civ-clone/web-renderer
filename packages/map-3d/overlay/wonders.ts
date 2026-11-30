@@ -201,14 +201,19 @@ export type WonderClear = {
   stand: number;
   // How high the ground is at a point, below 0 under the water.
   ground: (u: number, v: number) => number;
+  // At sea: it stands in the water, not out of it.
+  afloat?: boolean;
+  // The way it's looked for from, round the square's middle, as an angle from +u towards +v: north (-v) where none.
+  from?: number;
 };
 
 /**
  * Where a Wonder's placeholder stands on its square at `place`: the largest of `WONDER_FOOTINGS` with room, facing the
  *  square's middle, where a unit stands: as near it as there's room, and at that distance as near north of it as
- *  there's room, so behind it where the largest fits there; on the square, with room to its edge, out of the water,
- *  and clear of what `clear` says. None where nothing has room. It's tried no further out than a little past where a
- *  square reaches on any grid (a diamond's corners are 0.71 from its middle).
+ *  there's room (or the way `clear` says to look from), so behind it where the largest fits there; on the square,
+ *  with room to its edge, out of the water (or, `afloat`, in it), and clear of what `clear` says. None where nothing
+ *  has room. It's tried no further out than a little past where a square reaches on any grid (a diamond's corners
+ *  are 0.71 from its middle).
  */
 export const wonderSiteOn = (
   place: SprawlPlace,
@@ -249,7 +254,7 @@ export const wonderSiteOn = (
         out += WONDER_OUT
       ) {
         for (const turn of turns) {
-          const angle = -Math.PI / 2 + turn * WONDER_TURN,
+          const angle = (clear.from ?? -Math.PI / 2) + turn * WONDER_TURN,
             at: [number, number] = [
               u + Math.cos(angle) * out,
               v + Math.sin(angle) * out,
@@ -275,8 +280,10 @@ export const wonderSiteOn = (
               width: width + GAP * 2,
               depth: depth + GAP * 2,
             }).every(([cu, cv]) => place.owns(cu, cv)) &&
-            [at, ...corners, ...edges].every(
-              ([gu, gv]) => clear.ground(gu, gv) >= 0
+            [at, ...corners, ...edges].every(([gu, gv]) =>
+              clear.afloat === true
+                ? clear.ground(gu, gv) < 0
+                : clear.ground(gu, gv) >= 0
             ) &&
             clear.taken.every(
               ([tu, tv, room]) => fromFootprint([tu, tv], corners) >= room + GAP

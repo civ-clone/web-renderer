@@ -2724,29 +2724,36 @@ const WONDER_SHAPES: { readonly [shape in WonderShape]: BufferGeometry } = {
 /**
  * One of your cities' Wonders, `name`, on its site (`wonders.ts`'s `wonderSiteOn`), as the built-in set's look for it
  *  (`wonderLooks.ts`): on a plinth of pale stone across its site, standing on the land from the lowest of it to over
- *  the highest, each part on it scaled with the site from the largest footing, turned with it to face the square's
- *  middle.
+ *  the highest, or `afloat`, at the water's surface with none, each part on it scaled with the site from the largest
+ *  footing, turned with it to face the square's middle.
  */
-const wonderPlaceholder = (layer: Layer, site: Site, name: string): void => {
+const wonderPlaceholder = (
+  layer: Layer,
+  site: Site,
+  name: string,
+  afloat = false
+): void => {
   const {
       at: [wu, wv],
       facing,
       width,
       depth,
     } = site,
-    { low, base } = siteGround(layer, site),
-    floor = base + WONDER_PLINTH.tall,
+    { low, base } = afloat ? { low: 0, base: 0 } : siteGround(layer, site),
+    floor = afloat ? 0 : base + WONDER_PLINTH.tall,
     scale = width / WONDER_LOOK_FOOTING[0],
     cos = Math.cos(facing),
     sin = Math.sin(facing);
 
-  layer.solid(
-    box,
-    [wu, (low + floor) / 2, wv],
-    [width, floor - low, depth],
-    WONDER_PLINTH.colour,
-    [0, facing, 0]
-  );
+  if (!afloat) {
+    layer.solid(
+      box,
+      [wu, (low + floor) / 2, wv],
+      [width, floor - low, depth],
+      WONDER_PLINTH.colour,
+      [0, facing, 0]
+    );
+  }
 
   wonderLookOf(name).forEach(
     ({ shape, at: [x, y, z], size, colour, turn = 0, tip = 0 }) => {
@@ -6061,10 +6068,21 @@ export const layOverlay = (
   // One of your cities' Wonders on its land (`wonders.ts`), clear of what's there, of the ways units walk from its
   //  middle into the cities beside it and where they stand there, and of a unit standing at its middle, its ring and a
   //  fortified unit's bank, as a city's buildings are, where it has room: no city's houses spread onto its square,
-  //  nothing grows there, and fields give way to it. One at sea waits for its model (plan 5.2).
+  //  nothing grows there, and fields give way to it. One at sea (`harbour`) stands in the water, as near its shore as
+  //  there's room, clear of the piers and what swims there, of a ship at its middle, and of the ways ships sail off.
   const walks = walksIn(layer, overlay),
+    afloat = overlay.wonder?.kind === 'harbour',
+    // The way to its shore: its land neighbours' middles' sum of ways from its own, none where they cancel out.
+    shore = (overlay.shore ?? []).reduce(
+      ([du, dv], offset): [number, number] => {
+        const [su, sv] = place.toward(offset);
+
+        return [du + su - centre[0], dv + sv - centre[1]];
+      },
+      [0, 0]
+    ),
     wonder =
-      overlay.wonder !== undefined && overlay.wonder.kind !== 'harbour'
+      overlay.wonder !== undefined
         ? wonderSiteOn(place, {
             lines: layer.lines,
             line: LINE_CLEAR,
@@ -6081,14 +6099,23 @@ export const layOverlay = (
                 UNIT_ROOM,
               ]),
             ],
-            stand: UNIT_ROOM,
+            // A ship's foam round it at sea, as at a city's docks.
+            stand: afloat ? DOCKS.stand : UNIT_ROOM,
             ground: (u, v) => place.heightAt(u, v),
+            ...(afloat
+              ? {
+                  afloat,
+                  ...(Math.hypot(...shore) > 1e-6
+                    ? { from: Math.atan2(shore[1], shore[0]) }
+                    : {}),
+                }
+              : {}),
           })
         : null,
     standing = wonder === null ? [] : [siteFootprint(wonder)];
 
   if (wonder !== null) {
-    wonderPlaceholder(layer, wonder, overlay.wonder!.name);
+    wonderPlaceholder(layer, wonder, overlay.wonder!.name, afloat);
   }
 
   const houses = suburbs(layer, overlay);
