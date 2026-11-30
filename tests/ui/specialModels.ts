@@ -269,29 +269,37 @@ const manifestOf = (special: unknown): unknown => ({
           terrain: string,
           feature: string,
           models: SpecialModels | null,
-          height: number
+          height: number,
+          tweak: Partial<OverlayPlace> = {}
         ) => {
           const into = soup();
 
-          layOverlay(
-            overlayFor(
+          return {
+            ...into,
+            taken: layOverlay(
+              overlayFor(
+                {
+                  terrain: {
+                    _: terrain,
+                    __: [terrain],
+                    features: [{ _: feature }],
+                  },
+                  improvements: [],
+                  goodyHut: null,
+                  isWater: terrain === 'Ocean',
+                } as never,
+                []
+              )!,
               {
-                terrain: {
-                  _: terrain,
-                  __: [terrain],
-                  features: [{ _: feature }],
-                },
-                improvements: [],
-                goodyHut: null,
-                isWater: terrain === 'Ocean',
-              } as never,
-              []
-            )!,
-            placeOf(models === null ? undefined : () => models, height),
-            into
-          );
-
-          return into;
+                ...placeOf(models === null ? undefined : () => models, height),
+                ...tweak,
+              },
+              into
+            ).taken,
+            plants: into.plants,
+            colours: into.colours,
+            positions: into.positions,
+          };
         },
         way = topologyId;
 
@@ -332,36 +340,107 @@ const manifestOf = (special: unknown): unknown => ({
           faults.push(`${way}: the built-in set's oxen laid too`);
         }
 
-        // Side by side, each facing (+z turned by its facing) across the line they stand along, as the built-in set's
-        //  graze: only a little off, as each is turned a little its own way and stands a little ahead or behind.
-        const ends = [...copies].sort((a, b) => a.u - b.u || a.v - b.v),
-          first = ends[0]!,
-          last = ends[ends.length - 1]!,
-          line = Math.hypot(last.u - first.u, last.v - first.v);
+        // Apart round the square (`spreadBeasts`), not shoulder to shoulder: each a good way from the rest, and turned
+        //  its own way.
+        copies.forEach((a, k) =>
+          copies.slice(k + 1).forEach((b) => {
+            if (Math.hypot(a.u - b.u, a.v - b.v) < 0.15) {
+              faults.push(`${way}: two bison side by side at ${a.u},${a.v}`);
+            }
 
-        copies.forEach(({ facing }) => {
-          const along =
-            Math.abs(
-              (last.u - first.u) * Math.sin(facing) +
-                (last.v - first.v) * Math.cos(facing)
-            ) / line;
+            if (Math.abs(a.facing - b.facing) < 1e-3) {
+              faults.push(`${way}: two bison facing as one`);
+            }
+          })
+        );
+      }
 
-          if (!(along < 0.5)) {
-            faults.push(`${way}: a bison facing along its herd (${along})`);
-          }
-        });
+      // Apart, each no bigger than it'd be in its herd, side by side, in the most room a special takes (0.2), each as
+      //  far ahead as one may be.
+      {
+        const { across, along } = bison,
+          biggest =
+            0.2 / (Math.hypot(across * 2.3 + across, along * 1.15) * 1.08),
+          scales = [
+            ...lay('Plains', 'Buffalo', bison, 0).plants.values(),
+          ].flatMap((numbers) =>
+            Array.from(
+              { length: numbers.length / PLANT_NUMBERS },
+              (_, n) => numbers[n * PLANT_NUMBERS + 3]!
+            )
+          );
+
+        if (
+          scales.length !== 3 ||
+          scales.some((scale) => scale > biggest + 1e-9)
+        ) {
+          faults.push(`${way}: bison apart scaled ${scales}, over ${biggest}`);
+        }
+      }
+
+      // On a square too small for them apart, the herd's laid together, side by side, in one room, as before; on a
+      //  strip of land with room for only one apart, likewise, the rooms the others took given back; on a shore with
+      //  room, each apart on the land, none in the sea.
+      {
+        const [cu] = layout.centre(x, y),
+          copiesOf = (laid: ReturnType<typeof lay>) =>
+            [...laid.plants.values()].flatMap((numbers) =>
+              Array.from({ length: numbers.length / PLANT_NUMBERS }, (_, n) => [
+                numbers[n * PLANT_NUMBERS]!,
+                numbers[n * PLANT_NUMBERS + 2]!,
+              ])
+            ),
+          small = lay('Plains', 'Buffalo', bison, 0, {
+            radius: 0.13,
+            inner: 0.09,
+          }),
+          together = copiesOf(small),
+          span = Math.max(
+            ...together.flatMap(([u, v]) =>
+              together.map(([ou, ov]) => Math.hypot(u! - ou!, v! - ov!))
+            )
+          ),
+          // What's taken bigger than a bush.
+          rooms = (laid: ReturnType<typeof lay>) =>
+            laid.taken.filter(([, , room]) => room > 0.05).length,
+          strip = lay('Plains', 'Buffalo', bison, 0, {
+            heightAt: (u) => (u < cu - 0.3 ? 0 : -1),
+          }),
+          ashore = copiesOf(
+            lay('Plains', 'Buffalo', bison, 0, {
+              heightAt: (u) => (u < cu + 0.15 ? 0 : -1),
+            })
+          );
+
+        if (together.length !== 3 || span > 0.15 || rooms(small) !== 1) {
+          faults.push(
+            `${way}: on a small square ${
+              together.length
+            } bison ${span} apart, ${rooms(small)} taken`
+          );
+        }
+
+        if (rooms(strip) !== 1) {
+          faults.push(
+            `${way}: on a strip of land, ${rooms(strip)} rooms taken`
+          );
+        }
+
+        if (ashore.length !== 3 || ashore.some(([u]) => u! >= cu + 0.15)) {
+          faults.push(`${way}: bison on a shore at ${ashore}`);
+        }
       }
 
       // A beast thin as a rake: as long as the built-in set's at its biggest, not as big as its room, which its length
-      //  alone would let it fill.
+      //  alone would let it fill. An elephant, alone in its room.
       {
         const tiny: SpecialModels = {
             ids: ['tiny'],
             across: 1e-6,
             along: 0.001,
           },
-          at = lay('Plains', 'Buffalo', tiny, 0).plants.get('tiny') ?? [],
-          cap = (beastReach('ox').along * 1.1) / tiny.along;
+          at = lay('Grassland', 'Ivory', tiny, 0).plants.get('tiny') ?? [],
+          cap = (beastReach('elephant').along * 1.1) / tiny.along;
 
         if (at.length === 0 || at[3]! > cap + 1e-6) {
           faults.push(`${way}: a thin beast scaled ${at[3]}, over ${cap}`);
@@ -404,46 +483,60 @@ const manifestOf = (special: unknown): unknown => ({
         }
       }
 
-      // A shoal of tuna, at the surface, as many as the built-in set's, each as long as its fish and swimming round.
+      // A shoal of tuna, at the surface, as many as the built-in set's, each as long as its fish and swimming round,
+      //  each apart in a room only as big as its own length; the built-in set's apart too, two of the five leaping.
       {
         const tuna: SpecialModels = { ids: ['tuna'], across: 0.12, along: 0.5 },
-          at = lay('Ocean', 'Fish', tuna, -0.2).plants.get('tuna') ?? [],
-          copies = Array.from({ length: at.length / PLANT_NUMBERS }, (_, n) =>
-            at.slice(n * PLANT_NUMBERS, (n + 1) * PLANT_NUMBERS)
+          shoal = lay('Ocean', 'Fish', tuna, -0.2),
+          at = shoal.plants.get('tuna') ?? [],
+          builtIn = lay('Ocean', 'Fish', null, -0.2).positions,
+          highest = Math.max(
+            ...Array.from(
+              { length: builtIn.length / 3 },
+              (_, n) => builtIn[n * 3 + 1]!
+            )
           );
+
+        if (
+          shoal.taken.length !== specialTable.Fish!.count ||
+          shoal.taken.some(([, , room]) => room > 0.0325 + 1e-9)
+        ) {
+          faults.push(`${way}: tuna rooms ${shoal.taken.map(([, , r]) => r)}`);
+        }
+
+        if (!(highest > 0.03)) {
+          faults.push(`${way}: no built-in fish leaping (${highest})`);
+        }
+
+        const copies = Array.from(
+          { length: at.length / PLANT_NUMBERS },
+          (_, n) => at.slice(n * PLANT_NUMBERS, (n + 1) * PLANT_NUMBERS)
+        );
 
         if (copies.length !== specialTable.Fish!.count) {
           faults.push(`${way}: ${copies.length} tuna`);
         }
 
-        // Round the shoal's middle (the ring's), each facing along it: across the way out to it.
-        const middle = [0, 2].map(
-          (axis) =>
-            copies.reduce((sum, copy) => sum + copy[axis]!, 0) / copies.length
-        );
-
-        copies.forEach((copy) => {
-          const long = 2 * tuna.along * copy[3]!,
-            out = [copy[0]! - middle[0]!, copy[2]! - middle[1]!],
-            outward =
-              Math.abs(
-                Math.sin(copy[4]!) * out[0]! + Math.cos(copy[4]!) * out[1]!
-              ) / Math.hypot(out[0]!, out[1]!);
+        copies.forEach((copy, k) => {
+          const long = 2 * tuna.along * copy[3]!;
 
           if (copy[1] !== 0 || !(long <= 0.065 + 1e-9 && long > 0.04)) {
             faults.push(`${way}: a tuna ${long} long at ${copy[1]}`);
           }
 
-          if (!(outward < 1e-6)) {
-            faults.push(`${way}: a tuna facing ${outward} out of the ring`);
-          }
+          // Each swimming apart from the rest round the square (`spreadBeasts`).
+          copies.slice(k + 1).forEach((other) => {
+            if (Math.hypot(copy[0]! - other[0]!, copy[2]! - other[2]!) < 0.1) {
+              faults.push(`${way}: two tuna together at ${copy[0]},${copy[2]}`);
+            }
+          });
         });
       }
     }
   );
 
   expect(
-    'on every grid, a herd’s beasts as many as the built-in set’s, each the next model, on the square, no bigger than the built-in beast, facing across their line, none of the built-in set’s with them; a whale and tuna at the surface, as long as the built-in set’s; the built-in set’s without models',
+    'on every grid, a herd’s beasts as many as the built-in set’s, each the next model, on the square, no bigger than the built-in beast, apart round the square, each turned its own way, no bigger than in its herd, together where there’s no room apart (the rooms they took given back), on the land on a shore, none of the built-in set’s with them; a whale and tuna at the surface, as long as the built-in set’s, the tuna apart, each in a room its own length, the built-in set’s leaping; the built-in set’s without models',
     faults.slice(0, 6),
     []
   );

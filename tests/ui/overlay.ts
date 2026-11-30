@@ -754,7 +754,9 @@ expect(
         mark = ([u, y, v]: [number, number, number]) =>
           `${u.toFixed(5)},${y.toFixed(5)},${v.toFixed(5)}`;
 
-      laid([]).points.forEach((point) =>
+      const bare = laid([]);
+
+      bare.points.forEach((point) =>
         without.set(mark(point), (without.get(mark(point)) ?? 0) + 1)
       );
 
@@ -766,24 +768,28 @@ expect(
 
           return left <= 0;
         }),
-        claim = withIt.taken.find(([, , room]) => room >= 0.1)!;
+        // What it took: one room, or, for beasts or fish apart (`spreadBeasts`), one for each.
+        claims = withIt.taken.slice(bare.taken.length);
 
-      return { points, claim, x };
+      return { points, claims, x };
     },
     strays: string[] = [];
 
   keys.forEach((key) =>
     settings.forEach(([name, improvements, around]) => {
       for (let x = 1; x <= 40; x++) {
-        const {
-          points,
-          claim: [cu, cv, room],
-        } = drawn(key, improvements, around, x);
+        const { points, claims } = drawn(key, improvements, around, x);
 
-        // How far it reaches past its room, the most, and past the square's edge.
+        // How far it reaches past its room (the nearest, where it took several), the most, and past the square's edge.
         const over = Math.max(
             0,
-            ...points.map(([u, , v]) => Math.hypot(u - cu, v - cv) - room)
+            ...points.map(([u, , v]) =>
+              Math.min(
+                ...claims.map(
+                  ([cu, cv, room]) => Math.hypot(u - cu, v - cv) - room
+                )
+              )
+            )
           ),
           past = Math.max(
             0,
@@ -943,7 +949,8 @@ expect(
           ),
           { taken } = layOverlay(
             overlayFor(
-              square([], { terrain: 'River', features: ['Horse'] }),
+              // An elephant: one beast, laid in one room (a herd stands apart, `spreadBeasts`).
+              square([], { terrain: 'River', features: ['Ivory'] }),
               []
             )!,
             {

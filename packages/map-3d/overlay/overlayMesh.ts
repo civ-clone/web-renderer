@@ -1257,6 +1257,31 @@ class Layer {
     return [found.at[0], found.at[1], room];
   }
 
+  /**
+   * A place for something taking the most of `rooms` (largest first) it has room for inside the square, as
+   *  `claimMost`, but tried from `angle` round, not a seeded one, taken for it, with the room it takes, only where it's
+   *  `fit` (on the land, or in the sea): or none, where there's no room for even the last of `rooms`, and nothing's
+   *  taken.
+   */
+  claimFrom(
+    angle: number,
+    distance: number,
+    rooms: readonly number[],
+    fit: (u: number, v: number, room: number) => boolean
+  ): [number, number, number] | null {
+    for (const room of rooms) {
+      const found = this.#searchFrom(angle, distance, room, true, fit);
+
+      if (found.clear >= 0) {
+        this.taken.push([found.at[0], found.at[1], room]);
+
+        return [found.at[0], found.at[1], room];
+      }
+    }
+
+    return null;
+  }
+
   // The first place with room, as `claim` tries them, or the one with the most, and how much it has to spare: of those
   //  `dry`, if that's asked, and none to spare (`-Infinity`) where none is.
   #search(
@@ -1266,8 +1291,24 @@ class Layer {
     inside = false,
     dry?: (u: number, v: number, room: number) => boolean
   ): { at: [number, number]; clear: number } {
-    const first = fraction(this.place.seed, n) * Math.PI * 2,
-      [u, v] = this.place.centre;
+    return this.#searchFrom(
+      fraction(this.place.seed, n) * Math.PI * 2,
+      distance,
+      room,
+      inside,
+      dry
+    );
+  }
+
+  // As `#search`, from `first` round.
+  #searchFrom(
+    first: number,
+    distance: number,
+    room: number,
+    inside = false,
+    dry?: (u: number, v: number, room: number) => boolean
+  ): { at: [number, number]; clear: number } {
+    const [u, v] = this.place.centre;
     let best: [number, number] = [u, v],
       most = -Infinity;
 
@@ -4080,34 +4121,73 @@ const beast = (
   );
 };
 
+// A herd's beasts as they stand round where it's laid, `count` of them, each beast `across` and `along` its own size:
+//  side by side, each a little ahead or behind its own way, by the `n`th special's seed.
+const herdMembers = (
+  seed: number,
+  n: number,
+  count: number,
+  across: number,
+  along: number
+): { side: number; ahead: number }[] =>
+  Array.from({ length: count }, (_, k) => ({
+    side: (k - (count - 1) / 2) * across * 2.3,
+    ahead:
+      count === 1 ? 0 : (fraction(seed, n * 31 + k + 60) - 0.5) * along * 0.3,
+  }));
+
+// How far a herd's furthest beast reaches from where it's laid, at its own size, with a little over for each beast's
+//  own turn.
+const herdReach = (
+  members: readonly { side: number; ahead: number }[],
+  across: number,
+  along: number
+): number =>
+  Math.max(
+    ...members.map(({ side, ahead }) =>
+      Math.hypot(Math.abs(side) + across, Math.abs(ahead) + along)
+    )
+  ) * 1.08;
+
+// How big a beast of a herd of `count` is at most, of its own size (`across`, `along`): as big as the whole herd,
+//  side by side, each as far ahead as one may be, would be in the most room a special takes; so one standing apart
+//  (`spreadBeasts`) is no bigger than it would be with the rest.
+const herdBiggest = (count: number, across: number, along: number): number =>
+  SPECIAL_ROOMS[0] /
+  Math.max(
+    herdReach(
+      herdMembers(0, 0, count, across, along).map(({ side }) => ({
+        side,
+        ahead: along * 0.15,
+      })),
+      across,
+      along
+    ),
+    1e-6
+  );
+
 // A special's beasts round `at`, side by side as a herd grazes, each a little ahead or behind and turned a little its
-//  own way, its coat the next of its look's: as big as `room` has space for, and no bigger than a little over life.
+//  own way, its coat the next of its look's from the `member`th: as big as `room` has space for, and no bigger than a
+//  little over life; one of a herd of `herdOf` standing apart, no bigger than it would be with the rest.
 const herd = (
   layer: Layer,
   look: SpecialLook,
   kind: BeastKind,
   at: readonly [number, number],
   room: number,
-  n: number
+  n: number,
+  member = 0,
+  herdOf = look.count
 ): void => {
   const { seed } = layer.place,
     { across, along } = beastReach(kind),
     heading = fraction(seed, n * 31 + 17) * Math.PI * 2,
-    members = Array.from({ length: look.count }, (_, k) => ({
-      side: (k - (look.count - 1) / 2) * across * 2.3,
-      ahead:
-        look.count === 1
-          ? 0
-          : (fraction(seed, n * 31 + k + 60) - 0.5) * along * 0.3,
-    })),
-    // How far its furthest reaches from `at`, with a little over for each beast's own turn.
-    reach =
-      Math.max(
-        ...members.map(({ side, ahead }) =>
-          Math.hypot(Math.abs(side) + across, Math.abs(ahead) + along)
-        )
-      ) * 1.08,
-    scale = Math.min(1.1, room / reach),
+    members = herdMembers(seed, n, look.count, across, along),
+    scale = Math.min(
+      1.1,
+      room / herdReach(members, across, along),
+      herdOf === look.count ? Infinity : herdBiggest(herdOf, across, along)
+    ),
     coats = [look.colour, ...(look.coats ?? [])],
     cos = Math.cos(heading),
     sin = Math.sin(heading);
@@ -4130,7 +4210,7 @@ const herd = (
       scale,
       heading + (fraction(seed, n * 31 + k + 70) - 0.5) * 0.4,
       {
-        coat: coats[k % coats.length]!,
+        coat: coats[(k + member) % coats.length]!,
         detail: look.detail ?? look.colour,
         pale: look.pale ?? look.detail ?? look.colour,
       }
@@ -4229,6 +4309,13 @@ const SPECIAL_REACH: { readonly [shape in SpecialLook['shape']]?: number } = {
   cairn: 0.0375,
 };
 
+// How far a special laid round a point reaches from it at its own size (`SPECIAL_REACH`): a fish on its own, swimming
+//  apart from its shoal (`spreadBeasts`), only as far as its own length.
+const specialReach = (look: SpecialLook): number | undefined =>
+  look.shape === 'fish' && look.count === 1
+    ? 0.0325
+    : SPECIAL_REACH[look.shape];
+
 // Whether a special's piece at a height of the land `y` would stand deeper than the sea's floor begins beside land: a
 //  guard for ground deeper than any a claim reaches, as `EDGE_REACH` keeps claims to their square. Land just under the
 //  water's level at a shore, as a low swamp's can be, isn't.
@@ -4257,7 +4344,9 @@ const specialModels = (
   models: SpecialModels,
   at: readonly [number, number],
   room: number,
-  n: number
+  n: number,
+  member = 0,
+  herdOf = look.count
 ): void => {
   const { seed } = layer.place,
     { ids, across, along } = models,
@@ -4268,7 +4357,7 @@ const specialModels = (
       scale: number,
       facing: number
     ): void => {
-      const id = ids[k % ids.length]!,
+      const id = ids[(k + member) % ids.length]!,
         laid = layer.soup.plants.get(id) ?? [];
 
       laid.push(u, y, v, scale, facing, 0);
@@ -4284,22 +4373,12 @@ const specialModels = (
     case 'seal':
     case 'bird': {
       const heading = fraction(seed, n * 31 + 17) * Math.PI * 2,
-        members = Array.from({ length: look.count }, (_, k) => ({
-          side: (k - (look.count - 1) / 2) * across * 2.3,
-          ahead:
-            look.count === 1
-              ? 0
-              : (fraction(seed, n * 31 + k + 60) - 0.5) * along * 0.3,
-        })),
-        reach =
-          Math.max(
-            ...members.map(({ side, ahead }) =>
-              Math.hypot(Math.abs(side) + across, Math.abs(ahead) + along)
-            )
-          ) * 1.08,
+        members = herdMembers(seed, n, look.count, across, along),
+        reach = herdReach(members, across, along),
         scale = Math.min(
           (beastReach(look.shape).along * 1.1) / Math.max(along, 1e-6),
-          room / Math.max(reach, 1e-6)
+          room / Math.max(reach, 1e-6),
+          herdOf === look.count ? Infinity : herdBiggest(herdOf, across, along)
         ),
         cos = Math.cos(heading),
         sin = Math.sin(heading);
@@ -4329,7 +4408,7 @@ const specialModels = (
   }
 
   const afloat = look.shape === 'fish' || look.shape === 'whale',
-    f = Math.min(1, room / (SPECIAL_REACH[look.shape] ?? room)),
+    f = Math.min(1, room / (specialReach(look) ?? room)),
     out = look.count === 1 ? 0 : (look.shape === 'fish' ? 0.08 : 0.075) * f,
     // As long as its piece, and never reaching past its room from the ring, whatever its own width.
     scale = Math.min(
@@ -4358,6 +4437,79 @@ const specialModels = (
   });
 };
 
+// The shapes a special's several pieces of are each laid apart round its square (`spreadBeasts`): its beasts and fish.
+const SPREAD_SHAPES: ReadonlySet<SpecialLook['shape']> = new Set([
+  'horse',
+  'ox',
+  'deer',
+  'fox',
+  'seal',
+  'bird',
+  'fish',
+]);
+
+/** How far from a square's middle a herd's beasts stand apart (`spreadBeasts`), of its reach. */
+const SPREAD_OUT = 0.72;
+
+/**
+ * Where the `index`th special's beasts stand apart round its square, each its own place, with the room it takes, taken
+ *  for them: from a seeded angle, each the next of as many ways round, as far out as `SPREAD_OUT`, or as near as
+ *  there's room, each as big as it'd be in the herd, or a little smaller where there's less room; or none, where it's
+ *  one beast, or not beasts or fish, or where there's no room for them all apart, and nothing's taken, so they're
+ *  laid together.
+ */
+const spreadBeasts = (
+  layer: Layer,
+  look: SpecialLook,
+  index: number
+): [number, number, number][] | null => {
+  if (look.count < 2 || !SPREAD_SHAPES.has(look.shape)) {
+    return null;
+  }
+
+  const { seed } = layer.place,
+    // The room one takes at its biggest: a fish its own length; a beast as big as it is in the herd at its biggest.
+    biggest =
+      look.shape === 'fish'
+        ? specialReach({ ...look, count: 1 })!
+        : (() => {
+            const { across, along } = beastReach(look.shape as BeastKind);
+
+            return (
+              Math.min(1.1, herdBiggest(look.count, across, along)) *
+              herdReach(herdMembers(seed, 0, 1, across, along), across, along)
+            );
+          })(),
+    rooms = [1, 0.85, 0.7].map((share) => biggest * share),
+    first = fraction(seed, index * 13 + 50) * Math.PI * 2,
+    taken = layer.taken.length,
+    apart: [number, number, number][] = [];
+
+  for (let k = 0; k < look.count; k++) {
+    const at = layer.claimFrom(
+      first +
+        ((k + (fraction(seed, index * 13 + k + 51) - 0.5) * 0.4) / look.count) *
+          Math.PI *
+          2,
+      SPREAD_OUT,
+      rooms,
+      // A fish in the sea, a beast on the land.
+      (u, v) => inTheSea(layer.ground(u, v)) === (look.shape === 'fish')
+    );
+
+    if (at === null) {
+      // Not all of them: none taken, so they're laid together.
+      layer.taken.length = taken;
+
+      return null;
+    }
+
+    apart.push(at);
+  }
+
+  return apart;
+};
+
 // One special, standing round `at`, as big as `room` has space for, and no bigger than its own size: logs a little
 //  bigger, as they're small for their room. The rest, but beasts and logs, keep their height where they've less room,
 //  so they're never lower than they were. On land, none of its pieces stands in the sea, where its room reaches past a
@@ -4368,10 +4520,12 @@ const special = (
   at: readonly [number, number],
   room: number,
   n: number,
-  models: SpecialModels | null = null
+  models: SpecialModels | null = null,
+  member = 0,
+  herdOf = look.count
 ): void => {
   if (models !== null) {
-    specialModels(layer, look, models, at, room, n);
+    specialModels(layer, look, models, at, room, n, member, herdOf);
 
     return;
   }
@@ -4383,7 +4537,7 @@ const special = (
     f = Math.min(
       look.shape === 'logs' ? 1.2 : 1,
       (room - (look.shape === 'oasis' ? SPECIAL_LEAN : 0)) /
-        (SPECIAL_REACH[look.shape] ?? room)
+        (specialReach(look) ?? room)
     );
 
   switch (look.shape) {
@@ -4394,7 +4548,7 @@ const special = (
     case 'elephant':
     case 'seal':
     case 'bird':
-      herd(layer, look, look.shape, at, room, n);
+      herd(layer, look, look.shape, at, room, n, member, herdOf);
 
       return;
     case 'logs':
@@ -4470,7 +4624,7 @@ const special = (
         break;
       case 'fish': {
         // Every third leaping clear of the water, the rest at its surface, swimming round.
-        const leaps = index % 3 === 1;
+        const leaps = (index + member) % 3 === 1;
 
         layer.solid(
           sphere,
@@ -5787,19 +5941,34 @@ export const layOverlay = (
   });
 
   overlay.specials.forEach(([terrain, feature], index) => {
+    const look = specialLook(terrain, feature),
+      models = layer.place.specialModel?.(terrain, feature) ?? null,
+      apart = spreadBeasts(layer, look, index);
+
+    // A herd's beasts, or a shoal's fish, each on its own round the square, where there's room for them all.
+    if (apart !== null) {
+      apart.forEach(([u, v, room], member) =>
+        special(
+          layer,
+          { ...look, count: 1 },
+          [u, v],
+          room,
+          (index + 1) * 10 + member + 100,
+          models,
+          member,
+          look.count
+        )
+      );
+
+      return;
+    }
+
     const [u, v, room] = layer.claimMost(
       ...SPOTS.special(index),
       SPECIAL_ROOMS
     );
 
-    special(
-      layer,
-      specialLook(terrain, feature),
-      [u, v],
-      room,
-      index + 1,
-      layer.place.specialModel?.(terrain, feature) ?? null
-    );
+    special(layer, look, [u, v], room, index + 1, models);
   });
 
   if (overlay.hut) {

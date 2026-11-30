@@ -919,9 +919,16 @@ How plants are placed:
     a little its own way, as big as its room allows, by each beast's reach as its parts are turned (`beastReach`); one
     whose place is in the sea isn't drawn. Horses are a bay, a chestnut and a grey (`coats`), so a herd shows
     on the plains' tan.
+  - **Apart** (`spreadBeasts`, chosen on 2026-11-30): a special's several beasts or fish each stand on their own
+    round the square, not shoulder to shoulder in one corner: from a seeded angle, each the next of as many ways
+    round, 0.72 of the way out (`SPREAD_OUT`) or as near as there's room, clear of what's there as a special's room
+    is, a beast on the land and a fish in the sea, each turned its own way. Each is as big as it'd be in its herd in
+    the most room a special takes, or a little smaller where there's less (down to 0.7 of it). Where there isn't room
+    for them all apart (a small square, a strip of land, inside a fortress), what they took is given back and they're
+    laid together as above. A lone fish is drawn by its own length, not its shoal's ring.
   - **The rest:** Civ1's shield on grassland (and Civ2's resources) is a stack of six logs, their cut ends pale; ores,
-    crops and turf are piles and clumps round a point; a shoal of fish swims round, one in three leaping; a whale
-    spouts; an oasis's palms lean out round its pool.
+    crops and turf are piles and clumps round a point; a shoal of fish swims round where its fish can't be laid apart,
+    one in three leaping (and as many apart); a whale spouts; an oasis's palms lean out round its pool.
   - **The debug page** lays out every special, one to a square, with `specials=1` (plan 2.1).
   - **A set's specials** (`names.special`, §10): where a set of models draws a special, it's laid with the set's
     models, as a set's trees are, and none of the built-in set's shapes with them (`specialModels` in
@@ -930,9 +937,9 @@ How plants are placed:
       a feature draws it everywhere; a later set's `Tundra:Game` is drawn only where no earlier set draws `Game`
       (`drawnFirst`, as for plants). The sets that ship draw horses (three coats), bison, caribou on the tundra, foxes
       and tuna (models-realistic-cc0), and elephants, elk, seals, pheasants and blue whales (models-realistic-by).
-    - **A herd** stands as the built-in set's does, as many beasts, each the next of the special's models in the
-      order its set names them, spaced by the biggest model's reach: as big as its room allows, and no longer than the
-      built-in set's beast at its biggest, so a herd is as big beside the rest as it was.
+    - **A herd** stands as the built-in set's does, apart or together, as many beasts, each the next of the special's
+      models in the order its set names them, spaced by the biggest model's reach: as big as its room allows, and no
+      longer than the built-in set's beast at its biggest, so a herd is as big beside the rest as it was.
     - **The rest** lie round a ring as the built-in set's pieces do, each as long as its piece and never reaching past
       its room: a whale (0.27 at its own size, back and flukes) and fish (0.065) at the water's surface, on their
       origins (a whale's at its waterline, a fish's at its middle), the rest 0.15 long on the land, none in the sea.
