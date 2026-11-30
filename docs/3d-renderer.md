@@ -1514,15 +1514,16 @@ Landmark buildings replace ordinary lots near the middle:
       other.
   - **Nearest:** it starts no nearer than where its deck clears the outer face of the walls (0.445 from the middle)
     and the room the city's buildings keep round a unit in front of them (0.254 round where it stands), and a step more
-    for the piles at its end (`nearestOf`). That's 0.43 out along its line, or 0.48 on a quay straight down the map,
-    where the room in front is in its way.
+    for the piles at its end (`nearestOf`). That's 0.43 out along its line, or up to 0.48 where the room in front is in
+    its way, as on a quay straight down the map.
   - **From and to:** from there it looks for the shore, the first point where the land's under the sea, not a river
     through the city's square, nor on another square beside it that isn't the sea (on a corner, its line crosses one).
     It starts 0.02 back on the land so it meets it; where the land by the shore's under the water too, as on a River
-    square, further back, to where it's dry, on its own square or the sea's, but no nearer than that. Out 0.26 from the
-    shore, or as far as stops 0.32 short of the sea square's middle (along its line), so a ship there is clear of it,
-    turned any way it can face, or as it's turned until it's first moved, toward `+v`. None where the land doesn't meet
-    the sea before then, or where that leaves under 0.08.
+    square, further back, to where it's dry, but no nearer than that. On a corner, that may be across the water of the
+    square beside it, but never its dry land, so it stays clear of what's built there. Out 0.26 from the shore, or as
+    far as stops 0.32 short of the sea square's middle (along its line), so a ship there is clear of it, turned any way
+    it can face, or as it's turned until it's first moved, toward `+v`. None where the land doesn't meet the sea before
+    then, or where that leaves under 0.08.
   - **Past its square:** it's the first of a city's pieces laid past its own square, as a chunk's shapes may be. For
     each sea square beside a city with docks, `Land` lays the city's pier as `docks` does (`pierOf`), and tells the
     sea square which square its quay's street runs down to (`quayOf`), itself or one of its neighbours, and which side
@@ -1549,6 +1550,10 @@ Landmark buildings replace ordinary lots near the middle:
       the quay's middle; a Trireme's oars, sailing along the street; and a Carrier's flight deck, at the quay or sailing
       along the street, over its head.
     - Two cities side by side, a corner of the sea between them, can have their piers cross (#1468).
+    - On a city whose own land is low, as Swamp or River can be, the land's under the water as far in as the pier
+      may start, so it starts there, short of the dry land.
+    - Its room for ships is worked out for units at their usual size. With the units drawn larger (the game's unit
+      size, up to 1.5 times), a large ship at the quay or sailing along the street can reach over its end and head.
   - **Still to do:** docks for cities on Hills and Mountains, cranes and warehouses, ships moored alongside, and Civ2's
     Port Facility.
 

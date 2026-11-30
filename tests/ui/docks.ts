@@ -640,7 +640,10 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
           const x = index % size,
             y = Math.floor(index / size),
             water = sea(x, y),
-            terrain = water ? 'Ocean' : terrainAt(x, y);
+            // A terrain, and a river through it where it's 'and a river', as Civ2 has them.
+            [terrain, river] = (water ? 'Ocean' : terrainAt(x, y)).split(
+              ' and a '
+            ) as [string, string?];
 
           return {
             x,
@@ -648,7 +651,10 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
             terrain: {
               _: terrain,
               __: [terrain],
-              features: water && fish ? [{ _: 'Fish' }] : [],
+              features: [
+                ...(water && fish ? [{ _: 'Fish' }] : []),
+                ...(river === 'river' ? [{ _: 'River' }] : []),
+              ],
             },
             improvements: [],
             units: [],
@@ -669,7 +675,8 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       tiles[at[1] * size + at[0]]!.city = {
         id: 'City-Port',
         name: 'Port',
-        growth: { size: 6 },
+        // Big enough to spread its houses onto the squares beside it.
+        growth: { size: 8 },
         // Modern, so its pier has a head across its end, the widest it's built.
         player: { era: 'modern' },
         improvements: harbour ? [{ _: 'Harbour' }] : [],
@@ -780,6 +787,14 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
               ] as (typeof coasts)[number],
               [
                 topologyId,
+                'a corner, a river through the land beside it',
+                (x: number, y: number) => x >= 9 && y >= 9,
+                [8, 8] as Point,
+                (x: number, y: number) =>
+                  x === 9 && y === 8 ? 'Grassland and a river' : 'Grassland',
+              ] as (typeof coasts)[number],
+              [
+                topologyId,
                 'a corner, hills beside it',
                 (x: number, y: number) => x >= 9 && y >= 9,
                 [8, 8] as Point,
@@ -826,10 +841,12 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       { land, world } = withDocks,
       { layout } = land,
       topology = world.topology(),
-      dock = added(
-        pointsOf(land, world, at),
-        pointsOf(fishless(false).land, world, at)
-      ),
+      bare = pointsOf(fishless(false).land, world, at),
+      dock = added(pointsOf(land, world, at), bare),
+      // What stands taller than its deck's bollards where there are no docks: houses, trees and the rest.
+      standing = [...bare]
+        .filter(([key]) => Number(key.split(',')[1]) > DOCKS.deck + 0.012)
+        .map(([, point]) => point),
       centre = layout.centre(...at),
       toward = ([dx, dy]: readonly [number, number]) =>
         layout.centre(at[0] + dx, at[1] + dy),
@@ -938,8 +955,23 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
         ) && 'in the room in front of its buildings',
         dock.some(
           (point, index) =>
-            outs[index]! > nearest + DOCKS.inland + 0.006 && !ours(point)
+            outs[index]! > nearest + DOCKS.inland + 0.006 &&
+            !ours(point) &&
+            land.surfaceAt(...point) >= 0
         ) && 'over the land beside it',
+        standing.some(([u, v]) => {
+          const out = (u - centre[0]) * along[0] + (v - centre[1]) * along[1],
+            aside =
+              (-(u - centre[0]) * along[1] + (v - centre[1]) * along[0]) *
+                side -
+              DOCKS.aside;
+
+          return (
+            out >= nearest &&
+            out <= furthest &&
+            Math.abs(aside) <= DOCKS.width / 2
+          );
+        }) && 'over what stands there',
         asides.some(
           (aside) =>
             Math.sign(aside) !== side ||
@@ -955,7 +987,6 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
         ) && 'wider than its deck short of its end',
         dock.length > 0 &&
           land.surfaceAt(...landward) < 0 &&
-          ours(landward) &&
           nearest > floor + 1e-6 &&
           `starting in the water, ${near(nearest)} out`,
         !steep &&
@@ -976,41 +1007,25 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
     }
 
     // And with fish on every sea square: what's laid then that isn't laid without them, the fish, is clear of the
-    //  pier's line by as much as its head reaches either side of it.
-    if (dock.length > 0 && coast !== 'a river into it') {
+    //  pier's line, as it's laid, by as much as its head reaches either side of it.
+    if (dock.length > 0) {
       const fished = landOf(topologyId, sea, at, true, true, terrainAt),
         fish = added(
           pointsOf(fished.land, world, at),
           pointsOf(land, world, at)
         ),
-        pier = pierOf(
-          {
-            centre,
-            toward,
-            owns: (u, v) => {
-              const [tx, ty] = layout.tileAt(u, v);
-
-              return tx === at[0] && ty === at[1];
-            },
-            heightAt: (u, v) => land.surfaceAt(u, v),
-          },
-          quay!,
-          seed,
-          { sea: seas }
-        );
+        // Its line, from its landward end to its far one.
+        lineAt = (out: number): Point => [
+          centre[0] + along[0] * out + across[0] * side * DOCKS.aside,
+          centre[1] + along[1] * out + across[1] * side * DOCKS.aside,
+        ],
+        [from, to] = [lineAt(nearest), lineAt(furthest)];
 
       if (
-        pier === null ||
         fish.length === 0 ||
-        fish.some(
-          (point) => distanceTo(point, pier.from, pier.to) < 0.05 - 1e-6
-        )
+        fish.some((point) => distanceTo(point, from, to) < 0.05 - 1e-6)
       ) {
-        faults.push(
-          `${topologyId} ${coast} at ${at}: fish on its pier (${
-            pier === null ? 'none' : fish.length
-          })`
-        );
+        faults.push(`${topologyId} ${coast} at ${at}: fish on its pier`);
       }
     }
   });

@@ -203,7 +203,7 @@ const distanceTo = (
  *  first, or, where there's none there, the other. From the first point beside the street, out past the town
  *  (`nearestOf`), where the land's under the water and that's the sea, not a river through the city's square, nor on
  *  another square beside it that isn't the sea: from `DOCKS.inland` back on the land, or, where that's under the water
- *  too, as far back as it's dry, on its own square or the sea's, but no nearer than `nearestOf`. Out `DOCKS.length`,
+ *  too, as far back as it's dry, but no nearer than `nearestOf`. Out `DOCKS.length`,
  *  or as far as leaves the neighbour's middle clear for a ship. None on a side where the land doesn't meet the sea
  *  before then, or there's less room than `DOCKS.shortest`.
  */
@@ -303,10 +303,11 @@ const pierOn = (
 
   const end = Math.min(shore + DOCKS.length, limit);
   // Back on the land, so it meets it: where the land by the shore's low enough to be under the water, back to where
-  //  it's dry, on the city's square or the sea's, but no nearer than it may start.
+  //  it's dry, but no nearer than it may start. Over the water, that may be a square beside it, not the sea's, as a
+  //  pier on a corner crosses one; but never its dry land, as the shore's on the city's square or the sea's.
   let start = shore - DOCKS.inland;
 
-  while (start > nearest && wet(at(start))) {
+  while (start > nearest && place.heightAt(...at(start)) < 0) {
     start = Math.max(nearest, start - DOCKS.step);
   }
 
