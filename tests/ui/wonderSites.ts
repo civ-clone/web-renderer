@@ -1601,7 +1601,115 @@ const hullOf = (points: readonly Point[]): Point[] => {
         [true, placedIn(new Land(made.world)).Colossus]
       );
     }
+
+    // What the map watches: a special or a hut on a Wonder's square, a city's area widened, and the sea beside its
+    //  area. Each moves a Wonder, so the map played on has it where a fresh map does.
+    {
+      const areaOf = new Set(crossOf(centre).map(({ x, y }) => `${x},${y}`)),
+        // A city with `wonders` whose area's all mined but `free`, by key.
+        mined = (wonders: string[], free: string[]) => {
+          const made = handBuilt(wonders);
+
+          made.tiles.forEach((tile) => {
+            const key = `${tile.x},${tile.y}`;
+
+            if (areaOf.has(key) && !free.includes(key) && key !== '10,10') {
+              tile.improvements.push({ _: 'Mine' });
+            }
+          });
+
+          return made;
+        },
+        // Changes the square at `key` by `change`, tells the map, and says where it has its Wonders, and a fresh one.
+        after = (
+          made: ReturnType<typeof handBuilt>,
+          land: Land,
+          key: string,
+          change: (tile: (typeof made.tiles)[number]) => void
+        ) => {
+          const [x, y] = key.split(',').map(Number) as [number, number];
+
+          change(made.tiles[y * size + x]!);
+          land.changed([[x, y]], 0, 0);
+
+          return [placedIn(land), placedIn(new Land(made.world))];
+        },
+        // Where the Pyramids stand, of the two squares left free.
+        pyramidsOn = (land: Land) => placedIn(land).Pyramids!.split(' ')[0]!;
+
+      {
+        const made = mined(['Pyramids'], ['11,10', '9,10']),
+          land = new Land(made.world),
+          [played, fresh] = after(made, land, pyramidsOn(land), (tile) => {
+            tile.terrain.features = [{ _: 'Wheat' }] as never;
+          });
+
+        expect('by hand: a special on its square moves it', played, fresh);
+      }
+
+      {
+        const made = mined(['Pyramids'], ['11,10', '9,10']),
+          land = new Land(made.world),
+          [played, fresh] = after(made, land, pyramidsOn(land), (tile) => {
+            tile.goodyHut = { _: 'GoodyHut' } as never;
+          });
+
+        expect('by hand: a hut on its square moves it', played, fresh);
+      }
+
+      {
+        // Nowhere for the Oracle, till its city's area reaches the hill three out.
+        const made = mined(['Oracle'], []);
+
+        made.tiles[10 * size + 13]!.terrain = {
+          _: 'Hills',
+          __: ['Hills'],
+          features: [],
+        } as never;
+
+        const land = new Land(made.world),
+          before = placedIn(land),
+          [played, fresh] = after(made, land, '10,10', () => {
+            made.city.tiles = [...crossOf(centre), { x: 13, y: 10 }];
+          });
+
+        expect(
+          'by hand: its city’s area widened to a hill three out: the Oracle there',
+          [before, played, fresh],
+          [{}, { Oracle: '13,10 land' }, { Oracle: '13,10 land' }]
+        );
+      }
+
+      {
+        // The sea one step past its area: the Lighthouse moves to the coast.
+        const made = handBuilt(['Lighthouse']),
+          land = new Land(made.world),
+          // Worked out first, with no sea near it: on any land.
+          before = placedIn(land).Lighthouse?.split(' ')[1],
+          [played, fresh] = after(made, land, '13,10', (tile) => {
+            Object.assign(tile, {
+              terrain: { _: 'Ocean', __: ['Ocean'], features: [] },
+              isWater: true,
+            });
+          });
+
+        expect(
+          'by hand: the sea one step past its area: the Lighthouse on the coast, as a fresh map has it',
+          [before, played.Lighthouse?.split(' ')[1], played],
+          ['land', 'coast', fresh]
+        );
+      }
+    }
   }
+
+  // A Wonder listed twice: one site.
+  expect(
+    'a Wonder listed twice stands once',
+    wonderSites([
+      cityOf(['Pyramids', 'Pyramids'], [ground('1,0', 1), ground('0,1', 1)]),
+    ]).size,
+    1
+  );
 
   // A Wonder named as something every object has: not a crash.
   expect(

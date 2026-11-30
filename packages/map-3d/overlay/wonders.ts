@@ -7,8 +7,9 @@
 //  as on one that's played on, and a city growing, its houses and the squares it works never move a Wonder. What can
 //  move one, documented as such: a mine, a fortress, an airbase or a hut on its square, or a city founded there, which
 //  takes the ground; such a square freed, by that going or another Wonder sold or lost, which may suit it better; the
-//  land or the sea changing, or a square newly seen; and a Wonder built that chooses before it, in a city with a lower
-//  seed or earlier in the table in its own.
+//  land or the sea changing, a special appearing or going, or a square newly seen; a city founded, lost or captured
+//  beside its area's sea, whose quay a `harbour` keeps off; and a Wonder built that chooses before it, in a city with
+//  a lower seed or earlier in the table in its own.
 
 import {
   WonderSiteKind,
@@ -197,10 +198,10 @@ export type WonderClear = {
 
 /**
  * Where a Wonder's placeholder stands on its square at `place`: the largest of `WONDER_FOOTINGS` with room, facing the
- *  square's middle, where a unit stands, from behind it, as near it as there's room, and at that distance as near
- *  north of it as there's room; on the square, with room to its edge, out of the water, and clear of what `clear`
- *  says. None where nothing has room. It's tried no further out than a little past where a square reaches on any grid
- *  (a diamond's corners are 0.71 from its middle).
+ *  square's middle, where a unit stands: as near it as there's room, and at that distance as near north of it as
+ *  there's room, so behind it where the largest fits there; on the square, with room to its edge, out of the water,
+ *  and clear of what `clear` says. None where nothing has room. It's tried no further out than a little past where a
+ *  square reaches on any grid (a diamond's corners are 0.71 from its middle).
  */
 export const wonderSiteOn = (
   place: SprawlPlace,

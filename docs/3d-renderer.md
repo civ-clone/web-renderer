@@ -1717,14 +1717,15 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     - `line`: the Great Wall, for now a square on the outer edge of the city's area.
     - Hills preferred: the Oracle, King Richard's, Copernicus', SETI and the Great Wall. A river: the Hanging Gardens,
       Leonardo's and the Hoover Dam.
-  - **The area:** the squares the city's sent with (`tiles`, the rules' area), but its own: under classic rules its 21,
-    not the squares it works, which change as it grows. Those within two steps where none are sent.
+  - **The area:** the squares the city's sent with (`tiles`, the rules' area), but its own: under classic rules the 20
+    round it, not the squares it works, which change as it grows. Those within two steps where none are sent.
   - **Worked out again** only where what a Wonder hangs on has changed, as reading the whole world takes
     milliseconds:
     - on a Wonder city's square, its area, the squares beside its area, and those beside a city beside its sea, whose
       quay hangs on all its own sea: the terrain and its features, the water, what takes the ground, a hut, and a city
       there with its Wonders and its area;
-    - anywhere, a city's first Wonder.
+    - anywhere, a city's first Wonder;
+    - always, where the world's replaced.
     - Not roads, fields or units, which move none.
   - **Choosing:** each city in turn by its seed, and each of its Wonders in the table's order, takes the best of the
     squares no Wonder has:
@@ -1742,23 +1743,26 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     be lost when the game's loaded again, and the map would then differ from the one played on.) What can move one:
     - a mine, a fortress, an airbase or a hut on its square, or a city founded there;
     - a square freed where it would fit better: such ground cleared, or another Wonder sold or lost;
-    - the land or the sea changing, or a square newly seen;
+    - the land or the sea changing, a special appearing or going, or a square newly seen;
+    - a city founded, lost or captured beside its area's sea, whose quay a `harbour` Wonder keeps off;
     - a Wonder built that chooses before it: one earlier in the table in its own city, or any in a city with a lower
       seed whose area it shares.
   - **Clearing the ground:** no city's houses spread onto its square, nothing grows there, and woods beside it stop at
     it. No farm's built there, and fields' rows stop short of it. It's hidden with the towns (`t`).
   - **The placeholder,** the same for every Wonder: a platform of pale stone, a step at a time, with an obelisk on it.
-    - It stands behind the unit's stand at its square's middle, facing it: as near it as there's room, and at that
-      distance as near north of it as there's room. It keeps the room a city's buildings do round a unit there
-      (`UNIT_ROOM`), for its ring and a fortified unit's bank.
+    - It's the largest of three sizes with room, and none is drawn where none has. It stands as near the unit's stand
+      at its square's middle as there's room, and at that distance as near north of it as there's room, facing it.
+      So it's behind the unit where the largest fits there, but beside or in front of it where roads leave the
+      largest no room to the north (#1471).
+    - It keeps the room a city's buildings do round a unit there (`UNIT_ROOM`), for its ring and a fortified unit's
+      bank.
     - It's clear of the square's roads, the roads past its corners, its rivers, its specials and the water, and of the
       ways units walk from its middle into the cities beside it, and where they stand there.
-    - It's the largest of three sizes with room, tried first, and none is drawn where none has.
   - **Not yet:**
     - the Wonders at sea (`harbour`) are chosen but not drawn;
     - the Great Wall's run along the edge;
     - each Wonder's own placeholder, and models;
-    - keeping it off the walk north from its square, where no road takes the way (#1471);
+    - keeping it off the walk north from its square, where no road takes the way, and behind the unit (#1471);
     - ruins;
     - rivals' Wonders (D9).
 
