@@ -26,6 +26,7 @@ import {
   IcosahedronGeometry,
   InstancedBufferAttribute,
   InstancedMesh,
+  Material,
   Matrix4,
   Mesh,
   GreaterDepth,
@@ -39,6 +40,7 @@ import {
   Scene,
   SkinnedMesh,
   Sphere,
+  Texture,
   Vector3,
   WebGLRenderer,
 } from 'three';
@@ -67,7 +69,7 @@ import {
   unfaded,
 } from './markers/drawMarker';
 import { TileMarker } from './markers/markerFor';
-import { idleChanges } from './idling';
+import { beastsLaid, idleChanges } from './idling';
 import unitUnder, { blinkAs, blinkFigures } from './markers/pickUnit';
 import { OverlayMesh, PLANT_NUMBERS, SUN_FROM } from './overlay/overlayMesh';
 import { plantMatrices, plantsKept } from './overlay/thinning';
@@ -88,8 +90,10 @@ import { YieldMesh } from './yields';
 import {
   LoadedModel,
   LoadedRig,
+  ModelPart,
   loadModels,
   modelKey,
+  rigPart,
 } from './models/loadModels';
 import { ClipRole, ShotKind } from './models/modelSet';
 import {
@@ -190,6 +194,19 @@ export interface Stage {
    *  (`idleChanges`), the rest the next. Says whether any idles, or is still to start: if so, it's to be asked again on the next frame.
    */
   idle?(keys: ReadonlySet<string>, seconds: number): boolean;
+  /**
+   * The beasts drawn on specials by sets' models that can idle, each where it stands on the land, by a key of its own
+   *  that's the same while it stands there however often its chunk's laid again: those whose models have a rigged
+   *  copy with an idle clip.
+   */
+  idleBeasts?(): Map<string, [number, number]>;
+  /**
+   * The beasts `keys` (`idleBeasts`) idling, each drawn with its model's rigged copy in place of its model, from the
+   *  start of its idle clip, `seconds` in by the clock, which it stands as its model does at; every other standing as
+   *  its model does. Only a few start at a time (`IDLE_SWAPS`), the rest the next. Says whether any idles, or is still
+   *  to start: if so, it's to be asked again on the next frame.
+   */
+  idleSpecials?(keys: ReadonlySet<string>, seconds: number): boolean;
   /**
    * What the unit `marker` marks plays where it's drawn with its model's rigged copy (`RigFacts`), as a battle's paced
    *  for it (`clipPace`): nothing where its model has none, or isn't loaded.
@@ -343,6 +360,20 @@ export type Placed = {
   // A marker as drawn, which its copies are cloned from.
   original?: Object3D;
 };
+
+// A beast drawn on a special by a set's model, as its chunk's overlay lays it: the model's id, where it stands on the
+//  land, and the matrix it's drawn with among its chunk's (`index` into `matrices`, the model's, which every copy of
+//  the chunk shares), kept so it's drawn again once it's stood in for by its rigged copy, idling.
+type Beast = {
+  id: string;
+  at: [number, number];
+  matrices: InstancedBufferAttribute;
+  index: number;
+  matrix: Float32Array;
+};
+
+/** What a beast idling is drawn as, in each copy of its chunk (`Beast`), its key its name's. */
+const BEAST_IDLER = 'beast idling';
 
 // A walker as the stage has it: which way its figures face, how high an aircraft's flown off its stand, how solid it's
 //  drawn, and the materials of its own it's drawn with, faded.
@@ -728,8 +759,20 @@ export const createStage: StageFactory = (
         haze: BufferGeometry | null;
         smoke: BufferGeometry | null;
         span: [number, number];
+        beasts: Map<string, Beast>;
       }
     >(),
+    // Where each beast drawn on a special stands (`Beast`), by its key: the chunk whose overlay lays it.
+    beastsAt = new Map<string, string>(),
+    // The rigged copies of the models sets draw specials with, by their ids among every set's (`modelKey`), and the
+    //  materials their figures are drawn with, as the model's are: one for each of the copy's meshes, in its order.
+    specialRigs = new Map<
+      string,
+      { rig: LoadedRig; materials: MeshStandardMaterial[] }
+    >(),
+    // The beasts idling (`idleSpecials`), by their keys: the chunk they're laid in, and when, by the clock, each began
+    //  its clip, from the start of which it stands as its model does.
+    beastIdlers = new Map<string, { chunk: string; start: number }>(),
     // Each drawn copy's plants, as a set's models draw them: let go of with it. Every copy sharing a buffer of
     //  matrices is let go of at once, never some of them, as the rest would draw from the buffer let go.
     letGoOfPlants = (drawn: Object3D): void =>
@@ -743,6 +786,29 @@ export const createStage: StageFactory = (
     //  model stands over its origin, in its own units.
     plantModels = new Map<string, PlantModel>(),
     // A model drawing plants made ready: its parts' materials, clipped as what's laid on the land is.
+    // A part's material, as a plant's model's drawn: its shadow's cut out as its leaves are, as three.js makes a
+    //  shadow's material from it (its map, its alpha test, its side and its clipping).
+    plantMaterialOf = ({
+      map,
+      cutout,
+      doubleSided,
+    }: Pick<
+      ModelPart,
+      'map' | 'cutout' | 'doubleSided'
+    >): MeshStandardMaterial => {
+      const material = new MeshStandardMaterial({
+        map,
+        roughness: 0.85,
+        metalness: 0,
+        alphaTest: cutout ? 0.5 : 0,
+        side: cutout || doubleSided ? DoubleSide : FrontSide,
+        clipShadows: true,
+      });
+
+      material.clippingPlanes = overlayMaterial.clippingPlanes;
+
+      return material;
+    },
     plantModelOf = (model: LoadedModel): PlantModel => {
       const box = new Box3();
 
@@ -752,22 +818,10 @@ export const createStage: StageFactory = (
       });
 
       return {
-        // Its shadow's cut out as its leaves are, as three.js makes a shadow's material from it (its map, its alpha
-        //  test, its side and its clipping).
-        parts: model.parts.map(({ geometry, map, cutout, doubleSided }) => {
-          const material = new MeshStandardMaterial({
-            map,
-            roughness: 0.85,
-            metalness: 0,
-            alphaTest: cutout ? 0.5 : 0,
-            side: cutout || doubleSided ? DoubleSide : FrontSide,
-            clipShadows: true,
-          });
-
-          material.clippingPlanes = overlayMaterial.clippingPlanes;
-
-          return { geometry, material };
-        }),
+        parts: model.parts.map((part) => ({
+          geometry: part.geometry,
+          material: plantMaterialOf(part),
+        })),
         height: Math.max(box.max.y, 1e-6),
         reach: plantReachOf(model.parts.map(({ geometry }) => geometry)),
         thinned: true,
@@ -953,7 +1007,9 @@ export const createStage: StageFactory = (
     clouds = new Clouds(water.texture(), ground),
     fog = new Fog(SKY, 30, 110);
 
-  let idleSeconds = 0;
+  let idleSeconds = 0,
+    // How far into their clips the beasts idling were last posed (`idleSpecials`), by the clock.
+    beastSeconds = 0;
   // The copies of the world drawn now, and their key, to tell when they change.
   let copies: [number, number][] = [[0, 0]],
     copiesKey = '0,0',
@@ -1264,6 +1320,108 @@ export const createStage: StageFactory = (
     }
   };
 
+  // A beast idling (`Beast`) drawn with its model's rigged copy, standing where its model's drawn and as big, as its
+  //  copy's figure stands as the model does where its clip starts: or, where its rigged copy isn't had, none.
+  const beastFigure = (key: string, beast: Beast): Object3D | null => {
+    const rigged = specialRigs.get(beast.id);
+
+    if (rigged === undefined) {
+      return null;
+    }
+
+    const holder = new Group(),
+      figure = cloneSkinned(rigged.rig.scene);
+    let index = 0;
+
+    holder.name = BEAST_IDLER;
+    holder.userData.key = key;
+    holder.matrixAutoUpdate = false;
+    holder.matrix.fromArray(beast.matrix);
+    figure.name = RIG_FIGURE;
+    figure.traverse((object) => {
+      const mesh = object as Mesh;
+
+      if (mesh.isMesh) {
+        mesh.material = rigged.materials[index++]!;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+      }
+    });
+    holder.add(figure);
+
+    return holder;
+  };
+
+  // A beast drawn with its model among its chunk's, or not, where its rigged copy's drawn in its place: at every copy
+  //  of the chunk, as they share its model's matrices.
+  const showBeast = (beast: Beast, shown: boolean): void => {
+    (beast.matrices.array as Float32Array).set(
+      shown ? beast.matrix : new Float32Array(16),
+      beast.index * 16
+    );
+    beast.matrices.needsUpdate = true;
+  };
+
+  // Those of `beasts` idling drawn in `drawn`, a copy of the chunk that lays them, each in its model's place.
+  const dressBeasts = (
+    beasts: ReadonlyMap<string, Beast>,
+    drawn: Object3D
+  ): void =>
+    beastIdlers.forEach((_, key) => {
+      const beast = beasts.get(key),
+        figure = beast === undefined ? null : beastFigure(key, beast);
+
+      if (figure !== null) {
+        drawn.add(figure);
+      }
+    });
+
+  // The figures a beast idles with, in each of its chunk's copies.
+  const beastFigures = (key: string): Object3D[] => {
+    const chunk = beastIdlers.get(key)?.chunk;
+
+    return (
+      chunk === undefined ? [] : overlays.get(chunk)?.drawn ?? []
+    ).flatMap((drawn) =>
+      drawn.children.filter(
+        (child) => child.name === BEAST_IDLER && child.userData.key === key
+      )
+    );
+  };
+
+  // A beast idling standing again, drawn with its model, its rigged copy's figures let go of.
+  const standBeast = (key: string): void => {
+    const idler = beastIdlers.get(key),
+      beast =
+        idler === undefined
+          ? undefined
+          : overlays.get(idler.chunk)?.beasts.get(key);
+
+    beastFigures(key).forEach((figure) => {
+      figure.removeFromParent();
+      letGoOfSkeletons(figure);
+    });
+
+    if (beast !== undefined) {
+      showBeast(beast, true);
+    }
+
+    beastIdlers.delete(key);
+  };
+
+  // The beasts idling posed as their clips have them `seconds` in, by the clock, each from when it began.
+  const poseBeasts = (seconds: number): void =>
+    beastIdlers.forEach(({ chunk, start }, key) => {
+      const beast = overlays.get(chunk)?.beasts.get(key),
+        rig = beast === undefined ? undefined : specialRigs.get(beast.id)?.rig;
+
+      if (rig !== undefined) {
+        beastFigures(key).forEach((figure) =>
+          poseFigures(figure, rig, 'idle', seconds - start, playing)
+        );
+      }
+    });
+
   // How low and high the land laid now goes, for the sun's shadows to be drawn over what's seen of it: sea level both,
   //  with none laid.
   const landHeights = (): [number, number] =>
@@ -1335,6 +1493,7 @@ export const createStage: StageFactory = (
         // Every copy's plants let go of together: they share their matrices' buffer, which the new copies take again.
         overlay.drawn.forEach((drawn) => {
           letGoOfPlants(drawn);
+          letGoOfSkeletons(drawn);
           land.remove(drawn);
         });
         overlay.drawn = overlayCopiesOf(overlay);
@@ -1401,6 +1560,7 @@ export const createStage: StageFactory = (
           poseIdling(placed, idleSeconds);
         }
       });
+      poseBeasts(beastSeconds);
       puffs.forEach(shapePuff);
       shots.forEach(tumble);
       // Copies made afresh, from the kit's materials: those faded, faded again.
@@ -1582,15 +1742,21 @@ export const createStage: StageFactory = (
       if (old !== undefined) {
         old.drawn.forEach((drawn) => {
           letGoOfPlants(drawn);
+          letGoOfSkeletons(drawn);
           land.remove(drawn);
         });
         old.geometry.dispose();
         old.haze?.dispose();
         old.smoke?.dispose();
+        old.beasts.forEach((_, beast) => beastsAt.delete(beast));
         overlays.delete(key);
       }
 
       if (mesh === null) {
+        [...beastIdlers]
+          .filter(([, { chunk }]) => chunk === key)
+          .forEach(([beast]) => beastIdlers.delete(beast));
+
         return;
       }
 
@@ -1627,6 +1793,7 @@ export const createStage: StageFactory = (
       // Its plants, as a set's models draw them: each model's, where it's had, every plant's matrix in one buffer every
       //  copy of the world shares, standing on the land as tall as it's laid and turned its way.
       const plants: {
+          id: string;
           model: PlantModel;
           matrices: InstancedBufferAttribute;
           // How far each of its parts reaches, the same at every copy of the world, worked out once.
@@ -1658,6 +1825,7 @@ export const createStage: StageFactory = (
         const shared = new InstancedBufferAttribute(matrices, 16);
 
         plants.push({
+          id,
           model,
           matrices: shared,
           spheres: model.parts.map(({ geometry: part, material }) => {
@@ -1670,6 +1838,44 @@ export const createStage: StageFactory = (
             return measured.boundingSphere!;
           }),
         });
+      });
+
+      // The beasts on its specials, each by where it stands, so one idling idles on however often the chunk's laid again
+      //  while it stands there: drawn with its rigged copy in its model's place at once, or, gone, no longer idling.
+      const beasts = new Map<string, Beast>();
+
+      plants.forEach(({ id, model, matrices }) => {
+        if (model.thinned) {
+          return;
+        }
+
+        beastsLaid(id, matrices.array as Float32Array, [
+          mesh.u,
+          mesh.v,
+        ]).forEach(({ at, index }, beast) => {
+          beasts.set(beast, {
+            id,
+            at,
+            matrices,
+            index,
+            matrix: (matrices.array as Float32Array).slice(
+              index * 16,
+              index * 16 + 16
+            ),
+          });
+          beastsAt.set(beast, key);
+        });
+      });
+      [...beastIdlers].forEach(([beast, idler]) => {
+        if (idler.chunk !== key) {
+          return;
+        }
+
+        if (beasts.has(beast)) {
+          showBeast(beasts.get(beast)!, false);
+        } else {
+          beastIdlers.delete(beast);
+        }
       });
 
       // What's laid, its haze, its smoke and its plants together: one may be all there is, as pollution alone.
@@ -1691,10 +1897,12 @@ export const createStage: StageFactory = (
         haze: BufferGeometry | null;
         smoke: BufferGeometry | null;
         span: [number, number];
+        beasts: Map<string, Beast>;
       } = {
         geometry,
         haze,
         smoke: rising,
+        beasts,
         // How far down the ground it reaches, from its top to its bottom.
         span: [mesh.v + box.min.z, mesh.v + box.max.z],
         at: [mesh.u, 0, mesh.v],
@@ -1739,6 +1947,8 @@ export const createStage: StageFactory = (
               drawn.add(grown);
             })
           );
+          // Its beasts idling, in their models' place.
+          dressBeasts(beasts, drawn);
 
           return drawn;
         },
@@ -1820,6 +2030,61 @@ export const createStage: StageFactory = (
       }
 
       sweep();
+    },
+    idleBeasts: (): Map<string, [number, number]> => {
+      const beasts = new Map<string, [number, number]>();
+
+      overlays.forEach((overlay) =>
+        overlay.beasts.forEach((beast, key) => {
+          if (specialRigs.get(beast.id)?.rig.clips.has('idle') === true) {
+            beasts.set(key, beast.at);
+          }
+        })
+      );
+
+      return beasts;
+    },
+    idleSpecials: (keys, seconds): boolean => {
+      const beastOf = (key: string): Beast | undefined => {
+          const chunk = beastsAt.get(key);
+
+          return chunk === undefined
+            ? undefined
+            : overlays.get(chunk)?.beasts.get(key);
+        },
+        { stand, start, waiting } = idleChanges(
+          keys,
+          new Set(beastIdlers.keys()),
+          (key) => {
+            const beast = beastOf(key);
+
+            return (
+              beast !== undefined &&
+              specialRigs.get(beast.id)?.rig.clips.has('idle') === true
+            );
+          },
+          () => false
+        );
+
+      beastSeconds = seconds;
+      stand.forEach(standBeast);
+      start.forEach((key) => {
+        const beast = beastOf(key)!,
+          chunk = beastsAt.get(key)!;
+
+        beastIdlers.set(key, { chunk, start: seconds });
+        showBeast(beast, false);
+        overlays.get(chunk)!.drawn.forEach((drawn) => {
+          const figure = beastFigure(key, beast);
+
+          if (figure !== null) {
+            drawn.add(figure);
+          }
+        });
+      });
+      poseBeasts(seconds);
+
+      return beastIdlers.size > 0 || waiting;
     },
     idle: (keys, seconds): boolean => {
       const { stand, start, waiting } = idleChanges(
@@ -2299,6 +2564,26 @@ export const createStage: StageFactory = (
             return;
           }
 
+          // A special's beasts' (`idleSpecials`), drawn as its model's parts are: the view's told, as those near the
+          //  camera may idle now.
+          if (plantModels.get(key)?.thinned === false) {
+            const materials: MeshStandardMaterial[] = [];
+
+            rig.scene.traverse((object) => {
+              const mesh = object as Mesh;
+
+              if (mesh.isMesh) {
+                materials.push(plantMaterialOf(rigPart(mesh)));
+              }
+            });
+            specialRigs.set(key, { rig, materials });
+            loaded(key, types);
+          }
+
+          if (types.length === 0) {
+            return;
+          }
+
           kit.addRig(key, rig);
 
           if (kit.rigOf(key) === rig) {
@@ -2360,11 +2645,31 @@ export const createStage: StageFactory = (
       chunks.clear();
       overlays.forEach(({ geometry, haze, smoke, drawn }) => {
         drawn.forEach(letGoOfPlants);
+        drawn.forEach(letGoOfSkeletons);
         geometry.dispose();
         haze?.dispose();
         smoke?.dispose();
       });
       overlays.clear();
+      beastsAt.clear();
+      beastIdlers.clear();
+      specialRigs.forEach(({ rig, materials }) => {
+        rig.scene.traverse((object) => {
+          const mesh = object as Mesh;
+
+          if (mesh.isMesh) {
+            mesh.geometry.dispose();
+            [mesh.material]
+              .flat()
+              .forEach((material: Material & { map?: Texture | null }) => {
+                material.map?.dispose();
+                material.dispose();
+              });
+          }
+        });
+        materials.forEach((material) => material.dispose());
+      });
+      specialRigs.clear();
       overlayMaterial.dispose();
       hazeMaterial.dispose();
       smokeMaterial.depth.dispose();

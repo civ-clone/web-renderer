@@ -306,7 +306,8 @@ export const modelKey = (url: string, id: string): string => `${url}#${id}`;
 
 /**
  * Loads the set whose manifest is at `url`: its manifest, then each model that draws a unit type, each given to
- *  `loaded` as it arrives, with the unit types it draws; and then its rigged copy, where it has one, given to `rigged`.
+ *  `loaded` as it arrives, with the unit types it draws; and then its rigged copy, where it has one, given to `rigged`
+ *  (with none, for one that draws only specials).
  *  Each model that draws a plant (a tree) is given to `grown`, with the plants it draws, and each that draws a special
  *  (a herd's beast, a whale) to `specialised`, with the specials it draws and the models each one's herd takes in
  *  turn. Resolves with the manifest once all have been tried, or rejects saying why there's none (it can't be
@@ -424,8 +425,12 @@ export const loadModels = async (
           return;
         }
 
-        // Its rigged copy, once the model's drawing, where it has one: one that can't be had leaves the model as it is.
-        if (entry.rigged === undefined || !types.has(id)) {
+        // Its rigged copy, once the model's drawing, where it has one and draws a unit or a special: one that can't be had
+        //  leaves the model as it is.
+        if (
+          entry.rigged === undefined ||
+          (!types.has(id) && !specials.has(id))
+        ) {
           return;
         }
 

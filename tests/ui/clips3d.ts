@@ -61,9 +61,13 @@ import {
   IDLE_DISTANCE,
   IDLE_DISTANCE_OUT,
   IDLE_SWAPS,
+  SPECIAL_IDLERS,
+  beastsLaid,
   idleChanges,
+  idlePoints,
   idleSquares,
 } from '@civ-clone/ui-map-3d/idling';
+import { plantMatrices } from '@civ-clone/ui-map-3d/overlay/thinning';
 import TintedMaterial, { ownerTint } from '@civ-clone/ui-map-3d/markers/tinted';
 import { shotTimes } from '@civ-clone/ui-map-3d/shots';
 import { copyOf, jointOf, letGoOfSkeletons } from '@civ-clone/ui-map-3d/stage';
@@ -1329,6 +1333,112 @@ expect(
     ],
     [['10,10'], [], ['10,10'], []]
   );
+
+  // Beasts on specials idle as stacks on their squares would, the nearest the focus first, no more than a few dozen,
+  //  those idling before the rest.
+  const beasts = (
+    points: [string, [number, number]][],
+    distance: number,
+    was: string[] = [],
+    focusX = 10
+  ): string[] =>
+    [
+      ...idlePoints(
+        points,
+        { distance, focus: [focusX + 0.5, 10.5] },
+        (u, v) => [Math.floor(u), Math.floor(v)],
+        period,
+        new Set(was),
+        seenFrom(focusX)
+      ),
+    ].sort();
+
+  const herd = Array.from(
+      { length: SPECIAL_IDLERS + 6 },
+      (_, n): [string, [number, number]] => [
+        `b${String(n).padStart(2, '0')}`,
+        [10.5 + n * 0.1, 10.5],
+      ]
+    ),
+    ids = herd.map(([key]) => key);
+
+  expect(
+    'beasts near the camera idle as stacks on their squares would, the short way round the world: not further, nor off the screen, nor with the camera drawn back; those idling go on further',
+    [
+      beasts(
+        [
+          ['near', [10.7, 10.2]],
+          ['reach', [15.2, 10.5]],
+          ['off', [17.5, 10.5]],
+          ['far', [10.5, 19.5]],
+        ],
+        5
+      ),
+      beasts(
+        [
+          ['round', [38.5, 10.5]],
+          ['across', [20.5, 10.5]],
+        ],
+        5,
+        [],
+        0
+      ),
+      beasts([['near', [10.7, 10.2]]], IDLE_DISTANCE + 0.5),
+      beasts([['on', [17.5, 10.5]]], 5, ['on']),
+    ],
+    [['near', 'reach'], ['round'], [], ['on']]
+  );
+
+  expect(
+    'no more than a few dozen beasts idle, the nearest the focus; those idling before those just come as near',
+    [beasts(herd, 5), beasts(herd, 5, ids.slice(-4))],
+    [
+      ids.slice(0, SPECIAL_IDLERS),
+      [...ids.slice(0, SPECIAL_IDLERS - 4), ...ids.slice(-4)].sort(),
+    ]
+  );
+
+  // Each beast by a key of its own, where it stands on the land, whatever order its matrices are in, so one idling
+  //  idles on as its chunk's laid again; each with the matrix it's drawn with.
+  {
+    const laid = [
+        [0.1, 0.2, 0.3, 0.02, 1, 0],
+        [0.4, 0.2, 0.5, 0.02, 2, 0],
+        [0.7, 0.1, 0.6, 0.02, 3, 0],
+      ],
+      keyed = (order: number[]) => {
+        const records = order.flatMap((n) => laid[n]!),
+          matrices = plantMatrices(records, 6, 1),
+          beasts = beastsLaid('bison', matrices, [10, 20]);
+
+        return [...beasts]
+          .map(([key, { at, index }]) => [
+            key,
+            at.map((n) => Math.round(n * 1000) / 1000),
+            [matrices[index * 16 + 12], matrices[index * 16 + 14]].map(
+              (n) => Math.round(n! * 1000) / 1000
+            ),
+          ])
+          .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+      };
+
+    expect(
+      'each beast by where it stands, whatever order it’s laid in, with the matrix it’s drawn with',
+      [keyed([0, 1, 2]), keyed([2, 0, 1])],
+      [
+        [
+          ['bison 10.100,20.300', [10.1, 20.3], [0.1, 0.3]],
+          ['bison 10.400,20.500', [10.4, 20.5], [0.4, 0.5]],
+          ['bison 10.700,20.600', [10.7, 20.6], [0.7, 0.6]],
+        ],
+        [
+          ['bison 10.100,20.300', [10.1, 20.3], [0.1, 0.3]],
+          ['bison 10.400,20.500', [10.4, 20.5], [0.4, 0.5]],
+          ['bison 10.700,20.600', [10.7, 20.6], [0.7, 0.6]],
+        ],
+      ]
+    );
+  }
 
   const changes = (
       keys: string[],
