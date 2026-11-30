@@ -312,7 +312,8 @@ export const overlayFor = (
     }
   }
 
-  if (overlay.suburbs.length > 0) {
+  // And where a Wonder stands, which keeps clear of the ways units walk into them.
+  if (overlay.suburbs.length > 0 || wonder !== null) {
     overlay.beside = neighbours
       .filter(({ tile: { city } }) => Boolean(city))
       .map(({ offset }) => offset);

@@ -23,6 +23,8 @@ import wonderSites, {
 } from '@civ-clone/ui-map-3d/overlay/wonders';
 import {
   GAP,
+  UNIT_ROOM,
+  WALKWAY,
   apart,
   channelStrip,
   fromFootprint,
@@ -34,8 +36,12 @@ import overlayFor from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import {
   FARMSTEAD_COLOURS,
   FIELD_COLOURS,
+  OverlayPlace,
   WONDER_STONE,
+  layOverlay,
+  soup,
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
+import { IN_FRONT_OF_CITY } from '@civ-clone/ui-map-3d/markers/drawMarker';
 import Land from '@civ-clone/ui-map-3d/Land';
 import { Stage } from '@civ-clone/ui-map-3d/stage';
 import World from '@civ-clone/ui-map/components/World';
@@ -91,6 +97,98 @@ const ground = (
         .map(([at, { wonder }]) => [wonder, at] as const)
         .sort(([a], [b]) => (a < b ? -1 : 1))
     );
+
+type Point = readonly [number, number];
+
+// The convex hull of `points`, anticlockwise as `u` runs right and `v` down.
+const hullOf = (points: readonly Point[]): Point[] => {
+    const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+      cross = (o: Point, a: Point, b: Point) =>
+        (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]),
+      half = (list: Point[]) =>
+        list.reduce<Point[]>((hull, point) => {
+          while (
+            hull.length >= 2 &&
+            cross(hull[hull.length - 2]!, hull[hull.length - 1]!, point) <= 0
+          ) {
+            hull.pop();
+          }
+
+          hull.push(point);
+
+          return hull;
+        }, []),
+      lower = half(sorted),
+      upper = half([...sorted].reverse());
+
+    return [...lower.slice(0, -1), ...upper.slice(0, -1)];
+  },
+  // How far inside each side of `hull` `point` is, the least of them: below 0 outside it.
+  insideOf = (hull: readonly Point[], [u, v]: Point): number =>
+    hull.length < 3
+      ? -Infinity
+      : Math.min(
+          ...hull.map((a, index) => {
+            const b = hull[(index + 1) % hull.length]!;
+
+            return (
+              ((b[0] - a[0]) * (v - a[1]) - (b[1] - a[1]) * (u - a[0])) /
+              Math.hypot(b[0] - a[0], b[1] - a[1])
+            );
+          })
+        ),
+  // Whether `point` is inside `hull` by `margin` from every side.
+  insideBy = (hull: readonly Point[], point: Point, margin: number): boolean =>
+    insideOf(hull, point) >= margin,
+  // How far `p` is from the segment `a`–`b`.
+  fromSegment = ([pu, pv]: Point, a: Point, b: Point): number => {
+    const du = b[0] - a[0],
+      dv = b[1] - a[1],
+      length = du * du + dv * dv,
+      t =
+        length === 0
+          ? 0
+          : Math.max(
+              0,
+              Math.min(1, ((pu - a[0]) * du + (pv - a[1]) * dv) / length)
+            );
+
+    return Math.hypot(pu - a[0] - du * t, pv - a[1] - dv * t);
+  },
+  // How far `hull` is from the segment `a`–`b` (a point, where they're the same): none where they meet.
+  hullFrom = (hull: readonly Point[], a: Point, b: Point): number => {
+    const edges = hull.map((p, index): [Point, Point] => [
+        p,
+        hull[(index + 1) % hull.length]!,
+      ]),
+      crosses = (p: Point, q: Point, r: Point, s: Point): boolean => {
+        const side = (o: Point, x: Point, y: Point) =>
+          Math.sign(
+            (x[0] - o[0]) * (y[1] - o[1]) - (x[1] - o[1]) * (y[0] - o[0])
+          );
+
+        return (
+          side(p, q, r) !== side(p, q, s) && side(r, s, p) !== side(r, s, q)
+        );
+      };
+
+    if (
+      insideOf(hull, a) >= 0 ||
+      insideOf(hull, b) >= 0 ||
+      edges.some(([p, q]) => crosses(p, q, a, b))
+    ) {
+      return 0;
+    }
+
+    return Math.min(
+      ...edges.flatMap(([p, q]) => [
+        fromSegment(p, a, b),
+        fromSegment(q, a, b),
+        fromSegment(a, p, q),
+        fromSegment(b, p, q),
+      ])
+    );
+  };
 
 // The built-in set's table: every Wonder Civ1 and Civ2 name, in Civ2's order, and none they don't.
 {
@@ -493,9 +591,11 @@ const ground = (
     open: WonderClear = {
       lines: [],
       line: 0.05,
+      lanes: [],
+      lane: WALKWAY,
       channels: [],
       taken: [],
-      stand: 0.22,
+      stand: UNIT_ROOM,
       ground: () => 1,
     },
     on = (clear: Partial<WonderClear>) =>
@@ -530,18 +630,160 @@ const ground = (
     [WONDER_FOOTINGS[0], true, true, true, true]
   );
   expect(
-    'clear of the water, a road, a special, a river; none where it’s all wet',
+    'clear of the water, a road, the way into a city, a special, a river; none where it’s all wet',
     [
       corners({ ground: (_u, v) => (v < 5.5 ? -1 : 1) }).every(
         ([, v]) => v >= 5.5
       ),
       apart(corners({ lines: [road] }), strip(road, 0.05), GAP - 1e-9),
+      apart(corners({ lanes: [road] }), strip(road, WALKWAY), GAP - 1e-9),
       fromFootprint([5.5, 5.15], corners({ taken: [[5.5, 5.15, 0.1]] })) >=
         0.1 + GAP - 1e-9,
       apart(corners({ channels: [river] }), channelStrip(river), GAP - 1e-9),
       on({ ground: () => -1 }),
     ],
-    [true, true, true, true, null]
+    [true, true, true, true, true, null]
+  );
+}
+
+// Laid on a square of forest, on every grid, a city beside it each way in turn: nothing grows where a Wonder stands; its
+//  placeholder clear of the unit's stand at its middle, its ring and a fortified unit's bank, and of the way units walk
+//  from its middle into the city, to where they stand in front of its buildings.
+{
+  const forest = { _: 'Forest', __: ['Forest'], features: [] },
+    { r, g, b } = new Color(WONDER_STONE),
+    faults: string[] = [];
+
+  (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
+    (topologyId) => {
+      const world = new World({
+          _: 'World',
+          __: ['World', 'DataObject'],
+          id: 'world',
+          width: 12,
+          height: 12,
+          topologyId,
+          tiles: Array.from({ length: 144 }, (_, index) => ({
+            x: index % 12,
+            y: Math.floor(index / 12),
+            terrain: forest,
+            improvements: [],
+            units: [],
+            city: null,
+            goodyHut: null,
+            isWater: false,
+          })) as never,
+        }),
+        { layout } = new Land(world),
+        topology = world.topology(),
+        [x, y] = [5, 5],
+        place: OverlayPlace = {
+          centre: layout.centre(x, y),
+          toward: ([dx, dy]) => layout.centre(x + dx, y + dy),
+          radius: 0.5,
+          inner: 0.35,
+          heightAt: () => 0,
+          seed: Math.imul(x, 73856093) ^ Math.imul(y, 19349663),
+          latitude: 0.5,
+          outline: layout.outline(x, y),
+          owns: (u, v) => {
+            const [tx, ty] = layout.tileAt(u, v);
+
+            return tx === x && ty === y;
+          },
+          around: topology
+            .directions()
+            .map((direction) => topology.offset(direction, x, y)),
+          period: layout.period(),
+        },
+        offsets = topology
+          .directions()
+          .map((direction) => topology.offset(direction, x, y)),
+        // Laid with a city at `cityAt`, by offset, and a Wonder, or none.
+        laid = (
+          cityAt: readonly [number, number],
+          wonder: boolean
+        ): { grown: number; stone: [number, number][] } => {
+          const into = soup(),
+            { grown } = layOverlay(
+              overlayFor(
+                { terrain: forest, improvements: [], goodyHut: null } as never,
+                offsets.map((offset) => ({
+                  offset,
+                  tile: {
+                    terrain: forest,
+                    improvements: [],
+                    city:
+                      offset[0] === cityAt[0] && offset[1] === cityAt[1]
+                        ? { id: 'City-1', name: 'Town', growth: { size: 3 } }
+                        : null,
+                  } as never,
+                })),
+                wonder ? { name: 'Pyramids', kind: 'land' } : null
+              )!,
+              place,
+              into
+            ),
+            stone: [number, number][] = [];
+
+          for (let index = 0; index < into.colours.length; index += 3) {
+            if (
+              [r, g, b].every(
+                (part, n) => Math.abs(into.colours[index + n]! - part) < 1e-4
+              )
+            ) {
+              stone.push([into.positions[index]!, into.positions[index + 2]!]);
+            }
+          }
+
+          return { grown: grown.length, stone };
+        };
+      offsets.forEach((cityAt) => {
+        const without = laid(cityAt, false),
+          { grown, stone } = laid(cityAt, true),
+          [su, sv] = place.toward(cityAt),
+          stand: [number, number] = [su, sv + IN_FRONT_OF_CITY],
+          way = `${topologyId} city at ${cityAt}`;
+
+        if (without.grown === 0 || grown !== 0) {
+          faults.push(
+            `${way}: ${without.grown} grown without a Wonder, ${grown} with one`
+          );
+        }
+
+        if (stone.length === 0) {
+          faults.push(`${way}: no placeholder`);
+        }
+
+        {
+          // Its platform's outline, as far round as its stone reaches.
+          const hull = hullOf(stone),
+            fromMiddle = hullFrom(hull, place.centre, place.centre),
+            fromWay = hullFrom(hull, place.centre, stand),
+            fromStand = hullFrom(hull, stand, stand);
+
+          if (
+            fromMiddle < UNIT_ROOM + GAP - 1e-6 ||
+            fromWay < WALKWAY - 1e-6 ||
+            fromStand < UNIT_ROOM + GAP - 1e-6
+          ) {
+            faults.push(
+              `${way}: its stone ${fromMiddle.toFixed(
+                3
+              )} from the middle, ${fromWay.toFixed(
+                3
+              )} from the way in, ${fromStand.toFixed(3)} from the city's stand`
+            );
+          }
+        }
+      });
+    }
+  );
+
+  expect(
+    'in a forest on every grid, a city beside it each way: nothing grown where a Wonder stands, its placeholder clear of the unit’s stand, ring and bank and of the way into the city',
+    [...new Set(faults)].slice(0, 6),
+    []
   );
 }
 
@@ -555,50 +797,6 @@ const ground = (
       return [r, g, b];
     },
     stone = rgb(WONDER_STONE),
-    // The convex hull of `points`, anticlockwise as `u` runs right and `v` down.
-    hullOf = (
-      points: readonly (readonly [number, number])[]
-    ): (readonly [number, number])[] => {
-      const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]),
-        cross = (
-          o: readonly [number, number],
-          a: readonly [number, number],
-          b: readonly [number, number]
-        ) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]),
-        half = (list: (readonly [number, number])[]) =>
-          list.reduce<(readonly [number, number])[]>((hull, point) => {
-            while (
-              hull.length >= 2 &&
-              cross(hull[hull.length - 2]!, hull[hull.length - 1]!, point) <= 0
-            ) {
-              hull.pop();
-            }
-
-            hull.push(point);
-
-            return hull;
-          }, []),
-        lower = half(sorted),
-        upper = half([...sorted].reverse());
-
-      return [...lower.slice(0, -1), ...upper.slice(0, -1)];
-    },
-    // Whether `point` is inside `hull` by `margin` from every side.
-    insideBy = (
-      hull: readonly (readonly [number, number])[],
-      [u, v]: readonly [number, number],
-      margin: number
-    ): boolean =>
-      hull.length >= 3 &&
-      hull.every((a, index) => {
-        const b = hull[(index + 1) % hull.length]!,
-          length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-
-        return (
-          ((b[0] - a[0]) * (v - a[1]) - (b[1] - a[1]) * (u - a[0])) / length >=
-          margin
-        );
-      }),
     wonder = (name: string) => ({
       _: name,
       __: [name, 'Wonder', 'CityImprovement'],
@@ -937,11 +1135,14 @@ const ground = (
           const [x, y] = key.split(',').map(Number) as [number, number],
             [cu, cv] = land.layout.centre(x, y),
             points = stoneAt.get(key) ?? [],
-            nearest = Math.min(
-              ...points.map(([u, , v]) => Math.hypot(u - cu, v - cv))
+            // From its platform's outline, as far round as its stone reaches.
+            nearest = hullFrom(
+              hullOf(points.map(([u, , v]) => [u, v] as const)),
+              [cu, cv],
+              [cu, cv]
             );
 
-          if (nearest < 0.22) {
+          if (nearest < UNIT_ROOM + GAP - 1e-6) {
             faults.push(
               `${topologyId} ${name} at ${key}: ${nearest.toFixed(
                 3
@@ -1090,6 +1291,114 @@ const ground = (
           `${topologyId}: its Wonders hidden with the towns, and shown again`,
           [shown > 0, hidden, stoneIn(overlays) === shown],
           [true, 0, true]
+        );
+      }
+
+      // A city on the coast: one neighbour of sea, the square its quay's street runs down to, and the sea all round
+      //  two out; a hill beside it with a hut on it. The Colossus at sea two out, not on its quay; the Lighthouse on
+      //  the coast; the Oracle not on the hill the hut takes. And what's worked out again: only for a change near a
+      //  Wonder, or to a city's Wonders.
+      {
+        const centre = [10, 10] as const,
+          coast = worldOf(
+            topologyId,
+            centre,
+            ['Colossus', 'Lighthouse', 'Oracle'],
+            8
+          ),
+          topology = coast.world.topology(),
+          beside = topology
+            .directions()
+            .map((direction) =>
+              topology.neighbour(centre[0], centre[1], direction)
+            )
+            .filter((next): next is [number, number] => next !== null),
+          ring1 = new Set(beside.map(([x, y]) => `${x},${y}`)),
+          quay = beside[0]!,
+          hill = beside[Math.floor(beside.length / 2)]!,
+          tileAt = ([x, y]: readonly [number, number]) =>
+            coast.tiles[y * size + x]!,
+          sea = (at: readonly [number, number]) => {
+            Object.assign(tileAt(at), {
+              terrain: { _: 'Ocean', __: ['Ocean'], features: [] },
+              improvements: [],
+              isWater: true,
+            });
+          };
+
+        coast.city.tiles
+          .filter(
+            ({ x, y }) =>
+              !ring1.has(`${x},${y}`) && (x !== centre[0] || y !== centre[1])
+          )
+          .forEach(({ x, y }) => sea([x, y]));
+        sea(quay);
+        Object.assign(tileAt(hill), {
+          terrain: { _: 'Hills', __: ['Hills'], features: [] },
+          goodyHut: { _: 'GoodyHut' },
+        });
+
+        const coastal = new Land(coast.world),
+          placed = Object.fromEntries(
+            [...coastal.wonderSites()].map(([key, { wonder, kind }]) => [
+              wonder,
+              { key, kind },
+            ])
+          );
+
+        expect(
+          `${topologyId}: on the coast, the Colossus at sea two out, not on its quay; the Lighthouse on the coast; the Oracle not on the hut’s hill`,
+          [
+            placed.Colossus?.kind,
+            placed.Colossus !== undefined &&
+              !ring1.has(placed.Colossus.key) &&
+              placed.Colossus.key !== `${quay[0]},${quay[1]}`,
+            placed.Lighthouse?.kind,
+            placed.Oracle !== undefined &&
+              placed.Oracle.key !== `${hill[0]},${hill[1]}`,
+          ],
+          ['harbour', true, 'coast', true]
+        );
+
+        // Squares far from it, and a city founded far off with no Wonders: worked out as they were. A square of its
+        //  area, and the city's Wonders: worked out again.
+        const kept = coastal.wonderSites(),
+          far = tileAt([25, 3]);
+
+        far.improvements.push({ _: 'Road' });
+        coastal.changed([[25, 3]], 0, 0);
+
+        const afterFar = coastal.wonderSites();
+
+        (tileAt([28, 3]) as { city: unknown }).city = {
+          id: 'City-Far',
+          name: 'Far',
+          growth: { size: 1 },
+          improvements: [],
+        };
+        coastal.changed([[28, 3]], 0, 0);
+
+        const afterFounded = coastal.wonderSites();
+
+        tileAt(beside[1]!).improvements.push({ _: 'Road' });
+        coastal.changed([beside[1]!], 0, 0);
+
+        const afterNear = coastal.wonderSites();
+
+        coast.city.improvements.push(wonder('Pyramids'));
+        coastal.changed([[centre[0], centre[1]]], 0, 0);
+
+        expect(
+          `${topologyId}: worked out again only for a change near a Wonder, or to a city’s Wonders`,
+          [
+            afterFar === kept,
+            afterFounded === kept,
+            afterNear === kept,
+            [...coastal.wonderSites().values()].some(
+              ({ wonder: name }) => name === 'Pyramids'
+            ),
+          ],
+          [true, true, false, true]
         );
       }
     }

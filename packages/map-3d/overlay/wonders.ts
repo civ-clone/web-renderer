@@ -1,11 +1,14 @@
-// Where your cities' Wonders stand on the 3D map (docs/3d-renderer.md §7.6, plan 5.1): each on a square of its own among
-//  its city's, near the city, as Civ5 places them. Pure: `Land.ts` says what each square is, and lays what's chosen.
+// Where your cities' Wonders stand on the 3D map (docs/3d-renderer.md §7.6, plan 5.1): each on a square of its own
+//  among its city's, near the city, as Civ5 places them. Pure: `Land.ts` says what each square is, and lays what's
+//  chosen.
 //
 // What's chosen hangs only on what changes seldom in a game: the land and the sea, hills and rivers, specials, where
 //  each city stands and the Wonders it has. So the same world always gives the same squares, on a page loaded afresh
 //  as on one that's played on, and a city growing, its houses and the squares it works never move a Wonder. What can
 //  move one, documented as such: a mine, a fortress, an airbase or a hut on its square, or a city founded there, which
-//  takes the ground; such a square freed, which may suit it better; and a Wonder built that chooses before it.
+//  takes the ground; such a square freed, by that going or another Wonder sold or lost, which may suit it better; the
+//  land or the sea changing, or a square newly seen; and a Wonder built that chooses before it, in a city with a lower
+//  seed or earlier in the table in its own.
 
 import {
   WonderSiteKind,
@@ -172,6 +175,12 @@ export type WonderClear = {
     readonly [number, number]
   ])[];
   line: number;
+  // The ways units walk from its middle into the cities beside it, where no road takes them, kept `lane` either side.
+  lanes: readonly (readonly [
+    readonly [number, number],
+    readonly [number, number]
+  ])[];
+  lane: number;
   // The rivers' channels through it, each line of each course and how far either side its bed reaches.
   channels: readonly (readonly [
     readonly [number, number],
@@ -189,7 +198,8 @@ export type WonderClear = {
 /**
  * Where a Wonder's placeholder stands on its square at `place`: the largest of `WONDER_FOOTINGS` with room, facing the
  *  square's middle, where a unit stands, from behind it, as near north of it as there's room, and as near it; on the
- *  square, with room to its edge, out of the water, and clear of what `clear` says. None where nothing has room.
+ *  square, with room to its edge, out of the water, and clear of what `clear` says. None where nothing has room. It's
+ *  tried no further out than a square reaches on any grid (a diamond's corners are 0.71 from its middle).
  */
 export const wonderSiteOn = (
   place: SprawlPlace,
@@ -203,6 +213,9 @@ export const wonderSiteOn = (
       ...clear.lines
         .filter(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]) > 0)
         .map(([a, b]) => strip([a, b], clear.line)),
+      ...clear.lanes
+        .filter(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]) > 0)
+        .map(([a, b]) => strip([a, b], clear.lane)),
       ...clear.channels.map(([a, b, reach]) => channelStrip([a, b, reach])),
     ],
     // A road on its own, a line of no length: kept clear all round it.
@@ -213,7 +226,7 @@ export const wonderSiteOn = (
   for (const [width, depth] of WONDER_FOOTINGS) {
     for (
       let out = clear.stand + GAP + depth / 2;
-      out - depth / 2 <= 1;
+      out - depth / 2 <= 0.75;
       out += WONDER_OUT
     ) {
       for (const turn of turns) {

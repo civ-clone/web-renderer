@@ -55,7 +55,9 @@ export const WONDER_ORDER: readonly string[] = Object.keys(WONDER_SITES);
 
 /** A Wonder's site: the table's, or any land for one it doesn't know. */
 export const wonderSiteOf = (wonder: string): WonderSite =>
-  WONDER_SITES[wonder] ?? { kind: 'land' };
+  Object.prototype.hasOwnProperty.call(WONDER_SITES, wonder)
+    ? WONDER_SITES[wonder]!
+    : { kind: 'land' };
 
 /**
  * The order Wonders choose their squares in: the table's, then those it doesn't know, by name. Negative where `a`

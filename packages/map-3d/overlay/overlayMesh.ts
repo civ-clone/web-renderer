@@ -54,6 +54,7 @@ import {
   STREET,
   Site,
   UNIT_ROOM,
+  WALKWAY,
   WALLS,
   footprintOf,
   quayOf,
@@ -2643,11 +2644,6 @@ const BUILT: {
   Factory: (layer, site, look, { tier }) => factory(layer, site, look, tier),
 };
 
-/**
- * The houses of the cities beside the square that have spread onto it (`suburb`), each on its own side of it, clear of
- *  what's on it, its roads and railroads and those past its corners, and the ways units walk from it into each city
- *  beside it, where no road takes them; each taken once laid, so what grows there keeps clear of it. Their footprints.
- */
 // A Wonder's plain placeholder (plan 5.1), until the model set has its own (5.2): its stone; how many steps its
 //  platform has, each how tall and drawn in how far all round; and its obelisk's width at its foot, of the platform's
 //  depth, how tall it stands, and its cap's height.
@@ -2706,6 +2702,49 @@ const wonderPlaceholder = (layer: Layer, site: Site): void => {
   layer.taken.push([wu, wv, Math.hypot(width, depth) / 2]);
 };
 
+/**
+ * The ways units walk from the square into each city beside it (`SquareOverlay#beside`): straight from its middle to
+ *  where units stand in each, in front of its buildings, but where its road or railroad goes that way, which they walk
+ *  (`Land#roadPath`); and those spots.
+ */
+const walksIn = (
+  layer: Layer,
+  overlay: SquareOverlay
+): {
+  lanes: [[number, number], [number, number]][];
+  stands: [number, number][];
+} => {
+  const { place } = layer,
+    same = (a: readonly [number, number], b: readonly [number, number]) =>
+      a[0] === b[0] && a[1] === b[1],
+    standOf = (offset: readonly [number, number]): [number, number] => {
+      const [cu, cv] = place.toward(offset);
+
+      return [cu, cv + IN_FRONT_OF_CITY];
+    };
+
+  return {
+    lanes: overlay.beside
+      .filter(
+        (offset) =>
+          ![
+            ...(overlay.road?.joins ?? []),
+            ...(overlay.railroad?.joins ?? []),
+          ].some((join) => same(join, offset))
+      )
+      .map((offset): [[number, number], [number, number]] => [
+        [place.centre[0], place.centre[1]],
+        standOf(offset),
+      ]),
+    stands: overlay.beside.map(standOf),
+  };
+};
+
+/**
+ * The houses of the cities beside the square that have spread onto it (`suburb`), each on its own side of it, clear of
+ *  what's on it, its roads and railroads and those past its corners, and the ways units walk from it into each city
+ *  beside it, where no road takes them; each taken once laid, so what grows there keeps clear of it. Their footprints.
+ */
 const suburbs = (
   layer: Layer,
   overlay: SquareOverlay
@@ -2717,29 +2756,12 @@ const suburbs = (
   const { place } = layer,
     same = (a: readonly [number, number], b: readonly [number, number]) =>
       a[0] === b[0] && a[1] === b[1],
-    standOf = (offset: readonly [number, number]): [number, number] => {
-      const [cu, cv] = place.toward(offset);
-
-      return [cu, cv + IN_FRONT_OF_CITY];
-    },
+    { lanes, stands } = walksIn(layer, overlay),
     clear = {
       runs: [...layer.runs],
       lines: [...layer.past],
-      // Straight from its middle to where units stand in each city, but where its road or railroad goes that way, which
-      //  they walk (`Land#roadPath`).
-      lanes: overlay.beside
-        .filter(
-          (offset) =>
-            ![
-              ...(overlay.road?.joins ?? []),
-              ...(overlay.railroad?.joins ?? []),
-            ].some((join) => same(join, offset))
-        )
-        .map((offset): [[number, number], [number, number]] => [
-          [place.centre[0], place.centre[1]],
-          standOf(offset),
-        ]),
-      stands: overlay.beside.map(standOf),
+      lanes,
+      stands,
       // What's claimed its place there first: each city's lots are all laid out before any is taken, so none hangs on
       //  another city's houses, only on the city and the square.
       taken: layer.taken,
@@ -5640,16 +5662,28 @@ export const layOverlay = (
   //  so a city reaching it moves nothing that was there; then fields round the houses, and plants clear of them.
   pathsPast(layer, overlay);
 
-  // One of your cities' Wonders on its land (`wonders.ts`), clear of what's there, where it has room: no city's houses
-  //  spread onto its square, nothing grows there, and fields give way to it. One at sea waits for its model (plan 5.2).
-  const wonder =
+  // One of your cities' Wonders on its land (`wonders.ts`), clear of what's there, of the ways units walk from its
+  //  middle into the cities beside it and where they stand there, and of a unit standing at its middle, its ring and a
+  //  fortified unit's bank, as a city's buildings are, where it has room: no city's houses spread onto its square,
+  //  nothing grows there, and fields give way to it. One at sea waits for its model (plan 5.2).
+  const walks = walksIn(layer, overlay),
+    wonder =
       overlay.wonder !== undefined && overlay.wonder.kind !== 'harbour'
         ? wonderSiteOn(place, {
             lines: layer.lines,
             line: LINE_CLEAR,
+            lanes: walks.lanes,
+            lane: WALKWAY,
             channels: layer.channels,
-            taken: layer.taken,
-            stand: STAND_CLEAR,
+            taken: [
+              ...layer.taken,
+              ...walks.stands.map(([u, v]): [number, number, number] => [
+                u,
+                v,
+                UNIT_ROOM,
+              ]),
+            ],
+            stand: UNIT_ROOM,
             ground: (u, v) => place.heightAt(u, v),
           })
         : null,
@@ -5685,12 +5719,13 @@ export const layOverlay = (
     fields(layer, overlay.irrigation, [...houses, ...farm, ...standing]);
   }
 
-  // What grows there, but not on cleared ground: fields, a fortress, an airbase. Woods as one canopy across their
-  //  squares; the rest about the square's middle.
+  // What grows there, but not on cleared ground: fields, a fortress, an airbase, a Wonder's square. Woods as one canopy
+  //  across their squares; the rest about the square's middle.
   const growth = growthOf(overlay.terrain);
 
   if (
     growth !== null &&
+    overlay.vegetation &&
     overlay.irrigation === null &&
     !overlay.fortress &&
     !overlay.airbase
