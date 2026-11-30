@@ -25,6 +25,8 @@ import {
   plantsOf,
   readModelManifest,
   scaleOf,
+  specialModelsOf,
+  specialsOf,
   unitTypesOf,
 } from './modelSet';
 
@@ -305,9 +307,10 @@ export const modelKey = (url: string, id: string): string => `${url}#${id}`;
 /**
  * Loads the set whose manifest is at `url`: its manifest, then each model that draws a unit type, each given to
  *  `loaded` as it arrives, with the unit types it draws; and then its rigged copy, where it has one, given to `rigged`.
- *  Each model that draws a plant (a tree) is given to `grown`, with the plants it draws. Resolves with the manifest
- *  once all have been tried, or rejects saying why there's none (it can't be fetched, or isn't a set of models). A
- *  model that can't be had is said in `failed`, and the rest go on.
+ *  Each model that draws a plant (a tree) is given to `grown`, with the plants it draws, and each that draws a special
+ *  (a herd's beast, a whale) to `specialised`, with the specials it draws and the models each one's herd takes in
+ *  turn. Resolves with the manifest once all have been tried, or rejects saying why there's none (it can't be
+ *  fetched, or isn't a set of models). A model that can't be had is said in `failed`, and the rest go on.
  */
 export const loadModels = async (
   url: string,
@@ -322,6 +325,12 @@ export const loadModels = async (
     id: string,
     model: LoadedModel,
     plants: readonly string[]
+  ) => void = () => {},
+  specialised: (
+    id: string,
+    model: LoadedModel,
+    specials: readonly string[],
+    herds: readonly (readonly string[])[]
   ) => void = () => {}
 ): Promise<ModelManifest> => {
   // Only this site's, the manifest and its models: whatever asked for it, nothing's fetched from another.
@@ -347,6 +356,7 @@ export const loadModels = async (
   const loader = new GLTFLoader(modelManager(location.origin)),
     types = unitTypesOf(manifest),
     plants = plantsOf(manifest),
+    specials = specialsOf(manifest),
     // Where the manifest is: each model's beside it.
     beside = new URL('.', at).href;
 
@@ -379,50 +389,66 @@ export const loadModels = async (
   };
 
   await Promise.all(
-    [...new Set([...types.keys(), ...plants.keys()])].map(async (id) => {
-      const entry = manifest.models[id]!;
+    [...new Set([...types.keys(), ...plants.keys(), ...specials.keys()])].map(
+      async (id) => {
+        const entry = manifest.models[id]!;
 
-      try {
-        const gltf = await parsed(entry.file),
-          model = { parts: partsOf(gltf.scene), scale: scaleOf(manifest, id) };
+        try {
+          const gltf = await parsed(entry.file),
+            model = {
+              parts: partsOf(gltf.scene),
+              scale: scaleOf(manifest, id),
+            };
 
-        if (types.has(id)) {
-          loaded(id, model, types.get(id)!);
+          if (types.has(id)) {
+            loaded(id, model, types.get(id)!);
+          }
+
+          if (plants.has(id)) {
+            grown(id, model, plants.get(id)!);
+          }
+
+          if (specials.has(id)) {
+            specialised(
+              id,
+              model,
+              specials.get(id)!,
+              specials
+                .get(id)!
+                .map((special) => specialModelsOf(manifest, special))
+            );
+          }
+        } catch (error) {
+          failed(id, error);
+
+          return;
         }
 
-        if (plants.has(id)) {
-          grown(id, model, plants.get(id)!);
+        // Its rigged copy, once the model's drawing, where it has one: one that can't be had leaves the model as it is.
+        if (entry.rigged === undefined || !types.has(id)) {
+          return;
         }
-      } catch (error) {
-        failed(id, error);
 
-        return;
+        try {
+          const gltf = await parsed(entry.rigged.file),
+            { clips, shots, strikes } = clipsOf(gltf, entry.rigged);
+
+          rigged(
+            id,
+            {
+              scene: gltf.scene,
+              clips,
+              shots,
+              strikes,
+              scale: scaleOf(manifest, id),
+            },
+            types.get(id) ?? []
+          );
+        } catch (error) {
+          failed(id, error);
+        }
       }
-
-      // Its rigged copy, once the model's drawing, where it has one: one that can't be had leaves the model as it is.
-      if (entry.rigged === undefined || !types.has(id)) {
-        return;
-      }
-
-      try {
-        const gltf = await parsed(entry.rigged.file),
-          { clips, shots, strikes } = clipsOf(gltf, entry.rigged);
-
-        rigged(
-          id,
-          {
-            scene: gltf.scene,
-            clips,
-            shots,
-            strikes,
-            scale: scaleOf(manifest, id),
-          },
-          types.get(id) ?? []
-        );
-      } catch (error) {
-        failed(id, error);
-      }
-    })
+    )
   );
 
   return manifest;

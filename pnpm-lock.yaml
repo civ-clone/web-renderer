@@ -414,10 +414,10 @@ importers:
         version: https://codeload.github.com/civ-clone/models-0ad/tar.gz/3e5ec38c05e497756b6ce50573be2ac37982a7ff
       '@civ-clone/models-realistic-by':
         specifier: github:civ-clone/models-realistic-by
-        version: https://codeload.github.com/civ-clone/models-realistic-by/tar.gz/76f793976b7d6af89f6f8068697bd261ef2e4253
+        version: https://codeload.github.com/civ-clone/models-realistic-by/tar.gz/9c6ec511adb39c644e2ae86c73987fea6e5f52d4
       '@civ-clone/models-realistic-cc0':
         specifier: github:civ-clone/models-realistic-cc0
-        version: https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/b3cbd69a6b9f4b79af10947ae9e567a3a5079b10
+        version: https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/41c69875157fde8986394def4b964cea95639185
       '@civ-clone/simple-ai-client':
         specifier: github:civ-clone/simple-ai-client
         version: https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/e3891903e5bfdf663271d80c234d93eda7fa24a7
@@ -2936,12 +2936,12 @@ packages:
     resolution: {gitHosted: true, integrity: sha512-YCn6APzgPjfws9I+aSkVAQp0fFJO7eq4pNKqPI6dcHXqjPeqXoz+GEk/GFfK12Xqh9OhqLyh6Tqo/UQhIeAzhQ==, tarball: https://codeload.github.com/civ-clone/models-0ad/tar.gz/3e5ec38c05e497756b6ce50573be2ac37982a7ff}
     version: 0.1.0
 
-  '@civ-clone/models-realistic-by@https://codeload.github.com/civ-clone/models-realistic-by/tar.gz/76f793976b7d6af89f6f8068697bd261ef2e4253':
-    resolution: {gitHosted: true, integrity: sha512-+R8pfSb3iK67aluKTFec5RjpXP09+hlGPWXBkZ/ymUD1cxBc7W36D1fstaLABB1ktjX0pE0dc9kNHtjc8zV6lA==, tarball: https://codeload.github.com/civ-clone/models-realistic-by/tar.gz/76f793976b7d6af89f6f8068697bd261ef2e4253}
+  '@civ-clone/models-realistic-by@https://codeload.github.com/civ-clone/models-realistic-by/tar.gz/9c6ec511adb39c644e2ae86c73987fea6e5f52d4':
+    resolution: {gitHosted: true, integrity: sha512-xrtdOsahtLL5NFO5qPKqHIqfxUBZkmeWXq8ziw9ZBMSOns8Am65hERtiUro50r82zWaZ3xlqSfNnEAAxhiwqag==, tarball: https://codeload.github.com/civ-clone/models-realistic-by/tar.gz/9c6ec511adb39c644e2ae86c73987fea6e5f52d4}
     version: 0.1.0
 
-  '@civ-clone/models-realistic-cc0@https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/b3cbd69a6b9f4b79af10947ae9e567a3a5079b10':
-    resolution: {gitHosted: true, integrity: sha512-vp5CciPFkZXDK6eeudaf/c4p3d7pazy4qp9Puk09FGlaNq0gaWSDRRXk588JQHRcElvF+7hriDEor8eqMq4PyA==, tarball: https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/b3cbd69a6b9f4b79af10947ae9e567a3a5079b10}
+  '@civ-clone/models-realistic-cc0@https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/41c69875157fde8986394def4b964cea95639185':
+    resolution: {gitHosted: true, integrity: sha512-8Kl1URP7EUufLri6MwKYrltWhZlJ85B5LMGq/JtTWp12cBTafzfut2NxR3wGeoofk9Ozl+QZPGAoTCDe1+2cqA==, tarball: https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/41c69875157fde8986394def4b964cea95639185}
     version: 0.1.0
 
   '@civ-clone/simple-ai-client@https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/e3891903e5bfdf663271d80c234d93eda7fa24a7':
@@ -9395,9 +9395,9 @@ snapshots:
 
   '@civ-clone/models-0ad@https://codeload.github.com/civ-clone/models-0ad/tar.gz/3e5ec38c05e497756b6ce50573be2ac37982a7ff': {}
 
-  '@civ-clone/models-realistic-by@https://codeload.github.com/civ-clone/models-realistic-by/tar.gz/76f793976b7d6af89f6f8068697bd261ef2e4253': {}
+  '@civ-clone/models-realistic-by@https://codeload.github.com/civ-clone/models-realistic-by/tar.gz/9c6ec511adb39c644e2ae86c73987fea6e5f52d4': {}
 
-  '@civ-clone/models-realistic-cc0@https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/b3cbd69a6b9f4b79af10947ae9e567a3a5079b10': {}
+  '@civ-clone/models-realistic-cc0@https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/41c69875157fde8986394def4b964cea95639185': {}
 
   '@civ-clone/simple-ai-client@https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/e3891903e5bfdf663271d80c234d93eda7fa24a7':
     dependencies:

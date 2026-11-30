@@ -44,6 +44,7 @@ import overlayMesh, {
   SMOG_REACH,
   OverlayPlace,
   Soup,
+  SpecialModels,
   layOverlay,
   meshOf,
   soup,
@@ -170,6 +171,9 @@ class Land {
   #plantModels: ReadonlyMap<string, string> = new Map();
   // How far each of those models reaches round its origin, for each of its height, by its id: the room it takes.
   #plantReaches: ReadonlyMap<string, number> = new Map();
+  // The models sets draw specials with, by the special as a set names it (`Horse`, or `Tundra:Game` for a feature on a
+  //  terrain of its own).
+  #specialModels: ReadonlyMap<string, SpecialModels> = new Map();
   // How far a square reaches from its middle every way, its outline's nearest edge; and half the biggest square, with
   //  sides along the ground's axes, that fits inside it.
   #radius: number;
@@ -479,16 +483,21 @@ class Land {
    * The plants sets of models draw, and with which models (`models`, by the plant as a set names it, as `conifer` or
    *  `Jungle:broadleaf`): every chunk's overlay laid again with them, the nearest to (`u`, `v`) first. A kind on a
    *  terrain of its own is drawn with its own model before the kind's. Each keeps the room its model takes, by how far
-   *  the model reaches round its origin for each of its height (`reaches`, by the model's id), where that's known.
+   *  the model reaches round its origin for each of its height (`reaches`, by the model's id), where that's known. And
+   *  the specials they draw, likewise, with which models (`specials`, by the special as a set names it, as `Horse` or
+   *  `Tundra:Game`): a feature on a terrain of its own with its own models before the feature's. Those they drew
+   *  before, where none's given.
    */
   growWith(
     models: ReadonlyMap<string, string>,
     u: number,
     v: number,
-    reaches: ReadonlyMap<string, number> = new Map()
+    reaches: ReadonlyMap<string, number> = new Map(),
+    specials: ReadonlyMap<string, SpecialModels> = this.#specialModels
   ): void {
     this.#plantModels = new Map(models);
     this.#plantReaches = new Map(reaches);
+    this.#specialModels = new Map(specials);
     this.#focus = [u, v];
     // What was laid before, with the plants as they were drawn then, is let go.
     this.#landChanged();
@@ -1308,6 +1317,10 @@ class Land {
             overlay.terrain,
             kind
           ),
+        specialModel: (terrain, feature) =>
+          this.#specialModels.get(`${terrain}:${feature}`) ??
+          this.#specialModels.get(feature) ??
+          null,
         around: topology
           .directions()
           .filter((direction) => topology.neighbour(x, y, direction) !== null)

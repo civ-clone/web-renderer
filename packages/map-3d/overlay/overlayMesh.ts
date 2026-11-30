@@ -76,6 +76,16 @@ import { RiverPath } from '../terrain/relief';
 import { FLOOR, bedOf } from '../terrain/rivers';
 import { RIVER_LIFT, cutAlong } from '../terrain/ribbons';
 
+/**
+ * The models a set draws a special with: each model's id among every set's, which a herd's beasts take in turn, and
+ *  how far the biggest of them reaches from its origin in its own units, across (to either side) and along (ahead or behind).
+ */
+export type SpecialModels = {
+  ids: readonly string[];
+  across: number;
+  along: number;
+};
+
 /** Where a square is, and what it needs to know of the land round it, to lay its overlay. */
 export type OverlayPlace = {
   centre: readonly [number, number];
@@ -105,6 +115,9 @@ export type OverlayPlace = {
   // The model a set of models draws a kind of plant on this square with, by its id among every set's, or nothing,
   //  where it's drawn as the built-in set's: a tree as a set's, set where it's drawn.
   plantModel?(kind: PlantKind): string | null;
+  // The models a set of models draws a special on this square with (`SpecialModels`), by the engine's names for its
+  //  terrain and the feature, or nothing, where it's drawn as the built-in set's.
+  specialModel?(terrain: string, feature: string): SpecialModels | null;
   // How far the model a set draws a kind of plant with reaches round its origin, for each of its height, where it's
   //  known: the room a plant of that kind takes, in place of the built-in set's shape's (`ROOM`).
   plantReach?(kind: PlantKind): number | null;
@@ -4224,6 +4237,127 @@ const inTheSea = (y: number): boolean => y < seaFloor.shore;
 // How far an oasis's palms lean out at their tops, whatever its size, as they're as tall.
 const SPECIAL_LEAN = 0.16 * Math.sin(0.15) * 0.5;
 
+// How long a special's piece drawn by a set's model is, laid round a point as the built-in set's are, at its own size:
+//  as long as the built-in set's whale (its back, 0.24 long, and its flukes past it) and fish (0.065), and the rest as
+//  a crop's.
+const SPECIAL_MODEL_LENGTH: {
+  readonly [shape in SpecialLook['shape']]?: number;
+} = { whale: 0.13 + 0.0175 + 0.12, fish: 0.065 };
+
+/**
+ * One special drawn by a set's models (`models`), round `at`, as big as `room` has space for, each copy laid as a set's
+ *  plant is, turned its way and scaled from its own units: a herd's beasts side by side as the built-in set's graze,
+ *  their spacing the model's own, each taking the next model; and no bigger than the built-in set's beast at its
+ *  biggest, so a herd is as big beside the rest as it was. The rest laid round a ring as the built-in set's are, each
+ *  as long as its piece: a whale and fish at the water's surface, the rest on the land, none in the sea.
+ */
+const specialModels = (
+  layer: Layer,
+  look: SpecialLook,
+  models: SpecialModels,
+  at: readonly [number, number],
+  room: number,
+  n: number
+): void => {
+  const { seed } = layer.place,
+    { ids, across, along } = models,
+    lay = (
+      k: number,
+      [u, v]: readonly [number, number],
+      y: number,
+      scale: number,
+      facing: number
+    ): void => {
+      const id = ids[k % ids.length]!,
+        laid = layer.soup.plants.get(id) ?? [];
+
+      laid.push(u, y, v, scale, facing, 0);
+      layer.soup.plants.set(id, laid);
+    };
+
+  switch (look.shape) {
+    case 'horse':
+    case 'ox':
+    case 'deer':
+    case 'fox':
+    case 'elephant':
+    case 'seal':
+    case 'bird': {
+      const heading = fraction(seed, n * 31 + 17) * Math.PI * 2,
+        members = Array.from({ length: look.count }, (_, k) => ({
+          side: (k - (look.count - 1) / 2) * across * 2.3,
+          ahead:
+            look.count === 1
+              ? 0
+              : (fraction(seed, n * 31 + k + 60) - 0.5) * along * 0.3,
+        })),
+        reach =
+          Math.max(
+            ...members.map(({ side, ahead }) =>
+              Math.hypot(Math.abs(side) + across, Math.abs(ahead) + along)
+            )
+          ) * 1.08,
+        scale = Math.min(
+          (beastReach(look.shape).along * 1.1) / Math.max(along, 1e-6),
+          room / Math.max(reach, 1e-6)
+        ),
+        cos = Math.cos(heading),
+        sin = Math.sin(heading);
+
+      members.forEach(({ side, ahead }, k) => {
+        const where: [number, number] = [
+            at[0] + (side * cos + ahead * sin) * scale,
+            at[1] + (ahead * cos - side * sin) * scale,
+          ],
+          y = layer.ground(...where);
+
+        // None stands in the sea, where its room reaches past the shore.
+        if (!inTheSea(y)) {
+          lay(
+            k,
+            where,
+            y,
+            scale,
+            heading + (fraction(seed, n * 31 + k + 70) - 0.5) * 0.4
+          );
+        }
+      });
+
+      return;
+    }
+    default:
+  }
+
+  const afloat = look.shape === 'fish' || look.shape === 'whale',
+    f = Math.min(1, room / (SPECIAL_REACH[look.shape] ?? room)),
+    out = look.count === 1 ? 0 : (look.shape === 'fish' ? 0.08 : 0.075) * f,
+    // As long as its piece, and never reaching past its room from the ring, whatever its own width.
+    scale = Math.min(
+      ((SPECIAL_MODEL_LENGTH[look.shape] ?? 0.15) * f) /
+        Math.max(along * 2, 1e-6),
+      Math.max(room - out, 0) / Math.max(Math.hypot(along, across), 1e-6)
+    );
+
+  ring(layer, look.count, at, out, n).forEach(([u, v, angle], index) => {
+    const y = layer.ground(u, v, afloat);
+
+    if (!afloat && inTheSea(y)) {
+      return;
+    }
+
+    // Fish swim round; the rest each turned its own way.
+    lay(
+      index,
+      [u, v],
+      y,
+      scale,
+      look.shape === 'fish'
+        ? -angle
+        : fraction(seed, n * 31 + index + 17) * Math.PI * 2
+    );
+  });
+};
+
 // One special, standing round `at`, as big as `room` has space for, and no bigger than its own size: logs a little
 //  bigger, as they're small for their room. The rest, but beasts and logs, keep their height where they've less room,
 //  so they're never lower than they were. On land, none of its pieces stands in the sea, where its room reaches past a
@@ -4233,8 +4367,15 @@ const special = (
   look: SpecialLook,
   at: readonly [number, number],
   room: number,
-  n: number
+  n: number,
+  models: SpecialModels | null = null
 ): void => {
+  if (models !== null) {
+    specialModels(layer, look, models, at, room, n);
+
+    return;
+  }
+
   const { seed } = layer.place,
     detail = look.detail ?? look.colour,
     facing = fraction(seed, n * 31 + 17) * Math.PI * 2,
@@ -5651,7 +5792,14 @@ export const layOverlay = (
       SPECIAL_ROOMS
     );
 
-    special(layer, specialLook(terrain, feature), [u, v], room, index + 1);
+    special(
+      layer,
+      specialLook(terrain, feature),
+      [u, v],
+      room,
+      index + 1,
+      layer.place.specialModel?.(terrain, feature) ?? null
+    );
   });
 
   if (overlay.hut) {

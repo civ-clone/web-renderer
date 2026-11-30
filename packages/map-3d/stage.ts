@@ -285,16 +285,31 @@ export interface Stage {
    * Loads the set of models whose manifest is at `url` (`models/loadModels.ts`), to draw units with: `loaded` is told
    *  of each model as it's ready, by an id of its own among every set's (`modelKey`), with the unit types it draws, and
    *  again once its rigged copy is, where it has one. Each that draws plants (trees) is drawn wherever an overlay's
-   *  plants name it, and `grown` is told of it as it's ready, with the plants it draws.
+   *  plants name it, and `grown` is told of it as it's ready, with the plants it draws. Each that draws specials (a
+   *  herd's beasts, a whale) is drawn likewise, each copy as big as it's laid, and never fewer far off, and
+   *  `specialised` is told of it as it's ready, with the specials it draws, how far it reaches round its origin, and
+   *  for each special the models its herd's beasts take in turn (by their ids among every set's).
    *  Resolves once all have been tried, or rejects saying why there's none. A stage that draws no models has none.
    */
   loadModels?(
     url: string,
     loaded: (id: string, types: readonly string[]) => void,
-    grown?: (id: string, plants: readonly string[], reach: number) => void
+    grown?: (id: string, plants: readonly string[], reach: number) => void,
+    specialised?: (
+      id: string,
+      specials: readonly string[],
+      size: SpecialSize,
+      herds: readonly (readonly string[])[]
+    ) => void
   ): Promise<void>;
   dispose(): void;
 }
+
+/**
+ * How far a model a set draws specials with reaches from its origin, in its own units: across (either side of its
+ *  length, `x`), and along (ahead or behind, `z`), the further each way.
+ */
+export type SpecialSize = { across: number; along: number };
 
 // A model a set draws plants with, as the stage draws it: each of its parts, with its material; and
 //  how tall it stands over its origin, where it meets the ground (its roots may reach below), in its own units.
@@ -304,6 +319,8 @@ type PlantModel = {
   // How far it reaches round its origin, across the ground, for each of its height, turned any way: the room it takes
   //  (`plantReachOf`).
   reach: number;
+  // Drawn fewer when it's small on the screen, as plants are; not a special's beasts.
+  thinned: boolean;
 };
 
 export type StageOptions = {
@@ -753,6 +770,28 @@ export const createStage: StageFactory = (
         }),
         height: Math.max(box.max.y, 1e-6),
         reach: plantReachOf(model.parts.map(({ geometry }) => geometry)),
+        thinned: true,
+      };
+    },
+    // A model drawing specials made ready, as a plant's, but each copy drawn as big as it's laid, its scale where a
+    //  plant's is its height (`specialModels` in the overlay), and never thinned; and how far it reaches round its
+    //  origin.
+    specialModelOf = (
+      model: LoadedModel
+    ): { made: PlantModel; size: SpecialSize } => {
+      const box = new Box3();
+
+      model.parts.forEach(({ geometry }) => {
+        geometry.computeBoundingBox();
+        box.union(geometry.boundingBox!);
+      });
+
+      return {
+        made: { ...plantModelOf(model), height: 1, thinned: false },
+        size: {
+          across: Math.max(Math.abs(box.min.x), Math.abs(box.max.x)),
+          along: Math.max(Math.abs(box.min.z), Math.abs(box.max.z)),
+        },
       };
     },
     overlayMaterial = new MeshStandardMaterial({
@@ -1691,8 +1730,10 @@ export const createStage: StageFactory = (
               grown.instanceMatrix = matrices;
               grown.count = matrices.count;
               grown.boundingSphere = spheres[index]!;
-              // Thinned as it's drawn, by how small it is on the screen (`thinPlants`).
-              grown.userData[ALL_PLANTS] = matrices.count;
+              // Thinned as it's drawn, by how small it is on the screen (`thinPlants`): plants, not specials.
+              if (model.thinned) {
+                grown.userData[ALL_PLANTS] = matrices.count;
+              }
               grown.castShadow = true;
               grown.receiveShadow = true;
               drawn.add(grown);
@@ -2227,7 +2268,7 @@ export const createStage: StageFactory = (
       battleLightsPlaced.set(key, lit);
     },
     view,
-    loadModels: async (url, loaded, grown): Promise<void> => {
+    loadModels: async (url, loaded, grown, specialised): Promise<void> => {
       await loadModels(
         url,
         (id, model, types) => {
@@ -2280,6 +2321,28 @@ export const createStage: StageFactory = (
 
           plantModels.set(key, made);
           grown?.(key, plants, made.reach);
+        },
+        // A model drawing specials: drawn wherever an overlay's specials name it, as a plant's model is.
+        (id, model, specials, herds) => {
+          if (disposed) {
+            model.parts.forEach(({ geometry, map }) => {
+              geometry.dispose();
+              map?.dispose();
+            });
+
+            return;
+          }
+
+          const key = modelKey(url, id),
+            { made, size } = specialModelOf(model);
+
+          plantModels.set(key, made);
+          specialised?.(
+            key,
+            specials,
+            size,
+            herds.map((herd) => herd.map((each) => modelKey(url, each)))
+          );
         }
       );
     },

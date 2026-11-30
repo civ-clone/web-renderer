@@ -83,10 +83,14 @@ export type ModelManifest = {
   scale: number;
   models: { [id: string]: ModelEntry };
   // Which model draws each unit type, by the engine's name for it; and each plant, where it draws any, by the 3D map's
-  //  kind of plant (`conifer`), or that kind on a terrain of its own (`Jungle:broadleaf`), by the engine's name for it.
+  //  kind of plant (`conifer`), or that kind on a terrain of its own (`Jungle:broadleaf`), by the engine's name for it;
+  //  and each special, where it draws any, by the engine's name for the feature (`Horse`), or for the feature on a
+  //  terrain of its own (`Tundra:Game`), as the tilesets key them: by a model, or by models a herd's beasts take in
+  //  turn.
   names: {
     unit: { [type: string]: string };
     plant?: { [plant: string]: string };
+    special?: { [special: string]: string | string[] };
   };
 };
 
@@ -126,6 +130,14 @@ const isPlant = (value: string): boolean => {
   return (
     match !== null && (PLANT_KINDS as readonly string[]).includes(match[1]!)
   );
+};
+
+// A special as a set names it: a feature the engine names (`Horse`), or that feature on a terrain of its own
+//  (`Tundra:Game`), letters only; not a river, which is drawn as a river.
+const isSpecial = (value: string): boolean => {
+  const match = /^(?:[A-Za-z]+:)?([A-Za-z]+)$/.exec(value);
+
+  return match !== null && match[1] !== 'River';
 };
 
 const isRole = (value: string): value is ClipRole =>
@@ -308,6 +320,33 @@ export const readModelManifest = (json: unknown): ModelManifest | string => {
     return `plant ${unplanted[0]}: not a kind of plant, or drawn by a model the set hasn't`;
   }
 
+  if (names.special !== undefined && !isObject(names.special)) {
+    return 'special names not a list of specials';
+  }
+
+  const unspecial = Object.entries(names.special ?? {}).find(
+    ([special, ids]) =>
+      !isSpecial(special) ||
+      !(Array.isArray(ids) ? ids : [ids]).every(
+        (id) => isText(id) && Object.prototype.hasOwnProperty.call(models, id)
+      ) ||
+      (Array.isArray(ids) && ids.length === 0)
+  );
+
+  if (unspecial !== undefined) {
+    return `special ${unspecial[0]}: not a feature, or drawn by a model the set hasn't`;
+  }
+
+  // A plant's model is drawn as tall as its plant, a special's as big as its room, so no model draws both.
+  const planted = new Set(Object.values(names.plant ?? {})),
+    both = Object.entries(names.special ?? {}).find(([, ids]) =>
+      (Array.isArray(ids) ? ids : [ids]).some((id) => planted.has(id))
+    );
+
+  if (both !== undefined) {
+    return `special ${both[0]}: drawn by a model that draws a plant`;
+  }
+
   // Each model with its rigged copy as far as the map can play it, or none.
   return {
     ...json,
@@ -346,6 +385,55 @@ export const plantsOf = (manifest: ModelManifest): Map<string, string[]> => {
 
   return plants;
 };
+
+/**
+ * The specials each of `manifest`'s models draws, by the model: none, for a set that names none. A model a herd's
+ *  beasts take in turn draws the special as one of them.
+ */
+export const specialsOf = (manifest: ModelManifest): Map<string, string[]> => {
+  const specials = new Map<string, string[]>();
+
+  Object.entries(manifest.names.special ?? {}).forEach(([special, ids]) =>
+    [...new Set(Array.isArray(ids) ? ids : [ids])].forEach((id) =>
+      specials.set(id, [...(specials.get(id) ?? []), special])
+    )
+  );
+
+  return specials;
+};
+
+/** The models that draw `special` in `manifest`, in the order a herd's beasts take them: none, where none does. */
+export const specialModelsOf = (
+  manifest: ModelManifest,
+  special: string
+): string[] => {
+  const ids = Object.prototype.hasOwnProperty.call(
+    manifest.names.special ?? {},
+    special
+  )
+    ? manifest.names.special![special]!
+    : [];
+
+  return Array.isArray(ids) ? [...ids] : [ids];
+};
+
+/**
+ * Which of `drawn` (by name, each with the rank of the set that draws it: plants as `conifer` or `Jungle:broadleaf`,
+ *  specials as `Horse` or `Tundra:Game`) are drawn by their set's models: every plain one, and one on a terrain of its
+ *  own only where no earlier set (a lower rank) draws the plain one, so the earliest set that draws a thing draws it
+ *  everywhere, as with units.
+ */
+export const drawnFirst = (
+  drawn: ReadonlyMap<string, { rank: number }>
+): string[] =>
+  [...drawn].flatMap(([name, { rank }]) => {
+    const plain = name.split(':').at(-1)!,
+      first = drawn.get(plain);
+
+    return name === plain || first === undefined || first.rank >= rank
+      ? [name]
+      : [];
+  });
 
 /** How big `id` is drawn: the 3D map's squares to each of its units. */
 export const scaleOf = (manifest: ModelManifest, id: string): number =>
