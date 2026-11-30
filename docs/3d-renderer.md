@@ -1512,10 +1512,14 @@ Landmark buildings replace ordinary lots near the middle:
       beside it, so fewer ships sailing out to those pass over it, then the side the city's seed has it;
     - and where there's no room on that side, as where Hills or Mountains beside the quay push the coast out, on the
       other.
-  - **From and to:** from the first point along that line, past the town (0.46 from the middle, outside its walls and
-    a unit's stand in front of its buildings), where the land's under the sea and not a river through the city's
-    square. It starts 0.02 back on the land so it meets it; where the land by the shore's under the water too, as on a
-    River square, further back, to where it's dry, but no nearer the middle than the walls (0.42). Out 0.26 from the
+  - **Nearest:** it starts no nearer than where its deck clears the outer face of the walls (0.445 from the middle)
+    and the room the city's buildings keep round a unit in front of them (0.254 round where it stands), and a step more
+    for the piles at its end (`nearestOf`). That's 0.43 out along its line, or 0.48 on a quay straight down the map,
+    where the room in front is in its way.
+  - **From and to:** from there it looks for the shore, the first point where the land's under the sea, not a river
+    through the city's square, nor on another square beside it that isn't the sea (on a corner, its line crosses one).
+    It starts 0.02 back on the land so it meets it; where the land by the shore's under the water too, as on a River
+    square, further back, to where it's dry, on its own square or the sea's, but no nearer than that. Out 0.26 from the
     shore, or as far as stops 0.32 short of the sea square's middle (along its line), so a ship there is clear of it,
     turned any way it can face, or as it's turned until it's first moved, toward `+v`. None where the land doesn't meet
     the sea before then, or where that leaves under 0.08.
@@ -1533,8 +1537,9 @@ Landmark buildings replace ordinary lots near the middle:
   - **Not yet:**
     - A city on Hills or Mountains whose quay is across an edge, a square's width away (every quay on the hex grid, and
       on the square and staggered-iso grids those that aren't on a corner), has no pier: its land runs further out,
-      its coast past 0.7 from its middle, leaving no room before a ship at the sea square's middle (#1467). Mountains
-      beside a quay on a corner can leave no room on either side too.
+      its coast past 0.7 from its middle, leaving no room before a ship at the sea square's middle (#1467). Hills or
+      Mountains on both sides of a quay can leave no room either side too: Mountains beside a quay on a corner, or Hills
+      either side of one on the hex grid.
     - A ship sailing out from port to a sea square beside the quay on the pier's side, or to a neighbouring city's,
       can pass over the pier's landward end. On a straight coast one of those does, whichever side it's on. Where the
       pier's had to go on the other side, a ship sailing out to the quay can too.

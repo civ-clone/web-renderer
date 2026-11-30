@@ -8,6 +8,7 @@ import {
   DOCK_LOOKS,
   TIMBER,
   dockLookOf,
+  nearestOf,
   pierClearOf,
   pierOf,
   pierReach,
@@ -19,12 +20,16 @@ import {
   layOverlay,
   soup,
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
-import { WALLS, quayOf } from '@civ-clone/ui-map-3d/overlay/sprawl';
+import {
+  GAP,
+  UNIT_ROOM,
+  WALLS,
+  quayOf,
+} from '@civ-clone/ui-map-3d/overlay/sprawl';
 import {
   IN_FRONT_OF_CITY,
   UNIT_SCALE,
 } from '@civ-clone/ui-map-3d/markers/drawMarker';
-import { STAND_REACH } from '@civ-clone/ui-map-3d/markers/standHeight';
 import Land from '@civ-clone/ui-map-3d/Land';
 import World from '@civ-clone/ui-map/components/World';
 import { Era } from '@civ-clone/ui-protocol/types';
@@ -63,7 +68,7 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
     return Math.hypot(p[0] - a[0] - du * t, p[1] - a[1] - dv * t);
   },
   // A square at (5, 5) on the square grid, its neighbours' middles `apart` off, the land under the sea from `shore`
-  //  out from its middle, southwards (+`v`), eastwards and westwards, or along the way to its corner, `diagonal`.
+  //  out from its middle every way across and down, or along the way to its corner, `diagonal`.
   placeAt = (shore: number, apart = 1, diagonal = false) => ({
     centre: [5.5, 5.5] as const,
     toward: ([dx, dy]: readonly [number, number]) =>
@@ -73,20 +78,20 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       (
         diagonal
           ? (u + v - 11) / Math.SQRT2 > shore
-          : v - 5.5 > shore || Math.abs(u - 5.5) > shore
+          : Math.abs(v - 5.5) > shore || Math.abs(u - 5.5) > shore
       )
         ? -0.05
         : 0.05,
   }),
-  // Its neighbours' middles 1.1 off, and a river across the street's line on its square, its water from 0.47 out to
-  //  the square's edge, 0.5; then dry land; then the sea, from a little past 0.6.
+  // Its neighbours' middles 1.1 off, and, northwards (-`v`), a river across the street's line on its square, its water
+  //  from 0.47 out to the square's edge, 0.5; then dry land; then the sea, from a little past 0.6.
   riverAt = () => ({
     ...placeAt(0.6, 1.1),
     heightAt: (_u: number, v: number) =>
-      (v - 5.5 > 0.47 && v - 5.5 < 0.5) || v - 5.5 > 0.6025 ? -0.05 : 0.05,
+      (5.5 - v > 0.47 && 5.5 - v < 0.5) || 5.5 - v > 0.6025 ? -0.05 : 0.05,
   }),
   // That river's course, and its channel.
-  river = [[5, 5.985] as Point, [6, 5.985] as Point] as const,
+  river = [[5, 5.015] as Point, [6, 5.015] as Point] as const,
   channels: [Point, Point, number][] = [[...river, 0.02]],
   // Two seeds whose piers run either side of the street down to the sea, south.
   [left, right] = [1, 2].map((seed) => pierOf(placeAt(0.5), [0, 1], seed)) as [
@@ -114,8 +119,10 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
     [
       pier.along,
       near(aside),
-      near(pier.from[1] - 5.5),
-      near(pier.to[1] - 5.5),
+      // The first point it looks at past the shore, within a step of it, back `inland`.
+      pier.from[1] - 5.5 > shore - DOCKS.inland &&
+        pier.from[1] - 5.5 <= shore - DOCKS.inland + DOCKS.step,
+      near(pier.to[1] - pier.from[1]),
       near(pier.to[0] - pier.from[0]),
       Math.sign(left.from[0] - 5.5) !== Math.sign(right.from[0] - 5.5),
       sides([1, 0]),
@@ -124,9 +131,8 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
     [
       [0, 1],
       DOCKS.aside,
-      // The first point it looks at past the shore, back `inland`.
-      near(shore + DOCKS.step - DOCKS.inland),
-      near(shore + DOCKS.step + DOCKS.length),
+      true,
+      near(DOCKS.inland + DOCKS.length),
       0,
       true,
       [-1],
@@ -183,35 +189,94 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
   );
 }
 
-// Past the town: it looks for the shore past its walls and the stand of a unit in front of its buildings, and starts
-//  back on the land from it; where the land by the shore's under the water, as far back as it's dry, but no nearer
-//  the middle than the walls; and a river through the city's square isn't its shore, so it starts where the sea is,
-//  past it.
+// Past the town: it starts no nearer than its deck clears the walls' outer face, and the room its buildings keep round
+//  a unit in front of them (`nearestOf`), as on a quay down to the south, where that's in its way; it looks for the
+//  shore past there, and starts back on the land from it, or, where the land by the shore's under the water, as far
+//  back as it's dry, but no nearer; and a river through the city's square isn't its shore, so it starts where the sea
+//  is, past it.
 {
+  // How far out it starts, and how far its deck's nearest corner is from the middle and from the spot in front.
   const fromOf = (pier: ReturnType<typeof pierOf>) =>
-    pier && near(pier.from[1] - 5.5);
+      pier && near(Math.abs(pier.from[1] - 5.5)),
+    corners = (pier: ReturnType<typeof pierOf>) => {
+      if (pier === null) {
+        return null;
+      }
+
+      // Its deck's landward corners, and its piles' a little further back.
+      const ends = [-1, 1].map(
+        (edge): Point => [
+          pier.from[0] -
+            pier.along[0] * 0.004 +
+            pier.across[0] * edge * (DOCKS.width / 2),
+          pier.from[1] -
+            pier.along[1] * 0.004 +
+            pier.across[1] * edge * (DOCKS.width / 2),
+        ]
+      );
+
+      return [
+        Math.min(...ends.map(([u, v]) => Math.hypot(u - 5.5, v - 5.5))) >=
+          WALLS.radius + WALLS.thickness,
+        Math.min(
+          ...ends.map(([u, v]) =>
+            Math.hypot(u - 5.5, v - 5.5 - IN_FRONT_OF_CITY)
+          )
+        ) >=
+          UNIT_ROOM + GAP,
+      ];
+    },
+    inner = DOCKS.aside - DOCKS.width / 2,
+    // Water inside the town, south and north.
+    south = pierOf(placeAt(0.1), [0, 1], 1),
+    north = pierOf(placeAt(0.1), [0, -1], 1),
+    // Past the river, and without its channel.
+    past = pierOf(riverAt(), [0, -1], 1, { channels }),
+    atRiver = pierOf(riverAt(), [0, -1], 1),
+    // The river's water running on into the sea.
+    riverSea = pierOf(
+      {
+        ...riverAt(),
+        heightAt: (_u: number, v: number) => (5.5 - v > 0.47 ? -0.05 : 0.05),
+      },
+      [0, -1],
+      1,
+      { channels }
+    );
 
   expect(
-    'a pier looks for the shore past the town, outside its walls and a unit’s stand in front of its buildings; starts back on dry land, as far back as the walls; and past a river through its square, at the sea',
+    'a pier starts clear of the walls and the room in front of the buildings; looks for the shore past there; starts back on dry land, no nearer; and past a river through its square, at the sea',
     [
-      DOCKS.clear >= WALLS.radius,
-      DOCKS.clear >= IN_FRONT_OF_CITY + STAND_REACH,
-      // Under the water inside the town: from the walls.
-      fromOf(pierOf(placeAt(0.1), [0, 1], 1)),
-      // Low by the shore, under the water from 0.443: from where it's dry.
-      fromOf(pierOf(placeAt(0.443), [0, 1], 1)),
-      // Past the river, a little back from the sea.
-      fromOf(pierOf(riverAt(), [0, 1], 1, { channels })),
-      // With no channel to say it's a river, it'd start at the river.
-      fromOf(pierOf(riverAt(), [0, 1], 1)),
+      fromOf(south),
+      corners(south),
+      fromOf(north),
+      corners(north),
+      // A river's water from 0.47 out to the sea, north: back across it to where it's dry.
+      (fromOf(riverSea) ?? 0) >= 0.465 && (fromOf(riverSea) ?? 1) < 0.47,
+      // Past the river, a little back from the sea, from a little past 0.6.
+      past !== null &&
+        5.5 - past.from[1] > 0.6025 - DOCKS.inland &&
+        5.5 - past.from[1] <= 0.6025 - DOCKS.inland + DOCKS.step,
+      // It'd start at the river, on the city's square.
+      atRiver !== null && near(Math.abs(atRiver.from[1] - 5.5)) < 0.5,
     ],
     [
+      // Past the room in front, a step more.
+      near(
+        IN_FRONT_OF_CITY +
+          Math.sqrt((UNIT_ROOM + GAP) ** 2 - inner ** 2) +
+          DOCKS.step
+      ),
+      [true, true],
+      // Past the walls, a step more.
+      near(
+        Math.sqrt((WALLS.radius + WALLS.thickness) ** 2 - inner ** 2) +
+          DOCKS.step
+      ),
+      [true, true],
       true,
       true,
-      near(WALLS.radius),
-      0.44,
-      near(0.605 - DOCKS.inland),
-      near(DOCKS.clear),
+      true,
     ]
   );
 }
@@ -399,7 +464,7 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
         heights: number[] = [];
 
       for (let at = 0; at < positions.length; at += 3) {
-        if (positions[at + 2]! > 5.5 + DOCKS.clear && positions[at + 1]! > 0) {
+        if (positions[at + 2]! > 5.5 + 0.45 && positions[at + 1]! > 0) {
           heights.push(positions[at + 1]!);
         }
       }
@@ -408,14 +473,15 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
     },
     decked = overWater(withDocks),
     plain = overWater(without),
-    // On a square with a river across the street's line (`riverAt`), as `Land` gives it its rivers: how near the middle,
-    //  down the street, the points laid with docks and not without come.
+    // On a square with a river across the street's line north (`riverAt`), as `Land` gives it its rivers, the sea to
+    //  the north: how near the middle, up the street, the points laid with docks and not without come.
     riverDeck = (() => {
       const riverPlace: OverlayPlace = {
           ...place,
           ...riverAt(),
           rivers: [{ points: river, widths: [0.02, 0.02], levels: [0, 0] }],
         },
+        northward = { ...sea, offset: [0, -1] as const },
         laid = soup(),
         bare = soup(),
         points = (positions: number[]) =>
@@ -423,15 +489,15 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
             positions.slice(at * 3, at * 3 + 3).join()
           );
 
-      layOverlay(withDocks, riverPlace, laid);
-      layOverlay(without, riverPlace, bare);
+      layOverlay(overlayFor(port, [northward])!, riverPlace, laid);
+      layOverlay(overlayFor(city([]), [northward])!, riverPlace, bare);
 
       const plainly = new Set(points(bare.positions));
 
       return Math.min(
         ...points(laid.positions)
           .filter((point) => !plainly.has(point))
-          .map((point) => Number(point.split(',')[2]) - 5.5)
+          .map((point) => 5.5 - Number(point.split(',')[2]))
       );
     })(),
     // The sea square south of it, at (5, 6), seeded `seed`: where its whale stands, and the room it takes.
@@ -706,6 +772,14 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
               ] as (typeof coasts)[number],
               [
                 topologyId,
+                'a corner, a river beside it',
+                (x: number, y: number) => x >= 9 && y >= 9,
+                [8, 8] as Point,
+                (x: number, y: number) =>
+                  x === 9 && y === 8 ? 'River' : 'Grassland',
+              ] as (typeof coasts)[number],
+              [
+                topologyId,
                 'a corner, hills beside it',
                 (x: number, y: number) => x >= 9 && y >= 9,
                 [8, 8] as Point,
@@ -715,6 +789,22 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
               ] as (typeof coasts)[number],
             ]
           : [
+              ...(topologyId === 'staggered-iso'
+                ? [
+                    // On a River square, straight down to its quay, a corner off, with River beside it.
+                    [
+                      topologyId,
+                      'south, rivers beside it',
+                      (_x: number, y: number) => y >= 10,
+                      [7, 8] as Point,
+                      (x: number, y: number) =>
+                        (x === 7 && (y === 8 || y === 9)) ||
+                        (x === 8 && y === 9)
+                          ? 'River'
+                          : 'Grassland',
+                    ] as (typeof coasts)[number],
+                  ]
+                : []),
               [
                 topologyId,
                 'east, mountains to the north',
@@ -783,6 +873,22 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
         centre[0] + along[0] * nearest - along[1] * side * DOCKS.aside,
         centre[1] + along[1] * nearest + along[0] * side * DOCKS.aside,
       ],
+      // As near as it may start, on its side.
+      across: Point = [-along[1], along[0]],
+      floor = nearestOf(centre, {
+        origin: [
+          centre[0] + across[0] * side * DOCKS.aside,
+          centre[1] + across[1] * side * DOCKS.aside,
+        ],
+        along,
+        across,
+      }),
+      // Whether a point's on the city's own square or the sea's.
+      ours = ([u, v]: Point) => {
+        const [x, y] = layout.tileAt(u, v);
+
+        return (x === at[0] && y === at[1]) || sea(x, y);
+      },
       // Where a ship sails from in front of the city's buildings to the quay's middle: facing the way out, as it
       //  faces the way it moves from square to square, and the way it goes.
       lane = Array.from(
@@ -822,11 +928,18 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       problems = [
         dock.length === 0 && 'no pier',
         dock.some(
-          ([u, v]) => Math.hypot(u - centre[0], v - centre[1]) < WALLS.radius
+          ([u, v]) =>
+            Math.hypot(u - centre[0], v - centre[1]) <
+            WALLS.radius + WALLS.thickness - 1e-6
         ) && 'inside its walls',
         dock.some(
-          ([u, v]) => Math.hypot(u - front[0], v - front[1]) < STAND_REACH
-        ) && 'on the stand in front of its buildings',
+          ([u, v]) =>
+            Math.hypot(u - front[0], v - front[1]) < UNIT_ROOM + GAP - 1e-6
+        ) && 'in the room in front of its buildings',
+        dock.some(
+          (point, index) =>
+            outs[index]! > nearest + DOCKS.inland + 0.006 && !ours(point)
+        ) && 'over the land beside it',
         asides.some(
           (aside) =>
             Math.sign(aside) !== side ||
@@ -842,7 +955,8 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
         ) && 'wider than its deck short of its end',
         dock.length > 0 &&
           land.surfaceAt(...landward) < 0 &&
-          nearest > WALLS.radius + 1e-6 &&
+          ours(landward) &&
+          nearest > floor + 1e-6 &&
           `starting in the water, ${near(nearest)} out`,
         !steep &&
           lane.some((point) =>

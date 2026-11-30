@@ -6,18 +6,17 @@
 //  `overlayMesh.ts` lays it.
 
 import type { Era } from '@civ-clone/ui-protocol/types';
-import { WALLS, share } from './sprawl';
+import { IN_FRONT_OF_CITY } from '../markers/drawMarker';
+import { GAP, UNIT_ROOM, WALLS, share } from './sprawl';
 
 /**
  * A pier's size, in squares: how far to one side of its quay's street it runs, clear of a ship's hull (half its
  *  beam, at the most, 0.09) and its head's reach (`overlayMesh.ts`'s `PIER_HEAD`, 0.05) either side of a ship's way
  *  out along the street; how wide it is, and its deck's height over the water; how far out it reaches at the most,
- *  and the shortest it's built (where there's less room, none); how far from the city's middle it looks for the shore
- *  at the nearest, past its walls (`WALLS`) and the stand of a unit in front of its buildings (`IN_FRONT_OF_CITY`,
- *  and `STAND_REACH` round it); how far back from the shore it starts, so it meets the land (or further, to where the
- *  land's dry, as far back as the walls); how far apart it looks for the shore and the land; and
- *  how far short of the sea square's middle it stops, so a ship there, turned any way it can face, and as it's turned
- *  until it's moved (`+v`), is clear of it.
+ *  and the shortest it's built (where there's less room, none); how far back from the shore it starts, so it meets
+ *  the land (or further, to where the land's dry, but no nearer than `nearestOf` lets it); how far apart it looks for
+ *  the shore and the land; and how far short of the sea square's middle it stops, so a ship there, turned any way it
+ *  can face, and as it's turned until it's moved (`+v`), is clear of it.
  */
 export const DOCKS = {
   aside: 0.16,
@@ -25,7 +24,6 @@ export const DOCKS = {
   deck: 0.018,
   length: 0.26,
   shortest: 0.08,
-  clear: 0.46,
   inland: 0.02,
   step: 0.005,
   stand: 0.32,
@@ -39,6 +37,8 @@ export type PierPlace = {
   // Whether a point is on this square.
   owns(u: number, v: number): boolean;
   heightAt(u: number, v: number): number;
+  // Its neighbours, by offset, where they're known: the pier keeps to its own square and the sea's beside it.
+  around?: readonly (readonly [number, number])[];
 };
 
 /** A river's channel through a square: a line of its course, and how far either side of it its bed reaches. */
@@ -98,6 +98,46 @@ const lineOf = (
     across,
     limit: length - DOCKS.stand,
   };
+};
+
+/**
+ * How far out along `line` (`lineOf`'s), for a city on `centre`, its pier may start at the nearest: so its deck, and
+ *  the piles at its end, a step more, stand outside the city's walls (their outer face, `WALLS.radius` and
+ *  `WALLS.thickness` from its middle) and the room its buildings keep round a unit in front of them (`UNIT_ROOM` and
+ *  `GAP` round the spot `IN_FRONT_OF_CITY`).
+ */
+export const nearestOf = (
+  centre: readonly [number, number],
+  {
+    origin,
+    along,
+    across,
+  }: {
+    origin: readonly [number, number];
+    along: readonly [number, number];
+    across: readonly [number, number];
+  }
+): number => {
+  const inner = DOCKS.aside - DOCKS.width / 2,
+    walls = WALLS.radius + WALLS.thickness,
+    // Along its line to where its deck's inner edge clears the walls.
+    pastWalls = Math.sqrt(Math.max(0, walls * walls - inner * inner)),
+    // The spot in front of the buildings, from where the line starts, along it and across it; and how far across its
+    //  deck is from it.
+    du = centre[0] - origin[0],
+    dv = centre[1] + IN_FRONT_OF_CITY - origin[1],
+    spotAlong = du * along[0] + dv * along[1],
+    spotAcross = Math.max(
+      0,
+      Math.abs(du * across[0] + dv * across[1]) - DOCKS.width / 2
+    ),
+    room = UNIT_ROOM + GAP,
+    pastSpot =
+      spotAcross >= room
+        ? 0
+        : spotAlong + Math.sqrt(room * room - spotAcross * spotAcross);
+
+  return Math.max(pastWalls, pastSpot) + DOCKS.step;
 };
 
 /**
@@ -161,10 +201,11 @@ const distanceTo = (
  * The pier of a city on `place`, seeded `seed`, whose quay's street runs down to its neighbour `quay` (`quayOf`), with
  *  the other sea squares beside it at `sea`, by offset, and its rivers' `channels`: on the side `pierSides` has it
  *  first, or, where there's none there, the other. From the first point beside the street, out past the town
- *  (`DOCKS.clear`), where the land's under the water and that's the sea, not a river through the city's square: from
- *  `DOCKS.inland` back on the land, or, where that's under the water too, as far back as it's dry, but no nearer the
- *  middle than its walls. Out `DOCKS.length`, or as far as leaves the neighbour's middle clear for a ship. None on a
- *  side where the land doesn't meet the sea before then, or there's less room than `DOCKS.shortest`.
+ *  (`nearestOf`), where the land's under the water and that's the sea, not a river through the city's square, nor on
+ *  another square beside it that isn't the sea: from `DOCKS.inland` back on the land, or, where that's under the water
+ *  too, as far back as it's dry, on its own square or the sea's, but no nearer than `nearestOf`. Out `DOCKS.length`,
+ *  or as far as leaves the neighbour's middle clear for a ship. None on a side where the land doesn't meet the sea
+ *  before then, or there's less room than `DOCKS.shortest`.
  */
 export const pierOf = (
   place: PierPlace,
@@ -184,7 +225,7 @@ export const pierOf = (
       .map((offset) => place.toward(offset));
 
   for (const side of pierSides(place.centre, middle, seed, others)) {
-    const pier = pierOn(place, middle, side, channels);
+    const pier = pierOn(place, middle, side, channels, sea);
 
     if (pier !== null) {
       return pier;
@@ -194,21 +235,23 @@ export const pierOf = (
   return null;
 };
 
-// The pier of a city on `place` out toward its neighbour's middle `sea`, to `side` of the street, as `pierOf` has it,
-//  or none.
+// The pier of a city on `place` out toward its neighbour's middle `quay`, to `side` of the street, with the sea beside
+//  it at `sea`, by offset, as `pierOf` has it, or none.
 const pierOn = (
   place: PierPlace,
-  sea: readonly [number, number],
+  quay: readonly [number, number],
   side: PierSide,
-  channels: readonly Channel[]
+  channels: readonly Channel[],
+  sea: readonly (readonly [number, number])[]
 ): Pier | null => {
-  const line = lineOf(place.centre, sea, side);
+  const line = lineOf(place.centre, quay, side);
 
   if (line === null) {
     return null;
   }
 
   const { origin, along, across, limit } = line,
+    nearest = nearestOf(place.centre, line),
     at = (t: number): [number, number] => [
       origin[0] + along[0] * t,
       origin[1] + along[1] * t,
@@ -216,13 +259,38 @@ const pierOn = (
     // A river's water on the city's square, not the sea: past it, its mouth is the sea's.
     river = ([u, v]: [number, number]) =>
       place.owns(u, v) &&
-      channels.some(([a, b, reach]) => distanceTo(u, v, a, b) <= reach);
+      channels.some(([a, b, reach]) => distanceTo(u, v, a, b) <= reach),
+    // The squares beside it, by offset, with their middles; and whether a point's on the city's own square or the
+    //  sea's beside it, rather than another's, as it's nearest their middles.
+    around = (place.around ?? []).map(
+      (offset) => [offset, place.toward(offset)] as const
+    ),
+    ours = ([u, v]: [number, number]) => {
+      let nearestTo = Math.hypot(u - place.centre[0], v - place.centre[1]),
+        offset: readonly [number, number] | null = null;
+
+      around.forEach(([at, [mu, mv]]) => {
+        const away = Math.hypot(u - mu, v - mv);
+
+        if (away < nearestTo) {
+          nearestTo = away;
+          offset = at;
+        }
+      });
+
+      return (
+        offset === null ||
+        sea.some(([dx, dy]) => dx === offset![0] && dy === offset![1])
+      );
+    },
+    wet = (point: [number, number]) =>
+      place.heightAt(...point) < 0 && ours(point);
   let shore: number | null = null;
 
-  for (let t = DOCKS.clear + DOCKS.inland; t <= limit; t += DOCKS.step) {
+  for (let t = nearest + DOCKS.inland; t <= limit; t += DOCKS.step) {
     const point = at(t);
 
-    if (place.heightAt(...point) < 0 && !river(point)) {
+    if (wet(point) && !river(point)) {
       shore = t;
 
       break;
@@ -235,11 +303,11 @@ const pierOn = (
 
   const end = Math.min(shore + DOCKS.length, limit);
   // Back on the land, so it meets it: where the land by the shore's low enough to be under the water, back to where
-  //  it's dry, as far as the walls.
+  //  it's dry, on the city's square or the sea's, but no nearer than it may start.
   let start = shore - DOCKS.inland;
 
-  while (start > WALLS.radius && place.heightAt(...at(start)) < 0) {
-    start = Math.max(WALLS.radius, start - DOCKS.step);
+  while (start > nearest && wet(at(start))) {
+    start = Math.max(nearest, start - DOCKS.step);
   }
 
   return end - shore < DOCKS.shortest
@@ -256,7 +324,7 @@ const pierOn = (
 /**
  * Where a sea square keeps what stands on it clear of the pier of a city beside it, on `city`, whose quay's street runs
  *  down to the sea square at `quay`, it or another, on `side` of the street (`pierOf`'s): the pier's line, from as near
- *  the city as it starts (its walls) out as far as it could reach. The land and a river through the city's square
+ *  the city as it can start (`nearestOf`) out as far as it could reach. The land and a river through the city's square
  *  move only where along this line the pier starts and ends.
  */
 export const pierClearOf = (
@@ -270,10 +338,11 @@ export const pierClearOf = (
     return null;
   }
 
-  const { origin, along, limit } = line;
+  const { origin, along, limit } = line,
+    nearest = nearestOf(city, line);
 
   return [
-    [origin[0] + along[0] * WALLS.radius, origin[1] + along[1] * WALLS.radius],
+    [origin[0] + along[0] * nearest, origin[1] + along[1] * nearest],
     [origin[0] + along[0] * limit, origin[1] + along[1] * limit],
   ];
 };

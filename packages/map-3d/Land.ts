@@ -797,7 +797,8 @@ class Land {
       return kept;
     }
 
-    const place = {
+    const topology = this.#world.topology(),
+      place = {
         centre: this.layout.centre(cx, cy),
         toward: ([dx, dy]: readonly [number, number]) =>
           this.layout.centre(cx + dx, cy + dy),
@@ -807,6 +808,11 @@ class Land {
           return tx === cx && ty === cy;
         },
         heightAt: (pu: number, pv: number) => this.surfaceAt(pu, pv),
+        // As `#square` gives its neighbours.
+        around: topology
+          .directions()
+          .filter((direction) => topology.neighbour(cx, cy, direction) !== null)
+          .map((direction) => topology.offset(direction, cx, cy)),
       },
       [quay] = quayOf(place, sea),
       pier =
