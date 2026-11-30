@@ -425,8 +425,8 @@ export const loadModels = async (
           return;
         }
 
-        // Its rigged copy, once the model's drawing, where it has one and draws a unit or a special: one that can't be had
-        //  leaves the model as it is.
+        // Its rigged copy, once the model's drawing, where it has one and draws a unit or a special: one that can't be
+        //  had leaves the model as it is.
         if (
           entry.rigged === undefined ||
           (!types.has(id) && !specials.has(id))

@@ -77,9 +77,9 @@ export const idleSquares = (
 export const SPECIAL_IDLERS = 24;
 
 /**
- * Of the beasts drawn on specials (`points`, each where it stands, by a key of its own), those that idle with the camera
- *  at `orbit`, as a unit's stack would on their squares (`idleSquares`, each square where `tileAt` says): the nearest
- *  its focus first, `SPECIAL_IDLERS` at most, those in `was` before the rest, so one idling isn't put back for one
+ * Of the beasts drawn on specials (`points`, each where it stands, by a key of its own), those that idle with the
+ *  camera at `orbit`, as a unit's stack would on their squares (`idleSquares`, each square where `tileAt` says): the
+ *  nearest its focus first, `SPECIAL_IDLERS` at most, those in `was` before the rest, so one idling isn't put back for one
  *  just come as near.
  */
 export const idlePoints = (

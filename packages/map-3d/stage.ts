@@ -70,6 +70,7 @@ import {
 } from './markers/drawMarker';
 import { TileMarker } from './markers/markerFor';
 import { beastsLaid, idleChanges } from './idling';
+import boundClips from './markers/rigBounds';
 import unitUnder, { blinkAs, blinkFigures } from './markers/pickUnit';
 import { OverlayMesh, PLANT_NUMBERS, SUN_FROM } from './overlay/overlayMesh';
 import { plantMatrices, plantsKept } from './overlay/thinning';
@@ -785,7 +786,6 @@ export const createStage: StageFactory = (
     //  material, as a tree's leaves are cut out and both sides drawn (its shadow cut out as they are); and how tall the
     //  model stands over its origin, in its own units.
     plantModels = new Map<string, PlantModel>(),
-    // A model drawing plants made ready: its parts' materials, clipped as what's laid on the land is.
     // A part's material, as a plant's model's drawn: its shadow's cut out as its leaves are, as three.js makes a
     //  shadow's material from it (its map, its alpha test, its side and its clipping).
     plantMaterialOf = ({
@@ -809,6 +809,7 @@ export const createStage: StageFactory = (
 
       return material;
     },
+    // A model drawing plants made ready: its parts' materials, clipped as what's laid on the land is.
     plantModelOf = (model: LoadedModel): PlantModel => {
       const box = new Box3();
 
@@ -1498,6 +1499,8 @@ export const createStage: StageFactory = (
         });
         overlay.drawn = overlayCopiesOf(overlay);
       });
+      // Its beasts idling, made afresh with the copies, posed as they were last.
+      poseBeasts(beastSeconds);
 
       if (yieldsPlaced !== null) {
         yieldsPlaced.drawn.forEach((drawn) => yieldsGroup.remove(drawn));
@@ -1560,7 +1563,6 @@ export const createStage: StageFactory = (
           poseIdling(placed, idleSeconds);
         }
       });
-      poseBeasts(beastSeconds);
       puffs.forEach(shapePuff);
       shots.forEach(tumble);
       // Copies made afresh, from the kit's materials: those faded, faded again.
@@ -1748,7 +1750,11 @@ export const createStage: StageFactory = (
         old.geometry.dispose();
         old.haze?.dispose();
         old.smoke?.dispose();
-        old.beasts.forEach((_, beast) => beastsAt.delete(beast));
+        old.beasts.forEach((_, beast) => {
+          if (beastsAt.get(beast) === key) {
+            beastsAt.delete(beast);
+          }
+        });
         overlays.delete(key);
       }
 
@@ -1840,8 +1846,8 @@ export const createStage: StageFactory = (
         });
       });
 
-      // The beasts on its specials, each by where it stands, so one idling idles on however often the chunk's laid again
-      //  while it stands there: drawn with its rigged copy in its model's place at once, or, gone, no longer idling.
+      // The beasts on its specials, each by where it stands, so one idling idles on however often the chunk's laid
+      //  again while it stands there: drawn with its rigged copy in its model's place at once, or, gone, no longer idling.
       const beasts = new Map<string, Beast>();
 
       plants.forEach(({ id, model, matrices }) => {
@@ -2564,10 +2570,16 @@ export const createStage: StageFactory = (
             return;
           }
 
-          // A special's beasts' (`idleSpecials`), drawn as its model's parts are: the view's told, as those near the
-          //  camera may idle now.
+          // A special's beasts' (`idleSpecials`), drawn as its model's parts are, bounded as far as its clips take it
+          //  (`boundClips`, as a unit's is by the kit), so none's measured afresh as it's first drawn. The view lays
+          //  the land again once the set's tried, so those near the camera may idle then.
           if (plantModels.get(key)?.thinned === false) {
             const materials: MeshStandardMaterial[] = [];
+
+            // A unit's too, it's bounded as the kit takes it.
+            if (types.length === 0) {
+              boundClips(rig);
+            }
 
             rig.scene.traverse((object) => {
               const mesh = object as Mesh;
@@ -2577,7 +2589,6 @@ export const createStage: StageFactory = (
               }
             });
             specialRigs.set(key, { rig, materials });
-            loaded(key, types);
           }
 
           if (types.length === 0) {

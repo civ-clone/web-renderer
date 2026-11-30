@@ -1385,8 +1385,11 @@ expect(
       ),
       beasts([['near', [10.7, 10.2]]], IDLE_DISTANCE + 0.5),
       beasts([['on', [17.5, 10.5]]], 5, ['on']),
+      beasts([['out', [10.5, 19.5]]], 5, ['out']),
+      beasts([['near', [10.7, 10.2]]], IDLE_DISTANCE + 0.5, ['near']),
+      beasts([['near', [10.7, 10.2]]], IDLE_DISTANCE_OUT + 0.5, ['near']),
     ],
-    [['near', 'reach'], ['round'], [], ['on']]
+    [['near', 'reach'], ['round'], [], ['on'], ['out'], ['near'], []]
   );
 
   expect(

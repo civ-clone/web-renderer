@@ -103,7 +103,12 @@ import { BattleLight, battleLight, lightAt, litAgain } from './battleLights';
 import Minimap3D from './minimap/Minimap3D';
 import { LaidYields, innerOf, laidYields, yieldMesh } from './yields';
 import { BannerSite, bannerPlaces } from './banners';
-import idleSquares, { IDLE_FRAME, idlePoints } from './idling';
+import idleSquares, {
+  IDLE_DISTANCE,
+  IDLE_DISTANCE_OUT,
+  IDLE_FRAME,
+  idlePoints,
+} from './idling';
 import { squareCity, squareYields } from '@civ-clone/ui-client/lib/yieldMap';
 
 // How long, in ms, each frame may go on building the land's chunks while any wait. A chunk is built whole, once a frame
@@ -4222,17 +4227,23 @@ export class MapView3D implements MapRenderer {
       return false;
     }
 
+    // Drawn back too far for any to idle, the beasts aren't gathered (`idlePoints` would take none).
+    const near =
+      this.#orbit.distance <=
+      (this.#beastIdlers.size > 0 ? IDLE_DISTANCE_OUT : IDLE_DISTANCE);
+
     if (again || !this.#mayIdle()) {
-      this.#beastIdlers = this.#mayIdle()
-        ? idlePoints(
-            this.#stage.idleBeasts(),
-            this.#orbit,
-            (u, v) => this.#land.layout.tileAt(u, v),
-            this.#period(),
-            this.#beastIdlers,
-            (x, y, margin) => this.#visible(x, y, margin)
-          )
-        : new Set();
+      this.#beastIdlers =
+        this.#mayIdle() && near
+          ? idlePoints(
+              this.#stage.idleBeasts(),
+              this.#orbit,
+              (u, v) => this.#land.layout.tileAt(u, v),
+              this.#period(),
+              this.#beastIdlers,
+              (x, y, margin) => this.#visible(x, y, margin)
+            )
+          : new Set();
     }
 
     const idling =

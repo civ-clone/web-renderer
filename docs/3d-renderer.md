@@ -939,7 +939,7 @@ How plants are placed:
     - **Drawn** instanced, a draw for each model's parts in each chunk at each copy of the world, never thinned far
       off as trees are. A model that can't be had leaves the built-in set's beast.
     - **Idling:** a beast whose model has a rigged copy with an idle clip (`rigged` in the manifest) idles near the
-      camera, as units do (§7, fifth part of the clips): drawn with its rigged copy in its model's place, from the
+      camera, as units do (§10, its fifth part): drawn with its rigged copy in its model's place, from the
       start of its clip, where it stands as its model does, so it doesn't jump as it swaps.
     - **Not yet:** a fish leaping.
 - **Huts:** a hut is a small village.
@@ -2529,10 +2529,10 @@ stand. The map used to draw a frame only when something changed; while units idl
     box as its model, in the same units and on the same origin, so it's drawn with its model's own matrix. Four start
     a frame at most. One no longer near stands again, its matrix put back.
   - **Kept** by where it stands (`beastsLaid`: the model's id and its place on the land), so one idling idles on, as
-    far into its clip as it was, however often its chunk's laid again (a road built beside it, say); one gone with it
-    stops. A rigged copy's loaded for each model that draws a special, once the model's drawing.
-  - **Bounds:** its rigged copy's skinned meshes keep their bind pose's, its model's, as idling moves only a head or a
-    tail a little.
+    far into its clip as it was, however often its chunk's laid again (a road built on the square beside it, say); one
+    moved (a road on its own square takes room from it) or gone stops. A rigged copy's loaded for each model that draws a special, once the model's drawing.
+  - **Bounds:** its rigged copy's are worked out as it's loaded, as far as its clips take it (`boundClips`), as a
+    unit's are, so none's measured afresh as it's first drawn.
 - **Frames:** while any idles, frames are drawn for them about 30 a second (`IDLE_FRAME`, timed by when the
   browser's frames begin), the screen's others passed over. Such a frame only poses them and draws the scene: the camera, the land, the banners, the minimap and the rest
   are as they were. One asked for meanwhile, by anything that's changed, is drawn whole at once. Once none idle, the
