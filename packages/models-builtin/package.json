@@ -2,13 +2,14 @@
   "name": "@civ-clone/ui-models-builtin",
   "version": "0.1.0",
   "private": true,
-  "description": "The 3D map's built-in model set (docs/3d-renderer.md \u00a710, D3): what's made by code, so every name always has something. The terrain table, each terrain's relief and colour; the unit table, what each unit type is drawn as; the specials table, what each terrain feature looks like; the vegetation table, what grows on each terrain; and the Wonders table, what ground each Wonder stands on.",
+  "description": "The 3D map's built-in model set (docs/3d-renderer.md \u00a710, D3): what's made by code, so every name always has something. The terrain table, each terrain's relief and colour; the unit table, what each unit type is drawn as; the specials table, what each terrain feature looks like; the vegetation table, what grows on each terrain; the Wonders table, what ground each Wonder stands on; and the Wonders' looks, each a few shapes made by code.",
   "license": "MIT",
   "exports": {
     "./terrain": "./terrain.ts",
     "./units": "./units.ts",
     "./specials": "./specials.ts",
     "./vegetation": "./vegetation.ts",
-    "./wonders": "./wonders.ts"
+    "./wonders": "./wonders.ts",
+    "./wonderLooks": "./wonderLooks.ts"
   }
 }

@@ -72,6 +72,12 @@ import { EraLook, ROOFS, STOREY, UNDATED, buildingOf, lookOf } from './eras';
 import { ditherRank } from './thinning';
 import { standAt } from './stands';
 import { wonderSiteOn } from './wonders';
+import {
+  WONDER_LOOK_FOOTING,
+  WONDER_PLINTH,
+  WonderShape,
+  wonderLookOf,
+} from '@civ-clone/ui-models-builtin/wonderLooks';
 import { RiverPath } from '../terrain/relief';
 import { FLOOR, bedOf } from '../terrain/rivers';
 import { RIVER_LIFT, cutAlong } from '../terrain/ribbons';
@@ -2699,60 +2705,109 @@ const BUILT: {
   Factory: (layer, site, look, { tier }) => factory(layer, site, look, tier),
 };
 
-// A Wonder's plain placeholder (plan 5.1), until the model set has its own (5.2): its stone; how many steps its
-//  platform has, each how tall and drawn in how far all round; and its obelisk's width at its foot, of the platform's
-//  depth, how tall it stands, and its cap's height.
-export const WONDER_STONE = '#ddd0b0',
-  WONDER_STEPS = 3,
-  WONDER_STEP = { tall: 0.008, in: 0.018 },
-  OBELISK = { foot: 0.32, tall: 0.24, cap: 0.035 };
+// A Wonder's plinth's stone, as the built-in set's looks lay it (`wonderLooks.ts`).
+export const WONDER_STONE = WONDER_PLINTH.colour;
+
+// Each shape a Wonder's parts are made of (`WonderShape`), as the overlay's.
+const WONDER_SHAPES: { readonly [shape in WonderShape]: BufferGeometry } = {
+  box,
+  cylinder,
+  cone,
+  sphere,
+  pyramid,
+  obelisk,
+  dome,
+  gable: prism,
+  wedge,
+};
 
 /**
- * One of your cities' Wonders, as a plain placeholder on its site (`wonders.ts`'s `wonderSiteOn`): a platform of pale
- *  stone, a step at a time, each drawn in all round, standing on the land from the lowest of it, and on it an
- *  obelisk, drawn in as it rises, under a pointed cap, taller than any house, so it's seen from afar.
+ * One of your cities' Wonders, `name`, on its site (`wonders.ts`'s `wonderSiteOn`), as the built-in set's look for it
+ *  (`wonderLooks.ts`): on a plinth of pale stone across its site, standing on the land from the lowest of it to over
+ *  the highest, each part on it scaled with the site from the largest footing, turned with it to face the square's
+ *  middle.
  */
-const wonderPlaceholder = (layer: Layer, site: Site): void => {
+const wonderPlaceholder = (layer: Layer, site: Site, name: string): void => {
   const {
       at: [wu, wv],
       facing,
       width,
       depth,
     } = site,
-    { low, base } = siteGround(layer, site);
-
-  for (let index = 0; index < WONDER_STEPS; index++) {
-    const inset = index * WONDER_STEP.in * 2,
-      top = base + WONDER_STEP.tall * (index + 1);
-
-    layer.solid(
-      box,
-      [wu, (low + top) / 2, wv],
-      [width - inset, top - low, depth - inset],
-      WONDER_STONE,
-      [0, facing, 0]
-    );
-  }
-
-  // Square across its foot, turned with its platform: the four-sided shape's corners are on its axes.
-  const floor = base + WONDER_STEP.tall * WONDER_STEPS,
-    foot = depth * OBELISK.foot,
-    top = floor + OBELISK.tall;
+    { low, base } = siteGround(layer, site),
+    floor = base + WONDER_PLINTH.tall,
+    scale = width / WONDER_LOOK_FOOTING[0],
+    cos = Math.cos(facing),
+    sin = Math.sin(facing);
 
   layer.solid(
-    obelisk,
-    [wu, (floor + top) / 2, wv],
-    [foot * Math.SQRT2, OBELISK.tall, foot * Math.SQRT2],
-    WONDER_STONE,
-    [0, facing + Math.PI / 4, 0]
+    box,
+    [wu, (low + floor) / 2, wv],
+    [width, floor - low, depth],
+    WONDER_PLINTH.colour,
+    [0, facing, 0]
   );
-  layer.solid(
-    pyramid,
-    [wu, top + OBELISK.cap / 2, wv],
-    [foot * 0.6 * Math.SQRT2, OBELISK.cap, foot * 0.6 * Math.SQRT2],
-    WONDER_STONE,
-    [0, facing + Math.PI / 4, 0]
+
+  wonderLookOf(name).forEach(
+    ({ shape, at: [x, y, z], size, colour, turn = 0, tip = 0 }) => {
+      const [w, h, d] = size.map((each) => each * scale) as [
+          number,
+          number,
+          number
+        ],
+        u = wu + (x * cos + z * sin) * scale,
+        v = wv + (z * cos - x * sin) * scale,
+        foot = floor + y * scale,
+        way = facing + turn;
+
+      switch (shape) {
+        // Square at its foot, its corners on its axes: turned an eighth, so its sides are along the site's.
+        case 'pyramid':
+        case 'obelisk':
+          layer.solid(
+            WONDER_SHAPES[shape],
+            [u, foot + h / 2, v],
+            [w * Math.SQRT2, h, d * Math.SQRT2],
+            colour,
+            [tip, way + Math.PI / 4, 0],
+            'YXZ'
+          );
+          break;
+        // From its middle up: twice as tall as the half drawn.
+        case 'dome':
+          layer.solid(
+            dome,
+            [u, foot, v],
+            [w, h * 2, d],
+            colour,
+            [tip, way, 0],
+            'YXZ'
+          );
+          break;
+        // Lying along its depth, as a building's roof (`roofs`).
+        case 'gable':
+          layer.solid(
+            prism,
+            [u, foot + h / 3, v],
+            [w / (Math.sqrt(3) / 2), d, h / 0.75],
+            colour,
+            [-Math.PI / 2, way, 0],
+            'YXZ'
+          );
+          break;
+        default:
+          layer.solid(
+            WONDER_SHAPES[shape],
+            [u, foot + h / 2, v],
+            [w, h, d],
+            colour,
+            [tip, way, 0],
+            'YXZ'
+          );
+      }
+    }
   );
+
   // Round its corners, so what's round it keeps clear of every one.
   layer.taken.push([wu, wv, Math.hypot(width, depth) / 2]);
 };
@@ -6033,7 +6088,7 @@ export const layOverlay = (
     standing = wonder === null ? [] : [siteFootprint(wonder)];
 
   if (wonder !== null) {
-    wonderPlaceholder(layer, wonder);
+    wonderPlaceholder(layer, wonder, overlay.wonder!.name);
   }
 
   const houses = suburbs(layer, overlay);
