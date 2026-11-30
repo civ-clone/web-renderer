@@ -1780,8 +1780,15 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
   - **The placeholder,** the same for every Wonder: a platform of pale stone, a step at a time, with an obelisk on it.
     - It's the largest of three sizes with room, and none is drawn where none has. It stands as near the unit's stand
       at its square's middle as there's room, and at that distance as near north of it as there's room, facing it.
-      So it's behind the unit where the largest fits there, but beside or in front of it where roads leave the
-      largest no room to the north (#1471).
+      So it's behind the unit where it fits there, but beside or in front of it where roads leave it no room to the
+      north.
+    - **Off the walks** (#1471): it keeps 0.03 (`WALK_ROOM`, a unit's shoulders) either side of the way a unit walks
+      from the square's middle to each neighbour seen and on the land, where no road takes it and no city stands (a
+      city's has its lane, above), wherever it has room to on the square; where it hasn't, it's laid as if they weren't there, and a unit walks through it. On the square and
+      staggered-iso grids, with walks an eighth of a turn apart, that's the middle size, a sixteenth of a turn off
+      north; on hex-odd-r, with no neighbour due north, the largest, due north. (Chosen on 2026-11-30: a smaller
+      Wonder clear of the walks over a larger one a unit walks through; moving the unit's stand in front of it would
+      touch every walk, fortified bank and battle on the square.)
     - It keeps the room a city's buildings do round a unit there (`UNIT_ROOM`), for its ring and a fortified unit's
       bank.
     - It's clear of the square's roads, the roads past its corners, its rivers, its specials and the water, and of the
@@ -1790,7 +1797,6 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     - the Wonders at sea (`harbour`) are chosen but not drawn;
     - the Great Wall's run along the edge;
     - each Wonder's own placeholder, and models;
-    - keeping it off the walk north from its square, where no road takes the way, and behind the unit (#1471);
     - ruins;
     - rivals' Wonders (D9).
 

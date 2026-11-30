@@ -2757,6 +2757,10 @@ const wonderPlaceholder = (layer: Layer, site: Site): void => {
   layer.taken.push([wu, wv, Math.hypot(width, depth) / 2]);
 };
 
+// How far either side of a unit's walk off a Wonder's square to the land beside it, where no road takes it nor a city
+//  waits there, the Wonder keeps where it has room (#1471): a unit's shoulders.
+export const WALK_ROOM = 0.03;
+
 /**
  * The ways units walk from the square into each city beside it (`SquareOverlay#beside`): straight from its middle to
  *  where units stand in each, in front of its buildings, but where its road or railroad goes that way, which they walk
@@ -2768,6 +2772,7 @@ const walksIn = (
 ): {
   lanes: [[number, number], [number, number]][];
   stands: [number, number][];
+  paths: [[number, number], [number, number]][];
 } => {
   const { place } = layer,
     same = (a: readonly [number, number], b: readonly [number, number]) =>
@@ -2778,20 +2783,28 @@ const walksIn = (
       return [cu, cv + IN_FRONT_OF_CITY];
     };
 
+  const off = (offset: readonly [number, number]): boolean =>
+    ![...(overlay.road?.joins ?? []), ...(overlay.railroad?.joins ?? [])].some(
+      (join) => same(join, offset)
+    );
+
   return {
     lanes: overlay.beside
-      .filter(
-        (offset) =>
-          ![
-            ...(overlay.road?.joins ?? []),
-            ...(overlay.railroad?.joins ?? []),
-          ].some((join) => same(join, offset))
-      )
+      .filter(off)
       .map((offset): [[number, number], [number, number]] => [
         [place.centre[0], place.centre[1]],
         standOf(offset),
       ]),
     stands: overlay.beside.map(standOf),
+    paths: (overlay.walks ?? [])
+      .filter(
+        (offset) =>
+          off(offset) && !overlay.beside.some((city) => same(city, offset))
+      )
+      .map((offset): [[number, number], [number, number]] => [
+        [place.centre[0], place.centre[1]],
+        [...place.toward(offset)] as [number, number],
+      ]),
   };
 };
 
@@ -6002,6 +6015,8 @@ export const layOverlay = (
             line: LINE_CLEAR,
             lanes: walks.lanes,
             lane: WALKWAY,
+            paths: walks.paths,
+            path: WALK_ROOM,
             channels: layer.channels,
             taken: [
               ...layer.taken,
