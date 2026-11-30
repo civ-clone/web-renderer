@@ -1347,6 +1347,8 @@ ids.forEach((topologyId) => {
       0.2 + n * 1e-4,
       n,
       rank,
+      // Every other raised at its front, as a leaping fish is.
+      (n % 2) * 0.6,
     ]),
     order = rankedOrder(laid, PLANT_NUMBERS),
     // How many of the first quarter by rank are on each square, as a share of its own.
@@ -1368,13 +1370,27 @@ ids.forEach((topologyId) => {
         ),
         scale = new Vector3().setFromMatrixScale(
           new Matrix4().fromArray(matrices, index * 16)
-        );
+        ),
+        // Its front (its +z) turned its way about the vertical, and raised as far as it's laid.
+        front = new Vector3(0, 0, 1)
+          .transformDirection(new Matrix4().fromArray(matrices, index * 16))
+          .normalize(),
+        // Its side (its +x) level, so it's not rolled about its length.
+        side = new Vector3(1, 0, 0)
+          .transformDirection(new Matrix4().fromArray(matrices, index * 16))
+          .normalize(),
+        facing = laid[n * PLANT_NUMBERS + 4]!,
+        raised = laid[n * PLANT_NUMBERS + 6]!;
 
       return (
         Math.abs(placed.x - laid[n * PLANT_NUMBERS]!) > 1e-5 ||
         Math.abs(placed.y - laid[n * PLANT_NUMBERS + 1]!) > 1e-5 ||
         Math.abs(placed.z - laid[n * PLANT_NUMBERS + 2]!) > 1e-5 ||
-        Math.abs(scale.y * 2 - laid[n * PLANT_NUMBERS + 3]!) > 1e-5
+        Math.abs(scale.y * 2 - laid[n * PLANT_NUMBERS + 3]!) > 1e-5 ||
+        Math.abs(front.y - Math.sin(raised)) > 1e-5 ||
+        Math.abs(side.y) > 1e-5 ||
+        Math.abs(front.x - Math.sin(facing) * Math.cos(raised)) > 1e-5 ||
+        Math.abs(front.z - Math.cos(facing) * Math.cos(raised)) > 1e-5
       );
     }).length,
     focal = 640 / (2 * Math.tan(FIELD_OF_VIEW / 2)),
@@ -1388,7 +1404,7 @@ ids.forEach((topologyId) => {
     kept = depths.map((depth) => plantsKept(depth, focal));
 
   expect(
-    'far woods thinned: all drawn at play’s depths, fewer zoomed right out, never under the least; a plant’s rank laid with it, the same laid again; the first quarter by rank about a quarter of each square’s, west and east on a world 80 across; each matrix its own tree, as tall as it’s laid',
+    'far woods thinned: all drawn at play’s depths, fewer zoomed right out, never under the least; a plant’s rank laid with it, the same laid again; the first quarter by rank about a quarter of each square’s, west and east on a world 80 across; each matrix its own tree, as tall as it’s laid, turned and raised as it’s laid',
     [
       kept.slice(0, 3),
       kept[3]! < 1,

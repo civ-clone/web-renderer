@@ -4,7 +4,7 @@
 //  each (`ditherRank`), a dither over the cells of the lattice it stands on, so drawing its first few draws an even
 //  scatter of them, the same ones every time they're laid.
 
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 
 /**
  * How tall a woods' tree stands, about, in the world (`PLANT_HEIGHT` times its size where the woods are whole); how tall
@@ -26,8 +26,10 @@ const DITHER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 export const ditherRank = (i: number, j: number, own: number): number =>
   (DITHER[(i & 3) * 4 + (j & 3)]! + own) / 16;
 
-// Which of a plant's numbers, as the overlay lays them, is its rank (`ditherRank`): the sixth.
-const RANK = 5;
+// Which of a plant's numbers, as the overlay lays them, is its rank (`ditherRank`): the sixth; and how far its front's
+//  raised, the seventh, where it's laid with one.
+const RANK = 5,
+  RAISED = 6;
 
 /**
  * The order to draw a chunk's plants of a model in, `laid` as the overlay lays them (`numbers` to each): by their rank,
@@ -43,14 +45,15 @@ export const rankedOrder = (
 
 const matrix = new Matrix4(),
   turn = new Quaternion(),
-  up = new Vector3(0, 1, 0),
+  angles = new Euler(0, 0, 0, 'YXZ'),
   at = new Vector3(),
   size = new Vector3();
 
 /**
- * Each of a chunk's plants of a model, `laid` as the overlay lays them (where it stands, how tall, its turn and its rank,
- *  `numbers` to each), as the matrix that stands the model there, `height` tall in its own units: in the order to draw
- *  them in (`rankedOrder`), 16 numbers each.
+ * Each of a chunk's plants of a model, `laid` as the overlay lays them (where it stands, how tall, its turn, its rank,
+ *  and how far its front's raised, where `numbers` to each has room for it), as the matrix that stands the model there,
+ *  `height` tall in its own units, turned about the vertical and then its front (its +z) raised about its own across:
+ *  in the order to draw them in (`rankedOrder`), 16 numbers each.
  */
 export const plantMatrices = (
   laid: ArrayLike<number>,
@@ -70,7 +73,13 @@ export const plantMatrices = (
           laid[n * numbers + 1]!,
           laid[n * numbers + 2]!
         ),
-        turn.setFromAxisAngle(up, laid[n * numbers + 4]!),
+        turn.setFromEuler(
+          angles.set(
+            numbers > RAISED ? -laid[n * numbers + RAISED]! : 0,
+            laid[n * numbers + 4]!,
+            0
+          )
+        ),
         size.set(scale, scale, scale)
       )
       .toArray(matrices, index * 16);
