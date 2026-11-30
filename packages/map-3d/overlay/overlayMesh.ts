@@ -56,11 +56,13 @@ import {
   UNIT_ROOM,
   WALLS,
   footprintOf,
+  quayOf,
   share,
   siteFootprint,
   sprawl,
   suburb,
 } from './sprawl';
+import { DOCKS, dockLookOf, pierClearOf, pierOf } from './docks';
 import { IN_FRONT_OF_CITY } from '../markers/drawMarker';
 import { LANDMARKS, Landmark } from './landmarks';
 import disorderPieces, { Roof } from './disorder';
@@ -466,6 +468,28 @@ const MATRIX = new Matrix4(),
   EULER = new Euler(),
   SCALE = new Vector3();
 
+/**
+ * The channels of the `rivers` through a square: each line of each course, with how far either side of it its
+ *  channel's flat bed reaches (its water's width and `FLOOR`).
+ */
+export const channelsOf = (
+  rivers: readonly RiverPath[]
+): [readonly [number, number], readonly [number, number], number][] =>
+  rivers.flatMap(({ points, widths }) =>
+    points
+      .slice(1)
+      .map(
+        (
+          to,
+          at
+        ): [readonly [number, number], readonly [number, number], number] => [
+          points[at]!,
+          to,
+          Math.max(widths[at] ?? 0, widths[at + 1] ?? 0) + FLOOR,
+        ]
+      )
+  );
+
 // A river through a square, for the bridges over it: its course, and a circle round all its bridges reach, past which
 //  it's nothing: (`cu`, `cv`), and the radius.
 type Water = { path: RiverPath; cu: number; cv: number; reach: number };
@@ -509,20 +533,7 @@ class Layer {
           BRIDGE.reach,
       };
     });
-    this.channels = (place.rivers ?? []).flatMap(({ points, widths }) =>
-      points
-        .slice(1)
-        .map(
-          (
-            to,
-            at
-          ): [readonly [number, number], readonly [number, number], number] => [
-            points[at]!,
-            to,
-            Math.max(widths[at] ?? 0, widths[at + 1] ?? 0) + FLOOR,
-          ]
-        )
-    );
+    this.channels = channelsOf(place.rivers ?? []);
   }
 
   // The land's height at a point; at sea, the water's surface.
@@ -1771,6 +1782,11 @@ const city = (layer: Layer, plan: CityPlan): void => {
     cityWalls(layer, streets, units);
   }
 
+  // Its docks, if it has a Harbour, out from its quay into the sea (`docks.ts`).
+  if (plan.docks === true) {
+    docks(layer, plan);
+  }
+
   // Its houses' roofs, as they're laid, for what's laid on them.
   const roofs = (): Roof[] =>
     lots.map((lot) => {
@@ -1810,6 +1826,137 @@ const city = (layer: Layer, plan: CityPlan): void => {
     }).forEach(({ at, size, colour, turn }) =>
       layer.solid(box, at, size, colour, [0, turn, 0])
     );
+  }
+};
+
+// How deep under the water a pier's piles, or its mole, reach: past the sea's floor beside the land (`seaFloor.shore`).
+const PIER_FOOT = -0.06,
+  // How thick its deck is; how far apart its piles are, along it, and how thick; and its bollards' size and colour.
+  PIER_DECK = 0.01,
+  PIER_PILES = { apart: 0.05, thick: 0.008 } as const,
+  BOLLARD = {
+    across: 0.009,
+    tall: 0.01,
+    colour: '#3b3a38',
+    apart: 0.07,
+  } as const,
+  // How far across a deep-water pier's head is, no further either side of its line than what's at sea keeps clear of it
+  //  (`LINE_CLEAR`), and how deep, along it.
+  PIER_HEAD = { across: 0.1, along: 0.03 } as const;
+
+/**
+ * A city's docks, a Harbour's (`docks.ts`): its pier out from its quay's shore, beside the street down to it, built in
+ *  its era: its deck, held up by piles or a stone mole down into the water, with bollards along its edges, and, a
+ *  deep-water one, a head across its end. None where the land doesn't meet the water near enough (`pierOf`).
+ */
+const docks = (layer: Layer, plan: CityPlan): void => {
+  const [quay] = quayOf(layer.place, plan.sea),
+    pier =
+      quay === undefined
+        ? null
+        : pierOf(layer.place, quay, plan.seed, {
+            channels: layer.channels,
+            sea: plan.sea,
+          });
+
+  if (pier === null) {
+    return;
+  }
+
+  const look = dockLookOf(plan.era),
+    { from, to, along, across } = pier,
+    length = Math.hypot(to[0] - from[0], to[1] - from[1]),
+    facing = Math.atan2(-along[1], along[0]),
+    top = DOCKS.deck,
+    under = top - PIER_DECK,
+    at = (t: number, aside = 0): [number, number] => [
+      from[0] + (to[0] - from[0]) * t + across[0] * aside,
+      from[1] + (to[1] - from[1]) * t + across[1] * aside,
+    ],
+    middle = at(0.5);
+
+  layer.solid(
+    box,
+    [middle[0], top - PIER_DECK / 2, middle[1]],
+    [length, PIER_DECK, DOCKS.width],
+    look.deck,
+    [0, facing, 0]
+  );
+
+  // What holds it up: a mole, solid down into the water; or a pile under each side, at each end and evenly between.
+  if (look.under === 'mole') {
+    layer.solid(
+      box,
+      [middle[0], (under + PIER_FOOT) / 2, middle[1]],
+      [length, under - PIER_FOOT, DOCKS.width * 0.92],
+      look.support,
+      [0, facing, 0]
+    );
+  } else {
+    const count = Math.max(1, Math.round(length / PIER_PILES.apart)),
+      inset = DOCKS.width / 2 - PIER_PILES.thick;
+
+    for (let p = 0; p <= count; p++) {
+      [-1, 1].forEach((side) => {
+        const [pu, pv] = at(p / count, side * inset);
+
+        layer.solid(
+          box,
+          [pu, (under + PIER_FOOT) / 2, pv],
+          [PIER_PILES.thick, under - PIER_FOOT, PIER_PILES.thick],
+          look.support,
+          [0, facing, 0]
+        );
+      });
+    }
+  }
+
+  // Bollards along both its edges, evenly, clear of its ends.
+  const bollards = Math.max(1, Math.floor(length / BOLLARD.apart)),
+    edge = DOCKS.width / 2 - BOLLARD.across;
+
+  for (let b = 1; b <= bollards; b++) {
+    [-1, 1].forEach((side) => {
+      const [bu, bv] = at(b / (bollards + 1), side * edge);
+
+      layer.solid(
+        cylinder,
+        [bu, top + BOLLARD.tall / 2, bv],
+        [BOLLARD.across, BOLLARD.tall, BOLLARD.across],
+        BOLLARD.colour
+      );
+    });
+  }
+
+  // A deep-water pier's head, across its end, and a pile under each of its ends.
+  if (look.head) {
+    const [hu, hv] = [
+      to[0] - along[0] * (PIER_HEAD.along / 2),
+      to[1] - along[1] * (PIER_HEAD.along / 2),
+    ];
+
+    layer.solid(
+      box,
+      [hu, top - PIER_DECK / 2, hv],
+      [PIER_HEAD.along, PIER_DECK, PIER_HEAD.across],
+      look.deck,
+      [0, facing, 0]
+    );
+    [-1, 1].forEach((side) => {
+      const reach = PIER_HEAD.across / 2 - PIER_PILES.thick;
+
+      layer.solid(
+        box,
+        [
+          hu + across[0] * side * reach,
+          (under + PIER_FOOT) / 2,
+          hv + across[1] * side * reach,
+        ],
+        [PIER_PILES.thick, under - PIER_FOOT, PIER_PILES.thick],
+        look.support,
+        [0, facing, 0]
+      );
+    });
   }
 };
 
@@ -5402,6 +5549,15 @@ export const layOverlay = (
   if (overlay.pollution) {
     pollution(layer);
   }
+
+  // At sea, where the piers of the cities beside it with docks are (`docks.ts`), kept clear as its lines are.
+  (overlay.harbours ?? []).forEach(({ city: offset, quay, side }) => {
+    const line = pierClearOf(place.toward(quay), place.toward(offset), side);
+
+    if (line !== null) {
+      layer.lines.push(line);
+    }
+  });
 
   overlay.specials.forEach(([terrain, feature], index) => {
     const [u, v, room] = layer.claimMost(

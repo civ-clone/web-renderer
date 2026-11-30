@@ -693,8 +693,12 @@ columns under a gable, or an ancient one's terraces; a marketplace's stalls unde
 shed with chimneys over the city, behind its middle. Each has its own place, kept whichever others a city has, so none
 moves as another's built or sold.
 
+**Fifth part, docks: done** (spec §7.3, "A Harbour"). Your cities with a Harbour have a pier out into the sea from their
+quay, beside the street's end, built in their era: timber on piles, a stone mole, or concrete with a head across its
+end. What stands at sea keeps clear of it, and it stops short of a ship's place.
+
 Still to do: modernising a few lots a turn (it needs the turn an age began), landmarks for your other buildings (a
-Library and the rest, which have no outline of their own at this size yet), docks, and civilizations' styles.
+Library and the rest, which have no outline of their own at this size yet), and civilizations' styles.
 
 ### 4.3 Banners and states
 

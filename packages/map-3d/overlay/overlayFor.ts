@@ -7,6 +7,7 @@
 //  that joins nothing is drawn on its own. The ways are the world's topology's, so a road follows square, hex or
 //  diamond neighbours alike. What's there is the engine's to say: this only draws it.
 
+import type { PierSide } from './docks';
 import landmarksOf from './landmarks';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { growthOf } from '@civ-clone/ui-models-builtin/vegetation';
@@ -25,6 +26,10 @@ export type OverlayNeighbour = {
   offset: readonly [number, number];
   tile: Pick<Tile, 'city' | 'improvements'> &
     Partial<Pick<Tile, 'terrain' | 'x' | 'y'>>;
+  // Beside a sea square, a city's pier (`docks.ts`'s `pierOf`), where it has one: the square its quay's street runs
+  //  down to (`quayOf`), by its offset from the sea square, [0, 0] for that one, and the side of the street it's on.
+  //  None where it has none, or the quay's neither that square nor one of its neighbours.
+  pier?: { quay: readonly [number, number]; side: PierSide } | null;
 };
 
 /**
@@ -77,6 +82,14 @@ export type SquareOverlay = {
   // Where it has them, every city beside it, whatever its size, by offset: each builds on its own side, and the ways in
   //  to each are kept clear.
   beside: (readonly [number, number])[];
+  // At sea, each city beside it with a pier (`docks.ts`) that may reach it, by offset, the square its quay's street
+  //  runs down to, by offset, this one or a neighbour, and the side of the street it's on: what stands at sea keeps
+  //  clear of its pier. None where there are none.
+  harbours?: {
+    city: readonly [number, number];
+    quay: readonly [number, number];
+    side: PierSide;
+  }[];
   // A city's lot with its town hidden (`t`, `Land#showTowns`), laid as the land it stands on: a unit there still stands
   //  in front of where its buildings are, so what grows keeps clear of that spot, as of the middle.
   front?: true;
@@ -94,7 +107,8 @@ const UNBUILT = ['Mine', 'Fortress', 'Airbase'];
 // Features drawn otherwise than as a special: Civ2's rivers, which are drawn as rivers (§5.3).
 const NOT_SPECIALS = ['River'];
 
-const has = (tile: Pick<Tile, 'improvements'>, name: string): boolean =>
+/** Whether `tile`, a square or a city, has an improvement, a building, named `name`. */
+export const has = (tile: Pick<Tile, 'improvements'>, name: string): boolean =>
   (tile.improvements ?? []).some(({ _ }) => _ === name);
 
 // Ground cleared of what grows there: fields, a fortress, an airbase.
@@ -166,7 +180,9 @@ export const overlayFor = (
           : 0,
         city.player?.era ?? null,
         city.walled === true,
-        landmarksOf((city.improvements ?? []).map(({ _ }) => _))
+        landmarksOf((city.improvements ?? []).map(({ _ }) => _)),
+        // A Harbour's docks (`docks.ts`): your own city's, as a rival's buildings aren't sent.
+        has(city, 'Harbour')
       ),
       suburbs: [],
       beside: [],
@@ -264,6 +280,19 @@ export const overlayFor = (
         (a, b) =>
           a.seed - b.seed || a.city[0] - b.city[0] || a.city[1] - b.city[1]
       );
+  }
+
+  // At sea, the cities beside it with docks whose piers may reach it, which what stands here keeps clear of.
+  if (SEA.includes(terrain)) {
+    const harbours = neighbours.flatMap(({ offset, tile: neighbour, pier }) =>
+      neighbour.city && has(neighbour.city, 'Harbour') && pier
+        ? [{ city: offset, quay: pier.quay, side: pier.side }]
+        : []
+    );
+
+    if (harbours.length > 0) {
+      overlay.harbours = harbours;
+    }
   }
 
   if (overlay.suburbs.length > 0) {

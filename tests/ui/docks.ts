@@ -1,0 +1,1049 @@
+// A city's docks (`docks.ts`, docs/3d-renderer.md §7.3): a Harbour's pier out from its quay's shore past the town,
+//  beside the street down to it, to the side away from a ship in port, as far out as leaves the sea square's middle
+//  clear; none where the land doesn't meet the sea near enough; the sea squares it reaches keeping clear of it; its
+//  look in each era; and, on every grid's land as it's laid, where it's laid, clear of the town and of ships.
+
+import {
+  DOCKS,
+  DOCK_LOOKS,
+  TIMBER,
+  dockLookOf,
+  nearestOf,
+  pierClearOf,
+  pierOf,
+  pierReach,
+  pierSides,
+} from '@civ-clone/ui-map-3d/overlay/docks';
+import overlayFor from '@civ-clone/ui-map-3d/overlay/overlayFor';
+import {
+  OverlayPlace,
+  layOverlay,
+  soup,
+} from '@civ-clone/ui-map-3d/overlay/overlayMesh';
+import {
+  GAP,
+  UNIT_ROOM,
+  WALLS,
+  quayOf,
+} from '@civ-clone/ui-map-3d/overlay/sprawl';
+import {
+  IN_FRONT_OF_CITY,
+  UNIT_SCALE,
+} from '@civ-clone/ui-map-3d/markers/drawMarker';
+import Land from '@civ-clone/ui-map-3d/Land';
+import World from '@civ-clone/ui-map/components/World';
+import { Era } from '@civ-clone/ui-protocol/types';
+import { TopologyId } from '@civ-clone/ui-protocol/topology';
+
+const failures: string[] = [];
+let checks = 0;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+  checks++;
+
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    failures.push(
+      `${description}\n    expected: ${JSON.stringify(
+        expected
+      )}\n    actual:   ${JSON.stringify(actual)}`
+    );
+  }
+};
+
+type Point = readonly [number, number];
+
+const near = (value: number) => Math.round(value * 1000) / 1000,
+  // How far `p` is from the segment `a`–`b`.
+  distanceTo = (p: Point, a: Point, b: Point): number => {
+    const du = b[0] - a[0],
+      dv = b[1] - a[1],
+      t = Math.max(
+        0,
+        Math.min(
+          1,
+          ((p[0] - a[0]) * du + (p[1] - a[1]) * dv) / (du * du + dv * dv)
+        )
+      );
+
+    return Math.hypot(p[0] - a[0] - du * t, p[1] - a[1] - dv * t);
+  },
+  // A square at (5, 5) on the square grid, its neighbours' middles `apart` off, the land under the sea from `shore`
+  //  out from its middle every way across and down, or along the way to its corner, `diagonal`.
+  placeAt = (shore: number, apart = 1, diagonal = false) => ({
+    centre: [5.5, 5.5] as const,
+    toward: ([dx, dy]: readonly [number, number]) =>
+      [5.5 + dx * apart, 5.5 + dy * apart] as const,
+    owns: (u: number, v: number) => Math.floor(u) === 5 && Math.floor(v) === 5,
+    heightAt: (u: number, v: number) =>
+      (
+        diagonal
+          ? (u + v - 11) / Math.SQRT2 > shore
+          : Math.abs(v - 5.5) > shore || Math.abs(u - 5.5) > shore
+      )
+        ? -0.05
+        : 0.05,
+  }),
+  // Its neighbours' middles 1.1 off, and, northwards (-`v`), a river across the street's line on its square, its water
+  //  from 0.47 out to the square's edge, 0.5; then dry land; then the sea, from a little past 0.6.
+  riverAt = () => ({
+    ...placeAt(0.6, 1.1),
+    heightAt: (_u: number, v: number) =>
+      (5.5 - v > 0.47 && 5.5 - v < 0.5) || 5.5 - v > 0.6025 ? -0.05 : 0.05,
+  }),
+  // That river's course, and its channel.
+  river = [[5, 5.015] as Point, [6, 5.015] as Point] as const,
+  channels: [Point, Point, number][] = [[...river, 0.02]],
+  // Two seeds whose piers run either side of the street down to the sea, south.
+  [left, right] = [1, 2].map((seed) => pierOf(placeAt(0.5), [0, 1], seed)) as [
+    NonNullable<ReturnType<typeof pierOf>>,
+    NonNullable<ReturnType<typeof pierOf>>
+  ];
+
+// The pier: from a little back from where the land meets the sea, 0.6 down, out its length southwards, beside the
+//  street; down to the south, either side as its seed has it; out to the east or the west, to the side away from where
+//  a ship in port stands in front of the city's buildings (+v), whatever its seed.
+{
+  const shore = 0.6,
+    pier = pierOf(placeAt(shore, 1.2), [0, 1], 1)!,
+    aside = Math.abs(pier.from[0] - 5.5),
+    sides = (quay: Point) => [
+      ...new Set(
+        Array.from({ length: 16 }, (_, seed) =>
+          Math.sign(pierOf(placeAt(0.5), quay, seed)!.from[1] - 5.5)
+        )
+      ),
+    ];
+
+  expect(
+    'a pier: out along the way to its quay, beside the street, from a little back from the shore, its length out; south either side by seed, east or west away from a ship in port',
+    [
+      pier.along,
+      near(aside),
+      // The first point it looks at past the shore, within a step of it, back `inland`.
+      pier.from[1] - 5.5 > shore - DOCKS.inland &&
+        pier.from[1] - 5.5 <= shore - DOCKS.inland + DOCKS.step,
+      near(pier.to[1] - pier.from[1]),
+      near(pier.to[0] - pier.from[0]),
+      Math.sign(left.from[0] - 5.5) !== Math.sign(right.from[0] - 5.5),
+      sides([1, 0]),
+      sides([-1, 0]),
+    ],
+    [
+      [0, 1],
+      DOCKS.aside,
+      true,
+      near(DOCKS.inland + DOCKS.length),
+      0,
+      true,
+      [-1],
+      [-1],
+    ]
+  );
+}
+
+// Down to the south, the side with fewer of the city's other sea squares beside it, so fewer ships sailing out to them
+//  pass over it, then as its seed has it; and where there's no room on the side it'd have, the other.
+{
+  const sides = (others: Point[]) => [
+      ...new Set(
+        Array.from({ length: 16 }, (_, seed) =>
+          pierSides([5.5, 5.5], [5.5, 6.5], seed, others).join()
+        )
+      ),
+    ],
+    // The side seed 1 has a pier first, -u for +1 (`across`, facing south, is -u), and the sea only on the other side
+    //  of the street, so there's no room on its own.
+    first = pierSides([5.5, 5.5], [5.5, 6.5], 1)[0],
+    steep = {
+      ...placeAt(0.6),
+      heightAt: (u: number, v: number) =>
+        v - 5.5 > 0.5 && Math.sign(u - 5.5) === first ? -0.05 : 0.05,
+    },
+    fallen = pierOf(steep, [0, 1], 1),
+    // Neither side meets the sea.
+    walled = {
+      ...placeAt(0.6),
+      heightAt: () => 0.05,
+    };
+
+  expect(
+    'a pier down to the south on the side with fewer sea squares beside it, then by seed; on the other where there’s no room on its own',
+    [
+      sides([[6.5, 6.5]]),
+      sides([[4.5, 6.5]]),
+      sides([
+        [4.5, 6.5],
+        [6.5, 6.5],
+      ]),
+      fallen && [fallen.side, Math.sign(fallen.from[0] - 5.5)],
+      pierOf(walled, [0, 1], 1),
+    ],
+    [
+      // Facing out, south, its right is west (-u).
+      ['1,-1'],
+      ['-1,1'],
+      ['-1,1', '1,-1'],
+      [-first, first === 1 ? 1 : -1],
+      null,
+    ]
+  );
+}
+
+// Past the town: it starts no nearer than its deck clears the walls' outer face, and the room its buildings keep round
+//  a unit in front of them (`nearestOf`), as on a quay down to the south, where that's in its way; it looks for the
+//  shore past there, and starts back on the land from it, or, where the land by the shore's under the water, as far
+//  back as it's dry, but no nearer; and a river through the city's square isn't its shore, so it starts where the sea
+//  is, past it.
+{
+  // How far out it starts, and how far its deck's nearest corner is from the middle and from the spot in front.
+  const fromOf = (pier: ReturnType<typeof pierOf>) =>
+      pier && near(Math.abs(pier.from[1] - 5.5)),
+    corners = (pier: ReturnType<typeof pierOf>) => {
+      if (pier === null) {
+        return null;
+      }
+
+      // Its deck's landward corners, and its piles' a little further back.
+      const ends = [-1, 1].map(
+        (edge): Point => [
+          pier.from[0] -
+            pier.along[0] * 0.004 +
+            pier.across[0] * edge * (DOCKS.width / 2),
+          pier.from[1] -
+            pier.along[1] * 0.004 +
+            pier.across[1] * edge * (DOCKS.width / 2),
+        ]
+      );
+
+      return [
+        Math.min(...ends.map(([u, v]) => Math.hypot(u - 5.5, v - 5.5))) >=
+          WALLS.radius + WALLS.thickness,
+        Math.min(
+          ...ends.map(([u, v]) =>
+            Math.hypot(u - 5.5, v - 5.5 - IN_FRONT_OF_CITY)
+          )
+        ) >=
+          UNIT_ROOM + GAP,
+      ];
+    },
+    inner = DOCKS.aside - DOCKS.width / 2,
+    // Water inside the town, south and north.
+    south = pierOf(placeAt(0.1), [0, 1], 1),
+    north = pierOf(placeAt(0.1), [0, -1], 1),
+    // Past the river, and without its channel.
+    past = pierOf(riverAt(), [0, -1], 1, { channels }),
+    atRiver = pierOf(riverAt(), [0, -1], 1),
+    // The river's water running on into the sea.
+    riverSea = pierOf(
+      {
+        ...riverAt(),
+        heightAt: (_u: number, v: number) => (5.5 - v > 0.47 ? -0.05 : 0.05),
+      },
+      [0, -1],
+      1,
+      { channels }
+    );
+
+  expect(
+    'a pier starts clear of the walls and the room in front of the buildings; looks for the shore past there; starts back on dry land, no nearer; and past a river through its square, at the sea',
+    [
+      fromOf(south),
+      corners(south),
+      fromOf(north),
+      corners(north),
+      // A river's water from 0.47 out to the sea, north: back across it to where it's dry.
+      (fromOf(riverSea) ?? 0) >= 0.465 && (fromOf(riverSea) ?? 1) < 0.47,
+      // Past the river, a little back from the sea, from a little past 0.6.
+      past !== null &&
+        5.5 - past.from[1] > 0.6025 - DOCKS.inland &&
+        5.5 - past.from[1] <= 0.6025 - DOCKS.inland + DOCKS.step,
+      // It'd start at the river, on the city's square.
+      atRiver !== null && near(Math.abs(atRiver.from[1] - 5.5)) < 0.5,
+    ],
+    [
+      // Past the room in front, a step more.
+      near(
+        IN_FRONT_OF_CITY +
+          Math.sqrt((UNIT_ROOM + GAP) ** 2 - inner ** 2) +
+          DOCKS.step
+      ),
+      [true, true],
+      // Past the walls, a step more.
+      near(
+        Math.sqrt((WALLS.radius + WALLS.thickness) ** 2 - inner ** 2) +
+          DOCKS.step
+      ),
+      [true, true],
+      true,
+      true,
+      true,
+    ]
+  );
+}
+
+// Shorter where the sea square's middle is nearer, so a ship there is clear; its full length out to a corner; none
+//  where that leaves too little, where the land doesn't meet the sea before then, or for a quay on its own square.
+{
+  // Neighbours 0.95 off: a pier may reach 0.95 - 0.32 down.
+  const capped = pierOf(placeAt(0.4, 0.95), [0, 1], 1)!,
+    limit = 0.95 - DOCKS.stand,
+    corner = pierOf(placeAt(0.8, 1, true), [1, 1], 1);
+
+  expect(
+    'a pier capped short of a ship at the sea square’s middle, out its length to a corner; none with too little room, no shore near enough, or no way out',
+    [
+      near(capped.to[1] - 5.5),
+      corner &&
+        near(
+          Math.hypot(
+            corner.to[0] - corner.from[0],
+            corner.to[1] - corner.from[1]
+          )
+        ),
+      pierOf(placeAt(limit - DOCKS.shortest + 0.01, 0.95), [0, 1], 1),
+      pierOf(placeAt(5), [0, 1], 1),
+      pierOf(placeAt(0.6), [0, 0], 1),
+      // How far it reads the land, at the most, out toward a corner.
+      near(pierReach(Math.SQRT2)),
+    ],
+    [
+      near(limit),
+      near(DOCKS.length + DOCKS.inland),
+      null,
+      null,
+      null,
+      near(Math.hypot(Math.SQRT2 - DOCKS.stand, DOCKS.aside)),
+    ]
+  );
+}
+
+// The sea square keeps clear of the line a pier runs along, whichever of them it reaches: the city's pier lies along
+//  it, out as far as it reaches, to its quay's square or one beside it.
+{
+  const off = ([from, to]: [Point, Point], point: Point) => {
+      const du = to[0] - from[0],
+        dv = to[1] - from[1],
+        length = Math.hypot(du, dv),
+        along =
+          ((point[0] - from[0]) * du + (point[1] - from[1]) * dv) / length;
+
+      return [
+        near(
+          Math.abs((point[0] - from[0]) * dv - (point[1] - from[1]) * du) /
+            length
+        ),
+        along >= -1e-9 && along <= length + 1e-9,
+      ];
+    },
+    straight = pierClearOf([5.5, 6.5], [5.5, 5.5], left.side)!,
+    corner = pierOf(placeAt(0.8, 1, true), [1, 1], 1),
+    toCorner = pierClearOf([6.5, 6.5], [5.5, 5.5], corner?.side ?? 1)!;
+
+  expect(
+    'the sea square keeps clear along the pier’s line, as far as it reaches, out to its quay or a corner',
+    [
+      off(straight, left.from),
+      off(straight, left.to),
+      corner && off(toCorner, corner.from),
+      corner && off(toCorner, corner.to),
+    ],
+    [
+      [0, true],
+      [0, true],
+      [0, true],
+      [0, true],
+    ]
+  );
+}
+
+// Its look: timber on piles up to the renaissance's stone mole, then concrete on piles with a head; timber with no era.
+{
+  const eras = Object.keys(DOCK_LOOKS) as Era[];
+
+  expect(
+    'a pier’s look in each era: timber on piles, a stone mole, then concrete on piles with a head across its end',
+    [
+      eras.map((era) => [dockLookOf(era).under, dockLookOf(era).head]),
+      dockLookOf(null) === TIMBER,
+    ],
+    [
+      [
+        ['piles', false],
+        ['piles', false],
+        ['piles', false],
+        ['mole', false],
+        ['piles', true],
+        ['piles', true],
+      ],
+      true,
+    ]
+  );
+}
+
+// The city's plan has docks with a Harbour and the sea beside it, and none with either missing; a sea square beside it
+//  knows of its pier, where its quay is and which side it's on, unless it has none that reaches it; its whale keeps
+//  clear of the pier's line, moved for it where it'd stand on it; and the city's square's shapes have a deck over the
+//  water, at its height, with them, and nothing over the water without; past a river through it, at the sea.
+{
+  const city = (buildings: string[]) =>
+      ({
+        terrain: { _: 'Grassland', features: [] },
+        improvements: [],
+        goodyHut: null,
+        x: 5,
+        y: 5,
+        city: {
+          id: 'City-Port',
+          name: 'Port',
+          growth: { size: 6 },
+          player: {},
+          improvements: buildings.map((_) => ({ _ })),
+        },
+      } as unknown as Parameters<typeof overlayFor>[0]),
+    sea = {
+      offset: [0, 1] as const,
+      tile: { terrain: { _: 'Ocean' }, improvements: [], city: null },
+    } as unknown as Parameters<typeof overlayFor>[1][number],
+    port = city(['Harbour']),
+    withDocks = overlayFor(port, [sea])!,
+    without = overlayFor(city([]), [sea])!,
+    inland = overlayFor(port, [])!,
+    // A sea square south of it, with a whale to keep clear of its pier, where it's said.
+    atSea = (
+      buildings: string[],
+      pier?: { quay: readonly [number, number]; side: 1 | -1 } | null
+    ) =>
+      overlayFor(
+        {
+          terrain: { _: 'Ocean', features: [{ _: 'Whales' }] },
+          improvements: [],
+          goodyHut: null,
+          isWater: true,
+          x: 5,
+          y: 6,
+        } as unknown as Parameters<typeof overlayFor>[0],
+        [
+          {
+            offset: [0, -1],
+            tile: city(buildings) as unknown as { city: object } as never,
+            ...(pier === undefined ? {} : { pier }),
+          },
+        ] as unknown as Parameters<typeof overlayFor>[1]
+      ),
+    place: OverlayPlace = {
+      ...placeAt(0.3),
+      radius: 0.5,
+      inner: 0.5,
+      seed: 5 * 7919 + 5,
+      latitude: 0.5,
+      outline: [
+        [5, 5],
+        [6, 5],
+        [6, 6],
+        [5, 6],
+      ],
+      around: [
+        [0, -1],
+        [1, -1],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+        [-1, 1],
+        [-1, 0],
+        [-1, -1],
+      ],
+      period: { u: 32, v: null },
+    },
+    // The heights of the shapes' points that lie over the water and above it, past where the town ends.
+    overWater = (overlay: ReturnType<typeof overlayFor>) => {
+      const laid = soup();
+
+      layOverlay(overlay!, place, laid);
+
+      const { positions } = laid,
+        heights: number[] = [];
+
+      for (let at = 0; at < positions.length; at += 3) {
+        if (positions[at + 2]! > 5.5 + 0.45 && positions[at + 1]! > 0) {
+          heights.push(positions[at + 1]!);
+        }
+      }
+
+      return heights;
+    },
+    decked = overWater(withDocks),
+    plain = overWater(without),
+    // On a square with a river across the street's line north (`riverAt`), as `Land` gives it its rivers, the sea to
+    //  the north: how near the middle, up the street, the points laid with docks and not without come.
+    riverDeck = (() => {
+      const riverPlace: OverlayPlace = {
+          ...place,
+          ...riverAt(),
+          rivers: [{ points: river, widths: [0.02, 0.02], levels: [0, 0] }],
+        },
+        northward = { ...sea, offset: [0, -1] as const },
+        laid = soup(),
+        bare = soup(),
+        points = (positions: number[]) =>
+          Array.from({ length: positions.length / 3 }, (_, at) =>
+            positions.slice(at * 3, at * 3 + 3).join()
+          );
+
+      layOverlay(overlayFor(port, [northward])!, riverPlace, laid);
+      layOverlay(overlayFor(city([]), [northward])!, riverPlace, bare);
+
+      const plainly = new Set(points(bare.positions));
+
+      return Math.min(
+        ...points(laid.positions)
+          .filter((point) => !plainly.has(point))
+          .map((point) => 5.5 - Number(point.split(',')[2]))
+      );
+    })(),
+    // The sea square south of it, at (5, 6), seeded `seed`: where its whale stands, and the room it takes.
+    seaPlace = (seed: number): OverlayPlace => ({
+      ...place,
+      centre: [5.5, 6.5],
+      toward: ([dx, dy]) => [5.5 + dx, 6.5 + dy] as const,
+      heightAt: () => -0.05,
+      seed,
+      outline: [
+        [5, 6],
+        [6, 6],
+        [6, 7],
+        [5, 7],
+      ],
+      owns: (u, v) => Math.floor(u) === 5 && Math.floor(v) === 6,
+    }),
+    // Its pier, on the side its seed has it.
+    pier = {
+      quay: [0, 0] as const,
+      side: pierSides([5.5, 5.5], [5.5, 6.5], withDocks.city!.seed)[0],
+    },
+    clear = pierClearOf([5.5, 6.5], [5.5, 5.5], pier.side)!,
+    whales = Array.from({ length: 64 }, (_, seed) => {
+      const kept = layOverlay(
+          atSea(['Harbour'], pier)!,
+          seaPlace(seed),
+          soup()
+        ),
+        free = layOverlay(atSea([], pier)!, seaPlace(seed), soup()),
+        [wu, wv, room] = kept.taken[0]!;
+
+      return {
+        lined: kept.lines.some(
+          ([a, b]) => JSON.stringify([a, b]) === JSON.stringify(clear)
+        ),
+        // What's at sea keeps 0.05 clear of a line (`overlayMesh.ts`'s `LINE_CLEAR`), and its room.
+        clear: distanceTo([wu, wv], ...clear) >= room + 0.05 - 1e-9,
+        moved: JSON.stringify(kept.taken[0]) !== JSON.stringify(free.taken[0]),
+      };
+    });
+
+  expect(
+    'the city’s plan has docks with a Harbour and the sea beside it; a sea square beside it knows of its pier, and keeps its whale clear of the pier’s line, moved for it; a deck over the water with them, none without; past a river, at the sea',
+    [
+      withDocks.city!.docks,
+      without.city!.docks,
+      inland.city!.docks,
+      atSea(['Harbour'], pier)!.harbours,
+      atSea(['Harbour'], { quay: [1, 0], side: 1 })!.harbours,
+      atSea(['Harbour'], null)!.harbours,
+      atSea(['Harbour'])!.harbours,
+      atSea([], pier)!.harbours,
+      whales.every(({ lined, clear }) => lined && clear),
+      whales.some(({ moved }) => moved),
+      decked.length > 0,
+      near(Math.max(...decked)) <= near(DOCKS.deck + 0.012),
+      plain.length,
+      // Past the river's water, which ends at the square's edge, 0.5.
+      riverDeck > 0.5,
+    ],
+    [
+      true,
+      undefined,
+      undefined,
+      [{ city: [0, -1], quay: [0, 0], side: pier.side }],
+      [{ city: [0, -1], quay: [1, 0], side: 1 }],
+      undefined,
+      undefined,
+      undefined,
+      true,
+      true,
+      true,
+      true,
+      0,
+      true,
+    ]
+  );
+}
+
+// On every grid's land as it's laid (`Land`), a city with a Harbour on a coast running each way, with the sea round one
+//  side of its quay too, on a corner, on a diagonal coast, with a river through it into the sea or along the coast, or
+//  with steep land beside its quay on the side its pier would be, built in the modern era, with a head across its end:
+//  - its pier's laid, past the town's walls and the stand of a unit in front of its buildings, meeting the land or the
+//    walls;
+//  - along its line, beside the street, on the side `pierSides` has it first, or, with steep land there, the other;
+//  - its head across its end;
+//  - clear of a ship's hull sailing out from in front of its buildings to the quay's middle, facing the way out or the
+//    way it goes, where it's on its first side; and of one at the quay's middle, turned any way it can face, or as a
+//    ship's turned until it's moved;
+//  - and the fish on every sea square beside it are clear of it.
+//  Not checked (§7.3): ships sailing out to the other sea squares beside it, as on a straight coast one of those passes
+//  over its landward end whichever side it's on; or turning at the quay's middle on their way in.
+{
+  const size = 16,
+    // A large ship's hull at `UNIT_SCALE` (`figures.ts`'s `ship`, 0.3 long and 0.07 across, times 1.25), a sailing
+    //  ship's or a steamship's, whichever reaches further: its middle 0.86 of its length (a steamship's band), the band
+    //  round it a little wider than it, and a sailing ship's bow's cone, from 0.45 of its length less half the cone's
+    //  own length to that more, along it from its middle.
+    hull = {
+      half: 0.3 * 1.25 * 0.43 * UNIT_SCALE,
+      beam: ((0.07 * 1.25 + 0.004) / 2) * UNIT_SCALE,
+      bow: [
+        (0.45 * 0.3 * 1.25 - 0.05) * UNIT_SCALE,
+        (0.45 * 0.3 * 1.25 + 0.05) * UNIT_SCALE,
+      ],
+      bowBeam: ((0.07 * 1.25) / 2) * UNIT_SCALE,
+    },
+    // Whether a point is under a ship's hull at `at`, facing `way`.
+    underHull = (point: Point, at: Point, way: Point): boolean => {
+      const du = point[0] - at[0],
+        dv = point[1] - at[1],
+        along = du * way[0] + dv * way[1],
+        across = Math.abs(-du * way[1] + dv * way[0]),
+        [base, tip] = hull.bow as [number, number];
+
+      return (
+        (Math.abs(along) <= hull.half && across <= hull.beam) ||
+        (along >= base &&
+          along <= tip &&
+          across <= (hull.bowBeam * (tip - along)) / (tip - base))
+      );
+    },
+    unit = (a: Point, b: Point): Point => {
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+
+      return [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+    },
+    // A world `size` square on `topologyId`, its sea where `sea` says, with fish on it if it's to; the land Grassland,
+    //  or as `terrainAt` has it; and a city at `at`, with a Harbour or without.
+    landOf = (
+      topologyId: TopologyId,
+      sea: (x: number, y: number) => boolean,
+      at: Point,
+      harbour: boolean,
+      fish: boolean,
+      terrainAt: (x: number, y: number) => string
+    ) => {
+      const tiles = Array.from({ length: size * size }, (_, index) => {
+          const x = index % size,
+            y = Math.floor(index / size),
+            water = sea(x, y),
+            // A terrain, and a river through it where it's 'and a river', as Civ2 has them.
+            [terrain, river] = (water ? 'Ocean' : terrainAt(x, y)).split(
+              ' and a '
+            ) as [string, string?];
+
+          return {
+            x,
+            y,
+            terrain: {
+              _: terrain,
+              __: [terrain],
+              features: [
+                ...(water && fish ? [{ _: 'Fish' }] : []),
+                ...(river === 'river' ? [{ _: 'River' }] : []),
+              ],
+            },
+            improvements: [],
+            units: [],
+            city: null as unknown,
+            isWater: water,
+          };
+        }),
+        world = new World({
+          _: 'World',
+          __: ['World', 'DataObject'],
+          id: 'world',
+          width: size,
+          height: size,
+          topologyId,
+          tiles: tiles as never,
+        });
+
+      tiles[at[1] * size + at[0]]!.city = {
+        id: 'City-Port',
+        name: 'Port',
+        // Big enough to spread its houses onto the squares beside it.
+        growth: { size: 8 },
+        // Modern, so its pier has a head across its end, the widest it's built.
+        player: { era: 'modern' },
+        improvements: harbour ? [{ _: 'Harbour' }] : [],
+      };
+
+      return { world, land: new Land(world) };
+    },
+    // The points laid on the chunks of the squares `at` and round it, by where they are.
+    pointsOf = (land: Land, world: World, [x, y]: Point) => {
+      const topology = world.topology(),
+        keys = new Set(
+          [
+            [x, y] as Point,
+            ...topology.directions().flatMap((direction): Point[] => {
+              const neighbour = topology.neighbour(x, y, direction);
+
+              return neighbour === null ? [] : [neighbour];
+            }),
+          ].map(([sx, sy]) => land.overlayKeyOf(sx, sy))
+        ),
+        points = new Map<string, Point>();
+
+      keys.forEach((key) => {
+        const mesh = land.overlayOf(
+          ...(key.split(',').map(Number) as [number, number])
+        );
+
+        for (let at = 0; mesh !== null && at < mesh.positions.length; at += 3) {
+          const point: Point = [
+            mesh.positions[at]! + mesh.u,
+            mesh.positions[at + 2]! + mesh.v,
+          ];
+
+          points.set(
+            `${point[0].toFixed(5)},${mesh.positions[at + 1]!.toFixed(
+              5
+            )},${point[1].toFixed(5)}`,
+            point
+          );
+        }
+      });
+
+      return points;
+    },
+    added = (to: Map<string, Point>, from: Map<string, Point>): Point[] =>
+      [...to].filter(([key]) => !from.has(key)).map(([, point]) => point),
+    grass = () => 'Grassland',
+    coasts: [
+      TopologyId,
+      string,
+      (x: number, y: number) => boolean,
+      Point,
+      (x: number, y: number) => string,
+      // Steep land on the side its pier would be first, so it's on the other.
+      boolean?
+    ][] = (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).flatMap(
+      (topologyId): typeof coasts => [
+        [topologyId, 'south', (_x, y) => y >= 9, [2, 8], grass],
+        [topologyId, 'south', (_x, y) => y >= 9, [8, 8], grass],
+        [topologyId, 'north', (_x, y) => y <= 3, [5, 4], grass],
+        [topologyId, 'east', (x) => x >= 9, [8, 2], grass],
+        [topologyId, 'east', (x) => x >= 9, [8, 5], grass],
+        [topologyId, 'west', (x) => x <= 3, [4, 5], grass],
+        [topologyId, 'diagonal', (x, y) => x - y >= 4, [7, 4], grass],
+        [
+          topologyId,
+          'a river into it',
+          (_x, y) => y >= 9,
+          [5, 8],
+          (x, y) => (x === 5 && y >= 6 ? 'River' : 'Grassland'),
+        ],
+        [
+          topologyId,
+          'a river along it',
+          (_x, y) => y >= 9,
+          [5, 8],
+          (_x, y) => (y === 8 ? 'River' : 'Grassland'),
+        ],
+        ...(topologyId === 'square'
+          ? [
+              // Straight down to its quay, with the sea round to the west of it too, so the side it's on is decided by
+              //  the other sea squares beside it, not by its seed.
+              ...[3, 6, 9].map(
+                (x) =>
+                  [
+                    topologyId,
+                    'south, the sea round to the west',
+                    (sx: number, sy: number) =>
+                      sy >= 9 || (sy === 8 && sx <= x),
+                    [x, 7] as Point,
+                    grass,
+                  ] as (typeof coasts)[number]
+              ),
+              [
+                topologyId,
+                'a corner',
+                (x: number, y: number) => x >= 9 && y >= 9,
+                [8, 8] as Point,
+                grass,
+              ] as (typeof coasts)[number],
+              [
+                topologyId,
+                'a corner, a river beside it',
+                (x: number, y: number) => x >= 9 && y >= 9,
+                [8, 8] as Point,
+                (x: number, y: number) =>
+                  x === 9 && y === 8 ? 'River' : 'Grassland',
+              ] as (typeof coasts)[number],
+              [
+                topologyId,
+                'a corner, a river through the land beside it',
+                (x: number, y: number) => x >= 9 && y >= 9,
+                [8, 8] as Point,
+                (x: number, y: number) =>
+                  x === 9 && y === 8 ? 'Grassland and a river' : 'Grassland',
+              ] as (typeof coasts)[number],
+              [
+                topologyId,
+                'a corner, hills beside it',
+                (x: number, y: number) => x >= 9 && y >= 9,
+                [8, 8] as Point,
+                (x: number, y: number) =>
+                  x === 9 && y === 8 ? 'Hills' : 'Grassland',
+                true,
+              ] as (typeof coasts)[number],
+            ]
+          : [
+              ...(topologyId === 'staggered-iso'
+                ? [
+                    // On a River square, straight down to its quay, a corner off, with River beside it.
+                    [
+                      topologyId,
+                      'south, rivers beside it',
+                      (_x: number, y: number) => y >= 10,
+                      [7, 8] as Point,
+                      (x: number, y: number) =>
+                        (x === 7 && (y === 8 || y === 9)) ||
+                        (x === 8 && y === 9)
+                          ? 'River'
+                          : 'Grassland',
+                    ] as (typeof coasts)[number],
+                  ]
+                : []),
+              [
+                topologyId,
+                'east, mountains to the north',
+                (x: number) => x >= 9,
+                [8, 6] as Point,
+                (x: number, y: number) =>
+                  y < 6 && y >= 4 && x >= 7 ? 'Mountains' : 'Grassland',
+                true,
+              ] as (typeof coasts)[number],
+            ]),
+      ]
+    ),
+    faults: string[] = [];
+
+  coasts.forEach(([topologyId, coast, sea, at, terrainAt, steep = false]) => {
+    const fishless = (harbour: boolean) =>
+        landOf(topologyId, sea, at, harbour, false, terrainAt),
+      withDocks = fishless(true),
+      { land, world } = withDocks,
+      { layout } = land,
+      topology = world.topology(),
+      bare = pointsOf(fishless(false).land, world, at),
+      dock = added(pointsOf(land, world, at), bare),
+      // What stands taller than its deck's bollards where there are no docks: houses, trees and the rest.
+      standing = [...bare]
+        .filter(([key]) => Number(key.split(',')[1]) > DOCKS.deck + 0.012)
+        .map(([, point]) => point),
+      centre = layout.centre(...at),
+      toward = ([dx, dy]: readonly [number, number]) =>
+        layout.centre(at[0] + dx, at[1] + dy),
+      seas = topology.directions().flatMap((direction) => {
+        const [nx, ny] = topology.neighbour(...at, direction)!;
+
+        return sea(nx, ny) ? [topology.offset(direction, ...at)] : [];
+      }),
+      [quay] = quayOf({ centre, toward, owns: () => true }, seas),
+      middle = toward(quay!),
+      // The city's seed (`townSeedOf`), from its square, and the side its pier would be first.
+      seed = overlayFor(
+        { ...world.get(...at), x: at[0], y: at[1] } as Parameters<
+          typeof overlayFor
+        >[0],
+        []
+      )!.city!.seed,
+      [first] = pierSides(
+        centre,
+        middle,
+        seed,
+        seas
+          .filter(([dx, dy]) => dx !== quay![0] || dy !== quay![1])
+          .map(toward)
+      ),
+      along = unit(centre, middle),
+      front: Point = [centre[0], centre[1] + IN_FRONT_OF_CITY],
+      // How far to one side of the street through the city's middle each of its points is, to the right facing out.
+      asides = dock.map(
+        ([u, v]) => -(u - centre[0]) * along[1] + (v - centre[1]) * along[0]
+      ),
+      side = Math.sign(asides[0] ?? 0),
+      // How far out along the street each of its points is, the furthest, and where its line starts, the nearest.
+      outs = dock.map(
+        ([u, v]) => (u - centre[0]) * along[0] + (v - centre[1]) * along[1]
+      ),
+      furthest = Math.max(...outs),
+      // Its piles at its landward end reach half theirs back past it.
+      nearest = Math.min(...outs) + 0.004,
+      landward: Point = [
+        centre[0] + along[0] * nearest - along[1] * side * DOCKS.aside,
+        centre[1] + along[1] * nearest + along[0] * side * DOCKS.aside,
+      ],
+      // As near as it may start, on its side.
+      across: Point = [-along[1], along[0]],
+      floor = nearestOf(centre, {
+        origin: [
+          centre[0] + across[0] * side * DOCKS.aside,
+          centre[1] + across[1] * side * DOCKS.aside,
+        ],
+        along,
+        across,
+      }),
+      // Whether a point's on the city's own square or the sea's.
+      ours = ([u, v]: Point) => {
+        const [x, y] = layout.tileAt(u, v);
+
+        return (x === at[0] && y === at[1]) || sea(x, y);
+      },
+      // Where a ship sails from in front of the city's buildings to the quay's middle: facing the way out, as it
+      //  faces the way it moves from square to square, and the way it goes.
+      lane = Array.from(
+        { length: 41 },
+        (_, step): Point => [
+          front[0] + ((middle[0] - front[0]) * step) / 40,
+          front[1] + ((middle[1] - front[1]) * step) / 40,
+        ]
+      ),
+      // Each way a ship at the quay's middle can face: toward each of its neighbours, or away.
+      [qx, qy] = topology.neighbour(
+        ...at,
+        topology.directions().find((direction) => {
+          const [dx, dy] = topology.offset(direction, ...at);
+
+          return dx === quay![0] && dy === quay![1];
+        })!
+      )!,
+      facings = topology.directions().flatMap((direction) => {
+        if (topology.neighbour(qx, qy, direction) === null) {
+          return [];
+        }
+
+        const way = unit(
+          middle,
+          layout.centre(
+            ...(topology
+              .offset(direction, qx, qy)
+              .map((d, index) => d + [qx, qy][index]!) as [number, number])
+          )
+        );
+
+        return [way, [-way[0], -way[1]] as Point];
+      }),
+      // And as a ship's turned until it's moved (`MapView3D`'s facings): toward +v.
+      turned = [...facings, [0, 1] as Point],
+      problems = [
+        dock.length === 0 && 'no pier',
+        dock.some(
+          ([u, v]) =>
+            Math.hypot(u - centre[0], v - centre[1]) <
+            WALLS.radius + WALLS.thickness - 1e-6
+        ) && 'inside its walls',
+        dock.some(
+          ([u, v]) =>
+            Math.hypot(u - front[0], v - front[1]) < UNIT_ROOM + GAP - 1e-6
+        ) && 'in the room in front of its buildings',
+        dock.some(
+          (point, index) =>
+            outs[index]! > nearest + DOCKS.inland + 0.006 &&
+            !ours(point) &&
+            land.surfaceAt(...point) >= 0
+        ) && 'over the land beside it',
+        standing.some(([u, v]) => {
+          const out = (u - centre[0]) * along[0] + (v - centre[1]) * along[1],
+            aside =
+              (-(u - centre[0]) * along[1] + (v - centre[1]) * along[0]) *
+                side -
+              DOCKS.aside;
+
+          return (
+            out >= nearest &&
+            out <= furthest &&
+            Math.abs(aside) <= DOCKS.width / 2
+          );
+        }) && 'over what stands there',
+        asides.some(
+          (aside) =>
+            Math.sign(aside) !== side ||
+            Math.abs(Math.abs(aside) - DOCKS.aside) > 0.05 + 1e-6
+        ) && 'off its line',
+        dock.length > 0 &&
+          side !== (steep ? -first : first) &&
+          `on side ${side}, not ${steep ? -first : first}`,
+        dock.some(
+          (p, index) =>
+            Math.abs(Math.abs(asides[index]!) - DOCKS.aside) >
+              DOCKS.width / 2 + 1e-6 && outs[index]! < furthest - 0.04
+        ) && 'wider than its deck short of its end',
+        dock.length > 0 &&
+          land.surfaceAt(...landward) < 0 &&
+          nearest > floor + 1e-6 &&
+          `starting in the water, ${near(nearest)} out`,
+        !steep &&
+          lane.some((point) =>
+            [along, unit(front, middle)].some((way) =>
+              dock.some((p) => underHull(p, point, way))
+            )
+          ) &&
+          'under a ship sailing out',
+        turned.some((way) => dock.some((p) => underHull(p, middle, way))) &&
+          'under a ship at the quay',
+      ].filter(Boolean);
+
+    if (problems.length > 0) {
+      faults.push(
+        `${topologyId} ${coast} at ${at}: ${problems.join(', ')} (quay ${quay})`
+      );
+    }
+
+    // And with fish on every sea square: what's laid then that isn't laid without them, the fish, is clear of the
+    //  pier's line, as it's laid, by as much as its head reaches either side of it.
+    if (dock.length > 0) {
+      const fished = landOf(topologyId, sea, at, true, true, terrainAt),
+        fish = added(
+          pointsOf(fished.land, world, at),
+          pointsOf(land, world, at)
+        ),
+        // Its line, from its landward end to its far one.
+        lineAt = (out: number): Point => [
+          centre[0] + along[0] * out + across[0] * side * DOCKS.aside,
+          centre[1] + along[1] * out + across[1] * side * DOCKS.aside,
+        ],
+        [from, to] = [lineAt(nearest), lineAt(furthest)];
+
+      if (
+        fish.length === 0 ||
+        fish.some((point) => distanceTo(point, from, to) < 0.05 - 1e-6)
+      ) {
+        faults.push(`${topologyId} ${coast} at ${at}: fish on its pier`);
+      }
+    }
+  });
+
+  expect(
+    'on every grid’s land, a city’s pier past its town, along its line, on its side or the other where it’s steep, its head at its end, clear of ships sailing out and at its quay, and of the fish beside it',
+    faults,
+    []
+  );
+}
+
+if (failures.length > 0) {
+  process.stderr.write(
+    `FAIL docks: ${
+      failures.length
+    } of ${checks} checks failed\n  ${failures.join('\n  ')}\n`
+  );
+  process.exit(1);
+}
+
+process.stdout.write(`PASS docks (${checks} checks)\n`);
