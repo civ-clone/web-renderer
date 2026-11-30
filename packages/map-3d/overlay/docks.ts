@@ -37,7 +37,7 @@ export type PierPlace = {
   // Whether a point is on this square.
   owns(u: number, v: number): boolean;
   heightAt(u: number, v: number): number;
-  // Its neighbours, by offset, where they're known: the pier keeps to its own square and the sea's beside it.
+  // Its neighbours, by offset, where they're known: the pier finds its shore only on its own square or the sea's.
   around?: readonly (readonly [number, number])[];
 };
 
