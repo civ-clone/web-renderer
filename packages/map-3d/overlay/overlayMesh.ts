@@ -103,6 +103,16 @@ export type SpecialModels = {
   along: number;
 };
 
+/**
+ * The model a set draws a Wonder with: its id among every set's, and its box in its own units, from its lowest corner
+ *  to its highest, across (x), up (y) and deep (z), its front +z.
+ */
+export type WonderModel = {
+  id: string;
+  min: readonly [number, number, number];
+  max: readonly [number, number, number];
+};
+
 /** Where a square is, and what it needs to know of the land round it, to lay its overlay. */
 export type OverlayPlace = {
   centre: readonly [number, number];
@@ -135,6 +145,9 @@ export type OverlayPlace = {
   // The models a set of models draws a special on this square with (`SpecialModels`), by the engine's names for its
   //  terrain and the feature, or nothing, where it's drawn as the built-in set's.
   specialModel?(terrain: string, feature: string): SpecialModels | null;
+  // The model a set of models draws a Wonder with (`WonderModel`), by the engine's name for it, or nothing, where it's
+  //  drawn as the built-in set's look.
+  wonderModel?(wonder: string): WonderModel | null;
   // How far the model a set draws a kind of plant with reaches round its origin, for each of its height, where it's
   //  known: the room a plant of that kind takes, in place of the built-in set's shape's (`ROOM`).
   plantReach?(kind: PlantKind): number | null;
@@ -2716,6 +2729,10 @@ const BUILT: {
   Factory: (layer, site, look, { tier }) => factory(layer, site, look, tier),
 };
 
+// How tall a set's model of a Wonder may stand, of its site's width: a slender tower's left room across rather than
+//  shrunk to its footprint's height.
+export const WONDER_TALL = 1.75;
+
 // A Wonder's plinth's stone, as the built-in set's looks lay it (`wonderLooks.ts`).
 export const WONDER_STONE = WONDER_PLINTH.colour;
 
@@ -2764,6 +2781,39 @@ const wonderPlaceholder = (
       WONDER_PLINTH.colour,
       [0, facing, 0]
     );
+  }
+
+  const model = layer.place.wonderModel?.(name) ?? null;
+
+  // A set's model of it, in place of its look: as big as fits its site across and deep, and no taller than
+  //  `WONDER_TALL` of its width, its box's middle on the site's, turned with it; standing on its plinth from the lowest
+  //  of it, or at sea, its origin at the water's surface, its waterline. Drawn as a set's specials are, never thinned.
+  if (model !== null) {
+    const [ax, ay, az] = model.min,
+      [bx, by, bz] = model.max,
+      grown = Math.min(
+        width / Math.max(bx - ax, 1e-6),
+        depth / Math.max(bz - az, 1e-6),
+        (width * WONDER_TALL) / Math.max(by - ay, 1e-6)
+      ),
+      // Its box's middle, from its origin, turned with it.
+      mx = ((ax + bx) / 2) * grown,
+      mz = ((az + bz) / 2) * grown,
+      laid = layer.soup.plants.get(model.id) ?? [];
+
+    laid.push(
+      wu - (mx * cos + mz * sin),
+      afloat ? 0 : floor - ay * grown,
+      wv - (mz * cos - mx * sin),
+      grown,
+      facing,
+      0,
+      0
+    );
+    layer.soup.plants.set(model.id, laid);
+    layer.taken.push([wu, wv, Math.hypot(width, depth) / 2]);
+
+    return;
   }
 
   wonderLookOf(name).forEach(

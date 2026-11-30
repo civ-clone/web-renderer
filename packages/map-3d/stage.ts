@@ -72,7 +72,12 @@ import { TileMarker } from './markers/markerFor';
 import { beastsLaid, idleChanges } from './idling';
 import boundClips from './markers/rigBounds';
 import unitUnder, { blinkAs, blinkFigures } from './markers/pickUnit';
-import { OverlayMesh, PLANT_NUMBERS, SUN_FROM } from './overlay/overlayMesh';
+import {
+  OverlayMesh,
+  PLANT_NUMBERS,
+  SUN_FROM,
+  WonderModel,
+} from './overlay/overlayMesh';
 import { plantMatrices, plantsKept } from './overlay/thinning';
 import { FIELD_OF_VIEW, Orbit, eye, sightFor } from './camera/orbit';
 import Water, {
@@ -307,7 +312,8 @@ export interface Stage {
    *  plants name it, and `grown` is told of it as it's ready, with the plants it draws. Each that draws specials (a
    *  herd's beasts, a whale) is drawn likewise, each copy as big as it's laid, and never fewer far off, and
    *  `specialised` is told of it as it's ready, with the specials it draws, how far it reaches round its origin, and
-   *  for each special the models its herd's beasts take in turn (by their ids among every set's).
+   *  for each special the models its herd's beasts take in turn (by their ids among every set's). Each that draws a
+   *  Wonder is drawn likewise, and `wondered` is told of it as it's ready, with the Wonders it draws and its box.
    *  Resolves once all have been tried, or rejects saying why there's none. A stage that draws no models has none.
    */
   loadModels?(
@@ -319,6 +325,11 @@ export interface Stage {
       specials: readonly string[],
       size: SpecialSize,
       herds: readonly (readonly string[])[]
+    ) => void,
+    wondered?: (
+      id: string,
+      wonders: readonly string[],
+      box: Pick<WonderModel, 'min' | 'max'>
     ) => void
   ): Promise<void>;
   dispose(): void;
@@ -2563,7 +2574,13 @@ export const createStage: StageFactory = (
       battleLightsPlaced.set(key, lit);
     },
     view,
-    loadModels: async (url, loaded, grown, specialised): Promise<void> => {
+    loadModels: async (
+      url,
+      loaded,
+      grown,
+      specialised,
+      wondered
+    ): Promise<void> => {
       await loadModels(
         url,
         (id, model, types) => {
@@ -2663,6 +2680,31 @@ export const createStage: StageFactory = (
             size,
             herds.map((herd) => herd.map((each) => modelKey(url, each)))
           );
+        },
+        // A model drawing a Wonder: drawn where an overlay lays it, as a special's model is, with its box.
+        (id, model, wonders) => {
+          if (disposed) {
+            model.parts.forEach(({ geometry, map }) => {
+              geometry.dispose();
+              map?.dispose();
+            });
+
+            return;
+          }
+
+          const key = modelKey(url, id),
+            { made } = specialModelOf(model),
+            box = new Box3();
+
+          model.parts.forEach(({ geometry }) => {
+            geometry.computeBoundingBox();
+            box.union(geometry.boundingBox!);
+          });
+          plantModels.set(key, made);
+          wondered?.(key, wonders, {
+            min: [box.min.x, box.min.y, box.min.z],
+            max: [box.max.x, box.max.y, box.max.z],
+          });
         }
       );
     },

@@ -1792,6 +1792,12 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     - Each part is laid in the site's own frame, its front facing the square's middle, and scaled with the site from
       the largest footing. None reaches past its footing, and none is taller than 0.3, as the plain one.
     - One the table doesn't know is the plain one: a platform of pale stone, a step at a time, with an obelisk on it.
+  - **A set's model** (`names.wonder`, §10): where a set of models draws a Wonder, it's drawn with the earliest such
+    set's model in place of its look: one copy, as a set's specials are (instanced, never thinned), on the same site
+    and plinth, its box's middle on the site's, turned with it, as big as fits the site across and deep and no taller
+    than 1.75 of its width (`WONDER_TALL`), so a slender tower isn't shrunk to its footprint's height. On land it
+    stands on its plinth from the lowest of its box; at sea, with no plinth, its origin on the water's surface, its
+    waterline. The first: the Pyramids, from models-realistic-by.
   - **The Great Wall's run** (`wonders.ts`'s `wallRuns`, `walls.ts`): from its own square, its gate, along its city's
     edge each way, through the squares beside each across an edge, as far as two each way (`WALL_REACH`): each the next
     of its city's squares as far out as its own that a Wonder could stand on, with no special, and no Wonder's square;
@@ -1831,8 +1837,11 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     - It's clear of the square's roads, the roads past its corners, its rivers, its specials and the water, and of the
       ways units walk from its middle into the cities beside it, and where they stand there.
   - **Not yet:**
-    - models;
-    - ruins;
+    - models of the rest of the Wonders, as the sets add them (5.2: free CC0 and CC BY models first, then Meshy's for
+      those whose look made by code isn't realistic enough, Dom's choice on 2026-11-30);
+    - ruins: deferred (Dom's choice on 2026-11-30). A captured city's Wonders pass to its captor whole, and a
+      destroyed city's are gone from the engine with no record of where they stood; ruins would need the engine to
+      keep one, or the page to remember them, which a save loaded afresh wouldn't;
     - rivals' Wonders (D9).
 
 ---
@@ -2335,11 +2344,14 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
     letters only), drawn by one of its models;
   - each special it draws, where it draws any (`names.special`, §5.2): by the engine's name for the feature (`Horse`),
     or the feature on a terrain of its own (`Tundra:Game`), letters only and never a river, drawn by one of its models,
-    or by a list of them a herd's beasts take in turn; never by a model that draws a plant.
+    or by a list of them a herd's beasts take in turn; never by a model that draws a plant;
+  - each Wonder it draws, where it draws any (`names.wonder`, §7.6): by the engine's name for it (`Pyramids`), letters
+    only, drawn by one of its models, never one that draws a unit, a plant or a special. Static: its front +z, laid by its box
+    (its origin used only at sea, as its waterline).
 
   A manifest that isn't one is refused, saying why, and the map draws the built-in set's figures.
-- **Loading** (`loadModels.ts`): the stage fetches the manifest, then each model that draws a unit type, a plant or a
-  special, glTF binaries read with three.js's `GLTFLoader`. Only from this site:
+- **Loading** (`loadModels.ts`): the stage fetches the manifest, then each model that draws a unit type, a plant, a
+  special or a Wonder, glTF binaries read with three.js's `GLTFLoader`. Only from this site:
   - each address is checked before it's fetched (`onSite`), a redirect is refused, and each model must be beside the
     manifest;
   - a model must be whole in itself (`selfContained`: its chunks read as three.js reads them, one JSON chunk and a

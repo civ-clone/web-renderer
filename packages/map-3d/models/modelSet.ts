@@ -86,11 +86,12 @@ export type ModelManifest = {
   //  kind of plant (`conifer`), or that kind on a terrain of its own (`Jungle:broadleaf`), by the engine's name for it;
   //  and each special, where it draws any, by the engine's name for the feature (`Horse`), or for the feature on a
   //  terrain of its own (`Tundra:Game`), as the tilesets key them: by a model, or by models a herd's beasts take in
-  //  turn.
+  //  turn; and each Wonder, where it draws any, by the engine's name for it (`Pyramids`), by a model.
   names: {
     unit: { [type: string]: string };
     plant?: { [plant: string]: string };
     special?: { [special: string]: string | string[] };
+    wonder?: { [wonder: string]: string };
   };
 };
 
@@ -347,6 +348,31 @@ export const readModelManifest = (json: unknown): ModelManifest | string => {
     return `special ${both[0]}: drawn by a model that draws a plant`;
   }
 
+  if (names.wonder !== undefined && !isObject(names.wonder)) {
+    return 'wonder names not a list of Wonders';
+  }
+
+  // A Wonder by the engine's name for it, letters only; drawn by a model the set has, and laid as big as its site, so
+  //  by none that draws a plant or a special; nor a unit, whose rigged copy would idle in its place as a beast's.
+  const special = new Set(
+      Object.values(names.special ?? {}).flatMap((ids) =>
+        Array.isArray(ids) ? ids : [ids]
+      )
+    ),
+    unwondered = Object.entries(names.wonder ?? {}).find(
+      ([wonder, id]) =>
+        !/^[A-Za-z]+$/.test(wonder) ||
+        !isText(id) ||
+        !Object.prototype.hasOwnProperty.call(models, id) ||
+        planted.has(id) ||
+        special.has(id) ||
+        Object.values(names.unit as Record<string, unknown>).includes(id)
+    );
+
+  if (unwondered !== undefined) {
+    return `wonder ${unwondered[0]}: not a Wonder, or drawn by a model the set hasn't, or that draws a unit, a plant or a special`;
+  }
+
   // Each model with its rigged copy as far as the map can play it, or none.
   return {
     ...json,
@@ -400,6 +426,17 @@ export const specialsOf = (manifest: ModelManifest): Map<string, string[]> => {
   );
 
   return specials;
+};
+
+/** The Wonders each of `manifest`'s models draws, by the model: none, for a set that names none. */
+export const wondersOf = (manifest: ModelManifest): Map<string, string[]> => {
+  const wonders = new Map<string, string[]>();
+
+  Object.entries(manifest.names.wonder ?? {}).forEach(([wonder, id]) =>
+    wonders.set(id, [...(wonders.get(id) ?? []), wonder])
+  );
+
+  return wonders;
 };
 
 /** The models that draw `special` in `manifest`, in the order a herd's beasts take them: none, where none does. */
