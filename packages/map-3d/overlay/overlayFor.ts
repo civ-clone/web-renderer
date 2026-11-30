@@ -8,6 +8,7 @@
 //  diamond neighbours alike. What's there is the engine's to say: this only draws it.
 
 import type { PierSide } from './docks';
+import type { WonderSiteKind } from '@civ-clone/ui-models-builtin/wonders';
 import landmarksOf from './landmarks';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { growthOf } from '@civ-clone/ui-models-builtin/vegetation';
@@ -30,6 +31,14 @@ export type OverlayNeighbour = {
   //  down to (`quayOf`), by its offset from the sea square, [0, 0] for that one, and the side of the street it's on.
   //  None where it has none, or the quay's neither that square nor one of its neighbours.
   pier?: { quay: readonly [number, number]; side: PierSide } | null;
+  // Where one of your cities' Wonders stands on it (`wonders.ts`): none of its woods run across to it.
+  wonder?: true;
+};
+
+/** One of your cities' Wonders on a square (`wonders.ts`): its type name, and the ground it found, as its site kind. */
+export type WonderOn = {
+  name: string;
+  kind: WonderSiteKind;
 };
 
 /**
@@ -68,9 +77,9 @@ export type SquareOverlay = {
   // For woods, its neighbours of the same woods that grow them (`Growth#canopy`), by offset: the canopy runs across
   //  to them. Not one on a city's lot, or cleared (fields, a fortress, an airbase), or never seen.
   woods: (readonly [number, number])[];
-  // For woods, or a square with a city's houses on it, its neighbours with a road or a city, by offset: a road between
-  //  two of them that crosses this square's corner, a diagonal road beside it, is one its trees and houses keep clear of
-  //  too.
+  // For woods, or a square with a city's houses or a Wonder on it, its neighbours with a road or a city, by offset: a
+  //  road between two of them that crosses this square's corner, a diagonal road beside it, is one its trees, houses
+  //  and Wonder keep clear of too.
   paths: (readonly [number, number])[];
   // A city's lot, laid out as its sprawl (`sprawl.ts`): its seed, how many lots it's built and how tall, the ways its
   //  streets go out, by its neighbours' offsets (a road coming in), and its neighbours of sea, the way its quay's to
@@ -93,19 +102,22 @@ export type SquareOverlay = {
   // A city's lot with its town hidden (`t`, `Land#showTowns`), laid as the land it stands on: a unit there still stands
   //  in front of where its buildings are, so what grows keeps clear of that spot, as of the middle.
   front?: true;
+  // One of your cities' Wonders standing on it (`wonders.ts`): it clears its ground, so no city's houses spread onto
+  //  it and nothing grows there; fields give way to it. None where there's none, or the towns are hidden (`t`).
+  wonder?: WonderOn;
 };
 
-// Terrain a city's quay runs down to.
-const SEA = ['Ocean'];
+/** Terrain a city's quay runs down to. */
+export const SEA = ['Ocean'];
 
-// Terrain too steep to build on.
-const STEEP = ['Mountains'];
+/** Terrain too steep to build on. */
+export const STEEP = ['Mountains'];
 
-// Improvements that take the ground, so a city's houses don't spill onto it.
-const UNBUILT = ['Mine', 'Fortress', 'Airbase'];
+/** Improvements that take the ground, so a city's houses don't spill onto it, nor a Wonder stand on it. */
+export const UNBUILT = ['Mine', 'Fortress', 'Airbase'];
 
-// Features drawn otherwise than as a special: Civ2's rivers, which are drawn as rivers (§5.3).
-const NOT_SPECIALS = ['River'];
+/** Features drawn otherwise than as a special: Civ2's rivers, which are drawn as rivers (§5.3). */
+export const NOT_SPECIALS = ['River'];
 
 /** Whether `tile`, a square or a city, has an improvement, a building, named `name`. */
 export const has = (tile: Pick<Tile, 'improvements'>, name: string): boolean =>
@@ -124,13 +136,14 @@ export const woodsOf = (
 
 /**
  * What's laid on `tile`'s land, its `neighbours` all round it: nothing, for a square with none of it; or a city's lot,
- *  its sprawl, which takes the square, as the 2D map's city covers its square's road and fields; and beside a city
- *  that's grown, its houses.
+ *  its sprawl, which takes the square, as the 2D map's city covers its square's road and fields; beside a city that's
+ *  grown, its houses; and one of your cities' Wonders, `wonder`, where one stands on it, clearing its ground.
  */
 export const overlayFor = (
   tile: Pick<Tile, 'improvements' | 'terrain' | 'goodyHut'> &
     Partial<Pick<Tile, 'city' | 'isWater' | 'x' | 'y'>>,
-  neighbours: readonly OverlayNeighbour[]
+  neighbours: readonly OverlayNeighbour[],
+  wonder: WonderOn | null = null
 ): SquareOverlay | null => {
   if (tile.city) {
     const city = tile.city;
@@ -239,19 +252,23 @@ export const overlayFor = (
         .map((feature): [string, string] => [tile.terrain._, feature]),
       hut: tile.goodyHut !== null && tile.goodyHut !== undefined,
       terrain: tile.terrain?._ ?? 'Unknown',
-      vegetation: growthOf(tile.terrain?._ ?? 'Unknown') !== null,
+      // Nothing grows where a Wonder stands.
+      vegetation:
+        wonder === null && growthOf(tile.terrain?._ ?? 'Unknown') !== null,
       woods: [],
       paths: [],
       city: null,
       suburbs: [],
       beside: [],
+      ...(wonder === null ? {} : { wonder }),
     },
-    own = woodsOf(tile),
+    own = wonder === null ? woodsOf(tile) : null,
     terrain = tile.terrain?._ ?? 'Unknown';
 
   // Each city beside it that's spread this far, on land a city builds on, in an order of their own, whichever way
-  //  round they are.
+  //  round they are: none where a Wonder stands.
   if (
+    wonder === null &&
     tile.isWater !== true &&
     !SEA.includes(terrain) &&
     terrain !== 'Unknown' &&
@@ -295,7 +312,8 @@ export const overlayFor = (
     }
   }
 
-  if (overlay.suburbs.length > 0) {
+  // And where a Wonder stands, which keeps clear of the ways units walk into them.
+  if (overlay.suburbs.length > 0 || wonder !== null) {
     overlay.beside = neighbours
       .filter(({ tile: { city } }) => Boolean(city))
       .map(({ offset }) => offset);
@@ -303,11 +321,15 @@ export const overlayFor = (
 
   if (own !== null) {
     overlay.woods = neighbours
-      .filter((neighbour) => woodsOf(neighbour.tile) === own)
+      .filter(
+        (neighbour) =>
+          neighbour.wonder !== true && woodsOf(neighbour.tile) === own
+      )
       .map(({ offset }) => offset);
   }
 
-  if (own !== null || overlay.suburbs.length > 0) {
+  // And where a Wonder stands, which keeps clear of them too.
+  if (own !== null || overlay.suburbs.length > 0 || wonder !== null) {
     overlay.paths = neighbours
       .filter(
         (neighbour) =>
@@ -326,7 +348,8 @@ export const overlayFor = (
     overlay.specials.length === 0 &&
     !overlay.hut &&
     !overlay.vegetation &&
-    overlay.suburbs.length === 0;
+    overlay.suburbs.length === 0 &&
+    wonder === null;
 
   return empty ? null : overlay;
 };

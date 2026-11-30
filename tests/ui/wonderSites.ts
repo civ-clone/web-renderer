@@ -1,0 +1,1736 @@
+// Where your cities' Wonders stand on the 3D map (`overlay/wonders.ts`, docs/3d-renderer.md §7.6, plan 5.1): the
+//  built-in set's table of their sites against the engine's Wonders; each on a square of its own among its city's, the
+//  nearest that suits it, never on water but a `harbour`'s, never where the ground's taken, in an order that doesn't
+//  hang on how a save lists them; the ground cleared where one stands; and, on every grid's land as it's laid, where
+//  it's laid, the same however the map got there, and kept as the city grows.
+
+import * as Civ1Wonders from '@civ-clone/civ1-wonder/Wonders';
+import * as Civ2Wonders from '@civ-clone/civ2-wonder/Wonders';
+import {
+  WONDER_ORDER,
+  WONDER_SITES,
+  byWonderOrder,
+  wonderSiteOf,
+} from '@civ-clone/ui-models-builtin/wonders';
+import wonderSites, {
+  WONDER_FOOTINGS,
+  WonderCity,
+  WonderClear,
+  WonderGround,
+  WonderPlace,
+  suits,
+  wonderSiteOn,
+} from '@civ-clone/ui-map-3d/overlay/wonders';
+import {
+  GAP,
+  UNIT_ROOM,
+  WALKWAY,
+  apart,
+  channelStrip,
+  fromFootprint,
+  fromSite,
+  siteFootprint,
+  strip,
+} from '@civ-clone/ui-map-3d/overlay/sprawl';
+import overlayFor from '@civ-clone/ui-map-3d/overlay/overlayFor';
+import {
+  FARMSTEAD_COLOURS,
+  FIELD_COLOURS,
+  OverlayPlace,
+  WONDER_STONE,
+  layOverlay,
+  soup,
+} from '@civ-clone/ui-map-3d/overlay/overlayMesh';
+import { IN_FRONT_OF_CITY } from '@civ-clone/ui-map-3d/markers/drawMarker';
+import Land from '@civ-clone/ui-map-3d/Land';
+import { Stage } from '@civ-clone/ui-map-3d/stage';
+import World from '@civ-clone/ui-map/components/World';
+import { TopologyId } from '@civ-clone/ui-protocol/topology';
+import { Color } from 'three';
+
+const failures: string[] = [];
+let checks = 0;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+  checks++;
+
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    failures.push(
+      `${description}\n    expected: ${JSON.stringify(
+        expected
+      )}\n    actual:   ${JSON.stringify(actual)}`
+    );
+  }
+};
+
+// A square of a city's, `ring` steps out: open land, unless `as` says otherwise.
+const ground = (
+    at: string,
+    ring: number,
+    as: Partial<WonderGround> = {}
+  ): WonderGround => ({
+    at,
+    ring,
+    land: true,
+    sea: false,
+    steep: false,
+    taken: false,
+    shore: false,
+    quay: false,
+    hill: false,
+    river: false,
+    special: false,
+    ...as,
+  }),
+  sea = (at: string, ring: number, as: Partial<WonderGround> = {}) =>
+    ground(at, ring, { land: false, sea: true, ...as }),
+  cityOf = (
+    wonders: string[],
+    squares: WonderGround[],
+    at = '0,0',
+    seed = 1
+  ): WonderCity => ({ at, seed, wonders, ground: squares }),
+  // Where each Wonder stands, by its name: its square.
+  byWonder = (placed: Map<string, WonderPlace>) =>
+    Object.fromEntries(
+      [...placed]
+        .map(([at, { wonder }]) => [wonder, at] as const)
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+    );
+
+type Point = readonly [number, number];
+
+// The convex hull of `points`, anticlockwise as `u` runs right and `v` down.
+const hullOf = (points: readonly Point[]): Point[] => {
+    const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+      cross = (o: Point, a: Point, b: Point) =>
+        (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]),
+      half = (list: Point[]) =>
+        list.reduce<Point[]>((hull, point) => {
+          while (
+            hull.length >= 2 &&
+            cross(hull[hull.length - 2]!, hull[hull.length - 1]!, point) <= 0
+          ) {
+            hull.pop();
+          }
+
+          hull.push(point);
+
+          return hull;
+        }, []),
+      lower = half(sorted),
+      upper = half([...sorted].reverse());
+
+    return [...lower.slice(0, -1), ...upper.slice(0, -1)];
+  },
+  // How far inside each side of `hull` `point` is, the least of them: below 0 outside it.
+  insideOf = (hull: readonly Point[], [u, v]: Point): number =>
+    hull.length < 3
+      ? -Infinity
+      : Math.min(
+          ...hull.map((a, index) => {
+            const b = hull[(index + 1) % hull.length]!;
+
+            return (
+              ((b[0] - a[0]) * (v - a[1]) - (b[1] - a[1]) * (u - a[0])) /
+              Math.hypot(b[0] - a[0], b[1] - a[1])
+            );
+          })
+        ),
+  // Whether `point` is inside `hull` by `margin` from every side.
+  insideBy = (hull: readonly Point[], point: Point, margin: number): boolean =>
+    insideOf(hull, point) >= margin,
+  // How far `p` is from the segment `a`–`b`.
+  fromSegment = ([pu, pv]: Point, a: Point, b: Point): number => {
+    const du = b[0] - a[0],
+      dv = b[1] - a[1],
+      length = du * du + dv * dv,
+      t =
+        length === 0
+          ? 0
+          : Math.max(
+              0,
+              Math.min(1, ((pu - a[0]) * du + (pv - a[1]) * dv) / length)
+            );
+
+    return Math.hypot(pu - a[0] - du * t, pv - a[1] - dv * t);
+  },
+  // How far `hull` is from the segment `a`–`b` (a point, where they're the same): none where they meet.
+  hullFrom = (hull: readonly Point[], a: Point, b: Point): number => {
+    const edges = hull.map((p, index): [Point, Point] => [
+        p,
+        hull[(index + 1) % hull.length]!,
+      ]),
+      crosses = (p: Point, q: Point, r: Point, s: Point): boolean => {
+        const side = (o: Point, x: Point, y: Point) =>
+          Math.sign(
+            (x[0] - o[0]) * (y[1] - o[1]) - (x[1] - o[1]) * (y[0] - o[0])
+          );
+
+        return (
+          side(p, q, r) !== side(p, q, s) && side(r, s, p) !== side(r, s, q)
+        );
+      };
+
+    if (
+      insideOf(hull, a) >= 0 ||
+      insideOf(hull, b) >= 0 ||
+      edges.some(([p, q]) => crosses(p, q, a, b))
+    ) {
+      return 0;
+    }
+
+    return Math.min(
+      ...edges.flatMap(([p, q]) => [
+        fromSegment(p, a, b),
+        fromSegment(q, a, b),
+        fromSegment(a, p, q),
+        fromSegment(b, p, q),
+      ])
+    );
+  };
+
+// The built-in set's table: every Wonder Civ1 and Civ2 name, in Civ2's order, and none they don't.
+{
+  const names = new Set([
+    ...Object.keys(Civ1Wonders),
+    ...Object.keys(Civ2Wonders),
+  ]);
+
+  expect(
+    'every Wonder Civ1 and Civ2 name has a site in the built-in set',
+    [...names].filter((name) => WONDER_SITES[name] === undefined),
+    []
+  );
+  expect(
+    'the built-in set names no Wonder Civ1 and Civ2 don’t',
+    WONDER_ORDER.filter((name) => !names.has(name)),
+    []
+  );
+  expect(
+    'Civ2’s 28, in its RULES.TXT order',
+    [WONDER_ORDER.length, WONDER_ORDER[0], WONDER_ORDER[6], WONDER_ORDER[27]],
+    [28, 'Pyramids', 'GreatWall', 'CureForCancer']
+  );
+  expect(
+    'the coastal Wonders and the Great Wall',
+    [
+      'Colossus',
+      'MagellansExpedition',
+      'Lighthouse',
+      'GreatWall',
+      'Pyramids',
+    ].map((name) => wonderSiteOf(name).kind),
+    ['harbour', 'harbour', 'coast', 'line', 'land']
+  );
+  expect(
+    'one the table doesn’t know stands on land, choosing after those it does, by name',
+    [
+      wonderSiteOf('TajMahal'),
+      ['TajMahal', 'CureForCancer', 'Pyramids', 'AngkorWat'].sort(
+        byWonderOrder
+      ),
+    ],
+    [{ kind: 'land' }, ['Pyramids', 'CureForCancer', 'AngkorWat', 'TajMahal']]
+  );
+}
+
+// What suits each site.
+{
+  const open = ground('a', 1),
+    coast = ground('b', 1, { shore: true }),
+    shore = sea('c', 1, { shore: true }),
+    quay = sea('d', 1, { shore: true, quay: true }),
+    open_sea = sea('e', 2),
+    steep = ground('f', 1, { steep: true }),
+    taken = ground('g', 1, { taken: true }),
+    unseen = ground('h', 1, { land: false });
+
+  expect(
+    'land and the line on open land; the coast on land beside the sea; a harbour on the sea beside the land, not the quay’s',
+    (['land', 'line', 'coast', 'harbour'] as const).map((kind) =>
+      [open, coast, shore, quay, open_sea, steep, taken, unseen]
+        .filter((square) => suits(kind, square))
+        .map(({ at }) => at)
+        .join('')
+    ),
+    ['ab', 'ab', 'b', 'c']
+  );
+}
+
+// Choosing.
+{
+  const ring1 = [ground('1,0', 1), ground('0,1', 1)],
+    ring2 = [ground('2,0', 2), ground('0,2', 2)];
+
+  expect(
+    'deterministic, and the same whichever order the cities, their Wonders and their squares come in',
+    [
+      byWonder(
+        wonderSites([
+          cityOf(['Pyramids', 'Oracle'], [...ring1, ...ring2]),
+          cityOf(['GreatLibrary'], [ground('9,9', 1)], '8,8', 2),
+        ])
+      ),
+      byWonder(
+        wonderSites([
+          cityOf(['GreatLibrary'], [ground('9,9', 1)], '8,8', 2),
+          cityOf(['Oracle', 'Pyramids'], [...ring2, ...ring1].reverse()),
+        ])
+      ),
+    ].map((placed) => JSON.stringify(placed)),
+    Array(2).fill(
+      JSON.stringify(
+        byWonder(
+          wonderSites([
+            cityOf(['Pyramids', 'Oracle'], [...ring1, ...ring2]),
+            cityOf(['GreatLibrary'], [ground('9,9', 1)], '8,8', 2),
+          ])
+        )
+      )
+    )
+  );
+
+  expect(
+    'the nearest ring first, each Wonder a square of its own',
+    Object.values(
+      byWonder(
+        wonderSites([cityOf(['Pyramids', 'Oracle'], [...ring2, ...ring1])])
+      )
+    ).sort(),
+    ['0,1', '1,0']
+  );
+
+  expect(
+    'the ground it prefers in its ring first, but not before a nearer ring',
+    [
+      byWonder(
+        wonderSites([
+          cityOf(
+            ['Oracle'],
+            [ground('1,0', 1), ground('0,1', 1, { hill: true })]
+          ),
+        ])
+      ),
+      byWonder(
+        wonderSites([
+          cityOf(
+            ['Oracle'],
+            [ground('1,0', 1), ground('2,0', 2, { hill: true })]
+          ),
+        ])
+      ),
+      byWonder(
+        wonderSites([
+          cityOf(
+            ['HangingGardens'],
+            [ground('1,0', 1), ground('0,1', 1, { river: true })]
+          ),
+        ])
+      ),
+    ],
+    [{ Oracle: '0,1' }, { Oracle: '1,0' }, { HangingGardens: '0,1' }]
+  );
+
+  expect(
+    'a special covered only where nothing else in its ring suits it',
+    [
+      byWonder(
+        wonderSites([
+          cityOf(
+            ['Pyramids'],
+            [ground('1,0', 1, { special: true }), ground('0,1', 1)]
+          ),
+        ])
+      ),
+      byWonder(
+        wonderSites([
+          cityOf(
+            ['Pyramids'],
+            [ground('1,0', 1, { special: true }), ground('2,0', 2)]
+          ),
+        ])
+      ),
+    ],
+    [{ Pyramids: '0,1' }, { Pyramids: '1,0' }]
+  );
+
+  expect(
+    'the Great Wall on the outer edge, on a hill there where it can',
+    [
+      byWonder(wonderSites([cityOf(['GreatWall'], [...ring1, ...ring2])])),
+      byWonder(
+        wonderSites([
+          cityOf(
+            ['GreatWall'],
+            [...ring1, ground('2,0', 2), ground('0,2', 2, { hill: true })]
+          ),
+        ])
+      ).GreatWall,
+    ].map((placed) =>
+      typeof placed === 'string'
+        ? placed
+        : ['2,0', '0,2'].includes(placed.GreatWall!)
+    ),
+    [true, '0,2']
+  );
+
+  expect(
+    'a harbour on the sea beside the land, not its quay’s; else the coast; else any land; a coast else any land',
+    [
+      byWonder(
+        wonderSites([
+          cityOf(
+            ['Colossus'],
+            [
+              ground('1,0', 1, { shore: true }),
+              sea('0,1', 1, { shore: true, quay: true }),
+              sea('2,1', 2, { shore: true }),
+            ]
+          ),
+        ])
+      ),
+      [
+        ...wonderSites([
+          cityOf(
+            ['Colossus'],
+            [ground('1,0', 1), ground('0,1', 1, { shore: true })]
+          ),
+        ]),
+      ].map(([at, { kind }]) => `${at} ${kind}`),
+      [...wonderSites([cityOf(['Colossus'], [ground('1,0', 1)])])].map(
+        ([at, { kind }]) => `${at} ${kind}`
+      ),
+      [...wonderSites([cityOf(['Lighthouse'], [ground('1,0', 1)])])].map(
+        ([at, { kind }]) => `${at} ${kind}`
+      ),
+    ],
+    [{ Colossus: '2,1' }, ['0,1 coast'], ['1,0 land'], ['1,0 land']]
+  );
+
+  expect(
+    'more Wonders than squares: those that choose first have them, in the table’s order, whatever order the city lists them in',
+    Object.keys(
+      byWonder(
+        wonderSites([
+          cityOf(
+            [
+              'CureForCancer',
+              'EiffelTower',
+              'Pyramids',
+              'GreatLibrary',
+              'Oracle',
+            ],
+            [ground('1,0', 1), ground('0,1', 1), ground('2,0', 2)]
+          ),
+        ])
+      )
+    ),
+    ['GreatLibrary', 'Oracle', 'Pyramids']
+  );
+
+  {
+    const squares = [...ring1, ...ring2, ground('2,2', 2)],
+      before = byWonder(
+        wonderSites([cityOf(['Pyramids', 'GreatLibrary'], squares)])
+      ),
+      after = byWonder(
+        wonderSites([
+          cityOf(['Pyramids', 'GreatLibrary', 'CureForCancer'], squares),
+        ])
+      );
+
+    expect(
+      'a Wonder built later moves none of those built before it that choose first',
+      [after.Pyramids, after.GreatLibrary],
+      [before.Pyramids, before.GreatLibrary]
+    );
+  }
+
+  expect(
+    'cities sharing squares: each square one Wonder’s, the city with the lower seed choosing first',
+    [
+      ...wonderSites([
+        cityOf(['Pyramids'], [ground('5,5', 1)], '4,4', 9),
+        cityOf(['Oracle'], [ground('5,5', 1)], '6,6', 3),
+      ]),
+    ].map(([at, { city, wonder }]) => `${at} ${city} ${wonder}`),
+    ['5,5 6,6 Oracle']
+  );
+
+  // A sweep: never on water but a harbour, never steep or taken, never two on a square, none on a square not its
+  //  city's.
+  {
+    const faults: string[] = [],
+      names = [...WONDER_ORDER, 'TajMahal'];
+    let random = 7;
+    const next = () => {
+      random = (Math.imul(random, 1103515245) + 12345) >>> 0;
+
+      return random / 4294967296;
+    };
+
+    for (let trial = 0; trial < 300; trial++) {
+      const cities = Array.from(
+        { length: 1 + Math.floor(next() * 3) },
+        (_, c) =>
+          cityOf(
+            names.filter(() => next() < 0.3),
+            Array.from({ length: 4 + Math.floor(next() * 16) }, (_, s) => {
+              const wet = next() < 0.3;
+
+              return ground(
+                // Its own within its city; the same as another city's square of the same number, which it shares.
+                `${s},0`,
+                1 + Math.floor(next() * 2),
+                {
+                  land: !wet && next() < 0.95,
+                  sea: wet,
+                  steep: next() < 0.15,
+                  taken: next() < 0.2,
+                  shore: next() < 0.4,
+                  quay: wet && next() < 0.3,
+                  hill: next() < 0.2,
+                  river: next() < 0.2,
+                  special: next() < 0.2,
+                }
+              );
+            }),
+            `c${c}`,
+            Math.floor(next() * 100)
+          )
+      );
+
+      wonderSites(cities).forEach(({ city, wonder, kind }, at) => {
+        const square = cities
+          .find(({ at: key }) => key === city)!
+          .ground.find((each) => each.at === at);
+
+        if (square === undefined) {
+          faults.push(`${trial}: ${wonder} on ${at}, not its city’s`);
+        } else if (!suits(kind, square)) {
+          faults.push(
+            `${trial}: ${wonder} on ${at}, which doesn’t suit ${kind}`
+          );
+        } else if (square.sea && wonderSiteOf(wonder).kind !== 'harbour') {
+          faults.push(`${trial}: ${wonder} at sea`);
+        }
+      });
+    }
+
+    expect(
+      'in 300 made-up cities, each Wonder on a square of its city’s that suits it, at sea only a harbour’s',
+      faults.slice(0, 5),
+      []
+    );
+  }
+}
+
+// Where one stands, its ground's cleared: no houses spread onto it, nothing grows, and its neighbours' woods stop at
+//  it.
+{
+  const grass = { _: 'Grassland', __: ['Grassland'] },
+    forest = { _: 'Forest', __: ['Forest'] },
+    city = {
+      id: 'City-1',
+      name: 'Town',
+      growth: { size: 9 },
+      improvements: [],
+    },
+    neighbours = [
+      {
+        offset: [0, -1] as const,
+        tile: { city, improvements: [], terrain: grass } as never,
+      },
+      {
+        offset: [1, 0] as const,
+        tile: { city: null, improvements: [], terrain: forest } as never,
+      },
+    ],
+    tile = (terrain: typeof grass, improvements: { _: string }[] = []) =>
+      ({ terrain, improvements, goodyHut: null, isWater: false } as never),
+    without = overlayFor(tile(forest), neighbours),
+    withOne = overlayFor(tile(forest), neighbours, {
+      name: 'Pyramids',
+      kind: 'land',
+    }),
+    fields = overlayFor(tile(grass, [{ _: 'Irrigation' }]), neighbours, {
+      name: 'Pyramids',
+      kind: 'land',
+    }),
+    beside = overlayFor(tile(forest), [{ ...neighbours[1]!, wonder: true }]);
+
+  expect(
+    'without one: the city’s houses and the woods',
+    [without?.suburbs.length, without?.vegetation, without?.woods],
+    [1, true, [[1, 0]]]
+  );
+  expect(
+    'with one: no houses, nothing growing, no woods, the Wonder; the roads past its corners kept clear',
+    [
+      withOne?.suburbs.length,
+      withOne?.vegetation,
+      withOne?.woods,
+      withOne?.wonder,
+      withOne?.paths,
+    ],
+    [0, false, [], { name: 'Pyramids', kind: 'land' }, [[0, -1]]]
+  );
+  expect('fields stay, giving way to it', fields?.irrigation, 'irrigation');
+  expect('woods beside one don’t run across to it', beside?.woods, []);
+}
+
+// Where on its square a Wonder's placeholder stands (`wonderSiteOn`): a square at (5, 5) on the square grid.
+{
+  const place = {
+      centre: [5.5, 5.5] as const,
+      toward: ([dx, dy]: readonly [number, number]) =>
+        [5.5 + dx, 5.5 + dy] as const,
+      owns: (u: number, v: number) =>
+        Math.floor(u) === 5 && Math.floor(v) === 5,
+    },
+    open: WonderClear = {
+      lines: [],
+      line: 0.05,
+      lanes: [],
+      lane: WALKWAY,
+      channels: [],
+      taken: [],
+      stand: UNIT_ROOM,
+      ground: () => 1,
+    },
+    on = (clear: Partial<WonderClear>) =>
+      wonderSiteOn(place, { ...open, ...clear }),
+    corners = (clear: Partial<WonderClear>) => {
+      const site = on(clear);
+
+      return site === null ? [] : siteFootprint(site);
+    },
+    site = on({}),
+    road: [readonly [number, number], readonly [number, number]] = [
+      [5.5, 5.5],
+      [5.5, 5],
+    ],
+    river: [readonly [number, number], readonly [number, number], number] = [
+      [5, 5.2],
+      [6, 5.2],
+      0.06,
+    ];
+
+  expect(
+    'on open ground: the largest, north of the middle, facing it, clear of the unit’s stand, on its square',
+    site === null
+      ? null
+      : [
+          [site.width, site.depth],
+          site.at[1] < 5.5,
+          Math.abs(site.facing) < 1e-9,
+          fromSite([5.5, 5.5], site) >= open.stand + GAP - 1e-9,
+          siteFootprint(site).every(([u, v]) => place.owns(u, v)),
+        ],
+    [WONDER_FOOTINGS[0], true, true, true, true]
+  );
+  expect(
+    'clear of the water, a road, the way into a city, a special, a river; none where it’s all wet',
+    [
+      corners({ ground: (_u, v) => (v < 5.5 ? -1 : 1) }).every(
+        ([, v]) => v >= 5.5
+      ),
+      apart(corners({ lines: [road] }), strip(road, 0.05), GAP - 1e-9),
+      apart(corners({ lanes: [road] }), strip(road, WALKWAY), GAP - 1e-9),
+      fromFootprint([5.5, 5.15], corners({ taken: [[5.5, 5.15, 0.1]] })) >=
+        0.1 + GAP - 1e-9,
+      apart(corners({ channels: [river] }), channelStrip(river), GAP - 1e-9),
+      on({ ground: () => -1 }),
+    ],
+    [true, true, true, true, true, null]
+  );
+  {
+    // Pushed out by something big at its middle, as far as its edge: on the square, or none.
+    const pushed = on({ taken: [[5.5, 5.5, 0.4]] });
+
+    expect(
+      'pushed out to its square’s edge: on the square, or none',
+      pushed === null ||
+        siteFootprint(pushed).every(([u, v]) => place.owns(u, v)),
+      true
+    );
+  }
+}
+
+// Laid on a square of forest, on every grid, a city beside it each way in turn: nothing grows where a Wonder stands;
+//  its placeholder clear of the unit's stand at its middle, its ring and a fortified unit's bank, and of the way units
+//  walk from its middle into the city, to where they stand in front of its buildings.
+{
+  const forest = { _: 'Forest', __: ['Forest'], features: [] },
+    { r, g, b } = new Color(WONDER_STONE),
+    faults: string[] = [];
+
+  (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
+    (topologyId) => {
+      const world = new World({
+          _: 'World',
+          __: ['World', 'DataObject'],
+          id: 'world',
+          width: 12,
+          height: 12,
+          topologyId,
+          tiles: Array.from({ length: 144 }, (_, index) => ({
+            x: index % 12,
+            y: Math.floor(index / 12),
+            terrain: forest,
+            improvements: [],
+            units: [],
+            city: null,
+            goodyHut: null,
+            isWater: false,
+          })) as never,
+        }),
+        { layout } = new Land(world),
+        topology = world.topology(),
+        [x, y] = [5, 5],
+        place: OverlayPlace = {
+          centre: layout.centre(x, y),
+          toward: ([dx, dy]) => layout.centre(x + dx, y + dy),
+          radius: 0.5,
+          inner: 0.35,
+          heightAt: () => 0,
+          seed: Math.imul(x, 73856093) ^ Math.imul(y, 19349663),
+          latitude: 0.5,
+          outline: layout.outline(x, y),
+          owns: (u, v) => {
+            const [tx, ty] = layout.tileAt(u, v);
+
+            return tx === x && ty === y;
+          },
+          around: topology
+            .directions()
+            .map((direction) => topology.offset(direction, x, y)),
+          period: layout.period(),
+        },
+        offsets = topology
+          .directions()
+          .map((direction) => topology.offset(direction, x, y)),
+        // Laid with a city at `cityAt`, by offset, and a Wonder, or none.
+        laid = (
+          cityAt: readonly [number, number],
+          wonder: boolean
+        ): { grown: number; stone: [number, number][] } => {
+          const into = soup(),
+            { grown } = layOverlay(
+              overlayFor(
+                { terrain: forest, improvements: [], goodyHut: null } as never,
+                offsets.map((offset) => ({
+                  offset,
+                  tile: {
+                    terrain: forest,
+                    improvements: [],
+                    city:
+                      offset[0] === cityAt[0] && offset[1] === cityAt[1]
+                        ? { id: 'City-1', name: 'Town', growth: { size: 3 } }
+                        : null,
+                  } as never,
+                })),
+                wonder ? { name: 'Pyramids', kind: 'land' } : null
+              )!,
+              place,
+              into
+            ),
+            stone: [number, number][] = [];
+
+          for (let index = 0; index < into.colours.length; index += 3) {
+            if (
+              [r, g, b].every(
+                (part, n) => Math.abs(into.colours[index + n]! - part) < 1e-4
+              )
+            ) {
+              stone.push([into.positions[index]!, into.positions[index + 2]!]);
+            }
+          }
+
+          return { grown: grown.length, stone };
+        };
+      offsets.forEach((cityAt) => {
+        const without = laid(cityAt, false),
+          { grown, stone } = laid(cityAt, true),
+          [su, sv] = place.toward(cityAt),
+          stand: [number, number] = [su, sv + IN_FRONT_OF_CITY],
+          way = `${topologyId} city at ${cityAt}`;
+
+        if (without.grown === 0 || grown !== 0) {
+          faults.push(
+            `${way}: ${without.grown} grown without a Wonder, ${grown} with one`
+          );
+        }
+
+        if (stone.length === 0) {
+          faults.push(`${way}: no placeholder`);
+        }
+
+        {
+          // Its platform's outline, as far round as its stone reaches.
+          const hull = hullOf(stone),
+            fromMiddle = hullFrom(hull, place.centre, place.centre),
+            fromWay = hullFrom(hull, place.centre, stand),
+            fromStand = hullFrom(hull, stand, stand);
+
+          if (
+            fromMiddle < UNIT_ROOM + GAP - 1e-6 ||
+            fromWay < WALKWAY - 1e-6 ||
+            fromStand < UNIT_ROOM + GAP - 1e-6
+          ) {
+            faults.push(
+              `${way}: its stone ${fromMiddle.toFixed(
+                3
+              )} from the middle, ${fromWay.toFixed(
+                3
+              )} from the way in, ${fromStand.toFixed(3)} from the city's stand`
+            );
+          }
+        }
+      });
+    }
+  );
+
+  expect(
+    'in a forest on every grid, a city beside it each way: nothing grown where a Wonder stands, its placeholder clear of the unit’s stand, ring and bank and of the way into the city',
+    [...new Set(faults)].slice(0, 6),
+    []
+  );
+}
+
+// On every grid's land, as it's laid.
+{
+  // Two chunks across and down (`chunkGrid`'s, about 16 across), so what's laid on one can be laid apart from
+  //  another's.
+  const size = 34,
+    rgb = (css: string): [number, number, number] => {
+      const { r, g, b } = new Color(css);
+
+      return [r, g, b];
+    },
+    stone = rgb(WONDER_STONE),
+    wonder = (name: string) => ({
+      _: name,
+      __: [name, 'Wonder', 'CityImprovement'],
+    }),
+    // A world `size` square on `topologyId`: grassland, fields round the city, a hill beside it, the sea along its
+    //  foot, and a city at `at` with `wonders`, size `citySize`, its area those within two steps of it.
+    worldOf = (
+      topologyId: TopologyId,
+      at: readonly [number, number],
+      wonders: string[],
+      citySize: number
+    ) => {
+      const tiles = Array.from({ length: size * size }, (_, index) => {
+          const x = index % size,
+            y = Math.floor(index / size),
+            water = y >= size - 4,
+            terrain = water ? 'Ocean' : 'Grassland';
+
+          return {
+            x,
+            y,
+            terrain: { _: terrain, __: [terrain], features: [] },
+            improvements:
+              !water && Math.abs(x - at[0]) <= 1 && Math.abs(y - at[1]) <= 1
+                ? [{ _: 'Irrigation' }]
+                : [],
+            units: [],
+            city: null as unknown,
+            goodyHut: null,
+            isWater: water,
+          };
+        }),
+        world = new World({
+          _: 'World',
+          __: ['World', 'DataObject'],
+          id: 'world',
+          width: size,
+          height: size,
+          topologyId,
+          tiles: tiles as never,
+        }),
+        topology = world.topology(),
+        // The first way round from it, on every grid a neighbour.
+        hill = topology.neighbour(at[0], at[1], topology.directions()[0]!)!,
+        area = new Set([`${at[0]},${at[1]}`]);
+      let edge = [at];
+
+      tiles[hill[1] * size + hill[0]]!.terrain = {
+        _: 'Hills',
+        __: ['Hills'],
+        features: [],
+      };
+
+      for (let ring = 0; ring < 2; ring++) {
+        edge = edge.flatMap(([x, y]) =>
+          topology
+            .directions()
+            .map((direction) => topology.neighbour(x, y, direction))
+            .filter((next): next is [number, number] => next !== null)
+            .filter(([nx, ny]) => !area.has(`${nx},${ny}`))
+            .map((next) => {
+              area.add(`${next[0]},${next[1]}`);
+
+              return next;
+            })
+        );
+      }
+
+      const city = {
+        id: 'City-Wonders',
+        name: 'Wonders',
+        growth: { size: citySize },
+        player: { era: 'classical' },
+        improvements: wonders.map(wonder),
+        tiles: [...area].map((key) => {
+          const [x, y] = key.split(',').map(Number);
+
+          return { x, y };
+        }),
+        tilesWorked: [],
+      };
+
+      tiles[at[1] * size + at[0]]!.city = city;
+
+      return { world, tiles, city, hill: `${hill[0]},${hill[1]}` };
+    },
+    // A stage that keeps each chunk's overlay as it's handed it, by `i,j`: its points where they are on the ground, and
+    //  their colours.
+    recording = () => {
+      const overlays = new Map<
+        string,
+        { positions: Float32Array; colours: Float32Array } | null
+      >();
+
+      return {
+        overlays,
+        stage: {
+          setChunk: () => undefined,
+          setOverlay: (
+            i: number,
+            j: number,
+            mesh: {
+              positions: Float32Array;
+              colours: Float32Array;
+              u: number;
+              v: number;
+            } | null
+          ) =>
+            overlays.set(
+              `${i},${j}`,
+              mesh === null
+                ? null
+                : {
+                    positions: Float32Array.from(
+                      mesh.positions,
+                      (value, index) =>
+                        index % 3 === 0
+                          ? value + mesh.u
+                          : index % 3 === 2
+                          ? value + mesh.v
+                          : value
+                    ),
+                    colours: mesh.colours,
+                  }
+            ),
+        } as unknown as Stage,
+      };
+    },
+    // How many of the points handed the stage are a placeholder's stone.
+    stoneIn = (overlays: ReturnType<typeof recording>['overlays']): number =>
+      [...overlays.values()].reduce((count, mesh) => {
+        let found = count;
+
+        for (
+          let index = 0;
+          mesh !== null && index < mesh.colours.length;
+          index += 3
+        ) {
+          if (
+            stone.every(
+              (part, n) => Math.abs(mesh.colours[index + n]! - part) < 1e-4
+            )
+          ) {
+            found++;
+          }
+        }
+
+        return found;
+      }, 0),
+    // Each chunk's overlay, as it was handed the stage, written out to compare.
+    written = (overlays: ReturnType<typeof recording>['overlays']) =>
+      new Map(
+        [...overlays].map(([key, mesh]) => [
+          key,
+          mesh === null
+            ? 'null'
+            : JSON.stringify([
+                Array.from(mesh.positions),
+                Array.from(mesh.colours),
+              ]),
+        ])
+      ),
+    faults: string[] = [];
+
+  (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
+    (topologyId) => {
+      const at = [7, size - 6] as const,
+        wonders = ['Pyramids', 'Oracle', 'Lighthouse', 'Colossus', 'GreatWall'],
+        { world, tiles, city, hill } = worldOf(topologyId, at, wonders, 8),
+        land = new Land(world),
+        sites = land.wonderSites(),
+        areaKeys = new Set(city.tiles.map(({ x, y }) => `${x},${y}`)),
+        onSea = (key: string) => {
+          const [x, y] = key.split(',').map(Number) as [number, number];
+
+          return world.get(x, y).isWater;
+        };
+
+      // Each of them, on a square of its city's area but its own; at sea only the Colossus.
+      expect(
+        `${topologyId}: each Wonder on a square of its city’s area, but its own, at sea only the Colossus`,
+        [
+          [...sites.values()].map(({ wonder }) => wonder).sort(),
+          [...sites.keys()].every(
+            (key) => areaKeys.has(key) && key !== `${at[0]},${at[1]}`
+          ),
+          [...sites]
+            .filter(([key]) => onSea(key))
+            .map(([, { wonder }]) => wonder),
+        ],
+        [[...wonders].sort(), true, ['Colossus']]
+      );
+      expect(
+        `${topologyId}: the Oracle on the hill beside it`,
+        [...sites].find(([, { wonder }]) => wonder === 'Oracle')?.[0],
+        hill
+      );
+
+      // As the city grows and works other squares: no Wonder moves.
+      {
+        const before = JSON.stringify([...sites]);
+        const moved: number[] = [];
+
+        [1, 4, 12, 20].forEach((grown) => {
+          city.growth.size = grown;
+          city.tilesWorked = city.tiles.slice(0, grown) as never;
+          land.changed([[at[0], at[1]]], 0, 0);
+
+          if (JSON.stringify([...land.wonderSites()]) !== before) {
+            moved.push(grown);
+          }
+        });
+        expect(`${topologyId}: none moves as the city grows`, moved, []);
+        city.growth.size = 8;
+        land.changed([[at[0], at[1]]], 0, 0);
+      }
+
+      // Laid as it's laid on a page played on, the same as on a page loaded afresh: a Wonder built, then the ground
+      //  under others taken (a mine), which moves them, two squares out too; and every chunk's overlay as a fresh Land
+      //  lays it.
+      {
+        const { overlays, stage } = recording();
+
+        land.queueAll(0, 0);
+        land.build(stage, null);
+
+        city.improvements.push(wonder('CureForCancer'));
+        land.changed([[at[0], at[1]]], 0, 0);
+        land.build(stage, null);
+
+        const taken = [...land.wonderSites()]
+          .filter(([, { wonder: name }]) =>
+            ['Pyramids', 'GreatWall'].includes(name)
+          )
+          .map(([key]) => key.split(',').map(Number) as [number, number]);
+
+        taken.forEach(([x, y]) =>
+          tiles[y * size + x]!.improvements.push({ _: 'Mine' })
+        );
+        land.changed(taken, 0, 0);
+        land.build(stage, null);
+
+        const fresh = new Land(world),
+          { overlays: freshOverlays, stage: freshStage } = recording();
+
+        fresh.queueAll(0, 0);
+        fresh.build(freshStage, null);
+
+        expect(
+          `${topologyId}: after a Wonder’s built and mines dug under two, its Wonders where a fresh map has them, moved off the mines`,
+          [
+            JSON.stringify([...land.wonderSites()].sort()) ===
+              JSON.stringify([...fresh.wonderSites()].sort()),
+            taken.every(([x, y]) => !land.wonderSites().has(`${x},${y}`)),
+          ],
+          [true, true]
+        );
+        {
+          const mine = written(overlays);
+
+          expect(
+            `${topologyId}: every chunk laid as a fresh map lays it`,
+            [...written(freshOverlays)]
+              .filter(([key, laid]) => laid !== mine.get(key))
+              .map(([key]) => key),
+            []
+          );
+        }
+      }
+
+      // What's laid on each Wonder's square on land: its placeholder, on its square, clear of the unit's stand at its
+      //  middle, out of the water; and, hidden with the towns (`t`), none.
+      {
+        // The points `from` lays in any of `csses`, by the square they're on.
+        const laidIn = (
+          from: Land,
+          csses: readonly string[]
+        ): Map<string, [number, number, number][]> => {
+          const wanted = csses.map(rgb);
+          const found = new Map<string, [number, number, number][]>(),
+            chunks = new Set(
+              Array.from({ length: size * size }, (_, index) =>
+                from.overlayKeyOf(index % size, Math.floor(index / size))
+              )
+            );
+
+          chunks.forEach((chunk) => {
+            {
+              const [i, j] = chunk.split(',').map(Number) as [number, number],
+                mesh = from.overlayOf(i, j);
+
+              for (
+                let index = 0;
+                mesh !== null && index < mesh.positions.length;
+                index += 3
+              ) {
+                if (
+                  wanted.some((colour) =>
+                    colour.every(
+                      (part, n) =>
+                        Math.abs(mesh.colours[index + n]! - part) < 1e-4
+                    )
+                  )
+                ) {
+                  const u = mesh.positions[index]! + mesh.u,
+                    v = mesh.positions[index + 2]! + mesh.v,
+                    [x, y] = from.layout.tileAt(u, v),
+                    key = `${x},${y}`;
+
+                  found.set(key, [
+                    ...(found.get(key) ?? []),
+                    [u, mesh.positions[index + 1]!, v],
+                  ]);
+                }
+              }
+            }
+          });
+
+          return found;
+        };
+        const laidStone = (from: Land) => laidIn(from, [WONDER_STONE]);
+
+        const stoneAt = laidStone(land),
+          fieldsAt = laidIn(land, FIELD_COLOURS),
+          farmsAt = laidIn(land, FARMSTEAD_COLOURS),
+          onLand = [...land.wonderSites()].filter(
+            ([, { kind }]) => kind !== 'harbour'
+          );
+
+        expect(
+          `${topologyId}: a placeholder on each Wonder’s square on land, and nowhere else`,
+          [...stoneAt.keys()].sort(),
+          onLand.map(([key]) => key).sort()
+        );
+
+        onLand.forEach(([key, { wonder: name }]) => {
+          const [x, y] = key.split(',').map(Number) as [number, number],
+            [cu, cv] = land.layout.centre(x, y),
+            points = stoneAt.get(key) ?? [],
+            // From its platform's outline, as far round as its stone reaches.
+            nearest = hullFrom(
+              hullOf(points.map(([u, , v]) => [u, v] as const)),
+              [cu, cv],
+              [cu, cv]
+            );
+
+          if (nearest < UNIT_ROOM + GAP - 1e-6) {
+            faults.push(
+              `${topologyId} ${name} at ${key}: ${nearest.toFixed(
+                3
+              )} from its middle`
+            );
+          }
+
+          if (points.some(([u, , v]) => land.heightAt(u, v) < 0)) {
+            faults.push(`${topologyId} ${name} at ${key}: in the water`);
+          }
+
+          // Its platform's footprint, as far round as its stone reaches, drawn in a little: no field under it, and no
+          //  farm on its square.
+          const hull = hullOf(points.map(([u, , v]) => [u, v] as const)),
+            under = (fieldsAt.get(key) ?? []).filter(([u, , v]) =>
+              insideBy(hull, [u, v], 0.005)
+            );
+
+          if (under.length > 0) {
+            faults.push(
+              `${topologyId} ${name} at ${key}: ${under.length} of its fields’ points under it`
+            );
+          }
+
+          if (farmsAt.has(key)) {
+            faults.push(
+              `${topologyId} ${name} at ${key}: a farm on its square`
+            );
+          }
+        });
+
+        expect(
+          `${topologyId}: fields beside a Wonder on its square, round it`,
+          onLand.some(([key]) => (fieldsAt.get(key) ?? []).length > 0),
+          true
+        );
+
+        land.showTowns(false, 0, 0);
+        expect(
+          `${topologyId}: none with the towns hidden`,
+          laidStone(land).size,
+          0
+        );
+        land.showTowns(true, 0, 0);
+      }
+
+      // A Wonder built two squares out, its city's neighbours all mined: laid where it stands as a fresh map lays it,
+      //  though nothing beside it changed; then hidden with the towns (`t`), and shown again, as the map's kept chunks
+      //  are taken again.
+      {
+        // Where the city stands: somewhere a square two out from it is in a chunk none of the squares beside it are.
+        //  Every other square of its area is mined, so its Wonders stand there, laid only as their own squares are.
+        const besideOf = (
+            world: World,
+            [x, y]: readonly [number, number]
+          ): [number, number][] =>
+            world
+              .topology()
+              .directions()
+              .map((direction) => world.topology().neighbour(x, y, direction))
+              .filter((next): next is [number, number] => next !== null),
+          probe = worldOf(topologyId, [2, 2], [], 8),
+          keys = new Land(probe.world),
+          // Its area's squares two out, in a chunk none of the squares beside it are, on land.
+          farOf = (centre: readonly [number, number]) => {
+            const ring1 = besideOf(probe.world, centre),
+              near = new Set(
+                [centre, ...ring1].map(([x, y]) => keys.overlayKeyOf(x, y))
+              ),
+              ring2 = new Set(
+                ring1.flatMap((square) =>
+                  besideOf(probe.world, square).map(([x, y]) => `${x},${y}`)
+                )
+              );
+
+            ring1.forEach(([x, y]) => ring2.delete(`${x},${y}`));
+            ring2.delete(`${centre[0]},${centre[1]}`);
+
+            return [...ring2]
+              .map((key) => key.split(',').map(Number) as [number, number])
+              .filter(
+                ([x, y]) =>
+                  !near.has(keys.overlayKeyOf(x, y)) &&
+                  !probe.world.get(x, y).isWater
+              );
+          },
+          // The first, along the rows, of the land's squares two from its edges.
+          centre = Array.from(
+            { length: (size - 4) * (size - 8) },
+            (_, index): [number, number] => [
+              2 + (index % (size - 4)),
+              2 + Math.floor(index / (size - 4)),
+            ]
+          ).find((each) => farOf(each).length >= 2)!,
+          far = new Set(farOf(centre).map(([x, y]) => `${x},${y}`)),
+          out = worldOf(topologyId, centre, ['Pyramids'], 8),
+          beside = besideOf(out.world, centre);
+
+        out.city.tiles
+          .filter(({ x, y }) => !far.has(`${x},${y}`))
+          .forEach(({ x, y }) =>
+            out.tiles[y * size + x]!.improvements.push({ _: 'Mine' })
+          );
+
+        const played = new Land(out.world),
+          { overlays, stage } = recording();
+
+        played.queueAll(0, 0);
+        played.build(stage, null);
+        out.city.improvements.push(wonder('GreatLibrary'));
+        played.changed([[centre[0], centre[1]]], 0, 0);
+        played.build(stage, null);
+
+        const fresh = new Land(out.world),
+          { overlays: freshOverlays, stage: freshStage } = recording(),
+          library = [...played.wonderSites()].find(
+            ([, { wonder: name }]) => name === 'GreatLibrary'
+          )?.[0],
+          mine = written(overlays);
+
+        fresh.queueAll(0, 0);
+        fresh.build(freshStage, null);
+        expect(
+          `${topologyId}: a Wonder built two squares out, its city’s neighbours mined, laid there as a fresh map lays it`,
+          [
+            library !== undefined &&
+              far.has(library) &&
+              !beside.some(([x, y]) => `${x},${y}` === library),
+            [...written(freshOverlays)]
+              .filter(([key, laid]) => laid !== mine.get(key))
+              .map(([key]) => key),
+          ],
+          [true, []]
+        );
+
+        const shown = stoneIn(overlays);
+
+        played.showTowns(false, 0, 0);
+        played.build(stage, null);
+
+        const hidden = stoneIn(overlays);
+
+        played.showTowns(true, 0, 0);
+        played.build(stage, null);
+        expect(
+          `${topologyId}: its Wonders hidden with the towns, and shown again`,
+          [shown > 0, hidden, stoneIn(overlays) === shown],
+          [true, 0, true]
+        );
+      }
+
+      // A city on the coast: one neighbour of sea, the square its quay's street runs down to, and the sea all round
+      //  two out; a hill beside it with a hut on it. The Colossus at sea two out, not on its quay; the Lighthouse on
+      //  the coast; the Oracle not on the hill the hut takes. And what's worked out again: only for a change near a
+      //  Wonder, or to a city's Wonders.
+      {
+        const centre = [10, 10] as const,
+          coast = worldOf(
+            topologyId,
+            centre,
+            ['Colossus', 'Lighthouse', 'Oracle'],
+            8
+          ),
+          topology = coast.world.topology(),
+          beside = topology
+            .directions()
+            .map((direction) =>
+              topology.neighbour(centre[0], centre[1], direction)
+            )
+            .filter((next): next is [number, number] => next !== null),
+          ring1 = new Set(beside.map(([x, y]) => `${x},${y}`)),
+          quay = beside[0]!,
+          hill = beside[Math.floor(beside.length / 2)]!,
+          tileAt = ([x, y]: readonly [number, number]) =>
+            coast.tiles[y * size + x]!,
+          sea = (at: readonly [number, number]) => {
+            Object.assign(tileAt(at), {
+              terrain: { _: 'Ocean', __: ['Ocean'], features: [] },
+              improvements: [],
+              isWater: true,
+            });
+          };
+
+        coast.city.tiles
+          .filter(
+            ({ x, y }) =>
+              !ring1.has(`${x},${y}`) && (x !== centre[0] || y !== centre[1])
+          )
+          .forEach(({ x, y }) => sea([x, y]));
+        sea(quay);
+        Object.assign(tileAt(hill), {
+          terrain: { _: 'Hills', __: ['Hills'], features: [] },
+          goodyHut: { _: 'GoodyHut' },
+        });
+
+        const coastal = new Land(coast.world),
+          placed = Object.fromEntries(
+            [...coastal.wonderSites()].map(([key, { wonder, kind }]) => [
+              wonder,
+              { key, kind },
+            ])
+          );
+
+        expect(
+          `${topologyId}: on the coast, the Colossus at sea two out, not on its quay; the Lighthouse on the coast; the Oracle not on the hut’s hill`,
+          [
+            placed.Colossus?.kind,
+            placed.Colossus !== undefined &&
+              !ring1.has(placed.Colossus.key) &&
+              placed.Colossus.key !== `${quay[0]},${quay[1]}`,
+            placed.Lighthouse?.kind,
+            placed.Oracle !== undefined &&
+              placed.Oracle.key !== `${hill[0]},${hill[1]}`,
+          ],
+          ['harbour', true, 'coast', true]
+        );
+
+        // Squares far from it, a city founded far off with no Wonders, and a road built and a unit stepping in its
+        //  area: worked out as they were, as none moves a Wonder. A mine dug in its area, and the city's Wonders:
+        //  worked out again.
+        const kept = coastal.wonderSites(),
+          far = tileAt([25, 3]);
+
+        far.improvements.push({ _: 'Road' });
+        coastal.changed([[25, 3]], 0, 0);
+
+        const afterFar = coastal.wonderSites();
+
+        (tileAt([28, 3]) as { city: unknown }).city = {
+          id: 'City-Far',
+          name: 'Far',
+          growth: { size: 1 },
+          improvements: [],
+        };
+        coastal.changed([[28, 3]], 0, 0);
+
+        const afterFounded = coastal.wonderSites();
+
+        tileAt(beside[1]!).improvements.push({ _: 'Road' });
+        (tileAt(beside[1]!) as { units: unknown[] }).units.push({
+          id: 'Warrior-1',
+        });
+        coastal.changed([beside[1]!], 0, 0);
+
+        const afterNear = coastal.wonderSites();
+
+        tileAt(beside[1]!).improvements.push({ _: 'Mine' });
+        coastal.changed([beside[1]!], 0, 0);
+
+        const afterMine = coastal.wonderSites();
+
+        coast.city.improvements.push(wonder('Pyramids'));
+        coastal.changed([[centre[0], centre[1]]], 0, 0);
+
+        expect(
+          `${topologyId}: worked out again only for what moves a Wonder: a mine in its area, a city’s Wonders`,
+          [
+            afterFar === kept,
+            afterFounded === kept,
+            afterNear === kept,
+            afterMine === kept,
+            [...coastal.wonderSites().values()].some(
+              ({ wonder: name }) => name === 'Pyramids'
+            ),
+          ],
+          [true, true, true, false, true]
+        );
+      }
+    }
+  );
+
+  expect(
+    'on every grid, each placeholder clear of the unit’s stand at its square’s middle, and out of the water',
+    faults,
+    []
+  );
+
+  // By hand, on the square grid: what a Wonder's site reads of the land, through `Land`.
+  {
+    const centre = [10, 10] as const,
+      // The squares a fat cross round (`cx`, `cy`), as Civ1's rules send a city's area, but its corners.
+      crossOf = ([cx, cy]: readonly [number, number], reach = 2) =>
+        Array.from({ length: (reach * 2 + 1) ** 2 }, (_, index) => [
+          cx - reach + (index % (reach * 2 + 1)),
+          cy - reach + Math.floor(index / (reach * 2 + 1)),
+        ])
+          .filter(
+            ([x, y]) =>
+              Math.abs(x! - cx) !== reach || Math.abs(y! - cy) !== reach
+          )
+          .map(([x, y]) => ({ x: x!, y: y! })),
+      // A world of grassland but where `terrainAt` says, with a city at `centre` with `wonders`, its area `tiles`.
+      handBuilt = (
+        wonders: string[],
+        terrainAt: (x: number, y: number) => string = () => 'Grassland',
+        tiles: { x: number; y: number }[] | undefined = crossOf(centre)
+      ) => {
+        const made = worldOf('square', centre, wonders, 8);
+
+        made.tiles.forEach((tile) => {
+          const terrain = terrainAt(tile.x, tile.y);
+
+          Object.assign(tile, {
+            terrain: { _: terrain, __: [terrain], features: [] },
+            improvements: [],
+            isWater: terrain === 'Ocean',
+          });
+        });
+        Object.assign(made.city, { tiles });
+
+        return made;
+      },
+      // Where each Wonder stands, by its name, in order: its square and the ground it found.
+      placedIn = (land: Land) =>
+        Object.fromEntries(
+          [...land.wonderSites()]
+            .map(([key, { wonder: name, kind }]) => [name, `${key} ${kind}`])
+            .sort(([a], [b]) => (a! < b! ? -1 : 1))
+        );
+
+    // Mountains, a square never seen and a city in its area: none taken. A river square for the Hanging Gardens, the
+    //  next for the Great Library, and the Oracle three steps out, where the area's sent that far.
+    {
+      const areaOf = new Set(crossOf(centre).map(({ x, y }) => `${x},${y}`)),
+        free: { [key: string]: string } = {
+          '11,10': 'Mountains',
+          '9,10': 'Unknown',
+          '10,12': 'River',
+          '8,10': 'Grassland',
+          '13,10': 'Grassland',
+        },
+        made = handBuilt(
+          ['HangingGardens', 'GreatLibrary', 'Oracle'],
+          (x, y) => free[`${x},${y}`] ?? 'Grassland',
+          [...crossOf(centre), { x: 13, y: 10 }]
+        );
+
+      // Every other square of its area mined, and a city beside it.
+      made.tiles.forEach((tile) => {
+        const key = `${tile.x},${tile.y}`;
+
+        if (areaOf.has(key) && free[key] === undefined && key !== '10,10') {
+          tile.improvements.push({ _: 'Mine' });
+        }
+      });
+      (made.tiles[10 * size + 10 + 1 - size] as { city: unknown }).city = {
+        id: 'City-Other',
+        name: 'Other',
+        growth: { size: 1 },
+        improvements: [],
+      };
+      (made.tiles[9 * size + 11]!.improvements as { _: string }[]).length = 0;
+
+      expect(
+        'by hand: never on mountains, a square never seen or a city; the river preferred; out three steps where the area reaches',
+        placedIn(new Land(made.world)),
+        {
+          GreatLibrary: '8,10 land',
+          HangingGardens: '10,12 land',
+          Oracle: '13,10 land',
+        }
+      );
+    }
+
+    // A city with no area sent, or an empty one: two steps round it.
+    expect(
+      'by hand: a city with an empty area sent: the squares two steps round it',
+      Object.keys(
+        placedIn(new Land(handBuilt(['Pyramids'], undefined, []).world))
+      ),
+      ['Pyramids']
+    );
+
+    // A city's first Wonder, far from any other Wonder city; and a world replaced with nothing released.
+    {
+      const made = handBuilt([]),
+        land = new Land(made.world),
+        { overlays, stage } = recording();
+
+      land.queueAll(0, 0);
+      land.build(stage, null);
+      made.city.improvements.push(wonder('Pyramids'));
+      land.changed([[centre[0], centre[1]]], 0, 0);
+      land.build(stage, null);
+
+      const first = stoneIn(overlays);
+
+      made.city.improvements.push(wonder('GreatLibrary'));
+      land.changed([], 0, 0, true);
+      land.build(stage, null);
+
+      expect(
+        'by hand: a city’s first Wonder laid; one more laid with the world replaced',
+        [
+          first > 0,
+          Object.keys(placedIn(land)).sort(),
+          stoneIn(overlays) > first,
+        ],
+        [true, ['GreatLibrary', 'Pyramids'], true]
+      );
+    }
+
+    // Another city's quay: the Colossus not on it; and when that city's sea changes, two steps past the area, where
+    //  the map played on has it is where a fresh map does.
+    {
+      const sea = new Set(['12,10']),
+        made = handBuilt(['Colossus', 'Pyramids'], (x, y) =>
+          sea.has(`${x},${y}`) ? 'Ocean' : 'Grassland'
+        );
+
+      (made.tiles[10 * size + 13] as { city: unknown }).city = {
+        id: 'City-Quay',
+        name: 'Quay',
+        growth: { size: 1 },
+        improvements: [],
+      };
+
+      const land = new Land(made.world),
+        before = placedIn(land).Colossus;
+
+      ['14,9', '14,10', '14,11'].forEach((key) => {
+        const [x, y] = key.split(',').map(Number) as [number, number];
+
+        Object.assign(made.tiles[y * size + x]!, {
+          terrain: { _: 'Ocean', __: ['Ocean'], features: [] },
+          isWater: true,
+        });
+      });
+      land.changed(
+        [
+          [14, 9],
+          [14, 10],
+          [14, 11],
+        ],
+        0,
+        0
+      );
+
+      expect(
+        'by hand: another city’s quay kept free, and when its sea changes, the Colossus where a fresh map has it',
+        [before !== '12,10 harbour', placedIn(land).Colossus],
+        [true, placedIn(new Land(made.world)).Colossus]
+      );
+    }
+
+    // What the map watches: a special or a hut on a Wonder's square, a city's area widened, and the sea beside its
+    //  area. Each moves a Wonder, so the map played on has it where a fresh map does.
+    {
+      const areaOf = new Set(crossOf(centre).map(({ x, y }) => `${x},${y}`)),
+        // A city with `wonders` whose area's all mined but `free`, by key.
+        mined = (wonders: string[], free: string[]) => {
+          const made = handBuilt(wonders);
+
+          made.tiles.forEach((tile) => {
+            const key = `${tile.x},${tile.y}`;
+
+            if (areaOf.has(key) && !free.includes(key) && key !== '10,10') {
+              tile.improvements.push({ _: 'Mine' });
+            }
+          });
+
+          return made;
+        },
+        // Changes the square at `key` by `change`, tells the map, and says where it has its Wonders, and a fresh one.
+        after = (
+          made: ReturnType<typeof handBuilt>,
+          land: Land,
+          key: string,
+          change: (tile: (typeof made.tiles)[number]) => void
+        ) => {
+          const [x, y] = key.split(',').map(Number) as [number, number];
+
+          change(made.tiles[y * size + x]!);
+          land.changed([[x, y]], 0, 0);
+
+          return [placedIn(land), placedIn(new Land(made.world))];
+        },
+        // Where the Pyramids stand, of the two squares left free.
+        pyramidsOn = (land: Land) => placedIn(land).Pyramids!.split(' ')[0]!;
+
+      {
+        const made = mined(['Pyramids'], ['11,10', '9,10']),
+          land = new Land(made.world),
+          [played, fresh] = after(made, land, pyramidsOn(land), (tile) => {
+            tile.terrain.features = [{ _: 'Wheat' }] as never;
+          });
+
+        expect('by hand: a special on its square moves it', played, fresh);
+      }
+
+      {
+        const made = mined(['Pyramids'], ['11,10', '9,10']),
+          land = new Land(made.world),
+          [played, fresh] = after(made, land, pyramidsOn(land), (tile) => {
+            tile.goodyHut = { _: 'GoodyHut' } as never;
+          });
+
+        expect('by hand: a hut on its square moves it', played, fresh);
+      }
+
+      {
+        // Nowhere for the Oracle, till its city's area reaches the hill three out.
+        const made = mined(['Oracle'], []);
+
+        made.tiles[10 * size + 13]!.terrain = {
+          _: 'Hills',
+          __: ['Hills'],
+          features: [],
+        } as never;
+
+        const land = new Land(made.world),
+          before = placedIn(land),
+          [played, fresh] = after(made, land, '10,10', () => {
+            made.city.tiles = [...crossOf(centre), { x: 13, y: 10 }];
+          });
+
+        expect(
+          'by hand: its city’s area widened to a hill three out: the Oracle there',
+          [before, played, fresh],
+          [{}, { Oracle: '13,10 land' }, { Oracle: '13,10 land' }]
+        );
+      }
+
+      {
+        // The sea one step past its area: the Lighthouse moves to the coast.
+        const made = handBuilt(['Lighthouse']),
+          land = new Land(made.world),
+          // Worked out first, with no sea near it: on any land.
+          before = placedIn(land).Lighthouse?.split(' ')[1],
+          [played, fresh] = after(made, land, '13,10', (tile) => {
+            Object.assign(tile, {
+              terrain: { _: 'Ocean', __: ['Ocean'], features: [] },
+              isWater: true,
+            });
+          });
+
+        expect(
+          'by hand: the sea one step past its area: the Lighthouse on the coast, as a fresh map has it',
+          [before, played.Lighthouse?.split(' ')[1], played],
+          ['land', 'coast', fresh]
+        );
+      }
+    }
+  }
+
+  // A Wonder listed twice: one site.
+  expect(
+    'a Wonder listed twice stands once',
+    wonderSites([
+      cityOf(['Pyramids', 'Pyramids'], [ground('1,0', 1), ground('0,1', 1)]),
+    ]).size,
+    1
+  );
+
+  // A Wonder named as something every object has: not a crash.
+  expect(
+    'a Wonder named `constructor` stands on land',
+    [
+      wonderSiteOf('constructor'),
+      [
+        ...wonderSites([cityOf(['constructor'], [ground('1,0', 1)])]).values(),
+      ].map(({ kind }) => kind),
+    ],
+    [{ kind: 'land' }, ['land']]
+  );
+}
+
+if (failures.length > 0) {
+  process.stderr.write(
+    `FAIL wonderSites: ${
+      failures.length
+    } of ${checks} checks failed\n  ${failures.join('\n  ')}\n`
+  );
+  process.exit(1);
+}
+
+process.stdout.write(`PASS wonderSites (${checks} checks)\n`);

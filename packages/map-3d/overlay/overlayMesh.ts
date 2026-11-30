@@ -54,6 +54,7 @@ import {
   STREET,
   Site,
   UNIT_ROOM,
+  WALKWAY,
   WALLS,
   footprintOf,
   quayOf,
@@ -70,6 +71,7 @@ import celebrationPieces from './celebration';
 import { EraLook, ROOFS, STOREY, UNDATED, buildingOf, lookOf } from './eras';
 import { ditherRank } from './thinning';
 import { standAt } from './stands';
+import { wonderSiteOn } from './wonders';
 import { RiverPath } from '../terrain/relief';
 import { FLOOR, bedOf } from '../terrain/rivers';
 import { RIVER_LIFT, cutAlong } from '../terrain/ribbons';
@@ -268,6 +270,8 @@ const box = new BoxGeometry(1, 1, 1),
   cylinder = new CylinderGeometry(0.5, 0.5, 1, 8),
   cone = new ConeGeometry(0.5, 1, 8),
   pyramid = new ConeGeometry(0.5, 1, 4),
+  // Four-sided, drawn in to six tenths at its top: an obelisk.
+  obelisk = new CylinderGeometry(0.3, 0.5, 1, 4),
   // A three-sided cylinder, a gabled roof lying along its length: its faces flat, each lit as one.
   prism = (() => {
     const made = new CylinderGeometry(0.5, 0.5, 1, 3).toNonIndexed();
@@ -2640,6 +2644,102 @@ const BUILT: {
   Factory: (layer, site, look, { tier }) => factory(layer, site, look, tier),
 };
 
+// A Wonder's plain placeholder (plan 5.1), until the model set has its own (5.2): its stone; how many steps its
+//  platform has, each how tall and drawn in how far all round; and its obelisk's width at its foot, of the platform's
+//  depth, how tall it stands, and its cap's height.
+export const WONDER_STONE = '#ddd0b0',
+  WONDER_STEPS = 3,
+  WONDER_STEP = { tall: 0.008, in: 0.018 },
+  OBELISK = { foot: 0.32, tall: 0.24, cap: 0.035 };
+
+/**
+ * One of your cities' Wonders, as a plain placeholder on its site (`wonders.ts`'s `wonderSiteOn`): a platform of pale
+ *  stone, a step at a time, each drawn in all round, standing on the land from the lowest of it, and on it an
+ *  obelisk, drawn in as it rises, under a pointed cap, taller than any house, so it's seen from afar.
+ */
+const wonderPlaceholder = (layer: Layer, site: Site): void => {
+  const {
+      at: [wu, wv],
+      facing,
+      width,
+      depth,
+    } = site,
+    { low, base } = siteGround(layer, site);
+
+  for (let index = 0; index < WONDER_STEPS; index++) {
+    const inset = index * WONDER_STEP.in * 2,
+      top = base + WONDER_STEP.tall * (index + 1);
+
+    layer.solid(
+      box,
+      [wu, (low + top) / 2, wv],
+      [width - inset, top - low, depth - inset],
+      WONDER_STONE,
+      [0, facing, 0]
+    );
+  }
+
+  // Square across its foot, turned with its platform: the four-sided shape's corners are on its axes.
+  const floor = base + WONDER_STEP.tall * WONDER_STEPS,
+    foot = depth * OBELISK.foot,
+    top = floor + OBELISK.tall;
+
+  layer.solid(
+    obelisk,
+    [wu, (floor + top) / 2, wv],
+    [foot * Math.SQRT2, OBELISK.tall, foot * Math.SQRT2],
+    WONDER_STONE,
+    [0, facing + Math.PI / 4, 0]
+  );
+  layer.solid(
+    pyramid,
+    [wu, top + OBELISK.cap / 2, wv],
+    [foot * 0.6 * Math.SQRT2, OBELISK.cap, foot * 0.6 * Math.SQRT2],
+    WONDER_STONE,
+    [0, facing + Math.PI / 4, 0]
+  );
+  // Round its corners, so what's round it keeps clear of every one.
+  layer.taken.push([wu, wv, Math.hypot(width, depth) / 2]);
+};
+
+/**
+ * The ways units walk from the square into each city beside it (`SquareOverlay#beside`): straight from its middle to
+ *  where units stand in each, in front of its buildings, but where its road or railroad goes that way, which they walk
+ *  (`Land#roadPath`); and those spots.
+ */
+const walksIn = (
+  layer: Layer,
+  overlay: SquareOverlay
+): {
+  lanes: [[number, number], [number, number]][];
+  stands: [number, number][];
+} => {
+  const { place } = layer,
+    same = (a: readonly [number, number], b: readonly [number, number]) =>
+      a[0] === b[0] && a[1] === b[1],
+    standOf = (offset: readonly [number, number]): [number, number] => {
+      const [cu, cv] = place.toward(offset);
+
+      return [cu, cv + IN_FRONT_OF_CITY];
+    };
+
+  return {
+    lanes: overlay.beside
+      .filter(
+        (offset) =>
+          ![
+            ...(overlay.road?.joins ?? []),
+            ...(overlay.railroad?.joins ?? []),
+          ].some((join) => same(join, offset))
+      )
+      .map((offset): [[number, number], [number, number]] => [
+        [place.centre[0], place.centre[1]],
+        standOf(offset),
+      ]),
+    stands: overlay.beside.map(standOf),
+  };
+};
+
 /**
  * The houses of the cities beside the square that have spread onto it (`suburb`), each on its own side of it, clear of
  *  what's on it, its roads and railroads and those past its corners, and the ways units walk from it into each city
@@ -2656,29 +2756,12 @@ const suburbs = (
   const { place } = layer,
     same = (a: readonly [number, number], b: readonly [number, number]) =>
       a[0] === b[0] && a[1] === b[1],
-    standOf = (offset: readonly [number, number]): [number, number] => {
-      const [cu, cv] = place.toward(offset);
-
-      return [cu, cv + IN_FRONT_OF_CITY];
-    },
+    { lanes, stands } = walksIn(layer, overlay),
     clear = {
       runs: [...layer.runs],
       lines: [...layer.past],
-      // Straight from its middle to where units stand in each city, but where its road or railroad goes that way, which
-      //  they walk (`Land#roadPath`).
-      lanes: overlay.beside
-        .filter(
-          (offset) =>
-            ![
-              ...(overlay.road?.joins ?? []),
-              ...(overlay.railroad?.joins ?? []),
-            ].some((join) => same(join, offset))
-        )
-        .map((offset): [[number, number], [number, number]] => [
-          [place.centre[0], place.centre[1]],
-          standOf(offset),
-        ]),
-      stands: overlay.beside.map(standOf),
+      lanes,
+      stands,
       // What's claimed its place there first: each city's lots are all laid out before any is taken, so none hangs on
       //  another city's houses, only on the city and the square.
       taken: layer.taken,
@@ -3051,6 +3134,9 @@ export const MINE_COLOURS = {
   spoil: SPOIL,
   iron: IRON,
 } as const;
+
+/** The colours fields are drawn in: irrigation's crops, farmland's two, and the ditches between their rows. */
+export const FIELD_COLOURS: readonly string[] = [FIELD, ...FARMLAND, DITCH];
 
 /**
  * The colours a farm's buildings are drawn in, among its fields, none a city's: its farmhouse's walls and roof, its
@@ -5576,16 +5662,47 @@ export const layOverlay = (
   //  so a city reaching it moves nothing that was there; then fields round the houses, and plants clear of them.
   pathsPast(layer, overlay);
 
+  // One of your cities' Wonders on its land (`wonders.ts`), clear of what's there, of the ways units walk from its
+  //  middle into the cities beside it and where they stand there, and of a unit standing at its middle, its ring and a
+  //  fortified unit's bank, as a city's buildings are, where it has room: no city's houses spread onto its square,
+  //  nothing grows there, and fields give way to it. One at sea waits for its model (plan 5.2).
+  const walks = walksIn(layer, overlay),
+    wonder =
+      overlay.wonder !== undefined && overlay.wonder.kind !== 'harbour'
+        ? wonderSiteOn(place, {
+            lines: layer.lines,
+            line: LINE_CLEAR,
+            lanes: walks.lanes,
+            lane: WALKWAY,
+            channels: layer.channels,
+            taken: [
+              ...layer.taken,
+              ...walks.stands.map(([u, v]): [number, number, number] => [
+                u,
+                v,
+                UNIT_ROOM,
+              ]),
+            ],
+            stand: UNIT_ROOM,
+            ground: (u, v) => place.heightAt(u, v),
+          })
+        : null,
+    standing = wonder === null ? [] : [siteFootprint(wonder)];
+
+  if (wonder !== null) {
+    wonderPlaceholder(layer, wonder);
+  }
+
   const houses = suburbs(layer, overlay);
 
-  // A farm's buildings among its fields, where no city's houses have spread onto it: clear of what's there, out of the
-  //  water, as a city's houses are, where a river or the shore dips the land below it, and none where it's all wet; the
-  //  fields round them.
+  // A farm's buildings among its fields, where no city's houses have spread onto it, nor a Wonder stands: clear of
+  //  what's there, out of the water, as a city's houses are, where a river or the shore dips the land below it, and
+  //  none where it's all wet; the fields round them.
   const farm: (readonly (readonly [number, number])[])[] = [];
 
   if (overlay.irrigation !== null) {
     const claimed =
-      houses.length === 0
+      houses.length === 0 && overlay.wonder === undefined
         ? layer.claimMost(...SPOTS.farm, FARM_ROOMS, (u, v, room) =>
             ROUND.every(
               ([du, dv]) => layer.ground(u + du * room, v + dv * room) >= 0
@@ -5599,15 +5716,16 @@ export const layOverlay = (
       farm.push(...farmstead(layer, overlay.irrigation, [fu, fv], room));
     }
 
-    fields(layer, overlay.irrigation, [...houses, ...farm]);
+    fields(layer, overlay.irrigation, [...houses, ...farm, ...standing]);
   }
 
-  // What grows there, but not on cleared ground: fields, a fortress, an airbase. Woods as one canopy across their
-  //  squares; the rest about the square's middle.
+  // What grows there, but not on cleared ground: fields, a fortress, an airbase, a Wonder's square. Woods as one canopy
+  //  across their squares; the rest about the square's middle.
   const growth = growthOf(overlay.terrain);
 
   if (
     growth !== null &&
+    overlay.vegetation &&
     overlay.irrigation === null &&
     !overlay.fortress &&
     !overlay.airbase
