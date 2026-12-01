@@ -2280,7 +2280,7 @@ const run = async (): Promise<void> => {
           ['Units for the 3D map'],
           'Ready',
           'https://creativecommons.org/licenses/by-sa/3.0/',
-          'Comes with civ.one · License: CC BY-SA 3.0 · Copyright (C) 2009 Wildfire Games. Adapted from 0 A.D. by Wildfire Games (https://www.wildfiregames.com/), CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/): posed, put together, converted and atlased by dom111.',
+          'Comes with civ.one · License: CC BY-SA 3.0 · Copyright (C) 2009 Wildfire Games. Adapted from 0 A.D. by Wildfire Games (https://www.wildfiregames.com/), CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/): posed, put together, converted and atlased by dom111, and some simplified, their textures baked afresh.',
           null,
           null,
           [
