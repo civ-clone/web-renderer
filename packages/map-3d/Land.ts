@@ -173,7 +173,9 @@ class Land {
   #walls: Map<string, WallPiece> = new Map();
   #wonderPrints = new Map<string, string>();
   // The links between squares with roads or railroads drawn (`drawnLinks`), by `linkKey`: worked out from the world
-  //  alone, again once a square's road, railroad or city has changed. With them, what each square said then
+  //  alone, again once a square's road, railroad or city has changed, as `changed` is told of every square that has
+  //  (each of its bits read again only then, so a square it isn't told of keeps what it said). With them, what each
+  //  square said then
   //  (`#routeFlagsOf`), by its number (`y` rows of the world's width, and `x`), and each square's neighbours, by their
   //  numbers and the way to each (`#routeTable`), worked out once.
   #links: Set<number> | null = null;
@@ -878,6 +880,10 @@ class Land {
               ...overlay,
               road: linked(overlay.road),
               railroad: linked(overlay.railroad),
+              // The roads past its corners that are drawn: what stands on it keeps clear of those alone.
+              ...(overlay.paths.length > 1
+                ? { pathLinks: this.#drawnPast(x, y, overlay.paths) }
+                : {}),
             };
 
     // A city whose town is hidden: a unit there still stands in front of where its buildings are.
@@ -1156,6 +1162,46 @@ class Land {
     return found;
   }
 
+  // Of the square at (`x`, `y`)'s neighbours `paths` (by offset), each two with a link between them drawn
+  //  (`#drawnLinks`): a road past its corner.
+  #drawnPast(
+    x: number,
+    y: number,
+    paths: readonly (readonly [number, number])[]
+  ): [readonly [number, number], readonly [number, number]][] {
+    const drawn = this.#drawnLinks(),
+      width = this.#world.width(),
+      count = width * this.#world.height(),
+      { ways, neighbours, offsets } = this.#routeTableOf(),
+      square = y * width + x,
+      // Each of `paths` by its square's number.
+      along = paths.flatMap((offset) => {
+        for (let way = 0; way < ways; way++) {
+          const slot = (square * ways + way) * 2;
+
+          if (
+            offsets[slot] === offset[0] &&
+            offsets[slot + 1] === offset[1] &&
+            neighbours[square * ways + way]! >= 0
+          ) {
+            return [{ offset, other: neighbours[square * ways + way]! }];
+          }
+        }
+
+        return [];
+      });
+
+    return along.flatMap(({ offset, other }, index) =>
+      along
+        .slice(index + 1)
+        .filter((next) => drawn.has(linkKey(other, next.other, count)))
+        .map((next): [readonly [number, number], readonly [number, number]] => [
+          offset,
+          next.offset,
+        ])
+    );
+  }
+
   // Where any of `squares`' roads, railroads or cities has changed (any, where `all`), the links drawn worked out again:
   //  the squares at either end of each drawn now and not before, or before and not now.
   #relinked(
@@ -1170,10 +1216,9 @@ class Land {
       count = width * this.#world.height(),
       flags = this.#routeFlags;
 
-    if (all || flags === null || flags.length !== count) {
-      // The world may be another: its squares and their neighbours read again.
+    if (all || flags === null) {
+      // Every square read again. Its neighbours stay as they were: a Land's world, and so its grid, is its own.
       this.#routeFlags = null;
-      this.#routeTable = null;
     } else {
       const changed = squares.filter(([x, y]) => {
         const now = this.#routeFlagsOf(x, y),

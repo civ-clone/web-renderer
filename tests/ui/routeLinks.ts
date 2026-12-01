@@ -1,4 +1,4 @@
-// How roads and railroads run on the 3D map (docs/3d-renderer.md §7.3): which of the links between squares with them
+// How roads and railroads run on the 3D map (docs/3d-renderer.md §5.4): which of the links between squares with them
 //  are drawn (`overlay/routeLinks.ts`), enough that every square with one is reached and no more, but for those into a
 //  city, the same however they're given; and how each square's halves bend (`routeLeaving`, `roadHalf`): a way through
 //  the square as one curve, a way left over merging into it, never a hairpin, each half ending on its edge along the
@@ -429,6 +429,70 @@ const squareAt = (seed: number) => ({
       ),
     ],
     [size * size - 1, true, size * size - 2, true, false]
+  );
+}
+
+// A road past a corner kept clear of only where it's drawn: in a forest 8 by 8, a road on the squares north, north-east
+//  and east of one (3, 3), three links of which the diagonal, north to east, is the dearest, so not drawn. What grows
+//  on that square fills its corner, which the diagonal would cross, up to it: kept clear of it, next to nothing would
+//  be laid within 0.1 of the line the diagonal would take, from the square's middle 1 north to 1 east (2 points, where
+//  25 are, its trees' and their canopy's, not kept clear).
+{
+  const size = 8,
+    roads = new Set(['3,2', '4,2', '4,3']),
+    world = new World({
+      _: 'World',
+      __: ['World', 'DataObject'],
+      id: 'world',
+      width: size,
+      height: size,
+      topologyId: 'square',
+      tiles: Array.from({ length: size * size }, (_, index) => {
+        const x = index % size,
+          y = Math.floor(index / size);
+
+        return {
+          x,
+          y,
+          isWater: false,
+          isLand: true,
+          goodyHut: null,
+          terrain: { _: 'Forest', __: ['Forest'], features: [] },
+          improvements: roads.has(`${x},${y}`) ? [{ _: 'Road' }] : [],
+          units: [],
+          city: null,
+        };
+      }) as never,
+    }),
+    land = new Land(world),
+    stage = {
+      setChunk: () => undefined,
+      setOverlay: () => undefined,
+    } as never;
+
+  land.queueAll(0, 0);
+  land.build(stage, null);
+
+  const mesh = land.overlayOf(
+      ...(land.overlayKeyOf(3, 3).split(',').map(Number) as [number, number])
+    ),
+    [cu, cv] = land.layout.centre(3, 3),
+    // In its square, within 0.1 of where the diagonal would run.
+    nearCorner = Array.from(
+      { length: (mesh?.positions.length ?? 0) / 3 },
+      (_, at) => [
+        mesh!.positions[at * 3]! - cu,
+        mesh!.positions[at * 3 + 2]! - cv,
+      ]
+    ).filter(
+      ([du, dv]) =>
+        du! <= 0.5 && dv! >= -0.5 && Math.abs(du! - dv! - 1) / Math.SQRT2 < 0.1
+    );
+
+  expect(
+    'a road past a square’s corner that isn’t drawn isn’t kept clear of: what grows there fills the corner',
+    nearCorner.length > 10,
+    true
   );
 }
 

@@ -6237,6 +6237,19 @@ const pathsPast = (layer: Layer, overlay: SquareOverlay): void => {
     ),
     paths = overlay.paths.map((offset) => toward(offset));
 
+  // Only those drawn, where it's said which are.
+  if (overlay.pathLinks !== undefined) {
+    overlay.pathLinks.forEach(([one, other]) => {
+      const a = toward(one),
+        b = toward(other);
+
+      layer.lines.push([a, b]);
+      layer.past.push([a, b]);
+    });
+
+    return;
+  }
+
   paths.forEach((a, index) =>
     paths.slice(index + 1).forEach((b) => {
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) <= furthest + 1e-6) {

@@ -92,6 +92,12 @@ export type SquareOverlay = {
   //  road between two of them that crosses this square's corner, a diagonal road beside it, is one its trees, houses
   //  and Wonder keep clear of too.
   paths: (readonly [number, number])[];
+  // Of those, the pairs whose road between them is drawn, where only some are (`Land`'s drawn links): those its trees,
+  //  houses and Wonder keep clear of. Every pair of them beside each other, where it's not given.
+  pathLinks?: (readonly [
+    readonly [number, number],
+    readonly [number, number]
+  ])[];
   // A city's lot, laid out as its sprawl (`sprawl.ts`): its seed, how many lots it's built and how tall, the ways its
   //  streets go out, by its neighbours' offsets (a road coming in), and its neighbours of sea, the way its quay's to
   //  be. Nothing else is laid on a city's lot.

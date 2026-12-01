@@ -1088,7 +1088,8 @@ Each is looked up by its type name in the model set.
     world (`#drawnLinks`), again once a square's road, railroad or city changes, and lays again the squares at the ends
     of any link drawn now and not before, or before and not now: a road built or taken up may change which are drawn
     some way off. With the towns hidden, as though no city stood there. Units still move as the rules have it; between
-    squares whose link isn't drawn, they walk straight.
+    squares whose link isn't drawn, they walk straight. A road past a square's corner, between two of its neighbours,
+    is kept clear of by what grows or stands on it only where that link's drawn (`SquareOverlay#pathLinks`).
   - **As built (`roadHalf` and `routeLeaving` in `overlayMesh.ts`):** each half, from the middle to the edge it shares
     with the neighbour, comes to the edge along the line between the squares' middles, so it meets the neighbour's
     half, which does the same, at the same point going the same way, whatever ways the neighbour has. How it leaves the
