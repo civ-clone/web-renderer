@@ -60,6 +60,7 @@ import {
   linkCost,
   linkFraction,
   linkKey,
+  onTrunk,
 } from './overlay/routeLinks';
 import { quayOf } from './overlay/sprawl';
 import wonderSites, {
@@ -175,15 +176,15 @@ class Land {
   // The links between squares with roads or railroads drawn (`drawnLinks`), by `linkKey`: worked out from the world
   //  alone, again once a square's road, railroad or city has changed, as `changed` is told of every square that has
   //  (each of its bits read again only then, so a square it isn't told of keeps what it said). With them, what each
-  //  square said then
-  //  (`#routeFlagsOf`), by its number (`y` rows of the world's width, and `x`), and each square's neighbours, by their
-  //  numbers and the way to each (`#routeTable`), worked out once.
+  //  square said then (`#routeFlagsOf`), by its number (`y` rows of the world's width, and `x`), and each square's
+  //  neighbours, by their numbers, the way to each and how far (`#routeTable`), worked out once.
   #links: Set<number> | null = null;
   #routeFlags: Uint8Array | null = null;
   #routeTable: {
     ways: number;
     neighbours: Int32Array;
     offsets: Int8Array;
+    distances: Float32Array;
   } | null = null;
   // The city shown on a square, where it's shown otherwise than the world has it (`keepCities`).
   #keptCity: (x: number, y: number) => Tile['city'] | undefined = () =>
@@ -1027,12 +1028,13 @@ class Land {
     );
   }
 
-  // Each square's neighbours, by their numbers (-1 where there's none), and the way to each, every way the world's
-  //  grid has, worked out once.
+  // Each square's neighbours, by their numbers (-1 where there's none), the way to each, and how far its middle is, as
+  //  a share of the nearest's, every way the world's grid has, worked out once.
   #routeTableOf(): {
     ways: number;
     neighbours: Int32Array;
     offsets: Int8Array;
+    distances: Float32Array;
   } {
     if (this.#routeTable === null) {
       const topology = this.#world.topology(),
@@ -1041,10 +1043,20 @@ class Land {
         directions = topology.directions(),
         ways = directions.length,
         neighbours = new Int32Array(width * height * ways).fill(-1),
-        offsets = new Int8Array(width * height * ways * 2);
+        offsets = new Int8Array(width * height * ways * 2),
+        distances = new Float32Array(width * height * ways);
 
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
+          const [u, v] = this.layout.centre(x, y),
+            apart = directions.map((direction) => {
+              const [du, dv] = topology.offset(direction, x, y),
+                [nu, nv] = this.layout.centre(x + du, y + dv);
+
+              return Math.hypot(nu - u, nv - v);
+            }),
+            nearest = Math.min(...apart) || 1;
+
           directions.forEach((direction, way) => {
             const at = topology.neighbour(x, y, direction),
               slot = (y * width + x) * ways + way,
@@ -1052,6 +1064,7 @@ class Land {
 
             offsets[slot * 2] = du;
             offsets[slot * 2 + 1] = dv;
+            distances[slot] = apart[way]! / nearest;
 
             if (at !== null) {
               neighbours[slot] = at[1] * width + at[0];
@@ -1060,7 +1073,7 @@ class Land {
         }
       }
 
-      this.#routeTable = { ways, neighbours, offsets };
+      this.#routeTable = { ways, neighbours, offsets, distances };
     }
 
     return this.#routeTable;
@@ -1076,7 +1089,8 @@ class Land {
     if (this.#links === null) {
       const width = this.#world.width(),
         count = width * this.#world.height(),
-        { ways, neighbours, offsets } = this.#routeTableOf(),
+        { ways, neighbours, offsets, distances } = this.#routeTableOf(),
+        onSquares = this.#world.topologyId() === 'square',
         links: RouteLink[] = [];
 
       if (this.#routeFlags === null || this.#routeFlags.length !== count) {
@@ -1095,8 +1109,8 @@ class Land {
       for (let square = 0; square < count; square++) {
         const own = flags[square]!;
 
-        // Neither a road nor a city.
-        if ((own & 5) === 0) {
+        // No road, railroad or city.
+        if (own === 0) {
           continue;
         }
 
@@ -1119,15 +1133,20 @@ class Land {
             continue;
           }
 
-          const slot = (square * ways + way) * 2;
+          const slot = square * ways + way;
 
           links.push({
             a: square,
             b: other,
             cost: linkCost(
-              square % width,
-              Math.floor(square / width),
-              [offsets[slot]!, offsets[slot + 1]!],
+              distances[slot]!,
+              onTrunk(
+                square % width,
+                Math.floor(square / width),
+                [offsets[slot * 2]!, offsets[slot * 2 + 1]!],
+                onSquares
+              ),
+              (own & theirs & 2) !== 0,
               linkFraction(linkKey(square, other, count))
             ),
             always: ((own | theirs) & 4) !== 0,
@@ -1547,8 +1566,9 @@ class Land {
       return null;
     }
 
-    // The half the square at (`ax`, `ay`) draws `offset` away, from its middle to the edge, in its own frame: its road's
-    //  or railroad's, as it bends with the square's other ways (`roadHalf`); or nothing, where it draws none that way.
+    // The half the square at (`ax`, `ay`) draws `offset` away, from its middle to the edge, in its own frame: its
+    //  road's or railroad's, as it bends with the square's other ways (`roadHalf`); or nothing, where it draws none that
+    //  way.
     const half = (
         ax: number,
         ay: number,

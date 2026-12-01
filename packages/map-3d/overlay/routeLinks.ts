@@ -100,25 +100,45 @@ export const TRUNK = 0.4;
 /** How often a trunk runs, in rows and in columns: every third. */
 export const TRUNK_EVERY = 3;
 
+/**
+ * How much less a link between two squares with railroads costs, as a share: less than any road's, so each railroad is
+ *  joined along its own links first, and its every square has one drawn, as a railroad's drawn only along its links.
+ */
+export const RAIL = 0.1;
+
 /** How much more a link costs at most, as a share, a seeded way: so links of the same cost aren't chosen in rows. */
 export const LINK_JITTER = 0.3;
 
 /**
- * What drawing the link from the square at (`x`, `y`) to its neighbour `offset` away costs: how far apart they are,
- *  by the offset, so a diagonal costs more than a square beside it; less along a trunk, a row (no offset across) every
- *  `TRUNK_EVERY` rows or a column (none down) every `TRUNK_EVERY` columns, so long straight roads are drawn first and
- *  the rest branch from them; and a little more, as `seed` (the link's own) has it.
+ * Whether the link from the square at (`x`, `y`) to its neighbour `offset` away runs along a trunk, on a square grid: a
+ *  row (no offset down) every `TRUNK_EVERY` rows, or a column (none across) every `TRUNK_EVERY` columns. On other
+ *  grids, whose rows don't run straight, none does.
  */
-export const linkCost = (
+export const onTrunk = (
   x: number,
   y: number,
   offset: readonly [number, number],
-  seed: number
-): number => {
-  const [du, dv] = offset,
-    trunk =
-      (dv === 0 && du !== 0 && y % TRUNK_EVERY === 0) ||
-      (du === 0 && dv !== 0 && x % TRUNK_EVERY === 0);
+  square: boolean
+): boolean => {
+  const [du, dv] = offset;
 
-  return Math.hypot(du, dv) * (trunk ? TRUNK : 1) * (1 + seed * LINK_JITTER);
+  return (
+    square &&
+    ((dv === 0 && du !== 0 && y % TRUNK_EVERY === 0) ||
+      (du === 0 && dv !== 0 && x % TRUNK_EVERY === 0))
+  );
 };
+
+/**
+ * What drawing a link costs: how far apart its squares' middles are (`distance`), as a share of how far the nearest
+ *  neighbour is, so a link across a corner costs more than one across an edge, on any grid; less along a trunk
+ *  (`onTrunk`), so long straight roads are drawn first and the rest branch from them; far less between railroads
+ *  (`RAIL`); and a little more, as `seed` (the link's own) has it.
+ */
+export const linkCost = (
+  distance: number,
+  trunk: boolean,
+  rail: boolean,
+  seed: number
+): number =>
+  distance * (trunk ? TRUNK : 1) * (rail ? RAIL : 1) * (1 + seed * LINK_JITTER);

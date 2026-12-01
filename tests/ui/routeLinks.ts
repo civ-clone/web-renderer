@@ -13,6 +13,7 @@ import {
   linkCost,
   linkFraction,
   linkKey,
+  onTrunk,
 } from '@civ-clone/ui-map-3d/overlay/routeLinks';
 import Land from '@civ-clone/ui-map-3d/Land';
 import World from '@civ-clone/ui-map/components/World';
@@ -68,9 +69,9 @@ const block = (
           a,
           b,
           cost: linkCost(
-            x!,
-            y!,
-            [du, dv],
+            Math.hypot(du, dv),
+            onTrunk(x!, y!, [du, dv], true),
+            false,
             linkFraction(linkKey(a, b, width * height))
           ),
           always: cities.includes(a) || cities.includes(b),
@@ -179,14 +180,20 @@ const squaresOf = (count: number) =>
 
 // What each link costs.
 expect(
-  'a link along a trunk costs less than any beside it, a diagonal more than one square on, each a little more as its seed has it',
+  'a link along a trunk costs less than any beside it, a diagonal more than one square on, a railroad’s less than any road’s, each a little more as its seed has it; trunks only on a square grid, every third row and column',
   [
-    linkCost(1, 0, [1, 0], 0) === TRUNK,
-    linkCost(0, 1, [0, 1], 0) === TRUNK,
-    linkCost(1, 1, [1, 0], 0) === 1,
-    linkCost(1, 1, [1, 1], 0) === Math.SQRT2,
+    onTrunk(1, 0, [1, 0], true) && onTrunk(0, 1, [0, 1], true),
+    onTrunk(1, 1, [1, 0], true) ||
+      onTrunk(1, 1, [0, 1], true) ||
+      onTrunk(0, 0, [1, 1], true) ||
+      onTrunk(1, 0, [1, 0], false),
+    linkCost(1, true, false, 0) === TRUNK,
+    linkCost(1, false, false, 0) === 1,
+    linkCost(Math.SQRT2, false, false, 0) === Math.SQRT2,
     TRUNK * (1 + LINK_JITTER) < 1,
-    linkCost(1, 1, [1, 0], 1) === 1 + LINK_JITTER,
+    linkCost(1, false, false, 1) === 1 + LINK_JITTER,
+    // The dearest railroad's, a diagonal at its most, below the cheapest road's.
+    linkCost(Math.SQRT2, false, true, 1) < linkCost(1, true, false, 0),
     TRUNK_EVERY,
     [0, 1, 80, 6560, 2 ** 40 + 3].every(
       (key) =>
@@ -197,7 +204,7 @@ expect(
     linkKey(12, 5, 81) === linkKey(5, 12, 81) &&
       linkKey(5, 12, 81) === 5 * 81 + 12,
   ],
-  [true, true, true, true, true, true, 3, true, true]
+  [true, false, true, true, true, true, true, true, 3, true, true]
 );
 
 // How each square's halves bend, on a square grid (each square a unit across) and a hex one (its neighbours at sixths
@@ -432,14 +439,13 @@ const squareAt = (seed: number) => ({
   );
 }
 
-// A road past a corner kept clear of only where it's drawn: in a forest 8 by 8, a road on the squares north, north-east
-//  and east of one (3, 3), three links of which the diagonal, north to east, is the dearest, so not drawn. What grows
-//  on that square fills its corner, which the diagonal would cross, up to it: kept clear of it, next to nothing would
-//  be laid within 0.1 of the line the diagonal would take, from the square's middle 1 north to 1 east (2 points, where
-//  25 are, its trees' and their canopy's, not kept clear).
-{
+// A road past a corner kept clear of only where it's drawn: in a forest 8 by 8, roads on squares round one (3, 3), and
+//  how much grows within 0.1 of the line a road past its corner, from its middle 1 north to 1 east, would take. With
+//  roads north, north-east and east, three links, the diagonal, north to east, is the dearest, so not drawn, and what
+//  grows fills the corner as with no roads at all (25 points, its trees' and their canopy's). With roads north and east
+//  alone, the diagonal is their only link, so it's drawn, and kept clear of (17).
+const cornerGrowth = (roads: ReadonlySet<string>): number => {
   const size = 8,
-    roads = new Set(['3,2', '4,2', '4,3']),
     world = new World({
       _: 'World',
       __: ['World', 'DataObject'],
@@ -476,25 +482,78 @@ const squareAt = (seed: number) => ({
   const mesh = land.overlayOf(
       ...(land.overlayKeyOf(3, 3).split(',').map(Number) as [number, number])
     ),
-    [cu, cv] = land.layout.centre(3, 3),
-    // In its square, within 0.1 of where the diagonal would run.
-    nearCorner = Array.from(
-      { length: (mesh?.positions.length ?? 0) / 3 },
-      (_, at) => [
-        mesh!.positions[at * 3]! - cu,
-        mesh!.positions[at * 3 + 2]! - cv,
-      ]
-    ).filter(
-      ([du, dv]) =>
-        du! <= 0.5 && dv! >= -0.5 && Math.abs(du! - dv! - 1) / Math.SQRT2 < 0.1
-    );
+    [cu, cv] = land.layout.centre(3, 3);
+
+  return Array.from({ length: (mesh?.positions.length ?? 0) / 3 }, (_, at) => [
+    mesh!.positions[at * 3]! - cu,
+    mesh!.positions[at * 3 + 2]! - cv,
+  ]).filter(
+    ([du, dv]) =>
+      du! <= 0.5 && dv! >= -0.5 && Math.abs(du! - dv! - 1) / Math.SQRT2 < 0.1
+  ).length;
+};
+
+expect(
+  'a road past a square’s corner that isn’t drawn isn’t kept clear of: what grows there fills the corner; one that is, is',
+  (([none, past, drawn]) => [none > 10, past === none, drawn < none - 5])([
+    cornerGrowth(new Set()),
+    cornerGrowth(new Set(['3,2', '4,2', '4,3'])),
+    cornerGrowth(new Set(['3,2', '4,3'])),
+  ]),
+  [true, true, true]
+);
+
+// A railroad through countryside built up with roads, drawn along every link of its own, on every grid: in a world 12
+//  by 12 with a road on every square, and a railroad along a row of them, every link between two of the railroad's
+//  squares has a way along it, so none of its squares is left with none of its own.
+(['square', 'staggered-iso', 'hex-odd-r'] as const).forEach((topologyId) => {
+  const size = 12,
+    railed = (x: number, y: number) => y === 5 && x >= 2 && x <= 9,
+    world = new World({
+      _: 'World',
+      __: ['World', 'DataObject'],
+      id: 'world',
+      width: size,
+      height: size,
+      topologyId,
+      tiles: Array.from({ length: size * size }, (_, index) => {
+        const x = index % size,
+          y = Math.floor(index / size);
+
+        return {
+          x,
+          y,
+          terrain: { _: 'Grassland', __: ['Grassland'], features: [] },
+          improvements: [
+            { _: 'Road' },
+            ...(railed(x, y) ? [{ _: 'Railroad' }] : []),
+          ],
+          units: [],
+          city: null,
+        };
+      }) as never,
+    }),
+    land = new Land(world),
+    topology = world.topology(),
+    // Each link between two of the railroad's squares, and whether it has a way along it.
+    links: boolean[] = [];
+
+  for (let x = 2; x <= 9; x++) {
+    topology.directions().forEach((direction) => {
+      const at = topology.neighbour(x, 5, direction);
+
+      if (at !== null && railed(...at) && at[0] > x) {
+        links.push(land.roadPath(x, 5, at[0], at[1]) !== null);
+      }
+    });
+  }
 
   expect(
-    'a road past a square’s corner that isn’t drawn isn’t kept clear of: what grows there fills the corner',
-    nearCorner.length > 10,
-    true
+    `${topologyId}: a railroad through roads everywhere is drawn along all its own links`,
+    [links.length > 0, links.every(Boolean)],
+    [true, true]
   );
-}
+});
 
 if (failures.length > 0) {
   process.stderr.write(

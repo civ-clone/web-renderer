@@ -816,7 +816,8 @@ How plants are placed:
     the room it would where the woods are whole. So a neighbour turning to woods only ever adds trees, roads or not,
     away from the shore: there, the land under a tree can fall below the sea with the change.
   - **Spacing:** trees keep clear of a unit's stand, what stands on their own square, its roads, and its neighbours'
-    roads that cross its corners (a diagonal road beside it), but not of each other: the lattice keeps them apart. A
+    roads that cross its corners (a diagonal road beside it, where it's drawn, §5.4), but not of each other: the
+    lattice keeps them apart. A
     crown at a square's edge can reach over a neighbour's hut or mine by a few hundredths, as a tree can't see what
     stands on its neighbour's square.
   - **The clearing** (#1363): a unit stands in a clearing in the middle of its square, as everywhere. A tree's crown
@@ -1082,9 +1083,13 @@ Each is looked up by its type name in the model set.
     countryside built up with roads, as the AI's is, would be a lattice of links criss-crossing every square. Unlike
     the 2D map, the 3D map draws only enough of them that every square with one is reached (`drawnLinks`, the cheapest
     first, a spanning forest), as a road network grows: a few long roads with branches, and the fields and woods
-    between them whole. Links along a trunk (a row every third row, a column every third column) cost least, then the
-    rest by how far apart their squares are, a little more a seeded way, so long straight roads are drawn first and the
-    rest branch from them. Every link into a city's drawn: it's where roads go. `Land` works them out for the whole
+    between them whole. Each costs how far apart its squares' middles are, as a share of the nearest neighbour's (so on
+    any grid a link across a corner costs more than one across an edge), a little more a seeded way. Between two
+    squares with railroads, a tenth of that (`RAIL`), less than any road's, so a railroad's joined along its own links
+    first and each of its squares has one drawn; a railroad's drawn only along its links, so one left with none would
+    vanish. On a square grid, links along a trunk (a row every third row, a column every third column) cost 0.4 of the
+    rest (`TRUNK`), so long straight roads are drawn first and the rest branch from them; on other grids, whose rows
+    don't run straight, there are none. Every link into a city's drawn: it's where roads go. `Land` works them out for the whole
     world (`#drawnLinks`), again once a square's road, railroad or city changes, and lays again the squares at the ends
     of any link drawn now and not before, or before and not now: a road built or taken up may change which are drawn
     some way off. With the towns hidden, as though no city stood there. Units still move as the rules have it; between
@@ -1386,8 +1391,8 @@ All of these are driven by map events (§8):
     it), and what was on the square first (its specials and hut) stays where it was.
   - Each house's footprint, out to its eaves, is on its own square, with room to its edge, so no two squares' houses
     meet; outside the city's walls; clear of the unit in front of each city's buildings and of one standing on the
-    square, at its middle; clear of the square's roads and railroads, the roads past its corners, what's claimed its
-    place there first, and every house before it.
+    square, at its middle; clear of the square's roads and railroads, the roads past its corners that are drawn (§5.4),
+    what's claimed its place there first, and every house before it.
   - The ways in are kept clear: from the square's middle to where units stand in front of each city beside it, as a unit
     walks it, where no road or railroad takes it (`Land#roadPath`); where one does, it's kept clear. A way in with
     neither is kept clear a unit's width either side, as far as its figures reach across its way (0.13), so a unit's
@@ -1857,8 +1862,8 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
       moving the unit's stand in front of it would touch every walk, fortified bank and battle on the square.)
     - It keeps the room a city's buildings do round a unit there (`UNIT_ROOM`), for its ring and a fortified unit's
       bank.
-    - It's clear of the square's roads, the roads past its corners, its rivers, its specials and the water, and of the
-      ways units walk from its middle into the cities beside it, and where they stand there.
+    - It's clear of the square's roads, the roads past its corners that are drawn (§5.4), its rivers, its specials and
+      the water, and of the ways units walk from its middle into the cities beside it, and where they stand there.
   - **Not yet:**
     - models of the rest of the Wonders, as the sets add them (5.2: free CC0 and CC BY models first, then Meshy's for
       those whose look made by code isn't realistic enough, Dom's choice on 2026-11-30);
