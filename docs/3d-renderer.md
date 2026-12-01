@@ -1800,7 +1800,8 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     waterline. So far: the Pyramids, the Statue of Liberty, Shakespeare's Theatre, Women's Suffrage, the Hoover Dam,
     King Richard's Crusade, Magellan's Expedition, Darwin's Voyage and the Eiffel Tower, from models-realistic-by;
     the Hanging Gardens, the Colossus, the Lighthouse, the Great Library, the Oracle and Sun Tzu's War Academy, from
-    models-0ad; Michelangelo's Chapel, Marco Polo's Embassy and J.S. Bach's Cathedral, from models-realistic-cc0.
+    models-0ad; Michelangelo's Chapel, Marco Polo's Embassy, J.S. Bach's Cathedral, the United Nations, the Manhattan
+    Project, the Apollo Program, SETI and the Cure for Cancer, from models-realistic-cc0.
   - **The Great Wall's run** (`wonders.ts`'s `wallRuns`, `walls.ts`): from its own square, its gate, along its city's
     edge each way, through the squares beside each across an edge, as far as two each way (`WALL_REACH`): each the next
     of its city's squares as far out as its own that a Wonder could stand on, with no special, and no Wonder's square;
