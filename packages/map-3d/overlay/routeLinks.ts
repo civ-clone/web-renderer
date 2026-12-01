@@ -102,7 +102,8 @@ export const TRUNK_EVERY = 3;
 
 /**
  * How much less a link between two squares with railroads costs, as a share: less than any road's, so each railroad is
- *  joined along its own links first, and its every square has one drawn, as a railroad's drawn only along its links.
+ *  joined along its own links before any road's, and none of its squares is left with no link of its railroad's drawn,
+ *  as a railroad's drawn only along its links. Links into a city come first of all.
  */
 export const RAIL = 0.1;
 

@@ -816,10 +816,9 @@ How plants are placed:
     the room it would where the woods are whole. So a neighbour turning to woods only ever adds trees, roads or not,
     away from the shore: there, the land under a tree can fall below the sea with the change.
   - **Spacing:** trees keep clear of a unit's stand, what stands on their own square, its roads, and its neighbours'
-    roads that cross its corners (a diagonal road beside it, where it's drawn, §5.4), but not of each other: the
-    lattice keeps them apart. A
-    crown at a square's edge can reach over a neighbour's hut or mine by a few hundredths, as a tree can't see what
-    stands on its neighbour's square.
+    roads that cross its corners (a diagonal road beside it, where it's drawn, §5.4), but not of each other: the lattice
+    keeps them apart. A crown at a square's edge can reach over a neighbour's hut or mine by a few hundredths, as a tree
+    can't see what stands on its neighbour's square.
   - **The clearing** (#1363): a unit stands in a clearing in the middle of its square, as everywhere. A tree's crown
     may reach a third of its room over the clearing's edge (`CROWN_OVER`), over the stand's rim (0.2 from the middle)
     but no further in than 0.17, short of its figures. Trees within 0.12 of the clearing's edge grow smaller, down to
@@ -1080,21 +1079,22 @@ Each is looked up by its type name in the model set.
 
 - **Road:** a strip laid on the land, from the square's middle toward neighbours that have a road.
   - **Which links (`overlay/routeLinks.ts`):** a square with a road joins every neighbour with one in the rules, so
-    countryside built up with roads, as the AI's is, would be a lattice of links criss-crossing every square. Unlike
-    the 2D map, the 3D map draws only enough of them that every square with one is reached (`drawnLinks`, the cheapest
-    first, a spanning forest), as a road network grows: a few long roads with branches, and the fields and woods
-    between them whole. Each costs how far apart its squares' middles are, as a share of the nearest neighbour's (so on
-    any grid a link across a corner costs more than one across an edge), a little more a seeded way. Between two
-    squares with railroads, a tenth of that (`RAIL`), less than any road's, so a railroad's joined along its own links
-    first and each of its squares has one drawn; a railroad's drawn only along its links, so one left with none would
-    vanish. On a square grid, links along a trunk (a row every third row, a column every third column) cost 0.4 of the
+    countryside built up with roads, as the AI's is, would be a lattice of links criss-crossing every square. Unlike the
+    2D map, the 3D map draws only enough of them that every square with one is reached (`drawnLinks`, the cheapest
+    first, a spanning forest), as a road network grows: a few long roads with branches, and the fields and woods between
+    them whole. Each costs how far apart its squares' middles are, as a share of the nearest neighbour's (so on any grid
+    a link across a corner costs more than one across an edge), a little more a seeded way. Between two squares with
+    railroads, a tenth of that (`RAIL`), less than any road's, so a railroad's joined along its own links before any
+    road's, and none of its squares is left with no link of its railroad's, to a railroad or a city, drawn: a railroad's
+    drawn only along its links. (Links into a city come first of all, so a railroad round a city may be drawn as spurs
+    into it.) On a square grid, links along a trunk (a row every third row, a column every third column) cost 0.4 of the
     rest (`TRUNK`), so long straight roads are drawn first and the rest branch from them; on other grids, whose rows
-    don't run straight, there are none. Every link into a city's drawn: it's where roads go. `Land` works them out for the whole
-    world (`#drawnLinks`), again once a square's road, railroad or city changes, and lays again the squares at the ends
-    of any link drawn now and not before, or before and not now: a road built or taken up may change which are drawn
-    some way off. With the towns hidden, as though no city stood there. Units still move as the rules have it; between
-    squares whose link isn't drawn, they walk straight. A road past a square's corner, between two of its neighbours,
-    is kept clear of by what grows or stands on it only where that link's drawn (`SquareOverlay#pathLinks`).
+    don't run straight, there are none. Every link into a city's drawn: it's where roads go. `Land` works them out for
+    the whole world (`#drawnLinks`), again once a square's road, railroad or city changes, and lays again the squares at
+    the ends of any link drawn now and not before, or before and not now: a road built or taken up may change which are
+    drawn some way off. With the towns hidden, as though no city stood there. Units still move as the rules have it;
+    between squares whose link isn't drawn, they walk straight. A road past a square's corner, between two of its
+    neighbours, is kept clear of by what grows or stands on it only where that link's drawn (`SquareOverlay#pathLinks`).
   - **As built (`roadHalf` and `routeLeaving` in `overlayMesh.ts`):** each half, from the middle to the edge it shares
     with the neighbour, comes to the edge along the line between the squares' middles, so it meets the neighbour's
     half, which does the same, at the same point going the same way, whatever ways the neighbour has. How it leaves the
