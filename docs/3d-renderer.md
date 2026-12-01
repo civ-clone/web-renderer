@@ -1797,7 +1797,8 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     and plinth, its box's middle on the site's, turned with it, as big as fits the site across and deep and no taller
     than 1.75 of its width (`WONDER_TALL`), so a slender tower isn't shrunk to its footprint's height. On land it
     stands on its plinth from the lowest of its box; at sea, with no plinth, its origin on the water's surface, its
-    waterline. The first: the Pyramids, from models-realistic-by.
+    waterline. So far: the Pyramids, from models-realistic-by; the Colossus, the Lighthouse, the Great Library and
+    Sun Tzu's War Academy, from models-0ad.
   - **The Great Wall's run** (`wonders.ts`'s `wallRuns`, `walls.ts`): from its own square, its gate, along its city's
     edge each way, through the squares beside each across an edge, as far as two each way (`WALL_REACH`): each the next
     of its city's squares as far out as its own that a Wonder could stand on, with no special, and no Wonder's square;
