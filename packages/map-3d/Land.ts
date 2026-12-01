@@ -51,8 +51,16 @@ import overlayMesh, {
   meshOf,
   soup,
   roadHalf,
+  routeWays,
 } from './overlay/overlayMesh';
 import { Pier, PierSide, pierOf, pierReach } from './overlay/docks';
+import {
+  RouteLink,
+  drawnLinks,
+  linkCost,
+  linkFraction,
+  linkKey,
+} from './overlay/routeLinks';
 import { quayOf } from './overlay/sprawl';
 import wonderSites, {
   WallPiece,
@@ -164,6 +172,11 @@ class Land {
   // The Great Wall's runs (`wallRuns`), worked out with the Wonders' squares.
   #walls: Map<string, WallPiece> = new Map();
   #wonderPrints = new Map<string, string>();
+  // The links between squares with roads or railroads drawn (`drawnLinks`), by `linkKey`: worked out from the world
+  //  alone, again once a square's road, railroad or city has changed. With them, what each square said then
+  //  (`#routePrintOf`), by its square.
+  #links: Set<string> | null = null;
+  #routePrints = new Map<string, string>();
   // The city shown on a square, where it's shown otherwise than the world has it (`keepCities`).
   #keptCity: (x: number, y: number) => Tile['city'] | undefined = () =>
     undefined;
@@ -425,14 +438,19 @@ class Land {
     }
 
     const moved =
-      before === null || !stale ? [] : this.#wondersMoved(before, wallsBefore);
+        before === null || !stale
+          ? []
+          : this.#wondersMoved(before, wallsBefore),
+      // And which links between squares with roads are drawn, where a road, railroad or city's changed: that may
+      //  change which are drawn far off, so the squares at the ends of any drawn or no longer are laid again too.
+      relinked = this.#relinked(squares.length === 0 || always, squares);
 
     // What's laid on them and beside them, as roads join their neighbours, where it's changed: every square's, for a
     //  world replaced with none released.
     this.#layAgain(
       squares.length === 0
         ? [...this.#chunksOfSquares().values()].flat()
-        : this.#besides([...squares, ...moved])
+        : this.#besides([...squares, ...moved, ...relinked])
     );
 
     // The squares released alone, unless the world itself may have been replaced.
@@ -486,7 +504,8 @@ class Land {
 
     this.#townsShown = shown;
     this.#focus = [u, v];
-    this.#layAgain(this.#besides(towns));
+    // The links drawn, as roads into a city are, with the towns shown and not.
+    this.#layAgain(this.#besides([...towns, ...this.#relinked(true, [])]));
   }
 
   /**
@@ -834,14 +853,41 @@ class Land {
         wonder === null ? null : { name: wonder.wonder, kind: wonder.kind },
         piece === undefined ? null : this.#wallOn(x, y, piece)
       ),
-      kept = this.#keptCity(x, y);
+      kept = this.#keptCity(x, y),
+      // The ways out of it whose links are drawn (`#drawnLinks`): its road and railroad join only those.
+      drawn = this.#drawnLinks(),
+      ways = topology.directions().flatMap((direction) => {
+        const at = topology.neighbour(x, y, direction);
+
+        return at !== null &&
+          drawn.has(linkKey(`${x},${y}`, `${at[0]},${at[1]}`))
+          ? [topology.offset(direction, x, y)]
+          : [];
+      }),
+      linked = (route: SquareOverlay['road']): SquareOverlay['road'] =>
+        route === null
+          ? null
+          : {
+              ...route,
+              joins: route.joins.filter(([du, dv]) =>
+                ways.some(([wu, wv]) => wu === du && wv === dv)
+              ),
+            },
+      routed =
+        overlay === null
+          ? null
+          : {
+              ...overlay,
+              road: linked(overlay.road),
+              railroad: linked(overlay.railroad),
+            };
 
     // A city whose town is hidden: a unit there still stands in front of where its buildings are.
-    return overlay !== null &&
+    return routed !== null &&
       !this.#townsShown &&
       Boolean(kept === undefined ? this.#world.get(x, y).city : kept)
-      ? { ...overlay, front: true }
-      : overlay;
+      ? { ...routed, front: true }
+      : routed;
   }
 
   // A piece of a wall's run on the square at (`x`, `y`), as its overlay takes it: the squares it joins, by offset, and
@@ -963,6 +1009,116 @@ class Land {
           : print !== this.#printOf(x, y);
       })
     );
+  }
+
+  // What a square says that the links drawn hang on, as it's shown (`#shownAt`): whether it has a road, a railroad,
+  //  a city.
+  #routePrintOf(x: number, y: number): string {
+    const tile = this.#shownAt(x, y);
+
+    return `${has(tile, 'Road') ? 'r' : ''}${has(tile, 'Railroad') ? 'R' : ''}${
+      tile.city ? 'c' : ''
+    }`;
+  }
+
+  /**
+   * The links between squares with roads or railroads that are drawn (`drawnLinks`), by `linkKey`: of those the rules
+   *  have, each square with a road joined to each neighbour with one, or a railroad's to a city beside it, enough
+   *  that each square is reached, long straight roads first (`linkCost`), and each into a city. As the squares are
+   *  shown (`#shownAt`): with the towns hidden, as though no city stood on them.
+   */
+  #drawnLinks(): Set<string> {
+    if (this.#links === null) {
+      const topology = this.#world.topology(),
+        links: RouteLink[] = [];
+
+      this.#routePrints.clear();
+
+      for (let y = 0; y < this.#world.height(); y++) {
+        for (let x = 0; x < this.#world.width(); x++) {
+          const tile = this.#shownAt(x, y),
+            print = this.#routePrintOf(x, y);
+
+          this.#routePrints.set(`${x},${y}`, print);
+
+          if (!has(tile, 'Road') && !tile.city) {
+            continue;
+          }
+
+          topology.directions().forEach((direction) => {
+            const at = topology.neighbour(x, y, direction);
+
+            if (at === null) {
+              return;
+            }
+
+            const [nx, ny] = at,
+              neighbour = this.#shownAt(nx, ny),
+              a = `${x},${y}`,
+              b = `${nx},${ny}`,
+              // A road to a road, a city's or not; or a railroad to a city.
+              joined =
+                (has(tile, 'Road') && has(neighbour, 'Road')) ||
+                (has(tile, 'Railroad') && Boolean(neighbour.city)) ||
+                (Boolean(tile.city) && has(neighbour, 'Railroad'));
+
+            // Each once, from the first of its squares.
+            if (!joined || linkKey(a, b) !== `${a}|${b}`) {
+              return;
+            }
+
+            links.push({
+              a,
+              b,
+              cost: linkCost(
+                x,
+                y,
+                topology.offset(direction, x, y),
+                linkFraction(linkKey(a, b))
+              ),
+              always: Boolean(tile.city) || Boolean(neighbour.city),
+            });
+          });
+        }
+      }
+
+      this.#links = drawnLinks(links);
+    }
+
+    return this.#links;
+  }
+
+  // Where any of `squares`' roads, railroads or cities has changed (any, where `all`), the links drawn worked out again:
+  //  the squares at either end of each drawn now and not before, or before and not now.
+  #relinked(
+    all: boolean,
+    squares: readonly [number, number][]
+  ): [number, number][] {
+    if (
+      this.#links === null ||
+      (!all &&
+        squares.every(
+          ([x, y]) =>
+            this.#routePrints.get(`${x},${y}`) === this.#routePrintOf(x, y)
+        ))
+    ) {
+      return [];
+    }
+
+    const before = this.#links;
+
+    this.#links = null;
+
+    const after = this.#drawnLinks(),
+      ends = (key: string): [number, number][] =>
+        key
+          .split('|')
+          .map((end) => end.split(',').map(Number) as [number, number]);
+
+    return [
+      ...[...before].filter((key) => !after.has(key)).flatMap(ends),
+      ...[...after].filter((key) => !before.has(key)).flatMap(ends),
+    ];
   }
 
   // The city on the square at (`x`, `y`), as the world has it or as it's kept from before a battle.
@@ -1240,9 +1396,9 @@ class Land {
   /**
    * The way a unit walks from the square at (`x`, `y`) to its neighbour at (`nx`, `ny`) along the road between them, as
    *  it's drawn: the half each draws (`roadHalf`), from the middle of one to the edge they share and on to the middle of
-   *  the other, as points relative to the middle of the square it's going to. Where a railroad takes the way, its half,
-   *  straight to the edge. Where only one draws a half (the other a city, say), straight from or to the edge on the
-   *  other's side. Nothing where neither does, or they aren't neighbours.
+   *  the other, as points relative to the middle of the square it's going to, the railroad's where one takes the way.
+   *  Where only one draws a half (the other a city, say), straight from or to the edge on the other's side. Nothing
+   *  where neither does, or they aren't neighbours.
    */
   roadPath(
     x: number,
@@ -1257,9 +1413,8 @@ class Land {
       return null;
     }
 
-    // The half the square at (`ax`, `ay`) draws `offset` away, from its middle to the edge, in its own frame: its road's,
-    //  as it bends, or where a railroad takes that way instead, the railroad's, straight; or nothing, where it draws
-    //  none that way.
+    // The half the square at (`ax`, `ay`) draws `offset` away, from its middle to the edge, in its own frame: its road's
+    //  or railroad's, as it bends with the square's other ways (`roadHalf`); or nothing, where it draws none that way.
     const half = (
         ax: number,
         ay: number,
@@ -1270,30 +1425,25 @@ class Land {
             route !== null &&
             route.joins.some(
               ([du, dv]) => du === offset[0] && dv === offset[1]
-            ),
-          centre = this.layout.centre(ax, ay);
+            );
 
-        if (joins(overlay?.road ?? null)) {
-          return roadHalf(
-            {
-              centre,
-              toward: ([du, dv]) => this.layout.centre(ax + du, ay + dv),
-              seed: squareSeed(ax, ay),
-            },
-            offset
-          ).points;
+        if (
+          overlay === null ||
+          overlay === undefined ||
+          (!joins(overlay.road) && !joins(overlay.railroad))
+        ) {
+          return null;
         }
 
-        if (joins(overlay?.railroad ?? null)) {
-          const [tu, tv] = this.layout.centre(ax + offset[0], ay + offset[1]);
-
-          return [
-            [centre[0], centre[1]],
-            [(centre[0] + tu) / 2, (centre[1] + tv) / 2],
-          ];
-        }
-
-        return null;
+        return roadHalf(
+          {
+            centre: this.layout.centre(ax, ay),
+            toward: ([du, dv]) => this.layout.centre(ax + du, ay + dv),
+            seed: squareSeed(ax, ay),
+          },
+          offset,
+          routeWays(overlay)
+        ).points;
       },
       leaving = half(x, y, out),
       coming = half(nx, ny, back);
