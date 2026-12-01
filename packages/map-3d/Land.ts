@@ -174,9 +174,15 @@ class Land {
   #wonderPrints = new Map<string, string>();
   // The links between squares with roads or railroads drawn (`drawnLinks`), by `linkKey`: worked out from the world
   //  alone, again once a square's road, railroad or city has changed. With them, what each square said then
-  //  (`#routePrintOf`), by its square.
-  #links: Set<string> | null = null;
-  #routePrints = new Map<string, string>();
+  //  (`#routeFlagsOf`), by its number (`y` rows of the world's width, and `x`), and each square's neighbours, by their
+  //  numbers and the way to each (`#routeTable`), worked out once.
+  #links: Set<number> | null = null;
+  #routeFlags: Uint8Array | null = null;
+  #routeTable: {
+    ways: number;
+    neighbours: Int32Array;
+    offsets: Int8Array;
+  } | null = null;
   // The city shown on a square, where it's shown otherwise than the world has it (`keepCities`).
   #keptCity: (x: number, y: number) => Tile['city'] | undefined = () =>
     undefined;
@@ -855,15 +861,7 @@ class Land {
       ),
       kept = this.#keptCity(x, y),
       // The ways out of it whose links are drawn (`#drawnLinks`): its road and railroad join only those.
-      drawn = this.#drawnLinks(),
-      ways = topology.directions().flatMap((direction) => {
-        const at = topology.neighbour(x, y, direction);
-
-        return at !== null &&
-          drawn.has(linkKey(`${x},${y}`, `${at[0]},${at[1]}`))
-          ? [topology.offset(direction, x, y)]
-          : [];
-      }),
+      ways = this.#drawnWays(x, y),
       linked = (route: SquareOverlay['road']): SquareOverlay['road'] =>
         route === null
           ? null
@@ -1011,14 +1009,55 @@ class Land {
     );
   }
 
-  // What a square says that the links drawn hang on, as it's shown (`#shownAt`): whether it has a road, a railroad,
-  //  a city.
-  #routePrintOf(x: number, y: number): string {
+  // What a square says that the links drawn hang on, as it's shown (`#shownAt`): whether it has a road (1), a railroad
+  //  (2), a city (4).
+  #routeFlagsOf(x: number, y: number): number {
     const tile = this.#shownAt(x, y);
 
-    return `${has(tile, 'Road') ? 'r' : ''}${has(tile, 'Railroad') ? 'R' : ''}${
-      tile.city ? 'c' : ''
-    }`;
+    return (
+      (has(tile, 'Road') ? 1 : 0) |
+      (has(tile, 'Railroad') ? 2 : 0) |
+      (tile.city ? 4 : 0)
+    );
+  }
+
+  // Each square's neighbours, by their numbers (-1 where there's none), and the way to each, every way the world's
+  //  grid has, worked out once.
+  #routeTableOf(): {
+    ways: number;
+    neighbours: Int32Array;
+    offsets: Int8Array;
+  } {
+    if (this.#routeTable === null) {
+      const topology = this.#world.topology(),
+        width = this.#world.width(),
+        height = this.#world.height(),
+        directions = topology.directions(),
+        ways = directions.length,
+        neighbours = new Int32Array(width * height * ways).fill(-1),
+        offsets = new Int8Array(width * height * ways * 2);
+
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          directions.forEach((direction, way) => {
+            const at = topology.neighbour(x, y, direction),
+              slot = (y * width + x) * ways + way,
+              [du, dv] = topology.offset(direction, x, y);
+
+            offsets[slot * 2] = du;
+            offsets[slot * 2 + 1] = dv;
+
+            if (at !== null) {
+              neighbours[slot] = at[1] * width + at[0];
+            }
+          });
+        }
+      }
+
+      this.#routeTable = { ways, neighbours, offsets };
+    }
+
+    return this.#routeTable;
   }
 
   /**
@@ -1027,65 +1066,94 @@ class Land {
    *  that each square is reached, long straight roads first (`linkCost`), and each into a city. As the squares are
    *  shown (`#shownAt`): with the towns hidden, as though no city stood on them.
    */
-  #drawnLinks(): Set<string> {
+  #drawnLinks(): Set<number> {
     if (this.#links === null) {
-      const topology = this.#world.topology(),
+      const width = this.#world.width(),
+        count = width * this.#world.height(),
+        { ways, neighbours, offsets } = this.#routeTableOf(),
         links: RouteLink[] = [];
 
-      this.#routePrints.clear();
+      if (this.#routeFlags === null || this.#routeFlags.length !== count) {
+        this.#routeFlags = new Uint8Array(count);
 
-      for (let y = 0; y < this.#world.height(); y++) {
-        for (let x = 0; x < this.#world.width(); x++) {
-          const tile = this.#shownAt(x, y),
-            print = this.#routePrintOf(x, y);
+        for (let square = 0; square < count; square++) {
+          this.#routeFlags[square] = this.#routeFlagsOf(
+            square % width,
+            Math.floor(square / width)
+          );
+        }
+      }
 
-          this.#routePrints.set(`${x},${y}`, print);
+      const flags = this.#routeFlags;
 
-          if (!has(tile, 'Road') && !tile.city) {
+      for (let square = 0; square < count; square++) {
+        const own = flags[square]!;
+
+        // Neither a road nor a city.
+        if ((own & 5) === 0) {
+          continue;
+        }
+
+        for (let way = 0; way < ways; way++) {
+          const other = neighbours[square * ways + way]!;
+
+          // Each once, from the first of its squares.
+          if (other <= square) {
             continue;
           }
 
-          topology.directions().forEach((direction) => {
-            const at = topology.neighbour(x, y, direction);
+          const theirs = flags[other]!,
+            // A road to a road, a city's or not; or a railroad to a city.
+            joined =
+              (own & theirs & 1) !== 0 ||
+              ((own & 2) !== 0 && (theirs & 4) !== 0) ||
+              ((own & 4) !== 0 && (theirs & 2) !== 0);
 
-            if (at === null) {
-              return;
-            }
+          if (!joined) {
+            continue;
+          }
 
-            const [nx, ny] = at,
-              neighbour = this.#shownAt(nx, ny),
-              a = `${x},${y}`,
-              b = `${nx},${ny}`,
-              // A road to a road, a city's or not; or a railroad to a city.
-              joined =
-                (has(tile, 'Road') && has(neighbour, 'Road')) ||
-                (has(tile, 'Railroad') && Boolean(neighbour.city)) ||
-                (Boolean(tile.city) && has(neighbour, 'Railroad'));
+          const slot = (square * ways + way) * 2;
 
-            // Each once, from the first of its squares.
-            if (!joined || linkKey(a, b) !== `${a}|${b}`) {
-              return;
-            }
-
-            links.push({
-              a,
-              b,
-              cost: linkCost(
-                x,
-                y,
-                topology.offset(direction, x, y),
-                linkFraction(linkKey(a, b))
-              ),
-              always: Boolean(tile.city) || Boolean(neighbour.city),
-            });
+          links.push({
+            a: square,
+            b: other,
+            cost: linkCost(
+              square % width,
+              Math.floor(square / width),
+              [offsets[slot]!, offsets[slot + 1]!],
+              linkFraction(linkKey(square, other, count))
+            ),
+            always: ((own | theirs) & 4) !== 0,
           });
         }
       }
 
-      this.#links = drawnLinks(links);
+      this.#links = drawnLinks(links, count);
     }
 
     return this.#links;
+  }
+
+  // The ways out of the square at (`x`, `y`) whose links are drawn (`#drawnLinks`), by offset.
+  #drawnWays(x: number, y: number): [number, number][] {
+    const drawn = this.#drawnLinks(),
+      width = this.#world.width(),
+      count = width * this.#world.height(),
+      { ways, neighbours, offsets } = this.#routeTableOf(),
+      square = y * width + x,
+      found: [number, number][] = [];
+
+    for (let way = 0; way < ways; way++) {
+      const other = neighbours[square * ways + way]!,
+        slot = (square * ways + way) * 2;
+
+      if (other >= 0 && drawn.has(linkKey(square, other, count))) {
+        found.push([offsets[slot]!, offsets[slot + 1]!]);
+      }
+    }
+
+    return found;
   }
 
   // Where any of `squares`' roads, railroads or cities has changed (any, where `all`), the links drawn worked out again:
@@ -1094,15 +1162,35 @@ class Land {
     all: boolean,
     squares: readonly [number, number][]
   ): [number, number][] {
-    if (
-      this.#links === null ||
-      (!all &&
-        squares.every(
-          ([x, y]) =>
-            this.#routePrints.get(`${x},${y}`) === this.#routePrintOf(x, y)
-        ))
-    ) {
+    if (this.#links === null) {
       return [];
+    }
+
+    const width = this.#world.width(),
+      count = width * this.#world.height(),
+      flags = this.#routeFlags;
+
+    if (all || flags === null || flags.length !== count) {
+      // The world may be another: its squares and their neighbours read again.
+      this.#routeFlags = null;
+      this.#routeTable = null;
+    } else {
+      const changed = squares.filter(([x, y]) => {
+        const now = this.#routeFlagsOf(x, y),
+          square = y * width + x;
+
+        if (flags[square] === now) {
+          return false;
+        }
+
+        flags[square] = now;
+
+        return true;
+      });
+
+      if (changed.length === 0) {
+        return [];
+      }
     }
 
     const before = this.#links;
@@ -1110,10 +1198,11 @@ class Land {
     this.#links = null;
 
     const after = this.#drawnLinks(),
-      ends = (key: string): [number, number][] =>
-        key
-          .split('|')
-          .map((end) => end.split(',').map(Number) as [number, number]);
+      ends = (key: number): [number, number][] =>
+        [Math.floor(key / count), key % count].map((square) => [
+          square % width,
+          Math.floor(square / width),
+        ]);
 
     return [
       ...[...before].filter((key) => !after.has(key)).flatMap(ends),

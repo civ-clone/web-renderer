@@ -37,12 +37,12 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
   }
 };
 
-// Every link of a block of squares `width` by `height`, each to each of its eight neighbours, costed as the map costs
-//  them; those into `cities` drawn whatever.
+// Every link of a block of squares `width` by `height`, each numbered by its row and column (`y` rows of `width`, and
+//  `x`), each to each of its eight neighbours, costed as the map costs them; those into `cities` drawn whatever.
 const block = (
   width: number,
   height: number,
-  cities: readonly string[] = []
+  cities: readonly number[] = []
 ): RouteLink[] =>
   Array.from({ length: width * height }, (_, index) => [
     index % width,
@@ -61,22 +61,31 @@ const block = (
           x! + du >= 0 && x! + du < width && y! + dv >= 0 && y! + dv < height
       )
       .map(([du, dv]): RouteLink => {
-        const a = `${x},${y}`,
-          b = `${x! + du},${y! + dv}`;
+        const a = y! * width + x!,
+          b = (y! + dv) * width + x! + du;
 
         return {
           a,
           b,
-          cost: linkCost(x!, y!, [du, dv], linkFraction(linkKey(a, b))),
+          cost: linkCost(
+            x!,
+            y!,
+            [du, dv],
+            linkFraction(linkKey(a, b, width * height))
+          ),
           always: cities.includes(a) || cities.includes(b),
         };
       })
   );
 
-// Whether `drawn` joins all of `squares` as one.
-const joinsAll = (drawn: ReadonlySet<string>, squares: readonly string[]) => {
+// Whether `drawn` (of `count` squares) joins all of `squares` as one.
+const joinsAll = (
+  drawn: ReadonlySet<number>,
+  count: number,
+  squares: readonly number[]
+) => {
   const reached = new Set([squares[0]!]),
-    links = [...drawn].map((key) => key.split('|'));
+    links = [...drawn].map((key) => [Math.floor(key / count), key % count]);
   let grown = true;
 
   while (grown) {
@@ -93,28 +102,30 @@ const joinsAll = (drawn: ReadonlySet<string>, squares: readonly string[]) => {
   return squares.every((square) => reached.has(square));
 };
 
-const squaresOf = (width: number, height: number) =>
-  Array.from(
-    { length: width * height },
-    (_, index) => `${index % width},${Math.floor(index / width)}`
-  );
+const squaresOf = (count: number) =>
+  Array.from({ length: count }, (_, index) => index);
 
-// Which are drawn.
+// Which are drawn, of a block 9 by 9.
 {
-  const links = block(9, 9),
-    drawn = drawnLinks(links),
+  const count = 81,
+    at = (x: number, y: number) => y * 9 + x,
+    links = block(9, 9),
+    drawn = drawnLinks(links, count),
     // The same links the other way round, and backwards.
     turned = drawnLinks(
-      [...links].reverse().map(({ a, b, ...rest }) => ({ ...rest, a: b, b: a }))
+      [...links]
+        .reverse()
+        .map(({ a, b, ...rest }) => ({ ...rest, a: b, b: a })),
+      count
     ),
-    city = drawnLinks(block(9, 9, ['4,4']));
+    city = drawnLinks(block(9, 9, [at(4, 4)]), count);
 
   expect(
     'of a block of squares each joined to all eight neighbours, as many links are drawn as join them all, one fewer than the squares, and they do; the same however the links are given',
     [
       links.length,
       drawn.size,
-      joinsAll(drawn, squaresOf(9, 9)),
+      joinsAll(drawn, count, squaresOf(count)),
       [...turned].sort().join() === [...drawn].sort().join(),
     ],
     [272, 80, true, true]
@@ -122,11 +133,11 @@ const squaresOf = (width: number, height: number) =>
   expect(
     'every link into a city is drawn, and as many more as reach the rest',
     [
-      block(9, 9, ['4,4'])
+      block(9, 9, [at(4, 4)])
         .filter(({ always }) => always)
-        .every(({ a, b }) => city.has(linkKey(a, b))),
+        .every(({ a, b }) => city.has(linkKey(a, b, count))),
       city.size,
-      joinsAll(city, squaresOf(9, 9)),
+      joinsAll(city, count, squaresOf(count)),
     ],
     // The city's eight make no loop among themselves, so it's still one fewer than the squares.
     [true, 80, true]
@@ -134,10 +145,13 @@ const squaresOf = (width: number, height: number) =>
   expect(
     'squares joined in the rules apart from each other stay apart: none is drawn between them',
     [
-      drawnLinks([
-        { a: '0,0', b: '1,0', cost: 1, always: false },
-        { a: '5,5', b: '6,5', cost: 1, always: false },
-      ]).size,
+      drawnLinks(
+        [
+          { a: at(0, 0), b: at(1, 0), cost: 1, always: false },
+          { a: at(5, 5), b: at(6, 5), cost: 1, always: false },
+        ],
+        count
+      ).size,
     ],
     [2]
   );
@@ -148,12 +162,12 @@ const squaresOf = (width: number, height: number) =>
     [
       [0, 3, 6].flatMap((y) =>
         Array.from({ length: 8 }, (_, x) =>
-          drawn.has(linkKey(`${x},${y}`, `${x + 1},${y}`))
+          drawn.has(linkKey(at(x, y), at(x + 1, y), count))
         )
       ),
       [0, 3, 6].flatMap((x) =>
         Array.from({ length: 8 }, (_, y) =>
-          drawn.has(linkKey(`${x},${y}`, `${x},${y + 1}`))
+          drawn.has(linkKey(at(x, y), at(x, y + 1), count))
         )
       ),
     ]
@@ -174,13 +188,14 @@ expect(
     TRUNK * (1 + LINK_JITTER) < 1,
     linkCost(1, 1, [1, 0], 1) === 1 + LINK_JITTER,
     TRUNK_EVERY,
-    [0, 0.5, 0.999].every(
-      (seed) =>
-        linkFraction(`${seed}`) >= 0 &&
-        linkFraction(`${seed}`) < 1 &&
-        linkFraction(`${seed}`) === linkFraction(`${seed}`)
+    [0, 1, 80, 6560, 2 ** 40 + 3].every(
+      (key) =>
+        linkFraction(key) >= 0 &&
+        linkFraction(key) < 1 &&
+        linkFraction(key) === linkFraction(key)
     ),
-    linkKey('1,2', '0,5') === linkKey('0,5', '1,2'),
+    linkKey(12, 5, 81) === linkKey(5, 12, 81) &&
+      linkKey(5, 12, 81) === 5 * 81 + 12,
   ],
   [true, true, true, true, true, true, 3, true, true]
 );
@@ -370,8 +385,9 @@ const squareAt = (seed: number) => ({
     land = new Land(world),
     topology = world.topology(),
     // The links with a way along a road between their squares, as `Land#roadPath` finds them.
-    walked = (): Set<string> => {
-      const found = new Set<string>();
+    count = size * size,
+    walked = (): Set<number> => {
+      const found = new Set<number>();
 
       for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
@@ -379,7 +395,7 @@ const squareAt = (seed: number) => ({
             const at = topology.neighbour(x, y, direction);
 
             if (at !== null && land.roadPath(x, y, at[0], at[1]) !== null) {
-              found.add(linkKey(`${x},${y}`, `${at[0]},${at[1]}`));
+              found.add(linkKey(y * size + x, at[1] * size + at[0], count));
             }
           });
         }
@@ -387,7 +403,8 @@ const squareAt = (seed: number) => ({
 
       return found;
     },
-    all = squaresOf(size, size),
+    all = squaresOf(count),
+    gone = 3 * size + 2,
     before = walked();
 
   // Take up the road on a square in the middle of a trunk's row.
@@ -400,13 +417,16 @@ const squareAt = (seed: number) => ({
     'on the map, each road square joins only its links drawn: as many as join them all, one fewer than the squares, and they do; worked out again once a road’s taken up, joining the rest, none to where it was',
     [
       before.size,
-      joinsAll(before, all),
+      joinsAll(before, count, all),
       after.size,
       joinsAll(
         after,
-        all.filter((key) => key !== '2,3')
+        count,
+        all.filter((square) => square !== gone)
       ),
-      [...after].some((key) => key.split('|').includes('2,3')),
+      [...after].some(
+        (key) => Math.floor(key / count) === gone || key % count === gone
+      ),
     ],
     [size * size - 1, true, size * size - 2, true, false]
   );

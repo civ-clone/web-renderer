@@ -6074,6 +6074,60 @@ const stallsStand = (
   );
 }
 
+// Which links between roads are drawn reaches past the square that changed (`Land#drawnLinks`): with a ring of road,
+//  the drawn links leave out one, so it's no loop, the dearest: a diagonal, where its west side steps across a column,
+//  the only one but those cutting its corners, which close loops of their own. Taking up a road on its east side opens
+//  it, and the step's drawn, its squares laid again where they are, in another chunk. Every chunk then as in the same
+//  world laid afresh.
+{
+  const ring = (x: number, y: number): boolean =>
+      (x === 4 && y >= 2 && y <= 7) ||
+      (x === 5 && y >= 8 && y <= 13) ||
+      (x === 27 && y >= 2 && y <= 13) ||
+      (y === 2 && x >= 4 && x <= 27) ||
+      (y === 13 && x >= 5 && x <= 27),
+    roadOf = (without: string | null) => (x: number, y: number) => ({
+      terrain: 'Plains',
+      improvements: ring(x, y) && `${x},${y}` !== without ? ['Road'] : [],
+    }),
+    { tiles, land, laid, stage } = landOf('square', 32, 16, roadOf(null)),
+    fresh = landOf('square', 32, 16, roadOf('27,8'));
+
+  land.queueAll(0, 0);
+  land.build(stage, null);
+
+  const before = new Map(laid);
+
+  tiles[8 * 32 + 27]!.improvements = [];
+  land.changed([[27, 8]], 0, 0);
+  land.build(stage, null);
+  fresh.land.queueAll(0, 0);
+  fresh.land.build(fresh.stage, null);
+
+  const differ = (a?: OverlayMesh | null, b?: OverlayMesh | null) =>
+      Array.from(a?.positions ?? []).join() !==
+      Array.from(b?.positions ?? []).join(),
+    // The chunks laid again that hold no square beside the one that changed.
+    afar = [...laid.keys()].filter(
+      (key) =>
+        differ(laid.get(key), before.get(key)) &&
+        ![26, 27, 28].some((x) =>
+          [7, 8, 9].some((y) => land.overlayKeyOf(x, y) === key)
+        )
+    );
+
+  expect(
+    'a road taken up on a ring of road: a link drawn now that wasn’t, far off, its chunk laid again; every chunk as laid afresh',
+    [
+      afar.length > 0,
+      [...fresh.laid.keys()].filter((key) =>
+        differ(laid.get(key), fresh.laid.get(key))
+      ),
+    ],
+    [true, []]
+  );
+}
+
 // A busy chunk's overlay is made a few squares at a time within the frame's budget, and comes out as it would in one go.
 {
   const { tiles, land, laid, stage } = landOf('square', 32, 16, () => ({

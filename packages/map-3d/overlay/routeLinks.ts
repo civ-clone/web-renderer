@@ -1,43 +1,48 @@
-// Which of the links between squares with roads or railroads the 3D map draws (docs/3d-renderer.md §7.3). Each square
+// Which of the links between squares with roads or railroads the 3D map draws (docs/3d-renderer.md §5.4). Each square
 //  with a road joins every neighbour with one in the rules, so countryside built up with roads, as the AI's is, would
 //  be a lattice of links criss-crossing every square. The map draws only enough of them that every square with one is
 //  reached, as those it joins in the rules are: the fewest that do, the cheapest first, so it's a few long roads with
 //  branches, as a road network grows, not a lattice. Those into a city are always drawn: it's where roads go. Pure:
-//  `Land` gives it the links and their costs, and draws only the joins it keeps.
+//  `Land` gives it the links and their costs, by its squares' numbers, and draws only the joins it keeps.
 
-/** A link between two squares, by their keys (`x,y`), as it costs to draw, and whether it's drawn whatever it costs. */
+/**
+ * A link between two squares, by their numbers (from 0 to one fewer than the squares there are), as it costs to draw,
+ *  and whether it's drawn whatever it costs.
+ */
 export type RouteLink = {
-  a: string;
-  b: string;
+  a: number;
+  b: number;
   cost: number;
   always: boolean;
 };
 
-/** The key of the link between the squares `a` and `b`, whichever way round. */
-export const linkKey = (a: string, b: string): string =>
-  a < b ? `${a}|${b}` : `${b}|${a}`;
+/** The key of the link between the squares numbered `a` and `b`, whichever way round, of `count` squares. */
+export const linkKey = (a: number, b: number, count: number): number =>
+  Math.min(a, b) * count + Math.max(a, b);
 
 /**
- * The links drawn of `links` (by `linkKey`): those always drawn, and of the rest, the cheapest that join squares not
- *  yet joined by those drawn, so each set of squares joined in the rules is joined as one with as little as it takes,
- *  with no way round in a loop but through a city. Ties by their keys, so it's the same however they're given.
+ * The links drawn of `links` (by `linkKey`), between `count` squares: those always drawn, and of the rest, the
+ *  cheapest that join squares not yet joined by those drawn, so each set of squares joined in the rules is joined as
+ *  one with as little as it takes, with no way round in a loop but through a city. Ties by their keys, so it's the same
+ *  however they're given.
  */
-export const drawnLinks = (links: readonly RouteLink[]): Set<string> => {
-  const parent = new Map<string, string>(),
-    root = (key: string): string => {
-      let at = key;
+export const drawnLinks = (
+  links: readonly RouteLink[],
+  count: number
+): Set<number> => {
+  const parent = new Int32Array(count).map((_, index) => index),
+    root = (square: number): number => {
+      let at = square;
 
-      while (parent.has(at) && parent.get(at) !== at) {
-        const up = parent.get(at)!;
-
+      while (parent[at] !== at) {
         // Halving the way up as it goes, so it stays short.
-        parent.set(at, parent.get(up) ?? up);
-        at = up;
+        parent[at] = parent[parent[at]!]!;
+        at = parent[at]!;
       }
 
       return at;
     },
-    join = (a: string, b: string): boolean => {
+    join = (a: number, b: number): boolean => {
       const ra = root(a),
         rb = root(b);
 
@@ -45,49 +50,48 @@ export const drawnLinks = (links: readonly RouteLink[]): Set<string> => {
         return false;
       }
 
-      parent.set(ra < rb ? rb : ra, ra < rb ? ra : rb);
+      parent[Math.max(ra, rb)] = Math.min(ra, rb);
 
       return true;
     },
-    drawn = new Set<string>();
+    drawn = new Set<number>(),
+    keys = links.map(({ a, b }) => linkKey(a, b, count)),
+    rest: number[] = [];
 
-  links
-    .filter(({ always }) => always)
-    .forEach(({ a, b }) => {
+  links.forEach(({ a, b, always }, index) => {
+    if (always) {
       join(a, b);
-      drawn.add(linkKey(a, b));
-    });
+      drawn.add(keys[index]!);
+    } else {
+      rest.push(index);
+    }
+  });
 
-  links
-    .filter(({ always }) => !always)
-    .map((link) => ({ ...link, key: linkKey(link.a, link.b) }))
-    .sort((one, other) =>
-      one.cost !== other.cost
-        ? one.cost - other.cost
-        : one.key < other.key
-        ? -1
-        : one.key > other.key
-        ? 1
-        : 0
+  rest
+    .sort(
+      (one, other) =>
+        links[one]!.cost - links[other]!.cost || keys[one]! - keys[other]!
     )
-    .forEach(({ a, b, key }) => {
-      if (join(a, b)) {
-        drawn.add(key);
+    .forEach((index) => {
+      if (join(links[index]!.a, links[index]!.b)) {
+        drawn.add(keys[index]!);
       }
     });
 
   return drawn;
 };
 
-/** A fraction from 0 to 1 of the link `key`'s own (FNV-1a over its characters), the same wherever it's asked for. */
-export const linkFraction = (key: string): number => {
-  let hash = 0x811c9dc5;
+/** A fraction from 0 to 1 of the link `key`'s own, the same wherever it's asked for. */
+export const linkFraction = (key: number): number => {
+  let hash = Math.imul(key % 0x100000000 ^ 0x811c9dc5, 0x01000193);
 
-  for (let index = 0; index < key.length; index++) {
-    hash = Math.imul(hash ^ key.charCodeAt(index), 0x01000193);
-  }
+  hash = Math.imul(
+    hash ^ Math.floor(key / 0x100000000) ^ (hash >>> 15),
+    0x2c1b3c6d
+  );
+  hash = Math.imul(hash ^ (hash >>> 12), 0x297a2d39);
 
-  return (hash >>> 0) / 0x100000000;
+  return ((hash ^ (hash >>> 15)) >>> 0) / 0x100000000;
 };
 
 /** How much less a link along a trunk costs than any other, as a share: trunks are drawn first. */
