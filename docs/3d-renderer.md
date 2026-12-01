@@ -1798,8 +1798,8 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     than 1.75 of its width (`WONDER_TALL`), so a slender tower isn't shrunk to its footprint's height. On land it
     stands on its plinth from the lowest of its box; at sea, with no plinth, its origin on the water's surface, its
     waterline. So far: the Pyramids, the Statue of Liberty, Shakespeare's Theatre, Women's Suffrage, the Hoover Dam,
-    King Richard's Crusade and Magellan's Expedition, from models-realistic-by; the Hanging Gardens, the Colossus, the
-    Lighthouse, the Great Library, the Oracle and Sun Tzu's War Academy, from models-0ad.
+    King Richard's Crusade, Magellan's Expedition and Darwin's Voyage, from models-realistic-by; the Hanging Gardens,
+    the Colossus, the Lighthouse, the Great Library, the Oracle and Sun Tzu's War Academy, from models-0ad.
   - **The Great Wall's run** (`wonders.ts`'s `wallRuns`, `walls.ts`): from its own square, its gate, along its city's
     edge each way, through the squares beside each across an edge, as far as two each way (`WALL_REACH`): each the next
     of its city's squares as far out as its own that a Wonder could stand on, with no special, and no Wonder's square;
