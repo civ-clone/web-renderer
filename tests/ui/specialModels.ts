@@ -33,7 +33,7 @@ import { Stage } from '@civ-clone/ui-map-3d/stage';
 import World from '@civ-clone/ui-map/components/World';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import { specialTable } from '@civ-clone/ui-models-builtin/specials';
-import { Color } from 'three';
+import { Color, SphereGeometry } from 'three';
 
 const failures: string[] = [];
 let checks = 0;
@@ -709,6 +709,22 @@ const manifestOf = (special: unknown): unknown => ({
                   (at) => (shoal.colours[point * 3 + at] ?? 0) > 0.8
                 )
               ),
+              // A fish apart's splash is one, under it, with no drops: all its points, a sphere's, and none else.
+              whole = (() => {
+                const range = Array.from({ length: points! }, (_, n) => [
+                    shoal.positions[(first! + n) * 3]!,
+                    shoal.positions[(first! + n) * 3 + 2]!,
+                  ]),
+                  us = range.map(([pu]) => pu!),
+                  vs = range.map(([, pv]) => pv!);
+
+                return (
+                  points === new SphereGeometry(0.5, 8, 6).index!.count &&
+                  Math.abs((Math.max(...us) + Math.min(...us)) / 2 - u!) <
+                    1e-6 &&
+                  Math.abs((Math.max(...vs) + Math.min(...vs)) / 2 - v!) < 1e-6
+                );
+              })(),
               clear = shoal.taken.every(
                 ([tu, tv, room]) =>
                   Math.hypot(tu - u!, tv - v!) < 1e-6 ||
@@ -726,7 +742,7 @@ const manifestOf = (special: unknown): unknown => ({
                 (!SWIM.loops.some((loop) => Math.abs(loop - radius) < 1e-9) ||
                   Math.abs(tangent) > 1e-9)) ||
               (leaping === 1) !== (copy[6] !== 0) ||
-              (leaping === 1 ? points! === 0 || !white : points !== 0) ||
+              (leaping === 1 ? !whole || !white : points !== 0) ||
               !clear
             ) {
               faults.push(

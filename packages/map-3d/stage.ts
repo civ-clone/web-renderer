@@ -420,6 +420,9 @@ type SwimmerLaid = {
   scale: number;
 };
 
+/** Marks a chunk's overlay with its own copy of its points (`hideSplash`), as the land's are its own. */
+const OWN_POINTS = 'ownPoints';
+
 /** The key the fish swimming's foam is drawn by among the wakes (`swimmersFoam`): no walk's. */
 const SWIMMERS_FOAM = 'fish swimming';
 
@@ -1565,8 +1568,16 @@ export const createStage: StageFactory = (
       return null;
     }
 
-    const position = geometry.getAttribute('position') as BufferAttribute,
-      points = position.array as Float32Array,
+    const position = geometry.getAttribute('position') as BufferAttribute;
+
+    // Its own copy of its points, the first time a splash is taken away from it: the land keeps what it laid, to give
+    //  again as it was. As long as it was, so only what changes is sent again.
+    if (geometry.userData[OWN_POINTS] !== true) {
+      position.array = (position.array as Float32Array).slice();
+      geometry.userData[OWN_POINTS] = true;
+    }
+
+    const points = position.array as Float32Array,
       kept = points.slice(first * 3, (first + count) * 3);
 
     for (let point = 1; point < count; point++) {
@@ -2015,17 +2026,7 @@ export const createStage: StageFactory = (
 
       const geometry = new BufferGeometry();
 
-      // Its own copy of its points where its fish swim, as their splashes are taken away from it (`hideSplash`) and the
-      //  land keeps what it laid, to give again as it was.
-      geometry.setAttribute(
-        'position',
-        new BufferAttribute(
-          Object.keys(mesh.swimmers).length > 0
-            ? mesh.positions.slice()
-            : mesh.positions,
-          3
-        )
-      );
+      geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
       geometry.setAttribute('normal', new BufferAttribute(mesh.normals, 3));
       geometry.setAttribute('color', new BufferAttribute(mesh.colours, 3));
       geometry.computeBoundingSphere();
@@ -3074,6 +3075,7 @@ export const createStage: StageFactory = (
       overlays.clear();
       beastsAt.clear();
       beastIdlers.clear();
+      swimming.clear();
       specialRigs.forEach(({ rig, materials }) => {
         rig.scene.traverse((object) => {
           const mesh = object as Mesh;

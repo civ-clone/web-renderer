@@ -1019,8 +1019,9 @@ How plants are placed:
         another, each its own while into it, so none gains on another round its shoal by more than a leap takes it.
         One laid leaping is laid `LEAP.laid` into its leap, and swims on from there.
       - **Its splash and foam:** while it swims, its splash's taken away (its points in the overlay, which reports
-        where they are, `SWIMMER_NUMBERS`, are drawn as one, and put back as they were when it stops; a chunk with fish
-        that swim has its own copy of its points, as the land keeps what it laid, to give again as it was). Behind each, at
+        where they are, `SWIMMER_NUMBERS`, are drawn as one, and put back as they were when it stops; a chunk gets its
+        own copy of its points the first time a splash is taken away from it, as the land keeps what it laid, to give
+        again as it was). Behind each, at
         the surface, a trail of foam, a small wake (`SWIM_FOAM`, `wakeShape`), its own way a moment ago; and where it
         leaves the water and comes back, a ring spreading and thinning away (`SWIM_RING`). All of them one wake at the
         sea's surface, laid again each frame. No state: each is where its way was then, each fish's start worked out
