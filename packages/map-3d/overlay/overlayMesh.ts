@@ -4923,7 +4923,8 @@ const FISH_LEAP = { above: 0.025, raised: 0.6 },
 
 /**
  * Where a fish leaps from the water (#1510): a splash on the sea's surface under it, flat and white, and a drop or two
- *  beside it, so a shoal's seen from afar, white on the water, as its fish under the surface aren't. Each `SHOAL_SPLASH`
+ *  beside it, so a shoal's seen from afar, white on the water, as its fish under the surface aren't. Under a fish that
+ *  leaps alone: one swimming, still, with a ripple over it, read as a mistake. Each `SHOAL_SPLASH`
  *  of the shoal's size across, `above` over the surface: over it, so the sea, drawn after, doesn't hide it.
  */
 export const SHOAL_SPLASH = {
@@ -4931,7 +4932,6 @@ export const SHOAL_SPLASH = {
   splash: 0.065,
   drop: 0.025,
   apart: 0.05,
-  ripple: 0.045,
   above: 0.002,
 };
 
@@ -4942,23 +4942,10 @@ const shoalSplash = (
   // The water's surface under it (or the land, where it's over the water), and which way it faces.
   surface: number,
   facing: number,
-  f: number,
-  leaps = true
+  f: number
 ): void => {
   const flat = 0.002,
     y = surface + SHOAL_SPLASH.above;
-
-  // A fish swimming just under the surface: a ripple over it.
-  if (!leaps) {
-    layer.solid(
-      sphere,
-      [u, y, v],
-      [SHOAL_SPLASH.ripple * f, flat, SHOAL_SPLASH.ripple * f],
-      SPOUT
-    );
-
-    return;
-  }
 
   layer.solid(
     sphere,
@@ -5126,9 +5113,9 @@ const specialModels = (
       return;
     }
 
-    // A fish leaping, a splash under it; one swimming, a ripple over it.
-    if (look.shape === 'fish') {
-      shoalSplash(layer, [u, v], at, y, -angle, f, leaps);
+    // A fish leaping, a splash under it.
+    if (leaps) {
+      shoalSplash(layer, [u, v], at, y, -angle, f);
     }
 
     // Fish swim round; the rest each turned its own way.
@@ -5334,7 +5321,9 @@ const special = (
         // Every third leaping clear of the water, a splash under it, the rest at its surface, swimming round.
         const leaps = fishLeaps(index, member);
 
-        shoalSplash(layer, [u, v], at, y, -angle, f, leaps);
+        if (leaps) {
+          shoalSplash(layer, [u, v], at, y, -angle, f);
+        }
 
         layer.solid(
           sphere,

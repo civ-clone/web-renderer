@@ -586,21 +586,20 @@ expect(
   [true, true]
 );
 
-// A shoal's splashes (#1510): flat on the sea's surface, just over it, under each fish that leaps and over each that
-//  swims, so it's seen from afar, white on the water: white points just over the surface, round its fish.
+// A shoal's splashes (#1510): flat on the sea's surface, just over it, under each fish that leaps, so it's seen from
+//  afar, white on the water: white points just over the surface.
 {
   const band = pointsOf(fishMesh).filter(
-      ([, y], point) =>
-        y > SHOAL_SPLASH.above - 0.0011 &&
-        y < SHOAL_SPLASH.above + 0.0011 &&
-        [0, 1, 2].every((at) => (fishMesh.colours[point * 3 + at] ?? 0) > 0.8)
-    ),
-    us = band.map(([u]) => u);
+    ([, y], point) =>
+      y > SHOAL_SPLASH.above - 0.0011 &&
+      y < SHOAL_SPLASH.above + 0.0011 &&
+      [0, 1, 2].every((at) => (fishMesh.colours[point * 3 + at] ?? 0) > 0.8)
+  );
 
   expect(
-    'a shoal lays splashes and ripples flat on the sea’s surface, white, about its fish',
-    [band.length > 0, us.length > 0 && Math.max(...us) - Math.min(...us) > 0.1],
-    [true, true]
+    'a shoal lays splashes flat on the sea’s surface, white, under its fish that leap',
+    band.length > 0,
+    true
   );
 }
 

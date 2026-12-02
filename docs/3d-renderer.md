@@ -986,7 +986,8 @@ How plants are placed:
     - **A shoal's splashes** (`SHOAL_SPLASH`): fish are small at play's zoom, too small to find even drawn over the
       sea, so a shoal, the built-in set's or a set's, is marked on the water: a flat white splash under each fish
       that leaps, as long as it, and two drops beside it, on the shoal's side of it or, a fish apart on its own
-      (`spreadBeasts`), ahead of and behind it; and a ripple over each that swims. Just over the water's surface, so
+      (`spreadBeasts`), ahead of and behind it; none over a fish that swims, which, still, read as a mistake. Just
+      over the water's surface, so
       the sea, drawn after, doesn't cover them; white on the water, they find a shoal from afar, and reach no further
       than the room its fish take.
     - **Idling:** a beast whose model has a rigged copy with an idle clip (`rigged` in the manifest) idles near the
