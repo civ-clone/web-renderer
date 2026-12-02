@@ -1146,8 +1146,11 @@ Each is looked up by its type name in the model set.
     middle, but each pair's line is drawn from there, and each still comes to its edge along the line between the
     squares' middles; the road's and the ballast's round joints are there, and a railroad's half has as many sleepers
     as from the middle, or more or fewer, as far apart. Units still stand on the middle: they walk from it to where the
-    routes meet, and on (`Land#roadPath`, from middle to middle); passing through as a GoTo's steps come together, by
-    where the routes meet, not up to the middle and back (`WalkPoint#junction`). Not on a city's lot, whose streets
+    routes meet, and on (`Land#roadPath`, from middle to middle); passing through along the road as a GoTo's steps come
+    together, by where the routes meet, not up to the middle and back (`WalkPoint#junction`), at the height a unit
+    stands there. Moved on late, still on its way there, it goes by there all the same: from where it is, as fast over
+    the ground, its height eased to its new way's over half a step (`Walk#lifted`, as its facing is); once past there,
+    up towards the middle, through the middle. Not on a city's lot, whose streets
     meet at its middle, nor an airbase. On the Zulu save's mountains with roads, whose middles are 0.58–0.84
     high, the highest ground their roads cross is now 0.35–0.63. Tunnels, and routes along a saddle between two peaks,
     aren't drawn.
