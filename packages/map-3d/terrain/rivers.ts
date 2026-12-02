@@ -68,8 +68,8 @@ export const POND = {
   sides: 24,
   // Where the land round it falls further than `drop` across, it's drawn in, by the first of `shrinks` that's no
   //  further, or the last (`relief.ts`), so it isn't cut into the hillside as a quarry.
-  drop: 0.04,
-  shrinks: [1, 0.8, 0.65, 0.5] as readonly number[],
+  drop: 0.08,
+  shrinks: [1, 0.85, 0.7, 0.6] as readonly number[],
 };
 
 /** How much wider than its water a river's mouth is at the coast, and beyond it. */

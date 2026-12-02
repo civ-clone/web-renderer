@@ -6398,15 +6398,18 @@ const bridgeWalls = (
  *  middle, and of what's taken room, on the square.
  */
 export const POND_LIFE = {
-  clumps: 10,
-  spread: 0.03,
-  stalks: [3, 6] as const,
+  clumps: 14,
+  spread: 0.035,
+  stalks: [5, 9] as const,
   inside: 0.03,
   outside: 0.07,
-  bare: 0.3,
+  bare: 0.2,
   ducks: [1, 3] as const,
-  duck: 0.045,
-  fromShore: [0.72, 0.9] as const,
+  duck: 0.055,
+  fromShore: [0.6, 0.88] as const,
+  // How far reeds and ducks keep from the unit's stand at its middle: nearer than the rest, as they're low, at its
+  //  water's edge and on its water.
+  stand: 0.15,
 };
 
 // A pond's reeds and bulrushes: as a swamp's reeds, and bulrushes with their brown heads.
@@ -6414,32 +6417,34 @@ const POND_REEDS: readonly Plant[] = [
   {
     kind: 'reeds',
     count: 1,
-    size: [0.8, 1.2],
+    size: [1.1, 1.5],
     colour: '#6f8a44',
     detail: '#5a7036',
   },
   {
     kind: 'bulrush',
     count: 1,
-    size: [0.85, 1.15],
+    size: [1.1, 1.4],
     colour: '#5f7a3a',
     detail: '#5a3a22',
   },
 ];
 
 // Whether (`u`, `v`) on the square has `room` clear of its lines and the unit's stand at its middle, and of what's
-//  taken room: as `Layer#clearance`, but on the water of its rivers' channels, as what's at a pond's edge is.
+//  taken room: as `Layer#clearance`, but on the water of its rivers' channels, as what's at a pond's edge is; `stand`
+//  from the middle.
 const clearOnWater = (
   layer: Layer,
   u: number,
   v: number,
-  room: number
+  room: number,
+  stand = STAND_CLEAR
 ): boolean => {
   const [cu, cv] = layer.place.centre;
 
   return (
     layer.place.owns(u, v) &&
-    Math.hypot(u - cu, v - cv) >= STAND_CLEAR + room &&
+    Math.hypot(u - cu, v - cv) >= stand + room &&
     layer.lines.every(
       ([a, b]) => distanceTo(u, v, a, b) >= LINE_CLEAR + room
     ) &&
@@ -6530,7 +6535,7 @@ const pondLife = (layer: Layer): void => {
             (POND_LIFE.inside + POND_LIFE.outside)
       );
 
-    if (!clearOnWater(layer, u, v, POND_LIFE.spread)) {
+    if (!clearOnWater(layer, u, v, POND_LIFE.spread, POND_LIFE.stand)) {
       continue;
     }
 
@@ -6582,7 +6587,7 @@ const pondLife = (layer: Layer): void => {
         Math.hypot(u - cu, v - cv) + room <=
         pondAt(shore, Math.atan2(v - cv, u - cu));
 
-    if (onWater && clearOnWater(layer, u, v, room)) {
+    if (onWater && clearOnWater(layer, u, v, room, POND_LIFE.stand)) {
       duck(
         layer,
         [u, layer.waterAt(u, v) ?? layer.ground(u, v), v],

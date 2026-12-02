@@ -684,7 +684,7 @@ expect(
 
 // A pond (#1509), its river on its own: a square with nothing else on it is laid for it. Round its shore, reeds and
 //  bulrushes, their brown heads, in clumps from in its shallows to its wet ground past it; on its water, ducks, a beak
-//  each, all of each on the water, clear of the unit's stand at its middle, on the water's surface. On 40 squares,
+//  each, all of each on the water, clear of the unit's stand at its middle (`POND_LIFE.stand`), on the water's surface. On 40 squares,
 //  every pond has its reeds, and nearly every one a duck or more, none more than `POND_LIFE.ducks` says; a square
 //  without a pond, none.
 {
@@ -753,8 +753,9 @@ expect(
           const out = past(point, pond);
 
           return (
-            out >= -POND_LIFE.inside - POND_LIFE.spread - 0.02 &&
-            out <= POND_LIFE.outside + POND_LIFE.spread + 0.02
+            // Its stalks leaning out a little either way.
+            out >= -POND_LIFE.inside - POND_LIFE.spread - 0.035 &&
+            out <= POND_LIFE.outside + POND_LIFE.spread + 0.035
           );
         }),
         ducks,
@@ -766,7 +767,7 @@ expect(
               point[0]! - pond.centre[0],
               point[2]! - pond.centre[1]
             ) >=
-              0.22 - POND_LIFE.duck / 2
+              POND_LIFE.stand - POND_LIFE.duck / 2
         ),
         // Its body in the water, its beak over it.
         afloat: beaks.every(([, y]) => y! > bedOf(0.05) + RIVER_LIFT),

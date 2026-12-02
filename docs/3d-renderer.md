@@ -1047,11 +1047,12 @@ How plants are placed:
     0.3 out, lobed two, three and four times round its own way, as much as 0.22 of that either way, never nearer than
     a pool's. Its land's cut to its bed as far out as its shore is each way round, and its bed and bank past that, as a
     river's; its level's under the lowest land round its real shore. Where the land round it falls more than
-    `POND.drop` (0.04) across, it's drawn in (`POND.shrinks`) so it isn't cut into the hillside as a quarry. A unit
+    `POND.drop` (0.08) across, it's drawn in (`POND.shrinks`, to 0.6 of it at most) so it isn't cut into the hillside as a quarry. A unit
     stands in it as in a river, and a road crosses it on a bridge to the middle. Its square's laid even with nothing
     else on it (`SquareOverlay#pond`). Round its shore, reeds and bulrushes (`bulrush`, reeds with brown heads, a set's
     reeds where it has none of its own) in clumps, from its shallows to its wet ground, with gaps; and one to three
-    ducks on its water (`POND_LIFE`), the built-in set's, still, clear of the unit's stand and its lines.
+    ducks on its water (`POND_LIFE`), the built-in set's, still. Each clear of its lines, and of the unit's stand by
+    `POND_LIFE.stand` (0.15), nearer than the rest keep, as they're low, at its water's edge and on its water.
   - **Course:** a curve from one square's middle to the other's, made once, by the end that comes first down the
     world, and listed under every square it reaches into, at every copy of the world, as a range's ridges are. A mouth
     widens from a quarter of the way to the coast, halfway, to `MOUTH` (2.5) times a river's width, and runs on into
