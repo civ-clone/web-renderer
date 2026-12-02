@@ -175,7 +175,11 @@ export const cropAt = (
   period: { u: number; v: number | null },
   latitudeAt: (v: number) => number
 ): CropKind => {
-  const crops = CROP_TABLE[terrain] ?? CROP_TABLE.Grassland!;
+  // The terrain's own crops, not a property every object inherits: a terrain named `toString` grows Grassland's too,
+  //  as `growthOf` checks.
+  const crops = Object.prototype.hasOwnProperty.call(CROP_TABLE, terrain)
+    ? CROP_TABLE[terrain]!
+    : CROP_TABLE.Grassland!;
 
   return crops[
     standAt({

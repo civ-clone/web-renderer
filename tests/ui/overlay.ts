@@ -1069,8 +1069,11 @@ expect(
       (hillsCold.apple ?? 0) > 0.4,
       hillsCold.olive ?? 0,
       shares('Tundra', 0.5).barley,
-      JSON.stringify(shares('Forest', 0.3)) ===
-        JSON.stringify(shares('Grassland', 0.3)),
+      ['Forest', 'toString', 'constructor'].every(
+        (terrain) =>
+          JSON.stringify(shares(terrain, 0.3)) ===
+          JSON.stringify(shares('Grassland', 0.3))
+      ),
       together > 0.5,
     ],
     [true, true, 0, true, true, 0, 1, true, true]
