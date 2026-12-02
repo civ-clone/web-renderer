@@ -2346,7 +2346,7 @@ const run = async (): Promise<void> => {
           [
             ['0ad-ancient', 'Credits (1)', 1],
             ['realistic-cc0', 'Credits (8)', 8],
-            ['realistic-by', 'Credits (38)', 38],
+            ['realistic-by', 'Credits (47)', 47],
           ],
           false,
           'Business Man - Low Polygon game character by manoeldarochadeoliveira · CC BY 4.0',

@@ -16,6 +16,8 @@ import overlayFor from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import {
   OverlayPlace,
   PLANT_NUMBERS,
+  SPECIAL_MODEL_COUNT,
+  SPECIAL_MODEL_TALL,
   SpecialModels,
   layOverlay,
   soup,
@@ -483,6 +485,91 @@ const manifestOf = (special: unknown): unknown => ({
         }
       }
 
+      // A set's log pile for a grassland's shield, two of them, not the built-in set's six logs; an oasis's palms, three,
+      //  round the pool the map lays, as the built-in set's; a tall palm no taller than `SPECIAL_MODEL_TALL` of the
+      //  length it's laid (0.15 of a crop's at most); and a set's model with no height known, as before.
+      {
+        const copiesOf = (
+            laid: { plants: Map<string, number[]> },
+            id: string
+          ) => (laid.plants.get(id) ?? []).length / PLANT_NUMBERS,
+          logs: SpecialModels = {
+            ids: ['logs'],
+            across: 0.3,
+            along: 0.5,
+            tall: 0.4,
+          },
+          palm: SpecialModels = {
+            ids: ['palm'],
+            across: 0.2,
+            along: 0.2,
+            tall: 3,
+          },
+          shield = lay('Grassland', 'Shield', logs, 0),
+          oasis = lay('Desert', 'Oasis', palm, 0),
+          pool = new Color(specialTable.Oasis!.detail!),
+          pooled = Array.from(
+            { length: oasis.colours.length / 3 },
+            (_, n) => n
+          ).some(
+            (n) =>
+              Math.abs(oasis.colours[n * 3]! - pool.r) < 1e-4 &&
+              Math.abs(oasis.colours[n * 3 + 1]! - pool.g) < 1e-4 &&
+              Math.abs(oasis.colours[n * 3 + 2]! - pool.b) < 1e-4
+          ),
+          palmScale = (oasis.plants.get('palm') ?? [])[3] ?? Infinity,
+          untold = lay(
+            'Desert',
+            'Oasis',
+            { ids: ['palm'], across: 0.2, along: 0.2 },
+            0
+          ),
+          untoldScale = (untold.plants.get('palm') ?? [])[3] ?? 0;
+
+        if (copiesOf(shield, 'logs') !== SPECIAL_MODEL_COUNT.logs) {
+          faults.push(`${way}: ${copiesOf(shield, 'logs')} log piles`);
+        }
+
+        if (copiesOf(oasis, 'palm') !== specialTable.Oasis!.count || !pooled) {
+          faults.push(
+            `${way}: ${copiesOf(oasis, 'palm')} palms, pool ${pooled}`
+          );
+        }
+
+        if (!(palmScale * 3 <= 0.15 * SPECIAL_MODEL_TALL + 1e-9)) {
+          faults.push(`${way}: a palm ${palmScale * 3} tall`);
+        }
+
+        // With no height known, as long as its piece: its height uncapped by it, so bigger than the tall palm's.
+        if (!(untoldScale > palmScale)) {
+          faults.push(
+            `${way}: a palm of no known height scaled ${untoldScale}`
+          );
+        }
+      }
+
+      // The built-in set's peat: its stacks' turves its own colour and a drier, lighter one by turns.
+      {
+        const peat = lay('Swamp', 'Peat', null, 0),
+          coloured = (css: string) => {
+            const { r, g, b } = new Color(css);
+
+            return Array.from(
+              { length: peat.colours.length / 3 },
+              (_, n) => n
+            ).some(
+              (n) =>
+                Math.abs(peat.colours[n * 3]! - r) < 1e-4 &&
+                Math.abs(peat.colours[n * 3 + 1]! - g) < 1e-4 &&
+                Math.abs(peat.colours[n * 3 + 2]! - b) < 1e-4
+            );
+          };
+
+        if (!coloured(specialTable.Peat!.colour) || !coloured('#6b5034')) {
+          faults.push(`${way}: peat not in turves dark and light`);
+        }
+      }
+
       // A shoal of tuna, at the surface, as many as the built-in set's, each as long as its fish and swimming round,
       //  each apart in a room only as big as its own length, two of the five leaping; the built-in set's apart too, two
       //  of the five leaping.
@@ -557,7 +644,7 @@ const manifestOf = (special: unknown): unknown => ({
   );
 
   expect(
-    'on every grid, a herd’s beasts as many as the built-in set’s, each the next model, on the square, no bigger than the built-in beast, apart round the square, each turned its own way, no bigger than in its herd, together where there’s no room apart (the rooms they took given back), on the land on a shore, none of the built-in set’s with them; a whale and tuna at the surface, as long as the built-in set’s, the tuna apart, each in a room its own length, two leaping, as the built-in set’s; the built-in set’s without models',
+    'on every grid, a herd’s beasts as many as the built-in set’s, each the next model, on the square, no bigger than the built-in beast, apart round the square, each turned its own way, no bigger than in its herd, together where there’s no room apart (the rooms they took given back), on the land on a shore, none of the built-in set’s with them; a whale and tuna at the surface, as long as the built-in set’s, the tuna apart, each in a room its own length, two leaping, as the built-in set’s; a set’s log piles two, an oasis’s palms as many as the built-in set’s, round the map’s pool, none taller than 1.5 of its length; the built-in set’s without models, its peat in turves dark and light',
     faults.slice(0, 6),
     []
   );

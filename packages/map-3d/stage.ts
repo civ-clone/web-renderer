@@ -337,9 +337,9 @@ export interface Stage {
 
 /**
  * How far a model a set draws specials with reaches from its origin, in its own units: across (either side of its
- *  length, `x`), and along (ahead or behind, `z`), the further each way.
+ *  length, `x`), and along (ahead or behind, `z`), the further each way; and how tall it stands over it (`y`).
  */
-export type SpecialSize = { across: number; along: number };
+export type SpecialSize = { across: number; along: number; tall: number };
 
 // A model a set draws plants with, as the stage draws it: each of its parts, with its material; and
 //  how tall it stands over its origin, where it meets the ground (its roots may reach below), in its own units.
@@ -864,6 +864,7 @@ export const createStage: StageFactory = (
         size: {
           across: Math.max(Math.abs(box.min.x), Math.abs(box.max.x)),
           along: Math.max(Math.abs(box.min.z), Math.abs(box.max.z)),
+          tall: Math.max(box.max.y, 0),
         },
       };
     },
