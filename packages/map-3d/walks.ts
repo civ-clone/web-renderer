@@ -147,6 +147,9 @@ type Walk = {
   //  long it takes to turn that away, so it turns rather than snapping round: worked out once, so it turns one way
   //  however its path turns meanwhile.
   turned: { offset: number; at: number; over: number } | null;
+  // How much higher it was drawn than its path then has it as its last step was joined, when, and how long it takes to
+  //  ease that away, as its path changes under it (`#goOn`): so it doesn't pop up or down.
+  lifted: { offset: number; at: number; over: number } | null;
   // Whether its units fly; how many steps of its path have been let go as passed; and how high it was, as a share of
   //  the climb (0 to 1), how far along its whole path, when it set off or its last step was joined: it climbs on from
   //  there.
@@ -593,6 +596,7 @@ export class Walks {
         stepped: now,
         motion: plan(now, 0, 0, 0, pace),
         turned: null,
+        lifted: null,
         flies,
         flown: 0,
         climb: { from: climbed, at: 0 },
@@ -624,7 +628,7 @@ export class Walks {
       lastMiddle = last.middle ?? last.at,
       motion = motionAt(walk.motion, now),
       passed = Math.max(0, Math.floor(motion.along) - 1),
-      facing = walk.points.length > 1 ? this.#walker(walk, now).facing : null,
+      drawn = walk.points.length > 1 ? this.#walker(walk, now) : null,
       stance = this.#stanceAt(walk, now),
       end = walk.points.length - 1,
       into = motion.along - (end - 1),
@@ -652,7 +656,7 @@ export class Walks {
         before = walk.points[end - 1],
         meets: readonly [number, number] | null =
           junction === undefined ||
-          before === undefined ||
+          flies ||
           (last.via?.length ?? 0) === 0 ||
           (arrive.via?.length ?? 0) === 0
             ? null
@@ -739,10 +743,18 @@ export class Walks {
     walk.full = Math.min(walk.full, 1 / pace.step);
     walk.stance = stance;
     walk.turned = null;
+    walk.lifted = null;
 
-    if (facing !== null) {
+    if (drawn !== null) {
+      const goes = this.#walker(walk, now);
+
       walk.turned = {
-        offset: turnTowards(0, facing - this.#walker(walk, now).facing, 1),
+        offset: turnTowards(0, drawn.facing - goes.facing, 1),
+        at: now,
+        over: pace.step / 2,
+      };
+      walk.lifted = {
+        offset: drawn.lift - goes.lift,
         at: now,
         over: pace.step / 2,
       };
@@ -887,7 +899,7 @@ export class Walks {
   }
 
   #walker(walk: Walk, now: number): Walker {
-    const { points, squares, turned, motion } = walk,
+    const { points, squares, turned, lifted, motion } = walk,
       last = points.length - 1,
       { speed } = motionAt(motion, now),
       along = this.#along(walk, now),
@@ -952,7 +964,13 @@ export class Walks {
       id: walk.id,
       units: [...walk.units],
       at,
-      lift: a.lift + (b.lift - a.lift) * t,
+      // Just after a step's joined, from as high as it was then.
+      lift:
+        a.lift +
+        (b.lift - a.lift) * t +
+        (lifted !== null && now - lifted.at < lifted.over
+          ? lifted.offset * (1 - Math.max(0, now - lifted.at) / lifted.over)
+          : 0),
       aloft: CRUISE * eased(this.#climbed(walk, along)),
       facing,
       from: walk.from,
