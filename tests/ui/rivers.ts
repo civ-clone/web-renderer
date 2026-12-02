@@ -995,16 +995,25 @@ ids.forEach((topologyId) => {
 
     const clearing = laid.refresh([lone]);
 
+    // Built on where the river isn't on its own: nothing read again, as no land changes.
+    built.add(key(chain[1]!));
+
+    const joined = laid.refresh([chain[1]!]);
+
+    built.delete(key(chain[1]!));
+    laid.refresh([chain[1]!]);
+
     expect(
-      `${topologyId}: a lone river built on is a pool, read again as changed, and a pond again once cleared`,
+      `${topologyId}: a lone river built on is a pool, read again as changed, and a pond again once cleared; built on in a river that isn't on its own, nothing's read again`,
       [
         before,
         building.some(([x, y]) => x === lone[0] && y === lone[1]),
         under,
         clearing.some(([x, y]) => x === lone[0] && y === lone[1]),
         pondOf() !== null,
+        joined,
       ],
-      [true, true, null, true, true]
+      [true, true, null, true, true, []]
     );
   }
 

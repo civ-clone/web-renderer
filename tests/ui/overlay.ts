@@ -92,6 +92,7 @@ import {
   pondShore,
 } from '@civ-clone/ui-map-3d/terrain/rivers';
 import { RIVER_LIFT } from '@civ-clone/ui-map-3d/terrain/ribbons';
+import { STAND_REACH } from '@civ-clone/ui-map-3d/markers/standHeight';
 import { RiverPath } from '@civ-clone/ui-map-3d/terrain/relief';
 import { Stage, overlayCopies, polesAt } from '@civ-clone/ui-map-3d/stage';
 import sprawl, {
@@ -749,10 +750,16 @@ expect(
       return {
         reeds: reeds.length > 0,
         heads: coloured(mesh, '#5a3a22').length > 0,
+        // Out of the unit's stand, but for its stalks leaning in a little, and round the shore.
         round: reeds.every((point) => {
           const out = past(point, pond);
 
           return (
+            Math.hypot(
+              point[0]! - pond.centre[0],
+              point[2]! - pond.centre[1]
+            ) >=
+              STAND_REACH - 0.02 &&
             // Its stalks leaning out a little either way.
             out >= -POND_LIFE.inside - POND_LIFE.spread - 0.035 &&
             out <= POND_LIFE.outside + POND_LIFE.spread + 0.035
@@ -767,7 +774,7 @@ expect(
               point[0]! - pond.centre[0],
               point[2]! - pond.centre[1]
             ) >=
-              POND_LIFE.stand - POND_LIFE.duck / 2
+              STAND_REACH - 1e-9
         ),
         // Its body in the water, its beak over it.
         afloat: beaks.every(([, y]) => y! > bedOf(0.05) + RIVER_LIFT),
@@ -902,24 +909,40 @@ expect(
           );
         };
 
-      return [has('#5a3a22'), has('#d8a42a')];
+      // And its land 0.4 out from its middle: a pond's bed there, a pool's land, where its bank's risen.
+      const [cu, cv] = land.layout.centre(...pondAt);
+
+      return [has('#5a3a22'), has('#d8a42a'), land.heightAt(cu + 0.4, cv)];
     };
 
-  expect(
-    'on the land as it’s laid, a lone river on bare ground is a pond with its reeds, bulrushes and ducks; built on, a pool with none',
-    [
-      laidWith({}),
+  const [bareHeads, bareDucks, bare] = laidWith({}),
+    built = [
       laidWith({
         city: { id: 'City-Pond', name: 'Pond', growth: { size: 3 } },
       }),
       laidWith({ improvements: [{ _: 'Irrigation' }] }),
       laidWith({ goodyHut: { _: 'GoodyHut' } }),
+    ];
+
+  expect(
+    'on the land as it’s laid, a lone river on bare ground is a pond with its reeds, bulrushes and ducks, dug out wide; built on (a city, its fields, a goody hut), a pool, with none, its land not dug out so far',
+    [
+      bareHeads,
+      bareDucks,
+      built.map(([heads, ducks]) => [heads, ducks]),
+      built.every(
+        ([, , height]) => (height as number) > (bare as number) + 0.002
+      ),
     ],
     [
-      [true, true],
-      [false, false],
-      [false, false],
-      [false, false],
+      true,
+      true,
+      [
+        [false, false],
+        [false, false],
+        [false, false],
+      ],
+      true,
     ]
   );
 }

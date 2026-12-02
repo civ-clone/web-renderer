@@ -401,6 +401,12 @@ export const createRelief = ({
   };
 
   // What the square at (`x`, `y`) is read as: its terrain's name, whether it's water, and whether it has a river.
+  // Whether the river square at (`x`, `y`) is on its own: no river and no water across an edge.
+  const loneRiver = (x: number, y: number): boolean =>
+    (source.edgeNeighbours?.(x, y) ?? []).every(
+      ([nx, ny]) => source.riverAt?.(nx, ny) !== true && !source.waterAt(nx, ny)
+    );
+
   const readAs = (x: number, y: number): string => {
     const name = source.terrainAt(x, y);
 
@@ -408,8 +414,9 @@ export const createRelief = ({
       ? name
       : `${name}${source.waterAt(x, y) ? ' water' : ''}${
           source.riverAt?.(x, y) === true
-            ? // Built on, or not, where it's a river: a river on its own is a pond only where it's not.
-              source.builtAt?.(x, y) === true
+            ? // Built on, or not, where it's a river on its own: a pond only where it's not. Only there, as building
+              //  anywhere else changes no land.
+              loneRiver(x, y) && source.builtAt?.(x, y) === true
               ? ' river built'
               : ' river'
             : ''

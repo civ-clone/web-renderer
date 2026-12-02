@@ -259,15 +259,19 @@ class Land {
             .edgeDirections()
             .map((direction) => topology.neighbour(x, y, direction))
             .filter((square): square is [number, number] => square !== null),
-        // A city on it, hidden with the towns or not, as the land's the same either way; ground it's cleared (fields, a
-        //  fort, `CLEARED`); a goody hut: a river on its own there's a pool, not a pond.
+        // A city on it, hidden with the towns or not, as the land's the same either way; ground it's cleared or holds
+        //  (fields, a fort, a mine: `CLEARED`, `UNBUILT`); a goody hut; a special (Civ2's, on a river): a river on its
+        //  own there's a pool, not a pond, so none of them stands in its water or is squeezed beside it.
         builtAt: (x, y) => {
           const tile = world.get(x, y);
 
           return (
             Boolean(tile.city) ||
             Boolean(tile.goodyHut) ||
-            CLEARED.some((name) => has(tile, name))
+            [...CLEARED, ...UNBUILT].some((name) => has(tile, name)) ||
+            (tile.terrain?.features ?? []).some(
+              ({ _ }) => !NOT_SPECIALS.includes(_)
+            )
           );
         },
       },
@@ -1530,10 +1534,12 @@ class Land {
           land,
           sea,
           steep: STEEP.includes(terrain),
+          // A pond's water, too (`#pondAt`), where there's no room for one.
           taken:
             Boolean(this.#cityAt(sx, sy)) ||
             UNBUILT.some((name) => has(tile, name)) ||
-            (tile.goodyHut !== null && tile.goodyHut !== undefined),
+            (tile.goodyHut !== null && tile.goodyHut !== undefined) ||
+            this.#pondAt(sx, sy),
           shore: land
             ? around.some(seaAt)
             : sea

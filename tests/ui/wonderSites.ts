@@ -1259,6 +1259,46 @@ const hullOf = (points: readonly Point[]): Point[] => {
 
   (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
     (topologyId) => {
+      // A Wonder that prefers a river (the Hanging Gardens), beside a river on its own: on it where it's a pool, its
+      //  fields under it, but not where it's a pond (#1509), whose water leaves it no room, so it isn't lost.
+      {
+        const besideRiver = (irrigated: boolean) => {
+            const built = worldOf(
+                topologyId,
+                [7, size - 6],
+                ['HangingGardens'],
+                8
+              ),
+              topology = built.world.topology(),
+              // The northernmost square beside the city but the hill, away from the sea along the world's foot.
+              [rx, ry] = topology
+                .directions()
+                .map((direction) => topology.neighbour(7, size - 6, direction))
+                .filter(
+                  (next): next is [number, number] =>
+                    next !== null && `${next[0]},${next[1]}` !== built.hill
+                )
+                .sort(([, a], [, b]) => a - b)[0]!,
+              tile = built.tiles[ry * size + rx]!;
+
+            tile.terrain = { _: 'River', __: ['River'], features: [] };
+            tile.improvements = irrigated ? [{ _: 'Irrigation' }] : [];
+
+            return [
+              `${rx},${ry}`,
+              new Land(built.world).wonderSites(),
+            ] as const;
+          },
+          [poolAt, besidePool] = besideRiver(true),
+          [pondAt, besidePond] = besideRiver(false);
+
+        expect(
+          `${topologyId}: a Wonder that prefers a river stands on a lone river’s pool, under its fields, but beside its pond, not in it`,
+          [besidePool.has(poolAt), besidePond.has(pondAt), besidePond.size],
+          [true, false, 1]
+        );
+      }
+
       const at = [7, size - 6] as const,
         wonders = ['Pyramids', 'Oracle', 'Lighthouse', 'Colossus', 'GreatWall'],
         { world, tiles, city, hill } = worldOf(topologyId, at, wonders, 8),
@@ -1886,13 +1926,15 @@ const hullOf = (points: readonly Point[]): Point[] => {
         );
 
     // Mountains, a square never seen and a city in its area: none taken. A river square for the Hanging Gardens, the
-    //  next for the Great Library, and the Oracle three steps out, where the area's sent that far.
+    //  next for the Great Library, and the Oracle three steps out, where the area's sent that far. The river runs on
+    //  south, as one on its own is a pond, which no Wonder stands in (#1509).
     {
       const areaOf = new Set(crossOf(centre).map(({ x, y }) => `${x},${y}`)),
         free: { [key: string]: string } = {
           '11,10': 'Mountains',
           '9,10': 'Unknown',
           '10,12': 'River',
+          '10,13': 'River',
           '8,10': 'Grassland',
           '13,10': 'Grassland',
         },
