@@ -1040,7 +1040,18 @@ How plants are placed:
 - **As built** (first part, `terrain/rivers.ts`, `terrain/relief.ts`):
   - **Where:** a square has a river if its terrain is `River` (Civ1) or it has the `River` feature (Civ2), and it's
     been seen (`ReliefSource#riverAt`). It joins each neighbour seen across an edge (`ReliefSource#edgeNeighbours`)
-    with a river, and each that's water with a mouth. With neither, it's a pool. A square never seen joins nothing.
+    with a river, and each that's water with a mouth. With neither, it's a pond (below), where every square beside it's
+    been seen, or a pool, where one hasn't, as the river may go on into it, so a pond doesn't turn into a river as the
+    world's found. A square never seen joins nothing.
+  - **Ponds** (#1509): a river on its own is a pond round its square's middle (`POND`, `pondShore`): its shore about
+    0.3 out, lobed two, three and four times round its own way, as much as 0.22 of that either way, never nearer than
+    a pool's. Its land's cut to its bed as far out as its shore is each way round, and its bed and bank past that, as a
+    river's; its level's under the lowest land round its real shore. Where the land round it falls more than
+    `POND.drop` (0.04) across, it's drawn in (`POND.shrinks`) so it isn't cut into the hillside as a quarry. A unit
+    stands in it as in a river, and a road crosses it on a bridge to the middle. Its square's laid even with nothing
+    else on it (`SquareOverlay#pond`). Round its shore, reeds and bulrushes (`bulrush`, reeds with brown heads, a set's
+    reeds where it has none of its own) in clumps, from its shallows to its wet ground, with gaps; and one to three
+    ducks on its water (`POND_LIFE`), the built-in set's, still, clear of the unit's stand and its lines.
   - **Course:** a curve from one square's middle to the other's, made once, by the end that comes first down the
     world, and listed under every square it reaches into, at every copy of the world, as a range's ridges are. A mouth
     widens from a quarter of the way to the coast, halfway, to `MOUTH` (2.5) times a river's width, and runs on into
@@ -1081,7 +1092,8 @@ How plants are placed:
     the squares it reaches into, so their chunks are built again (`ReliefMap#refresh`). A river feature that comes or
     goes counts as a change.
   - **Water** (second part, `terrain/ribbons.ts`): a strip along each course, as wide as its water, with a disc at each
-    end where it joins others (12 triangles), so bends and junctions are round; a pool's a disc. It's laid on the land
+    end where it joins others (12 triangles), so bends and junctions are round; a pool's a disc, and a pond's out to its
+    shore, a fan of pieces round its middle, each convex, as its shore's lobed. It's laid on the land
     as the chunk's mesh draws it, `RIVER_LIFT` (0.004) over it: its triangles are cut along the land's cells and their
     diagonals (`lay`), so each piece lies over one of the land's triangles, and both are flat there, so the water's
     exactly its lift over the land everywhere, however creased the land is, as it is where courses cut each other's

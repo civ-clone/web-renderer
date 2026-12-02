@@ -56,6 +56,22 @@ export const RIVER_WIDTH = 0.08;
 /** Half a pool's width. */
 export const POOL_WIDTH = 0.12;
 
+/**
+ * A pond (#1509): a river square with no river or water beside it, and every square beside it seen, has a pond round
+ *  its middle rather than a pool. Its shore's about `radius` out, lobed as much as `wobble` of that either way (two,
+ *  three and four lobes round, each its own way), never nearer than `least`; `sides` points round.
+ */
+export const POND = {
+  radius: 0.3,
+  wobble: 0.22,
+  least: POOL_WIDTH,
+  sides: 24,
+  // Where the land round it falls further than `drop` across, it's drawn in, by the first of `shrinks` that's no
+  //  further, or the last (`relief.ts`), so it isn't cut into the hillside as a quarry.
+  drop: 0.04,
+  shrinks: [1, 0.8, 0.65, 0.5] as readonly number[],
+};
+
 /** How much wider than its water a river's mouth is at the coast, and beyond it. */
 export const MOUTH = 2.5;
 
@@ -88,6 +104,8 @@ export type Course = {
   cu: number;
   cv: number;
   reach: number;
+  // A pond's shore (`pondShore`), how far out it is each way round, its widths all its furthest; none for the rest.
+  pond: number[] | null;
 };
 
 // A square's own fraction from 0 to 1, from its co-ordinates, the seed and what it's for.
@@ -105,6 +123,41 @@ const chance = (x: number, y: number, seed: number, salt: number): number => {
   return (h >>> 0) / 4294967296;
 };
 
+/**
+ * The shore of a pond round the middle of the square at (`x`, `y`), for `seed` (`POND`): how far out it is at each of
+ *  `POND.sides` ways round, the first along +`u` and on towards +`v`.
+ */
+export const pondShore = (x: number, y: number, seed: number): number[] => {
+  const lobes = [2, 3, 4].map((round, n) => ({
+      round,
+      share: 0.3 + chance(x, y, seed, 0x90 + n),
+      turn: chance(x, y, seed, 0xa0 + n) * Math.PI * 2,
+    })),
+    shares = lobes.reduce((sum, { share }) => sum + share, 0);
+
+  return Array.from({ length: POND.sides }, (_, side) => {
+    const angle = (side / POND.sides) * Math.PI * 2,
+      lobed =
+        lobes.reduce(
+          (sum, { round, share, turn }) =>
+            sum + share * Math.cos(round * angle - turn),
+          0
+        ) / shares;
+
+    return Math.max(POND.least, POND.radius * (1 + POND.wobble * lobed));
+  });
+};
+
+/** How far out a pond's `shore` (`pondShore`) is at `angle`, in radians from +`u` towards +`v`: between its points. */
+export const pondAt = (shore: readonly number[], angle: number): number => {
+  const sides = shore.length,
+    at = ((((angle / (Math.PI * 2)) * sides) % sides) + sides) % sides,
+    side = Math.floor(at),
+    t = at - side;
+
+  return (shore[side] ?? 0) * (1 - t) + (shore[(side + 1) % sides] ?? 0) * t;
+};
+
 /** A number of the river square at (`x`, `y`)'s own, for `seed`: what its way through sways by (`WayPlace#seed`). */
 export const riverSeed = (x: number, y: number, seed: number): number =>
   Math.floor(chance(x, y, seed, 0x5ee) * 4294967296) | 0;
@@ -115,7 +168,8 @@ export const riverSeed = (x: number, y: number, seed: number): number =>
  *  them, no more than `RIVER_TURN` off the line between its ends), or, where either's not given, along that line; and
  *  bows its own way between (`MEANDER`), by the square, the way it runs and `seed`. Each of its points falls on the
  *  line between its ends as far along as it is along the curve (`chordAlong`). A mouth widens from a quarter of the way
- *  to the coast, which is halfway, and is as wide on into the sea. `tu` and `tv` both 0 make a pool.
+ *  to the coast, which is halfway, and is as wide on into the sea. `tu` and `tv` both 0 make a pool, or, as `pond` says,
+ *  a pond (`pondShore`), its widths its shore's furthest.
  */
 export const courseFrom = (
   x: number,
@@ -128,16 +182,19 @@ export const courseFrom = (
     seed = 1,
     start = null,
     end = null,
+    pond = false,
   }: {
     mouth?: boolean;
     salt?: number;
     seed?: number;
     start?: readonly [number, number] | null;
     end?: readonly [number, number] | null;
+    pond?: boolean;
   } = {}
 ): Course => {
   const length = Math.hypot(tu, tv),
     pool = length === 0,
+    shore = pool && pond ? pondShore(x, y, seed) : null,
     bend = pool ? 0 : (chance(x, y, seed, salt) * 2 - 1) * MEANDER,
     // Across the line between its ends, a unit, to its left.
     nu = pool ? 0 : -tv / length,
@@ -174,7 +231,9 @@ export const courseFrom = (
 
     points.push(t * tu + side * nu, t * tv + side * nv);
     widths.push(
-      pool
+      shore !== null
+        ? Math.max(...shore)
+        : pool
         ? POOL_WIDTH
         : mouth
         ? RIVER_WIDTH *
@@ -204,6 +263,7 @@ export const courseFrom = (
     cu,
     cv,
     reach: reach * reach,
+    pond: shore,
   };
 };
 
@@ -311,7 +371,11 @@ export const cutBy = (
 
   const [distance] = nearestOn(course, pu, pv),
     along = chordAlong(course, pu, pv),
-    width = alongOf(course.widths, along),
+    // A pond's as far out as its shore is that way round.
+    width =
+      course.pond === null
+        ? alongOf(course.widths, along)
+        : pondAt(course.pond, Math.atan2(pv, pu)),
     floor = width + FLOOR,
     wet = 1 - smooth((distance - width) / (FLOOR + BANK / 2));
 

@@ -97,7 +97,7 @@ import {
   seededFraction as fraction,
   wayIndex,
 } from '../ways';
-import { FLOOR, bedOf } from '../terrain/rivers';
+import { FLOOR, bedOf, pondAt } from '../terrain/rivers';
 import { SWIM, leapLaid, loopCentre } from '../swimming';
 import { RIVER_LIFT, cutAlong } from '../terrain/ribbons';
 
@@ -5605,6 +5605,7 @@ const ROOM: { [kind in PlantKind]: number } = {
   shrub: 0.03,
   scrub: 0.03,
   reeds: 0.03,
+  bulrush: 0.03,
   rock: 0.04,
   cactus: 0.03,
   // Crops, sown in a field's rows, which keep clear of what's there themselves (`fields`).
@@ -5636,6 +5637,7 @@ export const PLANT_HEIGHT: { readonly [kind in PlantKind]: number } = {
   shrub: 0.05,
   scrub: 0.018,
   reeds: 0.07,
+  bulrush: 0.08,
   rock: 0.032,
   cactus: 0.1,
   wheat: 0.06,
@@ -5891,6 +5893,28 @@ const grow = (
         )
       );
       break;
+    case 'bulrush':
+      // Reeds, the middle two with a brown head near the top.
+      [-1, 0, 1].forEach((lean) => {
+        layer.solid(
+          box,
+          [u + lean * 0.009 * s, y + 0.04 * s, v],
+          [0.004, 0.08 * s, 0.004],
+          colour,
+          [0, facing, lean * 0.16]
+        );
+
+        if (lean !== 1) {
+          layer.solid(
+            cylinder,
+            [u + lean * 0.015 * s, y + 0.066 * s, v],
+            [0.009 * s, 0.022 * s, 0.009 * s],
+            detail,
+            [0, facing, lean * 0.16]
+          );
+        }
+      });
+      break;
     case 'wheat':
     case 'barley':
     case 'millet':
@@ -6037,10 +6061,11 @@ const distanceTo = (
 /**
  * Where `path` runs nearest (`u`, `v`): how far that is from its middle line, and how wide its water is either side
  *  and its level there, by where the point falls along the line between its ends, as its channel's cut takes them
- *  (`cutBy` in `rivers.ts`), so they change smoothly as the point moves.
+ *  (`cutBy` in `rivers.ts`), so they change smoothly as the point moves. A pond's as wide as its shore's that way
+ *  round.
  */
 export const riverNear = (
-  { points, widths, levels }: RiverPath,
+  { points, widths, levels, pond = null }: RiverPath,
   u: number,
   v: number
 ): [distance: number, width: number, level: number] => {
@@ -6069,7 +6094,9 @@ export const riverNear = (
 
   return [
     distance,
-    (widths[step] ?? 0) * (1 - t) + (widths[next] ?? 0) * t,
+    pond === null
+      ? (widths[step] ?? 0) * (1 - t) + (widths[next] ?? 0) * t
+      : pondAt(pond, Math.atan2(v - sv, u - su)),
     (levels[step] ?? 0) * (1 - t) + (levels[next] ?? 0) * t,
   ];
 };
@@ -6361,6 +6388,211 @@ const bridgeWalls = (
       from = to;
     }
   });
+};
+
+/**
+ * What lives at a pond's edge and on it (#1509): reeds and bulrushes, in `clumps` round its shore, each about `spread`
+ *  across, `stalks` to a clump, from `inside` its shore in the shallows to `outside` it on the wet ground of its bed,
+ *  as much as `bare` of the way round left without; and `ducks` on its water, each `duck` long, as near its shore as
+ *  `fromShore` of the way out, no nearer its middle. Each clear of the square's lines and the unit's stand at its
+ *  middle, and of what's taken room, on the square.
+ */
+export const POND_LIFE = {
+  clumps: 10,
+  spread: 0.03,
+  stalks: [3, 6] as const,
+  inside: 0.03,
+  outside: 0.07,
+  bare: 0.3,
+  ducks: [1, 3] as const,
+  duck: 0.045,
+  fromShore: [0.72, 0.9] as const,
+};
+
+// A pond's reeds and bulrushes: as a swamp's reeds, and bulrushes with their brown heads.
+const POND_REEDS: readonly Plant[] = [
+  {
+    kind: 'reeds',
+    count: 1,
+    size: [0.8, 1.2],
+    colour: '#6f8a44',
+    detail: '#5a7036',
+  },
+  {
+    kind: 'bulrush',
+    count: 1,
+    size: [0.85, 1.15],
+    colour: '#5f7a3a',
+    detail: '#5a3a22',
+  },
+];
+
+// Whether (`u`, `v`) on the square has `room` clear of its lines and the unit's stand at its middle, and of what's
+//  taken room: as `Layer#clearance`, but on the water of its rivers' channels, as what's at a pond's edge is.
+const clearOnWater = (
+  layer: Layer,
+  u: number,
+  v: number,
+  room: number
+): boolean => {
+  const [cu, cv] = layer.place.centre;
+
+  return (
+    layer.place.owns(u, v) &&
+    Math.hypot(u - cu, v - cv) >= STAND_CLEAR + room &&
+    layer.lines.every(
+      ([a, b]) => distanceTo(u, v, a, b) >= LINE_CLEAR + room
+    ) &&
+    layer.taken.every(
+      ([tu, tv, other]) => Math.hypot(u - tu, v - tv) >= other + room
+    )
+  );
+};
+
+// A duck on the water at (`u`, `y`, `v`), facing `facing` (its front along (sin, cos) of it): a drake's head green, a
+//  duck's brown.
+const duck = (
+  layer: Layer,
+  [u, y, v]: readonly [number, number, number],
+  facing: number,
+  drake: boolean
+): void => {
+  const long = POND_LIFE.duck,
+    ahead = (by: number): [number, number] => [
+      u + Math.sin(facing) * by,
+      v + Math.cos(facing) * by,
+    ],
+    [hu, hv] = ahead(long * 0.42),
+    [bu, bv] = ahead(long * 0.62);
+
+  layer.solid(
+    sphere,
+    [u, y + long * 0.12, v],
+    [long * 0.62, long * 0.4, long],
+    drake ? '#7d766a' : '#8b6c4c',
+    [0, facing, 0]
+  );
+  layer.solid(
+    sphere,
+    [hu, y + long * 0.42, hv],
+    [long * 0.36, long * 0.36, long * 0.4],
+    drake ? '#2b5a37' : '#7a5838',
+    [0, facing, 0]
+  );
+  layer.solid(
+    box,
+    [bu, y + long * 0.38, bv],
+    [long * 0.16, long * 0.08, long * 0.22],
+    '#d8a42a',
+    [0, facing, 0]
+  );
+};
+
+// A pond's reeds and bulrushes round its shore, and its ducks (`POND_LIFE`): only the pond's own square's, round its
+//  middle, each taking its room.
+const pondLife = (layer: Layer): void => {
+  const [cu, cv] = layer.place.centre,
+    { seed } = layer.place,
+    pond = (layer.place.rivers ?? []).find(
+      ({ points, pond }) =>
+        pond !== null &&
+        pond !== undefined &&
+        points.every(
+          ([u, v]) => Math.abs(u - cu) < 1e-6 && Math.abs(v - cv) < 1e-6
+        )
+    );
+
+  if (pond === undefined) {
+    return;
+  }
+
+  const shore = pond.pond!,
+    at = (angle: number, out: number): [number, number] => [
+      cu + Math.cos(angle) * out,
+      cv + Math.sin(angle) * out,
+    ];
+
+  for (let clump = 0; clump < POND_LIFE.clumps; clump++) {
+    if (fraction(seed, clump * 7 + 400) < POND_LIFE.bare) {
+      continue;
+    }
+
+    const angle =
+        ((clump + (fraction(seed, clump * 7 + 401) - 0.5) * 0.6) /
+          POND_LIFE.clumps) *
+        Math.PI *
+        2,
+      [u, v] = at(
+        angle,
+        pondAt(shore, angle) -
+          POND_LIFE.inside +
+          fraction(seed, clump * 7 + 402) *
+            (POND_LIFE.inside + POND_LIFE.outside)
+      );
+
+    if (!clearOnWater(layer, u, v, POND_LIFE.spread)) {
+      continue;
+    }
+
+    const stalks =
+      POND_LIFE.stalks[0] +
+      Math.floor(
+        fraction(seed, clump * 7 + 403) *
+          (POND_LIFE.stalks[1] - POND_LIFE.stalks[0] + 1)
+      );
+
+    for (let stalk = 0; stalk < stalks; stalk++) {
+      const n = clump * 97 + stalk * 5 + 500,
+        turn = fraction(seed, n) * Math.PI * 2,
+        out = Math.sqrt(fraction(seed, n + 1)) * POND_LIFE.spread,
+        plant = POND_REEDS[fraction(seed, n + 2) < 0.4 ? 1 : 0]!;
+
+      grow(
+        layer,
+        plant,
+        plant.kind,
+        u + Math.cos(turn) * out,
+        v + Math.sin(turn) * out,
+        plant.size[0] + fraction(seed, n + 3) * (plant.size[1] - plant.size[0]),
+        fraction(seed, n + 4) * Math.PI * 2,
+        fraction(seed, n + 2)
+      );
+    }
+
+    layer.taken.push([u, v, POND_LIFE.spread]);
+  }
+
+  const ducks =
+    POND_LIFE.ducks[0] +
+    Math.floor(
+      fraction(seed, 600) * (POND_LIFE.ducks[1] - POND_LIFE.ducks[0] + 1)
+    );
+
+  for (let each = 0, tries = 0; each < ducks && tries < ducks * 6; tries++) {
+    const angle = fraction(seed, tries * 3 + 610) * Math.PI * 2,
+      [lo, hi] = POND_LIFE.fromShore,
+      [u, v] = at(
+        angle,
+        pondAt(shore, angle) *
+          (lo + fraction(seed, tries * 3 + 611) * (hi - lo))
+      ),
+      room = POND_LIFE.duck / 2,
+      // On the water, all of it.
+      onWater =
+        Math.hypot(u - cu, v - cv) + room <=
+        pondAt(shore, Math.atan2(v - cv, u - cu));
+
+    if (onWater && clearOnWater(layer, u, v, room)) {
+      duck(
+        layer,
+        [u, layer.waterAt(u, v) ?? layer.ground(u, v), v],
+        fraction(seed, tries * 3 + 612) * Math.PI * 2,
+        each % 2 === 0
+      );
+      layer.taken.push([u, v, room]);
+      each++;
+    }
+  }
 };
 
 // What grows on the square, each where it has room: clear of the unit's stand at its middle, its roads, its mine, hut
@@ -6981,6 +7213,9 @@ export const layOverlay = (
         : walks
     );
   }
+
+  // Its pond's reeds and bulrushes and ducks, clear of all that's there, and what grows there clear of them.
+  pondLife(layer);
 
   // What grows there, but not on cleared ground: fields, a fortress, an airbase, a Wonder's square. Woods as one canopy
   //  across their squares; the rest about the square's middle.

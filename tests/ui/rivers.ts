@@ -23,6 +23,7 @@ import {
   MARGIN,
   MEANDER,
   MOUTH,
+  POND,
   POOL_WIDTH,
   RIVER_SWAY,
   RIVER_TURN,
@@ -36,6 +37,8 @@ import {
   cutBy,
   nearestOn,
   pointAlong,
+  pondAt,
+  pondShore,
   underLand,
 } from '@civ-clone/ui-map-3d/terrain/rivers';
 import { leavingWay } from '@civ-clone/ui-map-3d/ways';
@@ -127,6 +130,80 @@ const near = (a: number, b: number, within = 1e-9): boolean =>
       alongOf([0, 1, 2, 3, 4, 5, 6, 7, 8], STEPS),
     ],
     [0, 0.5, 2.5, 8]
+  );
+}
+
+// A pond (#1509): its shore round its square's middle, lobed its own way, between the least and as far as its wobble
+//  takes it; read between its points and all the way round; a course of it as wide as its shore's furthest, and a pool
+//  without it, or a river; and the land cut to its bed as far out as its shore is that way round, rising back past it.
+{
+  const shore = pondShore(3, 4, 1),
+    pond = courseFrom(3, 4, 0, 0, { pond: true }),
+    turn = (Math.PI * 2) / POND.sides,
+    halfway = pondAt(shore, turn / 2),
+    widest = shore.indexOf(Math.max(...shore)),
+    narrowest = shore.indexOf(Math.min(...shore)),
+    // Past the narrowest way's bed, short of the widest's.
+    between = (Math.max(...shore) + Math.min(...shore)) / 2 + FLOOR,
+    cutAt = (side: number, out: number) =>
+      cutBy(
+        pond,
+        Math.cos(side * turn) * out,
+        Math.sin(side * turn) * out,
+        0.1
+      )[0];
+
+  pond.levels = pond.widths.map(() => 0.05);
+
+  expect(
+    'a pond’s shore is lobed round its square’s middle, its own way, between the least and its wobble; read between its points and all the way round; its course as wide as its shore’s furthest; a pool without it, and no pond on a river',
+    [
+      shore.length === POND.sides,
+      shore.every(
+        (out) =>
+          out >= POND.least - 1e-12 &&
+          out <= POND.radius * (1 + POND.wobble) + 1e-12
+      ),
+      Math.max(...shore) - Math.min(...shore) > POND.radius * POND.wobble * 0.5,
+      JSON.stringify(shore) === JSON.stringify(pondShore(3, 4, 1)),
+      JSON.stringify(shore) !== JSON.stringify(pondShore(4, 3, 1)),
+      near(pondAt(shore, 0), shore[0]!),
+      near(pondAt(shore, turn), shore[1]!),
+      near(halfway, (shore[0]! + shore[1]!) / 2),
+      near(pondAt(shore, Math.PI * 2 + 0.3), pondAt(shore, 0.3)),
+      near(pondAt(shore, -0.3), pondAt(shore, Math.PI * 2 - 0.3)),
+      JSON.stringify(pond.pond) === JSON.stringify(shore),
+      pond.widths.every((width) => width === Math.max(...shore)),
+      courseFrom(3, 4, 0, 0).pond,
+      courseFrom(3, 4, 0, 1, { pond: true }).pond,
+    ],
+    [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      null,
+      null,
+    ]
+  );
+
+  expect(
+    'a pond’s land is cut to its bed out to its shore and past it as far as its bed, as far as its shore is that way round, and rises back over its bank',
+    [
+      near(cutAt(widest, between), bedOf(0.05)),
+      cutAt(narrowest, between) > bedOf(0.05) + 1e-6,
+      cutAt(narrowest, between) < 0.1,
+      near(cutAt(narrowest, Math.min(...shore) + FLOOR + BANK + 0.01), 0.1),
+    ],
+    [true, true, true, true]
   );
 }
 
@@ -493,6 +570,44 @@ const flatArea = (mesh: {
     ]
   );
 
+  // A pond's water (#1509): from its middle out to its shore, all round, and no further, facing up, its lift over the
+  //  land.
+  {
+    const pond = courseFrom(0, 0, 0, 0, { pond: true }),
+      shore = pond.pond!;
+
+    pond.levels = pond.widths.map(() => 0.01);
+
+    const water = drawn(pond),
+      points = Array.from({ length: water.positions.length / 3 }, (_, at) => [
+        water.positions[at * 3]! - 3,
+        water.positions[at * 3 + 2]! - 4,
+      ]);
+
+    expect(
+      'a pond’s water reaches from its middle to its shore all round, and no further, facing up, its lift over the land',
+      [
+        points.some(([pu, pv]) => near(pu!, 0) && near(pv!, 0)),
+        shore.every((out, side) => {
+          const angle = (side / shore.length) * Math.PI * 2;
+
+          return points.some(
+            ([pu, pv]) =>
+              near(pu!, Math.cos(angle) * out) &&
+              near(pv!, Math.sin(angle) * out)
+          );
+        }),
+        points.every(
+          ([pu, pv]) =>
+            Math.hypot(pu!, pv!) <= pondAt(shore, Math.atan2(pv!, pu!)) + 1e-9
+        ),
+        facingUp(water),
+        heights(water),
+      ],
+      [true, true, true, true, [0.01 + RIVER_LIFT]]
+    );
+  }
+
   // Land whose mesh is creased: each point of it, an eighth apart, its own height, each cell split from its bottom left
   //  to its top right. The water's cut along its cells and diagonals, so at any point in it, it's exactly its lift over
   //  the land there.
@@ -760,15 +875,25 @@ ids.forEach((topologyId) => {
     key = ([x, y]: [number, number]) => `${x},${y}`,
     river = new Set(chain.map(key)),
     lone: [number, number] = [9, 7],
+    // Another on its own, with mountains on one side of it, so its pond's drawn in.
+    slope: [number, number] = [1, 8],
     // A river square seen beside one never seen, which has a river.
     frontier: [number, number] = [9, 2],
     hidden = topology.neighbour(9, 2, a)!,
     // Civ1's River terrain, but at the chain's end, which is hills with a river, as Civ2 has it, high over the sea; and
     //  its third square, mountains with a river, as Civ2 has it, the river through them.
-    named = new Set([...river, key(lone), key(frontier), key(hidden)]),
+    named = new Set([
+      ...river,
+      key(lone),
+      key(slope),
+      key(frontier),
+      key(hidden),
+    ]),
     terrains = new Map<string, string>([
       [key(end), 'Hills'],
       [key(chain[2]!), 'Mountains'],
+      [key(topology.neighbour(...slope, a)!), 'Mountains'],
+      [key(topology.neighbour(...slope, b)!), 'Mountains'],
     ]),
     rivers = new Set(named),
     terrainAt = (x: number, y: number): string =>
@@ -796,6 +921,13 @@ ids.forEach((topologyId) => {
     courses = relief.courses(),
     mouths = courses.filter(({ course }) => course.mouth),
     pools = courses.filter(({ course }) => course.points.every((n) => n === 0)),
+    // The one at `at`, of the pools.
+    poolAt = (at: [number, number]) =>
+      pools.find(({ u, v }) => {
+        const [cu, cv] = layout.centre(...at);
+
+        return near(u, cu) && near(v, cv);
+      })?.course,
     // Each course's point at `along`, on the world.
     pointOf = (
       { course, u, v }: (typeof courses)[number],
@@ -814,20 +946,24 @@ ids.forEach((topologyId) => {
       ];
     };
 
+  const full = (at: [number, number]) => Math.max(...pondShore(...at, 1));
+
   expect(
-    `${topologyId}: a river joins each neighbour across an edge with a river, once, and the sea; one on its own is a pool; none joins a square never seen`,
+    `${topologyId}: a river joins each neighbour across an edge with a river, once, and the sea; one on its own, every square beside it seen, is a pond, as wide as its shore, but drawn in where the land round it slopes; one beside a square never seen a pool; none joins a square never seen`,
     [
       courses.length,
       mouths.length,
       pools.length,
-      pools.some(({ u, v }) => {
-        const [fu, fv] = layout.centre(...frontier);
-
-        return near(u, fu) && near(v, fv);
-      }),
+      poolAt(frontier)?.pond,
+      Math.max(...(poolAt(lone)?.pond ?? [])) === full(lone),
+      POND.shrinks
+        .slice(1)
+        .some((shrink) =>
+          near(Math.max(...(poolAt(slope)?.pond ?? [])), full(slope) * shrink)
+        ),
     ],
-    // The chain's four joins and its mouth; the lone river's pool and the frontier's.
-    [7, 1, 2, true]
+    // The chain's four joins and its mouth; the two lone rivers' ponds and the frontier's pool.
+    [8, 1, 3, null, true, true]
   );
 
   // Along every course, a little apart: where its level's over the sea's, its level under the land round

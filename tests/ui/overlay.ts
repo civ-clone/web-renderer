@@ -33,6 +33,7 @@ import overlayFor, {
   townSeedOf,
 } from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import overlayMesh, {
+  POND_LIFE,
   SHOAL_SPLASH,
   AIRBASE_COLOURS,
   BRIDGE,
@@ -87,6 +88,8 @@ import {
   RIVER_SWAY,
   RIVER_WIDTH,
   bedOf,
+  pondAt,
+  pondShore,
 } from '@civ-clone/ui-map-3d/terrain/rivers';
 import { RIVER_LIFT } from '@civ-clone/ui-map-3d/terrain/ribbons';
 import { RiverPath } from '@civ-clone/ui-map-3d/terrain/relief';
@@ -676,6 +679,122 @@ expect(
       ),
     ],
     [true, 0, true, true, true, true, true]
+  );
+}
+
+// A pond (#1509), its river on its own: a square with nothing else on it is laid for it. Round its shore, reeds and
+//  bulrushes, their brown heads, in clumps from in its shallows to its wet ground past it; on its water, ducks, a beak
+//  each, all of each on the water, clear of the unit's stand at its middle, on the water's surface. On 40 squares,
+//  every pond has its reeds, and nearly every one a duck or more, none more than `POND_LIFE.ducks` says; a square
+//  without a pond, none.
+{
+  const pondOn = (x: number) => {
+      const shore = pondShore(x, 3, 1),
+        centre: [number, number] = [x + 0.5, 3.5];
+
+      return {
+        shore,
+        centre,
+        place: {
+          ...place(x, 3, { height: () => 0.1 }),
+          rivers: [
+            {
+              points: Array.from({ length: 9 }, () => centre),
+              widths: Array.from({ length: 9 }, () => Math.max(...shore)),
+              levels: Array.from({ length: 9 }, () => 0.05),
+              pond: shore,
+            },
+          ],
+        },
+      };
+    },
+    river = square(),
+    coloured = (mesh: ReturnType<typeof overlayMesh>, css: string) => {
+      const { r, g, b } = new Color(css);
+
+      return Array.from({ length: mesh.positions.length / 3 }, (_, at) => at)
+        .filter(
+          (at) =>
+            Math.abs(mesh.colours[at * 3]! - r) < 1e-4 &&
+            Math.abs(mesh.colours[at * 3 + 1]! - g) < 1e-4 &&
+            Math.abs(mesh.colours[at * 3 + 2]! - b) < 1e-4
+        )
+        .map((at) => [
+          mesh.positions[at * 3]!,
+          mesh.positions[at * 3 + 1]!,
+          mesh.positions[at * 3 + 2]!,
+        ]);
+    },
+    // Each point's way out from the pond's middle, past its shore there (less than none inside it).
+    past = (
+      [u, , v]: number[],
+      { centre: [cu, cv], shore }: ReturnType<typeof pondOn>
+    ) =>
+      Math.hypot(u! - cu, v! - cv) -
+      pondAt(shore, Math.atan2(v! - cv, u! - cu)),
+    beak = 36,
+    ponds = Array.from({ length: 40 }, (_, k) => {
+      const pond = pondOn(k + 1),
+        mesh = overlayMesh(0, 0, [
+          {
+            overlay: overlayFor(river, [], null, null, true)!,
+            place: pond.place,
+          },
+        ]),
+        reeds = [...coloured(mesh, '#6f8a44'), ...coloured(mesh, '#5f7a3a')],
+        beaks = coloured(mesh, '#d8a42a'),
+        ducks = beaks.length / beak,
+        bodies = [...coloured(mesh, '#7d766a'), ...coloured(mesh, '#8b6c4c')];
+
+      return {
+        reeds: reeds.length > 0,
+        heads: coloured(mesh, '#5a3a22').length > 0,
+        round: reeds.every((point) => {
+          const out = past(point, pond);
+
+          return (
+            out >= -POND_LIFE.inside - POND_LIFE.spread - 0.02 &&
+            out <= POND_LIFE.outside + POND_LIFE.spread + 0.02
+          );
+        }),
+        ducks,
+        // On the water, all of each but for the shore curving a little across it.
+        onWater: bodies.every(
+          (point) =>
+            past(point, pond) <= 0.005 &&
+            Math.hypot(
+              point[0]! - pond.centre[0],
+              point[2]! - pond.centre[1]
+            ) >=
+              0.22 - POND_LIFE.duck / 2
+        ),
+        // Its body in the water, its beak over it.
+        afloat: beaks.every(([, y]) => y! > bedOf(0.05) + RIVER_LIFT),
+      };
+    });
+
+  expect(
+    'a pond’s square, with nothing else on it, is laid; round its shore, reeds and bulrushes in clumps from its shallows to its wet ground; ducks on its water, clear of the stand, on its surface; nearly every pond some; none without a pond',
+    [
+      overlayFor(river, [])?.pond,
+      overlayFor(river, [], null, null, true)?.pond,
+      ponds.every(({ reeds, heads, round }) => reeds && heads && round),
+      ponds.every(({ onWater, afloat }) => onWater && afloat),
+      ponds.filter(({ ducks }) => ducks > 0).length >= 36,
+      ponds.every(
+        ({ ducks }) => Number.isInteger(ducks) && ducks <= POND_LIFE.ducks[1]
+      ),
+      overlayMesh(0, 0, [
+        { overlay: overlayFor(square(['Road']), [])!, place: place(5, 3) },
+      ]).positions.length > 0 &&
+        coloured(
+          overlayMesh(0, 0, [
+            { overlay: overlayFor(square(['Road']), [])!, place: place(5, 3) },
+          ]),
+          '#d8a42a'
+        ).length === 0,
+    ],
+    [undefined, true, true, true, true, true, true]
   );
 }
 
@@ -8219,10 +8338,10 @@ const differing = (
         land.build(stage, null);
 
         // On ground where nothing grows, so hidden, its own square is laid as with no city, the way in front clear or
-        //  not (checked below).
+        //  not (checked below): arctic, as a river on its own has a pond, whose reeds keep clear of the way in front.
         Object.assign(at, {
           city,
-          terrain: { _: 'River', __: ['River'], features: [] },
+          terrain: { _: 'Arctic', __: ['Arctic'], features: [] },
           improvements: [{ _: 'Road' }],
         });
         land.changed([[at.x, at.y]], 0, 0);

@@ -837,6 +837,22 @@ class Land {
     return city === undefined ? tile : { ...tile, city };
   }
 
+  // Whether the square at (`x`, `y`) has a pond of its own (`terrain/rivers.ts`): its river's on its own.
+  #pondAt(x: number, y: number): boolean {
+    const [cu, cv] = this.layout.centre(x, y);
+
+    return this.#relief
+      .coursesAt(x, y)
+      .some(
+        ({ points, pond }) =>
+          pond !== null &&
+          pond !== undefined &&
+          points.every(
+            ([u, v]) => Math.abs(u - cu) < 1e-6 && Math.abs(v - cv) < 1e-6
+          )
+      );
+  }
+
   // What's laid on the square at (`x`, `y`), as its tile and its neighbours' say; at sea, with where the pier of each
   //  city beside it with docks is.
   #overlayAt(x: number, y: number): SquareOverlay | null {
@@ -872,7 +888,8 @@ class Land {
           ];
         }),
         wonder === null ? null : { name: wonder.wonder, kind: wonder.kind },
-        piece === undefined ? null : this.#wallOn(x, y, piece)
+        piece === undefined ? null : this.#wallOn(x, y, piece),
+        this.#pondAt(x, y)
       ),
       kept = this.#keptCity(x, y),
       // The ways out of it whose links are drawn (`#drawnLinks`): its road and railroad join only those.
