@@ -4,7 +4,7 @@
 //  through the water: fading the deeper it is, to `AFLOAT.seen` of it, and tinted towards the water's colour. Pure:
 //  the stage clones each such model's materials with `afloatMaterial`, and the tests read the same numbers.
 
-import { Color, MeshStandardMaterial } from 'three';
+import { Color, DoubleSide, MeshStandardMaterial } from 'three';
 import { glslNumber, smooth } from './terrain/cover';
 
 /**
@@ -29,6 +29,15 @@ export const afloatSpecials = (specials: readonly string[]): boolean =>
 export const afloatSeen = (y: number): number =>
   1 - (1 - AFLOAT.seen) * smooth(0, AFLOAT.fade, -y);
 
+/**
+ * How much of each pass of a model's drawn under the surface at its deepest, so what's seen of it there is
+ *  `AFLOAT.seen`: a double-sided model's drawn in two (its back faces, then its front, as three.js draws what's
+ *  see-through and double-sided), each over the last, so each keeps less, as much as leaves the sea behind both as
+ *  one pass would; a one-sided model's drawn once.
+ */
+export const afloatPassSeen = (doubleSided: boolean): number =>
+  doubleSided ? 1 - Math.sqrt(1 - AFLOAT.seen) : AFLOAT.seen;
+
 /** How much it's tinted towards the water's colour there, from 0 to `AFLOAT.tint`. */
 export const afloatTint = (y: number): number =>
   AFLOAT.tint * smooth(0, AFLOAT.fade, -y);
@@ -36,8 +45,9 @@ export const afloatTint = (y: number): number =>
 /**
  * A copy of `material` for a model that swims (`afloatSpecials`): drawn with what's see-through, so it can be drawn
  *  after the sea, and what's of it under the surface faded and tinted towards `water` (`afloatSeen`, `afloatTint`), by
- *  where each point of it is, each copy of it where it's laid, and as a rigged copy's posed. In one pass, its back faces
- *  and front together, so what's under the surface is `AFLOAT.seen` of it, not more as two passes would blend it.
+ *  where each point of it is, each copy of it where it's laid, and as a rigged copy's posed. A double-sided model's
+ *  drawn in two passes, its back faces and then its front, each by `afloatPassSeen`, so it's as seen as a one-sided
+ *  model, evenly: in one, with its depth written, which faces it blended would go by the order its triangles came in.
  */
 export const afloatMaterial = (
   material: MeshStandardMaterial,
@@ -48,7 +58,6 @@ export const afloatMaterial = (
 
   afloat.transparent = true;
   afloat.depthWrite = true;
-  afloat.forceSinglePass = true;
   afloat.clippingPlanes = material.clippingPlanes;
   afloat.onBeforeCompile = (shader, renderer) => {
     material.onBeforeCompile(shader, renderer);
@@ -80,7 +89,9 @@ ${shader.fragmentShader
     '#include <alphatest_fragment>',
     `#include <alphatest_fragment>
   // Faded once a cut-out's cut by its own alpha, not before.
-  diffuseColor.a *= 1.0 - ${glslNumber(1 - AFLOAT.seen)} * afloatUnder;`
+  diffuseColor.a *= 1.0 - ${glslNumber(
+    1 - afloatPassSeen(material.side === DoubleSide)
+  )} * afloatUnder;`
   )}`;
   };
   afloat.customProgramCacheKey = () => `${key}-afloat`;

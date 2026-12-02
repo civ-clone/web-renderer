@@ -981,15 +981,16 @@ How plants are placed:
       it, as it did all but a whale's back: what's of it under the surface fades with depth to 0.4 of it by 0.08 down
       (`AFLOAT`, `afloatSeen`), and is tinted towards the shallows' colour by up to 0.55 (`afloatTint`), as though
       seen through the water. A copy of each of its materials does it, with a program of its own, by where each point
-      of each copy is as it's posed, in one pass; and its rigged copy's materials, idling, likewise. The built-in
-      set's whale is as it was: drawn with the rest of what's laid on the land, half of it over the water already.
+      of each copy is as it's posed; and its rigged copy's materials, idling, likewise. A double-sided model's drawn
+      in two passes, its back faces then its front, each keeping less (`afloatPassSeen`, about 0.23), so it's as
+      seen as a one-sided model's one, evenly. The built-in set's whale is as it was: drawn with the rest of what's
+      laid on the land, half of it over the water already.
     - **A shoal's splashes** (`SHOAL_SPLASH`): fish are small at play's zoom, too small to find even drawn over the
       sea, so a shoal, the built-in set's or a set's, is marked on the water: a flat white splash under each fish
-      that leaps, as long as it, and two drops beside it, on the shoal's side of it or, a fish apart on its own
-      (`spreadBeasts`), ahead of and behind it; none over a fish that swims, which, still, read as a mistake. Just
-      over the water's surface, so
-      the sea, drawn after, doesn't cover them; white on the water, they find a shoal from afar, and reach no further
-      than the room its fish take.
+      that leaps, as long as it, and two drops beside it on the shoal's side, but for a fish apart on its own
+      (`spreadBeasts`), whose room's no wider than it; none over a fish that swims, which, still, read as a mistake.
+      Just over the water's surface, so the sea, drawn after, doesn't cover them; white on the water, they find a
+      shoal from afar, and reach no further than the room its fish take.
     - **Idling:** a beast whose model has a rigged copy with an idle clip (`rigged` in the manifest) idles near the
       camera, as units do (§10, its fifth part): drawn with its rigged copy in its model's place, from the
       start of its clip, where it stands as its model does, so it doesn't jump as it swaps.

@@ -7,10 +7,11 @@
 //    original did first and then the same as the tested copies, with the same numbers;
 //  - it's drawn after the sea and before the grid's lines.
 
-import { Color, MeshStandardMaterial, ShaderLib } from 'three';
+import { Color, DoubleSide, MeshStandardMaterial, ShaderLib } from 'three';
 import {
   AFLOAT,
   afloatMaterial,
+  afloatPassSeen,
   afloatSeen,
   afloatSpecials,
   afloatTint,
@@ -104,7 +105,10 @@ expect(
       // After skinning, so a rigged copy's faded as it's posed.
       shader.vertexShader.indexOf('#include <skinning_vertex>') <
         shader.vertexShader.indexOf('vAfloatY ='),
-      afloat.forceSinglePass,
+      // Two passes for a double-sided model, as three.js draws one see-through, each by `afloatPassSeen`.
+      !afloat.forceSinglePass,
+      shader.fragmentShader.indexOf('float afloatUnder') <
+        shader.fragmentShader.indexOf('diffuseColor.a *= 1.0 -'),
       shader.fragmentShader.includes(
         `float afloatUnder = smoothstep(0.0, ${AFLOAT.fade}, -vAfloatY);`
       ),
@@ -133,7 +137,36 @@ expect(
       true,
       true,
       true,
+      true,
     ]
+  );
+}
+
+// A double-sided model, drawn in two passes, back faces then front: each keeps less under the surface, so the sea's
+//  as much behind both as behind one pass of a one-sided model.
+{
+  const doubled = afloatMaterial(
+      new MeshStandardMaterial({ side: DoubleSide }),
+      SHALLOW
+    ),
+    shader = {
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: ShaderLib.physical.vertexShader,
+      fragmentShader: ShaderLib.physical.fragmentShader,
+    };
+
+  doubled.onBeforeCompile(shader as never, undefined as never);
+
+  expect(
+    'a double-sided swimmer, drawn in two passes, each keeps as much less under the surface as leaves it as seen as one pass of a one-sided one',
+    [
+      afloatPassSeen(false),
+      near((1 - afloatPassSeen(true)) ** 2, 1 - AFLOAT.seen),
+      shader.fragmentShader.includes(
+        `diffuseColor.a *= 1.0 - ${1 - afloatPassSeen(true)} * afloatUnder;`
+      ),
+    ],
+    [AFLOAT.seen, true, true]
   );
 }
 

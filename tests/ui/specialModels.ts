@@ -451,7 +451,7 @@ const manifestOf = (special: unknown): unknown => ({
         capped.push(at.length > 0 && Math.abs(at[3]! - cap) < 1e-6);
       }
 
-      // A set's fish, at sea: splashes and ripples about them on the sea's surface (#1510), as the built-in set's have.
+      // A set's fish, at sea: splashes under those that leap, on the sea's surface (#1510), as the built-in set's have.
       {
         const fish: SpecialModels = { ids: ['fish'], across: 0.3, along: 1 },
           laid = lay('Ocean', 'Fish', fish, -0.2),

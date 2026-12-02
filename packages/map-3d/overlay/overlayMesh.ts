@@ -4923,8 +4923,8 @@ const FISH_LEAP = { above: 0.025, raised: 0.6 },
 
 /**
  * Where a fish leaps from the water (#1510): a splash on the sea's surface under it, flat and white, and a drop or two
- *  beside it, so a shoal's seen from afar, white on the water, as its fish under the surface aren't. Under a fish that
- *  leaps alone: one swimming, still, with a ripple over it, read as a mistake. Each `SHOAL_SPLASH`
+ *  beside it, so a shoal's seen from afar, white on the water, as its fish under the surface aren't. Only under one
+ *  that leaps: still fish swimming with a ripple over each read as a mistake. Each `SHOAL_SPLASH`
  *  of the shoal's size across, `above` over the surface: over it, so the sea, drawn after, doesn't hide it.
  */
 export const SHOAL_SPLASH = {
@@ -4939,9 +4939,8 @@ const shoalSplash = (
   layer: Layer,
   [u, v]: readonly [number, number],
   [cu, cv]: readonly [number, number],
-  // The water's surface under it (or the land, where it's over the water), and which way it faces.
+  // The water's surface under it (or the land, where it's over the water).
   surface: number,
-  facing: number,
   f: number
 ): void => {
   const flat = 0.002,
@@ -4954,22 +4953,21 @@ const shoalSplash = (
     SPOUT
   );
 
-  // Its drops on the shoal's side of it, towards its middle, so the shoal reaches no further than its fish do; or, a
-  //  fish alone (`spreadBeasts`), ahead of and behind it, within its own length.
-  const alone = Math.hypot(cu - u, cv - v) < 1e-9,
-    toward = Math.atan2(cv - v, cu - u),
-    ahead = Math.atan2(Math.cos(facing), Math.sin(facing)),
-    apart = alone
-      ? (SHOAL_SPLASH.splash - SHOAL_SPLASH.drop) / 2
-      : SHOAL_SPLASH.apart;
+  // Its drops on the shoal's side of it, towards its middle, so the shoal reaches no further than its fish do; none
+  //  for a fish apart on its own (`spreadBeasts`), whose room's no wider than it.
+  if (Math.hypot(cu - u, cv - v) < 1e-9) {
+    return;
+  }
 
-  (alone ? [0, Math.PI] : [-0.6, 0.6]).forEach((side) =>
+  const toward = Math.atan2(cv - v, cu - u);
+
+  [-0.6, 0.6].forEach((side) =>
     layer.solid(
       sphere,
       [
-        u + Math.cos((alone ? ahead : toward) + side) * apart * f,
+        u + Math.cos(toward + side) * SHOAL_SPLASH.apart * f,
         y,
-        v + Math.sin((alone ? ahead : toward) + side) * apart * f,
+        v + Math.sin(toward + side) * SHOAL_SPLASH.apart * f,
       ],
       [SHOAL_SPLASH.drop * f, flat, SHOAL_SPLASH.drop * f],
       SPOUT
@@ -5115,7 +5113,7 @@ const specialModels = (
 
     // A fish leaping, a splash under it.
     if (leaps) {
-      shoalSplash(layer, [u, v], at, y, -angle, f);
+      shoalSplash(layer, [u, v], at, y, f);
     }
 
     // Fish swim round; the rest each turned its own way.
@@ -5322,7 +5320,7 @@ const special = (
         const leaps = fishLeaps(index, member);
 
         if (leaps) {
-          shoalSplash(layer, [u, v], at, y, -angle, f);
+          shoalSplash(layer, [u, v], at, y, f);
         }
 
         layer.solid(

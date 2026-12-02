@@ -840,7 +840,7 @@ expect(
     })
   );
 
-  // At sea, a shoal's fish apart round the square each in a room of its own, or together, and a whale (#1510): their
+  // At sea, a shoal's fish apart round the square each in a room of its own, and a whale (#1510): their
   //  splashes and drops no further than their rooms either.
   keys
     .filter((key) => /(^|:)(Fish|Whales)$/.test(key))
