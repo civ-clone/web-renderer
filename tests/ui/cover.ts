@@ -8,18 +8,22 @@
 //    swamp or a river inland, however low. Rock's texture, laid from three sides, stretches less on the steepest rock
 //    than laid flat, and never more than it does on a slope facing a corner.
 //  - On made-up worlds of each grid: a swamp inland is never wet; a sea beside a square never seen is all water to
-//    its edge; on a coast, the share of water is the sea floor's sand's, weighed as the surfaces are.
+//    its edge; on a coast, under the sea, the share of water is the sea floor's sand's, weighed as the surfaces are,
+//    and above it, none of the sea floor's sand or colour, but the land's own, down to the water (#1508).
 
 import generateWorld from '@civ-clone/ui-map-3d/debug/generateWorld';
 import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
 import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';
-import createRelief from '@civ-clone/ui-map-3d/terrain/relief';
+import createRelief, {
+  SEA_FLOOR_FADE,
+} from '@civ-clone/ui-map-3d/terrain/relief';
 import { buildChunk, chunkGrid } from '@civ-clone/ui-map-3d/terrain/chunks';
 import {
   COVER,
   latitudeOf,
   rockFacing,
   rockness,
+  smooth,
   snowiness,
   wetness,
 } from '@civ-clone/ui-map-3d/terrain/cover';
@@ -180,8 +184,9 @@ expect(
 // Made-up worlds on each grid, 12 by 10:
 //  - a swamp inland, as low as land goes, with no water anywhere: never wet;
 //  - a sea beside a square never seen: all water, to its edge, every way round it;
-//  - a coast of grassland and sea: how much of the ground's blended from water is how much of it is the sea floor's
-//    sand, weighed as the surfaces are, at every point.
+//  - a coast of grassland and sea: under the sea, how much of the ground's blended from water is how much of it is the
+//    sea floor's sand, weighed as the surfaces are; above it, none, and the land's own colour; between, evenly, as the
+//    fade has it (`SEA_FLOOR_FADE`, #1508).
 (['square', 'staggered-iso', 'hex-odd-r'] as TopologyName[]).forEach(
   (topologyId) => {
     const width = 12,
@@ -219,9 +224,16 @@ expect(
       sand = SURFACES.indexOf('sand'),
       [aroundU, aroundV] = layout.centre(6, 5),
       [farU, farV] = layout.centre(width - 1, height - 1),
+      // Grassland's colour, as the land is inland of the coast, and the sea floor's, out at sea.
+      inland = coast.sample(...layout.centre(1, 5)).colour,
+      deepSea = coast.sample(...layout.centre(9, 5)).colour,
       wetInland: number[] = [],
       notAllWater: string[] = [],
-      unlikeSand: string[] = [];
+      unlikeSand: string[] = [],
+      floorAbove: string[] = [];
+    // How many points of the coast above the sea there are, and in the fade, so there's something to check.
+    let coastAbove = 0,
+      fading = 0;
 
     // Every point over the world, a fifth of a square apart, and round the square never seen.
     for (let u = 0; u <= farU + 0.5; u += 0.2) {
@@ -233,8 +245,53 @@ expect(
           wetInland.push(u, v);
         }
 
-        if (Math.abs(shore.shore - (shore.surfaces[sand] ?? 0)) > 1e-6) {
+        // The sea floor's sand, as much as the water's share of the blend, faded evenly from all of it under the sea to
+        //  none above.
+        if (
+          Math.abs(
+            shore.shore * (1 - smooth(-SEA_FLOOR_FADE, 0, shore.height)) -
+              (shore.surfaces[sand] ?? 0)
+          ) > 1e-6
+        ) {
           unlikeSand.push(`${u},${v}`);
+        }
+
+        // Its colour, as much the sea floor's as its surface is the floor's sand, and the rest grassland's: the colour
+        //  and the surfaces are weighed alike, so the colour fades as the surfaces do.
+        //  (Not within it, rather than past it, so a colour that's no number fails too.)
+        if (
+          shore.colour.some(
+            (part, at) =>
+              !(
+                Math.abs(
+                  part -
+                    ((inland[at] ?? 0) +
+                      (shore.surfaces[sand] ?? 0) *
+                        ((deepSea[at] ?? 0) - (inland[at] ?? 0)))
+                ) <= 1e-6
+              )
+          )
+        ) {
+          unlikeSand.push(`colour ${u},${v}`);
+        }
+
+        if (shore.height > -SEA_FLOOR_FADE && shore.height < 0) {
+          fading++;
+        }
+
+        if (shore.height >= 0 && shore.shore > 0) {
+          coastAbove++;
+        }
+
+        if (
+          shore.height >= 0 &&
+          shore.shore > 0 &&
+          ((shore.surfaces[sand] ?? 0) > 1e-6 ||
+            shore.colour.some(
+              (part, at) => Math.abs(part - (inland[at] ?? 0)) > 1e-6
+            ))
+        ) {
+          floorAbove.push(`${u},${v}`);
         }
       }
     }
@@ -253,9 +310,15 @@ expect(
     }
 
     expect(
-      `${topologyId}: a swamp inland, as low as land goes, is never wet; a sea beside a square never seen is all water to its edge; on a coast, how much of the ground's blended from water is how much is the sea floor's sand`,
-      [wetInland.slice(0, 4), notAllWater.slice(0, 3), unlikeSand.slice(0, 3)],
-      [[], [], []]
+      `${topologyId}: a swamp inland, as low as land goes, is never wet; a sea beside a square never seen is all water to its edge; on a coast under the sea, how much of the ground's blended from water is how much is the sea floor's sand, above it none of the sea floor's sand or colour, and evenly between`,
+      [
+        wetInland.slice(0, 4),
+        notAllWater.slice(0, 3),
+        unlikeSand.slice(0, 3),
+        floorAbove.slice(0, 3),
+        coastAbove > 0 && fading > 0,
+      ],
+      [[], [], [], [], true]
     );
   }
 );
