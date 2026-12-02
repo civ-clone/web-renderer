@@ -28,6 +28,7 @@ import { Tile } from '@civ-clone/ui-protocol/types';
 import { seaFloor } from '@civ-clone/ui-models-builtin/terrain';
 import { PLANT_BASE, PlantKind } from '@civ-clone/ui-models-builtin/vegetation';
 import overlayFor, {
+  CLEARED,
   NOT_SPECIALS,
   OverlayNeighbour,
   SEA,
@@ -258,6 +259,17 @@ class Land {
             .edgeDirections()
             .map((direction) => topology.neighbour(x, y, direction))
             .filter((square): square is [number, number] => square !== null),
+        // A city on it, hidden with the towns or not, as the land's the same either way; ground it's cleared (fields, a
+        //  fort, `CLEARED`); a goody hut: a river on its own there's a pool, not a pond.
+        builtAt: (x, y) => {
+          const tile = world.get(x, y);
+
+          return (
+            Boolean(tile.city) ||
+            Boolean(tile.goodyHut) ||
+            CLEARED.some((name) => has(tile, name))
+          );
+        },
       },
     });
     this.#grid = chunkGrid(this.layout, height);

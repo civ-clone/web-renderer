@@ -831,7 +831,8 @@ const width = 12,
 const sourceFor = (
   topology: Topology,
   terrainAt: (x: number, y: number) => string,
-  rivers: (x: number, y: number) => boolean
+  rivers: (x: number, y: number) => boolean,
+  built: (x: number, y: number) => boolean = () => false
 ): ReliefSource => {
   const list = (directions: readonly string[], x: number, y: number) =>
     directions
@@ -847,6 +848,7 @@ const sourceFor = (
     neighbours: (x, y) => list(topology.directions(), x, y),
     riverAt: rivers,
     edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
+    builtAt: built,
   };
 };
 
@@ -965,6 +967,46 @@ ids.forEach((topologyId) => {
     // The chain's four joins and its mouth; the two lone rivers' ponds and the frontier's pool.
     [8, 1, 3, null, true, true]
   );
+
+  // Built on (a city, its fields, a fort, a goody hut), a lone river's a pool, not a pond, so nothing built stands in
+  //  the water; and becomes one, and a pond again, as it's built on and cleared, the square read again as changed.
+  {
+    const built = new Set<string>(),
+      laid = createRelief({
+        layout,
+        source: sourceFor(topology, terrainAt, riverAt, (x, y) =>
+          built.has(key([x, y]))
+        ),
+      }),
+      pondOf = () => {
+        const [cu, cv] = layout.centre(...lone);
+
+        return laid.courses().find(({ u, v }) => near(u, cu) && near(v, cv))
+          ?.course.pond;
+      },
+      before = pondOf() !== null;
+
+    built.add(key(lone));
+
+    const building = laid.refresh([lone]),
+      under = pondOf();
+
+    built.delete(key(lone));
+
+    const clearing = laid.refresh([lone]);
+
+    expect(
+      `${topologyId}: a lone river built on is a pool, read again as changed, and a pond again once cleared`,
+      [
+        before,
+        building.some(([x, y]) => x === lone[0] && y === lone[1]),
+        under,
+        clearing.some(([x, y]) => x === lone[0] && y === lone[1]),
+        pondOf() !== null,
+      ],
+      [true, true, null, true, true]
+    );
+  }
 
   // Along every course, a little apart: where its level's over the sea's, its level under the land round
   //  it without the river, seen and dry, at it and at its bed's edge and its bank's top; the land cut down under it

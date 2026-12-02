@@ -799,6 +799,131 @@ expect(
   );
 }
 
+// A road's bridge over a pond reads its water's edge by its shore (`riverNear`): as far out as its shore is each way
+//  round, not its furthest.
+{
+  const shore = pondShore(5, 5, 1),
+    centre: [number, number] = [5.5, 5.5],
+    path = {
+      points: Array.from({ length: 9 }, () => centre),
+      widths: Array.from({ length: 9 }, () => Math.max(...shore)),
+      levels: Array.from({ length: 9 }, () => 0.05),
+      pond: shore,
+    },
+    angles = Array.from({ length: 16 }, (_, k) => (k / 16) * Math.PI * 2 + 0.1);
+
+  expect(
+    'a pond’s water is as far out as its shore is each way round',
+    angles.every((angle) => {
+      const [distance, width] = riverNear(
+        path,
+        centre[0] + Math.cos(angle) * 0.2,
+        centre[1] + Math.sin(angle) * 0.2
+      );
+
+      return (
+        Math.abs(distance - 0.2) < 1e-9 &&
+        Math.abs(width - pondAt(shore, angle)) < 1e-9
+      );
+    }),
+    true
+  );
+}
+
+// On the land as it's laid (`Land`), a river on its own on bare ground is a pond, its square laid with its reeds,
+//  bulrushes and ducks though nothing else is on it; with a city, fields or a goody hut on it, a pool, with none.
+{
+  const width = 12,
+    height = 8,
+    pondAt = [5, 4] as const,
+    laidWith = (on: Record<string, unknown>) => {
+      const tiles = Array.from({ length: width * height }, (_, at) => {
+          const x = at % width,
+            y = Math.floor(at / width),
+            here = x === pondAt[0] && y === pondAt[1],
+            terrain = here ? 'River' : 'Grassland';
+
+          return {
+            x,
+            y,
+            isWater: false,
+            isLand: true,
+            goodyHut: null,
+            city: null,
+            units: [],
+            improvements: [] as { _: string }[],
+            terrain: { _: terrain, __: [terrain], features: [] },
+            ...(here ? on : {}),
+          };
+        }),
+        land = new Land(
+          new World({
+            _: 'World',
+            __: ['World', 'DataObject'],
+            id: 'world',
+            width,
+            height,
+            topologyId: 'square',
+            tiles: tiles as never,
+          })
+        ),
+        laid = new Map<string, ReturnType<typeof overlayMesh> | null>();
+
+      land.queueAll(0, 0);
+      land.build(
+        {
+          setChunk: () => undefined,
+          setOverlay: (
+            i: number,
+            j: number,
+            mesh: ReturnType<typeof overlayMesh> | null
+          ) => void laid.set(`${i},${j}`, mesh),
+        } as unknown as Stage,
+        null
+      );
+
+      const mesh = laid.get(land.overlayKeyOf(...pondAt)) ?? null,
+        // A bulrush's brown head, or a duck's beak, anywhere in its chunk: nothing else there has either colour.
+        has = (css: string) => {
+          if (mesh === null) {
+            return false;
+          }
+
+          const { r, g, b } = new Color(css);
+
+          return Array.from(
+            { length: mesh.positions.length / 3 },
+            (_, at) => at
+          ).some(
+            (at) =>
+              Math.abs(mesh.colours[at * 3]! - r) < 1e-4 &&
+              Math.abs(mesh.colours[at * 3 + 1]! - g) < 1e-4 &&
+              Math.abs(mesh.colours[at * 3 + 2]! - b) < 1e-4
+          );
+        };
+
+      return [has('#5a3a22'), has('#d8a42a')];
+    };
+
+  expect(
+    'on the land as it’s laid, a lone river on bare ground is a pond with its reeds, bulrushes and ducks; built on, a pool with none',
+    [
+      laidWith({}),
+      laidWith({
+        city: { id: 'City-Pond', name: 'Pond', growth: { size: 3 } },
+      }),
+      laidWith({ improvements: [{ _: 'Irrigation' }] }),
+      laidWith({ goodyHut: { _: 'GoodyHut' } }),
+    ],
+    [
+      [true, true],
+      [false, false],
+      [false, false],
+      [false, false],
+    ]
+  );
+}
+
 // Specials are big enough to be seen at play's zoom (#1335): on flat land with nothing else on the square, a herd of
 //  horses and seals each reach across over a quarter of the square, a stack of logs (Civ1's shield on grassland) over a
 //  fifth, and each stands up off it; every beast stands on the land, not in it or over it; a herd of horses isn't all

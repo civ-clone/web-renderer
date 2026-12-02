@@ -155,8 +155,8 @@ export const NOT_SPECIALS = ['River'];
 export const has = (tile: Pick<Tile, 'improvements'>, name: string): boolean =>
   (tile.improvements ?? []).some(({ _ }) => _ === name);
 
-// Ground cleared of what grows there: fields, a fortress, an airbase.
-const CLEARED = ['Irrigation', 'Farmland', 'Fortress', 'Airbase'];
+/** Ground cleared of what grows there: fields, a fortress, an airbase. A pond's not on it either (`Land`). */
+export const CLEARED = ['Irrigation', 'Farmland', 'Fortress', 'Airbase'];
 
 /** The woods `tile` grows (`Growth#canopy`), or none: none on a city's lot, or on cleared ground. */
 export const woodsOf = (

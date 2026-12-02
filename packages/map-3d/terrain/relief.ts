@@ -75,6 +75,9 @@ export type ReliefSource = {
   riverAt?(x: number, y: number): boolean;
   // The squares next to (`x`, `y`) across an edge, as the topology has them (`edgeDirections`), which a river joins.
   edgeNeighbours?(x: number, y: number): [number, number][];
+  // Whether the square at (`x`, `y`) has what a pond would be under built on it: a city, its fields, a fort, a goody
+  //  hut. A river on its own there is a pool, not a pond (`POND`). None where it's not given.
+  builtAt?(x: number, y: number): boolean;
 };
 
 /** A point's height, in world units, and its colour, as linear red, green and blue from 0 to 1. */
@@ -404,7 +407,12 @@ export const createRelief = ({
     return name === 'Unknown'
       ? name
       : `${name}${source.waterAt(x, y) ? ' water' : ''}${
-          source.riverAt?.(x, y) === true ? ' river' : ''
+          source.riverAt?.(x, y) === true
+            ? // Built on, or not, where it's a river: a river on its own is a pond only where it's not.
+              source.builtAt?.(x, y) === true
+              ? ' river built'
+              : ' river'
+            : ''
         }`;
   };
 
@@ -1000,17 +1008,20 @@ export const createRelief = ({
         y = Math.floor(at / width),
         [cu, cv] = layout.centre(x, y);
 
-      // Alone: a pond, where every square beside it's been seen; otherwise, as the river may go on into one not yet
-      //  seen, a pool, so a pond doesn't turn into a river as the world's found.
+      // Alone: a pond, where every square beside it's been seen and nothing's built on it; otherwise a pool, as the
+      //  river may go on into a square not yet seen, so a pond doesn't turn into a river as the world's found, and a
+      //  city's houses, fields or fort would stand in the water.
       if (steps.size === 0) {
         made.push({
           course: courseFrom(x, y, 0, 0, {
             seed,
-            pond: edgeNeighbours(x, y).every(([nx, ny]) => {
-              const there = index(nx, ny);
+            pond:
+              source.builtAt?.(x, y) !== true &&
+              edgeNeighbours(x, y).every(([nx, ny]) => {
+                const there = index(nx, ny);
 
-              return there === null || squares[there]?.unknown !== true;
-            }),
+                return there === null || squares[there]?.unknown !== true;
+              }),
           }),
           x,
           y,
@@ -1154,9 +1165,12 @@ export const createRelief = ({
         return low;
       };
 
-      const halves = Array.from({ length: STEPS * 2 + 1 }, (_, half) =>
-        lowAt(half / 2)
-      );
+      // A pool's or a pond's points are all at its middle: its lowest's the same at each, worked out once.
+      const once = pool ? lowAt(0) : null,
+        halves = Array.from(
+          { length: STEPS * 2 + 1 },
+          (_, half) => once ?? lowAt(half / 2)
+        );
 
       return course.widths.map((_, step) =>
         Math.min(

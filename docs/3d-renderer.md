@@ -1041,8 +1041,10 @@ How plants are placed:
   - **Where:** a square has a river if its terrain is `River` (Civ1) or it has the `River` feature (Civ2), and it's
     been seen (`ReliefSource#riverAt`). It joins each neighbour seen across an edge (`ReliefSource#edgeNeighbours`)
     with a river, and each that's water with a mouth. With neither, it's a pond (below), where every square beside it's
-    been seen, or a pool, where one hasn't, as the river may go on into it, so a pond doesn't turn into a river as the
-    world's found. A square never seen joins nothing.
+    been seen and nothing's built on it (`ReliefSource#builtAt`: a city, hidden or not, its fields, a fort, a goody
+    hut); or a pool, where one hasn't, as the river may go on into it, so a pond doesn't turn into a river as the
+    world's found, or where something's built, which would otherwise stand in the water. Built on or cleared, the
+    square's read again as changed. A square never seen joins nothing.
   - **Ponds** (#1509): a river on its own is a pond round its square's middle (`POND`, `pondShore`): its shore about
     0.3 out, lobed two, three and four times round its own way, as much as 0.22 of that either way, never nearer than
     a pool's. Its land's cut to its bed as far out as its shore is each way round, and its bed and bank past that, as a
@@ -1051,8 +1053,9 @@ How plants are placed:
     stands in it as in a river, and a road crosses it on a bridge to the middle. Its square's laid even with nothing
     else on it (`SquareOverlay#pond`). Round its shore, reeds and bulrushes (`bulrush`, reeds with brown heads, a set's
     reeds where it has none of its own) in clumps, from its shallows to its wet ground, with gaps; and one to three
-    ducks on its water (`POND_LIFE`), the built-in set's, still. Each clear of its lines, and of the unit's stand by
-    `POND_LIFE.stand` (0.15), nearer than the rest keep, as they're low, at its water's edge and on its water.
+    ducks on its water (`POND_LIFE`), the built-in set's, still. Each clear of its lines, and out of the unit's stand
+    (`STAND_REACH`, 0.2), nearer the middle than the rest keep, as they're at its water's edge and on its water; a pond
+    drawn in on a slope may have room for no ducks.
   - **Course:** a curve from one square's middle to the other's, made once, by the end that comes first down the
     world, and listed under every square it reaches into, at every copy of the world, as a range's ridges are. A mouth
     widens from a quarter of the way to the coast, halfway, to `MOUTH` (2.5) times a river's width, and runs on into

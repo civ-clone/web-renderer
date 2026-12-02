@@ -98,6 +98,7 @@ import {
   wayIndex,
 } from '../ways';
 import { FLOOR, bedOf, pondAt } from '../terrain/rivers';
+import { STAND_REACH } from '../markers/standHeight';
 import { SWIM, leapLaid, loopCentre } from '../swimming';
 import { RIVER_LIFT, cutAlong } from '../terrain/ribbons';
 
@@ -5906,9 +5907,9 @@ const grow = (
 
         if (lean !== 1) {
           layer.solid(
-            cylinder,
+            box,
             [u + lean * 0.015 * s, y + 0.066 * s, v],
-            [0.009 * s, 0.022 * s, 0.009 * s],
+            [0.008 * s, 0.022 * s, 0.008 * s],
             detail,
             [0, facing, lean * 0.16]
           );
@@ -6400,16 +6401,16 @@ const bridgeWalls = (
 export const POND_LIFE = {
   clumps: 14,
   spread: 0.035,
-  stalks: [5, 9] as const,
+  stalks: [4, 7] as const,
   inside: 0.03,
   outside: 0.07,
   bare: 0.2,
   ducks: [1, 3] as const,
   duck: 0.055,
   fromShore: [0.6, 0.88] as const,
-  // How far reeds and ducks keep from the unit's stand at its middle: nearer than the rest, as they're low, at its
-  //  water's edge and on its water.
-  stand: 0.15,
+  // How far reeds and ducks keep from the middle: out of the unit's stand (`STAND_REACH`), nearer than the rest keep, as
+  //  they're at its water's edge and on its water.
+  stand: STAND_REACH,
 };
 
 // A pond's reeds and bulrushes: as a swamp's reeds, and bulrushes with their brown heads.
