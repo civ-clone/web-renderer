@@ -150,6 +150,14 @@ const flatUnseen = (): GroundSample => ({
   unseen: true,
 });
 
+/**
+ * Over how far under the sea's level the land takes the colour and surface of the sea's floor beside it, from all of
+ *  it there to none at the sea's level (#1508). Above the sea, the land is its own squares' colour and surface down to
+ *  the water, not darkened by the floor's nor sanded by its surface, so a coast isn't a dark band; under it, the floor
+ *  carries on from the land, where the sea all but hides it.
+ */
+export const SEA_FLOOR_FADE = 0.01;
+
 // A river's banks, wet: darker, muddy, and how much of it they take at the water's edge; and over how far they fade out
 //  as the land comes down to the sea's level, where the sea's drawn.
 const WET_BANK = linear('#3e4630'),
@@ -1289,7 +1297,13 @@ export const createRelief = ({
       watered = 0,
       red = 0,
       green = 0,
-      blue = 0;
+      blue = 0,
+      // The water squares' part of each, which is let go above the sea's level (`SEA_FLOOR_FADE`).
+      seaShades = 0,
+      seaRed = 0,
+      seaGreen = 0,
+      seaBlue = 0;
+    const seaSurfaces = SURFACES.map(() => 0);
 
     // Where the colour's taken from.
     const colourU = u + WANDER * wanderU(u, v),
@@ -1346,11 +1360,22 @@ export const createRelief = ({
         surfaces[surface] = (surfaces[surface] ?? 0) + shade;
         surfaced += shade;
         watered += square.water ? shade : 0;
+
+        if (square.water) {
+          seaSurfaces[surface] = (seaSurfaces[surface] ?? 0) + shade;
+        }
       }
 
       red += shade * colour[0];
       green += shade * colour[1];
       blue += shade * colour[2];
+
+      if (square.water) {
+        seaShades += shade;
+        seaRed += shade * colour[0];
+        seaGreen += shade * colour[1];
+        seaBlue += shade * colour[2];
+      }
     });
 
     // The ranges through this square: the highest of them and the peaks, so a ridge leaves its own peaks as they are.
@@ -1400,12 +1425,26 @@ export const createRelief = ({
       });
     }
 
+    const carried = (total > 0 ? blended / total : 0) + mountains,
+      // How much of the water squares' colour and surface it takes: all of it `SEA_FLOOR_FADE` under the sea's level,
+      //  none at it or above, where there's any land's to take instead.
+      sea = 1 - smooth(-SEA_FLOOR_FADE, 0, carried),
+      colourSea = shades - seaShades > 0 ? sea : 1,
+      shading = shades - seaShades * (1 - colourSea),
+      [mixedRed, mixedGreen, mixedBlue] =
+        shading > 0
+          ? [
+              Math.max(0, red - seaRed * (1 - colourSea)) / shading,
+              Math.max(0, green - seaGreen * (1 - colourSea)) / shading,
+              Math.max(0, blue - seaBlue * (1 - colourSea)) / shading,
+            ]
+          : ownSquare.colour;
+
     // Never seen (`UNDER_CLOUD`): the land seen beside it carries on under the cloud, as it's blended, so there's no
     //  wall at the edge, brought under the cloud where it's whole, and to sea level further off; with no surface, as
     //  the cloud's. Never under sea level, as no water's drawn over it.
     if (ownSquare.unknown) {
-      const carried = (total > 0 ? blended / total : 0) + mountains,
-        under = smooth(0, UNDER_CLOUD.within, fromSeen),
+      const under = smooth(0, UNDER_CLOUD.within, fromSeen),
         flat = smooth(UNDER_CLOUD.flatFrom, UNDER_CLOUD.flat, fromSeen),
         [red0, green0, blue0] = ownSquare.colour;
 
@@ -1418,11 +1457,11 @@ export const createRelief = ({
           ) *
           (1 - flat),
         colour:
-          shades > 0
+          shading > 0
             ? [
-                red / shades + (red0 - red / shades) * flat,
-                green / shades + (green0 - green / shades) * flat,
-                blue / shades + (blue0 - blue / shades) * flat,
+                mixedRed + (red0 - mixedRed) * flat,
+                mixedGreen + (green0 - mixedGreen) * flat,
+                mixedBlue + (blue0 - mixedBlue) * flat,
               ]
             : ownSquare.colour,
         surfaces: SURFACES.map(() => 0),
@@ -1431,18 +1470,23 @@ export const createRelief = ({
       };
     }
 
+    const surfaceSea = surfaced - watered > 0 ? sea : 1,
+      surfacing = surfaced - watered * (1 - surfaceSea);
+
     return {
-      height: (total > 0 ? blended / total : 0) + mountains,
-      colour:
-        shades > 0
-          ? [red / shades, green / shades, blue / shades]
-          : ownSquare.colour,
+      height: carried,
+      colour: [mixedRed, mixedGreen, mixedBlue],
       // Never none at a point seen: its own square's middle is within the kernel's reach of where the colour's taken
       //  from (its furthest corner and `WANDER` along both ways, 1.02 at most, against `REACH`, 1.2).
       surfaces:
-        surfaced > 0
-          ? surfaces.map((share) => share / surfaced)
+        surfacing > 0
+          ? surfaces.map(
+              (share, at) =>
+                Math.max(0, share - (seaSurfaces[at] ?? 0) * (1 - surfaceSea)) /
+                surfacing
+            )
           : SURFACES.map((_, at) => (at === ownSquare.surface ? 1 : 0)),
+      // How much of what it's blended from is water, whatever its height: where it's wet (`terrain/cover.ts`).
       shore: surfaced > 0 ? watered / surfaced : ownSquare.water ? 1 : 0,
       unseen: false,
     };
