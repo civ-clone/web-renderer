@@ -1181,15 +1181,17 @@ class Layer {
 
   /**
    * How much more than it needs something taking `room` at (`u`, `v`) has clear: of the square's lines, of its rivers'
-   *  channels, of what stands there already, and of the unit's stand at its middle, the least of them; and, if it's to
-   *  stay `inside`, of the square's edge, but for `EDGE_REACH`. Less than none where it hasn't enough.
+   *  channels, of what stands there already (`taken`, or those of it given), and of the unit's stand at its middle,
+   *  the least of them; and, if it's to stay `inside`, of the square's edge, but for `EDGE_REACH`. Less than none where
+   *  it hasn't enough.
    */
   clearance(
     u: number,
     v: number,
     room: number,
     inside = false,
-    stand = STAND_CLEAR
+    stand = STAND_CLEAR,
+    taken: readonly (readonly [number, number, number])[] = this.taken
   ): number {
     const [cu, cv] = this.place.centre,
       { outline } = this.place;
@@ -1201,7 +1203,7 @@ class Layer {
     this.channels.forEach(([a, b, reach]) => {
       least = Math.min(least, distanceTo(u, v, a, b) - reach - room);
     });
-    this.taken.forEach(([tu, tv, other]) => {
+    taken.forEach(([tu, tv, other]) => {
       least = Math.min(least, Math.hypot(u - tu, v - tv) - other - room);
     });
 
@@ -1221,11 +1223,17 @@ class Layer {
   }
 
   /**
-   * Whether (`u`, `v`) has `room` clear of the square's lines, of its rivers' channels, of what stands there already,
-   *  and of the stand, by `stand` from the middle.
+   * Whether (`u`, `v`) has `room` clear of the square's lines, of its rivers' channels, of what stands there already
+   *  (`taken`, or those of it given), and of the stand, by `stand` from the middle.
    */
-  hasRoom(u: number, v: number, room: number, stand = STAND_CLEAR): boolean {
-    return this.clearance(u, v, room, false, stand) >= 0;
+  hasRoom(
+    u: number,
+    v: number,
+    room: number,
+    stand = STAND_CLEAR,
+    taken: readonly (readonly [number, number, number])[] = this.taken
+  ): boolean {
+    return this.clearance(u, v, room, false, stand, taken) >= 0;
   }
 
   /**
@@ -1938,7 +1946,8 @@ const fields = (
   layer: Layer,
   kind: 'irrigation' | 'farmland',
   houses: readonly (readonly (readonly [number, number])[])[],
-  terrain: string
+  terrain: string,
+  claims: readonly (readonly [number, number, number])[]
 ): void => {
   const { centre, inner, period, latitude } = layer.place,
     latitudeAt = layer.place.latitudeAt ?? (() => latitude),
@@ -1967,7 +1976,7 @@ const fields = (
 
     pieces(v, wide).forEach(([a, b], piece) => {
       layer.strip([a, v], [b, v], wide, CROPS[crop].ground, LIFT.field);
-      sow(layer, crop, [a, b], v, wide, row * 16 + piece);
+      sow(layer, crop, [a, b], v, wide, row * 16 + piece, claims);
     });
 
     if (row > 0) {
@@ -1981,15 +1990,32 @@ const fields = (
 };
 
 // How big a crop's plants are against their usual (`PLANT_HEIGHT`), from the smallest to the biggest; a date grove's
-//  palms smaller than a wild one's.
+//  palms smaller than a wild one's; and how far, in its plants' spacing, each is jittered from its place.
 const SOWN = [0.9, 1.1] as const,
-  GROVE_PALM = 0.85;
+  GROVE_PALM = 0.85,
+  JITTER_SOWN = 0.15,
+  // How big, against its own size, a plant at a field's edge is where it hasn't room to be its size.
+  SOWN_EDGE = 0.5,
+  // How near the middle a crop may reach: over the unit's stand's rim (`STAND_REACH`, 0.2), as it's low, but not over
+  //  its figures, as near as a woods' tallest trees' crowns reach (`CROWN_OVER`).
+  SOWN_STAND = 0.17;
+
+/**
+ * How tall a crop may stand on the unit's stand at the square's middle, lower than the stand, as woods' undergrowth
+ *  does; an orchard's or a grove's trees don't stand there at all.
+ */
+export const SHOOTS = 0.025;
 
 /**
  * A row's piece from `a` to `b` along the row at `v`, `wide` across, sown with `crop`'s plants: on a jittered grid its
- *  `spacing` of their heights apart along it and across it, inside it, as many across as fit; each turned its own
- *  way, a vine row's along the row; none under water. Each ranked for thinning by a number of its own, the `piece`th
- *  of the square's.
+ *  `spacing` of their heights apart along it and across it, as many across as fit, each turned its own way, a vine
+ *  row's along the row. Each reaches no further than the piece (its room, as far as a set's model reaches or the
+ *  built-in set's shape, `roomOf`), so none reaches past its ends into a house or a river's channel, and none is
+ *  bigger than the row has room for across; none under water. Each stands where it has room clear of the square's
+ *  roads, of `claims` (a special, a hut, a mine) and of its rivers' channels, and of the figures on the unit's stand
+ *  (`Layer#hasRoom`, `SOWN_STAND`); where it hasn't, half its size where that has room (`SOWN_EDGE`), and where that
+ *  hasn't either, only a shoot lower than the stand, as woods' ground cover does (`COVER_CLEAR`), and no orchard's or
+ *  grove's tree. Each ranked for thinning by a number of its own, the `piece`th of the square's.
  */
 const sow = (
   layer: Layer,
@@ -1997,36 +2023,75 @@ const sow = (
   [a, b]: readonly [number, number],
   v: number,
   wide: number,
-  piece: number
+  piece: number,
+  claims: readonly (readonly [number, number, number])[]
 ): void => {
-  const { seed } = layer.place,
-    { spacing, colour, detail } = CROPS[crop],
+  const { seed, centre } = layer.place,
+    { spacing, colour, detail, tree } = CROPS[crop],
     usual = crop === 'palm' ? GROVE_PALM : 1,
+    // How far one reaches round where it stands, at its usual size.
+    reach = roomOf(layer.place, crop),
+    biggest = Math.min(usual * SOWN[1], (wide / 2 + GAP) / reach),
     step = PLANT_HEIGHT[crop] * usual * spacing,
+    // Where along the piece they may stand, and how far either side of the row's middle.
+    inset = reach * biggest,
+    length = b - a - 2 * inset,
+    along = length < 0 ? 0 : Math.floor(length / step) + 1,
     across = Math.max(1, Math.floor(wide / step)),
-    along = Math.max(0, Math.floor((b - a) / step)),
+    spread = Math.max(0, wide / 2 + GAP - inset),
+    jitter = step * JITTER_SOWN,
     // The built-in set's shape's colours, where no set draws it.
     plant: Plant = { kind: crop, count: 1, size: SOWN, colour, detail };
 
   for (let i = 0; i < along; i++) {
     for (let j = 0; j < across; j++) {
       const n = 3000 + piece * 4096 + (i * across + j) * 8,
-        u =
-          a +
-          (b - a) * ((i + 0.5) / along) +
-          (fraction(seed, n) - 0.5) * step * 0.3,
-        w =
-          v +
-          wide * ((j + 0.5) / across - 0.5) +
-          (fraction(seed, n + 1) - 0.5) * step * 0.3,
-        size = usual * (SOWN[0] + (SOWN[1] - SOWN[0]) * fraction(seed, n + 2)),
+        u = Math.min(
+          b - inset,
+          Math.max(
+            a + inset,
+            a +
+              inset +
+              (along === 1 ? length / 2 : (length * i) / (along - 1)) +
+              (fraction(seed, n) * 2 - 1) * jitter
+          )
+        ),
+        w = Math.min(
+          v + spread,
+          Math.max(
+            v - spread,
+            v +
+              (across === 1 ? 0 : spread * ((j / (across - 1)) * 2 - 1)) +
+              (fraction(seed, n + 1) * 2 - 1) * jitter
+          )
+        ),
         facing =
           crop === 'vines'
             ? (fraction(seed, n + 3) - 0.5) * 0.2
             : fraction(seed, n + 3) * Math.PI * 2;
+      let size = Math.min(
+        biggest,
+        usual * (SOWN[0] + (SOWN[1] - SOWN[0]) * fraction(seed, n + 2))
+      );
 
       if (layer.ground(u, w) < 0) {
         continue;
+      }
+
+      // As big as it has room for, or half that, by a road or what's claimed its place: the edge of a field. Its room
+      //  keeps clear of the figures on the unit's stand, over the stand's rim (`SOWN_STAND`), as it's low.
+      const fits = [size, size * SOWN_EDGE].find((tried) =>
+        layer.hasRoom(u, w, reach * tried, SOWN_STAND, claims)
+      );
+
+      if (fits !== undefined) {
+        size = fits;
+      } else {
+        size = Math.min(size, SHOOTS / PLANT_HEIGHT[crop]);
+
+        if (tree || !layer.hasRoom(u, w, reach * size, COVER_CLEAR, claims)) {
+          continue;
+        }
       }
 
       grow(layer, plant, crop, u, w, size, facing, fraction(seed, n + 4));
@@ -6682,14 +6747,17 @@ export const layOverlay = (
   const farm: (readonly (readonly [number, number])[])[] = [];
 
   if (overlay.irrigation !== null) {
-    const claimed =
-      houses.length === 0 && overlay.wonder === undefined
-        ? layer.claimMost(...SPOTS.farm, FARM_ROOMS, (u, v, room) =>
-            ROUND.every(
-              ([du, dv]) => layer.ground(u + du * room, v + dv * room) >= 0
+    // What's claimed its place before the farm (a special, a hut, a mine), which its crops keep clear of: its rows keep
+    //  clear of the farm's own buildings.
+    const claims = [...layer.taken],
+      claimed =
+        houses.length === 0 && overlay.wonder === undefined
+          ? layer.claimMost(...SPOTS.farm, FARM_ROOMS, (u, v, room) =>
+              ROUND.every(
+                ([du, dv]) => layer.ground(u + du * room, v + dv * room) >= 0
+              )
             )
-          )
-        : null;
+          : null;
 
     if (claimed !== null) {
       const [fu, fv, room] = claimed;
@@ -6701,7 +6769,8 @@ export const layOverlay = (
       layer,
       overlay.irrigation,
       [...houses, ...farm, ...standing],
-      overlay.terrain
+      overlay.terrain,
+      claims
     );
   }
 

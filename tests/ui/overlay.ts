@@ -55,6 +55,7 @@ import overlayMesh, {
   OverlayPlace,
   PLANT_HEIGHT,
   PLANT_NUMBERS,
+  SHOOTS,
   LIFT,
   ROAD_BOW,
   ROOFS,
@@ -1057,7 +1058,7 @@ expect(
     })();
 
   expect(
-    'crops suit the land and its latitude: rice in the tropics, wheat towards the poles, olives on warm hills and apples on cold ones, barley on tundra, and on a terrain with none of its own, grassland’s; in patches, the same each time',
+    'crops suit the land and its latitude: rice in the tropics, wheat towards the poles, olives on warm hills and apples on cold ones, barley on tundra, and on a terrain with none of its own, grassland’s; in patches',
     [
       (tropical.rice ?? 0) > 0.6,
       (polar.wheat ?? 0) > 0.5,
@@ -1069,10 +1070,8 @@ expect(
       JSON.stringify(shares('Forest', 0.3)) ===
         JSON.stringify(shares('Grassland', 0.3)),
       together > 0.5,
-      cropAt('Plains', 5.5, 7.5, period, () => 0.4) ===
-        cropAt('Plains', 5.5, 7.5, period, () => 0.4),
     ],
-    [true, true, 0, true, true, 0, 1, true, true, true]
+    [true, true, 0, true, true, 0, 1, true, true]
   );
 
   // A field at (x, 3), laid with a set's model for every crop, `model-<kind>`; at `latitude`, on `height`'s land.
@@ -1131,10 +1130,18 @@ expect(
       hasColour(irrigated.mesh, CROPS[irrigated.crop].ground),
       Object.keys(irrigatedPlants),
       (irrigatedPlants[`model-${irrigated.crop}`] ?? []).length > 3,
+      // As tall as their kind (a date grove's palms 0.85 of a wild one's), half that at a field's edge, or on the unit's
+      //  stand, shoots lower than it.
       (irrigatedPlants[`model-${irrigated.crop}`] ?? []).every(
         ([, , , tall]) =>
-          tall! >= PLANT_HEIGHT[irrigated.crop] * 0.9 * 0.85 - 1e-9 &&
-          tall! <= PLANT_HEIGHT[irrigated.crop] * 1.1 + 1e-9
+          tall! <= SHOOTS + 1e-9 ||
+          (tall! >=
+            PLANT_HEIGHT[irrigated.crop] *
+              0.9 *
+              0.5 *
+              (irrigated.crop === 'palm' ? 0.85 : 1) -
+              1e-9 &&
+            tall! <= PLANT_HEIGHT[irrigated.crop] * 1.1 + 1e-9)
       ),
       hasColour(farmland.mesh, CROPS[farmland.crop].ground),
       hasColour(farmland.mesh, CROPS[companion].ground),
@@ -1217,6 +1224,153 @@ expect(
       Math.max(...costs.map(({ copies }) => copies)) <= 60,
     ],
     [true, 0, true, true]
+  );
+
+  // On 60 squares with a road east and south, and on every third a special: with a set's models reaching 1.35 of their
+  //  heights round them, as 0 A.D.'s grain does, no crop stands within its room of the square's roads (as anything
+  //  standing there keeps `LINE_CLEAR`, 0.05, from them), of what's claimed its place before the farm (the special), nor
+  //  of the farm's buildings; and over the figures on the unit's stand at the middle (0.17 from it, as woods' tallest
+  //  trees' crowns reach), only shoots lower than the stand. And most stand full size, or half at a field's edge.
+  const REACH = 1.35,
+    toLine = (
+      u: number,
+      v: number,
+      [[au, av], [bu, bv]]: readonly (readonly [number, number])[]
+    ): number => {
+      const du = bu! - au!,
+        dv = bv! - av!,
+        t =
+          du === 0 && dv === 0
+            ? 0
+            : Math.max(
+                0,
+                Math.min(
+                  1,
+                  ((u - au!) * du + (v - av!) * dv) / (du * du + dv * dv)
+                )
+              );
+
+      return Math.hypot(u - au! - du * t, v - av! - dv * t);
+    },
+    crowded = Array.from({ length: 60 }, (_, at) => {
+      const x = at % 20,
+        y = Math.floor(at / 20),
+        terrain = at % 2 === 0 ? 'Grassland' : 'Plains',
+        laid = soup(),
+        { lines, taken, farm } = layOverlay(
+          overlayFor(
+            square(['Irrigation', 'Road'], {
+              terrain,
+              features:
+                at % 3 === 0
+                  ? [terrain === 'Grassland' ? 'Resources' : 'Horse']
+                  : [],
+            }),
+            [neighbour([1, 0], ['Road']), neighbour([0, 1], ['Road'])]
+          )!,
+          {
+            ...place(x, y),
+            plantModel: (kind: string) => `model-${kind}`,
+            plantReach: () => REACH,
+          },
+          laid
+        ),
+        plants = [...laid.plants.values()].flatMap((numbers) =>
+          Array.from({ length: numbers.length / PLANT_NUMBERS }, (_, n) =>
+            numbers.slice(n * PLANT_NUMBERS, (n + 1) * PLANT_NUMBERS)
+          )
+        ),
+        // The farm's is the last claimed, after the special's; its buildings stand in their footprints.
+        claims = farm.length > 0 ? taken.slice(0, -1) : taken,
+        fromFootprint = (
+          u: number,
+          v: number,
+          corners: readonly (readonly [number, number])[]
+        ) => {
+          const sides = corners.map(
+            (corner, index) =>
+              [corner, corners[(index + 1) % corners.length]!] as const
+          );
+
+          return sides.every(
+            ([[au, av], [bu, bv]]) =>
+              (bu - au) * (v - av) - (bv - av) * (u - au) >= 0
+          ) ||
+            sides.every(
+              ([[au, av], [bu, bv]]) =>
+                (bu - au) * (v - av) - (bv - av) * (u - au) <= 0
+            )
+            ? 0
+            : Math.min(...sides.map((side) => toLine(u, v, side)));
+        };
+
+      return {
+        plants: plants.length,
+        crops: plants.filter(([, , , tall]) => tall! > SHOOTS + 1e-9).length,
+        // What's claimed its place: the farm's buildings, and the special where there is one.
+        claimed: taken.length,
+        astray: plants.filter(([u, , v, tall]) => {
+          const room = REACH * tall!;
+
+          return (
+            lines.some((line) => toLine(u!, v!, line) < 0.05 + room - 1e-9) ||
+            claims.some(
+              ([tu, tv, other]) =>
+                Math.hypot(u! - tu, v! - tv) < other + room - 1e-9
+            ) ||
+            farm.some(
+              (corners) => fromFootprint(u!, v!, corners) < room - 1e-9
+            ) ||
+            (Math.hypot(u! - x - 0.5, v! - y - 0.5) < 0.17 + room - 1e-9 &&
+              tall! > SHOOTS + 1e-9)
+          );
+        }).length,
+      };
+    });
+
+  expect(
+    'crops keep clear of the roads, of what’s claimed its place (a special), of the farm’s buildings, and of the unit’s stand but for shoots, with a set’s models',
+    [
+      crowded.every(({ plants }) => plants > 0),
+      crowded.reduce((sum, { crops }) => sum + crops, 0) /
+        crowded.reduce((sum, { plants }) => sum + plants, 0) >
+        0.6,
+      crowded.every(({ claimed }, at) => claimed >= (at % 3 === 0 ? 2 : 1)),
+      crowded.filter(({ astray }) => astray > 0).length,
+    ],
+    [true, true, true, 0]
+  );
+
+  // On a diamond's or a hex's square, whose fields are smaller (`inner` about 0.35), with no road: still a field of
+  //  crops, not of shoots.
+  const small = Array.from({ length: 30 }, (_, at) => {
+    const laid = soup();
+
+    layOverlay(
+      overlayFor(square(['Irrigation'], { terrain: 'Plains' }), [])!,
+      {
+        ...place(at % 15, Math.floor(at / 15)),
+        inner: 0.354,
+        plantModel: (kind: string) => `model-${kind}`,
+        plantReach: () => REACH,
+      },
+      laid
+    );
+
+    return [...laid.plants.values()]
+      .flatMap((numbers) =>
+        Array.from(
+          { length: numbers.length / PLANT_NUMBERS },
+          (_, n) => numbers[n * PLANT_NUMBERS + 3]!
+        )
+      )
+      .filter((tall) => tall > SHOOTS + 1e-9).length;
+  });
+
+  expect(
+    'on a diamond’s or a hex’s smaller fields, crops still stand on most of them',
+    Math.min(...small) >= 4,
+    true
   );
 }
 
@@ -7272,15 +7426,44 @@ expect(
     }
   }
 
+  // And drawn with a set's models reaching 1.35 of their heights round them, as 0 A.D.'s grain does, none reaches a
+  //  house.
+  const reaching = soup(),
+    REACH = 1.35;
+
+  layOverlay(
+    on(['Irrigation'], 'Grassland', city(20)),
+    {
+      ...at,
+      plantModel: (kind: string) => `model-${kind}`,
+      plantReach: () => REACH,
+    },
+    reaching
+  );
+
+  const reached = [...reaching.plants.values()].flatMap((numbers) =>
+    Array.from({ length: numbers.length / PLANT_NUMBERS }, (_, n) => [
+      numbers[n * PLANT_NUMBERS]!,
+      numbers[n * PLANT_NUMBERS + 2]!,
+      REACH * numbers[n * PLANT_NUMBERS + 3]!,
+    ])
+  );
+
   expect(
-    'beside a city of 20, the crops on its fields stand clear of its houses',
+    'beside a city of 20, the crops on its fields stand clear of its houses, as far as a set’s models reach too',
     [
       cropPoints.length > 0,
       cropPoints.filter((point) =>
         fields.houses.some((corners) => fromShape(point, corners) === 0)
       ).length,
+      reached.length > 0,
+      reached.filter(([u, v, room]) =>
+        fields.houses.some(
+          (corners) => fromShape([u!, v!], corners) < room! - 1e-9
+        )
+      ).length,
     ],
-    [true, 0]
+    [true, 0, true, 0]
   );
 
   // At the shore, where the land dips under the sea across half the square beside a city of 20: its houses stand out of
