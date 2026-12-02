@@ -27,7 +27,11 @@ import surfaceTextures, {
   SURFACE_SIZE,
   SURFACE_TILE,
 } from './terrain/surfaces';
-import { coverGlsl } from './terrain/cover';
+import { COVER, coverGlsl } from './terrain/cover';
+
+// A number as GLSL has it: a float, with its point.
+const glslNumber = (value: number): string =>
+  Number.isInteger(value) ? `${value}.0` : `${value}`;
 
 /**
  * How far across and down the ground each surface's texture reaches before it repeats: about `SURFACE_TILE`, as many
@@ -189,7 +193,7 @@ ${shader.fragmentShader
   float rockShare = coverRock(groundNormal.y) * seen;
   // How far from the equator, the same at every copy of the world above or below.
   float snowShare = coverSnow(vHeight, groundNormal.y, coverLatitude(vGround.y, groundExtent)) * seen;
-  float wetShare = coverWet(vHeight, vShore) * seen;
+  float wetShare = coverWet(vHeight, vShore, groundNormal.y) * seen;
   diffuseColor.rgb = mix(diffuseColor.rgb, rockColour, rockShare);
   surface = mix(surface, rockDetail, rockShare);
   groundTilt = mix(groundTilt, rockTilt, rockShare);
@@ -197,13 +201,16 @@ ${shader.fragmentShader
   surface = mix(surface, surface${SNOW}, snowShare);
   groundTilt = mix(groundTilt, laidFlat(surface${SNOW}), snowShare);
   diffuseColor.rgb *= 0.5 + surface.r;
-  // Wet: darker, and shinier.
-  diffuseColor.rgb *= 1.0 - 0.3 * wetShare;`
+  // Wet: darker, smoother and shinier (\`COVER.wetRoughness\`, \`wetSmooths\`).
+  diffuseColor.rgb *= 1.0 - 0.3 * wetShare;
+  groundTilt *= 1.0 - ${glslNumber(COVER.wetSmooths)} * wetShare;`
   )
   .replace(
     '#include <roughnessmap_fragment>',
     `#include <roughnessmap_fragment>
-  roughnessFactor = mix(surface.a, 0.3, wetShare);`
+  roughnessFactor = mix(surface.a, ${glslNumber(
+    COVER.wetRoughness
+  )}, wetShare);`
   )
   .replace(
     '#include <normal_fragment_maps>',

@@ -602,7 +602,12 @@ blended across squares.
       above or below;
     - **wet**, darker and shinier, at the waterline, where water squares are part of what the ground's blended from
       (`GroundSample#shore`, carried by the mesh). Not by height alone: a swamp or a river inland, however low, stays
-      dry.
+      dry. A band along the water's edge (#1508): wholly within about 0.02 of the waterline and none past 0.06, by
+      about how far it is from it, its height over how steeply it rises there (`fromWater`, taking level ground as
+      rising at least 0.02 a unit). So a low, gentle shore is wet along the water, not all over, as it was by height
+      alone (under 0.03). It shines as a sheen (roughness 0.5, its surface's bumps halved) rather than glinting off
+      every bump, as wet grass sparkled at roughness 0.3. About 2 to 3 in a hundred of the points of land beside water
+      are wet, against 4 to 6 before.
     - None on a square never seen.
   - **Surfaces:** each terrain in the table has a surface (`SURFACES` in `packages/models-builtin/terrain.ts`):
     grass, plains, sand, rock, snow, forest floor, mud and tundra. The sea's floor is sand.
@@ -660,7 +665,12 @@ blended across squares.
 
 - **One sea surface** at height 0, coloured by the depth below it: clear at the shore, deep blue in the ocean.
 - **Effects:**
-  - foam where the water meets the land;
+  - foam where the water meets the land: a band along the shore, wholly within about 0.02 of it and none past 0.06,
+    and the water clear over the land under it to 0.03 (`SHORE` in `water.ts`, #1508). How far from the shore is about
+    how deep the water is over how steeply the land falls away under it, read from the land's heights a point either
+    side, taking level land as falling at least 0.02 a unit, so a shelf isn't foamy. By depth alone (foam under 0.01
+    deep, clear under 0.004), both spread over a gently shelving shore: 0.16 to 0.2 of foam off a swamp, against 0.04
+    off a hill. Now 0.035 to 0.045 off either;
   - waves, from moving normal maps;
   - sky reflections that grow stronger at a low angle (Fresnel).
 - **Lakes and swamp pools** use the same surface, at the height of their own dip.

@@ -10,6 +10,10 @@
 //  a soft layer just over the low land round them (a hill or mountain beside them may stand through it), thinning over
 //  a short edge, broken up by noise that repeats as the world does. A square seen once its chunk's been laid clears its
 //  cloud over half a second (`Water#clear`), as the cloud has a channel of its own; the water's there at once.
+//
+// At the sea's edge, its foam and the water clear over the land just under it are each a band about as wide however
+//  gently the land falls away under the water (`SHORE`, #1508): by about how far from the shore each point is, its
+//  depth over how steeply the land falls there, read from the same texture a point either side.
 
 import {
   ClampToEdgeWrapping,
@@ -29,6 +33,7 @@ import {
   Vector3,
 } from 'three';
 import { ChunkMesh } from './terrain/chunks';
+import { smooth } from './terrain/cover';
 
 /** How the land's points lie on the ground: how many across and down, how far apart, and whether it wraps down. */
 export type Ground = {
@@ -60,6 +65,42 @@ export const SEA_ORDER = 1,
   CLOUD_ORDER = 2,
   SMOKE_DEPTH_ORDER = 2.5,
   SMOKE_ORDER = 2.6;
+
+/**
+ * The sea's edge (#1508), in world units, by about how far a point is from the shore (`fromShore`), not by how deep it
+ *  is alone, which on a gently shelving shore (a swamp's, say) spread both far out: foam, wholly to `foamNear` from
+ *  the shore and none by `foamFar`, as much as `foamShare` of the water's colour; and the water clear over the land to
+ *  `clearTo`, and always over land within `clearUnder` of the surface, so it never has to be drawn over land as near
+ *  as that. The land's taken to fall away under the water no more gently than `level` (a tangent), so where it's
+ *  level, a shelf, it's far from the shore, however shallow.
+ */
+export const SHORE = {
+  foamNear: 0.02,
+  foamFar: 0.06,
+  foamShare: 0.6,
+  clearTo: 0.03,
+  clearUnder: 0.001,
+  level: 0.02,
+} as const;
+
+/** About how far from the shore water `depth` deep is, where the land under it falls away `falls` a unit. */
+export const fromShore = (depth: number, falls: number): number =>
+  Math.max(0, depth) / Math.max(SHORE.level, falls);
+
+/** How much foam there is in the water `depth` deep, where the land under it falls away `falls` a unit. */
+export const foamAt = (depth: number, falls: number): number =>
+  (1 - smooth(SHORE.foamNear, SHORE.foamFar, fromShore(depth, falls))) *
+  SHORE.foamShare;
+
+/** How much of the land under the water shows through it there, from 0 (none) to 1 (all of it). */
+export const clearAt = (depth: number, falls: number): number =>
+  1 -
+  smooth(0, SHORE.clearTo, fromShore(depth, falls)) *
+    smooth(0, SHORE.clearUnder, depth) *
+    0.94;
+
+const glslNumber = (value: number): string =>
+  Number.isInteger(value) ? `${value}.0` : `${value}`;
 
 // Clear and green-blue at the shore, deep blue out at sea, as linear colours.
 const SHALLOW = new Color('#3f8a8c'),
@@ -118,6 +159,15 @@ void main() {
     discard;
   }
 
+  // How steeply the land under the water falls away here, from its heights a point either side (\`SHORE\`), and so
+  //  about how far from the shore this is.
+  vec2 texel = 1.0 / size;
+  float falls = length(vec2(
+    texture2D(ground, uv - vec2(texel.x, 0.0)).r - texture2D(ground, uv + vec2(texel.x, 0.0)).r,
+    texture2D(ground, uv - vec2(0.0, texel.y)).r - texture2D(ground, uv + vec2(0.0, texel.y)).r
+  ) / (2.0 * cell));
+  float fromShore = depth / max(${glslNumber(SHORE.level)}, falls);
+
   vec3 toEye = normalize(cameraPosition - vWorld);
   vec3 colour = mix(shallow, deep, smoothstep(0.0, 0.12, depth));
 
@@ -128,10 +178,18 @@ void main() {
   vec3 halfway = normalize(sunDirection + toEye);
   colour += sunColour * pow(max(halfway.y, 0.0), 300.0) * 0.5;
 
-  // Foam where it meets the land, and clear water over the shallows.
-  colour = mix(colour, foam, (1.0 - smoothstep(0.0, 0.01, depth)) * 0.6);
+  // Foam along the shore, and the water clear over the land just under it (\`foamAt\`, \`clearAt\`).
+  colour = mix(colour, foam, (1.0 - smoothstep(${glslNumber(
+    SHORE.foamNear
+  )}, ${glslNumber(SHORE.foamFar)}, fromShore)) * ${glslNumber(
+  SHORE.foamShare
+)});
 
-  gl_FragColor = vec4(colour, smoothstep(0.0, 0.004, depth) * 0.94);
+  gl_FragColor = vec4(colour, smoothstep(0.0, ${glslNumber(
+    SHORE.clearTo
+  )}, fromShore) * smoothstep(0.0, ${glslNumber(
+  SHORE.clearUnder
+)}, depth) * 0.94);
 
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

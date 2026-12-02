@@ -18,10 +18,12 @@ import createRelief, {
   SEA_FLOOR_FADE,
 } from '@civ-clone/ui-map-3d/terrain/relief';
 import { buildChunk, chunkGrid } from '@civ-clone/ui-map-3d/terrain/chunks';
+import { SHORE, clearAt, foamAt } from '@civ-clone/ui-map-3d/water';
 import {
   COVER,
   latitudeOf,
   rockFacing,
+  fromWater,
   rockness,
   smooth,
   snowiness,
@@ -152,16 +154,24 @@ expect(
   [0, 1, 0, 1, true, 0]
 );
 
+// Wet by how far from the waterline: level ground a little over the water is as far from it as its height over
+//  `wetLevel`, and a slope of 30° as its height over tan 30°.
 expect(
-  'wet: none inland, whole at the water’s edge, none above the waterline',
+  'wet: none inland, whole at the water’s edge, none above the waterline; on level ground just over the water, none, and on a slope at the same height, nearly whole',
   [
-    wetness(0, 0),
-    wetness(0, COVER.wetFrom),
-    wetness(0, COVER.wetTo),
-    wetness(-0.01, 1),
-    wetness(COVER.wetUpTo, 1),
+    wetness(0, 0, 1),
+    wetness(0, COVER.wetFrom, 1),
+    wetness(0, COVER.wetTo, 1),
+    wetness(-0.01, 1, 1),
+    wetness(COVER.wetUpTo, 1, 0.5),
+    wetness(0.002, 1, 1),
+    wetness(0.002, 1, Math.cos(Math.PI / 6)) > 0.9,
+    round(fromWater(0.002, 1)),
+    Math.abs(
+      fromWater(0.002, Math.cos(Math.PI / 6)) - 0.002 / Math.tan(Math.PI / 6)
+    ) < 1e-9,
   ],
-  [0, 0, 1, 1, 0]
+  [0, 0, 1, 1, 0, 0, true, 0.1, true]
 );
 
 expect(
@@ -241,7 +251,8 @@ expect(
         const swamp = swampy.sample(u, v),
           shore = coast.sample(u, v);
 
-        if (wetness(swamp.height, swamp.shore) > 0) {
+        // However level: no water to be wet by.
+        if (wetness(swamp.height, swamp.shore, 1) > 0) {
           wetInland.push(u, v);
         }
 
@@ -308,6 +319,59 @@ expect(
         }
       });
     }
+
+    // The sea's edge (`SHORE`, #1508): along a row across a coast of each land, how wide the foam is, and the water
+    //  clear over the land, by how steeply the land under it falls away, from its heights a mesh point (an eighth)
+    //  either side, as the sea reads them; and how wide the foam was by depth alone (under 0.01 deep).
+    const span = 1 / 8,
+      step = 0.002,
+      [rowFrom, row] = layout.centre(2, 5),
+      [rowTo] = layout.centre(9, 5),
+      edges = (['Swamp', 'Grassland', 'Hills'] as const).map((kind) => {
+        const relief = reliefOf((x) => (x >= 6 ? 'Ocean' : kind)),
+          at = (u: number, v: number) => relief.sample(u, v).height;
+        let foam = 0,
+          clear = 0,
+          byDepth = 0;
+
+        for (let u = rowFrom; u <= rowTo; u += step) {
+          const depth = -at(u, row);
+
+          if (depth > 0) {
+            const falls =
+              Math.hypot(
+                at(u + span, row) - at(u - span, row),
+                at(u, row + span) - at(u, row - span)
+              ) /
+              (2 * span);
+
+            foam += foamAt(depth, falls) > SHORE.foamShare / 2 ? step : 0;
+            clear += clearAt(depth, falls) > 0.5 ? step : 0;
+            byDepth += depth < 0.01 ? step : 0;
+          }
+        }
+
+        return { kind, foam, clear, byDepth };
+      });
+
+    // About 0.035 to 0.045 of foam, and 0.015 to 0.02 clear, on every grid; by depth alone, the foam was about 0.04 on a
+    //  hill's shore, 0.08 on grassland's and 0.16 to 0.2 on a swamp's.
+    expect(
+      `${topologyId}: the sea's foam, and the water clear over the land under it, each about as wide along a swamp's gently shelving shore as along grassland's or a hill's`,
+      edges.map(
+        ({ foam, clear }) =>
+          foam > 0.025 && foam < 0.06 && clear > 0.008 && clear < 0.03
+      ),
+      [true, true, true]
+    );
+    expect(
+      `${topologyId}: a swamp's shore's foam no wider than a hill's by a third, where by depth alone it was over three times as wide`,
+      [
+        edges[0]!.foam < edges[2]!.foam * 1.33,
+        edges[0]!.byDepth > edges[2]!.byDepth * 3,
+      ],
+      [true, true]
+    );
 
     expect(
       `${topologyId}: a swamp inland, as low as land goes, is never wet; a sea beside a square never seen is all water to its edge; on a coast under the sea, how much of the ground's blended from water is how much is the sea floor's sand, above it none of the sea floor's sand or colour, and evenly between`,
@@ -394,7 +458,7 @@ expect(
             name = terrainAt(x, y),
             snow = snowiness(up, upright, latitude),
             rock = rockness(upright),
-            wet = wetness(up, (chunk.shore[point] ?? 0) / 255),
+            wet = wetness(up, (chunk.shore[point] ?? 0) / 255, upright),
             count = counts.get(name) ?? { points: 0, snow: 0, rock: 0, wet: 0 };
 
           if (rock > 0.5) {
@@ -498,8 +562,8 @@ expect(
         share('Mountains', 'rock') > 0.05,
         share('Hills', 'rock') < share('Mountains', 'rock'),
         rockFar.slice(0, 3),
-        // About 4 to 6 in a hundred, on worlds of every seed tried.
-        coastWet / coastPoints > 0.02,
+        // About 2 to 3 in a hundred, on worlds of every seed tried: 4 to 6 before it was a band along the water (#1508).
+        coastWet / coastPoints > 0.01,
         wetFar.slice(0, 3),
       ],
       [[], true, true, true, true, [], true, []]
