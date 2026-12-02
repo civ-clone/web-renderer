@@ -598,7 +598,8 @@ expect(
   );
 }
 
-// A world of roads 7 by 7 for the links Land draws: a road on every square, and a city where `cityAt` says.
+// A world of roads 7 by 7 for the links Land draws: a road on every square, and a city where `cityAt` says, with the
+//  Pyramids.
 const roadWorld = (cityAt: (x: number, y: number) => boolean) => {
   const size = 7;
 
@@ -619,8 +620,20 @@ const roadWorld = (cityAt: (x: number, y: number) => boolean) => {
         terrain: { _: 'Grassland', __: ['Grassland'], features: [] },
         improvements: [{ _: 'Road' }],
         units: [],
+        goodyHut: null,
+        isWater: false,
         city: cityAt(x, y)
-          ? { id: `City-${x}-${y}`, name: 'Kept', growth: { size: 3 } }
+          ? {
+              id: `City-${x}-${y}`,
+              name: 'Kept',
+              growth: { size: 3 },
+              improvements: [
+                {
+                  _: 'Pyramids',
+                  __: ['Pyramids', 'Wonder', 'CityImprovement'],
+                },
+              ],
+            }
           : null,
       };
     }) as never,
@@ -651,31 +664,42 @@ const drawnBy = (land: Land, world: World): string[] => {
   return found.sort();
 };
 
-// A city kept through a battle (#1498) after the world's dropped it: laid without it, its links aren't a hub's; kept,
-//  and its square told `changed`, as the view tells it, they're worked out again with it, as on a world with it still
-//  there.
+// A city kept through a battle (#1498) after the world's dropped it: laid without it, its links aren't a hub's, and
+//  its Wonder isn't there; kept, and its square told `changed`, as the view tells it, its links are worked out again
+//  with it, and its Wonder's back where it was, as on a world with it still there. Kept alone, not yet told, as it
+//  was.
 {
   const world = roadWorld((x, y) => x === 3 && y === 3),
     land = new Land(world),
+    sites = () => [...land.wonderSites().keys()].sort().join(' '),
     withCity = drawnBy(land, world),
+    wonderWith = sites(),
     city = world.get(3, 3).city;
 
   world.get(3, 3).city = null;
   land.changed([[3, 3]], 0, 0);
 
-  const dropped = drawnBy(land, world);
+  const dropped = drawnBy(land, world),
+    wonderDropped = sites();
 
   land.keepCities((x, y) => (x === 3 && y === 3 ? city : undefined));
+
+  const wonderKeptAlone = sites();
+
   land.changed([[3, 3]], 0, 0);
 
   expect(
-    'a city kept after the world’s dropped it is a hub of the links drawn again, as it was',
+    'a city kept after the world’s dropped it, and told, is a hub of the links drawn again, its Wonder back where it was',
     [
       withCity.filter((link) => link.includes('3,3')).length,
       dropped.join() === withCity.join(),
       drawnBy(land, world).join() === withCity.join(),
+      wonderWith !== '',
+      wonderDropped,
+      wonderKeptAlone,
+      sites() === wonderWith,
     ],
-    [8, false, true]
+    [8, false, true, true, '', '', true]
   );
 }
 

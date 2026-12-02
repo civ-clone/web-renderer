@@ -103,7 +103,8 @@ export const TRUNK_EVERY = 3;
 /**
  * Whether the row or column numbered `index`, of `span`, is a trunk's: every `TRUNK_EVERY`th where that divides
  *  `span`, and otherwise as many as fit `TRUNK_EVERY` or more apart, as evenly as they go round, so no two meet at the
- *  world's seam two apart (on Civ1's world 80 wide, 78 and 0 would be, by every third alone).
+ *  world's seam two apart or less (on Civ1's world 80 wide, 78 and 0 would be, by every third alone; on one 52 wide,
+ *  51 and 0).
  */
 export const trunkLine = (index: number, span: number): boolean => {
   const lines = Math.max(1, Math.floor(span / TRUNK_EVERY));
