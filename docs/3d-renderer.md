@@ -816,9 +816,9 @@ How plants are placed:
     the room it would where the woods are whole. So a neighbour turning to woods only ever adds trees, roads or not,
     away from the shore: there, the land under a tree can fall below the sea with the change.
   - **Spacing:** trees keep clear of a unit's stand, what stands on their own square, its roads, and its neighbours'
-    roads that cross its corners (a diagonal road beside it), but not of each other: the lattice keeps them apart. A
-    crown at a square's edge can reach over a neighbour's hut or mine by a few hundredths, as a tree can't see what
-    stands on its neighbour's square.
+    roads that cross its corners (a diagonal road beside it, where it's drawn, §5.4), but not of each other: the lattice
+    keeps them apart. A crown at a square's edge can reach over a neighbour's hut or mine by a few hundredths, as a tree
+    can't see what stands on its neighbour's square.
   - **The clearing** (#1363): a unit stands in a clearing in the middle of its square, as everywhere. A tree's crown
     may reach a third of its room over the clearing's edge (`CROWN_OVER`), over the stand's rim (0.2 from the middle)
     but no further in than 0.17, short of its figures. Trees within 0.12 of the clearing's edge grow smaller, down to
@@ -1077,14 +1077,38 @@ Each is looked up by its type name in the model set.
   with roads everywhere, railroads on every other row and irrigation, that's 4% more triangles than laid at its own
   points every 0.06 and 22% more time; on a late Civ1 save, 2% more triangles and 22% more time.
 
-- **Road:** a strip laid on the land, from the square's middle toward each neighbour that has a road. Only the
-  connected directions are drawn, as the 2D map does. As built (`roadHalf` in `overlayMesh.ts`), each half, from the
-  middle to the edge it shares with the neighbour, is a lane, not a ruler's line: it bows a seeded way, each way out of
-  each square its own, as far as 9% of its length from the straight line, and comes to the edge along that line, so it
-  meets the neighbour's half, which does the same, at the same point going the same way. It stays on its own square,
-  and what stands there keeps clear of it along its bend.
-- **Railroad:** the same, with sleepers and rails, but straight, as railways are laid. Where a square has both, the
-  railroad replaces the road.
+- **Road:** a strip laid on the land, from the square's middle toward neighbours that have a road.
+  - **Which links (`overlay/routeLinks.ts`):** a square with a road joins every neighbour with one in the rules, so
+    countryside built up with roads, as the AI's is, would be a lattice of links criss-crossing every square. Unlike the
+    2D map, the 3D map draws only enough of them that every square with one is reached (`drawnLinks`, the cheapest
+    first, a spanning forest), as a road network grows: a few long roads with branches, and the fields and woods between
+    them whole. Each costs how far apart its squares' middles are, as a share of the nearest neighbour's (so on any grid
+    a link across a corner costs more than one across an edge), a little more a seeded way. Between two squares with
+    railroads, a tenth of that (`RAIL`), less than any road's, so a railroad's joined along its own links before any
+    road's, and none of its squares is left with no link of its railroad's, to a railroad or a city, drawn: a railroad's
+    drawn only along its links. (Links into a city come first of all, so a railroad round a city may be drawn as spurs
+    into it.) On a square grid, links along a trunk (a row every third row, a column every third column) cost 0.4 of the
+    rest (`TRUNK`), so long straight roads are drawn first and the rest branch from them; on other grids, whose rows
+    don't run straight, there are none. Every link into a city's drawn: it's where roads go. `Land` works them out for
+    the whole world (`#drawnLinks`), again once a square's road, railroad or city changes, and lays again the squares at
+    the ends of any link drawn now and not before, or before and not now: a road built or taken up may change which are
+    drawn some way off. With the towns hidden, as though no city stood there. Units still move as the rules have it;
+    between squares whose link isn't drawn, they walk straight. A road past a square's corner, between two of its
+    neighbours, is kept clear of by what grows or stands on it only where that link's drawn (`SquareOverlay#pathLinks`).
+  - **As built (`roadHalf` and `routeLeaving` in `overlayMesh.ts`):** each half, from the middle to the edge it shares
+    with the neighbour, comes to the edge along the line between the squares' middles, so it meets the neighbour's
+    half, which does the same, at the same point going the same way, whatever ways the neighbour has. How it leaves the
+    middle hangs on all the ways the square's roads and railroads leave it: they're paired, the most nearly opposite
+    first, where they turn no more than a right angle, and each pair's halves leave the middle back to back, along the
+    line from one way to the other, swayed a seeded way by as much as 0.2 radians (`ROUTE_SWAY`), so a way through the
+    square is one curve, sweeping round a corner, and a long straight road meanders. A way left over leaves halfway
+    between its own way and the nearer way through, merging into it as a fork does; with no way through it could merge
+    into, it bows a seeded way, as far as 9% of its length from the straight line (`ROAD_BOW`). Two ways sharper than a
+    right angle aren't paired, so there's no hairpin. It stays on its own square, and what stands there keeps clear of
+    it along its bend.
+- **Railroad:** the same, with ballast, sleepers and rails following its bends: the ballast and each rail ribbons along
+  its half, five sleepers evenly along it, square to it. Where a square has both, the railroad takes the ways it joins
+  from the road; the two bend as one, as the pairing takes both's ways.
 - **Irrigation and Farmland:** fields laid over the square, with ditches running from water. Farmland is denser.
   - **As built, its farm** (#1335): where no city's houses have spread onto the square, a farm's buildings stand among
     its fields, square with their rows: a farmhouse (its walls and roof their own colours, so a city's houses are told
@@ -1367,8 +1391,8 @@ All of these are driven by map events (§8):
     it), and what was on the square first (its specials and hut) stays where it was.
   - Each house's footprint, out to its eaves, is on its own square, with room to its edge, so no two squares' houses
     meet; outside the city's walls; clear of the unit in front of each city's buildings and of one standing on the
-    square, at its middle; clear of the square's roads and railroads, the roads past its corners, what's claimed its
-    place there first, and every house before it.
+    square, at its middle; clear of the square's roads and railroads, the roads past its corners that are drawn (§5.4),
+    what's claimed its place there first, and every house before it.
   - The ways in are kept clear: from the square's middle to where units stand in front of each city beside it, as a unit
     walks it, where no road or railroad takes it (`Land#roadPath`); where one does, it's kept clear. A way in with
     neither is kept clear a unit's width either side, as far as its figures reach across its way (0.13), so a unit's
@@ -1838,8 +1862,8 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
       moving the unit's stand in front of it would touch every walk, fortified bank and battle on the square.)
     - It keeps the room a city's buildings do round a unit there (`UNIT_ROOM`), for its ring and a fortified unit's
       bank.
-    - It's clear of the square's roads, the roads past its corners, its rivers, its specials and the water, and of the
-      ways units walk from its middle into the cities beside it, and where they stand there.
+    - It's clear of the square's roads, the roads past its corners that are drawn (§5.4), its rivers, its specials and
+      the water, and of the ways units walk from its middle into the cities beside it, and where they stand there.
   - **Not yet:**
     - models of the rest of the Wonders, as the sets add them (5.2: free CC0 and CC BY models first, then Meshy's for
       those whose look made by code isn't realistic enough, Dom's choice on 2026-11-30);
@@ -1912,7 +1936,7 @@ mapEvent:
 - **Along roads:** between two squares with a road drawn between them, a step follows it as it bends (§5.4,
   `Land#roadPath`): along the half the square it leaves draws, from its middle to the edge they share, and on along the
   half the square it comes to draws, to its middle. Where a railroad takes the way instead of the road, it follows the
-  railroad's half, straight to the edge. Where only one draws a half (the other a city, say), it goes straight to or
+  railroad's half as it bends. Where only one draws a half (the other a city, say), it goes straight to or
   from the edge on the other's side; with neither, straight, as before. Aircraft fly straight over roads.
   - The points it passes are kept from the middle of the square it's going to (`via`), so they go a copy of the world
     round with it, and a step joined mid-bend keeps them.

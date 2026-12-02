@@ -1871,14 +1871,8 @@ expect(
       (['road', 'railroad'] as const).map((kind) =>
         squares.slice(0, 10).reduce((sum, x) => {
           const at = place(x, 3, { height: slope }),
-            [cu, cv] = at.centre,
-            middle: (readonly [number, number])[] =
-              kind === 'road'
-                ? roadHalf(at, offset).points
-                : [
-                    [cu, cv],
-                    [cu + offset[0] / 2, cv + offset[1] / 2],
-                  ],
+            // Its one way, as it bends, a railroad's as a road's.
+            middle: (readonly [number, number])[] = roadHalf(at, offset).points,
             half = kind === 'road' ? 0.035 : 0.05,
             improvements =
               kind === 'road'
@@ -1975,15 +1969,11 @@ expect(
           ways(y).flatMap((offset) =>
             (['road', 'railroad'] as const).map((kind) => {
               const at = hexAt(5, y),
-                [cu, cv] = at.centre,
-                [nu, nv] = at.toward(offset),
-                middle: (readonly [number, number])[] =
-                  kind === 'road'
-                    ? roadHalf(at, offset).points
-                    : [
-                        [cu, cv],
-                        [(cu + nu) / 2, (cv + nv) / 2],
-                      ],
+                // Its one way, as it bends, a railroad's as a road's.
+                middle: (readonly [number, number])[] = roadHalf(
+                  at,
+                  offset
+                ).points,
                 half = kind === 'road' ? 0.035 : 0.05,
                 improvements =
                   kind === 'road'
@@ -5606,8 +5596,8 @@ const stallsStand = (
 
 // The way a unit walks along a road between two squares (`Land#roadPath`), relative to the middle of the one it's
 //  going to: from the other's middle along the half it draws to the edge they share, and on along this one's half to
-//  its middle; along a railroad's half, straight, where it takes the way; on a city's side, straight to or from the
-//  edge; nothing with no road between them, nor between squares that aren't neighbours; over the world's seam, from the
+//  its middle, each as it bends with its square's other ways; along a railroad's half, where it takes the way, as it
+//  bends; on a city's side, straight to or from the edge; nothing with no road between them, nor between squares that aren't neighbours; over the world's seam, from the
 //  copy beside it.
 {
   const width = 16,
@@ -5638,20 +5628,40 @@ const stallsStand = (
     }),
     land = new Land(world),
     { layout } = land,
-    halfOf = (x: number, y: number, offset: readonly [number, number]) =>
+    // Each square's half, as it bends with all the ways its roads and railroads leave it (`ways`).
+    halfOf = (
+      x: number,
+      y: number,
+      offset: readonly [number, number],
+      ways: readonly (readonly [number, number])[]
+    ) =>
       roadHalf(
         {
           centre: layout.centre(x, y),
           toward: ([dx, dy]) => layout.centre(x + dx, y + dy),
           seed: Math.imul(x, 73856093) ^ Math.imul(y, 19349663),
         },
-        offset
+        offset,
+        ways
       ).points,
     near = (a: readonly number[], b: readonly number[]) =>
       Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!) < 1e-9,
     both = land.roadPath(4, 5, 5, 5)!,
-    leaving = halfOf(4, 5, [1, 0]),
-    coming = halfOf(5, 5, [-1, 0]),
+    leaving = halfOf(4, 5, [1, 0], [[1, 0]]),
+    // Through: on to the city, the way it pairs with, so it bends as one with that half.
+    coming = halfOf(
+      5,
+      5,
+      [-1, 0],
+      [
+        [-1, 0],
+        [1, 0],
+      ]
+    ),
+    [ru, rv] = layout.centre(7, 5),
+    [cu, cv] = layout.centre(6, 5),
+    // The railroad's half from the square beside the city, its only way.
+    railing = halfOf(7, 5, [-1, 0], [[-1, 0]]),
     [tu, tv] = layout.centre(5, 5),
     // Into the city: its square draws no half.
     intoCity = land.roadPath(5, 5, 6, 5)!,
@@ -5660,7 +5670,7 @@ const stallsStand = (
     overSeam = land.roadPath(15, 5, 0, 5)!;
 
   expect(
-    'a walk along a road: from one middle along its half to the edge, and on along the other’s to its middle; along a railroad’s, straight; to a city, straight from the edge; none with no road, nor between squares not beside each other; over the seam, from the copy beside it',
+    'a walk along a road: from one middle along its half to the edge, and on along the other’s to its middle, each bending with its square’s ways; along a railroad’s, as it bends; to a city, straight from the edge; none with no road, nor between squares not beside each other; over the seam, from the copy beside it',
     [
       near(both[0]!, [-1, 0]),
       near(both.at(-1)!, [0, 0]),
@@ -5676,12 +5686,25 @@ const stallsStand = (
             point[1] - tv,
           ])
         ),
-      intoCity.length === halfOf(5, 5, [1, 0]).length + 1,
+      intoCity.length ===
+        halfOf(
+          5,
+          5,
+          [1, 0],
+          [
+            [-1, 0],
+            [1, 0],
+          ]
+        ).length +
+          1,
       near(intoCity.at(-2)!, [-0.5, 0]),
-      byRail?.length === 3 &&
-        near(byRail[0]!, [1, 0]) &&
-        near(byRail[1]!, [0.5, 0]) &&
-        near(byRail[2]!, [0, 0]),
+      byRail?.length === railing.length + 1 &&
+        railing.every((point, index) =>
+          near(byRail[index]!, [point[0] - cu, point[1] - cv])
+        ) &&
+        near(byRail[0]!, [ru - cu, rv - cv]) &&
+        near(byRail.at(-2)!, [0.5, 0]) &&
+        near(byRail.at(-1)!, [0, 0]),
       land.roadPath(4, 5, 4, 6),
       land.roadPath(4, 5, 4, 7),
       near(overSeam[0]!, [-1, 0]) && near(overSeam.at(-1)!, [0, 0]),
@@ -5691,8 +5714,9 @@ const stallsStand = (
 }
 
 // On every grid, with roads on every square of a world 8 by 8 that wraps over its poles: the way along the road from
-//  every square to every neighbour, over the world's seam and its poles too, starts at the middle it leaves, as the
-//  arriving square sees it, ends at the middle it comes to, and runs on with no gap.
+//  every square to every neighbour it's drawn to (as many links as join them all, `drawnLinks`, each walked both
+//  ways), over the world's seam and its poles too, starts at the middle it leaves, as the arriving square sees it, ends
+//  at the middle it comes to, and runs on with no gap.
 (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
   (topologyId) => {
     const size = 8,
@@ -5716,6 +5740,7 @@ const stallsStand = (
       { layout } = land,
       topology = world.topology(),
       wrong: string[] = [];
+    let walked = 0;
 
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
@@ -5751,7 +5776,14 @@ const stallsStand = (
                 ? null
                 : layout.centre(nx + back[0], ny + back[1]);
 
-          if (path === null || leaves === null) {
+          // Not a link drawn.
+          if (path === null) {
+            return;
+          }
+
+          walked++;
+
+          if (leaves === null) {
             wrong.push(`${x},${y} → ${nx},${ny}: none`);
 
             return;
@@ -5780,9 +5812,9 @@ const stallsStand = (
     }
 
     expect(
-      `${topologyId}: the way along a road from every square to every neighbour, over the seam and poles, starts at the middle it leaves, ends at the one it comes to, with no gap`,
-      wrong.slice(0, 5),
-      []
+      `${topologyId}: the way along a road from every square to every neighbour it’s drawn to, over the seam and poles, starts at the middle it leaves, ends at the one it comes to, with no gap`,
+      [walked, wrong.slice(0, 5)],
+      [2 * (size * size - 1), []]
     );
   }
 );
@@ -6042,6 +6074,60 @@ const stallsStand = (
   );
 }
 
+// Which links between roads are drawn reaches past the square that changed (`Land#drawnLinks`): with a ring of road,
+//  the drawn links leave out one, so it's no loop, the dearest: a diagonal, where its west side steps across a column,
+//  the only one but those cutting its corners, which close loops of their own. Taking up a road on its east side opens
+//  it, and the step's drawn, its squares laid again where they are, in another chunk. Every chunk then as in the same
+//  world laid afresh.
+{
+  const ring = (x: number, y: number): boolean =>
+      (x === 4 && y >= 2 && y <= 7) ||
+      (x === 5 && y >= 8 && y <= 13) ||
+      (x === 27 && y >= 2 && y <= 13) ||
+      (y === 2 && x >= 4 && x <= 27) ||
+      (y === 13 && x >= 5 && x <= 27),
+    roadOf = (without: string | null) => (x: number, y: number) => ({
+      terrain: 'Plains',
+      improvements: ring(x, y) && `${x},${y}` !== without ? ['Road'] : [],
+    }),
+    { tiles, land, laid, stage } = landOf('square', 32, 16, roadOf(null)),
+    fresh = landOf('square', 32, 16, roadOf('27,8'));
+
+  land.queueAll(0, 0);
+  land.build(stage, null);
+
+  const before = new Map(laid);
+
+  tiles[8 * 32 + 27]!.improvements = [];
+  land.changed([[27, 8]], 0, 0);
+  land.build(stage, null);
+  fresh.land.queueAll(0, 0);
+  fresh.land.build(fresh.stage, null);
+
+  const differ = (a?: OverlayMesh | null, b?: OverlayMesh | null) =>
+      Array.from(a?.positions ?? []).join() !==
+      Array.from(b?.positions ?? []).join(),
+    // The chunks laid again that hold no square beside the one that changed.
+    afar = [...laid.keys()].filter(
+      (key) =>
+        differ(laid.get(key), before.get(key)) &&
+        ![26, 27, 28].some((x) =>
+          [7, 8, 9].some((y) => land.overlayKeyOf(x, y) === key)
+        )
+    );
+
+  expect(
+    'a road taken up on a ring of road: a link drawn now that wasn’t, far off, its chunk laid again; every chunk as laid afresh',
+    [
+      afar.length > 0,
+      [...fresh.laid.keys()].filter((key) =>
+        differ(laid.get(key), fresh.laid.get(key))
+      ),
+    ],
+    [true, []]
+  );
+}
+
 // A busy chunk's overlay is made a few squares at a time within the frame's budget, and comes out as it would in one go.
 {
   const { tiles, land, laid, stage } = landOf('square', 32, 16, () => ({
@@ -6053,7 +6139,8 @@ const stallsStand = (
   land.build(stage, null);
   laid.clear();
 
-  // A road taken up: its chunk made again, with no time to spare, a square each call.
+  // A road taken up: its chunk made again, with no time to spare, a square each call. (And any other whose links drawn
+  //  it changes, as the roads round it are joined some other way.)
   tiles[3 * 32 + 3]!.improvements = [];
   land.changed([[3, 3]], 0, 0);
 
@@ -6071,11 +6158,11 @@ const stallsStand = (
     'a busy chunk’s overlay is made over many small steps, and comes out as in one go',
     [
       calls > 10,
-      [...laid.keys()],
+      laid.has(key),
       Array.from(laid.get(key)?.positions ?? []).join() ===
         Array.from(whole?.positions ?? []).join(),
     ],
-    [true, [key], true]
+    [true, true, true]
   );
 }
 
@@ -6345,15 +6432,16 @@ expect(
 );
 
 // On 60 squares, as where trees stand is seeded from the square: the road's lines run from the middle halfway east,
-//  and halfway south, each bending its own way (`roadHalf`).
+//  and halfway south, through the square as one curve (`roadHalf`).
 const onRoad = Array.from({ length: 60 }, (_, at) => {
   const x = at % 20,
     y = Math.floor(at / 20),
     [cu, cv] = [x + 0.5, y + 0.5],
-    halves = [
-      roadHalf(place(x, y), [1, 0]).points,
-      roadHalf(place(x, y), [0, 1]).points,
+    ways: [number, number][] = [
+      [1, 0],
+      [0, 1],
     ],
+    halves = ways.map((way) => roadHalf(place(x, y), way, ways).points),
     // How far a point is from the nearer road, along its bend.
     fromRoad = (u: number, v: number): number =>
       Math.min(
@@ -8538,7 +8626,13 @@ const pointsColoured = (mesh: OverlayMesh, css: string) => {
             [1, 0],
             [-1, 0],
           ] as [number, number][]
-        ).map((offset) => roadHalf(place(17, 3), offset).ways[0]!),
+        ).map(
+          (offset) =>
+            roadHalf(place(17, 3), offset, [
+              [1, 0],
+              [-1, 0],
+            ]).ways[0]!
+        ),
         [iu, iv] = [a![1], -a![0]],
         [ou, ov] = [-b![1], b![0]],
         k = 1 + iu * ou + iv * ov;
@@ -8555,7 +8649,14 @@ const pointsColoured = (mesh: OverlayMesh, css: string) => {
           [1, 0],
           [-1, 0],
         ].flatMap((offset) => {
-          const { points } = roadHalf(place(17, 3), offset as [number, number]);
+          const { points } = roadHalf(
+            place(17, 3),
+            offset as [number, number],
+            [
+              [1, 0],
+              [-1, 0],
+            ]
+          );
 
           return points
             .slice(1)
@@ -8622,7 +8723,8 @@ const pointsColoured = (mesh: OverlayMesh, css: string) => {
   );
 
   // On flat land, where its deck falls to the land past the water, the road's tilted with it: its normals lean away
-  //  from the river, as the land's under it don't.
+  //  from the river, as the land's under it don't. Its points from the deck's end to a little past the ramp: as many
+  //  as its half's points fall there, which needn't be on the ramp itself.
   {
     const [{ bridged }] = crossings,
       { r, g, b } = new Color(ROUTE_COLOURS.road),
@@ -8637,8 +8739,8 @@ const pointsColoured = (mesh: OverlayMesh, css: string) => {
           const out = bridged.positions[at * 3]! - 17.5;
 
           return (
-            Math.abs(out) > RIVER_WIDTH + BRIDGE.past + 0.005 &&
-            Math.abs(out) < RIVER_WIDTH + BRIDGE.past + 0.03
+            Math.abs(out) > RIVER_WIDTH + BRIDGE.past + 1e-4 &&
+            Math.abs(out) < RIVER_WIDTH + BRIDGE.past + 0.06
           );
         });
 
@@ -8734,7 +8836,7 @@ const pointsColoured = (mesh: OverlayMesh, css: string) => {
         BRIDGE_COLOURS.stone
       ),
       roads = everyWay.road!.joins.map(
-        (offset) => roadHalf(place(17, 3), offset).points
+        (offset) => roadHalf(place(17, 3), offset, everyWay.road!.joins).points
       );
 
     expect(
@@ -8833,8 +8935,61 @@ const pointsColoured = (mesh: OverlayMesh, css: string) => {
         pointsColoured(rail, css).filter(
           ([u]) => Math.abs(u - 17.5) <= RIVER_WIDTH
         ),
-      deck = surfaceOf(0.097) + BRIDGE.clearance;
+      deck = surfaceOf(0.097) + BRIDGE.clearance,
+      // Which side of its line, as it bends, a point is: to its left as it goes east, or its right.
+      sideOf = (u: number, v: number): number => {
+        const pieces = (
+          [
+            [1, 0],
+            [-1, 0],
+          ] as [number, number][]
+        ).flatMap((offset) => {
+          const { points } = roadHalf(place(17, 3), offset, [
+            [1, 0],
+            [-1, 0],
+          ]);
 
+          return points
+            .slice(1)
+            .map((to, at): [readonly [number, number], [number, number]] =>
+              offset[0] > 0 ? [points[at]!, to] : [to, points[at]!]
+            );
+        });
+        const [[au, av], [bu, bv]] = pieces.reduce((nearest, piece) =>
+          offLine(u, v, piece[0], piece[1]) <
+          offLine(u, v, nearest[0], nearest[1])
+            ? piece
+            : nearest
+        );
+
+        return Math.sign((bu - au) * (v - av) - (bv - av) * (u - au));
+      },
+      rails = pointsColoured(rail, ROUTE_COLOURS.rail);
+
+    expect(
+      'a railroad across it: its two rails either side of its line as it bends, its gauge, 0.025, from it, each a ribbon 0.01 across; its sleepers along each half, out to near its end',
+      [
+        rails.length > 0,
+        rails.every(
+          ([u, , v]) => Math.abs(offRoad(u, v) - 0.025) <= 0.005 + 5e-4
+        ),
+        // Each half's rails, east of its middle and west, either side of it.
+        [1, -1].every((half) =>
+          [1, -1].every((side) =>
+            rails.some(
+              ([u, , v]) => (u - 17.5) * half > 0.05 && sideOf(u, v) === side
+            )
+          )
+        ),
+        // The last of the five along each half, 0.9 of the way to its end, half a square off.
+        [1, -1].every((half) =>
+          pointsColoured(rail, ROUTE_COLOURS.sleeper).some(
+            ([u]) => (u - 17.5) * half > 0.4
+          )
+        ),
+      ],
+      [true, true, true, true]
+    );
     expect(
       'a railroad across it: its ballast and rails on the deck, girders either side on the ballast’s edges, standing on its deck, facing out',
       [
@@ -8844,11 +8999,12 @@ const pointsColoured = (mesh: OverlayMesh, css: string) => {
         Math.min(...over(ROUTE_COLOURS.rail).map(([, y]) => y)) >=
           deck + LIFT.rail - 1e-6,
         pointsColoured(rail, BRIDGE_COLOURS.girder).length > 0,
-        // Half the ballast's width, 0.05, either side of the line, and as thick as a wall.
-        pointsColoured(rail, BRIDGE_COLOURS.girder).every(([, , v]) => {
-          const away = Math.abs(v - 3.5);
+        // Half the ballast's width, 0.05, either side of its line as it bends (the road's would, the same ways), and
+        //  as thick as a wall: on its edges as a ribbon lays them, so a hair nearer its middle between its points.
+        pointsColoured(rail, BRIDGE_COLOURS.girder).every(([u, , v]) => {
+          const away = offRoad(u, v);
 
-          return away >= 0.05 - 1e-6 && away <= 0.05 + BRIDGE.thick + 1e-6;
+          return away >= 0.05 - 5e-4 && away <= 0.05 + BRIDGE.thick + 5e-4;
         }),
         // Their inner faces from just under the ballast's deck.
         over(BRIDGE_COLOURS.girder).some(

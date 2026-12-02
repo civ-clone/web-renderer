@@ -871,7 +871,8 @@ export const suburb = (
 
   // And along each road and railroad, either side of it, its front at the roadside, so the houses line them as a town's
   //  do along the roads out of it: along its bend, its lots as far apart as the widest, each seeded from the way it goes,
-  //  so a road built another way leaves them be.
+  //  so the lots along one way are the same lots wherever its bend moves them. Its bend hangs on all the square's ways
+  //  (`routeLeaving`), so a road built or drawn another way may move them with it.
   clear.runs.forEach(({ key, points }) => {
     const pieces = piecesOf(points).map(([from, to]) => ({
         from,

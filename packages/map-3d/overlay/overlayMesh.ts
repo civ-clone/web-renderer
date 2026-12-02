@@ -1394,8 +1394,15 @@ const halfway = (
 //  2D map.
 const drawn = (route: Route): boolean => route.alone || route.joins.length > 0;
 
-/** How far a road's half bows from the straight line at most, as a share of its length. */
+/** How far a road's half bows from the straight line at most, as a share of its length, where it has no way through. */
 export const ROAD_BOW = 0.09;
+
+/**
+ * How far a route's way through a square's middle turns from the straight line between the two ways it joins there,
+ *  at most, either way, in radians: a seeded sway, so a long straight road or railroad meanders from square to square
+ *  rather than running like a ruler's line.
+ */
+export const ROUTE_SWAY = 0.2;
 
 // How many pieces a road's half is drawn in, along its bend, at the fewest: more where it's long, so each is shorter
 //  than a draped strip's step, and the ribbon needn't cut them again.
@@ -1416,16 +1423,134 @@ const RUNWAY_KEY = 0,
 const wayIndex = ([du, dv]: readonly [number, number]): number =>
   300 + (du + 3) * 7 + (dv + 3);
 
+/** All the ways a square's roads and railroads leave it: its road's and its railroad's, which share none. */
+export const routeWays = (
+  overlay: Pick<SquareOverlay, 'road' | 'railroad'>
+): (readonly [number, number])[] => [
+  ...(overlay.road?.joins ?? []),
+  ...(overlay.railroad?.joins ?? []),
+];
+
 /**
- * The half of a road from a square's middle towards its neighbour `offset` away (`halfway` there, which the neighbour
- *  lays the other half from), as points along it, from the middle: a lane rather than a ruler's line, bowing a seeded
- *  way and as far as `ROAD_BOW` from the straight line, each way out of each square its own, as the pixel art's roads
- *  bend. It leaves the middle bowed and comes to the edge along the straight line, so it meets the neighbour's half,
- *  which does the same, smoothly, at the same point, and it stays on its own square.
+ * Which way the half of a route out of a square towards its neighbour `offset` away leaves the square's middle, as a
+ *  unit, given all the ways (`ways`) its roads and railroads leave it: so the halves of a way through the square are
+ *  one smooth curve, not two lines meeting at an angle. Its ways are paired, the most nearly opposite first, where they
+ *  turn no more than a right angle (a sharper turn's no way through, but a hairpin): each pair's halves leave the
+ *  middle back to back, along the line from one way to the other, swayed a seeded way (`ROUTE_SWAY`). A way left over
+ *  leaves it halfway between its own way and the nearer way of the pairs', so it merges into the way through rather
+ *  than meeting it square on; or, with no way through it can merge into, nothing: it bows its own way (`ROAD_BOW`).
+ */
+export const routeLeaving = (
+  place: Pick<OverlayPlace, 'centre' | 'toward' | 'seed'>,
+  offset: readonly [number, number],
+  ways: readonly (readonly [number, number])[]
+): [number, number] | null => {
+  const [u, v] = place.centre,
+    // Each way, once, as the unit way from the middle to where it leaves the square, by its key.
+    out = [
+      ...new Map(
+        [...ways, offset].map((way): [number, readonly [number, number]] => [
+          wayIndex(way),
+          way,
+        ])
+      ).entries(),
+    ]
+      .sort(([a], [b]) => a - b)
+      .flatMap(([key, way]) => {
+        const [mu, mv] = halfway(place, way),
+          length = Math.hypot(mu - u, mv - v);
+
+        return length === 0
+          ? []
+          : [
+              {
+                key,
+                way: [(mu - u) / length, (mv - v) / length] as const,
+              },
+            ];
+      }),
+    mine = out.find(({ key }) => key === wayIndex(offset));
+
+  if (mine === undefined) {
+    return null;
+  }
+
+  const dot = (a: readonly [number, number], b: readonly [number, number]) =>
+      a[0] * b[0] + a[1] * b[1],
+    // Every two ways that turn no more than a right angle, the most nearly opposite first.
+    candidates = out
+      .flatMap((a, index) =>
+        out.slice(index + 1).map((b) => ({ a, b, dot: dot(a.way, b.way) }))
+      )
+      .filter(({ dot }) => dot <= 1e-9)
+      .sort(
+        (one, other) =>
+          one.dot - other.dot ||
+          one.a.key - other.a.key ||
+          one.b.key - other.b.key
+      ),
+    paired = new Set<number>(),
+    // Each pair's line through the middle, from its first way to its second, swayed.
+    through: { a: number; b: number; line: [number, number] }[] = [];
+
+  candidates.forEach(({ a, b }) => {
+    if (paired.has(a.key) || paired.has(b.key)) {
+      return;
+    }
+
+    paired.add(a.key);
+    paired.add(b.key);
+
+    const lu = b.way[0] - a.way[0],
+      lv = b.way[1] - a.way[1],
+      size = Math.hypot(lu, lv),
+      sway = (fraction(place.seed, a.key * 100 + b.key) * 2 - 1) * ROUTE_SWAY,
+      cos = Math.cos(sway),
+      sin = Math.sin(sway),
+      [su, sv] = [lu / size, lv / size];
+
+    through.push({
+      a: a.key,
+      b: b.key,
+      line: [su * cos - sv * sin, su * sin + sv * cos],
+    });
+  });
+
+  const pair = through.find(({ a, b }) => a === mine.key || b === mine.key);
+
+  if (pair !== undefined) {
+    return pair.b === mine.key ? pair.line : [-pair.line[0], -pair.line[1]];
+  }
+
+  // Left over: into the nearer way through, where one goes on nearly its own way.
+  const nearest = through
+    .flatMap(({ line }) => [line, [-line[0], -line[1]] as [number, number]])
+    .sort((one, other) => dot(other, mine.way) - dot(one, mine.way))[0];
+
+  if (nearest === undefined || dot(nearest, mine.way) < 0) {
+    return null;
+  }
+
+  const mu = mine.way[0] + nearest[0],
+    mv = mine.way[1] + nearest[1],
+    size = Math.hypot(mu, mv);
+
+  return size === 0 ? null : [mu / size, mv / size];
+};
+
+/**
+ * The half of a road or railroad from a square's middle towards its neighbour `offset` away (`halfway` there, which
+ *  the neighbour lays the other half from), as points along it, from the middle, given all the ways the square's
+ *  roads and railroads leave it (`ways`): a lane rather than a ruler's line. It leaves the middle the way
+ *  `routeLeaving` gives, so a way through the square is one curve, or, with none, bowing a seeded way and as far as
+ *  `ROAD_BOW` from the straight line; and comes to the edge along the straight line between the squares' middles, so
+ *  it meets the neighbour's half, which does the same, smoothly, at the same point, whatever ways the neighbour has.
+ *  It stays on its own square.
  */
 export const roadHalf = (
   place: Pick<OverlayPlace, 'centre' | 'toward' | 'seed'>,
-  offset: readonly [number, number]
+  offset: readonly [number, number],
+  ways: readonly (readonly [number, number])[] = [offset]
 ): { points: [number, number][]; ways: [number, number][] } => {
   const [u, v] = place.centre,
     [mu, mv] = halfway(place, offset),
@@ -1437,13 +1562,18 @@ export const roadHalf = (
     return { points: [[u, v]], ways: [[0, 0]] };
   }
 
-  // A cubic: its first handle a third of the way along, out to the side (a cubic's bow there is 4/9 of its handle's
-  //  reach); its second two thirds along, on the line, so it ends along it.
-  const reach =
+  // A cubic: its second handle two thirds along, on the line, so it ends along it; its first a third of the way along
+  //  the way it leaves the middle, or, with none, a third along the line, out to the side (a cubic's bow there is 4/9 of
+  //  its handle's reach).
+  const leaving = routeLeaving(place, offset, ways),
+    reach =
       ((fraction(place.seed, wayIndex(offset)) * 2 - 1) * ROAD_BOW * length) /
       (4 / 9),
     side = [-dv / length, du / length],
-    handle = [u + du / 3 + side[0]! * reach, v + dv / 3 + side[1]! * reach],
+    handle =
+      leaving === null
+        ? [u + du / 3 + side[0]! * reach, v + dv / 3 + side[1]! * reach]
+        : [u + (leaving[0] * length) / 3, v + (leaving[1] * length) / 3],
     later = [u + (du * 2) / 3, v + (dv * 2) / 3];
 
   const pieces = Math.max(ROAD_PIECES, Math.ceil((length * 1.02) / STEP)),
@@ -1481,14 +1611,18 @@ export const roadHalf = (
   };
 };
 
-const road = (layer: Layer, route: Route): void => {
+const road = (
+  layer: Layer,
+  route: Route,
+  ways: readonly (readonly [number, number])[]
+): void => {
   const { place } = layer;
 
   if (!drawn(route)) {
     return;
   }
 
-  const halves = route.joins.map((offset) => roadHalf(place, offset)),
+  const halves = route.joins.map((offset) => roadHalf(place, offset, ways)),
     keys = route.joins.map(wayIndex);
 
   halves.forEach(({ points, ways }) =>
@@ -1569,19 +1703,38 @@ const road = (layer: Layer, route: Route): void => {
   );
 };
 
-const railroad = (layer: Layer, route: Route): void => {
+// How far a railroad's rails are from its middle, either side.
+const GAUGE = 0.025;
+
+// How many sleepers lie across each half of a railroad, evenly along it, none at its ends, so they're as far apart
+//  across the edge between two squares as along either.
+const SLEEPERS = 5;
+
+const railroad = (
+  layer: Layer,
+  route: Route,
+  ways: readonly (readonly [number, number])[]
+): void => {
   if (!drawn(route)) {
     return;
   }
 
   const { place } = layer,
-    // Alone, a short length of it across the square.
-    ends: [number, number][] = route.alone
-      ? [
-          [place.centre[0] + 0.12, place.centre[1]],
-          [place.centre[0] - 0.12, place.centre[1]],
-        ]
-      : route.joins.map((offset) => halfway(place, offset)),
+    [cu, cv] = place.centre,
+    // Each half, as it bends (`roadHalf`), as a road's do. Alone, a short length of it straight across the square.
+    halves: { points: [number, number][]; ways: [number, number][] }[] =
+      route.alone
+        ? [1, -1].map((way) => ({
+            points: [
+              [cu, cv],
+              [cu + 0.12 * way, cv],
+            ],
+            ways: [
+              [way, 0],
+              [way, 0],
+            ],
+          }))
+        : route.joins.map((offset) => roadHalf(place, offset, ways)),
     // Each length's key among the square's runs, so its bridge's walls open only for the others.
     keys = route.alone
       ? []
@@ -1591,63 +1744,100 @@ const railroad = (layer: Layer, route: Route): void => {
   if (route.alone) {
     layer.crossings.push({
       key: ALONE_RAILROAD,
-      points: [ends[0]!, ends[1]!],
+      points: [halves[0]!.points[1]!, halves[1]!.points[1]!],
       half: BALLAST_HALF,
     });
   }
 
-  ends.forEach((end, index) => {
-    const [u, v] = place.centre,
-      length = Math.hypot(end[0] - u, end[1] - v),
-      // Across the line, a rail's distance from its middle.
-      side: [number, number] =
-        length === 0
-          ? [0, 0]
-          : [(-(end[1] - v) / length) * 0.025, ((end[0] - u) / length) * 0.025];
+  halves.forEach(({ points, ways: along }, index) => {
+    const sides = along.map(leftOf),
+      // How far along it each point is.
+      distances = points.reduce<number[]>(
+        (sum, point, at) =>
+          at === 0
+            ? [0]
+            : [
+                ...sum,
+                sum[at - 1]! +
+                  Math.hypot(
+                    point[0] - points[at - 1]![0],
+                    point[1] - points[at - 1]![1]
+                  ),
+              ],
+        []
+      ),
+      total = distances[distances.length - 1] ?? 0,
+      // The point `distance` along it, and the way across it there.
+      at = (
+        distance: number
+      ): { point: [number, number]; side: [number, number] } => {
+        const next = Math.max(
+            1,
+            distances.findIndex((each) => each >= distance)
+          ),
+          from = next - 1,
+          span = distances[next]! - distances[from]!,
+          t = span === 0 ? 0 : (distance - distances[from]!) / span,
+          [su, sv] = [
+            sides[from]![0] + (sides[next]![0] - sides[from]![0]) * t,
+            sides[from]![1] + (sides[next]![1] - sides[from]![1]) * t,
+          ],
+          size = Math.hypot(su, sv) || 1;
 
-    layer.strip(
-      place.centre,
-      end,
-      BALLAST_HALF * 2,
-      BALLAST,
-      LIFT.ballast,
-      true
-    );
+        return {
+          point: [
+            points[from]![0] + (points[next]![0] - points[from]![0]) * t,
+            points[from]![1] + (points[next]![1] - points[from]![1]) * t,
+          ],
+          side: [su / size, sv / size],
+        };
+      };
+
+    layer.ribbon(points, BALLAST_HALF * 2, BALLAST, LIFT.ballast, along, true);
     layer.later.push(() =>
       bridgeWalls(
         layer,
-        [place.centre, end],
+        points,
         BALLAST_HALF,
         LIFT.ballast,
         GIRDER,
         [
           ...layer.runs.filter((run) => run.key !== keys[index]),
           ...layer.crossings.filter(({ key }) => key !== ALONE_RAILROAD),
-        ]
+        ],
+        sides
       )
     );
 
-    // Sleepers across it, then the two rails over them.
-    for (let t = 0.1; t < 1; t += 0.2) {
-      const at: [number, number] = [u + (end[0] - u) * t, v + (end[1] - v) * t];
+    // Sleepers across it, then the two rails over them, following its bend.
+    if (total > 0) {
+      for (let sleeper = 0; sleeper < SLEEPERS; sleeper++) {
+        const {
+          point: [u, v],
+          side: [su, sv],
+        } = at(((sleeper + 0.5) / SLEEPERS) * total);
 
-      layer.strip(
-        [at[0] + side[0] * 1.8, at[1] + side[1] * 1.8],
-        [at[0] - side[0] * 1.8, at[1] - side[1] * 1.8],
-        0.014,
-        SLEEPER,
-        LIFT.sleeper,
-        true
-      );
+        layer.strip(
+          [u + su * GAUGE * 1.8, v + sv * GAUGE * 1.8],
+          [u - su * GAUGE * 1.8, v - sv * GAUGE * 1.8],
+          0.014,
+          SLEEPER,
+          LIFT.sleeper,
+          true
+        );
+      }
     }
 
     [1, -1].forEach((way) =>
-      layer.strip(
-        [u + side[0] * way, v + side[1] * way],
-        [end[0] + side[0] * way, end[1] + side[1] * way],
+      layer.ribbon(
+        points.map(([u, v], point) => [
+          u + sides[point]![0] * GAUGE * way,
+          v + sides[point]![1] * GAUGE * way,
+        ]),
         0.01,
         RAIL,
         LIFT.rail,
+        along,
         true
       )
     );
@@ -2995,26 +3185,21 @@ const greatWall = (layer: Layer, overlay: SquareOverlay): void => {
       ...[...walks.lanes, ...walks.paths].map(
         ([a, b]): [Point, Point, number] => [a, b, WALK_ROOM]
       ),
-      ...(overlay.road !== null && drawn(overlay.road)
-        ? overlay.road.joins.flatMap((offset) => {
-            const { points } = roadHalf(place, offset);
+      ...([overlay.road, overlay.railroad] as const).flatMap((route) =>
+        route !== null && drawn(route)
+          ? route.joins.flatMap((offset) => {
+              const { points } = roadHalf(place, offset, routeWays(overlay));
 
-            return points
-              .slice(1)
-              .map((point, index): [Point, Point, number] => [
-                points[index]!,
-                point,
-                ROAD_HALF,
-              ]);
-          })
-        : []),
-      ...(overlay.railroad !== null && drawn(overlay.railroad)
-        ? overlay.railroad.joins.map((offset): [Point, Point, number] => [
-            centre,
-            halfway(place, offset),
-            BALLAST_HALF,
-          ])
-        : []),
+              return points
+                .slice(1)
+                .map((point, index): [Point, Point, number] => [
+                  points[index]!,
+                  point,
+                  route === overlay.road ? ROAD_HALF : BALLAST_HALF,
+                ]);
+            })
+          : []
+      ),
       ...layer.channels.map(([a, b, reach]): [Point, Point, number] => [
         a,
         b,
@@ -6052,6 +6237,19 @@ const pathsPast = (layer: Layer, overlay: SquareOverlay): void => {
     ),
     paths = overlay.paths.map((offset) => toward(offset));
 
+  // Only those drawn, where it's said which are.
+  if (overlay.pathLinks !== undefined) {
+    overlay.pathLinks.forEach(([one, other]) => {
+      const a = toward(one),
+        b = toward(other);
+
+      layer.lines.push([a, b]);
+      layer.past.push([a, b]);
+    });
+
+    return;
+  }
+
   paths.forEach((a, index) =>
     paths.slice(index + 1).forEach((b) => {
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) <= furthest + 1e-6) {
@@ -6153,32 +6351,23 @@ export const layOverlay = (
     };
   }
 
-  // The lines across it, which what stands on it keeps clear of: a road's along its bend, a railroad's straight.
+  // The lines across it, which what stands on it keeps clear of: its roads' and railroads', along their bends.
+  const ways = routeWays(overlay);
+
   [overlay.road, overlay.railroad].forEach((route) => {
     if (route !== null && drawn(route)) {
       route.joins.forEach((offset) => {
-        if (route === overlay.road) {
-          const half = roadHalf(place, offset).points;
+        const half = roadHalf(place, offset, ways).points;
 
-          half
-            .slice(1)
-            .forEach((point, index) => layer.lines.push([half[index]!, point]));
-          layer.runs.push({
-            key: wayIndex(offset),
-            points: half,
-            half: ROAD_HALF,
-          });
-
-          return;
-        }
-
-        layer.lines.push([centre, halfway(place, offset)]);
-        // Keyed apart from the roads' ways.
-        layer.runs.push({
-          key: wayIndex(offset) + 100,
-          points: [centre, halfway(place, offset)],
-          half: BALLAST_HALF,
-        });
+        half
+          .slice(1)
+          .forEach((point, index) => layer.lines.push([half[index]!, point]));
+        // A railroad's keyed apart from the roads' ways.
+        layer.runs.push(
+          route === overlay.road
+            ? { key: wayIndex(offset), points: half, half: ROAD_HALF }
+            : { key: wayIndex(offset) + 100, points: half, half: BALLAST_HALF }
+        );
       });
 
       if (route.alone) {
@@ -6214,11 +6403,11 @@ export const layOverlay = (
   }
 
   if (overlay.road !== null) {
-    road(layer, overlay.road);
+    road(layer, overlay.road, routeWays(overlay));
   }
 
   if (overlay.railroad !== null) {
-    railroad(layer, overlay.railroad);
+    railroad(layer, overlay.railroad, routeWays(overlay));
   }
 
   // A city's lot with its town hidden: the unit standing in front of where its buildings are has its stand clear, as at
