@@ -90,6 +90,12 @@ import {
   wonderLookOf,
 } from '@civ-clone/ui-models-builtin/wonderLooks';
 import { RiverPath } from '../terrain/relief';
+import {
+  halfwayTo as halfway,
+  leavingWay,
+  seededFraction as fraction,
+  wayIndex,
+} from '../ways';
 import { FLOOR, bedOf } from '../terrain/rivers';
 import { RIVER_LIFT, cutAlong } from '../terrain/ribbons';
 
@@ -441,17 +447,6 @@ const SPECIAL_ROOMS = [0.2, 0.16, 0.13, 0.1] as const,
 const LINE_CLEAR = 0.05,
   STAND_CLEAR = 0.22,
   CLAIM_ANGLES = 72;
-
-// A seeded fraction, the `n`th for a square's `seed`.
-const fraction = (seed: number, n: number): number => {
-  let h = Math.imul(seed ^ Math.imul(n + 1, 0x9e3779b1), 0x85ebca6b);
-
-  h ^= h >>> 13;
-  h = Math.imul(h, 0xc2b2ae35);
-  h ^= h >>> 16;
-
-  return (h >>> 0) / 4294967296;
-};
 
 /** How far either side of a point the land's height is read for its normal. */
 export const NORMAL_STEP = 0.05;
@@ -1381,17 +1376,6 @@ class Layer {
   }
 }
 
-// Halfway to a neighbour: the neighbour lays the other half.
-const halfway = (
-  place: Pick<OverlayPlace, 'centre' | 'toward'>,
-  offset: readonly [number, number]
-): [number, number] => {
-  const [u, v] = place.centre,
-    [nu, nv] = place.toward(offset);
-
-  return [(u + nu) / 2, (v + nv) / 2];
-};
-
 // A road or railroad that joins nothing, and isn't on its own (beside a city, under a railroad), isn't drawn, as on the
 //  2D map.
 const drawn = (route: Route): boolean => route.alone || route.joins.length > 0;
@@ -1421,10 +1405,6 @@ const RUNWAY_KEY = 0,
   ALONE_ROAD = 2,
   ALONE_RAILROAD = 3;
 
-// A number of the square's own for each way out of it.
-const wayIndex = ([du, dv]: readonly [number, number]): number =>
-  300 + (du + 3) * 7 + (dv + 3);
-
 /** All the ways a square's roads and railroads leave it: its road's and its railroad's, which share none. */
 export const routeWays = (
   overlay: Pick<SquareOverlay, 'road' | 'railroad'>
@@ -1441,104 +1421,14 @@ export const routeWays = (
  *  middle back to back, along the line from one way to the other, swayed a seeded way (`ROUTE_SWAY`). A way left over
  *  leaves it halfway between its own way and the nearer way of the pairs', so it merges into the way through rather
  *  than meeting it square on; or, with no way through it can merge into, nothing: it bows its own way (`ROAD_BOW`).
+ *  Rivers' courses pair their ways the same way (`leavingWay`, `ways.ts`).
  */
 export const routeLeaving = (
   place: Pick<OverlayPlace, 'centre' | 'toward' | 'seed'>,
   offset: readonly [number, number],
   ways: readonly (readonly [number, number])[]
-): [number, number] | null => {
-  const [u, v] = place.centre,
-    // Each way, once, as the unit way from the middle to where it leaves the square, by its key.
-    out = [
-      ...new Map(
-        [...ways, offset].map((way): [number, readonly [number, number]] => [
-          wayIndex(way),
-          way,
-        ])
-      ).entries(),
-    ]
-      .sort(([a], [b]) => a - b)
-      .flatMap(([key, way]) => {
-        const [mu, mv] = halfway(place, way),
-          length = Math.hypot(mu - u, mv - v);
-
-        return length === 0
-          ? []
-          : [
-              {
-                key,
-                way: [(mu - u) / length, (mv - v) / length] as const,
-              },
-            ];
-      }),
-    mine = out.find(({ key }) => key === wayIndex(offset));
-
-  if (mine === undefined) {
-    return null;
-  }
-
-  const dot = (a: readonly [number, number], b: readonly [number, number]) =>
-      a[0] * b[0] + a[1] * b[1],
-    // Every two ways that turn no more than a right angle, the most nearly opposite first.
-    candidates = out
-      .flatMap((a, index) =>
-        out.slice(index + 1).map((b) => ({ a, b, dot: dot(a.way, b.way) }))
-      )
-      .filter(({ dot }) => dot <= 1e-9)
-      .sort(
-        (one, other) =>
-          one.dot - other.dot ||
-          one.a.key - other.a.key ||
-          one.b.key - other.b.key
-      ),
-    paired = new Set<number>(),
-    // Each pair's line through the middle, from its first way to its second, swayed.
-    through: { a: number; b: number; line: [number, number] }[] = [];
-
-  candidates.forEach(({ a, b }) => {
-    if (paired.has(a.key) || paired.has(b.key)) {
-      return;
-    }
-
-    paired.add(a.key);
-    paired.add(b.key);
-
-    const lu = b.way[0] - a.way[0],
-      lv = b.way[1] - a.way[1],
-      size = Math.hypot(lu, lv),
-      sway = (fraction(place.seed, a.key * 100 + b.key) * 2 - 1) * ROUTE_SWAY,
-      cos = Math.cos(sway),
-      sin = Math.sin(sway),
-      [su, sv] = [lu / size, lv / size];
-
-    through.push({
-      a: a.key,
-      b: b.key,
-      line: [su * cos - sv * sin, su * sin + sv * cos],
-    });
-  });
-
-  const pair = through.find(({ a, b }) => a === mine.key || b === mine.key);
-
-  if (pair !== undefined) {
-    return pair.b === mine.key ? pair.line : [-pair.line[0], -pair.line[1]];
-  }
-
-  // Left over: into the nearer way through, where one goes on nearly its own way.
-  const nearest = through
-    .flatMap(({ line }) => [line, [-line[0], -line[1]] as [number, number]])
-    .sort((one, other) => dot(other, mine.way) - dot(one, mine.way))[0];
-
-  if (nearest === undefined || dot(nearest, mine.way) < 0) {
-    return null;
-  }
-
-  const mu = mine.way[0] + nearest[0],
-    mv = mine.way[1] + nearest[1],
-    size = Math.hypot(mu, mv);
-
-  return size === 0 ? null : [mu / size, mv / size];
-};
+): [number, number] | null =>
+  leavingWay(place, offset, ways, { sway: ROUTE_SWAY });
 
 /**
  * The half of a road or railroad from a square's middle towards its neighbour `offset` away (`halfway` there, which

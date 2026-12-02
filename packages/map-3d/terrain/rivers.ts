@@ -2,9 +2,11 @@
 //  for `relief.ts`, which lays them out on the world and gives them their levels.
 //
 // - **Course:** a river runs from each river square's middle to each neighbour across an edge with a river, as the 2D
-//   map joins them (both tilesets' `River` joins `River` and water, by edges). It bends a little on the way (`MEANDER`),
-//   each its own way, so a river isn't a row of straight lines, but its ends stay at the squares' middles, so where
-//   several meet they join. It's a curve, sampled at `STEPS` points.
+//   map joins them (both tilesets' `River` joins `River` and water, by edges). Its ends stay at the squares' middles,
+//   so where several meet they join, and it leaves each the way that square's river goes through it (`leavingWay`, as
+//   roads' halves do), so a river through a square is one curve, not two meeting at an angle, and one joining it
+//   merges in like a fork. Between, it bends a little more its own way (`MEANDER`), so a river isn't a row of straight
+//   lines. It's a curve, sampled at `STEPS` points.
 // - **Into the sea:** to a neighbour across an edge that's water, it runs on into the sea, widening (`MOUTH`).
 // - **Alone:** a river square with neither is a pool.
 // - **Level:** what its channel's cut under, at each point along it: under the land round it as it would be with no
@@ -23,8 +25,30 @@
 /** How many lines each course's curve is sampled into. */
 export const STEPS = 8;
 
-/** How far either way a course's middle bends off the line between its ends, at most, in world units. */
-export const MEANDER = 0.14;
+/**
+ * How far either way a course's middle bends off the line between its ends, at most, in world units, besides how it
+ *  leaves its ends: a seeded bow that's straight at both ends.
+ */
+export const MEANDER = 0.1;
+
+/**
+ * How far a river's way through a square turns from the straight line between the two ways it joins there, at most,
+ *  either way, in radians (`Leaving#sway`): more than a road's, as rivers wander.
+ */
+export const RIVER_SWAY = 0.35;
+
+/**
+ * How far a course leaves either end off the straight line between its ends, at most, in radians (`Leaving#turn`):
+ *  a right-angle bend's 45°, with a little sway.
+ */
+export const RIVER_TURN = (50 * Math.PI) / 180;
+
+/**
+ * How far a course `length` long can bend off the line between its ends, at most, in world units: as far as leaving
+ *  both ends `RIVER_TURN` off it, the same way round, takes it, and `MEANDER` more.
+ */
+export const bendOf = (length: number): number =>
+  (Math.tan(RIVER_TURN) * length) / 4 + MEANDER;
 
 /** Half a river's width, in world units: its water's. */
 export const RIVER_WIDTH = 0.08;
@@ -81,10 +105,17 @@ const chance = (x: number, y: number, seed: number, salt: number): number => {
   return (h >>> 0) / 4294967296;
 };
 
+/** A number of the river square at (`x`, `y`)'s own, for `seed`: what its way through sways by (`WayPlace#seed`). */
+export const riverSeed = (x: number, y: number, seed: number): number =>
+  Math.floor(chance(x, y, seed, 0x5ee) * 4294967296) | 0;
+
 /**
- * The course from the middle of the square at (`x`, `y`), to (`tu`, `tv`) from it: a neighbour's middle. Bent its own
- *  way, by the square, the way it runs and `seed`. A mouth widens from a quarter of the way to the coast, which is
- *  halfway, and is as wide on into the sea. `tu` and `tv` both 0 make a pool.
+ * The course from the middle of the square at (`x`, `y`), to (`tu`, `tv`) from it: a neighbour's middle. It leaves
+ *  its first end the way `start` goes and comes to its last the way `end` goes (each a unit way, as `leavingWay` gives
+ *  them, no more than `RIVER_TURN` off the line between its ends), or, where either's not given, along that line; and
+ *  bows its own way between (`MEANDER`), by the square, the way it runs and `seed`. Each of its points falls on the
+ *  line between its ends as far along as it is along the curve (`chordAlong`). A mouth widens from a quarter of the way
+ *  to the coast, which is halfway, and is as wide on into the sea. `tu` and `tv` both 0 make a pool.
  */
 export const courseFrom = (
   x: number,
@@ -95,24 +126,52 @@ export const courseFrom = (
     mouth = false,
     salt = 0,
     seed = 1,
-  }: { mouth?: boolean; salt?: number; seed?: number } = {}
+    start = null,
+    end = null,
+  }: {
+    mouth?: boolean;
+    salt?: number;
+    seed?: number;
+    start?: readonly [number, number] | null;
+    end?: readonly [number, number] | null;
+  } = {}
 ): Course => {
   const length = Math.hypot(tu, tv),
     pool = length === 0,
     bend = pool ? 0 : (chance(x, y, seed, salt) * 2 - 1) * MEANDER,
-    // The curve's middle control point: halfway, pushed sideways, so its middle is `bend` off the line.
-    mu = tu / 2 - (pool ? 0 : (tv / length) * bend * 2),
-    mv = tv / 2 + (pool ? 0 : (tu / length) * bend * 2),
+    // Across the line between its ends, a unit, to its left.
+    nu = pool ? 0 : -tv / length,
+    nv = pool ? 0 : tu / length,
+    // How fast it leaves the line going `way`, across it for each unit along it: as far off it as `RIVER_TURN`, at most.
+    slope = (way: readonly [number, number] | null): number => {
+      if (way === null || pool) {
+        return 0;
+      }
+
+      const along = (way[0] * tu + way[1] * tv) / length,
+        across = way[0] * nu + way[1] * nv,
+        angle = Math.max(
+          -RIVER_TURN,
+          Math.min(RIVER_TURN, Math.atan2(across, along))
+        );
+
+      return Math.tan(angle) * length;
+    },
+    m0 = slope(start),
+    m1 = slope(end),
     points: number[] = [],
     widths: number[] = [];
 
   for (let step = 0; step <= STEPS; step++) {
-    // A quadratic Bézier from the square's middle, (0, 0), so its first term's always 0.
+    // Along the line from its first end to its last evenly, and across it as a cubic that's 0 at both ends, leaving
+    //  the first at `m0` and coming to the last at `m1`, and the bow, which is flat at both.
     const t = step / STEPS,
-      b = 2 * (1 - t) * t,
-      c = t * t;
+      side =
+        m0 * t * (1 - t) ** 2 -
+        m1 * t ** 2 * (1 - t) +
+        16 * bend * t ** 2 * (1 - t) ** 2;
 
-    points.push(b * mu + c * tu, b * mv + c * tv);
+    points.push(t * tu + side * nu, t * tv + side * nv);
     widths.push(
       pool
         ? POOL_WIDTH

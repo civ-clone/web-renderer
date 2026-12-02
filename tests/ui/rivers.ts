@@ -24,10 +24,13 @@ import {
   MEANDER,
   MOUTH,
   POOL_WIDTH,
+  RIVER_SWAY,
+  RIVER_TURN,
   RIVER_WIDTH,
   STEPS,
   alongOf,
   bedOf,
+  bendOf,
   chordAlong,
   courseFrom,
   cutBy,
@@ -35,6 +38,7 @@ import {
   pointAlong,
   underLand,
 } from '@civ-clone/ui-map-3d/terrain/rivers';
+import { leavingWay } from '@civ-clone/ui-map-3d/ways';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import { latticeOf } from '@civ-clone/ui-map-3d/riverMaterial';
 import {
@@ -123,6 +127,108 @@ const near = (a: number, b: number, within = 1e-9): boolean =>
       alongOf([0, 1, 2, 3, 4, 5, 6, 7, 8], STEPS),
     ],
     [0, 0.5, 2.5, 8]
+  );
+}
+
+// A course given the ways it leaves and comes to its ends (#1497): along the line between them evenly, so `chordAlong`
+//  is how far along it each point is; off it to the side each way leans, at its first end and before its last; no
+//  further either way than `RIVER_TURN` lets it, however far a way leans; and never further off the line than `bendOf`
+//  says, however its ends lean and it bows.
+{
+  const way = (angle: number): [number, number] => [
+      Math.cos(angle),
+      Math.sin(angle),
+    ],
+    course = courseFrom(0, 0, 1, 0, {
+      seed: 3,
+      start: way(0.5),
+      end: way(-0.4),
+    }),
+    at = (step: number) => course.points.slice(step * 2, step * 2 + 2),
+    leaning = (angle: number) =>
+      courseFrom(0, 0, 1, 0, { seed: 3, start: way(angle) }).points,
+    same = (one: number[], other: number[]) =>
+      one.every((n, at) => near(n, other[at]!)),
+    furthest = Math.max(
+      ...Array.from({ length: 200 }, (_, n) => {
+        const { points } = courseFrom(n, 2, 1, 0, {
+          seed: 5,
+          start: way(((n * 37) % 100) / 50 - 1),
+          end: way(((n * 61) % 100) / 50 - 1),
+        });
+
+        return Math.max(
+          ...points.filter((_, at) => at % 2 === 1).map(Math.abs)
+        );
+      })
+    );
+
+  expect(
+    'a course leaves and comes to its ends the ways it’s given, evenly along the line between them, no more than its turn off it, and no further off it than its bend',
+    [
+      course.points.every(
+        (n, at) =>
+          at % 2 === 1 ||
+          (near(n, at / 2 / STEPS) && near(chordAlong(course, n, 0.3), at / 2))
+      ),
+      at(1)[1]! > 0,
+      at(STEPS - 1)[1]! > 0,
+      same(leaning(1.4), leaning(RIVER_TURN)),
+      !same(leaning(RIVER_TURN), leaning(RIVER_TURN - 0.1)),
+      furthest <= bendOf(1) + 1e-9,
+      furthest > bendOf(1) * 0.6,
+    ],
+    [true, true, true, true, true, true, true]
+  );
+}
+
+// A river's way through a square, given how far it may turn off each way (`RIVER_TURN`): round a right-angle corner,
+//  each of its two ways leaves the middle within it of its own way, back to back, however it's swayed, where without
+//  it, some sway further; and straight on, it sways as far as `RIVER_SWAY`.
+{
+  const placeOf = (seed: number) => ({
+      centre: [0, 0] as const,
+      toward: ([du, dv]: readonly [number, number]) => [du, dv] as const,
+      seed,
+    }),
+    corner: [number, number][] = [
+      [1, 0],
+      [0, 1],
+    ],
+    straight: [number, number][] = [
+      [1, 0],
+      [-1, 0],
+    ],
+    off = (ways: [number, number][], turn: number | undefined, seed: number) =>
+      ways.map((own) => {
+        const [lu, lv] = leavingWay(placeOf(seed), own, ways, {
+          sway: RIVER_SWAY,
+          turn,
+        })!;
+
+        return [Math.acos(Math.min(1, lu * own[0] + lv * own[1])), lu, lv];
+      }),
+    seeds = Array.from({ length: 60 }, (_, seed) => seed * 7919 + 1),
+    turned = seeds.map((seed) => off(corner, RIVER_TURN, seed)),
+    free = seeds.map((seed) => off(corner, undefined, seed)),
+    swayed = Math.max(
+      ...seeds.map((seed) => off(straight, RIVER_TURN, seed)[0]![0]!)
+    );
+
+  expect(
+    'a river round a corner leaves each way no more than its turn off it, back to back; with no turn, further; straight on, swayed as far as its sway',
+    [
+      turned.every(
+        ([a, b]) =>
+          a![0]! <= RIVER_TURN + 1e-9 &&
+          b![0]! <= RIVER_TURN + 1e-9 &&
+          near(a![1]! + b![1]!, 0) &&
+          near(a![2]! + b![2]!, 0)
+      ),
+      free.some(([a, b]) => Math.max(a![0]!, b![0]!) > RIVER_TURN + 0.05),
+      swayed <= RIVER_SWAY + 1e-9 && swayed > RIVER_SWAY * 0.8,
+    ],
+    [true, true, true]
   );
 }
 
@@ -1418,6 +1524,189 @@ ids.forEach((topologyId) => {
   );
 });
 
+// On each grid, a river winding from square to square (#1497), straight on and round corners: through each square, its
+//  two courses meet at the square's middle going the same way, so it turns there no more than it does from point to
+//  point along either, rather than kinking.
+ids.forEach((topologyId) => {
+  const topology = topologyFor({ width, height, topologyId }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    key = ([x, y]: readonly [number, number]) => `${x},${y}`,
+    directions = topology.edgeDirections(),
+    path: [number, number][] = [[2, 1]];
+
+  // Two steps one way, then turning by turns to the next way round and back, and on.
+  [0, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1].forEach((turn) => {
+    const [x, y] = path[path.length - 1]!,
+      next = topology.neighbour(
+        x,
+        y,
+        directions[(1 + turn) % directions.length]!
+      );
+
+    if (next !== null && !path.some((there) => key(there) === key(next))) {
+      path.push(next);
+    }
+  });
+
+  const rivers = new Set(path.map(key)),
+    relief = createRelief({
+      layout,
+      source: sourceFor(
+        topology,
+        () => 'Grassland',
+        (x, y) => rivers.has(`${x},${y}`)
+      ),
+    }),
+    // Each course's ends, by where they are, each with the way out of that end along the course, and the most it
+    //  turns from point to point.
+    ends = new Map<string, { way: [number, number]; turns: number }[]>(),
+    unit = (u: number, v: number): [number, number] => {
+      const size = Math.hypot(u, v);
+
+      return [u / size, v / size];
+    };
+
+  relief.courses().forEach(({ course: { points }, u, v }) => {
+    const at = (step: number): [number, number] => [
+        points[step * 2]!,
+        points[step * 2 + 1]!,
+      ],
+      ways = Array.from({ length: STEPS }, (_, step) => {
+        const [au, av] = at(step),
+          [bu, bv] = at(step + 1);
+
+        return unit(bu - au, bv - av);
+      }),
+      turns = Math.max(
+        ...ways
+          .slice(1)
+          .map((way, step) =>
+            Math.acos(
+              Math.min(1, way[0] * ways[step]![0] + way[1] * ways[step]![1])
+            )
+          )
+      ),
+      add = (pu: number, pv: number, way: [number, number]) => {
+        const where = `${(u + pu).toFixed(4)},${(v + pv).toFixed(4)}`;
+
+        ends.set(where, [...(ends.get(where) ?? []), { way, turns }]);
+      },
+      [lu, lv] = at(STEPS);
+
+    if (lu === 0 && lv === 0) {
+      return;
+    }
+
+    add(0, 0, ways[0]!);
+    add(lu, lv, [-ways[STEPS - 1]![0], -ways[STEPS - 1]![1]]);
+  });
+
+  const through = [...ends.values()].filter((meeting) => meeting.length === 2),
+    kinked = through.filter(([a, b]) => {
+      const kink =
+        Math.PI -
+        Math.acos(
+          Math.max(
+            -1,
+            Math.min(1, a!.way[0] * b!.way[0] + a!.way[1] * b!.way[1])
+          )
+        );
+
+      return kink > Math.max(a!.turns, b!.turns) + 1e-6;
+    });
+
+  expect(
+    `${topologyId}: a river winding through squares turns at each square's middle no more than along its courses`,
+    [path.length >= 8, through.length >= 6, kinked.length],
+    [true, true, 0]
+  );
+});
+
+// On each grid, a river two squares long (#1497), and another square of river beyond its far end, from the end that
+//  makes it: the course between the first two leaves its far end as the river goes through it, so it turns, though
+//  neither of its squares changed; refreshed with the new square, the land's as if made afresh, its levels too.
+ids.forEach((topologyId) => {
+  const topology = topologyFor({ width, height, topologyId }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    key = ([x, y]: readonly [number, number]) => `${x},${y}`,
+    edges = (square: readonly [number, number]) =>
+      topology
+        .edgeDirections()
+        .map((direction) => topology.neighbour(square[0], square[1], direction))
+        .filter((there): there is [number, number] => there !== null),
+    first: [number, number] = [5, 3],
+    // Down the world from the first, so the first makes their course.
+    far = edges(first).find(([x, y]) => y > first[1])!,
+    beyond = edges(far).find(
+      (there) =>
+        there[1] > far[1] &&
+        !edges(first).some((near) => key(near) === key(there))
+    )!,
+    rivers = new Set([key(first), key(far)]),
+    terrainAt = (x: number, y: number): string =>
+      (x + y) % 3 === 0 ? 'Hills' : 'Grassland',
+    riverAt = (x: number, y: number) => rivers.has(`${x},${y}`),
+    changing = createRelief({
+      layout,
+      source: sourceFor(topology, terrainAt, riverAt),
+    }),
+    [fu, fv] = layout.centre(...first),
+    // The course the first square makes, as it's drawn.
+    shape = () =>
+      JSON.stringify(
+        changing.courses().find(({ u, v }) => Math.hypot(u - fu, v - fv) < 1e-9)
+          ?.course.points
+      ),
+    before = shape();
+
+  rivers.add(key(beyond));
+  changing.refresh([beyond]);
+
+  const fresh = createRelief({
+      layout,
+      source: sourceFor(topology, terrainAt, riverAt),
+    }),
+    wrong: string[] = [],
+    [bu, bv] = layout.centre(...beyond);
+
+  for (let u = Math.min(fu, bu) - 1.5; u <= Math.max(fu, bu) + 1.5; u += 0.1) {
+    for (
+      let v = Math.min(fv, bv) - 1.5;
+      v <= Math.max(fv, bv) + 1.5;
+      v += 0.1
+    ) {
+      if (
+        JSON.stringify(changing.sample(u, v)) !==
+        JSON.stringify(fresh.sample(u, v))
+      ) {
+        wrong.push(`${u.toFixed(1)},${v.toFixed(1)}`);
+      }
+    }
+  }
+
+  expect(
+    `${topologyId}: a river beyond a course's far end turns it, and refreshed with it, the land's as if made afresh`,
+    [
+      changing.courses().length,
+      JSON.stringify(changing.courses().map(({ course }) => course.points)) ===
+        JSON.stringify(fresh.courses().map(({ course }) => course.points)),
+      before !== undefined && shape() !== before,
+      wrong.slice(0, 3),
+    ],
+    [2, true, true, []]
+  );
+});
+
 // White water (`foamAt`): none where the water falls less steeply than `RAPIDS.from`, all white from `RAPIDS.full`, and
 //  between, more the steeper, east or south; none where it's at the sea's level, flat, however the land under it falls;
 //  by the slope just either side of a point, not a bank a little off. Each point of a river's water as white as
@@ -1623,10 +1912,10 @@ ids.forEach((topologyId) => {
   );
 }
 
-// On each grid, a square never seen among mountains (#1393), with a river round it through every square beside it:
-//  where the river cuts the land seen at its edges (its banks reach them on the hex grid, hardly on the iso and not on
-//  the square), it cuts the land carried on into the square never seen as it cuts the land seen, so there's no wall
-//  there; but not under sea level.
+// On each grid, a square never seen among mountains (#1393), with a river round it through every square beside it, and
+//  with one along the row above it: where the river cuts the land seen at its edges (its banks reach them on the hex
+//  grid, from the row above as it bends, hardly on the iso and not on the square), it cuts the land carried on into the square
+//  never seen as it cuts the land seen, so there's no wall there; but not under sea level.
 ids.forEach((topologyId) => {
   const topology = topologyFor({ width, height, topologyId }),
     layout = groundLayoutFor({
@@ -1649,39 +1938,55 @@ ids.forEach((topologyId) => {
       layout,
       source: sourceFor(topology, terrainAt, () => false),
     }),
-    relief = createRelief({
-      layout,
-      source: sourceFor(topology, terrainAt, (x, y) => ring.has(`${x},${y}`)),
-    }),
+    reliefs = [
+      createRelief({
+        layout,
+        source: sourceFor(topology, terrainAt, (x, y) => ring.has(`${x},${y}`)),
+      }),
+      // As each bends its own way, a few: some bend near enough to cut it, and none so near its bed's beside it.
+      ...[1, 2, 3, 4, 5, 6, 7, 8].map((seed) =>
+        createRelief({
+          layout,
+          seed,
+          source: sourceFor(
+            topology,
+            terrainAt,
+            (x, y) => y === unseen[1] - 1 && x >= 2 && x <= 9
+          ),
+        })
+      ),
+    ],
     [cu, cv] = layout.centre(...unseen),
     outline = layout.outline(...unseen),
     walls: string[] = [];
   let cutAtEdge = 0,
     under = 0;
 
-  outline.forEach(([au, av], corner) => {
-    const [bu, bv] = outline[(corner + 1) % outline.length]!;
+  reliefs.forEach((relief) =>
+    outline.forEach(([au, av], corner) => {
+      const [bu, bv] = outline[(corner + 1) % outline.length]!;
 
-    for (let step = 1; step < 40; step++) {
-      const along = step / 40,
-        pu = au + (bu - au) * along,
-        pv = av + (bv - av) * along,
-        du = (pu - cu) * 1e-7,
-        dv = (pv - cv) * 1e-7,
-        inside = relief.height(pu - du, pv - dv),
-        outside = relief.height(pu + du, pv + dv);
+      for (let step = 1; step < 40; step++) {
+        const along = step / 40,
+          pu = au + (bu - au) * along,
+          pv = av + (bv - av) * along,
+          du = (pu - cu) * 1e-7,
+          dv = (pv - cv) * 1e-7,
+          inside = relief.height(pu - du, pv - dv),
+          outside = relief.height(pu + du, pv + dv);
 
-      cutAtEdge += outside < dry.height(pu + du, pv + dv) - 0.02 ? 1 : 0;
-      under += inside < 0 ? 1 : 0;
+        cutAtEdge += outside < dry.height(pu + du, pv + dv) - 0.02 ? 1 : 0;
+        under += inside < 0 ? 1 : 0;
 
-      if (Math.abs(inside - Math.max(0, outside)) > 1e-6) {
-        walls.push(`${corner}@${along}: ${inside} ${outside}`);
+        if (Math.abs(inside - Math.max(0, outside)) > 1e-6) {
+          walls.push(`${corner}@${along}: ${inside} ${outside}`);
+        }
       }
-    }
-  });
+    })
+  );
 
   expect(
-    `${topologyId}: a river round a square never seen cuts the land carried on into it as it cuts the land seen, with no step at their edge, and not under sea level`,
+    `${topologyId}: a river round a square never seen, or beside it, cuts the land carried on into it as it cuts the land seen, with no step at their edge, and not under sea level`,
     [topologyId !== 'hex-odd-r' || cutAtEdge > 0, walls.slice(0, 3), under],
     [true, [], 0]
   );
