@@ -46,9 +46,11 @@ export type WalkPoint = {
   //  when it's taken a copy of the world round.
   via?: readonly (readonly [number, number])[];
   // Where the roads and railroads on its square meet, off its middle, as an offset from it (`SquareOverlay#junction`:
-  //  on a mountain, beside its peak): a walk that passes through the square rather than stopping goes by there, not
-  //  up to the middle and back. None is the middle.
+  //  on a mountain, beside its peak): a walk that passes through the square along them rather than stopping goes by
+  //  there, not up to the middle and back. None is the middle.
   junction?: readonly [number, number];
+  // How far over the land there it stands, as over its middle (`middleLift`). None is none.
+  junctionLift?: number;
 };
 
 /** How fast a walk goes. */
@@ -111,6 +113,9 @@ export const CLIMB = 1;
 //  flying.
 const BESIDE = 0.05,
   ALOFT_BESIDE = 0.02;
+
+// How short a piece of the way a step bends along is, at most, to be none: as long as a rounding error, at most.
+const NO_LENGTH = 1e-6;
 
 // How it moves: from `from` steps along its path at `started`, going `speed` steps a ms, up to `pace` at `rise` steps a
 //  ms², then on at `top`, then stopping at `fall`, to `to`.
@@ -571,31 +576,38 @@ export class Walks {
 
     // Where it was to stop is a square it passes through now: through its middle, not in front of a city there, where
     //  that moves it no more than a hundredth of a square from where it's drawn, as when a GoTo's steps come together.
-    //  Where its routes meet off its middle, beside a mountain's peak, by there, on the road, not up to the middle and
-    //  back down: the way there along the road ends there, and the way on starts there.
-    if (
-      last.middle !== undefined &&
-      into *
-        Math.hypot(last.middle[0] - last.at[0], last.middle[1] - last.at[1]) <
-        0.01
-    ) {
-      const { junction } = last,
-        at: readonly [number, number] =
-          junction === undefined
-            ? last.middle
-            : [last.middle[0] + junction[0], last.middle[1] + junction[1]];
+    //  Where its routes meet off its middle, beside a mountain's peak, and it comes and goes on along them, by there
+    //  instead, on the road, not up to the middle and back down: the way there along the road ends there, and the way
+    //  on starts there; but through the middle, as ever, where it's too far on to go by there without a jump.
+    if (last.middle !== undefined) {
+      const { junction, middle } = last,
+        meets: readonly [number, number] | null =
+          junction === undefined ||
+          (last.via?.length ?? 0) === 0 ||
+          (arrive.via?.length ?? 0) === 0
+            ? null
+            : [middle[0] + junction[0], middle[1] + junction[1]],
+        moves = (to: readonly [number, number]): number =>
+          into * Math.hypot(to[0] - last.at[0], to[1] - last.at[1]),
+        through = (
+          at: readonly [number, number],
+          lift: number | undefined
+        ): WalkPoint => ({
+          at,
+          lift: lift ?? 0,
+          middle,
+          ...(last.middleLift === undefined
+            ? {}
+            : { middleLift: last.middleLift }),
+          // Still along the road there, as it bends.
+          ...(last.via === undefined ? {} : { via: last.via }),
+        });
 
-      walk.points[end] = {
-        at,
-        lift: junction === undefined ? last.middleLift ?? 0 : 0,
-        middle: last.middle,
-        ...(last.middleLift === undefined
-          ? {}
-          : { middleLift: last.middleLift }),
-        ...(junction === undefined ? {} : { junction }),
-        // Still along the road there, as it bends.
-        ...(last.via === undefined ? {} : { via: last.via }),
-      };
+      if (meets !== null && moves(meets) < 0.01) {
+        walk.points[end] = through(meets, last.junctionLift);
+      } else if (moves(middle) < 0.01) {
+        walk.points[end] = through(middle, last.middleLift);
+      }
     }
 
     walk.points.splice(0, passed);
@@ -619,6 +631,9 @@ export class Walks {
             ] as [number, number],
           }),
       ...(arrive.junction === undefined ? {} : { junction: arrive.junction }),
+      ...(arrive.junctionLift === undefined
+        ? {}
+        : { junctionLift: arrive.junctionLift }),
       ...(arrive.via === undefined ? {} : { via: arrive.via }),
     });
     walk.squares.push(to);
@@ -731,11 +746,28 @@ export class Walks {
     }
 
     const [mu, mv] = middle(b),
-      way: (readonly [number, number])[] = [
-        a.at,
+      // The points it passes, each once: a piece of no length, as from where a square's routes meet to the start of
+      //  the road on, which is there, goes no way, so it would turn it to face straight on for an instant.
+      way = [
         ...b.via.map(([du, dv]) => [mu + du, mv + dv] as const),
         b.at,
-      ],
+      ].reduce(
+        (kept: (readonly [number, number])[], point, index, all) => {
+          const before = kept[kept.length - 1]!;
+
+          if (
+            Math.hypot(point[0] - before[0], point[1] - before[1]) > NO_LENGTH
+          ) {
+            kept.push(point);
+          } else if (index === all.length - 1 && kept.length > 1) {
+            // Ending where it's bound, exactly.
+            kept[kept.length - 1] = point;
+          }
+
+          return kept;
+        },
+        [a.at]
+      ),
       lengths = way
         .slice(1)
         .map((to, index) =>
