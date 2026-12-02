@@ -29,6 +29,17 @@ export const PLANT_KINDS = [
   // Not plants, but scattered as they are: rocks, and a cactus.
   'rock',
   'cactus',
+  // Crops, sown in a field's rows (the 3D map's `overlay/crops.ts`): grain, rice shoots, vegetables and vines; and olive
+  //  and apple trees for groves and orchards, each drawn by a broadleaf's model where a set has none of its own
+  //  (`PLANT_BASE`). A date grove's palms are `palm`.
+  'wheat',
+  'barley',
+  'millet',
+  'rice',
+  'vegetables',
+  'vines',
+  'olive',
+  'apple',
 ] as const;
 
 /** What grows: one of `PLANT_KINDS`. */
@@ -44,6 +55,8 @@ export const PLANT_BASE: { readonly [kind in PlantKind]?: PlantKind } = {
   birch: 'broadleaf',
   tropical: 'broadleaf',
   banana: 'palm',
+  olive: 'broadleaf',
+  apple: 'broadleaf',
 };
 
 /**

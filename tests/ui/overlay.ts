@@ -70,6 +70,13 @@ import overlayMesh, {
   soup,
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
 import {
+  CROPS,
+  CROP_GROUNDS,
+  CROP_SHAPE_COLOURS,
+  CropKind,
+  cropAt,
+} from '@civ-clone/ui-map-3d/overlay/crops';
+import {
   BANK,
   FLOOR,
   MEANDER,
@@ -369,7 +376,10 @@ expect(
 const withoutFarmsteads = (
   mesh: ReturnType<typeof overlayMesh>
 ): ReturnType<typeof overlayMesh> => {
-  const farm = FARMSTEAD_COLOURS.map((css) => new Color(css)),
+  // Farms' buildings, and the crops in their fields, which stand on the land rather than lying on it.
+  const farm = [...FARMSTEAD_COLOURS, ...CROP_SHAPE_COLOURS].map(
+      (css) => new Color(css)
+    ),
     kept: number[] = [],
     keptColours: number[] = [],
     keptNormals: number[] = [];
@@ -980,6 +990,233 @@ expect(
     'on every grid, an open square’s special takes the same room, whatever its seed',
     (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).map(roomsOn),
     [[0.2], [0.2], [0.16]]
+  );
+}
+
+// Crops (docs/3d-renderer.md §5.4): a field's rows are sown with a crop that suits its land and its latitude, rice in
+//  the tropics and wheat towards the poles, in patches a square or two across, the same each time; each row in its
+//  crop's colour with its plants on it, on farmland two crops in turn; drawn with a set's models where it has them,
+//  none under water, and few enough for fields everywhere.
+{
+  const period = { u: 32, v: null },
+    // Each crop's share of a terrain's squares, over a world 32 across and 16 down, all at `latitude`.
+    shares = (terrain: string, latitude: number) => {
+      const counts = new Map<CropKind, number>();
+
+      for (let x = 0; x < 32; x++) {
+        for (let y = 0; y < 16; y++) {
+          const crop = cropAt(
+            terrain,
+            x + 0.5,
+            y + 0.5,
+            period,
+            () => latitude
+          );
+
+          counts.set(crop, (counts.get(crop) ?? 0) + 1);
+        }
+      }
+
+      return Object.fromEntries(
+        [...counts].map(([crop, count]) => [crop, count / (32 * 16)])
+      ) as Partial<Record<CropKind, number>>;
+    },
+    tropical = shares('Grassland', 0.05),
+    polar = shares('Grassland', 0.9),
+    hillsWarm = shares('Hills', 0.3),
+    hillsCold = shares('Hills', 0.9),
+    // How often a square's neighbour across or down grows the same as it.
+    together = (() => {
+      let same = 0,
+        pairs = 0;
+
+      for (let x = 0; x < 31; x++) {
+        for (let y = 0; y < 15; y++) {
+          const here = cropAt('Plains', x + 0.5, y + 0.5, period, () => 0.4);
+
+          [
+            [1, 0],
+            [0, 1],
+          ].forEach(([dx, dy]) => {
+            pairs++;
+            same +=
+              cropAt(
+                'Plains',
+                x + dx! + 0.5,
+                y + dy! + 0.5,
+                period,
+                () => 0.4
+              ) === here
+                ? 1
+                : 0;
+          });
+        }
+      }
+
+      return same / pairs;
+    })();
+
+  expect(
+    'crops suit the land and its latitude: rice in the tropics, wheat towards the poles, olives on warm hills and apples on cold ones, barley on tundra, and on a terrain with none of its own, grassland’s; in patches, the same each time',
+    [
+      (tropical.rice ?? 0) > 0.6,
+      (polar.wheat ?? 0) > 0.5,
+      polar.rice ?? 0,
+      (hillsWarm.olive ?? 0) > 0.1,
+      (hillsCold.apple ?? 0) > 0.4,
+      hillsCold.olive ?? 0,
+      shares('Tundra', 0.5).barley,
+      JSON.stringify(shares('Forest', 0.3)) ===
+        JSON.stringify(shares('Grassland', 0.3)),
+      together > 0.5,
+      cropAt('Plains', 5.5, 7.5, period, () => 0.4) ===
+        cropAt('Plains', 5.5, 7.5, period, () => 0.4),
+    ],
+    [true, true, 0, true, true, 0, 1, true, true, true]
+  );
+
+  // A field at (x, 3), laid with a set's model for every crop, `model-<kind>`; at `latitude`, on `height`'s land.
+  const sown = (
+      improvements: string[],
+      terrain: string,
+      x: number,
+      latitude = 0.5,
+      height?: (u: number, v: number) => number
+    ) => {
+      const at = { ...place(x, 3, { height }), latitude },
+        mesh = overlayMesh(16, 0, [
+          {
+            overlay: overlayFor(square(improvements, { terrain }), [])!,
+            place: { ...at, plantModel: (kind: string) => `model-${kind}` },
+          },
+        ]),
+        crop = cropAt(terrain, x + 0.5, 3.5, period, () => latitude);
+
+      return { mesh, crop };
+    },
+    plantsOf = (mesh: ReturnType<typeof overlayMesh>) =>
+      Object.fromEntries(
+        Object.entries(mesh.plants).map(([model, laid]) => [
+          model,
+          Array.from({ length: laid.length / PLANT_NUMBERS }, (_, n) =>
+            Array.from(laid.slice(n * PLANT_NUMBERS, (n + 1) * PLANT_NUMBERS))
+          ),
+        ])
+      ),
+    hasColour = (mesh: ReturnType<typeof overlayMesh>, css: string) => {
+      const { r, g, b } = new Color(css);
+
+      for (let at = 0; at < mesh.colours.length; at += 3) {
+        if (
+          Math.abs(mesh.colours[at]! - r) +
+            Math.abs(mesh.colours[at + 1]! - g) +
+            Math.abs(mesh.colours[at + 2]! - b) <
+          1e-5
+        ) {
+          return true;
+        }
+      }
+
+      return false;
+    },
+    irrigated = sown(['Irrigation'], 'Grassland', 4),
+    irrigatedPlants = plantsOf(irrigated.mesh),
+    farmland = sown(['Irrigation', 'Farmland'], 'Grassland', 4),
+    farmlandPlants = plantsOf(farmland.mesh),
+    companion = CROPS[irrigated.crop].companion;
+
+  expect(
+    'a field’s rows are its crop’s colour with its plants on them, as tall as the map’s own of the kind; on farmland, its crop’s and another’s in turn',
+    [
+      hasColour(irrigated.mesh, CROPS[irrigated.crop].ground),
+      Object.keys(irrigatedPlants),
+      (irrigatedPlants[`model-${irrigated.crop}`] ?? []).length > 3,
+      (irrigatedPlants[`model-${irrigated.crop}`] ?? []).every(
+        ([, , , tall]) =>
+          tall! >= PLANT_HEIGHT[irrigated.crop] * 0.9 * 0.85 - 1e-9 &&
+          tall! <= PLANT_HEIGHT[irrigated.crop] * 1.1 + 1e-9
+      ),
+      hasColour(farmland.mesh, CROPS[farmland.crop].ground),
+      hasColour(farmland.mesh, CROPS[companion].ground),
+      Object.keys(farmlandPlants).sort(),
+      JSON.stringify(sown(['Irrigation'], 'Grassland', 4).mesh) ===
+        JSON.stringify(irrigated.mesh),
+    ],
+    [
+      true,
+      [`model-${irrigated.crop}`],
+      true,
+      true,
+      true,
+      true,
+      [`model-${farmland.crop}`, `model-${companion}`].sort(),
+      true,
+    ]
+  );
+
+  // Half the square at (17, 3) under water, the west half: its crops only on the east half (where they stand in the
+  //  chunk's overlay, from its corner at 16).
+  const wet = sown(['Irrigation'], 'Grassland', 17, 0.5, (u) =>
+      u < 17.5 ? -0.05 : 0.02
+    ),
+    wetPlants = Object.values(plantsOf(wet.mesh)).flat();
+
+  // The most each terrain's crops cost on its fields and farmland, with the built-in set's shapes (their triangles) and
+  //  with a set's models (how many plants), at the equator, the middle latitudes and towards the poles.
+  const shapes = CROP_SHAPE_COLOURS.map((css) => new Color(css));
+  const terrains = [
+      'Grassland',
+      'Plains',
+      'Desert',
+      'Hills',
+      'River',
+      'Tundra',
+    ],
+    costs = terrains.flatMap((terrain) =>
+      [0.05, 0.4, 0.85].flatMap((latitude) =>
+        [['Irrigation'], ['Irrigation', 'Farmland']].map((improvements) => {
+          const built = overlayMesh(16, 0, [
+              {
+                overlay: overlayFor(square(improvements, { terrain }), [])!,
+                place: { ...place(9, 3), latitude },
+              },
+            ]),
+            { mesh } = sown(improvements, terrain, 9, latitude);
+
+          let triangles = 0;
+
+          for (let at = 0; at < built.colours.length; at += 9) {
+            triangles += shapes.some(
+              ({ r, g, b }) =>
+                Math.abs(built.colours[at]! - r) +
+                  Math.abs(built.colours[at + 1]! - g) +
+                  Math.abs(built.colours[at + 2]! - b) <
+                1e-5
+            )
+              ? 1
+              : 0;
+          }
+
+          return {
+            triangles,
+            copies: Object.values(mesh.plants).reduce(
+              (sum, laid) => sum + laid.length / PLANT_NUMBERS,
+              0
+            ),
+          };
+        })
+      )
+    );
+
+  expect(
+    'none under water; and a field’s or farmland’s crops cost at most 400 triangles with the built-in set’s shapes, or 60 of a set’s plants',
+    [
+      wetPlants.length > 0,
+      wetPlants.filter(([u]) => u! + 16 < 17.5).length,
+      Math.max(...costs.map(({ triangles }) => triangles)) <= 400,
+      Math.max(...costs.map(({ copies }) => copies)) <= 60,
+    ],
+    [true, 0, true, true]
   );
 }
 
@@ -3230,7 +3467,7 @@ const landOf = (
       return [];
     }
 
-    // But farms' buildings, which stand on the land.
+    // But farms' buildings and crops, which stand on the land.
     const corners = pointsOf(withoutFarmsteads(mesh)),
       samples: [number, number, number][] = [];
 
@@ -6468,8 +6705,11 @@ expect(
       }
 
       const points = pointsOf(mesh),
-        rows = points.map(([, , v]) => v),
-        span: [number, number] = [Math.min(...rows), Math.max(...rows)],
+        // Not spread into Math.min and Math.max: a chunk of fields with their crops has more points than a call takes.
+        span = points.reduce<[number, number]>(
+          ([low, high], [, , v]) => [Math.min(low, v), Math.max(high, v)],
+          [Infinity, -Infinity]
+        ),
         drawnAt = overlayCopies([[0, 0]], span, extent, period, true);
 
       return points.filter(
@@ -6576,8 +6816,10 @@ expect(
 expect(
   'fields, a fortress or an airbase clear the ground of it',
   [
+    // Sown as Grassland's fields are, as a terrain with no crops of its own is (`crops.ts`).
     laidAt(forest(['Irrigation'])!).length ===
-      laidAt(overlayFor(square(['Irrigation']), [])!).length,
+      laidAt(overlayFor(square(['Irrigation'], { terrain: 'Grassland' }), [])!)
+        .length,
     laidAt(forest(['Fortress'])!).length ===
       laidAt(overlayFor(square(['Fortress']), [])!).length,
   ],
@@ -6936,11 +7178,12 @@ expect(
       return { laid, grown, taken, houses: eavesIn(laid) };
     },
     fields = laidOut(on(['Irrigation'], 'Grassland', city(20))),
-    field = new Color('#7da33f'),
+    // Its rows, in their crops' colours (`crops.ts`).
+    grounds = CROP_GROUNDS.map((css) => new Color(css)),
     fieldPoints: Point[] = [];
 
   for (let point = 0; point < fields.laid.positions.length; point += 3) {
-    if (isColour(fields.laid, point, field)) {
+    if (grounds.some((ground) => isColour(fields.laid, point, ground))) {
       fieldPoints.push([
         fields.laid.positions[point]!,
         fields.laid.positions[point + 2]!,
@@ -7014,6 +7257,30 @@ expect(
         ).length,
     ],
     [true, true, 0, [true, true, 0], [true, true, 0], true, true, 0]
+  );
+
+  // Nor do its crops stand among them: none of their built-in shapes' points is inside a house.
+  const crops = CROP_SHAPE_COLOURS.map((css) => new Color(css)),
+    cropPoints: Point[] = [];
+
+  for (let point = 0; point < fields.laid.positions.length; point += 3) {
+    if (crops.some((crop) => isColour(fields.laid, point, crop))) {
+      cropPoints.push([
+        fields.laid.positions[point]!,
+        fields.laid.positions[point + 2]!,
+      ]);
+    }
+  }
+
+  expect(
+    'beside a city of 20, the crops on its fields stand clear of its houses',
+    [
+      cropPoints.length > 0,
+      cropPoints.filter((point) =>
+        fields.houses.some((corners) => fromShape(point, corners) === 0)
+      ).length,
+    ],
+    [true, 0]
   );
 
   // At the shore, where the land dips under the sea across half the square beside a city of 20: its houses stand out of

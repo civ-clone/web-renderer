@@ -1158,6 +1158,41 @@ Each is looked up by its type name in the model set.
   its half, five sleepers evenly along it, square to it. Where a square has both, the railroad takes the ways it joins
   from the road; the two bend as one, as the pairing takes both's ways.
 - **Irrigation and Farmland:** fields laid over the square, with ditches running from water. Farmland is denser.
+  - **As built, its crops** (`overlay/crops.ts`): a field's sown with a crop that suits its land and its latitude, so
+    fields vary across the map as woods do, rather than being the same green strips everywhere.
+    - **Which:** each terrain's crops (`CROP_TABLE`), each with a weight at the equator and at the poles, as woods'
+      stands have theirs, a weight that falls below none on the way growing the crop only on the equator's side of
+      where it does. Crops grow in patches about a square or two across, on woods' stands' lattice (`standAt`), each
+      patch's crop chosen by its weight at the patch's latitude, so a square's crop comes from where it is on the world:
+      the same whatever its neighbours, and the same laid again.
+
+      | Terrain | Its crops |
+      |---|---|
+      | Grassland | rice in the tropics, wheat towards the poles, and an apple orchard now and then |
+      | Plains | millet in the heat, wheat, barley in the cold |
+      | Desert | a grove of date palms, and vegetables |
+      | Hills | rice terraces in the tropics, olives where it's warm, vines where it's temperate, apples where it's cool |
+      | River (Civ1's) | rice where it's warm, vegetables where it's not |
+      | Tundra (Civ2 irrigates it) | barley |
+      | Any other | grassland's |
+
+    - **Its rows:** each row's strip is its crop's colour (`CROPS`: gold wheat, pale barley, olive millet, green rice
+      and vegetables, grass under trees), so it shows however few of its plants are drawn, with the ditches between as
+      before. Its plants stand on it (`sow`): on a jittered grid their `spacing` of their heights apart along the row
+      and across it, inside it, as many across as fit, each turned its own way but a vine row's, along the row; none
+      under water; 0.9 to 1.1 of their usual size (a date grove's palms 0.85 of a wild palm's). They're laid along the
+      pieces of the row that are left clear of houses and rivers (`rowAround`), so they keep clear of them as the rows
+      do.
+    - **Farmland** is sown with two crops in turn, six rows: its crop and its companion, gold with green (wheat with
+      vegetables, barley with millet, rice with wheat as they're grown in turn), so it's told from irrigation at a
+      glance as the 2D map's striped farmland is.
+    - **Drawn** as plants are (§5.1): each crop is a kind of plant (`PLANT_KINDS`: `wheat`, `barley`, `millet`, `rice`,
+      `vegetables`, `vines`, `olive`, `apple`, and `palm` for date groves), as tall as `PLANT_HEIGHT` says, drawn with
+      a set's model where it has one (`names.plant`), thinned far off as its trees are, or the built-in set's shape: a
+      tuft of grain or rice (five triangles), a low leafy head, a mound of vine, or a small tree. A set with no olive or
+      apple of its own draws its broadleaf for them (`PLANT_BASE`).
+    - **Cost:** a field's or farmland's crops are at most 400 triangles with the built-in set's shapes, about 100 to
+      340, and at most 60 of a set's plants, about 8 to 36 (the overlay's tests check every terrain at three latitudes).
   - **As built, its farm** (#1335): where no city's houses have spread onto the square, a farm's buildings stand among
     its fields, square with their rows: a farmhouse (its walls and roof their own colours, so a city's houses are told
     from it), a red barn with a gabled roof, and haystacks, or on farmland a silo. They take the room left inside the
@@ -2418,7 +2453,8 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
     site, nor with anything a URL reads as other than it says (`%`, `?`, `#`, a space or a control character);
   - each unit type it draws, by the engine's name for it, drawn by one of its models;
   - each plant it draws, where it draws any (`names.plant`, #1335): by the 3D map's kind (`PLANT_KINDS`: `conifer`,
-    `broadleaf`, `palm`, `deadTree` and the rest), or a kind on a terrain of its own (`Jungle:broadleaf`, the terrain
+    `broadleaf`, `palm`, `deadTree` and the rest, and the crops a field's sown with, `wheat`, `rice` and the rest,
+    §5.4), or a kind on a terrain of its own (`Jungle:broadleaf`, the terrain
     letters only), drawn by one of its models;
   - each special it draws, where it draws any (`names.special`, §5.2): by the engine's name for the feature (`Horse`),
     or the feature on a terrain of its own (`Tundra:Game`), letters only and never a river, drawn by one of its models,

@@ -71,6 +71,7 @@ import celebrationPieces from './celebration';
 import { EraLook, ROOFS, STOREY, UNDATED, buildingOf, lookOf } from './eras';
 import { ditherRank } from './thinning';
 import { standAt } from './stands';
+import { CROPS, CROP_GROUNDS, CropKind, cropAt, sownWith } from './crops';
 import { wonderSiteOn } from './wonders';
 import {
   WALL as GREAT_WALL,
@@ -275,8 +276,6 @@ const STEP = 0.06,
   RAIL = '#a9abae',
   SLEEPER = '#5e432b',
   DITCH = '#4f87b0',
-  FIELD = '#7da33f',
-  FARMLAND = ['#c2b448', '#8fae3e'],
   STONE = '#9d968a',
   TARMAC = '#4a4c50',
   WOOD = '#6b4a2e',
@@ -1931,19 +1930,27 @@ export const channelAcross = (
   return low === Infinity ? null : [low - GAP, high + GAP];
 };
 
-// Rows of crops across the square, with ditches between them: more rows, and yellower, for farmland. They give way to a
-//  city's houses on the square, stopping short of them, and to the rivers through it, stopping short of their channels.
+// Rows of crops across the square, with ditches between them (docs/3d-renderer.md §5.4): sown with a crop that suits
+//  its land and its latitude (`crops.ts`), each row in its crop's colour with its plants standing on it; more rows on
+//  farmland, sown with two crops in turn. They give way to a city's houses on the square, stopping short of them, and to
+//  the rivers through it, stopping short of their channels.
 const fields = (
   layer: Layer,
   kind: 'irrigation' | 'farmland',
-  houses: readonly (readonly (readonly [number, number])[])[]
+  houses: readonly (readonly (readonly [number, number])[])[],
+  terrain: string
 ): void => {
-  const { centre, inner } = layer.place,
+  const { centre, inner, period, latitude } = layer.place,
+    latitudeAt = layer.place.latitudeAt ?? (() => latitude),
+    sown = sownWith(
+      cropAt(terrain, centre[0], centre[1], period, latitudeAt),
+      kind === 'farmland'
+    ),
     rows = kind === 'farmland' ? 6 : 4,
     // Inside the square's outline, a diamond or a hex as much as a square, so fields don't run into their neighbours'.
     reach = inner * 0.9,
     width = (reach * 2) / rows,
-    across = (v: number, wide: number, colour: string, lift: number): void =>
+    pieces = (v: number, wide: number) =>
       rowAround(
         centre[0] - reach,
         centre[0] + reach,
@@ -1951,18 +1958,78 @@ const fields = (
         wide,
         houses,
         layer.channels
-      ).forEach(([a, b]) => layer.strip([a, v], [b, v], wide, colour, lift));
+      );
 
   for (let row = 0; row < rows; row++) {
-    across(
-      centre[1] - reach + width * (row + 0.5),
-      width * 0.8,
-      kind === 'farmland' ? FARMLAND[row % 2]! : FIELD,
-      LIFT.field
-    );
+    const crop = sown[row % sown.length]!,
+      v = centre[1] - reach + width * (row + 0.5),
+      wide = width * 0.8;
+
+    pieces(v, wide).forEach(([a, b], piece) => {
+      layer.strip([a, v], [b, v], wide, CROPS[crop].ground, LIFT.field);
+      sow(layer, crop, [a, b], v, wide, row * 16 + piece);
+    });
 
     if (row > 0) {
-      across(centre[1] - reach + width * row, 0.016, DITCH, LIFT.ditch);
+      const ditch = centre[1] - reach + width * row;
+
+      pieces(ditch, 0.016).forEach(([a, b]) =>
+        layer.strip([a, ditch], [b, ditch], 0.016, DITCH, LIFT.ditch)
+      );
+    }
+  }
+};
+
+// How big a crop's plants are against their usual (`PLANT_HEIGHT`), from the smallest to the biggest; a date grove's
+//  palms smaller than a wild one's.
+const SOWN = [0.9, 1.1] as const,
+  GROVE_PALM = 0.85;
+
+/**
+ * A row's piece from `a` to `b` along the row at `v`, `wide` across, sown with `crop`'s plants: on a jittered grid its
+ *  `spacing` of their heights apart along it and across it, inside it, as many across as fit; each turned its own
+ *  way, a vine row's along the row; none under water. Each ranked for thinning by a number of its own, the `piece`th
+ *  of the square's.
+ */
+const sow = (
+  layer: Layer,
+  crop: CropKind,
+  [a, b]: readonly [number, number],
+  v: number,
+  wide: number,
+  piece: number
+): void => {
+  const { seed } = layer.place,
+    { spacing, colour, detail } = CROPS[crop],
+    usual = crop === 'palm' ? GROVE_PALM : 1,
+    step = PLANT_HEIGHT[crop] * usual * spacing,
+    across = Math.max(1, Math.floor(wide / step)),
+    along = Math.max(0, Math.floor((b - a) / step)),
+    // The built-in set's shape's colours, where no set draws it.
+    plant: Plant = { kind: crop, count: 1, size: SOWN, colour, detail };
+
+  for (let i = 0; i < along; i++) {
+    for (let j = 0; j < across; j++) {
+      const n = 3000 + piece * 4096 + (i * across + j) * 8,
+        u =
+          a +
+          (b - a) * ((i + 0.5) / along) +
+          (fraction(seed, n) - 0.5) * step * 0.3,
+        w =
+          v +
+          wide * ((j + 0.5) / across - 0.5) +
+          (fraction(seed, n + 1) - 0.5) * step * 0.3,
+        size = usual * (SOWN[0] + (SOWN[1] - SOWN[0]) * fraction(seed, n + 2)),
+        facing =
+          crop === 'vines'
+            ? (fraction(seed, n + 3) - 0.5) * 0.2
+            : fraction(seed, n + 3) * Math.PI * 2;
+
+      if (layer.ground(u, w) < 0) {
+        continue;
+      }
+
+      grow(layer, plant, crop, u, w, size, facing, fraction(seed, n + 4));
     }
   }
 };
@@ -3636,8 +3703,8 @@ export const MINE_COLOURS = {
   iron: IRON,
 } as const;
 
-/** The colours fields are drawn in: irrigation's crops, farmland's two, and the ditches between their rows. */
-export const FIELD_COLOURS: readonly string[] = [FIELD, ...FARMLAND, DITCH];
+/** The colours fields are drawn in: each crop's rows (`crops.ts`), and the ditches between them. */
+export const FIELD_COLOURS: readonly string[] = [...CROP_GROUNDS, DITCH];
 
 /**
  * The colours a farm's buildings are drawn in, among its fields, none a city's: its farmhouse's walls and roof, its
@@ -5271,6 +5338,15 @@ const ROOM: { [kind in PlantKind]: number } = {
   reeds: 0.03,
   rock: 0.04,
   cactus: 0.03,
+  // Crops, sown in a field's rows, which keep clear of what's there themselves (`fields`).
+  wheat: 0.03,
+  barley: 0.03,
+  millet: 0.035,
+  rice: 0.025,
+  vegetables: 0.03,
+  vines: 0.03,
+  olive: 0.05,
+  apple: 0.05,
 };
 
 /**
@@ -5293,6 +5369,14 @@ export const PLANT_HEIGHT: { readonly [kind in PlantKind]: number } = {
   reeds: 0.07,
   rock: 0.032,
   cactus: 0.1,
+  wheat: 0.06,
+  barley: 0.06,
+  millet: 0.07,
+  rice: 0.055,
+  vegetables: 0.05,
+  vines: 0.06,
+  olive: 0.11,
+  apple: 0.11,
 };
 
 // One plant, standing at (`u`, `v`), `s` times its usual size, turned `facing` about the vertical, with its `rank` for
@@ -5536,6 +5620,59 @@ const grow = (
           lean === 0 ? colour : detail,
           [0, facing, lean * 0.18]
         )
+      );
+      break;
+    case 'wheat':
+    case 'barley':
+    case 'millet':
+    case 'rice': {
+      // A tuft of stalks, its ears its colour: five triangles, as a field holds dozens.
+      const tall = PLANT_HEIGHT[kind] * s;
+
+      layer.solid(
+        tier,
+        [u, y + tall / 2, v],
+        [0.04 * s, tall, 0.04 * s],
+        colour,
+        [0, facing, 0]
+      );
+      break;
+    }
+    case 'vegetables':
+      // A low leafy head.
+      layer.solid(
+        tier,
+        [u, y + 0.025 * s, v],
+        [0.05 * s, 0.05 * s, 0.05 * s],
+        colour,
+        [0, facing, 0]
+      );
+      break;
+    case 'vines':
+      // A length of a vine row, trained along its wire, along the way it's turned: a long low mound.
+      layer.solid(
+        tier,
+        [u, y + 0.03 * s, v],
+        [0.055 * s, 0.06 * s, 0.025 * s],
+        colour,
+        [0, facing, 0]
+      );
+      break;
+    case 'olive':
+    case 'apple':
+      // A small fruit tree: a short trunk and a round crown.
+      layer.solid(
+        stem,
+        [u, y + 0.025 * s, v],
+        [0.012 * s, 0.05 * s, 0.012 * s],
+        detail
+      );
+      layer.solid(
+        crown,
+        [u, y + 0.07 * s, v],
+        [0.07 * s, 0.08 * s, 0.07 * s],
+        colour,
+        [0, facing, 0]
       );
       break;
     case 'rock':
@@ -6560,7 +6697,12 @@ export const layOverlay = (
       farm.push(...farmstead(layer, overlay.irrigation, [fu, fv], room));
     }
 
-    fields(layer, overlay.irrigation, [...houses, ...farm, ...standing]);
+    fields(
+      layer,
+      overlay.irrigation,
+      [...houses, ...farm, ...standing],
+      overlay.terrain
+    );
   }
 
   // What grows there, but not on cleared ground: fields, a fortress, an airbase, a Wonder's square. Woods as one canopy
