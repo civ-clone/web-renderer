@@ -908,6 +908,7 @@ export class MapView3D implements MapRenderer {
         ids,
         across: Math.max(...sizes.map(({ across }) => across)),
         along: Math.max(...sizes.map(({ along }) => along)),
+        tall: Math.max(...sizes.map(({ tall }) => tall)),
       });
     });
 

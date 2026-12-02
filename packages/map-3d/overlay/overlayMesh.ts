@@ -101,6 +101,8 @@ export type SpecialModels = {
   ids: readonly string[];
   across: number;
   along: number;
+  // How tall the tallest of them stands over its origin, in its own units; none known, as tall as it's long.
+  tall?: number;
 };
 
 /**
@@ -4825,9 +4827,26 @@ const FISH_LEAP = { above: 0.025, raised: 0.6 },
 // How long a special's piece drawn by a set's model is, laid round a point as the built-in set's are, at its own size:
 //  as long as the built-in set's whale (its back, 0.24 long, and its flukes past it) and fish (0.065), and the rest as
 //  a crop's.
+// A peat stack's turves, from the bottom: the special's own colour (none here), then drier and lighter by turns.
+const PEAT_LAYERS: readonly (string | null)[] = [null, '#6b5034', null];
+
 const SPECIAL_MODEL_LENGTH: {
   readonly [shape in SpecialLook['shape']]?: number;
 } = { whale: 0.13 + 0.0175 + 0.12, fish: 0.065 };
+
+/**
+ * How tall a special's piece drawn by a set's model is at most, as a share of how long it's laid, so a tall thin plant
+ *  (a palm, a spice's stems) is no taller beside the rest than the built-in set's are.
+ */
+export const SPECIAL_MODEL_TALL = 1.5;
+
+/**
+ * How many of a special's pieces a set's models lay, where it's fewer than the built-in set's: a set's log pile is a
+ *  pile, not a log, and an oasis's palms stand round the pool the map lays, as the built-in set's do.
+ */
+export const SPECIAL_MODEL_COUNT: {
+  readonly [shape in SpecialLook['shape']]?: number;
+} = { logs: 2, oasis: 3 };
 
 /**
  * One special drawn by a set's models (`models`), round `at`, as big as `room` has space for, each copy laid as a set's
@@ -4907,16 +4926,32 @@ const specialModels = (
   }
 
   const afloat = look.shape === 'fish' || look.shape === 'whale',
+    count = Math.min(look.count, SPECIAL_MODEL_COUNT[look.shape] ?? Infinity),
     f = Math.min(1, room / (specialReach(look) ?? room)),
-    out = look.count === 1 ? 0 : (look.shape === 'fish' ? 0.08 : 0.075) * f,
-    // As long as its piece, and never reaching past its room from the ring, whatever its own width.
+    // An oasis's palms round its pool's edge, as the built-in set's are.
+    out =
+      count === 1
+        ? 0
+        : (look.shape === 'fish'
+            ? 0.08
+            : look.shape === 'oasis'
+            ? 0.09
+            : 0.075) * f,
+    length = (SPECIAL_MODEL_LENGTH[look.shape] ?? 0.15) * f,
+    // As long as its piece, never reaching past its room from the ring, whatever its own width, and no taller than
+    //  `SPECIAL_MODEL_TALL` of its length.
     scale = Math.min(
-      ((SPECIAL_MODEL_LENGTH[look.shape] ?? 0.15) * f) /
-        Math.max(along * 2, 1e-6),
-      Math.max(room - out, 0) / Math.max(Math.hypot(along, across), 1e-6)
+      length / Math.max(along * 2, 1e-6),
+      Math.max(room - out, 0) / Math.max(Math.hypot(along, across), 1e-6),
+      (length * SPECIAL_MODEL_TALL) / Math.max(models.tall ?? along * 2, 1e-6)
     );
 
-  ring(layer, look.count, at, out, n).forEach(([u, v, angle], index) => {
+  // An oasis's pool, the map's own, as the built-in set's, its palms round it.
+  if (look.shape === 'oasis' && !inTheSea(layer.ground(...at))) {
+    layer.disc(at, 0.1 * f, look.detail ?? look.colour, LIFT.detail);
+  }
+
+  ring(layer, count, at, out, n).forEach(([u, v, angle], index) => {
     const y = layer.ground(u, v, afloat),
       // Every third fish leaping clear of the water, as the built-in set's do.
       leaps = look.shape === 'fish' && fishLeaps(index, member);
@@ -5220,12 +5255,19 @@ const special = (
         break;
       }
       case 'peat':
-        layer.solid(
-          box,
-          [u, y + 0.015, v],
-          [0.075 * f, 0.03, 0.05 * f],
-          look.colour,
-          [0, turn, 0]
+        // A stack of cut turves, each layer a little smaller, dark and light by turns, as cut peat dries.
+        PEAT_LAYERS.forEach((colour, layerIndex) =>
+          layer.solid(
+            box,
+            [u, y + 0.005 + layerIndex * 0.01, v],
+            [
+              (0.075 - layerIndex * 0.006) * f,
+              0.01,
+              (0.05 - layerIndex * 0.004) * f,
+            ],
+            colour ?? look.colour,
+            [0, turn + (layerIndex % 2) * 0.12, 0]
+          )
         );
         break;
       default:

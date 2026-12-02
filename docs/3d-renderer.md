@@ -927,8 +927,9 @@ How plants are placed:
     for them all apart (a small square, a strip of land, inside a fortress), what they took is given back and they're
     laid together as above. A lone fish is drawn by its own length, not its shoal's ring.
   - **The rest:** Civ1's shield on grassland (and Civ2's resources) is a stack of six logs, their cut ends pale; ores,
-    crops and turf are piles and clumps round a point; a shoal of fish swims round where its fish can't be laid apart,
-    one in three leaping (and as many apart); a whale spouts; an oasis's palms lean out round its pool.
+    crops and turf are piles and clumps round a point (peat stacks of cut turves, dark and lighter by turns); a shoal of
+    fish swims round where its fish can't be laid apart, one in three leaping (and as many apart); a whale spouts; an
+    oasis's palms lean out round its pool.
   - **The debug page** lays out every special, one to a square, with `specials=1` (plan 2.1).
   - **A set's specials** (`names.special`, §10): where a set of models draws a special, it's laid with the set's
     models, as a set's trees are, and none of the built-in set's shapes with them (`specialModels` in
@@ -943,6 +944,10 @@ How plants are placed:
     - **The rest** lie round a ring as the built-in set's pieces do, each as long as its piece and never reaching past
       its room: a whale (0.27 at its own size, back and flukes) and fish (0.065) at the water's surface, on their
       origins (a whale's at its waterline, a fish's at its middle), the rest 0.15 long on the land, none in the sea.
+      None is taller than 1.5 of its length (`SPECIAL_MODEL_TALL`, by its model's height, `SpecialModels#tall`), so a
+      tall thin plant, a palm or spice's stems, stands no taller beside the rest than the built-in set's. Fewer where a
+      set's model is a group itself (`SPECIAL_MODEL_COUNT`): two log piles for a grassland's shield, not six logs, and
+      three palms round an oasis's pool, which the map lays, as the built-in set's.
     - **Drawn** instanced, a draw for each model's parts in each chunk at each copy of the world, never thinned far
       off as trees are. A model that can't be had leaves the built-in set's beast.
     - **Idling:** a beast whose model has a rigged copy with an idle clip (`rigged` in the manifest) idles near the
@@ -1821,11 +1826,13 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     and plinth, its box's middle on the site's, turned with it, as big as fits the site across and deep and no taller
     than 1.75 of its width (`WONDER_TALL`), so a slender tower isn't shrunk to its footprint's height. On land it
     stands on its plinth from the lowest of its box; at sea, with no plinth, its origin on the water's surface, its
-    waterline. So far: the Pyramids, the Statue of Liberty, Shakespeare's Theatre, Women's Suffrage, the Hoover Dam,
-    King Richard's Crusade, Magellan's Expedition, Darwin's Voyage and the Eiffel Tower, from models-realistic-by;
-    the Hanging Gardens, the Colossus, the Lighthouse, the Great Library, the Oracle and Sun Tzu's War Academy, from
-    models-0ad; Michelangelo's Chapel, Marco Polo's Embassy, J.S. Bach's Cathedral, the United Nations, the Manhattan
-    Project, the Apollo Program, SETI and the Cure for Cancer, from models-realistic-cc0.
+    waterline. Every Wonder but the Great Wall, whose run the map lays (below): the Pyramids, the Statue of Liberty,
+    Shakespeare's Theatre, Women's Suffrage, the Hoover Dam, King Richard's Crusade, Magellan's Expedition, Darwin's
+    Voyage, the Eiffel Tower and Copernicus' Observatory, from models-realistic-by; the Hanging Gardens, the Colossus,
+    the Lighthouse, the Great Library, the Oracle and Sun Tzu's War Academy, from models-0ad; Michelangelo's Chapel,
+    Marco Polo's Embassy, J.S. Bach's Cathedral, Leonardo's Workshop, Isaac Newton's College, Adam Smith's Trading
+    Co., the United Nations, the Manhattan Project, the Apollo Program, SETI and the Cure for Cancer, from
+    models-realistic-cc0.
   - **The Great Wall's run** (`wonders.ts`'s `wallRuns`, `walls.ts`): from its own square, its gate, along its city's
     edge each way, through the squares beside each across an edge, as far as two each way (`WALL_REACH`): each the next
     of its city's squares as far out as its own that a Wonder could stand on, with no special, and no Wonder's square;
