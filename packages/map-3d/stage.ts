@@ -81,12 +81,15 @@ import {
 import { plantMatrices, plantsKept } from './overlay/thinning';
 import { FIELD_OF_VIEW, Orbit, eye, sightFor } from './camera/orbit';
 import Water, {
+  AFLOAT_ORDER,
   Clouds,
   GRID_ORDER,
   Ground,
   HIGHLIGHT_ORDER,
+  SHALLOW,
   SMOG_ORDER,
 } from './water';
+import { afloatMaterial, afloatSpecials } from './afloat';
 import YieldIcons from './yieldIcons';
 import shadowSides, { heightsOf } from './shadowFit';
 import Badges from './markers/badges';
@@ -351,6 +354,8 @@ type PlantModel = {
   reach: number;
   // Drawn fewer when it's small on the screen, as plants are; not a special's beasts.
   thinned: boolean;
+  // Whether it swims in the sea, fish or whales (`afloat.ts`): drawn after the sea, seen through the water under it.
+  afloat?: boolean;
 };
 
 export type StageOptions = {
@@ -1986,6 +1991,10 @@ export const createStage: StageFactory = (
               }
               grown.castShadow = true;
               grown.receiveShadow = true;
+              // After the sea, so it doesn't hide what swims in it (`AFLOAT_ORDER`).
+              if (model.afloat) {
+                grown.renderOrder = AFLOAT_ORDER;
+              }
               drawn.add(grown);
             })
           );
@@ -2673,6 +2682,15 @@ export const createStage: StageFactory = (
 
           const key = modelKey(url, id),
             { made, size } = specialModelOf(model);
+
+          // Fish or whales: drawn after the sea, seen through the water under its surface.
+          if (afloatSpecials(specials)) {
+            made.afloat = true;
+            made.parts = made.parts.map((part) => ({
+              ...part,
+              material: afloatMaterial(part.material, SHALLOW),
+            }));
+          }
 
           plantModels.set(key, made);
           specialised?.(

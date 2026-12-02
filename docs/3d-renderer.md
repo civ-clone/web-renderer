@@ -968,8 +968,17 @@ How plants are placed:
       models in the order its set names them, spaced by the biggest model's reach: as big as its room allows, and no
       longer than the built-in set's beast at its biggest, so a herd is as big beside the rest as it was.
     - **The rest** lie round a ring as the built-in set's pieces do, each as long as its piece and never reaching past
-      its room: a whale (0.27 at its own size, back and flukes) and fish (0.065) at the water's surface, on their
+      its room: a whale (0.27 at its own size, back and flukes) and fish (0.1) at the water's surface, on their
       origins (a whale's at its waterline, a fish's at its middle), the rest 0.15 long on the land, none in the sea.
+    - **Seen through the water** (#1510, `afloat.ts`): a set's fish and whales (`afloatSpecials`) are drawn after the
+      sea (`AFLOAT_ORDER`, between it and the grid's lines), so it doesn't hide them, as it did all but their backs:
+      what's of each under the surface fades with depth to 0.4 of it by 0.08 down (`AFLOAT`, `afloatSeen`), and is
+      tinted towards the shallows' colour by up to 0.55 (`afloatTint`), as though seen through the water. A copy of
+      each of their materials, its own program, does it, by where each point of each copy is.
+    - **A shoal's splashes** (`SHOAL_SPLASH`): fish are small at play's zoom, so a shoal, the built-in set's or a
+      set's, is marked on the water: a flat white splash under each fish that leaps and two drops beside it on the
+      shoal's side, and a ripple over each that swims, just over the surface, so the sea doesn't cover them. White on
+      the water, they find a shoal from afar, and reach no further than its fish do.
       None is taller than 1.5 of its length (`SPECIAL_MODEL_TALL`, by its model's height, `SpecialModels#tall`), so a
       tall thin plant, a palm or spice's stems, stands no taller beside the rest than the built-in set's. Fewer where a
       set's model is a group itself (`SPECIAL_MODEL_COUNT`): two log piles for a grassland's shield, not six logs. An

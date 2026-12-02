@@ -1,0 +1,129 @@
+// What swims in the sea on the 3D map (#1510, `afloat.ts`), without a GPU:
+//  - a set's model drawing fish or whales swims, by the special's name or its terrain's and name; nothing else does;
+//  - what's under the sea's surface is seen through the water: all of it at the surface and over it, less the deeper
+//    to `AFLOAT.seen` of it by `AFLOAT.fade` under, and tinted towards the water's colour as much as `AFLOAT.tint`;
+//  - its material's a copy, drawn with what's see-through, the original left as it was, its own program, doing what the
+//    original did first and then the same as the tested copies, with the same numbers;
+//  - it's drawn after the sea and before the grid's lines.
+
+import { Color, MeshStandardMaterial } from 'three';
+import {
+  AFLOAT,
+  afloatMaterial,
+  afloatSeen,
+  afloatSpecials,
+  afloatTint,
+} from '@civ-clone/ui-map-3d/afloat';
+import {
+  AFLOAT_ORDER,
+  GRID_ORDER,
+  SEA_ORDER,
+  SHALLOW,
+} from '@civ-clone/ui-map-3d/water';
+
+const failures: string[] = [];
+let checks = 0;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+  checks++;
+
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    failures.push(
+      `${description}\n    expected: ${JSON.stringify(
+        expected
+      )}\n    actual:   ${JSON.stringify(actual)}`
+    );
+  }
+};
+
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+
+expect(
+  'fish and whales swim, by their own names or their terrain’s and theirs; nothing else does',
+  [
+    afloatSpecials(['Fish']),
+    afloatSpecials(['Ocean:Fish']),
+    afloatSpecials(['Horse', 'Whales']),
+    afloatSpecials(['Horse']),
+    afloatSpecials(['Fishing']),
+    afloatSpecials([]),
+  ],
+  [true, true, true, false, false, false]
+);
+
+expect(
+  'all of it seen at the sea’s surface and over it; less the deeper, to `seen` by `fade` under; tinted as much as `tint` there',
+  [
+    afloatSeen(0.05),
+    afloatSeen(0),
+    near(afloatSeen(-AFLOAT.fade), AFLOAT.seen),
+    near(afloatSeen(-1), AFLOAT.seen),
+    afloatSeen(-AFLOAT.fade / 2) < 1 &&
+      afloatSeen(-AFLOAT.fade / 2) > AFLOAT.seen,
+    afloatTint(0.05),
+    afloatTint(0),
+    near(afloatTint(-AFLOAT.fade), AFLOAT.tint),
+  ],
+  [1, 1, true, true, true, 0, 0, true]
+);
+
+{
+  const original = new MeshStandardMaterial({ roughness: 0.85 }),
+    // What the original does as it's made ready, which the copy does first.
+    marker = '// as the original';
+
+  original.onBeforeCompile = (shader) => {
+    shader.fragmentShader = `${marker}\n${shader.fragmentShader}`;
+  };
+
+  const afloat = afloatMaterial(original, SHALLOW),
+    shader = {
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: '#include <begin_vertex>',
+      fragmentShader: '#include <color_fragment>',
+    };
+
+  afloat.onBeforeCompile(shader as never, undefined as never);
+
+  expect(
+    'a swimmer’s material is a see-through copy with a program of its own, the original as it was, and is under the surface as its tested copies are, with their numbers',
+    [
+      afloat !== original,
+      afloat.transparent,
+      afloat.depthWrite,
+      original.transparent,
+      afloat.customProgramCacheKey() !== original.customProgramCacheKey(),
+      shader.fragmentShader.includes(marker),
+      shader.vertexShader.includes('afloatAt = instanceMatrix * afloatAt;'),
+      shader.vertexShader.includes('vAfloatY = (modelMatrix * afloatAt).y;'),
+      shader.fragmentShader.includes(
+        `float afloatUnder = smoothstep(0.0, ${AFLOAT.fade}, -vAfloatY);`
+      ),
+      shader.fragmentShader.includes(
+        `diffuseColor.rgb = mix(diffuseColor.rgb, afloatWater, ${AFLOAT.tint} * afloatUnder);`
+      ),
+      shader.fragmentShader.includes(
+        `diffuseColor.a *= 1.0 - ${1 - AFLOAT.seen} * afloatUnder;`
+      ),
+      (shader.uniforms['afloatWater']?.value as Color).equals(SHALLOW),
+    ],
+    [true, true, true, false, true, true, true, true, true, true, true, true]
+  );
+}
+
+expect(
+  'what swims is drawn after the sea and before the grid’s lines',
+  AFLOAT_ORDER > SEA_ORDER && AFLOAT_ORDER < GRID_ORDER,
+  true
+);
+
+if (failures.length > 0) {
+  process.stderr.write(
+    `FAIL afloat: ${
+      failures.length
+    } of ${checks} checks failed\n  ${failures.join('\n  ')}\n`
+  );
+  process.exit(1);
+}
+
+process.stdout.write(`PASS afloat (${checks} checks)\n`);

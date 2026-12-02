@@ -59,6 +59,9 @@ export type Ground = {
  *  colour (`smoke.ts`).
  */
 export const SEA_ORDER = 1,
+  // What swims in the sea (`afloat.ts`), after it, so it isn't hidden under it, and before the grid's lines, which are
+  //  drawn over it as over the sea.
+  AFLOAT_ORDER = 1.1,
   GRID_ORDER = 1.2,
   HIGHLIGHT_ORDER = 1.25,
   SMOG_ORDER = 1.5,
@@ -105,9 +108,10 @@ export const shoreClear = (depth: number, falls: number): number =>
     smooth(0, SHORE.clearUnder, depth) *
     0.94;
 
-// Clear and green-blue at the shore, deep blue out at sea, as linear colours.
-const SHALLOW = new Color('#3f8a8c'),
-  DEEP = new Color('#173a52'),
+// Clear and green-blue at the shore, deep blue out at sea, as linear colours: the shallow what swims in it is tinted
+//  towards, seen through it (`afloat.ts`).
+export const SHALLOW = new Color('#3f8a8c');
+const DEEP = new Color('#173a52'),
   FOAM = new Color('#e8eeee');
 
 const vertexShader = /* glsl */ `

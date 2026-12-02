@@ -33,6 +33,7 @@ import overlayFor, {
   townSeedOf,
 } from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import overlayMesh, {
+  SHOAL_SPLASH,
   AIRBASE_COLOURS,
   BRIDGE,
   BRIDGE_COLOURS,
@@ -584,6 +585,24 @@ expect(
   ],
   [true, true]
 );
+
+// A shoal's splashes (#1510): flat on the sea's surface, just over it, under each fish that leaps and over each that
+//  swims, so it's seen from afar, white on the water: white points just over the surface, round its fish.
+{
+  const band = pointsOf(fishMesh).filter(
+      ([, y], point) =>
+        y > SHOAL_SPLASH.above - 0.0011 &&
+        y < SHOAL_SPLASH.above + 0.0011 &&
+        [0, 1, 2].every((at) => (fishMesh.colours[point * 3 + at] ?? 0) > 0.8)
+    ),
+    us = band.map(([u]) => u);
+
+  expect(
+    'a shoal lays splashes and ripples flat on the sea’s surface, white, about its fish',
+    [band.length > 0, us.length > 0 && Math.max(...us) - Math.min(...us) > 0.1],
+    [true, true]
+  );
+}
 
 // Specials are big enough to be seen at play's zoom (#1335): on flat land with nothing else on the square, a herd of
 //  horses and seals each reach across over a quarter of the square, a stack of logs (Civ1's shield on grassland) over a

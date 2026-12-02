@@ -1,0 +1,76 @@
+// What swims in the sea on the 3D map (#1510): a set's models of fish and whales. Laid at the sea's surface, most of
+//  each is under it, and the sea's drawn over what's under it at nearly all its colour, so they were all but hidden.
+//  So they're drawn after the sea (`AFLOAT_ORDER` in `water.ts`), and what's of each under the surface as though seen
+//  through the water: fading the deeper it is, to `AFLOAT.seen` of it, and tinted towards the water's colour. Pure:
+//  the stage clones each such model's materials with `afloatMaterial`, and the tests read the same numbers.
+
+import { Color, MeshStandardMaterial } from 'three';
+import { glslNumber, smooth } from './terrain/cover';
+
+/**
+ * How what's under the sea's surface is seen through it, in world units: fading over `fade` under it to `seen` of it,
+ *  and tinted towards the water's colour as much as `tint` there.
+ */
+export const AFLOAT = {
+  fade: 0.08,
+  seen: 0.4,
+  tint: 0.55,
+} as const;
+
+/** Whether a set's model drawing `specials` swims in the sea: fish or whales, by the special's name or `Terrain:name`. */
+export const afloatSpecials = (specials: readonly string[]): boolean =>
+  specials.some((name) => /(^|:)(Fish|Whales)$/.test(name));
+
+/** How much of what's at height `y` (under the sea's surface where it's under 0) is seen, from `AFLOAT.seen` to 1. */
+export const afloatSeen = (y: number): number =>
+  1 - (1 - AFLOAT.seen) * smooth(0, AFLOAT.fade, -y);
+
+/** How much it's tinted towards the water's colour there, from 0 to `AFLOAT.tint`. */
+export const afloatTint = (y: number): number =>
+  AFLOAT.tint * smooth(0, AFLOAT.fade, -y);
+
+/**
+ * A copy of `material` for a model that swims (`afloatSpecials`): drawn with what's see-through, so it can be drawn
+ *  after the sea, and what's of it under the surface faded and tinted towards `water` (`afloatSeen`, `afloatTint`), by
+ *  where each point of it is, each copy of it where it's laid.
+ */
+export const afloatMaterial = (
+  material: MeshStandardMaterial,
+  water: Color
+): MeshStandardMaterial => {
+  const afloat = material.clone(),
+    key = material.customProgramCacheKey();
+
+  afloat.transparent = true;
+  afloat.depthWrite = true;
+  afloat.clippingPlanes = material.clippingPlanes;
+  afloat.onBeforeCompile = (shader, renderer) => {
+    material.onBeforeCompile(shader, renderer);
+    shader.uniforms['afloatWater'] = { value: water.clone() };
+    shader.vertexShader = `varying float vAfloatY;
+${shader.vertexShader.replace(
+  '#include <begin_vertex>',
+  `#include <begin_vertex>
+  vec4 afloatAt = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+    afloatAt = instanceMatrix * afloatAt;
+  #endif
+  vAfloatY = (modelMatrix * afloatAt).y;`
+)}`;
+    shader.fragmentShader = `uniform vec3 afloatWater;
+varying float vAfloatY;
+${shader.fragmentShader.replace(
+  '#include <color_fragment>',
+  `#include <color_fragment>
+  // Under the sea's surface, seen through the water (\`afloatSeen\`, \`afloatTint\`).
+  float afloatUnder = smoothstep(0.0, ${glslNumber(AFLOAT.fade)}, -vAfloatY);
+  diffuseColor.rgb = mix(diffuseColor.rgb, afloatWater, ${glslNumber(
+    AFLOAT.tint
+  )} * afloatUnder);
+  diffuseColor.a *= 1.0 - ${glslNumber(1 - AFLOAT.seen)} * afloatUnder;`
+)}`;
+  };
+  afloat.customProgramCacheKey = () => `${key}-afloat`;
+
+  return afloat;
+};
