@@ -1107,12 +1107,15 @@ Each is looked up by its type name in the model set.
     railroads, a tenth of that (`RAIL`), less than any road's, so a railroad's joined along its own links before any
     road's, and none of its squares is left with no link of its railroad's, to a railroad or a city, drawn: a railroad's
     drawn only along its links. (Links into a city come first of all, so a railroad round a city may be drawn as spurs
-    into it.) On a square grid, links along a trunk (a row every third row, a column every third column) cost 0.4 of the
-    rest (`TRUNK`), so long straight roads are drawn first and the rest branch from them; on other grids, whose rows
-    don't run straight, there are none. Every link into a city's drawn: it's where roads go. `Land` works them out for
-    the whole world (`#drawnLinks`), again once a square's road, railroad or city changes, and lays again the squares at
-    the ends of any link drawn now and not before, or before and not now: a road built or taken up may change which are
-    drawn some way off. With the towns hidden, as though no city stood there. Units still move as the rules have it;
+    into it.) On a square grid, links along a trunk (a row every third row, a column every third column, or where three
+    doesn't divide the world, as many as fit three or more apart, evenly round it, so none's two apart at its seam:
+    `trunkLine`) cost 0.4 of the rest (`TRUNK`), so long straight roads are drawn first and the rest branch from them;
+    on other grids, whose rows don't run straight, there are none. Every link into a city's drawn: it's where roads go.
+    `Land` works them out for the whole world (`#drawnLinks`), again once a square's road, railroad or city changes, and
+    lays again the squares at the ends of any link drawn now and not before, or before and not now: a road built or
+    taken up may change which are drawn some way off, but no others. With the towns hidden, as though no city stood
+    there. A city kept as it was through a battle (`keepCities`) is told to `Land` as it's kept (`Land#cityKept`), so
+    if the world's dropped it already, its links are worked out again with it, and it's laid again as it's kept. Units still move as the rules have it;
     between squares whose link isn't drawn, they walk straight. A road past a square's corner, between two of its
     neighbours, is kept clear of by what grows or stands on it only where that link's drawn (`SquareOverlay#pathLinks`).
   - **As built (`roadHalf` and `routeLeaving` in `overlayMesh.ts`, pairing ways as rivers do, `leavingWay` in

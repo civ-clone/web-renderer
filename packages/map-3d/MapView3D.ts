@@ -1341,6 +1341,8 @@ export class MapView3D implements MapRenderer {
       defender: defender.id,
       patched: false,
     });
+    // Its city laid as it's kept, with the roads it's a hub of, where the world's dropped it already.
+    this.#land.cityKept(defender.tile.x, defender.tile.y);
     // Drawn as the page has it; out of the dark, once it has it there (`#mark`).
     if (attackerUnit !== undefined) {
       this.#walkingUnits.set(attacker.id, attackerUnit);

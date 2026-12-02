@@ -14,6 +14,7 @@ import {
   linkFraction,
   linkKey,
   onTrunk,
+  trunkLine,
 } from '@civ-clone/ui-map-3d/overlay/routeLinks';
 import Land from '@civ-clone/ui-map-3d/Land';
 import World from '@civ-clone/ui-map/components/World';
@@ -70,7 +71,7 @@ const block = (
           b,
           cost: linkCost(
             Math.hypot(du, dv),
-            onTrunk(x!, y!, [du, dv], true),
+            onTrunk(x!, y!, [du, dv], true, [width, height]),
             false,
             linkFraction(linkKey(a, b, width * height))
           ),
@@ -182,11 +183,12 @@ const squaresOf = (count: number) =>
 expect(
   'a link along a trunk costs less than any beside it, a diagonal more than one square on, a railroad’s less than any road’s, each a little more as its seed has it; trunks only on a square grid, every third row and column',
   [
-    onTrunk(1, 0, [1, 0], true) && onTrunk(0, 1, [0, 1], true),
-    onTrunk(1, 1, [1, 0], true) ||
-      onTrunk(1, 1, [0, 1], true) ||
-      onTrunk(0, 0, [1, 1], true) ||
-      onTrunk(1, 0, [1, 0], false),
+    onTrunk(1, 0, [1, 0], true, [12, 12]) &&
+      onTrunk(0, 1, [0, 1], true, [12, 12]),
+    onTrunk(1, 1, [1, 0], true, [12, 12]) ||
+      onTrunk(1, 1, [0, 1], true, [12, 12]) ||
+      onTrunk(0, 0, [1, 1], true, [12, 12]) ||
+      onTrunk(1, 0, [1, 0], false, [12, 12]),
     linkCost(1, true, false, 0) === TRUNK,
     linkCost(1, false, false, 0) === 1,
     linkCost(Math.SQRT2, false, false, 0) === Math.SQRT2,
@@ -554,6 +556,127 @@ expect(
     [true, true]
   );
 });
+
+// Trunks round a world (#1498): every third row or column where three divides it; otherwise as many as fit three or
+//  more apart, evenly, so none's two apart or less, across the world's seam as anywhere (Civ1's world is 80 wide, the
+//  Zulu save's 52, where every third alone would put two trunks one apart at the seam).
+{
+  const gaps = (span: number) => {
+    const lines = Array.from({ length: span }, (_, index) => index).filter(
+      (index) => trunkLine(index, span)
+    );
+
+    return lines.map(
+      (line, at) =>
+        (lines[(at + 1) % lines.length]! - line + span) % span || span
+    );
+  };
+
+  expect(
+    'trunks every third row or column where three divides the world; otherwise as many as fit, three or four apart, across the seam too',
+    [
+      Array.from({ length: 12 }, (_, index) => trunkLine(index, 12)).join(),
+      [80, 52, 13, 4].map((span) => {
+        const apart = gaps(span);
+
+        return [
+          apart.length,
+          Math.min(...apart) >= TRUNK_EVERY,
+          Math.max(...apart) <= TRUNK_EVERY + 1,
+        ];
+      }),
+    ],
+    [
+      Array.from({ length: 12 }, (_, index) => index % 3 === 0).join(),
+      [
+        [26, true, true],
+        [17, true, true],
+        [4, true, true],
+        [1, true, true],
+      ],
+    ]
+  );
+}
+
+// A world of roads 7 by 7 for the links Land draws: a road on every square, and a city where `cityAt` says.
+const roadWorld = (cityAt: (x: number, y: number) => boolean) => {
+  const size = 7;
+
+  return new World({
+    _: 'World',
+    __: ['World', 'DataObject'],
+    id: 'world',
+    width: size,
+    height: size,
+    topologyId: 'square',
+    tiles: Array.from({ length: size * size }, (_, index) => {
+      const x = index % size,
+        y = Math.floor(index / size);
+
+      return {
+        x,
+        y,
+        terrain: { _: 'Grassland', __: ['Grassland'], features: [] },
+        improvements: [{ _: 'Road' }],
+        units: [],
+        city: cityAt(x, y)
+          ? { id: `City-${x}-${y}`, name: 'Kept', growth: { size: 3 } }
+          : null,
+      };
+    }) as never,
+  });
+};
+
+// The links Land draws, as each pair of neighbours with a way along a road between them (`Land#roadPath`).
+const drawnBy = (land: Land, world: World): string[] => {
+  const topology = world.topology(),
+    found: string[] = [];
+
+  for (let y = 0; y < world.height(); y++) {
+    for (let x = 0; x < world.width(); x++) {
+      topology.directions().forEach((direction) => {
+        const at = topology.neighbour(x, y, direction);
+
+        if (
+          at !== null &&
+          (at[1] > y || (at[1] === y && at[0] > x)) &&
+          land.roadPath(x, y, at[0], at[1]) !== null
+        ) {
+          found.push(`${x},${y}>${at[0]},${at[1]}`);
+        }
+      });
+    }
+  }
+
+  return found.sort();
+};
+
+// A city kept through a battle (#1498) after the world's dropped it: laid without it, its links aren't a hub's; kept
+//  (`Land#cityKept`), they're worked out again with it, as on a world with it still there.
+{
+  const world = roadWorld((x, y) => x === 3 && y === 3),
+    land = new Land(world),
+    withCity = drawnBy(land, world),
+    city = world.get(3, 3).city;
+
+  world.get(3, 3).city = null;
+  land.changed([[3, 3]], 0, 0);
+
+  const dropped = drawnBy(land, world);
+
+  land.keepCities((x, y) => (x === 3 && y === 3 ? city : undefined));
+  land.cityKept(3, 3);
+
+  expect(
+    'a city kept after the world’s dropped it is a hub of the links drawn again, as it was',
+    [
+      withCity.filter((link) => link.includes('3,3')).length,
+      dropped.join() === withCity.join(),
+      drawnBy(land, world).join() === withCity.join(),
+    ],
+    [8, false, true]
+  );
+}
 
 if (failures.length > 0) {
   process.stderr.write(

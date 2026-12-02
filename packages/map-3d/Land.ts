@@ -817,6 +817,16 @@ class Land {
     this.#keptCity = keptAt;
   }
 
+  /**
+   * Once `keepCities` says a city for the square at (`x`, `y`) (a battle there begun), the square and those beside it
+   *  laid again where that's changed what's laid on them, and the links drawn worked out again with it (`#relinked`),
+   *  and the squares whose links that changes too: the world may have dropped the city already, and they been laid
+   *  without it. Where it's as the world has it, nothing's changed, and nothing's laid again.
+   */
+  cityKept(x: number, y: number): void {
+    this.#layAgain(this.#besides([[x, y], ...this.#relinked(false, [[x, y]])]));
+  }
+
   // The tile at (`x`, `y`) as it's shown: its city kept as it was (`keepCities`), if one is; none, the towns hidden.
   #shownAt(x: number, y: number): Tile {
     const tile = this.#world.get(x, y),
@@ -1144,7 +1154,8 @@ class Land {
                 square % width,
                 Math.floor(square / width),
                 [offsets[slot * 2]!, offsets[slot * 2 + 1]!],
-                onSquares
+                onSquares,
+                [width, this.#world.height()]
               ),
               (own & theirs & 2) !== 0,
               linkFraction(linkKey(square, other, count))
