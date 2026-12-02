@@ -224,8 +224,9 @@ expect(
       sand = SURFACES.indexOf('sand'),
       [aroundU, aroundV] = layout.centre(6, 5),
       [farU, farV] = layout.centre(width - 1, height - 1),
-      // Grassland's colour, as the land is inland of the coast.
+      // Grassland's colour, as the land is inland of the coast, and the sea floor's, out at sea.
       inland = coast.sample(...layout.centre(1, 5)).colour,
+      deepSea = coast.sample(...layout.centre(9, 5)).colour,
       wetInland: number[] = [],
       notAllWater: string[] = [],
       unlikeSand: string[] = [],
@@ -253,6 +254,25 @@ expect(
           ) > 1e-6
         ) {
           unlikeSand.push(`${u},${v}`);
+        }
+
+        // Its colour, as much the sea floor's as its surface is the floor's sand, and the rest grassland's: the colour
+        //  and the surfaces are weighed alike, so the colour fades as the surfaces do.
+        //  (Not within it, rather than past it, so a colour that's no number fails too.)
+        if (
+          shore.colour.some(
+            (part, at) =>
+              !(
+                Math.abs(
+                  part -
+                    ((inland[at] ?? 0) +
+                      (shore.surfaces[sand] ?? 0) *
+                        ((deepSea[at] ?? 0) - (inland[at] ?? 0)))
+                ) <= 1e-6
+              )
+          )
+        ) {
+          unlikeSand.push(`colour ${u},${v}`);
         }
 
         if (shore.height > -SEA_FLOOR_FADE && shore.height < 0) {

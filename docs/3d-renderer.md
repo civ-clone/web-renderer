@@ -470,8 +470,10 @@ blended across squares.
     plain beside a range isn't lifted either.
   - **The coast** (#1508): the land's colour and surfaces are blended from its squares (§4.3), but take in the sea
     floor's (Ocean's dark blue-grey, and sand) only under the sea: a point 0.01 or more under the sea's level
-    (`SEA_FLOOR_FADE`) takes the whole blend, water squares and all; one at it or above, its land squares' alone; and
-    one between, the two mixed evenly by how far under it is. By its height before rivers cut their channels, so a
+    (`SEA_FLOOR_FADE`) takes the whole blend, water squares and all; one at it or above, its land squares' alone (squares
+    never seen count as land for its colour; its surfaces are the whole blend's where the only land near is never
+    seen); and one between, the two mixed smoothly by how far under it is, rather than the water squares' weights
+    scaled, which let the floor take over within a tiny depth where the land's weight was small. By its height before rivers cut their channels, so a
     river's bed cut under the sea's level near the coast is its land's colour, as the land round it is. So above the
     water a coast is its own land's colour and surface down to the water, ice to the sea's edge on a glacier, rather
     than a band darkened by the floor and grained like sand, and under it, where the sea all but hides it, the floor

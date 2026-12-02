@@ -1428,9 +1428,10 @@ export const createRelief = ({
     }
 
     const carried = (total > 0 ? blended / total : 0) + mountains,
-      // How much of the whole blend it takes, water squares and all, rather than the land squares' alone: all of it
-      //  `SEA_FLOOR_FADE` under the sea's level, none at it or above, evenly between; the whole blend where there's no
-      //  land's to take.
+      // How much of the whole blend it takes, water squares and all, rather than the land squares' alone (squares never
+      //  seen count as land for colour, though they've no surface): all of it `SEA_FLOOR_FADE` under the sea's level,
+      //  none at it or above, smoothly between, the two results mixed rather than the squares' weights scaled, so the
+      //  colour fades as evenly as the height; the whole blend where there's no land's to take.
       sea = 1 - smooth(-SEA_FLOOR_FADE, 0, carried),
       mixed = (
         whole: number,
@@ -1438,12 +1439,10 @@ export const createRelief = ({
         shareOfWhole: number,
         shareOfLand: number
       ): number =>
+        // The land's a part of the whole, so where there's any land, there's a whole.
         land > 0
-          ? (shareOfLand / land) * (1 - sea) +
-            (whole > 0 ? shareOfWhole / whole : shareOfLand / land) * sea
-          : whole > 0
-          ? shareOfWhole / whole
-          : 0,
+          ? (shareOfLand / land) * (1 - sea) + (shareOfWhole / whole) * sea
+          : shareOfWhole / whole,
       [mixedRed, mixedGreen, mixedBlue]: [number, number, number] =
         shades > 0
           ? [
