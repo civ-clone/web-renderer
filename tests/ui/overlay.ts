@@ -60,6 +60,7 @@ import overlayMesh, {
   ROAD_BOW,
   ROOFS,
   ROUTE_COLOURS,
+  WALK_ROOM,
   WATER_GATE,
   layOverlay,
   roadHalf,
@@ -1376,7 +1377,8 @@ expect(
   );
 
   // On a Wonder's square beside two cities, an orchard's or a grove's trees keep clear of the ways units walk into
-  //  them (`WALKWAY`, as the Wonder does), from its middle to where each city's units stand.
+  //  them (`WALKWAY`, as the Wonder does), from its middle to where each city's units stand, and of the ways they walk
+  //  to its other neighbours (`WALK_ROOM`), from its middle to theirs.
   const lanesFrom = (x: number, y: number) =>
       (
         [
@@ -1388,6 +1390,19 @@ expect(
           [
             [x + 0.5, y + 0.5],
             [x + dx + 0.5, y + dy + 0.5 + IN_FRONT_OF_CITY],
+          ] as const
+      ),
+    pathsFrom = (x: number, y: number) =>
+      (
+        [
+          [-1, 0],
+          [0, -1],
+        ] as const
+      ).map(
+        ([dx, dy]) =>
+          [
+            [x + 0.5, y + 0.5],
+            [x + dx + 0.5, y + dy + 0.5],
           ] as const
       ),
     groves = Array.from({ length: 30 }, (_, at) => {
@@ -1402,6 +1417,12 @@ expect(
           beside: [
             [1, 0],
             [0, 1],
+          ],
+          walks: [
+            [1, 0],
+            [0, 1],
+            [-1, 0],
+            [0, -1],
           ],
         },
         {
@@ -1423,16 +1444,20 @@ expect(
 
       return {
         trees: trees.length,
-        astray: trees.filter(([u, , v, tall]) =>
-          lanesFrom(x, y).some(
-            (lane) => toLine(u!, v!, lane) < WALKWAY + REACH * tall! - 1e-9
-          )
+        astray: trees.filter(
+          ([u, , v, tall]) =>
+            lanesFrom(x, y).some(
+              (lane) => toLine(u!, v!, lane) < WALKWAY + REACH * tall! - 1e-9
+            ) ||
+            pathsFrom(x, y).some(
+              (path) => toLine(u!, v!, path) < WALK_ROOM + REACH * tall! - 1e-9
+            )
         ).length,
       };
     });
 
   expect(
-    'on a Wonder’s square, an orchard’s trees keep clear of the ways units walk into the cities beside it',
+    'on a Wonder’s square, an orchard’s trees keep clear of the ways units walk into the cities beside it and off it',
     [
       groves.reduce((sum, { trees }) => sum + trees, 0) > 0,
       groves.reduce((sum, { astray }) => sum + astray, 0),

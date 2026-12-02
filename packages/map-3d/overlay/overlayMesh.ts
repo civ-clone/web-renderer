@@ -2014,9 +2014,9 @@ export const SHOOTS = 0.025;
  *  built-in set's shape, `roomOf`), so none reaches past its ends into a house or a river's channel, and none is
  *  bigger than the row has room for across; none under water. Each stands where it has room clear of the square's
  *  roads, of `claims` (a special, a hut, a mine) and of its rivers' channels, and of the figures on the unit's stand
- *  (`Layer#hasRoom`, `SOWN_STAND`), and a tree of the ways units walk off a Wonder's square (`walks`); where it hasn't, half its size where that has room (`SOWN_EDGE`), and where that
- *  hasn't either, only a shoot lower than the stand, as woods' ground cover does (`COVER_CLEAR`), and no orchard's or
- *  grove's tree. Each ranked for thinning by a number of its own, the `piece`th of the square's.
+ *  (`Layer#hasRoom`, `SOWN_STAND`), and a tree of the ways units walk off a Wonder's square (`walks`); where it hasn't,
+ *  half its size where that has room (`SOWN_EDGE`), and where that hasn't either, only a shoot lower than the stand, as
+ *  woods' ground cover does (`COVER_CLEAR`), and no orchard's or grove's tree. Each ranked for thinning by a number of its own, the `piece`th of the square's.
  */
 const sow = (
   layer: Layer,
@@ -2029,10 +2029,14 @@ const sow = (
   walks: Walks
 ): void => {
   const { seed, centre } = layer.place,
-    // Whether something taking `room` at (`u`, `v`) is clear of the ways units walk off the square (`walksIn`).
-    walkable = (u: number, v: number, room: number): boolean =>
-      walks.lanes.every(([a, b]) => distanceTo(u, v, a, b) >= WALKWAY + room) &&
-      walks.paths.every(([a, b]) => distanceTo(u, v, a, b) >= WALK_ROOM + room),
+    // Whether something taking `room` at (`x`, `y`) is clear of the ways units walk off the square (`walksIn`).
+    walkable = (x: number, y: number, room: number): boolean =>
+      walks.lanes.every(
+        ([from, to]) => distanceTo(x, y, from, to) >= WALKWAY + room
+      ) &&
+      walks.paths.every(
+        ([from, to]) => distanceTo(x, y, from, to) >= WALK_ROOM + room
+      ),
     { spacing, colour, detail, tree } = CROPS[crop],
     usual = crop === 'palm' ? GROVE_PALM : 1,
     // How far one reaches round where it stands, at its usual size.
