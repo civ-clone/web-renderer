@@ -939,6 +939,68 @@ const drawnBy = (land: Land, world: World): string[] => {
   );
 });
 
+// Across hills (#1516): their knolls stand round each square's middle, so a road straight through most of a block of
+//  hills meets at the middle, as on flat land, and goes round a knoll only where its way out crosses one's flank.
+(['square', 'staggered-iso', 'hex-odd-r'] as const).forEach((topologyId) => {
+  const size = 12,
+    world = new World({
+      _: 'World',
+      __: ['World', 'DataObject'],
+      id: 'world',
+      width: size,
+      height: size,
+      topologyId,
+      tiles: Array.from({ length: size * size }, (_, index) => ({
+        x: index % size,
+        y: Math.floor(index / size),
+        isWater: false,
+        isLand: true,
+        goodyHut: null,
+        terrain: { _: 'Hills', __: ['Hills'], features: [] },
+        improvements: [] as { _: string }[],
+        units: [],
+        city: null,
+      })) as never,
+    }),
+    topology = world.topology(),
+    land = new Land(world),
+    ways = topology.edgeDirections();
+  let routes = 0,
+    middle = 0;
+
+  for (let y = 2; y < size - 2; y++) {
+    for (let x = 2; x < size - 2; x++) {
+      const centre = land.layout.centre(x, y);
+
+      ways.slice(0, ways.length / 2).forEach((direction, at) => {
+        const ends = [direction, ways[at + ways.length / 2]!].map((way) => {
+          const [nx, ny] = topology.neighbour(x, y, way)!,
+            [nu, nv] = land.layout.centre(nx, ny);
+
+          return [(centre[0] + nu) / 2, (centre[1] + nv) / 2] as [
+            number,
+            number
+          ];
+        });
+
+        routes++;
+        middle += junctionOf(centre, ends, (u, v) => land.heightAt(u, v)).every(
+          (n) => n === 0
+        )
+          ? 1
+          : 0;
+      });
+    }
+  }
+
+  // About nine in ten, on every grid; three in ten when the biggest knoll stood near the middle.
+  expect(
+    `${topologyId}: a road straight across a square of hills meets at its middle on most squares`,
+    middle / routes > 0.75,
+    true
+  );
+});
+
 if (failures.length > 0) {
   process.stderr.write(
     `FAIL routeLinks: ${

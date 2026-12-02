@@ -1395,7 +1395,7 @@ ids.forEach((topologyId) => {
     one = { u: 0.1, v: 0, reach: 0.2, height: 0.1 };
 
   expect(
-    'a set of hills: 3 or 4 to a square, each inside it, the first the biggest, each its own, the same every time',
+    'a set of hills: 3 or 4 to a square, each inside it and round its middle, leaving it low, the first the biggest, each its own, the same every time',
     [
       sets.every(
         (knolls) =>
@@ -1424,8 +1424,16 @@ ids.forEach((topologyId) => {
       knollHeight([one], 0.4, 0),
       Math.abs(knollHeight([one], 0.2, 0) - 0.05) < 1e-12,
       knollHeight([one, { ...one, height: 0.2 }], 0.1, 0),
+      // The middle left low between them: each at least `clear` of its reach off it.
+      sets.every(
+        (knolls) =>
+          knollHeight(knolls, 0, 0) <=
+          Math.max(...knolls.map(({ height }) => height)) *
+            ((1 + Math.cos(Math.PI * KNOLLS.clear)) / 2) +
+            1e-12
+      ),
     ],
-    [true, 2, true, true, true, true, 0.1, 0, 0, true, 0.2]
+    [true, 2, true, true, true, true, 0.1, 0, 0, true, 0.2, true]
   );
 
   // On a world: a square of Hills among grassland is lifted at its biggest knoll's top by about its height over the

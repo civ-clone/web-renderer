@@ -384,11 +384,10 @@ expect(
       [true, true, true]
     );
     expect(
-      `${topologyId}: a swamp's shore's foam no wider than a hill's by half, where by depth alone it was over two and a half times as wide`,
+      `${topologyId}: a swamp's shore's foam no wider than a hill's by a third, where by depth alone it was over three times as wide`,
       [
-        // About 1.1 to 1.4 times: a hill's steeper shore reads a little narrower from a point either side.
-        edges[0]!.foam < edges[2]!.foam * 1.5,
-        edges[0]!.byDepth > edges[2]!.byDepth * 2.5,
+        edges[0]!.foam < edges[2]!.foam * 1.33,
+        edges[0]!.byDepth > edges[2]!.byDepth * 3,
       ],
       [true, true]
     );

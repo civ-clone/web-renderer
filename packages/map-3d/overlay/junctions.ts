@@ -14,8 +14,9 @@ export const JUNCTION_SAMPLES = 8;
 
 /**
  * How much lower the highest ground its routes cross must be, in world units, for them to meet off the square's
- *  middle: on gentler land, flat or a hill, they meet at the middle, as they always have, and a little change to the
- *  land beside it doesn't swing them from one side to the other.
+ *  middle: on gentler land, flat or a hill's low middle between its knolls, they meet at the middle, as they always
+ *  have, and a little change to the land beside it doesn't swing them from one side to the other. On about one hill
+ *  square in ten, a route's way out crosses a knoll's flank, and they meet beside the middle, so it goes round.
  */
 export const JUNCTION_GAIN = 0.06;
 
