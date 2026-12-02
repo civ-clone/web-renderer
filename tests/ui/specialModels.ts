@@ -21,8 +21,11 @@ import {
   SPECIAL_MODEL_TALL,
   SpecialModels,
   layOverlay,
+  meshOf,
   soup,
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
+import { plantMatrices } from '@civ-clone/ui-map-3d/overlay/thinning';
+import { beastsLaid } from '@civ-clone/ui-map-3d/idling';
 import { beastReach } from '@civ-clone/ui-map-3d/overlay/beasts';
 import Land from '@civ-clone/ui-map-3d/Land';
 import { SWIM, leapLaid } from '@civ-clone/ui-map-3d/swimming';
@@ -732,6 +735,82 @@ const manifestOf = (special: unknown): unknown => ({
             }
           }
         );
+
+        // A shoal's fish leap as often as one another (its number, the same for each), each its own while (its own).
+        if (
+          swimming.some(
+            ([, , , , , , , , , , shoalOf]) => shoalOf !== swimming[0]![10]
+          ) ||
+          new Set(swimming.map(([, , , , , , , , , seed]) => seed)).size !==
+            swimming.length
+        ) {
+          faults.push(
+            `${way}: tuna shoal and seeds ${swimming.map((each) =>
+              each.slice(9)
+            )}`
+          );
+        }
+
+        // Through a chunk's overlay (`meshOf`), relative to its corner as their plants are: each where the stage finds
+        //  its plant's beast (`beastsLaid`), round its centre where it was laid.
+        {
+          const corner: [number, number] = [16, 2],
+            mesh = meshOf(...corner, shoal),
+            relative = mesh.swimmers['tuna'] ?? new Float32Array(),
+            beasts = beastsLaid(
+              'tuna',
+              plantMatrices(mesh.plants['tuna']!, PLANT_NUMBERS, 1),
+              corner
+            ),
+            found = Array.from(
+              { length: relative.length / SWIMMER_NUMBERS },
+              (_, n) => {
+                const at = (k: number) => relative[n * SWIMMER_NUMBERS + k]!,
+                  laid = swimming[n]!;
+
+                return (
+                  beasts.has(
+                    `tuna ${(corner[0] + at(0)).toFixed(3)},${(
+                      corner[1] + at(2)
+                    ).toFixed(3)}`
+                  ) &&
+                  Math.abs(corner[0] + at(4) - laid[4]!) < 1e-5 &&
+                  Math.abs(corner[1] + at(5) - laid[5]!) < 1e-5
+                );
+              }
+            );
+
+          if (found.length !== swimming.length || !found.every(Boolean)) {
+            faults.push(`${way}: tuna through the chunk's overlay ${found}`);
+          }
+        }
+      }
+
+      // A shoal laid together, where there's no sea round the square to lay them apart: each swims round its middle,
+      //  as far out as it's laid, as far as the others.
+      {
+        const tuna: SpecialModels = { ids: ['tuna'], across: 0.12, along: 0.5 },
+          laid = lay('Ocean', 'Fish', tuna, 0.1).swimmers.get('tuna') ?? [],
+          together = Array.from(
+            { length: laid.length / SWIMMER_NUMBERS },
+            (_, n) => laid.slice(n * SWIMMER_NUMBERS, (n + 1) * SWIMMER_NUMBERS)
+          ),
+          [, , , , cu, cv] = together[0] ?? [],
+          out = together.map(([u, , v]) => Math.hypot(u! - cu!, v! - cv!));
+
+        if (
+          together.length !== specialTable.Fish!.count ||
+          together.some(
+            ([, , , , u, v]) =>
+              Math.abs(u! - cu!) > 1e-9 || Math.abs(v! - cv!) > 1e-9
+          ) ||
+          Math.min(...out) < 0.02 ||
+          Math.max(...out) - Math.min(...out) > 1e-9
+        ) {
+          faults.push(
+            `${way}: tuna together ${together.map((each) => each.slice(0, 6))}`
+          );
+        }
       }
     }
   );

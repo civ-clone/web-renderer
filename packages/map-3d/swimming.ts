@@ -188,6 +188,21 @@ const wanderAt = (swimmer: Swimmer, t: number): [number, number] => {
   ];
 };
 
+// How far along its way it's gone where it begins (`gone` at 0): worked out once for each fish, as it's asked for every
+//  time it's posed, and its foam's points each are.
+const gonesAtStart = new WeakMap<Swimmer, number>();
+
+const goneAtStart = (swimmer: Swimmer): number => {
+  let at = gonesAtStart.get(swimmer);
+
+  if (at === undefined) {
+    at = gone(swimmer, 0);
+    gonesAtStart.set(swimmer, at);
+  }
+
+  return at;
+};
+
 const placeAt = (swimmer: Swimmer, t: number): [number, number] => {
   if (inPlace(swimmer)) {
     const [, drift] = wanderAt(swimmer, t);
@@ -205,7 +220,7 @@ const placeAt = (swimmer: Swimmer, t: number): [number, number] => {
     // Which way round: the way it faces, its front along (sin, cos) of it, the way round (-sin, cos) of where it is.
     way = Math.cos(start + swimmer.facing) >= 0 ? 1 : -1,
     // From where it's laid, however far into a leap it's laid.
-    angle = start + (way * (gone(swimmer, t) - gone(swimmer, 0))) / radius,
+    angle = start + (way * (gone(swimmer, t) - goneAtStart(swimmer))) / radius,
     out =
       radius *
       (1 -
@@ -270,17 +285,47 @@ export const SWIM_REACH = Math.max(...SWIM.loops) * 2 + LEAP.height;
  *  it's turned, risen and fallen since.
  */
 export const swimPose = (swimmer: Swimmer, seconds: number): SwimPose => {
-  const raise = (t: number, dip: number) =>
-      leapPitch(leapsAt(swimmer, t).u) + dip,
-    [facing, dip] = headingAt(swimmer, seconds),
-    [facing0, dip0] = headingAt(swimmer, 0),
+  const [facing, dip] = headingAt(swimmer, seconds),
+    start = startOf(swimmer),
     laid = swimmer.leaping ? leapLaid() : { above: 0, raised: 0 };
 
   return {
     at: swimAt(swimmer, seconds),
-    facing: swimmer.facing + facing - facing0,
-    raised: laid.raised + raise(seconds, dip) - raise(0, dip0),
+    facing: swimmer.facing + facing - start.facing,
+    raised: laid.raised + raiseAt(swimmer, seconds, dip) - start.raised,
   };
+};
+
+// How high it is over the surface at `t` on its way, leaping or dipping.
+const heightAt = (swimmer: Swimmer, t: number): number =>
+  leapHeight(leapsAt(swimmer, t).u) + dipAt(swimmer, t);
+
+// How far its front's raised at `t` on its way, leaping, and as it dips (`dip`).
+const raiseAt = (swimmer: Swimmer, t: number, dip: number): number =>
+  leapPitch(leapsAt(swimmer, t).u) + dip;
+
+// Where its way begins, at 0, from which it's posed (`swimPose`, `swimAt`): worked out once for each fish.
+const starts = new WeakMap<
+  Swimmer,
+  { place: [number, number]; height: number; facing: number; raised: number }
+>();
+
+const startOf = (swimmer: Swimmer) => {
+  let start = starts.get(swimmer);
+
+  if (start === undefined) {
+    const [facing, dip] = headingAt(swimmer, 0);
+
+    start = {
+      place: placeAt(swimmer, 0),
+      height: heightAt(swimmer, 0),
+      facing,
+      raised: raiseAt(swimmer, 0, dip),
+    };
+    starts.set(swimmer, start);
+  }
+
+  return start;
 };
 
 /** Where `swimmer` is `seconds` after it began swimming, as `swimPose` has it, alone: (`u`, height, `v`). */
@@ -288,15 +333,16 @@ export const swimAt = (
   swimmer: Swimmer,
   seconds: number
 ): [number, number, number] => {
-  const height = (t: number) =>
-      leapHeight(leapsAt(swimmer, t).u) + dipAt(swimmer, t),
-    [u, v] = placeAt(swimmer, seconds),
-    [u0, v0] = placeAt(swimmer, 0),
+  const [u, v] = placeAt(swimmer, seconds),
+    {
+      place: [u0, v0],
+      height,
+    } = startOf(swimmer),
     above = swimmer.leaping ? leapLaid().above : 0;
 
   return [
     swimmer.home[0] + u - u0,
-    swimmer.home[1] + above + height(seconds) - height(0),
+    swimmer.home[1] + above + heightAt(swimmer, seconds) - height,
     swimmer.home[2] + v - v0,
   ];
 };

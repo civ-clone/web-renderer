@@ -197,13 +197,25 @@ expect(
     still: Swimmer = { ...looping, centre: [home[0], home[2]], seed: 22 },
     loop = frames(looping, 120),
     wander = frames(still, 120),
+    // Whether it goes the way it faces, its nose first, every frame.
+    ahead = (poses: ReturnType<typeof frames>) =>
+      poses.slice(1).every(({ at }, frame) => {
+        const { at: was, facing: way } = poses[frame]!;
+
+        return (
+          (at[0] - was[0]) * Math.sin(way) + (at[2] - was[2]) * Math.cos(way) >
+          0
+        );
+      }),
     from = (poses: ReturnType<typeof frames>) =>
       poses.map(({ at }) => Math.hypot(at[0] - home[0], at[2] - home[2]));
 
   expect(
-    'a fish apart swims round its own loop, through where it’s laid, as wide as it’s given; one with room for none turns and drifts a little where it is, and dips and leaps there',
+    'a fish apart swims round its own loop, through where it’s laid, as wide as it’s given, nose first, as a shoal’s do; one with room for none turns and drifts a little where it is, and dips and leaps there',
     [
       near(swimPose(looping, 0).facing, facing),
+      ahead(loop),
+      shoal.every((fish) => ahead(frames(fish, 60))),
       Math.max(...from(loop)) <= 0.055 * 2 + 1e-6,
       Math.max(...from(loop)) > 0.055 * 1.5,
       near(swimPose(still, 0).facing, facing),
@@ -216,7 +228,7 @@ expect(
       Math.min(...wander.map(({ at }) => at[1] - home[1])) < -SWIM.dip / 2,
       Math.max(...wander.map(({ at }) => at[1] - home[1])) > LEAP.height * 0.9,
     ],
-    [true, true, true, true, true, true, true, true, true, true]
+    [true, true, true, true, true, true, true, true, true, true, true, true]
   );
 }
 

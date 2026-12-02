@@ -4332,7 +4332,12 @@ export class MapView3D implements MapRenderer {
     if (again || !this.#mayIdle()) {
       const squares = new Map<string, string[]>();
 
-      if (this.#mayIdle()) {
+      // Drawn back too far for any to swim, the fish aren't gathered (`idleSquares` would take none).
+      if (
+        this.#mayIdle() &&
+        this.#orbit.distance <=
+          (this.#swimmers.size > 0 ? IDLE_DISTANCE_OUT : IDLE_DISTANCE)
+      ) {
         this.#stage.swimmers().forEach(([u, v], fish) => {
           const [x, y] = this.#land.layout.tileAt(u, v),
             square = `${x},${y}`;

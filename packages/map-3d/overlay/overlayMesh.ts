@@ -5008,17 +5008,20 @@ type FishLaid = {
 
 /**
  * Where a fish apart swims (`SWIM.loops`): round the middle of the widest loop through where it's laid, along the way it
- *  faces, on its left or its right, that's all sea, clear of all else that's taken room on its square (but its own),
+ *  faces, on its left or its right, that's all sea, clear of all else that's taken room on its square (but its own) and
+ *  of the loops its mates swim (`loops`),
  *  of its lines and of the unit's stand; out past the square's edge, at sea, where it must; or none, with room for none,
  *  and it swims where it is.
  */
 const loopOf = (
   layer: Layer,
-  { home: [u, , v], facing, length, seed }: FishLaid
+  { home: [u, , v], facing, length, seed }: FishLaid,
+  loops: readonly (readonly [number, number, number])[]
 ): [number, number] | null => {
-  const taken = layer.taken.filter(
-      ([tu, tv]) => Math.hypot(tu - u, tv - v) > 1e-6
-    ),
+  const taken = [
+      ...layer.taken.filter(([tu, tv]) => Math.hypot(tu - u, tv - v) > 1e-6),
+      ...loops,
+    ],
     left = seed % 2 === 0;
 
   for (const radius of SWIM.loops) {
@@ -5051,11 +5054,23 @@ const loopOf = (
 
 // Each fish laid, by its model, as `SWIMMER_NUMBERS` numbers, to swim: a shoal's round its middle, one apart round its
 //  own loop (`loopOf`), where it has room for one, or where it is.
-const settleSwimmers = (layer: Layer): void =>
+const settleSwimmers = (layer: Layer): void => {
+  // The loops taken so far, each as far round its middle as it reaches, so no two cross and their fish swim through
+  //  one another.
+  const loops: [number, number, number][] = [];
+
   layer.fish.forEach((fish) => {
-    // With room for no loop, where it's laid: it swims where it is (`SWIM.wander`).
-    const centre = fish.around ??
-      loopOf(layer, fish) ?? [fish.home[0], fish.home[2]];
+    const loop = fish.around === null ? loopOf(layer, fish, loops) : null,
+      // With room for no loop, where it's laid: it swims where it is (`SWIM.wander`).
+      centre = fish.around ?? loop ?? [fish.home[0], fish.home[2]];
+
+    if (loop !== null) {
+      loops.push([
+        ...loop,
+        Math.hypot(fish.home[0] - loop[0], fish.home[2] - loop[1]) +
+          fish.length / 2,
+      ]);
+    }
 
     const laid = layer.soup.swimmers.get(fish.id) ?? [];
 
@@ -5070,6 +5085,7 @@ const settleSwimmers = (layer: Layer): void =>
     );
     layer.soup.swimmers.set(fish.id, laid);
   });
+};
 
 // A peat stack's turves, from the bottom: the special's own colour (none here), then drier and lighter by turns.
 const PEAT_LAYERS: readonly (string | null)[] = [null, '#6b5034', null];

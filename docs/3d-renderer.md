@@ -1008,9 +1008,10 @@ How plants are placed:
       - **Its way:** a shoal laid together mills round its middle, each along its ring as it's laid facing, drawing
         in a little now and then (`SWIM.breathe`), never further out than it's laid, so it keeps to its room. A fish
         apart swims round its own loop through where it's laid, along the way it faces (`loopCentre`): the widest of
-        `SWIM.loops` that's all sea, clear of all else on its square that's taken room, of its lines (a city's piers)
-        and of the unit's stand, out past the square's edge at sea where it must (`loopOf`, once all that's laid has
-        taken its room). With room for none, it swims where it is: turning a little either way and drifting back and
+        `SWIM.loops` that's all sea, clear of all else on its square that's taken room and of its mates' loops, of its
+        lines (a city's piers) and of the unit's stand, out past the square's edge at sea where it must (`loopOf`, once
+        all that's laid has taken its room). It sees only its own square, so a loop past its edge may cross a
+        neighbour's. With room for none, it swims where it is: turning a little either way and drifting back and
         forth (`SWIM.wander`, `drift`). Each dips under the surface now and then (`SWIM.dip`), back at it round a leap.
       - **Its leaps:** each leaps clear of the water now and then, a smooth hump (`leapHeight`), its front raised as
         it leaves the water and lowered as it comes back, turning over through it and before and after under the
@@ -1018,10 +1019,12 @@ How plants are placed:
         another, each its own while into it, so none gains on another round its shoal by more than a leap takes it.
         One laid leaping is laid `LEAP.laid` into its leap, and swims on from there.
       - **Its splash and foam:** while it swims, its splash's taken away (its points in the overlay, which reports
-        where they are, `SWIMMER_NUMBERS`, are drawn as one, and put back as they were when it stops). Behind each, at
+        where they are, `SWIMMER_NUMBERS`, are drawn as one, and put back as they were when it stops; a chunk with fish
+        that swim has its own copy of its points, as the land keeps what it laid, to give again as it was). Behind each, at
         the surface, a trail of foam, a small wake (`SWIM_FOAM`, `wakeShape`), its own way a moment ago; and where it
-        leaves the water and comes back, a ring spreading and thinning away (`SWIM_RING`). All of them one wake, laid
-        again each frame. No state: each is where its way was then.
+        leaves the water and comes back, a ring spreading and thinning away (`SWIM_RING`). All of them one wake at the
+        sea's surface, laid again each frame. No state: each is where its way was then, each fish's start worked out
+        once.
       - **Drawn:** its model's matrices are posed each frame, and what's drawn of a chunk with swimming fish reaches
         further than they're laid (`SWIM_REACH`), so none's left out at the screen's edge. One that stops is laid as
         it was at once: by then the camera's drawn back or away from it.

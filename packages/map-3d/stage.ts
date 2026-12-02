@@ -1618,7 +1618,7 @@ export const createStage: StageFactory = (
   };
 
   // The foam of the fish swimming (`swimTrails`, `swimRings`), `seconds` in by the clock, as one wake from the first's
-  //  place, at its surface; or none, with none swimming.
+  //  place, at the sea's surface; or none, with none swimming.
   const swimmersFoam = (seconds: number): void => {
     const corners: number[] = [];
     let origin: readonly [number, number, number] | undefined;
@@ -1631,7 +1631,8 @@ export const createStage: StageFactory = (
       }
 
       const { swimmer } = laid,
-        [ou, , ov] = (origin ??= swimmer.home),
+        // At the sea's surface, as ships' wakes are, whichever's first.
+        [ou, , ov] = (origin ??= [swimmer.home[0], 0, swimmer.home[2]]),
         place = (
           shape: readonly number[],
           [u, v]: readonly [number, number]
@@ -2014,7 +2015,17 @@ export const createStage: StageFactory = (
 
       const geometry = new BufferGeometry();
 
-      geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
+      // Its own copy of its points where its fish swim, as their splashes are taken away from it (`hideSplash`) and the
+      //  land keeps what it laid, to give again as it was.
+      geometry.setAttribute(
+        'position',
+        new BufferAttribute(
+          Object.keys(mesh.swimmers).length > 0
+            ? mesh.positions.slice()
+            : mesh.positions,
+          3
+        )
+      );
       geometry.setAttribute('normal', new BufferAttribute(mesh.normals, 3));
       geometry.setAttribute('color', new BufferAttribute(mesh.colours, 3));
       geometry.computeBoundingSphere();
