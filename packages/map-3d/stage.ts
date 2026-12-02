@@ -81,12 +81,15 @@ import {
 import { plantMatrices, plantsKept } from './overlay/thinning';
 import { FIELD_OF_VIEW, Orbit, eye, sightFor } from './camera/orbit';
 import Water, {
+  AFLOAT_ORDER,
   Clouds,
   GRID_ORDER,
   Ground,
   HIGHLIGHT_ORDER,
+  SHALLOW,
   SMOG_ORDER,
 } from './water';
+import { afloatMaterial, afloatSpecials } from './afloat';
 import YieldIcons from './yieldIcons';
 import shadowSides, { heightsOf } from './shadowFit';
 import Badges from './markers/badges';
@@ -351,6 +354,8 @@ type PlantModel = {
   reach: number;
   // Drawn fewer when it's small on the screen, as plants are; not a special's beasts.
   thinned: boolean;
+  // Whether it swims in the sea, fish or whales (`afloat.ts`): drawn after the sea, seen through the water under it.
+  afloat?: boolean;
 };
 
 export type StageOptions = {
@@ -784,10 +789,11 @@ export const createStage: StageFactory = (
     // Where each beast drawn on a special stands (`Beast`), by its key: the chunk whose overlay lays it.
     beastsAt = new Map<string, string>(),
     // The rigged copies of the models sets draw specials with, by their ids among every set's (`modelKey`), and the
-    //  materials their figures are drawn with, as the model's are: one for each of the copy's meshes, in its order.
+    //  materials their figures are drawn with, as the model's are: one for each of the copy's meshes, in its order; and
+    //  whether it swims (`afloat.ts`), drawn after the sea as its model is.
     specialRigs = new Map<
       string,
-      { rig: LoadedRig; materials: MeshStandardMaterial[] }
+      { rig: LoadedRig; materials: MeshStandardMaterial[]; afloat: boolean }
     >(),
     // The beasts idling (`idleSpecials`), by their keys: the chunk they're laid in, and when, by the clock, each began
     //  idling, standing as its model does a while of its own before its clip plays (`BEAST_STAGGER`).
@@ -1365,6 +1371,11 @@ export const createStage: StageFactory = (
         mesh.material = rigged.materials[index++]!;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+
+        // After the sea, as its model's drawn (`AFLOAT_ORDER`): on each mesh, as a group's order sorts it before all.
+        if (rigged.afloat) {
+          mesh.renderOrder = AFLOAT_ORDER;
+        }
       }
     });
     holder.add(figure);
@@ -1986,6 +1997,10 @@ export const createStage: StageFactory = (
               }
               grown.castShadow = true;
               grown.receiveShadow = true;
+              // After the sea, so it doesn't hide what swims in it (`AFLOAT_ORDER`).
+              if (model.afloat) {
+                grown.renderOrder = AFLOAT_ORDER;
+              }
               drawn.add(grown);
             })
           );
@@ -2616,7 +2631,9 @@ export const createStage: StageFactory = (
           //  (`boundClips`, as a unit's is by the kit), so none's measured afresh as it's first drawn. The view lays
           //  the land again once the set's tried, so those near the camera may idle then.
           if (plantModels.get(key)?.thinned === false) {
-            const materials: MeshStandardMaterial[] = [];
+            const materials: MeshStandardMaterial[] = [],
+              // A whale's, idling, seen through the water as its model is.
+              afloat = plantModels.get(key)?.afloat === true;
 
             // A unit's too, it's bounded as the kit takes it.
             if (types.length === 0) {
@@ -2624,13 +2641,16 @@ export const createStage: StageFactory = (
             }
 
             rig.scene.traverse((object) => {
-              const mesh = object as Mesh;
+              const mesh = object as Mesh,
+                material = mesh.isMesh ? plantMaterialOf(rigPart(mesh)) : null;
 
-              if (mesh.isMesh) {
-                materials.push(plantMaterialOf(rigPart(mesh)));
+              if (material !== null) {
+                materials.push(
+                  afloat ? afloatMaterial(material, SHALLOW) : material
+                );
               }
             });
-            specialRigs.set(key, { rig, materials });
+            specialRigs.set(key, { rig, materials, afloat });
           }
 
           if (types.length === 0) {
@@ -2673,6 +2693,15 @@ export const createStage: StageFactory = (
 
           const key = modelKey(url, id),
             { made, size } = specialModelOf(model);
+
+          // Fish or whales: drawn after the sea, seen through the water under its surface.
+          if (afloatSpecials(specials)) {
+            made.afloat = true;
+            made.parts = made.parts.map((part) => ({
+              ...part,
+              material: afloatMaterial(part.material, SHALLOW),
+            }));
+          }
 
           plantModels.set(key, made);
           specialised?.(

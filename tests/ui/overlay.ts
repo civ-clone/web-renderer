@@ -33,6 +33,7 @@ import overlayFor, {
   townSeedOf,
 } from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import overlayMesh, {
+  SHOAL_SPLASH,
   AIRBASE_COLOURS,
   BRIDGE,
   BRIDGE_COLOURS,
@@ -585,6 +586,99 @@ expect(
   [true, true]
 );
 
+// A shoal's splashes (#1510): flat on the sea's surface, just over it, under each fish that leaps, so it's seen from
+//  afar, white on the water: white points just over the surface.
+{
+  const band = pointsOf(fishMesh).filter(
+    ([, y], point) =>
+      y > SHOAL_SPLASH.above - 0.0011 &&
+      y < SHOAL_SPLASH.above + 0.0011 &&
+      [0, 1, 2].every((at) => (fishMesh.colours[point * 3 + at] ?? 0) > 0.8)
+  );
+
+  expect(
+    'a shoal lays splashes flat on the sea’s surface, white, under its fish that leap',
+    band.length > 0,
+    true
+  );
+
+  // Each leaping fish's splash, and its drops beside it on its shoal's side where they're laid together, as they are
+  //  where there's no sea round the square to lay them apart: white solids laid one after another, each a sphere's
+  //  points, by how far across it is and where its middle is. A fish apart has none.
+  const solidsOf = (mesh: typeof fishMesh) => {
+      const each = new SphereGeometry(0.5, 8, 6).index!.count,
+        points = pointsOf(mesh),
+        solids: { across: number; u: number; v: number }[] = [];
+      let run: number[] = [];
+
+      const end = () => {
+        for (let at = 0; at + each <= run.length; at += each) {
+          const piece = run.slice(at, at + each).map((point) => points[point]!),
+            us = piece.map(([u]) => u),
+            vs = piece.map(([, , v]) => v);
+
+          solids.push({
+            across: Math.max(...us) - Math.min(...us),
+            u: (Math.max(...us) + Math.min(...us)) / 2,
+            v: (Math.max(...vs) + Math.min(...vs)) / 2,
+          });
+        }
+
+        run = [];
+      };
+
+      points.forEach((_, point) => {
+        if (
+          [0, 1, 2].every((at) => (mesh.colours[point * 3 + at] ?? 0) > 0.8)
+        ) {
+          run.push(point);
+        } else {
+          end();
+        }
+      });
+      end();
+
+      return solids;
+    },
+    close = (a: number, b: number) => Math.abs(a - b) < 1e-4,
+    splashes = (solids: ReturnType<typeof solidsOf>) =>
+      solids.filter(({ across }) => close(across, SHOAL_SPLASH.splash)),
+    drops = (solids: ReturnType<typeof solidsOf>) =>
+      solids.filter(({ across }) => close(across, SHOAL_SPLASH.drop)),
+    apart = solidsOf(fishMesh),
+    together = solidsOf(
+      overlayMesh(16, 0, [
+        {
+          overlay: overlayFor(
+            square([], { terrain: 'Ocean', features: ['Fish'] }),
+            []
+          )!,
+          place: place(17, 3, { height: () => 0.1 }),
+        },
+      ])
+    );
+
+  expect(
+    'a shoal laid together has two drops beside each leaping fish’s splash, near it; a fish apart has its splash alone',
+    [
+      splashes(apart).length > 0,
+      drops(apart).length,
+      apart.length === splashes(apart).length,
+      splashes(together).length > 0,
+      drops(together).length === splashes(together).length * 2,
+      together.length === splashes(together).length * 3,
+      splashes(together).every((splash, at) =>
+        together
+          .slice(at * 3 + 1, at * 3 + 3)
+          .every(({ u, v }) =>
+            close(Math.hypot(u - splash.u, v - splash.v), SHOAL_SPLASH.apart)
+          )
+      ),
+    ],
+    [true, 0, true, true, true, true, true]
+  );
+}
+
 // Specials are big enough to be seen at play's zoom (#1335): on flat land with nothing else on the square, a herd of
 //  horses and seals each reach across over a quarter of the square, a stack of logs (Civ1's shield on grassland) over a
 //  fifth, and each stands up off it; every beast stands on the land, not in it or over it; a herd of horses isn't all
@@ -821,6 +915,30 @@ expect(
       }
     })
   );
+
+  // At sea, a shoal's fish apart round the square each in a room of its own, and a whale (#1510): their
+  //  splashes and drops no further than their rooms either.
+  keys
+    .filter((key) => /(^|:)(Fish|Whales)$/.test(key))
+    .forEach((key) => {
+      for (let x = 1; x <= 40; x++) {
+        const { points, claims } = drawn(key, [], [], x, () => -0.2),
+          over = Math.max(
+            0,
+            ...points.map(([u, , v]) =>
+              Math.min(
+                ...claims.map(
+                  ([cu, cv, room]) => Math.hypot(u - cu, v - cv) - room
+                )
+              )
+            )
+          );
+
+        if (over > 1e-3) {
+          strays.push(`${key} at sea ${x}: ${over.toFixed(3)}`);
+        }
+      }
+    });
 
   const landKeys = [
       'Horse',

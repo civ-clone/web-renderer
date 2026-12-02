@@ -451,6 +451,28 @@ const manifestOf = (special: unknown): unknown => ({
         capped.push(at.length > 0 && Math.abs(at[3]! - cap) < 1e-6);
       }
 
+      // A set's fish, at sea: splashes under those that leap, on the sea's surface (#1510), as the built-in set's have.
+      {
+        const fish: SpecialModels = { ids: ['fish'], across: 0.3, along: 1 },
+          laid = lay('Ocean', 'Fish', fish, -0.2),
+          splashes: number[] = [];
+
+        for (let at = 1; at < laid.positions.length; at += 3) {
+          const y = laid.positions[at]!;
+
+          if (y > 0 && y < 0.004) {
+            splashes.push(y);
+          }
+        }
+
+        if (
+          (laid.plants.get('fish') ?? []).length === 0 ||
+          splashes.length === 0
+        ) {
+          faults.push(`${way}: fish with no splashes about them`);
+        }
+      }
+
       // A whale, at sea, at the water's surface; and without models, the built-in set's whale.
       {
         const laid = lay('Ocean', 'Whales', whale, -0.2),
