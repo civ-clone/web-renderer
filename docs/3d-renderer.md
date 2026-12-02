@@ -2434,8 +2434,9 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
 - **0 A.D.'s ancient units** ([civ-clone/models-0ad](https://github.com/civ-clone/models-0ad), CC BY-SA 3.0, adapted
   from Wildfire Games' art):
   - 10 models, each drawing a unit type: Spearman, Archer, Swordman, Pikeman, Horseman, Chariot, Elephant, Catapult,
-    Caravan and Trireme;
-  - 2.7 MB in all, each a unit posed as it stands still, from one atlas (and a second for what's see-through).
+    Caravan and Trireme, each posed as it stands still, from one atlas (and a second for what's see-through);
+  - 10 drawing trees and plants (§5.2) and 6 drawing Wonders (§7.6);
+  - about 10.6 MB in all.
 
 - **Realistic units made for civ.one**
   ([civ-clone/models-realistic-cc0](https://github.com/civ-clone/models-realistic-cc0), CC0 1.0: generated with Meshy
@@ -2447,7 +2448,7 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
   - 12 drawing specials: three horses, a bison, a caribou, a fox, a tuna, gold quartz, ironstone, a mulberry for silk,
     a grapevine for wine and a derrick for a swamp's oil;
   - 11 drawing Wonders (§7.6);
-  - about 9.3 MB in all, and 10.4 MB more for the rigged copies of those that have clips.
+  - about 18.4 MB in all, and 10.4 MB more for the rigged copies of those that have clips.
 
 - **Realistic units adapted from their authors'**
   ([civ-clone/models-realistic-by](https://github.com/civ-clone/models-realistic-by), CC BY 4.0, from Sketchfab, but
@@ -2459,7 +2460,7 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
     pile for a grassland's shield, crystals for gems, a banana for fruit, coal, a date palm for an oasis and a pumpjack
     for oil;
   - 10 drawing Wonders (§7.6);
-  - about 8.8 MB in all, and 1.9 MB more for the rigged copies of those that have clips.
+  - about 17.3 MB in all, and 2.4 MB more for the rigged copies of those that have clips.
 
   The realistic ones are reduced from far finer models, each to a few thousand triangles, with its colours baked into
   one texture (JPEG, 512 px for people and 1024 px for the rest), and a second, of up to 512 px, where a prop was put in
@@ -2623,12 +2624,15 @@ stand. The map used to draw a frame only when something changed; while units idl
   One fading is left as it is till it's solid. Marked again while idling (its unit hurt, say, or the ring moving), it
   idles on, as far into its clip as it was. A rigged copy that arrives once its model's drawing tells the view again
   (`Stage#loadModels`), so units near the camera start idling then.
-- **Beasts on specials** drawn by sets' models (§5.2) idle too, and the frames go on for them as for units:
+- **Beasts on specials** drawn by sets' models (§5.2) idle too, and the frames go on for them as for units. Whatever a
+  special's drawn with whose rigged copy has an idle clip is a beast here: oil's pumpjack nods as one, since
+  models-realistic-by eac56e37.
   - **Which** (`idlePoints`): as a stack on its square would, the nearest the camera's focus first, 24 at most
-    (`SPECIAL_IDLERS`), those idling before those just come as near; each a skeleton of its own, and a herd's several.
+    (`SPECIAL_IDLERS`), those idling before those just come as near; each a rig of its own (a skeleton, or, as the
+    pumpjack's, parts moved as nodes), and a herd's several.
   - **Drawn** (`Stage#idleSpecials`): its copy in its chunk's instanced draw hidden (its matrix, which every copy of
     the chunk shares, emptied), and its model's rigged copy drawn in its place at every copy of the chunk, from the
-    start of its idle clip, which stands as its model does: each of the ten shipped rigs, posed there, takes the same
+    start of its idle clip, which stands as its model does: each of the eleven shipped rigs, posed there, takes the same
     box as its model, in the same units and on the same origin, so it's drawn with its model's own matrix. Four start
     a frame at most. One no longer near stands again, its matrix put back.
   - **Kept** by where it stands (`beastsLaid`: the model's id and its place on the land), so one idling idles on, as
