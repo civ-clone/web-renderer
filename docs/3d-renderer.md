@@ -468,12 +468,15 @@ blended across squares.
   - Neighbouring mountains are joined into ranges, as Civ1 joins its mountains: a ridge runs from each peak to its
     neighbour's, dipping to a saddle between them. Across the ridge, the land falls away as it does from a peak, so the
     plain beside a range isn't lifted either.
-  - **The coast** (#1508): the land's colour and surfaces are blended from its squares as its height is, but the sea's
-    floor's (Ocean's dark blue-grey, and sand) only under the sea: all of it 0.01 under the sea's level
-    (`SEA_FLOOR_FADE`), none at it or above. So above the water a coast is its own land's colour and surface down to
-    the water, ice to the sea's edge on a glacier, rather than a band darkened by the floor and grained like sand, and
-    under it, where the sea all but hides it, the floor carries on from the land. How much of a point's blend is water
-    squares (its `shore`, where it's wet) is as before, whatever its height.
+  - **The coast** (#1508): the land's colour and surfaces are blended from its squares (§4.3), but take in the sea
+    floor's (Ocean's dark blue-grey, and sand) only under the sea: a point 0.01 or more under the sea's level
+    (`SEA_FLOOR_FADE`) takes the whole blend, water squares and all; one at it or above, its land squares' alone; and
+    one between, the two mixed evenly by how far under it is. By its height before rivers cut their channels, so a
+    river's bed cut under the sea's level near the coast is its land's colour, as the land round it is. So above the
+    water a coast is its own land's colour and surface down to the water, ice to the sea's edge on a glacier, rather
+    than a band darkened by the floor and grained like sand, and under it, where the sea all but hides it, the floor
+    carries on from the land. How much of a point's blend is water squares (its `shore`, where it's wet) is as before,
+    whatever its height.
   - So the land has no seams along square edges, on any grid.
 - **Noise** is periodic over the world's period (lattice-periodic, as the hex art's is [verified: the hex pack's
   `src/hex.js`, `civ1-tileset-pixelart`]), so the seam where the world wraps has no seam either.
