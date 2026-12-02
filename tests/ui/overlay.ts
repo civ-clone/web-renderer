@@ -97,6 +97,7 @@ import sprawl, {
   PLAZA,
   Site,
   UNIT_ROOM,
+  WALKWAY,
   WALLS,
   citySeed,
   footprintOf,
@@ -1342,35 +1343,101 @@ expect(
   );
 
   // On a diamond's or a hex's square, whose fields are smaller (`inner` about 0.35), with no road: still a field of
-  //  crops, not of shoots.
+  //  crops, not of shoots, as it isn't with the woods' clearing round the stand (0.22).
   const small = Array.from({ length: 30 }, (_, at) => {
-    const laid = soup();
+      const laid = soup();
 
-    layOverlay(
-      overlayFor(square(['Irrigation'], { terrain: 'Plains' }), [])!,
-      {
-        ...place(at % 15, Math.floor(at / 15)),
-        inner: 0.354,
-        plantModel: (kind: string) => `model-${kind}`,
-        plantReach: () => REACH,
-      },
-      laid
-    );
+      layOverlay(
+        overlayFor(square(['Irrigation'], { terrain: 'Plains' }), [])!,
+        {
+          ...place(at % 15, Math.floor(at / 15)),
+          inner: 0.354,
+          plantModel: (kind: string) => `model-${kind}`,
+          plantReach: () => REACH,
+        },
+        laid
+      );
 
-    return [...laid.plants.values()]
-      .flatMap((numbers) =>
+      return [...laid.plants.values()].flatMap((numbers) =>
         Array.from(
           { length: numbers.length / PLANT_NUMBERS },
           (_, n) => numbers[n * PLANT_NUMBERS + 3]!
         )
-      )
-      .filter((tall) => tall > SHOOTS + 1e-9).length;
-  });
+      );
+    }),
+    smallShare =
+      small.flat().filter((tall) => tall > SHOOTS + 1e-9).length /
+      small.flat().length;
 
   expect(
-    'on a diamond’s or a hex’s smaller fields, crops still stand on most of them',
-    Math.min(...small) >= 4,
-    true
+    'on a diamond’s or a hex’s smaller fields, crops still stand on most of them, not shoots',
+    [Math.min(...small.map((talls) => talls.length)) > 0, smallShare > 0.7],
+    [true, true]
+  );
+
+  // On a Wonder's square beside two cities, an orchard's or a grove's trees keep clear of the ways units walk into
+  //  them (`WALKWAY`, as the Wonder does), from its middle to where each city's units stand.
+  const lanesFrom = (x: number, y: number) =>
+      (
+        [
+          [1, 0],
+          [0, 1],
+        ] as const
+      ).map(
+        ([dx, dy]) =>
+          [
+            [x + 0.5, y + 0.5],
+            [x + dx + 0.5, y + dy + 0.5 + IN_FRONT_OF_CITY],
+          ] as const
+      ),
+    groves = Array.from({ length: 30 }, (_, at) => {
+      const x = at % 15,
+        y = Math.floor(at / 15),
+        laid = soup();
+
+      layOverlay(
+        {
+          ...overlayFor(square(['Irrigation'], { terrain: 'Hills' }), [])!,
+          wonder: { name: 'Pyramids', kind: 'land' },
+          beside: [
+            [1, 0],
+            [0, 1],
+          ],
+        },
+        {
+          ...place(x, y),
+          latitude: 0.9,
+          plantModel: (kind: string) => `model-${kind}`,
+          plantReach: () => REACH,
+        },
+        laid
+      );
+
+      const trees = (['apple', 'olive'] as const).flatMap((kind) => {
+        const numbers = laid.plants.get(`model-${kind}`) ?? [];
+
+        return Array.from({ length: numbers.length / PLANT_NUMBERS }, (_, n) =>
+          numbers.slice(n * PLANT_NUMBERS, (n + 1) * PLANT_NUMBERS)
+        );
+      });
+
+      return {
+        trees: trees.length,
+        astray: trees.filter(([u, , v, tall]) =>
+          lanesFrom(x, y).some(
+            (lane) => toLine(u!, v!, lane) < WALKWAY + REACH * tall! - 1e-9
+          )
+        ).length,
+      };
+    });
+
+  expect(
+    'on a Wonder’s square, an orchard’s trees keep clear of the ways units walk into the cities beside it',
+    [
+      groves.reduce((sum, { trees }) => sum + trees, 0) > 0,
+      groves.reduce((sum, { astray }) => sum + astray, 0),
+    ],
+    [true, 0]
   );
 }
 

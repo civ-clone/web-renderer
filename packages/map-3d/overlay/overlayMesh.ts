@@ -1947,7 +1947,8 @@ const fields = (
   kind: 'irrigation' | 'farmland',
   houses: readonly (readonly (readonly [number, number])[])[],
   terrain: string,
-  claims: readonly (readonly [number, number, number])[]
+  claims: readonly (readonly [number, number, number])[],
+  walks: Walks
 ): void => {
   const { centre, inner, period, latitude } = layer.place,
     latitudeAt = layer.place.latitudeAt ?? (() => latitude),
@@ -1976,7 +1977,7 @@ const fields = (
 
     pieces(v, wide).forEach(([a, b], piece) => {
       layer.strip([a, v], [b, v], wide, CROPS[crop].ground, LIFT.field);
-      sow(layer, crop, [a, b], v, wide, row * 16 + piece, claims);
+      sow(layer, crop, [a, b], v, wide, row * 16 + piece, claims, walks);
     });
 
     if (row > 0) {
@@ -1996,8 +1997,8 @@ const SOWN = [0.9, 1.1] as const,
   JITTER_SOWN = 0.15,
   // How big, against its own size, a plant at a field's edge is where it hasn't room to be its size.
   SOWN_EDGE = 0.5,
-  // How near the middle a crop may reach: over the unit's stand's rim (`STAND_REACH`, 0.2), as it's low, but not over
-  //  its figures, as near as a woods' tallest trees' crowns reach (`CROWN_OVER`).
+  // How near the middle a crop may reach: into the unit's stand's outer ring (`STAND_REACH`, 0.2), but not over its
+  //  figures, as near as a woods' tallest trees' crowns reach (`CROWN_OVER`), which may poke through that ring too.
   SOWN_STAND = 0.17;
 
 /**
@@ -2013,7 +2014,7 @@ export const SHOOTS = 0.025;
  *  built-in set's shape, `roomOf`), so none reaches past its ends into a house or a river's channel, and none is
  *  bigger than the row has room for across; none under water. Each stands where it has room clear of the square's
  *  roads, of `claims` (a special, a hut, a mine) and of its rivers' channels, and of the figures on the unit's stand
- *  (`Layer#hasRoom`, `SOWN_STAND`); where it hasn't, half its size where that has room (`SOWN_EDGE`), and where that
+ *  (`Layer#hasRoom`, `SOWN_STAND`), and a tree of the ways units walk off a Wonder's square (`walks`); where it hasn't, half its size where that has room (`SOWN_EDGE`), and where that
  *  hasn't either, only a shoot lower than the stand, as woods' ground cover does (`COVER_CLEAR`), and no orchard's or
  *  grove's tree. Each ranked for thinning by a number of its own, the `piece`th of the square's.
  */
@@ -2024,9 +2025,14 @@ const sow = (
   v: number,
   wide: number,
   piece: number,
-  claims: readonly (readonly [number, number, number])[]
+  claims: readonly (readonly [number, number, number])[],
+  walks: Walks
 ): void => {
   const { seed, centre } = layer.place,
+    // Whether something taking `room` at (`u`, `v`) is clear of the ways units walk off the square (`walksIn`).
+    walkable = (u: number, v: number, room: number): boolean =>
+      walks.lanes.every(([a, b]) => distanceTo(u, v, a, b) >= WALKWAY + room) &&
+      walks.paths.every(([a, b]) => distanceTo(u, v, a, b) >= WALK_ROOM + room),
     { spacing, colour, detail, tree } = CROPS[crop],
     usual = crop === 'palm' ? GROVE_PALM : 1,
     // How far one reaches round where it stands, at its usual size.
@@ -2079,9 +2085,12 @@ const sow = (
       }
 
       // As big as it has room for, or half that, by a road or what's claimed its place: the edge of a field. Its room
-      //  keeps clear of the figures on the unit's stand, over the stand's rim (`SOWN_STAND`), as it's low.
-      const fits = [size, size * SOWN_EDGE].find((tried) =>
-        layer.hasRoom(u, w, reach * tried, SOWN_STAND, claims)
+      //  keeps clear of the figures on the unit's stand (`SOWN_STAND`); an orchard's or a grove's tree, of the ways
+      //  units walk off a Wonder's square too, as the Wonder does.
+      const fits = [size, size * SOWN_EDGE].find(
+        (tried) =>
+          layer.hasRoom(u, w, reach * tried, SOWN_STAND, claims) &&
+          (!tree || walkable(u, w, reach * tried))
       );
 
       if (fits !== undefined) {
@@ -3161,14 +3170,13 @@ export const WALK_ROOM = 0.03;
  *  where units stand in each, in front of its buildings, but where its road or railroad goes that way, which they walk
  *  (`Land#roadPath`); and those spots.
  */
-const walksIn = (
-  layer: Layer,
-  overlay: SquareOverlay
-): {
+type Walks = {
   lanes: [[number, number], [number, number]][];
   stands: [number, number][];
   paths: [[number, number], [number, number]][];
-} => {
+};
+
+const walksIn = (layer: Layer, overlay: SquareOverlay): Walks => {
   const { place } = layer,
     same = (a: readonly [number, number], b: readonly [number, number]) =>
       a[0] === b[0] && a[1] === b[1],
@@ -6770,7 +6778,11 @@ export const layOverlay = (
       overlay.irrigation,
       [...houses, ...farm, ...standing],
       overlay.terrain,
-      claims
+      claims,
+      // Where a Wonder stands, the ways units walk off its square, which it keeps clear of too.
+      overlay.wonder === undefined
+        ? { lanes: [], stands: [], paths: [] }
+        : walks
     );
   }
 

@@ -1188,11 +1188,15 @@ Each is looked up by its type name in the model set.
         before the farm (a special, a hut, a mine; the rows keep clear of the farm's buildings) and its rivers'
         channels, as anything standing on a square does (`Layer#hasRoom`); where it hasn't, it's half its size if
         that has room (`SOWN_EDGE`), as a field's edge is. None stands under water.
-      - **The unit's stand:** a crop keeps its room 0.17 from the square's middle (`SOWN_STAND`): over the stand's rim,
-        as it's low, but not over its figures, as near as woods' tallest trees' crowns reach. Nearer, only shoots
-        lower than the stand grow (`SHOOTS`, 0.025 tall), as woods' ground cover does, and no orchard's or grove's
-        trees. The woods' wider clearing (`STAND_CLEAR`, 0.22) would leave a diamond's or a hex's smaller fields
-        (`inner` about 0.35) mostly shoots.
+      - **The unit's stand:** a crop keeps its room 0.17 from the square's middle (`SOWN_STAND`): into the stand's
+        outer ring (`STAND_REACH`, 0.2), but not over its figures, as near as woods' tallest trees' crowns reach.
+        Nearer, only shoots lower than the stand grow (`SHOOTS`, 0.025 tall), as woods' ground cover does, and no
+        orchard's or grove's trees. With the woods' wider clearing (`STAND_CLEAR`, 0.22), a diamond's or a hex's
+        smaller fields (`inner` about 0.35) would be about half shoots; as it is, about a quarter (the overlay's tests
+        check it's under 30%).
+      - **Walks:** on a Wonder's square, an orchard's or a grove's trees keep clear of the ways units walk off it into
+        the cities beside it (`WALKWAY`) and to the squares round it (`WALK_ROOM`), as the Wonder does. Field crops,
+        low as they are, and trees elsewhere don't, as woods' trees don't.
     - **Farmland** is sown with two crops in turn, six rows: its crop and a companion that grows where it does, mostly
       gold with green (wheat, barley and date palms with vegetables, millet, vines and olives with wheat, apples with
       barley, rice with vegetables), so it's told from irrigation at a glance as the 2D map's striped farmland is.
