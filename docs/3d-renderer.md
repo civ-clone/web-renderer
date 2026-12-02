@@ -896,6 +896,10 @@ How plants are placed:
     banana (`banana`, 242) and a dead tree (`deadTree`, 199), since civ-clone/models-0ad#9 (#1363). A forest of them
     costs more than the built-in set's shapes: about 3,060 triangles a whole square at the middle latitudes, against
     975 (the cost, above), and a jungle about 5,040.
+  - **The shipped crops** (§5.4): civ-clone/models-0ad's too, since civ-clone/models-0ad#15: wheat, barley and millet
+    (crossed cards of stalks, 12 triangles each, reaching 1.35 of their heights round them), rice shoots (24), a small
+    leafy bush for vegetables (8), a hedge for a vine row (8), and an olive (119) and an apple (145) for groves and
+    orchards; a date grove's palms are its date palm.
 
 ### 5.2 Specials and huts
 
