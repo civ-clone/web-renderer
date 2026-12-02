@@ -133,7 +133,7 @@ expect(
   ],
   [
     `dist/sets/${base}.json`,
-    '0 A.D.: ancient units',
+    '0 A.D.: ancient units and Wonders',
     Object.keys(source.models).map((name) => [name, `${base}.${name}.glb`]),
     'read',
     source.names,
