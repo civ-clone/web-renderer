@@ -145,13 +145,23 @@ const near = (a: number, b: number, within = 1e-9): boolean =>
       end: way(-0.4),
     }),
     at = (step: number) => course.points.slice(step * 2, step * 2 + 2),
-    // How much further off the line its first point is for leaning `angle` at its first end than for leaning none: the
-    //  cubic's first term alone, the angle's tangent (the line's a unit long) times t(1 - t)², at t = 1 / STEPS.
-    first = (angle: number) =>
-      courseFrom(0, 0, 1, 0, { seed: 3, start: way(angle) }).points[3]! -
-      courseFrom(0, 0, 1, 0, { seed: 3, start: way(0) }).points[3]!,
-    lean = (angle: number) =>
-      first(angle) / ((1 / STEPS) * (1 - 1 / STEPS) ** 2),
+    // How much further off the line the point after an end is for leaning `angle` there than for leaning none, on a
+    //  course `length` long, as a share of that length: the cubic's term for that end alone, the angle's tangent times
+    //  t(1 - t)² at t = 1 / STEPS from the end, and the other way round at the last end, as it comes to it.
+    lean = (angle: number, last = false, length = 1) => {
+      const off = (leaning: number) =>
+        courseFrom(0, 0, length, 0, {
+          seed: 3,
+          [last ? 'end' : 'start']: way(leaning),
+        }).points[last ? (STEPS - 1) * 2 + 1 : 3]!;
+
+      return (
+        (off(angle) - off(0)) /
+        length /
+        ((1 / STEPS) * (1 - 1 / STEPS) ** 2) /
+        (last ? -1 : 1)
+      );
+    },
     leaning = (angle: number) =>
       courseFrom(0, 0, 1, 0, { seed: 3, start: way(angle) }).points,
     same = (one: number[], other: number[]) =>
@@ -180,7 +190,16 @@ const near = (a: number, b: number, within = 1e-9): boolean =>
       ),
       at(1)[1]! > 0,
       at(STEPS - 1)[1]! > 0,
-      near(lean(0.5), Math.tan(0.5)) && near(lean(-0.3), Math.tan(-0.3)),
+      [
+        lean(0.5),
+        lean(-0.3),
+        lean(0.4, true),
+        lean(-0.2, true),
+        lean(0.3, false, 2),
+        lean(0.3, true, 2),
+      ].every((n, at) =>
+        near(n, Math.tan([0.5, -0.3, 0.4, -0.2, 0.3, 0.3][at]!))
+      ),
       same(leaning(1.4), leaning(RIVER_TURN)),
       !same(leaning(RIVER_TURN), leaning(RIVER_TURN - 0.1)),
       furthest <= bendOf(1) + 1e-9,
@@ -1922,9 +1941,9 @@ ids.forEach((topologyId) => {
 
 // On each grid, a square never seen among mountains (#1393), with a river round it through every square beside it, and
 //  with one along the row above it: where the river cuts the land seen at its edges (its banks reach them on the hex
-//  grid, from the row above where it bends near, hardly on the iso and not on the square), it cuts the land carried on
-//  into the square never seen as it cuts the land seen, so there's no wall there; but not under sea level. Each cut's
-//  measured against the same land with no river, made with the same seed, as the seed shapes the land too.
+//  grid, from the row above where it bends near, and hardly or not at all on the square and the iso), it cuts the land
+//  carried on into the square never seen as it cuts the land seen, so there's no wall there; but not under sea level.
+//  Each cut's measured against the same land with no river, made with the same seed, as the seed shapes the land too.
 ids.forEach((topologyId) => {
   const topology = topologyFor({ width, height, topologyId }),
     layout = groundLayoutFor({
@@ -1954,6 +1973,7 @@ ids.forEach((topologyId) => {
       [
         createRelief({
           layout,
+          seed: 1,
           source: sourceFor(topology, terrainAt, (x, y) =>
             ring.has(`${x},${y}`)
           ),
