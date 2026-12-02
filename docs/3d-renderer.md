@@ -896,6 +896,10 @@ How plants are placed:
     banana (`banana`, 242) and a dead tree (`deadTree`, 199), since civ-clone/models-0ad#9 (#1363). A forest of them
     costs more than the built-in set's shapes: about 3,060 triangles a whole square at the middle latitudes, against
     975 (the cost, above), and a jungle about 5,040.
+  - **The shipped crops** (§5.4): civ-clone/models-0ad's too, since civ-clone/models-0ad#15: wheat, barley and millet
+    (crossed cards of stalks, 12 triangles each, reaching 1.35 of their heights round them), rice shoots (24), a small
+    leafy bush for vegetables (8), a hedge for a vine row (8), and an olive (119) and an apple (145) for groves and
+    orchards; a date grove's palms are its date palm.
 
 ### 5.2 Specials and huts
 
@@ -1158,6 +1162,57 @@ Each is looked up by its type name in the model set.
   its half, five sleepers evenly along it, square to it. Where a square has both, the railroad takes the ways it joins
   from the road; the two bend as one, as the pairing takes both's ways.
 - **Irrigation and Farmland:** fields laid over the square, with ditches running from water. Farmland is denser.
+  - **As built, its crops** (`overlay/crops.ts`): a field's sown with a crop that suits its land and its latitude, so
+    fields vary across the map as woods do, rather than being the same green strips everywhere.
+    - **Which:** each terrain's crops (`CROP_TABLE`), each with a weight at the equator and at the poles, as woods'
+      stands have theirs, a weight below none at one end growing the crop only on the other side of where it crosses
+      none. Crops grow in patches about a square or two across, on woods' stands' lattice (`standAt`), each
+      patch's crop chosen by its weight at the patch's latitude, so a square's crop comes from where it is on the world:
+      the same whatever its neighbours, and the same laid again.
+
+      | Terrain | Its crops |
+      |---|---|
+      | Grassland | rice in the tropics, wheat towards the poles, and an apple orchard now and then |
+      | Plains | millet in the heat, wheat, barley in the cold |
+      | Desert | a grove of date palms, and vegetables |
+      | Hills | rice terraces in the tropics, olives where it's warm, vines where it's temperate, apples where it's cool |
+      | River (Civ1's) | rice where it's warm, vegetables where it's not |
+      | Tundra (Civ2 irrigates it) | barley |
+      | Any other | grassland's |
+
+    - **Its rows:** each row's strip is its crop's colour (`CROPS`: gold wheat, pale barley, olive millet, green rice
+      and vegetables, grass under trees), so it shows however few of its plants are drawn, with the ditches between as
+      before. Its plants stand on it (`sow`): on a jittered grid their `spacing` of their heights apart along the row
+      and across it, as many across as fit, each turned its own way but a vine row's, along the row; 0.9 to 1.1 of their
+      usual size (a date grove's palms 0.85 of a wild palm's).
+      - **Clear of what's there:** they're laid along the pieces of the row left clear of houses, a farm's buildings, a
+        Wonder and rivers (`rowAround`), each far enough in from a piece's ends that it reaches no further than it (its
+        room, `roomOf`: as far as a set's model reaches, or the built-in set's shape), and none bigger than its row
+        has room for across. Each needs room clear of the square's roads and railroads, what's claimed its place
+        before the farm (a special, a hut, a mine; the rows keep clear of the farm's buildings) and its rivers'
+        channels, as anything standing on a square does (`Layer#hasRoom`); where it hasn't, it's half its size if
+        that has room (`SOWN_EDGE`), as a field's edge is. None stands under water.
+      - **The unit's stand:** a crop keeps its room 0.17 from the square's middle (`SOWN_STAND`): into the stand's
+        outer ring (`STAND_REACH`, 0.2), but not over its figures, as near as woods' tallest trees' crowns reach.
+        Nearer, only shoots lower than the stand grow (`SHOOTS`, 0.025 tall), as woods' ground cover does, and no
+        orchard's or grove's trees. With the woods' wider clearing (`STAND_CLEAR`, 0.22), a diamond's or a hex's
+        smaller fields (`inner` about 0.35) would be about half shoots; as it is, about a quarter (the overlay's tests
+        check it's under 30%).
+      - **Walks:** on a Wonder's square, an orchard's or a grove's trees keep clear of the ways units walk off it into
+        the cities beside it (`WALKWAY`) and to the squares round it (`WALK_ROOM`), as the Wonder does. Field crops,
+        low as they are, and trees elsewhere don't, as woods' trees don't.
+    - **Farmland** is sown with two crops in turn, six rows: its crop and a companion that grows where it does, mostly
+      gold with green (wheat, barley and date palms with vegetables, millet, vines and olives with wheat, apples with
+      barley, rice with vegetables), so it's told from irrigation at a glance as the 2D map's striped farmland is.
+    - **Drawn** as plants are (§5.1): each crop is a kind of plant (`PLANT_KINDS`: `wheat`, `barley`, `millet`, `rice`,
+      `vegetables`, `vines`, `olive`, `apple`, and `palm` for date groves), as tall as `PLANT_HEIGHT` says, drawn with
+      a set's model where it has one (`names.plant`), thinned far off as its trees are, or the built-in set's shape: a
+      tuft of grain or rice (five triangles), a low leafy head, a mound of vine, or a small tree. A set with no olive or
+      apple of its own draws its broadleaf for them (`PLANT_BASE`).
+    - **Cost:** a field's or farmland's crops are at most 400 triangles with the built-in set's shapes, about 95 to
+      310, and at most 60 of a set's plants, about 10 to 43 (the overlay's tests check every terrain at three latitudes).
+      A set's crops are thinned far off as its trees are, by how tall a tree stands on the screen (`PLANT_TALL`), so,
+      being lower, they're thinned later than they might be.
   - **As built, its farm** (#1335): where no city's houses have spread onto the square, a farm's buildings stand among
     its fields, square with their rows: a farmhouse (its walls and roof their own colours, so a city's houses are told
     from it), a red barn with a gabled roof, and haystacks, or on farmland a silo. They take the room left inside the
@@ -2418,7 +2473,8 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
     site, nor with anything a URL reads as other than it says (`%`, `?`, `#`, a space or a control character);
   - each unit type it draws, by the engine's name for it, drawn by one of its models;
   - each plant it draws, where it draws any (`names.plant`, #1335): by the 3D map's kind (`PLANT_KINDS`: `conifer`,
-    `broadleaf`, `palm`, `deadTree` and the rest), or a kind on a terrain of its own (`Jungle:broadleaf`, the terrain
+    `broadleaf`, `palm`, `deadTree` and the rest, and the crops a field's sown with, `wheat`, `rice` and the rest,
+    §5.4), or a kind on a terrain of its own (`Jungle:broadleaf`, the terrain
     letters only), drawn by one of its models;
   - each special it draws, where it draws any (`names.special`, §5.2): by the engine's name for the feature (`Horse`),
     or the feature on a terrain of its own (`Tundra:Game`), letters only and never a river, drawn by one of its models,
