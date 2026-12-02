@@ -525,6 +525,10 @@ export class MapView3D implements MapRenderer {
   // The beasts drawn on specials by sets' models idling (`Stage#idleSpecials`), by their keys (`Stage#idleBeasts`), as
   //  they were chosen to idle in the last frame, while any did.
   #beastIdlers: ReadonlySet<string> = new Set();
+  // The squares whose fish swim (`Stage#swim`), as units' stacks idle (`idleSquares`), and those fish, by their keys
+  //  (`Stage#swimmers`): a whole shoal at once, as they were chosen in the last frame, while any did.
+  #swimSquares: ReadonlySet<string> = new Set();
+  #swimmers: ReadonlySet<string> = new Set();
   // The squares marked with a unit, which may idle.
   #unitsMarked = new Set<string>();
   // Keyed by the square, as the 2D map's: a tile waits in `#incomingTiles` until the world has it (`releaseTiles`).
@@ -4244,7 +4248,10 @@ export class MapView3D implements MapRenderer {
   //  `now`, by the page's clock: those near the camera, worked out again (`again`) where anything may have changed; or
   //  none, where they may not idle now. Says whether any idles, so another frame is to be drawn for them.
   #idle(now: number, again: boolean): boolean {
-    const beasts = this.#idleBeasts(now, again);
+    // Both, every frame: either may be under way.
+    const beasts = [this.#idleBeasts(now, again), this.#swim(now, again)].some(
+      Boolean
+    );
 
     if (this.#stage.idle === undefined) {
       return beasts;
@@ -4313,6 +4320,54 @@ export class MapView3D implements MapRenderer {
     }
 
     return idling;
+  }
+
+  // The fish swimming (`Stage#swim`), as units idle (`#idle`): every one on the squares near the camera that have any
+  //  (`idleSquares`), so a shoal swims as one. Says whether any swims.
+  #swim(now: number, again: boolean): boolean {
+    if (this.#stage.swim === undefined || this.#stage.swimmers === undefined) {
+      return false;
+    }
+
+    if (again || !this.#mayIdle()) {
+      const squares = new Map<string, string[]>();
+
+      // Drawn back too far for any to swim, the fish aren't gathered (`idleSquares` would take none).
+      if (
+        this.#mayIdle() &&
+        this.#orbit.distance <=
+          (this.#swimmers.size > 0 ? IDLE_DISTANCE_OUT : IDLE_DISTANCE)
+      ) {
+        this.#stage.swimmers().forEach(([u, v], fish) => {
+          const [x, y] = this.#land.layout.tileAt(u, v),
+            square = `${x},${y}`;
+
+          squares.set(square, [...(squares.get(square) ?? []), fish]);
+        });
+      }
+
+      this.#swimSquares = idleSquares(
+        squares.keys(),
+        this.#orbit,
+        (x, y) => this.#land.layout.centre(x, y),
+        this.#period(),
+        this.#swimSquares,
+        (x, y, margin) => this.#visible(x, y, margin)
+      );
+      this.#swimmers = new Set(
+        [...this.#swimSquares].flatMap((square) => squares.get(square) ?? [])
+      );
+    }
+
+    const swimming =
+      this.#stage.swim(this.#swimmers, now / 1000) && this.#mayIdle();
+
+    if (!swimming) {
+      this.#swimSquares = new Set();
+      this.#swimmers = new Set();
+    }
+
+    return swimming;
   }
 
   // Whether the stack on `square` idles, or would, marked there now: units may idle, and it's as near the camera as

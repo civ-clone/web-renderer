@@ -311,6 +311,11 @@ const staged: string[] = [],
   beastsStanding = new Map<string, [number, number]>(),
   beastsAsked: [string[], number][] = [],
   beastsSay = { idling: false },
+  // The fish drawn on specials that swim, as the stage says, and each time it was asked which swim: the fish, in order,
+  //  and how far in, by the clock; and whether it says some do.
+  fishLaid = new Map<string, [number, number]>(),
+  swimAsked: [string[], number][] = [],
+  fishSay = { swimming: false },
   // Each time the stage was asked to clear the cloud over squares seen: when, in seconds, and over how long; and for
   //  how many more frames it says some is still clearing.
   cloudCleared: [number, number][] = [],
@@ -405,6 +410,12 @@ const staged: string[] = [],
       beastsAsked.push([[...keys].sort(), seconds]);
 
       return beastsSay.idling && keys.size > 0;
+    },
+    swimmers: () => new Map(fishLaid),
+    swim: (keys, seconds) => {
+      swimAsked.push([[...keys].sort(), seconds]);
+
+      return fishSay.swimming && keys.size > 0;
     },
     jointAt: (id, figure, joint) => {
       const placed = walkersPlaced.get(id)?.at(-1);
@@ -8856,6 +8867,86 @@ expect(
         movesOffAsked,
       ],
       [[[['near'], true]], true, ['near'], true, [], true, []]
+    );
+  }
+
+  // A set's fish swim as units' stacks idle (`idleSquares`): every fish on a square near the camera, a whole shoal, by
+  //  the clock, and none on a square far off; frames going on for them while the stage says some swim, with no unit
+  //  or beast idling; drawn back, those swimming go on, and once none do, none go on further; none with units' moves
+  //  not shown.
+  {
+    const [u, v] = middleOf(tiles[1 * 4 + 1] as Tile);
+
+    fishLaid.set('near a', [u + 0.1, v]);
+    fishLaid.set('near b', [u - 0.1, v + 0.05]);
+    fishLaid.set('far', [u + 40, v + 40]);
+    idleSays.idling = false;
+    beastsSay.idling = false;
+    fishSay.swimming = true;
+    glider.setOrbit({ ...glider.orbit(), focus: [u, v], distance: 5 });
+    runFrames(3);
+    swimAsked.length = 0;
+    glider.portal.render();
+    runFrames(1);
+
+    const swimStarted = now,
+      firstFish = swimAsked
+        .splice(0)
+        .map(([keys, seconds]) => [keys, seconds === swimStarted / 1000]),
+      goingOn = runFrames(10) >= 10;
+
+    zoomTo(13)();
+    swimAsked.length = 0;
+    runFrames(2);
+
+    const goOnAt13 = swimAsked.splice(0).at(-1)?.[0];
+
+    fishSay.swimming = false;
+
+    const fishStopped = runFrames() <= 2;
+
+    glider.portal.render();
+    runFrames();
+
+    const noneAt13 = swimAsked.splice(0).at(-1)?.[0];
+
+    zoomTo(5)();
+    runFrames();
+
+    fishSay.swimming = true;
+    movesOff();
+    swimAsked.length = 0;
+    glider.portal.render();
+
+    const movesOffStopped = runFrames(10) <= 2,
+      movesOffAsked = swimAsked.splice(0).at(-1)?.[0];
+
+    movesOn();
+    fishSay.swimming = false;
+    fishLaid.clear();
+    runFrames();
+    swimAsked.length = 0;
+
+    expect(
+      'a set’s fish near the camera swim, a whole shoal by its square: the stage’s asked to, by the clock, the far one not; frames go on while some swim, and stop once none do; drawn back, those swimming go on, and once none do none go on further; none with units’ moves not shown',
+      [
+        firstFish,
+        goingOn,
+        goOnAt13,
+        fishStopped,
+        noneAt13,
+        movesOffStopped,
+        movesOffAsked,
+      ],
+      [
+        [[['near a', 'near b'], true]],
+        true,
+        ['near a', 'near b'],
+        true,
+        [],
+        true,
+        [],
+      ]
     );
   }
 

@@ -76,9 +76,20 @@ import {
   OverlayMesh,
   PLANT_NUMBERS,
   SUN_FROM,
+  SWIMMER_NUMBERS,
   WonderModel,
 } from './overlay/overlayMesh';
-import { plantMatrices, plantsKept } from './overlay/thinning';
+import { plantMatrices, plantMatrix, plantsKept } from './overlay/thinning';
+import {
+  SWIM_FOAM,
+  SWIM_REACH,
+  Swimmer,
+  ringShape,
+  swimPose,
+  swimRings,
+  swimTrails,
+} from './swimming';
+import { wakeShape } from './wakes';
 import { FIELD_OF_VIEW, Orbit, eye, sightFor } from './camera/orbit';
 import Water, {
   AFLOAT_ORDER,
@@ -217,6 +228,17 @@ export interface Stage {
    *  to start: if so, it's to be asked again on the next frame.
    */
   idleSpecials?(keys: ReadonlySet<string>, seconds: number): boolean;
+  /**
+   * The fish drawn on specials by sets' models that swim near the camera (`swimming.ts`), each where it's laid, by its
+   *  key (as `idleBeasts`'): those with room to.
+   */
+  swimmers?(): Map<string, [number, number]>;
+  /**
+   * The fish `keys` (`swimmers`) swimming, `seconds` in by the clock, each from where it's laid when it began, its
+   *  splash under it taken away while it swims; every other as it's laid, its splash back. Says whether any swims, so
+   *  it's to be asked again on the next frame.
+   */
+  swim?(keys: ReadonlySet<string>, seconds: number): boolean;
   /**
    * What the unit `marker` marks plays where it's drawn with its model's rigged copy (`RigFacts`), as a battle's paced
    *  for it (`clipPace`): nothing where its model has none, or isn't loaded.
@@ -389,6 +411,20 @@ type Beast = {
   index: number;
   matrix: Float32Array;
 };
+
+// A fish a set's model draws that swims (`swimming.ts`), as its chunk's overlay lays it: how it swims, where its
+//  splash's points are in its chunk's overlay (none for one that doesn't leap), and how big its model's drawn.
+type SwimmerLaid = {
+  swimmer: Swimmer;
+  splash: [number, number];
+  scale: number;
+};
+
+/** Marks a chunk's overlay with its own copy of its points (`hideSplash`), as the land's are its own. */
+const OWN_POINTS = 'ownPoints';
+
+/** The key the fish swimming's foam is drawn by among the wakes (`swimmersFoam`): no walk's. */
+const SWIMMERS_FOAM = 'fish swimming';
 
 /** What a beast idling is drawn as, in each copy of its chunk (`Beast`), its key its name's. */
 const BEAST_IDLER = 'beast idling';
@@ -784,6 +820,7 @@ export const createStage: StageFactory = (
         smoke: BufferGeometry | null;
         span: [number, number];
         beasts: Map<string, Beast>;
+        swimmers: Map<string, SwimmerLaid>;
       }
     >(),
     // Where each beast drawn on a special stands (`Beast`), by its key: the chunk whose overlay lays it.
@@ -798,6 +835,12 @@ export const createStage: StageFactory = (
     // The beasts idling (`idleSpecials`), by their keys: the chunk they're laid in, and when, by the clock, each began
     //  idling, standing as its model does a while of its own before its clip plays (`BEAST_STAGGER`).
     beastIdlers = new Map<string, { chunk: string; start: number }>(),
+    // The fish swimming (`swim`), by their keys: the chunk they're laid in, when, by the clock, each began, and its
+    //  splash's points in its chunk's overlay as they were, while they're taken away.
+    swimming = new Map<
+      string,
+      { chunk: string; start: number; kept: Float32Array | null }
+    >(),
     // Each drawn copy's plants, as a set's models draw them: let go of with it. Every copy sharing a buffer of
     //  matrices is let go of at once, never some of them, as the rest would draw from the buffer let go.
     letGoOfPlants = (drawn: Object3D): void =>
@@ -1035,7 +1078,9 @@ export const createStage: StageFactory = (
 
   let idleSeconds = 0,
     // How far into their clips the beasts idling were last posed (`idleSpecials`), by the clock.
-    beastSeconds = 0;
+    beastSeconds = 0,
+    // When the fish swimming were last posed (`swim`), by the clock.
+    swimSeconds = 0;
   // The copies of the world drawn now, and their key, to tell when they change.
   let copies: [number, number][] = [[0, 0]],
     copiesKey = '0,0',
@@ -1463,6 +1508,170 @@ export const createStage: StageFactory = (
       }
     });
 
+  // A wake's foam (`Stage#wake`), or a swimming shoal's (`swim`): drawn at every copy of the world, laid again as its
+  //  shape changes, gone with `at` null.
+  const drawWake = (
+    id: string,
+    at: readonly [number, number, number] | null,
+    shape: readonly number[] = []
+  ): void => {
+    const old = wakes.get(id);
+
+    if (at === null) {
+      old?.drawn.forEach((drawn) => markersGroup.remove(drawn));
+      old?.shape.dispose();
+      wakes.delete(id);
+
+      return;
+    }
+
+    const made = new BufferGeometry();
+
+    made.setAttribute(
+      'position',
+      new BufferAttribute(Float32Array.from(shape), 3)
+    );
+
+    const wake = old ?? {
+      at,
+      shape: made,
+      make: (): Object3D => new Mesh(wake.shape, foam),
+      drawn: [],
+    };
+
+    if (old === undefined) {
+      wake.drawn = copiesOf(wake, markersGroup, markerCopies);
+      wakes.set(id, wake);
+    } else {
+      old.shape.dispose();
+      old.shape = made;
+      old.drawn.forEach((drawn) => {
+        (drawn as Mesh).geometry = made;
+      });
+    }
+
+    wake.at = at;
+    wake.drawn.forEach((drawn, copy) => {
+      const [offsetU, offsetV] = markerCopies[copy] ?? [0, 0];
+
+      drawn.position.set(at[0] + offsetU, at[1], at[2] + offsetV);
+    });
+  };
+
+  // A fish's splash (`SwimmerLaid#splash`) in its chunk's overlay taken away, while it swims, each of its points where
+  //  its first is, so it's nothing: what it was, to put back; nothing for a fish with none.
+  const hideSplash = (
+    geometry: BufferGeometry,
+    [first, count]: readonly [number, number]
+  ): Float32Array | null => {
+    if (count === 0) {
+      return null;
+    }
+
+    const position = geometry.getAttribute('position') as BufferAttribute;
+
+    // Its own copy of its points, the first time a splash is taken away from it: the land keeps what it laid, to give
+    //  again as it was. As long as it was, so only what changes is sent again.
+    if (geometry.userData[OWN_POINTS] !== true) {
+      position.array = (position.array as Float32Array).slice();
+      geometry.userData[OWN_POINTS] = true;
+    }
+
+    const points = position.array as Float32Array,
+      kept = points.slice(first * 3, (first + count) * 3);
+
+    for (let point = 1; point < count; point++) {
+      points.set(kept.subarray(0, 3), (first + point) * 3);
+    }
+
+    position.addUpdateRange(first * 3, count * 3);
+    position.needsUpdate = true;
+
+    return kept;
+  };
+
+  // A fish's splash put back as it was (`hideSplash`).
+  const showSplash = (
+    geometry: BufferGeometry,
+    [first]: readonly [number, number],
+    kept: Float32Array | null
+  ): void => {
+    if (kept === null) {
+      return;
+    }
+
+    const position = geometry.getAttribute('position') as BufferAttribute;
+
+    (position.array as Float32Array).set(kept, first * 3);
+    position.addUpdateRange(first * 3, kept.length);
+    position.needsUpdate = true;
+  };
+
+  // A fish (`Beast`) posed as it swims (`swimPose`), `seconds` after it began, in its chunk, whose corner is `corner`:
+  //  its matrix among its model's, as its plant's is laid (`plantMatrix`), so it's as laid where it begins.
+  const poseFish = (
+    beast: Beast,
+    { swimmer, scale }: SwimmerLaid,
+    [cu, cv]: readonly [number, number],
+    seconds: number
+  ): void => {
+    const { at, facing, raised } = swimPose(swimmer, seconds);
+
+    plantMatrix(
+      [at[0] - cu, at[1], at[2] - cv],
+      facing,
+      raised,
+      scale,
+      beast.matrices.array as Float32Array,
+      beast.index * 16
+    );
+    beast.matrices.needsUpdate = true;
+  };
+
+  // The foam of the fish swimming (`swimTrails`, `swimRings`), `seconds` in by the clock, as one wake from the first's
+  //  place, at the sea's surface; or none, with none swimming.
+  const swimmersFoam = (seconds: number): void => {
+    const corners: number[] = [];
+    let origin: readonly [number, number, number] | undefined;
+
+    swimming.forEach(({ chunk, start }, fish) => {
+      const laid = overlays.get(chunk)?.swimmers.get(fish);
+
+      if (laid === undefined) {
+        return;
+      }
+
+      const { swimmer } = laid,
+        // At the sea's surface, as ships' wakes are, whichever's first.
+        [ou, , ov] = (origin ??= [swimmer.home[0], 0, swimmer.home[2]]),
+        place = (
+          shape: readonly number[],
+          [u, v]: readonly [number, number]
+        ) => {
+          for (let k = 0; k < shape.length; k += 3) {
+            corners.push(
+              shape[k]! + u - ou,
+              shape[k + 1]!,
+              shape[k + 2]! + v - ov
+            );
+          }
+        };
+
+      swimTrails(swimmer, seconds - start).forEach((run) =>
+        place(wakeShape(run, SWIM_FOAM), run[0]!.at)
+      );
+      swimRings(swimmer, seconds - start).forEach(({ at, age }) =>
+        place(ringShape(age), at)
+      );
+    });
+
+    drawWake(
+      SWIMMERS_FOAM,
+      origin === undefined || corners.length === 0 ? null : origin,
+      corners
+    );
+  };
+
   // How low and high the land laid now goes, for the sun's shadows to be drawn over what's seen of it: sea level both,
   //  with none laid.
   const landHeights = (): [number, number] =>
@@ -1808,6 +2017,9 @@ export const createStage: StageFactory = (
         [...beastIdlers]
           .filter(([, { chunk }]) => chunk === key)
           .forEach(([beast]) => beastIdlers.delete(beast));
+        [...swimming]
+          .filter(([, { chunk }]) => chunk === key)
+          .forEach(([fish]) => swimming.delete(fish));
 
         return;
       }
@@ -1887,6 +2099,11 @@ export const createStage: StageFactory = (
             measured.count = shared.count;
             measured.computeBoundingSphere();
 
+            // Its fish that swim reach further than they're laid (`SWIM_REACH`).
+            if (mesh.swimmers[id] !== undefined) {
+              measured.boundingSphere!.radius += SWIM_REACH;
+            }
+
             return measured.boundingSphere!;
           }),
         });
@@ -1931,6 +2148,58 @@ export const createStage: StageFactory = (
         }
       });
 
+      // Its fish that swim, by their keys, as its beasts are (`SWIMMER_NUMBERS`): those swimming go on, posed at once,
+      //  their splashes taken away from what's laid again; or, gone, stop.
+      const swimmers = new Map<string, SwimmerLaid>();
+
+      Object.entries(mesh.swimmers).forEach(([id, laid]) => {
+        for (let n = 0; n < laid.length / SWIMMER_NUMBERS; n++) {
+          const at = (k: number) => laid[n * SWIMMER_NUMBERS + k]!,
+            u = mesh.u + at(0),
+            v = mesh.v + at(2),
+            fish = `${id} ${u.toFixed(3)},${v.toFixed(3)}`,
+            beast = beasts.get(fish);
+
+          if (beast !== undefined) {
+            swimmers.set(fish, {
+              swimmer: {
+                home: [u, at(1), v],
+                facing: at(3),
+                centre: [mesh.u + at(4), mesh.v + at(5)],
+                leaping: at(6) === 1,
+                seed: at(9),
+                shoal: at(10),
+              },
+              splash: [at(7), at(8)],
+              scale: Math.hypot(
+                beast.matrix[0]!,
+                beast.matrix[1]!,
+                beast.matrix[2]!
+              ),
+            });
+          }
+        }
+      });
+      [...swimming].forEach(([fish, swimmer]) => {
+        const laid = swimmers.get(fish);
+
+        if (swimmer.chunk !== key) {
+          return;
+        }
+
+        if (laid === undefined) {
+          swimming.delete(fish);
+        } else {
+          swimmer.kept = hideSplash(geometry, laid.splash);
+          poseFish(
+            beasts.get(fish)!,
+            laid,
+            [mesh.u, mesh.v],
+            swimSeconds - swimmer.start
+          );
+        }
+      });
+
       // What's laid, its haze, its smoke and its plants together: one may be all there is, as pollution alone.
       const box = new Box3();
 
@@ -1951,11 +2220,13 @@ export const createStage: StageFactory = (
         smoke: BufferGeometry | null;
         span: [number, number];
         beasts: Map<string, Beast>;
+        swimmers: Map<string, SwimmerLaid>;
       } = {
         geometry,
         haze,
         smoke: rising,
         beasts,
+        swimmers,
         // How far down the ground it reaches, from its top to its bottom.
         span: [mesh.v + box.min.z, mesh.v + box.max.z],
         at: [mesh.u, 0, mesh.v],
@@ -2088,12 +2359,98 @@ export const createStage: StageFactory = (
 
       sweep();
     },
+    swimmers: (): Map<string, [number, number]> => {
+      const fish = new Map<string, [number, number]>();
+
+      overlays.forEach(({ swimmers }) =>
+        swimmers.forEach(({ swimmer: { home } }, key) =>
+          fish.set(key, [home[0], home[2]])
+        )
+      );
+
+      return fish;
+    },
+    swim: (keys, seconds): boolean => {
+      const laidOf = (fish: string, chunk: string | undefined) => {
+        const overlay = chunk === undefined ? undefined : overlays.get(chunk);
+
+        return {
+          overlay,
+          beast: overlay?.beasts.get(fish),
+          laid: overlay?.swimmers.get(fish),
+        };
+      };
+
+      swimSeconds = seconds;
+
+      // Those no longer asked stop where they're laid, their splashes back.
+      [...swimming].forEach(([fish, { chunk, kept }]) => {
+        if (keys.has(fish)) {
+          return;
+        }
+
+        const { overlay, beast, laid } = laidOf(fish, chunk);
+
+        if (beast !== undefined) {
+          showBeast(beast, true);
+        }
+
+        if (overlay !== undefined && laid !== undefined) {
+          showSplash(overlay.geometry, laid.splash, kept);
+        }
+
+        swimming.delete(fish);
+      });
+
+      // Those asked begin, from where they're laid, their splashes taken away.
+      keys.forEach((fish) => {
+        const chunk = beastsAt.get(fish),
+          { overlay, laid } = laidOf(fish, chunk);
+
+        if (
+          !swimming.has(fish) &&
+          chunk !== undefined &&
+          overlay !== undefined &&
+          laid !== undefined
+        ) {
+          swimming.set(fish, {
+            chunk,
+            start: seconds,
+            kept: hideSplash(overlay.geometry, laid.splash),
+          });
+        }
+      });
+
+      swimming.forEach(({ chunk, start }, fish) => {
+        const { overlay, beast, laid } = laidOf(fish, chunk);
+
+        if (
+          overlay !== undefined &&
+          beast !== undefined &&
+          laid !== undefined
+        ) {
+          poseFish(
+            beast,
+            laid,
+            [overlay.at[0], overlay.at[2]],
+            seconds - start
+          );
+        }
+      });
+      swimmersFoam(seconds);
+
+      return swimming.size > 0;
+    },
     idleBeasts: (): Map<string, [number, number]> => {
       const beasts = new Map<string, [number, number]>();
 
+      // Those that swim, swim (`swim`), rather than idle.
       overlays.forEach((overlay) =>
         overlay.beasts.forEach((beast, key) => {
-          if (specialRigs.get(beast.id)?.rig.clips.has('idle') === true) {
+          if (
+            !overlay.swimmers.has(key) &&
+            specialRigs.get(beast.id)?.rig.clips.has('idle') === true
+          ) {
             beasts.set(key, beast.at);
           }
         })
@@ -2325,49 +2682,7 @@ export const createStage: StageFactory = (
 
       fade(unitParts(marker.drawn), solid, marker.faded);
     },
-    wake: (id, at, shape = []): void => {
-      const old = wakes.get(id);
-
-      if (at === null) {
-        old?.drawn.forEach((drawn) => markersGroup.remove(drawn));
-        old?.shape.dispose();
-        wakes.delete(id);
-
-        return;
-      }
-
-      const made = new BufferGeometry();
-
-      made.setAttribute(
-        'position',
-        new BufferAttribute(Float32Array.from(shape), 3)
-      );
-
-      const wake = old ?? {
-        at,
-        shape: made,
-        make: (): Object3D => new Mesh(wake.shape, foam),
-        drawn: [],
-      };
-
-      if (old === undefined) {
-        wake.drawn = copiesOf(wake, markersGroup, markerCopies);
-        wakes.set(id, wake);
-      } else {
-        old.shape.dispose();
-        old.shape = made;
-        old.drawn.forEach((drawn) => {
-          (drawn as Mesh).geometry = made;
-        });
-      }
-
-      wake.at = at;
-      wake.drawn.forEach((drawn, copy) => {
-        const [offsetU, offsetV] = markerCopies[copy] ?? [0, 0];
-
-        drawn.position.set(at[0] + offsetU, at[1], at[2] + offsetV);
-      });
-    },
+    wake: drawWake,
     puff: (id, at, through = 0, size = 1, flash = null): void => {
       const old = puffs.get(id);
 
@@ -2760,6 +3075,7 @@ export const createStage: StageFactory = (
       overlays.clear();
       beastsAt.clear();
       beastIdlers.clear();
+      swimming.clear();
       specialRigs.forEach(({ rig, materials }) => {
         rig.scene.traverse((object) => {
           const mesh = object as Mesh;

@@ -17,18 +17,23 @@ import {
   OverlayPlace,
   PLANT_NUMBERS,
   SPECIAL_MODEL_COUNT,
+  SWIMMER_NUMBERS,
   SPECIAL_MODEL_TALL,
   SpecialModels,
   layOverlay,
+  meshOf,
   soup,
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
+import { plantMatrices } from '@civ-clone/ui-map-3d/overlay/thinning';
+import { beastsLaid } from '@civ-clone/ui-map-3d/idling';
 import { beastReach } from '@civ-clone/ui-map-3d/overlay/beasts';
 import Land from '@civ-clone/ui-map-3d/Land';
+import { SWIM, leapLaid } from '@civ-clone/ui-map-3d/swimming';
 import { Stage } from '@civ-clone/ui-map-3d/stage';
 import World from '@civ-clone/ui-map/components/World';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import { specialTable } from '@civ-clone/ui-models-builtin/specials';
-import { Color } from 'three';
+import { Color, SphereGeometry } from 'three';
 
 const failures: string[] = [];
 let checks = 0;
@@ -299,6 +304,7 @@ const manifestOf = (special: unknown): unknown => ({
               into
             ).taken,
             plants: into.plants,
+            swimmers: into.swimmers,
             colours: into.colours,
             positions: into.positions,
           };
@@ -627,14 +633,16 @@ const manifestOf = (special: unknown): unknown => ({
           faults.push(`${way}: ${copies.length} tuna`);
         }
 
-        // Two of the five leaping, as the built-in set's: clear of the water, their fronts raised; the rest at the
-        //  surface, level.
+        // Two of the five leaping, as the built-in set's: clear of the water, their fronts raised, as a leap has them
+        //  when they swim (`leapLaid`); the rest at the surface, level.
         const leaping = copies.filter((copy) => copy[6] !== 0);
 
         if (
           leaping.length !== 2 ||
           leaping.some(
-            (copy) => copy[6] !== 0.6 || Math.abs(copy[1]! - 0.025) > 1e-9
+            (copy) =>
+              Math.abs(copy[6]! - leapLaid().raised) > 1e-6 ||
+              Math.abs(copy[1]! - leapLaid().above) > 1e-6
           )
         ) {
           faults.push(
@@ -661,6 +669,164 @@ const manifestOf = (special: unknown): unknown => ({
             }
           });
         });
+
+        // Each swims near the camera (`swimming.ts`), laid where its tuna is, facing its way, at the surface: round a
+        //  loop of its own through there, along the way it faces, as wide as one of `SWIM.loops`, clear of the other
+        //  tuna's rooms, or, with room for none, where it is; its splash's points, where it leaps, its white splash's,
+        //  and none where it doesn't. Most have room for a loop in open sea.
+        const swimmers = shoal.swimmers.get('tuna') ?? [],
+          swimming = Array.from(
+            { length: swimmers.length / SWIMMER_NUMBERS },
+            (_, n) =>
+              swimmers.slice(n * SWIMMER_NUMBERS, (n + 1) * SWIMMER_NUMBERS)
+          );
+
+        if (
+          swimming.length !== copies.length ||
+          swimming.filter(([u, , v, , cu, cv]) => u !== cu || v !== cv).length <
+            3
+        ) {
+          faults.push(`${way}: ${swimming.length} tuna swim`);
+        }
+
+        swimming.forEach(
+          ([u, y, v, facing, cu, cv, leaping, first, points]) => {
+            const copy = copies.find(
+                (copy) =>
+                  Math.abs(copy[0]! - u!) < 1e-9 &&
+                  Math.abs(copy[2]! - v!) < 1e-9
+              ),
+              radius = Math.hypot(u! - cu!, v! - cv!),
+              tangent =
+                ((u! - cu!) * Math.sin(facing!) +
+                  (v! - cv!) * Math.cos(facing!)) /
+                Math.max(radius, 1e-9),
+              white = Array.from(
+                { length: points! },
+                (_, n) => first! + n
+              ).every((point) =>
+                [0, 1, 2].every(
+                  (at) => (shoal.colours[point * 3 + at] ?? 0) > 0.8
+                )
+              ),
+              // A fish apart's splash is one, under it, with no drops: all its points, a sphere's, and none else.
+              whole = (() => {
+                const range = Array.from({ length: points! }, (_, n) => [
+                    shoal.positions[(first! + n) * 3]!,
+                    shoal.positions[(first! + n) * 3 + 2]!,
+                  ]),
+                  us = range.map(([pu]) => pu!),
+                  vs = range.map(([, pv]) => pv!);
+
+                return (
+                  points === new SphereGeometry(0.5, 8, 6).index!.count &&
+                  Math.abs((Math.max(...us) + Math.min(...us)) / 2 - u!) <
+                    1e-6 &&
+                  Math.abs((Math.max(...vs) + Math.min(...vs)) / 2 - v!) < 1e-6
+                );
+              })(),
+              clear = shoal.taken.every(
+                ([tu, tv, room]) =>
+                  Math.hypot(tu - u!, tv - v!) < 1e-6 ||
+                  Math.hypot(tu - cu!, tv - cv!) >=
+                    radius + 0.0325 + room - 1e-6
+              );
+
+            if (
+              copy === undefined ||
+              Math.abs(copy[4]! - facing!) > 1e-9 ||
+              Math.abs(copy[1]! - y! - (leaping ? leapLaid().above : 0)) >
+                1e-9 ||
+              // Round a loop it's laid on, along it, or, with room for none, where it is.
+              (radius > 1e-9 &&
+                (!SWIM.loops.some((loop) => Math.abs(loop - radius) < 1e-9) ||
+                  Math.abs(tangent) > 1e-9)) ||
+              (leaping === 1) !== (copy[6] !== 0) ||
+              (leaping === 1 ? !whole || !white : points !== 0) ||
+              !clear
+            ) {
+              faults.push(
+                `${way}: a tuna swimming at ${u},${v} round ${cu},${cv} (${radius}, ${tangent}), ${leaping} ${points} ${white} ${clear}`
+              );
+            }
+          }
+        );
+
+        // A shoal's fish leap as often as one another (its number, the same for each), each its own while (its own).
+        if (
+          swimming.some(
+            ([, , , , , , , , , , shoalOf]) => shoalOf !== swimming[0]![10]
+          ) ||
+          new Set(swimming.map(([, , , , , , , , , seed]) => seed)).size !==
+            swimming.length
+        ) {
+          faults.push(
+            `${way}: tuna shoal and seeds ${swimming.map((each) =>
+              each.slice(9)
+            )}`
+          );
+        }
+
+        // Through a chunk's overlay (`meshOf`), relative to its corner as their plants are: each where the stage finds
+        //  its plant's beast (`beastsLaid`), round its centre where it was laid.
+        {
+          const corner: [number, number] = [16, 2],
+            mesh = meshOf(...corner, shoal),
+            relative = mesh.swimmers['tuna'] ?? new Float32Array(),
+            beasts = beastsLaid(
+              'tuna',
+              plantMatrices(mesh.plants['tuna']!, PLANT_NUMBERS, 1),
+              corner
+            ),
+            found = Array.from(
+              { length: relative.length / SWIMMER_NUMBERS },
+              (_, n) => {
+                const at = (k: number) => relative[n * SWIMMER_NUMBERS + k]!,
+                  laid = swimming[n]!;
+
+                return (
+                  beasts.has(
+                    `tuna ${(corner[0] + at(0)).toFixed(3)},${(
+                      corner[1] + at(2)
+                    ).toFixed(3)}`
+                  ) &&
+                  Math.abs(corner[0] + at(4) - laid[4]!) < 1e-5 &&
+                  Math.abs(corner[1] + at(5) - laid[5]!) < 1e-5
+                );
+              }
+            );
+
+          if (found.length !== swimming.length || !found.every(Boolean)) {
+            faults.push(`${way}: tuna through the chunk's overlay ${found}`);
+          }
+        }
+      }
+
+      // A shoal laid together, where there's no sea round the square to lay them apart: each swims round its middle,
+      //  as far out as it's laid, as far as the others.
+      {
+        const tuna: SpecialModels = { ids: ['tuna'], across: 0.12, along: 0.5 },
+          laid = lay('Ocean', 'Fish', tuna, 0.1).swimmers.get('tuna') ?? [],
+          together = Array.from(
+            { length: laid.length / SWIMMER_NUMBERS },
+            (_, n) => laid.slice(n * SWIMMER_NUMBERS, (n + 1) * SWIMMER_NUMBERS)
+          ),
+          [, , , , cu, cv] = together[0] ?? [],
+          out = together.map(([u, , v]) => Math.hypot(u! - cu!, v! - cv!));
+
+        if (
+          together.length !== specialTable.Fish!.count ||
+          together.some(
+            ([, , , , u, v]) =>
+              Math.abs(u! - cu!) > 1e-9 || Math.abs(v! - cv!) > 1e-9
+          ) ||
+          Math.min(...out) < 0.02 ||
+          Math.max(...out) - Math.min(...out) > 1e-9
+        ) {
+          faults.push(
+            `${way}: tuna together ${together.map((each) => each.slice(0, 6))}`
+          );
+        }
       }
     }
   );

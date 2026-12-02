@@ -182,6 +182,7 @@
     "test:minimap3d": "node tools/run-suite.js ui minimap3d",
     "test:water": "node tools/run-suite.js ui water",
     "test:afloat": "node tools/run-suite.js ui afloat",
+    "test:swimming": "node tools/run-suite.js ui swimming",
     "test:map-navigation": "node tools/run-suite.js ui mapNavigation",
     "test:projection": "node tools/run-suite.js ui projection",
     "test:iso-render-geometry": "node tools/run-suite.js ui isoRenderGeometry",

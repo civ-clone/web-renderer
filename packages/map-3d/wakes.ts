@@ -141,12 +141,32 @@ export const WAKE_WIDTH = 0.016;
 export const WAKE_LIFT = 0.004;
 
 /**
+ * How a wake's foam looks: how it spreads (as `WAKE_SPREAD`), how wide a line of it is when it's laid (as
+ *  `WAKE_WIDTH`), and how long it lasts, in ms (as `WAKE_LIFE`). A ship's, unless it's something else's, as a fish's.
+ */
+export type WakeLook = {
+  spread: { start: number; by: number; over: number };
+  width: number;
+  life: number;
+};
+
+/** A ship's wake's foam. */
+export const SHIP_WAKE: WakeLook = {
+  spread: WAKE_SPREAD,
+  width: WAKE_WIDTH,
+  life: WAKE_LIFE,
+};
+
+/**
  * The foam of a wake laid at `points` (newest first), as triangles: `x`, `y` and `z` for each corner, from the newest
  *  point, `x` across the ground (`u`) and `z` down it (`v`), `WAKE_LIFT` up. Two lines, one each side of the ship's
  *  path, spreading out in a V the further behind it they are, and thinning away as they age; nothing where they've
- *  thinned to nothing, or with fewer than two points apart.
+ *  thinned to nothing, or with fewer than two points apart. A ship's, or as `look` has it.
  */
-export const wakeShape = (points: readonly WakePoint[]): number[] => {
+export const wakeShape = (
+  points: readonly WakePoint[],
+  { spread: spreading, width: laid, life: lasts }: WakeLook = SHIP_WAKE
+): number[] => {
   const [origin] = points,
     corners: number[] = [];
 
@@ -182,16 +202,16 @@ export const wakeShape = (points: readonly WakePoint[]): number[] => {
     edges = (index: number, side: 1 | -1): [number, number][] | null => {
       const point = points[index]!,
         way = across[index],
-        life = Math.min(1, point.age / WAKE_LIFE);
+        life = Math.min(1, point.age / lasts);
 
       if (way === null || way === undefined) {
         return null;
       }
 
       const spread =
-          WAKE_SPREAD.start +
-          WAKE_SPREAD.by * Math.min(1, behind[index]! / WAKE_SPREAD.over),
-        width = WAKE_WIDTH * (1 - life),
+          spreading.start +
+          spreading.by * Math.min(1, behind[index]! / spreading.over),
+        width = laid * (1 - life),
         middle = [
           point.at[0] - origin.at[0] + way[0] * spread * side,
           point.at[1] - origin.at[1] + way[1] * spread * side,
