@@ -979,8 +979,9 @@ How plants are placed:
     right angle, and each pair's courses leave its middle back to back, swayed a seeded way by as much as 0.35 radians
     (`RIVER_SWAY`), but no more than keeps each within 50° of the line to its neighbour (`RIVER_TURN`). A way left over
     leaves halfway between its own way and the nearer way through, so a river joining another merges in as a fork does.
-    A source, a pool's way or a mouth's sea end leaves along the line. So a river round a corner sweeps round it, and a
-    long straight one wanders from side to side, with no kink at any square's middle.
+    A source, a mouth's sea end, and a way left over with no way through near enough its own to merge into, leave along
+    the line. So a river round a corner sweeps round it, and a long straight one wanders from side to side, with no kink
+    at any square's middle.
   - **Its shape:** along the line between its ends evenly, so each point falls on that line as far along it as it is
     along the curve (which `chordAlong` leans on, so the land has no step); and across it, a cubic that's nothing at
     both ends, leaving the first and coming to the last at their slopes (`courseFrom`'s `start` and `end`), and a

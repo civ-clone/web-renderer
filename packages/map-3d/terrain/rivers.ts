@@ -142,7 +142,8 @@ export const courseFrom = (
     // Across the line between its ends, a unit, to its left.
     nu = pool ? 0 : -tv / length,
     nv = pool ? 0 : tu / length,
-    // How fast it leaves the line going `way`, across it for each unit along it: as far off it as `RIVER_TURN`, at most.
+    // How fast it leaves the line going `way`: how far across the line it'd go over the line's whole length at that
+    //  rate, the tangent of its angle off it (no more than `RIVER_TURN`) times the line's length.
     slope = (way: readonly [number, number] | null): number => {
       if (way === null || pool) {
         return 0;
