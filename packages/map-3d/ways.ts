@@ -37,7 +37,10 @@ export const halfwayTo = (
   return [(u + nu) / 2, (v + nv) / 2];
 };
 
-/** How a path's ways through a square are bent: how far a way through sways, and how far any leaves its own way. */
+/**
+ * How a path's ways through a square are bent: how far a way through sways, and how far any leaves its own way; and
+ *  where on the square they meet, if not its middle.
+ */
 export type Leaving = {
   // How far a way through the middle turns from the straight line between the two ways it joins there, at most,
   //  either way, in radians: a seeded sway.
@@ -45,6 +48,9 @@ export type Leaving = {
   // How far a way through may leave the middle off the straight line to the way it's leaving by, at most, in
   //  radians: its sway's no more than lets both its halves keep to it. Unbounded where it's not given.
   turn?: number;
+  // Where its ways meet, off the square's middle (on a mountain, beside its peak: `junctionOf`): which ways are paired
+  //  is as from the middle, but each way's line, and so how it leaves, is from there. The middle where it's not given.
+  from?: readonly [number, number];
 };
 
 // The angle between two unit ways, in radians.
@@ -67,10 +73,22 @@ export const leavingWay = (
   place: WayPlace,
   offset: readonly [number, number],
   ways: readonly (readonly [number, number])[],
-  { sway: most, turn = Infinity }: Leaving
+  { sway: most, turn = Infinity, from }: Leaving
 ): [number, number] | null => {
   const [u, v] = place.centre,
-    // Each way, once, as the unit way from the middle to where it leaves the square, by its key.
+    // The unit way from (`fu`, `fv`) to where `way` leaves the square, or nothing where they're one.
+    unitTo = (
+      way: readonly [number, number],
+      fu: number,
+      fv: number
+    ): readonly [number, number] | null => {
+      const [mu, mv] = halfwayTo(place, way),
+        length = Math.hypot(mu - fu, mv - fv);
+
+      return length === 0 ? null : [(mu - fu) / length, (mv - fv) / length];
+    },
+    // Each way, once, as the unit way from the middle to where it leaves the square, by its key; and from where they
+    //  meet, which their lines are drawn from.
     out = [
       ...new Map(
         [...ways, offset].map((way): [number, readonly [number, number]] => [
@@ -81,17 +99,13 @@ export const leavingWay = (
     ]
       .sort(([a], [b]) => a - b)
       .flatMap(([key, way]) => {
-        const [mu, mv] = halfwayTo(place, way),
-          length = Math.hypot(mu - u, mv - v);
+        const fromMiddle = unitTo(way, u, v),
+          fromMeeting =
+            from === undefined ? fromMiddle : unitTo(way, from[0], from[1]);
 
-        return length === 0
+        return fromMiddle === null || fromMeeting === null
           ? []
-          : [
-              {
-                key,
-                way: [(mu - u) / length, (mv - v) / length] as const,
-              },
-            ];
+          : [{ key, way: fromMiddle, line: fromMeeting }];
       }),
     mine = out.find(({ key }) => key === wayIndex(offset));
 
@@ -125,8 +139,8 @@ export const leavingWay = (
     paired.add(a.key);
     paired.add(b.key);
 
-    const lu = b.way[0] - a.way[0],
-      lv = b.way[1] - a.way[1],
+    const lu = b.line[0] - a.line[0],
+      lv = b.line[1] - a.line[1],
       size = Math.hypot(lu, lv),
       [su, sv] = [lu / size, lv / size] as const,
       // As far as it may sway and keep each half within `turn` of its own way: swaying turns one half further from
@@ -134,8 +148,8 @@ export const leavingWay = (
       room = Math.max(
         0,
         Math.min(
-          turn - between([su, sv], b.way),
-          turn - between([-su, -sv], a.way)
+          turn - between([su, sv], b.line),
+          turn - between([-su, -sv], a.line)
         )
       ),
       sway = Math.max(
@@ -164,14 +178,14 @@ export const leavingWay = (
   // Left over: into the nearer way through, where one goes on nearly its own way.
   const nearest = through
     .flatMap(({ line }) => [line, [-line[0], -line[1]] as [number, number]])
-    .sort((one, other) => dot(other, mine.way) - dot(one, mine.way))[0];
+    .sort((one, other) => dot(other, mine.line) - dot(one, mine.line))[0];
 
-  if (nearest === undefined || dot(nearest, mine.way) < 0) {
+  if (nearest === undefined || dot(nearest, mine.line) < 0) {
     return null;
   }
 
-  const mu = mine.way[0] + nearest[0],
-    mv = mine.way[1] + nearest[1],
+  const mu = mine.line[0] + nearest[0],
+    mv = mine.line[1] + nearest[1],
     size = Math.hypot(mu, mv);
 
   return size === 0 ? null : [mu / size, mv / size];

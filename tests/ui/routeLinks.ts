@@ -17,6 +17,12 @@ import {
   trunkLine,
 } from '@civ-clone/ui-map-3d/overlay/routeLinks';
 import Land from '@civ-clone/ui-map-3d/Land';
+import {
+  JUNCTION_GAIN,
+  JUNCTION_RINGS,
+  junctionOf,
+} from '@civ-clone/ui-map-3d/overlay/junctions';
+import { leavingWay } from '@civ-clone/ui-map-3d/ways';
 import World from '@civ-clone/ui-map/components/World';
 import {
   ROUTE_SWAY,
@@ -702,6 +708,231 @@ const drawnBy = (land: Land, world: World): string[] => {
     [8, false, true, true, '', '', true]
   );
 }
+
+// Where a square's routes meet (#1383): at its middle on flat land, or with no routes; on a cone whose peak's at the
+//  middle, off it, so the highest ground the routes cross, straight to where they leave the square, is lower by
+//  `JUNCTION_GAIN` at least; with the peak a little east, west of it; the same every time.
+{
+  const cone =
+      (pu: number, pv: number) =>
+      (u: number, v: number): number =>
+        Math.max(0, 0.8 - 2 * Math.hypot(u - pu, v - pv)),
+    northSouth: [number, number][] = [
+      [0, -0.5],
+      [0, 0.5],
+    ],
+    highest = (
+      junction: readonly [number, number],
+      heightAt: (u: number, v: number) => number
+    ) =>
+      Math.max(
+        ...northSouth.flatMap(([eu, ev]) =>
+          Array.from({ length: 41 }, (_, step) =>
+            heightAt(
+              junction[0] + ((eu - junction[0]) * step) / 40,
+              junction[1] + ((ev - junction[1]) * step) / 40
+            )
+          )
+        )
+      ),
+    onPeak = junctionOf([0, 0], northSouth, cone(0, 0)),
+    eastOfIt = junctionOf([0, 0], northSouth, cone(0.15, 0));
+
+  expect(
+    'routes meet at the middle on flat land or with none; on a peak there, off it, crossing lower ground by the gain at least; with the peak east, west of it',
+    [
+      junctionOf([0, 0], northSouth, () => 0.3),
+      junctionOf([0, 0], [], cone(0, 0)),
+      Math.hypot(...onPeak) >= JUNCTION_RINGS[0]! - 1e-9,
+      highest(onPeak, cone(0, 0)) <=
+        highest([0, 0], cone(0, 0)) - JUNCTION_GAIN,
+      eastOfIt[0] < 0,
+      JSON.stringify(junctionOf([0, 0], northSouth, cone(0, 0))) ===
+        JSON.stringify(onPeak),
+    ],
+    [[0, 0], [0, 0], true, true, true, true]
+  );
+}
+
+// Halves from where a square's routes meet off its middle (#1383): each starts there, a way through leaves it back to
+//  back along the line between its two ways' ends as seen from there, a way round a corner too, and each comes to its
+//  edge along the line between the squares' middles, on its own square.
+{
+  const junction: [number, number] = [0.2, 0.05],
+    seeds = [1, 2, 3, 4, 5, 6, 7, 8],
+    through: [number, number][] = [
+      [0, -1],
+      [0, 1],
+    ],
+    corner: [number, number][] = [
+      [0, -1],
+      [-1, 0],
+    ],
+    dot = (a: readonly [number, number], b: readonly [number, number]) =>
+      a[0] * b[0] + a[1] * b[1],
+    halvesOf = (ways: [number, number][], seed: number) =>
+      ways.map((way) => roadHalf(squareAt(seed), way, ways, junction));
+
+  // Unswayed, a way through leaves where they meet along the line between its two ends as seen from there: from the
+  //  middle, straight down; from off it, as its ends lie from there.
+  const unit = (u: number, v: number): [number, number] => [
+      u / Math.hypot(u, v),
+      v / Math.hypot(u, v),
+    ],
+    [fu, fv] = [0.5 + junction[0], 0.5 + junction[1]],
+    toNorth = unit(0.5 - fu, 0 - fv),
+    toSouth = unit(0.5 - fu, 1 - fv),
+    seen = unit(toSouth[0] - toNorth[0], toSouth[1] - toNorth[1]),
+    [fromMiddle, fromThere] = [undefined, [fu, fv] as const].map(
+      (from) =>
+        leavingWay(squareAt(1), [0, 1], through, {
+          sway: 0,
+          ...(from === undefined ? {} : { from }),
+        })!
+    );
+
+  expect(
+    'unswayed, a way through leaves along the line between its ends, from the middle or from where the routes meet',
+    [
+      near(fromMiddle![0], 0) && near(fromMiddle![1], 1),
+      near(fromThere![0], seen[0]) && near(fromThere![1], seen[1]),
+      Math.abs(seen[0]) > 0.02,
+    ],
+    [true, true, true]
+  );
+
+  expect(
+    'halves from routes meeting off the middle start there, back to back, and end along the line on their edge',
+    [through, corner].map((ways) =>
+      seeds.every((seed) => {
+        const [a, b] = halvesOf(ways, seed);
+
+        return (
+          [a!, b!].every(
+            ({ points, ways: along }, at) =>
+              near(points[0]![0], 0.5 + junction[0]) &&
+              near(points[0]![1], 0.5 + junction[1]) &&
+              near(points[points.length - 1]![0], 0.5 + ways[at]![0] / 2) &&
+              near(points[points.length - 1]![1], 0.5 + ways[at]![1] / 2) &&
+              near(dot(along[along.length - 1]!, ways[at]!), 1) &&
+              points.every(
+                ([u, v]) =>
+                  Math.hypot(u - 0.5, v - 0.5) <=
+                  Math.hypot(u - 0.5 - ways[at]![0], v - 0.5 - ways[at]![1]) +
+                    1e-9
+              )
+          ) && near(dot(a!.ways[0]!, b!.ways[0]!), -1)
+        );
+      })
+    ),
+    [true, true]
+  );
+}
+
+// On the map (#1383): a road across a mountain, on every grid, meets beside the mountain's peak rather than on it, so
+//  the highest ground under it is lower than the peak; units still walk it from middle to middle. Across grassland, it
+//  meets at the middle, as ever; and once the mountain's levelled to grassland, so does that one.
+(['square', 'staggered-iso', 'hex-odd-r'] as const).forEach((topologyId) => {
+  const size = 12,
+    across = (terrain: string) => {
+      const world = new World({
+          _: 'World',
+          __: ['World', 'DataObject'],
+          id: 'world',
+          width: size,
+          height: size,
+          topologyId,
+          tiles: Array.from({ length: size * size }, (_, index) => ({
+            x: index % size,
+            y: Math.floor(index / size),
+            isWater: false,
+            isLand: true,
+            goodyHut: null,
+            terrain:
+              index === 5 * size + 5
+                ? { _: terrain, __: [terrain], features: [] }
+                : { _: 'Grassland', __: ['Grassland'], features: [] },
+            improvements: [] as { _: string }[],
+            units: [],
+            city: null,
+          })) as never,
+        }),
+        topology = world.topology(),
+        [direction, opposite] = (() => {
+          const ways = topology.edgeDirections();
+
+          return [ways[0]!, ways[ways.length / 2]!];
+        })(),
+        north = topology.neighbour(5, 5, direction)!,
+        south = topology.neighbour(5, 5, opposite)!;
+
+      [north, [5, 5] as [number, number], south].forEach(([x, y]) =>
+        world.get(x, y).improvements.push({ _: 'Road' } as never)
+      );
+
+      const land = new Land(world),
+        into = land.roadPath(north[0], north[1], 5, 5)!,
+        out = land.roadPath(5, 5, south[0], south[1])!,
+        [mu, mv] = land.layout.centre(5, 5),
+        [su, sv] = land.layout.centre(...south),
+        // The ground under it, but where a unit steps from the middle to where its routes meet.
+        under = [
+          ...into.slice(0, -2).map(([u, v]) => land.heightAt(mu + u, mv + v)),
+          ...out.slice(2).map(([u, v]) => land.heightAt(su + u, sv + v)),
+        ];
+
+      const met = Math.hypot(...into[into.length - 2]!),
+        peak = land.heightAt(mu, mv);
+
+      // The mountain levelled: where they meet's worked out again, at the middle.
+      world.get(5, 5).terrain = {
+        _: 'Grassland',
+        __: ['Grassland'],
+        features: [],
+      } as never;
+      land.changed([[5, 5]], 0, 0);
+
+      const levelled = land.roadPath(north[0], north[1], 5, 5)!;
+
+      return {
+        met,
+        levelled: Math.hypot(...levelled[levelled.length - 2]!),
+        highest: Math.max(...under),
+        peak,
+        ends: [
+          into[into.length - 1],
+          out[0]!.map((n, at) => n + [su, sv][at]! - [mu, mv][at]!),
+        ],
+      };
+    },
+    mountain = across('Mountains'),
+    grass = across('Grassland');
+
+  expect(
+    `${topologyId}: a road across a mountain meets beside its peak, under it; across grassland, or the mountain levelled, at the middle; walked from middle to middle`,
+    [
+      mountain.met >= JUNCTION_RINGS[0]! - 1e-6,
+      mountain.levelled < JUNCTION_RINGS[0]!,
+      mountain.highest < mountain.peak - JUNCTION_GAIN / 2,
+      grass.met < JUNCTION_RINGS[0]!,
+      JSON.stringify(
+        mountain.ends.map((point) =>
+          point!.map((n) => Math.round(n * 1e6) / 1e6)
+        )
+      ),
+    ],
+    [
+      true,
+      true,
+      true,
+      true,
+      JSON.stringify([
+        [0, 0],
+        [0, 0],
+      ]),
+    ]
+  );
+});
 
 if (failures.length > 0) {
   process.stderr.write(

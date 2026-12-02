@@ -98,6 +98,9 @@ export type SquareOverlay = {
     readonly [number, number],
     readonly [number, number]
   ])[];
+  // Where its roads and railroads meet, as an offset from its middle (`junctionOf`): on a mountain, beside its peak,
+  //  so they go round it rather than over it. Their middle, where it's not given.
+  junction?: readonly [number, number];
   // A city's lot, laid out as its sprawl (`sprawl.ts`): its seed, how many lots it's built and how tall, the ways its
   //  streets go out, by its neighbours' offsets (a road coming in), and its neighbours of sea, the way its quay's to
   //  be. Nothing else is laid on a city's lot.
