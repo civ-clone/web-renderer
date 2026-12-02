@@ -770,6 +770,10 @@ const drawnBy = (land: Land, world: World): string[] => {
     ],
     dot = (a: readonly [number, number], b: readonly [number, number]) =>
       a[0] * b[0] + a[1] * b[1],
+    // Every neighbour's offset: each point of a half's nearer its own square's middle than any of theirs.
+    around = [-1, 0, 1].flatMap((du) =>
+      [-1, 0, 1].flatMap((dv) => (du === 0 && dv === 0 ? [] : [[du, dv]]))
+    ),
     halvesOf = (ways: [number, number][], seed: number) =>
       ways.map((way) => roadHalf(squareAt(seed), way, ways, junction));
 
@@ -815,11 +819,12 @@ const drawnBy = (land: Land, world: World): string[] => {
               near(points[points.length - 1]![0], 0.5 + ways[at]![0] / 2) &&
               near(points[points.length - 1]![1], 0.5 + ways[at]![1] / 2) &&
               near(dot(along[along.length - 1]!, ways[at]!), 1) &&
-              points.every(
-                ([u, v]) =>
-                  Math.hypot(u - 0.5, v - 0.5) <=
-                  Math.hypot(u - 0.5 - ways[at]![0], v - 0.5 - ways[at]![1]) +
-                    1e-9
+              points.every(([u, v]) =>
+                around.every(
+                  ([du, dv]) =>
+                    Math.hypot(u - 0.5, v - 0.5) <=
+                    Math.hypot(u - 0.5 - du, v - 0.5 - dv) + 1e-9
+                )
               )
           ) && near(dot(a!.ways[0]!, b!.ways[0]!), -1)
         );

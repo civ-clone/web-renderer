@@ -48,8 +48,9 @@ export type Leaving = {
   // How far a way through may leave the middle off the straight line to the way it's leaving by, at most, in
   //  radians: its sway's no more than lets both its halves keep to it. Unbounded where it's not given.
   turn?: number;
-  // Where its ways meet, off the square's middle (on a mountain, beside its peak: `junctionOf`): which ways are paired
-  //  is as from the middle, but each way's line, and so how it leaves, is from there. The middle where it's not given.
+  // Where its ways meet, off the square's middle (on a mountain, beside its peak: `junctionOf`), as a point on the
+  //  ground, as `WayPlace#centre` is (not an offset from it, as `SquareOverlay#junction` is): which ways are paired is
+  //  as from the middle, but each way's line, and so how it leaves, is from there. The middle where it's not given.
   from?: readonly [number, number];
 };
 

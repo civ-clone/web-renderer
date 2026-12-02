@@ -1429,7 +1429,9 @@ export class MapView3D implements MapRenderer {
     const flies = airborne(unitLook(seen._, seen.__ ?? [])),
       via = flies
         ? undefined
-        : this.#land.roadPath(from.x, from.y, to.x, to.y)?.slice(1, -1);
+        : this.#land.roadPath(from.x, from.y, to.x, to.y)?.slice(1, -1),
+      // Where the routes there meet, off its middle: passing through, it goes by there.
+      junction = flies ? null : this.#land.junctionAt(to.x, to.y);
 
     this.#walks.step(
       unit.id,
@@ -1439,6 +1441,7 @@ export class MapView3D implements MapRenderer {
       {
         ...this.#standing(to),
         ...(via === undefined ? {} : { via }),
+        ...(junction === null ? {} : { junction }),
       },
       performance.now(),
       speed === 'fast' ? quicker(pace) : pace,

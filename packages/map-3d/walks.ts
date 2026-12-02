@@ -45,6 +45,10 @@ export type WalkPoint = {
   //  passes between them, each from this point's middle (or the point itself, without one), so they go where it goes
   //  when it's taken a copy of the world round.
   via?: readonly (readonly [number, number])[];
+  // Where the roads and railroads on its square meet, off its middle, as an offset from it (`SquareOverlay#junction`:
+  //  on a mountain, beside its peak): a walk that passes through the square rather than stopping goes by there, not
+  //  up to the middle and back. None is the middle.
+  junction?: readonly [number, number];
 };
 
 /** How fast a walk goes. */
@@ -567,19 +571,28 @@ export class Walks {
 
     // Where it was to stop is a square it passes through now: through its middle, not in front of a city there, where
     //  that moves it no more than a hundredth of a square from where it's drawn, as when a GoTo's steps come together.
+    //  Where its routes meet off its middle, beside a mountain's peak, by there, on the road, not up to the middle and
+    //  back down: the way there along the road ends there, and the way on starts there.
     if (
       last.middle !== undefined &&
       into *
         Math.hypot(last.middle[0] - last.at[0], last.middle[1] - last.at[1]) <
         0.01
     ) {
+      const { junction } = last,
+        at: readonly [number, number] =
+          junction === undefined
+            ? last.middle
+            : [last.middle[0] + junction[0], last.middle[1] + junction[1]];
+
       walk.points[end] = {
-        at: last.middle,
-        lift: last.middleLift ?? 0,
+        at,
+        lift: junction === undefined ? last.middleLift ?? 0 : 0,
         middle: last.middle,
         ...(last.middleLift === undefined
           ? {}
           : { middleLift: last.middleLift }),
+        ...(junction === undefined ? {} : { junction }),
         // Still along the road there, as it bends.
         ...(last.via === undefined ? {} : { via: last.via }),
       };
@@ -605,6 +618,7 @@ export class Walks {
               nearest(arrive.middle[1], lastMiddle[1], v),
             ] as [number, number],
           }),
+      ...(arrive.junction === undefined ? {} : { junction: arrive.junction }),
       ...(arrive.via === undefined ? {} : { via: arrive.via }),
     });
     walk.squares.push(to);

@@ -1611,8 +1611,9 @@ const road = (
     });
   }
 
+  // Where its halves meet, rounded: where its routes meet.
   layer.disc(
-    place.centre,
+    [place.centre[0] + junction[0], place.centre[1] + junction[1]],
     route.alone ? 0.09 : 0.035,
     ROAD,
     LIFT.road,
@@ -1625,7 +1626,9 @@ const road = (
 const GAUGE = 0.025;
 
 // How many sleepers lie across each half of a railroad, evenly along it, none at its ends, so they're as far apart
-//  across the edge between two squares as along either.
+//  across the edge between two squares as along either: a half from the square's middle. One from where its routes
+//  meet off the middle (`SquareOverlay#junction`), as many more or fewer as it's longer or shorter, so they lie as far
+//  apart.
 const SLEEPERS = 5;
 
 const railroad = (
@@ -1728,13 +1731,34 @@ const railroad = (
       )
     );
 
-    // Sleepers across it, then the two rails over them, following its bend.
+    // Sleepers across it, then the two rails over them, following its bend: as many as from the middle, or from where
+    //  its routes meet, as far apart.
+    const offset = route.alone ? undefined : route.joins[index],
+      [eu, ev] = offset === undefined ? [0, 0] : halfway(place, offset),
+      fromMiddle = Math.hypot(eu - place.centre[0], ev - place.centre[1]),
+      sleepers =
+        offset === undefined ||
+        fromMiddle === 0 ||
+        (junction[0] === 0 && junction[1] === 0)
+          ? SLEEPERS
+          : Math.max(
+              1,
+              Math.round(
+                (SLEEPERS *
+                  Math.hypot(
+                    eu - place.centre[0] - junction[0],
+                    ev - place.centre[1] - junction[1]
+                  )) /
+                  fromMiddle
+              )
+            );
+
     if (total > 0) {
-      for (let sleeper = 0; sleeper < SLEEPERS; sleeper++) {
+      for (let sleeper = 0; sleeper < sleepers; sleeper++) {
         const {
           point: [u, v],
           side: [su, sv],
-        } = at(((sleeper + 0.5) / SLEEPERS) * total);
+        } = at(((sleeper + 0.5) / sleepers) * total);
 
         layer.strip(
           [u + su * GAUGE * 1.8, v + sv * GAUGE * 1.8],
@@ -1762,7 +1786,14 @@ const railroad = (
     );
   });
 
-  layer.disc(place.centre, 0.05, BALLAST, LIFT.ballast, 12, true);
+  layer.disc(
+    [place.centre[0] + junction[0], place.centre[1] + junction[1]],
+    0.05,
+    BALLAST,
+    LIFT.ballast,
+    12,
+    true
+  );
 };
 
 // The shortest piece of a row of crops left between houses, or at its end: shorter, it's left out.

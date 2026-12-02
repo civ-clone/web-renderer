@@ -1440,6 +1440,103 @@ const flown = (
   );
 }
 
+// A GoTo along a road through a square whose routes meet off its middle (#1383, beside a mountain's peak): all at once,
+//  it passes by where they meet, along the road, never up to the middle and back, with no jump or about-turn; where
+//  they meet at the middle, through the middle, as ever.
+{
+  const goTo = (junction?: readonly [number, number]) => {
+      const walks = new Walks({ u: 10, v: null }),
+        at = (u: number) => ({
+          at: [u, 1] as const,
+          lift: 0,
+          middle: [u, 1] as const,
+        }),
+        meet = junction ?? [0, 0];
+
+      walks.step(
+        'goer',
+        { x: 1, y: 1 },
+        { x: 2, y: 1 },
+        at(1),
+        {
+          ...at(2),
+          ...(junction === undefined ? {} : { junction }),
+          via: [
+            [-0.5, meet[1] / 2],
+            [-0.25, meet[1] * 0.9],
+            [meet[0], meet[1]],
+          ],
+        },
+        0,
+        pace
+      );
+      walks.step(
+        'goer',
+        { x: 2, y: 1 },
+        { x: 3, y: 1 },
+        point(9, 9),
+        {
+          ...at(3),
+          via: [
+            [-1 + meet[0], meet[1]],
+            [-0.75, meet[1] * 0.9],
+            [-0.5, meet[1] / 2],
+          ],
+        },
+        1,
+        pace
+      );
+
+      const seen: Walker[] = [];
+
+      for (let now = 2; now < (walks.nextEnd() ?? 0); now++) {
+        const [walker] = walks.at(now).going;
+
+        if (walker !== undefined) {
+          seen.push(walker);
+        }
+      }
+
+      const near = (u: number, v: number) =>
+        Math.min(...seen.map(({ at }) => Math.hypot(at[0] - u, at[1] - v)));
+
+      return {
+        middle: near(2, 1),
+        meeting: near(2 + meet[0], 1 + meet[1]),
+        jump: Math.max(
+          ...seen
+            .slice(1)
+            .map(({ at }, index) =>
+              Math.hypot(at[0] - seen[index]!.at[0], at[1] - seen[index]!.at[1])
+            )
+        ),
+        turn: Math.max(
+          ...seen.slice(1).map(({ facing }, index) => {
+            const delta = facing - seen[index]!.facing;
+
+            return Math.abs(
+              delta - Math.PI * 2 * Math.round(delta / (Math.PI * 2))
+            );
+          })
+        ),
+      };
+    },
+    beside = goTo([0, 0.2]),
+    middle = goTo();
+
+  expect(
+    'a GoTo along a road through a square whose routes meet off its middle passes by there, not its middle, with no jump or about-turn; through the middle where they meet there',
+    [
+      beside.meeting < 0.01,
+      beside.middle > 0.15,
+      beside.jump < 0.02,
+      beside.turn < 0.5,
+      middle.middle < 0.01,
+    ],
+    [true, true, true, true, true]
+  );
+}
+
 // Along a road as it bends (`via`): through each point it passes, with no jump or jolt in where it is or which way it
 //  faces; joined on mid-bend, on along it; over the world's seam, a copy round with it; ended at once, where it's bound.
 {
