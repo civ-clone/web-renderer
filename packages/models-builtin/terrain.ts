@@ -130,7 +130,7 @@ export const terrainTable: { readonly [terrain: string]: TerrainEntry } = {
     surface: 'grass',
   },
   Hills: {
-    relief: { base: 0.16, roughness: 0.08, shape: 'ridged' },
+    relief: { base: 0.22, roughness: 0.08, shape: 'ridged' },
     colour: '#7b7650',
     surface: 'plains',
   },

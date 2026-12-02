@@ -367,9 +367,10 @@ expect(
       [true, true, true]
     );
     expect(
-      `${topologyId}: a swamp's shore's foam no wider than a hill's by a third, where by depth alone it was over three times as wide`,
+      `${topologyId}: a swamp's shore's foam no wider than a hill's by half, where by depth alone it was over three times as wide`,
       [
-        edges[0]!.foam < edges[2]!.foam * 1.33,
+        // About 1.1 to 1.4 times: a hill's steeper shore reads a little narrower from a point either side.
+        edges[0]!.foam < edges[2]!.foam * 1.5,
         edges[0]!.byDepth > edges[2]!.byDepth * 3,
       ],
       [true, true]
@@ -535,12 +536,14 @@ expect(
       ] ?? 0;
 
     // On worlds of every seed tried, laid flat: about 1.2 or less for half, 1.6 or less for nine in ten, up to about
-    //  2.3; laid from three sides, about 1.22 (a little more), 1.45, up to √3.
+    //  2.3; laid from three sides, about 1.22 (a little more), 1.45, up to √3. Since hills rose (#1511), more of the
+    //  rock is their moderate slopes, so the steepest tenth's a little less apart: 1.42 to 1.44 laid from three sides,
+    //  against 1.5 to 1.55 laid flat.
     expect(
       `${topologyId}: rock's texture, laid from three sides, stretches about as much as laid flat on most rock, less on the steepest tenth, and never more than √3 times, where laid flat it reaches over 2`,
       [
         at(facing, 0.5) < at(flat, 0.5) + 0.03,
-        at(facing, 0.9) < at(flat, 0.9) - 0.08,
+        at(facing, 0.9) < at(flat, 0.9) - 0.06,
         at(facing, 1) <= Math.sqrt(3) + 1e-3,
         at(flat, 1) > 2,
       ],

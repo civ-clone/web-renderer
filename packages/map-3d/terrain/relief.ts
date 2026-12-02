@@ -1033,7 +1033,10 @@ export const createRelief = ({
     });
 
     // The lowest of the land seen and dry round each of each course's points: at it, and either side at its bed's edge
-    //  and at its bank's top, there and halfway to the points either side of it, so a dip between two is counted.
+    //  and at its bank's top, there and halfway to the points either side of it, so a dip between two is counted. Either
+    //  side square to the piece it's on, and square to the way between the points a quarter of a step either side,
+    //  which at a bend is between the two pieces': so land that dips at a bend, as taller hills' can (#1511), is
+    //  counted, and its level's under it there too.
     const lows = made.map(({ course, x, y, key }) => {
       const before = kept.get(key);
 
@@ -1055,7 +1058,15 @@ export const createRelief = ({
         const [pu, pv, du, dv] = pointAlong(course, along),
           bed = alongOf(course.widths, along) + FLOOR,
           length = Math.hypot(du, dv),
-          // At its bed's edge, and its bank's top.
+          // And the way between the points a quarter of a step either side, which at a bend is between the two pieces'.
+          [bu, bv] = (() => {
+            const [au, av] = pointAlong(course, Math.max(0, along - 0.25)),
+              [eu, ev] = pointAlong(course, Math.min(STEPS, along + 0.25));
+
+            return [eu - au, ev - av];
+          })(),
+          bisected = Math.hypot(bu, bv),
+          // At its bed's edge, and its bank's top: square to the piece it's on, and to the way between those either side.
           ways: [number, number][] = [bed, bed + BANK].flatMap((out) =>
             pool
               ? Array.from({ length: 8 }, (_, way): [number, number] => [
@@ -1065,6 +1076,12 @@ export const createRelief = ({
               : [
                   [(-dv / length) * out, (du / length) * out],
                   [(dv / length) * out, (-du / length) * out],
+                  ...(bisected > 0
+                    ? ([
+                        [(-bv / bisected) * out, (bu / bisected) * out],
+                        [(bv / bisected) * out, (-bu / bisected) * out],
+                      ] as [number, number][])
+                    : []),
                 ]
           );
         let low = Infinity;
