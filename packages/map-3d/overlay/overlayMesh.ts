@@ -98,6 +98,7 @@ import {
   wayIndex,
 } from '../ways';
 import { FLOOR, bedOf } from '../terrain/rivers';
+import { SWIM, leapLaid, loopCentre } from '../swimming';
 import { RIVER_LIFT, cutAlong } from '../terrain/ribbons';
 
 /**
@@ -196,7 +197,17 @@ export type OverlayMesh = {
   haze: { positions: Float32Array; colours: Float32Array };
   smoke: { positions: Float32Array; colours: Float32Array };
   plants: { [model: string]: Float32Array };
+  // The fish a set's models draw that swim near the camera (`swimming.ts`), by the model, `SWIMMER_NUMBERS` each.
+  swimmers: { [model: string]: Float32Array };
 };
+
+/**
+ * How many numbers each fish that swims has in an overlay (`OverlayMesh#swimmers`): where it's laid at the water's
+ *  surface (u, y, v, relative to the corner, as its plant is), which way it faces, what it swims round (u, v, relative
+ *  too), whether it's laid leaping (1 or 0), the first of its splash's points in the overlay's and how many (none for
+ *  one that doesn't leap), and a number of its own and its shoal's (`Swimmer`).
+ */
+export const SWIMMER_NUMBERS = 11;
 
 /**
  * How many numbers each plant a set draws has in an overlay: where it stands (u, y, v), how tall, its turn, its rank
@@ -215,6 +226,7 @@ export type Soup = {
   haze: { positions: number[]; colours: number[] };
   smoke: { positions: number[]; colours: number[] };
   plants: Map<string, number[]>;
+  swimmers: Map<string, number[]>;
 };
 
 /** An empty soup of triangles, for squares to be laid into one at a time. */
@@ -225,6 +237,7 @@ export const soup = (): Soup => ({
   haze: { positions: [], colours: [] },
   smoke: { positions: [], colours: [] },
   plants: new Map(),
+  swimmers: new Map(),
 });
 
 // How far over the land each kind is laid, so the later is over the earlier: fields, then roads, railroads, an
@@ -1178,6 +1191,8 @@ class Layer {
   readonly taken: [number, number, number][] = [];
   // Where each plant grown stands, and what it is.
   readonly grown: [number, number, PlantKind][] = [];
+  // The fish a set's models draw here, to swim once all that's laid has taken its room (`settleSwimmers`).
+  readonly fish: FishLaid[] = [];
 
   /**
    * How much more than it needs something taking `room` at (`u`, `v`) has clear: of the square's lines, of its rivers'
@@ -4915,9 +4930,10 @@ const inTheSea = (y: number): boolean => y < seaFloor.shore;
 // How far an oasis's palms lean out at their tops, whatever its size, as they're as tall.
 const SPECIAL_LEAN = 0.16 * Math.sin(0.15) * 0.5;
 
-// How high a leaping fish is over where it'd swim, and how far its front's raised, in radians; and whether a shoal's
-//  `index`th fish leaps (its `member`th, where they swim apart, `spreadBeasts`): every third.
-const FISH_LEAP = { above: 0.025, raised: 0.6 },
+// How high a leaping fish is over where it'd swim, and how far its front's raised, in radians, as its leap has it when
+//  it swims (`leapLaid`), so it swims on from there; and whether a shoal's `index`th fish leaps (its `member`th, where
+//  they swim apart, `spreadBeasts`): every third.
+const FISH_LEAP = leapLaid(),
   fishLeaps = (index: number, member: number): boolean =>
     (index + member) % 3 === 1;
 
@@ -4974,6 +4990,86 @@ const shoalSplash = (
     )
   );
 };
+
+// A fish a set's model draws, as it's laid (`Layer#fish`): the model's id, where at the water's surface, which way it
+//  faces, its shoal's middle (none for one apart), whether it leaps, its splash's points, how long it is, and a number
+//  of its own and its shoal's.
+type FishLaid = {
+  id: string;
+  home: readonly [number, number, number];
+  facing: number;
+  around: readonly [number, number] | null;
+  leaping: boolean;
+  splash: readonly [number, number];
+  length: number;
+  seed: number;
+  shoal: number;
+};
+
+/**
+ * Where a fish apart swims (`SWIM.loops`): round the middle of the widest loop through where it's laid, along the way it
+ *  faces, on its left or its right, that's all sea, clear of all else that's taken room on its square (but its own),
+ *  of its lines and of the unit's stand; out past the square's edge, at sea, where it must; or none, with room for none,
+ *  and it swims where it is.
+ */
+const loopOf = (
+  layer: Layer,
+  { home: [u, , v], facing, length, seed }: FishLaid
+): [number, number] | null => {
+  const taken = layer.taken.filter(
+      ([tu, tv]) => Math.hypot(tu - u, tv - v) > 1e-6
+    ),
+    left = seed % 2 === 0;
+
+  for (const radius of SWIM.loops) {
+    for (const side of [left, !left]) {
+      const [cu, cv] = loopCentre([u, v], facing, radius, side),
+        reach = radius + length / 2,
+        sea = Array.from(
+          { length: 12 },
+          (_, k) => (k / 12) * Math.PI * 2
+        ).every((angle) =>
+          inTheSea(
+            layer.ground(
+              cu + Math.cos(angle) * reach,
+              cv + Math.sin(angle) * reach
+            )
+          )
+        );
+
+      if (
+        sea &&
+        layer.clearance(cu, cv, reach, false, STAND_CLEAR, taken) >= 0
+      ) {
+        return [cu, cv];
+      }
+    }
+  }
+
+  return null;
+};
+
+// Each fish laid, by its model, as `SWIMMER_NUMBERS` numbers, to swim: a shoal's round its middle, one apart round its
+//  own loop (`loopOf`), where it has room for one, or where it is.
+const settleSwimmers = (layer: Layer): void =>
+  layer.fish.forEach((fish) => {
+    // With room for no loop, where it's laid: it swims where it is (`SWIM.wander`).
+    const centre = fish.around ??
+      loopOf(layer, fish) ?? [fish.home[0], fish.home[2]];
+
+    const laid = layer.soup.swimmers.get(fish.id) ?? [];
+
+    laid.push(
+      ...fish.home,
+      fish.facing,
+      ...centre,
+      fish.leaping ? 1 : 0,
+      ...fish.splash,
+      fish.seed,
+      fish.shoal
+    );
+    layer.soup.swimmers.set(fish.id, laid);
+  });
 
 // A peat stack's turves, from the bottom: the special's own colour (none here), then drier and lighter by turns.
 const PEAT_LAYERS: readonly (string | null)[] = [null, '#6b5034', null];
@@ -5111,9 +5207,26 @@ const specialModels = (
       return;
     }
 
-    // A fish leaping, a splash under it.
+    // A fish leaping, a splash under it: its points, to take away while it swims.
+    const splash = layer.soup.positions.length / 3;
+
     if (leaps) {
       shoalSplash(layer, [u, v], at, y, f);
+    }
+
+    // To swim, near the camera: round its shoal's middle, or, apart, a loop of its own, once there's room for it.
+    if (look.shape === 'fish') {
+      layer.fish.push({
+        id: ids[(index + member) % ids.length]!,
+        home: [u, y, v],
+        facing: -angle,
+        around: count === 1 ? null : at,
+        leaping: leaps,
+        splash: [splash, layer.soup.positions.length / 3 - splash],
+        length,
+        seed: Math.floor(fraction(seed, n * 31 + index + 90) * 0x7fffffff),
+        shoal: Math.floor(fraction(seed, (n - member) * 31 + 91) * 0x7fffffff),
+      });
     }
 
     // Fish swim round; the rest each turned its own way.
@@ -6871,6 +6984,9 @@ export const layOverlay = (
     }
   }
 
+  // Once all that's laid has taken its room, where its fish swim.
+  settleSwimmers(layer);
+
   return { taken: layer.taken, lines: layer.lines, grown: layer.grown, farm };
 };
 
@@ -6929,6 +7045,21 @@ export const meshOf = (u: number, v: number, laid: Soup): OverlayMesh => {
         for (let n = 0; n < at.length; n += PLANT_NUMBERS) {
           at[n] = at[n]! - u;
           at[n + 2] = at[n + 2]! - v;
+        }
+
+        return [model, at];
+      })
+    ),
+    // Relative to the corner as the plants are, so each is where its plant's drawn.
+    swimmers: Object.fromEntries(
+      [...laid.swimmers].map(([model, numbers]) => {
+        const at = new Float32Array(numbers);
+
+        for (let n = 0; n < at.length; n += SWIMMER_NUMBERS) {
+          at[n] = at[n]! - u;
+          at[n + 2] = at[n + 2]! - v;
+          at[n + 4] = at[n + 4]! - u;
+          at[n + 5] = at[n + 5]! - v;
         }
 
         return [model, at];

@@ -997,9 +997,34 @@ How plants are placed:
     - **Idling:** a beast whose model has a rigged copy with an idle clip (`rigged` in the manifest) idles near the
       camera, as units do (§10, its fifth part): drawn with its rigged copy in its model's place, from the
       start of its clip, where it stands as its model does, so it doesn't jump as it swaps.
-    - **Leaping:** every third fish leaps clear of the water as the built-in set's does, 0.025 over the surface, its
-      front (its +z) raised 0.6 radians: a plant laid with how far its front's raised (`PLANT_NUMBERS`, the seventh
-      number, none for the rest), turned about the vertical and then raised about its own across.
+    - **Leaping:** every third fish leaps clear of the water as the built-in set's does, as its leap has it when it
+      swims (`leapLaid`, about 0.033 over the surface, its front (its +z) raised about 0.59 radians): a plant laid
+      with how far its front's raised (`PLANT_NUMBERS`, the seventh number, none for the rest), turned about the
+      vertical and then raised about its own across (`plantMatrix`).
+    - **Swimming** (#1510, `swimming.ts`): a set's fish swim near the camera, as units idle (`idleSquares`), a whole
+      shoal at once, by its square, with motion not reduced. Pure and by the clock, as walks are: where each is,
+      `swimPose`, seconds after it began, from where it's laid, so it's exactly as laid where it begins and the swap
+      doesn't show (its matrix is laid as its plant's, `plantMatrix`).
+      - **Its way:** a shoal laid together mills round its middle, each along its ring as it's laid facing, drawing
+        in a little now and then (`SWIM.breathe`), never further out than it's laid, so it keeps to its room. A fish
+        apart swims round its own loop through where it's laid, along the way it faces (`loopCentre`): the widest of
+        `SWIM.loops` that's all sea, clear of all else on its square that's taken room, of its lines (a city's piers)
+        and of the unit's stand, out past the square's edge at sea where it must (`loopOf`, once all that's laid has
+        taken its room). With room for none, it swims where it is: turning a little either way and drifting back and
+        forth (`SWIM.wander`, `drift`). Each dips under the surface now and then (`SWIM.dip`), back at it round a leap.
+      - **Its leaps:** each leaps clear of the water now and then, a smooth hump (`leapHeight`), its front raised as
+        it leaves the water and lowered as it comes back, turning over through it and before and after under the
+        water (`leapPitch`), faster along its way at its height (`LEAP.boost`). A shoal's fish leap as often as one
+        another, each its own while into it, so none gains on another round its shoal by more than a leap takes it.
+        One laid leaping is laid `LEAP.laid` into its leap, and swims on from there.
+      - **Its splash and foam:** while it swims, its splash's taken away (its points in the overlay, which reports
+        where they are, `SWIMMER_NUMBERS`, are drawn as one, and put back as they were when it stops). Behind each, at
+        the surface, a trail of foam, a small wake (`SWIM_FOAM`, `wakeShape`), its own way a moment ago; and where it
+        leaves the water and comes back, a ring spreading and thinning away (`SWIM_RING`). All of them one wake, laid
+        again each frame. No state: each is where its way was then.
+      - **Drawn:** its model's matrices are posed each frame, and what's drawn of a chunk with swimming fish reaches
+        further than they're laid (`SWIM_REACH`), so none's left out at the screen's edge. One that stops is laid as
+        it was at once: by then the camera's drawn back or away from it.
 - **Huts:** a hut is a small village.
 
 ### 5.3 Rivers

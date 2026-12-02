@@ -17,6 +17,7 @@ import {
   OverlayPlace,
   PLANT_NUMBERS,
   SPECIAL_MODEL_COUNT,
+  SWIMMER_NUMBERS,
   SPECIAL_MODEL_TALL,
   SpecialModels,
   layOverlay,
@@ -24,6 +25,7 @@ import {
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
 import { beastReach } from '@civ-clone/ui-map-3d/overlay/beasts';
 import Land from '@civ-clone/ui-map-3d/Land';
+import { SWIM, leapLaid } from '@civ-clone/ui-map-3d/swimming';
 import { Stage } from '@civ-clone/ui-map-3d/stage';
 import World from '@civ-clone/ui-map/components/World';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
@@ -299,6 +301,7 @@ const manifestOf = (special: unknown): unknown => ({
               into
             ).taken,
             plants: into.plants,
+            swimmers: into.swimmers,
             colours: into.colours,
             positions: into.positions,
           };
@@ -627,14 +630,16 @@ const manifestOf = (special: unknown): unknown => ({
           faults.push(`${way}: ${copies.length} tuna`);
         }
 
-        // Two of the five leaping, as the built-in set's: clear of the water, their fronts raised; the rest at the
-        //  surface, level.
+        // Two of the five leaping, as the built-in set's: clear of the water, their fronts raised, as a leap has them
+        //  when they swim (`leapLaid`); the rest at the surface, level.
         const leaping = copies.filter((copy) => copy[6] !== 0);
 
         if (
           leaping.length !== 2 ||
           leaping.some(
-            (copy) => copy[6] !== 0.6 || Math.abs(copy[1]! - 0.025) > 1e-9
+            (copy) =>
+              Math.abs(copy[6]! - leapLaid().raised) > 1e-6 ||
+              Math.abs(copy[1]! - leapLaid().above) > 1e-6
           )
         ) {
           faults.push(
@@ -661,6 +666,72 @@ const manifestOf = (special: unknown): unknown => ({
             }
           });
         });
+
+        // Each swims near the camera (`swimming.ts`), laid where its tuna is, facing its way, at the surface: round a
+        //  loop of its own through there, along the way it faces, as wide as one of `SWIM.loops`, clear of the other
+        //  tuna's rooms, or, with room for none, where it is; its splash's points, where it leaps, its white splash's,
+        //  and none where it doesn't. Most have room for a loop in open sea.
+        const swimmers = shoal.swimmers.get('tuna') ?? [],
+          swimming = Array.from(
+            { length: swimmers.length / SWIMMER_NUMBERS },
+            (_, n) =>
+              swimmers.slice(n * SWIMMER_NUMBERS, (n + 1) * SWIMMER_NUMBERS)
+          );
+
+        if (
+          swimming.length !== copies.length ||
+          swimming.filter(([u, , v, , cu, cv]) => u !== cu || v !== cv).length <
+            3
+        ) {
+          faults.push(`${way}: ${swimming.length} tuna swim`);
+        }
+
+        swimming.forEach(
+          ([u, y, v, facing, cu, cv, leaping, first, points]) => {
+            const copy = copies.find(
+                (copy) =>
+                  Math.abs(copy[0]! - u!) < 1e-9 &&
+                  Math.abs(copy[2]! - v!) < 1e-9
+              ),
+              radius = Math.hypot(u! - cu!, v! - cv!),
+              tangent =
+                ((u! - cu!) * Math.sin(facing!) +
+                  (v! - cv!) * Math.cos(facing!)) /
+                Math.max(radius, 1e-9),
+              white = Array.from(
+                { length: points! },
+                (_, n) => first! + n
+              ).every((point) =>
+                [0, 1, 2].every(
+                  (at) => (shoal.colours[point * 3 + at] ?? 0) > 0.8
+                )
+              ),
+              clear = shoal.taken.every(
+                ([tu, tv, room]) =>
+                  Math.hypot(tu - u!, tv - v!) < 1e-6 ||
+                  Math.hypot(tu - cu!, tv - cv!) >=
+                    radius + 0.0325 + room - 1e-6
+              );
+
+            if (
+              copy === undefined ||
+              Math.abs(copy[4]! - facing!) > 1e-9 ||
+              Math.abs(copy[1]! - y! - (leaping ? leapLaid().above : 0)) >
+                1e-9 ||
+              // Round a loop it's laid on, along it, or, with room for none, where it is.
+              (radius > 1e-9 &&
+                (!SWIM.loops.some((loop) => Math.abs(loop - radius) < 1e-9) ||
+                  Math.abs(tangent) > 1e-9)) ||
+              (leaping === 1) !== (copy[6] !== 0) ||
+              (leaping === 1 ? points! === 0 || !white : points !== 0) ||
+              !clear
+            ) {
+              faults.push(
+                `${way}: a tuna swimming at ${u},${v} round ${cu},${cv} (${radius}, ${tangent}), ${leaping} ${points} ${white} ${clear}`
+              );
+            }
+          }
+        );
       }
     }
   );

@@ -46,7 +46,7 @@ export const rankedOrder = (
 const matrix = new Matrix4(),
   turn = new Quaternion(),
   angles = new Euler(0, 0, 0, 'YXZ'),
-  at = new Vector3(),
+  position = new Vector3(),
   size = new Vector3();
 
 /**
@@ -63,29 +63,40 @@ export const plantMatrices = (
   const order = rankedOrder(laid, numbers),
     matrices = new Float32Array(order.length * 16);
 
-  order.forEach((n, index) => {
-    const scale = laid[n * numbers + 3]! / height;
-
-    matrix
-      .compose(
-        at.set(
-          laid[n * numbers]!,
-          laid[n * numbers + 1]!,
-          laid[n * numbers + 2]!
-        ),
-        turn.setFromEuler(
-          angles.set(
-            numbers > RAISED ? -laid[n * numbers + RAISED]! : 0,
-            laid[n * numbers + 4]!,
-            0
-          )
-        ),
-        size.set(scale, scale, scale)
-      )
-      .toArray(matrices, index * 16);
-  });
+  order.forEach((n, index) =>
+    plantMatrix(
+      [laid[n * numbers]!, laid[n * numbers + 1]!, laid[n * numbers + 2]!],
+      laid[n * numbers + 4]!,
+      numbers > RAISED ? laid[n * numbers + RAISED]! : 0,
+      laid[n * numbers + 3]! / height,
+      matrices,
+      index * 16
+    )
+  );
 
   return matrices;
+};
+
+/**
+ * The matrix that stands a plant's model at `at` (`u`, height, `v`), turned `facing` about the vertical and then its
+ *  front (its +z) raised `raised` about its own across, `scale` times its own size, written into `into` from `offset`:
+ *  as `plantMatrices` has each, and a fish swimming (`swimming.ts`) each frame.
+ */
+export const plantMatrix = (
+  at: readonly [number, number, number],
+  facing: number,
+  raised: number,
+  scale: number,
+  into: Float32Array,
+  offset: number
+): void => {
+  matrix
+    .compose(
+      position.set(...at),
+      turn.setFromEuler(angles.set(-raised, facing, 0)),
+      size.set(scale, scale, scale)
+    )
+    .toArray(into, offset);
 };
 
 /**
