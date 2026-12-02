@@ -2434,8 +2434,9 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
 - **0 A.D.'s ancient units** ([civ-clone/models-0ad](https://github.com/civ-clone/models-0ad), CC BY-SA 3.0, adapted
   from Wildfire Games' art):
   - 10 models, each drawing a unit type: Spearman, Archer, Swordman, Pikeman, Horseman, Chariot, Elephant, Catapult,
-    Caravan and Trireme;
-  - 2.7 MB in all, each a unit posed as it stands still, from one atlas (and a second for what's see-through).
+    Caravan and Trireme, each posed as it stands still, from one atlas (and a second for what's see-through);
+  - 10 drawing trees and plants (§5.2) and 6 drawing Wonders (§7.6);
+  - about 10.6 MB in all.
 
 - **Realistic units made for civ.one**
   ([civ-clone/models-realistic-cc0](https://github.com/civ-clone/models-realistic-cc0), CC0 1.0: generated with Meshy
@@ -2627,7 +2628,8 @@ stand. The map used to draw a frame only when something changed; while units idl
   special's drawn with whose rigged copy has an idle clip is a beast here: oil's pumpjack nods as one, since
   models-realistic-by eac56e37.
   - **Which** (`idlePoints`): as a stack on its square would, the nearest the camera's focus first, 24 at most
-    (`SPECIAL_IDLERS`), those idling before those just come as near; each a skeleton of its own, and a herd's several.
+    (`SPECIAL_IDLERS`), those idling before those just come as near; each a rig of its own (a skeleton, or, as the
+    pumpjack's, parts moved as nodes), and a herd's several.
   - **Drawn** (`Stage#idleSpecials`): its copy in its chunk's instanced draw hidden (its matrix, which every copy of
     the chunk shares, emptied), and its model's rigged copy drawn in its place at every copy of the chunk, from the
     start of its idle clip, which stands as its model does: each of the eleven shipped rigs, posed there, takes the same
