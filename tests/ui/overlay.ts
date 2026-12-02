@@ -74,6 +74,7 @@ import {
   FLOOR,
   MEANDER,
   POOL_WIDTH,
+  RIVER_SWAY,
   RIVER_WIDTH,
   bedOf,
 } from '@civ-clone/ui-map-3d/terrain/rivers';
@@ -8351,8 +8352,9 @@ const differing = (
   const width = 12,
     height = 10,
     reach = RIVER_WIDTH + FLOOR,
-    // Within the channel wherever the course bends: its reach, less how far a bend can take it off the line.
-    band = reach - MEANDER - 0.01,
+    // Within the channel wherever the course bends: its reach, less how far a bend can take a river straight through
+    //  off the line (its sway at both ends, the same way round, and its bow).
+    band = reach - (Math.tan(RIVER_SWAY) / 4 + MEANDER) - 0.01,
     // Civ1's River terrain, or Civ2's River feature on grassland, whose overlay's the same as without it: only its
     //  river says what's laid round it is to be laid again.
     laidNear = (

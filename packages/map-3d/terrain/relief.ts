@@ -30,18 +30,22 @@ import {
   Course,
   DEPTH,
   FLOOR,
-  MEANDER,
   MOUTH,
   POOL_WIDTH,
+  RIVER_SWAY,
+  RIVER_TURN,
   RIVER_WIDTH,
   STEPS,
   alongOf,
+  bendOf,
   courseFrom,
   cutBy,
   nearestOn,
   pointAlong,
+  riverSeed,
   underLand,
 } from './rivers';
+import { leavingWay } from '../ways';
 import {
   Relief,
   ReliefShape,
@@ -844,7 +848,7 @@ export const createRelief = ({
       return offsetsWithin(
         parity,
         furthest +
-          MEANDER +
+          bendOf(furthest) +
           widest +
           FLOOR +
           BANK +
@@ -858,7 +862,9 @@ export const createRelief = ({
 
   // Every river's course (`rivers.ts`): from each river square seen, on land, to each neighbour seen across an edge
   //  with a river, made once, by the end that comes first down the world (or along it, on the same row), as a range's
-  //  ridge is; to each such neighbour that's water, a mouth; or, with neither, a pool. Each with its level: at each end,
+  //  ridge is; to each such neighbour that's water, a mouth; or, with neither, a pool. Each leaves each end the way the
+  //  river goes through that square (`leavingWay`), so it's one curve through it: a mouth's sea end, along its line.
+  //  Each with its level: at each end,
   //  under the lowest of the land seen and dry round every course from that end (of a mouth, only up to the coast), as
   //  it would be with no rivers; between them, from one to the other, but never over the land round each point; and a
   //  mouth's down to the sea's at the coast. Listed under every square it reaches into, as ridges
@@ -894,6 +900,9 @@ export const createRelief = ({
       to: number | null;
     }[] = [];
 
+    // Each river square's way to each neighbour it joins, once each, with its index on the world.
+    const stepsOf = new Map<number, Map<string, [number, number, number]>>();
+
     rivered.forEach((isRiver, at) => {
       if (!isRiver) {
         return;
@@ -901,8 +910,6 @@ export const createRelief = ({
 
       const x = at % width,
         y = Math.floor(at / width),
-        [cu, cv] = layout.centre(x, y),
-        // The way to each neighbour it joins, once each, with its index on the world.
         steps = new Map<string, [number, number, number]>();
 
       edgeNeighbours(x, y).forEach(([nx, ny]) => {
@@ -920,6 +927,62 @@ export const createRelief = ({
           steps.set(`${dx},${dy}`, [dx, dy, there])
         );
       });
+
+      stepsOf.set(at, steps);
+    });
+
+    // Which way the river leaves the square `at`'s middle towards its neighbour (`dx`, `dy`) away, as it goes through
+    //  the square (`leavingWay`): every course from the square asks it of the same ways, so they agree.
+    const leaving = (
+      at: number,
+      dx: number,
+      dy: number
+    ): [number, number] | null => {
+      const steps = stepsOf.get(at);
+
+      if (steps === undefined) {
+        return null;
+      }
+
+      const x = at % width,
+        y = Math.floor(at / width);
+
+      return leavingWay(
+        {
+          centre: layout.centre(x, y),
+          toward: ([ox, oy]) => layout.centre(x + ox, y + oy),
+          seed: riverSeed(x, y, seed),
+        },
+        [dx, dy],
+        [...steps.values()].map(([sx, sy]): [number, number] => [sx, sy]),
+        { sway: RIVER_SWAY, turn: RIVER_TURN }
+      );
+    };
+
+    // Which way a course from the square `at` comes to its neighbour `there`, (`ou`, `ov`) from its middle: the way the
+    //  river leaves `there` back towards it, turned round, or, from no river there, nothing.
+    const arriving = (
+      there: number,
+      ou: number,
+      ov: number
+    ): [number, number] | null => {
+      const x = there % width,
+        y = Math.floor(there / width),
+        [bu, bv] = layout.centre(x, y),
+        back = [...(stepsOf.get(there)?.values() ?? [])].find(([ex, ey]) => {
+          const [eu, ev] = layout.centre(x + ex, y + ey);
+
+          return Math.abs(eu - bu + ou) + Math.abs(ev - bv + ov) < 1e-6;
+        }),
+        way = back === undefined ? null : leaving(there, back[0], back[1]);
+
+      return way === null ? null : [-way[0], -way[1]];
+    };
+
+    stepsOf.forEach((steps, at) => {
+      const x = at % width,
+        y = Math.floor(at / width),
+        [cu, cv] = layout.centre(x, y);
 
       if (steps.size === 0) {
         made.push({
@@ -949,6 +1012,8 @@ export const createRelief = ({
             mouth,
             salt: (dy + 2) * 5 + (dx + 2),
             seed,
+            start: leaving(at, dx, dy),
+            end: mouth ? null : arriving(there, tu - cu, tv - cv),
           }),
           x,
           y,
@@ -964,8 +1029,14 @@ export const createRelief = ({
     const lows = made.map(({ course, x, y, key }) => {
       const before = kept.get(key);
 
-      // As it was, where none of the land it reaches into has changed.
-      if (before !== undefined && !before.into.some((at) => stale.has(at))) {
+      // As it was, where none of the land it reaches into has changed, nor its shape (a river beside either end may
+      //  turn it).
+      if (
+        before !== undefined &&
+        !before.into.some((at) => stale.has(at)) &&
+        before.course.points.length === course.points.length &&
+        before.course.points.every((n, at) => n === course.points[at])
+      ) {
         return before.lows;
       }
 

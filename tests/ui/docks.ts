@@ -959,6 +959,8 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
             !ours(point) &&
             land.surfaceAt(...point) >= 0
         ) && 'over the land beside it',
+        // Past where it meets the land beside it, as over that land: a river's bank on a square beside it, where it
+        //  starts, may have houses to its very edge. On the city's own square or the sea's, nowhere.
         standing.some(([u, v]) => {
           const out = (u - centre[0]) * along[0] + (v - centre[1]) * along[1],
             aside =
@@ -967,6 +969,7 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
               DOCKS.aside;
 
           return (
+            (out > nearest + DOCKS.inland + 0.006 || ours([u, v])) &&
             out >= nearest &&
             out <= furthest &&
             Math.abs(aside) <= DOCKS.width / 2

@@ -969,11 +969,25 @@ How plants are placed:
   - **Where:** a square has a river if its terrain is `River` (Civ1) or it has the `River` feature (Civ2), and it's
     been seen (`ReliefSource#riverAt`). It joins each neighbour seen across an edge (`ReliefSource#edgeNeighbours`)
     with a river, and each that's water with a mouth. With neither, it's a pool. A square never seen joins nothing.
-  - **Course:** a quadratic Bézier from one square's middle to the other's, its middle bent off the line by up to
-    `MEANDER` (0.14), each its own way by the square, the way it runs and the seed. Each is made once, by the end that
-    comes first down the world, and listed under every square it reaches into, at every copy of the world, as a
-    range's ridges are. A mouth widens from a quarter of the way to the coast, halfway, to `MOUTH` (2.5) times a
-    river's width, and runs on into the sea.
+  - **Course:** a curve from one square's middle to the other's, made once, by the end that comes first down the
+    world, and listed under every square it reaches into, at every copy of the world, as a range's ridges are. A mouth
+    widens from a quarter of the way to the coast, halfway, to `MOUTH` (2.5) times a river's width, and runs on into
+    the sea.
+  - **Through a square, one curve** (#1497): each course leaves each end the way the river goes through that square,
+    as roads' halves do (`leavingWay` in `ways.ts`, which `routeLeaving` shares): the square's ways (to each river and
+    each sea beside it, across an edge) are paired, the most nearly opposite first, where they turn no more than a
+    right angle, and each pair's courses leave its middle back to back, swayed a seeded way by as much as 0.35 radians
+    (`RIVER_SWAY`), but no more than keeps each within 50° of the line to its neighbour (`RIVER_TURN`). A way left over
+    leaves halfway between its own way and the nearer way through, so a river joining another merges in as a fork does.
+    A source, a mouth's sea end, and a way left over with no way through near enough its own to merge into, leave along
+    the line. So a river round a corner sweeps round it, and a long straight one wanders from side to side, with no kink
+    at any square's middle.
+  - **Its shape:** along the line between its ends evenly, so each point falls on that line as far along it as it is
+    along the curve (which `chordAlong` leans on, so the land has no step); and across it, a cubic that's nothing at
+    both ends, leaving the first and coming to the last at their slopes (`courseFrom`'s `start` and `end`), and a
+    seeded bow, flat at both ends, up to `MEANDER` (0.1) at its middle. So it's no further off the line than a quarter
+    of its length times the tangent of `RIVER_TURN`, and `MEANDER` more (`bendOf`): what the land round it is looked at
+    for. A course that's turned as a river comes or goes beside either end is made again, and its land looked at again.
   - **Level:** what its channel's cut under. At each point along it, under the lowest of the land round it as it would
     be with no rivers (seen and dry, at it, at its bed's edge and at its bank's top, there and halfway to the next
     point), by `MARGIN`, or less near the sea's level, so land over the sea keeps its river over it (`underLand`). At
@@ -1101,7 +1115,8 @@ Each is looked up by its type name in the model set.
     drawn some way off. With the towns hidden, as though no city stood there. Units still move as the rules have it;
     between squares whose link isn't drawn, they walk straight. A road past a square's corner, between two of its
     neighbours, is kept clear of by what grows or stands on it only where that link's drawn (`SquareOverlay#pathLinks`).
-  - **As built (`roadHalf` and `routeLeaving` in `overlayMesh.ts`):** each half, from the middle to the edge it shares
+  - **As built (`roadHalf` and `routeLeaving` in `overlayMesh.ts`, pairing ways as rivers do, `leavingWay` in
+    `ways.ts`):** each half, from the middle to the edge it shares
     with the neighbour, comes to the edge along the line between the squares' middles, so it meets the neighbour's
     half, which does the same, at the same point going the same way, whatever ways the neighbour has. How it leaves the
     middle hangs on all the ways the square's roads and railroads leave it: they're paired, the most nearly opposite
