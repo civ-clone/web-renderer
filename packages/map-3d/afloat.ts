@@ -17,9 +17,13 @@ export const AFLOAT = {
   tint: 0.55,
 } as const;
 
-/** Whether a set's model drawing `specials` swims in the sea: fish or whales, by the special's name or `Terrain:name`. */
+/**
+ * Whether a set's model drawing `specials` swims in the sea: fish or whales, by the special's name or `Terrain:name`;
+ *  all it draws, so a model that draws beasts on the land too isn't drawn as though seen through water there.
+ */
 export const afloatSpecials = (specials: readonly string[]): boolean =>
-  specials.some((name) => /(^|:)(Fish|Whales)$/.test(name));
+  specials.length > 0 &&
+  specials.every((name) => /(^|:)(Fish|Whales)$/.test(name));
 
 /** How much of what's at height `y` (under the sea's surface where it's under 0) is seen, from `AFLOAT.seen` to 1. */
 export const afloatSeen = (y: number): number =>
@@ -32,7 +36,8 @@ export const afloatTint = (y: number): number =>
 /**
  * A copy of `material` for a model that swims (`afloatSpecials`): drawn with what's see-through, so it can be drawn
  *  after the sea, and what's of it under the surface faded and tinted towards `water` (`afloatSeen`, `afloatTint`), by
- *  where each point of it is, each copy of it where it's laid.
+ *  where each point of it is, each copy of it where it's laid, and as a rigged copy's posed. In one pass, its back faces
+ *  and front together, so what's under the surface is `AFLOAT.seen` of it, not more as two passes would blend it.
  */
 export const afloatMaterial = (
   material: MeshStandardMaterial,
@@ -43,32 +48,40 @@ export const afloatMaterial = (
 
   afloat.transparent = true;
   afloat.depthWrite = true;
+  afloat.forceSinglePass = true;
   afloat.clippingPlanes = material.clippingPlanes;
   afloat.onBeforeCompile = (shader, renderer) => {
     material.onBeforeCompile(shader, renderer);
     shader.uniforms['afloatWater'] = { value: water.clone() };
     shader.vertexShader = `varying float vAfloatY;
 ${shader.vertexShader.replace(
-  '#include <begin_vertex>',
-  `#include <begin_vertex>
+  '#include <project_vertex>',
+  `// Where it is, as it's posed (after skinning), each copy where it's laid.
   vec4 afloatAt = vec4(transformed, 1.0);
   #ifdef USE_INSTANCING
     afloatAt = instanceMatrix * afloatAt;
   #endif
-  vAfloatY = (modelMatrix * afloatAt).y;`
+  vAfloatY = (modelMatrix * afloatAt).y;
+  #include <project_vertex>`
 )}`;
     shader.fragmentShader = `uniform vec3 afloatWater;
 varying float vAfloatY;
-${shader.fragmentShader.replace(
-  '#include <color_fragment>',
-  `#include <color_fragment>
+${shader.fragmentShader
+  .replace(
+    '#include <color_fragment>',
+    `#include <color_fragment>
   // Under the sea's surface, seen through the water (\`afloatSeen\`, \`afloatTint\`).
   float afloatUnder = smoothstep(0.0, ${glslNumber(AFLOAT.fade)}, -vAfloatY);
   diffuseColor.rgb = mix(diffuseColor.rgb, afloatWater, ${glslNumber(
     AFLOAT.tint
-  )} * afloatUnder);
+  )} * afloatUnder);`
+  )
+  .replace(
+    '#include <alphatest_fragment>',
+    `#include <alphatest_fragment>
+  // Faded once a cut-out's cut by its own alpha, not before.
   diffuseColor.a *= 1.0 - ${glslNumber(1 - AFLOAT.seen)} * afloatUnder;`
-)}`;
+  )}`;
   };
   afloat.customProgramCacheKey = () => `${key}-afloat`;
 

@@ -4939,16 +4939,20 @@ const shoalSplash = (
   layer: Layer,
   [u, v]: readonly [number, number],
   [cu, cv]: readonly [number, number],
+  // The water's surface under it (or the land, where it's over the water), and which way it faces.
+  surface: number,
+  facing: number,
   f: number,
   leaps = true
 ): void => {
-  const flat = 0.002;
+  const flat = 0.002,
+    y = surface + SHOAL_SPLASH.above;
 
   // A fish swimming just under the surface: a ripple over it.
   if (!leaps) {
     layer.solid(
       sphere,
-      [u, SHOAL_SPLASH.above, v],
+      [u, y, v],
       [SHOAL_SPLASH.ripple * f, flat, SHOAL_SPLASH.ripple * f],
       SPOUT
     );
@@ -4958,20 +4962,27 @@ const shoalSplash = (
 
   layer.solid(
     sphere,
-    [u, SHOAL_SPLASH.above, v],
+    [u, y, v],
     [SHOAL_SPLASH.splash * f, flat, SHOAL_SPLASH.splash * f],
     SPOUT
   );
-  // Its drops on the shoal's side of it, towards its middle, so the shoal reaches no further than its fish do.
-  const inward = Math.atan2(cv - v, cu - u);
 
-  [-0.6, 0.6].forEach((side) =>
+  // Its drops on the shoal's side of it, towards its middle, so the shoal reaches no further than its fish do; or, a
+  //  fish alone (`spreadBeasts`), ahead of and behind it, within its own length.
+  const alone = Math.hypot(cu - u, cv - v) < 1e-9,
+    toward = Math.atan2(cv - v, cu - u),
+    ahead = Math.atan2(Math.cos(facing), Math.sin(facing)),
+    apart = alone
+      ? (SHOAL_SPLASH.splash - SHOAL_SPLASH.drop) / 2
+      : SHOAL_SPLASH.apart;
+
+  (alone ? [0, Math.PI] : [-0.6, 0.6]).forEach((side) =>
     layer.solid(
       sphere,
       [
-        u + Math.cos(inward + side) * SHOAL_SPLASH.apart * f,
-        SHOAL_SPLASH.above,
-        v + Math.sin(inward + side) * SHOAL_SPLASH.apart * f,
+        u + Math.cos((alone ? ahead : toward) + side) * apart * f,
+        y,
+        v + Math.sin((alone ? ahead : toward) + side) * apart * f,
       ],
       [SHOAL_SPLASH.drop * f, flat, SHOAL_SPLASH.drop * f],
       SPOUT
@@ -4987,7 +4998,7 @@ const PEAT_LAYERS: readonly (string | null)[] = [null, '#6b5034', null];
 //  a crop's.
 const SPECIAL_MODEL_LENGTH: {
   readonly [shape in SpecialLook['shape']]?: number;
-} = { whale: 0.13 + 0.0175 + 0.12, fish: 0.1 };
+} = { whale: 0.13 + 0.0175 + 0.12, fish: 0.065 };
 
 /**
  * How tall a special's piece drawn by a set's model is at most, as a share of how long it's laid, so a tall thin plant
@@ -5088,7 +5099,7 @@ const specialModels = (
       count === 1
         ? 0
         : (look.shape === 'fish'
-            ? 0.11
+            ? 0.08
             : look.shape === 'oasis'
             ? 0.09
             : 0.075) * f,
@@ -5117,7 +5128,7 @@ const specialModels = (
 
     // A fish leaping, a splash under it; one swimming, a ripple over it.
     if (look.shape === 'fish') {
-      shoalSplash(layer, [u, v], at, f, leaps);
+      shoalSplash(layer, [u, v], at, y, -angle, f, leaps);
     }
 
     // Fish swim round; the rest each turned its own way.
@@ -5323,7 +5334,7 @@ const special = (
         // Every third leaping clear of the water, a splash under it, the rest at its surface, swimming round.
         const leaps = fishLeaps(index, member);
 
-        shoalSplash(layer, [u, v], at, f, leaps);
+        shoalSplash(layer, [u, v], at, y, -angle, f, leaps);
 
         layer.solid(
           sphere,

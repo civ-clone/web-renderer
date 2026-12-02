@@ -1,12 +1,13 @@
 // What swims in the sea on the 3D map (#1510, `afloat.ts`), without a GPU:
-//  - a set's model drawing fish or whales swims, by the special's name or its terrain's and name; nothing else does;
+//  - a set's model drawing fish or whales swims, by the special's name or its terrain's and name, all it draws;
+//    nothing else does, nor one that draws beasts on the land too;
 //  - what's under the sea's surface is seen through the water: all of it at the surface and over it, less the deeper
 //    to `AFLOAT.seen` of it by `AFLOAT.fade` under, and tinted towards the water's colour as much as `AFLOAT.tint`;
 //  - its material's a copy, drawn with what's see-through, the original left as it was, its own program, doing what the
 //    original did first and then the same as the tested copies, with the same numbers;
 //  - it's drawn after the sea and before the grid's lines.
 
-import { Color, MeshStandardMaterial } from 'three';
+import { Color, MeshStandardMaterial, ShaderLib } from 'three';
 import {
   AFLOAT,
   afloatMaterial,
@@ -39,16 +40,17 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
 expect(
-  'fish and whales swim, by their own names or their terrain’s and theirs; nothing else does',
+  'fish and whales swim, by their own names or their terrain’s and theirs; nothing else does, nor a model drawing beasts on the land too',
   [
     afloatSpecials(['Fish']),
     afloatSpecials(['Ocean:Fish']),
+    afloatSpecials(['Fish', 'Whales']),
     afloatSpecials(['Horse', 'Whales']),
     afloatSpecials(['Horse']),
     afloatSpecials(['Fishing']),
     afloatSpecials([]),
   ],
-  [true, true, true, false, false, false]
+  [true, true, true, false, false, false, false]
 );
 
 expect(
@@ -77,10 +79,11 @@ expect(
   };
 
   const afloat = afloatMaterial(original, SHALLOW),
+    // three's own, so an anchor it no longer has fails here rather than leaving the shader as it was.
     shader = {
       uniforms: {} as Record<string, { value: unknown }>,
-      vertexShader: '#include <begin_vertex>',
-      fragmentShader: '#include <color_fragment>',
+      vertexShader: ShaderLib.physical.vertexShader,
+      fragmentShader: ShaderLib.physical.fragmentShader,
     };
 
   afloat.onBeforeCompile(shader as never, undefined as never);
@@ -95,19 +98,42 @@ expect(
       afloat.customProgramCacheKey() !== original.customProgramCacheKey(),
       shader.fragmentShader.includes(marker),
       shader.vertexShader.includes('afloatAt = instanceMatrix * afloatAt;'),
-      shader.vertexShader.includes('vAfloatY = (modelMatrix * afloatAt).y;'),
+      shader.vertexShader.includes(
+        'vAfloatY = (modelMatrix * afloatAt).y;\n  #include <project_vertex>'
+      ),
+      // After skinning, so a rigged copy's faded as it's posed.
+      shader.vertexShader.indexOf('#include <skinning_vertex>') <
+        shader.vertexShader.indexOf('vAfloatY ='),
+      afloat.forceSinglePass,
       shader.fragmentShader.includes(
         `float afloatUnder = smoothstep(0.0, ${AFLOAT.fade}, -vAfloatY);`
       ),
       shader.fragmentShader.includes(
         `diffuseColor.rgb = mix(diffuseColor.rgb, afloatWater, ${AFLOAT.tint} * afloatUnder);`
       ),
-      shader.fragmentShader.includes(
-        `diffuseColor.a *= 1.0 - ${1 - AFLOAT.seen} * afloatUnder;`
-      ),
+      // After the alpha test, so a cut-out's cut by its own alpha first.
+      shader.fragmentShader.indexOf('#include <alphatest_fragment>') <
+        shader.fragmentShader.indexOf(
+          `diffuseColor.a *= 1.0 - ${1 - AFLOAT.seen} * afloatUnder;`
+        ),
       (shader.uniforms['afloatWater']?.value as Color).equals(SHALLOW),
     ],
-    [true, true, true, false, true, true, true, true, true, true, true, true]
+    [
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]
   );
 }
 

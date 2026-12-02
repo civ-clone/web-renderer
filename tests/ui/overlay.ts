@@ -841,6 +841,30 @@ expect(
     })
   );
 
+  // At sea, a shoal's fish apart round the square each in a room of its own, or together, and a whale (#1510): their
+  //  splashes and drops no further than their rooms either.
+  keys
+    .filter((key) => /(^|:)(Fish|Whales)$/.test(key))
+    .forEach((key) => {
+      for (let x = 1; x <= 40; x++) {
+        const { points, claims } = drawn(key, [], [], x, () => -0.2),
+          over = Math.max(
+            0,
+            ...points.map(([u, , v]) =>
+              Math.min(
+                ...claims.map(
+                  ([cu, cv, room]) => Math.hypot(u - cu, v - cv) - room
+                )
+              )
+            )
+          );
+
+        if (over > 1e-3) {
+          strays.push(`${key} at sea ${x}: ${over.toFixed(3)}`);
+        }
+      }
+    });
+
   const landKeys = [
       'Horse',
       'Seal',
