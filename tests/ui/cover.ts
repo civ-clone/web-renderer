@@ -18,9 +18,11 @@ import createRelief, {
   SEA_FLOOR_FADE,
 } from '@civ-clone/ui-map-3d/terrain/relief';
 import { buildChunk, chunkGrid } from '@civ-clone/ui-map-3d/terrain/chunks';
-import { SHORE, clearAt, foamAt } from '@civ-clone/ui-map-3d/water';
+import { SHORE, shoreClear, shoreFoam } from '@civ-clone/ui-map-3d/water';
+import landMaterial from '@civ-clone/ui-map-3d/landMaterial';
 import {
   COVER,
+  coverGlsl,
   latitudeOf,
   rockFacing,
   fromWater,
@@ -345,8 +347,8 @@ expect(
               ) /
               (2 * span);
 
-            foam += foamAt(depth, falls) > SHORE.foamShare / 2 ? step : 0;
-            clear += clearAt(depth, falls) > 0.5 ? step : 0;
+            foam += shoreFoam(depth, falls) > SHORE.foamShare / 2 ? step : 0;
+            clear += shoreClear(depth, falls) > 0.5 ? step : 0;
             byDepth += depth < 0.01 ? step : 0;
           }
         }
@@ -562,7 +564,8 @@ expect(
         share('Mountains', 'rock') > 0.05,
         share('Hills', 'rock') < share('Mountains', 'rock'),
         rockFar.slice(0, 3),
-        // About 2 to 3 in a hundred, on worlds of every seed tried: 4 to 6 before it was a band along the water (#1508).
+        // About 2 to 3 in a hundred, on worlds of every seed tried (4 to 6 before it was a band along the water, #1508):
+        //  at least 1.
         coastWet / coastPoints > 0.01,
         wetFar.slice(0, 3),
       ],
@@ -570,6 +573,42 @@ expect(
     );
   }
 );
+
+// Wet ground as it's drawn (#1508): the land's shader is wet by how far from the water the ground is, as `wetness` is,
+//  with the same numbers, and shines as a sheen, rougher and smoother than at 0.3.
+{
+  const { material } = landMaterial({ u: 10, v: null }, 10),
+    shader = {
+      uniforms: {},
+      vertexShader: '#include <begin_vertex>',
+      fragmentShader:
+        '#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>',
+    };
+
+  material.onBeforeCompile(shader as never, undefined as never);
+
+  expect(
+    'the land is drawn wet by how far from the water it is, as its tested copy is, with its numbers, and shines as a sheen',
+    [
+      coverGlsl.includes(
+        `float fromWater = max(0.0, height) / max(${COVER.wetLevel}, rises);`
+      ),
+      coverGlsl.includes(
+        `smoothstep(${COVER.wetNear}, ${COVER.wetFar}, fromWater)`
+      ),
+      shader.fragmentShader.includes(
+        'float wetShare = coverWet(vHeight, vShore, groundNormal.y) * seen;'
+      ),
+      shader.fragmentShader.includes(
+        `groundTilt *= 1.0 - ${COVER.wetSmooths} * wetShare;`
+      ),
+      shader.fragmentShader.includes(
+        `roughnessFactor = mix(surface.a, ${COVER.wetRoughness}, wetShare);`
+      ),
+    ],
+    [true, true, true, true, true]
+  );
+}
 
 if (failures.length > 0) {
   process.stderr.write(

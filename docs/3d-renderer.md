@@ -666,7 +666,7 @@ blended across squares.
 - **One sea surface** at height 0, coloured by the depth below it: clear at the shore, deep blue in the ocean.
 - **Effects:**
   - foam where the water meets the land: a band along the shore, wholly within about 0.02 of it and none past 0.06,
-    and the water clear over the land under it to 0.03 (`SHORE` in `water.ts`, #1508). How far from the shore is about
+    and the water clear over the land under it to 0.03, clearer still within 0.001 of the surface (`SHORE`, `shoreFoam` and `shoreClear` in `water.ts`, #1508). How far from the shore is about
     how deep the water is over how steeply the land falls away under it, read from the land's heights a point either
     side, taking level land as falling at least 0.02 a unit, so a shelf isn't foamy. By depth alone (foam under 0.01
     deep, clear under 0.004), both spread over a gently shelving shore: 0.16 to 0.2 of foam off a swamp, against 0.04

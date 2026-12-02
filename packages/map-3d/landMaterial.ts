@@ -27,11 +27,7 @@ import surfaceTextures, {
   SURFACE_SIZE,
   SURFACE_TILE,
 } from './terrain/surfaces';
-import { COVER, coverGlsl } from './terrain/cover';
-
-// A number as GLSL has it: a float, with its point.
-const glslNumber = (value: number): string =>
-  Number.isInteger(value) ? `${value}.0` : `${value}`;
+import { COVER, coverGlsl, glslNumber } from './terrain/cover';
 
 /**
  * How far across and down the ground each surface's texture reaches before it repeats: about `SURFACE_TILE`, as many

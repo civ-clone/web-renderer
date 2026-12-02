@@ -33,7 +33,7 @@ import {
   Vector3,
 } from 'three';
 import { ChunkMesh } from './terrain/chunks';
-import { smooth } from './terrain/cover';
+import { glslNumber, smooth } from './terrain/cover';
 
 /** How the land's points lie on the ground: how many across and down, how far apart, and whether it wraps down. */
 export type Ground = {
@@ -70,8 +70,8 @@ export const SEA_ORDER = 1,
  * The sea's edge (#1508), in world units, by about how far a point is from the shore (`fromShore`), not by how deep it
  *  is alone, which on a gently shelving shore (a swamp's, say) spread both far out: foam, wholly to `foamNear` from
  *  the shore and none by `foamFar`, as much as `foamShare` of the water's colour; and the water clear over the land to
- *  `clearTo`, and always over land within `clearUnder` of the surface, so it never has to be drawn over land as near
- *  as that. The land's taken to fall away under the water no more gently than `level` (a tangent), so where it's
+ *  `clearTo`, and clearer still over land within `clearUnder` of the surface (half clear at half that), so it's seldom
+ *  drawn over land as near as that. The land's taken to fall away under the water no more gently than `level` (a tangent), so where it's
  *  level, a shelf, it's far from the shore, however shallow.
  */
 export const SHORE = {
@@ -87,20 +87,23 @@ export const SHORE = {
 export const fromShore = (depth: number, falls: number): number =>
   Math.max(0, depth) / Math.max(SHORE.level, falls);
 
-/** How much foam there is in the water `depth` deep, where the land under it falls away `falls` a unit. */
-export const foamAt = (depth: number, falls: number): number =>
+/**
+ * How much foam there is in the sea `depth` deep (more than 0: it's drawn nowhere else), where the land under it falls
+ *  away `falls` a unit. A river's foam is `terrain/ribbons.ts`'s `foamAt`.
+ */
+export const shoreFoam = (depth: number, falls: number): number =>
   (1 - smooth(SHORE.foamNear, SHORE.foamFar, fromShore(depth, falls))) *
   SHORE.foamShare;
 
-/** How much of the land under the water shows through it there, from 0 (none) to 1 (all of it). */
-export const clearAt = (depth: number, falls: number): number =>
+/**
+ * How much of the land under the sea `depth` deep (more than 0) shows through it there, where the land falls away
+ *  `falls` a unit: from 0.06, as little as ever shows, to 1, all of it.
+ */
+export const shoreClear = (depth: number, falls: number): number =>
   1 -
   smooth(0, SHORE.clearTo, fromShore(depth, falls)) *
     smooth(0, SHORE.clearUnder, depth) *
     0.94;
-
-const glslNumber = (value: number): string =>
-  Number.isInteger(value) ? `${value}.0` : `${value}`;
 
 // Clear and green-blue at the shore, deep blue out at sea, as linear colours.
 const SHALLOW = new Color('#3f8a8c'),
@@ -178,7 +181,7 @@ void main() {
   vec3 halfway = normalize(sunDirection + toEye);
   colour += sunColour * pow(max(halfway.y, 0.0), 300.0) * 0.5;
 
-  // Foam along the shore, and the water clear over the land just under it (\`foamAt\`, \`clearAt\`).
+  // Foam along the shore, and the water clear over the land just under it (\`shoreFoam\`, \`shoreClear\`).
   colour = mix(colour, foam, (1.0 - smoothstep(${glslNumber(
     SHORE.foamNear
   )}, ${glslNumber(SHORE.foamFar)}, fromShore)) * ${glslNumber(

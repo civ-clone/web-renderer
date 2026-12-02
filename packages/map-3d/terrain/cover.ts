@@ -125,7 +125,8 @@ export const wetness = (
   (1 - smooth(0, COVER.wetUpTo, height)) *
   (1 - smooth(COVER.wetNear, COVER.wetFar, fromWater(height, upright)));
 
-const number = (value: number): string =>
+/** A number as GLSL has it: a float, with its point. */
+export const glslNumber = (value: number): string =>
   Number.isInteger(value) ? `${value}.0` : `${value}`;
 
 /** The same, in GLSL, for the land's shader. */
@@ -137,40 +138,42 @@ float coverLatitude(float v, float extent) {
 }
 
 float coverRock(float upright) {
-  return 1.0 - smoothstep(${number(COVER.rockTo)}, ${number(
+  return 1.0 - smoothstep(${glslNumber(COVER.rockTo)}, ${glslNumber(
   COVER.rockFrom
 )}, upright);
 }
 
 vec3 coverRockFacing(vec3 normal) {
-  vec3 weights = pow(max(abs(normal) - ${number(
+  vec3 weights = pow(max(abs(normal) - ${glslNumber(
     COVER.rockFaces
-  )}, 0.0), vec3(${number(COVER.rockSharp)}));
+  )}, 0.0), vec3(${glslNumber(COVER.rockSharp)}));
 
   return weights / (weights.x + weights.y + weights.z);
 }
 
 float coverSnow(float height, float upright, float latitude) {
-  float line = ${number(COVER.snowAtEquator)} + (${number(
+  float line = ${glslNumber(COVER.snowAtEquator)} + (${glslNumber(
   COVER.snowAtPoles
-)} - ${number(COVER.snowAtEquator)}) * latitude;
+)} - ${glslNumber(COVER.snowAtEquator)}) * latitude;
 
-  return smoothstep(line, line + ${number(
+  return smoothstep(line, line + ${glslNumber(
     COVER.snowDeepens
-  )}, height) * smoothstep(${number(COVER.snowSlips)}, ${number(
+  )}, height) * smoothstep(${glslNumber(COVER.snowSlips)}, ${glslNumber(
   COVER.snowHolds
 )}, upright);
 }
 
 float coverWet(float height, float shore, float upright) {
   float rises = sqrt(max(0.0, 1.0 - upright * upright)) / max(upright, 1e-6);
-  float fromWater = max(0.0, height) / max(${number(COVER.wetLevel)}, rises);
+  float fromWater = max(0.0, height) / max(${glslNumber(
+    COVER.wetLevel
+  )}, rises);
 
-  return smoothstep(${number(COVER.wetFrom)}, ${number(
+  return smoothstep(${glslNumber(COVER.wetFrom)}, ${glslNumber(
   COVER.wetTo
-)}, shore) * (1.0 - smoothstep(0.0, ${number(
+)}, shore) * (1.0 - smoothstep(0.0, ${glslNumber(
   COVER.wetUpTo
-)}, height)) * (1.0 - smoothstep(${number(COVER.wetNear)}, ${number(
+)}, height)) * (1.0 - smoothstep(${glslNumber(COVER.wetNear)}, ${glslNumber(
   COVER.wetFar
 )}, fromWater));
 }
