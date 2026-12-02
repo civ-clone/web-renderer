@@ -8,7 +8,7 @@
 //    for the first time seen, it has none; only the points clearing are sent, once the whole texture has been.
 
 import { Color, Vector3 } from 'three';
-import Water, { Clouds, WHOLE_FROM } from '@civ-clone/ui-map-3d/water';
+import Water, { Clouds, SHORE, WHOLE_FROM } from '@civ-clone/ui-map-3d/water';
 import { ChunkMesh } from '@civ-clone/ui-map-3d/terrain/chunks';
 
 const failures: string[] = [];
@@ -345,6 +345,31 @@ expect(
 
 [wrapping, clouds, wrappingClouds, clearing].forEach((each) => each.dispose());
 water.dispose();
+
+// The sea's edge as it's drawn (#1508): its shader goes by about how far from the shore each point is, depth over the
+//  slope it reads a point either side, as `fromShore`, `shoreFoam` and `shoreClear` do, with the same numbers, so
+//  what's drawn is what's tested.
+{
+  const shader = new Water(ground, new Color('#9fb3c4')).mesh.material
+    .fragmentShader;
+
+  expect(
+    'the sea is foamy, and clear, by about how far from the shore it is, as its tested copies are, with their numbers',
+    [
+      shader.includes(`float fromShore = depth / max(${SHORE.level}, falls);`),
+      shader.includes(
+        `smoothstep(${SHORE.foamNear}, ${SHORE.foamFar}, fromShore)) * ${SHORE.foamShare}`
+      ),
+      shader.includes(
+        `smoothstep(0.0, ${SHORE.clearTo}, fromShore) * smoothstep(0.0, ${SHORE.clearUnder}, depth) * 0.94`
+      ),
+      /texture2D\(ground, uv - vec2\(texel\.x, 0\.0\)\)\.r - texture2D\(ground, uv \+ vec2\(texel\.x, 0\.0\)\)\.r/.test(
+        shader
+      ),
+    ],
+    [true, true, true, true]
+  );
+}
 
 if (failures.length > 0) {
   process.stderr.write(

@@ -3,7 +3,8 @@
 //    mountain's steepest sides (and a little more on slopes of about 18° to 45°, or 55° facing a corner, where it's
 //    blended);
 //  - snow high up, lower towards the poles, where the ground's level enough to hold it;
-//  - wet ground (darker, shinier, whatever its surface) at the waterline, where the land comes down to water.
+//  - wet ground (darker, shinier, whatever its surface) at the waterline, where the land comes down to water: a band
+//    along the water's edge, about as wide however gently the land rises from it, not all of a low shore (#1508).
 // Pure: each is a share from 0 to 1, as the land's shader works it out at every point it draws (`landMaterial.ts`),
 //  from the same numbers (`coverGlsl`), so the tests can say where each lies.
 
@@ -34,6 +35,16 @@ export const COVER = {
   wetFrom: 0.1,
   wetTo: 0.4,
   wetUpTo: 0.03,
+  // And within about this far of the waterline, wholly within the first, in world units (`fromWater`): so on a low,
+  //  gentle shore, only along the water's edge. How far's its height over how steeply it rises, but no less steeply
+  //  than `wetLevel` (the tangent of its slope), so level ground just over the water isn't wet all over.
+  wetNear: 0.02,
+  wetFar: 0.06,
+  wetLevel: 0.02,
+  // Wet ground's roughness, smoother than dry, and how much of its surface's bumps it smooths away, so it shines as a
+  //  sheen rather than glinting off every bump, as wet grass would sparkle at a lower roughness.
+  wetRoughness: 0.5,
+  wetSmooths: 0.5,
 } as const;
 
 /** From 0 below `from` to 1 above `to`, smoothly: GLSL's `smoothstep`. */
@@ -90,12 +101,32 @@ export const snowiness = (
   );
 };
 
-/** How wet the ground is, by its height and how much of what it's blended from is water squares (`shore`). */
-export const wetness = (height: number, shore: number): number =>
-  smooth(COVER.wetFrom, COVER.wetTo, shore) *
-  (1 - smooth(0, COVER.wetUpTo, height));
+/**
+ * About how far ground `height` over the sea, whose normal is `upright` (its `y`), is from the waterline, in world
+ *  units: its height over how steeply it rises, as though it rose as steeply all the way from the water.
+ */
+export const fromWater = (height: number, upright: number): number =>
+  Math.max(0, height) /
+  Math.max(
+    COVER.wetLevel,
+    Math.sqrt(Math.max(0, 1 - upright * upright)) / Math.max(upright, 1e-6)
+  );
 
-const number = (value: number): string =>
+/**
+ * How wet the ground is, by its height, how much of what it's blended from is water squares (`shore`), and how far
+ *  it is from the waterline by how upright its normal is (`fromWater`).
+ */
+export const wetness = (
+  height: number,
+  shore: number,
+  upright: number
+): number =>
+  smooth(COVER.wetFrom, COVER.wetTo, shore) *
+  (1 - smooth(0, COVER.wetUpTo, height)) *
+  (1 - smooth(COVER.wetNear, COVER.wetFar, fromWater(height, upright)));
+
+/** A number as GLSL has it: a float, with its point. */
+export const glslNumber = (value: number): string =>
   Number.isInteger(value) ? `${value}.0` : `${value}`;
 
 /** The same, in GLSL, for the land's shader. */
@@ -107,35 +138,44 @@ float coverLatitude(float v, float extent) {
 }
 
 float coverRock(float upright) {
-  return 1.0 - smoothstep(${number(COVER.rockTo)}, ${number(
+  return 1.0 - smoothstep(${glslNumber(COVER.rockTo)}, ${glslNumber(
   COVER.rockFrom
 )}, upright);
 }
 
 vec3 coverRockFacing(vec3 normal) {
-  vec3 weights = pow(max(abs(normal) - ${number(
+  vec3 weights = pow(max(abs(normal) - ${glslNumber(
     COVER.rockFaces
-  )}, 0.0), vec3(${number(COVER.rockSharp)}));
+  )}, 0.0), vec3(${glslNumber(COVER.rockSharp)}));
 
   return weights / (weights.x + weights.y + weights.z);
 }
 
 float coverSnow(float height, float upright, float latitude) {
-  float line = ${number(COVER.snowAtEquator)} + (${number(
+  float line = ${glslNumber(COVER.snowAtEquator)} + (${glslNumber(
   COVER.snowAtPoles
-)} - ${number(COVER.snowAtEquator)}) * latitude;
+)} - ${glslNumber(COVER.snowAtEquator)}) * latitude;
 
-  return smoothstep(line, line + ${number(
+  return smoothstep(line, line + ${glslNumber(
     COVER.snowDeepens
-  )}, height) * smoothstep(${number(COVER.snowSlips)}, ${number(
+  )}, height) * smoothstep(${glslNumber(COVER.snowSlips)}, ${glslNumber(
   COVER.snowHolds
 )}, upright);
 }
 
-float coverWet(float height, float shore) {
-  return smoothstep(${number(COVER.wetFrom)}, ${number(
+float coverWet(float height, float shore, float upright) {
+  float rises = sqrt(max(0.0, 1.0 - upright * upright)) / max(upright, 1e-6);
+  float fromWater = max(0.0, height) / max(${glslNumber(
+    COVER.wetLevel
+  )}, rises);
+
+  return smoothstep(${glslNumber(COVER.wetFrom)}, ${glslNumber(
   COVER.wetTo
-)}, shore) * (1.0 - smoothstep(0.0, ${number(COVER.wetUpTo)}, height));
+)}, shore) * (1.0 - smoothstep(0.0, ${glslNumber(
+  COVER.wetUpTo
+)}, height)) * (1.0 - smoothstep(${glslNumber(COVER.wetNear)}, ${glslNumber(
+  COVER.wetFar
+)}, fromWater));
 }
 `;
 
