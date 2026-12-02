@@ -835,7 +835,10 @@ ids.forEach((topologyId) => {
   //  across its water and its bed; and never raised anywhere. `over` is as `relief.ts` takes its lows, so it holds by
   //  how they're taken; `crossing` is the same land looked at across the river the other way, between the points
   //  either side (the way `ribbons.ts` lays the water across), at its middle, its bed's edge and its bank's top, so a
-  //  level taken wrongly still shows. That's to half `underLand`'s margin under it, as it is now by about 0.0026.
+  //  level taken wrongly still shows. That's under the land, at least. It was under it by about 0.0026, but between the
+  //  points its level's taken at, the land can dip nearly that, as it does where hills' knolls (#1511) change the land
+  //  blended beside them; and a level that stood over it at a bend, before its lows were taken across bends too, was
+  //  0.003 over it.
   let over = 0,
     crossing = -Infinity,
     unburied = true,
@@ -952,7 +955,7 @@ ids.forEach((topologyId) => {
     `${topologyId}: a river’s level is under the land round it, seen and dry, across its water and bed, where its level’s over the sea’s; the land’s cut down under it there, never raised anywhere; its bed’s over the sea where it’s all over the sea’s level; and where courses meet, they’re at one level`,
     [
       over <= 1e-12,
-      crossing < -MARGIN / 2,
+      crossing < 0,
       unburied,
       raised,
       inlandOverSea,

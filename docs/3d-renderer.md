@@ -454,13 +454,19 @@ blended across squares.
 - **Each terrain has a relief profile** in the model set's terrain table:
   - a base height;
   - a roughness (how much noise rides on it);
-  - a shape (`flat`, `rolling`, `ridged` or `peaked`).
+  - a shape (`flat`, `rolling`, `ridged`, `peaked` or `knolls`).
 
-  Typical values, in world units: ocean −0.15, rising to −0.03 at the shore; plains 0.02; hills 0.22, ridged, with
-  roughness 0.08; mountains 0.75, roughness 0.15, ridged and peaked, a mountain's top mostly 0.75 to 0.95 high, about
-  0.85, up to about 1.05 in a massif. Hills and
-  mountains were raised from 0.12 and 0.35 by #1391, so rivers rush down them and mountains stand over the land; and
-  hills again, from 0.16, by #1511, so they read as hill country from play's zoom.
+  Typical values, in world units: ocean −0.15, rising to −0.03 at the shore; plains 0.02; hills 0.07, rolling, with
+  roughness 0.03, and their knolls (below); mountains 0.75, roughness 0.15, ridged and peaked, a mountain's top mostly
+  0.75 to 0.95 high, about 0.85, up to about 1.05 in a massif. Hills and
+  mountains were raised from 0.12 and 0.35 by #1391, so rivers rush down them and mountains stand over the land.
+- **Hills as a set of hills** (`knolls`, #1511): rather than one hill to a square, each square of Hills has 3 or 4 of its
+  own (`knollsOf`, `KNOLLS`), seeded from the square: the first the biggest, 0.14 to 0.2 high, reaching 0.75 to 0.95 of
+  the way to the circle inside the square's outline; the rest 0.07 to 0.12 high, reaching 0.45 to 0.65 of it. Each is a
+  raised cosine, wholly inside that circle, so nothing at the square's edge and no step there on any grid; where two
+  meet, the land is the higher of them, a saddle between. They stand on the square's own low swells, outside the blend,
+  so only its own square has them. A block of hills is about 0.1 high on the whole, up to about 0.27 at a knoll's top
+  (0.2 on the whole, up to 0.24, as one ridged hill of 0.16).
 - **Blending:**
   - A point takes its square and that square's neighbours (from the topology), each weighted by a smooth kernel of its
     distance from the square's middle (Wendland C2, radius 1.2 squares).
@@ -591,8 +597,11 @@ blended across squares.
       mountain, the steeper parts of hills, and a mountain's foot where its slope reaches into a neighbour. Since
       #1391, mountains' sides reach about 64° to 68° at their steepest (58° for most of the steepest, 43° in the
       middle), hills about 34° (up to 55° at a mountain's foot), most under 26°, so about a sixth of a block of hills
-      was rock. Since hills rose again (#1511), about a fifth of hills is rock on generated worlds (18% to 23%, against
-      9% to 14% at 0.16), and a block of hills' steepest is about 37°, against 32°, measured the same way. Those are from the height a sixteenth of a square either side, which reads a little steeper than the
+      was rock, before hills were a set of knolls (#1511). Since then, on ground that isn't rock already (its
+      surface's), rock's only steeper: from about 28°, whole by about 40°, mixed by how much of its surface is rock
+      (`COVER.softFrom`, `softTo`), so a hill's knolls are grass and plains but for their steepest, and a mountain's as
+      rocky as ever. About 4% to 6% of hills is rock on generated worlds, against 9% to 14% before; mountains about 77%.
+      Those are from the height a sixteenth of a square either side, which reads a little steeper than the
       land's mesh: before, measured so, mountains reached 44° to 49° (37° for most of the steepest, 23° in the
       middle). Its texture is laid from three sides (below);
     - **snow** above a snowline, 0.86 high at the equator and 0.56 at the poles, on ground level enough to hold it:

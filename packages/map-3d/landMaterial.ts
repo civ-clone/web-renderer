@@ -186,7 +186,10 @@ ${shader.fragmentShader
   // Where the land lies (\`terrain/cover.ts\`): bare rock where it's steep, snow high up, wet at the waterline. Not on a
   //  square never seen, whose ground is the cloud's.
   float seen = min(surfaceTotal, 1.0);
-  float rockShare = coverRock(groundNormal.y) * seen;
+  // How much of its surface is rock already (\`SURFACES\`: grass, plains, sand, rock, then the rest), so rock covers it
+  //  as steeply as a mountain's, or only steeper ground on land that isn't rock (\`COVER.softFrom\`).
+  float rocky = vSurfacesA.w / max(surfaceTotal, 1e-6);
+  float rockShare = coverRock(groundNormal.y, rocky) * seen;
   // How far from the equator, the same at every copy of the world above or below.
   float snowShare = coverSnow(vHeight, groundNormal.y, coverLatitude(vGround.y, groundExtent)) * seen;
   float wetShare = coverWet(vHeight, vShore, groundNormal.y) * seen;

@@ -187,6 +187,8 @@ type Square = {
   water: boolean;
   unknown: boolean;
   peak: { u: number; v: number; scale: number };
+  // A `knolls` terrain's hills, from its middle (`knollsOf`); none for any other.
+  knolls: readonly Knoll[];
 };
 
 /** How far a peak can stand off its square's middle, and a terrain's colour reach past its edge, in world units. */
@@ -292,6 +294,90 @@ export const peakOf = (
   scale: 0.75 + chance(x, y, seed, 3) * 0.5,
 });
 
+/**
+ * A `knolls` terrain's square (Hills) is a set of hills rather than one (#1511): `fewest` to `most` rounded hills, the
+ *  first the biggest. Each reaches out from its top a share of the radius of the circle inside the square's outline
+ *  (its `inner`), and stands so high, in world units: so each is wholly inside the square, nothing at its edge, and the
+ *  land has no step there, on any grid.
+ */
+export const KNOLLS = {
+  fewest: 3,
+  most: 4,
+  bigReach: [0.75, 0.95],
+  bigHeight: [0.14, 0.2],
+  reach: [0.45, 0.65],
+  height: [0.07, 0.12],
+} as const;
+
+/** One of a square's knolls: its top, from the square's middle; how far it reaches from there; and how high it is. */
+export type Knoll = { u: number; v: number; reach: number; height: number };
+
+/**
+ * The knolls of the square at (`x`, `y`), from `seed`, inside a circle `inner` across from its middle: each its own
+ *  size, round the square, the biggest nearer the middle, the same every time.
+ */
+export const knollsOf = (
+  x: number,
+  y: number,
+  seed: number,
+  inner: number
+): Knoll[] => {
+  const count =
+      KNOLLS.fewest +
+      Math.floor(chance(x, y, seed, 20) * (KNOLLS.most - KNOLLS.fewest + 1)),
+    turn = chance(x, y, seed, 21) * Math.PI * 2,
+    between = (range: readonly [number, number], salt: number): number =>
+      range[0] + (range[1] - range[0]) * chance(x, y, seed, salt);
+
+  return Array.from({ length: Math.min(count, KNOLLS.most) }, (_, at) => {
+    const big = at === 0,
+      reach =
+        inner * between(big ? KNOLLS.bigReach : KNOLLS.reach, 22 + at * 4),
+      height = between(big ? KNOLLS.bigHeight : KNOLLS.height, 23 + at * 4),
+      // Its top as far out as leaves it wholly inside, at most, and the biggest no more than half that.
+      out =
+        (inner - reach) *
+        (big ? 0.5 : 1) *
+        Math.sqrt(chance(x, y, seed, 24 + at * 4)),
+      angle =
+        turn +
+        (at * Math.PI * 2) / count +
+        (chance(x, y, seed, 25 + at * 4) - 0.5) * (Math.PI / count);
+
+    return {
+      u: Math.cos(angle) * out,
+      v: Math.sin(angle) * out,
+      reach,
+      height,
+    };
+  });
+};
+
+/**
+ * How high a square's `knolls` lift the land at (`pu`, `pv`) from its middle: the highest of them there, each smoothly
+ *  from nothing at its reach to its height at its top (a raised cosine), so where two meet there's a saddle.
+ */
+export const knollHeight = (
+  knolls: readonly Knoll[],
+  pu: number,
+  pv: number
+): number => {
+  let top = 0;
+
+  for (const { u, v, reach, height } of knolls) {
+    const distance = Math.hypot(pu - u, pv - v);
+
+    if (distance < reach) {
+      top = Math.max(
+        top,
+        (height * (1 + Math.cos((Math.PI * distance) / reach))) / 2
+      );
+    }
+  }
+
+  return top;
+};
+
 export const createRelief = ({
   layout,
   ranges: joined = true,
@@ -326,6 +412,7 @@ export const createRelief = ({
       rolling: 'rolling',
       ridged: 'ridged',
       peaked: 'ridged',
+      knolls: 'rolling',
     };
 
   // Every square's terrain, by its index on the world, and what it was read as, to tell which have changed since. And
@@ -462,6 +549,10 @@ export const createRelief = ({
           water: false,
           unknown,
           peak,
+          knolls:
+            entry.relief.shape === 'knolls'
+              ? knollsOf(x, y, seed, insides[y & 1] ?? 0)
+              : [],
         };
       }
 
@@ -479,6 +570,7 @@ export const createRelief = ({
         water: true,
         unknown,
         peak,
+        knolls: [],
       };
     });
 
@@ -1232,6 +1324,30 @@ export const createRelief = ({
     return layout.outline(0, parity).flatMap(([u, v]) => [u - cu, v - cv]);
   });
 
+  // The radius of the circle inside each square's outline, by its row's parity: how far its nearest edge is.
+  const insides = outlines.map((corners) => {
+    const count = corners.length / 2;
+    let least = Infinity;
+
+    for (let at = 0; at < count; at++) {
+      const next = (at + 1) % count;
+
+      least = Math.min(
+        least,
+        toSegment(
+          0,
+          0,
+          corners[at * 2]!,
+          corners[at * 2 + 1]!,
+          corners[next * 2]!,
+          corners[next * 2 + 1]!
+        )
+      );
+    }
+
+    return least;
+  });
+
   // How far a point (`pu`, `pv`, from a square's middle) is from the square, on a row of `parity`: from its nearest
   //  edge, as it's outside it.
   const fromOutline = (pu: number, pv: number, parity: number): number => {
@@ -1444,7 +1560,16 @@ export const createRelief = ({
       });
     }
 
-    const carried = (total > 0 ? blended / total : 0) + mountains,
+    // Its own square's knolls, where it's a set of hills (`KNOLLS`): each inside it, so only its own reach it.
+    const knolled =
+        ownSquare.knolls.length === 0
+          ? 0
+          : (() => {
+              const [ou, ov] = layout.centre(x0, y0);
+
+              return knollHeight(ownSquare.knolls, u - ou, v - ov);
+            })(),
+      carried = (total > 0 ? blended / total : 0) + mountains + knolled,
       // How much of the whole blend it takes, water squares and all, rather than the land squares' alone (squares never
       //  seen count as land for colour, though they've no surface): all of it `SEA_FLOOR_FADE` under the sea's level,
       //  none at it or above, smoothly between, the two results mixed rather than the squares' weights scaled, so the

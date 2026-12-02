@@ -14,6 +14,10 @@ export const COVER = {
   //  (about 28°).
   rockFrom: 0.97,
   rockTo: 0.88,
+  // On ground that isn't rock already (its surface's), only steeper: from about 28°, wholly by about 40°, so a hill's
+  //  grassy, but its steepest; mixed by how much of its surface is rock (#1511).
+  softFrom: 0.88,
+  softTo: 0.766,
   // Rock's texture is laid from above, from the east or west, and from the north or south, each weighed by how
   //  squarely the ground faces it: by how far the normal's part along it is over `rockFaces`, to the power of
   //  `rockSharp`. So ground tilted less than about 17°, gentler than nearly all rock, is laid from above alone, as the
@@ -65,8 +69,13 @@ export const latitudeOf = (v: number, extent: number): number => {
 };
 
 /** How much of the ground is bare rock, by how upright its normal is (its `y`, 1 on level ground). */
-export const rockness = (upright: number): number =>
-  1 - smooth(COVER.rockTo, COVER.rockFrom, upright);
+export const rockness = (upright: number, rocky = 1): number =>
+  1 -
+  smooth(
+    COVER.softTo + (COVER.rockTo - COVER.softTo) * rocky,
+    COVER.softFrom + (COVER.rockFrom - COVER.softFrom) * rocky,
+    upright
+  );
 
 /**
  * How much of rock's texture is laid from the east or west, from above, and from the north or south, at ground whose
@@ -137,10 +146,12 @@ float coverLatitude(float v, float extent) {
   return min(1.0, abs(2.0 * down / extent - 1.0));
 }
 
-float coverRock(float upright) {
-  return 1.0 - smoothstep(${glslNumber(COVER.rockTo)}, ${glslNumber(
-  COVER.rockFrom
-)}, upright);
+float coverRock(float upright, float rocky) {
+  return 1.0 - smoothstep(
+    mix(${glslNumber(COVER.softTo)}, ${glslNumber(COVER.rockTo)}, rocky),
+    mix(${glslNumber(COVER.softFrom)}, ${glslNumber(COVER.rockFrom)}, rocky),
+    upright
+  );
 }
 
 vec3 coverRockFacing(vec3 normal) {

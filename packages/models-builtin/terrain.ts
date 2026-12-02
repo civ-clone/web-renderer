@@ -14,7 +14,9 @@ export type ReliefShape =
   // Sharp crests where the noise turns.
   | 'ridged'
   // A peak at the square's middle that stays inside the square (§4.1), with ridges on it.
-  | 'peaked';
+  | 'peaked'
+  // A few rounded hills of their own sizes on each square, each inside it, over gentle swells (#1511).
+  | 'knolls';
 
 export type Relief = {
   // The height the terrain sits at.
@@ -130,7 +132,8 @@ export const terrainTable: { readonly [terrain: string]: TerrainEntry } = {
     surface: 'grass',
   },
   Hills: {
-    relief: { base: 0.22, roughness: 0.08, shape: 'ridged' },
+    // Low swells, and the knolls on them make the height (`KNOLLS` in the 3D map's `terrain/relief.ts`).
+    relief: { base: 0.07, roughness: 0.03, shape: 'knolls' },
     colour: '#7b7650',
     surface: 'plains',
   },
