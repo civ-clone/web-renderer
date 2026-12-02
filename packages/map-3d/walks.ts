@@ -301,6 +301,72 @@ const turnTowards = (a: number, b: number, t: number): number => {
   return a + delta * t;
 };
 
+// The points a step from `a` to `b` passes, from one to the other: straight, or along the way it passes (`via`), each
+//  once: a piece of no length, as from where a square's routes meet to the start of the road on, which is there, goes
+//  no way, so it would turn it to face straight on for an instant.
+const stepWay = (a: WalkPoint, b: WalkPoint): (readonly [number, number])[] => {
+  const [mu, mv] = b.middle ?? b.at;
+
+  return [
+    ...(b.via ?? []).map(([du, dv]) => [mu + du, mv + dv] as const),
+    b.at,
+  ].reduce(
+    (kept: (readonly [number, number])[], point, index, all) => {
+      const before = kept[kept.length - 1]!;
+
+      if (Math.hypot(point[0] - before[0], point[1] - before[1]) > NO_LENGTH) {
+        kept.push(point);
+      } else if (index === all.length - 1 && kept.length > 1) {
+        // Ending where it's bound, exactly.
+        kept[kept.length - 1] = point;
+      }
+
+      return kept;
+    },
+    [a.at]
+  );
+};
+
+// How long each piece of a way is.
+const piecesOf = (way: readonly (readonly [number, number])[]): number[] =>
+  way
+    .slice(1)
+    .map((to, index) =>
+      Math.hypot(to[0] - way[index]![0], to[1] - way[index]![1])
+    );
+
+// Where on a way it is, `gone` along it, and on which piece, how far along that.
+const onWay = (
+  way: readonly (readonly [number, number])[],
+  gone: number
+): { at: [number, number]; piece: number; share: number } => {
+  const lengths = piecesOf(way);
+  let left = Math.max(0, gone);
+
+  for (let piece = 0; piece < lengths.length; piece++) {
+    const length = lengths[piece]!,
+      from = way[piece]!,
+      to = way[piece + 1]!;
+
+    if (left <= length || piece === lengths.length - 1) {
+      const share = length === 0 ? 0 : Math.min(1, left / length);
+
+      return {
+        at: [
+          from[0] + (to[0] - from[0]) * share,
+          from[1] + (to[1] - from[1]) * share,
+        ],
+        piece,
+        share,
+      };
+    }
+
+    left -= length;
+  }
+
+  return { at: [way[0]![0], way[0]![1]], piece: 0, share: 0 };
+};
+
 /** The units walking on a map whose ground repeats every `period` across, and down where it wraps. */
 export class Walks {
   #period: { u: number; v: number | null };
@@ -556,13 +622,14 @@ export class Walks {
     const { u, v } = this.#period,
       last = walk.points[walk.points.length - 1]!,
       lastMiddle = last.middle ?? last.at,
-      { along, speed } = motionAt(walk.motion, now),
-      passed = Math.max(0, Math.floor(along) - 1),
+      motion = motionAt(walk.motion, now),
+      passed = Math.max(0, Math.floor(motion.along) - 1),
       facing = walk.points.length > 1 ? this.#walker(walk, now).facing : null,
       stance = this.#stanceAt(walk, now),
       end = walk.points.length - 1,
-      into = along - (end - 1),
+      into = motion.along - (end - 1),
       flown = this.#along(walk, now);
+    let { along, speed } = motion;
 
     // As high as it is: a walk just set off is as high as it set off.
     if (walk.points.length > 1) {
@@ -578,17 +645,18 @@ export class Walks {
     //  that moves it no more than a hundredth of a square from where it's drawn, as when a GoTo's steps come together.
     //  Where its routes meet off its middle, beside a mountain's peak, and it comes and goes on along them, by there
     //  instead, on the road, not up to the middle and back down: the way there along the road ends there, and the way
-    //  on starts there; but through the middle, as ever, where it's too far on to go by there without a jump.
+    //  on starts there. Joined as it's on its way there, it's where it was on the way, now as far along a shorter step,
+    //  going as fast over the ground; once it's past there, up towards the middle, through the middle, as ever.
     if (last.middle !== undefined) {
       const { junction, middle } = last,
+        before = walk.points[end - 1],
         meets: readonly [number, number] | null =
           junction === undefined ||
+          before === undefined ||
           (last.via?.length ?? 0) === 0 ||
           (arrive.via?.length ?? 0) === 0
             ? null
             : [middle[0] + junction[0], middle[1] + junction[1]],
-        moves = (to: readonly [number, number]): number =>
-          into * Math.hypot(to[0] - last.at[0], to[1] - last.at[1]),
         through = (
           at: readonly [number, number],
           lift: number | undefined
@@ -603,9 +671,29 @@ export class Walks {
           ...(last.via === undefined ? {} : { via: last.via }),
         });
 
-      if (meets !== null && moves(meets) < 0.01) {
-        walk.points[end] = through(meets, last.junctionLift);
-      } else if (moves(middle) < 0.01) {
+      if (meets !== null && before !== undefined) {
+        const going = stepWay(before, last),
+          shorter = stepWay(before, through(meets, last.junctionLift)),
+          long = piecesOf(going).reduce((sum, length) => sum + length, 0),
+          short = piecesOf(shorter).reduce((sum, length) => sum + length, 0),
+          gone = Math.max(0, into) * long,
+          [wu, wv] = onWay(going, gone).at,
+          [su, sv] = onWay(shorter, gone).at;
+
+        if (gone < short && Math.hypot(su - wu, sv - wv) < 0.01) {
+          walk.points[end] = through(meets, last.junctionLift);
+
+          if (into > 0) {
+            along = end - 1 + gone / short;
+            speed *= long / short;
+          }
+        }
+      }
+
+      if (
+        walk.points[end] === last &&
+        into * Math.hypot(middle[0] - last.at[0], middle[1] - last.at[1]) < 0.01
+      ) {
         walk.points[end] = through(middle, last.middleLift);
       }
     }
@@ -745,34 +833,8 @@ export class Walks {
       };
     }
 
-    const [mu, mv] = middle(b),
-      // The points it passes, each once: a piece of no length, as from where a square's routes meet to the start of
-      //  the road on, which is there, goes no way, so it would turn it to face straight on for an instant.
-      way = [
-        ...b.via.map(([du, dv]) => [mu + du, mv + dv] as const),
-        b.at,
-      ].reduce(
-        (kept: (readonly [number, number])[], point, index, all) => {
-          const before = kept[kept.length - 1]!;
-
-          if (
-            Math.hypot(point[0] - before[0], point[1] - before[1]) > NO_LENGTH
-          ) {
-            kept.push(point);
-          } else if (index === all.length - 1 && kept.length > 1) {
-            // Ending where it's bound, exactly.
-            kept[kept.length - 1] = point;
-          }
-
-          return kept;
-        },
-        [a.at]
-      ),
-      lengths = way
-        .slice(1)
-        .map((to, index) =>
-          Math.hypot(to[0] - way[index]![0], to[1] - way[index]![1])
-        ),
+    const way = stepWay(a, b),
+      lengths = piecesOf(way),
       total = lengths.reduce((sum, length) => sum + length, 0),
       straight = wayOf(middle(a), middle(b)),
       // The way it goes at each point it passes: halfway between the pieces either side, so it turns as it goes along
@@ -790,29 +852,20 @@ export class Walks {
           ? before
           : turnTowards(before, after, 0.5);
       });
-    let left = Math.min(1, Math.max(0, t)) * total;
 
-    for (let piece = 0; piece < lengths.length; piece++) {
-      const length = lengths[piece]!,
-        from = way[piece]!,
-        to = way[piece + 1]!;
-
-      if (left <= length || piece === lengths.length - 1) {
-        const share = length === 0 ? 0 : Math.min(1, left / length);
-
-        return {
-          at: [
-            from[0] + (to[0] - from[0]) * share,
-            from[1] + (to[1] - from[1]) * share,
-          ],
-          way: turnTowards(turns[piece]!, turns[piece + 1]!, share),
-        };
-      }
-
-      left -= length;
+    if (lengths.length === 0) {
+      return { at: [b.at[0], b.at[1]], way: straight };
     }
 
-    return { at: [b.at[0], b.at[1]], way: wayOf(middle(a), middle(b)) };
+    const { at, piece, share } = onWay(
+      way,
+      Math.min(1, Math.max(0, t)) * total
+    );
+
+    return {
+      at,
+      way: turnTowards(turns[piece]!, turns[piece + 1]!, share),
+    };
   }
 
   // Where `walk` eases from or into at `now`, short of its stride: once its motion's as far into its stride as it gets,
