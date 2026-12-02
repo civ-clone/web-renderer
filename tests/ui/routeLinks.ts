@@ -573,7 +573,7 @@ expect(
   };
 
   expect(
-    'trunks every third row or column where three divides the world; otherwise as many as fit, three or four apart, across the seam too',
+    'trunks every third row or column where three divides the world; otherwise as many as fit three or more apart, as even as they go (here three or four), across the seam too',
     [
       Array.from({ length: 12 }, (_, index) => trunkLine(index, 12)).join(),
       [80, 52, 13, 4].map((span) => {
@@ -651,8 +651,9 @@ const drawnBy = (land: Land, world: World): string[] => {
   return found.sort();
 };
 
-// A city kept through a battle (#1498) after the world's dropped it: laid without it, its links aren't a hub's; kept
-//  (`Land#cityKept`), they're worked out again with it, as on a world with it still there.
+// A city kept through a battle (#1498) after the world's dropped it: laid without it, its links aren't a hub's; kept,
+//  and its square told `changed`, as the view tells it, they're worked out again with it, as on a world with it still
+//  there.
 {
   const world = roadWorld((x, y) => x === 3 && y === 3),
     land = new Land(world),
@@ -665,7 +666,7 @@ const drawnBy = (land: Land, world: World): string[] => {
   const dropped = drawnBy(land, world);
 
   land.keepCities((x, y) => (x === 3 && y === 3 ? city : undefined));
-  land.cityKept(3, 3);
+  land.changed([[3, 3]], 0, 0);
 
   expect(
     'a city kept after the world’s dropped it is a hub of the links drawn again, as it was',

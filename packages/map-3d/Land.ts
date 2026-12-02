@@ -811,20 +811,11 @@ class Land {
   /**
    * Lays on each square the city `keptAt` says, where it says one (or `null`, none), rather than the world's: a city as
    *  it was before a battle there whose blow hasn't fallen, as its marker shows it. A square it no longer says one for
-   *  is to be told `changed`, to be laid as the world has it.
+   *  is to be told `changed`, to be laid as the world has it; and one it says one for, once it does, as the world may
+   *  have dropped the city already, and it been laid without it, its Wonders and the links it's a hub of too.
    */
   keepCities(keptAt: (x: number, y: number) => Tile['city'] | undefined): void {
     this.#keptCity = keptAt;
-  }
-
-  /**
-   * Once `keepCities` says a city for the square at (`x`, `y`) (a battle there begun), the square and those beside it
-   *  laid again where that's changed what's laid on them, and the links drawn worked out again with it (`#relinked`),
-   *  and the squares whose links that changes too: the world may have dropped the city already, and they been laid
-   *  without it. Where it's as the world has it, nothing's changed, and nothing's laid again.
-   */
-  cityKept(x: number, y: number): void {
-    this.#layAgain(this.#besides([[x, y], ...this.#relinked(false, [[x, y]])]));
   }
 
   // The tile at (`x`, `y`) as it's shown: its city kept as it was (`keepCities`), if one is; none, the towns hidden.

@@ -1112,12 +1112,14 @@ Each is looked up by its type name in the model set.
     `trunkLine`) cost 0.4 of the rest (`TRUNK`), so long straight roads are drawn first and the rest branch from them;
     on other grids, whose rows don't run straight, there are none. Every link into a city's drawn: it's where roads go.
     `Land` works them out for the whole world (`#drawnLinks`), again once a square's road, railroad or city changes, and
-    lays again the squares at the ends of any link drawn now and not before, or before and not now: a road built or
-    taken up may change which are drawn some way off, but no others. With the towns hidden, as though no city stood
-    there. A city kept as it was through a battle (`keepCities`) is told to `Land` as it's kept (`Land#cityKept`), so
-    if the world's dropped it already, its links are worked out again with it, and it's laid again as it's kept. Units still move as the rules have it;
-    between squares whose link isn't drawn, they walk straight. A road past a square's corner, between two of its
-    neighbours, is kept clear of by what grows or stands on it only where that link's drawn (`SquareOverlay#pathLinks`).
+    lays again the squares at the ends of any link drawn now and not before, or before and not now, and those beside
+    them, where what's laid on them has changed: a road built or taken up may change which are drawn some way off, but
+    nothing else far off is laid again. With the towns hidden, as though no city stood there. A city kept as it was
+    through a battle (`keepCities`) has its square told `changed` as it's kept, so if the world's dropped it already,
+    it's laid again as it's kept, with its Wonders, and its links are worked out again with it. Units still move as the
+    rules have it; between squares whose link isn't drawn, they walk straight. A road past a square's corner, between
+    two of its neighbours, is kept clear of by what grows or stands on it only where that link's drawn
+    (`SquareOverlay#pathLinks`).
   - **As built (`roadHalf` and `routeLeaving` in `overlayMesh.ts`, pairing ways as rivers do, `leavingWay` in
     `ways.ts`):** each half, from the middle to the edge it shares
     with the neighbour, comes to the edge along the line between the squares' middles, so it meets the neighbour's
