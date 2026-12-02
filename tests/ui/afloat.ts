@@ -5,9 +5,19 @@
 //    to `AFLOAT.seen` of it by `AFLOAT.fade` under, and tinted towards the water's colour as much as `AFLOAT.tint`;
 //  - its material's a copy, drawn with what's see-through, the original left as it was, its own program, doing what the
 //    original did first and then the same as the tested copies, with the same numbers;
+//  - a double-sided one's drawn in two passes, each keeping less, so it's as seen as a one-sided one at every depth, by
+//    its side as it was copied, with a program of its own;
 //  - it's drawn after the sea and before the grid's lines.
 
-import { Color, DoubleSide, MeshStandardMaterial, ShaderLib } from 'three';
+import {
+  BackSide,
+  Color,
+  DoubleSide,
+  FrontSide,
+  MeshStandardMaterial,
+  ShaderLib,
+  Side,
+} from 'three';
 import {
   AFLOAT,
   afloatMaterial,
@@ -143,30 +153,56 @@ expect(
 }
 
 // A double-sided model, drawn in two passes, back faces then front: each keeps less under the surface, so the sea's
-//  as much behind both as behind one pass of a one-sided model.
+//  as much behind both as behind one pass of a one-sided model, at every depth. Which it is is read as it's copied,
+//  as three.js turns the copy's side to each pass's as it makes it ready; and it has a program of its own, as its
+//  shader's another.
 {
-  const doubled = afloatMaterial(
-      new MeshStandardMaterial({ side: DoubleSide }),
-      SHALLOW
-    ),
-    shader = {
-      uniforms: {} as Record<string, { value: unknown }>,
-      vertexShader: ShaderLib.physical.vertexShader,
-      fragmentShader: ShaderLib.physical.fragmentShader,
-    };
+  const made = (side: Side, drawn: Side) => {
+      const copy = afloatMaterial(new MeshStandardMaterial({ side }), SHALLOW),
+        shader = {
+          uniforms: {} as Record<string, { value: unknown }>,
+          vertexShader: ShaderLib.physical.vertexShader,
+          fragmentShader: ShaderLib.physical.fragmentShader,
+        };
 
-  doubled.onBeforeCompile(shader as never, undefined as never);
+      copy.side = drawn;
+      copy.onBeforeCompile(shader as never, undefined as never);
+
+      return {
+        key: copy.customProgramCacheKey(),
+        shader: shader.fragmentShader,
+      };
+    },
+    one = made(FrontSide, FrontSide),
+    back = made(DoubleSide, BackSide),
+    front = made(DoubleSide, FrontSide),
+    depths = [0.02, 0, -0.01, -0.02, -0.04, -0.06, -0.08, -1];
 
   expect(
-    'a double-sided swimmer, drawn in two passes, each keeps as much less under the surface as leaves it as seen as one pass of a one-sided one',
+    'a double-sided swimmer, drawn in two passes, each keeps as much less under the surface as leaves it as seen as one pass of a one-sided one, at every depth, by its side as it was copied, with a program of its own',
     [
-      afloatPassSeen(false),
-      near((1 - afloatPassSeen(true)) ** 2, 1 - AFLOAT.seen),
-      shader.fragmentShader.includes(
-        `diffuseColor.a *= 1.0 - ${1 - afloatPassSeen(true)} * afloatUnder;`
+      depths.every((y) => near(afloatPassSeen(y, false), afloatSeen(y))),
+      depths.every((y) =>
+        near((1 - afloatPassSeen(y, true)) ** 2, 1 - afloatSeen(y))
       ),
+      // Each pass keeps less than one would, wherever it's under the surface, and as much over it.
+      depths.every((y) =>
+        y < 0
+          ? afloatPassSeen(y, true) < afloatSeen(y)
+          : afloatPassSeen(y, true) === 1
+      ),
+      one.shader.includes(
+        `diffuseColor.a *= 1.0 - ${1 - AFLOAT.seen} * afloatUnder;`
+      ),
+      [back, front].every(({ shader }) =>
+        shader.includes(
+          `diffuseColor.a *= 1.0 - sqrt(${1 - AFLOAT.seen} * afloatUnder);`
+        )
+      ),
+      back.key === front.key,
+      one.key !== front.key,
     ],
-    [AFLOAT.seen, true, true]
+    [true, true, true, true, true, true, true]
   );
 }
 

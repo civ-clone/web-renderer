@@ -4954,7 +4954,7 @@ const shoalSplash = (
   );
 
   // Its drops on the shoal's side of it, towards its middle, so the shoal reaches no further than its fish do; none
-  //  for a fish apart on its own (`spreadBeasts`), whose room's no wider than it.
+  //  for a fish on its own, apart (`spreadBeasts`) or a shoal of one, which has no shoal's side.
   if (Math.hypot(cu - u, cv - v) < 1e-9) {
     return;
   }
