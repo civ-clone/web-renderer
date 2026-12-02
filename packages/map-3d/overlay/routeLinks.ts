@@ -97,8 +97,20 @@ export const linkFraction = (key: number): number => {
 /** How much less a link along a trunk costs than any other, as a share: trunks are drawn first. */
 export const TRUNK = 0.4;
 
-/** How often a trunk runs, in rows and in columns: every third. */
+/** How often a trunk runs, in rows and in columns: every third, or as near as fits round the world evenly. */
 export const TRUNK_EVERY = 3;
+
+/**
+ * Whether the row or column numbered `index`, of `span`, is a trunk's: every `TRUNK_EVERY`th where that divides
+ *  `span`, and otherwise as many as fit `TRUNK_EVERY` or more apart, as evenly as they go round, so no two meet at the
+ *  world's seam two apart or less (on Civ1's world 80 wide, 78 and 0 would be, by every third alone; on one 52 wide,
+ *  51 and 0).
+ */
+export const trunkLine = (index: number, span: number): boolean => {
+  const lines = Math.max(1, Math.floor(span / TRUNK_EVERY));
+
+  return (index * lines) % span < lines;
+};
 
 /**
  * How much less a link between two squares with railroads costs, as a share: less than any road's, so each railroad is
@@ -111,22 +123,23 @@ export const RAIL = 0.1;
 export const LINK_JITTER = 0.3;
 
 /**
- * Whether the link from the square at (`x`, `y`) to its neighbour `offset` away runs along a trunk, on a square grid: a
- *  row (no offset down) every `TRUNK_EVERY` rows, or a column (none across) every `TRUNK_EVERY` columns. On other
+ * Whether the link from the square at (`x`, `y`) to its neighbour `offset` away runs along a trunk, on a square grid
+ *  `width` by `height`: along a trunk's row (no offset down) or column (none across), as `trunkLine` has them. On other
  *  grids, whose rows don't run straight, none does.
  */
 export const onTrunk = (
   x: number,
   y: number,
   offset: readonly [number, number],
-  square: boolean
+  square: boolean,
+  [width, height]: readonly [number, number]
 ): boolean => {
   const [du, dv] = offset;
 
   return (
     square &&
-    ((dv === 0 && du !== 0 && y % TRUNK_EVERY === 0) ||
-      (du === 0 && dv !== 0 && x % TRUNK_EVERY === 0))
+    ((dv === 0 && du !== 0 && trunkLine(y, height)) ||
+      (du === 0 && dv !== 0 && trunkLine(x, width)))
   );
 };
 

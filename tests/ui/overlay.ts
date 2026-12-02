@@ -6130,20 +6130,69 @@ const stallsStand = (
 }
 
 // A busy chunk's overlay is made a few squares at a time within the frame's budget, and comes out as it would in one go.
+//  It's made again with those whose links drawn the road taken up changes, and no others (#1498).
 {
   const { tiles, land, laid, stage } = landOf('square', 32, 16, () => ({
-    terrain: 'Forest',
-    improvements: ['Road'],
-  }));
+      terrain: 'Forest',
+      improvements: ['Road'],
+    })),
+    // The links drawn, as each pair of neighbours with a way along a road between them (`Land#roadPath`).
+    linksDrawn = (): Set<string> => {
+      const found = new Set<string>();
+
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 32; x++) {
+          [
+            [1, 0],
+            [1, 1],
+            [0, 1],
+            [-1, 1],
+          ].forEach(([dx, dy]) => {
+            const nx = (x + dx! + 32) % 32,
+              ny = y + dy!;
+
+            if (ny < 16 && land.roadPath(x, y, nx, ny) !== null) {
+              found.add(`${x},${y}>${nx},${ny}`);
+            }
+          });
+        }
+      }
+
+      return found;
+    };
 
   land.queueAll(0, 0);
   land.build(stage, null);
   laid.clear();
 
+  const before = linksDrawn();
+
   // A road taken up: its chunk made again, with no time to spare, a square each call. (And any other whose links drawn
   //  it changes, as the roads round it are joined some other way.)
   tiles[3 * 32 + 3]!.improvements = [];
   land.changed([[3, 3]], 0, 0);
+
+  const after = linksDrawn(),
+    // The chunks with the square changed, or either end of a link drawn now and not before or before and not now, or
+    //  a square beside one of those, on them: what may be laid again.
+    ends = [
+      '3,3>3,3',
+      ...[...before].filter((link) => !after.has(link)),
+      ...[...after].filter((link) => !before.has(link)),
+    ].flatMap((link) =>
+      link.split('>').map((end) => end.split(',').map(Number))
+    ),
+    near = new Set(
+      ends.flatMap(([x, y]) =>
+        [-1, 0, 1].flatMap((dy) =>
+          [-1, 0, 1].flatMap((dx) =>
+            y! + dy >= 0 && y! + dy < 16
+              ? [land.overlayKeyOf((x! + dx + 32) % 32, y! + dy)]
+              : []
+          )
+        )
+      )
+    );
 
   let calls = 0;
 
@@ -6156,14 +6205,15 @@ const stallsStand = (
     whole = land.overlayOf(...(key.split(',').map(Number) as [number, number]));
 
   expect(
-    'a busy chunk’s overlay is made over many small steps, and comes out as in one go',
+    'a busy chunk’s overlay is made over many small steps, and comes out as in one go; and only chunks whose links drawn the change changes are made again',
     [
       calls > 10,
       laid.has(key),
       Array.from(laid.get(key)?.positions ?? []).join() ===
         Array.from(whole?.positions ?? []).join(),
+      [...laid.keys()].filter((chunk) => !near.has(chunk)),
     ],
-    [true, true, true]
+    [true, true, true, []]
   );
 }
 

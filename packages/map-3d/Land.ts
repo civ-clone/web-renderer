@@ -811,7 +811,8 @@ class Land {
   /**
    * Lays on each square the city `keptAt` says, where it says one (or `null`, none), rather than the world's: a city as
    *  it was before a battle there whose blow hasn't fallen, as its marker shows it. A square it no longer says one for
-   *  is to be told `changed`, to be laid as the world has it.
+   *  is to be told `changed`, to be laid as the world has it; and one it says one for, once it does, as the world may
+   *  have dropped the city already, and it been laid without it, its Wonders and the links it's a hub of too.
    */
   keepCities(keptAt: (x: number, y: number) => Tile['city'] | undefined): void {
     this.#keptCity = keptAt;
@@ -1144,7 +1145,8 @@ class Land {
                 square % width,
                 Math.floor(square / width),
                 [offsets[slot * 2]!, offsets[slot * 2 + 1]!],
-                onSquares
+                onSquares,
+                [width, this.#world.height()]
               ),
               (own & theirs & 2) !== 0,
               linkFraction(linkKey(square, other, count))
