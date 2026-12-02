@@ -308,11 +308,11 @@ export const peakOf = (
 export const KNOLLS = {
   fewest: 3,
   most: 4,
-  bigReach: [0.48, 0.56],
-  bigHeight: [0.11, 0.15],
-  reach: [0.34, 0.46],
-  height: [0.06, 0.1],
-  clear: 0.75,
+  bigReach: [0.5, 0.58],
+  bigHeight: [0.17, 0.23],
+  reach: [0.36, 0.48],
+  height: [0.09, 0.15],
+  clear: 0.7,
 } as const;
 
 /** One of a square's knolls: its top, from the square's middle; how far it reaches from there; and how high it is. */

@@ -993,10 +993,11 @@ const drawnBy = (land: Land, world: World): string[] => {
     }
   }
 
-  // About nine in ten, on every grid; three in ten when the biggest knoll stood near the middle.
+  // About six in ten in a block of hills, on every grid (about eight in ten on generated worlds, where hills lie among
+  //  other land); one in four when the biggest knoll stood near the middle.
   expect(
     `${topologyId}: a road straight across a square of hills meets at its middle on most squares`,
-    middle / routes > 0.75,
+    middle / routes > 0.5,
     true
   );
 });
