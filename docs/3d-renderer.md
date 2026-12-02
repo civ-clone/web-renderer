@@ -936,8 +936,9 @@ How plants are placed:
     `overlay/overlayMesh.ts`):
     - **Which:** `Terrain:Feature` before the feature, as the built-in table looks them up. The earliest set that draws
       a feature draws it everywhere; a later set's `Tundra:Game` is drawn only where no earlier set draws `Game`
-      (`drawnFirst`, as for plants). The sets that ship draw horses (three coats), bison, caribou on the tundra, foxes
-      and tuna (models-realistic-cc0), and elephants, elk, seals, pheasants and blue whales (models-realistic-by).
+      (`drawnFirst`, as for plants). The sets that ship draw horses (three coats), bison, caribou on the tundra, foxes,
+      tuna, gold, iron, silk, wine and a swamp's oil (models-realistic-cc0), and elephants, elk, seals, pheasants, blue
+      whales, wheat, spice, a grassland's shield, gems, fruit, coal, an oasis's palms and oil (models-realistic-by).
     - **A herd** stands as the built-in set's does, apart or together, as many beasts, each the next of the special's
       models in the order its set names them, spaced by the biggest model's reach: as big as its room allows, and no
       longer than the built-in set's beast at its biggest, so a herd is as big beside the rest as it was.
@@ -946,8 +947,8 @@ How plants are placed:
       origins (a whale's at its waterline, a fish's at its middle), the rest 0.15 long on the land, none in the sea.
       None is taller than 1.5 of its length (`SPECIAL_MODEL_TALL`, by its model's height, `SpecialModels#tall`), so a
       tall thin plant, a palm or spice's stems, stands no taller beside the rest than the built-in set's. Fewer where a
-      set's model is a group itself (`SPECIAL_MODEL_COUNT`): two log piles for a grassland's shield, not six logs, and
-      three palms round an oasis's pool, which the map lays, as the built-in set's.
+      set's model is a group itself (`SPECIAL_MODEL_COUNT`): two log piles for a grassland's shield, not six logs. An
+      oasis's palms, three, stand round its pool, which the map lays, as the built-in set's.
     - **Drawn** instanced, a draw for each model's parts in each chunk at each copy of the world, never thinned far
       off as trees are. A model that can't be had leaves the built-in set's beast.
     - **Idling:** a beast whose model has a rigged copy with an idle clip (`rigged` in the manifest) idles near the
@@ -2443,7 +2444,9 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
   - 20 models, each drawing a unit type: Settlers, Warrior, Knight, Explorer, Sail, Crusader, Musketman, Rifleman,
     Cavalry, Dragoon, Alpine Troops, Partisan, Spy, Marine, Engineer, Bomber, Stealth Bomber, Frigate, Ironclad and
     Transport;
-  - 7 drawing specials: three horses, a bison, a caribou, a fox and a tuna;
+  - 12 drawing specials: three horses, a bison, a caribou, a fox, a tuna, gold quartz, ironstone, a mulberry for silk,
+    a grapevine for wine and a derrick for a swamp's oil;
+  - 11 drawing Wonders (§7.6);
   - about 9.3 MB in all, and 10.4 MB more for the rigged copies of those that have clips.
 
 - **Realistic units adapted from their authors'**
@@ -2452,7 +2455,10 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
   - 21 models, each drawing a unit type: Diplomat, Paratrooper, Fanatic, Mech. Inf., Cannon, Artillery, Howitzer,
     Tank, Freight, Nuclear, Cruise Missile, Fighter, Helicopter, Stealth Fighter, Galleon, Destroyer, Cruiser, AEGIS
     Cruiser, Battleship, Submarine and Carrier;
-  - 5 drawing specials: an elephant, an elk, a seal, a pheasant and a blue whale;
+  - 13 drawing specials: an elephant, an elk, a seal, a pheasant, a blue whale, wheat, canna lilies for spice, a log
+    pile for a grassland's shield, crystals for gems, a banana for fruit, coal, a date palm for an oasis and a pumpjack
+    for oil;
+  - 10 drawing Wonders (§7.6);
   - about 8.8 MB in all, and 1.9 MB more for the rigged copies of those that have clips.
 
   The realistic ones are reduced from far finer models, each to a few thousand triangles, with its colours baked into

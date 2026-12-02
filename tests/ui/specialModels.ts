@@ -530,7 +530,7 @@ const manifestOf = (special: unknown): unknown => ({
           faults.push(`${way}: ${copiesOf(shield, 'logs')} log piles`);
         }
 
-        if (copiesOf(oasis, 'palm') !== SPECIAL_MODEL_COUNT.oasis || !pooled) {
+        if (copiesOf(oasis, 'palm') !== specialTable.Oasis!.count || !pooled) {
           faults.push(
             `${way}: ${copiesOf(oasis, 'palm')} palms, pool ${pooled}`
           );
@@ -644,7 +644,7 @@ const manifestOf = (special: unknown): unknown => ({
   );
 
   expect(
-    'on every grid, a herd’s beasts as many as the built-in set’s, each the next model, on the square, no bigger than the built-in beast, apart round the square, each turned its own way, no bigger than in its herd, together where there’s no room apart (the rooms they took given back), on the land on a shore, none of the built-in set’s with them; a whale and tuna at the surface, as long as the built-in set’s, the tuna apart, each in a room its own length, two leaping, as the built-in set’s; a set’s log piles two, an oasis’s palms three round the map’s pool, none taller than 1.5 of its length; the built-in set’s without models, its peat in turves dark and light',
+    'on every grid, a herd’s beasts as many as the built-in set’s, each the next model, on the square, no bigger than the built-in beast, apart round the square, each turned its own way, no bigger than in its herd, together where there’s no room apart (the rooms they took given back), on the land on a shore, none of the built-in set’s with them; a whale and tuna at the surface, as long as the built-in set’s, the tuna apart, each in a room its own length, two leaping, as the built-in set’s; a set’s log piles two, an oasis’s palms as many as the built-in set’s, round the map’s pool, none taller than 1.5 of its length; the built-in set’s without models, its peat in turves dark and light',
     faults.slice(0, 6),
     []
   );

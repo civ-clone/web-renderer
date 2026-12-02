@@ -4824,12 +4824,12 @@ const FISH_LEAP = { above: 0.025, raised: 0.6 },
   fishLeaps = (index: number, member: number): boolean =>
     (index + member) % 3 === 1;
 
-// How long a special's piece drawn by a set's model is, laid round a point as the built-in set's are, at its own size:
-//  as long as the built-in set's whale (its back, 0.24 long, and its flukes past it) and fish (0.065), and the rest as
-//  a crop's.
 // A peat stack's turves, from the bottom: the special's own colour (none here), then drier and lighter by turns.
 const PEAT_LAYERS: readonly (string | null)[] = [null, '#6b5034', null];
 
+// How long a special's piece drawn by a set's model is, laid round a point as the built-in set's are, at its own size:
+//  as long as the built-in set's whale (its back, 0.24 long, and its flukes past it) and fish (0.065), and the rest as
+//  a crop's.
 const SPECIAL_MODEL_LENGTH: {
   readonly [shape in SpecialLook['shape']]?: number;
 } = { whale: 0.13 + 0.0175 + 0.12, fish: 0.065 };
@@ -4842,11 +4842,11 @@ export const SPECIAL_MODEL_TALL = 1.5;
 
 /**
  * How many of a special's pieces a set's models lay, where it's fewer than the built-in set's: a set's log pile is a
- *  pile, not a log, and an oasis's palms stand round the pool the map lays, as the built-in set's do.
+ *  pile, not a log.
  */
 export const SPECIAL_MODEL_COUNT: {
   readonly [shape in SpecialLook['shape']]?: number;
-} = { logs: 2, oasis: 3 };
+} = { logs: 2 };
 
 /**
  * One special drawn by a set's models (`models`), round `at`, as big as `room` has space for, each copy laid as a set's
