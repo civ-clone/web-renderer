@@ -1440,6 +1440,250 @@ const flown = (
   );
 }
 
+// A GoTo along a road through a square whose routes meet off its middle (#1383, beside a mountain's peak): all at once,
+//  it passes by where they meet, along the road, never up to the middle and back, as high over the land there as it
+//  stands, with no jump, and turning with the road there, not all at once; where they meet at the middle, through the
+//  middle, as ever; the square a step further on, all at once still. Its next step joined late, as the player moves it
+//  on as it arrives: still on its way to where they meet, by there all the same, from where it is, as fast and as
+//  high, with no jump, however many steps on are joined, and ending as high as it stands; past there, up towards the
+//  middle, or on a way in that leaves the road's, through the middle, with no jump back. Its step in or its next step
+//  off the road, through the middle.
+{
+  const goTo = ({
+      junction,
+      joined,
+      lead = false,
+      roadIn = 'road',
+      roadOut = true,
+      then,
+    }: {
+      junction?: readonly [number, number];
+      joined?: number;
+      // A step to the square it comes from first, all at once with the next.
+      lead?: boolean;
+      // Along the road all the way to where they meet; along it to the edge only, as where the square draws no half
+      //  of it; or off it.
+      roadIn?: 'road' | 'edge' | 'off';
+      roadOut?: boolean;
+      // How long after the step on that a step further on is joined, if one is.
+      then?: number;
+    }) => {
+      const walks = new Walks({ u: 10, v: null }),
+        // Each square as high as a unit stands there, each its own.
+        at = (u: number, v: number, lift: number) => ({
+          at: [u, v] as const,
+          lift,
+          middle: [u, v] as const,
+          middleLift: lift,
+        }),
+        meet = junction ?? [0, 0],
+        out = joined ?? (lead ? 2 : 1),
+        seen: Walker[] = [],
+        look = (now: number) => {
+          const [walker] = walks.at(now).going;
+
+          if (walker !== undefined) {
+            seen.push(walker);
+          }
+        };
+
+      if (lead) {
+        walks.step(
+          'goer',
+          { x: 0, y: 1 },
+          { x: 1, y: 1 },
+          at(0, 1, 0.05),
+          at(1, 1, 0.02),
+          0,
+          pace
+        );
+      }
+
+      // From the west, on to the north, turning where the routes meet.
+      walks.step(
+        'goer',
+        { x: 1, y: 1 },
+        { x: 2, y: 1 },
+        at(1, 1, 0.02),
+        {
+          ...at(2, 1, 0.17),
+          ...(junction === undefined ? {} : { junction, junctionLift: 0.22 }),
+          ...(roadIn === 'off'
+            ? {}
+            : {
+                via:
+                  roadIn === 'edge'
+                    ? [[-0.5, 0]]
+                    : [
+                        [-0.5, 0],
+                        [-0.2, meet[1] * 0.6],
+                        [meet[0], meet[1]],
+                      ],
+              }),
+        },
+        lead ? 1 : 0,
+        pace
+      );
+
+      // Where it is up to the moment the next step's joined, and from then on, so a jump as it's joined shows.
+      for (let now = 1; now <= out; now++) {
+        look(now);
+      }
+
+      const joinedAt = seen.length;
+
+      walks.step(
+        'goer',
+        { x: 2, y: 1 },
+        { x: 2, y: 0 },
+        point(9, 9),
+        {
+          ...at(2, 0, 0.1),
+          ...(roadOut
+            ? {
+                via: [
+                  [meet[0], 1 + meet[1]],
+                  [meet[0] / 2, 0.75],
+                  [0, 0.5],
+                  [0, 0.25],
+                ],
+              }
+            : {}),
+        },
+        out,
+        pace
+      );
+
+      let now = out;
+
+      for (; now < (walks.nextEnd() ?? 0); now++) {
+        if (then !== undefined && now === out + then) {
+          walks.step(
+            'goer',
+            { x: 2, y: 0 },
+            { x: 2, y: -1 },
+            point(9, 9),
+            at(2, -1, 0.1),
+            now,
+            pace
+          );
+        }
+
+        look(now);
+      }
+
+      // As high as it stands where it stops, every offset eased away.
+      const [stopped] = walks.at(now).ended,
+        after = seen.slice(joinedAt),
+        nearest = (u: number, v: number) =>
+          after.reduce((best, walker) =>
+            Math.hypot(walker.at[0] - u, walker.at[1] - v) <
+            Math.hypot(best.at[0] - u, best.at[1] - v)
+              ? walker
+              : best
+          ),
+        off = ({ at }: Walker, u: number, v: number) =>
+          Math.hypot(at[0] - u, at[1] - v),
+        most = (change: (walker: Walker, before: Walker) => number) =>
+          Math.max(
+            ...seen
+              .slice(1)
+              .map((walker, index) => change(walker, seen[index]!))
+          );
+
+      return {
+        middle: off(nearest(2, 1), 2, 1),
+        meeting: off(
+          nearest(2 + meet[0], 1 + meet[1]),
+          2 + meet[0],
+          1 + meet[1]
+        ),
+        lift: nearest(2 + meet[0], 1 + meet[1]).lift,
+        stops: stopped?.lift ?? null,
+        // How much faster or slower it goes over the ground in the ms after the step's joined than in the ms before.
+        jolt:
+          joinedAt < 2
+            ? 0
+            : Math.abs(
+                off(seen[joinedAt + 1]!, ...seen[joinedAt]!.at) /
+                  off(seen[joinedAt - 1]!, ...seen[joinedAt - 2]!.at) -
+                  1
+              ),
+        // The most it moves, rises or falls, and turns in a ms.
+        jump: most((walker, before) => off(walker, ...before.at)),
+        rise: most((walker, before) => Math.abs(walker.lift - before.lift)),
+        turn: most((walker, before) => {
+          const delta = walker.facing - before.facing;
+
+          return Math.abs(
+            delta - Math.PI * 2 * Math.round(delta / (Math.PI * 2))
+          );
+        }),
+      };
+    },
+    meet = [0.1, -0.15] as const,
+    smooth = ({ jump, rise }: { jump: number; rise: number }) =>
+      jump < 0.01 && rise < 0.003,
+    beside = goTo({ junction: meet }),
+    middle = goTo({}),
+    further = goTo({ junction: meet, lead: true }),
+    // Joined on its way to where the routes meet, there at about 320 ms.
+    late = [150, 280, 310].map((joined) => goTo({ junction: meet, joined })),
+    // And a step further on joined with it, or a little after.
+    lateOn = [0, 40].map((then) => goTo({ junction: meet, joined: 280, then })),
+    past = [
+      goTo({ junction: meet, joined: 360 }),
+      goTo({ junction: meet, joined: 250, roadIn: 'edge' }),
+    ],
+    offRoad = [
+      goTo({ junction: meet, roadIn: 'off' }),
+      goTo({ junction: meet, roadOut: false }),
+    ];
+
+  expect(
+    'a GoTo along a road through a square whose routes meet off its middle passes by there, not its middle, as high as it stands there, with no jump, turning as it goes; through the middle where they meet there; a step further on, all at once still; joined late, by there all the same, as fast and as high, however many steps on are joined, ending as high as it stands, or past there or on a way in that leaves the road, through the middle, with no jump; on or off the road, through the middle',
+    [
+      beside.meeting < 0.01,
+      beside.middle > 0.1,
+      Math.abs(beside.lift - 0.22) < 0.002,
+      smooth(beside),
+      beside.turn < 0.05,
+      middle.middle < 0.01,
+      further.meeting < 0.01 && smooth(further),
+      late.map(
+        (walk) =>
+          walk.meeting < 0.01 &&
+          walk.middle > 0.1 &&
+          smooth(walk) &&
+          walk.jolt < 0.03 &&
+          walk.turn < 0.05 &&
+          Math.abs(walk.stops! - 0.1) < 1e-9
+      ),
+      lateOn.map(
+        (walk) =>
+          walk.meeting < 0.01 &&
+          smooth(walk) &&
+          Math.abs(walk.stops! - 0.1) < 1e-9
+      ),
+      past.map((walk) => walk.middle < 0.01 && smooth(walk)),
+      offRoad.map((walk) => walk.middle < 0.01 && smooth(walk)),
+    ],
+    [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      [true, true, true],
+      [true, true],
+      [true, true],
+      [true, true],
+    ]
+  );
+}
+
 // Along a road as it bends (`via`): through each point it passes, with no jump or jolt in where it is or which way it
 //  faces; joined on mid-bend, on along it; over the world's seam, a copy round with it; ended at once, where it's bound.
 {

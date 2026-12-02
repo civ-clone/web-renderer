@@ -50,10 +50,12 @@ import overlayMesh, {
   layOverlay,
   meshOf,
   soup,
+  junctionOn,
   roadHalf,
   routeWays,
 } from './overlay/overlayMesh';
 import { Pier, PierSide, pierOf, pierReach } from './overlay/docks';
+import { junctionOf } from './overlay/junctions';
 import {
   RouteLink,
   drawnLinks,
@@ -155,6 +157,12 @@ class Land {
   // Each chunk's overlay as it was last made, by `i,j`, with the towns shown and with them hidden: taken again rather
   //  than made again while its squares would be laid as they were then. Let go when the land it's laid on may move.
   #made = new Map<string, { shown?: Made; hidden?: Made }>();
+  // Where each square's roads and railroads meet (`junctionOf`), by square, with the ways out of it that it was worked
+  //  out for: worked out again once the land near it has changed (`#junctionsReshaped`).
+  #junctions = new Map<
+    string,
+    { ways: string; junction: readonly [number, number] }
+  >();
   // Each city's pier, as `#pierFrom` lays it, by the city's square, `x,y`, with the plan it was laid from (its seed and
   //  the sea beside it, as JSON): side and all, or none, and its quay's offset. Let go when the land moves.
   #piers = new Map<
@@ -469,8 +477,11 @@ class Land {
       return terrain;
     }
 
-    // Where the land meets the sea may have moved, and the rivers with it.
+    // Where the land meets the sea may have moved, and the rivers with it; and where a square's roads meet, round a
+    //  mountain's peak, on the squares its land's reshaped on, as far as `#reach` from their middles, and a square's
+    //  furthest corner more.
     this.#piers.clear();
+    this.#junctionsReshaped(terrain);
 
     const near = chunksNear(this.#grid, this.layout, terrain, this.#reach).map(
       ([i, j]) => `${i},${j}`
@@ -875,7 +886,7 @@ class Land {
                 ways.some(([wu, wv]) => wu === du && wv === dv)
               ),
             },
-      routed =
+      linkedOverlay: SquareOverlay | null =
         overlay === null
           ? null
           : {
@@ -888,12 +899,106 @@ class Land {
                 : {}),
             };
 
+    // Where its roads and railroads meet, off its middle: on a mountain, beside its peak.
+    const junction =
+        linkedOverlay === null ? null : this.#junctionFor(x, y, linkedOverlay),
+      routed =
+        linkedOverlay === null || junction === null
+          ? linkedOverlay
+          : { ...linkedOverlay, junction };
+
     // A city whose town is hidden: a unit there still stands in front of where its buildings are.
     return routed !== null &&
       !this.#townsShown &&
       Boolean(kept === undefined ? this.#world.get(x, y).city : kept)
       ? { ...routed, front: true }
       : routed;
+  }
+
+  // Where the roads meet let go of on the squares whose land may have changed with `reshaped`'s (`#reach` from their
+  //  middles, and a square's furthest corner more), measured round the world's period: all, for many.
+  #junctionsReshaped(reshaped: readonly (readonly [number, number])[]): void {
+    if (this.#junctions.size === 0) {
+      return;
+    }
+
+    if (reshaped.length > 64) {
+      this.#junctions.clear();
+
+      return;
+    }
+
+    const { u: periodU, v: periodV } = this.layout.period(),
+      apart = (delta: number, period: number | null) =>
+        period === null
+          ? Math.abs(delta)
+          : Math.abs(delta - period * Math.round(delta / period)),
+      [cu, cv] = this.layout.centre(0, 0),
+      corner = Math.max(
+        ...this.layout.outline(0, 0).map(([u, v]) => Math.hypot(u - cu, v - cv))
+      ),
+      within = this.#reach + corner,
+      middles = reshaped.map(([x, y]) => this.layout.centre(x, y));
+
+    [...this.#junctions.keys()].forEach((key) => {
+      const [x, y] = key.split(',').map(Number) as [number, number],
+        [u, v] = this.layout.centre(x, y);
+
+      if (
+        middles.some(
+          ([mu, mv]) =>
+            Math.hypot(apart(u - mu, periodU), apart(v - mv, periodV)) <= within
+        )
+      ) {
+        this.#junctions.delete(key);
+      }
+    });
+  }
+
+  // Where the roads and railroads on the square at (`x`, `y`) meet, as `overlay` lays them, as an offset from its
+  //  middle (`junctionOf`), or nothing, at its middle: not on a city's lot, whose streets meet at its middle, or an
+  //  airbase. Worked out once for the ways they leave it, till the land changes.
+  #junctionFor(
+    x: number,
+    y: number,
+    overlay: SquareOverlay
+  ): readonly [number, number] | null {
+    const ways = routeWays(overlay);
+
+    if (overlay.city !== null || overlay.airbase || ways.length === 0) {
+      return null;
+    }
+
+    const key = `${x},${y}`,
+      signature = ways.map((way) => way.join()).join(' '),
+      kept = this.#junctions.get(key);
+    let junction = kept?.ways === signature ? kept.junction : undefined;
+
+    if (junction === undefined) {
+      const [cu, cv] = this.layout.centre(x, y);
+
+      junction = junctionOf(
+        [cu, cv],
+        ways.map(([du, dv]) => {
+          const [nu, nv] = this.layout.centre(x + du, y + dv);
+
+          return [(cu + nu) / 2, (cv + nv) / 2];
+        }),
+        (u, v) => this.heightAt(u, v)
+      );
+      this.#junctions.set(key, { ways: signature, junction });
+    }
+
+    return junction[0] === 0 && junction[1] === 0 ? null : junction;
+  }
+
+  /**
+   * Where the roads and railroads on the square at (`x`, `y`) meet, as an offset from its middle, where that's off it
+   *  (`SquareOverlay#junction`: on a mountain, beside its peak), or nothing: a unit passing through the square goes by
+   *  there.
+   */
+  junctionAt(x: number, y: number): readonly [number, number] | null {
+    return this.#overlayAt(x, y)?.junction ?? null;
   }
 
   // A piece of a wall's run on the square at (`x`, `y`), as its overlay takes it: the squares it joins, by offset, and
@@ -1551,7 +1656,9 @@ class Land {
   /**
    * The way a unit walks from the square at (`x`, `y`) to its neighbour at (`nx`, `ny`) along the road between them, as
    *  it's drawn: the half each draws (`roadHalf`), from the middle of one to the edge they share and on to the middle of
-   *  the other, as points relative to the middle of the square it's going to, the railroad's where one takes the way.
+   *  the other, as points relative to the middle of the square it's going to, the railroad's where one takes the way:
+   *  by where a square's routes meet, where that's off its middle (`SquareOverlay#junction`), but from one middle and
+   *  to the other, always.
    *  Where only one draws a half (the other a city, say), straight from or to the edge on the other's side. Nothing
    *  where neither does, or they aren't neighbours.
    */
@@ -1598,7 +1705,8 @@ class Land {
             seed: squareSeed(ax, ay),
           },
           offset,
-          routeWays(overlay)
+          routeWays(overlay),
+          junctionOn(overlay)
         ).points;
       },
       leaving = half(x, y, out),
@@ -1623,13 +1731,18 @@ class Land {
       ],
       // From the leaving square's frame to the arriving one's.
       shift = [toEdge[0] - fromEdge[0], toEdge[1] - fromEdge[1]],
+      // From the middle of one, where a half may not start (where a square's routes meet beside a mountain's peak,
+      //  `SquareOverlay#junction`), to the middle of the other, as a unit stands at each.
       path = [
-        ...(leaving ?? [here, fromEdge]).map(([u, v]): [number, number] => [
-          u + shift[0]!,
-          v + shift[1]!,
-        ]),
+        ...[here, ...(leaving ?? [here, fromEdge])].map(
+          ([u, v]): [number, number] => [u + shift[0]!, v + shift[1]!]
+        ),
         ...(coming ?? [there, toEdge]).slice(0, -1).reverse(),
-      ];
+        there,
+      ].filter(
+        ([u, v], at, all) =>
+          at === 0 || u !== all[at - 1]![0] || v !== all[at - 1]![1]
+      );
 
     return path.map(([u, v]) => [u - there[0], v - there[1]]);
   }

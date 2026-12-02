@@ -1426,9 +1426,13 @@ export const routeWays = (
 export const routeLeaving = (
   place: Pick<OverlayPlace, 'centre' | 'toward' | 'seed'>,
   offset: readonly [number, number],
-  ways: readonly (readonly [number, number])[]
+  ways: readonly (readonly [number, number])[],
+  from?: readonly [number, number]
 ): [number, number] | null =>
-  leavingWay(place, offset, ways, { sway: ROUTE_SWAY });
+  leavingWay(place, offset, ways, {
+    sway: ROUTE_SWAY,
+    ...(from === undefined ? {} : { from }),
+  });
 
 /**
  * The half of a road or railroad from a square's middle towards its neighbour `offset` away (`halfway` there, which
@@ -1437,27 +1441,41 @@ export const routeLeaving = (
  *  `routeLeaving` gives, so a way through the square is one curve, or, with none, bowing a seeded way and as far as
  *  `ROAD_BOW` from the straight line; and comes to the edge along the straight line between the squares' middles, so
  *  it meets the neighbour's half, which does the same, smoothly, at the same point, whatever ways the neighbour has.
- *  It stays on its own square.
+ *  It stays on its own square. Where the square's routes meet off its middle (`junction`, an offset from it, as
+ *  `SquareOverlay#junction` has it: on a mountain, beside its peak), it starts there instead, and leaves it as they
+ *  pair from there, so every half on the square still starts at one point.
  */
 export const roadHalf = (
   place: Pick<OverlayPlace, 'centre' | 'toward' | 'seed'>,
   offset: readonly [number, number],
-  ways: readonly (readonly [number, number])[] = [offset]
+  ways: readonly (readonly [number, number])[] = [offset],
+  junction: readonly [number, number] = [0, 0]
 ): { points: [number, number][]; ways: [number, number][] } => {
-  const [u, v] = place.centre,
+  const [cu, cv] = place.centre,
     [mu, mv] = halfway(place, offset),
+    // Along the line between the squares' middles, from this one's to the edge.
+    lineU = mu - cu,
+    lineV = mv - cv,
+    // Where it starts, and how far it is from there to the edge.
+    u = cu + junction[0],
+    v = cv + junction[1],
     du = mu - u,
     dv = mv - v,
     length = Math.hypot(du, dv);
 
-  if (length === 0) {
+  if (length === 0 || Math.hypot(lineU, lineV) === 0) {
     return { points: [[u, v]], ways: [[0, 0]] };
   }
 
-  // A cubic: its second handle two thirds along, on the line, so it ends along it; its first a third of the way along
-  //  the way it leaves the middle, or, with none, a third along the line, out to the side (a cubic's bow there is 4/9 of
-  //  its handle's reach).
-  const leaving = routeLeaving(place, offset, ways),
+  // A cubic: its second handle two thirds along the line between the squares' middles, so it ends along it; its first
+  //  a third of the way along the way it leaves where it starts, or, with none, a third along the way to the edge, out
+  //  to the side (a cubic's bow there is 4/9 of its handle's reach).
+  const leaving = routeLeaving(
+      place,
+      offset,
+      ways,
+      junction[0] === 0 && junction[1] === 0 ? undefined : [u, v]
+    ),
     reach =
       ((fraction(place.seed, wayIndex(offset)) * 2 - 1) * ROAD_BOW * length) /
       (4 / 9),
@@ -1466,7 +1484,7 @@ export const roadHalf = (
       leaving === null
         ? [u + du / 3 + side[0]! * reach, v + dv / 3 + side[1]! * reach]
         : [u + (leaving[0] * length) / 3, v + (leaving[1] * length) / 3],
-    later = [u + (du * 2) / 3, v + (dv * 2) / 3];
+    later = [cu + (lineU * 2) / 3, cv + (lineV * 2) / 3];
 
   const pieces = Math.max(ROAD_PIECES, Math.ceil((length * 1.02) / STEP)),
     ts = Array.from({ length: pieces + 1 }, (_, index) => index / pieces);
@@ -1503,10 +1521,16 @@ export const roadHalf = (
   };
 };
 
+/** Where a square's roads and railroads meet, as an offset from its middle: its own (`SquareOverlay#junction`), or it. */
+export const junctionOn = (
+  overlay: Pick<SquareOverlay, 'junction'>
+): readonly [number, number] => overlay.junction ?? [0, 0];
+
 const road = (
   layer: Layer,
   route: Route,
-  ways: readonly (readonly [number, number])[]
+  ways: readonly (readonly [number, number])[],
+  junction: readonly [number, number] = [0, 0]
 ): void => {
   const { place } = layer;
 
@@ -1514,7 +1538,9 @@ const road = (
     return;
   }
 
-  const halves = route.joins.map((offset) => roadHalf(place, offset, ways)),
+  const halves = route.joins.map((offset) =>
+      roadHalf(place, offset, ways, junction)
+    ),
     keys = route.joins.map(wayIndex);
 
   halves.forEach(({ points, ways }) =>
@@ -1585,8 +1611,9 @@ const road = (
     });
   }
 
+  // Where its halves meet, rounded: where its routes meet.
   layer.disc(
-    place.centre,
+    [place.centre[0] + junction[0], place.centre[1] + junction[1]],
     route.alone ? 0.09 : 0.035,
     ROAD,
     LIFT.road,
@@ -1599,13 +1626,16 @@ const road = (
 const GAUGE = 0.025;
 
 // How many sleepers lie across each half of a railroad, evenly along it, none at its ends, so they're as far apart
-//  across the edge between two squares as along either.
+//  across the edge between two squares as along either: a half from the square's middle. One from where its routes
+//  meet off the middle (`SquareOverlay#junction`), as many more or fewer as it's longer or shorter, so they lie as far
+//  apart.
 const SLEEPERS = 5;
 
 const railroad = (
   layer: Layer,
   route: Route,
-  ways: readonly (readonly [number, number])[]
+  ways: readonly (readonly [number, number])[],
+  junction: readonly [number, number] = [0, 0]
 ): void => {
   if (!drawn(route)) {
     return;
@@ -1626,7 +1656,7 @@ const railroad = (
               [way, 0],
             ],
           }))
-        : route.joins.map((offset) => roadHalf(place, offset, ways)),
+        : route.joins.map((offset) => roadHalf(place, offset, ways, junction)),
     // Each length's key among the square's runs, so its bridge's walls open only for the others.
     keys = route.alone
       ? []
@@ -1701,13 +1731,34 @@ const railroad = (
       )
     );
 
-    // Sleepers across it, then the two rails over them, following its bend.
+    // Sleepers across it, then the two rails over them, following its bend: as many as from the middle, or from where
+    //  its routes meet, as far apart.
+    const offset = route.alone ? undefined : route.joins[index],
+      [eu, ev] = offset === undefined ? [0, 0] : halfway(place, offset),
+      fromMiddle = Math.hypot(eu - place.centre[0], ev - place.centre[1]),
+      sleepers =
+        offset === undefined ||
+        fromMiddle === 0 ||
+        (junction[0] === 0 && junction[1] === 0)
+          ? SLEEPERS
+          : Math.max(
+              1,
+              Math.round(
+                (SLEEPERS *
+                  Math.hypot(
+                    eu - place.centre[0] - junction[0],
+                    ev - place.centre[1] - junction[1]
+                  )) /
+                  fromMiddle
+              )
+            );
+
     if (total > 0) {
-      for (let sleeper = 0; sleeper < SLEEPERS; sleeper++) {
+      for (let sleeper = 0; sleeper < sleepers; sleeper++) {
         const {
           point: [u, v],
           side: [su, sv],
-        } = at(((sleeper + 0.5) / SLEEPERS) * total);
+        } = at(((sleeper + 0.5) / sleepers) * total);
 
         layer.strip(
           [u + su * GAUGE * 1.8, v + sv * GAUGE * 1.8],
@@ -1735,7 +1786,14 @@ const railroad = (
     );
   });
 
-  layer.disc(place.centre, 0.05, BALLAST, LIFT.ballast, 12, true);
+  layer.disc(
+    [place.centre[0] + junction[0], place.centre[1] + junction[1]],
+    0.05,
+    BALLAST,
+    LIFT.ballast,
+    12,
+    true
+  );
 };
 
 // The shortest piece of a row of crops left between houses, or at its end: shorter, it's left out.
@@ -3080,7 +3138,12 @@ const greatWall = (layer: Layer, overlay: SquareOverlay): void => {
       ...([overlay.road, overlay.railroad] as const).flatMap((route) =>
         route !== null && drawn(route)
           ? route.joins.flatMap((offset) => {
-              const { points } = roadHalf(place, offset, routeWays(overlay));
+              const { points } = roadHalf(
+                place,
+                offset,
+                routeWays(overlay),
+                junctionOn(overlay)
+              );
 
               return points
                 .slice(1)
@@ -6289,7 +6352,7 @@ export const layOverlay = (
   [overlay.road, overlay.railroad].forEach((route) => {
     if (route !== null && drawn(route)) {
       route.joins.forEach((offset) => {
-        const half = roadHalf(place, offset, ways).points;
+        const half = roadHalf(place, offset, ways, junctionOn(overlay)).points;
 
         half
           .slice(1)
@@ -6335,11 +6398,11 @@ export const layOverlay = (
   }
 
   if (overlay.road !== null) {
-    road(layer, overlay.road, routeWays(overlay));
+    road(layer, overlay.road, routeWays(overlay), junctionOn(overlay));
   }
 
   if (overlay.railroad !== null) {
-    railroad(layer, overlay.railroad, routeWays(overlay));
+    railroad(layer, overlay.railroad, routeWays(overlay), junctionOn(overlay));
   }
 
   // A city's lot with its town hidden: the unit standing in front of where its buildings are has its stand clear, as at

@@ -1132,6 +1132,28 @@ Each is looked up by its type name in the model set.
     into, it bows a seeded way, as far as 9% of its length from the straight line (`ROAD_BOW`). Two ways sharper than a
     right angle aren't paired, so there's no hairpin. It stays on its own square, and what stands there keeps clear of
     it along its bend.
+  - **Round a mountain's peak** (#1383, `overlay/junctions.ts`): a square's roads and railroads meet at its middle,
+    but where that's on a mountain's peak, beside it. `Land` tries the middle and places round it, on rings 0.1, 0.18
+    and 0.26 out, 12 round each (`JUNCTION_RINGS`, `JUNCTION_ANGLES`), and takes the one whose routes, straight to
+    where each leaves the square, cross the lowest ground at their highest, a little in favour of the shorter
+    (`JUNCTION_LENGTH`); but the middle unless that ground's lower by 0.06 at least (`JUNCTION_GAIN`), so on flat land
+    or a hill they meet at the middle as ever, and a little change beside it doesn't move them off it (though on a
+    peak with two flanks as low, a little change may move them from one to the other). Where the highest of the
+    routes' ends isn't that much lower than the highest ground over the middle, no place can do better, and nothing
+    else is tried. It's worked out once for the ways the square's routes leave it, till the land near it changes
+    (`Land#junctionFor`, `#junctionsReshaped`), and carried on its overlay (`SquareOverlay#junction`), so what's drawn
+    and the way units walk agree. Each half starts there (`roadHalf`'s `junction`), which ways pair is as from the
+    middle, but each pair's line is drawn from there, and each still comes to its edge along the line between the
+    squares' middles; the road's and the ballast's round joints are there, and a railroad's half has as many sleepers
+    as from the middle, or more or fewer, as far apart. Units still stand on the middle: they walk from it to where the
+    routes meet, and on (`Land#roadPath`, from middle to middle); passing through along the road as a GoTo's steps come
+    together, by where the routes meet, not up to the middle and back (`WalkPoint#junction`), at the height a unit
+    stands there. Moved on late, still on its way there, it goes by there all the same: from where it is, as fast over
+    the ground, its height eased to its new way's over half a step (`Walk#lifted`, as its facing is); once past there,
+    up towards the middle, through the middle. Not on a city's lot, whose streets
+    meet at its middle, nor an airbase. On the Zulu save's mountains with roads, whose middles are 0.58–0.84
+    high, the highest ground their roads cross is now 0.35–0.63. Tunnels, and routes along a saddle between two peaks,
+    aren't drawn.
 - **Railroad:** the same, with ballast, sleepers and rails following its bends: the ballast and each rail ribbons along
   its half, five sleepers evenly along it, square to it. Where a square has both, the railroad takes the ways it joins
   from the road; the two bend as one, as the pairing takes both's ways.

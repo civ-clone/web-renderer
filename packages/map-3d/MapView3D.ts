@@ -1429,7 +1429,9 @@ export class MapView3D implements MapRenderer {
     const flies = airborne(unitLook(seen._, seen.__ ?? [])),
       via = flies
         ? undefined
-        : this.#land.roadPath(from.x, from.y, to.x, to.y)?.slice(1, -1);
+        : this.#land.roadPath(from.x, from.y, to.x, to.y)?.slice(1, -1),
+      // Where the routes there meet, off its middle: passing through along them, it goes by there.
+      junction = flies ? {} : this.#junction(to);
 
     this.#walks.step(
       unit.id,
@@ -1439,6 +1441,7 @@ export class MapView3D implements MapRenderer {
       {
         ...this.#standing(to),
         ...(via === undefined ? {} : { via }),
+        ...junction,
       },
       performance.now(),
       speed === 'fast' ? quicker(pace) : pace,
@@ -1466,6 +1469,31 @@ export class MapView3D implements MapRenderer {
       middle: [u, v],
       // And over its middle, for a walk that passes through it.
       middleLift: stands - Math.max(0, this.#land.surfaceAt(u, v)),
+    };
+  }
+
+  // Where the roads and railroads on the square at (`x`, `y`) meet, off its middle, beside a mountain's peak, for a
+  //  walk that passes through it along them (`SquareOverlay#junction`), and how far over the land there a unit stands,
+  //  as over its middle (`#standing`). Nothing where they meet at its middle.
+  #junction({
+    x,
+    y,
+  }: Coordinate): Pick<WalkPoint, 'junction' | 'junctionLift'> {
+    const junction = this.#land.junctionAt(x, y);
+
+    if (junction === null) {
+      return {};
+    }
+
+    const [u, v] = this.#land.layout.centre(x, y),
+      ju = u + junction[0],
+      jv = v + junction[1];
+
+    return {
+      junction,
+      junctionLift:
+        standHeight(this.#land.surface(), ju, jv) -
+        Math.max(0, this.#land.surfaceAt(ju, jv)),
     };
   }
 

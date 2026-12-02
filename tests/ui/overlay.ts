@@ -6129,6 +6129,49 @@ const stallsStand = (
   );
 }
 
+// Where a square's routes meet off its middle (#1383, beside a mountain's peak): a road, or a railroad, through it,
+//  north to south, is laid round there, with their joints there, and nothing of them on the middle; meeting at the middle,
+//  they cover it.
+{
+  const railroad = overlayFor(square(['Road', 'Railroad']), [
+      neighbour([0, -1], ['Road', 'Railroad']),
+      neighbour([0, 1], ['Road', 'Railroad']),
+    ])!,
+    road = overlayFor(square(['Road']), [
+      neighbour([0, -1], ['Road']),
+      neighbour([0, 1], ['Road']),
+    ])!,
+    pointsOf = (overlay: SquareOverlay) => {
+      const laid = soup();
+
+      layOverlay(overlay, place(17, 3), laid);
+
+      return Array.from({ length: laid.positions.length / 3 }, (_, at) => [
+        laid.positions[at * 3]! - 17.5,
+        laid.positions[at * 3 + 2]! - 3.5,
+      ]);
+    },
+    within = (points: number[][], [u, v]: [number, number], reach: number) =>
+      points.filter(([pu, pv]) => Math.hypot(pu! - u, pv! - v) < reach).length,
+    laid = [road, railroad].map((routes) => [
+      pointsOf({ ...routes, junction: [0.22, 0] }),
+      pointsOf(routes),
+    ]);
+
+  expect(
+    'routes meeting off the middle are laid round there, their joints with them, none on the middle; meeting at it, over it',
+    laid.map(([beside, middle]) => [
+      within(beside!, [0, 0], 0.08),
+      within(beside!, [0.22, 0], 0.03) > 0,
+      within(middle!, [0, 0], 0.03) > 0,
+    ]),
+    [
+      [0, true, true],
+      [0, true, true],
+    ]
+  );
+}
+
 // A busy chunk's overlay is made a few squares at a time within the frame's budget, and comes out as it would in one go.
 //  It's made again with those whose links drawn the road taken up changes, and no others (#1498).
 {
