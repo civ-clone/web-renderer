@@ -253,9 +253,8 @@ ids.forEach((topologyId) => {
   );
 });
 
-// On each grid, a one-square lake a square from the sea, the land between beside both: the share runs from the lake's
-//  to the sea's smoothly, with no step where a water square's reach ends (#1530), and the land between is partly a
-//  lake's.
+// On each grid, a one-square lake two land squares from the sea: the share runs from the lake's to the sea's smoothly,
+//  with no step where a water square's reach ends (#1530), and the land between is partly a lake's.
 ids.forEach((topologyId) => {
   const topology = topologyFor({ width, height, topologyId }),
     layout = groundLayoutFor({

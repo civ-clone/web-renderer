@@ -98,8 +98,10 @@ export type GroundSample = {
   //  between at the shore, whatever its height (though above the sea's level its surfaces take none of theirs).
   shore: number;
   // How much of the water its height's blended from, weighed as that is, is a lake's (`terrain/lakes.ts`): of the water
-  //  squares; or where there are none, of the land's beside water, as much as the water beside it is (`Square#lake`),
-  //  so it reaches down a river's channel to a lake. 1 in a lake and at its shore, 0 at sea, and where there's none.
+  //  squares, and of the land's beside water, as much as the water beside it is (`Square#lake`), so it reaches down a
+  //  river's channel to a lake; the water's weighed heavier (`LAKE_WATER_WEIGHT`). 1 in a lake and at its shore, a
+  //  little less where its banks are beside the sea too (about 0.9 at its shore there), 0 at sea, and where there's
+  //  none.
   lake: number;
   // Whether the point is on a square never seen, which cloud covers.
   unseen: boolean;
@@ -1654,8 +1656,9 @@ export const createRelief = ({
       // How much of what it's blended from is water, whatever its height: where it's wet (`terrain/cover.ts`).
       shore: surfaced > 0 ? watered / surfaced : ownSquare.water ? 1 : 0,
       // The water squares' share and the land beside water's, pooled with the water's weighed heavier
-      //  (`LAKE_WATER_WEIGHT`): wholly the water's within a lake, the land's where no water square reaches, and blended
-      //  as smoothly as the kernel's weights between, rather than stepping where a water square's reach ends (#1530).
+      //  (`LAKE_WATER_WEIGHT`): mostly the water's within a lake, so a lake's banks beside the sea too take a little of
+      //  the sea's there; the land's where no water square reaches; and blended as smoothly as the kernel's weights
+      //  between, rather than stepping where a water square's reach ends (#1530).
       lake:
         waterWeight + besideWeight > 0
           ? (LAKE_WATER_WEIGHT * lakeWeight + besideLakeWeight) /

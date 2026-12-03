@@ -684,7 +684,8 @@ blended across squares.
     height's blended from, weighed as that is, and of the land beside water, as much as the water beside each is, so it
     reaches down a river's channel to a lake. The two are pooled with the water's weighed eight times heavier
     (`LAKE_WATER_WEIGHT`), so the share runs smoothly from a lake's to the sea's across land beside both, rather than
-    stepping where a water square's reach ends. The sea's surface reads it from its texture.
+    stepping where a water square's reach ends. So a lake whose banks are beside the sea too is about 0.9 a lake's at
+    its shore there. The sea's surface reads it from its texture.
   - Drawn in a river's water (`RIVER_WATER`), its banks' colour at the shore, wholly its middle's by `LAKE.deep` (0.04)
     deep, with the sky in it as the sea's; still, with a quarter of the sea's foam (`LAKE.foamShare`, 0.15) and clear
     over the land twice as far out (`LAKE.clearTo`, 0.06), so its shore's soft (`shoreFoam` and `shoreClear` take how

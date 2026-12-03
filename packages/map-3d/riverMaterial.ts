@@ -3,9 +3,10 @@
 //  silt, and lighter towards its banks, where it's shallow and its bed shows through, as each point's `deep` says
 //  (`deepAt`); the sky's in it, more at a low angle, as in the sea (`water.ts`); and as a mouth comes down to the sea's
 //  level, it's more and more the sea's colour, as each point's `toSea` says (`toSeaAt`), so the two meet without a
-//  seam: or a lake's, at a lake (`terrain/lakes.ts`), as the sea's surface reads it from the land's texture there. Where it falls steeply it breaks
-//  white, as each point's `foam` says (`foamAt`), in patches rather than a wash, nearly all white where it falls
-//  steepest, and rough there, as broken water's no mirror. Still: it doesn't flow (#1365).
+//  seam: or a lake's, at a lake (`terrain/lakes.ts`), as the sea's surface reads it from the land's texture there.
+//  Where it falls steeply it breaks white, as each point's `foam` says (`foamAt`), in patches rather than a wash,
+//  nearly all white where it falls steepest, and rough there, as broken water's no mirror. Still: it doesn't flow
+//  (#1365).
 
 import {
   Color,
