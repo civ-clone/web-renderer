@@ -7,7 +7,7 @@
 /**
  * A course as the rivers join, by the squares' places (`y * width + x`): from the square that makes it (`from`) to the
  *  river square it joins (`to`), or into the water square it runs into as a mouth (`water`), or, with neither, a pool
- *  or a pond; and its `level` at its `from` end.
+ *  or a pond; and its `level` at its `from` end, and at its `to` end (`toLevel`), where it joins a river square.
  */
 export type Link = {
   key: string;
@@ -15,6 +15,7 @@ export type Link = {
   to: number | null;
   water: number | null;
   level: number;
+  toLevel?: number;
 };
 
 /**
@@ -41,11 +42,13 @@ export const flowsOf = (
       levels.set(at, Math.min(levels.get(at) ?? Infinity, level));
     };
 
-  links.forEach(({ from, to, water, level }) => {
+  links.forEach(({ from, to, water, level, toLevel }) => {
     joined.set(from, joined.get(from) ?? []);
     levelled(from, level);
 
     if (to !== null) {
+      // A square only ever at a course's far end has its level from there.
+      levelled(to, toLevel ?? Infinity);
       joined.set(to, joined.get(to) ?? []);
       join(from, to);
       join(to, from);

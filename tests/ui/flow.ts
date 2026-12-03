@@ -61,6 +61,7 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
         to: at + 1,
         water: null,
         level: levels[at - 1] ?? 1,
+        toLevel: levels[at] ?? 1,
       });
     }
 
@@ -87,7 +88,7 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
   };
 
   expect(
-    'a river flows to the sea; from the middle to the sea either end, still between two squares as far from it; to a lake with no sea; out of a lake to the sea; meeting neither, to its lowest square',
+    'a river flows to the sea; from the middle to the sea either end, still between two squares as far from it; to a lake with no sea; out of a lake to the sea; meeting neither, to its lowest square, even one only at a course’s far end',
     [
       line('#~', 4),
       line('~~', 5),
@@ -95,6 +96,7 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
       line('#L', 3),
       line('L~', 3),
       line('##', 3, [1, 0.5, 2]),
+      line('##', 2, [2, 0.5]),
     ],
     [
       // East, then into the sea.
@@ -108,6 +110,8 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
       [1, 1, -1, 1],
       // To the second square, the lowest.
       [1, -1],
+      // To the second, the lowest, though it's only ever a course's far end.
+      [1],
     ]
   );
 
@@ -330,12 +334,16 @@ const sourceFor = (
       compiled.fragmentShader.includes(
         'vec2 riverAtFirst = vRiverWorld.xz - riverCarried * riverFirst;'
       ),
+      // Its two layers the same where it's still, so still water doesn't move as they fade.
+      compiled.fragmentShader.includes(
+        'vec2 riverAtSecond = vRiverWorld.xz - riverCarried * riverSecond;'
+      ),
       compiled.fragmentShader.includes('if (riverMoving > 0.5) {'),
       compiled.fragmentShader.includes('riverSlope *= 1.0 - white;'),
       moving,
       [uniform('riverPhase'), uniform('riverMoving')],
     ],
-    [true, true, true, true, [0.25, 1], [0, 0]]
+    [true, true, true, true, true, [0.25, 1], [0, 0]]
   );
 
   water.dispose();

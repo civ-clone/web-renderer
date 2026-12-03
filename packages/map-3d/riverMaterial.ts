@@ -254,7 +254,8 @@ ${shader.fragmentShader
       FLOW.speed * FLOW.cycle
     )} * (1.0 + vFoam * ${glslNumber(FLOW.rapids)});
     vec2 riverAtFirst = vRiverWorld.xz - riverCarried * riverFirst;
-    vec2 riverAtSecond = vRiverWorld.xz - riverCarried * riverSecond + vec2(0.37, 0.71);
+    // No offset of its own: where it's still, both layers are the same, so it doesn't move as the two fade.
+    vec2 riverAtSecond = vRiverWorld.xz - riverCarried * riverSecond;
     broken = mix(
       riverNoise(riverAtSecond, riverBreaks) * 0.65 + riverNoise(riverAtSecond, riverFlecks) * 0.35,
       riverNoise(riverAtFirst, riverBreaks) * 0.65 + riverNoise(riverAtFirst, riverFlecks) * 0.35,
