@@ -7,11 +7,12 @@
 //  - a square seen once its chunk's been laid has its water at once and clears its cloud over the time given; laid
 //    for the first time seen, it has none; only the points clearing are sent, once the whole texture has been.
 
-import { Color, Vector3 } from 'three';
+import { Color, DataUtils, Vector3 } from 'three';
 import Water, {
   Clouds,
   LAKE,
   SHORE,
+  UNSEEN,
   WHOLE_FROM,
   shoreClear,
   shoreFoam,
@@ -134,6 +135,21 @@ expect(
   ],
   [50, 0, 0, true, false]
 );
+
+// As the texture's filtered between a point all of a mouth and one never seen beside it (the middle row's middle and
+//  the point left of it, half of a mouth): never seen from as near the seen point as a sixtieth of the way, so the sea
+//  isn't drawn there, where 1 against -1 would be seen half way. As it's read, over 0.01 is never seen.
+{
+  const data = water.texture().image.data as Uint16Array,
+    stored = DataUtils.fromHalfFloat(data[(3 * 16 + 5) * 4 + 1]!),
+    between = (share: number) => -1 * (1 - share) + stored * share;
+
+  expect(
+    'filtered between a point all of a mouth and one never seen beside it, it’s never seen from a sixtieth of the way from the seen point',
+    [stored, between(1 / 60) > 0.01, between(0.5) > 0.01, between(0.01) < 0],
+    [UNSEEN, true, true, true]
+  );
+}
 
 // Its middle on a square never seen again, and none of it in a river.
 water.setChunk(chunk(2, 1, (a, b) => -0.15 + a * 0.1 + b * 0.05));

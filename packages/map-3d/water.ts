@@ -278,14 +278,22 @@ export const CLOUD_CLEARING = 0.5;
  */
 export const WHOLE_FROM = 4096;
 
-// What the texture holds of each point, in turn: its height; 1 on a square never seen, and otherwise less than none,
-//  by how much of a river's mouth it is (`ChunkMesh#mouth`), as none's drawn where it's never been seen; its cloud;
-//  and how much of its water is a lake's.
+// What the texture holds of each point, in turn: its height; `UNSEEN` on a square never seen, and otherwise less than
+//  none, by how much of a river's mouth it is (`ChunkMesh#mouth`), as none's drawn where it's never been seen; its
+//  cloud; and how much of its water is a lake's.
 const HEIGHT = 0,
   NEVER_SEEN = 1,
   CLOUD = 2,
   LAKE_SHARE = 3,
   CHANNELS = 4;
+
+/**
+ * What the texture holds on a point never seen (`NEVER_SEEN`), where no water's drawn (over 0.01 as it's read): so
+ *  much more than a mouth's most (-1) that, filtered between the two, it's still never seen to within a sixtieth of
+ *  the way from the seen point, where 1 and 0 used to meet a hundredth of the way along. 1 against -1 would read 0
+ *  half way, drawing the sea there without a mouth's.
+ */
+export const UNSEEN = 64;
 
 /** The sea's surface, and the land's heights it reads. */
 export class Water {
@@ -313,7 +321,7 @@ export class Water {
 
     for (let at = 0; at < this.#heights.length; at += CHANNELS) {
       this.#heights[at + HEIGHT] = DataUtils.toHalfFloat(0);
-      this.#heights[at + NEVER_SEEN] = DataUtils.toHalfFloat(1);
+      this.#heights[at + NEVER_SEEN] = DataUtils.toHalfFloat(UNSEEN);
       this.#heights[at + CLOUD] = DataUtils.toHalfFloat(1);
       this.#heights[at + LAKE_SHARE] = DataUtils.toHalfFloat(0);
     }
@@ -400,7 +408,7 @@ export class Water {
           mesh.positions[point * 3 + 1] ?? 0
         );
         this.#heights[at + NEVER_SEEN] = DataUtils.toHalfFloat(
-          unseen > 0 ? unseen : -(mesh.mouth[point] ?? 0) / 255
+          unseen > 0 ? unseen * UNSEEN : -(mesh.mouth[point] ?? 0) / 255
         );
         this.#heights[at + LAKE_SHARE] = DataUtils.toHalfFloat(
           (mesh.lake[point] ?? 0) / 255

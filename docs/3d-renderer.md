@@ -675,7 +675,9 @@ blended across squares.
     at them: each point of the land has how much of a mouth it is (`mouthAt` in `terrain/ribbons.ts`), all of it across
     a mouth's water, as much as it's the sea's (`toSeaAt`), falling smoothly to none `MOUTH_REACH` (0.2) past its banks,
     over more than one of the land's points, an eighth of a unit apart. It's carried to the surface in the channel that
-    says a square's never been seen (`ChunkMesh#mouth`, as less than none), as no water's drawn on one. Before, the
+    says a square's never been seen (`ChunkMesh#mouth`, as less than none), as no water's drawn on one. A square
+    never seen is `UNSEEN` (64) there, not 1, so filtered between it and a mouth, the two don't cancel out and draw the
+    sea half way between. Before, the
     foam stopped at a mouth's banks, a sliver of it over the mouth where the coast ran across it at a slant. Nor is
     the water clearer over a river's water at its mouth than it ever is (`shoreClear`), so the land just under it
     doesn't show as a line between the river's water and the sea's, where the foam would hide it along a shore; but a
