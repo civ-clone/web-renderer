@@ -82,7 +82,10 @@ export const SEA_ORDER = 1,
  *  drawn over land as near as that. The land's taken to fall away under the water no more gently than `level` (a tangent), so where it's
  *  level, a shelf, it's far from the shore, however shallow. Where a river runs into the sea or a lake, its foam's gone
  *  from across the river's mouth, as the river's water runs on into it, and comes back smoothly past its banks
- *  (`ChunkMesh#mouth`).
+ *  (`ChunkMesh#mouth`). Nor's the water clearer there than it ever is, so the land just under it doesn't show between
+ *  the river's water and the sea's, but only over the river's water, by how much of the mouth a point is to the power
+ *  `mouthOpaque`: all of it across the river's water, falling to under a twentieth half way to where the foam's all
+ *  back, so past the banks the water's as clear at the shore as anywhere.
  */
 export const SHORE = {
   foamNear: 0.02,
@@ -91,6 +94,7 @@ export const SHORE = {
   clearTo: 0.03,
   clearUnder: 0.001,
   level: 0.02,
+  mouthOpaque: 8,
 } as const;
 
 /**
@@ -130,8 +134,9 @@ export const shoreFoam = (
 /**
  * How much of the land under the sea `depth` deep (more than 0) shows through it there, where the land falls away
  *  `falls` a unit, `lake` of its water is a lake's, and `mouth` of it a river's mouth: from 0.06, as little as ever
- *  shows, to 1, all of it. None more than that across a river's mouth, as the river's water runs on into it, so the
- *  land just under it doesn't show between the river's water and the sea's.
+ *  shows, to 1, all of it. None more than that over a river's water at its mouth, as it runs on into the sea's, so the
+ *  land just under it doesn't show between them, but as clear as anywhere a little past its banks
+ *  (`SHORE.mouthOpaque`).
  */
 export const shoreClear = (
   depth: number,
@@ -148,7 +153,7 @@ export const shoreClear = (
     smooth(0, SHORE.clearUnder, depth) *
     0.94;
 
-  return 1 - (shown + (0.94 - shown) * mouth);
+  return 1 - (shown + (0.94 - shown) * mouth ** SHORE.mouthOpaque);
 };
 
 // Clear and green-blue at the shore, deep blue out at sea, as linear colours: the shallow what swims in it is tinted
@@ -256,7 +261,7 @@ void main() {
   LAKE.clearTo
 )}, lake), fromShore) * smoothstep(0.0, ${glslNumber(
   SHORE.clearUnder
-)}, depth) * 0.94, 0.94, mouth));
+)}, depth) * 0.94, 0.94, pow(mouth, ${glslNumber(SHORE.mouthOpaque)})));
 
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

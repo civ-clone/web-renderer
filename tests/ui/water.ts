@@ -112,8 +112,8 @@ expect(
   [0, 0, 0, 0]
 );
 
-// Again, its points in a river's mouth: half of one down the middle row, all of one at its middle, and the middle of
-//  the bottom row, though it's never seen there.
+// Again, its points in a river's mouth: half of one at the left of the middle row, and all of its middle point, though
+//  it's never seen there.
 water.setChunk(
   chunk(
     2,
@@ -154,16 +154,17 @@ expect(
 );
 
 expect(
-  'the sea’s no clearer across a river’s mouth than it ever is, so the land just under it doesn’t show between the river’s water and the sea’s, in the shader as here',
+  'the sea’s no clearer over a river’s water at its mouth than it ever is, so the land just under it doesn’t show between the river’s water and the sea’s, but nearly as clear as anywhere a little past its banks, in the shader as here',
   [
     shoreClear(0.0001, 0.02, 0, 0) === shoreClear(0.0001, 0.02),
     shoreClear(0.0001, 0.02) > 0.9,
     Math.round(shoreClear(0.0001, 0.02, 0, 1) * 1e6) / 1e6,
+    // Half way to where the foam's all back, past the river's banks: nearly as clear as anywhere.
     shoreClear(0.0001, 0.02, 0, 0.5) < shoreClear(0.0001, 0.02) &&
-      shoreClear(0.0001, 0.02, 0, 0.5) > shoreClear(0.0001, 0.02, 0, 1),
+      shoreClear(0.0001, 0.02, 0, 0.5) > shoreClear(0.0001, 0.02) - 0.01,
     Math.round(shoreClear(1, 0.02, 0, 1) * 1e6) / 1e6,
     water.mesh.material.fragmentShader.includes(
-      'depth) * 0.94, 0.94, mouth));'
+      `depth) * 0.94, 0.94, pow(mouth, ${SHORE.mouthOpaque}.0)));`
     ),
   ],
   [true, true, 0.06, true, 0.06, true]

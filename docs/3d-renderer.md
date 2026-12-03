@@ -677,8 +677,10 @@ blended across squares.
     over more than one of the land's points, an eighth of a unit apart. It's carried to the surface in the channel that
     says a square's never been seen (`ChunkMesh#mouth`, as less than none), as no water's drawn on one. Before, the
     foam stopped at a mouth's banks, a sliver of it over the mouth where the coast ran across it at a slant. Nor is
-    the water clearer across a mouth than it ever is (`shoreClear`), so the land just under it doesn't show as a line
-    between the river's water and the sea's, where the foam would hide it along a shore;
+    the water clearer over a river's water at its mouth than it ever is (`shoreClear`), so the land just under it
+    doesn't show as a line between the river's water and the sea's, where the foam would hide it along a shore; but a
+    little past its banks it's as clear at the shore as anywhere, by how much of the mouth a point is to the power
+    `SHORE.mouthOpaque` (8), under a twentieth half way to where the foam's all back;
   - waves, from moving normal maps;
   - sky reflections that grow stronger at a low angle (Fresnel).
 - **Lakes** (#1509, `terrain/lakes.ts`) use the same surface. Civ1 and Civ2 have none of their own: a lake is a body
