@@ -162,6 +162,7 @@
     "test:rivers": "node tools/run-suite.js ui rivers",
     "test:lakes": "node tools/run-suite.js ui lakes",
     "test:flow": "node tools/run-suite.js ui flow",
+    "test:ruins": "node tools/run-suite.js ui ruins",
     "test:surfaces": "node tools/run-suite.js ui surfaces",
     "test:chunks": "node tools/run-suite.js ui chunks",
     "test:cover": "node tools/run-suite.js ui cover",

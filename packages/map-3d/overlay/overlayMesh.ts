@@ -322,7 +322,6 @@ const STEP = 0.06,
   MOUTH = '#141210',
   // A mountain's rock (as the land's, `Mountains`), where a tunnel's dug into it.
   HILLSIDE = '#77726a',
-  THATCH = '#b89a5a',
   WALL = '#c9b48e',
   // A fortress's towers' roofs; an airbase's markings, its hangar's walls, roof and doors, and its control tower's
   //  glass.
@@ -406,7 +405,8 @@ const box = new BoxGeometry(1, 1, 1),
 // Where on a square its mine, hut, specials and farm stand, by seeded angle and how far out: plants keep clear of them.
 const SPOTS = {
   mine: [3, 0.8],
-  hut: [11, 0.64],
+  // A hut's ruins, as far out as a special, where they've the most room: towards a corner.
+  hut: [11, 0.85],
   special: (index: number): [number, number] => [index + 1, 0.85],
   farm: [7, 0.78],
 } as const;
@@ -5586,18 +5586,336 @@ const special = (
   });
 };
 
-const hut = (layer: Layer, at: readonly [number, number]): void => {
-  // Three round huts, thatched.
-  [0, 1, 2].forEach((index) => {
-    const angle =
-        (index / 3) * Math.PI * 2 + fraction(layer.place.seed, 12) * Math.PI,
-      u = at[0] + Math.cos(angle) * 0.06,
-      v = at[1] + Math.sin(angle) * 0.06,
+/**
+ * How much room a goody hut's ruins take, as a special does (`SPECIAL_ROOMS`): about a third of the square at the most,
+ *  so they're seen at play's zoom among what grows there, down to the last where there's less room, drawn to fit.
+ */
+export const RUIN_ROOMS = [0.2, 0.17, 0.14] as const;
+
+// How far a ruin's laid out reaches from its middle, before it's drawn to fit its room.
+const RUIN_REACH = 0.17;
+
+// A ruin's weathered stone, its shadowed courses and paving, and the moss and ivy over it.
+export const RUIN_COLOURS = {
+  stone: '#dcd2b8',
+  worn: '#b4a88c',
+  moss: '#5f7a3c',
+  ivy: '#3d6a2c',
+} as const;
+
+// What grows through a ruin, by its square's terrain: a tree beside its middle (none where none would grow), what
+//  grows low about its stones, and whether moss and ivy grow over them (not in a desert). None on ground where nothing
+//  grows (glacier, the sea).
+export const RUIN_GROWTH: {
+  readonly [terrain: string]: {
+    tree: Plant | null;
+    low: Plant | null;
+    green: boolean;
+  };
+} = (() => {
+  const plant = (kind: PlantKind, colour: string, detail: string): Plant => ({
+      kind,
+      count: 1,
+      size: [1, 1],
+      colour,
+      detail,
+    }),
+    oak = plant('oak', '#3b5e2c', '#4b3a28'),
+    broadleaf = plant('broadleaf', '#35602f', '#4a3424'),
+    bush = plant('bush', '#4e7a32', '#4e7a32');
+
+  return {
+    Grassland: { tree: oak, low: bush, green: true },
+    Plains: {
+      tree: broadleaf,
+      low: plant('shrub', '#7a7a3a', '#6a5a36'),
+      green: true,
+    },
+    Hills: {
+      tree: oak,
+      low: plant('shrub', '#5e6e36', '#5e5036'),
+      green: true,
+    },
+    Forest: {
+      tree: oak,
+      low: plant('scrub', '#4e6c36', '#4e6c36'),
+      green: true,
+    },
+    Jungle: {
+      tree: plant('tropical', '#2f7330', '#5a4630'),
+      low: plant('bush', '#2f6b2a', '#2f6b2a'),
+      green: true,
+    },
+    Swamp: {
+      tree: plant('deadTree', '#4a4036', '#4a4036'),
+      low: plant('reeds', '#7a8a4a', '#5a6a38'),
+      green: true,
+    },
+    Tundra: {
+      tree: null,
+      low: plant('scrub', '#6a6a4e', '#5a5444'),
+      green: true,
+    },
+    Mountains: {
+      tree: null,
+      low: plant('scrub', '#5e6648', '#5e6648'),
+      green: true,
+    },
+    Desert: {
+      tree: null,
+      low: plant('cactus', '#5a7a3e', '#5a7a3e'),
+      green: false,
+    },
+  };
+})();
+
+/**
+ * A goody hut, as the ruins of something old, in place of Civ1's huts (#1513): an L of broken walls with a round
+ *  tower's stub at their corner, a row of columns before them, some fallen, a floor of paving, rubble, moss along their
+ *  tops and ivy down their faces, and a tree grown up through the middle. Each turned and broken by the square's seed,
+ *  so no two are alike, at `at`, drawn to fit `room` (`RUIN_ROOMS`).
+ */
+const ruin = (
+  layer: Layer,
+  at: readonly [number, number],
+  room: number,
+  terrain: string
+): void => {
+  const { seed } = layer.place,
+    // Drawn to fill its room.
+    s = room / RUIN_REACH,
+    turn = fraction(seed, 1500) * Math.PI * 2,
+    [cos, sin] = [Math.cos(turn), Math.sin(turn)],
+    // A point of the ruin, `x` along it and `z` across, at its full size, on the square.
+    point = (x: number, z: number): [number, number] => [
+      at[0] + (x * cos - z * sin) * s,
+      at[1] + (x * sin + z * cos) * s,
+    ],
+    // A block of stone, its middle at `x`, `z`, `size` across it (along, up, across), sunk a little into the ground
+    //  under it so it stands on a slope, turned with the ruin and `twist` more.
+    block = (
+      x: number,
+      z: number,
+      size: readonly [number, number, number],
+      css: string,
+      lift = 0,
+      twist = 0
+    ): void => {
+      const [u, v] = point(x, z),
+        [w, h, d] = [size[0] * s, size[1] * s, size[2] * s];
+
+      layer.solid(
+        box,
+        [u, layer.ground(u, v) + h / 2 - 0.006 * s + lift * s, v],
+        [w, h, d],
+        css,
+        [0, -turn - twist, 0]
+      );
+    },
+    { stone, worn, moss, ivy } = RUIN_COLOURS,
+    growth = RUIN_GROWTH[terrain] ?? null,
+    green = growth?.green ?? false;
+
+  // The floor: paving, some of it gone.
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < 3; j++) {
+      if (fraction(seed, 1510 + i * 3 + j) < 0.3) {
+        continue;
+      }
+
+      block(-0.075 + i * 0.05, -0.045 + j * 0.045, [0.046, 0.008, 0.041], worn);
+    }
+  }
+
+  // Its walls, an L, broken lower as they go from their corner, and gaps where they've fallen.
+  (
+    [
+      // Along its back, then down its side.
+      [-0.1, -0.075, 1, 0, 9],
+      [-0.1, -0.075, 0, 1, 6],
+    ] as const
+  ).forEach(([x0, z0, dx, dz, pieces], wall) => {
+    for (let piece = 0; piece < pieces; piece++) {
+      const t = piece / pieces,
+        n = 1530 + wall * 20 + piece,
+        height =
+          (0.11 - 0.07 * t) *
+          (0.75 + 0.5 * fraction(seed, n)) *
+          (piece === 0 ? 1 : fraction(seed, n + 40) < 0.18 ? 0 : 1);
+
+      if (height <= 0) {
+        continue;
+      }
+
+      const x = x0 + dx * (piece + 0.5) * 0.025,
+        z = z0 + dz * (piece + 0.5) * 0.025,
+        [along, across] = dx === 1 ? [0.026, 0.016] : [0.016, 0.026];
+
+      block(x, z, [along, height, across], stone);
+
+      // Moss along its top, on some.
+      if (green && fraction(seed, n + 80) < 0.55) {
+        block(
+          x,
+          z,
+          [along + 0.004, 0.005, across + 0.004],
+          moss,
+          height - 0.003
+        );
+      }
+
+      // Ivy down its outer face, from its top, on some.
+      if (green && fraction(seed, n + 120) < 0.45) {
+        const down = height * (0.4 + 0.5 * fraction(seed, n + 160));
+
+        block(
+          x - dz * 0.009,
+          z - dx * 0.009,
+          dx === 1 ? [along, down, 0.004] : [0.004, down, along],
+          ivy,
+          height - down
+        );
+      }
+    }
+  });
+
+  // A round tower's stub at the walls' corner, its top broken: higher on one side.
+  {
+    const [u, v] = point(-0.105, -0.08),
+      y = layer.ground(u, v),
+      high = (0.13 + 0.05 * fraction(seed, 1590)) * s;
+
+    layer.solid(
+      cylinder,
+      [u, y + (high * 0.6) / 2 - 0.006 * s, v],
+      [0.06 * s, high * 0.6, 0.06 * s],
+      stone
+    );
+
+    const [hu, hv] = point(-0.115, -0.09);
+
+    layer.solid(
+      cylinder,
+      [hu, y + high * 0.6 + (high * 0.4) / 2 - 0.008 * s, hv],
+      [0.035 * s, high * 0.4, 0.035 * s],
+      stone
+    );
+    // Moss over the lower part's top, where moss grows.
+    if (green) {
+      layer.solid(
+        cylinder,
+        [u, y + high * 0.6 - 0.006 * s, v],
+        [0.062 * s, 0.005 * s, 0.062 * s],
+        moss
+      );
+    }
+  }
+
+  // A row of columns before it, broken off at heights of their own, some fallen beside where they stood.
+  [-0.09, -0.05, -0.01, 0.03, 0.07].forEach((x, index) => {
+    const n = 1600 + index * 4,
+      fallen = index > 0 && fraction(seed, n) < 0.3,
+      [u, v] = point(x, 0.075),
       y = layer.ground(u, v);
 
-    layer.solid(cylinder, [u, y + 0.02, v], [0.05, 0.04, 0.05], WALL);
-    layer.solid(cone, [u, y + 0.055, v], [0.065, 0.035, 0.065], THATCH);
+    // Its base.
+    block(x, 0.075, [0.03, 0.01, 0.03], worn);
+
+    if (fallen) {
+      // Its drums lying where it fell, along the front, apart.
+      [0, 1, 2].forEach((drum) => {
+        const [du, dv] = point(x + 0.01 + drum * 0.019, 0.095 + drum * 0.003),
+          dy = layer.ground(du, dv);
+
+        layer.solid(
+          post,
+          [du, dy + 0.009 * s, dv],
+          [0.018 * s, 0.019 * s, 0.018 * s],
+          stone,
+          [0, -turn, Math.PI / 2],
+          'YXZ'
+        );
+      });
+
+      return;
+    }
+
+    const high = (0.045 + 0.06 * fraction(seed, n + 1)) * s;
+
+    layer.solid(
+      post,
+      [u, y + 0.01 * s + high / 2 - 0.004 * s, v],
+      [0.02 * s, high, 0.02 * s],
+      stone,
+      [0, -turn, 0]
+    );
+
+    // The tallest keep their capitals.
+    if (high > 0.09 * s) {
+      block(x, 0.075, [0.03, 0.008, 0.03], stone, 0.01 + high / s - 0.004);
+    }
   });
+
+  // Rubble, fallen from the walls.
+  for (let index = 0; index < 6; index++) {
+    const n = 1630 + index * 3,
+      size = 0.008 + 0.01 * fraction(seed, n + 2);
+
+    block(
+      -0.06 + 0.15 * fraction(seed, n),
+      -0.055 + 0.15 * fraction(seed, n + 1),
+      [size, size * 0.8, size * 1.2],
+      index % 2 === 0 ? stone : worn,
+      0,
+      fraction(seed, n + 2) * Math.PI
+    );
+  }
+
+  // What's grown up through it: a tree beside its middle, and what grows low about its stones.
+  if (growth === null) {
+    return;
+  }
+
+  if (growth.tree !== null) {
+    const [u, v] = point(-0.05, -0.04);
+
+    grow(
+      layer,
+      growth.tree,
+      growth.tree.kind,
+      u,
+      v,
+      0.6 * s,
+      turn,
+      fraction(seed, 1660)
+    );
+    layer.grown.push([u, v, growth.tree.kind]);
+  }
+
+  if (growth.low !== null) {
+    (
+      [
+        [-0.07, 0.04],
+        [0.08, -0.05],
+        [0.1, 0.02],
+        [-0.03, -0.11],
+      ] as const
+    ).forEach(([x, z], index) => {
+      const [u, v] = point(x, z);
+
+      grow(
+        layer,
+        growth.low!,
+        growth.low!.kind,
+        u,
+        v,
+        (0.7 + 0.3 * fraction(seed, 1670 + index)) * s,
+        fraction(seed, 1680 + index) * Math.PI * 2,
+        fraction(seed, 1690 + index)
+      );
+      layer.grown.push([u, v, growth.low!.kind]);
+    });
+  }
 };
 
 // How much room each plant takes, round where it stands, at its usual size.
@@ -7163,7 +7481,9 @@ export const layOverlay = (
   });
 
   if (overlay.hut) {
-    hut(layer, layer.claim(...SPOTS.hut, 0.13));
+    const [u, v, room] = layer.claimMost(...SPOTS.hut, RUIN_ROOMS);
+
+    ruin(layer, [u, v], room, overlay.terrain);
   }
 
   // The roads past its corners, then the houses of the cities beside it clear of them and of what's claimed its place,
