@@ -1056,9 +1056,11 @@ How plants are placed:
     stands in it as in a river, and a road crosses it on a bridge to the middle. Its square's laid even with nothing
     else on it (`SquareOverlay#pond`). Round its shore, reeds and bulrushes (`bulrush`, reeds with brown heads, a set's
     reeds where it has none of its own) in clumps, from its shallows to its wet ground, with gaps; and one to three
-    ducks on its water (`POND_LIFE`), the built-in set's, still. Each clear of its lines, and out of the unit's stand
-    (`STAND_REACH`, 0.2), nearer the middle than the rest keep, as they're at its water's edge and on its water; a pond
-    drawn in on a slope may have room for no ducks.
+    ducks on its water (`POND_LIFE`), still. Each clear of its lines, and out of the unit's stand (`STAND_REACH`, 0.2),
+    nearer the middle than the rest keep, as they're at its water's edge and on its water; a pond drawn in on a slope
+    may have room for no ducks. A duck's the built-in set's look (a body, a head, a beak), or, where a set draws one
+    (`names.pond.duck`, §10, `PondModel`), its model, as long as the built-in set's, `POND_LIFE.dip` (0.002) under the
+    water's surface, as it's cut flat at its waterline and open underneath there.
   - **Course:** a curve from one square's middle to the other's, made once, by the end that comes first down the
     world, and listed under every square it reaches into, at every copy of the world, as a range's ridges are. A mouth
     widens from a quarter of the way to the coast, halfway, to `MOUTH` (2.5) times a river's width, and runs on into
@@ -2568,11 +2570,15 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
     or by a list of them a herd's beasts take in turn; never by a model that draws a plant;
   - each Wonder it draws, where it draws any (`names.wonder`, §7.6): by the engine's name for it (`Pyramids`), letters
     only, drawn by one of its models, never one that draws a unit, a plant or a special. Static: its front +z, laid by its box
-    (its origin used only at sea, as its waterline).
+    (its origin used only at sea, as its waterline);
+  - what lives on a pond, where it draws any (`names.pond`, §5.3): by its kind (`POND_KINDS`, a `duck`), drawn by one of
+    its models, never one that draws anything else. Static: its front +z, its origin on its waterline at the middle of
+    its length, as it's laid as long as the built-in set's by the further of its ends (an origin off the middle would
+    lay it shorter, and off its place).
 
   A manifest that isn't one is refused, saying why, and the map draws the built-in set's figures.
 - **Loading** (`loadModels.ts`): the stage fetches the manifest, then each model that draws a unit type, a plant, a
-  special or a Wonder, glTF binaries read with three.js's `GLTFLoader`. Only from this site:
+  special, a Wonder or pond life, glTF binaries read with three.js's `GLTFLoader`. Only from this site:
   - each address is checked before it's fetched (`onSite`), a redirect is refused, and each model must be beside the
     manifest;
   - a model must be whole in itself (`selfContained`: its chunks read as three.js reads them, one JSON chunk and a

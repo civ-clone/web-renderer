@@ -28,7 +28,11 @@ import {
   StageFactory,
   createStage,
 } from './stage';
-import type { SpecialModels, WonderModel } from './overlay/overlayMesh';
+import type {
+  PondModel,
+  SpecialModels,
+  WonderModel,
+} from './overlay/overlayMesh';
 import { ClipRole, ShotKind, drawnFirst } from './models/modelSet';
 import { ClipUnder, RigFacts, STRIDE, idlePhase } from './markers/clips';
 import {
@@ -564,6 +568,9 @@ export class MapView3D implements MapRenderer {
   // The model each Wonder's drawn with, by the engine's name for it, from the sets of models as each model's loaded,
   //  with the rank of the set it's from: the earliest set that draws it draws it, and the built-in set's look the rest.
   #wonderModels = new Map<string, { rank: number; model: WonderModel }>();
+  // The model each kind of pond life's drawn with (`duck`), from the sets of models as each model's loaded, with the
+  //  rank of the set it's from: the earliest set that draws it draws it, and the built-in set's look the rest.
+  #pondModels = new Map<string, { rank: number; model: PondModel }>();
   // Whether models have arrived since the squares were last marked: they're all marked again at the next frame, once
   //  however many arrived.
   #modelsArrived = false;
@@ -874,6 +881,20 @@ export class MapView3D implements MapRenderer {
               this.#wonderModels.set(wonder, { rank, model: { id, ...box } });
               grown = true;
             });
+        },
+        (id, kinds, { along }) => {
+          if (this.#disposed) {
+            return;
+          }
+
+          kinds
+            .filter(
+              (kind) => (this.#pondModels.get(kind)?.rank ?? Infinity) > rank
+            )
+            .forEach((kind) => {
+              this.#pondModels.set(kind, { rank, model: { id, along } });
+              grown = true;
+            });
         }
       )
       // Laid again once for the set, once all its models have been tried, rather than for each as it arrives.
@@ -923,7 +944,8 @@ export class MapView3D implements MapRenderer {
       specials,
       new Map(
         [...this.#wonderModels].map(([wonder, { model }]) => [wonder, model])
-      )
+      ),
+      new Map([...this.#pondModels].map(([kind, { model }]) => [kind, model]))
     );
     this.#draw();
   }
