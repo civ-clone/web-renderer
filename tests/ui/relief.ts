@@ -18,6 +18,7 @@ import createRelief, {
   peakOf,
 } from '@civ-clone/ui-map-3d/terrain/relief';
 import { CLOUD_HEIGHT } from '@civ-clone/ui-map-3d/water';
+import { LAKE_FLOOR } from '@civ-clone/ui-map-3d/terrain/lakes';
 import { CEILING } from '@civ-clone/ui-map-3d/camera/pick';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import { SURFACES, terrainEntry } from '@civ-clone/ui-models-builtin/terrain';
@@ -731,8 +732,8 @@ ids.forEach((topologyId) => {
     [[], true, [[2, 3]], true]
   );
 
-  // Water is what the engine says is water (`tile.isWater`), whatever the terrain's called: a lake among plains, the
-  //  sea's floor beside the shore.
+  // Water is what the engine says is water (`tile.isWater`), whatever the terrain's called: here, among plains, a lake
+  //  of one square (`terrain/lakes.ts`), its floor as deep as a lake's at its middle.
   const lake = createRelief({
     layout,
     source: sourceFor(topology, (x, y) =>
@@ -741,9 +742,10 @@ ids.forEach((topologyId) => {
   });
 
   expect(
-    'a square the engine says is water, of a terrain the table doesn’t know, is the sea’s floor beside the shore, of sand',
+    'a square the engine says is water, of a terrain the table doesn’t know, is a floor under the water, no deeper than a lake’s, of sand',
     [
-      lake.height(5.5, 5.5) < 0 && lake.height(5.5, 5.5) > -0.08,
+      // Give or take the roughness its terrain's noise puts on it.
+      lake.height(5.5, 5.5) < 0 && lake.height(5.5, 5.5) > LAKE_FLOOR - 0.005,
       SURFACES[
         lake
           .sample(5.5, 5.5)

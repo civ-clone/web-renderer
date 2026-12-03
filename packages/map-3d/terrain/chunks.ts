@@ -38,6 +38,8 @@ export type ChunkMesh = {
   surfacesB: Uint8Array;
   // How much of what the ground's blended from is water squares at each point, from 0 to 255 (`GroundSample#shore`).
   shore: Uint8Array;
+  // How much of that water is a lake's at each point, from 0 to 255 (`GroundSample#lake`), for the sea's surface.
+  lake: Uint8Array;
   // 1 at each point on a square never seen, and 0 elsewhere, for the cloud over them, and the grid's lines not on them.
   unseen: Float32Array;
   indices: Uint32Array;
@@ -165,6 +167,7 @@ export const buildChunk = (
     surfacesA = new Uint8Array(points * 4),
     surfacesB = new Uint8Array(points * 4),
     shore = new Uint8Array(points),
+    lake = new Uint8Array(points),
     unseen = new Float32Array(points);
 
   // Each point sampled once: its height, and its colour if it's the chunk's own.
@@ -184,6 +187,7 @@ export const buildChunk = (
             Math.round(share * 255);
         });
         shore[point] = Math.round(sampled.shore * 255);
+        lake[point] = Math.round(sampled.lake * 255);
         unseen[point] = sampled.unseen ? 1 : 0;
       }
     }
@@ -304,6 +308,7 @@ export const buildChunk = (
     surfacesA,
     surfacesB,
     shore,
+    lake,
     unseen,
     indices,
     river:

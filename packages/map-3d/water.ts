@@ -14,6 +14,10 @@
 // At the sea's edge, its foam and the water clear over the land just under it are each a band about as wide however
 //  gently the land falls away under the water (`SHORE`, #1508): by about how far from the shore each point is, its
 //  depth over how steeply the land falls there, read from the same texture a point either side.
+//
+// A lake (`terrain/lakes.ts`) is the same surface, but its water is a river's (`riverMaterial.ts`), lighter where it's
+//  shallow and darker and greener where it's deep, with less foam and a wider clear band at its shore, as still water
+//  has (`LAKE`): by how much of each point's water is a lake's, which the texture holds too, so the two blend.
 
 import {
   ClampToEdgeWrapping,
@@ -34,6 +38,7 @@ import {
 } from 'three';
 import { ChunkMesh } from './terrain/chunks';
 import { glslNumber, smooth } from './terrain/cover';
+import { RIVER_WATER } from './riverMaterial';
 
 /** How the land's points lie on the ground: how many across and down, how far apart, and whether it wraps down. */
 export type Ground = {
@@ -86,25 +91,44 @@ export const SHORE = {
   level: 0.02,
 } as const;
 
+/**
+ * A lake's water, where it's different from the sea's (`SHORE`): as much as `foamShare` of its colour foam at the
+ *  shore, as it's still; clear over the land to `clearTo` from it; and a river's colour (`RIVER_WATER`), its banks' at
+ *  the shore, wholly its middle's by `deep` deep.
+ */
+export const LAKE = {
+  foamShare: 0.15,
+  clearTo: 0.06,
+  deep: 0.04,
+} as const;
+
+/** `sea`'s, `lake` of the way to `lakes` (a lake's, `LAKE`), as the shader mixes them. */
+const byLake = (sea: number, lakes: number, lake: number): number =>
+  sea + (lakes - sea) * lake;
+
 /** About how far from the shore water `depth` deep is, where the land under it falls away `falls` a unit. */
 export const fromShore = (depth: number, falls: number): number =>
   Math.max(0, depth) / Math.max(SHORE.level, falls);
 
 /**
  * How much foam there is in the sea `depth` deep (more than 0: it's drawn nowhere else), where the land under it falls
- *  away `falls` a unit. A river's foam is `terrain/ribbons.ts`'s `foamAt`.
+ *  away `falls` a unit, and `lake` of its water is a lake's. A river's foam is `terrain/ribbons.ts`'s `foamAt`.
  */
-export const shoreFoam = (depth: number, falls: number): number =>
+export const shoreFoam = (depth: number, falls: number, lake = 0): number =>
   (1 - smooth(SHORE.foamNear, SHORE.foamFar, fromShore(depth, falls))) *
-  SHORE.foamShare;
+  byLake(SHORE.foamShare, LAKE.foamShare, lake);
 
 /**
  * How much of the land under the sea `depth` deep (more than 0) shows through it there, where the land falls away
- *  `falls` a unit: from 0.06, as little as ever shows, to 1, all of it.
+ *  `falls` a unit, and `lake` of its water is a lake's: from 0.06, as little as ever shows, to 1, all of it.
  */
-export const shoreClear = (depth: number, falls: number): number =>
+export const shoreClear = (depth: number, falls: number, lake = 0): number =>
   1 -
-  smooth(0, SHORE.clearTo, fromShore(depth, falls)) *
+  smooth(
+    0,
+    byLake(SHORE.clearTo, LAKE.clearTo, lake),
+    fromShore(depth, falls)
+  ) *
     smooth(0, SHORE.clearUnder, depth) *
     0.94;
 
@@ -141,6 +165,8 @@ uniform vec2 size;
 uniform vec3 shallow;
 uniform vec3 deep;
 uniform vec3 foam;
+uniform vec3 lakeShallow;
+uniform vec3 lakeDeep;
 uniform vec3 sky;
 uniform vec3 sunDirection;
 uniform vec3 sunColour;
@@ -175,8 +201,17 @@ void main() {
   ) / (2.0 * cell));
   float fromShore = depth / max(${glslNumber(SHORE.level)}, falls);
 
+  // How much of the water here is a lake's, in a river's colours (\`LAKE\`).
+  float lake = here.a;
+
   vec3 toEye = normalize(cameraPosition - vWorld);
-  vec3 colour = mix(shallow, deep, smoothstep(0.0, 0.12, depth));
+  vec3 colour = mix(
+    mix(shallow, deep, smoothstep(0.0, 0.12, depth)),
+    mix(lakeShallow, lakeDeep, smoothstep(0.0, ${glslNumber(
+      LAKE.deep
+    )}, depth)),
+    lake
+  );
 
   // The sky in the water, more at a low angle (Fresnel), and the sun's glint.
   float fresnel = pow(1.0 - clamp(toEye.y, 0.0, 1.0), 5.0);
@@ -188,13 +223,15 @@ void main() {
   // Foam along the shore, and the water clear over the land just under it (\`shoreFoam\`, \`shoreClear\`).
   colour = mix(colour, foam, (1.0 - smoothstep(${glslNumber(
     SHORE.foamNear
-  )}, ${glslNumber(SHORE.foamFar)}, fromShore)) * ${glslNumber(
+  )}, ${glslNumber(SHORE.foamFar)}, fromShore)) * mix(${glslNumber(
   SHORE.foamShare
-)});
+)}, ${glslNumber(LAKE.foamShare)}, lake));
 
-  gl_FragColor = vec4(colour, smoothstep(0.0, ${glslNumber(
+  gl_FragColor = vec4(colour, smoothstep(0.0, mix(${glslNumber(
     SHORE.clearTo
-  )}, fromShore) * smoothstep(0.0, ${glslNumber(
+  )}, ${glslNumber(
+  LAKE.clearTo
+)}, lake), fromShore) * smoothstep(0.0, ${glslNumber(
   SHORE.clearUnder
 )}, depth) * 0.94);
 
@@ -217,7 +254,7 @@ export const WHOLE_FROM = 4096;
 const HEIGHT = 0,
   NEVER_SEEN = 1,
   CLOUD = 2,
-  LAID = 3,
+  LAKE_SHARE = 3,
   CHANNELS = 4;
 
 /** The sea's surface, and the land's heights it reads. */
@@ -225,6 +262,9 @@ export class Water {
   readonly mesh: Mesh<PlaneGeometry, ShaderMaterial>;
   #ground: Ground;
   #heights: Uint16Array;
+  // Whether a chunk has been laid over each point yet, as only then does a square seen clear its cloud rather than have
+  //  none.
+  #laid: Uint8Array;
   #texture: DataTexture;
   // The points whose cloud is clearing, by their place in the texture: how much there was when it began, and when it
   //  began, in seconds, once it has (the first `clear` after they're seen).
@@ -237,15 +277,15 @@ export class Water {
     this.#ground = ground;
     // Half floats, which every WebGL2 can filter: at sea level, -0.2 to about 1.2, they're good to a thousandth. Four a point:
     //  its height; whether it's never been seen, which nothing has been yet, where no water's drawn; how much cloud is
-    //  over it, the same but as it clears; and whether a chunk has been laid over it yet, as only then does a square
-    //  seen clear its cloud rather than have none.
+    //  over it, the same but as it clears; and how much of its water is a lake's (`GroundSample#lake`).
     this.#heights = new Uint16Array(ground.columns * ground.rows * CHANNELS);
+    this.#laid = new Uint8Array(ground.columns * ground.rows);
 
     for (let at = 0; at < this.#heights.length; at += CHANNELS) {
       this.#heights[at + HEIGHT] = DataUtils.toHalfFloat(0);
       this.#heights[at + NEVER_SEEN] = DataUtils.toHalfFloat(1);
       this.#heights[at + CLOUD] = DataUtils.toHalfFloat(1);
-      this.#heights[at + LAID] = DataUtils.toHalfFloat(0);
+      this.#heights[at + LAKE_SHARE] = DataUtils.toHalfFloat(0);
     }
 
     this.#texture = new DataTexture(
@@ -275,6 +315,8 @@ export class Water {
           shallow: { value: SHALLOW.clone() },
           deep: { value: DEEP.clone() },
           foam: { value: FOAM.clone() },
+          lakeShallow: { value: new Color(RIVER_WATER.shallow) },
+          lakeDeep: { value: new Color(RIVER_WATER.deep) },
           sky: { value: sky.clone() },
           sunDirection: { value: new Vector3(0.5, 0.7, 0.4).normalize() },
           sunColour: { value: new Color('#fff0d8') },
@@ -302,8 +344,8 @@ export class Water {
   }
 
   /**
-   * The chunk at its corner (`u`, `v`): its points' heights written into the ground the surface reads, and which are
-   *  never seen. A point seen since its chunk was last laid has its water at once, and its cloud clears (`clear`).
+   * The chunk at its corner (`u`, `v`): its points' heights written into the ground the surface reads, which are
+   *  never seen, and how much of each one's water is a lake's. A point seen since its chunk was last laid has its water at once, and its cloud clears (`clear`).
    */
   setChunk(mesh: ChunkMesh): void {
     const { columns, rows, spacingU, spacingV } = this.#ground,
@@ -328,9 +370,12 @@ export class Water {
           mesh.positions[point * 3 + 1] ?? 0
         );
         this.#heights[at + NEVER_SEEN] = DataUtils.toHalfFloat(unseen);
+        this.#heights[at + LAKE_SHARE] = DataUtils.toHalfFloat(
+          (mesh.lake[point] ?? 0) / 255
+        );
 
         // Seen, where its cloud's been drawn: it clears from there, if it isn't already. Otherwise, as it is.
-        if (unseen === 0 && cloud > 0 && this.#channel(at + LAID) > 0.5) {
+        if (unseen === 0 && cloud > 0 && this.#laid[place] === 1) {
           if (!this.#clearing.has(place)) {
             this.#clearing.set(place, { from: cloud, start: null });
           }
@@ -339,7 +384,7 @@ export class Water {
           this.#heights[at + CLOUD] = DataUtils.toHalfFloat(unseen);
         }
 
-        this.#heights[at + LAID] = DataUtils.toHalfFloat(1);
+        this.#laid[place] = 1;
       }
     }
 

@@ -8,7 +8,12 @@
 //    for the first time seen, it has none; only the points clearing are sent, once the whole texture has been.
 
 import { Color, Vector3 } from 'three';
-import Water, { Clouds, SHORE, WHOLE_FROM } from '@civ-clone/ui-map-3d/water';
+import Water, {
+  Clouds,
+  LAKE,
+  SHORE,
+  WHOLE_FROM,
+} from '@civ-clone/ui-map-3d/water';
 import { ChunkMesh } from '@civ-clone/ui-map-3d/terrain/chunks';
 
 const failures: string[] = [];
@@ -57,6 +62,7 @@ const ground = {
       surfacesA: new Uint8Array(36),
       surfacesB: new Uint8Array(36),
       shore: new Uint8Array(9),
+      lake: new Uint8Array(9),
       river: null,
       // The middle point alone on a square never seen.
       unseen: new Float32Array(9)
@@ -358,10 +364,10 @@ water.dispose();
     [
       shader.includes(`float fromShore = depth / max(${SHORE.level}, falls);`),
       shader.includes(
-        `smoothstep(${SHORE.foamNear}, ${SHORE.foamFar}, fromShore)) * ${SHORE.foamShare}`
+        `smoothstep(${SHORE.foamNear}, ${SHORE.foamFar}, fromShore)) * mix(${SHORE.foamShare}, ${LAKE.foamShare}, lake)`
       ),
       shader.includes(
-        `smoothstep(0.0, ${SHORE.clearTo}, fromShore) * smoothstep(0.0, ${SHORE.clearUnder}, depth) * 0.94`
+        `smoothstep(0.0, mix(${SHORE.clearTo}, ${LAKE.clearTo}, lake), fromShore) * smoothstep(0.0, ${SHORE.clearUnder}, depth) * 0.94`
       ),
       /texture2D\(ground, uv - vec2\(texel\.x, 0\.0\)\)\.r - texture2D\(ground, uv \+ vec2\(texel\.x, 0\.0\)\)\.r/.test(
         shader

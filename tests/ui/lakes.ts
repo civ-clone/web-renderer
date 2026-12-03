@@ -1,0 +1,480 @@
+// Lakes on the 3D map (#1509), without a GPU to draw them:
+//  - a lake is a body of water no more than `LAKE_MOST` squares, joined as the topology's neighbours are, with no
+//    square never seen beside it (`lakesOf`);
+//  - on each grid, the land's points say how much of their water is a lake's: all of it in a lake and down a river's
+//    channel to it, none at sea or inland; a lake's floor is deeper at its middle than the sea's at its shore;
+//  - a square seen that closes a lake in, or joins it to the sea, changes the lake's squares, though their terrain
+//    hasn't;
+//  - the sea's surface writes each point's lake share where its shader reads it, and draws a lake in a river's colours
+//    with less foam and a wider clear band, as its tested copies (`shoreFoam`, `shoreClear`) do with the same numbers;
+//  - a river's water reads the same share at a mouth, to come to a lake's colour rather than the sea's.
+
+import { Color, DataUtils, ShaderLib } from 'three';
+import topologyFor, { Topology } from '@civ-clone/ui-client/lib/topologyFor';
+import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';
+import createRelief, {
+  ReliefSource,
+} from '@civ-clone/ui-map-3d/terrain/relief';
+import {
+  LAKE_FLOOR,
+  LAKE_MOST,
+  lakesOf,
+} from '@civ-clone/ui-map-3d/terrain/lakes';
+import { seaFloor } from '@civ-clone/ui-models-builtin/terrain';
+import Water, {
+  LAKE,
+  SHORE,
+  shoreClear,
+  shoreFoam,
+} from '@civ-clone/ui-map-3d/water';
+import { ChunkMesh } from '@civ-clone/ui-map-3d/terrain/chunks';
+import { riverMaterial } from '@civ-clone/ui-map-3d/riverMaterial';
+import { TopologyId } from '@civ-clone/ui-protocol/topology';
+import generateWorld from '@civ-clone/ui-map-3d/debug/generateWorld';
+
+const failures: string[] = [];
+let checks = 0;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+  checks++;
+
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    failures.push(
+      `${description}\n    expected: ${JSON.stringify(
+        expected
+      )}\n    actual:   ${JSON.stringify(actual)}`
+    );
+  }
+};
+
+// `lakesOf` on a line of squares, each joined to the next: water and never seen as given.
+{
+  const line = (water: string): boolean[] =>
+      lakesOf(
+        [...water].map((square) => square === '~'),
+        [...water].map((square) => square === '?'),
+        (at) => [at - 1, at + 1].filter((n) => n >= 0 && n < water.length)
+      ),
+    marked = (lake: boolean[]): string =>
+      lake.map((isLake) => (isLake ? 'L' : '.')).join('');
+
+  expect(
+    'a body of water closed in by land, no bigger than the most, is a lake; a bigger one, one beside a square never seen, and land are not',
+    [
+      marked(line('#~~#')),
+      marked(line(`#${'~'.repeat(LAKE_MOST)}#`)),
+      marked(line(`#${'~'.repeat(LAKE_MOST + 1)}#`)),
+      marked(line('#~~?')),
+      marked(line('~~#~#')),
+    ],
+    [
+      '.LL.',
+      `.${'L'.repeat(LAKE_MOST)}.`,
+      '.'.repeat(LAKE_MOST + 3),
+      '....',
+      // The line's ends have no neighbour past them: a body at the edge of a world that doesn't wrap is closed there.
+      'LL.L.',
+    ]
+  );
+}
+
+// On each grid: grassland, with the sea down its first two columns, a lake of two squares, and a river into it.
+const width = 12,
+  height = 10,
+  ids: TopologyId[] = ['square', 'staggered-iso', 'hex-odd-r'];
+
+const sourceFor = (
+  topology: Topology,
+  terrainAt: (x: number, y: number) => string,
+  rivers: (x: number, y: number) => boolean
+): ReliefSource => {
+  const list = (directions: readonly string[], x: number, y: number) =>
+    directions
+      .map((direction) => topology.neighbour(x, y, direction as never))
+      .filter((square): square is [number, number] => square !== null);
+
+  return {
+    width,
+    height,
+    wrapsY: topology.wrapsY(),
+    terrainAt,
+    waterAt: (x, y) => terrainAt(x, y) === 'Ocean',
+    neighbours: (x, y) => list(topology.directions(), x, y),
+    riverAt: rivers,
+    edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
+  };
+};
+
+ids.forEach((topologyId) => {
+  const topology = topologyFor({ width, height, topologyId }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    key = ([x, y]: readonly [number, number]) => `${x},${y}`,
+    neighbours = (x: number, y: number): [number, number][] =>
+      topology
+        .directions()
+        .map((direction) => topology.neighbour(x, y, direction))
+        .filter((square): square is [number, number] => square !== null),
+    lake: [number, number][] = [
+      [7, 4],
+      topology.neighbour(7, 4, topology.edgeDirections()[0]!)!,
+    ],
+    lakeKeys = new Set(lake.map(key)),
+    // Beside the lake, across an edge, but not beside the other square of it, nor the sea.
+    river = topology
+      .edgeDirections()
+      .map((direction) => topology.neighbour(7, 4, direction)!)
+      .find(
+        (square) =>
+          !lakeKeys.has(key(square)) &&
+          !neighbours(...lake[1]!).some((there) => key(there) === key(square))
+      )!,
+    // The river's square upstream: beside it across an edge, away from the lake.
+    upstream = topology
+      .edgeDirections()
+      .map((direction) => topology.neighbour(...river, direction)!)
+      .find(
+        (square) =>
+          !lakeKeys.has(key(square)) &&
+          !lake.some(([x, y]) =>
+            neighbours(x, y).some((there) => key(there) === key(square))
+          )
+      )!,
+    // Beside the lake, but not beside the river: never seen, at first.
+    hidden = neighbours(...lake[1]!).find(
+      (square) =>
+        !lakeKeys.has(key(square)) &&
+        key(square) !== key(river) &&
+        !neighbours(...river).some((there) => key(there) === key(square))
+    )!,
+    terrain = new Map<string, string>([[key(hidden), 'Unknown']]),
+    // The lake as it's seen, with no river, and all seen, with the river into it.
+    terrainAt =
+      (seen: Map<string, string>) =>
+      (x: number, y: number): string =>
+        seen.get(`${x},${y}`) ??
+        (x < 2 || lakeKeys.has(`${x},${y}`) ? 'Ocean' : 'Grassland'),
+    relief = createRelief({
+      layout,
+      source: sourceFor(topology, terrainAt(terrain), () => false),
+    }),
+    fed = createRelief({
+      layout,
+      source: sourceFor(
+        topology,
+        terrainAt(new Map()),
+        (x, y) => key([x, y]) === key(river) || key([x, y]) === key(upstream)
+      ),
+    }),
+    middle = (x: number, y: number) => relief.sample(...layout.centre(x, y)),
+    fedMiddle = (x: number, y: number) => fed.sample(...layout.centre(x, y));
+
+  expect(
+    `${topologyId}: a lake beside a square never seen isn't one`,
+    middle(...lake[0]!).lake,
+    0
+  );
+
+  // Seen: grassland, so the lake's closed in. Its squares have changed, though only the one seen has.
+  terrain.set(key(hidden), 'Grassland');
+
+  const closed = relief.refresh([hidden]).map(key);
+
+  expect(
+    `${topologyId}: a square seen that closes a lake in changes the lake's squares too`,
+    [
+      closed.includes(key(hidden)),
+      lake.every((square) => closed.includes(key(square))),
+    ],
+    [true, true]
+  );
+
+  // How much of each point's water is a lake's, where it's under the sea's level: all round the river's squares, its
+  //  channel, some of it further from the lake's squares than the land's height is blended from.
+  const channel = [river, upstream]
+      .flatMap((square) => {
+        const [ru, rv] = layout.centre(...square);
+
+        return Array.from({ length: 13 * 13 }, (_, step) =>
+          fed.sample(
+            ru + ((step % 13) - 6) * 0.1,
+            rv + (Math.floor(step / 13) - 6) * 0.1
+          )
+        );
+      })
+      .filter(({ height }) => height < 0),
+    seaShore = fedMiddle(1, 4),
+    inland = fedMiddle(10, 8);
+
+  expect(
+    `${topologyId}: a lake's water is all a lake's, as is a river's channel down to it; the sea's and the land's none`,
+    [
+      fedMiddle(...lake[0]!).lake,
+      fedMiddle(...lake[1]!).lake,
+      channel.length > 0,
+      channel.every(({ lake: share }) => share === 1),
+      fedMiddle(0, 4).lake,
+      seaShore.lake,
+      inland.lake,
+    ],
+    [1, 1, true, true, 0, 0, 0]
+  );
+
+  expect(
+    `${topologyId}: a lake's floor is deeper at its middle than the sea's at its shore, and about as deep as a lake's`,
+    [
+      fedMiddle(...lake[0]!).height < seaShore.height,
+      // Give or take the roughness its terrain's noise puts on it.
+      fedMiddle(...lake[0]!).height > LAKE_FLOOR - 0.005,
+      LAKE_FLOOR < seaFloor.shore,
+    ],
+    [true, true, true]
+  );
+
+  // Seen again as water joining it to the sea, along the row from the sea to the lake: no longer a lake, and its
+  //  squares have changed again.
+  for (let x = 2; x < 7; x++) {
+    terrain.set(`${x},4`, 'Ocean');
+  }
+
+  const opened = relief.refresh().map(key);
+
+  expect(
+    `${topologyId}: water seen that joins a lake to the sea makes it the sea's, and changes its squares`,
+    [
+      lake.every((square) => opened.includes(key(square))),
+      middle(...lake[0]!).lake,
+    ],
+    [true, 0]
+  );
+});
+
+// On each grid, a one-square lake two land squares from the sea: the share runs from the lake's to the sea's smoothly,
+//  with no step where a water square's reach ends (#1530), and the land between is partly a lake's.
+ids.forEach((topologyId) => {
+  const topology = topologyFor({ width, height, topologyId }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    relief = createRelief({
+      layout,
+      source: sourceFor(
+        topology,
+        (x, y) => (x < 2 || (x === 4 && y === 4) ? 'Ocean' : 'Grassland'),
+        () => false
+      ),
+    }),
+    [lu, lv] = layout.centre(4, 4),
+    step = 0.02,
+    across = 40,
+    grid = Array.from({ length: across * across }, (_, at) =>
+      relief.sample(
+        lu - 2.6 + (at % across) * step * 2.5,
+        lv - 1 + Math.floor(at / across) * step * 2.5
+      )
+    ),
+    // The most the share changes between two samples side by side, along rows and down columns.
+    steepest = grid.reduce((most, { lake }, at) => {
+      const right = at % across < across - 1 ? grid[at + 1]!.lake : lake,
+        below = at + across < grid.length ? grid[at + across]!.lake : lake;
+
+      return Math.max(most, Math.abs(right - lake), Math.abs(below - lake));
+    }, 0),
+    between = relief.sample(...layout.centre(3, 4)).lake;
+
+  expect(
+    `${topologyId}: a lake's share runs smoothly to the sea's across land beside both, and is partly a lake's there`,
+    [
+      relief.sample(lu, lv).lake,
+      // As steep as the land makes it, 0.18 at most here, not a step: switching from the land's share to the water's
+      //  where a water square's reach begins stepped 0.48 on the hex grid.
+      steepest < 0.25,
+      between > 0 && between < 1,
+    ],
+    [1, true, true]
+  );
+});
+
+// The debug world's hex lake (seed 5, two squares at (54, 21) and (54, 22)), fed by a river down two squares to its
+//  east, whose channel runs under the sea's level further from the lake's squares than the land's height is blended
+//  from: nearly all of it's a lake's, from the land beside the lake, so the river comes to the lake's colour, not the
+//  sea's.
+{
+  const debug = generateWorld({
+      topologyId: 'hex-odd-r',
+      width: 80,
+      height: 50,
+      seed: 5,
+      seen: 1,
+    }),
+    { topology, layout, terrain } = debug,
+    list = (directions: readonly string[], x: number, y: number) =>
+      directions
+        .map((direction) => topology.neighbour(x, y, direction as never))
+        .filter((square): square is [number, number] => square !== null),
+    relief = createRelief({
+      layout,
+      seed: 5,
+      source: {
+        width: 80,
+        height: 50,
+        wrapsY: topology.wrapsY(),
+        terrainAt: (x, y) => terrain[y]![x]!,
+        waterAt: (x, y) => terrain[y]![x] === 'Ocean',
+        neighbours: (x, y) => list(topology.directions(), x, y),
+        edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
+        riverAt: (x, y) => terrain[y]![x] === 'River',
+      },
+    }),
+    [cu, cv] = layout.centre(54, 21),
+    // East of the lake's first square, where the river comes in, the sea being west of it.
+    under = Array.from({ length: 9 * 13 }, (_, step) =>
+      relief.sample(
+        cu + (step % 9) * 0.2,
+        cv + (Math.floor(step / 9) - 6) * 0.2
+      )
+    ).filter(({ height }) => height < 0);
+
+  expect(
+    'the debug world’s hex lake: a river’s channel to it under the sea’s level, out of the lake’s own reach, is nearly all a lake’s',
+    [
+      terrain[21]![55],
+      terrain[22]![55],
+      under.length > 0,
+      under.every(({ lake }) => lake > 0.95),
+    ],
+    ['River', 'River', true, true]
+  );
+}
+
+// The sea's surface: each point's lake share where the shader reads it.
+{
+  const ground = {
+      columns: 8,
+      rows: 4,
+      spacingU: 0.5,
+      spacingV: 0.5,
+      wrapsV: false,
+    },
+    water = new Water(ground, new Color('#9fb3c4')),
+    positions = new Float32Array(9 * 3),
+    lake = new Uint8Array(9);
+
+  for (let b = 0; b < 3; b++) {
+    for (let a = 0; a < 3; a++) {
+      positions.set([a * 0.5, -0.05, b * 0.5], (b * 3 + a) * 3);
+    }
+  }
+
+  lake[4] = 255;
+  lake[5] = 128;
+
+  const mesh: ChunkMesh = {
+    u: 0,
+    v: 0,
+    positions,
+    normals: new Float32Array(27),
+    colours: new Float32Array(27),
+    surfacesA: new Uint8Array(36),
+    surfacesB: new Uint8Array(36),
+    shore: new Uint8Array(9),
+    lake,
+    unseen: new Float32Array(9),
+    indices: new Uint32Array(0),
+    river: null,
+  };
+
+  water.setChunk(mesh);
+
+  const data = water.texture().image.data as Uint16Array,
+    shareAt = (column: number, row: number): number =>
+      Math.round(
+        DataUtils.fromHalfFloat(
+          data[(row * ground.columns + column) * 4 + 3]!
+        ) * 100
+      ) / 100;
+
+  expect(
+    'the sea’s surface reads each point’s lake share from its texture’s fourth channel, as the chunk gives it',
+    [shareAt(1, 1), shareAt(2, 1), shareAt(0, 0), shareAt(5, 3)],
+    [1, 0.5, 0, 0]
+  );
+
+  const shader = water.mesh.material.fragmentShader;
+
+  expect(
+    'the sea’s shader draws a lake in a river’s colours, with less foam and a wider clear band, as its tested copies do, with their numbers',
+    [
+      shader.includes('float lake = here.a;'),
+      shader.includes(`smoothstep(0.0, ${LAKE.deep}, depth)), lake`) ||
+        shader.includes(`smoothstep(0.0, ${LAKE.deep}, depth)),\n    lake`),
+      shader.includes(`mix(${SHORE.foamShare}, ${LAKE.foamShare}, lake)`),
+      shader.includes(`mix(${SHORE.clearTo}, ${LAKE.clearTo}, lake)`),
+    ],
+    [true, true, true, true]
+  );
+
+  // Still water: less foam at its shore than the sea's, and clear over the land further out.
+  expect(
+    'a lake has less foam than the sea at its shore, clear further out, and is the sea where none of it is a lake’s',
+    [
+      shoreFoam(0.0004, 0.02, 1) < shoreFoam(0.0004, 0.02, 0),
+      shoreClear(0.001, 0.02, 1) > shoreClear(0.001, 0.02, 0),
+      shoreFoam(0.0004, 0.02),
+      shoreClear(0.001, 0.02),
+    ],
+    [true, true, shoreFoam(0.0004, 0.02, 0), shoreClear(0.001, 0.02, 0)]
+  );
+
+  // A river's water at a mouth: a lake's colour as much as the water there is a lake's, read from the same texture.
+  const river = riverMaterial(
+      { u: 4, v: null },
+      new Color('#9fb3c4'),
+      water.texture(),
+      ground
+    ),
+    compiled = {
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: ShaderLib.standard.vertexShader,
+      fragmentShader: ShaderLib.standard.fragmentShader,
+    };
+
+  river.onBeforeCompile(compiled as never, undefined as never);
+
+  expect(
+    'a river’s water comes to a lake’s colour at a mouth, as much as the water there is a lake’s, read where the sea’s surface reads it',
+    [
+      compiled.uniforms['riverLakes']?.value === water.texture(),
+      JSON.stringify(compiled.uniforms['riverCell']?.value),
+      JSON.stringify(compiled.uniforms['riverSize']?.value),
+      compiled.fragmentShader.includes(
+        'texture2D(riverLakes, (vRiverWorld.xz / riverCell + 0.5) / riverSize).a'
+      ),
+      compiled.fragmentShader.includes(
+        'mix(seaShallow, riverShallow, riverLake)'
+      ),
+    ],
+    [true, '{"x":0.5,"y":0.5}', '{"x":8,"y":4}', true, true]
+  );
+
+  water.dispose();
+  river.dispose();
+}
+
+if (failures.length > 0) {
+  process.stderr.write(
+    `FAIL lakes: ${
+      failures.length
+    } of ${checks} checks failed\n  ${failures.join('\n  ')}\n`
+  );
+  process.exit(1);
+}
+
+process.stdout.write(`PASS lakes (${checks} checks)\n`);

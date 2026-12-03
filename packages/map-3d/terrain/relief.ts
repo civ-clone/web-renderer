@@ -48,6 +48,7 @@ import {
   underLand,
 } from './rivers';
 import { leavingWay } from '../ways';
+import { LAKE_FLOOR, lakesOf } from './lakes';
 import {
   Relief,
   ReliefShape,
@@ -57,6 +58,12 @@ import {
   terrainEntry,
   unknownTerrain,
 } from '@civ-clone/ui-models-builtin/terrain';
+
+/**
+ * How much heavier the water squares' lake share counts than the land beside water's, at a point both reach: enough
+ *  that a lake's own water stays a lake's beside land that's beside the sea too.
+ */
+const LAKE_WATER_WEIGHT = 8;
 
 /** What the relief needs of the world: its size, each square's terrain, and each square's neighbours. */
 export type ReliefSource = {
@@ -90,6 +97,12 @@ export type GroundSample = {
   // How much of what its ground's blended from, weighed as its surfaces are, is water squares: 1 at sea, 0 inland,
   //  between at the shore, whatever its height (though above the sea's level its surfaces take none of theirs).
   shore: number;
+  // How much of the water its height's blended from, weighed as that is, is a lake's (`terrain/lakes.ts`): of the water
+  //  squares, and of the land's beside water, as much as the water beside it is (`Square#lake`), so it reaches down a
+  //  river's channel to a lake; the water's weighed heavier (`LAKE_WATER_WEIGHT`). 1 in a lake and at its shore, a
+  //  little less where its banks are beside the sea too (about 0.9 at its shore there), 0 at sea, and where there's
+  //  none.
+  lake: number;
   // Whether the point is on a square never seen, which cloud covers.
   unseen: boolean;
 };
@@ -154,6 +167,7 @@ const flatUnseen = (): GroundSample => ({
   colour: [...UNSEEN_COLOUR],
   surfaces: SURFACES.map(() => 0),
   shore: 0,
+  lake: 0,
   unseen: true,
 });
 
@@ -192,6 +206,9 @@ type Square = {
   surface: number;
   // Whether it's water, as the engine says.
   water: boolean;
+  // How much of its water is a lake's (`terrain/lakes.ts`): a water square's, all or none; a land square's, as much as
+  //  the water squares beside it are; and none where there are none.
+  lake: number | null;
   unknown: boolean;
   peak: { u: number; v: number; scale: number };
 };
@@ -344,6 +361,8 @@ export const createRelief = ({
     madeFrom: number[][] = [],
     // Which squares a range joins: peaks seen, on land.
     ranged: boolean[] = [],
+    // Which squares are a lake's (`terrain/lakes.ts`).
+    lakes: boolean[] = [],
     // Which squares never seen have a square seen beside them, across an edge or a corner: those whose land carries on
     //  what's seen. No point of any other is within `UNDER_CLOUD.flat` of land seen, on any grid (the relief suite
     //  checks), so any other is flat.
@@ -458,14 +477,45 @@ export const createRelief = ({
     const distance = distancesFromLand(
         names.map((name, at) => name !== 'Unknown' && !water[at])
       ),
+      // A square seen can make a lake of water some way off, or the sea of one, which hasn't changed itself, but whose
+      //  water and shore have: so each of those is changed too.
+      lake = lakesOf(
+        water,
+        names.map((name) => name === 'Unknown'),
+        (at) =>
+          source
+            .neighbours(at % width, Math.floor(at / width))
+            .map(([x, y]) => index(x, y))
+            .filter((there): there is number => there !== null)
+      ),
       changed: [number, number][] = [];
 
     now.forEach((was, at) => {
-      if (read[at] !== was) {
+      if (read[at] !== was || (lakes[at] ?? false) !== lake[at]) {
         changed.push([at % width, Math.floor(at / width)]);
       }
     });
     read = now;
+    lakes = lake;
+
+    // How much of the water beside the land at `at` is a lake's, if there's any.
+    const besideLake = (at: number): number | null => {
+      let beside = 0,
+        laked = 0;
+
+      source
+        .neighbours(at % width, Math.floor(at / width))
+        .forEach(([x, y]) => {
+          const there = index(x, y);
+
+          if (there !== null && water[there] === true) {
+            beside++;
+            laked += lake[there] === true ? 1 : 0;
+          }
+        });
+
+      return beside > 0 ? laked / beside : null;
+    };
 
     squares = entries.map((entry, at) => {
       const unknown = entry === unknownTerrain,
@@ -479,23 +529,26 @@ export const createRelief = ({
           colour: linear(entry.colour),
           surface: SURFACES.indexOf(entry.surface),
           water: false,
+          lake: besideLake(at),
           unknown,
           peak,
         };
       }
 
-      // The sea's floor, from shallow at the shore to deep `reach` squares out.
+      // The sea's floor, from shallow at the shore to deep `reach` squares out; a lake's, deeper than that at its middle.
       const out = Math.min(distance[at] ?? Infinity, seaFloor.reach),
-        depth =
-          seaFloor.shore +
-          ((seaFloor.deep - seaFloor.shore) * Math.max(0, out - 1)) /
-            Math.max(1, seaFloor.reach - 1);
+        depth = lake[at]
+          ? LAKE_FLOOR
+          : seaFloor.shore +
+            ((seaFloor.deep - seaFloor.shore) * Math.max(0, out - 1)) /
+              Math.max(1, seaFloor.reach - 1);
 
       return {
         relief: { ...entry.relief, base: depth },
         colour: linear(entry.colour),
         surface: SURFACES.indexOf('sand'),
         water: true,
+        lake: lake[at] === true ? 1 : 0,
         unknown,
         peak,
       };
@@ -1386,6 +1439,11 @@ export const createRelief = ({
       surfaces = SURFACES.map(() => 0),
       surfaced = 0,
       watered = 0,
+      // The water squares' part of the height's weights, and the lakes'; and the same of the land beside water.
+      waterWeight = 0,
+      lakeWeight = 0,
+      besideWeight = 0,
+      besideLakeWeight = 0,
       red = 0,
       green = 0,
       blue = 0,
@@ -1437,6 +1495,16 @@ export const createRelief = ({
         }
 
         total += w;
+
+        if (square.lake !== null && !square.unknown) {
+          if (square.water) {
+            waterWeight += w;
+            lakeWeight += square.lake * w;
+          } else {
+            besideWeight += w;
+            besideLakeWeight += square.lake * w;
+          }
+        }
       }
 
       if (peakW > 0) {
@@ -1569,6 +1637,7 @@ export const createRelief = ({
             : ownSquare.colour,
         surfaces: SURFACES.map(() => 0),
         shore: 0,
+        lake: 0,
         unseen: true,
       };
     }
@@ -1586,6 +1655,15 @@ export const createRelief = ({
           : SURFACES.map((_, at) => (at === ownSquare.surface ? 1 : 0)),
       // How much of what it's blended from is water, whatever its height: where it's wet (`terrain/cover.ts`).
       shore: surfaced > 0 ? watered / surfaced : ownSquare.water ? 1 : 0,
+      // The water squares' share and the land beside water's, pooled with the water's weighed heavier
+      //  (`LAKE_WATER_WEIGHT`): mostly the water's within a lake, so a lake's banks beside the sea too take a little of
+      //  the sea's there; the land's where no water square reaches; and blended as smoothly as the kernel's weights
+      //  between, rather than stepping where a water square's reach ends (#1530).
+      lake:
+        waterWeight + besideWeight > 0
+          ? (LAKE_WATER_WEIGHT * lakeWeight + besideLakeWeight) /
+            (LAKE_WATER_WEIGHT * waterWeight + besideWeight)
+          : 0,
       unseen: false,
     };
   };
