@@ -5828,7 +5828,7 @@ const ruin = (
           dy = layer.ground(du, dv);
 
         layer.solid(
-          post,
+          cylinder,
           [du, dy + 0.009 * s, dv],
           [0.018 * s, 0.019 * s, 0.018 * s],
           stone,
@@ -5843,7 +5843,7 @@ const ruin = (
     const high = (0.045 + 0.06 * fraction(seed, n + 1)) * s;
 
     layer.solid(
-      post,
+      cylinder,
       [u, y + 0.01 * s + high / 2 - 0.004 * s, v],
       [0.02 * s, high, 0.02 * s],
       stone,
