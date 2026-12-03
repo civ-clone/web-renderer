@@ -781,6 +781,47 @@ expect(
       };
     });
 
+  // A set's reeds, taking more room than the built-in set's: each where its own room's clear of the unit's stand.
+  {
+    const reach = 1.5,
+      hosted = Array.from({ length: 20 }, (_, k) => {
+        const pond = pondOn(k + 1),
+          mesh = overlayMesh(0, 0, [
+            {
+              overlay: overlayFor(river, [], null, null, true)!,
+              place: {
+                ...pond.place,
+                plantModel: (kind: string) =>
+                  kind === 'reeds' || kind === 'bulrush' ? 'reedModel' : null,
+                plantReach: () => reach,
+              },
+            },
+          ]),
+          laid = mesh.plants['reedModel'] ?? new Float32Array();
+
+        return Array.from({ length: laid.length / PLANT_NUMBERS }, (_, n) => {
+          const [u, , v, tall] = laid.slice(
+            n * PLANT_NUMBERS,
+            n * PLANT_NUMBERS + 4
+          );
+
+          // Its room, as `roomOf` has it: its reach times its height.
+          return (
+            Math.hypot(u! - pond.centre[0], v! - pond.centre[1]) - reach * tall!
+          );
+        });
+      });
+
+    expect(
+      'a set’s reeds, taking more room, each keep out of the unit’s stand by their own room, and some still grow',
+      [
+        hosted.flat().every((clear) => clear >= STAND_REACH - 1e-6),
+        hosted.filter((ponds) => ponds.length > 0).length >= 15,
+      ],
+      [true, true]
+    );
+  }
+
   expect(
     'a pond’s square, with nothing else on it, is laid; round its shore, reeds and bulrushes in clumps from its shallows to its wet ground; ducks on its water, clear of the stand, on its surface; nearly every pond some; none without a pond',
     [

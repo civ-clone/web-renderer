@@ -6439,7 +6439,8 @@ const clearOnWater = (
   u: number,
   v: number,
   room: number,
-  stand = STAND_CLEAR
+  stand = STAND_CLEAR,
+  taken: readonly (readonly [number, number, number])[] = layer.taken
 ): boolean => {
   const [cu, cv] = layer.place.centre;
 
@@ -6449,9 +6450,7 @@ const clearOnWater = (
     layer.lines.every(
       ([a, b]) => distanceTo(u, v, a, b) >= LINE_CLEAR + room
     ) &&
-    layer.taken.every(
-      ([tu, tv, other]) => Math.hypot(u - tu, v - tv) >= other + room
-    )
+    taken.every(([tu, tv, other]) => Math.hypot(u - tu, v - tv) >= other + room)
   );
 };
 
@@ -6536,16 +6535,17 @@ const pondLife = (layer: Layer): void => {
             (POND_LIFE.inside + POND_LIFE.outside)
       );
 
-    if (!clearOnWater(layer, u, v, POND_LIFE.spread, POND_LIFE.stand)) {
-      continue;
-    }
-
-    const stalks =
-      POND_LIFE.stalks[0] +
-      Math.floor(
-        fraction(seed, clump * 7 + 403) *
-          (POND_LIFE.stalks[1] - POND_LIFE.stalks[0] + 1)
-      );
+    // Each stalk where its own room's clear (a set's reeds, `roomOf`, may take more than the built-in set's), of all
+    //  that was there before its clump, but not of the rest of its clump, which grows as close as reeds do; then all of
+    //  them taking their room.
+    const before = layer.taken.slice(),
+      grown: [number, number, number][] = [],
+      stalks =
+        POND_LIFE.stalks[0] +
+        Math.floor(
+          fraction(seed, clump * 7 + 403) *
+            (POND_LIFE.stalks[1] - POND_LIFE.stalks[0] + 1)
+        );
 
     for (let stalk = 0; stalk < stalks; stalk++) {
       const n = clump * 97 + stalk * 5 + 500,
@@ -6553,19 +6553,29 @@ const pondLife = (layer: Layer): void => {
         out = Math.sqrt(fraction(seed, n + 1)) * POND_LIFE.spread,
         plant = POND_REEDS[fraction(seed, n + 2) < 0.4 ? 1 : 0]!;
 
-      grow(
-        layer,
-        plant,
-        plant.kind,
-        u + Math.cos(turn) * out,
-        v + Math.sin(turn) * out,
-        plant.size[0] + fraction(seed, n + 3) * (plant.size[1] - plant.size[0]),
-        fraction(seed, n + 4) * Math.PI * 2,
-        fraction(seed, n + 2)
-      );
+      const su = u + Math.cos(turn) * out,
+        sv = v + Math.sin(turn) * out,
+        size =
+          plant.size[0] +
+          fraction(seed, n + 3) * (plant.size[1] - plant.size[0]),
+        room = roomOf(layer.place, plant.kind) * size;
+
+      if (clearOnWater(layer, su, sv, room, POND_LIFE.stand, before)) {
+        grow(
+          layer,
+          plant,
+          plant.kind,
+          su,
+          sv,
+          size,
+          fraction(seed, n + 4) * Math.PI * 2,
+          fraction(seed, n + 2)
+        );
+        grown.push([su, sv, room]);
+      }
     }
 
-    layer.taken.push([u, v, POND_LIFE.spread]);
+    layer.taken.push(...grown);
   }
 
   const ducks =
