@@ -49,8 +49,10 @@ import {
   RAPIDS,
   RIVER_LIFT,
   RibbonMesh,
+  TO_SEA,
   foamAt,
   ribbonOf,
+  toSeaAt,
 } from '@civ-clone/ui-map-3d/terrain/ribbons';
 import {
   buildChunk,
@@ -623,6 +625,44 @@ const flatArea = (mesh: {
         outOf(pooled, () => pool2.widths[0]!).every(Boolean),
       ],
       [true, true, true, true, true, true]
+    );
+  }
+
+  // How much a mouth's water is the sea's (`toSeaAt`): none up a river, a pool or a pond; on a mouth, more as its level
+  //  comes down to the sea's, none over `TO_SEA.from`, all of it at the sea's level.
+  {
+    const along = (each: typeof course, at: number) => {
+        const [pu, pv] = pointAlong(each, at);
+
+        return toSeaAt(each, 3, 4, 3 + pu, 4 + pv);
+      },
+      // From over `TO_SEA.from` down through the sea's level.
+      falling = courseFrom(0, 0, 0, 1, { mouth: true }),
+      ponded = courseFrom(0, 0, 0, 0, { pond: true });
+
+    falling.levels = falling.widths.map(
+      (_, step) => TO_SEA.from + 0.01 - step * 0.01
+    );
+    ponded.levels = ponded.widths.map(() => 0);
+
+    const shares = Array.from({ length: STEPS + 1 }, (_, at) =>
+      along(falling, at)
+    );
+
+    expect(
+      'a mouth’s water more the sea’s as its level comes down to it: none over its start, all of it at the sea’s level; none up a river or on a pond',
+      [
+        shares[0],
+        shares.every((share, at) => at === 0 || share >= shares[at - 1]!),
+        // Its level at the sea's 4 along, and under it after.
+        shares.slice(4).every((share) => share === 1),
+        shares.some((share) => share > 0 && share < 1),
+        Array.from({ length: STEPS + 1 }, (_, at) => along(course, at)).every(
+          (share) => share === 0
+        ),
+        toSeaAt(ponded, 3, 4, 3, 4),
+      ],
+      [0, true, true, true, true, 0]
     );
   }
 
