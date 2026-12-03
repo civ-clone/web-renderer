@@ -15,7 +15,7 @@ export type Link = {
   to: number | null;
   water: number | null;
   level: number;
-  toLevel?: number;
+  toLevel: number;
 };
 
 /**
@@ -48,7 +48,7 @@ export const flowsOf = (
 
     if (to !== null) {
       // A square only ever at a course's far end has its level from there.
-      levelled(to, toLevel ?? Infinity);
+      levelled(to, toLevel);
       joined.set(to, joined.get(to) ?? []);
       join(from, to);
       join(to, from);

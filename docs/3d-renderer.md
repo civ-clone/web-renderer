@@ -1235,14 +1235,15 @@ How plants are placed:
       it's still between two running either way from a divide. Worked out with its `deep` and `toSea`, once a point,
       from one nearest point on each course.
     - **Drawn** (`riverMaterial.ts`, `FLOW`): as a flow map. Its ripples (a noise about 30 to a unit, 0.002 high) and
-      its white water's noise are carried along each point's flow, 0.06 a second, four times as fast where it's all
-      white, for a cycle of 2 seconds, then back, in two layers half a cycle apart, each faded out as it's carried
-      back. So it never stretches however a river bends, and it's never seen going back. Each point's cycle is a little
-      off its neighbours', by a noise only 1.5 to a unit (`FLOW.phases`), so the river doesn't pulse all at once, yet
-      the pattern's carried smoothly rather than folded, as it would be by a noise as fine as the white water's. The
-      ripples tilt the water as the light's taken, and catch more or less of the sky as they slope one way or the other
-      (`FLOW.glint`), but not in its white water. The phase through a cycle is
-      worked out on the CPU, where the clock's a double, so it's as smooth however long the game's run.
+      its white water's noise are carried along each point's flow, 0.06 a second, for a cycle of 2 seconds, then back,
+      in two layers half a cycle apart, each faded out as it's carried back. So it never stretches however a river
+      bends, and it's never seen going back. It's no faster in its white water: that starts and stops within one of the
+      land's cells, and carried faster there, the pattern would fold at its head. Each point's cycle is a little off its
+      neighbours', by a noise 3 to a unit (`FLOW.phases`), so the river doesn't pulse all at once, yet the pattern's
+      carried smoothly rather than folded, as it would be by a noise as fine as the white water's (the suite checks
+      the bound). The ripples tilt the water as the light's taken, and catch more or less of the sky as they slope one
+      way or the other (`FLOW.glint`), but not in its white water. The phase through a cycle is worked out on the CPU,
+      where the clock's a double, so it's as smooth however long the game's run.
     - **Frames** (`MapView3D#flow`): drawn for it as for units idling (§10), only while a river that flows is near the
       camera and on the screen (`idlePoints`, its courses' squares, `Land#flowing`). Each frame for it only moves the
       water and draws. On the debug world at Delphi's mouth, on an M2 Pro, that's about 27 frames a second, each about

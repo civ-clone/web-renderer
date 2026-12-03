@@ -38,7 +38,8 @@ const WATER = RIVER_WATER.deep,
 
 /**
  * How a river's water flows (#1365): its ripples and white water carried down its course, in world units a second
- *  (`speed`), `rapids` times faster again where it's all white; the ripples about `ripples` to a unit, `height` high.
+ *  (`speed`), as fast in its white water as elsewhere, as its white water starts and stops within one of the land's
+ *  cells, and carried faster there, it would fold at its head; the ripples about `ripples` to a unit, `height` high.
  *  Each point's carried along for a `cycle` of seconds, then back, in two layers half a cycle apart, each faded out as
  *  it's carried back (a flow map), so it never stretches, however a river bends, and it's never seen going back. Each
  *  point's cycle is a little off its neighbours', by a noise only `phases` to a unit, so it's carried smoothly rather
@@ -47,12 +48,11 @@ const WATER = RIVER_WATER.deep,
  */
 export const FLOW = {
   speed: 0.06,
-  rapids: 3,
   cycle: 2,
   ripples: 30,
   height: 0.002,
   glint: 0.6,
-  phases: 1.5,
+  phases: 3,
 } as const;
 
 /** The uniforms that move a river's water, as `flowRivers` sets them. */
@@ -257,9 +257,7 @@ ${shader.fragmentShader
     float riverFirst = fract(riverPhase + riverStart);
     float riverSecond = fract(riverFirst + 0.5);
     float riverShare = 1.0 - abs(riverFirst * 2.0 - 1.0);
-    vec2 riverCarried = vFlow * ${glslNumber(
-      FLOW.speed * FLOW.cycle
-    )} * (1.0 + vFoam * ${glslNumber(FLOW.rapids)});
+    vec2 riverCarried = vFlow * ${glslNumber(FLOW.speed * FLOW.cycle)};
     vec2 riverAtFirst = vRiverWorld.xz - riverCarried * riverFirst;
     // No offset of its own: where it's still, both layers are the same, so it doesn't move as the two fade.
     vec2 riverAtSecond = vRiverWorld.xz - riverCarried * riverSecond;

@@ -66,7 +66,14 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
     }
 
     if (west !== '#') {
-      links.push({ key: 'west', from: 1, to: null, water: 0, level: 1 });
+      links.push({
+        key: 'west',
+        from: 1,
+        to: null,
+        water: 0,
+        level: 1,
+        toLevel: 1,
+      });
     }
 
     if (east !== '#') {
@@ -76,6 +83,7 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
         to: null,
         water: length + 1,
         level: 1,
+        toLevel: 1,
       });
     }
 
@@ -118,7 +126,16 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
   expect(
     'a pool or a pond, alone, is still',
     flowsOf(
-      [{ key: 'pool', from: 4, to: null, water: null, level: 1 }],
+      [
+        {
+          key: 'pool',
+          from: 4,
+          to: null,
+          water: null,
+          level: 1,
+          toLevel: 1,
+        },
+      ],
       () => false
     ).get('pool'),
     0
@@ -339,6 +356,9 @@ const sourceFor = (
         'float riverStart = riverNoise(vRiverWorld.xz, riverPhases);'
       ),
       JSON.stringify(uniform('riverPhases')),
+      // How far a point's pattern's carried changes no faster than the point moves, so it never folds: a cycle's
+      //  carrying, times the steepest the phases' noise can be (1.5 a cell, smoothstepped, its cells `phases` a unit).
+      FLOW.speed * FLOW.cycle * FLOW.phases * 1.5 < 0.75,
       // Its two layers the same where it's still, so still water doesn't move as they fade.
       compiled.fragmentShader.includes(
         'vec2 riverAtSecond = vRiverWorld.xz - riverCarried * riverSecond;'
@@ -352,7 +372,8 @@ const sourceFor = (
       true,
       true,
       true,
-      '{"x":1.5,"y":1.5,"z":6,"w":0}',
+      '{"x":3,"y":3,"z":12,"w":0}',
+      true,
       true,
       true,
       true,
