@@ -58,6 +58,7 @@ import {
   ribbonOf,
   toSeaAt,
   waterOf,
+  MOUTH_REACH,
 } from '@civ-clone/ui-map-3d/terrain/ribbons';
 import {
   buildChunk,
@@ -2851,6 +2852,87 @@ ids.forEach((topologyId) => {
     'a mouth into a sea a square across, on each grid: the land across the sea from it isn’t cut lower',
     cut,
     ids.map((topologyId) => [topologyId, true, true])
+  );
+}
+
+// How much of a river's mouth each point of the land is, for the sea's foam (`ChunkMesh#mouth`): on a square world 16
+//  by 8, the sea at its west edge, a river along row 4 from (2, 4) runs into it at the coast. Across its water at the
+//  coast, and down its middle out past it where the sea's over its bed, all of each point is, so the sea has no foam
+//  across its mouth; it falls smoothly past its banks, so the foam comes back rather than stopping at them; and along
+//  the coast away from it, away from the river, and up the river from its mouth, none is.
+{
+  const topology = topologyFor({ width: 16, height: 8, topologyId: 'square' }),
+    layout = groundLayoutFor({
+      width: 16,
+      height: 8,
+      topologyId: 'square',
+      wrapsY: topology.wrapsY(),
+    }),
+    list = (directions: readonly string[], x: number, y: number) =>
+      directions
+        .map((direction) => topology.neighbour(x, y, direction as never))
+        .filter((square): square is [number, number] => square !== null),
+    mouthed = createRelief({
+      layout,
+      source: {
+        width: 16,
+        height: 8,
+        wrapsY: topology.wrapsY(),
+        terrainAt: (x) => (x <= 1 ? 'Ocean' : 'Grassland'),
+        waterAt: (x) => x <= 1,
+        neighbours: (x, y) => list(topology.directions(), x, y),
+        riverAt: (x, y) => y === 4 && x >= 2 && x <= 9,
+        edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
+      },
+    }),
+    grid = chunkGrid(layout, 8, { size: 4 }),
+    // Each point of the land: where it is, how high, and how much of a river's mouth.
+    points = Array.from({ length: grid.chunksU * grid.chunksV }, (_, at) =>
+      buildChunk(
+        grid,
+        mouthed,
+        at % grid.chunksU,
+        Math.floor(at / grid.chunksU)
+      )
+    ).flatMap(({ u, v, positions, mouth }) =>
+      Array.from(mouth, (share, point) => ({
+        u: u + positions[point * 3]!,
+        y: positions[point * 3 + 1]!,
+        v: v + positions[point * 3 + 2]!,
+        share: share / 255,
+      }))
+    ),
+    // The square (2, 4)'s middle is at (2.5, 4.5); the coast's at its west edge, u 2, where the mouth's water is at
+    //  its widest, `MOUTH` times a river's, each side of its middle.
+    banks = RIVER_WIDTH * MOUTH,
+    // The land's points along the coast, u 2.
+    coastal = points.filter(({ u }) => Math.abs(u - 2) < 0.01),
+    across = coastal.filter(({ v }) => Math.abs(v - 4.5) < banks * 0.8),
+    under = points.filter(
+      ({ u, v, y }) => y < 0 && u > 1.6 && u < 2.1 && Math.abs(v - 4.5) < 0.03
+    ),
+    past = coastal.filter(
+      ({ v }) =>
+        Math.abs(v - 4.5) > banks + 0.02 &&
+        Math.abs(v - 4.5) < banks + MOUTH_REACH - 0.02
+    ),
+    clear = coastal.filter(
+      ({ v }) => Math.abs(v - 4.5) > banks + MOUTH_REACH + 0.02
+    ),
+    away = points.filter(({ v }) => Math.abs(v - 4.5) > 0.7),
+    upriver = points.filter(({ u }) => u > 4);
+
+  expect(
+    'all of the land across a river’s mouth at the coast, and under it past the coast, is its mouth’s, so the sea has no foam across it; past its banks, some, falling smoothly; the coast further from it, the land away from the river, and up the river, none',
+    [
+      across.length > 0 && across.every(({ share }) => share > 0.99),
+      under.length > 0 && under.every(({ share }) => share > 0.9),
+      past.length > 0 && past.every(({ share }) => share > 0 && share < 1),
+      clear.length > 0 && clear.every(({ share }) => share === 0),
+      away.every(({ share }) => share === 0),
+      upriver.length > 0 && upriver.every(({ share }) => share === 0),
+    ],
+    [true, true, true, true, true, true]
   );
 }
 

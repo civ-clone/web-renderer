@@ -80,7 +80,9 @@ export const SEA_ORDER = 1,
  *  the shore and none by `foamFar`, as much as `foamShare` of the water's colour; and the water clear over the land to
  *  `clearTo`, and clearer still over land within `clearUnder` of the surface (half clear at half that), so it's seldom
  *  drawn over land as near as that. The land's taken to fall away under the water no more gently than `level` (a tangent), so where it's
- *  level, a shelf, it's far from the shore, however shallow.
+ *  level, a shelf, it's far from the shore, however shallow. Where a river runs into the sea or a lake, its foam's gone
+ *  from across the river's mouth, as the river's water runs on into it, and comes back smoothly past its banks
+ *  (`ChunkMesh#mouth`).
  */
 export const SHORE = {
   foamNear: 0.02,
@@ -112,25 +114,42 @@ export const fromShore = (depth: number, falls: number): number =>
 
 /**
  * How much foam there is in the sea `depth` deep (more than 0: it's drawn nowhere else), where the land under it falls
- *  away `falls` a unit, and `lake` of its water is a lake's. A river's foam is `terrain/ribbons.ts`'s `foamAt`.
+ *  away `falls` a unit, `lake` of its water is a lake's, and `mouth` of it a river's mouth (`ChunkMesh#mouth`). A
+ *  river's own foam is `terrain/ribbons.ts`'s `foamAt`.
  */
-export const shoreFoam = (depth: number, falls: number, lake = 0): number =>
+export const shoreFoam = (
+  depth: number,
+  falls: number,
+  lake = 0,
+  mouth = 0
+): number =>
   (1 - smooth(SHORE.foamNear, SHORE.foamFar, fromShore(depth, falls))) *
-  byLake(SHORE.foamShare, LAKE.foamShare, lake);
+  byLake(SHORE.foamShare, LAKE.foamShare, lake) *
+  (1 - mouth);
 
 /**
  * How much of the land under the sea `depth` deep (more than 0) shows through it there, where the land falls away
- *  `falls` a unit, and `lake` of its water is a lake's: from 0.06, as little as ever shows, to 1, all of it.
+ *  `falls` a unit, `lake` of its water is a lake's, and `mouth` of it a river's mouth: from 0.06, as little as ever
+ *  shows, to 1, all of it. None more than that across a river's mouth, as the river's water runs on into it, so the
+ *  land just under it doesn't show between the river's water and the sea's.
  */
-export const shoreClear = (depth: number, falls: number, lake = 0): number =>
-  1 -
-  smooth(
-    0,
-    byLake(SHORE.clearTo, LAKE.clearTo, lake),
-    fromShore(depth, falls)
-  ) *
+export const shoreClear = (
+  depth: number,
+  falls: number,
+  lake = 0,
+  mouth = 0
+): number => {
+  const shown =
+    smooth(
+      0,
+      byLake(SHORE.clearTo, LAKE.clearTo, lake),
+      fromShore(depth, falls)
+    ) *
     smooth(0, SHORE.clearUnder, depth) *
     0.94;
+
+  return 1 - (shown + (0.94 - shown) * mouth);
+};
 
 // Clear and green-blue at the shore, deep blue out at sea, as linear colours: the shallow what swims in it is tinted
 //  towards, seen through it (`afloat.ts`).
@@ -187,6 +206,10 @@ void main() {
   vec4 here = texture2D(ground, uv);
   float depth = -here.r;
 
+  // How much of a river's mouth this is (\`NEVER_SEEN\`): where a river runs into the sea or a lake, there's no foam
+  //  across its mouth, as its water runs on into the sea's.
+  float mouth = clamp(-here.g, 0.0, 1.0);
+
   // The land is above the water here, or it's never been seen: none to draw.
   if (depth <= 0.0 || here.g > 0.01) {
     discard;
@@ -225,15 +248,15 @@ void main() {
     SHORE.foamNear
   )}, ${glslNumber(SHORE.foamFar)}, fromShore)) * mix(${glslNumber(
   SHORE.foamShare
-)}, ${glslNumber(LAKE.foamShare)}, lake));
+)}, ${glslNumber(LAKE.foamShare)}, lake) * (1.0 - mouth));
 
-  gl_FragColor = vec4(colour, smoothstep(0.0, mix(${glslNumber(
+  gl_FragColor = vec4(colour, mix(smoothstep(0.0, mix(${glslNumber(
     SHORE.clearTo
   )}, ${glslNumber(
   LAKE.clearTo
 )}, lake), fromShore) * smoothstep(0.0, ${glslNumber(
   SHORE.clearUnder
-)}, depth) * 0.94);
+)}, depth) * 0.94, 0.94, mouth));
 
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -250,7 +273,9 @@ export const CLOUD_CLEARING = 0.5;
  */
 export const WHOLE_FROM = 4096;
 
-// What the texture holds of each point, in turn.
+// What the texture holds of each point, in turn: its height; 1 on a square never seen, and otherwise less than none,
+//  by how much of a river's mouth it is (`ChunkMesh#mouth`), as none's drawn where it's never been seen; its cloud;
+//  and how much of its water is a lake's.
 const HEIGHT = 0,
   NEVER_SEEN = 1,
   CLOUD = 2,
@@ -369,7 +394,9 @@ export class Water {
         this.#heights[at + HEIGHT] = DataUtils.toHalfFloat(
           mesh.positions[point * 3 + 1] ?? 0
         );
-        this.#heights[at + NEVER_SEEN] = DataUtils.toHalfFloat(unseen);
+        this.#heights[at + NEVER_SEEN] = DataUtils.toHalfFloat(
+          unseen > 0 ? unseen : -(mesh.mouth[point] ?? 0) / 255
+        );
         this.#heights[at + LAKE_SHARE] = DataUtils.toHalfFloat(
           (mesh.lake[point] ?? 0) / 255
         );
@@ -457,6 +484,19 @@ export class Water {
       this.#channel(
         (row * this.#ground.columns + column) * CHANNELS + NEVER_SEEN
       ) > 0.5
+    );
+  }
+
+  /**
+   * How much of a river's mouth the ground's point `column` across and `row` down is, as the surface reads it, from 0
+   *  to 1 (`ChunkMesh#mouth`): none on a square never seen.
+   */
+  mouth(column: number, row: number): number {
+    return Math.max(
+      0,
+      -this.#channel(
+        (row * this.#ground.columns + column) * CHANNELS + NEVER_SEEN
+      )
     );
   }
 
