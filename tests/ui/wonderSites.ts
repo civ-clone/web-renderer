@@ -1328,7 +1328,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
           pond = besideRiver([]);
 
         expect(
-          `${topologyId}: a Wonder that prefers a river stands on a lone river’s pool, under its fields, but beside its pond, not in it; on a page played on as on one loaded afresh, as the pond comes or goes`,
+          `${topologyId}: a Wonder that prefers a river stands on a lone river’s pool, under its fields, but beside its pond, not in it`,
           [
             pool.land.wonderSites().has(pool.at),
             pond.land.wonderSites().has(pond.at),
