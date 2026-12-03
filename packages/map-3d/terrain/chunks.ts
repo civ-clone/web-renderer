@@ -9,7 +9,7 @@
 
 import { GroundLayout } from '../layouts/GroundLayout';
 import { ReliefMap } from './relief';
-import { RibbonMesh, ribbonOf } from './ribbons';
+import { RibbonMesh, WATER_REACH, ribbonOf, waterOf } from './ribbons';
 
 /** How the ground is cut into chunks, and how finely each is sampled. */
 export type ChunkGrid = {
@@ -21,6 +21,8 @@ export type ChunkGrid = {
   stepsV: number;
   spacingU: number;
   spacingV: number;
+  // Whether the world wraps down, over its poles, as it always does across.
+  wrapsV?: boolean;
 };
 
 /** A chunk's points, as three.js takes them, relative to the chunk's corner at (`u`, `v`). */
@@ -78,6 +80,7 @@ export const chunkGrid = (
     stepsV,
     spacingU: across / chunksU / stepsU,
     spacingV: extentV / chunksV / stepsV,
+    wrapsV: down !== null,
   };
 };
 
@@ -232,15 +235,50 @@ export const buildChunk = (
     toSea: [],
   };
 
-  relief.courses().forEach(({ course, u, v }) => {
+  // How deep and how much the sea's each point of it is, by every course reaching it, so where courses meet each is
+  //  laid the same (`waterOf`): those within reach of the chunk, relative to its corner, at each copy of the world near
+  //  it, as the world wraps across, and down where it wraps over its poles.
+  const periodU = grid.chunksU * stepsU * spacingU,
+    periodV = grid.chunksV * stepsV * spacingV,
+    lapsV = grid.wrapsV === true ? [-periodV, 0, periodV] : [0],
+    reach = WATER_REACH * 2,
+    courses = relief.courses(),
+    water = waterOf(
+      courses.flatMap(({ course, u, v }) =>
+        [-periodU, 0, periodU]
+          .flatMap((lapU) =>
+            lapsV.map((lapV) => ({
+              course,
+              u: u + lapU - originU,
+              v: v + lapV - originV,
+            }))
+          )
+          .filter(
+            (near) =>
+              near.u >= -reach &&
+              near.u <= stepsU * spacingU + reach &&
+              near.v >= -reach &&
+              near.v <= stepsV * spacingV + reach
+          )
+      )
+    );
+
+  courses.forEach(({ course, u, v }) => {
     const [ci, cj] = carriedBy(grid, u, v);
 
     if (ci === i && cj === j) {
-      ribbonOf(course, u - originU, v - originV, ribbon, {
-        at: groundAt,
-        spacingU,
-        spacingV,
-      });
+      ribbonOf(
+        course,
+        u - originU,
+        v - originV,
+        ribbon,
+        {
+          at: groundAt,
+          spacingU,
+          spacingV,
+        },
+        water
+      );
     }
   });
 

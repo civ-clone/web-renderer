@@ -51,15 +51,15 @@ export const latticeOf = (
 };
 
 /**
- * The material rivers' water is drawn in, on a world repeating every `period`, its strips each with a `foam` at each
- *  point, from 0 to 1.
+ * The material rivers' water is drawn in, on a world repeating every `period`, under a sky of colour `sky`, its strips
+ *  each with a `foam`, a `deep` and a `toSea` at each point, each from 0 to 1.
  */
 export const riverMaterial = (
   period: {
     u: number;
     v: number | null;
   },
-  sky: Color = new Color(0x9fb3c4)
+  sky: Color
 ): MeshStandardMaterial => {
   // A little in front of the land it lies on, which is close under it.
   const material = new MeshStandardMaterial({
