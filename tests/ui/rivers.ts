@@ -60,6 +60,7 @@ import {
   buildChunk,
   carriedBy,
   chunkGrid,
+  coursesNear,
 } from '@civ-clone/ui-map-3d/terrain/chunks';
 
 const failures: string[] = [];
@@ -772,6 +773,7 @@ const flatArea = (mesh: {
       'where two courses meet, each laid with both: every point as deep as the deepest course there, the second’s middle all the way deep inside the first’s end disc, though the first alone would make it paler',
       [
         near(3 + eu, 4 + su) && near(4 + ev, 4 + sv),
+        // Laid by what it's given, not by itself alone (as `ribbonOf` lays it with no water given).
         Array.from({ length: first.positions.length / 3 }, (_, at) =>
           near(
             first.deep[at]!,
@@ -787,6 +789,48 @@ const flatArea = (mesh: {
         ),
       ],
       [true, true, true, true, 0]
+    );
+  }
+
+  // A mouth's water the sea's only out to its banks: a river beside it, laid with both, none the sea's, where the mouth's
+  //  own water still is; and one starting at the sea's level or under all the sea's, but only in its water.
+  {
+    const falling = courseFrom(3, 4, 0, 1, { mouth: true }),
+      beside = courseFrom(4, 4, 0, 1, { seed: 5 }),
+      under = courseFrom(3, 4, 0, 1, { mouth: true });
+
+    falling.levels = falling.widths.map((_, step) =>
+      step >= 4 ? 0 : 0.13 * (1 - step / 4)
+    );
+    beside.levels = beside.widths.map(() => 0.05);
+    under.levels = under.widths.map(() => -0.01);
+
+    const both = waterOf([
+        { course: falling, u: 3, v: 4 },
+        { course: beside, u: 4, v: 4 },
+      ]),
+      into: RibbonMesh = {
+        positions: [],
+        indices: [],
+        foam: [],
+        deep: [],
+        toSea: [],
+      };
+
+    ribbonOf(beside, 4, 4, into, flat, both);
+
+    const [mu, mv] = pointAlong(falling, 3),
+      [uu, uv] = pointAlong(under, 2);
+
+    expect(
+      'a mouth’s water the sea’s only out to its banks: none on a river beside it, laid with both; its own still; one starting at the sea’s level all of it, in its water only',
+      [
+        into.toSea.length > 0 && into.toSea.every((share) => share === 0),
+        both.toSea(3 + mu, 4 + mv) > 0,
+        toSeaAt(under, 3, 4, 3 + uu, 4 + uv),
+        toSeaAt(under, 3, 4, 3 + uu + under.widths[2]! + 0.05, 4 + uv),
+      ],
+      [true, true, 1, 0]
     );
   }
 
@@ -1050,6 +1094,42 @@ const flatArea = (mesh: {
 
 // On each grid: a world of grassland and hills, with a river from inland to the sea, bending; a river on its own; a
 //  river beside a square never seen.
+// The courses a chunk lays its water by (`coursesNear`): those near it, relative to its corner, from across the world's
+//  edge as it wraps across, and down over its poles only where it wraps down.
+{
+  const course = courseFrom(0, 0, 1, 0, { seed: 5 }),
+    grid = {
+      chunksU: 4,
+      chunksV: 3,
+      stepsU: 10,
+      stepsV: 10,
+      spacingU: 1,
+      spacingV: 1,
+    },
+    placed = (wrapsV: boolean, u: number, v: number) =>
+      coursesNear({ ...grid, wrapsV }, [{ course, u, v }], 0, 0).map((near) => [
+        near.u,
+        near.v,
+      ]);
+
+  expect(
+    'a chunk’s courses: one at the far edge from across it, as the world wraps across; one at the bottom from over the top only where it wraps down; none far off; relative to the chunk’s corner',
+    [
+      placed(false, 39.5, 5),
+      placed(true, 5, 29.5),
+      placed(false, 5, 29.5),
+      placed(true, 20, 15),
+      coursesNear(
+        { ...grid, wrapsV: false },
+        [{ course, u: 15, v: 15 }],
+        10,
+        10
+      ).map((near) => [near.u, near.v]),
+    ],
+    [[[-0.5, 5]], [[5, -0.5]], [], [], [[5, 5]]]
+  );
+}
+
 const width = 12,
   height = 10,
   ids: TopologyId[] = ['square', 'staggered-iso', 'hex-odd-r'];

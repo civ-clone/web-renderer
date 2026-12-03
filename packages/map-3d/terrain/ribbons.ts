@@ -7,6 +7,8 @@
 
 import {
   Course,
+  MOUTH,
+  RIVER_WIDTH,
   STEPS,
   alongOf,
   nearestOn,
@@ -32,7 +34,7 @@ export type RibbonMesh = {
  * How far from a course's square's middle its water can reach, across or down: to its neighbour's middle, a unit away,
  *  and as wide as a mouth's water past it (a pond's reaches less far), with a little over.
  */
-export const WATER_REACH = 1.25;
+export const WATER_REACH = 1 + RIVER_WIDTH * MOUTH + 0.05;
 
 /**
  * The land the water's laid on: how high its mesh draws it at (`u`, `v`), and how far apart its points are, across and
@@ -296,9 +298,10 @@ export const deepAt = (
 };
 
 /**
- * How much the water of `course`, its square's middle at (`u`, `v`), is the sea's at (`cu`, `cv`): none but on a mouth,
- *  and there from none at its start, where the river it carries on from meets it, to all of it where its level comes
- *  down to the sea's, by how far its level's come down from its start's.
+ * How much the water of `course`, its square's middle at (`u`, `v`), is the sea's at (`cu`, `cv`): none but in a mouth's
+ *  water (out to its banks), and there from none at its start, where the river it carries on from meets it, to all of it
+ *  where its level comes down to the sea's, by how far its level's come down from its start's (all of it, if it starts
+ *  at the sea's level or under).
  */
 export const toSeaAt = (
   course: Course,
@@ -311,14 +314,16 @@ export const toSeaAt = (
     return 0;
   }
 
+  const [off, along] = nearestOn(course, cu - u, cv - v);
+
+  // Out of its water: another course's, which it says nothing of.
+  if (off > alongOf(course.widths, along) + 1e-6) {
+    return 0;
+  }
+
   const start = course.levels[0] ?? 0;
 
-  return start <= 0
-    ? 1
-    : 1 -
-        smooth(
-          alongOf(course.levels, nearestOn(course, cu - u, cv - v)[1]) / start
-        );
+  return start <= 0 ? 1 : 1 - smooth(alongOf(course.levels, along) / start);
 };
 
 /** How deep and how much the sea's (`deepAt`, `toSeaAt`) a river's water is at each point, laid with `lay`. */

@@ -9,6 +9,7 @@
 
 import { GroundLayout } from '../layouts/GroundLayout';
 import { ReliefMap } from './relief';
+import { Course } from './rivers';
 import { RibbonMesh, WATER_REACH, ribbonOf, waterOf } from './ribbons';
 
 /** How the ground is cut into chunks, and how finely each is sampled. */
@@ -103,6 +104,43 @@ export const carriedBy = (
     Math.min(grid.chunksV - 1, Math.floor(v / (grid.stepsV * grid.spacingV)))
   ),
 ];
+
+/**
+ * The courses within reach of the chunk whose corner is at (`originU`, `originV`), relative to it, so it lays its water
+ *  as deep and as much the sea's at each point as every course reaching there makes it (`waterOf`), where courses meet:
+ *  each at every copy of the world near the chunk, as the world wraps across, and down where it wraps over its poles.
+ */
+export const coursesNear = (
+  grid: ChunkGrid,
+  courses: readonly { course: Course; u: number; v: number }[],
+  originU: number,
+  originV: number
+): { course: Course; u: number; v: number }[] => {
+  const { chunksU, chunksV, stepsU, stepsV, spacingU, spacingV } = grid,
+    periodU = chunksU * stepsU * spacingU,
+    periodV = chunksV * stepsV * spacingV,
+    lapsV = grid.wrapsV === true ? [-periodV, 0, periodV] : [0],
+    // Its water reaches as far past the chunk, and a course reaching that far as far again.
+    reach = WATER_REACH * 2;
+
+  return courses.flatMap(({ course, u, v }) =>
+    [-periodU, 0, periodU].flatMap((lapU) =>
+      lapsV
+        .map((lapV) => ({
+          course,
+          u: u + lapU - originU,
+          v: v + lapV - originV,
+        }))
+        .filter(
+          (near) =>
+            near.u >= -reach &&
+            near.u <= stepsU * spacingU + reach &&
+            near.v >= -reach &&
+            near.v <= stepsV * spacingV + reach
+        )
+    )
+  );
+};
 
 /** The mesh of the chunk `i` across and `j` down. */
 export const buildChunk = (
@@ -235,33 +273,8 @@ export const buildChunk = (
     toSea: [],
   };
 
-  // How deep and how much the sea's each point of it is, by every course reaching it, so where courses meet each is
-  //  laid the same (`waterOf`): those within reach of the chunk, relative to its corner, at each copy of the world near
-  //  it, as the world wraps across, and down where it wraps over its poles.
-  const periodU = grid.chunksU * stepsU * spacingU,
-    periodV = grid.chunksV * stepsV * spacingV,
-    lapsV = grid.wrapsV === true ? [-periodV, 0, periodV] : [0],
-    reach = WATER_REACH * 2,
-    courses = relief.courses(),
-    water = waterOf(
-      courses.flatMap(({ course, u, v }) =>
-        [-periodU, 0, periodU]
-          .flatMap((lapU) =>
-            lapsV.map((lapV) => ({
-              course,
-              u: u + lapU - originU,
-              v: v + lapV - originV,
-            }))
-          )
-          .filter(
-            (near) =>
-              near.u >= -reach &&
-              near.u <= stepsU * spacingU + reach &&
-              near.v >= -reach &&
-              near.v <= stepsV * spacingV + reach
-          )
-      )
-    );
+  const courses = relief.courses(),
+    water = waterOf(coursesNear(grid, courses, originU, originV));
 
   courses.forEach(({ course, u, v }) => {
     const [ci, cj] = carriedBy(grid, u, v);
