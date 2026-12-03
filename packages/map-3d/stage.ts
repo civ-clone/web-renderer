@@ -355,7 +355,8 @@ export interface Stage {
       id: string,
       wonders: readonly string[],
       box: Pick<WonderModel, 'min' | 'max'>
-    ) => void
+    ) => void,
+    ponded?: (id: string, kinds: readonly string[], size: SpecialSize) => void
   ): Promise<void>;
   dispose(): void;
 }
@@ -2910,7 +2911,8 @@ export const createStage: StageFactory = (
       loaded,
       grown,
       specialised,
-      wondered
+      wondered,
+      ponded
     ): Promise<void> => {
       await loadModels(
         url,
@@ -3050,6 +3052,23 @@ export const createStage: StageFactory = (
             min: [box.min.x, box.min.y, box.min.z],
             max: [box.max.x, box.max.y, box.max.z],
           });
+        },
+        // A model drawing what lives on a pond (a duck): drawn where an overlay lays it, as a special's model is.
+        (id, model, kinds) => {
+          if (disposed) {
+            model.parts.forEach(({ geometry, map }) => {
+              geometry.dispose();
+              map?.dispose();
+            });
+
+            return;
+          }
+
+          const key = modelKey(url, id),
+            { made, size } = specialModelOf(model);
+
+          plantModels.set(key, made);
+          ponded?.(key, kinds, size);
         }
       );
     },

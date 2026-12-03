@@ -86,14 +86,19 @@ export type ModelManifest = {
   //  kind of plant (`conifer`), or that kind on a terrain of its own (`Jungle:broadleaf`), by the engine's name for it;
   //  and each special, where it draws any, by the engine's name for the feature (`Horse`), or for the feature on a
   //  terrain of its own (`Tundra:Game`), as the tilesets key them: by a model, or by models a herd's beasts take in
-  //  turn; and each Wonder, where it draws any, by the engine's name for it (`Pyramids`), by a model.
+  //  turn; each Wonder, where it draws any, by the engine's name for it (`Pyramids`), by a model; and what lives on a
+  //  pond (`terrain/rivers.ts`), where it draws any, by its kind (`POND_KINDS`), by a model.
   names: {
     unit: { [type: string]: string };
     plant?: { [plant: string]: string };
     special?: { [special: string]: string | string[] };
     wonder?: { [wonder: string]: string };
+    pond?: { [kind: string]: string };
   };
 };
+
+/** What lives on a pond that a set may draw (`ModelManifest#names.pond`): a duck, on its water. */
+export const POND_KINDS = ['duck'] as const;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -373,6 +378,28 @@ export const readModelManifest = (json: unknown): ModelManifest | string => {
     return `wonder ${unwondered[0]}: not a Wonder, or drawn by a model the set hasn't, or that draws a unit, a plant or a special`;
   }
 
+  if (names.pond !== undefined && !isObject(names.pond)) {
+    return 'pond names not a list of what lives on a pond';
+  }
+
+  // What lives on a pond, of the kinds the map draws, by a model the set has, laid as long as the map's own, so by none
+  //  that draws anything else.
+  const wondered = new Set(Object.values(names.wonder ?? {})),
+    unponded = Object.entries(names.pond ?? {}).find(
+      ([kind, id]) =>
+        !(POND_KINDS as readonly string[]).includes(kind) ||
+        !isText(id) ||
+        !Object.prototype.hasOwnProperty.call(models, id) ||
+        planted.has(id) ||
+        special.has(id) ||
+        wondered.has(id) ||
+        Object.values(names.unit as Record<string, unknown>).includes(id)
+    );
+
+  if (unponded !== undefined) {
+    return `pond ${unponded[0]}: not a kind of pond life, or drawn by a model the set hasn't, or that draws anything else`;
+  }
+
   // Each model with its rigged copy as far as the map can play it, or none.
   return {
     ...json,
@@ -426,6 +453,17 @@ export const specialsOf = (manifest: ModelManifest): Map<string, string[]> => {
   );
 
   return specials;
+};
+
+/** What lives on a pond each of `manifest`'s models draws, by the model: none, for a set that names none. */
+export const pondsOf = (manifest: ModelManifest): Map<string, string[]> => {
+  const ponds = new Map<string, string[]>();
+
+  Object.entries(manifest.names.pond ?? {}).forEach(([kind, id]) =>
+    ponds.set(id, [...(ponds.get(id) ?? []), kind])
+  );
+
+  return ponds;
 };
 
 /** The Wonders each of `manifest`'s models draws, by the model: none, for a set that names none. */

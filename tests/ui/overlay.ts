@@ -93,6 +93,11 @@ import {
 } from '@civ-clone/ui-map-3d/terrain/rivers';
 import { RIVER_LIFT } from '@civ-clone/ui-map-3d/terrain/ribbons';
 import { STAND_REACH } from '@civ-clone/ui-map-3d/markers/standHeight';
+import {
+  ModelManifest,
+  pondsOf,
+  readModelManifest,
+} from '@civ-clone/ui-map-3d/models/modelSet';
 import { RiverPath } from '@civ-clone/ui-map-3d/terrain/relief';
 import { Stage, overlayCopies, polesAt } from '@civ-clone/ui-map-3d/stage';
 import sprawl, {
@@ -781,6 +786,42 @@ expect(
       };
     });
 
+  // A set's duck (`names.pond.duck`), in the built-in set's place: as long as its duck, a little under the water's
+  //  surface, as it's open underneath at its waterline; none of the built-in set's ducks with it.
+  {
+    const along = 0.29,
+      pond = pondOn(3),
+      mesh = overlayMesh(0, 0, [
+        {
+          overlay: overlayFor(river, [], null, null, true)!,
+          place: {
+            ...pond.place,
+            pondModel: (kind: string) =>
+              kind === 'duck' ? { id: 'duckModel', along } : null,
+          },
+        },
+      ]),
+      laid = mesh.plants['duckModel'] ?? new Float32Array(),
+      ducks = Array.from({ length: laid.length / PLANT_NUMBERS }, (_, n) =>
+        laid.slice(n * PLANT_NUMBERS, (n + 1) * PLANT_NUMBERS)
+      );
+
+    expect(
+      'a set’s duck in the built-in set’s place: as long as its duck, a little under the water’s surface, on the water, none of the built-in set’s',
+      [
+        ducks.length > 0,
+        ducks.every(
+          ([u, y, v, scale]) =>
+            Math.abs(scale! * along * 2 - POND_LIFE.duck) < 1e-6 &&
+            Math.abs(y! - (bedOf(0.05) + RIVER_LIFT - POND_LIFE.dip)) < 1e-6 &&
+            past([u!, y!, v!], pond) < 0
+        ),
+        coloured(mesh, '#d8a42a').length,
+      ],
+      [true, true, 0]
+    );
+  }
+
   // A set's reeds, taking more room than the built-in set's: each where its own room's clear of the unit's stand.
   {
     const reach = 1.5,
@@ -875,6 +916,60 @@ expect(
       );
     }),
     true
+  );
+}
+
+// `names.pond` as a set of models' manifest names it (`modelSet.ts`): by its kind (`duck`), drawn by a model the set
+//  has, and by none that draws anything else.
+{
+  const manifestOf = (pond: unknown, extra: Record<string, unknown> = {}) => ({
+      schema: 1,
+      kind: 'models',
+      id: 'example',
+      name: 'Example',
+      source: 'hosted',
+      licence: { name: 'CC0', url: 'https://example.com' },
+      credits: [
+        {
+          work: 'A work',
+          author: 'Someone',
+          url: 'https://example.com',
+          licence: { name: 'CC0', url: 'https://example.com' },
+        },
+      ],
+      scale: 0.1,
+      models: {
+        a: { file: 'a.glb' },
+        b: { file: 'b.glb' },
+      },
+      names: { unit: { Warrior: 'a' }, pond, ...extra },
+    }),
+    read = (pond: unknown, extra?: Record<string, unknown>) => {
+      const manifest = readModelManifest(manifestOf(pond, extra));
+
+      return typeof manifest === 'string' ? manifest : 'ok';
+    };
+
+  expect(
+    'a set’s pond life read by its kind, each model with those it draws; a kind the map doesn’t draw, a model it hasn’t, one drawing anything else, or not a list: refused',
+    [
+      read({ duck: 'b' }),
+      read(undefined),
+      [
+        ...pondsOf(
+          readModelManifest(manifestOf({ duck: 'b' })) as ModelManifest
+        ),
+      ],
+      [
+        read({ swan: 'b' }),
+        read({ duck: 'z' }),
+        read({ duck: 'a' }),
+        read({ duck: 'b' }, { plant: { reeds: 'b' } }),
+        read({ duck: 'b' }, { wonder: { Pyramids: 'b' } }),
+        read(['b']),
+      ].map((said) => said !== 'ok'),
+    ],
+    ['ok', 'ok', [['b', ['duck']]], Array(6).fill(true)]
   );
 }
 

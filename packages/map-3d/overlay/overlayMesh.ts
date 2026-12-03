@@ -115,6 +115,13 @@ export type SpecialModels = {
 };
 
 /**
+ * A model a set draws what lives on a pond with (a duck, `ModelManifest#names.pond`): its id among every set's, and how
+ *  far it reaches ahead or behind its origin, which is on the waterline, in its own units: it's laid as long as the
+ *  built-in set's (`POND_LIFE.duck`).
+ */
+export type PondModel = { id: string; along: number };
+
+/**
  * The model a set draws a Wonder with: its id among every set's, and its box in its own units, from its lowest corner
  *  to its highest, across (x), up (y) and deep (z), its front +z.
  */
@@ -159,6 +166,9 @@ export type OverlayPlace = {
   // The model a set of models draws a Wonder with (`WonderModel`), by the engine's name for it, or nothing, where it's
   //  drawn as the built-in set's look.
   wonderModel?(wonder: string): WonderModel | null;
+  // The model a set of models draws what lives on a pond with (`PondModel`), by its kind (`duck`), or nothing, where
+  //  it's drawn as the built-in set's look.
+  pondModel?(kind: string): PondModel | null;
   // How far the model a set draws a kind of plant with reaches round its origin, for each of its height, where it's
   //  known: the room a plant of that kind takes, in place of the built-in set's shape's (`ROOM`).
   plantReach?(kind: PlantKind): number | null;
@@ -6408,6 +6418,8 @@ export const POND_LIFE = {
   ducks: [1, 3] as const,
   duck: 0.055,
   fromShore: [0.6, 0.88] as const,
+  // How far under the water's surface a set's duck sits, so its open underside, cut at its waterline, never shows.
+  dip: 0.002,
   // How far reeds and ducks keep from the middle: out of the unit's stand (`STAND_REACH`), nearer than the rest keep, as
   //  they're at its water's edge and on its water.
   stand: STAND_REACH,
@@ -6462,6 +6474,27 @@ const duck = (
   facing: number,
   drake: boolean
 ): void => {
+  const model = layer.place.pondModel?.('duck') ?? null;
+
+  // A set's: as long as the built-in set's, a little under the water's surface, as it's cut flat at its waterline and
+  //  open underneath there, so its hollow never shows.
+  if (model !== null) {
+    const laid = layer.soup.plants.get(model.id) ?? [];
+
+    laid.push(
+      u,
+      y - POND_LIFE.dip,
+      v,
+      POND_LIFE.duck / Math.max(model.along * 2, 1e-6),
+      facing,
+      0,
+      0
+    );
+    layer.soup.plants.set(model.id, laid);
+
+    return;
+  }
+
   const long = POND_LIFE.duck,
     ahead = (by: number): [number, number] => [
       u + Math.sin(facing) * by,
