@@ -76,22 +76,23 @@ export const POND = {
 /**
  * How a river's mouth opens out as it comes to the coast, halfway to its neighbour's middle in the sea, like a trumpet:
  *  from `from` of the way there, wider and wider (by the square of how far it's come), to `coast` times its water's
- *  width at the coast, and on into the sea, as far as `out` times as far on, so its banks don't stop dead at the
- *  coastline.
+ *  width at the coast; and past it, under the sea, where its water's not drawn, back to its water's width by `back` of
+ *  the way, so its channel's end cuts no further into the land past the sea than a river's (a one-square sea's far
+ *  shore, say).
  */
-export const FLARE = { from: 0, coast: 4.5, out: 1.2 };
+export const FLARE = { from: 0, coast: 4.5, back: 0.875 };
 
-/** How much wider than its water a river's mouth is at its widest, under the sea (`FLARE`). */
-export const MOUTH = 1 + (FLARE.coast - 1) * FLARE.out ** 2;
+/** How much wider than its water a river's mouth is at its widest, at the coast (`FLARE`). */
+export const MOUTH = FLARE.coast;
 
 /** How much wider than its water a river's mouth is `t` of the way to its neighbour's middle in the sea (`FLARE`). */
 export const flareAt = (t: number): number => {
-  const come = Math.max(
-    0,
-    Math.min(FLARE.out, (t - FLARE.from) / (0.5 - FLARE.from))
-  );
+  const share =
+    t <= 0.5
+      ? Math.max(0, (t - FLARE.from) / (0.5 - FLARE.from)) ** 2
+      : Math.max(0, 1 - (t - 0.5) / (FLARE.back - 0.5));
 
-  return 1 + (FLARE.coast - 1) * come ** 2;
+  return 1 + (FLARE.coast - 1) * share;
 };
 
 /**

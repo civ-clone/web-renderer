@@ -149,7 +149,7 @@ ${shader.fragmentShader
   .replace(
     '#include <clipping_planes_fragment>',
     `#include <clipping_planes_fragment>
-  // Not under the sea's surface, where a mouth's water runs on down its channel past the coast: the sea's water's there.
+  // Not under the sea's surface, where a mouth's water runs on down its channel past the coast: the sea's is there.
   if (vRiverWorld.y < 0.0) discard;`
   )
   .replace(

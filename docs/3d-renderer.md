@@ -1061,11 +1061,12 @@ How plants are placed:
     may have room for no ducks. A duck's the built-in set's look (a body, a head, a beak), or, where a set draws one
     (`names.pond.duck`, §10, `PondModel`), its model, as long as the built-in set's, `POND_LIFE.dip` (0.002) under the
     water's surface, as it's cut flat at its waterline and open underneath there.
-  - **Course:** a curve from one square's middle to the other's, made once, by the end that comes first down the
-    world, and listed under every square it reaches into, at every copy of the world, as a range's ridges are. A mouth
-    opens out like a trumpet (#1509, `FLARE`, `flareAt`): from its start, wider and wider by the square of how far it's
-    come, to 4.5 times a river's width at the coast, halfway, and on into the sea to its widest, `MOUTH` (about 6)
-    times, so its channel's cut into the coast as an estuary and its banks don't stop dead at the coastline.
+  - **Course:** a curve from one square's middle to the other's, made once, by the end that comes first down the world,
+    and listed under every square it reaches into, at every copy of the world, as a range's ridges are. A mouth opens
+    out like a trumpet (#1509, `FLARE`, `flareAt`): from its start, wider and wider by the square of how far it's come,
+    to `MOUTH` (4.5) times a river's width at the coast, halfway, so its channel's cut into the coast as an estuary; and
+    past it, under the sea, where its water's not drawn, back to a river's width by seven eighths of the way, so its
+    channel's end cuts no further into the land past the sea than a river's (a one-square sea's far shore).
   - **Through a square, one curve** (#1497): each course leaves each end the way the river goes through that square,
     as roads' halves do (`leavingWay` in `ways.ts`, which `routeLeaving` shares): the square's ways (to each river and
     each sea beside it, across an edge) are paired, the most nearly opposite first, where they turn no more than a
@@ -1104,21 +1105,23 @@ How plants are placed:
   - **Water** (second part, `terrain/ribbons.ts`): a strip along each course, as wide as its water, each section in two
     either side of its middle, with a disc at each end where it joins others (a fan of 12 triangles round its middle),
     so bends and junctions are round; a pool's a disc, and a pond's out to its shore, a fan of pieces round its middle,
-    each convex, as its shore's lobed. So it has a point down its middle, where it's deepest (its look, below). It's laid on the land
-    as the chunk's mesh draws it, `RIVER_LIFT` (0.004) over it: its triangles are cut along the land's cells and their
-    diagonals (`lay`), so each piece lies over one of the land's triangles, and both are flat there, so the water's
-    exactly its lift over the land everywhere, however creased the land is, as it is where courses cut each other's
-    banks over hills and mountains. So it's never under the land, nor left standing over it. A river's never under the
-    sea's level, where the sea's surface is. Only where its level's over the sea's, and on to where it meets it. A
-    mouth's runs on down its channel a point past where its level comes down to the sea's (`meetsSea`), under the sea's
-    surface past the coast, and its material draws none of it under there, so it stops exactly at the coast, whichever
-    way the coast runs across it, rather than lying on the sea as a wedge with straight edges. Each course's is carried by the chunk its first
-    end's in (`carriedBy`, worked out the same way for every chunk, so one carries it even on a chunk's border),
-    relative to its corner as the land's points are, laid on that chunk's points and, past its edge, on the next
-    chunk's as they'll be, and drawn with the land at each copy of the world: one more draw call a chunk with a river.
-    With the view stopped at the poles, it's clipped at them as the overlays are (a course across the poles has water
-    only on the far edge's side for now: #1379). It's white where it breaks (the fifth part, below), and a little in
-    front of the land under it (`polygonOffset`, `riverMaterial.ts`). It doesn't move yet: that's with #1365.
+    each convex, as its shore's lobed. So it has a point down its middle, where it's deepest (its look, below). It's
+    laid on the land as the chunk's mesh draws it, `RIVER_LIFT` (0.004) over it: its triangles are cut along the land's
+    cells and their diagonals (`lay`), so each piece lies over one of the land's triangles, and both are flat there, so
+    the water's exactly its lift over the land everywhere, however creased the land is, as it is where courses cut each
+    other's banks over hills and mountains. So it's never under the land, nor left standing over it. A river's never
+    under the sea's level, where the sea's surface is. Only where its level's over the sea's, and on to where it meets
+    it. A mouth's runs on down its channel to a point past its last over the sea's level, never lifted to the sea's, and
+    past where its level first comes down to the sea's (`meetsSea`) never over its level where that's under it: so
+    wherever the land or its level goes under the sea's surface, so does its water, and its material draws none of it
+    under there. So it stops exactly at the coast, whichever way the coast runs across it, rather than lying on the sea
+    as a wedge with straight edges. Each course's is carried by the chunk its first end's in (`carriedBy`, worked out
+    the same way for every chunk, so one carries it even on a chunk's border), relative to its corner as the land's
+    points are, laid on that chunk's points and, past its edge, on the next chunk's as they'll be, and drawn with the
+    land at each copy of the world: one more draw call a chunk with a river. With the view stopped at the poles, it's
+    clipped at them as the overlays are (a course across the poles has water only on the far edge's side for now:
+    #1379). It's white where it breaks (the fifth part, below), and a little in front of the land under it
+    (`polygonOffset`, `riverMaterial.ts`). It doesn't move yet: that's with #1365.
   - **Its look** (#1509, `riverMaterial.ts`): drawn more as the sea's water is, still opaque.
     - **By its depth:** each point of its water has a `deep`, from 0 at its bank to 1 down its middle, by how far it is
       from its course's middle over how wide its water is there; a pool's and a pond's from their middle out to their

@@ -189,11 +189,11 @@ export const cutAlong = (
 
 /**
  * Lays `shapes`, flat and each convex, on `ground`: each cut along the land's cells (across and down) and their
- *  diagonals (`cutAlong`), so each piece is over one of the land's triangles, then each point of each piece `lift` over the land
- *  there (`RIVER_LIFT`, a river's water's), but never under `sea` (the sea's level, where its surface is), and with
- *  `shade` there in `foam` (a river's white water, `foamAt`, unless said), `deep` there in `deep` (how far into the
- *  water it is, all the way unless said) and `toSea` there in `toSea` (how much it's the sea's, none unless said).
- *  Points in the same place are one point.
+ *  diagonals (`cutAlong`), so each piece is over one of the land's triangles, then each point of each piece `lift` over
+ *  the land there (`RIVER_LIFT`, a river's water's), but never under `sea` (the sea's level, where its surface is) nor
+ *  over `top`, and with `shade` there in `foam` (a river's white water, `foamAt`, unless said), `deep` there in `deep`
+ *  (how far into the water it is, all the way unless said) and `toSea` there in `toSea` (how much it's the sea's, none
+ *  unless said). Points in the same place are one point.
  */
 export const lay = (
   into: RibbonMesh,
@@ -202,12 +202,14 @@ export const lay = (
   {
     lift = RIVER_LIFT,
     sea = 0,
+    top = () => Infinity,
     shade = (u: number, v: number) => foamAt(ground, u, v),
     deep = () => 1,
     toSea = () => 0,
   }: {
     lift?: number;
     sea?: number;
+    top?: (u: number, v: number) => number;
     shade?: (u: number, v: number) => number;
     deep?: (u: number, v: number) => number;
     toSea?: (u: number, v: number) => number;
@@ -222,7 +224,11 @@ export const lay = (
 
       if (index === undefined) {
         index = into.positions.length / 3;
-        into.positions.push(u, Math.max(sea, ground.at(u, v) + lift), v);
+        into.positions.push(
+          u,
+          Math.min(top(u, v), Math.max(sea, ground.at(u, v) + lift)),
+          v
+        );
         into.foam.push(shade(u, v));
         into.deep.push(deep(u, v));
         into.toSea.push(toSea(u, v));
@@ -445,8 +451,8 @@ const convex = (points: readonly Point[]): boolean => {
  * `course`'s water, its square's middle at (`u`, `v`), laid on `ground` (`lay`): a strip along it, as wide as its
  *  water, and a disc at each end, so where courses meet, or bend, they join. Only where its level's over the sea's, and
  *  on to where it meets it: where it's at the sea's or under, the sea's its water. A mouth's runs on down its channel
- *  under the sea's surface, where it's not drawn (`riverMaterial.ts`), so it stops at the coast. How deep and how much the sea's
- *  each point is, by `water`: its own alone, unless the courses it meets are given (`waterOf`).
+ *  under the sea's surface, where it's not drawn (`riverMaterial.ts`), so it stops at the coast. How deep and how much
+ *  the sea's each point is, by `water`: its own alone, unless the courses it meets are given (`waterOf`).
  */
 export const ribbonOf = (
   course: Course,
@@ -494,14 +500,17 @@ export const ribbonOf = (
 
   let previous: [Point, Point, Point] | null = null;
 
-  // A mouth's water runs on down its channel a point past where its level comes down to the sea's (`meetsSea`), under
-  //  the sea's water, which hides it where the land goes under the sea: so it stops at the coast, whichever way the
-  //  coast runs across it, rather than lying on the sea.
+  // A mouth's water runs on down its channel to a point past its last over the sea's level, but past where that first
+  //  comes down to the sea's (`meetsSea`), never over its level where that's at the sea's or under, and never lifted to
+  //  the sea's: so wherever the land or its level goes under the sea's surface, so does its water, which isn't drawn
+  //  there (`riverMaterial.ts`), and it stops at the coast, whichever way the coast runs across it, rather than lying
+  //  on the sea.
   const meets = course.mouth ? meetsSea(levels) : null,
-    last = meets === null ? STEPS : Math.min(STEPS, Math.ceil(meets) + 1);
+    over = levels.reduce((last, level, at) => (level > 0 ? at : last), -1),
+    last = meets === null ? STEPS : Math.min(STEPS, over + 1);
 
   for (let along = 0; along <= last; along++) {
-    if (meets === null ? !drawn(along) : meets === 0) {
+    if (meets === null ? !drawn(along) : over < 0) {
       previous = null;
 
       continue;
@@ -548,7 +557,16 @@ export const ribbonOf = (
   lay(into, shapes, ground, {
     deep,
     toSea,
-    // A mouth's under the sea's surface past the coast; a river's on it.
+    // A mouth's under the sea's surface past the coast, and its level; a river's on it.
     sea: course.mouth ? -Infinity : 0,
+    top:
+      meets === null
+        ? undefined
+        : (pu, pv) => {
+            const along = nearestOn(course, pu - u, pv - v)[1],
+              level = alongOf(levels, along);
+
+            return along > meets && level <= 0 ? level : Infinity;
+          },
   });
 };
