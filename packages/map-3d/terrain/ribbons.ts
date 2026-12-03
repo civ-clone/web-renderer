@@ -340,16 +340,73 @@ export type WaterAt = {
 export const waterOf = (
   courses: readonly { course: Course; u: number; v: number }[]
 ): WaterAt => {
+  // How far each course's water reaches, across and down: a river's no further than its widest past its points, so a
+  //  point past that is in none of its water, as deep nor the sea's; a pool's or a pond's, as far as any course's.
+  const reaches = courses.map(
+      ({ course, u, v }): [number, number, number, number] => {
+        if (still(course)) {
+          return [
+            u - WATER_REACH,
+            u + WATER_REACH,
+            v - WATER_REACH,
+            v + WATER_REACH,
+          ];
+        }
+
+        const { points, widths } = course,
+          past = Math.max(...widths) + 1e-6;
+        let [minU, maxU, minV, maxV] = [
+          Infinity,
+          -Infinity,
+          Infinity,
+          -Infinity,
+        ];
+
+        for (let at = 0; at < points.length; at += 2) {
+          minU = Math.min(minU, u + points[at]!);
+          maxU = Math.max(maxU, u + points[at]!);
+          minV = Math.min(minV, v + points[at + 1]!);
+          maxV = Math.max(maxV, v + points[at + 1]!);
+        }
+
+        return [minU - past, maxU + past, minV - past, maxV + past];
+      }
+    ),
+    // Which courses' water reaches into each unit square, by its corner, so each point asks only those.
+    near = new Map<string, number[]>();
+
+  reaches.forEach(([minU, maxU, minV, maxV], index) => {
+    for (let cellU = Math.floor(minU); cellU <= Math.floor(maxU); cellU++) {
+      for (let cellV = Math.floor(minV); cellV <= Math.floor(maxV); cellV++) {
+        const key = `${cellU},${cellV}`,
+          here = near.get(key);
+
+        if (here === undefined) {
+          near.set(key, [index]);
+        } else {
+          here.push(index);
+        }
+      }
+    }
+  });
+
   const most =
     (each: typeof deepAt) =>
-    (cu: number, cv: number): number =>
-      courses.reduce(
-        (best, { course, u, v }) =>
-          Math.abs(cu - u) > WATER_REACH || Math.abs(cv - v) > WATER_REACH
-            ? best
-            : Math.max(best, each(course, u, v, cu, cv)),
-        0
-      );
+    (cu: number, cv: number): number => {
+      let best = 0;
+
+      for (const index of near.get(`${Math.floor(cu)},${Math.floor(cv)}`) ??
+        []) {
+        const [minU, maxU, minV, maxV] = reaches[index]!,
+          { course, u, v } = courses[index]!;
+
+        if (cu >= minU && cu <= maxU && cv >= minV && cv <= maxV) {
+          best = Math.max(best, each(course, u, v, cu, cv));
+        }
+      }
+
+      return best;
+    };
 
   return { deep: most(deepAt), toSea: most(toSeaAt) };
 };
