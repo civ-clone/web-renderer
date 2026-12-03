@@ -28,6 +28,7 @@ import { Tile } from '@civ-clone/ui-protocol/types';
 import { seaFloor } from '@civ-clone/ui-models-builtin/terrain';
 import { PLANT_BASE, PlantKind } from '@civ-clone/ui-models-builtin/vegetation';
 import overlayFor, {
+  CLEARED,
   NOT_SPECIALS,
   OverlayNeighbour,
   SEA,
@@ -258,6 +259,19 @@ class Land {
             .edgeDirections()
             .map((direction) => topology.neighbour(x, y, direction))
             .filter((square): square is [number, number] => square !== null),
+        // A city on it, hidden with the towns or not, as the land's the same either way; ground it's cleared or holds
+        //  (fields, a fort, a mine: `CLEARED`, `UNBUILT`); a goody hut: a river on its own there's a pool, not a pond, so
+        //  none of them stands in its water. A special stays beside a pond, if smaller: Civ1 puts a shield on half its
+        //  rivers.
+        builtAt: (x, y) => {
+          const tile = world.get(x, y);
+
+          return (
+            Boolean(tile.city) ||
+            Boolean(tile.goodyHut) ||
+            [...CLEARED, ...UNBUILT].some((name) => has(tile, name))
+          );
+        },
       },
     });
     this.#grid = chunkGrid(this.layout, height);
@@ -443,6 +457,10 @@ class Land {
 
     this.#focus = [u, v];
 
+    // The land read again first, the squares released alone, unless the world itself may have been replaced: which
+    //  squares are ponds (`#pondAt`), where no Wonder stands, follows from it.
+    const terrain = this.#relief.refresh(always ? undefined : squares);
+
     // Where your cities' Wonders stand, worked out again where a Wonder's built, sold or lost, or a city or the land's
     //  changed near one: that may move one, two squares from its city, so the squares any's moved from or to are laid
     //  again too. Not for a change nowhere near one, as reading the world takes milliseconds.
@@ -469,9 +487,6 @@ class Land {
         ? [...this.#chunksOfSquares().values()].flat()
         : this.#besides([...squares, ...moved, ...relinked])
     );
-
-    // The squares released alone, unless the world itself may have been replaced.
-    const terrain = this.#relief.refresh(always ? undefined : squares);
 
     if (terrain.length === 0) {
       return terrain;
@@ -837,6 +852,22 @@ class Land {
     return city === undefined ? tile : { ...tile, city };
   }
 
+  // Whether the square at (`x`, `y`) has a pond of its own (`terrain/rivers.ts`): its river's on its own.
+  #pondAt(x: number, y: number): boolean {
+    const [cu, cv] = this.layout.centre(x, y);
+
+    return this.#relief
+      .coursesAt(x, y)
+      .some(
+        ({ points, pond }) =>
+          pond !== null &&
+          pond !== undefined &&
+          points.every(
+            ([u, v]) => Math.abs(u - cu) < 1e-6 && Math.abs(v - cv) < 1e-6
+          )
+      );
+  }
+
   // What's laid on the square at (`x`, `y`), as its tile and its neighbours' say; at sea, with where the pier of each
   //  city beside it with docks is.
   #overlayAt(x: number, y: number): SquareOverlay | null {
@@ -872,7 +903,8 @@ class Land {
           ];
         }),
         wonder === null ? null : { name: wonder.wonder, kind: wonder.kind },
-        piece === undefined ? null : this.#wallOn(x, y, piece)
+        piece === undefined ? null : this.#wallOn(x, y, piece),
+        this.#pondAt(x, y)
       ),
       kept = this.#keptCity(x, y),
       // The ways out of it whose links are drawn (`#drawnLinks`): its road and railroad join only those.
@@ -1098,6 +1130,9 @@ class Land {
       tile.isWater === true,
       UNBUILT.filter((name) => has(tile, name)),
       tile.goodyHut !== null && tile.goodyHut !== undefined,
+      // A pond there, where no Wonder stands: fields built or pillaged, a fort, a hut, a city, or a square beside it
+      //  seen, may make or take one.
+      this.#pondAt(x, y),
       city === null
         ? null
         : [
@@ -1501,10 +1536,12 @@ class Land {
           land,
           sea,
           steep: STEEP.includes(terrain),
+          // A pond's water, too (`#pondAt`), where there's no room for one.
           taken:
             Boolean(this.#cityAt(sx, sy)) ||
             UNBUILT.some((name) => has(tile, name)) ||
-            (tile.goodyHut !== null && tile.goodyHut !== undefined),
+            (tile.goodyHut !== null && tile.goodyHut !== undefined) ||
+            this.#pondAt(sx, sy),
           shore: land
             ? around.some(seaAt)
             : sea

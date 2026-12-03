@@ -228,6 +228,24 @@ const disc = (u: number, v: number, radius: number): Point[] =>
     return [u + Math.cos(angle) * radius, v + Math.sin(angle) * radius];
   });
 
+// A pond's water round (`u`, `v`) out to its `shore`: a piece from its middle to each two of its shore's points, the
+//  way round its shore goes.
+const pondPieces = (
+  u: number,
+  v: number,
+  shore: readonly number[]
+): Point[][] =>
+  shore.map((_, side) => {
+    const at = (way: number): Point => {
+      const angle = (way / shore.length) * Math.PI * 2,
+        out = shore[way % shore.length] ?? 0;
+
+      return [u + Math.cos(angle) * out, v + Math.sin(angle) * out];
+    };
+
+    return [[u, v], at(side), at(side + 1)];
+  });
+
 // Whether the shape `points` is convex, each turn the same way, none straight on.
 const convex = (points: readonly Point[]): boolean => {
   const turns = points.map(([u, v], at) => {
@@ -262,10 +280,15 @@ export const ribbonOf = (
     // As few shapes as there can be, as each is cut along the land's cells: the fewer shapes, the fewer triangles.
     shapes: Point[][] = [];
 
-  // A pool's all one disc.
+  // A pool's all one disc; a pond's out to its shore (`pondShore`), a fan of pieces round its middle, each convex, as
+  //  its shore's lobed.
   if ((points[STEPS * 2] ?? 0) === 0 && (points[STEPS * 2 + 1] ?? 0) === 0) {
     if (above(0)) {
-      shapes.push(disc(u, v, widths[0] ?? 0));
+      shapes.push(
+        ...(course.pond === null
+          ? [disc(u, v, widths[0] ?? 0)]
+          : pondPieces(u, v, course.pond))
+      );
     }
 
     lay(into, shapes, ground);

@@ -31,6 +31,7 @@ import {
   DEPTH,
   FLOOR,
   MOUTH,
+  POND,
   POOL_WIDTH,
   RIVER_SWAY,
   RIVER_TURN,
@@ -42,6 +43,7 @@ import {
   cutBy,
   nearestOn,
   pointAlong,
+  pondAt,
   riverSeed,
   underLand,
 } from './rivers';
@@ -73,6 +75,9 @@ export type ReliefSource = {
   riverAt?(x: number, y: number): boolean;
   // The squares next to (`x`, `y`) across an edge, as the topology has them (`edgeDirections`), which a river joins.
   edgeNeighbours?(x: number, y: number): [number, number][];
+  // Whether the square at (`x`, `y`) has what a pond would be under built on it: a city, its fields, a fort, a mine, a
+  //  goody hut. A river on its own there is a pool, not a pond (`POND`). None where it's not given.
+  builtAt?(x: number, y: number): boolean;
 };
 
 /** A point's height, in world units, and its colour, as linear red, green and blue from 0 to 1. */
@@ -116,12 +121,14 @@ export interface ReliefMap {
 
 /**
  * A river's course where it lies on the ground: its points (`u`, `v`), and at each how wide its water is either side,
- *  and its level, which its channel's cut under (`rivers.ts`).
+ *  and its level, which its channel's cut under (`rivers.ts`); and a pond's shore.
  */
 export type RiverPath = {
   points: readonly (readonly [number, number])[];
   widths: readonly number[];
   levels: readonly number[];
+  // A pond's shore round its point (`pondShore`), how far out each way round; none for the rest.
+  pond?: readonly number[] | null;
 };
 
 // How much of a peak's height is its own, weighted by the square of its weight: the rest is in the blend with its
@@ -394,13 +401,25 @@ export const createRelief = ({
   };
 
   // What the square at (`x`, `y`) is read as: its terrain's name, whether it's water, and whether it has a river.
+  // Whether the river square at (`x`, `y`) is on its own: no river and no water across an edge.
+  const loneRiver = (x: number, y: number): boolean =>
+    (source.edgeNeighbours?.(x, y) ?? []).every(
+      ([nx, ny]) => source.riverAt?.(nx, ny) !== true && !source.waterAt(nx, ny)
+    );
+
   const readAs = (x: number, y: number): string => {
     const name = source.terrainAt(x, y);
 
     return name === 'Unknown'
       ? name
       : `${name}${source.waterAt(x, y) ? ' water' : ''}${
-          source.riverAt?.(x, y) === true ? ' river' : ''
+          source.riverAt?.(x, y) === true
+            ? // Built on, or not, where it's a river on its own: a pond only where it's not. Only there, as building
+              //  anywhere else changes no land.
+              loneRiver(x, y) && source.builtAt?.(x, y) === true
+              ? ' river built'
+              : ' river'
+            : ''
         }`;
   };
 
@@ -849,7 +868,11 @@ export const createRelief = ({
   // The squares a river's course can reach into, from the square that makes it, by its row's parity: as far as the
   //  furthest neighbour's middle, and its bend, and its mouth's width, its bed and its bank, and a square's furthest
   //  corner past that. Each with where its middle is from the square's.
-  const widest = Math.max(RIVER_WIDTH * MOUTH, POOL_WIDTH),
+  const widest = Math.max(
+      RIVER_WIDTH * MOUTH,
+      POOL_WIDTH,
+      POND.radius * (1 + POND.wobble)
+    ),
     reachOfRivers = [0, 1].map((parity) => {
       const [cu, cv] = layout.centre(0, parity);
 
@@ -992,9 +1015,21 @@ export const createRelief = ({
         y = Math.floor(at / width),
         [cu, cv] = layout.centre(x, y);
 
+      // Alone: a pond, where every square beside it's been seen and nothing's built on it; otherwise a pool, as the
+      //  river may go on into a square not yet seen, so a pond doesn't turn into a river as the world's found, and a
+      //  city's houses, fields or fort would stand in the water.
       if (steps.size === 0) {
         made.push({
-          course: courseFrom(x, y, 0, 0, { seed }),
+          course: courseFrom(x, y, 0, 0, {
+            seed,
+            pond:
+              source.builtAt?.(x, y) !== true &&
+              edgeNeighbours(x, y).every(([nx, ny]) => {
+                const there = index(nx, ny);
+
+                return there === null || squares[there]?.unknown !== true;
+              }),
+          }),
           x,
           y,
           key: `${at}`,
@@ -1032,6 +1067,43 @@ export const createRelief = ({
       });
     });
 
+    // A pond drawn in where the land round it slopes, so it isn't cut into the hillside as a quarry: the widest of its
+    //  shore drawn in by each of `POND.shrinks`, no nearer than `POND.least`, that the land round its bed, where it's
+    //  seen and dry, falls no more than `POND.drop` across; or the narrowest. Its widths, its shore's furthest.
+    const pondOn = (course: Course, cu: number, cv: number): void => {
+      const shore = course.pond!,
+        drawnIn = (scale: number): number[] =>
+          shore.map((out) => Math.max(POND.least, out * scale)),
+        drop = (drawn: readonly number[]): number => {
+          let low = Infinity,
+            high = -Infinity;
+
+          drawn.forEach((out, side) => {
+            const angle = (side / drawn.length) * Math.PI * 2,
+              u = cu + Math.cos(angle) * (out + FLOOR),
+              v = cv + Math.sin(angle) * (out + FLOOR),
+              [sx, sy] = layout.tileAt(u, v),
+              there = index(sx, sy),
+              square = there === null ? undefined : squares[there];
+
+            if (square !== undefined && !square.unknown && !square.water) {
+              const { height } = landAt(u, v);
+
+              low = Math.min(low, height);
+              high = Math.max(high, height);
+            }
+          });
+
+          return high > low ? high - low : 0;
+        },
+        drawn =
+          POND.shrinks.map(drawnIn).find((each) => drop(each) <= POND.drop) ??
+          drawnIn(POND.shrinks[POND.shrinks.length - 1]!);
+
+      course.pond = drawn;
+      course.widths = course.widths.map(() => Math.max(...drawn));
+    };
+
     // The lowest of the land seen and dry round each of each course's points: at it, and either side at its bed's edge
     //  and at its bank's top, there and halfway to the points either side of it, so a dip between two is counted.
     const lows = made.map(({ course, x, y, key }) => {
@@ -1043,28 +1115,44 @@ export const createRelief = ({
         before !== undefined &&
         !before.into.some((at) => stale.has(at)) &&
         before.course.points.length === course.points.length &&
-        before.course.points.every((n, at) => n === course.points[at])
+        before.course.points.every((n, at) => n === course.points[at]) &&
+        (before.course.pond === null) === (course.pond === null)
       ) {
+        // A pond as it was drawn in, where it was (`pondOn`).
+        course.pond = before.course.pond;
+        course.widths = before.course.widths;
+
         return before.lows;
       }
 
       const [cu, cv] = layout.centre(x, y),
         pool = course.points.every((n) => n === 0);
 
+      if (course.pond !== null) {
+        pondOn(course, cu, cv);
+      }
+
       const lowAt = (along: number): number => {
         const [pu, pv, du, dv] = pointAlong(course, along),
           bed = alongOf(course.widths, along) + FLOOR,
+          // How many ways round a pool or a pond it's looked at.
+          sides = course.pond === null ? 8 : POND.sides,
           length = Math.hypot(du, dv),
-          // At its bed's edge, and its bank's top.
-          ways: [number, number][] = [bed, bed + BANK].flatMap((out) =>
+          // At its bed's edge, and its bank's top: a pond's, all round its shore.
+          ways: [number, number][] = [0, BANK].flatMap((past) =>
             pool
-              ? Array.from({ length: 8 }, (_, way): [number, number] => [
-                  Math.cos((way * Math.PI) / 4) * out,
-                  Math.sin((way * Math.PI) / 4) * out,
-                ])
+              ? Array.from({ length: sides }, (_, way): [number, number] => {
+                  const angle = (way / sides) * Math.PI * 2,
+                    out =
+                      (course.pond === null
+                        ? bed
+                        : pondAt(course.pond, angle) + FLOOR) + past;
+
+                  return [Math.cos(angle) * out, Math.sin(angle) * out];
+                })
               : [
-                  [(-dv / length) * out, (du / length) * out],
-                  [(dv / length) * out, (-du / length) * out],
+                  [(-dv / length) * (bed + past), (du / length) * (bed + past)],
+                  [(dv / length) * (bed + past), (-du / length) * (bed + past)],
                 ]
           );
         let low = Infinity;
@@ -1084,9 +1172,12 @@ export const createRelief = ({
         return low;
       };
 
-      const halves = Array.from({ length: STEPS * 2 + 1 }, (_, half) =>
-        lowAt(half / 2)
-      );
+      // A pool's or a pond's points are all at its middle: its lowest's the same at each, worked out once.
+      const once = pool ? lowAt(0) : null,
+        halves = Array.from(
+          { length: STEPS * 2 + 1 },
+          (_, half) => once ?? lowAt(half / 2)
+        );
 
       return course.widths.map((_, step) =>
         Math.min(
@@ -1581,6 +1672,7 @@ export const createRelief = ({
           ]),
           widths: course.widths,
           levels: course.levels,
+          pond: course.pond,
         };
       });
     },

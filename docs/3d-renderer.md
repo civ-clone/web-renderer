@@ -1040,7 +1040,25 @@ How plants are placed:
 - **As built** (first part, `terrain/rivers.ts`, `terrain/relief.ts`):
   - **Where:** a square has a river if its terrain is `River` (Civ1) or it has the `River` feature (Civ2), and it's
     been seen (`ReliefSource#riverAt`). It joins each neighbour seen across an edge (`ReliefSource#edgeNeighbours`)
-    with a river, and each that's water with a mouth. With neither, it's a pool. A square never seen joins nothing.
+    with a river, and each that's water with a mouth. With neither, it's a pond (below), where every square beside it's
+    been seen and nothing's built on it (`ReliefSource#builtAt`: a city, hidden or not, its fields, a fort, a mine, a
+    goody hut); or a pool, where one hasn't, as the river may go on into it, so a pond doesn't turn into a river as the
+    world's found, or where something's built, which would otherwise stand in the water. A special stays beside a
+    pond, if smaller, as Civ1 puts a shield on half its rivers. Built on or cleared, a lone river's square is read again
+    as changed; any other's isn't, as no land changes. No Wonder stands in a pond: its square's taken, so one that
+    prefers a river finds another; the land's read again before Wonders are, and a pond's in what they're worked out
+    again for (`Land#printOf`). A square never seen joins nothing.
+  - **Ponds** (#1509): a river on its own is a pond round its square's middle (`POND`, `pondShore`): its shore about
+    0.3 out, lobed two, three and four times round its own way, as much as 0.22 of that either way, never nearer than
+    a pool's. Its land's cut to its bed as far out as its shore is each way round, and its bed and bank past that, as a
+    river's; its level's under the lowest land round its real shore. Where the land round it falls more than
+    `POND.drop` (0.08) across, it's drawn in (`POND.shrinks`, to 0.6 of it at most) so it isn't cut into the hillside as a quarry. A unit
+    stands in it as in a river, and a road crosses it on a bridge to the middle. Its square's laid even with nothing
+    else on it (`SquareOverlay#pond`). Round its shore, reeds and bulrushes (`bulrush`, reeds with brown heads, a set's
+    reeds where it has none of its own) in clumps, from its shallows to its wet ground, with gaps; and one to three
+    ducks on its water (`POND_LIFE`), the built-in set's, still. Each clear of its lines, and out of the unit's stand
+    (`STAND_REACH`, 0.2), nearer the middle than the rest keep, as they're at its water's edge and on its water; a pond
+    drawn in on a slope may have room for no ducks.
   - **Course:** a curve from one square's middle to the other's, made once, by the end that comes first down the
     world, and listed under every square it reaches into, at every copy of the world, as a range's ridges are. A mouth
     widens from a quarter of the way to the coast, halfway, to `MOUTH` (2.5) times a river's width, and runs on into
@@ -1081,7 +1099,8 @@ How plants are placed:
     the squares it reaches into, so their chunks are built again (`ReliefMap#refresh`). A river feature that comes or
     goes counts as a change.
   - **Water** (second part, `terrain/ribbons.ts`): a strip along each course, as wide as its water, with a disc at each
-    end where it joins others (12 triangles), so bends and junctions are round; a pool's a disc. It's laid on the land
+    end where it joins others (12 triangles), so bends and junctions are round; a pool's a disc, and a pond's out to its
+    shore, a fan of pieces round its middle, each convex, as its shore's lobed. It's laid on the land
     as the chunk's mesh draws it, `RIVER_LIFT` (0.004) over it: its triangles are cut along the land's cells and their
     diagonals (`lay`), so each piece lies over one of the land's triangles, and both are flat there, so the water's
     exactly its lift over the land everywhere, however creased the land is, as it is where courses cut each other's

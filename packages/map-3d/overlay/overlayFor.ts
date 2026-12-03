@@ -134,6 +134,9 @@ export type SquareOverlay = {
   // A piece of a wall's run on it (`WallOn`): its wall runs across it, clear of a unit at its middle, and what grows or
   //  is built there keeps off it. None elsewhere.
   wall?: WallOn;
+  // A pond on it (#1509, `terrain/rivers.ts`), its river on its own: its reeds, bulrushes and ducks are laid round it
+  //  (`pondLife`), on a square with nothing else on it too.
+  pond?: true;
 };
 
 /** Terrain a city's quay runs down to. */
@@ -152,8 +155,8 @@ export const NOT_SPECIALS = ['River'];
 export const has = (tile: Pick<Tile, 'improvements'>, name: string): boolean =>
   (tile.improvements ?? []).some(({ _ }) => _ === name);
 
-// Ground cleared of what grows there: fields, a fortress, an airbase.
-const CLEARED = ['Irrigation', 'Farmland', 'Fortress', 'Airbase'];
+/** Ground cleared of what grows there: fields, a fortress, an airbase. A pond's not on it either (`Land`). */
+export const CLEARED = ['Irrigation', 'Farmland', 'Fortress', 'Airbase'];
 
 /** The woods `tile` grows (`Growth#canopy`), or none: none on a city's lot, or on cleared ground. */
 export const woodsOf = (
@@ -166,15 +169,16 @@ export const woodsOf = (
 /**
  * What's laid on `tile`'s land, its `neighbours` all round it: nothing, for a square with none of it; or a city's lot,
  *  its sprawl, which takes the square, as the 2D map's city covers its square's road and fields; beside a city that's
- *  grown, its houses; one of your cities' Wonders, `wonder`, where one stands on it, clearing its ground; and a piece
- *  of a wall's run, `wall`, where one crosses it.
+ *  grown, its houses; one of your cities' Wonders, `wonder`, where one stands on it, clearing its ground; a piece of
+ *  a wall's run, `wall`, where one crosses it; and its `pond`, where its river's on its own.
  */
 export const overlayFor = (
   tile: Pick<Tile, 'improvements' | 'terrain' | 'goodyHut'> &
     Partial<Pick<Tile, 'city' | 'isWater' | 'x' | 'y'>>,
   neighbours: readonly OverlayNeighbour[],
   wonder: WonderOn | null = null,
-  wall: WallOn | null = null
+  wall: WallOn | null = null,
+  pond = false
 ): SquareOverlay | null => {
   if (tile.city) {
     const city = tile.city;
@@ -402,7 +406,12 @@ export const overlayFor = (
     !overlay.vegetation &&
     overlay.suburbs.length === 0 &&
     wonder === null &&
-    wall === null;
+    wall === null &&
+    !pond;
+
+  if (pond) {
+    overlay.pond = true;
+  }
 
   return empty ? null : overlay;
 };

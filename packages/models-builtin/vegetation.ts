@@ -21,11 +21,13 @@ export const PLANT_KINDS = [
   'birch',
   'tropical',
   'banana',
-  // Low growth: a round bush, a spray of shrub, low scrub, reeds.
+  // Low growth: a round bush, a spray of shrub, low scrub, reeds, and bulrushes, reeds with brown heads, drawn by a
+  //  set's reeds where it has none of its own (`PLANT_BASE`).
   'bush',
   'shrub',
   'scrub',
   'reeds',
+  'bulrush',
   // Not plants, but scattered as they are: rocks, and a cactus.
   'rock',
   'cactus',
@@ -57,6 +59,7 @@ export const PLANT_BASE: { readonly [kind in PlantKind]?: PlantKind } = {
   banana: 'palm',
   olive: 'broadleaf',
   apple: 'broadleaf',
+  bulrush: 'reeds',
 };
 
 /**
