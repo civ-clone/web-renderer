@@ -4,8 +4,9 @@
 
 /**
  * How deep a lake's floor is under the middle of each of its squares, in world units: deeper than the sea's at its
- *  shore (`seaFloor`), as every square of a lake that size is at its shore, so it shelves from its banks to its middle
- *  rather than lying flat. No deeper, or the land round a small lake falls steeply enough to be rock.
+ *  shore (`seaFloor`), as most of a lake that size is at its shore, so it shelves from its banks to its middle rather
+ *  than lying flat. A square two steps from land (a 3×3 lake's middle) is no deeper than the rest. No deeper, or the
+ *  land round a small lake falls steeply enough to be rock.
  */
 export const LAKE_FLOOR = -0.05;
 

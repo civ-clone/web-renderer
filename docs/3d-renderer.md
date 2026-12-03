@@ -678,8 +678,8 @@ blended across squares.
   with no square never seen beside it, as that could be more of it, or the sea's (`lakesOf`). Each refresh works them
   out again; a square seen that closes one in, or joins it to the sea, changes the lake's squares too, though their
   terrain hasn't, so their land's laid again. Its floor's `LAKE_FLOOR` (-0.05) under each square's middle, deeper than
-  the sea's at its shore (-0.03), as every square of a lake that size is at its shore: so it shelves from its banks to
-  its middle rather than lying flat.
+  the sea's at its shore (-0.03), as most of a lake that size is at its shore: so it shelves from its banks to its
+  middle rather than lying flat. A square two steps from land, the middle of a 3×3 lake, is no deeper than the rest.
   - Each of the land's points says how much of its water is a lake's (`GroundSample#lake`): of the water squares its
     height's blended from, weighed as that is; or where there are none, of the land beside water, as much as the water
     beside each is, so it reaches down a river's channel to a lake. The sea's surface reads it from its texture.
