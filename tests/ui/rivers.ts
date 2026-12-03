@@ -49,13 +49,18 @@ import {
   RAPIDS,
   RIVER_LIFT,
   RibbonMesh,
+  WATER_REACH,
+  deepAt,
   foamAt,
   ribbonOf,
+  toSeaAt,
+  waterOf,
 } from '@civ-clone/ui-map-3d/terrain/ribbons';
 import {
   buildChunk,
   carriedBy,
   chunkGrid,
+  coursesNear,
 } from '@civ-clone/ui-map-3d/terrain/chunks';
 
 const failures: string[] = [];
@@ -477,7 +482,13 @@ const flatArea = (mesh: {
     // Land too coarse to cut the water at all, unless asked: its lines a million apart, the water well clear of them.
     flat: Ground = { at: () => 0.01, spacingU: 1e6, spacingV: 1e6 },
     drawn = (each: typeof course, u = 3, v = 4, ground = flat): RibbonMesh => {
-      const into: RibbonMesh = { positions: [], indices: [], foam: [] };
+      const into: RibbonMesh = {
+        positions: [],
+        indices: [],
+        foam: [],
+        deep: [],
+        toSea: [],
+      };
 
       ribbonOf(each, u, v, into, ground);
 
@@ -507,22 +518,28 @@ const flatArea = (mesh: {
   rising.levels = rising.widths.map((_, step) => -0.0125 + step * 0.005);
   high.levels = high.widths.map(() => 0.01);
 
-  // A row at each of its points, its left edge and its right, after the two discs' 12 points each.
+  // A row at each of its points: its left edge, its middle and its right, across the way it runs there (from half a
+  //  point before to half a point after); and each disc's 12 points round its middle, which is its end's row's.
   const rows = STEPS + 1,
     strip = drawn(course, 3, 4),
+    pointOf = (mesh: RibbonMesh, u: number, v: number): number =>
+      Array.from({ length: mesh.positions.length / 3 }, (_, at) => at).find(
+        (at) =>
+          near(mesh.positions[at * 3]!, u) &&
+          near(mesh.positions[at * 3 + 2]!, v)
+      ) ?? -1,
     across = Array.from({ length: rows }, (_, row) => {
-      const at = 24 + row * 2,
-        [lu, lv, ru, rv] = [
-          strip.positions[at * 3]!,
-          strip.positions[at * 3 + 2]!,
-          strip.positions[(at + 1) * 3]!,
-          strip.positions[(at + 1) * 3 + 2]!,
-        ],
-        [pu, pv] = pointAlong(course, row);
+      const [pu, pv] = pointAlong(course, row),
+        [bu, bv] = pointAlong(course, Math.max(0, row - 0.5)),
+        [au, av] = pointAlong(course, Math.min(STEPS, row + 0.5)),
+        length = Math.hypot(au - bu, av - bv),
+        lu = ((av - bv) / length) * RIVER_WIDTH,
+        lv = (-(au - bu) / length) * RIVER_WIDTH;
 
       return [
-        Math.hypot(lu - ru, lv - rv) / 2,
-        near((lu + ru) / 2, 3 + pu) && near((lv + rv) / 2, 4 + pv),
+        pointOf(strip, 3 + pu + lu, 4 + pv + lv),
+        pointOf(strip, 3 + pu, 4 + pv),
+        pointOf(strip, 3 + pu - lu, 4 + pv - lv),
       ];
     });
 
@@ -532,13 +549,15 @@ const flatArea = (mesh: {
       strip.positions.length / 3,
       strip.indices.length / 3,
       heights(strip),
-      across.every(([half, on]) => near(half as number, RIVER_WIDTH) && on),
+      across.every((row) => row.every((at) => at >= 0)),
       facingUp(strip),
       heights(drawn(course, 3, 4, { ...flat, at: () => -0.01 })),
     ],
     [
-      12 * 2 + rows * 2,
-      10 * 2 + (rows - 1) * 2,
+      // Each disc's points round it, and each row's three.
+      12 * 2 + rows * 3,
+      // Each disc a fan of 12, and each section two sides of two triangles.
+      12 * 2 + (rows - 1) * 4,
       [0.01 + RIVER_LIFT],
       true,
       true,
@@ -559,16 +578,261 @@ const flatArea = (mesh: {
     ],
     [
       // Its start's disc, and its points to the coast, halfway.
-      12 + 5 * 2,
+      12 + 5 * 3,
       true,
       0,
-      12,
+      // A pool's disc, round its middle.
+      12 + 1,
       true,
       // Its points over the sea's level, from 3 along, and the one before; its end's disc.
-      12 + 7 * 2,
-      12 + rows * 2,
+      12 + 7 * 3,
+      12 + rows * 3,
     ]
   );
+
+  // How far into the water each point is (`deepAt`): all the way down a course's middle, none at its banks, between
+  //  by how far it is from its middle; a pool's and a pond's from their middle to their edge.
+  {
+    const deepOf = (mesh: RibbonMesh, at: number) => mesh.deep[at]!,
+      pond = courseFrom(0, 0, 0, 0, { pond: true }),
+      pool2 = courseFrom(0, 0, 0, 0);
+
+    pond.levels = pond.widths.map(() => 0.01);
+    pool2.levels = pool2.widths.map(() => 0.01);
+
+    const ponded = drawn(pond),
+      pooled = drawn(pool2),
+      // Each point's share of the way from its middle to its shore or edge, against how deep it is.
+      outOf = (mesh: RibbonMesh, edge: (angle: number) => number) =>
+        Array.from({ length: mesh.positions.length / 3 }, (_, at) => {
+          const pu = mesh.positions[at * 3]! - 3,
+            pv = mesh.positions[at * 3 + 2]! - 4;
+
+          return near(
+            mesh.deep[at]!,
+            1 - Math.hypot(pu, pv) / edge(Math.atan2(pv, pu))
+          );
+        });
+
+    expect(
+      'how far into the water each point is: all the way down a course’s middle, none at its banks, from 0 to 1; a pond’s and a pool’s from their middle out',
+      [
+        strip.deep.length === strip.positions.length / 3,
+        across.every(([, middle]) => near(deepOf(strip, middle!), 1)),
+        across.every(
+          ([left, , right]) =>
+            deepOf(strip, left!) < 0.15 && deepOf(strip, right!) < 0.15
+        ),
+        strip.deep.every((deep) => deep >= 0 && deep <= 1),
+        outOf(ponded, (angle) => pondAt(pond.pond!, angle)).every(Boolean),
+        outOf(pooled, () => pool2.widths[0]!).every(Boolean),
+      ],
+      [true, true, true, true, true, true]
+    );
+  }
+
+  // How much a mouth's water is the sea's (`toSeaAt`): none up a river; on a mouth, none at its start, where the river
+  //  it carries on from meets it, however low it starts (Civ1's start a hundredth over the sea's), more as its level
+  //  comes down to the sea's, and all of it from there. In its mesh, too: rising along its middle.
+  {
+    const along = (each: typeof course, at: number) => {
+        const [pu, pv] = pointAlong(each, at);
+
+        return toSeaAt(each, 3, 4, 3 + pu, 4 + pv);
+      },
+      sharesOf = (start: number) => {
+        const falling = courseFrom(0, 0, 0, 1, { mouth: true });
+
+        // Down from `start` to the sea's level 4 along, and under it after.
+        falling.levels = falling.widths.map((_, step) =>
+          step >= 4 ? -0.001 * (step - 3) : start * (1 - step / 4)
+        );
+
+        return Array.from({ length: STEPS + 1 }, (_, at) => along(falling, at));
+      },
+      rising = (shares: number[]) =>
+        shares.every((share, at) => at === 0 || share >= shares[at - 1]!),
+      [high, low] = [sharesOf(0.13), sharesOf(0.009)],
+      // The mouth fixture's water as it's laid, along its middle, falling to the sea's level halfway.
+      laid = drawn(mouth),
+      middles = Array.from({ length: 5 }, (_, at) => {
+        const [pu, pv] = pointAlong(mouth, at);
+
+        return laid.toSea[pointOf(laid, 3 + pu, 4 + pv)] ?? -1;
+      });
+
+    expect(
+      'a mouth’s water none the sea’s at its start, however low it starts, more as its level comes down to the sea’s, all of it there and after; none up a river; in its mesh too',
+      [
+        [high[0], low[0]],
+        [rising(high), rising(low)],
+        [high, low].every((shares) =>
+          shares.slice(4).every((share) => share === 1)
+        ),
+        [high, low].every((shares) =>
+          shares.some((share) => share > 0 && share < 1)
+        ),
+        Array.from({ length: STEPS + 1 }, (_, at) => along(course, at)).every(
+          (share) => share === 0
+        ),
+        middles[0],
+        rising(middles) && middles[4]! > 0.9,
+      ],
+      [[0, 0], [true, true], true, true, true, 0, true]
+    );
+  }
+
+  // A mouth's water as deep as its width there, as it widens: all the way down its middle, none at its banks.
+  {
+    const laid = drawn(mouth),
+      rowsOf = Array.from({ length: 5 }, (_, row) => {
+        const [pu, pv] = pointAlong(mouth, row),
+          [bu, bv] = pointAlong(mouth, Math.max(0, row - 0.5)),
+          [au, av] = pointAlong(mouth, Math.min(STEPS, row + 0.5)),
+          length = Math.hypot(au - bu, av - bv),
+          width = mouth.widths[row]!,
+          lu = ((av - bv) / length) * width,
+          lv = (-(au - bu) / length) * width;
+
+        return [
+          pointOf(laid, 3 + pu + lu, 4 + pv + lv),
+          pointOf(laid, 3 + pu, 4 + pv),
+          pointOf(laid, 3 + pu - lu, 4 + pv - lv),
+        ].map((at) => (at < 0 ? -1 : laid.deep[at]!));
+      }),
+      // Halfway between two of its points, where it's widening, halfway out to its bank: half deep, by its width there,
+      //  not at its points.
+      half = (() => {
+        const [pu, pv] = pointAlong(mouth, 2.5),
+          [bu, bv] = pointAlong(mouth, 2.4),
+          [au, av] = pointAlong(mouth, 2.6),
+          length = Math.hypot(au - bu, av - bv),
+          out = (mouth.widths[2]! + mouth.widths[3]!) / 4;
+
+        return deepAt(
+          mouth,
+          3,
+          4,
+          3 + pu + ((av - bv) / length) * out,
+          4 + pv - ((au - bu) / length) * out
+        );
+      })();
+
+    expect(
+      'a mouth’s water, widening, all the way deep down its middle and none at its banks, by its width there',
+      [
+        mouth.widths[4]! > mouth.widths[0]! * 1.5,
+        rowsOf.every(
+          ([left, middle, right]) =>
+            near(middle!, 1) &&
+            left! >= 0 &&
+            left! < 0.15 &&
+            right! >= 0 &&
+            right! < 0.15
+        ),
+        near(half, 0.5, 0.05),
+      ],
+      [true, true, true]
+    );
+  }
+
+  // Where two courses meet, each laid with both (`waterOf`): the same depth at each point either lays, the deepest of
+  //  them there, so one's end disc isn't paler than the other's strip over the same water.
+  {
+    const ahead = courseFrom(3, 4, 1, 0, { seed: 5 }),
+      [eu, ev] = pointAlong(ahead, STEPS),
+      // The next square's, on from its middle, where the first ends.
+      after = courseFrom(4, 4, 1, 0, { seed: 7 });
+
+    ahead.levels = ahead.widths.map(() => 0.02);
+    after.levels = after.widths.map(() => 0.02);
+
+    const both = waterOf([
+        { course: ahead, u: 3, v: 4 },
+        { course: after, u: 4, v: 4 },
+      ]),
+      laidWith = (each: typeof ahead, u: number) => {
+        const into: RibbonMesh = {
+          positions: [],
+          indices: [],
+          foam: [],
+          deep: [],
+          toSea: [],
+        };
+
+        ribbonOf(each, u, 4, into, flat, both);
+
+        return into;
+      },
+      first = laidWith(ahead, 3),
+      [su, sv] = pointAlong(after, 0),
+      // A little way along the second's middle, inside the first's end disc.
+      [nu, nv] = pointAlong(after, 0.6);
+
+    expect(
+      'where two courses meet, each laid with both: every point as deep as the deepest course there, the second’s middle all the way deep inside the first’s end disc, though the first alone would make it paler',
+      [
+        near(3 + eu, 4 + su) && near(4 + ev, 4 + sv),
+        // Laid by what it's given, not by itself alone (as `ribbonOf` lays it with no water given).
+        Array.from({ length: first.positions.length / 3 }, (_, at) =>
+          near(
+            first.deep[at]!,
+            both.deep(first.positions[at * 3]!, first.positions[at * 3 + 2]!)
+          )
+        ).every(Boolean),
+        near(both.deep(4 + nu, 4 + nv), 1),
+        deepAt(ahead, 3, 4, 4 + nu, 4 + nv) < 0.9,
+        // None from a course out of reach.
+        waterOf([{ course: after, u: 4 + WATER_REACH + 0.5, v: 4 }]).deep(
+          4 + nu,
+          4 + nv
+        ),
+      ],
+      [true, true, true, true, 0]
+    );
+  }
+
+  // A mouth's water the sea's only out to its banks: a river beside it, laid with both, none the sea's, where the mouth's
+  //  own water still is; and one starting at the sea's level or under all the sea's, but only in its water.
+  {
+    const falling = courseFrom(3, 4, 0, 1, { mouth: true }),
+      beside = courseFrom(4, 4, 0, 1, { seed: 5 }),
+      under = courseFrom(3, 4, 0, 1, { mouth: true });
+
+    falling.levels = falling.widths.map((_, step) =>
+      step >= 4 ? 0 : 0.13 * (1 - step / 4)
+    );
+    beside.levels = beside.widths.map(() => 0.05);
+    under.levels = under.widths.map(() => -0.01);
+
+    const both = waterOf([
+        { course: falling, u: 3, v: 4 },
+        { course: beside, u: 4, v: 4 },
+      ]),
+      into: RibbonMesh = {
+        positions: [],
+        indices: [],
+        foam: [],
+        deep: [],
+        toSea: [],
+      };
+
+    ribbonOf(beside, 4, 4, into, flat, both);
+
+    const [mu, mv] = pointAlong(falling, 3),
+      [uu, uv] = pointAlong(under, 2);
+
+    expect(
+      'a mouth’s water the sea’s only out to its banks: none on a river beside it, laid with both; its own still; one starting at the sea’s level all of it, in its water only',
+      [
+        into.toSea.length > 0 && into.toSea.every((share) => share === 0),
+        both.toSea(3 + mu, 4 + mv) > 0,
+        toSeaAt(under, 3, 4, 3 + uu, 4 + uv),
+        toSeaAt(under, 3, 4, 3 + uu + under.widths[2]! + 0.05, 4 + uv),
+      ],
+      [true, true, 1, 0]
+    );
+  }
 
   // A pond's water (#1509): from its middle out to its shore, all round, and no further, facing up, its lift over the
   //  land.
@@ -792,7 +1056,13 @@ const flatArea = (mesh: {
         0
       ),
       expectedArea = everywhere.courses().reduce((sum, { course }) => {
-        const into: RibbonMesh = { positions: [], indices: [], foam: [] };
+        const into: RibbonMesh = {
+          positions: [],
+          indices: [],
+          foam: [],
+          deep: [],
+          toSea: [],
+        };
 
         ribbonOf(course, 3, 4, into, {
           at: () => 0.01,
@@ -824,6 +1094,52 @@ const flatArea = (mesh: {
 
 // On each grid: a world of grassland and hills, with a river from inland to the sea, bending; a river on its own; a
 //  river beside a square never seen.
+// The courses a chunk lays its water by (`coursesNear`): those near it, relative to its corner, from across the world's
+//  edge as it wraps across, and down over its poles only where it wraps down.
+{
+  const course = courseFrom(0, 0, 1, 0, { seed: 5 }),
+    grid = {
+      chunksU: 4,
+      chunksV: 3,
+      stepsU: 10,
+      stepsV: 10,
+      spacingU: 1,
+      spacingV: 1,
+    },
+    placed = (wrapsV: boolean, u: number, v: number) =>
+      coursesNear({ ...grid, wrapsV }, [{ course, u, v }], 0, 0).map((near) => [
+        Math.round(near.u * 1e6) / 1e6,
+        Math.round(near.v * 1e6) / 1e6,
+      ]);
+
+  expect(
+    'a chunk’s courses: one at the far edge from across it, as the world wraps across; one at the bottom from over the top only where it wraps down; one whose water reaches a point the chunk lays past its edge, but none further; none far off; relative to the chunk’s corner',
+    [
+      placed(false, 39.5, 5),
+      placed(false, 40 - WATER_REACH * 2 + 0.1, 5),
+      placed(false, 40 - WATER_REACH * 2 - 0.1, 5),
+      placed(true, 5, 29.5),
+      placed(false, 5, 29.5),
+      placed(true, 20, 15),
+      coursesNear(
+        { ...grid, wrapsV: false },
+        [{ course, u: 15, v: 15 }],
+        10,
+        10
+      ).map((near) => [near.u, near.v]),
+    ],
+    [
+      [[-0.5, 5]],
+      [[Math.round((0.1 - WATER_REACH * 2) * 1e6) / 1e6, 5]],
+      [],
+      [[5, -0.5]],
+      [],
+      [],
+      [[5, 5]],
+    ]
+  );
+}
+
 const width = 12,
   height = 10,
   ids: TopologyId[] = ['square', 'staggered-iso', 'hex-odd-r'];
@@ -1434,7 +1750,13 @@ ids.forEach((topologyId) => {
         ),
         // Each course's water, flat and uncut.
         expectedArea = land.courses().reduce((sum, { course }) => {
-          const into: RibbonMesh = { positions: [], indices: [], foam: [] };
+          const into: RibbonMesh = {
+            positions: [],
+            indices: [],
+            foam: [],
+            deep: [],
+            toSea: [],
+          };
 
           ribbonOf(course, 0, 0, into, {
             at: () => 0.01,
@@ -1933,7 +2255,13 @@ ids.forEach((topologyId) => {
     }),
     middle = (RAPIDS.from + RAPIDS.full) / 2,
     course = courseFrom(0, 0, 1, 0, { seed: 5 }),
-    into: RibbonMesh = { positions: [], indices: [], foam: [] },
+    into: RibbonMesh = {
+      positions: [],
+      indices: [],
+      foam: [],
+      deep: [],
+      toSea: [],
+    },
     steep = sloping(middle, 0.05),
     // Flat, then a bank rising 1 in 1 from 0.03 east of (2, 3), its cells far taller than they're wide: the slope at
     //  (2, 3) is taken just either side of it, across, not half a cell off, on the bank, nor half a cell down.
@@ -1979,6 +2307,9 @@ ids.forEach((topologyId) => {
 //  a point at the same place on the world, it's as white in both, white water too, on some grid.
 {
   const shared: number[][] = [],
+    overlaps: number[][][] = [],
+    toSeas: number[] = [],
+    deeps: number[] = [],
     worlds = ids.map((topologyId) => {
       const topology = topologyFor({ width, height, topologyId }),
         layout: GroundLayout = groundLayoutFor({
@@ -2032,8 +2363,12 @@ ids.forEach((topologyId) => {
               source: sourceFor(topology, terrainAt, river),
             }),
             grid = chunkGrid(layout, height, { size: 4 }),
-            // Each point's whiteness, and the chunk that drew it, by where it is on the world, to a hundred-thousandth.
-            byPlace = new Map<string, [chunk: number, white: number][]>();
+            // Each point's whiteness, and the chunk that drew it, by where it is on the world, to a hundred-thousandth;
+            //  and how deep it is and how much the sea's.
+            byPlace = new Map<
+              string,
+              [chunk: number, white: number, deep: number, toSea: number][]
+            >();
 
           for (let at = 0; at < grid.chunksU * grid.chunksV; at++) {
             const chunk = buildChunk(
@@ -2053,7 +2388,15 @@ ids.forEach((topologyId) => {
                   : ((v % period.v) + period.v) % period.v
                 ).toFixed(5)}`;
 
-              byPlace.set(key, [...(byPlace.get(key) ?? []), [at, white]]);
+              byPlace.set(key, [
+                ...(byPlace.get(key) ?? []),
+                [
+                  at,
+                  white,
+                  chunk.river!.deep[point]!,
+                  chunk.river!.toSea[point]!,
+                ],
+              ]);
             });
           }
 
@@ -2061,8 +2404,20 @@ ids.forEach((topologyId) => {
         },
         civ1 = foamOf((x, y) => (river(x, y) ? 'River' : land(x, y))),
         civ2 = foamOf(land),
-        whites = (places: [number, number][][]) =>
+        whites = (places: [number, number, number, number][][]) =>
           places.flatMap((drawn) => drawn.map(([, white]) => white));
+
+      // Where two courses or chunks drew water at one place: as deep, and as much the sea's, in each.
+      overlaps.push(
+        ...[...civ1, ...civ2]
+          .filter((drawn) => drawn.length > 1)
+          .map((drawn) => drawn.map(([, , deep, toSea]) => [deep, toSea]))
+      );
+      // Civ1's, with no white water: its depth, and how much it's the sea's, at its mouth all of it.
+      deeps.push(...civ1.flatMap((drawn) => drawn.map(([, , deep]) => deep)));
+      toSeas.push(
+        ...civ1.flatMap((drawn) => drawn.map(([, , , toSea]) => toSea))
+      );
 
       // Where two chunks, not one, drew water at one place.
       shared.push(
@@ -2090,6 +2445,25 @@ ids.forEach((topologyId) => {
       ),
     ],
     [ids.map((topologyId) => [topologyId, true, true, true, true]), true, true]
+  );
+
+  expect(
+    'how deep the water is through the land, on each grid: all the way down its middles, none at its banks; up a river none the sea’s, at its mouth all of it; where two courses or chunks draw water at one place, as deep and as much the sea’s in each',
+    [
+      deeps.some((deep) => deep === 1),
+      deeps.some((deep) => deep < 0.05),
+      deeps.every((deep) => deep >= 0 && deep <= 1),
+      overlaps.length > 0,
+      Math.max(...toSeas) === 1 && Math.min(...toSeas) === 0,
+      overlaps.every((drawn) =>
+        drawn.every(
+          ([deep, toSea]) =>
+            Math.abs(deep! - drawn[0]![0]!) < 1e-6 &&
+            Math.abs(toSea! - drawn[0]![1]!) < 1e-6
+        )
+      ),
+    ],
+    [true, true, true, true, true, true]
   );
 }
 

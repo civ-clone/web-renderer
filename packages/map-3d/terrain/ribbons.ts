@@ -5,17 +5,36 @@
 //  lift over the land everywhere. Where it falls steeply, it breaks white (`RAPIDS`). Pure: the land's chunks carry it
 //  (`chunks.ts`), and the stage draws it.
 
-import { Course, STEPS, alongOf, pointAlong } from './rivers';
+import {
+  Course,
+  MOUTH,
+  RIVER_WIDTH,
+  STEPS,
+  alongOf,
+  nearestOn,
+  pointAlong,
+  pondAt,
+} from './rivers';
 
 /**
  * A river's water, as three.js takes it: its points, three numbers each, and its triangles, three points each; and at
- *  each point, how white it is, from 0, still, to 1, all white water (`foamAt`).
+ *  each point, how white it is, from 0, still, to 1, all white water (`foamAt`), how far into the water it is, from 0
+ *  at its bank to 1 down its middle (`deepAt`), and how much it's the sea's water, from 0 up a river to 1 where a
+ *  mouth comes down to the sea's level (`toSeaAt`).
  */
 export type RibbonMesh = {
   positions: number[];
   indices: number[];
   foam: number[];
+  deep: number[];
+  toSea: number[];
 };
+
+/**
+ * How far from a course's square's middle its water can reach, across or down: to its neighbour's middle, a unit away,
+ *  and as wide as a mouth's water past it (a pond's reaches less far), with a little over.
+ */
+export const WATER_REACH = 1 + RIVER_WIDTH * MOUTH + 0.05;
 
 /**
  * The land the water's laid on: how high its mesh draws it at (`u`, `v`), and how far apart its points are, across and
@@ -172,7 +191,9 @@ export const cutAlong = (
  * Lays `shapes`, flat and each convex, on `ground`: each cut along the land's cells (across and down) and their
  *  diagonals (`cutAlong`), so each piece is over one of the land's triangles, then each point of each piece `lift` over the land
  *  there (`RIVER_LIFT`, a river's water's), but never under `sea` (the sea's level, where its surface is), and with
- *  `shade` there in `foam` (a river's white water, `foamAt`, unless said). Points in the same place are one point.
+ *  `shade` there in `foam` (a river's white water, `foamAt`, unless said), `deep` there in `deep` (how far into the
+ *  water it is, all the way unless said) and `toSea` there in `toSea` (how much it's the sea's, none unless said).
+ *  Points in the same place are one point.
  */
 export const lay = (
   into: RibbonMesh,
@@ -182,10 +203,14 @@ export const lay = (
     lift = RIVER_LIFT,
     sea = 0,
     shade = (u: number, v: number) => foamAt(ground, u, v),
+    deep = () => 1,
+    toSea = () => 0,
   }: {
     lift?: number;
     sea?: number;
     shade?: (u: number, v: number) => number;
+    deep?: (u: number, v: number) => number;
+    toSea?: (u: number, v: number) => number;
   } = {}
 ): void => {
   const { spacingU, spacingV } = ground,
@@ -199,6 +224,8 @@ export const lay = (
         index = into.positions.length / 3;
         into.positions.push(u, Math.max(sea, ground.at(u, v) + lift), v);
         into.foam.push(shade(u, v));
+        into.deep.push(deep(u, v));
+        into.toSea.push(toSea(u, v));
         points.set(key, index);
       }
 
@@ -220,31 +247,169 @@ export const lay = (
   );
 };
 
-// A disc, flat: `radius` across at (`u`, `v`), as one shape of `ROUND` sides.
-const disc = (u: number, v: number, radius: number): Point[] =>
-  Array.from({ length: ROUND }, (_, way): Point => {
-    const angle = (way / ROUND) * Math.PI * 2;
-
-    return [u + Math.cos(angle) * radius, v + Math.sin(angle) * radius];
-  });
-
-// A pond's water round (`u`, `v`) out to its `shore`: a piece from its middle to each two of its shore's points, the
-//  way round its shore goes.
-const pondPieces = (
-  u: number,
-  v: number,
-  shore: readonly number[]
-): Point[][] =>
-  shore.map((_, side) => {
+// Water round (`u`, `v`) out to `out` at each of its sides' points, evenly round: a piece from its middle to each two of
+//  them, the way round it goes, so it has a point at its middle, where it's deepest.
+const fan = (u: number, v: number, out: readonly number[]): Point[][] =>
+  out.map((_, side) => {
     const at = (way: number): Point => {
-      const angle = (way / shore.length) * Math.PI * 2,
-        out = shore[way % shore.length] ?? 0;
+      const angle = (way / out.length) * Math.PI * 2,
+        reach = out[way % out.length] ?? 0;
 
-      return [u + Math.cos(angle) * out, v + Math.sin(angle) * out];
+      return [u + Math.cos(angle) * reach, v + Math.sin(angle) * reach];
     };
 
     return [[u, v], at(side), at(side + 1)];
   });
+
+// A disc, flat: `radius` across at (`u`, `v`), as a fan of `ROUND` pieces.
+const disc = (u: number, v: number, radius: number): Point[][] =>
+  fan(u, v, Array(ROUND).fill(radius) as number[]);
+
+// Whether `course` is a pool's or a pond's, all at its middle.
+const still = ({ points }: Course): boolean =>
+  (points[STEPS * 2] ?? 0) === 0 && (points[STEPS * 2 + 1] ?? 0) === 0;
+
+/**
+ * How far into the water of `course`, its square's middle at (`u`, `v`), the point (`cu`, `cv`) is: 1 down its middle,
+ *  0 at its bank and past it, between by how far it is from its middle over how wide its water is there. A pool's and a
+ *  pond's from their middles, out to their edge or shore. Its water alone: past its ends, where another course's
+ *  water carries on, it falls away round its end, so where courses meet, their water's as deep as the deepest of them
+ *  there (`waterOf`).
+ */
+export const deepAt = (
+  course: Course,
+  u: number,
+  v: number,
+  cu: number,
+  cv: number
+): number => {
+  if (still(course)) {
+    const out =
+      course.pond === null
+        ? course.widths[0] ?? 0
+        : pondAt(course.pond, Math.atan2(cv - v, cu - u));
+
+    return Math.max(0, 1 - Math.hypot(cu - u, cv - v) / Math.max(out, 1e-9));
+  }
+
+  const [off, along] = nearestOn(course, cu - u, cv - v);
+
+  return Math.max(0, 1 - off / Math.max(alongOf(course.widths, along), 1e-9));
+};
+
+/**
+ * How much the water of `course`, its square's middle at (`u`, `v`), is the sea's at (`cu`, `cv`): none but in a mouth's
+ *  water (out to its banks), and there from none at its start, where the river it carries on from meets it, to all of it
+ *  where its level comes down to the sea's, by how far its level's come down from its start's (all of it, if it starts
+ *  at the sea's level or under).
+ */
+export const toSeaAt = (
+  course: Course,
+  u: number,
+  v: number,
+  cu: number,
+  cv: number
+): number => {
+  if (!course.mouth) {
+    return 0;
+  }
+
+  const [off, along] = nearestOn(course, cu - u, cv - v);
+
+  // Out of its water: another course's, which it says nothing of.
+  if (off > alongOf(course.widths, along) + 1e-6) {
+    return 0;
+  }
+
+  const start = course.levels[0] ?? 0;
+
+  return start <= 0 ? 1 : 1 - smooth(alongOf(course.levels, along) / start);
+};
+
+/** How deep and how much the sea's (`deepAt`, `toSeaAt`) a river's water is at each point, laid with `lay`. */
+export type WaterAt = {
+  deep(u: number, v: number): number;
+  toSea(u: number, v: number): number;
+};
+
+/**
+ * How deep and how much the sea's the water of `courses` is at each point, each course at its square's middle (`u`,
+ *  `v`): the most any course reaching there gives (`WATER_REACH`), so where courses meet and their strips and discs
+ *  overlap, each is laid the same there, as their foam is.
+ */
+export const waterOf = (
+  courses: readonly { course: Course; u: number; v: number }[]
+): WaterAt => {
+  // How far each course's water reaches, across and down: a river's no further than its widest past its points, so a
+  //  point past that is in none of its water, as deep nor the sea's; a pool's or a pond's, as far as any course's.
+  const reaches = courses.map(
+      ({ course, u, v }): [number, number, number, number] => {
+        if (still(course)) {
+          return [
+            u - WATER_REACH,
+            u + WATER_REACH,
+            v - WATER_REACH,
+            v + WATER_REACH,
+          ];
+        }
+
+        const { points, widths } = course,
+          past = Math.max(...widths) + 1e-6;
+        let [minU, maxU, minV, maxV] = [
+          Infinity,
+          -Infinity,
+          Infinity,
+          -Infinity,
+        ];
+
+        for (let at = 0; at < points.length; at += 2) {
+          minU = Math.min(minU, u + points[at]!);
+          maxU = Math.max(maxU, u + points[at]!);
+          minV = Math.min(minV, v + points[at + 1]!);
+          maxV = Math.max(maxV, v + points[at + 1]!);
+        }
+
+        return [minU - past, maxU + past, minV - past, maxV + past];
+      }
+    ),
+    // Which courses' water reaches into each unit square, by its corner, so each point asks only those.
+    near = new Map<string, number[]>();
+
+  reaches.forEach(([minU, maxU, minV, maxV], index) => {
+    for (let cellU = Math.floor(minU); cellU <= Math.floor(maxU); cellU++) {
+      for (let cellV = Math.floor(minV); cellV <= Math.floor(maxV); cellV++) {
+        const key = `${cellU},${cellV}`,
+          here = near.get(key);
+
+        if (here === undefined) {
+          near.set(key, [index]);
+        } else {
+          here.push(index);
+        }
+      }
+    }
+  });
+
+  const most =
+    (each: typeof deepAt) =>
+    (cu: number, cv: number): number => {
+      let best = 0;
+
+      for (const index of near.get(`${Math.floor(cu)},${Math.floor(cv)}`) ??
+        []) {
+        const [minU, maxU, minV, maxV] = reaches[index]!,
+          { course, u, v } = courses[index]!;
+
+        if (cu >= minU && cu <= maxU && cv >= minV && cv <= maxV) {
+          best = Math.max(best, each(course, u, v, cu, cv));
+        }
+      }
+
+      return best;
+    };
+
+  return { deep: most(deepAt), toSea: most(toSeaAt) };
+};
 
 // Whether the shape `points` is convex, each turn the same way, none straight on.
 const convex = (points: readonly Point[]): boolean => {
@@ -261,14 +426,16 @@ const convex = (points: readonly Point[]): boolean => {
 /**
  * `course`'s water, its square's middle at (`u`, `v`), laid on `ground` (`lay`): a strip along it, as wide as its
  *  water, and a disc at each end, so where courses meet, or bend, they join. Only where its level's over the sea's, and
- *  on to where it meets it: where it's at the sea's or under, the sea's its water.
+ *  on to where it meets it: where it's at the sea's or under, the sea's its water. How deep and how much the sea's
+ *  each point is, by `water`: its own alone, unless the courses it meets are given (`waterOf`).
  */
 export const ribbonOf = (
   course: Course,
   u: number,
   v: number,
   into: RibbonMesh,
-  ground: Ground
+  ground: Ground,
+  water: WaterAt = waterOf([{ course, u, v }])
 ): void => {
   const { points, widths, levels } = course,
     above = (along: number): boolean => alongOf(levels, along) > 0,
@@ -278,20 +445,21 @@ export const ribbonOf = (
       (along > 0 && above(along - 1)) ||
       (along < STEPS && above(along + 1)),
     // As few shapes as there can be, as each is cut along the land's cells: the fewer shapes, the fewer triangles.
-    shapes: Point[][] = [];
+    shapes: Point[][] = [],
+    { deep, toSea } = water;
 
   // A pool's all one disc; a pond's out to its shore (`pondShore`), a fan of pieces round its middle, each convex, as
   //  its shore's lobed.
-  if ((points[STEPS * 2] ?? 0) === 0 && (points[STEPS * 2 + 1] ?? 0) === 0) {
+  if (still(course)) {
     if (above(0)) {
       shapes.push(
         ...(course.pond === null
-          ? [disc(u, v, widths[0] ?? 0)]
-          : pondPieces(u, v, course.pond))
+          ? disc(u, v, widths[0] ?? 0)
+          : fan(u, v, course.pond))
       );
     }
 
-    lay(into, shapes, ground);
+    lay(into, shapes, ground, { deep, toSea });
 
     return;
   }
@@ -301,11 +469,11 @@ export const ribbonOf = (
     if (above(end) && (end === 0 || !course.mouth)) {
       const [pu, pv] = pointAlong(course, end);
 
-      shapes.push(disc(u + pu, v + pv, widths[end] ?? 0));
+      shapes.push(...disc(u + pu, v + pv, widths[end] ?? 0));
     }
   });
 
-  let previous: [Point, Point] | null = null;
+  let previous: [Point, Point, Point] | null = null;
 
   for (let along = 0; along <= STEPS; along++) {
     if (!drawn(along)) {
@@ -323,27 +491,34 @@ export const ribbonOf = (
       // Across, to its left as it runs.
       lu = ((av - bv) / length) * width,
       lv = (-(au - bu) / length) * width,
-      row: [Point, Point] = [
+      row: [Point, Point, Point] = [
         [u + pu + lu, v + pv + lv],
+        [u + pu, v + pv],
         [u + pu - lu, v + pv - lv],
       ];
 
     if (previous !== null) {
-      const [l0, r0] = previous,
-        [l1, r1] = row;
+      const [l0, m0, r0] = previous,
+        [l1, m1, r1] = row;
 
-      // One shape a section, or two triangles where a sharp bend leaves it not convex.
-      const section = [l0, r0, r1, l1];
+      // Each section in two, either side of its middle, where it's deepest: one shape a side, or two triangles where a
+      //  sharp bend leaves it not convex.
+      [
+        [l0, m0, m1, l1],
+        [m0, r0, r1, m1],
+      ].forEach((side) => {
+        const [a, b, c, d] = side as [Point, Point, Point, Point];
 
-      if (convex(section)) {
-        shapes.push(section);
-      } else {
-        shapes.push([l0, r0, l1], [r0, r1, l1]);
-      }
+        if (convex(side)) {
+          shapes.push(side);
+        } else {
+          shapes.push([a, b, d], [b, c, d]);
+        }
+      });
     }
 
     previous = row;
   }
 
-  lay(into, shapes, ground);
+  lay(into, shapes, ground, { deep, toSea });
 };

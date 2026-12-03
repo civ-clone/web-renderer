@@ -1100,9 +1100,10 @@ How plants are placed:
   - **Changes:** every course is made again when any terrain's changed, and each that's changed, or come or gone, says
     the squares it reaches into, so their chunks are built again (`ReliefMap#refresh`). A river feature that comes or
     goes counts as a change.
-  - **Water** (second part, `terrain/ribbons.ts`): a strip along each course, as wide as its water, with a disc at each
-    end where it joins others (12 triangles), so bends and junctions are round; a pool's a disc, and a pond's out to its
-    shore, a fan of pieces round its middle, each convex, as its shore's lobed. It's laid on the land
+  - **Water** (second part, `terrain/ribbons.ts`): a strip along each course, as wide as its water, each section in two
+    either side of its middle, with a disc at each end where it joins others (a fan of 12 triangles round its middle),
+    so bends and junctions are round; a pool's a disc, and a pond's out to its shore, a fan of pieces round its middle,
+    each convex, as its shore's lobed. So it has a point down its middle, where it's deepest (its look, below). It's laid on the land
     as the chunk's mesh draws it, `RIVER_LIFT` (0.004) over it: its triangles are cut along the land's cells and their
     diagonals (`lay`), so each piece lies over one of the land's triangles, and both are flat there, so the water's
     exactly its lift over the land everywhere, however creased the land is, as it is where courses cut each other's
@@ -1113,9 +1114,30 @@ How plants are placed:
     relative to its corner as the land's points are, laid on that chunk's points and, past its edge, on the next
     chunk's as they'll be, and drawn with the land at each copy of the world: one more draw call a chunk with a river.
     With the view stopped at the poles, it's clipped at them as the overlays are (a course across the poles has water
-    only on the far edge's side for now: #1379). It's darker and greener than the sea at its shore, white where it
-    breaks (the fifth part, below), and a little in front of the land under it (`polygonOffset`, `riverMaterial.ts`).
-    It doesn't move yet: that's with #1365.
+    only on the far edge's side for now: #1379). It's white where it breaks (the fifth part, below), and a little in
+    front of the land under it (`polygonOffset`, `riverMaterial.ts`). It doesn't move yet: that's with #1365.
+  - **Its look** (#1509, `riverMaterial.ts`): drawn more as the sea's water is, still opaque.
+    - **By its depth:** each point of its water has a `deep`, from 0 at its bank to 1 down its middle, by how far it is
+      from its course's middle over how wide its water is there; a pool's and a pond's from their middle out to their
+      edge or shore (`deepAt`). A course's water alone falls away round its end, where the next course's carries on, so
+      each point's as deep as the deepest course reaching it there (`waterOf`, within `WATER_REACH` of each course's
+      square's middle: a unit, to its neighbour's, and a mouth's water's half-width past it): each chunk lays its water
+      with every course within reach of it, at each copy of the world near it, across and, where the world wraps over
+      its poles, down. So where courses meet and their strips and discs overlap, they're as deep as each other, by where
+      a point is alone, as their foam is. Its water's lighter at its banks, where its bed shows (`RIVER_WATER.shallow`),
+      darkening to its colour down its middle (`RIVER_WATER.deep`), darker and greener than the sea, as a river carries
+      silt, from three quarters of the way in.
+    - **The sky in it:** as in the sea, `RIVER_WATER.sky` (0.12) of it seen from straight over it, and up to
+      `RIVER_WATER.skyLow` (0.5) more at a low angle (Fresnel), but none where it breaks white. The sun's glint is its
+      material's, lit as the land is, but for as much of a mouth's water as is the sea's, which is drawn in the sea's
+      colour and the sky, unlit, without the sea's own glint.
+    - **At a mouth:** each point has a `toSea`, from 0 to 1, only in a mouth's water, out to its banks, so a river
+      beside one keeps its own colour: none at its start, where the river it carries on from meets it, to all of it
+      where its level comes down to the sea's, by how far its level's come down from its start's (`toSeaAt`), so however
+      low it starts (Civ1's about a hundredth over the sea's) it meets the river above it without a step (all of it, if
+      it starts at the sea's level or under). Its water takes the sea's colour at its shore (`SHALLOW` in `water.ts`),
+      with the sky, so the two meet without a seam. Not by height alone, which took ponds and rivers on low land for the
+      sea, nor from a fixed height over the sea's, which started Civ1's mouths most of the way to the sea's colour.
   - **Keeping clear** (third part, `overlayMesh.ts`): what's laid on a square keeps clear of the channels of the rivers
     through it (`ReliefMap#coursesAt`, each placed at the square's copy of the world, as `Land` gives them its overlay),
     out to their flat beds' edges (their water's width and `FLOOR`), as it keeps clear of its roads: what grows there,

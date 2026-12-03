@@ -803,7 +803,7 @@ export const createStage: StageFactory = (
     // The land's colour at each point, and its surfaces' detail over it (`landMaterial.ts`).
     { material, detail } = landMaterial(period, ground.rows * ground.spacingV),
     // The rivers' water (`terrain/ribbons.ts`), white where it breaks (`riverMaterial.ts`).
-    riverWater = riverMaterial(period),
+    riverWater = riverMaterial(period, new Color(SKY)),
     sun = new DirectionalLight(SUN, 2.6),
     // What's drawn at every copy of the world in sight: the land's chunks by `i,j`, and the squares' markers by `x,y`.
     //  Each has where it lies, how to make one copy of it, and the copies drawn now.
@@ -1956,6 +1956,9 @@ export const createStage: StageFactory = (
 
         // How white its water is at each point (`riverMaterial.ts`).
         river.setAttribute('foam', new BufferAttribute(mesh.river.foam, 1));
+        // How far into the water each is, from its bank to its middle, and how much it's the sea's, at a mouth.
+        river.setAttribute('deep', new BufferAttribute(mesh.river.deep, 1));
+        river.setAttribute('toSea', new BufferAttribute(mesh.river.toSea, 1));
         river.computeVertexNormals();
         river.computeBoundingSphere();
       }

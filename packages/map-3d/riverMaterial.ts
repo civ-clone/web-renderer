@@ -1,11 +1,28 @@
 // Rivers' water on the 3D map (docs/3d-renderer.md §5.3, plan 3.3): the material its strips (`terrain/ribbons.ts`) are
-//  drawn in. A river's water is darker and greener than the sea at its shore, as a river's carries silt; where it falls
-//  steeply it breaks white, as each point's `foam` says (`foamAt`), in patches rather than a wash, nearly all white
-//  where it falls steepest, and rough there, as broken water's no mirror. Still: it doesn't flow (#1365).
+//  drawn in. A river's water is darker and greener than the sea at its shore down its middle, as a river's carries
+//  silt, and lighter towards its banks, where it's shallow and its bed shows through, as each point's `deep` says
+//  (`deepAt`); the sky's in it, more at a low angle, as in the sea (`water.ts`); and as a mouth comes down to the sea's
+//  level, it's more and more the sea's colour, as each point's `toSea` says (`toSeaAt`), so the two meet without a
+//  seam. Where it falls steeply it breaks
+//  white, as each point's `foam` says (`foamAt`), in patches rather than a wash, nearly all white where it falls
+//  steepest, and rough there, as broken water's no mirror. Still: it doesn't flow (#1365).
 
 import { Color, MeshStandardMaterial, Vector4 } from 'three';
+import { SHALLOW } from './water';
+import { glslNumber } from './terrain/cover';
 
-const WATER = 0x2f5f66,
+/**
+ * A river's water: its colour down its middle (`deep`) and at its banks (`shallow`), and how much of the sky's in it
+ *  seen from straight over it (`sky`) and how much more at a low angle (`skyLow`), as the sea's.
+ */
+export const RIVER_WATER = {
+  deep: 0x2f5f66,
+  shallow: 0x6b8a6c,
+  sky: 0.12,
+  skyLow: 0.5,
+} as const;
+
+const WATER = RIVER_WATER.deep,
   // As the sea's foam (`water.ts`).
   FOAM = 0xe8eeee,
   // About how many times across a unit of ground the white water breaks up, and again finer.
@@ -34,13 +51,16 @@ export const latticeOf = (
 };
 
 /**
- * The material rivers' water is drawn in, on a world repeating every `period`, its strips each with a `foam` at each
- *  point, from 0 to 1.
+ * The material rivers' water is drawn in, on a world repeating every `period`, under a sky of colour `sky`, its strips
+ *  each with a `foam`, a `deep` and a `toSea` at each point, each from 0 to 1.
  */
-export const riverMaterial = (period: {
-  u: number;
-  v: number | null;
-}): MeshStandardMaterial => {
+export const riverMaterial = (
+  period: {
+    u: number;
+    v: number | null;
+  },
+  sky: Color
+): MeshStandardMaterial => {
   // A little in front of the land it lies on, which is close under it.
   const material = new MeshStandardMaterial({
     color: WATER,
@@ -53,6 +73,11 @@ export const riverMaterial = (period: {
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms['foamColour'] = { value: new Color(FOAM) };
+    shader.uniforms['riverShallow'] = {
+      value: new Color(RIVER_WATER.shallow),
+    };
+    shader.uniforms['riverSky'] = { value: sky.clone() };
+    shader.uniforms['seaShallow'] = { value: SHALLOW.clone() };
     shader.uniforms['riverBreaks'] = {
       value: new Vector4(...latticeOf(period, BREAKS)),
     };
@@ -60,20 +85,31 @@ export const riverMaterial = (period: {
       value: new Vector4(...latticeOf(period, FLECKS)),
     };
     shader.vertexShader = `attribute float foam;
+attribute float deep;
+attribute float toSea;
 varying float vFoam;
-varying vec2 vRiverAt;
+varying float vDeep;
+varying float vToSea;
+varying vec3 vRiverWorld;
 ${shader.vertexShader.replace(
   '#include <begin_vertex>',
   `#include <begin_vertex>
   vFoam = foam;
-  // Where it is on the ground, at this copy of the world.
-  vRiverAt = (modelMatrix * vec4(transformed, 1.0)).xz;`
+  vDeep = deep;
+  vToSea = toSea;
+  // Where it is, at this copy of the world.
+  vRiverWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`
 )}`;
     shader.fragmentShader = `uniform vec3 foamColour;
+uniform vec3 riverShallow;
+uniform vec3 riverSky;
+uniform vec3 seaShallow;
 uniform vec4 riverBreaks;
 uniform vec4 riverFlecks;
 varying float vFoam;
-varying vec2 vRiverAt;
+varying float vDeep;
+varying float vToSea;
+varying vec3 vRiverWorld;
 // A fraction from 0 to 1 for each whole point of a lattice, by where it is.
 float riverHash(vec2 at) {
   vec3 p = fract(vec3(at.xyx) * 0.1031);
@@ -113,9 +149,11 @@ ${shader.fragmentShader
   .replace(
     '#include <color_fragment>',
     `#include <color_fragment>
+  // Lighter towards its banks, where it's shallow.
+  diffuseColor.rgb = mix(riverShallow, diffuseColor.rgb, smoothstep(0.0, 0.75, vDeep));
   // White where its foam's over the noise there: more of it the more it foams, none at 0, and at 1 all but flecks of
   //  the water between.
-  float broken = riverNoise(vRiverAt, riverBreaks) * 0.65 + riverNoise(vRiverAt, riverFlecks) * 0.35;
+  float broken = riverNoise(vRiverWorld.xz, riverBreaks) * 0.65 + riverNoise(vRiverWorld.xz, riverFlecks) * 0.35;
   float white = smoothstep(broken - 0.06, broken + 0.06, vFoam * 0.85) * smoothstep(0.0, 0.15, vFoam);
   diffuseColor.rgb = mix(diffuseColor.rgb, foamColour, white);`
   )
@@ -123,9 +161,21 @@ ${shader.fragmentShader
     '#include <roughnessmap_fragment>',
     `#include <roughnessmap_fragment>
   roughnessFactor = mix(roughnessFactor, 0.85, white);`
+  )
+  .replace(
+    '#include <opaque_fragment>',
+    `// The sky in the water, more at a low angle (Fresnel), as in the sea, but not in its white water; and at a mouth,
+  //  the sea's colour as it comes down to its level.
+  float riverFresnel = pow(1.0 - clamp(normalize(cameraPosition - vRiverWorld).y, 0.0, 1.0), 5.0);
+  float skyShare = ${glslNumber(RIVER_WATER.sky)} + riverFresnel * ${glslNumber(
+      RIVER_WATER.skyLow
+    )};
+  outgoingLight = mix(outgoingLight, riverSky, skyShare * (1.0 - white));
+  outgoingLight = mix(outgoingLight, mix(seaShallow, riverSky, skyShare), vToSea * (1.0 - white));
+  #include <opaque_fragment>`
   )}`;
   };
-  material.customProgramCacheKey = () => 'river-foam';
+  material.customProgramCacheKey = () => 'river-water';
 
   return material;
 };

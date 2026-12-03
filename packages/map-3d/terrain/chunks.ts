@@ -9,7 +9,8 @@
 
 import { GroundLayout } from '../layouts/GroundLayout';
 import { ReliefMap } from './relief';
-import { RibbonMesh, ribbonOf } from './ribbons';
+import { Course } from './rivers';
+import { RibbonMesh, WATER_REACH, ribbonOf, waterOf } from './ribbons';
 
 /** How the ground is cut into chunks, and how finely each is sampled. */
 export type ChunkGrid = {
@@ -21,6 +22,8 @@ export type ChunkGrid = {
   stepsV: number;
   spacingU: number;
   spacingV: number;
+  // Whether the world wraps down, over its poles, as it always does across.
+  wrapsV?: boolean;
 };
 
 /** A chunk's points, as three.js takes them, relative to the chunk's corner at (`u`, `v`). */
@@ -44,6 +47,8 @@ export type ChunkMesh = {
     positions: Float32Array;
     indices: Uint32Array;
     foam: Float32Array;
+    deep: Float32Array;
+    toSea: Float32Array;
   } | null;
 };
 
@@ -76,6 +81,7 @@ export const chunkGrid = (
     stepsV,
     spacingU: across / chunksU / stepsU,
     spacingV: extentV / chunksV / stepsV,
+    wrapsV: down !== null,
   };
 };
 
@@ -98,6 +104,43 @@ export const carriedBy = (
     Math.min(grid.chunksV - 1, Math.floor(v / (grid.stepsV * grid.spacingV)))
   ),
 ];
+
+/**
+ * The courses within reach of the chunk whose corner is at (`originU`, `originV`), relative to it, so it lays its water
+ *  as deep and as much the sea's at each point as every course reaching there makes it (`waterOf`), where courses meet:
+ *  each at every copy of the world near the chunk, as the world wraps across, and down where it wraps over its poles.
+ */
+export const coursesNear = (
+  grid: ChunkGrid,
+  courses: readonly { course: Course; u: number; v: number }[],
+  originU: number,
+  originV: number
+): { course: Course; u: number; v: number }[] => {
+  const { chunksU, chunksV, stepsU, stepsV, spacingU, spacingV } = grid,
+    periodU = chunksU * stepsU * spacingU,
+    periodV = chunksV * stepsV * spacingV,
+    lapsV = grid.wrapsV === true ? [-periodV, 0, periodV] : [0],
+    // Its water reaches as far past the chunk, and a course reaching that far as far again.
+    reach = WATER_REACH * 2;
+
+  return courses.flatMap(({ course, u, v }) =>
+    [-periodU, 0, periodU].flatMap((lapU) =>
+      lapsV
+        .map((lapV) => ({
+          course,
+          u: u + lapU - originU,
+          v: v + lapV - originV,
+        }))
+        .filter(
+          (near) =>
+            near.u >= -reach &&
+            near.u <= stepsU * spacingU + reach &&
+            near.v >= -reach &&
+            near.v <= stepsV * spacingV + reach
+        )
+    )
+  );
+};
 
 /** The mesh of the chunk `i` across and `j` down. */
 export const buildChunk = (
@@ -222,17 +265,33 @@ export const buildChunk = (
     };
 
   // The rivers' water: each course drawn by the chunk that carries its start, once, laid on the land as it's drawn.
-  const ribbon: RibbonMesh = { positions: [], indices: [], foam: [] };
+  const ribbon: RibbonMesh = {
+    positions: [],
+    indices: [],
+    foam: [],
+    deep: [],
+    toSea: [],
+  };
 
-  relief.courses().forEach(({ course, u, v }) => {
+  const courses = relief.courses(),
+    water = waterOf(coursesNear(grid, courses, originU, originV));
+
+  courses.forEach(({ course, u, v }) => {
     const [ci, cj] = carriedBy(grid, u, v);
 
     if (ci === i && cj === j) {
-      ribbonOf(course, u - originU, v - originV, ribbon, {
-        at: groundAt,
-        spacingU,
-        spacingV,
-      });
+      ribbonOf(
+        course,
+        u - originU,
+        v - originV,
+        ribbon,
+        {
+          at: groundAt,
+          spacingU,
+          spacingV,
+        },
+        water
+      );
     }
   });
 
@@ -254,6 +313,8 @@ export const buildChunk = (
             positions: new Float32Array(ribbon.positions),
             indices: new Uint32Array(ribbon.indices),
             foam: new Float32Array(ribbon.foam),
+            deep: new Float32Array(ribbon.deep),
+            toSea: new Float32Array(ribbon.toSea),
           },
   };
 };
