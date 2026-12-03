@@ -44,6 +44,8 @@ export type ChunkMesh = {
     positions: Float32Array;
     indices: Uint32Array;
     foam: Float32Array;
+    deep: Float32Array;
+    toSea: Float32Array;
   } | null;
 };
 
@@ -222,7 +224,13 @@ export const buildChunk = (
     };
 
   // The rivers' water: each course drawn by the chunk that carries its start, once, laid on the land as it's drawn.
-  const ribbon: RibbonMesh = { positions: [], indices: [], foam: [] };
+  const ribbon: RibbonMesh = {
+    positions: [],
+    indices: [],
+    foam: [],
+    deep: [],
+    toSea: [],
+  };
 
   relief.courses().forEach(({ course, u, v }) => {
     const [ci, cj] = carriedBy(grid, u, v);
@@ -254,6 +262,8 @@ export const buildChunk = (
             positions: new Float32Array(ribbon.positions),
             indices: new Uint32Array(ribbon.indices),
             foam: new Float32Array(ribbon.foam),
+            deep: new Float32Array(ribbon.deep),
+            toSea: new Float32Array(ribbon.toSea),
           },
   };
 };

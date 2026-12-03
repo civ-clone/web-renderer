@@ -112,7 +112,13 @@ export const highlightOf = (
         return [without[at]!, without[next]!, within[next]!, within[at]!];
       });
     }),
-    into: RibbonMesh = { positions: [], indices: [], foam: [] };
+    into: RibbonMesh = {
+      positions: [],
+      indices: [],
+      foam: [],
+      deep: [],
+      toSea: [],
+    };
 
   lay(into, shapes, ground, {
     lift,

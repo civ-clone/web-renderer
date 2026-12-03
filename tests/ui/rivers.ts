@@ -477,7 +477,13 @@ const flatArea = (mesh: {
     // Land too coarse to cut the water at all, unless asked: its lines a million apart, the water well clear of them.
     flat: Ground = { at: () => 0.01, spacingU: 1e6, spacingV: 1e6 },
     drawn = (each: typeof course, u = 3, v = 4, ground = flat): RibbonMesh => {
-      const into: RibbonMesh = { positions: [], indices: [], foam: [] };
+      const into: RibbonMesh = {
+        positions: [],
+        indices: [],
+        foam: [],
+        deep: [],
+        toSea: [],
+      };
 
       ribbonOf(each, u, v, into, ground);
 
@@ -507,22 +513,28 @@ const flatArea = (mesh: {
   rising.levels = rising.widths.map((_, step) => -0.0125 + step * 0.005);
   high.levels = high.widths.map(() => 0.01);
 
-  // A row at each of its points, its left edge and its right, after the two discs' 12 points each.
+  // A row at each of its points: its left edge, its middle and its right, across the way it runs there (from half a
+  //  point before to half a point after); and each disc's 12 points round its middle, which is its end's row's.
   const rows = STEPS + 1,
     strip = drawn(course, 3, 4),
+    pointOf = (mesh: RibbonMesh, u: number, v: number): number =>
+      Array.from({ length: mesh.positions.length / 3 }, (_, at) => at).find(
+        (at) =>
+          near(mesh.positions[at * 3]!, u) &&
+          near(mesh.positions[at * 3 + 2]!, v)
+      ) ?? -1,
     across = Array.from({ length: rows }, (_, row) => {
-      const at = 24 + row * 2,
-        [lu, lv, ru, rv] = [
-          strip.positions[at * 3]!,
-          strip.positions[at * 3 + 2]!,
-          strip.positions[(at + 1) * 3]!,
-          strip.positions[(at + 1) * 3 + 2]!,
-        ],
-        [pu, pv] = pointAlong(course, row);
+      const [pu, pv] = pointAlong(course, row),
+        [bu, bv] = pointAlong(course, Math.max(0, row - 0.5)),
+        [au, av] = pointAlong(course, Math.min(STEPS, row + 0.5)),
+        length = Math.hypot(au - bu, av - bv),
+        lu = ((av - bv) / length) * RIVER_WIDTH,
+        lv = (-(au - bu) / length) * RIVER_WIDTH;
 
       return [
-        Math.hypot(lu - ru, lv - rv) / 2,
-        near((lu + ru) / 2, 3 + pu) && near((lv + rv) / 2, 4 + pv),
+        pointOf(strip, 3 + pu + lu, 4 + pv + lv),
+        pointOf(strip, 3 + pu, 4 + pv),
+        pointOf(strip, 3 + pu - lu, 4 + pv - lv),
       ];
     });
 
@@ -532,13 +544,15 @@ const flatArea = (mesh: {
       strip.positions.length / 3,
       strip.indices.length / 3,
       heights(strip),
-      across.every(([half, on]) => near(half as number, RIVER_WIDTH) && on),
+      across.every((row) => row.every((at) => at >= 0)),
       facingUp(strip),
       heights(drawn(course, 3, 4, { ...flat, at: () => -0.01 })),
     ],
     [
-      12 * 2 + rows * 2,
-      10 * 2 + (rows - 1) * 2,
+      // Each disc's points round it, and each row's three.
+      12 * 2 + rows * 3,
+      // Each disc a fan of 12, and each section two sides of two triangles.
+      12 * 2 + (rows - 1) * 4,
       [0.01 + RIVER_LIFT],
       true,
       true,
@@ -559,16 +573,58 @@ const flatArea = (mesh: {
     ],
     [
       // Its start's disc, and its points to the coast, halfway.
-      12 + 5 * 2,
+      12 + 5 * 3,
       true,
       0,
-      12,
+      // A pool's disc, round its middle.
+      12 + 1,
       true,
       // Its points over the sea's level, from 3 along, and the one before; its end's disc.
-      12 + 7 * 2,
-      12 + rows * 2,
+      12 + 7 * 3,
+      12 + rows * 3,
     ]
   );
+
+  // How far into the water each point is (`deepAt`): all the way down a course's middle, none at its banks, between
+  //  by how far it is from its middle; a pool's and a pond's from their middle to their edge.
+  {
+    const deepOf = (mesh: RibbonMesh, at: number) => mesh.deep[at]!,
+      pond = courseFrom(0, 0, 0, 0, { pond: true }),
+      pool2 = courseFrom(0, 0, 0, 0);
+
+    pond.levels = pond.widths.map(() => 0.01);
+    pool2.levels = pool2.widths.map(() => 0.01);
+
+    const ponded = drawn(pond),
+      pooled = drawn(pool2),
+      // Each point's share of the way from its middle to its shore or edge, against how deep it is.
+      outOf = (mesh: RibbonMesh, edge: (angle: number) => number) =>
+        Array.from({ length: mesh.positions.length / 3 }, (_, at) => {
+          const pu = mesh.positions[at * 3]! - 3,
+            pv = mesh.positions[at * 3 + 2]! - 4;
+
+          return near(
+            mesh.deep[at]!,
+            1 - Math.hypot(pu, pv) / edge(Math.atan2(pv, pu))
+          );
+        });
+
+    expect(
+      'how far into the water each point is: all the way down a course’s middle, none at its banks, from 0 to 1; a pond’s and a pool’s from their middle out',
+      [
+        strip.deep.length === strip.positions.length / 3,
+        across.every(([, middle]) => near(deepOf(strip, middle!), 1)),
+        across.every(
+          ([left, , right]) =>
+            deepOf(strip, left!) < 0.15 && deepOf(strip, right!) < 0.15
+        ),
+        strip.deep.every((deep) => deep >= 0 && deep <= 1),
+        outOf(ponded, (angle) => pondAt(pond.pond!, angle)).every(Boolean),
+        outOf(pooled, () => pool2.widths[0]!).every(Boolean),
+      ],
+      [true, true, true, true, true, true]
+    );
+  }
 
   // A pond's water (#1509): from its middle out to its shore, all round, and no further, facing up, its lift over the
   //  land.
@@ -792,7 +848,13 @@ const flatArea = (mesh: {
         0
       ),
       expectedArea = everywhere.courses().reduce((sum, { course }) => {
-        const into: RibbonMesh = { positions: [], indices: [], foam: [] };
+        const into: RibbonMesh = {
+          positions: [],
+          indices: [],
+          foam: [],
+          deep: [],
+          toSea: [],
+        };
 
         ribbonOf(course, 3, 4, into, {
           at: () => 0.01,
@@ -1434,7 +1496,13 @@ ids.forEach((topologyId) => {
         ),
         // Each course's water, flat and uncut.
         expectedArea = land.courses().reduce((sum, { course }) => {
-          const into: RibbonMesh = { positions: [], indices: [], foam: [] };
+          const into: RibbonMesh = {
+            positions: [],
+            indices: [],
+            foam: [],
+            deep: [],
+            toSea: [],
+          };
 
           ribbonOf(course, 0, 0, into, {
             at: () => 0.01,
@@ -1933,7 +2001,13 @@ ids.forEach((topologyId) => {
     }),
     middle = (RAPIDS.from + RAPIDS.full) / 2,
     course = courseFrom(0, 0, 1, 0, { seed: 5 }),
-    into: RibbonMesh = { positions: [], indices: [], foam: [] },
+    into: RibbonMesh = {
+      positions: [],
+      indices: [],
+      foam: [],
+      deep: [],
+      toSea: [],
+    },
     steep = sloping(middle, 0.05),
     // Flat, then a bank rising 1 in 1 from 0.03 east of (2, 3), its cells far taller than they're wide: the slope at
     //  (2, 3) is taken just either side of it, across, not half a cell off, on the bank, nor half a cell down.
