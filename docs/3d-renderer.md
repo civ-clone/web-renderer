@@ -1230,12 +1230,11 @@ How plants are placed:
       points, -1 back along them, 0 still): a mouth seen, or a lake joined to the sea, can turn a river round far off,
       so every square a course that's turned reaches into has changed too, and its water's laid again. So a river can
       turn round as the world's found.
-    - **At each point** (`waterOf`, `RibbonMesh#flow`): a unit long, the way its course runs there as it flows, each
-      course's weighed by how deep its water is there, so where courses meet it turns from one's to the other's, and
-      it's still between two running either way from a divide. Each course's way counts fully across its water and
-      falls smoothly to nothing `FLOW_REACH` (0.3) past its edge, so the water flows as strongly at its banks as down
-      its middle, and turns smoothly at a join or a divide rather than all at once, where what's carried along it would
-      fold. Worked out with its `deep` and `toSea`, once a point, from one nearest point on each course.
+    - **At each point** (`waterOf`, `RibbonMesh#flow`): a unit long, the way its course runs there as it flows. Each
+      course's way counts fully across its water and falls smoothly to nothing `FLOW_REACH` (0.3) past its edge, so
+      the water flows as strongly at its banks as down its middle. Where courses meet it turns smoothly from one's to
+      the other's rather than all at once, where what's carried along it would fold, and it's still between two
+      running either way from a divide. Worked out with its `deep` and `toSea`, once a point, from one nearest point on each course.
     - **Drawn** (`riverMaterial.ts`, `FLOW`): as a flow map. Its ripples (a noise about 30 to a unit, 0.002 high) and
       its white water's noise are carried along each point's flow, 0.06 a second, for a cycle of 2 seconds, then back,
       in two layers half a cycle apart, each faded out as it's carried back. So it never stretches however a river
