@@ -235,7 +235,6 @@ prerequisite P1) with a `walled` flag on every city, the first piece of `appeara
 **Decided (2026-11-18):**
 
 - **A player's age** is sent as AdditionalData, for rivals as well as your own player. Each rule set decides it:
-
   - Civ1 by its advance tiers;
   - Civ2 by the eras its city styles already use.
 
@@ -243,7 +242,6 @@ prerequisite P1) with a `walled` flag on every city, the first piece of `appeara
 
   **As built (2026-11-28):** each player's age is `era` on their `Player`, one of `ancient`, `classical`, `medieval`,
   `renaissance`, `industrial` and `modern` (the protocol's `Era`). The map draws a city's buildings in it (§7.3).
-
   - **The rule set decides it** through the worker rules' `era` hook. Under rules without one, no player has it.
   - **Civ1:** the latest of civ1-enhanced's research tiers the player knows an advance of (`lib/latestTier`, the tiers
     its ages and research costs use), whether the ages are on or not. Its eight ages are folded into six: Electric
@@ -261,7 +259,6 @@ prerequisite P1) with a `walled` flag on every city, the first piece of `appeara
     A player it didn't know then counts as changed on their first advance, as the age before it can't be worked out
     once it's known: rebels from a civil war, or in a new game a computer player seated after yours, made only once
     your client is.
-
 - **Rivals' Wonders** are a follow-up. At first, Wonders stand beside your own cities only. Your own Wonders are
   already known to the page, through the Wonders report's `own` rows and your cities' data.
 
@@ -294,7 +291,6 @@ package can implement them without depending on the game's:
 
 - **`MapRenderer`** (`packages/map/MapRenderer.ts`): what `GameSession`, `InputController` and `ActiveUnitController`
   use. The layers' own calls are methods on it, so the game no longer reaches into layers the 3D view doesn't have:
-
   - **The portal:** `portal`, the view's `MapPortal`, which the game hands on to the rest.
   - **The tiles:** `queueTile`, `releaseTiles`, `tilesPending`, `flush` and `world` (its `setTiles`).
   - **The view:** `centre`, `redrawArt`, `measureCovered`, `dispose` and `mapEvent`.
@@ -309,10 +305,8 @@ package can implement them without depending on the game's:
 
   `pickTile` and the rest of `GamePortal`'s own are here rather than on `MapPortal`. That's because the 2D portal hands
   itself, a plain `Portal`, to the city openers, which have only `MapPortal`'s members.
-
 - **`MapPortal`** (`packages/map/MapPortal.ts`): what everything else holds the portal for. `Portal` implements it.
   It's the part of `IPortal` others call, plus the two events they use, and its event methods take only those two:
-
   - **The HUD, reports and menus:** `openCity` and `setCenter`; `center` (the cheats); `playerId` and `transport`
     (the city openers).
   - **The active unit's controller:** `isVisible`, `setCenter` and `render`.
@@ -321,7 +315,6 @@ package can implement them without depending on the game's:
   - **The cheats:** the `tile-clicked` event.
 
   The 3D view implements all of it:
-
   - `setCenter` and `center` move and read the camera's focus.
   - For the city screen, `zoom`, `scale` and `nativeTileSize` answer as the 2D map art would, because the city screen
     still draws with that art.
@@ -459,7 +452,6 @@ Height is one continuous function over the ground, `height(u, v)`. It is built f
 blended across squares.
 
 - **Each terrain has a relief profile** in the model set's terrain table:
-
   - a base height;
   - a roughness (how much noise rides on it);
   - a shape (`flat`, `rolling`, `ridged` or `peaked`).
@@ -468,7 +460,6 @@ blended across squares.
   roughness 0.08; mountains 0.75, roughness 0.15, ridged and peaked, a mountain's top mostly 0.75 to 0.95 high, about
   0.85, up to about 1.05 in a massif. Hills and
   mountains were raised from 0.12 and 0.35 by #1391, so rivers rush down them and mountains stand over the land.
-
 - **Blending:**
   - A point takes its square and that square's neighbours (from the topology), each weighted by a smooth kernel of its
     distance from the square's middle (Wendland C2, radius 1.2 squares).
@@ -1339,25 +1330,23 @@ Each is looked up by its type name in the model set.
   its half, five sleepers evenly along it, square to it. Where a square has both, the railroad takes the ways it joins
   from the road; the two bend as one, as the pairing takes both's ways.
 - **Irrigation and Farmland:** fields laid over the square, with ditches running from water. Farmland is denser.
-
   - **As built, its crops** (`overlay/crops.ts`): a field's sown with a crop that suits its land and its latitude, so
     fields vary across the map as woods do, rather than being the same green strips everywhere.
-
     - **Which:** each terrain's crops (`CROP_TABLE`), each with a weight at the equator and at the poles, as woods'
       stands have theirs, a weight below none at one end growing the crop only on the other side of where it crosses
       none. Crops grow in patches about a square or two across, on woods' stands' lattice (`standAt`), each
       patch's crop chosen by its weight at the patch's latitude, so a square's crop comes from where it is on the world:
       the same whatever its neighbours, and the same laid again.
 
-      | Terrain                    | Its crops                                                                                                |
-      | -------------------------- | -------------------------------------------------------------------------------------------------------- |
-      | Grassland                  | rice in the tropics, wheat towards the poles, and an apple orchard now and then                          |
-      | Plains                     | millet in the heat, wheat, barley in the cold                                                            |
-      | Desert                     | a grove of date palms, and vegetables                                                                    |
-      | Hills                      | rice terraces in the tropics, olives where it's warm, vines where it's temperate, apples where it's cool |
-      | River (Civ1's)             | rice where it's warm, vegetables where it's not                                                          |
-      | Tundra (Civ2 irrigates it) | barley                                                                                                   |
-      | Any other                  | grassland's                                                                                              |
+      | Terrain | Its crops |
+      |---|---|
+      | Grassland | rice in the tropics, wheat towards the poles, and an apple orchard now and then |
+      | Plains | millet in the heat, wheat, barley in the cold |
+      | Desert | a grove of date palms, and vegetables |
+      | Hills | rice terraces in the tropics, olives where it's warm, vines where it's temperate, apples where it's cool |
+      | River (Civ1's) | rice where it's warm, vegetables where it's not |
+      | Tundra (Civ2 irrigates it) | barley |
+      | Any other | grassland's |
 
     - **Its rows:** each row's strip is its crop's colour (`CROPS`: gold wheat, pale barley, olive millet, green rice
       and vegetables, grass under trees), so it shows however few of its plants are drawn, with the ditches between as
@@ -1392,7 +1381,6 @@ Each is looked up by its type name in the model set.
       310, and at most 60 of a set's plants, about 10 to 43 (the overlay's tests check every terrain at three latitudes).
       A set's crops are thinned far off as its trees are, by how tall a tree stands on the screen (`PLANT_TALL`), so,
       being lower, they're thinned later than they might be.
-
   - **As built, its farm** (#1335): where no city's houses have spread onto the square, a farm's buildings stand among
     its fields, square with their rows: a farmhouse (its walls and roof their own colours, so a city's houses are told
     from it), a red barn with a gabled roof, and haystacks, or on farmland a silo. They take the room left inside the
@@ -1402,7 +1390,6 @@ Each is looked up by its type name in the model set.
     on every side), there's no farm, only fields. The farmhouse's and the barn's walls run from the lowest of the ground
     under them to their height over the highest; the haystacks and the silo reach down to the lowest of the ground
     round their rims.
-
 - **Mine:** a shaft head and spoil heaps on hills; a cut on mountains.
   - **As built** (#1335): on a mountain, a tunnel's dark mouth in its frame, posts and a lintel, dug into the rock
     behind it: a wedge in the mountain's colour, its face upright behind the mouth and over the lintel, sloping back
@@ -2398,11 +2385,11 @@ mapEvent:
       battle, no battle of its waits for the fall, and the ring goes on;
     - an attacker that lost, hurried, frees the ring, though it's still falling;
     - a unit that won defending goes on as it is, as the battle draws nothing of it.
-      So the attacker's part ends as it moves on (`#attackerDone`), and the loser's when the battle's over. A battle that
-      no longer holds its attacker doesn't hold the ring (`Battles#holds`); one it's still drawn in, falling, keeps it
-      off its square (`Battles#attacking`). Those waiting for one moved on from, as a counterattack on the winner, start
-      as soon as they can; one moved on from isn't ended when its attacker's battles fall too far behind, nor by another
-      at its square ending, only told its blow, in order; and shots in flight land, but with units hidden.
+    So the attacker's part ends as it moves on (`#attackerDone`), and the loser's when the battle's over. A battle that
+    no longer holds its attacker doesn't hold the ring (`Battles#holds`); one it's still drawn in, falling, keeps it
+    off its square (`Battles#attacking`). Those waiting for one moved on from, as a counterattack on the winner, start
+    as soon as they can; one moved on from isn't ended when its attacker's battles fall too far behind, nor by another
+    at its square ending, only told its blow, in order; and shots in flight land, but with units hidden.
   - **Together, mostly:** one figure can't lunge twice at once, so a battle waits for those whose attacker is one of its
     units: a unit attacking again, or attacked as it lunges (a counterattack as the player ends the turn just after
     attacking), stands on its square till its last is over. Others are fought at once, several at a square together, as
@@ -2592,13 +2579,13 @@ mapEvent:
 
 ### 9.4 Quality presets
 
-|                           | Low          | Medium           | High                      |
-| ------------------------- | ------------ | ---------------- | ------------------------- |
-| Render scale              | 0.75         | 1                | 1 (device pixels up to 2) |
-| Shadows                   | none         | 2 cascades, 1024 | 3 cascades, 2048          |
-| Vegetation                | 25%, no wind | 60%              | 100%                      |
-| Terrain points per square | 4            | 8                | 8, finer up close         |
-| Post                      | FXAA         | MSAA 4×          | MSAA 4× + SSAO            |
+| | Low | Medium | High |
+|---|---|---|---|
+| Render scale | 0.75 | 1 | 1 (device pixels up to 2) |
+| Shadows | none | 2 cascades, 1024 | 3 cascades, 2048 |
+| Vegetation | 25%, no wind | 60% | 100% |
+| Terrain points per square | 4 | 8 | 8, finer up close |
+| Post | FXAA | MSAA 4× | MSAA 4× + SSAO |
 
 - **The first game** picks a preset from a short benchmark.
 - **The option** stays the player's after that.
@@ -2628,7 +2615,7 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
 ```
 
 - **A model** is a file (`{ "file": … }`), or, in the built-in set alone, one made by code: `{ "generate": "foot-figure",
-"params": { … } }`, naming one of the built-in set's generators (a figure, a ship, a vehicle, an aircraft, a
+  "params": { … } }`, naming one of the built-in set's generators (a figure, a ship, a vehicle, an aircraft, a
   building, a Wonder's placeholder). The validator refuses `generate` in any other set.
 
 - **Files:** glTF binary (`.glb`). Textures compressed with KTX2 (Basis), with mesh compression where it's worth it.
@@ -2647,7 +2634,6 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
 **As built, first part (drawing units with a set's models):**
 
 - **The manifest** (`packages/map-3d/models/modelSet.ts`): as above, and checked as it's read:
-
   - its licence, with the credit it asks for where it asks for one (`licence.attribution`, as a tileset's);
   - its credits, each naming the work, its author, a link and the licence;
   - its scale, the 3D map's squares to each of its models' units, which a model may set for itself;
@@ -2670,10 +2656,8 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
     lay it shorter, and off its place).
 
   A manifest that isn't one is refused, saying why, and the map draws the built-in set's figures.
-
 - **Loading** (`loadModels.ts`): the stage fetches the manifest, then each model that draws a unit type, a plant, a
   special, a Wonder or pond life, glTF binaries read with three.js's `GLTFLoader`. Only from this site:
-
   - each address is checked before it's fetched (`onSite`), a redirect is refused, and each model must be beside the
     manifest;
   - a model must be whole in itself (`selfContained`: its chunks read as three.js reads them, one JSON chunk and a
@@ -2684,9 +2668,8 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
     fetched (no cookies).
 
   A model's parts are its meshes, each a geometry and a texture:
-
   - in its owner's colour where its material says (`extras.playerColour`), its texture's alpha the mask, as `rgb ×
-mix(owner, white, alpha)`. An owner's colour darker than `TINT_FLOOR` (a luminance of 0.08, in linear light) is
+    mix(owner, white, alpha)`. An owner's colour darker than `TINT_FLOOR` (a luminance of 0.08, in linear light) is
     mixed with white just enough to reach it (`ownerTint`), so black doesn't leave the model a flat silhouette. That
     lightens dark colours, not black alone: of the civilizations' own colours, the Zulus' near-black, the Americans'
     navy, the Carthaginians' and Romans' purples, the Malians' brown, the Celts' green and the Russians' dark red, and
@@ -2698,7 +2681,6 @@ mix(owner, white, alpha)`. An owner's colour darker than `TINT_FLOOR` (a luminan
   As each arrives, every unit of a type it draws is marked again with it (`UnitMarker.model`). Units of other types,
   and all of them till then, are the built-in set's figures. A set that can't be loaded is said once, and each model
   that can't be is said, its types left as they were.
-
 - **Several sets:** the page gives the map its sets in order (`MapView3DDeps.models`), and each is loaded at once. A
   unit type is drawn by the first set's model for it: a later set's draws it till the first's arrives, or if the
   first's can't be had. Two sets may name a model the same, so each set's are kept apart by a key of their own
@@ -2721,7 +2703,6 @@ mix(owner, white, alpha)`. An owner's colour darker than `TINT_FLOOR` (a luminan
 
 - **0 A.D.'s ancient units** ([civ-clone/models-0ad](https://github.com/civ-clone/models-0ad), CC BY-SA 3.0, adapted
   from Wildfire Games' art):
-
   - 10 models, each drawing a unit type: Spearman, Archer, Swordman, Pikeman, Horseman, Chariot, Elephant, Catapult,
     Caravan and Trireme, each posed as it stands still, from one atlas (and a second for what's see-through);
   - 10 drawing trees and plants (§5.2) and 6 drawing Wonders (§7.6);
@@ -2731,7 +2712,6 @@ mix(owner, white, alpha)`. An owner's colour darker than `TINT_FLOOR` (a luminan
   ([civ-clone/models-realistic-cc0](https://github.com/civ-clone/models-realistic-cc0), CC0 1.0: generated with Meshy
   (but for the Frigate and the Settlers' shovel, from Meshy's community), with Lucian Pavel's Lowpoly Molotov and Poly
   Haven's Wooden Handle Saber, by Ulan Cabanilla):
-
   - 20 models, each drawing a unit type: Settlers, Warrior, Knight, Explorer, Sail, Crusader, Musketman, Rifleman,
     Cavalry, Dragoon, Alpine Troops, Partisan, Spy, Marine, Engineer, Bomber, Stealth Bomber, Frigate, Ironclad and
     Transport;
@@ -2743,7 +2723,6 @@ mix(owner, white, alpha)`. An owner's colour darker than `TINT_FLOOR` (a luminan
 - **Realistic units adapted from their authors'**
   ([civ-clone/models-realistic-by](https://github.com/civ-clone/models-realistic-by), CC BY 4.0, from Sketchfab, but
   for the Paratrooper, generated for civ.one under the canopy from Sketchfab):
-
   - 21 models, each drawing a unit type: Diplomat, Paratrooper, Fanatic, Mech. Inf., Cannon, Artillery, Howitzer,
     Tank, Freight, Nuclear, Cruise Missile, Fighter, Helicopter, Stealth Fighter, Galleon, Destroyer, Cruiser, AEGIS
     Cruiser, Battleship, Submarine and Carrier;
@@ -2765,7 +2744,6 @@ mix(owner, white, alpha)`. An owner's colour darker than `TINT_FLOOR` (a luminan
   Each is a dependency of the renderer, pinned by its commit in the lockfile. One package here
   (`packages/models-hosted`) declares the three (`civ-clone.hostedModels`), and gives the page them in order, 0 A.D.'s
   first (`hostedModelSets`). No unit type is drawn by two.
-
 - **The build** (`tools/lib/hostedSets.js`) copies each set's models beside the page as
   `dist/sets/<id>.<hash>.<name>.glb`, each as its manifest's SHA-256 says it is, and its manifest, naming them so, as
   `<id>.<hash>.json`. The hash is the manifest's, so the browser keeps them until the set changes. The set's files from
@@ -2955,14 +2933,14 @@ stand. The map used to draw a frame only when something changed; while units idl
 **As built, sixth part (clips, 2026-11-24): what flies.** A shot says what it is (`kind` in the manifest, above), and
 each kind goes as it would (`SHOT_LOOKS` in `shots.ts`):
 
-| Kind     | Flies  | Arc, each square | Drawn                                                 | Leaving                           | Landing                                       |
-| -------- | ------ | ---------------- | ----------------------------------------------------- | --------------------------------- | --------------------------------------------- |
-| `bottle` | 350 ms | 0.25             | a bottle, alight at its neck, tumbling                |                                   | a puff, as a fallen unit's                    |
-| `arrow`  | 450 ms | 0.2              | a shaft and its head, pointing the way it goes        |                                   | a puff a third as big                         |
-| `bullet` | 80 ms  | none, straight   | a bright streak trailing it, pointing the way it goes | a flash, and smoke a third as big | a puff a third as big                         |
-| `shell`  | 700 ms | 0.35             | a dark ball                                           | a flash, and smoke most as big    | a burst: a flash, and a puff 1.6 times as big |
-| `stone`  | 650 ms | 0.5              | a rough grey stone, tumbling                          |                                   | a puff a little bigger than a fallen unit's   |
-| `bomb`   | 300 ms | none, straight   | a dark round-ended bomb, pointing the way it goes     |                                   | a burst: a flash, and a puff 1.4 times as big |
+| Kind | Flies | Arc, each square | Drawn | Leaving | Landing |
+|---|---|---|---|---|---|
+| `bottle` | 350 ms | 0.25 | a bottle, alight at its neck, tumbling | | a puff, as a fallen unit's |
+| `arrow` | 450 ms | 0.2 | a shaft and its head, pointing the way it goes | | a puff a third as big |
+| `bullet` | 80 ms | none, straight | a bright streak trailing it, pointing the way it goes | a flash, and smoke a third as big | a puff a third as big |
+| `shell` | 700 ms | 0.35 | a dark ball | a flash, and smoke most as big | a burst: a flash, and a puff 1.6 times as big |
+| `stone` | 650 ms | 0.5 | a rough grey stone, tumbling | | a puff a little bigger than a fallen unit's |
+| `bomb` | 300 ms | none, straight | a dark round-ended bomb, pointing the way it goes | | a burst: a flash, and a puff 1.4 times as big |
 
 - **Pacing** (`clipPace`): the blow falls as the first shot to land lands, each as long after it leaves as its kind
   flies, so a bullet that leaves after a bottle can land first. The battle's drawn till the last shot's puff is over
@@ -2994,22 +2972,22 @@ each kind goes as it would (`SHOT_LOOKS` in `shots.ts`):
 
 The 3D view must show all of this before it stops being experimental:
 
-| 2D today                                                   | In 3D                                                                                                                                                                         |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Terrain, coast, rivers, specials, huts                     | §4, §5                                                                                                                                                                        |
-| Never-seen squares and the edge of what's been seen        | §4.5                                                                                                                                                                          |
-| Roads, railroads, irrigation, mines, fortresses, pollution | §5.4                                                                                                                                                                          |
-| Units, stacks, statuses, the owner's colours               | §6                                                                                                                                                                            |
-| The active unit's marker and blink                         | §6.3                                                                                                                                                                          |
-| Cities, sizes, disorder, the owner's colours               | §7                                                                                                                                                                            |
-| City names and banners, with their tooltips                | §7.5, §9.2                                                                                                                                                                    |
-| Yields (`y`)                                               | the 2D map's icons (the map's pack's own, or the interface's) standing in the world over each square, facing the camera, shrinking with distance (as strategy maps show them) |
-| Hiding units and cities (`t`)                              | §6.3                                                                                                                                                                          |
-| Target picking and long press                              | §9.2                                                                                                                                                                          |
-| The unit menu on right-click (modern interface, #808)      | the same menu, for the unit or square picked (§9.2)                                                                                                                           |
-| Zoom, and its option                                       | the camera's distance, kept per view                                                                                                                                          |
-| Changing the art mid-game                                  | changing the model set hands the game over to a new page with it, as an art change that can't be made in place does (#1118)                                                   |
-| Waiting for the next turn (`setWaiting`)                   | tooltips stay shut, as on the 2D map, which has no cursor or dimming of its own for it; the page's banner shows over either map                                               |
+| 2D today | In 3D |
+|---|---|
+| Terrain, coast, rivers, specials, huts | §4, §5 |
+| Never-seen squares and the edge of what's been seen | §4.5 |
+| Roads, railroads, irrigation, mines, fortresses, pollution | §5.4 |
+| Units, stacks, statuses, the owner's colours | §6 |
+| The active unit's marker and blink | §6.3 |
+| Cities, sizes, disorder, the owner's colours | §7 |
+| City names and banners, with their tooltips | §7.5, §9.2 |
+| Yields (`y`) | the 2D map's icons (the map's pack's own, or the interface's) standing in the world over each square, facing the camera, shrinking with distance (as strategy maps show them) |
+| Hiding units and cities (`t`) | §6.3 |
+| Target picking and long press | §9.2 |
+| The unit menu on right-click (modern interface, #808) | the same menu, for the unit or square picked (§9.2) |
+| Zoom, and its option | the camera's distance, kept per view |
+| Changing the art mid-game | changing the model set hands the game over to a new page with it, as an art change that can't be made in place does (#1118) |
+| Waiting for the next turn (`setWaiting`) | tooltips stay shut, as on the 2D map, which has no cursor or dimming of its own for it; the page's banner shows over either map |
 
 ---
 
