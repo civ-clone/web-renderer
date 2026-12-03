@@ -377,7 +377,7 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
 
   expect(
     `${topologyId}: from a divide, what's carried along its water folds next to none of it`,
-    [all > 1, folded < 0.003],
+    [all > 1, folded / all < 0.002],
     [true, true]
   );
 });
@@ -461,8 +461,8 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
       JSON.stringify(uniform('riverPhases')),
       // How far a point's pattern's carried changes, through the phases' noise, at under three-quarters of how fast
       //  the point moves: a cycle's carrying, times the steepest that noise can be (1.5 a cell, smoothstepped, its
-      //  cells `phases` a unit). The rest is left for how the flow itself changes across the water (the fold check
-      //  above), as it folds where the two add up to one.
+      //  cells `phases` a unit). It folds only where that and how the flow itself changes (the fold check above) add
+      //  up to one, which this doesn't check: where the flow changes fastest, at a divide, it can, on under 1% of it.
       FLOW.speed * FLOW.cycle * FLOW.phases * 1.5 < 0.75,
       // Its two layers the same where it's still, so still water doesn't move as they fade.
       compiled.fragmentShader.includes(

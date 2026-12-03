@@ -407,12 +407,14 @@ export type WaterAt = {
  * How deep and how much the sea's the water of `courses` is at each point, each course at its square's middle (`u`,
  *  `v`): the most any course reaching there gives (`WATER_REACH`), so where courses meet and their strips and discs
  *  overlap, each is laid the same there, as their foam is. Its flow, each course's way along it as it flows
- *  (`PlacedCourse#flow`), weighed by how deep its water is there, so where courses meet, it turns from one's to the
- *  other's, and where they run either way from a divide, it's still between.
+ *  (`PlacedCourse#flow`), counting fully across its water and falling smoothly to nothing `FLOW_REACH` past its edge
+ *  (`flowWeight`), so where courses meet, it turns smoothly from one's to the other's, and where they run either way
+ *  from a divide, it's still between.
  */
 export const waterOf = (courses: readonly PlacedCourse[]): WaterAt => {
-  // How far each course's water reaches, across and down: a river's no further than its widest past its points, so a
-  //  point past that is in none of its water, as deep nor the sea's; a pool's or a pond's, as far as any course's.
+  // How far each course's water reaches, across and down: a river's no further than its widest past its points, and its
+  //  way counts `FLOW_REACH` further, so a point past that is in none of its water, as deep nor the sea's, nor flows
+  //  its way; a pool's or a pond's, as far as any course's.
   const reaches = courses.map(
       ({ course, u, v }): [number, number, number, number] => {
         if (still(course)) {
