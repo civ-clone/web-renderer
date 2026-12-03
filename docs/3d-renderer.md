@@ -673,7 +673,21 @@ blended across squares.
     off a hill. Now 0.035 to 0.045 off either;
   - waves, from moving normal maps;
   - sky reflections that grow stronger at a low angle (Fresnel).
-- **Lakes and swamp pools** use the same surface, at the height of their own dip.
+- **Lakes** (#1509, `terrain/lakes.ts`) use the same surface. Civ1 and Civ2 have none of their own: a lake is a body
+  of water the engine says is the sea's, joined as the grid's neighbours are, of no more than `LAKE_MOST` (9) squares,
+  with no square never seen beside it, as that could be more of it, or the sea's (`lakesOf`). Each refresh works them
+  out again; a square seen that closes one in, or joins it to the sea, changes the lake's squares too, though their
+  terrain hasn't, so their land's laid again. Its floor's `LAKE_FLOOR` (-0.05) under each square's middle, deeper than
+  the sea's at its shore (-0.03), as every square of a lake that size is at its shore: so it shelves from its banks to
+  its middle rather than lying flat.
+  - Each of the land's points says how much of its water is a lake's (`GroundSample#lake`): of the water squares its
+    height's blended from, weighed as that is; or where there are none, of the land beside water, as much as the water
+    beside each is, so it reaches down a river's channel to a lake. The sea's surface reads it from its texture.
+  - Drawn in a river's water (`RIVER_WATER`), its banks' colour at the shore, wholly its middle's by `LAKE.deep` (0.04)
+    deep, with the sky in it as the sea's; still, with a quarter of the sea's foam (`LAKE.foamShare`, 0.15) and clear
+    over the land twice as far out (`LAKE.clearTo`, 0.06), so its shore's soft (`shoreFoam` and `shoreClear` take how
+    much is a lake's).
+- **Swamp pools** use the same surface, at the height of their own dip.
 - **Rivers** are covered in §5.3.
 
 ### 4.5 What the player hasn't seen
@@ -681,8 +695,8 @@ blended across squares.
 - **Unseen squares** are covered by a cloud layer (a soft volume drawn in the shader) that thins over a short edge. A
   square becoming seen clears its cloud over half a second, or at once under reduced motion.
   - As built (`water.ts`): the texture the sea reads holds four things for each of the land's points: its height,
-    whether it's never been seen (where no water's drawn), how much cloud is over it, and whether a chunk's been laid
-    over it yet. Where a chunk is laid again with a point seen that was laid never seen, its water's there at once, and
+    whether it's never been seen (where no water's drawn), how much cloud is over it, and how much of its water is a
+    lake's (§4.4). Whether a chunk's been laid over it yet is kept beside it, as only the CPU reads it. Where a chunk is laid again with a point seen that was laid never seen, its water's there at once, and
     its cloud thins from where it was to none over `CLOUD_CLEARING` (half a second), from the frame its chunk's laid in,
     as the cloud's own noise breaks it up. Where a chunk is laid over a point for the first time, seen, as the game starts or
     the camera goes somewhere new, it has no cloud at all.
@@ -1142,7 +1156,8 @@ How plants are placed:
       where its level comes down to the sea's, by how far its level's come down from its start's (`toSeaAt`), so however
       low it starts (Civ1's about a hundredth over the sea's) it meets the river above it without a step (all of it, if
       it starts at the sea's level or under). Its water takes the sea's colour at its shore (`SHALLOW` in `water.ts`),
-      with the sky, so the two meet without a seam. Not by height alone, which took ponds and rivers on low land for the
+      with the sky, so the two meet without a seam; or at a lake, its own banks' colour, as a lake's shallows are, as
+      much as the water there is a lake's, read from the texture the sea's surface reads (§4.4). Not by height alone, which took ponds and rivers on low land for the
       sea, nor from a fixed height over the sea's, which started Civ1's mouths most of the way to the sea's colour.
   - **Keeping clear** (third part, `overlayMesh.ts`): what's laid on a square keeps clear of the channels of the rivers
     through it (`ReliefMap#coursesAt`, each placed at the square's copy of the world, as `Land` gives them its overlay),

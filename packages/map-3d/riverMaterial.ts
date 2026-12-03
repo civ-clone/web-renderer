@@ -3,12 +3,18 @@
 //  silt, and lighter towards its banks, where it's shallow and its bed shows through, as each point's `deep` says
 //  (`deepAt`); the sky's in it, more at a low angle, as in the sea (`water.ts`); and as a mouth comes down to the sea's
 //  level, it's more and more the sea's colour, as each point's `toSea` says (`toSeaAt`), so the two meet without a
-//  seam. Where it falls steeply it breaks
+//  seam: or a lake's, at a lake (`terrain/lakes.ts`), as the sea's surface reads it from the land's texture there. Where it falls steeply it breaks
 //  white, as each point's `foam` says (`foamAt`), in patches rather than a wash, nearly all white where it falls
 //  steepest, and rough there, as broken water's no mirror. Still: it doesn't flow (#1365).
 
-import { Color, MeshStandardMaterial, Vector4 } from 'three';
-import { SHALLOW } from './water';
+import {
+  Color,
+  DataTexture,
+  MeshStandardMaterial,
+  Vector2,
+  Vector4,
+} from 'three';
+import { Ground, SHALLOW } from './water';
 import { glslNumber } from './terrain/cover';
 
 /**
@@ -52,14 +58,17 @@ export const latticeOf = (
 
 /**
  * The material rivers' water is drawn in, on a world repeating every `period`, under a sky of colour `sky`, its strips
- *  each with a `foam`, a `deep` and a `toSea` at each point, each from 0 to 1.
+ *  each with a `foam`, a `deep` and a `toSea` at each point, each from 0 to 1; the land's points laid on `ground`, and
+ *  how much of each one's water is a lake's in the alpha of `lakes` (`Water#texture`).
  */
 export const riverMaterial = (
   period: {
     u: number;
     v: number | null;
   },
-  sky: Color
+  sky: Color,
+  lakes: DataTexture,
+  ground: Ground
 ): MeshStandardMaterial => {
   // A little in front of the land it lies on, which is close under it.
   const material = new MeshStandardMaterial({
@@ -78,6 +87,13 @@ export const riverMaterial = (
     };
     shader.uniforms['riverSky'] = { value: sky.clone() };
     shader.uniforms['seaShallow'] = { value: SHALLOW.clone() };
+    shader.uniforms['riverLakes'] = { value: lakes };
+    shader.uniforms['riverCell'] = {
+      value: new Vector2(ground.spacingU, ground.spacingV),
+    };
+    shader.uniforms['riverSize'] = {
+      value: new Vector2(ground.columns, ground.rows),
+    };
     shader.uniforms['riverBreaks'] = {
       value: new Vector4(...latticeOf(period, BREAKS)),
     };
@@ -104,6 +120,9 @@ ${shader.vertexShader.replace(
 uniform vec3 riverShallow;
 uniform vec3 riverSky;
 uniform vec3 seaShallow;
+uniform sampler2D riverLakes;
+uniform vec2 riverCell;
+uniform vec2 riverSize;
 uniform vec4 riverBreaks;
 uniform vec4 riverFlecks;
 varying float vFoam;
@@ -171,13 +190,16 @@ ${shader.fragmentShader
   .replace(
     '#include <opaque_fragment>',
     `// The sky in the water, more at a low angle (Fresnel), as in the sea, but not in its white water; and at a mouth,
-  //  the sea's colour as it comes down to its level.
+  //  the sea's colour as it comes down to its level, or a lake's, a river's banks' as the lake's shallows are, as much
+  //  as the water there is a lake's (\`water.ts\`).
   float riverFresnel = pow(1.0 - clamp(normalize(cameraPosition - vRiverWorld).y, 0.0, 1.0), 5.0);
   float skyShare = ${glslNumber(RIVER_WATER.sky)} + riverFresnel * ${glslNumber(
       RIVER_WATER.skyLow
     )};
   outgoingLight = mix(outgoingLight, riverSky, skyShare * (1.0 - white));
-  outgoingLight = mix(outgoingLight, mix(seaShallow, riverSky, skyShare), vToSea * (1.0 - white));
+  float riverLake = texture2D(riverLakes, (vRiverWorld.xz / riverCell + 0.5) / riverSize).a;
+  vec3 riverInto = mix(seaShallow, riverShallow, riverLake);
+  outgoingLight = mix(outgoingLight, mix(riverInto, riverSky, skyShare), vToSea * (1.0 - white));
   #include <opaque_fragment>`
   )}`;
   };

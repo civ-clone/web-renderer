@@ -802,8 +802,6 @@ export const createStage: StageFactory = (
     land = new Group(),
     // The land's colour at each point, and its surfaces' detail over it (`landMaterial.ts`).
     { material, detail } = landMaterial(period, ground.rows * ground.spacingV),
-    // The rivers' water (`terrain/ribbons.ts`), white where it breaks (`riverMaterial.ts`).
-    riverWater = riverMaterial(period, new Color(SKY)),
     sun = new DirectionalLight(SUN, 2.6),
     // What's drawn at every copy of the world in sight: the land's chunks by `i,j`, and the squares' markers by `x,y`.
     //  Each has where it lies, how to make one copy of it, and the copies drawn now.
@@ -1074,6 +1072,9 @@ export const createStage: StageFactory = (
     }),
     yields = new YieldIcons(yieldIcon ?? ((): null => null)),
     water = new Water(ground, new Color(SKY)),
+    // The rivers' water (`terrain/ribbons.ts`), white where it breaks (`riverMaterial.ts`), and a lake's where it meets
+    //  one, as the sea's surface reads it.
+    riverWater = riverMaterial(period, new Color(SKY), water.texture(), ground),
     clouds = new Clouds(water.texture(), ground),
     fog = new Fog(SKY, 30, 110);
 
