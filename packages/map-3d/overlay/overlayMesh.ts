@@ -5803,14 +5803,18 @@ const ruin = (
 
       // Ivy down its outer face, from its top, on some.
       if (green && fraction(seed, m + 40) < 0.45) {
-        const down = height * (0.4 + 0.5 * fraction(seed, m + 80));
+        const down = height * (0.4 + 0.5 * fraction(seed, m + 80)),
+          [ix, iz] = [x - dz * 0.009, z - dx * 0.009],
+          // From the wall's top, as the ground is at the wall's middle, not at the ivy's.
+          rise =
+            (layer.ground(...point(x, z)) - layer.ground(...point(ix, iz))) / s;
 
         block(
-          x - dz * 0.009,
-          z - dx * 0.009,
+          ix,
+          iz,
           dx === 1 ? [along, down, 0.004] : [0.004, down, across],
           ivy,
-          height - down
+          height - down + rise
         );
       }
     }
@@ -5880,7 +5884,7 @@ const ruin = (
       return;
     }
 
-    // From the lowest of the ground under it, up through its base, `high` over the base's top.
+    // From the lowest of the ground under it, up through its base, to `high` over the ground at its middle.
     const high = (0.045 + 0.06 * fraction(seed, n + 1)) * s,
       foot = footOf(layer, u, v, 0.01 * s),
       top = y + 0.002 * s + high;

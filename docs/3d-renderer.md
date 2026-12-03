@@ -1051,7 +1051,7 @@ How plants are placed:
   - **Where:** it claims the most room it can of `RUIN_ROOMS` (0.2, 0.17, 0.14, 0.11 or 0.08 from its middle), as far
     out as a special stands, where that's most room: towards a corner, clear of the unit's stand, the square's roads
     and its rivers' channels, and out of the water where it can be. Every piece of it is inside that room, drawn to
-    fit, so a ruin crowded by roads is smaller: down to 0.08 with roads every way. On the square and staggered grids,
+    fit, so a ruin crowded by roads is smaller: 0.11 or 0.08 with roads every way. On the square and staggered grids,
     an open square gives it 0.2, about a third of the square across; a hex's corners are nearer, so 0.17 there. What
     grows there, a farm's crops and a city's houses keep clear of it, as they do of a special.
   - **On a slope:** each block, the tower's stub, the columns and the fallen drums reach down to the lowest of the
