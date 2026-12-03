@@ -147,6 +147,12 @@ float riverNoise(vec2 at, vec4 lattice) {
 }
 ${shader.fragmentShader
   .replace(
+    '#include <clipping_planes_fragment>',
+    `#include <clipping_planes_fragment>
+  // Not under the sea's surface, where a mouth's water runs on down its channel past the coast: the sea's water's there.
+  if (vRiverWorld.y < 0.0) discard;`
+  )
+  .replace(
     '#include <color_fragment>',
     `#include <color_fragment>
   // Lighter towards its banks, where it's shallow.

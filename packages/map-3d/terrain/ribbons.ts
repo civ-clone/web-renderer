@@ -326,6 +326,24 @@ export const toSeaAt = (
   return start <= 0 ? 1 : 1 - smooth(alongOf(course.levels, along) / start);
 };
 
+/**
+ * How far along a mouth, by its `levels`, its level first comes down to the sea's, between the two points either side:
+ *  0 where it starts at the sea's level or under, all the way along where it never does.
+ */
+export const meetsSea = (levels: readonly number[]): number => {
+  for (let step = 0; step < levels.length; step++) {
+    const level = levels[step] ?? 0;
+
+    if (level <= 0) {
+      const before = levels[step - 1] ?? 0;
+
+      return step === 0 ? 0 : step - 1 + before / (before - level);
+    }
+  }
+
+  return levels.length - 1;
+};
+
 /** How deep and how much the sea's (`deepAt`, `toSeaAt`) a river's water is at each point, laid with `lay`. */
 export type WaterAt = {
   deep(u: number, v: number): number;
@@ -426,7 +444,8 @@ const convex = (points: readonly Point[]): boolean => {
 /**
  * `course`'s water, its square's middle at (`u`, `v`), laid on `ground` (`lay`): a strip along it, as wide as its
  *  water, and a disc at each end, so where courses meet, or bend, they join. Only where its level's over the sea's, and
- *  on to where it meets it: where it's at the sea's or under, the sea's its water. How deep and how much the sea's
+ *  on to where it meets it: where it's at the sea's or under, the sea's its water. A mouth's runs on down its channel
+ *  under the sea's surface, where it's not drawn (`riverMaterial.ts`), so it stops at the coast. How deep and how much the sea's
  *  each point is, by `water`: its own alone, unless the courses it meets are given (`waterOf`).
  */
 export const ribbonOf = (
@@ -475,8 +494,14 @@ export const ribbonOf = (
 
   let previous: [Point, Point, Point] | null = null;
 
-  for (let along = 0; along <= STEPS; along++) {
-    if (!drawn(along)) {
+  // A mouth's water runs on down its channel a point past where its level comes down to the sea's (`meetsSea`), under
+  //  the sea's water, which hides it where the land goes under the sea: so it stops at the coast, whichever way the
+  //  coast runs across it, rather than lying on the sea.
+  const meets = course.mouth ? meetsSea(levels) : null,
+    last = meets === null ? STEPS : Math.min(STEPS, Math.ceil(meets) + 1);
+
+  for (let along = 0; along <= last; along++) {
+    if (meets === null ? !drawn(along) : meets === 0) {
       previous = null;
 
       continue;
@@ -520,5 +545,10 @@ export const ribbonOf = (
     previous = row;
   }
 
-  lay(into, shapes, ground, { deep, toSea });
+  lay(into, shapes, ground, {
+    deep,
+    toSea,
+    // A mouth's under the sea's surface past the coast; a river's on it.
+    sea: course.mouth ? -Infinity : 0,
+  });
 };

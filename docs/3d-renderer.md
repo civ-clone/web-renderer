@@ -1063,8 +1063,9 @@ How plants are placed:
     water's surface, as it's cut flat at its waterline and open underneath there.
   - **Course:** a curve from one square's middle to the other's, made once, by the end that comes first down the
     world, and listed under every square it reaches into, at every copy of the world, as a range's ridges are. A mouth
-    widens from a quarter of the way to the coast, halfway, to `MOUTH` (2.5) times a river's width, and runs on into
-    the sea.
+    opens out like a trumpet (#1509, `FLARE`, `flareAt`): from its start, wider and wider by the square of how far it's
+    come, to 4.5 times a river's width at the coast, halfway, and on into the sea to its widest, `MOUTH` (about 6)
+    times, so its channel's cut into the coast as an estuary and its banks don't stop dead at the coastline.
   - **Through a square, one curve** (#1497): each course leaves each end the way the river goes through that square,
     as roads' halves do (`leavingWay` in `ways.ts`, which `routeLeaving` shares): the square's ways (to each river and
     each sea beside it, across an edge) are paired, the most nearly opposite first, where they turn no more than a
@@ -1107,9 +1108,11 @@ How plants are placed:
     as the chunk's mesh draws it, `RIVER_LIFT` (0.004) over it: its triangles are cut along the land's cells and their
     diagonals (`lay`), so each piece lies over one of the land's triangles, and both are flat there, so the water's
     exactly its lift over the land everywhere, however creased the land is, as it is where courses cut each other's
-    banks over hills and mountains. So it's never under the land, nor left standing over it. Never under the sea's
-    level, where the sea's surface is. Only where its level's over the sea's, and on to where it meets it: a mouth's
-    water stops at the coast, where the sea's surface takes over. Each course's is carried by the chunk its first
+    banks over hills and mountains. So it's never under the land, nor left standing over it. A river's never under the
+    sea's level, where the sea's surface is. Only where its level's over the sea's, and on to where it meets it. A
+    mouth's runs on down its channel a point past where its level comes down to the sea's (`meetsSea`), under the sea's
+    surface past the coast, and its material draws none of it under there, so it stops exactly at the coast, whichever
+    way the coast runs across it, rather than lying on the sea as a wedge with straight edges. Each course's is carried by the chunk its first
     end's in (`carriedBy`, worked out the same way for every chunk, so one carries it even on a chunk's border),
     relative to its corner as the land's points are, laid on that chunk's points and, past its edge, on the next
     chunk's as they'll be, and drawn with the land at each copy of the world: one more draw call a chunk with a river.

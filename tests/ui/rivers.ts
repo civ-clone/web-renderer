@@ -19,6 +19,7 @@ import createRelief, {
 import {
   BANK,
   DEPTH,
+  FLARE,
   FLOOR,
   MARGIN,
   MEANDER,
@@ -35,6 +36,7 @@ import {
   chordAlong,
   courseFrom,
   cutBy,
+  flareAt,
   nearestOn,
   pointAlong,
   pondAt,
@@ -52,6 +54,7 @@ import {
   WATER_REACH,
   deepAt,
   foamAt,
+  meetsSea,
   ribbonOf,
   toSeaAt,
   waterOf,
@@ -113,17 +116,26 @@ const near = (a: number, b: number, within = 1e-9): boolean =>
   const mouth = courseFrom(3, 4, 0, 1, { mouth: true }),
     pool = courseFrom(3, 4, 0, 0);
 
+  // How much wider each point of the mouth is than the one before, to the coast, halfway.
+  const widening = mouth.widths
+    .slice(1, STEPS / 2 + 1)
+    .map((width, at) => width - mouth.widths[at]!);
+
   expect(
-    'a mouth is as wide as a river to a quarter of the way, widens to the coast, halfway, and is as wide on into the sea; a pool is round its square’s middle',
+    'a mouth is as wide as a river where it starts, opens out like a trumpet, wider and wider, to `FLARE.coast` times as wide at the coast, halfway, and on into the sea to its widest, `MOUTH` times, and as wide on; a pool is round its square’s middle',
     [
       mouth.mouth,
-      mouth.widths.slice(0, STEPS / 4 + 1).every((w) => w === RIVER_WIDTH),
-      mouth.widths[STEPS / 2],
-      mouth.widths[STEPS],
+      mouth.widths[0],
+      widening.every((step, at) => step > (widening[at - 1] ?? 0)),
+      near(mouth.widths[STEPS / 2]!, RIVER_WIDTH * FLARE.coast),
+      mouth.widths[STEPS / 2 + 1]! > mouth.widths[STEPS / 2]!,
+      near(mouth.widths[STEPS]!, RIVER_WIDTH * MOUTH),
+      Math.max(...mouth.widths) <= RIVER_WIDTH * MOUTH + 1e-12,
+      near(flareAt(0.5 + (0.5 - FLARE.from) * (FLARE.out - 1)), MOUTH),
       pool.points.every((n) => n === 0),
       pool.widths.every((w) => w === POOL_WIDTH),
     ],
-    [true, true, RIVER_WIDTH * MOUTH, RIVER_WIDTH * MOUTH, true, true]
+    [true, RIVER_WIDTH, true, true, true, true, true, true, true, true]
   );
 
   expect(
@@ -566,7 +578,7 @@ const flatArea = (mesh: {
   );
 
   expect(
-    'a mouth’s water runs to the coast, where its level comes to the sea’s, with no disc in the sea; none where it’s all under the sea’s level; a pool’s a disc; one coming up from under the sea’s level runs from the point before it does, with no disc at its end under it; a mouth all over the sea’s level has no disc in the sea',
+    'a mouth’s water runs to the coast, where its level comes to the sea’s, and a point on, with no disc in the sea; none where it’s all under the sea’s level; a pool’s a disc; one coming up from under the sea’s level runs from the point before it does, with no disc at its end under it; a mouth all over the sea’s level has no disc in the sea',
     [
       drawn(mouth).positions.length / 3,
       facingUp(drawn(mouth)),
@@ -577,8 +589,8 @@ const flatArea = (mesh: {
       drawn(high).positions.length / 3,
     ],
     [
-      // Its start's disc, and its points to the coast, halfway.
-      12 + 5 * 3,
+      // Its start's disc, and its points to the coast, halfway, and one on.
+      12 + 6 * 3,
       true,
       0,
       // A pool's disc, round its middle.
@@ -589,6 +601,45 @@ const flatArea = (mesh: {
       12 + rows * 3,
     ]
   );
+
+  // Where a mouth's level comes down to the sea's (`meetsSea`), between its points; and its water, past the coast,
+  //  runs on down its channel under the sea's surface, where the sea hides it, rather than lying on the sea as a
+  //  river's does.
+  {
+    // The land falling away under the sea from halfway, as at a coast.
+    const coast: Ground = { ...flat, at: (_, v) => 0.01 - (v - 4) * 0.05 },
+      under = drawn(mouth, 3, 4, coast),
+      // A mouth from a square at the sea's level or under: the sea's its water all the way.
+      sunkMouth = courseFrom(0, 0, 0, 1, { mouth: true }),
+      lowest = (mesh: RibbonMesh) =>
+        Math.min(...mesh.positions.filter((_, at) => at % 3 === 1));
+
+    sunkMouth.levels = sunkMouth.widths.map(() => -0.001);
+
+    expect(
+      'a mouth meets the sea between its points, where its level comes down to the sea’s; at its start, where it starts at the sea’s level or under, and has no water of its own; never, where it never does; its water under the sea’s surface past the coast, its lift over the land; a river’s never under it',
+      [
+        drawn(sunkMouth).positions.length,
+        meetsSea([0.009, 0.006, 0.002, -0.006, -0.01]),
+        meetsSea([0.02, 0.01, 0]),
+        meetsSea([0, -0.01]),
+        meetsSea([-0.01, 0.01]),
+        meetsSea([0.03, 0.02, 0.01]),
+        lowest(under) < 0,
+        under.positions.every(
+          (y, at) =>
+            at % 3 !== 1 ||
+            near(
+              y,
+              coast.at(under.positions[at - 1]!, under.positions[at + 1]!) +
+                RIVER_LIFT
+            )
+        ),
+        lowest(drawn(course, 3, 4, coast)) >= 0,
+      ],
+      [0, 2.25, 2, 0, 0, 2, true, true, true]
+    );
+  }
 
   // How far into the water each point is (`deepAt`): all the way down a course's middle, none at its banks, between
   //  by how far it is from its middle; a pool's and a pond's from their middle to their edge.
@@ -1092,8 +1143,6 @@ const flatArea = (mesh: {
   );
 }
 
-// On each grid: a world of grassland and hills, with a river from inland to the sea, bending; a river on its own; a
-//  river beside a square never seen.
 // The courses a chunk lays its water by (`coursesNear`): those near it, relative to its corner, from across the world's
 //  edge as it wraps across, and down over its poles only where it wraps down.
 {
@@ -1140,6 +1189,8 @@ const flatArea = (mesh: {
   );
 }
 
+// On each grid: a world of grassland and hills, with a river from inland to the sea, bending; a river on its own; a
+//  river beside a square never seen.
 const width = 12,
   height = 10,
   ids: TopologyId[] = ['square', 'staggered-iso', 'hex-odd-r'];
@@ -2455,11 +2506,13 @@ ids.forEach((topologyId) => {
       deeps.every((deep) => deep >= 0 && deep <= 1),
       overlaps.length > 0,
       Math.max(...toSeas) === 1 && Math.min(...toSeas) === 0,
+      // To a thousandth: points at one place to a hundred-thousandth, as chunks' meshes keep them, can be that far
+      //  apart, and at a bank depth changes by up to 1 over the water's half-width (`RIVER_WIDTH`) across.
       overlaps.every((drawn) =>
         drawn.every(
           ([deep, toSea]) =>
-            Math.abs(deep! - drawn[0]![0]!) < 1e-6 &&
-            Math.abs(toSea! - drawn[0]![1]!) < 1e-6
+            Math.abs(deep! - drawn[0]![0]!) < 1e-3 &&
+            Math.abs(toSea! - drawn[0]![1]!) < 1e-3
         )
       ),
     ],

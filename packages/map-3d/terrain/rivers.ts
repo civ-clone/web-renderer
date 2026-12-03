@@ -7,7 +7,8 @@
 //   roads' halves do), so a river through a square is one curve, not two meeting at an angle, and one joining it
 //   merges in like a fork. Between, it bends a little more its own way (`MEANDER`), so a river isn't a row of straight
 //   lines. It's a curve, sampled at `STEPS` points.
-// - **Into the sea:** to a neighbour across an edge that's water, it runs on into the sea, widening (`MOUTH`).
+// - **Into the sea:** to a neighbour across an edge that's water, it runs on into the sea, opening out as it comes to
+//   the coast (`FLARE`).
 // - **Alone:** a river square with neither is a pool.
 // - **Level:** what its channel's cut under, at each point along it: under the land round it as it would be with no
 //   rivers (`underLand`), so the channel's always a channel. Where courses meet, they're at one level at the square's
@@ -72,8 +73,26 @@ export const POND = {
   shrinks: [1, 0.85, 0.7, 0.6] as readonly number[],
 };
 
-/** How much wider than its water a river's mouth is at the coast, and beyond it. */
-export const MOUTH = 2.5;
+/**
+ * How a river's mouth opens out as it comes to the coast, halfway to its neighbour's middle in the sea, like a trumpet:
+ *  from `from` of the way there, wider and wider (by the square of how far it's come), to `coast` times its water's
+ *  width at the coast, and on into the sea, as far as `out` times as far on, so its banks don't stop dead at the
+ *  coastline.
+ */
+export const FLARE = { from: 0, coast: 4.5, out: 1.2 };
+
+/** How much wider than its water a river's mouth is at its widest, under the sea (`FLARE`). */
+export const MOUTH = 1 + (FLARE.coast - 1) * FLARE.out ** 2;
+
+/** How much wider than its water a river's mouth is `t` of the way to its neighbour's middle in the sea (`FLARE`). */
+export const flareAt = (t: number): number => {
+  const come = Math.max(
+    0,
+    Math.min(FLARE.out, (t - FLARE.from) / (0.5 - FLARE.from))
+  );
+
+  return 1 + (FLARE.coast - 1) * come ** 2;
+};
 
 /**
  * How far past its water the channel's bed runs, flat across, either side: about the diagonal of the land's mesh, so
@@ -167,8 +186,8 @@ export const riverSeed = (x: number, y: number, seed: number): number =>
  *  its first end the way `start` goes and comes to its last the way `end` goes (each a unit way, as `leavingWay` gives
  *  them, no more than `RIVER_TURN` off the line between its ends), or, where either's not given, along that line; and
  *  bows its own way between (`MEANDER`), by the square, the way it runs and `seed`. Each of its points falls on the
- *  line between its ends as far along as it is along the curve (`chordAlong`). A mouth widens from a quarter of the way
- *  to the coast, which is halfway, and is as wide on into the sea. `tu` and `tv` both 0 make a pool, or, as `pond` says,
+ *  line between its ends as far along as it is along the curve (`chordAlong`). A mouth opens out as it comes to the
+ *  coast, which is halfway, and on into the sea (`flareAt`). `tu` and `tv` both 0 make a pool, or, as `pond` says,
  *  a pond (`pondShore`), its widths its shore's furthest.
  */
 export const courseFrom = (
@@ -236,8 +255,7 @@ export const courseFrom = (
         : pool
         ? POOL_WIDTH
         : mouth
-        ? RIVER_WIDTH *
-          (1 + (MOUTH - 1) * Math.max(0, Math.min(1, (t - 0.25) / 0.25)))
+        ? RIVER_WIDTH * flareAt(t)
         : RIVER_WIDTH
     );
   }
