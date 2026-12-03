@@ -9,6 +9,7 @@ import overlayFor, {
   OverlayNeighbour,
 } from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import {
+  LINE_CLEAR,
   OverlayPlace,
   RUIN_COLOURS,
   RUIN_GROWTH,
@@ -64,18 +65,40 @@ const ways: [number, number][] = [
     return [r, g, b];
   };
 
+// The kinds of plant that are trees.
+const TREES: readonly string[] = [
+  'conifer',
+  'broadleaf',
+  'palm',
+  'deadTree',
+  'fir',
+  'oak',
+  'birch',
+  'tropical',
+  'banana',
+];
+
 /**
- * A square of `terrain` with a hut, at seed `seed`, with roads out to the neighbours at `roads` (none by default): the
- *  ruin's claim, the points laid in each of its colours, and the lines and plants laid there.
+ * A square of `terrain` with a hut, at seed `seed`, with roads out to the neighbours at `roads` (none by default), its
+ *  ground rising `slope` a unit east and half that south: the ruin's claim, the points laid in each of its colours,
+ *  the lines and plants laid there, and how far over the ground the highest point of any of its stone's faces that
+ *  face down is (none where it hangs over nothing).
  */
-const ruinOn = (terrain: string, seed: number, roads: number[][] = []) => {
-  const laid = soup(),
+const ruinOn = (
+  terrain: string,
+  seed: number,
+  roads: number[][] = [],
+  slope = 0
+) => {
+  const heightAt = (u: number, v: number) =>
+      0.6 + slope * (u - centre[0]) + slope * 0.5 * (v - centre[1]),
+    laid = soup(),
     place: OverlayPlace = {
       centre,
       toward: ([dx, dy]) => [centre[0] + dx, centre[1] + dy],
       radius: 0.5,
       inner: 0.5,
-      heightAt: () => 0.1,
+      heightAt,
       seed,
       latitude: 0.5,
       outline: [
@@ -126,9 +149,46 @@ const ruinOn = (terrain: string, seed: number, roads: number[][] = []) => {
       }
 
       return found;
-    };
+    },
+    // How far over the ground the highest of the stone's downward faces' points is, of those standing on the ground:
+    //  not on other stone, as a capital on its column is, or a tower's broken top on its stub, a few hundredths up.
+    hanging = (() => {
+      const stones = [RUIN_COLOURS.stone, RUIN_COLOURS.worn].map(colourOf);
+      let most = -Infinity;
+
+      for (let at = 0; at < laid.positions.length; at += 3) {
+        const [r, g, b] = [
+          laid.colours[at]!,
+          laid.colours[at + 1]!,
+          laid.colours[at + 2]!,
+        ];
+
+        if (
+          laid.normals[at + 1]! < -0.9 &&
+          stones.some(
+            ([sr, sg, sb]) =>
+              Math.abs(r - sr) < 1e-4 &&
+              Math.abs(g - sg) < 1e-4 &&
+              Math.abs(b - sb) < 1e-4
+          )
+        ) {
+          const [u, y, v] = [
+            laid.positions[at]!,
+            laid.positions[at + 1]!,
+            laid.positions[at + 2]!,
+          ];
+
+          if (y - heightAt(u, v) < 0.03) {
+            most = Math.max(most, y - heightAt(u, v));
+          }
+        }
+      }
+
+      return most;
+    })();
 
   return {
+    hanging,
     claim,
     stone: pointsIn(RUIN_COLOURS.stone),
     worn: pointsIn(RUIN_COLOURS.worn),
@@ -149,15 +209,18 @@ const everyRoad = ways,
 (
   [
     ['Grassland', []],
+    ['Grassland', someRoads],
     ['Plains', someRoads],
     ['Desert', []],
+    ['Desert', everyRoad],
     ['Hills', everyRoad],
     ['Forest', someRoads],
     ['Tundra', []],
+    ['Tundra', someRoads],
   ] as [string, number[][]][]
 ).forEach(([terrain, roads]) => {
   [1, 2, 3, 4, 5, 6].forEach((seed) => {
-    const { claim, stone, worn, moss, ivy, lines } = ruinOn(
+    const { claim, stone, worn, moss, ivy, lines, grown } = ruinOn(
         terrain,
         seed,
         roads
@@ -174,16 +237,34 @@ const everyRoad = ways,
         claim !== undefined,
         stone.length > 0 && worn.length > 0,
         furthest <= room + 1e-6,
+        // A third of the square across at its most room (0.2, so 0.34).
         furthest > room * 0.85,
-        room === RUIN_ROOMS[0] ? furthest * 2 > 1 / 3 : true,
       ],
-      [true, true, true, true, true]
+      [true, true, true, true]
     );
 
+    if (roads.length > 0) {
+      expect(
+        `${label}: the room it claims is clear of the square's roads, by as far as what stands on it keeps from them`,
+        [
+          lines.length > 0,
+          lines.every(([a, b]) => toLine([cu, cv], a, b) >= room + LINE_CLEAR),
+        ],
+        [true, true]
+      );
+    }
+
+    // Its own plants: a tree where its terrain grows one, and four low ones.
+    const inside = grown.filter(([u, v]) => Math.hypot(u - cu, v - cv) < room),
+      tree = RUIN_GROWTH[terrain]?.tree ?? null;
+
     expect(
-      `${label}: the room it claims is clear of the square's roads`,
-      lines.every(([a, b]) => toLine([cu, cv], a, b) >= room),
-      true
+      `${label}: what grows inside its room is its own, a tree where one would grow and four low plants, and what else grows there keeps clear`,
+      [
+        inside.filter(([, , kind]) => TREES.includes(kind)).length,
+        inside.filter(([, , kind]) => !TREES.includes(kind)).length,
+      ],
+      [tree === null ? 0 : 1, 4]
     );
 
     expect(
@@ -206,6 +287,11 @@ const everyRoad = ways,
     ]);
   });
 
+  // How many points of stone each of six squares' ruins has: as many pieces broken off, gone or fallen.
+  const counts = [1, 2, 3, 4, 5, 6].map(
+    (seed) => ruinOn('Grassland', seed).stone.length
+  );
+
   // Which way each of six squares' ruins faces: from its middle to the furthest of its stone, to 10°.
   const facing = [1, 2, 3, 4, 5, 6].map((seed) => {
     const { claim, stone } = ruinOn('Grassland', seed),
@@ -221,30 +307,28 @@ const everyRoad = ways,
   });
 
   expect(
-    'two squares’ ruins are not alike, broken by their seeds, and six face at least four ways',
+    'two squares’ ruins are not alike, and six are broken in at least three ways and face at least four',
     [
       JSON.stringify(first) === JSON.stringify(second),
+      new Set(counts).size >= 3,
       new Set(facing).size >= 4,
     ],
-    [false, true]
+    [false, true, true]
   );
 }
 
-{
-  const kinds = (terrain: string) =>
-    ruinOn(terrain, 1).grown.map(([, , kind]) => kind);
+// On a slope, as steep as a hill's at its steepest and a mountain's often are: none of its stone hangs over the ground.
+[0.4, 0.75, 1.1].forEach((slope) =>
+  [1, 2, 3, 4].forEach((seed) => {
+    const { hanging, stone } = ruinOn('Hills', seed, [], slope);
 
-  expect(
-    'a tree grows through a ruin on grassland, and a jungle’s, but none in a desert or on tundra',
-    [
-      kinds('Grassland').includes('oak'),
-      kinds('Jungle').includes('tropical'),
-      kinds('Desert').some((kind) => kind === 'oak' || kind === 'tropical'),
-      kinds('Tundra').some((kind) => kind === 'oak' || kind === 'tropical'),
-    ],
-    [true, true, false, false]
-  );
-}
+    expect(
+      `on a slope of ${slope}, seed ${seed}: none of a ruin's stone hangs over the ground`,
+      [stone.length > 0, hanging <= 1e-6],
+      [true, true]
+    );
+  })
+);
 
 if (failures.length > 0) {
   console.error(

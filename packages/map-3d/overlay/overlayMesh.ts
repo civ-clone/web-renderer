@@ -467,7 +467,7 @@ const SPECIAL_ROOMS = [0.2, 0.16, 0.13, 0.1] as const,
 
 // What stands on a square keeps this far, and its room, from the middle of its lines (half a road's width, and a
 //  little), and from the middle of the square (the unit's stand, and a little); and how many angles round a claim tries.
-const LINE_CLEAR = 0.05,
+export const LINE_CLEAR = 0.05,
   STAND_CLEAR = 0.22,
   CLAIM_ANGLES = 72;
 
@@ -5590,7 +5590,7 @@ const special = (
  * How much room a goody hut's ruins take, as a special does (`SPECIAL_ROOMS`): about a third of the square at the most,
  *  so they're seen at play's zoom among what grows there, down to the last where there's less room, drawn to fit.
  */
-export const RUIN_ROOMS = [0.2, 0.17, 0.14] as const;
+export const RUIN_ROOMS = [0.2, 0.17, 0.14, 0.11, 0.08] as const;
 
 // How far a ruin's laid out reaches from its middle, before it's drawn to fit its room.
 const RUIN_REACH = 0.17;
@@ -5672,8 +5672,9 @@ export const RUIN_GROWTH: {
 /**
  * A goody hut, as the ruins of something old, in place of Civ1's huts (#1513): an L of broken walls with a round
  *  tower's stub at their corner, a row of columns before them, some fallen, a floor of paving, rubble, moss along their
- *  tops and ivy down their faces, and a tree grown up through the middle. Each turned and broken by the square's seed,
- *  so no two are alike, at `at`, drawn to fit `room` (`RUIN_ROOMS`).
+ *  tops and ivy down their faces, a tree grown up beside the middle and plants about the stones. Each turned and
+ *  broken by the square's seed, so no two are alike, at `at`, drawn to fit `room` (`RUIN_ROOMS`). On a slope, what
+ *  stands on the ground reaches down to the lowest of it, and paving lies only where it's gentle.
  */
 const ruin = (
   layer: Layer,
@@ -5691,8 +5692,32 @@ const ruin = (
       at[0] + (x * cos - z * sin) * s,
       at[1] + (x * sin + z * cos) * s,
     ],
-    // A block of stone, its middle at `x`, `z`, `size` across it (along, up, across), sunk a little into the ground
-    //  under it so it stands on a slope, turned with the ruin and `twist` more.
+    // The ground under a block's corners, `x`, `z` its middle and `size` across it (along, across), turned with the
+    //  ruin and `twist` more: the lowest and the highest.
+    under = (
+      x: number,
+      z: number,
+      along: number,
+      across: number,
+      twist: number
+    ): [number, number] => {
+      const [u, v] = point(x, z),
+        [c, n] = [Math.cos(turn + twist), Math.sin(turn + twist)],
+        [a, b] = [(along * s) / 2, (across * s) / 2],
+        heights = [
+          [a, b],
+          [a, -b],
+          [-a, b],
+          [-a, -b],
+        ].map(([da, db]) =>
+          layer.ground(u + da! * c - db! * n, v + da! * n + db! * c)
+        );
+
+      return [Math.min(...heights), Math.max(...heights)];
+    },
+    // A block of stone, its middle at `x`, `z`, `size` across it (along, up, across), `size[1]` over the ground at its
+    //  middle, less a little sunk, and `lift` more; turned with the ruin and `twist` more. One on the ground reaches
+    //  down to the lowest of the ground under it, so none of it hangs over a slope.
     block = (
       x: number,
       z: number,
@@ -5702,15 +5727,21 @@ const ruin = (
       twist = 0
     ): void => {
       const [u, v] = point(x, z),
-        [w, h, d] = [size[0] * s, size[1] * s, size[2] * s];
+        [w, h, d] = [size[0] * s, size[1] * s, size[2] * s],
+        top = layer.ground(u, v) + h - 0.006 * s + lift * s,
+        bottom =
+          lift > 0
+            ? top - h
+            : Math.min(
+                top - h,
+                under(x, z, size[0], size[2], twist)[0] - 0.002
+              );
 
-      layer.solid(
-        box,
-        [u, layer.ground(u, v) + h / 2 - 0.006 * s + lift * s, v],
-        [w, h, d],
-        css,
-        [0, -turn - twist, 0]
-      );
+      layer.solid(box, [u, (top + bottom) / 2, v], [w, top - bottom, d], css, [
+        0,
+        -turn - twist,
+        0,
+      ]);
     },
     { stone, worn, moss, ivy } = RUIN_COLOURS,
     growth = RUIN_GROWTH[terrain] ?? null,
@@ -5719,11 +5750,15 @@ const ruin = (
   // The floor: paving, some of it gone.
   for (let i = 0; i < 4; i++) {
     for (let j = 0; j < 3; j++) {
-      if (fraction(seed, 1510 + i * 3 + j) < 0.3) {
+      const [x, z] = [-0.075 + i * 0.05, -0.045 + j * 0.045],
+        [low, high] = under(x, z, 0.046, 0.041, 0);
+
+      // Gone, or where the ground's too steep for a slab to lie on it.
+      if (fraction(seed, 1510 + i * 3 + j) < 0.3 || high - low > 0.012 * s) {
         continue;
       }
 
-      block(-0.075 + i * 0.05, -0.045 + j * 0.045, [0.046, 0.008, 0.041], worn);
+      block(x, z, [0.046, 0.008, 0.041], worn);
     }
   }
 
@@ -5738,6 +5773,8 @@ const ruin = (
     for (let piece = 0; piece < pieces; piece++) {
       const t = piece / pieces,
         n = 1530 + wall * 20 + piece,
+        // Its moss's, its ivy's and how far its ivy hangs: numbers of their own.
+        m = 1700 + wall * 20 + piece,
         height =
           (0.11 - 0.07 * t) *
           (0.75 + 0.5 * fraction(seed, n)) *
@@ -5754,7 +5791,7 @@ const ruin = (
       block(x, z, [along, height, across], stone);
 
       // Moss along its top, on some.
-      if (green && fraction(seed, n + 80) < 0.55) {
+      if (green && fraction(seed, m) < 0.55) {
         block(
           x,
           z,
@@ -5765,13 +5802,13 @@ const ruin = (
       }
 
       // Ivy down its outer face, from its top, on some.
-      if (green && fraction(seed, n + 120) < 0.45) {
-        const down = height * (0.4 + 0.5 * fraction(seed, n + 160));
+      if (green && fraction(seed, m + 40) < 0.45) {
+        const down = height * (0.4 + 0.5 * fraction(seed, m + 80));
 
         block(
           x - dz * 0.009,
           z - dx * 0.009,
-          dx === 1 ? [along, down, 0.004] : [0.004, down, along],
+          dx === 1 ? [along, down, 0.004] : [0.004, down, across],
           ivy,
           height - down
         );
@@ -5783,12 +5820,14 @@ const ruin = (
   {
     const [u, v] = point(-0.105, -0.08),
       y = layer.ground(u, v),
-      high = (0.13 + 0.05 * fraction(seed, 1590)) * s;
+      high = (0.13 + 0.05 * fraction(seed, 1590)) * s,
+      // Down to the lowest of the ground round it, so it doesn't hang over a slope.
+      foot = Math.min(y - 0.006 * s, footOf(layer, u, v, 0.03 * s));
 
     layer.solid(
       cylinder,
-      [u, y + (high * 0.6) / 2 - 0.006 * s, v],
-      [0.06 * s, high * 0.6, 0.06 * s],
+      [u, (y + high * 0.6 - 0.006 * s + foot) / 2, v],
+      [0.06 * s, y + high * 0.6 - 0.006 * s - foot, 0.06 * s],
       stone
     );
 
@@ -5825,7 +5864,8 @@ const ruin = (
       // Its drums lying where it fell, along the front, apart.
       [0, 1, 2].forEach((drum) => {
         const [du, dv] = point(x + 0.01 + drum * 0.019, 0.095 + drum * 0.003),
-          dy = layer.ground(du, dv);
+          // On the lowest of the ground under it, so it doesn't hang over a slope.
+          dy = footOf(layer, du, dv, 0.01 * s);
 
         layer.solid(
           cylinder,
@@ -5840,19 +5880,22 @@ const ruin = (
       return;
     }
 
-    const high = (0.045 + 0.06 * fraction(seed, n + 1)) * s;
+    // From the lowest of the ground under it, up through its base, `high` over the base's top.
+    const high = (0.045 + 0.06 * fraction(seed, n + 1)) * s,
+      foot = footOf(layer, u, v, 0.01 * s),
+      top = y + 0.002 * s + high;
 
     layer.solid(
       cylinder,
-      [u, y + 0.01 * s + high / 2 - 0.004 * s, v],
-      [0.02 * s, high, 0.02 * s],
+      [u, (foot + top) / 2, v],
+      [0.02 * s, top - foot, 0.02 * s],
       stone,
       [0, -turn, 0]
     );
 
     // The tallest keep their capitals.
     if (high > 0.09 * s) {
-      block(x, 0.075, [0.03, 0.008, 0.03], stone, 0.01 + high / s - 0.004);
+      block(x, 0.075, [0.03, 0.008, 0.03], stone, 0.004 + high / s);
     }
   });
 
@@ -5867,7 +5910,7 @@ const ruin = (
       [size, size * 0.8, size * 1.2],
       index % 2 === 0 ? stone : worn,
       0,
-      fraction(seed, n + 2) * Math.PI
+      fraction(seed, 1820 + index) * Math.PI
     );
   }
 
@@ -7481,7 +7524,13 @@ export const layOverlay = (
   });
 
   if (overlay.hut) {
-    const [u, v, room] = layer.claimMost(...SPOTS.hut, RUIN_ROOMS);
+    // Out of the water, as a farm's buildings are, where the shore or a river dips the land below it.
+    const [u, v, room] =
+      layer.claimMost(...SPOTS.hut, RUIN_ROOMS, (u, v, room) =>
+        ROUND.every(
+          ([du, dv]) => layer.ground(u + du * room, v + dv * room) >= 0
+        )
+      ) ?? layer.claimMost(...SPOTS.hut, RUIN_ROOMS);
 
     ruin(layer, [u, v], room, overlay.terrain);
   }
