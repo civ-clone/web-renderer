@@ -260,18 +260,16 @@ class Land {
             .map((direction) => topology.neighbour(x, y, direction))
             .filter((square): square is [number, number] => square !== null),
         // A city on it, hidden with the towns or not, as the land's the same either way; ground it's cleared or holds
-        //  (fields, a fort, a mine: `CLEARED`, `UNBUILT`); a goody hut; a special (Civ2's, on a river): a river on its
-        //  own there's a pool, not a pond, so none of them stands in its water or is squeezed beside it.
+        //  (fields, a fort, a mine: `CLEARED`, `UNBUILT`); a goody hut: a river on its own there's a pool, not a pond, so
+        //  none of them stands in its water. A special stays beside a pond, if smaller: Civ1 puts a shield on half its
+        //  rivers.
         builtAt: (x, y) => {
           const tile = world.get(x, y);
 
           return (
             Boolean(tile.city) ||
             Boolean(tile.goodyHut) ||
-            [...CLEARED, ...UNBUILT].some((name) => has(tile, name)) ||
-            (tile.terrain?.features ?? []).some(
-              ({ _ }) => !NOT_SPECIALS.includes(_)
-            )
+            [...CLEARED, ...UNBUILT].some((name) => has(tile, name))
           );
         },
       },
@@ -459,6 +457,10 @@ class Land {
 
     this.#focus = [u, v];
 
+    // The land read again first, the squares released alone, unless the world itself may have been replaced: which
+    //  squares are ponds (`#pondAt`), where no Wonder stands, follows from it.
+    const terrain = this.#relief.refresh(always ? undefined : squares);
+
     // Where your cities' Wonders stand, worked out again where a Wonder's built, sold or lost, or a city or the land's
     //  changed near one: that may move one, two squares from its city, so the squares any's moved from or to are laid
     //  again too. Not for a change nowhere near one, as reading the world takes milliseconds.
@@ -485,9 +487,6 @@ class Land {
         ? [...this.#chunksOfSquares().values()].flat()
         : this.#besides([...squares, ...moved, ...relinked])
     );
-
-    // The squares released alone, unless the world itself may have been replaced.
-    const terrain = this.#relief.refresh(always ? undefined : squares);
 
     if (terrain.length === 0) {
       return terrain;
@@ -1131,6 +1130,9 @@ class Land {
       tile.isWater === true,
       UNBUILT.filter((name) => has(tile, name)),
       tile.goodyHut !== null && tile.goodyHut !== undefined,
+      // A pond there, where no Wonder stands: fields built or pillaged, a fort, a hut, a city, or a square beside it
+      //  seen, may make or take one.
+      this.#pondAt(x, y),
       city === null
         ? null
         : [

@@ -75,8 +75,8 @@ export type ReliefSource = {
   riverAt?(x: number, y: number): boolean;
   // The squares next to (`x`, `y`) across an edge, as the topology has them (`edgeDirections`), which a river joins.
   edgeNeighbours?(x: number, y: number): [number, number][];
-  // Whether the square at (`x`, `y`) has what a pond would be under built on it: a city, its fields, a fort, a goody
-  //  hut. A river on its own there is a pool, not a pond (`POND`). None where it's not given.
+  // Whether the square at (`x`, `y`) has what a pond would be under built on it: a city, its fields, a fort, a mine, a
+  //  goody hut. A river on its own there is a pool, not a pond (`POND`). None where it's not given.
   builtAt?(x: number, y: number): boolean;
 };
 

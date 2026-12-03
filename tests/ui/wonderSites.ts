@@ -1260,9 +1260,11 @@ const hullOf = (points: readonly Point[]): Point[] => {
   (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
     (topologyId) => {
       // A Wonder that prefers a river (the Hanging Gardens), beside a river on its own: on it where it's a pool, its
-      //  fields under it, but not where it's a pond (#1509), whose water leaves it no room, so it isn't lost.
+      //  fields under it, but not where it's a pond (#1509), whose water leaves it no room, so it isn't lost. And on a
+      //  page played on as one loaded afresh, as the pond comes or goes: fields pillaged from its pool, or built on
+      //  its pond; a fort gone from it; a square beside it never seen, seen.
       {
-        const besideRiver = (irrigated: boolean) => {
+        const besideRiver = (improvements: string[], unseen = false) => {
             const built = worldOf(
                 topologyId,
                 [7, size - 6],
@@ -1279,23 +1281,101 @@ const hullOf = (points: readonly Point[]): Point[] => {
                     next !== null && `${next[0]},${next[1]}` !== built.hill
                 )
                 .sort(([, a], [, b]) => a - b)[0]!,
-              tile = built.tiles[ry * size + rx]!;
+              tile = built.tiles[ry * size + rx]!,
+              // A square beside it across an edge, not the city's.
+              [nx, ny] = topology
+                .edgeDirections()
+                .map((direction) => topology.neighbour(rx, ry, direction))
+                .filter(
+                  (next): next is [number, number] =>
+                    next !== null && !(next[0] === 7 && next[1] === size - 6)
+                )[0]!,
+              beside = built.tiles[ny * size + nx]!;
 
             tile.terrain = { _: 'River', __: ['River'], features: [] };
-            tile.improvements = irrigated ? [{ _: 'Irrigation' }] : [];
+            tile.improvements = improvements.map((_) => ({ _ }));
+
+            if (unseen) {
+              beside.terrain = { _: 'Unknown', __: [], features: [] };
+            }
+
+            return {
+              at: `${rx},${ry}`,
+              land: new Land(built.world),
+              world: built.world,
+              tile,
+              beside,
+              rx,
+              ry,
+              nx,
+              ny,
+            };
+          },
+          // On it, on the page played on and on one loaded afresh, after `change`.
+          played = (
+            river: ReturnType<typeof besideRiver>,
+            change: () => [number, number]
+          ) => {
+            river.land.wonderSites();
+            river.land.changed([change()], 0, 0);
 
             return [
-              `${rx},${ry}`,
-              new Land(built.world).wonderSites(),
-            ] as const;
+              river.land.wonderSites().has(river.at),
+              new Land(river.world).wonderSites().has(river.at),
+            ];
           },
-          [poolAt, besidePool] = besideRiver(true),
-          [pondAt, besidePond] = besideRiver(false);
+          pool = besideRiver(['Irrigation']),
+          pond = besideRiver([]);
 
         expect(
-          `${topologyId}: a Wonder that prefers a river stands on a lone river’s pool, under its fields, but beside its pond, not in it`,
-          [besidePool.has(poolAt), besidePond.has(pondAt), besidePond.size],
+          `${topologyId}: a Wonder that prefers a river stands on a lone river’s pool, under its fields, but beside its pond, not in it; on a page played on as on one loaded afresh, as the pond comes or goes`,
+          [
+            pool.land.wonderSites().has(pool.at),
+            pond.land.wonderSites().has(pond.at),
+            pond.land.wonderSites().size,
+          ],
           [true, false, 1]
+        );
+
+        const pillaged = besideRiver(['Irrigation']),
+          irrigated = besideRiver([]),
+          unfortified = besideRiver(['Fortress']),
+          unseen = besideRiver([], true);
+
+        expect(
+          `${topologyId}: a Wonder by a lone river, on a page played on, where one loaded afresh puts it, as the pond comes or goes`,
+          [
+            played(pillaged, () => {
+              pillaged.tile.improvements = [];
+
+              return [pillaged.rx, pillaged.ry];
+            }),
+            played(irrigated, () => {
+              irrigated.tile.improvements = [{ _: 'Irrigation' }];
+
+              return [irrigated.rx, irrigated.ry];
+            }),
+            played(unfortified, () => {
+              unfortified.tile.improvements = [];
+
+              return [unfortified.rx, unfortified.ry];
+            }),
+            played(unseen, () => {
+              unseen.beside.terrain = {
+                _: 'Grassland',
+                __: ['Grassland'],
+                features: [],
+              };
+
+              return [unseen.nx, unseen.ny];
+            }),
+          ],
+          [
+            [false, false],
+            [true, true],
+            [false, false],
+            [false, false],
+          ]
         );
       }
 

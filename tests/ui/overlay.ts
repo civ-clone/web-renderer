@@ -922,10 +922,15 @@ expect(
       }),
       laidWith({ improvements: [{ _: 'Irrigation' }] }),
       laidWith({ goodyHut: { _: 'GoodyHut' } }),
-    ];
+      laidWith({ improvements: [{ _: 'Mine' }] }),
+    ],
+    // A special there stays beside the pond: Civ1 puts a shield on half its rivers.
+    [specialHeads, , special] = laidWith({
+      terrain: { _: 'River', __: ['River'], features: [{ _: 'Shield' }] },
+    });
 
   expect(
-    'on the land as it’s laid, a lone river on bare ground is a pond with its reeds, bulrushes and ducks, dug out wide; built on (a city, its fields, a goody hut), a pool, with none, its land not dug out so far',
+    'on the land as it’s laid, a lone river on bare ground is a pond with its reeds, bulrushes and ducks, dug out wide, with a special too; built on (a city, its fields, a goody hut, a mine), a pool, with none, its land not dug out so far',
     [
       bareHeads,
       bareDucks,
@@ -933,6 +938,8 @@ expect(
       built.every(
         ([, , height]) => (height as number) > (bare as number) + 0.002
       ),
+      specialHeads,
+      Math.abs((special as number) - (bare as number)) < 1e-9,
     ],
     [
       true,
@@ -941,7 +948,10 @@ expect(
         [false, false],
         [false, false],
         [false, false],
+        [false, false],
       ],
+      true,
+      true,
       true,
     ]
   );

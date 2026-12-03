@@ -1042,11 +1042,12 @@ How plants are placed:
     been seen (`ReliefSource#riverAt`). It joins each neighbour seen across an edge (`ReliefSource#edgeNeighbours`)
     with a river, and each that's water with a mouth. With neither, it's a pond (below), where every square beside it's
     been seen and nothing's built on it (`ReliefSource#builtAt`: a city, hidden or not, its fields, a fort, a mine, a
-    goody hut, a special); or a pool, where one hasn't, as the river may go on into it, so a pond doesn't turn into a
-    river as the world's found, or where something's built, which would otherwise stand in the water or be squeezed
-    beside it. Built on or cleared, a lone river's square is read again as changed; any other's isn't, as no land
-    changes. No Wonder stands in a pond: its square's taken, so one that prefers a river finds another. A square never
-    seen joins nothing.
+    goody hut); or a pool, where one hasn't, as the river may go on into it, so a pond doesn't turn into a river as the
+    world's found, or where something's built, which would otherwise stand in the water. A special stays beside a
+    pond, if smaller, as Civ1 puts a shield on half its rivers. Built on or cleared, a lone river's square is read again
+    as changed; any other's isn't, as no land changes. No Wonder stands in a pond: its square's taken, so one that
+    prefers a river finds another; the land's read again before Wonders are, and a pond's in what they're worked out
+    again for (`Land#printOf`). A square never seen joins nothing.
   - **Ponds** (#1509): a river on its own is a pond round its square's middle (`POND`, `pondShore`): its shore about
     0.3 out, lobed two, three and four times round its own way, as much as 0.22 of that either way, never nearer than
     a pool's. Its land's cut to its bed as far out as its shore is each way round, and its bed and bank past that, as a
