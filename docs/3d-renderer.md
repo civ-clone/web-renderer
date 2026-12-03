@@ -1238,8 +1238,10 @@ How plants are placed:
       its white water's noise are carried along each point's flow, 0.06 a second, four times as fast where it's all
       white, for a cycle of 2 seconds, then back, in two layers half a cycle apart, each faded out as it's carried
       back. So it never stretches however a river bends, and it's never seen going back. Each point's cycle is a little
-      off its neighbours', smoothly, so the river doesn't pulse all at once. The ripples tilt the water as the light's
-      taken, and catch the sky as they slope (`FLOW.glint`), but not in its white water. The phase through a cycle is
+      off its neighbours', by a noise only 1.5 to a unit (`FLOW.phases`), so the river doesn't pulse all at once, yet
+      the pattern's carried smoothly rather than folded, as it would be by a noise as fine as the white water's. The
+      ripples tilt the water as the light's taken, and catch more or less of the sky as they slope one way or the other
+      (`FLOW.glint`), but not in its white water. The phase through a cycle is
       worked out on the CPU, where the clock's a double, so it's as smooth however long the game's run.
     - **Frames** (`MapView3D#flow`): drawn for it as for units idling (§10), only while a river that flows is near the
       camera and on the screen (`idlePoints`, its courses' squares, `Land#flowing`). Each frame for it only moves the

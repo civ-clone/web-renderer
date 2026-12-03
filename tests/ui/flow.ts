@@ -334,6 +334,11 @@ const sourceFor = (
       compiled.fragmentShader.includes(
         'vec2 riverAtFirst = vRiverWorld.xz - riverCarried * riverFirst;'
       ),
+      // Each point's cycle off its neighbours' by a coarse noise, so the pattern's carried, not folded.
+      compiled.fragmentShader.includes(
+        'float riverStart = riverNoise(vRiverWorld.xz, riverPhases);'
+      ),
+      JSON.stringify(uniform('riverPhases')),
       // Its two layers the same where it's still, so still water doesn't move as they fade.
       compiled.fragmentShader.includes(
         'vec2 riverAtSecond = vRiverWorld.xz - riverCarried * riverSecond;'
@@ -343,7 +348,17 @@ const sourceFor = (
       moving,
       [uniform('riverPhase'), uniform('riverMoving')],
     ],
-    [true, true, true, true, true, [0.25, 1], [0, 0]]
+    [
+      true,
+      true,
+      true,
+      '{"x":1.5,"y":1.5,"z":6,"w":0}',
+      true,
+      true,
+      true,
+      [0.25, 1],
+      [0, 0],
+    ]
   );
 
   water.dispose();

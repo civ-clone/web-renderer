@@ -644,10 +644,6 @@ class Land {
   }
 
   /**
-   * The Great Wall's runs (`overlay/wonders.ts`'s `wallRuns`), by square, `x,y`: worked out with your cities' Wonders'
-   *  squares (`wonderSites`), none where a run is only the Wonder's own square.
-   */
-  /**
    * The rivers that flow (`terrain/flow.ts`), each by where the middle of the square that makes a course of it is, on
    *  the world's first copy, by a key of its own: none still, as a pool or a pond is.
    */
@@ -664,6 +660,10 @@ class Land {
     return this.#flowing;
   }
 
+  /**
+   * The Great Wall's runs (`overlay/wonders.ts`'s `wallRuns`), by square, `x,y`: worked out with your cities' Wonders'
+   *  squares (`wonderSites`), none where a run is only the Wonder's own square.
+   */
   wallPieces(): ReadonlyMap<string, WallPiece> {
     this.wonderSites();
 

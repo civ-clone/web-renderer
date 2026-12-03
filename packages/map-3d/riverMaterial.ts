@@ -40,8 +40,10 @@ const WATER = RIVER_WATER.deep,
  * How a river's water flows (#1365): its ripples and white water carried down its course, in world units a second
  *  (`speed`), `rapids` times faster again where it's all white; the ripples about `ripples` to a unit, `height` high.
  *  Each point's carried along for a `cycle` of seconds, then back, in two layers half a cycle apart, each faded out as
- *  it's carried back (a flow map), so it never stretches, however a river bends, and it's never seen going back. Its
- *  ripples catch the sky as they slope, `glint` times as much more or less of it as they slope.
+ *  it's carried back (a flow map), so it never stretches, however a river bends, and it's never seen going back. Each
+ *  point's cycle is a little off its neighbours', by a noise only `phases` to a unit, so it's carried smoothly rather
+ *  than folded. Its ripples catch the sky as they slope, `glint` times as much more or less of it as they slope one
+ *  way, across and down the world, whichever way the light is.
  */
 export const FLOW = {
   speed: 0.06,
@@ -50,6 +52,7 @@ export const FLOW = {
   ripples: 30,
   height: 0.002,
   glint: 0.6,
+  phases: 1.5,
 } as const;
 
 /** The uniforms that move a river's water, as `flowRivers` sets them. */
@@ -135,6 +138,9 @@ export const riverMaterial = (
     shader.uniforms['riverRipples'] = {
       value: new Vector4(...latticeOf(period, FLOW.ripples)),
     };
+    shader.uniforms['riverPhases'] = {
+      value: new Vector4(...latticeOf(period, FLOW.phases)),
+    };
     shader.uniforms['foamColour'] = { value: new Color(FOAM) };
     shader.uniforms['riverShallow'] = {
       value: new Color(RIVER_WATER.shallow),
@@ -183,6 +189,7 @@ uniform vec2 riverSize;
 uniform vec4 riverBreaks;
 uniform vec4 riverFlecks;
 uniform vec4 riverRipples;
+uniform vec4 riverPhases;
 uniform float riverPhase;
 uniform float riverMoving;
 varying vec2 vFlow;
@@ -246,7 +253,7 @@ ${shader.fragmentShader
   // Not moving (less motion asked for), none of it's worked out: it's drawn as it was before it flowed.
   vec2 riverSlope = vec2(0.0);
   if (riverMoving > 0.5) {
-    float riverStart = riverNoise(vRiverWorld.xz, riverBreaks);
+    float riverStart = riverNoise(vRiverWorld.xz, riverPhases);
     float riverFirst = fract(riverPhase + riverStart);
     float riverSecond = fract(riverFirst + 0.5);
     float riverShare = 1.0 - abs(riverFirst * 2.0 - 1.0);
@@ -301,7 +308,7 @@ ${shader.fragmentShader
   float skyShare = ${glslNumber(RIVER_WATER.sky)} + riverFresnel * ${glslNumber(
       RIVER_WATER.skyLow
     )};
-  // More of it on ripples sloping towards the light, less on those sloping away.
+  // More of it on ripples sloping one way, less on those sloping the other.
   skyShare = clamp(skyShare + (riverSlope.x - riverSlope.y) * ${glslNumber(
     FLOW.glint
   )}, 0.0, 1.0);
