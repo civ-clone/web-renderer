@@ -1108,14 +1108,16 @@ const flatArea = (mesh: {
     },
     placed = (wrapsV: boolean, u: number, v: number) =>
       coursesNear({ ...grid, wrapsV }, [{ course, u, v }], 0, 0).map((near) => [
-        near.u,
-        near.v,
+        Math.round(near.u * 1e6) / 1e6,
+        Math.round(near.v * 1e6) / 1e6,
       ]);
 
   expect(
-    'a chunk’s courses: one at the far edge from across it, as the world wraps across; one at the bottom from over the top only where it wraps down; none far off; relative to the chunk’s corner',
+    'a chunk’s courses: one at the far edge from across it, as the world wraps across; one at the bottom from over the top only where it wraps down; one whose water reaches a point the chunk lays past its edge, but none further; none far off; relative to the chunk’s corner',
     [
       placed(false, 39.5, 5),
+      placed(false, 40 - WATER_REACH * 2 + 0.1, 5),
+      placed(false, 40 - WATER_REACH * 2 - 0.1, 5),
       placed(true, 5, 29.5),
       placed(false, 5, 29.5),
       placed(true, 20, 15),
@@ -1126,7 +1128,15 @@ const flatArea = (mesh: {
         10
       ).map((near) => [near.u, near.v]),
     ],
-    [[[-0.5, 5]], [[5, -0.5]], [], [], [[5, 5]]]
+    [
+      [[-0.5, 5]],
+      [[Math.round((0.1 - WATER_REACH * 2) * 1e6) / 1e6, 5]],
+      [],
+      [[5, -0.5]],
+      [],
+      [],
+      [[5, 5]],
+    ]
   );
 }
 
