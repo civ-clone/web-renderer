@@ -286,6 +286,22 @@ const still = ({ points }: Course): boolean =>
 const STILL: readonly [number, number] = [0, 0];
 
 /**
+ * How far past its water's edge a course's way counts towards the water's flow there (`waterOf`): far enough that its
+ *  flow's as strong at its bank as down its middle, and where courses meet, one's way turns into the other's, or
+ *  either way from a divide into still water, over about a third of a unit, not a river's width, so the pattern
+ *  carried along it isn't folded (`riverMaterial.ts`, `FLOW`).
+ */
+export const FLOW_REACH = 0.3;
+
+// How much a course's way counts at `off` from its middle, its water `width` out each side: all of it down its middle,
+//  falling smoothly to none `FLOW_REACH` past its edge.
+const flowWeight = (off: number, width: number): number => {
+  const t = Math.min(1, off / (width + FLOW_REACH));
+
+  return 1 - t * t * (3 - 2 * t);
+};
+
+/**
  * The water of `course`, its square's middle at (`u`, `v`), at (`cu`, `cv`), by its own alone: how far into it the
  *  point is (`deepAt`), how much it's the sea's (`toSeaAt`), and which way it runs there, a unit long (none, still).
  *  Its line's nearest point to it found once for all three.
@@ -296,18 +312,20 @@ const waterAt = (
   v: number,
   cu: number,
   cv: number
-): [deep: number, toSea: number, du: number, dv: number] => {
+): [deep: number, toSea: number, du: number, dv: number, weight: number] => {
   if (still(course)) {
     const out =
-      course.pond === null
-        ? course.widths[0] ?? 0
-        : pondAt(course.pond, Math.atan2(cv - v, cu - u));
+        course.pond === null
+          ? course.widths[0] ?? 0
+          : pondAt(course.pond, Math.atan2(cv - v, cu - u)),
+      off = Math.hypot(cu - u, cv - v);
 
     return [
-      Math.max(0, 1 - Math.hypot(cu - u, cv - v) / Math.max(out, 1e-9)),
+      Math.max(0, 1 - off / Math.max(out, 1e-9)),
       0,
       0,
       0,
+      flowWeight(off, out),
     ];
   }
 
@@ -325,7 +343,7 @@ const waterAt = (
     [, , du, dv] = pointAlong(course, along),
     length = Math.hypot(du, dv) || 1;
 
-  return [deep, toSea, du / length, dv / length];
+  return [deep, toSea, du / length, dv / length, flowWeight(off, width)];
 };
 
 /**
@@ -407,7 +425,8 @@ export const waterOf = (courses: readonly PlacedCourse[]): WaterAt => {
         }
 
         const { points, widths } = course,
-          past = Math.max(...widths) + 1e-6;
+          // As far as its way counts (`FLOW_REACH`).
+          past = Math.max(...widths) + FLOW_REACH + 1e-6;
         let [minU, maxU, minV, maxV] = [
           Infinity,
           -Infinity,
@@ -472,13 +491,13 @@ export const waterOf = (courses: readonly PlacedCourse[]): WaterAt => {
         { course, u, v, flow = 0 } = courses[index]!;
 
       if (cu >= minU && cu <= maxU && cv >= minV && cv <= maxV) {
-        const [d, s, du, dv] = waterAt(course, u, v, cu, cv);
+        const [d, s, du, dv, w] = waterAt(course, u, v, cu, cv);
 
         deep = Math.max(deep, d);
         toSea = Math.max(toSea, s);
-        weights += d;
-        flowU += du * flow * d;
-        flowV += dv * flow * d;
+        weights += w;
+        flowU += du * flow * w;
+        flowV += dv * flow * w;
       }
     }
 

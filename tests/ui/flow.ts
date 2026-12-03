@@ -169,6 +169,63 @@ const sourceFor = (
   };
 };
 
+// How much of the water laid in `laid`, and how much of it in all, folds what's carried `carry` along its flow at some
+//  point through a cycle: each triangle where carrying a point as far as `f` of the way turns the ground over (`det(I -
+//  f·J)` at or under 0, `J` how what's carried changes across it) for some `f` in 0 to 1.
+const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
+  let folded = 0,
+    all = 0;
+
+  for (let at = 0; at < laid.indices.length; at += 3) {
+    const [a, b, c] = [0, 1, 2].map((corner) => laid.indices[at + corner]!) as [
+        number,
+        number,
+        number
+      ],
+      point = (i: number) => [
+        laid.positions[i * 3]!,
+        laid.positions[i * 3 + 2]!,
+      ],
+      carried = (i: number) => [
+        laid.flow[i * 2]! * carry,
+        laid.flow[i * 2 + 1]! * carry,
+      ],
+      [pa, pb, pc] = [point(a), point(b), point(c)] as number[][],
+      [ca, cb, cc] = [carried(a), carried(b), carried(c)] as number[][],
+      e1 = [pb![0]! - pa![0]!, pb![1]! - pa![1]!],
+      e2 = [pc![0]! - pa![0]!, pc![1]! - pa![1]!],
+      det = e1[0]! * e2[1]! - e1[1]! * e2[0]!;
+
+    if (Math.abs(det) < 1e-12) {
+      continue;
+    }
+
+    all += Math.abs(det) / 2;
+
+    const d1 = [cb![0]! - ca![0]!, cb![1]! - ca![1]!],
+      d2 = [cc![0]! - ca![0]!, cc![1]! - ca![1]!],
+      // How what's carried changes across the ground: its changes along the edges, over the edges.
+      j = [0, 1].map((row) => [
+        (d1[row]! * e2[1]! - d2[row]! * e1[1]!) / det,
+        (-d1[row]! * e2[0]! + d2[row]! * e1[0]!) / det,
+      ]);
+
+    for (let f = 0; f <= 1; f += 0.01) {
+      if (
+        (1 - f * j[0]![0]!) * (1 - f * j[1]![1]!) -
+          f * j[0]![1]! * f * j[1]![0]! <=
+        0
+      ) {
+        folded += Math.abs(det) / 2;
+
+        break;
+      }
+    }
+  }
+
+  return [folded, all];
+};
+
 (['square', 'hex-odd-r'] as TopologyId[]).forEach((topologyId) => {
   const topology = topologyFor({ width, height, topologyId }),
     layout = groundLayoutFor({
@@ -269,13 +326,59 @@ const sourceFor = (
   );
 
   expect(
-    `${topologyId}: laid, each point of its water has its flow, two numbers, none longer than a unit`,
+    `${topologyId}: laid, each point of its water has its flow, two numbers, none longer than a unit, and as strong at its banks as down its middle, with no divide on it`,
     [
       laid.flow.length === (laid.positions.length / 3) * 2,
       lengths.every((length) => length <= 1 + 1e-6),
-      lengths.some((length) => length > 0.99),
+      Math.min(...lengths) > 0.9,
     ],
     [true, true, true]
+  );
+
+  // A divide: the sea at both ends of a river along a row, so it flows out either way from its middle. How much of its
+  //  water folds what's carried along it at some point through a cycle (`riverMaterial.ts`): where carrying it the
+  //  flow's way, as far as a cycle takes it, turns the ground over (`det(I - f·J)` at or under 0 for some `f` in 0 to
+  //  1, `J` how what's carried changes across the ground, on each triangle). Next to none: a few slivers.
+  const divided = createRelief({
+      layout,
+      source: sourceFor(
+        topology,
+        (x, y) => ((x === 1 || x === 9) && y === 4 ? 'Ocean' : 'Grassland'),
+        (x, y) => y === 4 && x >= 2 && x <= 8
+      ),
+    }),
+    split: RibbonMesh = {
+      positions: [],
+      indices: [],
+      foam: [],
+      deep: [],
+      toSea: [],
+      flow: [],
+    };
+
+  divided.refresh();
+
+  const dividedWater = waterOf(divided.courses());
+
+  divided
+    .courses()
+    .forEach(({ course, u, v }) =>
+      ribbonOf(
+        course,
+        u,
+        v,
+        split,
+        { at: () => 0.1, spacingU: 1 / 8, spacingV: 1 / 8 },
+        dividedWater
+      )
+    );
+
+  const [folded, all] = foldArea(split, FLOW.speed * FLOW.cycle);
+
+  expect(
+    `${topologyId}: from a divide, what's carried along its water folds next to none of it`,
+    [all > 1, folded < 0.003],
+    [true, true]
   );
 });
 
@@ -356,8 +459,10 @@ const sourceFor = (
         'float riverStart = riverNoise(vRiverWorld.xz, riverPhases);'
       ),
       JSON.stringify(uniform('riverPhases')),
-      // How far a point's pattern's carried changes no faster than the point moves, so it never folds: a cycle's
-      //  carrying, times the steepest the phases' noise can be (1.5 a cell, smoothstepped, its cells `phases` a unit).
+      // How far a point's pattern's carried changes, through the phases' noise, at under three-quarters of how fast
+      //  the point moves: a cycle's carrying, times the steepest that noise can be (1.5 a cell, smoothstepped, its
+      //  cells `phases` a unit). The rest is left for how the flow itself changes across the water (the fold check
+      //  above), as it folds where the two add up to one.
       FLOW.speed * FLOW.cycle * FLOW.phases * 1.5 < 0.75,
       // Its two layers the same where it's still, so still water doesn't move as they fade.
       compiled.fragmentShader.includes(
