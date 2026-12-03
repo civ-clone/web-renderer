@@ -33,6 +33,7 @@ import {
   MOUTH,
   POND,
   POOL_WIDTH,
+  PlacedCourse,
   RIVER_SWAY,
   RIVER_TURN,
   RIVER_WIDTH,
@@ -48,6 +49,7 @@ import {
   underLand,
 } from './rivers';
 import { leavingWay } from '../ways';
+import { Link, flowsOf } from './flow';
 import { LAKE_FLOOR, lakesOf } from './lakes';
 import {
   Relief,
@@ -122,8 +124,11 @@ export interface ReliefMap {
   refresh(
     released?: readonly (readonly [number, number])[]
   ): [number, number][];
-  /** Every river's course, once each, with the middle of the square that makes it, on the world's first copy. */
-  courses(): readonly { course: Course; u: number; v: number }[];
+  /**
+   * Every river's course, once each, with the middle of the square that makes it, on the world's first copy, and which
+   *  way it flows (`terrain/flow.ts`): 1 along its points, -1 back along them, 0 still.
+   */
+  courses(): readonly PlacedCourse[];
   /**
    * The rivers' courses that reach into the square at (`x`, `y`), each placed at that square's copy of the world: its
    *  points, and how wide its water is either side at each. None made by a square never seen, but those made beside
@@ -195,6 +200,9 @@ type Kept = {
   v: number;
   // The lowest of the land round each of its points (`rivers`), kept till land it reaches into changes.
   lows: number[];
+  // Which way it flows (`terrain/flow.ts`): the square that makes it, the river square it joins, and the water square
+  //  it runs into as a mouth, by their places.
+  link: Link;
 };
 
 // What's kept for each square, read once per refresh: and for a peak, where it stands off the square's middle and how
@@ -372,7 +380,9 @@ export const createRelief = ({
     //  have changed.
     riversIn: Course[][] = [],
     riversFrom: number[][] = [],
-    coursesBy = new Map<string, Kept>();
+    coursesBy = new Map<string, Kept>(),
+    // Which way each course flows, by its key (`terrain/flow.ts`).
+    flows = new Map<string, -1 | 0 | 1>();
 
   const index = (x: number, y: number): number | null => {
     const wrappedX = ((x % width) + width) % width;
@@ -651,6 +661,27 @@ export const createRelief = ({
             Math.floor(at / width),
           ])
         );
+      });
+
+      // Which way each flows, worked out again over every river, as a mouth seen, or a lake joined to the sea, can turn
+      //  a river round far from what's changed: the squares each that's turned reaches into have changed too, as its
+      //  water's laid again.
+      const was = flows;
+
+      flows = flowsOf(
+        [...coursesBy.values()].map(({ link }) => link),
+        (at) => lakes[at] ?? false
+      );
+
+      coursesBy.forEach(({ into, link: { key } }) => {
+        if ((was.get(key) ?? 0) !== flows.get(key)) {
+          into.forEach((at) =>
+            reshaped.set(`${at % width},${Math.floor(at / width)}`, [
+              at % width,
+              Math.floor(at / width),
+            ])
+          );
+        }
       });
     }
 
@@ -982,6 +1013,7 @@ export const createRelief = ({
       key: string;
       from: number;
       to: number | null;
+      water: number | null;
     }[] = [];
 
     // Each river square's way to each neighbour it joins, once each, with its index on the world.
@@ -1088,6 +1120,7 @@ export const createRelief = ({
           key: `${at}`,
           from: at,
           to: null,
+          water: null,
         });
 
         return;
@@ -1116,6 +1149,7 @@ export const createRelief = ({
           key: `${at}${mouth ? '~' : '>'}${dx},${dy}`,
           from: at,
           to: mouth ? null : there,
+          water: mouth ? there : null,
         });
       });
     });
@@ -1266,7 +1300,7 @@ export const createRelief = ({
 
     // Between its ends, from one's level to the other's, but never over the land round each point: a mouth's from its
     //  end's down to the sea's at the coast, and on down under it, so its bed's under the sea past the coast.
-    made.forEach(({ course, x, y, key, from, to }, which) => {
+    made.forEach(({ course, x, y, key, from, to, water: mouthOf }, which) => {
       const a = levelAt(from),
         b = to === null ? (course.mouth ? Math.min(0, a) : a) : levelAt(to),
         low = lows[which] ?? [];
@@ -1315,6 +1349,14 @@ export const createRelief = ({
         drawn: JSON.stringify([course.points, course.widths, course.levels]),
         into,
         lows: lows[which] ?? [],
+        link: {
+          key,
+          from,
+          to,
+          water: mouthOf,
+          level: course.levels[0] ?? 0,
+          toLevel: course.levels[STEPS] ?? 0,
+        },
         course,
         u: ((mu % period.u) + period.u) % period.u,
         v: period.v === null ? mv : ((mv % period.v) + period.v) % period.v,
@@ -1755,7 +1797,12 @@ export const createRelief = ({
       });
     },
     courses: () =>
-      [...coursesBy.values()].map(({ course, u, v }) => ({ course, u, v })),
+      [...coursesBy.values()].map(({ course, u, v, link: { key } }) => ({
+        course,
+        u,
+        v,
+        flow: flows.get(key) ?? 0,
+      })),
   };
 };
 

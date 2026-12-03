@@ -139,6 +139,8 @@ export const plantModelOf = (
 class Land {
   readonly layout: GroundLayout;
   #relief: ReliefMap;
+  // The rivers that flow (`flowing`), till the relief's read again.
+  #flowing: Map<string, [number, number]> | null = null;
   #grid: ChunkGrid;
   // The chunks still to build, by `i,j`, in the order they're wanted.
   #queue: string[] = [];
@@ -464,6 +466,9 @@ class Land {
     //  squares are ponds (`#pondAt`), where no Wonder stands, follows from it.
     const terrain = this.#relief.refresh(always ? undefined : squares);
 
+    // The rivers that flow, gathered again when next asked.
+    this.#flowing = null;
+
     // Where your cities' Wonders stand, worked out again where a Wonder's built, sold or lost, or a city or the land's
     //  changed near one: that may move one, two squares from its city, so the squares any's moved from or to are laid
     //  again too. Not for a change nowhere near one, as reading the world takes milliseconds.
@@ -636,6 +641,23 @@ class Land {
         ...differ(wallsBefore, wallsAfter),
       ]),
     ].map((key) => key.split(',').map(Number) as [number, number]);
+  }
+
+  /**
+   * The rivers that flow (`terrain/flow.ts`), each by where the middle of the square that makes a course of it is, on
+   *  the world's first copy, by a key of its own: none still, as a pool or a pond is.
+   */
+  flowing(): ReadonlyMap<string, [number, number]> {
+    if (this.#flowing === null) {
+      this.#flowing = new Map(
+        this.#relief
+          .courses()
+          .filter(({ flow }) => flow !== 0)
+          .map(({ u, v }): [string, [number, number]] => [`${u},${v}`, [u, v]])
+      );
+    }
+
+    return this.#flowing;
   }
 
   /**
