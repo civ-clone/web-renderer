@@ -1046,7 +1046,23 @@ How plants are placed:
       - **Drawn:** its model's matrices are posed each frame, and what's drawn of a chunk with swimming fish reaches
         further than they're laid (`SWIM_REACH`), so none's left out at the screen's edge. One that stops is laid as
         it was at once: by then the camera's drawn back or away from it.
-- **Huts:** a hut is a small village.
+- **Huts:** a goody hut is drawn as the ruins of something old, so it's seen at play's zoom among what grows there
+  (#1513). What it is in the rules doesn't change, only how it's drawn (`ruin` in `overlayMesh.ts`).
+  - **Where:** it claims the most room it can of `RUIN_ROOMS` (0.2, 0.17, 0.14, 0.11 or 0.08 from its middle), as far
+    out as a special stands, where that's most room: towards a corner, clear of the unit's stand, the square's roads
+    and its rivers' channels, and out of the water where it can be. Every piece of it is inside that room, drawn to
+    fit, so a ruin crowded by roads is smaller: 0.11 or 0.08 with roads every way. On the square and staggered grids,
+    an open square gives it 0.2, about a third of the square across; a hex's corners are nearer, so 0.17 there. What
+    grows there, a farm's crops and a city's houses keep clear of it, as they do of a special.
+  - **On a slope:** each block, the tower's stub, the columns and the fallen drums reach down to the lowest of the
+    ground under them, so none hangs over a slope; paving lies only where the ground under a slab is gentle.
+  - **What:** an L of broken walls, lower as they go from their corner, with gaps; a round tower's stub at their
+    corner; a row of columns before them, broken off, some fallen with their drums lying beside them; paving, some of
+    it gone; and rubble. Pale stone, so it stands out against grass, sand and snow. Each turned and broken by the
+    square's seed, so no two are alike. It's built by code; a set's model can replace it later.
+  - **Overgrown:** moss along its tops and ivy down its walls, a tree beside its middle and what grows low about its
+    stones, each as its terrain grows (`RUIN_GROWTH`, through the set's plants): no moss or ivy in a desert, and no
+    tree where none would grow.
 
 ### 5.3 Rivers
 
