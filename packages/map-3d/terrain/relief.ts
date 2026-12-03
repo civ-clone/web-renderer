@@ -59,6 +59,12 @@ import {
   unknownTerrain,
 } from '@civ-clone/ui-models-builtin/terrain';
 
+/**
+ * How much heavier the water squares' lake share counts than the land beside water's, at a point both reach: enough
+ *  that a lake's own water stays a lake's beside land that's beside the sea too.
+ */
+const LAKE_WATER_WEIGHT = 8;
+
 /** What the relief needs of the world: its size, each square's terrain, and each square's neighbours. */
 export type ReliefSource = {
   width: number;
@@ -1647,11 +1653,13 @@ export const createRelief = ({
           : SURFACES.map((_, at) => (at === ownSquare.surface ? 1 : 0)),
       // How much of what it's blended from is water, whatever its height: where it's wet (`terrain/cover.ts`).
       shore: surfaced > 0 ? watered / surfaced : ownSquare.water ? 1 : 0,
+      // The water squares' share and the land beside water's, pooled with the water's weighed heavier
+      //  (`LAKE_WATER_WEIGHT`): wholly the water's within a lake, the land's where no water square reaches, and blended
+      //  as smoothly as the kernel's weights between, rather than stepping where a water square's reach ends (#1530).
       lake:
-        waterWeight > 0
-          ? lakeWeight / waterWeight
-          : besideWeight > 0
-          ? besideLakeWeight / besideWeight
+        waterWeight + besideWeight > 0
+          ? (LAKE_WATER_WEIGHT * lakeWeight + besideLakeWeight) /
+            (LAKE_WATER_WEIGHT * waterWeight + besideWeight)
           : 0,
       unseen: false,
     };

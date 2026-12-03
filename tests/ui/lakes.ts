@@ -253,9 +253,60 @@ ids.forEach((topologyId) => {
   );
 });
 
+// On each grid, a one-square lake a square from the sea, the land between beside both: the share runs from the lake's
+//  to the sea's smoothly, with no step where a water square's reach ends (#1530), and the land between is partly a
+//  lake's.
+ids.forEach((topologyId) => {
+  const topology = topologyFor({ width, height, topologyId }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    relief = createRelief({
+      layout,
+      source: sourceFor(
+        topology,
+        (x, y) => (x < 2 || (x === 4 && y === 4) ? 'Ocean' : 'Grassland'),
+        () => false
+      ),
+    }),
+    [lu, lv] = layout.centre(4, 4),
+    step = 0.02,
+    across = 40,
+    grid = Array.from({ length: across * across }, (_, at) =>
+      relief.sample(
+        lu - 2.6 + (at % across) * step * 2.5,
+        lv - 1 + Math.floor(at / across) * step * 2.5
+      )
+    ),
+    // The most the share changes between two samples side by side, along rows and down columns.
+    steepest = grid.reduce((most, { lake }, at) => {
+      const right = at % across < across - 1 ? grid[at + 1]!.lake : lake,
+        below = at + across < grid.length ? grid[at + across]!.lake : lake;
+
+      return Math.max(most, Math.abs(right - lake), Math.abs(below - lake));
+    }, 0),
+    between = relief.sample(...layout.centre(3, 4)).lake;
+
+  expect(
+    `${topologyId}: a lake's share runs smoothly to the sea's across land beside both, and is partly a lake's there`,
+    [
+      relief.sample(lu, lv).lake,
+      // As steep as the land makes it, 0.18 at most here, not a step: switching from the land's share to the water's
+      //  where a water square's reach begins stepped 0.48 on the hex grid.
+      steepest < 0.25,
+      between > 0 && between < 1,
+    ],
+    [1, true, true]
+  );
+});
+
 // The debug world's hex lake (seed 5, two squares at (54, 21) and (54, 22)), fed by a river down two squares to its
 //  east, whose channel runs under the sea's level further from the lake's squares than the land's height is blended
-//  from: all of it's a lake's, from the land beside the lake, so the river comes to the lake's colour, not the sea's.
+//  from: nearly all of it's a lake's, from the land beside the lake, so the river comes to the lake's colour, not the
+//  sea's.
 {
   const debug = generateWorld({
       topologyId: 'hex-odd-r',
@@ -293,12 +344,12 @@ ids.forEach((topologyId) => {
     ).filter(({ height }) => height < 0);
 
   expect(
-    'the debug world’s hex lake: a river’s channel to it under the sea’s level, out of the lake’s own reach, is all a lake’s',
+    'the debug world’s hex lake: a river’s channel to it under the sea’s level, out of the lake’s own reach, is nearly all a lake’s',
     [
       terrain[21]![55],
       terrain[22]![55],
       under.length > 0,
-      under.every(({ lake }) => lake === 1),
+      under.every(({ lake }) => lake > 0.95),
     ],
     ['River', 'River', true, true]
   );

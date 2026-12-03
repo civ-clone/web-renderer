@@ -681,8 +681,10 @@ blended across squares.
   the sea's at its shore (-0.03), as most of a lake that size is at its shore: so it shelves from its banks to its
   middle rather than lying flat. A square two steps from land, the middle of a 3×3 lake, is no deeper than the rest.
   - Each of the land's points says how much of its water is a lake's (`GroundSample#lake`): of the water squares its
-    height's blended from, weighed as that is; or where there are none, of the land beside water, as much as the water
-    beside each is, so it reaches down a river's channel to a lake. The sea's surface reads it from its texture.
+    height's blended from, weighed as that is, and of the land beside water, as much as the water beside each is, so it
+    reaches down a river's channel to a lake. The two are pooled with the water's weighed eight times heavier
+    (`LAKE_WATER_WEIGHT`), so the share runs smoothly from a lake's to the sea's across land beside both, rather than
+    stepping where a water square's reach ends. The sea's surface reads it from its texture.
   - Drawn in a river's water (`RIVER_WATER`), its banks' colour at the shore, wholly its middle's by `LAKE.deep` (0.04)
     deep, with the sky in it as the sea's; still, with a quarter of the sea's foam (`LAKE.foamShare`, 0.15) and clear
     over the land twice as far out (`LAKE.clearTo`, 0.06), so its shore's soft (`shoreFoam` and `shoreClear` take how
