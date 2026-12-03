@@ -136,9 +136,10 @@ expect(
   [50, 0, 0, true, false]
 );
 
-// As the texture's filtered between a point all of a mouth and one never seen beside it (the middle row's middle and
-//  the point left of it, half of a mouth): never seen from as near the seen point as a sixtieth of the way, so the sea
-//  isn't drawn there, where 1 against -1 would be seen half way. As it's read, over 0.01 is never seen.
+// As the texture's filtered between a point all of a mouth (-1) and one never seen beside it, as the middle row's
+//  middle is, written as never seen though it's in a mouth: never seen from as near the seen point as a sixtieth of
+//  the way, so the sea isn't drawn there, where 1 against -1 would be seen half way. As it's read, over 0.01 is never
+//  seen.
 {
   const data = water.texture().image.data as Uint16Array,
     stored = DataUtils.fromHalfFloat(data[(3 * 16 + 5) * 4 + 1]!),
