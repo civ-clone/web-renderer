@@ -804,10 +804,28 @@ expect(
       laid = mesh.plants['duckModel'] ?? new Float32Array(),
       ducks = Array.from({ length: laid.length / PLANT_NUMBERS }, (_, n) =>
         laid.slice(n * PLANT_NUMBERS, (n + 1) * PLANT_NUMBERS)
+      ),
+      // The built-in set's ducks laid in their place, by where each one's beak is: the middle of its box.
+      builtIn = coloured(
+        overlayMesh(0, 0, [
+          {
+            overlay: overlayFor(river, [], null, null, true)!,
+            place: pond.place,
+          },
+        ]),
+        '#d8a42a'
+      ),
+      beaks = Array.from({ length: builtIn.length / beak }, (_, n) =>
+        [0, 2].map(
+          (axis) =>
+            builtIn
+              .slice(n * beak, (n + 1) * beak)
+              .reduce((sum, point) => sum + point[axis]!, 0) / beak
+        )
       );
 
     expect(
-      'a set’s duck in the built-in set’s place: as long as its duck, a little under the water’s surface, on the water, none of the built-in set’s',
+      'a set’s duck in the built-in set’s place: as long as its duck, a little under the water’s surface, on the water, facing its way, none of the built-in set’s',
       [
         ducks.length > 0,
         ducks.every(
@@ -817,8 +835,19 @@ expect(
             past([u!, y!, v!], pond) < 0
         ),
         coloured(mesh, '#d8a42a').length,
+        // Facing the way the built-in set's duck in its place does: its beak ahead of it, along (sin, cos) of its turn.
+        ducks.length === beaks.length &&
+          ducks.every(([u, , v, , facing]) =>
+            beaks.some(
+              ([bu, bv]) =>
+                Math.hypot(
+                  bu! - (u! + Math.sin(facing!) * POND_LIFE.duck * 0.62),
+                  bv! - (v! + Math.cos(facing!) * POND_LIFE.duck * 0.62)
+                ) < 1e-4
+            )
+          ),
       ],
-      [true, true, 0]
+      [true, true, 0, true]
     );
   }
 
@@ -941,6 +970,7 @@ expect(
       models: {
         a: { file: 'a.glb' },
         b: { file: 'b.glb' },
+        c: { file: 'c.glb' },
       },
       names: { unit: { Warrior: 'a' }, pond, ...extra },
     }),
@@ -955,6 +985,7 @@ expect(
     [
       read({ duck: 'b' }),
       read(undefined),
+      read({ duck: 'b' }, { special: { Horse: 'c' } }),
       [
         ...pondsOf(
           readModelManifest(manifestOf({ duck: 'b' })) as ModelManifest
@@ -966,10 +997,12 @@ expect(
         read({ duck: 'a' }),
         read({ duck: 'b' }, { plant: { reeds: 'b' } }),
         read({ duck: 'b' }, { wonder: { Pyramids: 'b' } }),
+        read({ duck: 'b' }, { special: { Horse: 'b' } }),
+        read({ duck: 'b' }, { special: { Horse: ['c', 'b'] } }),
         read(['b']),
       ].map((said) => said !== 'ok'),
     ],
-    ['ok', 'ok', [['b', ['duck']]], Array(6).fill(true)]
+    ['ok', 'ok', 'ok', [['b', ['duck']]], Array(8).fill(true)]
   );
 }
 
@@ -979,7 +1012,10 @@ expect(
   const width = 12,
     height = 8,
     pondAt = [5, 4] as const,
-    laidWith = (on: Record<string, unknown>) => {
+    laidWith = (
+      on: Record<string, unknown>,
+      ponds?: ReadonlyMap<string, { id: string; along: number }>
+    ) => {
       const tiles = Array.from({ length: width * height }, (_, at) => {
           const x = at % width,
             y = Math.floor(at / width),
@@ -1011,6 +1047,10 @@ expect(
           })
         ),
         laid = new Map<string, ReturnType<typeof overlayMesh> | null>();
+
+      if (ponds !== undefined) {
+        land.growWith(new Map(), 0, 0, new Map(), new Map(), new Map(), ponds);
+      }
 
       land.queueAll(0, 0);
       land.build(
@@ -1048,7 +1088,12 @@ expect(
       // And its land 0.4 out from its middle: a pond's bed there, a pool's land, where its bank's risen.
       const [cu, cv] = land.layout.centre(...pondAt);
 
-      return [has('#5a3a22'), has('#d8a42a'), land.heightAt(cu + 0.4, cv)];
+      return [
+        has('#5a3a22'),
+        has('#d8a42a'),
+        land.heightAt(cu + 0.4, cv),
+        (mesh?.plants['mallard']?.length ?? 0) / PLANT_NUMBERS,
+      ];
     };
 
   const [bareHeads, bareDucks, bare] = laidWith({}),
@@ -1063,10 +1108,15 @@ expect(
     // A special there stays beside the pond: Civ1 puts a shield on half its rivers.
     [specialHeads, , special] = laidWith({
       terrain: { _: 'River', __: ['River'], features: [{ _: 'Shield' }] },
-    });
+    }),
+    // A set's duck, given the land with what it draws (`growWith`): drawn with its model, none of the built-in set's.
+    [, setBeaks, , setDucks] = laidWith(
+      {},
+      new Map([['duck', { id: 'mallard', along: 0.29 }]])
+    );
 
   expect(
-    'on the land as it’s laid, a lone river on bare ground is a pond with its reeds, bulrushes and ducks, dug out wide, with a special too; built on (a city, its fields, a goody hut, a mine), a pool, with none, its land not dug out so far',
+    'on the land as it’s laid, a lone river on bare ground is a pond with its reeds, bulrushes and ducks, dug out wide, with a special too; built on (a city, its fields, a goody hut, a mine), a pool, with none, its land not dug out so far; with a set’s duck given it, that drawn instead',
     [
       bareHeads,
       bareDucks,
@@ -1076,6 +1126,7 @@ expect(
       ),
       specialHeads,
       Math.abs((special as number) - (bare as number)) < 1e-9,
+      [setBeaks, (setDucks as number) > 0],
     ],
     [
       true,
@@ -1089,6 +1140,7 @@ expect(
       true,
       true,
       true,
+      [false, true],
     ]
   );
 }

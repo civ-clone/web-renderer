@@ -2572,8 +2572,9 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
     only, drawn by one of its models, never one that draws a unit, a plant or a special. Static: its front +z, laid by its box
     (its origin used only at sea, as its waterline);
   - what lives on a pond, where it draws any (`names.pond`, §5.3): by its kind (`POND_KINDS`, a `duck`), drawn by one of
-    its models, never one that draws anything else. Static: its front +z, its origin on its waterline, laid as long as
-    the built-in set's.
+    its models, never one that draws anything else. Static: its front +z, its origin on its waterline at the middle of
+    its length, as it's laid as long as the built-in set's by the further of its ends (an origin off the middle would
+    lay it shorter, and off its place).
 
   A manifest that isn't one is refused, saying why, and the map draws the built-in set's figures.
 - **Loading** (`loadModels.ts`): the stage fetches the manifest, then each model that draws a unit type, a plant, a

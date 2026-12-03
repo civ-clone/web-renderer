@@ -10767,6 +10767,89 @@ expect(
       );
     }
 
+    // A pond's life: each set's laid again once it's loaded; an earlier set's model of a duck drawn over a later's, as
+    //  long as it reaches along.
+    {
+      const ponders = new Map<
+          string,
+          {
+            ponded: (
+              id: string,
+              kinds: readonly string[],
+              size: { across: number; along: number; tall: number }
+            ) => void;
+            done: () => void;
+          }
+        >(),
+        ponding = new MapView3D(
+          {
+            ...given!,
+            models: [
+              { url: '/sets/first.json' },
+              { url: '/sets/second.json' },
+              { url: '/sets/third.json' },
+            ],
+          },
+          () => ({
+            ...fakeStage(),
+            loadModels: (
+              url,
+              _loaded,
+              _grown,
+              _specialised,
+              _wondered,
+              ponded
+            ) =>
+              new Promise<void>((done) =>
+                ponders.set(url, { ponded: ponded!, done })
+              ),
+          })
+        ),
+        pondedWith: [string, string, number][][] = [],
+        landPonding = ponding.land(),
+        growPonds = landPonding.growWith.bind(landPonding),
+        size = (along: number) => ({ across: 0.1, along, tall: 0.2 });
+
+      landPonding.growWith = (
+        models,
+        u,
+        v,
+        reaches,
+        specials,
+        wonders,
+        ponds
+      ) => {
+        pondedWith.push(
+          [...(ponds ?? new Map())]
+            .map(([kind, { id, along }]): [string, string, number] => [
+              kind,
+              id,
+              along,
+            ])
+            .sort()
+        );
+        growPonds(models, u, v, reaches, specials, wonders, ponds);
+      };
+
+      ponders.get('/sets/second.json')!.ponded('duck-b', ['duck'], size(3));
+      ponders.get('/sets/second.json')!.done();
+      await settled();
+      ponders.get('/sets/first.json')!.ponded('duck-a', ['duck'], size(5));
+      ponders.get('/sets/first.json')!.done();
+      await settled();
+      // A later set's, arriving after: the earlier set's left as it is, and the land not laid again for it.
+      ponders.get('/sets/third.json')!.ponded('duck-c', ['duck'], size(7));
+      ponders.get('/sets/third.json')!.done();
+      await settled();
+      ponding.dispose();
+
+      expect(
+        'a set’s pond life laid once it’s loaded, as long as its model reaches; an earlier set’s duck drawn over a later’s',
+        pondedWith,
+        [[['duck', 'duck-b', 3]], [['duck', 'duck-a', 5]]]
+      );
+    }
+
     // A set the page asks to try out: drawn with instead of the ones that ship, not beside them.
     fresh();
     await prepareMap3D({
