@@ -40,6 +40,9 @@ export type ChunkMesh = {
   shore: Uint8Array;
   // How much of that water is a lake's at each point, from 0 to 255 (`GroundSample#lake`), for the sea's surface.
   lake: Uint8Array;
+  // How much of a river's mouth each point is, from 0 to 255 (`WaterAt#mouth`), for the sea's surface: where a river
+  //  runs into the sea or a lake, there's no foam across its mouth, coming back past its banks.
+  mouth: Uint8Array;
   // 1 at each point on a square never seen, and 0 elsewhere, for the cloud over them, and the grid's lines not on them.
   unseen: Float32Array;
   indices: Uint32Array;
@@ -282,7 +285,15 @@ export const buildChunk = (
   };
 
   const courses = relief.courses(),
-    water = waterOf(coursesNear(grid, courses, originU, originV));
+    water = waterOf(coursesNear(grid, courses, originU, originV)),
+    mouth = new Uint8Array(points);
+
+  // How much of a river's mouth each point is, for the sea's foam.
+  for (let point = 0; point < points; point++) {
+    mouth[point] = Math.round(
+      water.mouth(positions[point * 3]!, positions[point * 3 + 2]!) * 255
+    );
+  }
 
   courses.forEach(({ course, u, v }) => {
     const [ci, cj] = carriedBy(grid, u, v);
@@ -313,6 +324,7 @@ export const buildChunk = (
     surfacesB,
     shore,
     lake,
+    mouth,
     unseen,
     indices,
     river:

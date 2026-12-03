@@ -19,14 +19,18 @@ import { Ground, SHALLOW } from './water';
 import { glslNumber } from './terrain/cover';
 
 /**
- * A river's water: its colour down its middle (`deep`) and at its banks (`shallow`), and how much of the sky's in it
- *  seen from straight over it (`sky`) and how much more at a low angle (`skyLow`), as the sea's.
+ * A river's water: its colour down its middle (`deep`) and at its banks (`shallow`), out to `banks` of the way to its
+ *  middle, and how much of the sky's in it seen from straight over it (`sky`) and how much more at a low angle
+ *  (`skyLow`), as the sea's. At a mouth, its banks stay its own shallows' colour, so they meet the land as a river's do
+ *  anywhere, until they're within `seaBanks` of the sea's level, where they're the sea's, as it meets it.
  */
 export const RIVER_WATER = {
   deep: 0x2f5f66,
   shallow: 0x6b8a6c,
+  banks: 0.75,
   sky: 0.12,
   skyLow: 0.5,
+  seaBanks: 0.006,
 } as const;
 
 const WATER = RIVER_WATER.deep,
@@ -237,13 +241,20 @@ ${shader.fragmentShader
     '#include <clipping_planes_fragment>',
     `#include <clipping_planes_fragment>
   // Not under the sea's surface, where a mouth's water runs on down its channel past the coast: the sea's is there.
-  if (vRiverWorld.y < 0.0) discard;`
+  //  Only where the sea's surface is drawn, by the texture it's drawn by (\`water.ts\`), the land under it lower than
+  //  the sea's and seen, so no sliver of the land's left between them, where the land's points and the texture's
+  //  disagree on where the coast is.
+  vec4 riverSea = texture2D(riverLakes, (vRiverWorld.xz / riverCell + 0.5) / riverSize);
+  if (vRiverWorld.y < 0.0 && riverSea.r < 0.0 && riverSea.g <= 0.01) discard;`
   )
   .replace(
     '#include <color_fragment>',
     `#include <color_fragment>
   // Lighter towards its banks, where it's shallow.
-  diffuseColor.rgb = mix(riverShallow, diffuseColor.rgb, smoothstep(0.0, 0.75, vDeep));
+  float riverBanks = 1.0 - smoothstep(0.0, ${glslNumber(
+    RIVER_WATER.banks
+  )}, vDeep);
+  diffuseColor.rgb = mix(diffuseColor.rgb, riverShallow, riverBanks);
   // White where its foam's over the noise there: more of it the more it foams, none at 0, and at 1 all but flecks of
   //  the water between.
   float broken = riverNoise(vRiverWorld.xz, riverBreaks) * 0.65 + riverNoise(vRiverWorld.xz, riverFlecks) * 0.35;
@@ -301,7 +312,8 @@ ${shader.fragmentShader
     '#include <opaque_fragment>',
     `// The sky in the water, more at a low angle (Fresnel), as in the sea, but not in its white water; and at a mouth,
   //  the sea's colour as it comes down to its level, or a lake's, a river's banks' as the lake's shallows are, as much
-  //  as the water there is a lake's (\`water.ts\`).
+  //  as the water there is a lake's (\`water.ts\`); its banks its own shallows' until they're all but at the sea's
+  //  level (\`RIVER_WATER\`), so they meet the land as a river's do anywhere.
   float riverFresnel = pow(1.0 - clamp(normalize(cameraPosition - vRiverWorld).y, 0.0, 1.0), 5.0);
   float skyShare = ${glslNumber(RIVER_WATER.sky)} + riverFresnel * ${glslNumber(
       RIVER_WATER.skyLow
@@ -312,7 +324,9 @@ ${shader.fragmentShader
   )}, 0.0, 1.0);
   outgoingLight = mix(outgoingLight, riverSky, skyShare * (1.0 - white));
   float riverLake = texture2D(riverLakes, (vRiverWorld.xz / riverCell + 0.5) / riverSize).a;
-  vec3 riverInto = mix(seaShallow, riverShallow, riverLake);
+  vec3 riverInto = mix(seaShallow, riverShallow, max(riverLake, riverBanks * smoothstep(0.0, ${glslNumber(
+    RIVER_WATER.seaBanks
+  )}, vRiverWorld.y)));
   outgoingLight = mix(outgoingLight, mix(riverInto, riverSky, skyShare), vToSea * (1.0 - white));
   #include <opaque_fragment>`
   )}`;

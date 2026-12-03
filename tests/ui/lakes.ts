@@ -386,6 +386,7 @@ ids.forEach((topologyId) => {
     surfacesB: new Uint8Array(36),
     shore: new Uint8Array(9),
     lake,
+    mouth: new Uint8Array(9),
     unseen: new Float32Array(9),
     indices: new Uint32Array(0),
     river: null,
@@ -449,7 +450,7 @@ ids.forEach((topologyId) => {
   river.onBeforeCompile(compiled as never, undefined as never);
 
   expect(
-    'a river’s water comes to a lake’s colour at a mouth, as much as the water there is a lake’s, read where the sea’s surface reads it',
+    'a river’s water comes to a lake’s colour at a mouth, as much as the water there is a lake’s, read where the sea’s surface reads it; its banks keep their own colour down a mouth; and it’s not drawn under the sea’s level only where the sea’s surface is drawn',
     [
       compiled.uniforms['riverLakes']?.value === water.texture(),
       JSON.stringify(compiled.uniforms['riverCell']?.value),
@@ -458,10 +459,14 @@ ids.forEach((topologyId) => {
         'texture2D(riverLakes, (vRiverWorld.xz / riverCell + 0.5) / riverSize).a'
       ),
       compiled.fragmentShader.includes(
-        'mix(seaShallow, riverShallow, riverLake)'
+        'mix(seaShallow, riverShallow, max(riverLake, riverBanks * smoothstep('
+      ),
+      // Not drawn under the sea's surface only where that's drawn, by the same texture.
+      compiled.fragmentShader.includes(
+        'if (vRiverWorld.y < 0.0 && riverSea.r < 0.0 && riverSea.g <= 0.01) discard;'
       ),
     ],
-    [true, '{"x":0.5,"y":0.5}', '{"x":8,"y":4}', true, true]
+    [true, '{"x":0.5,"y":0.5}', '{"x":8,"y":4}', true, true, true]
   );
 
   water.dispose();

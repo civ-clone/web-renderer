@@ -670,7 +670,19 @@ blended across squares.
     how deep the water is over how steeply the land falls away under it, read from the land's heights a point either
     side, taking level land as falling at least 0.02 a unit, so a shelf isn't foamy. By depth alone (foam under 0.01
     deep, clear under 0.004), both spread over a gently shelving shore: 0.16 to 0.2 of foam off a swamp, against 0.04
-    off a hill. Now 0.035 to 0.045 off either;
+    off a hill. Now 0.035 to 0.045 off either. Where a river runs into the sea or a lake, there's no foam across its
+    mouth, as its water runs on into the sea's, and the foam comes back smoothly past its banks rather than stopping
+    at them: each point of the land has how much of a mouth it is (`mouthAt` in `terrain/ribbons.ts`), all of it across
+    a mouth's water, as much as it's the sea's (`toSeaAt`), falling smoothly to none `MOUTH_REACH` (0.2) past its banks,
+    over more than one of the land's points, an eighth of a unit apart. It's carried to the surface in the channel that
+    says a square's never been seen (`ChunkMesh#mouth`, as less than none), as no water's drawn on one. A square
+    never seen is `UNSEEN` (64) there, not 1, so filtered between it and a mouth, the two don't cancel out and draw the
+    sea half way between. Before, the
+    foam stopped at a mouth's banks, a sliver of it over the mouth where the coast ran across it at a slant. Nor is
+    the water clearer over a river's water at its mouth than it ever is (`shoreClear`), so the land just under it
+    doesn't show as a line between the river's water and the sea's, where the foam would hide it along a shore; but a
+    little past its banks it's as clear at the shore as anywhere, by how much of the mouth a point is to the power
+    `SHORE.mouthOpaque` (8), under a twentieth half way to where the foam's all back;
   - waves, from moving normal maps;
   - sky reflections that grow stronger at a low angle (Fresnel).
 - **Lakes** (#1509, `terrain/lakes.ts`) use the same surface. Civ1 and Civ2 have none of their own: a lake is a body
@@ -1147,8 +1159,10 @@ How plants are placed:
     it. A mouth's runs on down its channel to a point past its last over the sea's level, never lifted to the sea's, and
     past where its level first comes down to the sea's (`meetsSea`) never over its level where that's under it: so
     wherever the land or its level goes under the sea's surface, so does its water, and its material draws none of it
-    under there. So it stops exactly at the coast, whichever way the coast runs across it, rather than lying on the sea
-    as a wedge with straight edges. Each course's is carried by the chunk its first end's in (`carriedBy`, worked out
+    under there, where the sea's surface is drawn: by the texture that surface is drawn by (§4.4), so where that and
+    the land's points disagree on where the coast is, no sliver of land's left showing between them. So it stops at
+    the coast, whichever way the coast runs across it, rather than lying on the sea as a wedge with straight edges.
+    Each course's is carried by the chunk its first end's in (`carriedBy`, worked out
     the same way for every chunk, so one carries it even on a chunk's border), relative to its corner as the land's
     points are, laid on that chunk's points and, past its edge, on the next chunk's as they'll be, and drawn with the
     land at each copy of the world: one more draw call a chunk with a river. With the view stopped at the poles, it's
@@ -1178,6 +1192,9 @@ How plants are placed:
       with the sky, so the two meet without a seam; or at a lake, its own banks' colour, as a lake's shallows are, as
       much as the water there is a lake's, read from the texture the sea's surface reads (§4.4). Not by height alone, which took ponds and rivers on low land for the
       sea, nor from a fixed height over the sea's, which started Civ1's mouths most of the way to the sea's colour.
+      Its banks keep the river's own shallows' colour down a mouth, so its flared sides meet the land as a river's do
+      anywhere, rather than the sea's colour cut sharp against the grass, until they're within `RIVER_WATER.seaBanks`
+      (0.006) of the sea's level, where they take the sea's, so the river's end at the coast meets the sea's colour.
   - **Keeping clear** (third part, `overlayMesh.ts`): what's laid on a square keeps clear of the channels of the rivers
     through it (`ReliefMap#coursesAt`, each placed at the square's copy of the world, as `Land` gives them its overlay),
     out to their flat beds' edges (their water's width and `FLOOR`), as it keeps clear of its roads: what grows there,

@@ -7,12 +7,15 @@
 //  - a square seen once its chunk's been laid has its water at once and clears its cloud over the time given; laid
 //    for the first time seen, it has none; only the points clearing are sent, once the whole texture has been.
 
-import { Color, Vector3 } from 'three';
+import { Color, DataUtils, Vector3 } from 'three';
 import Water, {
   Clouds,
   LAKE,
   SHORE,
+  UNSEEN,
   WHOLE_FROM,
+  shoreClear,
+  shoreFoam,
 } from '@civ-clone/ui-map-3d/water';
 import { ChunkMesh } from '@civ-clone/ui-map-3d/terrain/chunks';
 
@@ -40,10 +43,12 @@ const ground = {
   },
   water = new Water(ground, new Color('#9fb3c4')),
   // A chunk of 3 by 3 points, half a unit apart, whose corner is at (`u`, `v`), each point as high as `heightOf` says.
+  // How much of a river's mouth each point is, from 0 to 255: none, unless asked.
   chunk = (
     u: number,
     v: number,
-    heightOf: (a: number, b: number) => number
+    heightOf: (a: number, b: number) => number,
+    mouth: (point: number) => number = () => 0
   ): ChunkMesh => {
     const positions = new Float32Array(9 * 3);
 
@@ -63,6 +68,7 @@ const ground = {
       surfacesB: new Uint8Array(36),
       shore: new Uint8Array(9),
       lake: new Uint8Array(9),
+      mouth: new Uint8Array(9).map((_, point) => mouth(point)),
       river: null,
       // The middle point alone on a square never seen.
       unseen: new Float32Array(9)
@@ -105,6 +111,80 @@ expect(
     water.height(4, 5),
   ],
   [0, 0, 0, 0]
+);
+
+// Again, its points in a river's mouth: half of one at the left of the middle row, and all of its middle point, though
+//  it's never seen there.
+water.setChunk(
+  chunk(
+    2,
+    1,
+    (a, b) => -0.15 + a * 0.1 + b * 0.05,
+    (point) => [0, 0, 0, 128, 255, 0, 0, 0, 0][point]!
+  )
+);
+
+expect(
+  'how much of a river’s mouth each point is, for the sea’s foam, alongside whether it’s been seen: none where it’s never been seen',
+  [
+    Math.round(water.mouth(4, 3) * 100),
+    water.mouth(5, 3),
+    water.mouth(4, 2),
+    water.unseen(5, 3),
+    water.unseen(4, 3),
+  ],
+  [50, 0, 0, true, false]
+);
+
+// As the texture's filtered between a point all of a mouth (-1) and one never seen beside it, as the middle row's
+//  middle is, written as never seen though it's in a mouth: never seen from as near the seen point as a sixtieth of
+//  the way, so the sea isn't drawn there, where 1 against -1 would be seen half way. As it's read, over 0.01 is never
+//  seen.
+{
+  const data = water.texture().image.data as Uint16Array,
+    stored = DataUtils.fromHalfFloat(data[(3 * 16 + 5) * 4 + 1]!),
+    between = (share: number) => -1 * (1 - share) + stored * share;
+
+  expect(
+    'filtered between a point all of a mouth and one never seen beside it, it’s never seen from a sixtieth of the way from the seen point',
+    [stored, between(1 / 60) > 0.01, between(0.5) > 0.01, between(0.01) < 0],
+    [UNSEEN, true, true, true]
+  );
+}
+
+// Its middle on a square never seen again, and none of it in a river.
+water.setChunk(chunk(2, 1, (a, b) => -0.15 + a * 0.1 + b * 0.05));
+
+expect(
+  'the sea’s foam along the shore is gone from across a river’s mouth, as much as it’s the mouth’s, in the shader as here',
+  [
+    shoreFoam(0.0004, 0.02, 0, 0) === shoreFoam(0.0004, 0.02),
+    shoreFoam(0.0004, 0.02, 0, 0.5) === shoreFoam(0.0004, 0.02) / 2,
+    shoreFoam(0.0004, 0.02, 0, 1),
+    shoreFoam(0.0004, 0.02, 1, 1),
+    water.mesh.material.fragmentShader.includes(
+      'float mouth = clamp(-here.g, 0.0, 1.0);'
+    ),
+    water.mesh.material.fragmentShader.includes('lake) * (1.0 - mouth));'),
+  ],
+  [true, true, 0, 0, true, true]
+);
+
+expect(
+  'the sea’s no clearer over a river’s water at its mouth than it ever is, so the land just under it doesn’t show between the river’s water and the sea’s, but nearly as clear as anywhere a little past its banks, in the shader as here',
+  [
+    shoreClear(0.0001, 0.02, 0, 0) === shoreClear(0.0001, 0.02),
+    shoreClear(0.0001, 0.02) > 0.9,
+    Math.round(shoreClear(0.0001, 0.02, 0, 1) * 1e6) / 1e6,
+    // Half way to where the foam's all back, past the river's banks: nearly as clear as anywhere.
+    shoreClear(0.0001, 0.02, 0, 0.5) < shoreClear(0.0001, 0.02) &&
+      shoreClear(0.0001, 0.02, 0, 0.5) > shoreClear(0.0001, 0.02) - 0.01,
+    Math.round(shoreClear(1, 0.02, 0, 1) * 1e6) / 1e6,
+    water.mesh.material.fragmentShader.includes(
+      `depth) * 0.94, 0.94, pow(mouth, ${SHORE.mouthOpaque}.0)));`
+    ),
+  ],
+  [true, true, 0.06, true, 0.06, true]
 );
 
 // Over the right edge and the bottom: only the points on the ground are written.
