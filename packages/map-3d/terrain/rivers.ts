@@ -128,6 +128,17 @@ export type Course = {
   pond: number[] | null;
 };
 
+/**
+ * A course placed on the world: the middle of the square that makes it at (`u`, `v`), and which way it flows
+ *  (`terrain/flow.ts`), 1 along its points, -1 back along them, 0 (or none given) still.
+ */
+export type PlacedCourse = {
+  course: Course;
+  u: number;
+  v: number;
+  flow?: number;
+};
+
 // A square's own fraction from 0 to 1, from its co-ordinates, the seed and what it's for.
 const chance = (x: number, y: number, seed: number, salt: number): number => {
   let h =

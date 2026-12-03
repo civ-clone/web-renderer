@@ -504,6 +504,7 @@ const flatArea = (mesh: {
         foam: [],
         deep: [],
         toSea: [],
+        flow: [],
       };
 
       ribbonOf(each, u, v, into, ground);
@@ -863,6 +864,7 @@ const flatArea = (mesh: {
           foam: [],
           deep: [],
           toSea: [],
+          flow: [],
         };
 
         ribbonOf(each, u, 4, into, flat, both);
@@ -920,6 +922,7 @@ const flatArea = (mesh: {
         foam: [],
         deep: [],
         toSea: [],
+        flow: [],
       };
 
     ribbonOf(beside, 4, 4, into, flat, both);
@@ -1167,6 +1170,7 @@ const flatArea = (mesh: {
           foam: [],
           deep: [],
           toSea: [],
+          flow: [],
         };
 
         ribbonOf(course, 3, 4, into, {
@@ -1861,6 +1865,7 @@ ids.forEach((topologyId) => {
             foam: [],
             deep: [],
             toSea: [],
+            flow: [],
           };
 
           ribbonOf(course, 0, 0, into, {
@@ -2367,6 +2372,7 @@ ids.forEach((topologyId) => {
       foam: [],
       deep: [],
       toSea: [],
+      flow: [],
     },
     steep = sloping(middle, 0.05),
     // Flat, then a bank rising 1 in 1 from 0.03 east of (2, 3), its cells far taller than they're wide: the slope at

@@ -529,6 +529,8 @@ export class MapView3D implements MapRenderer {
   // The beasts drawn on specials by sets' models idling (`Stage#idleSpecials`), by their keys (`Stage#idleBeasts`), as
   //  they were chosen to idle in the last frame, while any did.
   #beastIdlers: ReadonlySet<string> = new Set();
+  // The rivers flowing near the camera (`#flow`), by their keys (`Land#flowing`), as they were in the last frame.
+  #flowers: ReadonlySet<string> = new Set();
   // The squares whose fish swim (`Stage#swim`), as units' stacks idle (`idleSquares`), and those fish, by their keys
   //  (`Stage#swimmers`): a whole shoal at once, as they were chosen in the last frame, while any did.
   #swimSquares: ReadonlySet<string> = new Set();
@@ -4271,9 +4273,11 @@ export class MapView3D implements MapRenderer {
   //  none, where they may not idle now. Says whether any idles, so another frame is to be drawn for them.
   #idle(now: number, again: boolean): boolean {
     // Both, every frame: either may be under way.
-    const beasts = [this.#idleBeasts(now, again), this.#swim(now, again)].some(
-      Boolean
-    );
+    const beasts = [
+      this.#idleBeasts(now, again),
+      this.#swim(now, again),
+      this.#flow(now, again),
+    ].some(Boolean);
 
     if (this.#stage.idle === undefined) {
       return beasts;
@@ -4302,6 +4306,34 @@ export class MapView3D implements MapRenderer {
     }
 
     return idling || beasts;
+  }
+
+  // The rivers' water flowing (`Stage#flowRivers`), while any river that flows is near the camera and in sight, as
+  //  beasts idle (`idlePoints`), its courses' squares those looked for; still, where they may not idle now (less motion
+  //  asked for). Says whether any flows, so another frame is to be drawn for it.
+  #flow(now: number, again: boolean): boolean {
+    if (this.#stage.flowRivers === undefined) {
+      return false;
+    }
+
+    const moving = this.#mayIdle();
+
+    if (again || !moving) {
+      this.#flowers = moving
+        ? idlePoints(
+            this.#land.flowing(),
+            this.#orbit,
+            (u, v) => this.#land.layout.tileAt(u, v),
+            this.#period(),
+            this.#flowers,
+            (x, y, margin) => this.#visible(x, y, margin)
+          )
+        : new Set();
+    }
+
+    this.#stage.flowRivers(now / 1000, moving);
+
+    return this.#flowers.size > 0;
   }
 
   // The beasts on specials idling (`Stage#idleSpecials`), as units are (`#idle`): those near the camera, the nearest

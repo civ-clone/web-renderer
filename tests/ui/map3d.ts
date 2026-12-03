@@ -311,6 +311,8 @@ const staged: string[] = [],
   beastsStanding = new Map<string, [number, number]>(),
   beastsAsked: [string[], number][] = [],
   beastsSay = { idling: false },
+  // Each time the stage was asked to move the rivers' water: how far in, by the clock, and whether it's moving.
+  flowAsked: [number, boolean][] = [],
   // The fish drawn on specials that swim, as the stage says, and each time it was asked which swim: the fish, in order,
   //  and how far in, by the clock; and whether it says some do.
   fishLaid = new Map<string, [number, number]>(),
@@ -410,6 +412,9 @@ const staged: string[] = [],
       beastsAsked.push([[...keys].sort(), seconds]);
 
       return beastsSay.idling && keys.size > 0;
+    },
+    flowRivers: (seconds, moving) => {
+      flowAsked.push([seconds, moving]);
     },
     swimmers: () => new Map(fishLaid),
     swim: (keys, seconds) => {
@@ -8947,6 +8952,83 @@ expect(
         true,
         [],
       ]
+    );
+  }
+
+  // A river that flows near the camera: its water's moved by the clock, and frames go on for it, with nothing idling;
+  //  with motion reduced, it's stilled, and the frames stop; drawn back out of reach, they stop; and a still one, a
+  //  pool, asks for none.
+  {
+    const riverOn = (on: readonly [number, number][]) => {
+      tiles.forEach((tile) => {
+        const here = on.some(([x, y]) => tile.x === x && tile.y === y);
+
+        (tile as { terrain: { _: string; features: unknown[] } }).terrain = {
+          _: 'Grassland',
+          features: here ? [{ _: 'River' }] : [],
+        };
+        glider.queueTile(tile);
+      });
+      glider.releaseTiles();
+    };
+
+    idleSays.idling = false;
+    beastsSay.idling = false;
+    fishSay.swimming = false;
+    riverOn([
+      [1, 1],
+      [2, 1],
+    ]);
+    glider.setOrbit({
+      ...glider.orbit(),
+      focus: middleOf(tiles[1 * 4 + 1] as Tile),
+      distance: 5,
+    });
+    runFrames(3);
+    flowAsked.length = 0;
+    glider.portal.render();
+    runFrames(1);
+
+    const flowStarted = now,
+      firstFlow = flowAsked
+        .splice(0)
+        .map(([seconds, moving]) => [seconds === flowStarted / 1000, moving]),
+      flowGoesOn = runFrames(10) >= 10;
+
+    reduceMotion();
+    flowAsked.length = 0;
+    glider.portal.render();
+
+    const reducedStopped = runFrames(10) <= 2,
+      reducedStill =
+        flowAsked.length > 0 && flowAsked.every(([, moving]) => !moving);
+
+    allowMotion();
+    zoomTo(15)();
+
+    const drawnBackStopped = runFrames(10) <= 2;
+
+    zoomTo(5)();
+    riverOn([[1, 1]]);
+    glider.portal.render();
+
+    const poolStopped = runFrames(10) <= 2;
+
+    riverOn([]);
+    runFrames();
+    flowAsked.length = 0;
+
+    expect(
+      'a river that flows near the camera: its water’s moved by the clock, and frames go on for it; with motion reduced, it’s stilled and the frames stop; drawn back out of reach, they stop; a pool, still, asks for none',
+      [
+        firstFlow,
+        flowGoesOn,
+        reducedStopped,
+        reducedStill,
+        drawnBackStopped,
+        poolStopped,
+      ],
+      [[[true, true]], true, true, true, true, true]
     );
   }
 

@@ -1,0 +1,354 @@
+// Rivers flowing on the 3D map (#1509, #1365), without a GPU to draw them:
+//  - which way each course flows (`flowsOf`): down its network to the sea, or, meeting none, to a lake, or, meeting
+//    neither, to its lowest square; still at a divide, and as a pool; a lake drains out through a river to the sea;
+//  - on each grid, relief gives each course its way, and a mouth seen far off turns a river round, listing every square
+//    its water reaches as changed, so it's laid again;
+//  - each point of its water says which way it flows, a unit long down its middle, and still in a pool;
+//  - its material moves its ripples and white water by the clock, and stills them with less motion asked for.
+
+import { Color, ShaderLib } from 'three';
+import topologyFor, { Topology } from '@civ-clone/ui-client/lib/topologyFor';
+import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';
+import createRelief, {
+  ReliefSource,
+} from '@civ-clone/ui-map-3d/terrain/relief';
+import { Link, flowsOf } from '@civ-clone/ui-map-3d/terrain/flow';
+import { STEPS, pointAlong } from '@civ-clone/ui-map-3d/terrain/rivers';
+import {
+  RibbonMesh,
+  ribbonOf,
+  waterOf,
+} from '@civ-clone/ui-map-3d/terrain/ribbons';
+import Water from '@civ-clone/ui-map-3d/water';
+import {
+  FLOW,
+  flowRivers,
+  riverMaterial,
+} from '@civ-clone/ui-map-3d/riverMaterial';
+import { TopologyId } from '@civ-clone/ui-protocol/topology';
+
+const failures: string[] = [];
+let checks = 0;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+  checks++;
+
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    failures.push(
+      `${description}\n    expected: ${JSON.stringify(
+        expected
+      )}\n    actual:   ${JSON.stringify(actual)}`
+    );
+  }
+};
+
+// `flowsOf` on a line of squares, each a river joined to the next, its ends as given: `~` the sea, `L` a lake, `#`
+//  land. Each link's flow, in order along the line, then any mouth's, west's first.
+{
+  const line = (
+    ends: string,
+    length: number,
+    levels: number[] = []
+  ): (-1 | 0 | 1)[] => {
+    const [west, east] = [...ends],
+      // The river's squares 1 to `length`; the water at 0 and `length + 1`.
+      links: Link[] = [];
+
+    for (let at = 1; at < length; at++) {
+      links.push({
+        key: `${at}>`,
+        from: at,
+        to: at + 1,
+        water: null,
+        level: levels[at - 1] ?? 1,
+      });
+    }
+
+    if (west !== '#') {
+      links.push({ key: 'west', from: 1, to: null, water: 0, level: 1 });
+    }
+
+    if (east !== '#') {
+      links.push({
+        key: 'east',
+        from: length,
+        to: null,
+        water: length + 1,
+        level: 1,
+      });
+    }
+
+    const flows = flowsOf(
+      links,
+      (at) => (at === 0 && west === 'L') || (at === length + 1 && east === 'L')
+    );
+
+    return links.map(({ key }) => flows.get(key)!);
+  };
+
+  expect(
+    'a river flows to the sea; from the middle to the sea either end, still between two squares as far from it; to a lake with no sea; out of a lake to the sea; meeting neither, to its lowest square',
+    [
+      line('#~', 4),
+      line('~~', 5),
+      line('~~', 4),
+      line('#L', 3),
+      line('L~', 3),
+      line('##', 3, [1, 0.5, 2]),
+    ],
+    [
+      // East, then into the sea.
+      [1, 1, 1, 1],
+      // Away from the middle square, either way, and out at both ends.
+      [-1, -1, 1, 1, 1, 1],
+      // As far from the sea either side of the middle link: still there.
+      [-1, 0, 1, 1, 1],
+      [1, 1, 1],
+      // Out of the lake (its mouth, -1), on to the sea.
+      [1, 1, -1, 1],
+      // To the second square, the lowest.
+      [1, -1],
+    ]
+  );
+
+  expect(
+    'a pool or a pond, alone, is still',
+    flowsOf(
+      [{ key: 'pool', from: 4, to: null, water: null, level: 1 }],
+      () => false
+    ).get('pool'),
+    0
+  );
+}
+
+// On each grid: a river along a row, from beside a square of the sea's, never seen at first, to a one-square lake
+//  further east.
+const width = 16,
+  height = 10;
+
+const sourceFor = (
+  topology: Topology,
+  terrainAt: (x: number, y: number) => string,
+  rivers: (x: number, y: number) => boolean
+): ReliefSource => {
+  const list = (directions: readonly string[], x: number, y: number) =>
+    directions
+      .map((direction) => topology.neighbour(x, y, direction as never))
+      .filter((square): square is [number, number] => square !== null);
+
+  return {
+    width,
+    height,
+    wrapsY: topology.wrapsY(),
+    terrainAt,
+    waterAt: (x, y) => terrainAt(x, y) === 'Ocean',
+    neighbours: (x, y) => list(topology.directions(), x, y),
+    riverAt: rivers,
+    edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
+  };
+};
+
+(['square', 'hex-odd-r'] as TopologyId[]).forEach((topologyId) => {
+  const topology = topologyFor({ width, height, topologyId }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    seen = new Map<string, string>([['1,4', 'Unknown']]),
+    relief = createRelief({
+      layout,
+      source: sourceFor(
+        topology,
+        (x, y) =>
+          seen.get(`${x},${y}`) ??
+          (x < 1 || (x === 1 && y === 4) || (x === 10 && y === 4)
+            ? 'Ocean'
+            : 'Grassland'),
+        (x, y) => y === 4 && x >= 2 && x <= 9
+      ),
+    }),
+    // Each course, by its square's middle and the way it runs as it flows (its points' last off its first, by its
+    //  flow): whether that's east, west, or still.
+    ways = (): string[] =>
+      relief
+        .courses()
+        .map(({ course, flow = 0 }) => {
+          const du = (course.points[STEPS * 2] ?? 0) - (course.points[0] ?? 0);
+
+          return flow === 0 ? 'still' : du * flow > 0 ? 'east' : 'west';
+        })
+        .sort();
+
+  relief.refresh();
+
+  const before = ways();
+
+  // Seen: the sea, so the river has a mouth into it, far from the lake.
+  seen.set('1,4', 'Ocean');
+
+  const changed = relief.refresh([[1, 4]]).map(([x, y]) => `${x},${y}`),
+    after = ways();
+
+  expect(
+    `${topologyId}: a river with no mouth into the sea flows into its lake; seen, a mouth far off turns it round, out of the lake and to the sea, and its water's laid again all along it`,
+    [before, after, [8, 9].every((x) => changed.includes(`${x},4`))],
+    [Array(8).fill('east'), Array(9).fill('west'), true]
+  );
+
+  // Its water: down its middle, a unit long, the way it flows, halfway from (5, 4) to (6, 4), west, and the same either
+  //  way its course runs.
+  const courses = relief.courses(),
+    water = waterOf(courses),
+    [mu, mv] = layout.centre(5, 4),
+    across = courses.find(
+      ({ u, v, course }) =>
+        Math.abs(u - mu) < 1e-6 &&
+        Math.abs(v - mv) < 1e-6 &&
+        (course.points[STEPS * 2] ?? 0) > 0.5
+    )!,
+    [pu, pv] = pointAlong(across.course, STEPS / 2),
+    [fu, fv] = water.flow(across.u + pu, across.v + pv),
+    [du, dv] = pointAlong(across.course, STEPS / 2).slice(2) as [
+      number,
+      number
+    ],
+    along = (fu * du + fv * dv) / Math.hypot(du, dv);
+
+  expect(
+    `${topologyId}: its water flows down its middle a unit long, the way it flows`,
+    [Math.abs(Math.hypot(fu, fv) - 1) < 1e-6, along < -0.999],
+    [true, true]
+  );
+
+  // Laid: two numbers a point, all a unit long or shorter.
+  const laid: RibbonMesh = {
+    positions: [],
+    indices: [],
+    foam: [],
+    deep: [],
+    toSea: [],
+    flow: [],
+  };
+
+  courses.forEach(({ course, u, v }) =>
+    ribbonOf(
+      course,
+      u,
+      v,
+      laid,
+      { at: () => 0.1, spacingU: 1 / 8, spacingV: 1 / 8 },
+      water
+    )
+  );
+
+  const lengths = Array.from({ length: laid.flow.length / 2 }, (_, at) =>
+    Math.hypot(laid.flow[at * 2]!, laid.flow[at * 2 + 1]!)
+  );
+
+  expect(
+    `${topologyId}: laid, each point of its water has its flow, two numbers, none longer than a unit`,
+    [
+      laid.flow.length === (laid.positions.length / 3) * 2,
+      lengths.every((length) => length <= 1 + 1e-6),
+      lengths.some((length) => length > 0.99),
+    ],
+    [true, true, true]
+  );
+});
+
+// A pool's water is still.
+{
+  const topology = topologyFor({ width, height, topologyId: 'square' }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId: 'square',
+      wrapsY: topology.wrapsY(),
+    }),
+    relief = createRelief({
+      layout,
+      source: sourceFor(
+        topology,
+        () => 'Grassland',
+        (x, y) => x === 5 && y === 4
+      ),
+    });
+
+  relief.refresh();
+
+  const [u, v] = layout.centre(5, 4);
+
+  expect(
+    'a pool’s water is still',
+    [
+      relief.courses().map(({ flow }) => flow),
+      waterOf(relief.courses()).flow(u, v),
+    ],
+    [[0], [0, 0]]
+  );
+}
+
+// Its material: each point's flow read, the ripples and white water carried down it by the clock, and still where it's
+//  not moving.
+{
+  const ground = {
+      columns: 8,
+      rows: 4,
+      spacingU: 0.5,
+      spacingV: 0.5,
+      wrapsV: false,
+    },
+    water = new Water(ground, new Color('#9fb3c4')),
+    river = riverMaterial(
+      { u: 4, v: null },
+      new Color('#9fb3c4'),
+      water.texture(),
+      ground
+    ),
+    compiled = {
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: ShaderLib.standard.vertexShader,
+      fragmentShader: ShaderLib.standard.fragmentShader,
+    };
+
+  river.onBeforeCompile(compiled as never, undefined as never);
+
+  const uniform = (name: string) => compiled.uniforms[name]?.value;
+
+  flowRivers(river, FLOW.cycle * 3.25, true);
+
+  const moving = [uniform('riverPhase'), uniform('riverMoving')];
+
+  flowRivers(river, FLOW.cycle * 3.25, false);
+
+  expect(
+    'a river’s material reads each point’s flow, and carries its ripples and white water down it by the clock, a cycle at a time; still with less motion asked for, as it was drawn before it flowed',
+    [
+      compiled.vertexShader.includes('attribute vec2 flow;'),
+      compiled.fragmentShader.includes(
+        'vec2 riverAtFirst = vRiverWorld.xz - riverCarried * riverFirst;'
+      ),
+      compiled.fragmentShader.includes('if (riverMoving > 0.5) {'),
+      compiled.fragmentShader.includes('riverSlope *= 1.0 - white;'),
+      moving,
+      [uniform('riverPhase'), uniform('riverMoving')],
+    ],
+    [true, true, true, true, [0.25, 1], [0, 0]]
+  );
+
+  water.dispose();
+  river.dispose();
+}
+
+if (failures.length > 0) {
+  process.stderr.write(
+    `FAIL flow: ${
+      failures.length
+    } of ${checks} checks failed\n  ${failures.join('\n  ')}\n`
+  );
+  process.exit(1);
+}
+
+process.stdout.write(`PASS flow (${checks} checks)\n`);

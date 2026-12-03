@@ -5,8 +5,8 @@
 //  level, it's more and more the sea's colour, as each point's `toSea` says (`toSeaAt`), so the two meet without a
 //  seam: or a lake's, at a lake (`terrain/lakes.ts`), as the sea's surface reads it from the land's texture there.
 //  Where it falls steeply it breaks white, as each point's `foam` says (`foamAt`), in patches rather than a wash,
-//  nearly all white where it falls steepest, and rough there, as broken water's no mirror. Still: it doesn't flow
-//  (#1365).
+//  nearly all white where it falls steepest, and rough there, as broken water's no mirror. It flows: its ripples and
+//  white water carried down its course (`FLOW`, `flowRivers`).
 
 import {
   Color,
@@ -35,6 +35,48 @@ const WATER = RIVER_WATER.deep,
   // About how many times across a unit of ground the white water breaks up, and again finer.
   BREAKS = 22,
   FLECKS = 66;
+
+/**
+ * How a river's water flows (#1365): its ripples and white water carried down its course, in world units a second
+ *  (`speed`), `rapids` times faster again where it's all white; the ripples about `ripples` to a unit, `height` high.
+ *  Each point's carried along for a `cycle` of seconds, then back, in two layers half a cycle apart, each faded out as
+ *  it's carried back (a flow map), so it never stretches, however a river bends, and it's never seen going back. Its
+ *  ripples catch the sky as they slope, `glint` times as much more or less of it as they slope.
+ */
+export const FLOW = {
+  speed: 0.06,
+  rapids: 3,
+  cycle: 2,
+  ripples: 30,
+  height: 0.002,
+  glint: 0.6,
+} as const;
+
+/** The uniforms that move a river's water, as `flowRivers` sets them. */
+type FlowUniforms = {
+  riverPhase: { value: number };
+  riverMoving: { value: number };
+};
+
+/**
+ * Moves the water of rivers drawn in `material` (`riverMaterial`) to how it's flowed by `seconds`, or, where it's not
+ *  `moving` (less motion asked for), stills it, as it's drawn with no flow.
+ */
+export const flowRivers = (
+  material: MeshStandardMaterial,
+  seconds: number,
+  moving: boolean
+): void => {
+  const uniforms = material.userData['flow'] as FlowUniforms | undefined;
+
+  if (uniforms === undefined) {
+    return;
+  }
+
+  // The way through a cycle, worked out here, where the clock's a double, so it's as smooth however long it's run.
+  uniforms.riverPhase.value = moving ? (seconds / FLOW.cycle) % 1 : 0;
+  uniforms.riverMoving.value = moving ? 1 : 0;
+};
 
 /**
  * A noise's lattice on a world repeating every `period` (`v` null where it doesn't repeat down), about `perUnit` cells
@@ -81,7 +123,18 @@ export const riverMaterial = (
     polygonOffsetUnits: -2,
   });
 
+  const flow: FlowUniforms = {
+    riverPhase: { value: 0 },
+    riverMoving: { value: 0 },
+  };
+
+  material.userData['flow'] = flow;
   material.onBeforeCompile = (shader) => {
+    shader.uniforms['riverPhase'] = flow.riverPhase;
+    shader.uniforms['riverMoving'] = flow.riverMoving;
+    shader.uniforms['riverRipples'] = {
+      value: new Vector4(...latticeOf(period, FLOW.ripples)),
+    };
     shader.uniforms['foamColour'] = { value: new Color(FOAM) };
     shader.uniforms['riverShallow'] = {
       value: new Color(RIVER_WATER.shallow),
@@ -104,6 +157,8 @@ export const riverMaterial = (
     shader.vertexShader = `attribute float foam;
 attribute float deep;
 attribute float toSea;
+attribute vec2 flow;
+varying vec2 vFlow;
 varying float vFoam;
 varying float vDeep;
 varying float vToSea;
@@ -114,6 +169,7 @@ ${shader.vertexShader.replace(
   vFoam = foam;
   vDeep = deep;
   vToSea = toSea;
+  vFlow = flow;
   // Where it is, at this copy of the world.
   vRiverWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`
 )}`;
@@ -126,6 +182,10 @@ uniform vec2 riverCell;
 uniform vec2 riverSize;
 uniform vec4 riverBreaks;
 uniform vec4 riverFlecks;
+uniform vec4 riverRipples;
+uniform float riverPhase;
+uniform float riverMoving;
+varying vec2 vFlow;
 varying float vFoam;
 varying float vDeep;
 varying float vToSea;
@@ -180,13 +240,56 @@ ${shader.fragmentShader
   // White where its foam's over the noise there: more of it the more it foams, none at 0, and at 1 all but flecks of
   //  the water between.
   float broken = riverNoise(vRiverWorld.xz, riverBreaks) * 0.65 + riverNoise(vRiverWorld.xz, riverFlecks) * 0.35;
+  // Flowing, as \`FLOW\` says: the white water and the ripples in two layers, each carried down the river by how far
+  //  it's come through its cycle, each faded out as it's carried back, half a cycle apart; each point's cycle a little
+  //  off its neighbours', smoothly, so the river doesn't pulse all at once.
+  // Not moving (less motion asked for), none of it's worked out: it's drawn as it was before it flowed.
+  vec2 riverSlope = vec2(0.0);
+  if (riverMoving > 0.5) {
+    float riverStart = riverNoise(vRiverWorld.xz, riverBreaks);
+    float riverFirst = fract(riverPhase + riverStart);
+    float riverSecond = fract(riverFirst + 0.5);
+    float riverShare = 1.0 - abs(riverFirst * 2.0 - 1.0);
+    vec2 riverCarried = vFlow * ${glslNumber(
+      FLOW.speed * FLOW.cycle
+    )} * (1.0 + vFoam * ${glslNumber(FLOW.rapids)});
+    vec2 riverAtFirst = vRiverWorld.xz - riverCarried * riverFirst;
+    vec2 riverAtSecond = vRiverWorld.xz - riverCarried * riverSecond + vec2(0.37, 0.71);
+    broken = mix(
+      riverNoise(riverAtSecond, riverBreaks) * 0.65 + riverNoise(riverAtSecond, riverFlecks) * 0.35,
+      riverNoise(riverAtFirst, riverBreaks) * 0.65 + riverNoise(riverAtFirst, riverFlecks) * 0.35,
+      riverShare
+    );
+    // How the ripples slope there, across and down, from how high each layer is either way of the point.
+    float riverStep = 0.3 / riverRipples.x;
+    float riverHere1 = riverNoise(riverAtFirst, riverRipples);
+    float riverHere2 = riverNoise(riverAtSecond, riverRipples);
+    riverSlope = (
+      vec2(
+        riverNoise(riverAtFirst + vec2(riverStep, 0.0), riverRipples) - riverHere1,
+        riverNoise(riverAtFirst + vec2(0.0, riverStep), riverRipples) - riverHere1
+      ) * riverShare +
+      vec2(
+        riverNoise(riverAtSecond + vec2(riverStep, 0.0), riverRipples) - riverHere2,
+        riverNoise(riverAtSecond + vec2(0.0, riverStep), riverRipples) - riverHere2
+      ) * (1.0 - riverShare)
+    ) / riverStep * ${glslNumber(FLOW.height)};
+  }
   float white = smoothstep(broken - 0.06, broken + 0.06, vFoam * 0.85) * smoothstep(0.0, 0.15, vFoam);
+  // None in its white water.
+  riverSlope *= 1.0 - white;
   diffuseColor.rgb = mix(diffuseColor.rgb, foamColour, white);`
   )
   .replace(
     '#include <roughnessmap_fragment>',
     `#include <roughnessmap_fragment>
   roughnessFactor = mix(roughnessFactor, 0.85, white);`
+  )
+  .replace(
+    '#include <normal_fragment_maps>',
+    `#include <normal_fragment_maps>
+  // Tilted as its ripples slope, from the world's way up to the view's, as the light's taken there.
+  normal = normalize(normal + (viewMatrix * vec4(-riverSlope.x, 0.0, -riverSlope.y, 0.0)).xyz);`
   )
   .replace(
     '#include <opaque_fragment>',
@@ -197,6 +300,10 @@ ${shader.fragmentShader
   float skyShare = ${glslNumber(RIVER_WATER.sky)} + riverFresnel * ${glslNumber(
       RIVER_WATER.skyLow
     )};
+  // More of it on ripples sloping towards the light, less on those sloping away.
+  skyShare = clamp(skyShare + (riverSlope.x - riverSlope.y) * ${glslNumber(
+    FLOW.glint
+  )}, 0.0, 1.0);
   outgoingLight = mix(outgoingLight, riverSky, skyShare * (1.0 - white));
   float riverLake = texture2D(riverLakes, (vRiverWorld.xz / riverCell + 0.5) / riverSize).a;
   vec3 riverInto = mix(seaShallow, riverShallow, riverLake);

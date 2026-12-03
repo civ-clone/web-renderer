@@ -9,7 +9,7 @@
 
 import { GroundLayout } from '../layouts/GroundLayout';
 import { ReliefMap } from './relief';
-import { Course } from './rivers';
+import { PlacedCourse } from './rivers';
 import { RibbonMesh, WATER_REACH, ribbonOf, waterOf } from './ribbons';
 
 /** How the ground is cut into chunks, and how finely each is sampled. */
@@ -51,6 +51,8 @@ export type ChunkMesh = {
     foam: Float32Array;
     deep: Float32Array;
     toSea: Float32Array;
+    // Which way it flows at each point, two numbers each (`RibbonMesh#flow`).
+    flow: Float32Array;
   } | null;
 };
 
@@ -114,10 +116,10 @@ export const carriedBy = (
  */
 export const coursesNear = (
   grid: ChunkGrid,
-  courses: readonly { course: Course; u: number; v: number }[],
+  courses: readonly PlacedCourse[],
   originU: number,
   originV: number
-): { course: Course; u: number; v: number }[] => {
+): PlacedCourse[] => {
   const { chunksU, chunksV, stepsU, stepsV, spacingU, spacingV } = grid,
     periodU = chunksU * stepsU * spacingU,
     periodV = chunksV * stepsV * spacingV,
@@ -125,11 +127,12 @@ export const coursesNear = (
     // Its water reaches as far past the chunk, and a course reaching that far as far again.
     reach = WATER_REACH * 2;
 
-  return courses.flatMap(({ course, u, v }) =>
+  return courses.flatMap(({ course, u, v, flow }) =>
     [-periodU, 0, periodU].flatMap((lapU) =>
       lapsV
         .map((lapV) => ({
           course,
+          flow,
           u: u + lapU - originU,
           v: v + lapV - originV,
         }))
@@ -275,6 +278,7 @@ export const buildChunk = (
     foam: [],
     deep: [],
     toSea: [],
+    flow: [],
   };
 
   const courses = relief.courses(),
@@ -320,6 +324,7 @@ export const buildChunk = (
             foam: new Float32Array(ribbon.foam),
             deep: new Float32Array(ribbon.deep),
             toSea: new Float32Array(ribbon.toSea),
+            flow: new Float32Array(ribbon.flow),
           },
   };
 };

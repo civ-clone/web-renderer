@@ -52,7 +52,7 @@ import { Tone, litColours } from './battleLights';
 import { WORKED_LIGHT } from './workedSquares';
 import gridMaterial from './grid';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
-import riverMaterial from './riverMaterial';
+import riverMaterial, { flowRivers } from './riverMaterial';
 import {
   ALOFT_PART,
   BADGES,
@@ -228,6 +228,11 @@ export interface Stage {
    *  to start: if so, it's to be asked again on the next frame.
    */
   idleSpecials?(keys: ReadonlySet<string>, seconds: number): boolean;
+  /**
+   * The rivers' water flowing (`riverMaterial.ts`, `FLOW`), as it has by `seconds` in by the clock; or, not `moving`,
+   *  still, as it's drawn with less motion asked for.
+   */
+  flowRivers?(seconds: number, moving: boolean): void;
   /**
    * The fish drawn on specials by sets' models that swim near the camera (`swimming.ts`), each where it's laid, by its
    *  key (as `idleBeasts`'): those with room to.
@@ -1960,6 +1965,7 @@ export const createStage: StageFactory = (
         // How far into the water each is, from its bank to its middle, and how much it's the sea's, at a mouth.
         river.setAttribute('deep', new BufferAttribute(mesh.river.deep, 1));
         river.setAttribute('toSea', new BufferAttribute(mesh.river.toSea, 1));
+        river.setAttribute('flow', new BufferAttribute(mesh.river.flow, 2));
         river.computeVertexNormals();
         river.computeBoundingSphere();
       }
@@ -2462,6 +2468,9 @@ export const createStage: StageFactory = (
       );
 
       return beasts;
+    },
+    flowRivers: (seconds, moving): void => {
+      flowRivers(riverWater, seconds, moving);
     },
     idleSpecials: (keys, seconds): boolean => {
       const beastOf = (key: string): Beast | undefined => {

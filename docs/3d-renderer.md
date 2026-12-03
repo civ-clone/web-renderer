@@ -1138,7 +1138,7 @@ How plants are placed:
     land at each copy of the world: one more draw call a chunk with a river. With the view stopped at the poles, it's
     clipped at them as the overlays are (a course across the poles has water only on the far edge's side for now:
     #1379). It's white where it breaks (the fifth part, below), and a little in front of the land under it
-    (`polygonOffset`, `riverMaterial.ts`). It doesn't move yet: that's with #1365.
+    (`polygonOffset`, `riverMaterial.ts`). It flows (its flow, below).
   - **Its look** (#1509, `riverMaterial.ts`): drawn more as the sea's water is, still opaque.
     - **By its depth:** each point of its water has a `deep`, from 0 at its bank to 1 down its middle, by how far it is
       from its course's middle over how wide its water is there; a pool's and a pond's from their middle out to their
@@ -1214,11 +1214,39 @@ How plants are placed:
     - **Drawn:** the shader whitens the water where its foam's over a noise of two sizes, by where it is on the ground
       (about 22 and 66 to a unit, a whole number of them to the world's period, so it's the same at every copy of the
       world: `latticeOf`), so it breaks in patches: more of them the more it foams, and nearly all white where it's
-      steepest, with flecks of water between. It's rough there, as broken water's no mirror. It doesn't move: that's
-      with #1365.
+      steepest, with flecks of water between. It's rough there, as broken water's no mirror. It's carried down the
+      river as it flows (its flow, below).
     - **No falls of their own:** a river holding its upper level to the edge between its squares, then falling, barely
       sharpens its drop, as the land caps how long a level can be held, and it looks as its white water does. A fall
       would need the land itself to step, or a river's levels ordered downhill first (#1388).
+  - **Its flow** (#1509, #1365): its ripples and white water carried down its course.
+    - **Which way** (`terrain/flow.ts`, `flowsOf`): Civ1 and Civ2 say where a river is, but not which way it runs, so
+      each river's network of squares, as its courses join them, drains to the sea where any of it meets the sea; or,
+      meeting none, to a lake it meets; or, meeting neither, to its lowest square. Each course runs down from the square
+      more squares from where it drains to the one fewer, and is still where its ends are as many (a divide), as a pool
+      and a pond are. A mouth into the sea runs into it; one into a lake runs into it where its network has no mouth
+      into the sea, and out of it where it has, as the lake drains through the river. Relief works the ways out again
+      over every river whenever its rivers are made again (`ReliefMap#courses`, each course's `flow`, 1 along its
+      points, -1 back along them, 0 still): a mouth seen, or a lake joined to the sea, can turn a river round far off,
+      so every square a course that's turned reaches into has changed too, and its water's laid again. So a river can
+      turn round as the world's found.
+    - **At each point** (`waterOf`, `RibbonMesh#flow`): a unit long, the way its course runs there as it flows, each
+      course's weighed by how deep its water is there, so where courses meet it turns from one's to the other's, and
+      it's still between two running either way from a divide. Worked out with its `deep` and `toSea`, once a point,
+      from one nearest point on each course.
+    - **Drawn** (`riverMaterial.ts`, `FLOW`): as a flow map. Its ripples (a noise about 30 to a unit, 0.002 high) and
+      its white water's noise are carried along each point's flow, 0.06 a second, four times as fast where it's all
+      white, for a cycle of 2 seconds, then back, in two layers half a cycle apart, each faded out as it's carried
+      back. So it never stretches however a river bends, and it's never seen going back. Each point's cycle is a little
+      off its neighbours', smoothly, so the river doesn't pulse all at once. The ripples tilt the water as the light's
+      taken, and catch the sky as they slope (`FLOW.glint`), but not in its white water. The phase through a cycle is
+      worked out on the CPU, where the clock's a double, so it's as smooth however long the game's run.
+    - **Frames** (`MapView3D#flow`): drawn for it as for units idling (§10), only while a river that flows is near the
+      camera and on the screen (`idlePoints`, its courses' squares, `Land#flowing`). Each frame for it only moves the
+      water and draws. On the debug world at Delphi's mouth, on an M2 Pro, that's about 27 frames a second, each about
+      2 ms of the main thread and the GPU together, from close to and drawn back to 11. With less motion asked for,
+      units' moves set to off, or no frames, it's still, drawn exactly as before it flowed, and no frames are drawn for
+      it.
 
 ### 5.4 Tile improvements
 

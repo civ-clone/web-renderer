@@ -161,6 +161,7 @@
     "test:relief": "node tools/run-suite.js ui relief",
     "test:rivers": "node tools/run-suite.js ui rivers",
     "test:lakes": "node tools/run-suite.js ui lakes",
+    "test:flow": "node tools/run-suite.js ui flow",
     "test:surfaces": "node tools/run-suite.js ui surfaces",
     "test:chunks": "node tools/run-suite.js ui chunks",
     "test:cover": "node tools/run-suite.js ui cover",
