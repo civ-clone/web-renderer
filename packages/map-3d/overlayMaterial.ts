@@ -55,19 +55,23 @@ export const overlayMaterial = (): {
     shader.uniforms['fieldGrain'] = { value: grain };
     shader.uniforms['fieldTile'] = { value: FIELD_TILE };
     shader.vertexShader = `attribute vec2 grain;
+attribute vec2 grainShift;
 varying vec2 vGrain;
+varying vec2 vGrainShift;
 varying vec2 vFieldGround;
 ${shader.vertexShader.replace(
   '#include <begin_vertex>',
   `#include <begin_vertex>
   vGrain = grain;
-  // Where it is on its chunk's ground, east and south of its corner: the same at every copy of the world, so no copy
-  //  has a seam where the world wraps. A square's rows are all laid in its own chunk, so they meet no other chunk's.
+  vGrainShift = grainShift;
+  // Where it is on its chunk's ground, east and south of its corner, the same at every copy of the world; and where
+  //  that corner is in the texture (\`OverlayMesh#grainShift\`), so a plot's texture runs on into the next chunk.
   vFieldGround = transformed.xz;`
 )}`;
     shader.fragmentShader = `uniform sampler2D fieldGrain;
 uniform float fieldTile;
 varying vec2 vGrain;
+varying vec2 vGrainShift;
 varying vec2 vFieldGround;
 ${shader.fragmentShader
   .replace(
@@ -77,7 +81,8 @@ ${shader.fragmentShader
   //  are rows, as a texture's smaller copies are chosen from how its coordinates change from pixel to pixel, which a
   //  branch would hide.
   float fieldShare = step(0.25, dot(vGrain, vGrain));
-  vec2 fieldAt = vec2(dot(vFieldGround, vGrain), dot(vFieldGround, vec2(-vGrain.y, vGrain.x))) / fieldTile;
+  vec2 fieldOnChunk = vec2(dot(vFieldGround, vGrain), dot(vFieldGround, vec2(-vGrain.y, vGrain.x)));
+  vec2 fieldAt = (fieldOnChunk + vGrainShift) / fieldTile;
   vec4 fieldDetail = texture2D(fieldGrain, fieldAt);
   diffuseColor.rgb *= mix(1.0, 0.5 + fieldDetail.r, fieldShare);`
   )

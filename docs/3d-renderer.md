@@ -1370,25 +1370,42 @@ Each is looked up by its type name in the model set.
       crop): squares in one patch lie at one angle. On a slope, along its contours, so a hillside's rows run across it:
       from the land rising 0.15 for a unit across (`FIELD.slopeFrom`) to 0.4 (`FIELD.slopeTo`), between the two, the
       way it rises from its heights 0.15 either side of the middle.
-    - **The plots** (`plotsOf`): in a frame turned to that angle, bands across the square's outline as far out as 0.9
-      of it (`FIELD.reach`), each about 0.42 across (`FIELD.plot`), each split along it as often, their edges moved a
-      seeded way by up to a quarter of a plot, 0.045 apart (`FIELD.margin`), so the grass shows between them as field
-      margins. A plot's rows run along the frame, or now and then (two in five) across it, but only along it where the
-      land's as steep as `FIELD.slopeTo`. Its rows are about as far apart as four across the biggest square inside the
-      outline (six on farmland), up to a quarter more rather than squeezing in another, filling it, each 0.8 of that
-      wide, cut to the outline (`spanInside`).
-    - **Their stages** (`STAGES`): the square's first plot is ripe, or where cutting it to the outline leaves it no
-      rows, the first that has some (`fields`), so it always shows its crop; of the rest, on irrigated land, 30% young,
-      their rows greener (`youngOf`) and their plants 0.6 of their size, as far apart, and 15% fallow, bare earth
-      (`FALLOW`) with nothing sown; farmland, worked harder, is never fallow.
-    - **Ditches:** along each margin between bands, as far as the fields reach, 0.016 wide, and none between rows.
+    - **Their reach** (`reachOf`): 0.9 of the way from the square's middle to each edge of its outline
+      (`FIELD.reach`), but to within half a margin of an edge with fields across it (`SquareOverlay#fields`, its
+      neighbours irrigated or farmland, not a city's or a Wonder's square), so the two squares' fields meet there with
+      a margin between, as two plots do, rather than each standing in its own square of grass. A Wonder's square lists
+      none, as none lists it. The neighbour across an edge is the one whose middle is the edge's mirror of this
+      square's, on any grid. A neighbour's fields given or taken change the square's overlay, so it's laid again.
+    - **The plots** (`plotsOf`): in a frame turned to that angle, bands across it, each about 0.42 across
+      (`FIELD.plot`), each split along it as often, 0.045 apart (`FIELD.margin`), so the grass shows between them as
+      field margins. The bands and the cuts along them are one grid across the whole world at that angle, each edge
+      moved a seeded way by up to a quarter of a plot, cell by cell (`cellFraction`, by the angle and the cell), so
+      neighbours at the same angle (a patch's squares on flat land) lay the same grid: their ditches line up, and a
+      plot cut by the edge between them is the same plot on both sides, turned one way and, where both are irrigated
+      alike, mostly at one stage (but where one side's made ripe, below) with its rows lined up across the margin. A
+      plot is its whole cell, whatever of it's inside the reach. Its rows run along the frame, or now and then (two
+      in five) across it, but only along it where the land's as steep as `FIELD.slopeTo`. Its rows are about as far
+      apart as four across the biggest square inside the outline (six on farmland), up to a quarter more rather than
+      squeezing in another, filling it, each 0.8 of that wide. Each row's ends are cut to the reach (`spanAcross`,
+      `clipTo`), along a slanting edge rather than stepped back from it; its plants stand only where it's wholly
+      inside (`spanInside`).
+    - **Their stages** (`STAGES`): by their cell, on irrigated land 30% young, their rows greener (`youngOf`) and
+      their plants 0.6 of their size, as far apart, and 15% fallow, bare earth (`FALLOW`) with nothing sown; farmland,
+      worked harder, is never fallow. Its ripe plots are laid first; where none of their plants stands bigger than a
+      shoot (none's ripe, or their rows are too short for one, or roads and buildings leave them no room), the plot
+      where the most would is made ripe (`ripened`, counted without sowing), so a square always shows its crop
+      standing.
+    - **Ditches:** along each margin between bands with room for a band either side inside the reach, as far as the
+      fields reach, 0.016 wide, and none between rows.
     - **Their texture** (`overlayMaterial.ts`, `fieldTexture` in `terrain/surfaces.ts`): a plot's rows are textured
       along them, over their colour, as the land's surfaces are over its: 24 furrows across every 0.5
       (`FIELD_FURROWS`, `FIELD_TILE`), lit by their bumps; streaks along the rows, about 0.125 long and four times
-      longer than across, where it was worked unevenly; and patches about 0.25 across, lusher and thinner. Each of a row's points carries which way its rows
-      run (`OverlayMesh#grain`, from the runs `Layer#grained` notes), none for anything else laid, which the overlay's
-      shader draws plain. It's laid in its chunk's own co-ordinates, the same at every copy of the world, so it has no
-      seam where the world wraps; a square's rows are all in its chunk, so none meets another chunk's.
+      longer than across, where it was worked unevenly; and patches about 0.25 across, lusher and thinner. Each of a
+      row's points carries which way its rows run (`OverlayMesh#grain`, from the runs `Layer#grained` notes), none for
+      anything else laid, which the overlay's shader draws plain. It's laid in its chunk's own co-ordinates, the same
+      at every copy of the world, shifted by where the chunk's corner is in it (`OverlayMesh#grainShift`,
+      `grainShiftOf`, within a tile so it stays exact), so a plot that runs on across the edge between two chunks
+      runs on in its texture too.
   - **As built, its crops** (`overlay/crops.ts`): a field's sown with a crop that suits its land and its latitude, so
     fields vary across the map as woods do, rather than being the same green strips everywhere.
     - **Which:** each terrain's crops (`CROP_TABLE`), each with a weight at the equator and at the poles, as woods'
