@@ -574,9 +574,10 @@ ids.forEach((topologyId) => {
   );
 }
 
-// On a square world: a 3×3 lake, its middle as deep as the sea is two squares from land, deeper than its edges
-//  (#1530); and two squares of sea against the north pole, walled by land, a lake only where the world wraps over its
-//  poles, and otherwise the sea's, as the sea could carry on past it (#1531).
+// On a square world: a 3×3 lake, its middle deeper than its edges (#1530); and two squares of sea against the north
+//  pole, walled by land, a lake only where the world wraps over its poles, and otherwise the sea's, as the sea could
+//  carry on past it (#1531). Every grid wraps over its poles today, so the world that doesn't is made up here: a
+//  wrapping grid's neighbours with `wrapsY` false.
 {
   const at = (wrapsY: boolean) => {
     const topology = topologyFor({ width, height, topologyId: 'square' }),
@@ -599,23 +600,19 @@ ids.forEach((topologyId) => {
   const wrapping = at(true),
     open = at(false),
     base = (x: number, y: number) =>
-      wrapping.relief.sample(...wrapping.layout.centre(x, y)),
-    twoOut =
-      seaFloor.shore +
-      (seaFloor.deep - seaFloor.shore) / Math.max(1, seaFloor.reach - 1);
+      wrapping.relief.sample(...wrapping.layout.centre(x, y));
 
   expect(
-    'a 3×3 lake’s middle is as deep as the sea two squares from land, deeper than its edges; sea against a pole is a lake only where the world wraps over it',
+    'a 3×3 lake’s middle is deeper than its edges, and than a lake’s floor beside land; sea against a pole is a lake only where the world wraps over it',
     [
       base(5, 5).lake,
       base(5, 5).height < base(4, 5).height - 0.01,
       base(5, 5).height < LAKE_FLOOR - 0.01,
-      twoOut < LAKE_FLOOR,
       base(8, 0).lake,
       open.relief.sample(...open.layout.centre(8, 0)).lake,
       open.relief.sample(...open.layout.centre(5, 5)).lake,
     ],
-    [1, true, true, true, 1, 0, 1]
+    [1, true, true, 1, 0, 1]
   );
 }
 

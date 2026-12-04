@@ -692,12 +692,12 @@ blended across squares.
 - **Lakes** (#1509, `terrain/lakes.ts`) use the same surface. Civ1 and Civ2 have none of their own: a lake is a body of
   water the engine says is the sea's, joined as the grid's neighbours are, of no more than `LAKE_MOST` (9) squares, with
   no square never seen beside it, as that could be more of it, or the sea's, nor at a pole of a world that doesn't wrap
-  over it, as the sea could carry on past it (`lakesOf`, #1531). Each refresh works them out again; a square seen that
-  closes one in, or joins it to the sea, changes the lake's squares too, though their terrain hasn't, so their land's
-  laid again. Its floor's `LAKE_FLOOR` (-0.05) under the middle of each square beside land, deeper than the sea's at its
-  shore (-0.03), as most of a lake that size is at its shore: so it shelves from its banks to its middle rather than
-  lying flat. Further out, the middle of a 3×3 lake, it's as deep as the sea is as far from land, -0.09, so a bigger
-  lake is deeper in its middle (#1530).
+  over it, as the sea could carry on past it (`lakesOf`, #1531; every grid wraps over its poles today, so that's for one
+  that doesn't). Each refresh works them out again; a square seen that closes one in, or joins it to the sea, changes
+  the lake's squares too, though their terrain hasn't, so their land's laid again. Its floor's `LAKE_FLOOR` (-0.05)
+  under the middle of each square beside land, deeper than the sea's at its shore (-0.03), as most of a lake that size
+  is at its shore: so it shelves from its banks to its middle rather than lying flat. Further out, the middle of a 3×3
+  lake, it's as deep as the sea is as far from land, -0.09, so a bigger lake is deeper in its middle (#1530).
   - Each of the land's points says how much of its water is a lake's (`GroundSample#lake`): of the water squares its
     height's blended from, weighed as that is, and of the land beside water, as much as the water beside each is, so it
     reaches down a river's channel to a lake. The two are pooled with the water's weighed eight times heavier
