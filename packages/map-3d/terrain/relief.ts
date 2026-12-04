@@ -365,8 +365,9 @@ export type Knoll = { u: number; v: number; reach: number; height: number };
  *  the way between them, as it'd lie between them rather than across it. It's there as much as the land round it is
  *  Hills, by the blend's weights: none at `share[0]` or less, so none on a square of anything else, even at a corner
  *  where three of four squares are Hills; all of it from `share[1]`. So the land beside a block of hills is never
- *  lifted. And as much as it's there, the squares' own knolls (`KNOLLS`) are lower, by up to `knolls` of their
- *  height, so a block of hills reads as its ridges, with a few low knolls between.
+ *  lifted. And on a square with a ridge across one of its own edges, as much as one's there, its own knolls
+ *  (`KNOLLS`) are lower, by up to `knolls` of their height, so a block of hills reads as its ridges, with a few low
+ *  knolls between; a square with none keeps its knolls as they are.
  */
 export const HILL_RIDGES = {
   length: [0.5, 0.62],
@@ -590,6 +591,8 @@ export const createRelief = ({
     //  made by is from its own, as with ranges (`HILL_RIDGES`); and which squares are Hills seen, on land.
     hillRidgesIn: HillRidge[][] = [],
     hillsFrom: number[][] = [],
+    // Which squares have a hills' ridge of their own, across one of their edges: their knolls are lower.
+    hillRidged: boolean[] = [],
     hilled: boolean[] = [],
     // Which squares are a lake's (`terrain/lakes.ts`).
     lakes: boolean[] = [],
@@ -861,7 +864,7 @@ export const createRelief = ({
     });
 
     if (hillsChanged.length > 0) {
-      [hillRidgesIn, hillsFrom] = hillRidges();
+      [hillRidgesIn, hillsFrom, hillRidged] = hillRidges();
     }
 
     hillsChanged.forEach(([x, y]) =>
@@ -1230,14 +1233,15 @@ export const createRelief = ({
 
   // The hills' ridges (`HILL_RIDGES`): one across each edge two Hills squares share, made by one of them, and listed for
   //  each square it reaches into, with where the middle of the square that made it is from that square's.
-  const hillRidges = (): [HillRidge[][], number[][]] => {
+  const hillRidges = (): [HillRidge[][], number[][], boolean[]] => {
     const listed: HillRidge[][] = squares.map(() => []),
       offsetsOf: number[][] = squares.map(() => []),
+      own = squares.map(() => false),
       corner = Math.max(cornerOf(0), cornerOf(1)),
       neighboursOf = source.edgeNeighbours ?? (() => []);
 
     if (!hillsJoined) {
-      return [listed, offsetsOf];
+      return [listed, offsetsOf, own];
     }
 
     squares.forEach((_, at) => {
@@ -1287,6 +1291,14 @@ export const createRelief = ({
           return;
         }
 
+        own[at] = true;
+
+        const other = index(x + dx, y + dy);
+
+        if (other !== null) {
+          own[other] = true;
+        }
+
         const near = (Math.max(ridge.length, ridge.width) + corner) ** 2,
           candidates = reachOfRidges[y & 1] ?? [];
 
@@ -1308,7 +1320,7 @@ export const createRelief = ({
       });
     });
 
-    return [listed, offsetsOf];
+    return [listed, offsetsOf, own];
   };
 
   // The squares a river's course can reach into, from the square that makes it, by its row's parity: as far as the
@@ -2066,7 +2078,9 @@ export const createRelief = ({
                 ownSquare.knolls.length === 0
                   ? 0
                   : knollHeight(ownSquare.knolls, u - ou, v - ov) *
-                    (1 - HILL_RIDGES.knolls * hillsShare);
+                    (hillRidged[own] === true
+                      ? 1 - HILL_RIDGES.knolls * hillsShare
+                      : 1);
 
               if (hillsShare > 0) {
                 hillsThrough.forEach((ridge, which) => {

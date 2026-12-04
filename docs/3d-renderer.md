@@ -480,7 +480,8 @@ blended across squares.
   0.07 high between through the middles. Its crest runs at 45° from across, down and to the east as Civ1's do,
   turned up to 30° either way by noise slowly over the world. It's drawn in to stay clear of both middles, so they stay
   under 0.1 and units stand, roads meet and rivers run there as before; and left out where it'd run within 30° of the
-  way between them, as it'd lie between them rather than across it (most pairs on iso and hex one way). It's there as
+  way between them, as it'd lie between them rather than across it (on staggered iso every pair one way, on hex most).
+  It's there as
   much as the blend's weight is Hills, none at 0.8 of it or less, so none on any other terrain, even at a corner where
   three of four squares are Hills, and all of it from 0.95; so the land beside a block of hills, and a lone square of
   hills, are as they were. As much as it's there, the squares' own knolls are lower, by up to three quarters, so a
