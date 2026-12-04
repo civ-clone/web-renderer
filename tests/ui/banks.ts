@@ -34,6 +34,7 @@ import {
   onBank,
 } from '@civ-clone/ui-map-3d/overlay/banks';
 import { RIVER_WIDTH } from '@civ-clone/ui-map-3d/terrain/rivers';
+import { leavingWay } from '@civ-clone/ui-map-3d/ways';
 
 const failures: string[] = [];
 let checks = 0;
@@ -66,7 +67,9 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
       wet: string[] = [];
     let linked = 0,
       beside = 0,
-      pinched = 0;
+      pinched = 0,
+      flowing = 0;
+    const flows: boolean[] = [];
 
     [3, 7, 11].forEach((seed) => {
       const width = 64,
@@ -103,6 +106,26 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
           rivers: relief.coursesAt(x, y),
           seed: x * 131 + y,
         });
+
+      // Each course says which way it flows where it reaches into a square, as the river's courses have it.
+      relief.courses().forEach(({ course, u, v, flow }) => {
+        const [x, y] = layout.tileAt(u, v),
+          [cu, cv] = layout.centre(x, y),
+          path = relief
+            .coursesAt(x, y)
+            .find(({ points }) =>
+              points.every(
+                ([pu, pv], step) =>
+                  Math.hypot(
+                    pu - cu - course.points[step * 2]!,
+                    pv - cv - course.points[step * 2 + 1]!
+                  ) < 1e-9
+              )
+            );
+
+        flows.push((path?.flow ?? null) === (flow ?? 0));
+        flowing += flow === 0 ? 0 : 1;
+      });
 
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
@@ -195,8 +218,11 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
             const junction = bankJunction(here, [offset]),
               half = roadHalf(here, offset, [offset], junction ?? [0, 0]),
               bank = bankOf(here, offset)!,
-              start = onBank(bank.course, bank.side, (bank.from + bank.t) / 2)
-                .point,
+              start = onBank(
+                bank.course,
+                bank.side,
+                (bank.from + bank.t) / 2
+              ).point,
               sameSide =
                 junction !== null &&
                 Array.from({ length: 11 }, (_, step) => step / 10).every(
@@ -206,7 +232,9 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
                         (river) =>
                           riverNear(
                             river,
-                            cu + junction[0] + (start[0] - cu - junction[0]) * t,
+                            cu +
+                              junction[0] +
+                              (start[0] - cu - junction[0]) * t,
                             cv + junction[1] + (start[1] - cv - junction[1]) * t
                           )[0]
                       )
@@ -247,6 +275,11 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
         wet.slice(0, 5),
       ],
       [true, true, true, [], [], [], []]
+    );
+    expect(
+      `${topologyId}: each river's course through a square says which way it flows, as the river does`,
+      [flows.every(Boolean), flowing > 0],
+      [true, true]
     );
   }
 );
@@ -307,9 +340,9 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
   );
 
   // Where its left bank would cross the edge more than `BANK_CORNER` past its end, its right bank.
-  const nearCorner = (v: number) => {
+  const nearCorner = (v: number, flow = 1) => {
     const course: RiverPath = {
-        ...river(1),
+        ...river(flow),
         points: Array.from({ length: 9 }, (_, step): [number, number] => [
           0.5 + step / 8,
           0.5 + (v - 0.5) * Math.sin((Math.PI * step) / 8),
@@ -322,8 +355,33 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
 
   expect(
     'where its left bank crosses the edge too far past its end, a route beside it keeps to its right',
-    [nearCorner(0.5), nearCorner(0.1), nearCorner(0.9)],
-    [false, true, false]
+    [
+      nearCorner(0.5),
+      nearCorner(0.1),
+      nearCorner(0.9),
+      nearCorner(0.9, -1),
+      nearCorner(0.1, -1),
+    ],
+    [false, true, false, false, true]
+  );
+
+  // Between squares that share only a corner, laid as it was.
+  expect(
+    'a route to a square it shares only a corner with is laid as it was, beside a river or not',
+    bankEnd(
+      placeOf([
+        {
+          ...river(1),
+          // Crossing the line between the middles 0.2 off the corner.
+          points: Array.from({ length: 9 }, (_, step): [number, number] => [
+            0.5 + step / 8 + 0.2 * Math.sin((Math.PI * step) / 8),
+            0.5 + step / 8 - 0.2 * Math.sin((Math.PI * step) / 8),
+          ]),
+        },
+      ]),
+      [1, 1]
+    ),
+    null
   );
 
   // No river linking the squares that way: as it was, from the middle or where the routes meet.
@@ -344,10 +402,14 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
         )
       ) ===
         JSON.stringify(
-          roadHalf(bankless, [1, 0], [
+          roadHalf(
+            bankless,
             [1, 0],
-            [0, 1],
-          ])
+            [
+              [1, 0],
+              [0, 1],
+            ]
+          )
         ),
     ],
     [null, true, true]
@@ -372,6 +434,176 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
       half.points.every(([, v]) => Math.abs(v - (0.5 - BANK_ROOM)) < 1e-9),
     ],
     [[0, -BANK_ROOM], [1, 0.5 - BANK_ROOM], [1, 0], true]
+  );
+
+  // Eased onto its bank from where its routes meet a little off it, smoothly, over its first half (`EASE`): no step
+  //  along it longer than twice another.
+  const eased = roadHalf(place, [1, 0], ways, [0.06, -BANK_ROOM - 0.06]).points,
+    steps = eased
+      .slice(1)
+      .map(([u, v], at) => Math.hypot(u - eased[at]![0], v - eased[at]![1]));
+
+  expect(
+    'a route beside a river is eased onto its bank from where its routes meet, smoothly',
+    [
+      round(eased[0]!),
+      Math.max(...steps) <= Math.min(...steps) * 2,
+      Math.abs(eased[1]![1] - (0.5 - BANK_ROOM)) > 0.03,
+      Math.abs(eased[Math.ceil(eased.length / 2)]![1] - (0.5 - BANK_ROOM)) <
+        1e-9,
+    ],
+    [round([0.56, 0.5 - BANK_ROOM - 0.06]), true, true, true]
+  );
+
+  // Where its routes meet across the river (as no square's do, but where its bank's pinched), it crosses to its bank,
+  //  ending along the river: here, a river bending across the edge.
+  const slanted = placeOf([
+      {
+        ...river(1),
+        points: Array.from({ length: 9 }, (_, step): [number, number] => [
+          0.5 + step / 8,
+          0.5 + 0.15 * Math.sin((Math.PI * step) / 4),
+        ]),
+      },
+    ]),
+    pair: [number, number][] = [
+      [1, 0],
+      [-1, 0],
+    ],
+    across = roadHalf(slanted, [1, 0], pair, [0, BANK_ROOM]),
+    end = bankEnd(slanted, [1, 0])!,
+    middle = across.points[Math.ceil(across.points.length / 2)]!;
+
+  expect(
+    'where its routes meet across the river, a route beside it crosses to its bank, ending along the river',
+    [
+      round(across.points.at(-1)!),
+      round(across.ways.at(-1)!),
+      Math.abs(end.way[1]) > 0.1,
+      // Curving across to it, not eased along it.
+      Math.abs(
+        riverNear(slanted.rivers[0]!, middle[0], middle[1])[0] - BANK_ROOM
+      ) > 0.02,
+      // Leaving where its routes meet towards where it leaves the square, not halfway there.
+      JSON.stringify(round(across.ways[0]!)) !==
+        JSON.stringify(
+          round(roadHalf(bankless, [1, 0], pair, [0, BANK_ROOM]).ways[0]!)
+        ),
+    ],
+    [round(end.point), round(end.way), true, true, true]
+  );
+
+  // A river bending at the middle, from the west and on to the north: a road along it west and north keeps to the
+  //  bank inside the bend, where its routes meet clear of both rivers, and its halves keep off both.
+  const bend = placeOf([
+      { ...river(1, 0.5), points: river(1).points.map(([u, v]) => [1 - u, v]) },
+      {
+        ...river(-1),
+        points: river(1).points.map(([u, v]) => [v, 1 - u]),
+      },
+    ]),
+    bendWays: [number, number][] = [
+      [-1, 0],
+      [0, -1],
+    ],
+    meet = bankJunction(bend, bendWays),
+    halves = bendWays.map(
+      (way) => roadHalf(bend, way, bendWays, meet ?? [0, 0]).points
+    );
+
+  expect(
+    'routes along a river bending at the middle meet clear of both its courses, and keep off its water',
+    [
+      meet !== null &&
+        bend.rivers.every(
+          (course) =>
+            riverNear(course, 0.5 + meet[0], 0.5 + meet[1])[0] >=
+            BANK_ROOM - 1e-9
+        ),
+      halves.every((points) =>
+        points.every(([u, v]) =>
+          bend.rivers.every(
+            (course) => riverNear(course, u, v)[0] >= OFF_THE_DECK
+          )
+        )
+      ),
+    ],
+    [true, true]
+  );
+
+  // Flowing the other way round the bend, the road keeps to the bank inside it: its routes meet further out, where
+  //  they're clear of both courses, and keep off both.
+  const inner = placeOf(
+      bend.rivers.map((course) => ({ ...course, flow: -course.flow! }))
+    ),
+    innerMeet = bankJunction(inner, bendWays),
+    innerHalves = bendWays.map(
+      (way) => roadHalf(inner, way, bendWays, innerMeet ?? [0, 0]).points
+    );
+
+  expect(
+    'routes inside a bend at the middle meet clear of both its courses, and keep off its water',
+    [
+      innerMeet !== null && innerMeet[0] < 0 && innerMeet[1] < 0,
+      innerMeet !== null &&
+        inner.rivers.every(
+          (course) =>
+            riverNear(course, 0.5 + innerMeet[0], 0.5 + innerMeet[1])[0] >=
+            BANK_ROOM - 1e-9
+        ),
+      innerHalves.every((points) =>
+        points.every(([u, v]) =>
+          inner.rivers.every(
+            (course) => riverNear(course, u, v)[0] >= OFF_THE_DECK
+          )
+        )
+      ),
+    ],
+    [true, true, true]
+  );
+
+  // The way a route leaves where its routes meet is drawn to where each way leaves the square, beside a river or not.
+  const pairOf = (
+    end?: (way: readonly [number, number]) => [number, number] | null
+  ) =>
+    leavingWay(
+      bankless,
+      [1, 0],
+      [
+        [1, 0],
+        [-1, 0],
+      ],
+      { sway: 0, from: [0.5, 0.3], ...(end === undefined ? {} : { end }) }
+    );
+
+  expect(
+    'a route leaves where its routes meet towards where each way leaves the square, halfway or beside a river',
+    [round(pairOf()!), round(pairOf(([du]) => (du === 1 ? [1, 0.3] : null))!)],
+    // Halfway each way, from above the middle, the two lines are mirrored; with the way east leaving level with where
+    //  the routes meet, the line between them turns from the way west's.
+    (() => {
+      const west = [-0.5 / Math.hypot(0.5, 0.2), 0.2 / Math.hypot(0.5, 0.2)],
+        lu = 1 - west[0]!,
+        lv = -west[1]!;
+
+      return [
+        [1, 0],
+        round([lu / Math.hypot(lu, lv), lv / Math.hypot(lu, lv)]),
+      ];
+    })()
+  );
+
+  // A road across the river, south only: its routes meet a bank's width off it, as near the middle as that; and none
+  //  meet off the middle of a square a river only reaches into.
+  const crossing = bankJunction(place, [[0, 1]]);
+
+  expect(
+    'a road across a river meets a bank’s width off it; one by a river only reaching into the square, at its middle',
+    [
+      crossing === null ? null : round([Math.hypot(...crossing)]),
+      bankJunction(placeOf([river(1, 0.9)]), [[1, 0]]),
+    ],
+    [[BANK_ROOM], null]
   );
 
   // A pool at the middle: its road crosses to it on a bridge, as it did.
@@ -485,9 +717,7 @@ const bridged = (laid: Map<string, OverlayMesh | null>): number => {
     `${topologyId}: a road along a river keeps to one bank, across the world's seam too, meeting off each square's middle, and needs no bridge; a road across it crosses on one`,
     [
       bridged(along.laid),
-      [21, 22, 23, 0, 1, 2, 3].map(
-        (x) => along.land.junctionAt(x, 8) !== null
-      ),
+      [21, 22, 23, 0, 1, 2, 3].map((x) => along.land.junctionAt(x, 8) !== null),
       bridged(across.laid) > 0,
     ],
     [0, [true, true, true, true, true, true, true], true]
@@ -496,9 +726,9 @@ const bridged = (laid: Map<string, OverlayMesh | null>): number => {
 
 if (failures.length > 0) {
   console.log(
-    `FAIL banks: ${failures.length} of ${checks} checks failed\n  ${failures.join(
-      '\n  '
-    )}`
+    `FAIL banks: ${
+      failures.length
+    } of ${checks} checks failed\n  ${failures.join('\n  ')}`
   );
   process.exitCode = 1;
 } else {

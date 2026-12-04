@@ -31,20 +31,18 @@ export const BANK_FURTHEST = 0.4;
  * The places round a square's middle its routes may meet beside the rivers through it, as offsets from it: on rings
  *  from `BANK_ROOM` out to `BANK_FURTHEST`, each every 15° round from +`u`.
  */
-export const JUNCTION_TRIED: readonly (readonly [number, number])[] = Array.from(
-  { length: Math.round((BANK_FURTHEST - BANK_ROOM) / 0.02) + 1 },
-  (_, ring) => BANK_ROOM + ring * 0.02
-).flatMap((out) =>
-  Array.from({ length: 24 }, (_, at): [number, number] => [
-    Math.cos((at * Math.PI) / 12) * out,
-    Math.sin((at * Math.PI) / 12) * out,
-  ])
-);
+export const JUNCTION_TRIED: readonly (readonly [number, number])[] =
+  Array.from(
+    { length: Math.round((BANK_FURTHEST - BANK_ROOM) / 0.02) + 1 },
+    (_, ring) => BANK_ROOM + ring * 0.02
+  ).flatMap((out) =>
+    Array.from({ length: 24 }, (_, at): [number, number] => [
+      Math.cos((at * Math.PI) / 12) * out,
+      Math.sin((at * Math.PI) / 12) * out,
+    ])
+  );
 
-// How many places along the way from a square's routes' meeting to a bank are read for a river's water.
-const JUNCTION_SAMPLES = 12;
-
-// How many places along a bank are tried for the nearest to where a square's routes meet.
+// How many places along a bank are read for how near it is to where a square's routes might meet.
 const NEAREST = 32;
 
 // How far from where a square's routes meet a route beside a river joins its bank, at most: further, it's across the
@@ -127,10 +125,7 @@ export const alongCourse = (
 
   return {
     point,
-    way:
-      size === 0
-        ? [1, 0]
-        : [way[0]! / size, way[1]! / size],
+    way: size === 0 ? [1, 0] : [way[0]! / size, way[1]! / size],
   };
 };
 
@@ -270,30 +265,25 @@ export const bankEnd = (
 
 /**
  * Places along the bank a route beside a river keeps to (`bankOf`), from the square's middle to the edge, `NEAREST`
- *  apart: how far along the course each is, and whether it's clear of every river through the square, a bank's width
- *  from each, give or take how their curves are drawn between their points.
+ *  apart.
  */
 const bankPoints = (
-  place: BankPlace,
   bank: NonNullable<ReturnType<typeof bankOf>>
-): { t: number; point: [number, number]; clear: boolean }[] =>
-  Array.from({ length: NEAREST + 1 }, (_, step) => {
-    const t = bank.from + ((bank.t - bank.from) * step) / NEAREST,
-      point = onBank(bank.course, bank.side, t).point;
-
-    return {
-      t,
-      point,
-      clear: (place.rivers ?? []).every(
-        (river) => riverNear(river, ...point)[0] >= BANK_ROOM - 0.02
-      ),
-    };
-  });
+): [number, number][] =>
+  Array.from(
+    { length: NEAREST + 1 },
+    (_, step) =>
+      onBank(
+        bank.course,
+        bank.side,
+        bank.from + ((bank.t - bank.from) * step) / NEAREST
+      ).point
+  );
 
 /**
  * The half of a route from where the square's routes meet (`from`, on the ground) towards its neighbour `offset` away,
- *  beside the river that links them (`bankOf`): from where they meet onto the river's bank where it's nearest and clear
- *  of the rivers (`bankPoints`), eased onto it over its first `EASE`, then along it, `BANK_ROOM` off the river, to the
+ *  beside the river that links them (`bankOf`): from where they meet onto the river's bank, eased onto it
+ *  over its first `EASE`, then along it, `BANK_ROOM` off the river, to the
  *  edge; `pieces` long. None where no river links them, or where they meet is `JOIN` or more from it (across the river,
  *  as on a city's lot, where they meet at its middle).
  */
@@ -309,26 +299,15 @@ export const bankHalf = (
     return null;
   }
 
-  // Where along the course the bank's nearest where they meet, between the middle and the edge, where it's clear of
-  //  the rivers through the square: near the middle, inside a bend, it's on the other river.
-  let start = bank.from,
-    gap = Infinity;
+  // The bank across from the square's middle: where they meet is beside it, or near it inside a bend.
+  const start = bank.from,
+    first = onBank(bank.course, bank.side, start).point;
 
-  bankPoints(place, bank).forEach(({ t, point: [u, v], clear }) => {
-    const apart = Math.hypot(u - from[0], v - from[1]);
-
-    if (clear && apart < gap - 1e-12) {
-      start = t;
-      gap = apart;
-    }
-  });
-
-  if (gap >= JOIN) {
+  if (Math.hypot(from[0] - first[0], from[1] - first[1]) >= JOIN) {
     return null;
   }
 
-  const first = onBank(bank.course, bank.side, start).point,
-    gapU = from[0] - first[0],
+  const gapU = from[0] - first[0],
     gapV = from[1] - first[1],
     points = Array.from({ length: pieces + 1 }, (_, index) => {
       const share = index / pieces,
@@ -370,9 +349,9 @@ export const bankHalf = (
 
 /**
  * Where the square's routes meet beside the rivers through its middle, as an offset from it, given the ways they leave
- *  it (`ways`): the place round the middle (`JUNCTION_TRIED`) a bank's width or more from every river through the
- *  square from which most of the routes beside a river (`bankOf`) reach their bank without crossing one, halfway along
- *  it; of as many, the nearest those banks, then the nearest the middle, then the nearest where the rest leave the square, halfway to their
+ *  it (`ways`): of the places round the middle (`JUNCTION_TRIED`) a bank's width or more from every river through the
+ *  square, the one nearest the furthest of the banks its routes beside a river keep to (`bankOf`), where it'd join
+ *  it; of as near, the nearest the middle, then the nearest where the rest leave the square, halfway to their
  *  neighbours, then the first tried. None where no river runs through its middle, where one pools or ponds there, as a
  *  road crosses to the middle of one on a bridge, or where no place tried is clear.
  */
@@ -391,26 +370,17 @@ export const bankJunction = (
   if (
     ways.length === 0 ||
     through.length === 0 ||
-    through.some(
-      ({ points, pond }) =>
-        (pond !== null && pond !== undefined) ||
-        points.every((point) => same(point, place.centre))
+    // A pool's or a pond's points are all at the middle.
+    through.some(({ points }) =>
+      points.every((point) => same(point, place.centre))
     )
   ) {
     return null;
   }
 
   const banks = ways.map((way) => bankOf(place, way)),
-    // Each route beside a river's bank, from the middle to the edge, where it's clear of the rivers.
-    beside = banks.flatMap((bank) =>
-      bank === null
-        ? []
-        : [
-            bankPoints(place, bank)
-              .filter(({ clear }) => clear)
-              .map(({ point }) => point),
-          ]
-    ),
+    // Each route beside a river's bank, from the middle to the edge.
+    beside = banks.flatMap((bank) => (bank === null ? [] : [bankPoints(bank)])),
     rest = ways
       .filter((_, at) => banks[at] === null)
       .map((way) => {
@@ -420,21 +390,6 @@ export const bankJunction = (
       }),
     nearest = (u: number, v: number) =>
       Math.min(...rivers.map((river) => riverNear(river, u, v)[0])),
-    // Whether the straight way between two places crosses no river's water.
-    dry = (
-      [au, av]: readonly [number, number],
-      [bu, bv]: readonly [number, number]
-    ) => {
-      for (let step = 1; step < JUNCTION_SAMPLES; step++) {
-        const t = step / JUNCTION_SAMPLES;
-
-        if (nearest(au + (bu - au) * t, av + (bv - av) * t) < BANK_ROOM / 2) {
-          return false;
-        }
-      }
-
-      return true;
-    },
     places = JUNCTION_TRIED.flatMap(([du, dv]) => {
       const point: [number, number] = [cu + du, cv + dv];
 
@@ -443,20 +398,17 @@ export const bankJunction = (
         : [
             {
               point,
-              // How many banks it reaches dry, halfway along them, and how far it is from them all, where it'd join
-              //  each (`bankHalf`).
-              by: beside.filter(
-                (bank) =>
-                  bank.length > 0 && dry(point, bank[Math.floor(bank.length / 2)]!)
-              ).length,
+              // How far it is from the furthest of the banks, where it'd join it (`bankHalf`): across a river from
+              //  one, it's further than its width.
               gap: Math.round(
                 beside.reduce(
-                  (sum, bank) =>
-                    sum +
-                    Math.min(
-                      BANK_FURTHEST * 2,
-                      ...bank.map(([u, v]) =>
-                        Math.hypot(u - point[0], v - point[1])
+                  (furthest, bank) =>
+                    Math.max(
+                      furthest,
+                      Math.min(
+                        ...bank.map(([u, v]) =>
+                          Math.hypot(u - point[0], v - point[1])
+                        )
                       )
                     ),
                   0
@@ -469,9 +421,7 @@ export const bankJunction = (
               ),
             },
           ];
-    }).sort(
-      (a, b) => b.by - a.by || a.gap - b.gap || a.out - b.out || a.far - b.far
-    );
+    }).sort((a, b) => a.gap - b.gap || a.out - b.out || a.far - b.far);
 
   const chosen = places[0]?.point;
 

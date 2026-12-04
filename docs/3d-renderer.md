@@ -1245,9 +1245,33 @@ How plants are placed:
       road just reaching over the water at a junction has none. A railroad's girders stand on its ballast's deck. Each
       wall's inner face starts `BRIDGE.under` (0.005) under the deck, as its route is laid less finely than its walls
       where its deck bends. Straight, evenly sloped lengths are one face. A city's streets have no walls.
-    - **Where they meet:** every road and railroad on a river square starts at its middle, where its rivers meet, so
-      that's where they cross. One that runs the same way as a river runs along it on a causeway, the same deck and
-      walls, as far as it's over the water.
+    - **Where they meet** (#1541, `overlay/banks.ts`): a road or railroad keeps off a river's water and crosses it
+      only where it has to.
+      - *Along a river:* where a river links two squares, the route between them keeps to one of its banks,
+        `BANK_ROOM` (0.22) off its middle all the way. That's past where a deck's ramp still stands over the land
+        beside the water, its ballast's edge too (0.14 off on the debug page's worlds, 0.185 at most). Its half follows
+        the course's own curve (`onBank`, on a smooth curve through its points) to where that bank crosses the edge
+        the squares share (`bankOf`), and leaves the square there going along the river. Both squares work it out
+        from the same course, so they meet at the same point going the same way, across the world's seam too.
+      - *Which bank:* the left as the river flows (`RiverPath#flow`, which `ReliefMap#coursesAt` now carries; as its
+        points run, where it's still), so a road along a river keeps one bank down its whole run. Where the left bank
+        would cross the edge more than `BANK_CORNER` (0.1) past its end, it takes the other. A hexagon's edges are
+        only 0.58 long, so without that allowance a road there would switch banks wherever the river crossed an edge
+        near its middle. Where neither fits, or the edge is only a corner, it's laid as it was, on the water.
+      - *Where its routes meet:* where a river runs through a square's middle, its roads and railroads meet off it,
+        on a bank (`bankJunction`, carried as `SquareOverlay#junction`, as on a mountain). `Land` tries places round
+        the middle on rings from 0.22 to 0.4 out, every 15° (`JUNCTION_TRIED`), keeps those a bank's width from every
+        river through the square, and takes the one nearest the furthest of the banks its routes keep to. Of those as
+        near, it takes the nearest the middle. Each half beside a river is eased from there onto its bank over its
+        first half (`bankHalf`); others leave as before, towards where each way leaves the square.
+      - *Where it has to cross:* a road across a river crosses once, on a bridge, from where its routes meet on one
+        bank. Where a river's flow turns round at a square, its left bank does too, and the road crosses there. Where
+        two rivers meet at a middle at a sharp angle, the bank between them may be too narrow for a place to meet,
+        and the road crosses one to reach it. That's 1 in 80 routes beside a river on the debug page's square grids,
+        3 in 100 on the staggered grid and 15 in 100 on hexagons, whose rivers turn as sharply as 60°.
+      - *Left as they were:* a pool's or a pond's square, whose road still crosses to its middle on a bridge; a city's
+        lot and an airbase, whose routes meet at the middle (their halves still end on the bank); and a mountain's
+        peak, whose own junction wins.
     - **A fortress's walls,** where a length of them is over the water, or within `BRIDGE.past` of it, at its middle
       or either end, leave a gate for it, their foot `WATER_GATE` (0.02) over its surface.
     - **A unit** at a river square's middle still stands on the land, so a little lower than a road's deck there.
@@ -1356,7 +1380,8 @@ Each is looked up by its type name in the model set.
     between its own way and the nearer way through, merging into it as a fork does; with no way through it could merge
     into, it bows a seeded way, as far as 9% of its length from the straight line (`ROAD_BOW`). Two ways sharper than a
     right angle aren't paired, so there's no hairpin. It stays on its own square, and what stands there keeps clear of
-    it along its bend.
+    it along its bend. Beside a river linking the squares, it keeps to the river's bank instead, and comes to the edge
+    along the river (§5.3, *Where they meet*).
   - **Round a mountain's peak** (#1383, `overlay/junctions.ts`): a square's roads and railroads meet at its middle,
     but where that's on a mountain's peak, beside it. `Land` tries the middle and places round it, on rings 0.1, 0.18
     and 0.26 out, 12 round each (`JUNCTION_RINGS`, `JUNCTION_ANGLES`), and takes the one whose routes, straight to
