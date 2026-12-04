@@ -88,6 +88,9 @@ export type SquareOverlay = {
   // For fields, its neighbours with fields too, irrigated or farmland, by offset: its fields meet theirs across the
   //  edge between them (`reachOf`). Not a city, or where a Wonder stands. None where it has no fields.
   fields?: (readonly [number, number])[];
+  // For fields, its neighbours that are the sea or a lake, by offset: where no river runs through it, the channel
+  //  feeding its ditches comes from the nearest (`feederOf`). None where it has no fields.
+  watered?: (readonly [number, number])[];
   // For woods, its neighbours of the same woods that grow them (`Growth#canopy`), by offset: the canopy runs across
   //  to them. Not one on a city's lot, or cleared (fields, a fortress, an airbase), or never seen.
   woods: (readonly [number, number])[];
@@ -380,6 +383,13 @@ export const overlayFor = (
 
   // Its fields reach to its neighbours' where both are irrigated, but not from a Wonder's square, as its neighbours'
   //  don't reach to it.
+  if (overlay.irrigation !== null) {
+    // The sea or a lake beside it, seen, which its fields can be fed from.
+    overlay.watered = neighbours
+      .filter(({ tile }) => SEA.includes(tile.terrain?._ ?? ''))
+      .map(({ offset }) => offset);
+  }
+
   if (overlay.irrigation !== null && wonder === null) {
     overlay.fields = neighbours
       .filter(

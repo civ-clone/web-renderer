@@ -823,6 +823,7 @@ export const createStage: StageFactory = (
         geometry: BufferGeometry;
         haze: BufferGeometry | null;
         smoke: BufferGeometry | null;
+        water: BufferGeometry | null;
         span: [number, number];
         beasts: Map<string, Beast>;
         swimmers: Map<string, SwimmerLaid>;
@@ -2009,6 +2010,7 @@ export const createStage: StageFactory = (
         old.geometry.dispose();
         old.haze?.dispose();
         old.smoke?.dispose();
+        old.water?.dispose();
         old.beasts.forEach((_, beast) => {
           if (beastsAt.get(beast) === key) {
             beastsAt.delete(beast);
@@ -2210,6 +2212,24 @@ export const createStage: StageFactory = (
         }
       });
 
+      // Its water, a field's ditches and the channel feeding them, drawn as the rivers' is (`riverMaterial.ts`).
+      let ditches: BufferGeometry | null = null;
+
+      if (mesh.water !== null) {
+        ditches = new BufferGeometry();
+        ditches.setAttribute(
+          'position',
+          new BufferAttribute(mesh.water.positions, 3)
+        );
+        ditches.setIndex(new BufferAttribute(mesh.water.indices, 1));
+        ditches.setAttribute('foam', new BufferAttribute(mesh.water.foam, 1));
+        ditches.setAttribute('deep', new BufferAttribute(mesh.water.deep, 1));
+        ditches.setAttribute('toSea', new BufferAttribute(mesh.water.toSea, 1));
+        ditches.setAttribute('flow', new BufferAttribute(mesh.water.flow, 2));
+        ditches.computeVertexNormals();
+        ditches.computeBoundingSphere();
+      }
+
       // What's laid, its haze, its smoke and its plants together: one may be all there is, as pollution alone.
       const box = new Box3();
 
@@ -2228,6 +2248,7 @@ export const createStage: StageFactory = (
         geometry: BufferGeometry;
         haze: BufferGeometry | null;
         smoke: BufferGeometry | null;
+        water: BufferGeometry | null;
         span: [number, number];
         beasts: Map<string, Beast>;
         swimmers: Map<string, SwimmerLaid>;
@@ -2235,6 +2256,7 @@ export const createStage: StageFactory = (
         geometry,
         haze,
         smoke: rising,
+        water: ditches,
         beasts,
         swimmers,
         // How far down the ground it reaches, from its top to its bottom.
@@ -2246,6 +2268,13 @@ export const createStage: StageFactory = (
           // Its specials, huts and mines cast shadows; what's laid flat takes the land's.
           drawn.castShadow = true;
           drawn.receiveShadow = true;
+
+          if (ditches !== null) {
+            const flowing = new Mesh(ditches, riverWater);
+
+            flowing.receiveShadow = true;
+            drawn.add(flowing);
+          }
 
           if (haze !== null) {
             const smog = new Mesh(haze, hazeMaterial);
