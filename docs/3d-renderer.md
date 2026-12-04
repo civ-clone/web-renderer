@@ -1180,16 +1180,18 @@ How plants are placed:
     past where its level first comes down to the sea's (`meetsSea`) never over its level where that's under it: so
     wherever the land or its level goes under the sea's surface, so does its water, and its material draws none of it
     wherever the sea's surface is drawn: by the texture that surface is drawn by (§4.4), so where that and the land's
-    points disagree on where the coast is, no more than a sliver of land's left showing between them. However high its
-    water stands there, too: lifted over land a little under the sea's level, on a gently shelving coast it stands over
-    the sea's surface for up to a cell of the land (#1542). So it stops at the coast, whichever way the coast runs
-    across it, rather than lying on the sea as a wedge with straight edges. Each course's is carried by the chunk its
-    first end's in (`carriedBy`, worked out the same way for every chunk, so one carries it even on a chunk's border),
-    relative to its corner as the land's points are, laid on that chunk's points and, past its edge, on the next chunk's
-    as they'll be, and drawn with the land at each copy of the world: one more draw call a chunk with a river. With the
-    view stopped at the poles, it's clipped at them as the overlays are (a course across the poles has water only on the
-    far edge's side for now: #1379). It's white where it breaks (the fifth part, below), and a little in front of the
-    land under it (`polygonOffset`, `riverMaterial.ts`). It flows (its flow, below).
+    points disagree on where the coast is, no more than a sliver of land's left showing between them. There, it's by the
+    land under its water, its lift under it, not by its water's own height, which over land a little under the sea's
+    level, on a gently shelving coast, stood over the sea's surface for up to a cell of the land (#1542); and where the
+    texture's filtering reads under the sea's level in a cell whose land's drawn over it, its water's still drawn
+    (`riverHidden`). So it stops at the coast, whichever way the coast runs across it, rather than lying on the sea as a
+    wedge with straight edges. Each course's is carried by the chunk its first end's in (`carriedBy`, worked out the
+    same way for every chunk, so one carries it even on a chunk's border), relative to its corner as the land's points
+    are, laid on that chunk's points and, past its edge, on the next chunk's as they'll be, and drawn with the land at
+    each copy of the world: one more draw call a chunk with a river. With the view stopped at the poles, it's clipped at
+    them as the overlays are (a course across the poles has water only on the far edge's side for now: #1379). It's
+    white where it breaks (the fifth part, below), and a little in front of the land under it (`polygonOffset`,
+    `riverMaterial.ts`). It flows (its flow, below).
   - **Its look** (#1509, `riverMaterial.ts`): drawn more as the sea's water is, still opaque.
     - **By its depth:** each point of its water has a `deep`, from 0 at its bank to 1 down its middle, by how far it is
       from its course's middle over how wide its water is there; a pool's and a pond's from their middle out to their
