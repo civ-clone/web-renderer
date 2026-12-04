@@ -114,6 +114,7 @@ import { FLOOR, bedOf, pondAt } from '../terrain/rivers';
 import { STAND_REACH } from '../markers/standHeight';
 import { SWIM, leapLaid, loopCentre } from '../swimming';
 import { RIVER_LIFT, cutAlong } from '../terrain/ribbons';
+import { FIELD_TILE } from '../terrain/surfaces';
 
 /**
  * The models a set draws a special with: each model's id among every set's, which a herd's beasts take in turn, and
@@ -221,6 +222,9 @@ export type OverlayMesh = {
   // Which way each point's field's rows run, along the ground (east, south), for its texture (`stage.ts`); none (0, 0)
   //  for a point not of a field's rows.
   grain: Float32Array;
+  // Where the chunk's corner is in its points' fields' texture, along their rows and across them, as far into a tile
+  //  of it (`FIELD_TILE`): so a plot's texture runs on across the edge between two chunks (`overlayMaterial.ts`).
+  grainShift: Float32Array;
   haze: { positions: Float32Array; colours: Float32Array };
   smoke: { positions: Float32Array; colours: Float32Array };
   plants: { [model: string]: Float32Array };
@@ -7966,9 +7970,38 @@ export const grainOf = (laid: Soup): Float32Array => {
   return grain;
 };
 
+/**
+ * Where a chunk's corner at (`u`, `v`) is in each of its points' fields' texture, which way their rows run (`grain`,
+ *  from `grainOf`): how far along them and across them, from the world's corner, in a tile of it (`FIELD_TILE`). None
+ *  for a point not of a field's rows.
+ */
+export const grainShiftOf = (
+  grain: Float32Array,
+  u: number,
+  v: number
+): Float32Array => {
+  const shift = new Float32Array(grain.length),
+    // Kept within a tile, as the texture repeats, so it's as exact as the chunk's own co-ordinates.
+    within = (distance: number) =>
+      distance - Math.floor(distance / FIELD_TILE) * FIELD_TILE;
+
+  for (let at = 0; at < grain.length; at += 2) {
+    const east = grain[at]!,
+      south = grain[at + 1]!;
+
+    if (east !== 0 || south !== 0) {
+      shift[at] = within(u * east + v * south);
+      shift[at + 1] = within(v * east - u * south);
+    }
+  }
+
+  return shift;
+};
+
 /** The overlay of a chunk whose corner is at (`u`, `v`), from what's been laid into `laid`, relative to the corner. */
 export const meshOf = (u: number, v: number, laid: Soup): OverlayMesh => {
-  const positions = new Float32Array(laid.positions);
+  const positions = new Float32Array(laid.positions),
+    grain = grainOf(laid);
 
   for (let point = 0; point < positions.length; point += 3) {
     positions[point] = positions[point]! - u;
@@ -7993,7 +8026,8 @@ export const meshOf = (u: number, v: number, laid: Soup): OverlayMesh => {
     positions,
     normals: new Float32Array(laid.normals),
     colours: new Float32Array(laid.colours),
-    grain: grainOf(laid),
+    grain,
+    grainShift: grainShiftOf(grain, u, v),
     haze: {
       positions: relative(laid.haze.positions),
       colours: new Float32Array(laid.haze.colours),

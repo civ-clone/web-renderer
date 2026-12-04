@@ -12,7 +12,8 @@
 //  - laid: every square shows its crop ripe, some a young or fallow plot, farmland none fallow;
 //  - laid: a crop's plants stand on ripe rows on every square, where the only ripe plots graze its reach, or have
 //    no room for one, too;
-//  - textured: its rows' points carry the way they run, nothing else's does.
+//  - textured: its rows' points carry the way they run, nothing else's does;
+//  - and a plot's texture runs on across the edge between two chunks, at every angle.
 
 import overlayFor from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import {
@@ -22,6 +23,7 @@ import {
   SHOOTS,
   Soup,
   grainOf,
+  grainShiftOf,
   layOverlay,
   soup,
   youngOf,
@@ -41,6 +43,7 @@ import {
 } from '@civ-clone/ui-map-3d/overlay/plots';
 import { CROPS, CropKind } from '@civ-clone/ui-map-3d/overlay/crops';
 import { Color } from 'three';
+import { FIELD_TILE } from '@civ-clone/ui-map-3d/terrain/surfaces';
 
 const failures: string[] = [];
 let checks = 0;
@@ -890,6 +893,71 @@ const layOn = (
       }),
     ],
     [[], true, true, true]
+  );
+}
+
+// A plot's texture runs on across the edge between two chunks: at a point on the ground, at each of the fields'
+//  angles, where it is in the texture (along its rows and across them, in a tile) is the same from either chunk's
+//  corner, east of it or south of it; and nothing's shifted that isn't a field's rows.
+{
+  const corners: [number, number][] = [
+      [0, 0],
+      [16, 0],
+      [0, 16],
+      [48, 32],
+    ],
+    within = (distance: number) =>
+      distance - Math.floor(distance / FIELD_TILE) * FIELD_TILE,
+    // Where (`x`, `y`) on the ground is in the texture, from the chunk at `corner`, its rows running `angle`: as the
+    //  overlay's shader has it, from its chunk's own co-ordinates and the corner's shift.
+    textureAt = (
+      angle: number,
+      [u, v]: [number, number],
+      x: number,
+      y: number
+    ) => {
+      const grain = new Float32Array([Math.cos(angle), Math.sin(angle)]),
+        [along, across] = grainShiftOf(grain, u, v),
+        [east, south] = grain,
+        du = x - u,
+        dv = y - v;
+
+      return [
+        within(du * east! + dv * south! + along!),
+        within(dv * east! - du * south! + across!),
+      ];
+    },
+    // Apart by less than a hair, or by a whole tile, either way round.
+    same = (a: number, b: number) =>
+      Math.min(Math.abs(a - b), FIELD_TILE - Math.abs(a - b)) < 1e-4,
+    astray = Array.from({ length: FIELD.angles }, (_, n) => {
+      const angle = (n * Math.PI) / FIELD.angles;
+
+      return [
+        [15.7, 3.2],
+        [16.4, 9.9],
+        [5.5, 16.05],
+        [47.9, 31.3],
+      ].filter(([x, y]) => {
+        const [first, ...others] = corners.map((corner) =>
+          textureAt(angle, corner, x!, y!)
+        );
+
+        return !others.every(
+          (other) => same(other[0]!, first![0]!) && same(other[1]!, first![1]!)
+        );
+      }).length;
+    });
+
+  expect(
+    'a plot’s texture runs on across the edge between two chunks, at every angle; nothing else is shifted',
+    [
+      astray.reduce((sum, count) => sum + count, 0),
+      [...grainShiftOf(new Float32Array([0, 0, 0.6, 0.8]), 17, 5)].map(
+        (shift) => shift !== 0
+      ),
+    ],
+    [0, [false, false, true, true]]
   );
 }
 

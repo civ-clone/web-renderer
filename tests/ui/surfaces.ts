@@ -476,7 +476,8 @@ expect(
 }
 
 // Drawn along its rows, where a point of what's laid on the land says which way they run, in its chunk's own
-//  co-ordinates (the same at every copy of the world); and nowhere else, as a point that's not a row's says none.
+//  co-ordinates (the same at every copy of the world) shifted by where the chunk's corner is in it, so it runs on
+//  into the next chunk; and nowhere else, as a point that's not a row's says none.
 {
   const { material, grain } = overlayMaterial(),
     compiled = {
@@ -488,18 +489,23 @@ expect(
   material.onBeforeCompile(compiled as never, undefined as never);
 
   expect(
-    'what’s laid on the land draws its fields’ texture along their rows, in its chunk’s co-ordinates, and only where a point says which way they run',
+    'what’s laid on the land draws its fields’ texture along their rows, in its chunk’s co-ordinates shifted by its corner’s, and only where a point says which way they run',
     [
       compiled.uniforms['fieldGrain']?.value === grain,
       compiled.uniforms['fieldTile']?.value === FIELD_TILE,
       compiled.vertexShader.includes('attribute vec2 grain;'),
       compiled.vertexShader.includes('vFieldGround = transformed.xz;'),
+      compiled.vertexShader.includes('attribute vec2 grainShift;') &&
+        compiled.vertexShader.includes('vGrainShift = grainShift;'),
       compiled.fragmentShader.includes(
         'float fieldShare = step(0.25, dot(vGrain, vGrain));'
       ),
       compiled.fragmentShader.includes(
-        'vec2 fieldAt = vec2(dot(vFieldGround, vGrain), dot(vFieldGround, vec2(-vGrain.y, vGrain.x))) / fieldTile;'
-      ),
+        'vec2 fieldOnChunk = vec2(dot(vFieldGround, vGrain), dot(vFieldGround, vec2(-vGrain.y, vGrain.x)));'
+      ) &&
+        compiled.fragmentShader.includes(
+          'vec2 fieldAt = (fieldOnChunk + vGrainShift) / fieldTile;'
+        ),
       compiled.fragmentShader.includes(
         'diffuseColor.rgb *= mix(1.0, 0.5 + fieldDetail.r, fieldShare);'
       ),
@@ -518,7 +524,7 @@ expect(
       material.vertexColors,
       grain.anisotropy,
     ],
-    [true, true, true, true, true, true, true, true, true, true, true, 4]
+    [true, true, true, true, true, true, true, true, true, true, true, true, 4]
   );
 }
 

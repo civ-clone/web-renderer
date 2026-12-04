@@ -2035,6 +2035,10 @@ export const createStage: StageFactory = (
       geometry.setAttribute('color', new BufferAttribute(mesh.colours, 3));
       // Which way a field's rows run, for its texture.
       geometry.setAttribute('grain', new BufferAttribute(mesh.grain, 2));
+      geometry.setAttribute(
+        'grainShift',
+        new BufferAttribute(mesh.grainShift, 2)
+      );
       geometry.computeBoundingSphere();
       geometry.computeBoundingBox();
 

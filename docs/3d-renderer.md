@@ -1403,8 +1403,9 @@ Each is looked up by its type name in the model set.
       longer than across, where it was worked unevenly; and patches about 0.25 across, lusher and thinner. Each of a
       row's points carries which way its rows run (`OverlayMesh#grain`, from the runs `Layer#grained` notes), none for
       anything else laid, which the overlay's shader draws plain. It's laid in its chunk's own co-ordinates, the same
-      at every copy of the world, so it has no seam where the world wraps; a square's rows are all in its chunk, so
-      none meets another chunk's.
+      at every copy of the world, shifted by where the chunk's corner is in it (`OverlayMesh#grainShift`,
+      `grainShiftOf`, within a tile so it stays exact), so a plot that runs on across the edge between two chunks
+      runs on in its texture too.
   - **As built, its crops** (`overlay/crops.ts`): a field's sown with a crop that suits its land and its latitude, so
     fields vary across the map as woods do, rather than being the same green strips everywhere.
     - **Which:** each terrain's crops (`CROP_TABLE`), each with a weight at the equator and at the poles, as woods'
