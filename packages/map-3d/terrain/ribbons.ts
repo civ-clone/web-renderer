@@ -441,6 +441,17 @@ export const meetsSea = (levels: readonly number[]): number => {
 };
 
 /**
+ * Where a mouth's level comes down to the sea's for the last time (`meetsSea` past its last point over it), as a count
+ *  of its points along: where a level dips under the sea's and comes back over it, as a few on hex grids do, the dip's
+ *  the river's still (#1528). At its start where it's never over it.
+ */
+export const leavesForSea = (levels: readonly number[]): number => {
+  const over = levels.reduce((last, level, at) => (level > 0 ? at : last), -1);
+
+  return over < 0 ? 0 : over + meetsSea(levels.slice(over));
+};
+
+/**
  * How deep and how much the sea's (`deepAt`, `toSeaAt`) a river's water is at each point, laid with `lay`, and which
  *  way it flows there (`flowAt`); how much of a mouth's it is (`mouthAt`), for the sea's foam; and how far across a
  *  river's water it is, as that is, a mouth's or not, however much of its water's the sea's (`across`), for the sea's
@@ -654,12 +665,13 @@ export const ribbonOf = (
 
   let previous: [Point, Point, Point] | null = null;
 
-  // A mouth's water runs on down its channel to a point past its last over the sea's level, but past where that first
-  //  comes down to the sea's (`meetsSea`), never over its level where that's at the sea's or under, and never lifted to
+  // A mouth's water runs on down its channel to a point past its last over the sea's level, but past where that last
+  //  comes down to the sea's (`leavesForSea`), never over its level where that's at the sea's or under, so a dip under
+  //  the sea's level mid-river is the river's, lifted over its land, not the sea's showing through; and never lifted to
   //  the sea's: so wherever the land or its level goes under the sea's surface, so does its water, which isn't drawn
   //  there (`riverMaterial.ts`), and it stops at the coast, whichever way the coast runs across it, rather than lying
   //  on the sea.
-  const meets = course.mouth ? meetsSea(levels) : null,
+  const meets = course.mouth ? leavesForSea(levels) : null,
     over = levels.reduce((last, level, at) => (level > 0 ? at : last), -1),
     last = meets === null ? STEPS : Math.min(STEPS, over + 1);
 
