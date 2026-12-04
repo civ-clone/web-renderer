@@ -19,6 +19,9 @@ import createRelief, {
   KNOLLS,
   knollHeight,
   knollsOf,
+  HILL_RIDGES,
+  hillRidgeHeight,
+  hillRidgeOf,
 } from '@civ-clone/ui-map-3d/terrain/relief';
 import { CLOUD_HEIGHT } from '@civ-clone/ui-map-3d/water';
 import { LAKE_FLOOR } from '@civ-clone/ui-map-3d/terrain/lakes';
@@ -1485,6 +1488,176 @@ ids.forEach((topologyId) => {
     'a square of hills is lifted at its biggest knoll’s top by about its height',
     top - edge > big!.height * 0.75,
     true
+  );
+}
+
+// Hills across squares (#1517): where two Hills squares share an edge, a ridge lies across it on a slant, so a block
+//  of hills runs in ridges, as Civ1's do.
+{
+  // The ridge's own shape: a raised cosine over an ellipse, level along its crest; drawn in to clear both middles, and
+  //  none where the way between them runs along it.
+  const flat = hillRidgeOf(3, 4, 40, 1, 1, 0, Math.PI / 4)!,
+    along = hillRidgeOf(3, 4, 40, 1, 1, 0, 0.05),
+    ellipse = (ridge: NonNullable<typeof flat>, pu: number, pv: number) => {
+      const ou = pu - ridge.mu,
+        ov = pv - ridge.mv,
+        a = Math.max(
+          0,
+          (Math.abs(ou * ridge.du + ov * ridge.dv) / ridge.length -
+            HILL_RIDGES.crest) /
+            (1 - HILL_RIDGES.crest)
+        ),
+        c = (ov * ridge.du - ou * ridge.dv) / ridge.width;
+
+      return Math.hypot(a, c);
+    };
+
+  expect(
+    'a hills’ ridge across an edge: as high as it is along its crest’s middle, none past its ellipse; clear of both middles; none where the way between the middles runs along it',
+    [
+      Math.abs(hillRidgeHeight(flat, flat.mu, flat.mv) - flat.height) < 1e-12,
+      Math.abs(
+        hillRidgeHeight(
+          flat,
+          flat.mu + flat.du * flat.length * HILL_RIDGES.crest * 0.9,
+          flat.mv + flat.dv * flat.length * HILL_RIDGES.crest * 0.9
+        ) - flat.height
+      ) < 1e-12,
+      hillRidgeHeight(
+        flat,
+        flat.mu - flat.dv * flat.width * 1.01,
+        flat.mv + flat.du * flat.width * 1.01
+      ),
+      ellipse(flat, 0, 0) >= HILL_RIDGES.clear - 1e-9 &&
+        ellipse(flat, 1, 0) >= HILL_RIDGES.clear - 1e-9,
+      along,
+    ],
+    [true, true, 0, true, null]
+  );
+
+  (['square', 'staggered-iso', 'hex-odd-r'] as const).forEach((topologyId) => {
+    const topology = topologyFor({ width, height, topologyId }),
+      layout = groundLayoutFor({
+        width,
+        height,
+        topologyId,
+        wrapsY: topology.wrapsY(),
+      }),
+      list = (directions: readonly string[], x: number, y: number) =>
+        directions
+          .map((direction) => topology.neighbour(x, y, direction as never))
+          .filter((square): square is [number, number] => square !== null),
+      block = (x: number, y: number): boolean =>
+        x >= 3 && x <= 8 && y >= 3 && y <= 8,
+      // A block of hills, a lone square of hills and a pair down the world's seam, among grassland.
+      terrain = (x: number, y: number): string =>
+        block(x, y) ||
+        (x === 10 && y === 1) ||
+        (x === 0 && (y === 8 || y === 9))
+          ? 'Hills'
+          : 'Grassland',
+      reliefOf = (hillRidges: boolean) =>
+        createRelief({
+          layout,
+          hillRidges,
+          source: {
+            ...sourceFor(topology, terrain),
+            edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
+          },
+        }),
+      ridged = reliefOf(true),
+      knolled = reliefOf(false),
+      squares: [number, number][] = [];
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        squares.push([x, y]);
+      }
+    }
+
+    // Points across each square: its middle, and out towards each corner and each edge's middle.
+    const pointsIn = (x: number, y: number): [number, number][] => {
+        const [cu, cv] = layout.centre(x, y),
+          outline = layout.outline(x, y);
+
+        return [
+          [cu, cv],
+          ...outline.flatMap(([ou, ov], at): [number, number][] => {
+            const [nu, nv] = outline[(at + 1) % outline.length]!;
+
+            return [0.3, 0.6, 0.95].flatMap((out): [number, number][] => [
+              [cu + (ou - cu) * out, cv + (ov - cv) * out],
+              [
+                cu + ((ou + nu) / 2 - cu) * out,
+                cv + ((ov + nv) / 2 - cv) * out,
+              ],
+            ]);
+          }),
+        ];
+      },
+      differs = (x: number, y: number): boolean =>
+        pointsIn(x, y).some(
+          ([u, v]) =>
+            Math.abs(ridged.height(u, v) - knolled.height(u, v)) > 1e-12
+        ),
+      grass = squares.filter(([x, y]) => terrain(x, y) === 'Grassland'),
+      inside = squares.filter(([x, y]) => x >= 4 && x <= 7 && y >= 4 && y <= 7),
+      middles = inside.map(([x, y]) => ridged.height(...layout.centre(x, y))),
+      highest = Math.max(
+        ...inside.flatMap(([x, y]) =>
+          pointsIn(x, y).map(([u, v]) => ridged.height(u, v))
+        )
+      );
+
+    expect(
+      `${topologyId}: a block of hills has ridges across its squares’ edges, as high as a big knoll, while their middles stay low; the land beside it, a lone square of hills, and no step anywhere, as they were`,
+      [
+        grass.filter(([x, y]) => differs(x, y)).length,
+        differs(10, 1),
+        // On squares, where the way between them is square to the world's; on the other grids, it can run too near the
+        //  slant (`HILL_RIDGES.askew`), as it does here.
+        topologyId !== 'square' || (differs(0, 8) && differs(0, 9)),
+        inside.every(([x, y]) => differs(x, y)),
+        highest > HILL_RIDGES.height[0],
+        Math.max(...middles) < 0.13,
+        stepsIn(ridged, layout, squares, () => false).slice(0, 3),
+      ],
+      [0, false, true, true, true, true, []]
+    );
+  });
+
+  // On squares, the ridges join across a block into long ones: along a line on the slant between the middles, the
+  //  land stays high from one side of the block to the other, where between them it's low.
+  const topology = topologyFor({ width, height, topologyId: 'square' }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId: 'square',
+      wrapsY: topology.wrapsY(),
+    }),
+    list = (directions: readonly string[], x: number, y: number) =>
+      directions
+        .map((direction) => topology.neighbour(x, y, direction as never))
+        .filter((square): square is [number, number] => square !== null),
+    relief = createRelief({
+      layout,
+      source: {
+        ...sourceFor(topology, () => 'Hills'),
+        edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
+      },
+    }),
+    [cu, cv] = layout.centre(5, 5),
+    line = (ou: number, ov: number): number[] =>
+      Array.from({ length: 21 }, (_, at) => {
+        const t = (at - 10) * 0.1;
+
+        return relief.height(cu + ou + t * 0.707, cv + ov + t * 0.707);
+      });
+
+  expect(
+    'on squares, a block of hills’ ridges join into long ones on the slant, high all along, with low land between them through the middles',
+    [Math.min(...line(0.25, -0.25)) > 0.12, Math.max(...line(0, 0)) < 0.13],
+    [true, true]
   );
 }
 

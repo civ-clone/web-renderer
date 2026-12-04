@@ -353,6 +353,122 @@ export const KNOLLS = {
 export type Knoll = { u: number; v: number; reach: number; height: number };
 
 /**
+ * Hills that run across squares (#1517), as Civ1's do: where two Hills squares share an edge, a long, low hill lies
+ *  across it on a slant, so a block of hills is ridges running one way rather than a set of hills to each square. Each
+ *  is a raised cosine over an ellipse round the middle of the edge they share, level along its crest for `crest` of
+ *  its length either way: `length` from there along its crest and `width` across it, each a share of the way between
+ *  the squares' middles, and `height` high, in world units, from the first to the second of each, seeded from the
+ *  pair. Its crest runs `slant` from across (the way down and to the east, as Civ1's), turned up to `turn` either way
+ *  by noise over the world, so it isn't the same everywhere; drawn in where it would come within `clear` of either
+ *  square's middle (as a share of its ellipse, so 1 is its edge), so units stand, roads meet and rivers run between
+ *  them, as between knolls; and left out where that leaves it under `least` long, or where it runs within `askew` of
+ *  the way between them, as it'd lie between them rather than across it. It's there as much as the land round it is
+ *  Hills, by the blend's weights: none at `share[0]` or less, so none on a square of anything else, even at a corner
+ *  where three of four squares are Hills; all of it from `share[1]`. So the land beside a block of hills is never
+ *  lifted. And as much as it's there, the squares' own knolls (`KNOLLS`) are lower, by up to `knolls` of their
+ *  height, so a block of hills reads as its ridges, with a few low knolls between.
+ */
+export const HILL_RIDGES = {
+  length: [0.5, 0.62],
+  width: [0.2, 0.27],
+  height: [0.15, 0.21],
+  slant: Math.PI / 4,
+  turn: Math.PI / 6,
+  clear: 1.15,
+  least: 0.3,
+  askew: Math.PI / 6,
+  share: [0.8, 0.95],
+  knolls: 0.75,
+  crest: 0.4,
+} as const;
+
+/**
+ * A ridge across the edge between two Hills squares (`HILL_RIDGES`): the middle of the edge from the middle of the
+ *  square that makes it (`mu`, `mv`); the way its crest runs (`du`, `dv`, a unit); how far it reaches along it and
+ *  across; and how high it is.
+ */
+export type HillRidge = {
+  mu: number;
+  mv: number;
+  du: number;
+  dv: number;
+  length: number;
+  width: number;
+  height: number;
+};
+
+/**
+ * How high a `HillRidge` lifts the land at (`pu`, `pv`), from the middle of the square that makes it: smoothly from
+ *  nothing at the edge of its ellipse to its height along the middle of its crest (a raised cosine).
+ */
+export const hillRidgeHeight = (
+  { mu, mv, du, dv, length, width, height }: HillRidge,
+  pu: number,
+  pv: number
+): number => {
+  const ou = pu - mu,
+    ov = pv - mv,
+    // Along its crest, level for its middle `HILL_RIDGES.crest` either way, so the pieces of a ridge across a block of
+    //  hills join with no more than a gentle saddle between them.
+    along = Math.max(
+      0,
+      (Math.abs(ou * du + ov * dv) / length - HILL_RIDGES.crest) /
+        (1 - HILL_RIDGES.crest)
+    ),
+    across = (ov * du - ou * dv) / width,
+    out = Math.hypot(along, across);
+
+  return out < 1 ? (height * (1 + Math.cos(Math.PI * out))) / 2 : 0;
+};
+
+/**
+ * The ridge across the edge between the square at (`x`, `y`), whose middle's at (`cu`, `cv`), and its neighbour, whose
+ *  middle's (`bu`, `bv`) from its own, from `seed`, as it lies on the slant `angle` (`HILL_RIDGES`); or null where it'd
+ *  be too short to clear their middles.
+ */
+export const hillRidgeOf = (
+  x: number,
+  y: number,
+  salt: number,
+  seed: number,
+  bu: number,
+  bv: number,
+  angle: number
+): HillRidge | null => {
+  const between = (range: readonly [number, number], at: number): number =>
+      range[0] + (range[1] - range[0]) * chance(x, y, seed, salt + at),
+    apart = Math.hypot(bu, bv),
+    du = Math.cos(angle),
+    dv = Math.sin(angle),
+    width = apart * between(HILL_RIDGES.width, 1),
+    // Each middle, from the edge's: as far along its crest, and across it.
+    along = Math.abs((bu * du + bv * dv) / 2),
+    across = Math.abs((bv * du - bu * dv) / 2),
+    // As long as leaves each middle `clear` out of its ellipse, with its level crest.
+    room = HILL_RIDGES.clear ** 2 - (across / width) ** 2,
+    length = Math.min(
+      apart * between(HILL_RIDGES.length, 2),
+      room <= 0
+        ? Infinity
+        : along /
+            (HILL_RIDGES.crest + (1 - HILL_RIDGES.crest) * Math.sqrt(room))
+    );
+
+  return across < (apart / 2) * Math.sin(HILL_RIDGES.askew) ||
+    length < apart * HILL_RIDGES.least
+    ? null
+    : {
+        mu: bu / 2,
+        mv: bv / 2,
+        du,
+        dv,
+        length,
+        width,
+        height: between(HILL_RIDGES.height, 3),
+      };
+};
+
+/**
  * The knolls of the square at (`x`, `y`), from `seed`, inside a circle `inner` across from its middle: each its own
  *  size, round the middle, the same every time.
  */
@@ -421,12 +537,16 @@ export const knollHeight = (
 export const createRelief = ({
   layout,
   ranges: joined = true,
+  hillRidges: hillsJoined = true,
   seed = 1,
   source,
 }: {
   layout: GroundLayout;
   // Whether neighbouring peaks are joined into ranges: they are, unless asked not to (for the tests to compare).
   ranges?: boolean;
+  // Whether Hills squares that share an edge have a ridge across it (`HILL_RIDGES`): they do, unless asked not to (for
+  //  the tests to compare).
+  hillRidges?: boolean;
   seed?: number;
   source: ReliefSource;
 }): ReliefMap => {
@@ -446,6 +566,8 @@ export const createRelief = ({
     // How far a point's colour is taken from, across and down, so terrains' edges wander rather than run straight.
     wanderU = periodicNoise({ cell: 0.8, period, seed: seed + 5 }),
     wanderV = periodicNoise({ cell: 0.8, period, seed: seed + 6 }),
+    // Which way hills' ridges turn from their slant (`HILL_RIDGES`), slowly over the world.
+    hillTurn = periodicNoise({ cell: 3, period, seed: seed + 7 }),
     // Which noise each shape rides on. Noise depends on the point alone, not the square, so each is taken once a point.
     noiseFor: { [shape in ReliefShape]: 'rolling' | 'ridged' | null } = {
       flat: null,
@@ -464,6 +586,11 @@ export const createRelief = ({
     madeFrom: number[][] = [],
     // Which squares a range joins: peaks seen, on land.
     ranged: boolean[] = [],
+    // The hills' ridges across their edges that reach into each square, and where the middle of the square each was
+    //  made by is from its own, as with ranges (`HILL_RIDGES`); and which squares are Hills seen, on land.
+    hillRidgesIn: HillRidge[][] = [],
+    hillsFrom: number[][] = [],
+    hilled: boolean[] = [],
     // Which squares are a lake's (`terrain/lakes.ts`).
     lakes: boolean[] = [],
     // Which squares never seen have a square seen beside them, across an edge or a corner: those whose land carries on
@@ -696,6 +823,13 @@ export const createRelief = ({
       ({ relief, unknown }, at) =>
         !unknown && !water[at] && relief.shape === 'peaked'
     );
+
+    const wasHilled = hilled;
+
+    hilled = squares.map(
+      ({ relief, unknown }, at) =>
+        !unknown && !water[at] && relief.shape === 'knolls'
+    );
     frontier = squares.map(
       ({ unknown }, at) =>
         unknown &&
@@ -717,6 +851,28 @@ export const createRelief = ({
     ) {
       [ridgesIn, madeFrom] = ranges();
     }
+
+    // The hills' ridges, likewise, and the Hills beside each square that's changed that is or was Hills, whose ridge
+    //  to it has come or gone.
+    const hillsChanged = changed.filter(([x, y]) => {
+      const at = y * width + x;
+
+      return hilled[at] === true || wasHilled[at] === true;
+    });
+
+    if (hillsChanged.length > 0) {
+      [hillRidgesIn, hillsFrom] = hillRidges();
+    }
+
+    hillsChanged.forEach(([x, y]) =>
+      (source.edgeNeighbours?.(x, y) ?? []).forEach(([nx, ny]) => {
+        const there = index(nx, ny);
+
+        if (there !== null && hilled[there] === true) {
+          reshaped.set(`${nx},${ny}`, [nx, ny]);
+        }
+      })
+    );
 
     changed.forEach(([x, y]) => {
       const at = y * width + x;
@@ -1056,6 +1212,89 @@ export const createRelief = ({
             ) >=
               REACH + corner
           ) {
+            continue;
+          }
+
+          const into = index(x + candidates[at]!, y + candidates[at + 1]!);
+
+          if (into !== null) {
+            listed[into]?.push(ridge);
+            offsetsOf[into]?.push(ou, ov);
+          }
+        }
+      });
+    });
+
+    return [listed, offsetsOf];
+  };
+
+  // The hills' ridges (`HILL_RIDGES`): one across each edge two Hills squares share, made by one of them, and listed for
+  //  each square it reaches into, with where the middle of the square that made it is from that square's.
+  const hillRidges = (): [HillRidge[][], number[][]] => {
+    const listed: HillRidge[][] = squares.map(() => []),
+      offsetsOf: number[][] = squares.map(() => []),
+      corner = Math.max(cornerOf(0), cornerOf(1)),
+      neighboursOf = source.edgeNeighbours ?? (() => []);
+
+    if (!hillsJoined) {
+      return [listed, offsetsOf];
+    }
+
+    squares.forEach((_, at) => {
+      if (hilled[at] !== true) {
+        return;
+      }
+
+      const x = at % width,
+        y = Math.floor(at / width),
+        [cu, cv] = layout.centre(x, y),
+        steps = new Map<string, [number, number]>();
+
+      neighboursOf(x, y).forEach(([nx, ny]) => {
+        const there = index(nx, ny);
+
+        if (there !== null && hilled[there] === true) {
+          stepsTo(x, y, nx, ny).forEach(([dx, dy]) =>
+            steps.set(`${dx},${dy}`, [dx, dy])
+          );
+        }
+      });
+
+      steps.forEach(([dx, dy]) => {
+        // Made by the other end.
+        if (dy < 0 || (dy === 0 && dx < 0)) {
+          return;
+        }
+
+        const [tu, tv] = layout.centre(x + dx, y + dy),
+          bu = tu - cu,
+          bv = tv - cv,
+          // Its slant, by the noise at the middle of the edge, so both ends see the same.
+          angle =
+            HILL_RIDGES.slant +
+            HILL_RIDGES.turn * hillTurn(cu + bu / 2, cv + bv / 2),
+          ridge = hillRidgeOf(
+            x,
+            y,
+            40 + (dy + 2) * 20 + (dx + 2) * 4,
+            seed,
+            bu,
+            bv,
+            angle
+          );
+
+        if (ridge === null) {
+          return;
+        }
+
+        const near = (Math.max(ridge.length, ridge.width) + corner) ** 2,
+          candidates = reachOfRidges[y & 1] ?? [];
+
+        for (let at = 0; at < candidates.length; at += 4) {
+          const ou = candidates[at + 2]!,
+            ov = candidates[at + 3]!;
+
+          if ((ou - ridge.mu) ** 2 + (ov - ridge.mv) ** 2 >= near) {
             continue;
           }
 
@@ -1650,6 +1889,8 @@ export const createRelief = ({
 
     let total = 0,
       blended = 0,
+      // The Hills squares' part of the height's weights, for their ridges (`HILL_RIDGES`).
+      hilly = 0,
       peaks = 0,
       shades = 0,
       // Each surface's share, weighed as the colour is, but of squares seen alone: a square never seen has none.
@@ -1712,6 +1953,10 @@ export const createRelief = ({
         }
 
         total += w;
+
+        if (relief.shape === 'knolls' && !square.unknown && !square.water) {
+          hilly += w;
+        }
 
         if (square.lake !== null && !square.unknown) {
           if (square.water) {
@@ -1803,14 +2048,41 @@ export const createRelief = ({
       });
     }
 
-    // Its own square's knolls, where it's a set of hills (`KNOLLS`): each inside it, so only its own reach it.
-    const knolled =
-        ownSquare.knolls.length === 0
+    // Its own square's knolls, where it's a set of hills (`KNOLLS`): each inside it, so only its own reach it. And the
+    //  hills' ridges across the edges between Hills squares near it (`HILL_RIDGES`), as much as the land's Hills here:
+    //  the highest of all of them.
+    const hillsThrough = hillRidgesIn[own] ?? [],
+      hillsShare =
+        hillsThrough.length === 0 || total === 0
+          ? 0
+          : smooth(HILL_RIDGES.share[0], HILL_RIDGES.share[1], hilly / total),
+      knolled =
+        ownSquare.knolls.length === 0 && hillsShare === 0
           ? 0
           : (() => {
-              const [ou, ov] = layout.centre(x0, y0);
+              const [ou, ov] = layout.centre(x0, y0),
+                hillsMakers = hillsFrom[own] ?? [];
+              let top =
+                ownSquare.knolls.length === 0
+                  ? 0
+                  : knollHeight(ownSquare.knolls, u - ou, v - ov) *
+                    (1 - HILL_RIDGES.knolls * hillsShare);
 
-              return knollHeight(ownSquare.knolls, u - ou, v - ov);
+              if (hillsShare > 0) {
+                hillsThrough.forEach((ridge, which) => {
+                  top = Math.max(
+                    top,
+                    hillsShare *
+                      hillRidgeHeight(
+                        ridge,
+                        u - ou + (hillsMakers[which * 2] ?? 0),
+                        v - ov + (hillsMakers[which * 2 + 1] ?? 0)
+                      )
+                  );
+                });
+              }
+
+              return top;
             })(),
       carried = (total > 0 ? blended / total : 0) + mountains + knolled,
       // How much of the whole blend it takes, water squares and all, rather than the land squares' alone (squares never
