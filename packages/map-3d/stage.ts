@@ -49,7 +49,7 @@ import { ChunkMesh } from './terrain/chunks';
 import { puffAt } from './markers/puff';
 import landMaterial from './landMaterial';
 import makeOverlayMaterial from './overlayMaterial';
-import { STILL_PLANTS, WIND_GLSL, blow, replaced, windUniforms } from './wind';
+import { STILL_PLANTS, blow, leanInstances, windUniforms } from './wind';
 import { HighlightMesh } from './highlight';
 import { Tone, litColours } from './battleLights';
 import { WORKED_LIGHT } from './workedSquares';
@@ -238,10 +238,14 @@ export interface Stage {
   flowRivers?(seconds: number, moving: boolean): void;
   /**
    * The plants swaying in the wind (`wind.ts`), as it's blown by `seconds` in by the clock; or, not `moving`, leaning
-   *  still, as they're drawn with less motion asked for. Says whether any that sway were in sight when the map was
-   *  last drawn, so another frame is to be drawn for them, near enough.
+   *  still, as they're drawn with less motion asked for.
    */
-  blowPlants?(seconds: number, moving: boolean): boolean;
+  blowPlants?(seconds: number, moving: boolean): void;
+  /**
+   * Whether any plants that sway in the wind were in sight when the map was last drawn, so another frame is to be
+   *  drawn for them, near enough.
+   */
+  plantsInSight?(): boolean;
   /**
    * The fish drawn on specials by sets' models that swim near the camera (`swimming.ts`), each where it's laid, by its
    *  key (as `idleBeasts`'): those with room to.
@@ -898,32 +902,8 @@ export const createStage: StageFactory = (
 
       if (tall !== null) {
         material.userData[SWAYS] = true;
-        material.onBeforeCompile = (shader) => {
-          shader.uniforms['windPhase'] = wind.windPhase;
-          shader.uniforms['windWave'] = wind.windWave;
-          shader.uniforms['plantTall'] = { value: tall };
-          shader.vertexShader = `${WIND_GLSL}uniform float plantTall;
-${replaced(
-  shader.vertexShader,
-  '#include <project_vertex>',
-  `vec4 mvPosition = vec4(transformed, 1.0);
-#ifdef USE_INSTANCING
-  mvPosition = instanceMatrix * mvPosition;
-  {
-    // Its foot, where the copy stands in its chunk, and on the world's ground; and how tall the copy's drawn.
-    vec3 plantFoot = instanceMatrix[3].xyz;
-    mvPosition.xz += windLean(
-      (modelMatrix * vec4(plantFoot, 1.0)).xz,
-      plantFoot.xz,
-      mvPosition.y - plantFoot.y,
-      length(instanceMatrix[1].xyz) * plantTall
-    );
-  }
-#endif
-mvPosition = modelViewMatrix * mvPosition;
-gl_Position = projectionMatrix * mvPosition;`
-)}`;
-        };
+        material.onBeforeCompile = (shader) =>
+          leanInstances(shader, wind, tall);
         material.customProgramCacheKey = () => 'plant-wind';
       }
 
@@ -2605,11 +2585,10 @@ gl_Position = projectionMatrix * mvPosition;`
     flowRivers: (seconds, moving): void => {
       flowRivers(riverWater, seconds, moving);
     },
-    blowPlants: (seconds, moving): boolean => {
+    blowPlants: (seconds, moving): void => {
       blow(wind, seconds, moving);
-
-      return swaySeen;
     },
+    plantsInSight: (): boolean => swaySeen,
     idleSpecials: (keys, seconds): boolean => {
       const beastOf = (key: string): Beast | undefined => {
           const chunk = beastsAt.get(key);
@@ -3142,7 +3121,8 @@ gl_Position = projectionMatrix * mvPosition;`
             return;
           }
 
-          // Swaying in the wind, unless every plant it draws is too stiff to (`STILL_PLANTS`).
+          // Swaying in the wind, unless every plant it draws is too stiff to (`STILL_PLANTS`): one model a set names
+          //  for both a rock and a tree sways as the tree, rocks too, as it's drawn with one material.
           const key = modelKey(url, id),
             made = plantModelOf(
               model,

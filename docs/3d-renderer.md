@@ -858,8 +858,9 @@ How plants are placed:
   - **Drawn** in the shaders of what draws plants, by one pair of uniforms the stage moves (`blow`): the overlay's
     (`overlayMaterial.ts`), for the built-in set's shapes laid in it, from each point's plant's foot, how far up it the
     point is and how tall it is (`OverlayMesh#sway`, from runs laid by `Layer#swayed`); and a set's plants' materials
-    (`plantMaterialOf` in `stage.ts`), from each copy's matrix, its foot where it stands and its height as drawn.
-    Shadows don't sway: the shadow's drawn as the plant stands still.
+    (`leanInstances`, for `plantMaterialOf` in `stage.ts`), from each copy's matrix, its foot where it stands and its
+    height as drawn. Shadows don't sway: the shadow's drawn as the plant stands still, and a plant's lit from where it
+    stands, leaning only where it's drawn, so it finds that shadow.
   - **Reduced motion:** the plants lean as they do at the wind's start, and stay so.
   - **Cost:** a few dozen instructions more a point of what's laid and of a set's plants. Where plants that sway are in
     sight, as the land was last drawn (each copy's bounds against the view), and the camera's as near as units idle

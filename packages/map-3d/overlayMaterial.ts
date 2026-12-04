@@ -69,17 +69,24 @@ varying vec2 vGrain;
 varying vec2 vGrainShift;
 varying vec2 vFieldGround;
 ${WIND_GLSL}${replaced(
-      shader.vertexShader,
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
+      replaced(
+        shader.vertexShader,
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
   vGrain = grain;
   vGrainShift = grainShift;
   // Where it is on its chunk's ground, east and south of its corner, the same at every copy of the world; and where
   //  that corner is in the texture (\`OverlayMesh#grainShift\`), so a plot's texture runs on into the next chunk.
-  vFieldGround = transformed.xz;
-  // A plant's point leaning in the wind, by where its plant stands, on its chunk and on the world's ground, how far up
-  //  it it is, and how tall it is: none for what's not a plant.
-  transformed.xz += windLean((modelMatrix * vec4(sway.x, 0.0, sway.y, 1.0)).xz, sway.xy, sway.z, sway.w);`
+  vFieldGround = transformed.xz;`
+      ),
+      '#include <project_vertex>',
+      // A plant's point leaning in the wind, by where its plant stands, on its chunk and on the world's ground, how far
+      //  up it it is, and how tall it is: none for what's not a plant. Only where it's drawn, not where it's lit from
+      //  (\`worldpos_vertex\`), as its shadow's cast standing still: so it finds its shadow where it was cast.
+      `vec3 windTransformed = transformed;
+  windTransformed.xz += windLean((modelMatrix * vec4(sway.x, 0.0, sway.y, 1.0)).xz, sway.xy, sway.z, sway.w);
+  vec4 mvPosition = modelViewMatrix * vec4(windTransformed, 1.0);
+  gl_Position = projectionMatrix * mvPosition;`
     )}`;
     shader.fragmentShader = `uniform sampler2D fieldGrain;
 uniform float fieldTile;

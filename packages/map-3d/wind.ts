@@ -1,4 +1,4 @@
-// The wind plants lean and sway in (#1512, docs/3d-renderer.md §5.4): one wind over the whole world, blowing the
+// The wind plants lean and sway in (#1512, docs/3d-renderer.md §5.1): one wind over the whole world, blowing the
 //  same way everywhere, in gusts that roll across the land with it. A plant leans more the higher up it is, none at
 //  its foot, a small plant further for its height than a tree; and how far it leans rises and falls with the gusts
 //  passing, each plant a little out of step with its neighbours. Drawn in the shaders of what draws plants: the
@@ -122,4 +122,44 @@ export const replaced = (shader: string, chunk: string, by: string): string => {
   }
 
   return shader.replace(chunk, by);
+};
+
+/**
+ * A set's plants' vertex `shader` (three.js's, drawing copies of a model) leaning each copy in `wind`: each point by
+ *  how far above the copy's foot it is (its origin, where it stands, as its matrix places it), its plant as tall as the
+ *  copy's drawn, `tall` (the model's height, in its own units) times how far up it's stretched. Only where it's drawn,
+ *  not where it's lit from (`worldpos_vertex`), so it finds the shadow it casts standing still.
+ */
+export const leanInstances = (
+  shader: {
+    uniforms: Record<string, { value: unknown }>;
+    vertexShader: string;
+  },
+  wind: WindUniforms,
+  tall: number
+): void => {
+  shader.uniforms['windPhase'] = wind.windPhase;
+  shader.uniforms['windWave'] = wind.windWave;
+  shader.uniforms['plantTall'] = { value: tall };
+  shader.vertexShader = `${WIND_GLSL}uniform float plantTall;
+${replaced(
+  shader.vertexShader,
+  '#include <project_vertex>',
+  `vec4 mvPosition = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  mvPosition = instanceMatrix * mvPosition;
+  {
+    // Its foot, where the copy stands in its chunk, and on the world's ground; and how tall the copy's drawn.
+    vec3 plantFoot = instanceMatrix[3].xyz;
+    mvPosition.xz += windLean(
+      (modelMatrix * vec4(plantFoot, 1.0)).xz,
+      plantFoot.xz,
+      mvPosition.y - plantFoot.y,
+      length(instanceMatrix[1].xyz) * plantTall
+    );
+  }
+#endif
+mvPosition = modelViewMatrix * mvPosition;
+gl_Position = projectionMatrix * mvPosition;`
+)}`;
 };

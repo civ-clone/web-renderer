@@ -1,4 +1,4 @@
-// The wind the 3D map's plants sway in (#1512, docs/3d-renderer.md §5.4), without a GPU:
+// The wind the 3D map's plants sway in (#1512, docs/3d-renderer.md §5.1), without a GPU:
 //  - its gusts roll across the land a whole number of times round a world that repeats, so they meet themselves at
 //    its seam, and along the wind down one that doesn't;
 //  - it blows by the clock, round a gust's cycle; where less motion's asked for, it stays as it starts;
@@ -22,6 +22,7 @@ import {
   WIND,
   WIND_GLSL,
   blow,
+  leanInstances,
   replaced,
   windUniforms,
 } from '@civ-clone/ui-map-3d/wind';
@@ -250,16 +251,59 @@ const named = (...names: string[]) => names.map((_) => ({ _ })),
   );
 
   expect(
-    'the overlay’s points lean in the wind, after where they are on their ground’s taken, by the wind the stage blows',
+    'the overlay’s points lean in the wind where they’re drawn, not where they’re lit from (so they find their still shadows), after where they are on their ground’s taken, by the wind the stage blows',
     [
       shader.vertexShader.includes('attribute vec4 sway;'),
       shader.vertexShader.includes(WIND_GLSL),
       shader.vertexShader.indexOf('vFieldGround = transformed.xz;') <
-        shader.vertexShader.indexOf('transformed.xz += windLean('),
+        shader.vertexShader.indexOf('windTransformed.xz += windLean('),
+      shader.vertexShader.includes('#include <project_vertex>'),
+      shader.vertexShader.includes(
+        'vec4 mvPosition = modelViewMatrix * vec4(windTransformed, 1.0);'
+      ),
+      // Lit from where it stands: three.js's own, after it's drawn.
+      shader.vertexShader.indexOf('#include <worldpos_vertex>') >
+        shader.vertexShader.indexOf('windTransformed.xz += windLean('),
+      shader.vertexShader.includes('transformed.xz += windLean('),
       shader.uniforms['windPhase'] === wind.windPhase,
       shader.uniforms['windWave'] === wind.windWave,
     ],
-    [true, true, true, true, true]
+    [true, true, true, false, true, true, false, true, true]
+  );
+
+  // A set's plants', two models of different heights.
+  const instanced = (tall: number) => {
+      const plant = {
+        uniforms: {} as Record<string, { value: unknown }>,
+        vertexShader: ShaderLib.standard.vertexShader,
+      };
+
+      leanInstances(plant, wind, tall);
+
+      return plant;
+    },
+    pine = instanced(2.5),
+    wheat = instanced(0.4),
+    leaning = pine.vertexShader.indexOf('mvPosition.xz += windLean(');
+
+  expect(
+    'a set’s plants lean each copy where it’s drawn, by how far above its foot, as tall as it’s drawn, each model its own height, by the wind the stage blows',
+    [
+      pine.vertexShader.includes(WIND_GLSL),
+      pine.vertexShader.includes('uniform float plantTall;'),
+      pine.vertexShader.includes('#include <project_vertex>'),
+      ((placed: number) => placed >= 0 && leaning > placed)(
+        pine.vertexShader.indexOf('mvPosition = instanceMatrix * mvPosition;')
+      ),
+      leaning <
+        pine.vertexShader.indexOf('mvPosition = modelViewMatrix * mvPosition;'),
+      leaning < pine.vertexShader.indexOf('#include <worldpos_vertex>'),
+      pine.vertexShader.includes('length(instanceMatrix[1].xyz) * plantTall'),
+      [pine.uniforms['plantTall']?.value, wheat.uniforms['plantTall']?.value],
+      pine.uniforms['windPhase'] === wind.windPhase &&
+        wheat.uniforms['windWave'] === wind.windWave,
+    ],
+    [true, true, false, true, true, true, true, [2.5, 0.4], true]
   );
 
   let threw: string | null = null;

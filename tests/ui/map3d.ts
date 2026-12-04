@@ -316,7 +316,8 @@ const staged: string[] = [],
   // Each time the stage was asked to blow the plants about: how far in, by the clock, and whether it's moving; and
   //  whether it says any that sway are in sight.
   blowAsked: [number, boolean][] = [],
-  plantsSay = { swaying: false },
+  // And whether the next frame drawn brings some into sight, as panning onto the land from the sea would.
+  plantsSay = { swaying: false, comeIntoSight: false },
   // The fish drawn on specials that swim, as the stage says, and each time it was asked which swim: the fish, in order,
   //  and how far in, by the clock; and whether it says some do.
   fishLaid = new Map<string, [number, number]>(),
@@ -327,7 +328,14 @@ const staged: string[] = [],
   cloudCleared: [number, number][] = [],
   cloudSays = { clearing: 0 },
   fakeStage = (): Stage => ({
-    render: () => void staged.push('render'),
+    render: () => {
+      staged.push('render');
+
+      if (plantsSay.comeIntoSight) {
+        plantsSay.comeIntoSight = false;
+        plantsSay.swaying = true;
+      }
+    },
     clearCloud: (now, seconds) => {
       cloudCleared.push([now, seconds]);
 
@@ -422,9 +430,8 @@ const staged: string[] = [],
     },
     blowPlants: (seconds, moving) => {
       blowAsked.push([seconds, moving]);
-
-      return plantsSay.swaying;
     },
+    plantsInSight: () => plantsSay.swaying,
     swimmers: () => new Map(fishLaid),
     swim: (keys, seconds) => {
       swimAsked.push([[...keys].sort(), seconds]);
@@ -9085,11 +9092,17 @@ expect(
 
     const noneInSightStopped = runFrames(10) <= 2;
 
+    plantsSay.comeIntoSight = true;
+    glider.portal.render();
+
+    const cameIntoSightGoesOn = runFrames(10) >= 10;
+
+    plantsSay.swaying = false;
     runFrames();
     blowAsked.length = 0;
 
     expect(
-      'plants that sway in sight: the stage blows them by the clock, and frames go on for them; with motion reduced, they’re stilled and the frames stop; drawn back past where units idle, they stop, still blown; none in sight, none go on',
+      'plants that sway in sight: the stage blows them by the clock, and frames go on for them; with motion reduced, they’re stilled and the frames stop; drawn back past where units idle, they stop, still blown; none in sight, none go on; brought into sight by a frame, they go on after it',
       [
         firstBlow,
         blowGoesOn,
@@ -9098,8 +9111,9 @@ expect(
         drawnBackStopped,
         drawnBackBlown,
         noneInSightStopped,
+        cameIntoSightGoesOn,
       ],
-      [[[true, true]], true, true, true, true, true, true]
+      [[[true, true]], true, true, true, true, true, true, true]
     );
   }
 

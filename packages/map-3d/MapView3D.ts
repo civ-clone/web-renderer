@@ -4183,7 +4183,7 @@ export class MapView3D implements MapRenderer {
       this.#frameTime = performance.now() - started;
       this.#showStats();
 
-      if (idling) {
+      if (idling || this.#swaying()) {
         this.#ask();
       }
 
@@ -4263,7 +4263,7 @@ export class MapView3D implements MapRenderer {
       rising
     ) {
       this.#draw();
-    } else if (idling) {
+    } else if (idling || this.#swaying()) {
       this.#ask();
     }
   }
@@ -4277,8 +4277,9 @@ export class MapView3D implements MapRenderer {
       this.#idleBeasts(now, again),
       this.#swim(now, again),
       this.#flow(now, again),
-      this.#sway(now),
     ].some(Boolean);
+
+    this.#sway(now);
 
     if (this.#stage.idle === undefined) {
       return beasts;
@@ -4338,17 +4339,20 @@ export class MapView3D implements MapRenderer {
   }
 
   // The plants swaying in the wind (`Stage#blowPlants`), as it's blown by `now`; still, where they may not idle now
-  //  (less motion asked for). Says whether any sway in sight with the camera as near as units idle (`IDLE_DISTANCE`),
-  //  further out too small to be seen to, so another frame is to be drawn for them: none, still.
-  #sway(now: number): boolean {
-    if (this.#stage.blowPlants === undefined) {
-      return false;
-    }
+  //  (less motion asked for).
+  #sway(now: number): void {
+    this.#stage.blowPlants?.(now / 1000, this.#mayIdle());
+  }
 
-    const moving = this.#mayIdle(),
-      seen = this.#stage.blowPlants(now / 1000, moving);
-
-    return moving && seen && this.#orbit.distance <= IDLE_DISTANCE;
+  // Whether another frame's to be drawn for the plants swaying in the wind: any in sight as the map was just drawn
+  //  (`Stage#plantsInSight`, so plants first brought into sight by a frame go on swaying after it), with the camera as
+  //  near as units idle (`IDLE_DISTANCE`), further out too small to be seen to; none, still.
+  #swaying(): boolean {
+    return (
+      this.#mayIdle() &&
+      this.#orbit.distance <= IDLE_DISTANCE &&
+      (this.#stage.plantsInSight?.() ?? false)
+    );
   }
 
   // The beasts on specials idling (`Stage#idleSpecials`), as units are (`#idle`): those near the camera, the nearest
