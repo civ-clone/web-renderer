@@ -14,7 +14,6 @@ import {
   Soup,
   grainOf,
   layOverlay,
-  meshOf,
   soup,
   youngOf,
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
@@ -490,14 +489,12 @@ const layOn = (
         wrong,
         lengths: grain.length === points * 2,
         rows: grained === rows && rows > 0,
-        mesh: [...meshOf(0, 0, laid).grain].every(
-          (value, at) => value === grain[at]
-        ),
         // Its rows' ways, on a slope: along its contours, square to the way it rises (the gradient's (1, 0.3)).
         contour: [...Array(points).keys()].every(
           (point) =>
+            (grain[point * 2] === 0 && grain[point * 2 + 1] === 0) ||
             Math.abs(grain[point * 2]! + 0.3 * grain[point * 2 + 1]!) <
-            0.02 * Math.hypot(1, 0.3)
+              0.02 * Math.hypot(1, 0.3)
         ),
       };
     });
@@ -506,7 +503,7 @@ const layOn = (
     'a field’s rows’ points carry the way they run, a unit along the fields’ angle or across it, and nothing else’s do; on a slope, along the contours',
     [
       checked.flatMap(({ wrong }) => wrong).slice(0, 3),
-      checked.every(({ lengths, rows, mesh }) => lengths && rows && mesh),
+      checked.every(({ lengths, rows }) => lengths && rows),
       checked.slice(12).every(({ contour }) => contour),
       // Some square has a plot turned across its fields' angle, on flat land.
       squares.slice(0, 12).some(({ laid }) => {

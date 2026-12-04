@@ -27,7 +27,8 @@ type Makers = {
   wave: (across: number, down: number) => Noise;
   // `count` texels at the usual size, at this size.
   texels: (count: number) => number;
-  // Noise in cells about `cell` texels down and `stretch` times that across, repeating with the texture.
+  // Noise in cells about `cell` texels down and `stretch` times that across, repeating with the texture: its texture's
+  //  size a `stretch`th must fit two cells or more, or it doesn't vary across.
   streaks: (cell: number, stretch: number, salt: number) => Noise;
 };
 
@@ -259,11 +260,12 @@ export const FIELD_TILE = 0.5;
 export const FIELD_FURROWS = 24;
 
 // A field's soil and crop, laid along its rows (across the texture, `x`): furrows along them, darker streaks where
-//  they were worked unevenly, longer along the rows than across, and broad patches, lusher and thinner.
+//  they were worked unevenly, four times longer along the rows than across (four cells along the texture, so they
+//  don't run its whole length), and patches about half the texture across, lusher and thinner.
 const FIELD_RECIPE: Recipe = {
   grain: ({ wave, noise, streaks }) => {
     const furrows = wave(0, FIELD_FURROWS),
-      streaked = streaks(16, 6, 31),
+      streaked = streaks(8, 4, 31),
       patches = noise(64, 32);
 
     return (x, y) =>
