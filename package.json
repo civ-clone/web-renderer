@@ -163,6 +163,7 @@
     "test:lakes": "node tools/run-suite.js ui lakes",
     "test:flow": "node tools/run-suite.js ui flow",
     "test:ruins": "node tools/run-suite.js ui ruins",
+    "test:plots": "node tools/run-suite.js ui plots",
     "test:surfaces": "node tools/run-suite.js ui surfaces",
     "test:chunks": "node tools/run-suite.js ui chunks",
     "test:cover": "node tools/run-suite.js ui cover",

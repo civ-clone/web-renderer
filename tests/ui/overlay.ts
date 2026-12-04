@@ -2592,33 +2592,46 @@ expect(
         overlayFor(square(['Irrigation'], { terrain: 'Grassland' }), bigCity)!,
         place(17, 3)
       ),
-      overlaps = (a: Triangle[], b: Triangle[]) => {
-        const p = boundsOf(a),
-          q = boundsOf(b);
+      // Whether two convex shapes on the ground overlap by more than a hair: no line between them, along any of their
+      //  sides' normals (a triangle with no area has none along its sides, so its points are what count).
+      overlapping = (
+        a: readonly (readonly [number, number])[],
+        b: readonly (readonly [number, number])[]
+      ) =>
+        [a, b].every((shape) =>
+          shape.every(([pu, pv], index) => {
+            const [qu, qv] = shape[(index + 1) % shape.length]!,
+              axis = [qv - pv, pu - qu] as const,
+              length = Math.hypot(...axis);
 
-        return (
-          p.u[0]! < q.u[1]! &&
-          q.u[0]! < p.u[1]! &&
-          p.v[0]! < q.v[1]! &&
-          q.v[0]! < p.v[1]!
-        );
-      },
-      // A farm's walls, the farmhouse's and the barn's, square with the rows: those the rows run under, of each square,
-      //  and its yard, its haystacks or its silo, all together.
+            if (length < 1e-12) {
+              return true;
+            }
+
+            const on = (points: readonly (readonly [number, number])[]) =>
+                points.map(([u, v]) => (u * axis[0] + v * axis[1]) / length),
+              p = on(a),
+              q = on(b);
+
+            return (
+              Math.min(...p) < Math.max(...q) - 1e-6 &&
+              Math.min(...q) < Math.max(...p) - 1e-6
+            );
+          })
+        ),
+      // A farm's footprints, its farmhouse's, its barn's and its yard's (its haystacks or its silo): those the rows run
+      //  over, of each square, at whatever angle its rows lie.
       underRows = squares.flatMap((x) =>
         [['Irrigation'], ['Irrigation', 'Farmland']].map((improvements) => {
-          const triangles = trianglesOn(
-              overlayFor(square(improvements), [])!,
-              place(x, 3)
-            ),
-            walls = [
-              ...boxesOf(triangles.filter(isColour(farmhouse, barn))),
-              triangles.filter(isColour(straw, silo)),
-            ],
-            rows = triangles.filter((triangle) => !farmsteads(triangle));
+          const overlay = overlayFor(square(improvements), [])!,
+            { farm } = layOverlay(overlay, place(x, 3), soup()),
+            rows = trianglesOn(overlay, place(x, 3))
+              .filter((triangle) => !farmsteads(triangle))
+              .map(({ points }) => points.map(([u, , v]) => [u, v] as const));
 
-          return walls.filter((box) => rows.some((row) => overlaps([row], box)))
-            .length;
+          return farm.filter((corners) =>
+            rows.some((row) => overlapping(row, corners))
+          ).length;
         })
       ),
       // How far past its square's edges what's laid on a square reaches, at the most.

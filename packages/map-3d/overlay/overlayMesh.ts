@@ -71,6 +71,14 @@ import celebrationPieces from './celebration';
 import { EraLook, ROOFS, STOREY, UNDATED, buildingOf, lookOf } from './eras';
 import { ditherRank } from './thinning';
 import { standAt } from './stands';
+import {
+  FIELD,
+  Frame,
+  fieldAngle,
+  plotsOf,
+  reachIn,
+  spanInside,
+} from './plots';
 import { CROPS, CROP_GROUNDS, CropKind, cropAt, sownWith } from './crops';
 import { wonderSiteOn } from './wonders';
 import {
@@ -1964,10 +1972,12 @@ export const channelAcross = (
   return low === Infinity ? null : [low - GAP, high + GAP];
 };
 
-// Rows of crops across the square, with ditches between them (docs/3d-renderer.md §5.4): sown with a crop that suits
-//  its land and its latitude (`crops.ts`), each row in its crop's colour with its plants standing on it; more rows on
-//  farmland, sown with two crops in turn. They give way to a city's houses on the square, stopping short of them, and to
-//  the rivers through it, stopping short of their channels.
+// A square's fields (docs/3d-renderer.md §5.4): a patchwork of plots (`plotsOf`, `plots.ts`), with margins between
+//  them and ditches along some, at the fields' angle (`fieldAngle`): along the land's contours where it slopes. Each
+//  plot's rows are sown with a crop that suits its land and its latitude (`crops.ts`), each row in its crop's colour
+//  with its plants standing on it, smaller and greener where the plot's young, and none on bare earth where it's
+//  fallow; more rows on farmland, sown with two crops in turn. They give way to a city's houses on the square,
+//  stopping short of them, and to the rivers through it, stopping short of their channels.
 const fields = (
   layer: Layer,
   kind: 'irrigation' | 'farmland',
@@ -1976,45 +1986,160 @@ const fields = (
   claims: readonly (readonly [number, number, number])[],
   walks: Walks
 ): void => {
-  const { centre, inner, period, latitude } = layer.place,
+  const { centre, inner, period, latitude, outline, seed } = layer.place,
     latitudeAt = layer.place.latitudeAt ?? (() => latitude),
     sown = sownWith(
       cropAt(terrain, centre[0], centre[1], period, latitudeAt),
       kind === 'farmland'
     ),
-    rows = kind === 'farmland' ? 6 : 4,
-    // Inside the square's outline, a diamond or a hex as much as a square, so fields don't run into their neighbours'.
-    reach = inner * 0.9,
-    width = (reach * 2) / rows,
-    pieces = (v: number, wide: number) =>
-      rowAround(
-        centre[0] - reach,
-        centre[0] + reach,
-        v,
-        wide,
-        houses,
-        layer.channels
-      );
-
-  for (let row = 0; row < rows; row++) {
-    const crop = sown[row % sown.length]!,
-      v = centre[1] - reach + width * (row + 0.5),
-      wide = width * 0.8;
-
-    pieces(v, wide).forEach(([a, b], piece) => {
-      layer.strip([a, v], [b, v], wide, CROPS[crop].ground, LIFT.field);
-      sow(layer, crop, [a, b], v, wide, row * 16 + piece, claims, walks);
+    // As far apart as the rows of a square's fields were, side by side across the biggest square inside its outline.
+    width = (inner * FIELD.reach * 2) / (kind === 'farmland' ? 6 : 4),
+    angle = fieldAngle({
+      centre,
+      period,
+      heightAt: (u, v) => layer.place.heightAt(u, v),
+    }),
+    { plots, ditches } = plotsOf({
+      centre,
+      outline,
+      angle,
+      contour: steepness(layer.place) >= FIELD.slopeTo,
+      kind,
+      fraction: (n) => fraction(seed, n),
+    }),
+    // What's in a frame's way, as it has them: houses' corners, rivers' channels.
+    inFrame = (frame: Frame) => ({
+      houses: houses.map((corners) =>
+        corners.map(([u, v]) => frame.into(u, v))
+      ),
+      channels: layer.channels.map(
+        ([a, b, reach]) =>
+          [frame.into(...a), frame.into(...b), reach] as [
+            readonly [number, number],
+            readonly [number, number],
+            number
+          ]
+      ),
     });
 
-    if (row > 0) {
-      const ditch = centre[1] - reach + width * row;
+  // Each plot's rows, as far as they're laid: cut to the square's outline and clear of what's in their way.
+  const laid = plots.map(({ frame, from, to, stage }) => {
+      const polygon = reachIn(frame, outline),
+        { houses: around, channels } = inFrame(frame),
+        // About `width` apart (up to a quarter more, rather than squeezing in a row), filling the plot.
+        rows = Math.max(1, Math.ceil((to[1] - from[1]) / width - 0.25)),
+        step = (to[1] - from[1]) / rows,
+        wide = step * 0.8;
 
-      pieces(ditch, 0.016).forEach(([a, b]) =>
-        layer.strip([a, ditch], [b, ditch], 0.016, DITCH, LIFT.ditch)
-      );
-    }
-  }
+      return {
+        frame,
+        stage,
+        wide,
+        rows: Array.from({ length: rows }, (_, row) => {
+          const t = from[1] + step * (row + 0.5),
+            span = spanInside(polygon, t, wide);
+
+          return {
+            row,
+            t,
+            pieces:
+              span === null
+                ? []
+                : rowAround(
+                    Math.max(from[0], span[0]),
+                    Math.min(to[0], span[1]),
+                    t,
+                    wide,
+                    around,
+                    channels
+                  ),
+          };
+        }),
+      };
+    }),
+    // The first plot with any of its rows laid is ripe, where the first of all has none left, so a square always shows
+    //  its crop.
+    first = laid.findIndex(({ rows }) =>
+      rows.some(({ pieces }) => pieces.length > 0)
+    );
+
+  laid.forEach(({ frame, stage: given, wide, rows }, plot) => {
+    const stage = plot === first ? 'ripe' : given;
+
+    rows.forEach(({ row, t, pieces }) => {
+      const crop = sown[row % sown.length]!;
+
+      pieces.forEach(([a, b], piece) => {
+        layer.strip(
+          frame.at(a, t),
+          frame.at(b, t),
+          wide,
+          stage === 'fallow'
+            ? FALLOW
+            : stage === 'young'
+            ? youngOf(crop)
+            : CROPS[crop].ground,
+          LIFT.field
+        );
+
+        if (stage !== 'fallow') {
+          sow(
+            layer,
+            crop,
+            [a, b],
+            t,
+            wide,
+            plot * 256 + row * 16 + piece,
+            claims,
+            walks,
+            frame,
+            stage === 'young' ? YOUNG.size : 1
+          );
+        }
+      });
+    });
+  });
+
+  ditches.forEach(({ frame, t, span }) => {
+    const { houses: around, channels } = inFrame(frame);
+
+    rowAround(span[0], span[1], t, DITCH_WIDE, around, channels).forEach(
+      ([a, b]) =>
+        layer.strip(
+          frame.at(a, t),
+          frame.at(b, t),
+          DITCH_WIDE,
+          DITCH,
+          LIFT.ditch
+        )
+    );
+  });
 };
+
+// How steep the land is at a square's middle, rising for a unit across, as `fieldAngle` has it.
+const steepness = (place: OverlayPlace): number => {
+  const [u, v] = place.centre,
+    e = FIELD.slopeStep;
+
+  return Math.hypot(
+    (place.heightAt(u + e, v) - place.heightAt(u - e, v)) / (2 * e),
+    (place.heightAt(u, v + e) - place.heightAt(u, v - e)) / (2 * e)
+  );
+};
+
+/** A fallow plot's bare earth. */
+export const FALLOW = '#7b6448';
+
+// A ditch's width; and a young crop's green, how far its row's colour is towards it, and how big its plants are
+//  against a ripe crop's.
+const DITCH_WIDE = 0.016,
+  YOUNG = { green: '#6e9a3c', share: 0.55, size: 0.6 } as const;
+
+/** A young crop's row's colour: its ripe colour, `YOUNG.share` of the way to `YOUNG.green`. */
+export const youngOf = (crop: CropKind): string =>
+  `#${new Color(CROPS[crop].ground)
+    .lerp(new Color(YOUNG.green), YOUNG.share)
+    .getHexString()}`;
 
 // How big a crop's plants are against their usual (`PLANT_HEIGHT`), from the smallest to the biggest; a date grove's
 //  palms smaller than a wild one's; and how far, in its plants' spacing, each is jittered from its place.
@@ -2052,7 +2177,9 @@ const sow = (
   wide: number,
   piece: number,
   claims: readonly (readonly [number, number, number])[],
-  walks: Walks
+  walks: Walks,
+  frame: Frame,
+  scale: number
 ): void => {
   const { seed, centre } = layer.place,
     // Whether something taking `room` at (`x`, `y`) is clear of the ways units walk off the square (`walksIn`).
@@ -2064,11 +2191,12 @@ const sow = (
         ([from, to]) => distanceTo(x, y, from, to) >= WALK_ROOM + room
       ),
     { spacing, colour, detail, tree } = CROPS[crop],
-    usual = crop === 'palm' ? GROVE_PALM : 1,
+    usual = (crop === 'palm' ? GROVE_PALM : 1) * scale,
     // How far one reaches round where it stands, at its usual size.
     reach = roomOf(layer.place, crop),
     biggest = Math.min(usual * SOWN[1], (wide / 2 + GAP) / reach),
-    step = PLANT_HEIGHT[crop] * usual * spacing,
+    // As far apart as at its full size, so a young crop's plants are smaller, not closer together.
+    step = PLANT_HEIGHT[crop] * (usual / scale) * spacing,
     // Where along the piece they may stand, and how far either side of the row's middle.
     inset = reach * biggest,
     length = b - a - 2 * inset,
@@ -2082,7 +2210,7 @@ const sow = (
   for (let i = 0; i < along; i++) {
     for (let j = 0; j < across; j++) {
       const n = 3000 + piece * 4096 + (i * across + j) * 8,
-        u = Math.min(
+        x = Math.min(
           b - inset,
           Math.max(
             a + inset,
@@ -2092,7 +2220,7 @@ const sow = (
               (fraction(seed, n) * 2 - 1) * jitter
           )
         ),
-        w = Math.min(
+        y = Math.min(
           v + spread,
           Math.max(
             v - spread,
@@ -2101,9 +2229,11 @@ const sow = (
               (fraction(seed, n + 1) * 2 - 1) * jitter
           )
         ),
+        [u, w] = frame.at(x, y),
+        // A vine row's along its row: its length along `x`, turned about up as the frame is (`Layer#solid`).
         facing =
           crop === 'vines'
-            ? (fraction(seed, n + 3) - 0.5) * 0.2
+            ? (fraction(seed, n + 3) - 0.5) * 0.2 - frame.angle
             : fraction(seed, n + 3) * Math.PI * 2;
       let size = Math.min(
         biggest,
@@ -3806,8 +3936,16 @@ export const MINE_COLOURS = {
   iron: IRON,
 } as const;
 
-/** The colours fields are drawn in: each crop's rows (`crops.ts`), and the ditches between them. */
-export const FIELD_COLOURS: readonly string[] = [...CROP_GROUNDS, DITCH];
+/**
+ * The colours fields are drawn in: each crop's rows (`crops.ts`), ripe and young, a fallow plot's bare earth, and the
+ *  ditches between them.
+ */
+export const FIELD_COLOURS: readonly string[] = [
+  ...CROP_GROUNDS,
+  ...(Object.keys(CROPS) as CropKind[]).map(youngOf),
+  FALLOW,
+  DITCH,
+];
 
 /**
  * The colours a farm's buildings are drawn in, among its fields, none a city's: its farmhouse's walls and roof, its
