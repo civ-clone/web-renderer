@@ -476,7 +476,9 @@ ids.forEach((topologyId) => {
       ),
       compiled.fragmentShader.includes('riverSeaShare * (1.0 - white)'),
       // Read round it only where the land under it is low enough to count.
-      compiled.fragmentShader.includes('if (vRiverLand < '),
+      compiled.fragmentShader.includes(
+        'if (vRiverLand < 0.012) for (int riverAround = 0; riverAround < 16; riverAround++)'
+      ),
       compiled.fragmentShader.includes('vToSea * (1.0 - white)'),
     ],
     [
