@@ -23,6 +23,7 @@ import {
   Group,
   HemisphereLight,
   FrontSide,
+  Frustum,
   IcosahedronGeometry,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -48,6 +49,7 @@ import { ChunkMesh } from './terrain/chunks';
 import { puffAt } from './markers/puff';
 import landMaterial from './landMaterial';
 import makeOverlayMaterial from './overlayMaterial';
+import { blow, isStill, leanInstances, windUniforms } from './wind';
 import { HighlightMesh } from './highlight';
 import { Tone, litColours } from './battleLights';
 import { WORKED_LIGHT } from './workedSquares';
@@ -234,6 +236,16 @@ export interface Stage {
    *  still, as it's drawn with less motion asked for.
    */
   flowRivers?(seconds: number, moving: boolean): void;
+  /**
+   * The plants swaying in the wind (`wind.ts`), as it's blown by `seconds` in by the clock; or, not `moving`, leaning
+   *  still, as they're drawn with less motion asked for.
+   */
+  blowPlants?(seconds: number, moving: boolean): void;
+  /**
+   * Whether any plants that sway in the wind were in sight when the map was last drawn, so another frame is to be
+   *  drawn for them, near enough.
+   */
+  plantsInSight?(): boolean;
   /**
    * The fish drawn on specials by sets' models that swim near the camera (`swimming.ts`), each where it's laid, by its
    *  key (as `idleBeasts`'): those with room to.
@@ -719,6 +731,10 @@ export const plantReachOf = (geometries: readonly BufferGeometry[]): number => {
 // Where a drawn copy's plants of a model keep how many they are, all of them, as fewer may be drawn.
 const ALL_PLANTS = 'allPlants';
 
+// Which drawn copies of what's laid on the land have plants that sway in the wind, as its `userData` says, and which
+//  plants' materials sway, as theirs says (`wind.ts`).
+const SWAYS = 'sways';
+
 // The sun's shadow map's size, in texels a side, and how far the sun is from what it lights (its offset below).
 const SHADOW_MAP = 2048,
   SUN_DISTANCE = Math.hypot(...SUN_FROM);
@@ -806,6 +822,8 @@ export const createStage: StageFactory = (
       400
     ),
     land = new Group(),
+    // The wind the plants sway in (`wind.ts`), the same for every plant: its gusts fitted to the world's period.
+    wind = windUniforms(period),
     // The land's colour at each point, and its surfaces' detail over it (`landMaterial.ts`).
     { material, detail } = landMaterial(period, ground.rows * ground.spacingV),
     sun = new DirectionalLight(SUN, 2.6),
@@ -861,14 +879,16 @@ export const createStage: StageFactory = (
     plantModels = new Map<string, PlantModel>(),
     // A part's material, as a plant's model's drawn: its shadow's cut out as its leaves are, as three.js makes a
     //  shadow's material from it (its map, its alpha test, its side and its clipping).
-    plantMaterialOf = ({
-      map,
-      cutout,
-      doubleSided,
-    }: Pick<
-      ModelPart,
-      'map' | 'cutout' | 'doubleSided'
-    >): MeshStandardMaterial => {
+    //  Where it's of a model `tall` tall in its own units that sways in the wind, each copy leans as the wind has it
+    //  (`wind.ts`), weighed by how far above its foot each point is, and how tall the copy's drawn; its shadow doesn't.
+    plantMaterialOf = (
+      {
+        map,
+        cutout,
+        doubleSided,
+      }: Pick<ModelPart, 'map' | 'cutout' | 'doubleSided'>,
+      tall: number | null = null
+    ): MeshStandardMaterial => {
       const material = new MeshStandardMaterial({
         map,
         roughness: 0.85,
@@ -880,10 +900,18 @@ export const createStage: StageFactory = (
 
       material.clippingPlanes = overlayMaterial.clippingPlanes;
 
+      if (tall !== null) {
+        material.userData[SWAYS] = true;
+        material.onBeforeCompile = (shader) =>
+          leanInstances(shader, wind, tall);
+        material.customProgramCacheKey = () => 'plant-wind';
+      }
+
       return material;
     },
     // A model drawing plants made ready: its parts' materials, clipped as what's laid on the land is.
-    plantModelOf = (model: LoadedModel): PlantModel => {
+    //  Swaying in the wind where it `sways`.
+    plantModelOf = (model: LoadedModel, sways = false): PlantModel => {
       const box = new Box3();
 
       model.parts.forEach(({ geometry }) => {
@@ -891,12 +919,14 @@ export const createStage: StageFactory = (
         box.union(geometry.boundingBox!);
       });
 
+      const height = Math.max(box.max.y, 1e-6);
+
       return {
         parts: model.parts.map((part) => ({
           geometry: part.geometry,
-          material: plantMaterialOf(part),
+          material: plantMaterialOf(part, sways ? height : null),
         })),
-        height: Math.max(box.max.y, 1e-6),
+        height,
         reach: plantReachOf(model.parts.map(({ geometry }) => geometry)),
         thinned: true,
       };
@@ -923,8 +953,9 @@ export const createStage: StageFactory = (
         },
       };
     },
-    // What's laid on the land, and its fields' texture (`overlayMaterial.ts`).
-    { material: overlayMaterial, grain: fieldGrain } = makeOverlayMaterial(),
+    // What's laid on the land, and its fields' texture (`overlayMaterial.ts`), its plants swaying in the wind.
+    { material: overlayMaterial, grain: fieldGrain } =
+      makeOverlayMaterial(wind),
     // Smog over pollution: see-through, each point as solid as it says, its colour lit by nothing, as haze is; drawn
     //  after what's solid, writing no depth, so what's behind it shows through and its layers don't hide each other.
     //  Clipped past a pole the view's stopped at, as what's laid on the land is.
@@ -1870,17 +1901,53 @@ export const createStage: StageFactory = (
 
         mesh.count = Math.ceil(all * share);
       });
+    };
+  // Whether any plants that sway in the wind were in sight when last drawn.
+  let swaySeen = false;
+
+  const inSight = new Frustum(),
+    seenFrom = new Matrix4(),
+    // Whether any of a copy's plants that sway are in sight.
+    swaysInSight = (copy: Object3D): boolean => {
+      const spheres = [
+        (copy as Mesh).geometry?.boundingSphere ?? null,
+        ...copy.children
+          .filter(
+            (child) =>
+              ((child as InstancedMesh).material as Material | undefined)
+                ?.userData?.[SWAYS] === true
+          )
+          .map((child) => (child as InstancedMesh).boundingSphere),
+      ];
+
+      return spheres.some((sphere) => {
+        if (sphere === null || sphere.radius <= 0) {
+          return false;
+        }
+
+        return inSight.intersectsSphere(
+          reach.copy(sphere).applyMatrix4(copy.matrixWorld)
+        );
+      });
     },
     thinPlants = (): void => {
       camera.getWorldDirection(forward);
+      inSight.setFromProjectionMatrix(
+        seenFrom.multiplyMatrices(
+          camera.projectionMatrix,
+          camera.matrixWorldInverse
+        )
+      );
 
       // The page's pixels a thing one unit tall stands, one unit deep into the view.
       const focal =
         viewHeight / (2 * Math.tan((camera.fov * Math.PI) / 180 / 2));
 
+      swaySeen = false;
       overlays.forEach(({ drawn }) => {
         for (const copy of drawn) {
           thinCopy(copy, focal);
+          swaySeen ||= copy.userData[SWAYS] === true && swaysInSight(copy);
         }
       });
     };
@@ -2041,6 +2108,15 @@ export const createStage: StageFactory = (
         'grainShift',
         new BufferAttribute(mesh.grainShift, 2)
       );
+      // Where each point's plant stands, for it to sway in the wind.
+      geometry.setAttribute('sway', new BufferAttribute(mesh.sway, 4));
+
+      // Whether any of its plants sway, laid in it or drawn by a set's models.
+      let sways = false;
+
+      for (let point = 3; point < mesh.sway.length && !sways; point += 4) {
+        sways = mesh.sway[point]! > 0;
+      }
       geometry.computeBoundingSphere();
       geometry.computeBoundingBox();
 
@@ -2267,6 +2343,12 @@ export const createStage: StageFactory = (
         at: [mesh.u, 0, mesh.v],
         make: () => {
           const drawn = new Mesh(geometry, overlayMaterial);
+
+          drawn.userData[SWAYS] =
+            sways ||
+            plants.some(({ model }) =>
+              model.parts.some(({ material }) => material.userData[SWAYS])
+            );
 
           // Its specials, huts and mines cast shadows; what's laid flat takes the land's.
           drawn.castShadow = true;
@@ -2503,6 +2585,10 @@ export const createStage: StageFactory = (
     flowRivers: (seconds, moving): void => {
       flowRivers(riverWater, seconds, moving);
     },
+    blowPlants: (seconds, moving): void => {
+      blow(wind, seconds, moving);
+    },
+    plantsInSight: (): boolean => swaySeen,
     idleSpecials: (keys, seconds): boolean => {
       const beastOf = (key: string): Beast | undefined => {
           const chunk = beastsAt.get(key);
@@ -3035,8 +3121,10 @@ export const createStage: StageFactory = (
             return;
           }
 
+          // Swaying in the wind, unless every plant it draws is too stiff to (`STILL_PLANTS`): one model a set names
+          //  for both a rock and a tree sways as the tree, rocks too, as it's drawn with one material.
           const key = modelKey(url, id),
-            made = plantModelOf(model);
+            made = plantModelOf(model, !plants.every(isStill));
 
           plantModels.set(key, made);
           grown?.(key, plants, made.reach);

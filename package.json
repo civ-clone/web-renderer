@@ -157,6 +157,7 @@
     "test:hosted-models": "node tools/run-suite.js ui hostedModels",
     "test:overlay": "node tools/run-suite.js ui overlay",
     "test:woods": "node tools/run-suite.js ui woods",
+    "test:wind": "node tools/run-suite.js ui wind",
     "test:ground-layouts": "node tools/run-suite.js ui groundLayouts",
     "test:relief": "node tools/run-suite.js ui relief",
     "test:rivers": "node tools/run-suite.js ui rivers",

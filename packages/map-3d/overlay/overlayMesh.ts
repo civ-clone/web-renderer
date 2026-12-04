@@ -114,6 +114,7 @@ import { FLOOR, bedOf, pondAt } from '../terrain/rivers';
 import { STAND_REACH } from '../markers/standHeight';
 import { SWIM, leapLaid, loopCentre } from '../swimming';
 import { RIVER_LIFT, RibbonMesh, cutAlong, lay } from '../terrain/ribbons';
+import { isStill } from '../wind';
 import { FIELD_TILE } from '../terrain/surfaces';
 
 /**
@@ -225,6 +226,10 @@ export type OverlayMesh = {
   // Where the chunk's corner is in its points' fields' texture, along their rows and across them, as far into a tile
   //  of it (`FIELD_TILE`): so a plot's texture runs on across the edge between two chunks (`overlayMaterial.ts`).
   grainShift: Float32Array;
+  // Where each point's plant's foot is, relative to the corner (east, south), how far above it the point is, and how
+  //  tall the plant is, for it to sway in the wind (`wind.ts`, `overlayMaterial.ts`); none (all 0) for a point not of a
+  //  plant that sways.
+  sway: Float32Array;
   // Its water, a field's ditches and the channel feeding them, relative to the corner, drawn with the rivers'
   //  (`riverMaterial.ts`): each point's foam, how far into the water it is, how much it's the sea's (none) and which way
   //  it flows; none where it has none.
@@ -268,6 +273,9 @@ export type Soup = {
   // The runs of points laid as a field's rows: from the first to past the last, and which way the rows run (east,
   //  south), four numbers a run (`Layer#grained`).
   grained: number[];
+  // The runs of points laid as a plant that sways in the wind (`wind.ts`): from the first to past the last, where its
+  //  foot is (east, up, south) and how tall it is, six numbers a run (`Layer#swayed`).
+  swaying: number[];
   haze: { positions: number[]; colours: number[] };
   smoke: { positions: number[]; colours: number[] };
   // Water laid on it, a field's ditches and the channel feeding them, drawn as the rivers' is (`terrain/ribbons.ts`).
@@ -282,6 +290,7 @@ export const soup = (): Soup => ({
   normals: [],
   colours: [],
   grained: [],
+  swaying: [],
   haze: { positions: [], colours: [] },
   smoke: { positions: [], colours: [] },
   water: {
@@ -880,6 +889,26 @@ class Layer {
 
     if (to > from) {
       this.soup.grained.push(from, to, Math.cos(angle), Math.sin(angle));
+    }
+  }
+
+  /**
+   * What `lay` lays, as a plant `tall` tall with its foot at `foot` (east, up, south), that sways in the wind: each
+   *  point with its foot and how tall it is in the overlay's sway (`OverlayMesh#sway`).
+   */
+  swayed(
+    foot: readonly [number, number, number],
+    tall: number,
+    lay: () => void
+  ): void {
+    const from = this.soup.positions.length / 3;
+
+    lay();
+
+    const to = this.soup.positions.length / 3;
+
+    if (to > from) {
+      this.soup.swaying.push(from, to, ...foot, tall);
     }
   }
 
@@ -6729,7 +6758,6 @@ const grow = (
   rank: number
 ): void => {
   const y = layer.ground(u, v),
-    { colour, detail } = plant,
     model = layer.place.plantModel?.(kind) ?? null;
 
   // As a set of models draws it: where it stands, as tall as the built-in set's would be, and its turn.
@@ -6742,6 +6770,28 @@ const grow = (
     return;
   }
 
+  // Laid as the built-in set's shape, swaying in the wind unless it's too stiff to (`wind.ts`).
+  if (isStill(kind)) {
+    growShape(layer, plant, kind, u, y, v, s, facing);
+  } else {
+    layer.swayed([u, y, v], PLANT_HEIGHT[kind] * s, () =>
+      growShape(layer, plant, kind, u, y, v, s, facing)
+    );
+  }
+};
+
+// One plant laid as the built-in set's shape for `kind`, its foot at (`u`, `y`, `v`), `s` times its usual size, turned
+//  `facing` about the vertical.
+const growShape = (
+  layer: Layer,
+  { colour, detail }: Plant,
+  kind: PlantKind,
+  u: number,
+  y: number,
+  v: number,
+  s: number,
+  facing: number
+): void => {
   switch (kind) {
     case 'conifer':
       layer.solid(
@@ -8368,6 +8418,35 @@ export const overlayMesh = (
   return meshOf(u, v, laid);
 };
 
+/**
+ * Where each point's plant's foot is, relative to a chunk's corner at (`u`, `v`), how far above it the point is, and
+ *  how tall the plant is, four numbers a point, from the runs laid as plants that sway (`Soup#swaying`); all 0 for the
+ *  rest.
+ */
+export const swayOf = (laid: Soup, u: number, v: number): Float32Array => {
+  const sway = new Float32Array((laid.positions.length / 3) * 4);
+
+  for (let run = 0; run < laid.swaying.length; run += 6) {
+    const [from, to, fu, fy, fv, tall] = laid.swaying.slice(run, run + 6) as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number
+    ];
+
+    for (let point = from; point < to; point++) {
+      sway[point * 4] = fu - u;
+      sway[point * 4 + 1] = fv - v;
+      sway[point * 4 + 2] = laid.positions[point * 3 + 1]! - fy;
+      sway[point * 4 + 3] = tall;
+    }
+  }
+
+  return sway;
+};
+
 /** Which way each point's field's rows run, two numbers a point, from the runs laid as rows (`Soup#grained`). */
 export const grainOf = (laid: Soup): Float32Array => {
   const grain = new Float32Array((laid.positions.length / 3) * 2);
@@ -8447,6 +8526,7 @@ export const meshOf = (u: number, v: number, laid: Soup): OverlayMesh => {
     colours: new Float32Array(laid.colours),
     grain,
     grainShift: grainShiftOf(grain, u, v),
+    sway: swayOf(laid, u, v),
     water:
       laid.water.indices.length === 0
         ? null

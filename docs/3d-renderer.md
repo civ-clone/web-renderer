@@ -846,6 +846,26 @@ How plants are placed:
 - **Drawing:** one instanced draw per model per chunk.
 - **Level of detail:** full models nearby, flat cards (impostors) further out, then nothing.
 - **Wind:** a gentle sway, which reduced motion turns off.
+- **Wind, as built** (#1512, `packages/map-3d/wind.ts`): every plant but rocks and cactuses (`STILL_PLANTS`) leans and
+  sways in one wind, blowing from the west-south-west (`WIND.towards`), so it's seen at the classic view.
+  - **How far:** a point leans by the square of how far up its plant it is, none at its foot, up to a share of the
+    plant's height at its top: a quarter for a plant 0.05 tall or less, a crop's, and 0.08 for a tree 0.3 tall or more,
+    between them between (`WIND.small`, `WIND.large`). So a field of grain ripples visibly and a wood stirs.
+  - **Gusts:** how far it leans rises and falls between 0.4 of its most and its most (`WIND.lull`), in gusts about 2.5
+    apart (`WIND.apart`) that take 3.2 seconds to pass (`WIND.cycle`), rolling across the land with the wind. They're a
+    whole number round a world that repeats, so they meet themselves at its seam (`windUniforms`). Each plant's a
+    little out of step with its neighbours, by up to 0.3 of a cycle from a number of its own place (`WIND.ownStep`).
+  - **Drawn** in the shaders of what draws plants, by one pair of uniforms the stage moves (`blow`): the overlay's
+    (`overlayMaterial.ts`), for the built-in set's shapes laid in it, from each point's plant's foot, how far up it the
+    point is and how tall it is (`OverlayMesh#sway`, from runs laid by `Layer#swayed`); and a set's plants' materials
+    (`leanInstances`, for `plantMaterialOf` in `stage.ts`), from each copy's matrix, its foot where it stands and its
+    height as drawn. Shadows don't sway: the shadow's drawn as the plant stands still, and a plant's lit from where it
+    stands, leaning only where it's drawn, so it finds that shadow.
+  - **Reduced motion:** the plants lean as they do at the wind's start, and stay so.
+  - **Cost:** a few dozen instructions more a point of what's laid and of a set's plants. Where plants that sway are in
+    sight, as the land was last drawn (each copy's bounds against the view), and the camera's as near as units idle
+    (`IDLE_DISTANCE`, 12), the map's drawn again at the idle rate, about 30 frames a second (`IDLE_FRAME`), as for a
+    river flowing; further out, the sway's too small to see, and nothing's drawn for it.
 
 - **Woods, as built:** forest, jungle and swamp grow as one canopy across their squares, as Civ1's forests run together
   (`woodsPlants` in `packages/map-3d/overlay/overlayMesh.ts`).
@@ -1466,7 +1486,8 @@ Each is looked up by its type name in the model set.
       `vegetables`, `vines`, `olive`, `apple`, and `palm` for date groves), as tall as `PLANT_HEIGHT` says, drawn with
       a set's model where it has one (`names.plant`), thinned far off as its trees are, or the built-in set's shape: a
       tuft of grain or rice (five triangles), a low leafy head, a mound of vine, or a small tree. A set with no olive or
-      apple of its own draws its broadleaf for them (`PLANT_BASE`).
+      apple of its own draws its broadleaf for them (`PLANT_BASE`). They sway in the wind as all plants do (§5.1), a
+      crop leaning further for its height than a tree, so a field ripples.
     - **Cost:** a field's or farmland's crops are at most 400 triangles with the built-in set's shapes, about 95 to
       310, and at most 60 of a set's plants, about 10 to 43 (the overlay's tests check every terrain at three latitudes).
       A set's crops are thinned far off as its trees are, by how tall a tree stands on the screen (`PLANT_TALL`), so,

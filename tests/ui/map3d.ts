@@ -313,6 +313,11 @@ const staged: string[] = [],
   beastsSay = { idling: false },
   // Each time the stage was asked to move the rivers' water: how far in, by the clock, and whether it's moving.
   flowAsked: [number, boolean][] = [],
+  // Each time the stage was asked to blow the plants about: how far in, by the clock, and whether it's moving; and
+  //  whether it says any that sway are in sight.
+  blowAsked: [number, boolean][] = [],
+  // And whether the next frame drawn brings some into sight, as panning onto the land from the sea would.
+  plantsSay = { swaying: false, comeIntoSight: false },
   // The fish drawn on specials that swim, as the stage says, and each time it was asked which swim: the fish, in order,
   //  and how far in, by the clock; and whether it says some do.
   fishLaid = new Map<string, [number, number]>(),
@@ -323,7 +328,14 @@ const staged: string[] = [],
   cloudCleared: [number, number][] = [],
   cloudSays = { clearing: 0 },
   fakeStage = (): Stage => ({
-    render: () => void staged.push('render'),
+    render: () => {
+      staged.push('render');
+
+      if (plantsSay.comeIntoSight) {
+        plantsSay.comeIntoSight = false;
+        plantsSay.swaying = true;
+      }
+    },
     clearCloud: (now, seconds) => {
       cloudCleared.push([now, seconds]);
 
@@ -416,6 +428,10 @@ const staged: string[] = [],
     flowRivers: (seconds, moving) => {
       flowAsked.push([seconds, moving]);
     },
+    blowPlants: (seconds, moving) => {
+      blowAsked.push([seconds, moving]);
+    },
+    plantsInSight: () => plantsSay.swaying,
     swimmers: () => new Map(fishLaid),
     swim: (keys, seconds) => {
       swimAsked.push([[...keys].sort(), seconds]);
@@ -9029,6 +9045,75 @@ expect(
         poolStopped,
       ],
       [[[true, true]], true, true, true, true, true]
+    );
+  }
+
+  // Plants that sway in the wind in sight (#1512): the stage blows them by the clock, and frames go on for them, with
+  //  nothing idling; with motion reduced, they're stilled, and the frames stop; drawn back past where units idle, they
+  //  stop, still blown; and with none in sight, none go on.
+  {
+    idleSays.idling = false;
+    beastsSay.idling = false;
+    fishSay.swimming = false;
+    plantsSay.swaying = true;
+    glider.setOrbit({
+      ...glider.orbit(),
+      focus: middleOf(tiles[1 * 4 + 1] as Tile),
+      distance: 5,
+    });
+    runFrames(3);
+    blowAsked.length = 0;
+    glider.portal.render();
+    runFrames(1);
+
+    const blowStarted = now,
+      firstBlow = blowAsked
+        .splice(0)
+        .map(([seconds, moving]) => [seconds === blowStarted / 1000, moving]),
+      blowGoesOn = runFrames(10) >= 10;
+
+    reduceMotion();
+    blowAsked.length = 0;
+    glider.portal.render();
+
+    const reducedStopped = runFrames(10) <= 2,
+      reducedStill =
+        blowAsked.length > 0 && blowAsked.every(([, moving]) => !moving);
+
+    allowMotion();
+    zoomTo(13)();
+
+    const drawnBackStopped = runFrames(10) <= 2,
+      drawnBackBlown = blowAsked.at(-1)?.[1];
+
+    zoomTo(5)();
+    plantsSay.swaying = false;
+    glider.portal.render();
+
+    const noneInSightStopped = runFrames(10) <= 2;
+
+    plantsSay.comeIntoSight = true;
+    glider.portal.render();
+
+    const cameIntoSightGoesOn = runFrames(10) >= 10;
+
+    plantsSay.swaying = false;
+    runFrames();
+    blowAsked.length = 0;
+
+    expect(
+      'plants that sway in sight: the stage blows them by the clock, and frames go on for them; with motion reduced, they’re stilled and the frames stop; drawn back past where units idle, they stop, still blown; none in sight, none go on; brought into sight by a frame, they go on after it',
+      [
+        firstBlow,
+        blowGoesOn,
+        reducedStopped,
+        reducedStill,
+        drawnBackStopped,
+        drawnBackBlown,
+        noneInSightStopped,
+        cameIntoSightGoesOn,
+      ],
+      [[[true, true]], true, true, true, true, true, true, true]
     );
   }
 
