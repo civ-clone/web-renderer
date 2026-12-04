@@ -27,7 +27,8 @@ const fractionOf = (i: number, j: number, n: number): number => {
 /**
  * Which of `weights.length` stands the point (`u`, `v`) is in, on a world whose period is `period` (`v` null where it
  *  doesn't wrap down), the tree there having `own` as its number for the edges (0 to 1); `weights(latitude)` saying each
- *  stand's weight at a centre's latitude, and `latitudeAt(v)` the latitude at `v`.
+ *  stand's weight at a centre's latitude, and `latitudeAt(v)` the latitude at `v`. Each centre picks by its own number,
+ *  its `pick`th, so what else is chosen on the same lattice (a field's angle, `fieldAngle`) needn't follow its crop.
  */
 export const standAt = ({
   u,
@@ -36,6 +37,7 @@ export const standAt = ({
   period,
   latitudeAt,
   weights,
+  pick = 3,
 }: {
   u: number;
   v: number;
@@ -43,6 +45,7 @@ export const standAt = ({
   period: { u: number; v: number | null };
   latitudeAt: (v: number) => number;
   weights: (latitude: number) => readonly number[];
+  pick?: number;
 }): number => {
   const cellsU = Math.max(1, Math.round(period.u / STAND_SPACING)),
     stepU = period.u / cellsU,
@@ -84,12 +87,12 @@ export const standAt = ({
   const [ci, cj, cv] = found,
     each = weights(latitudeAt(cv)),
     total = each.reduce((sum, weight) => sum + Math.max(0, weight), 0);
-  let pick = fractionOf(ci, cj, 3) * total;
+  let left = fractionOf(ci, cj, pick) * total;
 
   for (let stand = 0; stand < each.length; stand++) {
-    pick -= Math.max(0, each[stand]!);
+    left -= Math.max(0, each[stand]!);
 
-    if (pick < 0) {
+    if (left < 0) {
       return stand;
     }
   }

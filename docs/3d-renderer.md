@@ -1363,6 +1363,23 @@ Each is looked up by its type name in the model set.
   its half, five sleepers evenly along it, square to it. Where a square has both, the railroad takes the ways it joins
   from the road; the two bend as one, as the pairing takes both's ways.
 - **Irrigation and Farmland:** fields laid over the square, with ditches running from water. Farmland is denser.
+  - **As built, its plots** (`overlay/plots.ts`, #1512): a square's fields are a patchwork of a few plots, not one
+    block of rows the same on every square.
+    - **Their angle** (`fieldAngle`): on flat land, one of 12 over a half turn (`FIELD.angles`), chosen for the patch
+      the square's in, on the crops' lattice (`standAt`, by a number of the patch's own, so it doesn't follow its
+      crop): squares in one patch lie at one angle. On a slope, along its contours, so a hillside's rows run across it:
+      from the land rising 0.15 for a unit across (`FIELD.slopeFrom`) to 0.4 (`FIELD.slopeTo`), between the two, the
+      way it rises from its heights 0.15 either side of the middle.
+    - **The plots** (`plotsOf`): in a frame turned to that angle, bands across the square's outline as far out as 0.9
+      of it (`FIELD.reach`), each about 0.42 across (`FIELD.plot`), each split along it as often, their edges moved a
+      seeded way by up to a quarter of a plot, 0.045 apart (`FIELD.margin`), so the grass shows between them as field
+      margins. A plot's rows run along the frame, or now and then (two in five) across it, but only along it where the
+      land's as steep as `FIELD.slopeTo`. Its rows are no further apart than four across the biggest square inside the
+      outline (six on farmland), filling it, each 0.8 of that wide, cut to the outline (`spanInside`).
+    - **Their stages** (`STAGES`): the square's first plot is ripe, so it always shows its crop; of the rest, on
+      irrigated land, 30% young, their rows greener (`youngOf`) and their plants 0.6 of their size, and 15% fallow,
+      bare earth (`FALLOW`) with nothing sown; farmland, worked harder, is never fallow.
+    - **Ditches:** along each margin between bands, as far as the fields reach, 0.016 wide, and none between rows.
   - **As built, its crops** (`overlay/crops.ts`): a field's sown with a crop that suits its land and its latitude, so
     fields vary across the map as woods do, rather than being the same green strips everywhere.
     - **Which:** each terrain's crops (`CROP_TABLE`), each with a weight at the equator and at the poles, as woods'
@@ -1382,17 +1399,18 @@ Each is looked up by its type name in the model set.
       | Any other | grassland's |
 
     - **Its rows:** each row's strip is its crop's colour (`CROPS`: gold wheat, pale barley, olive millet, green rice
-      and vegetables, grass under trees), so it shows however few of its plants are drawn, with the ditches between as
-      before. Its plants stand on it (`sow`): on a jittered grid their `spacing` of their heights apart along the row
-      and across it, as many across as fit, each turned its own way but a vine row's, along the row; 0.9 to 1.1 of their
-      usual size (a date grove's palms 0.85 of a wild palm's).
+      and vegetables, grass under trees), so it shows however few of its plants are drawn. Its plants stand on it
+      (`sow`, in its plot's frame): on a jittered grid their `spacing` of their heights apart along the row and across
+      it, as many across as fit, each turned its own way but a vine row's, along the row; 0.9 to 1.1 of their usual
+      size (a date grove's palms 0.85 of a wild palm's).
       - **Clear of what's there:** they're laid along the pieces of the row left clear of houses, a farm's buildings, a
-        Wonder and rivers (`rowAround`), each far enough in from a piece's ends that it reaches no further than it (its
-        room, `roomOf`: as far as a set's model reaches, or the built-in set's shape), and none bigger than its row
-        has room for across. Each needs room clear of the square's roads and railroads, what's claimed its place
-        before the farm (a special, a hut, a mine; the rows keep clear of the farm's buildings) and its rivers'
-        channels, as anything standing on a square does (`Layer#hasRoom`); where it hasn't, it's half its size if
-        that has room (`SOWN_EDGE`), as a field's edge is. None stands under water.
+        Wonder and rivers (`rowAround`, their footprints and channels turned into the plot's frame, so a footprint's box
+        there, square with the rows, is what's kept clear of), each far enough in from a piece's ends that it reaches no
+        further than it (its room, `roomOf`: as far as a set's model reaches, or the built-in set's shape), and none
+        bigger than its row has room for across. Each needs room clear of the square's roads and railroads, what's
+        claimed its place before the farm (a special, a hut, a mine; the rows keep clear of the farm's buildings) and
+        its rivers' channels, as anything standing on a square does (`Layer#hasRoom`); where it hasn't, it's half its
+        size if that has room (`SOWN_EDGE`), as a field's edge is. None stands under water.
       - **The unit's stand:** a crop keeps its room 0.17 from the square's middle (`SOWN_STAND`): into the stand's
         outer ring (`STAND_REACH`, 0.2), but not over its figures, as near as woods' tallest trees' crowns reach.
         Nearer, only shoots lower than the stand grow (`SHOOTS`, 0.025 tall), as woods' ground cover does, and no

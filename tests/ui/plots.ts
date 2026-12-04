@@ -1,0 +1,379 @@
+// Fields' plots on the 3D map (#1512, docs/3d-renderer.md §5.4):
+//  - a frame turned to the fields' angle maps the ground into it and back;
+//  - a strip's span inside a square's outline, as the frame has it;
+//  - the fields' angle: one of a few a patch's squares share on flat land, along the contours on a slope;
+//  - a square's plots: a few, apart by their margins, each meeting its fields, the first ripe, farmland never fallow,
+//    along the frame where the land's steep; ditches between their bands;
+//  - laid: every square shows its crop ripe, some a young or fallow plot, farmland none fallow.
+
+import overlayFor from '@civ-clone/ui-map-3d/overlay/overlayFor';
+import {
+  FALLOW,
+  OverlayPlace,
+  layOverlay,
+  soup,
+  youngOf,
+} from '@civ-clone/ui-map-3d/overlay/overlayMesh';
+import {
+  FIELD,
+  Plot,
+  fieldAngle,
+  frameOf,
+  plotsOf,
+  reachIn,
+  spanInside,
+} from '@civ-clone/ui-map-3d/overlay/plots';
+import { CROPS, CropKind } from '@civ-clone/ui-map-3d/overlay/crops';
+import { seededFraction } from '@civ-clone/ui-map-3d/ways';
+import { Color } from 'three';
+
+const failures: string[] = [];
+let checks = 0;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+  checks++;
+
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    failures.push(
+      `${description}\n    expected: ${JSON.stringify(
+        expected
+      )}\n    actual:   ${JSON.stringify(actual)}`
+    );
+  }
+};
+
+type Point = readonly [number, number];
+
+const near = (a: number, b: number, within = 1e-9) => Math.abs(a - b) <= within,
+  squareAt = (x: number, y: number): Point[] => [
+    [x, y],
+    [x + 1, y],
+    [x + 1, y + 1],
+    [x, y + 1],
+  ],
+  // A hex's corners round (`u`, `v`), `r` from its middle to each, pointy at top and bottom.
+  hexAt = (u: number, v: number, r: number): Point[] =>
+    Array.from({ length: 6 }, (_, at) => {
+      const turn = Math.PI / 6 + (at * Math.PI) / 3;
+
+      return [u + r * Math.cos(turn), v + r * Math.sin(turn)] as const;
+    }),
+  period = { u: 64, v: null },
+  flat = () => 0.2;
+
+// A frame maps the ground into it and back, `s` along its angle.
+{
+  const frame = frameOf([3.5, 2.5], 0.7),
+    [u, v] = frame.at(...frame.into(4.1, 1.9)),
+    [au, av] = frame.at(1, 0);
+
+  expect(
+    'a frame maps the ground into it and back, along its angle',
+    [
+      near(u, 4.1) && near(v, 1.9),
+      near(au - 3.5, Math.cos(0.7)) && near(av - 2.5, Math.sin(0.7)),
+    ],
+    [true, true]
+  );
+}
+
+// A strip's span inside a convex outline: all the way across a square; less across a diamond the further it is off
+//  its middle, as far as its narrower edge reaches; nowhere past its corner.
+{
+  const square: Point[] = [
+      [-0.5, -0.5],
+      [0.5, -0.5],
+      [0.5, 0.5],
+      [-0.5, 0.5],
+    ],
+    diamond: Point[] = [
+      [0, -0.5],
+      [0.5, 0],
+      [0, 0.5],
+      [-0.5, 0],
+    ],
+    across = spanInside(square, 0, 0.2),
+    off = spanInside(diamond, 0.25, 0.1);
+
+  expect(
+    'a strip spans a square from edge to edge, a diamond as far as its narrower edge, and nothing past its corner',
+    [
+      across !== null && near(across[0], -0.5) && near(across[1], 0.5),
+      off !== null && near(off[0], -0.2) && near(off[1], 0.2),
+      spanInside(diamond, 0.48, 0.1),
+    ],
+    [true, true, null]
+  );
+}
+
+// The fields' angle on flat land: one of `FIELD.angles` over a half turn, by its patch, so squares side by side often
+//  share it and squares far apart often don't; on land steeper than `FIELD.slopeTo`, along its contours, whichever
+//  way it rises; on land gentler than `FIELD.slopeFrom`, its patch's.
+{
+  const angles = Array.from({ length: 40 }, (_, x) =>
+      fieldAngle({ centre: [x + 0.5, 7.5], period, heightAt: flat })
+    ),
+    steps = angles.map((angle) => (angle * FIELD.angles) / Math.PI),
+    // How often squares `apart` across share their angle.
+    sharing = (apart: number) =>
+      angles.filter(
+        (angle, x) => x + apart < 40 && near(angle, angles[x + apart]!)
+      ).length /
+      (40 - apart),
+    // Rows along which `angle` runs, against `way`, a half turn being the same.
+    along = (angle: number, way: number) =>
+      near(Math.abs(Math.sin(angle - way)), 0, 1e-9),
+    rising =
+      (du: number, dv: number, steep: number) => (u: number, v: number) =>
+        (steep * (u * du + v * dv)) / Math.hypot(du, dv),
+    east = fieldAngle({
+      centre: [10.5, 7.5],
+      period,
+      heightAt: rising(1, 0, FIELD.slopeTo * 1.5),
+    }),
+    diagonal = fieldAngle({
+      centre: [10.5, 7.5],
+      period,
+      heightAt: rising(1, 1, FIELD.slopeTo * 1.5),
+    }),
+    gentle = fieldAngle({
+      centre: [10.5, 7.5],
+      period,
+      heightAt: rising(1, 0, FIELD.slopeFrom * 0.5),
+    });
+
+  expect(
+    'on flat land, one of the angles over a half turn, shared side by side more often than far apart, more than one; along the contours where it’s steep, its patch’s where it’s gentle',
+    [
+      steps.every((step) => near(step, Math.round(step), 1e-9)),
+      new Set(steps.map((step) => Math.round(step))).size > 2,
+      sharing(1) > sharing(8) && sharing(1) > 0.3,
+      along(east, Math.PI / 2),
+      along(diagonal, (3 * Math.PI) / 4),
+      near(gentle, angles[10]!),
+    ],
+    [true, true, true, true, true, true]
+  );
+}
+
+// A plot's corners on the ground.
+const cornersOf = ({ frame, from, to }: Plot): Point[] => [
+    frame.at(from[0], from[1]),
+    frame.at(to[0], from[1]),
+    frame.at(to[0], to[1]),
+    frame.at(from[0], to[1]),
+  ],
+  // How far apart two convex shapes are along the line that best parts them (less than none where they overlap).
+  apart = (a: Point[], b: Point[]): number =>
+    Math.max(
+      ...[a, b].flatMap((shape) =>
+        shape.map(([pu, pv], index) => {
+          const [qu, qv] = shape[(index + 1) % shape.length]!,
+            length = Math.hypot(qu - pu, qv - pv),
+            on = (points: Point[]) =>
+              points.map(
+                ([u, v]) =>
+                  ((v - pv) * (qu - pu) - (u - pu) * (qv - pv)) / length
+              ),
+            p = on(a),
+            q = on(b);
+
+          return Math.max(
+            Math.min(...q) - Math.max(...p),
+            Math.min(...p) - Math.max(...q)
+          );
+        })
+      )
+    ),
+  layout = (
+    x: number,
+    {
+      kind = 'irrigation',
+      contour = false,
+      outline = squareAt(x, 7),
+    }: {
+      kind?: 'irrigation' | 'farmland';
+      contour?: boolean;
+      outline?: Point[];
+    } = {}
+  ) => {
+    const centre: Point = [x + 0.5, 7.5],
+      angle = fieldAngle({ centre, period, heightAt: flat });
+
+    return {
+      angle,
+      outline,
+      ...plotsOf({
+        centre,
+        outline,
+        angle,
+        contour,
+        kind,
+        fraction: (n) => seededFraction(x * 7919 + 7, n),
+      }),
+    };
+  };
+
+// A square's plots, on 40 squares: a few each; none nearer another than the margin between them; each meeting the
+//  square's fields where its rows are laid (half way across it); the first ripe; some young, some fallow, but on
+//  farmland none fallow; each along the fields' angle or across it, and along it where the land's steep; a ditch
+//  along each margin between bands, inside the fields.
+{
+  const squares = Array.from({ length: 40 }, (_, x) => layout(x)),
+    hexes = Array.from({ length: 40 }, (_, x) =>
+      layout(x, { outline: hexAt(x + 0.5, 7.5, 0.5) })
+    ),
+    farmland = Array.from({ length: 40 }, (_, x) =>
+      layout(x, { kind: 'farmland' })
+    ),
+    steep = Array.from({ length: 40 }, (_, x) => layout(x, { contour: true })),
+    meets = ({ outline }: { outline: Point[] }, plot: Plot) =>
+      spanInside(
+        reachIn(plot.frame, outline),
+        (plot.from[1] + plot.to[1]) / 2,
+        0
+      ) !== null,
+    stages = squares.flatMap(({ plots }) => plots.map(({ stage }) => stage)),
+    turnedBy = (angle: number, plot: Plot) =>
+      Math.round(((plot.frame.angle - angle) * 2) / Math.PI);
+
+  expect(
+    'a few plots each, apart by their margins, each meeting its fields; the first ripe, some young and fallow, farmland never fallow; along the angle or across it, along it where steep; ditches between bands inside the fields',
+    [
+      [...squares, ...hexes].every(
+        ({ plots }) => plots.length >= 2 && plots.length <= 9
+      ),
+      [...squares, ...hexes].every(({ plots }) =>
+        plots.every((plot, at) =>
+          plots
+            .slice(at + 1)
+            .every(
+              (other) =>
+                apart(cornersOf(plot), cornersOf(other)) >= FIELD.margin - 1e-9
+            )
+        )
+      ),
+      [...squares, ...hexes].every((square) =>
+        square.plots.every((plot) => meets(square, plot))
+      ),
+      squares.every(({ plots }) => plots[0]!.stage === 'ripe'),
+      stages.includes('young') && stages.includes('fallow'),
+      farmland.every(({ plots }) =>
+        plots.every(({ stage }) => stage !== 'fallow')
+      ),
+      [
+        ...new Set(
+          squares.flatMap(({ angle, plots }) =>
+            plots.map((plot) => turnedBy(angle, plot))
+          )
+        ),
+      ].sort(),
+      steep.every(({ angle, plots }) =>
+        plots.every((plot) => turnedBy(angle, plot) === 0)
+      ),
+      squares.every(({ ditches, outline }) =>
+        ditches.every(({ frame, t, span }) => {
+          // Inside the fields, and between bands, not along their edge: a margin's width either side of it is
+          //  inside them too.
+          const polygon = reachIn(frame, outline),
+            inside = spanInside(polygon, t, 0);
+
+          return (
+            inside !== null &&
+            span[0] >= inside[0] - 1e-9 &&
+            span[1] <= inside[1] + 1e-9 &&
+            spanInside(polygon, t, FIELD.margin * 2) !== null
+          );
+        })
+      ),
+      squares.some(({ ditches }) => ditches.length > 0),
+    ],
+    [true, true, true, true, true, true, [0, 1], true, true, true]
+  );
+}
+
+// Laid on 30 squares of grassland: every square shows its crop ripe; some a plot young, some fallow; farmland none
+//  fallow.
+{
+  const laidOn = (x: number, improvements: string[]) => {
+      const laid = soup(),
+        place: OverlayPlace = {
+          centre: [x + 0.5, 7.5],
+          toward: ([dx, dy]) => [x + 0.5 + dx, 7.5 + dy],
+          radius: 0.5,
+          inner: 0.5,
+          heightAt: flat,
+          seed: x * 7919 + 7,
+          latitude: 0.5,
+          outline: squareAt(x, 7),
+          owns: (u, v) => Math.floor(u) === x && Math.floor(v) === 7,
+          around: [
+            [0, -1],
+            [1, 0],
+            [0, 1],
+            [-1, 0],
+          ],
+          period,
+        };
+
+      layOverlay(
+        overlayFor(
+          {
+            improvements: improvements.map((_) => ({ _ })),
+            terrain: { _: 'Grassland', features: [] },
+            goodyHut: null,
+            city: null,
+          } as never,
+          []
+        )!,
+        place,
+        laid
+      );
+
+      const colours = new Set<string>();
+
+      for (let at = 0; at < laid.colours.length; at += 3) {
+        colours.add(
+          new Color(
+            laid.colours[at]!,
+            laid.colours[at + 1]!,
+            laid.colours[at + 2]!
+          ).getHexString()
+        );
+      }
+
+      return colours;
+    },
+    hex = (css: string) => new Color(css).getHexString(),
+    crops = Object.keys(CROPS) as CropKind[],
+    irrigated = Array.from({ length: 30 }, (_, x) => laidOn(x, ['Irrigation'])),
+    farmed = Array.from({ length: 30 }, (_, x) =>
+      laidOn(x, ['Irrigation', 'Farmland'])
+    );
+
+  expect(
+    'laid, every square shows its crop ripe; some a plot young, some fallow; farmland none fallow',
+    [
+      irrigated.every((colours) =>
+        crops.some((crop) => colours.has(hex(CROPS[crop].ground)))
+      ),
+      irrigated.some((colours) =>
+        crops.some((crop) => colours.has(hex(youngOf(crop))))
+      ),
+      irrigated.some((colours) => colours.has(hex(FALLOW))),
+      farmed.every((colours) => !colours.has(hex(FALLOW))),
+    ],
+    [true, true, true, true]
+  );
+}
+
+if (failures.length > 0) {
+  console.error(
+    `FAIL plots: ${
+      failures.length
+    } of ${checks} checks failed\n  ${failures.join('\n  ')}`
+  );
+  process.exit(1);
+}
+
+console.log(`PASS plots (${checks} checks)`);
