@@ -1225,9 +1225,10 @@ How plants are placed:
       meets the sea's colour. And near where the sea's surface is drawn, all of any river's water takes the sea's colour
       as the land under it comes down to the sea's level, from `RIVER_WATER.coast` (0.012) over it, however much it's
       the sea's by its level: its channel's bed comes down to the sea's level well before its level does, so a river
-      met the sea's surface still its own colour, 25 to 50 levels from it (#1542). How near is read from the same
-      texture, in two rings round it, `RIVER_WATER.near` (0.3) and half that off: not by the land alone, as a river's
-      bed inland can be nearly as low.
+      used to meet the sea's surface still in its own colour, 25 to 50 levels from it (#1542). How near is read from
+      the same texture, in two rings round it, `RIVER_WATER.near` (0.3) and half that off, each place as much as it's
+      under the sea's level, up to `RIVER_WATER.under` (0.005), so the colour changes without a step: not by the land
+      alone, as a river's bed inland can be nearly as low.
   - **Keeping clear** (third part, `overlayMesh.ts`): what's laid on a square keeps clear of the channels of the rivers
     through it (`ReliefMap#coursesAt`, each placed at the square's copy of the world, as `Land` gives them its overlay),
     out to their flat beds' edges (their water's width and `FLOOR`), as it keeps clear of its roads: what grows there,

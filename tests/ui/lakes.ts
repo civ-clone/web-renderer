@@ -469,12 +469,14 @@ ids.forEach((topologyId) => {
       // All the sea's colour as the land under it comes down to the sea's level near where the sea's surface is drawn,
       //  read round it from the same texture, as well as by its level (#1542).
       compiled.fragmentShader.includes(
-        'riverNearSea += riverThere.r < 0.0 && riverThere.g <= 0.01 ? 0.0625 : 0.0;'
+        'riverNearSea += riverThere.g <= 0.01 ? 0.0625 * clamp(-riverThere.r / '
       ),
       compiled.fragmentShader.includes(
         'float riverSeaShare = max(vToSea, smoothstep(0.0, 0.5, riverNearSea) * (1.0 - smoothstep(0.0, '
       ),
       compiled.fragmentShader.includes('riverSeaShare * (1.0 - white)'),
+      // Read round it only where the land under it is low enough to count.
+      compiled.fragmentShader.includes('if (vRiverLand < '),
       compiled.fragmentShader.includes('vToSea * (1.0 - white)'),
     ],
     [
@@ -485,6 +487,7 @@ ids.forEach((topologyId) => {
       true,
       true,
       false,
+      true,
       true,
       true,
       true,

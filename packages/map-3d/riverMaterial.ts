@@ -26,7 +26,8 @@ import { glslNumber } from './terrain/cover';
  *  it. And near the sea's surface (within `near` of it), all of a river's water is the sea's colour as the land under
  *  it comes down to the sea's level, from `coast` over it, a mouth's or the river's before it, however much its water's
  *  the sea's by its level (`toSea`), as its channel's bed comes down to the sea's level well before its level does, and
- *  the sea's drawn from there on (#1542). Not by the land alone, as a river's bed inland can be nearly as low.
+ *  the sea's drawn from there on (#1542), each place round it as much as it's under the sea's level, up to `under`,
+ *  so there's no step. Not by the land alone, as a river's bed inland can be nearly as low.
  */
 export const RIVER_WATER = {
   deep: 0x2f5f66,
@@ -37,6 +38,7 @@ export const RIVER_WATER = {
   seaBanks: 0.006,
   coast: 0.012,
   near: 0.3,
+  under: 0.005,
 } as const;
 
 const WATER = RIVER_WATER.deep,
@@ -356,16 +358,22 @@ ${shader.fragmentShader
     RIVER_WATER.seaBanks
   )}, vRiverLand)));
   // All the sea's as the land under it comes down to the sea's level, near where the sea's drawn: how much of the
-  //  ground round it, \`RIVER_WATER.near\` off each way, has the sea's surface drawn on it.
+  //  ground round it, \`RIVER_WATER.near\` off each way, has the sea's surface drawn on it, each as much as it's under
+  //  the sea's level, up to \`RIVER_WATER.under\`, so it changes smoothly as the coast comes nearer. Only where the
+  //  land under it is low enough for it to count (the texture has no mipmaps, so it's read the same in a branch).
   float riverNearSea = 0.0;
-  for (int riverAround = 0; riverAround < 16; riverAround++) {
+  if (vRiverLand < ${glslNumber(
+    RIVER_WATER.coast
+  )}) for (int riverAround = 0; riverAround < 16; riverAround++) {
     float riverAngle = float(riverAround) * 0.7853982 + (riverAround < 8 ? 0.0 : 0.3926991);
     float riverOff = riverAround < 8 ? ${glslNumber(
       RIVER_WATER.near
     )} : ${glslNumber(RIVER_WATER.near / 2)};
     vec4 riverThere = texture2D(riverLakes, ((vRiverWorld.xz + vec2(cos(riverAngle), sin(riverAngle)) * riverOff) /
       riverCell + 0.5) / riverSize);
-    riverNearSea += riverThere.r < 0.0 && riverThere.g <= 0.01 ? 0.0625 : 0.0;
+    riverNearSea += riverThere.g <= 0.01 ? 0.0625 * clamp(-riverThere.r / ${glslNumber(
+      RIVER_WATER.under
+    )}, 0.0, 1.0) : 0.0;
   }
   float riverSeaShare = max(vToSea, smoothstep(0.0, 0.5, riverNearSea) * (1.0 - smoothstep(0.0, ${glslNumber(
     RIVER_WATER.coast
