@@ -115,7 +115,7 @@ import { STAND_REACH } from '../markers/standHeight';
 import { SWIM, leapLaid, loopCentre } from '../swimming';
 import { RIVER_LIFT, RibbonMesh, cutAlong, lay } from '../terrain/ribbons';
 import { isStill } from '../wind';
-import { BankPlace, bankEnd, bankHalf } from './banks';
+import { BankPlace, bankEnd, bankHalf, offTheRivers } from './banks';
 import { FIELD_TILE } from '../terrain/surfaces';
 
 /**
@@ -1723,14 +1723,39 @@ export const routeLeaving = (
   offset: readonly [number, number],
   ways: readonly (readonly [number, number])[],
   from?: readonly [number, number]
-): [number, number] | null =>
-  leavingWay(place, offset, ways, {
-    sway: ROUTE_SWAY,
-    ...(from === undefined ? {} : { from }),
-    ...(banked(place)
-      ? { end: (way) => bankEnd(place, way)?.point ?? null }
-      : {}),
-  });
+): [number, number] | null => {
+  const options = {
+      sway: ROUTE_SWAY,
+      ...(from === undefined ? {} : { from }),
+      ...(banked(place)
+        ? {
+            end: (way: readonly [number, number]) =>
+              bankEnd(place, way)?.point ?? null,
+          }
+        : {}),
+    },
+    leaving = leavingWay(place, offset, ways, options);
+
+  if (leaving === null || from === undefined || !banked(place)) {
+    return leaving;
+  }
+
+  // Beside a river, kept off it, as the way it's paired with, back to back, has it too (`offTheRivers`).
+  const other =
+    ways.find((way) => {
+      if (way[0] === offset[0] && way[1] === offset[1]) {
+        return false;
+      }
+
+      const back = leavingWay(place, way, ways, options);
+
+      return (
+        back !== null && back[0] * leaving[0] + back[1] * leaving[1] < -0.999
+      );
+    }) ?? null;
+
+  return offTheRivers(place, from, offset, other, leaving);
+};
 
 /**
  * The half of a road or railroad from a square's middle towards its neighbour `offset` away (`halfway` there, which

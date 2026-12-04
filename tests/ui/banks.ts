@@ -22,6 +22,7 @@ import {
   ROUTE_COLOURS,
   riverNear,
   roadHalf,
+  routeLeaving,
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
 import { Stage } from '@civ-clone/ui-map-3d/stage';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
@@ -68,7 +69,9 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
     const unmet: string[] = [],
       outside: string[] = [],
       wide: string[] = [],
-      wet: string[] = [];
+      wet: string[] = [],
+      hooked: string[] = [],
+      parted: string[] = [];
     let linked = 0,
       beside = 0,
       pinched = 0,
@@ -275,6 +278,49 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
                   `${name}${more.length === 0 ? '' : ` with ${more[0]}`}`
                 );
               }
+
+              // No hairpin along it: no piece goes back further than a hundredth against the way it goes overall.
+              const [su, sv] = half.points[0]!,
+                [eu, ev] = half.points.at(-1)!,
+                overall = Math.hypot(eu - su, ev - sv);
+
+              if (
+                overall > 0 &&
+                half.points
+                  .slice(1)
+                  .some(
+                    ([u, v], at) =>
+                      ((u - half.points[at]![0]) * (eu - su) +
+                        (v - half.points[at]![1]) * (ev - sv)) /
+                        overall <
+                      -0.01
+                  )
+              ) {
+                hooked.push(
+                  `${name}${more.length === 0 ? '' : ` with ${more[0]}`}`
+                );
+              }
+
+              // Paired with the other way, back to back, the two halves leave where they meet as one curve.
+              if (more.length === 1) {
+                const [ou, ov] = roadHalf(
+                    here,
+                    more[0]!,
+                    ways,
+                    junction ?? [0, 0]
+                  ).ways[0]!,
+                  [hu, hv] = half.ways[0]!;
+
+                if (
+                  routeLeaving(here, offset, ways, [
+                    cu + (junction ?? [0, 0])[0],
+                    cv + (junction ?? [0, 0])[1],
+                  ]) !== null &&
+                  ou * hu + ov * hv > -0.999
+                ) {
+                  parted.push(`${name} with ${more[0]}`);
+                }
+              }
             });
           });
         }
@@ -282,7 +328,7 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
     });
 
     expect(
-      `${topologyId}: where a river links two squares, a route between them leaves each at the same point, on their edge, going the same way, its bank's width off the river, and its half beside it stays off its water, alone or leaving where the routes meet as a way through, but where its bank's pinched between two rivers`,
+      `${topologyId}: where a river links two squares, a route between them leaves each at the same point, on their edge, going the same way, its bank's width off the river, and its half beside it stays off its water, alone or leaving where the routes meet as a way through, back to back with its other half and with no hairpin, but where its bank's pinched between two rivers`,
       [
         linked > 20,
         beside > linked / 2,
@@ -293,8 +339,10 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
         outside.slice(0, 5),
         wide.slice(0, 5),
         wet.slice(0, 5),
+        hooked.slice(0, 5),
+        parted.slice(0, 5),
       ],
-      [true, true, true, [], [], [], []]
+      [true, true, true, [], [], [], [], [], []]
     );
     expect(
       `${topologyId}: each river's course through a square says which way it flows, as the river does`,

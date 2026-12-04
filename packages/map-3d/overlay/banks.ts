@@ -281,29 +281,29 @@ const bankPoints = (
   );
 
 /**
- * The half of a route from where the square's routes meet (`from`, on the ground) towards its neighbour `offset` away,
- *  beside the river that links them (`bankOf`): from where they meet onto the river's bank where it's nearest them, so
- *  it never doubles back, eased onto it over its first `EASE`, then along it, `BANK_ROOM` off the river, to the edge;
- *  `pieces` long. It leaves where they meet going `leaving` (a unit), where that's given, as the way through the
- *  square it's half of does (`routeLeaving`), so the two halves are one smooth curve; otherwise along the bank. None
- *  where no river links them, or where they meet is `JOIN` or more from it (across the river, as on a city's lot,
- *  where they meet at its middle).
+ * Where a route from where the square's routes meet (`from`) towards its neighbour `offset` away joins the bank it
+ *  keeps to beside the river that links them (`bankOf`): where the bank's nearest, between the square's middle and
+ *  the edge, so it never doubles back; how far along the course that is (`start`), the way out from the river there
+ *  and the way the bank runs on from there, units. None where no river links them, or where they meet is `JOIN` or more
+ *  from it (across the river, as on a city's lot, where they meet at its middle).
  */
-export const bankHalf = (
+export const bankStart = (
   place: BankPlace,
   offset: readonly [number, number],
-  from: readonly [number, number],
-  pieces: number,
-  leaving: readonly [number, number] | null = null
-): { points: [number, number][]; ways: [number, number][] } | null => {
+  from: readonly [number, number]
+): {
+  bank: NonNullable<ReturnType<typeof bankOf>>;
+  start: number;
+  first: [number, number];
+  out: [number, number];
+  run: [number, number];
+} | null => {
   const bank = bankOf(place, offset);
 
   if (bank === null) {
     return null;
   }
 
-  // The bank where it's nearest where they meet, between the square's middle and the edge: beside it, or near it
-  //  inside a bend; not behind it, which it'd double back from.
   const placed = bankPoints(bank),
     nearest = placed.reduce(
       (best, [u, v], step) =>
@@ -320,30 +320,119 @@ export const bankHalf = (
     return null;
   }
 
-  const along = (share: number) =>
+  const [ru, rv] = alongCourse(bank.course, start).point,
+    outAt = Math.hypot(first[0] - ru, first[1] - rv),
+    { way } = alongCourse(bank.course, start),
+    // Towards the edge, as the bank runs from there.
+    onward = bank.t >= start ? 1 : -1;
+
+  return {
+    bank,
+    start,
+    first,
+    out: [(first[0] - ru) / outAt, (first[1] - rv) / outAt],
+    run: [way[0] * onward, way[1] * onward],
+  };
+};
+
+/**
+ * The way a route through the square leaves where its routes meet (`from`), `leaving` for its half towards `offset`
+ *  and back to back with it for its half towards `other` (as `routeLeaving` pairs them), kept off the rivers they keep
+ *  to the banks of (`bankStart`): its way towards either river taken out, so neither half swings into it before it
+ *  comes back out to its bank. None, where what's left of it would start either half back the way its bank comes
+ *  from, a hairpin: each half then eases onto its bank its own way. Worked out the same for either half, so the two
+ *  agree.
+ */
+export const offTheRivers = (
+  place: BankPlace,
+  from: readonly [number, number],
+  offset: readonly [number, number],
+  other: readonly [number, number] | null,
+  leaving: readonly [number, number]
+): [number, number] | null => {
+  // In the same order for either half, so both work it out the same.
+  const swap =
+      other !== null &&
+      (other[0] < offset[0] ||
+        (other[0] === offset[0] && other[1] < offset[1])),
+    one = swap ? other! : offset,
+    two = swap ? offset : other,
+    sign = swap ? -1 : 1,
+    starts = [
+      { start: bankStart(place, one, from), sign: 1 },
+      ...(two === null
+        ? []
+        : [{ start: bankStart(place, two, from), sign: -1 }]),
+    ];
+  let [u, v] = [leaving[0] * sign, leaving[1] * sign];
+
+  // Each river's way out of it, twice round, so taking one out doesn't put the other back.
+  for (let round = 0; round < 2; round++) {
+    starts.forEach(({ start, sign: facing }) => {
+      if (start === null) {
+        return;
+      }
+
+      const towards = Math.min(
+        0,
+        (u * start.out[0] + v * start.out[1]) * facing
+      );
+
+      u -= towards * start.out[0] * facing;
+      v -= towards * start.out[1] * facing;
+    });
+  }
+
+  const size = Math.hypot(u, v);
+
+  if (
+    size < SAME ||
+    starts.some(
+      ({ start, sign: facing }) =>
+        start !== null && (u * start.run[0] + v * start.run[1]) * facing < 0
+    )
+  ) {
+    return null;
+  }
+
+  return [(u / size) * sign, (v / size) * sign];
+};
+
+/**
+ * The half of a route from where the square's routes meet (`from`, on the ground) towards its neighbour `offset` away,
+ *  beside the river that links them (`bankOf`): from where they meet onto the river's bank where it's nearest them
+ *  (`bankStart`), so it never doubles back, eased onto it over its first `EASE`, then along it, `BANK_ROOM` off the
+ *  river, to the edge; `pieces` long. It leaves where they meet going `leaving` (a unit), where that's given, as the
+ *  way through the square it's half of does (`routeLeaving`, kept off the rivers, `offTheRivers`), so the two halves
+ *  are one smooth curve; otherwise along the bank. None where no river links them, or where they meet is `JOIN` or more
+ *  from it.
+ */
+export const bankHalf = (
+  place: BankPlace,
+  offset: readonly [number, number],
+  from: readonly [number, number],
+  pieces: number,
+  leaving: readonly [number, number] | null = null
+): { points: [number, number][]; ways: [number, number][] } | null => {
+  const joined = bankStart(place, offset, from);
+
+  if (joined === null) {
+    return null;
+  }
+
+  const { bank, start, first } = joined,
+    along = (share: number) =>
       onBank(bank.course, bank.side, start + (bank.t - start) * share).point,
     gapU = from[0] - first[0],
     gapV = from[1] - first[1],
-    // Away from the river, at the bank's start: from its course out to it.
-    [ru, rv] = alongCourse(bank.course, start).point,
-    outAt = Math.hypot(first[0] - ru, first[1] - rv),
-    outU = (first[0] - ru) / outAt,
-    outV = (first[1] - rv) / outAt,
-    // The way it leaves, as `leaving`, but never towards the river, which it'd swing into before it came back out to
-    //  its bank: where that's a way towards it, along the bank as far as `leaving` is.
-    towards =
-      leaving === null ? 0 : Math.min(0, leaving[0] * outU + leaving[1] * outV),
-    keptU = leaving === null ? 0 : leaving[0] - towards * outU,
-    keptV = leaving === null ? 0 : leaving[1] - towards * outV,
-    kept = Math.hypot(keptU, keptV),
-    // How fast the bank runs at its start, by share, and the way it'd need to run to leave going that way as fast: the
-    //  difference, eased in and out over `EASE` (a cubic Hermite's first tangent), turns it that way.
+    // How fast the bank runs at its start, by share, and the way it'd need to run to leave going `leaving` as fast:
+    //  the difference, eased in and out over `EASE` (a cubic Hermite's first tangent), turns it that way.
     [nu, nv] = along(1 / pieces),
     runU = (nu - first[0]) * pieces,
     runV = (nv - first[1]) * pieces,
     run = Math.hypot(runU, runV),
-    turnU = kept < SAME ? 0 : ((keptU / kept) * run - runU) * EASE,
-    turnV = kept < SAME ? 0 : ((keptV / kept) * run - runV) * EASE,
+    turnU = leaving === null ? 0 : (leaving[0] * run - runU) * EASE,
+    turnV = leaving === null ? 0 : (leaving[1] * run - runV) * EASE,
     points = Array.from({ length: pieces + 1 }, (_, index) => {
       const share = index / pieces,
         [u, v] = along(share),
@@ -370,9 +459,9 @@ export const bankHalf = (
         return bank.way;
       }
 
-      // As the way through leaves where the routes meet, exactly, where it's given and not towards the river.
-      if (index === 0 && kept >= SAME && towards === 0) {
-        return [keptU / kept, keptV / kept];
+      // As the way through leaves where the routes meet, exactly, where it's given.
+      if (index === 0 && leaving !== null) {
+        return [leaving[0], leaving[1]];
       }
 
       const [nu, nv] = points[index + 1]!,
