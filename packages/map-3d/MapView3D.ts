@@ -4277,6 +4277,7 @@ export class MapView3D implements MapRenderer {
       this.#idleBeasts(now, again),
       this.#swim(now, again),
       this.#flow(now, again),
+      this.#sway(now),
     ].some(Boolean);
 
     if (this.#stage.idle === undefined) {
@@ -4334,6 +4335,20 @@ export class MapView3D implements MapRenderer {
     this.#stage.flowRivers(now / 1000, moving);
 
     return this.#flowers.size > 0;
+  }
+
+  // The plants swaying in the wind (`Stage#blowPlants`), as it's blown by `now`; still, where they may not idle now
+  //  (less motion asked for). Says whether any sway in sight with the camera as near as units idle (`IDLE_DISTANCE`),
+  //  further out too small to be seen to, so another frame is to be drawn for them: none, still.
+  #sway(now: number): boolean {
+    if (this.#stage.blowPlants === undefined) {
+      return false;
+    }
+
+    const moving = this.#mayIdle(),
+      seen = this.#stage.blowPlants(now / 1000, moving);
+
+    return moving && seen && this.#orbit.distance <= IDLE_DISTANCE;
   }
 
   // The beasts on specials idling (`Stage#idleSpecials`), as units are (`#idle`): those near the camera, the nearest

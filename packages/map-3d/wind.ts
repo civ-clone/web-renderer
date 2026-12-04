@@ -1,0 +1,125 @@
+// The wind plants lean and sway in (#1512, docs/3d-renderer.md §5.4): one wind over the whole world, blowing the
+//  same way everywhere, in gusts that roll across the land with it. A plant leans more the higher up it is, none at
+//  its foot, a small plant further for its height than a tree; and how far it leans rises and falls with the gusts
+//  passing, each plant a little out of step with its neighbours. Drawn in the shaders of what draws plants: the
+//  overlay's, for the built-in set's plants laid in it (`OverlayMesh#sway`), and a set's plants' models' (`stage.ts`).
+//  Where less motion's asked for, they still lean, but stay as they are.
+
+/** The wind (`windLean` in `WIND_GLSL`). */
+export const WIND = {
+  // The way it blows, round from east towards south, in radians: from the west-south-west, a little towards the
+  //  south, so it's seen to lean at the classic view, looking north.
+  towards: 0.35,
+  // How far a plant's top leans, of its height, at the most: a small plant's, 0.05 tall or less, and a tree's, 0.3
+  //  or taller, and between them, between.
+  small: { tall: 0.05, lean: 0.25 },
+  large: { tall: 0.3, lean: 0.08 },
+  // How far it leans between gusts, of its most.
+  lull: 0.4,
+  // How long a gust takes to pass, in seconds, and about how far apart they are, in the world's units.
+  cycle: 3.2,
+  apart: 2.5,
+  // How far out of step a plant is with its neighbours, at the most, of a gust's cycle.
+  ownStep: 0.3,
+} as const;
+
+/** The plants that don't sway in it, as they're too stiff to: rocks, and cactuses. */
+export const STILL_PLANTS: readonly string[] = ['rock', 'cactus'];
+
+/** The uniforms that move the plants (`blow`): how far through a gust's cycle, and the gusts' waves across the land. */
+export type WindUniforms = {
+  windPhase: { value: number };
+  windWave: { value: [number, number] };
+};
+
+/**
+ * The wind's uniforms for a world repeating every `period`: its gusts' waves across the land, as many to its period
+ *  each way as are about `WIND.apart` apart (a whole number of them, so they're the same at every copy of the world;
+ *  none down a world that doesn't repeat down, as they're along the wind, which is mostly across it).
+ */
+export const windUniforms = (period: {
+  u: number;
+  v: number | null;
+}): WindUniforms => {
+  const across = Math.cos(WIND.towards),
+    down = Math.sin(WIND.towards),
+    // A whole number of waves along each way a world repeats, about as many as there'd be along the wind.
+    waves = (span: number, share: number) =>
+      (Math.round((span * Math.abs(share)) / WIND.apart) *
+        Math.PI *
+        2 *
+        Math.sign(share)) /
+      span;
+
+  return {
+    windPhase: { value: 0 },
+    windWave: {
+      value: [
+        waves(period.u, across),
+        period.v === null
+          ? (Math.PI * 2 * down) / WIND.apart
+          : waves(period.v, down),
+      ],
+    },
+  };
+};
+
+/**
+ * The plants moved to how the wind's blown by `seconds`, by the clock; or, where it's not `moving` (less motion asked
+ *  for), as they stand at its start, still.
+ */
+export const blow = (
+  uniforms: WindUniforms,
+  seconds: number,
+  moving: boolean
+): void => {
+  // The way through a cycle, worked out here, where the clock's a double, so it's as smooth however long it's run.
+  uniforms.windPhase.value = moving ? (seconds / WIND.cycle) % 1 : 0;
+};
+
+const glslNumber = (value: number): string =>
+  Number.isInteger(value) ? `${value}.0` : `${value}`;
+
+/**
+ * The wind in a vertex shader: its uniforms, and `windLean(world, own, above, tall)`, how far a point of a plant
+ *  `tall` tall leans along the ground (east, south), `above` its foot, its foot at `world` on the world's ground
+ *  (where the gusts are), and `own` a place of its own that's the same however the world's drawn (for its step).
+ */
+export const WIND_GLSL = `uniform float windPhase;
+uniform vec2 windWave;
+vec2 windLean(vec2 world, vec2 own, float above, float tall) {
+  if (tall <= 0.0 || above <= 0.0) {
+    return vec2(0.0);
+  }
+
+  float windUp = min(above / tall, 1.5);
+  float windMost = tall * mix(${glslNumber(WIND.small.lean)}, ${glslNumber(
+  WIND.large.lean
+)}, smoothstep(${glslNumber(WIND.small.tall)}, ${glslNumber(
+  WIND.large.tall
+)}, tall));
+  float windStep = fract(sin(dot(own, vec2(12.9898, 78.233))) * 43758.5453) * ${glslNumber(
+    WIND.ownStep
+  )};
+  float windGust = 0.5 + 0.5 * sin(6.2831853 * (windPhase + windStep) - dot(world, windWave));
+  float windShare = ${glslNumber(WIND.lull)} + ${glslNumber(
+  1 - WIND.lull
+)} * windGust;
+
+  return vec2(${glslNumber(Math.cos(WIND.towards))}, ${glslNumber(
+  Math.sin(WIND.towards)
+)}) * windMost * windUp * windUp * windShare;
+}
+`;
+
+/**
+ * `shader` with `chunk` (one of three.js's, once in it) replaced `by`: the shader can't be patched where three.js has
+ *  changed its chunks, so it says so rather than drawing plants that don't sway.
+ */
+export const replaced = (shader: string, chunk: string, by: string): string => {
+  if (!shader.includes(chunk)) {
+    throw new Error(`The shader has no ${chunk} to patch for the wind.`);
+  }
+
+  return shader.replace(chunk, by);
+};
