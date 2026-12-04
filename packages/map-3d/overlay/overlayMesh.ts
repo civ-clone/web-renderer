@@ -75,8 +75,11 @@ import {
   FIELD,
   Frame,
   fieldAngle,
+  clipTo,
   plotsOf,
   reachIn,
+  reachOf,
+  spanAcross,
   spanInside,
 } from './plots';
 import { CROPS, CROP_GROUNDS, CropKind, cropAt, sownWith } from './crops';
@@ -852,6 +855,27 @@ class Layer {
     if (to > from) {
       this.soup.grained.push(from, to, Math.cos(angle), Math.sin(angle));
     }
+  }
+
+  /** A convex shape laid flat on the land, its corners either way round, `lift` over it. */
+  shape(
+    corners: readonly (readonly [number, number])[],
+    css: string,
+    lift: number
+  ): void {
+    const turn = corners.reduce((sum, [u, v], at) => {
+      const [nu, nv] = corners[(at + 1) % corners.length]!;
+
+      return sum + u * nv - nu * v;
+    }, 0);
+
+    // Wound as a strip's cells are (`#cell`), so it faces up.
+    this.#flat(
+      turn > 0 ? [...corners].reverse() : corners,
+      lift,
+      colourOf(css),
+      false
+    );
   }
 
   /**
@@ -1999,17 +2023,20 @@ export const channelAcross = (
 //  them and ditches along some, at the fields' angle (`fieldAngle`): along the land's contours where it slopes. Each
 //  plot's rows are sown with a crop that suits its land and its latitude (`crops.ts`), each row in its crop's colour
 //  with its plants standing on it, smaller and greener where the plot's young, and none on bare earth where it's
-//  fallow; more rows on farmland, sown with two crops in turn. They give way to a city's houses on the square,
-//  stopping short of them, and to the rivers through it, stopping short of their channels.
+//  fallow; more rows on farmland, sown with two crops in turn. They reach to within a margin of an edge with fields
+//  across it (`fielded`, its neighbours' offsets), meeting theirs there (`reachOf`), each row's end cut to the reach
+//  (`clipTo`). They give way to a city's houses on the square, stopping short of them, and to the rivers through it,
+//  stopping short of their channels.
 const fields = (
   layer: Layer,
   kind: 'irrigation' | 'farmland',
   houses: readonly (readonly (readonly [number, number])[])[],
   terrain: string,
   claims: readonly (readonly [number, number, number])[],
-  walks: Walks
+  walks: Walks,
+  fielded: readonly (readonly [number, number])[] = []
 ): void => {
-  const { centre, inner, period, latitude, outline, seed } = layer.place,
+  const { centre, inner, period, latitude, outline } = layer.place,
     latitudeAt = layer.place.latitudeAt ?? (() => latitude),
     sown = sownWith(
       cropAt(terrain, centre[0], centre[1], period, latitudeAt),
@@ -2022,13 +2049,24 @@ const fields = (
       period,
       heightAt: (u, v) => layer.place.heightAt(u, v),
     }),
-    { plots, ditches } = plotsOf({
+    // Where the neighbours with fields have their middles: one across an edge has its middle as the edge's mirror of
+    //  this square's.
+    besides = fielded.map((offset) => layer.place.toward(offset)),
+    reach = reachOf({
       centre,
       outline,
+      fielded: ([u, v]) =>
+        besides.some(
+          ([bu, bv]) =>
+            Math.hypot(bu - u, bv - v) < layer.place.radius * 0.2
+        ),
+    }),
+    { plots, ditches } = plotsOf({
+      centre,
+      reach,
       angle,
       contour: steepness(layer.place) >= FIELD.slopeTo,
       kind,
-      fraction: (n) => fraction(seed, n),
     }),
     // What's in a frame's way, as it has them: houses' corners, rivers' channels.
     inFrame = (frame: Frame) => ({
@@ -2045,9 +2083,10 @@ const fields = (
       ),
     });
 
-  // Each plot's rows, as far as they're laid: cut to the square's outline and clear of what's in their way.
+  // Each plot's rows, as far as they're laid: cut to the fields' reach and clear of what's in their way, and where
+  //  their plants may stand, wholly inside it.
   const laid = plots.map(({ frame, from, to, stage }) => {
-      const polygon = reachIn(frame, outline),
+      const polygon = reachIn(frame, reach),
         { houses: around, channels } = inFrame(frame),
         // About `width` apart (up to a quarter more, rather than squeezing in a row), filling the plot.
         rows = Math.max(1, Math.ceil((to[1] - from[1]) / width - 0.25)),
@@ -2060,11 +2099,14 @@ const fields = (
         wide,
         rows: Array.from({ length: rows }, (_, row) => {
           const t = from[1] + step * (row + 0.5),
-            span = spanInside(polygon, t, wide);
+            span = spanAcross(polygon, t, wide),
+            sown = spanInside(polygon, t, wide);
 
           return {
             row,
             t,
+            polygon,
+            sown,
             pieces:
               span === null
                 ? []
@@ -2080,39 +2122,57 @@ const fields = (
         }),
       };
     }),
-    // The first plot with any of its rows laid is ripe, where the first of all has none left, so a square always shows
-    //  its crop.
-    first = laid.findIndex(({ rows }) =>
+    // Where no plot with any of its rows laid is ripe, the first with some is, so a square always shows its crop.
+    withRows = laid.map(({ rows }) =>
       rows.some(({ pieces }) => pieces.length > 0)
-    );
+    ),
+    first = laid.some(
+      ({ stage }, plot) => withRows[plot] === true && stage === 'ripe'
+    )
+      ? -1
+      : withRows.indexOf(true);
 
   laid.forEach(({ frame, stage: given, wide, rows }, plot) => {
     const stage = plot === first ? 'ripe' : given;
 
-    rows.forEach(({ row, t, pieces }) => {
+    rows.forEach(({ row, t, polygon, sown: inside, pieces }) => {
       const crop = sown[row % sown.length]!;
 
       pieces.forEach(([a, b], piece) => {
-        // Textured along its rows (`OverlayMesh#grain`).
-        layer.grained(frame.angle, () =>
-          layer.strip(
-            frame.at(a, t),
-            frame.at(b, t),
-            wide,
-            stage === 'fallow'
-              ? FALLOW
-              : stage === 'young'
-              ? youngOf(crop)
-              : CROPS[crop].ground,
-            LIFT.field
-          )
+        // Its ends cut to the reach, textured along its rows (`OverlayMesh#grain`).
+        const corners = clipTo(
+          [
+            [a, t - wide / 2],
+            [b, t - wide / 2],
+            [b, t + wide / 2],
+            [a, t + wide / 2],
+          ],
+          polygon
         );
 
-        if (stage !== 'fallow') {
+        if (corners.length >= 3) {
+          layer.grained(frame.angle, () =>
+            layer.shape(
+              corners.map(([ps, pt]) => frame.at(ps, pt)),
+              stage === 'fallow'
+                ? FALLOW
+                : stage === 'young'
+                ? youngOf(crop)
+                : CROPS[crop].ground,
+              LIFT.field
+            )
+          );
+        }
+
+        // Its plants where they're wholly inside the reach.
+        const sa = Math.max(a, inside?.[0] ?? Infinity),
+          sb = Math.min(b, inside?.[1] ?? -Infinity);
+
+        if (stage !== 'fallow' && sb - sa >= SHORTEST_ROW) {
           sow(
             layer,
             crop,
-            [a, b],
+            [sa, sb],
             t,
             wide,
             plot * 256 + row * 16 + piece,
@@ -7796,7 +7856,8 @@ export const layOverlay = (
       // Where a Wonder stands, the ways units walk off its square, which it keeps clear of too.
       overlay.wonder === undefined
         ? { lanes: [], stands: [], paths: [] }
-        : walks
+        : walks,
+      overlay.fields ?? []
     );
   }
 

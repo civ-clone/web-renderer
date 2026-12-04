@@ -85,6 +85,9 @@ export type SquareOverlay = {
   // Its terrain, and whether anything grows on it (`growthOf`): on a city's lot, nothing grows, as its sprawl's laid.
   terrain: string;
   vegetation: boolean;
+  // For fields, its neighbours with fields too, irrigated or farmland, by offset: its fields meet theirs across the
+  //  edge between them (`reachOf`). Not a city, or where a Wonder stands. None where it has no fields.
+  fields?: (readonly [number, number])[];
   // For woods, its neighbours of the same woods that grow them (`Growth#canopy`), by offset: the canopy runs across
   //  to them. Not one on a city's lot, or cleared (fields, a fortress, an airbase), or never seen.
   woods: (readonly [number, number])[];
@@ -373,6 +376,17 @@ export const overlayFor = (
     if (atSea) {
       overlay.shore = ofSea(false);
     }
+  }
+
+  if (overlay.irrigation !== null) {
+    overlay.fields = neighbours
+      .filter(
+        ({ tile: neighbour, wonder: there }) =>
+          there !== true &&
+          !neighbour.city &&
+          (has(neighbour, 'Irrigation') || has(neighbour, 'Farmland'))
+      )
+      .map(({ offset }) => offset);
   }
 
   if (own !== null) {
