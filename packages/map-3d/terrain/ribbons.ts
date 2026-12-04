@@ -328,7 +328,8 @@ const waterAt = (
   du: number,
   dv: number,
   weight: number,
-  mouth: number
+  mouth: number,
+  across: number
 ] => {
   if (still(course)) {
     const out =
@@ -343,6 +344,7 @@ const waterAt = (
       0,
       0,
       flowWeight(off, out),
+      0,
       0,
     ];
   }
@@ -359,12 +361,23 @@ const waterAt = (
       : 1 - smooth(alongOf(course.levels, along) / start),
     // Out of its water, another course's, which it says nothing of.
     toSea = off > width + 1e-6 ? 0 : seaShare,
-    // As much across its water, falling smoothly to none `MOUTH_REACH` past its banks.
-    mouth = seaShare * (1 - smooth((off - width) / MOUTH_REACH)),
+    // As much across its water, however much its water's the sea's, falling smoothly to none past its banks: a mouth's
+    //  or any river's, which runs into the sea where its square's at the coast, `MOUTH_REACH` past its banks.
+    across = 1 - smooth((off - width) / MOUTH_REACH),
+    // And as much as its water's the sea's, for a mouth's foam.
+    mouth = seaShare * across,
     [, , du, dv] = pointAlong(course, along),
     length = Math.hypot(du, dv) || 1;
 
-  return [deep, toSea, du / length, dv / length, flowWeight(off, width), mouth];
+  return [
+    deep,
+    toSea,
+    du / length,
+    dv / length,
+    flowWeight(off, width),
+    mouth,
+    across,
+  ];
 };
 
 /**
@@ -429,13 +442,17 @@ export const meetsSea = (levels: readonly number[]): number => {
 
 /**
  * How deep and how much the sea's (`deepAt`, `toSeaAt`) a river's water is at each point, laid with `lay`, and which
- *  way it flows there (`flowAt`); and how much of a mouth's it is (`mouthAt`), for the sea's foam.
+ *  way it flows there (`flowAt`); how much of a mouth's it is (`mouthAt`), for the sea's foam; and how far across a
+ *  river's water it is, as that is, a mouth's or not, however much of its water's the sea's (`across`), for the sea's
+ *  foam where the land's under the sea's level, where a river runs into the sea before its level's come down to the
+ *  sea's (`chunks.ts`).
  */
 export type WaterAt = {
   deep(u: number, v: number): number;
   toSea(u: number, v: number): number;
   flow(u: number, v: number): readonly [number, number];
   mouth(u: number, v: number): number;
+  across(u: number, v: number): number;
 };
 
 /**
@@ -507,8 +524,9 @@ export const waterOf = (courses: readonly PlacedCourse[]): WaterAt => {
       deep: number,
       toSea: number,
       flow: readonly [number, number],
-      mouth: number
-    ] = [0, 0, STILL, 0];
+      mouth: number,
+      across: number
+    ] = [0, 0, STILL, 0, 0];
 
   const at = (
     cu: number,
@@ -517,7 +535,8 @@ export const waterOf = (courses: readonly PlacedCourse[]): WaterAt => {
     deep: number,
     toSea: number,
     flow: readonly [number, number],
-    mouth: number
+    mouth: number,
+    across: number
   ] => {
     if (cu === lastU && cv === lastV) {
       return last;
@@ -526,6 +545,7 @@ export const waterOf = (courses: readonly PlacedCourse[]): WaterAt => {
     let deep = 0,
       toSea = 0,
       mouth = 0,
+      across = 0,
       weights = 0,
       flowU = 0,
       flowV = 0;
@@ -535,11 +555,12 @@ export const waterOf = (courses: readonly PlacedCourse[]): WaterAt => {
         { course, u, v, flow = 0 } = courses[index]!;
 
       if (cu >= minU && cu <= maxU && cv >= minV && cv <= maxV) {
-        const [d, s, du, dv, w, m] = waterAt(course, u, v, cu, cv);
+        const [d, s, du, dv, w, m, a] = waterAt(course, u, v, cu, cv);
 
         deep = Math.max(deep, d);
         toSea = Math.max(toSea, s);
         mouth = Math.max(mouth, m);
+        across = Math.max(across, a);
         weights += w;
         flowU += du * flow * w;
         flowV += dv * flow * w;
@@ -553,6 +574,7 @@ export const waterOf = (courses: readonly PlacedCourse[]): WaterAt => {
       toSea,
       weights > 0 ? [flowU / weights, flowV / weights] : STILL,
       mouth,
+      across,
     ];
 
     return last;
@@ -563,6 +585,7 @@ export const waterOf = (courses: readonly PlacedCourse[]): WaterAt => {
     toSea: (cu, cv) => at(cu, cv)[1],
     flow: (cu, cv) => at(cu, cv)[2],
     mouth: (cu, cv) => at(cu, cv)[3],
+    across: (cu, cv) => at(cu, cv)[4],
   };
 };
 

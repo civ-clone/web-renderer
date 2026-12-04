@@ -466,8 +466,30 @@ ids.forEach((topologyId) => {
         'if (vRiverLand < 0.0 && riverSea.r < 0.0 && riverSea.g <= 0.01) discard;'
       ),
       compiled.fragmentShader.includes('vRiverWorld.y <'),
+      // All the sea's colour as the land under it comes down to the sea's level near where the sea's surface is drawn,
+      //  read round it from the same texture, as well as by its level (#1542).
+      compiled.fragmentShader.includes(
+        'riverNearSea += riverThere.r < 0.0 && riverThere.g <= 0.01 ? 0.0625 : 0.0;'
+      ),
+      compiled.fragmentShader.includes(
+        'float riverSeaShare = max(vToSea, smoothstep(0.0, 0.5, riverNearSea) * (1.0 - smoothstep(0.0, '
+      ),
+      compiled.fragmentShader.includes('riverSeaShare * (1.0 - white)'),
+      compiled.fragmentShader.includes('vToSea * (1.0 - white)'),
     ],
-    [true, '{"x":0.5,"y":0.5}', '{"x":8,"y":4}', true, true, true, false]
+    [
+      true,
+      '{"x":0.5,"y":0.5}',
+      '{"x":8,"y":4}',
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      false,
+    ]
   );
 
   water.dispose();

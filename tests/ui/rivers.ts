@@ -62,6 +62,7 @@ import {
 } from '@civ-clone/ui-map-3d/terrain/ribbons';
 import {
   buildChunk,
+  COAST_MOUTH,
   carriedBy,
   chunkGrid,
   coursesNear,
@@ -2953,6 +2954,44 @@ ids.forEach((topologyId) => {
       upriver.length > 0 && upriver.every(({ share }) => share === 0),
     ],
     [true, true, true, true, true, true]
+  );
+
+  // And across its water wherever the land's under `COAST_MOUTH`, all of each point, however much its water's the
+  //  sea's by its level, as the sea's drawn there, from a point read between that and its neighbours (#1542).
+  const low = points.filter(
+    ({ u, v, y }) =>
+      y >= 0 && y < COAST_MOUTH && u > 2 && u < 4 && Math.abs(v - 4.5) < 0.03
+  );
+
+  expect(
+    'across a river’s water where the land’s under `COAST_MOUTH` over the sea’s level, all of each point’s its mouth’s',
+    [low.length > 0, low.every(({ share }) => share > 0.99)],
+    [true, true]
+  );
+}
+
+// How far across a river's water a point is (`across`), whatever its level: all of it in its water and none
+//  `MOUTH_REACH` past its banks, though none of it's the sea's, so none of it's a mouth's.
+{
+  const inland = courseFrom(3, 4, 1, 0, { seed: 5 });
+
+  inland.levels = inland.widths.map(() => 0.05);
+
+  const water = waterOf([{ course: inland, u: 3, v: 4 }]),
+    [mu, mv] = pointAlong(inland, STEPS / 2),
+    banks = inland.widths[STEPS / 2]!,
+    at = (off: number) => water.across(3 + mu, 4 + mv + off);
+
+  expect(
+    'how far across a river’s water a point is, whatever its level: all of it in its water, some just past its banks, none `MOUTH_REACH` past them; none of it a mouth’s',
+    [
+      at(0),
+      at(banks * 0.8),
+      at(banks + MOUTH_REACH / 2) > 0 && at(banks + MOUTH_REACH / 2) < 1,
+      at(banks + MOUTH_REACH + 0.05),
+      water.mouth(3 + mu, 4 + mv),
+    ],
+    [1, 1, true, 0, 0]
   );
 }
 

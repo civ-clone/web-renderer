@@ -22,7 +22,11 @@ import { glslNumber } from './terrain/cover';
  * A river's water: its colour down its middle (`deep`) and at its banks (`shallow`), out to `banks` of the way to its
  *  middle, and how much of the sky's in it seen from straight over it (`sky`) and how much more at a low angle
  *  (`skyLow`), as the sea's. At a mouth, its banks stay its own shallows' colour, so they meet the land as a river's do
- *  anywhere, until they're within `seaBanks` of the sea's level, where they're the sea's, as it meets it.
+ *  anywhere, until the land under them is within `seaBanks` of the sea's level, where they're the sea's, as it meets
+ *  it. And near the sea's surface (within `near` of it), all of a river's water is the sea's colour as the land under
+ *  it comes down to the sea's level, from `coast` over it, a mouth's or the river's before it, however much its water's
+ *  the sea's by its level (`toSea`), as its channel's bed comes down to the sea's level well before its level does, and
+ *  the sea's drawn from there on (#1542). Not by the land alone, as a river's bed inland can be nearly as low.
  */
 export const RIVER_WATER = {
   deep: 0x2f5f66,
@@ -31,6 +35,8 @@ export const RIVER_WATER = {
   sky: 0.12,
   skyLow: 0.5,
   seaBanks: 0.006,
+  coast: 0.012,
+  near: 0.3,
 } as const;
 
 const WATER = RIVER_WATER.deep,
@@ -348,8 +354,23 @@ ${shader.fragmentShader
   float riverLake = texture2D(riverLakes, (vRiverWorld.xz / riverCell + 0.5) / riverSize).a;
   vec3 riverInto = mix(seaShallow, riverShallow, max(riverLake, riverBanks * smoothstep(0.0, ${glslNumber(
     RIVER_WATER.seaBanks
-  )}, vRiverWorld.y)));
-  outgoingLight = mix(outgoingLight, mix(riverInto, riverSky, skyShare), vToSea * (1.0 - white));
+  )}, vRiverLand)));
+  // All the sea's as the land under it comes down to the sea's level, near where the sea's drawn: how much of the
+  //  ground round it, \`RIVER_WATER.near\` off each way, has the sea's surface drawn on it.
+  float riverNearSea = 0.0;
+  for (int riverAround = 0; riverAround < 16; riverAround++) {
+    float riverAngle = float(riverAround) * 0.7853982 + (riverAround < 8 ? 0.0 : 0.3926991);
+    float riverOff = riverAround < 8 ? ${glslNumber(
+      RIVER_WATER.near
+    )} : ${glslNumber(RIVER_WATER.near / 2)};
+    vec4 riverThere = texture2D(riverLakes, ((vRiverWorld.xz + vec2(cos(riverAngle), sin(riverAngle)) * riverOff) /
+      riverCell + 0.5) / riverSize);
+    riverNearSea += riverThere.r < 0.0 && riverThere.g <= 0.01 ? 0.0625 : 0.0;
+  }
+  float riverSeaShare = max(vToSea, smoothstep(0.0, 0.5, riverNearSea) * (1.0 - smoothstep(0.0, ${glslNumber(
+    RIVER_WATER.coast
+  )}, vRiverLand)));
+  outgoingLight = mix(outgoingLight, mix(riverInto, riverSky, skyShare), riverSeaShare * (1.0 - white));
   #include <opaque_fragment>`
   )}`;
   };
