@@ -22,7 +22,7 @@ export const BANK_ROOM = 0.22;
 export const BANK_CORNER = 0.1;
 
 /** How far along a route beside a river it's eased from where the square's routes meet onto the river's bank. */
-const EASE = 0.5;
+export const EASE = 0.5;
 
 /** How far from its middle a square's routes may meet beside the rivers through it, at most. */
 export const BANK_FURTHEST = 0.4;
@@ -282,16 +282,19 @@ const bankPoints = (
 
 /**
  * The half of a route from where the square's routes meet (`from`, on the ground) towards its neighbour `offset` away,
- *  beside the river that links them (`bankOf`): from where they meet onto the river's bank, eased onto it
- *  over its first `EASE`, then along it, `BANK_ROOM` off the river, to the
- *  edge; `pieces` long. None where no river links them, or where they meet is `JOIN` or more from it (across the river,
- *  as on a city's lot, where they meet at its middle).
+ *  beside the river that links them (`bankOf`): from where they meet onto the river's bank where it's nearest them, so
+ *  it never doubles back, eased onto it over its first `EASE`, then along it, `BANK_ROOM` off the river, to the edge;
+ *  `pieces` long. It leaves where they meet going `leaving` (a unit), where that's given, as the way through the
+ *  square it's half of does (`routeLeaving`), so the two halves are one smooth curve; otherwise along the bank. None
+ *  where no river links them, or where they meet is `JOIN` or more from it (across the river, as on a city's lot,
+ *  where they meet at its middle).
  */
 export const bankHalf = (
   place: BankPlace,
   offset: readonly [number, number],
   from: readonly [number, number],
-  pieces: number
+  pieces: number,
+  leaving: readonly [number, number] | null = null
 ): { points: [number, number][]; ways: [number, number][] } | null => {
   const bank = bankOf(place, offset);
 
@@ -299,30 +302,49 @@ export const bankHalf = (
     return null;
   }
 
-  // The bank across from the square's middle: where they meet is beside it, or near it inside a bend.
-  const start = bank.from,
-    first = onBank(bank.course, bank.side, start).point;
+  // The bank where it's nearest where they meet, between the square's middle and the edge: beside it, or near it
+  //  inside a bend; not behind it, which it'd double back from.
+  const placed = bankPoints(bank),
+    nearest = placed.reduce(
+      (best, [u, v], step) =>
+        Math.hypot(u - from[0], v - from[1]) <
+        Math.hypot(placed[best]![0] - from[0], placed[best]![1] - from[1])
+          ? step
+          : best,
+      0
+    ),
+    start = bank.from + ((bank.t - bank.from) * nearest) / NEAREST,
+    first = placed[nearest]!;
 
   if (Math.hypot(from[0] - first[0], from[1] - first[1]) >= JOIN) {
     return null;
   }
 
-  const gapU = from[0] - first[0],
+  const along = (share: number) =>
+      onBank(bank.course, bank.side, start + (bank.t - start) * share).point,
+    gapU = from[0] - first[0],
     gapV = from[1] - first[1],
+    // How fast the bank runs at its start, by share, and the way it'd need to run to leave going `leaving` as fast:
+    //  the difference, eased in and out over `EASE` (a cubic Hermite's first tangent), turns it that way.
+    [nu, nv] = along(1 / pieces),
+    runU = (nu - first[0]) * pieces,
+    runV = (nv - first[1]) * pieces,
+    run = Math.hypot(runU, runV),
+    turnU = leaving === null ? 0 : (leaving[0] * run - runU) * EASE,
+    turnV = leaving === null ? 0 : (leaving[1] * run - runV) * EASE,
     points = Array.from({ length: pieces + 1 }, (_, index) => {
       const share = index / pieces,
-        [u, v] = onBank(
-          bank.course,
-          bank.side,
-          start + (bank.t - start) * share
-        ).point,
+        [u, v] = along(share),
+        x = share / EASE,
         // From where the routes meet onto the bank, smoothly: all of the gap at the start, none from `EASE` on.
-        ease =
-          share >= EASE
-            ? 0
-            : (1 - share / EASE) ** 2 * (1 + (2 * share) / EASE);
+        ease = x >= 1 ? 0 : (1 - x) ** 2 * (1 + 2 * x),
+        // Leaving where they meet the way given, turning to run along the bank by `EASE`.
+        turn = x >= 1 ? 0 : x * (1 - x) ** 2;
 
-      return [u + gapU * ease, v + gapV * ease] as [number, number];
+      return [
+        u + gapU * ease + turnU * turn,
+        v + gapV * ease + turnV * turn,
+      ] as [number, number];
     });
 
   // Its ends exactly where they meet and on the edge.
@@ -334,6 +356,11 @@ export const bankHalf = (
     ways: points.map(([u, v], index) => {
       if (index === pieces) {
         return bank.way;
+      }
+
+      // As the way through leaves where the routes meet, exactly, where it's given.
+      if (index === 0 && leaving !== null) {
+        return [leaving[0], leaving[1]];
       }
 
       const [nu, nv] = points[index + 1]!,

@@ -1769,16 +1769,24 @@ export const roadHalf = (
     return { points: [[u, v]], ways: [[0, 0]] };
   }
 
-  // Beside the river linking the squares, from where the routes meet on its bank: along it, its width off it.
-  const beside =
-    bank === null || !banked(place)
-      ? null
-      : bankHalf(
-          place,
-          offset,
-          [u, v],
-          Math.max(ROAD_PIECES, Math.ceil((length * 1.02) / STEP))
-        );
+  // The way it leaves where it starts, as the way through the square it's half of does, if it's one.
+  const leaving = routeLeaving(
+      place,
+      offset,
+      ways,
+      junction[0] === 0 && junction[1] === 0 ? undefined : [u, v]
+    ),
+    // Beside the river linking the squares, from where the routes meet onto its bank: along it, its width off it.
+    beside =
+      bank === null || !banked(place)
+        ? null
+        : bankHalf(
+            place,
+            offset,
+            [u, v],
+            Math.max(ROAD_PIECES, Math.ceil((length * 1.02) / STEP)),
+            leaving
+          );
 
   if (beside !== null) {
     return beside;
@@ -1787,13 +1795,7 @@ export const roadHalf = (
   // A cubic: its second handle two thirds along the line between the squares' middles, so it ends along it; its first
   //  a third of the way along the way it leaves where it starts, or, with none, a third along the way to the edge, out
   //  to the side (a cubic's bow there is 4/9 of its handle's reach).
-  const leaving = routeLeaving(
-      place,
-      offset,
-      ways,
-      junction[0] === 0 && junction[1] === 0 ? undefined : [u, v]
-    ),
-    reach =
+  const reach =
       ((fraction(place.seed, wayIndex(offset)) * 2 - 1) * ROAD_BOW * length) /
       (4 / 9),
     side = [-dv / length, du / length],

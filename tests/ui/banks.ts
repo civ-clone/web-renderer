@@ -29,6 +29,7 @@ import {
   BANK_CORNER,
   BANK_ROOM,
   BankPlace,
+  EASE,
   bankEnd,
   bankJunction,
   bankOf,
@@ -417,25 +418,41 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
     [null, true, true]
   );
 
-  // A road east along the river and north across it: its routes meet on the bank the way east keeps to, and its half
-  //  east keeps to that bank, off the water, to the edge.
+  // A road east along the river and south across it: its routes meet on the bank the way east keeps to, and its half
+  //  east keeps to that bank, off the water, to the edge, leaving where they meet back to back with the half south, so
+  //  the way through is one smooth curve, and turning onto the bank by `EASE`.
   const place = placeOf([river(1)]),
     ways: [number, number][] = [
       [1, 0],
       [0, 1],
     ],
     junction = bankJunction(place, ways),
-    half = roadHalf(place, [1, 0], ways, junction ?? [0, 0]);
+    half = roadHalf(place, [1, 0], ways, junction ?? [0, 0]),
+    south = roadHalf(place, [0, 1], ways, junction ?? [0, 0]),
+    [eu, ev] = half.ways[0]!,
+    [su, sv] = south.ways[0]!;
 
   expect(
-    'routes through a square a river runs through the middle of meet on the bank one along it keeps to, and it keeps to it',
+    'routes through a square a river runs through the middle of meet on the bank one along it keeps to, and it keeps to it, leaving where they meet as one smooth curve',
     [
       junction === null ? null : round(junction),
       round(half.points.at(-1)!),
       round(half.ways.at(-1)!),
-      half.points.every(([, v]) => Math.abs(v - (0.5 - BANK_ROOM)) < 1e-9),
+      half.points
+        .slice(Math.ceil((half.points.length - 1) * EASE))
+        .every(([, v]) => Math.abs(v - (0.5 - BANK_ROOM)) < 1e-9),
+      half.points.every(([, v]) => Math.abs(v - 0.5) >= OFF_THE_DECK),
+      eu * su + ev * sv < -0.999,
+      // Its first piece goes that way, give or take its length, not along the bank.
+      ((half.points[1]![0] - half.points[0]![0]) * -su +
+        (half.points[1]![1] - half.points[0]![1]) * -sv) /
+        Math.hypot(
+          half.points[1]![0] - half.points[0]![0],
+          half.points[1]![1] - half.points[0]![1]
+        ) >
+        0.9,
     ],
-    [[0, -BANK_ROOM], [1, 0.5 - BANK_ROOM], [1, 0], true]
+    [[0, -BANK_ROOM], [1, 0.5 - BANK_ROOM], [1, 0], true, true, true, true]
   );
 
   // Eased onto its bank from where its routes meet a little off it, smoothly, over its first half (`EASE`): no step
@@ -544,7 +561,7 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
     );
 
   expect(
-    'routes inside a bend at the middle meet clear of both its courses, and keep off its water',
+    'routes inside a bend at the middle meet clear of both its courses, and keep off its water, never doubling back',
     [
       innerMeet !== null && innerMeet[0] < 0 && innerMeet[1] < 0,
       innerMeet !== null &&
@@ -560,8 +577,19 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
           )
         )
       ),
+      // Never doubling back: each step goes on the way it's going, to the edge.
+      innerHalves.every((points, index) =>
+        points
+          .slice(1)
+          .every(
+            ([u, v], at) =>
+              (u - points[at]![0]) * bendWays[index]![0] +
+                (v - points[at]![1]) * bendWays[index]![1] >
+              -1e-9
+          )
+      ),
     ],
-    [true, true, true]
+    [true, true, true, true]
   );
 
   // The way a route leaves where its routes meet is drawn to where each way leaves the square, beside a river or not.
