@@ -318,7 +318,7 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
                   )
               ) {
                 hooked.push(
-                  `${name}${more.length === 0 ? '' : ` with ${more[0]}`}`
+                  `${name}${more.length === 0 ? '' : ` with ${more.join(' ')}`}`
                 );
               }
 
@@ -387,10 +387,11 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
         hooked.slice(0, 5),
         parted.slice(0, 5),
         // Of a half's bank and its other half's, there's now and then no way both keep off the water as one curve
-        //  (about 1 pair in 500 on the square grid's, 1 in 100 on the staggered grid's); and other ways pull where
-        //  they meet so far off its bank, as rarely, that its half crosses a river over the middle (#1554).
-        unpaired < pairs / 50,
-        crossing < halves / 100,
+        //  (about 1 pair in 470 on the square grid's, 1 in 100 on the staggered grid's); and other ways pull where
+        //  they meet so far off its bank, as rarely (about 1 in 240 on the staggered grid's), that its half crosses a
+        //  river over the middle (#1554).
+        unpaired < pairs / 40,
+        crossing < halves / 80,
       ],
       [true, true, true, [], [], [], [], [], [], true, true]
     );

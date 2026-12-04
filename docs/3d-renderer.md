@@ -1273,7 +1273,8 @@ How plants are placed:
         river is taken out (`offTheRivers`), once for the pair, where `leavingWay` pairs them (its `adjust`), so both
         have the same; a way left over, merging into one, likewise. Where what's left would start a half back along its
         bank, there's no one curve: the half beside the river eases onto its bank its own way, and its other half leaves
-        along the line as it was (1 pair in 500 on the debug page's square grids, 1 in 100 on the staggered grid).
+        along the line as it was (about 1 pair in 470 on the debug page's square grids and 1 in 100 on the staggered
+        grid, with up to three other ways at a square).
       - *Where it has to cross:* a road across a river crosses once, on a bridge, from where its routes meet on one
         bank. Where a river's flow turns round at a square, its left bank does too, and the road crosses there. Where
         two rivers meet at a middle at a sharp angle, the bank between them may be too narrow for a place to meet,
