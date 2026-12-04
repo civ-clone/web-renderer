@@ -16,6 +16,9 @@ import createRelief, {
   UNDER_CLOUD,
   WANDER,
   peakOf,
+  KNOLLS,
+  knollHeight,
+  knollsOf,
 } from '@civ-clone/ui-map-3d/terrain/relief';
 import { CLOUD_HEIGHT } from '@civ-clone/ui-map-3d/water';
 import { LAKE_FLOOR } from '@civ-clone/ui-map-3d/terrain/lakes';
@@ -1402,6 +1405,88 @@ ids.forEach((topologyId) => {
     [true, true]
   );
 });
+
+// Hills as a set of hills (#1511): each square of a `knolls` terrain has 3 or 4 of its own, each wholly inside the circle
+//  inside the square's outline, so nothing at its edge; the first the biggest; each its own size and place, the same
+//  every time; and the land lifted by the highest of them, smoothly from nothing at its reach to its height at its top.
+{
+  const inner = 0.5,
+    sets = Array.from({ length: 200 }, (_, n) =>
+      knollsOf(n % 17, Math.floor(n / 17), 3, inner)
+    ),
+    within = (range: readonly [number, number], value: number) =>
+      value >= range[0] - 1e-9 && value <= range[1] + 1e-9,
+    [first] = sets,
+    one = { u: 0.1, v: 0, reach: 0.2, height: 0.1 };
+
+  expect(
+    'a set of hills: 3 or 4 to a square, each inside it and round its middle, leaving it low, the first the biggest, each its own, the same every time',
+    [
+      sets.every(
+        (knolls) =>
+          knolls.length >= KNOLLS.fewest && knolls.length <= KNOLLS.most
+      ),
+      new Set(sets.map((knolls) => knolls.length)).size,
+      sets.every((knolls) =>
+        knolls.every(
+          ({ u, v, reach }) => Math.hypot(u, v) + reach <= inner + 1e-9
+        )
+      ),
+      sets.every(
+        ([big, ...rest]) =>
+          within(KNOLLS.bigHeight, big!.height) &&
+          within(KNOLLS.bigReach, big!.reach / inner) &&
+          rest.every(
+            ({ height, reach }) =>
+              within(KNOLLS.height, height) &&
+              within(KNOLLS.reach, reach / inner)
+          )
+      ),
+      new Set(sets.map(([big]) => big!.height.toFixed(4))).size > 100,
+      JSON.stringify(knollsOf(0, 0, 3, inner)) === JSON.stringify(first),
+      knollHeight([one], 0.1, 0),
+      knollHeight([one], 0.3, 0),
+      knollHeight([one], 0.4, 0),
+      Math.abs(knollHeight([one], 0.2, 0) - 0.05) < 1e-12,
+      knollHeight([one, { ...one, height: 0.2 }], 0.1, 0),
+      // The middle left low between them: each at least `clear` of its reach off it.
+      sets.every(
+        (knolls) =>
+          knollHeight(knolls, 0, 0) <=
+          Math.max(...knolls.map(({ height }) => height)) *
+            ((1 + Math.cos(Math.PI * KNOLLS.clear)) / 2) +
+            1e-12
+      ),
+    ],
+    [true, 2, true, true, true, true, 0.1, 0, 0, true, 0.2, true]
+  );
+
+  // On a world: a square of Hills among grassland is lifted at its biggest knoll's top by about its height over the
+  //  land at its edge, where none of its knolls reach.
+  const topology = topologyFor({ width, height, topologyId: 'square' }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId: 'square',
+      wrapsY: topology.wrapsY(),
+    }),
+    relief = createRelief({
+      layout,
+      source: sourceFor(topology, (x, y) =>
+        x === 5 && y === 5 ? 'Hills' : 'Grassland'
+      ),
+    }),
+    [big] = knollsOf(5, 5, 1, 0.5),
+    [cu, cv] = layout.centre(5, 5),
+    top = relief.sample(cu + big!.u, cv + big!.v).height,
+    edge = relief.sample(cu + 0.5, cv).height;
+
+  expect(
+    'a square of hills is lifted at its biggest knoll’s top by about its height',
+    top - edge > big!.height * 0.75,
+    true
+  );
+}
 
 if (failures.length > 0) {
   process.stderr.write(

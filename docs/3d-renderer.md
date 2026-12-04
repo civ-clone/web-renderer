@@ -454,12 +454,23 @@ blended across squares.
 - **Each terrain has a relief profile** in the model set's terrain table:
   - a base height;
   - a roughness (how much noise rides on it);
-  - a shape (`flat`, `rolling`, `ridged` or `peaked`).
+  - a shape (`flat`, `rolling`, `ridged`, `peaked` or `knolls`).
 
-  Typical values, in world units: ocean −0.15, rising to −0.03 at the shore; plains 0.02; hills 0.16, ridged, with
-  roughness 0.08; mountains 0.75, roughness 0.15, ridged and peaked, a mountain's top mostly 0.75 to 0.95 high, about
-  0.85, up to about 1.05 in a massif. Hills and
+  Typical values, in world units: ocean −0.15, rising to −0.03 at the shore; plains 0.02; hills 0.08, rolling, with
+  roughness 0.03, and their knolls (below); mountains 0.75, roughness 0.15, ridged and peaked, a mountain's top mostly
+  0.75 to 0.95 high, about 0.85, up to about 1.05 in a massif. Hills and
   mountains were raised from 0.12 and 0.35 by #1391, so rivers rush down them and mountains stand over the land.
+- **Hills as a set of hills** (`knolls`, #1511): rather than one hill to a square, each square of Hills has 3 or 4 of its
+  own (`knollsOf`, `KNOLLS`), seeded from the square: the first the biggest, 0.17 to 0.23 high, reaching 0.5 to 0.58 of
+  the way to the circle inside the square's outline; the rest 0.09 to 0.15 high, reaching 0.36 to 0.48 of it. Each is a
+  raised cosine, wholly inside that circle, so nothing at the square's edge and no step there on any grid; where two
+  meet, the land is the higher of them, a crease between. They stand on the square's own low swells (0.08), outside the
+  blend, so only its own square has them, and round its middle, each at least seven tenths of its reach from it, so
+  the middle's left low between them (0.08 to 0.12): where a unit stands, roads meet and a river runs. A block of hills
+  is about 0.1 high on the whole, up to about 0.27 at a knoll's top (0.2 on the whole, up to 0.24, as one ridged hill
+  of 0.16). A river through a square of hills runs in a valley between them: its channel and banks reach 0.36 either
+  side of it, so most of the square's knolls are cut away, and the highest left is about 0.1 (of 0.27), where one broad
+  hill kept 0.19 (of 0.23).
 - **Blending:**
   - A point takes its square and that square's neighbours (from the topology), each weighted by a smooth kernel of its
     distance from the square's middle (Wendland C2, radius 1.2 squares).
@@ -587,10 +598,15 @@ blended across squares.
 - **As built (slice 3.1):** the surfaces' detail, blended, and rock, snow and wet ground by where the land lies.
   - **By where it lies** (`packages/map-3d/terrain/cover.ts`, the same numbers in the land's shader):
     - **rock** where the ground's steep: from about 14° from level, whole by about 28°. So it's on most of a
-      mountain, the steeper parts of hills, and a mountain's foot where its slope reaches into a neighbour. Since
+      mountain, the steeper parts of hills, and a mountain's foot where its slope reaches into a neighbour (since #1516,
+      about half as much where the neighbour isn't rock, as below). Since
       #1391, mountains' sides reach about 64° to 68° at their steepest (58° for most of the steepest, 43° in the
       middle), hills about 34° (up to 55° at a mountain's foot), most under 26°, so about a sixth of a block of hills
-      is rock. Those are from the height a sixteenth of a square either side, which reads a little steeper than the
+      was rock, before hills were a set of knolls (#1511). Since then, on ground that isn't rock already (its
+      surface's), rock's only steeper: from about 28°, whole by about 40°, mixed by how much of its surface is rock
+      (`COVER.softFrom`, `softTo`), so a hill's knolls are grass and plains but for their steepest, and a mountain's as
+      rocky as ever. About 9% to 10% of hills is rock on generated worlds, their knolls' steepest tops, against 9% to
+      14% before, on the slopes of one hill; mountains about 77%. Those are from the height a sixteenth of a square either side, which reads a little steeper than the
       land's mesh: before, measured so, mountains reached 44° to 49° (37° for most of the steepest, 23° in the
       middle). Its texture is laid from three sides (below);
     - **snow** above a snowline, 0.86 high at the equator and 0.56 at the poles, on ground level enough to hold it:
@@ -1425,13 +1441,15 @@ Each is looked up by its type name in the model set.
     0.26 out, 12 round each (`JUNCTION_RINGS`, `JUNCTION_ANGLES`), and takes the one whose routes, straight to where
     each leaves the square, cross the lowest ground at their highest, a little in favour of the shorter
     (`JUNCTION_LENGTH`); but the middle unless that ground's lower by 0.06 at least (`JUNCTION_GAIN`), so on flat land
-    or a hill they meet at the middle as ever, and a little change beside it doesn't move them off it (though on a peak
-    with two flanks as low, a little change may move them from one to the other). Where the highest of the routes' ends
-    isn't that much lower than the highest ground over the middle, no place can do better, and nothing else is tried;
-    and a place's land is read only until it can't be taken, its score already no better than the best so far (#1506),
-    which halves the search. It's worked out once for the ways the square's routes leave it, till the land near it
-    changes (`Land#junctionFor`, `#junctionsReshaped`), and carried on its overlay (`SquareOverlay#junction`), so what's
-    drawn and the way units walk agree. Each half starts there (`roadHalf`'s `junction`), which ways pair is as from the
+    or a hill's low middle between its knolls they meet at the middle as ever (on about a third of hill squares, a
+    route's way out crosses a knoll's flank, and they meet beside the middle, so it goes round: #1516), and a little
+    change beside it doesn't move them off it (though on a peak with two flanks as low, a little change may move them
+    from one to the other). Where the highest of the routes' ends isn't that much lower than the highest ground over the
+    middle, no place can do better, and nothing else is tried; and a place's land is read only until it can't be taken,
+    its score already no better than the best so far (#1506), which halves the search. It's worked out once for the ways
+    the square's routes leave it, till the land near it changes (`Land#junctionFor`, `#junctionsReshaped`), and carried
+    on its overlay (`SquareOverlay#junction`), so what's drawn and the way units walk agree. Each half starts there
+    (`roadHalf`'s `junction`), which ways pair is as from the
     middle, but each pair's line is drawn from there, and each still comes to its edge along the line between the
     squares' middles; the road's and the ballast's round joints are there, and a railroad's half has as many sleepers as
     from the middle, or more or fewer, as far apart along its bend. Units still stand on the middle: they walk from it

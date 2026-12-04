@@ -6,6 +6,8 @@
 //   neighbour list would miss: chosen by distance, the land has no step anywhere.
 // - **Peaks** (`peaked`) are weighted by the square of their weight, outside the blend, so a mountain's peak stays in
 //   its own square rather than lifting the plain beside it.
+// - **Knolls** (`knolls`, Hills): a few rounded hills of each square's own, round its middle and wholly inside it,
+//   added outside the blend too (`KNOLLS`).
 // - **Ranges:** neighbouring peaks are joined by a ridge, from one peak down to a saddle and up to the other, so
 //   mountains side by side make a range rather than a row of cones. Across the ridge, it falls away as a peak does,
 //   so the plain beside a range is barely lifted either. Where ridges and peaks meet, the land is the highest of them.
@@ -221,6 +223,8 @@ type Square = {
   lake: number | null;
   unknown: boolean;
   peak: { u: number; v: number; scale: number };
+  // A `knolls` terrain's hills, from its middle (`knollsOf`); none for any other.
+  knolls: readonly Knoll[];
 };
 
 /** How far a peak can stand off its square's middle, and a terrain's colour reach past its edge, in world units. */
@@ -326,6 +330,94 @@ export const peakOf = (
   scale: 0.75 + chance(x, y, seed, 3) * 0.5,
 });
 
+/**
+ * A `knolls` terrain's square (Hills) is a set of hills rather than one (#1511): `fewest` to `most` rounded hills, the
+ *  first the biggest. Each reaches out from its top a share of the radius of the circle inside the square's outline
+ *  (its `inner`), and stands so high, in world units: so each is wholly inside the square, nothing at its edge, and the
+ *  land has no step there, on any grid. Each stands round the square's middle, its top at least `clear` of its reach
+ *  from it, so the middle's left low between them, about as high as the square's own swells: where a unit stands,
+ *  roads and railroads meet (`overlay/junctions.ts`) and a river runs, between the hills rather than over or through
+ *  them.
+ */
+export const KNOLLS = {
+  fewest: 3,
+  most: 4,
+  bigReach: [0.5, 0.58],
+  bigHeight: [0.17, 0.23],
+  reach: [0.36, 0.48],
+  height: [0.09, 0.15],
+  clear: 0.7,
+} as const;
+
+/** One of a square's knolls: its top, from the square's middle; how far it reaches from there; and how high it is. */
+export type Knoll = { u: number; v: number; reach: number; height: number };
+
+/**
+ * The knolls of the square at (`x`, `y`), from `seed`, inside a circle `inner` across from its middle: each its own
+ *  size, round the middle, the same every time.
+ */
+export const knollsOf = (
+  x: number,
+  y: number,
+  seed: number,
+  inner: number
+): Knoll[] => {
+  const count =
+      KNOLLS.fewest +
+      Math.floor(chance(x, y, seed, 20) * (KNOLLS.most - KNOLLS.fewest + 1)),
+    turn = chance(x, y, seed, 21) * Math.PI * 2,
+    between = (range: readonly [number, number], salt: number): number =>
+      range[0] + (range[1] - range[0]) * chance(x, y, seed, salt);
+
+  return Array.from({ length: Math.min(count, KNOLLS.most) }, (_, at) => {
+    const big = at === 0,
+      reach =
+        inner * between(big ? KNOLLS.bigReach : KNOLLS.reach, 22 + at * 4),
+      height = between(big ? KNOLLS.bigHeight : KNOLLS.height, 23 + at * 4),
+      // Its top from `clear` of its reach out to as far as leaves it wholly inside.
+      out =
+        reach * KNOLLS.clear +
+        Math.max(0, inner - reach - reach * KNOLLS.clear) *
+          chance(x, y, seed, 24 + at * 4),
+      angle =
+        turn +
+        (at * Math.PI * 2) / count +
+        (chance(x, y, seed, 25 + at * 4) - 0.5) * (Math.PI / count);
+
+    return {
+      u: Math.cos(angle) * out,
+      v: Math.sin(angle) * out,
+      reach,
+      height,
+    };
+  });
+};
+
+/**
+ * How high a square's `knolls` lift the land at (`pu`, `pv`) from its middle: the highest of them there, each smoothly
+ *  from nothing at its reach to its height at its top (a raised cosine), so where two meet there's a crease between.
+ */
+export const knollHeight = (
+  knolls: readonly Knoll[],
+  pu: number,
+  pv: number
+): number => {
+  let top = 0;
+
+  for (const { u, v, reach, height } of knolls) {
+    const distance = Math.hypot(pu - u, pv - v);
+
+    if (distance < reach) {
+      top = Math.max(
+        top,
+        (height * (1 + Math.cos((Math.PI * distance) / reach))) / 2
+      );
+    }
+  }
+
+  return top;
+};
+
 export const createRelief = ({
   layout,
   ranges: joined = true,
@@ -360,6 +452,7 @@ export const createRelief = ({
       rolling: 'rolling',
       ridged: 'ridged',
       peaked: 'ridged',
+      knolls: 'rolling',
     };
 
   // Every square's terrain, by its index on the world, and what it was read as, to tell which have changed since. And
@@ -564,6 +657,10 @@ export const createRelief = ({
           lake: besideLake(at, unknown),
           unknown,
           peak,
+          knolls:
+            entry.relief.shape === 'knolls'
+              ? knollsOf(x, y, seed, insides[y & 1] ?? 0)
+              : [],
         };
       }
 
@@ -584,6 +681,7 @@ export const createRelief = ({
         lake: lake[at] === true ? 1 : 0,
         unknown,
         peak,
+        knolls: [],
       };
     });
 
@@ -1217,7 +1315,10 @@ export const createRelief = ({
     };
 
     // The lowest of the land seen and dry round each of each course's points: at it, and either side at its bed's edge
-    //  and at its bank's top, there and halfway to the points either side of it, so a dip between two is counted.
+    //  and at its bank's top, there and every quarter of a step to the points either side of it, so a dip between two
+    //  is counted. Either side square to the piece it's on, and at a bend, square to the way between the points a
+    //  quarter of a step either side too: land that dips there, as ridged hills 0.22 high did on the iso grid, by 0.0024
+    //  over the level otherwise (#1516), is counted, and its level's under it.
     const lows = made.map(({ course, x, y, key }) => {
       const before = kept.get(key);
 
@@ -1250,7 +1351,20 @@ export const createRelief = ({
           // How many ways round a pool or a pond it's looked at.
           sides = course.pond === null ? 8 : POND.sides,
           length = Math.hypot(du, dv),
-          // At its bed's edge, and its bank's top: a pond's, all round its shore.
+          // And, at a point between two pieces (a whole step, not an end), the way between the points a quarter of a
+          //  step either side, which at a bend is between the two pieces': elsewhere both are on one piece, its own.
+          [bu, bv] =
+            !pool && Number.isInteger(along) && along > 0 && along < STEPS
+              ? (() => {
+                  const [au, av] = pointAlong(course, along - 0.25),
+                    [eu, ev] = pointAlong(course, along + 0.25);
+
+                  return [eu - au, ev - av];
+                })()
+              : [0, 0],
+          bisected = Math.hypot(bu, bv),
+          // At its bed's edge, and its bank's top: square to the piece it's on, and to the way between those either
+          //  side; a pond's, all round its shore.
           ways: [number, number][] = [0, BANK].flatMap((past) =>
             pool
               ? Array.from({ length: sides }, (_, way): [number, number] => {
@@ -1265,6 +1379,18 @@ export const createRelief = ({
               : [
                   [(-dv / length) * (bed + past), (du / length) * (bed + past)],
                   [(dv / length) * (bed + past), (-du / length) * (bed + past)],
+                  ...(bisected > 0
+                    ? ([
+                        [
+                          (-bv / bisected) * (bed + past),
+                          (bu / bisected) * (bed + past),
+                        ],
+                        [
+                          (bv / bisected) * (bed + past),
+                          (-bu / bisected) * (bed + past),
+                        ],
+                      ] as [number, number][])
+                    : []),
                 ]
           );
         let low = Infinity;
@@ -1286,16 +1412,16 @@ export const createRelief = ({
 
       // A pool's or a pond's points are all at its middle: its lowest's the same at each, worked out once.
       const once = pool ? lowAt(0) : null,
-        halves = Array.from(
-          { length: STEPS * 2 + 1 },
-          (_, half) => once ?? lowAt(half / 2)
+        quarters = Array.from(
+          { length: STEPS * 4 + 1 },
+          (_, quarter) => once ?? lowAt(quarter / 4)
         );
 
       return course.widths.map((_, step) =>
         Math.min(
-          halves[step * 2] ?? Infinity,
-          halves[step * 2 - 1] ?? Infinity,
-          halves[step * 2 + 1] ?? Infinity
+          ...[-2, -1, 0, 1, 2].map(
+            (off) => quarters[step * 4 + off] ?? Infinity
+          )
         )
       );
     });
@@ -1424,6 +1550,30 @@ export const createRelief = ({
     const [cu, cv] = layout.centre(0, parity);
 
     return layout.outline(0, parity).flatMap(([u, v]) => [u - cu, v - cv]);
+  });
+
+  // The radius of the circle inside each square's outline, by its row's parity: how far its nearest edge is.
+  const insides = outlines.map((corners) => {
+    const count = corners.length / 2;
+    let least = Infinity;
+
+    for (let at = 0; at < count; at++) {
+      const next = (at + 1) % count;
+
+      least = Math.min(
+        least,
+        toSegment(
+          0,
+          0,
+          corners[at * 2]!,
+          corners[at * 2 + 1]!,
+          corners[next * 2]!,
+          corners[next * 2 + 1]!
+        )
+      );
+    }
+
+    return least;
   });
 
   // How far a point (`pu`, `pv`, from a square's middle) is from the square, on a row of `parity`: from its nearest
@@ -1653,7 +1803,16 @@ export const createRelief = ({
       });
     }
 
-    const carried = (total > 0 ? blended / total : 0) + mountains,
+    // Its own square's knolls, where it's a set of hills (`KNOLLS`): each inside it, so only its own reach it.
+    const knolled =
+        ownSquare.knolls.length === 0
+          ? 0
+          : (() => {
+              const [ou, ov] = layout.centre(x0, y0);
+
+              return knollHeight(ownSquare.knolls, u - ou, v - ov);
+            })(),
+      carried = (total > 0 ? blended / total : 0) + mountains + knolled,
       // How much of the whole blend it takes, water squares and all, rather than the land squares' alone (squares never
       //  seen count as land for colour, though they've no surface): all of it `SEA_FLOOR_FADE` under the sea's level,
       //  none at it or above, smoothly between, the two results mixed rather than the squares' weights scaled, so the

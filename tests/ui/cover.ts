@@ -63,6 +63,23 @@ expect(
   [0, 0, 1, 1, true]
 );
 
+// On ground that isn't rock already (#1511), only steeper: a slope of 25° that's mostly rock on a mountain is none on
+//  a hill's grass; one of 45°, rock on either; and between, by how much of its surface is rock.
+expect(
+  'rock on ground that isn’t rock already: only where it’s steeper, from about 28°; between, by how rocky it is',
+  [
+    rockness(COVER.softFrom, 0),
+    rockness(COVER.softTo, 0),
+    rockness(Math.cos((25 * Math.PI) / 180), 0),
+    rockness(Math.cos((25 * Math.PI) / 180), 1) > 0.5,
+    rockness(Math.cos((45 * Math.PI) / 180), 0),
+    rockness(Math.cos((25 * Math.PI) / 180), 0.5) > 0,
+    rockness(Math.cos((25 * Math.PI) / 180), 0.5) <
+      rockness(Math.cos((25 * Math.PI) / 180), 1),
+  ],
+  [0, 1, 0, true, 1, true, true]
+);
+
 // A normal tilted `degrees` from upright towards `facing` (0 east, 90 south), as `[east, up, south]`.
 const tilted = (degrees: number, facing: number): [number, number, number] => {
   const tilt = (degrees * Math.PI) / 180,
@@ -367,10 +384,11 @@ expect(
       [true, true, true]
     );
     expect(
-      `${topologyId}: a swamp's shore's foam no wider than a hill's by a third, where by depth alone it was over three times as wide`,
+      `${topologyId}: a swamp's shore's foam no wider than a hill's by a third, where by depth alone it was over two and a half times as wide`,
       [
         edges[0]!.foam < edges[2]!.foam * 1.33,
-        edges[0]!.byDepth > edges[2]!.byDepth * 3,
+        // About 2.9 to 3.8 times; over 3 before hills were knolls (#1516).
+        edges[0]!.byDepth > edges[2]!.byDepth * 2.5,
       ],
       [true, true]
     );
@@ -459,7 +477,19 @@ expect(
             [x, y] = layout.tileAt(u, v),
             name = terrainAt(x, y),
             snow = snowiness(up, upright, latitude),
-            rock = rockness(upright),
+            // How much of its surface is rock already: the fourth of the first four (`SURFACES`).
+            surfaced =
+              [0, 1, 2, 3].reduce(
+                (sum, at) =>
+                  sum +
+                  (chunk.surfacesA[point * 4 + at] ?? 0) +
+                  (chunk.surfacesB[point * 4 + at] ?? 0),
+                0
+              ) || 1,
+            rock = rockness(
+              upright,
+              (chunk.surfacesA[point * 4 + 3] ?? 0) / surfaced
+            ),
             wet = wetness(up, (chunk.shore[point] ?? 0) / 255, upright),
             count = counts.get(name) ?? { points: 0, snow: 0, rock: 0, wet: 0 };
 
@@ -588,7 +618,7 @@ expect(
   material.onBeforeCompile(shader as never, undefined as never);
 
   expect(
-    'the land is drawn wet by how far from the water it is, as its tested copy is, with its numbers, and shines as a sheen',
+    'the land is drawn wet by how far from the water it is, and rocky by how much of it is rock already, as its tested copies are, with their numbers, and shines as a sheen',
     [
       coverGlsl.includes(
         `float fromWater = max(0.0, height) / max(${COVER.wetLevel}, rises);`
@@ -600,13 +630,22 @@ expect(
         'float wetShare = coverWet(vHeight, vShore, groundNormal.y) * seen;'
       ),
       shader.fragmentShader.includes(
+        'float rockShare = coverRock(groundNormal.y, rocky) * seen;'
+      ),
+      shader.fragmentShader.includes(
+        'float rocky = vSurfacesA.w / max(surfaceTotal, 1e-6);'
+      ),
+      coverGlsl.includes(
+        `mix(${COVER.softTo}, ${COVER.rockTo}, rocky),\n    mix(${COVER.softFrom}, ${COVER.rockFrom}, rocky),`
+      ),
+      shader.fragmentShader.includes(
         `groundTilt *= 1.0 - ${COVER.wetSmooths} * wetShare;`
       ),
       shader.fragmentShader.includes(
         `roughnessFactor = mix(surface.a, ${COVER.wetRoughness}, wetShare);`
       ),
     ],
-    [true, true, true, true, true]
+    [true, true, true, true, true, true, true, true]
   );
 }
 
