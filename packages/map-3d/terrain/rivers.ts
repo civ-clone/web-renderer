@@ -119,7 +119,7 @@ export const DEPTH = 0.004;
 export type Course = {
   points: number[];
   widths: number[];
-  levels: number[];
+  levels: readonly number[];
   mouth: boolean;
   cu: number;
   cv: number;

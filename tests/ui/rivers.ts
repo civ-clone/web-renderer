@@ -2937,7 +2937,7 @@ ids.forEach((topologyId) => {
             v = cv - 0.45 + (j * 0.9) / 19;
 
           if (
-            !key(layout.tileAt(u, v)).startsWith(`${x},${y}`) ||
+            key(layout.tileAt(u, v)) !== `${x},${y}` ||
             wet.height(u, v) - dry.height(u, v) > -1e-9
           ) {
             continue;

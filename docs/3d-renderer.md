@@ -1187,7 +1187,8 @@ How plants are placed:
     past where its level last comes down to the sea's (`leavesForSea`) never over its level where that's under it, so
     where a level dips under the sea's and comes back over it, as it can where the land round it does (none does on the
     debug page's worlds), the dip's the river's, its bed cut only to the sea's level (`cutBy`) and its water lifted over
-    that, rather than the sea's surface showing through mid-river (#1528): so
+    that, rather than the sea's surface showing through mid-river (#1528), where the land along it stays over the
+    sea's level (it isn't raised where it's under it): so
     wherever the land or its level goes under the sea's surface, so does its water, and its material draws none of it
     wherever the sea's surface is drawn: by the texture that surface is drawn by (§4.4), so where that and the land's
     points disagree on where the coast is, no more than a sliver of land's left showing between them. There, it's by the
