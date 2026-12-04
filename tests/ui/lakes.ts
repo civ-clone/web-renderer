@@ -50,11 +50,12 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
 
 // `lakesOf` on a line of squares, each joined to the next: water and never seen as given.
 {
-  const line = (water: string): boolean[] =>
+  const line = (water: string, edged = false): boolean[] =>
       lakesOf(
         [...water].map((square) => square === '~'),
         [...water].map((square) => square === '?'),
-        (at) => [at - 1, at + 1].filter((n) => n >= 0 && n < water.length)
+        (at) => [at - 1, at + 1].filter((n) => n >= 0 && n < water.length),
+        edged ? (at) => at === 0 || at === water.length - 1 : undefined
       ),
     marked = (lake: boolean[]): string =>
       lake.map((isLake) => (isLake ? 'L' : '.')).join('');
@@ -67,6 +68,8 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
       marked(line(`#${'~'.repeat(LAKE_MOST + 1)}#`)),
       marked(line('#~~?')),
       marked(line('~~#~#')),
+      marked(line('~~#~#', true)),
+      marked(line('#~#~~', true)),
     ],
     [
       '.LL.',
@@ -75,6 +78,9 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
       '....',
       // The line's ends have no neighbour past them: a body at the edge of a world that doesn't wrap is closed there.
       'LL.L.',
+      // Unless they're its edge, past which the sea could carry on (#1531).
+      '...L.',
+      '.L...',
     ]
   );
 }
@@ -565,6 +571,51 @@ ids.forEach((topologyId) => {
       riverHidden(-0.003, -0.003, 64),
     ],
     [true, true, true, false, false, false]
+  );
+}
+
+// On a square world: a 3×3 lake, its middle as deep as the sea is two squares from land, deeper than its edges
+//  (#1530); and two squares of sea against the north pole, walled by land, a lake only where the world wraps over its
+//  poles, and otherwise the sea's, as the sea could carry on past it (#1531).
+{
+  const at = (wrapsY: boolean) => {
+    const topology = topologyFor({ width, height, topologyId: 'square' }),
+      layout = groundLayoutFor({ width, height, topologyId: 'square', wrapsY }),
+      terrainAt = (x: number, y: number): string =>
+        (x >= 4 && x <= 6 && y >= 4 && y <= 6) ||
+        (y === 0 && (x === 8 || x === 9))
+          ? 'Ocean'
+          : 'Grassland';
+
+    return {
+      layout,
+      relief: createRelief({
+        layout,
+        source: { ...sourceFor(topology, terrainAt, () => false), wrapsY },
+      }),
+    };
+  };
+
+  const wrapping = at(true),
+    open = at(false),
+    base = (x: number, y: number) =>
+      wrapping.relief.sample(...wrapping.layout.centre(x, y)),
+    twoOut =
+      seaFloor.shore +
+      (seaFloor.deep - seaFloor.shore) / Math.max(1, seaFloor.reach - 1);
+
+  expect(
+    'a 3×3 lake’s middle is as deep as the sea two squares from land, deeper than its edges; sea against a pole is a lake only where the world wraps over it',
+    [
+      base(5, 5).lake,
+      base(5, 5).height < base(4, 5).height - 0.01,
+      base(5, 5).height < LAKE_FLOOR - 0.01,
+      twoOut < LAKE_FLOOR,
+      base(8, 0).lake,
+      open.relief.sample(...open.layout.centre(8, 0)).lake,
+      open.relief.sample(...open.layout.centre(5, 5)).lake,
+    ],
+    [1, true, true, true, 1, 0, 1]
   );
 }
 
