@@ -82,7 +82,8 @@ ${WIND_GLSL}${replaced(
       '#include <project_vertex>',
       // A plant's point leaning in the wind, by where its plant stands, on its chunk and on the world's ground, how far
       //  up it it is, and how tall it is: none for what's not a plant. Only where it's drawn, not where it's lit from
-      //  (\`worldpos_vertex\`), as its shadow's cast standing still: so it finds its shadow where it was cast.
+      //  (\`worldpos_vertex\`), as its shadow's cast standing still: so it finds its shadow where it was cast. Drawn
+      //  on a plain mesh, so three.js's chunk's instancing and batching are left out: not for an instanced one.
       `vec3 windTransformed = transformed;
   windTransformed.xz += windLean((modelMatrix * vec4(sway.x, 0.0, sway.y, 1.0)).xz, sway.xy, sway.z, sway.w);
   vec4 mvPosition = modelViewMatrix * vec4(windTransformed, 1.0);

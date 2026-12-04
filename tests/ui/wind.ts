@@ -274,14 +274,12 @@ expect(
       shader.vertexShader.includes(
         'vec4 mvPosition = modelViewMatrix * vec4(windTransformed, 1.0);'
       ),
-      // Lit from where it stands: three.js's own, after it's drawn.
-      shader.vertexShader.indexOf('#include <worldpos_vertex>') >
-        shader.vertexShader.indexOf('windTransformed.xz += windLean('),
+      // Lit from where it stands: where three.js's own chunks after it find it is left as it was.
       shader.vertexShader.includes('transformed.xz += windLean('),
       shader.uniforms['windPhase'] === wind.windPhase,
       shader.uniforms['windWave'] === wind.windWave,
     ],
-    [true, true, true, false, true, true, false, true, true]
+    [true, true, true, false, true, false, true, true]
   );
 
   // A set's plants', two models of different heights.
@@ -310,13 +308,14 @@ expect(
       ),
       leaning <
         pine.vertexShader.indexOf('mvPosition = modelViewMatrix * mvPosition;'),
-      leaning < pine.vertexShader.indexOf('#include <worldpos_vertex>'),
+      // Lit from where it stands: where three.js's own chunks after it find it is left as it was.
+      /\btransformed\s*(\.\w+\s*)?[-+*/]?=[^=]/.test(pine.vertexShader),
       pine.vertexShader.includes('length(instanceMatrix[1].xyz) * plantTall'),
       [pine.uniforms['plantTall']?.value, wheat.uniforms['plantTall']?.value],
       pine.uniforms['windPhase'] === wind.windPhase &&
         wheat.uniforms['windWave'] === wind.windWave,
     ],
-    [true, true, false, true, true, true, true, [2.5, 0.4], true]
+    [true, true, false, true, true, false, true, [2.5, 0.4], true]
   );
 
   let threw: string | null = null;
