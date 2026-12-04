@@ -54,6 +54,8 @@ export type ChunkMesh = {
     foam: Float32Array;
     deep: Float32Array;
     toSea: Float32Array;
+    // How high the land under each point is (`RibbonMesh#land`).
+    land: Float32Array;
     // Which way it flows at each point, two numbers each (`RibbonMesh#flow`).
     flow: Float32Array;
   } | null;
@@ -281,6 +283,7 @@ export const buildChunk = (
     foam: [],
     deep: [],
     toSea: [],
+    land: [],
     flow: [],
   };
 
@@ -288,11 +291,20 @@ export const buildChunk = (
     water = waterOf(coursesNear(grid, courses, originU, originV)),
     mouth = new Uint8Array(points);
 
-  // How much of a river's mouth each point is, for the sea's foam.
+  // How much of a river's mouth each point is, for the sea's foam: and where the land's under the sea's level, so the
+  //  sea's drawn there, all of it across any river's water, however much its water's the sea's by its level, as a
+  //  channel's bed comes down to the sea's level well before its level does, a mouth's or the river's before it (#1542).
+  //  And a little over it (`COAST_MOUTH`), so where the sea's surface reads a point over it and one under, it's still
+  //  all of it there, rather than half, which leaves the sea there clear (`SHORE.mouthOpaque` in `water.ts`).
   for (let point = 0; point < points; point++) {
-    mouth[point] = Math.round(
-      water.mouth(positions[point * 3]!, positions[point * 3 + 2]!) * 255
-    );
+    const pu = positions[point * 3]!,
+      pv = positions[point * 3 + 2]!,
+      share =
+        positions[point * 3 + 1]! < COAST_MOUTH
+          ? Math.max(water.mouth(pu, pv), water.across(pu, pv))
+          : water.mouth(pu, pv);
+
+    mouth[point] = Math.round(share * 255);
   }
 
   courses.forEach(({ course, u, v }) => {
@@ -336,10 +348,17 @@ export const buildChunk = (
             foam: new Float32Array(ribbon.foam),
             deep: new Float32Array(ribbon.deep),
             toSea: new Float32Array(ribbon.toSea),
+            land: new Float32Array(ribbon.land),
             flow: new Float32Array(ribbon.flow),
           },
   };
 };
+
+/**
+ * How far over the sea's level a point of the land still counts as all of a river's mouth across its water (#1542),
+ *  in world units: the sea's surface's drawn only under it, but reads each point's mouth between its neighbours'.
+ */
+export const COAST_MOUTH = 0.01;
 
 /**
  * The chunks a change to `squares` can reach: their land within the kernel's reach, and the sea's floor within the walk

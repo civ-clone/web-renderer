@@ -62,6 +62,7 @@ import {
 } from '@civ-clone/ui-map-3d/terrain/ribbons';
 import {
   buildChunk,
+  COAST_MOUTH,
   carriedBy,
   chunkGrid,
   coursesNear,
@@ -505,6 +506,7 @@ const flatArea = (mesh: {
         foam: [],
         deep: [],
         toSea: [],
+        land: [],
         flow: [],
       };
 
@@ -562,7 +564,7 @@ const flatArea = (mesh: {
     });
 
   expect(
-    'the water along a course: a strip as wide as its water, its middle on the course, a disc at each end, facing up, its lift over the land, but never under the sea’s level',
+    'the water along a course: a strip as wide as its water, its middle on the course, a disc at each end, facing up, its lift over the land, but never under the sea’s level; and each point with the land’s height under it, as it’s drawn, even where its water’s held at the sea’s level (`land`, for the sea’s surface over it)',
     [
       strip.positions.length / 3,
       strip.indices.length / 3,
@@ -570,6 +572,8 @@ const flatArea = (mesh: {
       across.every((row) => row.every((at) => at >= 0)),
       facingUp(strip),
       heights(drawn(course, 3, 4, { ...flat, at: () => -0.01 })),
+      [...new Set(strip.land)],
+      [...new Set(drawn(course, 3, 4, { ...flat, at: () => -0.01 }).land)],
     ],
     [
       // Each disc's points round it, and each row's three.
@@ -580,6 +584,8 @@ const flatArea = (mesh: {
       true,
       true,
       [0],
+      [0.01],
+      [-0.01],
     ]
   );
 
@@ -865,6 +871,7 @@ const flatArea = (mesh: {
           foam: [],
           deep: [],
           toSea: [],
+          land: [],
           flow: [],
         };
 
@@ -923,6 +930,7 @@ const flatArea = (mesh: {
         foam: [],
         deep: [],
         toSea: [],
+        land: [],
         flow: [],
       };
 
@@ -1171,6 +1179,7 @@ const flatArea = (mesh: {
           foam: [],
           deep: [],
           toSea: [],
+          land: [],
           flow: [],
         };
 
@@ -1866,6 +1875,7 @@ ids.forEach((topologyId) => {
             foam: [],
             deep: [],
             toSea: [],
+            land: [],
             flow: [],
           };
 
@@ -2373,6 +2383,7 @@ ids.forEach((topologyId) => {
       foam: [],
       deep: [],
       toSea: [],
+      land: [],
       flow: [],
     },
     steep = sloping(middle, 0.05),
@@ -2421,6 +2432,8 @@ ids.forEach((topologyId) => {
 {
   const shared: number[][] = [],
     overlaps: number[][][] = [],
+    // Whether each chunk's water carries the land's height under each of its points (`RibbonMesh#land`).
+    landed: boolean[] = [],
     toSeas: number[] = [],
     deeps: number[] = [],
     worlds = ids.map((topologyId) => {
@@ -2490,6 +2503,13 @@ ids.forEach((topologyId) => {
               at % grid.chunksU,
               Math.floor(at / grid.chunksU)
             );
+
+            if (chunk.river !== null) {
+              landed.push(
+                chunk.river.land.length === chunk.river.positions.length / 3 &&
+                  chunk.river.land.some((height) => height !== 0)
+              );
+            }
 
             chunk.river?.foam.forEach((white, point) => {
               const u = chunk.river!.positions[point * 3]! + chunk.u,
@@ -2561,7 +2581,7 @@ ids.forEach((topologyId) => {
   );
 
   expect(
-    'how deep the water is through the land, on each grid: all the way down its middles, none at its banks; up a river none the sea’s, at its mouth all of it; where two courses or chunks draw water at one place, as deep and as much the sea’s in each',
+    'how deep the water is through the land, on each grid: all the way down its middles, none at its banks; up a river none the sea’s, at its mouth all of it; where two courses or chunks draw water at one place, as deep and as much the sea’s in each; and each chunk’s water carries the land’s height under each point',
     [
       deeps.some((deep) => deep === 1),
       deeps.some((deep) => deep < 0.05),
@@ -2577,8 +2597,9 @@ ids.forEach((topologyId) => {
             Math.abs(toSea! - drawn[0]![1]!) < 1e-3
         )
       ),
+      landed.length > 0 && landed.every(Boolean),
     ],
-    [true, true, true, true, true, true]
+    [true, true, true, true, true, true, true]
   );
 }
 
@@ -2933,6 +2954,44 @@ ids.forEach((topologyId) => {
       upriver.length > 0 && upriver.every(({ share }) => share === 0),
     ],
     [true, true, true, true, true, true]
+  );
+
+  // And across its water wherever the land's under `COAST_MOUTH`, all of each point, however much its water's the
+  //  sea's by its level, as the sea's drawn there, from a point read between that and its neighbours (#1542).
+  const low = points.filter(
+    ({ u, v, y }) =>
+      y >= 0 && y < COAST_MOUTH && u > 2 && u < 4 && Math.abs(v - 4.5) < 0.03
+  );
+
+  expect(
+    'across a river’s water where the land’s under `COAST_MOUTH` over the sea’s level, all of each point’s its mouth’s',
+    [low.length > 0, low.every(({ share }) => share > 0.99)],
+    [true, true]
+  );
+}
+
+// How far across a river's water a point is (`across`), whatever its level: all of it in its water and none
+//  `MOUTH_REACH` past its banks, though none of it's the sea's, so none of it's a mouth's.
+{
+  const inland = courseFrom(3, 4, 1, 0, { seed: 5 });
+
+  inland.levels = inland.widths.map(() => 0.05);
+
+  const water = waterOf([{ course: inland, u: 3, v: 4 }]),
+    [mu, mv] = pointAlong(inland, STEPS / 2),
+    banks = inland.widths[STEPS / 2]!,
+    at = (off: number) => water.across(3 + mu, 4 + mv + off);
+
+  expect(
+    'how far across a river’s water a point is, whatever its level: all of it in its water, some just past its banks, none `MOUTH_REACH` past them; none of it a mouth’s',
+    [
+      at(0),
+      at(banks * 0.8),
+      at(banks + MOUTH_REACH / 2) > 0 && at(banks + MOUTH_REACH / 2) < 1,
+      at(banks + MOUTH_REACH + 0.05),
+      water.mouth(3 + mu, 4 + mv),
+    ],
+    [1, 1, true, 0, 0]
   );
 }
 

@@ -28,7 +28,7 @@ import Water, {
   shoreFoam,
 } from '@civ-clone/ui-map-3d/water';
 import { ChunkMesh } from '@civ-clone/ui-map-3d/terrain/chunks';
-import { riverMaterial } from '@civ-clone/ui-map-3d/riverMaterial';
+import { riverHidden, riverMaterial } from '@civ-clone/ui-map-3d/riverMaterial';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import generateWorld from '@civ-clone/ui-map-3d/debug/generateWorld';
 
@@ -450,7 +450,7 @@ ids.forEach((topologyId) => {
   river.onBeforeCompile(compiled as never, undefined as never);
 
   expect(
-    'a river’s water comes to a lake’s colour at a mouth, as much as the water there is a lake’s, read where the sea’s surface reads it; its banks keep their own colour down a mouth; and it’s not drawn under the sea’s level only where the sea’s surface is drawn',
+    'a river’s water comes to a lake’s colour at a mouth, as much as the water there is a lake’s, read where the sea’s surface reads it; its banks keep their own colour down a mouth; and it’s not drawn where the sea’s surface is drawn and the land under it is under the sea’s level too',
     [
       compiled.uniforms['riverLakes']?.value === water.texture(),
       JSON.stringify(compiled.uniforms['riverCell']?.value),
@@ -461,16 +461,73 @@ ids.forEach((topologyId) => {
       compiled.fragmentShader.includes(
         'mix(seaShallow, riverShallow, max(riverLake, riverBanks * smoothstep('
       ),
-      // Not drawn under the sea's surface only where that's drawn, by the same texture.
+      // Not drawn where the sea's surface is, by the same texture, even standing a little over it (#1542).
       compiled.fragmentShader.includes(
-        'if (vRiverWorld.y < 0.0 && riverSea.r < 0.0 && riverSea.g <= 0.01) discard;'
+        'if (vRiverLand < 0.0 && riverSea.r < 0.0 && riverSea.g <= 0.01) discard;'
       ),
+      compiled.fragmentShader.includes('vRiverWorld.y <'),
+      // All the sea's colour as the land under it comes down to the sea's level near where the sea's surface is drawn,
+      //  read round it from the same texture, as well as by its level (#1542).
+      compiled.fragmentShader.includes(
+        'riverNearSea += riverThere.g <= 0.01 ? 0.0625 * clamp(-riverThere.r / '
+      ),
+      compiled.fragmentShader.includes(
+        'float riverSeaShare = max(vToSea, smoothstep(0.0, 0.5, riverNearSea) * (1.0 - smoothstep(0.0, '
+      ),
+      compiled.fragmentShader.includes('riverSeaShare * (1.0 - white)'),
+      // Read round it only where the land under it is low enough to count.
+      compiled.fragmentShader.includes(
+        'if (vRiverLand < 0.012) for (int riverAround = 0; riverAround < 16; riverAround++)'
+      ),
+      compiled.fragmentShader.includes('vToSea * (1.0 - white)'),
     ],
-    [true, '{"x":0.5,"y":0.5}', '{"x":8,"y":4}', true, true, true]
+    [
+      true,
+      '{"x":0.5,"y":0.5}',
+      '{"x":8,"y":4}',
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]
   );
 
   water.dispose();
   river.dispose();
+}
+
+// Whether a river's water is drawn where the sea's texture says the sea's surface is (#1542, `riverHidden`, as its
+//  material's discard): not past a gently shelving coast, where it'd stand over the sea's surface as a wedge, but still
+//  where the texture's filtering reads under the sea's level in a cell whose land, drawn as triangles, is over it.
+{
+  // A cell of the land with three corners just over the sea's level and one well under it, as the land draws it: in
+  //  the triangle with the three, the land's +0.002 at (0.4, 0.4); the texture, filtered between all four, reads under.
+  const [tl, tr, bl, br] = [0.002, 0.002, 0.002, -0.02],
+    [u, v] = [0.4, 0.4],
+    filtered =
+      tl * (1 - u) * (1 - v) + tr * u * (1 - v) + bl * (1 - u) * v + br * u * v,
+    land = tl;
+
+  expect(
+    'a river’s water isn’t drawn over the sea’s surface past a gently shelving coast, standing over land a little under the sea’s level, nor where its level’s under the sea’s; but it is where the sea’s texture, filtered, reads under the sea’s level over land the triangles draw over it, and on land over the sea’s level or never seen',
+    [
+      filtered < 0,
+      // Over land 0.003 under the sea's level, its water lifted over the sea's: the wedge.
+      riverHidden(-0.003, -0.003, 0),
+      // Over land well under it, its water held at the sea's level.
+      riverHidden(-0.03, -0.03, 0),
+      // The mixed cell: the land's over the sea's level, so its water's drawn.
+      riverHidden(land, filtered, 0),
+      riverHidden(0.01, 0.01, 0),
+      riverHidden(-0.003, -0.003, 64),
+    ],
+    [true, true, true, false, false, false]
+  );
 }
 
 if (failures.length > 0) {

@@ -118,6 +118,7 @@ export const highlightOf = (
       foam: [],
       deep: [],
       toSea: [],
+      land: [],
       flow: [],
     };
 

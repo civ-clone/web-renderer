@@ -307,6 +307,7 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
     foam: [],
     deep: [],
     toSea: [],
+    land: [],
     flow: [],
   };
 
@@ -353,6 +354,7 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
       foam: [],
       deep: [],
       toSea: [],
+      land: [],
       flow: [],
     };
 

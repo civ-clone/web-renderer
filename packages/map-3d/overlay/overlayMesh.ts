@@ -240,6 +240,7 @@ export type OverlayMesh = {
     foam: Float32Array;
     deep: Float32Array;
     toSea: Float32Array;
+    land: Float32Array;
     flow: Float32Array;
   } | null;
   haze: { positions: Float32Array; colours: Float32Array };
@@ -300,6 +301,7 @@ export const soup = (): Soup => ({
     foam: [],
     deep: [],
     toSea: [],
+    land: [],
     flow: [],
   },
   plants: new Map(),
@@ -8627,6 +8629,7 @@ export const meshOf = (u: number, v: number, laid: Soup): OverlayMesh => {
             foam: new Float32Array(laid.water.foam),
             deep: new Float32Array(laid.water.deep),
             toSea: new Float32Array(laid.water.toSea),
+            land: new Float32Array(laid.water.land),
             flow: new Float32Array(laid.water.flow),
           },
     haze: {

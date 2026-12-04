@@ -22,7 +22,12 @@ import { glslNumber } from './terrain/cover';
  * A river's water: its colour down its middle (`deep`) and at its banks (`shallow`), out to `banks` of the way to its
  *  middle, and how much of the sky's in it seen from straight over it (`sky`) and how much more at a low angle
  *  (`skyLow`), as the sea's. At a mouth, its banks stay its own shallows' colour, so they meet the land as a river's do
- *  anywhere, until they're within `seaBanks` of the sea's level, where they're the sea's, as it meets it.
+ *  anywhere, until the land under them is within `seaBanks` of the sea's level, where they're the sea's, as it meets
+ *  it. And near the sea's surface (within `near` of it), all of a river's water is the sea's colour as the land under
+ *  it comes down to the sea's level, from `coast` over it, a mouth's or the river's before it, however much its water's
+ *  the sea's by its level (`toSea`), as its channel's bed comes down to the sea's level well before its level does, and
+ *  the sea's drawn from there on (#1542), each place round it as much as it's under the sea's level, up to `under`,
+ *  so there's no step. Not by the land alone, as a river's bed inland can be nearly as low.
  */
 export const RIVER_WATER = {
   deep: 0x2f5f66,
@@ -31,6 +36,9 @@ export const RIVER_WATER = {
   sky: 0.12,
   skyLow: 0.5,
   seaBanks: 0.006,
+  coast: 0.012,
+  near: 0.3,
+  under: 0.005,
 } as const;
 
 const WATER = RIVER_WATER.deep,
@@ -39,6 +47,20 @@ const WATER = RIVER_WATER.deep,
   // About how many times across a unit of ground the white water breaks up, and again finer.
   BREAKS = 22,
   FLECKS = 66;
+
+/**
+ * Whether a river's water over land `land` high, as the land's drawn there (`RibbonMesh#land`), is left undrawn, as the
+ *  sea's surface is drawn there: the land's `height` and `unseen` as the sea's texture reads them there (`Water`), under
+ *  the sea's level and seen, so the sea's surface is drawn; and the land under the water under it too. By the land, not
+ *  the water's own height, which is lifted over it (`RIVER_LIFT`) and held at the sea's level, so past a gently
+ *  shelving coast it stands over the sea's surface (#1542); and where the texture's filtering reads under the sea's
+ *  level over land drawn over it, the sea's hidden under the land, so the water's drawn.
+ */
+export const riverHidden = (
+  land: number,
+  height: number,
+  unseen: number
+): boolean => land < 0 && height < 0 && unseen <= 0.01;
 
 /**
  * How a river's water flows (#1365): its ripples and white water carried down its course, in world units a second
@@ -108,8 +130,9 @@ export const latticeOf = (
 
 /**
  * The material rivers' water is drawn in, on a world repeating every `period`, under a sky of colour `sky`, its strips
- *  each with a `foam`, a `deep` and a `toSea` at each point, each from 0 to 1; the land's points laid on `ground`, and
- *  how much of each one's water is a lake's in the alpha of `lakes` (`Water#texture`).
+ *  each with a `foam`, a `deep` and a `toSea` at each point, each from 0 to 1, and the land's height under it (`land`);
+ *  the land's points laid on `ground`, and how much of each one's water is a lake's in the alpha of `lakes`
+ *  (`Water#texture`).
  */
 export const riverMaterial = (
   period: {
@@ -167,11 +190,13 @@ export const riverMaterial = (
     shader.vertexShader = `attribute float foam;
 attribute float deep;
 attribute float toSea;
+attribute float land;
 attribute vec2 flow;
 varying vec2 vFlow;
 varying float vFoam;
 varying float vDeep;
 varying float vToSea;
+varying float vRiverLand;
 varying vec3 vRiverWorld;
 ${shader.vertexShader.replace(
   '#include <begin_vertex>',
@@ -179,6 +204,7 @@ ${shader.vertexShader.replace(
   vFoam = foam;
   vDeep = deep;
   vToSea = toSea;
+  vRiverLand = land;
   vFlow = flow;
   // Where it is, at this copy of the world.
   vRiverWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`
@@ -200,6 +226,7 @@ varying vec2 vFlow;
 varying float vFoam;
 varying float vDeep;
 varying float vToSea;
+varying float vRiverLand;
 varying vec3 vRiverWorld;
 // A fraction from 0 to 1 for each whole point of a lattice, by where it is.
 float riverHash(vec2 at) {
@@ -240,12 +267,15 @@ ${shader.fragmentShader
   .replace(
     '#include <clipping_planes_fragment>',
     `#include <clipping_planes_fragment>
-  // Not under the sea's surface, where a mouth's water runs on down its channel past the coast: the sea's is there.
-  //  Only where the sea's surface is drawn, by the texture it's drawn by (\`water.ts\`), the land under it lower than
-  //  the sea's and seen, so no sliver of the land's left between them, where the land's points and the texture's
-  //  disagree on where the coast is.
+  // None where the sea's surface is, where a mouth's water runs on down its channel past the coast: the sea's is there.
+  //  Where the sea's surface is drawn, by the texture it's drawn by (\`water.ts\`), the land under it lower than the
+  //  sea's and seen, so no more than a sliver of the land's left between them, where the land's points and the
+  //  texture's disagree on where the coast is; and where the land under the water's lower than the sea's too, as it's
+  //  drawn, not by the water's own height, lifted over it, so it's not left standing over the sea's surface past a
+  //  gently shelving coast, a wedge of it with straight edges, but is where the texture's filtering reads under the
+  //  sea's level over land drawn over it (\`riverHidden\`).
   vec4 riverSea = texture2D(riverLakes, (vRiverWorld.xz / riverCell + 0.5) / riverSize);
-  if (vRiverWorld.y < 0.0 && riverSea.r < 0.0 && riverSea.g <= 0.01) discard;`
+  if (vRiverLand < 0.0 && riverSea.r < 0.0 && riverSea.g <= 0.01) discard;`
   )
   .replace(
     '#include <color_fragment>',
@@ -326,8 +356,29 @@ ${shader.fragmentShader
   float riverLake = texture2D(riverLakes, (vRiverWorld.xz / riverCell + 0.5) / riverSize).a;
   vec3 riverInto = mix(seaShallow, riverShallow, max(riverLake, riverBanks * smoothstep(0.0, ${glslNumber(
     RIVER_WATER.seaBanks
-  )}, vRiverWorld.y)));
-  outgoingLight = mix(outgoingLight, mix(riverInto, riverSky, skyShare), vToSea * (1.0 - white));
+  )}, vRiverLand)));
+  // All the sea's as the land under it comes down to the sea's level, near where the sea's drawn: how much of the
+  //  ground round it, \`RIVER_WATER.near\` off each way, has the sea's surface drawn on it, each as much as it's under
+  //  the sea's level, up to \`RIVER_WATER.under\`, so it changes smoothly as the coast comes nearer. Only where the
+  //  land under it is low enough for it to count (the texture has no mipmaps, so it's read the same in a branch).
+  float riverNearSea = 0.0;
+  if (vRiverLand < ${glslNumber(
+    RIVER_WATER.coast
+  )}) for (int riverAround = 0; riverAround < 16; riverAround++) {
+    float riverAngle = float(riverAround) * 0.7853982 + (riverAround < 8 ? 0.0 : 0.3926991);
+    float riverOff = riverAround < 8 ? ${glslNumber(
+      RIVER_WATER.near
+    )} : ${glslNumber(RIVER_WATER.near / 2)};
+    vec4 riverThere = texture2D(riverLakes, ((vRiverWorld.xz + vec2(cos(riverAngle), sin(riverAngle)) * riverOff) /
+      riverCell + 0.5) / riverSize);
+    riverNearSea += riverThere.g <= 0.01 ? 0.0625 * clamp(-riverThere.r / ${glslNumber(
+      RIVER_WATER.under
+    )}, 0.0, 1.0) : 0.0;
+  }
+  float riverSeaShare = max(vToSea, smoothstep(0.0, 0.5, riverNearSea) * (1.0 - smoothstep(0.0, ${glslNumber(
+    RIVER_WATER.coast
+  )}, vRiverLand)));
+  outgoingLight = mix(outgoingLight, mix(riverInto, riverSky, skyShare), riverSeaShare * (1.0 - white));
   #include <opaque_fragment>`
   )}`;
   };

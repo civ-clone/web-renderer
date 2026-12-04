@@ -682,7 +682,11 @@ blended across squares.
     the water clearer over a river's water at its mouth than it ever is (`shoreClear`), so the land just under it
     doesn't show as a line between the river's water and the sea's, where the foam would hide it along a shore; but a
     little past its banks it's as clear at the shore as anywhere, by how much of the mouth a point is to the power
-    `SHORE.mouthOpaque` (8), under a twentieth half way to where the foam's all back;
+    `SHORE.mouthOpaque` (8), under a twentieth half way to where the foam's all back. Where the land's a little over
+    the sea's level or under it (`COAST_MOUTH`, 0.01), all of each point across any river's water is its mouth's, a
+    mouth's or not, however much its water's the sea's (`WaterAt#across`): a river can meet the sea before its level's
+    come down to the sea's, and the sea's surface is drawn there from a point read between one over it and one under,
+    so half of it would leave the sea there clear, as a line where the river's water ends (#1542);
   - waves, from moving normal maps;
   - sky reflections that grow stronger at a low angle (Fresnel).
 - **Lakes** (#1509, `terrain/lakes.ts`) use the same surface. Civ1 and Civ2 have none of their own: a lake is a body
@@ -1179,16 +1183,19 @@ How plants are placed:
     it. A mouth's runs on down its channel to a point past its last over the sea's level, never lifted to the sea's, and
     past where its level first comes down to the sea's (`meetsSea`) never over its level where that's under it: so
     wherever the land or its level goes under the sea's surface, so does its water, and its material draws none of it
-    under there, where the sea's surface is drawn: by the texture that surface is drawn by (§4.4), so where that and
-    the land's points disagree on where the coast is, no sliver of land's left showing between them. So it stops at
-    the coast, whichever way the coast runs across it, rather than lying on the sea as a wedge with straight edges.
-    Each course's is carried by the chunk its first end's in (`carriedBy`, worked out
-    the same way for every chunk, so one carries it even on a chunk's border), relative to its corner as the land's
-    points are, laid on that chunk's points and, past its edge, on the next chunk's as they'll be, and drawn with the
-    land at each copy of the world: one more draw call a chunk with a river. With the view stopped at the poles, it's
-    clipped at them as the overlays are (a course across the poles has water only on the far edge's side for now:
-    #1379). It's white where it breaks (the fifth part, below), and a little in front of the land under it
-    (`polygonOffset`, `riverMaterial.ts`). It flows (its flow, below).
+    wherever the sea's surface is drawn: by the texture that surface is drawn by (§4.4), so where that and the land's
+    points disagree on where the coast is, no more than a sliver of land's left showing between them. There, it's by the
+    land under its water, as each point of it carries it (`RibbonMesh#land`), not by its water's own height, lifted over
+    the land and held at the sea's level, which past a gently shelving coast stood over the sea's surface for up to a
+    cell of the land (#1542); and where the texture's filtering reads under the sea's level in a cell whose land's drawn
+    over it, its water's still drawn (`riverHidden`). So it stops at the coast, whichever way the coast runs across it,
+    rather than lying on the sea as a wedge with straight edges. Each course's is carried by the chunk its first end's
+    in (`carriedBy`, worked out the same way for every chunk, so one carries it even on a chunk's border), relative to
+    its corner as the land's points are, laid on that chunk's points and, past its edge, on the next chunk's as they'll
+    be, and drawn with the land at each copy of the world: one more draw call a chunk with a river. With the view
+    stopped at the poles, it's clipped at them as the overlays are (a course across the poles has water only on the far
+    edge's side for now: #1379). It's white where it breaks (the fifth part, below), and a little in front of the land
+    under it (`polygonOffset`, `riverMaterial.ts`). It flows (its flow, below).
   - **Its look** (#1509, `riverMaterial.ts`): drawn more as the sea's water is, still opaque.
     - **By its depth:** each point of its water has a `deep`, from 0 at its bank to 1 down its middle, by how far it is
       from its course's middle over how wide its water is there; a pool's and a pond's from their middle out to their
@@ -1213,8 +1220,15 @@ How plants are placed:
       much as the water there is a lake's, read from the texture the sea's surface reads (§4.4). Not by height alone, which took ponds and rivers on low land for the
       sea, nor from a fixed height over the sea's, which started Civ1's mouths most of the way to the sea's colour.
       Its banks keep the river's own shallows' colour down a mouth, so its flared sides meet the land as a river's do
-      anywhere, rather than the sea's colour cut sharp against the grass, until they're within `RIVER_WATER.seaBanks`
-      (0.006) of the sea's level, where they take the sea's, so the river's end at the coast meets the sea's colour.
+      anywhere, rather than the sea's colour cut sharp against the grass, until the land under them is within
+      `RIVER_WATER.seaBanks` (0.006) of the sea's level, where they take the sea's, so the river's end at the coast
+      meets the sea's colour. And near where the sea's surface is drawn, all of any river's water takes the sea's colour
+      as the land under it comes down to the sea's level, from `RIVER_WATER.coast` (0.012) over it, however much it's
+      the sea's by its level: its channel's bed comes down to the sea's level well before its level does, so a river
+      used to meet the sea's surface still in its own colour, 25 to 50 levels from it (#1542). How near is read from
+      the same texture, in two rings round it, `RIVER_WATER.near` (0.3) and half that off, each place as much as it's
+      under the sea's level, up to `RIVER_WATER.under` (0.005), so the colour changes without a step: not by the land
+      alone, as a river's bed inland can be nearly as low.
   - **Keeping clear** (third part, `overlayMesh.ts`): what's laid on a square keeps clear of the channels of the rivers
     through it (`ReliefMap#coursesAt`, each placed at the square's copy of the world, as `Land` gives them its overlay),
     out to their flat beds' edges (their water's width and `FLOOR`), as it keeps clear of its roads: what grows there,
