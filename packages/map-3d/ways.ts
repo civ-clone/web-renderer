@@ -52,6 +52,22 @@ export type Leaving = {
   //  ground, as `WayPlace#centre` is (not an offset from it, as `SquareOverlay#junction` is): which ways are paired is
   //  as from the middle, but each way's line, and so how it leaves, is from there. The middle where it's not given.
   from?: readonly [number, number];
+  // Where each way leaves the square, where that's not halfway to the neighbour (beside a river: `bankEnd`): each
+  //  way's line is drawn to there.
+  end?: (way: readonly [number, number]) => readonly [number, number] | null;
+  // Each way through's line as it's to be, given its line from the way `from` to the way `to` (beside a river, kept
+  //  off its water: `offTheRivers`), or none, where it can't be one curve: both its halves then leave as with no way
+  //  through. Worked out once a pair, so both its halves have the same.
+  adjust?: (
+    line: [number, number],
+    from: readonly [number, number],
+    to: readonly [number, number]
+  ) => [number, number] | null;
+  // And a way left over's, given the way it leaves by and its own way (`offset`).
+  adjustLeft?: (
+    way: [number, number],
+    offset: readonly [number, number]
+  ) => [number, number] | null;
 };
 
 // The angle between two unit ways, in radians.
@@ -74,16 +90,18 @@ export const leavingWay = (
   place: WayPlace,
   offset: readonly [number, number],
   ways: readonly (readonly [number, number])[],
-  { sway: most, turn = Infinity, from }: Leaving
+  { sway: most, turn = Infinity, from, end, adjust, adjustLeft }: Leaving
 ): [number, number] | null => {
   const [u, v] = place.centre,
-    // The unit way from (`fu`, `fv`) to where `way` leaves the square, or nothing where they're one.
+    // The unit way from (`fu`, `fv`) to where `way` leaves the square, halfway or where it says, or nothing where
+    //  they're one.
     unitTo = (
       way: readonly [number, number],
       fu: number,
-      fv: number
+      fv: number,
+      ends = false
     ): readonly [number, number] | null => {
-      const [mu, mv] = halfwayTo(place, way),
+      const [mu, mv] = (ends ? end?.(way) : null) ?? halfwayTo(place, way),
         length = Math.hypot(mu - fu, mv - fv);
 
       return length === 0 ? null : [(mu - fu) / length, (mv - fv) / length];
@@ -102,11 +120,13 @@ export const leavingWay = (
       .flatMap(([key, way]) => {
         const fromMiddle = unitTo(way, u, v),
           fromMeeting =
-            from === undefined ? fromMiddle : unitTo(way, from[0], from[1]);
+            from === undefined && end === undefined
+              ? fromMiddle
+              : unitTo(way, ...(from ?? place.centre), true);
 
         return fromMiddle === null || fromMeeting === null
           ? []
-          : [{ key, way: fromMiddle, line: fromMeeting }];
+          : [{ key, offset: way, way: fromMiddle, line: fromMeeting }];
       }),
     mine = out.find(({ key }) => key === wayIndex(offset));
 
@@ -130,7 +150,7 @@ export const leavingWay = (
       ),
     paired = new Set<number>(),
     // Each pair's line through the middle, from its first way to its second, swayed.
-    through: { a: number; b: number; line: [number, number] }[] = [];
+    through: { a: number; b: number; line: [number, number] | null }[] = [];
 
   candidates.forEach(({ a, b }) => {
     if (paired.has(a.key) || paired.has(b.key)) {
@@ -161,24 +181,31 @@ export const leavingWay = (
         )
       ),
       cos = Math.cos(sway),
-      sin = Math.sin(sway);
+      sin = Math.sin(sway),
+      line: [number, number] = [su * cos - sv * sin, su * sin + sv * cos];
 
     through.push({
       a: a.key,
       b: b.key,
-      line: [su * cos - sv * sin, su * sin + sv * cos],
+      line: adjust === undefined ? line : adjust(line, a.offset, b.offset),
     });
   });
 
   const pair = through.find(({ a, b }) => a === mine.key || b === mine.key);
 
   if (pair !== undefined) {
-    return pair.b === mine.key ? pair.line : [-pair.line[0], -pair.line[1]];
+    return pair.line === null
+      ? null
+      : pair.b === mine.key
+      ? pair.line
+      : [-pair.line[0], -pair.line[1]];
   }
 
   // Left over: into the nearer way through, where one goes on nearly its own way.
   const nearest = through
-    .flatMap(({ line }) => [line, [-line[0], -line[1]] as [number, number]])
+    .flatMap(({ line }) =>
+      line === null ? [] : [line, [-line[0], -line[1]] as [number, number]]
+    )
     .sort((one, other) => dot(other, mine.line) - dot(one, mine.line))[0];
 
   if (nearest === undefined || dot(nearest, mine.line) < 0) {
@@ -189,5 +216,9 @@ export const leavingWay = (
     mv = mine.line[1] + nearest[1],
     size = Math.hypot(mu, mv);
 
-  return size === 0 ? null : [mu / size, mv / size];
+  return size === 0
+    ? null
+    : adjustLeft === undefined
+    ? [mu / size, mv / size]
+    : adjustLeft([mu / size, mv / size], offset);
 };

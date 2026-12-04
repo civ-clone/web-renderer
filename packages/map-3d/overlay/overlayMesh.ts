@@ -115,6 +115,7 @@ import { STAND_REACH } from '../markers/standHeight';
 import { SWIM, leapLaid, loopCentre } from '../swimming';
 import { RIVER_LIFT, RibbonMesh, cutAlong, lay } from '../terrain/ribbons';
 import { isStill } from '../wind';
+import { BankPlace, bankEnd, bankHalf, offTheRivers } from './banks';
 import { FIELD_TILE } from '../terrain/surfaces';
 
 /**
@@ -1697,6 +1698,17 @@ export const routeWays = (
 ];
 
 /**
+ * Where a square is, for its roads' and railroads' halves: its middle, its neighbours', a number of its own; and, where
+ *  rivers run through it, its outline and them, so they keep to a river's bank (`bankEnd`, `overlay/banks.ts`).
+ */
+export type RoutePlace = Pick<OverlayPlace, 'centre' | 'toward' | 'seed'> &
+  Partial<Pick<OverlayPlace, 'outline' | 'rivers'>>;
+
+// Whether a river runs through the square, for its routes, so they may keep to a bank there.
+const banked = (place: RoutePlace): place is RoutePlace & BankPlace =>
+  place.outline !== undefined && (place.rivers?.length ?? 0) > 0;
+
+/**
  * Which way the half of a route out of a square towards its neighbour `offset` away leaves the square's middle, as a
  *  unit, given all the ways (`ways`) its roads and railroads leave it: so the halves of a way through the square are
  *  one smooth curve, not two lines meeting at an angle. Its ways are paired, the most nearly opposite first, where they
@@ -1707,15 +1719,40 @@ export const routeWays = (
  *  Rivers' courses pair their ways the same way (`leavingWay`, `ways.ts`).
  */
 export const routeLeaving = (
-  place: Pick<OverlayPlace, 'centre' | 'toward' | 'seed'>,
+  place: RoutePlace,
   offset: readonly [number, number],
   ways: readonly (readonly [number, number])[],
   from?: readonly [number, number]
-): [number, number] | null =>
-  leavingWay(place, offset, ways, {
+): [number, number] | null => {
+  const options = {
     sway: ROUTE_SWAY,
     ...(from === undefined ? {} : { from }),
-  });
+  };
+
+  if (!banked(place)) {
+    return leavingWay(place, offset, ways, options);
+  }
+
+  const beside = {
+      ...options,
+      end: (way: readonly [number, number]) =>
+        bankEnd(place, way)?.point ?? null,
+    },
+    // Each way through kept off the rivers it's beside, the same for both its halves (`offTheRivers`).
+    kept = leavingWay(place, offset, ways, {
+      ...beside,
+      adjust: (line, one, other) =>
+        offTheRivers(place, from ?? place.centre, other, one, line),
+      adjustLeft: (way, own) =>
+        offTheRivers(place, from ?? place.centre, own, null, way),
+    });
+
+  // Where it can't be, a half beside a river eases onto its bank its own way, and one that isn't leaves as the way
+  //  through would, as before it was kept off them.
+  return kept !== null || bankEnd(place, offset) !== null
+    ? kept
+    : leavingWay(place, offset, ways, beside);
+};
 
 /**
  * The half of a road or railroad from a square's middle towards its neighbour `offset` away (`halfway` there, which
@@ -1724,21 +1761,26 @@ export const routeLeaving = (
  *  `routeLeaving` gives, so a way through the square is one curve, or, with none, bowing a seeded way and as far as
  *  `ROAD_BOW` from the straight line; and comes to the edge along the straight line between the squares' middles, so
  *  it meets the neighbour's half, which does the same, smoothly, at the same point, whatever ways the neighbour has.
- *  It stays on its own square. Where the square's routes meet off its middle (`junction`, an offset from it, as
+ *  It stays on its own square, but beside a river, where its bank may take it just past a corner (`BANK_CORNER`), into
+ *  the square that shares it, which keeps clear of it (`SquareOverlay#pastRoutes`). Where the square's routes meet off its middle (`junction`, an offset from it, as
  *  `SquareOverlay#junction` has it: on a mountain, beside its peak), it starts there instead, and leaves it as they
  *  pair from there, so every half on the square still starts at one point.
  */
 export const roadHalf = (
-  place: Pick<OverlayPlace, 'centre' | 'toward' | 'seed'>,
+  place: RoutePlace,
   offset: readonly [number, number],
   ways: readonly (readonly [number, number])[] = [offset],
   junction: readonly [number, number] = [0, 0]
 ): { points: [number, number][]; ways: [number, number][] } => {
   const [cu, cv] = place.centre,
-    [mu, mv] = halfway(place, offset),
+    [hu, hv] = halfway(place, offset),
     // Along the line between the squares' middles, from this one's to the edge.
-    lineU = mu - cu,
-    lineV = mv - cv,
+    lineU = hu - cu,
+    lineV = hv - cv,
+    // Where it leaves the square, and the way it goes there: beside the river that links the squares, along it; or
+    //  halfway, along the line.
+    bank = banked(place) ? bankEnd(place, offset) : null,
+    [mu, mv] = bank?.point ?? [hu, hv],
     // Where it starts, and how far it is from there to the edge.
     u = cu + junction[0],
     v = cv + junction[1],
@@ -1750,16 +1792,33 @@ export const roadHalf = (
     return { points: [[u, v]], ways: [[0, 0]] };
   }
 
-  // A cubic: its second handle two thirds along the line between the squares' middles, so it ends along it; its first
-  //  a third of the way along the way it leaves where it starts, or, with none, a third along the way to the edge, out
-  //  to the side (a cubic's bow there is 4/9 of its handle's reach).
+  // The way it leaves where it starts, as the way through the square it's half of does, if it's one.
   const leaving = routeLeaving(
       place,
       offset,
       ways,
       junction[0] === 0 && junction[1] === 0 ? undefined : [u, v]
     ),
-    reach =
+    // Beside the river linking the squares, from where the routes meet onto its bank: along it, its width off it.
+    beside =
+      bank === null || !banked(place)
+        ? null
+        : bankHalf(
+            place,
+            offset,
+            [u, v],
+            Math.max(ROAD_PIECES, Math.ceil((length * 1.02) / STEP)),
+            leaving
+          );
+
+  if (beside !== null) {
+    return beside;
+  }
+
+  // A cubic: its second handle two thirds along the line between the squares' middles, so it ends along it; its first
+  //  a third of the way along the way it leaves where it starts, or, with none, a third along the way to the edge, out
+  //  to the side (a cubic's bow there is 4/9 of its handle's reach).
+  const reach =
       ((fraction(place.seed, wayIndex(offset)) * 2 - 1) * ROAD_BOW * length) /
       (4 / 9),
     side = [-dv / length, du / length],
@@ -1767,7 +1826,13 @@ export const roadHalf = (
       leaving === null
         ? [u + du / 3 + side[0]! * reach, v + dv / 3 + side[1]! * reach]
         : [u + (leaving[0] * length) / 3, v + (leaving[1] * length) / 3],
-    later = [cu + (lineU * 2) / 3, cv + (lineV * 2) / 3];
+    later =
+      bank === null
+        ? [cu + (lineU * 2) / 3, cv + (lineV * 2) / 3]
+        : [
+            mu - (bank.way[0] * Math.hypot(lineU, lineV)) / 3,
+            mv - (bank.way[1] * Math.hypot(lineU, lineV)) / 3,
+          ];
 
   const pieces = Math.max(ROAD_PIECES, Math.ceil((length * 1.02) / STEP)),
     ts = Array.from({ length: pieces + 1 }, (_, index) => index / pieces);
@@ -2869,7 +2934,19 @@ const city = (layer: Layer, plan: CityPlan): void => {
     [u, v] = place.centre,
     // Where its units stand, in front of its buildings, which keep clear of them, as its disorder does.
     units: [number, number] = [u, v + IN_FRONT_OF_CITY],
-    { plaza, streets, lots, sites = {} } = sprawl(place, plan, units);
+    // Its streets meet the roads coming in where they leave their squares: beside a river, on its bank.
+    {
+      plaza,
+      streets,
+      lots,
+      sites = {},
+    } = sprawl(
+      banked(place)
+        ? { ...place, edge: (offset) => bankEnd(place, offset)?.point ?? null }
+        : place,
+      plan,
+      units
+    );
 
   // On a bridge's deck where it's over a river, as the roads that come into it are, so they meet it at its height.
   layer.disc(plaza.at, plaza.radius, PAVING, LIFT.road, 16, true);
@@ -8023,6 +8100,20 @@ const pathsPast = (layer: Layer, overlay: SquareOverlay): void => {
       })
     ),
     paths = overlay.paths.map((offset) => toward(offset));
+
+  // Those beside a river as they're drawn, along its bank, which may take them past the corner into the square.
+  overlay.pastRoutes?.forEach((route) =>
+    route.slice(1).forEach(([bu, bv], index) => {
+      const [au, av] = route[index]!,
+        line: [[number, number], [number, number]] = [
+          [centre[0] + au, centre[1] + av],
+          [centre[0] + bu, centre[1] + bv],
+        ];
+
+      layer.lines.push(line);
+      layer.past.push(line);
+    })
+  );
 
   // Only those drawn, where it's said which are.
   if (overlay.pathLinks !== undefined) {
