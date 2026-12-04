@@ -324,14 +324,26 @@ export const bankHalf = (
       onBank(bank.course, bank.side, start + (bank.t - start) * share).point,
     gapU = from[0] - first[0],
     gapV = from[1] - first[1],
-    // How fast the bank runs at its start, by share, and the way it'd need to run to leave going `leaving` as fast:
-    //  the difference, eased in and out over `EASE` (a cubic Hermite's first tangent), turns it that way.
+    // Away from the river, at the bank's start: from its course out to it.
+    [ru, rv] = alongCourse(bank.course, start).point,
+    outAt = Math.hypot(first[0] - ru, first[1] - rv),
+    outU = (first[0] - ru) / outAt,
+    outV = (first[1] - rv) / outAt,
+    // The way it leaves, as `leaving`, but never towards the river, which it'd swing into before it came back out to
+    //  its bank: where that's a way towards it, along the bank as far as `leaving` is.
+    towards =
+      leaving === null ? 0 : Math.min(0, leaving[0] * outU + leaving[1] * outV),
+    keptU = leaving === null ? 0 : leaving[0] - towards * outU,
+    keptV = leaving === null ? 0 : leaving[1] - towards * outV,
+    kept = Math.hypot(keptU, keptV),
+    // How fast the bank runs at its start, by share, and the way it'd need to run to leave going that way as fast: the
+    //  difference, eased in and out over `EASE` (a cubic Hermite's first tangent), turns it that way.
     [nu, nv] = along(1 / pieces),
     runU = (nu - first[0]) * pieces,
     runV = (nv - first[1]) * pieces,
     run = Math.hypot(runU, runV),
-    turnU = leaving === null ? 0 : (leaving[0] * run - runU) * EASE,
-    turnV = leaving === null ? 0 : (leaving[1] * run - runV) * EASE,
+    turnU = kept < SAME ? 0 : ((keptU / kept) * run - runU) * EASE,
+    turnV = kept < SAME ? 0 : ((keptV / kept) * run - runV) * EASE,
     points = Array.from({ length: pieces + 1 }, (_, index) => {
       const share = index / pieces,
         [u, v] = along(share),
@@ -358,9 +370,9 @@ export const bankHalf = (
         return bank.way;
       }
 
-      // As the way through leaves where the routes meet, exactly, where it's given.
-      if (index === 0 && leaving !== null) {
-        return [leaving[0], leaving[1]];
+      // As the way through leaves where the routes meet, exactly, where it's given and not towards the river.
+      if (index === 0 && kept >= SAME && towards === 0) {
+        return [keptU / kept, keptV / kept];
       }
 
       const [nu, nv] = points[index + 1]!,

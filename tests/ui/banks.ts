@@ -219,54 +219,70 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
             // Its half, from where its routes meet, keeps off the water all the way, where they meet on its bank's
             //  side of the rivers: they mayn't, where its bank's pinched between two rivers meeting at the middle,
             //  with no room for them there, and it crosses one to it.
-            const junction = bankJunction(here, [offset]),
-              half = roadHalf(here, offset, [offset], junction ?? [0, 0]),
-              bank = bankOf(here, offset)!,
-              start = onBank(
-                bank.course,
-                bank.side,
-                (bank.from + bank.t) / 2
-              ).point,
-              sameSide =
-                junction !== null &&
-                Array.from({ length: 11 }, (_, step) => step / 10).every(
-                  (t) =>
-                    Math.min(
-                      ...here.rivers!.map(
-                        (river) =>
-                          riverNear(
-                            river,
-                            cu +
-                              junction[0] +
-                              (start[0] - cu - junction[0]) * t,
-                            cv + junction[1] + (start[1] - cv - junction[1]) * t
-                          )[0]
-                      )
-                    ) >=
-                    BANK_ROOM / 2
-                );
-
-            if (junction !== null && !sameSide) {
-              pinched++;
-            }
-
-            if (
-              sameSide &&
-              half.points.some(([u, v]) =>
-                here.rivers!.some(
-                  (river) => riverNear(river, u, v)[0] < OFF_THE_DECK
-                )
+            // Alone, and with each other way out of the square, as the way through it leaves where they meet.
+            const others = topology
+              .directions()
+              .filter(
+                (direction) => topology.neighbour(x, y, direction) !== null
               )
-            ) {
-              wet.push(name);
-            }
+              .map((direction) => topology.offset(direction, x, y))
+              .filter(([du, dv]) => du !== offset[0] || dv !== offset[1]);
+
+            [[], ...others.map((other) => [other])].forEach((more, paired) => {
+              const ways = [offset, ...more],
+                junction = bankJunction(here, ways),
+                half = roadHalf(here, offset, ways, junction ?? [0, 0]),
+                bank = bankOf(here, offset)!,
+                start = onBank(
+                  bank.course,
+                  bank.side,
+                  (bank.from + bank.t) / 2
+                ).point,
+                sameSide =
+                  junction !== null &&
+                  Array.from({ length: 11 }, (_, step) => step / 10).every(
+                    (t) =>
+                      Math.min(
+                        ...here.rivers!.map(
+                          (river) =>
+                            riverNear(
+                              river,
+                              cu +
+                                junction[0] +
+                                (start[0] - cu - junction[0]) * t,
+                              cv +
+                                junction[1] +
+                                (start[1] - cv - junction[1]) * t
+                            )[0]
+                        )
+                      ) >=
+                      BANK_ROOM / 2
+                  );
+
+              if (paired === 0 && junction !== null && !sameSide) {
+                pinched++;
+              }
+
+              if (
+                sameSide &&
+                half.points.some(([u, v]) =>
+                  here.rivers!.some(
+                    (river) => riverNear(river, u, v)[0] < OFF_THE_DECK
+                  )
+                )
+              ) {
+                wet.push(
+                  `${name}${more.length === 0 ? '' : ` with ${more[0]}`}`
+                );
+              }
+            });
           });
         }
       }
     });
 
     expect(
-      `${topologyId}: where a river links two squares, a route between them leaves each at the same point, on their edge, going the same way, its bank's width off the river, and its half beside it stays off its water, but where its bank's pinched between two rivers`,
+      `${topologyId}: where a river links two squares, a route between them leaves each at the same point, on their edge, going the same way, its bank's width off the river, and its half beside it stays off its water, alone or leaving where the routes meet as a way through, but where its bank's pinched between two rivers`,
       [
         linked > 20,
         beside > linked / 2,
