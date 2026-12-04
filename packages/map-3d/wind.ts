@@ -26,6 +26,13 @@ export const WIND = {
 /** The plants that don't sway in it, as they're too stiff to: rocks, and cactuses. */
 export const STILL_PLANTS: readonly string[] = ['rock', 'cactus'];
 
+/**
+ * Whether a plant's too stiff to sway (`STILL_PLANTS`), by its kind, or as a set names it, on a terrain of its own
+ *  (`Desert:cactus`) or not.
+ */
+export const isStill = (plant: string): boolean =>
+  STILL_PLANTS.includes(plant.slice(plant.lastIndexOf(':') + 1));
+
 /** The uniforms that move the plants (`blow`): how far through a gust's cycle, and the gusts' waves across the land. */
 export type WindUniforms = {
   windPhase: { value: number };

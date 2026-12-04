@@ -49,7 +49,7 @@ import { ChunkMesh } from './terrain/chunks';
 import { puffAt } from './markers/puff';
 import landMaterial from './landMaterial';
 import makeOverlayMaterial from './overlayMaterial';
-import { STILL_PLANTS, blow, leanInstances, windUniforms } from './wind';
+import { blow, isStill, leanInstances, windUniforms } from './wind';
 import { HighlightMesh } from './highlight';
 import { Tone, litColours } from './battleLights';
 import { WORKED_LIGHT } from './workedSquares';
@@ -3124,10 +3124,7 @@ export const createStage: StageFactory = (
           // Swaying in the wind, unless every plant it draws is too stiff to (`STILL_PLANTS`): one model a set names
           //  for both a rock and a tree sways as the tree, rocks too, as it's drawn with one material.
           const key = modelKey(url, id),
-            made = plantModelOf(
-              model,
-              !plants.every((kind) => STILL_PLANTS.includes(kind))
-            );
+            made = plantModelOf(model, !plants.every(isStill));
 
           plantModels.set(key, made);
           grown?.(key, plants, made.reach);

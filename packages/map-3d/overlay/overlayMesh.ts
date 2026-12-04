@@ -114,7 +114,7 @@ import { FLOOR, bedOf, pondAt } from '../terrain/rivers';
 import { STAND_REACH } from '../markers/standHeight';
 import { SWIM, leapLaid, loopCentre } from '../swimming';
 import { RIVER_LIFT, RibbonMesh, cutAlong, lay } from '../terrain/ribbons';
-import { STILL_PLANTS } from '../wind';
+import { isStill } from '../wind';
 import { FIELD_TILE } from '../terrain/surfaces';
 
 /**
@@ -6771,7 +6771,7 @@ const grow = (
   }
 
   // Laid as the built-in set's shape, swaying in the wind unless it's too stiff to (`wind.ts`).
-  if (STILL_PLANTS.includes(kind)) {
+  if (isStill(kind)) {
     growShape(layer, plant, kind, u, y, v, s, facing);
   } else {
     layer.swayed([u, y, v], PLANT_HEIGHT[kind] * s, () =>

@@ -22,6 +22,7 @@ import {
   WIND,
   WIND_GLSL,
   blow,
+  isStill,
   leanInstances,
   replaced,
   windUniforms,
@@ -234,6 +235,18 @@ const named = (...names: string[]) => names.map((_) => ({ _ })),
     [true, true, true, true]
   );
 }
+
+expect(
+  'rocks and cactuses are too stiff to sway, by their kind or as a set names them on a terrain of their own; trees and crops aren’t',
+  [
+    ['rock', 'cactus', 'Mountains:rock', 'Desert:cactus'].map(isStill),
+    ['conifer', 'wheat', 'Jungle:broadleaf', 'Desert:palm'].map(isStill),
+  ],
+  [
+    [true, true, true, true],
+    [false, false, false, false],
+  ]
+);
 
 // The shaders.
 {
