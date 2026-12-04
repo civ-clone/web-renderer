@@ -383,6 +383,7 @@ expect(
 //  it than across it, and it's darker in the furrows than on their ridges, with `FIELD_FURROWS` of them down it.
 {
   const field = fieldTexture(size),
+    fieldAgain = fieldTexture(size),
     shifted = fieldTexture(size, [5, 11]),
     at = (data: Uint8Array, x: number, y: number, channel: number): number =>
       data[(((y + size) % size) * size + ((x + size) % size)) * 4 + channel] ??
@@ -453,7 +454,7 @@ expect(
     'a field’s texture is the same every time, repeats exactly, scales by 1 and tilts nowhere on average, and is no surface’s',
     [
       field.length === size * size * 4,
-      field.every((value, texel) => value === fieldTexture(size)[texel]),
+      field.every((value, texel) => value === fieldAgain[texel]),
       fieldTexture().length === SURFACE_SIZE * SURFACE_SIZE * 4,
       rolled.slice(0, 3),
       Math.abs(mean(0) - 127.5) < 8,
