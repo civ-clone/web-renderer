@@ -907,8 +907,8 @@ class Layer {
   /**
    * Water `width` wide along `points`, a ditch's or a channel's, drawn as a river's is (`Soup#water`): mitred where it
    *  bends, so its pieces neither overlap nor part; laid on the land as a river's is, cut along its cells (`lay`),
-   *  but `LIFT.ditch` over it, over the fields' rows; deepest down its middle, none at its banks; flowing along it, from its first point to its
-   *  last, `speed` of a river's flow; never white.
+   *  but `LIFT.ditch` over it, over the fields' rows, and never raised onto the sea; deepest down its middle, none
+   *  at its banks; flowing along it, from its first point to its last, `speed` of a river's flow; never white.
    */
   waterway(
     points: readonly (readonly [number, number])[],
@@ -939,7 +939,8 @@ class Layer {
       return;
     }
 
-    // Each corner's two sides: across the way in and the way out, mitred, but no further out than twice its width.
+    // Each corner's two sides: across the way in and the way out, mitred, but no further out than twice its width
+    //  (where it turns back on itself by more than two thirds of a half turn).
     const across = lengths.length + 1,
       sides = Array.from({ length: across }, (_, at) => {
         const [iu, iv] = lengths[Math.max(0, at - 1)]!,
@@ -953,10 +954,7 @@ class Layer {
           out =
             norm < 1e-9
               ? half
-              : Math.min(
-                  half * 2,
-                  half / Math.max(0.5, (nu * -iv + nv * iu) / norm)
-                );
+              : half / Math.max(0.5, (nu * -iv + nv * iu) / norm);
 
         return norm < 1e-9
           ? ([
@@ -1008,16 +1006,8 @@ class Layer {
         return [best[0] * speed, best[1] * speed];
       },
       { heightAt, spacing } = this.place,
-      // Either side of its middle, each piece wound to face up, as the rivers' are.
-      upward = (corners: [number, number][]): [number, number][] =>
-        corners.reduce((turn, [au, av], at) => {
-          const [bu, bv] = corners[(at + 1) % corners.length]!;
-
-          return turn + au * bv - bu * av;
-        }, 0) > 0
-          ? corners.reverse()
-          : corners,
-      pieces = lengths.flatMap((_, at) => {
+      // Either side of its middle (`lay` winds each to face up).
+      pieces = lengths.flatMap((_, at): [number, number][][] => {
         const [left0, right0] = sides[at]!,
           [left1, right1] = sides[at + 1]!,
           middle0: [number, number] = [
@@ -1030,8 +1020,8 @@ class Layer {
           ];
 
         return [
-          upward([[...left0], [...left1], middle1, middle0]),
-          upward([middle0, middle1, [...right1], [...right0]]),
+          [[...left0], [...left1], middle1, middle0],
+          [middle0, middle1, [...right1], [...right0]],
         ];
       });
 
@@ -1045,6 +1035,8 @@ class Layer {
       },
       {
         lift: LIFT.ditch,
+        // On the land as it is, even under the sea, where the rivers' shader hides it, not raised onto its surface.
+        sea: -Infinity,
         shade: () => 0,
         deep: (u, v) => Math.max(0, Math.min(1, 1 - fromMiddle(u, v) / half)),
         flow: wayAt,
@@ -2253,12 +2245,12 @@ const fields = (
       contour: steepness(layer.place) >= FIELD.slopeTo,
       kind,
     }),
-    // What's in a frame's way, as it has them: houses' corners, rivers' channels.
-    inFrame = (frame: Frame) => ({
+    // What's in a frame's way, as it has them: houses' corners, rivers' channels, and any `more` channels.
+    inFrame = (frame: Frame, more: Layer['channels'] = []) => ({
       houses: houses.map((corners) =>
         corners.map(([u, v]) => frame.into(u, v))
       ),
-      channels: layer.channels.map(
+      channels: [...layer.channels, ...more].map(
         ([a, b, reach]) =>
           [frame.into(...a), frame.into(...b), reach] as [
             readonly [number, number],
@@ -2268,11 +2260,37 @@ const fields = (
       ),
     });
 
-  // Each plot's rows, as far as they're laid: cut to the fields' reach and clear of what's in their way, and where
-  //  their plants may stand, wholly inside it.
+  // The ditches as they're laid, clear of what's in their way: each piece's ends on the ground.
+  const pieces = ditches.flatMap(({ frame, t, span }) => {
+      const { houses: around, channels } = inFrame(frame);
+
+      return rowAround(span[0], span[1], t, DITCH_WIDE, around, channels).map(
+        ([a, b]) => [frame.at(a, t), frame.at(b, t)] as const
+      );
+    }),
+    feeder = feederOf(layer, pieces, reach, watered, houses),
+    // The channel feeding them, which the rows give way to, as they do to a river's.
+    feeding: Layer['channels'] =
+      feeder === null
+        ? []
+        : feeder
+            .slice(1)
+            .map(
+              (
+                to,
+                at
+              ): [
+                readonly [number, number],
+                readonly [number, number],
+                number
+              ] => [feeder[at]!, to, FEEDER.wide / 2]
+            );
+
+  // Each plot's rows, as far as they're laid: cut to the fields' reach and clear of what's in their way, the channel
+  //  feeding the ditches too, and where their plants may stand, wholly inside it.
   const laid = plots.map(({ frame, from, to, stage }) => {
       const polygon = reachIn(frame, reach),
-        { houses: around, channels } = inFrame(frame),
+        { houses: around, channels } = inFrame(frame, feeding),
         // About `width` apart (up to a quarter more, rather than squeezing in a row), filling the plot.
         rows = Math.max(1, Math.ceil((to[1] - from[1]) / width - 0.25)),
         step = (to[1] - from[1]) / rows,
@@ -2391,16 +2409,6 @@ const fields = (
     }
   });
 
-  // The ditches as they're laid, clear of what's in their way: each piece's ends on the ground.
-  const pieces = ditches.flatMap(({ frame, t, span }) => {
-      const { houses: around, channels } = inFrame(frame);
-
-      return rowAround(span[0], span[1], t, DITCH_WIDE, around, channels).map(
-        ([a, b]) => [frame.at(a, t), frame.at(b, t)] as const
-      );
-    }),
-    feeder = feederOf(layer, pieces, reach, watered);
-
   // Each flowing away from where the channel feeding them comes from; the one it meets, either way from it.
   pieces.forEach(([a, b]) => {
     const from = feeder?.[0] ?? layer.place.centre,
@@ -2417,8 +2425,13 @@ const fields = (
     if (onIt) {
       const [mu, mv] = meets!,
         dl = Math.hypot(b[0] - a[0], b[1] - a[1]),
-        along =
-          ((mu - a[0]) * (b[0] - a[0]) + (mv - a[1]) * (b[1] - a[1])) / dl,
+        along = Math.max(
+          0,
+          Math.min(
+            dl,
+            ((mu - a[0]) * (b[0] - a[0]) + (mv - a[1]) * (b[1] - a[1])) / dl
+          )
+        ),
         at: [number, number] = [
           a[0] + ((b[0] - a[0]) * along) / dl,
           a[1] + ((b[1] - a[1]) * along) / dl,
@@ -2438,21 +2451,25 @@ const fields = (
 
 /**
  * The channel feeding a square's ditches (`pieces`, each's ends) from the water its fields are irrigated from: a river
- *  through the square (`OverlayPlace#rivers`), from its water's edge where it comes nearest them; or else the sea or a
- *  lake beside it (`watered`, its neighbours that are, by offset), from a little past the edge towards it. To the
+ *  through the square (`OverlayPlace#rivers`, the points of its courses on the square itself, not a neighbour's
+ *  reaching in), from inside its water where it comes nearest them; or else the sea beside it (`watered`, its
+ *  neighbours that are, by offset), from a little past the edge towards it, cut back to where it comes ashore. To the
  *  nearest ditch's bank, or where there's none, the nearest of the fields' `reach`; bending a seeded way, gently
- *  (`FEEDER`). Its points, from where it starts to where it meets them; none where there's no water to feed them from.
+ *  (`FEEDER`), or the other way or straight where that would take it among the `houses` (footprints). Its points,
+ *  from where it starts to where it meets them; none where there's no water to feed them from, or no way clear of
+ *  the houses.
  */
-const feederOf = (
-  layer: Layer,
+export const feederOf = (
+  layer: Pick<Layer, 'place'>,
   pieces: readonly (readonly [
     readonly [number, number],
     readonly [number, number]
   ])[],
   reach: readonly (readonly [number, number])[],
-  watered: readonly (readonly [number, number])[]
+  watered: readonly (readonly [number, number])[],
+  houses: readonly (readonly (readonly [number, number])[])[]
 ): [number, number][] | null => {
-  const { centre, rivers = [], seed } = layer.place,
+  const { centre, rivers = [], seed, owns } = layer.place,
     // Where it'd meet the fields from (`u`, `v`): the nearest point of a ditch, or of the reach's edge.
     meeting = (u: number, v: number): [number, number] => {
       const lines =
@@ -2486,26 +2503,30 @@ const feederOf = (
 
       return best;
     },
-    // Where it could start: each point along each river's course, out to its water's edge towards the fields; or a
-    //  little past the edge towards each neighbour that's water.
-    starts: [number, number][] =
-      rivers.length > 0
-        ? rivers.flatMap(({ points, widths, pond }) =>
-            points.map(([u, v], at): [number, number] => {
-              const [mu, mv] = meeting(u, v),
-                distance = Math.hypot(mu - u, mv - v) || 1,
-                // A pond's shore, at its widest; a river's water's edge.
-                edge =
-                  (pond ?? null) !== null
-                    ? Math.max(...pond!)
-                    : (widths[at] ?? 0) * FEEDER.into;
+    // Where it could start: each point on the square along each river's course, out into its water towards the
+    //  fields; or, where none is, a little past the edge towards each neighbour that's water.
+    fromRivers = rivers.flatMap(({ points, widths, pond }) =>
+      points.flatMap(([u, v], at): [number, number][] => {
+        if (!owns(u, v)) {
+          return [];
+        }
 
-              return [
-                u + ((mu - u) / distance) * edge,
-                v + ((mv - v) / distance) * edge,
-              ];
-            })
-          )
+        const [mu, mv] = meeting(u, v),
+          distance = Math.hypot(mu - u, mv - v) || 1,
+          // How far its water reaches that way: a pond's shore, a river's half-width.
+          edge =
+            ((pond ?? null) !== null
+              ? pondAt(pond!, Math.atan2(mv - v, mu - u))
+              : widths[at] ?? 0) * FEEDER.into;
+
+        return [
+          [u + ((mu - u) / distance) * edge, v + ((mv - v) / distance) * edge],
+        ];
+      })
+    ),
+    starts: [number, number][] =
+      fromRivers.length > 0
+        ? fromRivers
         : watered.map((offset): [number, number] => {
             const [tu, tv] = layer.place.toward(offset);
 
@@ -2541,21 +2562,45 @@ const feederOf = (
     ],
     // Bending one way or the other, its middle as far as `FEEDER.bend` of its length off the straight.
     bend = (fraction(seed, 7300) * 2 - 1) * FEEDER.bend * length,
-    control: [number, number] = [
-      (start[0] + to[0]) / 2 - ((to[1] - start[1]) / length) * bend,
-      (start[1] + to[1]) / 2 + ((to[0] - start[0]) / length) * bend,
-    ],
-    steps = Math.max(2, Math.ceil(length / FEEDER.step));
+    steps = Math.max(2, Math.ceil(length / FEEDER.step)),
+    // Its way, bending `by`, from 0 at its start to 1 where it meets them.
+    curveOf =
+      (by: number) =>
+      (t: number): [number, number] => {
+        const s = 1 - t,
+          control = [
+            (start[0] + to[0]) / 2 - ((to[1] - start[1]) / length) * by,
+            (start[1] + to[1]) / 2 + ((to[0] - start[0]) / length) * by,
+          ] as const;
 
-  const curve = (t: number): [number, number] => {
-      const s = 1 - t;
+        return [
+          s * s * start[0] + 2 * s * t * control[0] + t * t * to[0],
+          s * s * start[1] + 2 * s * t * control[1] + t * t * to[1],
+        ];
+      },
+    // Whether a way keeps `GAP` and its half-width clear of every house, at every point of it.
+    clear = (curve: (t: number) => [number, number]) =>
+      Array.from({ length: steps * 2 + 1 }, (_, at) =>
+        curve(at / (steps * 2))
+      ).every(([u, v]) =>
+        houses.every((corners) => {
+          const room = GAP + FEEDER.wide / 2;
 
-      return [
-        s * s * start[0] + 2 * s * t * control[0] + t * t * to[0],
-        s * s * start[1] + 2 * s * t * control[1] + t * t * to[1],
-      ];
-    },
-    { heightAt } = layer.place,
+          return (
+            u < Math.min(...corners.map(([cu]) => cu)) - room ||
+            u > Math.max(...corners.map(([cu]) => cu)) + room ||
+            v < Math.min(...corners.map(([, cv]) => cv)) - room ||
+            v > Math.max(...corners.map(([, cv]) => cv)) + room
+          );
+        })
+      ),
+    curve = [bend, -bend, 0].map(curveOf).find(clear);
+
+  if (curve === undefined) {
+    return null;
+  }
+
+  const { heightAt } = layer.place,
     // Where it first comes onto the land, from the sea: none of it's laid on the sea's surface.
     ashore = Array.from({ length: steps + 1 }, (_, at) => at / steps).find(
       (t) => heightAt(...curve(t)) > 0

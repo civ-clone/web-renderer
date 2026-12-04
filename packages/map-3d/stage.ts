@@ -2228,15 +2228,18 @@ export const createStage: StageFactory = (
         ditches.setAttribute('flow', new BufferAttribute(mesh.water.flow, 2));
         ditches.computeVertexNormals();
         ditches.computeBoundingSphere();
+        ditches.computeBoundingBox();
       }
 
-      // What's laid, its haze, its smoke and its plants together: one may be all there is, as pollution alone.
+      // What's laid, its haze, its smoke, its water and its plants together: one may be all there is, as pollution
+      //  alone.
       const box = new Box3();
 
       [
         geometry.boundingBox,
         haze?.boundingBox,
         rising?.boundingBox,
+        ditches?.boundingBox,
         plantsBox,
       ].forEach((each) => {
         if (each !== undefined && each !== null && !each.isEmpty()) {
@@ -3125,12 +3128,13 @@ export const createStage: StageFactory = (
         river?.dispose();
       });
       chunks.clear();
-      overlays.forEach(({ geometry, haze, smoke, drawn }) => {
+      overlays.forEach(({ geometry, haze, smoke, water, drawn }) => {
         drawn.forEach(letGoOfPlants);
         drawn.forEach(letGoOfSkeletons);
         geometry.dispose();
         haze?.dispose();
         smoke?.dispose();
+        water?.dispose();
       });
       overlays.clear();
       beastsAt.clear();

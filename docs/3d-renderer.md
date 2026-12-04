@@ -1402,12 +1402,14 @@ Each is looked up by its type name in the model set.
       away from where its water comes from, and the one the feeder meets either way from where it meets it.
     - **Their feeder** (`feederOf`): a channel 0.024 wide, flowing at half a river's speed (`FEEDER`), from the water
       the fields are irrigated from to the nearest ditch's bank (or the nearest of the reach's edge, where there's no
-      ditch). From a river through the square, from inside its water (0.8 of its half-width out from its course,
-      towards the fields; a pond's widest shore), where it comes nearest them; or else from the sea beside it
+      ditch). From a river through the square, from inside its water (0.8 of the way to its bank, or a pond's shore,
+      that way), where a point of its course on the square itself comes nearest them; or else from the sea beside it
       (`SquareOverlay#watered`, its neighbours that are sea), from 0.9 of the way to that neighbour's middle, cut back
       to where it comes ashore, so none of it lies on the sea. Bending a seeded way, its middle up to 0.12 of its
-      length off the straight. None where there's no water beside the square: a river only on a neighbouring square,
-      or fields watered only by an irrigated neighbour, aren't fed yet.
+      length off the straight, or the other way, or straight, where that keeps it clear of the farm's and the city's
+      buildings; none where none does. The rows give way to it, as to a river. None where there's no water beside
+      the square: a river only on a neighbouring square (its course reaching in), or fields watered only by an
+      irrigated neighbour, aren't fed yet.
     - **Their texture** (`overlayMaterial.ts`, `fieldTexture` in `terrain/surfaces.ts`): a plot's rows are textured
       along them, over their colour, as the land's surfaces are over its: 24 furrows across every 0.5
       (`FIELD_FURROWS`, `FIELD_TILE`), lit by their bumps; streaks along the rows, about 0.125 long and four times
