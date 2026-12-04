@@ -301,24 +301,26 @@ export const plotsOf = ({
 };
 
 /**
- * Which of a square's plots, at their `stages`, with `sown` the length of their rows to sow, is made ripe, so the
- *  square shows its crop standing: the one with the most to sow, where none with any is ripe (the most, as roads and
- *  buildings may leave a little no room); otherwise none (-1), nor where none has any.
+ * Which of a square's plots, at their `stages`, with `standing` how many of their plants would stand there ripe, is
+ *  made ripe, so the square shows its crop standing: the one where the most would, where none stands on a ripe one;
+ *  otherwise none (-1), nor where none would stand anywhere.
  */
 export const ripened = (
   stages: readonly Stage[],
-  sown: readonly number[]
+  standing: readonly number[]
 ): number => {
-  if (stages.some((stage, plot) => (sown[plot] ?? 0) > 0 && stage === 'ripe')) {
+  if (
+    stages.some((stage, plot) => (standing[plot] ?? 0) > 0 && stage === 'ripe')
+  ) {
     return -1;
   }
 
-  const most = sown.reduce(
-    (best, length, plot) => (length > (sown[best] ?? 0) ? plot : best),
+  const most = standing.reduce(
+    (best, count, plot) => (count > (standing[best] ?? 0) ? plot : best),
     0
   );
 
-  return (sown[most] ?? 0) > 0 ? most : -1;
+  return (standing[most] ?? 0) > 0 ? most : -1;
 };
 
 /**

@@ -82,6 +82,7 @@ import {
   ripened,
   spanAcross,
   spanInside,
+  Stage,
 } from './plots';
 import { CROPS, CROP_GROUNDS, CropKind, cropAt, sownWith } from './crops';
 import { wonderSiteOn } from './wonders';
@@ -2133,74 +2134,88 @@ const fields = (
         }),
       };
     }),
-    // Where no plot with rows to sow is ripe, the one with the most is, so a square always shows its crop standing: a
-    //  plot that only grazes the reach, its rows too short to sow, doesn't count.
-    first = ripened(
-      laid.map(({ stage }) => stage),
-      laid.map(({ rows }) =>
-        rows.reduce(
-          (length, { sown: inside, pieces }) =>
-            pieces.reduce((more, [a, b]) => {
-              const sowing = sownOf([a, b], inside);
+    // Lays a plot's rows at `stage`, and sows them, or only counts what would stand there where it's `dry`: how many
+    //  of its plants stand bigger than a shoot.
+    lay = (plot: number, stage: Stage, dry = false): number => {
+      const { frame, wide, rows } = laid[plot]!;
 
-              return more + (sowing === null ? 0 : sowing[1] - sowing[0]);
-            }, length),
-          0
-        )
-      )
-    );
+      return rows.reduce(
+        (standing, { row, t, polygon, sown: inside, pieces }) => {
+          const crop = sown[row % sown.length]!;
 
-  laid.forEach(({ frame, stage: given, wide, rows }, plot) => {
-    const stage = plot === first ? 'ripe' : given;
+          return pieces.reduce((more, [a, b], piece) => {
+            // Its ends cut to the reach, textured along its rows (`OverlayMesh#grain`).
+            const corners = dry
+              ? []
+              : clipTo(
+                  [
+                    [a, t - wide / 2],
+                    [b, t - wide / 2],
+                    [b, t + wide / 2],
+                    [a, t + wide / 2],
+                  ],
+                  polygon
+                );
 
-    rows.forEach(({ row, t, polygon, sown: inside, pieces }) => {
-      const crop = sown[row % sown.length]!;
+            if (corners.length >= 3) {
+              layer.grained(frame.angle, () =>
+                layer.shape(
+                  corners.map(([ps, pt]) => frame.at(ps, pt)),
+                  stage === 'fallow'
+                    ? FALLOW
+                    : stage === 'young'
+                    ? youngOf(crop)
+                    : CROPS[crop].ground,
+                  LIFT.field
+                )
+              );
+            }
 
-      pieces.forEach(([a, b], piece) => {
-        // Its ends cut to the reach, textured along its rows (`OverlayMesh#grain`).
-        const corners = clipTo(
-          [
-            [a, t - wide / 2],
-            [b, t - wide / 2],
-            [b, t + wide / 2],
-            [a, t + wide / 2],
-          ],
-          polygon
-        );
+            // Its plants where they're wholly inside the reach.
+            const sowing = sownOf([a, b], inside);
 
-        if (corners.length >= 3) {
-          layer.grained(frame.angle, () =>
-            layer.shape(
-              corners.map(([ps, pt]) => frame.at(ps, pt)),
-              stage === 'fallow'
-                ? FALLOW
-                : stage === 'young'
-                ? youngOf(crop)
-                : CROPS[crop].ground,
-              LIFT.field
+            return (
+              more +
+              (stage !== 'fallow' && sowing !== null
+                ? sow(
+                    layer,
+                    crop,
+                    sowing,
+                    t,
+                    wide,
+                    plot * 256 + row * 16 + piece,
+                    claims,
+                    walks,
+                    frame,
+                    stage === 'young' ? YOUNG.size : 1,
+                    dry
+                  )
+                : 0)
+            );
+          }, standing);
+        },
+        0
+      );
+    },
+    ripe = laid.flatMap(({ stage }, plot) => (stage === 'ripe' ? [plot] : [])),
+    // The ripe plots first, and how many of their plants stand.
+    standing = ripe.reduce((count, plot) => count + lay(plot, 'ripe'), 0),
+    // Where none of theirs stands (none's ripe, or a ripe plot's rows are too short for one, or roads leave them no
+    //  room), the plot where the most would stand is made ripe, so a square always shows its crop standing.
+    first =
+      standing > 0
+        ? -1
+        : ripened(
+            laid.map(({ stage }) => stage),
+            laid.map(({ stage }, plot) =>
+              stage === 'ripe' ? 0 : lay(plot, 'ripe', true)
             )
           );
-        }
 
-        // Its plants where they're wholly inside the reach.
-        const sowing = sownOf([a, b], inside);
-
-        if (stage !== 'fallow' && sowing !== null) {
-          sow(
-            layer,
-            crop,
-            sowing,
-            t,
-            wide,
-            plot * 256 + row * 16 + piece,
-            claims,
-            walks,
-            frame,
-            stage === 'young' ? YOUNG.size : 1
-          );
-        }
-      });
-    });
+  laid.forEach(({ stage }, plot) => {
+    if (stage !== 'ripe') {
+      lay(plot, plot === first ? 'ripe' : stage);
+    }
   });
 
   ditches.forEach(({ frame, t, span }) => {
@@ -2270,7 +2285,9 @@ export const SHOOTS = 0.025;
  *  roads, of `claims` (a special, a hut, a mine) and of its rivers' channels, and of the figures on the unit's stand
  *  (`Layer#hasRoom`, `SOWN_STAND`), and a tree of the ways units walk off a Wonder's square (`walks`); where it hasn't,
  *  half its size where that has room (`SOWN_EDGE`), and where that hasn't either, only a shoot lower than the stand, as
- *  woods' ground cover does (`COVER_CLEAR`), and no orchard's or grove's tree. Each ranked for thinning by a number of its own, the `piece`th of the square's.
+ *  woods' ground cover does (`COVER_CLEAR`), and no orchard's or grove's tree. Each ranked for thinning by a number of
+ *  its own, the `piece`th of the square's. How many stand bigger than a shoot; only counted, none grown, where it's
+ *  `dry` (as where each has room doesn't hang on the others).
  */
 const sow = (
   layer: Layer,
@@ -2282,8 +2299,9 @@ const sow = (
   claims: readonly (readonly [number, number, number])[],
   walks: Walks,
   frame: Frame,
-  scale: number
-): void => {
+  scale: number,
+  dry = false
+): number => {
   const { seed, centre } = layer.place,
     // Whether something taking `room` at (`x`, `y`) is clear of the ways units walk off the square (`walksIn`).
     walkable = (x: number, y: number, room: number): boolean =>
@@ -2309,6 +2327,7 @@ const sow = (
     jitter = step * JITTER_SOWN,
     // The built-in set's shape's colours, where no set draws it.
     plant: Plant = { kind: crop, count: 1, size: SOWN, colour, detail };
+  let standing = 0;
 
   for (let i = 0; i < along; i++) {
     for (let j = 0; j < across; j++) {
@@ -2358,6 +2377,7 @@ const sow = (
 
       if (fits !== undefined) {
         size = fits;
+        standing++;
       } else {
         size = Math.min(size, SHOOTS / PLANT_HEIGHT[crop]);
 
@@ -2366,9 +2386,13 @@ const sow = (
         }
       }
 
-      grow(layer, plant, crop, u, w, size, facing, fraction(seed, n + 4));
+      if (!dry) {
+        grow(layer, plant, crop, u, w, size, facing, fraction(seed, n + 4));
+      }
     }
   }
+
+  return standing;
 };
 
 // The colours a city's roofs come in with no era (`eras.ts`), as the suites read them from here.

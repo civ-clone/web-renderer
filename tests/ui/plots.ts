@@ -10,7 +10,8 @@
 //    is at one stage and turned one way on both sides;
 //  - a square's neighbours with fields, for its own: not a city, a Wonder's square or one without;
 //  - laid: every square shows its crop ripe, some a young or fallow plot, farmland none fallow;
-//  - laid: a crop's plants stand on ripe rows on every square, where the only ripe plots graze its reach too;
+//  - laid: a crop's plants stand on ripe rows on every square, where the only ripe plots graze its reach, or have
+//    no room for one, too;
 //  - textured: its rows' points carry the way they run, nothing else's does.
 
 import overlayFor from '@civ-clone/ui-map-3d/overlay/overlayFor';
@@ -499,7 +500,7 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
         around as never,
         {
           name: 'Pyramids',
-          kind: 'open',
+          kind: 'land',
         } as never
       )?.fields,
     ],
@@ -515,14 +516,15 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
   );
 }
 
-// The plot made ripe so a square shows its crop standing: the one with the most rows to sow, where none with any is
-//  ripe (one ripe with none doesn't count); none where one with some is ripe already, or none has any.
+// The plot made ripe so a square shows its crop standing: the one where most of its plants would stand, where none
+//  stands on a ripe one (one ripe where none would doesn't count); none where some stand on a ripe one already, or
+//  where none would stand anywhere.
 expect(
-  'where no plot with rows to sow is ripe, the one with the most is made ripe; none where one is, or none has any',
+  'where no plant stands on a ripe plot, the one where most would is made ripe; none where some do, or none would',
   [
-    ripened(['young', 'fallow', 'young'], [0, 0.2, 0.5]),
-    ripened(['ripe', 'young', 'fallow'], [0, 0.3, 0.2]),
-    ripened(['young', 'ripe', 'fallow'], [0.4, 0.1, 0]),
+    ripened(['young', 'fallow', 'young'], [0, 2, 5]),
+    ripened(['ripe', 'young', 'fallow'], [0, 3, 2]),
+    ripened(['young', 'ripe', 'fallow'], [4, 1, 0]),
     ripened(['young', 'fallow'], [0, 0]),
   ],
   [2, 1, -1, -1]
@@ -702,8 +704,9 @@ const layOn = (
   );
 }
 
-// Laid on 30 squares, and on one (59) where the only ripe plots but graze the fields' reach, their rows too short to
-//  sow: a crop's plants stand on ripe rows on every square, not only young ones.
+// Laid on 30 squares, on one (59) where the only ripe plots but graze the fields' reach, their rows too short to sow,
+//  and on five orchards where a ripe plot's rows are too short for a tree, or where the trees have no room: with a
+//  set's models, a crop's plants stand on ripe rows on every square, not only young ones.
 {
   const ripe = new Set(
       (Object.keys(CROPS) as CropKind[]).map((crop) =>
@@ -729,7 +732,6 @@ const layOn = (
     ripeStanding = (x: number) => {
       const laid = layOn(x, ['Irrigation'], flat, [], {
           plantModel: (kind: string) => `model-${kind}`,
-          plantReach: () => 1,
         }),
         triangles = Array.from(
           { length: laid.positions.length / 9 },
@@ -753,10 +755,16 @@ const layOn = (
     };
 
   expect(
-    'laid, a crop’s plants stand on ripe rows on every square, where the only ripe plots graze its reach too',
-    [...Array.from({ length: 30 }, (_, x) => x), 59].filter(
-      (x) => !ripeStanding(x)
-    ),
+    'laid, a crop’s plants stand on ripe rows on every square, where the only ripe plots graze its reach, or a ripe plot has no room for one, too',
+    [
+      ...Array.from({ length: 30 }, (_, x) => x),
+      59,
+      165,
+      280,
+      363,
+      491,
+      1363,
+    ].filter((x) => !ripeStanding(x)),
     []
   );
 }
