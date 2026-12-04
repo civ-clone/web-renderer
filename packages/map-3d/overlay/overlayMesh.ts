@@ -2377,7 +2377,10 @@ const sow = (
 
       if (fits !== undefined) {
         size = fits;
-        standing++;
+
+        if (size * PLANT_HEIGHT[crop] > SHOOTS) {
+          standing++;
+        }
       } else {
         size = Math.min(size, SHOOTS / PLANT_HEIGHT[crop]);
 

@@ -19,6 +19,7 @@ import {
   FALLOW,
   OverlayPlace,
   PLANT_NUMBERS,
+  SHOOTS,
   Soup,
   grainOf,
   layOverlay,
@@ -705,8 +706,9 @@ const layOn = (
 }
 
 // Laid on 30 squares, on one (59) where the only ripe plots but graze the fields' reach, their rows too short to sow,
-//  and on five orchards where a ripe plot's rows are too short for a tree, or where the trees have no room: with a
-//  set's models, a crop's plants stand on ripe rows on every square, not only young ones.
+//  and on five orchards where a ripe plot's rows are too short for a tree, or where the trees have no room: a crop's
+//  plants, bigger than a shoot, stand on ripe rows on every square, not only young ones (given models' names, so
+//  they're listed where they stand, at the built-in set's room).
 {
   const ripe = new Set(
       (Object.keys(CROPS) as CropKind[]).map((crop) =>
@@ -750,7 +752,11 @@ const layOn = (
         Array.from({ length: numbers.length / PLANT_NUMBERS }, (_, n) => [
           numbers[n * PLANT_NUMBERS]!,
           numbers[n * PLANT_NUMBERS + 2]!,
-        ]).some(([u, v]) => triangles.some((at) => inside(laid, at, u!, v!)))
+          numbers[n * PLANT_NUMBERS + 3]!,
+        ]).some(
+          ([u, v, tall]) =>
+            tall! > SHOOTS && triangles.some((at) => inside(laid, at, u!, v!))
+        )
       );
     };
 
