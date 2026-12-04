@@ -12,10 +12,13 @@ import {
   RIVER_WIDTH,
   STEPS,
   alongOf,
+  leavesForSea,
   nearestOn,
   pointAlong,
   pondAt,
 } from './rivers';
+
+export { leavesForSea, meetsSea } from './rivers';
 
 /**
  * A river's water, as three.js takes it: its points, three numbers each, and its triangles, three points each; and at
@@ -423,24 +426,6 @@ export const mouthAt = (
 ): number => waterAt(course, u, v, cu, cv)[5];
 
 /**
- * How far along a mouth, by its `levels`, its level first comes down to the sea's, between the two points either side:
- *  0 where it starts at the sea's level or under, all the way along where it never does.
- */
-export const meetsSea = (levels: readonly number[]): number => {
-  for (let step = 0; step < levels.length; step++) {
-    const level = levels[step] ?? 0;
-
-    if (level <= 0) {
-      const before = levels[step - 1] ?? 0;
-
-      return step === 0 ? 0 : step - 1 + before / (before - level);
-    }
-  }
-
-  return levels.length - 1;
-};
-
-/**
  * How deep and how much the sea's (`deepAt`, `toSeaAt`) a river's water is at each point, laid with `lay`, and which
  *  way it flows there (`flowAt`); how much of a mouth's it is (`mouthAt`), for the sea's foam; and how far across a
  *  river's water it is, as that is, a mouth's or not, however much of its water's the sea's (`across`), for the sea's
@@ -654,12 +639,13 @@ export const ribbonOf = (
 
   let previous: [Point, Point, Point] | null = null;
 
-  // A mouth's water runs on down its channel to a point past its last over the sea's level, but past where that first
-  //  comes down to the sea's (`meetsSea`), never over its level where that's at the sea's or under, and never lifted to
+  // A mouth's water runs on down its channel to a point past its last over the sea's level, but past where that last
+  //  comes down to the sea's (`leavesForSea`), never over its level where that's at the sea's or under, so a dip under
+  //  the sea's level mid-river is the river's, lifted over its land, not the sea's showing through; and never lifted to
   //  the sea's: so wherever the land or its level goes under the sea's surface, so does its water, which isn't drawn
   //  there (`riverMaterial.ts`), and it stops at the coast, whichever way the coast runs across it, rather than lying
   //  on the sea.
-  const meets = course.mouth ? meetsSea(levels) : null,
+  const meets = course.mouth ? leavesForSea(levels) : null,
     over = levels.reduce((last, level, at) => (level > 0 ? at : last), -1),
     last = meets === null ? STEPS : Math.min(STEPS, over + 1);
 

@@ -1135,7 +1135,10 @@ How plants are placed:
     out like a trumpet (#1509, `FLARE`, `flareAt`): from its start, wider and wider by the square of how far it's come,
     to `MOUTH` (4.5) times a river's width at the coast, halfway, so its channel's cut into the coast as an estuary; and
     past it, under the sea, where its water's not drawn, back to a river's width by seven eighths of the way, so its
-    channel's end cuts no further into the land past the sea than a river's (a one-square sea's far shore).
+    channel's end cuts no further into the land past the sea than a river's (a one-square sea's far shore). On the iso
+    and hex grids, it's wider at the coast than the edge its square shares with the sea (about 0.58 on hexes), so it
+    cuts into the coast either side too, as an estuary would, but only within its widest, bed and bank of its way into
+    the sea (#1528).
   - **Through a square, one curve** (#1497): each course leaves each end the way the river goes through that square,
     as roads' halves do (`leavingWay` in `ways.ts`, which `routeLeaving` shares): the square's ways (to each river and
     each sea beside it, across an edge) are paired, the most nearly opposite first, where they turn no more than a
@@ -1181,7 +1184,11 @@ How plants are placed:
     other's banks over hills and mountains. So it's never under the land, nor left standing over it. A river's never
     under the sea's level, where the sea's surface is. Only where its level's over the sea's, and on to where it meets
     it. A mouth's runs on down its channel to a point past its last over the sea's level, never lifted to the sea's, and
-    past where its level first comes down to the sea's (`meetsSea`) never over its level where that's under it: so
+    past where its level last comes down to the sea's (`leavesForSea`) never over its level where that's under it, so
+    where a level dips under the sea's and comes back over it, as it can where the land round it does (none does on the
+    debug page's worlds), the dip's the river's, its bed cut only to the sea's level (`cutBy`) and its water lifted over
+    that, rather than the sea's surface showing through mid-river (#1528), where the land along it stays over the
+    sea's level (it isn't raised where it's under it): so
     wherever the land or its level goes under the sea's surface, so does its water, and its material draws none of it
     wherever the sea's surface is drawn: by the texture that surface is drawn by (§4.4), so where that and the land's
     points disagree on where the coast is, no more than a sliver of land's left showing between them. There, it's by the
