@@ -244,7 +244,8 @@ ${shader.fragmentShader
   //  Wherever the sea's surface is drawn, by the texture it's drawn by (\`water.ts\`), the land under it lower than
   //  the sea's and seen, so no sliver of the land's left between them, where the land's points and the texture's
   //  disagree on where the coast is; however high the water stands there, as lifted over land a little under the
-  //  sea's level, on a gently shelving coast, it stands over the sea's surface, a wedge of it with straight edges.
+  //  sea's level, on a gently shelving coast, it would otherwise stand over the sea's surface, a wedge of it with
+  //  straight edges.
   vec4 riverSea = texture2D(riverLakes, (vRiverWorld.xz / riverCell + 0.5) / riverSize);
   if (riverSea.r < 0.0 && riverSea.g <= 0.01) discard;`
   )
