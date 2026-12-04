@@ -2547,7 +2547,14 @@ ids.forEach((topologyId) => {
             //  and how deep it is and how much the sea's.
             byPlace = new Map<
               string,
-              [chunk: number, white: number, deep: number, toSea: number][]
+              [
+                chunk: number,
+                white: number,
+                deep: number,
+                toSea: number,
+                u: number,
+                v: number
+              ][]
             >();
 
           for (let at = 0; at < grid.chunksU * grid.chunksV; at++) {
@@ -2566,14 +2573,25 @@ ids.forEach((topologyId) => {
             }
 
             chunk.river?.foam.forEach((white, point) => {
-              const u = chunk.river!.positions[point * 3]! + chunk.u,
-                v = chunk.river!.positions[point * 3 + 2]! + chunk.v,
-                key = `${(((u % period.u) + period.u) % period.u).toFixed(
-                  5
-                )},${(period.v === null
-                  ? v
-                  : ((v % period.v) + period.v) % period.v
-                ).toFixed(5)}`;
+              // On the world's first copy, to a hundred-thousandth, a point a hair under the period at 0 with those a
+              //  hair over it.
+              const onWorld = (at: number, period: number | null): number => {
+                  const on =
+                    period === null ? at : ((at % period) + period) % period;
+
+                  return period !== null && on.toFixed(5) === period.toFixed(5)
+                    ? 0
+                    : Number(on.toFixed(5));
+                },
+                u = onWorld(
+                  chunk.river!.positions[point * 3]! + chunk.u,
+                  period.u
+                ),
+                v = onWorld(
+                  chunk.river!.positions[point * 3 + 2]! + chunk.v,
+                  period.v
+                ),
+                key = `${u.toFixed(5)},${v.toFixed(5)}`;
 
               byPlace.set(key, [
                 ...(byPlace.get(key) ?? []),
@@ -2582,6 +2600,8 @@ ids.forEach((topologyId) => {
                   white,
                   chunk.river!.deep[point]!,
                   chunk.river!.toSea[point]!,
+                  u,
+                  v,
                 ],
               ]);
             });
@@ -2635,22 +2655,30 @@ ids.forEach((topologyId) => {
           (x, y) => (wrappedRiver(x, y) ? 'River' : turned(land)(x, y)),
           wrappedRiver
         ),
-        { chunksU, chunksV } = chunkGrid(layout, height, { size: 4 }),
-        whites = (places: [number, number, number, number][][]) =>
+        { chunksU } = chunkGrid(layout, height, { size: 4 }),
+        whites = (places: (readonly number[])[][]) =>
           places.flatMap((drawn) => drawn.map(([, white]) => white));
+
+      // A place drawn by chunks either side of a seam, at the world's edge (`u` at 0) or its poles (`v` at 0): by two
+      //  chunks in different columns, or rows, there. Within a square of it: each course's water is drawn by the chunk
+      //  that has its start, so two chunks share a point where courses meet, at a square's middle, half a square from
+      //  the seam; a seam between chunks inside the world is 3 squares or more further off on every grid here.
+      const acrossSeam = (axis: 4 | 5, of: (chunk: number) => number) =>
+        wrapped.some(
+          (drawn) =>
+            drawn.some(
+              (place) =>
+                Math.min(
+                  place[axis],
+                  (axis === 4 ? period.u : period.v!) - place[axis]
+                ) < 1
+            ) && new Set(drawn.map(([chunk]) => of(chunk))).size > 1
+        );
 
       wraps.push([
         topologyId,
-        wrapped.some((drawn) =>
-          [0, chunksU - 1].every((column) =>
-            drawn.some(([chunk]) => chunk % chunksU === column)
-          )
-        ),
-        wrapped.some((drawn) =>
-          [0, chunksV - 1].every((row) =>
-            drawn.some(([chunk]) => Math.floor(chunk / chunksU) === row)
-          )
-        ),
+        acrossSeam(4, (chunk) => chunk % chunksU),
+        acrossSeam(5, (chunk) => Math.floor(chunk / chunksU)),
       ]);
 
       // Where two courses or chunks drew water at one place: as deep, and as much the sea's, in each.
