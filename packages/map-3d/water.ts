@@ -156,6 +156,21 @@ export const shoreClear = (
   return 1 - (shown + (0.94 - shown) * mouth ** SHORE.mouthOpaque);
 };
 
+/** The sun's direction, towards it, and its colour, for the sea's glint. */
+export type SunUniforms = {
+  sunDirection: { value: Vector3 };
+  sunColour: { value: Color };
+};
+
+/** The sun the sea's glint is from, until `Water#follow` moves it. */
+export const SUN = {
+  direction: new Vector3(0.5, 0.7, 0.4).normalize(),
+  colour: new Color('#fff0d8'),
+};
+
+/** The sun's glint in still water: how sharp it is, and how much of the sun's colour it adds at its brightest. */
+export const GLINT = { sharpness: 300, strength: 0.5 };
+
 // Clear and green-blue at the shore, deep blue out at sea, as linear colours: the shallow what swims in it is tinted
 //  towards, seen through it (`afloat.ts`).
 export const SHALLOW = new Color('#3f8a8c');
@@ -246,7 +261,9 @@ void main() {
   colour = mix(colour, sky, 0.12 + fresnel * 0.5);
 
   vec3 halfway = normalize(sunDirection + toEye);
-  colour += sunColour * pow(max(halfway.y, 0.0), 300.0) * 0.5;
+  colour += sunColour * pow(max(halfway.y, 0.0), ${glslNumber(
+    GLINT.sharpness
+  )}) * ${glslNumber(GLINT.strength)};
 
   // Foam along the shore, and the water clear over the land just under it (\`shoreFoam\`, \`shoreClear\`).
   colour = mix(colour, foam, (1.0 - smoothstep(${glslNumber(
@@ -356,8 +373,8 @@ export class Water {
           lakeShallow: { value: new Color(RIVER_WATER.shallow) },
           lakeDeep: { value: new Color(RIVER_WATER.deep) },
           sky: { value: sky.clone() },
-          sunDirection: { value: new Vector3(0.5, 0.7, 0.4).normalize() },
-          sunColour: { value: new Color('#fff0d8') },
+          sunDirection: { value: SUN.direction.clone() },
+          sunColour: { value: SUN.colour.clone() },
           extentV: { value: 0 },
           wrapsV: { value: false },
         },
@@ -523,6 +540,16 @@ export class Water {
   /** The texture the land's heights, unseen points and cloud are in, for the cloud. */
   texture(): DataTexture {
     return this.#texture;
+  }
+
+  /** The sun the sea's glint is from, as its uniforms, which `follow` moves: for a river's water where it's the sea's. */
+  sun(): SunUniforms {
+    const uniforms = this.mesh.material.uniforms;
+
+    return {
+      sunDirection: uniforms['sunDirection'] as SunUniforms['sunDirection'],
+      sunColour: uniforms['sunColour'] as SunUniforms['sunColour'],
+    };
   }
 
   /**

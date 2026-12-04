@@ -2474,9 +2474,14 @@ ids.forEach((topologyId) => {
 // Through the land, on each grid, chunks four across: a river east from (1, 5) to the sea, along the grid's edges,
 //  through mountains, hills and grassland. Civ1's, on River squares in their valleys, never breaks white. Civ2's, a
 //  feature on the mountains and hills themselves, breaks white where it falls from them. Wherever two chunks' water has
-//  a point at the same place on the world, it's as white in both, white water too, on some grid.
+//  a point at the same place on the world, it's as white in both, white water too, on some grid. And the same world
+//  turned round 5 squares east and 4 down, so its river runs across the world's edge and over its poles (the grids
+//  here all wrap north to south): the chunks either side of each lay its water as deep and as much the sea's (#1525).
 {
   const shared: number[][] = [],
+    // Whether, on the world turned round, some place's water is drawn by chunks either side of its edge, and of its
+    //  poles.
+    wraps: [topologyId: TopologyId, edge: boolean, poles: boolean][] = [],
     overlaps: number[][][] = [],
     // Whether each chunk's water carries the land's height under each of its points (`RibbonMesh#land`).
     landed: boolean[] = [],
@@ -2529,10 +2534,13 @@ ids.forEach((topologyId) => {
       }
 
       const river = (x: number, y: number) => chain.has(`${x},${y}`),
-        foamOf = (terrainAt: (x: number, y: number) => string) => {
+        foamOf = (
+          terrainAt: (x: number, y: number) => string,
+          riverAt: (x: number, y: number) => boolean = river
+        ) => {
           const relief = createRelief({
               layout,
-              source: sourceFor(topology, terrainAt, river),
+              source: sourceFor(topology, terrainAt, riverAt),
             }),
             grid = chunkGrid(layout, height, { size: 4 }),
             // Each point's whiteness, and the chunk that drew it, by where it is on the world, to a hundred-thousandth;
@@ -2583,12 +2591,71 @@ ids.forEach((topologyId) => {
         },
         civ1 = foamOf((x, y) => (river(x, y) ? 'River' : land(x, y))),
         civ2 = foamOf(land),
+        // Turned round: what's at (`x`, `y`) is what was 5 squares east and 4 down, an even number of rows, so each row
+        //  is laid as it was.
+        turned =
+          <T>(at: (x: number, y: number) => T) =>
+          (x: number, y: number): T =>
+            at((x + 5) % width, (y + 4) % height),
+        // And a short river south from (2, 7), on to the neighbour across an edge furthest south each step, over the
+        //  poles.
+        overPoles = new Set<string>();
+      let south: [number, number] | null = [2, 7];
+
+      for (let step = 0; step < 5 && south !== null; step++) {
+        overPoles.add(`${south[0]},${south[1]}`);
+
+        const [, here] = layout.centre(south[0], south[1]),
+          [next]: [number, number][] = topology
+            .edgeDirections()
+            .map((direction) =>
+              topology.neighbour(south![0], south![1], direction)
+            )
+            .filter((square): square is [number, number] => square !== null)
+            // Down the world, taking the poles round.
+            .map((square): [[number, number], number] => {
+              const [, there] = layout.centre(square[0], square[1]);
+
+              return [
+                square,
+                ((((there - here) % period.v!) + period.v! * 1.5) % period.v!) -
+                  period.v! / 2,
+              ];
+            })
+            .filter(([, down]) => down > 0.1)
+            .sort(([, a], [, b]) => b - a)
+            .map(([square]) => square);
+
+        south = next ?? null;
+      }
+
+      const wrappedRiver = (x: number, y: number) =>
+          turned(river)(x, y) || overPoles.has(`${x},${y}`),
+        wrapped = foamOf(
+          (x, y) => (wrappedRiver(x, y) ? 'River' : turned(land)(x, y)),
+          wrappedRiver
+        ),
+        { chunksU, chunksV } = chunkGrid(layout, height, { size: 4 }),
         whites = (places: [number, number, number, number][][]) =>
           places.flatMap((drawn) => drawn.map(([, white]) => white));
 
+      wraps.push([
+        topologyId,
+        wrapped.some((drawn) =>
+          [0, chunksU - 1].every((column) =>
+            drawn.some(([chunk]) => chunk % chunksU === column)
+          )
+        ),
+        wrapped.some((drawn) =>
+          [0, chunksV - 1].every((row) =>
+            drawn.some(([chunk]) => Math.floor(chunk / chunksU) === row)
+          )
+        ),
+      ]);
+
       // Where two courses or chunks drew water at one place: as deep, and as much the sea's, in each.
       overlaps.push(
-        ...[...civ1, ...civ2]
+        ...[...civ1, ...civ2, ...wrapped]
           .filter((drawn) => drawn.length > 1)
           .map((drawn) => drawn.map(([, , deep, toSea]) => [deep, toSea]))
       );
@@ -2627,7 +2694,7 @@ ids.forEach((topologyId) => {
   );
 
   expect(
-    'how deep the water is through the land, on each grid: all the way down its middles, none at its banks; up a river none the sea’s, at its mouth all of it; where two courses or chunks draw water at one place, as deep and as much the sea’s in each; and each chunk’s water carries the land’s height under each point',
+    'how deep the water is through the land, on each grid: all the way down its middles, none at its banks; up a river none the sea’s, at its mouth all of it; where two courses or chunks draw water at one place, across the world’s edge and its poles too, as deep and as much the sea’s in each; and each chunk’s water carries the land’s height under each point',
     [
       deeps.some((deep) => deep === 1),
       deeps.some((deep) => deep < 0.05),
@@ -2646,6 +2713,11 @@ ids.forEach((topologyId) => {
       landed.length > 0 && landed.every(Boolean),
     ],
     [true, true, true, true, true, true, true]
+  );
+  expect(
+    'through the land, turned round so its river runs across the world’s edge and over its poles: on each grid, some of its water is drawn by chunks either side of each',
+    wraps,
+    ids.map((topologyId) => [topologyId, true, true])
   );
 }
 
