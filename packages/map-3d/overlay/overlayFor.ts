@@ -378,7 +378,9 @@ export const overlayFor = (
     }
   }
 
-  if (overlay.irrigation !== null) {
+  // Its fields reach to its neighbours' where both are irrigated, but not from a Wonder's square, as its neighbours'
+  //  don't reach to it.
+  if (overlay.irrigation !== null && wonder === null) {
     overlay.fields = neighbours
       .filter(
         ({ tile: neighbour, wonder: there }) =>

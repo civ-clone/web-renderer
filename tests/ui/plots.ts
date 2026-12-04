@@ -10,12 +10,14 @@
 //    is at one stage and turned one way on both sides;
 //  - a square's neighbours with fields, for its own: not a city, a Wonder's square or one without;
 //  - laid: every square shows its crop ripe, some a young or fallow plot, farmland none fallow;
+//  - laid: a crop's plants stand on ripe rows on every square, where the only ripe plots graze its reach too;
 //  - textured: its rows' points carry the way they run, nothing else's does.
 
 import overlayFor from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import {
   FALLOW,
   OverlayPlace,
+  PLANT_NUMBERS,
   Soup,
   grainOf,
   layOverlay,
@@ -470,7 +472,7 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
 }
 
 // A square's neighbours with fields, for its own fields: irrigated or farmland, but not a city's square or a Wonder's;
-//  none listed for a square with no fields.
+//  none listed for a square with no fields, nor a Wonder's square, as its neighbours list it as none of theirs.
 {
   const tile = (improvements: string[], city: unknown = null) => ({
       improvements: improvements.map((_) => ({ _ })),
@@ -488,10 +490,18 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
     ];
 
   expect(
-    'a square with fields lists its neighbours with fields, not a city or a Wonder’s square; one without lists none',
+    'a square with fields lists its neighbours with fields, not a city or a Wonder’s square; one without, or a Wonder’s, lists none',
     [
       overlayFor(tile(['Irrigation']) as never, around as never)?.fields,
       overlayFor(tile(['Road']) as never, around as never)?.fields,
+      overlayFor(
+        tile(['Irrigation']) as never,
+        around as never,
+        {
+          name: 'Pyramids',
+          kind: 'open',
+        } as never
+      )?.fields,
     ],
     [
       [
@@ -500,21 +510,22 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
         [-1, -1],
       ],
       undefined,
+      undefined,
     ]
   );
 }
 
-// The plot made ripe so a square shows its crop: the first with rows, where none with rows is ripe (one with none
-//  that's ripe doesn't count); none where one with rows is ripe already, or none has rows.
+// The plot made ripe so a square shows its crop standing: the one with the most rows to sow, where none with any is
+//  ripe (one ripe with none doesn't count); none where one with some is ripe already, or none has any.
 expect(
-  'where no plot laid with rows is ripe, the first laid with rows is made ripe; none where one is, or none has rows',
+  'where no plot with rows to sow is ripe, the one with the most is made ripe; none where one is, or none has any',
   [
-    ripened(['young', 'fallow', 'young'], [false, true, true]),
-    ripened(['ripe', 'young', 'fallow'], [false, true, true]),
-    ripened(['young', 'ripe', 'fallow'], [true, true, false]),
-    ripened(['young', 'fallow'], [false, false]),
+    ripened(['young', 'fallow', 'young'], [0, 0.2, 0.5]),
+    ripened(['ripe', 'young', 'fallow'], [0, 0.3, 0.2]),
+    ripened(['young', 'ripe', 'fallow'], [0.4, 0.1, 0]),
+    ripened(['young', 'fallow'], [0, 0]),
   ],
-  [1, 1, -1, -1]
+  [2, 1, -1, -1]
 );
 
 // A square of grassland `x` along, with `improvements`, its land as high as `heightAt` says, with fields across the
@@ -523,7 +534,8 @@ const layOn = (
   x: number,
   improvements: string[],
   heightAt: (u: number, v: number) => number = flat,
-  fields: (readonly [number, number])[] = []
+  fields: (readonly [number, number])[] = [],
+  extra: Partial<OverlayPlace> = {}
 ): Soup => {
   const laid = soup(),
     place: OverlayPlace = {
@@ -543,6 +555,7 @@ const layOn = (
         [-1, 0],
       ],
       period,
+      ...extra,
     };
 
   layOverlay(
@@ -566,7 +579,8 @@ const layOn = (
 };
 
 // Laid with fields across its east edge, a square's rows reach to within half a margin of it, cut along it there (a
-//  side of a triangle along it, not a corner stepped back from it), on most squares; and none past it. With none across it, none past 0.9 of the way there, nor past it to the west.
+//  side of a triangle along it, not a corner stepped back from it), on most squares; and none past it. With none
+//  across it, none past 0.9 of the way there, nor past it to the west.
 {
   const hex = (css: string) => new Color(css).getHexString(),
     rowColours = new Set(
@@ -630,8 +644,7 @@ const layOn = (
 }
 
 // Laid on 30 squares of grassland, and on 40 on slopes rising every way, steep enough that their rows follow the
-//  contours, and on three of them where the first plot, cut to the outline, has no rows: every square shows its crop
-//  ripe; some a plot young, some fallow; farmland none fallow.
+//  contours: every square shows its crop ripe; some a plot young, some fallow; farmland none fallow.
 {
   const laidOn = (
       x: number,
@@ -666,15 +679,9 @@ const layOn = (
         (u, v) => FIELD.slopeTo * 1.5 * (u * Math.cos(way) + v * Math.sin(way))
       );
     },
-    sloped = [
-      ...Array.from({ length: 40 }, (_, x) => slopedAt(x, (x * Math.PI) / 40)),
-      // Where the first plot cut to the outline has no rows, and every other's young or fallow.
-      ...[
-        [274, 5],
-        [341, 5],
-        [341, 6],
-      ].map(([x, k]) => slopedAt(x!, (k! * Math.PI) / 40)),
-    ],
+    sloped = Array.from({ length: 40 }, (_, x) =>
+      slopedAt(x, (x * Math.PI) / 40)
+    ),
     farmed = Array.from({ length: 30 }, (_, x) =>
       laidOn(x, ['Irrigation', 'Farmland'])
     );
@@ -692,6 +699,65 @@ const layOn = (
       farmed.every((colours) => !colours.has(hex(FALLOW))),
     ],
     [true, true, true, true]
+  );
+}
+
+// Laid on 30 squares, and on one (59) where the only ripe plots but graze the fields' reach, their rows too short to
+//  sow: a crop's plants stand on ripe rows on every square, not only young ones.
+{
+  const ripe = new Set(
+      (Object.keys(CROPS) as CropKind[]).map((crop) =>
+        new Color(CROPS[crop].ground).getHexString()
+      )
+    ),
+    // Whether (`u`, `v`) is inside the triangle `at` (its first point's index) of what's laid, on the ground.
+    inside = (laid: Soup, at: number, u: number, v: number) => {
+      const [ax, az, bx, bz, cx, cz] = [0, 1, 2].flatMap((corner) => [
+          laid.positions[(at + corner) * 3]!,
+          laid.positions[(at + corner) * 3 + 2]!,
+        ]),
+        sides = [
+          (bx! - ax!) * (v - az!) - (bz! - az!) * (u - ax!),
+          (cx! - bx!) * (v - bz!) - (cz! - bz!) * (u - bx!),
+          (ax! - cx!) * (v - cz!) - (az! - cz!) * (u - cx!),
+        ];
+
+      return (
+        sides.every((side) => side >= 0) || sides.every((side) => side <= 0)
+      );
+    },
+    ripeStanding = (x: number) => {
+      const laid = layOn(x, ['Irrigation'], flat, [], {
+          plantModel: (kind: string) => `model-${kind}`,
+          plantReach: () => 1,
+        }),
+        triangles = Array.from(
+          { length: laid.positions.length / 9 },
+          (_, n) => n * 3
+        ).filter((at) =>
+          ripe.has(
+            new Color(
+              laid.colours[at * 3]!,
+              laid.colours[at * 3 + 1]!,
+              laid.colours[at * 3 + 2]!
+            ).getHexString()
+          )
+        );
+
+      return [...laid.plants.values()].some((numbers) =>
+        Array.from({ length: numbers.length / PLANT_NUMBERS }, (_, n) => [
+          numbers[n * PLANT_NUMBERS]!,
+          numbers[n * PLANT_NUMBERS + 2]!,
+        ]).some(([u, v]) => triangles.some((at) => inside(laid, at, u!, v!)))
+      );
+    };
+
+  expect(
+    'laid, a crop’s plants stand on ripe rows on every square, where the only ripe plots graze its reach too',
+    [...Array.from({ length: 30 }, (_, x) => x), 59].filter(
+      (x) => !ripeStanding(x)
+    ),
+    []
   );
 }
 

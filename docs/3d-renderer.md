@@ -1381,8 +1381,8 @@ Each is looked up by its type name in the model set.
       field margins. The bands and the cuts along them are one grid across the whole world at that angle, each edge
       moved a seeded way by up to a quarter of a plot, cell by cell (`cellFraction`, by the angle and the cell), so
       neighbours at the same angle (a patch's squares on flat land) lay the same grid: their ditches line up, and a
-      plot cut by the edge between them is the same plot on both sides, at one stage, turned one way, its rows lined
-      up across the margin. A plot is its whole cell, whatever of it's inside the reach. Its rows run along the frame,
+      plot cut by the edge between them is the same plot on both sides, turned one way and, where both are irrigated
+      alike, at one stage with its rows lined up across the margin. A plot is its whole cell, whatever of it's inside the reach. Its rows run along the frame,
       or now and then (two in five) across it, but only along it where the land's as steep as `FIELD.slopeTo`. Its
       rows are about as far apart as four across the biggest square inside the outline (six on farmland), up to a
       quarter more rather than squeezing in another, filling it, each 0.8 of that wide. Each row's ends are cut to the
@@ -1390,8 +1390,9 @@ Each is looked up by its type name in the model set.
       where it's wholly inside (`spanInside`).
     - **Their stages** (`STAGES`): by their cell, on irrigated land 30% young, their rows greener (`youngOf`) and
       their plants 0.6 of their size, as far apart, and 15% fallow, bare earth (`FALLOW`) with nothing sown; farmland,
-      worked harder, is never fallow. Where none of a square's plots with rows is ripe, the first with rows is
-      (`ripened`), so it always shows its crop.
+      worked harder, is never fallow. Where none of a square's plots with rows to sow is ripe, the one with the most
+      is (`ripened`), so it always shows its crop standing, as roads and buildings may leave a little no room: one
+      that only grazes the reach, its rows too short to sow, doesn't count.
     - **Ditches:** along each margin between bands with room for a band either side inside the reach, as far as the
       fields reach, 0.016 wide, and none between rows.
     - **Their texture** (`overlayMaterial.ts`, `fieldTexture` in `terrain/surfaces.ts`): a plot's rows are textured

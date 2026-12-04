@@ -1888,6 +1888,17 @@ const railroad = (
 // The shortest piece of a row of crops left between houses, or at its end: shorter, it's left out.
 const SHORTEST_ROW = 0.04;
 
+/** Where a row's piece `[a, b]` may be sown: its part wholly inside the reach (`inside`), if `SHORTEST_ROW` long. */
+const sownOf = (
+  [a, b]: readonly [number, number],
+  inside: readonly [number, number] | null
+): [number, number] | null => {
+  const sa = Math.max(a, inside?.[0] ?? Infinity),
+    sb = Math.min(b, inside?.[1] ?? -Infinity);
+
+  return sb - sa >= SHORTEST_ROW ? [sa, sb] : null;
+};
+
 /**
  * What's left of the run from `from` to `to`, along a row across the square at `v`, `width` across, clear of the
  *  `houses` (footprints) by `GAP`: the pieces between them, each at least `SHORTEST_ROW` long.
@@ -2122,10 +2133,21 @@ const fields = (
         }),
       };
     }),
-    // Where no plot with any of its rows laid is ripe, the first with some is, so a square always shows its crop.
+    // Where no plot with rows to sow is ripe, the one with the most is, so a square always shows its crop standing: a
+    //  plot that only grazes the reach, its rows too short to sow, doesn't count.
     first = ripened(
       laid.map(({ stage }) => stage),
-      laid.map(({ rows }) => rows.some(({ pieces }) => pieces.length > 0))
+      laid.map(({ rows }) =>
+        rows.reduce(
+          (length, { sown: inside, pieces }) =>
+            pieces.reduce((more, [a, b]) => {
+              const sowing = sownOf([a, b], inside);
+
+              return more + (sowing === null ? 0 : sowing[1] - sowing[0]);
+            }, length),
+          0
+        )
+      )
     );
 
   laid.forEach(({ frame, stage: given, wide, rows }, plot) => {
@@ -2161,14 +2183,13 @@ const fields = (
         }
 
         // Its plants where they're wholly inside the reach.
-        const sa = Math.max(a, inside?.[0] ?? Infinity),
-          sb = Math.min(b, inside?.[1] ?? -Infinity);
+        const sowing = sownOf([a, b], inside);
 
-        if (stage !== 'fallow' && sb - sa >= SHORTEST_ROW) {
+        if (stage !== 'fallow' && sowing !== null) {
           sow(
             layer,
             crop,
-            [sa, sb],
+            sowing,
             t,
             wide,
             plot * 256 + row * 16 + piece,

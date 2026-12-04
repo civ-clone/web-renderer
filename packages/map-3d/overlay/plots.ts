@@ -301,16 +301,25 @@ export const plotsOf = ({
 };
 
 /**
- * Which of a square's plots, at their `stages`, `laid` with rows or not, is made ripe, so the square shows its crop:
- *  the first laid with rows, where none laid with rows is ripe; otherwise none (-1), nor where none has rows.
+ * Which of a square's plots, at their `stages`, with `sown` the length of their rows to sow, is made ripe, so the
+ *  square shows its crop standing: the one with the most to sow, where none with any is ripe (the most, as roads and
+ *  buildings may leave a little no room); otherwise none (-1), nor where none has any.
  */
 export const ripened = (
   stages: readonly Stage[],
-  laid: readonly boolean[]
-): number =>
-  stages.some((stage, plot) => laid[plot] === true && stage === 'ripe')
-    ? -1
-    : laid.indexOf(true);
+  sown: readonly number[]
+): number => {
+  if (stages.some((stage, plot) => (sown[plot] ?? 0) > 0 && stage === 'ripe')) {
+    return -1;
+  }
+
+  const most = sown.reduce(
+    (best, length, plot) => (length > (sown[best] ?? 0) ? plot : best),
+    0
+  );
+
+  return (sown[most] ?? 0) > 0 ? most : -1;
+};
 
 /**
  * How far out a square's fields reach, about `centre`, inside its `outline` (convex): to `FIELD.reach` of the way to
