@@ -1049,7 +1049,7 @@ class Land {
         (u, v) => this.heightAt(u, v)
       );
 
-      // Off the middle beside the rivers through it, on gentler land, where one runs through it: on a bank.
+      // Off the middle beside the rivers through it, where one runs through it: on a bank.
       if (junction[0] === 0 && junction[1] === 0) {
         junction = bankJunction(place, ways) ?? junction;
       }
@@ -1369,6 +1369,63 @@ class Land {
     }
 
     return found;
+  }
+
+  // Of the links drawn past the square at (`x`, `y`)'s corners (`pathLinks`, by its neighbours' offsets), those beside
+  //  a river, where either end keeps to its bank (`bankEnd`), as they're drawn (`roadPath`): as points relative to its
+  //  middle. The bank may take one past the corner into the square, off the line between their middles.
+  #pastRoutes(
+    x: number,
+    y: number,
+    pathLinks: readonly (readonly [
+      readonly [number, number],
+      readonly [number, number]
+    ])[]
+  ): [number, number][][] {
+    const topology = this.#world.topology(),
+      [cu, cv] = this.layout.centre(x, y),
+      // The neighbour `offset` away.
+      at = (offset: readonly [number, number]): [number, number] | null => {
+        const direction = topology.directions().find((way) => {
+          const [du, dv] = topology.offset(way, x, y);
+
+          return du === offset[0] && dv === offset[1];
+        });
+
+        return direction === undefined
+          ? null
+          : topology.neighbour(x, y, direction);
+      };
+
+    return pathLinks.flatMap(([one, other]) => {
+      const a = at(one),
+        b = at(other),
+        there = a === null || b === null ? null : this.#offsetTo(...a, ...b),
+        back = a === null || b === null ? null : this.#offsetTo(...b, ...a);
+
+      if (
+        a === null ||
+        b === null ||
+        there === null ||
+        back === null ||
+        (bankEnd(this.#bankPlace(...a), there) === null &&
+          bankEnd(this.#bankPlace(...b), back) === null)
+      ) {
+        return [];
+      }
+
+      const path = this.roadPath(...a, ...b),
+        [tu, tv] = this.layout.centre(x + other[0], y + other[1]);
+
+      return path === null
+        ? []
+        : [
+            path.map(([pu, pv]): [number, number] => [
+              tu + pu - cu,
+              tv + pv - cv,
+            ]),
+          ];
+    });
   }
 
   // Of the square at (`x`, `y`)'s neighbours `paths` (by offset), each two with a link between them drawn
@@ -1862,13 +1919,21 @@ class Land {
     y: number,
     heights: Map<number, number>
   ): { overlay: SquareOverlay; place: OverlayPlace } | null {
-    const overlay = this.#overlayAt(x, y);
+    const laid = this.#overlayAt(x, y);
 
-    this.#laid.set(`${x},${y}`, JSON.stringify(overlay));
+    this.#laid.set(`${x},${y}`, JSON.stringify(laid));
 
-    if (overlay === null) {
+    if (laid === null) {
       return null;
     }
+
+    // The roads past its corners beside a river, as they're drawn: kept clear of too.
+    const pastRoutes =
+        laid.pathLinks === undefined
+          ? []
+          : this.#pastRoutes(x, y, laid.pathLinks),
+      overlay: SquareOverlay =
+        pastRoutes.length === 0 ? laid : { ...laid, pastRoutes };
 
     // Where it is, as its marker is, even where that's at the world's edge (an odd row's last square, the last row of
     //  a world that wraps over the poles): the chunk's drawn at every copy of the world, so its overlay lies where it

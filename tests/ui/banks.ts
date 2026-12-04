@@ -17,6 +17,7 @@ import {
   BRIDGE,
   BRIDGE_COLOURS,
   LIFT,
+  LINE_CLEAR,
   OverlayMesh,
   ROUTE_COLOURS,
   riverNear,
@@ -879,6 +880,93 @@ const jump = (path: [number, number][]) =>
     [true, true, true, true, true]
   );
 });
+
+// On a hex map, a road beside a river may cross the edge just past its corner, into the square that shares it: on the
+//  debug page's world seeded 3, the road from (20, 8) to (21, 8) does, into (20, 7). That square's trees keep clear of
+//  it as of its own roads, all that stands of them further than `LINE_CLEAR` and a little from it; they don't, without
+//  knowing of it (the nearest 0.064 off).
+{
+  const { terrain } = generateWorld({
+      topologyId: 'hex-odd-r',
+      width: 64,
+      height: 40,
+      seed: 3,
+      seen: 1,
+    }),
+    { land, laid } = landOf('hex-odd-r', 64, 40, (x, y) => ({
+      terrain: x === 20 && y === 7 ? 'Forest' : terrain[y]![x]!,
+      improvements: y === 8 && (x === 20 || x === 21) ? ['Road'] : [],
+    })),
+    [tu, tv] = land.layout.centre(21, 8),
+    path = land
+      .roadPath(20, 8, 21, 8)!
+      .map(([u, v]): [number, number] => [tu + u, tv + v]),
+    ownedBy = ([u, v]: readonly [number, number]) => {
+      const [x, y] = land.layout.tileAt(u, v);
+
+      return x === 20 && y === 7;
+    },
+    routes = [
+      ...Object.values(ROUTE_COLOURS),
+      ...Object.values(BRIDGE_COLOURS),
+    ].map((css) => new Color(css)),
+    // How far a point is from the road.
+    off = (u: number, v: number) =>
+      Math.min(
+        ...path.slice(1).map(([bu, bv], index) => {
+          const [au, av] = path[index]!,
+            du = bu - au,
+            dv = bv - av,
+            t = Math.max(
+              0,
+              Math.min(1, ((u - au) * du + (v - av) * dv) / (du * du + dv * dv))
+            );
+
+          return Math.hypot(u - au - du * t, v - av - dv * t);
+        })
+      );
+  let standing = 0,
+    nearest = Infinity;
+
+  laid.forEach((mesh) => {
+    if (mesh === null) {
+      return;
+    }
+
+    for (let at = 0; at < mesh.positions.length / 3; at++) {
+      const u = mesh.positions[at * 3]! + mesh.u,
+        v = mesh.positions[at * 3 + 2]! + mesh.v,
+        c = mesh.colours;
+
+      // What stands on the square, not what's laid on its ground, nor a route.
+      if (
+        ownedBy([u, v]) &&
+        mesh.positions[at * 3 + 1]! - land.heightAt(u, v) >= 0.03 &&
+        !routes.some(
+          ({ r, g, b }) =>
+            Math.abs(c[at * 3]! - r) < 1e-4 &&
+            Math.abs(c[at * 3 + 1]! - g) < 1e-4 &&
+            Math.abs(c[at * 3 + 2]! - b) < 1e-4
+        )
+      ) {
+        standing++;
+        nearest = Math.min(nearest, off(u, v));
+      }
+    }
+  });
+
+  expect(
+    "on hexes, the trees of a square a road beside a river crosses the corner of keep clear of it, as of the square's own",
+    [
+      terrain[8]![20],
+      terrain[8]![21],
+      path.some(ownedBy),
+      standing > 0,
+      nearest > LINE_CLEAR + 0.02,
+    ],
+    ['River', 'River', true, true, true]
+  );
+}
 
 if (failures.length > 0) {
   console.log(

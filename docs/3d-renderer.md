@@ -1256,9 +1256,12 @@ How plants are placed:
         the same way, across the world's seam too.
       - *Which bank:* the left as the river flows (`RiverPath#flow`, which `ReliefMap#coursesAt` now carries; as its
         points run, where it's still), so a road along a river keeps one bank down its whole run. Where the left bank
-        would cross the edge more than `BANK_CORNER` (0.1) past its end, it takes the other. A hexagon's edges are
-        only 0.58 long, so without that allowance a road there would switch banks wherever the river crossed an edge
-        near its middle. Where neither fits, or the edge is only a corner, it's laid as it was, on the water.
+        would cross the edge more than `BANK_CORNER` (0.1) past its end, it takes the other. A hexagon's edges are only
+        0.58 long, so without that allowance a road there would switch banks wherever the river crossed an edge near its
+        middle. Past an end is the square that shares the corner, on hexes (13 of 91 links on the debug page's worlds,
+        up to 0.093 past): `Land` gives that square the route as it's drawn (`SquareOverlay#pastRoutes`), and its trees,
+        houses and Wonder keep clear of it as of its own. Where neither fits, or the edge is only a corner, it's laid as
+        it was, on the water.
       - *Where its routes meet:* where a river runs through a square's middle, its roads and railroads meet off it,
         on a bank (`bankJunction`, carried as `SquareOverlay#junction`, as on a mountain). `Land` tries places round
         the middle on rings from 0.22 to 0.4 out, every 15° (`JUNCTION_TRIED`), keeps those a bank's width from every

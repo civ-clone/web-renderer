@@ -104,6 +104,10 @@ export type SquareOverlay = {
     readonly [number, number],
     readonly [number, number]
   ])[];
+  // Of those, the roads and railroads beside a river, as they're drawn, as points relative to its middle: one keeps to
+  //  its bank (`banks.ts`), which may take it past the corner into this square, off the line between its neighbours'
+  //  middles. What stands on it keeps clear of those too. Given as it's laid, not as it's compared.
+  pastRoutes?: (readonly (readonly [number, number])[])[];
   // Where its roads and railroads meet, as an offset from its middle (`junctionOf`): on a mountain, beside its peak,
   //  so they go round it rather than over it. Their middle, where it's not given.
   junction?: readonly [number, number];

@@ -1739,7 +1739,8 @@ export const routeLeaving = (
  *  `routeLeaving` gives, so a way through the square is one curve, or, with none, bowing a seeded way and as far as
  *  `ROAD_BOW` from the straight line; and comes to the edge along the straight line between the squares' middles, so
  *  it meets the neighbour's half, which does the same, smoothly, at the same point, whatever ways the neighbour has.
- *  It stays on its own square. Where the square's routes meet off its middle (`junction`, an offset from it, as
+ *  It stays on its own square, but beside a river, where its bank may take it just past a corner (`BANK_CORNER`), into
+ *  the square that shares it, which keeps clear of it (`SquareOverlay#pastRoutes`). Where the square's routes meet off its middle (`junction`, an offset from it, as
  *  `SquareOverlay#junction` has it: on a mountain, beside its peak), it starts there instead, and leaves it as they
  *  pair from there, so every half on the square still starts at one point.
  */
@@ -8077,6 +8078,20 @@ const pathsPast = (layer: Layer, overlay: SquareOverlay): void => {
       })
     ),
     paths = overlay.paths.map((offset) => toward(offset));
+
+  // Those beside a river as they're drawn, along its bank, which may take them past the corner into the square.
+  overlay.pastRoutes?.forEach((route) =>
+    route.slice(1).forEach(([bu, bv], index) => {
+      const [au, av] = route[index]!,
+        line: [[number, number], [number, number]] = [
+          [centre[0] + au, centre[1] + av],
+          [centre[0] + bu, centre[1] + bv],
+        ];
+
+      layer.lines.push(line);
+      layer.past.push(line);
+    })
+  );
 
   // Only those drawn, where it's said which are.
   if (overlay.pathLinks !== undefined) {
