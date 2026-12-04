@@ -1247,12 +1247,13 @@ How plants are placed:
       where its deck bends. Straight, evenly sloped lengths are one face. A city's streets have no walls.
     - **Where they meet** (#1541, `overlay/banks.ts`): a road or railroad keeps off a river's water and crosses it
       only where it has to.
-      - *Along a river:* where a river links two squares, the route between them keeps to one of its banks,
-        `BANK_ROOM` (0.22) off its middle all the way. That's past where a deck's ramp still stands over the land
-        beside the water, its ballast's edge too (0.14 off on the debug page's worlds, 0.185 at most). Its half follows
-        the course's own curve (`onBank`, on a smooth curve through its points) to where that bank crosses the edge
-        the squares share (`bankOf`), and leaves the square there going along the river. Both squares work it out
-        from the same course, so they meet at the same point going the same way, across the world's seam too.
+      - *Along a river:* where a river links two squares, the route between them keeps to one of its banks, `BANK_ROOM`
+        (0.22) off its middle all the way. That's past where a deck's ramp still stands over the land beside the water
+        (0.14 off on the debug page's worlds, 0.185 at most). A railroad's ballast, its edge 0.17 off, clears it too,
+        but for the few decks that reach furthest. Its half follows the course's own curve (`onBank`, on a smooth curve
+        through its points) to where that bank crosses the edge the squares share (`bankOf`), and leaves the square
+        there going along the river. Both squares work it out from the same course, so they meet at the same point going
+        the same way, across the world's seam too.
       - *Which bank:* the left as the river flows (`RiverPath#flow`, which `ReliefMap#coursesAt` now carries; as its
         points run, where it's still), so a road along a river keeps one bank down its whole run. Where the left bank
         would cross the edge more than `BANK_CORNER` (0.1) past its end, it takes the other. A hexagon's edges are

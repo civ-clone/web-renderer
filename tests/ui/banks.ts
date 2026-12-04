@@ -16,7 +16,9 @@ import Land from '@civ-clone/ui-map-3d/Land';
 import {
   BRIDGE,
   BRIDGE_COLOURS,
+  LIFT,
   OverlayMesh,
+  ROUTE_COLOURS,
   riverNear,
   roadHalf,
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
@@ -175,10 +177,10 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
               Math.hypot(
                 theirs.point[0] + shiftU - end.point[0],
                 theirs.point[1] + shiftV - end.point[1]
-              ) > 1e-6 ||
+              ) > 1e-9 ||
               Math.abs(
                 theirs.way[0] * end.way[0] + theirs.way[1] * end.way[1] + 1
-              ) > 1e-6
+              ) > 1e-9
             ) {
               unmet.push(name);
             }
@@ -702,8 +704,53 @@ const bridged = (laid: Map<string, OverlayMesh | null>): number => {
   }, 0);
 };
 
+// How far above the land the highest point of a route's colour `css` stands on the land `built`: its lift, give or
+//  take how it's draped, where it's on the ground; more, where it's on a bridge's deck.
+const raised = (built: ReturnType<typeof landOf>, css: string): number => {
+  const { r, g, b } = new Color(css);
+  let most = -Infinity;
+
+  built.laid.forEach((mesh) => {
+    if (mesh === null) {
+      return;
+    }
+
+    for (let at = 0; at < mesh.positions.length / 3; at++) {
+      if (
+        Math.abs(mesh.colours[at * 3]! - r) < 1e-4 &&
+        Math.abs(mesh.colours[at * 3 + 1]! - g) < 1e-4 &&
+        Math.abs(mesh.colours[at * 3 + 2]! - b) < 1e-4
+      ) {
+        most = Math.max(
+          most,
+          mesh.positions[at * 3 + 1]! -
+            built.land.heightAt(
+              mesh.positions[at * 3]! + mesh.u,
+              mesh.positions[at * 3 + 2]! + mesh.v
+            )
+        );
+      }
+    }
+  });
+
+  return most;
+};
+
+// How much more than its lift a route may stand over the land on the ground, as it's draped.
+const DRAPED = 0.006;
+
+// The longest step along a path but from or to a square's middle, where it starts and ends.
+const jump = (path: [number, number][]) =>
+  Math.max(
+    ...path
+      .slice(2, -1)
+      .map(([u, v], at) =>
+        Math.hypot(u - path[at + 1]![0], v - path[at + 1]![1])
+      )
+  );
+
 (['square', 'hex-odd-r'] as TopologyId[]).forEach((topologyId) => {
-  // The row wraps round the world's seam, from x 20 east to x 5, where it meets the sea.
+  // The row wraps round the world's seam, from x 20 east to x 5, where it meets the sea: its road runs to its mouth.
   const width = 24,
     inRow = (x: number) => x >= 20 || x <= 5,
     terrainOf = (x: number, y: number) =>
@@ -714,7 +761,11 @@ const bridged = (laid: Map<string, OverlayMesh | null>): number => {
         : 'Grassland',
     along = landOf(topologyId, width, 16, (x, y) => ({
       terrain: terrainOf(x, y),
-      improvements: y === 8 && inRow(x) && x !== 5 ? ['Road'] : [],
+      improvements: y === 8 && inRow(x) ? ['Road'] : [],
+    })),
+    railed = landOf(topologyId, width, 16, (x, y) => ({
+      terrain: terrainOf(x, y),
+      improvements: y === 8 && inRow(x) ? ['Road', 'Railroad'] : [],
     })),
     across = landOf(topologyId, width, 16, (x, y) => ({
       terrain: terrainOf(x, y),
@@ -725,13 +776,27 @@ const bridged = (laid: Map<string, OverlayMesh | null>): number => {
     }));
 
   expect(
-    `${topologyId}: a road along a river keeps to one bank, across the world's seam too, meeting off each square's middle, and needs no bridge; a road across it crosses on one`,
+    `${topologyId}: a road along a river keeps to one bank, across the world's seam too, meeting off each square's middle, and needs no bridge nor a deck's ramp, nor does a railroad; a road across it crosses on one`,
     [
       bridged(along.laid),
       [21, 22, 23, 0, 1, 2, 3].map((x) => along.land.junctionAt(x, 8) !== null),
+      jump(along.land.roadPath(23, 8, 0, 8)!) < 0.1,
+      bridged(railed.laid),
+      raised(along, ROUTE_COLOURS.road) < LIFT.road + DRAPED,
+      raised(railed, ROUTE_COLOURS.ballast) < LIFT.ballast + DRAPED,
       bridged(across.laid) > 0,
+      raised(across, ROUTE_COLOURS.road) > LIFT.road + DRAPED,
     ],
-    [0, [true, true, true, true, true, true, true], true]
+    [
+      0,
+      [true, true, true, true, true, true, true],
+      true,
+      0,
+      true,
+      true,
+      true,
+      true,
+    ]
   );
 });
 
@@ -752,16 +817,7 @@ const bridged = (laid: Map<string, OverlayMesh | null>): number => {
       city: y === 8 && x === 1,
     })),
     into = land.roadPath(0, 8, 1, 8)!,
-    out = land.roadPath(1, 8, 2, 8)!,
-    // The longest step along a path but from or to a square's middle, where it starts and ends.
-    jump = (path: [number, number][]) =>
-      Math.max(
-        ...path
-          .slice(2, -1)
-          .map(([u, v], at) =>
-            Math.hypot(u - path[at + 1]![0], v - path[at + 1]![1])
-          )
-      );
+    out = land.roadPath(1, 8, 2, 8)!;
 
   const [cu, cv] = land.layout.centre(1, 8),
     paving = new Color('#a39a88'),
