@@ -4,15 +4,22 @@
 //  - It lightens and darkens the land's colour by 1 on average, and tilts it nowhere on average.
 //  - Its repeat fits the world's period exactly, across and down, so the world's copies have the same detail.
 //  - A chunk's points carry the relief's surfaces, as bytes.
+//  - A field's texture is the same every time, tiles, scales its rows' colour by 1 and tilts it nowhere on average, has
+//    its furrows along its rows, and is drawn along them where a point says which way they run, and nowhere else.
 
 import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
 import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';
 import createRelief from '@civ-clone/ui-map-3d/terrain/relief';
 import { buildChunk, chunkGrid } from '@civ-clone/ui-map-3d/terrain/chunks';
 import surfaceTextures, {
+  FIELD_FURROWS,
+  FIELD_TILE,
   SURFACE_SIZE,
   SURFACE_TILE,
+  fieldTexture,
 } from '@civ-clone/ui-map-3d/terrain/surfaces';
+import overlayMaterial from '@civ-clone/ui-map-3d/overlayMaterial';
+import { ShaderLib } from 'three';
 import { surfaceTile } from '@civ-clone/ui-map-3d/landMaterial';
 import { SURFACES } from '@civ-clone/ui-models-builtin/terrain';
 
@@ -368,6 +375,150 @@ expect(
     'a chunk’s points carry the relief’s surfaces, as bytes',
     [SURFACES.length <= 8, wrong.slice(0, 3)],
     [true, []]
+  );
+}
+
+// A field's texture (`fieldTexture`), as the surfaces' are: the same every time, tiling exactly, by 1 and nowhere on
+//  average, and not any surface's. Its furrows run along its rows, across the texture: its bumps change far more down
+//  it than across it, and it's darker in the furrows than on their ridges, with `FIELD_FURROWS` of them down it.
+{
+  const field = fieldTexture(size),
+    fieldAgain = fieldTexture(size),
+    shifted = fieldTexture(size, [5, 11]),
+    at = (data: Uint8Array, x: number, y: number, channel: number): number =>
+      data[(((y + size) % size) * size + ((x + size) % size)) * 4 + channel] ??
+      0,
+    mean = (channel: number): number => {
+      let total = 0;
+
+      for (let texel = 0; texel < size * size; texel++) {
+        total += field[texel * 4 + channel] ?? 0;
+      }
+
+      return total / (size * size);
+    },
+    rolled: string[] = [],
+    // How much the height changes, by its tilt, across the texture (along the rows) and down it (across them).
+    tilt = (channel: number): number => {
+      let total = 0;
+
+      for (let texel = 0; texel < size * size; texel++) {
+        total += Math.abs((field[texel * 4 + channel] ?? 0) - 127.5);
+      }
+
+      return total / (size * size);
+    },
+    // The shade down the texture, averaged across: its furrows', crossing it.
+    rowShade = Array.from({ length: size }, (_, y) => {
+      let total = 0;
+
+      for (let x = 0; x < size; x++) {
+        total += at(field, x, y, 0);
+      }
+
+      return total / size;
+    }),
+    // How strongly the shade down it waves `waves` times down it.
+    waving = (waves: number): number =>
+      Math.hypot(
+        ...[Math.sin, Math.cos].map((wave) =>
+          rowShade.reduce(
+            (sum, value, y) =>
+              sum + value * wave((2 * Math.PI * waves * y) / size),
+            0
+          )
+        )
+      ),
+    // It waves most `FIELD_FURROWS` times down it, of every number of times it could.
+    strongest = Array.from({ length: size / 2 - 1 }, (_, at) => at + 1).reduce(
+      (most, waves) => (waving(waves) > waving(most) ? waves : most),
+      1
+    );
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      [0, 1, 2, 3].forEach((channel) => {
+        if (
+          Math.abs(
+            (shifted[(y * size + x) * 4 + channel] ?? 0) -
+              at(field, x + 5, y + 11, channel)
+          ) > 1
+        ) {
+          rolled.push(`${x},${y} channel ${channel}`);
+        }
+      });
+    }
+  }
+
+  expect(
+    'a field’s texture is the same every time, repeats exactly, scales by 1 and tilts nowhere on average, and is no surface’s',
+    [
+      field.length === size * size * 4,
+      field.every((value, texel) => value === fieldAgain[texel]),
+      fieldTexture().length === SURFACE_SIZE * SURFACE_SIZE * 4,
+      rolled.slice(0, 3),
+      Math.abs(mean(0) - 127.5) < 8,
+      Math.abs(mean(1) - 127.5) < 3 && Math.abs(mean(2) - 127.5) < 3,
+      SURFACES.every((_, layer) =>
+        made
+          .subarray(layer * size * size * 4, (layer + 1) * size * size * 4)
+          .some((value, texel) => value !== field[texel])
+      ),
+    ],
+    [true, true, true, [], true, true, true]
+  );
+
+  expect(
+    'a field’s furrows run along its rows, across its texture: its ground tilts far more down it than across, and it shades in as many furrows down it as asked',
+    [tilt(2) > tilt(1) * 3, strongest],
+    [true, FIELD_FURROWS]
+  );
+}
+
+// Drawn along its rows, where a point of what's laid on the land says which way they run, in its chunk's own
+//  co-ordinates (the same at every copy of the world); and nowhere else, as a point that's not a row's says none.
+{
+  const { material, grain } = overlayMaterial(),
+    compiled = {
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: ShaderLib.standard.vertexShader,
+      fragmentShader: ShaderLib.standard.fragmentShader,
+    };
+
+  material.onBeforeCompile(compiled as never, undefined as never);
+
+  expect(
+    'what’s laid on the land draws its fields’ texture along their rows, in its chunk’s co-ordinates, and only where a point says which way they run',
+    [
+      compiled.uniforms['fieldGrain']?.value === grain,
+      compiled.uniforms['fieldTile']?.value === FIELD_TILE,
+      compiled.vertexShader.includes('attribute vec2 grain;'),
+      compiled.vertexShader.includes('vFieldGround = transformed.xz;'),
+      compiled.fragmentShader.includes(
+        'float fieldShare = step(0.25, dot(vGrain, vGrain));'
+      ),
+      compiled.fragmentShader.includes(
+        'vec2 fieldAt = vec2(dot(vFieldGround, vGrain), dot(vFieldGround, vec2(-vGrain.y, vGrain.x))) / fieldTile;'
+      ),
+      compiled.fragmentShader.includes(
+        'diffuseColor.rgb *= mix(1.0, 0.5 + fieldDetail.r, fieldShare);'
+      ),
+      compiled.fragmentShader.includes(
+        'roughnessFactor = mix(roughnessFactor, fieldDetail.a, fieldShare);'
+      ),
+      compiled.fragmentShader.includes(
+        'vec2 fieldTilt = (fieldDetail.gb * 2.0 - 1.0) * fieldShare;'
+      ),
+      // Every chunk of three.js's own it's put into is still there, so each replace found its place.
+      [
+        '#include <color_fragment>',
+        '#include <roughnessmap_fragment>',
+        '#include <normal_fragment_maps>',
+      ].every((chunk) => compiled.fragmentShader.includes(chunk)),
+      material.vertexColors,
+      grain.anisotropy,
+    ],
+    [true, true, true, true, true, true, true, true, true, true, true, 4]
   );
 }
 

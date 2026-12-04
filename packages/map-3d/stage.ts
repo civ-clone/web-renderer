@@ -47,6 +47,7 @@ import {
 import { ChunkMesh } from './terrain/chunks';
 import { puffAt } from './markers/puff';
 import landMaterial from './landMaterial';
+import makeOverlayMaterial from './overlayMaterial';
 import { HighlightMesh } from './highlight';
 import { Tone, litColours } from './battleLights';
 import { WORKED_LIGHT } from './workedSquares';
@@ -921,16 +922,8 @@ export const createStage: StageFactory = (
         },
       };
     },
-    overlayMaterial = new MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.9,
-      metalness: 0,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -6,
-      // Its shadows clipped with it.
-      clipShadows: true,
-    }),
+    // What's laid on the land, and its fields' texture (`overlayMaterial.ts`).
+    { material: overlayMaterial, grain: fieldGrain } = makeOverlayMaterial(),
     // Smog over pollution: see-through, each point as solid as it says, its colour lit by nothing, as haze is; drawn
     //  after what's solid, writing no depth, so what's behind it shows through and its layers don't hide each other.
     //  Clipped past a pole the view's stopped at, as what's laid on the land is.
@@ -2040,6 +2033,8 @@ export const createStage: StageFactory = (
       geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
       geometry.setAttribute('normal', new BufferAttribute(mesh.normals, 3));
       geometry.setAttribute('color', new BufferAttribute(mesh.colours, 3));
+      // Which way a field's rows run, for its texture.
+      geometry.setAttribute('grain', new BufferAttribute(mesh.grain, 2));
       geometry.computeBoundingSphere();
       geometry.computeBoundingBox();
 
@@ -3126,6 +3121,7 @@ export const createStage: StageFactory = (
       });
       specialRigs.clear();
       overlayMaterial.dispose();
+      fieldGrain.dispose();
       hazeMaterial.dispose();
       smokeMaterial.depth.dispose();
       smokeMaterial.colour.dispose();

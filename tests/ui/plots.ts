@@ -4,12 +4,15 @@
 //  - the fields' angle: one of a few a patch's squares share on flat land, along the contours on a slope;
 //  - a square's plots: a few, apart by their margins, each meeting its fields, the first ripe, farmland never fallow,
 //    along the frame where the land's steep; ditches between their bands;
-//  - laid: every square shows its crop ripe, some a young or fallow plot, farmland none fallow.
+//  - laid: every square shows its crop ripe, some a young or fallow plot, farmland none fallow;
+//  - textured: its rows' points carry the way they run, nothing else's does.
 
 import overlayFor from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import {
   FALLOW,
   OverlayPlace,
+  Soup,
+  grainOf,
   layOverlay,
   soup,
   youngOf,
@@ -297,6 +300,49 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
   );
 }
 
+// A square of grassland `x` along, with `improvements`, its land as high as `heightAt` says, laid.
+const layOn = (
+  x: number,
+  improvements: string[],
+  heightAt: (u: number, v: number) => number = flat
+): Soup => {
+  const laid = soup(),
+    place: OverlayPlace = {
+      centre: [x + 0.5, 7.5],
+      toward: ([dx, dy]) => [x + 0.5 + dx, 7.5 + dy],
+      radius: 0.5,
+      inner: 0.5,
+      heightAt,
+      seed: x * 7919 + 7,
+      latitude: 0.5,
+      outline: squareAt(x, 7),
+      owns: (u, v) => Math.floor(u) === x && Math.floor(v) === 7,
+      around: [
+        [0, -1],
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+      ],
+      period,
+    };
+
+  layOverlay(
+    overlayFor(
+      {
+        improvements: improvements.map((_) => ({ _ })),
+        terrain: { _: 'Grassland', features: [] },
+        goodyHut: null,
+        city: null,
+      } as never,
+      []
+    )!,
+    place,
+    laid
+  );
+
+  return laid;
+};
+
 // Laid on 30 squares of grassland, and on 40 on slopes rising every way, steep enough that their rows follow the
 //  contours, and on three of them where the first plot, cut to the outline, has no rows: every square shows its crop
 //  ripe; some a plot young, some fallow; farmland none fallow.
@@ -306,41 +352,8 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
       improvements: string[],
       heightAt: (u: number, v: number) => number = flat
     ) => {
-      const laid = soup(),
-        place: OverlayPlace = {
-          centre: [x + 0.5, 7.5],
-          toward: ([dx, dy]) => [x + 0.5 + dx, 7.5 + dy],
-          radius: 0.5,
-          inner: 0.5,
-          heightAt,
-          seed: x * 7919 + 7,
-          latitude: 0.5,
-          outline: squareAt(x, 7),
-          owns: (u, v) => Math.floor(u) === x && Math.floor(v) === 7,
-          around: [
-            [0, -1],
-            [1, 0],
-            [0, 1],
-            [-1, 0],
-          ],
-          period,
-        };
-
-      layOverlay(
-        overlayFor(
-          {
-            improvements: improvements.map((_) => ({ _ })),
-            terrain: { _: 'Grassland', features: [] },
-            goodyHut: null,
-            city: null,
-          } as never,
-          []
-        )!,
-        place,
-        laid
-      );
-
-      const colours = new Set<string>();
+      const laid = layOn(x, improvements, heightAt),
+        colours = new Set<string>();
 
       for (let at = 0; at < laid.colours.length; at += 3) {
         colours.add(
@@ -393,6 +406,124 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
       farmed.every((colours) => !colours.has(hex(FALLOW))),
     ],
     [true, true, true, true]
+  );
+}
+
+// Textured along their rows: each field's row's points carry which way its rows run (`OverlayMesh#grain`), and
+//  nothing else's do, its ditches' and its farm's not; a plot's rows run along the fields' angle, or across it, and
+//  on a slope along its contours.
+{
+  const hex = (css: string) => new Color(css).getHexString(),
+    rowColours = new Set(
+      (Object.keys(CROPS) as CropKind[]).flatMap((crop) => [
+        hex(CROPS[crop].ground),
+        hex(youngOf(crop)),
+      ])
+    ).add(hex(FALLOW)),
+    // Rising eastward and a little southward, so its contours run north-north-east.
+    rising = (u: number, v: number) => FIELD.slopeTo * 1.5 * (u + 0.3 * v),
+    squares = [
+      ...Array.from({ length: 12 }, (_, x) => ({
+        x,
+        laid: layOn(x, ['Irrigation']),
+        heightAt: flat,
+      })),
+      ...Array.from({ length: 12 }, (_, x) => ({
+        x: x + 20,
+        laid: layOn(x + 20, ['Irrigation'], rising),
+        heightAt: rising,
+      })),
+    ],
+    checked = squares.map(({ x, laid, heightAt }) => {
+      const grain = grainOf(laid),
+        points = laid.positions.length / 3,
+        angle = fieldAngle({
+          centre: [x + 0.5, 7.5],
+          period,
+          heightAt,
+        }),
+        wrong: string[] = [];
+      let grained = 0,
+        rows = 0;
+
+      for (let point = 0; point < points; point++) {
+        const east = grain[point * 2]!,
+          south = grain[point * 2 + 1]!,
+          isRow = rowColours.has(
+            new Color(
+              laid.colours[point * 3]!,
+              laid.colours[point * 3 + 1]!,
+              laid.colours[point * 3 + 2]!
+            ).getHexString()
+          ),
+          // Along the fields' angle or square to it: either way round, as rows look the same turned a half turn.
+          along = Math.abs(east * Math.cos(angle) + south * Math.sin(angle)),
+          across = Math.abs(-east * Math.sin(angle) + south * Math.cos(angle));
+
+        rows += isRow ? 1 : 0;
+
+        if (east === 0 && south === 0) {
+          if (isRow) {
+            wrong.push(`row ${point} plain`);
+          }
+
+          continue;
+        }
+
+        grained++;
+
+        if (!isRow) {
+          wrong.push(`${point} not a row's, grained`);
+        }
+
+        if (Math.abs(Math.hypot(east, south) - 1) > 1e-6) {
+          wrong.push(`${point} not a unit way`);
+        }
+
+        if (Math.min(Math.abs(along - 1), Math.abs(across - 1)) > 1e-6) {
+          wrong.push(`${point} neither along nor across`);
+        }
+      }
+
+      return {
+        wrong,
+        lengths: grain.length === points * 2,
+        rows: grained === rows && rows > 0,
+        // Its rows' ways, on a slope: along its contours, square to the way it rises (the gradient's (1, 0.3)).
+        contour: [...Array(points).keys()].every(
+          (point) =>
+            (grain[point * 2] === 0 && grain[point * 2 + 1] === 0) ||
+            Math.abs(grain[point * 2]! + 0.3 * grain[point * 2 + 1]!) <
+              0.02 * Math.hypot(1, 0.3)
+        ),
+      };
+    });
+
+  expect(
+    'a field’s rows’ points carry the way they run, a unit along the fields’ angle or across it, and nothing else’s do; on a slope, along the contours',
+    [
+      checked.flatMap(({ wrong }) => wrong).slice(0, 3),
+      checked.every(({ lengths, rows }) => lengths && rows),
+      checked.slice(12).every(({ contour }) => contour),
+      // Some square has a plot turned across its fields' angle, on flat land.
+      squares.slice(0, 12).some(({ laid }) => {
+        const grain = grainOf(laid),
+          ways = new Set<string>();
+
+        for (let at = 0; at < grain.length; at += 2) {
+          if (grain[at] !== 0 || grain[at + 1] !== 0) {
+            ways.add(
+              `${Math.abs(grain[at]!).toFixed(3)},${Math.abs(
+                grain[at + 1]!
+              ).toFixed(3)}`
+            );
+          }
+        }
+
+        return ways.size > 1;
+      }),
+    ],
+    [[], true, true, true]
   );
 }
 
