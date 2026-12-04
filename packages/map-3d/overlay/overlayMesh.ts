@@ -2026,7 +2026,7 @@ const fields = (
   const laid = plots.map(({ frame, from, to, stage }) => {
       const polygon = reachIn(frame, outline),
         { houses: around, channels } = inFrame(frame),
-        // As many as fit no further apart than `width`, filling the plot.
+        // About `width` apart (up to a quarter more, rather than squeezing in a row), filling the plot.
         rows = Math.max(1, Math.ceil((to[1] - from[1]) / width - 0.25)),
         step = (to[1] - from[1]) / rows,
         wide = step * 0.8;
@@ -2195,7 +2195,8 @@ const sow = (
     // How far one reaches round where it stands, at its usual size.
     reach = roomOf(layer.place, crop),
     biggest = Math.min(usual * SOWN[1], (wide / 2 + GAP) / reach),
-    step = PLANT_HEIGHT[crop] * usual * spacing,
+    // As far apart as at its full size, so a young crop's plants are smaller, not closer together.
+    step = PLANT_HEIGHT[crop] * (usual / scale) * spacing,
     // Where along the piece they may stand, and how far either side of the row's middle.
     inset = reach * biggest,
     length = b - a - 2 * inset,

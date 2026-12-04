@@ -1374,12 +1374,13 @@ Each is looked up by its type name in the model set.
       of it (`FIELD.reach`), each about 0.42 across (`FIELD.plot`), each split along it as often, their edges moved a
       seeded way by up to a quarter of a plot, 0.045 apart (`FIELD.margin`), so the grass shows between them as field
       margins. A plot's rows run along the frame, or now and then (two in five) across it, but only along it where the
-      land's as steep as `FIELD.slopeTo`. Its rows are no further apart than four across the biggest square inside the
-      outline (six on farmland), filling it, each 0.8 of that wide, cut to the outline (`spanInside`).
+      land's as steep as `FIELD.slopeTo`. Its rows are about as far apart as four across the biggest square inside the
+      outline (six on farmland), up to a quarter more rather than squeezing in another, filling it, each 0.8 of that
+      wide, cut to the outline (`spanInside`).
     - **Their stages** (`STAGES`): the square's first plot is ripe, or where cutting it to the outline leaves it no
       rows, the first that has some (`fields`), so it always shows its crop; of the rest, on irrigated land, 30% young,
-      their rows greener (`youngOf`) and their plants 0.6 of their size, and 15% fallow, bare earth (`FALLOW`) with
-      nothing sown; farmland, worked harder, is never fallow.
+      their rows greener (`youngOf`) and their plants 0.6 of their size, as far apart, and 15% fallow, bare earth
+      (`FALLOW`) with nothing sown; farmland, worked harder, is never fallow.
     - **Ditches:** along each margin between bands, as far as the fields reach, 0.016 wide, and none between rows.
   - **As built, its crops** (`overlay/crops.ts`): a field's sown with a crop that suits its land and its latitude, so
     fields vary across the map as woods do, rather than being the same green strips everywhere.

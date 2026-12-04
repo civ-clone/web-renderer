@@ -227,12 +227,17 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
       layout(x, { kind: 'farmland' })
     ),
     steep = Array.from({ length: 40 }, (_, x) => layout(x, { contour: true })),
+    // Whether the fields overlap the plot somewhere across it: along one of nine lines across it, its own length.
     meets = ({ outline }: { outline: Point[] }, plot: Plot) =>
-      spanInside(
-        reachIn(plot.frame, outline),
-        (plot.from[1] + plot.to[1]) / 2,
-        0
-      ) !== null,
+      Array.from({ length: 9 }, (_, at) => {
+        const span = spanInside(
+          reachIn(plot.frame, outline),
+          plot.from[1] + ((plot.to[1] - plot.from[1]) * (at + 0.5)) / 9,
+          0
+        );
+
+        return span !== null && span[0] < plot.to[0] && span[1] > plot.from[0];
+      }).some((meeting) => meeting),
     stages = squares.flatMap(({ plots }) => plots.map(({ stage }) => stage)),
     turnedBy = (angle: number, plot: Plot) =>
       Math.round(((plot.frame.angle - angle) * 2) / Math.PI);

@@ -209,6 +209,15 @@ export const plotsOf = ({
         .map((t) => spanInside(polygon, t, 0))
         .filter((span): span is [number, number] => span !== null);
 
+    // A ditch along the margin before the band, but the first, as far along as the land between them reaches.
+    if (band > 0) {
+      const ditch = spanInside(polygon, edges[band]!, 0);
+
+      if (ditch !== null) {
+        ditches.push({ frame, t: edges[band]!, span: ditch });
+      }
+    }
+
     if (t1 - t0 < FIELD.margin || span.length === 0) {
       continue;
     }
@@ -249,15 +258,6 @@ export const plotsOf = ({
             { frame: across, from: [t0, -b], to: [t1, -a], stage }
           : { frame, from: [a, t0], to: [b, t1], stage }
       );
-    }
-
-    // A ditch along the margin before the band, but the first, as far along as the land between them reaches.
-    if (band > 0) {
-      const ditch = spanInside(polygon, edges[band]!, 0);
-
-      if (ditch !== null) {
-        ditches.push({ frame, t: edges[band]!, span: ditch });
-      }
     }
   }
 
