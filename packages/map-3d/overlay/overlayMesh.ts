@@ -213,6 +213,9 @@ export type OverlayMesh = {
   positions: Float32Array;
   normals: Float32Array;
   colours: Float32Array;
+  // Which way each point's field's rows run, along the ground (east, south), for its texture (`stage.ts`); none (0, 0)
+  //  for a point not of a field's rows.
+  grain: Float32Array;
   haze: { positions: Float32Array; colours: Float32Array };
   smoke: { positions: Float32Array; colours: Float32Array };
   plants: { [model: string]: Float32Array };
@@ -242,6 +245,9 @@ export type Soup = {
   positions: number[];
   normals: number[];
   colours: number[];
+  // The runs of points laid as a field's rows: from the first to past the last, and which way the rows run (east,
+  //  south), four numbers a run (`Layer#grained`).
+  grained: number[];
   haze: { positions: number[]; colours: number[] };
   smoke: { positions: number[]; colours: number[] };
   plants: Map<string, number[]>;
@@ -253,6 +259,7 @@ export const soup = (): Soup => ({
   positions: [],
   normals: [],
   colours: [],
+  grained: [],
   haze: { positions: [], colours: [] },
   smoke: { positions: [], colours: [] },
   plants: new Map(),
@@ -829,6 +836,22 @@ class Layer {
 
     this.#flat([a, b, c], lift, colour, bridged);
     this.#flat([b, d, c], lift, colour, bridged);
+  }
+
+  /**
+   * What `lay` lays, as a field's rows running `angle` round from east towards south, for its texture: each point
+   *  that way in the overlay's grain (`OverlayMesh#grain`).
+   */
+  grained(angle: number, lay: () => void): void {
+    const from = this.soup.positions.length / 3;
+
+    lay();
+
+    const to = this.soup.positions.length / 3;
+
+    if (to > from) {
+      this.soup.grained.push(from, to, Math.cos(angle), Math.sin(angle));
+    }
   }
 
   /**
@@ -2070,16 +2093,19 @@ const fields = (
       const crop = sown[row % sown.length]!;
 
       pieces.forEach(([a, b], piece) => {
-        layer.strip(
-          frame.at(a, t),
-          frame.at(b, t),
-          wide,
-          stage === 'fallow'
-            ? FALLOW
-            : stage === 'young'
-            ? youngOf(crop)
-            : CROPS[crop].ground,
-          LIFT.field
+        // Textured along its rows (`OverlayMesh#grain`).
+        layer.grained(frame.angle, () =>
+          layer.strip(
+            frame.at(a, t),
+            frame.at(b, t),
+            wide,
+            stage === 'fallow'
+              ? FALLOW
+              : stage === 'young'
+              ? youngOf(crop)
+              : CROPS[crop].ground,
+            LIFT.field
+          )
         );
 
         if (stage !== 'fallow') {
@@ -7814,6 +7840,27 @@ export const overlayMesh = (
   return meshOf(u, v, laid);
 };
 
+/** Which way each point's field's rows run, two numbers a point, from the runs laid as rows (`Soup#grained`). */
+export const grainOf = (laid: Soup): Float32Array => {
+  const grain = new Float32Array((laid.positions.length / 3) * 2);
+
+  for (let run = 0; run < laid.grained.length; run += 4) {
+    const [from, to, east, south] = laid.grained.slice(run, run + 4) as [
+      number,
+      number,
+      number,
+      number
+    ];
+
+    for (let point = from; point < to; point++) {
+      grain[point * 2] = east;
+      grain[point * 2 + 1] = south;
+    }
+  }
+
+  return grain;
+};
+
 /** The overlay of a chunk whose corner is at (`u`, `v`), from what's been laid into `laid`, relative to the corner. */
 export const meshOf = (u: number, v: number, laid: Soup): OverlayMesh => {
   const positions = new Float32Array(laid.positions);
@@ -7841,6 +7888,7 @@ export const meshOf = (u: number, v: number, laid: Soup): OverlayMesh => {
     positions,
     normals: new Float32Array(laid.normals),
     colours: new Float32Array(laid.colours),
+    grain: grainOf(laid),
     haze: {
       positions: relative(laid.haze.positions),
       colours: new Float32Array(laid.haze.colours),

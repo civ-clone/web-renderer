@@ -1,0 +1,106 @@
+// The material of what's laid on the land (docs/3d-renderer.md §5.4): its colours in its vertices, a little in front
+//  of the land so it doesn't flicker with it where it lies close; and a field's rows textured along them, with
+//  furrows, streaks and patches over their colour, lit by their bumps (`terrain/surfaces.ts`'s `fieldTexture`). Which
+//  way each point's rows run is in its `grain` (`OverlayMesh#grain`); none, for what isn't a field's rows, draws it
+//  plain.
+
+import {
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  MeshStandardMaterial,
+  NoColorSpace,
+  RGBAFormat,
+  RepeatWrapping,
+  UnsignedByteType,
+} from 'three';
+import { FIELD_TILE, SURFACE_SIZE, fieldTexture } from './terrain/surfaces';
+
+// The fields' texture, made once for the page: it's the same for every world.
+let fieldMade: Uint8Array | null = null;
+
+const made = (): Uint8Array => (fieldMade ??= fieldTexture());
+
+/** What's laid on the land's material, and its fields' texture. */
+export const overlayMaterial = (): {
+  material: MeshStandardMaterial;
+  grain: DataTexture;
+} => {
+  const grain = new DataTexture(made(), SURFACE_SIZE, SURFACE_SIZE),
+    material = new MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.9,
+      metalness: 0,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -6,
+      // Its shadows clipped with it.
+      clipShadows: true,
+    });
+
+  grain.format = RGBAFormat;
+  grain.type = UnsignedByteType;
+  grain.wrapS = RepeatWrapping;
+  grain.wrapT = RepeatWrapping;
+  grain.magFilter = LinearFilter;
+  grain.minFilter = LinearMipmapLinearFilter;
+  grain.generateMipmaps = true;
+  // Sharper on the camera's slanting view of the ground, as the land's detail is.
+  grain.anisotropy = 4;
+  // Numbers, not colours: kept as they are.
+  grain.colorSpace = NoColorSpace;
+  grain.needsUpdate = true;
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms['fieldGrain'] = { value: grain };
+    shader.uniforms['fieldTile'] = { value: FIELD_TILE };
+    shader.vertexShader = `attribute vec2 grain;
+varying vec2 vGrain;
+varying vec2 vFieldGround;
+${shader.vertexShader.replace(
+  '#include <begin_vertex>',
+  `#include <begin_vertex>
+  vGrain = grain;
+  // Where it is on the ground, at this copy of the world: east and south.
+  vFieldGround = (modelMatrix * vec4(transformed, 1.0)).xz;`
+)}`;
+    shader.fragmentShader = `uniform sampler2D fieldGrain;
+uniform float fieldTile;
+varying vec2 vGrain;
+varying vec2 vFieldGround;
+${shader.fragmentShader
+  .replace(
+    '#include <color_fragment>',
+    `#include <color_fragment>
+  // A field's rows' texture: along them across it, across them down it. Sampled everywhere and kept only where there
+  //  are rows, as a texture's smaller copies are chosen from how its coordinates change from pixel to pixel, which a
+  //  branch would hide.
+  float fieldShare = step(0.25, dot(vGrain, vGrain));
+  vec2 fieldAt = vec2(dot(vFieldGround, vGrain), dot(vFieldGround, vec2(-vGrain.y, vGrain.x))) / fieldTile;
+  vec4 fieldDetail = texture2D(fieldGrain, fieldAt);
+  diffuseColor.rgb *= mix(1.0, 0.5 + fieldDetail.r, fieldShare);`
+  )
+  .replace(
+    '#include <roughnessmap_fragment>',
+    `#include <roughnessmap_fragment>
+  roughnessFactor = mix(roughnessFactor, fieldDetail.a, fieldShare);`
+  )
+  .replace(
+    '#include <normal_fragment_maps>',
+    `#include <normal_fragment_maps>
+  // Its furrows' bumps tilt it, along its rows and across them, turned to the ground's east and south.
+  vec2 fieldTilt = (fieldDetail.gb * 2.0 - 1.0) * fieldShare;
+  vec3 fieldTurned = mat3(viewMatrix) * vec3(
+    fieldTilt.x * vGrain.x - fieldTilt.y * vGrain.y,
+    0.0,
+    fieldTilt.x * vGrain.y + fieldTilt.y * vGrain.x
+  );
+  normal = normalize(normal + fieldTurned - dot(fieldTurned, normal) * normal);`
+  )}`;
+  };
+  material.customProgramCacheKey = () => 'overlay-field-grain';
+
+  return { material, grain };
+};
+
+export default overlayMaterial;

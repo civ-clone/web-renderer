@@ -27,6 +27,8 @@ type Makers = {
   wave: (across: number, down: number) => Noise;
   // `count` texels at the usual size, at this size.
   texels: (count: number) => number;
+  // Noise in cells about `cell` texels down and `stretch` times that across, repeating with the texture.
+  streaks: (cell: number, stretch: number, salt: number) => Noise;
 };
 
 type Recipe = {
@@ -138,6 +140,94 @@ const recipes: { [surface in Surface]: Recipe } = {
 const byte = (value: number): number =>
   Math.max(0, Math.min(255, Math.round(value * 255)));
 
+// One recipe's texture, `size` texels a side, from `start` (in texels), its noise seeded by `layer`: four bytes a
+//  texel, as `surfaces.ts` has them.
+const recipeTexture = (
+  recipe: Recipe,
+  layer: number,
+  size: number,
+  [startX, startY]: readonly [number, number]
+): Uint8Array => {
+  const data = new Uint8Array(size * size * 4),
+    period = { u: size, v: size },
+    // Noise in cells about `cell` texels across, repeating with the texture, its own for each salt.
+    noise = (cell: number, salt: number): Noise =>
+      periodicNoise({
+        cell: (cell * size) / SURFACE_SIZE,
+        period,
+        seed: 7919 * (layer + 1) + salt,
+      }),
+    wave =
+      (across: number, down: number): Noise =>
+      (x, y) =>
+        Math.sin((2 * Math.PI * (across * x + down * y)) / size),
+    makers = {
+      noise,
+      wave,
+      texels: (count: number) => (count * size) / SURFACE_SIZE,
+      streaks: (cell: number, stretch: number, salt: number): Noise => {
+        // Noise in cells `stretch` times as long across as down, still repeating with the texture: noise repeating a
+        //  `stretch`th as far across, read `stretch` times more slowly.
+        const squeezed = periodicNoise({
+          cell: (cell * size) / SURFACE_SIZE,
+          period: { u: size / stretch, v: size },
+          seed: 7919 * (layer + 1) + salt,
+        });
+
+        return (x, y) => squeezed(x / stretch, y);
+      },
+    },
+    grain = recipe.grain(makers),
+    bumps = recipe.bumps(makers),
+    // The bumps' height at every texel, once.
+    heights = new Float32Array(size * size);
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      heights[y * size + x] = bumps(x + startX, y + startY);
+    }
+  }
+
+  const height = (x: number, y: number): number =>
+      heights[((y + size) % size) * size + ((x + size) % size)] ?? 0,
+    // The grain at every texel, about its mean: so the colour's scaled by 1 on average, whatever the grain.
+    grains = new Float32Array(size * size);
+  let total = 0;
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      grains[y * size + x] = grain(x + startX, y + startY);
+      total += grains[y * size + x] ?? 0;
+    }
+  }
+
+  const mean = total / (size * size);
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const at = (y * size + x) * 4,
+        here = (grains[y * size + x] ?? 0) - mean,
+        // The bumps' slope, from either side, round the texture's edge: per texel at the usual size, so they're as
+        //  steep at any size.
+        across =
+          ((height(x + 1, y) - height(x - 1, y)) / 2) * (size / SURFACE_SIZE),
+        down =
+          ((height(x, y + 1) - height(x, y - 1)) / 2) * (size / SURFACE_SIZE);
+
+      data[at] = byte(recipe.shade * here + 0.5);
+      data[at + 1] = byte(
+        (1 - Math.max(-1, Math.min(1, across * recipe.steep))) / 2
+      );
+      data[at + 2] = byte(
+        (1 - Math.max(-1, Math.min(1, down * recipe.steep))) / 2
+      );
+      data[at + 3] = byte(recipe.rough + recipe.roughVaries * here);
+    }
+  }
+
+  return data;
+};
+
 /**
  * Every surface's texture, in `SURFACES`' order, `size` texels a side: four bytes a texel (`surfaces.ts`), a layer
  *  after another.
@@ -145,80 +235,60 @@ const byte = (value: number): number =>
 export const surfaceTextures = (
   size = SURFACE_SIZE,
   // Where the texture starts, in texels: for the tests to show it tiles.
-  [startX, startY]: readonly [number, number] = [0, 0]
+  start: readonly [number, number] = [0, 0]
 ): Uint8Array => {
-  const data = new Uint8Array(size * size * 4 * SURFACES.length),
-    period = { u: size, v: size };
+  const data = new Uint8Array(size * size * 4 * SURFACES.length);
 
-  SURFACES.forEach((surface, layer) => {
-    const recipe = recipes[surface],
-      // Noise in cells about `cell` texels across, repeating with the texture, its own for each salt.
-      noise = (cell: number, salt: number): Noise =>
-        periodicNoise({
-          cell: (cell * size) / SURFACE_SIZE,
-          period,
-          seed: 7919 * (layer + 1) + salt,
-        }),
-      wave =
-        (across: number, down: number): Noise =>
-        (x, y) =>
-          Math.sin((2 * Math.PI * (across * x + down * y)) / size),
-      makers = {
-        noise,
-        wave,
-        texels: (count: number) => (count * size) / SURFACE_SIZE,
-      },
-      grain = recipe.grain(makers),
-      bumps = recipe.bumps(makers),
-      offset = layer * size * size * 4,
-      // The bumps' height at every texel, once.
-      heights = new Float32Array(size * size);
-
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        heights[y * size + x] = bumps(x + startX, y + startY);
-      }
-    }
-
-    const height = (x: number, y: number): number =>
-        heights[((y + size) % size) * size + ((x + size) % size)] ?? 0,
-      // The grain at every texel, about its mean: so the colour's scaled by 1 on average, whatever the grain.
-      grains = new Float32Array(size * size);
-    let total = 0;
-
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        grains[y * size + x] = grain(x + startX, y + startY);
-        total += grains[y * size + x] ?? 0;
-      }
-    }
-
-    const mean = total / (size * size);
-
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const at = offset + (y * size + x) * 4,
-          here = (grains[y * size + x] ?? 0) - mean,
-          // The bumps' slope, from either side, round the texture's edge: per texel at the usual size, so they're as
-          //  steep at any size.
-          across =
-            ((height(x + 1, y) - height(x - 1, y)) / 2) * (size / SURFACE_SIZE),
-          down =
-            ((height(x, y + 1) - height(x, y - 1)) / 2) * (size / SURFACE_SIZE);
-
-        data[at] = byte(recipe.shade * here + 0.5);
-        data[at + 1] = byte(
-          (1 - Math.max(-1, Math.min(1, across * recipe.steep))) / 2
-        );
-        data[at + 2] = byte(
-          (1 - Math.max(-1, Math.min(1, down * recipe.steep))) / 2
-        );
-        data[at + 3] = byte(recipe.rough + recipe.roughVaries * here);
-      }
-    }
-  });
+  SURFACES.forEach((surface, layer) =>
+    data.set(
+      recipeTexture(recipes[surface], layer, size, start),
+      layer * size * size * 4
+    )
+  );
 
   return data;
 };
+
+/**
+ * How far along a field's rows its texture (`fieldTexture`) reaches before it repeats, and across them, in world units:
+ *  as far across as `FIELD_FURROWS` furrows.
+ */
+export const FIELD_TILE = 0.5;
+
+/** How many furrows run along a field's texture, across it. */
+export const FIELD_FURROWS = 24;
+
+// A field's soil and crop, laid along its rows (across the texture, `x`): furrows along them, darker streaks where
+//  they were worked unevenly, longer along the rows than across, and broad patches, lusher and thinner.
+const FIELD_RECIPE: Recipe = {
+  grain: ({ wave, noise, streaks }) => {
+    const furrows = wave(0, FIELD_FURROWS),
+      streaked = streaks(16, 6, 31),
+      patches = noise(64, 32);
+
+    return (x, y) =>
+      0.35 * furrows(x, y) + 0.4 * streaked(x, y) + 0.25 * patches(x, y);
+  },
+  shade: 0.4,
+  bumps: ({ wave, noise }) => {
+    const furrows = wave(0, FIELD_FURROWS),
+      clods = noise(3, 33);
+
+    return (x, y) => 0.8 * furrows(x, y) + 0.2 * clods(x, y);
+  },
+  steep: 3,
+  rough: 0.9,
+  roughVaries: 0.05,
+};
+
+/**
+ * A field's texture, drawn over its rows' colour (`stage.ts`), `size` texels a side, four bytes a texel as the
+ *  surfaces' are: its `x` along the rows, its `y` across them.
+ */
+export const fieldTexture = (
+  size = SURFACE_SIZE,
+  // Where the texture starts, in texels: for the tests to show it tiles.
+  start: readonly [number, number] = [0, 0]
+): Uint8Array => recipeTexture(FIELD_RECIPE, SURFACES.length, size, start);
 
 export default surfaceTextures;
