@@ -2505,8 +2505,7 @@ ids.forEach((topologyId) => {
 
             if (chunk.river !== null) {
               landed.push(
-                chunk.river.land.length ===
-                  chunk.river.positions.length / 3 &&
+                chunk.river.land.length === chunk.river.positions.length / 3 &&
                   chunk.river.land.some((height) => height !== 0)
               );
             }
