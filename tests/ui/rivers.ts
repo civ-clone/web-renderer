@@ -637,8 +637,9 @@ const flatArea = (mesh: {
       0.009, 0.007, 0.005, 0.003, 0.001, -0.001, -0.002, -0.003, -0.004,
     ];
 
-    // One whose level dips under the sea's and comes back over it, as a few on hex grids do: drawn on to a point past
-    //  its last over it, at its lift over the land where it's over it again.
+    // One whose level dips under the sea's and comes back over it, as it can where the land round it does (none does on
+    //  the debug page's worlds): drawn on to a point past its last over it, at its lift over the land where it's over
+    //  it again.
     const dipping = courseFrom(0, 0, 0, 1, { mouth: true });
 
     dipping.levels = [
@@ -717,6 +718,10 @@ const flatArea = (mesh: {
         again.length > 0 && again.every((y) => near(y, 0.01 + RIVER_LIFT)),
         dip.length > 0 && dip.every((y) => near(y, 0.01 + RIVER_LIFT)),
         leavesForSea(dipping.levels),
+        // Its bed in the dip at the sea's level, not under it, where the sea's surface would be drawn, and past where it
+        //  last comes down to it, under it, as a mouth's is.
+        cutBy(dipping, dipping.points[2]!, dipping.points[3]!, 0.01)[0],
+        cutBy(dipping, dipping.points[12]!, dipping.points[13]!, 0.01)[0] < 0,
         leavesForSea([-0.01, -0.02]),
         leavesForSea([0.03, 0.02, 0.01]),
       ],
@@ -735,6 +740,8 @@ const flatArea = (mesh: {
         true,
         true,
         4 + 0.003 / 0.005,
+        0,
+        true,
         0,
         2,
       ]
@@ -2023,13 +2030,9 @@ ids.forEach((topologyId) => {
               point(indices[at + 1]!),
               point(indices[at + 2]!),
             ],
-            // Its lift over the land at every corner: none's been kept at or under the sea's level (`top`, or a
-            //  river's held at the sea's), wherever that is, so a mouth's level dipping under the sea's and coming back
-            //  is looked at too (#1528).
-            over = corners.every(
-              ([u, level, v]) =>
-                Math.abs(level - drawnAt(u, v) - RIVER_LIFT) < 1e-6
-            );
+            // Over the sea's level at every corner: none's been kept at or under it (`top`, or a river's held at the
+            //  sea's), so it's all at its lift over the land, a mouth's dip included (#1528).
+            over = corners.every(([, level]) => level > 0);
 
           inside.forEach((weights) => {
             const [u, level, v] = [0, 1, 2].map((axis) =>
@@ -2896,13 +2899,31 @@ ids.forEach((topologyId) => {
       far = beside(sea).filter((square) => !near.has(key(square))),
       // And those it is beside, on the coast either side of its mouth: on the iso and hex grids, its channel's wider at
       //  the coast than the edge the two squares share, so it cuts into them too (#1528), but only within its
-      //  widest, its bed and its bank of the way it runs into the sea.
+      //  widest, its bed and its bank of its course.
       flanks = beside(sea).filter(
         (square) => near.has(key(square)) && key(square) !== key([6, 5])
       ),
-      [ru, rv] = layout.centre(6, 5),
-      [su, sv] = layout.centre(...sea),
-      reach = RIVER_WIDTH * MOUTH + FLOOR + BANK + 0.05;
+      reach = RIVER_WIDTH * MOUTH + FLOOR + BANK,
+      // How far (`u`, `v`) is from the nearest of the courses reaching into the square at (`x`, `y`), along the
+      //  straight lines between their points.
+      fromCourses = (x: number, y: number, u: number, v: number): number =>
+        Math.min(
+          ...wet.coursesAt(x, y).flatMap(({ points }) =>
+            points.slice(1).map(([bu, bv], at) => {
+              const [au, av] = points[at]!,
+                t = Math.max(
+                  0,
+                  Math.min(
+                    1,
+                    ((u - au) * (bu - au) + (v - av) * (bv - av)) /
+                      Math.max(1e-12, (bu - au) ** 2 + (bv - av) ** 2)
+                  )
+                );
+
+              return Math.hypot(u - au - (bu - au) * t, v - av - (bv - av) * t);
+            })
+          )
+        );
     let lowest = 0,
       flankCut = 0,
       flankFar = 0;
@@ -2923,20 +2944,7 @@ ids.forEach((topologyId) => {
           }
 
           flankCut++;
-          // From the way it runs into the sea, between the two squares' middles.
-          const t = Math.max(
-            0,
-            Math.min(
-              1,
-              ((u - ru) * (su - ru) + (v - rv) * (sv - rv)) /
-                ((su - ru) ** 2 + (sv - rv) ** 2)
-            )
-          );
-
-          flankFar = Math.max(
-            flankFar,
-            Math.hypot(u - ru - (su - ru) * t, v - rv - (sv - rv) * t)
-          );
+          flankFar = Math.max(flankFar, fromCourses(x, y, u, v));
         }
       }
     });
@@ -2959,12 +2967,12 @@ ids.forEach((topologyId) => {
       far.length > 0,
       lowest > -1e-9,
       flanks.length > 0,
-      flankCut === 0 || flankFar < reach,
+      (topologyId === 'square' || flankCut > 0) && flankFar < reach,
     ];
   });
 
   expect(
-    'a mouth into a sea a square across, on each grid: the land across the sea from it isn’t cut lower; the coast either side of it, only within its widest, bed and bank of where it meets the sea',
+    'a mouth into a sea a square across, on each grid: the land across the sea from it isn’t cut lower; the coast either side of it, cut on iso and hex, only within its widest, bed and bank of its course',
     cut,
     ids.map((topologyId) => [topologyId, true, true, true, true])
   );

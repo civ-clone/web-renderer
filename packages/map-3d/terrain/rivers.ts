@@ -343,6 +343,49 @@ export const alongOf = (values: readonly number[], along: number): number => {
 };
 
 /**
+ * How far along a mouth, by its `levels`, its level first comes down to the sea's, between the two points either side:
+ *  0 where it starts at the sea's level or under, all the way along where it never does.
+ */
+export const meetsSea = (levels: readonly number[]): number => {
+  for (let step = 0; step < levels.length; step++) {
+    const level = levels[step] ?? 0;
+
+    if (level <= 0) {
+      const before = levels[step - 1] ?? 0;
+
+      return step === 0 ? 0 : step - 1 + before / (before - level);
+    }
+  }
+
+  return levels.length - 1;
+};
+
+/**
+ * Where a mouth's level comes down to the sea's for the last time (`meetsSea` past its last point over it), as a count
+ *  of its points along: where a level dips under the sea's and comes back over it, where the land round it does, the
+ *  dip's the river's still (#1528), its water and its bed (`cutBy`). At its start where it's never over it.
+ */
+export const leavesForSea = (levels: readonly number[]): number => {
+  const over = levels.reduce((last, level, at) => (level > 0 ? at : last), -1);
+
+  return over < 0 ? 0 : over + meetsSea(levels.slice(over));
+};
+
+// Each mouth's `leavesForSea`, by its levels, which are only ever replaced whole.
+const leaving = new WeakMap<readonly number[], number>();
+
+const leavesOf = (levels: readonly number[]): number => {
+  let leaves = leaving.get(levels);
+
+  if (leaves === undefined) {
+    leaves = leavesForSea(levels);
+    leaving.set(levels, leaves);
+  }
+
+  return leaves;
+};
+
+/**
  * A river's level under land as low as `low`: `MARGIN` under it, or, nearer the sea's level than twice that, under it
  *  by half as far as it is from the sea's level, so land over the sea's level keeps its river over it (at half its
  *  height), and land under it its river under it (at half as far again). Smoothly either side of the sea's level.
@@ -413,7 +456,12 @@ export const cutBy = (
     return [height, 0];
   }
 
-  const bed = bedOf(alongOf(course.levels, along));
+  // A mouth's bed in a dip under the sea's level before it last comes down to it, at the sea's level, so the sea's
+  //  surface isn't drawn there, over the river's water (`leavesForSea`).
+  const level = alongOf(course.levels, along),
+    bed = bedOf(
+      course.mouth && level < 0 && along < leavesOf(course.levels) ? 0 : level
+    );
 
   if (bed >= height) {
     return [height, wet];

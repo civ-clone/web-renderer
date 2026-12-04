@@ -1185,8 +1185,9 @@ How plants are placed:
     under the sea's level, where the sea's surface is. Only where its level's over the sea's, and on to where it meets
     it. A mouth's runs on down its channel to a point past its last over the sea's level, never lifted to the sea's, and
     past where its level last comes down to the sea's (`leavesForSea`) never over its level where that's under it, so
-    where a level dips under the sea's and comes back over it, as a few do on hexes, the dip's the river's, lifted over
-    its land, rather than the sea's surface showing through mid-river (#1528): so
+    where a level dips under the sea's and comes back over it, as it can where the land round it does (none does on the
+    debug page's worlds), the dip's the river's, its bed cut only to the sea's level (`cutBy`) and its water lifted over
+    that, rather than the sea's surface showing through mid-river (#1528): so
     wherever the land or its level goes under the sea's surface, so does its water, and its material draws none of it
     wherever the sea's surface is drawn: by the texture that surface is drawn by (§4.4), so where that and the land's
     points disagree on where the coast is, no more than a sliver of land's left showing between them. There, it's by the

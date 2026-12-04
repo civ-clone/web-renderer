@@ -12,10 +12,13 @@ import {
   RIVER_WIDTH,
   STEPS,
   alongOf,
+  leavesForSea,
   nearestOn,
   pointAlong,
   pondAt,
 } from './rivers';
+
+export { leavesForSea, meetsSea } from './rivers';
 
 /**
  * A river's water, as three.js takes it: its points, three numbers each, and its triangles, three points each; and at
@@ -421,35 +424,6 @@ export const mouthAt = (
   cu: number,
   cv: number
 ): number => waterAt(course, u, v, cu, cv)[5];
-
-/**
- * How far along a mouth, by its `levels`, its level first comes down to the sea's, between the two points either side:
- *  0 where it starts at the sea's level or under, all the way along where it never does.
- */
-export const meetsSea = (levels: readonly number[]): number => {
-  for (let step = 0; step < levels.length; step++) {
-    const level = levels[step] ?? 0;
-
-    if (level <= 0) {
-      const before = levels[step - 1] ?? 0;
-
-      return step === 0 ? 0 : step - 1 + before / (before - level);
-    }
-  }
-
-  return levels.length - 1;
-};
-
-/**
- * Where a mouth's level comes down to the sea's for the last time (`meetsSea` past its last point over it), as a count
- *  of its points along: where a level dips under the sea's and comes back over it, as a few on hex grids do, the dip's
- *  the river's still (#1528). At its start where it's never over it.
- */
-export const leavesForSea = (levels: readonly number[]): number => {
-  const over = levels.reduce((last, level, at) => (level > 0 ? at : last), -1);
-
-  return over < 0 ? 0 : over + meetsSea(levels.slice(over));
-};
 
 /**
  * How deep and how much the sea's (`deepAt`, `toSeaAt`) a river's water is at each point, laid with `lay`, and which
