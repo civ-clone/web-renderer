@@ -29,7 +29,6 @@ import Water, {
 } from '@civ-clone/ui-map-3d/water';
 import { ChunkMesh } from '@civ-clone/ui-map-3d/terrain/chunks';
 import { riverHidden, riverMaterial } from '@civ-clone/ui-map-3d/riverMaterial';
-import { RIVER_LIFT } from '@civ-clone/ui-map-3d/terrain/ribbons';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import generateWorld from '@civ-clone/ui-map-3d/debug/generateWorld';
 
@@ -464,9 +463,9 @@ ids.forEach((topologyId) => {
       ),
       // Not drawn where the sea's surface is, by the same texture, even standing a little over it (#1542).
       compiled.fragmentShader.includes(
-        'if (vRiverWorld.y < 0.004 && riverSea.r < 0.0 && riverSea.g <= 0.01) discard;'
+        'if (vRiverLand < 0.0 && riverSea.r < 0.0 && riverSea.g <= 0.01) discard;'
       ),
-      compiled.fragmentShader.includes('vRiverWorld.y < 0.0 '),
+      compiled.fragmentShader.includes('vRiverWorld.y <'),
     ],
     [true, '{"x":0.5,"y":0.5}', '{"x":8,"y":4}', true, true, true, false]
   );
@@ -491,14 +490,14 @@ ids.forEach((topologyId) => {
     'a river’s water isn’t drawn over the sea’s surface past a gently shelving coast, standing over land a little under the sea’s level, nor where its level’s under the sea’s; but it is where the sea’s texture, filtered, reads under the sea’s level over land the triangles draw over it, and on land over the sea’s level or never seen',
     [
       filtered < 0,
-      // Over land 0.003 under the sea's level, lifted over it: the wedge.
-      riverHidden(-0.003 + RIVER_LIFT, -0.003, 0),
-      // Held at its level, under the sea's.
-      riverHidden(-0.01, -0.02, 0),
+      // Over land 0.003 under the sea's level, its water lifted over the sea's: the wedge.
+      riverHidden(-0.003, -0.003, 0),
+      // Over land well under it, its water held at the sea's level.
+      riverHidden(-0.03, -0.03, 0),
       // The mixed cell: the land's over the sea's level, so its water's drawn.
-      riverHidden(land + RIVER_LIFT, filtered, 0),
-      riverHidden(0.01 + RIVER_LIFT, 0.01, 0),
-      riverHidden(-0.003 + RIVER_LIFT, -0.003, 64),
+      riverHidden(land, filtered, 0),
+      riverHidden(0.01, 0.01, 0),
+      riverHidden(-0.003, -0.003, 64),
     ],
     [true, true, true, false, false, false]
   );

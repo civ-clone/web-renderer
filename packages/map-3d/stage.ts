@@ -2026,6 +2026,8 @@ export const createStage: StageFactory = (
         // How far into the water each is, from its bank to its middle, and how much it's the sea's, at a mouth.
         river.setAttribute('deep', new BufferAttribute(mesh.river.deep, 1));
         river.setAttribute('toSea', new BufferAttribute(mesh.river.toSea, 1));
+        // How high the land under each is, where the sea's surface is drawn over it.
+        river.setAttribute('land', new BufferAttribute(mesh.river.land, 1));
         river.setAttribute('flow', new BufferAttribute(mesh.river.flow, 2));
         river.computeVertexNormals();
         river.computeBoundingSphere();
@@ -2301,6 +2303,7 @@ export const createStage: StageFactory = (
         ditches.setAttribute('foam', new BufferAttribute(mesh.water.foam, 1));
         ditches.setAttribute('deep', new BufferAttribute(mesh.water.deep, 1));
         ditches.setAttribute('toSea', new BufferAttribute(mesh.water.toSea, 1));
+        ditches.setAttribute('land', new BufferAttribute(mesh.water.land, 1));
         ditches.setAttribute('flow', new BufferAttribute(mesh.water.flow, 2));
         ditches.computeVertexNormals();
         ditches.computeBoundingSphere();

@@ -54,6 +54,8 @@ export type ChunkMesh = {
     foam: Float32Array;
     deep: Float32Array;
     toSea: Float32Array;
+    // How high the land under each point is (`RibbonMesh#land`).
+    land: Float32Array;
     // Which way it flows at each point, two numbers each (`RibbonMesh#flow`).
     flow: Float32Array;
   } | null;
@@ -281,6 +283,7 @@ export const buildChunk = (
     foam: [],
     deep: [],
     toSea: [],
+    land: [],
     flow: [],
   };
 
@@ -336,6 +339,7 @@ export const buildChunk = (
             foam: new Float32Array(ribbon.foam),
             deep: new Float32Array(ribbon.deep),
             toSea: new Float32Array(ribbon.toSea),
+            land: new Float32Array(ribbon.land),
             flow: new Float32Array(ribbon.flow),
           },
   };

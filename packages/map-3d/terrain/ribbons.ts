@@ -21,7 +21,8 @@ import {
  * A river's water, as three.js takes it: its points, three numbers each, and its triangles, three points each; and at
  *  each point, how white it is, from 0, still, to 1, all white water (`foamAt`), how far into the water it is, from 0
  *  at its bank to 1 down its middle (`deepAt`), how much it's the sea's water, from 0 up a river to 1 where a mouth
- *  comes down to the sea's level (`toSeaAt`), and which way it flows, two numbers, across and down, at most a unit
+ *  comes down to the sea's level (`toSeaAt`), how high the land under it is, as drawn there, not lifted nor held at the
+ *  sea's level (`land`), and which way it flows, two numbers, across and down, at most a unit
  *  long, none where it's still (`flowAt`).
  */
 export type RibbonMesh = {
@@ -30,6 +31,7 @@ export type RibbonMesh = {
   foam: number[];
   deep: number[];
   toSea: number[];
+  land: number[];
   flow: number[];
 };
 
@@ -238,6 +240,7 @@ export const lay = (
         into.foam.push(shade(u, v));
         into.deep.push(deep(u, v));
         into.toSea.push(toSea(u, v));
+        into.land.push(ground.at(u, v));
         into.flow.push(...flow(u, v));
         points.set(key, index);
       }

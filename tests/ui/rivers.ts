@@ -505,6 +505,7 @@ const flatArea = (mesh: {
         foam: [],
         deep: [],
         toSea: [],
+        land: [],
         flow: [],
       };
 
@@ -562,7 +563,7 @@ const flatArea = (mesh: {
     });
 
   expect(
-    'the water along a course: a strip as wide as its water, its middle on the course, a disc at each end, facing up, its lift over the land, but never under the sea’s level',
+    'the water along a course: a strip as wide as its water, its middle on the course, a disc at each end, facing up, its lift over the land, but never under the sea’s level; and each point with the land’s height under it, as it’s drawn, even where its water’s held at the sea’s level (`land`, for the sea’s surface over it)',
     [
       strip.positions.length / 3,
       strip.indices.length / 3,
@@ -570,6 +571,8 @@ const flatArea = (mesh: {
       across.every((row) => row.every((at) => at >= 0)),
       facingUp(strip),
       heights(drawn(course, 3, 4, { ...flat, at: () => -0.01 })),
+      [...new Set(strip.land)],
+      [...new Set(drawn(course, 3, 4, { ...flat, at: () => -0.01 }).land)],
     ],
     [
       // Each disc's points round it, and each row's three.
@@ -580,6 +583,8 @@ const flatArea = (mesh: {
       true,
       true,
       [0],
+      [0.01],
+      [-0.01],
     ]
   );
 
@@ -865,6 +870,7 @@ const flatArea = (mesh: {
           foam: [],
           deep: [],
           toSea: [],
+          land: [],
           flow: [],
         };
 
@@ -923,6 +929,7 @@ const flatArea = (mesh: {
         foam: [],
         deep: [],
         toSea: [],
+        land: [],
         flow: [],
       };
 
@@ -1171,6 +1178,7 @@ const flatArea = (mesh: {
           foam: [],
           deep: [],
           toSea: [],
+          land: [],
           flow: [],
         };
 
@@ -1866,6 +1874,7 @@ ids.forEach((topologyId) => {
             foam: [],
             deep: [],
             toSea: [],
+            land: [],
             flow: [],
           };
 
@@ -2373,6 +2382,7 @@ ids.forEach((topologyId) => {
       foam: [],
       deep: [],
       toSea: [],
+      land: [],
       flow: [],
     },
     steep = sloping(middle, 0.05),

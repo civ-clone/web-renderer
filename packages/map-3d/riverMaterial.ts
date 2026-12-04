@@ -17,7 +17,6 @@ import {
 } from 'three';
 import { Ground, SHALLOW } from './water';
 import { glslNumber } from './terrain/cover';
-import { RIVER_LIFT } from './terrain/ribbons';
 
 /**
  * A river's water: its colour down its middle (`deep`) and at its banks (`shallow`), out to `banks` of the way to its
@@ -42,17 +41,18 @@ const WATER = RIVER_WATER.deep,
   FLECKS = 66;
 
 /**
- * Whether a river's water standing `y` high is left undrawn, as the sea's surface is drawn there: the land's `height`
- *  and `unseen` as the sea's texture reads them there (`Water`), under the sea's level and seen, so the sea's surface
- *  is drawn; and the land under the water under it too, as the water's `RIVER_LIFT` over the land, so it's not drawn
- *  standing over the sea's surface past a gently shelving coast (#1542), but is over land the texture's filtering
- *  takes for under the sea's level where the land's drawn over it, and the sea's hidden under the land.
+ * Whether a river's water over land `land` high, as the land's drawn there (`RibbonMesh#land`), is left undrawn, as the
+ *  sea's surface is drawn there: the land's `height` and `unseen` as the sea's texture reads them there (`Water`), under
+ *  the sea's level and seen, so the sea's surface is drawn; and the land under the water under it too. By the land, not
+ *  the water's own height, which is lifted over it (`RIVER_LIFT`) and held at the sea's level, so past a gently
+ *  shelving coast it stands over the sea's surface (#1542); and where the texture's filtering reads under the sea's
+ *  level over land drawn over it, the sea's hidden under the land, so the water's drawn.
  */
 export const riverHidden = (
-  y: number,
+  land: number,
   height: number,
   unseen: number
-): boolean => y < RIVER_LIFT && height < 0 && unseen <= 0.01;
+): boolean => land < 0 && height < 0 && unseen <= 0.01;
 
 /**
  * How a river's water flows (#1365): its ripples and white water carried down its course, in world units a second
@@ -122,7 +122,7 @@ export const latticeOf = (
 
 /**
  * The material rivers' water is drawn in, on a world repeating every `period`, under a sky of colour `sky`, its strips
- *  each with a `foam`, a `deep` and a `toSea` at each point, each from 0 to 1; the land's points laid on `ground`, and
+ *  each with a `foam`, a `deep` and a `toSea` at each point, each from 0 to 1, and the land's height under it (`land`); the land's points laid on `ground`, and
  *  how much of each one's water is a lake's in the alpha of `lakes` (`Water#texture`).
  */
 export const riverMaterial = (
@@ -181,11 +181,13 @@ export const riverMaterial = (
     shader.vertexShader = `attribute float foam;
 attribute float deep;
 attribute float toSea;
+attribute float land;
 attribute vec2 flow;
 varying vec2 vFlow;
 varying float vFoam;
 varying float vDeep;
 varying float vToSea;
+varying float vRiverLand;
 varying vec3 vRiverWorld;
 ${shader.vertexShader.replace(
   '#include <begin_vertex>',
@@ -193,6 +195,7 @@ ${shader.vertexShader.replace(
   vFoam = foam;
   vDeep = deep;
   vToSea = toSea;
+  vRiverLand = land;
   vFlow = flow;
   // Where it is, at this copy of the world.
   vRiverWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;`
@@ -214,6 +217,7 @@ varying vec2 vFlow;
 varying float vFoam;
 varying float vDeep;
 varying float vToSea;
+varying float vRiverLand;
 varying vec3 vRiverWorld;
 // A fraction from 0 to 1 for each whole point of a lattice, by where it is.
 float riverHash(vec2 at) {
@@ -257,14 +261,12 @@ ${shader.fragmentShader
   // None where the sea's surface is, where a mouth's water runs on down its channel past the coast: the sea's is there.
   //  Where the sea's surface is drawn, by the texture it's drawn by (\`water.ts\`), the land under it lower than the
   //  sea's and seen, so no more than a sliver of the land's left between them, where the land's points and the
-  //  texture's disagree on where the coast is; and the land under the water's lower than the sea's too, the water
-  //  \`RIVER_LIFT\` over it, so it's not left standing over the sea's surface past a gently shelving coast, a wedge of
-  //  it with straight edges, but is where the texture's filtering reads under the sea's level over land drawn over
-  //  it (\`riverHidden\`).
+  //  texture's disagree on where the coast is; and where the land under the water's lower than the sea's too, as it's
+  //  drawn, not by the water's own height, lifted over it, so it's not left standing over the sea's surface past a
+  //  gently shelving coast, a wedge of it with straight edges, but is where the texture's filtering reads under the
+  //  sea's level over land drawn over it (\`riverHidden\`).
   vec4 riverSea = texture2D(riverLakes, (vRiverWorld.xz / riverCell + 0.5) / riverSize);
-  if (vRiverWorld.y < ${glslNumber(
-    RIVER_LIFT
-  )} && riverSea.r < 0.0 && riverSea.g <= 0.01) discard;`
+  if (vRiverLand < 0.0 && riverSea.r < 0.0 && riverSea.g <= 0.01) discard;`
   )
   .replace(
     '#include <color_fragment>',
