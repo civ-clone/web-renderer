@@ -79,6 +79,7 @@ import {
   plotsOf,
   reachIn,
   reachOf,
+  ripened,
   spanAcross,
   spanInside,
 } from './plots';
@@ -2057,8 +2058,7 @@ const fields = (
       outline,
       fielded: ([u, v]) =>
         besides.some(
-          ([bu, bv]) =>
-            Math.hypot(bu - u, bv - v) < layer.place.radius * 0.2
+          ([bu, bv]) => Math.hypot(bu - u, bv - v) < layer.place.radius * 0.2
         ),
     }),
     { plots, ditches } = plotsOf({
@@ -2123,14 +2123,10 @@ const fields = (
       };
     }),
     // Where no plot with any of its rows laid is ripe, the first with some is, so a square always shows its crop.
-    withRows = laid.map(({ rows }) =>
-      rows.some(({ pieces }) => pieces.length > 0)
-    ),
-    first = laid.some(
-      ({ stage }, plot) => withRows[plot] === true && stage === 'ripe'
-    )
-      ? -1
-      : withRows.indexOf(true);
+    first = ripened(
+      laid.map(({ stage }) => stage),
+      laid.map(({ rows }) => rows.some(({ pieces }) => pieces.length > 0))
+    );
 
   laid.forEach(({ frame, stage: given, wide, rows }, plot) => {
     const stage = plot === first ? 'ripe' : given;

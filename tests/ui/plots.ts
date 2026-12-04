@@ -1,9 +1,14 @@
 // Fields' plots on the 3D map (#1512, docs/3d-renderer.md §5.4):
 //  - a frame turned to the fields' angle maps the ground into it and back;
-//  - a strip's span inside a square's outline, as the frame has it;
+//  - a strip's span inside a square's outline, as the frame has it, and as far as any of it reaches; a shape cut to it;
+//  - how far a square's fields reach: 0.9 of the way to an edge, but to within half a margin of one with fields
+//    across it, on squares and hexes;
 //  - the fields' angle: one of a few a patch's squares share on flat land, along the contours on a slope;
-//  - a square's plots: a few, apart by their margins, each meeting its fields, the first ripe, farmland never fallow,
-//    along the frame where the land's steep; ditches between their bands;
+//  - a square's plots: a few, apart by their margins, each meeting its fields, farmland never fallow, along the frame
+//    where the land's steep; ditches between their bands;
+//  - neighbours at one angle lay one grid: their bands and ditches line up across their edge, and a plot cut by it
+//    is at one stage and turned one way on both sides;
+//  - a square's neighbours with fields, for its own: not a city, a Wonder's square or one without;
 //  - laid: every square shows its crop ripe, some a young or fallow plot, farmland none fallow;
 //  - textured: its rows' points carry the way they run, nothing else's does.
 
@@ -22,12 +27,15 @@ import {
   Plot,
   fieldAngle,
   frameOf,
+  clipTo,
   plotsOf,
   reachIn,
+  reachOf,
+  ripened,
+  spanAcross,
   spanInside,
 } from '@civ-clone/ui-map-3d/overlay/plots';
 import { CROPS, CropKind } from '@civ-clone/ui-map-3d/overlay/crops';
-import { seededFraction } from '@civ-clone/ui-map-3d/ways';
 import { Color } from 'three';
 
 const failures: string[] = [];
@@ -106,6 +114,94 @@ const near = (a: number, b: number, within = 1e-9) => Math.abs(a - b) <= within,
       spanInside(diamond, 0.48, 0.1),
     ],
     [true, true, null]
+  );
+}
+
+// As far as any of a strip reaches inside a convex outline: past where both its edges are, to a corner between them;
+//  and a shape cut to an outline keeps what's inside.
+{
+  const diamond: Point[] = [
+      [0, -0.5],
+      [0.5, 0],
+      [0, 0.5],
+      [-0.5, 0],
+    ],
+    reached = spanAcross(diamond, 0, 0.2),
+    edged = spanAcross(diamond, 0.25, 0.1),
+    cut = clipTo(
+      [
+        [0, -0.1],
+        [1, -0.1],
+        [1, 0.1],
+        [0, 0.1],
+      ],
+      diamond
+    ),
+    area = (points: readonly Point[]) =>
+      Math.abs(
+        points.reduce((sum, [x, y], at) => {
+          const [nx, ny] = points[(at + 1) % points.length]!;
+
+          return sum + x * ny - nx * y;
+        }, 0) / 2
+      );
+
+  expect(
+    'a strip reaches a diamond’s corner between its edges, and as far as its wider edge off the middle; a shape cut to it keeps what’s inside, either way round',
+    [
+      reached !== null && near(reached[0], -0.5) && near(reached[1], 0.5),
+      edged !== null && near(edged[0], -0.3) && near(edged[1], 0.3),
+      cut.every(
+        ([x, y]) => x >= -1e-9 && Math.abs(x) + Math.abs(y) <= 0.5 + 1e-9
+      ),
+      near(area(cut), 0.5 * 0.2 - 0.1 * 0.1, 1e-9),
+      near(area(clipTo(cut, [...diamond].reverse())), area(cut), 1e-9),
+      spanAcross(diamond, 0.7, 0.2),
+    ],
+    [true, true, true, true, true, null]
+  );
+}
+
+// How far a square's fields reach: 0.9 of the way to each edge, as its outline scaled about its middle; to within half
+//  a margin of an edge with fields across it, the rest as they were; a hex's the same, by the neighbour across each
+//  edge, whichever way round its outline goes.
+{
+  const centre: Point = [3.5, 2.5],
+    square = squareAt(3, 2),
+    alone = reachOf({ centre, outline: square, fielded: () => false }),
+    // Fields to the east, across the edge whose mirror of the middle is (4.5, 2.5).
+    east = reachOf({
+      centre,
+      outline: square,
+      fielded: ([u, v]) => near(u, 4.5, 1e-6) && near(v, 2.5, 1e-6),
+    }),
+    hex = hexAt(3.5, 2.5, 0.5),
+    apothem = 0.5 * Math.cos(Math.PI / 6),
+    // Fields across the hex's eastern edge, its neighbour 2 apothems east.
+    hexEast = reachOf({
+      centre,
+      outline: [...hex].reverse(),
+      fielded: ([u, v]) =>
+        near(u, 3.5 + 2 * apothem, 1e-6) && near(v, 2.5, 1e-6),
+    }),
+    us = (points: readonly Point[]) => points.map(([u]) => u),
+    vs = (points: readonly Point[]) => points.map(([, v]) => v);
+
+  expect(
+    'fields reach 0.9 of the way to an edge, but to within half a margin of one with fields across it, on a square and a hex',
+    [
+      alone.every(
+        ([u, v], at) =>
+          near(u - 3.5, (square[at]![0] - 3.5) * FIELD.reach, 1e-9) &&
+          near(v - 2.5, (square[at]![1] - 2.5) * FIELD.reach, 1e-9)
+      ),
+      near(Math.max(...us(east)), 4 - FIELD.margin / 2, 1e-9),
+      near(Math.min(...us(east)), 3 + (1 - FIELD.reach) * 0.5, 1e-9),
+      near(Math.max(...vs(east)), 3 - (1 - FIELD.reach) * 0.5, 1e-9),
+      near(Math.max(...us(hexEast)), 3.5 + apothem - FIELD.margin / 2, 1e-9),
+      near(Math.min(...us(hexEast)), 3.5 - apothem * FIELD.reach, 1e-9),
+    ],
+    [true, true, true, true, true, true]
   );
 }
 
@@ -201,25 +297,19 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
     } = {}
   ) => {
     const centre: Point = [x + 0.5, 7.5],
-      angle = fieldAngle({ centre, period, heightAt: flat });
+      angle = fieldAngle({ centre, period, heightAt: flat }),
+      reach = reachOf({ centre, outline, fielded: () => false });
 
     return {
       angle,
-      outline,
-      ...plotsOf({
-        centre,
-        outline,
-        angle,
-        contour,
-        kind,
-        fraction: (n) => seededFraction(x * 7919 + 7, n),
-      }),
+      outline: reach,
+      ...plotsOf({ centre, reach, angle, contour, kind }),
     };
   };
 
 // A square's plots, on 40 squares: a few each; none nearer another than the margin between them; each meeting the
-//  square's fields where its rows are laid (half way across it); the first ripe; some young, some fallow, but on
-//  farmland none fallow; each along the fields' angle or across it, and along it where the land's steep; a ditch
+//  square's fields where its rows are laid (half way across it); some ripe, some young, some fallow, but on farmland
+//  none fallow; each along the fields' angle or across it, and along it where the land's steep; a ditch
 //  along each margin between bands, inside the fields.
 {
   const squares = Array.from({ length: 40 }, (_, x) => layout(x)),
@@ -246,10 +336,10 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
       Math.round(((plot.frame.angle - angle) * 2) / Math.PI);
 
   expect(
-    'a few plots each, apart by their margins, each meeting its fields; the first ripe, some young and fallow, farmland never fallow; along the angle or across it, along it where steep; ditches between bands inside the fields',
+    'a few plots each, apart by their margins, each meeting its fields; some ripe, some young and fallow, farmland never fallow; along the angle or across it, along it where steep; ditches between bands inside the fields',
     [
       [...squares, ...hexes].every(
-        ({ plots }) => plots.length >= 2 && plots.length <= 9
+        ({ plots }) => plots.length >= 2 && plots.length <= 12
       ),
       [...squares, ...hexes].every(({ plots }) =>
         plots.every((plot, at) =>
@@ -264,8 +354,9 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
       [...squares, ...hexes].every((square) =>
         square.plots.every((plot) => meets(square, plot))
       ),
-      squares.every(({ plots }) => plots[0]!.stage === 'ripe'),
-      stages.includes('young') && stages.includes('fallow'),
+      stages.includes('ripe') &&
+        stages.includes('young') &&
+        stages.includes('fallow'),
       farmland.every(({ plots }) =>
         plots.every(({ stage }) => stage !== 'fallow')
       ),
@@ -296,15 +387,143 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
       ),
       squares.some(({ ditches }) => ditches.length > 0),
     ],
-    [true, true, true, true, true, true, [0, 1], true, true, true]
+    [true, true, true, true, true, [0, 1], true, true, true]
   );
 }
 
-// A square of grassland `x` along, with `improvements`, its land as high as `heightAt` says, laid.
+// Neighbours at one angle lay one grid: on pairs of squares side by side at the same angle, each with fields across
+//  the edge between them, their ditches are on the same lines across the world, where their bands cross it; and most
+//  share plots (not where a cut of the grid falls on the edge), each the same on the ground on both sides (a cell of
+//  the grid), at the same stage and turned the same way.
+{
+  const pairs = Array.from({ length: 39 }, (_, x) => x).filter(
+      (x) =>
+        fieldAngle({ centre: [x + 0.5, 7.5], period, heightAt: flat }) ===
+        fieldAngle({ centre: [x + 1.5, 7.5], period, heightAt: flat })
+    ),
+    laidAt = (x: number, fielded: (across: Point) => boolean) => {
+      const centre: Point = [x + 0.5, 7.5],
+        angle = fieldAngle({ centre, period, heightAt: flat }),
+        reach = reachOf({ centre, outline: squareAt(x, 7), fielded });
+
+      return plotsOf({
+        centre,
+        reach,
+        angle,
+        contour: false,
+        kind: 'irrigation',
+      });
+    },
+    // A line across the frame, as the world has it: how far across it is from the world's origin.
+    worldT = (angle: number, [u, v]: Point) =>
+      -u * Math.sin(angle) + v * Math.cos(angle),
+    round = (value: number) => Math.round(value * 1e6) / 1e6,
+    checked = pairs.map((x) => {
+      const west = laidAt(x, ([u]) => near(u, x + 1.5, 1e-6)),
+        east = laidAt(x + 1, ([u]) => near(u, x + 0.5, 1e-6)),
+        angle = fieldAngle({ centre: [x + 0.5, 7.5], period, heightAt: flat }),
+        ditchLines = (square: typeof west) =>
+          new Set(
+            square.ditches.map(({ frame, t }) =>
+              round(worldT(angle, frame.at(0, t)))
+            )
+          ),
+        // A plot's corners on the ground, to a millionth.
+        placed = (plot: Plot) =>
+          cornersOf(plot)
+            .map(([u, v]) => `${round(u)},${round(v)}`)
+            .join(' '),
+        both = west.plots.flatMap((plot) => {
+          const other = east.plots.find(
+            ({ cell }) => cell[0] === plot.cell[0] && cell[1] === plot.cell[1]
+          );
+
+          return other === undefined ? [] : [[plot, other] as const];
+        });
+
+      return {
+        // Where the bands cross the edge between them (east and west, more than not), and have ditches.
+        shared:
+          Math.abs(Math.cos(angle)) < 0.7 ||
+          ditchLines(west).size === 0 ||
+          [...ditchLines(west)].some((line) => ditchLines(east).has(line)),
+        both: both.length,
+        same: both.every(
+          ([a, b]) =>
+            a.stage === b.stage &&
+            near(a.frame.angle, b.frame.angle, 1e-9) &&
+            placed(a) === placed(b)
+        ),
+      };
+    });
+
+  expect(
+    'neighbours at one angle share their ditches’ lines, and plots across the edge between them: the same on the ground, at one stage, turned one way',
+    [
+      pairs.length > 3,
+      checked.every(({ shared }) => shared),
+      checked.filter(({ both }) => both > 0).length > pairs.length / 2,
+      checked.every(({ same }) => same),
+    ],
+    [true, true, true, true]
+  );
+}
+
+// A square's neighbours with fields, for its own fields: irrigated or farmland, but not a city's square or a Wonder's;
+//  none listed for a square with no fields.
+{
+  const tile = (improvements: string[], city: unknown = null) => ({
+      improvements: improvements.map((_) => ({ _ })),
+      terrain: { _: 'Grassland', features: [] },
+      goodyHut: null,
+      city,
+    }),
+    around = [
+      { offset: [0, -1], tile: tile(['Irrigation']) },
+      { offset: [1, 0], tile: tile(['Irrigation', 'Farmland']) },
+      { offset: [0, 1], tile: tile(['Irrigation'], { name: 'A' }) },
+      { offset: [-1, 0], tile: tile(['Irrigation']), wonder: true },
+      { offset: [1, 1], tile: tile(['Road']) },
+      { offset: [-1, -1], tile: tile(['Farmland']) },
+    ];
+
+  expect(
+    'a square with fields lists its neighbours with fields, not a city or a Wonder’s square; one without lists none',
+    [
+      overlayFor(tile(['Irrigation']) as never, around as never)?.fields,
+      overlayFor(tile(['Road']) as never, around as never)?.fields,
+    ],
+    [
+      [
+        [0, -1],
+        [1, 0],
+        [-1, -1],
+      ],
+      undefined,
+    ]
+  );
+}
+
+// The plot made ripe so a square shows its crop: the first with rows, where none with rows is ripe (one with none
+//  that's ripe doesn't count); none where one with rows is ripe already, or none has rows.
+expect(
+  'where no plot laid with rows is ripe, the first laid with rows is made ripe; none where one is, or none has rows',
+  [
+    ripened(['young', 'fallow', 'young'], [false, true, true]),
+    ripened(['ripe', 'young', 'fallow'], [false, true, true]),
+    ripened(['young', 'ripe', 'fallow'], [true, true, false]),
+    ripened(['young', 'fallow'], [false, false]),
+  ],
+  [1, 1, -1, -1]
+);
+
+// A square of grassland `x` along, with `improvements`, its land as high as `heightAt` says, with fields across the
+//  edges to its neighbours `fields` (by offset), laid.
 const layOn = (
   x: number,
   improvements: string[],
-  heightAt: (u: number, v: number) => number = flat
+  heightAt: (u: number, v: number) => number = flat,
+  fields: (readonly [number, number])[] = []
 ): Soup => {
   const laid = soup(),
     place: OverlayPlace = {
@@ -327,21 +546,88 @@ const layOn = (
     };
 
   layOverlay(
-    overlayFor(
-      {
-        improvements: improvements.map((_) => ({ _ })),
-        terrain: { _: 'Grassland', features: [] },
-        goodyHut: null,
-        city: null,
-      } as never,
-      []
-    )!,
+    {
+      ...overlayFor(
+        {
+          improvements: improvements.map((_) => ({ _ })),
+          terrain: { _: 'Grassland', features: [] },
+          goodyHut: null,
+          city: null,
+        } as never,
+        []
+      )!,
+      fields,
+    },
     place,
     laid
   );
 
   return laid;
 };
+
+// Laid with fields across its east edge, a square's rows reach to within half a margin of it, cut along it there (a
+//  side of a triangle along it, not a corner stepped back from it), on most squares; and none past it. With none across it, none past 0.9 of the way there, nor past it to the west.
+{
+  const hex = (css: string) => new Color(css).getHexString(),
+    rowColours = new Set(
+      (Object.keys(CROPS) as CropKind[]).flatMap((crop) => [
+        hex(CROPS[crop].ground),
+        hex(youngOf(crop)),
+      ])
+    ).add(hex(FALLOW)),
+    // How far east and west a square's rows reach, from its middle.
+    reaching = (x: number, fields: (readonly [number, number])[]) => {
+      const laid = layOn(x, ['Irrigation'], flat, fields),
+        edge = x + 1 - FIELD.margin / 2;
+      let east = -Infinity,
+        west = Infinity,
+        // Triangles of its rows with a side along the edge: its rows' ends cut along it, not stepped back from it.
+        along = 0;
+
+      for (let point = 0; point < laid.positions.length / 3; point += 3) {
+        const on = [0, 1, 2].filter((corner) =>
+          near(laid.positions[(point + corner) * 3]!, edge, 1e-6)
+        ).length;
+
+        along += on >= 2 ? 1 : 0;
+      }
+
+      for (let point = 0; point < laid.positions.length / 3; point++) {
+        if (
+          rowColours.has(
+            new Color(
+              laid.colours[point * 3]!,
+              laid.colours[point * 3 + 1]!,
+              laid.colours[point * 3 + 2]!
+            ).getHexString()
+          )
+        ) {
+          east = Math.max(east, laid.positions[point * 3]! - (x + 0.5));
+          west = Math.min(west, laid.positions[point * 3]! - (x + 0.5));
+        }
+      }
+
+      return [east, west, along];
+    },
+    met = Array.from({ length: 20 }, (_, x) => reaching(x, [[1, 0]])),
+    alone = Array.from({ length: 20 }, (_, x) => reaching(x, []));
+
+  expect(
+    'with fields across its east edge, a square’s rows reach to within half a margin of it, and no further; without, 0.9 of the way',
+    [
+      met.every(([east]) => east <= 0.5 - FIELD.margin / 2 + 1e-9),
+      met.filter(
+        ([east, , along]) =>
+          near(east, 0.5 - FIELD.margin / 2, 1e-6) && along! > 0
+      ).length > 10,
+      met.every(([, west]) => west >= -0.45 - 1e-9),
+      alone.every(
+        ([east, west]) => east <= 0.45 + 1e-9 && west >= -0.45 - 1e-9
+      ),
+    ],
+    [true, true, true, true]
+  );
+}
 
 // Laid on 30 squares of grassland, and on 40 on slopes rising every way, steep enough that their rows follow the
 //  contours, and on three of them where the first plot, cut to the outline, has no rows: every square shows its crop

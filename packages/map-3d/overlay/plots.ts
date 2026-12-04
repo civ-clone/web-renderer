@@ -149,12 +149,17 @@ export const spanInside = (
   return low < high ? [low, high] : null;
 };
 
-/** A plot: in its frame (its rows along `s`), from corner to corner, at its stage. */
+/**
+ * A plot: in its frame (its rows along `s`), from corner to corner, at its stage; and its cell of the fields' grid,
+ *  its band and its place along it, which a neighbour at the same angle shares where the plot runs on across their
+ *  edge.
+ */
 export type Plot = {
   frame: Frame;
   from: readonly [number, number];
   to: readonly [number, number];
   stage: Stage;
+  cell: readonly [number, number];
 };
 
 /** A ditch along a margin between plots: along `t` in `frame`, from `s` to `s`. */
@@ -167,10 +172,13 @@ export type Ditch = {
 // A seeded fraction for a cell of the fields' grid: the `n`th for the cell (`k`, `j`) of the grid at `angle`, the
 //  same for every square that lays that grid, so neighbours at one angle agree on it. The angle's taken to a ten
 //  thousandth of a radian, a half turn round, as a patch's angle is exactly the same on each of its squares.
-const cellFraction = (angle: number, k: number, j: number, n: number): number => {
-  const turn = Math.round(
-    (((angle % Math.PI) + Math.PI) % Math.PI) * 10000
-  );
+const cellFraction = (
+  angle: number,
+  k: number,
+  j: number,
+  n: number
+): number => {
+  const turn = Math.round((((angle % Math.PI) + Math.PI) % Math.PI) * 10000);
 
   return seededFraction(
     Math.imul(turn, 73856093) ^ Math.imul(k, 19349663) ^ Math.imul(j, 83492791),
@@ -230,9 +238,9 @@ export const plotsOf = ({
       continue;
     }
 
-    // A ditch along the margin before the band, where that's inside the reach, as far along as the land between
-    //  them reaches.
-    if (e0 > low) {
+    // A ditch along the margin before the band, as far along as the land between them reaches: where there's room for
+    //  a band either side of it, inside the reach.
+    if (e0 - half - low >= FIELD.margin && high - e0 - half >= FIELD.margin) {
       const ditch = spanInside(polygon, e0, 0);
 
       if (ditch !== null) {
@@ -240,12 +248,15 @@ export const plotsOf = ({
       }
     }
 
-    const t0 = e0 > low ? e0 + half : low,
-      t1 = e1 < high ? e1 - half : high,
+    // The whole band, as the grid has it, whatever of it's inside the reach, so a neighbour's half of it is the same
+    //  and their rows line up: its rows are cut to the reach as they're laid.
+    const t0 = e0 + half,
+      t1 = e1 - half,
+      inside = Math.min(t1, high) - Math.max(t0, low),
       // How far along the frame the band reaches, over its whole width.
       span = spanAcross(polygon, (t0 + t1) / 2, t1 - t0);
 
-    if (t1 - t0 < FIELD.margin || span === null) {
+    if (inside < FIELD.margin || span === null) {
       continue;
     }
 
@@ -261,8 +272,9 @@ export const plotsOf = ({
         continue;
       }
 
-      const a = c0 > s0 ? c0 + half : s0,
-        b = c1 < s1 ? c1 - half : s1,
+      // The whole cell along the band too, for a turned plot's rows to line up with a neighbour's.
+      const a = c0 + half,
+        b = c1 - half,
         roll = cellFraction(angle, k, j, 540),
         stage: Stage =
           roll < odds.fallow
@@ -272,21 +284,33 @@ export const plotsOf = ({
             : 'ripe',
         turned = !contour && cellFraction(angle, k, j, 541) < 0.4;
 
-      if (b - a < FIELD.margin) {
+      if (Math.min(b, s1) - Math.max(a, s0) < FIELD.margin) {
         continue;
       }
 
       plots.push(
         turned
           ? // Its rows across the frame: in the frame turned a quarter, `s` there is `t` here, and `t` there `-s`.
-            { frame: across, from: [t0, -b], to: [t1, -a], stage }
-          : { frame, from: [a, t0], to: [b, t1], stage }
+            { frame: across, from: [t0, -b], to: [t1, -a], stage, cell: [k, j] }
+          : { frame, from: [a, t0], to: [b, t1], stage, cell: [k, j] }
       );
     }
   }
 
   return { plots, ditches };
 };
+
+/**
+ * Which of a square's plots, at their `stages`, `laid` with rows or not, is made ripe, so the square shows its crop:
+ *  the first laid with rows, where none laid with rows is ripe; otherwise none (-1), nor where none has rows.
+ */
+export const ripened = (
+  stages: readonly Stage[],
+  laid: readonly boolean[]
+): number =>
+  stages.some((stage, plot) => laid[plot] === true && stage === 'ripe')
+    ? -1
+    : laid.indexOf(true);
 
 /**
  * How far out a square's fields reach, about `centre`, inside its `outline` (convex): to `FIELD.reach` of the way to
@@ -333,10 +357,7 @@ export const reachOf = ({
 
     return Math.abs(det) < 1e-12
       ? ([cu + nu * d, cv + nv * d] as const)
-      : ([
-          cu + (e * nv - d * mv) / det,
-          cv + (d * mu - e * nu) / det,
-        ] as const);
+      : ([cu + (e * nv - d * mv) / det, cv + (d * mu - e * nu) / det] as const);
   });
 };
 
@@ -408,7 +429,7 @@ export const clipTo = (
         next.push(point);
       }
 
-      if ((here >= 0) !== (there >= 0)) {
+      if (here >= 0 !== there >= 0) {
         const f = here / (here - there);
 
         next.push([
