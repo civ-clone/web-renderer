@@ -1725,36 +1725,33 @@ export const routeLeaving = (
   from?: readonly [number, number]
 ): [number, number] | null => {
   const options = {
-      sway: ROUTE_SWAY,
-      ...(from === undefined ? {} : { from }),
-      ...(banked(place)
-        ? {
-            end: (way: readonly [number, number]) =>
-              bankEnd(place, way)?.point ?? null,
-          }
-        : {}),
-    },
-    leaving = leavingWay(place, offset, ways, options);
+    sway: ROUTE_SWAY,
+    ...(from === undefined ? {} : { from }),
+  };
 
-  if (leaving === null || from === undefined || !banked(place)) {
-    return leaving;
+  if (!banked(place)) {
+    return leavingWay(place, offset, ways, options);
   }
 
-  // Beside a river, kept off it, as the way it's paired with, back to back, has it too (`offTheRivers`).
-  const other =
-    ways.find((way) => {
-      if (way[0] === offset[0] && way[1] === offset[1]) {
-        return false;
-      }
+  const beside = {
+      ...options,
+      end: (way: readonly [number, number]) =>
+        bankEnd(place, way)?.point ?? null,
+    },
+    // Each way through kept off the rivers it's beside, the same for both its halves (`offTheRivers`).
+    kept = leavingWay(place, offset, ways, {
+      ...beside,
+      adjust: (line, one, other) =>
+        offTheRivers(place, from ?? place.centre, other, one, line),
+      adjustLeft: (way, own) =>
+        offTheRivers(place, from ?? place.centre, own, null, way),
+    });
 
-      const back = leavingWay(place, way, ways, options);
-
-      return (
-        back !== null && back[0] * leaving[0] + back[1] * leaving[1] < -0.999
-      );
-    }) ?? null;
-
-  return offTheRivers(place, from, offset, other, leaving);
+  // Where it can't be, a half beside a river eases onto its bank its own way, and one that isn't leaves as the way
+  //  through would, as before it was kept off them.
+  return kept !== null || bankEnd(place, offset) !== null
+    ? kept
+    : leavingWay(place, offset, ways, beside);
 };
 
 /**

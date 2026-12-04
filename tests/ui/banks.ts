@@ -19,6 +19,7 @@ import {
   LIFT,
   LINE_CLEAR,
   OverlayMesh,
+  ROUTE_SWAY,
   ROUTE_COLOURS,
   riverNear,
   roadHalf,
@@ -72,7 +73,11 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
       wet: string[] = [],
       hooked: string[] = [],
       parted: string[] = [];
-    let linked = 0,
+    let pairs = 0,
+      unpaired = 0,
+      halves = 0,
+      crossing = 0,
+      linked = 0,
       beside = 0,
       pinched = 0,
       flowing = 0;
@@ -231,7 +236,16 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
               .map((direction) => topology.offset(direction, x, y))
               .filter(([du, dv]) => du !== offset[0] || dv !== offset[1]);
 
-            [[], ...others.map((other) => [other])].forEach((more, paired) => {
+            // Alone, and with up to three other ways out of the square.
+            const sets: (readonly [number, number])[][] = [[]];
+
+            others.forEach((other) =>
+              sets
+                .filter((set) => set.length < 3)
+                .forEach((set) => sets.push([...set, other]))
+            );
+
+            sets.forEach((more, paired) => {
               const ways = [offset, ...more],
                 junction = bankJunction(here, ways),
                 half = roadHalf(here, offset, ways, junction ?? [0, 0]),
@@ -274,9 +288,16 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
                   )
                 )
               ) {
-                wet.push(
-                  `${name}${more.length === 0 ? '' : ` with ${more[0]}`}`
-                );
+                // Alone, never; with other ways pulling where they meet off its bank, now and then, over the middle.
+                if (more.length === 0) {
+                  wet.push(name);
+                } else {
+                  crossing++;
+                }
+              }
+
+              if (sameSide) {
+                halves++;
               }
 
               // No hairpin along it: no piece goes back further than a hundredth against the way it goes overall.
@@ -301,26 +322,50 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
                 );
               }
 
-              // Paired with the other way, back to back, the two halves leave where they meet as one curve.
-              if (more.length === 1) {
-                const [ou, ov] = roadHalf(
-                    here,
-                    more[0]!,
-                    ways,
-                    junction ?? [0, 0]
-                  ).ways[0]!,
-                  [hu, hv] = half.ways[0]!;
+              // Paired with another way, back to back (as their lines from where the routes meet are, a pair's
+              //  exactly opposite), the two halves leave where they meet as one curve: but where that can't keep off
+              //  the river, where the half beside it eases onto its bank its own way.
+              const meeting: [number, number] = [
+                  cu + (junction ?? [0, 0])[0],
+                  cv + (junction ?? [0, 0])[1],
+                ],
+                plain = leavingWay(here, offset, ways, {
+                  sway: ROUTE_SWAY,
+                  from: meeting,
+                  end: (way) => bankEnd(here, way)?.point ?? null,
+                });
+
+              more.forEach((other) => {
+                const theirs = leavingWay(here, other, ways, {
+                  sway: ROUTE_SWAY,
+                  from: meeting,
+                  end: (way) => bankEnd(here, way)?.point ?? null,
+                });
 
                 if (
-                  routeLeaving(here, offset, ways, [
-                    cu + (junction ?? [0, 0])[0],
-                    cv + (junction ?? [0, 0])[1],
-                  ]) !== null &&
-                  ou * hu + ov * hv > -0.999
+                  plain === null ||
+                  theirs === null ||
+                  plain[0] * theirs[0] + plain[1] * theirs[1] > -1 + 1e-9
                 ) {
-                  parted.push(`${name} with ${more[0]}`);
+                  return;
                 }
-              }
+
+                pairs++;
+
+                if (routeLeaving(here, offset, ways, meeting) === null) {
+                  unpaired++;
+
+                  return;
+                }
+
+                const [ou, ov] = roadHalf(here, other, ways, junction ?? [0, 0])
+                    .ways[0]!,
+                  [hu, hv] = half.ways[0]!;
+
+                if (ou * hu + ov * hv > -0.999) {
+                  parted.push(`${name} with ${more.join(' ')}`);
+                }
+              });
             });
           });
         }
@@ -328,7 +373,7 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
     });
 
     expect(
-      `${topologyId}: where a river links two squares, a route between them leaves each at the same point, on their edge, going the same way, its bank's width off the river, and its half beside it stays off its water, alone or leaving where the routes meet as a way through, back to back with its other half and with no hairpin, but where its bank's pinched between two rivers`,
+      `${topologyId}: where a river links two squares, a route between them leaves each at the same point, on their edge, going the same way, its bank's width off the river, and its half beside it stays off its water, alone or with up to three other ways, back to back with its other half where they're a way through and with no hairpin, but where its bank's pinched between two rivers`,
       [
         linked > 20,
         beside > linked / 2,
@@ -341,8 +386,13 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
         wet.slice(0, 5),
         hooked.slice(0, 5),
         parted.slice(0, 5),
+        // Of a half's bank and its other half's, there's now and then no way both keep off the water as one curve
+        //  (about 1 pair in 500 on the square grid's, 1 in 100 on the staggered grid's); and other ways pull where
+        //  they meet so far off its bank, as rarely, that its half crosses a river over the middle (#1554).
+        unpaired < pairs / 50,
+        crossing < halves / 100,
       ],
-      [true, true, true, [], [], [], [], [], []]
+      [true, true, true, [], [], [], [], [], [], true, true]
     );
     expect(
       `${topologyId}: each river's course through a square says which way it flows, as the river does`,

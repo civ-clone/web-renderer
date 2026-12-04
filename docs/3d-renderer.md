@@ -1262,12 +1262,18 @@ How plants are placed:
         up to 0.093 past): `Land` gives that square the route as it's drawn (`SquareOverlay#pastRoutes`), and its trees,
         houses and Wonder keep clear of it as of its own. Where neither fits, or the edge is only a corner, it's laid as
         it was, on the water.
-      - *Where its routes meet:* where a river runs through a square's middle, its roads and railroads meet off it,
-        on a bank (`bankJunction`, carried as `SquareOverlay#junction`, as on a mountain). `Land` tries places round
-        the middle on rings from 0.22 to 0.4 out, every 15° (`JUNCTION_TRIED`), keeps those a bank's width from every
-        river through the square, and takes the one nearest the furthest of the banks its routes keep to. Of those as
-        near, it takes the nearest the middle. Each half beside a river is eased from there onto its bank over its
-        first half (`bankHalf`); others leave as before, towards where each way leaves the square.
+      - *Where its routes meet:* where a river runs through a square's middle, its roads and railroads meet off it, on a
+        bank (`bankJunction`, carried as `SquareOverlay#junction`, as on a mountain). `Land` tries places round the
+        middle on rings from 0.22 to 0.4 out, every 15° (`JUNCTION_TRIED`), keeps those a bank's width from every river
+        through the square, and takes the one nearest the furthest of the banks its routes keep to. Of those as near, it
+        takes the nearest the middle. Each half beside a river is eased from there onto its bank over its first half
+        (`bankHalf`), joining it where it's nearest, so it never doubles back; others leave as before, towards where
+        each way leaves the square. A way through leaves there as one curve, its two halves back to back along its line
+        (`routeLeaving`), which is kept off the rivers the halves keep to the banks of: that line's way towards either
+        river is taken out (`offTheRivers`), once for the pair, where `leavingWay` pairs them (its `adjust`), so both
+        have the same; a way left over, merging into one, likewise. Where what's left would start a half back along its
+        bank, there's no one curve: the half beside the river eases onto its bank its own way, and its other half leaves
+        along the line as it was (1 pair in 500 on the debug page's square grids, 1 in 100 on the staggered grid).
       - *Where it has to cross:* a road across a river crosses once, on a bridge, from where its routes meet on one
         bank. Where a river's flow turns round at a square, its left bank does too, and the road crosses there. Where
         two rivers meet at a middle at a sharp angle, the bank between them may be too narrow for a place to meet,
