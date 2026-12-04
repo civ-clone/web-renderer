@@ -2431,6 +2431,8 @@ ids.forEach((topologyId) => {
 {
   const shared: number[][] = [],
     overlaps: number[][][] = [],
+    // Whether each chunk's water carries the land's height under each of its points (`RibbonMesh#land`).
+    landed: boolean[] = [],
     toSeas: number[] = [],
     deeps: number[] = [],
     worlds = ids.map((topologyId) => {
@@ -2500,6 +2502,14 @@ ids.forEach((topologyId) => {
               at % grid.chunksU,
               Math.floor(at / grid.chunksU)
             );
+
+            if (chunk.river !== null) {
+              landed.push(
+                chunk.river.land.length ===
+                  chunk.river.positions.length / 3 &&
+                  chunk.river.land.some((height) => height !== 0)
+              );
+            }
 
             chunk.river?.foam.forEach((white, point) => {
               const u = chunk.river!.positions[point * 3]! + chunk.u,
@@ -2571,7 +2581,7 @@ ids.forEach((topologyId) => {
   );
 
   expect(
-    'how deep the water is through the land, on each grid: all the way down its middles, none at its banks; up a river none the sea’s, at its mouth all of it; where two courses or chunks draw water at one place, as deep and as much the sea’s in each',
+    'how deep the water is through the land, on each grid: all the way down its middles, none at its banks; up a river none the sea’s, at its mouth all of it; where two courses or chunks draw water at one place, as deep and as much the sea’s in each; and each chunk’s water carries the land’s height under each point',
     [
       deeps.some((deep) => deep === 1),
       deeps.some((deep) => deep < 0.05),
@@ -2587,8 +2597,9 @@ ids.forEach((topologyId) => {
             Math.abs(toSea! - drawn[0]![1]!) < 1e-3
         )
       ),
+      landed.length > 0 && landed.every(Boolean),
     ],
-    [true, true, true, true, true, true]
+    [true, true, true, true, true, true, true]
   );
 }
 

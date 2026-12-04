@@ -22,8 +22,8 @@ import {
  *  each point, how white it is, from 0, still, to 1, all white water (`foamAt`), how far into the water it is, from 0
  *  at its bank to 1 down its middle (`deepAt`), how much it's the sea's water, from 0 up a river to 1 where a mouth
  *  comes down to the sea's level (`toSeaAt`), how high the land under it is, as drawn there, not lifted nor held at the
- *  sea's level (`land`), and which way it flows, two numbers, across and down, at most a unit
- *  long, none where it's still (`flowAt`).
+ *  sea's level (`land`), and which way it flows, two numbers, across and down, at most a unit long, none where it's
+ *  still (`flowAt`).
  */
 export type RibbonMesh = {
   positions: number[];

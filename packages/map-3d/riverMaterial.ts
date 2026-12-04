@@ -122,8 +122,9 @@ export const latticeOf = (
 
 /**
  * The material rivers' water is drawn in, on a world repeating every `period`, under a sky of colour `sky`, its strips
- *  each with a `foam`, a `deep` and a `toSea` at each point, each from 0 to 1, and the land's height under it (`land`); the land's points laid on `ground`, and
- *  how much of each one's water is a lake's in the alpha of `lakes` (`Water#texture`).
+ *  each with a `foam`, a `deep` and a `toSea` at each point, each from 0 to 1, and the land's height under it (`land`);
+ *  the land's points laid on `ground`, and how much of each one's water is a lake's in the alpha of `lakes`
+ *  (`Water#texture`).
  */
 export const riverMaterial = (
   period: {
