@@ -623,7 +623,10 @@ const landOf = (
   topologyId: TopologyId,
   width: number,
   height: number,
-  tileOf: (x: number, y: number) => { terrain: string; improvements: string[] }
+  tileOf: (
+    x: number,
+    y: number
+  ) => { terrain: string; improvements: string[]; city?: boolean }
 ) => {
   const land = new Land(
       new World({
@@ -636,7 +639,7 @@ const landOf = (
         tiles: Array.from({ length: width * height }, (_, at) => {
           const x = at % width,
             y = Math.floor(at / width),
-            { terrain, improvements } = tileOf(x, y),
+            { terrain, improvements, city = false } = tileOf(x, y),
             water = terrain === 'Ocean';
 
           return {
@@ -645,7 +648,15 @@ const landOf = (
             isWater: water,
             isLand: !water,
             goodyHut: null,
-            city: null,
+            city: city
+              ? {
+                  id: `City-${x}-${y}`,
+                  name: 'Town',
+                  growth: { size: 6 },
+                  player: {},
+                  improvements: [],
+                }
+              : null,
             units: [],
             improvements: improvements.map((_) => ({ _ })),
             terrain: { _: terrain, __: [terrain], features: [] },
@@ -721,6 +732,67 @@ const bridged = (laid: Map<string, OverlayMesh | null>): number => {
       bridged(across.laid) > 0,
     ],
     [0, [true, true, true, true, true, true, true], true]
+  );
+});
+
+// A city on the river, in the row: the roads either side of it meet its streets on the bank, where its streets end,
+//  not halfway, in the river, as its streets do; and a unit's path through it goes from one to the other without a
+//  jump.
+(['square', 'hex-odd-r'] as TopologyId[]).forEach((topologyId) => {
+  const width = 24,
+    inRow = (x: number) => x >= 20 || x <= 5,
+    { land, laid } = landOf(topologyId, width, 16, (x, y) => ({
+      terrain:
+        y === 8 && x === 6
+          ? 'Ocean'
+          : y === 8 && inRow(x)
+          ? 'River'
+          : 'Grassland',
+      improvements: y === 8 && inRow(x) && x !== 5 ? ['Road'] : [],
+      city: y === 8 && x === 1,
+    })),
+    into = land.roadPath(0, 8, 1, 8)!,
+    out = land.roadPath(1, 8, 2, 8)!,
+    // The longest step along a path but from or to a square's middle, where it starts and ends.
+    jump = (path: [number, number][]) =>
+      Math.max(
+        ...path
+          .slice(2, -1)
+          .map(([u, v], at) =>
+            Math.hypot(u - path[at + 1]![0], v - path[at + 1]![1])
+          )
+      );
+
+  const [cu, cv] = land.layout.centre(1, 8),
+    paving = new Color('#a39a88'),
+    far = [...laid.values()].flatMap((mesh) =>
+      mesh === null
+        ? []
+        : Array.from({ length: mesh.positions.length / 3 }, (_, at) => at)
+            .filter(
+              (at) =>
+                Math.abs(mesh.colours[at * 3]! - paving.r) < 1e-4 &&
+                Math.abs(mesh.colours[at * 3 + 1]! - paving.g) < 1e-4 &&
+                Math.abs(mesh.colours[at * 3 + 2]! - paving.b) < 1e-4
+            )
+            .map((at): [number, number] => [
+              mesh.positions[at * 3]! + mesh.u - cu,
+              mesh.positions[at * 3 + 2]! + mesh.v - cv,
+            ])
+            // Its streets, out past its plaza, towards the edges.
+            .filter(([u, v]) => Math.hypot(u, v) > 0.4)
+    );
+
+  expect(
+    `${topologyId}: the roads into a city on a river meet its streets on the bank, off the river's deck, with no jump`,
+    [
+      Math.abs(into.at(-2)![1]) > OFF_THE_DECK,
+      Math.abs(out[1]![1]) > OFF_THE_DECK,
+      jump(into) < 0.1,
+      jump(out) < 0.1,
+      far.length > 0 && far.every(([, v]) => Math.abs(v) > 0.12),
+    ],
+    [true, true, true, true, true]
   );
 });
 

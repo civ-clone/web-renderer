@@ -384,7 +384,6 @@ const pointsColoured = (mesh: OverlayMesh, css: string) => {
   );
 };
 
-
 expect(
   'triangles, a normal of length one and a colour at every point, relative to the chunk’s corner',
   [

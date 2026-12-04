@@ -58,7 +58,7 @@ import overlayMesh, {
 } from './overlay/overlayMesh';
 import { Pier, PierSide, pierOf, pierReach } from './overlay/docks';
 import { junctionOf } from './overlay/junctions';
-import { BankPlace, bankJunction } from './overlay/banks';
+import { BankPlace, bankEnd, bankJunction } from './overlay/banks';
 import {
   RouteLink,
   drawnLinks,
@@ -1812,13 +1812,27 @@ class Land {
       ],
       // From the leaving square's frame to the arriving one's.
       shift = [toEdge[0] - fromEdge[0], toEdge[1] - fromEdge[1]],
+      // Where a square that draws no half (a city, whose streets reach its edge) meets the edge: on the bank, where a
+      //  river runs through to the other square, as its streets do (`sprawl`); otherwise halfway.
+      reach = (
+        ax: number,
+        ay: number,
+        offset: readonly [number, number],
+        halfway: [number, number]
+      ): [number, number] => {
+        const end = bankEnd(this.#bankPlace(ax, ay), offset)?.point;
+
+        return end === undefined ? halfway : [end[0], end[1]];
+      },
       // From the middle of one, where a half may not start (where a square's routes meet beside a mountain's peak,
       //  `SquareOverlay#junction`), to the middle of the other, as a unit stands at each.
       path = [
-        ...[here, ...(leaving ?? [here, fromEdge])].map(
+        ...[here, ...(leaving ?? [here, reach(x, y, out, fromEdge)])].map(
           ([u, v]): [number, number] => [u + shift[0]!, v + shift[1]!]
         ),
-        ...(coming ?? [there, toEdge]).slice(0, -1).reverse(),
+        ...(coming ?? [there, reach(nx, ny, back, toEdge)])
+          .slice(0, -1)
+          .reverse(),
         there,
       ].filter(
         ([u, v], at, all) =>

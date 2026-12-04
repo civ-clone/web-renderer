@@ -115,7 +115,7 @@ import { STAND_REACH } from '../markers/standHeight';
 import { SWIM, leapLaid, loopCentre } from '../swimming';
 import { RIVER_LIFT, RibbonMesh, cutAlong, lay } from '../terrain/ribbons';
 import { isStill } from '../wind';
-import { bankEnd, bankHalf } from './banks';
+import { BankPlace, bankEnd, bankHalf } from './banks';
 import { FIELD_TILE } from '../terrain/surfaces';
 
 /**
@@ -1704,13 +1704,9 @@ export const routeWays = (
 export type RoutePlace = Pick<OverlayPlace, 'centre' | 'toward' | 'seed'> &
   Partial<Pick<OverlayPlace, 'outline' | 'rivers'>>;
 
-// Whether no river runs through the square, for its routes, so none keeps to a bank there.
-const bankless = (
-  place: RoutePlace
-): place is Pick<OverlayPlace, 'centre' | 'toward' | 'seed'> =>
-  place.outline === undefined ||
-  place.rivers === undefined ||
-  place.rivers.length === 0;
+// Whether a river runs through the square, for its routes, so they may keep to a bank there.
+const banked = (place: RoutePlace): place is RoutePlace & BankPlace =>
+  place.outline !== undefined && (place.rivers?.length ?? 0) > 0;
 
 /**
  * Which way the half of a route out of a square towards its neighbour `offset` away leaves the square's middle, as a
@@ -1731,9 +1727,9 @@ export const routeLeaving = (
   leavingWay(place, offset, ways, {
     sway: ROUTE_SWAY,
     ...(from === undefined ? {} : { from }),
-    ...(bankless(place)
-      ? {}
-      : { end: (way) => bankEnd(place, way)?.point ?? null }),
+    ...(banked(place)
+      ? { end: (way) => bankEnd(place, way)?.point ?? null }
+      : {}),
   });
 
 /**
@@ -1760,7 +1756,7 @@ export const roadHalf = (
     lineV = hv - cv,
     // Where it leaves the square, and the way it goes there: beside the river that links the squares, along it; or
     //  halfway, along the line.
-    bank = bankless(place) ? null : bankEnd(place, offset),
+    bank = banked(place) ? bankEnd(place, offset) : null,
     [mu, mv] = bank?.point ?? [hu, hv],
     // Where it starts, and how far it is from there to the edge.
     u = cu + junction[0],
@@ -1775,10 +1771,10 @@ export const roadHalf = (
 
   // Beside the river linking the squares, from where the routes meet on its bank: along it, its width off it.
   const beside =
-    bank === null
+    bank === null || !banked(place)
       ? null
       : bankHalf(
-          place as Required<RoutePlace>,
+          place,
           offset,
           [u, v],
           Math.max(ROAD_PIECES, Math.ceil((length * 1.02) / STEP))
@@ -2913,7 +2909,19 @@ const city = (layer: Layer, plan: CityPlan): void => {
     [u, v] = place.centre,
     // Where its units stand, in front of its buildings, which keep clear of them, as its disorder does.
     units: [number, number] = [u, v + IN_FRONT_OF_CITY],
-    { plaza, streets, lots, sites = {} } = sprawl(place, plan, units);
+    // Its streets meet the roads coming in where they leave their squares: beside a river, on its bank.
+    {
+      plaza,
+      streets,
+      lots,
+      sites = {},
+    } = sprawl(
+      banked(place)
+        ? { ...place, edge: (offset) => bankEnd(place, offset)?.point ?? null }
+        : place,
+      plan,
+      units
+    );
 
   // On a bridge's deck where it's over a river, as the roads that come into it are, so they meet it at its height.
   layer.disc(plaza.at, plaza.radius, PAVING, LIFT.road, 16, true);

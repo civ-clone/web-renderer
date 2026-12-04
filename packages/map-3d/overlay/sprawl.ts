@@ -24,6 +24,9 @@ export type SprawlPlace = {
   toward(offset: readonly [number, number]): readonly [number, number];
   // Whether a point is on this square.
   owns(u: number, v: number): boolean;
+  // Where a street out towards the neighbour `offset` away leaves the square, where it's not halfway to it: beside a
+  //  river linking them, on the bank the road it meets keeps to (`bankEnd`, `banks.ts`).
+  edge?(offset: readonly [number, number]): readonly [number, number] | null;
 };
 
 /**
@@ -439,19 +442,24 @@ export const sprawl = (
   inFront: Point
 ): CityLayout => {
   const [u, v] = place.centre,
-    streets = [...ways, ...quayOf(place, sea)].flatMap(
-      (offset): [Point, Point][] => {
-        const [nu, nv] = place.toward(offset),
-          edge: [number, number] = [(u + nu) / 2, (v + nv) / 2],
-          du = edge[0] - u,
-          dv = edge[1] - v,
-          length = Math.hypot(du, dv);
+    streets = [
+      ...ways.map((offset) => ({ offset, road: true })),
+      ...quayOf(place, sea).map((offset) => ({ offset, road: false })),
+    ].flatMap(({ offset, road }): [Point, Point][] => {
+      const [nu, nv] = place.toward(offset),
+        beside = road ? place.edge?.(offset) ?? null : null,
+        edge: [number, number] =
+          beside === null
+            ? [(u + nu) / 2, (v + nv) / 2]
+            : [beside[0], beside[1]],
+        du = edge[0] - u,
+        dv = edge[1] - v,
+        length = Math.hypot(du, dv);
 
-        return length === 0
-          ? []
-          : [[[u + (du / length) * PLAZA, v + (dv / length) * PLAZA], edge]];
-      }
-    ),
+      return length === 0
+        ? []
+        : [[[u + (du / length) * PLAZA, v + (dv / length) * PLAZA], edge]];
+    }),
     strips = streets.map(stripOf),
     // Where its landmarks stand (`landmarks.ts`), each facing its middle, as near it as there's room and as near the
     //  way its footing has it (a palace behind its plaza, to the north, away from its units, so it's seen past them
