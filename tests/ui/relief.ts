@@ -1607,6 +1607,15 @@ ids.forEach((topologyId) => {
         ...inside.flatMap(([x, y]) =>
           pointsIn(x, y).map(([u, v]) => ridged.height(u, v))
         )
+      ),
+      // How far over the land with no ridges each square inside the block rises somewhere: on a ridge's crest, where
+      //  knolls lowered alone would leave it lower.
+      raised = inside.map(([x, y]) =>
+        Math.max(
+          ...pointsIn(x, y).map(
+            ([u, v]) => ridged.height(u, v) - knolled.height(u, v)
+          )
+        )
       );
 
     expect(
@@ -1619,10 +1628,11 @@ ids.forEach((topologyId) => {
         topologyId !== 'square' || (differs(0, 8) && differs(0, 9)),
         inside.every(([x, y]) => differs(x, y)),
         highest > HILL_RIDGES.height[0],
+        raised.every((by) => by > 0.03),
         Math.max(...middles) < 0.13,
         stepsIn(ridged, layout, squares, () => false).slice(0, 3),
       ],
-      [0, false, true, true, true, true, []]
+      [0, false, true, true, true, true, true, []]
     );
   });
 

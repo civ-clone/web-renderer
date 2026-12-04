@@ -472,21 +472,21 @@ blended across squares.
   side of it, so most of the square's knolls are cut away, and the highest left is about 0.1 (of 0.27), where one broad
   hill kept 0.19 (of 0.23).
 - **Hills across squares** (`HILL_RIDGES`, #1517): as Civ1's hills run on a slant across neighbouring squares of hills,
-  where two Hills squares share an edge a long, low hill lies across it (`hillRidgeOf`, made by one of the pair and
-  kept for each square it reaches, as a range's ridge is), so a block of hills runs in ridges one way. Each is a raised
+  where two Hills squares share an edge a long, low hill lies across it (`hillRidgeOf`, made by one of the pair and kept
+  for each square it reaches, as a range's ridge is), so a block of hills runs in ridges one way. Each is a raised
   cosine over an ellipse round the middle of the edge, level along its crest for its middle 0.4 of its length either
-  way, 0.5 to 0.62 of the way between the middles long either way and 0.2 to 0.27 across, 0.15 to 0.21 high, seeded
-  from the pair; on squares, the pieces along a line on the slant join into one ridge, 0.2 to 0.25 high, with valleys
-  0.07 high between through the middles. Its crest runs at 45° from across, down and to the east as Civ1's do,
-  turned up to 30° either way by noise slowly over the world. It's drawn in to stay clear of both middles, so they stay
-  under 0.1 and units stand, roads meet and rivers run there as before; and left out where it'd run within 30° of the
-  way between them, as it'd lie between them rather than across it (on staggered iso every pair one way, on hex most).
-  It's there as
-  much as the blend's weight is Hills, none at 0.8 of it or less, so none on any other terrain, even at a corner where
-  three of four squares are Hills, and all of it from 0.95; so the land beside a block of hills, and a lone square of
-  hills, are as they were. As much as it's there, the squares' own knolls are lower, by up to three quarters, so a
-  block reads as its ridges with a few low knolls between. On hexes the slant crosses the grid's edges at mixed angles,
-  so its ridges are shorter and lumpier than on squares.
+  way, 0.5 to 0.62 of the way between the middles long either way and 0.2 to 0.27 across, 0.15 to 0.21 high, seeded from
+  the pair; on squares, the pieces along a line on the slant join into one ridge, about 0.18 to 0.28 high (on a world of
+  hills), with valleys about 0.08 to 0.12 high between through the middles. Its crest runs at 45° from across, down and
+  to the east as Civ1's do, turned by noise slowly over the world, never more than 30° either way. It's drawn in to stay
+  clear of both middles, so they stay about 0.1 high at most and units stand, roads meet and rivers run there as before;
+  and left out where it'd run within 30° of the way between them, as it'd lie between them rather than across it (on
+  staggered iso every pair one way, on hex most). It's there as much as the blend's weight is Hills, none at 0.8 of it
+  or less, so none on any other terrain, even at a corner where three of four squares are Hills, and all of it from
+  0.95; so the land beside a block of hills, and a lone square of hills, are as they were. As much as it's there, a
+  square's own knolls are lower, by up to three quarters, where a ridge across one of its edges is its own (one through
+  it from beside it leaves them as they are), so a block reads as its ridges with a few low knolls between. On hexes the
+  slant crosses the grid's edges at mixed angles, so its ridges are shorter and lumpier than on squares.
 - **Blending:**
   - A point takes its square and that square's neighbours (from the topology), each weighted by a smooth kernel of its
     distance from the square's middle (Wendland C2, radius 1.2 squares).

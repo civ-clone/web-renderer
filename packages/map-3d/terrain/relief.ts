@@ -355,19 +355,19 @@ export type Knoll = { u: number; v: number; reach: number; height: number };
 /**
  * Hills that run across squares (#1517), as Civ1's do: where two Hills squares share an edge, a long, low hill lies
  *  across it on a slant, so a block of hills is ridges running one way rather than a set of hills to each square. Each
- *  is a raised cosine over an ellipse round the middle of the edge they share, level along its crest for `crest` of
- *  its length either way: `length` from there along its crest and `width` across it, each a share of the way between
- *  the squares' middles, and `height` high, in world units, from the first to the second of each, seeded from the
- *  pair. Its crest runs `slant` from across (the way down and to the east, as Civ1's), turned up to `turn` either way
- *  by noise over the world, so it isn't the same everywhere; drawn in where it would come within `clear` of either
+ *  is a raised cosine over an ellipse round the middle of the edge they share, level along its crest for `crest` of its
+ *  length either way: `length` from there along its crest and `width` across it, each a share of the way between the
+ *  squares' middles, and `height` high, in world units, from the first to the second of each, seeded from the pair. Its
+ *  crest runs `slant` from across (the way down and to the east, as Civ1's), turned no more than `turn` either way by
+ *  noise over the world, so it isn't the same everywhere; drawn in where it would come within `clear` of either
  *  square's middle (as a share of its ellipse, so 1 is its edge), so units stand, roads meet and rivers run between
  *  them, as between knolls; and left out where that leaves it under `least` long, or where it runs within `askew` of
  *  the way between them, as it'd lie between them rather than across it. It's there as much as the land round it is
  *  Hills, by the blend's weights: none at `share[0]` or less, so none on a square of anything else, even at a corner
  *  where three of four squares are Hills; all of it from `share[1]`. So the land beside a block of hills is never
- *  lifted. And on a square with a ridge across one of its own edges, as much as one's there, its own knolls
- *  (`KNOLLS`) are lower, by up to `knolls` of their height, so a block of hills reads as its ridges, with a few low
- *  knolls between; a square with none keeps its knolls as they are.
+ *  lifted. And on a square with a ridge across one of its own edges, as much as one's there, its own knolls (`KNOLLS`)
+ *  are lower, by up to `knolls` of their height, so a block of hills reads as its ridges, with a few low knolls
+ *  between; a square with none keeps its knolls as they are.
  */
 export const HILL_RIDGES = {
   length: [0.5, 0.62],
