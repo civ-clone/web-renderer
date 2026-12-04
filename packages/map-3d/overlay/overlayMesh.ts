@@ -113,7 +113,7 @@ import {
 import { FLOOR, bedOf, pondAt } from '../terrain/rivers';
 import { STAND_REACH } from '../markers/standHeight';
 import { SWIM, leapLaid, loopCentre } from '../swimming';
-import { RIVER_LIFT, cutAlong } from '../terrain/ribbons';
+import { RIVER_LIFT, RibbonMesh, cutAlong, lay } from '../terrain/ribbons';
 import { FIELD_TILE } from '../terrain/surfaces';
 
 /**
@@ -225,6 +225,17 @@ export type OverlayMesh = {
   // Where the chunk's corner is in its points' fields' texture, along their rows and across them, as far into a tile
   //  of it (`FIELD_TILE`): so a plot's texture runs on across the edge between two chunks (`overlayMaterial.ts`).
   grainShift: Float32Array;
+  // Its water, a field's ditches and the channel feeding them, relative to the corner, drawn with the rivers'
+  //  (`riverMaterial.ts`): each point's foam, how far into the water it is, how much it's the sea's (none) and which way
+  //  it flows; none where it has none.
+  water: {
+    positions: Float32Array;
+    indices: Uint32Array;
+    foam: Float32Array;
+    deep: Float32Array;
+    toSea: Float32Array;
+    flow: Float32Array;
+  } | null;
   haze: { positions: Float32Array; colours: Float32Array };
   smoke: { positions: Float32Array; colours: Float32Array };
   plants: { [model: string]: Float32Array };
@@ -259,6 +270,8 @@ export type Soup = {
   grained: number[];
   haze: { positions: number[]; colours: number[] };
   smoke: { positions: number[]; colours: number[] };
+  // Water laid on it, a field's ditches and the channel feeding them, drawn as the rivers' is (`terrain/ribbons.ts`).
+  water: RibbonMesh;
   plants: Map<string, number[]>;
   swimmers: Map<string, number[]>;
 };
@@ -271,6 +284,14 @@ export const soup = (): Soup => ({
   grained: [],
   haze: { positions: [], colours: [] },
   smoke: { positions: [], colours: [] },
+  water: {
+    positions: [],
+    indices: [],
+    foam: [],
+    deep: [],
+    toSea: [],
+    flow: [],
+  },
   plants: new Map(),
   swimmers: new Map(),
 });
@@ -323,7 +344,6 @@ const STEP = 0.06,
   BALLAST = '#5f5953',
   RAIL = '#a9abae',
   SLEEPER = '#5e432b',
-  DITCH = '#4f87b0',
   STONE = '#9d968a',
   TARMAC = '#4a4c50',
   WOOD = '#6b4a2e',
@@ -881,6 +901,146 @@ class Layer {
       lift,
       colourOf(css),
       false
+    );
+  }
+
+  /**
+   * Water `width` wide along `points`, a ditch's or a channel's, drawn as a river's is (`Soup#water`): mitred where it
+   *  bends, so its pieces neither overlap nor part; laid on the land as a river's is, cut along its cells (`lay`),
+   *  but `LIFT.ditch` over it, over the fields' rows, and never raised onto the sea; deepest down its middle, none
+   *  at its banks; flowing along it, from its first point to its last, `speed` of a river's flow; never white.
+   */
+  waterway(
+    points: readonly (readonly [number, number])[],
+    width: number,
+    speed: number
+  ): void {
+    // Which way each length runs, a unit long; none where two points are one.
+    const lengths = points
+        .slice(1)
+        .map((to, at) => {
+          const from = points[at]!,
+            length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+
+          return length === 0
+            ? null
+            : ([
+                (to[0] - from[0]) / length,
+                (to[1] - from[1]) / length,
+                from,
+                to,
+                length,
+              ] as const);
+        })
+        .filter((length) => length !== null),
+      half = width / 2;
+
+    if (lengths.length === 0) {
+      return;
+    }
+
+    // Each corner's two sides: across the way in and the way out, mitred, but no further out than twice its width
+    //  (where it turns back on itself by more than two thirds of a half turn).
+    const across = lengths.length + 1,
+      sides = Array.from({ length: across }, (_, at) => {
+        const [iu, iv] = lengths[Math.max(0, at - 1)]!,
+          [ou, ov] = lengths[Math.min(lengths.length - 1, at)]!,
+          point = at === 0 ? lengths[0]![2] : lengths[at - 1]![3],
+          // Across the mitre, to the left of the way.
+          nu = -(iv + ov),
+          nv = iu + ou,
+          norm = Math.hypot(nu, nv),
+          // How far out along it the sides are, so they're `half` from either length's middle.
+          out =
+            norm < 1e-9
+              ? half
+              : half / Math.max(0.5, (nu * -iv + nv * iu) / norm);
+
+        return norm < 1e-9
+          ? ([
+              [point[0] - iv * half, point[1] + iu * half],
+              [point[0] + iv * half, point[1] - iu * half],
+            ] as const)
+          : ([
+              [point[0] + (nu / norm) * out, point[1] + (nv / norm) * out],
+              [point[0] - (nu / norm) * out, point[1] - (nv / norm) * out],
+            ] as const);
+      }),
+      // How far a point is from the water's middle, across the nearest length of it.
+      fromMiddle = (u: number, v: number) =>
+        Math.min(
+          ...lengths.map(([du, dv, from, , length]) => {
+            const along = Math.max(
+              0,
+              Math.min(length, (u - from[0]) * du + (v - from[1]) * dv)
+            );
+
+            return Math.hypot(
+              u - from[0] - du * along,
+              v - from[1] - dv * along
+            );
+          })
+        ),
+      // Which way the nearest length runs.
+      wayAt = (u: number, v: number): readonly [number, number] => {
+        let best = lengths[0]!,
+          nearest = Infinity;
+
+        lengths.forEach((length) => {
+          const [du, dv, from, , size] = length,
+            along = Math.max(
+              0,
+              Math.min(size, (u - from[0]) * du + (v - from[1]) * dv)
+            ),
+            distance = Math.hypot(
+              u - from[0] - du * along,
+              v - from[1] - dv * along
+            );
+
+          if (distance < nearest) {
+            nearest = distance;
+            best = length;
+          }
+        });
+
+        return [best[0] * speed, best[1] * speed];
+      },
+      { heightAt, spacing } = this.place,
+      // Either side of its middle (`lay` winds each to face up).
+      pieces = lengths.flatMap((_, at): [number, number][][] => {
+        const [left0, right0] = sides[at]!,
+          [left1, right1] = sides[at + 1]!,
+          middle0: [number, number] = [
+            (left0[0] + right0[0]) / 2,
+            (left0[1] + right0[1]) / 2,
+          ],
+          middle1: [number, number] = [
+            (left1[0] + right1[0]) / 2,
+            (left1[1] + right1[1]) / 2,
+          ];
+
+        return [
+          [[...left0], [...left1], middle1, middle0],
+          [middle0, middle1, [...right1], [...right0]],
+        ];
+      });
+
+    lay(
+      this.soup.water,
+      pieces,
+      {
+        at: (u, v) => heightAt(u, v),
+        spacingU: spacing?.[0] ?? UNCUT,
+        spacingV: spacing?.[1] ?? UNCUT,
+      },
+      {
+        lift: LIFT.ditch,
+        // On the land as it is, even under the sea, where the rivers' shader hides it, not raised onto its surface.
+        sea: -Infinity,
+        shade: () => 0,
+        deep: (u, v) => Math.max(0, Math.min(1, 1 - fromMiddle(u, v) / half)),
+        flow: wayAt,
+      }
     );
   }
 
@@ -2051,7 +2211,8 @@ const fields = (
   terrain: string,
   claims: readonly (readonly [number, number, number])[],
   walks: Walks,
-  fielded: readonly (readonly [number, number])[] = []
+  fielded: readonly (readonly [number, number])[] = [],
+  watered: readonly (readonly [number, number])[] = []
 ): void => {
   const { centre, inner, period, latitude, outline } = layer.place,
     latitudeAt = layer.place.latitudeAt ?? (() => latitude),
@@ -2084,12 +2245,12 @@ const fields = (
       contour: steepness(layer.place) >= FIELD.slopeTo,
       kind,
     }),
-    // What's in a frame's way, as it has them: houses' corners, rivers' channels.
-    inFrame = (frame: Frame) => ({
+    // What's in a frame's way, as it has them: houses' corners, rivers' channels, and any `more` channels.
+    inFrame = (frame: Frame, more: Layer['channels'] = []) => ({
       houses: houses.map((corners) =>
         corners.map(([u, v]) => frame.into(u, v))
       ),
-      channels: layer.channels.map(
+      channels: [...layer.channels, ...more].map(
         ([a, b, reach]) =>
           [frame.into(...a), frame.into(...b), reach] as [
             readonly [number, number],
@@ -2099,11 +2260,37 @@ const fields = (
       ),
     });
 
-  // Each plot's rows, as far as they're laid: cut to the fields' reach and clear of what's in their way, and where
-  //  their plants may stand, wholly inside it.
+  // The ditches as they're laid, clear of what's in their way: each piece's ends on the ground.
+  const pieces = ditches.flatMap(({ frame, t, span }) => {
+      const { houses: around, channels } = inFrame(frame);
+
+      return rowAround(span[0], span[1], t, DITCH_WIDE, around, channels).map(
+        ([a, b]) => [frame.at(a, t), frame.at(b, t)] as const
+      );
+    }),
+    feeder = feederOf(layer, pieces, reach, watered, houses),
+    // The channel feeding them, which the rows give way to, as they do to a river's.
+    feeding: Layer['channels'] =
+      feeder === null
+        ? []
+        : feeder
+            .slice(1)
+            .map(
+              (
+                to,
+                at
+              ): [
+                readonly [number, number],
+                readonly [number, number],
+                number
+              ] => [feeder[at]!, to, FEEDER.wide / 2]
+            );
+
+  // Each plot's rows, as far as they're laid: cut to the fields' reach and clear of what's in their way, the channel
+  //  feeding the ditches too, and where their plants may stand, wholly inside it.
   const laid = plots.map(({ frame, from, to, stage }) => {
       const polygon = reachIn(frame, reach),
-        { houses: around, channels } = inFrame(frame),
+        { houses: around, channels } = inFrame(frame, feeding),
         // About `width` apart (up to a quarter more, rather than squeezing in a row), filling the plot.
         rows = Math.max(1, Math.ceil((to[1] - from[1]) / width - 0.25)),
         step = (to[1] - from[1]) / rows,
@@ -2140,14 +2327,14 @@ const fields = (
     }),
     // Lays a plot's rows at `stage`, and sows them, or only counts what would stand there where it's `dry`: how many
     //  of its plants stand bigger than a shoot.
-    lay = (plot: number, stage: Stage, dry = false): number => {
+    layPlot = (plot: number, stage: Stage, dry = false): number => {
       const { frame, wide, rows } = laid[plot]!;
 
       return rows.reduce(
-        (standing, { row, t, polygon, sown: inside, pieces }) => {
+        (standing, { row, t, polygon, sown: inside, pieces: runs }) => {
           const crop = sown[row % sown.length]!;
 
-          return pieces.reduce((more, [a, b], piece) => {
+          return runs.reduce((more, [a, b], piece) => {
             // Its ends cut to the reach, textured along its rows (`OverlayMesh#grain`).
             const corners = dry
               ? []
@@ -2203,7 +2390,7 @@ const fields = (
     },
     ripe = laid.flatMap(({ stage }, plot) => (stage === 'ripe' ? [plot] : [])),
     // The ripe plots first, and how many of their plants stand.
-    standing = ripe.reduce((count, plot) => count + lay(plot, 'ripe'), 0),
+    standing = ripe.reduce((count, plot) => count + layPlot(plot, 'ripe'), 0),
     // Where none of theirs stands (none's ripe, or a ripe plot's rows are too short for one, or roads leave them no
     //  room), the plot where the most would stand is made ripe, so a square always shows its crop standing.
     first =
@@ -2212,30 +2399,246 @@ const fields = (
         : ripened(
             laid.map(({ stage }) => stage),
             laid.map(({ stage }, plot) =>
-              stage === 'ripe' ? 0 : lay(plot, 'ripe', true)
+              stage === 'ripe' ? 0 : layPlot(plot, 'ripe', true)
             )
           );
 
   laid.forEach(({ stage }, plot) => {
     if (stage !== 'ripe') {
-      lay(plot, plot === first ? 'ripe' : stage);
+      layPlot(plot, plot === first ? 'ripe' : stage);
     }
   });
 
-  ditches.forEach(({ frame, t, span }) => {
-    const { houses: around, channels } = inFrame(frame);
+  // Each flowing away from where the channel feeding them comes from; the one it meets, either way from it.
+  pieces.forEach(([a, b]) => {
+    const from = feeder?.[0] ?? layer.place.centre,
+      [upstream, downstream] =
+        Math.hypot(a[0] - from[0], a[1] - from[1]) <=
+        Math.hypot(b[0] - from[0], b[1] - from[1])
+          ? [a, b]
+          : [b, a],
+      meets = feeder?.[feeder.length - 1],
+      onIt =
+        meets !== undefined &&
+        distanceTo(meets[0], meets[1], a, b) <= DITCH_WIDE;
 
-    rowAround(span[0], span[1], t, DITCH_WIDE, around, channels).forEach(
-      ([a, b]) =>
-        layer.strip(
-          frame.at(a, t),
-          frame.at(b, t),
-          DITCH_WIDE,
-          DITCH,
-          LIFT.ditch
-        )
-    );
+    if (onIt) {
+      const [mu, mv] = meets!,
+        dl = Math.hypot(b[0] - a[0], b[1] - a[1]),
+        along = Math.max(
+          0,
+          Math.min(
+            dl,
+            ((mu - a[0]) * (b[0] - a[0]) + (mv - a[1]) * (b[1] - a[1])) / dl
+          )
+        ),
+        at: [number, number] = [
+          a[0] + ((b[0] - a[0]) * along) / dl,
+          a[1] + ((b[1] - a[1]) * along) / dl,
+        ];
+
+      layer.waterway([at, a], DITCH_WIDE, DITCH_FLOW);
+      layer.waterway([at, b], DITCH_WIDE, DITCH_FLOW);
+    } else {
+      layer.waterway([upstream, downstream], DITCH_WIDE, DITCH_FLOW);
+    }
   });
+
+  if (feeder !== null) {
+    layer.waterway(feeder, FEEDER.wide, FEEDER.flow);
+  }
+};
+
+/**
+ * The channel feeding a square's ditches (`pieces`, each's ends) from the water its fields are irrigated from: a river
+ *  through the square (`OverlayPlace#rivers`, the points of its courses on the square itself, not a neighbour's
+ *  reaching in), from inside its water where it comes nearest them; or else the sea beside it (`watered`, its
+ *  neighbours that are, by offset), from a little past the edge towards it, cut back to where it comes ashore. To the
+ *  nearest ditch's bank, or where there's none, the nearest of the fields' `reach`; bending a seeded way, gently
+ *  (`FEEDER`), or the other way or straight where that would take it among the `houses` (footprints). Its points,
+ *  from where it starts to where it meets them; none where there's no water to feed them from, or no way clear of
+ *  the houses.
+ */
+export const feederOf = (
+  layer: Pick<Layer, 'place'>,
+  pieces: readonly (readonly [
+    readonly [number, number],
+    readonly [number, number]
+  ])[],
+  reach: readonly (readonly [number, number])[],
+  watered: readonly (readonly [number, number])[],
+  houses: readonly (readonly (readonly [number, number])[])[]
+): [number, number][] | null => {
+  const { centre, rivers = [], seed, owns } = layer.place,
+    // Where it'd meet the fields from (`u`, `v`): the nearest point of a ditch, or of the reach's edge.
+    meeting = (u: number, v: number): [number, number] => {
+      const lines =
+        pieces.length > 0
+          ? pieces
+          : reach.map(
+              (corner, at) => [corner, reach[(at + 1) % reach.length]!] as const
+            );
+      let best: [number, number] = [centre[0], centre[1]],
+        nearest = Infinity;
+
+      lines.forEach(([a, b]) => {
+        const du = b[0] - a[0],
+          dv = b[1] - a[1],
+          size = du * du + dv * dv,
+          t =
+            size === 0
+              ? 0
+              : Math.max(
+                  0,
+                  Math.min(1, ((u - a[0]) * du + (v - a[1]) * dv) / size)
+                ),
+          at: [number, number] = [a[0] + du * t, a[1] + dv * t],
+          distance = Math.hypot(u - at[0], v - at[1]);
+
+        if (distance < nearest) {
+          nearest = distance;
+          best = at;
+        }
+      });
+
+      return best;
+    },
+    // Where it could start: each point on the square along each river's course, out into its water towards the
+    //  fields; or, where none is, a little past the edge towards each neighbour that's water.
+    fromRivers = rivers.flatMap(({ points, widths, pond }) =>
+      points.flatMap(([u, v], at): [number, number][] => {
+        if (!owns(u, v)) {
+          return [];
+        }
+
+        const [mu, mv] = meeting(u, v),
+          distance = Math.hypot(mu - u, mv - v) || 1,
+          // How far its water reaches that way: a pond's shore, a river's half-width.
+          edge =
+            ((pond ?? null) !== null
+              ? pondAt(pond!, Math.atan2(mv - v, mu - u))
+              : widths[at] ?? 0) * FEEDER.into;
+
+        return [
+          [u + ((mu - u) / distance) * edge, v + ((mv - v) / distance) * edge],
+        ];
+      })
+    ),
+    starts: [number, number][] =
+      fromRivers.length > 0
+        ? fromRivers
+        : watered.map((offset): [number, number] => {
+            const [tu, tv] = layer.place.toward(offset);
+
+            return [
+              centre[0] + (tu - centre[0]) * FEEDER.past,
+              centre[1] + (tv - centre[1]) * FEEDER.past,
+            ];
+          });
+
+  if (starts.length === 0) {
+    return null;
+  }
+
+  // The nearest start to the fields, and where it meets them, back from the ditch's middle to its bank.
+  const [start, end] = starts
+      .map((start) => [start, meeting(start[0], start[1])] as const)
+      .reduce((best, pair) =>
+        Math.hypot(pair[1][0] - pair[0][0], pair[1][1] - pair[0][1]) <
+        Math.hypot(best[1][0] - best[0][0], best[1][1] - best[0][1])
+          ? pair
+          : best
+      ),
+    length = Math.hypot(end[0] - start[0], end[1] - start[1]);
+
+  if (length < DITCH_WIDE) {
+    return null;
+  }
+
+  const back = pieces.length > 0 ? DITCH_WIDE / 2 : 0,
+    to: [number, number] = [
+      end[0] - ((end[0] - start[0]) / length) * back,
+      end[1] - ((end[1] - start[1]) / length) * back,
+    ],
+    // Bending one way or the other, its middle as far as `FEEDER.bend` of its length off the straight.
+    bend = (fraction(seed, 7300) * 2 - 1) * FEEDER.bend * length,
+    steps = Math.max(2, Math.ceil(length / FEEDER.step)),
+    // Its way, bending `by`, from 0 at its start to 1 where it meets them.
+    curveOf =
+      (by: number) =>
+      (t: number): [number, number] => {
+        const s = 1 - t,
+          control = [
+            (start[0] + to[0]) / 2 - ((to[1] - start[1]) / length) * by,
+            (start[1] + to[1]) / 2 + ((to[0] - start[0]) / length) * by,
+          ] as const;
+
+        return [
+          s * s * start[0] + 2 * s * t * control[0] + t * t * to[0],
+          s * s * start[1] + 2 * s * t * control[1] + t * t * to[1],
+        ];
+      },
+    // Each house's bounds, `GAP` and the channel's half-width round it.
+    room = GAP + FEEDER.wide / 2,
+    bounds = houses.map((corners) => [
+      Math.min(...corners.map(([cu]) => cu)) - room,
+      Math.max(...corners.map(([cu]) => cu)) + room,
+      Math.min(...corners.map(([, cv]) => cv)) - room,
+      Math.max(...corners.map(([, cv]) => cv)) + room,
+    ]),
+    // Whether a way keeps clear of every house, at every point of it.
+    clear = (curve: (t: number) => [number, number]) =>
+      Array.from({ length: steps * 2 + 1 }, (_, at) =>
+        curve(at / (steps * 2))
+      ).every(([u, v]) =>
+        bounds.every(
+          ([left, right, top, bottom]) =>
+            u < left! || u > right! || v < top! || v > bottom!
+        )
+      ),
+    curve = [bend, -bend, 0].map(curveOf).find(clear);
+
+  if (curve === undefined) {
+    return null;
+  }
+
+  const { heightAt } = layer.place,
+    // Whether its way's on the square's own land there, not on the sea nor a neighbour's.
+    onLand = (t: number) => {
+      const [u, v] = curve(t);
+
+      return heightAt(u, v) > 0 && owns(u, v);
+    },
+    // Where it first comes onto it, from the sea: none of it's laid on the sea's surface, nor across a neighbour.
+    ashore = Array.from({ length: steps + 1 }, (_, at) => at / steps).find(
+      onLand
+    );
+
+  if (ashore === undefined) {
+    return null;
+  }
+
+  // Where its way crosses the coast (or the square's edge), between its last point off its land and its first on it.
+  let [low, high] = [Math.max(0, ashore - 1 / steps), ashore];
+
+  if (ashore > 0) {
+    for (let halve = 0; halve < 12; halve++) {
+      const middle = (low + high) / 2;
+
+      if (onLand(middle)) {
+        high = middle;
+      } else {
+        low = middle;
+      }
+    }
+  }
+
+  return [
+    curve(high),
+    ...Array.from({ length: steps + 1 }, (_, at) => at / steps)
+      .filter((t) => t > high + 1e-9)
+      .map(curve),
+  ];
 };
 
 // How steep the land is at a square's middle, rising for a unit across, as `fieldAngle` has it.
@@ -2254,7 +2657,23 @@ export const FALLOW = '#7b6448';
 
 // A ditch's width; and a young crop's green, how far its row's colour is towards it, and how big its plants are
 //  against a ripe crop's.
-const DITCH_WIDE = 0.016,
+export const DITCH_WIDE = 0.016,
+  // How fast a ditch's water flows, of a river's (`Layer#waterway`).
+  DITCH_FLOW = 0.3,
+  // The channel feeding a square's ditches (`feederOf`): how wide; how fast it flows; how far its middle bends off the
+  //  straight, of its length; how long its pieces are; how far into a river's water it starts, of the water's
+  //  half-width, so it meets it with no gap; and how far towards a neighbour that's water, of the way to its middle,
+  //  before it's cut back to where it comes ashore.
+  FEEDER = {
+    wide: 0.024,
+    flow: 0.5,
+    bend: 0.12,
+    step: 0.04,
+    into: 0.8,
+    past: 0.9,
+  } as const,
+  // How far apart the land's cells are, where it's not said, for water laid on it (`Layer#waterway`): none between.
+  UNCUT = 1e4,
   YOUNG = { green: '#6e9a3c', share: 0.55, size: 0.6 } as const;
 
 /** A young crop's row's colour: its ripe colour, `YOUNG.share` of the way to `YOUNG.green`. */
@@ -4071,14 +4490,13 @@ export const MINE_COLOURS = {
 } as const;
 
 /**
- * The colours fields are drawn in: each crop's rows (`crops.ts`), ripe and young, a fallow plot's bare earth, and the
- *  ditches between them.
+ * The colours fields are drawn in: each crop's rows (`crops.ts`), ripe and young, and a fallow plot's bare earth (their
+ *  ditches are water, `Soup#water`).
  */
 export const FIELD_COLOURS: readonly string[] = [
   ...CROP_GROUNDS,
   ...(Object.keys(CROPS) as CropKind[]).map(youngOf),
   FALLOW,
-  DITCH,
 ];
 
 /**
@@ -7905,7 +8323,8 @@ export const layOverlay = (
       overlay.wonder === undefined
         ? { lanes: [], stands: [], paths: [] }
         : walks,
-      overlay.fields ?? []
+      overlay.fields ?? [],
+      overlay.watered ?? []
     );
   }
 
@@ -8028,6 +8447,17 @@ export const meshOf = (u: number, v: number, laid: Soup): OverlayMesh => {
     colours: new Float32Array(laid.colours),
     grain,
     grainShift: grainShiftOf(grain, u, v),
+    water:
+      laid.water.indices.length === 0
+        ? null
+        : {
+            positions: relative(laid.water.positions),
+            indices: new Uint32Array(laid.water.indices),
+            foam: new Float32Array(laid.water.foam),
+            deep: new Float32Array(laid.water.deep),
+            toSea: new Float32Array(laid.water.toSea),
+            flow: new Float32Array(laid.water.flow),
+          },
     haze: {
       positions: relative(laid.haze.positions),
       colours: new Float32Array(laid.haze.colours),

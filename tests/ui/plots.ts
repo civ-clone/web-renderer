@@ -8,17 +8,26 @@
 //    where the land's steep; ditches between their bands;
 //  - neighbours at one angle lay one grid: their bands and ditches line up across their edge, and a plot cut by it
 //    is at one stage and turned one way on both sides;
-//  - a square's neighbours with fields, for its own: not a city, a Wonder's square or one without;
+//  - a square's neighbours with fields, for its own: not a city, a Wonder's square or one without; and those that are
+//    sea, to feed them from;
 //  - laid: every square shows its crop ripe, some a young or fallow plot, farmland none fallow;
 //  - laid: a crop's plants stand on ripe rows on every square, where the only ripe plots graze its reach, or have
 //    no room for one, too;
 //  - textured: its rows' points carry the way they run, nothing else's does;
-//  - and a plot's texture runs on across the edge between two chunks, at every angle.
+//  - and a plot's texture runs on across the edge between two chunks, at every angle;
+//  - its ditches are water, flowing slower than a river, deep down their middles; fed by a channel from a river through
+//    it or from the sea beside it, none of it on the sea, each piece flowing away from where it's fed; none fed where
+//    there's no water, nor from a neighbour's river reaching in; a pond feeding it from inside its shore; the channel
+//    clear of buildings, and the rows giving way to it.
 
 import overlayFor from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import {
+  DITCH_FLOW,
+  DITCH_WIDE,
   FALLOW,
+  FEEDER,
   OverlayPlace,
+  feederOf,
   PLANT_NUMBERS,
   SHOOTS,
   Soup,
@@ -44,6 +53,8 @@ import {
 import { CROPS, CropKind } from '@civ-clone/ui-map-3d/overlay/crops';
 import { Color } from 'three';
 import { FIELD_TILE } from '@civ-clone/ui-map-3d/terrain/surfaces';
+import { RIVER_WIDTH, pondAt } from '@civ-clone/ui-map-3d/terrain/rivers';
+import { GAP } from '@civ-clone/ui-map-3d/overlay/sprawl';
 
 const failures: string[] = [];
 let checks = 0;
@@ -518,6 +529,29 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
       undefined,
     ]
   );
+
+  const sea = (offset: [number, number]) => ({
+      offset,
+      tile: { ...tile([]), terrain: { _: 'Ocean', features: [] } },
+    }),
+    coast = [...around, sea([0, 1]), sea([1, -1])];
+
+  expect(
+    'a square with fields lists its neighbours that are sea, to feed them from; one without lists none',
+    [
+      overlayFor(tile(['Irrigation']) as never, coast as never)?.watered,
+      overlayFor(tile(['Irrigation']) as never, around as never)?.watered,
+      overlayFor(tile(['Road']) as never, coast as never)?.watered,
+    ],
+    [
+      [
+        [0, 1],
+        [1, -1],
+      ],
+      [],
+      undefined,
+    ]
+  );
 }
 
 // The plot made ripe so a square shows its crop standing: the one where most of its plants would stand, where none
@@ -535,14 +569,15 @@ expect(
 );
 
 // A square of grassland `x` along, with `improvements`, its land as high as `heightAt` says, with fields across the
-//  edges to its neighbours `fields` (by offset), laid.
-const layOn = (
+//  edges to its neighbours `fields` (by offset), and beside water at `watered` (by offset), laid.
+const farmOn = (
   x: number,
   improvements: string[],
   heightAt: (u: number, v: number) => number = flat,
   fields: (readonly [number, number])[] = [],
-  extra: Partial<OverlayPlace> = {}
-): Soup => {
+  extra: Partial<OverlayPlace> = {},
+  watered: (readonly [number, number])[] = []
+): { laid: Soup; farm: ReturnType<typeof layOverlay>['farm'] } => {
   const laid = soup(),
     place: OverlayPlace = {
       centre: [x + 0.5, 7.5],
@@ -564,7 +599,7 @@ const layOn = (
       ...extra,
     };
 
-  layOverlay(
+  const { farm } = layOverlay(
     {
       ...overlayFor(
         {
@@ -576,13 +611,18 @@ const layOn = (
         []
       )!,
       fields,
+      watered,
     },
     place,
     laid
   );
 
-  return laid;
+  return { laid, farm };
 };
+
+// The same, laid, without its farm's buildings.
+const layOn = (...args: Parameters<typeof farmOn>): Soup =>
+  farmOn(...args).laid;
 
 // Laid with fields across its east edge, a square's rows reach to within half a margin of it, cut along it there (a
 //  side of a triangle along it, not a corner stepped back from it), on most squares; and none past it. With none
@@ -958,6 +998,497 @@ const layOn = (
       ),
     ],
     [0, [false, false, true, true]]
+  );
+}
+
+// A square's water (`Soup#water`), each point of it: where it is, how fast and which way it flows, and how deep.
+type Wet = { u: number; v: number; flow: Point; speed: number; deep: number };
+
+const wetOf = ({ water }: Soup): Wet[] =>
+    Array.from({ length: water.positions.length / 3 }, (_, at) => {
+      const flow = [water.flow[at * 2]!, water.flow[at * 2 + 1]!] as const;
+
+      return {
+        u: water.positions[at * 3]!,
+        v: water.positions[at * 3 + 2]!,
+        flow,
+        speed: Math.hypot(...flow),
+        deep: water.deep[at]!,
+      };
+    }),
+  // A ditch's water, and a feeder's, by how fast it flows.
+  ditchesOf = (wet: Wet[]) =>
+    wet.filter(({ speed }) => near(speed, DITCH_FLOW, 1e-6)),
+  feedersOf = (wet: Wet[]) =>
+    wet.filter(({ speed }) => near(speed, FEEDER.flow, 1e-6)),
+  xs = Array.from({ length: 12 }, (_, at) => at * 2);
+
+// With no water beside it, a square's ditches are water, flowing as a river's does but slower, deepest down their
+//  middles and shallow at their banks, inside the square; with nothing to feed them from, there's no channel.
+{
+  const wet = xs.map((x) => [x, wetOf(layOn(x, ['Irrigation']))] as const);
+
+  expect(
+    'ditches are water, flowing slower than a river, deep down their middles, none at their banks, inside the square; with no water beside it, no channel feeds them',
+    [
+      wet.filter(([, points]) => points.length > 0).length >= 10,
+      wet.every(([, points]) => ditchesOf(points).length === points.length),
+      wet.every(([, points]) =>
+        points.every(({ deep }) => deep >= 0 && deep <= 1)
+      ),
+      wet.every(
+        ([, points]) =>
+          points.length === 0 ||
+          (points.some(({ deep }) => deep > 0.9) &&
+            points.some(({ deep }) => deep < 0.1))
+      ),
+      wet.every(([x, points]) =>
+        points.every(
+          ({ u, v }) =>
+            u >= x - 1e-9 && u <= x + 1 + 1e-9 && v >= 7 - 1e-9 && v <= 8 + 1e-9
+        )
+      ),
+    ],
+    [true, true, true, true, true]
+  );
+}
+
+// With a river down its west side, a channel feeds its ditches from the river: from inside the river's water, to a
+//  ditch's bank, flowing east, away from the river, faster than the ditches; and the ditches flow away from where it
+//  meets them, most of their water.
+{
+  const fed = xs.map((x) => {
+    const course = x + 0.15,
+      river = {
+        points: [
+          [course, 7],
+          [course, 7.5],
+          [course, 8],
+        ] as const,
+        widths: [RIVER_WIDTH, RIVER_WIDTH, RIVER_WIDTH],
+        levels: [0.15, 0.15, 0.15],
+      },
+      wet = wetOf(layOn(x, ['Irrigation'], flat, [], { rivers: [river] })),
+      feeder = feedersOf(wet),
+      ditches = ditchesOf(wet),
+      // Down its middle, where it starts, by the river (furthest west, as it flows east), and where it meets a ditch
+      //  (nearest one's middle).
+      middle = feeder.filter(({ deep }) => deep > 1 - 1e-6),
+      ditchMiddles = ditches.filter(({ deep }) => deep > 1 - 1e-6),
+      start = middle.reduce<Wet | null>(
+        (best, point) => (best === null || point.u < best.u ? point : best),
+        null
+      ),
+      apart = (a: Wet, b: Wet) => Math.hypot(a.u - b.u, a.v - b.v),
+      meets = middle.reduce<Wet | null>(
+        (best, point) =>
+          best === null ||
+          Math.min(...ditchMiddles.map((ditch) => apart(point, ditch))) <
+            Math.min(...ditchMiddles.map((ditch) => apart(best, ditch)))
+            ? point
+            : best,
+        null
+      ),
+      // Each ditch's piece of water, as it's laid uncut: its six points, three across each end.
+      pieces = Array.from({ length: ditches.length / 6 }, (_, at) =>
+        ditches.slice(at * 6, at * 6 + 6)
+      );
+
+    return {
+      feeder,
+      ditches,
+      fromRiver:
+        feeder.length > 0 &&
+        Math.min(...feeder.map(({ u }) => u)) <= course + RIVER_WIDTH,
+      toDitch:
+        meets !== null &&
+        ditches.some(
+          ({ u, v }) => Math.hypot(u - meets.u, v - meets.v) <= FEEDER.wide
+        ),
+      east: feeder.every(({ flow }) => flow[0] > 0),
+      // Where it meets a ditch along it, two pieces flow away from there, opposite ways.
+      split:
+        meets !== null &&
+        pieces.some((one) =>
+          pieces.some(
+            (other) =>
+              one !== other &&
+              one[0]!.flow[0] * other[0]!.flow[0] +
+                one[0]!.flow[1] * other[0]!.flow[1] <
+                0 &&
+              [one, other].every((piece) =>
+                piece.some(
+                  (point) =>
+                    point.deep > 1 - 1e-6 &&
+                    apart(point, meets) <= DITCH_WIDE &&
+                    piece.every(
+                      ({ u, v }) =>
+                        (u - point.u) * piece[0]!.flow[0] +
+                          (v - point.v) * piece[0]!.flow[1] >=
+                        -1e-9
+                    )
+                )
+              )
+          )
+        ),
+      // Each piece flows from its end nearer where the channel starts, or from where it meets them, either way.
+      away:
+        ditches.length % 6 === 0 &&
+        pieces.every((piece) => {
+          const [du, dv] = piece[0]!.flow,
+            ends = piece
+              .filter(({ deep }) => deep > 1 - 1e-6)
+              .sort((a, b) => a.u * du + a.v * dv - (b.u * du + b.v * dv)),
+            [up, down] = [ends[0]!, ends[ends.length - 1]!];
+
+          return (
+            ends.length === 2 &&
+            piece.every(({ flow }) => near(flow[0], du) && near(flow[1], dv)) &&
+            (start === null ||
+              apart(up, start) <= apart(down, start) ||
+              (meets !== null && apart(up, meets) <= DITCH_WIDE))
+          );
+        }),
+    };
+  });
+
+  expect(
+    'with a river beside its fields, a channel feeds them from inside its water to a ditch’s bank, flowing away from the river, faster than the ditches, which flow away from it',
+    [
+      fed.filter(
+        ({ feeder, ditches }) => feeder.length > 0 && ditches.length > 0
+      ).length >= 8,
+      fed.every(({ feeder, fromRiver }) => feeder.length === 0 || fromRiver),
+      fed.every(
+        ({ feeder, toDitch, ditches }) =>
+          feeder.length === 0 || ditches.length === 0 || toDitch
+      ),
+      fed.every(({ east }) => east),
+      fed.every(({ away }) => away),
+      fed.some(({ split }) => split),
+      FEEDER.flow > DITCH_FLOW && FEEDER.wide > DITCH_WIDE,
+    ],
+    [true, true, true, true, true, true, true]
+  );
+}
+
+// Beside the sea to the east, its shore 0.85 across the square, a channel feeds its ditches from where it comes
+//  ashore, none of it out on the sea; with the sea there but not said to be, none.
+{
+  const coast = xs.map((x) => {
+    const shore = x + 0.85,
+      heightAt = (u: number) => Math.min(0.2, (shore - u) * 0.5),
+      feeder = feedersOf(
+        wetOf(layOn(x, ['Irrigation'], heightAt, [], {}, [[1, 0]]))
+      ),
+      unsaid = feedersOf(wetOf(layOn(x, ['Irrigation'], heightAt)));
+
+    return {
+      feeder,
+      ashore: feeder.every(({ u }) => u <= shore + FEEDER.wide),
+      reaches:
+        feeder.length > 0 &&
+        Math.max(...feeder.map(({ u }) => u)) >= shore - FEEDER.wide,
+      unsaid: unsaid.length,
+    };
+  });
+
+  expect(
+    'beside the sea, a channel feeds its fields from the shore, none of it out on the sea; none where the sea isn’t said to be beside it',
+    [
+      coast.filter(({ feeder }) => feeder.length > 0).length >= 8,
+      coast.every(({ ashore }) => ashore),
+      coast.every(({ feeder, reaches }) => feeder.length === 0 || reaches),
+      coast.every(({ unsaid }) => unsaid === 0),
+    ],
+    [true, true, true, true]
+  );
+}
+
+// A river's course that only reaches in from the neighbour to the west feeds nothing; with the sea beside it to the
+//  east too, the channel comes from the sea. A pond in the square feeds it from inside its shore that way, wherever
+//  its shore's widest.
+{
+  const shore = Array.from({ length: 12 }, (_, at) =>
+      at >= 5 && at <= 7 ? 0.3 : 0.12
+    ),
+    results = xs.map((x) => {
+      const beside = {
+          points: [
+            [x - 0.05, 7],
+            [x - 0.05, 7.5],
+            [x - 0.05, 8],
+          ] as const,
+          widths: [RIVER_WIDTH, RIVER_WIDTH, RIVER_WIDTH],
+          levels: [0.15, 0.15, 0.15],
+        },
+        coastal = (u: number) => Math.min(0.2, (x + 0.85 - u) * 0.5),
+        alone = feedersOf(
+          wetOf(layOn(x, ['Irrigation'], flat, [], { rivers: [beside] }))
+        ),
+        fromSea = feedersOf(
+          wetOf(
+            layOn(x, ['Irrigation'], coastal, [], { rivers: [beside] }, [
+              [1, 0],
+            ])
+          )
+        ),
+        middle: Point = [x + 0.2, 7.5],
+        pond = {
+          points: [middle],
+          // As a pond's are, its shore's furthest.
+          widths: [0.3],
+          levels: [0.15],
+          pond: shore,
+        },
+        fromPond = feedersOf(
+          wetOf(layOn(x, ['Irrigation'], flat, [], { rivers: [pond] }))
+        ).filter(({ deep }) => deep > 1 - 1e-6),
+        // Its start: its middle's point nearest the pond's.
+        start = fromPond.reduce<Wet | null>(
+          (best, point) =>
+            best === null ||
+            Math.hypot(point.u - middle[0], point.v - middle[1]) <
+              Math.hypot(best.u - middle[0], best.v - middle[1])
+              ? point
+              : best,
+          null
+        );
+
+      return {
+        alone: alone.length,
+        fromSea:
+          fromSea.length > 0 &&
+          Math.min(...fromSea.map(({ u }) => u)) > x + 0.3,
+        fromPond: fromPond.length > 0,
+        inside:
+          start === null ||
+          Math.hypot(start.u - middle[0], start.v - middle[1]) <=
+            pondAt(
+              shore,
+              Math.atan2(start.v - middle[1], start.u - middle[0])
+            ) +
+              1e-6,
+      };
+    });
+
+  expect(
+    'a river only reaching in from a neighbour feeds nothing, and the sea beside it does instead; a pond feeds it from inside its shore that way',
+    [
+      results.every(({ alone }) => alone === 0),
+      results.filter(({ fromSea }) => fromSea).length >= 8,
+      results.filter(({ fromPond }) => fromPond).length >= 8,
+      results.every(({ inside }) => inside),
+    ],
+    [true, true, true, true]
+  );
+}
+
+// Fed from a river, the channel keeps clear of the farm's buildings, and the crops' rows give way to it: none of a
+//  row's points lies in its water.
+{
+  const hex = (css: string) => new Color(css).getHexString(),
+    rowColours = new Set(
+      (Object.keys(CROPS) as CropKind[]).flatMap((crop) => [
+        hex(CROPS[crop].ground),
+        hex(youngOf(crop)),
+      ])
+    ).add(hex(FALLOW)),
+    // Whether (`u`, `v`) is inside the triangle `a`, `b`, `c`, by more than a hair.
+    inside = (u: number, v: number, a: Wet, b: Wet, c: Wet) => {
+      const side = (p: Wet, q: Wet) =>
+          (q.u - p.u) * (v - p.v) - (q.v - p.v) * (u - p.u),
+        [ab, bc, ca] = [side(a, b), side(b, c), side(c, a)];
+
+      return (
+        (ab > 1e-9 && bc > 1e-9 && ca > 1e-9) ||
+        (ab < -1e-9 && bc < -1e-9 && ca < -1e-9)
+      );
+    },
+    results = xs.map((x) => {
+      const course = x + 0.15,
+        river = {
+          points: [
+            [course, 7],
+            [course, 7.5],
+            [course, 8],
+          ] as const,
+          widths: [RIVER_WIDTH, RIVER_WIDTH, RIVER_WIDTH],
+          levels: [0.15, 0.15, 0.15],
+        },
+        { laid, farm } = farmOn(x, ['Irrigation'], flat, [], {
+          rivers: [river],
+        }),
+        wet = wetOf(laid),
+        feeder = feedersOf(wet),
+        triangles = Array.from(
+          { length: laid.water.indices.length / 3 },
+          (_, at) =>
+            [0, 1, 2].map(
+              (corner) => wet[laid.water.indices[at * 3 + corner]!]!
+            )
+        ).filter((corners) =>
+          corners.every(({ speed }) => near(speed, FEEDER.flow, 1e-6))
+        ),
+        // The rows' triangles, each's three corners.
+        rows = Array.from(
+          { length: laid.positions.length / 9 },
+          (_, at) => at * 3
+        )
+          .filter((at) =>
+            rowColours.has(
+              new Color(
+                laid.colours[at * 3]!,
+                laid.colours[at * 3 + 1]!,
+                laid.colours[at * 3 + 2]!
+              ).getHexString()
+            )
+          )
+          .map((at) =>
+            [0, 1, 2].map(
+              (corner) =>
+                ({
+                  u: laid.positions[(at + corner) * 3]!,
+                  v: laid.positions[(at + corner) * 3 + 2]!,
+                } as Wet)
+            )
+          );
+
+      return {
+        fed: feeder.length > 0,
+        farmed: farm.length > 0,
+        clear: feeder.every(({ u, v }) =>
+          farm.every(
+            (corners) =>
+              u < Math.min(...corners.map(([cu]) => cu)) - GAP ||
+              u > Math.max(...corners.map(([cu]) => cu)) + GAP ||
+              v < Math.min(...corners.map(([, cv]) => cv)) - GAP ||
+              v > Math.max(...corners.map(([, cv]) => cv)) + GAP
+          )
+        ),
+        // None of its water's points in a row, nor any of a row's in its water.
+        giveWay:
+          feeder.every(({ u, v }) =>
+            rows.every(([a, b, c]) => !inside(u, v, a!, b!, c!))
+          ) &&
+          rows.every((corners) =>
+            corners.every(({ u, v }) =>
+              triangles.every(([a, b, c]) => !inside(u, v, a!, b!, c!))
+            )
+          ),
+      };
+    });
+
+  expect(
+    'fed from a river, the channel keeps clear of the farm’s buildings, and the crops’ rows give way to it',
+    [
+      results.filter(({ fed, farmed }) => fed && farmed).length >= 6,
+      results.every(({ clear }) => clear),
+      results.every(({ giveWay }) => giveWay),
+    ],
+    [true, true, true]
+  );
+}
+
+// The channel keeps clear of a building in its way, bending the other way or going straight; where none of those is
+//  clear, there's none.
+{
+  const x = 4,
+    place: OverlayPlace = {
+      centre: [x + 0.5, 7.5],
+      toward: ([dx, dy]) => [x + 0.5 + dx, 7.5 + dy],
+      radius: 0.5,
+      inner: 0.5,
+      heightAt: flat,
+      seed: 11,
+      latitude: 0.5,
+      outline: squareAt(x, 7),
+      owns: (u, v) => Math.floor(u) === x && Math.floor(v) === 7,
+      around: [],
+      period,
+      rivers: [
+        {
+          points: [[x + 0.1, 7.5]],
+          widths: [RIVER_WIDTH],
+          levels: [0.15],
+        },
+      ],
+    },
+    // A ditch across its way, to the east.
+    pieces = [
+      [
+        [x + 0.8, 7.2],
+        [x + 0.8, 7.8],
+      ],
+    ] as const,
+    box = (u: number, v: number, r: number) =>
+      [
+        [u - r, v - r],
+        [u + r, v - r],
+        [u + r, v + r],
+        [u - r, v + r],
+      ] as Point[],
+    free = feederOf({ place }, pieces, [], [], [])!,
+    // A building on its way, where it bends furthest.
+    middle = free[Math.floor(free.length / 2)]!,
+    around = feederOf(
+      { place },
+      pieces,
+      [],
+      [],
+      [box(middle[0], middle[1], 0.01)]
+    ),
+    blocked = feederOf({ place }, pieces, [], [], [box(x + 0.45, 7.5, 0.2)]),
+    clearOf = (
+      way: [number, number][] | null,
+      [u, v]: readonly [number, number],
+      r: number
+    ) =>
+      way !== null &&
+      way.every(
+        ([wu, wv]) =>
+          Math.max(Math.abs(wu - u), Math.abs(wv - v)) >
+          r + GAP + FEEDER.wide / 2 - 1e-9
+      );
+
+  expect(
+    'the channel keeps clear of a building in its way, the other way round it; with none clear, there’s none',
+    [
+      free.length > 2,
+      clearOf(free, middle, 0.01),
+      clearOf(around, middle, 0.01),
+      blocked,
+    ],
+    [true, false, true, null]
+  );
+}
+
+// With the sea only diagonally beside it, past its south-east corner, the channel comes ashore on the square itself,
+//  never across a neighbour's land beside that corner.
+{
+  const results = xs.map((x) => {
+    const heightAt = (u: number, v: number) =>
+        Math.min(0.2, (x + 7.9 - u - v + 1) * 0.5),
+      feeder = feedersOf(
+        wetOf(layOn(x, ['Irrigation'], heightAt, [], {}, [[1, 1]]))
+      ),
+      w = FEEDER.wide;
+
+    return {
+      fed: feeder.length > 0,
+      own: feeder.every(
+        ({ u, v }) => u >= x - w && u <= x + 1 + w && v >= 7 - w && v <= 8 + w
+      ),
+    };
+  });
+
+  expect(
+    'with the sea only diagonally beside it, the channel comes ashore on the square itself',
+    [
+      results.filter(({ fed }) => fed).length >= 6,
+      results.every(({ own }) => own),
+    ],
+    [true, true]
   );
 }
 
