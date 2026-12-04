@@ -2327,14 +2327,14 @@ const fields = (
     }),
     // Lays a plot's rows at `stage`, and sows them, or only counts what would stand there where it's `dry`: how many
     //  of its plants stand bigger than a shoot.
-    lay = (plot: number, stage: Stage, dry = false): number => {
+    layPlot = (plot: number, stage: Stage, dry = false): number => {
       const { frame, wide, rows } = laid[plot]!;
 
       return rows.reduce(
-        (standing, { row, t, polygon, sown: inside, pieces }) => {
+        (standing, { row, t, polygon, sown: inside, pieces: runs }) => {
           const crop = sown[row % sown.length]!;
 
-          return pieces.reduce((more, [a, b], piece) => {
+          return runs.reduce((more, [a, b], piece) => {
             // Its ends cut to the reach, textured along its rows (`OverlayMesh#grain`).
             const corners = dry
               ? []
@@ -2390,7 +2390,7 @@ const fields = (
     },
     ripe = laid.flatMap(({ stage }, plot) => (stage === 'ripe' ? [plot] : [])),
     // The ripe plots first, and how many of their plants stand.
-    standing = ripe.reduce((count, plot) => count + lay(plot, 'ripe'), 0),
+    standing = ripe.reduce((count, plot) => count + layPlot(plot, 'ripe'), 0),
     // Where none of theirs stands (none's ripe, or a ripe plot's rows are too short for one, or roads leave them no
     //  room), the plot where the most would stand is made ripe, so a square always shows its crop standing.
     first =
@@ -2399,20 +2399,20 @@ const fields = (
         : ripened(
             laid.map(({ stage }) => stage),
             laid.map(({ stage }, plot) =>
-              stage === 'ripe' ? 0 : lay(plot, 'ripe', true)
+              stage === 'ripe' ? 0 : layPlot(plot, 'ripe', true)
             )
           );
 
   laid.forEach(({ stage }, plot) => {
     if (stage !== 'ripe') {
-      lay(plot, plot === first ? 'ripe' : stage);
+      layPlot(plot, plot === first ? 'ripe' : stage);
     }
   });
 
   // Each flowing away from where the channel feeding them comes from; the one it meets, either way from it.
   pieces.forEach(([a, b]) => {
     const from = feeder?.[0] ?? layer.place.centre,
-      [first, last] =
+      [upstream, downstream] =
         Math.hypot(a[0] - from[0], a[1] - from[1]) <=
         Math.hypot(b[0] - from[0], b[1] - from[1])
           ? [a, b]
@@ -2440,7 +2440,7 @@ const fields = (
       layer.waterway([at, a], DITCH_WIDE, DITCH_FLOW);
       layer.waterway([at, b], DITCH_WIDE, DITCH_FLOW);
     } else {
-      layer.waterway([first, last], DITCH_WIDE, DITCH_FLOW);
+      layer.waterway([upstream, downstream], DITCH_WIDE, DITCH_FLOW);
     }
   });
 
@@ -2578,21 +2578,23 @@ export const feederOf = (
           s * s * start[1] + 2 * s * t * control[1] + t * t * to[1],
         ];
       },
-    // Whether a way keeps `GAP` and its half-width clear of every house, at every point of it.
+    // Each house's bounds, `GAP` and the channel's half-width round it.
+    room = GAP + FEEDER.wide / 2,
+    bounds = houses.map((corners) => [
+      Math.min(...corners.map(([cu]) => cu)) - room,
+      Math.max(...corners.map(([cu]) => cu)) + room,
+      Math.min(...corners.map(([, cv]) => cv)) - room,
+      Math.max(...corners.map(([, cv]) => cv)) + room,
+    ]),
+    // Whether a way keeps clear of every house, at every point of it.
     clear = (curve: (t: number) => [number, number]) =>
       Array.from({ length: steps * 2 + 1 }, (_, at) =>
         curve(at / (steps * 2))
       ).every(([u, v]) =>
-        houses.every((corners) => {
-          const room = GAP + FEEDER.wide / 2;
-
-          return (
-            u < Math.min(...corners.map(([cu]) => cu)) - room ||
-            u > Math.max(...corners.map(([cu]) => cu)) + room ||
-            v < Math.min(...corners.map(([, cv]) => cv)) - room ||
-            v > Math.max(...corners.map(([, cv]) => cv)) + room
-          );
-        })
+        bounds.every(
+          ([left, right, top, bottom]) =>
+            u < left! || u > right! || v < top! || v > bottom!
+        )
       ),
     curve = [bend, -bend, 0].map(curveOf).find(clear);
 
@@ -2601,23 +2603,29 @@ export const feederOf = (
   }
 
   const { heightAt } = layer.place,
-    // Where it first comes onto the land, from the sea: none of it's laid on the sea's surface.
+    // Whether its way's on the square's own land there, not on the sea nor a neighbour's.
+    onLand = (t: number) => {
+      const [u, v] = curve(t);
+
+      return heightAt(u, v) > 0 && owns(u, v);
+    },
+    // Where it first comes onto it, from the sea: none of it's laid on the sea's surface, nor across a neighbour.
     ashore = Array.from({ length: steps + 1 }, (_, at) => at / steps).find(
-      (t) => heightAt(...curve(t)) > 0
+      onLand
     );
 
   if (ashore === undefined) {
     return null;
   }
 
-  // Where its way crosses the coast, between its last point at sea and its first on the land.
+  // Where its way crosses the coast (or the square's edge), between its last point off its land and its first on it.
   let [low, high] = [Math.max(0, ashore - 1 / steps), ashore];
 
   if (ashore > 0) {
     for (let halve = 0; halve < 12; halve++) {
       const middle = (low + high) / 2;
 
-      if (heightAt(...curve(middle)) > 0) {
+      if (onLand(middle)) {
         high = middle;
       } else {
         low = middle;

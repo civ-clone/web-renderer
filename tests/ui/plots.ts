@@ -1236,7 +1236,8 @@ const wetOf = ({ water }: Soup): Wet[] =>
         middle: Point = [x + 0.2, 7.5],
         pond = {
           points: [middle],
-          widths: [RIVER_WIDTH],
+          // As a pond's are, its shore's furthest.
+          widths: [0.3],
           levels: [0.15],
           pond: shore,
         },
@@ -1459,6 +1460,35 @@ const wetOf = ({ water }: Soup): Wet[] =>
       blocked,
     ],
     [true, false, true, null]
+  );
+}
+
+// With the sea only diagonally beside it, past its south-east corner, the channel comes ashore on the square itself,
+//  never across a neighbour's land beside that corner.
+{
+  const results = xs.map((x) => {
+    const heightAt = (u: number, v: number) =>
+        Math.min(0.2, (x + 7.9 - u - v + 1) * 0.5),
+      feeder = feedersOf(
+        wetOf(layOn(x, ['Irrigation'], heightAt, [], {}, [[1, 1]]))
+      ),
+      w = FEEDER.wide;
+
+    return {
+      fed: feeder.length > 0,
+      own: feeder.every(
+        ({ u, v }) => u >= x - w && u <= x + 1 + w && v >= 7 - w && v <= 8 + w
+      ),
+    };
+  });
+
+  expect(
+    'with the sea only diagonally beside it, the channel comes ashore on the square itself',
+    [
+      results.filter(({ fed }) => fed).length >= 6,
+      results.every(({ own }) => own),
+    ],
+    [true, true]
   );
 }
 
