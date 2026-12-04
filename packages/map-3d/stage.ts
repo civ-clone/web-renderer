@@ -55,7 +55,7 @@ import { Tone, litColours } from './battleLights';
 import { WORKED_LIGHT } from './workedSquares';
 import gridMaterial from './grid';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
-import riverMaterial, { flowRivers } from './riverMaterial';
+import riverMaterial, { RIVER_WATER, flowRivers } from './riverMaterial';
 import {
   ALOFT_PART,
   BADGES,
@@ -103,7 +103,7 @@ import Water, {
   SHALLOW,
   SMOG_ORDER,
 } from './water';
-import { afloatMaterial, afloatSpecials } from './afloat';
+import { AfloatLakes, afloatMaterial, afloatSpecials } from './afloat';
 import YieldIcons from './yieldIcons';
 import shadowSides, { heightsOf } from './shadowFit';
 import Badges from './markers/badges';
@@ -1111,6 +1111,12 @@ export const createStage: StageFactory = (
       ground,
       water.sun()
     ),
+    // What swims on a lake is tinted towards a lake's colour, not the sea's (#1532).
+    afloatLakes: AfloatLakes = {
+      texture: water.texture(),
+      ground,
+      colour: new Color(RIVER_WATER.shallow),
+    },
     clouds = new Clouds(water.texture(), ground),
     fog = new Fog(SKY, 30, 110);
 
@@ -3102,7 +3108,9 @@ export const createStage: StageFactory = (
 
               if (material !== null) {
                 materials.push(
-                  afloat ? afloatMaterial(material, SHALLOW) : material
+                  afloat
+                    ? afloatMaterial(material, SHALLOW, afloatLakes)
+                    : material
                 );
               }
             });
@@ -3157,7 +3165,7 @@ export const createStage: StageFactory = (
             made.afloat = true;
             made.parts = made.parts.map((part) => ({
               ...part,
-              material: afloatMaterial(part.material, SHALLOW),
+              material: afloatMaterial(part.material, SHALLOW, afloatLakes),
             }));
           }
 

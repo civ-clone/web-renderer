@@ -12,11 +12,13 @@
 import {
   BackSide,
   Color,
+  DataTexture,
   DoubleSide,
   FrontSide,
   MeshStandardMaterial,
   ShaderLib,
   Side,
+  Vector2,
 } from 'three';
 import {
   AFLOAT,
@@ -110,7 +112,7 @@ expect(
       shader.fragmentShader.includes(marker),
       shader.vertexShader.includes('afloatAt = instanceMatrix * afloatAt;'),
       shader.vertexShader.includes(
-        'vAfloatY = (modelMatrix * afloatAt).y;\n  #include <project_vertex>'
+        'vAfloatY = (modelMatrix * afloatAt).y;\n  vAfloatXZ = (modelMatrix * afloatAt).xz;\n  #include <project_vertex>'
       ),
       // After skinning, so a rigged copy's faded as it's posed.
       shader.vertexShader.indexOf('#include <skinning_vertex>') <
@@ -123,7 +125,7 @@ expect(
         `float afloatUnder = smoothstep(0.0, ${AFLOAT.fade}, -vAfloatY);`
       ),
       shader.fragmentShader.includes(
-        `diffuseColor.rgb = mix(diffuseColor.rgb, afloatWater, ${AFLOAT.tint} * afloatUnder);`
+        `diffuseColor.rgb = mix(diffuseColor.rgb, afloatInto, ${AFLOAT.tint} * afloatUnder);`
       ),
       // After the alpha test, so a cut-out's cut by its own alpha first.
       shader.fragmentShader.indexOf('#include <alphatest_fragment>') <
@@ -149,6 +151,63 @@ expect(
       true,
       true,
     ]
+  );
+}
+
+// On a lake (#1532): tinted towards a lake's colour as much as the water there is a lake's, read where the river's water
+//  reads it (the alpha of the water's texture, by the land's points), and towards the sea's elsewhere; with a program
+//  of its own, as its shader's another. Without the lakes, as before.
+{
+  const texture = new DataTexture(),
+    lakeColour = new Color('#6b8a6c'),
+    plain = afloatMaterial(new MeshStandardMaterial(), SHALLOW),
+    onLakes = afloatMaterial(new MeshStandardMaterial(), SHALLOW, {
+      texture,
+      ground: {
+        columns: 8,
+        rows: 4,
+        spacingU: 0.5,
+        spacingV: 0.25,
+        wrapsV: false,
+      },
+      colour: lakeColour,
+    }),
+    shaderOf = (material: MeshStandardMaterial) => {
+      const shader = {
+        uniforms: {} as Record<string, { value: unknown }>,
+        vertexShader: ShaderLib.physical.vertexShader,
+        fragmentShader: ShaderLib.physical.fragmentShader,
+      };
+
+      material.onBeforeCompile(shader as never, undefined as never);
+
+      return shader;
+    },
+    [lakes, sea] = [onLakes, plain].map(shaderOf);
+
+  expect(
+    'on a lake, what swims is tinted towards a lake’s colour as much as the water’s a lake’s, read as the river’s water reads it; without the lakes, towards the sea’s, as before',
+    [
+      lakes!.uniforms['afloatLakes']?.value === texture,
+      (lakes!.uniforms['afloatLake']?.value as Color).equals(lakeColour),
+      (lakes!.uniforms['afloatCell']?.value as Vector2).equals(
+        new Vector2(0.5, 0.25)
+      ),
+      (lakes!.uniforms['afloatSize']?.value as Vector2).equals(
+        new Vector2(8, 4)
+      ),
+      lakes!.vertexShader.includes('vAfloatXZ = (modelMatrix * afloatAt).xz;'),
+      lakes!.fragmentShader.includes(
+        'vec3 afloatInto = mix(afloatWater, afloatLake, texture2D(afloatLakes, (vAfloatXZ / afloatCell + 0.5) / afloatSize).a);'
+      ),
+      lakes!.fragmentShader.includes(
+        'diffuseColor.rgb = mix(diffuseColor.rgb, afloatInto,'
+      ),
+      onLakes.customProgramCacheKey() !== plain.customProgramCacheKey(),
+      sea!.fragmentShader.includes('vec3 afloatInto = afloatWater;'),
+      'afloatLakes' in sea!.uniforms,
+    ],
+    [true, true, true, true, true, true, true, true, true, false]
   );
 }
 

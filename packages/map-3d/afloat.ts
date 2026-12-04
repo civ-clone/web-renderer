@@ -4,8 +4,26 @@
 //  through the water: fading the deeper it is, to `AFLOAT.seen` of it, and tinted towards the water's colour. Pure:
 //  the stage clones each such model's materials with `afloatMaterial`, and the tests read the same numbers.
 
-import { Color, DoubleSide, MeshStandardMaterial } from 'three';
+import {
+  Color,
+  DataTexture,
+  DoubleSide,
+  MeshStandardMaterial,
+  Vector2,
+} from 'three';
 import { glslNumber, smooth } from './terrain/cover';
+import type { Ground } from './water';
+
+/**
+ * Where the water's a lake's rather than the sea's, so what swims there is tinted towards the lake's colour (`colour`)
+ *  instead (#1532): how much of each point's water is a lake's, in the alpha of `texture` (`Water#texture`), the land's
+ *  points laid on `ground`, as the river's water reads it (`riverMaterial.ts`).
+ */
+export type AfloatLakes = {
+  texture: DataTexture;
+  ground: Ground;
+  colour: Color;
+};
 
 /**
  * How what's under the sea's surface is seen through it, in world units: fading over `fade` under it to `seen` of it,
@@ -44,7 +62,8 @@ export const afloatTint = (y: number): number =>
 
 /**
  * A copy of `material` for a model that swims (`afloatSpecials`): drawn with what's see-through, so it can be drawn
- *  after the sea, and what's of it under the surface faded and tinted towards `water` (`afloatSeen`, `afloatTint`), by
+ *  after the sea, and what's of it under the surface faded and tinted towards `water`, or a lake's colour as much as
+ *  the water there is a lake's (`lakes`, where given), (`afloatSeen`, `afloatTint`), by
  *  where each point of it is, each copy of it where it's laid, and as a rigged copy's posed. A double-sided model's
  *  drawn in two passes, its back faces and then its front, each by `afloatPassSeen`, so a closed hull's as seen as a
  *  one-sided model: in one, with its depth written, which faces it blended would go by the order its triangles came
@@ -53,7 +72,8 @@ export const afloatTint = (y: number): number =>
  */
 export const afloatMaterial = (
   material: MeshStandardMaterial,
-  water: Color
+  water: Color,
+  lakes?: AfloatLakes
 ): MeshStandardMaterial => {
   const afloat = material.clone(),
     key = material.customProgramCacheKey(),
@@ -65,7 +85,20 @@ export const afloatMaterial = (
   afloat.onBeforeCompile = (shader, renderer) => {
     material.onBeforeCompile(shader, renderer);
     shader.uniforms['afloatWater'] = { value: water.clone() };
+
+    if (lakes !== undefined) {
+      shader.uniforms['afloatLake'] = { value: lakes.colour.clone() };
+      shader.uniforms['afloatLakes'] = { value: lakes.texture };
+      shader.uniforms['afloatCell'] = {
+        value: new Vector2(lakes.ground.spacingU, lakes.ground.spacingV),
+      };
+      shader.uniforms['afloatSize'] = {
+        value: new Vector2(lakes.ground.columns, lakes.ground.rows),
+      };
+    }
+
     shader.vertexShader = `varying float vAfloatY;
+varying vec2 vAfloatXZ;
 ${shader.vertexShader.replace(
   '#include <project_vertex>',
   `// Where it is, as it's posed (after skinning), each copy where it's laid.
@@ -74,17 +107,32 @@ ${shader.vertexShader.replace(
     afloatAt = instanceMatrix * afloatAt;
   #endif
   vAfloatY = (modelMatrix * afloatAt).y;
+  vAfloatXZ = (modelMatrix * afloatAt).xz;
   #include <project_vertex>`
 )}`;
     shader.fragmentShader = `uniform vec3 afloatWater;
-varying float vAfloatY;
+${
+  lakes === undefined
+    ? ''
+    : `uniform vec3 afloatLake;
+uniform sampler2D afloatLakes;
+uniform vec2 afloatCell;
+uniform vec2 afloatSize;
+`
+}varying float vAfloatY;
+varying vec2 vAfloatXZ;
 ${shader.fragmentShader
   .replace(
     '#include <color_fragment>',
     `#include <color_fragment>
   // Under the sea's surface, seen through the water (\`afloatSeen\`, \`afloatTint\`).
   float afloatUnder = smoothstep(0.0, ${glslNumber(AFLOAT.fade)}, -vAfloatY);
-  diffuseColor.rgb = mix(diffuseColor.rgb, afloatWater, ${glslNumber(
+  vec3 afloatInto = ${
+    lakes === undefined
+      ? 'afloatWater'
+      : `mix(afloatWater, afloatLake, texture2D(afloatLakes, (vAfloatXZ / afloatCell + 0.5) / afloatSize).a)`
+  };
+  diffuseColor.rgb = mix(diffuseColor.rgb, afloatInto, ${glslNumber(
     AFLOAT.tint
   )} * afloatUnder);`
   )
@@ -100,7 +148,9 @@ ${shader.fragmentShader
   )}`;
   };
   afloat.customProgramCacheKey = () =>
-    `${key}-afloat${doubleSided ? '-both' : ''}`;
+    `${key}-afloat${doubleSided ? '-both' : ''}${
+      lakes === undefined ? '' : '-lakes'
+    }`;
 
   return afloat;
 };
