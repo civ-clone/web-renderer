@@ -52,6 +52,9 @@ export type Leaving = {
   //  ground, as `WayPlace#centre` is (not an offset from it, as `SquareOverlay#junction` is): which ways are paired is
   //  as from the middle, but each way's line, and so how it leaves, is from there. The middle where it's not given.
   from?: readonly [number, number];
+  // Where each way leaves the square, where that's not halfway to the neighbour (beside a river: `bankEnd`): each
+  //  way's line is drawn to there.
+  end?: (way: readonly [number, number]) => readonly [number, number] | null;
 };
 
 // The angle between two unit ways, in radians.
@@ -74,16 +77,18 @@ export const leavingWay = (
   place: WayPlace,
   offset: readonly [number, number],
   ways: readonly (readonly [number, number])[],
-  { sway: most, turn = Infinity, from }: Leaving
+  { sway: most, turn = Infinity, from, end }: Leaving
 ): [number, number] | null => {
   const [u, v] = place.centre,
-    // The unit way from (`fu`, `fv`) to where `way` leaves the square, or nothing where they're one.
+    // The unit way from (`fu`, `fv`) to where `way` leaves the square, halfway or where it says, or nothing where
+    //  they're one.
     unitTo = (
       way: readonly [number, number],
       fu: number,
-      fv: number
+      fv: number,
+      ends = false
     ): readonly [number, number] | null => {
-      const [mu, mv] = halfwayTo(place, way),
+      const [mu, mv] = (ends ? end?.(way) : null) ?? halfwayTo(place, way),
         length = Math.hypot(mu - fu, mv - fv);
 
       return length === 0 ? null : [(mu - fu) / length, (mv - fv) / length];
@@ -102,7 +107,9 @@ export const leavingWay = (
       .flatMap(([key, way]) => {
         const fromMiddle = unitTo(way, u, v),
           fromMeeting =
-            from === undefined ? fromMiddle : unitTo(way, from[0], from[1]);
+            from === undefined && end === undefined
+              ? fromMiddle
+              : unitTo(way, ...(from ?? place.centre), true);
 
         return fromMiddle === null || fromMeeting === null
           ? []

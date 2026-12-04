@@ -115,6 +115,7 @@ import { STAND_REACH } from '../markers/standHeight';
 import { SWIM, leapLaid, loopCentre } from '../swimming';
 import { RIVER_LIFT, RibbonMesh, cutAlong, lay } from '../terrain/ribbons';
 import { isStill } from '../wind';
+import { bankEnd, bankHalf } from './banks';
 import { FIELD_TILE } from '../terrain/surfaces';
 
 /**
@@ -1697,6 +1698,21 @@ export const routeWays = (
 ];
 
 /**
+ * Where a square is, for its roads' and railroads' halves: its middle, its neighbours', a number of its own; and, where
+ *  rivers run through it, its outline and them, so they keep to a river's bank (`bankEnd`, `overlay/banks.ts`).
+ */
+export type RoutePlace = Pick<OverlayPlace, 'centre' | 'toward' | 'seed'> &
+  Partial<Pick<OverlayPlace, 'outline' | 'rivers'>>;
+
+// Whether no river runs through the square, for its routes, so none keeps to a bank there.
+const bankless = (
+  place: RoutePlace
+): place is Pick<OverlayPlace, 'centre' | 'toward' | 'seed'> =>
+  place.outline === undefined ||
+  place.rivers === undefined ||
+  place.rivers.length === 0;
+
+/**
  * Which way the half of a route out of a square towards its neighbour `offset` away leaves the square's middle, as a
  *  unit, given all the ways (`ways`) its roads and railroads leave it: so the halves of a way through the square are
  *  one smooth curve, not two lines meeting at an angle. Its ways are paired, the most nearly opposite first, where they
@@ -1707,7 +1723,7 @@ export const routeWays = (
  *  Rivers' courses pair their ways the same way (`leavingWay`, `ways.ts`).
  */
 export const routeLeaving = (
-  place: Pick<OverlayPlace, 'centre' | 'toward' | 'seed'>,
+  place: RoutePlace,
   offset: readonly [number, number],
   ways: readonly (readonly [number, number])[],
   from?: readonly [number, number]
@@ -1715,6 +1731,9 @@ export const routeLeaving = (
   leavingWay(place, offset, ways, {
     sway: ROUTE_SWAY,
     ...(from === undefined ? {} : { from }),
+    ...(bankless(place)
+      ? {}
+      : { end: (way) => bankEnd(place, way)?.point ?? null }),
   });
 
 /**
@@ -1729,16 +1748,20 @@ export const routeLeaving = (
  *  pair from there, so every half on the square still starts at one point.
  */
 export const roadHalf = (
-  place: Pick<OverlayPlace, 'centre' | 'toward' | 'seed'>,
+  place: RoutePlace,
   offset: readonly [number, number],
   ways: readonly (readonly [number, number])[] = [offset],
   junction: readonly [number, number] = [0, 0]
 ): { points: [number, number][]; ways: [number, number][] } => {
   const [cu, cv] = place.centre,
-    [mu, mv] = halfway(place, offset),
+    [hu, hv] = halfway(place, offset),
     // Along the line between the squares' middles, from this one's to the edge.
-    lineU = mu - cu,
-    lineV = mv - cv,
+    lineU = hu - cu,
+    lineV = hv - cv,
+    // Where it leaves the square, and the way it goes there: beside the river that links the squares, along it; or
+    //  halfway, along the line.
+    bank = bankless(place) ? null : bankEnd(place, offset),
+    [mu, mv] = bank?.point ?? [hu, hv],
     // Where it starts, and how far it is from there to the edge.
     u = cu + junction[0],
     v = cv + junction[1],
@@ -1748,6 +1771,21 @@ export const roadHalf = (
 
   if (length === 0 || Math.hypot(lineU, lineV) === 0) {
     return { points: [[u, v]], ways: [[0, 0]] };
+  }
+
+  // Beside the river linking the squares, from where the routes meet on its bank: along it, its width off it.
+  const beside =
+    bank === null
+      ? null
+      : bankHalf(
+          place as Required<RoutePlace>,
+          offset,
+          [u, v],
+          Math.max(ROAD_PIECES, Math.ceil((length * 1.02) / STEP))
+        );
+
+  if (beside !== null) {
+    return beside;
   }
 
   // A cubic: its second handle two thirds along the line between the squares' middles, so it ends along it; its first
@@ -1767,7 +1805,13 @@ export const roadHalf = (
       leaving === null
         ? [u + du / 3 + side[0]! * reach, v + dv / 3 + side[1]! * reach]
         : [u + (leaving[0] * length) / 3, v + (leaving[1] * length) / 3],
-    later = [cu + (lineU * 2) / 3, cv + (lineV * 2) / 3];
+    later =
+      bank === null
+        ? [cu + (lineU * 2) / 3, cv + (lineV * 2) / 3]
+        : [
+            mu - (bank.way[0] * Math.hypot(lineU, lineV)) / 3,
+            mv - (bank.way[1] * Math.hypot(lineU, lineV)) / 3,
+          ];
 
   const pieces = Math.max(ROAD_PIECES, Math.ceil((length * 1.02) / STEP)),
     ts = Array.from({ length: pieces + 1 }, (_, index) => index / pieces);

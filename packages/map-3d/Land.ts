@@ -58,6 +58,7 @@ import overlayMesh, {
 } from './overlay/overlayMesh';
 import { Pier, PierSide, pierOf, pierReach } from './overlay/docks';
 import { junctionOf } from './overlay/junctions';
+import { BankPlace, bankJunction } from './overlay/banks';
 import {
   RouteLink,
   drawnLinks,
@@ -1035,7 +1036,8 @@ class Land {
     let junction = kept?.ways === signature ? kept.junction : undefined;
 
     if (junction === undefined) {
-      const [cu, cv] = this.layout.centre(x, y);
+      const [cu, cv] = this.layout.centre(x, y),
+        place = this.#bankPlace(x, y);
 
       junction = junctionOf(
         [cu, cv],
@@ -1046,10 +1048,28 @@ class Land {
         }),
         (u, v) => this.heightAt(u, v)
       );
+
+      // Off the middle beside the rivers through it, on gentler land, where one runs through it: on a bank.
+      if (junction[0] === 0 && junction[1] === 0) {
+        junction = bankJunction(place, ways) ?? junction;
+      }
+
       this.#junctions.set(key, { ways: signature, junction });
     }
 
     return junction[0] === 0 && junction[1] === 0 ? null : junction;
+  }
+
+  // The square at (`x`, `y`) as its routes keep to a river's bank on it (`overlay/banks.ts`): its middle, its
+  //  neighbours', its outline and the rivers through it.
+  #bankPlace(x: number, y: number): BankPlace & { seed: number } {
+    return {
+      centre: this.layout.centre(x, y),
+      toward: ([du, dv]) => this.layout.centre(x + du, y + dv),
+      outline: this.layout.outline(x, y),
+      rivers: this.#relief.coursesAt(x, y),
+      seed: squareSeed(x, y),
+    };
   }
 
   /**
@@ -1764,11 +1784,7 @@ class Land {
         }
 
         return roadHalf(
-          {
-            centre: this.layout.centre(ax, ay),
-            toward: ([du, dv]) => this.layout.centre(ax + du, ay + dv),
-            seed: squareSeed(ax, ay),
-          },
+          this.#bankPlace(ax, ay),
           offset,
           routeWays(overlay),
           junctionOn(overlay)

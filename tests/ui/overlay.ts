@@ -371,6 +371,20 @@ const heightAt = (u: number): number => 0.1 + 0.02 * Math.sin(u),
     ).every((length) => Math.abs(length - 1) < 1e-4),
   roadPoints = pointsOf(roadMesh);
 
+// Points of a mesh coloured `css`.
+const pointsColoured = (mesh: OverlayMesh, css: string) => {
+  const { r, g, b } = new Color(css),
+    c = mesh.colours;
+
+  return pointsOf(mesh).filter(
+    (_, at) =>
+      Math.abs(c[at * 3]! - r) < 1e-4 &&
+      Math.abs(c[at * 3 + 1]! - g) < 1e-4 &&
+      Math.abs(c[at * 3 + 2]! - b) < 1e-4
+  );
+};
+
+
 expect(
   'triangles, a normal of length one and a colour at every point, relative to the chunk’s corner',
   [
@@ -7026,18 +7040,20 @@ const stallsStand = (
 );
 
 // Across the world's east-west seam on the square grid: a road at the last square joins the first at its copy east of
-//  it, halfway there, not back across the world.
+//  it, halfway there, not back across the world. On grassland: beside a river, it'd keep to its bank (`bankEnd`).
 {
   const { land, laid, stage } = landOf('square', 64, 32, (x, y) => ({
+    terrain: 'Grassland',
     improvements: y === 10 && (x === 63 || x === 0) ? ['Road'] : [],
   }));
 
   land.queueAll(0, 0);
   land.build(stage, null);
 
-  const lastRow = pointsOf(laid.get(land.overlayKeyOf(63, 10))!).filter(
-    ([, , v]) => Math.abs(v - 10.5) < 0.04
-  );
+  const lastRow = pointsColoured(
+    laid.get(land.overlayKeyOf(63, 10))!,
+    ROUTE_COLOURS.road
+  ).filter(([, , v]) => Math.abs(v - 10.5) < 0.04);
 
   expect(
     'a road across the world’s seam joins its neighbour there, halfway to its copy',
@@ -9776,18 +9792,6 @@ const coversAt = (
 };
 
 // A mesh's points of a colour, where they are on the ground: (u, y, v).
-const pointsColoured = (mesh: OverlayMesh, css: string) => {
-  const { r, g, b } = new Color(css),
-    c = mesh.colours;
-
-  return pointsOf(mesh).filter(
-    (_, at) =>
-      Math.abs(c[at * 3]! - r) < 1e-4 &&
-      Math.abs(c[at * 3 + 1]! - g) < 1e-4 &&
-      Math.abs(c[at * 3 + 2]! - b) < 1e-4
-  );
-};
-
 // Bridges (§5.3): where a road, railroad or an airbase's runway crosses a river's water, it's on a bridge, its deck
 //  `BRIDGE.clearance` over the water's surface across the water and a little past it, falling to the land beyond, never
 //  under the land; walls along it there; a fortress's walls leave a gate for the river; and where no river's near, it's
@@ -10549,13 +10553,14 @@ const pointsColoured = (mesh: OverlayMesh, css: string) => {
     );
   }
 
-  // A road along a river running east from the square's middle, under an airbase's apron: the road's walls open for
-  //  the apron, and the apron's for the road.
+  // A road along a river running east across the square, under an airbase's apron: the road's walls open for the
+  //  apron, and the apron's for the road. A neighbour's river reaching across, as one linking the square to the next
+  //  has the road keep to its bank (`bankEnd`).
   {
     const east: RiverPath = {
         points: [
-          [18.5, 2.5],
-          [19, 2.5],
+          [18, 2.5],
+          [18.75, 2.5],
           [19.5, 2.5],
         ],
         widths: [RIVER_WIDTH, RIVER_WIDTH, RIVER_WIDTH],

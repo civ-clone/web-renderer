@@ -131,8 +131,8 @@ export interface ReliefMap {
   courses(): readonly PlacedCourse[];
   /**
    * The rivers' courses that reach into the square at (`x`, `y`), each placed at that square's copy of the world: its
-   *  points, and how wide its water is either side at each. None made by a square never seen, but those made beside
-   *  one can reach into it, and cut the land carried on there (`UNDER_CLOUD`).
+   *  points, how wide its water is either side at each, and which way it flows. None made by a square never seen, but
+   *  those made beside one can reach into it, and cut the land carried on there (`UNDER_CLOUD`).
    */
   coursesAt(x: number, y: number): readonly RiverPath[];
 }
@@ -147,6 +147,8 @@ export type RiverPath = {
   levels: readonly number[];
   // A pond's shore round its point (`pondShore`), how far out each way round; none for the rest.
   pond?: readonly number[] | null;
+  // Which way it flows (`terrain/flow.ts`): 1 along its points, -1 back along them, 0 (or none given) still.
+  flow?: number;
 };
 
 // How much of a peak's height is its own, weighted by the square of its weight: the rest is in the blend with its
@@ -382,7 +384,10 @@ export const createRelief = ({
     riversFrom: number[][] = [],
     coursesBy = new Map<string, Kept>(),
     // Which way each course flows, by its key (`terrain/flow.ts`).
-    flows = new Map<string, -1 | 0 | 1>();
+    flows = new Map<string, -1 | 0 | 1>(),
+    // And by the course itself, for the squares it reaches into, gathered from those when first asked after either's
+    //  changed.
+    flowsByCourse: Map<Course, -1 | 0 | 1> | null = null;
 
   const index = (x: number, y: number): number | null => {
     const wrappedX = ((x % width) + width) % width;
@@ -642,6 +647,7 @@ export const createRelief = ({
       }
 
       [riversIn, riversFrom, coursesBy] = rivers(water, old, stale);
+      flowsByCourse = null;
 
       new Set([...old.keys(), ...coursesBy.keys()]).forEach((key) => {
         const before = old.get(key),
@@ -668,6 +674,7 @@ export const createRelief = ({
       //  water's laid again.
       const was = flows;
 
+      flowsByCourse = null;
       flows = flowsOf(
         [...coursesBy.values()].map(({ link }) => link),
         (at) => lakes[at] ?? false
@@ -1780,6 +1787,15 @@ export const createRelief = ({
         makers = at === null ? [] : riversFrom[at] ?? [],
         [cu, cv] = layout.centre(x, y);
 
+      flowsByCourse ??= new Map(
+        [...coursesBy.values()].map(({ course, link: { key } }) => [
+          course,
+          flows.get(key) ?? 0,
+        ])
+      );
+
+      const flowOf = flowsByCourse;
+
       // Where the middle of the square that made each is, from this square's at this copy of the world.
       return through.map((course, which) => {
         const mu = cu - (makers[which * 2] ?? 0),
@@ -1793,6 +1809,7 @@ export const createRelief = ({
           widths: course.widths,
           levels: course.levels,
           pond: course.pond,
+          flow: flowOf.get(course) ?? 0,
         };
       });
     },
