@@ -2022,31 +2022,54 @@ const fields = (
       ),
     });
 
-  plots.forEach(({ frame, from, to, stage }, plot) => {
-    const polygon = reachIn(frame, outline),
-      { houses: around, channels } = inFrame(frame),
-      // As many as fit no further apart than `width`, filling the plot.
-      rows = Math.max(1, Math.ceil((to[1] - from[1]) / width - 0.25)),
-      step = (to[1] - from[1]) / rows,
-      wide = step * 0.8;
+  // Each plot's rows, as far as they're laid: cut to the square's outline and clear of what's in their way.
+  const laid = plots.map(({ frame, from, to, stage }) => {
+      const polygon = reachIn(frame, outline),
+        { houses: around, channels } = inFrame(frame),
+        // As many as fit no further apart than `width`, filling the plot.
+        rows = Math.max(1, Math.ceil((to[1] - from[1]) / width - 0.25)),
+        step = (to[1] - from[1]) / rows,
+        wide = step * 0.8;
 
-    for (let row = 0; row < rows; row++) {
-      const crop = sown[row % sown.length]!,
-        t = from[1] + step * (row + 0.5),
-        span = spanInside(polygon, t, wide);
-
-      if (span === null) {
-        continue;
-      }
-
-      rowAround(
-        Math.max(from[0], span[0]),
-        Math.min(to[0], span[1]),
-        t,
+      return {
+        frame,
+        stage,
         wide,
-        around,
-        channels
-      ).forEach(([a, b], piece) => {
+        rows: Array.from({ length: rows }, (_, row) => {
+          const t = from[1] + step * (row + 0.5),
+            span = spanInside(polygon, t, wide);
+
+          return {
+            row,
+            t,
+            pieces:
+              span === null
+                ? []
+                : rowAround(
+                    Math.max(from[0], span[0]),
+                    Math.min(to[0], span[1]),
+                    t,
+                    wide,
+                    around,
+                    channels
+                  ),
+          };
+        }),
+      };
+    }),
+    // The first plot with any of its rows laid is ripe, where the first of all has none left, so a square always shows
+    //  its crop.
+    first = laid.findIndex(({ rows }) =>
+      rows.some(({ pieces }) => pieces.length > 0)
+    );
+
+  laid.forEach(({ frame, stage: given, wide, rows }, plot) => {
+    const stage = plot === first ? 'ripe' : given;
+
+    rows.forEach(({ row, t, pieces }) => {
+      const crop = sown[row % sown.length]!;
+
+      pieces.forEach(([a, b], piece) => {
         layer.strip(
           frame.at(a, t),
           frame.at(b, t),
@@ -2074,7 +2097,7 @@ const fields = (
           );
         }
       });
-    }
+    });
   });
 
   ditches.forEach(({ frame, t, span }) => {

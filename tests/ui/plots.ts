@@ -292,17 +292,22 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
   );
 }
 
-// Laid on 30 squares of grassland: every square shows its crop ripe; some a plot young, some fallow; farmland none
-//  fallow.
+// Laid on 30 squares of grassland, and on 40 on slopes rising every way, steep enough that their rows follow the
+//  contours, and on three of them where the first plot, cut to the outline, has no rows: every square shows its crop
+//  ripe; some a plot young, some fallow; farmland none fallow.
 {
-  const laidOn = (x: number, improvements: string[]) => {
+  const laidOn = (
+      x: number,
+      improvements: string[],
+      heightAt: (u: number, v: number) => number = flat
+    ) => {
       const laid = soup(),
         place: OverlayPlace = {
           centre: [x + 0.5, 7.5],
           toward: ([dx, dy]) => [x + 0.5 + dx, 7.5 + dy],
           radius: 0.5,
           inner: 0.5,
-          heightAt: flat,
+          heightAt,
           seed: x * 7919 + 7,
           latitude: 0.5,
           outline: squareAt(x, 7),
@@ -347,14 +352,33 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
     hex = (css: string) => new Color(css).getHexString(),
     crops = Object.keys(CROPS) as CropKind[],
     irrigated = Array.from({ length: 30 }, (_, x) => laidOn(x, ['Irrigation'])),
+    // Rising a way of its own, its rows along its contours at `angle`.
+    slopedAt = (x: number, angle: number) => {
+      const way = angle - Math.PI / 2;
+
+      return laidOn(
+        x,
+        ['Irrigation'],
+        (u, v) => FIELD.slopeTo * 1.5 * (u * Math.cos(way) + v * Math.sin(way))
+      );
+    },
+    sloped = [
+      ...Array.from({ length: 40 }, (_, x) => slopedAt(x, (x * Math.PI) / 40)),
+      // Where the first plot cut to the outline has no rows, and every other's young or fallow.
+      ...[
+        [274, 5],
+        [341, 5],
+        [341, 6],
+      ].map(([x, k]) => slopedAt(x!, (k! * Math.PI) / 40)),
+    ],
     farmed = Array.from({ length: 30 }, (_, x) =>
       laidOn(x, ['Irrigation', 'Farmland'])
     );
 
   expect(
-    'laid, every square shows its crop ripe; some a plot young, some fallow; farmland none fallow',
+    'laid, every square shows its crop ripe, on slopes too; some a plot young, some fallow; farmland none fallow',
     [
-      irrigated.every((colours) =>
+      [...irrigated, ...sloped].every((colours) =>
         crops.some((crop) => colours.has(hex(CROPS[crop].ground)))
       ),
       irrigated.some((colours) =>

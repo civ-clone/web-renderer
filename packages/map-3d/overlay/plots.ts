@@ -56,8 +56,9 @@ export const FIELD = {
 export type Stage = 'ripe' | 'young' | 'fallow';
 
 /**
- * How often a plot's at each stage, after the square's first, which is ripe, so a square always shows its crop:
- *  irrigated land lies fallow now and then; farmland, worked harder, never does.
+ * How often a plot's at each stage, after the square's first, which is ripe (or the first with rows, where cutting
+ *  the first to the outline leaves it none, as `fields` lays them), so a square always shows its crop: irrigated land
+ *  lies fallow now and then; farmland, worked harder, never does.
  */
 export const STAGES = {
   irrigation: { young: 0.3, fallow: 0.15 },
