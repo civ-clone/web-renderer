@@ -240,12 +240,13 @@ ${shader.fragmentShader
   .replace(
     '#include <clipping_planes_fragment>',
     `#include <clipping_planes_fragment>
-  // Not under the sea's surface, where a mouth's water runs on down its channel past the coast: the sea's is there.
-  //  Only where the sea's surface is drawn, by the texture it's drawn by (\`water.ts\`), the land under it lower than
+  // None where the sea's surface is, where a mouth's water runs on down its channel past the coast: the sea's is there.
+  //  Wherever the sea's surface is drawn, by the texture it's drawn by (\`water.ts\`), the land under it lower than
   //  the sea's and seen, so no sliver of the land's left between them, where the land's points and the texture's
-  //  disagree on where the coast is.
+  //  disagree on where the coast is; however high the water stands there, as lifted over land a little under the
+  //  sea's level, on a gently shelving coast, it stands over the sea's surface, a wedge of it with straight edges.
   vec4 riverSea = texture2D(riverLakes, (vRiverWorld.xz / riverCell + 0.5) / riverSize);
-  if (vRiverWorld.y < 0.0 && riverSea.r < 0.0 && riverSea.g <= 0.01) discard;`
+  if (riverSea.r < 0.0 && riverSea.g <= 0.01) discard;`
   )
   .replace(
     '#include <color_fragment>',
