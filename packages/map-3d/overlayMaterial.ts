@@ -61,8 +61,9 @@ ${shader.vertexShader.replace(
   '#include <begin_vertex>',
   `#include <begin_vertex>
   vGrain = grain;
-  // Where it is on the ground, at this copy of the world: east and south.
-  vFieldGround = (modelMatrix * vec4(transformed, 1.0)).xz;`
+  // Where it is on its chunk's ground, east and south of its corner: the same at every copy of the world, so no copy
+  //  has a seam where the world wraps. A square's rows are all laid in its own chunk, so they meet no other chunk's.
+  vFieldGround = transformed.xz;`
 )}`;
     shader.fragmentShader = `uniform sampler2D fieldGrain;
 uniform float fieldTile;

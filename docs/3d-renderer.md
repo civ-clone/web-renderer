@@ -1382,6 +1382,13 @@ Each is looked up by its type name in the model set.
       their rows greener (`youngOf`) and their plants 0.6 of their size, as far apart, and 15% fallow, bare earth
       (`FALLOW`) with nothing sown; farmland, worked harder, is never fallow.
     - **Ditches:** along each margin between bands, as far as the fields reach, 0.016 wide, and none between rows.
+    - **Their texture** (`overlayMaterial.ts`, `fieldTexture` in `terrain/surfaces.ts`): a plot's rows are textured
+      along them, over their colour, as the land's surfaces are over its: 24 furrows across every 0.5
+      (`FIELD_FURROWS`, `FIELD_TILE`), lit by their bumps; streaks along the rows, six times longer than across, where
+      it was worked unevenly; and broad patches, lusher and thinner. Each of a row's points carries which way its rows
+      run (`OverlayMesh#grain`, from the runs `Layer#grained` notes), none for anything else laid, which the overlay's
+      shader draws plain. It's laid in its chunk's own co-ordinates, the same at every copy of the world, so it has no
+      seam where the world wraps; a square's rows are all in its chunk, so none meets another chunk's.
   - **As built, its crops** (`overlay/crops.ts`): a field's sown with a crop that suits its land and its latitude, so
     fields vary across the map as woods do, rather than being the same green strips everywhere.
     - **Which:** each terrain's crops (`CROP_TABLE`), each with a weight at the equator and at the poles, as woods'
