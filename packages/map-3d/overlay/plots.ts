@@ -489,13 +489,19 @@ export const plotsOf = ({
             { frame: across, from: [t0, -b], to: [t1, -a], stage, cell }
           : { frame, from: [a, t0], to: [b, t1], stage, cell }
     ),
-    // Each ditch, as far along as there are plots beside it, either side.
+    // Each ditch, as far along as there are plots beside it on both sides, not on into the grass past them.
     ditches = crossings.flatMap(({ band, t, span }): Ditch[] => {
-      const beside = kept.filter(
-          (plot) => plot.band === band || plot.band === band - 1
+      const sides = [band - 1, band].map((side) =>
+          kept.filter((plot) => plot.band === side).map(({ box }) => box)
         ),
-        from = Math.max(span[0], Math.min(...beside.map(({ box }) => box[0]))),
-        to = Math.min(span[1], Math.max(...beside.map(({ box }) => box[1])));
+        from = Math.max(
+          span[0],
+          ...sides.map((boxes) => Math.min(...boxes.map((box) => box[0])))
+        ),
+        to = Math.min(
+          span[1],
+          ...sides.map((boxes) => Math.max(...boxes.map((box) => box[1])))
+        );
 
       return to - from >= FIELD.margin ? [{ frame, t, span: [from, to] }] : [];
     });

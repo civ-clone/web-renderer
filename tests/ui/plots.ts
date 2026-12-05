@@ -360,7 +360,7 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
       Math.round(((plot.frame.angle - angle) * 2) / Math.PI);
 
   expect(
-    'a few plots each, apart by their margins, each meeting its fields; some ripe, some young and fallow, farmland never fallow; along the angle or across it, along it where steep; ditches between bands inside the fields; each plot whole inside its reach',
+    'a few plots each, apart by their margins, each meeting its fields; some ripe, some young and fallow, farmland never fallow; along the angle or across it, along it where steep; ditches between bands inside the fields, between plots; each plot whole inside its reach',
     [
       [...squares, ...hexes].every(
         ({ plots }) => plots.length >= 2 && plots.length <= 12
@@ -415,6 +415,36 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
         })
       ),
       squares.some(({ ditches }) => ditches.length > 0),
+      // Each ditch runs only as far as plots on both sides of it reach, not on into the grass past them (#1551).
+      [...squares, ...hexes].every(({ plots, ditches }) =>
+        ditches.every(({ frame, t, span }) => {
+          const boxes = plots.map((plot) => {
+              const points = cornersOf(plot).map(([u, v]) => frame.into(u, v)),
+                ss = points.map(([ps]) => ps),
+                ts = points.map(([, pt]) => pt);
+
+              return [
+                Math.min(...ss),
+                Math.max(...ss),
+                Math.min(...ts),
+                Math.max(...ts),
+              ] as const;
+            }),
+            reached = (side: typeof boxes) =>
+              side.length > 0 &&
+              Math.min(...side.map(([s0]) => s0)) <= span[0] + 1e-9 &&
+              Math.max(...side.map(([, s1]) => s1)) >= span[1] - 1e-9;
+
+          return (
+            reached(
+              boxes.filter(([, , t0]) => t0 > t && t0 < t + FIELD.plot / 2)
+            ) &&
+            reached(
+              boxes.filter(([, , , t1]) => t1 < t && t1 > t - FIELD.plot / 2)
+            )
+          );
+        })
+      ),
       // With no fields across any edge, every plot's whole inside the reach: none cut along an edge (#1551).
       [...squares, ...hexes, ...farmland, ...steep].every(
         ({ outline, plots }) =>
@@ -437,7 +467,7 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
           )
       ),
     ],
-    [true, true, true, true, true, [0, 1], true, true, true, true]
+    [true, true, true, true, true, [0, 1], true, true, true, true, true]
   );
 }
 

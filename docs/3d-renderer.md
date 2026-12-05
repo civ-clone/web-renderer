@@ -1475,7 +1475,7 @@ Each is looked up by its type name in the model set.
       none's as wide, so the square has fields. The fields' edge is ragged, whole plots rather than ones cut in half,
       and they cover less of the square than they did: on flat land about 57% of an isolated square's area rather
       than 79%, and 59% of each square in a block that's all irrigated rather than 72.5%, where about a third of the
-      edges between them join. A ditch runs only as far as there are plots beside it. Its rows run along the frame,
+      edges between them join. A ditch runs only as far as there are plots on both sides. Its rows run along the frame,
       or now and then (two in five) across it, but only along it where the land's as steep as `FIELD.slopeTo`. Its
       rows are about as far apart as four across the biggest square inside the outline (six on farmland), up to a
       quarter more rather than squeezing in another, filling it, each 0.8 of that wide. Each row's ends are cut to the
