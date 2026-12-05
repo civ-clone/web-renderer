@@ -118,6 +118,7 @@ import { STAND_REACH } from '../markers/standHeight';
 import { SWIM, leapLaid, loopCentre } from '../swimming';
 import { RIVER_LIFT, RibbonMesh, cutAlong, lay } from '../terrain/ribbons';
 import { isStill } from '../wind';
+import { GLINT_MARK } from '../glint';
 import { BankPlace, bankEnd, bankHalf, offTheRivers } from './banks';
 import { FIELD_TILE } from '../terrain/surfaces';
 
@@ -918,6 +919,22 @@ class Layer {
 
     if (to > from) {
       this.soup.swaying.push(from, to, ...foot, tall);
+    }
+  }
+
+  /**
+   * What `lay` lays, as a glint (`glint.ts`) about `middle` (east, up, south): each point marked so in the overlay's
+   *  sway (`OverlayMesh#sway`), with its middle where a plant's foot would be.
+   */
+  glinting(middle: readonly [number, number, number], lay: () => void): void {
+    const from = this.soup.positions.length / 3;
+
+    lay();
+
+    const to = this.soup.positions.length / 3;
+
+    if (to > from) {
+      this.soup.swaying.push(from, to, ...middle, GLINT_MARK);
     }
   }
 
@@ -6496,6 +6513,17 @@ const special = (
  * How much room a goody hut's ruins take, as a special does (`SPECIAL_ROOMS`): about a third of the square at the most,
  *  so they're seen at play's zoom among what grows there, down to the last where there's less room, drawn to fit.
  */
+/**
+ * A ruin's glint (`glint.ts`): how far above its tower's broken top, how far its spikes reach and how thin they are,
+ *  across the ruin at its full size, and its colour.
+ */
+export const RUIN_GLINT = {
+  above: 0.05,
+  reach: 0.07,
+  thin: 0.012,
+  css: '#fff2b8',
+} as const;
+
 export const RUIN_ROOMS = [0.2, 0.17, 0.14, 0.11, 0.08] as const;
 
 // How far a ruin's laid out reaches from its middle, before it's drawn to fit its room.
@@ -6758,6 +6786,25 @@ const ruin = (
         moss
       );
     }
+
+    // A glint over its broken top, while it's yet to be found (`glint.ts`): a star of three spikes crossed.
+    const middle: [number, number, number] = [
+      hu,
+      y + high + RUIN_GLINT.above * s,
+      hv,
+    ];
+
+    layer.glinting(middle, () =>
+      (
+        [
+          [RUIN_GLINT.reach, RUIN_GLINT.thin, RUIN_GLINT.thin],
+          [RUIN_GLINT.thin, RUIN_GLINT.reach, RUIN_GLINT.thin],
+          [RUIN_GLINT.thin, RUIN_GLINT.thin, RUIN_GLINT.reach],
+        ] as const
+      ).forEach(([x, h, z]) =>
+        layer.solid(sphere, middle, [x * s, h * s, z * s], RUIN_GLINT.css)
+      )
+    );
   }
 
   // A row of columns before it, broken off at heights of their own, some fallen beside where they stood.

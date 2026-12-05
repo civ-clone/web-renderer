@@ -5,7 +5,10 @@
 //  - the built-in set's plants laid in the overlay carry where each one's foot is, how far up it each point is, and how
 //    tall it is, relative to the chunk's corner: all their points, and none but theirs, not rocks', not roads', and
 //    none of a set's plants, which its models draw;
-//  - the shaders are patched where three.js's chunks are, and say so where they aren't.
+//  - the shaders are patched where three.js's chunks are, and say so where they aren't;
+//  - a ruin's glint (#1513, `glint.ts`): flashing by the clock, steady where less motion's asked for; its points marked
+//    in their sway, about its middle over the ruin, on a hut's square and no other's; drawn as big and glowing as
+//    brightly as it is now.
 
 import { ShaderChunk, ShaderLib } from 'three';
 import { Tile } from '@civ-clone/ui-protocol/types';
@@ -27,6 +30,7 @@ import {
   replaced,
   windUniforms,
 } from '@civ-clone/ui-map-3d/wind';
+import { GLINT, GLINT_GLSL, GLINT_MARK } from '@civ-clone/ui-map-3d/glint';
 
 const failures: string[] = [];
 let checks = 0;
@@ -96,16 +100,34 @@ const offWhole = (value: number, whole: number): number =>
     ],
     [0, true, true, true, 0]
   );
+
+  const glint = (seconds: number, moving: boolean) => {
+    blow(wind, seconds, moving);
+
+    return wind.glintPhase.value;
+  };
+
+  expect(
+    'a glint flashes by the clock, round its own cycle; marked still where less motion’s asked for',
+    [
+      glint(0, true),
+      Math.abs(glint(GLINT.cycle / 4, true) - 0.25) < 1e-9,
+      Math.abs(glint(GLINT.cycle * 1000.5, true) - 0.5) < 1e-6,
+      glint(1234.5, false),
+      windUniforms({ u: 80, v: null }).glintPhase.value,
+    ],
+    [0, true, true, -1, -1]
+  );
 }
 
 // What's laid in the overlay, a square at (17, 3) in a chunk whose corner is at (16, 0), on land that rises gently
 //  to the east.
 const named = (...names: string[]) => names.map((_) => ({ _ })),
-  square = (terrain: string, improvements: string[] = []) =>
+  square = (terrain: string, improvements: string[] = [], hut = false) =>
     ({
       improvements: named(...improvements),
       terrain: { _: terrain, features: [] },
-      goodyHut: null,
+      goodyHut: hut ? { _: 'GoodyHut' } : null,
       city: null,
     } as unknown as Tile),
   neighbour = (
@@ -153,12 +175,13 @@ const named = (...names: string[]) => names.map((_) => ({ _ })),
   laid = (
     terrain: string,
     improvements: string[] = [],
-    plantModel?: OverlayPlace['plantModel']
+    plantModel?: OverlayPlace['plantModel'],
+    hut = false
   ) =>
     overlayMesh(16, 0, [
       {
         overlay: overlayFor(
-          square(terrain, improvements),
+          square(terrain, improvements, hut),
           improvements.includes('Road') ? [neighbour([1, 0], ['Road'])] : []
         )!,
         place: place(17, 3, plantModel),
@@ -236,6 +259,46 @@ const named = (...names: string[]) => names.map((_) => ({ _ })),
   );
 }
 
+// A ruin's glint, on a hut's square: its points marked in their sway, all about one middle on the square, over the
+//  ruin's highest point but for its own, and a little of the way across it; none on a square with no hut.
+{
+  const ruined = laid('Grassland', [], undefined, true),
+    points = swaysOf(ruined),
+    glinting = points.filter(({ tall }) => tall === GLINT_MARK),
+    middles = new Set(glinting.map(({ foot }) => foot.join(','))),
+    [mu, mv] = glinting[0]?.foot ?? [NaN, NaN],
+    // Its middle's height: each point's, less how far above it it is.
+    middleY = glinting.map(({ y, above }) => y - above),
+    // What else is laid under it, near it across the ground: the ruin's tower's top, its highest.
+    highest = Math.max(
+      ...points
+        .filter(
+          ({ tall }, point) =>
+            tall !== GLINT_MARK &&
+            Math.hypot(
+              ruined.positions[point * 3]! - mu!,
+              ruined.positions[point * 3 + 2]! - mv!
+            ) < 0.03
+        )
+        .map(({ y }) => y)
+    ),
+    reach = Math.max(...glinting.map(({ above }) => Math.abs(above)));
+
+  expect(
+    'a ruin has a glint: its points marked in their sway, all about one middle on its square, over the tower; a square without a hut has none',
+    [
+      glinting.length > 20,
+      middles.size,
+      mu! > 1 && mu! < 2 && mv! > 3 && mv! < 4,
+      middleY.every((y) => Math.abs(y - middleY[0]!) < 1e-5),
+      Number.isFinite(highest) && middleY[0]! > highest,
+      reach > 0.01 && reach < 0.1,
+      swaysOf(laid('Grassland')).some(({ tall }) => tall === GLINT_MARK),
+    ],
+    [true, 1, true, true, true, true, false]
+  );
+}
+
 expect(
   'rocks and cactuses are too stiff to sway, by their kind or as a set names them on a terrain of their own; trees and crops aren’t',
   [
@@ -280,6 +343,29 @@ expect(
       shader.uniforms['windWave'] === wind.windWave,
     ],
     [true, true, true, false, true, false, true, true]
+  );
+
+  expect(
+    'a glint’s points are drawn as big as it is now about its middle, before they’re placed, and glow as brightly whatever lights them, by the phase the stage blows',
+    [
+      shader.vertexShader.includes(GLINT_GLSL),
+      shader.vertexShader.indexOf('if (sway.w < 0.0) {') >
+        shader.vertexShader.indexOf('windTransformed.xz += windLean(') &&
+        shader.vertexShader.indexOf('if (sway.w < 0.0) {') <
+          shader.vertexShader.indexOf(
+            'vec4 mvPosition = modelViewMatrix * vec4(windTransformed, 1.0);'
+          ),
+      shader.vertexShader.includes(
+        'windTransformed = glintMiddle + (transformed - glintMiddle) * glintShown.y;'
+      ),
+      shader.fragmentShader.includes('varying float vGlint;'),
+      shader.fragmentShader.indexOf(
+        'totalEmissiveRadiance += diffuseColor.rgb * vGlint;'
+      ) > shader.fragmentShader.indexOf('#include <emissivemap_fragment>'),
+      shader.fragmentShader.indexOf('#include <emissivemap_fragment>') >= 0,
+      shader.uniforms['glintPhase'] === wind.glintPhase,
+    ],
+    [true, true, true, true, true, true, true]
   );
 
   // A set's plants', two models of different heights.

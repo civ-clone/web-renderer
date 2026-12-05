@@ -2126,11 +2126,12 @@ export const createStage: StageFactory = (
       // Where each point's plant stands, for it to sway in the wind.
       geometry.setAttribute('sway', new BufferAttribute(mesh.sway, 4));
 
-      // Whether any of its plants sway, laid in it or drawn by a set's models.
+      // Whether any of its plants sway, laid in it or drawn by a set's models, or it has a glint (`glint.ts`), marked
+      //  in its sway: either way, it's drawn again while it's in sight.
       let sways = false;
 
       for (let point = 3; point < mesh.sway.length && !sways; point += 4) {
-        sways = mesh.sway[point]! > 0;
+        sways = mesh.sway[point]! !== 0;
       }
       geometry.computeBoundingSphere();
       geometry.computeBoundingBox();
