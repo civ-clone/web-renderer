@@ -66,7 +66,7 @@ expect(
 // On ground that isn't rock already (#1511), only steeper: a slope of 25° that's mostly rock on a mountain is none on
 //  a hill's grass; one of 45°, rock on either; and between, by how much of its surface is rock.
 expect(
-  'rock on ground that isn’t rock already: only where it’s steeper, from about 28°; between, by how rocky it is',
+  'rock on ground that isn’t rock already: only where it’s steeper, from about 28°; between, by how rocky it is; and never on sand',
   [
     rockness(COVER.softFrom, 0),
     rockness(COVER.softTo, 0),
@@ -76,8 +76,15 @@ expect(
     rockness(Math.cos((25 * Math.PI) / 180), 0.5) > 0,
     rockness(Math.cos((25 * Math.PI) / 180), 0.5) <
       rockness(Math.cos((25 * Math.PI) / 180), 1),
+    // Sand's never rock, however steep: a dune's side.
+    rockness(Math.cos((45 * Math.PI) / 180), 0, 1),
+    rockness(Math.cos((45 * Math.PI) / 180), 0, 0.75) <
+      rockness(Math.cos((45 * Math.PI) / 180), 0, 0),
+    // But a mountain's foot beside a desert, half sand, as rocky as ever.
+    rockness(Math.cos((45 * Math.PI) / 180), 0, 0.5) ===
+      rockness(Math.cos((45 * Math.PI) / 180), 0, 0),
   ],
-  [0, 1, 0, true, 1, true, true]
+  [0, 1, 0, true, 1, true, true, 0, true, true]
 );
 
 // A normal tilted `degrees` from upright towards `facing` (0 east, 90 south), as `[east, up, south]`.
@@ -488,7 +495,8 @@ expect(
               ) || 1,
             rock = rockness(
               upright,
-              (chunk.surfacesA[point * 4 + 3] ?? 0) / surfaced
+              (chunk.surfacesA[point * 4 + 3] ?? 0) / surfaced,
+              (chunk.surfacesA[point * 4 + 2] ?? 0) / surfaced
             ),
             wet = wetness(up, (chunk.shore[point] ?? 0) / 255, upright),
             count = counts.get(name) ?? { points: 0, snow: 0, rock: 0, wet: 0 };
@@ -630,7 +638,10 @@ expect(
         'float wetShare = coverWet(vHeight, vShore, groundNormal.y) * seen;'
       ),
       shader.fragmentShader.includes(
-        'float rockShare = coverRock(groundNormal.y, rocky) * seen;'
+        'float rockShare = coverRock(groundNormal.y, rocky, sandy) * seen;'
+      ),
+      shader.fragmentShader.includes(
+        'float sandy = vSurfacesA.z / max(surfaceTotal, 1e-6);'
       ),
       shader.fragmentShader.includes(
         'float rocky = vSurfacesA.w / max(surfaceTotal, 1e-6);'
@@ -645,7 +656,7 @@ expect(
         `roughnessFactor = mix(surface.a, ${COVER.wetRoughness}, wetShare);`
       ),
     ],
-    [true, true, true, true, true, true, true, true]
+    [true, true, true, true, true, true, true, true, true]
   );
 }
 

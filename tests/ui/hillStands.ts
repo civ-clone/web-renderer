@@ -3,6 +3,8 @@
 //  - a unit's stand rests on the land at a Hills square's middle, not up on its knolls or ridges (`HILL_SHELF`);
 //  - a Hills square with a river through it stays high round the river;
 //  - a river coming down off hills into the land round them runs fast enough there for rapids (#1391).
+//  And a desert's, on a block of it reaching the sea among grassland: a unit's stand rests on the land at its middle,
+//  not up on its dunes (`DUNES.level`, #1366).
 
 import Land from '@civ-clone/ui-map-3d/Land';
 import World from '@civ-clone/ui-map/components/World';
@@ -329,6 +331,40 @@ const synthetic = (topologyId: Id, shift: number) => {
       white / samples > 0.3,
     ],
     [true, true, true, true, true, true, true]
+  );
+});
+
+(['square', 'staggered-iso', 'hex-odd-r'] as Id[]).forEach((topologyId) => {
+  const width = 24,
+    height = 20,
+    terrainOf = (x: number, y: number) =>
+      x >= 20 ? 'Ocean' : y >= 5 && y < 15 && x >= 4 ? 'Desert' : 'Grassland',
+    { ground, layout } = build(
+      topologyId,
+      width,
+      height,
+      Array.from({ length: height }, (_, y) =>
+        Array.from({ length: width }, (_, x) => ({
+          terrain: terrainOf(x, y),
+          river: false,
+        }))
+      )
+    ),
+    gaps: number[] = [];
+
+  for (let y = 5; y < 15; y++) {
+    for (let x = 4; x < 20; x++) {
+      const [u, v] = layout.centre(x, y);
+
+      gaps.push(standHeight(ground, u, v) - ground.at(u, v));
+    }
+  }
+
+  expect(
+    `${topologyId}: a unit's stand on a desert rests on the land at the square's middle, not up on its dunes, at the sea too`,
+    // About 0.005 at most; up to 0.023 with the dunes levelled by each desert square's own middle, from 0.24.
+    [gaps.length, Math.max(...gaps) < 0.008],
+    [160, true]
   );
 });
 

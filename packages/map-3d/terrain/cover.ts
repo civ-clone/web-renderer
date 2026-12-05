@@ -68,14 +68,19 @@ export const latitudeOf = (v: number, extent: number): number => {
   return Math.min(1, Math.abs((2 * down) / extent - 1));
 };
 
-/** How much of the ground is bare rock, by how upright its normal is (its `y`, 1 on level ground). */
-export const rockness = (upright: number, rocky = 1): number =>
-  1 -
-  smooth(
-    COVER.softTo + (COVER.rockTo - COVER.softTo) * rocky,
-    COVER.softFrom + (COVER.rockFrom - COVER.softFrom) * rocky,
-    upright
-  );
+/**
+ * How much of the ground is bare rock, by how upright its normal is (its `y`, 1 on level ground), where `rocky` of its
+ *  surface is rock already and `sandy` sand: none where it's mostly sand, as a dune's steep side is still sand
+ *  (#1366), but a mountain's foot beside a desert, half sand, as rocky as ever.
+ */
+export const rockness = (upright: number, rocky = 1, sandy = 0): number =>
+  (1 -
+    smooth(
+      COVER.softTo + (COVER.rockTo - COVER.softTo) * rocky,
+      COVER.softFrom + (COVER.rockFrom - COVER.softFrom) * rocky,
+      upright
+    )) *
+  (1 - smooth(0.5, 1, sandy));
 
 /**
  * How much of rock's texture is laid from the east or west, from above, and from the north or south, at ground whose
@@ -146,12 +151,12 @@ float coverLatitude(float v, float extent) {
   return min(1.0, abs(2.0 * down / extent - 1.0));
 }
 
-float coverRock(float upright, float rocky) {
-  return 1.0 - smoothstep(
+float coverRock(float upright, float rocky, float sandy) {
+  return (1.0 - smoothstep(
     mix(${glslNumber(COVER.softTo)}, ${glslNumber(COVER.rockTo)}, rocky),
     mix(${glslNumber(COVER.softFrom)}, ${glslNumber(COVER.rockFrom)}, rocky),
     upright
-  );
+  )) * (1.0 - smoothstep(0.5, 1.0, sandy));
 }
 
 vec3 coverRockFacing(vec3 normal) {

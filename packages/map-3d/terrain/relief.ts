@@ -378,6 +378,68 @@ export type Knoll = { u: number; v: number; reach: number; height: number };
  */
 export const HILL_SHELF = { from: 0.24, to: 0.36 } as const;
 
+/**
+ * A desert's dunes (#1366): long crests across the way the wind blows (`towards`, radians round from east towards
+ *  south, as `wind.ts`'s `WIND.towards`), about `apart` apart, fitted to a whole number across the world each way it
+ *  repeats, so they meet themselves where it wraps. Each rises gently on the side the wind comes from, `windward` of
+ *  the way from one trough to the next, and falls steeply on the other. They bend, their crests pushed along the wind
+ *  by up to `bend` of the way between them by a noise in cells `bendCell` across; and they're more or less, from
+ *  `least` of them to all, by another in cells `patchCell` across, so a desert's in fields of them rather than one even
+ *  pattern. They're the desert's own, so they run on across its squares and fade out into its neighbours' land as its
+ *  share of each point does; and they level out round each square's middle (`level`).
+ */
+export const DUNES = {
+  towards: 0.35,
+  apart: 0.85,
+  windward: 0.7,
+  bend: 0.6,
+  bendCell: 1.4,
+  least: 0.35,
+  patchCell: 2.5,
+  // Level within the first of these of the middle of the square a point's in, whichever square's dunes they are, and
+  //  wholly dunes past the second, so what stands there stands level: past a unit's stand (`STAND_REACH`, 0.2) by
+  //  about a step of the land's mesh (0.125), as the mesh's triangles under the stand's rim reach that far.
+  level: [0.3, 0.45],
+} as const;
+
+/**
+ * The dunes' noise (`DUNES`) on a world repeating every `period`, from `seed`: from 0 in a trough to 1 on a crest,
+ *  where there's all of them; never below 0, so a desert's dunes rise from its level and never dip under the sea's.
+ */
+export const dunesOf = (
+  period: { u: number; v: number | null },
+  seed: number
+): Noise => {
+  const fitted = (wave: number, span: number | null): number =>
+      span === null
+        ? wave
+        : (Math.round((wave * span) / (Math.PI * 2)) * Math.PI * 2) / span,
+    across = fitted(
+      (Math.cos(DUNES.towards) * Math.PI * 2) / DUNES.apart,
+      period.u
+    ),
+    down = fitted(
+      (Math.sin(DUNES.towards) * Math.PI * 2) / DUNES.apart,
+      period.v
+    ),
+    bending = periodicNoise({ cell: DUNES.bendCell, period, seed: seed + 10 }),
+    patches = periodicNoise({ cell: DUNES.patchCell, period, seed: seed + 11 });
+
+  return (u, v) => {
+    const along =
+        (across * u + down * v) / (Math.PI * 2) + bending(u, v) * DUNES.bend,
+      through = along - Math.floor(along),
+      // Up its gentle side, then down its steep one, rounded at both.
+      rise =
+        through < DUNES.windward
+          ? smooth(0, DUNES.windward, through)
+          : 1 - smooth(DUNES.windward, 1, through),
+      how = DUNES.least + (1 - DUNES.least) * smooth(-0.4, 0.4, patches(u, v));
+
+    return rise * how;
+  };
+};
+
 export const HILL_RIDGES = {
   length: [0.4, 0.75],
   width: [0.18, 0.3],
@@ -630,13 +692,18 @@ export const createRelief = ({
     hillTurn = periodicNoise({ cell: 3, period, seed: seed + 7 }),
     hillWiggle = periodicNoise({ cell: 1.3, period, seed: seed + 8 }),
     hillShift = periodicNoise({ cell: 1.7, period, seed: seed + 9 }),
+    // The dunes' crests (`DUNES`): which way they bend, and how much of them there is, over the world.
+    dunes = dunesOf(period, seed),
     // Which noise each shape rides on. Noise depends on the point alone, not the square, so each is taken once a point.
-    noiseFor: { [shape in ReliefShape]: 'rolling' | 'ridged' | null } = {
+    noiseFor: {
+      [shape in ReliefShape]: 'rolling' | 'ridged' | 'dunes' | null;
+    } = {
       flat: null,
       rolling: 'rolling',
       ridged: 'ridged',
       peaked: 'ridged',
       knolls: 'rolling',
+      dunes: 'dunes',
     };
 
   // Every square's terrain, by its index on the world, and what it was read as, to tell which have changed since. And
@@ -1984,12 +2051,15 @@ export const createRelief = ({
 
     // Each noise at this point, once it's asked for.
     let rollingHere: number | null = null,
-      ridgedHere: number | null = null;
+      ridgedHere: number | null = null,
+      dunesHere: number | null = null;
 
-    const noiseHere = (which: 'rolling' | 'ridged'): number =>
+    const noiseHere = (which: 'rolling' | 'ridged' | 'dunes'): number =>
       which === 'rolling'
         ? (rollingHere ??= rolling(u, v))
-        : (ridgedHere ??= ridged(u, v));
+        : which === 'ridged'
+        ? (ridgedHere ??= ridged(u, v))
+        : (dunesHere ??= dunes(u, v));
 
     let total = 0,
       blended = 0,
@@ -2016,6 +2086,15 @@ export const createRelief = ({
       landBlue = 0,
       landSurfaced = 0;
     const landSurfaces = SURFACES.map(() => 0);
+
+    // How much of a desert's dunes there is here (`DUNES.level`), once it's asked for.
+    let duneLevel: number | null = null;
+
+    const levelHere = (): number => {
+      const [ou, ov] = layout.centre(x0, y0);
+
+      return smooth(DUNES.level[0], DUNES.level[1], Math.hypot(u - ou, v - ov));
+    };
 
     // Where the colour's taken from.
     const colourU = u + WANDER * wanderU(u, v),
@@ -2048,7 +2127,11 @@ export const createRelief = ({
 
       if (w > 0) {
         const noise = noiseFor[relief.shape],
-          rough = noise === null ? 0 : relief.roughness * noiseHere(noise);
+          rough =
+            (noise === null ? 0 : relief.roughness * noiseHere(noise)) *
+            // Dunes level out round the middle of the square the point's in, where units and a city stand, whichever
+            //  square's they are (`DUNES.level`).
+            (relief.shape === 'dunes' ? (duneLevel ??= levelHere()) : 1);
 
         if (relief.shape === 'peaked') {
           blended += w * (relief.base * (1 - PEAK_SHARE) + rough * 0.5);
