@@ -41,6 +41,7 @@ import {
   RIVER_WIDTH,
   STEPS,
   alongOf,
+  bedWidthOf,
   bendOf,
   courseFrom,
   cutBy,
@@ -48,10 +49,11 @@ import {
   pointAlong,
   pondAt,
   riverSeed,
+  riverWidthOf,
   underLand,
 } from './rivers';
 import { leavingWay } from '../ways';
-import { Link, flowsOf } from './flow';
+import { Link, drainageOf, flowsOf } from './flow';
 import { LAKE_FLOOR, lakesOf } from './lakes';
 import {
   Relief,
@@ -1645,6 +1647,52 @@ export const createRelief = ({
       stepsOf.set(at, steps);
     });
 
+    // Each course to be made, by its ends, as `made` has them: once each between two rivers, by the end that comes first
+    //  down the world (or along it, on the same row); to water, a mouth; with neither, a pool.
+    const linkOf = (at: number, dx: number, dy: number, there: number) => {
+      const mouth = water[there] === true;
+
+      return !mouth && (dy < 0 || (dy === 0 && dx < 0))
+        ? null
+        : {
+            key: `${at}${mouth ? '~' : '>'}${dx},${dy}`,
+            to: mouth ? null : there,
+            water: mouth ? there : null,
+          };
+    };
+
+    // How many squares drain through each river square (`drainageOf`, #1572), from how they join alone, before any
+    //  course is made, so how wide each is never hangs on where it's cut: only a network meeting the sea or a lake has
+    //  more than 1 through any square, and there it drains the way its water's laid, which a course's levels don't
+    //  change.
+    const links: Link[] = [];
+
+    stepsOf.forEach((steps, at) => {
+      if (steps.size === 0) {
+        links.push({
+          key: `${at}`,
+          from: at,
+          to: null,
+          water: null,
+          level: 0,
+          toLevel: 0,
+        });
+      }
+
+      steps.forEach(([dx, dy, there]) => {
+        const link = linkOf(at, dx, dy, there);
+
+        if (link !== null) {
+          links.push({ ...link, from: at, level: 0, toLevel: 0 });
+        }
+      });
+    });
+
+    const drainage = drainageOf(links, (at) => lakes[at] ?? false),
+      // Half the width of the river through the square `at` (`RIVER_WIDTHS`).
+      widthAt = (at: number): number =>
+        riverWidthOf(drainage.through.get(at) ?? 1);
+
     // Which way the river leaves the square `at`'s middle towards its neighbour (`dx`, `dy`) away, as it goes through
     //  the square (`leavingWay`): every course from the square asks it of the same ways, so they agree.
     const leaving = (
@@ -1725,18 +1773,20 @@ export const createRelief = ({
       }
 
       steps.forEach(([dx, dy, there]) => {
-        const mouth = water[there] === true;
+        const link = linkOf(at, dx, dy, there);
 
         // Between two rivers, made by the other end.
-        if (!mouth && (dy < 0 || (dy === 0 && dx < 0))) {
+        if (link === null) {
           return;
         }
 
-        const [tu, tv] = layout.centre(x + dx, y + dy);
+        const mouth = link.water !== null,
+          [tu, tv] = layout.centre(x + dx, y + dy);
 
         made.push({
           course: courseFrom(x, y, tu - cu, tv - cv, {
             mouth,
+            widths: [widthAt(at), mouth ? widthAt(at) : widthAt(there)],
             salt: (dy + 2) * 5 + (dx + 2),
             seed,
             start: leaving(at, dx, dy),
@@ -1744,10 +1794,10 @@ export const createRelief = ({
           }),
           x,
           y,
-          key: `${at}${mouth ? '~' : '>'}${dx},${dy}`,
+          key: link.key,
           from: at,
-          to: mouth ? null : there,
-          water: mouth ? there : null,
+          to: link.to,
+          water: link.water,
         });
       });
     });
@@ -1804,7 +1854,10 @@ export const createRelief = ({
         !before.into.some((at) => stale.has(at)) &&
         before.course.points.length === course.points.length &&
         before.course.points.every((n, at) => n === course.points[at]) &&
-        (before.course.pond === null) === (course.pond === null)
+        (before.course.pond === null) === (course.pond === null) &&
+        // A pond's are its shore's, drawn in (`pondOn`); a river's, by how much drains through it.
+        (course.pond !== null ||
+          before.course.widths.every((n, at) => n === course.widths[at]))
       ) {
         // A pond as it was drawn in, where it was (`pondOn`).
         course.pond = before.course.pond;
@@ -1822,7 +1875,7 @@ export const createRelief = ({
 
       const lowAt = (along: number): number => {
         const [pu, pv, du, dv] = pointAlong(course, along),
-          bed = alongOf(course.widths, along) + FLOOR,
+          bed = bedWidthOf(alongOf(course.widths, along)),
           // How many ways round a pool or a pond it's looked at.
           sides = course.pond === null ? 8 : POND.sides,
           length = Math.hypot(du, dv),

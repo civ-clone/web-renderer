@@ -1261,9 +1261,10 @@ How plants are placed:
     water's surface, as it's cut flat at its waterline and open underneath there.
   - **Course:** a curve from one square's middle to the other's, made once, by the end that comes first down the world,
     and listed under every square it reaches into, at every copy of the world, as a range's ridges are. A mouth opens
-    out like a trumpet (#1509, `FLARE`, `flareAt`): from its start, wider and wider by the square of how far it's come,
-    to `MOUTH` (4.5) times a river's width at the coast, halfway, so its channel's cut into the coast as an estuary; and
-    past it, under the sea, where its water's not drawn, back to a river's width by seven eighths of the way, so its
+    out like a trumpet (#1509, `FLARE`, `mouthWidthAt`): from its start, wider and wider by the square of how far it's
+    come, to `MOUTH` (4.5) times `RIVER_WIDTH` at the coast, halfway, however wide the river coming to it, so its
+    channel's cut into the coast as an estuary; and past it, under the sea, where its water's not drawn, back to the
+    river's width by seven eighths of the way, so its
     channel's end cuts no further into the land past the sea than a river's (a one-square sea's far shore). On the iso
     and hex grids, it's wider at the coast than the edge its square shares with the sea (about 0.58 on hexes), so it
     cuts into the coast either side too, as an estuary would, but only within its widest, bed and bank of its way into
@@ -1290,11 +1291,21 @@ How plants are placed:
     down to the sea's at the coast, and on under it. Away from a square's middle, each course is at its own level, so
     one falling faster than another where they meet (a mouth to the sea, say) can cut the land beside the other's
     channel lower than the other's level: the water lies on the land as it's drawn, not at the level.
-  - **Channel:** across its water (`RIVER_WIDTH`, 0.08 either side) and `FLOOR` (0.18, about the land's mesh's
-    diagonal) past it, the land is cut flat to its bed, so no triangle under its water rises over it, wherever the
-    mesh's points fall. Its bank rises back to the land over `BANK` (0.14), and is wet, darker, from the water to
-    halfway up, fading out as the land comes down the last 0.0002 to the sea's level, so it's not where the sea's drawn,
-    in a mouth or on the sea's floor under it.
+  - **Width** (#1572, `RIVER_WIDTHS`, `riverWidthOf`): by how many river squares drain through its square, itself and
+    every one upstream (`drainageOf` in `terrain/flow.ts`, below): 0.055 either side from 1, 0.068 from 2, 0.08 from 4,
+    0.095 from 7 and 0.11 from 12. So it's narrow near its source and wider downstream, and wider below where another
+    joins it. In steps rather than by every square, so a square seen far upstream changes a river's width, and so its
+    channel, only where it crosses one. Each course runs from the width at its first end to the width at its last, so
+    every course meeting at a square's middle is as wide there, and a smaller one joining a bigger widens into it. A
+    network that meets neither the sea nor a lake in what's been seen is 0.055 all along, as where it goes is unknown.
+    On the debug page's worlds, rivers are short, up to about 8 squares draining; a long one on a real map widens more.
+    Courses reach at least as far, and are listed under at least as many squares, as they did at 0.08, so what keeps
+    off a river (a route along its bank) is told of it at least as far off.
+  - **Channel:** across its water and `FLOOR` (0.18, about the land's mesh's diagonal) past it, or past 0.08 where
+    it's narrower (`bedWidthOf`), so a narrow river's channel is cut as it always was, the land is cut flat to its bed,
+    so no triangle under its water rises over it, wherever the mesh's points fall. Its bank rises back to the land over
+    `BANK` (0.14), and is wet, darker, from the water to halfway up, fading out as the land comes down the last 0.0002
+    to the sea's level, so it's not where the sea's drawn, in a mouth or on the sea's floor under it.
   - **Bed and the sea:** where its level's over the sea's, its bed is `DEPTH` (0.004) under it, or nearer, but over the
     sea's, so the sea's surface never shows inland. At the sea's level its bed is too, and under it, further under,
     so where a river comes down to the sea, the sea is its water. The bed's continuous through all of these, and its
@@ -1464,11 +1475,14 @@ How plants are placed:
       meeting none, to a lake it meets; or, meeting neither, to its lowest square. Each course runs down from the square
       more squares from where it drains to the one fewer, and is still where its ends are as many (a divide), as a pool
       and a pond are. A mouth into the sea runs into it; one into a lake runs into it where its network has no mouth
-      into the sea, and out of it where it has, as the lake drains through the river. Relief works the ways out again
-      over every river whenever its rivers are made again (`ReliefMap#courses`, each course's `flow`, 1 along its
-      points, -1 back along them, 0 still): a mouth seen, or a lake joined to the sea, can turn a river round far off,
-      so every square a course that's turned reaches into has changed too, and its water's laid again. So a river can
-      turn round as the world's found.
+      into the sea, and out of it where it has, as the lake drains through the river. How many squares drain through
+      each (`drainageOf`, for its width, above) is worked out from the same ways, before any course is made: each square
+      counts itself and every square draining into it, through every neighbour a square further from where its network
+      drains, each counted once, so a river's never narrower downstream and never counts more than its network. Relief
+      works the ways out again over every river whenever its rivers are made again (`ReliefMap#courses`, each course's
+      `flow`, 1 along its points, -1 back along them, 0 still): a mouth seen, or a lake joined to the sea, can turn a
+      river round far off, so every square a course that's turned reaches into has changed too, and its water's laid
+      again. So a river can turn round as the world's found.
     - **At each point** (`waterOf`, `RibbonMesh#flow`): the way its course runs there as it flows, a unit long within a
       single course's water. Each course's way counts fully across its water and falls smoothly to nothing `FLOW_REACH`
       (0.3) past its edge, so the water flows as strongly at its banks as down its middle. Where courses meet it turns

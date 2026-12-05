@@ -28,7 +28,23 @@ export type Link = {
 export const flowsOf = (
   links: readonly Link[],
   lake: (at: number) => boolean
-): Map<string, -1 | 0 | 1> => {
+): Map<string, -1 | 0 | 1> => drainageOf(links, lake, false).flows;
+
+/**
+ * How the rivers of `links` drain (#1572): which way each course flows (`flows`, as `flowsOf` says), and how many river
+ *  squares drain through each (`through`), itself and every one upstream of it, each counted once. A square's water
+ *  flows into every neighbour a step nearer to where its network drains, so it's counted in each of them, and through a
+ *  block of rivers, every square joined to every one beside it, no river's narrower downstream and none counts more
+ *  than its network. A network meeting neither the sea nor a lake, which drains to its lowest square by the levels its
+ *  courses give their ends, has 1 through each: where it goes is unknown, most likely through squares not yet seen, so
+ *  it's no bigger anywhere, and how much drains through each square never hangs on the levels. With `counted` false (as
+ *  `flowsOf` passes), it works out only the flows, and `through` is empty.
+ */
+export const drainageOf = (
+  links: readonly Link[],
+  lake: (at: number) => boolean,
+  counted = true
+): { flows: Map<string, -1 | 0 | 1>; through: Map<number, number> } => {
   const flows = new Map<string, -1 | 0 | 1>(),
     joined = new Map<number, number[]>(),
     // Each square's mouths: whether into the sea, by each.
@@ -61,7 +77,9 @@ export const flowsOf = (
 
   // How many squares each is from where its network drains.
   const distance = new Map<number, number>(),
-    toSea = new Map<number, boolean>();
+    toSea = new Map<number, boolean>(),
+    // Whether each square's network meets the sea or a lake.
+    drains = new Map<number, boolean>();
 
   [...joined.keys()]
     .sort((a, b) => a - b)
@@ -101,7 +119,10 @@ export const flowsOf = (
         queue = [...sinks];
 
       sinks.forEach((at) => distance.set(at, 0));
-      network.forEach((at) => toSea.set(at, seaward.length > 0));
+      network.forEach((at) => {
+        toSea.set(at, seaward.length > 0);
+        drains.set(at, lakeward.length > 0);
+      });
 
       for (let next = 0; next < queue.length; next++) {
         const at = queue[next]!,
@@ -130,7 +151,63 @@ export const flowsOf = (
     }
   });
 
-  return flows;
+  // How many squares drain through each: itself and every square upstream of it, each counted once. From the furthest
+  //  from where it drains in, each takes those draining into every neighbour a step further out, as its water flows
+  //  into each of its nearer neighbours, so no river is narrower downstream. Along a single line of squares each takes
+  //  on the set of the one above it rather than copying it, and a set is let go once every square it drains into has
+  //  taken it, so a long river costs as much as its length.
+  const upstream = new Map<number, Set<number>>(),
+    through = new Map<number, number>(),
+    stepOut = (at: number, by: number) => [
+      ...new Set(
+        (joined.get(at) ?? []).filter(
+          (there) => distance.get(there) === distance.get(at)! + by
+        )
+      ),
+    ],
+    // How many squares are still to take each square's set.
+    takers = new Map<number, number>(),
+    furthestFirst = counted
+      ? [...distance.keys()].sort(
+          (a, b) => distance.get(b)! - distance.get(a)! || a - b
+        )
+      : [];
+
+  furthestFirst.forEach((at) => {
+    if (drains.get(at) !== true) {
+      through.set(at, 1);
+
+      return;
+    }
+
+    const feeders = stepOut(at, 1),
+      only = feeders.length === 1 ? feeders[0]! : null,
+      here =
+        only !== null && takers.get(only) === 1
+          ? upstream.get(only)!
+          : new Set<number>();
+
+    feeders.forEach((there) => {
+      if (upstream.get(there) !== here) {
+        upstream.get(there)!.forEach((n) => here.add(n));
+      }
+
+      const left = takers.get(there)! - 1;
+
+      takers.set(there, left);
+
+      if (left === 0) {
+        upstream.delete(there);
+      }
+    });
+
+    here.add(at);
+    upstream.set(at, here);
+    takers.set(at, stepOut(at, -1).length);
+    through.set(at, here.size);
+  });
+
+  return { flows, through };
 };
 
 export default flowsOf;

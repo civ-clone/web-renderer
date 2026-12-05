@@ -51,8 +51,32 @@ export const RIVER_TURN = (50 * Math.PI) / 180;
 export const bendOf = (length: number): number =>
   (Math.tan(RIVER_TURN) * length) / 4 + MEANDER;
 
-/** Half a river's width, in world units: its water's. */
+/** Half a river's width, in world units: its water's, where nothing says how much of it there is (`RIVER_WIDTHS`). */
 export const RIVER_WIDTH = 0.08;
+
+/**
+ * How wide a river is by how many river squares drain through its square (`drainageOf`, `terrain/flow.ts`, #1572):
+ *  half its width `widths[n]` from `through[n]` squares, itself and those upstream of it. So it's narrow near its
+ *  source and wider downstream, and wider below where another joins it. In a few steps rather than by every square, so
+ *  a square seen far upstream changes a river's width, and so its channel, only where it crosses one.
+ */
+export const RIVER_WIDTHS = {
+  through: [1, 2, 4, 7, 12],
+  widths: [0.055, 0.068, 0.08, 0.095, 0.11],
+} as const;
+
+/** Half the width of a river through whose square `through` squares drain (`RIVER_WIDTHS`). */
+export const riverWidthOf = (through: number): number => {
+  let width: number = RIVER_WIDTHS.widths[0];
+
+  RIVER_WIDTHS.through.forEach((from, at) => {
+    if (through >= from) {
+      width = RIVER_WIDTHS.widths[at]!;
+    }
+  });
+
+  return width;
+};
 
 /** Half a pool's width. */
 export const POOL_WIDTH = 0.12;
@@ -75,8 +99,8 @@ export const POND = {
 
 /**
  * How a river's mouth opens out as it comes to the coast, halfway to its neighbour's middle in the sea, like a trumpet:
- *  from `from` of the way there, wider and wider (by the square of how far it's come), to `coast` times its water's
- *  width at the coast; and past it, under the sea, where its water's not drawn, back to its water's width by `back` of
+ *  from `from` of the way there, wider and wider (by the square of how far it's come), to `coast` times `RIVER_WIDTH`
+ *  at the coast, however wide the river (`RIVER_WIDTHS`); and past it, under the sea, where its water's not drawn, back to its water's width by `back` of
  *  the way, so its channel's end cuts no further into the land past the sea than a river's (a one-square sea's far
  *  shore, say).
  */
@@ -85,21 +109,32 @@ export const FLARE = { from: 0, coast: 4.5, back: 0.875 };
 /** How much wider than its water a river's mouth is at its widest, at the coast (`FLARE`). */
 export const MOUTH = FLARE.coast;
 
-/** How much wider than its water a river's mouth is `t` of the way to its neighbour's middle in the sea (`FLARE`). */
-export const flareAt = (t: number): number => {
-  const share =
-    t <= 0.5
-      ? Math.max(0, (t - FLARE.from) / (0.5 - FLARE.from)) ** 2
-      : Math.max(0, 1 - (t - 0.5) / (FLARE.back - 0.5));
+/**
+ * How far a river's mouth has opened out `t` of the way to its neighbour's middle in the sea (`FLARE`): 1 at the coast,
+ *  0 where it's the river's own width.
+ */
+export const openedAt = (t: number): number =>
+  t <= 0.5
+    ? Math.max(0, (t - FLARE.from) / (0.5 - FLARE.from)) ** 2
+    : Math.max(0, 1 - (t - 0.5) / (FLARE.back - 0.5));
 
-  return 1 + (FLARE.coast - 1) * share;
-};
+/** Half a mouth's width `t` of the way to its neighbour's middle in the sea, from a river `river` wide (`FLARE`). */
+export const mouthWidthAt = (t: number, river: number): number =>
+  river + (RIVER_WIDTH * FLARE.coast - river) * openedAt(t);
 
 /**
  * How far past its water the channel's bed runs, flat across, either side: about the diagonal of the land's mesh, so
  *  every triangle under the water has its points on the bed.
  */
 export const FLOOR = 0.18;
+
+/**
+ * How far from its middle line a river's channel's bed is flat, where its water's `width` wide either side: `FLOOR`
+ *  past its water, or past `RIVER_WIDTH` where it's narrower (`RIVER_WIDTHS`, #1572), so a narrow river's water still
+ *  lies on flat ground, its channel cut as it always was, and only a wider one's is wider.
+ */
+export const bedWidthOf = (width: number): number =>
+  Math.max(width, RIVER_WIDTH) + FLOOR;
 
 /** How far past the bed the bank rises back to the land. */
 export const BANK = 0.14;
@@ -199,8 +234,10 @@ export const riverSeed = (x: number, y: number, seed: number): number =>
  *  them, no more than `RIVER_TURN` off the line between its ends), or, where either's not given, along that line; and
  *  bows its own way between (`MEANDER`), by the square, the way it runs and `seed`. Each of its points falls on the
  *  line between its ends as far along as it is along the curve (`chordAlong`). A mouth opens out as it comes to the
- *  coast, which is halfway, and on into the sea (`flareAt`). `tu` and `tv` both 0 make a pool, or, as `pond` says,
- *  a pond (`pondShore`), its widths its shore's furthest.
+ *  coast, which is halfway, and on into the sea (`mouthWidthAt`). Half its water's width is `widths[0]` at its first
+ *  end and `widths[1]` at its last, and between, from one to the other, so every course to a square's middle is as
+ *  wide there as the river through it (`RIVER_WIDTHS`); a mouth's is `widths[0]` but for its flare. `tu` and `tv` both
+ *  0 make a pool, or, as `pond` says, a pond (`pondShore`), its widths its shore's furthest.
  */
 export const courseFrom = (
   x: number,
@@ -214,7 +251,9 @@ export const courseFrom = (
     start = null,
     end = null,
     pond = false,
+    widths: [first, last] = [RIVER_WIDTH, RIVER_WIDTH],
   }: {
+    widths?: readonly [number, number];
     mouth?: boolean;
     salt?: number;
     seed?: number;
@@ -267,11 +306,13 @@ export const courseFrom = (
         : pool
         ? POOL_WIDTH
         : mouth
-        ? RIVER_WIDTH * flareAt(t)
-        : RIVER_WIDTH
+        ? mouthWidthAt(t, first)
+        : first + (last - first) * t
     );
   }
 
+  // As far as any of it reaches, as wide as a river's always been where it's narrower (`RIVER_WIDTHS`), so what keeps
+  //  off a river beside it (a route along its bank, `overlay/banks.ts`) is told of it as far off as ever.
   const cu = tu / 2,
     cv = tv / 2,
     furthest = Math.max(
@@ -280,7 +321,7 @@ export const courseFrom = (
           Math.hypot(
             (points[at * 2] ?? 0) - cu,
             (points[at * 2 + 1] ?? 0) - cv
-          ) + width
+          ) + Math.max(width, RIVER_WIDTH)
       )
     ),
     reach = furthest + FLOOR + BANK;
@@ -449,7 +490,7 @@ export const cutBy = (
       course.pond === null
         ? alongOf(course.widths, along)
         : pondAt(course.pond, Math.atan2(pv, pu)),
-    floor = width + FLOOR,
+    floor = bedWidthOf(width),
     wet = 1 - smooth((distance - width) / (FLOOR + BANK / 2));
 
   if (distance >= floor + BANK) {
