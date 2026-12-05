@@ -37,8 +37,8 @@ export const flowsOf = (
  *  block of rivers, every square joined to every one beside it, no river's narrower downstream and none counts more
  *  than its network. A network meeting neither the sea nor a lake, which drains to its lowest square by the levels its
  *  courses give their ends, has 1 through each: where it goes is unknown, most likely through squares not yet seen, so
- *  it's no bigger anywhere, and how much drains through each square never hangs on the levels. Without `counted`, only
- *  the flows, and `through` is empty.
+ *  it's no bigger anywhere, and how much drains through each square never hangs on the levels. With `counted` false (as
+ *  `flowsOf` passes), it works out only the flows, and `through` is empty.
  */
 export const drainageOf = (
   links: readonly Link[],
@@ -154,7 +154,7 @@ export const drainageOf = (
   // How many squares drain through each: itself and every square upstream of it, each counted once. From the furthest
   //  from where it drains in, each takes those draining into every neighbour a step further out, as its water flows
   //  into each of its nearer neighbours, so no river is narrower downstream. Along a single line of squares each takes
-  //  on the set of the one above it rather than copying it, and a set's let go once every square it drains into has
+  //  on the set of the one above it rather than copying it, and a set is let go once every square it drains into has
   //  taken it, so a long river costs as much as its length.
   const upstream = new Map<number, Set<number>>(),
     through = new Map<number, number>(),
