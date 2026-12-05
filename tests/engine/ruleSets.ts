@@ -6,10 +6,10 @@
 //  load puts it back, and that the civilopedia stops saying a unit goes obsolete in a game where it doesn't. And, with
 //  sets of its own in rules of its own (#954), that what is wrong with the sets goes to the page with each answer, and
 //  that a game is not started or loaded under sets with a problem that blocks. With the plugins again, the enhanced
-//  rules (`civ1-enhanced`, #954, #959, #960): where play departs from the original, each of the eighteen a set that a
-//  game can switch back, as it starts (all but the seven new variants on, which is play as it has been: the Hydro Plant
-//  on its own square, SDI Defense sparing its city, defectors staying veteran, fixed research costs, ages, research
-//  cost by age, the barbarians' activity), switched, started, saved and loaded. The barbarians' activity (#1008) is a
+//  rules (`civ1-enhanced`, #954, #959, #960): where play departs from the original, each of the nineteen a set that a
+//  game can switch back, as it starts (all on but seven new variants: the Hydro Plant on its own square, SDI Defense
+//  sparing its city, defectors staying veteran, fixed research costs, ages, research cost by age, the barbarians'
+//  activity), switched, started, saved and loaded. The barbarians' activity (#1008) is a
 //  choice of level beneath its set, named and described, and a level drawn at random is saved and loaded with it.
 
 // Must stay first: it seeds the engine's random source before any engine module evaluates.
@@ -42,6 +42,7 @@ import {
   OBSOLETE_BUILDS,
   POLLUTION_IN_EVERY_CITY,
   RAILROADS_IN_CITIES,
+  COASTAL_WONDERS,
   SDI_DEFENSE_SPARES_CITIES,
   SETTLERS_WAIT_FOR_SIZE_TWO,
   STARTING_ADVANCES_COUNT,
@@ -65,6 +66,7 @@ import {
   POLLUTION_RULE,
   RAIDERS_ONLY_RULE,
   RAILROAD_IN_CITIES_RULE,
+  COASTAL_WONDER_RULES,
   RAILROAD_ON_BOTH_SQUARES_RULE,
   RANSOM_RULE,
   REVALIDATE_BUILDS_RULE,
@@ -419,6 +421,8 @@ const check = async (): Promise<void> => {
         [RAILROAD_IN_CITIES_RULE, RAILROAD_ON_BOTH_SQUARES_RULE],
         [CIV1_NO_RAILROAD_IN_CITIES_RULE, CIV1_RAILROAD_MOVEMENT_RULE],
       ],
+      // #847: rules added to Civ1's, one for each Wonder of the sea, so nothing to replace; on to start with.
+      [COASTAL_WONDERS, Object.values(COASTAL_WONDER_RULES), null],
     ],
     // The new variants, each off to start with.
     startsOff = [
@@ -430,7 +434,7 @@ const check = async (): Promise<void> => {
       RESEARCH_COST_BY_AGE,
       BARBARIAN_ACTIVITY,
     ],
-    // As the game has been played: every one on but the new variants.
+    // As a game starts: every one on but the variants that start off (the coastal Wonders, #847, start on).
     asPlayed = sets.map(([id]) => id).filter((id) => !startsOff.includes(id)),
     // Which of the rules they switch run, enhanced and original (a set may have more than one of each).
     running = (): string[] =>
@@ -464,7 +468,7 @@ const check = async (): Promise<void> => {
     asStarted = ruleSetsData(null);
 
   expect(
-    'the enhanced rules are a set the setup is told of, mixed: the seven new variants off, the other eleven on, as the game has been played; nothing is chosen, and nothing is wrong',
+    'the enhanced rules are a set the setup is told of, mixed: seven new variants off, the other twelve on, as a game starts; nothing is chosen, and nothing is wrong',
     [enhanced(asStarted.sets), asStarted.choices, asStarted.problems],
     [['set', 'mixed', true, drawn(asPlayed)], [], []]
   );
@@ -681,6 +685,7 @@ const check = async (): Promise<void> => {
       { id: SETTLERS_WAIT_FOR_SIZE_TWO, value: false },
       { id: STARTING_ADVANCES_COUNT, value: false },
       { id: RAILROADS_IN_CITIES, value: false },
+      { id: COASTAL_WONDERS, value: false },
     ],
     enhancedOn = [HYDRO_PLANT_SITE, OBSOLETE_BUILDS, SDI_DEFENSE_SPARES_CITIES];
 

@@ -76,6 +76,11 @@ i18next.addResources('en', 'ruleset', {
   'civ1-enhanced.railroads-in-cities.name': 'Cities can have a Railroad',
   'civ1-enhanced.railroads-in-cities.description':
     'Settlers can build a Railroad on a city’s square, and a unit moves along a railroad for free only between two squares that both have one. In the original, a city can’t have a Railroad, and a unit leaving a railroad moves for free onto any square with a road, so a train enters a city for free and leaves it for a road move.',
+  // #847
+  'civ1-enhanced.coastal-wonders.name':
+    'Only a coastal city can build the Colossus, the Lighthouse, Magellan’s Expedition or Darwin’s Voyage',
+  'civ1-enhanced.coastal-wonders.description':
+    'In the original, an inland city can build them too.',
   // #1008: the set, and the choice of level beneath it. The levels and the choice share their names with Civilization
   //  II's (`translations/civ2-barbarians`), and describe what each does in this game.
   'civ1-enhanced.barbarian-activity.name':
