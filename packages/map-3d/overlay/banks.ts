@@ -73,14 +73,14 @@ export const offTheWater = (river: RiverPath, u: number, v: number): number => {
 };
 
 // Whether a half keeps `deckClear` off every river's water in the square as it eases from where the routes meet onto
-//  its bank, over its first `EASE`: past that it's along the bank, wherever they meet.
+//  its bank, over its first `EASE`: past that it's along the bank, off its own river's water wherever they meet.
 const keepsOff = (
   place: BankPlace,
   half: { points: [number, number][] } | null
 ): boolean =>
   half === null ||
   half.points
-    .slice(0, Math.ceil(CLEAR_PIECES * EASE) + 1)
+    .slice(0, Math.ceil((half.points.length - 1) * EASE) + 1)
     .every(([u, v]) =>
       (place.rivers ?? []).every(
         (river) => offTheWater(river, u, v) >= deckClear()
