@@ -97,337 +97,331 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
       flowing = 0;
     const flows: boolean[] = [];
 
-    // At each world's own bends, and with every course's bend rolled again, two other ways (#1594).
-    [3, 7, 11]
-      .flatMap((world) => [1, 2, 4].map((relief) => [world, relief] as const))
-      .forEach(([seed, reliefSeed]) => {
-        const width = 64,
-          height = 40,
-          { terrain, topology, layout } = generateWorld({
-            topologyId,
+    // At each world's own bends, and with every course's bend rolled again, two other ways (#1594); and where a route
+    //  along a bank once doubled back, at the second world's on the staggered grid.
+    [
+      ...[3, 7, 11].flatMap((world) =>
+        [1, 2, 4].map((relief) => [world, relief] as const)
+      ),
+      [7, 5] as const,
+    ].forEach(([seed, reliefSeed]) => {
+      const width = 64,
+        height = 40,
+        { terrain, topology, layout } = generateWorld({
+          topologyId,
+          width,
+          height,
+          seed,
+          seen: 1,
+        }),
+        neighboursOf = (x: number, y: number, edges = false) =>
+          (edges ? topology.edgeDirections() : topology.directions())
+            .map((direction) => topology.neighbour(x, y, direction))
+            .filter((square): square is [number, number] => square !== null),
+        relief = createRelief({
+          seed: reliefSeed,
+          layout,
+          source: {
             width,
             height,
-            seed,
-            seen: 1,
-          }),
-          neighboursOf = (x: number, y: number, edges = false) =>
-            (edges ? topology.edgeDirections() : topology.directions())
-              .map((direction) => topology.neighbour(x, y, direction))
-              .filter((square): square is [number, number] => square !== null),
-          relief = createRelief({
-            seed: reliefSeed,
-            layout,
-            source: {
-              width,
-              height,
-              wrapsY: topology.wrapsY(),
-              terrainAt: (x, y) => terrain[y]![x]!,
-              waterAt: (x, y) => terrain[y]![x] === 'Ocean',
-              neighbours: (x, y) => neighboursOf(x, y),
-              riverAt: (x, y) => terrain[y]![x] === 'River',
-              edgeNeighbours: (x, y) => neighboursOf(x, y, true),
-              builtAt: () => false,
-            },
-          }),
-          placeOf = (x: number, y: number): BankPlace & { seed: number } => ({
-            centre: layout.centre(x, y),
-            toward: ([du, dv]) => layout.centre(x + du, y + dv),
-            outline: layout.outline(x, y),
-            rivers: relief.coursesAt(x, y),
-            seed: x * 131 + y,
-          });
-
-        // Each course says which way it flows where it reaches into a square, as the river's courses have it.
-        relief.courses().forEach(({ course, u, v, flow }) => {
-          const [x, y] = layout.tileAt(u, v),
-            [cu, cv] = layout.centre(x, y),
-            path = relief
-              .coursesAt(x, y)
-              .find(({ points }) =>
-                points.every(
-                  ([pu, pv], step) =>
-                    Math.hypot(
-                      pu - cu - course.points[step * 2]!,
-                      pv - cv - course.points[step * 2 + 1]!
-                    ) < 1e-9
-                )
-              );
-
-          flows.push((path?.flow ?? null) === (flow ?? 0));
-          flowing += flow === 0 ? 0 : 1;
+            wrapsY: topology.wrapsY(),
+            terrainAt: (x, y) => terrain[y]![x]!,
+            waterAt: (x, y) => terrain[y]![x] === 'Ocean',
+            neighbours: (x, y) => neighboursOf(x, y),
+            riverAt: (x, y) => terrain[y]![x] === 'River',
+            edgeNeighbours: (x, y) => neighboursOf(x, y, true),
+            builtAt: () => false,
+          },
+        }),
+        placeOf = (x: number, y: number): BankPlace & { seed: number } => ({
+          centre: layout.centre(x, y),
+          toward: ([du, dv]) => layout.centre(x + du, y + dv),
+          outline: layout.outline(x, y),
+          rivers: relief.coursesAt(x, y),
+          seed: x * 131 + y,
         });
 
-        for (let y = 0; y < height; y++) {
-          for (let x = 0; x < width; x++) {
-            topology.directions().forEach((direction) => {
-              const to = topology.neighbour(x, y, direction),
-                here = placeOf(x, y),
-                offset = topology.offset(direction, x, y),
-                course = linkOf(here, offset);
+      // Each course says which way it flows where it reaches into a square, as the river's courses have it.
+      relief.courses().forEach(({ course, u, v, flow }) => {
+        const [x, y] = layout.tileAt(u, v),
+          [cu, cv] = layout.centre(x, y),
+          path = relief
+            .coursesAt(x, y)
+            .find(({ points }) =>
+              points.every(
+                ([pu, pv], step) =>
+                  Math.hypot(
+                    pu - cu - course.points[step * 2]!,
+                    pv - cv - course.points[step * 2 + 1]!
+                  ) < 1e-9
+              )
+            );
 
-              // No route on the sea: none to or from an Ocean square, where a mouth's course reaches into it.
-              if (
-                to === null ||
-                course === null ||
-                terrain[y]![x] === 'Ocean' ||
-                terrain[to[1]]![to[0]] === 'Ocean'
-              ) {
-                return;
-              }
+        flows.push((path?.flow ?? null) === (flow ?? 0));
+        flowing += flow === 0 ? 0 : 1;
+      });
 
-              linked++;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          topology.directions().forEach((direction) => {
+            const to = topology.neighbour(x, y, direction),
+              here = placeOf(x, y),
+              offset = topology.offset(direction, x, y),
+              course = linkOf(here, offset);
 
-              const [nx, ny] = to,
-                backWay = topology.directions().find((way) => {
-                  const at = topology.neighbour(nx, ny, way);
+            // No route on the sea: none to or from an Ocean square, where a mouth's course reaches into it.
+            if (
+              to === null ||
+              course === null ||
+              terrain[y]![x] === 'Ocean' ||
+              terrain[to[1]]![to[0]] === 'Ocean'
+            ) {
+              return;
+            }
 
-                  return at !== null && at[0] === x && at[1] === y;
-                })!,
-                back = topology.offset(backWay, nx, ny),
-                there = placeOf(nx, ny),
-                end = bankEnd(here, offset),
-                theirs = bankEnd(there, back),
-                name = `${seed}${
-                  reliefSeed === 1 ? '' : `/${reliefSeed}`
-                }:${x},${y} ${offset}`;
+            linked++;
 
-              if (end === null || theirs === null) {
-                if ((end === null) !== (theirs === null)) {
-                  unmet.push(name);
-                }
+            const [nx, ny] = to,
+              backWay = topology.directions().find((way) => {
+                const at = topology.neighbour(nx, ny, way);
 
-                return;
-              }
+                return at !== null && at[0] === x && at[1] === y;
+              })!,
+              back = topology.offset(backWay, nx, ny),
+              there = placeOf(nx, ny),
+              end = bankEnd(here, offset),
+              theirs = bankEnd(there, back),
+              name = `${seed}${
+                reliefSeed === 1 ? '' : `/${reliefSeed}`
+              }:${x},${y} ${offset}`;
 
-              beside++;
-
-              // Their frame to ours: halfway from each, on their copies.
-              const [cu, cv] = here.centre,
-                [hu, hv] = here.toward(offset),
-                [tu, tv] = there.centre,
-                [bu, bv] = there.toward(back),
-                shiftU = (cu + hu) / 2 - (tu + bu) / 2,
-                shiftV = (cv + hv) / 2 - (tv + bv) / 2;
-
-              if (
-                Math.hypot(
-                  theirs.point[0] + shiftU - end.point[0],
-                  theirs.point[1] + shiftV - end.point[1]
-                ) > 1e-9 ||
-                Math.abs(
-                  theirs.way[0] * end.way[0] + theirs.way[1] * end.way[1] + 1
-                ) > 1e-9
-              ) {
+            if (end === null || theirs === null) {
+              if ((end === null) !== (theirs === null)) {
                 unmet.push(name);
               }
 
-              // On the edge, no further past its ends, the corners it shares with the neighbour, than `BANK_CORNER`.
-              const [mu, mv] = [(cu + hu) / 2, (cv + hv) / 2],
-                apart = Math.hypot(hu - cu, hv - cv),
-                [lu, lv] = [(hu - cu) / apart, (hv - cv) / apart],
-                acrossOf = ([u, v]: readonly [number, number]) =>
-                  (u - mu) * -lv + (v - mv) * lu,
-                corners = here.outline
-                  .filter(
-                    ([u, v]) => Math.abs((u - mu) * lu + (v - mv) * lv) < 1e-6
-                  )
-                  .map(acrossOf),
-                across = acrossOf(end.point);
+              return;
+            }
 
-              if (
-                Math.abs((end.point[0] - mu) * lu + (end.point[1] - mv) * lv) >
-                  1e-6 ||
-                across < Math.min(...corners) - BANK_CORNER - 1e-6 ||
-                across > Math.max(...corners) + BANK_CORNER + 1e-6
-              ) {
-                outside.push(name);
-              }
+            beside++;
 
-              // `BANK_ROOM` off the river, give or take how its curve's drawn between its points.
-              const [distance] = riverNear(course, ...end.point);
+            // Their frame to ours: halfway from each, on their copies.
+            const [cu, cv] = here.centre,
+              [hu, hv] = here.toward(offset),
+              [tu, tv] = there.centre,
+              [bu, bv] = there.toward(back),
+              shiftU = (cu + hu) / 2 - (tu + bu) / 2,
+              shiftV = (cv + hv) / 2 - (tv + bv) / 2;
 
-              if (Math.abs(distance - BANK_ROOM) > 0.02) {
-                wide.push(`${name} ${distance.toFixed(3)}`);
-              }
+            if (
+              Math.hypot(
+                theirs.point[0] + shiftU - end.point[0],
+                theirs.point[1] + shiftV - end.point[1]
+              ) > 1e-9 ||
+              Math.abs(
+                theirs.way[0] * end.way[0] + theirs.way[1] * end.way[1] + 1
+              ) > 1e-9
+            ) {
+              unmet.push(name);
+            }
 
-              // Its half, from where its routes meet, keeps off the water all the way, where they meet on its bank's
-              //  side of the rivers: they mayn't, where its bank's pinched between two rivers meeting at the middle,
-              //  with no room for them there, and it crosses one to it, or on its way to the edge.
-              // Alone, and with each other way out of the square, as the way through it leaves where they meet.
-              const others = topology
-                .directions()
+            // On the edge, no further past its ends, the corners it shares with the neighbour, than `BANK_CORNER`.
+            const [mu, mv] = [(cu + hu) / 2, (cv + hv) / 2],
+              apart = Math.hypot(hu - cu, hv - cv),
+              [lu, lv] = [(hu - cu) / apart, (hv - cv) / apart],
+              acrossOf = ([u, v]: readonly [number, number]) =>
+                (u - mu) * -lv + (v - mv) * lu,
+              corners = here.outline
                 .filter(
-                  (direction) => topology.neighbour(x, y, direction) !== null
+                  ([u, v]) => Math.abs((u - mu) * lu + (v - mv) * lv) < 1e-6
                 )
-                .map((direction) => topology.offset(direction, x, y))
-                .filter(([du, dv]) => du !== offset[0] || dv !== offset[1]);
+                .map(acrossOf),
+              across = acrossOf(end.point);
 
-              // Alone, and with up to three other ways out of the square.
-              const sets: (readonly [number, number])[][] = [[]];
+            if (
+              Math.abs((end.point[0] - mu) * lu + (end.point[1] - mv) * lv) >
+                1e-6 ||
+              across < Math.min(...corners) - BANK_CORNER - 1e-6 ||
+              across > Math.max(...corners) + BANK_CORNER + 1e-6
+            ) {
+              outside.push(name);
+            }
 
-              others.forEach((other) =>
-                sets
-                  .filter((set) => set.length < 3)
-                  .forEach((set) => sets.push([...set, other]))
-              );
+            // `BANK_ROOM` off the river, give or take how its curve's drawn between its points.
+            const [distance] = riverNear(course, ...end.point);
 
-              sets.forEach((more, paired) => {
-                const ways = [offset, ...more],
-                  junction = bankJunction(here, ways),
-                  half = roadHalf(here, offset, ways, junction ?? [0, 0]),
-                  bank = bankOf(here, offset)!,
-                  start = onBank(
+            if (Math.abs(distance - BANK_ROOM) > 0.02) {
+              wide.push(`${name} ${distance.toFixed(3)}`);
+            }
+
+            // Its half, from where its routes meet, keeps off the water all the way, where they meet on its bank's
+            //  side of the rivers: they mayn't, where its bank's pinched between two rivers meeting at the middle,
+            //  with no room for them there, and it crosses one to it, or on its way to the edge.
+            // Alone, and with each other way out of the square, as the way through it leaves where they meet.
+            const others = topology
+              .directions()
+              .filter(
+                (direction) => topology.neighbour(x, y, direction) !== null
+              )
+              .map((direction) => topology.offset(direction, x, y))
+              .filter(([du, dv]) => du !== offset[0] || dv !== offset[1]);
+
+            // Alone, and with up to three other ways out of the square.
+            const sets: (readonly [number, number])[][] = [[]];
+
+            others.forEach((other) =>
+              sets
+                .filter((set) => set.length < 3)
+                .forEach((set) => sets.push([...set, other]))
+            );
+
+            sets.forEach((more, paired) => {
+              const ways = [offset, ...more],
+                junction = bankJunction(here, ways),
+                half = roadHalf(here, offset, ways, junction ?? [0, 0]),
+                bank = bankOf(here, offset)!,
+                start = onBank(
+                  bank.course,
+                  bank.side,
+                  (bank.from + bank.t) / 2
+                ).point,
+                // And on, along its bank to the edge, as far off every other river as a route keeps off the water:
+                //  where another bends near it, coming in to the middle beside it or a neighbour's, its bank's
+                //  pinched between them there instead (#1572).
+                clear = Array.from(
+                  { length: 11 },
+                  (_, step) => step / 10
+                ).every((t) => {
+                  const [u, v] = onBank(
                     bank.course,
                     bank.side,
-                    (bank.from + bank.t) / 2
-                  ).point,
-                  // And on, along its bank to the edge, as far off every other river as a route keeps off the water:
-                  //  where another bends near it, coming in to the middle beside it or a neighbour's, its bank's
-                  //  pinched between them there instead (#1572).
-                  clear = Array.from(
-                    { length: 11 },
-                    (_, step) => step / 10
-                  ).every((t) => {
-                    const [u, v] = onBank(
-                      bank.course,
-                      bank.side,
-                      (bank.from + bank.t) / 2 + ((bank.t - bank.from) / 2) * t
-                    ).point;
+                    (bank.from + bank.t) / 2 + ((bank.t - bank.from) / 2) * t
+                  ).point;
 
-                    return here.rivers!.every(
-                      (river) =>
-                        river === bank.course ||
-                        offTheDeck(river, u, v) >= OFF_THE_DECK
-                    );
-                  }),
-                  sameSide =
-                    junction !== null &&
-                    Array.from({ length: 11 }, (_, step) => step / 10).every(
-                      (t) =>
-                        Math.min(
-                          ...here.rivers!.map(
-                            (river) =>
-                              riverNear(
-                                river,
-                                cu +
-                                  junction[0] +
-                                  (start[0] - cu - junction[0]) * t,
-                                cv +
-                                  junction[1] +
-                                  (start[1] - cv - junction[1]) * t
-                              )[0]
-                          )
-                        ) >=
-                        BANK_ROOM / 2
-                    );
-
-                if (
-                  paired === 0 &&
-                  junction !== null &&
-                  (!sameSide || !clear)
-                ) {
-                  pinched++;
-                }
-
-                if (
-                  sameSide &&
-                  half.points.some(([u, v]) =>
-                    // Pinched on its way to the edge, still off its own river's water.
-                    (clear ? here.rivers! : [bank.course]).some(
-                      (river) => offTheDeck(river, u, v) < OFF_THE_DECK
-                    )
-                  )
-                ) {
-                  // Alone, never; with other ways pulling where they meet off its bank, now and then, over the middle:
-                  //  pinched or not, as a pinch excuses it only coming near another river, never its own.
-                  if (more.length === 0) {
-                    wet.push(name);
-                  } else {
-                    crossing++;
-                  }
-                }
-
-                if (sameSide) {
-                  halves++;
-                }
-
-                // No hairpin along it: no piece goes back further than a hundredth against the way it goes overall.
-                const [su, sv] = half.points[0]!,
-                  [eu, ev] = half.points.at(-1)!,
-                  overall = Math.hypot(eu - su, ev - sv);
-
-                if (
-                  overall > 0 &&
-                  half.points
-                    .slice(1)
-                    .some(
-                      ([u, v], at) =>
-                        ((u - half.points[at]![0]) * (eu - su) +
-                          (v - half.points[at]![1]) * (ev - sv)) /
-                          overall <
-                        -0.01
-                    )
-                ) {
-                  hooked.push(
-                    `${name}${
-                      more.length === 0 ? '' : ` with ${more.join(' ')}`
-                    }`
+                  return here.rivers!.every(
+                    (river) =>
+                      river === bank.course ||
+                      offTheDeck(river, u, v) >= OFF_THE_DECK
                   );
+                }),
+                sameSide =
+                  junction !== null &&
+                  Array.from({ length: 11 }, (_, step) => step / 10).every(
+                    (t) =>
+                      Math.min(
+                        ...here.rivers!.map(
+                          (river) =>
+                            riverNear(
+                              river,
+                              cu +
+                                junction[0] +
+                                (start[0] - cu - junction[0]) * t,
+                              cv +
+                                junction[1] +
+                                (start[1] - cv - junction[1]) * t
+                            )[0]
+                        )
+                      ) >=
+                      BANK_ROOM / 2
+                  );
+
+              if (paired === 0 && junction !== null && (!sameSide || !clear)) {
+                pinched++;
+              }
+
+              if (
+                sameSide &&
+                half.points.some(([u, v]) =>
+                  // Pinched on its way to the edge, still off its own river's water.
+                  (clear ? here.rivers! : [bank.course]).some(
+                    (river) => offTheDeck(river, u, v) < OFF_THE_DECK
+                  )
+                )
+              ) {
+                // Alone, never; with other ways pulling where they meet off its bank, now and then, over the middle:
+                //  pinched or not, as a pinch excuses it only coming near another river, never its own.
+                if (more.length === 0) {
+                  wet.push(name);
+                } else {
+                  crossing++;
+                }
+              }
+
+              if (sameSide) {
+                halves++;
+              }
+
+              // No hairpin along it: no piece goes back further than a hundredth against the way it goes overall.
+              const [su, sv] = half.points[0]!,
+                [eu, ev] = half.points.at(-1)!,
+                overall = Math.hypot(eu - su, ev - sv);
+
+              if (
+                overall > 0 &&
+                half.points
+                  .slice(1)
+                  .some(
+                    ([u, v], at) =>
+                      ((u - half.points[at]![0]) * (eu - su) +
+                        (v - half.points[at]![1]) * (ev - sv)) /
+                        overall <
+                      -0.01
+                  )
+              ) {
+                hooked.push(
+                  `${name}${more.length === 0 ? '' : ` with ${more.join(' ')}`}`
+                );
+              }
+
+              // Paired with another way, back to back (as their lines from where the routes meet are, a pair's
+              //  exactly opposite), the two halves leave where they meet as one curve: but where that can't keep off
+              //  the river, where the half beside it eases onto its bank its own way.
+              const meeting: [number, number] = [
+                  cu + (junction ?? [0, 0])[0],
+                  cv + (junction ?? [0, 0])[1],
+                ],
+                plain = leavingWay(here, offset, ways, {
+                  sway: ROUTE_SWAY,
+                  from: meeting,
+                  end: (way) => bankEnd(here, way)?.point ?? null,
+                });
+
+              more.forEach((other) => {
+                const theirs = leavingWay(here, other, ways, {
+                  sway: ROUTE_SWAY,
+                  from: meeting,
+                  end: (way) => bankEnd(here, way)?.point ?? null,
+                });
+
+                if (
+                  plain === null ||
+                  theirs === null ||
+                  plain[0] * theirs[0] + plain[1] * theirs[1] > -1 + 1e-9
+                ) {
+                  return;
                 }
 
-                // Paired with another way, back to back (as their lines from where the routes meet are, a pair's
-                //  exactly opposite), the two halves leave where they meet as one curve: but where that can't keep off
-                //  the river, where the half beside it eases onto its bank its own way.
-                const meeting: [number, number] = [
-                    cu + (junction ?? [0, 0])[0],
-                    cv + (junction ?? [0, 0])[1],
-                  ],
-                  plain = leavingWay(here, offset, ways, {
-                    sway: ROUTE_SWAY,
-                    from: meeting,
-                    end: (way) => bankEnd(here, way)?.point ?? null,
-                  });
+                pairs++;
 
-                more.forEach((other) => {
-                  const theirs = leavingWay(here, other, ways, {
-                    sway: ROUTE_SWAY,
-                    from: meeting,
-                    end: (way) => bankEnd(here, way)?.point ?? null,
-                  });
+                if (routeLeaving(here, offset, ways, meeting) === null) {
+                  unpaired++;
 
-                  if (
-                    plain === null ||
-                    theirs === null ||
-                    plain[0] * theirs[0] + plain[1] * theirs[1] > -1 + 1e-9
-                  ) {
-                    return;
-                  }
+                  return;
+                }
 
-                  pairs++;
+                const [ou, ov] = roadHalf(here, other, ways, junction ?? [0, 0])
+                    .ways[0]!,
+                  [hu, hv] = half.ways[0]!;
 
-                  if (routeLeaving(here, offset, ways, meeting) === null) {
-                    unpaired++;
-
-                    return;
-                  }
-
-                  const [ou, ov] = roadHalf(
-                      here,
-                      other,
-                      ways,
-                      junction ?? [0, 0]
-                    ).ways[0]!,
-                    [hu, hv] = half.ways[0]!;
-
-                  if (ou * hu + ov * hv > -0.999) {
-                    parted.push(`${name} with ${more.join(' ')}`);
-                  }
-                });
+                if (ou * hu + ov * hv > -0.999) {
+                  parted.push(`${name} with ${more.join(' ')}`);
+                }
               });
             });
-          }
+          });
         }
-      });
+      }
+    });
 
     expect(
       `${topologyId}: where a river links two squares, a route between them leaves each at the same point, on their edge, going the same way, its bank's width off the river, and its half beside it stays off its water, alone or with up to three other ways, back to back with its other half where they're a way through and with no hairpin, but where its bank's pinched between two rivers`,
