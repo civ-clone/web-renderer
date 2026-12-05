@@ -1338,901 +1338,934 @@ const sourceFor = (
   };
 };
 
-ids.forEach((topologyId) => {
-  const topology = topologyFor({ width, height, topologyId }),
-    layout: GroundLayout = groundLayoutFor({
-      width,
-      height,
-      topologyId,
-      wrapsY: topology.wrapsY(),
-    }),
-    period = layout.period(),
-    edges = topology.edgeDirections(),
-    [a, b] = [edges[1]!, edges[2]!],
-    // A river from inland, bending, to the sea one step on.
-    chain: [number, number][] = [[3, 3]];
+ids.forEach((topologyId) =>
+  // Each grid at the relief's first seed and others, so what holds of rivers holds however their courses bend: at 6 and
+  //  9, a river's level comes to within `MARGIN` of the land between its points unless each looks along both pieces
+  //  beside it; at 8, a mouth's water's held under the land unless a mouth's looks no further (#1572).
+  [1, 6, 8, 9].forEach((seed) => {
+    const label =
+      seed === 1 ? topologyId : `${topologyId}, relief seed ${seed}`;
 
-  [a, a, b, a].forEach((direction) => {
-    const [x, y] = chain[chain.length - 1]!;
-
-    chain.push(topology.neighbour(x, y, direction)!);
-  });
-
-  const end = chain[chain.length - 1]!,
-    sea = topology.neighbour(end[0], end[1], a)!,
-    key = ([x, y]: [number, number]) => `${x},${y}`,
-    river = new Set(chain.map(key)),
-    lone: [number, number] = [9, 7],
-    // Another on its own, with mountains on one side of it, so its pond's drawn in.
-    slope: [number, number] = [1, 8],
-    // A river square seen beside one never seen, which has a river.
-    frontier: [number, number] = [9, 2],
-    hidden = topology.neighbour(9, 2, a)!,
-    // Civ1's River terrain, but at the chain's end, which is hills with a river, as Civ2 has it, high over the sea; and
-    //  its third square, mountains with a river, as Civ2 has it, the river through them.
-    named = new Set([
-      ...river,
-      key(lone),
-      key(slope),
-      key(frontier),
-      key(hidden),
-    ]),
-    terrains = new Map<string, string>([
-      [key(end), 'Hills'],
-      [key(chain[2]!), 'Mountains'],
-      [key(topology.neighbour(...slope, a)!), 'Mountains'],
-      [key(topology.neighbour(...slope, b)!), 'Mountains'],
-    ]),
-    rivers = new Set(named),
-    terrainAt = (x: number, y: number): string =>
-      terrains.get(`${x},${y}`) ??
-      (key([x, y]) === key(sea)
-        ? 'Ocean'
-        : key([x, y]) === key(hidden)
-        ? 'Unknown'
-        : named.has(`${x},${y}`)
-        ? 'River'
-        : (x * 7 + y * 3) % 5 === 0
-        ? 'Hills'
-        : 'Grassland'),
-    riverAt = (x: number, y: number) =>
-      rivers.has(`${x},${y}`) && terrainAt(x, y) !== 'Unknown',
-    relief = createRelief({
-      layout,
-      source: sourceFor(topology, terrainAt, riverAt),
-    }),
-    // The same land with no rivers: what they cut.
-    dry = createRelief({
-      layout,
-      source: sourceFor(topology, terrainAt, () => false),
-    }),
-    courses = relief.courses(),
-    mouths = courses.filter(({ course }) => course.mouth),
-    pools = courses.filter(({ course }) => course.points.every((n) => n === 0)),
-    // The one at `at`, of the pools.
-    poolAt = (at: [number, number]) =>
-      pools.find(({ u, v }) => {
-        const [cu, cv] = layout.centre(...at);
-
-        return near(u, cu) && near(v, cv);
-      })?.course,
-    // Each course's point at `along`, on the world.
-    pointOf = (
-      { course, u, v }: (typeof courses)[number],
-      along: number
-    ): [number, number] => {
-      const step = Math.min(STEPS - 1, Math.floor(along)),
-        t = along - step;
-
-      return [
-        u +
-          (course.points[step * 2] ?? 0) * (1 - t) +
-          (course.points[step * 2 + 2] ?? 0) * t,
-        v +
-          (course.points[step * 2 + 1] ?? 0) * (1 - t) +
-          (course.points[step * 2 + 3] ?? 0) * t,
-      ];
-    };
-
-  const full = (at: [number, number]) => Math.max(...pondShore(...at, 1));
-
-  expect(
-    `${topologyId}: a river joins each neighbour across an edge with a river, once, and the sea; one on its own, every square beside it seen, is a pond, as wide as its shore, but drawn in where the land round it slopes; one beside a square never seen a pool; none joins a square never seen`,
-    [
-      courses.length,
-      mouths.length,
-      pools.length,
-      poolAt(frontier)?.pond,
-      Math.max(...(poolAt(lone)?.pond ?? [])) === full(lone),
-      POND.shrinks
-        .slice(1)
-        .some((shrink) =>
-          near(Math.max(...(poolAt(slope)?.pond ?? [])), full(slope) * shrink)
-        ),
-    ],
-    // The chain's four joins and its mouth; the two lone rivers' ponds and the frontier's pool.
-    [8, 1, 3, null, true, true]
-  );
-
-  // Built on (a city, its fields, a fort, a goody hut), a lone river's a pool, not a pond, so nothing built stands in
-  //  the water; and becomes one, and a pond again, as it's built on and cleared, the square read again as changed.
-  {
-    const built = new Set<string>(),
-      laid = createRelief({
-        layout,
-        source: sourceFor(topology, terrainAt, riverAt, (x, y) =>
-          built.has(key([x, y]))
-        ),
+    const topology = topologyFor({ width, height, topologyId }),
+      layout: GroundLayout = groundLayoutFor({
+        width,
+        height,
+        topologyId,
+        wrapsY: topology.wrapsY(),
       }),
-      pondOf = () => {
-        const [cu, cv] = layout.centre(...lone);
+      period = layout.period(),
+      edges = topology.edgeDirections(),
+      [a, b] = [edges[1]!, edges[2]!],
+      // A river from inland, bending, to the sea one step on.
+      chain: [number, number][] = [[3, 3]];
 
-        return laid.courses().find(({ u, v }) => near(u, cu) && near(v, cv))
-          ?.course.pond;
-      },
-      before = pondOf() !== null;
+    [a, a, b, a].forEach((direction) => {
+      const [x, y] = chain[chain.length - 1]!;
 
-    built.add(key(lone));
+      chain.push(topology.neighbour(x, y, direction)!);
+    });
 
-    const building = laid.refresh([lone]),
-      under = pondOf();
+    const end = chain[chain.length - 1]!,
+      sea = topology.neighbour(end[0], end[1], a)!,
+      key = ([x, y]: [number, number]) => `${x},${y}`,
+      river = new Set(chain.map(key)),
+      lone: [number, number] = [9, 7],
+      // Another on its own, with mountains on one side of it, so its pond's drawn in.
+      slope: [number, number] = [1, 8],
+      // A river square seen beside one never seen, which has a river.
+      frontier: [number, number] = [9, 2],
+      hidden = topology.neighbour(9, 2, a)!,
+      // Civ1's River terrain, but at the chain's end, which is hills with a river, as Civ2 has it, high over the sea; and
+      //  its third square, mountains with a river, as Civ2 has it, the river through them.
+      named = new Set([
+        ...river,
+        key(lone),
+        key(slope),
+        key(frontier),
+        key(hidden),
+      ]),
+      terrains = new Map<string, string>([
+        [key(end), 'Hills'],
+        [key(chain[2]!), 'Mountains'],
+        [key(topology.neighbour(...slope, a)!), 'Mountains'],
+        [key(topology.neighbour(...slope, b)!), 'Mountains'],
+      ]),
+      rivers = new Set(named),
+      terrainAt = (x: number, y: number): string =>
+        terrains.get(`${x},${y}`) ??
+        (key([x, y]) === key(sea)
+          ? 'Ocean'
+          : key([x, y]) === key(hidden)
+          ? 'Unknown'
+          : named.has(`${x},${y}`)
+          ? 'River'
+          : (x * 7 + y * 3) % 5 === 0
+          ? 'Hills'
+          : 'Grassland'),
+      riverAt = (x: number, y: number) =>
+        rivers.has(`${x},${y}`) && terrainAt(x, y) !== 'Unknown',
+      relief = createRelief({
+        seed,
+        layout,
+        source: sourceFor(topology, terrainAt, riverAt),
+      }),
+      // The same land with no rivers: what they cut.
+      dry = createRelief({
+        seed,
+        layout,
+        source: sourceFor(topology, terrainAt, () => false),
+      }),
+      courses = relief.courses(),
+      mouths = courses.filter(({ course }) => course.mouth),
+      pools = courses.filter(({ course }) =>
+        course.points.every((n) => n === 0)
+      ),
+      // The one at `at`, of the pools.
+      poolAt = (at: [number, number]) =>
+        pools.find(({ u, v }) => {
+          const [cu, cv] = layout.centre(...at);
 
-    built.delete(key(lone));
+          return near(u, cu) && near(v, cv);
+        })?.course,
+      // Each course's point at `along`, on the world.
+      pointOf = (
+        { course, u, v }: (typeof courses)[number],
+        along: number
+      ): [number, number] => {
+        const step = Math.min(STEPS - 1, Math.floor(along)),
+          t = along - step;
 
-    const clearing = laid.refresh([lone]);
+        return [
+          u +
+            (course.points[step * 2] ?? 0) * (1 - t) +
+            (course.points[step * 2 + 2] ?? 0) * t,
+          v +
+            (course.points[step * 2 + 1] ?? 0) * (1 - t) +
+            (course.points[step * 2 + 3] ?? 0) * t,
+        ];
+      };
 
-    // Built on where the river isn't on its own: nothing read again, as no land changes.
-    built.add(key(chain[1]!));
-
-    const joined = laid.refresh([chain[1]!]);
-
-    built.delete(key(chain[1]!));
-    laid.refresh([chain[1]!]);
+    const full = (at: [number, number]) => Math.max(...pondShore(...at, seed));
 
     expect(
-      `${topologyId}: a lone river built on is a pool, read again as changed, and a pond again once cleared; built on in a river that isn't on its own, nothing's read again`,
+      `${label}: a river joins each neighbour across an edge with a river, once, and the sea; one on its own, every square beside it seen, is a pond, as wide as its shore, but drawn in where the land round it slopes; one beside a square never seen a pool; none joins a square never seen`,
       [
-        before,
-        building.some(([x, y]) => x === lone[0] && y === lone[1]),
-        under,
-        clearing.some(([x, y]) => x === lone[0] && y === lone[1]),
-        pondOf() !== null,
-        joined,
+        courses.length,
+        mouths.length,
+        pools.length,
+        poolAt(frontier)?.pond,
+        Math.max(...(poolAt(lone)?.pond ?? [])) === full(lone),
+        POND.shrinks
+          .slice(1)
+          .some((shrink) =>
+            near(Math.max(...(poolAt(slope)?.pond ?? [])), full(slope) * shrink)
+          ),
       ],
-      [true, true, null, true, true, []]
+      // The chain's four joins and its mouth; the two lone rivers' ponds and the frontier's pool.
+      [8, 1, 3, null, true, true]
     );
-  }
 
-  // Along every course, a little apart: where its level's over the sea's, its level under the land round
-  //  it without the river, seen and dry, at it and at its bed's edge and its bank's top; the land cut down under it
-  //  across its water and its bed; and never raised anywhere. `over` is as `relief.ts` takes its lows, so it holds by
-  //  how they're taken; `crossing` is the same land looked at across the river the other way, between the points
-  //  either side (the way `ribbons.ts` lays the water across), at its middle, its bed's edge and its bank's top, so a
-  //  level taken wrongly still shows. That's to half `underLand`'s margin under it, as it is now by about 0.0026.
-  let over = 0,
-    crossing = -Infinity,
-    unburied = true,
-    inlandOverSea = true,
-    raised = false;
+    // Built on (a city, its fields, a fort, a goody hut), a lone river's a pool, not a pond, so nothing built stands in
+    //  the water; and becomes one, and a pond again, as it's built on and cleared, the square read again as changed.
+    {
+      const built = new Set<string>(),
+        laid = createRelief({
+          seed,
+          layout,
+          source: sourceFor(topology, terrainAt, riverAt, (x, y) =>
+            built.has(key([x, y]))
+          ),
+        }),
+        pondOf = () => {
+          const [cu, cv] = layout.centre(...lone);
 
-  courses.forEach((placed) => {
-    const { course } = placed;
+          return laid.courses().find(({ u, v }) => near(u, cu) && near(v, cv))
+            ?.course.pond;
+        },
+        before = pondOf() !== null;
 
-    for (let along = 0; along <= STEPS; along += 0.25) {
-      const [pu, pv] = pointOf(placed, along),
-        level = alongOf(course.levels, along),
-        wide = alongOf(course.widths, along),
-        // Across it as its level's taken (`relief.ts`'s lows): square to the line it's on, from the point at or before.
-        [, , du, dv] = pointAlong(course, along),
-        length = Math.hypot(du, dv) || 1,
-        // And across it between the points either side, a quarter of a step each way.
-        [bu, bv] = [
-          pointOf(placed, Math.min(STEPS, along + 0.25))[0] -
-            pointOf(placed, Math.max(0, along - 0.25))[0],
-          pointOf(placed, Math.min(STEPS, along + 0.25))[1] -
-            pointOf(placed, Math.max(0, along - 0.25))[1],
+      built.add(key(lone));
+
+      const building = laid.refresh([lone]),
+        under = pondOf();
+
+      built.delete(key(lone));
+
+      const clearing = laid.refresh([lone]);
+
+      // Built on where the river isn't on its own: nothing read again, as no land changes.
+      built.add(key(chain[1]!));
+
+      const joined = laid.refresh([chain[1]!]);
+
+      built.delete(key(chain[1]!));
+      laid.refresh([chain[1]!]);
+
+      expect(
+        `${label}: a lone river built on is a pool, read again as changed, and a pond again once cleared; built on in a river that isn't on its own, nothing's read again`,
+        [
+          before,
+          building.some(([x, y]) => x === lone[0] && y === lone[1]),
+          under,
+          clearing.some(([x, y]) => x === lone[0] && y === lone[1]),
+          pondOf() !== null,
+          joined,
         ],
-        bisected = Math.hypot(bu, bv) || 1,
-        onLand = (u: number, v: number) => {
-          const [x, y] = layout.tileAt(u, v),
-            name = terrainAt(
-              ((x % width) + width) % width,
-              ((y % height) + height) % height
-            );
+        [true, true, null, true, true, []]
+      );
+    }
 
-          return name !== 'Ocean' && name !== 'Unknown';
-        };
+    // Along every course, a little apart: where its level's over the sea's, its level under the land round
+    //  it without the river, seen and dry, at it and at its bed's edge and its bank's top; the land cut down under it
+    //  across its water and its bed; and never raised anywhere. `over` is as `relief.ts` takes its lows, so it holds by
+    //  how they're taken; `crossing` is the same land looked at across the river the other way, between the points
+    //  either side (the way `ribbons.ts` lays the water across), at its middle, its bed's edge and its bank's top, so a
+    //  level taken wrongly still shows. That's to half `underLand`'s margin under it, as it is now by about 0.0026.
+    let over = 0,
+      crossing = -Infinity,
+      unburied = true,
+      inlandOverSea = true,
+      raised = false;
 
-      if (course.mouth && along > STEPS / 2) {
-        continue;
-      }
+    courses.forEach((placed) => {
+      const { course } = placed;
 
-      [0, wide, bedWidthOf(wide), bedWidthOf(wide) + BANK].forEach((out) =>
-        [-1, 1].forEach((side) => {
-          const u = pu - (dv / length) * out * side,
-            v = pv + (du / length) * out * side;
-
-          // Where its level's over the sea's: at the sea's level or under, the sea's its water. At each point and halfway
-          //  between, under it as `underLand` puts it; between those, the land may dip.
-          if (
-            onLand(u, v) &&
-            level > 0 &&
-            out !== wide &&
-            Number.isInteger(along * 2)
-          ) {
-            over = Math.max(over, level - underLand(dry.height(u, v)));
-          }
-
-          const cu = pu - (bv / bisected) * out * side,
-            cv = pv + (bu / bisected) * out * side;
-
-          if (onLand(cu, cv) && level > 0 && out !== wide) {
-            crossing = Math.max(crossing, level - dry.height(cu, cv));
-          }
-
-          if (onLand(u, v) && level > 0 && out < bedWidthOf(wide)) {
-            // By where it falls along the course's line, as the channel's cut.
-            unburied &&=
-              relief.height(u, v) <
-              alongOf(
-                course.levels,
-                chordAlong(course, u - placed.u, v - placed.v)
+      for (let along = 0; along <= STEPS; along += 0.25) {
+        const [pu, pv] = pointOf(placed, along),
+          level = alongOf(course.levels, along),
+          wide = alongOf(course.widths, along),
+          // Across it as its level's taken (`relief.ts`'s lows): square to the line it's on, from the point at or before.
+          [, , du, dv] = pointAlong(course, along),
+          length = Math.hypot(du, dv) || 1,
+          // And across it between the points either side, a quarter of a step each way.
+          [bu, bv] = [
+            pointOf(placed, Math.min(STEPS, along + 0.25))[0] -
+              pointOf(placed, Math.max(0, along - 0.25))[0],
+            pointOf(placed, Math.min(STEPS, along + 0.25))[1] -
+              pointOf(placed, Math.max(0, along - 0.25))[1],
+          ],
+          bisected = Math.hypot(bu, bv) || 1,
+          onLand = (u: number, v: number) => {
+            const [x, y] = layout.tileAt(u, v),
+              name = terrainAt(
+                ((x % width) + width) % width,
+                ((y % height) + height) % height
               );
-          }
-        })
-      );
 
-      // Of a river wholly over the sea's level: one that comes down to it has the sea in its channel there.
-      if (course.levels.every((each) => each > 0) && onLand(pu, pv)) {
-        inlandOverSea &&= relief.height(pu, pv) > 0;
-      }
-    }
-  });
+            return name !== 'Ocean' && name !== 'Unknown';
+          };
 
-  for (let x = 0; x < width; x++) {
-    for (let y = 0; y < height; y++) {
-      [0.1, 0.4, 0.7].forEach((du) =>
-        [0.2, 0.5, 0.8].forEach((dv) => {
-          const [u, v] = layout.centre(x, y),
-            [pu, pv] = [u - 0.5 + du, v - 0.5 + dv];
+        if (course.mouth && along > STEPS / 2) {
+          continue;
+        }
 
-          raised ||= relief.height(pu, pv) > dry.height(pu, pv);
-        })
-      );
-    }
-  }
+        [0, wide, bedWidthOf(wide), bedWidthOf(wide) + BANK].forEach((out) =>
+          [-1, 1].forEach((side) => {
+            const u = pu - (dv / length) * out * side,
+              v = pv + (du / length) * out * side;
 
-  // Where courses meet, at a square's middle, their levels are the same.
-  const atMiddles = new Map<string, number[]>();
-
-  courses.forEach((placed) =>
-    (placed.course.mouth ? [0] : [0, STEPS]).forEach((step) => {
-      const [u, v] = pointOf(placed, step),
-        [x, y] = layout.tileAt(u, v),
-        at = key([
-          ((x % width) + width) % width,
-          ((y % height) + height) % height,
-        ]);
-
-      atMiddles.set(at, [
-        ...(atMiddles.get(at) ?? []),
-        placed.course.levels[step]!,
-      ]);
-    })
-  );
-
-  expect(
-    `${topologyId}: a river’s level is under the land round it, seen and dry, across its water and bed, where its level’s over the sea’s; the land’s cut down under it there, never raised anywhere; its bed’s over the sea where it’s all over the sea’s level; and where courses meet, they’re at one level`,
-    [
-      over <= 1e-12,
-      crossing < -MARGIN / 2,
-      unburied,
-      raised,
-      inlandOverSea,
-      [...atMiddles.values()].every((levels) =>
-        levels.every((level) => level === levels[0])
-      ),
-      [...atMiddles.values()].some((levels) => levels.length > 1),
-    ],
-    [true, true, true, false, true, true, true]
-  );
-
-  const [mouth] = mouths,
-    coast = mouth === undefined ? [0, 0] : pointOf(mouth, STEPS / 2),
-    pastCoast = mouth === undefined ? [0, 0] : pointOf(mouth, STEPS * 0.6),
-    seaFloor = mouth === undefined ? [0, 0] : pointOf(mouth, STEPS);
-
-  expect(
-    `${topologyId}: a river’s mouth from hills is down from over the sea’s level to it at the coast, and its bed under the sea past it, so the sea’s in its channel there; the sea’s floor under it isn’t wet`,
-    [
-      mouth !== undefined && (mouth.course.levels[0] ?? 0) > 0.01,
-      mouth !== undefined && (mouth.course.levels[STEPS / 2] ?? 1) <= 0,
-      relief.height(coast[0]!, coast[1]!) <= 1e-12,
-      relief.height(pastCoast[0]!, pastCoast[1]!) < 0,
-      // The sea's floor under it not wet: banks are land.
-      JSON.stringify(relief.sample(seaFloor[0]!, seaFloor[1]!).colour) ===
-        JSON.stringify(dry.sample(seaFloor[0]!, seaFloor[1]!).colour),
-    ],
-    [true, true, true, true, true]
-  );
-
-  // Its banks wet: darker than the land without it, by the water, and as it was past its bank.
-  const [middle] = courses.filter(
-      ({ course }) => !course.mouth && course.points.some((n) => n !== 0)
-    ),
-    [mu, mv] = middle === undefined ? [0, 0] : pointOf(middle, STEPS / 2),
-    shade = (sample: { colour: number[] }) =>
-      sample.colour.reduce((sum, channel) => sum + channel, 0),
-    wetShade = shade(relief.sample(mu, mv)),
-    dryShade = shade(dry.sample(mu, mv));
-
-  expect(
-    `${topologyId}: a river’s banks are wet, darker than the land without it`,
-    [middle !== undefined, wetShade < dryShade * 0.9],
-    [true, true]
-  );
-
-  // A Civ1 mouth, from low River terrain, whose channel comes down to the sea's level short of the coast: wherever the
-  //  sea's drawn round it (the land under the sea's level), in its channel or on the sea's floor, the land's colour's
-  //  as it was, not wet; inland, its banks are wet still.
-  const lowland = (x: number, y: number) =>
-      key([x, y]) === key(end) ? 'River' : terrainAt(x, y),
-    low = createRelief({
-      layout,
-      source: sourceFor(topology, lowland, riverAt),
-    }),
-    lowDry = createRelief({
-      layout,
-      source: sourceFor(topology, lowland, () => false),
-    }),
-    lowMouth = low.courses().find(({ course }) => course.mouth),
-    lowMiddle = low
-      .courses()
-      .find(
-        ({ course }) => !course.mouth && course.points.some((n) => n !== 0)
-      );
-  let underSea = 0,
-    stained = 0;
-
-  if (lowMouth !== undefined) {
-    for (let along = 0; along <= STEPS; along += 0.25) {
-      const [pu, pv] = pointOf(lowMouth, along);
-
-      for (let du = -0.5; du <= 0.5; du += 0.1) {
-        for (let dv = -0.5; dv <= 0.5; dv += 0.1) {
-          if (low.height(pu + du, pv + dv) < 0) {
-            underSea++;
-
+            // Where its level's over the sea's: at the sea's level or under, the sea's its water. At each point and halfway
+            //  between, under it as `underLand` puts it; between those, the land may dip.
             if (
-              JSON.stringify(low.sample(pu + du, pv + dv).colour) !==
-              JSON.stringify(lowDry.sample(pu + du, pv + dv).colour)
+              onLand(u, v) &&
+              level > 0 &&
+              out !== wide &&
+              Number.isInteger(along * 2)
             ) {
-              stained++;
+              over = Math.max(over, level - underLand(dry.height(u, v)));
             }
-          }
+
+            const cu = pu - (bv / bisected) * out * side,
+              cv = pv + (bu / bisected) * out * side;
+
+            if (onLand(cu, cv) && level > 0 && out !== wide) {
+              crossing = Math.max(crossing, level - dry.height(cu, cv));
+            }
+
+            if (onLand(u, v) && level > 0 && out < bedWidthOf(wide)) {
+              // By where it falls along the course's line, as the channel's cut.
+              unburied &&=
+                relief.height(u, v) <
+                alongOf(
+                  course.levels,
+                  chordAlong(course, u - placed.u, v - placed.v)
+                );
+            }
+          })
+        );
+
+        // Of a river wholly over the sea's level: one that comes down to it has the sea in its channel there.
+        if (course.levels.every((each) => each > 0) && onLand(pu, pv)) {
+          inlandOverSea &&= relief.height(pu, pv) > 0;
         }
       }
-    }
-  }
+    });
 
-  const [lmu, lmv] =
-    lowMiddle === undefined ? [0, 0] : pointOf(lowMiddle, STEPS / 2);
+    for (let x = 0; x < width; x++) {
+      for (let y = 0; y < height; y++) {
+        [0.1, 0.4, 0.7].forEach((du) =>
+          [0.2, 0.5, 0.8].forEach((dv) => {
+            const [u, v] = layout.centre(x, y),
+              [pu, pv] = [u - 0.5 + du, v - 0.5 + dv];
 
-  expect(
-    `${topologyId}: a Civ1 river’s mouth isn’t wet wherever the sea’s drawn round it; inland, its banks are`,
-    [
-      lowMouth !== undefined && (lowMouth.course.levels[0] ?? 0) > 0,
-      underSea > 100,
-      stained,
-      shade(low.sample(lmu, lmv)) < shade(lowDry.sample(lmu, lmv)) * 0.9,
-    ],
-    [true, true, 0, true]
-  );
-
-  // No step anywhere near a river: a hair either side of every edge of every square near one, the land's the same.
-  const steps: string[] = [];
-
-  for (let x = 0; x < width; x++) {
-    for (let y = 0; y < height; y++) {
-      const [cu, cv] = layout.centre(x, y),
-        outline = layout.outline(x, y);
-
-      if (
-        terrainAt(x, y) === 'Unknown' ||
-        !courses.some(({ u, v }) => Math.hypot(u - cu, v - cv) < 2.5)
-      ) {
-        continue;
-      }
-
-      outline.forEach(([au, av], corner) => {
-        const [bu, bv] = outline[(corner + 1) % outline.length]!,
-          length = Math.hypot(bu - au, bv - av),
-          [nu, nv] = [(bv - av) / length, -(bu - au) / length];
-
-        [0.2, 0.4, 0.5, 0.6, 0.8].forEach((share) => {
-          const pu = au + (bu - au) * share,
-            pv = av + (bv - av) * share,
-            here = relief.height(pu - nu * 1e-7, pv - nv * 1e-7),
-            there = relief.height(pu + nu * 1e-7, pv + nv * 1e-7),
-            [ox, oy] = layout.tileAt(pu + nu * 1e-3, pv + nv * 1e-3);
-
-          // Not into a square never seen, which a river beside it doesn't cut.
-          if (
-            terrainAt(
-              ((ox % width) + width) % width,
-              ((oy % height) + height) % height
-            ) !== 'Unknown' &&
-            Math.abs(here - there) > 1e-4
-          ) {
-            steps.push(`${x},${y} edge ${corner} at ${share}`);
-          }
-        });
-      });
-    }
-  }
-
-  expect(
-    `${topologyId}: no step anywhere near a river, across any square’s edge`,
-    steps.slice(0, 5),
-    []
-  );
-
-  // Far from any river, the land's as it was; the square never seen isn't cut by the river in it.
-  const [lu, lv] = layout.centre(...lone),
-    [hu, hv] = layout.centre(...hidden),
-    farFrom = [
-      [lu + 1.6, lv],
-      [lu, lv - 1.6],
-    ];
-
-  expect(
-    `${topologyId}: far from any river the land is as it was; a square never seen with a river makes no course of its own, so its middle isn't cut`,
-    [
-      farFrom.every(([u, v]) => relief.height(u!, v!) === dry.height(u!, v!)),
-      relief.height(hu, hv) === dry.height(hu, hv),
-      relief.height(lu, lv) < dry.height(lu, lv),
-    ],
-    [true, true, true]
-  );
-
-  // The same across the world's seam: a river from its last column to its first.
-  const across = [6, 7]
-      .flatMap((row) =>
-        edges.map(
-          (direction) =>
-            [row, topology.neighbour(width - 1, row, direction)] as const
-        )
-      )
-      .find(([, square]) => square !== null && square[0] === 0),
-    seamRow = across?.[0] ?? 6,
-    seamRivers = new Set<string>([`${width - 1},${seamRow}`]);
-
-  if (across !== undefined) {
-    seamRivers.add(key(across[1]!));
-  }
-
-  const seam = createRelief({
-      layout,
-      source: sourceFor(
-        topology,
-        (x, y) => ((x * 7 + y * 3) % 5 === 0 ? 'Hills' : 'Grassland'),
-        (x, y) => seamRivers.has(`${x},${y}`)
-      ),
-    }),
-    [placed] = seam.courses(),
-    [su, sv] =
-      placed === undefined
-        ? layout.centre(width - 1, seamRow)
-        : pointOf(placed, STEPS / 2),
-    mismatched = [-0.3, -0.15, 0, 0.15, 0.3].flatMap((du) =>
-      [-0.3, 0, 0.3].filter((dv) => {
-        const u = su + du,
-          v = sv + dv;
-
-        return (
-          !near(seam.height(u, v), seam.height(u - period.u, v), 1e-12) ||
-          !near(seam.height(u, v), seam.height(u + period.u, v), 1e-12)
+            raised ||= relief.height(pu, pv) > dry.height(pu, pv);
+          })
         );
+      }
+    }
+
+    // Where courses meet, at a square's middle, their levels are the same.
+    const atMiddles = new Map<string, number[]>();
+
+    courses.forEach((placed) =>
+      (placed.course.mouth ? [0] : [0, STEPS]).forEach((step) => {
+        const [u, v] = pointOf(placed, step),
+          [x, y] = layout.tileAt(u, v),
+          at = key([
+            ((x % width) + width) % width,
+            ((y % height) + height) % height,
+          ]);
+
+        atMiddles.set(at, [
+          ...(atMiddles.get(at) ?? []),
+          placed.course.levels[step]!,
+        ]);
       })
     );
 
-  expect(
-    `${topologyId}: a river across the world’s seam is the same at every copy of the world, and cuts the land there`,
-    [
-      across !== undefined,
-      seam.courses().length,
-      mismatched.length,
-      seam.height(su, sv) <
-        createRelief({
-          layout,
-          source: sourceFor(
-            topology,
-            (x, y) => ((x * 7 + y * 3) % 5 === 0 ? 'Hills' : 'Grassland'),
-            () => false
-          ),
-        }).height(su, sv),
-    ],
-    [true, 1, 0, true]
-  );
-
-  // Each square's courses, as what's laid on it takes them (`coursesAt`), placed at its copy of the world: the river
-  //  across the seam, from its last column's square's middle, and at its first column's square, by its own middle,
-  //  not a world away; and a square it doesn't reach, none.
-  const [lastU, lastV] = layout.centre(width - 1, seamRow),
-    [firstU, firstV] =
-      across === undefined ? [0, 0] : layout.centre(...across[1]!),
-    fromLast = seam.coursesAt(width - 1, seamRow),
-    atFirst = across === undefined ? [] : seam.coursesAt(...across[1]!),
-    nearestTo = (
-      paths: readonly { points: readonly (readonly [number, number])[] }[],
-      u: number,
-      v: number
-    ) =>
-      Math.min(
-        ...paths.flatMap(({ points }) =>
-          points.map(([pu, pv]) => Math.hypot(pu - u, pv - v))
-        )
-      );
-
-  expect(
-    `${topologyId}: each square’s courses are placed at its copy of the world: from a square’s middle, and at the square across the seam by its own; none at a square it doesn’t reach`,
-    [
-      fromLast.length,
-      near(nearestTo(fromLast, lastU, lastV), 0, 1e-9),
-      atFirst.length,
-      near(nearestTo(atFirst, firstU, firstV), 0, 1e-9),
-      seam.coursesAt(3, 1).length,
-    ],
-    [1, true, 1, true, 0]
-  );
-
-  // Each with its levels, its course's, which its channel's cut under: for bridges over it.
-  expect(
-    `${topologyId}: each square’s courses come with their levels`,
-    [...fromLast, ...atFirst].map(({ widths, levels }) => {
-      const course = seam
-        .courses()
-        .find(({ course: { widths: each } }) => each === widths)?.course;
-
-      return (
-        course !== undefined &&
-        levels.length === course.levels.length &&
-        levels.every((level, at) => level === course.levels[at]) &&
-        levels.some((level) => level !== 0)
-      );
-    }),
-    [...fromLast, ...atFirst].map(() => true)
-  );
-
-  // The water, as the chunks carry it, chunks four across, so the world's several: each course's drawn once, by the
-  //  chunk that carries its start (as much of it as there is, by its area); facing up; and wherever it's over the sea's
-  //  level, exactly its lift over the land as its mesh draws it, at its points, along its triangles' sides and inside
-  //  them, wherever the mesh's points fall; never under it.
-  const waterOn = (label: string, land: ReliefMap) => {
-      const grid = chunkGrid(layout, height, { size: 4 }),
-        built = Array.from({ length: grid.chunksU * grid.chunksV }, (_, at) =>
-          buildChunk(
-            grid,
-            land,
-            at % grid.chunksU,
-            Math.floor(at / grid.chunksU)
-          )
-        ),
-        // Each course's water, flat and uncut.
-        expectedArea = land.courses().reduce((sum, { course }) => {
-          const into: RibbonMesh = {
-            positions: [],
-            indices: [],
-            foam: [],
-            deep: [],
-            toSea: [],
-            land: [],
-            flow: [],
-          };
-
-          ribbonOf(course, 0, 0, into, {
-            at: () => 0.01,
-            spacingU: 1e6,
-            spacingV: 1e6,
-          });
-
-          return sum + flatArea(into);
-        }, 0),
-        // The land as its mesh draws it at (`u`, `v`), read from the built chunks' own triangles: the chunk it's in,
-        //  the world's copies taken round, and of the two triangles of the cell it's in, as the chunk lists them, the
-        //  one it's inside. Not worked out again here, so the water's checked against the land as it's drawn, however
-        //  its cells are split.
-        period = layout.period(),
-        chunkU = grid.stepsU * grid.spacingU,
-        chunkV = grid.stepsV * grid.spacingV,
-        drawnAt = (u: number, v: number): number => {
-          const wu = ((u % period.u) + period.u) % period.u,
-            wv = period.v === null ? v : ((v % period.v) + period.v) % period.v,
-            i = Math.min(grid.chunksU - 1, Math.floor(wu / chunkU)),
-            j = Math.min(
-              grid.chunksV - 1,
-              Math.max(0, Math.floor(wv / chunkV))
-            ),
-            chunk = built[j * grid.chunksU + i]!,
-            lu = wu - chunk.u,
-            lv = wv - chunk.v,
-            a = Math.max(
-              0,
-              Math.min(grid.stepsU - 1, Math.floor(lu / grid.spacingU))
-            ),
-            b = Math.max(
-              0,
-              Math.min(grid.stepsV - 1, Math.floor(lv / grid.spacingV))
-            ),
-            cell = (b * grid.stepsU + a) * 6,
-            point = (n: number) => [
-              chunk.positions[n * 3]!,
-              chunk.positions[n * 3 + 1]!,
-              chunk.positions[n * 3 + 2]!,
-            ];
-
-          for (const first of [cell, cell + 3]) {
-            const [p, q, r] = [0, 1, 2].map((k) =>
-                point(chunk.indices[first + k]!)
-              ),
-              area =
-                (q![0]! - p![0]!) * (r![2]! - p![2]!) -
-                (q![2]! - p![2]!) * (r![0]! - p![0]!),
-              wq =
-                ((lu - p![0]!) * (r![2]! - p![2]!) -
-                  (lv - p![2]!) * (r![0]! - p![0]!)) /
-                area,
-              wr =
-                ((q![0]! - p![0]!) * (lv - p![2]!) -
-                  (q![2]! - p![2]!) * (lu - p![0]!)) /
-                area,
-              wp = 1 - wq - wr;
-
-            // On an edge, to the rounding of the chunk's points, 32 bits each.
-            if (wp >= -1e-5 && wq >= -1e-5 && wr >= -1e-5) {
-              return wp * p![1]! + wq * q![1]! + wr * r![1]!;
-            }
-          }
-
-          throw new Error(`no triangle of the land at ${u},${v}`);
-        },
-        // Where in each triangle to look: its corners, along its sides and inside it.
-        inside = [
-          [1, 0, 0],
-          [0, 1, 0],
-          [0, 0, 1],
-          [0.5, 0.5, 0],
-          [0, 0.5, 0.5],
-          [0.5, 0, 0.5],
-          [1 / 3, 1 / 3, 1 / 3],
-          [0.6, 0.2, 0.2],
-          [0.2, 0.6, 0.2],
-          [0.2, 0.2, 0.6],
-        ];
-      let off = 0,
-        under = 0,
-        looked = 0,
-        upward = true,
-        area = 0;
-
-      built.forEach(({ u: cu, v: cv, river }) => {
-        if (river === null) {
-          return;
-        }
-
-        const { positions, indices } = river,
-          point = (n: number): [number, number, number] => [
-            cu + positions[n * 3]!,
-            positions[n * 3 + 1]!,
-            cv + positions[n * 3 + 2]!,
-          ];
-
-        upward &&= facingUp(river);
-        area += flatArea(river);
-
-        for (let at = 0; at < indices.length; at += 3) {
-          const corners = [
-              point(indices[at]!),
-              point(indices[at + 1]!),
-              point(indices[at + 2]!),
-            ],
-            // Over the sea's level at every corner: none's been kept at or under it (`top`, or a river's held at the
-            //  sea's), so it's all at its lift over the land, a mouth's dip included (#1528).
-            over = corners.every(([, level]) => level > 0);
-
-          inside.forEach((weights) => {
-            const [u, level, v] = [0, 1, 2].map((axis) =>
-                weights.reduce(
-                  (sum, weight, corner) =>
-                    sum + weight * corners[corner]![axis]!,
-                  0
-                )
-              ) as [number, number, number],
-              ground = drawnAt(u, v);
-
-            looked++;
-
-            if (over) {
-              off = Math.max(off, Math.abs(level - ground - RIVER_LIFT));
-            } else if (level > 0 && level < ground - 1e-9) {
-              // Under the land where it's drawn: under the sea's surface, a mouth's isn't (`riverMaterial.ts`).
-              under++;
-            }
-          });
-        }
-      });
-
-      expect(
-        `${topologyId}, ${label}: each course’s water is drawn once, facing up, and wherever it’s over the sea’s level, exactly its lift over the land as its mesh draws it, everywhere; never under it`,
-        [
-          Math.abs(area - expectedArea) < 1e-6,
-          upward,
-          looked > 1000,
-          // To the rounding of the chunk's points, 32 bits each, as the land's are.
-          off < 1e-6,
-          under,
-        ],
-        [true, true, true, true, 0]
-      );
-
-      return built;
-    },
-    built = waterOn('grassland and a river from hills', relief),
-    // Civ2's River on hills and mountains, branching where they meet: where courses cut each other's banks, and the
-    //  land's mesh is creased under the water.
-    rugged = (x: number, y: number): string =>
-      key([x, y]) === key(sea)
-        ? 'Ocean'
-        : ['Mountains', 'Hills', 'Grassland', 'Hills'][(x * 5 + y * 3) % 4]!,
-    branch = topology.neighbour(chain[2]![0], chain[2]![1], edges[0]!)!,
-    ruggedRivers = new Set(
+    expect(
+      `${label}: a river’s level is under the land round it, seen and dry, across its water and bed, where its level’s over the sea’s; the land’s cut down under it there, never raised anywhere; its bed’s over the sea where it’s all over the sea’s level; and where courses meet, they’re at one level`,
       [
-        ...chain,
-        branch,
-        topology.neighbour(branch[0], branch[1], edges[0]!)!,
-      ].map(key)
+        over <= 1e-12,
+        crossing < -MARGIN / 2,
+        unburied,
+        raised,
+        inlandOverSea,
+        [...atMiddles.values()].every((levels) =>
+          levels.every((level) => level === levels[0])
+        ),
+        [...atMiddles.values()].some((levels) => levels.length > 1),
+      ],
+      [true, true, true, false, true, true, true]
     );
 
-  waterOn(
-    'Civ2’s rivers on hills and mountains, branching',
-    createRelief({
-      layout,
-      source: sourceFor(topology, rugged, (x, y) =>
-        ruggedRivers.has(`${x},${y}`)
+    const [mouth] = mouths,
+      coast = mouth === undefined ? [0, 0] : pointOf(mouth, STEPS / 2),
+      pastCoast = mouth === undefined ? [0, 0] : pointOf(mouth, STEPS * 0.6),
+      seaFloor = mouth === undefined ? [0, 0] : pointOf(mouth, STEPS);
+
+    expect(
+      `${label}: a river’s mouth from hills is down from over the sea’s level to it at the coast, and its bed under the sea past it, so the sea’s in its channel there; the sea’s floor under it isn’t wet`,
+      [
+        mouth !== undefined && (mouth.course.levels[0] ?? 0) > 0.01,
+        mouth !== undefined && (mouth.course.levels[STEPS / 2] ?? 1) <= 0,
+        relief.height(coast[0]!, coast[1]!) <= 1e-12,
+        relief.height(pastCoast[0]!, pastCoast[1]!) < 0,
+        // The sea's floor under it not wet: banks are land.
+        JSON.stringify(relief.sample(seaFloor[0]!, seaFloor[1]!).colour) ===
+          JSON.stringify(dry.sample(seaFloor[0]!, seaFloor[1]!).colour),
+      ],
+      [true, true, true, true, true]
+    );
+
+    // Its banks wet: darker than the land without it, by the water, and as it was past its bank.
+    const [middle] = courses.filter(
+        ({ course }) => !course.mouth && course.points.some((n) => n !== 0)
       ),
-    })
-  );
+      [mu, mv] = middle === undefined ? [0, 0] : pointOf(middle, STEPS / 2),
+      shade = (sample: { colour: number[] }) =>
+        sample.colour.reduce((sum, channel) => sum + channel, 0),
+      wetShade = shade(relief.sample(mu, mv)),
+      dryShade = shade(dry.sample(mu, mv));
 
-  expect(
-    `${topologyId}: the world’s chunks are several, and more than one has water`,
-    [built.length > 4, built.filter(({ river }) => river !== null).length > 1],
-    [true, true]
-  );
+    expect(
+      `${label}: a river’s banks are wet, darker than the land without it`,
+      [middle !== undefined, wetShade < dryShade * 0.9],
+      [true, true]
+    );
 
-  // A square changed: the land changes only on the squares refresh says and their neighbours, and refreshed, it's as
-  //  if made afresh. Hills beside the river, which lower its level; a square of the river gone; the square never seen
-  //  seen, with its river; the sea gone, and the mouth with it; and a river beside the lone one, its terrain as it was,
-  //  as Civ2's River is a feature on any land.
-  const changing = createRelief({
-      layout,
-      source: sourceFor(topology, terrainAt, riverAt),
-    }),
-    beside = topology.neighbour(chain[2]![0], chain[2]![1], b)!,
-    // The sea at a corner of the river's middle, where there is one, or else beside it: its level falls, and its
-    //  courses' with it, all the way to the squares beyond, two from the sea.
-    cornered = [
-      ...topology
-        .directions()
-        .filter((direction) => !edges.includes(direction)),
-      ...edges,
-    ]
-      .map((direction) =>
-        topology.neighbour(chain[2]![0], chain[2]![1], direction)
-      )
-      .find(
-        (square): square is [number, number] =>
-          square !== null && !named.has(key(square)) && key(square) !== key(sea)
-      )!,
-    // And the sea at a corner of its first square, away from it, across no edge from any of it: no course reaches into
-    //  it, but the land each looks at round its first square is blended from it. None on the hex grid, whose
-    //  neighbours are all across an edge.
-    edgeOf = (square: [number, number]) =>
-      edges
-        .map((direction) => topology.neighbour(square[0], square[1], direction))
-        .filter((n): n is [number, number] => n !== null)
-        .map(key),
-    offCorner = topology
-      .directions()
-      .map((direction) =>
-        topology.neighbour(chain[0]![0], chain[0]![1], direction)
-      )
-      .find(
-        (square): square is [number, number] =>
-          square !== null &&
-          !named.has(key(square)) &&
-          !chain.some((link) => edgeOf(link).includes(key(square)))
-      ),
-    changes: [[number, number], string][] = [
-      ...(offCorner === undefined
-        ? []
-        : [[offCorner, 'Ocean'] as [[number, number], string]]),
-      [cornered, 'Ocean'],
-      [beside, 'Hills'],
-      [chain[1]!, 'Grassland'],
-      [hidden, 'Grassland'],
-      [sea, 'Grassland'],
-      [topology.neighbour(lone[0], lone[1], a)!, '+river'],
-    ],
-    points: [number, number][] = [];
+    // A Civ1 mouth, from low River terrain, whose channel comes down to the sea's level short of the coast: wherever the
+    //  sea's drawn round it (the land under the sea's level), in its channel or on the sea's floor, the land's colour's
+    //  as it was, not wet; inland, its banks are wet still.
+    const lowland = (x: number, y: number) =>
+        key([x, y]) === key(end) ? 'River' : terrainAt(x, y),
+      low = createRelief({
+        seed,
+        layout,
+        source: sourceFor(topology, lowland, riverAt),
+      }),
+      lowDry = createRelief({
+        seed,
+        layout,
+        source: sourceFor(topology, lowland, () => false),
+      }),
+      lowMouth = low.courses().find(({ course }) => course.mouth),
+      lowMiddle = low
+        .courses()
+        .find(
+          ({ course }) => !course.mouth && course.points.some((n) => n !== 0)
+        );
+    let underSea = 0,
+      stained = 0;
 
-  for (let x = 0; x < width; x++) {
-    for (let y = 0; y < height; y++) {
-      const [u, v] = layout.centre(x, y);
+    if (lowMouth !== undefined) {
+      for (let along = 0; along <= STEPS; along += 0.25) {
+        const [pu, pv] = pointOf(lowMouth, along);
 
-      [-0.35, 0, 0.35].forEach((du) =>
-        [-0.35, 0, 0.35].forEach((dv) => points.push([u + du, v + dv]))
+        for (let du = -0.5; du <= 0.5; du += 0.1) {
+          for (let dv = -0.5; dv <= 0.5; dv += 0.1) {
+            if (low.height(pu + du, pv + dv) < 0) {
+              underSea++;
+
+              if (
+                JSON.stringify(low.sample(pu + du, pv + dv).colour) !==
+                JSON.stringify(lowDry.sample(pu + du, pv + dv).colour)
+              ) {
+                stained++;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    const [lmu, lmv] =
+      lowMiddle === undefined ? [0, 0] : pointOf(lowMiddle, STEPS / 2);
+
+    expect(
+      `${label}: a Civ1 river’s mouth isn’t wet wherever the sea’s drawn round it; inland, its banks are`,
+      [
+        lowMouth !== undefined && (lowMouth.course.levels[0] ?? 0) > 0,
+        underSea > 100,
+        stained,
+        shade(low.sample(lmu, lmv)) < shade(lowDry.sample(lmu, lmv)) * 0.9,
+      ],
+      [true, true, 0, true]
+    );
+
+    // No step anywhere near a river: a hair either side of every edge of every square near one, the land's the same.
+    const steps: string[] = [];
+
+    for (let x = 0; x < width; x++) {
+      for (let y = 0; y < height; y++) {
+        const [cu, cv] = layout.centre(x, y),
+          outline = layout.outline(x, y);
+
+        if (
+          terrainAt(x, y) === 'Unknown' ||
+          !courses.some(({ u, v }) => Math.hypot(u - cu, v - cv) < 2.5)
+        ) {
+          continue;
+        }
+
+        outline.forEach(([au, av], corner) => {
+          const [bu, bv] = outline[(corner + 1) % outline.length]!,
+            length = Math.hypot(bu - au, bv - av),
+            [nu, nv] = [(bv - av) / length, -(bu - au) / length];
+
+          [0.2, 0.4, 0.5, 0.6, 0.8].forEach((share) => {
+            const pu = au + (bu - au) * share,
+              pv = av + (bv - av) * share,
+              here = relief.height(pu - nu * 1e-7, pv - nv * 1e-7),
+              there = relief.height(pu + nu * 1e-7, pv + nv * 1e-7),
+              [ox, oy] = layout.tileAt(pu + nu * 1e-3, pv + nv * 1e-3);
+
+            // Not into a square never seen, which a river beside it doesn't cut.
+            if (
+              terrainAt(
+                ((ox % width) + width) % width,
+                ((oy % height) + height) % height
+              ) !== 'Unknown' &&
+              Math.abs(here - there) > 1e-4
+            ) {
+              steps.push(`${x},${y} edge ${corner} at ${share}`);
+            }
+          });
+        });
+      }
+    }
+
+    expect(
+      `${label}: no step anywhere near a river, across any square’s edge`,
+      steps.slice(0, 5),
+      []
+    );
+
+    // Far from any river, the land's as it was; the square never seen isn't cut by the river in it.
+    const [lu, lv] = layout.centre(...lone),
+      [hu, hv] = layout.centre(...hidden),
+      farFrom = [
+        [lu + 1.6, lv],
+        [lu, lv - 1.6],
+      ];
+
+    expect(
+      `${label}: far from any river the land is as it was; a square never seen with a river makes no course of its own, so its middle isn't cut`,
+      [
+        farFrom.every(([u, v]) => relief.height(u!, v!) === dry.height(u!, v!)),
+        relief.height(hu, hv) === dry.height(hu, hv),
+        relief.height(lu, lv) < dry.height(lu, lv),
+      ],
+      [true, true, true]
+    );
+
+    // The same across the world's seam: a river from its last column to its first.
+    const across = [6, 7]
+        .flatMap((row) =>
+          edges.map(
+            (direction) =>
+              [row, topology.neighbour(width - 1, row, direction)] as const
+          )
+        )
+        .find(([, square]) => square !== null && square[0] === 0),
+      seamRow = across?.[0] ?? 6,
+      seamRivers = new Set<string>([`${width - 1},${seamRow}`]);
+
+    if (across !== undefined) {
+      seamRivers.add(key(across[1]!));
+    }
+
+    const seam = createRelief({
+        seed,
+        layout,
+        source: sourceFor(
+          topology,
+          (x, y) => ((x * 7 + y * 3) % 5 === 0 ? 'Hills' : 'Grassland'),
+          (x, y) => seamRivers.has(`${x},${y}`)
+        ),
+      }),
+      [placed] = seam.courses(),
+      [su, sv] =
+        placed === undefined
+          ? layout.centre(width - 1, seamRow)
+          : pointOf(placed, STEPS / 2),
+      mismatched = [-0.3, -0.15, 0, 0.15, 0.3].flatMap((du) =>
+        [-0.3, 0, 0.3].filter((dv) => {
+          const u = su + du,
+            v = sv + dv;
+
+          return (
+            !near(seam.height(u, v), seam.height(u - period.u, v), 1e-12) ||
+            !near(seam.height(u, v), seam.height(u + period.u, v), 1e-12)
+          );
+        })
       );
-    }
-  }
 
-  const wrong: string[] = [];
+    expect(
+      `${label}: a river across the world’s seam is the same at every copy of the world, and cuts the land there`,
+      [
+        across !== undefined,
+        seam.courses().length,
+        mismatched.length,
+        seam.height(su, sv) <
+          createRelief({
+            seed,
+            layout,
+            source: sourceFor(
+              topology,
+              (x, y) => ((x * 7 + y * 3) % 5 === 0 ? 'Hills' : 'Grassland'),
+              () => false
+            ),
+          }).height(su, sv),
+      ],
+      [true, 1, 0, true]
+    );
 
-  changes.forEach(([square, name]) => {
-    const before = points.map(([u, v]) => changing.height(u, v));
+    // Each square's courses, as what's laid on it takes them (`coursesAt`), placed at its copy of the world: the river
+    //  across the seam, from its last column's square's middle, and at its first column's square, by its own middle,
+    //  not a world away; and a square it doesn't reach, none.
+    const [lastU, lastV] = layout.centre(width - 1, seamRow),
+      [firstU, firstV] =
+        across === undefined ? [0, 0] : layout.centre(...across[1]!),
+      fromLast = seam.coursesAt(width - 1, seamRow),
+      atFirst = across === undefined ? [] : seam.coursesAt(...across[1]!),
+      nearestTo = (
+        paths: readonly { points: readonly (readonly [number, number])[] }[],
+        u: number,
+        v: number
+      ) =>
+        Math.min(
+          ...paths.flatMap(({ points }) =>
+            points.map(([pu, pv]) => Math.hypot(pu - u, pv - v))
+          )
+        );
 
-    if (name === '+river') {
-      rivers.add(key(square));
-    } else {
-      terrains.set(key(square), name);
-    }
+    expect(
+      `${label}: each square’s courses are placed at its copy of the world: from a square’s middle, and at the square across the seam by its own; none at a square it doesn’t reach`,
+      [
+        fromLast.length,
+        near(nearestTo(fromLast, lastU, lastV), 0, 1e-9),
+        atFirst.length,
+        near(nearestTo(atFirst, firstU, firstV), 0, 1e-9),
+        seam.coursesAt(3, 1).length,
+      ],
+      [1, true, 1, true, 0]
+    );
 
-    if (name !== 'River' && name !== '+river' && river.has(key(square))) {
-      rivers.delete(key(square));
-    }
+    // Each with its levels, its course's, which its channel's cut under: for bridges over it.
+    expect(
+      `${label}: each square’s courses come with their levels`,
+      [...fromLast, ...atFirst].map(({ widths, levels }) => {
+        const course = seam
+          .courses()
+          .find(({ course: { widths: each } }) => each === widths)?.course;
 
-    // The squares refresh says, and the changed square's neighbours, which its terrain's blended into.
-    const reshaped = changing.refresh([square]),
-      covered = new Set([
-        ...reshaped.map(key),
+        return (
+          course !== undefined &&
+          levels.length === course.levels.length &&
+          levels.every((level, at) => level === course.levels[at]) &&
+          levels.some((level) => level !== 0)
+        );
+      }),
+      [...fromLast, ...atFirst].map(() => true)
+    );
+
+    // The water, as the chunks carry it, chunks four across, so the world's several: each course's drawn once, by the
+    //  chunk that carries its start (as much of it as there is, by its area); facing up; and wherever it's over the sea's
+    //  level, exactly its lift over the land as its mesh draws it, at its points, along its triangles' sides and inside
+    //  them, wherever the mesh's points fall; never under it.
+    const waterOn = (label: string, land: ReliefMap) => {
+        const grid = chunkGrid(layout, height, { size: 4 }),
+          built = Array.from({ length: grid.chunksU * grid.chunksV }, (_, at) =>
+            buildChunk(
+              grid,
+              land,
+              at % grid.chunksU,
+              Math.floor(at / grid.chunksU)
+            )
+          ),
+          // Each course's water, flat and uncut.
+          expectedArea = land.courses().reduce((sum, { course }) => {
+            const into: RibbonMesh = {
+              positions: [],
+              indices: [],
+              foam: [],
+              deep: [],
+              toSea: [],
+              land: [],
+              flow: [],
+            };
+
+            ribbonOf(course, 0, 0, into, {
+              at: () => 0.01,
+              spacingU: 1e6,
+              spacingV: 1e6,
+            });
+
+            return sum + flatArea(into);
+          }, 0),
+          // The land as its mesh draws it at (`u`, `v`), read from the built chunks' own triangles: the chunk it's in,
+          //  the world's copies taken round, and of the two triangles of the cell it's in, as the chunk lists them, the
+          //  one it's inside. Not worked out again here, so the water's checked against the land as it's drawn, however
+          //  its cells are split.
+          period = layout.period(),
+          chunkU = grid.stepsU * grid.spacingU,
+          chunkV = grid.stepsV * grid.spacingV,
+          drawnAt = (u: number, v: number): number => {
+            const wu = ((u % period.u) + period.u) % period.u,
+              wv =
+                period.v === null ? v : ((v % period.v) + period.v) % period.v,
+              i = Math.min(grid.chunksU - 1, Math.floor(wu / chunkU)),
+              j = Math.min(
+                grid.chunksV - 1,
+                Math.max(0, Math.floor(wv / chunkV))
+              ),
+              chunk = built[j * grid.chunksU + i]!,
+              lu = wu - chunk.u,
+              lv = wv - chunk.v,
+              a = Math.max(
+                0,
+                Math.min(grid.stepsU - 1, Math.floor(lu / grid.spacingU))
+              ),
+              b = Math.max(
+                0,
+                Math.min(grid.stepsV - 1, Math.floor(lv / grid.spacingV))
+              ),
+              cell = (b * grid.stepsU + a) * 6,
+              point = (n: number) => [
+                chunk.positions[n * 3]!,
+                chunk.positions[n * 3 + 1]!,
+                chunk.positions[n * 3 + 2]!,
+              ];
+
+            for (const first of [cell, cell + 3]) {
+              const [p, q, r] = [0, 1, 2].map((k) =>
+                  point(chunk.indices[first + k]!)
+                ),
+                area =
+                  (q![0]! - p![0]!) * (r![2]! - p![2]!) -
+                  (q![2]! - p![2]!) * (r![0]! - p![0]!),
+                wq =
+                  ((lu - p![0]!) * (r![2]! - p![2]!) -
+                    (lv - p![2]!) * (r![0]! - p![0]!)) /
+                  area,
+                wr =
+                  ((q![0]! - p![0]!) * (lv - p![2]!) -
+                    (q![2]! - p![2]!) * (lu - p![0]!)) /
+                  area,
+                wp = 1 - wq - wr;
+
+              // On an edge, to the rounding of the chunk's points, 32 bits each.
+              if (wp >= -1e-5 && wq >= -1e-5 && wr >= -1e-5) {
+                return wp * p![1]! + wq * q![1]! + wr * r![1]!;
+              }
+            }
+
+            throw new Error(`no triangle of the land at ${u},${v}`);
+          },
+          // Where in each triangle to look: its corners, along its sides and inside it.
+          inside = [
+            [1, 0, 0],
+            [0, 1, 0],
+            [0, 0, 1],
+            [0.5, 0.5, 0],
+            [0, 0.5, 0.5],
+            [0.5, 0, 0.5],
+            [1 / 3, 1 / 3, 1 / 3],
+            [0.6, 0.2, 0.2],
+            [0.2, 0.6, 0.2],
+            [0.2, 0.2, 0.6],
+          ];
+        let off = 0,
+          under = 0,
+          looked = 0,
+          upward = true,
+          area = 0;
+
+        built.forEach(({ u: cu, v: cv, river }) => {
+          if (river === null) {
+            return;
+          }
+
+          const { positions, indices } = river,
+            point = (n: number): [number, number, number] => [
+              cu + positions[n * 3]!,
+              positions[n * 3 + 1]!,
+              cv + positions[n * 3 + 2]!,
+            ];
+
+          upward &&= facingUp(river);
+          area += flatArea(river);
+
+          for (let at = 0; at < indices.length; at += 3) {
+            const corners = [
+                point(indices[at]!),
+                point(indices[at + 1]!),
+                point(indices[at + 2]!),
+              ],
+              // Over the sea's level at every corner: none's been kept at or under it (`top`, or a river's held at the
+              //  sea's), so it's all at its lift over the land, a mouth's dip included (#1528).
+              over = corners.every(([, level]) => level > 0);
+
+            inside.forEach((weights) => {
+              const [u, level, v] = [0, 1, 2].map((axis) =>
+                  weights.reduce(
+                    (sum, weight, corner) =>
+                      sum + weight * corners[corner]![axis]!,
+                    0
+                  )
+                ) as [number, number, number],
+                ground = drawnAt(u, v);
+
+              looked++;
+
+              if (over) {
+                off = Math.max(off, Math.abs(level - ground - RIVER_LIFT));
+              } else if (level > 0 && level < ground - 1e-9) {
+                // Under the land where it's drawn: under the sea's surface, a mouth's isn't (`riverMaterial.ts`).
+                under++;
+              }
+            });
+          }
+        });
+
+        expect(
+          `${topologyId}${
+            seed === 1 ? '' : `, relief seed ${seed}`
+          }, ${label}: each course’s water is drawn once, facing up, and wherever it’s over the sea’s level, exactly its lift over the land as its mesh draws it, everywhere; never under it`,
+          [
+            Math.abs(area - expectedArea) < 1e-6,
+            upward,
+            looked > 1000,
+            // To the rounding of the chunk's points, 32 bits each, as the land's are.
+            off < 1e-6,
+            under,
+          ],
+          [true, true, true, true, 0]
+        );
+
+        return built;
+      },
+      built = waterOn('grassland and a river from hills', relief),
+      // Civ2's River on hills and mountains, branching where they meet: where courses cut each other's banks, and the
+      //  land's mesh is creased under the water.
+      rugged = (x: number, y: number): string =>
+        key([x, y]) === key(sea)
+          ? 'Ocean'
+          : ['Mountains', 'Hills', 'Grassland', 'Hills'][(x * 5 + y * 3) % 4]!,
+      branch = topology.neighbour(chain[2]![0], chain[2]![1], edges[0]!)!,
+      ruggedRivers = new Set(
+        [
+          ...chain,
+          branch,
+          topology.neighbour(branch[0], branch[1], edges[0]!)!,
+        ].map(key)
+      );
+
+    waterOn(
+      'Civ2’s rivers on hills and mountains, branching',
+      createRelief({
+        seed,
+        layout,
+        source: sourceFor(topology, rugged, (x, y) =>
+          ruggedRivers.has(`${x},${y}`)
+        ),
+      })
+    );
+
+    expect(
+      `${label}: the world’s chunks are several, and more than one has water`,
+      [
+        built.length > 4,
+        built.filter(({ river }) => river !== null).length > 1,
+      ],
+      [true, true]
+    );
+
+    // A square changed: the land changes only on the squares refresh says and their neighbours, and refreshed, it's as
+    //  if made afresh. Hills beside the river, which lower its level; a square of the river gone; the square never seen
+    //  seen, with its river; the sea gone, and the mouth with it; and a river beside the lone one, its terrain as it was,
+    //  as Civ2's River is a feature on any land.
+    const changing = createRelief({
+        seed,
+        layout,
+        source: sourceFor(topology, terrainAt, riverAt),
+      }),
+      beside = topology.neighbour(chain[2]![0], chain[2]![1], b)!,
+      // The sea at a corner of the river's middle, where there is one, or else beside it: its level falls, and its
+      //  courses' with it, all the way to the squares beyond, two from the sea.
+      cornered = [
         ...topology
           .directions()
+          .filter((direction) => !edges.includes(direction)),
+        ...edges,
+      ]
+        .map((direction) =>
+          topology.neighbour(chain[2]![0], chain[2]![1], direction)
+        )
+        .find(
+          (square): square is [number, number] =>
+            square !== null &&
+            !named.has(key(square)) &&
+            key(square) !== key(sea)
+        )!,
+      // And the sea at a corner of its first square, away from it, across no edge from any of it: no course reaches into
+      //  it, but the land each looks at round its first square is blended from it. None on the hex grid, whose
+      //  neighbours are all across an edge.
+      edgeOf = (square: [number, number]) =>
+        edges
           .map((direction) =>
             topology.neighbour(square[0], square[1], direction)
           )
           .filter((n): n is [number, number] => n !== null)
           .map(key),
-      ]),
-      fresh = createRelief({
-        layout,
-        source: sourceFor(topology, terrainAt, riverAt),
+      offCorner = topology
+        .directions()
+        .map((direction) =>
+          topology.neighbour(chain[0]![0], chain[0]![1], direction)
+        )
+        .find(
+          (square): square is [number, number] =>
+            square !== null &&
+            !named.has(key(square)) &&
+            !chain.some((link) => edgeOf(link).includes(key(square)))
+        ),
+      changes: [[number, number], string][] = [
+        ...(offCorner === undefined
+          ? []
+          : [[offCorner, 'Ocean'] as [[number, number], string]]),
+        [cornered, 'Ocean'],
+        [beside, 'Hills'],
+        [chain[1]!, 'Grassland'],
+        [hidden, 'Grassland'],
+        [sea, 'Grassland'],
+        [topology.neighbour(lone[0], lone[1], a)!, '+river'],
+      ],
+      points: [number, number][] = [];
+
+    for (let x = 0; x < width; x++) {
+      for (let y = 0; y < height; y++) {
+        const [u, v] = layout.centre(x, y);
+
+        [-0.35, 0, 0.35].forEach((du) =>
+          [-0.35, 0, 0.35].forEach((dv) => points.push([u + du, v + dv]))
+        );
+      }
+    }
+
+    const wrong: string[] = [];
+
+    changes.forEach(([square, name]) => {
+      const before = points.map(([u, v]) => changing.height(u, v));
+
+      if (name === '+river') {
+        rivers.add(key(square));
+      } else {
+        terrains.set(key(square), name);
+      }
+
+      if (name !== 'River' && name !== '+river' && river.has(key(square))) {
+        rivers.delete(key(square));
+      }
+
+      // The squares refresh says, and the changed square's neighbours, which its terrain's blended into.
+      const reshaped = changing.refresh([square]),
+        covered = new Set([
+          ...reshaped.map(key),
+          ...topology
+            .directions()
+            .map((direction) =>
+              topology.neighbour(square[0], square[1], direction)
+            )
+            .filter((n): n is [number, number] => n !== null)
+            .map(key),
+        ]),
+        fresh = createRelief({
+          seed,
+          layout,
+          source: sourceFor(topology, terrainAt, riverAt),
+        });
+
+      points.forEach(([u, v], at) => {
+        const [x, y] = layout.tileAt(u, v),
+          wrapped: [number, number] = [
+            ((x % width) + width) % width,
+            ((y % height) + height) % height,
+          ];
+
+        if (
+          changing.height(u, v) !== before[at] &&
+          !covered.has(key(wrapped))
+        ) {
+          wrong.push(`${key(square)} → ${key(wrapped)}`);
+        }
+
+        if (
+          JSON.stringify(changing.sample(u, v)) !==
+          JSON.stringify(fresh.sample(u, v))
+        ) {
+          wrong.push(`${key(square)}: not as made afresh at ${u},${v}`);
+        }
       });
-
-    points.forEach(([u, v], at) => {
-      const [x, y] = layout.tileAt(u, v),
-        wrapped: [number, number] = [
-          ((x % width) + width) % width,
-          ((y % height) + height) % height,
-        ];
-
-      if (changing.height(u, v) !== before[at] && !covered.has(key(wrapped))) {
-        wrong.push(`${key(square)} → ${key(wrapped)}`);
-      }
-
-      if (
-        JSON.stringify(changing.sample(u, v)) !==
-        JSON.stringify(fresh.sample(u, v))
-      ) {
-        wrong.push(`${key(square)}: not as made afresh at ${u},${v}`);
-      }
     });
-  });
 
-  expect(
-    `${topologyId}: a square changed by a river changes the land only on the squares refresh says and the square’s neighbours, and refreshed, it's as if made afresh`,
-    wrong.slice(0, 5),
-    []
-  );
-});
+    expect(
+      `${label}: a square changed by a river changes the land only on the squares refresh says and the square’s neighbours, and refreshed, it's as if made afresh`,
+      wrong.slice(0, 5),
+      []
+    );
+  })
+);
 
 // On each grid, a river winding from square to square (#1497), straight on and round corners: through each square, its
 //  two courses meet at the square's middle going the same way, so it turns there no more than it does from point to
@@ -2709,9 +2742,7 @@ ids.forEach((topologyId) => {
       return [
         topologyId,
         chain.size >= 6 && eastOf(1) < 4,
-        // None to see: a river wider towards its mouth (`RIVER_WIDTHS`) falls a hair over `RAPIDS.from` at one point of
-        //  about 1,900 on the iso grid, 0.00002 white.
-        whites(civ1).length > 0 && whites(civ1).every((white) => white < 1e-3),
+        whites(civ1).length > 0 && whites(civ1).every((white) => white === 0),
         whites(civ2).some((white) => white > 0.25),
         whites(civ2).some((white) => white === 0),
       ];
@@ -3134,21 +3165,31 @@ ids.forEach((topologyId) => {
       }))
     ),
     // The square (2, 4)'s middle is at (2.5, 4.5); the coast's at its west edge, u 2, where the mouth's water is at
-    //  its widest, `MOUTH` times a river's, each side of its middle.
+    //  its widest, `MOUTH` times a river's, each side of its middle, where its course crosses the coast, halfway along
+    //  it, as its seeded bend has it (#1572).
     banks = RIVER_WIDTH * MOUTH,
+    mouthCourse = mouthed
+      .courses()
+      .find(({ course, u }) => course.mouth && Math.abs(u - 2.5) < 1e-9)!,
+    middle = mouthCourse.v + mouthCourse.course.points[(STEPS / 2) * 2 + 1]!,
     // The land's points along the coast, u 2.
     coastal = points.filter(({ u }) => Math.abs(u - 2) < 0.01),
-    across = coastal.filter(({ v }) => Math.abs(v - 4.5) < banks * 0.8),
+    across = coastal.filter(({ v }) => Math.abs(v - middle) < banks * 0.8),
     under = points.filter(
-      ({ u, v, y }) => y < 0 && u > 1.6 && u < 2.1 && Math.abs(v - 4.5) < 0.03
+      ({ u, v, y }) =>
+        y < 0 &&
+        u > 1.6 &&
+        u < 2.1 &&
+        nearestOn(mouthCourse.course, u - mouthCourse.u, v - mouthCourse.v)[0] <
+          0.03
     ),
     past = coastal.filter(
       ({ v }) =>
-        Math.abs(v - 4.5) > banks + 0.02 &&
-        Math.abs(v - 4.5) < banks + MOUTH_REACH - 0.02
+        Math.abs(v - middle) > banks + 0.02 &&
+        Math.abs(v - middle) < banks + MOUTH_REACH - 0.02
     ),
     clear = coastal.filter(
-      ({ v }) => Math.abs(v - 4.5) > banks + MOUTH_REACH + 0.02
+      ({ v }) => Math.abs(v - middle) > banks + MOUTH_REACH + 0.02
     ),
     away = points.filter(({ v }) => Math.abs(v - 4.5) > 0.7),
     upriver = points.filter(({ u }) => u > 4);

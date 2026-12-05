@@ -60,10 +60,11 @@ export const RIVER_LIFT = 0.004;
 /**
  * How steeply a river's water falls, as it's laid, where it starts to break white (`from`), and where it's all white
  *  (`full`): rise over run, any way. Civ1's rivers, in their valleys, are nearly flat, their water no steeper than about
- *  0.095 where I've measured, across a mouth, so they don't break; Civ2's, over hills and mountains, fall as steeply as
- *  0.5 to 0.75 in places since mountains rose (#1391), 0.3 to 0.5 before.
+ *  0.095 where I first measured, across a mouth, and up to about 0.12 where a mouth comes down to the sea, however its
+ *  course bends (#1572), so they don't break; Civ2's, over hills and mountains, fall as steeply as 0.5 to 0.75 in
+ *  places since mountains rose (#1391), 0.3 to 0.5 before.
  */
-export const RAPIDS = { from: 0.1, full: 0.25 } as const;
+export const RAPIDS = { from: 0.13, full: 0.25 } as const;
 
 // How far either side of a point its water's slope is taken, as a share of the land's spacing.
 const PROBE = 1 / 32;
@@ -314,6 +315,21 @@ const flowWeight = (off: number, width: number): number => {
   return 1 - t * t * (3 - 2 * t);
 };
 
+// How far along a mouth (by its points) its level first comes down to the sea's, between the points either side, or
+//  the coast, halfway along it, where it hasn't by then.
+const seaFrom = (levels: readonly number[]): number => {
+  for (let step = 1; step <= STEPS / 2; step++) {
+    const before = levels[step - 1] ?? 0,
+      here = levels[step] ?? 0;
+
+    if (here <= 0) {
+      return step - 1 + before / Math.max(before - here, 1e-9);
+    }
+  }
+
+  return STEPS / 2;
+};
+
 /**
  * The water of `course`, its square's middle at (`u`, `v`), at (`cu`, `cv`), by its own alone: how far into it the
  *  point is (`deepAt`), how much it's the sea's (`toSeaAt`), and which way it runs there, a unit long (none, still).
@@ -356,12 +372,14 @@ const waterAt = (
     width = alongOf(course.widths, along),
     deep = Math.max(0, 1 - off / Math.max(width, 1e-9)),
     start = course.levels[0] ?? 0,
-    // How much the sea's its water is across here: none up a river.
+    // How much the sea's its water is across here: none up a river. Down a mouth, from none at its square's middle to
+    //  all of it where its level first comes down to the sea's, or the coast (halfway along it), smoothly along it
+    //  rather than by its level as it's cut, which can step down where the land dips (#1572).
     seaShare = !course.mouth
       ? 0
       : start <= 0
       ? 1
-      : 1 - smooth(alongOf(course.levels, along) / start),
+      : 1 - smooth(Math.max(0, 1 - along / seaFrom(course.levels))),
     // Out of its water, another course's, which it says nothing of.
     toSea = off > width + 1e-6 ? 0 : seaShare,
     // As much across its water, however much its water's the sea's, falling smoothly to none past its banks: a mouth's
