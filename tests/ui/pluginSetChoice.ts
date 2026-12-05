@@ -40,6 +40,7 @@ import Request from '@civ-clone/core-data-client/Request';
 import Transport from '@civ-clone/ui-client/Transport';
 import i18next from 'i18next';
 import { installTilesets, mapTileset } from '@civ-clone/ui-assets/lib/tilesets';
+import supportedTopologies from '@civ-clone/ui-map/lib/supportedTopologies';
 import {
   gameChoices,
   mayOfferOtherGames,
@@ -923,10 +924,21 @@ const civ2Metadata: PackMetadata = {
       ]
     );
 
-    const playEarth = async (game: string): Promise<{ [key: string]: any }> => {
+    const playEarth = async (
+      game: string,
+      grid?: string
+    ): Promise<{ [key: string]: any }> => {
       log.length = 0;
       choose(game);
       await settle();
+
+      // Civilization's Earth on the grid chosen, where both it's on can be drawn (#1555).
+      const grids = grid === undefined ? null : shown();
+
+      if (grid !== undefined) {
+        choose(grid);
+        await settle();
+      }
 
       const sizes = shown();
 
@@ -944,16 +956,18 @@ const civ2Metadata: PackMetadata = {
           ['replace', 'choosePluginSet', 'worldSizes'].includes(channel)
         ),
         sizes,
+        grids,
         options: log.find(([channel]) => channel === 'setOptions')?.[1],
       };
     };
 
-    const civ1 = await playEarth('civ1-enhanced');
+    const civ1 = await playEarth('civ1-enhanced', 'square');
 
     expect(
-      "Civilization's Earth is Civ1's, on the square grid, from a new worker, as it always was",
+      "Civilization's Earth is Civ1's, on the square grid when it's chosen, from a new worker, as it always was",
       [
         civ1.asked,
+        civ1.grids,
         civ1.sizes,
         (({ earth, topologyId, width, height }) => [
           earth,
@@ -964,6 +978,7 @@ const civ2Metadata: PackMetadata = {
       ],
       [
         ['replace', 'worldSizes'],
+        { title: 'Which map grid?', options: ['Square', 'Hex'] },
         {
           title: 'How big a world?',
           options: ['Normal (80 × 50)', 'Large (104 × 65)', 'Huge (128 × 80)'],
@@ -973,6 +988,71 @@ const civ2Metadata: PackMetadata = {
     );
 
     closeAll();
+
+    askEarth(transport);
+    await settle();
+
+    const civ1Hex = await playEarth('civ1-enhanced', 'hex-odd-r');
+
+    expect(
+      "Civilization's Earth on the hex grid comes in each size (#1555), and is sent as Civilization's",
+      [
+        civ1Hex.sizes,
+        (({ earth, topologyId, width, height }) => [
+          earth,
+          topologyId,
+          width,
+          height,
+        ])(civ1Hex.options),
+      ],
+      [
+        {
+          title: 'How big a world?',
+          options: [
+            'Tiny (56 × 36)',
+            'Small (66 × 42)',
+            'Normal (80 × 52)',
+            'Large (104 × 64)',
+            'Huge (128 × 80)',
+          ],
+        },
+        [true, 'hex-odd-r', 80, 52],
+      ]
+    );
+
+    closeAll();
+
+    // With art for hex alone (#1161): Civilization's Earth is on the hex grid, with no grid question.
+    const notImported = { complete: false, metadata: null };
+
+    installTilesets({
+      civ1: notImported,
+      'civ1-pixelart': notImported,
+      'iso-pixelart': notImported,
+    });
+
+    askEarth(transport);
+    await settle();
+
+    const hexAlone = await playEarth('civ1-enhanced');
+
+    expect(
+      "with art for hex alone, Civilization's Earth asks no grid and is on the hex grid (#1161, #1555)",
+      [
+        supportedTopologies(),
+        hexAlone.sizes.title,
+        (({ earth, topologyId, width, height }) => [
+          earth,
+          topologyId,
+          width,
+          height,
+        ])(hexAlone.options),
+      ],
+      [['hex-odd-r'], 'How big a world?', [true, 'hex-odd-r', 80, 52]]
+    );
+
+    closeAll();
+    installTilesets({});
 
     askEarth(transport);
     await settle();
@@ -1871,7 +1951,8 @@ const civ2Metadata: PackMetadata = {
       [false, 'size:normal', [80, 50]]
     );
 
-    // Earth: carried to the other game's Earth nearest in area, on that Earth's grid, whatever grid was carried.
+    // Earth: carried to the other game's Earth nearest in area, on that Earth's grid, or Civilization's on the grid
+    //  carried where it's on that grid (square or hex, #1555), else on square.
     const civ1Huge = new GameSetup(data(), { earth: true });
 
     civ1Huge.chooseMap('earth:huge');
@@ -1883,17 +1964,71 @@ const civ2Metadata: PackMetadata = {
         map: 'earth:small',
         width: 40,
         height: 50,
+      }),
+      civ1IsoEarth = new GameSetup(data(), {
+        earth: true,
+        topologyId: 'staggered-iso',
+        map: 'earth:small',
+        width: 40,
+        height: 50,
       });
 
     expect(
-      "Civilization's Earth at Huge is Civ2's Earth at Large, the nearest; Earth with a hex grid carried is Civilization's Earth on the square grid",
+      "Civilization's Earth at Huge is Civ2's Earth at Large, the nearest; Earth with a hex grid carried is Civilization's Earth on the hex grid, at the same size by name; with an isometric grid carried, on the square grid, at the nearest it has",
       [
         [civ1Huge.map(), civ2Earth.map(), civ2Earth.topologyId],
         [civ1Earth.map(), civ1Earth.topologyId],
+        [civ1IsoEarth.map(), civ1IsoEarth.topologyId],
       ],
       [
         ['earth:huge', 'earth:large', 'staggered-iso'],
+        ['earth:small', 'hex-odd-r'],
         ['earth:normal', 'square'],
+      ]
+    );
+
+    // Civilization's Earth moves between the grids it's on at the same size (#1555), keeps its grid free to choose,
+    //  and is left for a world of the same size on a grid it isn't on.
+    const moving = new GameSetup(data(), { earth: true });
+
+    moving.chooseGrid('hex-odd-r');
+
+    const onHex = [
+      moving.earth,
+      moving.topologyId,
+      moving.map(),
+      moving.width,
+      moving.height,
+      moving.earthHoldsGrid(),
+      moving.maps().filter(({ group }) => group === 'earth').length,
+    ];
+
+    moving.chooseMap('earth:tiny');
+    moving.chooseGrid('square');
+
+    const backOnSquare = [
+      moving.earth,
+      moving.topologyId,
+      moving.map(),
+      moving.width,
+      moving.height,
+    ];
+
+    moving.chooseGrid('staggered-iso');
+
+    expect(
+      "Civilization's Earth on hex at the same size, back on square at the nearest it has, and left on the isometric grid",
+      [
+        onHex,
+        backOnSquare,
+        [moving.earth, moving.topologyId, moving.map()],
+        new GameSetup(data(civ2WorldSizes), { earth: true }).earthHoldsGrid(),
+      ],
+      [
+        [true, 'hex-odd-r', 'earth:normal', 80, 52, false, 5],
+        [true, 'square', 'earth:normal', 80, 50],
+        [false, 'staggered-iso', 'size:normal'],
+        true,
       ]
     );
 

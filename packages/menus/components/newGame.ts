@@ -2,7 +2,7 @@ import prepareStart from '@civ-clone/ui-client/lib/startPreparation';
 import {
   WorldSize,
   defaultWorldSize,
-  earthWorldSizes,
+  earthWorldSizesFor,
   playerCounts,
   ruleWorldSizes,
   worldSizes,
@@ -115,7 +115,7 @@ const ask = (
  * Which grid the map is on: square, isometric or hex (#89). The first question of New Game and Customize World, and
  *  fixed for the rest of the game. Only the grids that can be drawn are offered: square, isometric and hex, each with
  *  the pixel art that ships (#97, #1063). Where only one can be, the question answers itself and is
- *  never shown (#148). Earth is on its game's own grid, or else square, so it never asks.
+ *  never shown (#148). Earth asks it only between the grids Civilization's Earth is on, square and hex (#1555).
  */
 export const askMapGrid = (
   onChoose: (grid: TopologyId) => void,
@@ -566,21 +566,36 @@ export const askNewGame = (
 
 /**
  * A new game on Earth: the same questions as New Game, offering only the sizes there is an Earth map for. Which game
- *  first, when there is more than one to play (#1176): civ.one's own, whose Earth is Civ1's, on the square grid (#89),
- *  or another whose rules have an Earth of their own (Civ2's), on its grid, in the sizes its rules have one for.
+ *  first, when there is more than one to play (#1176): civ.one's own, whose Earth is Civ1's, on the square grid (#89)
+ *  or the hex grid (#1555), whichever of them can be drawn, asked when both can; or another whose rules have an Earth
+ *  of their own (Civ2's), on its grid, in the sizes its rules have one for.
  */
 export const askEarth = (
   transport: Transport,
   onFinished?: FinishedHandler
 ): void => {
-  const civ1Earth = (): void =>
-    askWorldSize(transport, onFinished, earthWorldSizes, {
-      earth: true,
-      topologyId: 'square',
-    });
+  const civ1Earth = (grids: TopologyId[]): void => {
+    const earthGrids = grids.filter(
+        (grid) => earthWorldSizesFor(grid).length > 0
+      ),
+      play = (topologyId: TopologyId): void =>
+        askWorldSize(transport, onFinished, earthWorldSizesFor(topologyId), {
+          earth: true,
+          topologyId,
+        });
+
+    if (earthGrids.length > 1) {
+      askMapGrid(play, earthGrids);
+
+      return;
+    }
+
+    // Square, as it always was, where neither can be drawn.
+    play(earthGrids[0] ?? 'square');
+  };
 
   if (!mayOfferOtherGames()) {
-    civ1Earth();
+    civ1Earth(supportedTopologies());
 
     return;
   }
@@ -591,9 +606,9 @@ export const askEarth = (
       .then((answer) => {
         const offered = ruleWorldSizes(answer);
 
-        // Rules with no sizes of their own (Civ1's) have the page's Earth.
+        // Rules with no sizes of their own (Civ1's) have Civilization's Earth, on the grids the game can be on.
         if (offered === null) {
-          civ1Earth();
+          civ1Earth(grid === null ? supportedTopologies() : [grid]);
 
           return;
         }

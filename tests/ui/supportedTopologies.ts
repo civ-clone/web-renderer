@@ -1,9 +1,10 @@
 // The map grid a new game is on (#89). Only the grids that can be drawn are offered: the installed tilesets' that have
 // a projection (#92). While that is only Civ1's square the question answers itself and is never shown, so New Game
-// opens on the world sizes as it always has; the grid still goes to the engine as `topologyId`, and Earth (square only)
-// never asks. Each grid has its own sizes: square's are New Game's own, isometric's are half as wide and twice as tall,
-// hex's are as tabled, and both of those have even heights. The game setup refuses a size the grid cannot be. The UI
-// builds a world's topology from the grid it says it is on, square when it does not say.
+// opens on the world sizes as it always has; the grid still goes to the engine as `topologyId`, and Earth, on square or
+// hex (#1555), has only square to be on, so never asks. Each grid has its own sizes: square's are New Game's own,
+// isometric's are half as wide and twice as tall, hex's are as tabled, and both of those have even heights. The game
+// setup refuses a size the grid cannot be. The UI builds a world's topology from the grid it says it is on, square when
+// it does not say.
 
 // Must stay first: `Window.ts` reads `document.body` as it loads.
 import { document } from './lib/dom';
@@ -498,7 +499,7 @@ const text = (element: Element | null): string =>
   requests.length = 0;
   sent.length = 0;
 
-  // Earth: square only, never asked.
+  // Earth: with only square to draw, square, never asked.
   askEarth(transport, () => {});
 
   await settle();
@@ -509,7 +510,7 @@ const text = (element: Element | null): string =>
     'Huge (128 × 80)',
   ]);
   expect(
-    'Earth sizes are square',
+    "Earth's square sizes are New Game's own",
     earthWorldSizes.every((size) => worldSizes.includes(size)),
     true
   );

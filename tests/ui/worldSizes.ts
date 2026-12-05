@@ -2,15 +2,20 @@
 // with Normal being Civ1's own 80 × 50 map. Each offers a range of
 // civilizations, largest first, with its default inside it, and none offers
 // more than the 14 civilizations Civ1 has. Earth offers the sizes there is an
-// Earth map for: Normal, Large and Huge.
+// Earth map for: Normal, Large and Huge on the square grid, and each size, in
+// Civilization V's, on the hex grid (#1555), exactly as the engine has them.
 
 import worldSizes, {
   customSizeProblem,
   defaultWorldSize,
   earthWorldSizes,
+  earthWorldSizesFor,
+  hexEarthWorldSizes,
   playerCounts,
   ruleWorldSizes,
 } from '@civ-clone/ui-client/lib/worldSizes';
+import { earthGeneratorId } from '@civ-clone/civ1-earth-generator/EarthMap';
+import hexEarthMaps from '@civ-clone/civ1-earth-generator/HexEarthMaps';
 
 const failures: string[] = [];
 let checks = 0;
@@ -103,6 +108,55 @@ expect(
   'Earth offers the size New Game selects',
   earthWorldSizes.includes(defaultWorldSize),
   true
+);
+
+expect(
+  "Civilization's Earth on the hex grid comes in each size, in Civilization V's, with the same civilizations (#1555)",
+  hexEarthWorldSizes.map(
+    ({ key, width, height, minPlayers, maxPlayers, players, earth }) => [
+      key,
+      width,
+      height,
+      [minPlayers, maxPlayers, players],
+      earth,
+    ]
+  ),
+  worldSizes.map(({ key, minPlayers, maxPlayers, players }, index) => [
+    key,
+    ...[
+      [56, 36],
+      [66, 42],
+      [80, 52],
+      [104, 64],
+      [128, 80],
+    ][index]!,
+    [minPlayers, maxPlayers, players],
+    true,
+  ])
+);
+
+expect(
+  "each hex Earth size is one civ1-earth-generator has a map of Civilization's Earth for, as it has no other",
+  hexEarthWorldSizes.map(({ width, height }) =>
+    hexEarthMaps.some(
+      ({ generatorId, map }) =>
+        generatorId === earthGeneratorId &&
+        map.topologyId === 'hex-odd-r' &&
+        map.width === width &&
+        map.height === height
+    )
+  ),
+  hexEarthWorldSizes.map(() => true)
+);
+
+expect(
+  "Earth's sizes by grid: square's, hex's, and none on the isometric grid",
+  [
+    earthWorldSizesFor('square') === earthWorldSizes,
+    earthWorldSizesFor('hex-odd-r') === hexEarthWorldSizes,
+    earthWorldSizesFor('staggered-iso'),
+  ],
+  [true, true, []]
 );
 
 // The rules' own sizes (#1175): offered as they come, or none, which leaves New Game offering the sizes above.

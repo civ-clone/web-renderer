@@ -490,8 +490,9 @@ export class GameSetupForm extends Window {
     this.#difficultyHint.hidden = this.#difficultyHint.textContent === '';
   }
 
-  // The map list, grouped: this grid's sizes, Earth's, and the custom size when one is typed. Earth is on the game's own
-  //  grid, or else square, and its land is the map's, so those fields are held while it's chosen.
+  // The map list, grouped: this grid's sizes, Earth's, and the custom size when one is typed. Earth's land is the map's,
+  //  so those fields are held while it's chosen, and the grid too for an Earth on the game's own grid alone (Civ2's):
+  //  Civilization's is on square or hex (#1555).
   #renderMap(): void {
     const setup = this.#setup,
       current = setup.map(),
@@ -512,7 +513,7 @@ export class GameSetupForm extends Window {
 
     this.#mapSelect.replaceChildren(...groups.values());
     this.#gridSelect.value = setup.topologyId;
-    this.#gridSelect.disabled = setup.earth;
+    this.#gridSelect.disabled = setup.earthHoldsGrid();
     [this.#widthInput, this.#heightInput, ...this.#landInputs].forEach(
       (input) => (input.disabled = setup.earth)
     );
