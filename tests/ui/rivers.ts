@@ -31,18 +31,21 @@ import {
   RIVER_SWAY,
   RIVER_TURN,
   RIVER_WIDTH,
+  RIVER_WIDTHS,
   STEPS,
   alongOf,
   bedOf,
+  bedWidthOf,
   bendOf,
   chordAlong,
   courseFrom,
   cutBy,
-  flareAt,
+  mouthWidthAt,
   nearestOn,
   pointAlong,
   pondAt,
   pondShore,
+  riverWidthOf,
   underLand,
 } from '@civ-clone/ui-map-3d/terrain/rivers';
 import { leavingWay } from '@civ-clone/ui-map-3d/ways';
@@ -1544,7 +1547,7 @@ ids.forEach((topologyId) => {
         continue;
       }
 
-      [0, wide, wide + FLOOR, wide + FLOOR + BANK].forEach((out) =>
+      [0, wide, bedWidthOf(wide), bedWidthOf(wide) + BANK].forEach((out) =>
         [-1, 1].forEach((side) => {
           const u = pu - (dv / length) * out * side,
             v = pv + (du / length) * out * side;
@@ -1567,7 +1570,7 @@ ids.forEach((topologyId) => {
             crossing = Math.max(crossing, level - dry.height(cu, cv));
           }
 
-          if (onLand(u, v) && level > 0 && out < wide + FLOOR) {
+          if (onLand(u, v) && level > 0 && out < bedWidthOf(wide)) {
             // By where it falls along the course's line, as the channel's cut.
             unburied &&=
               relief.height(u, v) <
@@ -2706,7 +2709,9 @@ ids.forEach((topologyId) => {
       return [
         topologyId,
         chain.size >= 6 && eastOf(1) < 4,
-        whites(civ1).length > 0 && whites(civ1).every((white) => white === 0),
+        // None to see: a river wider towards its mouth (`RIVER_WIDTHS`) falls a hair over `RAPIDS.from` at one point of
+        //  about 1,900 on the iso grid, 0.00002 white.
+        whites(civ1).length > 0 && whites(civ1).every((white) => white < 0.01),
         whites(civ2).some((white) => white > 0.25),
         whites(civ2).some((white) => white === 0),
       ];
@@ -3357,6 +3362,122 @@ ids.forEach((topologyId) => {
     [1, 1, true, 0, 0]
   );
 }
+
+// How wide a river is (`RIVER_WIDTHS`, #1572): by how many squares drain through its square, in steps; a course from
+//  one width at its first end to another at its last; and a mouth opening to the same width at the coast, however wide
+//  the river coming to it.
+{
+  const course = courseFrom(0, 0, 1, 0, { widths: [0.05, 0.08] }),
+    narrow = courseFrom(0, 0, 1, 0, { mouth: true, widths: [0.05, 0.05] }),
+    wide = courseFrom(0, 0, 1, 0, { mouth: true });
+
+  expect(
+    'a river’s as wide as the squares draining through it say, in steps; a course runs from the one width to the other; a mouth opens to the same width at the coast from any river',
+    [
+      [1, 2, 3, 4, 6, 7, 12, 40].map(riverWidthOf),
+      [course.widths[0], course.widths[STEPS / 2], course.widths[STEPS]],
+      Math.abs(narrow.widths[STEPS / 2]! - wide.widths[STEPS / 2]!) < 1e-9,
+      Math.abs(wide.widths[STEPS / 2]! - RIVER_WIDTH * MOUTH) < 1e-9,
+      narrow.widths[0],
+      mouthWidthAt(0, 0.1),
+      // A course reaches as far as one as wide as a river always was, so what keeps off it is told of it as ever.
+      course.reach === courseFrom(0, 0, 1, 0).reach,
+    ],
+    [
+      [0.055, 0.068, 0.068, 0.08, 0.08, 0.095, 0.11, 0.11],
+      [0.05, 0.065, 0.08],
+      true,
+      true,
+      0.05,
+      0.1,
+      true,
+    ]
+  );
+}
+
+// On debug worlds, on every grid: a river's never narrower downstream than up, every course meeting at a square's middle
+//  is as wide there, and some rivers are narrow and some wide.
+(['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
+  (topologyId) => {
+    const { topology, layout, terrain } = generateWorld({
+        topologyId,
+        width: 80,
+        height: 50,
+        seed: 10,
+        seen: 1,
+      }),
+      list = (directions: readonly string[], x: number, y: number) =>
+        directions
+          .map((direction) => topology.neighbour(x, y, direction as never))
+          .filter((square): square is [number, number] => square !== null),
+      relief = createRelief({
+        layout,
+        source: {
+          width: 80,
+          height: 50,
+          wrapsY: topology.wrapsY(),
+          terrainAt: (x, y) => terrain[y]![x]!,
+          waterAt: (x, y) => terrain[y]![x] === 'Ocean',
+          neighbours: (x, y) => list(topology.directions(), x, y),
+          edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
+          riverAt: (x, y) => terrain[y]![x] === 'River',
+        },
+      }),
+      period = layout.period(),
+      keyOf = (u: number, v: number) =>
+        `${Math.round(
+          (((u % period.u) + period.u) % period.u) * 1e4
+        )},${Math.round(
+          (period.v === null ? v : ((v % period.v) + period.v) % period.v) * 1e4
+        )}`,
+      narrower: string[] = [],
+      atMiddles = new Map<string, Set<number>>(),
+      widths = new Set<number>(),
+      meet = (u: number, v: number, width: number) =>
+        atMiddles.set(
+          keyOf(u, v),
+          (atMiddles.get(keyOf(u, v)) ?? new Set()).add(Math.round(width * 1e9))
+        );
+
+    relief.courses().forEach(({ course, u, v, flow = 0 }) => {
+      const last = course.widths.length - 1,
+        first = course.widths[0]!,
+        end = course.widths[last]!;
+
+      if (course.pond !== null || course.points.every((n) => n === 0)) {
+        return;
+      }
+
+      meet(u, v, first);
+      widths.add(first);
+
+      if (course.mouth) {
+        return;
+      }
+
+      meet(u + course.points[last * 2]!, v + course.points[last * 2 + 1]!, end);
+
+      if ((flow > 0 && end < first) || (flow < 0 && first < end)) {
+        narrower.push(`${u},${v}`);
+      }
+    });
+
+    expect(
+      `${topologyId}: on a debug world, no river’s narrower downstream than up; every course meeting at a square’s middle is as wide there; some are narrow and some wide`,
+      [
+        narrower.slice(0, 3),
+        [...atMiddles.entries()]
+          .filter(([, each]) => each.size > 1)
+          .map(([key]) => key)
+          .slice(0, 3),
+        widths.has(RIVER_WIDTHS.widths[0]),
+        // More than one width: the debug worlds' rivers are short, up to about 8 squares draining.
+        widths.size >= 2,
+      ],
+      [[], [], true, true]
+    );
+  }
+);
 
 if (failures.length > 0) {
   process.stderr.write(

@@ -113,7 +113,7 @@ import {
   seededFraction as fraction,
   wayIndex,
 } from '../ways';
-import { FLOOR, bedOf, pondAt } from '../terrain/rivers';
+import { FLOOR, bedOf, bedWidthOf, pondAt } from '../terrain/rivers';
 import { STAND_REACH } from '../markers/standHeight';
 import { SWIM, leapLaid, loopCentre } from '../swimming';
 import { RIVER_LIFT, RibbonMesh, cutAlong, lay } from '../terrain/ribbons';
@@ -607,7 +607,7 @@ const MATRIX = new Matrix4(),
 
 /**
  * The channels of the `rivers` through a square: each line of each course, with how far either side of it its
- *  channel's flat bed reaches (its water's width and `FLOOR`).
+ *  channel's flat bed reaches (`bedWidthOf`).
  */
 export const channelsOf = (
   rivers: readonly RiverPath[]
@@ -622,7 +622,7 @@ export const channelsOf = (
         ): [readonly [number, number], readonly [number, number], number] => [
           points[at]!,
           to,
-          Math.max(widths[at] ?? 0, widths[at + 1] ?? 0) + FLOOR,
+          bedWidthOf(Math.max(widths[at] ?? 0, widths[at + 1] ?? 0)),
         ]
       )
   );

@@ -1,6 +1,8 @@
 // Rivers flowing on the 3D map (#1509, #1365), without a GPU to draw them:
 //  - which way each course flows (`flowsOf`): down its network to the sea, or, meeting none, to a lake, or, meeting
 //    neither, to its lowest square; still at a divide, and as a pool; a lake drains out through a river to the sea;
+//  - how many squares drain through each (`drainageOf`, #1572): itself and all upstream, as a tree through a block,
+//    and 1 through each of a network meeting no water;
 //  - on each grid, relief gives each course its way, and a mouth seen far off turns a river round, listing every square
 //    its water reaches as changed, so it's laid again;
 //  - each point of its water says which way it flows, a unit long down its middle, and still in a pool;
@@ -12,7 +14,7 @@ import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';
 import createRelief, {
   ReliefSource,
 } from '@civ-clone/ui-map-3d/terrain/relief';
-import { Link, flowsOf } from '@civ-clone/ui-map-3d/terrain/flow';
+import { Link, drainageOf, flowsOf } from '@civ-clone/ui-map-3d/terrain/flow';
 import { STEPS, pointAlong } from '@civ-clone/ui-map-3d/terrain/rivers';
 import {
   RibbonMesh,
@@ -379,10 +381,107 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
 
   expect(
     `${topologyId}: from a divide, what's carried along its water folds next to none of it`,
-    [all > 1, folded / all < 0.002],
+    // About 1 to 1.15 of water, the river narrower towards its divide (`RIVER_WIDTHS`).
+    [all > 0.8, folded / all < 0.002],
     [true, true]
   );
 });
+
+// How many squares drain through each (`drainageOf`, #1572), by each square's place: links between squares, `w` the
+//  sea's or a lake's square a mouth runs into.
+{
+  const linked = (
+    pairs: [number, number][],
+    mouths: [number, number][],
+    lakes: number[] = []
+  ) =>
+    Object.fromEntries(
+      [
+        ...drainageOf(
+          [
+            ...pairs.map(([from, to]) => ({
+              key: `${from}>${to}`,
+              from,
+              to,
+              water: null,
+              level: 1,
+              toLevel: 1,
+            })),
+            ...mouths.map(([from, water]) => ({
+              key: `${from}~${water}`,
+              from,
+              to: null,
+              water,
+              level: 1,
+              toLevel: 1,
+            })),
+          ],
+          (at) => lakes.includes(at)
+        ).through.entries(),
+      ].sort(([a], [b]) => a - b)
+    );
+
+  expect(
+    'as many squares drain through each as are upstream of it and itself: along a line to the sea; more below where another joins; through a block of rivers as a tree, the first nearer square taking it on; to a lake as to the sea; and 1 through each of a network meeting no water',
+    [
+      // A line, 1 to 5, to the sea past 5.
+      linked(
+        [
+          [1, 2],
+          [2, 3],
+          [3, 4],
+          [4, 5],
+        ],
+        [[5, 0]]
+      ),
+      // 1 to 4 to the sea past 4, and 5 to 6 joining it at 2.
+      linked(
+        [
+          [1, 2],
+          [2, 3],
+          [3, 4],
+          [5, 6],
+          [6, 2],
+        ],
+        [[4, 0]]
+      ),
+      // A block: 1 beside 2 and 3, both beside 4, to the sea past 4.
+      linked(
+        [
+          [1, 2],
+          [1, 3],
+          [2, 4],
+          [3, 4],
+        ],
+        [[4, 0]]
+      ),
+      // 1 to 3, to a lake past 1.
+      linked(
+        [
+          [1, 2],
+          [2, 3],
+        ],
+        [[1, 0]],
+        [0]
+      ),
+      // 1 to 3, meeting no water.
+      linked(
+        [
+          [1, 2],
+          [2, 3],
+        ],
+        []
+      ),
+    ],
+    [
+      { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 },
+      { 1: 1, 2: 4, 3: 5, 4: 6, 5: 1, 6: 2 },
+      { 1: 1, 2: 2, 3: 1, 4: 4 },
+      { 1: 3, 2: 2, 3: 1 },
+      { 1: 1, 2: 1, 3: 1 },
+    ]
+  );
+}
 
 // A pool's water is still.
 {

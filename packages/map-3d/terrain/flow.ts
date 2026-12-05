@@ -28,7 +28,21 @@ export type Link = {
 export const flowsOf = (
   links: readonly Link[],
   lake: (at: number) => boolean
-): Map<string, -1 | 0 | 1> => {
+): Map<string, -1 | 0 | 1> => drainageOf(links, lake).flows;
+
+/**
+ * How the rivers of `links` drain (#1572): which way each course flows (`flows`, as `flowsOf` says), and how many river
+ *  squares drain through each (`through`), itself and every one upstream of it. Each square drains on through one
+ *  neighbour a step nearer to where its network drains, the first by its place where there are several, so a block of
+ *  rivers, every square joined to every one beside it, still drains as a tree; a square with none (where its network
+ *  drains, or a divide) drains no further. A network meeting neither the sea nor a lake, which drains to its lowest
+ *  square by the levels its courses give their ends, has 1 through each: where it goes is unknown, most likely through
+ *  squares not yet seen, so it's no bigger anywhere, and how much drains through each square never hangs on the levels.
+ */
+export const drainageOf = (
+  links: readonly Link[],
+  lake: (at: number) => boolean
+): { flows: Map<string, -1 | 0 | 1>; through: Map<number, number> } => {
   const flows = new Map<string, -1 | 0 | 1>(),
     joined = new Map<number, number[]>(),
     // Each square's mouths: whether into the sea, by each.
@@ -61,7 +75,9 @@ export const flowsOf = (
 
   // How many squares each is from where its network drains.
   const distance = new Map<number, number>(),
-    toSea = new Map<number, boolean>();
+    toSea = new Map<number, boolean>(),
+    // Whether each square's network meets the sea or a lake.
+    drains = new Map<number, boolean>();
 
   [...joined.keys()]
     .sort((a, b) => a - b)
@@ -101,7 +117,10 @@ export const flowsOf = (
         queue = [...sinks];
 
       sinks.forEach((at) => distance.set(at, 0));
-      network.forEach((at) => toSea.set(at, seaward.length > 0));
+      network.forEach((at) => {
+        toSea.set(at, seaward.length > 0);
+        drains.set(at, lakeward.length > 0);
+      });
 
       for (let next = 0; next < queue.length; next++) {
         const at = queue[next]!,
@@ -130,7 +149,28 @@ export const flowsOf = (
     }
   });
 
-  return flows;
+  // How many squares drain through each: from the furthest from where it drains in, each adding its own to the one it
+  //  drains on through.
+  const through = new Map<number, number>(),
+    furthestFirst = [...distance.keys()].sort(
+      (a, b) => distance.get(b)! - distance.get(a)! || a - b
+    );
+
+  furthestFirst.forEach((at) => {
+    const here = (through.get(at) ?? 0) + 1,
+      out = distance.get(at)! - 1,
+      on = (joined.get(at) ?? [])
+        .filter((there) => distance.get(there) === out)
+        .sort((a, b) => a - b)[0];
+
+    through.set(at, here);
+
+    if (on !== undefined && drains.get(at) === true) {
+      through.set(on, (through.get(on) ?? 0) + here);
+    }
+  });
+
+  return { flows, through };
 };
 
 export default flowsOf;
