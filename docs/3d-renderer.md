@@ -1035,8 +1035,9 @@ How plants are placed:
       (`afloatSpecials`) is drawn after the sea (`AFLOAT_ORDER`, between it and the grid's lines), so it doesn't hide
       it, as it did all but a whale's back: what's of it under the surface fades with depth to 0.4 of it by 0.08 down
       (`AFLOAT`, `afloatSeen`), and is tinted towards the shallows' colour by up to 0.55 (`afloatTint`), as though
-      seen through the water: the sea's, or a lake's (`RIVER_WATER.shallow`) as much as the water there is a lake's,
-      read from the water's texture as the river's water reads it (`AfloatLakes`, #1532). A copy of each of its materials does it, with a program of its own, by where each point
+      seen through the water: the sea's, or a lake's as much as the water there is a lake's, read from the water's
+      texture as the river's water reads it (`AfloatLakes`, #1532), and as the lake's surface is drawn, its shallows'
+      (`RIVER_WATER.shallow`) at its shore and its depths' (`RIVER_WATER.deep`) from `LAKE.deep` down. A copy of each of its materials does it, with a program of its own, by where each point
       of each copy is as it's posed; and its rigged copy's materials, idling, likewise. A double-sided model's drawn
       in two passes, its back faces then its front, each keeping less (`afloatPassSeen`, about 0.23 at its deepest),
       so a closed hull's as seen as a one-sided model's one pass at every depth; a single sheet, a fin or a fluke, is

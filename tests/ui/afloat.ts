@@ -31,6 +31,7 @@ import {
 import {
   AFLOAT_ORDER,
   GRID_ORDER,
+  LAKE,
   SEA_ORDER,
   SHALLOW,
 } from '@civ-clone/ui-map-3d/water';
@@ -112,7 +113,7 @@ expect(
       shader.fragmentShader.includes(marker),
       shader.vertexShader.includes('afloatAt = instanceMatrix * afloatAt;'),
       shader.vertexShader.includes(
-        'vAfloatY = (modelMatrix * afloatAt).y;\n  vAfloatXZ = (modelMatrix * afloatAt).xz;\n  #include <project_vertex>'
+        'vAfloatY = afloatWorld.y;\n  vAfloatXZ = afloatWorld.xz;\n  #include <project_vertex>'
       ),
       // After skinning, so a rigged copy's faded as it's posed.
       shader.vertexShader.indexOf('#include <skinning_vertex>') <
@@ -160,6 +161,7 @@ expect(
 {
   const texture = new DataTexture(),
     lakeColour = new Color('#6b8a6c'),
+    lakeDeep = new Color('#2f5f66'),
     plain = afloatMaterial(new MeshStandardMaterial(), SHALLOW),
     onLakes = afloatMaterial(new MeshStandardMaterial(), SHALLOW, {
       texture,
@@ -170,7 +172,8 @@ expect(
         spacingV: 0.25,
         wrapsV: false,
       },
-      colour: lakeColour,
+      shallow: lakeColour,
+      deep: lakeDeep,
     }),
     shaderOf = (material: MeshStandardMaterial) => {
       const shader = {
@@ -190,15 +193,20 @@ expect(
     [
       lakes!.uniforms['afloatLakes']?.value === texture,
       (lakes!.uniforms['afloatLake']?.value as Color).equals(lakeColour),
+      (lakes!.uniforms['afloatLakeDeep']?.value as Color).equals(lakeDeep),
       (lakes!.uniforms['afloatCell']?.value as Vector2).equals(
         new Vector2(0.5, 0.25)
       ),
       (lakes!.uniforms['afloatSize']?.value as Vector2).equals(
         new Vector2(8, 4)
       ),
-      lakes!.vertexShader.includes('vAfloatXZ = (modelMatrix * afloatAt).xz;'),
+      lakes!.vertexShader.includes('vAfloatXZ = afloatWorld.xz;'),
       lakes!.fragmentShader.includes(
-        'vec3 afloatInto = mix(afloatWater, afloatLake, texture2D(afloatLakes, (vAfloatXZ / afloatCell + 0.5) / afloatSize).a);'
+        'vec4 afloatHere = texture2D(afloatLakes, (vAfloatXZ / afloatCell + 0.5) / afloatSize);'
+      ),
+      // Its shallows' at its shore, its depths' further out, as the lake's surface is drawn.
+      lakes!.fragmentShader.includes(
+        `vec3 afloatInto = mix(afloatWater, mix(afloatLake, afloatLakeDeep, smoothstep(0.0, ${LAKE.deep}, -afloatHere.r)), afloatHere.a);`
       ),
       lakes!.fragmentShader.includes(
         'diffuseColor.rgb = mix(diffuseColor.rgb, afloatInto,'
@@ -207,7 +215,7 @@ expect(
       sea!.fragmentShader.includes('vec3 afloatInto = afloatWater;'),
       'afloatLakes' in sea!.uniforms,
     ],
-    [true, true, true, true, true, true, true, true, true, false]
+    [true, true, true, true, true, true, true, true, true, true, true, false]
   );
 }
 

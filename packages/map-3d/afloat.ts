@@ -12,17 +12,19 @@ import {
   Vector2,
 } from 'three';
 import { glslNumber, smooth } from './terrain/cover';
-import type { Ground } from './water';
+import { Ground, LAKE } from './water';
 
 /**
- * Where the water's a lake's rather than the sea's, so what swims there is tinted towards the lake's colour (`colour`)
- *  instead (#1532): how much of each point's water is a lake's, in the alpha of `texture` (`Water#texture`), the land's
- *  points laid on `ground`, as the river's water reads it (`riverMaterial.ts`).
+ * Where the water's a lake's rather than the sea's, so what swims there is tinted towards the lake's colour instead
+ *  (#1532), as the lake's surface is drawn (`water.ts`): `shallow` at its shore, `deep` from `LAKE.deep` down. How much
+ *  of each point's water is a lake's is in the alpha of `texture` (`Water#texture`), and the land's height in its red,
+ *  the land's points laid on `ground`, as the river's water reads it (`riverMaterial.ts`).
  */
 export type AfloatLakes = {
   texture: DataTexture;
   ground: Ground;
-  colour: Color;
+  shallow: Color;
+  deep: Color;
 };
 
 /**
@@ -87,7 +89,8 @@ export const afloatMaterial = (
     shader.uniforms['afloatWater'] = { value: water.clone() };
 
     if (lakes !== undefined) {
-      shader.uniforms['afloatLake'] = { value: lakes.colour.clone() };
+      shader.uniforms['afloatLake'] = { value: lakes.shallow.clone() };
+      shader.uniforms['afloatLakeDeep'] = { value: lakes.deep.clone() };
       shader.uniforms['afloatLakes'] = { value: lakes.texture };
       shader.uniforms['afloatCell'] = {
         value: new Vector2(lakes.ground.spacingU, lakes.ground.spacingV),
@@ -106,8 +109,9 @@ ${shader.vertexShader.replace(
   #ifdef USE_INSTANCING
     afloatAt = instanceMatrix * afloatAt;
   #endif
-  vAfloatY = (modelMatrix * afloatAt).y;
-  vAfloatXZ = (modelMatrix * afloatAt).xz;
+  vec4 afloatWorld = modelMatrix * afloatAt;
+  vAfloatY = afloatWorld.y;
+  vAfloatXZ = afloatWorld.xz;
   #include <project_vertex>`
 )}`;
     shader.fragmentShader = `uniform vec3 afloatWater;
@@ -115,6 +119,7 @@ ${
   lakes === undefined
     ? ''
     : `uniform vec3 afloatLake;
+uniform vec3 afloatLakeDeep;
 uniform sampler2D afloatLakes;
 uniform vec2 afloatCell;
 uniform vec2 afloatSize;
@@ -127,11 +132,15 @@ ${shader.fragmentShader
     `#include <color_fragment>
   // Under the sea's surface, seen through the water (\`afloatSeen\`, \`afloatTint\`).
   float afloatUnder = smoothstep(0.0, ${glslNumber(AFLOAT.fade)}, -vAfloatY);
-  vec3 afloatInto = ${
+  ${
     lakes === undefined
-      ? 'afloatWater'
-      : `mix(afloatWater, afloatLake, texture2D(afloatLakes, (vAfloatXZ / afloatCell + 0.5) / afloatSize).a)`
-  };
+      ? 'vec3 afloatInto = afloatWater;'
+      : `// Or a lake's, as much as the water's a lake's: its shallows' at its shore, its depths' further out (\`water.ts\`).
+  vec4 afloatHere = texture2D(afloatLakes, (vAfloatXZ / afloatCell + 0.5) / afloatSize);
+  vec3 afloatInto = mix(afloatWater, mix(afloatLake, afloatLakeDeep, smoothstep(0.0, ${glslNumber(
+    LAKE.deep
+  )}, -afloatHere.r)), afloatHere.a);`
+  }
   diffuseColor.rgb = mix(diffuseColor.rgb, afloatInto, ${glslNumber(
     AFLOAT.tint
   )} * afloatUnder);`

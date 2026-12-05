@@ -1115,7 +1115,8 @@ export const createStage: StageFactory = (
     afloatLakes: AfloatLakes = {
       texture: water.texture(),
       ground,
-      colour: new Color(RIVER_WATER.shallow),
+      shallow: new Color(RIVER_WATER.shallow),
+      deep: new Color(RIVER_WATER.deep),
     },
     clouds = new Clouds(water.texture(), ground),
     fog = new Fog(SKY, 30, 110);
