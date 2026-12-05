@@ -401,6 +401,23 @@ export const createRelief = ({
     return wrappedY * width + wrappedX;
   };
 
+  // Each square's neighbours, by their indices on the world, as the topology has them: worked out once, as the lakes
+  //  are walked and their shores weighed on every full refresh (#1533).
+  let neighbourIndices: (readonly number[])[] | null = null;
+
+  const neighboursOf = (at: number): readonly number[] => {
+    if (neighbourIndices === null) {
+      neighbourIndices = Array.from({ length: width * height }, (_, square) =>
+        source
+          .neighbours(square % width, Math.floor(square / width))
+          .map(([x, y]) => index(x, y))
+          .filter((there): there is number => there !== null)
+      );
+    }
+
+    return neighbourIndices[at]!;
+  };
+
   // How far each square is from land, in steps, walking out from every square of land at once: as far as the sea's
   //  floor goes on falling, past which every square is as deep.
   const distancesFromLand = (land: boolean[]): number[] => {
@@ -497,11 +514,7 @@ export const createRelief = ({
       lake = lakesOf(
         water,
         names.map((name) => name === 'Unknown'),
-        (at) =>
-          source
-            .neighbours(at % width, Math.floor(at / width))
-            .map(([x, y]) => index(x, y))
-            .filter((there): there is number => there !== null),
+        neighboursOf,
         // The world's poles, where it doesn't wrap over them.
         (at) => !wrapsY && (at < width || at >= (height - 1) * width)
       ),
@@ -515,24 +528,26 @@ export const createRelief = ({
     read = now;
     lakes = lake;
 
-    // How much of the water beside the land at `at` is a lake's, if there's any.
-    const besideLake = (at: number): number | null => {
-      let beside = 0,
-        laked = 0;
+    // How much of the water beside the land at `at` is a lake's, if there's any: none to weigh where there's no lake
+    //  anywhere (a lake's share is then none wherever it's blended), nor on land unseen, which isn't blended.
+    const anyLake = lake.includes(true),
+      besideLake = (at: number, unseen: boolean): number | null => {
+        if (!anyLake || unseen) {
+          return null;
+        }
 
-      source
-        .neighbours(at % width, Math.floor(at / width))
-        .forEach(([x, y]) => {
-          const there = index(x, y);
+        let beside = 0,
+          laked = 0;
 
-          if (there !== null && water[there] === true) {
+        neighboursOf(at).forEach((there) => {
+          if (water[there] === true) {
             beside++;
             laked += lake[there] === true ? 1 : 0;
           }
         });
 
-      return beside > 0 ? laked / beside : null;
-    };
+        return beside > 0 ? laked / beside : null;
+      };
 
     squares = entries.map((entry, at) => {
       const unknown = entry === unknownTerrain,
@@ -546,7 +561,7 @@ export const createRelief = ({
           colour: linear(entry.colour),
           surface: SURFACES.indexOf(entry.surface),
           water: false,
-          lake: besideLake(at),
+          lake: besideLake(at, unknown),
           unknown,
           peak,
         };
