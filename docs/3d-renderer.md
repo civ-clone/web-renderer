@@ -766,8 +766,10 @@ blended across squares.
     a whole number of times across and down the world, so they meet themselves where it wraps. The two longest
     (about 1.9 and 1.1 units) are swell, only where it's deep (all of it by 0.06); the three shorter (0.47 to 0.11),
     chop, everywhere. They're the surface's normals, not its height, so it stays at 0 for all that stands on it, picks
-    and meets it. Each side's lit as it's turned towards the sun or away (`shade`), as from above, as the map mostly
-    is, the sky's barely in it to show them; the sky and the sun's glint follow the normals too. A lake has a third of
+    and meets it. Each side's lit as it's turned towards the sun or away (`shade`, at most half again as light or
+    dark), as from above, as the map mostly is, the sky's barely in it to show them; the sky and the sun's glint follow
+    the normals too. A wave fades out where it's under about 4 pixels long, and is gone by 2, so the shortest go
+    zoomed out and towards the horizon rather than shimmering; the surf's lines too. A lake has a third of
     the chop and no swell; a river's mouth neither, as its water runs on into the sea's. They move by the clock
     (`Water#move`, `seaPhases`), and stay as they are where less motion's asked for;
   - surf (`SURF`): lines of foam 0.08 apart by about how far from the shore a point is (`fromShore`), rolling in to it

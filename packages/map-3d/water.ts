@@ -376,7 +376,18 @@ varying vec3 vWorld;
 // Value noise, from a hash of the lattice's corners, repeating as the world does where it has a whole number of cells
 //  (none down a world that doesn't repeat down).
 float surfHash(vec2 point) {
-  return fract(sin(dot(point, vec2(127.1, 311.7))) * 43758.5453);
+  // Without \`sin\`, which some GPUs give poorly so far out as a world's lattice reaches.
+  vec3 mixed = fract(point.xyx * 0.1031);
+
+  mixed += dot(mixed, mixed.yzx + 33.33);
+
+  return fract((mixed.x + mixed.y) * mixed.z);
+}
+
+// How much of something that repeats \`perPixel\` times a pixel is drawn: all of it where each repeat's 4 pixels or
+//  more, none where it's 2 or fewer, as finer it'd shimmer and sparkle, zoomed out or towards the horizon.
+float unresolved(float perPixel) {
+  return 1.0 - smoothstep(0.25, 0.5, perPixel);
 }
 
 float surfNoise(vec2 point) {
@@ -441,7 +452,9 @@ ${SEA_WAVES.waves
   .map(
     ({ slope }, index) => `  if (length(seaWaves[${index}]) > 0.0) {
     slope += normalize(seaWaves[${index}]) * cos(dot(seaWaves[${index}], vWorld.xz) - seaPhases[${index}] * 6.2831853) *
-      ${glslNumber(slope)} * ${index < SEA_WAVES.swells ? 'swell' : 'chop'};
+      ${glslNumber(slope)} * ${
+      index < SEA_WAVES.swells ? 'swell' : 'chop'
+    } * unresolved(fwidth(dot(seaWaves[${index}], vWorld.xz)) / 6.2831853);
   }`
   )
   .join('\n')}
@@ -458,9 +471,10 @@ ${SEA_WAVES.waves
   );
 
   // Each wave's side lit as it's turned towards the sun or away (\`SEA_WAVES.shade\`).
-  colour *= 1.0 + ${glslNumber(
+  //  At most half again as light or dark, so it doesn't wash out with the sun low.
+  colour *= 1.0 + clamp(${glslNumber(
     SEA_WAVES.shade
-  )} * (dot(normal, sunDirection) - sunDirection.y);
+  )} * (dot(normal, sunDirection) - sunDirection.y), -0.5, 0.5);
 
   // The sky in the water, more at a low angle (Fresnel), and the sun's glint.
   float fresnel = pow(1.0 - clamp(dot(toEye, normal), 0.0, 1.0), 5.0);
@@ -496,7 +510,9 @@ ${SEA_WAVES.waves
   SURF.reach
 )}, fromShore)) * smoothstep(0.35, 0.65, surfNoise(vWorld.xz)) * ${glslNumber(
   SURF.share
-)} * (1.0 - lake) * (1.0 - mouth));
+)} * (1.0 - lake) * (1.0 - mouth) * unresolved(fwidth(fromShore) / ${glslNumber(
+  SURF.apart
+)}));
 
   gl_FragColor = vec4(colour, mix(smoothstep(0.0, mix(${glslNumber(
     SHORE.clearTo

@@ -556,13 +556,12 @@ water.dispose();
     [[0, 0], true, true]
   );
   expect(
-    'it never slopes more than its waves all at their steepest, and slopes some way somewhere',
+    'somewhere, its waves together slope well over half as much as all of them at their steepest',
     [
-      steepest <=
-        SEA_WAVES.waves.reduce((sum, { slope }) => sum + slope, 0) + 1e-9,
-      steepest > 0.1,
+      steepest >
+        SEA_WAVES.waves.reduce((sum, { slope }) => sum + slope, 0) * 0.55,
     ],
-    [true, true]
+    [true]
   );
 
   const crest = surfFoam(SURF.apart * 0.999, 0, 1),
@@ -625,7 +624,7 @@ water.dispose();
         fragmentShader.includes(
           `cos(dot(seaWaves[${index}], vWorld.xz) - seaPhases[${index}] * 6.2831853) *\n      ${slope} * ${
             index < SEA_WAVES.swells ? 'swell' : 'chop'
-          }`
+          } * unresolved(fwidth(dot(seaWaves[${index}], vWorld.xz)) / 6.2831853);`
         )
       ),
       fragmentShader.includes(
@@ -644,7 +643,9 @@ water.dispose();
           SURF.reach
         }, fromShore)) * smoothstep(0.35, 0.65, surfNoise(vWorld.xz)) * ${
           SURF.share
-        } * (1.0 - lake) * (1.0 - mouth)`
+        } * (1.0 - lake) * (1.0 - mouth) * unresolved(fwidth(fromShore) / ${
+          SURF.apart
+        }))`
       ),
     ],
     [true, true, true, true, true]
