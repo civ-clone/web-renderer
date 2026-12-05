@@ -1299,8 +1299,8 @@ How plants are placed:
     every course meeting at a square's middle is as wide there, and a smaller one joining a bigger widens into it. A
     network that meets neither the sea nor a lake in what's been seen is 0.055 all along, as where it goes is unknown.
     On the debug page's worlds, rivers are short, up to about 8 squares draining; a long one on a real map widens more.
-    Courses reach as far, and are listed under as many squares, as they did at 0.08, so what keeps off a river (a
-    route along its bank) is told of it as far off.
+    Courses reach at least as far, and are listed under at least as many squares, as they did at 0.08, so what keeps
+    off a river (a route along its bank) is told of it at least as far off.
   - **Channel:** across its water and `FLOOR` (0.18, about the land's mesh's diagonal) past it, or past 0.08 where
     it's narrower (`bedWidthOf`), so a narrow river's channel is cut as it always was, the land is cut flat to its bed,
     so no triangle under its water rises over it, wherever the mesh's points fall. Its bank rises back to the land over

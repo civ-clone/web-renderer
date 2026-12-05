@@ -2711,7 +2711,7 @@ ids.forEach((topologyId) => {
         chain.size >= 6 && eastOf(1) < 4,
         // None to see: a river wider towards its mouth (`RIVER_WIDTHS`) falls a hair over `RAPIDS.from` at one point of
         //  about 1,900 on the iso grid, 0.00002 white.
-        whites(civ1).length > 0 && whites(civ1).every((white) => white < 0.01),
+        whites(civ1).length > 0 && whites(civ1).every((white) => white < 1e-3),
         whites(civ2).some((white) => white > 0.25),
         whites(civ2).some((white) => white === 0),
       ];
@@ -3396,87 +3396,97 @@ ids.forEach((topologyId) => {
 }
 
 // On debug worlds, on every grid: a river's never narrower downstream than up, every course meeting at a square's middle
-//  is as wide there, and some rivers are narrow and some wide.
+//  is as wide there, and some rivers are narrow and some wide. Seeds 3, 4 and 7 have squares draining into two nearer
+//  ones.
 (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
-  (topologyId) => {
-    const { topology, layout, terrain } = generateWorld({
-        topologyId,
-        width: 80,
-        height: 50,
-        seed: 10,
-        seen: 1,
-      }),
-      list = (directions: readonly string[], x: number, y: number) =>
-        directions
-          .map((direction) => topology.neighbour(x, y, direction as never))
-          .filter((square): square is [number, number] => square !== null),
-      relief = createRelief({
-        layout,
-        source: {
+  (topologyId) =>
+    [3, 4, 7, 10].forEach((seed) => {
+      const { topology, layout, terrain } = generateWorld({
+          topologyId,
           width: 80,
           height: 50,
-          wrapsY: topology.wrapsY(),
-          terrainAt: (x, y) => terrain[y]![x]!,
-          waterAt: (x, y) => terrain[y]![x] === 'Ocean',
-          neighbours: (x, y) => list(topology.directions(), x, y),
-          edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
-          riverAt: (x, y) => terrain[y]![x] === 'River',
-        },
-      }),
-      period = layout.period(),
-      keyOf = (u: number, v: number) =>
-        `${Math.round(
-          (((u % period.u) + period.u) % period.u) * 1e4
-        )},${Math.round(
-          (period.v === null ? v : ((v % period.v) + period.v) % period.v) * 1e4
-        )}`,
-      narrower: string[] = [],
-      atMiddles = new Map<string, Set<number>>(),
-      widths = new Set<number>(),
-      meet = (u: number, v: number, width: number) =>
-        atMiddles.set(
-          keyOf(u, v),
-          (atMiddles.get(keyOf(u, v)) ?? new Set()).add(Math.round(width * 1e9))
+          seed,
+          seen: 1,
+        }),
+        list = (directions: readonly string[], x: number, y: number) =>
+          directions
+            .map((direction) => topology.neighbour(x, y, direction as never))
+            .filter((square): square is [number, number] => square !== null),
+        relief = createRelief({
+          layout,
+          source: {
+            width: 80,
+            height: 50,
+            wrapsY: topology.wrapsY(),
+            terrainAt: (x, y) => terrain[y]![x]!,
+            waterAt: (x, y) => terrain[y]![x] === 'Ocean',
+            neighbours: (x, y) => list(topology.directions(), x, y),
+            edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
+            riverAt: (x, y) => terrain[y]![x] === 'River',
+          },
+        }),
+        period = layout.period(),
+        keyOf = (u: number, v: number) =>
+          `${Math.round(
+            (((u % period.u) + period.u) % period.u) * 1e4
+          )},${Math.round(
+            (period.v === null ? v : ((v % period.v) + period.v) % period.v) *
+              1e4
+          )}`,
+        narrower: string[] = [],
+        atMiddles = new Map<string, Set<number>>(),
+        widths = new Set<number>(),
+        meet = (u: number, v: number, width: number) =>
+          atMiddles.set(
+            keyOf(u, v),
+            (atMiddles.get(keyOf(u, v)) ?? new Set()).add(
+              Math.round(width * 1e9)
+            )
+          );
+
+      relief.courses().forEach(({ course, u, v, flow = 0 }) => {
+        const last = course.widths.length - 1,
+          first = course.widths[0]!,
+          end = course.widths[last]!;
+
+        if (course.pond !== null || course.points.every((n) => n === 0)) {
+          return;
+        }
+
+        meet(u, v, first);
+        widths.add(first);
+
+        if (course.mouth) {
+          return;
+        }
+
+        meet(
+          u + course.points[last * 2]!,
+          v + course.points[last * 2 + 1]!,
+          end
         );
 
-    relief.courses().forEach(({ course, u, v, flow = 0 }) => {
-      const last = course.widths.length - 1,
-        first = course.widths[0]!,
-        end = course.widths[last]!;
+        if ((flow > 0 && end < first) || (flow < 0 && first < end)) {
+          narrower.push(`${u},${v}`);
+        }
+      });
 
-      if (course.pond !== null || course.points.every((n) => n === 0)) {
-        return;
-      }
-
-      meet(u, v, first);
-      widths.add(first);
-
-      if (course.mouth) {
-        return;
-      }
-
-      meet(u + course.points[last * 2]!, v + course.points[last * 2 + 1]!, end);
-
-      if ((flow > 0 && end < first) || (flow < 0 && first < end)) {
-        narrower.push(`${u},${v}`);
-      }
-    });
-
-    expect(
-      `${topologyId}: on a debug world, no river’s narrower downstream than up; every course meeting at a square’s middle is as wide there; some are narrow and some wide`,
-      [
-        narrower.slice(0, 3),
-        [...atMiddles.entries()]
-          .filter(([, each]) => each.size > 1)
-          .map(([key]) => key)
-          .slice(0, 3),
-        widths.has(RIVER_WIDTHS.widths[0]),
-        // More than one width: the debug worlds' rivers are short, up to about 8 squares draining.
-        widths.size >= 2,
-      ],
-      [[], [], true, true]
-    );
-  }
+      expect(
+        `${topologyId}, seed ${seed}: on a debug world, no river’s narrower downstream than up; every course meeting at a square’s middle is as wide there; some are narrow, and on seed 10 some wide`,
+        [
+          narrower.slice(0, 3),
+          [...atMiddles.entries()]
+            .filter(([, each]) => each.size > 1)
+            .map(([key]) => key)
+            .slice(0, 3),
+          widths.has(RIVER_WIDTHS.widths[0]),
+          // More than one width on seed 10: the debug worlds' rivers are short, up to about 8 squares draining, and on
+          //  some seeds all the narrowest.
+          seed !== 10 || widths.size >= 2,
+        ],
+        [[], [], true, true]
+      );
+    })
 );
 
 if (failures.length > 0) {

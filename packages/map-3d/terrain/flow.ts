@@ -150,23 +150,28 @@ export const drainageOf = (
   });
 
   // How many squares drain through each: from the furthest from where it drains in, each adding its own to the one it
-  //  drains on through.
+  //  drains on through. A square with more than one nearer neighbour flows into each of them, so the others are
+  //  raised to at least its count too, and no river is narrower downstream.
   const through = new Map<number, number>(),
+    floor = new Map<number, number>(),
     furthestFirst = [...distance.keys()].sort(
       (a, b) => distance.get(b)! - distance.get(a)! || a - b
     );
 
   furthestFirst.forEach((at) => {
-    const here = (through.get(at) ?? 0) + 1,
+    const here = Math.max((through.get(at) ?? 0) + 1, floor.get(at) ?? 0),
       out = distance.get(at)! - 1,
-      on = (joined.get(at) ?? [])
+      [on, ...others] = (joined.get(at) ?? [])
         .filter((there) => distance.get(there) === out)
-        .sort((a, b) => a - b)[0];
+        .sort((a, b) => a - b);
 
     through.set(at, here);
 
     if (on !== undefined && drains.get(at) === true) {
       through.set(on, (through.get(on) ?? 0) + here);
+      others.forEach((there) =>
+        floor.set(there, Math.max(floor.get(there) ?? 0, here))
+      );
     }
   });
 

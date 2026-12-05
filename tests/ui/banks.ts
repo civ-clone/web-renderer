@@ -39,7 +39,7 @@ import {
   linkOf,
   onBank,
 } from '@civ-clone/ui-map-3d/overlay/banks';
-import { RIVER_WIDTH } from '@civ-clone/ui-map-3d/terrain/rivers';
+import { RIVER_WIDTH, RIVER_WIDTHS } from '@civ-clone/ui-map-3d/terrain/rivers';
 import { leavingWay } from '@civ-clone/ui-map-3d/ways';
 
 const failures: string[] = [];
@@ -62,7 +62,20 @@ const round = (values: readonly number[]): number[] =>
 
 // The least a route's middle keeps from a river's water where it's beside it rather than crossing it: past where a
 //  bridge's deck reaches over the land beside it with its ballast's edge.
-const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
+const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
+  // How far off a river is, less how much wider than `RIVER_WIDTH` it is where it's nearest (#1572). A mouth's flare
+  //  past the widest river is checked as before, as it's no wider than it was.
+  offTheDeck = (
+    course: Parameters<typeof riverNear>[0],
+    u: number,
+    v: number
+  ) => {
+    const [distance, width] = riverNear(course, u, v);
+
+    return width > RIVER_WIDTHS.widths.at(-1)! + 1e-9
+      ? distance
+      : distance - (Math.max(width, RIVER_WIDTH) - RIVER_WIDTH);
+  };
 
 // On the debug page's worlds: every river linking two squares, from both.
 (['square', 'hex-odd-r', 'staggered-iso'] as TopologyId[]).forEach(
@@ -284,7 +297,7 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
                 sameSide &&
                 half.points.some(([u, v]) =>
                   here.rivers!.some(
-                    (river) => riverNear(river, u, v)[0] < OFF_THE_DECK
+                    (river) => offTheDeck(river, u, v) < OFF_THE_DECK
                   )
                 )
               ) {
@@ -658,7 +671,7 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
       halves.every((points) =>
         points.every(([u, v]) =>
           bend.rivers.every(
-            (course) => riverNear(course, u, v)[0] >= OFF_THE_DECK
+            (course) => offTheDeck(course, u, v) >= OFF_THE_DECK
           )
         )
       ),
@@ -689,7 +702,7 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05;
       innerHalves.every((points) =>
         points.every(([u, v]) =>
           inner.rivers.every(
-            (course) => riverNear(course, u, v)[0] >= OFF_THE_DECK
+            (course) => offTheDeck(course, u, v) >= OFF_THE_DECK
           )
         )
       ),
