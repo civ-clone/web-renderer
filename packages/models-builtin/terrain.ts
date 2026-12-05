@@ -16,7 +16,9 @@ export type ReliefShape =
   // A peak at the square's middle that stays inside the square (§4.1), with ridges on it.
   | 'peaked'
   // A few rounded hills of their own sizes on each square, each inside it, over gentle swells (#1511).
-  | 'knolls';
+  | 'knolls'
+  // Dunes: long crests across the wind, gentle on its side and steep on the other, running on across squares (#1366).
+  | 'dunes';
 
 export type Relief = {
   // The height the terrain sits at.
@@ -90,7 +92,7 @@ export const terrainTable: { readonly [terrain: string]: TerrainEntry } = {
     surface: 'plains',
   },
   Desert: {
-    relief: { base: 0.025, roughness: 0.025, shape: 'rolling' },
+    relief: { base: 0.025, roughness: 0.12, shape: 'dunes' },
     colour: '#c4ab78',
     surface: 'sand',
   },

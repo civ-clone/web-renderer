@@ -23,7 +23,10 @@ import createRelief, {
   hillRidgeHeight,
   hillRidgeOf,
   HillRidge,
+  DUNES,
+  dunesOf,
 } from '@civ-clone/ui-map-3d/terrain/relief';
+import { WIND } from '@civ-clone/ui-map-3d/wind';
 import { CLOUD_HEIGHT } from '@civ-clone/ui-map-3d/water';
 import { LAKE_FLOOR } from '@civ-clone/ui-map-3d/terrain/lakes';
 import { CEILING } from '@civ-clone/ui-map-3d/camera/pick';
@@ -1962,6 +1965,89 @@ ids.forEach((topologyId) => {
       [true, true, true, true, true, true]
     );
   }
+}
+
+// A desert's dunes (#1366): across the wind, from nothing to all of them and never under, the same at every copy of
+//  the world; a block of desert stands at its level at each square's middle and rises in dunes between, never below
+//  it, and its land runs on smoothly across its squares' edges.
+{
+  const topology = topologyFor({ width, height, topologyId: 'square' }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId: 'square',
+      wrapsY: topology.wrapsY(),
+    }),
+    period = layout.period(),
+    dunes = dunesOf(period, 1),
+    { base } = terrainEntry('Desert').relief,
+    desert = createRelief({
+      layout,
+      source: sourceFor(topology, (x, y) =>
+        x >= 3 && x <= 8 && y >= 3 && y <= 8 ? 'Desert' : 'Grassland'
+      ),
+    }),
+    points: [number, number][] = Array.from({ length: 400 }, (_, at) => [
+      (at * 0.173) % period.u,
+      (at * 0.119) % (period.v ?? 10),
+    ]),
+    [lu, lv] = layout.centre(3, 3),
+    [hu, hv] = layout.centre(8, 8),
+    // Between the block's middles, its dunes there.
+    inside = Array.from({ length: 300 }, (_, at): [number, number] => [
+      lu + ((at * 0.137) % (hu - lu)),
+      lv + ((at * 0.211) % (hv - lv)),
+    ]),
+    heights = inside.map(([u, v]) => desert.sample(u, v).height);
+
+  expect(
+    'the dunes run across the way the wind blows, and are from nothing to all of them',
+    [
+      DUNES.towards === WIND.towards,
+      points.every(([u, v]) => dunes(u, v) >= 0 && dunes(u, v) <= 1),
+      Math.min(...points.map(([u, v]) => dunes(u, v))) < 0.05,
+      Math.max(...points.map(([u, v]) => dunes(u, v))) > 0.8,
+    ],
+    [true, true, true, true]
+  );
+  expect(
+    'the dunes are the same at every copy of the world',
+    points.every(
+      ([u, v]) =>
+        Math.abs(dunes(u, v) - dunes(u + period.u, v - (period.v ?? 0) * 2)) <
+        1e-9
+    ),
+    true
+  );
+
+  const middles: number[] = [];
+
+  for (let y = 4; y <= 7; y++) {
+    for (let x = 4; x <= 7; x++) {
+      middles.push(desert.sample(...layout.centre(x, y)).height);
+    }
+  }
+
+  expect(
+    'a desert stands at its level at each square’s middle, rises in dunes between, and never dips under it',
+    [
+      middles.every((at) => Math.abs(at - base) < 0.002),
+      Math.max(...heights) > base + 0.06,
+      heights.every((at) => at > base - 0.002),
+    ],
+    [true, true, true]
+  );
+  expect(
+    'its land runs on smoothly across its squares’ edges',
+    inside.every(([u, v]) => {
+      const here = desert.sample(u, v).height,
+        near = desert.sample(u + 0.02, v + 0.02).height;
+
+      // Their steep sides fall about 1 in 1, so no more than that a step; a seam would step by their height.
+      return Math.abs(here - near) < 0.045;
+    }),
+    true
+  );
 }
 
 if (failures.length > 0) {
