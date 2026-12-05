@@ -326,15 +326,16 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
                   )
                 )
               ) {
-                // Alone, never; with other ways pulling where they meet off its bank, now and then, over the middle.
+                // Alone, never; with other ways pulling where they meet off its bank, now and then, over the middle:
+                //  pinched or not, as a pinch excuses it only coming near another river, never its own.
                 if (more.length === 0) {
                   wet.push(name);
-                } else if (clear) {
+                } else {
                   crossing++;
                 }
               }
 
-              if (sameSide && clear) {
+              if (sameSide) {
                 halves++;
               }
 

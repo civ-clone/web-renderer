@@ -151,10 +151,13 @@ const acrossFrom = (
 const BANK_SAMPLES = 64;
 const COURSE_SAMPLES = 256;
 
-// Each course's banks, by its points and side: where along it (`t`) the bank's kept, in order, dropping where it folds.
+// Each course's banks, by its widths (kept for as long as the relief that made them), its shape from its first point
+//  and side: where along it (`t`) the bank's kept, in order, dropping where it folds, as far from its first point. Its
+//  points are made afresh for every square and copy of the world it's asked for at, so the same course comes back
+//  wherever it's moved to; and widths can be shared by courses of another shape, so its shape's in the key too.
 const banks = new WeakMap<
-  RiverPath['points'],
-  Map<number, { t: number; point: [number, number] }[]>
+  RiverPath['widths'],
+  Map<string, { t: number; offset: [number, number] }[]>
 >();
 
 // A course's bank on `side`, as `acrossFrom` has it at `BANK_SAMPLES` places along it, less any that come nearer the
@@ -164,10 +167,17 @@ const bankAlong = (
   course: RiverPath,
   side: number
 ): { t: number; point: [number, number] }[] => {
-  const known = banks.get(course.points)?.get(side);
+  const [ou, ov] = course.points[0]!,
+    key = `${side}:${course.points
+      .map(([u, v]) => `${(u - ou).toFixed(6)},${(v - ov).toFixed(6)}`)
+      .join(';')}`,
+    known = banks.get(course.widths)?.get(key);
 
   if (known !== undefined) {
-    return known;
+    return known.map(({ t, offset: [u, v] }) => ({
+      t,
+      point: [ou + u, ov + v],
+    }));
   }
 
   const line = Array.from(
@@ -218,8 +228,11 @@ const bankAlong = (
   }
 
   banks.set(
-    course.points,
-    (banks.get(course.points) ?? new Map()).set(side, kept)
+    course.widths,
+    (banks.get(course.widths) ?? new Map()).set(
+      key,
+      kept.map(({ t, point: [u, v] }) => ({ t, offset: [u - ou, v - ov] }))
+    )
   );
 
   return kept;
