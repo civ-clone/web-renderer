@@ -11,12 +11,6 @@
         'src/js/frontend.ts',
         // Its own file, for `audioWorklet.addModule()` (#126): dist/musicWorklet.js.
         'packages/audio/musicWorklet.ts',
-        // The 3D map (docs/3d-renderer.md §2.4): dist/map3d.js, fetched the first time a game starts in 3D, so the 2D
-        //  map's players never download three.js.
-        'packages/map-3d/map3d.ts',
-        // The 3D map's debug page's own script (docs/3d-renderer-plan.md 1.1b): dist/map3d-debug.js, which only
-        //  dist/map3d-debug.html loads.
-        'packages/map-3d/debug/map3d-debug.ts',
       ],
       bundle: true,
       keepNames: true,
@@ -63,6 +57,21 @@
         '.woff2': 'file',
       },
       entryNames: '[name]',
+    },
+    // The 3D map, built on its own without `keepNames`, as it needs no names: it takes in none of the engine's classes,
+    //  whose ids come from them, and keeping them costs a call for every function it makes, which in building the land
+    //  is a seventh of the time (#1572). It's its own file anyway, so nothing's shared with the game's.
+    mapOptions = {
+      ...buildOptions,
+      entryPoints: [
+        // The 3D map (docs/3d-renderer.md §2.4): dist/map3d.js, fetched the first time a game starts in 3D, so the 2D
+        //  map's players never download three.js.
+        'packages/map-3d/map3d.ts',
+        // The 3D map's debug page's own script (docs/3d-renderer-plan.md 1.1b): dist/map3d-debug.js, which only
+        //  dist/map3d-debug.html loads.
+        'packages/map-3d/debug/map3d-debug.ts',
+      ],
+      keepNames: false,
     },
     // Fetched by the Releases window when it opens, rather than bundled into
     // frontend.js (#476).
@@ -117,8 +126,7 @@
   }
 
   if (!watching) {
-    esbuild
-      .build(buildOptions)
+    Promise.all([esbuild.build(buildOptions), esbuild.build(mapOptions)])
       .then(() => {
         copyReleases();
         copySchema();
@@ -132,14 +140,15 @@
   }
 
   // `watch` was a build option until esbuild 0.17; it is now a context that is told to watch, and what follows each
-  //  build is a plugin's `onEnd`. The first build is reported as the one-off build is, the ones after it as rebuilds.
-  let built = false;
+  //  build is a plugin's `onEnd`. The first build is reported as the one-off build is, the ones after it as rebuilds:
+  //  the game's and the 3D map's each.
+  const watched = (options, what) => {
+    let built = false;
 
-  const context = await esbuild
-    .context({
-      ...buildOptions,
+    return esbuild.context({
+      ...options,
       plugins: [
-        ...buildOptions.plugins,
+        ...options.plugins,
         {
           name: 'report',
           setup(build) {
@@ -148,8 +157,8 @@
                 // esbuild has already written the errors themselves.
                 console.log(
                   built
-                    ? '\x1b[31mError rebuilding.\x1b[0m'
-                    : '\x1b[31mfailed.\x1b[0m'
+                    ? `\x1b[31mError rebuilding ${what}.\x1b[0m`
+                    : `\x1b[31m${what} failed.\x1b[0m`
                 );
 
                 return;
@@ -165,7 +174,9 @@
               copyDebugPage();
 
               console.log(
-                built ? '\x1b[32mRebuilt.\x1b[0m' : '\x1b[32mdone.\x1b[0m'
+                built
+                  ? `\x1b[32mRebuilt ${what}.\x1b[0m`
+                  : `\x1b[32m${what} done.\x1b[0m`
               );
 
               built = true;
@@ -173,8 +184,13 @@
           },
         },
       ],
-    })
-    .catch(failed);
+    });
+  };
 
-  await context.watch();
+  const contexts = await Promise.all([
+    watched(buildOptions, 'the game'),
+    watched(mapOptions, 'the 3D map'),
+  ]).catch(failed);
+
+  await Promise.all(contexts.map((context) => context.watch()));
 })();

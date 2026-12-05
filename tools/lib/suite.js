@@ -53,6 +53,29 @@ const bundleOptions = (kind) =>
       }
     : {};
 
+// Whether a bundle's code needs its functions' and classes' own names kept (esbuild's `keepNames`): where it takes in
+//  the engine, whose ids come from class names (`DataObject`), or the worker's client, which tells actions apart by
+//  them. Its world's topologies, all of the engine most of the 3D map's suites take in, are only geometry. Keeping
+//  names costs a call for every function made, which in the 3D map's hot paths is a third of a suite's time.
+const namesMatter = (inputs) =>
+  inputs.some(
+    (input) =>
+      /@civ-clone\+(?!core-world@)/.test(input) ||
+      input.includes('packages/worker-client/')
+  );
+
+// The entries of a build made with `metafile`, by name, whose code doesn't need names kept (`namesMatter`).
+const nameless = (metafile, names, entryOf) =>
+  names.filter((name) => {
+    const output = Object.values(metafile.outputs).find(
+      ({ entryPoint }) =>
+        entryPoint !== undefined &&
+        path.resolve(entryPoint) === path.resolve(entryOf(name))
+    );
+
+    return output !== undefined && !namesMatter(Object.keys(output.inputs));
+  });
+
 // The hosted sets' sheets and the module naming them (#1063), which a ui suite bundles: written before it is, so a suite
 //  loads a hosted set from disk, with no network.
 const buildSheets = (kind) => {
@@ -65,28 +88,37 @@ const bundle = async (kind, name, { esbuild = {}, entryPoint } = {}) => {
   buildSheets(kind);
 
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), `${kebab(name)}-`)),
-    outfile = path.join(directory, `${name}.js`);
+    outfile = path.join(directory, `${name}.js`),
+    entry = entryPoint ?? path.join(webRenderer, 'tests', kind, `${name}.ts`),
+    build = (keepNames) =>
+      require('esbuild').build(
+        withEngineSources({
+          entryPoints: [entry],
+          bundle: true,
+          keepNames,
+          metafile: true,
+          platform: 'node',
+          format: 'cjs',
+          target: 'node18',
+          outfile,
+          logLevel: 'error',
+          ...bundleOptions(kind),
+          ...esbuild,
+          plugins: [
+            ...(esbuild.plugins ?? []),
+            ...(bundleOptions(kind).plugins ?? []),
+          ],
+        })
+      ),
+    { metafile } = await build(esbuild.keepNames ?? true);
 
-  await require('esbuild').build(
-    withEngineSources({
-      entryPoints: [
-        entryPoint ?? path.join(webRenderer, 'tests', kind, `${name}.ts`),
-      ],
-      bundle: true,
-      keepNames: true,
-      platform: 'node',
-      format: 'cjs',
-      target: 'node18',
-      outfile,
-      logLevel: 'error',
-      ...bundleOptions(kind),
-      ...esbuild,
-      plugins: [
-        ...(esbuild.plugins ?? []),
-        ...(bundleOptions(kind).plugins ?? []),
-      ],
-    })
-  );
+  // Built again without names where it needn't keep them, as `npm test` does (`bundleAll`).
+  if (
+    esbuild.keepNames === undefined &&
+    nameless(metafile, [name], () => entry).length > 0
+  ) {
+    await build(false);
+  }
 
   return { directory, outfile };
 };
@@ -95,24 +127,31 @@ const bundle = async (kind, name, { esbuild = {}, entryPoint } = {}) => {
 //  each, but with the code they share read once rather than once per suite (#879). `npm test` does this up front
 //  and points the suites at the result with `SUITE_BUNDLES`.
 const bundleAll = async (kind, names, directory) => {
-  await require('esbuild').build(
-    withEngineSources({
-      entryPoints: Object.fromEntries(
-        names.map((name) => [
-          name,
-          path.join(webRenderer, 'tests', kind, `${name}.ts`),
-        ])
+  const entryOf = (name) => path.join(webRenderer, 'tests', kind, `${name}.ts`),
+    build = (keepNames, only) =>
+      require('esbuild').build(
+        withEngineSources({
+          entryPoints: Object.fromEntries(
+            only.map((name) => [name, entryOf(name)])
+          ),
+          bundle: true,
+          keepNames,
+          metafile: true,
+          platform: 'node',
+          format: 'cjs',
+          target: 'node18',
+          outdir: path.join(directory, kind),
+          logLevel: 'silent',
+          ...bundleOptions(kind),
+        })
       ),
-      bundle: true,
-      keepNames: true,
-      platform: 'node',
-      format: 'cjs',
-      target: 'node18',
-      outdir: path.join(directory, kind),
-      logLevel: 'silent',
-      ...bundleOptions(kind),
-    })
-  );
+    { metafile } = await build(true, names),
+    // Those whose code doesn't need names kept, built again without them, over the first.
+    without = nameless(metafile, names, entryOf);
+
+  if (without.length > 0) {
+    await build(false, without);
+  }
 };
 
 // A suite's bundle made earlier by `bundleAll`, where `SUITE_BUNDLES` names the directory and it has one.

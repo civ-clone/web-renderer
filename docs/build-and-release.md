@@ -48,7 +48,10 @@ cache, so without it a cached `frontend.js` could start a newer `backend.js`.
 Notable options:
 
 - `bundle: true`
-- `keepNames: true`
+- `keepNames: true`, but not for the 3D map's bundles (`map3d.js` and its debug page), which take in none of the
+  engine: keeping names wraps every function in a call, and made the map take about 14% longer to build its land.
+  The suites' bundles (`tools/lib/suite.js`) drop it the same way where none of the engine's packages but
+  core-world's, and not `packages/worker-client`, is among their inputs
 - `sourcemap: true`
 - `minify: true` by default (`dev` arg disables minify)
 - Optional watch mode (`watch` arg): an esbuild context told to watch, which rebuilds when a file changes
