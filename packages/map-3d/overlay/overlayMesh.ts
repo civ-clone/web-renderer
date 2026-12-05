@@ -248,8 +248,8 @@ export type OverlayMesh = {
   //  tall the plant is, for it to sway in the wind (`wind.ts`, `overlayMaterial.ts`); none (all 0) for a point not of a
   //  plant that sways.
   sway: Float32Array;
-  // Where each point of a building is on its own walls or roof (`Facade`, #1573): how far along them and how far up
-  //  from its ground or its eaves, its look (`FacadeStyle`) and how tall a storey is; all 0 for a point not of one.
+  // Where each point of a building is on its own walls (`Facade`, #1573): how far along them and how far up from its
+  //  ground, its look (`FacadeStyle`) and how tall a storey is; all 0, drawn plain, for a point not of one.
   facade: Float32Array;
   // Its water, a field's ditches and the channel feeding them, relative to the corner, drawn with the rivers'
   //  (`riverMaterial.ts`): each point's foam, how far into the water it is, how much it's the sea's (none) and which way
@@ -300,8 +300,8 @@ export type Soup = {
   // The runs of points laid as a plant that sways in the wind (`wind.ts`): from the first to past the last, where its
   //  foot is (east, up, south) and how tall it is, six numbers a run (`Layer#swayed`).
   swaying: number[];
-  // Each point laid as a building's walls or roof, five numbers a point: which, how far along them, how far up, its
-  //  look and how tall a storey is (`Facade`, `Layer#solid`).
+  // Each point laid as a building's walls, five numbers a point: the point's index, how far along them, how far up,
+  //  its look and how tall a storey is (`Facade`, `Layer#solid`).
   facades: number[];
   haze: { positions: number[]; colours: number[] };
   glow: { positions: number[]; colours: number[] };

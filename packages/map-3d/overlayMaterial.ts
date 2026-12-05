@@ -23,32 +23,42 @@ import { WIND_GLSL, WindUniforms, replaced, windUniforms } from './wind';
  *  along, how far up, its look, `FACADE` in `overlay/eras.ts`, and how tall a storey is): what its colour's scaled by,
  *  and how rough it is. Every look's worked out and the building's own kept, as how fast a pattern changes from pixel
  *  to pixel (`fwidth`) can't be taken inside a branch; and each pattern fades to its average where it's finer than a
- *  pixel, so a far city doesn't shimmer.
+ *  few pixels, so a far city doesn't shimmer, and is no lighter or darker than a near one.
  */
 export const FACADE_GLSL = `
+// How much of a pattern in \`x\` is drawn: all of it where its cells are many pixels apart, none where they come closer
+//  than a few, where it's its average instead.
+float facadeFade(float w) {
+  return 1.0 - smoothstep(0.15, 0.35, w);
+}
+
 // How much of a band \`halfWidth\` either side of each whole number of \`x\` covers here, smoothed over a pixel, and
-//  none where the bands come closer than a few pixels apart.
+//  what it covers on average where the bands come closer than a few pixels apart.
 float facadeLines(float x, float halfWidth) {
   float w = fwidth(x);
   float d = abs(fract(x + 0.5) - 0.5);
 
-  return (1.0 - smoothstep(halfWidth - w, halfWidth + w, d)) * (1.0 - smoothstep(0.15, 0.35, w));
+  return mix(halfWidth * 2.0, 1.0 - smoothstep(halfWidth - w, halfWidth + w, d), facadeFade(w));
 }
 
 // How much of the part from \`from\` to \`to\` of each whole number's cell of \`x\` covers here, smoothed over a pixel,
-//  and none where the cells come closer than a few pixels apart.
+//  and what it covers on average where the cells come closer than a few pixels apart.
 float facadeSpan(float x, float from, float to) {
   float w = fwidth(x);
   float c = fract(x);
 
-  return smoothstep(from - w, from + w, c) * (1.0 - smoothstep(to - w, to + w, c)) * (1.0 - smoothstep(0.15, 0.35, w));
+  return mix(
+    to - from,
+    smoothstep(from - w, from + w, c) * (1.0 - smoothstep(to - w, to + w, c)),
+    facadeFade(w)
+  );
 }
 
 float facadeHash(vec2 cell) {
   return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
-// What a building's colour's scaled by (x) and how rough it is (y, or -1 to leave it), where it's \`facade\`.
+// What a building's colour's scaled by (x), and how much of it is glass (y), which shines, where it's \`facade\`.
 vec2 facadeDetail(vec4 facade) {
   float along = facade.x;
   float up = facade.y;
@@ -69,7 +79,9 @@ vec2 facadeDetail(vec4 facade) {
   // Glass: a band of it each storey, broken by mullions, a floor's slab between.
   float glassRow = facadeSpan(floors, 0.18, 0.86) * overGround;
   float glass = glassRow * (1.0 - facadeLines(along / (storey * 0.45), 0.08));
-  float lit = step(0.82, facadeHash(floor(vec2(along / (storey * 0.45), floors))));
+  // Some panes lit: on average as many as are, where the panes are too small to tell apart.
+  vec2 pane = vec2(along / (storey * 0.45), floors);
+  float lit = mix(0.18, step(0.82, facadeHash(floor(pane))), facadeFade(max(fwidth(pane.x), fwidth(pane.y))));
   // A timber frame: beams at each floor and at even spaces along, with a brace across between.
   float beams = max(
     facadeLines(floors, 0.07),
@@ -84,10 +96,8 @@ vec2 facadeDetail(vec4 facade) {
     (is[5] + is[7]) * (1.0 - windows * 0.5) +
     is[6] * mix(1.0, mix(0.42, 1.3, lit), glass) +
     (1.0 - is[2] - is[3] - is[4] - is[5] - is[6] - is[7]);
-  // Glass shines; the rest's as rough as it was.
-  float rough = is[6] * glass > 0.5 ? 0.3 : -1.0;
 
-  return vec2(scale, rough);
+  return vec2(scale, is[6] * glass);
 }
 `;
 
@@ -184,7 +194,7 @@ ${shader.fragmentShader
   vec2 fieldAt = (fieldOnChunk + vGrainShift) / fieldTile;
   vec4 fieldDetail = texture2D(fieldGrain, fieldAt);
   diffuseColor.rgb *= mix(1.0, 0.5 + fieldDetail.r, fieldShare);
-  // A building's walls' and roof's detail (#1573): none where it's not one.
+  // A building's walls' detail (#1573): none where it's not one.
   vec2 facadeShade = facadeDetail(vFacade);
   diffuseColor.rgb *= facadeShade.x;`
   )
@@ -192,7 +202,7 @@ ${shader.fragmentShader
     '#include <roughnessmap_fragment>',
     `#include <roughnessmap_fragment>
   roughnessFactor = mix(roughnessFactor, fieldDetail.a, fieldShare);
-  roughnessFactor = facadeShade.y < 0.0 ? roughnessFactor : facadeShade.y;`
+  roughnessFactor = mix(roughnessFactor, 0.3, facadeShade.y);`
   )
   .replace(
     '#include <normal_fragment_maps>',
