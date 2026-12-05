@@ -527,7 +527,6 @@ const seamOf = (plot: Plot, u: number): number => {
     checked = pairs.map((x) => {
       const west = laidAt(x, ([u]) => near(u, x + 1.5, 1e-6)),
         east = laidAt(x + 1, ([u]) => near(u, x + 0.5, 1e-6)),
-        angle = fieldAngle({ centre: [x + 0.5, 7.5], period, heightAt: flat }),
         ditchLines = (square: typeof west) =>
           new Set(
             square.ditches.map(({ frame, t }) =>
@@ -773,6 +772,15 @@ const seamOf = (plot: Plot, u: number): number => {
         [Math.PI / 2 - 1e-7, -Math.PI / 2 + 1e-7],
         [false, false],
       ] as const,
+      // And either side of none, or of a half turn, which are one.
+      [
+        [1e-7, -1e-7],
+        [false, false],
+      ] as const,
+      [
+        [1e-7, Math.PI - 1e-7],
+        [false, false],
+      ] as const,
       ...angles.map(
         (angle) =>
           [
@@ -781,15 +789,16 @@ const seamOf = (plot: Plot, u: number): number => {
           ] as const
       ),
     ],
-    checked = cases.flatMap(([pair, contours]) =>
+    checked = cases.map(([pair, contours]) =>
       Array.from({ length: 12 }, (_, x) => sharedAlike(x * 3, pair, contours))
     );
 
   expect(
     'neighbours laying one grid, a half turn round, a hair either side of a quarter turn, or one following its contours, lay the plots they share alike',
     [
-      checked.filter(({ shared }) => shared > 0).length > checked.length / 2,
-      checked.every(({ alike }) => alike),
+      // Each case with some plots shared to check.
+      checked.every((squares) => squares.some(({ shared }) => shared > 0)),
+      checked.flat().every(({ alike }) => alike),
     ],
     [true, true]
   );
@@ -1339,7 +1348,8 @@ const layOn = (...args: Parameters<typeof farmOn>): Soup =>
         met.length / 2,
       met.every(([, west]) => west! >= -0.45 - 1e-9),
       // Its plants too, on into the neighbour's half, never past the edge: on these squares, some further than 0.42,
-      //  where none stood past 0.417 when they kept within the reach.
+      //  where none stood past 0.417 when they kept within the reach (a cut plot's rows are never turned, so fewer run
+      //  east to west than once did, and its plants stop a little shorter).
       met.every(([, , , , planted]) => planted! < 0.5) &&
         met.filter(([, , , , planted]) => planted! > 0.42).length >= 3,
       unmet.every(short),
