@@ -129,11 +129,9 @@ export const alongCourse = (
   };
 };
 
-/**
- * A point `BANK_ROOM` across a course from `t` along it, on its `side`: 1 its left as its points run (seen from above,
- *  `v` growing south), -1 its right; and the way the course runs there.
- */
-export const onBank = (
+// A point `BANK_ROOM` straight across a course from `t` along it, on its `side`, and the way the course runs there: on
+//  the inside of a bend tighter than `BANK_ROOM`, these fold back on themselves.
+const acrossFrom = (
   course: RiverPath,
   side: number,
   t: number
@@ -146,6 +144,163 @@ export const onBank = (
   return {
     point: [u + way[1] * side * BANK_ROOM, v - way[0] * side * BANK_ROOM],
     way,
+  };
+};
+
+/** How many pieces a bank's looked at in for where it folds (`bankOf`), and the course for how near it comes. */
+const BANK_SAMPLES = 64;
+const COURSE_SAMPLES = 256;
+
+// Each course's banks, by its widths (kept for as long as the relief that made them), its shape from its first point
+//  and side: where along it (`t`) the bank's kept, in order, dropping where it folds, as far from its first point. Its
+//  points are made afresh for every square and copy of the world it's asked for at, so the same course comes back
+//  wherever it's moved to; and widths can be shared by courses of another shape, so its shape's in the key too.
+const banks = new WeakMap<
+  RiverPath['widths'],
+  Map<string, { t: number; offset: [number, number] }[]>
+>();
+
+// And by its points as they are, and side: what's asked for again and again for one course, as its bank's walked.
+const placed = new WeakMap<
+  RiverPath['points'],
+  Map<number, { t: number; point: [number, number] }[]>
+>();
+
+// A course's bank on `side`, as `acrossFrom` has it at `BANK_SAMPLES` places along it, less any that come nearer the
+//  course than `BANK_ROOM` (a little less, for how the curve's sampled) or that go back against the way it runs from
+//  the last kept: where it folds round the inside of a tight bend.
+const bankAlong = (
+  course: RiverPath,
+  side: number
+): { t: number; point: [number, number] }[] => {
+  const known = placed.get(course.points)?.get(side);
+
+  if (known !== undefined) {
+    return known;
+  }
+
+  const kept = bankShaped(course, side);
+
+  placed.set(
+    course.points,
+    (placed.get(course.points) ?? new Map()).set(side, kept)
+  );
+
+  return kept;
+};
+
+const bankShaped = (
+  course: RiverPath,
+  side: number
+): { t: number; point: [number, number] }[] => {
+  const [ou, ov] = course.points[0]!,
+    key = `${side}:${course.points
+      .map(([u, v]) => `${(u - ou).toFixed(6)},${(v - ov).toFixed(6)}`)
+      .join(';')}`,
+    known = banks.get(course.widths)?.get(key);
+
+  if (known !== undefined) {
+    return known.map(({ t, offset: [u, v] }) => ({
+      t,
+      point: [ou + u, ov + v],
+    }));
+  }
+
+  const line = Array.from(
+      { length: COURSE_SAMPLES + 1 },
+      (_, at) => alongCourse(course, at / COURSE_SAMPLES).point
+    ),
+    nearest = ([u, v]: readonly [number, number]) => {
+      let best = Infinity;
+
+      for (let at = 0; at < COURSE_SAMPLES; at++) {
+        const [au, av] = line[at]!,
+          [bu, bv] = line[at + 1]!,
+          du = bu - au,
+          dv = bv - av,
+          length = du * du + dv * dv,
+          f =
+            length === 0
+              ? 0
+              : Math.max(
+                  0,
+                  Math.min(1, ((u - au) * du + (v - av) * dv) / length)
+                );
+
+        best = Math.min(best, Math.hypot(u - au - du * f, v - av - dv * f));
+      }
+
+      return best;
+    },
+    kept: { t: number; point: [number, number] }[] = [];
+
+  for (let at = 0; at <= BANK_SAMPLES; at++) {
+    const t = at / BANK_SAMPLES,
+      { point, way } = acrossFrom(course, side, t),
+      last = kept[kept.length - 1];
+
+    if (
+      // Its ends always: where the bank leaves a square's middle and comes to the next's.
+      at === 0 ||
+      at === BANK_SAMPLES ||
+      (nearest(point) >= BANK_ROOM - 2e-3 &&
+        (last === undefined ||
+          (point[0] - last.point[0]) * way[0] +
+            (point[1] - last.point[1]) * way[1] >
+            0))
+    ) {
+      kept.push({ t, point });
+    }
+  }
+
+  banks.set(
+    course.widths,
+    (banks.get(course.widths) ?? new Map()).set(
+      key,
+      kept.map(({ t, point: [u, v] }) => ({ t, offset: [u - ou, v - ov] }))
+    )
+  );
+
+  return kept;
+};
+
+/**
+ * A point `BANK_ROOM` across a course from `t` along it, on its `side`: 1 its left as its points run (seen from above,
+ *  `v` growing south), -1 its right; and the way the course runs there. Round the inside of a bend tighter than
+ *  `BANK_ROOM`, where straight across would fold back on itself, it cuts across the bend's inside instead, straight
+ *  from where the bank's last clear of it to where it's next clear.
+ */
+export const onBank = (
+  course: RiverPath,
+  side: number,
+  t: number
+): { point: [number, number]; way: [number, number] } => {
+  const kept = bankAlong(course, side),
+    next = Math.max(
+      1,
+      kept.findIndex((each) => each.t >= t)
+    ),
+    after = kept[next] ?? kept[kept.length - 1]!,
+    before = kept[next - 1]!,
+    across = acrossFrom(course, side, t);
+
+  // Between two that are side by side, none dropped between them: straight across, as it is.
+  if (
+    after.t - before.t <= 1 / BANK_SAMPLES + 1e-9 ||
+    t <= before.t ||
+    t >= after.t
+  ) {
+    return across;
+  }
+
+  const share = (t - before.t) / (after.t - before.t);
+
+  return {
+    point: [
+      before.point[0] + (after.point[0] - before.point[0]) * share,
+      before.point[1] + (after.point[1] - before.point[1]) * share,
+    ],
+    way: across.way,
   };
 };
 
@@ -283,7 +438,8 @@ const bankPoints = (
 /**
  * Where a route from where the square's routes meet (`from`) towards its neighbour `offset` away joins the bank it
  *  keeps to beside the river that links them (`bankOf`): where the bank's nearest, between the square's middle and
- *  the edge, so it never doubles back; how far along the course that is (`start`), the way out from the river there
+ *  the edge, of where it gets to going the way the bank runs on, not back against it round a bend (any, where none
+ *  does), so it never doubles back; how far along the course that is (`start`), the way out from the river there
  *  and the way the bank runs on from there, units. None where no river links them, or where they meet is `JOIN` or more
  *  from it (across the river, as on a city's lot, where they meet at its middle).
  */
@@ -305,14 +461,34 @@ export const bankStart = (
   }
 
   const placed = bankPoints(bank),
-    nearest = placed.reduce(
-      (best, [u, v], step) =>
-        Math.hypot(u - from[0], v - from[1]) <
-        Math.hypot(placed[best]![0] - from[0], placed[best]![1] - from[1])
-          ? step
-          : best,
-      0
-    ),
+    // Towards the edge, as the bank runs from each.
+    onwards = bank.t >= bank.from ? 1 : -1,
+    // Going its way: from `from`, not back against the way the bank runs on from it, round a bend.
+    withIt = placed.map(([u, v], step) => {
+      const { way } = alongCourse(
+        bank.course,
+        bank.from + ((bank.t - bank.from) * step) / NEAREST
+      );
+
+      return (
+        (u - from[0]) * way[0] * onwards + (v - from[1]) * way[1] * onwards >= 0
+      );
+    }),
+    nearestOf = (allowed: (step: number) => boolean) =>
+      placed.reduce<number | null>(
+        (best, [u, v], step) =>
+          allowed(step) &&
+          (best === null ||
+            Math.hypot(u - from[0], v - from[1]) <
+              Math.hypot(
+                placed[best]![0] - from[0],
+                placed[best]![1] - from[1]
+              ))
+            ? step
+            : best,
+        null
+      ),
+    nearest = nearestOf((step) => withIt[step]!) ?? nearestOf(() => true)!,
     start = bank.from + ((bank.t - bank.from) * nearest) / NEAREST,
     first = placed[nearest]!;
 
@@ -421,8 +597,48 @@ export const bankHalf = (
   }
 
   const { bank, start, first } = joined,
-    along = (share: number) =>
-      onBank(bank.course, bank.side, start + (bank.t - start) * share).point,
+    // The bank from where it's joined to the edge, at `BANK_SAMPLES` places, and how far along it each is: it's walked
+    //  by length, as round the inside of a bend it creeps for a while along the course, then runs.
+    walked = Array.from({ length: BANK_SAMPLES + 1 }, (_, at) =>
+      at === 0
+        ? first
+        : onBank(
+            bank.course,
+            bank.side,
+            start + ((bank.t - start) * at) / BANK_SAMPLES
+          ).point
+    ),
+    lengths = walked.reduce<number[]>(
+      (sums, [u, v], at) => [
+        ...sums,
+        at === 0
+          ? 0
+          : sums[at - 1]! +
+            Math.hypot(u - walked[at - 1]![0], v - walked[at - 1]![1]),
+      ],
+      []
+    ),
+    total = lengths[BANK_SAMPLES]!,
+    along = (share: number): [number, number] => {
+      if (total === 0) {
+        return walked[Math.round(share * BANK_SAMPLES)]!;
+      }
+
+      const length = share * total,
+        next = Math.max(
+          1,
+          Math.min(
+            BANK_SAMPLES,
+            lengths.findIndex((each) => each >= length)
+          )
+        ),
+        [au, av] = walked[next - 1]!,
+        [bu, bv] = walked[next]!,
+        piece = lengths[next]! - lengths[next - 1]!,
+        f = piece === 0 ? 0 : (length - lengths[next - 1]!) / piece;
+
+      return [au + (bu - au) * f, av + (bv - av) * f];
+    },
     gapU = from[0] - first[0],
     gapV = from[1] - first[1],
     // How fast the bank runs at its start, by share, and the way it'd need to run to leave going `leaving` as fast:

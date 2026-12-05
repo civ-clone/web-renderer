@@ -1279,11 +1279,15 @@ How plants are placed:
     the line. So a river round a corner sweeps round it, and a long straight one wanders from side to side, with no kink
     at any square's middle.
   - **Its shape:** along the line between its ends evenly, so each point falls on that line as far along it as it is
-    along the curve (which `chordAlong` leans on, so the land has no step); and across it, a cubic that's nothing at
-    both ends, leaving the first and coming to the last at their slopes (`courseFrom`'s `start` and `end`), and a
-    seeded bow, flat at both ends, up to `MEANDER` (0.1) at its middle. So it's no further off the line than a quarter
-    of its length times the tangent of `RIVER_TURN`, and `MEANDER` more (`bendOf`): what the land round it is looked at
-    for. A course that's turned as a river comes or goes beside either end is made again, and its land looked at again.
+    along the curve (which `chordAlong` leans on, so the land has no step); and across it, a quintic that's nothing at
+    both ends, leaving the first and coming to the last at their slopes (`courseFrom`'s `start` and `end`), straight
+    at both (`leaveAt`), so where two courses meet at a square's middle the river bends no more there than along
+    either (#1572); and a seeded bow, flat at both ends, up to `MEANDER` (0.1) at its middle, cut down as far as keeps
+    it from curving tighter than `RIVER_RADIUS` (0.25), wider than a route along its bank keeps from it, so its bank
+    rarely folds back round the inside of a bend (where how it leaves its ends alone curves it tighter, `onBank` cuts
+    across the fold). So it's no further off the line than five-sixteenths of its length times the tangent of
+    `RIVER_TURN`, and `MEANDER` more (`bendOf`): what the land round it is looked at for. A course that's turned as a
+    river comes or goes beside either end is made again, and its land looked at again.
   - **Level:** what its channel's cut under. At each point along it, under the lowest of the land round it as it would
     be with no rivers (seen and dry, at it, at its bed's edge and at its bank's top, every quarter of a piece along
     both pieces beside it, to three quarters of the way to the points either side), by `MARGIN`, or less near the
@@ -1435,14 +1439,16 @@ How plants are placed:
         middle on rings from 0.22 to 0.4 out, every 15° (`JUNCTION_TRIED`), keeps those a bank's width from every river
         through the square, and takes the one nearest the furthest of the banks its routes keep to. Of those as near, it
         takes the nearest the middle. Each half beside a river is eased from there onto its bank over its first half
-        (`bankHalf`), joining it where it's nearest, so it never doubles back; others leave as before, towards where
-        each way leaves the square. A way through leaves there as one curve, its two halves back to back along its line
-        (`routeLeaving`), which is kept off the rivers the halves keep to the banks of: that line's way towards either
-        river is taken out (`offTheRivers`), once for the pair, where `leavingWay` pairs them (its `adjust`), so both
-        have the same; a way left over, merging into one, likewise. Where what's left would start a half back along its
-        bank, there's no one curve: the half beside the river eases onto its bank its own way, and its other half leaves
-        along the line as it was (about 1 pair in 470 on the debug page's square grids and 1 in 100 on the staggered
-        grid, with up to three other ways at a square).
+        (`bankHalf`), joining it where it's nearest of where it gets to going the way the bank runs on (`bankStart`),
+        and walking the bank by its length, as round the inside of a bend it creeps along the course for a while, so it
+        never doubles back (#1572); others leave as before, towards where each way leaves the square. A way through
+        leaves there as one curve, its two halves back to back along its line (`routeLeaving`), which is kept off the
+        rivers the halves keep to the banks of: that line's way towards either river is taken out (`offTheRivers`), once
+        for the pair, where `leavingWay` pairs them (its `adjust`), so both have the same; a way left over, merging into
+        one, likewise. Where what's left would start a half back along its bank, there's no one curve: the half beside
+        the river eases onto its bank its own way, and its other half leaves along the line as it was (about 1 pair in
+        470 on the debug page's square grids and 1 in 100 on the staggered grid, with up to three other ways at a
+        square).
       - *Where it has to cross:* a road across a river crosses once, on a bridge, from where its routes meet on one
         bank. Where a river's flow turns round at a square, its left bank does too, and the road crosses there. Where
         two rivers meet at a middle at a sharp angle, the bank between them may be too narrow for a place to meet,
@@ -1457,16 +1463,18 @@ How plants are placed:
   - **White water** (fifth part, `foamAt` in `terrain/ribbons.ts`, `riverMaterial.ts`): where a river's water falls
     steeply, it breaks white.
     - **How white:** each point of its water has a `foam`, from 0 to 1, by how steeply the water falls there as it's
-      laid, taken just either side of it (a 32nd of the land's spacing), so by the land's triangles that meet there,
-      not a bank half a cell off: none under `RAPIDS.from` (0.13), all from `RAPIDS.full` (0.25), and more the steeper
-      between. Drawn between its points, a drop over one of the land's cells whitens the water a little above and below
-      it too. It's by where a point is alone, so wherever strips and discs share a point or overlap, at bends and
-      junctions, or two chunks draw water at one place, they're as white as each other. Its points and triangles are as
-      they were.
+      laid, taken just either side of it (a 32nd of the land's spacing), so by the land's triangles that meet there, not
+      a bank half a cell off: none under `RAPIDS.from` (0.13), all from `RAPIDS.full` (0.25), and more the steeper
+      between. By the sea it's slack, however its bed tilts under it: none where it's `SLACK.to` (0.006) or less over
+      the sea's level, all as steep makes it from `SLACK.from` (0.01) (#1572). Drawn between its points, a drop over one
+      of the land's cells whitens the water a little above and below it too. It's by where a point is alone, so wherever
+      strips and discs share a point or overlap, at bends and junctions, or two chunks draw water at one place, they're
+      as white as each other. Its points and triangles are as they were.
     - **Where:** Civ1's rivers, in their valleys, are nearly flat: along them they fall no more than about 0.06, and
-      their water's steepest, where a mouth comes down to the sea, up to about 0.12 however its course bends, under
-      `RAPIDS.from`, so they don't break. Civ2's, a feature on hills and mountains, fall as steeply as 0.5 to 0.75 in
-      places (0.3 to 0.5 before #1391). A river's levels aren't ordered downhill yet, so where one climbs out of a
+      their water's steepest, where a mouth comes down to the sea, up to about 0.12 along it however its course bends,
+      under `RAPIDS.from`, and up to about 0.16 across its bed on some bends, where it lies a hair over the sea's level
+      or under it, slack, so they don't break. Civ2's, a feature on hills and mountains, fall as steeply as 0.5 to 0.75
+      in places (0.3 to 0.5 before #1391). A river's levels aren't ordered downhill yet, so where one climbs out of a
       saddle between mountains, it breaks white there too (#1388).
     - **Drawn:** the shader whitens the water where its foam's over a noise of two sizes, by where it is on the ground
       (about 22 and 66 to a unit, a whole number of them to the world's period, so it's the same at every copy of the

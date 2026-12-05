@@ -160,7 +160,13 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
               offset = topology.offset(direction, x, y),
               course = linkOf(here, offset);
 
-            if (to === null || course === null) {
+            // No route on the sea: none to or from an Ocean square, where a mouth's course reaches into it.
+            if (
+              to === null ||
+              course === null ||
+              terrain[y]![x] === 'Ocean' ||
+              terrain[to[1]]![to[0]] === 'Ocean'
+            ) {
               return;
             }
 
@@ -239,7 +245,7 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
 
             // Its half, from where its routes meet, keeps off the water all the way, where they meet on its bank's
             //  side of the rivers: they mayn't, where its bank's pinched between two rivers meeting at the middle,
-            //  with no room for them there, and it crosses one to it.
+            //  with no room for them there, and it crosses one to it, or on its way to the edge.
             // Alone, and with each other way out of the square, as the way through it leaves where they meet.
             const others = topology
               .directions()
@@ -268,6 +274,24 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
                   bank.side,
                   (bank.from + bank.t) / 2
                 ).point,
+                // And on, along its bank to the edge, clear of every other river: where another bends across it,
+                //  coming in to the middle beside it, its bank's pinched between them there instead (#1572).
+                clear = Array.from(
+                  { length: 11 },
+                  (_, step) => step / 10
+                ).every((t) => {
+                  const [u, v] = onBank(
+                    bank.course,
+                    bank.side,
+                    (bank.from + bank.t) / 2 + ((bank.t - bank.from) / 2) * t
+                  ).point;
+
+                  return here.rivers!.every(
+                    (river) =>
+                      river === bank.course ||
+                      riverNear(river, u, v)[0] >= BANK_ROOM / 2
+                  );
+                }),
                 sameSide =
                   junction !== null &&
                   Array.from({ length: 11 }, (_, step) => step / 10).every(
@@ -289,19 +313,21 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
                       BANK_ROOM / 2
                   );
 
-              if (paired === 0 && junction !== null && !sameSide) {
+              if (paired === 0 && junction !== null && (!sameSide || !clear)) {
                 pinched++;
               }
 
               if (
                 sameSide &&
                 half.points.some(([u, v]) =>
-                  here.rivers!.some(
+                  // Pinched on its way to the edge, still off its own river's water.
+                  (clear ? here.rivers! : [bank.course]).some(
                     (river) => offTheDeck(river, u, v) < OFF_THE_DECK
                   )
                 )
               ) {
-                // Alone, never; with other ways pulling where they meet off its bank, now and then, over the middle.
+                // Alone, never; with other ways pulling where they meet off its bank, now and then, over the middle:
+                //  pinched or not, as a pinch excuses it only coming near another river, never its own.
                 if (more.length === 0) {
                   wet.push(name);
                 } else {

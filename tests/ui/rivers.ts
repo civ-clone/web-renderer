@@ -37,6 +37,7 @@ import {
   bedOf,
   bedWidthOf,
   bendOf,
+  leaveAt,
   chordAlong,
   courseFrom,
   cutBy,
@@ -252,8 +253,8 @@ const near = (a: number, b: number, within = 1e-9): boolean =>
     }),
     at = (step: number) => course.points.slice(step * 2, step * 2 + 2),
     // How much further off the line the point after an end is for leaning `angle` there than for leaning none, on a
-    //  course `length` long, as a share of that length: the cubic's term for that end alone, the angle's tangent times
-    //  t(1 - t)² at t = 1 / STEPS from the end, and the other way round at the last end, as it comes to it.
+    //  course `length` long, as a share of that length: the term for that end alone, the angle's tangent times
+    //  `leaveAt` at t = 1 / STEPS from the end, and the other way round at the last end, as it comes to it.
     lean = (angle: number, last = false, length = 1) => {
       const off = (leaning: number) =>
         courseFrom(0, 0, length, 0, {
@@ -262,10 +263,7 @@ const near = (a: number, b: number, within = 1e-9): boolean =>
         }).points[last ? (STEPS - 1) * 2 + 1 : 3]!;
 
       return (
-        (off(angle) - off(0)) /
-        length /
-        ((1 / STEPS) * (1 - 1 / STEPS) ** 2) /
-        (last ? -1 : 1)
+        (off(angle) - off(0)) / length / leaveAt(1 / STEPS) / (last ? -1 : 1)
       );
     },
     leaning = (angle: number) =>
