@@ -471,6 +471,26 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
   );
 }
 
+// How much of the edge at `u` between two squares a plot's across, where both lay fields along it (not past 0.9 of
+//  the way to its ends): as wide as it's seen there, from either side.
+const seamOf = (plot: Plot, u: number): number => {
+  const corners = cornersOf(plot),
+    vs = corners.flatMap(([au, av], index) => {
+      const [bu, bv] = corners[(index + 1) % corners.length]!;
+
+      return (au - u) * (bu - u) <= 0 && au !== bu
+        ? [av + ((bv - av) * (u - au)) / (bu - au)]
+        : [];
+    });
+
+  return vs.length === 0
+    ? 0
+    : Math.max(
+        0,
+        Math.min(7.95, Math.max(...vs)) - Math.max(7.05, Math.min(...vs))
+      );
+};
+
 // Neighbours at one angle lay one grid: on pairs of squares side by side at the same angle, each with fields across
 //  the edge between them, their ditches are on the same lines across the world, where their bands cross it; and most
 //  share plots (not where a cut of the grid falls on the edge), each the same on the ground on both sides (a cell of
@@ -514,9 +534,16 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
             )
           ),
         // A plot's corners on the ground, to a millionth.
+        // A plot's rows' lines across the world, to a millionth: where its sides along them are.
         placed = (plot: Plot) =>
-          cornersOf(plot)
-            .map(([u, v]) => `${round(u)},${round(v)}`)
+          [plot.from[1], plot.to[1]]
+            .map((t) => {
+              const [u, v] = plot.frame.at(0, t);
+
+              return round(
+                -u * Math.sin(plot.frame.angle) + v * Math.cos(plot.frame.angle)
+              );
+            })
             .join(' '),
         both = west.plots.flatMap((plot) => {
           const other = east.plots.find(
@@ -537,7 +564,8 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
           ([a, b]) =>
             a.stage === b.stage &&
             near(a.frame.angle, b.frame.angle, 1e-9) &&
-            placed(a) === placed(b)
+            placed(a) === placed(b) &&
+            near(seamOf(a, x + 1), seamOf(b, x + 1), 1e-9)
         ),
       };
     });
@@ -555,7 +583,8 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
 }
 
 // Neighbours at one angle still line up where only one has fields across another edge, at another angle: every plot
-//  cut across the edge between them is laid on both sides, its rows on the same lines across the world (#1551).
+//  cut across the edge between them is laid on both sides, its rows on the same lines across the world, as wide across
+//  the edge on both (#1551).
 {
   const pairs = Array.from({ length: 79 }, (_, x) => x).filter((x) =>
       sameGrid(
@@ -640,13 +669,14 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
           ([plot, other]) =>
             other !== undefined &&
             near(plot.frame.angle, other.frame.angle, 1e-9) &&
-            rowsOf(plot) === rowsOf(other)
+            rowsOf(plot) === rowsOf(other) &&
+            near(seamOf(plot, edge), seamOf(other, edge), 1e-9)
         ),
       };
     });
 
   expect(
-    'neighbours at one angle, one with fields at another across its north edge: every plot cut across their edge laid on both sides, its rows on the same lines',
+    'neighbours at one angle, one with fields at another across its north edge: every plot cut across their edge laid on both sides, its rows on the same lines, as wide across the edge either side',
     [
       pairs.length > 6 &&
         checked.filter(({ crossed }) => crossed > 0).length > pairs.length / 2,

@@ -1468,13 +1468,13 @@ Each is looked up by its type name in the model set.
       alike, mostly at one stage (but where one side's made ripe, below) with its rows lined up across the margin.
       Only there, across an edge with a neighbour's fields at the same angle (`sameGrid`, worked out from the
       neighbour's middle with `fieldAngle`), is a plot cut (#1551): one crossing that edge of the outline is its whole
-      cell, as both squares agree. Every other is shrunk inside the reach's other edges, its corner past each cut off
-      square as leaves it biggest, or where it's also cut across a joined edge, only along its rows, so they still
-      line up with the neighbour's (where its rows run almost along the edge, it's left to be cut there). One left
-      narrower than 0.12 (`FIELD.smallest`) is left out, but for one cut across a joined edge, and the biggest where
-      none's as wide, so the square has fields. The fields' edge is ragged, whole plots rather than ones cut in half,
+      cell, as both squares agree, laid alike either side so it's as wide across the edge on both: cut by the reach's
+      other edges too, near the joined edge's ends, as the neighbour's edges there may differ. Every other is shrunk
+      inside the reach's other edges, its corner past each cut off square as leaves it biggest. One left narrower
+      than 0.12 (`FIELD.smallest`) is left out, but for the biggest where none's as wide, so the square has fields.
+      The fields' edge is ragged, whole plots rather than ones cut in half,
       and they cover less of the square than they did: on flat land about 57% of an isolated square's area rather
-      than 79%, and 59% of each square in a block that's all irrigated rather than 72.5%, where about a third of the
+      than 79%, and 61% of each square in a block that's all irrigated rather than 72.5%, where about a third of the
       edges between them join. A ditch runs only as far as there are plots on both sides. Its rows run along the frame,
       or now and then (two in five) across it, but only along it where the land's as steep as `FIELD.slopeTo`. Its
       rows are about as far apart as four across the biggest square inside the outline (six on farmland), up to a

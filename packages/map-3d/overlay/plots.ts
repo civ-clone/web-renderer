@@ -203,11 +203,11 @@ export const sameGrid = (a: number, b: number): boolean =>
  *
  * Only across the reach's edges that are `joined`, by the edge (the `n`th from the `n`th corner, as of the square's
  *  `outline`), with a neighbour's fields at the same angle (`sameGrid`), are plots cut, as the neighbour lays the rest:
- *  those that cross that edge of the outline, which the neighbour shares, so both agree on which they are. Inside the others each plot is
- *  shrunk to fit: its corner past the edge cut off square, as leaves it biggest, or where it's also cut across a joined
- *  edge, only along its rows, so they still line up with the neighbour's. One left narrower than `FIELD.smallest` is
- *  left out, but for one cut across a joined edge, and but for the biggest where none's as wide, so the square has
- *  fields (#1551). The fields' edge is ragged then, whole plots rather than ones cut in half.
+ *  those that cross that edge of the outline, which the neighbour shares, so both agree on which they are, and lay
+ *  them alike, so they're as wide either side of it (cut by the reach's other edges too, near its ends). Inside the
+ *  others every other plot is shrunk to fit, its corner past each cut off square, as leaves it biggest. One left
+ *  narrower than `FIELD.smallest` is left out, but for the biggest where none's as wide, so the square has fields
+ *  (#1551). The fields' edge is ragged then, whole plots rather than ones cut in half.
  */
 export const plotsOf = ({
   centre,
@@ -399,7 +399,7 @@ export const plotsOf = ({
         turned = !contour && cellFraction(angle, k, j, 541) < 0.4;
 
       // Shrunk inside the edges with no neighbour's at its angle across them, past each in turn (shrinking it only
-      //  ever brings it further inside the others): along its rows only, where it's cut across a joined edge too.
+      //  ever brings it further inside the others), but where it's cut across a joined edge.
       const box: [number, number, number, number] = [a, b, t0, t1],
         cut = shared.some((edge) => crosses(edge, box));
 
@@ -410,7 +410,10 @@ export const plotsOf = ({
       lines.forEach((line) => {
         const over = past(line, box);
 
-        if ((line.joined && cut) || over <= 0) {
+        // One cut across a joined edge is left as it is, to be cut by the reach where it reaches past it: the
+        //  neighbour lays the rest of it as its own edges have it, which this square can't know, so shrinking it here
+        //  could leave the two sides of it different widths where they meet.
+        if (cut || over <= 0) {
           return;
         }
 
@@ -419,25 +422,8 @@ export const plotsOf = ({
           w = box[1] - box[0],
           h = box[3] - box[2];
 
-        // Where it's cut across a joined edge too, only along its rows, so they still line up with the neighbour's:
-        //  where that can't keep it inside (its rows almost along the line), it's left to be cut there.
-        if (cut) {
-          const by = turned ? nt : ns,
-            shrink = by < 1e-9 ? Infinity : over / by;
-
-          if (shrink < (turned ? h : w)) {
-            if (turned) {
-              box[line.nt > 0 ? 3 : 2] += line.nt > 0 ? -shrink : shrink;
-            } else {
-              box[line.ns > 0 ? 1 : 0] += line.ns > 0 ? -shrink : shrink;
-            }
-          }
-
-          return;
-        }
-
-        // Otherwise its corner past the line cut off square: by `x` along the frame and `y` across it, `ns·x + nt·y`
-        //  taking it back to the line, as leaves the biggest box.
+        // Its corner past the line cut off square: by `x` along the frame and `y` across it, `ns·x + nt·y` taking it
+        //  back to the line, as leaves the biggest box.
         const x =
             ns < 1e-9
               ? 0
