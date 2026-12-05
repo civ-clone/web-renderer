@@ -25,6 +25,7 @@ import createRelief, {
   HillRidge,
   DUNES,
   dunesOf,
+  POOLS,
 } from '@civ-clone/ui-map-3d/terrain/relief';
 import { WIND } from '@civ-clone/ui-map-3d/wind';
 import { CLOUD_HEIGHT } from '@civ-clone/ui-map-3d/water';
@@ -2108,6 +2109,181 @@ ids.forEach((topologyId) => {
     [true, true, true]
   );
 }
+
+// A swamp's pools (`POOLS`, #1366), on every grid: among grassland, a lone square of swamp, a 3 by 3 block, and a block
+//  built on at its middle. Some of each swamp lies under the water, its water a lake's; its middle's dry, where a unit
+//  stands; the grassland round it never dips; a square built on has none; and the land doesn't step across any edge.
+ids.forEach((topologyId) => {
+  const topology = topologyFor({ width, height, topologyId }),
+    layout: GroundLayout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    swampAt = (x: number, y: number) =>
+      (x === 2 && y === 2) || (x >= 6 && x <= 8 && y >= 5 && y <= 7),
+    pooled = createRelief({
+      layout,
+      source: {
+        ...sourceFor(topology, (x, y) =>
+          swampAt(x, y) ? 'Swamp' : 'Grassland'
+        ),
+        builtAt: (x, y) => x === 7 && y === 6,
+      },
+    }),
+    // Points over each square, on a lattice.
+    over = (x: number, y: number) => {
+      const [cu, cv] = layout.centre(x, y),
+        points: [number, number][] = [];
+
+      for (let du = -0.5; du <= 0.5; du += 0.025) {
+        for (let dv = -0.5; dv <= 0.5; dv += 0.025) {
+          const [tx, ty] = layout.tileAt(cu + du, cv + dv);
+
+          if (tx === x && ty === y) {
+            points.push([cu + du, cv + dv]);
+          }
+        }
+      }
+
+      return points;
+    },
+    under = (points: [number, number][]) =>
+      points.filter(([u, v]) => pooled.height(u, v) < 0),
+    lone = under(over(2, 2)),
+    block = [5, 6, 7]
+      .flatMap((y) => [6, 8].map((x) => [x, y] as const))
+      .flatMap(([x, y]) => under(over(x, y))),
+    built = under(over(7, 6)),
+    // The same land with no pools, to compare the grassland with.
+    dry = (() => {
+      const depth = POOLS.depth;
+
+      (POOLS as { depth: number }).depth = 0;
+
+      const made = createRelief({
+          layout,
+          source: {
+            ...sourceFor(topology, (x, y) =>
+              swampAt(x, y) ? 'Swamp' : 'Grassland'
+            ),
+            builtAt: (x, y) => x === 7 && y === 6,
+          },
+        }),
+        heights = new Map<string, number>();
+
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          if (!swampAt(x, y)) {
+            over(x, y).forEach(([u, v]) =>
+              heights.set(`${u},${v}`, made.height(u, v))
+            );
+          }
+        }
+      }
+
+      (POOLS as { depth: number }).depth = depth;
+
+      return heights;
+    })(),
+    grass: number[] = [];
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!swampAt(x, y)) {
+        over(x, y).forEach(([u, v]) =>
+          grass.push(
+            Math.abs(pooled.height(u, v) - (dry.get(`${u},${v}`) ?? NaN))
+          )
+        );
+      }
+    }
+  }
+
+  // Where swamp meets grassland, or a square built on, the land's the same a hair either side of the edge, at 40
+  //  points along each.
+  const seams: string[] = [];
+
+  [
+    [2, 2],
+    [6, 5],
+    [7, 6],
+    [10, 2],
+  ].forEach(([x, y]) => {
+    const outline = layout.outline(x!, y!),
+      [cu, cv] = layout.centre(x!, y!);
+
+    outline.forEach((corner, at) => {
+      const next = outline[(at + 1) % outline.length]!;
+
+      for (let step = 0; step < 40; step++) {
+        const along = (step + 0.5) / 40,
+          pu = corner[0] + (next[0] - corner[0]) * along,
+          pv = corner[1] + (next[1] - corner[1]) * along,
+          du = (pu - cu) * 1e-7,
+          dv = (pv - cv) * 1e-7,
+          gap = Math.abs(
+            pooled.height(pu - du, pv - dv) - pooled.height(pu + du, pv + dv)
+          );
+
+        if (gap > 1e-5) {
+          seams.push(`${x},${y} ${at}@${along}: ${gap}`);
+        }
+      }
+    });
+  });
+
+  const middles = [
+      [2, 2],
+      [6, 5],
+      [8, 7],
+    ].map(([x, y]) => {
+      const [cu, cv] = layout.centre(x!, y!);
+
+      return Math.min(
+        ...Array.from({ length: 24 }, (_, at) => {
+          const turn = (at / 24) * Math.PI * 2;
+
+          return pooled.height(
+            cu + Math.cos(turn) * 0.25,
+            cv + Math.sin(turn) * 0.25
+          );
+        }),
+        pooled.height(cu, cv)
+      );
+    }),
+    steps = stepsIn(
+      pooled,
+      layout,
+      [
+        [2, 2],
+        [6, 5],
+        [7, 5],
+        [8, 6],
+        [7, 7],
+      ],
+      () => false
+    );
+
+  expect(
+    `${topologyId}: a swamp has pools under the water, a lake's, dry round its middles; the grassland round it never dips; a square built on has none; and no step across an edge`,
+    [
+      lone.length > 0,
+      block.length > lone.length,
+      [...lone, ...block].every(([u, v]) => pooled.sample(u, v).lake > 0.5),
+      Math.min(...[...lone, ...block].map(([u, v]) => pooled.height(u, v))) <
+        -0.02,
+      middles.every((at) => at > 0),
+      // The grassland as it is with no pools.
+      grass.length > 0 && grass.every((at) => at < 1e-12),
+      built.length,
+      steps,
+      seams.slice(0, 3),
+    ],
+    [true, true, true, true, true, true, 0, [], []]
+  );
+});
 
 if (failures.length > 0) {
   process.stderr.write(

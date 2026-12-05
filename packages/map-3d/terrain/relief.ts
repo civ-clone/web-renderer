@@ -225,6 +225,8 @@ type Square = {
   peak: { u: number; v: number; scale: number };
   // A `knolls` terrain's hills, from its middle (`knollsOf`); none for any other.
   knolls: readonly Knoll[];
+  // Whether it's a `pools` terrain built on (`ReliefSource#builtAt`), round which there are no pools (`POOLS`).
+  built: boolean;
 };
 
 /** How far a peak can stand off its square's middle, and a terrain's colour reach past its edge, in world units. */
@@ -439,6 +441,35 @@ export const dunesOf = (
     return rise * how;
   };
 };
+
+/**
+ * A swamp's pools (#1366): a `pools` terrain's land dips as much as `depth` under its own level where noise of about
+ *  `cell` across (a second, of `wobble` that, roughening its shores) is over `noise[0]`, all of it from `noise[1]`, so
+ *  there's open water, a lake's (`terrain/lakes.ts`), in patches between the reeds. Fewer towards the swamp's edge: none
+ *  where `share[0]` or less of the land round it is a `pools` terrain's, by the blend's weights, as at its edge with
+ *  any other land, all of it from `share[1]`. Only on a `pools` terrain's own squares seen and not built on
+ *  (`ReliefSource#builtAt`): none on any other land, nor on one built on, so a city or a fort stands on dry land, nor
+ *  on one never seen; rising from none at the edge of any such square beside it to all of it `dry` from it, so there's
+ *  no step. None within `kept[0]` of the middle of a square of water, all of it from `kept[1]`, so a swamp's coast
+ *  shelves gently into the sea's water or a lake's, its pools inland. And none within `level[0]` of a square's middle,
+ *  all of it from `level[1]`, so a unit's stand (`STAND_REACH`, 0.2) is on dry land, past it by about a step of the
+ *  land's mesh (0.125), as its triangles under the stand's rim reach that far. Each of these limits shrinks the pools
+ *  towards it, raising the noise they need by up to `shrink`, which none reaches, rather than making them shallower, so
+ *  even the smallest has a steep shore, not a scrap of water barely under the surface. Its water's wholly a lake's from
+ *  `lake` of a pool, so even its shallowest edge is.
+ */
+export const POOLS = {
+  cell: 0.6,
+  wobble: 0.4,
+  noise: [-0.08, 0.12],
+  depth: 0.07,
+  share: [0.3, 0.6],
+  kept: [0.9, 1.15],
+  dry: 0.1,
+  shrink: 1.5,
+  level: [0.3, 0.45],
+  lake: 0.08,
+} as const;
 
 export const HILL_RIDGES = {
   length: [0.4, 0.75],
@@ -694,6 +725,15 @@ export const createRelief = ({
     hillShift = periodicNoise({ cell: 1.7, period, seed: seed + 9 }),
     // The dunes' crests (`DUNES`): which way they bend, and how much of them there is, over the world.
     dunes = dunesOf(period, seed),
+    // Where a swamp's pools are (`POOLS`).
+    pools = fractalNoise([
+      periodicNoise({ cell: POOLS.cell, period, seed: seed + 12 }),
+      periodicNoise({
+        cell: POOLS.cell * POOLS.wobble,
+        period,
+        seed: seed + 13,
+      }),
+    ]),
     // Which noise each shape rides on. Noise depends on the point alone, not the square, so each is taken once a point.
     noiseFor: {
       [shape in ReliefShape]: 'rolling' | 'ridged' | 'dunes' | null;
@@ -704,6 +744,7 @@ export const createRelief = ({
       peaked: 'ridged',
       knolls: 'rolling',
       dunes: 'dunes',
+      pools: null,
     };
 
   // Every square's terrain, by its index on the world, and what it was read as, to tell which have changed since. And
@@ -809,12 +850,20 @@ export const createRelief = ({
       ([nx, ny]) => source.riverAt?.(nx, ny) !== true && !source.waterAt(nx, ny)
     );
 
+  // Whether the square at (`x`, `y`), named `name`, is a `pools` terrain built on, which has none (`POOLS`).
+  const builtPools = (x: number, y: number, name: string): boolean =>
+    terrainEntry(name).relief.shape === 'pools' &&
+    source.builtAt?.(x, y) === true;
+
   const readAs = (x: number, y: number): string => {
     const name = source.terrainAt(x, y);
 
     return name === 'Unknown'
       ? name
       : `${name}${source.waterAt(x, y) ? ' water' : ''}${
+          // Built on, or not, where it's a swamp's: only there, as its pools are drawn in.
+          builtPools(x, y, name) ? ' built' : ''
+        }${
           source.riverAt?.(x, y) === true
             ? // Built on, or not, where it's a river on its own: a pond only where it's not. Only there, as building
               //  anywhere else changes no land.
@@ -919,6 +968,7 @@ export const createRelief = ({
             entry.relief.shape === 'knolls'
               ? knollsOf(x, y, seed, insides[y & 1] ?? 0)
               : [],
+          built: !unknown && builtPools(x, y, names[at] ?? ''),
         };
       }
 
@@ -940,6 +990,7 @@ export const createRelief = ({
         unknown,
         peak,
         knolls: [],
+        built: false,
       };
     });
 
@@ -2063,8 +2114,14 @@ export const createRelief = ({
 
     let total = 0,
       blended = 0,
-      // The Hills squares' part of the height's weights, for their ridges (`HILL_RIDGES`).
+      // The Hills squares' part of the height's weights, for their ridges (`HILL_RIDGES`); and the swamps', not built
+      //  on, for their pools (`POOLS`).
       hilly = 0,
+      pooled = 0,
+      // For pools: how far the nearest square of water's middle is, within the blend's reach; and the nearest square of
+      //  land with none, built on (`Square#built`) or never seen, from its outline.
+      fromKept = Infinity,
+      fromDry = Infinity,
       peaks = 0,
       shades = 0,
       // Each surface's share, weighed as the colour is, but of squares seen alone: a square never seen has none.
@@ -2143,6 +2200,24 @@ export const createRelief = ({
 
         if (relief.shape === 'knolls' && !square.unknown && !square.water) {
           hilly += w;
+        }
+
+        if (
+          relief.shape === 'pools' &&
+          !square.unknown &&
+          !square.water &&
+          !square.built
+        ) {
+          pooled += w;
+        }
+
+        if (square.water && !square.unknown) {
+          fromKept = Math.min(fromKept, Math.hypot(u - cu, v - cv));
+        } else if (
+          at !== own &&
+          (square.unknown || relief.shape !== 'pools' || square.built)
+        ) {
+          fromDry = Math.min(fromDry, fromOutline(u - cu, v - cv, y & 1));
         }
 
         if (square.lake !== null && !square.unknown) {
@@ -2281,7 +2356,37 @@ export const createRelief = ({
                 )
               );
             })(),
-      carried = (total > 0 ? blended / total : 0) + mountains + knolled,
+      // Where there's a swamp's pool (`POOLS`), as much as there is: as a lake's water, whatever its height, so its
+      //  shore's a lake's; and how far the land dips under it. Each limit shrinks the pools towards it, by raising the
+      //  noise they need, rather than making them shallower, so they keep their steep shores to the end.
+      pooledHere =
+        pooled === 0 ||
+        ownSquare.relief.shape !== 'pools' ||
+        ownSquare.built ||
+        ownSquare.water
+          ? 0
+          : smooth(POOLS.share[0], POOLS.share[1], pooled / total) *
+            smooth(POOLS.kept[0], POOLS.kept[1], fromKept) *
+            smooth(0, POOLS.dry, fromDry) *
+            (() => {
+              const [ou, ov] = layout.centre(x0, y0);
+
+              return smooth(
+                POOLS.level[0],
+                POOLS.level[1],
+                Math.hypot(u - ou, v - ov)
+              );
+            })(),
+      poolShare =
+        pooledHere === 0
+          ? 0
+          : smooth(
+              POOLS.noise[0],
+              POOLS.noise[1],
+              pools(u, v) - (1 - pooledHere) * POOLS.shrink
+            ),
+      dip = POOLS.depth * poolShare,
+      carried = (total > 0 ? blended / total : 0) + mountains + knolled - dip,
       // How much of the whole blend it takes, water squares and all, rather than the land squares' alone (squares never
       //  seen count as land for colour, though they've no surface): all of it `SEA_FLOOR_FADE` under the sea's level,
       //  none at it or above, smoothly between, the two results mixed rather than the squares' weights scaled, so the
@@ -2354,11 +2459,13 @@ export const createRelief = ({
       //  (`LAKE_WATER_WEIGHT`): mostly the water's within a lake, so a lake's banks beside the sea too take a little of
       //  the sea's there; the land's where no water square reaches; and blended as smoothly as the kernel's weights
       //  between, rather than stepping where a water square's reach ends (#1530).
-      lake:
+      lake: Math.max(
+        smooth(0, POOLS.lake, poolShare),
         waterWeight + besideWeight > 0
           ? (LAKE_WATER_WEIGHT * lakeWeight + besideLakeWeight) /
-            (LAKE_WATER_WEIGHT * waterWeight + besideWeight)
-          : 0,
+              (LAKE_WATER_WEIGHT * waterWeight + besideWeight)
+          : 0
+      ),
       unseen: false,
     };
   };

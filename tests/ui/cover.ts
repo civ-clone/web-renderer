@@ -348,10 +348,11 @@ expect(
 
     // The sea's edge (`SHORE`, #1508): along a row across a coast of each land, how wide the foam is, and the water
     //  clear over the land, by how steeply the land under it falls away, from its heights a mesh point (an eighth)
-    //  either side, as the sea reads them; and how wide the foam was by depth alone (under 0.01 deep).
+    //  either side, as the sea reads them; and how wide the foam was by depth alone (under 0.01 deep). From the middle
+    //  of the last square of land, so a swamp's pools inland (`POOLS`), which keep off the coast, aren't counted.
     const span = 1 / 8,
       step = 0.002,
-      [rowFrom, row] = layout.centre(2, 5),
+      [rowFrom, row] = layout.centre(5, 5),
       [rowTo] = layout.centre(9, 5),
       edges = (['Swamp', 'Grassland', 'Hills'] as const).map((kind) => {
         const relief = reliefOf((x) => (x >= 6 ? 'Ocean' : kind)),

@@ -94,6 +94,9 @@ export type SquareOverlay = {
   // For fields, its neighbours that are the sea, by offset: where no river runs through it, the channel feeding its
   //  ditches comes from the nearest (`feederOf`). None where it has no fields.
   watered?: (readonly [number, number])[];
+  // Where something floats on its still water (`Growth#floating`), its neighbours that are the sea, by offset: none
+  //  floats on the sea's water at its shore (`LILY_PADS`).
+  seaward?: (readonly [number, number])[];
   // For woods, its neighbours of the same woods that grow them (`Growth#canopy`), by offset: the canopy runs across
   //  to them. Not one on a city's lot, or cleared (fields, a fortress, an airbase), or never seen.
   woods: (readonly [number, number])[];
@@ -391,6 +394,13 @@ export const overlayFor = (
   // The sea beside it, seen, which its fields can be fed from.
   if (overlay.irrigation !== null) {
     overlay.watered = neighbours
+      .filter(({ tile }) => SEA.includes(tile.terrain?._ ?? ''))
+      .map(({ offset }) => offset);
+  }
+
+  // The sea beside it, where something floats on its water, which keeps off the sea's.
+  if (growthOf(tile.terrain?._ ?? 'Unknown')?.floating !== undefined) {
+    overlay.seaward = neighbours
       .filter(({ tile }) => SEA.includes(tile.terrain?._ ?? ''))
       .map(({ offset }) => offset);
   }

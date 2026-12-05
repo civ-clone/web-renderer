@@ -18,7 +18,9 @@ export type ReliefShape =
   // A few rounded hills of their own sizes on each square, each inside it, over gentle swells (#1511).
   | 'knolls'
   // Dunes: long crests across the wind, gentle on its side and steep on the other, running on across squares (#1366).
-  | 'dunes';
+  | 'dunes'
+  // Level, but for shallow pools dipping under the water here and there, away from its edges and its middle (#1366).
+  | 'pools';
 
 export type Relief = {
   // The height the terrain sits at.
@@ -123,7 +125,7 @@ export const terrainTable: { readonly [terrain: string]: TerrainEntry } = {
   },
   // A low, wet hollow, close to the water.
   Swamp: {
-    relief: { base: 0.005, roughness: 0.004, shape: 'flat' },
+    relief: { base: 0.005, roughness: 0.004, shape: 'pools' },
     colour: '#4f5b3d',
     surface: 'mud',
   },
