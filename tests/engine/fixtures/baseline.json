@@ -15,8 +15,8 @@
   "note": "Stage 4 checksum: every non-transient field of every saveable entity, via stateKeys(). The Stage 0 numbers (7d6b6b04 / 73a0cc05 / 3431063b) held unchanged through Stages 1-3 and are NOT comparable with these — the widening is what ended that comparability, and it was done in a commit of its own so the discontinuity has exactly one cause. snapshots.*.state carries the entity and field counts beside the hash, so a drift says how much moved as well as that something did. Regenerated once in Stage 5: tagging `base-trade-rate-research` as `ResearchTradeRate` changed that entity`s id prefix, since ids key on the tag. Verified to be the only difference by normalising ids out of both DTO dumps and comparing — `_` still reports `Research`, so nothing the renderer reads moved. Regenerated again in Stage 6: `Rule` gained an `_id` field, and a rule is reachable through `Unit._busy`, so `_id: null` now appears in the DTO for every fortified unit. Turn 1 is unchanged because nothing is fortified yet. That leak is what fixing `_busy` removes, which will move these numbers once more and shrink them. Since then it has been regenerated whenever a change was meant to alter play (each such PR says so). #253 widened it again, in a commit of its own: the city builds and city growth registries are now hashed too, so all three checkpoints moved with play unchanged. #194 then changed play (Auto, and computer players choosing improvements by need), regenerated in the lockfile commit that brought it in, and #378 again (computer players ranking units with improvements and Wonders), likewise, as did #30 (the Great Wall and the United Nations keeping other leaders peaceful towards their owner), #31 (the terrain, City Walls and fortified defence bonuses of Civ1 in combat), #115 with #236 (Isaac Newton's College and Hoover Dam taking effect, Michelangelo's Chapel and J.S. Bach's Cathedral as in v474.05), and #241 with #380 (buy prices as in v474.05, and no unit purchases in civil disorder: one Spend rule fewer, and the prices in the DTO change, but play does not). #31 (selling an improvement: a Sell and a Sold rule more, and each improvement's saleValue in the DTO) changes no play, though turn 50's state hash moves: the sale values built for the turn-10 DTO take ids, so entities created after it are numbered differently. Random calls and entity and field counts are unchanged. #459 shrinks the DTO: a player's units no longer include its destroyed ones. Play does not change. #965 changes no play either, though turn 50's checksum, state hash and DTO move: the rule dropping obsolete builds at a discovery no longer lists everything each city could build, and those items took ids, so entities created after it are numbered differently. Random calls and entity and field counts are unchanged (tests/engine/fixtures/NOTES.md).",
   "checksums": {
     "1": "3fa76a42",
-    "10": "5c342a72",
-    "50": "e8cd02b7"
+    "10": "64f1d95e",
+    "50": "0add7c7c"
   },
   "snapshots": {
     "1": {
@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1198,
+        "total": 1202,
         "byType": {
           "Action": 75,
           "ActionPerformed": 1,
@@ -134,7 +134,7 @@
           "BarbarianActivityLevel": 5,
           "Barbarians": 1,
           "BaseYield": 112,
-          "Build": 107,
+          "Build": 111,
           "BuildCost": 76,
           "BuildCostModifier": 1,
           "BuildingCancelled": 2,
@@ -252,12 +252,12 @@
       "state": {
         "entities": 2483,
         "fields": 9827,
-        "hash": "709c64c3"
+        "hash": "c3266290"
       },
       "dto": {
-        "objects": 2342,
-        "bytes": 412672,
-        "hash": "c4ccce99"
+        "objects": 2336,
+        "bytes": 411667,
+        "hash": "87977085"
       },
       "registries": {
         "cities": 4,
@@ -375,7 +375,7 @@
       "randomCalls": 8643,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1198,
+        "total": 1202,
         "byType": {
           "Action": 75,
           "ActionPerformed": 1,
@@ -395,7 +395,7 @@
           "BarbarianActivityLevel": 5,
           "Barbarians": 1,
           "BaseYield": 112,
-          "Build": 107,
+          "Build": 111,
           "BuildCost": 76,
           "BuildCostModifier": 1,
           "BuildingCancelled": 2,
@@ -513,12 +513,12 @@
       "state": {
         "entities": 2512,
         "fields": 10042,
-        "hash": "7e7fb2b0"
+        "hash": "ff8bdc09"
       },
       "dto": {
-        "objects": 62493,
-        "bytes": 10971459,
-        "hash": "52f82711"
+        "objects": 62439,
+        "bytes": 10962156,
+        "hash": "3e8237c2"
       },
       "registries": {
         "cities": 5,
@@ -829,7 +829,7 @@
       "randomCalls": 8902,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1198,
+        "total": 1202,
         "byType": {
           "Action": 75,
           "ActionPerformed": 1,
@@ -849,7 +849,7 @@
           "BarbarianActivityLevel": 5,
           "Barbarians": 1,
           "BaseYield": 112,
-          "Build": 107,
+          "Build": 111,
           "BuildCost": 76,
           "BuildCostModifier": 1,
           "BuildingCancelled": 2,

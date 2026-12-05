@@ -642,3 +642,19 @@ so no square is sent again for one.
 
 The checksums (`3fa76a42 / 5c342a72 / e8cd02b7`), state counts, rule totals and
 random-call counts are unchanged: nothing in the engine changes.
+
+## Accepted change: the Wonders of the sea need a coastal city (#847)
+
+civ1-enhanced's new `coastal-wonders` set, on to start with, adds four `Build`
+rules (rule totals 1198 → 1202, `Build` 107 → 111 at every checkpoint), one each
+refusing the Colossus, the Lighthouse, Magellan's Expedition and Darwin's Voyage
+to a city that isn't on the coast. Play doesn't change: every city chooses what it
+chose before. But an inland
+city's list of what it can build now holds fewer items, and each of those takes
+an id, so the entities made after them are numbered differently. The turn 1
+checksum holds (`3fa76a42`); turns 10 and 50 move (`5c342a72 / e8cd02b7` →
+`64f1d95e / 0add7c7c`), with the state hashes and the DTO's object counts, bytes
+and hashes (turn 10: 2342 → 2336 objects, 412672 → 411667 bytes; turn 50:
+62493 → 62439, 10971459 → 10962156). The state's entity and field counts and the
+random-call counts are unchanged. Run again with the rules' coast check made to
+pass, only the rule totals differ from the previous `baseline.json`.
