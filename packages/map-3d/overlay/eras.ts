@@ -13,6 +13,37 @@ import type { Lot } from './sprawl';
 export type Roofing = 'hipped' | 'gabled' | 'conical' | 'flat';
 
 /**
+ * The detail a building's walls are drawn with (#1573, `overlayMaterial.ts`), worked out where each point is on them
+ *  (`Facade`): none (daub, as a hut's), narrow windows (stone), a timber frame, a line at each floor with windows
+ *  (stucco), windows (brick and plaster), or bands of glass. Only what's a storey across: finer detail, courses or
+ *  tiles, is under a pixel at the nearest the camera comes, so isn't drawn.
+ */
+export const FACADE = {
+  daub: 0,
+  stone: 2,
+  timber: 3,
+  stucco: 4,
+  brick: 5,
+  glass: 6,
+  plaster: 7,
+} as const;
+
+/** One of a building's looks' detail (`FACADE`). */
+export type FacadeStyle = (typeof FACADE)[keyof typeof FACADE];
+
+/**
+ * What a building's walls are drawn with: their look's detail (`style`), how tall a storey is, where they're measured
+ *  up from (the ground at its highest under them), and whether they're round, along which they're measured round
+ *  rather than face by face.
+ */
+export type Facade = {
+  style: FacadeStyle;
+  storey: number;
+  base: number;
+  round?: boolean;
+};
+
+/**
  * How an era's buildings look: their walls' and roofs' colours, each building's seeded, none its owner's, which its
  *  name carries; how tall a storey is; how high a roof rises over its eaves, as a share of its width (a flat roof's
  *  slab); its shape, round walls under a cone; and how many storeys a building has, from its lot's (`Lot#storeys`: one
@@ -25,6 +56,8 @@ export type EraLook = {
   rise: number;
   roofing: Roofing;
   storeys: (lotStoreys: number) => number;
+  // Its walls' detail (`FACADE`).
+  wallStyle: FacadeStyle;
 };
 
 /** The colours a city's roofs come in, each building's seeded, with no era. */
@@ -48,6 +81,7 @@ export const UNDATED: EraLook = {
   rise: ROOF_RISE,
   roofing: 'hipped',
   storeys: (lotStoreys) => lotStoreys,
+  wallStyle: FACADE.plaster,
 };
 
 /** Each era's buildings. */
@@ -60,6 +94,7 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     rise: 0.55,
     roofing: 'conical',
     storeys: () => 1,
+    wallStyle: FACADE.daub,
   },
   // Whitewashed stone under low terracotta roofs.
   classical: {
@@ -69,6 +104,7 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     rise: 0.22,
     roofing: 'hipped',
     storeys: (lotStoreys) => lotStoreys,
+    wallStyle: FACADE.stone,
   },
   // Timber and plaster under steep gables of slate, shingle and thatch, their gable ends to the street.
   medieval: {
@@ -78,6 +114,7 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     rise: 0.6,
     roofing: 'gabled',
     storeys: (lotStoreys) => lotStoreys,
+    wallStyle: FACADE.timber,
   },
   // Ochre stucco under hipped roofs of tile, a little taller a storey.
   renaissance: {
@@ -87,6 +124,7 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     rise: 0.35,
     roofing: 'hipped',
     storeys: (lotStoreys) => lotStoreys,
+    wallStyle: FACADE.stucco,
   },
   // Brick terraces under slate, a storey taller.
   industrial: {
@@ -96,6 +134,7 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     rise: 0.28,
     roofing: 'gabled',
     storeys: (lotStoreys) => lotStoreys + 1,
+    wallStyle: FACADE.brick,
   },
   // Concrete and glass blocks with flat roofs, twice as many storeys and one more, so those near the middle, taller as
   //  the city grows, stand over the rest; nine at the most, so a big city's middle doesn't tower without limit over
@@ -107,6 +146,7 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     rise: 0.05,
     roofing: 'flat',
     storeys: (lotStoreys) => Math.min(TOWERS, lotStoreys * 2 + 1),
+    wallStyle: FACADE.glass,
   },
 };
 

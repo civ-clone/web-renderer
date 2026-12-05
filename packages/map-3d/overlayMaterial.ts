@@ -18,6 +18,79 @@ import {
 import { FIELD_TILE, SURFACE_SIZE, fieldTexture } from './terrain/surfaces';
 import { WIND_GLSL, WindUniforms, replaced, windUniforms } from './wind';
 
+/**
+ * A building's walls' detail (#1573), worked out where each point is on them (`OverlayMesh#facade`: how far
+ *  along, how far up, its look, `FACADE` in `overlay/eras.ts`, and how tall a storey is): what its colour's scaled by,
+ *  and how rough it is. Every look's worked out and the building's own kept, as how fast a pattern changes from pixel
+ *  to pixel (`fwidth`) can't be taken inside a branch; and each pattern fades to its average where it's finer than a
+ *  pixel, so a far city doesn't shimmer.
+ */
+export const FACADE_GLSL = `
+// How much of a band \`halfWidth\` either side of each whole number of \`x\` covers here, smoothed over a pixel, and
+//  none where the bands come closer than a few pixels apart.
+float facadeLines(float x, float halfWidth) {
+  float w = fwidth(x);
+  float d = abs(fract(x + 0.5) - 0.5);
+
+  return (1.0 - smoothstep(halfWidth - w, halfWidth + w, d)) * (1.0 - smoothstep(0.15, 0.35, w));
+}
+
+// How much of the part from \`from\` to \`to\` of each whole number's cell of \`x\` covers here, smoothed over a pixel,
+//  and none where the cells come closer than a few pixels apart.
+float facadeSpan(float x, float from, float to) {
+  float w = fwidth(x);
+  float c = fract(x);
+
+  return smoothstep(from - w, from + w, c) * (1.0 - smoothstep(to - w, to + w, c)) * (1.0 - smoothstep(0.15, 0.35, w));
+}
+
+float facadeHash(vec2 cell) {
+  return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+// What a building's colour's scaled by (x) and how rough it is (y, or -1 to leave it), where it's \`facade\`.
+vec2 facadeDetail(vec4 facade) {
+  float along = facade.x;
+  float up = facade.y;
+  float style = facade.z;
+  float storey = max(facade.w, 1e-4);
+  float is[8];
+
+  for (int at = 0; at < 8; at++) {
+    is[at] = 1.0 - step(0.5, abs(style - float(at)));
+  }
+
+  float floors = up / storey;
+  // Windows: a row of them each storey, each in its own share of the wall along it, none below the ground floor.
+  float overGround = step(0.0, up);
+  float windowRow = facadeSpan(floors, 0.32, 0.72) * overGround;
+  float windows = windowRow * facadeSpan(along / (storey * 0.8), 0.32, 0.68);
+  float narrow = windowRow * facadeSpan(along / (storey * 0.8), 0.4, 0.6);
+  // Glass: a band of it each storey, broken by mullions, a floor's slab between.
+  float glassRow = facadeSpan(floors, 0.18, 0.86) * overGround;
+  float glass = glassRow * (1.0 - facadeLines(along / (storey * 0.45), 0.08));
+  float lit = step(0.82, facadeHash(floor(vec2(along / (storey * 0.45), floors))));
+  // A timber frame: beams at each floor and at even spaces along, with a brace across between.
+  float beams = max(
+    facadeLines(floors, 0.07),
+    facadeLines(along / (storey * 0.6), 0.07)
+  );
+  float braces = facadeLines((along / (storey * 0.6)) + floors, 0.05);
+
+  float scale =
+    is[2] * (1.0 - narrow * 0.5) +
+    is[3] * (1.0 - max(beams, braces * 0.8) * 0.58) * (1.0 - narrow * 0.4) +
+    is[4] * (1.0 - facadeLines(floors, 0.05) * 0.12) * (1.0 - windows * 0.5) +
+    (is[5] + is[7]) * (1.0 - windows * 0.5) +
+    is[6] * mix(1.0, mix(0.42, 1.3, lit), glass) +
+    (1.0 - is[2] - is[3] - is[4] - is[5] - is[6] - is[7]);
+  // Glass shines; the rest's as rough as it was.
+  float rough = is[6] * glass > 0.5 ? 0.3 : -1.0;
+
+  return vec2(scale, rough);
+}
+`;
+
 // The fields' texture, made once for the page: it's the same for every world.
 let fieldMade: Uint8Array | null = null;
 
@@ -65,6 +138,8 @@ export const overlayMaterial = (
     shader.vertexShader = `attribute vec2 grain;
 attribute vec2 grainShift;
 attribute vec4 sway;
+attribute vec4 facade;
+varying vec4 vFacade;
 varying vec2 vGrain;
 varying vec2 vGrainShift;
 varying vec2 vFieldGround;
@@ -73,6 +148,7 @@ ${WIND_GLSL}${replaced(
         shader.vertexShader,
         '#include <begin_vertex>',
         `#include <begin_vertex>
+  vFacade = facade;
   vGrain = grain;
   vGrainShift = grainShift;
   // Where it is on its chunk's ground, east and south of its corner, the same at every copy of the world; and where
@@ -91,6 +167,8 @@ ${WIND_GLSL}${replaced(
     )}`;
     shader.fragmentShader = `uniform sampler2D fieldGrain;
 uniform float fieldTile;
+varying vec4 vFacade;
+${FACADE_GLSL}
 varying vec2 vGrain;
 varying vec2 vGrainShift;
 varying vec2 vFieldGround;
@@ -105,12 +183,16 @@ ${shader.fragmentShader
   vec2 fieldOnChunk = vec2(dot(vFieldGround, vGrain), dot(vFieldGround, vec2(-vGrain.y, vGrain.x)));
   vec2 fieldAt = (fieldOnChunk + vGrainShift) / fieldTile;
   vec4 fieldDetail = texture2D(fieldGrain, fieldAt);
-  diffuseColor.rgb *= mix(1.0, 0.5 + fieldDetail.r, fieldShare);`
+  diffuseColor.rgb *= mix(1.0, 0.5 + fieldDetail.r, fieldShare);
+  // A building's walls' and roof's detail (#1573): none where it's not one.
+  vec2 facadeShade = facadeDetail(vFacade);
+  diffuseColor.rgb *= facadeShade.x;`
   )
   .replace(
     '#include <roughnessmap_fragment>',
     `#include <roughnessmap_fragment>
-  roughnessFactor = mix(roughnessFactor, fieldDetail.a, fieldShare);`
+  roughnessFactor = mix(roughnessFactor, fieldDetail.a, fieldShare);
+  roughnessFactor = facadeShade.y < 0.0 ? roughnessFactor : facadeShade.y;`
   )
   .replace(
     '#include <normal_fragment_maps>',
@@ -125,7 +207,7 @@ ${shader.fragmentShader
   normal = normalize(normal + fieldTurned - dot(fieldTurned, normal) * normal);`
   )}`;
   };
-  material.customProgramCacheKey = () => 'overlay-field-grain';
+  material.customProgramCacheKey = () => 'overlay-field-grain-facade';
 
   return { material, grain };
 };
