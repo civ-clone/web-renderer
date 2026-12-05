@@ -6513,13 +6513,15 @@ export const RUIN_ROOMS = [0.2, 0.17, 0.14, 0.11, 0.08] as const;
 
 /**
  * The glow round a ruin yet to be found (`glow.ts`): how far it reaches, of the ruin's room; its colour, how much light
- *  it adds at its middle, thinning to none at its edge, and how far over the land it lies.
+ *  it adds at its middle, thinning to none at its edge; and how far over the land it lies: over all that's laid flat
+ *  on it (`LIFT`, up to 0.024) and the rivers' water, and the land where it bulges between the glow's points, so they
+ *  take its light rather than hiding it. Writing no depth, it hides nothing under it.
  */
 export const RUIN_GLOW = {
   reach: 2.4,
   css: '#ffcf6b',
   alpha: 0.75,
-  lift: 0.004,
+  lift: 0.035,
 } as const;
 
 // How far a ruin's laid out reaches from its middle, before it's drawn to fit its room.

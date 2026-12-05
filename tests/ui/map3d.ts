@@ -9050,7 +9050,7 @@ expect(
 
   // Plants that sway in the wind in sight (#1512): the stage blows them by the clock, and frames go on for them, with
   //  nothing idling; with motion reduced, they're stilled, and the frames stop; drawn back past where units idle, they
-  //  stop, stilled (so a ruin's glint isn't left mid-flash); and with none in sight, none go on.
+  //  stop, stilled (so a ruin's glow isn't left at its brightest); and with none in sight, none go on.
   {
     idleSays.idling = false;
     beastsSay.idling = false;

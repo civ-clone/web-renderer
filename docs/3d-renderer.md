@@ -1152,15 +1152,16 @@ How plants are placed:
     stones, each as its terrain grows (`RUIN_GROWTH`, through the set's plants): no moss or ivy in a desert, and no
     tree where none would grow.
   - **A glow** (`glow.ts`), to catch the eye while it's yet to be found: a soft pool of warm gold light on the land
-    round the ruin, 2.4 times as far across as the ruin's room (`RUIN_GLOW`), brightest at its middle and thinning to
-    nothing at its edge. It's laid in the overlay as smog is (`Layer#haze`, into `OverlayMesh#glow`, smooth rather than
-    in wisps), and drawn adding its light to the land and what's on it (`glowMaterial`, additive, writing no depth), so
-    the ruin's stones and what grows round it stand in it rather than being hidden. Over 3.6 seconds (`GLOW.cycle`) it
-    slowly brightens and fades, from a third of its light to all of it, by the wind's uniforms (`glowPhase`, set by
-    `blow`), so its square's chunk is drawn again while it's in sight, as one with plants that sway is. Where less
-    motion's asked for, or the camera's drawn back past where plants sway, it shines steadily at 0.7 of its light, so
-    it's still seen. In the distance it fades into the haze with the land, rather than taking the haze's colour, which
-    added would brighten it. It goes with the hut, when the hut's entered.
+    round the ruin, 2.4 times as far across as the ruin's room (`RUIN_GLOW`), 0.035 over the land, over the fields,
+    roads and rivers' water laid on it, brightest at its middle and thinning to nothing at its edge. It's laid in the
+    overlay as smog is (`Layer#haze`, into `OverlayMesh#glow`, smooth rather than in wisps), and drawn adding its light
+    to the land and what's on it (`glowMaterial`, additive, writing no depth), so the ruin's stones and what grows round
+    it stand in it rather than being hidden. Over 3.6 seconds (`GLOW.cycle`) it slowly brightens and fades, from a third
+    of its light to all of it, by the wind's uniforms (`glowPhase`, set by `blow`), so its square's chunk is drawn again
+    while it's in sight, as one with plants that sway is. Where less motion's asked for, or the camera's drawn back past
+    where plants sway, it shines steadily at 0.7 of its light, so it's still seen. In the distance it fades into the
+    haze with the land, rather than taking the haze's colour, which added would brighten it. It goes with the hut, when
+    the hut's entered.
 
 ### 5.3 Rivers
 
