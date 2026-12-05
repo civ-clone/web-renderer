@@ -1681,10 +1681,11 @@ ids.forEach((topologyId) => {
           .map((direction) => topology.neighbour(x, y, direction as never))
           .filter((square): square is [number, number] => square !== null),
       hills = ['4,4', '5,4', '4,5'],
-      reliefOf = (hillRidges: boolean) =>
+      reliefOf = (hillRidges: boolean, seed: number) =>
         createRelief({
           layout,
           hillRidges,
+          seed,
           source: {
             ...sourceFor(topology, (x, y) =>
               hills.includes(`${x},${y}`) ? 'Hills' : 'Grassland'
@@ -1692,10 +1693,10 @@ ids.forEach((topologyId) => {
             edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
           },
         }),
-      ridged = reliefOf(true),
-      knolled = reliefOf(false),
-      lowest = (x: number, y: number): number => {
-        const [cu, cv] = layout.centre(x, y),
+      lowest = (x: number, y: number, seed: number): number => {
+        const ridged = reliefOf(true, seed),
+          knolled = reliefOf(false, seed),
+          [cu, cv] = layout.centre(x, y),
           outline = layout.outline(x, y);
 
         return Math.min(
@@ -1716,7 +1717,11 @@ ids.forEach((topologyId) => {
 
     expect(
       'on staggered iso, a square of hills with no ridge of its own keeps its knolls, while one with a ridge has them lower',
-      [lowest(4, 4) >= -1e-12, lowest(5, 4) < -1e-3],
+      // With a few seeds, as a ridge is now and then left out (`HILL_RIDGES.gaps`).
+      [
+        [1, 2, 3, 4].every((seed) => lowest(4, 4, seed) >= -1e-12),
+        [1, 2, 3, 4].some((seed) => lowest(5, 4, seed) < -1e-3),
+      ],
       [true, true]
     );
   }
@@ -1924,12 +1929,39 @@ ids.forEach((topologyId) => {
         piece(1, 1)!.mv > 0.15 && piece(1, -1)!.mv < -0.15,
         Math.abs(slantOf(piece(1, 0, 0.2)) - (Math.PI / 4 + 0.2)) < 1e-9,
         Math.abs(slantOf(piece(1, 0, -0.4)) - HILL_RIDGES.askew) < 1e-9,
+        // Wiggled on past square to the way between the middles: on round, not snapped back (a half turn round).
+        (() => {
+          const ridge = hillRidgeOf(
+            1,
+            1,
+            40,
+            1,
+            1,
+            0,
+            (75 * Math.PI) / 180,
+            false,
+            0,
+            0.45
+          );
+
+          return (
+            ridge !== null &&
+            Math.abs(
+              Math.abs(Math.sin(Math.atan2(ridge.dv, ridge.du))) -
+                Math.abs(Math.sin((75 * Math.PI) / 180 + 0.45))
+            ) < 1e-9 &&
+            Math.abs(
+              Math.abs(Math.cos(Math.atan2(ridge.dv, ridge.du))) -
+                Math.abs(Math.cos((75 * Math.PI) / 180 + 0.45))
+            ) < 1e-9
+          );
+        })(),
         spurs.length > 50 &&
           spurs.every(
             (spur) => Math.abs(slantOf(spur) - Math.PI / 4) > Math.PI / 4
           ),
       ],
-      [true, true, true, true, true]
+      [true, true, true, true, true, true]
     );
   }
 }

@@ -470,7 +470,9 @@ export const hillRidgeOf = (
     // A spur's turned a little more its own way.
     slant =
       angle + (spur ? HILL_RIDGES.spurTurn + either(HILL_RIDGES.wiggle, 5) : 0),
-    // How far it's turned from the way between the middles, either way, from it slanting, and wiggled no nearer.
+    // How far it's turned from the way between the middles, either way (a half turn round, as a ridge is the same turned
+    //  a half turn), from it slanting; and wiggled, but no nearer than `askew`. A wiggle's less than twice `askew`, so
+    //  one into that band from either side is turned back out to the side it came from, its slant's.
     way = Math.atan2(bv, bu),
     from = (turn: number): number =>
       ((((turn - way) % Math.PI) + Math.PI * 1.5) % Math.PI) - Math.PI / 2,
@@ -478,7 +480,7 @@ export const hillRidgeOf = (
     wiggled = from(slant + wiggle),
     turned =
       way +
-      (Math.abs(wiggled) >= HILL_RIDGES.askew && wiggled * slanted > 0
+      (Math.abs(wiggled) >= HILL_RIDGES.askew
         ? wiggled
         : Math.sign(slanted) * HILL_RIDGES.askew),
     du = Math.cos(turned),
@@ -1339,38 +1341,40 @@ export const createRelief = ({
           wiggle = HILL_RIDGES.wiggle * hillWiggle(cu + bu / 2, cv + bv / 2),
           moved = hillShift(cu + bu / 2, cv + bv / 2),
           salt = 40 + (dy + 2) * 20 + (dx + 2) * 4,
-          // Left out now and then, so ridges break; and now and then a spur across it too.
-          pieces =
-            chance(x, y, seed, salt + 6) < HILL_RIDGES.gaps
-              ? []
-              : [
-                  hillRidgeOf(
-                    x,
-                    y,
-                    salt,
-                    seed,
-                    bu,
-                    bv,
-                    angle,
-                    false,
-                    moved,
-                    wiggle
-                  ),
-                  chance(x, y, seed, salt + 7) < HILL_RIDGES.spurs
-                    ? hillRidgeOf(
-                        x,
-                        y,
-                        salt + 200,
-                        seed,
-                        bu,
-                        bv,
-                        angle,
-                        true,
-                        moved,
-                        wiggle
-                      )
-                    : null,
-                ];
+          // Left out now and then, so ridges break; and now and then, where there's one, a spur across it too. Rolled
+          //  past every piece's own salts, so neither follows how long or high another is.
+          main =
+            chance(x, y, seed, salt + 400) < HILL_RIDGES.gaps
+              ? null
+              : hillRidgeOf(
+                  x,
+                  y,
+                  salt,
+                  seed,
+                  bu,
+                  bv,
+                  angle,
+                  false,
+                  moved,
+                  wiggle
+                ),
+          pieces = [
+            main,
+            main !== null && chance(x, y, seed, salt + 401) < HILL_RIDGES.spurs
+              ? hillRidgeOf(
+                  x,
+                  y,
+                  salt + 200,
+                  seed,
+                  bu,
+                  bv,
+                  angle,
+                  true,
+                  moved,
+                  wiggle
+                )
+              : null,
+          ];
 
         pieces.forEach((ridge) => {
           if (ridge === null) {
@@ -1385,7 +1389,8 @@ export const createRelief = ({
             own[other] = true;
           }
 
-          const near = (Math.max(ridge.length, ridge.width) + corner) ** 2,
+          // As far from its middle as its ellipse reaches, past its level crest, and a square's corner beyond.
+          const near = (Math.hypot(ridge.length, ridge.width) + corner) ** 2,
             candidates = reachOfRidges[y & 1] ?? [];
 
           for (let at = 0; at < candidates.length; at += 4) {
