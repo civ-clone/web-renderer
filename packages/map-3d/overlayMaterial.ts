@@ -37,8 +37,10 @@ float facadeFade(float w) {
 float facadeLines(float x, float halfWidth) {
   float w = fwidth(x);
   float d = abs(fract(x + 0.5) - 0.5);
+  // Smoothed over no more than its own width, so that it covers no more than its share however close the pixels.
+  float edge = min(w, halfWidth);
 
-  return mix(halfWidth * 2.0, 1.0 - smoothstep(halfWidth - w, halfWidth + w, d), facadeFade(w));
+  return mix(halfWidth * 2.0, 1.0 - smoothstep(halfWidth - edge, halfWidth + edge, d), facadeFade(w));
 }
 
 // How much of the part from \`from\` to \`to\` of each whole number's cell of \`x\` covers here, smoothed over a pixel,
@@ -82,16 +84,18 @@ vec2 facadeDetail(vec4 facade) {
   // Some panes lit: on average as many as are, where the panes are too small to tell apart.
   vec2 pane = vec2(along / (storey * 0.45), floors);
   float lit = mix(0.18, step(0.82, facadeHash(floor(pane))), facadeFade(max(fwidth(pane.x), fwidth(pane.y))));
-  // A timber frame: beams at each floor and at even spaces along, with a brace across between.
-  float beams = max(
-    facadeLines(floors, 0.07),
-    facadeLines(along / (storey * 0.6), 0.07)
-  );
-  float braces = facadeLines((along / (storey * 0.6)) + floors, 0.05);
+  // A timber frame: beams at each floor and at even spaces along, with a brace across between. Each joined to the
+  //  rest as one or the other covers it (a + b - ab), not the more of the two, so it covers as much on average faded as
+  //  drawn.
+  float floorBeams = facadeLines(floors, 0.07);
+  float posts = facadeLines(along / (storey * 0.6), 0.07);
+  float beams = floorBeams + posts - floorBeams * posts;
+  float braces = facadeLines((along / (storey * 0.6)) + floors, 0.05) * 0.8;
+  float frame = beams + braces - beams * braces;
 
   float scale =
     is[2] * (1.0 - narrow * 0.5) +
-    is[3] * (1.0 - max(beams, braces * 0.8) * 0.58) * (1.0 - narrow * 0.4) +
+    is[3] * (1.0 - frame * 0.58) * (1.0 - narrow * 0.4) +
     is[4] * (1.0 - facadeLines(floors, 0.05) * 0.12) * (1.0 - windows * 0.5) +
     (is[5] + is[7]) * (1.0 - windows * 0.5) +
     is[6] * mix(1.0, mix(0.42, 1.3, lit), glass) +
