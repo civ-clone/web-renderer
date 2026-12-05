@@ -762,7 +762,21 @@ blended across squares.
     mouth's or not, however much its water's the sea's (`WaterAt#across`): a river can meet the sea before its level's
     come down to the sea's, and the sea's surface is drawn there from a point read between one over it and one under,
     so half of it would leave the sea there clear, as a line where the river's water ends (#1542);
-  - waves, from moving normal maps;
+  - waves (#1365, `SEA_WAVES` in `water.ts`): five ridges running across it with the wind (`wind.ts`), each fitted to
+    a whole number of times across and down the world, so they meet themselves where it wraps. The two longest
+    (about 1.9 and 1.1 units) are swell, only where it's deep (all of it by 0.06); the three shorter (0.47 to 0.11),
+    chop, everywhere. They're the surface's normals, not its height, so it stays at 0 for all that stands on it, picks
+    and meets it. Each side's lit as it's turned towards the sun or away (`shade`), as from above, as the map mostly
+    is, the sky's barely in it to show them; the sky and the sun's glint follow the normals too. A lake has a third of
+    the chop and no swell; a river's mouth neither, as its water runs on into the sea's. They move by the clock
+    (`Water#move`, `seaPhases`), and stay as they are where less motion's asked for;
+  - surf (`SURF`): lines of foam 0.08 apart by about how far from the shore a point is (`fromShore`), rolling in to it
+    over 4.5 seconds and fading out by 0.3, broken along the shore by noise into pieces; none on a lake or across a
+    river's mouth. The foam along the shore reaches a quarter further out and back as each comes in;
+  - frames: while any of the sea's near the camera and in sight (`MapView3D#waves`, by its squares, `Land#seas`, as
+    rivers flow), it's drawn again at the idle rate. At play's zoom something else nearly always is anyway (plants,
+    fish, rivers): on the debug world, 30 frames a second over open sea and over a coast both before and after, about
+    3.1 ms each; zoomed out, none;
   - sky reflections that grow stronger at a low angle (Fresnel).
 - **Lakes** (#1509, `terrain/lakes.ts`) use the same surface. Civ1 and Civ2 have none of their own: a lake is a body of
   water the engine says is the sea's, joined as the grid's neighbours are, of no more than `LAKE_MOST` (9) squares, with

@@ -531,6 +531,8 @@ export class MapView3D implements MapRenderer {
   #beastIdlers: ReadonlySet<string> = new Set();
   // The rivers flowing near the camera (`#flow`), by their keys (`Land#flowing`), as they were in the last frame.
   #flowers: ReadonlySet<string> = new Set();
+  // The sea's squares near the camera (`#waves`), by their keys (`Land#seas`), as they were in the last frame.
+  #waving: ReadonlySet<string> = new Set();
   // The squares whose fish swim (`Stage#swim`), as units' stacks idle (`idleSquares`), and those fish, by their keys
   //  (`Stage#swimmers`): a whole shoal at once, as they were chosen in the last frame, while any did.
   #swimSquares: ReadonlySet<string> = new Set();
@@ -4277,6 +4279,7 @@ export class MapView3D implements MapRenderer {
       this.#idleBeasts(now, again),
       this.#swim(now, again),
       this.#flow(now, again),
+      this.#waves(now, again),
     ].some(Boolean);
 
     this.#sway(now);
@@ -4336,6 +4339,34 @@ export class MapView3D implements MapRenderer {
     this.#stage.flowRivers(now / 1000, moving);
 
     return this.#flowers.size > 0;
+  }
+
+  // The sea's waves and surf moving (`Stage#moveSea`), while any of the sea's near the camera and in sight, as rivers
+  //  flow (`#flow`), its squares those looked for; still, where they may not idle now (less motion asked for). Says
+  //  whether any moves, so another frame is to be drawn for it.
+  #waves(now: number, again: boolean): boolean {
+    if (this.#stage.moveSea === undefined) {
+      return false;
+    }
+
+    const moving = this.#mayIdle();
+
+    if (again || !moving) {
+      this.#waving = moving
+        ? idlePoints(
+            this.#land.seas(),
+            this.#orbit,
+            (u, v) => this.#land.layout.tileAt(u, v),
+            this.#period(),
+            this.#waving,
+            (x, y, margin) => this.#visible(x, y, margin)
+          )
+        : new Set();
+    }
+
+    this.#stage.moveSea(now / 1000, moving);
+
+    return this.#waving.size > 0;
   }
 
   // The plants swaying in the wind (`Stage#blowPlants`), as it's blown by `now`; still, where they may not idle now

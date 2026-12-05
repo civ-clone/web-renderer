@@ -238,6 +238,11 @@ export interface Stage {
    */
   flowRivers?(seconds: number, moving: boolean): void;
   /**
+   * The sea's waves and surf moving (`water.ts`, `SEA_WAVES`, `SURF`), as they have by `seconds` in by the clock; or,
+   *  not `moving`, still, as they're drawn with less motion asked for.
+   */
+  moveSea?(seconds: number, moving: boolean): void;
+  /**
    * The plants swaying in the wind (`wind.ts`), as it's blown by `seconds` in by the clock; or, not `moving`, leaning
    *  still, as they're drawn with less motion asked for.
    */
@@ -2623,6 +2628,9 @@ export const createStage: StageFactory = (
     },
     flowRivers: (seconds, moving): void => {
       flowRivers(riverWater, seconds, moving);
+    },
+    moveSea: (seconds, moving): void => {
+      water.move(seconds, moving);
     },
     blowPlants: (seconds, moving): void => {
       blow(wind, seconds, moving);

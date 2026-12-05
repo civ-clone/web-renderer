@@ -18,6 +18,12 @@
 // A lake (`terrain/lakes.ts`) is the same surface, but its water is a river's (`riverMaterial.ts`), lighter where it's
 //  shallow and darker and greener where it's deep, with less foam and a wider clear band at its shore, as still water
 //  has (`LAKE`): by how much of each point's water is a lake's, which the texture holds too, so the two blend.
+//
+// It moves (#1365): waves run across it with the wind (`wind.ts`), long swell out at sea and shorter chop nearer the
+//  land, as its normals rather than its surface, so it stays at height 0 for all that stands on it, picks and meets
+//  it (`SEA_WAVES`); and surf rolls in to the shore in lines of foam broken along it (`SURF`). A lake has only the
+//  chop, and less of it; a river's mouth neither, as its water runs on into the sea's. Where less motion's asked for,
+//  they stay as they are (`Water#move`).
 
 import {
   ClampToEdgeWrapping,
@@ -35,10 +41,12 @@ import {
   UniformsUtils,
   Vector2,
   Vector3,
+  Vector4,
 } from 'three';
 import { ChunkMesh } from './terrain/chunks';
 import { glslNumber, smooth } from './terrain/cover';
-import { RIVER_WATER } from './riverMaterial';
+import { RIVER_WATER, latticeOf } from './riverMaterial';
+import { WIND } from './wind';
 
 /** How the land's points lie on the ground: how many across and down, how far apart, and whether it wraps down. */
 export type Ground = {
@@ -168,6 +176,150 @@ export const SUN = {
   colour: new Color('#fff0d8'),
 };
 
+/**
+ * The waves on the sea (#1365), each a ridge running across it: how long it is crest to crest (`length`), in world
+ *  units; how steeply its sides slope at the most, as a tangent (`slope`); how far it's turned from the way the wind
+ *  blows (`turn`, radians); and how long one takes to pass (`period`, seconds), longer the longer it is, as in deep
+ *  water. The first are swell, out at sea, as much of it as `swell` says of a point (`seaSlope`); the rest, chop, over
+ *  all the sea and lakes alike. Each fits a whole number of times across and down the world (`waveVectors`), so it's
+ *  the same at every copy of it.
+ */
+export const SEA_WAVES = {
+  waves: [
+    { length: 1.9, slope: 0.07, turn: 0, period: 7.5 },
+    { length: 1.1, slope: 0.06, turn: 0.45, period: 5.8 },
+    { length: 0.47, slope: 0.07, turn: -0.35, period: 3.8 },
+    { length: 0.23, slope: 0.06, turn: 0.8, period: 2.7 },
+    { length: 0.11, slope: 0.05, turn: -0.95, period: 1.9 },
+  ],
+  // How many of the waves are swell, which stays out where it's deep (`swellDeep` deep, all of it).
+  swells: 2,
+  swellDeep: 0.06,
+  // A lake's waves, of the sea's chop, and none of its swell.
+  lakeShare: 0.35,
+  // How much lighter a wave's side is turned towards the sun, and darker turned away, for each of its slope towards
+  //  it: seen from above, as the map mostly is, the sky's barely in it to show them.
+  shade: 2.5,
+} as const;
+
+/**
+ * The surf rolling in to the shore (#1365): lines of foam `apart` apart, as far from the shore as `fromShore` says,
+ *  running in to it over `period` seconds and fading as they come (the band `reach` wide); each `width` of the way
+ *  between them wide; broken along the shore by a noise about `breaks` cells to a unit, so they come in pieces; as
+ *  much as `share` of the water's colour foam at the most. The foam along the shore, too, reaches out a little further
+ *  and back as each comes in (`run`, of its reach).
+ */
+export const SURF = {
+  apart: 0.08,
+  reach: 0.3,
+  period: 4.5,
+  width: 0.35,
+  breaks: 2.5,
+  share: 0.55,
+  run: 0.25,
+} as const;
+
+/**
+ * The waves' ridges across a world repeating every `period` (`v` null where it doesn't repeat down): each wave's
+ *  (`SEA_WAVES`) vector, the way it runs and how many times it repeats a unit times a whole turn, fitted to a whole
+ *  number of waves across the world each way it repeats, so a wave meets itself where the world does.
+ */
+export const waveVectors = (period: {
+  u: number;
+  v: number | null;
+}): [number, number][] =>
+  SEA_WAVES.waves.map(({ length, turn }) => {
+    const way = WIND.towards + turn,
+      across = (Math.cos(way) * Math.PI * 2) / length,
+      down = (Math.sin(way) * Math.PI * 2) / length,
+      fitted = (wave: number, span: number): number =>
+        (Math.round((wave * span) / (Math.PI * 2)) * Math.PI * 2) / span;
+
+    return [
+      fitted(across, period.u),
+      period.v === null ? down : fitted(down, period.v),
+    ];
+  });
+
+/**
+ * How far through its pass each wave is `seconds` in by the clock, as a whole turn's share (0 to 1), and the surf's;
+ *  or, where it's not `moving`, as they all are at the start, still.
+ */
+export const seaPhases = (
+  seconds: number,
+  moving: boolean
+): { waves: number[]; surf: number } => ({
+  waves: SEA_WAVES.waves.map(({ period }) =>
+    moving ? (seconds / period) % 1 : 0
+  ),
+  surf: moving ? (seconds / SURF.period) % 1 : 0,
+});
+
+/**
+ * How the sea's surface slopes at (`u`, `v`), across and down, with its waves `vectors` (`waveVectors`) as far through
+ *  their passes as `phases` say (`seaPhases`): as much of the swell as `swell` and of the chop as `chop`, from 0 to 1.
+ */
+export const seaSlope = (
+  u: number,
+  v: number,
+  vectors: readonly (readonly [number, number])[],
+  phases: readonly number[],
+  swell: number,
+  chop: number
+): [number, number] => {
+  let across = 0,
+    down = 0;
+
+  SEA_WAVES.waves.forEach(({ slope }, index) => {
+    const [ku, kv] = vectors[index]!,
+      size = Math.hypot(ku, kv);
+
+    if (size === 0) {
+      return;
+    }
+
+    const share = index < SEA_WAVES.swells ? swell : chop,
+      along =
+        Math.cos(ku * u + kv * v - (phases[index] ?? 0) * Math.PI * 2) *
+        slope *
+        share;
+
+    across += (along * ku) / size;
+    down += (along * kv) / size;
+  });
+
+  return [across, down];
+};
+
+/**
+ * How much surf foam there is (`SURF`), at the most `SURF.share`, about `fromShore` from the shore (`fromShore`), with
+ *  the surf `phase` through its pass (`seaPhases`) and `broken` its noise there (0 to 1), where `lake` of the water is
+ *  a lake's and `mouth` of it a river's mouth, which have none.
+ */
+export const surfFoam = (
+  fromShore: number,
+  phase: number,
+  broken: number,
+  lake = 0,
+  mouth = 0
+): number => {
+  const between = (fromShore / SURF.apart + phase) % 1,
+    line =
+      1 -
+      smooth(0, SURF.width, between) *
+        (1 - smooth(1 - SURF.width / 4, 1, between)),
+    fading = 1 - smooth(SURF.reach / 2, SURF.reach, fromShore);
+
+  return (
+    line *
+    fading *
+    smooth(0.35, 0.65, broken) *
+    SURF.share *
+    (1 - lake) *
+    (1 - mouth)
+  );
+};
+
 /** The sun's glint in still water: how sharp it is, and how much of the sun's colour it adds at its brightest. */
 export const GLINT = { sharpness: 300, strength: 0.5 };
 
@@ -212,8 +364,38 @@ uniform vec3 sunColour;
 // How far the ground runs down, and whether it wraps down.
 uniform float extentV;
 uniform bool wrapsV;
+// The waves (\`SEA_WAVES\`): each one's vector (\`waveVectors\`), and how far through its pass it is (\`seaPhases\`); and
+//  the surf's, and its noise's lattice (\`latticeOf\`).
+uniform vec2 seaWaves[${SEA_WAVES.waves.length}];
+uniform float seaPhases[${SEA_WAVES.waves.length}];
+uniform float surfPhase;
+uniform vec4 surfLattice;
 
 varying vec3 vWorld;
+
+// Value noise, from a hash of the lattice's corners, repeating as the world does where it has a whole number of cells
+//  (none down a world that doesn't repeat down).
+float surfHash(vec2 point) {
+  return fract(sin(dot(point, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float surfNoise(vec2 point) {
+  vec2 scaled = point * surfLattice.xy,
+    corner = floor(scaled),
+    along = fract(scaled),
+    eased = along * along * (3.0 - 2.0 * along),
+    cells = max(surfLattice.zw, vec2(1.0)),
+    first = vec2(surfLattice.z > 0.0 ? mod(corner.x, cells.x) : corner.x,
+      surfLattice.w > 0.0 ? mod(corner.y, cells.y) : corner.y),
+    next = vec2(surfLattice.z > 0.0 ? mod(corner.x + 1.0, cells.x) : corner.x + 1.0,
+      surfLattice.w > 0.0 ? mod(corner.y + 1.0, cells.y) : corner.y + 1.0);
+
+  return mix(
+    mix(surfHash(first), surfHash(vec2(next.x, first.y)), eased.x),
+    mix(surfHash(vec2(first.x, next.y)), surfHash(next), eased.x),
+    eased.y
+  );
+}
 
 void main() {
   // Past the poles of a world that doesn't wrap over them: no sea, as there's no land under it to read.
@@ -247,6 +429,25 @@ void main() {
   // How much of the water here is a lake's, in a river's colours (\`LAKE\`).
   float lake = here.a;
 
+  // The waves' slope here (\`seaSlope\`): the swell where it's deep, the chop all over, less of it on a lake, and
+  //  neither across a river's mouth.
+  float swell = smoothstep(0.0, ${glslNumber(
+    SEA_WAVES.swellDeep
+  )}, depth) * (1.0 - lake) * (1.0 - mouth),
+    chop = mix(1.0, ${glslNumber(SEA_WAVES.lakeShare)}, lake) * (1.0 - mouth);
+  vec2 slope = vec2(0.0);
+
+${SEA_WAVES.waves
+  .map(
+    ({ slope }, index) => `  if (length(seaWaves[${index}]) > 0.0) {
+    slope += normalize(seaWaves[${index}]) * cos(dot(seaWaves[${index}], vWorld.xz) - seaPhases[${index}] * 6.2831853) *
+      ${glslNumber(slope)} * ${index < SEA_WAVES.swells ? 'swell' : 'chop'};
+  }`
+  )
+  .join('\n')}
+
+  vec3 normal = normalize(vec3(-slope.x, 1.0, -slope.y));
+
   vec3 toEye = normalize(cameraPosition - vWorld);
   vec3 colour = mix(
     mix(shallow, deep, smoothstep(0.0, 0.12, depth)),
@@ -256,21 +457,46 @@ void main() {
     lake
   );
 
+  // Each wave's side lit as it's turned towards the sun or away (\`SEA_WAVES.shade\`).
+  colour *= 1.0 + ${glslNumber(
+    SEA_WAVES.shade
+  )} * (dot(normal, sunDirection) - sunDirection.y);
+
   // The sky in the water, more at a low angle (Fresnel), and the sun's glint.
-  float fresnel = pow(1.0 - clamp(toEye.y, 0.0, 1.0), 5.0);
+  float fresnel = pow(1.0 - clamp(dot(toEye, normal), 0.0, 1.0), 5.0);
   colour = mix(colour, sky, 0.12 + fresnel * 0.5);
 
   vec3 halfway = normalize(sunDirection + toEye);
-  colour += sunColour * pow(max(halfway.y, 0.0), ${glslNumber(
+  colour += sunColour * pow(max(dot(halfway, normal), 0.0), ${glslNumber(
     GLINT.sharpness
   )}) * ${glslNumber(GLINT.strength)};
 
-  // Foam along the shore, and the water clear over the land just under it (\`shoreFoam\`, \`shoreClear\`).
+  // Foam along the shore, and the water clear over the land just under it (\`shoreFoam\`, \`shoreClear\`): the foam
+  //  reaching a little further out and back as each line of surf comes in (\`SURF.run\`).
+  float breathing = 1.0 + ${glslNumber(
+    SURF.run
+  )} * (0.5 - 0.5 * cos(surfPhase * 6.2831853));
+
   colour = mix(colour, foam, (1.0 - smoothstep(${glslNumber(
     SHORE.foamNear
-  )}, ${glslNumber(SHORE.foamFar)}, fromShore)) * mix(${glslNumber(
+  )}, ${glslNumber(SHORE.foamFar)}, fromShore / breathing)) * mix(${glslNumber(
   SHORE.foamShare
 )}, ${glslNumber(LAKE.foamShare)}, lake) * (1.0 - mouth));
+
+  // The surf rolling in to the shore, in lines of foam broken along it (\`surfFoam\`).
+  float between = fract(fromShore / ${glslNumber(SURF.apart)} + surfPhase);
+
+  colour = mix(colour, foam, (1.0 - smoothstep(0.0, ${glslNumber(
+    SURF.width
+  )}, between) * (1.0 - smoothstep(${glslNumber(
+  1 - SURF.width / 4
+)}, 1.0, between))) * (1.0 - smoothstep(${glslNumber(
+  SURF.reach / 2
+)}, ${glslNumber(
+  SURF.reach
+)}, fromShore)) * smoothstep(0.35, 0.65, surfNoise(vWorld.xz)) * ${glslNumber(
+  SURF.share
+)} * (1.0 - lake) * (1.0 - mouth));
 
   gl_FragColor = vec4(colour, mix(smoothstep(0.0, mix(${glslNumber(
     SHORE.clearTo
@@ -377,6 +603,10 @@ export class Water {
           sunColour: { value: SUN.colour.clone() },
           extentV: { value: 0 },
           wrapsV: { value: false },
+          seaWaves: { value: [] },
+          seaPhases: { value: SEA_WAVES.waves.map(() => 0) },
+          surfPhase: { value: 0 },
+          surfLattice: { value: new Vector4() },
         },
       ]),
       vertexShader,
@@ -391,6 +621,19 @@ export class Water {
     material.uniforms['size']!.value.set(ground.columns, ground.rows);
     material.uniforms['extentV']!.value = ground.rows * ground.spacingV;
     material.uniforms['wrapsV']!.value = ground.wrapsV;
+
+    // Its waves, and its surf's breaks, fitted to the world, the same at every copy of it.
+    const period = {
+      u: ground.columns * ground.spacingU,
+      v: ground.wrapsV ? ground.rows * ground.spacingV : null,
+    };
+
+    material.uniforms['seaWaves']!.value = waveVectors(period).map(
+      ([u, v]) => new Vector2(u, v)
+    );
+    material.uniforms['surfLattice']!.value.set(
+      ...latticeOf(period, SURF.breaks)
+    );
 
     this.mesh = new Mesh(new PlaneGeometry(1, 1), material);
     this.mesh.rotation.x = -Math.PI / 2;
@@ -565,6 +808,22 @@ export class Water {
     this.mesh.position.set(u, 0, v);
     this.mesh.scale.set(across, across, 1);
     this.mesh.material.uniforms['sunDirection']!.value.copy(sun).normalize();
+  }
+
+  /**
+   * Its waves and surf as they've moved by `seconds` in by the clock (`seaPhases`); or, where it's not `moving` (less
+   *  motion asked for), still, as at the start.
+   */
+  move(seconds: number, moving: boolean): void {
+    const { waves, surf } = seaPhases(seconds, moving),
+      uniforms = this.mesh.material.uniforms;
+
+    (uniforms['seaPhases']!.value as number[]).splice(
+      0,
+      waves.length,
+      ...waves
+    );
+    uniforms['surfPhase']!.value = surf;
   }
 
   dispose(): void {

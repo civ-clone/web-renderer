@@ -313,6 +313,8 @@ const staged: string[] = [],
   beastsSay = { idling: false },
   // Each time the stage was asked to move the rivers' water: how far in, by the clock, and whether it's moving.
   flowAsked: [number, boolean][] = [],
+  // Each time the stage was asked to move the sea's waves: how far in, by the clock, and whether it's moving.
+  seaAsked: [number, boolean][] = [],
   // Each time the stage was asked to blow the plants about: how far in, by the clock, and whether it's moving; and
   //  whether it says any that sway are in sight.
   blowAsked: [number, boolean][] = [],
@@ -427,6 +429,9 @@ const staged: string[] = [],
     },
     flowRivers: (seconds, moving) => {
       flowAsked.push([seconds, moving]);
+    },
+    moveSea: (seconds, moving) => {
+      seaAsked.push([seconds, moving]);
     },
     blowPlants: (seconds, moving) => {
       blowAsked.push([seconds, moving]);
@@ -9043,6 +9048,84 @@ expect(
         reducedStill,
         drawnBackStopped,
         poolStopped,
+      ],
+      [[[true, true]], true, true, true, true, true]
+    );
+  }
+
+  // The sea near the camera (#1365): its waves are moved by the clock, and frames go on for it, with nothing idling;
+  //  with motion reduced, they're stilled, and the frames stop; drawn back out of reach, they stop; and with no sea
+  //  near, none go on.
+  {
+    const seaOn = (on: readonly [number, number][]) => {
+      tiles.forEach((tile) => {
+        const here = on.some(([x, y]) => tile.x === x && tile.y === y);
+
+        Object.assign(tile, {
+          isWater: here,
+          isLand: !here,
+          terrain: { _: here ? 'Ocean' : 'Grassland', features: [] },
+        });
+        glider.queueTile(tile);
+      });
+      glider.releaseTiles();
+    };
+
+    idleSays.idling = false;
+    beastsSay.idling = false;
+    fishSay.swimming = false;
+    seaOn([
+      [1, 1],
+      [2, 1],
+    ]);
+    glider.setOrbit({
+      ...glider.orbit(),
+      focus: middleOf(tiles[1 * 4 + 1] as Tile),
+      distance: 5,
+    });
+    runFrames(3);
+    seaAsked.length = 0;
+    glider.portal.render();
+    runFrames(1);
+
+    const seaStarted = now,
+      firstSea = seaAsked
+        .splice(0)
+        .map(([seconds, moving]) => [seconds === seaStarted / 1000, moving]),
+      seaGoesOn = runFrames(10) >= 10;
+
+    reduceMotion();
+    seaAsked.length = 0;
+    glider.portal.render();
+
+    const seaReducedStopped = runFrames(10) <= 2,
+      seaReducedStill =
+        seaAsked.length > 0 && seaAsked.every(([, moving]) => !moving);
+
+    allowMotion();
+    zoomTo(15)();
+
+    const seaDrawnBackStopped = runFrames(10) <= 2;
+
+    zoomTo(5)();
+    seaOn([]);
+    // Its land laid again first, which takes frames of its own.
+    runFrames();
+    glider.portal.render();
+
+    const noSeaStopped = runFrames(10) <= 2;
+
+    seaAsked.length = 0;
+
+    expect(
+      'the sea near the camera: its waves are moved by the clock, and frames go on for it; with motion reduced, they’re stilled and the frames stop; drawn back out of reach, they stop; with no sea near, none go on',
+      [
+        firstSea,
+        seaGoesOn,
+        seaReducedStopped,
+        seaReducedStill,
+        seaDrawnBackStopped,
+        noSeaStopped,
       ],
       [[[true, true]], true, true, true, true, true]
     );

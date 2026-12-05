@@ -11,11 +11,17 @@ import { Color, DataUtils, Vector3 } from 'three';
 import Water, {
   Clouds,
   LAKE,
+  SEA_WAVES,
   SHORE,
+  SURF,
   UNSEEN,
   WHOLE_FROM,
+  seaPhases,
+  seaSlope,
   shoreClear,
   shoreFoam,
+  surfFoam,
+  waveVectors,
 } from '@civ-clone/ui-map-3d/water';
 import { ChunkMesh } from '@civ-clone/ui-map-3d/terrain/chunks';
 
@@ -444,7 +450,7 @@ water.dispose();
     [
       shader.includes(`float fromShore = depth / max(${SHORE.level}, falls);`),
       shader.includes(
-        `smoothstep(${SHORE.foamNear}, ${SHORE.foamFar}, fromShore)) * mix(${SHORE.foamShare}, ${LAKE.foamShare}, lake)`
+        `smoothstep(${SHORE.foamNear}, ${SHORE.foamFar}, fromShore / breathing)) * mix(${SHORE.foamShare}, ${LAKE.foamShare}, lake)`
       ),
       shader.includes(
         `smoothstep(0.0, mix(${SHORE.clearTo}, ${LAKE.clearTo}, lake), fromShore) * smoothstep(0.0, ${SHORE.clearUnder}, depth) * 0.94`
@@ -455,6 +461,195 @@ water.dispose();
     ],
     [true, true, true, true]
   );
+}
+
+// The sea moving (#1365): its waves fit the world, so they meet themselves where it wraps; they and the surf move with
+//  the clock, and stay still where less motion's asked for; the swell's only where it's deep, a lake has less chop
+//  and no surf, and a river's mouth neither; and the shader draws what's tested.
+{
+  const period = { u: 40, v: 25 },
+    vectors = waveVectors(period),
+    whole = (value: number) => Math.abs(value - Math.round(value)) < 1e-9;
+
+  expect(
+    'each wave fits a whole number of times across and down a world that wraps both ways',
+    vectors.map(([u, v]) => [
+      whole((u * period.u) / (Math.PI * 2)),
+      whole((v * period.v) / (Math.PI * 2)),
+    ]),
+    vectors.map(() => [true, true])
+  );
+  expect(
+    'and runs about as long as it says, about the way the wind blows',
+    vectors.map(([u, v], index) => {
+      const { length } = SEA_WAVES.waves[index]!;
+
+      return Math.abs((Math.PI * 2) / Math.hypot(u, v) - length) < length * 0.1;
+    }),
+    vectors.map(() => true)
+  );
+
+  const downless = waveVectors({ u: 40, v: null }),
+    slopes = (u: number, v: number) =>
+      seaSlope(u, v, vectors, seaPhases(3.3, true).waves, 1, 1).map((value) =>
+        value.toFixed(9)
+      );
+
+  expect(
+    "down a world that doesn't wrap down, a wave runs the way it says",
+    downless.map(([, v], index) => {
+      const { length, turn } = SEA_WAVES.waves[index]!;
+
+      return (
+        Math.abs(v - (Math.sin(0.35 + turn) * Math.PI * 2) / length) < 1e-9
+      );
+    }),
+    downless.map(() => true)
+  );
+  expect(
+    'the sea slopes the same at every copy of the world',
+    [slopes(1.3, 2.7), slopes(1.3 + 40, 2.7 - 25), slopes(1.3 - 80, 2.7 + 50)],
+    [slopes(1.3, 2.7), slopes(1.3, 2.7), slopes(1.3, 2.7)]
+  );
+
+  const moving = seaPhases(3.3, true),
+    later = seaPhases(4.1, true),
+    still = seaPhases(3.3, false);
+
+  expect(
+    "its waves and surf move on with the clock, and are still where less motion's asked for",
+    [
+      moving.waves.every((phase, index) => phase !== later.waves[index]),
+      moving.surf !== later.surf,
+      still,
+    ],
+    [true, true, { waves: SEA_WAVES.waves.map(() => 0), surf: 0 }]
+  );
+  expect(
+    'a wave and the surf come round again as they started, a pass on',
+    [
+      seaPhases(SEA_WAVES.waves[0]!.period * 2, true).waves[0]!.toFixed(9),
+      seaPhases(SURF.period * 3, true).surf.toFixed(9),
+    ],
+    [(0).toFixed(9), (0).toFixed(9)]
+  );
+
+  const swellOnly = (u: number, v: number) =>
+      seaSlope(u, v, vectors, moving.waves, 1, 0),
+    chopOnly = (u: number, v: number) =>
+      seaSlope(u, v, vectors, moving.waves, 0, 1),
+    steepest = Math.max(
+      ...Array.from({ length: 200 }, (_, at) =>
+        Math.hypot(
+          ...seaSlope(at * 0.137, at * 0.091, vectors, moving.waves, 1, 1)
+        )
+      )
+    );
+
+  expect(
+    "none of it slopes with neither swell nor chop, as across a river's mouth; either alone, it does",
+    [
+      seaSlope(1.3, 2.7, vectors, moving.waves, 0, 0),
+      Math.hypot(...swellOnly(1.3, 2.7)) > 0,
+      Math.hypot(...chopOnly(1.3, 2.7)) > 0,
+    ],
+    [[0, 0], true, true]
+  );
+  expect(
+    'it never slopes more than its waves all at their steepest, and slopes some way somewhere',
+    [
+      steepest <=
+        SEA_WAVES.waves.reduce((sum, { slope }) => sum + slope, 0) + 1e-9,
+      steepest > 0.1,
+    ],
+    [true, true]
+  );
+
+  const crest = surfFoam(SURF.apart * 0.999, 0, 1),
+    between = surfFoam(SURF.apart * 0.5, 0, 1);
+
+  expect(
+    'surf comes in lines, foamy at each and clear between, and rolls in to the shore as it moves',
+    [
+      crest > SURF.share * 0.9,
+      between,
+      surfFoam(SURF.apart * 0.9, 0, 1) < surfFoam(SURF.apart * 0.9, 0.09, 1),
+    ],
+    [true, 0, true]
+  );
+  expect(
+    "none past its reach, none where its noise breaks it, on a lake or across a river's mouth",
+    [
+      surfFoam(SURF.reach + SURF.apart * 0.999, 0, 1),
+      surfFoam(SURF.apart * 0.999, 0, 0.2),
+      surfFoam(SURF.apart * 0.999, 0, 1, 1),
+      surfFoam(SURF.apart * 0.999, 0, 1, 0, 1),
+    ],
+    [0, 0, 0, 0]
+  );
+
+  const sea = new Water(ground, new Color('#9fb3c4')),
+    { uniforms, fragmentShader } = sea.mesh.material;
+
+  sea.move(3.3, true);
+
+  const asMoving = [
+    (uniforms['seaPhases']!.value as number[]).slice(),
+    uniforms['surfPhase']!.value,
+  ];
+
+  sea.move(3.3, false);
+
+  expect(
+    'the sea moves its waves and surf as the clock says, and stills them',
+    [
+      asMoving,
+      [
+        (uniforms['seaPhases']!.value as number[]).slice(),
+        uniforms['surfPhase']!.value,
+      ],
+      (uniforms['seaWaves']!.value as { x: number; y: number }[]).map(
+        ({ x, y }) => [x, y]
+      ),
+    ],
+    [
+      [moving.waves, moving.surf],
+      [still.waves, 0],
+      waveVectors({ u: 8, v: null }),
+    ]
+  );
+  expect(
+    'its shader slopes the sea with each wave, the swell by how deep it is, and draws the surf as tested',
+    [
+      SEA_WAVES.waves.every(({ slope }, index) =>
+        fragmentShader.includes(
+          `cos(dot(seaWaves[${index}], vWorld.xz) - seaPhases[${index}] * 6.2831853) *\n      ${slope} * ${
+            index < SEA_WAVES.swells ? 'swell' : 'chop'
+          }`
+        )
+      ),
+      fragmentShader.includes(
+        `float swell = smoothstep(0.0, ${SEA_WAVES.swellDeep}, depth) * (1.0 - lake) * (1.0 - mouth)`
+      ),
+      fragmentShader.includes(
+        `chop = mix(1.0, ${SEA_WAVES.lakeShare}, lake) * (1.0 - mouth)`
+      ),
+      fragmentShader.includes(
+        `float between = fract(fromShore / ${SURF.apart} + surfPhase);`
+      ),
+      fragmentShader.includes(
+        `(1.0 - smoothstep(0.0, ${SURF.width}, between) * (1.0 - smoothstep(${
+          1 - SURF.width / 4
+        }, 1.0, between))) * (1.0 - smoothstep(${SURF.reach / 2}, ${
+          SURF.reach
+        }, fromShore)) * smoothstep(0.35, 0.65, surfNoise(vWorld.xz)) * ${
+          SURF.share
+        } * (1.0 - lake) * (1.0 - mouth)`
+      ),
+    ],
+    [true, true, true, true, true]
+  );
+  sea.dispose();
 }
 
 if (failures.length > 0) {

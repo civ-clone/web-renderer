@@ -142,6 +142,8 @@ class Land {
   #relief: ReliefMap;
   // The rivers that flow (`flowing`), till the relief's read again.
   #flowing: Map<string, [number, number]> | null = null;
+  // The sea's squares (`seas`), gathered when next asked after the land's read again.
+  #seas: Map<string, [number, number]> | null = null;
   #grid: ChunkGrid;
   // The chunks still to build, by `i,j`, in the order they're wanted.
   #queue: string[] = [];
@@ -492,8 +494,9 @@ class Land {
     //  squares are ponds (`#pondAt`), where no Wonder stands, follows from it.
     const terrain = this.#relief.refresh(always ? undefined : squares);
 
-    // The rivers that flow, gathered again when next asked.
+    // The rivers that flow, and the sea's squares, gathered again when next asked.
     this.#flowing = null;
+    this.#seas = null;
 
     // Where your cities' Wonders stand, worked out again where a Wonder's built, sold or lost, or a city or the land's
     //  changed near one: that may move one, two squares from its city, so the squares any's moved from or to are laid
@@ -684,6 +687,32 @@ class Land {
     }
 
     return this.#flowing;
+  }
+
+  /**
+   * The squares of the sea and lakes, each by where its middle is, on the world's first copy, by `x,y`: for its waves
+   *  to move while any's near the camera (`MapView3D#waves`).
+   */
+  seas(): ReadonlyMap<string, [number, number]> {
+    if (this.#seas === null) {
+      const seas = new Map<string, [number, number]>(),
+        width = this.#world.width(),
+        height = this.#world.height();
+
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          if (this.#world.get(x, y).isWater === true) {
+            const [u, v] = this.layout.centre(x, y);
+
+            seas.set(`${x},${y}`, [u, v]);
+          }
+        }
+      }
+
+      this.#seas = seas;
+    }
+
+    return this.#seas;
   }
 
   /**
