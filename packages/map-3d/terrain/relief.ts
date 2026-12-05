@@ -372,8 +372,9 @@ export type Knoll = { u: number; v: number; reach: number; height: number };
 /**
  * The shelf at a Hills square's middle, where a unit stands (#1517): its knolls and the ridges through it lift none of
  *  the land within `from` of its middle, a little past the stand's reach (`STAND_REACH`, 0.2) so the land as it's drawn
- *  (a mesh about 0.125 apart) is level under all of it, rising smoothly to their full height by `to`, inside every
- *  grid's square (whose nearest edge is 0.5 from its middle), so there's no step at its edge.
+ *  (a mesh about 0.125 apart, whose triangles under the stand's rim reach a little past it) is nearly level under it,
+ *  rising smoothly to their full height by `to`, inside every grid's square (whose nearest edge is 0.5 from its
+ *  middle), so there's no step at its edge.
  */
 export const HILL_SHELF = { from: 0.24, to: 0.36 } as const;
 

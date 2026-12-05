@@ -465,20 +465,21 @@ blended across squares.
   Each is a raised cosine, wholly inside the circle inside the square's outline, so nothing at the square's edge and no
   step there on any grid; where two meet, the land is the higher of them, a crease between. They stand on the square's
   own swells (0.16), outside the blend, so only its own square has them, round its middle, their tops past the shelf
-  where a unit stands (below), each reaching as far as leaves it inside the circle, up to 0.14 (0.13 to 0.14 for the
-  biggest, 0.1 to 0.13 for the rest). A lone square of hills is about 0.19 to 0.22 high at its highest (0.22 to 0.235 as
-  one ridged hill of 0.16, before #1511). A river through a square of hills runs in a valley between them, its channel
-  and banks reaching 0.4 either side of it, and the highest left is about 0.15 to 0.18, as it was.
+  where a unit stands (below), each reaching as far as leaves it inside the circle (0.13 to 0.14 for the biggest, 0.1 to
+  0.13 for the rest). A lone square of hills is about 0.19 to 0.22 high at its highest (0.22 to 0.235 as one ridged hill
+  of 0.16, before #1511). A river through a square of hills runs in a valley between them, its channel and banks
+  reaching 0.4 either side of it, and the highest left is about 0.15 to 0.18, as it was.
 - **The shelf at the middle** (`HILL_SHELF`, #1517): a unit stands at a square's middle, its stand resting on the
   highest of the land as drawn under its 0.2 reach (`standHeight`), so neither its knolls nor the ridges through it lift
   any of the land within 0.24 of its middle, a little past that reach, as the land's drawn in triangles about 0.125
-  apart; rising smoothly to their full height by 0.36, inside every grid's square (whose nearest edge is 0.5 from its
-  middle), so there's no step at its edge. A unit stands about 0.002 to 0.013 over the land at the middle (median, on
-  all three grids; at most about 0.035), against about 0.14 with the knolls up to its stand, and about 0.02 as one
-  ridged hill. Roads meet and a river runs there too. Raising hills' swells to 0.16 (from 0.08 with the knolls) keeps
-  rivers coming down off them fast: between 42% and 68% of the way from a square of hills down into the land round it is
-  fast enough for rapids (`RAPIDS`), against 58% to 69% as one ridged hill and 4% to 18% at 0.08. `test:hillStands`
-  checks all three on the land as drawn.
+  apart, so it's nearly level under the stand; rising smoothly to their full height by 0.36, inside every grid's square
+  (whose nearest edge is 0.5 from its middle), so there's no step at its edge. A unit stands about 0.002 to 0.003 over
+  the land at the middle of a lone square of hills (median, on all three grids), and 0.007 to 0.021 in a block, at most
+  about 0.047; against about 0.14 with the knolls up to its stand, and 0.012 to 0.023 (up to 0.09) as one ridged hill.
+  Roads meet and a river runs there too. Raising hills' swells to 0.16 (from 0.08 with the knolls) keeps rivers coming
+  down off them fast: between 42% and 68% of the way from a square of hills down into the land round it is fast enough
+  for rapids (`RAPIDS`), against 58% to 69% as one ridged hill and 4% to 18% at 0.08. `test:hillStands` checks all three
+  on the land as drawn.
 - **Hills across squares** (`HILL_RIDGES`, #1517): as Civ1's hills run on a slant across neighbouring squares of hills,
   where two Hills squares share an edge a long, low hill lies across it (`hillRidgeOf`, made by one of the pair and kept
   for each square it reaches, as a range's ridge is), so a block of hills runs in ridges one way. Each is a raised

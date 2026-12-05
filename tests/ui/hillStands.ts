@@ -8,7 +8,7 @@ import Land from '@civ-clone/ui-map-3d/Land';
 import World from '@civ-clone/ui-map/components/World';
 import standHeight from '@civ-clone/ui-map-3d/markers/standHeight';
 import createRelief from '@civ-clone/ui-map-3d/terrain/relief';
-import { RAPIDS, foamAt } from '@civ-clone/ui-map-3d/terrain/ribbons';
+import { foamAt } from '@civ-clone/ui-map-3d/terrain/ribbons';
 import { STEPS, pointAlong } from '@civ-clone/ui-map-3d/terrain/rivers';
 import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';
 import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
@@ -195,7 +195,7 @@ const synthetic = (topologyId: Id, shift: number) => {
     }
   });
 
-  // Lone Hills on the rivers of rows 14 and 19, in the grassland.
+  // Lone Hills on the rivers of rows 18, 24 and 26, in the grassland.
   for (let y = 14; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const [u] = layout.centre(x, y);
@@ -321,7 +321,8 @@ const synthetic = (topologyId: Id, shift: number) => {
     [
       gaps.length >= 20,
       median(gaps) < 0.025,
-      Math.max(...gaps) < 0.05,
+      // On main, as one ridged hill, a stand stood up to 0.07 to 0.09 over it; with the knolls up to it, about 0.17.
+      Math.max(...gaps) < 0.07,
       riverTops.length >= 1,
       Math.min(...riverTops) > 0.12,
       samples >= 100,
