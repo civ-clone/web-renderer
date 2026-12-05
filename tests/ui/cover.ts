@@ -78,10 +78,13 @@ expect(
       rockness(Math.cos((25 * Math.PI) / 180), 1),
     // Sand's never rock, however steep: a dune's side.
     rockness(Math.cos((45 * Math.PI) / 180), 0, 1),
-    rockness(Math.cos((45 * Math.PI) / 180), 0, 0.5) <
+    rockness(Math.cos((45 * Math.PI) / 180), 0, 0.75) <
+      rockness(Math.cos((45 * Math.PI) / 180), 0, 0),
+    // But a mountain's foot beside a desert, half sand, as rocky as ever.
+    rockness(Math.cos((45 * Math.PI) / 180), 0, 0.5) ===
       rockness(Math.cos((45 * Math.PI) / 180), 0, 0),
   ],
-  [0, 1, 0, true, 1, true, true, 0, true]
+  [0, 1, 0, true, 1, true, true, 0, true, true]
 );
 
 // A normal tilted `degrees` from upright towards `facing` (0 east, 90 south), as `[east, up, south]`.

@@ -2037,16 +2037,75 @@ ids.forEach((topologyId) => {
     ],
     [true, true, true]
   );
-  expect(
-    'its land runs on smoothly across its squares’ edges',
-    inside.every(([u, v]) => {
-      const here = desert.sample(u, v).height,
-        near = desert.sample(u + 0.02, v + 0.02).height;
+  // A unit's stand, 0.2 round (`STAND_REACH`), rests on the level middle, not up on the dunes round it.
+  const rims: number[] = [];
 
-      // Their steep sides fall about 1 in 1, so no more than that a step; a seam would step by their height.
-      return Math.abs(here - near) < 0.045;
+  for (let y = 4; y <= 7; y++) {
+    for (let x = 4; x <= 7; x++) {
+      const [u, v] = layout.centre(x, y),
+        middle = desert.sample(u, v).height;
+
+      for (let at = 0; at < 48; at++) {
+        const turn = (at / 48) * Math.PI * 2;
+
+        rims.push(
+          desert.sample(u + Math.cos(turn) * 0.2, v + Math.sin(turn) * 0.2)
+            .height - middle
+        );
+      }
+    }
+  }
+
+  // Either side of each edge between its squares, and of the world's wrap, a hair apart: the same, as one land.
+  const edges: number[] = [];
+
+  for (let y = 3; y <= 8; y++) {
+    for (let x = 3; x <= 8; x++) {
+      const outline = layout.outline(x, y);
+
+      outline.forEach(([au, av], corner) => {
+        const [bu, bv] = outline[(corner + 1) % outline.length]!;
+
+        for (let along = 0.1; along < 1; along += 0.2) {
+          const pu = au + (bu - au) * along,
+            pv = av + (bv - av) * along,
+            [nu, nv] = [bv - av, au - bu],
+            size = Math.hypot(nu, nv),
+            [du, dv] = [(nu / size) * 1e-4, (nv / size) * 1e-4];
+
+          edges.push(
+            Math.abs(
+              desert.sample(pu - du, pv - dv).height -
+                desert.sample(pu + du, pv + dv).height
+            )
+          );
+        }
+      });
+    }
+  }
+
+  const wrapping = createRelief({
+      layout,
+      source: sourceFor(topology, () => 'Desert'),
     }),
-    true
+    wraps = Array.from({ length: 50 }, (_, at) => {
+      const v = (at * 0.37) % (period.v ?? 10);
+
+      return Math.abs(
+        wrapping.sample(1e-5, v).height -
+          wrapping.sample(period.u - 1e-5, v).height
+      );
+    });
+
+  expect(
+    'a unit’s stand rests on the level middle; and the land’s the same either side of its squares’ edges and the world’s wrap',
+    [
+      // About 0.006, from its neighbours' dunes reaching in, against about 0.025 with the dunes from 0.15.
+      Math.max(...rims) < 0.008,
+      Math.max(...edges) < 0.002,
+      Math.max(...wraps) < 0.002,
+    ],
+    [true, true, true]
   );
 }
 

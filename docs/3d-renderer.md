@@ -466,9 +466,11 @@ blended across squares.
   steeply on the other; a noise bends them, pushing their crests along the wind by up to 0.6 of the way between, and
   another makes them more or less, from 0.35 of their height to all of it, so a desert lies in fields of them. They
   rise from its level, up to 0.12 over its 0.025, and never dip under, so no sea shows between them, and they're level
-  within 0.15 of each square's middle, wholly dunes by 0.35, so units, cities and what's built stand level. They're the
+  within 0.24 of each square's middle, past a unit's stand, wholly dunes by 0.4, so units, cities and what's built
+  stand level, as on hills' shelf. They're the
   noise the desert rides on, so they run on across its squares and fade into its neighbours as its share of each
-  point does. Their steep sides, up to about 1 in 1, are still sand, not rock (`rockness`'s `sandy`).
+  point does. Their steep sides, up to about 1 in 1, are still sand, not rock (`rockness`'s `sandy`, from half sand,
+  so a mountain's foot beside a desert is as rocky as ever).
 - **Hills as a set of hills** (`knolls`, #1511): rather than one hill to a square, each square of Hills has 3 or 4 of
   its own (`knollsOf`, `KNOLLS`), seeded from the square: the first the biggest, 0.1 to 0.14 high, the rest 0.06 to 0.1.
   Each is a raised cosine, wholly inside the circle inside the square's outline, so nothing at the square's edge and no
@@ -645,8 +647,8 @@ blended across squares.
       was rock, before hills were a set of knolls (#1511). Since then, on ground that isn't rock already (its
       surface's), rock's only steeper: from about 28°, whole by about 40°, mixed by how much of its surface is rock
       (`COVER.softFrom`, `softTo`), so a hill's knolls are grass and plains but for their steepest, and a mountain's as
-      rocky as ever. Never on sand, however steep (since #1366): a dune's steep side is sand still, as is a desert's
-      shore. About 9% to 10% of hills is rock on generated worlds, their knolls' steepest tops, against 9% to
+      rocky as ever. Never on ground that's mostly sand, however steep (since #1366): a dune's steep side is sand
+      still; less from half sand, so a mountain's foot beside a desert's as rocky as ever. About 9% to 10% of hills is rock on generated worlds, their knolls' steepest tops, against 9% to
       14% before, on the slopes of one hill; mountains about 77%. Those are from the height a sixteenth of a square either side, which reads a little steeper than the
       land's mesh: before, measured so, mountains reached 44° to 49° (37° for most of the steepest, 23° in the
       middle). Its texture is laid from three sides (below);

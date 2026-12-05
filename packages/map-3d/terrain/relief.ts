@@ -397,8 +397,8 @@ export const DUNES = {
   least: 0.35,
   patchCell: 2.5,
   // Level within the first of these of a square's middle, and wholly its dunes past the second, so what stands there
-  //  stands level.
-  level: [0.15, 0.35],
+  //  stands level: past a unit's stand (`STAND_REACH`, 0.2), as hills' shelf is (`HILL_SHELF`).
+  level: [0.24, 0.4],
 } as const;
 
 /**
