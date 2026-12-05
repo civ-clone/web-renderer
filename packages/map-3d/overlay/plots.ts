@@ -307,9 +307,10 @@ export const plotsOf = ({
       return Math.max(0, to - from) * Math.hypot(qs - ps, qt - pt);
     },
     // Whether a plot's cut across a joined edge, as the neighbour across it lays the rest of it: across `FIELD.smallest`
-    //  of the edge at least, and at least that much of it inside the fields on either side. The edge is the same to
-    //  both squares, so they agree on which are; and so a plot that's only clipped by the edge, or that runs on past
-    //  its ends, is shrunk on the side with more of it instead, and left out on the other.
+    //  of the edge at least, and at least that much of it inside the fields on either side, beside the edge (between
+    //  the lines square with it through its ends), where both squares' fields reach. The edge is the same to both
+    //  squares, so they agree on which are; and so a plot that's only clipped by the edge, or that runs on past its
+    //  ends, is shrunk on the side with more of it instead, and left out on the other.
     crosses = (
       edge: (typeof shared)[number],
       box: readonly [number, number, number, number]
@@ -320,19 +321,57 @@ export const plotsOf = ({
 
       const [[ps, pt], [qs, qt]] = edge,
         length = Math.hypot(qs - ps, qt - pt),
-        ns = (qt - pt) / length,
-        nt = -(qs - ps) / length,
+        es = (qs - ps) / length,
+        et = (qt - pt) / length,
         [a, b, t0, t1] = box,
-        on = [
-          a * ns + t0 * nt,
-          b * ns + t0 * nt,
-          a * ns + t1 * nt,
-          b * ns + t1 * nt,
-        ],
-        line = ps * ns + pt * nt,
         deep = FIELD.smallest + FIELD.margin / 2;
+      // The box's corners, along the edge from its start and across it from its line; cut to beside the edge.
+      let corners = (
+        [
+          [a, t0],
+          [b, t0],
+          [b, t1],
+          [a, t1],
+        ] as const
+      ).map(
+        ([s, t]) =>
+          [
+            (s - ps) * es + (t - pt) * et,
+            (s - ps) * et - (t - pt) * es,
+          ] as const
+      );
 
-      return Math.max(...on) - line >= deep && line - Math.min(...on) >= deep;
+      for (const [keep, at] of [
+        [1, 0],
+        [-1, length],
+      ] as const) {
+        corners = corners.flatMap((corner, index) => {
+          const next = corners[(index + 1) % corners.length]!,
+            here = (corner[0] - at) * keep,
+            there = (next[0] - at) * keep,
+            crossed =
+              here * there < 0
+                ? [
+                    [
+                      at,
+                      corner[1] +
+                        ((next[1] - corner[1]) * (at - corner[0])) /
+                          (next[0] - corner[0]),
+                    ] as const,
+                  ]
+                : [];
+
+          return here >= 0 ? [corner, ...crossed] : crossed;
+        });
+      }
+
+      const across = corners.map(([, y]) => y);
+
+      return (
+        across.length > 0 &&
+        Math.max(...across) >= deep &&
+        -Math.min(...across) >= deep
+      );
     },
     // How far the box's corner furthest out across a line is past it.
     past = (
@@ -380,25 +419,26 @@ export const plotsOf = ({
     const t0 = e0 + half,
       t1 = e1 - half,
       inside = Math.min(t1, high) - Math.max(t0, low),
-      // How far along the frame the band reaches, over its whole width. A plot cut across a joined edge has more than
-      //  a margin of it inside the reach (`crosses`), so it's among those.
-      span = spanAcross(polygon, (t0 + t1) / 2, t1 - t0);
+      // How far along the frame the band reaches, over its whole width; and so whether it's a band of the square's
+      //  own. A plot cut across a joined edge is laid whether it is or not, as the neighbour lays it.
+      span = spanAcross(polygon, (t0 + t1) / 2, t1 - t0),
+      own = inside >= FIELD.margin && span !== null;
 
-    if (inside < FIELD.margin || span === null) {
+    if (!own && shared.length === 0) {
       continue;
     }
 
-    const [s0, s1] = span,
-      from = Math.floor((s0 + alongWorld) / P) - 1,
-      to = Math.ceil((s1 + alongWorld) / P) + 1;
+    const [s0, s1] = own ? span! : [Infinity, -Infinity],
+      reaching = [
+        ...(own ? span! : []),
+        ...shared.flatMap(([[ps], [qs]]) => [ps, qs]),
+      ],
+      from = Math.floor((Math.min(...reaching) + alongWorld) / P) - 1,
+      to = Math.ceil((Math.max(...reaching) + alongWorld) / P) + 1;
 
     for (let j = from; j < to; j++) {
       const c0 = cutAt(k, j),
         c1 = cutAt(k, j + 1);
-
-      if (c1 <= s0 || c0 >= s1) {
-        continue;
-      }
 
       // The whole cell along the band too, for a turned plot's rows to line up with a neighbour's.
       const a = c0 + half,

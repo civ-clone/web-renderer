@@ -579,7 +579,7 @@ const seamOf = (plot: Plot, u: number): number => {
     [
       pairs.length > 3,
       checked.every(({ lined }) => lined),
-      checked.filter(({ shared }) => shared).length > pairs.length / 2,
+      checked.filter(({ shared }) => shared).length >= pairs.length / 3,
       checked.filter(({ both }) => both > 0).length >= pairs.length / 3,
       checked.every(({ same }) => same),
     ],
@@ -695,7 +695,7 @@ const seamOf = (plot: Plot, u: number): number => {
 // With fields at its angle across its east edge only, at the patches' angles and square with the edge, a square's
 //  plots past its reach are only those cut across that edge (and so maybe past the edges either side of it, near its
 //  ends): across at least `FIELD.smallest` of the middle 0.9 of it (`seamOf`), with that much inside the fields on
-//  either side; every other's shrunk whole inside its reach, none narrower than `FIELD.smallest`. Where none's as wide
+//  either side, beside that middle; every other's shrunk whole inside its reach, none narrower than `FIELD.smallest`. Where none's as wide
 //  (a square too small), the biggest is laid (#1551).
 {
   const xs = Array.from({ length: 64 }, (_, x) => x),
@@ -746,7 +746,26 @@ const seamOf = (plot: Plot, u: number): number => {
         ),
         sorted = plots.map((plot) => {
           const past = pastOf(reach, plot),
-            us = cornersOf(plot).map(([u]) => u);
+            // Its corners' `u`, beside the edge: cut to between 7.05 and 7.95, where both squares' fields reach.
+            us = [7.05, 7.95]
+              .reduce(
+                (corners, at, end) =>
+                  corners.flatMap(([u, v], index) => {
+                    const [nu, nv] = corners[(index + 1) % corners.length]!,
+                      keep = end === 0 ? 1 : -1,
+                      here = (v - at) * keep,
+                      there = (nv - at) * keep;
+
+                    return [
+                      ...(here >= 0 ? [[u, v] as Point] : []),
+                      ...(here * there < 0
+                        ? [[u + ((nu - u) * (at - v)) / (nv - v), at] as Point]
+                        : []),
+                    ];
+                  }),
+                cornersOf(plot)
+              )
+              .map(([u]) => u);
 
           return {
             plot,
@@ -805,6 +824,114 @@ const seamOf = (plot: Plot, u: number): number => {
       tinyOf(1).length > 1,
     ],
     [true, true, 1, true, true]
+  );
+}
+
+// Two squares, or hexes side by side or a row apart, at one angle, with fields at it across the edge between them, and
+//  at others or none across their other edges, at random: every plot laid across that edge by one is laid across it
+//  by the other, at all 12 angles, whichever way round their outlines go (#1551).
+{
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+    edgeSides = (plot: Plot, [au, av]: Point, [bu, bv]: Point) => {
+      const length = Math.hypot(bu - au, bv - av),
+        across = cornersOf(plot).map(
+          ([u, v]) => ((bu - au) * (v - av) - (bv - av) * (u - au)) / length
+        );
+
+      return (
+        Math.max(...across) > FIELD.margin / 2 + 1e-9 &&
+        Math.min(...across) < -FIELD.margin / 2 - 1e-9
+      );
+    },
+    counts = (
+      [
+        ['square', [1, 0]],
+        ['hex', [Math.sqrt(3) / 2, 0]],
+        ['hex', [Math.sqrt(3) / 4, -0.75]],
+      ] as const
+    ).map(([kind, [du, dv]]) => {
+      let across = 0,
+        unmatched = 0;
+
+      for (let n = 0; n < 300; n++) {
+        const flip = random() < 0.5,
+          a: Point = [20 + random() * 40, 5 + random() * 30],
+          b: Point = [a[0] + du, a[1] + dv],
+          angle =
+            (Math.floor(random() * FIELD.angles) * Math.PI) / FIELD.angles,
+          others = new Map<string, boolean>(),
+          otherFielded = ([u, v]: Point) => {
+            const key = `${Math.round(u * 1e3)},${Math.round(v * 1e3)}`;
+
+            if (!others.has(key)) {
+              others.set(key, random() < 0.5);
+            }
+
+            return others.get(key)!;
+          },
+          lay = (centre: Point, other: Point) => {
+            const corners =
+                kind === 'square'
+                  ? squareAt(centre[0] - 0.5, centre[1] - 0.5)
+                  : hexAt(centre[0], centre[1], 0.5),
+              outline = flip ? [...corners].reverse() : corners,
+              toOther = ([u, v]: Point) =>
+                near(u, other[0], 1e-6) && near(v, other[1], 1e-6),
+              edge = edgesOf(centre, outline).findIndex(({ across }) =>
+                toOther(across)
+              );
+
+            return {
+              edge: [
+                outline[edge]!,
+                outline[(edge + 1) % outline.length]!,
+              ] as const,
+              plots: plotsOf({
+                centre,
+                reach: reachOf({
+                  centre,
+                  outline,
+                  fielded: (beside) => toOther(beside) || otherFielded(beside),
+                }),
+                angle,
+                contour: false,
+                kind: 'irrigation',
+                outline,
+                joined: edgesOf(centre, outline).map(({ across }) =>
+                  toOther(across)
+                ),
+              }).plots,
+            };
+          },
+          sides = [lay(a, b), lay(b, a)];
+
+        sides.forEach(({ edge, plots }, side) =>
+          plots
+            .filter((plot) => edgeSides(plot, ...edge))
+            .forEach((plot) => {
+              across++;
+              unmatched += sides[1 - side]!.plots.some(
+                ({ cell }) =>
+                  cell[0] === plot.cell[0] && cell[1] === plot.cell[1]
+              )
+                ? 0
+                : 1;
+            })
+        );
+      }
+
+      return [across > 100, unmatched];
+    });
+
+  expect(
+    'squares and hexes at one angle, with fields at it across their edge and at random across others: every plot laid across that edge by one, by the other too',
+    counts,
+    [
+      [true, 0],
+      [true, 0],
+      [true, 0],
+    ]
   );
 }
 
