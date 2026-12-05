@@ -8,7 +8,9 @@
 //  - their water: facing up, each drawn once, by one chunk even on a chunk's border, and its lift over the land as its
 //    mesh draws it, exactly, everywhere, over hills and mountains too;
 //  - white water: by how steeply the water falls where it is, alone, so the same wherever courses meet; none in Civ1's
-//    valleys, some where Civ2's rivers fall from mountains.
+//    valleys, some where Civ2's rivers fall from mountains;
+//  - a mouth's share of the land, for the sea's foam: all of it across its water at the coast, falling smoothly up its
+//    own square, none for a pond, and all but at its banks wherever its water gives way to the sea's surface.
 
 import topologyFor, { Topology } from '@civ-clone/ui-client/lib/topologyFor';
 import groundLayoutFor, { GroundLayout } from '@civ-clone/ui-map-3d/layouts';
@@ -45,6 +47,7 @@ import {
 } from '@civ-clone/ui-map-3d/terrain/rivers';
 import { leavingWay } from '@civ-clone/ui-map-3d/ways';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
+import generateWorld from '@civ-clone/ui-map-3d/debug/generateWorld';
 import { latticeOf } from '@civ-clone/ui-map-3d/riverMaterial';
 import {
   Ground,
@@ -3170,7 +3173,159 @@ ids.forEach((topologyId) => {
     [low.length > 0, low.every(({ share }) => share > 0.99)],
     [true, true]
   );
+
+  // Up its middle from the coast (#1538): all of it's the mouth's there, less and less of it up the mouth's own square,
+  //  smoothly, and none from the square's middle on, where the course from it inland starts. And a pond (a river square
+  //  on its own, inland) is no mouth anywhere round it.
+  const water = waterOf(mouthed.courses()),
+    upstream = Array.from({ length: 21 }, (_, step) =>
+      water.mouth(2 + step * 0.05, 4.5)
+    ),
+    ponded = createRelief({
+      layout,
+      source: {
+        width: 16,
+        height: 8,
+        wrapsY: topology.wrapsY(),
+        terrainAt: (x) => (x <= 1 ? 'Ocean' : 'Grassland'),
+        waterAt: (x) => x <= 1,
+        neighbours: (x, y) => list(topology.directions(), x, y),
+        riverAt: (x, y) => x === 9 && y === 2,
+        edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
+      },
+    }),
+    pondWater = waterOf(ponded.courses());
+
+  expect(
+    'up a river’s middle from the coast, all its mouth’s, less and less up the mouth’s own square, smoothly, none from its middle on; a pond no mouth',
+    [
+      upstream[0]! > 0.99,
+      upstream.every((share, at) => at === 0 || share <= upstream[at - 1]!),
+      upstream.slice(10).every((share) => share === 0),
+      upstream.filter((share) => share > 0.01 && share < 0.99).length >= 3,
+      upstream.every(
+        (share, at) => at === 0 || upstream[at - 1]! - share < 0.25
+      ),
+      ponded.courses().length,
+      ponded.courses()[0]!.course.pond !== undefined,
+      Array.from({ length: 21 * 21 }, (_, at) =>
+        pondWater.mouth(8.5 + (at % 21) * 0.1, 1.5 + Math.floor(at / 21) * 0.1)
+      ).every((share) => share === 0),
+    ],
+    [true, true, true, true, true, 1, true, true]
+  );
 }
+
+// Wherever a river's water gives way to the sea's surface (#1538, `riverHidden`: the land under it, and the sea's
+//  texture there, both under the sea's level), the sea reads it as a river's mouth, as it reads each point's share
+//  between the land's points round it, so it draws no foam and isn't clear there: over 0.7 everywhere, and over 0.9 but
+//  where a point's at its bank and the land's points round it reach past its water. Mouths or not, as one coming up
+//  from under the sea's level that isn't a mouth gives way to it too. On debug worlds, every chunk.
+(
+  [
+    ['square', 10],
+    ['hex-odd-r', 5],
+  ] as const
+).forEach(([topologyId, seed]) => {
+  const { topology, layout, terrain } = generateWorld({
+      topologyId,
+      width: 80,
+      height: 50,
+      seed,
+      seen: 1,
+    }),
+    list = (directions: readonly string[], x: number, y: number) =>
+      directions
+        .map((direction) => topology.neighbour(x, y, direction as never))
+        .filter((square): square is [number, number] => square !== null),
+    relief = createRelief({
+      layout,
+      seed,
+      source: {
+        width: 80,
+        height: 50,
+        wrapsY: topology.wrapsY(),
+        terrainAt: (x, y) => terrain[y]![x]!,
+        waterAt: (x, y) => terrain[y]![x] === 'Ocean',
+        neighbours: (x, y) => list(topology.directions(), x, y),
+        edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
+        riverAt: (x, y) => terrain[y]![x] === 'River',
+      },
+    }),
+    grid = chunkGrid(layout, 50),
+    { spacingU, spacingV } = grid,
+    columns = Math.round(layout.period().u / spacingU),
+    // The land's points by where they are on the world's grid: how high, and how much of a mouth.
+    land = new Map<string, [number, number]>(),
+    keyOf = (column: number, row: number) =>
+      `${((column % columns) + columns) % columns},${row}`,
+    rivers: [number, number, number][] = [];
+
+  for (let j = 0; j < grid.chunksV; j++) {
+    for (let i = 0; i < grid.chunksU; i++) {
+      const { u, v, positions, mouth, river } = buildChunk(grid, relief, i, j);
+
+      mouth.forEach((share, point) => {
+        land.set(
+          keyOf(
+            Math.round((u + positions[point * 3]!) / spacingU),
+            Math.round((v + positions[point * 3 + 2]!) / spacingV)
+          ),
+          [positions[point * 3 + 1]!, share / 255]
+        );
+      });
+
+      if (river !== null) {
+        river.land.forEach((under, point) =>
+          rivers.push([
+            u + river.positions[point * 3]!,
+            v + river.positions[point * 3 + 2]!,
+            under,
+          ])
+        );
+      }
+    }
+  }
+
+  // Each of the land's height and its mouth's share, read between its points round (`u`, `v`), as the texture's read.
+  const read = (u: number, v: number): [number, number] => {
+      const fu = u / spacingU,
+        fv = v / spacingV,
+        a = Math.floor(fu),
+        b = Math.floor(fv),
+        tu = fu - a,
+        tv = fv - b,
+        corners = [
+          [a, b, (1 - tu) * (1 - tv)],
+          [a + 1, b, tu * (1 - tv)],
+          [a, b + 1, (1 - tu) * tv],
+          [a + 1, b + 1, tu * tv],
+        ] as const;
+
+      return corners.reduce<[number, number]>(
+        ([height, share], [column, row, weight]) => {
+          const [h, s] = land.get(keyOf(column, row))!;
+
+          return [height + h * weight, share + s * weight];
+        },
+        [0, 0]
+      );
+    },
+    hidden = rivers
+      .map(([u, v, under]) => [under, ...read(u, v)])
+      .filter(([under, height]) => under! < 0 && height! < 0)
+      .map(([, , share]) => share!);
+
+  expect(
+    `${topologyId} (seed ${seed}): wherever a river’s water gives way to the sea’s surface, the sea reads it as a mouth: over 0.7, and over 0.9 but at its banks`,
+    [
+      hidden.length > 100,
+      Math.min(...hidden) > 0.7,
+      hidden.filter((share) => share < 0.9).length < hidden.length * 0.2,
+    ],
+    [true, true, true]
+  );
+});
 
 // How far across a river's water a point is (`across`), whatever its level: all of it in its water and none
 //  `MOUTH_REACH` past its banks, though none of it's the sea's, so none of it's a mouth's.
