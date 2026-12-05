@@ -203,11 +203,12 @@ export const sameGrid = (a: number, b: number): boolean =>
  *
  * Only across the reach's edges that are `joined`, by the edge (the `n`th from the `n`th corner, as of the square's
  *  `outline`), with a neighbour's fields at the same angle (`sameGrid`), are plots cut, as the neighbour lays the rest:
- *  those that cross that edge of the outline, which the neighbour shares, so both agree on which they are, and lay
- *  them alike, so they're as wide either side of it (cut by the reach's other edges too, near its ends). Inside the
- *  others every other plot is shrunk to fit, its corner past each cut off square, as leaves it biggest. One left
- *  narrower than `FIELD.smallest` is left out, but for the biggest where none's as wide, so the square has fields
- *  (#1551). The fields' edge is ragged then, whole plots rather than ones cut in half.
+ *  those across at least `FIELD.smallest` of the middle `FIELD.reach` of that edge of the outline, with that much of
+ *  them inside the fields on both sides of it. The neighbour shares the edge, so both agree on which they are, and lay
+ *  them alike, so they're as wide either side of it. Every other plot is shrunk to fit inside the reach, its corner
+ *  past each edge cut off square, as leaves it biggest. One left narrower than `FIELD.smallest` is left out, but for
+ *  the biggest where none's as wide, so the square has fields (#1551). The fields' edge is ragged then, whole plots
+ *  rather than ones cut in half or slivers.
  */
 export const plotsOf = ({
   centre,
@@ -241,8 +242,7 @@ export const plotsOf = ({
       (k + (cellFraction(angle, k, 0, 500) - 0.5) * 0.5) * P - acrossWorld,
     cutAt = (k: number, j: number): number =>
       (j + (cellFraction(angle, k, j, 520) - 0.5) * 0.5) * P - alongWorld,
-    // The reach's edges' lines, as the frame has them: which way each faces out, how far out it is, and whether a
-    //  neighbour's fields at the same angle are across it.
+    // The reach's edges' lines, as the frame has them: which way each faces out, and how far out it is.
     lines = polygon.map(([ps, pt], at) => {
       const [qs, qt] = polygon[(at + 1) % polygon.length]!,
         length = Math.hypot(qs - ps, qt - pt);
@@ -256,27 +256,34 @@ export const plotsOf = ({
         out = -out;
       }
 
-      return { ns, nt, out, joined: joined[at] ?? false };
+      return { ns, nt, out };
     }),
-    // The joined edges of the outline, as the frame has them.
-    shared = outline.flatMap((corner, at) =>
-      joined[at] === true
-        ? [
-            [
-              frame.into(...corner),
-              frame.into(...outline[(at + 1) % outline.length]!),
-            ] as const,
-          ]
-        : []
-    ),
-    // Whether an edge crosses the box's inside, from `s` to `s` and `t` to `t`, for more than a point.
-    crosses = (
+    // The joined edges of the outline, as the frame has them: only `FIELD.reach` of each, about its middle, which both
+    //  squares' fields reach along, whatever's across their other edges.
+    shared = outline.flatMap((corner, at) => {
+      if (joined[at] !== true) {
+        return [];
+      }
+
+      const [ps, pt] = frame.into(...corner),
+        [qs, qt] = frame.into(...outline[(at + 1) % outline.length]!),
+        trim = (1 - FIELD.reach) / 2;
+
+      return [
+        [
+          [ps + (qs - ps) * trim, pt + (qt - pt) * trim],
+          [qs - (qs - ps) * trim, qt - (qt - pt) * trim],
+        ] as const,
+      ];
+    }),
+    // How much of an edge is inside the box, from `s` to `s` and `t` to `t`.
+    crossing = (
       [[ps, pt], [qs, qt]]: readonly [
         readonly [number, number],
         readonly [number, number]
       ],
       [a, b, t0, t1]: readonly [number, number, number, number]
-    ): boolean => {
+    ): number => {
       let from = 0,
         to = 1;
 
@@ -286,7 +293,7 @@ export const plotsOf = ({
       ] as const) {
         if (Math.abs(d) < 1e-12) {
           if (p <= low || p >= high) {
-            return false;
+            return 0;
           }
         } else {
           const enter = (low - p) / d,
@@ -297,7 +304,35 @@ export const plotsOf = ({
         }
       }
 
-      return to - from > 1e-9;
+      return Math.max(0, to - from) * Math.hypot(qs - ps, qt - pt);
+    },
+    // Whether a plot's cut across a joined edge, as the neighbour across it lays the rest of it: across `FIELD.smallest`
+    //  of the edge at least, and at least that much of it inside the fields on either side. The edge is the same to
+    //  both squares, so they agree on which are; and so a plot that's only clipped by the edge, or that runs on past
+    //  its ends, is shrunk on the side with more of it instead, and left out on the other.
+    crosses = (
+      edge: (typeof shared)[number],
+      box: readonly [number, number, number, number]
+    ): boolean => {
+      if (crossing(edge, box) < FIELD.smallest) {
+        return false;
+      }
+
+      const [[ps, pt], [qs, qt]] = edge,
+        length = Math.hypot(qs - ps, qt - pt),
+        ns = (qt - pt) / length,
+        nt = -(qs - ps) / length,
+        [a, b, t0, t1] = box,
+        on = [
+          a * ns + t0 * nt,
+          b * ns + t0 * nt,
+          a * ns + t1 * nt,
+          b * ns + t1 * nt,
+        ],
+        line = ps * ns + pt * nt,
+        deep = FIELD.smallest + FIELD.margin / 2;
+
+      return Math.max(...on) - line >= deep && line - Math.min(...on) >= deep;
     },
     // How far the box's corner furthest out across a line is past it.
     past = (
@@ -345,44 +380,23 @@ export const plotsOf = ({
     const t0 = e0 + half,
       t1 = e1 - half,
       inside = Math.min(t1, high) - Math.max(t0, low),
-      // How far along the frame the band reaches, over its whole width; and where it crosses a joined edge, which a
-      //  plot laid on both sides of it may, past the reach.
-      span = spanAcross(polygon, (t0 + t1) / 2, t1 - t0),
-      joints = shared.flatMap(([[ps, pt], [qs, qt]]) => {
-        const along = [pt, qt]
-          .flatMap((at, end) =>
-            (at - t0) * (at - t1) <= 0 ? [end === 0 ? ps : qs] : []
-          )
-          .concat(
-            [t0, t1].flatMap((line) =>
-              (pt - line) * (qt - line) < 0
-                ? [ps + ((qs - ps) * (line - pt)) / (qt - pt)]
-                : []
-            )
-          );
+      // How far along the frame the band reaches, over its whole width. A plot cut across a joined edge has more than
+      //  a margin of it inside the reach (`crosses`), so it's among those.
+      span = spanAcross(polygon, (t0 + t1) / 2, t1 - t0);
 
-        return along.length > 0
-          ? [[Math.min(...along), Math.max(...along)] as const]
-          : [];
-      });
-
-    if ((inside < FIELD.margin || span === null) && joints.length === 0) {
+    if (inside < FIELD.margin || span === null) {
       continue;
     }
 
-    const [s0, s1] = span ?? [Infinity, -Infinity],
-      reaching = [span ?? [], ...joints].flat(),
-      from = Math.floor((Math.min(...reaching) + alongWorld) / P) - 1,
-      to = Math.ceil((Math.max(...reaching) + alongWorld) / P) + 1;
+    const [s0, s1] = span,
+      from = Math.floor((s0 + alongWorld) / P) - 1,
+      to = Math.ceil((s1 + alongWorld) / P) + 1;
 
     for (let j = from; j < to; j++) {
       const c0 = cutAt(k, j),
         c1 = cutAt(k, j + 1);
 
-      if (
-        (c1 <= s0 || c0 >= s1) &&
-        joints.every(([j0, j1]) => c1 <= j0 || c0 >= j1)
-      ) {
+      if (c1 <= s0 || c0 >= s1) {
         continue;
       }
 
@@ -398,8 +412,8 @@ export const plotsOf = ({
             : 'ripe',
         turned = !contour && cellFraction(angle, k, j, 541) < 0.4;
 
-      // Shrunk inside the edges with no neighbour's at its angle across them, past each in turn (shrinking it only
-      //  ever brings it further inside the others), but where it's cut across a joined edge.
+      // Shrunk inside the reach's edges, past each in turn (shrinking it only ever brings it further inside the
+      //  others), but where it's cut across a joined edge.
       const box: [number, number, number, number] = [a, b, t0, t1],
         cut = shared.some((edge) => crosses(edge, box));
 

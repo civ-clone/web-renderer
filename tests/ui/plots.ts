@@ -492,9 +492,9 @@ const seamOf = (plot: Plot, u: number): number => {
 };
 
 // Neighbours at one angle lay one grid: on pairs of squares side by side at the same angle, each with fields across
-//  the edge between them, their ditches are on the same lines across the world, where their bands cross it; and most
-//  share plots (not where a cut of the grid falls on the edge), each the same on the ground on both sides (a cell of
-//  the grid), at the same stage and turned the same way.
+//  the edge between them, their ditches are on the same lines across the world, where both have one by a band; and
+//  many share plots (not where a cut of the grid falls near the edge, as each lays its own whole), each the same on the
+//  ground on both sides (a cell of the grid), at the same stage and turned the same way.
 {
   const pairs = Array.from({ length: 39 }, (_, x) => x).filter(
       (x) =>
@@ -554,11 +554,15 @@ const seamOf = (plot: Plot, u: number): number => {
         });
 
       return {
-        // Where the bands cross the edge between them (east and west, more than not), and have ditches.
-        shared:
-          Math.abs(Math.cos(angle)) < 0.7 ||
-          ditchLines(west).size === 0 ||
-          [...ditchLines(west)].some((line) => ditchLines(east).has(line)),
+        // Where both have a ditch by a band, on the same line: none within half a plot of another's but on it.
+        lined: [...ditchLines(west)].every((line) =>
+          [...ditchLines(east)].every(
+            (other) => other === line || Math.abs(other - line) > FIELD.plot / 2
+          )
+        ),
+        shared: [...ditchLines(west)].some((line) =>
+          ditchLines(east).has(line)
+        ),
         both: both.length,
         same: both.every(
           ([a, b]) =>
@@ -574,11 +578,12 @@ const seamOf = (plot: Plot, u: number): number => {
     'neighbours at one angle share their ditches’ lines, and plots across the edge between them: the same on the ground, at one stage, turned one way',
     [
       pairs.length > 3,
-      checked.every(({ shared }) => shared),
-      checked.filter(({ both }) => both > 0).length > pairs.length / 2,
+      checked.every(({ lined }) => lined),
+      checked.filter(({ shared }) => shared).length > pairs.length / 2,
+      checked.filter(({ both }) => both > 0).length >= pairs.length / 3,
       checked.every(({ same }) => same),
     ],
-    [true, true, true, true]
+    [true, true, true, true, true]
   );
 }
 
@@ -684,6 +689,122 @@ const seamOf = (plot: Plot, u: number): number => {
       checked.every(({ lined }) => lined),
     ],
     [true, true, true]
+  );
+}
+
+// With fields at its angle across its east edge only, at the patches' angles and square with the edge, a square's
+//  plots past its reach are only those cut across that edge (and so maybe past the edges either side of it, near its
+//  ends): across at least `FIELD.smallest` of the middle 0.9 of it (`seamOf`), with that much inside the fields on
+//  either side; every other's shrunk whole inside its reach, none narrower than `FIELD.smallest`. Where none's as wide
+//  (a square too small), the biggest is laid (#1551).
+{
+  const xs = Array.from({ length: 64 }, (_, x) => x),
+    laid = xs.flatMap((x) => {
+      const centre: Point = [x + 0.5, 7.5],
+        outline = squareAt(x, 7),
+        east = ([u]: Point) => near(u, x + 1.5, 1e-6),
+        reach = reachOf({ centre, outline, fielded: east }),
+        joined = edgesOf(centre, outline).map(({ across }) => east(across));
+
+      return [
+        fieldAngle({ centre, period, heightAt: flat }),
+        0,
+        Math.PI / 2,
+      ].map((angle) => ({
+        x,
+        reach,
+        ...plotsOf({
+          centre,
+          reach,
+          angle,
+          contour: false,
+          kind: 'irrigation',
+          outline,
+          joined,
+        }),
+      }));
+    }),
+    // How far a plot's corner furthest past each edge of the reach is past it.
+    pastOf = (reach: readonly Point[], plot: Plot) =>
+      reach.map(([au, av], index) => {
+        const [bu, bv] = reach[(index + 1) % reach.length]!,
+          length = Math.hypot(bu - au, bv - av);
+
+        return Math.max(
+          ...cornersOf(plot).map(
+            ([u, v]) => ((v - av) * (bu - au) - (u - au) * (bv - av)) / -length
+          )
+        );
+      }),
+    deep = FIELD.smallest + FIELD.margin / 2,
+    checked = laid.map(({ x, reach, plots }) => {
+      const edge = x + 1,
+        // The reach's east edge: the one whose corners are both at its east.
+        eastAt = reach.findIndex(
+          ([u], index) =>
+            u > x + 0.9 && reach[(index + 1) % reach.length]![0] > x + 0.9
+        ),
+        sorted = plots.map((plot) => {
+          const past = pastOf(reach, plot),
+            us = cornersOf(plot).map(([u]) => u);
+
+          return {
+            plot,
+            outside: past.some((over) => over > 1e-9),
+            pastEast: past[eastAt]! > 1e-9,
+            cut:
+              seamOf(plot, edge) >= FIELD.smallest - 1e-9 &&
+              Math.max(...us) - edge >= deep - 1e-9 &&
+              edge - Math.min(...us) >= deep - 1e-9,
+            size: Math.min(
+              plot.to[0] - plot.from[0],
+              plot.to[1] - plot.from[1]
+            ),
+          };
+        });
+
+      return {
+        cut: sorted.filter(({ outside }) => outside).length,
+        right: sorted.every(({ outside, pastEast, cut, size }) =>
+          outside ? pastEast && cut : !cut && size >= FIELD.smallest - 1e-9
+        ),
+      };
+    }),
+    // A square too small for any plot as wide as `FIELD.smallest`, and one with room for a few.
+    tinyOf = (side: number) => {
+      const outline: Point[] = [
+          [3, 7],
+          [3 + side, 7],
+          [3 + side, 7 + side],
+          [3, 7 + side],
+        ],
+        centre: Point = [3 + side / 2, 7 + side / 2];
+
+      return plotsOf({
+        centre,
+        reach: reachOf({ centre, outline, fielded: () => false }),
+        angle: Math.PI / 12,
+        contour: false,
+        kind: 'irrigation',
+        outline,
+      }).plots;
+    },
+    tiny = tinyOf(0.12);
+
+  expect(
+    'with fields at its angle across its east edge, plots past the reach are those cut across the middle of that edge, with room either side; every other is whole inside it, none too narrow; where none’s wide enough, the biggest',
+    [
+      checked.filter(({ cut }) => cut > 0).length > laid.length / 4,
+      checked.every(({ right }) => right),
+      tiny.length,
+      Math.min(
+        ...tiny.map((plot) =>
+          Math.min(plot.to[0] - plot.from[0], plot.to[1] - plot.from[1])
+        )
+      ) < FIELD.smallest,
+      tinyOf(1).length > 1,
+    ],
+    [true, true, 1, true, true]
   );
 }
 

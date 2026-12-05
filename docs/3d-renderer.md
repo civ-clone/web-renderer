@@ -1467,15 +1467,17 @@ Each is looked up by its type name in the model set.
       plot cut by the edge between them is the same plot on both sides, turned one way and, where both are irrigated
       alike, mostly at one stage (but where one side's made ripe, below) with its rows lined up across the margin.
       Only there, across an edge with a neighbour's fields at the same angle (`sameGrid`, worked out from the
-      neighbour's middle with `fieldAngle`), is a plot cut (#1551): one crossing that edge of the outline is its whole
-      cell, as both squares agree, laid alike either side so it's as wide across the edge on both: cut by the reach's
-      other edges too, near the joined edge's ends, as the neighbour's edges there may differ. Every other is shrunk
-      inside the reach's other edges, its corner past each cut off square as leaves it biggest. One left narrower
-      than 0.12 (`FIELD.smallest`) is left out, but for the biggest where none's as wide, so the square has fields.
-      The fields' edge is ragged, whole plots rather than ones cut in half,
-      and they cover less of the square than they did: on flat land about 57% of an isolated square's area rather
-      than 79%, and 61% of each square in a block that's all irrigated rather than 72.5%, where about a third of the
-      edges between them join. A ditch runs only as far as there are plots on both sides. Its rows run along the frame,
+      neighbour's middle with `fieldAngle`), is a plot cut (#1551): one across at least 0.12 (`FIELD.smallest`) of the
+      middle 0.9 of that edge of the outline, with as much inside the fields on either side of it, is its whole cell,
+      as both squares agree, laid alike either side so it's as wide across the edge on both: cut by the reach's other
+      edges too, near the joined edge's ends, as the neighbour's edges there may differ. Every other is shrunk inside
+      the reach, its corner past each edge cut off square as leaves it biggest, so one only clipped by the joined edge
+      is shrunk on the side with more of it and left out on the other, rather than left a sliver. One left narrower
+      than `FIELD.smallest` is left out, but for the biggest where none's as wide, so the square has fields. The
+      fields' edge is ragged, whole plots rather than ones cut in half, and they cover less of the square than they
+      did: on flat land about 57% of an isolated square's area rather than 79%, and 57% of each square in a block
+      that's all irrigated rather than 72.5%, where about a third of the edges between them join. A ditch runs only as
+      far as there are plots on both sides. Its rows run along the frame,
       or now and then (two in five) across it, but only along it where the land's as steep as `FIELD.slopeTo`. Its
       rows are about as far apart as four across the biggest square inside the outline (six on farmland), up to a
       quarter more rather than squeezing in another, filling it, each 0.8 of that wide. Each row's ends are cut to the
