@@ -5,7 +5,8 @@
 //  (`OverlayPlace`), so what's drawn, what's laid round it and the way units walk along it agree.
 
 import { RiverPath } from '../terrain/relief';
-import { riverNear } from './overlayMesh';
+import { BRIDGE, riverNear } from './overlayMesh';
+import { RIVER_WIDTH, RIVER_WIDTHS } from '../terrain/rivers';
 
 /**
  * How far a route's middle keeps from a river's, across it, where there's room: past where a bridge's deck still
@@ -48,6 +49,40 @@ const NEAREST = 32;
 // How far from where a square's routes meet a route beside a river joins its bank, at most: further, it's across the
 //  river from it.
 const JOIN = BANK_ROOM * 1.5;
+
+/**
+ * How far a route keeps off a river's water where it's beside it rather than crossing it: past where a bridge's deck
+ *  reaches over the land beside the water (`BRIDGE.past`), with its ballast's edge, off a river `RIVER_WIDTH` wide.
+ *  Worked out when it's asked for, as `overlayMesh.ts`, which has `BRIDGE`, loads this first.
+ */
+export const deckClear = (): number => RIVER_WIDTH + BRIDGE.past + 0.05;
+
+// How many pieces a half's looked at in for whether it keeps off the water (`offTheRivers`).
+const CLEAR_PIECES = 24;
+
+/**
+ * How far (`u`, `v`) is off `river`'s water, as though it were `RIVER_WIDTH` wide there: less where it's wider. A
+ *  mouth's flare past the widest river, by its middle line, as it's no wider than it was.
+ */
+export const offTheWater = (river: RiverPath, u: number, v: number): number => {
+  const [distance, width] = riverNear(river, u, v);
+
+  return width > RIVER_WIDTHS.widths.at(-1)! + 1e-9
+    ? distance
+    : distance - (Math.max(width, RIVER_WIDTH) - RIVER_WIDTH);
+};
+
+// Whether a half's points all keep `deckClear` off every river's water in the square.
+const keepsOff = (
+  place: BankPlace,
+  half: { points: [number, number][] } | null
+): boolean =>
+  half === null ||
+  half.points.every(([u, v]) =>
+    (place.rivers ?? []).every(
+      (river) => offTheWater(river, u, v) >= deckClear()
+    )
+  );
 
 export type BankPlace = {
   centre: readonly [number, number];
@@ -441,7 +476,7 @@ const bankPoints = (
  *  the edge, of where it gets to going the way the bank runs on, not back against it round a bend (any, where none
  *  does), so it never doubles back; how far along the course that is (`start`), the way out from the river there
  *  and the way the bank runs on from there, units. None where no river links them, or where they meet is `JOIN` or more
- *  from it (across the river, as on a city's lot, where they meet at its middle).
+ *  from it (across the river, as on a city's lot, where they meet at its middle), or across its water from it.
  */
 export const bankStart = (
   place: BankPlace,
@@ -492,7 +527,24 @@ export const bankStart = (
     start = bank.from + ((bank.t - bank.from) * nearest) / NEAREST,
     first = placed[nearest]!;
 
-  if (Math.hypot(from[0] - first[0], from[1] - first[1]) >= JOIN) {
+  // Too far, or across the river from where they meet: from the land on its other side, through its water (beside a
+  //  mountain's peak, say, #1554). From in the water, at a pond's middle, it comes out onto its bank.
+  const inWater = ([u, v]: readonly [number, number]) => {
+    const [distance, width] = riverNear(bank.course, u, v);
+
+    return distance < width;
+  };
+
+  if (
+    Math.hypot(from[0] - first[0], from[1] - first[1]) >= JOIN ||
+    (!inWater(from) &&
+      Array.from({ length: 9 }, (_, step) => step / 8).some((t) =>
+        inWater([
+          from[0] + (first[0] - from[0]) * t,
+          from[1] + (first[1] - from[1]) * t,
+        ])
+      ))
+  ) {
     return null;
   }
 
@@ -765,9 +817,35 @@ export const bankJunction = (
               ),
             },
           ];
-    }).sort((a, b) => a.gap - b.gap || a.out - b.out || a.far - b.far);
+    }).sort((a, b) => a.gap - b.gap || a.out - b.out || a.far - b.far),
+    // How many of its routes beside a river don't ease from a place onto their banks keeping off the water all the way
+    //  (#1554): from one past a bend in another river through the middle, they can cut across that.
+    wetFrom = (point: [number, number]) =>
+      ways.filter((way, at) => {
+        if (banks[at] === null) {
+          return false;
+        }
 
-  const chosen = places[0]?.point;
+        const half = bankHalf(place, way, point, CLEAR_PIECES);
+
+        return half === null || !keepsOff(place, half);
+      }).length;
+  // The first, in that order, from which they all do; or, where none does, the first from which the fewest don't.
+  let chosen: [number, number] | undefined,
+    fewest = Infinity;
+
+  for (const { point } of places) {
+    const wet = wetFrom(point);
+
+    if (wet < fewest) {
+      chosen = point;
+      fewest = wet;
+    }
+
+    if (wet === 0) {
+      break;
+    }
+  }
 
   return chosen === undefined ? null : [chosen[0] - cu, chosen[1] - cv];
 };
