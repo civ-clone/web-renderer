@@ -472,7 +472,7 @@ blended across squares.
   a step of the land's mesh, as its triangles under the stand's rim reach that far: a unit stands at most about 0.005
   over the land at a desert's middle on all three grids, against about 0.013 over the rolling desert before, and up to
   0.023 with the dunes levelled from 0.24 by each desert square's own middle. Their steep sides, mostly up to about
-  1 in 1 (at most about 1.2), are still sand, not rock: `rockness` takes less rock from half sand, none on sand alone,
+  1 in 1 (at most about 1.4), are still sand, not rock: `rockness` takes less rock from half sand, none on sand alone,
   so a mountain's foot beside a desert, half sand or less, is as rocky as ever.
 - **Hills as a set of hills** (`knolls`, #1511): rather than one hill to a square, each square of Hills has 3 or 4 of
   its own (`knollsOf`, `KNOLLS`), seeded from the square: the first the biggest, 0.1 to 0.14 high, the rest 0.06 to 0.1.
