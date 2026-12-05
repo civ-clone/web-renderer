@@ -2760,10 +2760,11 @@ ids.forEach((topologyId) => {
       return [
         topologyId,
         chain.size >= 6 && eastOf(1) < 4,
-        whites(civ1).length > 0 &&
-          [civ1, ...civ1Bent].every((each) =>
+        [civ1, ...civ1Bent].every(
+          (each) =>
+            whites(each).length > 0 &&
             whites(each).every((white) => white === 0)
-          ),
+        ),
         whites(civ2).some((white) => white > 0.25),
         whites(civ2).some((white) => white === 0),
       ];

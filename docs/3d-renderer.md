@@ -1288,9 +1288,9 @@ How plants are placed:
     be with no rivers (seen and dry, at it, at its bed's edge and at its bank's top, every quarter of a piece along
     both pieces beside it, to three quarters of the way to the points either side), by `MARGIN`, or less near the
     sea's level, so land over the sea keeps its river over it (`underLand`). So the water drawn between two points, a
-    mix of their levels, is under the land all along it (#1572). A mouth's, in the two points before the coast, looks
-    only halfway to the points either side, so its level doesn't come down to the sea's a point early from the low
-    land at the coast. At each end, the same for every course from that square, so they meet at one level at its
+    mix of their levels, is under the land all along it (#1572). A mouth's, from two points before the coast to the
+    coast, looks only halfway to the points either side, so its level doesn't come down to the sea's a point early from
+    the low land at the coast. At each end, the same for every course from that square, so they meet at one level at its
     middle. A mouth's comes down to the sea's at the coast, and on under it. Away from a square's middle, each course
     is at its own level, so one falling faster than another where they meet (a mouth to the sea, say) can cut the land
     beside the other's channel lower than the other's level: the water lies on the land as it's drawn, not at the
