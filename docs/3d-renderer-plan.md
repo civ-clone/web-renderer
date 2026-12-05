@@ -259,8 +259,9 @@ Building another world from the form starts it in the middle again.
 - **Cloud** over the squares never seen (§4.5): a layer just over the land, reading which points are unseen from the
   same texture, softened over a short edge and broken up by noise. No water is drawn under it. A square seen clears its
   cloud over half a second, or at once under reduced motion (spec §4.5, "As built").
-- **Still to do:** the sky and its environment map, waves (they need frames all the time: for the quality presets,
-  M6), and lakes at their own height.
+- **Waves and surf** (#1365): the sea's normals move with the wind, swell out at sea and chop nearer the land, and
+  surf rolls in to the shore, drawn again at the idle rate while any sea's near and in sight (spec §4.4).
+- **Still to do:** the sky and its environment map; the sea's surface itself moving, with ships bobbing on it.
 - **Cost:** at the default distance, about 1,500 draw calls and 3 million triangles a frame on an 80×50 world, more
   zoomed out: each marker is several meshes, and the land and markers are drawn at every copy in sight, and again
   for the shadows. Instancing the markers and coarser distant chunks are for M6.
@@ -595,7 +596,7 @@ walls, iron girders or concrete along them there, and a fortress's walls leave a
 Then white water: where a river's water falls steeply, it breaks white, in patches, nearly all white where it's
 steepest. That's Civ2's rivers over hills and mountains; Civ1's, in their valleys, never fall so steeply.
 
-Still to do in 3.3: falls, which need a river's levels ordered downhill first (#1388), and flow (with #1365).
+Still to do in 3.3: falls, which need a river's levels ordered downhill first (#1388). Flow is done (#1534).
 
 **3.4, first part: done.** What's laid on the land is made by code (`packages/map-3d/overlay/`), one vertex-coloured mesh a chunk, so it costs a draw call a chunk (and one more for its smog, where it has any, since #1335):
 - roads and railroads are draped over the land, joined to their neighbours as the 2D map joins them, along the topology's directions, and at the nearest copy across the world's seams. Roads wind like country lanes, each half bowing its own way and meeting its neighbour's at the edge; railroads are straight;
