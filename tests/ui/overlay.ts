@@ -316,9 +316,11 @@ const heightAt = (u: number): number => 0.1 + 0.02 * Math.sin(u),
     {
       toward,
       height,
+      water,
     }: {
       toward?: OverlayPlace['toward'];
       height?: (u: number, v: number) => number;
+      water?: (u: number, v: number) => number;
     } = {}
   ): OverlayPlace => ({
     centre: [x + 0.5, y + 0.5],
@@ -328,6 +330,7 @@ const heightAt = (u: number): number => 0.1 + 0.02 * Math.sin(u),
     radius: 0.5,
     inner: 0.5,
     heightAt: height ?? ((u) => heightAt(u)),
+    ...(water === undefined ? {} : { waterHeightAt: water }),
     seed: x * 7919 + y,
     latitude: 0.5,
     // On the square grid, a world 32 across that doesn't wrap over the poles.
@@ -733,16 +736,17 @@ expect(
           mesh.positions[at * 3 + 2]!,
         ]);
     },
-    laid = (x: number, wet: boolean) => {
+    // Where `wet`, under the water from 0.35 out, as its mesh is drawn; and as the water reads it, where `drawn`.
+    laid = (x: number, wet: boolean, drawn = wet) => {
       const centre = [x + 0.5, 3.5] as const,
+        under = (u: number, v: number) =>
+          Math.hypot(u - centre[0], v - centre[1]) > 0.35 ? -0.04 : 0.01,
         mesh = overlayMesh(0, 0, [
           {
             overlay: swamp,
             place: place(x, 3, {
-              height: (u, v) =>
-                wet && Math.hypot(u - centre[0], v - centre[1]) > 0.35
-                  ? -0.04
-                  : 0.01,
+              height: (u, v) => (wet ? under(u, v) : 0.01),
+              water: (u, v) => (drawn ? under(u, v) : 0.01),
             }),
           },
         ]);
@@ -754,13 +758,13 @@ expect(
       };
     },
     swamps = Array.from({ length: 20 }, (_, k) => laid(k + 2, true)),
-    // Each pad's points reach half its size from its middle, which is on water deep enough; its rim, all of it on the
-    //  water, but for its eight sides' corners between the six ways round it that are looked at.
+    // Each pad's points reach half its size from its middle, which is on water deep enough; its corners, each on the
+    //  water, a hair's rounding aside.
     reach = LILY_PADS.size[1] / 2 + 1e-6,
-    corners = 0.004;
+    corners = 1e-6;
 
   expect(
-    'lily pads float on most of a swamp’s squares with pools, flat on the water, wholly on its own water, deep enough, out of the unit’s stand and away from the sea; some with a flower; none on dry land',
+    'lily pads float on most of a swamp’s squares with pools, flat on the water, wholly on its own water, deep enough, out of the unit’s stand and away from the sea; some with a flower; none on dry land, nor where no water’s drawn',
     [
       swamps.filter(({ pads }) => pads.length > 0).length >= 15,
       swamps.every(({ pads, centre: [cu, cv] }) =>
@@ -777,8 +781,10 @@ expect(
       ),
       swamps.some(({ flowers }) => flowers.length > 0),
       [2, 9, 17].every((x) => laid(x, false).pads.length === 0),
+      // Under the water as its mesh is drawn, but not where the water's drawn over it: none.
+      [2, 9, 17].every((x) => laid(x, true, false).pads.length === 0),
     ],
-    [true, true, true, true]
+    [true, true, true, true, true]
   );
 }
 

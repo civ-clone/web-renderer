@@ -787,8 +787,11 @@ blended across squares.
   pads float on them (`LILY_PADS` in `overlay/overlayMesh.ts`, from `Growth#floating`): in 9 clusters seeded about a
   swamp's square, 3 to 7 pads to a cluster, each 0.03 to 0.05 across, as far as 0.07 from its cluster's middle; only on
   the square's own water at least 0.01 deep, and none within 0.8 of a neighbouring sea's middle, so none float on the
-  sea off its coast; and each wholly on the square's own water, its rim too; 0.0015 over the surface, so they're drawn
-  over it; a fifth with a pink flower. They're laid before the swamp's reeds and dead trees, which keep clear of them.
+  sea off its coast; and each wholly on the square's own water, each of its corners and sides' middles too, under the
+  water both as the land's mesh is drawn and as the water reads the land (`Land#waterHeightAt`, blended between its
+  points rather than cut into triangles), so none lies where no water's drawn; 0.0015 over the surface, so they're
+  drawn over it; a fifth with a pink flower. They're laid before the swamp's reeds and dead trees, which keep clear of
+  them.
 - **Rivers** are covered in §5.3.
 
 ### 4.5 What the player hasn't seen

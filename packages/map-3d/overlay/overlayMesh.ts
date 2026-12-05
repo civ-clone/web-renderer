@@ -163,6 +163,9 @@ export type OverlayPlace = {
   // Half the biggest square, with sides along the ground's axes, that fits inside it: where fields are laid.
   inner: number;
   heightAt(u: number, v: number): number;
+  // The land's height as the water reads it (`Land#waterHeightAt`), whose surface is drawn only where that's under 0:
+  //  as `heightAt`, where it's not given.
+  waterHeightAt?(u: number, v: number): number;
   // A number of the square's own, for where things stand on it.
   seed: number;
   // How far it is from the equator, from 0 there to 1 at the poles.
@@ -7864,11 +7867,15 @@ export const LILY_PADS = {
   fromSea: 0.8,
 };
 
-// Six ways round a lily pad's rim, each a unit long.
-const RIM = Array.from({ length: 6 }, (_, side): [number, number] => [
-  Math.cos((side / 6) * Math.PI * 2),
-  Math.sin((side / 6) * Math.PI * 2),
-]);
+// A lily pad's corners and the middles of its sides, as `cylinder` has them, each a unit long from its middle, by its
+//  turn round (radians): which way each is, and how far out, as the sides' middles are nearer.
+const padRim = (turn: number): [number, number][] =>
+  Array.from({ length: 16 }, (_, at): [number, number] => {
+    const angle = (at / 16) * Math.PI * 2 + turn,
+      out = at % 2 === 0 ? 1 : Math.cos(Math.PI / 8);
+
+    return [Math.sin(angle) * out, Math.cos(angle) * out];
+  });
 
 const lilyPads = (
   layer: Layer,
@@ -7878,7 +7885,11 @@ const lilyPads = (
   const seas = seaward.map((offset) => layer.place.toward(offset));
 
   const { centre, radius, seed, heightAt } = layer.place,
-    owns = (u: number, v: number) => layer.place.owns(u, v);
+    owns = (u: number, v: number) => layer.place.owns(u, v),
+    // Under the water as its mesh is drawn, and as the water's drawn over it.
+    under = (u: number, v: number, depth: number) =>
+      heightAt(u, v) < -depth &&
+      (layer.place.waterHeightAt?.(u, v) ?? heightAt(u, v)) < -depth;
 
   for (let cluster = 0; cluster < LILY_PADS.clusters; cluster++) {
     const n = 2000 + cluster * 53,
@@ -7901,21 +7912,23 @@ const lilyPads = (
         size =
           LILY_PADS.size[0] +
           fraction(seed, m + 2) * (LILY_PADS.size[1] - LILY_PADS.size[0]),
-        room = size / 2;
+        room = size / 2,
+        spin = fraction(seed, m + 3) * Math.PI * 2;
 
-      // On its own square's water alone, not the sea's past its shore; all of it: its middle deep enough, and its rim
-      //  on the water, so none's in the mud at a pool's edge or reaches onto a neighbour, whose reeds don't see it.
+      // On its own square's water alone, not the sea's past its shore; all of it: its middle deep enough, and each of
+      //  its corners and sides on the water, so none's in the mud at a pool's edge or reaches onto a neighbour, whose
+      //  reeds don't see it.
       if (
         !owns(u, v) ||
         seas.some(
           ([su, sv]) => Math.hypot(u - su, v - sv) < LILY_PADS.fromSea
         ) ||
-        heightAt(u, v) > -LILY_PADS.deep ||
-        RIM.some(([du, dv]) => {
+        !under(u, v, LILY_PADS.deep) ||
+        padRim(spin).some(([du, dv]) => {
           const ru = u + du * room,
             rv = v + dv * room;
 
-          return !owns(ru, rv) || heightAt(ru, rv) >= 0;
+          return !owns(ru, rv) || !under(ru, rv, 0);
         }) ||
         !layer.hasRoom(u, v, room)
       ) {
@@ -7927,7 +7940,7 @@ const lilyPads = (
         [u, LILY_PADS.lift, v],
         [size, 0.002, size],
         colour,
-        [0, fraction(seed, m + 3) * Math.PI * 2, 0]
+        [0, spin, 0]
       );
 
       if (fraction(seed, m + 4) < LILY_PADS.flowers) {

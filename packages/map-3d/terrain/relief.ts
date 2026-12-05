@@ -2112,6 +2112,13 @@ export const createRelief = ({
         ? (ridgedHere ??= ridged(u, v))
         : (dunesHere ??= dunes(u, v));
 
+    // Whether there can be pools here at all, on the point's own square (`POOLS`): if not, none of their distances
+    //  are looked for.
+    const poolable =
+      ownSquare.relief.shape === 'pools' &&
+      !ownSquare.built &&
+      !ownSquare.water &&
+      !ownSquare.unknown;
     let total = 0,
       blended = 0,
       // The Hills squares' part of the height's weights, for their ridges (`HILL_RIDGES`); and the swamps', not built
@@ -2202,22 +2209,24 @@ export const createRelief = ({
           hilly += w;
         }
 
-        if (
-          relief.shape === 'pools' &&
-          !square.unknown &&
-          !square.water &&
-          !square.built
-        ) {
-          pooled += w;
-        }
+        if (poolable) {
+          if (
+            relief.shape === 'pools' &&
+            !square.unknown &&
+            !square.water &&
+            !square.built
+          ) {
+            pooled += w;
+          }
 
-        if (square.water && !square.unknown) {
-          fromKept = Math.min(fromKept, Math.hypot(u - cu, v - cv));
-        } else if (
-          at !== own &&
-          (square.unknown || relief.shape !== 'pools' || square.built)
-        ) {
-          fromDry = Math.min(fromDry, fromOutline(u - cu, v - cv, y & 1));
+          if (square.water && !square.unknown) {
+            fromKept = Math.min(fromKept, Math.hypot(u - cu, v - cv));
+          } else if (
+            at !== own &&
+            (square.unknown || relief.shape !== 'pools' || square.built)
+          ) {
+            fromDry = Math.min(fromDry, fromOutline(u - cu, v - cv, y & 1));
+          }
         }
 
         if (square.lake !== null && !square.unknown) {
@@ -2360,10 +2369,7 @@ export const createRelief = ({
       //  shore's a lake's; and how far the land dips under it. Each limit shrinks the pools towards it, by raising the
       //  noise they need, rather than making them shallower, so they keep their steep shores to the end.
       pooledHere =
-        pooled === 0 ||
-        ownSquare.relief.shape !== 'pools' ||
-        ownSquare.built ||
-        ownSquare.water
+        pooled === 0 || !poolable
           ? 0
           : smooth(POOLS.share[0], POOLS.share[1], pooled / total) *
             smooth(POOLS.kept[0], POOLS.kept[1], fromKept) *
