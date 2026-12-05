@@ -175,11 +175,13 @@ export type Ditch = {
   span: readonly [number, number];
 };
 
-// A seeded fraction for a cell of the fields' grid: the `n`th for the cell (`k`, `j`) of the grid at `angle`, the
-//  same for every square that lays that grid, so neighbours at one angle agree on it. The angle's taken to a ten
-//  thousandth of a radian, a half turn round, as a patch's angle is exactly the same on each of its squares.
-const turnOf = (angle: number): number =>
-    Math.round((((angle % Math.PI) + Math.PI) % Math.PI) * 10000),
+// The turn the fields' grid at `angle` is laid at, in ten thousandths of a radian, a half turn round (a half turn on
+//  is the same grid, its rows looking the same), so neighbours whose angles differ by less, or by a half turn, lay one
+//  grid; and a seeded fraction for a cell of that grid: the `n`th for the cell (`k`, `j`), the same for every square
+//  that lays it, so neighbours at one angle agree on it.
+const HALF_TURN = Math.round(Math.PI * 10000),
+  turnOf = (angle: number): number =>
+    Math.round((((angle % Math.PI) + Math.PI) % Math.PI) * 10000) % HALF_TURN,
   cellFraction = (angle: number, k: number, j: number, n: number): number => {
     const turn = turnOf(angle);
 
@@ -216,7 +218,7 @@ export const sameGrid = (a: number, b: number): boolean =>
 export const plotsOf = ({
   centre,
   reach,
-  angle,
+  angle: given,
   contour,
   kind,
   outline = [],
@@ -230,7 +232,9 @@ export const plotsOf = ({
   outline?: readonly (readonly [number, number])[];
   joined?: readonly boolean[];
 }): { plots: Plot[]; ditches: Ditch[] } => {
-  const frame = frameOf(centre, angle),
+  // Laid at its grid's turn (`turnOf`), so a neighbour that lays the same grid (`sameGrid`) lays it exactly alike.
+  const angle = turnOf(given) / 10000,
+    frame = frameOf(centre, angle),
     across = frameOf(centre, angle + Math.PI / 2),
     polygon = reachIn(frame, reach),
     seam = reachIn(frame, seamReach(reach, outline, joined)),
@@ -455,12 +459,15 @@ export const plotsOf = ({
             : roll < odds.fallow + odds.young
             ? 'young'
             : 'ripe',
-        turned = !contour && cellFraction(angle, k, j, 541) < 0.4;
+        box: [number, number, number, number] = [a, b, t0, t1],
+        // Cut across a joined edge, as the neighbour lays the rest of it.
+        cut = shared.some((edge) => crosses(edge, box)),
+        // Its rows turned across the frame now and then, but on one cut across a joined edge, as the neighbour, which
+        //  may be steeper or less steep (`contour`), lays its rows the other side alike.
+        turned = !contour && !cut && cellFraction(angle, k, j, 541) < 0.4;
 
       // Shrunk inside the reach's edges, past each in turn (shrinking it only ever brings it further inside the
       //  others), but where it's cut across a joined edge.
-      const box: [number, number, number, number] = [a, b, t0, t1],
-        cut = shared.some((edge) => crosses(edge, box));
 
       if (!cut && Math.min(b, s1) - Math.max(a, s0) < FIELD.margin) {
         continue;

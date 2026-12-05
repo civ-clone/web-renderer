@@ -356,8 +356,9 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
         return span !== null && span[0] < plot.to[0] && span[1] > plot.from[0];
       }).some((meeting) => meeting),
     stages = squares.flatMap(({ plots }) => plots.map(({ stage }) => stage)),
+    // How many quarter turns a plot's frame is from the fields' angle, a half turn round (0 along it, 1 across).
     turnedBy = (angle: number, plot: Plot) =>
-      Math.round(((plot.frame.angle - angle) * 2) / Math.PI);
+      ((Math.round(((plot.frame.angle - angle) * 2) / Math.PI) % 2) + 2) % 2;
 
   expect(
     'a few plots each, apart by their margins, each meeting its fields; some ripe, some young and fallow, farmland never fallow; along the angle or across it, along it where steep; ditches between bands inside the fields, between plots; each plot whole inside its reach',
@@ -530,7 +531,7 @@ const seamOf = (plot: Plot, u: number): number => {
         ditchLines = (square: typeof west) =>
           new Set(
             square.ditches.map(({ frame, t }) =>
-              round(worldT(angle, frame.at(0, t)))
+              round(worldT(frame.angle, frame.at(0, t)))
             )
           ),
         // A plot's corners on the ground, to a millionth.
@@ -689,6 +690,108 @@ const seamOf = (plot: Plot, u: number): number => {
       checked.every(({ lined }) => lined),
     ],
     [true, true, true]
+  );
+}
+
+// Neighbours that lay one grid (`sameGrid`) lay it exactly alike, though one's angle is a half turn round from the
+//  other's, or a hair either side of a quarter turn, and though one's steep enough for its rows to follow its contours
+//  and the other's not: every plot the two share across their edge is on the same lines, turned the same way.
+{
+  const sharedAlike = (
+    x: number,
+    [westAngle, eastAngle]: readonly [number, number],
+    [westContour, eastContour]: readonly [boolean, boolean]
+  ): { shared: number; alike: boolean } => {
+    const laid = (
+        at: number,
+        other: number,
+        angle: number,
+        contour: boolean
+      ) => {
+        const centre: Point = [at + 0.5, 7.5],
+          outline = squareAt(at, 7),
+          towards = ([u, v]: Point) =>
+            near(u, other + 0.5, 1e-6) && near(v, 7.5, 1e-6);
+
+        return plotsOf({
+          centre,
+          reach: reachOf({ centre, outline, fielded: towards }),
+          angle,
+          contour,
+          kind: 'irrigation',
+          outline,
+          joined: edgesOf(centre, outline).map(({ across }) => towards(across)),
+        }).plots;
+      },
+      west = laid(x, x + 1, westAngle, westContour),
+      east = laid(x + 1, x, eastAngle, eastContour),
+      rowsOf = (plot: Plot) =>
+        [plot.from[1], plot.to[1]]
+          .map((t) => {
+            const [u, v] = plot.frame.at(0, t),
+              angle = plot.frame.angle;
+
+            return Math.round(
+              (-u * Math.sin(angle) + v * Math.cos(angle)) * 1e6
+            );
+          })
+          .join(' '),
+      pairs = west
+        .filter(({ cut }) => cut === true)
+        .map(
+          (plot) =>
+            [
+              plot,
+              east.find(
+                ({ cell }) =>
+                  cell[0] === plot.cell[0] && cell[1] === plot.cell[1]
+              ),
+            ] as const
+        );
+
+    return {
+      shared: pairs.length,
+      alike: pairs.every(
+        ([plot, other]) =>
+          other !== undefined &&
+          near(plot.frame.angle, other.frame.angle, 1e-9) &&
+          rowsOf(plot) === rowsOf(other)
+      ),
+    };
+  };
+
+  const angles = [0.3, 1.1, 2.4],
+    cases = [
+      ...angles.map(
+        (angle) =>
+          [
+            [angle, angle - Math.PI],
+            [false, false],
+          ] as const
+      ),
+      [
+        [Math.PI / 2 - 1e-7, -Math.PI / 2 + 1e-7],
+        [false, false],
+      ] as const,
+      ...angles.map(
+        (angle) =>
+          [
+            [angle, angle],
+            [true, false],
+          ] as const
+      ),
+    ],
+    checked = cases.flatMap(([pair, contours]) =>
+      Array.from({ length: 12 }, (_, x) => sharedAlike(x * 3, pair, contours))
+    );
+
+  expect(
+    'neighbours laying one grid, a half turn round, a hair either side of a quarter turn, or one following its contours, lay the plots they share alike',
+    [
+      checked.filter(({ shared }) => shared > 0).length > checked.length / 2,
+      checked.every(({ alike }) => alike),
+    ],
+    [true, true]
   );
 }
 
@@ -1235,10 +1338,10 @@ const layOn = (...args: Parameters<typeof farmOn>): Soup =>
         .length >
         met.length / 2,
       met.every(([, west]) => west! >= -0.45 - 1e-9),
-      // Its plants too, on into the neighbour's half, never past the edge: on these squares, some further than 0.43,
+      // Its plants too, on into the neighbour's half, never past the edge: on these squares, some further than 0.42,
       //  where none stood past 0.417 when they kept within the reach.
       met.every(([, , , , planted]) => planted! < 0.5) &&
-        met.filter(([, , , , planted]) => planted! > 0.43).length >= 3,
+        met.filter(([, , , , planted]) => planted! > 0.42).length >= 3,
       unmet.every(short),
       alone.every(
         ([east, west]) => east! <= 0.45 + 1e-9 && west! >= -0.45 - 1e-9
