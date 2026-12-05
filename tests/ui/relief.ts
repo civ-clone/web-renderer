@@ -16,12 +16,22 @@ import createRelief, {
   UNDER_CLOUD,
   WANDER,
   peakOf,
+  KNOLLS,
+  knollHeight,
+  knollsOf,
+  HILL_RIDGES,
+  hillRidgeHeight,
+  hillRidgeOf,
+  HillRidge,
 } from '@civ-clone/ui-map-3d/terrain/relief';
 import { CLOUD_HEIGHT } from '@civ-clone/ui-map-3d/water';
 import { LAKE_FLOOR } from '@civ-clone/ui-map-3d/terrain/lakes';
 import { CEILING } from '@civ-clone/ui-map-3d/camera/pick';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import { SURFACES, terrainEntry } from '@civ-clone/ui-models-builtin/terrain';
+
+// How high hills' land is, under their knolls and ridges.
+const hillsBase = terrainEntry('Hills').relief.base;
 
 const failures: string[] = [];
 let checks = 0;
@@ -1402,6 +1412,557 @@ ids.forEach((topologyId) => {
     [true, true]
   );
 });
+
+// Hills as a set of hills (#1511): each square of a `knolls` terrain has 3 or 4 of its own, each wholly inside the circle
+//  inside the square's outline, so nothing at its edge; the first the biggest; each its own size and place, the same
+//  every time; and the land lifted by the highest of them, smoothly from nothing at its reach to its height at its top.
+{
+  const inner = 0.5,
+    sets = Array.from({ length: 200 }, (_, n) =>
+      knollsOf(n % 17, Math.floor(n / 17), 3, inner)
+    ),
+    within = (range: readonly [number, number], value: number) =>
+      value >= range[0] - 1e-9 && value <= range[1] + 1e-9,
+    [first] = sets,
+    one = { u: 0.1, v: 0, reach: 0.2, height: 0.1 };
+
+  expect(
+    'a set of hills: 3 or 4 to a square, each inside it and round its middle, leaving it low, the first the biggest, each its own, the same every time',
+    [
+      sets.every(
+        (knolls) =>
+          knolls.length >= KNOLLS.fewest && knolls.length <= KNOLLS.most
+      ),
+      new Set(sets.map((knolls) => knolls.length)).size,
+      sets.every((knolls) =>
+        knolls.every(
+          ({ u, v, reach }) => Math.hypot(u, v) + reach <= inner + 1e-9
+        )
+      ),
+      sets.every(
+        ([big, ...rest]) =>
+          within(KNOLLS.bigHeight, big!.height) &&
+          within(KNOLLS.bigReach, big!.reach / inner) &&
+          rest.every(
+            ({ height, reach }) =>
+              within(KNOLLS.height, height) &&
+              within(KNOLLS.reach, reach / inner)
+          )
+      ),
+      new Set(sets.map(([big]) => big!.height.toFixed(4))).size > 100,
+      JSON.stringify(knollsOf(0, 0, 3, inner)) === JSON.stringify(first),
+      knollHeight([one], 0.1, 0),
+      knollHeight([one], 0.3, 0),
+      knollHeight([one], 0.4, 0),
+      Math.abs(knollHeight([one], 0.2, 0) - 0.05) < 1e-12,
+      knollHeight([one, { ...one, height: 0.2 }], 0.1, 0),
+      // The middle left low between them: each at least `clear` of its reach off it.
+      sets.every(
+        (knolls) =>
+          knollHeight(knolls, 0, 0) <=
+          Math.max(...knolls.map(({ height }) => height)) *
+            ((1 + Math.cos(Math.PI * KNOLLS.clear)) / 2) +
+            1e-12
+      ),
+    ],
+    [true, 2, true, true, true, true, 0.1, 0, 0, true, 0.2, true]
+  );
+
+  // On a world: a square of Hills among grassland is lifted at its biggest knoll's top by about its height over the
+  //  land at its edge, where none of its knolls reach.
+  const topology = topologyFor({ width, height, topologyId: 'square' }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId: 'square',
+      wrapsY: topology.wrapsY(),
+    }),
+    relief = createRelief({
+      layout,
+      source: sourceFor(topology, (x, y) =>
+        x === 5 && y === 5 ? 'Hills' : 'Grassland'
+      ),
+    }),
+    [big] = knollsOf(5, 5, 1, 0.5),
+    [cu, cv] = layout.centre(5, 5),
+    top = relief.sample(cu + big!.u, cv + big!.v).height,
+    edge = relief.sample(cu + 0.5, cv).height;
+
+  expect(
+    'a square of hills is lifted at its biggest knoll’s top by about its height',
+    top - edge > big!.height * 0.75,
+    true
+  );
+}
+
+// Hills across squares (#1517): where two Hills squares share an edge, a ridge lies across it on a slant, so a block
+//  of hills runs in ridges, as Civ1's do.
+{
+  // The ridge's own shape: a raised cosine over an ellipse, level along its crest; drawn in to clear both middles, and
+  //  none where the way between them runs along it.
+  const flat = hillRidgeOf(3, 4, 40, 1, 1, 0, Math.PI / 4)!,
+    along = hillRidgeOf(3, 4, 40, 1, 1, 0, 0.05),
+    ellipse = (ridge: NonNullable<typeof flat>, pu: number, pv: number) => {
+      const ou = pu - ridge.mu,
+        ov = pv - ridge.mv,
+        a = Math.max(
+          0,
+          (Math.abs(ou * ridge.du + ov * ridge.dv) / ridge.length -
+            HILL_RIDGES.crest) /
+            (1 - HILL_RIDGES.crest)
+        ),
+        c = (ov * ridge.du - ou * ridge.dv) / ridge.width;
+
+      return Math.hypot(a, c);
+    };
+
+  expect(
+    'a hills’ ridge across an edge: as high as it is along its crest’s middle, none past its ellipse; clear of both middles; none where the way between the middles runs along it',
+    [
+      Math.abs(hillRidgeHeight(flat, flat.mu, flat.mv) - flat.height) < 1e-12,
+      Math.abs(
+        hillRidgeHeight(
+          flat,
+          flat.mu + flat.du * flat.length * HILL_RIDGES.crest * 0.9,
+          flat.mv + flat.dv * flat.length * HILL_RIDGES.crest * 0.9
+        ) - flat.height
+      ) < 1e-12,
+      hillRidgeHeight(
+        flat,
+        flat.mu - flat.dv * flat.width * 1.01,
+        flat.mv + flat.du * flat.width * 1.01
+      ),
+      ellipse(flat, 0, 0) >= HILL_RIDGES.clear - 1e-9 &&
+        ellipse(flat, 1, 0) >= HILL_RIDGES.clear - 1e-9,
+      along,
+    ],
+    [true, true, 0, true, null]
+  );
+
+  (['square', 'staggered-iso', 'hex-odd-r'] as const).forEach((topologyId) => {
+    const topology = topologyFor({ width, height, topologyId }),
+      layout = groundLayoutFor({
+        width,
+        height,
+        topologyId,
+        wrapsY: topology.wrapsY(),
+      }),
+      list = (directions: readonly string[], x: number, y: number) =>
+        directions
+          .map((direction) => topology.neighbour(x, y, direction as never))
+          .filter((square): square is [number, number] => square !== null),
+      block = (x: number, y: number): boolean =>
+        x >= 3 && x <= 8 && y >= 3 && y <= 8,
+      // A block of hills, a lone square of hills and a pair down the world's seam, among grassland.
+      terrain = (x: number, y: number): string =>
+        block(x, y) ||
+        (x === 10 && y === 1) ||
+        (x === 0 && (y === 8 || y === 9))
+          ? 'Hills'
+          : 'Grassland',
+      reliefOf = (hillRidges: boolean, seed?: number) =>
+        createRelief({
+          layout,
+          hillRidges,
+          ...(seed === undefined ? {} : { seed }),
+          source: {
+            ...sourceFor(topology, terrain),
+            edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
+          },
+        }),
+      ridged = reliefOf(true),
+      knolled = reliefOf(false),
+      squares: [number, number][] = [];
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        squares.push([x, y]);
+      }
+    }
+
+    // Points across each square: its middle, and out towards each corner and each edge's middle.
+    const pointsIn = (x: number, y: number): [number, number][] => {
+        const [cu, cv] = layout.centre(x, y),
+          outline = layout.outline(x, y);
+
+        return [
+          [cu, cv],
+          ...outline.flatMap(([ou, ov], at): [number, number][] => {
+            const [nu, nv] = outline[(at + 1) % outline.length]!;
+
+            return [0.3, 0.6, 0.95].flatMap((out): [number, number][] => [
+              [cu + (ou - cu) * out, cv + (ov - cv) * out],
+              [
+                cu + ((ou + nu) / 2 - cu) * out,
+                cv + ((ov + nv) / 2 - cv) * out,
+              ],
+            ]);
+          }),
+        ];
+      },
+      differs = (x: number, y: number): boolean =>
+        pointsIn(x, y).some(
+          ([u, v]) =>
+            Math.abs(ridged.height(u, v) - knolled.height(u, v)) > 1e-12
+        ),
+      grass = squares.filter(([x, y]) => terrain(x, y) === 'Grassland'),
+      inside = squares.filter(([x, y]) => x >= 4 && x <= 7 && y >= 4 && y <= 7),
+      middles = inside.map(([x, y]) => ridged.height(...layout.centre(x, y))),
+      highest = Math.max(
+        ...inside.flatMap(([x, y]) =>
+          pointsIn(x, y).map(([u, v]) => ridged.height(u, v))
+        )
+      ),
+      // How far over the land with no ridges each square inside the block rises somewhere: on a ridge's crest, where
+      //  knolls lowered alone would leave it lower.
+      raised = inside.map(([x, y]) =>
+        Math.max(
+          ...pointsIn(x, y).map(
+            ([u, v]) => ridged.height(u, v) - knolled.height(u, v)
+          )
+        )
+      );
+
+    expect(
+      `${topologyId}: a block of hills has ridges across its squares’ edges, as high as a big knoll, while their middles stay low; the land beside it, a lone square of hills, and no step anywhere, as they were`,
+      [
+        grass.filter(([x, y]) => differs(x, y)).length,
+        differs(10, 1),
+        // On squares, where the way between them is square to the world's, with some seeds (its ridge's sometimes left
+        //  out, `HILL_RIDGES.gaps`), and on both sides of the seam alike with every one; on the other grids, it can run
+        //  too near the slant (`HILL_RIDGES.askew`), as it does here.
+        topologyId !== 'square' ||
+          (() => {
+            const seamed = Array.from({ length: 12 }, (_, at) => {
+              const seeded = reliefOf(true, at + 1),
+                plain = reliefOf(false, at + 1),
+                changed = (x: number, y: number) =>
+                  pointsIn(x, y).some(
+                    ([u, v]) =>
+                      Math.abs(seeded.height(u, v) - plain.height(u, v)) > 1e-12
+                  );
+
+              return [changed(0, 8), changed(0, 9)];
+            });
+
+            return (
+              seamed.some(([a, b]) => a && b) &&
+              seamed.every(([a, b]) => a === b)
+            );
+          })(),
+        inside.every(([x, y]) => differs(x, y)),
+        highest > HILL_RIDGES.height[0],
+        raised.every((by) => by > 0.03),
+        // Low: no more than a little over the hills' own swells.
+        Math.max(...middles) < hillsBase + 0.05,
+        stepsIn(ridged, layout, squares, () => false).slice(0, 3),
+      ],
+      [0, false, true, true, true, true, true, []]
+    );
+  });
+
+  // On staggered iso, of three squares of hills, (4,4), (5,4) and (4,5), the one at (4,4) has no ridge of its own (each
+  //  way it has is too near the slant, `HILL_RIDGES.askew`), though one runs through it: its knolls stay as they are, so
+  //  its land's nowhere lower than with no ridges at all, where the squares with a ridge have lower knolls.
+  {
+    const topology = topologyFor({
+        width,
+        height,
+        topologyId: 'staggered-iso',
+      }),
+      layout = groundLayoutFor({
+        width,
+        height,
+        topologyId: 'staggered-iso',
+        wrapsY: topology.wrapsY(),
+      }),
+      list = (directions: readonly string[], x: number, y: number) =>
+        directions
+          .map((direction) => topology.neighbour(x, y, direction as never))
+          .filter((square): square is [number, number] => square !== null),
+      hills = ['4,4', '5,4', '4,5'],
+      reliefOf = (hillRidges: boolean, seed: number) =>
+        createRelief({
+          layout,
+          hillRidges,
+          seed,
+          source: {
+            ...sourceFor(topology, (x, y) =>
+              hills.includes(`${x},${y}`) ? 'Hills' : 'Grassland'
+            ),
+            edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
+          },
+        }),
+      lowest = (x: number, y: number, seed: number): number => {
+        const ridged = reliefOf(true, seed),
+          knolled = reliefOf(false, seed),
+          [cu, cv] = layout.centre(x, y),
+          outline = layout.outline(x, y);
+
+        return Math.min(
+          ...[0.1, 0.3, 0.5, 0.7, 0.9].flatMap((out) =>
+            outline.flatMap(([ou, ov], at) => {
+              const [nu, nv] = outline[(at + 1) % outline.length]!;
+
+              return [0, 0.25, 0.5, 0.75].map((along) => {
+                const u = cu + (ou + (nu - ou) * along - cu) * out,
+                  v = cv + (ov + (nv - ov) * along - cv) * out;
+
+                return ridged.height(u, v) - knolled.height(u, v);
+              });
+            })
+          )
+        );
+      };
+
+    expect(
+      'on staggered iso, a square of hills with no ridge of its own keeps its knolls, while one with a ridge has them lower',
+      // With a few seeds, as a ridge is now and then left out (`HILL_RIDGES.gaps`).
+      [
+        [1, 2, 3, 4].every((seed) => lowest(4, 4, seed) >= -1e-12),
+        [1, 2, 3, 4].some((seed) => lowest(5, 4, seed) < -1e-3),
+      ],
+      [true, true]
+    );
+  }
+
+  // Hills changed (#1517): where a square of hills comes or goes, refresh gives back the squares whose land changed, and
+  //  the land's as if made afresh, its hills' ridges included.
+  (['square', 'staggered-iso', 'hex-odd-r'] as const).forEach((topologyId) => {
+    const topology = topologyFor({ width, height, topologyId }),
+      layout = groundLayoutFor({
+        width,
+        height,
+        topologyId,
+        wrapsY: topology.wrapsY(),
+      }),
+      list = (directions: readonly string[], x: number, y: number) =>
+        directions
+          .map((direction) => topology.neighbour(x, y, direction as never))
+          .filter((square): square is [number, number] => square !== null),
+      now = new Map<string, string>(),
+      read = (x: number, y: number): string =>
+        now.get(`${x},${y}`) ??
+        (x >= 3 && x <= 6 && y >= 3 && y <= 6 ? 'Hills' : 'Grassland'),
+      sourceNow = (): ReliefSource => ({
+        ...sourceFor(topology, read),
+        edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
+      }),
+      changing = createRelief({ layout, source: sourceNow() }),
+      squares: [number, number][] = [],
+      wrong: string[] = [],
+      returned: string[] = [],
+      expected: string[] = [];
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        squares.push([x, y]);
+      }
+    }
+
+    // A square of hills added beside the block, one taken from inside it and one from its edge, and a pair started
+    //  apart from it.
+    (
+      [
+        [7, 4, 'Hills'],
+        [4, 4, 'Grassland'],
+        [3, 6, 'Plains'],
+        [9, 7, 'Hills'],
+        [9, 8, 'Hills'],
+      ] as const
+    ).forEach(([cx, cy, name]) => {
+      const points = squares.flatMap(([x, y]): [number, number, number][] => {
+          const [cu, cv] = layout.centre(x, y);
+
+          return layout
+            .outline(x, y)
+            .flatMap(([ou, ov]): [number, number, number][] =>
+              [0, 0.4, 0.8].map((out) => [
+                squares.indexOf(
+                  squares.find(([sx, sy]) => sx === x && sy === y)!
+                ),
+                cu + (ou - cu) * out,
+                cv + (ov - cv) * out,
+              ])
+            );
+        }),
+        before = points.map(([, u, v]) => changing.height(u, v));
+
+      const wasHills = read(cx, cy) === 'Hills';
+
+      now.set(`${cx},${cy}`, name);
+
+      // What it should give back: the square changed, and if it is or was Hills, the Hills across its edges.
+      expected.push(
+        [
+          `${cx},${cy}`,
+          ...(wasHills || name === 'Hills'
+            ? list(topology.edgeDirections(), cx, cy)
+                .filter(([x, y]) => read(x, y) === 'Hills')
+                .map((square) => square.join())
+            : []),
+        ]
+          .filter((square, at, all) => all.indexOf(square) === at)
+          .sort()
+          .join(' ')
+      );
+
+      const reshaped = changing.refresh([[cx, cy]]),
+        covered = new Set(
+          reshaped.flatMap(([x, y]) =>
+            [
+              [x, y] as [number, number],
+              ...list(topology.directions(), x, y),
+            ].map((square) => square.join())
+          )
+        ),
+        fresh = createRelief({ layout, source: sourceNow() });
+
+      returned.push(
+        reshaped
+          .map((square) => square.join())
+          .sort()
+          .join(' ')
+      );
+
+      points.forEach(([at, u, v], which) => {
+        const [x, y] = squares[at]!;
+
+        if (
+          changing.height(u, v) !== before[which] &&
+          !covered.has(`${x},${y}`)
+        ) {
+          wrong.push(`${cx},${cy} → ${x},${y}: changed, not said`);
+        }
+
+        if (changing.height(u, v) !== fresh.height(u, v)) {
+          wrong.push(`${cx},${cy} → ${x},${y}: not as made afresh`);
+        }
+      });
+    });
+
+    expect(
+      `${topologyId}: hills added and taken away change the land only on the squares refresh says and their neighbours, and refreshed, it’s as if made afresh, ridges and all`,
+      [...new Set(wrong)].slice(0, 5),
+      []
+    );
+
+    expect(
+      `${topologyId}: refresh says which squares’ land changed where hills come or go: the square changed, and the Hills across its edges`,
+      returned,
+      expected
+    );
+  });
+
+  // On squares, the ridges join across a block into long ones: along a line on the slant between the middles, the
+  //  land stays high from one side of the block to the other, where between them it's low.
+  const topology = topologyFor({ width, height, topologyId: 'square' }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId: 'square',
+      wrapsY: topology.wrapsY(),
+    }),
+    list = (directions: readonly string[], x: number, y: number) =>
+      directions
+        .map((direction) => topology.neighbour(x, y, direction as never))
+        .filter((square): square is [number, number] => square !== null),
+    relief = createRelief({
+      layout,
+      source: {
+        ...sourceFor(topology, () => 'Hills'),
+        edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
+      },
+    }),
+    [cu, cv] = layout.centre(5, 5),
+    line = (ou: number, ov: number): number[] =>
+      Array.from({ length: 21 }, (_, at) => {
+        const t = (at - 10) * 0.1;
+
+        return relief.height(cu + ou + t * 0.707, cv + ov + t * 0.707);
+      });
+
+  // Each piece is turned, moved along its edge, now and then left out or crossed by a spur (`HILL_RIDGES`), so the
+  //  long ones bend, step and break rather than run dead straight; but most of the way along, the land's high.
+  const ridgeLine = line(0.25, -0.25);
+
+  expect(
+    'on squares, a block of hills’ ridges join into long ones on the slant, high most of the way along, with low land between them through the middles',
+    [
+      ridgeLine.filter((height) => height > hillsBase + 0.04).length >=
+        ridgeLine.length * 0.6,
+      Math.max(...line(0, 0)) < hillsBase + 0.05,
+    ],
+    [true, true]
+  );
+
+  // The pieces differ: some longer and some shorter; moved along the edge as asked; turned as asked, though never so
+  //  far they run nearer the way between the middles than they may (`HILL_RIDGES.askew`); and as spurs, across the
+  //  slant rather than along it.
+  {
+    const piece = (at: number, moved = 0, wiggle = 0, spur = false) =>
+        hillRidgeOf(
+          at % 20,
+          Math.floor(at / 20),
+          spur ? 240 : 40,
+          1,
+          1,
+          0,
+          Math.PI / 4,
+          spur,
+          moved,
+          wiggle
+        ),
+      slantOf = (ridge: HillRidge | null): number =>
+        ridge === null ? NaN : Math.atan2(ridge.dv, ridge.du),
+      lengths = Array.from({ length: 200 }, (_, at) => piece(at))
+        .filter((ridge): ridge is HillRidge => ridge !== null)
+        .map((ridge) => ridge.length),
+      spurs = Array.from({ length: 200 }, (_, at) =>
+        piece(at, 0, 0, true)
+      ).filter((ridge): ridge is HillRidge => ridge !== null);
+
+    expect(
+      'hills’ ridge pieces differ: of different lengths, moved and turned as asked but never too near the way between the middles, and spurs cross the slant',
+      [
+        Math.max(...lengths) - Math.min(...lengths) > 0.1,
+        piece(1, 1)!.mv > 0.15 && piece(1, -1)!.mv < -0.15,
+        Math.abs(slantOf(piece(1, 0, 0.2)) - (Math.PI / 4 + 0.2)) < 1e-9,
+        Math.abs(slantOf(piece(1, 0, -0.4)) - HILL_RIDGES.askew) < 1e-9,
+        // Wiggled on past square to the way between the middles: on round, not snapped back (a half turn round).
+        (() => {
+          const slant = (75 * Math.PI) / 180 + 0.44,
+            ridge = hillRidgeOf(
+              1,
+              1,
+              40,
+              1,
+              1,
+              0,
+              (75 * Math.PI) / 180,
+              false,
+              0,
+              0.44
+            );
+
+          return (
+            ridge !== null &&
+            Math.abs(
+              Math.abs(
+                ridge.du * Math.cos(slant) + ridge.dv * Math.sin(slant)
+              ) - 1
+            ) < 1e-9
+          );
+        })(),
+        spurs.length > 50 &&
+          spurs.every(
+            (spur) => Math.abs(slantOf(spur) - Math.PI / 4) > Math.PI / 4
+          ),
+      ],
+      [true, true, true, true, true, true]
+    );
+  }
+}
 
 if (failures.length > 0) {
   process.stderr.write(
