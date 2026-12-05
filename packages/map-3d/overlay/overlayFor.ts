@@ -88,6 +88,9 @@ export type SquareOverlay = {
   // For fields, its neighbours with fields too, irrigated or farmland, by offset: its fields meet theirs across the
   //  edge between them (`reachOf`). Not a city, or where a Wonder stands. None where it has no fields.
   fields?: (readonly [number, number])[];
+  // Of those, the ones whose fields are like its own: as irrigated (or farmland), on the same terrain, so sown alike,
+  //  which a plot may carry on into across the edge between them (`plotsOf`, #1551).
+  alike?: (readonly [number, number])[];
   // For fields, its neighbours that are the sea, by offset: where no river runs through it, the channel feeding its
   //  ditches comes from the nearest (`feederOf`). None where it has no fields.
   watered?: (readonly [number, number])[];
@@ -401,6 +404,18 @@ export const overlayFor = (
           there !== true &&
           !neighbour.city &&
           (has(neighbour, 'Irrigation') || has(neighbour, 'Farmland'))
+      )
+      .map(({ offset }) => offset);
+    overlay.alike = neighbours
+      .filter(
+        ({ tile: neighbour, wonder: there }) =>
+          there !== true &&
+          !neighbour.city &&
+          (has(neighbour, 'Farmland')
+            ? overlay.irrigation === 'farmland'
+            : has(neighbour, 'Irrigation') &&
+              overlay.irrigation === 'irrigation') &&
+          (neighbour.terrain?._ ?? null) === (tile.terrain?._ ?? null)
       )
       .map(({ offset }) => offset);
   }

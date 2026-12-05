@@ -76,9 +76,12 @@ import {
   Frame,
   fieldAngle,
   clipTo,
+  edgesOf,
   plotsOf,
   reachIn,
   reachOf,
+  seamReach,
+  sameGrid,
   ripened,
   spanAcross,
   spanInside,
@@ -152,6 +155,9 @@ export type OverlayPlace = {
   centre: readonly [number, number];
   // The middle of the neighbour `offset` away, at the copy of the world nearest this square.
   toward(offset: readonly [number, number]): readonly [number, number];
+  // The middle of the neighbour `offset` away where it lays its own overlay, at its own copy of the world: another than
+  //  `toward`'s across the world's seam. As `toward`'s, where it's not given.
+  home?(offset: readonly [number, number]): readonly [number, number];
   // How far from its middle the square reaches every way (its outline's nearest edge).
   radius: number;
   // Half the biggest square, with sides along the ground's axes, that fits inside it: where fields are laid.
@@ -2341,14 +2347,16 @@ export const channelAcross = (
   return low === Infinity ? null : [low - GAP, high + GAP];
 };
 
-// A square's fields (docs/3d-renderer.md §5.4): a patchwork of plots (`plotsOf`, `plots.ts`), with margins between
-//  them and ditches along some, at the fields' `angle` (`fieldAngle`): along the land's contours where it slopes. Each
+// A square's fields (docs/3d-renderer.md §5.4): a patchwork of plots (`plotsOf`, `plots.ts`), with margins between them
+//  and ditches along some, at the fields' `angle` (`fieldAngle`): along the land's contours where it slopes. Each
 //  plot's rows are sown with a crop that suits its land and its latitude (`crops.ts`), each row in its crop's colour
 //  with its plants standing on it, smaller and greener where the plot's young, and none on bare earth where it's
 //  fallow; more rows on farmland, sown with two crops in turn. They reach to within a margin of an edge with fields
 //  across it (`fielded`, its neighbours' offsets), meeting theirs there (`reachOf`), each row's end cut to the reach
-//  (`clipTo`). They give way to a city's houses on the square, stopping short of them, and to the rivers through it,
-//  stopping short of their channels.
+//  (`clipTo`); but a plot carried on across an edge to a neighbour's fields like its own (`alike`: as irrigated, on the
+//  same terrain, so sown with the same crop) runs on to the edge, and the neighbour's half of it on from there. They
+//  give way to a city's houses on the square, stopping short of them, and to the rivers through it, stopping short of
+//  their channels.
 const fields = (
   layer: Layer,
   kind: 'irrigation' | 'farmland',
@@ -2358,7 +2366,8 @@ const fields = (
   claims: readonly (readonly [number, number, number])[],
   walks: Walks,
   fielded: readonly (readonly [number, number])[] = [],
-  watered: readonly (readonly [number, number])[] = []
+  watered: readonly (readonly [number, number])[] = [],
+  alike: readonly (readonly [number, number])[] = []
 ): void => {
   const { centre, inner, period, latitude, outline } = layer.place,
     latitudeAt = layer.place.latitudeAt ?? (() => latitude),
@@ -2370,14 +2379,48 @@ const fields = (
     width = (inner * FIELD.reach * 2) / (kind === 'farmland' ? 6 : 4),
     // Where the neighbours with fields have their middles: one across an edge has its middle as the edge's mirror of
     //  this square's.
-    besides = fielded.map((offset) => layer.place.toward(offset)),
+    besides = fielded.map((offset) => {
+      const at = layer.place.toward(offset),
+        [hu, hv] = layer.place.home?.(offset) ?? at;
+
+      // Across the world's seam, the neighbour lays its fields' grid from its own copy, so it's not this one's.
+      return {
+        at,
+        seamless: Math.hypot(hu - at[0], hv - at[1]) < 1e-6,
+        alike: alike.some(([du, dv]) => du === offset[0] && dv === offset[1]),
+      };
+    }),
+    besideOf = ([u, v]: readonly [number, number]) =>
+      besides.find(
+        ({ at: [bu, bv] }) =>
+          Math.hypot(bu - u, bv - v) < layer.place.radius * 0.2
+      ),
     reach = reachOf({
       centre,
       outline,
-      fielded: ([u, v]) =>
-        besides.some(
-          ([bu, bv]) => Math.hypot(bu - u, bv - v) < layer.place.radius * 0.2
-        ),
+      fielded: (across) => besideOf(across) !== undefined,
+    }),
+    // Which of its edges have a neighbour's fields like its own across them, sown with the same crop, laid at the same
+    //  angle, on the same grid, which it cuts its plots at, as the neighbour lays the rest of them (#1551): not across
+    //  the world's seam.
+    joined = edgesOf(centre, outline).map(({ across }) => {
+      const beside = besideOf(across);
+
+      return (
+        beside !== undefined &&
+        beside.seamless &&
+        beside.alike &&
+        cropAt(terrain, beside.at[0], beside.at[1], period, latitudeAt) ===
+          sown[0] &&
+        sameGrid(
+          fieldAngle({
+            centre: beside.at,
+            period,
+            heightAt: (u, v) => layer.place.heightAt(u, v),
+          }),
+          angle
+        )
+      );
     }),
     { plots, ditches } = plotsOf({
       centre,
@@ -2385,6 +2428,8 @@ const fields = (
       angle,
       contour: steepness(layer.place) >= FIELD.slopeTo,
       kind,
+      outline,
+      joined,
     }),
     // What's in a frame's way, as it has them: houses' corners, rivers' channels, and any `more` channels.
     inFrame = (frame: Frame, more: Layer['channels'] = []) => ({
@@ -2432,8 +2477,12 @@ const fields = (
   // Whether its middle's under the sea's level, where the rows aren't cut to the shore.
   const drowned = layer.ground(...centre) < 0;
 
-  const laid = plots.map(({ frame, from, to, stage }) => {
-      const polygon = reachIn(frame, reach),
+  const seam = seamReach(reach, outline, joined),
+    laid = plots.map(({ frame, from, to, stage, cut }) => {
+      // Its rows cut to the reach, or where it's cut across a joined edge, on to it, its plants too, so they carry on
+      //  into the neighbour's half with no gap.
+      const polygon = reachIn(frame, cut === true ? seam : reach),
+        within = polygon,
         { houses: around, channels } = inFrame(frame, feeding),
         // About `width` apart (up to a quarter more, rather than squeezing in a row), filling the plot.
         rows = Math.max(1, Math.ceil((to[1] - from[1]) / width - 0.25)),
@@ -2443,11 +2492,12 @@ const fields = (
       return {
         frame,
         stage,
+        cut: cut === true,
         wide,
         rows: Array.from({ length: rows }, (_, row) => {
           const t = from[1] + step * (row + 0.5),
             span = spanAcross(polygon, t, wide),
-            sown = spanInside(polygon, t, wide);
+            sown = spanInside(within, t, wide);
 
           return {
             row,
@@ -2513,7 +2563,7 @@ const fields = (
               }
             });
 
-            // Its plants where they're wholly inside the reach.
+            // Its plants where they're wholly inside the row's polygon.
             const sowing = sownOf([a, b], inside);
 
             return (
@@ -2549,8 +2599,9 @@ const fields = (
         ? -1
         : ripened(
             laid.map(({ stage }) => stage),
-            laid.map(({ stage }, plot) =>
-              stage === 'ripe' ? 0 : layPlot(plot, 'ripe', true)
+            // Not one cut across a joined edge, whose other half's laid as the neighbour has it.
+            laid.map(({ stage, cut }, plot) =>
+              stage === 'ripe' || cut ? 0 : layPlot(plot, 'ripe', true)
             )
           );
 
@@ -8531,7 +8582,8 @@ export const layOverlay = (
         ? { lanes: [], stands: [], paths: [] }
         : walks,
       overlay.fields ?? [],
-      overlay.watered ?? []
+      overlay.watered ?? [],
+      overlay.alike ?? []
     );
   }
 

@@ -1946,6 +1946,21 @@ class Land {
       place: {
         centre: [u, v],
         toward: ([dx, dy]) => this.layout.centre(x + dx, y + dy),
+        home: ([dx, dy]) => {
+          const direction = topology.directions().find((way) => {
+              const [ox, oy] = topology.offset(way, x, y);
+
+              return ox === dx && oy === dy;
+            }),
+            at =
+              direction === undefined
+                ? null
+                : topology.neighbour(x, y, direction);
+
+          return at === null
+            ? this.layout.centre(x + dx, y + dy)
+            : this.layout.centre(at[0], at[1]);
+        },
         radius: this.#radius,
         inner: this.#inner,
         heightAt: (pu, pv) => this.surfaceAt(pu, pv, heights),
