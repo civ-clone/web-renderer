@@ -1151,6 +1151,14 @@ How plants are placed:
   - **Overgrown:** moss along its tops and ivy down its walls, a tree beside its middle and what grows low about its
     stones, each as its terrain grows (`RUIN_GROWTH`, through the set's plants): no moss or ivy in a desert, and no
     tree where none would grow.
+  - **A glint** (`glint.ts`), to catch the eye while it's yet to be found: a small pale gold star of three spikes
+    crossed, over the tower's broken top (`RUIN_GLINT`). Every 2.6 seconds (`GLINT.cycle`) it flashes, half again as
+    big and over twice as bright, each ruin out of step with the others; between flashes it's smaller and faint. It
+    glows whatever lights it. Where less motion's asked for it shines steadily, at its laid size, nearly as brightly,
+    so it's still seen. It's laid with the overlay's plants, its points marked as a glint in their sway
+    (`GLINT_MARK`), and drawn by the overlay's shaders with the wind's uniforms (`glintPhase`, set by `blow`), so its
+    square's chunk is drawn again while it's in sight, as one with plants that sway is. It goes with the hut, when
+    the hut's entered.
 
 ### 5.3 Rivers
 
