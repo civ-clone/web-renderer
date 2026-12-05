@@ -1109,8 +1109,8 @@ const layOn = (...args: Parameters<typeof farmOn>): Soup =>
   farmOn(...args).laid;
 
 // Laid with fields like its own at its angle across its east edge, a square's plots carried on across it run on to the
-//  edge, cut along it there (a side of a triangle along it, not a corner stepped back from it), on most squares; and
-//  none past it, as the neighbour's half runs on from there (#1551). Not where the neighbour's fields aren't like its
+//  edge, cut along it there (a side of a triangle along it, not a corner stepped back from it), on most squares, its
+//  plants too; and none past it, as the neighbour's half runs on from there (#1551). Not where the neighbour's fields aren't like its
 //  own (farmland, or another terrain), or are sown with another crop, nor across the world's seam, where the neighbour
 //  lays its grid from its own copy (`home`): there, to within half a margin of it, and not cut along it. With none
 //  across it, none past 0.9 of the way there, nor past it to the west.
@@ -1129,7 +1129,16 @@ const layOn = (...args: Parameters<typeof farmOn>): Soup =>
       extra: Partial<OverlayPlace> = {},
       alike = fields
     ) => {
-      const laid = layOn(x, ['Irrigation'], flat, fields, extra, [], alike),
+      const laid = layOn(
+          x,
+          ['Irrigation'],
+          flat,
+          fields,
+          // Given models' names, so its plants are listed where they stand.
+          { plantModel: (kind: string) => `model-${kind}`, ...extra },
+          [],
+          alike
+        ),
         // Triangles of its rows with a side along a line `u`: its rows' ends cut along it, not stepped back from it.
         alongAt = (u: number) => {
           let along = 0;
@@ -1162,8 +1171,24 @@ const layOn = (...args: Parameters<typeof farmOn>): Soup =>
         }
       }
 
+      // How far east its plants stand.
+      const planted = Math.max(
+        ...[...laid.plants.values()].flatMap((numbers) =>
+          Array.from(
+            { length: numbers.length / PLANT_NUMBERS },
+            (_, n) => numbers[n * PLANT_NUMBERS]! - (x + 0.5)
+          )
+        )
+      );
+
       // Along the edge, and half a margin short of it.
-      return [east, west, alongAt(x + 1), alongAt(x + 1 - FIELD.margin / 2)];
+      return [
+        east,
+        west,
+        alongAt(x + 1),
+        alongAt(x + 1 - FIELD.margin / 2),
+        planted,
+      ];
     },
     angleAt = (x: number) =>
       fieldAngle({ centre: [x + 0.5, 7.5], period, heightAt: flat }),
@@ -1195,8 +1220,11 @@ const layOn = (...args: Parameters<typeof farmOn>): Soup =>
       )
       .slice(0, 6)
       .map((x) => reaching(x, [[1, 0]])),
-    short = ([east, , atEdge, atInset]: number[]) =>
-      east! <= 0.5 - FIELD.margin / 2 + 1e-9 && atEdge === 0 && atInset === 0;
+    short = ([east, , atEdge, atInset, planted]: number[]) =>
+      east! <= 0.5 - FIELD.margin / 2 + 1e-9 &&
+      atEdge === 0 &&
+      atInset === 0 &&
+      planted! < 0.5 - FIELD.margin / 2;
 
   expect(
     'with fields like its own at its angle across its east edge, a square’s plots carried on across it run on to it, cut along it, and no further; not like its own, at another angle, or across the world’s seam, to within half a margin of it, not cut along it; without, 0.9 of the way',
@@ -1207,6 +1235,10 @@ const layOn = (...args: Parameters<typeof farmOn>): Soup =>
         .length >
         met.length / 2,
       met.every(([, west]) => west! >= -0.45 - 1e-9),
+      // Its plants too, on into the neighbour's half, never past the edge: on these squares, some further than 0.43,
+      //  where none stood past 0.417 when they kept within the reach.
+      met.every(([, , , , planted]) => planted! < 0.5) &&
+        met.filter(([, , , , planted]) => planted! > 0.43).length >= 3,
       unmet.every(short),
       alone.every(
         ([east, west]) => east! <= 0.45 + 1e-9 && west! >= -0.45 - 1e-9
@@ -1215,7 +1247,7 @@ const layOn = (...args: Parameters<typeof farmOn>): Soup =>
       unlike.every(short),
       otherCrop.length > 0 && otherCrop.every(short),
     ],
-    [true, true, true, true, true, true, true, true, true]
+    [true, true, true, true, true, true, true, true, true, true]
   );
 }
 

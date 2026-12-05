@@ -2347,15 +2347,16 @@ export const channelAcross = (
   return low === Infinity ? null : [low - GAP, high + GAP];
 };
 
-// A square's fields (docs/3d-renderer.md §5.4): a patchwork of plots (`plotsOf`, `plots.ts`), with margins between
-//  them and ditches along some, at the fields' `angle` (`fieldAngle`): along the land's contours where it slopes. Each
+// A square's fields (docs/3d-renderer.md §5.4): a patchwork of plots (`plotsOf`, `plots.ts`), with margins between them
+//  and ditches along some, at the fields' `angle` (`fieldAngle`): along the land's contours where it slopes. Each
 //  plot's rows are sown with a crop that suits its land and its latitude (`crops.ts`), each row in its crop's colour
 //  with its plants standing on it, smaller and greener where the plot's young, and none on bare earth where it's
 //  fallow; more rows on farmland, sown with two crops in turn. They reach to within a margin of an edge with fields
 //  across it (`fielded`, its neighbours' offsets), meeting theirs there (`reachOf`), each row's end cut to the reach
 //  (`clipTo`); but a plot carried on across an edge to a neighbour's fields like its own (`alike`: as irrigated, on the
-//  same terrain, so sown with the same crop) runs on to the edge, and the neighbour's half of it on from there. They give way to a city's houses on the square, stopping short of them, and to the rivers through it,
-//  stopping short of their channels.
+//  same terrain, so sown with the same crop) runs on to the edge, and the neighbour's half of it on from there. They
+//  give way to a city's houses on the square, stopping short of them, and to the rivers through it, stopping short of
+//  their channels.
 const fields = (
   layer: Layer,
   kind: 'irrigation' | 'farmland',
@@ -2478,9 +2479,10 @@ const fields = (
 
   const seam = seamReach(reach, outline, joined),
     laid = plots.map(({ frame, from, to, stage, cut }) => {
-      // Its rows cut to the reach, or where it's cut across a joined edge, on to it; its plants inside the reach.
+      // Its rows cut to the reach, or where it's cut across a joined edge, on to it, its plants too, so they carry on
+      //  into the neighbour's half with no gap.
       const polygon = reachIn(frame, cut === true ? seam : reach),
-        within = reachIn(frame, reach),
+        within = polygon,
         { houses: around, channels } = inFrame(frame, feeding),
         // About `width` apart (up to a quarter more, rather than squeezing in a row), filling the plot.
         rows = Math.max(1, Math.ceil((to[1] - from[1]) / width - 0.25)),
@@ -2561,7 +2563,7 @@ const fields = (
               }
             });
 
-            // Its plants where they're wholly inside the reach.
+            // Its plants where they're wholly inside the row's polygon.
             const sowing = sownOf([a, b], inside);
 
             return (

@@ -1463,31 +1463,29 @@ Each is looked up by its type name in the model set.
       (`FIELD.plot`), each split along it as often, 0.045 apart (`FIELD.margin`), so the grass shows between them as
       field margins. The bands and the cuts along them are one grid across the whole world at that angle, each edge
       moved a seeded way by up to a quarter of a plot, cell by cell (`cellFraction`, by the angle and the cell), so
-      neighbours at the same angle (a patch's squares on flat land) lay the same grid: their ditches line up, and a
-      plot cut by the edge between them is the same plot on both sides, turned one way and, where both are irrigated
-      alike, mostly at one stage (but where one side's made ripe, below) with its rows lined up across the margin.
-      Only there, across an edge with a neighbour's fields like its own (`SquareOverlay#alike`: as irrigated, or
-      farmland, on the same terrain) sown with the same crop, at the same angle (`sameGrid`, worked out from the
-      neighbour's middle with `fieldAngle`), and not across the world's seam, where the neighbour lays its grid from its
-      own copy of the world (`OverlayPlace#home`), is a plot cut (#1551): one across at least 0.12 (`FIELD.smallest`) of
-      the middle 0.9 of that edge of the outline, with as much inside the fields on either side of it beside that
-      middle, is its whole cell, as both squares agree (both try every cell crossing the edge, even one outside their
-      own reach), laid alike either side so it's as wide across the edge on both, at one stage (it's never the plot made
-      ripe, below, which only one side would do), its rows running on to the edge (`seamReach`) and the neighbour's on
-      from there, with no margin between, as its ditches do: cut by the reach's other edges too, near the joined edge's
-      ends, as the neighbour's edges there may differ. Every other is shrunk inside the reach, its corner past each edge
-      cut off square as leaves it biggest, so one only clipped by the joined edge is shrunk on the side with more of it
-      and left out on the other, rather than left a sliver. One left narrower than `FIELD.smallest` is left out, but for
-      the biggest where none's as wide, so the square has fields. The fields' edge is ragged, whole plots rather than
-      ones cut in half, and they cover less of the square than they did: on flat land about 57% of an isolated square's
-      area rather than 79%, and 57% of each square in a block that's all irrigated rather than 72.5%, where about a
-      third of the edges between them join. A ditch runs only as far as there are plots on both sides. Its rows run
-      along the frame,
-      or now and then (two in five) across it, but only along it where the land's as steep as `FIELD.slopeTo`. Its
-      rows are about as far apart as four across the biggest square inside the outline (six on farmland), up to a
-      quarter more rather than squeezing in another, filling it, each 0.8 of that wide. Each row's ends are cut to the
-      reach (`spanAcross`, `clipTo`), which only changes them at a joined edge; its plants stand only where it's
-      wholly inside (`spanInside`).
+      neighbours at the same angle (a patch's squares on flat land) lay the same grid: their ditches line up, and a plot
+      cut by the edge between them is the same plot on both sides, turned one way and, where both are irrigated alike,
+      at one stage with its rows lined up across the margin. Only there, across an edge with a neighbour's fields like
+      its own (`SquareOverlay#alike`: as irrigated, or farmland, on the same terrain) sown with the same crop, at the
+      same angle (`sameGrid`, worked out from the neighbour's middle with `fieldAngle`), and not across the world's
+      seam, where the neighbour lays its grid from its own copy of the world (`OverlayPlace#home`), is a plot cut
+      (#1551): one across at least 0.12 (`FIELD.smallest`) of the middle 0.9 of that edge of the outline, with as much
+      inside the fields on either side of it beside that middle, is its whole cell, as both squares agree (both try
+      every cell crossing the edge, even one outside their own reach), laid alike either side so it's as wide across the
+      edge on both, at one stage (it's never the plot made ripe, below, which only one side would do), its rows running
+      on to the edge (`seamReach`) and the neighbour's on from there, with no margin between, as its ditches do: cut by
+      the reach's other edges too, near the joined edge's ends, as the neighbour's edges there may differ. Every other
+      is shrunk inside the reach, its corner past each edge cut off square as leaves it biggest, so one only clipped by
+      the joined edge is shrunk on the side with more of it and left out on the other, rather than left a sliver. One
+      left narrower than `FIELD.smallest` is left out, but for the biggest where none's as wide, so the square has
+      fields. The fields' edge is ragged, whole plots rather than ones cut in half, and they cover less of the square
+      than they did: on flat land about 57% of an isolated square's area rather than 79%. A ditch runs only as far as
+      there are plots on both sides. Its rows run along the frame, or now and then (two in five) across it, but only
+      along it where the land's as steep as `FIELD.slopeTo`. Its rows are about as far apart as four across the biggest
+      square inside the outline (six on farmland), up to a quarter more rather than squeezing in another, filling it,
+      each 0.8 of that wide. Each row's ends are cut to the reach (`spanAcross`, `clipTo`), or for a plot cut across a
+      joined edge, to the edge; its plants stand only where it's wholly inside (`spanInside`), so a cut plot's carry on
+      into the neighbour's half with no gap.
     - **Their stages** (`STAGES`): by their cell, on irrigated land 30% young, their rows greener (`youngOf`) and
       their plants 0.6 of their size, as far apart, and 15% fallow, bare earth (`FALLOW`) with nothing sown; farmland,
       worked harder, is never fallow. Its ripe plots are laid first; where none of their plants stands bigger than a
