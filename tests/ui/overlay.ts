@@ -7349,15 +7349,15 @@ const stallsStand = (
       points.filter(({ colour }) => colour === hex(ROUTE_COLOURS.sleeper))
         .length,
     besideRoad = colouredOf({ ...road, junction: [0.22, 0] }),
-    besideRailroad = colouredOf({ ...railroad, junction: [0.22, 0] }),
-    farRailroad = colouredOf({ ...railroad, junction: [0.3, 0] });
+    // Here the bend's a little longer than the straight line: 5.54 tenths to its 5.46, so 6 sleepers a half, not 5.
+    besideRailroad = colouredOf({ ...railroad, junction: [0.22, 0] });
 
   expect(
     'routes meeting off the middle: their joints round where they meet; a railroad’s sleepers as far apart along its bends as from the middle',
     [
       rim(besideRoad, ROUTE_COLOURS.road, [0.22, 0], 0.035) >= 12,
       rim(besideRailroad, ROUTE_COLOURS.ballast, [0.22, 0], 0.05) >= 12,
-      sleepers(farRailroad) / sleepers(colouredOf(railroad)),
+      sleepers(besideRailroad) / sleepers(colouredOf(railroad)),
     ],
     [true, true, 12 / 10]
   );

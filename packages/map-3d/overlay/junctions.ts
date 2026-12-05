@@ -45,7 +45,8 @@ export const junctionOf = (
           (sum, [eu, ev]) => sum + Math.hypot(eu - u, ev - v),
           0
         ),
-        give = beat - JUNCTION_LENGTH * length;
+        // As the place's taken: its score's worked out the same way, so it's never taken on a partial highest.
+        score = JUNCTION_LENGTH * length;
       let highest = -Infinity;
 
       for (const [eu, ev] of ends) {
@@ -57,7 +58,7 @@ export const junctionOf = (
             heightAt(u + (eu - u) * t, v + (ev - v) * t)
           );
 
-          if (highest >= give) {
+          if (highest + score >= beat) {
             return [highest, length];
           }
         }
