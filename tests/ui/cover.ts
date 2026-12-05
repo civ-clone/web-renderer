@@ -481,7 +481,7 @@ expect(
       wetFar: string[] = [],
       rockFar: string[] = [],
       // The most rock at an ice sheet's foot, beside no mountain or hill.
-      iceFoot = 0.4,
+      iceFoot = 0.35,
       snowFar: string[] = [],
       // How much rock's texture is stretched, where it's rock: laid flat, and laid from three sides.
       flat: number[] = [],
@@ -559,16 +559,16 @@ expect(
           ] as [number, number];
 
           // An ice sheet's foot, where its edge falls to the land or the sea below, is as steep, and a little rock
-          //  shows there where its snow runs out: at most `iceFoot` (about 0.33 at most, on all three grids, #1366).
-          const around = [square, ...neighbours(...square)].map(([nx, ny]) =>
-            terrainAt(nx, ny)
-          );
+          //  shows there where its snow runs out, and at its cliff's edge where the sea floor's sand blends in: at most
+          //  `iceFoot` (about 0.33 at most, on all three grids, #1366).
+          const iced = (terrain: string) =>
+              ['Arctic', 'Glacier'].includes(terrain),
+            around = [square, ...neighbours(...square)].map(([nx, ny]) =>
+              terrainAt(nx, ny)
+            );
 
           if (
-            rock >
-              (around.some((terrain) => ['Arctic', 'Glacier'].includes(terrain))
-                ? iceFoot
-                : 0) &&
+            rock > (around.some(iced) ? iceFoot : 0) &&
             !around.some((terrain) => ['Mountains', 'Hills'].includes(terrain))
           ) {
             rockFar.push(`${name} at ${u},${v}`);
@@ -685,6 +685,9 @@ expect(
       coverGlsl.includes(
         `return (1.0 - smoothstep(${COVER.softTo}, ${COVER.softFrom}, upright)) * smoothstep(${COVER.iceFrom}, ${COVER.iceTo}, snowy);`
       ),
+      coverGlsl.includes(
+        `* (1.0 - smoothstep(${COVER.iceFrom}, ${COVER.iceTo}, snowy));`
+      ),
       shader.fragmentShader.includes(
         'float sandy = vSurfacesA.z / max(surfaceTotal, 1e-6);'
       ),
@@ -701,7 +704,21 @@ expect(
         `roughnessFactor = mix(surface.a, ${COVER.wetRoughness}, wetShare);`
       ),
     ],
-    [true, true, true, true, true, true, true, true, true, true, true, true]
+    [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]
   );
 }
 

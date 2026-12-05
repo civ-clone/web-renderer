@@ -674,8 +674,8 @@ blended across squares.
       (#1366): less from 0.02 of the ground's snow, none from 0.3 (`COVER.iceFrom`, `iceTo`), as little as that, as
       its cliff at the sea is part sea floor's sand and part the shore's; there its steep faces are bare ice instead
       (`iceFace`, `#9cc3d5`), as much as there's snow, by the same steepness as rock on ground that isn't rock
-      already. At the foot of a sheet's slope onto the tundra, where its snow's run out, there's a little rock, at most
-      about 0.33 of the ground on all three grids. About 9% to 10% of hills is rock on generated worlds, their knolls'
+      already. At the foot of a sheet's slope onto the tundra, where its snow's run out, and at its cliff's edge, where
+      the sea floor's sand blends in, there's a little rock, at most about 0.33 of the ground on all three grids. About 9% to 10% of hills is rock on generated worlds, their knolls'
       steepest tops, against 9% to 14% before, on the slopes of one hill; mountains about 77%. Those are from the
       height a sixteenth of a square either side, which reads a little steeper than the land's mesh: before, measured
       so, mountains reached 44° to 49° (37° for most of the steepest, 23° in the middle). Its texture is laid from
