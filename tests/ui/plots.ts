@@ -1073,8 +1073,9 @@ const layOn = (...args: Parameters<typeof farmOn>): Soup =>
   farmOn(...args).laid;
 
 // Laid with fields across its east edge, a square's rows reach to within half a margin of it, cut along it there (a
-//  side of a triangle along it, not a corner stepped back from it), on most squares; and none past it. With none
-//  across it, none past 0.9 of the way there, nor past it to the west.
+//  side of a triangle along it, not a corner stepped back from it), on most squares; and none past it. Not across the
+//  world's seam, where the neighbour lays its grid from its own copy (`home`). With none across it, none past 0.9 of
+//  the way there, nor past it to the west.
 {
   const hex = (css: string) => new Color(css).getHexString(),
     rowColours = new Set(
@@ -1084,8 +1085,12 @@ const layOn = (...args: Parameters<typeof farmOn>): Soup =>
       ])
     ).add(hex(FALLOW)),
     // How far east and west a square's rows reach, from its middle.
-    reaching = (x: number, fields: (readonly [number, number])[]) => {
-      const laid = layOn(x, ['Irrigation'], flat, fields),
+    reaching = (
+      x: number,
+      fields: (readonly [number, number])[],
+      extra: Partial<OverlayPlace> = {}
+    ) => {
+      const laid = layOn(x, ['Irrigation'], flat, fields, extra),
         edge = x + 1 - FIELD.margin / 2;
       let east = -Infinity,
         west = Infinity,
@@ -1129,10 +1134,16 @@ const layOn = (...args: Parameters<typeof farmOn>): Soup =>
     ),
     met = joining.map((x) => reaching(x, [[1, 0]])),
     unmet = turned.map((x) => reaching(x, [[1, 0]])),
-    alone = xs.slice(0, 20).map((x) => reaching(x, []));
+    alone = xs.slice(0, 20).map((x) => reaching(x, [])),
+    // Its neighbour across the world's seam, laying its fields from its own copy of the world, a period away.
+    seamed = joining.map((x) =>
+      reaching(x, [[1, 0]], {
+        home: ([dx, dy]) => [x + 0.5 + dx - period.u, 7.5 + dy],
+      })
+    );
 
   expect(
-    'with fields at its angle across its east edge, a square’s rows reach to within half a margin of it, cut along it, and no further; at another angle, not cut along it; without, 0.9 of the way',
+    'with fields at its angle across its east edge, a square’s rows reach to within half a margin of it, cut along it, and no further; at another angle, or across the world’s seam, not cut along it; without, 0.9 of the way',
     [
       joining.length >= 6 && turned.length >= 10,
       met.every(([east]) => east <= 0.5 - FIELD.margin / 2 + 1e-9),
@@ -1149,8 +1160,12 @@ const layOn = (...args: Parameters<typeof farmOn>): Soup =>
       alone.every(
         ([east, west]) => east <= 0.45 + 1e-9 && west >= -0.45 - 1e-9
       ),
+      seamed.every(
+        ([east, , along]) =>
+          east <= 0.5 - FIELD.margin / 2 + 1e-9 && along === 0
+      ),
     ],
-    [true, true, true, true, true, true]
+    [true, true, true, true, true, true, true]
   );
 }
 

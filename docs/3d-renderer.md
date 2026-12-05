@@ -1467,7 +1467,8 @@ Each is looked up by its type name in the model set.
       plot cut by the edge between them is the same plot on both sides, turned one way and, where both are irrigated
       alike, mostly at one stage (but where one side's made ripe, below) with its rows lined up across the margin.
       Only there, across an edge with a neighbour's fields at the same angle (`sameGrid`, worked out from the
-      neighbour's middle with `fieldAngle`), is a plot cut (#1551): one across at least 0.12 (`FIELD.smallest`) of the
+      neighbour's middle with `fieldAngle`), and not across the world's seam, where the neighbour lays its grid from
+      its own copy of the world (`OverlayPlace#home`), is a plot cut (#1551): one across at least 0.12 (`FIELD.smallest`) of the
       middle 0.9 of that edge of the outline, with as much inside the fields on either side of it beside that middle,
       is its whole cell, as both squares agree (both try every cell crossing the edge, even one outside their own
       reach), laid alike either side so it's as wide across the edge on both: cut by the reach's other

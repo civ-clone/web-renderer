@@ -154,6 +154,9 @@ export type OverlayPlace = {
   centre: readonly [number, number];
   // The middle of the neighbour `offset` away, at the copy of the world nearest this square.
   toward(offset: readonly [number, number]): readonly [number, number];
+  // The middle of the neighbour `offset` away where it lays its own overlay, at its own copy of the world: another than
+  //  `toward`'s across the world's seam. As `toward`'s, where it's not given.
+  home?(offset: readonly [number, number]): readonly [number, number];
   // How far from its middle the square reaches every way (its outline's nearest edge).
   radius: number;
   // Half the biggest square, with sides along the ground's axes, that fits inside it: where fields are laid.
@@ -2372,26 +2375,34 @@ const fields = (
     width = (inner * FIELD.reach * 2) / (kind === 'farmland' ? 6 : 4),
     // Where the neighbours with fields have their middles: one across an edge has its middle as the edge's mirror of
     //  this square's.
-    besides = fielded.map((offset) => layer.place.toward(offset)),
-    besideAt = ([u, v]: readonly [number, number]) =>
+    besides = fielded.map((offset) => {
+      const at = layer.place.toward(offset),
+        [hu, hv] = layer.place.home?.(offset) ?? at;
+
+      // Across the world's seam, the neighbour lays its fields' grid from its own copy, so it's not this one's.
+      return { at, seamless: Math.hypot(hu - at[0], hv - at[1]) < 1e-6 };
+    }),
+    besideOf = ([u, v]: readonly [number, number]) =>
       besides.find(
-        ([bu, bv]) => Math.hypot(bu - u, bv - v) < layer.place.radius * 0.2
+        ({ at: [bu, bv] }) =>
+          Math.hypot(bu - u, bv - v) < layer.place.radius * 0.2
       ),
     reach = reachOf({
       centre,
       outline,
-      fielded: (across) => besideAt(across) !== undefined,
+      fielded: (across) => besideOf(across) !== undefined,
     }),
     // Which of its edges have a neighbour's fields across them laid at the same angle, on the same grid, which it
-    //  cuts its plots at, as the neighbour lays the rest of them (#1551).
+    //  cuts its plots at, as the neighbour lays the rest of them (#1551): not across the world's seam.
     joined = edgesOf(centre, outline).map(({ across }) => {
-      const beside = besideAt(across);
+      const beside = besideOf(across);
 
       return (
         beside !== undefined &&
+        beside.seamless &&
         sameGrid(
           fieldAngle({
-            centre: beside,
+            centre: beside.at,
             period,
             heightAt: (u, v) => layer.place.heightAt(u, v),
           }),
