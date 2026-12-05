@@ -76,9 +76,11 @@ import {
   Frame,
   fieldAngle,
   clipTo,
+  edgesOf,
   plotsOf,
   reachIn,
   reachOf,
+  sameGrid,
   ripened,
   spanAcross,
   spanInside,
@@ -2371,13 +2373,31 @@ const fields = (
     // Where the neighbours with fields have their middles: one across an edge has its middle as the edge's mirror of
     //  this square's.
     besides = fielded.map((offset) => layer.place.toward(offset)),
+    besideAt = ([u, v]: readonly [number, number]) =>
+      besides.find(
+        ([bu, bv]) => Math.hypot(bu - u, bv - v) < layer.place.radius * 0.2
+      ),
     reach = reachOf({
       centre,
       outline,
-      fielded: ([u, v]) =>
-        besides.some(
-          ([bu, bv]) => Math.hypot(bu - u, bv - v) < layer.place.radius * 0.2
-        ),
+      fielded: (across) => besideAt(across) !== undefined,
+    }),
+    // Which of its edges have a neighbour's fields across them laid at the same angle, on the same grid, which it
+    //  cuts its plots at, as the neighbour lays the rest of them (#1551).
+    joined = edgesOf(centre, outline).map(({ across }) => {
+      const beside = besideAt(across);
+
+      return (
+        beside !== undefined &&
+        sameGrid(
+          fieldAngle({
+            centre: beside,
+            period,
+            heightAt: (u, v) => layer.place.heightAt(u, v),
+          }),
+          angle
+        )
+      );
     }),
     { plots, ditches } = plotsOf({
       centre,
@@ -2385,6 +2405,8 @@ const fields = (
       angle,
       contour: steepness(layer.place) >= FIELD.slopeTo,
       kind,
+      outline,
+      joined,
     }),
     // What's in a frame's way, as it has them: houses' corners, rivers' channels, and any `more` channels.
     inFrame = (frame: Frame, more: Layer['channels'] = []) => ({

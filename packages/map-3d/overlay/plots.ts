@@ -42,7 +42,9 @@ export const frameOf = (
  *  neighbour's beside them (`reachOf`); about how big a plot
  *  is, across and along; how wide the margin between two is; how many angles a patch's fields may lie at, over a half
  *  turn; and how steep the land is, rising for a unit across (from the heights `slopeStep` either side of the middle),
- *  before its rows begin to follow its contours (`slopeFrom`), and where they follow them (`slopeTo`).
+ *  before its rows begin to follow its contours (`slopeFrom`), and where they follow them (`slopeTo`); and how narrow
+ *  a plot may be, shrunk to keep inside an edge with no fields at its angle across it, and still be laid (`plotsOf`,
+ *  #1551).
  */
 export const FIELD = {
   reach: 0.9,
@@ -52,6 +54,7 @@ export const FIELD = {
   slopeFrom: 0.15,
   slopeTo: 0.4,
   slopeStep: 0.15,
+  smallest: 0.12,
 } as const;
 
 /** How a plot is: ripe, its crop grown; young, its crop green and smaller; or fallow, bare earth. */
@@ -172,19 +175,22 @@ export type Ditch = {
 // A seeded fraction for a cell of the fields' grid: the `n`th for the cell (`k`, `j`) of the grid at `angle`, the
 //  same for every square that lays that grid, so neighbours at one angle agree on it. The angle's taken to a ten
 //  thousandth of a radian, a half turn round, as a patch's angle is exactly the same on each of its squares.
-const cellFraction = (
-  angle: number,
-  k: number,
-  j: number,
-  n: number
-): number => {
-  const turn = Math.round((((angle % Math.PI) + Math.PI) % Math.PI) * 10000);
+const turnOf = (angle: number): number =>
+    Math.round((((angle % Math.PI) + Math.PI) % Math.PI) * 10000),
+  cellFraction = (angle: number, k: number, j: number, n: number): number => {
+    const turn = turnOf(angle);
 
-  return seededFraction(
-    Math.imul(turn, 73856093) ^ Math.imul(k, 19349663) ^ Math.imul(j, 83492791),
-    n
-  );
-};
+    return seededFraction(
+      Math.imul(turn, 73856093) ^
+        Math.imul(k, 19349663) ^
+        Math.imul(j, 83492791),
+      n
+    );
+  };
+
+/** Whether fields at `a` and at `b` lay one grid (`plotsOf`): their angles the same, a half turn round. */
+export const sameGrid = (a: number, b: number): boolean =>
+  turnOf(a) === turnOf(b);
 
 /**
  * A square's fields' plots, about `centre`, inside `reach` (`reachOf`), in a frame turned `angle`: in bands across
@@ -193,7 +199,15 @@ const cellFraction = (
  *  (`cellFraction`), so a neighbour at the same angle lays the same grid, its plots and ditches carrying on from this
  *  square's across their edge, each at the same stage and turned the same way. Each plot's rows run along the frame,
  *  or where the land isn't steep (`contour` false), across it now and then. The ditches run along the margins between
- *  bands.
+ *  bands, as far as there are plots beside them.
+ *
+ * Only across the reach's edges that are `joined`, by the edge (the `n`th from the `n`th corner, as of the square's
+ *  `outline`), with a neighbour's fields at the same angle (`sameGrid`), are plots cut, as the neighbour lays the rest:
+ *  those that cross that edge of the outline, which the neighbour shares, so both agree on which they are. Inside the others each plot is
+ *  shrunk to fit: its corner past the edge cut off square, as leaves it biggest, or where it's also cut across a joined
+ *  edge, only along its rows, so they still line up with the neighbour's. One left narrower than `FIELD.smallest` is
+ *  left out, but for one cut across a joined edge, and but for the biggest where none's as wide, so the square has
+ *  fields (#1551). The fields' edge is ragged then, whole plots rather than ones cut in half.
  */
 export const plotsOf = ({
   centre,
@@ -201,12 +215,16 @@ export const plotsOf = ({
   angle,
   contour,
   kind,
+  outline = [],
+  joined = [],
 }: {
   centre: readonly [number, number];
   reach: readonly (readonly [number, number])[];
   angle: number;
   contour: boolean;
   kind: 'irrigation' | 'farmland';
+  outline?: readonly (readonly [number, number])[];
+  joined?: readonly boolean[];
 }): { plots: Plot[]; ditches: Ditch[] } => {
   const frame = frameOf(centre, angle),
     across = frameOf(centre, angle + Math.PI / 2),
@@ -223,8 +241,82 @@ export const plotsOf = ({
       (k + (cellFraction(angle, k, 0, 500) - 0.5) * 0.5) * P - acrossWorld,
     cutAt = (k: number, j: number): number =>
       (j + (cellFraction(angle, k, j, 520) - 0.5) * 0.5) * P - alongWorld,
-    plots: Plot[] = [],
-    ditches: Ditch[] = [],
+    // The reach's edges' lines, as the frame has them: which way each faces out, how far out it is, and whether a
+    //  neighbour's fields at the same angle are across it.
+    lines = polygon.map(([ps, pt], at) => {
+      const [qs, qt] = polygon[(at + 1) % polygon.length]!,
+        length = Math.hypot(qs - ps, qt - pt);
+      let ns = length === 0 ? 0 : (qt - pt) / length,
+        nt = length === 0 ? 0 : -(qs - ps) / length,
+        out = ps * ns + pt * nt;
+
+      if (out < 0) {
+        ns = -ns;
+        nt = -nt;
+        out = -out;
+      }
+
+      return { ns, nt, out, joined: joined[at] ?? false };
+    }),
+    // The joined edges of the outline, as the frame has them.
+    shared = outline.flatMap((corner, at) =>
+      joined[at] === true
+        ? [
+            [
+              frame.into(...corner),
+              frame.into(...outline[(at + 1) % outline.length]!),
+            ] as const,
+          ]
+        : []
+    ),
+    // Whether an edge crosses the box's inside, from `s` to `s` and `t` to `t`, for more than a point.
+    crosses = (
+      [[ps, pt], [qs, qt]]: readonly [
+        readonly [number, number],
+        readonly [number, number]
+      ],
+      [a, b, t0, t1]: readonly [number, number, number, number]
+    ): boolean => {
+      let from = 0,
+        to = 1;
+
+      for (const [d, low, high, p] of [
+        [qs - ps, a, b, ps],
+        [qt - pt, t0, t1, pt],
+      ] as const) {
+        if (Math.abs(d) < 1e-12) {
+          if (p <= low || p >= high) {
+            return false;
+          }
+        } else {
+          const enter = (low - p) / d,
+            leave = (high - p) / d;
+
+          from = Math.max(from, Math.min(enter, leave));
+          to = Math.min(to, Math.max(enter, leave));
+        }
+      }
+
+      return to - from > 1e-9;
+    },
+    // How far the box's corner furthest out across a line is past it.
+    past = (
+      { ns, nt, out }: (typeof lines)[number],
+      [a, b, t0, t1]: readonly [number, number, number, number]
+    ): number =>
+      (ns > 0 ? ns * b : ns * a) + (nt > 0 ? nt * t1 : nt * t0) - out,
+    // Where plots might be: each with the box, from `s` to `s` and `t` to `t`, it's shrunk to, and how much of its
+    //  cell that leaves.
+    candidates: {
+      box: [number, number, number, number];
+      size: number;
+      cut: boolean;
+      band: number;
+      turned: boolean;
+      stage: Stage;
+      cell: [number, number];
+    }[] = [],
+    crossings: { band: number; t: number; span: [number, number] }[] = [],
     half = FIELD.margin / 2,
     odds = STAGES[kind],
     first = Math.floor((low + acrossWorld) / P) - 1,
@@ -244,7 +336,7 @@ export const plotsOf = ({
       const ditch = spanInside(polygon, e0, 0);
 
       if (ditch !== null) {
-        ditches.push({ frame, t: e0, span: ditch });
+        crossings.push({ band: k, t: e0, span: ditch });
       }
     }
 
@@ -253,22 +345,44 @@ export const plotsOf = ({
     const t0 = e0 + half,
       t1 = e1 - half,
       inside = Math.min(t1, high) - Math.max(t0, low),
-      // How far along the frame the band reaches, over its whole width.
-      span = spanAcross(polygon, (t0 + t1) / 2, t1 - t0);
+      // How far along the frame the band reaches, over its whole width; and where it crosses a joined edge, which a
+      //  plot laid on both sides of it may, past the reach.
+      span = spanAcross(polygon, (t0 + t1) / 2, t1 - t0),
+      joints = shared.flatMap(([[ps, pt], [qs, qt]]) => {
+        const along = [pt, qt]
+          .flatMap((at, end) =>
+            (at - t0) * (at - t1) <= 0 ? [end === 0 ? ps : qs] : []
+          )
+          .concat(
+            [t0, t1].flatMap((line) =>
+              (pt - line) * (qt - line) < 0
+                ? [ps + ((qs - ps) * (line - pt)) / (qt - pt)]
+                : []
+            )
+          );
 
-    if (inside < FIELD.margin || span === null) {
+        return along.length > 0
+          ? [[Math.min(...along), Math.max(...along)] as const]
+          : [];
+      });
+
+    if ((inside < FIELD.margin || span === null) && joints.length === 0) {
       continue;
     }
 
-    const [s0, s1] = span,
-      from = Math.floor((s0 + alongWorld) / P) - 1,
-      to = Math.ceil((s1 + alongWorld) / P) + 1;
+    const [s0, s1] = span ?? [Infinity, -Infinity],
+      reaching = [span ?? [], ...joints].flat(),
+      from = Math.floor((Math.min(...reaching) + alongWorld) / P) - 1,
+      to = Math.ceil((Math.max(...reaching) + alongWorld) / P) + 1;
 
     for (let j = from; j < to; j++) {
       const c0 = cutAt(k, j),
         c1 = cutAt(k, j + 1);
 
-      if (c1 <= s0 || c0 >= s1) {
+      if (
+        (c1 <= s0 || c0 >= s1) &&
+        joints.every(([j0, j1]) => c1 <= j0 || c0 >= j1)
+      ) {
         continue;
       }
 
@@ -284,18 +398,107 @@ export const plotsOf = ({
             : 'ripe',
         turned = !contour && cellFraction(angle, k, j, 541) < 0.4;
 
-      if (Math.min(b, s1) - Math.max(a, s0) < FIELD.margin) {
+      // Shrunk inside the edges with no neighbour's at its angle across them, past each in turn (shrinking it only
+      //  ever brings it further inside the others): along its rows only, where it's cut across a joined edge too.
+      const box: [number, number, number, number] = [a, b, t0, t1],
+        cut = shared.some((edge) => crosses(edge, box));
+
+      if (!cut && Math.min(b, s1) - Math.max(a, s0) < FIELD.margin) {
         continue;
       }
 
-      plots.push(
-        turned
-          ? // Its rows across the frame: in the frame turned a quarter, `s` there is `t` here, and `t` there `-s`.
-            { frame: across, from: [t0, -b], to: [t1, -a], stage, cell: [k, j] }
-          : { frame, from: [a, t0], to: [b, t1], stage, cell: [k, j] }
-      );
+      lines.forEach((line) => {
+        const over = past(line, box);
+
+        if ((line.joined && cut) || over <= 0) {
+          return;
+        }
+
+        const ns = Math.abs(line.ns),
+          nt = Math.abs(line.nt),
+          w = box[1] - box[0],
+          h = box[3] - box[2];
+
+        // Where it's cut across a joined edge too, only along its rows, so they still line up with the neighbour's:
+        //  where that can't keep it inside (its rows almost along the line), it's left to be cut there.
+        if (cut) {
+          const by = turned ? nt : ns,
+            shrink = by < 1e-9 ? Infinity : over / by;
+
+          if (shrink < (turned ? h : w)) {
+            if (turned) {
+              box[line.nt > 0 ? 3 : 2] += line.nt > 0 ? -shrink : shrink;
+            } else {
+              box[line.ns > 0 ? 1 : 0] += line.ns > 0 ? -shrink : shrink;
+            }
+          }
+
+          return;
+        }
+
+        // Otherwise its corner past the line cut off square: by `x` along the frame and `y` across it, `ns·x + nt·y`
+        //  taking it back to the line, as leaves the biggest box.
+        const x =
+            ns < 1e-9
+              ? 0
+              : nt < 1e-9
+              ? over / ns
+              : Math.min(
+                  over / ns,
+                  Math.max(0, (w * ns - h * nt + over) / (2 * ns))
+                ),
+          y = nt < 1e-9 ? 0 : Math.max(0, (over - ns * x) / nt);
+
+        box[line.ns > 0 ? 1 : 0] += line.ns > 0 ? -x : x;
+        box[line.nt > 0 ? 3 : 2] += line.nt > 0 ? -y : y;
+      });
+
+      if (box[1] <= box[0] || box[3] <= box[2]) {
+        continue;
+      }
+
+      candidates.push({
+        box,
+        size: Math.min(box[1] - box[0], box[3] - box[2]),
+        cut,
+        band: k,
+        turned,
+        stage,
+        cell: [k, j],
+      });
     }
   }
+
+  // Those big enough, and those cut across a joined edge, whose neighbour lays the rest; or where none's big enough,
+  //  the biggest, so the square has fields.
+  const enough = candidates.filter(
+      ({ size, cut }) => cut || size >= FIELD.smallest
+    ),
+    kept =
+      enough.length > 0 || candidates.length === 0
+        ? enough
+        : [
+            candidates.reduce((best, candidate) =>
+              candidate.size > best.size ? candidate : best
+            ),
+          ],
+    plots = kept.map(
+      ({ box: [a, b, t0, t1], turned, stage, cell }): Plot =>
+        turned
+          ? // Its rows across the frame: in the frame turned a quarter, `s` there is `t` here, and `t` there `-s`.
+            { frame: across, from: [t0, -b], to: [t1, -a], stage, cell }
+          : { frame, from: [a, t0], to: [b, t1], stage, cell }
+    ),
+    // Each ditch, as far along as there are plots beside it, either side.
+    ditches = crossings.flatMap(({ band, t, span }): Ditch[] => {
+      const beside = kept.filter(
+          (plot) => plot.band === band || plot.band === band - 1
+        ),
+        from = Math.max(span[0], Math.min(...beside.map(({ box }) => box[0]))),
+        to = Math.min(span[1], Math.max(...beside.map(({ box }) => box[1])));
+
+      return to - from >= FIELD.margin ? [{ frame, t, span: [from, to] }] : [];
+    });
 
   return { plots, ditches };
 };
@@ -324,6 +527,42 @@ export const ripened = (
 };
 
 /**
+ * Each edge of a square's convex `outline`, about `centre`: which way it faces out, how far out it is, and where the
+ *  neighbour across it has its middle, as the edge's mirror of this square's.
+ */
+export const edgesOf = (
+  centre: readonly [number, number],
+  outline: readonly (readonly [number, number])[]
+): {
+  normal: [number, number];
+  distance: number;
+  across: [number, number];
+}[] => {
+  const [cu, cv] = centre;
+
+  return outline.map(([au, av], at) => {
+    const [bu, bv] = outline[(at + 1) % outline.length]!,
+      length = Math.hypot(bu - au, bv - av) || 1;
+    let nu = (bv - av) / length,
+      nv = -(bu - au) / length,
+      distance = (au - cu) * nu + (av - cv) * nv;
+
+    // Facing out, whichever way round the outline goes.
+    if (distance < 0) {
+      nu = -nu;
+      nv = -nv;
+      distance = -distance;
+    }
+
+    return {
+      normal: [nu, nv],
+      distance,
+      across: [cu + 2 * distance * nu, cv + 2 * distance * nv],
+    };
+  });
+};
+
+/**
  * How far out a square's fields reach, about `centre`, inside its `outline` (convex): to `FIELD.reach` of the way to
  *  each edge, but within half a margin of an edge with fields across it (`fielded`, given where the neighbour across
  *  it has its middle, as the edge's mirror of this square's), so the two squares' fields meet there with a margin
@@ -340,26 +579,15 @@ export const reachOf = ({
 }): (readonly [number, number])[] => {
   const [cu, cv] = centre,
     // Each edge's line, moved in: which way it faces out, and how far out from the middle it now is.
-    lines = outline.map(([au, av], at) => {
-      const [bu, bv] = outline[(at + 1) % outline.length]!,
-        length = Math.hypot(bu - au, bv - av) || 1;
-      let nu = (bv - av) / length,
-        nv = -(bu - au) / length,
-        distance = (au - cu) * nu + (av - cv) * nv;
+    lines = edgesOf(centre, outline).map(
+      ({ normal: [nu, nv], distance, across }) => {
+        const inset = fielded(across)
+          ? FIELD.margin / 2
+          : (1 - FIELD.reach) * distance;
 
-      // Facing out, whichever way round the outline goes.
-      if (distance < 0) {
-        nu = -nu;
-        nv = -nv;
-        distance = -distance;
+        return [nu, nv, distance - inset] as const;
       }
-
-      const inset = fielded([cu + 2 * distance * nu, cv + 2 * distance * nv])
-        ? FIELD.margin / 2
-        : (1 - FIELD.reach) * distance;
-
-      return [nu, nv, distance - inset] as const;
-    });
+    );
 
   // Each corner, where the lines either side of it meet.
   return lines.map(([nu, nv, d], at) => {

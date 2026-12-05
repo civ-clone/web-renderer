@@ -1465,13 +1465,22 @@ Each is looked up by its type name in the model set.
       moved a seeded way by up to a quarter of a plot, cell by cell (`cellFraction`, by the angle and the cell), so
       neighbours at the same angle (a patch's squares on flat land) lay the same grid: their ditches line up, and a
       plot cut by the edge between them is the same plot on both sides, turned one way and, where both are irrigated
-      alike, mostly at one stage (but where one side's made ripe, below) with its rows lined up across the margin. A
-      plot is its whole cell, whatever of it's inside the reach. Its rows run along the frame, or now and then (two
-      in five) across it, but only along it where the land's as steep as `FIELD.slopeTo`. Its rows are about as far
-      apart as four across the biggest square inside the outline (six on farmland), up to a quarter more rather than
-      squeezing in another, filling it, each 0.8 of that wide. Each row's ends are cut to the reach (`spanAcross`,
-      `clipTo`), along a slanting edge rather than stepped back from it; its plants stand only where it's wholly
-      inside (`spanInside`).
+      alike, mostly at one stage (but where one side's made ripe, below) with its rows lined up across the margin.
+      Only there, across an edge with a neighbour's fields at the same angle (`sameGrid`, worked out from the
+      neighbour's middle with `fieldAngle`), is a plot cut (#1551): one crossing that edge of the outline is its whole
+      cell, as both squares agree. Every other is shrunk inside the reach's other edges, its corner past each cut off
+      square as leaves it biggest, or where it's also cut across a joined edge, only along its rows, so they still
+      line up with the neighbour's (where its rows run almost along the edge, it's left to be cut there). One left
+      narrower than 0.12 (`FIELD.smallest`) is left out, but for one cut across a joined edge, and the biggest where
+      none's as wide, so the square has fields. The fields' edge is ragged, whole plots rather than ones cut in half,
+      and they cover less of the square than they did: on flat land about 57% of an isolated square's area rather
+      than 79%, and 59% of each square in a block that's all irrigated rather than 72.5%, where about a third of the
+      edges between them join. A ditch runs only as far as there are plots beside it. Its rows run along the frame,
+      or now and then (two in five) across it, but only along it where the land's as steep as `FIELD.slopeTo`. Its
+      rows are about as far apart as four across the biggest square inside the outline (six on farmland), up to a
+      quarter more rather than squeezing in another, filling it, each 0.8 of that wide. Each row's ends are cut to the
+      reach (`spanAcross`, `clipTo`), which only changes them at a joined edge; its plants stand only where it's
+      wholly inside (`spanInside`).
     - **Their stages** (`STAGES`): by their cell, on irrigated land 30% young, their rows greener (`youngOf`) and
       their plants 0.6 of their size, as far apart, and 15% fallow, bare earth (`FALLOW`) with nothing sown; farmland,
       worked harder, is never fallow. Its ripe plots are laid first; where none of their plants stands bigger than a
