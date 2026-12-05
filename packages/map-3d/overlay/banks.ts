@@ -160,10 +160,36 @@ const banks = new WeakMap<
   Map<string, { t: number; offset: [number, number] }[]>
 >();
 
+// And by its points as they are, and side: what's asked for again and again for one course, as its bank's walked.
+const placed = new WeakMap<
+  RiverPath['points'],
+  Map<number, { t: number; point: [number, number] }[]>
+>();
+
 // A course's bank on `side`, as `acrossFrom` has it at `BANK_SAMPLES` places along it, less any that come nearer the
 //  course than `BANK_ROOM` (a little less, for how the curve's sampled) or that go back against the way it runs from
 //  the last kept: where it folds round the inside of a tight bend.
 const bankAlong = (
+  course: RiverPath,
+  side: number
+): { t: number; point: [number, number] }[] => {
+  const known = placed.get(course.points)?.get(side);
+
+  if (known !== undefined) {
+    return known;
+  }
+
+  const kept = bankShaped(course, side);
+
+  placed.set(
+    course.points,
+    (placed.get(course.points) ?? new Map()).set(side, kept)
+  );
+
+  return kept;
+};
+
+const bankShaped = (
   course: RiverPath,
   side: number
 ): { t: number; point: [number, number] }[] => {
