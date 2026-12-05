@@ -9050,7 +9050,7 @@ expect(
 
   // Plants that sway in the wind in sight (#1512): the stage blows them by the clock, and frames go on for them, with
   //  nothing idling; with motion reduced, they're stilled, and the frames stop; drawn back past where units idle, they
-  //  stop, still blown; and with none in sight, none go on.
+  //  stop, stilled (so a ruin's glint isn't left mid-flash); and with none in sight, none go on.
   {
     idleSays.idling = false;
     beastsSay.idling = false;
@@ -9102,7 +9102,7 @@ expect(
     blowAsked.length = 0;
 
     expect(
-      'plants that sway in sight: the stage blows them by the clock, and frames go on for them; with motion reduced, they’re stilled and the frames stop; drawn back past where units idle, they stop, still blown; none in sight, none go on; brought into sight by a frame, they go on after it',
+      'plants that sway in sight: the stage blows them by the clock, and frames go on for them; with motion reduced, they’re stilled and the frames stop; drawn back past where units idle, they stop, stilled; none in sight, none go on; brought into sight by a frame, they go on after it',
       [
         firstBlow,
         blowGoesOn,
@@ -9113,7 +9113,7 @@ expect(
         noneInSightStopped,
         cameIntoSightGoesOn,
       ],
-      [[[true, true]], true, true, true, true, true, true, true]
+      [[[true, true]], true, true, true, true, false, true, true]
     );
   }
 
