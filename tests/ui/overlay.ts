@@ -7312,6 +7312,55 @@ const stallsStand = (
       [0, true, true],
     ]
   );
+
+  // Pinned (#1506): the joints, a road's disc and a railroad's ballast's, round where they meet, each its 12 points on
+  //  its rim; and the railroad's sleepers, as many more on its halves from there as they're longer along their bends,
+  //  so they lie as far apart as from the middle (5 a half): meeting 0.3 off the middle, 6 a half.
+  const colouredOf = (overlay: SquareOverlay) => {
+      const laid = soup();
+
+      layOverlay(overlay, place(17, 3), laid);
+
+      return Array.from({ length: laid.positions.length / 3 }, (_, at) => ({
+        u: laid.positions[at * 3]! - 17.5,
+        v: laid.positions[at * 3 + 2]! - 3.5,
+        colour: new Color(
+          laid.colours[at * 3]!,
+          laid.colours[at * 3 + 1]!,
+          laid.colours[at * 3 + 2]!
+        ).getHexString(),
+      }));
+    },
+    hex = (css: string) => new Color(css).getHexString(),
+    // How many points in `css` are `radius` from (`u`, `v`).
+    rim = (
+      points: ReturnType<typeof colouredOf>,
+      css: string,
+      [u, v]: [number, number],
+      radius: number
+    ) =>
+      points.filter(
+        (point) =>
+          point.colour === hex(css) &&
+          Math.abs(Math.hypot(point.u - u, point.v - v) - radius) < 1e-6
+      ).length,
+    // How many of the sleepers' points there are: as many for each, as each's as big and cut alike.
+    sleepers = (points: ReturnType<typeof colouredOf>) =>
+      points.filter(({ colour }) => colour === hex(ROUTE_COLOURS.sleeper))
+        .length,
+    besideRoad = colouredOf({ ...road, junction: [0.22, 0] }),
+    besideRailroad = colouredOf({ ...railroad, junction: [0.22, 0] }),
+    farRailroad = colouredOf({ ...railroad, junction: [0.3, 0] });
+
+  expect(
+    'routes meeting off the middle: their joints round where they meet; a railroad’s sleepers as far apart along its bends as from the middle',
+    [
+      rim(besideRoad, ROUTE_COLOURS.road, [0.22, 0], 0.035) >= 12,
+      rim(besideRailroad, ROUTE_COLOURS.ballast, [0.22, 0], 0.05) >= 12,
+      sleepers(farRailroad) / sleepers(colouredOf(railroad)),
+    ],
+    [true, true, 12 / 10]
+  );
 }
 
 // A busy chunk's overlay is made a few squares at a time within the frame's budget, and comes out as it would in one go.

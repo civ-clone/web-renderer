@@ -37,12 +37,18 @@ export const junctionOf = (
     return [0, 0];
   }
 
-  // The highest ground the routes from (`u`, `v`) cross, and how long they are in all.
-  const crossed = (u: number, v: number): [number, number] => {
-      let highest = -Infinity,
-        length = 0;
+  // The highest ground the routes from (`u`, `v`) cross, and how long they are in all: read no further once their
+  //  score (`JUNCTION_LENGTH` for each unit of their length over the highest) reaches `beat`, as the highest only grows
+  //  from there and it can't be taken (#1506), so its highest is then only as high as read.
+  const crossed = (u: number, v: number, beat = Infinity): [number, number] => {
+      const length = ends.reduce(
+          (sum, [eu, ev]) => sum + Math.hypot(eu - u, ev - v),
+          0
+        ),
+        give = beat - JUNCTION_LENGTH * length;
+      let highest = -Infinity;
 
-      ends.forEach(([eu, ev]) => {
+      for (const [eu, ev] of ends) {
         for (let step = 0; step <= JUNCTION_SAMPLES; step++) {
           const t = step / JUNCTION_SAMPLES;
 
@@ -50,10 +56,12 @@ export const junctionOf = (
             highest,
             heightAt(u + (eu - u) * t, v + (ev - v) * t)
           );
-        }
 
-        length += Math.hypot(eu - u, ev - v);
-      });
+          if (highest >= give) {
+            return [highest, length];
+          }
+        }
+      }
 
       return [highest, length];
     },
@@ -74,7 +82,7 @@ export const junctionOf = (
       const angle = (at * 2 * Math.PI) / JUNCTION_ANGLES,
         du = Math.cos(angle) * radius,
         dv = Math.sin(angle) * radius,
-        [highest, length] = crossed(centre[0] + du, centre[1] + dv),
+        [highest, length] = crossed(centre[0] + du, centre[1] + dv, bestScore),
         score = highest + JUNCTION_LENGTH * length;
 
       if (score < bestScore) {
