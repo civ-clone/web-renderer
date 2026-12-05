@@ -56,7 +56,7 @@ import {
   spanAcross,
   spanInside,
 } from '@civ-clone/ui-map-3d/overlay/plots';
-import { CROPS, CropKind } from '@civ-clone/ui-map-3d/overlay/crops';
+import { CROPS, CropKind, cropAt } from '@civ-clone/ui-map-3d/overlay/crops';
 import { Color } from 'three';
 import { FIELD_TILE } from '@civ-clone/ui-map-3d/terrain/surfaces';
 import { RIVER_WIDTH, pondAt } from '@civ-clone/ui-map-3d/terrain/rivers';
@@ -692,11 +692,11 @@ const seamOf = (plot: Plot, u: number): number => {
   );
 }
 
-// With fields at its angle across its east edge only, at the patches' angles and square with the edge, a square's
-//  plots past its reach are only those cut across that edge (and so maybe past the edges either side of it, near its
-//  ends): across at least `FIELD.smallest` of the middle 0.9 of it (`seamOf`), with that much inside the fields on
-//  either side, beside that middle; every other's shrunk whole inside its reach, none narrower than `FIELD.smallest`. Where none's as wide
-//  (a square too small), the biggest is laid (#1551).
+// With fields at its angle across its east edge only, at the patches' angles and square with the edge, a square's plots
+//  past its reach are only those cut across that edge (and so maybe past the edges either side of it, near its ends):
+//  across at least `FIELD.smallest` of the middle 0.9 of it (`seamOf`), with that much inside the fields on either side,
+//  beside that middle; every other's shrunk whole inside its reach, none narrower than `FIELD.smallest`. Where none's as
+//  wide (a square too small), the biggest is laid (#1551).
 {
   const xs = Array.from({ length: 64 }, (_, x) => x),
     laid = xs.flatMap((x) => {
@@ -737,8 +737,12 @@ const seamOf = (plot: Plot, u: number): number => {
         );
       }),
     deep = FIELD.smallest + FIELD.margin / 2,
-    checked = laid.map(({ x, reach, plots }) => {
+    checked = laid.map(({ x, reach, plots, ditches }) => {
       const edge = x + 1,
+        // Its ditches' ends' `u`.
+        ends = ditches.flatMap(({ frame, t, span }) =>
+          span.map((s) => frame.at(s, t)[0])
+        ),
         // The reach's east edge: the one whose corners are both at its east.
         eastAt = reach.findIndex(
           ([u], index) =>
@@ -783,6 +787,9 @@ const seamOf = (plot: Plot, u: number): number => {
         });
 
       return {
+        // Ditches on to the edge, between plots carried on across it, and none past it.
+        ditched: ends.some((u) => near(u, edge, 1e-9)),
+        notPast: ends.every((u) => u <= edge + 1e-9),
         cut: sorted.filter(({ outside }) => outside).length,
         right: sorted.every(({ outside, pastEast, cut, size }) =>
           outside ? pastEast && cut : !cut && size >= FIELD.smallest - 1e-9
@@ -811,7 +818,7 @@ const seamOf = (plot: Plot, u: number): number => {
     tiny = tinyOf(0.12);
 
   expect(
-    'with fields at its angle across its east edge, plots past the reach are those cut across the middle of that edge, with room either side; every other is whole inside it, none too narrow; where none’s wide enough, the biggest',
+    'with fields at its angle across its east edge, plots past the reach are those cut across the middle of that edge, with room either side; every other is whole inside it, none too narrow; where none’s wide enough, the biggest; ditches on to the edge between those cut, none past it',
     [
       checked.filter(({ cut }) => cut > 0).length > laid.length / 4,
       checked.every(({ right }) => right),
@@ -822,8 +829,10 @@ const seamOf = (plot: Plot, u: number): number => {
         )
       ) < FIELD.smallest,
       tinyOf(1).length > 1,
+      checked.some(({ ditched }) => ditched),
+      checked.every(({ notPast }) => notPast),
     ],
-    [true, true, 1, true, true]
+    [true, true, 1, true, true, true, true]
   );
 }
 
@@ -978,6 +987,30 @@ const seamOf = (plot: Plot, u: number): number => {
     ]
   );
 
+  const plains = (offset: [number, number]) => ({
+    offset,
+    tile: { ...tile(['Irrigation']), terrain: { _: 'Plains', features: [] } },
+  });
+
+  expect(
+    'of those, a square lists those whose fields are like its own: as irrigated, or farmland, on the same terrain',
+    [
+      overlayFor(
+        tile(['Irrigation']) as never,
+        [...around, plains([1, -1])] as never
+      )?.alike,
+      overlayFor(tile(['Irrigation', 'Farmland']) as never, around as never)
+        ?.alike,
+    ],
+    [
+      [[0, -1]],
+      [
+        [1, 0],
+        [-1, -1],
+      ],
+    ]
+  );
+
   const sea = (offset: [number, number]) => ({
       offset,
       tile: { ...tile([]), terrain: { _: 'Ocean', features: [] } },
@@ -1024,7 +1057,9 @@ const farmOn = (
   heightAt: (u: number, v: number) => number = flat,
   fields: (readonly [number, number])[] = [],
   extra: Partial<OverlayPlace> = {},
-  watered: (readonly [number, number])[] = []
+  watered: (readonly [number, number])[] = [],
+  // Those with fields like its own, by default all of them.
+  alike: (readonly [number, number])[] = fields
 ): { laid: Soup; farm: ReturnType<typeof layOverlay>['farm'] } => {
   const laid = soup(),
     place: OverlayPlace = {
@@ -1060,6 +1095,7 @@ const farmOn = (
       )!,
       fields,
       watered,
+      alike,
     },
     place,
     laid
@@ -1072,10 +1108,12 @@ const farmOn = (
 const layOn = (...args: Parameters<typeof farmOn>): Soup =>
   farmOn(...args).laid;
 
-// Laid with fields across its east edge, a square's rows reach to within half a margin of it, cut along it there (a
-//  side of a triangle along it, not a corner stepped back from it), on most squares; and none past it. Not across the
-//  world's seam, where the neighbour lays its grid from its own copy (`home`). With none across it, none past 0.9 of
-//  the way there, nor past it to the west.
+// Laid with fields like its own at its angle across its east edge, a square's plots carried on across it run on to the
+//  edge, cut along it there (a side of a triangle along it, not a corner stepped back from it), on most squares; and
+//  none past it, as the neighbour's half runs on from there (#1551). Not where the neighbour's fields aren't like its
+//  own (farmland, or another terrain), or are sown with another crop, nor across the world's seam, where the neighbour
+//  lays its grid from its own copy (`home`): there, to within half a margin of it, and not cut along it. With none
+//  across it, none past 0.9 of the way there, nor past it to the west.
 {
   const hex = (css: string) => new Color(css).getHexString(),
     rowColours = new Set(
@@ -1088,22 +1126,26 @@ const layOn = (...args: Parameters<typeof farmOn>): Soup =>
     reaching = (
       x: number,
       fields: (readonly [number, number])[],
-      extra: Partial<OverlayPlace> = {}
+      extra: Partial<OverlayPlace> = {},
+      alike = fields
     ) => {
-      const laid = layOn(x, ['Irrigation'], flat, fields, extra),
-        edge = x + 1 - FIELD.margin / 2;
+      const laid = layOn(x, ['Irrigation'], flat, fields, extra, [], alike),
+        // Triangles of its rows with a side along a line `u`: its rows' ends cut along it, not stepped back from it.
+        alongAt = (u: number) => {
+          let along = 0;
+
+          for (let point = 0; point < laid.positions.length / 3; point += 3) {
+            const on = [0, 1, 2].filter((corner) =>
+              near(laid.positions[(point + corner) * 3]!, u, 1e-6)
+            ).length;
+
+            along += on >= 2 ? 1 : 0;
+          }
+
+          return along;
+        };
       let east = -Infinity,
-        west = Infinity,
-        // Triangles of its rows with a side along the edge: its rows' ends cut along it, not stepped back from it.
-        along = 0;
-
-      for (let point = 0; point < laid.positions.length / 3; point += 3) {
-        const on = [0, 1, 2].filter((corner) =>
-          near(laid.positions[(point + corner) * 3]!, edge, 1e-6)
-        ).length;
-
-        along += on >= 2 ? 1 : 0;
-      }
+        west = Infinity;
 
       for (let point = 0; point < laid.positions.length / 3; point++) {
         if (
@@ -1120,7 +1162,8 @@ const layOn = (...args: Parameters<typeof farmOn>): Soup =>
         }
       }
 
-      return [east, west, along];
+      // Along the edge, and half a margin short of it.
+      return [east, west, alongAt(x + 1), alongAt(x + 1 - FIELD.margin / 2)];
     },
     angleAt = (x: number) =>
       fieldAngle({ centre: [x + 0.5, 7.5], period, heightAt: flat }),
@@ -1140,32 +1183,39 @@ const layOn = (...args: Parameters<typeof farmOn>): Soup =>
       reaching(x, [[1, 0]], {
         home: ([dx, dy]) => [x + 0.5 + dx - period.u, 7.5 + dy],
       })
-    );
+    ),
+    // Its neighbour's fields not like its own; and like its own, but sown with another crop.
+    unlike = joining.map((x) => reaching(x, [[1, 0]], {}, [])),
+    cropOf = (x: number) =>
+      cropAt('Grassland', x + 0.5, 7.5, period, () => 0.5),
+    otherCrop = Array.from({ length: 200 }, (_, x) => x)
+      .filter(
+        (x) =>
+          sameGrid(angleAt(x), angleAt(x + 1)) && cropOf(x) !== cropOf(x + 1)
+      )
+      .slice(0, 6)
+      .map((x) => reaching(x, [[1, 0]])),
+    short = ([east, , atEdge, atInset]: number[]) =>
+      east! <= 0.5 - FIELD.margin / 2 + 1e-9 && atEdge === 0 && atInset === 0;
 
   expect(
-    'with fields at its angle across its east edge, a square’s rows reach to within half a margin of it, cut along it, and no further; at another angle, or across the world’s seam, not cut along it; without, 0.9 of the way',
+    'with fields like its own at its angle across its east edge, a square’s plots carried on across it run on to it, cut along it, and no further; not like its own, at another angle, or across the world’s seam, to within half a margin of it, not cut along it; without, 0.9 of the way',
     [
       joining.length >= 6 && turned.length >= 10,
-      met.every(([east]) => east <= 0.5 - FIELD.margin / 2 + 1e-9),
-      met.filter(
-        ([east, , along]) =>
-          near(east, 0.5 - FIELD.margin / 2, 1e-6) && along! > 0
-      ).length >
+      met.every(([east]) => east! <= 0.5 + 1e-9),
+      met.filter(([east, , atEdge]) => near(east!, 0.5, 1e-6) && atEdge! > 0)
+        .length >
         met.length / 2,
-      met.every(([, west]) => west >= -0.45 - 1e-9),
-      unmet.every(
-        ([east, , along]) =>
-          east <= 0.5 - FIELD.margin / 2 + 1e-9 && along === 0
-      ),
+      met.every(([, west]) => west! >= -0.45 - 1e-9),
+      unmet.every(short),
       alone.every(
-        ([east, west]) => east <= 0.45 + 1e-9 && west >= -0.45 - 1e-9
+        ([east, west]) => east! <= 0.45 + 1e-9 && west! >= -0.45 - 1e-9
       ),
-      seamed.every(
-        ([east, , along]) =>
-          east <= 0.5 - FIELD.margin / 2 + 1e-9 && along === 0
-      ),
+      seamed.every(short),
+      unlike.every(short),
+      otherCrop.length > 0 && otherCrop.every(short),
     ],
-    [true, true, true, true, true, true, true]
+    [true, true, true, true, true, true, true, true, true]
   );
 }
 

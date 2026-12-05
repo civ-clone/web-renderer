@@ -163,6 +163,9 @@ export type Plot = {
   to: readonly [number, number];
   stage: Stage;
   cell: readonly [number, number];
+  // Whether it's cut across a joined edge, the neighbour laying the rest of it: its rows run on to the edge
+  //  (`seamReach`), and it's not the one made ripe (`ripened`), so both halves are alike.
+  cut?: boolean;
 };
 
 /** A ditch along a margin between plots: along `t` in `frame`, from `s` to `s`. */
@@ -230,6 +233,7 @@ export const plotsOf = ({
   const frame = frameOf(centre, angle),
     across = frameOf(centre, angle + Math.PI / 2),
     polygon = reachIn(frame, reach),
+    seam = reachIn(frame, seamReach(reach, outline, joined)),
     ts = polygon.map(([, t]) => t),
     low = Math.min(...ts),
     high = Math.max(...ts),
@@ -407,7 +411,8 @@ export const plotsOf = ({
     // A ditch along the margin before the band, as far along as the land between them reaches: where there's room for
     //  a band either side of it, inside the reach.
     if (e0 - half - low >= FIELD.margin && high - e0 - half >= FIELD.margin) {
-      const ditch = spanInside(polygon, e0, 0);
+      // On to a joined edge, as the neighbour's carries on from it.
+      const ditch = spanInside(seam, e0, 0);
 
       if (ditch !== null) {
         crossings.push({ band: k, t: e0, span: ditch });
@@ -523,11 +528,11 @@ export const plotsOf = ({
             ),
           ],
     plots = kept.map(
-      ({ box: [a, b, t0, t1], turned, stage, cell }): Plot =>
+      ({ box: [a, b, t0, t1], turned, stage, cell, cut }): Plot =>
         turned
           ? // Its rows across the frame: in the frame turned a quarter, `s` there is `t` here, and `t` there `-s`.
-            { frame: across, from: [t0, -b], to: [t1, -a], stage, cell }
-          : { frame, from: [a, t0], to: [b, t1], stage, cell }
+            { frame: across, from: [t0, -b], to: [t1, -a], stage, cell, cut }
+          : { frame, from: [a, t0], to: [b, t1], stage, cell, cut }
     ),
     // Each ditch, as far along as there are plots beside it on both sides, not on into the grass past them.
     ditches = crossings.flatMap(({ band, t, span }): Ditch[] => {
@@ -570,6 +575,43 @@ export const ripened = (
   );
 
   return (standing[most] ?? 0) > 0 ? most : -1;
+};
+
+/**
+ * A square's fields' `reach` (`reachOf`), but out to its `outline`'s edges that are `joined` (`plotsOf`), where a plot
+ *  cut across one runs on to it, as the neighbour's half of it does from the other side, without a margin between.
+ */
+export const seamReach = (
+  reach: readonly (readonly [number, number])[],
+  outline: readonly (readonly [number, number])[],
+  joined: readonly boolean[]
+): (readonly [number, number])[] => {
+  if (!joined.some((join) => join) || outline.length !== reach.length) {
+    return [...reach];
+  }
+
+  // Each edge's line, by a point on it and its way: the outline's where it's joined, the reach's otherwise.
+  const lines = reach.map((corner, at) => {
+    const next = (at + 1) % reach.length,
+      [pu, pv] = joined[at] === true ? outline[at]! : corner,
+      [qu, qv] = joined[at] === true ? outline[next]! : reach[next]!;
+
+    return [pu, pv, qu - pu, qv - pv] as const;
+  });
+
+  // Each corner, where the lines either side of it meet.
+  return lines.map(([pu, pv, du, dv], at) => {
+    const [ru, rv, eu, ev] = lines[(at + lines.length - 1) % lines.length]!,
+      det = eu * dv - ev * du;
+
+    if (Math.abs(det) < 1e-12) {
+      return [pu, pv] as const;
+    }
+
+    const k = ((pu - ru) * dv - (pv - rv) * du) / det;
+
+    return [ru + eu * k, rv + ev * k] as const;
+  });
 };
 
 /**
