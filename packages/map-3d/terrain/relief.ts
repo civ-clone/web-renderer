@@ -379,11 +379,23 @@ export type Knoll = { u: number; v: number; reach: number; height: number };
 export const HILL_SHELF = { from: 0.24, to: 0.36 } as const;
 
 export const HILL_RIDGES = {
-  length: [0.5, 0.62],
-  width: [0.2, 0.27],
-  height: [0.15, 0.21],
+  length: [0.4, 0.75],
+  width: [0.18, 0.3],
+  height: [0.12, 0.22],
   slant: Math.PI / 4,
   turn: Math.PI / 6,
+  // Turned up to `wiggle` either way from the slant, and moved along its edge up to `shift` of the way between the
+  //  middles either way, by noise over the world, so neighbouring pieces turn and move alike and a ridge wanders as it
+  //  runs on, still joined; and left out `gaps` of the time, so now and then it breaks.
+  wiggle: Math.PI / 7,
+  shift: 0.18,
+  gaps: 0.06,
+  // Now and then (`spurs` of the edges with a ridge) a shorter, lower spur across the same edge, turned `spurTurn`
+  //  from the ridge's slant, so ridges branch.
+  spurs: 0.2,
+  spurTurn: Math.PI / 2,
+  spurLength: [0.3, 0.5],
+  spurHeight: [0.08, 0.14],
   clear: 1.15,
   least: 0.3,
   askew: Math.PI / 6,
@@ -433,8 +445,9 @@ export const hillRidgeHeight = (
 
 /**
  * The ridge across the edge between the square at (`x`, `y`), whose middle's at (`cu`, `cv`), and its neighbour, whose
- *  middle's (`bu`, `bv`) from its own, from `seed`, as it lies on the slant `angle` (`HILL_RIDGES`); or null where it'd
- *  be too short to clear their middles.
+ *  middle's (`bu`, `bv`) from its own, from `seed`, as it lies on the slant `angle` (`HILL_RIDGES`), or where it's a
+ *  `spur`, across it; or null where that runs too near the way between the middles, or it'd be too short to clear
+ *  them. Then `moved` along the edge and turned by `wiggle`, though never so far it runs nearer that way.
  */
 export const hillRidgeOf = (
   x: number,
@@ -443,38 +456,71 @@ export const hillRidgeOf = (
   seed: number,
   bu: number,
   bv: number,
-  angle: number
+  angle: number,
+  spur = false,
+  // How far it's moved along the edge, from -1 to 1 of `HILL_RIDGES.shift`; and turned.
+  moved = 0,
+  wiggle = 0
 ): HillRidge | null => {
   const between = (range: readonly [number, number], at: number): number =>
       range[0] + (range[1] - range[0]) * chance(x, y, seed, salt + at),
+    either = (most: number, at: number): number =>
+      (chance(x, y, seed, salt + at) * 2 - 1) * most,
     apart = Math.hypot(bu, bv),
-    du = Math.cos(angle),
-    dv = Math.sin(angle),
+    // A spur's turned a little more its own way.
+    slant =
+      angle + (spur ? HILL_RIDGES.spurTurn + either(HILL_RIDGES.wiggle, 5) : 0),
+    // How far it's turned from the way between the middles, either way, from it slanting, and wiggled no nearer.
+    way = Math.atan2(bv, bu),
+    from = (turn: number): number =>
+      ((((turn - way) % Math.PI) + Math.PI * 1.5) % Math.PI) - Math.PI / 2,
+    slanted = from(slant),
+    wiggled = from(slant + wiggle),
+    turned =
+      way +
+      (Math.abs(wiggled) >= HILL_RIDGES.askew && wiggled * slanted > 0
+        ? wiggled
+        : Math.sign(slanted) * HILL_RIDGES.askew),
+    du = Math.cos(turned),
+    dv = Math.sin(turned),
     width = apart * between(HILL_RIDGES.width, 1),
-    // Each middle, from the edge's: as far along its crest, and across it.
-    along = Math.abs((bu * du + bv * dv) / 2),
-    across = Math.abs((bv * du - bu * dv) / 2),
+    // Its middle: the edge's, moved along the edge.
+    shift = moved * HILL_RIDGES.shift * apart,
+    mu = bu / 2 - (bv / apart) * shift,
+    mv = bv / 2 + (bu / apart) * shift,
     // As long as leaves each middle `clear` out of its ellipse, with its level crest.
-    room = HILL_RIDGES.clear ** 2 - (across / width) ** 2,
-    length = Math.min(
-      apart * between(HILL_RIDGES.length, 2),
-      room <= 0
-        ? Infinity
-        : along /
-            (HILL_RIDGES.crest + (1 - HILL_RIDGES.crest) * Math.sqrt(room))
-    );
+    length = [
+      [0, 0],
+      [bu, bv],
+    ].reduce((longest, [pu, pv]) => {
+      const ou = pu! - mu,
+        ov = pv! - mv,
+        along = Math.abs(ou * du + ov * dv),
+        across = Math.abs(ov * du - ou * dv),
+        room = HILL_RIDGES.clear ** 2 - (across / width) ** 2;
 
-  return across < (apart / 2) * Math.sin(HILL_RIDGES.askew) ||
+      return room <= 0
+        ? longest
+        : Math.min(
+            longest,
+            along /
+              (HILL_RIDGES.crest + (1 - HILL_RIDGES.crest) * Math.sqrt(room))
+          );
+    }, apart * between(spur ? HILL_RIDGES.spurLength : HILL_RIDGES.length, 2)),
+    // How far from the way between the middles it runs, at the edge, as it slants.
+    askew = Math.abs(Math.sin(slanted));
+
+  return askew < Math.sin(HILL_RIDGES.askew) ||
     length < apart * HILL_RIDGES.least
     ? null
     : {
-        mu: bu / 2,
-        mv: bv / 2,
+        mu,
+        mv,
         du,
         dv,
         length,
         width,
-        height: between(HILL_RIDGES.height, 3),
+        height: between(spur ? HILL_RIDGES.spurHeight : HILL_RIDGES.height, 3),
       };
 };
 
@@ -577,8 +623,11 @@ export const createRelief = ({
     // How far a point's colour is taken from, across and down, so terrains' edges wander rather than run straight.
     wanderU = periodicNoise({ cell: 0.8, period, seed: seed + 5 }),
     wanderV = periodicNoise({ cell: 0.8, period, seed: seed + 6 }),
-    // Which way hills' ridges turn from their slant (`HILL_RIDGES`), slowly over the world.
+    // Which way hills' ridges turn from their slant (`HILL_RIDGES`), slowly over the world; and more quickly, a little,
+    //  and how far they're moved along their edges, so they wander.
     hillTurn = periodicNoise({ cell: 3, period, seed: seed + 7 }),
+    hillWiggle = periodicNoise({ cell: 1.3, period, seed: seed + 8 }),
+    hillShift = periodicNoise({ cell: 1.7, period, seed: seed + 9 }),
     // Which noise each shape rides on. Noise depends on the point alone, not the square, so each is taken once a point.
     noiseFor: { [shape in ReliefShape]: 'rolling' | 'ridged' | null } = {
       flat: null,
@@ -1287,46 +1336,74 @@ export const createRelief = ({
           angle =
             HILL_RIDGES.slant +
             HILL_RIDGES.turn * hillTurn(cu + bu / 2, cv + bv / 2),
-          ridge = hillRidgeOf(
-            x,
-            y,
-            40 + (dy + 2) * 20 + (dx + 2) * 4,
-            seed,
-            bu,
-            bv,
-            angle
-          );
+          wiggle = HILL_RIDGES.wiggle * hillWiggle(cu + bu / 2, cv + bv / 2),
+          moved = hillShift(cu + bu / 2, cv + bv / 2),
+          salt = 40 + (dy + 2) * 20 + (dx + 2) * 4,
+          // Left out now and then, so ridges break; and now and then a spur across it too.
+          pieces =
+            chance(x, y, seed, salt + 6) < HILL_RIDGES.gaps
+              ? []
+              : [
+                  hillRidgeOf(
+                    x,
+                    y,
+                    salt,
+                    seed,
+                    bu,
+                    bv,
+                    angle,
+                    false,
+                    moved,
+                    wiggle
+                  ),
+                  chance(x, y, seed, salt + 7) < HILL_RIDGES.spurs
+                    ? hillRidgeOf(
+                        x,
+                        y,
+                        salt + 200,
+                        seed,
+                        bu,
+                        bv,
+                        angle,
+                        true,
+                        moved,
+                        wiggle
+                      )
+                    : null,
+                ];
 
-        if (ridge === null) {
-          return;
-        }
-
-        own[at] = true;
-
-        const other = index(x + dx, y + dy);
-
-        if (other !== null) {
-          own[other] = true;
-        }
-
-        const near = (Math.max(ridge.length, ridge.width) + corner) ** 2,
-          candidates = reachOfRidges[y & 1] ?? [];
-
-        for (let at = 0; at < candidates.length; at += 4) {
-          const ou = candidates[at + 2]!,
-            ov = candidates[at + 3]!;
-
-          if ((ou - ridge.mu) ** 2 + (ov - ridge.mv) ** 2 >= near) {
-            continue;
+        pieces.forEach((ridge) => {
+          if (ridge === null) {
+            return;
           }
 
-          const into = index(x + candidates[at]!, y + candidates[at + 1]!);
+          own[at] = true;
 
-          if (into !== null) {
-            listed[into]?.push(ridge);
-            offsetsOf[into]?.push(ou, ov);
+          const other = index(x + dx, y + dy);
+
+          if (other !== null) {
+            own[other] = true;
           }
-        }
+
+          const near = (Math.max(ridge.length, ridge.width) + corner) ** 2,
+            candidates = reachOfRidges[y & 1] ?? [];
+
+          for (let at = 0; at < candidates.length; at += 4) {
+            const ou = candidates[at + 2]!,
+              ov = candidates[at + 3]!;
+
+            if ((ou - ridge.mu) ** 2 + (ov - ridge.mv) ** 2 >= near) {
+              continue;
+            }
+
+            const into = index(x + candidates[at]!, y + candidates[at + 1]!);
+
+            if (into !== null) {
+              listed[into]?.push(ridge);
+              offsetsOf[into]?.push(ou, ov);
+            }
+          }
+        });
       });
     });
 

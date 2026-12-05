@@ -22,6 +22,7 @@ import createRelief, {
   HILL_RIDGES,
   hillRidgeHeight,
   hillRidgeOf,
+  HillRidge,
 } from '@civ-clone/ui-map-3d/terrain/relief';
 import { CLOUD_HEIGHT } from '@civ-clone/ui-map-3d/water';
 import { LAKE_FLOOR } from '@civ-clone/ui-map-3d/terrain/lakes';
@@ -1559,10 +1560,11 @@ ids.forEach((topologyId) => {
         (x === 0 && (y === 8 || y === 9))
           ? 'Hills'
           : 'Grassland',
-      reliefOf = (hillRidges: boolean) =>
+      reliefOf = (hillRidges: boolean, seed?: number) =>
         createRelief({
           layout,
           hillRidges,
+          ...(seed === undefined ? {} : { seed }),
           source: {
             ...sourceFor(topology, terrain),
             edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
@@ -1626,9 +1628,28 @@ ids.forEach((topologyId) => {
       [
         grass.filter(([x, y]) => differs(x, y)).length,
         differs(10, 1),
-        // On squares, where the way between them is square to the world's; on the other grids, it can run too near the
-        //  slant (`HILL_RIDGES.askew`), as it does here.
-        topologyId !== 'square' || (differs(0, 8) && differs(0, 9)),
+        // On squares, where the way between them is square to the world's, with some seeds (its ridge's sometimes left
+        //  out, `HILL_RIDGES.gaps`), and on both sides of the seam alike with every one; on the other grids, it can run
+        //  too near the slant (`HILL_RIDGES.askew`), as it does here.
+        topologyId !== 'square' ||
+          (() => {
+            const seamed = Array.from({ length: 12 }, (_, at) => {
+              const seeded = reliefOf(true, at + 1),
+                plain = reliefOf(false, at + 1),
+                changed = (x: number, y: number) =>
+                  pointsIn(x, y).some(
+                    ([u, v]) =>
+                      Math.abs(seeded.height(u, v) - plain.height(u, v)) > 1e-12
+                  );
+
+              return [changed(0, 8), changed(0, 9)];
+            });
+
+            return (
+              seamed.some(([a, b]) => a && b) &&
+              seamed.every(([a, b]) => a === b)
+            );
+          })(),
         inside.every(([x, y]) => differs(x, y)),
         highest > HILL_RIDGES.height[0],
         raised.every((by) => by > 0.03),
@@ -1856,14 +1877,61 @@ ids.forEach((topologyId) => {
         return relief.height(cu + ou + t * 0.707, cv + ov + t * 0.707);
       });
 
+  // Each piece is turned, moved along its edge, now and then left out or crossed by a spur (`HILL_RIDGES`), so the
+  //  long ones bend, step and break rather than run dead straight; but most of the way along, the land's high.
+  const ridgeLine = line(0.25, -0.25);
+
   expect(
-    'on squares, a block of hills’ ridges join into long ones on the slant, high all along, with low land between them through the middles',
+    'on squares, a block of hills’ ridges join into long ones on the slant, high most of the way along, with low land between them through the middles',
     [
-      Math.min(...line(0.25, -0.25)) > hillsBase + 0.04,
+      ridgeLine.filter((height) => height > hillsBase + 0.04).length >=
+        ridgeLine.length * 0.6,
       Math.max(...line(0, 0)) < hillsBase + 0.05,
     ],
     [true, true]
   );
+
+  // The pieces differ: some longer and some shorter; moved along the edge as asked; turned as asked, though never so
+  //  far they run nearer the way between the middles than they may (`HILL_RIDGES.askew`); and as spurs, across the
+  //  slant rather than along it.
+  {
+    const piece = (at: number, moved = 0, wiggle = 0, spur = false) =>
+        hillRidgeOf(
+          at % 20,
+          Math.floor(at / 20),
+          spur ? 240 : 40,
+          1,
+          1,
+          0,
+          Math.PI / 4,
+          spur,
+          moved,
+          wiggle
+        ),
+      slantOf = (ridge: HillRidge | null): number =>
+        ridge === null ? NaN : Math.atan2(ridge.dv, ridge.du),
+      lengths = Array.from({ length: 200 }, (_, at) => piece(at))
+        .filter((ridge): ridge is HillRidge => ridge !== null)
+        .map((ridge) => ridge.length),
+      spurs = Array.from({ length: 200 }, (_, at) =>
+        piece(at, 0, 0, true)
+      ).filter((ridge): ridge is HillRidge => ridge !== null);
+
+    expect(
+      'hills’ ridge pieces differ: of different lengths, moved and turned as asked but never too near the way between the middles, and spurs cross the slant',
+      [
+        Math.max(...lengths) - Math.min(...lengths) > 0.1,
+        piece(1, 1)!.mv > 0.15 && piece(1, -1)!.mv < -0.15,
+        Math.abs(slantOf(piece(1, 0, 0.2)) - (Math.PI / 4 + 0.2)) < 1e-9,
+        Math.abs(slantOf(piece(1, 0, -0.4)) - HILL_RIDGES.askew) < 1e-9,
+        spurs.length > 50 &&
+          spurs.every(
+            (spur) => Math.abs(slantOf(spur) - Math.PI / 4) > Math.PI / 4
+          ),
+      ],
+      [true, true, true, true, true]
+    );
+  }
 }
 
 if (failures.length > 0) {
