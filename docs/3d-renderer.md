@@ -465,12 +465,15 @@ blended across squares.
   each way it wraps. Each rises gently on the side the wind comes from, for 0.7 of the way between troughs, and falls
   steeply on the other; a noise bends them, pushing their crests along the wind by up to 0.6 of the way between, and
   another makes them more or less, from 0.35 of their height to all of it, so a desert lies in fields of them. They
-  rise from its level, up to 0.12 over its 0.025, and never dip under, so no sea shows between them, and they're level
-  within 0.24 of each square's middle, past a unit's stand, wholly dunes by 0.4, so units, cities and what's built
-  stand level, as on hills' shelf. They're the
-  noise the desert rides on, so they run on across its squares and fade into its neighbours as its share of each
-  point does. Their steep sides, up to about 1 in 1, are still sand, not rock (`rockness`'s `sandy`, from half sand,
-  so a mountain's foot beside a desert is as rocky as ever).
+  rise from its level, up to 0.12 over its 0.025, and never dip under, so no sea shows between them. They're the noise
+  the desert rides on, so they run on across its squares and fade into its neighbours as its share of each point does;
+  but they're level within 0.3 of the middle of the square a point's in, whichever square's dunes they are, wholly
+  dunes by 0.45, so units, cities and what's built stand level, as on hills' shelf. That's past a unit's stand by about
+  a step of the land's mesh, as its triangles under the stand's rim reach that far: a unit stands at most about 0.005
+  over the land at a desert's middle on all three grids, against about 0.013 over the rolling desert before, and up to
+  0.023 with the dunes levelled from 0.24 by each desert square's own middle. Their steep sides, mostly up to about
+  1 in 1 (at most about 1.2), are still sand, not rock: `rockness` takes less rock from half sand, none on sand alone,
+  so a mountain's foot beside a desert, half sand or less, is as rocky as ever.
 - **Hills as a set of hills** (`knolls`, #1511): rather than one hill to a square, each square of Hills has 3 or 4 of
   its own (`knollsOf`, `KNOLLS`), seeded from the square: the first the biggest, 0.1 to 0.14 high, the rest 0.06 to 0.1.
   Each is a raised cosine, wholly inside the circle inside the square's outline, so nothing at the square's edge and no

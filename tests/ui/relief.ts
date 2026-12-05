@@ -2100,8 +2100,8 @@ ids.forEach((topologyId) => {
   expect(
     'a unit’s stand rests on the level middle; and the land’s the same either side of its squares’ edges and the world’s wrap',
     [
-      // About 0.006, from its neighbours' dunes reaching in, against about 0.025 with the dunes from 0.15.
-      Math.max(...rims) < 0.008,
+      // None of its own or its neighbours' dunes reach in (the land as it's drawn: `tests/ui/hillStands.ts`).
+      Math.max(...rims) < 0.001,
       Math.max(...edges) < 0.002,
       Math.max(...wraps) < 0.002,
     ],

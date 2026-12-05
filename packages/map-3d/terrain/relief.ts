@@ -396,9 +396,10 @@ export const DUNES = {
   bendCell: 1.4,
   least: 0.35,
   patchCell: 2.5,
-  // Level within the first of these of a square's middle, and wholly its dunes past the second, so what stands there
-  //  stands level: past a unit's stand (`STAND_REACH`, 0.2), as hills' shelf is (`HILL_SHELF`).
-  level: [0.24, 0.4],
+  // Level within the first of these of the middle of the square a point's in, whichever square's dunes they are, and
+  //  wholly dunes past the second, so what stands there stands level: past a unit's stand (`STAND_REACH`, 0.2) by
+  //  about a step of the land's mesh (0.125), as the mesh's triangles under the stand's rim reach that far.
+  level: [0.3, 0.45],
 } as const;
 
 /**
@@ -2086,6 +2087,15 @@ export const createRelief = ({
       landSurfaced = 0;
     const landSurfaces = SURFACES.map(() => 0);
 
+    // How much of a desert's dunes there is here (`DUNES.level`), once it's asked for.
+    let duneLevel: number | null = null;
+
+    const levelHere = (): number => {
+      const [ou, ov] = layout.centre(x0, y0);
+
+      return smooth(DUNES.level[0], DUNES.level[1], Math.hypot(u - ou, v - ov));
+    };
+
     // Where the colour's taken from.
     const colourU = u + WANDER * wanderU(u, v),
       colourV = v + WANDER * wanderV(u, v);
@@ -2119,14 +2129,9 @@ export const createRelief = ({
         const noise = noiseFor[relief.shape],
           rough =
             (noise === null ? 0 : relief.roughness * noiseHere(noise)) *
-            // A square's dunes level out round its middle, where units and a city stand (`DUNES.level`).
-            (relief.shape === 'dunes'
-              ? smooth(
-                  DUNES.level[0],
-                  DUNES.level[1],
-                  Math.hypot(u - cu, v - cv)
-                )
-              : 1);
+            // Dunes level out round the middle of the square the point's in, where units and a city stand, whichever
+            //  square's they are (`DUNES.level`).
+            (relief.shape === 'dunes' ? (duneLevel ??= levelHere()) : 1);
 
         if (relief.shape === 'peaked') {
           blended += w * (relief.base * (1 - PEAK_SHARE) + rough * 0.5);
