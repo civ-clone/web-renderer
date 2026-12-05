@@ -381,6 +381,19 @@ export type Knoll = { u: number; v: number; reach: number; height: number };
 export const HILL_SHELF = { from: 0.24, to: 0.36 } as const;
 
 /**
+ * An ice sheet (#1366): an `ice` terrain's land, Arctic's and Glacier's, raised `lift` over the land round it as a
+ *  sheet, as much as the land round a point is an ice sheet's by the blend's weights, from none at `share[0]` to all of
+ *  it at `share[1]`, so it rises over a neighbouring tundra's land in a slope. And none where the land would be at the
+ *  water's level, all of it `edge[1]` over it, so where it meets the sea or a lake it breaks off in a cliff, of ice
+ *  rather than rock (`terrain/cover.ts`' `iceFace`).
+ */
+export const ICE = {
+  lift: 0.16,
+  share: [0.1, 1],
+  edge: [0, 0.005],
+} as const;
+
+/**
  * A desert's dunes (#1366): long crests across the way the wind blows (`towards`, radians round from east towards
  *  south, as `wind.ts`'s `WIND.towards`), about `apart` apart, fitted to a whole number across the world each way it
  *  repeats, so they meet themselves where it wraps. Each rises gently on the side the wind comes from, `windward` of
@@ -745,6 +758,7 @@ export const createRelief = ({
       knolls: 'rolling',
       dunes: 'dunes',
       pools: null,
+      ice: 'rolling',
     };
 
   // Every square's terrain, by its index on the world, and what it was read as, to tell which have changed since. And
@@ -2129,6 +2143,8 @@ export const createRelief = ({
       //  land with none, built on (`Square#built`) or never seen, from its outline.
       fromKept = Infinity,
       fromDry = Infinity,
+      // The ice sheets' part of the height's weights (`ICE`).
+      iced = 0,
       peaks = 0,
       shades = 0,
       // Each surface's share, weighed as the colour is, but of squares seen alone: a square never seen has none.
@@ -2227,6 +2243,10 @@ export const createRelief = ({
           ) {
             fromDry = Math.min(fromDry, fromOutline(u - cu, v - cv, y & 1));
           }
+        }
+
+        if (relief.shape === 'ice' && !square.unknown && !square.water) {
+          iced += w;
         }
 
         if (square.lake !== null && !square.unknown) {
@@ -2392,7 +2412,16 @@ export const createRelief = ({
               pools(u, v) - (1 - pooledHere) * POOLS.shrink
             ),
       dip = POOLS.depth * poolShare,
-      carried = (total > 0 ? blended / total : 0) + mountains + knolled - dip,
+      // The land as it would be with no ice sheet; and the sheet's lift over it (`ICE`), as much as the land round it
+      //  is ice, and none at the water's edge, rising to all of it a little over it, so it stands in a cliff there.
+      bare = (total > 0 ? blended / total : 0) + mountains + knolled,
+      carried =
+        (iced === 0
+          ? bare
+          : bare +
+            ICE.lift *
+              smooth(ICE.share[0], ICE.share[1], iced / total) *
+              smooth(ICE.edge[0], ICE.edge[1], bare)) - dip,
       // How much of the whole blend it takes, water squares and all, rather than the land squares' alone (squares never
       //  seen count as land for colour, though they've no surface): all of it `SEA_FLOOR_FADE` under the sea's level,
       //  none at it or above, smoothly between, the two results mixed rather than the squares' weights scaled, so the

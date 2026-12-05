@@ -23,6 +23,7 @@ import landMaterial from '@civ-clone/ui-map-3d/landMaterial';
 import {
   COVER,
   coverGlsl,
+  iceFace,
   latitudeOf,
   rockFacing,
   fromWater,
@@ -85,6 +86,29 @@ expect(
       rockness(Math.cos((45 * Math.PI) / 180), 0, 0),
   ],
   [0, 1, 0, true, 1, true, true, 0, true, true]
+);
+
+// An ice sheet's cliffs (#1366): its snow is never rock, however steep, from `iceTo` of the ground, and less from
+//  `iceFrom`; its steep faces are bare ice instead, as much as there's snow, and none on level ice or with too little.
+const steep = Math.cos((45 * Math.PI) / 180),
+  slope = Math.cos((30 * Math.PI) / 180),
+  between = (COVER.iceFrom + COVER.iceTo) / 2;
+
+expect(
+  'an ice sheet’s steep faces are bare ice, not rock; level ice and a little snow are none',
+  [
+    rockness(steep, 0, 0, COVER.iceTo),
+    rockness(steep, 0, 0, COVER.iceFrom),
+    rockness(steep, 0, 0, between) > 0,
+    rockness(steep, 0, 0, between) < rockness(steep, 0, 0, 0),
+    iceFace(steep, COVER.iceTo),
+    iceFace(COVER.softFrom, 1),
+    iceFace(1, 1),
+    iceFace(steep, COVER.iceFrom),
+    iceFace(slope, between) > 0,
+    iceFace(slope, between) < iceFace(slope, 1),
+  ],
+  [0, 1, true, true, 1, 0, 0, 0, true, true]
 );
 
 // A normal tilted `degrees` from upright towards `facing` (0 east, 90 south), as `[east, up, south]`.
@@ -456,6 +480,8 @@ expect(
       >(),
       wetFar: string[] = [],
       rockFar: string[] = [],
+      // The most rock at an ice sheet's foot, beside no mountain or hill.
+      iceFoot = 0.35,
       snowFar: string[] = [],
       // How much rock's texture is stretched, where it's rock: laid flat, and laid from three sides.
       flat: number[] = [],
@@ -494,10 +520,12 @@ expect(
                   (chunk.surfacesB[point * 4 + at] ?? 0),
                 0
               ) || 1,
+            // Sand and snow (an ice sheet's), which are never rock, as the shader has them.
             rock = rockness(
               upright,
               (chunk.surfacesA[point * 4 + 3] ?? 0) / surfaced,
-              (chunk.surfacesA[point * 4 + 2] ?? 0) / surfaced
+              (chunk.surfacesA[point * 4 + 2] ?? 0) / surfaced,
+              (chunk.surfacesB[point * 4] ?? 0) / surfaced
             ),
             wet = wetness(up, (chunk.shore[point] ?? 0) / 255, upright),
             count = counts.get(name) ?? { points: 0, snow: 0, rock: 0, wet: 0 };
@@ -530,11 +558,18 @@ expect(
             ((y % height) + height) % height,
           ] as [number, number];
 
+          // An ice sheet's foot, where its edge falls to the land or the sea below, is as steep, and a little rock
+          //  shows there where its snow runs out, and at its cliff's edge where the sea floor's sand blends in: at most
+          //  `iceFoot` (about 0.33 at most, on all three grids, #1366).
+          const iced = (terrain: string) =>
+              ['Arctic', 'Glacier'].includes(terrain),
+            around = [square, ...neighbours(...square)].map(([nx, ny]) =>
+              terrainAt(nx, ny)
+            );
+
           if (
-            rock > 0 &&
-            ![square, ...neighbours(...square)].some(([nx, ny]) =>
-              ['Mountains', 'Hills'].includes(terrainAt(nx, ny))
-            )
+            rock > (around.some(iced) ? iceFoot : 0) &&
+            !around.some((terrain) => ['Mountains', 'Hills'].includes(terrain))
           ) {
             rockFar.push(`${name} at ${u},${v}`);
           }
@@ -593,7 +628,7 @@ expect(
     };
 
     expect(
-      `${topologyId}: snow lies on mountains, or a peak's shoulder beside one, more of them towards the poles; rock on mountains' flanks, a little on hills, and nowhere but on them or the foot of one reaching into a neighbour; wet ground on plenty of the land beside water, and nowhere else, never on a swamp or a river inland`,
+      `${topologyId}: snow lies on mountains, or a peak's shoulder beside one, more of them towards the poles; rock on mountains' flanks, a little on hills, and nowhere but on them or the foot of one reaching into a neighbour, or a little at an ice sheet's foot; wet ground on plenty of the land beside water, and nowhere else, never on a swamp or a river inland`,
       [
         snowFar.slice(0, 3),
         share('Mountains', 'snow') > 0,
@@ -639,7 +674,19 @@ expect(
         'float wetShare = coverWet(vHeight, vShore, groundNormal.y) * seen;'
       ),
       shader.fragmentShader.includes(
-        'float rockShare = coverRock(groundNormal.y, rocky, sandy) * seen;'
+        'float rockShare = coverRock(groundNormal.y, rocky, sandy, snowy) * seen;'
+      ),
+      shader.fragmentShader.includes(
+        'float snowy = vSurfacesB.x / max(surfaceTotal, 1e-6);'
+      ),
+      shader.fragmentShader.includes(
+        'float iceShare = coverIce(groundNormal.y, snowy) * seen;'
+      ),
+      coverGlsl.includes(
+        `return (1.0 - smoothstep(${COVER.softTo}, ${COVER.softFrom}, upright)) * smoothstep(${COVER.iceFrom}, ${COVER.iceTo}, snowy);`
+      ),
+      coverGlsl.includes(
+        `* (1.0 - smoothstep(${COVER.iceFrom}, ${COVER.iceTo}, snowy));`
       ),
       shader.fragmentShader.includes(
         'float sandy = vSurfacesA.z / max(surfaceTotal, 1e-6);'
@@ -657,7 +704,21 @@ expect(
         `roughnessFactor = mix(surface.a, ${COVER.wetRoughness}, wetShare);`
       ),
     ],
-    [true, true, true, true, true, true, true, true, true]
+    [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]
   );
 }
 
