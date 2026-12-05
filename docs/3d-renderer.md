@@ -1285,12 +1285,16 @@ How plants are placed:
     of its length times the tangent of `RIVER_TURN`, and `MEANDER` more (`bendOf`): what the land round it is looked at
     for. A course that's turned as a river comes or goes beside either end is made again, and its land looked at again.
   - **Level:** what its channel's cut under. At each point along it, under the lowest of the land round it as it would
-    be with no rivers (seen and dry, at it, at its bed's edge and at its bank's top, there and halfway to the next
-    point), by `MARGIN`, or less near the sea's level, so land over the sea keeps its river over it (`underLand`). At
-    each end, the same for every course from that square, so they meet at one level at its middle. A mouth's comes
-    down to the sea's at the coast, and on under it. Away from a square's middle, each course is at its own level, so
-    one falling faster than another where they meet (a mouth to the sea, say) can cut the land beside the other's
-    channel lower than the other's level: the water lies on the land as it's drawn, not at the level.
+    be with no rivers (seen and dry, at it, at its bed's edge and at its bank's top, every quarter of a piece along
+    both pieces beside it, to three quarters of the way to the points either side), by `MARGIN`, or less near the
+    sea's level, so land over the sea keeps its river over it (`underLand`). So the water drawn between two points, a
+    mix of their levels, is under the land all along it (#1572). A mouth's, from two points before the coast to the
+    coast, looks only halfway to the points either side, so its level doesn't come down to the sea's a point early from
+    the low land at the coast. At each end, the same for every course from that square, so they meet at one level at its
+    middle. A mouth's comes down to the sea's at the coast, and on under it. Away from a square's middle, each course
+    is at its own level, so one falling faster than another where they meet (a mouth to the sea, say) can cut the land
+    beside the other's channel lower than the other's level: the water lies on the land as it's drawn, not at the
+    level.
   - **Width** (#1572, `RIVER_WIDTHS`, `riverWidthOf`): by how many river squares drain through its square, itself and
     every one upstream (`drainageOf` in `terrain/flow.ts`, below): 0.055 either side from 1, 0.068 from 2, 0.08 from 4,
     0.095 from 7 and 0.11 from 12. So it's narrow near its source and wider downstream, and wider below where another
@@ -1361,22 +1365,24 @@ How plants are placed:
       which `follow` moves), so the two meet in a low sun without a seam (#1525).
     - **At a mouth:** each point has a `toSea`, from 0 to 1, only in a mouth's water, out to its banks, so a river
       beside one keeps its own colour: none at its start, where the river it carries on from meets it, to all of it
-      where its level comes down to the sea's, by how far its level's come down from its start's (`toSeaAt`), so however
-      low it starts (Civ1's about a hundredth over the sea's) it meets the river above it without a step (all of it, if
-      it starts at the sea's level or under). Its water takes the sea's colour at its shore (`SHALLOW` in `water.ts`),
-      with the sky, so the two meet without a seam; or at a lake, its own banks' colour, as a lake's shallows are, as
-      much as the water there is a lake's, read from the texture the sea's surface reads (§4.4). Not by height alone, which took ponds and rivers on low land for the
-      sea, nor from a fixed height over the sea's, which started Civ1's mouths most of the way to the sea's colour.
-      Its banks keep the river's own shallows' colour down a mouth, so its flared sides meet the land as a river's do
-      anywhere, rather than the sea's colour cut sharp against the grass, until the land under them is within
+      where its level first comes down to the sea's (or at the coast, where it hasn't by then), smoothly along it
+      (`toSeaAt`, `meetsSea`), so however low it starts (Civ1's about a hundredth over the sea's) it meets the river
+      above it without a step (all of it, if it starts at the sea's level or under). By how far along it is rather than
+      by its level as it's cut, which steps down where the land beside it dips, so it never jumps (#1572). Its water
+      takes the sea's colour at its shore (`SHALLOW` in `water.ts`), with the sky, so the two meet without a seam; or at
+      a lake, its own banks' colour, as a lake's shallows are, as much as the water there is a lake's, read from the
+      texture the sea's surface reads (§4.4). Not by height alone, which took ponds and rivers on low land for the sea,
+      nor from a fixed height over the sea's, which started Civ1's mouths most of the way to the sea's colour. Its banks
+      keep the river's own shallows' colour down a mouth, so its flared sides meet the land as a river's do anywhere,
+      rather than the sea's colour cut sharp against the grass, until the land under them is within
       `RIVER_WATER.seaBanks` (0.006) of the sea's level, where they take the sea's, so the river's end at the coast
       meets the sea's colour. And near where the sea's surface is drawn, all of any river's water takes the sea's colour
       as the land under it comes down to the sea's level, from `RIVER_WATER.coast` (0.012) over it, however much it's
       the sea's by its level: its channel's bed comes down to the sea's level well before its level does, so a river
-      used to meet the sea's surface still in its own colour, 25 to 50 levels from it (#1542). How near is read from
-      the same texture, in two rings round it, `RIVER_WATER.near` (0.3) and half that off, each place as much as it's
-      under the sea's level, up to `RIVER_WATER.under` (0.005), so the colour changes without a step: not by the land
-      alone, as a river's bed inland can be nearly as low.
+      used to meet the sea's surface still in its own colour, 25 to 50 levels from it (#1542). How near is read from the
+      same texture, in two rings round it, `RIVER_WATER.near` (0.3) and half that off, each place as much as it's under
+      the sea's level, up to `RIVER_WATER.under` (0.005), so the colour changes without a step: not by the land alone,
+      as a river's bed inland can be nearly as low.
   - **Keeping clear** (third part, `overlayMesh.ts`): what's laid on a square keeps clear of the channels of the rivers
     through it (`ReliefMap#coursesAt`, each placed at the square's copy of the world, as `Land` gives them its overlay),
     out to their flat beds' edges (their water's width and `FLOOR`), as it keeps clear of its roads: what grows there,
@@ -1452,15 +1458,16 @@ How plants are placed:
     steeply, it breaks white.
     - **How white:** each point of its water has a `foam`, from 0 to 1, by how steeply the water falls there as it's
       laid, taken just either side of it (a 32nd of the land's spacing), so by the land's triangles that meet there,
-      not a bank half a cell off: none under `RAPIDS.from` (0.1), all from `RAPIDS.full` (0.25), and more the steeper
+      not a bank half a cell off: none under `RAPIDS.from` (0.13), all from `RAPIDS.full` (0.25), and more the steeper
       between. Drawn between its points, a drop over one of the land's cells whitens the water a little above and below
       it too. It's by where a point is alone, so wherever strips and discs share a point or overlap, at bends and
       junctions, or two chunks draw water at one place, they're as white as each other. Its points and triangles are as
       they were.
     - **Where:** Civ1's rivers, in their valleys, are nearly flat: along them they fall no more than about 0.06, and
-      their water's steepest, across a mouth, about 0.095 where I've measured, just under `RAPIDS.from`, so they don't
-      break. Civ2's, a feature on hills and mountains, fall as steeply as 0.5 to 0.75 in places (0.3 to 0.5 before #1391). A river's levels aren't ordered downhill yet, so where
-      one climbs out of a saddle between mountains, it breaks white there too (#1388).
+      their water's steepest, where a mouth comes down to the sea, up to about 0.12 however its course bends, under
+      `RAPIDS.from`, so they don't break. Civ2's, a feature on hills and mountains, fall as steeply as 0.5 to 0.75 in
+      places (0.3 to 0.5 before #1391). A river's levels aren't ordered downhill yet, so where one climbs out of a
+      saddle between mountains, it breaks white there too (#1388).
     - **Drawn:** the shader whitens the water where its foam's over a noise of two sizes, by where it is on the ground
       (about 22 and 66 to a unit, a whole number of them to the world's period, so it's the same at every copy of the
       world: `latticeOf`), so it breaks in patches: more of them the more it foams, and nearly all white where it's

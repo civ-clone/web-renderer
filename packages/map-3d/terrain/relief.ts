@@ -1945,13 +1945,23 @@ export const createRelief = ({
           (_, quarter) => once ?? lowAt(quarter / 4)
         );
 
-      return course.widths.map((_, step) =>
-        Math.min(
-          ...[-2, -1, 0, 1, 2].map(
-            (off) => quarters[step * 4 + off] ?? Infinity
+      // Each point's, under the lowest along both pieces beside it, up to the last quarter before the points either
+      //  side (whose own levels see to those): so the water drawn between two points, a mix of their levels, is under
+      //  the land at every quarter along it, as both are, wherever along either piece the land dips. A mouth's, from two
+      //  points before the coast to the coast, only halfway to the points either side, so its level doesn't come down
+      //  to the sea's a point early from the low land at the coast, leaving its water held under the land where that's
+      //  still over the sea (#1572).
+      return course.widths.map((_, step) => {
+        const reach =
+          course.mouth && step >= STEPS / 2 - 2 && step <= STEPS / 2 ? 2 : 3;
+
+        return Math.min(
+          ...Array.from(
+            { length: reach * 2 + 1 },
+            (_, off) => quarters[step * 4 + off - reach] ?? Infinity
           )
-        )
-      );
+        );
+      });
     });
 
     // Each end's level, the same for every course from it, so they meet at one: under the lowest round each's end there.
