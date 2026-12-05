@@ -40,6 +40,7 @@ import Request from '@civ-clone/core-data-client/Request';
 import Transport from '@civ-clone/ui-client/Transport';
 import i18next from 'i18next';
 import { installTilesets, mapTileset } from '@civ-clone/ui-assets/lib/tilesets';
+import supportedTopologies from '@civ-clone/ui-map/lib/supportedTopologies';
 import {
   gameChoices,
   mayOfferOtherGames,
@@ -1020,6 +1021,38 @@ const civ2Metadata: PackMetadata = {
     );
 
     closeAll();
+
+    // With art for hex alone (#1161): Civilization's Earth is on the hex grid, with no grid question.
+    const notImported = { complete: false, metadata: null };
+
+    installTilesets({
+      civ1: notImported,
+      'civ1-pixelart': notImported,
+      'iso-pixelart': notImported,
+    });
+
+    askEarth(transport);
+    await settle();
+
+    const hexAlone = await playEarth('civ1-enhanced');
+
+    expect(
+      "with art for hex alone, Civilization's Earth asks no grid and is on the hex grid (#1161, #1555)",
+      [
+        supportedTopologies(),
+        hexAlone.sizes.title,
+        (({ earth, topologyId, width, height }) => [
+          earth,
+          topologyId,
+          width,
+          height,
+        ])(hexAlone.options),
+      ],
+      [['hex-odd-r'], 'How big a world?', [true, 'hex-odd-r', 80, 52]]
+    );
+
+    closeAll();
+    installTilesets({});
 
     askEarth(transport);
     await settle();
