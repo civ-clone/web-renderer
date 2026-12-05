@@ -18,6 +18,10 @@ export const COVER = {
   //  grassy, but its steepest; mixed by how much of its surface is rock (#1511).
   softFrom: 0.88,
   softTo: 0.766,
+  // An ice sheet's snow (#1366) is never rock: less from `iceFrom` of the ground, none from `iceTo`, its steep faces
+  //  bare ice instead (`iceFace`), so a cliff where the sheet meets the sea or the tundra, half snow, is ice too.
+  iceFrom: 0.02,
+  iceTo: 0.3,
   // Rock's texture is laid from above, from the east or west, and from the north or south, each weighed by how
   //  squarely the ground faces it: by how far the normal's part along it is over `rockFaces`, to the power of
   //  `rockSharp`. So ground tilted less than about 17°, gentler than nearly all rock, is laid from above alone, as the
@@ -70,17 +74,36 @@ export const latitudeOf = (v: number, extent: number): number => {
 
 /**
  * How much of the ground is bare rock, by how upright its normal is (its `y`, 1 on level ground), where `rocky` of its
- *  surface is rock already and `sandy` sand: none where it's mostly sand, as a dune's steep side is still sand
- *  (#1366), but a mountain's foot beside a desert, half sand, as rocky as ever.
+ *  surface is rock already and `sandy` sand, or snow, as an ice sheet's is: none where it's mostly sand or snow, as a
+ *  dune's steep side is still sand and an ice sheet's cliff is ice (`iceFace`, #1366), but a mountain's foot beside a
+ *  desert, half sand, as rocky as ever.
  */
-export const rockness = (upright: number, rocky = 1, sandy = 0): number =>
+export const rockness = (
+  upright: number,
+  rocky = 1,
+  sandy = 0,
+  snowy = 0
+): number =>
   (1 -
     smooth(
       COVER.softTo + (COVER.rockTo - COVER.softTo) * rocky,
       COVER.softFrom + (COVER.rockFrom - COVER.softFrom) * rocky,
       upright
     )) *
-  (1 - smooth(0.5, 1, sandy));
+  (1 - smooth(0.5, 1, sandy)) *
+  (1 - smooth(COVER.iceFrom, COVER.iceTo, snowy));
+
+/** The colour of an ice sheet's steep faces (`iceFace`): the blue of ice seen through, not snow lying on it. */
+export const ICE_FACE = '#9cc3d5';
+
+/**
+ * How much of the ground is an ice sheet's bare ice, by how upright its normal is (its `y`), where `snowy` of its
+ *  surface is snow (an ice sheet's, #1366): where it's as steep as land that isn't rock would be bare rock
+ *  (`COVER.softFrom` to `softTo`), as much as the ground's mostly snow, so its cliffs at the sea are ice.
+ */
+export const iceFace = (upright: number, snowy: number): number =>
+  (1 - smooth(COVER.softTo, COVER.softFrom, upright)) *
+  smooth(COVER.iceFrom, COVER.iceTo, snowy);
 
 /**
  * How much of rock's texture is laid from the east or west, from above, and from the north or south, at ground whose
@@ -151,12 +174,22 @@ float coverLatitude(float v, float extent) {
   return min(1.0, abs(2.0 * down / extent - 1.0));
 }
 
-float coverRock(float upright, float rocky, float sandy) {
+float coverRock(float upright, float rocky, float sandy, float snowy) {
   return (1.0 - smoothstep(
     mix(${glslNumber(COVER.softTo)}, ${glslNumber(COVER.rockTo)}, rocky),
     mix(${glslNumber(COVER.softFrom)}, ${glslNumber(COVER.rockFrom)}, rocky),
     upright
-  )) * (1.0 - smoothstep(0.5, 1.0, sandy));
+  )) * (1.0 - smoothstep(0.5, 1.0, sandy)) * (1.0 - smoothstep(${glslNumber(
+    COVER.iceFrom
+  )}, ${glslNumber(COVER.iceTo)}, snowy));
+}
+
+float coverIce(float upright, float snowy) {
+  return (1.0 - smoothstep(${glslNumber(COVER.softTo)}, ${glslNumber(
+  COVER.softFrom
+)}, upright)) * smoothstep(${glslNumber(COVER.iceFrom)}, ${glslNumber(
+  COVER.iceTo
+)}, snowy);
 }
 
 vec3 coverRockFacing(vec3 normal) {

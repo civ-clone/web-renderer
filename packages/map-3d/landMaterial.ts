@@ -27,7 +27,7 @@ import surfaceTextures, {
   SURFACE_SIZE,
   SURFACE_TILE,
 } from './terrain/surfaces';
-import { COVER, coverGlsl, glslNumber } from './terrain/cover';
+import { COVER, ICE_FACE, coverGlsl, glslNumber } from './terrain/cover';
 
 /**
  * How far across and down the ground each surface's texture reaches before it repeats: about `SURFACE_TILE`, as many
@@ -112,6 +112,7 @@ export const landMaterial = (
     shader.uniforms['snowColour'] = {
       value: new Color(terrainEntry('Glacier').colour),
     };
+    shader.uniforms['iceColour'] = { value: new Color(ICE_FACE) };
     shader.vertexShader = `attribute vec4 surfacesA;
 attribute vec4 surfacesB;
 attribute float shore;
@@ -136,6 +137,7 @@ uniform vec2 surfaceTile;
 uniform float groundExtent;
 uniform vec3 rockColour;
 uniform vec3 snowColour;
+uniform vec3 iceColour;
 varying vec4 vSurfacesA;
 varying vec4 vSurfacesB;
 varying vec2 vGround;
@@ -189,13 +191,16 @@ ${shader.fragmentShader
   // How much of its surface is rock already (\`SURFACES\`: grass, plains, sand, rock, then the rest), so rock covers it
   //  as steeply as a mountain's, or only steeper ground on land that isn't rock (\`COVER.softFrom\`).
   float rocky = vSurfacesA.w / max(surfaceTotal, 1e-6);
-  // And sand, which none covers: a dune's steep side is still sand.
+  // And sand, which none covers: a dune's steep side is still sand. Nor snow, an ice sheet's: its cliffs are bare ice.
   float sandy = vSurfacesA.z / max(surfaceTotal, 1e-6);
-  float rockShare = coverRock(groundNormal.y, rocky, sandy) * seen;
+  float snowy = vSurfacesB.x / max(surfaceTotal, 1e-6);
+  float rockShare = coverRock(groundNormal.y, rocky, sandy, snowy) * seen;
+  float iceShare = coverIce(groundNormal.y, snowy) * seen;
   // How far from the equator, the same at every copy of the world above or below.
   float snowShare = coverSnow(vHeight, groundNormal.y, coverLatitude(vGround.y, groundExtent)) * seen;
   float wetShare = coverWet(vHeight, vShore, groundNormal.y) * seen;
   diffuseColor.rgb = mix(diffuseColor.rgb, rockColour, rockShare);
+  diffuseColor.rgb = mix(diffuseColor.rgb, iceColour, iceShare);
   surface = mix(surface, rockDetail, rockShare);
   groundTilt = mix(groundTilt, rockTilt, rockShare);
   diffuseColor.rgb = mix(diffuseColor.rgb, snowColour, snowShare);

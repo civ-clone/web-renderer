@@ -20,7 +20,10 @@ export type ReliefShape =
   // Dunes: long crests across the wind, gentle on its side and steep on the other, running on across squares (#1366).
   | 'dunes'
   // Level, but for shallow pools dipping under the water here and there, away from its edges and its middle (#1366).
-  | 'pools';
+  | 'pools'
+  // An ice sheet: gentle swells, raised as a sheet over the land round it, broken off in cliffs where it meets the
+  //  water (#1366).
+  | 'ice';
 
 export type Relief = {
   // The height the terrain sits at.
@@ -104,12 +107,12 @@ export const terrainTable: { readonly [terrain: string]: TerrainEntry } = {
     surface: 'tundra',
   },
   Arctic: {
-    relief: { base: 0.05, roughness: 0.02, shape: 'rolling' },
+    relief: { base: 0.05, roughness: 0.02, shape: 'ice' },
     colour: '#dfe6ea',
     surface: 'snow',
   },
   Glacier: {
-    relief: { base: 0.08, roughness: 0.03, shape: 'rolling' },
+    relief: { base: 0.08, roughness: 0.03, shape: 'ice' },
     colour: '#e7eff3',
     surface: 'snow',
   },

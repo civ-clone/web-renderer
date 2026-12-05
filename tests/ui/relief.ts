@@ -26,6 +26,7 @@ import createRelief, {
   DUNES,
   dunesOf,
   POOLS,
+  ICE,
 } from '@civ-clone/ui-map-3d/terrain/relief';
 import { WIND } from '@civ-clone/ui-map-3d/wind';
 import { CLOUD_HEIGHT } from '@civ-clone/ui-map-3d/water';
@@ -2282,6 +2283,86 @@ ids.forEach((topologyId) => {
       seams.slice(0, 3),
     ],
     [true, true, true, true, true, true, 0, [], []]
+  );
+});
+
+// An ice sheet (`ICE`, #1366), on every grid: a block of Arctic among tundra, with the sea to its east. It stands raised
+//  over the land as it would be without it, by about all of `ICE.lift` inside it; the tundra away from it is as it
+//  was; it rises in a slope over the tundra beside it, gentler than its cliff where it meets the sea; and the land
+//  doesn't step across any edge.
+ids.forEach((topologyId) => {
+  const topology = topologyFor({ width, height, topologyId }),
+    layout: GroundLayout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    terrainAt =
+      (sheet: string) =>
+      (x: number, y: number): string =>
+        x >= 9 ? 'Ocean' : x >= 3 && y >= 3 && y <= 6 ? sheet : 'Tundra',
+    iced = createRelief({
+      layout,
+      source: sourceFor(topology, terrainAt('Arctic')),
+    }),
+    bare = createRelief({
+      layout,
+      source: sourceFor(topology, terrainAt('Tundra')),
+    }),
+    raised = (x: number, y: number) => {
+      const [u, v] = layout.centre(x, y);
+
+      return iced.height(u, v) - bare.height(u, v);
+    },
+    // The steepest the land rises, from one square's middle to another's, a step at a time.
+    steepest = (from: [number, number], to: [number, number]) => {
+      const [au, av] = layout.centre(...from),
+        [bu, bv] = layout.centre(...to),
+        length = Math.hypot(bu - au, bv - av),
+        steps = 100;
+
+      return Math.max(
+        ...Array.from({ length: steps }, (_, at) => {
+          const t = at / steps,
+            n = (at + 1) / steps;
+
+          return (
+            Math.abs(
+              iced.height(au + (bu - au) * n, av + (bv - av) * n) -
+                iced.height(au + (bu - au) * t, av + (bv - av) * t)
+            ) /
+            (length / steps)
+          );
+        })
+      );
+    };
+
+  expect(
+    `${topologyId}: an ice sheet stands raised inside it, the tundra away from it as it was and beside it as good as, rising over it in a slope, in a cliff at the sea, with no step across an edge`,
+    [
+      raised(5, 4) > ICE.lift * 0.9,
+      raised(6, 5) > ICE.lift * 0.9,
+      Math.abs(raised(1, 0)) < 1e-9,
+      Math.abs(raised(2, 4)) < 0.001,
+      // About 0.5 to 0.6 (about 30°) up from the tundra, against 1.2 to 1.5 (about 50° and more) down to the sea.
+      steepest([0, 4], [5, 4]) < 0.7,
+      steepest([6, 4], [10, 4]) > 1,
+      stepsIn(
+        iced,
+        layout,
+        [
+          [2, 4],
+          [3, 3],
+          [5, 2],
+          [8, 4],
+          [9, 4],
+          [5, 7],
+        ],
+        () => false
+      ),
+    ],
+    [true, true, true, true, true, true, []]
   );
 });
 
