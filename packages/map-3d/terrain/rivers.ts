@@ -46,10 +46,20 @@ export const RIVER_TURN = (50 * Math.PI) / 180;
 
 /**
  * How far a course `length` long can bend off the line between its ends, at most, in world units: as far as leaving
- *  both ends `RIVER_TURN` off it, the same way round, takes it, and `MEANDER` more.
+ *  both ends `RIVER_TURN` off it, the same way round, takes it (five-sixteenths of its length times the turn's tangent,
+ *  at its middle, by `leaveAt`), and `MEANDER` more.
  */
 export const bendOf = (length: number): number =>
-  (Math.tan(RIVER_TURN) * length) / 4 + MEANDER;
+  (Math.tan(RIVER_TURN) * length * 5) / 16 + MEANDER;
+
+/**
+ * How far off the line between a course's ends it is at `t` along it for leaving its first end at a slope of 1 (a share
+ *  of its length), the last flat: a quintic that's 0 at both ends, straight at both (no curve there), and flat at the
+ *  last. So where two courses meet at a square's middle, the river neither turns nor bends more there than along
+ *  either. The last end's is the same, back from it: `leaveAt(1 - t)`.
+ */
+export const leaveAt = (t: number): number =>
+  t - 6 * t ** 3 + 8 * t ** 4 - 3 * t ** 5;
 
 /** Half a river's width, in world units: its water's, where nothing says how much of it there is (`RIVER_WIDTHS`). */
 export const RIVER_WIDTH = 0.08;
@@ -291,13 +301,14 @@ export const courseFrom = (
     widths: number[] = [];
 
   for (let step = 0; step <= STEPS; step++) {
-    // Along the line from its first end to its last evenly, and across it as a cubic that's 0 at both ends, leaving
-    //  the first at `m0` and coming to the last at `m1`, and the bow, which is flat at both.
+    // Along the line from its first end to its last evenly, and across it 0 at both ends, leaving the first at `m0`
+    //  and coming to the last at `m1` (`leaveAt`), and the bow, which is flat at both: each straight at both ends, so
+    //  courses meeting at a square's middle bend no more there than along either.
     const t = step / STEPS,
       side =
-        m0 * t * (1 - t) ** 2 -
-        m1 * t ** 2 * (1 - t) +
-        16 * bend * t ** 2 * (1 - t) ** 2;
+        m0 * leaveAt(t) -
+        m1 * leaveAt(1 - t) +
+        64 * bend * t ** 3 * (1 - t) ** 3;
 
     points.push(t * tu + side * nu, t * tv + side * nv);
     widths.push(

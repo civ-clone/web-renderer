@@ -9047,7 +9047,7 @@ expect(
     reach = RIVER_WIDTH + FLOOR,
     // Within the channel wherever the course bends: its reach, less how far a bend can take a river straight through
     //  off the line (its sway at both ends, the same way round, and its bow).
-    band = reach - (Math.tan(RIVER_SWAY) / 4 + MEANDER) - 0.01,
+    band = reach - ((Math.tan(RIVER_SWAY) * 5) / 16 + MEANDER) - 0.01,
     // Civ1's River terrain, or Civ2's River feature on grassland, whose overlay's the same as without it: only its
     //  river says what's laid round it is to be laid again.
     laidNear = (
