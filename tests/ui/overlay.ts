@@ -736,17 +736,18 @@ expect(
           mesh.positions[at * 3 + 2]!,
         ]);
     },
-    // Where `wet`, under the water from 0.35 out, as its mesh is drawn; and as the water reads it, where `drawn`.
-    laid = (x: number, wet: boolean, drawn = wet) => {
+    // Where `wet`, under the water from 0.35 out, as its mesh is drawn; and as the water reads it, where `drawn`, but
+    //  for a ring from 0.35 out to `ring`, which the water reads as dry.
+    laid = (x: number, wet: boolean, drawn = wet, ring = 0.35) => {
       const centre = [x + 0.5, 3.5] as const,
-        under = (u: number, v: number) =>
-          Math.hypot(u - centre[0], v - centre[1]) > 0.35 ? -0.04 : 0.01,
+        under = (u: number, v: number, dry = 0.35) =>
+          Math.hypot(u - centre[0], v - centre[1]) > dry ? -0.04 : 0.01,
         mesh = overlayMesh(0, 0, [
           {
             overlay: swamp,
             place: place(x, 3, {
               height: (u, v) => (wet ? under(u, v) : 0.01),
-              water: (u, v) => (drawn ? under(u, v) : 0.01),
+              water: (u, v) => (drawn ? under(u, v, ring) : 0.01),
             }),
           },
         ]);
@@ -783,8 +784,20 @@ expect(
       [2, 9, 17].every((x) => laid(x, false).pads.length === 0),
       // Under the water as its mesh is drawn, but not where the water's drawn over it: none.
       [2, 9, 17].every((x) => laid(x, true, false).pads.length === 0),
+      // Nor where the water reads the land as dry 0.37 out, which a pad's rim reaches but not its middle: no pad has
+      //  any of itself in that ring.
+      swamps.every((_, k) =>
+        laid(k + 2, true, true, 0.37).pads.every(
+          ([u, , v]) => Math.hypot(u! - (k + 2.5), v! - 3.5) > 0.37 - corners
+        )
+      ),
+      swamps.some((_, k) =>
+        swamps[k]!.pads.some(
+          ([u, , v]) => Math.hypot(u! - (k + 2.5), v! - 3.5) < 0.37
+        )
+      ),
     ],
-    [true, true, true, true, true]
+    [true, true, true, true, true, true, true]
   );
 }
 
