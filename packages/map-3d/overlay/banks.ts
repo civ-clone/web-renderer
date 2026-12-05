@@ -72,17 +72,20 @@ export const offTheWater = (river: RiverPath, u: number, v: number): number => {
     : distance - (Math.max(width, RIVER_WIDTH) - RIVER_WIDTH);
 };
 
-// Whether a half's points all keep `deckClear` off every river's water in the square.
+// Whether a half keeps `deckClear` off every river's water in the square as it eases from where the routes meet onto
+//  its bank, over its first `EASE`: past that it's along the bank, wherever they meet.
 const keepsOff = (
   place: BankPlace,
   half: { points: [number, number][] } | null
 ): boolean =>
   half === null ||
-  half.points.every(([u, v]) =>
-    (place.rivers ?? []).every(
-      (river) => offTheWater(river, u, v) >= deckClear()
-    )
-  );
+  half.points
+    .slice(0, Math.ceil(CLEAR_PIECES * EASE) + 1)
+    .every(([u, v]) =>
+      (place.rivers ?? []).every(
+        (river) => offTheWater(river, u, v) >= deckClear()
+      )
+    );
 
 export type BankPlace = {
   centre: readonly [number, number];
@@ -818,24 +821,32 @@ export const bankJunction = (
             },
           ];
     }).sort((a, b) => a.gap - b.gap || a.out - b.out || a.far - b.far),
-    // How many of its routes beside a river don't ease from a place onto their banks keeping off the water all the way
+    // How many of its routes beside a river don't ease from a place onto their banks keeping off the water as they do
     //  (#1554): from one past a bend in another river through the middle, they can cut across that.
-    wetFrom = (point: [number, number]) =>
-      ways.filter((way, at) => {
+    //  Counted only as far as `enough`: past that, it's no better than one already tried.
+    wetFrom = (point: [number, number], enough: number): number => {
+      let wet = 0;
+
+      for (let at = 0; at < ways.length && wet < enough; at++) {
         if (banks[at] === null) {
-          return false;
+          continue;
         }
 
-        const half = bankHalf(place, way, point, CLEAR_PIECES);
+        const half = bankHalf(place, ways[at]!, point, CLEAR_PIECES);
 
-        return half === null || !keepsOff(place, half);
-      }).length;
+        if (half === null || !keepsOff(place, half)) {
+          wet++;
+        }
+      }
+
+      return wet;
+    };
   // The first, in that order, from which they all do; or, where none does, the first from which the fewest don't.
   let chosen: [number, number] | undefined,
     fewest = Infinity;
 
   for (const { point } of places) {
-    const wet = wetFrom(point);
+    const wet = wetFrom(point, fewest);
 
     if (wet < fewest) {
       chosen = point;
