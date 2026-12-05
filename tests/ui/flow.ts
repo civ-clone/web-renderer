@@ -14,7 +14,12 @@ import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';
 import createRelief, {
   ReliefSource,
 } from '@civ-clone/ui-map-3d/terrain/relief';
-import { Link, drainageOf, flowsOf } from '@civ-clone/ui-map-3d/terrain/flow';
+import {
+  DRAINAGE_CAP,
+  Link,
+  drainageOf,
+  flowsOf,
+} from '@civ-clone/ui-map-3d/terrain/flow';
 import { STEPS, pointAlong } from '@civ-clone/ui-map-3d/terrain/rivers';
 import {
   RibbonMesh,
@@ -509,6 +514,72 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
       { 1: 1, 2: 1, 3: 1 },
       { 1: 5, 2: 6, 3: 6, 4: 8, 10: 1, 11: 2, 12: 3, 13: 4 },
       { 1: 5, 4: 5, 5: 4, 6: 1, 7: 2, 8: 3 },
+    ]
+  );
+}
+
+// Past `DRAINAGE_CAP` squares, a square's count stops there (#1589): along a line, and through a great block of river
+//  squares, as only a made map has, which counted every square's whole upstream before.
+{
+  const link = (from: number, to: number) => ({
+      key: `${from}>${to}`,
+      from,
+      to,
+      water: null,
+      level: 1,
+      toLevel: 1,
+    }),
+    mouth = (from: number) => ({
+      key: `${from}~0`,
+      from,
+      to: null,
+      water: 0,
+      level: 1,
+      toLevel: 1,
+    }),
+    // A line of 100, 1 the furthest up, to the sea past 100.
+    line = drainageOf(
+      [
+        ...Array.from({ length: 99 }, (_, at) => link(at + 1, at + 2)),
+        mouth(100),
+      ],
+      () => false
+    ).through,
+    // A block 60 by 60, each beside the next across and down, to the sea past its first.
+    side = 60,
+    square = (x: number, y: number) => 1 + y * side + x,
+    block = drainageOf(
+      [
+        ...Array.from({ length: side * side }, (_, at) => {
+          const x = at % side,
+            y = Math.floor(at / side);
+
+          return [
+            ...(x + 1 < side ? [link(square(x, y), square(x + 1, y))] : []),
+            ...(y + 1 < side ? [link(square(x, y), square(x, y + 1))] : []),
+          ];
+        }).flat(),
+        mouth(square(0, 0)),
+      ],
+      () => false
+    ).through;
+
+  expect(
+    'past the most it counts, a square drained through by more counts no more: along a line, and through a great block of river squares',
+    [
+      [1, 12, 63, 64, 65, 100].map((at) => line.get(at)),
+      // The far corner, a square two steps from it, and every square from where its upstream passes the cap.
+      block.get(square(side - 1, side - 1)),
+      block.get(square(side - 2, side - 1)),
+      block.get(square(0, 0)),
+      Math.max(...block.values()),
+    ],
+    [
+      [1, 12, 63, DRAINAGE_CAP, DRAINAGE_CAP, DRAINAGE_CAP],
+      1,
+      2,
+      DRAINAGE_CAP,
+      DRAINAGE_CAP,
     ]
   );
 }

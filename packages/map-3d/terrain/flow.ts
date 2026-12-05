@@ -31,6 +31,13 @@ export const flowsOf = (
 ): Map<string, -1 | 0 | 1> => drainageOf(links, lake, false).flows;
 
 /**
+ * As many squares as `drainageOf` counts draining through a square, at most: past it, a square's count stops there
+ *  (#1589). As far past the most a river's width is told by (`RIVER_WIDTHS`, 12) as keeps every width as it is, and
+ *  short of where a great clump of river squares, as only a made map has, would count each square's whole upstream.
+ */
+export const DRAINAGE_CAP = 64;
+
+/**
  * How the rivers of `links` drain (#1572): which way each course flows (`flows`, as `flowsOf` says), and how many river
  *  squares drain through each (`through`), itself and every one upstream of it, each counted once. A square's water
  *  flows into every neighbour a step nearer to where its network drains, so it's counted in each of them, and through a
@@ -156,7 +163,10 @@ export const drainageOf = (
   //  into each of its nearer neighbours, so no river is narrower downstream. Along a single line of squares each takes
   //  on the set of the one above it rather than copying it, and a set is let go once every square it drains into has
   //  taken it, so a long river costs as much as its length.
-  const upstream = new Map<number, Set<number>>(),
+  //  Past `DRAINAGE_CAP`, a square's set is `FULL`, which every square it drains into takes on in turn, so a great
+  //  clump of river squares costs as much as its size, not its size squared.
+  const FULL = new Set<number>(),
+    upstream = new Map<number, Set<number>>(),
     through = new Map<number, number>(),
     stepOut = (at: number, by: number) => [
       ...new Set(
@@ -181,14 +191,16 @@ export const drainageOf = (
     }
 
     const feeders = stepOut(at, 1),
-      only = feeders.length === 1 ? feeders[0]! : null,
-      here =
-        only !== null && takers.get(only) === 1
-          ? upstream.get(only)!
-          : new Set<number>();
+      only = feeders.length === 1 ? feeders[0]! : null;
+    // Full, where any square draining into it is: past `DRAINAGE_CAP`, it's counted no further.
+    let here = feeders.some((there) => upstream.get(there) === FULL)
+      ? FULL
+      : only !== null && takers.get(only) === 1
+      ? upstream.get(only)!
+      : new Set<number>();
 
     feeders.forEach((there) => {
-      if (upstream.get(there) !== here) {
+      if (here !== FULL && upstream.get(there) !== here) {
         upstream.get(there)!.forEach((n) => here.add(n));
       }
 
@@ -201,10 +213,17 @@ export const drainageOf = (
       }
     });
 
-    here.add(at);
+    if (here !== FULL) {
+      here.add(at);
+
+      if (here.size >= DRAINAGE_CAP) {
+        here = FULL;
+      }
+    }
+
     upstream.set(at, here);
     takers.set(at, stepOut(at, -1).length);
-    through.set(at, here.size);
+    through.set(at, here === FULL ? DRAINAGE_CAP : here.size);
   });
 
   return { flows, through };
