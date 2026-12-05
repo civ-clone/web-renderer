@@ -34,6 +34,7 @@ import {
   BankPlace,
   EASE,
   bankEnd,
+  bankHalf,
   bankJunction,
   bankOf,
   linkOf,
@@ -96,7 +97,17 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
       flowing = 0;
     const flows: boolean[] = [];
 
-    [3, 7, 11].forEach((seed) => {
+    // At each world's own bends, and at three where every course's bend's rolled again and a route once doubled back,
+    //  came onto a river's water or crossed one to its bank (#1594): enough to catch those without trying every world
+    //  at every roll, which takes CI minutes.
+    [
+      [3, 1],
+      [7, 1],
+      [11, 1],
+      [3, 2],
+      [11, 4],
+      [7, 5],
+    ].forEach(([seed, reliefSeed]) => {
       const width = 64,
         height = 40,
         { terrain, topology, layout } = generateWorld({
@@ -111,6 +122,7 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
             .map((direction) => topology.neighbour(x, y, direction))
             .filter((square): square is [number, number] => square !== null),
         relief = createRelief({
+          seed: reliefSeed,
           layout,
           source: {
             width,
@@ -182,7 +194,9 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
               there = placeOf(nx, ny),
               end = bankEnd(here, offset),
               theirs = bankEnd(there, back),
-              name = `${seed}:${x},${y} ${offset}`;
+              name = `${seed}${
+                reliefSeed === 1 ? '' : `/${reliefSeed}`
+              }:${x},${y} ${offset}`;
 
             if (end === null || theirs === null) {
               if ((end === null) !== (theirs === null)) {
@@ -274,8 +288,9 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
                   bank.side,
                   (bank.from + bank.t) / 2
                 ).point,
-                // And on, along its bank to the edge, clear of every other river: where another bends across it,
-                //  coming in to the middle beside it, its bank's pinched between them there instead (#1572).
+                // And on, along its bank to the edge, as far off every other river as a route keeps off the water:
+                //  where another bends near it, coming in to the middle beside it or a neighbour's, its bank's
+                //  pinched between them there instead (#1572).
                 clear = Array.from(
                   { length: 11 },
                   (_, step) => step / 10
@@ -289,7 +304,7 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
                   return here.rivers!.every(
                     (river) =>
                       river === bank.course ||
-                      riverNear(river, u, v)[0] >= BANK_ROOM / 2
+                      offTheDeck(river, u, v) >= OFF_THE_DECK
                   );
                 }),
                 sameSide =
@@ -416,8 +431,8 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
       [
         linked > 20,
         beside > linked / 2,
-        // About 1 in 80 on the square grid's, 3 in 100 on the staggered grid's and 15 in 100 on the hexagons', whose
-        //  rivers turn as sharply as 60° at a middle.
+        // About 1 in 60 on the square grid's, 1 in 8 on the staggered grid's and 14 in 100 on the hexagons', whose
+        //  rivers turn as sharply as 60° at a middle, over these bends.
         pinched < beside / 5,
         unmet.slice(0, 5),
         outside.slice(0, 5),
@@ -426,11 +441,11 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
         hooked.slice(0, 5),
         parted.slice(0, 5),
         // Of a half's bank and its other half's, there's now and then no way both keep off the water as one curve
-        //  (about 1 pair in 470 on the square grid's, 1 in 100 on the staggered grid's); and other ways pull where
-        //  they meet so far off its bank, as rarely (about 1 in 240 on the staggered grid's), that its half crosses a
-        //  river over the middle (#1554).
+        //  (about 1 pair in 300 on the square grid's, 1 in 50 on the staggered grid's, 1 in 700 on the hexagons');
+        //  but other ways never pull where they meet so far off its bank that its half crosses a river
+        //  over the middle, as where they meet is where every half keeps off the water, where any is (#1554).
         unpaired < pairs / 40,
-        crossing < halves / 80,
+        crossing === 0,
       ],
       [true, true, true, [], [], [], [], [], [], true, true]
     );
@@ -495,6 +510,19 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
         [1, 0],
       ],
     ]
+  );
+
+  // From across the river, within reach of its bank (as beside a mountain's peak, on its ring 0.1 out), none: the route
+  //  crosses it as any other does, rather than easing through its water onto the bank. From the bank's side of it, or
+  //  out of its water at the middle, onto the bank.
+  expect(
+    'a route doesn’t ease through a river’s water onto its bank from across it',
+    [
+      bankHalf(placeOf([river(1)]), [1, 0], [0.5, 0.6], 8) === null,
+      bankHalf(placeOf([river(1)]), [1, 0], [0.5, 0.38], 8) === null,
+      bankHalf(placeOf([river(1)]), [1, 0], [0.5, 0.5], 8) === null,
+    ],
+    [true, false, false]
   );
 
   // Where its left bank would cross the edge more than `BANK_CORNER` past its end, its right bank.
