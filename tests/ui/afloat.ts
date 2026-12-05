@@ -213,7 +213,8 @@ expect(
       ),
       onLakes.customProgramCacheKey() !== plain.customProgramCacheKey(),
       sea!.fragmentShader.includes('vec3 afloatInto = afloatWater;'),
-      'afloatLakes' in sea!.uniforms,
+      'afloatLakes' in sea!.uniforms ||
+        sea!.fragmentShader.includes('afloatLakes'),
     ],
     [true, true, true, true, true, true, true, true, true, true, true, false]
   );

@@ -64,8 +64,8 @@ export const afloatTint = (y: number): number =>
 
 /**
  * A copy of `material` for a model that swims (`afloatSpecials`): drawn with what's see-through, so it can be drawn
- *  after the sea, and what's of it under the surface faded and tinted towards `water`, or a lake's colour as much as
- *  the water there is a lake's (`lakes`, where given), (`afloatSeen`, `afloatTint`), by
+ *  after the sea, and what's of it under the surface faded and tinted towards `water` (`afloatSeen`, `afloatTint`), or
+ *  a lake's colour as much as the water there is a lake's (`lakes`, where given), by
  *  where each point of it is, each copy of it where it's laid, and as a rigged copy's posed. A double-sided model's
  *  drawn in two passes, its back faces and then its front, each by `afloatPassSeen`, so a closed hull's as seen as a
  *  one-sided model: in one, with its depth written, which faces it blended would go by the order its triangles came
