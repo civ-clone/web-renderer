@@ -1925,7 +1925,8 @@ export const createStage: StageFactory = (
 
   const inSight = new Frustum(),
     seenFrom = new Matrix4(),
-    // Whether any of a copy's plants that sway are in sight.
+    // Whether any of a copy's plants that sway, or its ruin's glow, which reaches further than the land it's laid on
+    //  might, are in sight.
     swaysInSight = (copy: Object3D): boolean => {
       const spheres = [
         (copy as Mesh).geometry?.boundingSphere ?? null,
@@ -1936,6 +1937,9 @@ export const createStage: StageFactory = (
                 ?.userData?.[SWAYS] === true
           )
           .map((child) => (child as InstancedMesh).boundingSphere),
+        ...copy.children
+          .filter((child) => (child as Mesh).material === glowing)
+          .map((child) => (child as Mesh).geometry.boundingSphere),
       ];
 
       return spheres.some((sphere) => {
