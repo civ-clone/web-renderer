@@ -56,11 +56,13 @@ const bundleOptions = (kind) =>
 // Whether a bundle's code needs its functions' and classes' own names kept (esbuild's `keepNames`): where it takes in
 //  the engine, whose ids come from class names (`DataObject`), or the worker's client, which tells actions apart by
 //  them. Its world's topologies, all of the engine most of the 3D map's suites take in, are only geometry. Keeping
-//  names costs a call for every function made, which in the 3D map's hot paths is a third of a suite's time.
+//  names costs a call for every function made, which in the 3D map's hot paths is a third of a suite's time. The
+//  engine is known by its package's name in its path, as pnpm's store has it (`@civ-clone+core-unit@…`) or as a flat
+//  install would (`@civ-clone/core-unit/…`).
 const namesMatter = (inputs) =>
   inputs.some(
     (input) =>
-      /@civ-clone\+(?!core-world@)/.test(input) ||
+      /@civ-clone[+/](?!core-world[@/])/.test(input) ||
       input.includes('packages/worker-client/')
   );
 
