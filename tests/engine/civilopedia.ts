@@ -83,9 +83,9 @@ const check = async (): Promise<void> => {
   );
   // Future Technology's need for every other advance is a hand-written rule, which says it, and Anarchy says what leads
   //  to it (#621). Ocean says what it gives and costs (#620), and Pollution what it does, what causes it and what
-  //  cleans it up.
+  //  cleans it up. An age (#1076, on to start with since #1597) lists its advances.
   expect(
-    'and every entry says something: a requirement, something it leads to, numbers, a cost, what it does, or tile improvements that go on it',
+    'and every entry says something: a requirement, something it leads to, numbers, a cost, what it does, the advances of an age, or tile improvements that go on it',
     entries
       .filter(
         (entry) =>
@@ -94,6 +94,7 @@ const check = async (): Promise<void> => {
           entry.stats === null &&
           entry.cost === null &&
           entry.effects.length === 0 &&
+          (entry.advances ?? []).length === 0 &&
           !requirements.some((requirement) =>
             requirement.where?.includes(entry.key)
           )
@@ -342,27 +343,28 @@ const check = async (): Promise<void> => {
 
   expect('once its player has Gunpowder, it can', musketmen(), undefined);
 
-  // Ages (#1076): none while civ1-enhanced's set is off, as it starts; switched on, its eight in the order a
-  //  civilization moves through them, each advance in one, Future Technology, which can be repeated, in none.
+  // Ages (#1076): civ1-enhanced's set is on, as it starts (#1597): its eight in the order a civilization moves through
+  //  them, each advance in one, Future Technology, which can be repeated, in none. None while the set is off.
+  const ageEntries = entries.filter((item) => item.kind === 'age'),
+    advanceEntries = entries.filter((item) => item.kind === 'advance');
+
+  defaultGame.ruleSets.set('civ1-enhanced:ages', false);
+
+  const withoutAges = civilopediaData();
+
+  defaultGame.ruleSets.set('civ1-enhanced:ages', true);
+
   expect(
     'no ages while they are off',
     [
-      entries.filter((item) => item.kind === 'age').length,
-      entries.filter((item) => item.age !== undefined).length,
+      withoutAges.filter((item) => item.kind === 'age').length,
+      withoutAges.filter((item) => item.age !== undefined).length,
     ],
     [0, 0]
   );
 
-  defaultGame.ruleSets.set('civ1-enhanced:ages', true);
-
-  const withAges = civilopediaData(),
-    ageEntries = withAges.filter((item) => item.kind === 'age'),
-    advanceEntries = withAges.filter((item) => item.kind === 'advance');
-
-  defaultGame.ruleSets.set('civ1-enhanced:ages', false);
-
   expect(
-    'with ages on, the eight in order',
+    'with ages on, as they start, the eight in order',
     ageEntries.map(({ key, order }) => [key, order]),
     [
       ['Ancient', 0],

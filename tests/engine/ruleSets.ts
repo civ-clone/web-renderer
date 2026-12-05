@@ -7,10 +7,10 @@
 //  sets of its own in rules of its own (#954), that what is wrong with the sets goes to the page with each answer, and
 //  that a game is not started or loaded under sets with a problem that blocks. With the plugins again, the enhanced
 //  rules (`civ1-enhanced`, #954, #959, #960): where play departs from the original, each of the nineteen a set that a
-//  game can switch back, as it starts (all on but seven new variants: the Hydro Plant on its own square, SDI Defense
-//  sparing its city, defectors staying veteran, fixed research costs, ages, research cost by age, the barbarians'
-//  activity), switched, started, saved and loaded. The barbarians' activity (#1008) is a
-//  choice of level beneath its set, named and described, and a level drawn at random is saved and loaded with it.
+//  game can switch back, as it starts (all on but four new variants: the Hydro Plant on its own square, SDI Defense
+//  sparing its city, defectors staying veteran, the barbarians' activity), switched, started, saved and loaded. The
+//  barbarians' activity (#1008) is a choice of level beneath its set, named and described, and a level drawn at random
+//  is saved and loaded with it.
 
 // Must stay first: it seeds the engine's random source before any engine module evaluates.
 import './lib/seed';
@@ -429,12 +429,10 @@ const check = async (): Promise<void> => {
       HYDRO_PLANT_SITE,
       SDI_DEFENSE_SPARES_CITIES,
       DEFECTORS_STAY_VETERAN,
-      FIXED_RESEARCH_COSTS,
-      AGES,
-      RESEARCH_COST_BY_AGE,
       BARBARIAN_ACTIVITY,
     ],
-    // As a game starts: every one on but the variants that start off (the coastal Wonders, #847, start on).
+    // As a game starts: every one on but the variants that start off; the research sets (#1597) and the coastal
+    //  Wonders (#847) start on.
     asPlayed = sets.map(([id]) => id).filter((id) => !startsOff.includes(id)),
     // Which of the rules they switch run, enhanced and original (a set may have more than one of each).
     running = (): string[] =>
@@ -468,12 +466,12 @@ const check = async (): Promise<void> => {
     asStarted = ruleSetsData(null);
 
   expect(
-    'the enhanced rules are a set the setup is told of, mixed: seven new variants off, the other twelve on, as a game starts; nothing is chosen, and nothing is wrong',
+    'the enhanced rules are a set the setup is told of, mixed: four new variants off, the other fifteen on, as a game starts; nothing is chosen, and nothing is wrong',
     [enhanced(asStarted.sets), asStarted.choices, asStarted.problems],
     [['set', 'mixed', true, drawn(asPlayed)], [], []]
   );
   expect(
-    "and so the originals of the seven variants run, and each other enhanced rule in place of the original's",
+    "and so the originals of the four variants run, and each other enhanced rule in place of the original's",
     running(),
     inForce(asPlayed)
   );
@@ -534,14 +532,14 @@ const check = async (): Promise<void> => {
     allOff.seen,
     [
       ['set', 'off', true, drawn([])],
-      // The shortest list that says so: the seven variants start off.
+      // The shortest list that says so: the four variants start off.
       asPlayed.map((id) => ({ id, value: false })),
       [],
       inForce([]),
     ]
   );
   expect(
-    'and ticked again as one: every one on, the seven variants too',
+    'and ticked again as one: every one on, the four variants too',
     switched({ id: ENHANCED, value: true }, allOff.answer.choices).seen,
     [
       ['set', 'on', true, drawn(sets.map(([id]) => id))],
@@ -683,6 +681,9 @@ const check = async (): Promise<void> => {
       { id: EVEN_ADVANCE_STEALING, value: false },
       { id: SDI_DEFENSE_SPARES_CITIES, value: true },
       { id: SETTLERS_WAIT_FOR_SIZE_TWO, value: false },
+      { id: FIXED_RESEARCH_COSTS, value: false },
+      { id: AGES, value: false },
+      { id: RESEARCH_COST_BY_AGE, value: false },
       { id: STARTING_ADVANCES_COUNT, value: false },
       { id: RAILROADS_IN_CITIES, value: false },
       { id: COASTAL_WONDERS, value: false },
@@ -732,7 +733,7 @@ const check = async (): Promise<void> => {
   );
 
   expect(
-    'a game started with the Hydro Plant on its own square, SDI Defense sparing its city, and the original ransom, captured build, pollution, Barbarian builds and uprisings, United Nations, stealing, Settlers and count of advances saves them, and loads under them again',
+    'a game started with the Hydro Plant on its own square, SDI Defense sparing its city, and the original ransom, captured build, pollution, Barbarian builds and uprisings, United Nations, stealing, Settlers, research costs, ages, research cost by age and count of advances saves them, and loads under them again',
     [
       startedRunning,
       enhancedFile.ruleSets,

@@ -150,7 +150,7 @@ importers:
         version: https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/70b953ede87d3a44f16872a041c04ea4efd13c0f
       '@civ-clone/civ1-enhanced':
         specifier: github:civ-clone/civ1-enhanced
-        version: https://codeload.github.com/civ-clone/civ1-enhanced/tar.gz/3c80b0740da77d3820cd2798552ecd31285085c1
+        version: https://codeload.github.com/civ-clone/civ1-enhanced/tar.gz/052178a0ce43a17f212871d866355ad00c709feb
       '@civ-clone/civ1-game':
         specifier: github:civ-clone/civ1-game
         version: https://codeload.github.com/civ-clone/civ1-game/tar.gz/dcc9c748b2fbf86e01a118c6dda3ff6c717c35ec
@@ -228,7 +228,7 @@ importers:
         version: https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/ec3a02fd39c74deeb949a39de76fd527e60e3e0e
       '@civ-clone/civ2-enhanced':
         specifier: github:civ-clone/civ2-enhanced
-        version: https://codeload.github.com/civ-clone/civ2-enhanced/tar.gz/e4f6e4771c92e53660d6169a8461189da72bac46
+        version: https://codeload.github.com/civ-clone/civ2-enhanced/tar.gz/ec536b5dd2161fe9046ec9aa7cdabc9cbc920b78
       '@civ-clone/civ2-game-end':
         specifier: github:civ-clone/civ2-game-end
         version: https://codeload.github.com/civ-clone/civ2-game-end/tar.gz/b7379fd63e243cc7a189c498de7f8a27bb6a57e8
@@ -2600,8 +2600,8 @@ packages:
     resolution: {gitHosted: true, integrity: sha512-DInOLljlrlqU1YtlHXgNUKgUloMh63SIJWwLaQY7oOPJOvlkMFlNiy7ZT7p+6dZBxLAt0GjSCVaOA/ja/STvXg==, tarball: https://codeload.github.com/civ-clone/civ1-earth-generator/tar.gz/9b4e79ef515b2e9599750e0b01b853291ed0048b}
     version: 0.1.4
 
-  '@civ-clone/civ1-enhanced@https://codeload.github.com/civ-clone/civ1-enhanced/tar.gz/3c80b0740da77d3820cd2798552ecd31285085c1':
-    resolution: {gitHosted: true, integrity: sha512-jpCudFm99NuZb+cwSlmcP/5zzqhXk1ih5vnH3J7Pc5LnKiYWyiI/V7Ukz+eqtkq6/HExybmY5Ayco2l5vLeCPw==, tarball: https://codeload.github.com/civ-clone/civ1-enhanced/tar.gz/3c80b0740da77d3820cd2798552ecd31285085c1}
+  '@civ-clone/civ1-enhanced@https://codeload.github.com/civ-clone/civ1-enhanced/tar.gz/052178a0ce43a17f212871d866355ad00c709feb':
+    resolution: {gitHosted: true, integrity: sha512-agaAOwzgDVwmGAbAZgFYfARlthE+6udW/91dHKBFe1PaDthrAreqI08AKVaPrfmI3MQJl9bY8s9NNXZ400C/HQ==, tarball: https://codeload.github.com/civ-clone/civ1-enhanced/tar.gz/052178a0ce43a17f212871d866355ad00c709feb}
     version: 0.1.16
 
   '@civ-clone/civ1-game-end@https://codeload.github.com/civ-clone/civ1-game-end/tar.gz/f22147b6d008c4ed3690523e390f0f0b9c07464a':
@@ -2709,8 +2709,8 @@ packages:
     resolution: {gitHosted: true, integrity: sha512-G0HkL5VUZieupGd8IvzjJ8qLg41RAZXpb0uR6CAAT20+WS8GLDx9uknW9xClc1uBXN0eq3NLi4vM60N00/++Lw==, tarball: https://codeload.github.com/civ-clone/civ2-earth-generator/tar.gz/8eaedf9c3747c885950b961e097a24f47f1b7e56}
     version: 0.1.1
 
-  '@civ-clone/civ2-enhanced@https://codeload.github.com/civ-clone/civ2-enhanced/tar.gz/e4f6e4771c92e53660d6169a8461189da72bac46':
-    resolution: {gitHosted: true, integrity: sha512-NuE85LcV61aWhvtysqzUyR/0Z0dPcxq8uu28eExM6zp3vqzuXhQ42PvJluXyGWwbRQC0NY1bM/OlwB6LciagCA==, tarball: https://codeload.github.com/civ-clone/civ2-enhanced/tar.gz/e4f6e4771c92e53660d6169a8461189da72bac46}
+  '@civ-clone/civ2-enhanced@https://codeload.github.com/civ-clone/civ2-enhanced/tar.gz/ec536b5dd2161fe9046ec9aa7cdabc9cbc920b78':
+    resolution: {gitHosted: true, integrity: sha512-yNpaUYlYSQUbIOlKhrhJTzaOK1X+SAGhB9oUKhOyzNCSSl4Yt+hbB3OlaWpN83XbufguYCBaQjcyRtqsKg4IPQ==, tarball: https://codeload.github.com/civ-clone/civ2-enhanced/tar.gz/ec536b5dd2161fe9046ec9aa7cdabc9cbc920b78}
     version: 0.1.4
 
   '@civ-clone/civ2-game-end@https://codeload.github.com/civ-clone/civ2-game-end/tar.gz/b7379fd63e243cc7a189c498de7f8a27bb6a57e8':
@@ -6779,7 +6779,7 @@ snapshots:
       - encoding
       - supports-color
 
-  '@civ-clone/civ1-enhanced@https://codeload.github.com/civ-clone/civ1-enhanced/tar.gz/3c80b0740da77d3820cd2798552ecd31285085c1':
+  '@civ-clone/civ1-enhanced@https://codeload.github.com/civ-clone/civ1-enhanced/tar.gz/052178a0ce43a17f212871d866355ad00c709feb':
     dependencies:
       '@civ-clone/base-civilization-barbarian': 0.1.1
       '@civ-clone/base-science-age': 0.1.0
@@ -7851,7 +7851,7 @@ snapshots:
       '@civ-clone/core-world': 0.1.25
       '@civ-clone/core-world-generator': 0.1.9
 
-  '@civ-clone/civ2-enhanced@https://codeload.github.com/civ-clone/civ2-enhanced/tar.gz/e4f6e4771c92e53660d6169a8461189da72bac46':
+  '@civ-clone/civ2-enhanced@https://codeload.github.com/civ-clone/civ2-enhanced/tar.gz/ec536b5dd2161fe9046ec9aa7cdabc9cbc920b78':
     dependencies:
       '@civ-clone/base-barbarians': 0.1.1
       '@civ-clone/base-civilization-barbarian': 0.1.1
