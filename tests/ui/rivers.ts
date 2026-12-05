@@ -804,19 +804,28 @@ const flatArea = (mesh: {
 
         return toSeaAt(each, 3, 4, 3 + pu, 4 + pv);
       },
-      sharesOf = (start: number) => {
+      sharesOf = (start: number, dips = false) => {
         const falling = courseFrom(0, 0, 0, 1, { mouth: true });
 
-        // Down from `start` to the sea's level 4 along, and under it after.
+        // Down from `start` to the sea's level 4 along, and under it after; or, dipping, down near the sea's and up
+        //  again on the way, as high as the straight fall a point before it, so both meet the sea's level at once.
         falling.levels = falling.widths.map((_, step) =>
-          step >= 4 ? -0.001 * (step - 3) : start * (1 - step / 4)
+          step >= 4
+            ? -0.001 * (step - 3)
+            : dips && step > 0
+            ? [0.02, 0.001, 0.0325][step - 1]!
+            : start * (1 - step / 4)
         );
 
         return Array.from({ length: STEPS + 1 }, (_, at) => along(falling, at));
       },
       rising = (shares: number[]) =>
         shares.every((share, at) => at === 0 || share >= shares[at - 1]!),
-      [high, low] = [sharesOf(0.13), sharesOf(0.009)],
+      [high, low, dipping] = [
+        sharesOf(0.13),
+        sharesOf(0.009),
+        sharesOf(0.13, true),
+      ],
       // The mouth fixture's water as it's laid, along its middle, falling to the sea's level halfway.
       laid = drawn(mouth),
       middles = Array.from({ length: 5 }, (_, at) => {
@@ -826,9 +835,10 @@ const flatArea = (mesh: {
       });
 
     expect(
-      'a mouth’s water none the sea’s at its start, however low it starts, more as its level comes down to the sea’s, all of it there and after; none up a river; in its mesh too',
+      'a mouth’s water none the sea’s at its start, however low it starts, more as its level comes down to the sea’s, all of it there and after, however its level dips on the way; none up a river; in its mesh too',
       [
         [high[0], low[0]],
+        dipping.every((share, at) => Math.abs(share - high[at]!) < 1e-9),
         [rising(high), rising(low)],
         [high, low].every((shares) =>
           shares.slice(4).every((share) => share === 1)
@@ -842,7 +852,7 @@ const flatArea = (mesh: {
         middles[0],
         rising(middles) && middles[4]! > 0.9,
       ],
-      [[0, 0], [true, true], true, true, true, 0, true]
+      [[0, 0], true, [true, true], true, true, true, 0, true]
     );
   }
 
