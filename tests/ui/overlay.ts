@@ -92,6 +92,7 @@ import {
   pondShore,
 } from '@civ-clone/ui-map-3d/terrain/rivers';
 import { RIVER_LIFT } from '@civ-clone/ui-map-3d/terrain/ribbons';
+import { fieldAngle } from '@civ-clone/ui-map-3d/overlay/plots';
 import { STAND_REACH } from '@civ-clone/ui-map-3d/markers/standHeight';
 import {
   ModelManifest,
@@ -2491,8 +2492,8 @@ expect(
           },
         ];
       }),
-      // A farmhouse's walls, how much taller than its 0.005 sunk they are for their width, on flat ground, open or
-      //  with railroads every way, where it has less room.
+      // A farmhouse's walls, how much taller than its 0.005 sunk they are for their width (square with the rows), on
+      //  flat ground, open or with railroads every way, where it has less room.
       railed = [
         [0, -1],
         [1, -1],
@@ -2516,7 +2517,13 @@ expect(
               )
             ),
             ys = walls.map(([, y]) => y),
-            [du, dv] = reach(walls, [1, 0]);
+            // Along the fields' rows, which it's square with.
+            angle = fieldAngle({
+              centre: [x + 0.5, 3.5],
+              period: place(x, 3).period,
+              heightAt: () => 0.1,
+            }),
+            [du, dv] = reach(walls, [Math.cos(angle), Math.sin(angle)]);
 
           return [
             (Math.max(...ys) - Math.min(...ys) - 0.005) / Math.min(du!, dv!),
@@ -2633,19 +2640,54 @@ expect(
           })
         ),
       // A farm's footprints, its farmhouse's, its barn's and its yard's (its haystacks or its silo): those the rows run
-      //  over, of each square, at whatever angle its rows lie.
+      //  over, of each square, at whatever angle its rows lie; and its buildings' triangles as drawn that they run over.
       underRows = squares.flatMap((x) =>
         [['Irrigation'], ['Irrigation', 'Farmland']].map((improvements) => {
           const overlay = overlayFor(square(improvements), [])!,
             { farm } = layOverlay(overlay, place(x, 3), soup()),
-            rows = trianglesOn(overlay, place(x, 3))
-              .filter((triangle) => !farmsteads(triangle))
-              .map(({ points }) => points.map(([u, , v]) => [u, v] as const));
+            laid = trianglesOn(overlay, place(x, 3)),
+            onGround = (triangles: Triangle[]) =>
+              triangles.map(({ points }) =>
+                points.map(([u, , v]) => [u, v] as const)
+              ),
+            rows = onGround(laid.filter((triangle) => !farmsteads(triangle))),
+            buildings = onGround(laid.filter(farmsteads));
 
-          return farm.filter((corners) =>
-            rows.some((row) => overlapping(row, corners))
-          ).length;
+          return [
+            farm.filter((corners) =>
+              rows.some((row) => overlapping(row, corners))
+            ).length,
+            buildings.filter((building) =>
+              rows.some((row) => overlapping(row, building))
+            ).length,
+          ];
         })
+      ),
+      // How far round from the fields' rows each farm's barn's sides lie, a quarter turn round, at the most.
+      skew = Math.max(
+        ...squares.flatMap((x) =>
+          [['Irrigation'], ['Irrigation', 'Farmland']].map((improvements) => {
+            const [, barn] = layOverlay(
+                overlayFor(square(improvements), [])!,
+                place(x, 3),
+                soup()
+              ).farm,
+              [[au, av], [bu, bv]] = barn as [
+                readonly [number, number],
+                readonly [number, number]
+              ],
+              off =
+                Math.atan2(bv - av, bu - au) -
+                fieldAngle({
+                  centre: [x + 0.5, 3.5],
+                  period: place(x, 3).period,
+                  heightAt: (u, v) => place(x, 3).heightAt(u, v),
+                }),
+              quarter = Math.PI / 2;
+
+            return Math.abs(off - Math.round(off / quarter) * quarter);
+          })
+        )
       ),
       // How far past its square's edges what's laid on a square reaches, at the most.
       past = (
@@ -2719,7 +2761,7 @@ expect(
       );
 
     expect(
-      'no farm among a city’s houses; rows stop short of a farm; farms and mines inside their square, but for a little',
+      'no farm among a city’s houses; rows stop short of a farm, its footprints and its buildings as drawn; its buildings square with the rows; farms and mines inside their square, but for a little',
       [
         suburb.some(isColour(...ROOFS)),
         suburb.filter(farmsteads).length,
@@ -2731,7 +2773,9 @@ expect(
           place(17, 3),
           soup()
         ).farm.length,
-        underRows.reduce((sum, each) => sum + each, 0),
+        underRows.reduce((sum, [each]) => sum + each!, 0),
+        underRows.reduce((sum, [, each]) => sum + each!, 0),
+        skew < 1e-9,
         past(overlayFor(square(['Mine']), [])!) <= 0.03,
         past(
           overlayFor(square(['Mine'], { terrain: 'Mountains' }), [])!,
@@ -2740,7 +2784,7 @@ expect(
         past(overlayFor(square(['Irrigation']), [])!) <= 0.03,
         [...new Set(footprints.map((each) => JSON.stringify(each)))],
       ],
-      [true, 0, 0, 0, true, true, true, [JSON.stringify([3, true, 0])]]
+      [true, 0, 0, 0, 0, true, true, true, true, [JSON.stringify([3, true, 0])]]
     );
   }
 

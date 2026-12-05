@@ -1532,7 +1532,10 @@ Each is looked up by its type name in the model set.
         bigger than its row has room for across. Each needs room clear of the square's roads and railroads, what's
         claimed its place before the farm (a special, a hut, a mine; the rows keep clear of the farm's buildings) and
         its rivers' channels, as anything standing on a square does (`Layer#hasRoom`); where it hasn't, it's half its
-        size if that has room (`SOWN_EDGE`), as a field's edge is. None stands under water.
+        size if that has room (`SOWN_EDGE`), as a field's edge is. None stands under water, and on a shore the row's
+        strip stops where the land along its middle goes under the sea's level (`ashore`, #1540), so no row lies under
+        the shallows (but on a square whose middle is under it, whose rows are all that shows it's irrigated); its
+        ditches, water themselves, are hidden there as a river's water is (§5.3).
       - **The unit's stand:** a crop keeps its room 0.17 from the square's middle (`SOWN_STAND`): into the stand's
         outer ring (`STAND_REACH`, 0.2), but not over its figures, as near as woods' tallest trees' crowns reach.
         Nearer, only shoots lower than the stand grow (`SHOOTS`, 0.025 tall), as woods' ground cover does, and no
@@ -1556,14 +1559,14 @@ Each is looked up by its type name in the model set.
       A set's crops are thinned far off as its trees are, by how tall a tree stands on the screen (`PLANT_TALL`), so,
       being lower, they're thinned later than they might be.
   - **As built, its farm** (#1335): where no city's houses have spread onto the square, a farm's buildings stand among
-    its fields, square with their rows: a farmhouse (its walls and roof their own colours, so a city's houses are told
-    from it), a red barn with a gabled roof, and haystacks, or on farmland a silo. They take the room left inside the
-    square (`FARM_ROOMS`, 0.13 down to 0.08) and are drawn to fit, and the fields' rows keep clear of them, as of a
-    city's houses. Like a city's houses, they stand out of the water, all the room they take, where a river or the
-    shore dips the land below it. Where nowhere they might stand is dry (a one-square island, or a river or the shore
-    on every side), there's no farm, only fields. The farmhouse's and the barn's walls run from the lowest of the ground
-    under them to their height over the highest; the haystacks and the silo reach down to the lowest of the ground
-    round their rims.
+    its fields, square with their rows (turned to the fields' angle, `fieldAngle`, along them or across them, #1540): a
+    farmhouse (its walls and roof their own colours, so a city's houses are told from it), a red barn with a gabled
+    roof, and haystacks, or on farmland a silo. They take the room left inside the square (`FARM_ROOMS`, 0.13 down to
+    0.08) and are drawn to fit, and the fields' rows keep clear of them, as of a city's houses. Like a city's houses,
+    they stand out of the water, all the room they take, where a river or the shore dips the land below it. Where
+    nowhere they might stand is dry (a one-square island, or a river or the shore on every side), there's no farm, only
+    fields. The farmhouse's and the barn's walls run from the lowest of the ground under them to their height over the
+    highest; the haystacks and the silo reach down to the lowest of the ground round their rims.
 - **Mine:** a shaft head and spoil heaps on hills; a cut on mountains.
   - **As built** (#1335): on a mountain, a tunnel's dark mouth in its frame, posts and a lintel, dug into the rock
     behind it: a wedge in the mountain's colour, its face upright behind the mouth and over the lintel, sloping back

@@ -13,6 +13,8 @@
 //  - laid: every square shows its crop ripe, some a young or fallow plot, farmland none fallow;
 //  - laid: a crop's plants stand on ripe rows on every square, where the only ripe plots graze its reach, or have
 //    no room for one, too;
+//  - laid: a young plot's plants are smaller than a ripe one's;
+//  - laid on a shore: the rows stop where the land along their middles goes under the sea's level (`ashore`);
 //  - textured: its rows' points carry the way they run, nothing else's does;
 //  - and a plot's texture runs on across the edge between two chunks, at every angle;
 //  - its ditches are water, flowing slower than a river, deep down their middles; fed by a channel from a river through
@@ -25,12 +27,14 @@ import {
   DITCH_FLOW,
   DITCH_WIDE,
   FALLOW,
+  FIELD_COLOURS,
   FEEDER,
   OverlayPlace,
   feederOf,
   PLANT_NUMBERS,
   SHOOTS,
   Soup,
+  ashore,
   grainOf,
   grainShiftOf,
   layOverlay,
@@ -390,15 +394,20 @@ const cornersOf = ({ frame, from, to }: Plot): Point[] => [
       ),
       squares.every(({ ditches, outline }) =>
         ditches.every(({ frame, t, span }) => {
-          // Inside the fields, and between bands, not along their edge: a margin's width either side of it is
-          //  inside them too.
+          // Inside the fields, both its ends on the ground inside their reach, and between bands, not along their
+          //  edge: a margin's width either side of it is inside them too.
           const polygon = reachIn(frame, outline),
-            inside = spanInside(polygon, t, 0);
+            within = ([u, v]: readonly [number, number]) =>
+              outline.every(([au, av], index) => {
+                const [bu, bv] = outline[(index + 1) % outline.length]!;
+
+                return (bu - au) * (v - av) - (bv - av) * (u - au) >= -1e-9;
+              });
 
           return (
-            inside !== null &&
-            span[0] >= inside[0] - 1e-9 &&
-            span[1] <= inside[1] + 1e-9 &&
+            span[0] < span[1] &&
+            within(frame.at(span[0], t)) &&
+            within(frame.at(span[1], t)) &&
             spanInside(polygon, t, FIELD.margin * 2) !== null
           );
         })
@@ -715,14 +724,18 @@ const layOn = (...args: Parameters<typeof farmOn>): Soup =>
     hex = (css: string) => new Color(css).getHexString(),
     crops = Object.keys(CROPS) as CropKind[],
     irrigated = Array.from({ length: 30 }, (_, x) => laidOn(x, ['Irrigation'])),
-    // Rising a way of its own, its rows along its contours at `angle`.
+    // Rising a way of its own, its rows along its contours at `angle`, out of the sea.
     slopedAt = (x: number, angle: number) => {
       const way = angle - Math.PI / 2;
 
       return laidOn(
         x,
         ['Irrigation'],
-        (u, v) => FIELD.slopeTo * 1.5 * (u * Math.cos(way) + v * Math.sin(way))
+        (u, v) =>
+          1 +
+          FIELD.slopeTo *
+            1.5 *
+            ((u - x - 0.5) * Math.cos(way) + (v - 7.5) * Math.sin(way))
       );
     },
     sloped = Array.from({ length: 40 }, (_, x) =>
@@ -815,6 +828,158 @@ const layOn = (...args: Parameters<typeof farmOn>): Soup =>
       1363,
     ].filter((x) => !ripeStanding(x)),
     []
+  );
+}
+
+// A young plot's plants are smaller than a ripe one's: on 30 squares, given models' names (so they're listed where
+//  they stand), how tall those standing on young rows are on average, for each as tall on ripe rows.
+{
+  const colourOf = (laid: Soup, at: number) =>
+      new Color(
+        laid.colours[at * 3]!,
+        laid.colours[at * 3 + 1]!,
+        laid.colours[at * 3 + 2]!
+      ).getHexString(),
+    ripe = new Set(
+      (Object.keys(CROPS) as CropKind[]).map((crop) =>
+        new Color(CROPS[crop].ground).getHexString()
+      )
+    ),
+    young = new Set(
+      (Object.keys(CROPS) as CropKind[]).map((crop) =>
+        new Color(youngOf(crop)).getHexString()
+      )
+    ),
+    // Whether (`u`, `v`) is inside the triangle whose first point is `at`, on the ground.
+    on = (laid: Soup, at: number, u: number, v: number) => {
+      const [ax, az, bx, bz, cx, cz] = [0, 1, 2].flatMap((corner) => [
+          laid.positions[(at + corner) * 3]!,
+          laid.positions[(at + corner) * 3 + 2]!,
+        ]),
+        sides = [
+          (bx! - ax!) * (v - az!) - (bz! - az!) * (u - ax!),
+          (cx! - bx!) * (v - bz!) - (cz! - bz!) * (u - bx!),
+          (ax! - cx!) * (v - cz!) - (az! - cz!) * (u - cx!),
+        ];
+
+      return (
+        sides.every((side) => side >= 0) || sides.every((side) => side <= 0)
+      );
+    },
+    talls = { ripe: [] as number[], young: [] as number[] };
+
+  Array.from({ length: 30 }, (_, x) => x).forEach((x) => {
+    const laid = layOn(x, ['Irrigation'], flat, [], {
+        plantModel: (kind: string) => `model-${kind}`,
+      }),
+      triangles = Array.from(
+        { length: laid.positions.length / 9 },
+        (_, n) => n * 3
+      ),
+      ripeRows = triangles.filter((at) => ripe.has(colourOf(laid, at))),
+      youngRows = triangles.filter((at) => young.has(colourOf(laid, at)));
+
+    [...laid.plants.values()].forEach((numbers) =>
+      Array.from({ length: numbers.length / PLANT_NUMBERS }, (_, n) => [
+        numbers[n * PLANT_NUMBERS]!,
+        numbers[n * PLANT_NUMBERS + 2]!,
+        numbers[n * PLANT_NUMBERS + 3]!,
+      ]).forEach(([u, v, tall]) => {
+        if (youngRows.some((at) => on(laid, at, u!, v!))) {
+          talls.young.push(tall!);
+        } else if (ripeRows.some((at) => on(laid, at, u!, v!))) {
+          talls.ripe.push(tall!);
+        }
+      })
+    );
+  });
+
+  const mean = (each: number[]) =>
+      each.reduce((sum, tall) => sum + tall, 0) / each.length,
+    share = mean(talls.young) / mean(talls.ripe);
+
+  expect(
+    'a young plot’s plants are smaller than a ripe one’s, by about 0.6',
+    [
+      talls.young.length > 20,
+      talls.ripe.length > 20,
+      share > 0.45 && share < 0.75,
+    ],
+    [true, true, true]
+  );
+}
+
+// On a shore, the rows stop where the land along their middles goes under the sea's level: on 30 squares of land
+//  sloping down into the sea (0.3 a square), four ways round, its waterline through the square, no point of a row is
+//  further under than half a row's width down that slope, and some reach to within that of it. Where the land along a
+//  row is out of the water (`ashore`): all of it, none, from where it comes up, to where it goes down, and either side
+//  of a dip.
+{
+  const fieldColours = new Set(
+      FIELD_COLOURS.map((css) => new Color(css).getHexString())
+    ),
+    // The rows' points, how high the land is under each.
+    rowGrounds = Array.from({ length: 30 }, (_, x) => x).flatMap((x) =>
+      [0, 1, 2, 3].flatMap((way) => {
+        const [du, dv] = [
+            [1, 0],
+            [0, 1],
+            [-1, 0],
+            [0, -1],
+          ][way]!,
+          heightAt = (u: number, v: number) =>
+            0.03 + 0.3 * ((u - x - 0.5) * du! + (v - 7.5) * dv!),
+          laid = layOn(x, ['Irrigation'], heightAt);
+
+        return Array.from(
+          { length: laid.positions.length / 3 },
+          (_, at) => at
+        ).flatMap((at) =>
+          fieldColours.has(
+            new Color(
+              laid.colours[at * 3]!,
+              laid.colours[at * 3 + 1]!,
+              laid.colours[at * 3 + 2]!
+            ).getHexString()
+          )
+            ? [heightAt(laid.positions[at * 3]!, laid.positions[at * 3 + 2]!)]
+            : []
+        );
+      })
+    ),
+    // Half the widest row's width (on irrigated land, 0.8 of a quarter of 0.9 of the square), down the slope.
+    under = 0.3 * ((0.8 * 0.9) / 4),
+    near = (got: [number, number][], want: [number, number][]) =>
+      got.length === want.length &&
+      got.every(
+        ([a, b], at) =>
+          Math.abs(a - want[at]![0]) < 1e-3 && Math.abs(b - want[at]![1]) < 1e-3
+      );
+
+  expect(
+    'on a shore, rows stop where the land along their middles goes under the sea’s level; where a row is ashore',
+    [
+      Math.min(...rowGrounds) >= -under - 1e-6,
+      rowGrounds.some((ground) => ground < 0),
+      ashore(0, 1, () => 0.1),
+      ashore(0, 1, () => -0.1),
+      near(
+        ashore(0, 1, (s) => s - 0.25),
+        [[0.25, 1]]
+      ),
+      near(
+        ashore(0, 1, (s) => 0.5 - s),
+        [[0, 0.5]]
+      ),
+      near(
+        ashore(0, 1, (s) => Math.abs(s - 0.5) - 0.2),
+        [
+          [0, 0.3],
+          [0.7, 1],
+        ]
+      ),
+    ],
+    [true, true, [[0, 1]], [], true, true, true]
   );
 }
 

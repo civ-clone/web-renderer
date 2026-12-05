@@ -2149,6 +2149,65 @@ const railroad = (
 // The shortest piece of a row of crops left between houses, or at its end: shorter, it's left out.
 const SHORTEST_ROW = 0.04;
 
+// How far apart a row's land is sampled along it, for where it's ashore (`ashore`): no further than its shortest piece.
+const ASHORE_STEP = 0.04;
+
+/**
+ * Where a row's piece from `a` to `b` along it is out of the water, as `groundAt` has the land along its middle: each
+ *  stretch where it's at or over the sea's level, from where the land comes up out of it to where it goes under,
+ *  sampled every `ASHORE_STEP` and found between to a ten-thousandth. The whole piece where it's all ashore.
+ */
+export const ashore = (
+  a: number,
+  b: number,
+  groundAt: (s: number) => number
+): [number, number][] => {
+  const steps = Math.max(1, Math.ceil((b - a) / ASHORE_STEP)),
+    at = (step: number) => a + ((b - a) * step) / steps,
+    dry = Array.from(
+      { length: steps + 1 },
+      (_, step) => groundAt(at(step)) >= 0
+    ),
+    // Where the land crosses the sea's level between `from`, `dryFrom` there, and `to`.
+    crossing = (from: number, to: number, dryFrom: boolean): number => {
+      let low = from,
+        high = to;
+
+      while (high - low > 1e-4) {
+        const middle = (low + high) / 2;
+
+        if (groundAt(middle) >= 0 === dryFrom) {
+          low = middle;
+        } else {
+          high = middle;
+        }
+      }
+
+      return (low + high) / 2;
+    },
+    stretches: [number, number][] = [];
+  let start: number | null = dry[0] ? a : null;
+
+  for (let step = 1; step <= steps; step++) {
+    if (dry[step] !== dry[step - 1]) {
+      const edge = crossing(at(step - 1), at(step), dry[step - 1]!);
+
+      if (dry[step]) {
+        start = edge;
+      } else {
+        stretches.push([start!, edge]);
+        start = null;
+      }
+    }
+  }
+
+  if (start !== null) {
+    stretches.push([start, b]);
+  }
+
+  return stretches;
+};
+
 /** Where a row's piece `[a, b]` may be sown: its part wholly inside the reach (`inside`), if `SHORTEST_ROW` long. */
 const sownOf = (
   [a, b]: readonly [number, number],
@@ -2293,7 +2352,7 @@ export const channelAcross = (
 };
 
 // A square's fields (docs/3d-renderer.md §5.4): a patchwork of plots (`plotsOf`, `plots.ts`), with margins between
-//  them and ditches along some, at the fields' angle (`fieldAngle`): along the land's contours where it slopes. Each
+//  them and ditches along some, at the fields' `angle` (`fieldAngle`): along the land's contours where it slopes. Each
 //  plot's rows are sown with a crop that suits its land and its latitude (`crops.ts`), each row in its crop's colour
 //  with its plants standing on it, smaller and greener where the plot's young, and none on bare earth where it's
 //  fallow; more rows on farmland, sown with two crops in turn. They reach to within a margin of an edge with fields
@@ -2303,6 +2362,7 @@ export const channelAcross = (
 const fields = (
   layer: Layer,
   kind: 'irrigation' | 'farmland',
+  angle: number,
   houses: readonly (readonly (readonly [number, number])[])[],
   terrain: string,
   claims: readonly (readonly [number, number, number])[],
@@ -2318,11 +2378,6 @@ const fields = (
     ),
     // As far apart as the rows of a square's fields were, side by side across the biggest square inside its outline.
     width = (inner * FIELD.reach * 2) / (kind === 'farmland' ? 6 : 4),
-    angle = fieldAngle({
-      centre,
-      period,
-      heightAt: (u, v) => layer.place.heightAt(u, v),
-    }),
     // Where the neighbours with fields have their middles: one across an edge has its middle as the edge's mirror of
     //  this square's.
     besides = fielded.map((offset) => layer.place.toward(offset)),
@@ -2384,6 +2439,9 @@ const fields = (
 
   // Each plot's rows, as far as they're laid: cut to the fields' reach and clear of what's in their way, the channel
   //  feeding the ditches too, and where their plants may stand, wholly inside it.
+  // Whether its middle's under the sea's level, where the rows aren't cut to the shore.
+  const drowned = layer.ground(...centre) < 0;
+
   const laid = plots.map(({ frame, from, to, stage }) => {
       const polygon = reachIn(frame, reach),
         { houses: around, channels } = inFrame(frame, feeding),
@@ -2431,32 +2489,39 @@ const fields = (
           const crop = sown[row % sown.length]!;
 
           return runs.reduce((more, [a, b], piece) => {
-            // Its ends cut to the reach, textured along its rows (`OverlayMesh#grain`).
-            const corners = dry
+            // Its ends cut to the reach, and to the shore where the land along its middle goes under the sea's level
+            //  (#1540), but for a square that's all under it, whose rows are all that shows it's irrigated; textured
+            //  along its rows (`OverlayMesh#grain`).
+            (dry
               ? []
-              : clipTo(
-                  [
-                    [a, t - wide / 2],
-                    [b, t - wide / 2],
-                    [b, t + wide / 2],
-                    [a, t + wide / 2],
-                  ],
-                  polygon
-                );
-
-            if (corners.length >= 3) {
-              layer.grained(frame.angle, () =>
-                layer.shape(
-                  corners.map(([ps, pt]) => frame.at(ps, pt)),
-                  stage === 'fallow'
-                    ? FALLOW
-                    : stage === 'young'
-                    ? youngOf(crop)
-                    : CROPS[crop].ground,
-                  LIFT.field
-                )
+              : drowned
+              ? [[a, b] as [number, number]]
+              : ashore(a, b, (s) => layer.ground(...frame.at(s, t)))
+            ).forEach(([from, to]) => {
+              const corners = clipTo(
+                [
+                  [from, t - wide / 2],
+                  [to, t - wide / 2],
+                  [to, t + wide / 2],
+                  [from, t + wide / 2],
+                ],
+                polygon
               );
-            }
+
+              if (corners.length >= 3) {
+                layer.grained(frame.angle, () =>
+                  layer.shape(
+                    corners.map(([ps, pt]) => frame.at(ps, pt)),
+                    stage === 'fallow'
+                      ? FALLOW
+                      : stage === 'young'
+                      ? youngOf(crop)
+                      : CROPS[crop].ground,
+                    LIFT.field
+                  )
+                );
+              }
+            });
 
             // Its plants where they're wholly inside the reach.
             const sowing = sownOf([a, b], inside);
@@ -4620,18 +4685,20 @@ export const FARMSTEAD_COLOURS: readonly string[] = [
   SILO,
 ];
 
-// A farm's buildings at (`u`, `v`), as big as `room` has space for, square with the fields' rows: a farmhouse, its barn
-//  beside it, and haystacks, or on farmland a silo. Their footprints, for the rows to keep clear of.
+// A farm's buildings at (`u`, `v`), as big as `room` has space for, square with the fields' rows, which lie at `angle`
+//  (`fieldAngle`): a farmhouse, its barn beside it, and haystacks, or on farmland a silo. Their footprints, for the
+//  rows to keep clear of.
 const farmstead = (
   layer: Layer,
   kind: 'irrigation' | 'farmland',
   [u, v]: readonly [number, number],
-  room: number
+  room: number,
+  angle: number
 ): (readonly (readonly [number, number])[])[] => {
   const { seed } = layer.place,
     f = room / FARM_ROOMS[0],
-    // Along the rows or across them.
-    facing = fraction(seed, 43) < 0.5 ? 0 : Math.PI / 2,
+    // Along the rows or across them: turned `-angle`, its own `x` runs along them (`turned`).
+    facing = -angle + (fraction(seed, 43) < 0.5 ? 0 : Math.PI / 2),
     at = turned(u, v, facing),
     farmhouse: Lot = {
       at: at(-0.04 * f, 0.03 * f),
@@ -8438,6 +8505,12 @@ export const layOverlay = (
   const farm: (readonly (readonly [number, number])[])[] = [];
 
   if (overlay.irrigation !== null) {
+    // The fields' rows' angle, which the farm's buildings are square with.
+    const angle = fieldAngle({
+      centre: place.centre,
+      period: place.period,
+      heightAt: (u, v) => place.heightAt(u, v),
+    });
     // What's claimed its place before the farm (a special, a hut, a mine), which its crops keep clear of: its rows keep
     //  clear of the farm's own buildings.
     const claims = [...layer.taken],
@@ -8453,12 +8526,13 @@ export const layOverlay = (
     if (claimed !== null) {
       const [fu, fv, room] = claimed;
 
-      farm.push(...farmstead(layer, overlay.irrigation, [fu, fv], room));
+      farm.push(...farmstead(layer, overlay.irrigation, [fu, fv], room, angle));
     }
 
     fields(
       layer,
       overlay.irrigation,
+      angle,
       [...houses, ...farm, ...standing],
       overlay.terrain,
       claims,
