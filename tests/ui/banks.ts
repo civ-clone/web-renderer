@@ -97,13 +97,16 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
       flowing = 0;
     const flows: boolean[] = [];
 
-    // At each world's own bends, and with every course's bend rolled again, two other ways (#1594); and where a route
-    //  along a bank once doubled back, at the second world's on the staggered grid.
+    // At each world's own bends, and at three where every course's bend's rolled again and a route once doubled back,
+    //  came onto a river's water or crossed one to its bank (#1594): enough to catch those without trying every world
+    //  at every roll, which takes CI minutes.
     [
-      ...[3, 7, 11].flatMap((world) =>
-        [1, 2, 4].map((relief) => [world, relief] as const)
-      ),
-      [7, 5] as const,
+      [3, 1],
+      [7, 1],
+      [11, 1],
+      [3, 2],
+      [11, 4],
+      [7, 5],
     ].forEach(([seed, reliefSeed]) => {
       const width = 64,
         height = 40,
@@ -428,8 +431,8 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
       [
         linked > 20,
         beside > linked / 2,
-        // About 1 in 80 on the square grid's, 1 in 8 on the staggered grid's and 14 in 100 on the hexagons', whose
-        //  rivers turn as sharply as 60° at a middle, over the three bends.
+        // About 1 in 60 on the square grid's, 1 in 8 on the staggered grid's and 14 in 100 on the hexagons', whose
+        //  rivers turn as sharply as 60° at a middle, over these bends.
         pinched < beside / 5,
         unmet.slice(0, 5),
         outside.slice(0, 5),
@@ -438,7 +441,7 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
         hooked.slice(0, 5),
         parted.slice(0, 5),
         // Of a half's bank and its other half's, there's now and then no way both keep off the water as one curve
-        //  (about 1 pair in 500 on the square grid's, 1 in 60 on the staggered grid's, 1 in 2,000 on the hexagons');
+        //  (about 1 pair in 300 on the square grid's, 1 in 50 on the staggered grid's, 1 in 700 on the hexagons');
         //  but other ways never pull where they meet so far off its bank that its half crosses a river
         //  over the middle, as where they meet is where every half keeps off the water, where any is (#1554).
         unpaired < pairs / 40,
