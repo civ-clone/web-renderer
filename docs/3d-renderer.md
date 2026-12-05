@@ -454,7 +454,7 @@ blended across squares.
 - **Each terrain has a relief profile** in the model set's terrain table:
   - a base height;
   - a roughness (how much noise rides on it);
-  - a shape (`flat`, `rolling`, `ridged`, `peaked`, `knolls` or `dunes`).
+  - a shape (`flat`, `rolling`, `ridged`, `peaked`, `knolls`, `dunes` or `pools`).
 
   Typical values, in world units: ocean −0.15, rising to −0.03 at the shore; plains 0.02; hills 0.16, rolling, with
   roughness 0.03, and their knolls and ridges (below); mountains 0.75, roughness 0.15, ridged and peaked, a mountain's
@@ -474,6 +474,19 @@ blended across squares.
   0.023 with the dunes levelled from 0.24 by each desert square's own middle. Their steep sides, mostly up to about
   1 in 1 (at most about 1.4), are still sand, not rock: `rockness` takes less rock from half sand, none on sand alone,
   so a mountain's foot beside a desert, half sand or less, is as rocky as ever.
+- **A swamp's pools** (`pools`, `POOLS` in `terrain/relief.ts`, #1366): a swamp's land, 0.005 high, dips up to 0.07
+  under its level where a noise about 0.6 across (with a second, 0.24 across, roughening the shores) is over -0.08, all
+  of it from 0.12, so there's open water in patches between the reeds, on a lone square of swamp as well as in a block
+  of them. Fewer towards a swamp's edge: none where 0.3 or less of the land round a point is a swamp's by the blend's
+  weights, all of them from 0.6. Only on a swamp's own squares, seen and not built on (`ReliefSource#builtAt`: a city,
+  its fields, a fort, a mine, a goody hut), rising from none at the edge of any square beside it that isn't swamp, is
+  built on or was never seen, to all of it 0.1 from it, so the land beside a swamp never dips, even a square of
+  grassland closed in by swamp at its corners, and a city stands on dry land. None within 0.9 of the middle of a square
+  of water, all of it from 1.15, so a swamp's coast shelves into the sea as it did, its pools inland. And none within
+  0.3 of a square's middle, all of it from 0.45, so a unit's stand is on dry land, as on hills' shelf. Each limit
+  shrinks the pools towards it, by raising the noise they need, rather than making them shallower, so even the smallest
+  has a steep shore. Its water's a lake's (`GroundSample#lake`, wholly from 0.08 of a pool), so it's drawn in the lakes'
+  colours, still, with their light foam at its shore (§4.4).
 - **Hills as a set of hills** (`knolls`, #1511): rather than one hill to a square, each square of Hills has 3 or 4 of
   its own (`knollsOf`, `KNOLLS`), seeded from the square: the first the biggest, 0.1 to 0.14 high, the rest 0.06 to 0.1.
   Each is a raised cosine, wholly inside the circle inside the square's outline, so nothing at the square's edge and no
@@ -770,7 +783,15 @@ blended across squares.
     deep, with the sky in it as the sea's; still, with a quarter of the sea's foam (`LAKE.foamShare`, 0.15) and clear
     over the land twice as far out (`LAKE.clearTo`, 0.06), so its shore's soft (`shoreFoam` and `shoreClear` take how
     much is a lake's).
-- **Swamp pools** use the same surface, at the height of their own dip.
+- **Swamp pools** use the same surface as lakes, at the height of their own dip, in a lake's water (§4.1's pools). Lily
+  pads float on them (`LILY_PADS` in `overlay/overlayMesh.ts`, from `Growth#floating`): in 9 clusters seeded about a
+  swamp's square, 3 to 7 pads to a cluster, each 0.03 to 0.05 across, as far as 0.07 from its cluster's middle; only on
+  the square's own water at least 0.01 deep, and none within 0.8 of a neighbouring sea's middle, so none float on the
+  sea off its coast; and each wholly on the square's own water, each of its corners and sides' middles too, under the
+  water both as the land's mesh is drawn and as the water reads the land (`Land#waterHeightAt`, blended between its
+  points rather than cut into triangles), so none lies where no water's drawn; 0.0015 over the surface, so they're
+  drawn over it; a fifth with a pink flower. They're laid before the swamp's reeds and dead trees, which keep clear of
+  them.
 - **Rivers** are covered in §5.3.
 
 ### 4.5 What the player hasn't seen
@@ -993,7 +1014,8 @@ How plants are placed:
       both rather than the built-in set's shapes among its own.
     - **Stability:** a stand comes from where things are on the world, so a neighbour turning to woods still only adds
       trees.
-  - **The shore:** trees stand on dry land; a swamp's reeds stand in the shallows too.
+  - **The shore:** trees stand on dry land; a swamp's reeds stand in the shallows too, and its lily pads float on its
+    pools (§4.4).
   - **Cost** (#1363): a whole square of forest at the middle latitudes is about 975 triangles with the built-in shapes
     and 3,060 with 0 A.D.'s trees, against 210 and 630 before; of jungle, about 1,180 and 5,040, against 220 and
     1,280. Laying one takes 0.1–0.3 ms. A set's trees are thinned far off (below); the undergrowth, in the overlay's

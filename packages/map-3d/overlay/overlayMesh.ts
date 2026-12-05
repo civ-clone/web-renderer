@@ -163,6 +163,9 @@ export type OverlayPlace = {
   // Half the biggest square, with sides along the ground's axes, that fits inside it: where fields are laid.
   inner: number;
   heightAt(u: number, v: number): number;
+  // The land's height as the water reads it (`Land#waterHeightAt`), whose surface is drawn only where that's under 0:
+  //  as `heightAt`, where it's not given.
+  waterHeightAt?(u: number, v: number): number;
   // A number of the square's own, for where things stand on it.
   seed: number;
   // How far it is from the equator, from 0 there to 1 at the poles.
@@ -7844,6 +7847,117 @@ const duck = (
   );
 };
 
+/**
+ * Lily pads on still water, on a square whose growth has them (`Growth#floating`: a swamp's pools, #1366): in
+ *  `clusters` seeded about the square, as far out as its reach, `pads` to a cluster, each `size` across, as far as
+ *  `spread` from its cluster's middle. Only on its own water, all of it, where the land's at least `deep` under the
+ *  water's surface (at 0) at its middle, so none at its shore, and none within `fromSea` of the middle of a neighbour
+ *  that's the sea (`SquareOverlay#seaward`), as its shore's the sea's; `lift` over the surface, so each is drawn over
+ *  the water; and as many as `flowers` of them with a flower. Each clear of the square's lines, its rivers, the unit's
+ *  stand and what has taken room, and taking its own.
+ */
+export const LILY_PADS = {
+  clusters: 9,
+  pads: [3, 7] as const,
+  spread: 0.07,
+  size: [0.03, 0.05] as const,
+  deep: 0.01,
+  lift: 0.0015,
+  flowers: 0.2,
+  fromSea: 0.8,
+};
+
+// A lily pad's corners and the middles of its sides, as `cylinder` has them, each a unit long from its middle, by its
+//  turn round (radians): which way each is, and how far out, as the sides' middles are nearer.
+const padRim = (turn: number): [number, number][] =>
+  Array.from({ length: 16 }, (_, at): [number, number] => {
+    const angle = (at / 16) * Math.PI * 2 + turn,
+      out = at % 2 === 0 ? 1 : Math.cos(Math.PI / 8);
+
+    return [Math.sin(angle) * out, Math.cos(angle) * out];
+  });
+
+const lilyPads = (
+  layer: Layer,
+  { colour, flower }: { colour: string; flower: string },
+  seaward: readonly (readonly [number, number])[]
+): void => {
+  const seas = seaward.map((offset) => layer.place.toward(offset));
+
+  const { centre, radius, seed, heightAt } = layer.place,
+    owns = (u: number, v: number) => layer.place.owns(u, v),
+    // Under the water as its mesh is drawn, and as the water's drawn over it.
+    under = (u: number, v: number, depth: number) =>
+      heightAt(u, v) < -depth &&
+      (layer.place.waterHeightAt?.(u, v) ?? heightAt(u, v)) < -depth;
+
+  for (let cluster = 0; cluster < LILY_PADS.clusters; cluster++) {
+    const n = 2000 + cluster * 53,
+      angle = fraction(seed, n) * Math.PI * 2,
+      out = Math.sqrt(fraction(seed, n + 1)) * radius,
+      mu = centre[0] + Math.cos(angle) * out,
+      mv = centre[1] + Math.sin(angle) * out,
+      pads =
+        LILY_PADS.pads[0] +
+        Math.floor(
+          fraction(seed, n + 2) * (LILY_PADS.pads[1] - LILY_PADS.pads[0] + 1)
+        );
+
+    for (let pad = 0; pad < pads; pad++) {
+      const m = n + 3 + pad * 5,
+        turn = fraction(seed, m) * Math.PI * 2,
+        away = Math.sqrt(fraction(seed, m + 1)) * LILY_PADS.spread,
+        u = mu + Math.cos(turn) * away,
+        v = mv + Math.sin(turn) * away,
+        size =
+          LILY_PADS.size[0] +
+          fraction(seed, m + 2) * (LILY_PADS.size[1] - LILY_PADS.size[0]),
+        room = size / 2,
+        spin = fraction(seed, m + 3) * Math.PI * 2;
+
+      // On its own square's water alone, not the sea's past its shore; all of it: its middle deep enough, and each of
+      //  its corners and sides on the water, so none's in the mud at a pool's edge or reaches onto a neighbour, whose
+      //  reeds don't see it.
+      if (
+        !owns(u, v) ||
+        seas.some(
+          ([su, sv]) => Math.hypot(u - su, v - sv) < LILY_PADS.fromSea
+        ) ||
+        !under(u, v, LILY_PADS.deep) ||
+        padRim(spin).some(([du, dv]) => {
+          const ru = u + du * room,
+            rv = v + dv * room;
+
+          return !owns(ru, rv) || !under(ru, rv, 0);
+        }) ||
+        !layer.hasRoom(u, v, room)
+      ) {
+        continue;
+      }
+
+      layer.solid(
+        cylinder,
+        [u, LILY_PADS.lift, v],
+        [size, 0.002, size],
+        colour,
+        [0, spin, 0]
+      );
+
+      if (fraction(seed, m + 4) < LILY_PADS.flowers) {
+        layer.solid(
+          sphere,
+          [u, LILY_PADS.lift + 0.004, v],
+          [size * 0.35, size * 0.25, size * 0.35],
+          flower,
+          [0, 0, 0]
+        );
+      }
+
+      layer.taken.push([u, v, room]);
+    }
+  }
+};
+
 // A pond's reeds and bulrushes round its shore, and its ducks (`POND_LIFE`): only the pond's own square's, round its
 //  middle, each taking its room.
 const pondLife = (layer: Layer): void => {
@@ -8638,6 +8752,11 @@ export const layOverlay = (
     !overlay.fortress &&
     !overlay.airbase
   ) {
+    // What floats on its water first, so what grows in the shallows keeps clear of it.
+    if (growth.floating !== undefined) {
+      lilyPads(layer, growth.floating, overlay.seaward ?? []);
+    }
+
     if (growth.canopy !== undefined) {
       woods(layer, overlay, growth);
     } else {

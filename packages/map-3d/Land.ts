@@ -373,6 +373,31 @@ class Land {
     );
   }
 
+  /**
+   * The land's height at a point as the water reads it (`water.ts`): from the same points as `surfaceAt`, each a texel
+   *  of its texture, but blended between the four round it, as the texture's filtered, rather than cut into triangles.
+   *  The water's surface is drawn only where this is under 0.
+   */
+  waterHeightAt(
+    u: number,
+    v: number,
+    heights = new Map<number, number>()
+  ): number {
+    const { spacingU, spacingV } = this.#grid,
+      a = Math.floor(u / spacingU),
+      b = Math.floor(v / spacingV),
+      fu = u / spacingU - a,
+      fv = v / spacingV - b,
+      top =
+        this.#pointHeight(a, b, heights) * (1 - fu) +
+        this.#pointHeight(a + 1, b, heights) * fu,
+      bottom =
+        this.#pointHeight(a, b + 1, heights) * (1 - fu) +
+        this.#pointHeight(a + 1, b + 1, heights) * fu;
+
+    return top * (1 - fv) + bottom * fv;
+  }
+
   // How high the land is at the chunks' point `pa` across and `pb` down, read once into `heights` for each: by a number
   //  of its own, whole numbers far either side of the world's few thousand points across and down. A method, and its
   //  key a number, as it's read for every point of everything laid on the land.
@@ -1965,6 +1990,7 @@ class Land {
         radius: this.#radius,
         inner: this.#inner,
         heightAt: (pu, pv) => this.surfaceAt(pu, pv, heights),
+        waterHeightAt: (pu, pv) => this.waterHeightAt(pu, pv, heights),
         seed: squareSeed(x, y),
         latitude: Math.min(1, Math.abs((2 * v) / this.extentV() - 1)),
         latitudeAt: (pv) =>

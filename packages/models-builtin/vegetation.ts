@@ -98,6 +98,9 @@ export type Growth = {
   //  (forest and jungle; swamp) are one canopy, running across the edge between them, and thin to a fringe where they
   //  meet other ground. Without one, a square's plants are its own, scattered about its middle.
   canopy?: string;
+  // What floats on still water on its squares (a swamp's pools, #1366): lily pads, in `colour`, some with a flower in
+  //  `flower`. Laid by the map where the water's deep enough (`LILY_PADS` in its `overlay/overlayMesh.ts`).
+  floating?: { colour: string; flower: string };
 };
 
 const stand = (
@@ -216,6 +219,7 @@ export const vegetationTable: { readonly [terrain: string]: Growth } = {
     canopy: 'swamp',
     // As sparse as woods were, as a swamp's mostly open.
     spacing: 0.26,
+    floating: { colour: '#4f7a36', flower: '#e6b3c6' },
   },
   Grassland: { plants: [plant('bush', 2, [0.8, 1.2], '#4e7a32', '#4e7a32')] },
   Plains: { plants: [plant('shrub', 3, [0.7, 1.1], '#7a7a3a', '#6a5a36')] },

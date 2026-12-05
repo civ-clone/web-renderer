@@ -34,6 +34,7 @@ import overlayFor, {
 } from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import overlayMesh, {
   POND_LIFE,
+  LILY_PADS,
   SHOAL_SPLASH,
   AIRBASE_COLOURS,
   BRIDGE,
@@ -315,9 +316,11 @@ const heightAt = (u: number): number => 0.1 + 0.02 * Math.sin(u),
     {
       toward,
       height,
+      water,
     }: {
       toward?: OverlayPlace['toward'];
       height?: (u: number, v: number) => number;
+      water?: (u: number, v: number) => number;
     } = {}
   ): OverlayPlace => ({
     centre: [x + 0.5, y + 0.5],
@@ -327,6 +330,7 @@ const heightAt = (u: number): number => 0.1 + 0.02 * Math.sin(u),
     radius: 0.5,
     inner: 0.5,
     heightAt: height ?? ((u) => heightAt(u)),
+    ...(water === undefined ? {} : { waterHeightAt: water }),
     seed: x * 7919 + y,
     latitude: 0.5,
     // On the square grid, a world 32 across that doesn't wrap over the poles.
@@ -699,6 +703,101 @@ expect(
       ),
     ],
     [true, 0, true, true, true, true, true]
+  );
+}
+
+// A swamp's lily pads (`LILY_PADS`, #1366), on its pools' water: on 20 squares of swamp, its land under the water from
+//  0.35 out from its middle, and the sea to its west. Pads float on most, flat on the water's surface, each on the
+//  square's own water, deep enough, out of the unit's stand, and none near the sea; some with a flower. None where the
+//  land's dry.
+{
+  const sea: OverlayNeighbour = {
+      offset: [-1, 0],
+      tile: {
+        improvements: [],
+        terrain: { _: 'Ocean', features: [] },
+        city: null,
+      } as unknown as OverlayNeighbour['tile'],
+    },
+    swamp = overlayFor(square([], { terrain: 'Swamp' }), [sea])!,
+    colours = (mesh: ReturnType<typeof overlayMesh>, css: string) => {
+      const { r, g, b } = new Color(css);
+
+      return Array.from({ length: mesh.positions.length / 3 }, (_, at) => at)
+        .filter(
+          (at) =>
+            Math.abs(mesh.colours[at * 3]! - r) < 1e-4 &&
+            Math.abs(mesh.colours[at * 3 + 1]! - g) < 1e-4 &&
+            Math.abs(mesh.colours[at * 3 + 2]! - b) < 1e-4
+        )
+        .map((at) => [
+          mesh.positions[at * 3]!,
+          mesh.positions[at * 3 + 1]!,
+          mesh.positions[at * 3 + 2]!,
+        ]);
+    },
+    // Where `wet`, under the water from 0.35 out, as its mesh is drawn; and as the water reads it, where `drawn`, but
+    //  for a ring from 0.35 out to `ring`, which the water reads as dry.
+    laid = (x: number, wet: boolean, drawn = wet, ring = 0.35) => {
+      const centre = [x + 0.5, 3.5] as const,
+        under = (u: number, v: number, dry = 0.35) =>
+          Math.hypot(u - centre[0], v - centre[1]) > dry ? -0.04 : 0.01,
+        mesh = overlayMesh(0, 0, [
+          {
+            overlay: swamp,
+            place: place(x, 3, {
+              height: (u, v) => (wet ? under(u, v) : 0.01),
+              water: (u, v) => (drawn ? under(u, v, ring) : 0.01),
+            }),
+          },
+        ]);
+
+      return {
+        centre,
+        pads: colours(mesh, '#4f7a36'),
+        flowers: colours(mesh, '#e6b3c6'),
+      };
+    },
+    swamps = Array.from({ length: 20 }, (_, k) => laid(k + 2, true)),
+    // Each pad's points reach half its size from its middle, which is on water deep enough; its corners, each on the
+    //  water, a hair's rounding aside.
+    reach = LILY_PADS.size[1] / 2 + 1e-6,
+    corners = 1e-6;
+
+  expect(
+    'lily pads float on most of a swamp’s squares with pools, flat on the water, wholly on its own water, deep enough, out of the unit’s stand and away from the sea; some with a flower; none on dry land, nor where no water’s drawn',
+    [
+      swamps.filter(({ pads }) => pads.length > 0).length >= 15,
+      swamps.every(({ pads, centre: [cu, cv] }) =>
+        pads.every(
+          ([u, y, v]) =>
+            Math.abs(y! - LILY_PADS.lift) < 0.002 &&
+            Math.hypot(u! - cu, v! - cv) > 0.35 - corners &&
+            u! > cu - 0.5 - corners &&
+            u! < cu + 0.5 + corners &&
+            v! > cv - 0.5 - corners &&
+            v! < cv + 0.5 + corners &&
+            Math.hypot(u! - (cu - 1), v! - cv) > LILY_PADS.fromSea - reach
+        )
+      ),
+      swamps.some(({ flowers }) => flowers.length > 0),
+      [2, 9, 17].every((x) => laid(x, false).pads.length === 0),
+      // Under the water as its mesh is drawn, but not where the water's drawn over it: none.
+      [2, 9, 17].every((x) => laid(x, true, false).pads.length === 0),
+      // Nor where the water reads the land as dry 0.37 out, which a pad's rim reaches but not its middle: no pad has
+      //  any of itself in that ring.
+      swamps.every((_, k) =>
+        laid(k + 2, true, true, 0.37).pads.every(
+          ([u, , v]) => Math.hypot(u! - (k + 2.5), v! - 3.5) > 0.37 - corners
+        )
+      ),
+      swamps.some((_, k) =>
+        swamps[k]!.pads.some(
+          ([u, , v]) => Math.hypot(u! - (k + 2.5), v! - 3.5) < 0.37
+        )
+      ),
+    ],
+    [true, true, true, true, true, true, true]
   );
 }
 
