@@ -755,6 +755,29 @@ ids.forEach((topologyId) => {
     [true, 'sand']
   );
 
+  // And of a body too big to be a lake (#1533): of the same unknown terrain, 3 by 3 squares among plains is a lake, its
+  //  corner as deep as a lake's; 4 by 3 is the sea's, its corner shelving from the sea's shallower shore.
+  const body = (across: number) =>
+      createRelief({
+        layout,
+        source: sourceFor(topology, (x, y) =>
+          x >= 3 && x < 3 + across && y >= 3 && y < 6 ? 'Lake' : 'Plains'
+        ),
+      }),
+    small = body(3),
+    big = body(4);
+
+  expect(
+    'a body of that terrain too big to be a lake is the sea’s, its shore shallower than a lake’s',
+    [
+      small.sample(3.5, 3.5).lake,
+      big.sample(3.5, 3.5).lake,
+      big.height(3.5, 3.5) > small.height(3.5, 3.5) + 0.01,
+      big.height(3.5, 3.5) < 0,
+    ],
+    [1, 0, true, true]
+  );
+
   // Surfaces blended as the colour is: in a world of grassland and desert, all seen, how much of the point's ground
   //  is grass is how much of its colour is grassland's, everywhere, by the channel the two differ in most.
   const twoLands = createRelief({

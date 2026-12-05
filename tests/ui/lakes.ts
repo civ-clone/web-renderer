@@ -242,13 +242,16 @@ ids.forEach((topologyId) => {
     [true, true, true]
   );
 
-  // Seen again as water joining it to the sea, along the row from the sea to the lake: no longer a lake, and its
-  //  squares have changed again.
+  // Seen again as water joining it to the sea, along the row from the sea to the lake, released as they're seen (#1533):
+  //  no longer a lake, and its squares have changed again, though they weren't released.
+  const joining: [number, number][] = [];
+
   for (let x = 2; x < 7; x++) {
     terrain.set(`${x},4`, 'Ocean');
+    joining.push([x, 4]);
   }
 
-  const opened = relief.refresh().map(key);
+  const opened = relief.refresh(joining).map(key);
 
   expect(
     `${topologyId}: water seen that joins a lake to the sea makes it the sea's, and changes its squares`,
@@ -260,8 +263,11 @@ ids.forEach((topologyId) => {
   );
 });
 
-// On each grid, a one-square lake two land squares from the sea: the share runs from the lake's to the sea's smoothly,
-//  with no step where a water square's reach ends (#1530), and the land between is partly a lake's.
+// On each grid, a one-square lake two land squares from the sea, and one with a land square beside both: the share
+//  runs from the lake's to the sea's smoothly, with no step where a water square's reach ends (#1530): halving the
+//  spacing between samples halves the steepest change between two side by side, as it wouldn't across a step, however
+//  small (#1533). The land between is partly a lake's; and where it's beside both, the lake's own water takes a little
+//  of the sea's at its shore, but not much (about 0.9 of it is still the lake's, with `LAKE_WATER_WEIGHT` 8).
 ids.forEach((topologyId) => {
   const topology = topologyFor({ width, height, topologyId }),
     layout = groundLayoutFor({
@@ -269,44 +275,71 @@ ids.forEach((topologyId) => {
       height,
       topologyId,
       wrapsY: topology.wrapsY(),
-    }),
-    relief = createRelief({
-      layout,
-      source: sourceFor(
-        topology,
-        (x, y) => (x < 2 || (x === 4 && y === 4) ? 'Ocean' : 'Grassland'),
-        () => false
-      ),
-    }),
-    [lu, lv] = layout.centre(4, 4),
-    step = 0.02,
-    across = 40,
-    grid = Array.from({ length: across * across }, (_, at) =>
-      relief.sample(
-        lu - 2.6 + (at % across) * step * 2.5,
-        lv - 1 + Math.floor(at / across) * step * 2.5
-      )
-    ),
-    // The most the share changes between two samples side by side, along rows and down columns.
-    steepest = grid.reduce((most, { lake }, at) => {
-      const right = at % across < across - 1 ? grid[at + 1]!.lake : lake,
-        below = at + across < grid.length ? grid[at + across]!.lake : lake;
+    });
 
-      return Math.max(most, Math.abs(right - lake), Math.abs(below - lake));
-    }, 0),
-    between = relief.sample(...layout.centre(3, 4)).lake;
+  [4, 3].forEach((lakeX) => {
+    const relief = createRelief({
+        layout,
+        source: sourceFor(
+          topology,
+          (x, y) => (x < 2 || (x === lakeX && y === 4) ? 'Ocean' : 'Grassland'),
+          () => false
+        ),
+      }),
+      [lu, lv] = layout.centre(lakeX, 4),
+      // The most the share changes between two samples `spacing` apart side by side, along rows and down columns, from
+      //  the sea to the lake.
+      steepest = (spacing: number) => {
+        const across = Math.round(2 / spacing),
+          grid = Array.from({ length: across * across }, (_, at) =>
+            relief.sample(
+              lu - 2.6 + (at % across) * spacing,
+              lv - 1 + Math.floor(at / across) * spacing
+            )
+          );
 
-  expect(
-    `${topologyId}: a lake's share runs smoothly to the sea's across land beside both, and is partly a lake's there`,
-    [
-      relief.sample(lu, lv).lake,
-      // As steep as the land makes it, 0.18 at most here, not a step: switching from the land's share to the water's
-      //  where a water square's reach begins stepped 0.48 on the hex grid.
-      steepest < 0.25,
-      between > 0 && between < 1,
-    ],
-    [1, true, true]
-  );
+        return grid.reduce((most, { lake }, at) => {
+          const right = at % across < across - 1 ? grid[at + 1]!.lake : lake,
+            below = at + across < grid.length ? grid[at + across]!.lake : lake;
+
+          return Math.max(most, Math.abs(right - lake), Math.abs(below - lake));
+        }, 0);
+      },
+      coarse = steepest(0.05),
+      fine = steepest(0.025),
+      between = relief.sample(...layout.centre(lakeX - 1, 4)).lake,
+      // The least of the lake's own water that's a lake's: on its square, under the sea's level.
+      owned = Array.from({ length: 41 * 41 }, (_, at) => [
+        lu - 1 + (at % 41) * 0.05,
+        lv - 1 + Math.floor(at / 41) * 0.05,
+      ])
+        .filter(([u, v]) => {
+          const [x, y] = layout.tileAt(u!, v!) ?? [-1, -1];
+
+          return x === lakeX && y === 4;
+        })
+        .map(([u, v]) => relief.sample(u!, v!))
+        .filter(({ height }) => height < 0)
+        .map(({ lake }) => lake),
+      own = Math.min(...owned);
+
+    expect(
+      `${topologyId}, ${
+        lakeX - 2
+      } between: a lake's share runs smoothly to the sea's across the land between, and is partly a lake's there; its own water nearly all a lake's`,
+      [
+        relief.sample(lu, lv).lake > 0.99,
+        // As steep as the land makes it, 0.18 at most here, not a step: switching from the land's share to the
+        //  water's where a water square's reach begins stepped 0.48 on the hex grid.
+        coarse < 0.25,
+        fine / coarse < 0.55,
+        between > 0 && between < 1,
+        owned.length > 0 &&
+          (lakeX === 4 ? own > 0.99 : own > 0.85 && own < 0.95),
+      ],
+      [true, true, true, true, true]
+    );
+  });
 });
 
 // The debug world's hex lake (seed 5, two squares at (54, 21) and (54, 22)), fed by a river down two squares to its
