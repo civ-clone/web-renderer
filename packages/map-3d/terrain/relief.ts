@@ -501,7 +501,9 @@ export const createRelief = ({
           source
             .neighbours(at % width, Math.floor(at / width))
             .map(([x, y]) => index(x, y))
-            .filter((there): there is number => there !== null)
+            .filter((there): there is number => there !== null),
+        // The world's poles, where it doesn't wrap over them.
+        (at) => !wrapsY && (at < width || at >= (height - 1) * width)
       ),
       changed: [number, number][] = [];
 
@@ -550,13 +552,14 @@ export const createRelief = ({
         };
       }
 
-      // The sea's floor, from shallow at the shore to deep `reach` squares out; a lake's, deeper than that at its middle.
+      // The sea's floor, from shallow at the shore to deep `reach` squares out; a lake's, deeper than that beside its
+      //  shore, and as deep as the sea's further out (`LAKE_FLOOR`).
       const out = Math.min(distance[at] ?? Infinity, seaFloor.reach),
-        depth = lake[at]
-          ? LAKE_FLOOR
-          : seaFloor.shore +
-            ((seaFloor.deep - seaFloor.shore) * Math.max(0, out - 1)) /
-              Math.max(1, seaFloor.reach - 1);
+        sea =
+          seaFloor.shore +
+          ((seaFloor.deep - seaFloor.shore) * Math.max(0, out - 1)) /
+            Math.max(1, seaFloor.reach - 1),
+        depth = lake[at] ? Math.min(LAKE_FLOOR, sea) : sea;
 
       return {
         relief: { ...entry.relief, base: depth },
