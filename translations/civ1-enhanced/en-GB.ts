@@ -22,5 +22,5 @@ i18next.addResources('en-GB', 'ruleset', {
   'civ1-enhanced.starting-advances-count.name':
     'Advances a civilisation starts with count',
   'civ1-enhanced.starting-advances-count.description':
-    'Every advance a civilisation knows counts towards the cost of its next one, its power ranking and its chance of pollution, including those it starts the game with, or inherits when it comes back. In the original, only the advances gained once the game is under way count, so those a civilisation starts with don’t make its research dearer.',
+    'Every advance a civilisation knows, including those it starts the game with or inherits when it comes back, counts towards its power ranking, its chance of pollution and how far the leading civilisation is ahead of the game’s schedule, which makes research dearer for everyone, and, unless each advance has a fixed research cost, towards the cost of its next one. In the original, only the advances gained once the game is under way count, so those a civilisation starts with don’t make its research dearer.',
 });

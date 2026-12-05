@@ -1,7 +1,7 @@
-// The civ2-enhanced set (M2d, #1007): loaded, it registers civ2-enhanced's rule sets beneath its own, the three fixes
-//  on to start with, and the fixed research costs (#1072), M2e’s barbarian and score corrections, the ages (#1076),
-//  the research cost by age (#1077) and the computer players’ launch wait (M2e part 2) off, and the game setup can
-//  switch each off and on again (`ruleSets` request), each named and described in our own words
+// The civ2-enhanced set (M2d, #1007): loaded, it registers civ2-enhanced's rule sets beneath its own, the three fixes,
+//  the fixed research costs (#1072), the ages (#1076) and the research cost by age (#1077) on to start with (#1597),
+//  and M2e’s barbarian and score corrections and the computer players’ launch wait (M2e part 2) off, and the game
+//  setup can switch each off and on again (`ruleSets` request), each named and described in our own words
 //  (`translations/civ2-enhanced`).
 
 // Must stay first: seeds `Math.random` before any engine module evaluates.
@@ -40,20 +40,21 @@ process.on('exit', (code: number): void => {
   }
 });
 
+// On to start with, sorted as `on` sorts: the three fixes, and since #1597 the fixed research costs (#1072), the ages
+//  (#1076) and the research cost by age (#1077).
 const ENHANCED = [
+    'civ2-enhanced:ages',
     'civ2-enhanced:attitude-drift',
     'civ2-enhanced:border-intruders',
+    'civ2-enhanced:fixed-research-costs',
+    'civ2-enhanced:research-cost-by-age',
     'civ2-enhanced:treaty-breaking',
   ],
-  // Off to start with: the fixed research costs (#1072), the barbarian and score corrections (M2e), the ages (#1076),
-  //  the research cost by age (#1077) and the computer players’ launch wait (M2e part 2).
+  // Off to start with: the barbarian and score corrections (M2e) and the computer players’ launch wait (M2e part 2).
   STARTS_OFF = [
-    'civ2-enhanced:fixed-research-costs',
     'civ2-enhanced:barbarian-uprisings',
     'civ2-enhanced:barbarian-cities',
     'civ2-enhanced:pollution-score',
-    'civ2-enhanced:ages',
-    'civ2-enhanced:research-cost-by-age',
     'civ2-enhanced:computer-launch-wait',
   ],
   ALL = [...ENHANCED, ...STARTS_OFF];
@@ -76,7 +77,7 @@ const run = async (): Promise<void> => {
     first = ruleSetsData(null);
 
   expect(
-    'civ2-enhanced’s rule sets are offered, the three fixes on to start with and the rest off',
+    'civ2-enhanced’s rule sets are offered, the three fixes and the research sets on to start with and the rest off',
     [
       ALL.every((id) =>
         first.sets.some((set: any) => JSON.stringify(set).includes(id))

@@ -658,3 +658,29 @@ and hashes (turn 10: 2342 → 2336 objects, 412672 → 411667 bytes; turn 50:
 62493 → 62439, 10971459 → 10962156). The state's entity and field counts and the
 random-call counts are unchanged. Run again with the rules' coast check made to
 pass, only the rule totals differ from the previous `baseline.json`.
+
+## Accepted change: the research sets start on (#1597)
+
+civ1-enhanced's fixed research costs, ages and research cost by age are now on
+to start with. The rule totals don't move, as they count every rule registered,
+on or off. But research costs change: each advance costs what its tier says
+rather than what the advances known say, without the human player's floor of
+11 − advances, and in the Ancient age research cost by age halves the rate
+where the original's is ×1 before AD. So research goes another way, and play
+follows it. The ages
+themselves only add fields to the DTO and `age-reached` events.
+
+The turn 1 and turn 10 checksums hold (`3fa76a42 / 64f1d95e`), and at turn 10
+only the DTO's hash moves (`87977085` → `5cf7e56d`; objects and bytes
+unchanged), from the costs and ages it carries. By turn 50 play has parted:
+the barbarians (`Player-5`) haven't appeared, so there are four players rather
+than five, and the checksum moves (`0add7c7c` → `6b7fc403`), with the state
+(2512 → 2502 entities, 10042 → 10005 fields), the DTO (62439 → 59907 objects,
+10962156 → 10573634 bytes), the registries, the units and cities, and the
+random calls (8902 → 8771).
+
+The client transcript (`client-transcript.json`) changes too, with 305 messages
+as before. The game data and many of the per-turn patches (turn, year, players,
+their research and some of their squares) carry the new costs and ages. Near
+the end of its 20 turns Diplomat-3's moves come in another order: one of its
+map events drops out, and one more patch is sent (121 rather than 120).

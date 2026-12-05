@@ -16,7 +16,7 @@
   "checksums": {
     "1": "3fa76a42",
     "10": "64f1d95e",
-    "50": "0add7c7c"
+    "50": "6b7fc403"
   },
   "snapshots": {
     "1": {
@@ -257,7 +257,7 @@
       "dto": {
         "objects": 2336,
         "bytes": 411667,
-        "hash": "87977085"
+        "hash": "5cf7e56d"
       },
       "registries": {
         "cities": 4,
@@ -511,28 +511,28 @@
     "50": {
       "turn": 50,
       "state": {
-        "entities": 2512,
-        "fields": 10042,
-        "hash": "ff8bdc09"
+        "entities": 2502,
+        "fields": 10005,
+        "hash": "3f1911bd"
       },
       "dto": {
-        "objects": 62439,
-        "bytes": 10962156,
-        "hash": "3e8237c2"
+        "objects": 59907,
+        "bytes": 10573634,
+        "hash": "8431dd85"
       },
       "registries": {
         "cities": 5,
         "cityBuilds": 5,
         "cityGrowth": 5,
         "cityImprovements": 4,
-        "goodyHuts": 29,
-        "playerGovernments": 5,
-        "playerResearch": 5,
-        "playerTreasuries": 5,
-        "playerWorlds": 5,
-        "players": 5,
-        "tileImprovements": 14,
-        "units": 24
+        "goodyHuts": 28,
+        "playerGovernments": 4,
+        "playerResearch": 4,
+        "playerTreasuries": 4,
+        "playerWorlds": 4,
+        "players": 4,
+        "tileImprovements": 12,
+        "units": 22
       },
       "world": {
         "width": 60,
@@ -559,11 +559,6 @@
           "Player-4",
           "French",
           "NapoleonI"
-        ],
-        [
-          "Player-5",
-          "Barbarian",
-          "Attila"
         ]
       ],
       "cities": [
@@ -603,30 +598,12 @@
           "City-5",
           "City",
           "Player-1",
-          "Luton",
+          "Eastbourne",
           "39",
           "30"
         ]
       ],
       "units": [
-        [
-          "Horseman-1",
-          "Horseman",
-          "Player-5",
-          "48",
-          "30",
-          "false",
-          "true"
-        ],
-        [
-          "Horseman-2",
-          "Horseman",
-          "Player-5",
-          "54",
-          "38",
-          "false",
-          "true"
-        ],
         [
           "Settlers-1",
           "Settlers",
@@ -667,7 +644,7 @@
           "Settlers-5",
           "Settlers",
           "Player-1",
-          "36",
+          "37",
           "38",
           "false",
           "false"
@@ -676,10 +653,10 @@
           "Settlers-6",
           "Settlers",
           "Player-4",
-          "48",
-          "30",
+          "49",
+          "31",
           "false",
-          "true"
+          "false"
         ],
         [
           "Spearman-1",
@@ -703,10 +680,10 @@
           "Warrior-2",
           "Warrior",
           "Player-4",
-          "50",
-          "34",
+          "52",
+          "36",
           "false",
-          "true"
+          "false"
         ],
         [
           "Warrior-3",
@@ -721,8 +698,8 @@
           "Warrior-4",
           "Warrior",
           "Player-1",
-          "39",
-          "30",
+          "45",
+          "35",
           "false",
           "false"
         ],
@@ -739,17 +716,17 @@
           "Warrior-6",
           "Warrior",
           "Player-2",
-          "21",
-          "38",
-          "true",
+          "22",
+          "36",
+          "false",
           "false"
         ],
         [
           "Warrior-7",
           "Warrior",
           "Player-1",
-          "41",
-          "28",
+          "45",
+          "30",
           "false",
           "false"
         ],
@@ -757,17 +734,17 @@
           "Warrior-8",
           "Warrior",
           "Player-4",
-          "42",
-          "31",
+          "40",
+          "32",
           "false",
-          "true"
+          "false"
         ],
         [
           "Warrior-9",
           "Warrior",
           "Player-3",
-          "43",
-          "31",
+          "41",
+          "28",
           "false",
           "false"
         ],
@@ -775,8 +752,8 @@
           "Warrior-a",
           "Warrior",
           "Player-2",
-          "14",
-          "38",
+          "13",
+          "37",
           "false",
           "false"
         ],
@@ -785,16 +762,16 @@
           "Warrior",
           "Player-1",
           "39",
-          "33",
+          "30",
           "false",
-          "true"
+          "false"
         ],
         [
           "Warrior-c",
           "Warrior",
           "Player-4",
           "39",
-          "32",
+          "33",
           "false",
           "false"
         ],
@@ -802,8 +779,8 @@
           "Warrior-d",
           "Warrior",
           "Player-3",
-          "41",
-          "20",
+          "39",
+          "28",
           "false",
           "false"
         ],
@@ -811,8 +788,8 @@
           "Warrior-e",
           "Warrior",
           "Player-2",
-          "21",
-          "32",
+          "22",
+          "35",
           "false",
           "false"
         ],
@@ -820,13 +797,13 @@
           "Warrior-f",
           "Warrior",
           "Player-3",
-          "42",
-          "26",
+          "40",
+          "24",
           "false",
           "false"
         ]
       ],
-      "randomCalls": 8902,
+      "randomCalls": 8771,
       "mathRandomCalls": 0,
       "rules": {
         "total": 1202,

@@ -71,7 +71,7 @@ i18next.addResources('en', 'ruleset', {
   'civ1-enhanced.starting-advances-count.name':
     'Advances a civilization starts with count',
   'civ1-enhanced.starting-advances-count.description':
-    'Every advance a civilization knows counts toward the cost of its next one, its power ranking and its chance of pollution, including those it starts the game with, or inherits when it comes back. In the original, only the advances gained once the game is under way count, so those a civilization starts with don’t make its research dearer.',
+    'Every advance a civilization knows, including those it starts the game with or inherits when it comes back, counts toward its power ranking, its chance of pollution and how far the leading civilization is ahead of the game’s schedule, which makes research dearer for everyone, and, unless each advance has a fixed research cost, toward the cost of its next one. In the original, only the advances gained once the game is under way count, so those a civilization starts with don’t make its research dearer.',
   // #1029
   'civ1-enhanced.railroads-in-cities.name': 'Cities can have a Railroad',
   'civ1-enhanced.railroads-in-cities.description':
