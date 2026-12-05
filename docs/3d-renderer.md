@@ -454,7 +454,7 @@ blended across squares.
 - **Each terrain has a relief profile** in the model set's terrain table:
   - a base height;
   - a roughness (how much noise rides on it);
-  - a shape (`flat`, `rolling`, `ridged`, `peaked`, `knolls`, `dunes` or `pools`).
+  - a shape (`flat`, `rolling`, `ridged`, `peaked`, `knolls`, `dunes`, `pools` or `ice`).
 
   Typical values, in world units: ocean −0.15, rising to −0.03 at the shore; plains 0.02; hills 0.16, rolling, with
   roughness 0.03, and their knolls and ridges (below); mountains 0.75, roughness 0.15, ridged and peaked, a mountain's
@@ -487,6 +487,12 @@ blended across squares.
   shrinks the pools towards it, by raising the noise they need, rather than making them shallower, so even the smallest
   has a steep shore. Its water's a lake's (`GroundSample#lake`, wholly from 0.08 of a pool), so it's drawn in the lakes'
   colours, still, with their light foam at its shore (§4.4).
+- **An ice sheet** (`ice`, `ICE` in `terrain/relief.ts`, #1366): Arctic and Glacier swell as gently as before, but
+  stand raised 0.16 over the land round them as a sheet, as much as the land round a point is an ice sheet's by the
+  blend's weights, from none at 0.1 to all of it, so a sheet rises over a neighbouring tundra in a slope of about 30°.
+  None where the land would be at the water's level, all of it 0.005 over it, so where a sheet meets the sea or a lake
+  it breaks off in a cliff of about 50° and more, of blue ice rather than rock (§4.3). The tundra beyond its
+  neighbours is as it was.
 - **Hills as a set of hills** (`knolls`, #1511): rather than one hill to a square, each square of Hills has 3 or 4 of
   its own (`knollsOf`, `KNOLLS`), seeded from the square: the first the biggest, 0.1 to 0.14 high, the rest 0.06 to 0.1.
   Each is a raised cosine, wholly inside the circle inside the square's outline, so nothing at the square's edge and no
@@ -664,10 +670,16 @@ blended across squares.
       surface's), rock's only steeper: from about 28°, whole by about 40°, mixed by how much of its surface is rock
       (`COVER.softFrom`, `softTo`), so a hill's knolls are grass and plains but for their steepest, and a mountain's as
       rocky as ever. Never on ground that's mostly sand, however steep (since #1366): a dune's steep side is sand
-      still; less from half sand, so a mountain's foot beside a desert's as rocky as ever. About 9% to 10% of hills is rock on generated worlds, their knolls' steepest tops, against 9% to
-      14% before, on the slopes of one hill; mountains about 77%. Those are from the height a sixteenth of a square either side, which reads a little steeper than the
-      land's mesh: before, measured so, mountains reached 44° to 49° (37° for most of the steepest, 23° in the
-      middle). Its texture is laid from three sides (below);
+      still; less from half sand, so a mountain's foot beside a desert's as rocky as ever. Nor on an ice sheet's snow
+      (#1366): less from 0.02 of the ground's snow, none from 0.3 (`COVER.iceFrom`, `iceTo`), as little as that, as
+      its cliff at the sea is part sea floor's sand and part the shore's; there its steep faces are bare ice instead
+      (`iceFace`, `#9cc3d5`), as much as there's snow, by the same steepness as rock on ground that isn't rock
+      already. At the foot of a sheet's slope onto the tundra, where its snow's run out, there's a little rock, at most
+      about 0.33 of the ground on all three grids. About 9% to 10% of hills is rock on generated worlds, their knolls'
+      steepest tops, against 9% to 14% before, on the slopes of one hill; mountains about 77%. Those are from the
+      height a sixteenth of a square either side, which reads a little steeper than the land's mesh: before, measured
+      so, mountains reached 44° to 49° (37° for most of the steepest, 23° in the middle). Its texture is laid from
+      three sides (below);
     - **snow** above a snowline, 0.86 high at the equator and 0.56 at the poles, on ground level enough to hold it:
       none more upright than about 53° from level, whole by about 37°. A mountain's top is mostly 0.75 to 0.95 high,
       about 0.85, up to about 1.05 in a massif. So on the debug page's worlds, counting a peak capped where any of its
