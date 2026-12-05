@@ -12,9 +12,9 @@ export const GLOW = {
   // How long it takes to brighten and fade again, in seconds.
   cycle: 3.6,
   // How much of its light it adds at its faintest and at its brightest; and steady, where it's still.
-  low: 0.35,
-  high: 1,
-  still: 0.7,
+  low: 0.18,
+  high: 0.5,
+  still: 0.35,
 } as const;
 
 /** The phase the glow's at, `seconds` in by the clock; or, where it's not `moving`, still (-1). */

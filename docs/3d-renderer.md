@@ -1156,12 +1156,12 @@ How plants are placed:
     roads and rivers' water laid on it, brightest at its middle and thinning to nothing at its edge. It's laid in the
     overlay as smog is (`Layer#haze`, into `OverlayMesh#glow`, smooth rather than in wisps), and drawn adding its light
     to the land and what's on it (`glowMaterial`, additive, writing no depth), so the ruin's stones and what grows round
-    it stand in it rather than being hidden. Over 3.6 seconds (`GLOW.cycle`) it slowly brightens and fades, from a third
-    of its light to all of it, by the wind's uniforms (`glowPhase`, set by `blow`), so its square's chunk is drawn again
-    while it's in sight, as one with plants that sway is. Where less motion's asked for, or the camera's drawn back past
-    where plants sway, it shines steadily at 0.7 of its light, so it's still seen. In the distance it fades into the
-    haze with the land, rather than taking the haze's colour, which added would brighten it. It goes with the hut, when
-    the hut's entered.
+    it stand in it rather than being hidden. Over 3.6 seconds (`GLOW.cycle`) it slowly brightens and fades, from 0.18 of
+    its light to half of it at its brightest, by the wind's uniforms (`glowPhase`, set by `blow`), so its square's chunk
+    is drawn again while it's in sight, as one with plants that sway is. Where less motion's asked for, or the camera's
+    drawn back past where plants sway, it shines steadily at 0.35 of its light, so it's still seen. In the distance it
+    fades into the haze with the land, rather than taking the haze's colour, which added would brighten it. It goes with
+    the hut, when the hut's entered.
 
 ### 5.3 Rivers
 
