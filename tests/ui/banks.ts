@@ -294,7 +294,6 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
                 }),
                 sameSide =
                   junction !== null &&
-                  clear &&
                   Array.from({ length: 11 }, (_, step) => step / 10).every(
                     (t) =>
                       Math.min(
@@ -314,14 +313,15 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
                       BANK_ROOM / 2
                   );
 
-              if (paired === 0 && junction !== null && !sameSide) {
+              if (paired === 0 && junction !== null && (!sameSide || !clear)) {
                 pinched++;
               }
 
               if (
                 sameSide &&
                 half.points.some(([u, v]) =>
-                  here.rivers!.some(
+                  // Pinched on its way to the edge, still off its own river's water.
+                  (clear ? here.rivers! : [bank.course]).some(
                     (river) => offTheDeck(river, u, v) < OFF_THE_DECK
                   )
                 )
@@ -329,12 +329,12 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
                 // Alone, never; with other ways pulling where they meet off its bank, now and then, over the middle.
                 if (more.length === 0) {
                   wet.push(name);
-                } else {
+                } else if (clear) {
                   crossing++;
                 }
               }
 
-              if (sameSide) {
+              if (sameSide && clear) {
                 halves++;
               }
 

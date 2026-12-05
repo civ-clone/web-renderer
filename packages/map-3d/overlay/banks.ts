@@ -241,7 +241,7 @@ export const onBank = (
       1,
       kept.findIndex((each) => each.t >= t)
     ),
-    after = next === 0 ? kept[1]! : kept[next] ?? kept[kept.length - 1]!,
+    after = kept[next] ?? kept[kept.length - 1]!,
     before = kept[next - 1]!,
     across = acrossFrom(course, side, t);
 

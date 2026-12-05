@@ -1284,9 +1284,10 @@ How plants are placed:
     at both (`leaveAt`), so where two courses meet at a square's middle the river bends no more there than along
     either (#1572); and a seeded bow, flat at both ends, up to `MEANDER` (0.1) at its middle, cut down as far as keeps
     it from curving tighter than `RIVER_RADIUS` (0.25), wider than a route along its bank keeps from it, so its bank
-    never folds back round the inside of a bend. So it's no further off the line than five-sixteenths of its length
-    times the tangent of `RIVER_TURN`, and `MEANDER` more (`bendOf`): what the land round it is looked at for. A course
-    that's turned as a river comes or goes beside either end is made again, and its land looked at again.
+    rarely folds back round the inside of a bend (where how it leaves its ends alone curves it tighter, `onBank` cuts
+    across the fold). So it's no further off the line than five-sixteenths of its length times the tangent of
+    `RIVER_TURN`, and `MEANDER` more (`bendOf`): what the land round it is looked at for. A course that's turned as a
+    river comes or goes beside either end is made again, and its land looked at again.
   - **Level:** what its channel's cut under. At each point along it, under the lowest of the land round it as it would
     be with no rivers (seen and dry, at it, at its bed's edge and at its bank's top, every quarter of a piece along
     both pieces beside it, to three quarters of the way to the points either side), by `MARGIN`, or less near the
