@@ -195,7 +195,7 @@ importers:
         version: https://codeload.github.com/civ-clone/civ1-unit/tar.gz/a9c35d878fbd10901b0fd0dcb873904c6b4ca244
       '@civ-clone/civ1-wonder':
         specifier: github:civ-clone/civ1-wonder
-        version: https://codeload.github.com/civ-clone/civ1-wonder/tar.gz/1141cdca5bc650cb23fcf97bc4db7d7b65a1691b
+        version: https://codeload.github.com/civ-clone/civ1-wonder/tar.gz/137a9d6ce0181cc38abcd6b3361f348046a16d9a
       '@civ-clone/civ1-world':
         specifier: github:civ-clone/civ1-world
         version: https://codeload.github.com/civ-clone/civ1-world/tar.gz/4879e7ac4d044ddb440686ac70f83021c2659e9c
@@ -2660,8 +2660,8 @@ packages:
     resolution: {gitHosted: true, integrity: sha512-ll2VZjcKJbqHmaosDz1p0ThI8ltDOEkv0xQF98HqyyTLQx3052tbfoGvM+AzWKog409qfBnpi9HtdCujq2zlhw==, tarball: https://codeload.github.com/civ-clone/civ1-unit/tar.gz/a9c35d878fbd10901b0fd0dcb873904c6b4ca244}
     version: 0.1.53
 
-  '@civ-clone/civ1-wonder@https://codeload.github.com/civ-clone/civ1-wonder/tar.gz/1141cdca5bc650cb23fcf97bc4db7d7b65a1691b':
-    resolution: {gitHosted: true, integrity: sha512-Dbi5Pya7u9NWv/xHWH3DRS17GYagmDhqfijtaPCutD8EM1FKP5sqkgsMokNt1K6dkqkUK+zssju8VDNF1DoQvg==, tarball: https://codeload.github.com/civ-clone/civ1-wonder/tar.gz/1141cdca5bc650cb23fcf97bc4db7d7b65a1691b}
+  '@civ-clone/civ1-wonder@https://codeload.github.com/civ-clone/civ1-wonder/tar.gz/137a9d6ce0181cc38abcd6b3361f348046a16d9a':
+    resolution: {gitHosted: true, integrity: sha512-Wy1MPJMH9qpPaoVDTX4uswR/OgQGhy4SJ3qUhxbhtUEn5TrIFsh447DsJfeXD9C3MdrxYSTqhUqmk1p0PmxQhw==, tarball: https://codeload.github.com/civ-clone/civ1-wonder/tar.gz/137a9d6ce0181cc38abcd6b3361f348046a16d9a}
     version: 0.1.17
 
   '@civ-clone/civ1-world-civilizations@https://codeload.github.com/civ-clone/civ1-world-civilizations/tar.gz/40fed88fd704fa960790a51ad071a4e193e577dc':
@@ -6795,7 +6795,7 @@ snapshots:
       '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
       '@civ-clone/civ1-science': https://codeload.github.com/civ-clone/civ1-science/tar.gz/c2fb90a7de19e0025d89eeb26f0d236ed42944a6
       '@civ-clone/civ1-unit': https://codeload.github.com/civ-clone/civ1-unit/tar.gz/a9c35d878fbd10901b0fd0dcb873904c6b4ca244
-      '@civ-clone/civ1-wonder': https://codeload.github.com/civ-clone/civ1-wonder/tar.gz/1141cdca5bc650cb23fcf97bc4db7d7b65a1691b
+      '@civ-clone/civ1-wonder': https://codeload.github.com/civ-clone/civ1-wonder/tar.gz/137a9d6ce0181cc38abcd6b3361f348046a16d9a
       '@civ-clone/civ1-world': https://codeload.github.com/civ-clone/civ1-world/tar.gz/4879e7ac4d044ddb440686ac70f83021c2659e9c
       '@civ-clone/civ1-world-civilizations': https://codeload.github.com/civ-clone/civ1-world-civilizations/tar.gz/40fed88fd704fa960790a51ad071a4e193e577dc
       '@civ-clone/core-city': 0.1.26
@@ -7020,7 +7020,7 @@ snapshots:
       '@civ-clone/base-wonder-apolloprogram': 0.1.1
       '@civ-clone/civ1-city-improvement': https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/c7d7e25557d6b964e8d3386326b33f80d7753f41
       '@civ-clone/civ1-default-spaceship-layout': https://codeload.github.com/civ-clone/civ1-default-spaceship-layout/tar.gz/40b18d0cca6fd1b9303cf3cbf1de326eac2df7d3
-      '@civ-clone/civ1-wonder': https://codeload.github.com/civ-clone/civ1-wonder/tar.gz/1141cdca5bc650cb23fcf97bc4db7d7b65a1691b
+      '@civ-clone/civ1-wonder': https://codeload.github.com/civ-clone/civ1-wonder/tar.gz/137a9d6ce0181cc38abcd6b3361f348046a16d9a
       '@civ-clone/core-city': 0.1.26
       '@civ-clone/core-city-build': 0.1.24
       '@civ-clone/core-city-improvement': 0.1.8
@@ -7198,7 +7198,7 @@ snapshots:
       - encoding
       - supports-color
 
-  '@civ-clone/civ1-wonder@https://codeload.github.com/civ-clone/civ1-wonder/tar.gz/1141cdca5bc650cb23fcf97bc4db7d7b65a1691b':
+  '@civ-clone/civ1-wonder@https://codeload.github.com/civ-clone/civ1-wonder/tar.gz/137a9d6ce0181cc38abcd6b3361f348046a16d9a':
     dependencies:
       '@civ-clone/base-unit-action-help-build-wonder': 0.1.0
       '@civ-clone/base-unit-trait-trade-missions': 0.1.0
@@ -9485,7 +9485,7 @@ snapshots:
       '@civ-clone/civ1-science': https://codeload.github.com/civ-clone/civ1-science/tar.gz/c2fb90a7de19e0025d89eeb26f0d236ed42944a6
       '@civ-clone/civ1-spaceship': https://codeload.github.com/civ-clone/civ1-spaceship/tar.gz/d924758fb3f74a47d13fbf21952c5ac2afa72a7a
       '@civ-clone/civ1-unit': https://codeload.github.com/civ-clone/civ1-unit/tar.gz/a9c35d878fbd10901b0fd0dcb873904c6b4ca244
-      '@civ-clone/civ1-wonder': https://codeload.github.com/civ-clone/civ1-wonder/tar.gz/1141cdca5bc650cb23fcf97bc4db7d7b65a1691b
+      '@civ-clone/civ1-wonder': https://codeload.github.com/civ-clone/civ1-wonder/tar.gz/137a9d6ce0181cc38abcd6b3361f348046a16d9a
       '@civ-clone/civ1-world': https://codeload.github.com/civ-clone/civ1-world/tar.gz/4879e7ac4d044ddb440686ac70f83021c2659e9c
       '@civ-clone/core-ai-client': 0.1.3
       '@civ-clone/core-city': 0.1.26
