@@ -1,0 +1,1 @@
+{"version":"0.1.0@07f75bc8","date":"2026-12-05T21:48:54.000Z","localChanges":["chore: work towards a 3D map, not offered yet: under ?3d=1 rivers run through a square's middle as one smooth curve, and roads along their banks no longer double back round the bends (#1595)"],"externalChanges":{}}
