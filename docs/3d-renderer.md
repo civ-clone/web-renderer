@@ -918,7 +918,8 @@ How plants are placed:
   - **Cost:** a few dozen instructions more a point of what's laid and of a set's plants. Where plants that sway are in
     sight, as the land was last drawn (each copy's bounds against the view), and the camera's as near as units idle
     (`IDLE_DISTANCE`, 12), the map's drawn again at the idle rate, about 30 frames a second (`IDLE_FRAME`), as for a
-    river flowing; further out, the sway's too small to see, and nothing's drawn for it.
+    river flowing; further out, the sway's too small to see, so nothing's drawn for it, and the plants rest in the lean
+    they'd have with less motion asked for.
 
 - **Woods, as built:** forest, jungle and swamp grow as one canopy across their squares, as Civ1's forests run together
   (`woodsPlants` in `packages/map-3d/overlay/overlayMesh.ts`).
@@ -1151,6 +1152,17 @@ How plants are placed:
   - **Overgrown:** moss along its tops and ivy down its walls, a tree beside its middle and what grows low about its
     stones, each as its terrain grows (`RUIN_GROWTH`, through the set's plants): no moss or ivy in a desert, and no
     tree where none would grow.
+  - **A glow** (`glow.ts`), to catch the eye while it's yet to be found: a soft pool of warm gold light on the land
+    round the ruin, reaching 2.4 times as far as the ruin's room (`RUIN_GLOW`), 0.035 over the land, over the fields,
+    roads and rivers' water laid on it, brightest at its middle and thinning to nothing at its edge. It's laid in the
+    overlay as smog is (`Layer#haze`, into `OverlayMesh#glow`, smooth rather than in wisps), and drawn adding its light
+    to the land and what's on it (`glowMaterial`, additive, writing no depth), so the ruin's stones and what grows round
+    it stand in it rather than being hidden. Over 3.6 seconds (`GLOW.cycle`) it slowly brightens and fades, from 0.18 of
+    its light to half of it at its brightest, by the wind's uniforms (`glowPhase`, set by `blow`), so its square's chunk
+    is drawn again while it's in sight, as one with plants that sway is. Where less motion's asked for, or the camera's
+    drawn back past where plants sway, it shines steadily at 0.35 of its light, so it's still seen. In the distance it
+    fades into the haze with the land, rather than taking the haze's colour, which added would brighten it. It goes with
+    the hut, when the hut's entered.
 
 ### 5.3 Rivers
 

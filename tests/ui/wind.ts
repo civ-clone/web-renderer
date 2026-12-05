@@ -5,7 +5,10 @@
 //  - the built-in set's plants laid in the overlay carry where each one's foot is, how far up it each point is, and how
 //    tall it is, relative to the chunk's corner: all their points, and none but theirs, not rocks', not roads', and
 //    none of a set's plants, which its models draw;
-//  - the shaders are patched where three.js's chunks are, and say so where they aren't.
+//  - the shaders are patched where three.js's chunks are, and say so where they aren't;
+//  - a ruin's glow (#1513, `glow.ts`): slowly brightening and fading by the clock, steady where less motion's asked for;
+//    laid round the ruin on a hut's square and no other's, brightest at its middle, none at its edge; drawn adding its
+//    light as brightly as it is now, fading into the haze.
 
 import { ShaderChunk, ShaderLib } from 'three';
 import { Tile } from '@civ-clone/ui-protocol/types';
@@ -27,6 +30,8 @@ import {
   replaced,
   windUniforms,
 } from '@civ-clone/ui-map-3d/wind';
+import { GLOW, glowAt, glowMaterial } from '@civ-clone/ui-map-3d/glow';
+import { AdditiveBlending } from 'three';
 
 const failures: string[] = [];
 let checks = 0;
@@ -96,16 +101,38 @@ const offWhole = (value: number, whole: number): number =>
     ],
     [0, true, true, true, 0]
   );
+
+  const glow = (seconds: number, moving: boolean) => {
+    blow(wind, seconds, moving);
+
+    return wind.glowPhase.value;
+  };
+
+  expect(
+    'a ruin’s glow brightens and fades by the clock, round its own cycle, from its faintest to its brightest and back; still, and steady, where less motion’s asked for',
+    [
+      glow(0, true),
+      Math.abs(glow(GLOW.cycle / 4, true) - 0.25) < 1e-9,
+      Math.abs(glow(GLOW.cycle * 1000.5, true) - 0.5) < 1e-6,
+      glow(1234.5, false),
+      windUniforms({ u: 80, v: null }).glowPhase.value,
+      glowAt(0) === GLOW.low,
+      Math.abs(glowAt(0.5) - GLOW.high) < 1e-9,
+      glowAt(-1) === GLOW.still,
+      GLOW.low < GLOW.still && GLOW.still < GLOW.high,
+    ],
+    [0, true, true, -1, -1, true, true, true, true]
+  );
 }
 
 // What's laid in the overlay, a square at (17, 3) in a chunk whose corner is at (16, 0), on land that rises gently
 //  to the east.
 const named = (...names: string[]) => names.map((_) => ({ _ })),
-  square = (terrain: string, improvements: string[] = []) =>
+  square = (terrain: string, improvements: string[] = [], hut = false) =>
     ({
       improvements: named(...improvements),
       terrain: { _: terrain, features: [] },
-      goodyHut: null,
+      goodyHut: hut ? { _: 'GoodyHut' } : null,
       city: null,
     } as unknown as Tile),
   neighbour = (
@@ -153,12 +180,13 @@ const named = (...names: string[]) => names.map((_) => ({ _ })),
   laid = (
     terrain: string,
     improvements: string[] = [],
-    plantModel?: OverlayPlace['plantModel']
+    plantModel?: OverlayPlace['plantModel'],
+    hut = false
   ) =>
     overlayMesh(16, 0, [
       {
         overlay: overlayFor(
-          square(terrain, improvements),
+          square(terrain, improvements, hut),
           improvements.includes('Road') ? [neighbour([1, 0], ['Road'])] : []
         )!,
         place: place(17, 3, plantModel),
@@ -236,6 +264,53 @@ const named = (...names: string[]) => names.map((_) => ({ _ })),
   );
 }
 
+// A ruin's glow, on a hut's square: laid apart from what's solid, round one middle on the square, a little over the
+//  land, brightest there and none at its edge, in one colour; none on a square with no hut.
+{
+  const ruined = laid('Grassland', [], undefined, true),
+    { positions, colours } = ruined.glow,
+    points = positions.length / 3,
+    // Its middle, the most solid of its points, and how far each other is from it, relative to the chunk's corner.
+    brightest = Array.from({ length: points }, (_, n) => n).reduce(
+      (best, n) => (colours[n * 4 + 3]! > colours[best * 4 + 3]! ? n : best),
+      0
+    ),
+    [mu, mv] = [positions[brightest * 3]!, positions[brightest * 3 + 2]!],
+    out = Array.from({ length: points }, (_, n) =>
+      Math.hypot(positions[n * 3]! - mu, positions[n * 3 + 2]! - mv)
+    ),
+    reach = Math.max(...out),
+    // How solid it is at its edge, and whether it thins the further out.
+    edge = Math.max(
+      ...out.flatMap((d, n) => (d > reach - 1e-6 ? [colours[n * 4 + 3]!] : []))
+    ),
+    thins = out.every(
+      (d, n) =>
+        d < reach / 2 - 1e-6 ||
+        colours[n * 4 + 3]! <= colours[brightest * 4 + 3]! * 0.8
+    ),
+    tints = new Set(
+      Array.from({ length: points }, (_, n) =>
+        [0, 1, 2].map((c) => colours[n * 4 + c]!.toFixed(4)).join(',')
+      )
+    );
+
+  expect(
+    'a ruin has a glow round it on its square, apart from what’s solid: brightest at its middle, thinning out to none at its edge, in one colour; a square without a hut has none',
+    [
+      points >= 30 && points % 3 === 0,
+      // Relative to the chunk's corner at (16, 0): on the square at (17, 3).
+      mu > 1 && mu < 2 && mv > 3 && mv < 4,
+      reach > 0.1 && reach < 0.6,
+      edge,
+      thins,
+      tints.size,
+      laid('Grassland').glow.positions.length,
+    ],
+    [true, true, true, 0, true, 1, 0]
+  );
+}
+
 expect(
   'rocks and cactuses are too stiff to sway, by their kind or as a set names them on a terrain of their own; trees and crops aren’t',
   [
@@ -280,6 +355,34 @@ expect(
       shader.uniforms['windWave'] === wind.windWave,
     ],
     [true, true, true, false, true, false, true, true]
+  );
+
+  const glowing = glowMaterial(wind),
+    glowShader = {
+      uniforms: {} as Record<string, unknown>,
+      vertexShader: ShaderLib.basic.vertexShader,
+      fragmentShader: ShaderLib.basic.fragmentShader,
+    };
+
+  glowing.onBeforeCompile(
+    glowShader as unknown as Parameters<typeof glowing.onBeforeCompile>[0],
+    undefined as unknown as Parameters<typeof glowing.onBeforeCompile>[1]
+  );
+
+  expect(
+    'a ruin’s glow adds its light, as solid as each point says and as bright as it is now by the phase the stage blows, writing no depth; fading into the haze rather than taking its colour',
+    [
+      glowing.blending === AdditiveBlending,
+      glowing.transparent && !glowing.depthWrite && glowing.vertexColors,
+      glowShader.uniforms['glowPhase'] === wind.glowPhase,
+      glowShader.fragmentShader.indexOf('diffuseColor.a *= glowPhase < 0.0') >
+        glowShader.fragmentShader.indexOf('#include <color_fragment>'),
+      glowShader.fragmentShader.includes('#include <color_fragment>'),
+      glowShader.fragmentShader.includes('#include <fog_fragment>'),
+      glowShader.fragmentShader.includes('gl_FragColor.a *= 1.0 - glowFog;'),
+      glowing.customProgramCacheKey() !== material.customProgramCacheKey(),
+    ],
+    [true, true, true, true, true, false, true, true]
   );
 
   // A set's plants', two models of different heights.

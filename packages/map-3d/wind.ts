@@ -5,6 +5,8 @@
 //  overlay's, for the built-in set's plants laid in it (`OverlayMesh#sway`), and a set's plants' models' (`stage.ts`).
 //  Where less motion's asked for, they still lean, but stay as they are.
 
+import { glowPhase } from './glow';
+
 /** The wind (`windLean` in `WIND_GLSL`). */
 export const WIND = {
   // The way it blows, round from east towards south, in radians: from the west-south-west, a little towards the
@@ -33,10 +35,14 @@ export const STILL_PLANTS: readonly string[] = ['rock', 'cactus'];
 export const isStill = (plant: string): boolean =>
   STILL_PLANTS.includes(plant.slice(plant.lastIndexOf(':') + 1));
 
-/** The uniforms that move the plants (`blow`): how far through a gust's cycle, and the gusts' waves across the land. */
+/**
+ * The uniforms that move the plants (`blow`): how far through a gust's cycle, and the gusts' waves across the land; and
+ *  how far through its cycle the glow round a ruin is (`glow.ts`), as it's still where they are.
+ */
 export type WindUniforms = {
   windPhase: { value: number };
   windWave: { value: [number, number] };
+  glowPhase: { value: number };
 };
 
 /**
@@ -60,6 +66,7 @@ export const windUniforms = (period: {
 
   return {
     windPhase: { value: 0 },
+    glowPhase: { value: -1 },
     windWave: {
       value: [
         waves(period.u, across),
@@ -73,7 +80,7 @@ export const windUniforms = (period: {
 
 /**
  * The plants moved to how the wind's blown by `seconds`, by the clock; or, where it's not `moving` (less motion asked
- *  for), as they stand at its start, still.
+ *  for), as they stand at its start, still. The glow round a ruin with them (`glowPhase`), steady where they're still.
  */
 export const blow = (
   uniforms: WindUniforms,
@@ -82,6 +89,7 @@ export const blow = (
 ): void => {
   // The way through a cycle, worked out here, where the clock's a double, so it's as smooth however long it's run.
   uniforms.windPhase.value = moving ? (seconds / WIND.cycle) % 1 : 0;
+  uniforms.glowPhase.value = glowPhase(seconds, moving);
 };
 
 const glslNumber = (value: number): string =>

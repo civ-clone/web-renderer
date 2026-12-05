@@ -250,6 +250,8 @@ export type OverlayMesh = {
     flow: Float32Array;
   } | null;
   haze: { positions: Float32Array; colours: Float32Array };
+  // The glow round a ruin yet to be found (`glow.ts`), laid as the haze is, drawn adding its light to what's under it.
+  glow: { positions: Float32Array; colours: Float32Array };
   smoke: { positions: Float32Array; colours: Float32Array };
   plants: { [model: string]: Float32Array };
   // The fish a set's models draw that swim near the camera (`swimming.ts`), by the model, `SWIMMER_NUMBERS` each.
@@ -285,6 +287,7 @@ export type Soup = {
   //  foot is (east, up, south) and how tall it is, six numbers a run (`Layer#swayed`).
   swaying: number[];
   haze: { positions: number[]; colours: number[] };
+  glow: { positions: number[]; colours: number[] };
   smoke: { positions: number[]; colours: number[] };
   // Water laid on it, a field's ditches and the channel feeding them, drawn as the rivers' is (`terrain/ribbons.ts`).
   water: RibbonMesh;
@@ -300,6 +303,7 @@ export const soup = (): Soup => ({
   grained: [],
   swaying: [],
   haze: { positions: [], colours: [] },
+  glow: { positions: [], colours: [] },
   smoke: { positions: [], colours: [] },
   water: {
     positions: [],
@@ -1217,7 +1221,8 @@ class Layer {
    * A haze `radius` across hanging over the land round `centre`, `lift` over it, following it: as solid as `alpha` at
    *  its middle, thinning to nothing at its edge, in wisps (`seed`), see-through, so the land shows through it. Past
    *  the shore it rides the water's surface rather than the sea's floor. Its spokes no further apart at its edge than
-   *  its rings, so it follows a slope rather than cutting into it.
+   *  its rings, so it follows a slope rather than cutting into it. Laid `into` the haze, or the glow (`glow.ts`), which
+   *  is as smooth as light, with no wisps.
    */
   haze(
     centre: readonly [number, number],
@@ -1225,7 +1230,8 @@ class Layer {
     css: string,
     alpha: number,
     lift: number,
-    seed: number
+    seed: number,
+    into: 'haze' | 'glow' = 'haze'
   ): void {
     const [r, g, b] = colourOf(css),
       [u, v] = centre,
@@ -1242,15 +1248,22 @@ class Layer {
       solid = (ring: number, side: number): number => {
         const out = ring / rings,
           falls = (1 - out * out) ** 1.5,
-          wisp = 0.65 + 0.35 * fraction(seed, ring * 97 + (side % sides));
+          wisp =
+            into === 'glow'
+              ? 1
+              : 0.65 + 0.35 * fraction(seed, ring * 97 + (side % sides));
 
         return alpha * falls * wisp;
       },
       point = (ring: number, side: number): void => {
         const [pu, pv] = ring === 0 ? [u, v] : at(ring, side);
 
-        this.soup.haze.positions.push(pu, this.ground(pu, pv, true) + lift, pv);
-        this.soup.haze.colours.push(r, g, b, solid(ring, side));
+        this.soup[into].positions.push(
+          pu,
+          this.ground(pu, pv, true) + lift,
+          pv
+        );
+        this.soup[into].colours.push(r, g, b, solid(ring, side));
       };
 
     for (let ring = 0; ring < rings; ring++) {
@@ -6498,6 +6511,19 @@ const special = (
  */
 export const RUIN_ROOMS = [0.2, 0.17, 0.14, 0.11, 0.08] as const;
 
+/**
+ * The glow round a ruin yet to be found (`glow.ts`): how far it reaches, of the ruin's room; its colour, how much light
+ *  it adds at its middle, thinning to none at its edge; and how far over the land it lies: over all that's laid flat
+ *  on it (`LIFT`, up to 0.024) and the rivers' water, and the land where it bulges between the glow's points, so they
+ *  take its light rather than hiding it. Writing no depth, it hides nothing under it.
+ */
+export const RUIN_GLOW = {
+  reach: 2.4,
+  css: '#ffcf6b',
+  alpha: 0.75,
+  lift: 0.035,
+} as const;
+
 // How far a ruin's laid out reaches from its middle, before it's drawn to fit its room.
 const RUIN_REACH = 0.17;
 
@@ -8478,6 +8504,17 @@ export const layOverlay = (
       ) ?? layer.claimMost(...SPOTS.hut, RUIN_ROOMS);
 
     ruin(layer, [u, v], room, overlay.terrain);
+
+    // A glow round it, while it's yet to be found (`glow.ts`), so the eye's caught by it among what grows round it.
+    layer.haze(
+      [u, v],
+      room * RUIN_GLOW.reach,
+      RUIN_GLOW.css,
+      RUIN_GLOW.alpha,
+      RUIN_GLOW.lift,
+      layer.place.seed,
+      'glow'
+    );
   }
 
   // The roads past its corners, then the houses of the cities beside it clear of them and of what's claimed its place,
@@ -8751,6 +8788,10 @@ export const meshOf = (u: number, v: number, laid: Soup): OverlayMesh => {
     haze: {
       positions: relative(laid.haze.positions),
       colours: new Float32Array(laid.haze.colours),
+    },
+    glow: {
+      positions: relative(laid.glow.positions),
+      colours: new Float32Array(laid.glow.colours),
     },
     smoke: {
       positions: relative(laid.smoke.positions),

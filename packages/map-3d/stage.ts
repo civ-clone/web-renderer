@@ -48,6 +48,7 @@ import {
 import { ChunkMesh } from './terrain/chunks';
 import { puffAt } from './markers/puff';
 import landMaterial from './landMaterial';
+import { glowMaterial } from './glow';
 import makeOverlayMaterial from './overlayMaterial';
 import { blow, isStill, leanInstances, windUniforms } from './wind';
 import { HighlightMesh } from './highlight';
@@ -840,6 +841,7 @@ export const createStage: StageFactory = (
       Placed & {
         geometry: BufferGeometry;
         haze: BufferGeometry | null;
+        glow: BufferGeometry | null;
         smoke: BufferGeometry | null;
         water: BufferGeometry | null;
         span: [number, number];
@@ -969,6 +971,8 @@ export const createStage: StageFactory = (
       side: DoubleSide,
       forceSinglePass: true,
     }),
+    // The glow round a ruin yet to be found (`glow.ts`), slowly brightening and fading as the wind's uniforms say.
+    glowing = glowMaterial(wind),
     // Smoke rising from a city in civil disorder, drawn in two passes (`smoke.ts`). Clipped as what's laid on the land
     //  is.
     smokeMaterial = smokeMaterials(),
@@ -1755,6 +1759,7 @@ export const createStage: StageFactory = (
     clouds.pastThePoles(seen.v !== null);
     overlayMaterial.clippingPlanes = seen.v === null ? poles : null;
     hazeMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
+    glowing.clippingPlanes = overlayMaterial.clippingPlanes;
     smokeMaterial.depth.clippingPlanes = overlayMaterial.clippingPlanes;
     smokeMaterial.colour.clippingPlanes = overlayMaterial.clippingPlanes;
     // Rivers' water too, so a course across the poles' water stops at them.
@@ -1920,7 +1925,8 @@ export const createStage: StageFactory = (
 
   const inSight = new Frustum(),
     seenFrom = new Matrix4(),
-    // Whether any of a copy's plants that sway are in sight.
+    // Whether any of a copy's plants that sway, or its ruin's glow, which reaches further than the land it's laid on
+    //  might, are in sight.
     swaysInSight = (copy: Object3D): boolean => {
       const spheres = [
         (copy as Mesh).geometry?.boundingSphere ?? null,
@@ -1931,6 +1937,9 @@ export const createStage: StageFactory = (
                 ?.userData?.[SWAYS] === true
           )
           .map((child) => (child as InstancedMesh).boundingSphere),
+        ...copy.children
+          .filter((child) => (child as Mesh).material === glowing)
+          .map((child) => (child as Mesh).geometry.boundingSphere),
       ];
 
       return spheres.some((sphere) => {
@@ -2091,6 +2100,7 @@ export const createStage: StageFactory = (
         });
         old.geometry.dispose();
         old.haze?.dispose();
+        old.glow?.dispose();
         old.smoke?.dispose();
         old.water?.dispose();
         old.beasts.forEach((_, beast) => {
@@ -2126,8 +2136,9 @@ export const createStage: StageFactory = (
       // Where each point's plant stands, for it to sway in the wind.
       geometry.setAttribute('sway', new BufferAttribute(mesh.sway, 4));
 
-      // Whether any of its plants sway, laid in it or drawn by a set's models.
-      let sways = false;
+      // Whether any of its plants sway, laid in it or drawn by a set's models, or it has a ruin's glow (`glow.ts`), which
+      //  is still where they are: either way, it's drawn again while it's in sight.
+      let sways = mesh.glow.positions.length > 0;
 
       for (let point = 3; point < mesh.sway.length && !sways; point += 4) {
         sways = mesh.sway[point]! > 0;
@@ -2155,6 +2166,7 @@ export const createStage: StageFactory = (
           return made;
         },
         haze = seeThrough(mesh.haze),
+        glow = seeThrough(mesh.glow),
         rising = seeThrough(mesh.smoke);
 
       // Its plants, as a set's models draw them: each model's, where it's had, every plant's matrix in one buffer every
@@ -2330,6 +2342,7 @@ export const createStage: StageFactory = (
       [
         geometry.boundingBox,
         haze?.boundingBox,
+        glow?.boundingBox,
         rising?.boundingBox,
         ditches?.boundingBox,
         plantsBox,
@@ -2342,6 +2355,7 @@ export const createStage: StageFactory = (
       const overlay: Placed & {
         geometry: BufferGeometry;
         haze: BufferGeometry | null;
+        glow: BufferGeometry | null;
         smoke: BufferGeometry | null;
         water: BufferGeometry | null;
         span: [number, number];
@@ -2350,6 +2364,7 @@ export const createStage: StageFactory = (
       } = {
         geometry,
         haze,
+        glow,
         smoke: rising,
         water: ditches,
         beasts,
@@ -2384,6 +2399,14 @@ export const createStage: StageFactory = (
             //  the sea's behind it would be painted over, cut along the shore.
             smog.renderOrder = SMOG_ORDER;
             drawn.add(smog);
+          }
+
+          // With the smog, adding its light to the land and what's on it.
+          if (glow !== null) {
+            const light = new Mesh(glow, glowing);
+
+            light.renderOrder = SMOG_ORDER;
+            drawn.add(light);
           }
 
           // After the cloud, which would paint over its tops, and before what stands over units.
@@ -3234,11 +3257,12 @@ export const createStage: StageFactory = (
         river?.dispose();
       });
       chunks.clear();
-      overlays.forEach(({ geometry, haze, smoke, water, drawn }) => {
+      overlays.forEach(({ geometry, haze, glow, smoke, water, drawn }) => {
         drawn.forEach(letGoOfPlants);
         drawn.forEach(letGoOfSkeletons);
         geometry.dispose();
         haze?.dispose();
+        glow?.dispose();
         smoke?.dispose();
         water?.dispose();
       });
@@ -3266,6 +3290,7 @@ export const createStage: StageFactory = (
       overlayMaterial.dispose();
       fieldGrain.dispose();
       hazeMaterial.dispose();
+      glowing.dispose();
       smokeMaterial.depth.dispose();
       smokeMaterial.colour.dispose();
       plantModels.forEach(({ parts }) =>
