@@ -1,4 +1,4 @@
-// A glow round what's yet to be found (#1513, docs/3d-renderer.md §5.4): a soft pool of warm light on the land round
+// A glow round what's yet to be found (#1513, docs/3d-renderer.md §5.2): a soft pool of warm light on the land round
 //  a ruin, where a goody hut is till it's entered, so the eye's caught by it at play's zoom among the trees, rocks and
 //  specials round it. It slowly brightens and fades; where less motion's asked for, or the camera's drawn back past
 //  where plants sway, it shines steadily. Laid in the overlay as haze is (`OverlayMesh#glow`), and drawn adding its
