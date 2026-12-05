@@ -1288,12 +1288,13 @@ How plants are placed:
     be with no rivers (seen and dry, at it, at its bed's edge and at its bank's top, every quarter of a piece along
     both pieces beside it, to three quarters of the way to the points either side), by `MARGIN`, or less near the
     sea's level, so land over the sea keeps its river over it (`underLand`). So the water drawn between two points, a
-    mix of their levels, is under the land all along it (#1572). A mouth's looks only halfway to the points either
-    side, so its level doesn't come down to the sea's a point early from the low land at the coast. At
-    each end, the same for every course from that square, so they meet at one level at its middle. A mouth's comes
-    down to the sea's at the coast, and on under it. Away from a square's middle, each course is at its own level, so
-    one falling faster than another where they meet (a mouth to the sea, say) can cut the land beside the other's
-    channel lower than the other's level: the water lies on the land as it's drawn, not at the level.
+    mix of their levels, is under the land all along it (#1572). A mouth's, in the two points before the coast, looks
+    only halfway to the points either side, so its level doesn't come down to the sea's a point early from the low
+    land at the coast. At each end, the same for every course from that square, so they meet at one level at its
+    middle. A mouth's comes down to the sea's at the coast, and on under it. Away from a square's middle, each course
+    is at its own level, so one falling faster than another where they meet (a mouth to the sea, say) can cut the land
+    beside the other's channel lower than the other's level: the water lies on the land as it's drawn, not at the
+    level.
   - **Width** (#1572, `RIVER_WIDTHS`, `riverWidthOf`): by how many river squares drain through its square, itself and
     every one upstream (`drainageOf` in `terrain/flow.ts`, below): 0.055 either side from 1, 0.068 from 2, 0.08 from 4,
     0.095 from 7 and 0.11 from 12. So it's narrow near its source and wider downstream, and wider below where another
@@ -1365,7 +1366,7 @@ How plants are placed:
     - **At a mouth:** each point has a `toSea`, from 0 to 1, only in a mouth's water, out to its banks, so a river
       beside one keeps its own colour: none at its start, where the river it carries on from meets it, to all of it
       where its level first comes down to the sea's (or at the coast, where it hasn't by then), smoothly along it
-      (`toSeaAt`, `seaFrom`), so however low it starts (Civ1's about a hundredth over the sea's) it meets the river
+      (`toSeaAt`, `meetsSea`), so however low it starts (Civ1's about a hundredth over the sea's) it meets the river
       above it without a step (all of it, if it starts at the sea's level or under). By how far along it is rather than
       by its level as it's cut, which steps down where the land beside it dips, so it never jumps (#1572). Its water
       takes the sea's colour at its shore (`SHALLOW` in `water.ts`), with the sky, so the two meet without a seam; or at

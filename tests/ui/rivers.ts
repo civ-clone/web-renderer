@@ -1564,13 +1564,14 @@ ids.forEach((topologyId) =>
             const u = pu - (dv / length) * out * side,
               v = pv + (du / length) * out * side;
 
-            // Where its level's over the sea's: at the sea's level or under, the sea's its water. At each point and halfway
-            //  between, under it as `underLand` puts it; between those, the land may dip.
+            // Where its level's over the sea's: at the sea's level or under, the sea's its water. Every quarter along it,
+            //  under it as `underLand` puts it, as each point's level is under the land along both pieces beside it
+            //  (#1572); a mouth's, at each point and halfway between, as it looks only that far.
             if (
               onLand(u, v) &&
               level > 0 &&
               out !== wide &&
-              Number.isInteger(along * 2)
+              (!course.mouth || Number.isInteger(along * 2))
             ) {
               over = Math.max(over, level - underLand(dry.height(u, v)));
             }
@@ -2575,9 +2576,11 @@ ids.forEach((topologyId) => {
       const river = (x: number, y: number) => chain.has(`${x},${y}`),
         foamOf = (
           terrainAt: (x: number, y: number) => string,
-          riverAt: (x: number, y: number) => boolean = river
+          riverAt: (x: number, y: number) => boolean = river,
+          seed = 1
         ) => {
           const relief = createRelief({
+              seed,
               layout,
               source: sourceFor(topology, terrainAt, riverAt),
             }),
@@ -2648,7 +2651,12 @@ ids.forEach((topologyId) => {
 
           return [...byPlace.values()];
         },
-        civ1 = foamOf((x, y) => (river(x, y) ? 'River' : land(x, y))),
+        civ1Terrain = (x: number, y: number) =>
+          river(x, y) ? 'River' : land(x, y),
+        civ1 = foamOf(civ1Terrain),
+        // And at other relief seeds, its courses bent other ways: a mouth's water, where it comes down to the sea,
+        //  falls as steeply as about 0.12 on some, under `RAPIDS.from` (#1572).
+        civ1Bent = [6, 8, 9].map((seed) => foamOf(civ1Terrain, river, seed)),
         civ2 = foamOf(land),
         // Turned round: what's at (`x`, `y`) is what was 5 squares east and 4 down, an even number of rows, so each row
         //  is laid as it was.
@@ -2742,7 +2750,10 @@ ids.forEach((topologyId) => {
       return [
         topologyId,
         chain.size >= 6 && eastOf(1) < 4,
-        whites(civ1).length > 0 && whites(civ1).every((white) => white === 0),
+        whites(civ1).length > 0 &&
+          [civ1, ...civ1Bent].every((each) =>
+            whites(each).every((white) => white === 0)
+          ),
         whites(civ2).some((white) => white > 0.25),
         whites(civ2).some((white) => white === 0),
       ];

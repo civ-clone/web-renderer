@@ -13,6 +13,7 @@ import {
   STEPS,
   alongOf,
   leavesForSea,
+  meetsSea,
   nearestOn,
   pointAlong,
   pondAt,
@@ -315,21 +316,6 @@ const flowWeight = (off: number, width: number): number => {
   return 1 - t * t * (3 - 2 * t);
 };
 
-// How far along a mouth (by its points) its level first comes down to the sea's, between the points either side, or
-//  the coast, halfway along it, where it hasn't by then.
-const seaFrom = (levels: readonly number[]): number => {
-  for (let step = 1; step <= STEPS / 2; step++) {
-    const before = levels[step - 1] ?? 0,
-      here = levels[step] ?? 0;
-
-    if (here <= 0) {
-      return step - 1 + before / Math.max(before - here, 1e-9);
-    }
-  }
-
-  return STEPS / 2;
-};
-
 /**
  * The water of `course`, its square's middle at (`u`, `v`), at (`cu`, `cv`), by its own alone: how far into it the
  *  point is (`deepAt`), how much it's the sea's (`toSeaAt`), and which way it runs there, a unit long (none, still).
@@ -373,13 +359,13 @@ const waterAt = (
     deep = Math.max(0, 1 - off / Math.max(width, 1e-9)),
     start = course.levels[0] ?? 0,
     // How much the sea's its water is across here: none up a river. Down a mouth, from none at its square's middle to
-    //  all of it where its level first comes down to the sea's, or the coast (halfway along it), smoothly along it
+    //  all of it where its level first comes down to the sea's (`meetsSea`, by the coast, halfway along it), smoothly along it
     //  rather than by its level as it's cut, which can step down where the land dips (#1572).
     seaShare = !course.mouth
       ? 0
       : start <= 0
       ? 1
-      : 1 - smooth(Math.max(0, 1 - along / seaFrom(course.levels))),
+      : 1 - smooth(Math.max(0, 1 - along / meetsSea(course.levels))),
     // Out of its water, another course's, which it says nothing of.
     toSea = off > width + 1e-6 ? 0 : seaShare,
     // As much across its water, however much its water's the sea's, falling smoothly to none past its banks: a mouth's
