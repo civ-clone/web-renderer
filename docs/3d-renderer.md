@@ -1216,8 +1216,9 @@ How plants are placed:
       silt, from three quarters of the way in.
     - **The sky in it:** as in the sea, `RIVER_WATER.sky` (0.12) of it seen from straight over it, and up to
       `RIVER_WATER.skyLow` (0.5) more at a low angle (Fresnel), but none where it breaks white. The sun's glint is its
-      material's, lit as the land is, but for as much of a mouth's water as is the sea's, which is drawn in the sea's
-      colour and the sky, unlit, without the sea's own glint.
+      material's, lit as the land is, but for as much of a mouth's water as is the sea's, which is drawn as the sea is:
+      in the sea's colour and the sky, unlit, with the sea's own glint (`GLINT`), from the sea's own sun (`Water#sun`,
+      which `follow` moves), so the two meet in a low sun without a seam (#1525).
     - **At a mouth:** each point has a `toSea`, from 0 to 1, only in a mouth's water, out to its banks, so a river
       beside one keeps its own colour: none at its start, where the river it carries on from meets it, to all of it
       where its level comes down to the sea's, by how far its level's come down from its start's (`toSeaAt`), so however

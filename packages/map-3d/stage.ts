@@ -1104,7 +1104,13 @@ export const createStage: StageFactory = (
     water = new Water(ground, new Color(SKY)),
     // The rivers' water (`terrain/ribbons.ts`), white where it breaks (`riverMaterial.ts`), and a lake's where it meets
     //  one, as the sea's surface reads it.
-    riverWater = riverMaterial(period, new Color(SKY), water.texture(), ground),
+    riverWater = riverMaterial(
+      period,
+      new Color(SKY),
+      water.texture(),
+      ground,
+      water.sun()
+    ),
     clouds = new Clouds(water.texture(), ground),
     fog = new Fog(SKY, 30, 110);
 

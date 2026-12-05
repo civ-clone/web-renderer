@@ -15,7 +15,7 @@ import {
   Vector2,
   Vector4,
 } from 'three';
-import { Ground, SHALLOW } from './water';
+import { GLINT, Ground, SHALLOW, SUN, SunUniforms } from './water';
 import { glslNumber } from './terrain/cover';
 
 /**
@@ -132,7 +132,8 @@ export const latticeOf = (
  * The material rivers' water is drawn in, on a world repeating every `period`, under a sky of colour `sky`, its strips
  *  each with a `foam`, a `deep` and a `toSea` at each point, each from 0 to 1, and the land's height under it (`land`);
  *  the land's points laid on `ground`, and how much of each one's water is a lake's in the alpha of `lakes`
- *  (`Water#texture`).
+ *  (`Water#texture`). Where it's the sea's colour, it has the sea's glint too, from `sun` (`Water#sun`), so the two
+ *  meet in a low sun without a seam.
  */
 export const riverMaterial = (
   period: {
@@ -141,7 +142,11 @@ export const riverMaterial = (
   },
   sky: Color,
   lakes: DataTexture,
-  ground: Ground
+  ground: Ground,
+  sun: SunUniforms = {
+    sunDirection: { value: SUN.direction.clone() },
+    sunColour: { value: SUN.colour.clone() },
+  }
 ): MeshStandardMaterial => {
   // A little in front of the land it lies on, which is close under it.
   const material = new MeshStandardMaterial({
@@ -175,6 +180,9 @@ export const riverMaterial = (
     shader.uniforms['riverSky'] = { value: sky.clone() };
     shader.uniforms['seaShallow'] = { value: SHALLOW.clone() };
     shader.uniforms['riverLakes'] = { value: lakes };
+    // The sea's own, so it moves with it.
+    shader.uniforms['riverSunDirection'] = sun.sunDirection;
+    shader.uniforms['riverSunColour'] = sun.sunColour;
     shader.uniforms['riverCell'] = {
       value: new Vector2(ground.spacingU, ground.spacingV),
     };
@@ -213,6 +221,8 @@ ${shader.vertexShader.replace(
 uniform vec3 riverShallow;
 uniform vec3 riverSky;
 uniform vec3 seaShallow;
+uniform vec3 riverSunDirection;
+uniform vec3 riverSunColour;
 uniform sampler2D riverLakes;
 uniform vec2 riverCell;
 uniform vec2 riverSize;
@@ -379,6 +389,11 @@ ${shader.fragmentShader
     RIVER_WATER.coast
   )}, vRiverLand)));
   outgoingLight = mix(outgoingLight, mix(riverInto, riverSky, skyShare), riverSeaShare * (1.0 - white));
+  // And the sea's glint, as much as it's the sea's, as the sea has it (\`water.ts\`).
+  vec3 riverHalfway = normalize(riverSunDirection + normalize(cameraPosition - vRiverWorld));
+  outgoingLight += riverSunColour * pow(max(riverHalfway.y, 0.0), ${glslNumber(
+    GLINT.sharpness
+  )}) * ${glslNumber(GLINT.strength)} * riverSeaShare * (1.0 - white);
   #include <opaque_fragment>`
   )}`;
   };

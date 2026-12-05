@@ -9,7 +9,7 @@
 //    with less foam and a wider clear band, as its tested copies (`shoreFoam`, `shoreClear`) do with the same numbers;
 //  - a river's water reads the same share at a mouth, to come to a lake's colour rather than the sea's.
 
-import { Color, DataUtils, ShaderLib } from 'three';
+import { Color, DataUtils, ShaderLib, Vector3 } from 'three';
 import topologyFor, { Topology } from '@civ-clone/ui-client/lib/topologyFor';
 import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';
 import createRelief, {
@@ -24,6 +24,7 @@ import { seaFloor } from '@civ-clone/ui-models-builtin/terrain';
 import Water, {
   LAKE,
   SHORE,
+  SUN,
   shoreClear,
   shoreFoam,
 } from '@civ-clone/ui-map-3d/water';
@@ -495,6 +496,43 @@ ids.forEach((topologyId) => {
       true,
       false,
     ]
+  );
+
+  // And where it's the sea's colour, the sea's glint, from the sea's own sun, so it moves as the sea's does (#1525).
+  const glinting = riverMaterial(
+      { u: 4, v: null },
+      new Color('#9fb3c4'),
+      water.texture(),
+      ground,
+      water.sun()
+    ),
+    glinted = {
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: ShaderLib.standard.vertexShader,
+      fragmentShader: ShaderLib.standard.fragmentShader,
+    };
+
+  glinting.onBeforeCompile(glinted as never, undefined as never);
+  water.follow(0, 0, 10, new Vector3(0, 2, 0));
+
+  const sunNow = glinted.uniforms['riverSunDirection']?.value as Vector3;
+
+  expect(
+    'a river’s water has the sea’s glint as much as it’s the sea’s colour, from the sea’s own sun, which moves with it; and alone, from the sea’s sun as it starts',
+    [
+      [sunNow.x, sunNow.y, sunNow.z],
+      glinted.uniforms['riverSunColour'] === water.sun().sunColour,
+      glinted.fragmentShader.includes(
+        'normalize(riverSunDirection + normalize(cameraPosition - vRiverWorld))'
+      ),
+      glinted.fragmentShader.includes(
+        'outgoingLight += riverSunColour * pow(max(riverHalfway.y, 0.0), 300.0) * 0.5 * riverSeaShare * (1.0 - white);'
+      ),
+      (compiled.uniforms['riverSunDirection']?.value as Vector3).equals(
+        SUN.direction
+      ),
+    ],
+    [[0, 1, 0], true, true, true, true]
   );
 
   water.dispose();
