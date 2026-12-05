@@ -478,6 +478,15 @@ const check = async (): Promise<void> => {
     [2]
   );
 
+  // A Nuclear Plant can melt down in civil disorder, until Fusion Power, as in Civ1 v474.05 (#1280).
+  expect(
+    'a Nuclear Plant can melt down in disorder, until Fusion Power',
+    entry('NuclearPlant')
+      ?.effects.filter(({ type }) => type === 'meltdown')
+      .map(({ until }) => (until as { class?: string } | undefined)?.class),
+    ['FusionPower']
+  );
+
   // A terrain says what it gives and costs, as Civ1 v474.05 has it (#620).
   const terrain = (key: string) =>
     entry(key)

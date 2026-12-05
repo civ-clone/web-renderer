@@ -684,3 +684,14 @@ as before. The game data and many of the per-turn patches (turn, year, players,
 their research and some of their squares) carry the new costs and ages. Near
 the end of its 20 turns Diplomat-3's moves come in another order: one of its
 map events drops out, and one more patch is sent (121 rather than 120).
+
+## Accepted change: the Nuclear Plant's meltdown (#1280), and City Walls keep a city's size (#1279)
+
+civ1-city-improvement adds one `ProcessYield` rule, the Nuclear Plant's meltdown
+(rule totals 1202 → 1203, `ProcessYield` 10 → 11, at every checkpoint). It runs
+only for the human's cities, and the conformance game has none, so nothing it
+does shows. civ1-city's defender-loss rule gains three conditions (City Walls,
+an attacker at sea, the human's city at Chieftain) but is still one rule, and no
+city in the 50 turns meets one of them when its defender loses. The checksums
+(`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call counts are
+unchanged.
