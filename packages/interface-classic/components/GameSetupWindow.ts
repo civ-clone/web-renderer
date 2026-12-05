@@ -427,8 +427,8 @@ export class GameSetupWindow extends Window {
     });
   }
 
-  // The map list, as the setup has it. Earth is on the game's own grid, or else square, and its land is the map's, so
-  //  those controls are held while it's chosen.
+  // The map list, as the setup has it. Earth's land is the map's, so those controls are held while it's chosen, and the
+  //  grid too for an Earth on the game's own grid alone (Civ2's): Civilization's is on square or hex (#1555).
   #renderMap(): void {
     const setup = this.#setup,
       current = setup.map();
@@ -445,7 +445,7 @@ export class GameSetupWindow extends Window {
       this.#gridSelect.value = setup.topologyId;
     }
 
-    this.#gridSelect.disabled = setup.earth;
+    this.#gridSelect.disabled = setup.earthHoldsGrid();
     this.#widthInput.disabled = setup.earth;
     this.#heightInput.disabled = setup.earth;
     this.#landInputs.forEach((input) => (input.disabled = setup.earth));

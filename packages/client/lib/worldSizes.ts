@@ -101,6 +101,37 @@ const gridDimensions: {
   },
 };
 
+/**
+ * The sizes Civilization's Earth comes in on the hexagonal grid (#1555): Civilization V's map sizes, Duel aside, each
+ *  offering as many civilizations as the same size does on the other grids. They must match civ1-earth-generator's hex
+ *  Earth maps exactly, as it has a map for no other size.
+ */
+const hexEarthDimensions: { [key: string]: [number, number] } = {
+  tiny: [56, 36],
+  small: [66, 42],
+  normal: [80, 52],
+  large: [104, 64],
+  huge: [128, 80],
+};
+
+export const hexEarthWorldSizes: WorldSize[] = worldSizes.map((size) => {
+  // Each of the sizes has a hex Earth, above.
+  const [width, height] = hexEarthDimensions[size.key]!;
+
+  return { ...size, width, height, earth: true };
+});
+
+/**
+ * The sizes Civilization's Earth comes in on `topologyId`'s grid: Civ1's own map and larger ones on the square grid, and
+ *  each size on the hexagonal grid (#1555). There's none on the isometric grid.
+ */
+export const earthWorldSizesFor = (topologyId: TopologyId): WorldSize[] =>
+  topologyId === 'square'
+    ? earthWorldSizes
+    : topologyId === 'hex-odd-r'
+    ? hexEarthWorldSizes
+    : [];
+
 /** The sizes New Game offers on `topologyId`'s grid: the same sizes, each with that grid's width and height. */
 export const worldSizesFor = (topologyId: TopologyId): WorldSize[] =>
   topologyId === 'square'

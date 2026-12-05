@@ -7,7 +7,7 @@ import {
   WorldSize,
   customSizeProblem,
   defaultWorldSize,
-  earthWorldSizes,
+  earthWorldSizesFor,
   ruleWorldSizes,
   withinPlayers,
   worldSizesFor,
@@ -227,7 +227,7 @@ export class GameSetup {
 
     // A game with a grid of its own (Civ2's) starts on it, with that grid's size of the same name, or the rules' own
     //  size of that name (#1175), and on Earth only when its rules have an Earth of their own (#1176): the page's Earth
-    //  maps are square. It may be played on the other grids its art is for (#1249).
+    //  maps are square and hex. It may be played on the other grids its art is for (#1249).
     const fixedGrid = this.fixedGrid(),
       startGrid = this.defaultGrid();
 
@@ -243,6 +243,17 @@ export class GameSetup {
       this.size = size;
       this.width = size?.width ?? this.width;
       this.height = size?.height ?? this.height;
+    }
+
+    // Civilization's Earth on the grid it had (#1555), where there's an Earth on it.
+    if (
+      preset.earth &&
+      preset.topologyId !== undefined &&
+      this.defaultGrid() === null &&
+      this.allowsGrid(preset.topologyId) &&
+      earthWorldSizesFor(preset.topologyId).length > 0
+    ) {
+      this.topologyId = preset.topologyId;
     }
 
     if (preset.earth && this.earthSizes().length > 0) {
@@ -546,9 +557,22 @@ export class GameSetup {
     return this.data.game === undefined ? this.rulesGrid() : null;
   }
 
-  /** The grid Earth is on: the rules' own Earth's (Civ2's), or the page's square Earth. */
+  /**
+   * The grid Earth is on: the rules' own Earth's (Civ2's), or else the grid chosen where Civilization's Earth is on it
+   *  (square or hex, #1555), or else square.
+   */
   earthGrid(): TopologyId {
-    return this.rulesGrid() ?? 'square';
+    return (
+      this.rulesGrid() ??
+      (earthWorldSizesFor(this.topologyId).length > 0
+        ? this.topologyId
+        : 'square')
+    );
+  }
+
+  /** Whether Earth holds the grid: the rules' own Earth (Civ2's) is on its grid alone, Civilization's on square or hex. */
+  earthHoldsGrid(): boolean {
+    return this.earth && this.rulesGrid() !== null;
   }
 
   /**
@@ -582,7 +606,7 @@ export class GameSetup {
 
   /**
    * The sizes there is an Earth map for: the rules' own that say so (Civ2's, #1176), or, from rules with no sizes of
-   *  their own, the page's square Earth, unless the game has a grid of its own.
+   *  their own, Civilization's Earth on its grid (square or hex, #1555), unless the game has a grid of its own.
    */
   earthSizes(): WorldSize[] {
     const sizes = ruleWorldSizes(this.data.worldSizes);
@@ -594,7 +618,9 @@ export class GameSetup {
         : [];
     }
 
-    return this.defaultGrid() === null ? earthWorldSizes : [];
+    return this.defaultGrid() === null
+      ? earthWorldSizesFor(this.earthGrid())
+      : [];
   }
 
   sizes(): WorldSize[] {
@@ -668,8 +694,20 @@ export class GameSetup {
       this.fixedGrid() ??
       (this.allowsGrid(topologyId) ? topologyId : this.topologyId);
 
+    // Civilization's Earth stays on a grid it's on (#1555), at the same size, and is left for a world of the same size on
+    //  one it isn't. The rules' own Earth (Civ2's) holds its grid.
+    const civilizationsEarth = this.earth && !this.earthHoldsGrid();
+
+    if (civilizationsEarth) {
+      this.earth =
+        this.earthGrid() === this.topologyId && this.earthSizes().length > 0;
+    }
+
     if (this.size) {
-      const sizes = this.sizesOn(this.topologyId),
+      const sizes =
+          civilizationsEarth && this.earth
+            ? this.earthSizes()
+            : this.sizesOn(this.topologyId),
         area = this.size.width * this.size.height;
 
       // The same size by name, or, where the new grid hasn't it (Civ2's own have no Tiny or Huge, #1249), its size
@@ -699,8 +737,8 @@ export class GameSetup {
     this.#settle();
   }
 
-  // Earth is on the game's own grid (Civ2's), or else square. A smaller map has room for fewer: computer seats go first,
-  //  from the end, so the human's stays.
+  // Earth is on the game's own grid (Civ2's), or else the grid chosen, square or hex. A smaller map has room for fewer:
+  //  computer seats go first, from the end, so the human's stays.
   #settle(): void {
     if (this.earth) {
       this.topologyId = this.earthGrid();
