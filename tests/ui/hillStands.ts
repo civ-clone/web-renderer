@@ -1,0 +1,343 @@
+// Hills' land as it's drawn (docs/3d-renderer.md §4.1, #1517), on every grid, on a world of lone Hills squares and blocks
+//  of them, with Civ2 rivers (a feature on the land) running down from hills and across lone Hills squares:
+//  - a unit's stand rests on the land at a Hills square's middle, not up on its knolls or ridges (`HILL_SHELF`);
+//  - a Hills square with a river through it stays high round the river;
+//  - a river coming down off hills into the land round them runs fast enough there for rapids (#1391).
+
+import Land from '@civ-clone/ui-map-3d/Land';
+import World from '@civ-clone/ui-map/components/World';
+import standHeight from '@civ-clone/ui-map-3d/markers/standHeight';
+import createRelief from '@civ-clone/ui-map-3d/terrain/relief';
+import { RAPIDS, foamAt } from '@civ-clone/ui-map-3d/terrain/ribbons';
+import { STEPS, pointAlong } from '@civ-clone/ui-map-3d/terrain/rivers';
+import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';
+import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
+
+type Id = 'square' | 'staggered-iso' | 'hex-odd-r';
+type Square = { terrain: string; river: boolean };
+
+const failures: string[] = [];
+let checks = 0;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+  checks++;
+
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    failures.push(
+      `${description}\n    expected: ${JSON.stringify(
+        expected
+      )}\n    actual:   ${JSON.stringify(actual)}`
+    );
+  }
+};
+
+const median = (values: number[]): number => {
+  const sorted = [...values].sort((a, b) => a - b);
+
+  return sorted[Math.floor((sorted.length - 1) / 2)] ?? NaN;
+};
+
+// A World and its Land from `squares` (by y then x), Civ2's River a feature on any land.
+const build = (
+  topologyId: Id,
+  width: number,
+  height: number,
+  squares: Square[][]
+) => {
+  const world = new World({
+      _: 'World',
+      __: ['World', 'DataObject'],
+      id: 'world',
+      width,
+      height,
+      topologyId,
+      tiles: squares.flatMap((row, y) =>
+        row.map(({ terrain, river }, x) => ({
+          x,
+          y,
+          isWater: terrain === 'Ocean',
+          terrain: {
+            _: terrain,
+            __: [terrain],
+            id: `${terrain}-${x}-${y}`,
+            features: river
+              ? [{ _: 'River', __: [], id: `River-${x}-${y}` }]
+              : [],
+          },
+        }))
+      ) as never,
+    }),
+    land = new Land(world),
+    topology = topologyFor({ width, height, topologyId }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    list = (directions: readonly unknown[], x: number, y: number) =>
+      directions
+        .map((d) => topology.neighbour(x, y, d as never))
+        .filter((s): s is [number, number] => s !== null),
+    // The same relief Land makes (its source, as Land's constructor gives it), for its courses.
+    relief = createRelief({
+      layout,
+      source: {
+        width,
+        height,
+        wrapsY: topology.wrapsY(),
+        terrainAt: (x, y) => squares[y]![x]!.terrain,
+        waterAt: (x, y) => squares[y]![x]!.terrain === 'Ocean',
+        neighbours: (x, y) => list(topology.directions(), x, y),
+        riverAt: (x, y) =>
+          squares[y]![x]!.terrain === 'River' || squares[y]![x]!.river,
+        edgeNeighbours: (x, y) => list(topology.edgeDirections(), x, y),
+        builtAt: () => false,
+      },
+    }),
+    ground = land.surface();
+
+  return { land, topology, layout, relief, ground, list };
+};
+
+const inside = (poly: readonly (readonly number[])[], u: number, v: number) => {
+  let odd = false;
+
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ui, vi] = poly[i]!,
+      [uj, vj] = poly[j]!;
+
+    if (
+      vi! > v !== vj! > v &&
+      u < ((uj! - ui!) * (v - vi!)) / (vj! - vi!) + ui!
+    ) {
+      odd = !odd;
+    }
+  }
+
+  return odd;
+};
+
+// The synthetic world: grassland, sea in the east; north, lone Hills and 3x3 blocks; south, a band of mountains then
+//  hills then grassland west to east, with Civ2 rivers east to the sea along rows, one starting in the hills, and lone
+//  Hills on two of them.
+const synthetic = (topologyId: Id, shift: number) => {
+  const width = 32,
+    height = 28,
+    topology = topologyFor({ width, height, topologyId }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    squares: Square[][] = Array.from({ length: height }, (_, y) =>
+      Array.from({ length: width }, (_, x): Square => {
+        const [u] = layout.centre(x, y);
+
+        let terrain = u >= 29 ? 'Ocean' : 'Grassland';
+        const bx = x - shift;
+
+        if (y < 14 && terrain !== 'Ocean') {
+          if (
+            bx >= 0 &&
+            bx < 16 &&
+            bx % 4 === 2 &&
+            (y === 2 || y === 6 || y === 10)
+          ) {
+            terrain = 'Hills';
+          }
+
+          if (bx >= 17 && bx <= 27 && bx % 4 !== 0 && y % 4 !== 0) {
+            terrain = 'Hills';
+          }
+        }
+
+        if (y >= 14 && terrain !== 'Ocean') {
+          terrain = u < 3 ? 'Mountains' : u < 8 ? 'Hills' : 'Grassland';
+        }
+
+        return { terrain, river: false };
+      })
+    );
+
+  [15, 18, 21, 24, 26].forEach((row) => {
+    const fromHills = row === 21 || row === 26;
+    let at: [number, number] | null = [fromHills ? 4 : 1, row];
+
+    if (fromHills) {
+      // In the hills, not from the mountains.
+      while (layout.centre(at[0], row)[0] < 3.5) {
+        at = [at[0] + 1, row];
+      }
+    }
+
+    while (at !== null) {
+      squares[at[1]]![at[0]]!.river = true;
+
+      const here = layout.centre(at[0], at[1])[0],
+        next = topology
+          .edgeDirections()
+          .map((d) => topology.neighbour(at![0], at![1], d))
+          .filter(
+            (s): s is [number, number] =>
+              s !== null &&
+              layout.centre(s[0], s[1])[0] > here + 0.1 &&
+              squares[s[1]]![s[0]]!.terrain !== 'Ocean'
+          )
+          .sort(
+            ([ax, ay], [bx, by]) =>
+              Math.abs(ay - row) - Math.abs(by - row) ||
+              layout.centre(bx, by)[0] - layout.centre(ax, ay)[0]
+          )[0];
+
+      at = next ?? null;
+    }
+  });
+
+  // Lone Hills on the rivers of rows 14 and 19, in the grassland.
+  for (let y = 14; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const [u] = layout.centre(x, y);
+
+      if (
+        [18, 24, 26].includes(y) &&
+        squares[y]![x]!.river &&
+        u > 11 + shift &&
+        u < 12.2 + shift
+      ) {
+        squares[y]![x]!.terrain = 'Hills';
+      }
+    }
+  }
+
+  return { width, height, squares };
+};
+
+(['square', 'staggered-iso', 'hex-odd-r'] as Id[]).forEach((topologyId) => {
+  const { width, height, squares } = synthetic(topologyId, 0),
+    { topology, layout, relief, ground, list } = build(
+      topologyId,
+      width,
+      height,
+      squares
+    ),
+    terrainOf = (x: number, y: number) => squares[y]![x]!.terrain,
+    riverOn = (x: number, y: number) => squares[y]![x]!.river,
+    // How far each dry Hills square's stand stands over the land at its middle, away from rivers and mountains; and
+    //  the highest of the land as drawn over each lone Hills square a river runs through.
+    gaps: number[] = [],
+    riverTops: number[] = [];
+
+  for (let y = 2; y < height - 2; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      if (terrainOf(x, y) !== 'Hills') {
+        continue;
+      }
+
+      const around = list(topology.directions(), x, y),
+        [u, v] = layout.centre(x, y);
+
+      if (
+        !riverOn(x, y) &&
+        around.every(
+          ([nx, ny]) => !riverOn(nx, ny) && terrainOf(nx, ny) !== 'Mountains'
+        )
+      ) {
+        gaps.push(standHeight(ground, u, v) - ground.at(u, v));
+      }
+
+      if (
+        riverOn(x, y) &&
+        around.every(([nx, ny]) => terrainOf(nx, ny) !== 'Hills')
+      ) {
+        const outline = layout.outline(x, y),
+          us = outline.map(([pu]) => pu),
+          vs = outline.map(([, pv]) => pv);
+        let top = -Infinity;
+
+        for (
+          let pu = Math.min(...us);
+          pu <= Math.max(...us);
+          pu += ground.spacingU / 4
+        ) {
+          for (
+            let pv = Math.min(...vs);
+            pv <= Math.max(...vs);
+            pv += ground.spacingV / 4
+          ) {
+            if (inside(outline, pu, pv)) {
+              top = Math.max(top, ground.at(pu, pv));
+            }
+          }
+        }
+
+        riverTops.push(top);
+      }
+    }
+  }
+
+  // Each river's piece from a Hills square into lower land, sampled every quarter step along it: how many fast enough
+  //  for rapids.
+  const at = new Map<string, [number, number]>();
+  let samples = 0,
+    white = 0;
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const [u, v] = layout.centre(x, y);
+
+      at.set(`${u.toFixed(3)},${v.toFixed(3)}`, [x, y]);
+    }
+  }
+
+  relief.courses().forEach(({ course, u, v }) => {
+    const maker = at.get(`${u.toFixed(3)},${v.toFixed(3)}`)!,
+      eu = u + course.points[STEPS * 2]!,
+      ev = v + course.points[STEPS * 2 + 1]!,
+      end = list(topology.directions(), maker[0], maker[1]).find(([nx, ny]) => {
+        const [cu, cv] = layout.centre(nx, ny);
+
+        return Math.hypot(eu - cu, ev - cv) < 0.01;
+      }),
+      ends = [maker, end].map((square) =>
+        square === undefined ? 'Ocean' : terrainOf(square[0], square[1])
+      );
+
+    if (!ends.includes('Hills') || !ends.includes('Grassland')) {
+      return;
+    }
+
+    for (let along = 0.125; along < STEPS; along += 0.25) {
+      const [pu, pv] = pointAlong(course, along);
+
+      samples++;
+      white += foamAt(ground, u + pu, v + pv) > 0 ? 1 : 0;
+    }
+  });
+
+  expect(
+    `${topologyId}: a unit's stand on hills rests on the land at the square's middle, not up on its knolls or ridges; a lone square of hills a river runs through stays high round it; and a river coming down off hills has rapids over much of the way`,
+    [
+      gaps.length >= 20,
+      median(gaps) < 0.025,
+      Math.max(...gaps) < 0.05,
+      riverTops.length >= 1,
+      Math.min(...riverTops) > 0.12,
+      samples >= 100,
+      white / samples > 0.3,
+    ],
+    [true, true, true, true, true, true, true]
+  );
+});
+
+if (failures.length > 0) {
+  process.stderr.write(
+    `FAIL hillStands: ${
+      failures.length
+    } of ${checks} checks failed\n  ${failures.join('\n  ')}\n`
+  );
+  process.exit(1);
+}
+
+process.stdout.write(`PASS hillStands (${checks} checks)\n`);

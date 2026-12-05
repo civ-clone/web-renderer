@@ -29,6 +29,9 @@ import { CEILING } from '@civ-clone/ui-map-3d/camera/pick';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import { SURFACES, terrainEntry } from '@civ-clone/ui-models-builtin/terrain';
 
+// How high hills' land is, under their knolls and ridges.
+const hillsBase = terrainEntry('Hills').relief.base;
+
 const failures: string[] = [];
 let checks = 0;
 
@@ -1629,7 +1632,8 @@ ids.forEach((topologyId) => {
         inside.every(([x, y]) => differs(x, y)),
         highest > HILL_RIDGES.height[0],
         raised.every((by) => by > 0.03),
-        Math.max(...middles) < 0.13,
+        // Low: no more than a little over the hills' own swells.
+        Math.max(...middles) < hillsBase + 0.05,
         stepsIn(ridged, layout, squares, () => false).slice(0, 3),
       ],
       [0, false, true, true, true, true, true, []]
@@ -1854,7 +1858,10 @@ ids.forEach((topologyId) => {
 
   expect(
     'on squares, a block of hills’ ridges join into long ones on the slant, high all along, with low land between them through the middles',
-    [Math.min(...line(0.25, -0.25)) > 0.12, Math.max(...line(0, 0)) < 0.13],
+    [
+      Math.min(...line(0.25, -0.25)) > hillsBase + 0.04,
+      Math.max(...line(0, 0)) < hillsBase + 0.05,
+    ],
     [true, true]
   );
 }

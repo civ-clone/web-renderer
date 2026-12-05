@@ -132,8 +132,9 @@ export const terrainTable: { readonly [terrain: string]: TerrainEntry } = {
     surface: 'grass',
   },
   Hills: {
-    // Low swells, and the knolls on them make the height (`KNOLLS` in the 3D map's `terrain/relief.ts`).
-    relief: { base: 0.08, roughness: 0.03, shape: 'knolls' },
+    // Swells as high as a ridged hill's were, so rivers come down off them fast (#1391), and the knolls and ridges on
+    //  them round a shelf where a unit stands (`KNOLLS`, `HILL_RIDGES`, `HILL_SHELF` in the 3D map's `terrain/relief.ts`).
+    relief: { base: 0.16, roughness: 0.03, shape: 'knolls' },
     colour: '#7b7650',
     surface: 'plains',
   },

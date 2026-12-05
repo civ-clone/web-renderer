@@ -335,17 +335,17 @@ export const peakOf = (
  *  first the biggest. Each reaches out from its top a share of the radius of the circle inside the square's outline
  *  (its `inner`), and stands so high, in world units: so each is wholly inside the square, nothing at its edge, and the
  *  land has no step there, on any grid. Each stands round the square's middle, its top at least `clear` of its reach
- *  from it, so the middle's left low between them, about as high as the square's own swells: where a unit stands,
- *  roads and railroads meet (`overlay/junctions.ts`) and a river runs, between the hills rather than over or through
- *  them.
+ *  from it and past the shelf there (`HILL_SHELF`), narrower where that leaves it less room than its reach, so the
+ *  middle's left level between them, as high as the square's own swells: where a unit stands, roads and railroads meet
+ *  (`overlay/junctions.ts`) and a river runs, between the hills rather than over or through them.
  */
 export const KNOLLS = {
   fewest: 3,
   most: 4,
-  bigReach: [0.5, 0.58],
-  bigHeight: [0.17, 0.23],
-  reach: [0.36, 0.48],
-  height: [0.09, 0.15],
+  bigReach: [0.26, 0.28],
+  bigHeight: [0.1, 0.14],
+  reach: [0.2, 0.26],
+  height: [0.06, 0.1],
   clear: 0.7,
 } as const;
 
@@ -369,6 +369,14 @@ export type Knoll = { u: number; v: number; reach: number; height: number };
  *  are lower, by up to `knolls` of their height, so a block of hills reads as its ridges, with a few low knolls
  *  between; a square with none keeps its knolls as they are.
  */
+/**
+ * The shelf at a Hills square's middle, where a unit stands (#1517): its knolls and the ridges through it lift none of
+ *  the land within `from` of its middle, a little past the stand's reach (`STAND_REACH`, 0.2) so the land as it's drawn
+ *  (a mesh about 0.125 apart) is level under all of it, rising smoothly to their full height by `to`, inside every
+ *  grid's square (whose nearest edge is 0.5 from its middle), so there's no step at its edge.
+ */
+export const HILL_SHELF = { from: 0.24, to: 0.36 } as const;
+
 export const HILL_RIDGES = {
   length: [0.5, 0.62],
   width: [0.2, 0.27],
@@ -488,14 +496,15 @@ export const knollsOf = (
 
   return Array.from({ length: Math.min(count, KNOLLS.most) }, (_, at) => {
     const big = at === 0,
-      reach =
-        inner * between(big ? KNOLLS.bigReach : KNOLLS.reach, 22 + at * 4),
+      wide = inner * between(big ? KNOLLS.bigReach : KNOLLS.reach, 22 + at * 4),
       height = between(big ? KNOLLS.bigHeight : KNOLLS.height, 23 + at * 4),
-      // Its top from `clear` of its reach out to as far as leaves it wholly inside.
+      // Its top at least `clear` of its reach from the middle, and past the shelf (`HILL_SHELF`), so it stands whole
+      //  beside it; and no further than leaves it wholly inside, narrower where that's less than its reach.
+      least = Math.max(wide * KNOLLS.clear, HILL_SHELF.to),
+      reach = Math.max(0, Math.min(wide, inner - least)),
       out =
-        reach * KNOLLS.clear +
-        Math.max(0, inner - reach - reach * KNOLLS.clear) *
-          chance(x, y, seed, 24 + at * 4),
+        least +
+        Math.max(0, inner - reach - least) * chance(x, y, seed, 24 + at * 4),
       angle =
         turn +
         (at * Math.PI * 2) / count +
@@ -2096,7 +2105,15 @@ export const createRelief = ({
                 });
               }
 
-              return top;
+              // None where a unit stands at the middle, so its stand rests on the land there, rising from round it.
+              return (
+                top *
+                smooth(
+                  HILL_SHELF.from,
+                  HILL_SHELF.to,
+                  Math.hypot(u - ou, v - ov)
+                )
+              );
             })(),
       carried = (total > 0 ? blended / total : 0) + mountains + knolled,
       // How much of the whole blend it takes, water squares and all, rather than the land squares' alone (squares never
