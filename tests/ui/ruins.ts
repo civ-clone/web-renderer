@@ -88,10 +88,13 @@ const ruinOn = (
   terrain: string,
   seed: number,
   roads: number[][] = [],
-  slope = 0
+  slope = 0,
+  ground?: (u: number, v: number) => number
 ) => {
-  const heightAt = (u: number, v: number) =>
-      0.6 + slope * (u - centre[0]) + slope * 0.5 * (v - centre[1]),
+  const heightAt =
+      ground ??
+      ((u: number, v: number) =>
+        0.6 + slope * (u - centre[0]) + slope * 0.5 * (v - centre[1])),
     laid = soup(),
     place: OverlayPlace = {
       centre,
@@ -329,6 +332,27 @@ const everyRoad = ways,
     );
   })
 );
+
+// Out of the water (#1536): at seed 4, a ruin on dry land is to the west of the square's middle. With the land west of
+//  the middle under the sea's level, it's laid to the east instead, all of its room on dry land; with the whole square
+//  under it, it's laid where it would be on dry land, rather than not at all.
+{
+  const dry = ruinOn('Grassland', 4).claim,
+    halfWet = ruinOn('Grassland', 4, [], 0, (u) =>
+      u < 5.5 ? -0.05 : 0.6
+    ).claim,
+    wet = ruinOn('Grassland', 4, [], 0, () => -0.05).claim;
+
+  expect(
+    'a ruin is laid out of the water where it can be, all of its room on dry land, and where it can’t, as on dry land',
+    [
+      dry !== undefined && dry[0] < 5.5,
+      halfWet !== undefined && halfWet[0] - halfWet[2] > 5.5,
+      JSON.stringify(wet) === JSON.stringify(dry),
+    ],
+    [true, true, true]
+  );
+}
 
 if (failures.length > 0) {
   console.error(
