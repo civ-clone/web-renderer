@@ -469,7 +469,7 @@ export const hillRidgeOf = (
     apart = Math.hypot(bu, bv),
     // A spur's turned a little more its own way.
     slant =
-      angle + (spur ? HILL_RIDGES.spurTurn + either(HILL_RIDGES.wiggle, 5) : 0),
+      angle + (spur ? HILL_RIDGES.spurTurn + either(HILL_RIDGES.wiggle, 0) : 0),
     // How far it's turned from the way between the middles, either way (a half turn round, as a ridge is the same turned
     //  a half turn), from it slanting; and wiggled, but no nearer than `askew`. A wiggle's less than twice `askew`, so
     //  one into that band from either side is turned back out to the side it came from, its slant's.

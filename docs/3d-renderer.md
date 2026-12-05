@@ -486,21 +486,22 @@ blended across squares.
   hills runs in ridges one way. Each is a raised cosine over an ellipse round the middle of the edge, level along its
   crest for its middle 0.4 of its length either way, 0.4 to 0.75 of the way between the middles long either way and 0.18
   to 0.3 across, 0.12 to 0.22 high, seeded from the pair; on squares, the pieces along a line on the slant join into one
-  ridge, about 0.3 to 0.37 high (on a world of hills), with valleys at the shelf's height between through the middles.
-  Its crest runs at 45° from across, down and to the east as Civ1's do, turned by noise slowly over the world, never
-  more than 30° either way. Then, by finer noise, so neighbouring pieces do alike and a ridge bends and steps as it runs
-  on rather than coming apart, each is turned up to about 26° more either way (though never to within 30° of the way
-  between the middles), and moved along its edge up to 0.18 of the way between them either way. One edge in about 16 has
-  none, so now and then a ridge breaks; and one in five with one has a spur too, a shorter, lower piece (0.3 to 0.5
-  long, 0.08 to 0.14 high) across the slant, so ridges branch. Each is drawn in to stay clear of both middles, and lifts
-  none of the shelf there, so units stand, roads meet and rivers run there as before; and left out where its slant would
-  run within 30° of the way between them, as it'd lie between them rather than across it (on staggered iso every pair
-  one way, on hex most). It's there as much as the blend's weight is Hills, none at 0.8 of it or less, so none on any
-  other terrain, even at a corner where three of four squares are Hills, and all of it from 0.95; so the land beside a
-  block of hills, and a lone square of hills, are as they were. As much as it's there, a square's own knolls are lower,
-  by up to three quarters, where a ridge across one of its edges is its own (one through it from beside it leaves them
-  as they are), so a block reads as its ridges with a few low knolls between. On hexes the slant crosses the grid's
-  edges at mixed angles, so its ridges are shorter and lumpier than on squares.
+  ridge, a little higher than its pieces where they meet (on a world of hills), with valleys at the shelf's height
+  between through the middles. Its crest runs at 45° from across, down and to the east as Civ1's do, turned by noise
+  slowly over the world, never more than 30° either way. Then, by finer noise, so neighbouring pieces do alike and a
+  ridge bends and steps as it runs on rather than coming apart, each is turned up to about 26° more either way (though
+  never to within 30° of the way between the middles), and moved along its edge up to 0.18 of the way between them
+  either way. One edge in about 16 has none, so now and then a ridge breaks; and about one in five with one rolls a spur
+  too (one in six stands, as a spur that'd run within 30° of the way between the middles is left out), a shorter, lower
+  piece (0.3 to 0.5 long, 0.08 to 0.14 high) across the slant, so ridges branch. Each is drawn in to stay clear of both
+  middles, and lifts none of the shelf there, so units stand, roads meet and rivers run there as before; and left out
+  where its slant would run within 30° of the way between them, as it'd lie between them rather than across it (on
+  staggered iso every pair one way, on hex most). It's there as much as the blend's weight is Hills, none at 0.8 of it
+  or less, so none on any other terrain, even at a corner where three of four squares are Hills, and all of it from
+  0.95; so the land beside a block of hills, and a lone square of hills, are as they were. As much as it's there, a
+  square's own knolls are lower, by up to three quarters, where a ridge across one of its edges is its own (one through
+  it from beside it leaves them as they are), so a block reads as its ridges with a few low knolls between. On hexes the
+  slant crosses the grid's edges at mixed angles, so its ridges are shorter and lumpier than on squares.
 - **Blending:**
   - A point takes its square and that square's neighbours (from the topology), each weighted by a smooth kernel of its
     distance from the square's middle (Wendland C2, radius 1.2 squares).

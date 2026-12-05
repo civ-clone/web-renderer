@@ -1931,28 +1931,26 @@ ids.forEach((topologyId) => {
         Math.abs(slantOf(piece(1, 0, -0.4)) - HILL_RIDGES.askew) < 1e-9,
         // Wiggled on past square to the way between the middles: on round, not snapped back (a half turn round).
         (() => {
-          const ridge = hillRidgeOf(
-            1,
-            1,
-            40,
-            1,
-            1,
-            0,
-            (75 * Math.PI) / 180,
-            false,
-            0,
-            0.45
-          );
+          const slant = (75 * Math.PI) / 180 + 0.44,
+            ridge = hillRidgeOf(
+              1,
+              1,
+              40,
+              1,
+              1,
+              0,
+              (75 * Math.PI) / 180,
+              false,
+              0,
+              0.44
+            );
 
           return (
             ridge !== null &&
             Math.abs(
-              Math.abs(Math.sin(Math.atan2(ridge.dv, ridge.du))) -
-                Math.abs(Math.sin((75 * Math.PI) / 180 + 0.45))
-            ) < 1e-9 &&
-            Math.abs(
-              Math.abs(Math.cos(Math.atan2(ridge.dv, ridge.du))) -
-                Math.abs(Math.cos((75 * Math.PI) / 180 + 0.45))
+              Math.abs(
+                ridge.du * Math.cos(slant) + ridge.dv * Math.sin(slant)
+              ) - 1
             ) < 1e-9
           );
         })(),
