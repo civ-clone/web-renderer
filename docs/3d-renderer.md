@@ -774,7 +774,7 @@ blended across squares.
     (`Water#move`, `seaPhases`), and stay as they are where less motion's asked for;
   - surf (`SURF`): lines of foam 0.08 apart by about how far from the shore a point is (`fromShore`), rolling in to it
     over 4.5 seconds and fading out by 0.3, broken along the shore by noise into pieces; none on a lake or across a
-    river's mouth. The foam along the shore reaches a quarter further out and back as each comes in;
+    river's mouth. The foam along the sea's shore reaches a quarter further out and back as each comes in, a lake's not;
   - frames: while any of the sea's near the camera and in sight (`MapView3D#waves`, by its squares, `Land#seas`, as
     rivers flow), it's drawn again at the idle rate. At play's zoom something else nearly always is anyway (plants,
     fish, rivers): on the debug world, 30 frames a second over open sea and over a coast both before and after, about

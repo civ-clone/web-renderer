@@ -452,6 +452,10 @@ water.dispose();
       shader.includes(
         `smoothstep(${SHORE.foamNear}, ${SHORE.foamFar}, fromShore / breathing)) * mix(${SHORE.foamShare}, ${LAKE.foamShare}, lake)`
       ),
+      // A lake's shore foam doesn't reach out and back, as it has no surf.
+      shader.includes(
+        `float breathing = 1.0 + ${SURF.run} * (1.0 - lake) * (0.5 - 0.5 * cos(surfPhase * 6.2831853));`
+      ),
       shader.includes(
         `smoothstep(0.0, mix(${SHORE.clearTo}, ${LAKE.clearTo}, lake), fromShore) * smoothstep(0.0, ${SHORE.clearUnder}, depth) * 0.94`
       ),
@@ -459,7 +463,7 @@ water.dispose();
         shader
       ),
     ],
-    [true, true, true, true]
+    [true, true, true, true, true]
   );
 }
 

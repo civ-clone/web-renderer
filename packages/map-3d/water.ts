@@ -486,10 +486,11 @@ ${SEA_WAVES.waves
   )}) * ${glslNumber(GLINT.strength)};
 
   // Foam along the shore, and the water clear over the land just under it (\`shoreFoam\`, \`shoreClear\`): the foam
-  //  reaching a little further out and back as each line of surf comes in (\`SURF.run\`).
+  //  reaching a little further out and back as each line of surf comes in (\`SURF.run\`); not a lake's, which has no
+  //  surf.
   float breathing = 1.0 + ${glslNumber(
     SURF.run
-  )} * (0.5 - 0.5 * cos(surfPhase * 6.2831853));
+  )} * (1.0 - lake) * (0.5 - 0.5 * cos(surfPhase * 6.2831853));
 
   colour = mix(colour, foam, (1.0 - smoothstep(${glslNumber(
     SHORE.foamNear
