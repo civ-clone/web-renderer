@@ -1031,17 +1031,20 @@ How plants are placed:
       oasis's palms, three, stand round its pool, which the map lays, as the built-in set's.
     - **Drawn** instanced, a draw for each model's parts in each chunk at each copy of the world, never thinned far
       off as trees are. A model that can't be had leaves the built-in set's beast.
-    - **Seen through the water** (#1510, `afloat.ts`): a set's model that draws only fish or whales
-      (`afloatSpecials`) is drawn after the sea (`AFLOAT_ORDER`, between it and the grid's lines), so it doesn't hide
-      it, as it did all but a whale's back: what's of it under the surface fades with depth to 0.4 of it by 0.08 down
-      (`AFLOAT`, `afloatSeen`), and is tinted towards the shallows' colour by up to 0.55 (`afloatTint`), as though
-      seen through the water. A copy of each of its materials does it, with a program of its own, by where each point
-      of each copy is as it's posed; and its rigged copy's materials, idling, likewise. A double-sided model's drawn
-      in two passes, its back faces then its front, each keeping less (`afloatPassSeen`, about 0.23 at its deepest),
-      so a closed hull's as seen as a one-sided model's one pass at every depth; a single sheet, a fin or a fluke, is
-      drawn in only one, so a little fainter. Which it is is read as its materials are copied, as three.js turns a
-      copy's side to each pass's, and the two have programs of their own. The built-in set's whale is as it was: drawn
-      with the rest of what's laid on the land, half of it over the water already.
+    - **Seen through the water** (#1510, `afloat.ts`): a set's model that draws only fish or whales (`afloatSpecials`)
+      is drawn after the sea (`AFLOAT_ORDER`, between it and the grid's lines), so it doesn't hide it, as it did all but
+      a whale's back: what's of it under the surface fades with depth to 0.4 of it by 0.08 down (`AFLOAT`,
+      `afloatSeen`), and is tinted towards the shallows' colour by up to 0.55 (`afloatTint`), as though seen through the
+      water: the sea's, or a lake's as much as the water there is a lake's, read from the water's texture as the river's
+      water reads it (`AfloatLakes`, #1532), and as the lake's surface is drawn, its shallows' (`RIVER_WATER.shallow`)
+      at its shore and its depths' (`RIVER_WATER.deep`) from `LAKE.deep` down. A copy of each of its materials does it,
+      with a program of its own, by where each point of each copy is as it's posed; and its rigged copy's materials,
+      idling, likewise. A double-sided model's drawn in two passes, its back faces then its front, each keeping less
+      (`afloatPassSeen`, about 0.23 at its deepest), so a closed hull's as seen as a one-sided model's one pass at every
+      depth; a single sheet, a fin or a fluke, is drawn in only one, so a little fainter. Which it is is read as its
+      materials are copied, as three.js turns a copy's side to each pass's, and the two have programs of their own. The
+      built-in set's whale is as it was: drawn with the rest of what's laid on the land, half of it over the water
+      already.
     - **A shoal's splashes** (`SHOAL_SPLASH`): fish are small at play's zoom, too small to find even drawn over the
       sea, so a shoal, the built-in set's or a set's, is marked on the water: a flat white splash under each fish
       that leaps, as long as it, and two drops beside it on the shoal's side, but for a fish on its own, apart
