@@ -6,9 +6,9 @@
 //    tall it is, relative to the chunk's corner: all their points, and none but theirs, not rocks', not roads', and
 //    none of a set's plants, which its models draw;
 //  - the shaders are patched where three.js's chunks are, and say so where they aren't;
-//  - a ruin's glint (#1513, `glint.ts`): flashing by the clock, steady where less motion's asked for; its points marked
-//    in their sway, about its middle over the ruin, on a hut's square and no other's; drawn as big and glowing as
-//    brightly as it is now.
+//  - a ruin's glow (#1513, `glow.ts`): slowly brightening and fading by the clock, steady where less motion's asked for;
+//    laid round the ruin on a hut's square and no other's, brightest at its middle, none at its edge; drawn adding its
+//    light as brightly as it is now, fading into the haze.
 
 import { ShaderChunk, ShaderLib } from 'three';
 import { Tile } from '@civ-clone/ui-protocol/types';
@@ -19,9 +19,7 @@ import overlayMesh, {
   OverlayPlace,
   PLANT_HEIGHT,
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
-import overlayMaterial, {
-  overlayDepthMaterial,
-} from '@civ-clone/ui-map-3d/overlayMaterial';
+import overlayMaterial from '@civ-clone/ui-map-3d/overlayMaterial';
 import {
   STILL_PLANTS,
   WIND,
@@ -32,7 +30,8 @@ import {
   replaced,
   windUniforms,
 } from '@civ-clone/ui-map-3d/wind';
-import { GLINT, GLINT_GLSL, GLINT_MARK } from '@civ-clone/ui-map-3d/glint';
+import { GLOW, glowAt, glowMaterial } from '@civ-clone/ui-map-3d/glow';
+import { AdditiveBlending } from 'three';
 
 const failures: string[] = [];
 let checks = 0;
@@ -103,22 +102,26 @@ const offWhole = (value: number, whole: number): number =>
     [0, true, true, true, 0]
   );
 
-  const glint = (seconds: number, moving: boolean) => {
+  const glow = (seconds: number, moving: boolean) => {
     blow(wind, seconds, moving);
 
-    return wind.glintPhase.value;
+    return wind.glowPhase.value;
   };
 
   expect(
-    'a glint flashes by the clock, round its own cycle; marked still where less motion’s asked for',
+    'a ruin’s glow brightens and fades by the clock, round its own cycle, from its faintest to its brightest and back; still, and steady, where less motion’s asked for',
     [
-      glint(0, true),
-      Math.abs(glint(GLINT.cycle / 4, true) - 0.25) < 1e-9,
-      Math.abs(glint(GLINT.cycle * 1000.5, true) - 0.5) < 1e-6,
-      glint(1234.5, false),
-      windUniforms({ u: 80, v: null }).glintPhase.value,
+      glow(0, true),
+      Math.abs(glow(GLOW.cycle / 4, true) - 0.25) < 1e-9,
+      Math.abs(glow(GLOW.cycle * 1000.5, true) - 0.5) < 1e-6,
+      glow(1234.5, false),
+      windUniforms({ u: 80, v: null }).glowPhase.value,
+      glowAt(0) === GLOW.low,
+      Math.abs(glowAt(0.5) - GLOW.high) < 1e-9,
+      glowAt(-1) === GLOW.still,
+      GLOW.low < GLOW.still && GLOW.still < GLOW.high,
     ],
-    [0, true, true, -1, -1]
+    [0, true, true, -1, -1, true, true, true, true]
   );
 }
 
@@ -261,43 +264,50 @@ const named = (...names: string[]) => names.map((_) => ({ _ })),
   );
 }
 
-// A ruin's glint, on a hut's square: its points marked in their sway, all about one middle on the square, over the
-//  ruin's highest point but for its own, and a little of the way across it; none on a square with no hut.
+// A ruin's glow, on a hut's square: laid apart from what's solid, round one middle on the square, a little over the
+//  land, brightest there and none at its edge, in one colour; none on a square with no hut.
 {
   const ruined = laid('Grassland', [], undefined, true),
-    points = swaysOf(ruined),
-    glinting = points.filter(({ tall }) => tall === GLINT_MARK),
-    middles = new Set(glinting.map(({ foot }) => foot.join(','))),
-    [mu, mv] = glinting[0]?.foot ?? [NaN, NaN],
-    // Its middle's height: each point's, less how far above it it is.
-    middleY = glinting.map(({ y, above }) => y - above),
-    // What else is laid under it, near it across the ground: the ruin's tower's top, its highest.
-    highest = Math.max(
-      ...points
-        .filter(
-          ({ tall }, point) =>
-            tall !== GLINT_MARK &&
-            Math.hypot(
-              ruined.positions[point * 3]! - mu!,
-              ruined.positions[point * 3 + 2]! - mv!
-            ) < 0.03
-        )
-        .map(({ y }) => y)
+    { positions, colours } = ruined.glow,
+    points = positions.length / 3,
+    // Its middle, the most solid of its points, and how far each other is from it, relative to the chunk's corner.
+    brightest = Array.from({ length: points }, (_, n) => n).reduce(
+      (best, n) => (colours[n * 4 + 3]! > colours[best * 4 + 3]! ? n : best),
+      0
     ),
-    reach = Math.max(...glinting.map(({ above }) => Math.abs(above)));
+    [mu, mv] = [positions[brightest * 3]!, positions[brightest * 3 + 2]!],
+    out = Array.from({ length: points }, (_, n) =>
+      Math.hypot(positions[n * 3]! - mu, positions[n * 3 + 2]! - mv)
+    ),
+    reach = Math.max(...out),
+    // How solid it is at its edge, and whether it thins the further out.
+    edge = Math.max(
+      ...out.flatMap((d, n) => (d > reach - 1e-6 ? [colours[n * 4 + 3]!] : []))
+    ),
+    thins = out.every(
+      (d, n) =>
+        d < reach / 2 - 1e-6 ||
+        colours[n * 4 + 3]! <= colours[brightest * 4 + 3]! * 0.8
+    ),
+    tints = new Set(
+      Array.from({ length: points }, (_, n) =>
+        [0, 1, 2].map((c) => colours[n * 4 + c]!.toFixed(4)).join(',')
+      )
+    );
 
   expect(
-    'a ruin has a glint: its points marked in their sway, all about one middle on its square, over the tower; a square without a hut has none',
+    'a ruin has a glow round it on its square, apart from what’s solid: brightest at its middle, thinning out to none at its edge, in one colour; a square without a hut has none',
     [
-      glinting.length > 20,
-      middles.size,
-      mu! > 1 && mu! < 2 && mv! > 3 && mv! < 4,
-      middleY.every((y) => Math.abs(y - middleY[0]!) < 1e-5),
-      Number.isFinite(highest) && middleY[0]! > highest,
-      reach > 0.01 && reach < 0.1,
-      swaysOf(laid('Grassland')).some(({ tall }) => tall === GLINT_MARK),
+      points >= 30 && points % 3 === 0,
+      // Relative to the chunk's corner at (16, 0): on the square at (17, 3).
+      mu > 1 && mu < 2 && mv > 3 && mv < 4,
+      reach > 0.1 && reach < 0.6,
+      edge,
+      thins,
+      tints.size,
+      laid('Grassland').glow.positions.length,
     ],
-    [true, 1, true, true, true, true, false]
+    [true, true, true, 0, true, 1, 0]
   );
 }
 
@@ -347,57 +357,32 @@ expect(
     [true, true, true, false, true, false, true, true]
   );
 
-  expect(
-    'a glint’s points are drawn as big as it is now about its middle, before they’re placed, and glow as brightly whatever lights them, by the phase the stage blows',
-    [
-      shader.vertexShader.includes(GLINT_GLSL),
-      shader.vertexShader.indexOf('if (sway.w < 0.0) {') >
-        shader.vertexShader.indexOf('windTransformed.xz += windLean(') &&
-        shader.vertexShader.indexOf('if (sway.w < 0.0) {') <
-          shader.vertexShader.indexOf(
-            'vec4 mvPosition = modelViewMatrix * vec4(windTransformed, 1.0);'
-          ),
-      shader.vertexShader.includes(
-        'windTransformed = glintMiddle + (transformed - glintMiddle) * glintShown.y;'
-      ),
-      shader.fragmentShader.includes('varying float vGlint;'),
-      shader.fragmentShader.indexOf(
-        'totalEmissiveRadiance += diffuseColor.rgb * vGlint;'
-      ) > shader.fragmentShader.indexOf('#include <emissivemap_fragment>'),
-      shader.fragmentShader.indexOf('#include <emissivemap_fragment>') >= 0,
-      shader.uniforms['glintPhase'] === wind.glintPhase,
-    ],
-    [true, true, true, true, true, true, true]
-  );
-
-  const depthMaterial = overlayDepthMaterial(),
-    depth = {
+  const glowing = glowMaterial(wind),
+    glowShader = {
       uniforms: {} as Record<string, unknown>,
-      vertexShader: ShaderLib.depth.vertexShader,
-      fragmentShader: ShaderLib.depth.fragmentShader,
+      vertexShader: ShaderLib.basic.vertexShader,
+      fragmentShader: ShaderLib.basic.fragmentShader,
     };
 
-  depthMaterial.onBeforeCompile(
-    depth as unknown as Parameters<typeof depthMaterial.onBeforeCompile>[0],
-    undefined as unknown as Parameters<typeof depthMaterial.onBeforeCompile>[1]
+  glowing.onBeforeCompile(
+    glowShader as unknown as Parameters<typeof glowing.onBeforeCompile>[0],
+    undefined as unknown as Parameters<typeof glowing.onBeforeCompile>[1]
   );
 
   expect(
-    'a glint casts no shadow: where the overlay’s shadows are cast, its points are all drawn at its middle, and a plant’s where it stands',
+    'a ruin’s glow adds its light, as solid as each point says and as bright as it is now by the phase the stage blows, writing no depth; fading into the haze rather than taking its colour',
     [
-      depth.vertexShader.includes('attribute vec4 sway;'),
-      depth.vertexShader.indexOf('if (sway.w < 0.0) {') >
-        depth.vertexShader.indexOf('#include <begin_vertex>') &&
-        depth.vertexShader.indexOf('if (sway.w < 0.0) {') <
-          depth.vertexShader.indexOf('#include <project_vertex>'),
-      depth.vertexShader.includes(
-        'transformed = vec3(sway.x, transformed.y - sway.z, sway.y);'
-      ),
-      depth.vertexShader.includes('windLean('),
-      depthMaterial.customProgramCacheKey() !==
-        material.customProgramCacheKey(),
+      glowing.blending === AdditiveBlending,
+      glowing.transparent && !glowing.depthWrite && glowing.vertexColors,
+      glowShader.uniforms['glowPhase'] === wind.glowPhase,
+      glowShader.fragmentShader.indexOf('diffuseColor.a *= glowPhase < 0.0') >
+        glowShader.fragmentShader.indexOf('#include <color_fragment>'),
+      glowShader.fragmentShader.includes('#include <color_fragment>'),
+      glowShader.fragmentShader.includes('#include <fog_fragment>'),
+      glowShader.fragmentShader.includes('gl_FragColor.a *= 1.0 - glowFog;'),
+      glowing.customProgramCacheKey() !== material.customProgramCacheKey(),
     ],
-    [true, true, true, false, true]
+    [true, true, true, true, true, false, true, true]
   );
 
   // A set's plants', two models of different heights.

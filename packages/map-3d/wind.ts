@@ -5,7 +5,7 @@
 //  overlay's, for the built-in set's plants laid in it (`OverlayMesh#sway`), and a set's plants' models' (`stage.ts`).
 //  Where less motion's asked for, they still lean, but stay as they are.
 
-import { glintPhase } from './glint';
+import { glowPhase } from './glow';
 
 /** The wind (`windLean` in `WIND_GLSL`). */
 export const WIND = {
@@ -37,12 +37,12 @@ export const isStill = (plant: string): boolean =>
 
 /**
  * The uniforms that move the plants (`blow`): how far through a gust's cycle, and the gusts' waves across the land; and
- *  the glints over ruins with them (`glint.ts`), as they're laid with the plants.
+ *  how far through its cycle the glow round a ruin is (`glow.ts`), as it's still where they are.
  */
 export type WindUniforms = {
   windPhase: { value: number };
   windWave: { value: [number, number] };
-  glintPhase: { value: number };
+  glowPhase: { value: number };
 };
 
 /**
@@ -66,7 +66,7 @@ export const windUniforms = (period: {
 
   return {
     windPhase: { value: 0 },
-    glintPhase: { value: -1 },
+    glowPhase: { value: -1 },
     windWave: {
       value: [
         waves(period.u, across),
@@ -80,7 +80,7 @@ export const windUniforms = (period: {
 
 /**
  * The plants moved to how the wind's blown by `seconds`, by the clock; or, where it's not `moving` (less motion asked
- *  for), as they stand at its start, still. The glints with them (`glintPhase`), shining steadily where they're still.
+ *  for), as they stand at its start, still. The glow round a ruin with them (`glowPhase`), steady where they're still.
  */
 export const blow = (
   uniforms: WindUniforms,
@@ -89,7 +89,7 @@ export const blow = (
 ): void => {
   // The way through a cycle, worked out here, where the clock's a double, so it's as smooth however long it's run.
   uniforms.windPhase.value = moving ? (seconds / WIND.cycle) % 1 : 0;
-  uniforms.glintPhase.value = glintPhase(seconds, moving);
+  uniforms.glowPhase.value = glowPhase(seconds, moving);
 };
 
 const glslNumber = (value: number): string =>

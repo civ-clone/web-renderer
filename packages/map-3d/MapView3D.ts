@@ -4340,7 +4340,7 @@ export class MapView3D implements MapRenderer {
 
   // The plants swaying in the wind (`Stage#blowPlants`), as it's blown by `now`; still, where they may not idle now
   //  (less motion asked for), or the camera's further out than they're swayed for (`#swaying`), so what's drawn then
-  //  (a ruin's glint, mid-flash, say) isn't left as the last frame had it.
+  //  (a ruin's glow, at its brightest, say) isn't left as the last frame had it.
   #sway(now: number): void {
     this.#stage.blowPlants?.(
       now / 1000,

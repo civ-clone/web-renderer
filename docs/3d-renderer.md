@@ -1151,15 +1151,16 @@ How plants are placed:
   - **Overgrown:** moss along its tops and ivy down its walls, a tree beside its middle and what grows low about its
     stones, each as its terrain grows (`RUIN_GROWTH`, through the set's plants): no moss or ivy in a desert, and no
     tree where none would grow.
-  - **A glint** (`glint.ts`), to catch the eye while it's yet to be found: a small pale gold star of three spikes
-    crossed, over the tower's broken top (`RUIN_GLINT`). Every 2.6 seconds (`GLINT.cycle`) it flashes, half again as
-    big and over twice as bright, each ruin out of step with the others; between flashes it's smaller and faint. It
-    glows whatever lights it. Where less motion's asked for it shines steadily, at its laid size, nearly as brightly,
-    so it's still seen. It's laid with the overlay's plants, its points marked as a glint in their sway
-    (`GLINT_MARK`), and drawn by the overlay's shaders with the wind's uniforms (`glintPhase`, set by `blow`), so its
-    square's chunk is drawn again while it's in sight, as one with plants that sway is. Being light, it casts no
-    shadow: the overlay's shadows are cast by its own depth material (`overlayDepthMaterial`), which draws a glint's
-    points all at its middle. It goes with the hut, when the hut's entered.
+  - **A glow** (`glow.ts`), to catch the eye while it's yet to be found: a soft pool of warm gold light on the land
+    round the ruin, 2.4 times as far across as the ruin's room (`RUIN_GLOW`), brightest at its middle and thinning to
+    nothing at its edge. It's laid in the overlay as smog is (`Layer#haze`, into `OverlayMesh#glow`, smooth rather than
+    in wisps), and drawn adding its light to the land and what's on it (`glowMaterial`, additive, writing no depth), so
+    the ruin's stones and what grows round it stand in it rather than being hidden. Over 3.6 seconds (`GLOW.cycle`) it
+    slowly brightens and fades, from a third of its light to all of it, by the wind's uniforms (`glowPhase`, set by
+    `blow`), so its square's chunk is drawn again while it's in sight, as one with plants that sway is. Where less
+    motion's asked for, or the camera's drawn back past where plants sway, it shines steadily at 0.7 of its light, so
+    it's still seen. In the distance it fades into the haze with the land, rather than taking the haze's colour, which
+    added would brighten it. It goes with the hut, when the hut's entered.
 
 ### 5.3 Rivers
 

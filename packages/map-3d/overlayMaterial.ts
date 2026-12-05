@@ -3,14 +3,12 @@
 //  furrows, streaks and patches over their colour, lit by their bumps (`terrain/surfaces.ts`'s `fieldTexture`). Which
 //  way each point's rows run is in its `grain` (`OverlayMesh#grain`); none, for what isn't a field's rows, draws it
 //  plain. And the built-in set's plants laid in it sway in the wind (`wind.ts`), by where each point's plant stands
-//  and how far up it it is (`OverlayMesh#sway`); none for the rest. A glint over a ruin (`glint.ts`), marked in its
-//  points' sway, flashes now and then, glowing whatever lights it.
+//  and how far up it it is (`OverlayMesh#sway`); none for the rest.
 
 import {
   DataTexture,
   LinearFilter,
   LinearMipmapLinearFilter,
-  MeshDepthMaterial,
   MeshStandardMaterial,
   NoColorSpace,
   RGBAFormat,
@@ -18,7 +16,6 @@ import {
   UnsignedByteType,
 } from 'three';
 import { FIELD_TILE, SURFACE_SIZE, fieldTexture } from './terrain/surfaces';
-import { GLINT_GLSL } from './glint';
 import { WIND_GLSL, WindUniforms, replaced, windUniforms } from './wind';
 
 // The fields' texture, made once for the page: it's the same for every world.
@@ -65,15 +62,13 @@ export const overlayMaterial = (
     shader.uniforms['fieldTile'] = { value: FIELD_TILE };
     shader.uniforms['windPhase'] = wind.windPhase;
     shader.uniforms['windWave'] = wind.windWave;
-    shader.uniforms['glintPhase'] = wind.glintPhase;
     shader.vertexShader = `attribute vec2 grain;
 attribute vec2 grainShift;
 attribute vec4 sway;
 varying vec2 vGrain;
 varying vec2 vGrainShift;
 varying vec2 vFieldGround;
-varying float vGlint;
-${WIND_GLSL}${GLINT_GLSL}${replaced(
+${WIND_GLSL}${replaced(
       replaced(
         shader.vertexShader,
         '#include <begin_vertex>',
@@ -91,16 +86,6 @@ ${WIND_GLSL}${GLINT_GLSL}${replaced(
       //  on a plain mesh, so three.js's chunk's instancing and batching are left out: not for an instanced one.
       `vec3 windTransformed = transformed;
   windTransformed.xz += windLean((modelMatrix * vec4(sway.x, 0.0, sway.y, 1.0)).xz, sway.xy, sway.z, sway.w);
-  // A glint's point (its sway marked so, \`glint.ts\`), drawn as big as it is now about its middle, where its plant's
-  //  foot would be, and glowing as brightly.
-  vGlint = 0.0;
-  if (sway.w < 0.0) {
-    vec2 glintShown = glintNow(sway.xy);
-    vec3 glintMiddle = vec3(sway.x, transformed.y - sway.z, sway.y);
-
-    windTransformed = glintMiddle + (transformed - glintMiddle) * glintShown.y;
-    vGlint = glintShown.x;
-  }
   vec4 mvPosition = modelViewMatrix * vec4(windTransformed, 1.0);
   gl_Position = projectionMatrix * mvPosition;`
     )}`;
@@ -109,7 +94,6 @@ uniform float fieldTile;
 varying vec2 vGrain;
 varying vec2 vGrainShift;
 varying vec2 vFieldGround;
-varying float vGlint;
 ${shader.fragmentShader
   .replace(
     '#include <color_fragment>',
@@ -122,12 +106,6 @@ ${shader.fragmentShader
   vec2 fieldAt = (fieldOnChunk + vGrainShift) / fieldTile;
   vec4 fieldDetail = texture2D(fieldGrain, fieldAt);
   diffuseColor.rgb *= mix(1.0, 0.5 + fieldDetail.r, fieldShare);`
-  )
-  .replace(
-    '#include <emissivemap_fragment>',
-    `#include <emissivemap_fragment>
-  // A glint glows in its own colour, whatever lights it.
-  totalEmissiveRadiance += diffuseColor.rgb * vGlint;`
   )
   .replace(
     '#include <roughnessmap_fragment>',
@@ -150,30 +128,6 @@ ${shader.fragmentShader
   material.customProgramCacheKey = () => 'overlay-field-grain';
 
   return { material, grain };
-};
-
-/**
- * What's laid on the land's material as the sun's shadows are cast (an overlay mesh's `customDepthMaterial`): as three.js
- *  casts them, but a glint (`glint.ts`), which is light, casts none: its points drawn all at its middle, so it's
- *  nothing there. Clipped as what's drawn with it is, as three.js gives it that material's clipping planes.
- */
-export const overlayDepthMaterial = (): MeshDepthMaterial => {
-  const material = new MeshDepthMaterial();
-
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = `attribute vec4 sway;
-${replaced(
-  shader.vertexShader,
-  '#include <begin_vertex>',
-  `#include <begin_vertex>
-  if (sway.w < 0.0) {
-    transformed = vec3(sway.x, transformed.y - sway.z, sway.y);
-  }`
-)}`;
-  };
-  material.customProgramCacheKey = () => 'overlay-depth-glint';
-
-  return material;
 };
 
 export default overlayMaterial;
