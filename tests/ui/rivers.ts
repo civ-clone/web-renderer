@@ -3207,7 +3207,7 @@ ids.forEach((topologyId) => {
         (share, at) => at === 0 || upstream[at - 1]! - share < 0.25
       ),
       ponded.courses().length,
-      ponded.courses()[0]!.course.pond !== undefined,
+      (ponded.courses()[0]!.course.pond ?? null) !== null,
       Array.from({ length: 21 * 21 }, (_, at) =>
         pondWater.mouth(8.5 + (at % 21) * 0.1, 1.5 + Math.floor(at / 21) * 0.1)
       ).every((share) => share === 0),
