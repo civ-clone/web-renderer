@@ -309,20 +309,19 @@ ids.forEach((topologyId) => {
       fine = steepest(0.025),
       between = relief.sample(...layout.centre(lakeX - 1, 4)).lake,
       // The least of the lake's own water that's a lake's: on its square, under the sea's level.
-      own = Math.min(
-        ...Array.from({ length: 41 * 41 }, (_, at) => [
-          lu - 1 + (at % 41) * 0.05,
-          lv - 1 + Math.floor(at / 41) * 0.05,
-        ])
-          .filter(([u, v]) => {
-            const [x, y] = layout.tileAt(u!, v!) ?? [-1, -1];
+      owned = Array.from({ length: 41 * 41 }, (_, at) => [
+        lu - 1 + (at % 41) * 0.05,
+        lv - 1 + Math.floor(at / 41) * 0.05,
+      ])
+        .filter(([u, v]) => {
+          const [x, y] = layout.tileAt(u!, v!) ?? [-1, -1];
 
-            return x === lakeX && y === 4;
-          })
-          .map(([u, v]) => relief.sample(u!, v!))
-          .filter(({ height }) => height < 0)
-          .map(({ lake }) => lake)
-      );
+          return x === lakeX && y === 4;
+        })
+        .map(([u, v]) => relief.sample(u!, v!))
+        .filter(({ height }) => height < 0)
+        .map(({ lake }) => lake),
+      own = Math.min(...owned);
 
     expect(
       `${topologyId}, ${
@@ -333,9 +332,10 @@ ids.forEach((topologyId) => {
         // As steep as the land makes it, 0.18 at most here, not a step: switching from the land's share to the
         //  water's where a water square's reach begins stepped 0.48 on the hex grid.
         coarse < 0.25,
-        fine / coarse < 0.6,
+        fine / coarse < 0.55,
         between > 0 && between < 1,
-        lakeX === 4 ? own > 0.99 : own > 0.85 && own < 0.95,
+        owned.length > 0 &&
+          (lakeX === 4 ? own > 0.99 : own > 0.85 && own < 0.95),
       ],
       [true, true, true, true, true]
     );
