@@ -1499,7 +1499,10 @@ How plants are placed:
       into the sea, and out of it where it has, as the lake drains through the river. How many squares drain through
       each (`drainageOf`, for its width, above) is worked out from the same ways, before any course is made: each square
       counts itself and every square draining into it, through every neighbour a square further from where its network
-      drains, each counted once, so a river's never narrower downstream and never counts more than its network. Relief
+      drains, each counted once, so a river's never narrower downstream and never counts more than its network. Past
+      `DRAINAGE_CAP` (64) it counts no further: as far past the 12 a river's widest from as keeps every width, and so a
+      great clump of river squares, as only a made map has, costs as much as its size, not its size squared (#1589: a
+      block of 60 by 60 takes about 15 ms on each update, where it took 2 to 7 s). Relief
       works the ways out again over every river whenever its rivers are made again (`ReliefMap#courses`, each course's
       `flow`, 1 along its points, -1 back along them, 0 still): a mouth seen, or a lake joined to the sea, can turn a
       river round far off, so every square a course that's turned reaches into has changed too, and its water's laid
