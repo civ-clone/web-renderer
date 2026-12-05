@@ -48,7 +48,7 @@ import {
 import { ChunkMesh } from './terrain/chunks';
 import { puffAt } from './markers/puff';
 import landMaterial from './landMaterial';
-import makeOverlayMaterial from './overlayMaterial';
+import makeOverlayMaterial, { overlayDepthMaterial } from './overlayMaterial';
 import { blow, isStill, leanInstances, windUniforms } from './wind';
 import { HighlightMesh } from './highlight';
 import { Tone, litColours } from './battleLights';
@@ -956,6 +956,8 @@ export const createStage: StageFactory = (
     // What's laid on the land, and its fields' texture (`overlayMaterial.ts`), its plants swaying in the wind.
     { material: overlayMaterial, grain: fieldGrain } =
       makeOverlayMaterial(wind),
+    // Its shadows, which its glints don't cast (`glint.ts`).
+    overlayDepth = overlayDepthMaterial(),
     // Smog over pollution: see-through, each point as solid as it says, its colour lit by nothing, as haze is; drawn
     //  after what's solid, writing no depth, so what's behind it shows through and its layers don't hide each other.
     //  Clipped past a pole the view's stopped at, as what's laid on the land is.
@@ -2367,8 +2369,9 @@ export const createStage: StageFactory = (
               model.parts.some(({ material }) => material.userData[SWAYS])
             );
 
-          // Its specials, huts and mines cast shadows; what's laid flat takes the land's.
+          // Its specials, huts and mines cast shadows, but not its glints; what's laid flat takes the land's.
           drawn.castShadow = true;
+          drawn.customDepthMaterial = overlayDepth;
           drawn.receiveShadow = true;
 
           if (ditches !== null) {
@@ -3267,6 +3270,7 @@ export const createStage: StageFactory = (
       overlayMaterial.dispose();
       fieldGrain.dispose();
       hazeMaterial.dispose();
+      overlayDepth.dispose();
       smokeMaterial.depth.dispose();
       smokeMaterial.colour.dispose();
       plantModels.forEach(({ parts }) =>

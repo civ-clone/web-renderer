@@ -10,6 +10,7 @@ import {
   DataTexture,
   LinearFilter,
   LinearMipmapLinearFilter,
+  MeshDepthMaterial,
   MeshStandardMaterial,
   NoColorSpace,
   RGBAFormat,
@@ -149,6 +150,30 @@ ${shader.fragmentShader
   material.customProgramCacheKey = () => 'overlay-field-grain';
 
   return { material, grain };
+};
+
+/**
+ * What's laid on the land's material as the sun's shadows are cast (an overlay mesh's `customDepthMaterial`): as three.js
+ *  casts them, but a glint (`glint.ts`), which is light, casts none: its points drawn all at its middle, so it's
+ *  nothing there. Clipped as what's drawn with it is, as three.js gives it that material's clipping planes.
+ */
+export const overlayDepthMaterial = (): MeshDepthMaterial => {
+  const material = new MeshDepthMaterial();
+
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = `attribute vec4 sway;
+${replaced(
+  shader.vertexShader,
+  '#include <begin_vertex>',
+  `#include <begin_vertex>
+  if (sway.w < 0.0) {
+    transformed = vec3(sway.x, transformed.y - sway.z, sway.y);
+  }`
+)}`;
+  };
+  material.customProgramCacheKey = () => 'overlay-depth-glint';
+
+  return material;
 };
 
 export default overlayMaterial;

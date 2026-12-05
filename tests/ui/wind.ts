@@ -19,7 +19,9 @@ import overlayMesh, {
   OverlayPlace,
   PLANT_HEIGHT,
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
-import overlayMaterial from '@civ-clone/ui-map-3d/overlayMaterial';
+import overlayMaterial, {
+  overlayDepthMaterial,
+} from '@civ-clone/ui-map-3d/overlayMaterial';
 import {
   STILL_PLANTS,
   WIND,
@@ -366,6 +368,36 @@ expect(
       shader.uniforms['glintPhase'] === wind.glintPhase,
     ],
     [true, true, true, true, true, true, true]
+  );
+
+  const depthMaterial = overlayDepthMaterial(),
+    depth = {
+      uniforms: {} as Record<string, unknown>,
+      vertexShader: ShaderLib.depth.vertexShader,
+      fragmentShader: ShaderLib.depth.fragmentShader,
+    };
+
+  depthMaterial.onBeforeCompile(
+    depth as unknown as Parameters<typeof depthMaterial.onBeforeCompile>[0],
+    undefined as unknown as Parameters<typeof depthMaterial.onBeforeCompile>[1]
+  );
+
+  expect(
+    'a glint casts no shadow: where the overlay’s shadows are cast, its points are all drawn at its middle, and a plant’s where it stands',
+    [
+      depth.vertexShader.includes('attribute vec4 sway;'),
+      depth.vertexShader.indexOf('if (sway.w < 0.0) {') >
+        depth.vertexShader.indexOf('#include <begin_vertex>') &&
+        depth.vertexShader.indexOf('if (sway.w < 0.0) {') <
+          depth.vertexShader.indexOf('#include <project_vertex>'),
+      depth.vertexShader.includes(
+        'transformed = vec3(sway.x, transformed.y - sway.z, sway.y);'
+      ),
+      depth.vertexShader.includes('windLean('),
+      depthMaterial.customProgramCacheKey() !==
+        material.customProgramCacheKey(),
+    ],
+    [true, true, true, false, true]
   );
 
   // A set's plants', two models of different heights.

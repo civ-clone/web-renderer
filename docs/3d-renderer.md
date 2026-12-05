@@ -1157,8 +1157,9 @@ How plants are placed:
     glows whatever lights it. Where less motion's asked for it shines steadily, at its laid size, nearly as brightly,
     so it's still seen. It's laid with the overlay's plants, its points marked as a glint in their sway
     (`GLINT_MARK`), and drawn by the overlay's shaders with the wind's uniforms (`glintPhase`, set by `blow`), so its
-    square's chunk is drawn again while it's in sight, as one with plants that sway is. It goes with the hut, when
-    the hut's entered.
+    square's chunk is drawn again while it's in sight, as one with plants that sway is. Being light, it casts no
+    shadow: the overlay's shadows are cast by its own depth material (`overlayDepthMaterial`), which draws a glint's
+    points all at its middle. It goes with the hut, when the hut's entered.
 
 ### 5.3 Rivers
 
