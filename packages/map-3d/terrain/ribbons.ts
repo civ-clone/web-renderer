@@ -67,6 +67,13 @@ export const RIVER_LIFT = 0.004;
  */
 export const RAPIDS = { from: 0.13, full: 0.25 } as const;
 
+/**
+ * How high over the sea's level a river's water is where it stops breaking white (`from`), down to none at all (`to`):
+ *  by the sea it's slack, however its bed tilts under it. A mouth's water, there, lies on land a hair over the sea's
+ *  level or under it, tilting as steeply as about 0.16 across its bed on some bends (#1572).
+ */
+export const SLACK = { from: 0.01, to: 0.006 } as const;
+
 // How far either side of a point its water's slope is taken, as a share of the land's spacing.
 const PROBE = 1 / 32;
 
@@ -94,7 +101,10 @@ export const foamAt = (ground: Ground, u: number, v: number): number => {
       (water(u, v + ev) - water(u, v - ev)) / (ev * 2)
     );
 
-  return smooth((slope - RAPIDS.from) / (RAPIDS.full - RAPIDS.from));
+  return (
+    smooth((slope - RAPIDS.from) / (RAPIDS.full - RAPIDS.from)) *
+    smooth((water(u, v) - SLACK.to) / (SLACK.from - SLACK.to))
+  );
 };
 
 // How many sides a pool has, and the disc at each end of a course where it joins others.

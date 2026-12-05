@@ -1,0 +1,1 @@
+{"version":"0.1.0@7f820816","date":"2026-12-05T19:56:08.000Z","localChanges":["chore: work towards a 3D map, not offered yet: under ?3d=1 a river's water stays under its banks however its course bends, and a mouth's colour turns to the sea's without a jump (#1591)"],"externalChanges":{}}
