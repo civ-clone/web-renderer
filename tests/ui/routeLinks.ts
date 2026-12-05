@@ -18,8 +18,11 @@ import {
 } from '@civ-clone/ui-map-3d/overlay/routeLinks';
 import Land from '@civ-clone/ui-map-3d/Land';
 import {
+  JUNCTION_ANGLES,
   JUNCTION_GAIN,
+  JUNCTION_LENGTH,
   JUNCTION_RINGS,
+  JUNCTION_SAMPLES,
   junctionOf,
 } from '@civ-clone/ui-map-3d/overlay/junctions';
 import { leavingWay } from '@civ-clone/ui-map-3d/ways';
@@ -751,6 +754,131 @@ const drawnBy = (land: Land, world: World): string[] => {
         JSON.stringify(onPeak),
     ],
     [[0, 0], [0, 0], true, true, true, true]
+  );
+}
+
+// Where routes meet is found as though every place were read whole (#1506): a place's land is read no further once it
+//  can't be taken, which changes nothing, on 200 lands of a few peaks each, at random, with two to four ways out; and
+//  on a peak at the middle, it reads less than every place whole would.
+{
+  // Every place read whole, as it was.
+  const whole = (
+      ends: readonly (readonly [number, number])[],
+      heightAt: (u: number, v: number) => number
+    ): [number, number] => {
+      const crossed = (u: number, v: number) => {
+          let highest = -Infinity,
+            length = 0;
+
+          ends.forEach(([eu, ev]) => {
+            for (let step = 0; step <= JUNCTION_SAMPLES; step++) {
+              const t = step / JUNCTION_SAMPLES;
+
+              highest = Math.max(
+                highest,
+                heightAt(u + (eu - u) * t, v + (ev - v) * t)
+              );
+            }
+
+            length += Math.hypot(eu - u, ev - v);
+          });
+
+          return [highest, length] as const;
+        },
+        [middle, middleLength] = crossed(0, 0),
+        lowest = Math.max(...ends.map(([eu, ev]) => heightAt(eu, ev)));
+
+      if (middle - lowest < JUNCTION_GAIN) {
+        return [0, 0];
+      }
+
+      let best: [number, number] = [0, 0],
+        bestHighest = middle,
+        bestScore = middle + JUNCTION_LENGTH * middleLength;
+
+      JUNCTION_RINGS.forEach((radius) => {
+        for (let at = 0; at < JUNCTION_ANGLES; at++) {
+          const angle = (at * 2 * Math.PI) / JUNCTION_ANGLES,
+            du = Math.cos(angle) * radius,
+            dv = Math.sin(angle) * radius,
+            [highest, length] = crossed(du, dv),
+            score = highest + JUNCTION_LENGTH * length;
+
+          if (score < bestScore) {
+            best = [du, dv];
+            bestHighest = highest;
+            bestScore = score;
+          }
+        }
+      });
+
+      return middle - bestHighest >= JUNCTION_GAIN ? best : [0, 0];
+    },
+    // A seeded number from 0 to 1.
+    random = (n: number) => {
+      const x = Math.sin(n * 12.9898) * 43758.5453;
+
+      return x - Math.floor(x);
+    },
+    edges: [number, number][] = [
+      [0, -0.5],
+      [0.5, 0],
+      [0, 0.5],
+      [-0.5, 0],
+      [0.5, -0.5],
+      [-0.5, 0.5],
+    ],
+    lands = Array.from({ length: 200 }, (_, land) => {
+      const peaks = Array.from({ length: 1 + (land % 3) }, (_, peak) => [
+          (random(land * 31 + peak * 7) - 0.5) * 0.6,
+          (random(land * 31 + peak * 7 + 1) - 0.5) * 0.6,
+          0.3 + random(land * 31 + peak * 7 + 2) * 0.6,
+        ]),
+        heightAt = (u: number, v: number) =>
+          Math.max(
+            0,
+            ...peaks.map(
+              ([pu, pv, top]) => top! - 2 * Math.hypot(u - pu!, v - pv!)
+            )
+          ),
+        ends = edges.filter((_, at) => random(land * 17 + at) < 0.5 || at < 2);
+
+      return [junctionOf([0, 0], ends, heightAt), whole(ends, heightAt)];
+    }),
+    differ = lands.flatMap(([found, read], land) =>
+      JSON.stringify(found) === JSON.stringify(read) ? [] : [land]
+    ),
+    // Those where they meet off the middle, so the places round it were weighed against each other.
+    moved = lands.filter(
+      ([found]) => found![0] !== 0 || found![1] !== 0
+    ).length;
+  let reads = 0;
+
+  junctionOf(
+    [0, 0],
+    [
+      [0, -0.5],
+      [0, 0.5],
+    ],
+    (u, v) => {
+      reads++;
+
+      return Math.max(0, 0.8 - 2 * Math.hypot(u, v));
+    }
+  );
+
+  expect(
+    'where routes meet is as though every place were read whole, on 200 lands; on a peak, reading less than that',
+    [
+      differ,
+      moved > 20,
+      reads <
+        (1 + JUNCTION_RINGS.length * JUNCTION_ANGLES) *
+          2 *
+          (JUNCTION_SAMPLES + 1) +
+          2,
+    ],
+    [[], true, true]
   );
 }
 
