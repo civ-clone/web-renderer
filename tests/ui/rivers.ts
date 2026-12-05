@@ -3218,8 +3218,9 @@ ids.forEach((topologyId) => {
 
 // Wherever a river's water gives way to the sea's surface (#1538, `riverHidden`: the land under it, and the sea's
 //  texture there, both under the sea's level), the sea reads it as a river's mouth, as it reads each point's share
-//  between the land's points round it, so it draws no foam and isn't clear there: over 0.7 everywhere, and over 0.9 but
-//  where a point's at its bank and the land's points round it reach past its water. Mouths or not, as one coming up
+//  between the land's points round it, so it draws no foam and isn't clear there: over 0.9 but where a point's at its
+//  bank and the land's points round it reach past its water, and over 0.6 there (as low as 0.67 on other debug worlds;
+//  reading the texture half a texel off gives 0.28 to 0.57). Mouths or not, as one coming up
 //  from under the sea's level that isn't a mouth gives way to it too. On debug worlds, every chunk.
 (
   [
@@ -3255,10 +3256,15 @@ ids.forEach((topologyId) => {
     grid = chunkGrid(layout, 50),
     { spacingU, spacingV } = grid,
     columns = Math.round(layout.period().u / spacingU),
+    // Down too where the world wraps over its poles, as the texture does.
+    period = layout.period().v,
+    rows = period === null ? null : Math.round(period / spacingV),
     // The land's points by where they are on the world's grid: how high, and how much of a mouth.
     land = new Map<string, [number, number]>(),
     keyOf = (column: number, row: number) =>
-      `${((column % columns) + columns) % columns},${row}`,
+      `${((column % columns) + columns) % columns},${
+        rows === null ? row : ((row % rows) + rows) % rows
+      }`,
     rivers: [number, number, number][] = [];
 
   for (let j = 0; j < grid.chunksV; j++) {
@@ -3317,10 +3323,10 @@ ids.forEach((topologyId) => {
       .map(([, , share]) => share!);
 
   expect(
-    `${topologyId} (seed ${seed}): wherever a river’s water gives way to the sea’s surface, the sea reads it as a mouth: over 0.7, and over 0.9 but at its banks`,
+    `${topologyId} (seed ${seed}): wherever a river’s water gives way to the sea’s surface, the sea reads it as a mouth: over 0.9 but at its banks, and over 0.6 there`,
     [
       hidden.length > 100,
-      Math.min(...hidden) > 0.7,
+      Math.min(...hidden) > 0.6,
       hidden.filter((share) => share < 0.9).length < hidden.length * 0.2,
     ],
     [true, true, true]
