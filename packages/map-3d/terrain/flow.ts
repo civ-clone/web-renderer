@@ -32,10 +32,10 @@ export const flowsOf = (
 
 /**
  * How the rivers of `links` drain (#1572): which way each course flows (`flows`, as `flowsOf` says), and how many river
- *  squares drain through each (`through`), itself and every one upstream of it. Each square drains on through one
- *  neighbour a step nearer to where its network drains, the first by its place where there are several, so a block of
- *  rivers, every square joined to every one beside it, still drains as a tree; a square with none (where its network
- *  drains, or a divide) drains no further. A network meeting neither the sea nor a lake, which drains to its lowest
+ *  squares drain through each (`through`), itself and every one upstream of it, each counted once. A square's water
+ *  flows into every neighbour a step nearer to where its network drains, so it's counted in each of them, and through a
+ *  block of rivers, every square joined to every one beside it, no river's narrower downstream and none counts more
+ *  than its network. A network meeting neither the sea nor a lake, which drains to its lowest
  *  square by the levels its courses give their ends, has 1 through each: where it goes is unknown, most likely through
  *  squares not yet seen, so it's no bigger anywhere, and how much drains through each square never hangs on the levels.
  */
@@ -149,30 +149,27 @@ export const drainageOf = (
     }
   });
 
-  // How many squares drain through each: from the furthest from where it drains in, each adding its own to the one it
-  //  drains on through. A square with more than one nearer neighbour flows into each of them, so the others are
-  //  raised to at least its count too, and no river is narrower downstream.
-  const through = new Map<number, number>(),
-    floor = new Map<number, number>(),
+  // How many squares drain through each: itself and every square upstream of it, each counted once. From the furthest
+  //  from where it drains in, each takes those draining into every neighbour a step further out, as its water flows
+  //  into each of its nearer neighbours, so no river is narrower downstream.
+  const upstream = new Map<number, Set<number>>(),
+    through = new Map<number, number>(),
     furthestFirst = [...distance.keys()].sort(
       (a, b) => distance.get(b)! - distance.get(a)! || a - b
     );
 
   furthestFirst.forEach((at) => {
-    const here = Math.max((through.get(at) ?? 0) + 1, floor.get(at) ?? 0),
-      out = distance.get(at)! - 1,
-      [on, ...others] = (joined.get(at) ?? [])
-        .filter((there) => distance.get(there) === out)
-        .sort((a, b) => a - b);
+    const here = new Set([at]),
+      further = distance.get(at)! + 1;
 
-    through.set(at, here);
-
-    if (on !== undefined && drains.get(at) === true) {
-      through.set(on, (through.get(on) ?? 0) + here);
-      others.forEach((there) =>
-        floor.set(there, Math.max(floor.get(there) ?? 0, here))
-      );
+    if (drains.get(at) === true) {
+      (joined.get(at) ?? [])
+        .filter((there) => distance.get(there) === further)
+        .forEach((there) => upstream.get(there)!.forEach((n) => here.add(n)));
     }
+
+    upstream.set(at, here);
+    through.set(at, here.size);
   });
 
   return { flows, through };

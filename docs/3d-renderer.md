@@ -1477,12 +1477,12 @@ How plants are placed:
       and a pond are. A mouth into the sea runs into it; one into a lake runs into it where its network has no mouth
       into the sea, and out of it where it has, as the lake drains through the river. How many squares drain through
       each (`drainageOf`, for its width, above) is worked out from the same ways, before any course is made: each square
-      drains on through one neighbour a square nearer to where its network drains, the first by its place where there
-      are several, so a block of rivers drains as a tree. Relief works the ways out again
-      over every river whenever its rivers are made again (`ReliefMap#courses`, each course's `flow`, 1 along its
-      points, -1 back along them, 0 still): a mouth seen, or a lake joined to the sea, can turn a river round far off,
-      so every square a course that's turned reaches into has changed too, and its water's laid again. So a river can
-      turn round as the world's found.
+      counts itself and every square draining into it, through every neighbour a square further from where its network
+      drains, each counted once, so a river's never narrower downstream and never counts more than its network. Relief
+      works the ways out again over every river whenever its rivers are made again (`ReliefMap#courses`, each course's
+      `flow`, 1 along its points, -1 back along them, 0 still): a mouth seen, or a lake joined to the sea, can turn a
+      river round far off, so every square a course that's turned reaches into has changed too, and its water's laid
+      again. So a river can turn round as the world's found.
     - **At each point** (`waterOf`, `RibbonMesh#flow`): the way its course runs there as it flows, a unit long within a
       single course's water. Each course's way counts fully across its water and falls smoothly to nothing `FLOW_REACH`
       (0.3) past its edge, so the water flows as strongly at its banks as down its middle. Where courses meet it turns

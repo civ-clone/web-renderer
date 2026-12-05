@@ -1,8 +1,8 @@
 // Rivers flowing on the 3D map (#1509, #1365), without a GPU to draw them:
 //  - which way each course flows (`flowsOf`): down its network to the sea, or, meeting none, to a lake, or, meeting
 //    neither, to its lowest square; still at a divide, and as a pool; a lake drains out through a river to the sea;
-//  - how many squares drain through each (`drainageOf`, #1572): itself and all upstream, as a tree through a block
-//    with every other nearer square taking at least as many, and 1 through each of a network meeting no water;
+//  - how many squares drain through each (`drainageOf`, #1572): itself and all upstream, each once, through a
+//    block too, and 1 through each of a network meeting no water;
 //  - on each grid, relief gives each course its way, and a mouth seen far off turns a river round, listing every square
 //    its water reaches as changed, so it's laid again;
 //  - each point of its water says which way it flows, a unit long down its middle, and still in a pool;
@@ -422,7 +422,7 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
     );
 
   expect(
-    'as many squares drain through each as are upstream of it and itself: along a line to the sea; more below where another joins; through a block of rivers as a tree, the first nearer square taking it on and every other nearer square at least as many; to a lake as to the sea; and 1 through each of a network meeting no water',
+    'as many squares drain through each as are upstream of it and itself: along a line to the sea; more below where another joins; through a block of rivers, each square once, into every nearer square; to a lake as to the sea; and 1 through each of a network meeting no water',
     [
       // A line, 1 to 5, to the sea past 5.
       linked(
@@ -472,7 +472,7 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
         ],
         []
       ),
-      // The block fed by 10 to 13 at 1: 3 takes on 1's 5 too, as 1 flows into it.
+      // The block fed by 10 to 13 at 1: 2 and 3 each take on 1's 5, as 1 flows into both, and 4 counts each square once.
       linked(
         [
           [10, 11],
@@ -486,7 +486,7 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
         ],
         [[4, 0]]
       ),
-      // 6 to 8 to 5, which is beside 1 and 4, each to the sea: 4 takes on 5's 4 too, as 5 flows into it.
+      // 6 to 8 to 5, which is beside 1 and 4, each to the sea: both take on 5's 4, as 5 flows into both.
       linked(
         [
           [6, 7],
@@ -504,11 +504,11 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
     [
       { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 },
       { 1: 1, 2: 4, 3: 5, 4: 6, 5: 1, 6: 2 },
-      { 1: 1, 2: 2, 3: 1, 4: 4 },
+      { 1: 1, 2: 2, 3: 2, 4: 4 },
       { 1: 3, 2: 2, 3: 1 },
       { 1: 1, 2: 1, 3: 1 },
-      { 1: 5, 2: 6, 3: 5, 4: 12, 10: 1, 11: 2, 12: 3, 13: 4 },
-      { 1: 5, 4: 4, 5: 4, 6: 1, 7: 2, 8: 3 },
+      { 1: 5, 2: 6, 3: 6, 4: 8, 10: 1, 11: 2, 12: 3, 13: 4 },
+      { 1: 5, 4: 5, 5: 4, 6: 1, 7: 2, 8: 3 },
     ]
   );
 }
