@@ -187,8 +187,11 @@ vec4 facadeDetail(vec4 facade, vec4 d) {
   //  ledge at each floor; the arch's top rounded. Its openings cover about 0.42 of it, which it fades to further off.
   float bay = fract(along / storey) - 0.5;
   float inFloor = fract(floors);
-  float arched = step(length(vec2(bay / 0.3, max(inFloor - 0.55, 0.0) / 0.3)), 1.0) * step(0.08, inFloor);
-  float opening = mix(0.42, arched, facadeFade(max(wa, wu)));
+  float archEdge = max(max(wa, wu) / 0.3, 1e-4);
+  float arched = (1.0 - smoothstep(1.0 - archEdge, 1.0 + archEdge,
+    length(vec2(bay / 0.3, max(inFloor - 0.55, 0.0) / 0.3)))) * smoothstep(0.08 - wu, 0.08 + wu, inFloor);
+  // None below the ground floor, where its wall's carried down a slope.
+  float opening = mix(0.42, arched, facadeFade(max(wa, wu))) * overGround;
   float ledges = facadeLines(floors, wu, 0.05);
   float arcade = (1.0 - opening * 0.6) * (1.0 - ledges * 0.2) * (1.0 + w * 0.5);
   float landmark = is[13] * masonry + is[14] * fluted + is[15] * planks + is[16] * stripes + is[17] * arcade;
