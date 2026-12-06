@@ -99,7 +99,7 @@ export const UNDATED: EraLook = {
   storeys: (lotStoreys) => lotStoreys,
   wallStyle: FACADE.plaster,
   roofStyles: [FACADE.tile, FACADE.tile, FACADE.slate, FACADE.shingle],
-  chimneys: 1,
+  chimneys: 0,
   chimney: '#7a5040',
 };
 

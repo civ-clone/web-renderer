@@ -55,6 +55,7 @@ import {
   TURN_STEP,
   between,
   clampOrbit,
+  clearOf,
   defaultOrbit,
   eye,
   groundAt,
@@ -3451,16 +3452,25 @@ export class MapView3D implements MapRenderer {
   }
 
   // The camera kept on the world, round its period, or within its rows where it doesn't wrap over the poles or the
-  //  player stops it at them; its pitch and distance within their ranges; and looking down at least as far as its
-  //  distance needs on this world (`lowestPitch`), so drawn back, it doesn't see the world repeat to the horizon.
+  //  player stops it at them; its pitch and distance within their ranges; looking down at least as far as its
+  //  distance needs on this world (`lowestPitch`), so drawn back, it doesn't see the world repeat to the horizon; and
+  //  over the land under it (`clearOf`), so close in and tilted low it's not inside a mountain behind its focus.
   #settle(orbit: Orbit): Orbit {
     const kept = clampOrbit(orbit),
-      period = this.#period();
+      period = this.#period(),
+      lowest = {
+        ...kept,
+        pitch: Math.max(kept.pitch, lowestPitch(kept.distance, period)),
+      },
+      [fu, fv] = lowest.focus,
+      look = this.#lookHeight ?? Math.max(0, this.#land.heightAt(fu, fv));
 
     return settled(
       {
-        ...kept,
-        pitch: Math.max(kept.pitch, lowestPitch(kept.distance, period)),
+        ...lowest,
+        pitch: clearOf(lowest, look, (u, v) =>
+          Math.max(0, this.#land.heightAt(u, v))
+        ),
       },
       period,
       this.#land.extentV()

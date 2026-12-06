@@ -88,6 +88,39 @@ export const clampOrbit = (orbit: Orbit): Orbit => ({
   distance: clamp(orbit.distance, DISTANCE_MIN, DISTANCE_MAX),
 });
 
+/** How far over the land under it the camera keeps, at the least: more than its nearest drawing (`stage.ts`). */
+export const CLEARANCE = 0.15;
+
+/**
+ * `orbit`'s pitch, raised as far as it must be, up to `PITCH_MAX`, for the camera, looking at its focus raised to
+ *  `height`, to stand `CLEARANCE` over the land under it (`ground`): close in and tilted low, its eye could otherwise
+ *  be inside a hill or mountain behind its focus. Raised again as far as the land under where it then stands needs,
+ *  a few times, as raising it brings it nearer its focus, over other land.
+ */
+export const clearOf = (
+  orbit: Orbit,
+  height: number,
+  ground: (u: number, v: number) => number
+): number => {
+  let pitch = orbit.pitch;
+
+  for (let tries = 0; tries < 4; tries++) {
+    const [u, up, v] = eye({ ...orbit, pitch }, height),
+      needed = ground(u, v) + CLEARANCE;
+
+    if (up >= needed - 1e-9) {
+      break;
+    }
+
+    pitch = Math.min(
+      PITCH_MAX,
+      Math.asin(Math.min(1, (needed - height) / orbit.distance))
+    );
+  }
+
+  return Math.max(orbit.pitch, pitch);
+};
+
 /** `orbit` zoomed in by `steps` (out, for fewer than none). */
 export const zoomed = (orbit: Orbit, steps: number): Orbit =>
   clampOrbit({ ...orbit, distance: orbit.distance / ZOOM_STEP ** steps });

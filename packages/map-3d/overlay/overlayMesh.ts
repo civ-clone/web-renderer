@@ -3333,8 +3333,8 @@ const houseHeights = (
 
 // A chimney's breadth, of its house's width, how far over its roof's peak it stands, of the same, and its pot's
 //  colour; how far towards its ends a house's chimneys stand from its middle, along its ridge, and how far off it a
-//  hipped roof's single one stands; and the share of its era's houses with one at all (`EraLook#chimneys`), the rest
-//  with none, two where its era has two.
+//  hipped roof's single one stands; and the share of its era's houses with chimneys (as many as `EraLook#chimneys`),
+//  the rest with none.
 const STACK = 0.14,
   STACK_OVER = 0.3,
   STACK_POT = '#3a3330',
@@ -3359,13 +3359,8 @@ const rooftop = (
       width,
       facing,
     } = lot,
-    cos = Math.cos(facing),
-    sin = Math.sin(facing),
     // A point across (`x`) and along (`z`) the house, as it's turned, on the ground.
-    placed = (x: number, z: number): [number, number] => [
-      bu + x * cos + z * sin,
-      bv - x * sin + z * cos,
-    ],
+    placed = turned(bu, bv, facing),
     // The lot's own share, apart from those its colours are picked by (`buildingOf`).
     own = (lot.roof * 13.7) % 1;
 
@@ -3384,12 +3379,7 @@ const rooftop = (
     return;
   }
 
-  const count =
-    look.chimneys === 0 || own >= STACKED
-      ? 0
-      : look.chimneys > 1 && own < STACKED / 2
-      ? 2
-      : 1;
+  const count = own < STACKED ? look.chimneys : 0;
 
   for (let at = 0; at < count; at++) {
     const end = count === 2 ? (at === 0 ? -1 : 1) : own < STACKED / 2 ? -1 : 1,

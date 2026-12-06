@@ -2903,8 +2903,11 @@ mapEvent:
     three.js's fog is, so on the ground, looking down, it reaches further than half the world. Drawn right back on a
     world that wraps both ways, part of the next copy ahead shows faintly at the top of the view, and a world narrower
     than the view shows a copy at either side. The haze starts at 1.2 times the distance, or halfway to where it ends
-    where that's sooner. A world so small that half of it is nearer than the camera ever comes (5) repeats wherever it
-    looks, so it's seen as before.
+    where that's sooner. A world so small that half of it is nearer than `SMALL_WORLD` (5, the nearest the camera came
+    when this was made) repeats wherever it looks, so it's seen as before.
+  - **Over the land:** close in and tilted low, the camera's eye could be inside a hill or mountain behind its focus,
+    so its pitch is raised as far as it must be for the eye to stand `CLEARANCE` (0.15) over the land under it
+    (`clearOf`), as the view settles the camera.
   - **The lowest pitch:** 25° while the haze is as far off as close in, and higher as it's drawn in
     (`lowestPitch`), so the top of the view is as deep in it as close in: at the furthest, about 39° on a world 128
     round, or 52° on one 104 by 65 that wraps both ways. Drawn back, the camera looks down on the land rather than out
