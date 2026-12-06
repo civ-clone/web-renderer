@@ -54,12 +54,16 @@ export type WonderGround = {
   special: boolean;
 };
 
-/** A city with Wonders: where it stands, by a key of its own, its seed (`citySeed`), its Wonders and its squares. */
+/**
+ * A city with Wonders, or an aqueduct: where it stands, by a key of its own, its seed (`citySeed`), its Wonders, its
+ *  squares, and whether it has an aqueduct (`aqueducts.ts`).
+ */
 export type WonderCity = {
   at: string;
   seed: number;
   wonders: readonly string[];
   ground: readonly WonderGround[];
+  aqueduct?: true;
 };
 
 /** Where a Wonder stands: its city, by its square's key, the Wonder, and the ground it found, as its site kind. */

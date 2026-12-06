@@ -7,6 +7,7 @@
 //  that joins nothing is drawn on its own. The ways are the world's topology's, so a road follows square, hex or
 //  diamond neighbours alike. What's there is the engine's to say: this only draws it.
 
+import type { AqueductSource } from './aqueducts';
 import type { PierSide } from './docks';
 import type { WonderSiteKind } from '@civ-clone/ui-models-builtin/wonders';
 import landmarksOf from './landmarks';
@@ -44,6 +45,16 @@ export type WallOn = {
   joins: (readonly [number, number])[];
   city: readonly [number, number];
   gate: boolean;
+};
+
+/**
+ * A piece of an aqueduct's run on a square (`aqueducts.ts`'s `aqueductRuns`): the neighbours across an edge it joins,
+ *  by offset; the way to its city's middle from the square's own; and, at its far end, where its water comes from.
+ */
+export type AqueductOn = {
+  joins: (readonly [number, number])[];
+  city: readonly [number, number];
+  source?: AqueductSource;
 };
 
 /** One of your cities' Wonders on a square (`wonders.ts`): its type name, and the ground it found, as its site kind. */
@@ -150,6 +161,9 @@ export type SquareOverlay = {
   // A piece of a wall's run on it (`WallOn`): its wall runs across it, clear of a unit at its middle, and what grows or
   //  is built there keeps off it. None elsewhere.
   wall?: WallOn;
+  // A piece of an aqueduct's run on it (`AqueductOn`): it runs across it, as a wall's does, clear of a unit at its
+  //  middle, and what grows or is built there keeps off it. None elsewhere.
+  aqueduct?: AqueductOn;
   // A pond on it (#1509, `terrain/rivers.ts`), its river on its own: its reeds, bulrushes and ducks are laid round it
   //  (`pondLife`), on a square with nothing else on it too.
   pond?: true;
@@ -186,7 +200,8 @@ export const woodsOf = (
  * What's laid on `tile`'s land, its `neighbours` all round it: nothing, for a square with none of it; or a city's lot,
  *  its sprawl, which takes the square, as the 2D map's city covers its square's road and fields; beside a city that's
  *  grown, its houses; one of your cities' Wonders, `wonder`, where one stands on it, clearing its ground; a piece of
- *  a wall's run, `wall`, where one crosses it; and its `pond`, where its river's on its own.
+ *  a wall's run, `wall`, where one crosses it; its `pond`, where its river's on its own; and a piece of an aqueduct's
+ *  run, `aqueduct`, where one crosses it.
  */
 export const overlayFor = (
   tile: Pick<Tile, 'improvements' | 'terrain' | 'goodyHut'> &
@@ -194,8 +209,12 @@ export const overlayFor = (
   neighbours: readonly OverlayNeighbour[],
   wonder: WonderOn | null = null,
   wall: WallOn | null = null,
-  pond = false
+  pond = false,
+  aqueduct: AqueductOn | null = null
 ): SquareOverlay | null => {
+  // What runs across it, kept clear of the ways units walk into it, as a wall is.
+  const runs = wall !== null || aqueduct !== null;
+
   if (tile.city) {
     const city = tile.city;
 
@@ -313,6 +332,7 @@ export const overlayFor = (
       beside: [],
       ...(wonder === null ? {} : { wonder }),
       ...(wall === null ? {} : { wall }),
+      ...(aqueduct === null ? {} : { aqueduct }),
     },
     own = wonder === null ? woodsOf(tile) : null,
     terrain = tile.terrain?._ ?? 'Unknown';
@@ -364,14 +384,15 @@ export const overlayFor = (
     }
   }
 
-  // And where a Wonder stands, or a wall's run crosses, which keep clear of the ways units walk into them.
-  if (overlay.suburbs.length > 0 || wonder !== null || wall !== null) {
+  // And where a Wonder stands, or a wall's or an aqueduct's run crosses, which keep clear of the ways units walk into
+  //  them.
+  if (overlay.suburbs.length > 0 || wonder !== null || runs) {
     overlay.beside = neighbours
       .filter(({ tile: { city } }) => Boolean(city))
       .map(({ offset }) => offset);
   }
 
-  if (wonder !== null || wall !== null) {
+  if (wonder !== null || runs) {
     const atSea = SEA.includes(terrain),
       // Seen, and of the sea or not.
       ofSea = (sea: boolean) =>
@@ -461,7 +482,7 @@ export const overlayFor = (
     !overlay.vegetation &&
     overlay.suburbs.length === 0 &&
     wonder === null &&
-    wall === null &&
+    !runs &&
     !pond;
 
   if (pond) {

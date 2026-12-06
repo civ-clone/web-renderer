@@ -36,6 +36,7 @@ import overlayFor, {
   SquareOverlay,
   UNBUILT,
   WallOn,
+  AqueductOn,
   has,
   townSeedOf,
 } from './overlay/overlayFor';
@@ -68,6 +69,7 @@ import {
   onTrunk,
 } from './overlay/routeLinks';
 import { Site, quayOf } from './overlay/sprawl';
+import { AqueductPiece, aqueductRuns } from './overlay/aqueducts';
 import wonderSites, {
   WallPiece,
   WonderCity,
@@ -189,6 +191,8 @@ class Land {
   #wonders: Map<string, WonderPlace> | null = null;
   // The Great Wall's runs (`wallRuns`), worked out with the Wonders' squares.
   #walls: Map<string, WallPiece> = new Map();
+  // Your cities' aqueducts' runs (`overlay/aqueducts.ts`), worked out with the Wonders' squares and the walls' runs.
+  #aqueducts: Map<string, AqueductPiece> = new Map();
   #wonderPrints = new Map<string, string>();
   // The links between squares with roads or railroads drawn (`drawnLinks`), by `linkKey`: worked out from the world
   //  alone, again once a square's road, railroad or city has changed, as `changed` is told of every square that has
@@ -505,6 +509,7 @@ class Land {
     //  again too. Not for a change nowhere near one, as reading the world takes milliseconds.
     const before = this.#wonders,
       wallsBefore = this.#walls,
+      aqueductsBefore = this.#aqueducts,
       stale = squares.length === 0 || always || this.#wondersStale(squares);
 
     if (stale) {
@@ -514,7 +519,7 @@ class Land {
     const moved =
         before === null || !stale
           ? []
-          : this.#wondersMoved(before, wallsBefore),
+          : this.#wondersMoved(before, wallsBefore, aqueductsBefore),
       // And which links between squares with roads are drawn, where a road, railroad or city's changed: that may
       //  change which are drawn far off, so the squares at the ends of any drawn or no longer are laid again too.
       relinked = this.#relinked(squares.length === 0 || always, squares);
@@ -564,8 +569,8 @@ class Land {
    * Shows the towns, or hides them (`t`): hidden, every square's laid as though no city stood on it, so the land shows as
    *  it is, without a city's buildings or the houses round it, and with the woods and fields they took whole again, but
    *  for the spot a city's unit stands on, in front of where its buildings are, which what grows keeps clear of, and
-   *  without your cities' Wonders. The squares cities and Wonders stand on, and those beside them, are laid again, the
-   *  nearest to (`u`, `v`) first.
+   *  without your cities' Wonders or aqueducts. The squares cities, Wonders and aqueducts stand on, and those beside
+   *  them, are laid again, the nearest to (`u`, `v`) first.
    */
   showTowns(shown: boolean, u: number, v: number): void {
     if (shown === this.#townsShown) {
@@ -638,13 +643,14 @@ class Land {
   }
 
   // Whether a city stands on the square at (`x`, `y`), as the world has it or as one's kept from before a battle, or
-  //  one of its Wonders does, or a piece of the Great Wall's run: hidden with the towns (`t`).
+  //  one of its Wonders does, or a piece of the Great Wall's run or of an aqueduct's: hidden with the towns (`t`).
   #townAt(x: number, y: number): boolean {
     return (
       Boolean(this.#world.get(x, y).city) ||
       Boolean(this.#keptCity(x, y)) ||
       this.wonderSites().has(`${x},${y}`) ||
-      this.wallPieces().has(`${x},${y}`)
+      this.wallPieces().has(`${x},${y}`) ||
+      this.aqueductPieces().has(`${x},${y}`)
     );
   }
 
@@ -652,10 +658,12 @@ class Land {
   //  other than as it was.
   #wondersMoved(
     before: ReadonlyMap<string, WonderPlace>,
-    wallsBefore: ReadonlyMap<string, WallPiece>
+    wallsBefore: ReadonlyMap<string, WallPiece>,
+    aqueductsBefore: ReadonlyMap<string, AqueductPiece>
   ): [number, number][] {
     const after = this.wonderSites(),
       wallsAfter = this.#walls,
+      aqueductsAfter = this.#aqueducts,
       differ = <T>(
         was: ReadonlyMap<string, T>,
         is: ReadonlyMap<string, T>
@@ -670,6 +678,7 @@ class Land {
       ...new Set([
         ...differ(before, after),
         ...differ(wallsBefore, wallsAfter),
+        ...differ(aqueductsBefore, aqueductsAfter),
       ]),
     ].map((key) => key.split(',').map(Number) as [number, number]);
   }
@@ -725,6 +734,16 @@ class Land {
     this.wonderSites();
 
     return this.#walls;
+  }
+
+  /**
+   * Your cities' aqueducts' runs (`overlay/aqueducts.ts`'s `aqueductRuns`), by square, `x,y`: worked out with your
+   *  cities' Wonders' squares (`wonderSites`) and the Great Wall's runs, which they keep off.
+   */
+  aqueductPieces(): ReadonlyMap<string, AqueductPiece> {
+    this.wonderSites();
+
+    return this.#aqueducts;
   }
 
   // The land's changed under the chunks `near` (every one, if none's given), or under what's laid on them: what's laid
@@ -976,6 +995,9 @@ class Land {
         this.#townsShown ? this.wonderSites().get(`${wx},${wy}`) ?? null : null,
       wonder = wonderAt(x, y),
       piece = this.#townsShown ? this.wallPieces().get(`${x},${y}`) : undefined,
+      aqueduct = this.#townsShown
+        ? this.aqueductPieces().get(`${x},${y}`)
+        : undefined,
       overlay = overlayFor(
         tile,
         topology.directions().flatMap((direction) => {
@@ -1002,7 +1024,8 @@ class Land {
         }),
         wonder === null ? null : { name: wonder.wonder, kind: wonder.kind },
         piece === undefined ? null : this.#wallOn(x, y, piece),
-        this.#pondAt(x, y)
+        this.#pondAt(x, y),
+        aqueduct === undefined ? null : this.#aqueductOn(x, y, aqueduct)
       ),
       kept = this.#keptCity(x, y),
       // The ways out of it whose links are drawn (`#drawnLinks`): its road and railroad join only those.
@@ -1175,6 +1198,38 @@ class Land {
     };
   }
 
+  // A piece of an aqueduct's run on the square at (`x`, `y`), as its overlay takes it: the squares it joins, by
+  //  offset, the way to its city's middle from its own, at the nearest copy of the world, and where its water comes
+  //  from.
+  #aqueductOn(
+    x: number,
+    y: number,
+    { city, joins, source }: AqueductPiece
+  ): AqueductOn {
+    const topology = this.#world.topology(),
+      [cx, cy] = city.split(',').map(Number) as [number, number],
+      [u, v] = this.layout.centre(x, y),
+      [cu, cv] = this.layout.centre(cx, cy),
+      { u: periodU, v: periodV } = this.layout.period(),
+      round = (delta: number, period: number | null): number =>
+        period === null ? delta : delta - period * Math.round(delta / period),
+      across = (keys: readonly string[]) =>
+        topology
+          .edgeDirections()
+          .filter((direction) => {
+            const next = topology.neighbour(x, y, direction);
+
+            return next !== null && keys.includes(`${next[0]},${next[1]}`);
+          })
+          .map((direction) => topology.offset(direction, x, y));
+
+    return {
+      joins: across(joins),
+      city: [round(cu - u, periodU), round(cv - v, periodV)],
+      ...(source === undefined ? {} : { source }),
+    };
+  }
+
   /**
    * The site each Wonder was last laid on, by its square's `x,y`: where it stands on it, and how wide and deep. For
    *  tests: a chunk taken again from those already made (towns hidden and shown again) isn't laid, so isn't recorded.
@@ -1230,6 +1285,20 @@ class Land {
           .filter((next): next is [number, number] => next !== null)
           .map(([nx, ny]) => `${nx},${ny}`);
       });
+      this.#aqueducts = aqueductRuns(
+        cities,
+        this.#wonders,
+        this.#walls,
+        (key) => {
+          const [x, y] = key.split(',').map(Number) as [number, number];
+
+          return topology
+            .edgeDirections()
+            .map((direction) => topology.neighbour(x, y, direction))
+            .filter((next): next is [number, number] => next !== null)
+            .map(([nx, ny]) => `${nx},${ny}`);
+        }
+      );
       this.#wonderPrints = new Map(
         [...reach].map((key) => {
           const [x, y] = key.split(',').map(Number) as [number, number];
@@ -1262,6 +1331,7 @@ class Land {
         ? null
         : [
             this.#wondersIn(city),
+            has(city, 'Aqueduct'),
             (city.tiles ?? []).map(({ x: tx, y: ty }) => `${tx},${ty}`),
           ],
     ]);
@@ -1276,7 +1346,7 @@ class Land {
         const print = this.#wonderPrints.get(`${x},${y}`);
 
         return print === undefined
-          ? this.#wondersIn(this.#cityAt(x, y)).length > 0
+          ? this.#hasRuns(this.#cityAt(x, y))
           : print !== this.#printOf(x, y);
       })
     );
@@ -1614,18 +1684,27 @@ class Land {
         const city = this.#cityAt(x, y),
           wonders = this.#wondersIn(city);
 
-        if (city && wonders.length > 0) {
+        if (city && this.#hasRuns(city)) {
           cities.push({
             at: `${x},${y}`,
             seed: townSeedOf({ x, y }, city),
             wonders,
             ground: this.#groundOf(x, y, city.tiles),
+            ...(has(city, 'Aqueduct') ? { aqueduct: true } : {}),
           });
         }
       }
     }
 
     return cities;
+  }
+
+  // Whether `city` has what's laid across its squares: a Wonder, or an aqueduct.
+  #hasRuns(city: Tile['city'] | null): boolean {
+    return (
+      this.#wondersIn(city).length > 0 ||
+      (city !== null && city !== undefined && has(city, 'Aqueduct'))
+    );
   }
 
   // The Wonders in `city`, by type name: those of its improvements whose type list names `Wonder`.
