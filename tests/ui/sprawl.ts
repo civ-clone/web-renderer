@@ -78,6 +78,7 @@ import disorderPieces, {
   DISORDER,
   DISORDER_ROOM,
   DisorderPiece,
+  Roof,
   disorderColumns,
   nearestTo,
 } from '@civ-clone/ui-map-3d/overlay/disorder';
@@ -2334,6 +2335,97 @@ expect(
     [
       [false, false, false, false, false, false, false, false],
       [true, true, true, true, true, true, true, true],
+    ]
+  );
+}
+
+// What stands on a roof, its chimneys' pots, reaches over its peak (`Roof#crown`, #1621): a pennant that would fly
+//  lower than a chimney beside it, its neighbour's or its own, flies none, and smoke that would rise into one doesn't
+//  burn there, its city's fire on the ground behind its plaza instead, where its smoke clears them, or nowhere; where
+//  the chimneys reach no higher than the peak, both do as they did.
+{
+  const roof = { at: [0.5, 0.3] as const, width: 0.05, eaves: 0.1, peak: 0.12 },
+    // Beside it, near enough for its pennant and its smoke to pass over, and lower than both.
+    neighbour = {
+      at: [0.56, 0.3] as const,
+      width: 0.1,
+      eaves: 0.1,
+      peak: 0.12,
+    },
+    tall = 0.6,
+    // Tall enough to stand in the way of smoke from a roof beside it, not of smoke from the ground behind the plaza.
+    chimneyed = 0.35,
+    flown = (roofs: Roof[]) =>
+      [1, 2, 3, 4, 5, 6, 7, 8].map(
+        (seed) =>
+          celebrationPieces({
+            centre: [0.5, 0.5],
+            units: [0.5, 0.76],
+            roofs,
+            seed,
+            flags: 1,
+          }).length > 0
+      ),
+    // How far behind the city's middle its fire burns: on a roof, 0.5, or on the ground behind its plaza, 0.2; and
+    //  whether any of its smoke reaches into a roof under its crown.
+    burnt = (roofs: Roof[]) =>
+      [1, 2, 3, 4].map((seed) => {
+        const pieces = disorderPieces({
+          centre: [0.5, 0.8],
+          units: [0.5, 1.06],
+          roofs,
+          seed,
+          columns: 1,
+          ground: () => 0.1,
+        });
+
+        return [
+          ...pieces
+            .filter(({ kind }) => kind === 'fire')
+            // Its flames side by side, across the way its smoke leans: to the nearest hundredth.
+            .map(({ at }) => Number((0.8 - at[2]).toFixed(2)))
+            .filter((each, index, all) => all.indexOf(each) === index),
+          pieces.some(
+            ({ kind, at, size }) =>
+              kind === 'smoke' &&
+              roofs.some(
+                (roof) =>
+                  Math.hypot(at[0] - roof.at[0], at[2] - roof.at[1]) <
+                    size[0] / 2 + roof.width * Math.SQRT1_2 &&
+                  at[1] - size[1] / 2 < (roof.crown ?? roof.peak)
+              )
+          ),
+        ];
+      });
+
+  expect(
+    'a pennant lower than a chimney beside it, its neighbour’s or its own, flies no flag, and smoke that would rise into one burns on the ground behind the plaza instead; chimneys no higher than the peak change neither',
+    [
+      flown([roof, { ...neighbour, crown: tall }]),
+      flown([{ ...roof, crown: tall }]),
+      flown([roof, { ...neighbour, crown: neighbour.peak }]).every(Boolean),
+      burnt([roof, { ...neighbour, crown: chimneyed }]),
+      burnt([roof, { ...neighbour, crown: neighbour.peak }]),
+      // So tall no smoke anywhere behind the plaza clears it: no fire at all.
+      burnt([roof, { ...neighbour, crown: 5 }]),
+    ],
+    [
+      [false, false, false, false, false, false, false, false],
+      [false, false, false, false, false, false, false, false],
+      true,
+      [
+        [0.2, false],
+        [0.2, false],
+        [0.2, false],
+        [0.2, false],
+      ],
+      [
+        [0.5, false],
+        [0.5, false],
+        [0.5, false],
+        [0.5, false],
+      ],
+      [[false], [false], [false], [false]],
     ]
   );
 }

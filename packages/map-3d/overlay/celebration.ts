@@ -5,7 +5,7 @@
 //
 // Pure: what's laid and where, on the ground (`u` east, `v` south), from a city's roofs.
 
-import { DISORDER_ROOM, Roof } from './disorder';
+import { DISORDER_ROOM, Roof, crownOf } from './disorder';
 
 /**
  * One piece of a city's celebration: a pole or a pennant, its middle (`u`, height, `v`), its size each way, and how
@@ -91,10 +91,10 @@ const toSegment = (
  *  city grows, unless a lot it takes ranks ahead; each a pole rising from the peak, and a pennant from its top, all
  *  pointing the way the city's wind blows, within `windFromEastWest` of east or west; on roofs whose pennant would be
  *  clear of every other roof, and of what stands `among` them (landmarks', which fly none), past its corners or over
- *  its peak, keep the room the buildings leave its units, standing at `units`, and keep `apart` from the flags already
- *  chosen, its pennant from their poles and pennants, theirs from its pole. So they're spread over the city's houses,
- *  mostly behind its middle, as its units' room is in front. Fewer where there aren't as many such roofs; none with
- *  none.
+ *  its crown (`crownOf`: its peak, or its chimneys' or plant's tops), and over its own roof's crown, keep the room
+ *  the buildings leave its units, standing at `units`, and keep `apart` from the flags already chosen, its pennant
+ *  from their poles and pennants, theirs from its pole. So they're spread over the city's houses, mostly behind its
+ *  middle, as its units' room is in front. Fewer where there aren't as many such roofs; none with none.
  */
 export const celebrationPieces = ({
   centre,
@@ -116,8 +116,8 @@ export const celebrationPieces = ({
       (share(seed, -1) - 0.5) * 2 * CELEBRATION.windFromEastWest,
     alongU = Math.cos(wind),
     alongV = Math.sin(wind),
-    // Whether the pennant on `roof` is clear of every other roof, at its pole, halfway and at its tip, its lowest edge,
-    //  and of its units' room.
+    // Whether the pennant on `roof` is clear of every roof, chimneys and all (its own's too, as it flies over them),
+    //  at its pole, halfway and at its tip, its lowest edge, and of its units' room.
     clear = (roof: Roof): boolean =>
       [0, 0.5, 1].every((along) => {
         const pu = roof.at[0] + alongU * CELEBRATION.pennant * along,
@@ -128,10 +128,10 @@ export const celebrationPieces = ({
           Math.hypot(pu - units[0], pv - units[1]) >= DISORDER_ROOM &&
           [...roofs, ...among].every(
             (other) =>
-              other === roof ||
-              Math.hypot(pu - other.at[0], pv - other.at[1]) >=
-                other.width * Math.SQRT1_2 + CELEBRATION.pennantDepth ||
-              low >= other.peak
+              (other !== roof &&
+                Math.hypot(pu - other.at[0], pv - other.at[1]) >=
+                  other.width * Math.SQRT1_2 + CELEBRATION.pennantDepth) ||
+              low >= crownOf(other)
           )
         );
       });
