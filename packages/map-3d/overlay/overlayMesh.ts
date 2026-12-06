@@ -51,6 +51,7 @@ import {
   GAP,
   Lot,
   Run,
+  LANE,
   STREET,
   Site,
   UNIT_ROOM,
@@ -60,6 +61,7 @@ import {
   quayOf,
   share,
   siteFootprint,
+  segmentsOf,
   sprawl,
   suburb,
 } from './sprawl';
@@ -3089,6 +3091,7 @@ const city = (layer: Layer, plan: CityPlan): void => {
     {
       plaza,
       streets,
+      lanes,
       lots,
       sites = {},
     } = sprawl(
@@ -3104,6 +3107,14 @@ const city = (layer: Layer, plan: CityPlan): void => {
   streets.forEach(([from, to]) =>
     layer.strip(from, to, STREET, PAVING, LIFT.road, true)
   );
+  // Its side streets, each segment of a lane in turn, with a round of paving at each of its points, so a bend has no
+  //  notch, nor where a ring closes or two runs of one meet, and its ends are rounded.
+  lanes.forEach((run) => {
+    segmentsOf(run).forEach(([from, to]) =>
+      layer.strip(from, to, LANE, PAVING, LIFT.road, true)
+    );
+    run.forEach((at) => layer.disc(at, LANE / 2, PAVING, LIFT.road, 8, true));
+  });
   // Each building in its owner's era (`eras.ts`), on the same lots as in any other.
   const look = lookOf(plan.era);
 
@@ -4108,7 +4119,12 @@ const factory = (
   return [
     siteRoof(site, eaves, eaves + rise),
     ...chimneys.map(
-      (at): Roof => ({ at, width: CHIMNEY * 1.3, eaves: crown, peak: crown })
+      (at): Roof => ({
+        at,
+        width: CHIMNEY * 1.3,
+        eaves: crown,
+        peak: crown,
+      })
     ),
   ];
 };

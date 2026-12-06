@@ -96,6 +96,7 @@ import {
 import markerFor, { TileMarker } from '@civ-clone/ui-map-3d/markers/markerFor';
 import { UnitMarkerMode } from '@civ-clone/ui-map/components/Map/UnitMarker';
 import { OverlayMesh, ROOFS } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
+import { STREET } from '@civ-clone/ui-map-3d/overlay/sprawl';
 import {
   IN_FRONT_OF_CITY,
   UNIT_SCALE,
@@ -1704,7 +1705,8 @@ expect(
   // A road built on the square beside the town: what's laid on its chunk is made again, by the frames the view draws,
   //  without building the land again. On the town's own square, a city's lot, its sprawl, now with a street out to it.
   const beside = tiles[1] as Tile,
-    // How many points of paving are laid on the town's square out towards `other`'s, past its plaza: a street.
+    // How many points of paving are laid on the town's square out towards `other`'s, past its plaza and the lane round
+    //  it, along the edges of a street, half its width out: a street, not a narrower lane that may run that way.
     streetToward = (other: Tile): number => {
       const mesh = overlaysSet.get(view.land().overlayKeyOf(town.x, town.y)),
         [cu, cv] = view.land().layout.centre(town.x, town.y),
@@ -1720,9 +1722,10 @@ expect(
           across = Math.abs(pu * (ov - cv) - pv * (ou - cu)) / length;
 
         if (
-          along > 0.15 &&
+          // Past the lane round the middle, which crosses it.
+          along > 0.26 &&
           along < 0.5 &&
-          across < 0.03 &&
+          Math.abs(across - STREET / 2) < 0.0015 &&
           Math.abs(mesh.colours[at]! - r) < 1e-4 &&
           Math.abs(mesh.colours[at + 1]! - g) < 1e-4 &&
           Math.abs(mesh.colours[at + 2]! - b) < 1e-4

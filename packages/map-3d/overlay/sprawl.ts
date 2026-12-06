@@ -3,10 +3,15 @@
 //  building. Pure, and seeded from the city: the same city at the same size, on the same roads, is laid out the same
 //  every time.
 //
-// - The lots are one seeded sequence, nearest the middle first, from a jostled grid over the square. A city of a size
-//   takes that many from the front: one that grows keeps its buildings and adds the next out; one that shrinks loses
-//   the outermost. Nothing about a lot hangs on the size but its storeys.
-// - A lot beside a street faces it, square to it, so the houses line it; any other faces the plaza.
+// - The lots are one seeded sequence, nearest the middle first: rows along its streets and lanes, and a jostled grid
+//   over the rest of the square behind them. A city of a size takes that many from the front: one that grows keeps its
+//   buildings and adds the next out; one that shrinks loses the outermost. Nothing about a lot hangs on the size but
+//   its storeys.
+// - Side streets, lanes narrower than its streets, run round its middle and out from it between its streets
+//   (`lanesFor`): seeded, so the same city has the same lanes at every size, and gently bent, not ruled straight. They
+//   go nowhere out of the city, so its walls have no gate for them.
+// - A lot in a row beside a street or a lane is set along it, its front the same small way back from its edge, and
+//   faces it, square to it, so the houses line it; any other faces the plaza.
 // - Each building's footprint, out to its eaves, is clear of the streets, the plaza, the stand of a unit in front of
 //   the buildings and the ring at its feet, and every lot before it, and inside the walls' ring. So a road built to the
 //   city runs a street in through the lots in its way, rather than laying the city out afresh.
@@ -60,6 +65,8 @@ export type Site = {
 export type CityLayout = {
   plaza: { at: readonly [number, number]; radius: number };
   streets: [readonly [number, number], readonly [number, number]][];
+  // Its side streets (`lanesFor`), each a run of points, `LANE` wide: what's left of them clear of its landmarks.
+  lanes: (readonly [number, number])[][];
   lots: Lot[];
   sites?: { [landmark in Landmark]?: Site };
 };
@@ -104,6 +111,9 @@ export const PLAZA = 0.07;
 /** How wide a street is. */
 export const STREET = 0.04;
 
+/** How wide a side street is. */
+export const LANE = 0.026;
+
 /**
  * How far round the spot in front of the buildings where a unit stands is kept clear: its stand, and the ring at the
  *  feet of the one awaiting orders, or a fortified one's bank.
@@ -112,6 +122,9 @@ export const UNIT_ROOM = 0.25;
 
 /** The room left round each building, at the least. */
 export const GAP = 0.004;
+
+/** How far back from the edge of the street or lane it's beside a house's front stands. */
+export const FRONTAGE = 0.008;
 
 // How far apart lots are laid, before they're jostled, and how far they're jostled.
 const SPACING = 0.08,
@@ -293,11 +306,14 @@ export const footprintOf = ({
   ];
 };
 
-/** A street's strip: its four corners, `STREET` wide. */
-export const stripOf = ([a, b]: readonly [Point, Point]): Point[] => {
+/** A strip `wide` across along a segment: its four corners. */
+export const stripAcross = (
+  [a, b]: readonly [Point, Point],
+  wide: number
+): Point[] => {
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]),
-    nu = (-(b[1] - a[1]) / length) * (STREET / 2),
-    nv = ((b[0] - a[0]) / length) * (STREET / 2);
+    nu = (-(b[1] - a[1]) / length) * (wide / 2),
+    nv = ((b[0] - a[0]) / length) * (wide / 2);
 
   return [
     [a[0] + nu, a[1] + nv],
@@ -306,6 +322,10 @@ export const stripOf = ([a, b]: readonly [Point, Point]): Point[] => {
     [a[0] - nu, a[1] - nv],
   ];
 };
+
+/** A street's strip: its four corners, `STREET` wide. */
+export const stripOf = (street: readonly [Point, Point]): Point[] =>
+  stripAcross(street, STREET);
 
 /** Whether two convex shapes, by their corners in order, are at least `gap` apart, along one of their sides' ways. */
 export const apart = (p: Point[], q: Point[], gap: number): boolean => {
@@ -432,6 +452,113 @@ const siteFor = (
   return undefined;
 };
 
+// Its ring lane: how far out it runs, give or take, by its seed, and how much each of its points is moved in or out
+//  of that, so it wanders; how many points it has round. Its lanes out: how many it's tried with, how near the way a
+//  street goes one may run at the least, so it's between them, and how far its middle's thrown to one side; where it
+//  stops short of the walls.
+const RING = 0.205,
+  RING_SPREAD = 0.012,
+  RING_WANDER = 0.008,
+  RING_POINTS = 18,
+  LANES_OUT = 4,
+  LANE_FROM_STREET = 0.5,
+  LANE_BEND = 0.018,
+  LANE_SHORT = 0.02;
+
+// Mixed into the city's seed for its lanes, so they're seeded apart from its lots, and for its rows of lots along its
+//  streets and lanes; how many lots a row has at the most, and the room between two in a row.
+const LANED = 0x5bd1e995,
+  ROWED = 0x27d4eb2f,
+  ROW_MOST = 12,
+  ROW_GAP = GAP * 1.5;
+
+/**
+ * A city's side streets on the square at `place`, seeded `seed`, with its `streets`: a lane round its middle, wandering
+ *  a little in and out, and lanes out from it towards its walls, between its streets, each bent a little to one side.
+ *  Each a run of points, cut where it would leave its square or reach its walls. Only the lanes out hang on its
+ *  streets, one too near the way a street goes left out, so a road built to it changes no more than that.
+ */
+export const lanesFor = (
+  place: SprawlPlace,
+  seed: number,
+  streets: readonly (readonly [Point, Point])[]
+): Point[][] => {
+  const [u, v] = place.centre,
+    laned = seed ^ LANED,
+    radius = RING + (share(laned, 0) - 0.5) * 2 * RING_SPREAD,
+    turned = share(laned, 1) * Math.PI * 2,
+    fits = ([pu, pv]: Point): boolean =>
+      place.owns(pu, pv) &&
+      Math.hypot(pu - u, pv - v) <= SPRAWL_REACH - LANE / 2 - GAP,
+    // Runs of points, cut where one doesn't fit.
+    runsOf = (points: Point[]): Point[][] =>
+      points
+        .reduce<Point[][]>(
+          (runs, point) => {
+            if (fits(point)) {
+              runs[runs.length - 1]!.push(point);
+            } else if (runs[runs.length - 1]!.length > 0) {
+              runs.push([]);
+            }
+
+            return runs;
+          },
+          [[]]
+        )
+        .filter((run) => run.length > 1),
+    ringAt = (angle: number, n: number): Point => {
+      const out = radius + (share(laned, 2 + n) - 0.5) * 2 * RING_WANDER;
+
+      return [u + Math.cos(angle) * out, v + Math.sin(angle) * out];
+    },
+    ring = Array.from({ length: RING_POINTS }, (_, n) =>
+      ringAt(turned + (n / RING_POINTS) * Math.PI * 2, n)
+    ),
+    // Round from where it's cut, if it is, so a run that wraps round isn't in two.
+    cut = ring.findIndex((point) => !fits(point)),
+    rings =
+      cut === -1
+        ? [[...ring, ring[0]!]]
+        : runsOf([...ring.slice(cut), ...ring.slice(0, cut)]),
+    ways = streets.map(([a, b]) => Math.atan2(b[1] - a[1], b[0] - a[0])),
+    out = Array.from({ length: LANES_OUT }, (_, n) => {
+      const angle =
+        turned +
+        (n / LANES_OUT) * Math.PI * 2 +
+        // No further either way than leaves two neighbours far enough apart that one street is too near only one.
+        (share(laned, 40 + n) - 0.5) *
+          ((Math.PI * 2) / LANES_OUT - LANE_FROM_STREET * 2);
+
+      return { angle, n };
+    })
+      .filter(({ angle }) =>
+        ways.every(
+          (way) =>
+            Math.abs(
+              Math.atan2(Math.sin(angle - way), Math.cos(angle - way))
+            ) >= LANE_FROM_STREET
+        )
+      )
+      .flatMap(({ angle, n }) => {
+        const from = radius,
+          to = SPRAWL_REACH - LANE_SHORT,
+          middle = (from + to) / 2,
+          bend = (share(laned, 50 + n) - 0.5) * 2 * LANE_BEND,
+          at = (r: number, side: number): Point => [
+            u + Math.cos(angle) * r - Math.sin(angle) * side,
+            v + Math.sin(angle) * r + Math.cos(angle) * side,
+          ];
+
+        return runsOf([at(from, 0), at(middle, bend), at(to, 0)]);
+      });
+
+  return [...rings, ...out];
+};
+
+/** A run of points' segments, each from one point to the next. */
+export const segmentsOf = (run: readonly Point[]): [Point, Point][] =>
+  run.slice(1).map((point, index) => [run[index]!, point]);
+
 /**
  * The sprawl of a city planned as `plan` on the square at `place`, with streets out the plan's ways (its neighbours'
  *  offsets: those a road comes in from, and its quay's), and a unit's spot kept clear at `inFront`.
@@ -461,6 +588,10 @@ export const sprawl = (
         : [[[u + (du / length) * PLAZA, v + (dv / length) * PLAZA], edge]];
     }),
     strips = streets.map(stripOf),
+    // Its side streets, and their segments' strips, which its lots keep clear of as they do its streets'.
+    lanes = lanesFor(place, seed, streets),
+    laneSegments = lanes.flatMap(segmentsOf),
+    laneStrips = laneSegments.map((segment) => stripAcross(segment, LANE)),
     // Where its landmarks stand (`landmarks.ts`), each facing its middle, as near it as there's room and as near the
     //  way its footing has it (a palace behind its plaza, to the north, away from its units, so it's seen past them
     //  from the south), round either way and further out where its streets or those before it are in the way. Each
@@ -474,30 +605,24 @@ export const sprawl = (
       return site === undefined ? [] : [[landmark, site]];
     }),
     landmarkCorners = present.map(([, site]) => siteFootprint(site)),
-    // Which way a lot at `at` faces: square to the street it's beside, towards it, if it's beside one, or else to the
-    //  plaza.
-    facingAt = (at: Point, width: number): number => {
-      const beside = streets
-        .map(([a, b]) => {
-          const t = along(at, a, b),
-            near: Point = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    // Its streets and lanes, each segment with how wide it is.
+    fronts = [
+      ...streets.map((segment) => ({ segment, wide: STREET })),
+      ...laneSegments.map((segment) => ({ segment, wide: LANE })),
+    ],
+    // Whether a lot `width` wide at `at` is beside a street or a lane, across from it within its own width of its edge,
+    //  where the row along it stands rather than a lot facing the plaza.
+    besideAWay = (at: Point, width: number): boolean =>
+      fronts.some(({ segment: [a, b], wide }) => {
+        const t = along(at, a, b),
+          near: Point = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
-          return {
-            t,
-            near,
-            off: Math.hypot(near[0] - at[0], near[1] - at[1]),
-          };
-        })
-        .filter(
-          ({ t, off }) =>
-            t >= 0 && t <= 1 && off <= STREET / 2 + width + GAP && off > 0
-        )
-        .sort((a, b) => a.off - b.off)[0];
-
-      return beside === undefined
-        ? Math.atan2(u - at[0], v - at[1])
-        : Math.atan2(beside.near[0] - at[0], beside.near[1] - at[1]);
-    },
+        return (
+          t >= 0 &&
+          t <= 1 &&
+          Math.hypot(near[0] - at[0], near[1] - at[1]) <= wide / 2 + width + GAP
+        );
+      }),
     cells = Math.ceil(SPRAWL_REACH / SPACING),
     candidates: (Lot & { order: number })[] = [];
 
@@ -516,10 +641,14 @@ export const sprawl = (
         continue;
       }
 
+      if (besideAWay(at, width)) {
+        continue;
+      }
+
       candidates.push({
         at,
         width,
-        facing: facingAt(at, width),
+        facing: Math.atan2(u - at[0], v - at[1]),
         roof: share(seed ^ ROOFED, n),
         // Taller near the middle as the city grows, and some a storey taller anyway.
         storeys:
@@ -530,6 +659,58 @@ export const sprawl = (
       });
     }
   }
+
+  // Rows along each side of each street and lane, from its start: each lot set its own width along it, the room left
+  //  round each between them, its front `FRONTAGE` back from the edge, facing it. Seeded by where the segment starts,
+  //  from the middle, so a street or a lane keeps its row however many others there are.
+  fronts.forEach(({ segment: [a, b], wide }) => {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]),
+      du = (b[0] - a[0]) / length,
+      dv = (b[1] - a[1]) / length,
+      key =
+        (Math.round((a[0] - u) * 4096) * 65537 +
+          Math.round((a[1] - v) * 4096)) >>>
+        0,
+      rowed = (seed ^ ROWED ^ key) >>> 0;
+
+    [-1, 1].forEach((side) => {
+      for (let k = 0, s = 0; k < ROW_MOST; k++) {
+        const n = (side + 1) * ROW_MOST + k,
+          width = NARROWEST + share(rowed, n * 4) * WIDER,
+          middle = s + width / 2,
+          off = wide / 2 + FRONTAGE + width / 2;
+
+        s += width + ROW_GAP;
+
+        if (middle > length) {
+          break;
+        }
+
+        const at: [number, number] = [
+            a[0] + du * middle - dv * off * side,
+            a[1] + dv * middle + du * off * side,
+          ],
+          out = Math.hypot(at[0] - u, at[1] - v);
+
+        if (out > SPRAWL_REACH || !place.owns(at[0], at[1])) {
+          continue;
+        }
+
+        candidates.push({
+          at,
+          width,
+          // Facing across to the way.
+          facing: Math.atan2(dv * side, -du * side),
+          roof: share((seed ^ ROOFED ^ key) >>> 0, n),
+          storeys:
+            1 +
+            (out < MIDDLE ? tier : 0) +
+            (share(rowed, n * 4 + 3) < 0.2 ? 1 : 0),
+          order: out + share(rowed, n * 4 + 3) * 0.03,
+        });
+      }
+    });
+  });
 
   candidates.sort((a, b) => a.order - b.order);
 
@@ -548,6 +729,7 @@ export const sprawl = (
       fromFootprint([u, v], footprint) >= PLAZA + GAP &&
       fromFootprint(inFront, footprint) >= UNIT_ROOM + GAP &&
       strips.every((strip) => apart(footprint, strip, GAP)) &&
+      laneStrips.every((strip) => apart(footprint, strip, GAP)) &&
       footprints.every((other) => apart(footprint, other, GAP))
     ) {
       lots.push({ at, width, facing, storeys, roof });
@@ -561,6 +743,35 @@ export const sprawl = (
   return {
     plaza: { at: [u, v], radius: PLAZA },
     streets,
+    // Its lanes, cut where a landmark stands on them: it takes their place.
+    lanes: lanes.flatMap((run) =>
+      landmarkCorners.length === 0
+        ? [run]
+        : segmentsOf(run)
+            .reduce<Point[][]>(
+              (runs, segment) => {
+                const last = runs[runs.length - 1]!;
+
+                if (
+                  landmarkCorners.every((corners) =>
+                    apart(stripAcross(segment, LANE), corners, GAP)
+                  )
+                ) {
+                  if (last.length === 0) {
+                    last.push(segment[0]);
+                  }
+
+                  last.push(segment[1]);
+                } else if (last.length > 0) {
+                  runs.push([]);
+                }
+
+                return runs;
+              },
+              [[]]
+            )
+            .filter((each) => each.length > 1)
+    ),
     lots: lots
       .filter((_, index) =>
         landmarkCorners.every((corners) =>

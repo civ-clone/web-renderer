@@ -662,7 +662,13 @@ round it, further each size up to 15, lining the roads into town and thinning ou
 from the city beside it, on land that isn't the sea, mountains, a mine, a fortress or an airbase. Fields give way to
 them, and trees keep clear.
 
-Still to do: worked squares further out, side streets, and modernising a few lots at a time (eras are 4.2's).
+**Third part, side streets: done** (spec §7.2, "As built"). A lane runs round a city's middle, and lanes out from it
+towards its walls between its streets, each gently bent, the same at every size. Its houses stand in rows along each
+side of its streets and lanes, their fronts a little back from the edge, facing them, and the rest behind them face
+the plaza.
+
+Still to do: worked squares further out, lanes following the land, and modernising a few lots at a time (eras are
+4.2's).
 
 ### 4.2 The building kit
 
