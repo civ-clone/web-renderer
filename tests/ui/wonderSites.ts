@@ -817,7 +817,10 @@ const hullOf = (points: readonly Point[]): Point[] => {
             grown: grown.length,
             stone,
             // Its site's corners, as it keeps clear.
-            footing: site === undefined ? [] : siteFootprint(site),
+            footing:
+              site === undefined
+                ? []
+                : siteFootprint(site).map(([u, v]): [number, number] => [u, v]),
             top: Math.max(
               ...into.positions.filter((_, index) => index % 3 === 1)
             ),
@@ -1000,8 +1003,8 @@ const hullOf = (points: readonly Point[]): Point[] => {
 
       {
         // On a slope across its site: none of its look sunk out of sight, every triangle of it but those lying level
-        //  reaching the ground under it or over it, and none with a gap under it, its lowest down to the lowest of the
-        //  ground there.
+        //  reaching the ground under it or over it, and none with a gap under it, each part on the ground carried down
+        //  to the lowest of the ground there.
         const sloped: OverlayPlace = {
           ...place,
           heightAt: (u) => (u - place.centre[0]) * 0.3,
@@ -1064,14 +1067,63 @@ const hullOf = (points: readonly Point[]): Point[] => {
             }
           }
 
+          const groundLow = Math.min(
+              ...corners.map(([u, v]) => sloped.heightAt(u, v))
+            ),
+            // Each part standing on the ground, but a ball or a part tipped over, carried down to the lowest of it:
+            //  some point of its colour, within its reach of its middle, as low as the lowest ground under the site.
+            floating =
+              placed === undefined
+                ? []
+                : wonderLookOf(name).filter(
+                    ({ shape, at: [x, y, z], size, colour, tip = 0 }) => {
+                      if (y > 0 || shape === 'sphere' || tip !== 0) {
+                        return false;
+                      }
+
+                      const scale = placed.width / WONDER_LOOK_FOOTING[0],
+                        cos = Math.cos(placed.facing),
+                        sin = Math.sin(placed.facing),
+                        u = placed.at[0] + (x * cos + z * sin) * scale,
+                        v = placed.at[1] + (z * cos - x * sin) * scale,
+                        reach =
+                          (Math.hypot(size[0], size[2]) / 2) *
+                            scale *
+                            Math.SQRT2 +
+                          1e-6,
+                        { r, g, b } = new Color(colour);
+
+                      for (let at = 0; at < into.positions.length; at += 3) {
+                        if (
+                          Math.abs(into.colours[at]! - r) < 1e-4 &&
+                          Math.abs(into.colours[at + 1]! - g) < 1e-4 &&
+                          Math.abs(into.colours[at + 2]! - b) < 1e-4 &&
+                          Math.hypot(
+                            into.positions[at]! - u,
+                            into.positions[at + 2]! - v
+                          ) <= reach &&
+                          into.positions[at + 1]! <= groundLow + 1e-6
+                        ) {
+                          return false;
+                        }
+                      }
+
+                      return true;
+                    }
+                  );
+
           if (
             corners.length === 0 ||
             buried > 0 ||
-            lowest >
-              Math.min(...corners.map(([u, v]) => sloped.heightAt(u, v))) + 1e-6
+            lowest > groundLow + 1e-6 ||
+            floating.length > 0
           ) {
             faults.push(
-              `${topologyId}: ${name} on a slope, ${buried} of its triangles sunk, its lowest ${lowest}`
+              `${topologyId}: ${name} on a slope, ${buried} of its triangles sunk, its lowest ${lowest}, ${
+                floating.length
+              } of its parts over the ground (${floating
+                .map(({ at }) => at.join(','))
+                .join('; ')})`
             );
           }
         });
