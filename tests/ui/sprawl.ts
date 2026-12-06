@@ -2658,7 +2658,9 @@ expect(
 // Where a city's landmarks stand, on the square grid, with every one the map draws (`landmarks.ts`): each as near the
 //  middle as there's room, then as near its heading, trying clockwise first, facing the middle, clear of those
 //  before it. Its palace where it stands alone (above); its temple from the north-west and its marketplace from the
-//  east, each as far round as there's room; and its factory from the north, no further round than east or west.
+//  east, each as far round as there's room; and its factory from the north, no further round than east or west; its
+//  library from the south-west and its colosseum from the south-east, each as far round as there's room; and its
+//  cathedral from the north, as its factory is.
 {
   const place = squareAt(5, 5),
     [u, v] = place.centre,
@@ -2712,33 +2714,45 @@ expect(
         ['Temple', 0.154, -6, true],
         ['Marketplace', 0.164, 7, true],
         ['Factory', 0.234, 0, true],
+        ['Library', 0.179, 4, true],
+        ['Colosseum', 0.234, -3, true],
+        ['Cathedral', 0.259, 3, true],
       ],
       [
         ['Palace', 0.144, 5, true],
         ['Temple', 0.114, -5, true],
         ['Marketplace', 0.224, -3, true],
         ['Factory', 0.214, -7, true],
+        ['Library', 0.199, 9, true],
+        ['Colosseum', 0.254, 7, true],
+        ['Cathedral', 0.259, 2, true],
       ],
       [
         ['Palace', 0.164, 0, true],
         ['Temple', 0.174, -7, true],
         ['Marketplace', 0.184, 7, true],
         ['Factory', 0.274, 0, true],
+        ['Library', 0.239, 23, true],
+        ['Colosseum', 0.274, -7, true],
+        ['Cathedral', 0.279, 2, true],
       ],
       [
         ['Palace', 0.324, 2, true],
         ['Temple', 0.234, -2, true],
         ['Marketplace', 0.244, 6, true],
         ['Factory', 0.254, -6, true],
+        ['Library', 0.179, -6, true],
+        ['Colosseum', 0.314, 10, true],
+        ['Cathedral', 0.199, 2, true],
       ],
     ]
   );
 }
 
-// A palace and a factory stand behind the middle or nowhere, a temple and a marketplace as far round as there's room
-//  (`FOOTINGS`): on a square whose half behind the middle isn't the city's, its units' spot moved off behind it, so
-//  the half in front has room for more than two, the temple and the marketplace in front of it, and no palace or
-//  factory.
+// A palace, a factory and a cathedral stand behind the middle or nowhere, a temple, a marketplace, a library and a
+//  colosseum as far round as there's room (`FOOTINGS`): on a square whose half behind the middle isn't the city's, its
+//  units' spot moved off behind it, so the half in front has room for more than two, the temple, the marketplace, the
+//  library and the colosseum in front of it, and no palace, factory or cathedral.
 {
   const place = squareAt(5, 5),
     [u, v] = place.centre,
@@ -2754,9 +2768,9 @@ expect(
     );
 
   expect(
-    'a palace and a factory behind the middle or nowhere, a temple and a marketplace as far round as there’s room: with only the half of its square in front of the middle its own',
+    'a palace, a factory and a cathedral behind the middle or nowhere, the others as far round as there’s room: with only the half of its square in front of the middle its own',
     [Object.keys(sites), Object.values(sites).every((site) => site!.at[1] > v)],
-    [['Temple', 'Marketplace'], true]
+    [['Temple', 'Marketplace', 'Library', 'Colosseum'], true]
   );
 }
 
@@ -2855,9 +2869,9 @@ expect(
               )
           );
 
-          // Behind the middle, a palace, seen past its units, and a factory, whose chimneys tower over it; and its
-          //  chimneys too, at its back corners, either side.
-          (['Palace', 'Factory'] as const).forEach((landmark) => {
+          // Behind the middle, a palace, seen past its units, and a factory and a cathedral, whose chimneys and spire
+          //  tower over it; and the factory's chimneys too, at its back corners, either side.
+          (['Palace', 'Factory', 'Cathedral'] as const).forEach((landmark) => {
             const site = sites[landmark];
 
             if (site !== undefined && site.at[1] > v + 1e-9) {
