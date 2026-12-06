@@ -169,8 +169,8 @@ const column = (
  *  only on roofs behind its middle, chosen by its seed, whose whole column keeps `DISORDER_ROOM` from its units and
  *  whose smoke is over every roof it reaches, chimneys and all (`crownOf`), and what stands `among` them (landmarks',
  *  which burn not), as far as the roof's corners; their flames rising from the eaves, half as wide as the roof each,
- *  so they're within it. With none, one on the ground behind its plaza, or further back where what stands among them
- *  is there, or none.
+ *  so they're within it. With none, one on the ground behind its plaza, or further back where a house or what stands
+ *  among them is there or its smoke would reach one, or none.
  */
 export const disorderPieces = ({
   centre,
@@ -236,30 +236,32 @@ export const disorderPieces = ({
     return burning.flat();
   }
 
-  // Behind its plaza, or further back where what stands among its roofs is there: a landmark doesn't burn.
-  const u = centre[0],
-    v = [0, 0.08, 0.16]
+  // Behind its plaza, or further back where a house or what stands among its roofs is there (a landmark doesn't burn),
+  //  or its smoke would reach into one, chimneys and all, or its units' room. None where there's nowhere.
+  const u = centre[0];
+
+  return (
+    [0, 0.08, 0.16]
       .map((further) => centre[1] - DISORDER.behindPlaza - further)
-      .find((each) =>
-        among.every(
+      .filter((v) =>
+        [...roofs, ...among].every(
           (roof) =>
-            Math.hypot(u - roof.at[0], each - roof.at[1]) >=
+            Math.hypot(u - roof.at[0], v - roof.at[1]) >=
             roof.width * Math.SQRT1_2 + DISORDER.fireWidth / 2
         )
-      );
-
-  if (v === undefined) {
-    return [];
-  }
-
-  return column(
-    u,
-    ground(u, v),
-    v,
-    DISORDER.fireWidth,
-    units,
-    seed,
-    spotOf([u, v], centre)
+      )
+      .map((v) =>
+        column(
+          u,
+          ground(u, v),
+          v,
+          DISORDER.fireWidth,
+          units,
+          seed,
+          spotOf([u, v], centre)
+        )
+      )
+      .find(clear) ?? []
   );
 };
 
