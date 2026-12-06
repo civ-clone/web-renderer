@@ -465,6 +465,17 @@ const box = new BoxGeometry(1, 1, 1),
   })(),
   // The top half of a sphere, from its middle up: a silo's roof.
   dome = new SphereGeometry(0.5, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2),
+  // A dome open a hair at its top, as a hut's roof is (`hutRoof`), so its detail (`facadeOn`) has no seam where its
+  //  triangles would meet at a point: a palace's tower's.
+  cupola = new SphereGeometry(
+    0.5,
+    8,
+    3,
+    0,
+    Math.PI * 2,
+    1e-4,
+    Math.PI / 2 - 1e-4
+  ),
   // A wedge, its front face upright (towards +z), sloping from that face's top back to its bottom: the rock a tunnel's
   //  dug into. Its faces flat.
   wedge = (() => {
@@ -489,8 +500,10 @@ const box = new BoxGeometry(1, 1, 1),
   crown = new SphereGeometry(0.5, 5, 3),
   // A log, open at its ends, which its cut ends close, each a flat disc facing out.
   log = new CylinderGeometry(0.5, 0.5, 1, 8, 1, true),
-  // A post, six-sided and open at its ends, which stand on something and under something: a temple's column.
-  post = new CylinderGeometry(0.5, 0.5, 1, 6, 1, true),
+  // A post, six-sided and open at its ends, which stand on something and under something: a temple's column. Turned a
+  //  twelfth, so it has a corner across its middle each way, where its detail (`facadeOn`) mirrors round, and none of
+  //  its faces is all at one place round it.
+  post = new CylinderGeometry(0.5, 0.5, 1, 6, 1, true, Math.PI / 6),
   cutEnd = new CircleGeometry(0.5, 8);
 
 // Where on a square its mine, hut, specials and farm stand, by seeded angle and how far out: plants keep clear of them.
@@ -3784,7 +3797,7 @@ const palace = (
   } else {
     // A dome over the tower's top.
     layer.solid(
-      dome,
+      cupola,
       [pu, crown, pv],
       [wide, wide, wide],
       roof,
@@ -9167,8 +9180,8 @@ export const facadeOf = (laid: Soup): Float32Array => {
  * Where each point of a building's walls or roof, laid from `first` on, is on them (`Soup#facades`, `Facade`): how far
  *  along and how far up, so a pattern runs along each face and its courses lie level. Round, by how far round its
  *  middle it is from its front, either way, so it has no seam. Walls, along each face as it stands, from its corners.
- *  A roof, each triangle its own way: along its level edge, the eaves on a slope; and on a level face, a flat roof's
- *  top, across and along it, square to its edges.
+ *  A roof, each triangle its own way: along its level edge, the eaves on a slope. And on a level face, a flat roof's
+ *  top or a box of walls' (a temple's step, a terrace), across and along it, square to its edges.
  */
 export const facadeOn = (
   soup: Soup,
@@ -9215,15 +9228,16 @@ export const facadeOn = (
         //  as the slope under it, and its joints run straight down it.
         along = Math.abs(Math.atan2(lz, lx)) * radius;
         up = y! - facade.base;
+      } else if (flat) {
+        // A level face, a flat roof's top or the top of a box of walls: across it and along it, square to its edges, so
+        //  its pattern lies across it, not all on one of its courses' lines.
+        along = lx * size[0];
+        up = lz * size[2];
       } else if (!facade.roof) {
         // Walls: along a box's faces as it stands, before it's turned, each face's own way, so its windows and frame
         //  are placed from its corners, where two faces meet.
         along = lx * size[0] + lz * size[2];
         up = y! - facade.base;
-      } else if (flat) {
-        // A flat roof's top: across it and along it, square to its edges.
-        along = lx * size[0];
-        up = lz * size[2];
       } else {
         along = x! * ex + z! * ez;
         up = y! - facade.base;

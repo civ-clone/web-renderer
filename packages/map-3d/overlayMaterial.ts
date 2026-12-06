@@ -181,7 +181,7 @@ vec4 facadeDetail(vec4 facade, vec4 d) {
   float seams = facadeLines(floors, wu, 0.06);
   float woodGrain = facadeNoise(vec2(along / (storey * 2.5), floors * 6.0), max(wa / 2.5, wu * 6.0));
   float planks = (1.0 - seams * 0.4) * (0.84 + woodGrain * 0.32) * (1.0 + w * 0.4);
-  float stripes = mix(0.76, 1.24, facadeSpan(along / storey, wa, 0.0, 0.5)) * (1.0 + w * 0.3);
+  float stripes = mix(0.76, 1.24, facadeSpan(along / storey, wa, 0.25, 0.75)) * (1.0 + w * 0.3);
   float landmark = is[13] * masonry + is[14] * fluted + is[15] * planks + is[16] * stripes;
 
   vec3 scale = vec3(walls + landmark) + is[8] * thatch + is[9] * tile + is[10] * slate + is[11] * shingle +
