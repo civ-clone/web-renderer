@@ -762,3 +762,15 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
 - **Mercenaries are homed** in the nearest city when it's their player's own, as v474.05 homes every unit it makes.
   This applies with either set. No hut gave mercenaries near a city in this game, so nothing else moved: the checksums,
   state hashes, DTO and random-call counts are all as they were.
+
+## Accepted change: v474.05's start squares, and huts scattered by barbarians and aircraft (#289, #1638)
+
+- **Start squares move.** civ1-world now picks each civilization's start as v474.05 does: land worth 12 or more by
+  `score_sites`, 10 squares from the others, on a continent with room, never on a hut and away from the edges of the
+  map, relaxing step by step. Every civilization starts somewhere else, so the cities, units, checksums and state and
+  DTO hashes move from turn 1. The random-call count at turn 1 is unchanged (8600), as the picker still rolls once per
+  civilization. It moves at turns 10 and 50 (8643 → 8630, 8756 → 8867), as play differs from the new starts.
+- **New rule (1217 → 1218 at every checkpoint):** one `Moved`, civ1-goody-hut scattering a hut that a barbarian or an
+  aircraft enters, with nothing given. Every hut `Action` also needs a unit that opens huts, which changes no count.
+- **A hut's tribe** settles only on a site worth 13 or more by `score_sites`, otherwise it gives gold. Civ1 Enhanced's
+  "A hut gives any of its outcomes" is on in this game, so its own check still applies and this doesn't show here.
