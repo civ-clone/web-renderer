@@ -8,9 +8,12 @@
 # unformatted source), then the build and the built game in a real browser
 # (#878). Nothing here deploys.
 #
-# One job, not one for the tests and one for the browser: a job is billed by
-# the whole minute and pays for its own checkout and install, and `npm test`
-# runs its suites side by side now (#879), so the lot fits in about two.
+# Two jobs side by side, each running half of `npm test` (`--shard`): the
+# suites grew to about eight minutes in one, with four cores each doing their
+# share. Each job pays for its own checkout and install, a minute or so, so two
+# cost a little more in all but finish in about half the time. The first checks
+# the formatting too, the second builds the game and runs it in a browser
+# (#878), so neither waits on the other.
 # A pull request that changes only the docs runs none of it: no suite reads
 # them.
 
@@ -36,6 +39,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
+    strategy:
+      # One failing doesn't stop the other: both halves' failures are worth seeing.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+
     steps:
       - uses: actions/checkout@v7
 
@@ -52,11 +61,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - run: npm run prettier:check
+        if: matrix.shard == 1
 
-      - run: npm test
+      - run: npm test -- --shard ${{ matrix.shard }}/2
 
       # The built game in a real browser (#878): the page comes up, a save loads, and the reports and a city open
       # under both interfaces. The runner's own Chrome is found on the PATH.
       - run: npm run build
+        if: matrix.shard == 2
 
       - run: npm run test:browser
+        if: matrix.shard == 2
