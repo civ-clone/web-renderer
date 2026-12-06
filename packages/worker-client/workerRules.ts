@@ -24,14 +24,14 @@ import type { CityImprovementRegistry } from '@civ-clone/core-city-improvement/C
 import type { InteractionRegistry } from '@civ-clone/core-diplomacy/InteractionRegistry';
 import type { PlayerGovernmentRegistry } from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import type { Treaty } from '@civ-clone/ui-protocol/reports';
-import type { Era } from '@civ-clone/ui-protocol/types';
+import type { Era, EraShares } from '@civ-clone/ui-protocol/types';
 import type { NotificationTable } from './Client/notifications/NotificationContext';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import type Turn from '@civ-clone/core-turn-based-game/Turn';
 
 export type PlayerActionType = new (...args: any[]) => PlayerAction;
 
-export type { Era, Treaty };
+export type { Era, EraShares, Treaty };
 
 // What a rule set's own notices are made of (`notifications`), so a rule set's worker rules needn't reach past the
 //  worker client.
@@ -132,6 +132,12 @@ export type WorkerRules = {
    *  player, and on a rival's stand-in, read as it's sent. Under rules without it, a player goes with none.
    */
   era?: (player: Player) => Era;
+  /**
+   * How much `player` knows of their age (`era`) and those just before it, from 0 to 1 each, which the map builds their
+   *  cities' houses in by (`lotEraOf`): sent as the `eraShares` AdditionalData of your own player, and on a rival's
+   *  stand-in. Under rules without it, a player's cities are all in their age.
+   */
+  eraShares?: (player: Player) => EraShares;
   /**
    * Whether having seen a city a player holds or founded counts as meeting them, for naming them (`hasMet`). Yes by
    *  default, as the client has always had it (Civ1); Civ2's rules say no, as the Apollo Program shows every city

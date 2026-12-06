@@ -3,7 +3,7 @@
 //  buildings stand, and only what stands there changes. With no era (a world with no game, or rules that send none),
 //  as the map has always drawn them.
 
-import type { Era } from '@civ-clone/ui-protocol/types';
+import type { Era, EraShares } from '@civ-clone/ui-protocol/types';
 import type { Lot } from './sprawl';
 
 /**
@@ -199,6 +199,50 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
 export const lookOf = (era?: Era | null): EraLook =>
   era ? LOOKS[era] ?? UNDATED : UNDATED;
 
+/** The eras in the order a player comes to them. */
+export const ERAS: readonly Era[] = [
+  'ancient',
+  'classical',
+  'medieval',
+  'renaissance',
+  'industrial',
+  'modern',
+];
+
+// The share of a lot's roof (`Lot#roof`) it's brought up to an age by, apart from its walls' and its roof's.
+const ERA_FROM_ROOF = 13;
+
+/**
+ * The era `lot` is built in, in a city of `era` whose owner knows `shares` of it and every age before it
+ *  (`EraShares`, 0 to 1 each). Their shares added up are how many ages' worth they know; less the lot's own share,
+ *  its whole part is the lot's age, by its place among them (`ERAS`), no later than the city's. So each advance moves
+ *  each house an age forward at most, the same houses staying changed as more follow, and a house lags its owner's
+ *  learning by an age at most; coming into a new age moves no more than any other advance. Its own era where there
+ *  are no shares (rules that send none).
+ */
+export const lotEraOf = (
+  lot: Lot,
+  era?: Era | null,
+  shares?: EraShares | null
+): Era | null => {
+  if (!era) {
+    return null;
+  }
+
+  if (shares === undefined || shares === null) {
+    return era;
+  }
+
+  const own = (lot.roof * ERA_FROM_ROOF) % 1,
+    at = ERAS.indexOf(era),
+    known = ERAS.slice(0, at + 1).reduce(
+      (total, age) => total + (shares[age] ?? 0),
+      0
+    );
+
+  return ERAS[Math.min(at, Math.max(0, Math.floor(known - own + 1e-9)))]!;
+};
+
 /**
  * What stands on a lot, as `look` has it: its walls' and roof's colours, its roof's detail (`FACADE`), its storeys,
  *  and how tall each is.
@@ -225,5 +269,12 @@ export const buildingOf = (lot: Lot, look: EraLook): Building => ({
   storeys: look.storeys(lot.storeys),
   storey: look.storey,
 });
+
+/** How `lot`'s building looks, in a city of `era` whose owner knows `shares` of the ages (`lotEraOf`). */
+export const lotLookOf = (
+  lot: Lot,
+  era?: Era | null,
+  shares?: EraShares | null
+): EraLook => lookOf(lotEraOf(lot, era, shares));
 
 export default lookOf;

@@ -1120,9 +1120,10 @@ const unitMoves = (state: GameState, id: string): number | undefined =>
   );
 }
 
-// D9: a player's age, which the map draws their cities in, read from the city's square as the map is handed it
-//  (`city.player.era`). Ours goes as an update of that key alone, with our city's square in the same batch, as the
-//  worker sends them; a rival's on its stand-in, inline with its city's square.
+// D9: a player's age, which the map draws their cities in, and how much of it and the ages before it they know, read
+//  from the city's square as the map is handed it (`city.player.era`, `eraShares`). Ours goes as an update of that key
+//  alone, with our city's square in the same batch, as the worker sends them; a rival's on its stand-in, inline with
+//  its city's square.
 {
   const objectMap = makeMap(),
     city = (id: string, player: string, tile: string): PlainObject => ({
@@ -1171,7 +1172,9 @@ const unitMoves = (state: GameState, id: string): number | undefined =>
             (worldTile) => worldTile.id === id
           );
 
-          return `${id} ${tile?.city?.player?.era}`;
+          return `${id} ${tile?.city?.player?.era} ${JSON.stringify(
+            tile?.city?.player?.eraShares ?? null
+          )}`;
         })
         .join(', ');
     };
@@ -1193,7 +1196,26 @@ const unitMoves = (state: GameState, id: string): number | undefined =>
   ]);
   check(
     "our age sent as that key alone, with our city's square: the map reads the city in it",
-    eras() === 'Tile-1 classical'
+    eras() === 'Tile-1 classical null'
+  );
+
+  // How much of its age and those before it ours knows (`eraShares`), sent as that key alone with our city's square,
+  //  as an advance further through our age sends it: the map reads the city with it.
+  state.applyPatches([
+    {
+      'Player-1': {
+        type: 'update',
+        index: 'eraShares',
+        value: { hierarchy: { ancient: 1, classical: 0.3 }, objects: {} },
+      },
+    },
+    update('Tile-1', ref('Tile-1'), {
+      'Tile-1': square('Tile-1', 0, 'City-1'),
+    }),
+  ]);
+  check(
+    "how much of the ages we know sent as that key alone, with our city's square: the map reads the city with it",
+    eras() === 'Tile-1 classical {"ancient":1,"classical":0.3}'
   );
 
   state.applyPatches([
@@ -1205,7 +1227,7 @@ const unitMoves = (state: GameState, id: string): number | undefined =>
   ]);
   check(
     "a rival's age on its stand-in, inline with its city's square: the map reads the city in it",
-    eras() === 'Tile-2 medieval'
+    eras() === 'Tile-2 medieval null'
   );
 }
 

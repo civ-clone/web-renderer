@@ -3,13 +3,16 @@
 //
 // - your own player's `era`: the latest of civ1-enhanced's research tiers they know an advance of, its eight ages
 //   folded into six (Electric with Industrial, Space with Modern), with none of civ1-enhanced's rules registered;
-// - a rival's stand-in carries `era` too, read as it's sent;
-// - an advance raised through the engine that starts a new age sends it again: your own player's `era` key, with your
-//   cities' squares; a rival's cities the player has been sent, with their squares; another owner's age and cities in
-//   an observer's view, and the main player's in the whole map's. The ages are worked out as the client starts, for
-//   the players registered and the client's own (a new game makes the client before registering its player), so an
-//   advance in the age a player was in sends nothing more than it did before; a player who joins later counts as
-//   changed on their first advance;
+//   and their `eraShares`, how much of it and every age before it they know: the share of each age's advances, of
+//   every tier folded into it, to a tenth, an advance that can be repeated counting for none;
+// - a rival's stand-in carries `era` and `eraShares` too, read as it's sent;
+// - an advance raised through the engine that starts a new age, or takes a player further through theirs, sends it
+//   again: your own player's `era` and `eraShares` keys, with your cities' squares; a rival's cities the player has
+//   been sent, with their squares; another owner's age and cities in an observer's view, and the main player's in the
+//   whole map's. An advance of the age before theirs does too, as that age's houses follow it. The ages are worked out
+//   as the client starts, for the players registered and the client's own (a new game makes the client before
+//   registering its player), so an advance in no age (Future Technology) sends nothing more than it did before; a
+//   player who joins later counts as changed on their first advance;
 // - what the client's own queue and filter send for it.
 
 import './lib/seed';
@@ -22,6 +25,7 @@ import {
   CodeOfLaws,
   Electricity,
   Feudalism,
+  FutureTechnology,
   Pottery,
   Railroad,
   SpaceFlight,
@@ -43,6 +47,7 @@ import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
 import PlayerPatches from '@civ-clone/ui-worker-client/Client/PlayerPatches';
 import World from '@civ-clone/core-world/World';
+import advanceTiers from '@civ-clone/civ1-enhanced/lib/advanceTiers';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import pluginSets from '../../src/js/pluginSets';
@@ -135,20 +140,91 @@ const run = async (): Promise<void> => {
   );
 
   // Each tier in turn, by one of its advances: the latest known is the age.
-  const walked = [
-    Alphabet,
-    CodeOfLaws,
-    Feudalism,
-    Banking,
-    Railroad,
-    Electricity,
-    Automobile,
-    SpaceFlight,
-  ].map((AdvanceType) => {
-    researchOf(walker).addAdvance(AdvanceType);
+  const sharesOf = (player: Player): { [era: string]: number } =>
+      additional(player, 'eraShares'),
+    startingShares = [us, them, walker].map(sharesOf),
+    walked = [
+      Alphabet,
+      CodeOfLaws,
+      Feudalism,
+      Banking,
+      Railroad,
+      Electricity,
+      Automobile,
+      SpaceFlight,
+    ].map((AdvanceType) => {
+      researchOf(walker).addAdvance(AdvanceType);
 
-    return additional(walker, 'era');
+      return additional(walker, 'era');
+    });
+
+  expect(
+    'to begin with, knowing no advances, no player knows any of their age',
+    startingShares,
+    [{ ancient: 0 }, { ancient: 0 }, { ancient: 0 }]
+  );
+
+  // Every advance of the ancient age's tier, a player at a time: each a little more of it, to a tenth, and all of them
+  //  all of it.
+  const tiers = advanceTiers(defaultGame),
+    tierCount = (tier: number) =>
+      [...tiers].filter(([, each]) => each === tier).length,
+    ancients = [...tiers]
+      .filter(([, tier]) => tier === 0)
+      .map(([Type]) => Type),
+    scholar = addPlayer(),
+    tenth = (share: number) => Math.floor(share * 10 + 1e-9) / 10;
+
+  scholar.setCivilization(new Greek());
+
+  const climbed = ancients.map((AdvanceType, index) => {
+    researchOf(scholar).addAdvance(AdvanceType);
+
+    return [sharesOf(scholar).ancient, tenth((index + 1) / ancients.length)];
   });
+
+  expect(
+    "each of an age's advances a little more of it, to a tenth, the last all of it, as the worker rules say too",
+    [
+      climbed.length > 1,
+      climbed.every(([share, expected]) => share === expected),
+      climbed[climbed.length - 1]![0],
+      workerRules().eraShares!(scholar),
+      additional(scholar, 'era'),
+    ],
+    [true, true, 1, { ancient: 1 }, 'ancient']
+  );
+
+  // Into the next age, with one of its advances: as much of it as that one is, to a tenth, and all of the one before.
+  researchOf(scholar).addAdvance(CodeOfLaws);
+
+  expect(
+    'into a new age, a player knows as much of it as the one advance of it they know, and still all of the one before',
+    [additional(scholar, 'era'), sharesOf(scholar)],
+    ['classical', { ancient: 1, classical: tenth(1 / tierCount(1)) }]
+  );
+
+  // The walker, in the modern age: the shares of it and every age before it, Future Technology, which can be repeated
+  //  and is in no tier, counting for none.
+  const modernShares = sharesOf(walker);
+
+  researchOf(walker).addAdvance(FutureTechnology);
+
+  expect(
+    'in the modern age, the shares of it and every age before; an advance that can be repeated counts for none',
+    [Object.keys(modernShares), sharesOf(walker)],
+    [
+      [
+        'ancient',
+        'classical',
+        'medieval',
+        'renaissance',
+        'industrial',
+        'modern',
+      ],
+      modernShares,
+    ]
+  );
 
   expect(
     "each tier's age, Electric folded into Industrial and Space into Modern",
@@ -255,27 +331,45 @@ const run = async (): Promise<void> => {
   unknownCityOf(theirs);
 
   expect(
-    "a rival's stand-in carries its age",
-    [theirStandIn.keys().includes('era'), theirStandIn.era()],
-    [true, 'ancient']
+    "a rival's stand-in carries its age, and how much of it it knows",
+    [
+      theirStandIn.keys().includes('era'),
+      theirStandIn.era(),
+      theirStandIn.keys().includes('eraShares'),
+      theirStandIn.eraShares(),
+    ],
+    [true, 'ancient', true, { ancient: 0 }]
+  );
+
+  const ourAge = [
+    research,
+    `playerKey era ${us.id()}`,
+    `playerKey eraShares ${us.id()}`,
+    squareOf(ours),
+  ];
+
+  expect(
+    'our advance further through the age we were in as the client started: our age, and our city with its square',
+    gain(us, Alphabet),
+    ourAge
   );
 
   expect(
-    'our advances in the age we were in as the client started: our research alone',
-    [gain(us, Alphabet), gain(us, BronzeWorking)],
-    [[research], [research]]
-  );
-
-  expect(
-    'our advance into a new age: our age, and our city with its square',
+    'our advance into a new age: the same',
     [gain(us, CodeOfLaws), additional(us, 'era')],
-    [[research, `playerKey era ${us.id()}`, squareOf(ours)], 'classical']
+    [ourAge, 'classical']
   );
 
   expect(
-    "a rival's advances in the age it was in as the client started: nothing",
-    [gain(them, Alphabet), gain(them, Pottery)],
-    [[], []]
+    'our advance of the age before ours: the same, as its houses follow it; one in no age, our research alone',
+    [gain(us, BronzeWorking), gain(us, FutureTechnology)],
+    [ourAge, [research]]
+  );
+
+  expect(
+    "a rival's advance further through the age it was in as the client started: the city we were sent, with its square",
+    gain(them, Alphabet),
+    [squareOf(theirs)]
   );
 
   expect(
@@ -309,9 +403,13 @@ const run = async (): Promise<void> => {
   unknownCityOf(lateCity);
 
   expect(
-    "a player who joined since: their first advance sends their city's square again, the next in that age nothing",
-    [gain(late, Alphabet), gain(late, Pottery)],
-    [[squareOf(lateCity)], []]
+    "a player who joined since: their first advance sends their city's square again, as does one into a new age, and one in no age nothing",
+    [
+      gain(late, Alphabet),
+      gain(late, CodeOfLaws),
+      gain(late, FutureTechnology),
+    ],
+    [[squareOf(lateCity)], [squareOf(lateCity)], []]
   );
 
   // An observer's view of us and them, us first: their age is ours to send too.
@@ -332,6 +430,7 @@ const run = async (): Promise<void> => {
         squareOf(theirs),
         `observer: update ${researchOf(them).id()}`,
         `observer: playerKey era ${them.id()}`,
+        `observer: playerKey eraShares ${them.id()}`,
         `observer: ${squareOf(theirs)}`,
         // Its own there, so every one of its cities goes, the one we were never sent as a rival's too.
         `observer: ${squareOf(unsent)}`,
@@ -349,13 +448,13 @@ const run = async (): Promise<void> => {
     [gain(us, Feudalism), additional(us, 'era')],
     [
       [
-        research,
-        `playerKey era ${us.id()}`,
-        squareOf(ours),
+        ...ourAge,
         `observer: ${research}`,
         `observer: playerKey era ${us.id()}`,
+        `observer: playerKey eraShares ${us.id()}`,
         `observer: ${squareOf(ours)}`,
         `whole map: playerKey era ${us.id()}`,
+        `whole map: playerKey eraShares ${us.id()}`,
         `whole map: ${squareOf(ours)}`,
       ],
       'medieval',
@@ -387,8 +486,8 @@ const run = async (): Promise<void> => {
   defaultGame.players.register(seat);
 
   expect(
-    "a new game's seat, on its client: an advance in the age it started in sends its research alone",
-    gain(seat, Writing).filter((patch) => patch.startsWith('seat: ')),
+    "a new game's seat, on its client: an advance in no age sends its research alone",
+    gain(seat, FutureTechnology).filter((patch) => patch.startsWith('seat: ')),
     [`seat: update ${researchOf(seat).id()}`]
   );
 
@@ -405,6 +504,7 @@ const run = async (): Promise<void> => {
     );
 
   patches.playerKey('era');
+  patches.playerKey('eraShares');
   // Another owner's, as an observer's view sends it.
   patches.playerKey('era', them);
   patches.tile(view.tile(theirs.tile()));
@@ -413,6 +513,9 @@ const run = async (): Promise<void> => {
   const patchOf = (id: string) =>
       (sent[0]?.[1] ?? []).find((patch: object) => id in patch)?.[id],
     ourEra = patchOf(us.id()),
+    ourProgress = (sent[0]?.[1] ?? []).filter(
+      (patch: object) => us.id() in patch
+    )[1]?.[us.id()],
     otherEra = patchOf(them.id()),
     theirSquare = patchOf(view.tile(theirs.tile())!.id());
 
@@ -425,8 +528,24 @@ const run = async (): Promise<void> => {
       otherEra?.index,
       otherEra?.value?.hierarchy,
       theirSquare?.value?.objects?.[theirStandIn.id()]?.era,
+      ourProgress?.index,
+      JSON.stringify(ourProgress?.value?.hierarchy) ===
+        JSON.stringify(sharesOf(us)),
+      JSON.stringify(
+        theirSquare?.value?.objects?.[theirStandIn.id()]?.eraShares
+      ) === JSON.stringify(sharesOf(them)),
     ],
-    [['gameDataPatch'], 'era', 'medieval', 'era', 'renaissance', 'renaissance']
+    [
+      ['gameDataPatch'],
+      'era',
+      'medieval',
+      'era',
+      'renaissance',
+      'renaissance',
+      'eraShares',
+      true,
+      true,
+    ]
   );
 
   finished = true;

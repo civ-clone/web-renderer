@@ -36,7 +36,7 @@ import autoBuild from '@civ-clone/civ1-city/lib/autoBuild';
 import { civilDisorder } from '@civ-clone/civ1-city-happiness/lib/cityStatus';
 import civilDisorderDeclared from './AdditionalData/civilDisorderDeclared';
 import conquestBonusFor from '@civ-clone/civ1-game-end/lib/conquestBonusFor';
-import eraData, { era } from './AdditionalData/era';
+import eraData, { era, eraShares, eraSharesData } from './AdditionalData/era';
 import { levelOf } from '@civ-clone/civ1-difficulty/level';
 import { wonderHistory } from '@civ-clone/civ1-wonder/lib/wonderHistory';
 import walledData, { walled } from './AdditionalData/walled';
@@ -56,6 +56,9 @@ export const civ1Rules: WorkerRules = {
   walled: (city) => walled(city),
   // The age a rival's cities are drawn in, read as its stand-in is sent, as one's own player's is (`era`, D9).
   era: (player) => era(player),
+  // How much of it and the ages before it they know, so their cities' houses come up to it a few at a time
+  //  (`eraShares`).
+  eraShares: (player) => eraShares(player),
   autoBuild: (cityBuild, rules) => autoBuild(cityBuild, rules),
   citizenMoods: (cityGrowth, specialists) =>
     citizenSummary(
@@ -99,7 +102,8 @@ export const register = (): void => {
     terrainDefenceBonus(),
     terrainMoveCost(),
     walledData(),
-    eraData()
+    eraData(),
+    eraSharesData()
   );
 };
 

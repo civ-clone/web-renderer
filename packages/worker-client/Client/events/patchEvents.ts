@@ -27,8 +27,11 @@ import { ClientContext, Disposer, Registries } from '../ClientContext';
 import { filterToReference, filterToReferenceAllExcept } from '../refs';
 import { knownUnknownCity } from '../standIns';
 import type UnknownCity from '../../UnknownObjects/City';
-import type { Era } from '@civ-clone/ui-protocol/types';
-import { currentWorkerRules, workerRules } from '../../workerRules';
+import {
+  type WorkerRules,
+  currentWorkerRules,
+  workerRules,
+} from '../../workerRules';
 
 export type PatchEventsContext = Pick<
   ClientContext,
@@ -629,31 +632,39 @@ export const registerPatchEvents = (
     })
   );
 
-  // Each player's age as this client last worked it out (D9), under rules that say: an advance can start a new one,
-  //  which sends the player's cities again with their squares, as the map draws them in it. Worked out as the client
+  // Each player's age as this client last worked it out (D9), and how far through it they are, under rules that say:
+  //  an advance can start a new one, or take them further through it, which sends the player's cities again with their
+  //  squares, as the map draws them in it. Worked out as the client
   //  starts, where the rules are in (as they are in a game), for the players registered and the view's own, as every
   //  payload reads it afresh and only an advance changes it (the view's own, as a new game makes each client before
   //  registering its player). A player not worked out then counts as changed on their first advance, as what came
   //  before it can't be worked out once it's known: in a new game, a computer player seated after the client's, made
   //  only once the client is.
-  const eras: WeakMap<Player, Era> = new WeakMap(),
-    startingEraOf = currentWorkerRules()?.era;
+  const eras: WeakMap<Player, string> = new WeakMap(),
+    // A player's age, with how far through it they are where the rules say, as one value to compare.
+    ageOf = (
+      player: Player,
+      { era, eraShares }: Pick<WorkerRules, 'era' | 'eraShares'>
+    ): string | null =>
+      era === undefined
+        ? null
+        : `${era(player)} ${JSON.stringify(eraShares?.(player) ?? null)}`,
+    startingRules = currentWorkerRules();
 
-  if (startingEraOf !== undefined) {
+  if (startingRules?.era !== undefined) {
     [...ctx.players.entries(), ...ctx.view.owners()].forEach((player: Player) =>
-      eras.set(player, startingEraOf(player))
+      eras.set(player, ageOf(player, startingRules)!)
     );
   }
 
   const eraChanged = (player: Player): boolean => {
-    const eraOf = workerRules().era;
+    const era = ageOf(player, workerRules());
 
-    if (eraOf === undefined) {
+    if (era === null) {
       return false;
     }
 
-    const era = eraOf(player),
-      changed = eras.get(player) !== era;
+    const changed = eras.get(player) !== era;
 
     eras.set(player, era);
 
@@ -674,6 +685,15 @@ export const registerPatchEvents = (
       ctx.patches.tile(playerTile);
     });
 
+  // A player's age, and how far through it they are where the rules say, as updates of those keys alone.
+  const sendAge = (player: Player): void => {
+    ctx.patches.playerKey('era', player);
+
+    if (workerRules().eraShares !== undefined) {
+      ctx.patches.playerKey('eraShares', player);
+    }
+  };
+
   // The advance is told of in `Client/notifications/player.ts`.
   on('player:research-complete', (playerResearch) => {
     const player = playerResearch.player(),
@@ -685,7 +705,7 @@ export const registerPatchEvents = (
       if (newEra) {
         // A view that owns nobody (the whole map's) still sends its main player as the payload's own.
         if (player === ctx.view.primary()) {
-          ctx.patches.playerKey('era', player);
+          sendAge(player);
         }
 
         citySquaresAgain(player);
@@ -701,7 +721,7 @@ export const registerPatchEvents = (
     // Our own age goes as an update of that key alone, any other owner's in an observer's view too, with our cities'
     //  squares in the same patch, which the page takes in whole before it draws again.
     if (newEra) {
-      ctx.patches.playerKey('era', player);
+      sendAge(player);
       citySquaresAgain(player);
     }
   });

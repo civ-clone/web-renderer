@@ -19,7 +19,7 @@
 //   as each square lays its own half of a road, by how far out the city has spread, so it needs to know only its
 //   neighbours.
 
-import type { Era } from '@civ-clone/ui-protocol/types';
+import type { Era, EraShares } from '@civ-clone/ui-protocol/types';
 import { FOOTINGS, Footing, LANDMARKS, Landmark } from './landmarks';
 
 /** A square a city stands on, as the overlay knows it (`OverlayPlace`). */
@@ -90,6 +90,9 @@ export type CityPlan = {
   disorder?: number;
   celebration?: number;
   era?: Era;
+  // How much of that era, and those before it, its owner knows (0 to 1 each), which of its houses are built in which
+  //  (`lotEraOf`): missing where the rules send none, when they're all in it.
+  eraShares?: EraShares;
   walled?: true;
   landmarks?: Landmark[];
   // Docks out from its quay (`docks.ts`), where it has a Harbour and the sea's beside it.
@@ -167,8 +170,8 @@ export const citySeed = (id: string): number => {
  * What a city seeded `seed` of `size` is laid out from, with its streets out the `ways`, and the `sea` beside it; and,
  *  in civil disorder, its fires' columns (`disorder`, from `disorder.ts`'s `disorderColumns`), none when it isn't;
  *  celebrating, its flags (`celebration`); the era it's built in, none with no era; whether it's `walled`; its
- *  `landmarks`, those of its buildings the map draws so; and whether it has `docks`, a Harbour's, where it's beside
- *  the sea.
+ *  `landmarks`, those of its buildings the map draws so; whether it has `docks`, a Harbour's, where it's beside
+ *  the sea; and how much of its era and those before its owner knows, where the rules say.
  */
 export const planFor = (
   seed: number,
@@ -180,7 +183,8 @@ export const planFor = (
   era: Era | null = null,
   walled = false,
   landmarks: readonly Landmark[] = [],
-  docks = false
+  docks = false,
+  eraShares: EraShares | null = null
 ): CityPlan => ({
   seed,
   lots: lotsFor(size),
@@ -190,6 +194,7 @@ export const planFor = (
   ...(disorder > 0 ? { disorder } : {}),
   ...(celebration > 0 ? { celebration } : {}),
   ...(era ? { era } : {}),
+  ...(era && eraShares !== null ? { eraShares } : {}),
   ...(walled ? { walled: true as const } : {}),
   ...(landmarks.length > 0 ? { landmarks: [...landmarks] } : {}),
   ...(docks && sea.length > 0 ? { docks: true as const } : {}),
@@ -857,13 +862,15 @@ export const suburbReach = (steps: number): number =>
 
 /**
  * A city's houses on a neighbour's square: its seed, how many steps out it's spread (`suburbStepsFor`), and the
- *  offset from that square to the city's; and the era they're built in, its own (`CityPlan#era`), missing with none.
+ *  offset from that square to the city's; and the era they're built in, its own (`CityPlan#era`), missing with none,
+ *  and how much of it and the ages before its owner knows (`CityPlan#eraShares`).
  */
 export type SuburbPlan = {
   seed: number;
   steps: number;
   city: readonly [number, number];
   era?: Era;
+  eraShares?: EraShares;
 };
 
 /** A road or railroad on a square, from its middle out one way, along its bend: `key` is the way it goes, its own. */
