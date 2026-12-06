@@ -2984,7 +2984,7 @@ expect(
                 LANDMARKS.every((landmark) => capital.sites?.[landmark])
               ) {
                 // Every mix of the first seven, as before the rest came, and every mix of the rest with none or all
-                //  of the first seven: all 512 took too long.
+                //  of the first seven: every mix took too long.
                 const first = (1 << (LANDMARKS.indexOf('Cathedral') + 1)) - 1,
                   rest = (1 << LANDMARKS.length) - 1 - first,
                   masks = new Set<number>();
