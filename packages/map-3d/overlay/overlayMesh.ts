@@ -4834,10 +4834,11 @@ const barracks = (layer: Layer, site: Site, look: EraLook): Roof[] => {
     [pu, pv] = site.at,
     [fu, fv] = onSite(site, flag / 2, 0);
 
+  // From the yard's lowest ground, so it stands on a slope rather than floating over it.
   layer.solid(
     post,
-    [pu, (base + top) / 2, pv],
-    [pole, top - base, pole],
+    [pu, (low + top) / 2, pv],
+    [pole, top - low, pole],
     FLAGPOLE,
     [0, 0, 0],
     'XYZ'
