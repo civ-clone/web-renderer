@@ -312,9 +312,10 @@ const bundleSuites = async (queue) => {
 };
 
 /**
- * The scripts of `queue` the shard `shard` runs (`--shard 2/3`): the longest dealt out in turn, longest first, as cards
- * are, then every other in turn, so each shard has about as much to do with no timings to keep; and in the order they
- * were in, so each starts its longest first. All of them, with no shard.
+ * The scripts of `queue` the shard `shard` runs (`--shard 2/3`): the longest dealt out first, longest first, then every
+ * other, back and forth (1, 2, 2, 1, 1, 2…) so no shard always gets the longer of each round, and each has about as
+ * much to do with no timings to keep; and in the order they were in, so each starts its longest first. All of them,
+ * with no shard.
  */
 const shareOf = (queue, shard) => {
   if (shard === null) {
@@ -324,7 +325,14 @@ const shareOf = (queue, shard) => {
   const longest = LONGEST_FIRST.filter((name) => queue.includes(name)),
     dealt = [...longest, ...queue.filter((name) => !longest.includes(name))],
     mine = new Set(
-      dealt.filter((_, index) => index % shard.of === shard.part - 1)
+      dealt.filter((_, index) => {
+        const round = Math.floor(index / shard.of),
+          seat = index % shard.of;
+
+        return (
+          (round % 2 === 0 ? seat : shard.of - 1 - seat) === shard.part - 1
+        );
+      })
     );
 
   return queue.filter((name) => mine.has(name));
@@ -372,6 +380,15 @@ const main = async () => {
 
   if (options.list) {
     process.stdout.write(`${queue.join('\n')}\n`);
+
+    return;
+  }
+
+  // A shard whose share of what matched is nothing: the other shards have it all, which is no failure.
+  if (queue.length === 0 && everything.length > 0) {
+    process.stdout.write(
+      `PASS nothing to run in this shard: the others have all ${everything.length}\n`
+    );
 
     return;
   }

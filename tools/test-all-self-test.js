@@ -62,7 +62,7 @@ expect(
 expect('nothing is run twice', new Set(everything).size, everything.length);
 
 // Shared between CI's jobs (`--shard`): between them every script, each once, about as many in each, the longest dealt
-//  out in turn, and each starting its own longest first.
+//  out back and forth, and each starting its own longest first.
 const first = list('--shard', '1/2'),
   second = list('--shard', '2/2');
 
@@ -76,14 +76,14 @@ expect(
   [[...everything].sort(), [], true]
 );
 expect(
-  'the longest are dealt out in turn, each shard starting its own',
+  'the longest are dealt out back and forth, each shard starting its own',
   [
     first.filter((name) => name.startsWith('test:')).slice(0, 2),
     second.filter((name) => name.startsWith('test:')).slice(0, 2),
   ],
   [
-    ['test:overlay', 'test:townsHidden'],
-    ['test:chunks', 'test:banks'],
+    ['test:overlay', 'test:banks'],
+    ['test:chunks', 'test:townsHidden'],
   ]
 );
 expect(
