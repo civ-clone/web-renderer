@@ -721,3 +721,15 @@ The 80 seeds (1–40, 41–80) at 150 turns play cleanly before and after (`npm 
 soak`, 80 of 80 each). Per seed, the computer players together build a few more
 units (+0.4 and +3.1 a game, |t| < 2) and Wonders (+0.33 and 0), and lose fewer
 cities to the barbarians (−1.1 and −0.5), with their spare shields carried over.
+
+## Accepted change: the Courthouse, a Mine under a new city, and attacks from ships (#1278, #1350, #1606)
+
+civ1-city-improvement's Courthouse moves from a `YieldModifier` to a `Yield` rule (`Yield` 189 → 190,
+`YieldModifier` 25 → 24, at every checkpoint; the rule total is unchanged): it halves corruption before
+civ1-trade-rate splits the trade, as v474.05, so the trade it saves goes into luxuries, taxes and science (#1278).
+
+civ1-city's rule that took a Fortress off a new city's square takes a Mine too (#1350), and civ1-unit refuses an
+attack by a land unit aboard a ship (#1606). These change no rule count.
+
+The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call counts are unchanged: no city in the
+50 turns has a Courthouse, is founded on a Mine, or is attacked from a ship.
