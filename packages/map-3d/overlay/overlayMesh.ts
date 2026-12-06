@@ -4325,14 +4325,14 @@ const factory = (
 
 // A library's hall: how many of its era's storeys tall it is, how deep its porch is, of its depth, and how many columns
 //  stand along it; its dome's copper, and how wide its dome is, of the hall's depth.
-export const LIBRARY_STOREYS = 1.5,
+export const LIBRARY_STOREYS = 2,
   LIBRARY_PORCH = 0.24,
   LIBRARY_COLUMNS = 4,
   LIBRARY_DOME = '#6f9a88',
   LIBRARY_DOME_WIDE = 0.8;
 
 /**
- * A library on its site, facing the city's middle: a hall a storey and a half tall, low among its era's houses, in its
+ * A library on its site, facing the city's middle: a hall two storeys tall, low among its era's houses, in its
  *  era's walls (of stone where they're timber framed, and of mud brick where they're daub), with a porch across its
  *  front, a row of pale stone columns on a stone floor under a pediment in its era's first roof colour; a ledge of
  *  stone round its flat roof, and a copper dome over its middle. Standing on the land where it is, from the lowest of
@@ -4364,11 +4364,14 @@ const library = (layer: Layer, site: Site, look: EraLook): Roof[] => {
     landmarkWalls(look, base, false, true) ??
       landmarkDetail(FACADE.masonry, look.storey * MUD_BRICK, base)
   );
-  // Its porch's floor, a step up, and its columns along its front.
+  // Its porch's floor, a step up, back to the hall's walls, and its columns along its front.
+  const gap = (hall * (1 - WALLED)) / 2,
+    [fu, fv] = onSite(site, 0, hall / 2 - gap / 2);
+
   layer.solid(
     box,
-    [pu, (low + base + step) / 2, pv],
-    [width, base + step - low, porch],
+    [fu, (low + base + step) / 2, fv],
+    [width, base + step - low, porch + gap],
     TEMPLE_STONE,
     [0, facing, 0],
     'XYZ',
@@ -4504,7 +4507,7 @@ export const CATHEDRAL_STONE = '#cfc7b6',
   SPIRE = 2.4;
 
 /**
- * A cathedral on its site, facing the city's middle, of pale stone in any era, its tall windows in rows: a long nave
+ * A cathedral on its site, facing the city's middle, of pale stone in any era, its windows in rows: a long nave
  *  back from its front, three of its era's storeys tall under a steep roof of lead, crossed by a transept as tall, and
  *  a square tower at its front, its spire over the city's tallest buildings, near its middle (`tier`, `tierFor`).
  *  Standing on the land where it is, from the lowest of it. Returns what stands there, as roofs, for what's laid round
@@ -4534,7 +4537,7 @@ const cathedral = (
           look.storeys(tier + 2) + TOWER_OVER_CITY
         ),
     spire = tower * SPIRE,
-    walls = landmarkDetail(FACADE.stone, look.storey * 1.5, base),
+    walls = landmarkDetail(FACADE.stone, look.storey, base),
     lead = (wide: number, from: number): Facade => ({
       ...landmarkRoof(look, wide, from),
       style: FACADE.slate,

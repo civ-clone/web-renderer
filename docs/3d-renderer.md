@@ -2122,10 +2122,11 @@ Landmark buildings replace ordinary lots near the middle:
     every one has room at every size with any streets. A fifth larger each way, some cities on the hex grid with four
     streets or more would have no room for a factory. A street built or lost can move them, as it moves the palace
     (#1442).
-  - The city's lots are laid as they'd be with none, and those in the way of the ones it has go, with no others in
-    their place, the next lots out making up its size. With all four, a city of size 14 or more has about 11 fewer
-    houses on its square, and up to 18 fewer. Where its streets take most of the room, it can have as few as 4 left:
-    a city of public buildings, its houses on the squares round it as they were.
+  - The city's lots are laid as they'd be with none, and those in the way of the ones it has go, with no others in their
+    place, the next lots out making up its size. With all four (measured before the Library, the Colosseum and the
+    Cathedral), a city of size 14 or more has about 11 fewer houses on its square, and up to 18 fewer. Where its streets
+    take most of the room, it can have as few as 4 left: a city of public buildings, its houses on the squares round it
+    as they were.
   - A temple stands on a platform of pale stone, three steps up, with six columns along its front and six along its
     back, round its walls, each a storey taller than its era's smallest building, under a lintel and a low roof in its
     era's first roof colour whose gable faces the middle. An ancient one is a platform of three terraces in its era's
@@ -2138,32 +2139,33 @@ Landmark buildings replace ordinary lots near the middle:
     (`tierFor`).
   - The Library, the Colosseum and the Cathedral came after the first four (#1633 has higher-detail models for all of
     them as a later upgrade), each added to the end of the kit so the others keep their places. A library is the
-    smallest, 0.06 across by 0.05 deep, from the south-west, so it crowds out few houses: a hall a storey and a half
-    tall in its era's walls, of stone where they're timber framed and of mud brick where they're daub, with a porch of
-    four pale stone columns under a pediment across its front, a stone ledge round its flat roof, and a copper dome over
-    its middle. A colosseum, 0.1 by 0.08, from the south-east, is low enough to stand in front: an oval wall of pale
-    stone 0.28 of its width tall in any era, as low and wide as the Roman one, with three rows of arches round it
+    smallest, 0.06 across by 0.05 deep, from the south-west, so it crowds out few houses: a hall two storeys tall in its
+    era's walls, of stone where they're timber framed and of mud brick where they're daub, with a porch of four pale
+    stone columns under a pediment across its front, a stone ledge round its flat roof, and a copper dome over its
+    middle. A colosseum, 0.1 by 0.08, from the south-east, is low enough to stand in front: an oval wall of pale stone
+    0.28 of its width tall in any era, as low and wide as the Roman one, with three rows of arches round it
     (`FACADE.arcade`), open over its middle, its seats in tiers (`bowl`, a cone drawn in to its foot and facing in, so
     it's seen from above) down to an oval arena of sand. A cathedral, 0.06 by 0.09, from the north, no further round
     than east or west, as a factory is: of pale stone in any era, a nave three storeys tall under a steep roof of lead,
-    crossed by a transept as tall, with a square tower at its front and a spire over it, two storeys over the city's
-    tallest buildings. Larger, a cathedral had no room in some cities on the square grid, or a city of size 1 with every
-    one of them had a house fewer, as the sprawl suite checks.
+    crossed by a transept as tall, with a square tower at its front, two storeys over the city's tallest buildings, and
+    a spire on it. Larger, a cathedral had no room in some cities on the square grid, or a city of size 1 with every one
+    of them had a house fewer, as the sprawl suite checks.
   - Each has its walls' and roofs' detail, as the houses have (`FACADE`): a palace's walls are its era's, or stone where
     its houses are timber framed, so it isn't taken for a large house, under its era's roof's courses, round on its
     dome; a temple's stone laid in blocks, its columns fluted; an ancient temple's terraces in mud brick; a
     marketplace's counters and poles of planks, its awnings striped; and a factory's brick walls with windows, under
     slate, its chimneys in brick courses; a library's dome in copper seams; a colosseum's wall in arches and its seats
-    in tiers; and a cathedral's stone with tall windows, under lead. The palace's and the shrine's cones are a hut's
-    roof (`hutRoof`), so their thatch has no seam. Only the paving, the chimneys' tops and a colosseum's sand are plain,
-    and a hut's daub walls, as a house's are.
-  - None burns in disorder or flies a flag celebrating: they stand among the roofs (`among`), so no smoke from a
-    roof's fire passes into one, nor any pennant across one, lower than its top or into a chimney. Where they stand
-    behind the middle in place of houses that would burn, a city with all four burns fewer columns in disorder than it
-    would with none in about 1% of cities (one fewer in most, two in a few), and celebrating flies fewer flags in about
-    3% (one fewer in two of three, and as many as five fewer). From size 4 it always has a fire, and a flag. A capital
-    smaller than that, with its palace and factory pushed out due north, can burn on the ground behind its plaza,
-    where its smoke isn't kept clear of them, or not burn at all (#1445).
+    in tiers; and a cathedral's stone with windows, under lead. The palace's and the shrine's cones are a hut's roof
+    (`hutRoof`), so their thatch has no seam. Only the paving, the chimneys' tops and a colosseum's sand are plain, and
+    a hut's daub walls, as a house's are.
+  - None burns in disorder or flies a flag celebrating: they stand among the roofs (`among`), so no smoke from a roof's
+    fire passes into one, nor any pennant across one, lower than its top or into a chimney. Where they stand behind the
+    middle in place of houses that would burn, a city with all four (measured before the Library, the Colosseum and the
+    Cathedral) burns fewer columns in disorder than it would with none in about 1% of cities (one fewer in most, two in
+    a few), and celebrating flies fewer flags in about 3% (one fewer in two of three, and as many as five fewer). From
+    size 4 it always has a fire, and a flag. A capital smaller than that, with its palace and factory pushed out due
+    north, can burn on the ground behind its plaza, where its smoke isn't kept clear of them, or not burn at all
+    (#1445).
 - **Rivals' cities:** only the landmarks the rules make public (D9): their walls, for now.
 - **The palace:** a capital's palace takes the middle.
   - **As built (4.2, third part;** `overlay/landmarks.ts`, sited by `sprawl.ts`, built by `overlayMesh.ts`'s `palace`):
