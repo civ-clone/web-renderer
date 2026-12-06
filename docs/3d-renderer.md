@@ -2074,10 +2074,13 @@ How the kit is made:
     plain. Roofs (`EraLook#roofStyles`, one to each of its colours): thatch, tile, slate, shingle or a concrete slab,
     in courses a seventh of the house's width apart, each tile or slate a shade of its own, darker under the eaves,
     and weathered in patches about half a roof across, which start at each house's own place along it so no two are
-    alike. A farmhouse stays plain. At the nearest the camera comes a house is about 10 pixels across (20 on a screen
-    of twice the density), so the courses are only just drawn there, and each pattern, the weathering too, fades to
-    its average where it's finer than a few pixels, so a far city doesn't shimmer and is no lighter or darker than a
-    near one.
+    alike. Each triangle is measured along its own face (`facadeOn`): along its level edge, its eaves on a slope, so
+    its courses lie level and its tiles along them; east and south across a flat roof; and round its middle on a
+    hut's cone. A farmhouse stays plain. At the nearest the camera comes a house is about 10 pixels across (20 on a
+    screen of twice the density), so the courses and tiles fade to their average there and only the weathering and
+    the dark under the eaves show; the courses show only nearer. Each pattern, the weathering too, fades to its
+    average where it's finer than a few pixels, so a far city doesn't shimmer and is no lighter or darker than a near
+    one.
   - Fires in disorder and flags celebrating stand on the roofs as each era builds them: in every era, over 8 seeds
     of the suites' cities, every city had as many as its size has.
   - The whole city changes at once, as the owner's age does. §7.2's gradual rebuilding, a few lots a turn, would need

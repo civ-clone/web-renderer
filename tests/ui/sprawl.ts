@@ -521,6 +521,15 @@ expect(
   );
 }
 
+// A roof's detail for each of its colours, in every era and with none: as many of each, so each colour keeps its own.
+expect(
+  'each era’s roofs have a detail (`roofStyles`) for each of their colours',
+  [undefined, ...ERAS]
+    .map((era) => lookOf(era))
+    .filter((look) => look.roofStyles.length !== look.roofs.length).length,
+  0
+);
+
 // Dense at the middle, thinning outward: for many cities, the first lots are nearer the middle than the last.
 {
   const outward = Array.from({ length: 40 }, (_, city) => {

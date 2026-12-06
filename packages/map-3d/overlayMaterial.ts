@@ -37,8 +37,9 @@ float facadeFade(float w) {
 float facadeLines(float x, float halfWidth) {
   float w = fwidth(x);
   float d = abs(fract(x + 0.5) - 0.5);
-  // Smoothed over no more than its own width, so that it covers no more than its share however close the pixels.
-  float edge = min(w, halfWidth);
+  // Smoothed over no more than its own width, so that it covers no more than its share however close the pixels, and
+  //  over a little where it doesn't change at all, as a smoothstep's edges mustn't meet.
+  float edge = max(min(w, halfWidth), 1e-6);
 
   return mix(halfWidth * 2.0, 1.0 - smoothstep(halfWidth - edge, halfWidth + edge, d), facadeFade(w));
 }
@@ -46,7 +47,8 @@ float facadeLines(float x, float halfWidth) {
 // How much of the part from \`from\` to \`to\` of each whole number's cell of \`x\` covers here, smoothed over a pixel,
 //  and what it covers on average where the cells come closer than a few pixels apart.
 float facadeSpan(float x, float from, float to) {
-  float w = fwidth(x);
+  // At least a little, as a smoothstep's edges mustn't meet.
+  float w = max(fwidth(x), 1e-6);
   float c = fract(x);
 
   return mix(
@@ -60,8 +62,8 @@ float facadeHash(vec2 cell) {
   return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
-// Smooth noise from 0 to 1 over \`p\`, its cells a whole number apart, a finer layer over a coarser; its average, a half,
-//  where its cells come closer than a few pixels apart.
+// Smooth noise from 0 to 1 over \`p\`, its cells a whole number apart; its average, a half, where its cells come closer
+//  than a few pixels apart.
 float facadeNoise(vec2 p) {
   vec2 cell = floor(p);
   vec2 f = fract(p);
@@ -72,9 +74,10 @@ float facadeNoise(vec2 p) {
     s.y
   );
 
-  return mix(0.5, n, facadeFade(max(fwidth(p.x), fwidth(p.y)) * 0.25));
+  return mix(0.5, n, facadeFade(max(fwidth(p.x), fwidth(p.y)) * 0.5));
 }
 
+// Weathering: the noise, a finer layer over a coarser.
 float facadeWeathering(vec2 p) {
   return facadeNoise(p) * 0.65 + facadeNoise(p * 2.7 + 17.0) * 0.35;
 }

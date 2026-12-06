@@ -40,8 +40,8 @@ export type FacadeStyle = (typeof FACADE)[keyof typeof FACADE];
 /**
  * What a building's walls or roof are drawn with: their look's detail (`style`), how tall a storey is (a roof's
  *  courses, how far apart), where they're measured up from (the ground at its highest under its walls, its eaves under
- *  its roof), whether they're round, along which they're measured round rather than face by face, and how far along
- *  they start, so no two roofs are weathered alike.
+ *  its roof), whether they're round, along which they're measured round its middle rather than along each face
+ *  (`facadeOn` in `overlayMesh.ts`), and how far along they start, so no two roofs are weathered alike.
  */
 export type Facade = {
   style: FacadeStyle;

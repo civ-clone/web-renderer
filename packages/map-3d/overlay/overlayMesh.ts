@@ -1420,25 +1420,10 @@ class Layer {
       );
       soup.normals.push(tx / length, ty / length, tz / length);
       soup.colours.push(r, g, b);
+    }
 
-      if (facade !== null) {
-        // Along its walls, by how far round it, as it stands, before it's turned: round its middle on a round one;
-        //  along a box's faces, each face's own way, its corners where two faces meet.
-        const along =
-            (facade.from ?? 0) +
-            (facade.round
-              ? Math.atan2(z, x) * size[0] * 0.5
-              : x * size[0] + z * size[2]),
-          up = e[1]! * x + e[5]! * y + e[9]! * z + e[13]! - facade.base;
-
-        soup.facades.push(
-          first + at / 3,
-          along,
-          up,
-          facade.style,
-          facade.storey
-        );
-      }
+    if (facade !== null) {
+      facadeOn(soup, first, positions, size, facade);
     }
   }
 
@@ -8920,6 +8905,87 @@ export const facadeOf = (laid: Soup): Float32Array => {
   }
 
   return facade;
+};
+
+/**
+ * Where each point of a building's walls or roof, laid from `first` on, is on them (`Soup#facades`, `Facade`): how far
+ *  along and how far up, each triangle's own way, so a pattern runs along each face and its courses level. Round, by
+ *  how far round its middle it is, each triangle's points taken round the same way as its middle, so none spans the
+ *  turn's seam, and its peak as far round as the triangle's middle. Otherwise along its face's level edge, the eaves on
+ *  a slope; and on a level face, a flat roof's top, east and south across it, its up as how far south.
+ */
+const facadeOn = (
+  soup: Soup,
+  first: number,
+  shape: ArrayLike<number>,
+  size: readonly [number, number, number],
+  facade: Facade
+): void => {
+  const from = facade.from ?? 0,
+    radius = size[0] * 0.5,
+    p = soup.positions;
+
+  for (let corner = 0; corner < shape.length / 3; corner += 3) {
+    const points = [first + corner, first + corner + 1, first + corner + 2],
+      [a, b, c] = points.map((point) => [
+        p[point * 3]!,
+        p[point * 3 + 1]!,
+        p[point * 3 + 2]!,
+      ]) as [number[], number[], number[]],
+      // The face's normal, not normalised: its level part, and how level it is.
+      ux = b[0]! - a[0]!,
+      uy = b[1]! - a[1]!,
+      uz = b[2]! - a[2]!,
+      vx = c[0]! - a[0]!,
+      vy = c[1]! - a[1]!,
+      vz = c[2]! - a[2]!,
+      nx = uy * vz - uz * vy,
+      ny = uz * vx - ux * vz,
+      nz = ux * vy - uy * vx,
+      level = Math.hypot(nx, nz),
+      flat = Math.abs(ny) > level * 4,
+      // Its level edge's way: square to its normal, across the ground.
+      ex = level === 0 ? 1 : nz / level,
+      ez = level === 0 ? 0 : -nx / level;
+    // How far round the middle the triangle's middle is, before it's turned, for a round one.
+    let middle = 0;
+
+    if (facade.round) {
+      let sx = 0,
+        sz = 0;
+
+      for (let at = 0; at < 3; at++) {
+        sx += shape[(corner + at) * 3]!;
+        sz += shape[(corner + at) * 3 + 2]!;
+      }
+
+      middle = Math.atan2(sz, sx);
+    }
+
+    points.forEach((point, at) => {
+      const [x, y, z] = [a, b, c][at]!,
+        lx = shape[(corner + at) * 3]!,
+        lz = shape[(corner + at) * 3 + 2]!;
+      let along: number, up: number;
+
+      if (facade.round) {
+        const off = Math.hypot(lx, lz) < 1e-9 ? 0 : Math.atan2(lz, lx) - middle;
+
+        along =
+          (middle + off - Math.PI * 2 * Math.round(off / (Math.PI * 2))) *
+          radius;
+        up = y! - facade.base;
+      } else if (flat) {
+        along = x!;
+        up = z!;
+      } else {
+        along = x! * ex + z! * ez;
+        up = y! - facade.base;
+      }
+
+      soup.facades.push(point, from + along, up, facade.style, facade.storey);
+    });
+  }
 };
 
 /** Which way each point's field's rows run, two numbers a point, from the runs laid as rows (`Soup#grained`). */
