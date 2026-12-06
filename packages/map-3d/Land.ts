@@ -161,7 +161,7 @@ class Land {
   #squaresByChunk: Map<string, [number, number][]> | null = null;
   // What was last laid on each square, by `x,y`, as `overlayFor` said: a chunk's made again only when one changes.
   #laid = new Map<string, string>();
-  // The site each Wonder on land was last laid on, by its square's `x,y` (`layOverlay`).
+  // The site each Wonder (on land or at sea) was last laid on, by its square's `x,y` (`layOverlay`).
   #wonderFootings = new Map<string, Site>();
   // Each chunk's overlay as it was last made, by `i,j`, with the towns shown and with them hidden: taken again rather
   //  than made again while its squares would be laid as they were then. Let go when the land it's laid on may move.
@@ -852,7 +852,9 @@ class Land {
         making.signatures.push(this.#laid.get(`${x},${y}`)!);
         making.done++;
 
-        if (square !== null) {
+        if (square === null) {
+          this.#wonderFootings.delete(`${x},${y}`);
+        } else {
           const { wonder } = layOverlay(
             square.overlay,
             square.place,
@@ -1173,7 +1175,10 @@ class Land {
     };
   }
 
-  /** The site each Wonder was last laid on, by its square's `x,y`: where it stands on it, and how wide and deep. */
+  /**
+   * The site each Wonder was last laid on, by its square's `x,y`: where it stands on it, and how wide and deep. For
+   *  tests: a chunk taken again from those already made (towns hidden and shown again) isn't laid, so isn't recorded.
+   */
   wonderFootings(): ReadonlyMap<string, Site> {
     return this.#wonderFootings;
   }

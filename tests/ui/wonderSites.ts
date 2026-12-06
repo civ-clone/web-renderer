@@ -925,7 +925,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
       }
       {
         // A set's model of it, in place of its look: one copy, its box within its site, its middle on the site's,
-        //  standing on the land from the lowest of it, sunk a little into it, as big as fits its site and no taller
+        //  standing halfway between the lowest and highest ground under it, as big as fits its site and no taller
         //  than `WONDER_TALL` of its width; none of its look.
         const model: WonderModel = {
             id: 'pyramids',

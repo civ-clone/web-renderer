@@ -3818,6 +3818,9 @@ const palace = (
   ];
 };
 
+/** How far a landmark's foot is sunk below the lowest ground under it, so no sliver of light shows under it. */
+const SITE_SINK = 0.005;
+
 /**
  * How a landmark on `site` stands on the land: from the lowest of the ground under it (`low`), so it stands on a slope
  *  with no gap under any corner, its storeys rising from the highest (`base`). The ground's taken at its middle, its
@@ -3838,7 +3841,7 @@ const siteGround = (
       }),
     ].map(([gu, gv]) => layer.ground(gu, gv));
 
-  return { low: Math.min(...grounds) - 0.005, base: Math.max(...grounds) };
+  return { low: Math.min(...grounds) - SITE_SINK, base: Math.max(...grounds) };
 };
 
 /** What stands on `site`, from `eaves` up to `peak`, as a roof: as wide as its corners reach from its middle. */
@@ -4419,9 +4422,15 @@ const wonderPlaceholder = (
           );
       }
 
-      // Its skirt, where it stands on the ground (but a ball, which only touches it): from its foot down to the lowest
-      //  of the ground under the site, as wide and deep as it is, round under a round part.
-      if (!afloat && y <= 0 && shape !== 'sphere' && floor - low > 1e-9) {
+      // Its skirt, where it stands on sloping ground (but a ball, which only touches it, or a part tipped over): from
+      //  its foot down to the lowest of the ground under the site, as wide and deep as it is, round under a round part.
+      if (
+        !afloat &&
+        y <= 0 &&
+        shape !== 'sphere' &&
+        tip === 0 &&
+        floor - low > SITE_SINK + 1e-6
+      ) {
         layer.solid(
           ['cylinder', 'cone', 'dome'].includes(shape) ? cylinder : box,
           [u, (low + floor) / 2, v],
