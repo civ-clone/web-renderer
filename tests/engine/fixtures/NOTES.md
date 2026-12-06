@@ -739,3 +739,14 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
 - **New rules (1206 → 1210 at every checkpoint):** two `FreeRailroadMove`, civ1-unit's by-hand rule and civ1-enhanced's "Railroads for everyone", which supersedes it (#1134). One `Created`: civ1-unit stops work a new city's square may not have (#1135). One `TechnologyStolen`: civ1-unit reports a theft that finds nothing (#972).
 - **The game itself changes from turn 10:** corruption uses v474.05's divisors and the 32-square cap, and the trade split rounds as v474.05 (#1617). That moves every city's trade, and so the checksums (`3fa76a42 / ce1d4375 / 7e91fe4f`), the state and the DTO. The turn-1 checksum is unchanged.
 - **Random calls by turn 50:** 8771 → 8756, as the changed trade sends the game down another path. The ship captures (#1619) and the Diplomats' changes (#972) aren't separated out here: the soak covers them.
+
+## Accepted change: special resources by position, and the world's seed (#1307)
+
+- **New rules (1210 → 1212 at every checkpoint):** one `Built`, civ1-world laying each square's special resource and
+  Grassland or River shield by its position, as v474.05. One `TerrainChanged`, civ1-world laying them again when a
+  square's terrain changes. civ1-enhanced's "Special resources at random" is on to start with. It supersedes both and
+  keeps today's random rolls, which still run as each terrain is made, so play doesn't change.
+- **One field more (9739 → 9740, and likewise at turns 10 and 50):** core-world's `World` saves its seed, `null` until a
+  rule asks for it, which none does with the set on. That alone moves the checksums (`35706cc2 / 2ce99f8b / 0e36833e`)
+  and the state hashes. With the field taken out of the run by hand, every checksum and state hash matched the old
+  fixture, so no roll was added or moved. The DTO and the random-call counts are unchanged.

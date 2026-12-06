@@ -6,7 +6,7 @@
 //  load puts it back, and that the civilopedia stops saying a unit goes obsolete in a game where it doesn't. And, with
 //  sets of its own in rules of its own (#954), that what is wrong with the sets goes to the page with each answer, and
 //  that a game is not started or loaded under sets with a problem that blocks. With the plugins again, the enhanced
-//  rules (`civ1-enhanced`, #954, #959, #960): where play departs from the original, each of the twenty a set that a
+//  rules (`civ1-enhanced`, #954, #959, #960): where play departs from the original, each of the twenty-one a set that a
 //  game can switch back, as it starts (all on but four new variants: the Hydro Plant on its own square, SDI Defense
 //  sparing its city, defectors staying veteran, the barbarians' activity), switched, started, saved and loaded. The
 //  barbarians' activity (#1008) is a choice of level beneath its set, named and described, and a level drawn at random
@@ -44,6 +44,7 @@ import {
   RAILROADS_IN_CITIES,
   RAILROADS_FOR_EVERYONE,
   COASTAL_WONDERS,
+  RANDOM_SPECIAL_RESOURCES,
   SDI_DEFENSE_SPARES_CITIES,
   SETTLERS_WAIT_FOR_SIZE_TWO,
   STARTING_ADVANCES_COUNT,
@@ -128,6 +129,14 @@ import {
   ruleSetName,
 } from '@civ-clone/ui-menus/lib/ruleSetControls';
 import { DRAWN_ACTIVITY } from '@civ-clone/civ1-enhanced/lib/barbarianActivity';
+import { FEATURE_RULES } from '@civ-clone/civ1-world/Rules/Terrain/feature';
+import {
+  FOREST_TO_PLAINS,
+  PATTERNED_TERRAIN_CHANGED,
+  TO_FOREST,
+  TO_GRASSLAND,
+} from '@civ-clone/civ1-world/Rules/Tile/terrain-changed';
+import { PATTERNED_FEATURES } from '@civ-clone/civ1-world/Rules/World/built';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 
 const failures: string[] = [];
@@ -433,6 +442,18 @@ const check = async (): Promise<void> => {
       ],
       // #847: rules added to Civ1's, one for each Wonder of the sea, so nothing to replace; on to start with.
       [COASTAL_WONDERS, Object.values(COASTAL_WONDER_RULES), null],
+      // #1307: today's special resources and Grassland and River shields, rolled for as each terrain is made, on to
+      //  start with, in place of v474.05's, laid by each square's position.
+      [
+        RANDOM_SPECIAL_RESOURCES,
+        [
+          ...Object.keys(FEATURE_RULES),
+          FOREST_TO_PLAINS,
+          TO_FOREST,
+          TO_GRASSLAND,
+        ],
+        [PATTERNED_FEATURES, PATTERNED_TERRAIN_CHANGED],
+      ],
     ],
     // The new variants, each off to start with.
     startsOff = [
@@ -476,7 +497,7 @@ const check = async (): Promise<void> => {
     asStarted = ruleSetsData(null);
 
   expect(
-    'the enhanced rules are a set the setup is told of, mixed: four new variants off, the other sixteen on, as a game starts; nothing is chosen, and nothing is wrong',
+    'the enhanced rules are a set the setup is told of, mixed: four new variants off, the other seventeen on, as a game starts; nothing is chosen, and nothing is wrong',
     [enhanced(asStarted.sets), asStarted.choices, asStarted.problems],
     [['set', 'mixed', true, drawn(asPlayed)], [], []]
   );
@@ -698,6 +719,7 @@ const check = async (): Promise<void> => {
       { id: RAILROADS_IN_CITIES, value: false },
       { id: RAILROADS_FOR_EVERYONE, value: false },
       { id: COASTAL_WONDERS, value: false },
+      { id: RANDOM_SPECIAL_RESOURCES, value: false },
     ],
     enhancedOn = [HYDRO_PLANT_SITE, OBSOLETE_BUILDS, SDI_DEFENSE_SPARES_CITIES];
 
@@ -744,7 +766,7 @@ const check = async (): Promise<void> => {
   );
 
   expect(
-    'a game started with the Hydro Plant on its own square, SDI Defense sparing its city, and the original ransom, captured build, pollution, Barbarian builds and uprisings, United Nations, stealing, Settlers, research costs, ages, research cost by age and count of advances saves them, and loads under them again',
+    'a game started with the Hydro Plant on its own square, SDI Defense sparing its city, and the original ransom, captured build, pollution, Barbarian builds and uprisings, United Nations, stealing, Settlers, research costs, ages, research cost by age, count of advances and special resources saves them, and loads under them again',
     [
       startedRunning,
       enhancedFile.ruleSets,
