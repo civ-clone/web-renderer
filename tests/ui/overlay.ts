@@ -48,6 +48,10 @@ import overlayMesh, {
   FACTORY_BRICK,
   FACTORY_ROOF,
   TEMPLE_STONE,
+  FLAG,
+  FLAGPOLE,
+  CORNICE_OUT,
+  COURTHOUSE_STOREYS,
   ARENA,
   ARENA_SAND,
   CATHEDRAL_ROOF,
@@ -5660,10 +5664,11 @@ const stallsStand = (
       'a capital has its palace, from its buildings, drawn on its site in its era, on the ground, its tower over its hall; rioting or celebrating, as many fires and flags as any city',
       [
         overlayFor(capitalOf(), [])!.city!.landmarks,
-        overlayFor(capitalOf(undefined, ['Bank', 'Palace']), [])!.city!
+        overlayFor(capitalOf(undefined, ['Supermarket', 'Palace']), [])!.city!
           .landmarks,
         JSON.stringify(
-          overlayFor(capitalOf(undefined, ['Bank', 'Courthouse']), [])!.city
+          overlayFor(capitalOf(undefined, ['Supermarket', 'SewerSystem']), [])!
+            .city
         ) === plain,
         JSON.stringify(overlayFor(capitalOf(undefined, []), [])!.city) ===
           plain,
@@ -6266,7 +6271,7 @@ const stallsStand = (
       'a city’s temple, marketplace and factory, from its buildings, each drawn on its site in its era, on the ground: a temple’s gable to its front and its columns along its front and back, a marketplace paved with six stalls standing on it, a factory’s four ridges and its chimneys at its back over the city; each with its walls’ and roofs’ detail; no smoke or pennant through them, where smoke would go if they weren’t there',
       [
         overlayFor(
-          cityWith(undefined, ['Factory', 'Bank', ...all.slice(0, 2)]),
+          cityWith(undefined, ['Factory', 'Supermarket', ...all.slice(0, 2)]),
           []
         )!.city!.landmarks,
         LANDMARKS,
@@ -6287,6 +6292,9 @@ const stallsStand = (
           'Cathedral',
           'Granary',
           'University',
+          'Barracks',
+          'Courthouse',
+          'Bank',
         ],
         [undefined, ...eras].map(() => ({
           templeStands: true,
@@ -6575,6 +6583,93 @@ const stallsStand = (
         granary: true,
         university: true,
         plain: 0,
+      }))
+    );
+
+    // A city's barracks, courthouse and bank, in each era. Each on its site, standing on the ground there. Barracks: two roofs, behind and in front of its middle, and its flag the highest of
+    //  it, over its middle. A courthouse: pale stone columns at its front, and its cupola's peak the highest of it,
+    //  behind its middle. A bank: three storeys over the ground at the least, flat on top, its cornice reaching out
+    //  past its site. Barracks' flag is checked by its colour; a courthouse's columns by their tops, at its eaves.
+    const civic = ['Barracks', 'Courthouse', 'Bank'] as const,
+      civicDrawn = [undefined, ...eras].map((era) => {
+        const look = era ? LOOKS[era] : UNDATED,
+          { layout, points } = laidOf(
+            overlayFor(cityWith(era, [...civic]), [])!
+          ),
+          sites = layout.sites!,
+          onSite = (landmark: Landmark, slack = 1e-6) =>
+            points.filter(
+              ({ at: here }) => fromSite(here, sites[landmark]!) < slack
+            ),
+          topOf = (landmark: Landmark) =>
+            onSite(landmark).reduce((top, point) =>
+              point.y > top.y ? point : top
+            ),
+          barracks = sites.Barracks!,
+          barracksRoofs = onSite('Barracks')
+            .filter(({ colour }) => isIn(colour, [look.roofs[0]!]))
+            .map(({ at: here }) => axesOf(barracks, here)[1]!),
+          flag = topOf('Barracks'),
+          courthouse = sites.Courthouse!,
+          // Its columns' tops: pale stone at its eaves, two storeys up, inside its lintel's ends, where only they are.
+          columns = onSite('Courthouse')
+            .filter(
+              ({ colour, y, at: here }) =>
+                isIn(colour, [TEMPLE_STONE]) &&
+                Math.abs(
+                  y -
+                    (groundOf(courthouse).base +
+                      look.storey * COURTHOUSE_STOREYS)
+                ) < 1e-6 &&
+                Math.abs(axesOf(courthouse, here)[0]!) < courthouse.width * 0.4
+            )
+            .map(({ at: here }) => axesOf(courthouse, here)[1]!),
+          cupola = topOf('Courthouse'),
+          bank = sites.Bank!,
+          bankTop = Math.max(...onSite('Bank').map(({ y }) => y)),
+          // Out past its site, no further than its cornice reaches.
+          cornice = onSite('Bank', bank.width * CORNICE_OUT).filter(
+            ({ at: here }) => fromSite(here, bank) > 1e-4
+          );
+
+        return {
+          sites: civic.every((landmark) => sites[landmark]),
+          stand: civic.every(
+            (landmark) =>
+              Math.min(...onSite(landmark).map(({ y }) => y)) <=
+              groundOf(sites[landmark]!).low + 1e-6
+          ),
+          barracks:
+            barracksRoofs.some((ahead) => ahead < -barracks.depth / 8) &&
+            barracksRoofs.some((ahead) => ahead > barracks.depth / 8) &&
+            Math.hypot(...axesOf(barracks, flag.at)) < barracks.width / 2 &&
+            isIn(flag.colour, [FLAG, FLAGPOLE]) &&
+            onSite('Barracks').some(({ colour }) => isIn(colour, [FLAG])),
+          courthouse:
+            columns.some((ahead) => ahead > courthouse.depth / 4) &&
+            axesOf(courthouse, cupola.at)[1]! < 0,
+          bank:
+            bankTop > groundOf(bank).base + look.storey * 3 - 1e-6 &&
+            // Flat on top: its cornice's four corners at least, level.
+            onSite('Bank', bank.width * CORNICE_OUT).filter(
+              ({ y }) => y > bankTop - 1e-6
+            ).length >= 4 &&
+            cornice.length > 0 &&
+            cornice.every(
+              ({ y }) => y > groundOf(bank).base + look.storey * 3 - 1e-6
+            ),
+        };
+      });
+
+    expect(
+      'a city’s barracks, courthouse and bank, from its buildings, each drawn on its site in its era, on the ground: barracks’ two wings either side of a yard and their flag over the middle; a courthouse’s columns at its front and its cupola over its hall; a bank three storeys tall under a cornice',
+      civicDrawn,
+      [undefined, ...eras].map(() => ({
+        sites: true,
+        stand: true,
+        barracks: true,
+        courthouse: true,
+        bank: true,
       }))
     );
   }

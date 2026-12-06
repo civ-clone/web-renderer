@@ -2661,7 +2661,8 @@ expect(
 //  east, each as far round as there's room; and its factory from the north, no further round than east or west; its
 //  library from the south-west and its colosseum from the south-east, each as far round as there's room; and its
 //  cathedral from the north, as its factory is; its granary from the south and its university from the east, each as
-//  far round as there's room.
+//  far round as there's room; its barracks from the west, its courthouse from the north-east and its bank from the
+//  south-east, likewise.
 {
   const place = squareAt(5, 5),
     [u, v] = place.centre,
@@ -2720,6 +2721,9 @@ expect(
         ['Cathedral', 0.259, 3, true],
         ['Granary', 0.0915, 7, true],
         ['University', 0.219, 23, true],
+        ['Barracks', 0.2365, -7, true],
+        ['Courthouse', 0.239, 5, true],
+        ['Bank', 0.2365, 9, true],
       ],
       [
         ['Palace', 0.144, 5, true],
@@ -2731,6 +2735,9 @@ expect(
         ['Cathedral', 0.259, 2, true],
         ['Granary', 0.2315, 5, true],
         ['University', 0.279, 9, true],
+        ['Barracks', 0.2765, 23, true],
+        ['Courthouse', 0.259, -5, true],
+        ['Bank', 0.2765, 5, true],
       ],
       [
         ['Palace', 0.164, 0, true],
@@ -2742,6 +2749,9 @@ expect(
         ['Cathedral', 0.279, 2, true],
         ['Granary', 0.0915, 0, true],
         ['University', 0.279, 8, true],
+        ['Barracks', 0.2765, -2, true],
+        ['Courthouse', 0.279, 5, true],
+        ['Bank', 0.2565, 10, true],
       ],
       [
         ['Palace', 0.324, 2, true],
@@ -2753,6 +2763,9 @@ expect(
         ['Cathedral', 0.199, 2, true],
         ['Granary', 0.1515, 6, true],
         ['University', 0.299, 22, true],
+        ['Barracks', 0.3165, -2, true],
+        ['Courthouse', 0.159, -2, true],
+        ['Bank', 0.3365, 7, true],
       ],
     ]
   );
@@ -2787,6 +2800,9 @@ expect(
         'Colosseum',
         'Granary',
         'University',
+        'Barracks',
+        'Courthouse',
+        'Bank',
       ],
       true,
     ]
@@ -2955,24 +2971,29 @@ expect(
                 faults.push(`${which}: a house not in a landmark’s way moved`);
               }
 
-              // At size 1, its five houses with the first seven, up to its cathedral; with every one, no more, and as
-              //  few as two where its streets leave every way and take most of the room.
+              // At size 1, its five houses with the first seven, up to its cathedral; with the first nine, up to its
+              //  university, as few as two where its streets leave every way and take most of the room, as before the
+              //  rest came; with every one, no more, and as few as none, as no city so small has so many.
               if (citySize === 1) {
-                const seven = sprawl(
-                  place,
-                  planFor(seed, citySize, ways, [], 0, 0, null, false, [
-                    ...LANDMARKS.slice(0, LANDMARKS.indexOf('Cathedral') + 1),
-                  ]),
-                  inFront
-                ).lots.length;
+                const upTo = (last: Landmark) =>
+                    sprawl(
+                      place,
+                      planFor(seed, citySize, ways, [], 0, 0, null, false, [
+                        ...LANDMARKS.slice(0, LANDMARKS.indexOf(last) + 1),
+                      ]),
+                      inFront
+                    ).lots.length,
+                  seven = upTo('Cathedral'),
+                  nine = upTo('University');
 
                 if (
                   seven !== 5 ||
-                  capital.lots.length > 5 ||
-                  capital.lots.length < (count === all.length ? 2 : 5)
+                  nine > 5 ||
+                  nine < (count === all.length ? 2 : 5) ||
+                  capital.lots.length > nine
                 ) {
                   faults.push(
-                    `${which}: ${seven} lots at size 1 with seven, ${capital.lots.length} with every one`
+                    `${which}: ${seven} lots at size 1 with seven, ${nine} with nine, ${capital.lots.length} with every one`
                   );
                 }
               }
