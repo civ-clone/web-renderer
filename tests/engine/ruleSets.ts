@@ -6,7 +6,7 @@
 //  load puts it back, and that the civilopedia stops saying a unit goes obsolete in a game where it doesn't. And, with
 //  sets of its own in rules of its own (#954), that what is wrong with the sets goes to the page with each answer, and
 //  that a game is not started or loaded under sets with a problem that blocks. With the plugins again, the enhanced
-//  rules (`civ1-enhanced`, #954, #959, #960): where play departs from the original, each of the nineteen a set that a
+//  rules (`civ1-enhanced`, #954, #959, #960): where play departs from the original, each of the twenty a set that a
 //  game can switch back, as it starts (all on but four new variants: the Hydro Plant on its own square, SDI Defense
 //  sparing its city, defectors staying veteran, the barbarians' activity), switched, started, saved and loaded. The
 //  barbarians' activity (#1008) is a choice of level beneath its set, named and described, and a level drawn at random
@@ -42,6 +42,7 @@ import {
   OBSOLETE_BUILDS,
   POLLUTION_IN_EVERY_CITY,
   RAILROADS_IN_CITIES,
+  RAILROADS_FOR_EVERYONE,
   COASTAL_WONDERS,
   SDI_DEFENSE_SPARES_CITIES,
   SETTLERS_WAIT_FOR_SIZE_TWO,
@@ -66,6 +67,7 @@ import {
   POLLUTION_RULE,
   RAIDERS_ONLY_RULE,
   RAILROAD_IN_CITIES_RULE,
+  RAILROAD_FOR_EVERYONE_RULE,
   COASTAL_WONDER_RULES,
   RAILROAD_ON_BOTH_SQUARES_RULE,
   RANSOM_RULE,
@@ -79,6 +81,7 @@ import {
   CHIEFTAIN_SETTLERS_RULE as CIV1_CHIEFTAIN_SETTLERS_RULE,
   HALVE_CITIES_RULE as CIV1_HALVE_CITIES_RULE,
   NO_RAILROAD_IN_CITIES_RULE as CIV1_NO_RAILROAD_IN_CITIES_RULE,
+  RAILROAD_BY_HAND_RULE as CIV1_RAILROAD_BY_HAND_RULE,
   RAILROAD_MOVEMENT_RULE as CIV1_RAILROAD_MOVEMENT_RULE,
   START_AFRESH_RULE as CIV1_START_AFRESH_RULE,
   STEAL_RULE as CIV1_STEAL_RULE,
@@ -421,6 +424,13 @@ const check = async (): Promise<void> => {
         [RAILROAD_IN_CITIES_RULE, RAILROAD_ON_BOTH_SQUARES_RULE],
         [CIV1_NO_RAILROAD_IN_CITIES_RULE, CIV1_RAILROAD_MOVEMENT_RULE],
       ],
+      // #1134: every unit's free railroad move, on to start with, in place of v474.05's for the human's units moved
+      //  by hand.
+      [
+        RAILROADS_FOR_EVERYONE,
+        RAILROAD_FOR_EVERYONE_RULE,
+        CIV1_RAILROAD_BY_HAND_RULE,
+      ],
       // #847: rules added to Civ1's, one for each Wonder of the sea, so nothing to replace; on to start with.
       [COASTAL_WONDERS, Object.values(COASTAL_WONDER_RULES), null],
     ],
@@ -466,7 +476,7 @@ const check = async (): Promise<void> => {
     asStarted = ruleSetsData(null);
 
   expect(
-    'the enhanced rules are a set the setup is told of, mixed: four new variants off, the other fifteen on, as a game starts; nothing is chosen, and nothing is wrong',
+    'the enhanced rules are a set the setup is told of, mixed: four new variants off, the other sixteen on, as a game starts; nothing is chosen, and nothing is wrong',
     [enhanced(asStarted.sets), asStarted.choices, asStarted.problems],
     [['set', 'mixed', true, drawn(asPlayed)], [], []]
   );
@@ -686,6 +696,7 @@ const check = async (): Promise<void> => {
       { id: RESEARCH_COST_BY_AGE, value: false },
       { id: STARTING_ADVANCES_COUNT, value: false },
       { id: RAILROADS_IN_CITIES, value: false },
+      { id: RAILROADS_FOR_EVERYONE, value: false },
       { id: COASTAL_WONDERS, value: false },
     ],
     enhancedOn = [HYDRO_PLANT_SITE, OBSOLETE_BUILDS, SDI_DEFENSE_SPARES_CITIES];
