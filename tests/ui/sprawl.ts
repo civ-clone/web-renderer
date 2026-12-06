@@ -20,7 +20,7 @@
 //    are roofs for; the same for the same city;
 //  - both of those in every era (`eras.ts`), its roofs as that era builds them, over fewer seeds.
 
-import { Color, ConeGeometry, Euler, Mesh, Vector3 } from 'three';
+import { Color, Euler, Mesh, Vector3 } from 'three';
 import { LOOKS, buildingOf, lookOf } from '@civ-clone/ui-map-3d/overlay/eras';
 import type { Era } from '@civ-clone/ui-protocol/types';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
@@ -61,6 +61,7 @@ import {
   OverlayMesh,
   ROOFS,
   facadeOn,
+  hutRoof,
   layOverlay,
   roadHalf,
   soup,
@@ -531,15 +532,17 @@ expect(
   0
 );
 
-// A round roof's detail meets itself where its triangles meet, at its peak too, which all of them share: each point,
-//  however many triangles it's a corner of, is as far along and up for each, so no seam runs down its slope.
+// A hut's roof's detail meets itself where its triangles meet, at its peak too: each point, however many triangles it's
+//  a corner of, is as far along and up for each, so no seam runs down its slope. And its joints run straight down it:
+//  its peak's as far round as the eaves under it.
 {
-  const shape = new ConeGeometry(0.5, 1, 8).toNonIndexed().attributes[
-      'position'
-    ]!.array,
+  const shape = hutRoof.toNonIndexed().attributes['position']!.array,
     size = [0.6, 0.4, 0.6] as const,
     laid = soup(),
-    seams: string[] = [];
+    seams: string[] = [],
+    skewed: string[] = [],
+    // A number to nine places, -0 as 0.
+    fine = (n: number): string => (Math.round(n * 1e9) / 1e9 + 0).toFixed(9);
 
   for (let at = 0; at < shape.length; at += 3) {
     laid.positions.push(
@@ -557,16 +560,16 @@ expect(
     roof: true,
   });
 
-  const at = new Map<string, string>();
+  const at = new Map<string, string>(),
+    round = new Map<string, string>();
 
   for (let entry = 0; entry < laid.facades.length; entry += 5) {
     const point = laid.facades[entry]!,
-      key = [0, 1, 2]
-        .map((axis) => laid.positions[point * 3 + axis]!.toFixed(4))
-        .join(','),
-      value = [laid.facades[entry + 1]!, laid.facades[entry + 2]!]
-        .map((n) => n.toFixed(4))
-        .join(','),
+      x = shape[point * 3]!,
+      z = shape[point * 3 + 2]!,
+      key = [0, 1, 2].map((axis) => fine(shape[point * 3 + axis]!)).join(','),
+      along = fine(laid.facades[entry + 1]!),
+      value = `${along},${fine(laid.facades[entry + 2]!)}`,
       seen = at.get(key);
 
     if (seen === undefined) {
@@ -574,11 +577,28 @@ expect(
     } else if (seen !== value) {
       seams.push(`${key}: ${seen} and ${value}`);
     }
+
+    // Each way round from its middle, as far along from its peak to its eaves.
+    if (Math.hypot(x, z) > 1e-7) {
+      const way = fine(Math.abs(Math.atan2(z, x))),
+        before = round.get(way);
+
+      if (before === undefined) {
+        round.set(way, along);
+      } else if (before !== along) {
+        skewed.push(`${way}: ${before} and ${along}`);
+      }
+    }
   }
 
   expect(
-    'a round roof’s detail has no seam, at its peak or down its slope',
+    'a hut’s roof’s detail has no seam, at its peak or down its slope',
     seams.slice(0, 3),
+    []
+  );
+  expect(
+    'a hut’s roof’s detail runs straight down its slope, its peak as far round as its eaves',
+    skewed.slice(0, 3),
     []
   );
 }

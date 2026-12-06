@@ -427,6 +427,9 @@ export const SMOG_REACH = 1.4;
 const box = new BoxGeometry(1, 1, 1),
   cylinder = new CylinderGeometry(0.5, 0.5, 1, 8),
   cone = new ConeGeometry(0.5, 1, 8),
+  // A cone a hair across at its top, a hut's roof: its triangles meet down whole edges, each top point as far round as
+  //  its slope rather than all at one, so its detail (`facadeOn`) has no seam down it and runs straight down it.
+  hutRoof = new CylinderGeometry(1e-5, 0.5, 1, 8),
   pyramid = new ConeGeometry(0.5, 1, 4),
   // Four-sided, drawn in to six tenths at its top: an obelisk.
   obelisk = new CylinderGeometry(0.3, 0.5, 1, 4),
@@ -3064,7 +3067,7 @@ const sow = (
 };
 
 // The colours a city's roofs come in with no era (`eras.ts`), as the suites read them from here.
-export { ROOFS };
+export { ROOFS, hutRoof };
 
 // A city's paving, and how wide a building's walls are, under the eaves of a roof its lot's width. Its buildings'
 //  walls and roofs are its era's (`eras.ts`), each building's seeded: none in its owner's colours, which its name
@@ -3393,7 +3396,7 @@ const house = (
       wallFacade(true)
     );
     layer.solid(
-      cone,
+      hutRoof,
       [bu, top + rise / 2, bv],
       [width, rise, width],
       roofCss,
@@ -8923,6 +8926,7 @@ export const facadeOn = (
   facade: Facade
 ): void => {
   const from = facade.from ?? 0,
+    radius = size[0] * 0.5,
     p = soup.positions;
 
   for (let corner = 0; corner < shape.length / 3; corner += 3) {
@@ -8955,9 +8959,9 @@ export const facadeOn = (
 
       if (facade.round) {
         // How far round from its front either way, so it meets itself at its back with no seam, mirrored there and at
-        //  its front; as far round as it is out from its middle, so a cone's peak, which every one of its triangles
-        //  shares, is none of the way round for each of them.
-        along = Math.abs(Math.atan2(lz, lx)) * Math.hypot(lx, lz) * size[0];
+        //  its front. A hut's roof's peak's a hair across (`hutRoof`), so each of its triangles' points is as far round
+        //  as the slope under it, and its joints run straight down it.
+        along = Math.abs(Math.atan2(lz, lx)) * radius;
         up = y! - facade.base;
       } else if (!facade.roof) {
         // Walls: along a box's faces as it stands, before it's turned, each face's own way, so its windows and frame
