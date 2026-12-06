@@ -16,7 +16,9 @@ import {
   PITCH_MIN,
   ZOOM_STEP,
   between,
+  CLEARANCE,
   clampOrbit,
+  clearOf,
   defaultOrbit,
   eye,
   groundAt,
@@ -519,6 +521,37 @@ expect(
           .length,
     ],
     [154, true, true, true]
+  );
+}
+
+// Close in and tilted low, the camera stays over the land under it (`clearOf`): over flat land, its pitch as it was;
+//  with a mountain behind its focus, raised just far enough to stand over it, and never lower than it was; with land
+//  too high to clear, as high as it looks.
+{
+  const close: Orbit = {
+      focus: [10, 10],
+      yaw: 0,
+      pitch: PITCH_MIN,
+      distance: DISTANCE_MIN,
+    },
+    flat = () => 0.02,
+    // A mountain behind the focus, south of it, as the camera looks north from there.
+    mountain = (_u: number, v: number) => (v > 10.5 ? 0.9 : 0.02),
+    raised = clearOf(close, 0.02, mountain),
+    [, up, v] = eye({ ...close, pitch: raised }, 0.02),
+    round = (value: number) => Math.round(value * 1000) / 1000;
+
+  expect(
+    'close in and tilted low, the camera stays over the land under it: as it was over flat land; raised over a mountain behind its focus, just clear of it; never lower than it was; as high as it looks under land too high',
+    [
+      clearOf(close, 0.02, flat) === PITCH_MIN,
+      raised > PITCH_MIN,
+      v > 10.5,
+      round(up - 0.9) === round(CLEARANCE),
+      clearOf({ ...close, pitch: 1.2 }, 0.02, mountain) >= 1.2,
+      clearOf(close, 0.02, () => 10) === PITCH_MAX,
+    ],
+    [true, true, true, true, true, true]
   );
 }
 

@@ -69,6 +69,11 @@ export type EraLook = {
   // Its walls' detail (`FACADE`), and its roofs', each its colour's (`roofs`) at the same place.
   wallStyle: FacadeStyle;
   roofStyles: readonly FacadeStyle[];
+  // How many chimneys its houses have at most, and their colour: none before the medieval era, two to a terrace's
+  //  house in the industrial (`overlayMesh.ts`'s `chimneys`); and whether its roofs carry plant, a modern block's.
+  chimneys: number;
+  chimney: string;
+  plant?: boolean;
 };
 
 /** The colours a city's roofs come in, each building's seeded, with no era. */
@@ -94,6 +99,8 @@ export const UNDATED: EraLook = {
   storeys: (lotStoreys) => lotStoreys,
   wallStyle: FACADE.plaster,
   roofStyles: [FACADE.tile, FACADE.tile, FACADE.slate, FACADE.shingle],
+  chimneys: 0,
+  chimney: '#7a5040',
 };
 
 /** Each era's buildings. */
@@ -108,6 +115,8 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     storeys: () => 1,
     wallStyle: FACADE.daub,
     roofStyles: [FACADE.thatch, FACADE.thatch, FACADE.thatch],
+    chimneys: 0,
+    chimney: '#7d7468',
   },
   // Whitewashed stone under low terracotta roofs.
   classical: {
@@ -119,6 +128,8 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     storeys: (lotStoreys) => lotStoreys,
     wallStyle: FACADE.stone,
     roofStyles: [FACADE.tile, FACADE.tile, FACADE.tile],
+    chimneys: 0,
+    chimney: '#7d7468',
   },
   // Timber and plaster under steep gables of slate, shingle and thatch, their gable ends to the street.
   medieval: {
@@ -130,6 +141,8 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     storeys: (lotStoreys) => lotStoreys,
     wallStyle: FACADE.timber,
     roofStyles: [FACADE.slate, FACADE.shingle, FACADE.shingle, FACADE.thatch],
+    chimneys: 1,
+    chimney: '#7d7468',
   },
   // Ochre stucco under hipped roofs of tile, a little taller a storey.
   renaissance: {
@@ -141,6 +154,8 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     storeys: (lotStoreys) => lotStoreys,
     wallStyle: FACADE.stucco,
     roofStyles: [FACADE.tile, FACADE.tile, FACADE.slate, FACADE.shingle],
+    chimneys: 1,
+    chimney: '#a2614a',
   },
   // Brick terraces under slate, a storey taller.
   industrial: {
@@ -152,6 +167,8 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     storeys: (lotStoreys) => lotStoreys + 1,
     wallStyle: FACADE.brick,
     roofStyles: [FACADE.slate, FACADE.slate, FACADE.slate],
+    chimneys: 2,
+    chimney: '#6b3b2e',
   },
   // Concrete and glass blocks with flat roofs, twice as many storeys and one more, so those near the middle, taller as
   //  the city grows, stand over the rest; nine at the most, so a big city's middle doesn't tower without limit over
@@ -165,6 +182,9 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
     storeys: (lotStoreys) => Math.min(TOWERS, lotStoreys * 2 + 1),
     wallStyle: FACADE.glass,
     roofStyles: [FACADE.concrete, FACADE.concrete],
+    chimneys: 0,
+    chimney: '#8d939a',
+    plant: true,
   },
 };
 

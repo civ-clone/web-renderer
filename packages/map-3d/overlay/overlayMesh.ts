@@ -3331,6 +3331,80 @@ const houseHeights = (
   };
 };
 
+// A chimney's breadth, of its house's width, how far over its roof's peak it stands, of the same, and its pot's
+//  colour; how far towards its ends a house's chimneys stand from its middle, along its ridge, and how far off it a
+//  hipped roof's single one stands; and the share of its era's houses with chimneys (as many as `EraLook#chimneys`),
+//  the rest with none.
+const STACK = 0.14,
+  STACK_OVER = 0.3,
+  STACK_POT = '#3a3330',
+  STACK_ALONG = 0.3,
+  STACK_OFF = 0.16,
+  STACKED = 0.75;
+
+/**
+ * What stands on a house's roof, turned its way, over its walls' `top` and a roof rising `rise` (#1573): its era's
+ *  chimneys, of brick or stone, each with a dark pot, near its ends along its ridge (off it, under a hipped roof, which
+ *  has none), standing from inside its roof to over its peak; or a modern block's plant, a box on its slab.
+ */
+const rooftop = (
+  layer: Layer,
+  lot: Lot,
+  look: EraLook,
+  top: number,
+  rise: number
+): void => {
+  const {
+      at: [bu, bv],
+      width,
+      facing,
+    } = lot,
+    // A point across (`x`) and along (`z`) the house, as it's turned, on the ground.
+    placed = turned(bu, bv, facing),
+    // The lot's own share, apart from those its colours are picked by (`buildingOf`).
+    own = (lot.roof * 13.7) % 1;
+
+  if (look.plant) {
+    const [pu, pv] = placed(width * 0.12, -width * 0.1),
+      high = lot.width * 0.22;
+
+    layer.solid(
+      box,
+      [pu, top + rise + high / 2, pv],
+      [width * 0.34, high, width * 0.26],
+      look.chimney,
+      [0, facing, 0]
+    );
+
+    return;
+  }
+
+  const count = own < STACKED ? look.chimneys : 0;
+
+  for (let at = 0; at < count; at++) {
+    const end = count === 2 ? (at === 0 ? -1 : 1) : own < STACKED / 2 ? -1 : 1,
+      across = look.roofing === 'hipped' ? STACK_OFF * end : 0,
+      [cu, cv] = placed(width * across, width * STACK_ALONG * end),
+      high = rise + width * STACK_OVER,
+      breadth = width * STACK;
+
+    layer.solid(
+      box,
+      [cu, top + high / 2, cv],
+      [breadth, high, breadth],
+      look.chimney,
+      [0, facing, 0]
+    );
+    layer.solid(
+      box,
+      [cu, top + high + breadth * 0.25, cv],
+      [breadth * 0.45, breadth * 0.5, breadth * 0.45],
+      STACK_POT,
+      [0, facing, 0]
+    );
+  }
+};
+
 // How far apart a house's roof's courses are, of its width, and how far along its roof each house's weathering starts,
 //  at most, by its lot's own share (`Lot#roof`), so no two roofs are weathered alike.
 const ROOF_COURSE = 0.14,
@@ -3417,6 +3491,10 @@ const house = (
     'XYZ',
     wallFacade()
   );
+
+  if (!plain) {
+    rooftop(layer, lot, look, top, rise);
+  }
 
   if (look.roofing === 'flat') {
     // A slab over its walls, out to the lot's edges.

@@ -2077,11 +2077,16 @@ How the kit is made:
     alike. Each of a roof's triangles is measured along its own face (`facadeOn`): along its level edge, its eaves on
     a slope, so its courses lie level and its tiles along them; across and along a flat roof, square to its edges;
     and round a hut's cone from its front either way, so it has no seam. Walls are measured along each face from its
-    corners. A farmhouse stays plain. At the nearest the camera comes a house is about 10 pixels across (20 on a
-    screen of twice the density), so the courses and tiles fade to their average there and only the weathering and
-    the dark under the eaves show; the courses show only nearer. Each pattern, the weathering too, fades to its
-    average where it's finer than a few pixels, so a far city doesn't shimmer and is no lighter or darker than a near
-    one.
+    corners. A farmhouse stays plain. At a distance of 5 a house is about 10 pixels across (20 on a screen of twice
+    the density), so the courses and tiles fade to their average there and only the weathering and the dark under
+    the eaves show; at the nearest the camera comes, 2, they're two and a half times as big, and the courses show.
+    Each pattern, the weathering too, fades to its average where it's finer than a few pixels, so a far city doesn't
+    shimmer and is no lighter or darker than a near one.
+  - What stands on their roofs (`rooftop`, #1573), modelled rather than drawn, for its shape against the sky:
+    chimneys of stone or brick, each with a dark pot, from the medieval era on (`EraLook#chimneys`), on three houses
+    in four, near an end of the ridge (off the peak of a hipped roof), two to an industrial terrace's house, one at
+    each end; and a box of plant on a modern block's slab. A farmhouse has none. Each chimney is two boxes, 24
+    triangles, so a city of 200 houses has under 10,000 more.
   - Fires in disorder and flags celebrating stand on the roofs as each era builds them: in every era, over 8 seeds
     of the suites' cities, every city had as many as its size has.
   - The whole city changes at once, as the owner's age does. §7.2's gradual rebuilding, a few lots a turn, would need
@@ -2886,7 +2891,7 @@ mapEvent:
 - **The sidebar:** squares under the sidebar (`setCovered`) count as off screen, so the active unit is kept clear of it,
   as on the 2D map.
 
-- **As built (slice 1.2):** `packages/map-3d/camera/orbit.ts`, and `CameraInput.ts` for the mouse, the wheel and touch. The distance runs from 5 to 90 world units,
+- **As built (slice 1.2):** `packages/map-3d/camera/orbit.ts`, and `CameraInput.ts` for the mouse, the wheel and touch. The distance runs from 2 to 90 world units (5 at the nearest until #1573's buildings had detail to show close up),
   24 by default, and a step of zoom brings the camera 1.12 times nearer. The haze starts at 1.2 times the distance and
   hides everything by 3.5 times it. The keys are `[` and `]` to turn an eighth of a turn and `\` to face north: none is a
   unit's order or one the numeric keypad sends (`mappedKey`). Two fingers on a touch screen also tilt the view by
@@ -2898,8 +2903,11 @@ mapEvent:
     three.js's fog is, so on the ground, looking down, it reaches further than half the world. Drawn right back on a
     world that wraps both ways, part of the next copy ahead shows faintly at the top of the view, and a world narrower
     than the view shows a copy at either side. The haze starts at 1.2 times the distance, or halfway to where it ends
-    where that's sooner. A world so small that half of it is nearer than the camera ever comes (5) repeats wherever it
-    looks, so it's seen as before.
+    where that's sooner. A world so small that half of it is nearer than `SMALL_WORLD` (5, the nearest the camera came
+    when this was made) repeats wherever it looks, so it's seen as before.
+  - **Over the land:** close in and tilted low, the camera's eye could be inside a hill or mountain behind its focus,
+    so its pitch is raised as far as it must be for the eye to stand `CLEARANCE` (0.15) over the land under it
+    (`clearOf`), as the view settles the camera.
   - **The lowest pitch:** 25° while the haze is as far off as close in, and higher as it's drawn in
     (`lowestPitch`), so the top of the view is as deep in it as close in: at the furthest, about 39° on a world 128
     round, or 52° on one 104 by 65 that wraps both ways. Drawn back, the camera looks down on the land rather than out

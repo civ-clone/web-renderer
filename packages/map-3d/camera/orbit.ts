@@ -29,7 +29,7 @@ export const PITCH_MIN = degrees(25),
   PITCH_MAX = degrees(80);
 
 /** How near and how far the camera can be. */
-export const DISTANCE_MIN = 5,
+export const DISTANCE_MIN = 2,
   DISTANCE_MAX = 90;
 
 /** How much nearer each step of zoom takes the camera: about the 2D map's tenth of zoom. */
@@ -87,6 +87,39 @@ export const clampOrbit = (orbit: Orbit): Orbit => ({
   pitch: clamp(orbit.pitch, PITCH_MIN, PITCH_MAX),
   distance: clamp(orbit.distance, DISTANCE_MIN, DISTANCE_MAX),
 });
+
+/** How far over the land under it the camera keeps, at the least: more than its nearest drawing (`stage.ts`). */
+export const CLEARANCE = 0.15;
+
+/**
+ * `orbit`'s pitch, raised as far as it must be, up to `PITCH_MAX`, for the camera, looking at its focus raised to
+ *  `height`, to stand `CLEARANCE` over the land under it (`ground`): close in and tilted low, its eye could otherwise
+ *  be inside a hill or mountain behind its focus. Raised again as far as the land under where it then stands needs,
+ *  a few times, as raising it brings it nearer its focus, over other land.
+ */
+export const clearOf = (
+  orbit: Orbit,
+  height: number,
+  ground: (u: number, v: number) => number
+): number => {
+  let pitch = orbit.pitch;
+
+  for (let tries = 0; tries < 4; tries++) {
+    const [u, up, v] = eye({ ...orbit, pitch }, height),
+      needed = ground(u, v) + CLEARANCE;
+
+    if (up >= needed - 1e-9) {
+      break;
+    }
+
+    pitch = Math.min(
+      PITCH_MAX,
+      Math.asin(Math.min(1, (needed - height) / orbit.distance))
+    );
+  }
+
+  return Math.max(orbit.pitch, pitch);
+};
 
 /** `orbit` zoomed in by `steps` (out, for fewer than none). */
 export const zoomed = (orbit: Orbit, steps: number): Orbit =>
@@ -300,12 +333,16 @@ export const between = (
   };
 };
 
+// Half a world's size under which it's so small it repeats wherever the camera looks (`sightFor`): the nearest the
+//  camera came when the rule was made, kept as the camera came nearer.
+const SMALL_WORLD = 5;
+
 /**
  * How far the camera sees before the haze hides everything, for an orbit `distance` from its focus: and, on a world
  *  that repeats every `period` (across, and down where it wraps), no deeper along the way it looks than half of it past
  *  its focus, so drawn back, it doesn't see the world repeat into the distance (#1316). The haze is by depth, so on the
  *  ground, looking down, it reaches further than that: part of the next copy ahead can show faintly. A world so small
- *  that half of it is nearer than the camera ever comes repeats wherever it looks, so it's seen as far as any.
+ *  that half of it is nearer than `SMALL_WORLD` repeats wherever it looks, so it's seen as far as any.
  */
 export const sightFor = (
   distance: number,
@@ -315,7 +352,7 @@ export const sightFor = (
       period === undefined
         ? Infinity
         : Math.min(period.u, period.v ?? Infinity) / 2,
-    half = repeat < DISTANCE_MIN ? Infinity : repeat,
+    half = repeat < SMALL_WORLD ? Infinity : repeat,
     far = Math.min(distance * 3.5, distance + half);
 
   // The haze starting no nearer than it did, but for a world so small it has to, to thicken before it's all there is.
