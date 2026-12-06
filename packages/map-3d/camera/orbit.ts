@@ -29,7 +29,7 @@ export const PITCH_MIN = degrees(25),
   PITCH_MAX = degrees(80);
 
 /** How near and how far the camera can be. */
-export const DISTANCE_MIN = 5,
+export const DISTANCE_MIN = 2,
   DISTANCE_MAX = 90;
 
 /** How much nearer each step of zoom takes the camera: about the 2D map's tenth of zoom. */
@@ -300,12 +300,16 @@ export const between = (
   };
 };
 
+// Half a world's size under which it's so small it repeats wherever the camera looks (`sightFor`): the nearest the
+//  camera came when the rule was made, kept as the camera came nearer.
+const SMALL_WORLD = 5;
+
 /**
  * How far the camera sees before the haze hides everything, for an orbit `distance` from its focus: and, on a world
  *  that repeats every `period` (across, and down where it wraps), no deeper along the way it looks than half of it past
  *  its focus, so drawn back, it doesn't see the world repeat into the distance (#1316). The haze is by depth, so on the
  *  ground, looking down, it reaches further than that: part of the next copy ahead can show faintly. A world so small
- *  that half of it is nearer than the camera ever comes repeats wherever it looks, so it's seen as far as any.
+ *  that half of it is nearer than `SMALL_WORLD` repeats wherever it looks, so it's seen as far as any.
  */
 export const sightFor = (
   distance: number,
@@ -315,7 +319,7 @@ export const sightFor = (
       period === undefined
         ? Infinity
         : Math.min(period.u, period.v ?? Infinity) / 2,
-    half = repeat < DISTANCE_MIN ? Infinity : repeat,
+    half = repeat < SMALL_WORLD ? Infinity : repeat,
     far = Math.min(distance * 3.5, distance + half);
 
   // The haze starting no nearer than it did, but for a world so small it has to, to thicken before it's all there is.

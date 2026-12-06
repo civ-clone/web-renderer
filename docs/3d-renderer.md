@@ -2077,11 +2077,16 @@ How the kit is made:
     alike. Each of a roof's triangles is measured along its own face (`facadeOn`): along its level edge, its eaves on
     a slope, so its courses lie level and its tiles along them; across and along a flat roof, square to its edges;
     and round a hut's cone from its front either way, so it has no seam. Walls are measured along each face from its
-    corners. A farmhouse stays plain. At the nearest the camera comes a house is about 10 pixels across (20 on a
-    screen of twice the density), so the courses and tiles fade to their average there and only the weathering and
-    the dark under the eaves show; the courses show only nearer. Each pattern, the weathering too, fades to its
-    average where it's finer than a few pixels, so a far city doesn't shimmer and is no lighter or darker than a near
-    one.
+    corners. A farmhouse stays plain. At a distance of 5 a house is about 10 pixels across (20 on a screen of twice
+    the density), so the courses and tiles fade to their average there and only the weathering and the dark under
+    the eaves show; at the nearest the camera comes, 2, they're two and a half times as big, and the courses show.
+    Each pattern, the weathering too, fades to its average where it's finer than a few pixels, so a far city doesn't
+    shimmer and is no lighter or darker than a near one.
+  - What stands on their roofs (`rooftop`, #1573), modelled rather than drawn, for its shape against the sky:
+    chimneys of stone or brick, each with a dark pot, from the medieval era on (`EraLook#chimneys`), on three houses
+    in four, near an end of the ridge (off the peak of a hipped roof), two to an industrial terrace's house, one at
+    each end; and a box of plant on a modern block's slab. A farmhouse has none. Each chimney is two boxes, 24
+    triangles, so a city of 200 houses has under 10,000 more.
   - Fires in disorder and flags celebrating stand on the roofs as each era builds them: in every era, over 8 seeds
     of the suites' cities, every city had as many as its size has.
   - The whole city changes at once, as the owner's age does. §7.2's gradual rebuilding, a few lots a turn, would need
@@ -2886,7 +2891,7 @@ mapEvent:
 - **The sidebar:** squares under the sidebar (`setCovered`) count as off screen, so the active unit is kept clear of it,
   as on the 2D map.
 
-- **As built (slice 1.2):** `packages/map-3d/camera/orbit.ts`, and `CameraInput.ts` for the mouse, the wheel and touch. The distance runs from 5 to 90 world units,
+- **As built (slice 1.2):** `packages/map-3d/camera/orbit.ts`, and `CameraInput.ts` for the mouse, the wheel and touch. The distance runs from 2 to 90 world units (5 at the nearest until #1573's buildings had detail to show close up),
   24 by default, and a step of zoom brings the camera 1.12 times nearer. The haze starts at 1.2 times the distance and
   hides everything by 3.5 times it. The keys are `[` and `]` to turn an eighth of a turn and `\` to face north: none is a
   unit's order or one the numeric keypad sends (`mappedKey`). Two fingers on a touch screen also tilt the view by

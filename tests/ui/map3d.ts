@@ -115,6 +115,9 @@ import { createRequire } from 'module';
 import { join } from 'path';
 import { readFileSync } from 'fs';
 
+// A view close in on the land, as the nearest the camera came when these were written: the checks that look close
+//  up look from here, not from wherever the nearest is now.
+const CLOSE_UP = 5;
 const failures: string[] = [];
 let checks = 0,
   finished = false;
@@ -925,7 +928,7 @@ expect(
   //  looked at isn't.
   const before = view.orbit();
 
-  view.setOrbit({ ...before, yaw: 0, distance: DISTANCE_MIN });
+  view.setOrbit({ ...before, yaw: 0, distance: CLOSE_UP });
 
   const closeUp = [
     view.portal.isVisible(1, 1, 1),
@@ -2850,7 +2853,7 @@ expect(
   glider.setOrbit({
     ...glider.orbit(),
     yaw: 0,
-    distance: DISTANCE_MIN,
+    distance: CLOSE_UP,
     focus: middleOf(tiles[1 * 4 + 1] as Tile),
   });
   glider.centre(tiles[1 * 4 + 3] as Tile);
@@ -3967,7 +3970,7 @@ expect(
   glider.setOrbit({
     ...lookedFrom,
     focus: middleOf(tiles[0] as Tile),
-    distance: 0,
+    distance: CLOSE_UP,
   });
   runFrames();
   repatched([2, 2, [rival]]);
@@ -4282,7 +4285,7 @@ expect(
   glider.setOrbit({
     ...viewedFrom,
     focus: middleOf(tiles[0] as Tile),
-    distance: 0,
+    distance: CLOSE_UP,
   });
   runFrames();
   repatched([0, 0, [walker]], [2, 2, [nextUnit]]);
@@ -4702,7 +4705,7 @@ expect(
       glider.setOrbit({
         ...lookedFrom,
         focus: middleOf(tiles[0] as Tile),
-        distance: 0,
+        distance: CLOSE_UP,
       });
       runFrames();
 
@@ -4963,7 +4966,7 @@ expect(
     glider.setOrbit({
       ...lookedFrom,
       focus: middleOf(tiles[0] as Tile),
-      distance: 0,
+      distance: CLOSE_UP,
       yaw: -Math.PI / 2,
     });
     runFrames();
@@ -8503,7 +8506,7 @@ expect(
   glider.setOrbit({
     ...lookedFromHere,
     focus: middleOf(tiles[0] as Tile),
-    distance: 0,
+    distance: CLOSE_UP,
   });
   runFrames();
   patch([3, 2, [recruit]]);
@@ -9789,7 +9792,7 @@ expect(
     bannered.setOrbit({
       ...bannered.orbit(),
       focus: bannered.land().layout.centre(site.x, site.y),
-      distance: DISTANCE_MIN,
+      distance: CLOSE_UP,
     });
     patch(ur(2));
 
@@ -10244,7 +10247,8 @@ expect(
     view.setOrbit({
       ...view.orbit(),
       focus: view.land().layout.centre(ur.x, ur.y),
-      distance: DISTANCE_MIN,
+      // Near enough for Kish's banner to hang over Ur's, far enough to see both.
+      distance: 5,
     });
     patch([ur, 'Ur'], [kish, 'Kish']);
 
@@ -10505,7 +10509,7 @@ expect(
         view.setOrbit({
           ...view.orbit(),
           focus: view.land().layout.centre(ur.x, ur.y),
-          distance: DISTANCE_MIN,
+          distance: CLOSE_UP,
           pitch: PITCH_MIN,
           yaw: (quarter * Math.PI) / 2,
         });
@@ -10575,7 +10579,7 @@ expect(
     view.setOrbit({
       ...view.orbit(),
       focus: view.land().layout.centre(lagash.x, lagash.y),
-      distance: DISTANCE_MIN,
+      distance: CLOSE_UP,
       pitch: PITCH_MAX,
       yaw: 0,
     });
