@@ -98,9 +98,9 @@ vec4 facadeDetail(vec4 facade, vec4 d) {
   // How far along and up change over a pixel, in storeys.
   float wa = facadeWidth(d, 1.0, 0.0) / storey;
   float wu = facadeWidth(d, 0.0, 1.0) / storey;
-  float is[13];
+  float is[17];
 
-  for (int at = 0; at < 13; at++) {
+  for (int at = 0; at < 17; at++) {
     is[at] = 1.0 - step(0.5, abs(style - float(at)));
   }
 
@@ -165,8 +165,29 @@ vec4 facadeDetail(vec4 facade, vec4 d) {
     (1.0 + w * vec3(0.7, 0.85, 0.5));
   vec3 concrete = vec3((1.0 - facadeLines(along / (storey * 4.0), wa / 4.0, 0.03) * 0.2) * (1.0 + w * 0.7));
 
-  vec3 scale = vec3(walls) + is[8] * thatch + is[9] * tile + is[10] * slate + is[11] * shingle + is[12] * concrete +
-    vec3(1.0 - is[2] - is[3] - is[4] - is[5] - is[6] - is[7] - is[8] - is[9] - is[10] - is[11] - is[12]);
+  // A landmark's own. Masonry: blocks laid in courses, four a storey, each half a one along from the course
+  //  under it and a shade of its own, the mortar between them darker, weathered; as fine as brick where its storey's
+  //  small. Fluting: grooves up a column, a storey apart round it. Planks: boards a storey wide, laid along, with a dark
+  //  seam between each and a grain along them. Stripes: an awning's canvas, a light and a dark stripe each storey along.
+  float courses = floors * 4.0;
+  float wc = wu * 4.0;
+  float blocks = along / (storey * 0.55) + 0.5 * mod(floor(courses), 2.0);
+  float wb = wa / 0.55;
+  float block = mix(0.5, facadeHash(vec2(floor(blocks), floor(courses)) + 7.0), facadeFade(max(wc, wb)));
+  float mortar = facadeLines(courses, wc, 0.07);
+  float blockJoints = facadeLines(blocks, wb, 0.04);
+  float masonry = (1.0 - mortar * 0.32) * (1.0 - blockJoints * 0.26) * (0.88 + block * 0.24) * (1.0 + w * 0.5);
+  float fluted = (1.0 - facadeLines(along / storey, wa, 0.22) * 0.32) * (1.0 + w * 0.35);
+  float seams = facadeLines(floors, wu, 0.06);
+  float woodGrain = facadeNoise(vec2(along / (storey * 2.5), floors * 6.0), max(wa / 2.5, wu * 6.0));
+  float planks = (1.0 - seams * 0.4) * (0.84 + woodGrain * 0.32) * (1.0 + w * 0.4);
+  float stripes = mix(0.76, 1.24, facadeSpan(along / storey, wa, 0.0, 0.5)) * (1.0 + w * 0.3);
+  float landmark = is[13] * masonry + is[14] * fluted + is[15] * planks + is[16] * stripes;
+
+  vec3 scale = vec3(walls + landmark) + is[8] * thatch + is[9] * tile + is[10] * slate + is[11] * shingle +
+    is[12] * concrete +
+    vec3(1.0 - is[2] - is[3] - is[4] - is[5] - is[6] - is[7] - is[8] - is[9] - is[10] - is[11] - is[12] - is[13] -
+      is[14] - is[15] - is[16]);
 
   return vec4(scale, is[6] * glass);
 }
