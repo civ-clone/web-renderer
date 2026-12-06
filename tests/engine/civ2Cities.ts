@@ -687,6 +687,8 @@ const run = async (): Promise<void> => {
         ['player:civil-war', second, [them, them, []]],
         ['city:sabotaged', theirs, [theirs, us, theirWalls]],
         ['city:unsupported-improvement', theirs, [theirs, theirWalls]],
+        // An earthquake or fire (#150), which the patch takes no more than the city from.
+        ['city:disaster', theirs, [theirs, {}]],
       ] as [string, City, unknown[]][]
     ).forEach(([event, changed, args]) => {
       const standIn = unknownCityOf(changed),
@@ -713,6 +715,12 @@ const run = async (): Promise<void> => {
     expect(
       'our own city sabotaged goes again',
       emit('city:sabotaged', inland, them, null),
+      ['city Inland']
+    );
+    // A disaster's lost food and shields, which no other event sends (#150).
+    expect(
+      'our own city struck by a disaster goes again',
+      emit('city:disaster', inland, {}),
       ['city Inland']
     );
   }
