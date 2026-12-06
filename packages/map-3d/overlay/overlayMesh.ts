@@ -3185,8 +3185,8 @@ const city = (layer: Layer, plan: CityPlan): void => {
   lots.forEach((lot) => house(layer, lot, { look }));
 
   // Its landmarks (`landmarks.ts`), those it has where there's room for them: its palace, if it's the capital, its
-  //  temple, its marketplace, its factory, its library, its colosseum, its cathedral, its granary, its aqueduct and its
-  //  university; and what stands there, for its smoke and flags to keep clear of.
+  //  temple, its marketplace, its factory, its library, its colosseum, its cathedral, its granary and its university;
+  //  and what stands there, for its smoke and flags to keep clear of.
   const landmarks = LANDMARKS.flatMap((landmark) => {
     const site = sites[landmark];
 
@@ -4650,65 +4650,6 @@ const granary = (layer: Layer, site: Site, look: EraLook): Roof[] => {
   });
 };
 
-// An aqueduct's stone and its water; how tall it stands, of a storey, as tall in any era; how many rows of arches it
-//  has; and how wide its channel's water is, of its depth.
-export const AQUEDUCT_STONE = '#cbbd9e',
-  AQUEDUCT_WATER = '#4a7fa8',
-  AQUEDUCT_STOREYS = 1.6,
-  AQUEDUCT_ROWS = 2,
-  AQUEDUCT_CHANNEL = 0.6;
-
-/**
- * An aqueduct on its site, along its front: a long wall of pale stone, two rows of arches through it, carrying a
- *  channel of water along its top, a stone lip either side. Standing on the land where it is, from the lowest of it.
- *  Returns what stands there, as a roof, for what's laid round it to keep clear of.
- */
-const aqueduct = (layer: Layer, site: Site, look: EraLook): Roof[] => {
-  const {
-      at: [au, av],
-      facing,
-      width,
-      depth,
-    } = site,
-    { low, base } = siteGround(layer, site),
-    top = base + look.storey * AQUEDUCT_STOREYS,
-    row = (top - base) / AQUEDUCT_ROWS,
-    lip = depth * ((1 - AQUEDUCT_CHANNEL) / 2);
-
-  layer.solid(
-    box,
-    [au, (low + top) / 2, av],
-    [width, top - low, depth],
-    AQUEDUCT_STONE,
-    [0, facing, 0],
-    'XYZ',
-    landmarkDetail(FACADE.arcade, row, base)
-  );
-  // Its channel's lips, along it either side, and the water between them, a little under their top.
-  [-1, 1].forEach((side) => {
-    const [lu, lv] = onSite(site, 0, (side * (depth - lip)) / 2);
-
-    layer.solid(
-      box,
-      [lu, top + lip / 2, lv],
-      [width, lip, lip],
-      AQUEDUCT_STONE,
-      [0, facing, 0],
-      'XYZ',
-      landmarkDetail(FACADE.masonry, row, base)
-    );
-  });
-  layer.solid(
-    box,
-    [au, top + lip * 0.35, av],
-    [width, lip * 0.7, depth * AQUEDUCT_CHANNEL],
-    AQUEDUCT_WATER,
-    [0, facing, 0]
-  );
-
-  return [siteRoof(site, top + lip, top + lip)];
-};
-
 // A university's hall: how many of its era's storeys tall it is; its tower's width, of the hall's depth, and how many
 //  storeys it rises over the hall.
 export const UNIVERSITY_STOREYS = 2,
@@ -4817,7 +4758,6 @@ const BUILT: {
   Cathedral: (layer, site, look, { tier }) =>
     cathedral(layer, site, look, tier),
   Granary: (layer, site, look) => granary(layer, site, look),
-  Aqueduct: (layer, site, look) => aqueduct(layer, site, look),
   University: (layer, site, look) => university(layer, site, look),
 };
 

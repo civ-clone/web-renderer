@@ -1,8 +1,8 @@
 // A city's landmarks on the 3D map (docs/3d-renderer.md §7.3, plan 4.0 and 4.2): those of its buildings the map draws
 //  among its houses, by their type names, as the rules name them, each where its sprawl finds room for it
 //  (`sprawl.ts`), built by code in its owner's era (`overlayMesh.ts`): a capital's palace, a temple, a marketplace, a
-//  factory, a library, a colosseum, a cathedral, a granary, an aqueduct and a university. A rival's buildings aren't
-//  sent, so only your own cities have landmarks.
+//  factory, a library, a colosseum, a cathedral, a granary and a university. A rival's buildings aren't sent, so only
+//  your own cities have landmarks.
 
 /**
  * The buildings the map draws as landmarks, by type name, in the order they're found room for: each clear of those
@@ -18,7 +18,6 @@ export const LANDMARKS = [
   'Colosseum',
   'Cathedral',
   'Granary',
-  'Aqueduct',
   'University',
 ] as const;
 
@@ -55,7 +54,6 @@ export type Footing = {
  *  - A colosseum is about two lots across and a little less deep, low enough to stand in front, to the south-east.
  *  - A cathedral is long and narrow, its spire over the city, so behind its middle, as a factory is.
  *  - A granary is small, two silos side by side, tried first to the south.
- *  - An aqueduct is long and thin, a row of arches carrying water, tried first to the west.
  *  - A university is about a lot and a half across, a hall with a tower over its middle, tried first to the east.
  *  The sprawl suite's check says where each finds room, and that a factory's chimneys, at its back, stand behind the
  *  middle.
@@ -69,7 +67,6 @@ export const FOOTINGS: { readonly [landmark in Landmark]: Footing } = {
   Colosseum: { width: 0.1, depth: 0.08, heading: (Math.PI * 3) / 4, round: 16 },
   Cathedral: { width: 0.06, depth: 0.09, heading: 0, round: 8 },
   Granary: { width: 0.05, depth: 0.035, heading: Math.PI, round: 16 },
-  Aqueduct: { width: 0.1, depth: 0.02, heading: -Math.PI / 2, round: 16 },
   University: { width: 0.08, depth: 0.05, heading: Math.PI / 2, round: 16 },
 };
 

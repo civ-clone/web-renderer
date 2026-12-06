@@ -54,8 +54,6 @@ import overlayMesh, {
   CATHEDRAL_STONE,
   COLOSSEUM_STONE,
   LIBRARY_DOME,
-  AQUEDUCT_STONE,
-  AQUEDUCT_WATER,
   FARMSTEAD_COLOURS,
   FORTRESS,
   FORTRESS_COLOURS,
@@ -6288,7 +6286,6 @@ const stallsStand = (
           'Colosseum',
           'Cathedral',
           'Granary',
-          'Aqueduct',
           'University',
         ],
         [undefined, ...eras].map(() => ({
@@ -6511,12 +6508,10 @@ const stallsStand = (
       }))
     );
 
-    // A city's granary, aqueduct and university, in each era. Each on its site, standing on the ground there, with
-    //  detail on all of it but an aqueduct's water. A granary: two cones, either side of its middle across it. An
-    //  aqueduct: its water along its middle, its stone's top a storey and six tenths up and its lips a little over it,
-    //  the water between, none of it over them. A university: its tower's peak the highest of it, over its middle, two
-    //  storeys over the hall's two at the least.
-    const more = ['Granary', 'Aqueduct', 'University'],
+    // A city's granary and university, in each era. Each on its site, standing on the ground there, with detail on all
+    //  of it. A granary: two cones, either side of its middle across it. A university: its tower's peak the highest of
+    //  it, over its middle, two storeys over the hall's two at the least.
+    const more = ['Granary', 'University'],
       moreDrawn = [undefined, ...eras].map((era) => {
         const look = era ? LOOKS[era] : UNDATED,
           { layout, laid, points } = laidOf(
@@ -6544,16 +6539,6 @@ const stallsStand = (
           granaryPeaks = granaryRoofs
             .filter(({ y }) => y > granaryTop - 1e-6)
             .map(({ at: here }) => axesOf(granary, here)),
-          aqueduct = sites.Aqueduct!,
-          aqueductBase = groundOf(aqueduct).base,
-          aqueductPoints = onSite('Aqueduct'),
-          water = aqueductPoints.filter(({ colour }) =>
-            isIn(colour, [AQUEDUCT_WATER])
-          ),
-          aqueductStone = aqueductPoints.filter(({ colour }) =>
-            isIn(colour, [AQUEDUCT_STONE])
-          ),
-          lipTop = Math.max(...aqueductStone.map(({ y }) => y)),
           university = sites.University!,
           universityBase = groundOf(university).base,
           universityPoints = onSite('University'),
@@ -6572,38 +6557,22 @@ const stallsStand = (
             granaryPeaks.length > 0 &&
             granaryPeaks.some(([across]) => across! < -granary.width / 8) &&
             granaryPeaks.some(([across]) => across! > granary.width / 8),
-          aqueduct:
-            water.length > 0 &&
-            aqueductStone.some(
-              ({ y }) => Math.abs(y - (aqueductBase + look.storey * 1.6)) < 1e-6
-            ) &&
-            lipTop > aqueductBase + look.storey * 1.6 + 1e-6 &&
-            water.every(
-              ({ at: here, y }) =>
-                y < lipTop &&
-                y > aqueductBase + look.storey * 1.6 - 1e-6 &&
-                Math.abs(axesOf(aqueduct, here)[1]!) < aqueduct.depth / 2 - 1e-6
-            ),
           university:
             Math.hypot(...axesOf(university, universityTop.at)) < 1e-5 &&
             universityTop.y > universityBase + look.storey * 4,
           plain: more
             .flatMap((landmark) => onSite(landmark as Landmark))
-            .filter(
-              ({ index, colour }) =>
-                !detailed.has(index) && !isIn(colour, [AQUEDUCT_WATER])
-            ).length,
+            .filter(({ index }) => !detailed.has(index)).length,
         };
       });
 
     expect(
-      'a city’s granary, aqueduct and university, from its buildings, each drawn on its site in its era, on the ground: a granary’s two silos either side, an aqueduct’s water along its top between its lips, and a university’s tower over its middle; each with its detail',
+      'a city’s granary and university, from its buildings, each drawn on its site in its era, on the ground: a granary’s two silos either side and a university’s tower over its middle; each with its detail',
       moreDrawn,
       [undefined, ...eras].map(() => ({
         sites: true,
         stand: true,
         granary: true,
-        aqueduct: true,
         university: true,
         plain: 0,
       }))

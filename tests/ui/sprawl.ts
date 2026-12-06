@@ -2660,8 +2660,8 @@ expect(
 //  before it. Its palace where it stands alone (above); its temple from the north-west and its marketplace from the
 //  east, each as far round as there's room; and its factory from the north, no further round than east or west; its
 //  library from the south-west and its colosseum from the south-east, each as far round as there's room; and its
-//  cathedral from the north, as its factory is; its granary from the south, its aqueduct from the west and its
-//  university from the east, each as far round as there's room.
+//  cathedral from the north, as its factory is; its granary from the south and its university from the east, each as
+//  far round as there's room.
 {
   const place = squareAt(5, 5),
     [u, v] = place.centre,
@@ -2719,8 +2719,7 @@ expect(
         ['Colosseum', 0.234, -3, true],
         ['Cathedral', 0.259, 3, true],
         ['Granary', 0.0915, 7, true],
-        ['Aqueduct', 0.224, 24, true],
-        ['University', 0.259, 8, true],
+        ['University', 0.219, 23, true],
       ],
       [
         ['Palace', 0.144, 5, true],
@@ -2731,7 +2730,6 @@ expect(
         ['Colosseum', 0.254, 7, true],
         ['Cathedral', 0.259, 2, true],
         ['Granary', 0.2315, 5, true],
-        ['Aqueduct', 0.264, 4, true],
         ['University', 0.279, 9, true],
       ],
       [
@@ -2743,7 +2741,6 @@ expect(
         ['Colosseum', 0.274, -7, true],
         ['Cathedral', 0.279, 2, true],
         ['Granary', 0.0915, 0, true],
-        ['Aqueduct', 0.264, 6, true],
         ['University', 0.279, 8, true],
       ],
       [
@@ -2755,8 +2752,7 @@ expect(
         ['Colosseum', 0.314, 10, true],
         ['Cathedral', 0.199, 2, true],
         ['Granary', 0.1515, 6, true],
-        ['Aqueduct', 0.284, 22, true],
-        ['University', 0.319, -2, true],
+        ['University', 0.299, 22, true],
       ],
     ]
   );
@@ -2790,7 +2786,6 @@ expect(
         'Library',
         'Colosseum',
         'Granary',
-        'Aqueduct',
         'University',
       ],
       true,
@@ -2960,8 +2955,8 @@ expect(
                 faults.push(`${which}: a house not in a landmark’s way moved`);
               }
 
-              // At size 1, its five houses with the first seven, up to its cathedral; with every one, as few as two
-              //  where its streets leave every way and take most of the room.
+              // At size 1, its five houses with the first seven, up to its cathedral; with every one, no more, and as
+              //  few as two where its streets leave every way and take most of the room.
               if (citySize === 1) {
                 const seven = sprawl(
                   place,
@@ -2973,6 +2968,7 @@ expect(
 
                 if (
                   seven !== 5 ||
+                  capital.lots.length > 5 ||
                   capital.lots.length < (count === all.length ? 2 : 5)
                 ) {
                   faults.push(
@@ -2988,7 +2984,7 @@ expect(
                 LANDMARKS.every((landmark) => capital.sites?.[landmark])
               ) {
                 // Every mix of the first seven, as before the rest came, and every mix of the rest with none or all
-                //  of the first seven: all 1024 took too long.
+                //  of the first seven: all 512 took too long.
                 const first = (1 << (LANDMARKS.indexOf('Cathedral') + 1)) - 1,
                   rest = (1 << LANDMARKS.length) - 1 - first,
                   masks = new Set<number>();
