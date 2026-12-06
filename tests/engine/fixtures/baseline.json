@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1202,
+        "total": 1203,
         "byType": {
           "Action": 75,
           "ActionPerformed": 1,
@@ -198,7 +198,7 @@
           "PillageTarget": 1,
           "PollutionConcern": 4,
           "PollutionDivisor": 4,
-          "ProcessYield": 10,
+          "ProcessYield": 11,
           "Rank": 4,
           "RateMultiplier": 2,
           "Removed": 4,
@@ -375,7 +375,7 @@
       "randomCalls": 8643,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1202,
+        "total": 1203,
         "byType": {
           "Action": 75,
           "ActionPerformed": 1,
@@ -459,7 +459,7 @@
           "PillageTarget": 1,
           "PollutionConcern": 4,
           "PollutionDivisor": 4,
-          "ProcessYield": 10,
+          "ProcessYield": 11,
           "Rank": 4,
           "RateMultiplier": 2,
           "Removed": 4,
@@ -806,7 +806,7 @@
       "randomCalls": 8771,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1202,
+        "total": 1203,
         "byType": {
           "Action": 75,
           "ActionPerformed": 1,
@@ -890,7 +890,7 @@
           "PillageTarget": 1,
           "PollutionConcern": 4,
           "PollutionDivisor": 4,
-          "ProcessYield": 10,
+          "ProcessYield": 11,
           "Rank": 4,
           "RateMultiplier": 2,
           "Removed": 4,

@@ -1,0 +1,1 @@
+{"version":"0.1.0@ddbc7af5","date":"2026-12-05T23:06:05.000Z","localChanges":["chore: the 3D map and the test suites that take in none of the engine are built without keeping names, so they run faster (#1602)"],"externalChanges":{}}
