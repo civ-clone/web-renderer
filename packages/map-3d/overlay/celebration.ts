@@ -91,10 +91,10 @@ const toSegment = (
  *  city grows, unless a lot it takes ranks ahead; each a pole rising from the peak, and a pennant from its top, all
  *  pointing the way the city's wind blows, within `windFromEastWest` of east or west; on roofs whose pennant would be
  *  clear of every other roof, and of what stands `among` them (landmarks', which fly none), past its corners or over
- *  its peak, keep the room the buildings leave its units, standing at `units`, and keep `apart` from the flags already
- *  chosen, its pennant from their poles and pennants, theirs from its pole. So they're spread over the city's houses,
- *  mostly behind its middle, as its units' room is in front. Fewer where there aren't as many such roofs; none with
- *  none.
+ *  its crown (`crownOf`: its peak, or its chimneys' or plant's tops), and over its own roof's crown, keep the room
+ *  the buildings leave its units, standing at `units`, and keep `apart` from the flags already chosen, its pennant
+ *  from their poles and pennants, theirs from its pole. So they're spread over the city's houses, mostly behind its
+ *  middle, as its units' room is in front. Fewer where there aren't as many such roofs; none with none.
  */
 export const celebrationPieces = ({
   centre,

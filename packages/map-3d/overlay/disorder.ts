@@ -167,9 +167,10 @@ const column = (
  * What a city in disorder is laid with, `columns` columns of it (`disorderColumns`): on the middle at `centre`, its
  *  units standing at `units`, its buildings' `roofs`, seeded `seed`, and `ground` the land's height at a point. Fires
  *  only on roofs behind its middle, chosen by its seed, whose whole column keeps `DISORDER_ROOM` from its units and
- *  whose smoke is over every roof it reaches, chimneys and all, and what stands `among` them (landmarks', which burn not), as far as
- *  the roof's corners; their flames rising from the eaves, half as wide as the roof each, so they're within it. With
- *  none, one on the ground behind its plaza, or further back where what stands among them is there, or none.
+ *  whose smoke is over every roof it reaches, chimneys and all (`crownOf`), and what stands `among` them (landmarks',
+ *  which burn not), as far as the roof's corners; their flames rising from the eaves, half as wide as the roof each,
+ *  so they're within it. With none, one on the ground behind its plaza, or further back where what stands among them
+ *  is there, or none.
  */
 export const disorderPieces = ({
   centre,

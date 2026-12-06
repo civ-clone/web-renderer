@@ -3344,6 +3344,8 @@ const houseHeights = (
 const STACK = 0.14,
   STACK_OVER = 0.3,
   STACK_POT = '#3a3330',
+  // A pot's height, of its chimney's breadth, standing on the chimney's top.
+  STACK_POT_HIGH = 0.5,
   STACK_ALONG = 0.3,
   STACK_OFF = 0.16,
   STACKED = 0.75,
@@ -3367,7 +3369,7 @@ const crownOver = (lot: Lot, look: EraLook, rise: number): number =>
     : look.plant
     ? rise + lot.width * PLANT_HIGH
     : chimneysOn(lot, look) > 0
-    ? rise + lot.width * (STACK_OVER + STACK / 2)
+    ? rise + lot.width * (STACK_OVER + STACK * STACK_POT_HIGH)
     : rise;
 
 /**
@@ -3425,8 +3427,8 @@ const rooftop = (
     );
     layer.solid(
       box,
-      [cu, top + high + breadth * 0.25, cv],
-      [breadth * 0.45, breadth * 0.5, breadth * 0.45],
+      [cu, top + high + (breadth * STACK_POT_HIGH) / 2, cv],
+      [breadth * 0.45, breadth * STACK_POT_HIGH, breadth * 0.45],
       STACK_POT,
       [0, facing, 0]
     );
