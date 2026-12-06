@@ -210,13 +210,13 @@ const spaceshipOf = (
   engine.emit('player:respawned', second, null);
 
   // The advances known, read at the end: three for the first player, two for the barbarians (the soak sums theirs),
-  //  none for the second; the fourth has no research at all. The barbarians are a player of the game, as they are in
+  //  one for the second; the fourth has no research at all. The barbarians are a player of the game, as they are in
   //  one.
   playerRegistryInstance.register(barbarians);
   playerResearchRegistryInstance.register(
     researchOf(first, {}, {}, {}),
     researchOf(barbarians, {}, {}),
-    researchOf(second)
+    researchOf(second, {})
   );
 
   const report = counting.report(),
@@ -322,7 +322,7 @@ const spaceshipOf = (
       of(second).advancesKnown,
       of(fourth).advancesKnown,
     ],
-    [3, [true, 2], 0, 0]
+    [3, [true, 2], 1, 0]
   );
 
   if (failures.length > 0) {

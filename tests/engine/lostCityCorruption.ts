@@ -103,7 +103,8 @@ const corruptionSent = (city: City): string | undefined => {
 };
 
 // The square of land nearest `near` at least four from every city, for another one: near enough to the capital that
-//  losing it moves the city's corruption to the furthest distance, which v474.05 caps at 32 (#1617).
+//  the city's distance is under the 32 v474.05 caps it at, so losing the capital visibly changes its corruption
+//  (#1617).
 const site = (near: Tile): Tile => {
   const [tile] = near
     .map()
