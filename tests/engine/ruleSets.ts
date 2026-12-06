@@ -6,7 +6,7 @@
 //  load puts it back, and that the civilopedia stops saying a unit goes obsolete in a game where it doesn't. And, with
 //  sets of its own in rules of its own (#954), that what is wrong with the sets goes to the page with each answer, and
 //  that a game is not started or loaded under sets with a problem that blocks. With the plugins again, the enhanced
-//  rules (`civ1-enhanced`, #954, #959, #960): where play departs from the original, each of the twenty-three a set that a
+//  rules (`civ1-enhanced`, #954, #959, #960): where play departs from the original, each of the twenty-four a set that a
 //  game can switch back, as it starts (all on but four new variants: the Hydro Plant on its own square, SDI Defense
 //  sparing its city, defectors staying veteran, the barbarians' activity), switched, started, saved and loaded. The
 //  barbarians' activity (#1008) is a choice of level beneath its set, named and described, and a level drawn at random
@@ -524,7 +524,7 @@ const check = async (): Promise<void> => {
     asStarted = ruleSetsData(null);
 
   expect(
-    'the enhanced rules are a set the setup is told of, mixed: four new variants off, the other nineteen on, as a game starts; nothing is chosen, and nothing is wrong',
+    'the enhanced rules are a set the setup is told of, mixed: four new variants off, the other twenty on, as a game starts; nothing is chosen, and nothing is wrong',
     [enhanced(asStarted.sets), asStarted.choices, asStarted.problems],
     [['set', 'mixed', true, drawn(asPlayed)], [], []]
   );
