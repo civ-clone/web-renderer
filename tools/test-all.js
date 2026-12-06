@@ -8,6 +8,7 @@
 //                                    that aren't suites, which are quick)
 //   npm test -- --jobs 1             one at a time
 //   npm test -- --list               what would run, and nothing more
+//   npm test -- --shard 1/2          the first of two even shares of what would run, for CI's jobs side by side
 //
 // They used to be one `&&` chain, run one after another: about three minutes on the four cores CI has, most of it
 // spent waiting. Each suite is its own process, and the files they share, `src/js/plugins.ts` and `translations.ts`,
@@ -40,28 +41,57 @@ const scripts = require(path.join(webRenderer, 'package.json')).scripts,
   ],
   // Alongside the suites: they read the source and write nothing (`noEmit`).
   TYPE_CHECKS = ['ts:compile', 'ts:compile:tests', 'ts:compile:strict'],
-  // Started first, as they take longest: left to their place in package.json they start late, and everything waits
-  //  for them at the end.
+  // Started first, as they take longest, the longest first (as CI timed them, December 2026): left to their place in
+  //  package.json they start late, and everything waits for them at the end. Shared out between shards in turn, so
+  //  each gets its share of the long ones.
   LONGEST_FIRST = [
+    'test:overlay',
+    'test:chunks',
+    'test:townsHidden',
+    'test:banks',
+    'test:woods',
     'test:overlap-draw:1of4',
-    'test:overlap-draw:2of4',
+    'test:soak',
+    'test:sprawl',
+    'test:city-layout',
+    'test:rivers',
+    'test:wonderSites',
     'test:overlap-draw:3of4',
+    'test:relief',
+    'test:load',
     'test:overlap-draw:4of4',
+    'test:overlap-draw:2of4',
     'test:banner-tooltip',
   ],
   // `test:*` scripts that are not part of `npm test`: the browser check needs the build and a browser, and has its
   //  own step in CI.
   NOT_PART_OF_IT = ['test:browser'],
   usage =
-    'usage: npm test [-- [--jobs <n>] [--list] [--for <path>]… [<part of a script name>…]]';
+    'usage: npm test [-- [--jobs <n>] [--list] [--shard <i>/<n>] [--for <path>]… [<part of a script name>…]]';
 
 const parseArguments = (argv) => {
-  const options = { jobs: null, list: false, paths: [], names: [] };
+  const options = {
+    jobs: null,
+    list: false,
+    shard: null,
+    paths: [],
+    names: [],
+  };
 
   for (let index = 0; index < argv.length; index++) {
     const argument = argv[index];
 
-    if (argument === '--jobs' || argument === '--for') {
+    if (argument === '--shard') {
+      const match = /^(\d+)\/(\d+)$/.exec(argv[++index] ?? ''),
+        part = match === null ? 0 : Number(match[1]),
+        of = match === null ? 0 : Number(match[2]);
+
+      if (of < 1 || part < 1 || part > of) {
+        return { error: usage };
+      }
+
+      options.shard = { part, of };
+    } else if (argument === '--jobs' || argument === '--for') {
       const value = argv[++index];
 
       if (value === undefined) {
@@ -281,6 +311,33 @@ const bundleSuites = async (queue) => {
   return { SUITE_BUNDLES: directory };
 };
 
+/**
+ * The scripts of `queue` the shard `shard` runs (`--shard 2/3`): the longest dealt out first, longest first, then every
+ * other, back and forth (1, 2, 2, 1, 1, 2…) so no shard always gets the longer of each round, and each has about as
+ * much to do with no timings to keep; and in the order they were in, so each starts its longest first. All of them,
+ * with no shard.
+ */
+const shareOf = (queue, shard) => {
+  if (shard === null) {
+    return queue;
+  }
+
+  const longest = LONGEST_FIRST.filter((name) => queue.includes(name)),
+    dealt = [...longest, ...queue.filter((name) => !longest.includes(name))],
+    mine = new Set(
+      dealt.filter((_, index) => {
+        const round = Math.floor(index / shard.of),
+          seat = index % shard.of;
+
+        return (
+          (round % 2 === 0 ? seat : shard.of - 1 - seat) === shard.part - 1
+        );
+      })
+    );
+
+  return queue.filter((name) => mine.has(name));
+};
+
 const main = async () => {
   const options = parseArguments(process.argv.slice(2));
 
@@ -313,15 +370,25 @@ const main = async () => {
 
   const selected = await select(options),
     // The type-checks with a full run, or when asked for by name.
-    queue = [
+    everything = [
       ...TYPE_CHECKS.filter(
         (name) => all || options.names.some((part) => name.includes(part))
       ),
       ...selected,
-    ];
+    ],
+    queue = shareOf(everything, options.shard);
 
   if (options.list) {
     process.stdout.write(`${queue.join('\n')}\n`);
+
+    return;
+  }
+
+  // A shard whose share of what matched is nothing: the other shards have it all, which is no failure.
+  if (queue.length === 0 && everything.length > 0) {
+    process.stdout.write(
+      `PASS nothing to run in this shard: the others have all ${everything.length}\n`
+    );
 
     return;
   }

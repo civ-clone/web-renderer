@@ -57,14 +57,42 @@ expect(
 expect(
   'the type-checks and the longest suites start first',
   everything.slice(0, 4),
-  [
-    'ts:compile',
-    'ts:compile:tests',
-    'ts:compile:strict',
-    'test:overlap-draw:1of4',
-  ]
+  ['ts:compile', 'ts:compile:tests', 'ts:compile:strict', 'test:overlay']
 );
 expect('nothing is run twice', new Set(everything).size, everything.length);
+
+// Shared between CI's jobs (`--shard`): between them every script, each once, about as many in each, the longest dealt
+//  out back and forth, and each starting its own longest first.
+const first = list('--shard', '1/2'),
+  second = list('--shard', '2/2');
+
+expect(
+  'two shards run everything between them, nothing in both, about half each',
+  [
+    [...first, ...second].sort(),
+    first.filter((name) => second.includes(name)),
+    Math.abs(first.length - second.length) <= 1,
+  ],
+  [[...everything].sort(), [], true]
+);
+expect(
+  'the longest are dealt out back and forth, each shard starting its own',
+  [
+    first.filter((name) => name.startsWith('test:')).slice(0, 2),
+    second.filter((name) => name.startsWith('test:')).slice(0, 2),
+  ],
+  [
+    ['test:overlay', 'test:banks'],
+    ['test:chunks', 'test:townsHidden'],
+  ]
+);
+expect(
+  'a shard that is not one of them is refused',
+  ['0/2', '3/2', '1/0', 'half'].map(
+    (shard) => runner(['--list', '--shard', shard]).status
+  ),
+  [2, 2, 2, 2]
+);
 
 const named = list('window-chrome', 'join');
 
