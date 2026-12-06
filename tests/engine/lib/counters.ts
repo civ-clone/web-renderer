@@ -21,6 +21,7 @@ import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as interactionRegistryInstance } from '@civ-clone/core-diplomacy/InteractionRegistry';
 import { instance as playerGovernmentRegistryInstance } from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
+import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
 import { instance as spaceshipRegistryInstance } from '@civ-clone/core-spaceship/SpaceshipRegistry';
 
 /** By the name of a class in the prototype chain, as the arena tells unit types apart. */
@@ -131,6 +132,8 @@ export type PlayerCounts = {
   spaceshipsArrived: number;
   // Its cities barbarians took.
   citiesTakenByBarbarians: number;
+  // The advances it knows at the end: the Barbarians should know none, as v474.05's (#972).
+  advancesKnown: number;
   // And `PLAYER_EVENTS`' counters.
   [counter: string]: unknown;
 };
@@ -179,6 +182,7 @@ export const startCounting = (): Counting => {
           spaceshipsLaunched: 0,
           spaceshipsArrived: 0,
           citiesTakenByBarbarians: 0,
+          advancesKnown: 0,
           ...Object.fromEntries(PLAYER_EVENTS.map(([counter]) => [counter, 0])),
         });
       }
@@ -380,7 +384,7 @@ export const startCounting = (): Counting => {
     }
   );
 
-  // What is read only at the end: who each player is, and their spaceships.
+  // What is read only at the end: who each player is, their spaceships and the advances they know.
   const settle = (player: Player, entry: PlayerCounts): PlayerCounts => {
     const ships = attempt(
       () => spaceshipRegistryInstance.getBy('player', player),
@@ -398,6 +402,11 @@ export const startCounting = (): Counting => {
         .length,
       spaceshipsArrived: ships.filter((ship) => ship.successful() === true)
         .length,
+      advancesKnown: attempt(
+        () =>
+          playerResearchRegistryInstance.getByPlayer(player).complete().length,
+        entry.advancesKnown
+      ),
     };
   };
 
