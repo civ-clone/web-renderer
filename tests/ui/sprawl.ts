@@ -28,7 +28,9 @@ import Land from '@civ-clone/ui-map-3d/Land';
 import World from '@civ-clone/ui-map/components/World';
 import sprawl, {
   CityLayout,
+  FRONTAGE,
   GAP,
+  LANE,
   Lot,
   PLAZA,
   ROADSIDE,
@@ -48,6 +50,7 @@ import sprawl, {
   suburbReach,
   suburbStepsFor,
   tierFor,
+  segmentsOf,
 } from '@civ-clone/ui-map-3d/overlay/sprawl';
 import {
   FOOTINGS,
@@ -386,11 +389,11 @@ const squareAt = (x: number, y: number): SprawlPlace => ({
       return [u + corner.x, v + corner.z] as const;
     }),
   // A street as it's drawn: a strip its width across from end to end.
-  strip = ([a, b]: readonly [Point, Point]): Point[] => {
+  strip = ([a, b]: readonly [Point, Point], wide = STREET): Point[] => {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]),
       across = [
-        (-(b[1] - a[1]) / length) * (STREET / 2),
-        ((b[0] - a[0]) / length) * (STREET / 2),
+        (-(b[1] - a[1]) / length) * (wide / 2),
+        ((b[0] - a[0]) / length) * (wide / 2),
       ] as const;
 
     return [
@@ -449,32 +452,51 @@ const squareAt = (x: number, y: number): SprawlPlace => ({
       : Math.min(...sides.map(([a, b]) => fromSegment(point, a, b)));
   },
   // The faults in a city's layout on `place`, with its unit's spot at `spot`: each lot that isn't on its square,
-  //  inside the walls, clear of the plaza, the unit's feet, the streets and the lots before it, as they're drawn.
+  //  inside the walls, clear of the plaza, the unit's feet, the streets, the lanes and the lots before it, as they're
+  //  drawn; and each lane that leaves its square or reaches the walls.
   faultsIn = (
     place: SprawlPlace,
-    { plaza, streets, lots }: CityLayout,
+    { plaza, streets, lanes, lots }: CityLayout,
     spot: Point
   ): string[] => {
     const [u, v] = place.centre,
-      strips = streets.map(strip),
+      strips = streets.map((street) => strip(street)),
+      laneStrips = lanes
+        .flatMap(segmentsOf)
+        .map((segment) => strip(segment, LANE)),
       footprints = lots.map(footprint);
 
-    return lots.flatMap((lot, index) => {
-      const corners = footprints[index]!,
-        faults = [
-          !place.owns(...lot.at) && 'off its square',
-          corners.some(
-            ([cu, cv]) => Math.hypot(cu - u, cv - v) > wallsInside
-          ) && 'through the walls',
-          fromShape(plaza.at, corners) < plaza.radius && 'on the plaza',
-          fromShape(spot, corners) < unitsFeet && 'at the unit’s feet',
-          strips.some((street) => overlap(corners, street)) && 'on a street',
-          footprints.slice(0, index).some((other) => overlap(corners, other)) &&
-            'on another',
-        ].filter(Boolean);
+    return [
+      ...lanes.flatMap((run, index) =>
+        run.every(
+          ([lu, lv]) =>
+            place.owns(lu, lv) &&
+            Math.hypot(lu - u, lv - v) + LANE / 2 <= wallsInside
+        )
+          ? []
+          : [`lane ${index}: off its square or through the walls`]
+      ),
+      ...lots.flatMap((lot, index) => {
+        const corners = footprints[index]!,
+          faults = [
+            !place.owns(...lot.at) && 'off its square',
+            corners.some(
+              ([cu, cv]) => Math.hypot(cu - u, cv - v) > wallsInside
+            ) && 'through the walls',
+            fromShape(plaza.at, corners) < plaza.radius && 'on the plaza',
+            fromShape(spot, corners) < unitsFeet && 'at the unit’s feet',
+            strips.some((street) => overlap(corners, street)) && 'on a street',
+            laneStrips.some((lane) => overlap(corners, lane)) && 'on a lane',
+            footprints
+              .slice(0, index)
+              .some((other) => overlap(corners, other)) && 'on another',
+          ].filter(Boolean);
 
-      return faults.length === 0 ? [] : [`lot ${index}: ${faults.join(', ')}`];
-    });
+        return faults.length === 0
+          ? []
+          : [`lot ${index}: ${faults.join(', ')}`];
+      }),
+    ];
   };
 
 // What's drawn round a city that its lots keep clear of: a unit's feet reach no further than the room kept, and the
@@ -755,7 +777,7 @@ expect(
     }
 
     expect(
-      `${topologyId}: every building on its own square, inside the walls, clear of the others, the streets, the plaza and the unit’s feet; plenty with a street out every way`,
+      `${topologyId}: every building on its own square, inside the walls, clear of the others, the streets, the lanes, the plaza and the unit’s feet, and every lane on its square inside the walls; plenty with a street out every way`,
       [faults.slice(0, 5), most >= 20, fewestAllWays >= 12],
       [[], true, true]
     );
@@ -863,50 +885,54 @@ expect(
   }
 );
 
-// Houses line the streets: each beside a street faces it, square to it; the rest face the plaza.
+// Houses line the streets and the lanes: each beside one is set along it, its front `FRONTAGE` back from its edge,
+//  facing it, square to it; the rest face the plaza.
 {
   const place = squareAt(5, 5),
     [u, v] = place.centre,
-    { streets, lots } = sprawl(
+    { streets, lanes, lots } = sprawl(
       place,
       planFor(citySeed('Lined'), 30, [east, north, west, south, [1, 1]]),
       inFrontOf(place.centre)
     ),
-    // The way a lot faces, and the way across a street.
+    ways = [
+      ...streets.map((segment) => ({ segment, wide: STREET })),
+      ...lanes.flatMap(segmentsOf).map((segment) => ({ segment, wide: LANE })),
+    ],
+    // The way a lot faces.
     facingOf = ({ facing }: Lot) => [Math.sin(facing), Math.cos(facing)],
-    // Beside a street: across from it, within its own width of the street's edge, and the room left round it.
-    beside = lots.filter((lot) =>
-      streets.some(([a, b]) => {
-        const du = b[0] - a[0],
-          dv = b[1] - a[1],
-          t =
-            ((lot.at[0] - a[0]) * du + (lot.at[1] - a[1]) * dv) /
-            (du * du + dv * dv);
+    // The street or lane a lot's beside, if any: across from it, within its own width of its edge and the room left
+    //  round it, the nearest.
+    besideOf = (lot: Lot) =>
+      ways
+        .map(({ segment: [a, b], wide }) => {
+          const du = b[0] - a[0],
+            dv = b[1] - a[1],
+            t =
+              ((lot.at[0] - a[0]) * du + (lot.at[1] - a[1]) * dv) /
+              (du * du + dv * dv);
 
-        return (
-          t >= 0 &&
-          t <= 1 &&
-          fromSegment(lot.at, a, b) <= STREET / 2 + lot.width + GAP
-        );
-      })
-    ),
-    square = beside.filter((lot) => {
-      const [fu, fv] = facingOf(lot);
+          return { a, b, wide, t, off: fromSegment(lot.at, a, b) };
+        })
+        .filter(
+          ({ t, off, wide }) =>
+            t >= 0 && t <= 1 && off <= wide / 2 + lot.width + GAP
+        )
+        .sort((a, b) => a.off - b.off)[0],
+    beside = lots.filter((lot) => besideOf(lot) !== undefined),
+    lined = beside.filter((lot) => {
+      const { a, b, wide, off } = besideOf(lot)!,
+        [fu, fv] = facingOf(lot),
+        length = Math.hypot(b[0] - a[0], b[1] - a[1]),
+        // How far along its way it faces: none, facing square to it; and towards it, not away.
+        along = Math.abs((fu * (b[0] - a[0]) + fv * (b[1] - a[1])) / length),
+        ahead = fromSegment([lot.at[0] + fu * off, lot.at[1] + fv * off], a, b);
 
-      return streets.some(([a, b]) => {
-        const length = Math.hypot(b[0] - a[0], b[1] - a[1]),
-          // How far along the street's way it faces: none, facing square to it.
-          along = Math.abs((fu * (b[0] - a[0]) + fv * (b[1] - a[1])) / length),
-          // Facing towards it, not away.
-          off = fromSegment(lot.at, a, b),
-          ahead = fromSegment(
-            [lot.at[0] + fu * off, lot.at[1] + fv * off],
-            a,
-            b
-          );
-
-        return along < 1e-9 && ahead < off;
-      });
+      return (
+        along < 1e-9 &&
+        ahead < off &&
+        Math.abs(off - (wide / 2 + FRONTAGE + lot.width / 2)) < 1e-9
+      );
     }),
     others = lots.filter((lot) => !beside.includes(lot)),
     toPlaza = others.filter((lot) => {
@@ -920,13 +946,14 @@ expect(
     });
 
   expect(
-    'houses line the streets: each beside a street faces it, square to it, and the rest face the plaza',
+    'houses line the streets and lanes: each beside one set along it, its front a little back from its edge, facing it, square to it, and the rest face the plaza',
     [
-      beside.length >= 8,
-      square.length === beside.length,
+      beside.length >= 12,
+      lined.length,
       toPlaza.length === others.length,
+      lanes.length > 0,
     ],
-    [true, true, true]
+    [true, beside.length, true, true]
   );
 }
 
@@ -989,6 +1016,72 @@ expect(
       reroofed,
     ],
     [true, false, 2, true, before.length, 0]
+  );
+}
+
+// Side streets: a lane round the middle and lanes out from it, the same at every size, gently bent rather than ruled
+//  straight; a road built to the city leaves its ring as it was and takes away no more than a lane out too near it.
+//  Where a landmark stands on a lane, it takes its place.
+{
+  const place = squareAt(5, 5),
+    spot = inFrontOf(place.centre),
+    lanesAt = (size: number, ways: (readonly [number, number])[]) =>
+      JSON.stringify(
+        sprawl(place, planFor(citySeed('Lanes'), size, ways), spot).lanes
+      ),
+    bends = (run: readonly Point[]) =>
+      segmentsOf(run).some(([a, b], index, all) => {
+        const next = all[index + 1];
+
+        return (
+          next !== undefined &&
+          Math.abs(
+            (b[0] - a[0]) * (next[1][1] - next[0][1]) -
+              (b[1] - a[1]) * (next[1][0] - next[0][0])
+          ) > 1e-9
+        );
+      }),
+    { lanes } = sprawl(place, planFor(citySeed('Lanes'), 12, [east]), spot),
+    roaded = sprawl(
+      place,
+      planFor(citySeed('Lanes'), 12, [east, north]),
+      spot
+    ).lanes,
+    // With a palace, a temple, a marketplace and a factory, whatever's left of its lanes clear of each.
+    built = sprawl(
+      place,
+      planFor(citySeed('Lanes'), 12, [east], [], 0, 0, null, false, [
+        'Palace',
+        'Temple',
+        'Marketplace',
+        'Factory',
+      ]),
+      spot
+    ),
+    onLandmark = built.lanes
+      .flatMap(segmentsOf)
+      .some((segment) =>
+        Object.values(built.sites ?? {}).some((site) =>
+          overlap(strip(segment, LANE), siteFootprint(site!))
+        )
+      );
+
+  expect(
+    'side streets: a lane round the middle and lanes out, the same at every size, bent not straight; a road built keeps the rest; none under a landmark',
+    [
+      lanes.length >= 2,
+      [1, 5, 20, 40].every(
+        (size) => lanesAt(size, [east]) === lanesAt(12, [east])
+      ),
+      lanes.every(bends),
+      roaded.every((run) =>
+        lanes.some((other) => JSON.stringify(other) === JSON.stringify(run))
+      ),
+      roaded.length <= lanes.length,
+      lanes.length - roaded.length <= 1,
+      onLandmark,
+    ],
+    [true, true, true, true, true, true, false]
   );
 }
 
@@ -1987,9 +2080,10 @@ expect(
     [DISORDER.behindPlaza, DISORDER.behindPlaza]
   );
 
-  // A road built into a city in disorder, clearing a street through some of its lots and taking others further out in
-  //  their place: of the houses burning that are left standing, nearly all keep their fire, unless a lot taken ranks
-  //  ahead, and each that does keeps its column just as it was.
+  // A road built into a city in disorder, clearing a street through some of its lots and taking others in their place,
+  //  the row lining the new street among them, near the middle: of the houses burning that are left standing, most
+  //  keep their fire (nine in ten, near enough), unless a lot taken ranks ahead, and each that does keeps its column
+  //  just as it was.
   const burningIn = (
       seed: number,
       size: number,
@@ -2056,8 +2150,8 @@ expect(
   }
 
   expect(
-    'a city in civil disorder: of the houses burning left standing as a road’s built, nine in ten or more keep their fire, each its column just as it was',
-    [left > 500, kept >= left * 0.9, changed],
+    'a city in civil disorder: of the houses burning left standing as a road’s built, more than four in five keep their fire, each its column just as it was',
+    [left > 500, kept >= left * 0.85, changed],
     [true, true, 0]
   );
 }

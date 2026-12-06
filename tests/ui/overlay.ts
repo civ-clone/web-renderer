@@ -106,6 +106,7 @@ import sprawl, {
   GAP,
   Lot,
   ROADSIDE,
+  LANE,
   STREET,
   PLAZA,
   Site,
@@ -118,6 +119,7 @@ import sprawl, {
   fromSite,
   siteFootprint,
   tierFor,
+  segmentsOf,
 } from '@civ-clone/ui-map-3d/overlay/sprawl';
 import { IN_FRONT_OF_CITY } from '@civ-clone/ui-map-3d/markers/drawMarker';
 import {
@@ -144,6 +146,24 @@ import * as Civ1Terrains from '@civ-clone/civ1-world/Terrains';
 import { vegetationTable } from '@civ-clone/ui-models-builtin/vegetation';
 import { seaFloor } from '@civ-clone/ui-models-builtin/terrain';
 import World from '@civ-clone/ui-map/components/World';
+
+// Whether a point is off a city's lanes (`CityLayout#lanes`), as they're paved: further than half a lane's width from
+//  each of their segments.
+const offLanes = (
+  lanes: readonly (readonly [number, number])[][],
+  pu: number,
+  pv: number
+): boolean =>
+  lanes.flatMap(segmentsOf).every(([[au, av], [bu, bv]]) => {
+    const du = bu - au,
+      dv = bv - av,
+      t = Math.max(
+        0,
+        Math.min(1, ((pu - au) * du + (pv - av) * dv) / (du * du + dv * dv))
+      );
+
+    return Math.hypot(pu - au - du * t, pv - av - dv * t) > LANE / 2 + 1e-6;
+  });
 
 const failures: string[] = [];
 let checks = 0;
@@ -5389,7 +5409,8 @@ const stallsStand = (
                 Math.hypot(pu - au - du * t, pv - av - dv * t) >
                 STREET / 2 + 1e-6
               );
-            })
+            }) &&
+            offLanes(layout.lanes, pu, pv)
           ) {
             palacePoints.push([pu, py, pv]);
             crown = inWalls(point) ? Math.max(crown, py) : crown;
@@ -5816,7 +5837,7 @@ const stallsStand = (
         const look = era ? LOOKS[era] : UNDATED,
           { layout, points } = laidOf(overlayFor(cityWith(era, all), [])!),
           sites = layout.sites!,
-          // Its points not on a house's lot, the plaza or a street, but fires and flags.
+          // Its points not on a house's lot, the plaza, a street or a lane, but fires and flags.
           landmarkPoints = points.filter(
             ({ at: [pu, pv], colour }) =>
               !isIn(colour, flamesAndFlags) &&
@@ -5839,7 +5860,8 @@ const stallsStand = (
                   Math.hypot(pu - au - du * t, pv - av - dv * t) >
                   STREET / 2 + 1e-6
                 );
-              })
+              }) &&
+              offLanes(layout.lanes, pu, pv)
           ),
           onSite = (landmark: Landmark) =>
             landmarkPoints.filter(
