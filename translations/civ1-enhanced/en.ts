@@ -91,6 +91,15 @@ i18next.addResources('en', 'ruleset', {
     'Special resources, and the shields on Grassland and River, are placed at random',
   'civ1-enhanced.random-special-resources.description':
     'Each square has its own chance of a special resource, and each Grassland or River square of a shield. In the original, they follow a pattern: one special resource in every block of four by four squares, and a shield on about half of the Grassland and River squares, each worked out from where the square is. A special resource on Grassland or River shows once the land is changed, so planting a forest there can bring out Game.',
+  // #1630
+  'civ1-enhanced.random-huts.name': 'Huts are placed at random',
+  'civ1-enhanced.random-huts.description':
+    'Each land square has its own chance of a hut, with no two huts within three squares of each other. In the original, huts follow a pattern: at most one in every block of four by four squares, in about half of the blocks, worked out from where the square is.',
+  // #655
+  'civ1-enhanced.any-hut-outcome.name':
+    'A hut gives any of its outcomes, each as likely',
+  'civ1-enhanced.any-hut-outcome.description':
+    'A hut gives an advance, a city, gold, or mercenaries or barbarians, each as likely, of those it can give where it is. In the original, a hut picks one of four outcomes, each as likely, and gives gold or mercenaries instead when it can\'t: so gold comes more often, and an advance never after 1000 AD.',
   // #1008: the set, and the choice of level beneath it. The levels and the choice share their names with Civilization
   //  II's (`translations/civ2-barbarians`), and describe what each does in this game.
   'civ1-enhanced.barbarian-activity.name':

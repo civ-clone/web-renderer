@@ -20,7 +20,7 @@
 // Must stay first: seeds `Math.random` before any engine module evaluates.
 import './lib/seed';
 import './lib/spawnedClients';
-import { mkdtempSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
 import Game from '@civ-clone/ui-worker-client/Game';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { execFileSync } from 'child_process';
@@ -542,6 +542,7 @@ const play = (name: string, path: string): void => {
                 .map((civilization) =>
                   typeNameOf(civilization!.constructor as any)
                 ),
+              ...defeated,
             ]),
           ]
             .filter((civilization) => civilization !== 'Barbarian')
@@ -575,6 +576,18 @@ const play = (name: string, path: string): void => {
 
   engine.on('turn:start', (): void => {
     turns++;
+  });
+
+  // A defeated player leaves the registry, but their civilization was still one of the game's: how the game plays out
+  //  (a hut's barbarians taking a lone city, say) isn't the suite's to count.
+  const defeated = new Set<string>();
+
+  engine.on('player:defeated', (player: any): void => {
+    const civilization = player?.civilization?.() ?? null;
+
+    if (civilization !== null) {
+      defeated.add(typeNameOf(civilization.constructor as any));
+    }
   });
 
   // Nothing the game throws is the suite's to hear.
@@ -614,6 +627,8 @@ const play = (name: string, path: string): void => {
       const written = saved();
 
       writeFileSync(path, JSON.stringify(written));
+      // The players defeated before the save, which it no longer holds, for the scenarios that load it.
+      writeFileSync(`${path}.defeated`, JSON.stringify([...defeated]));
 
       // Asking for the other set now: refused, as it can't be loaded on top.
       receivers.get('load')!({
@@ -720,6 +735,14 @@ const play = (name: string, path: string): void => {
     }
 
     const read = JSON.parse(readFileSync(path, 'utf8'));
+
+    if (existsSync(`${path}.defeated`)) {
+      JSON.parse(readFileSync(`${path}.defeated`, 'utf8')).forEach(
+        (civilization: string): void => {
+          defeated.add(civilization);
+        }
+      );
+    }
 
     if (name === 'load-without') {
       delete read.pluginSet;

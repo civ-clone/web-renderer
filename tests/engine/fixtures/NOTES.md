@@ -750,3 +750,15 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   rule asks for it, which none does with the set on. That alone moves the checksums (`35706cc2 / 2ce99f8b / 0e36833e`)
   and the state hashes. With the field taken out of the run by hand, every checksum and state hash matched the old
   fixture, so no roll was added or moved. The DTO and the random-call counts are unchanged.
+
+## Accepted change: huts by position, and v474.05's four hut outcomes (#1630, #655)
+
+- **New rules (1212 → 1217 at every checkpoint):** one `Built`, civ1-goody-hut putting a hut on each land square that
+  v474.05's pattern picks from the world's seed, and four `Action`s, v474.05's four slots with their fallbacks.
+  civ1-enhanced's "Huts are placed at random" and "A hut gives any of its outcomes, each as likely" are on to start with.
+  They supersede those rules and keep today's placement and odds, which civ1-goody-hut no longer registers itself, so
+  play doesn't change. Today's random placement still runs at its old place among the `Built` rules, as the unchanged
+  checksums show.
+- **Mercenaries are homed** in the nearest city when it's their player's own, as v474.05 homes every unit it makes.
+  This applies with either set. No hut gave mercenaries near a city in this game, so nothing else moved: the checksums,
+  state hashes, DTO and random-call counts are all as they were.
