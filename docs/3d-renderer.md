@@ -2157,7 +2157,7 @@ Landmark buildings replace ordinary lots near the middle:
     its era's are flat), with a tower over its middle two storeys over the hall's eaves, under a pyramid. They're kept
     large enough to read, so they crowd out houses: a city of size 1 with the first seven still has 5 houses, as
     before, but with all nine, where streets leave it every way, it can have as few as 2 (the sprawl suite checks
-    both). An aqueduct isn't one of them: it's to run to the city from water nearby, as its own piece of work.
+    both). An aqueduct isn't one of them: it runs to the city across the land (below).
   - Each has its walls' and roofs' detail, as the houses have (`FACADE`): a palace's walls are its era's, or stone where
     its houses are timber framed, so it isn't taken for a large house, under its era's roof's courses, round on its
     dome; a temple's stone laid in blocks, its columns fluted; an ancient temple's terraces in mud brick; a
@@ -2174,6 +2174,28 @@ Landmark buildings replace ordinary lots near the middle:
     size 4 it always has a fire, and a flag. A capital smaller than that, with its palace and factory pushed out due
     north, can burn on the ground behind its plaza, where its smoke isn't kept clear of them, or not burn at all
     (#1445).
+- **An aqueduct:** your own city's runs to it across the land from water nearby, as the Great Wall's run does, rather
+  than standing among its houses.
+  - **As built** (`overlay/aqueducts.ts`'s `aqueductRuns`, laid by `Land.ts` with the Wonders, drawn by
+    `overlayMesh.ts`'s `aqueduct`): from the city out, a square at a time across their edges, to the nearest of its
+    squares that's hills or mountains, a spring, as a Roman aqueduct's was; where there are none, the nearest river;
+    never the sea. It crosses only land a Wonder could stand on, clear of every Wonder's square, the Great Wall's run
+    and other cities' aqueducts, and ends on its source, which may be a mountain it doesn't otherwise cross. Ties, and
+    which way it goes round, by a seed from the city and the square. Where no source is in reach, it runs a square out,
+    a short length of arches heading off, ending in a pier. Cities' runs are laid in turn by their squares, so one's
+    never moves another's laid before it. Like a Wonder's square, it's chosen from what changes seldom, so it doesn't
+    move as the city grows: the land, what's built on it (a mine, a hut, a field's pond), and the Wonders, walls and
+    earlier runs it keeps off.
+  - Each square's piece runs from joint to joint, out along each edge past the room round a unit (short of the edge's
+    end, on a hex grid), and is bowed sideways round the middle only where it has to be (`aqueductCourse`). At its far
+    end it runs to its river's channel, or a quarter of the way round the middle from where it comes in, on the side
+    away from the city. Its channel is 0.09 over the ground at each joint, so the pieces meet, and slopes straight
+    between them, never less than half that over the ground: carried on stone over a row of open arches (`archBay`, real
+    geometry, each a pier either side and a round arch between), and, where there's room, over a row of larger ones
+    under them down to the ground, as the Pont du Gard's are. Its water runs along its top between two lips. A pier
+    fills each bend, and each joint, laid by one of the two squares alone, or by the run's where it meets its city's
+    square. At a spring, a spring house: a stone tower over its channel under a stone pyramid; at a river, a pier. Pale stone in every era, in courses (`FACADE.masonry`). What's laid after it
+    keeps off it, as off a road, and it's hidden with the towns.
 - **Rivals' cities:** only the landmarks the rules make public (D9): their walls, for now.
 - **The palace:** a capital's palace takes the middle.
   - **As built (4.2, third part;** `overlay/landmarks.ts`, sited by `sprawl.ts`, built by `overlayMesh.ts`'s `palace`):

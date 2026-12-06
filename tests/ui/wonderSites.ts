@@ -48,6 +48,10 @@ import {
 } from '@civ-clone/ui-map-3d/models/modelSet';
 import { DOCKS } from '@civ-clone/ui-map-3d/overlay/docks';
 import {
+  aqueductCourse,
+  aqueductRuns,
+} from '@civ-clone/ui-map-3d/overlay/aqueducts';
+import {
   WALL_STONE as GREAT_WALL_STONE,
   courseLength,
   wallCourse,
@@ -57,6 +61,8 @@ import {
   wallLengths,
 } from '@civ-clone/ui-map-3d/overlay/walls';
 import {
+  AQUEDUCT_STONE,
+  AQUEDUCT_WATER,
   PLANT_NUMBERS,
   WONDER_TALL,
   WonderModel,
@@ -1243,12 +1249,14 @@ const hullOf = (points: readonly Point[]): Point[] => {
       __: [name, 'Wonder', 'CityImprovement'],
     }),
     // A world `size` square on `topologyId`: grassland, fields round the city, a hill beside it, the sea along its
-    //  foot, and a city at `at` with `wonders`, size `citySize`, its area those within two steps of it.
+    //  foot, and a city at `at` with `wonders`, size `citySize`, its area those within two steps of it. The hill
+    //  `hillOut` steps out, the first way round.
     worldOf = (
       topologyId: TopologyId,
       at: readonly [number, number],
       wonders: string[],
-      citySize: number
+      citySize: number,
+      hillOut = 1
     ) => {
       const tiles = Array.from({ length: size * size }, (_, index) => {
           const x = index % size,
@@ -1281,7 +1289,10 @@ const hullOf = (points: readonly Point[]): Point[] => {
         }),
         topology = world.topology(),
         // The first way round from it, on every grid a neighbour.
-        hill = topology.neighbour(at[0], at[1], topology.directions()[0]!)!,
+        hill = Array.from({ length: hillOut }).reduce<[number, number]>(
+          ([x, y]) => topology.neighbour(x, y, topology.directions()[0]!)!,
+          [at[0], at[1]]
+        ),
         area = new Set([`${at[0]},${at[1]}`]);
       let edge = [at];
 
@@ -1406,6 +1417,173 @@ const hullOf = (points: readonly Point[]): Point[] => {
 
   (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
     (topologyId) => {
+      // A city with an aqueduct, the hill beside it: its run from the city to the hill, ending there at a spring, its
+      //  stone laid on the squares of its run and the city's edge alone, with water along it, clear of a unit at each
+      //  square's middle; laid on a page played on, as it's built, as on one loaded afresh. With no hill, a square out.
+      {
+        const at: [number, number] = [12, 12],
+          { world, city, hill } = worldOf(topologyId, at, [], 6),
+          land = new Land(world),
+          { overlays, stage } = recording(),
+          // The points laid in `css`, by the square they're on.
+          laidIn = (from: typeof overlays, css: string) => {
+            const colour = rgb(css),
+              found = new Map<string, [number, number, number][]>();
+
+            from.forEach((mesh) => {
+              for (
+                let index = 0;
+                mesh !== null && index < mesh.positions.length;
+                index += 3
+              ) {
+                if (
+                  colour.every(
+                    (part, n) =>
+                      Math.abs(mesh.colours[index + n]! - part) < 1e-4
+                  )
+                ) {
+                  const u = mesh.positions[index]!,
+                    v = mesh.positions[index + 2]!,
+                    [x, y] = land.layout.tileAt(u, v),
+                    key = `${x},${y}`;
+
+                  found.set(key, [
+                    ...(found.get(key) ?? []),
+                    [u, mesh.positions[index + 1]!, v],
+                  ]);
+                }
+              }
+            });
+
+            return found;
+          };
+
+        land.queueAll(0, 0);
+        land.build(stage, null);
+        (city.improvements as { _: string }[]).push({ _: 'Aqueduct' });
+        land.changed([at], 0, 0);
+        land.build(stage, null);
+
+        const pieces = [...land.aqueductPieces()],
+          keys = pieces.map(([key]) => key),
+          stone = laidIn(overlays, AQUEDUCT_STONE),
+          water = laidIn(overlays, AQUEDUCT_WATER),
+          fresh = new Land(world),
+          { overlays: freshOverlays, stage: freshStage } = recording(),
+          plain = worldOf(topologyId, at, [], 6);
+
+        fresh.queueAll(0, 0);
+        fresh.build(freshStage, null);
+        plain.tiles[
+          Number(hill.split(',')[1]) * size + Number(hill.split(',')[0])
+        ]!.terrain = {
+          _: 'Grassland',
+          __: ['Grassland'],
+          features: [],
+        };
+        (plain.city.improvements as { _: string }[]).push({ _: 'Aqueduct' });
+
+        const mine = written(overlays),
+          out = [...new Land(plain.world).aqueductPieces()];
+
+        // Hidden with the towns (`t`), and shown again as it was, its run two squares out to its hill, so its spring
+        //  isn't beside its city, and in a chunk none of the squares beside its city are in.
+        const farAt = Array.from(
+            { length: size - 12 },
+            (_, index): [number, number] => [12, index + 4]
+          ).find((place) => {
+            const { world: placed, hill: spring } = worldOf(
+                topologyId,
+                place,
+                [],
+                6,
+                2
+              ),
+              keyed = new Land(placed),
+              [sx, sy] = spring.split(',').map(Number) as [number, number],
+              topology = placed.topology();
+
+            return ![
+              place,
+              ...topology
+                .directions()
+                .map((direction) =>
+                  topology.neighbour(place[0], place[1], direction)
+                )
+                .filter((next): next is [number, number] => next !== null),
+            ].some(
+              ([x, y]) =>
+                keyed.overlayKeyOf(x, y) === keyed.overlayKeyOf(sx, sy)
+            );
+          })!,
+          far = worldOf(topologyId, farAt, [], 6, 2),
+          farLand = new Land(far.world),
+          { overlays: farOverlays, stage: farStage } = recording();
+
+        (far.city.improvements as { _: string }[]).push({ _: 'Aqueduct' });
+        farLand.queueAll(0, 0);
+        farLand.build(farStage, null);
+
+        const farShown = written(farOverlays),
+          farRun = farLand.aqueductPieces().size >= 2;
+
+        farLand.showTowns(false, 0, 0);
+        farLand.build(farStage, null);
+
+        const hidden = laidIn(farOverlays, AQUEDUCT_STONE).size;
+
+        farLand.showTowns(true, 0, 0);
+        farLand.build(farStage, null);
+
+        const shownAgain = [...written(farOverlays)]
+          .filter(([key, laid]) => laid !== farShown.get(key))
+          .map(([key]) => key);
+
+        expect(
+          `${topologyId}: an aqueduct’s run from its city to the hill beside it, a spring, its stone on its squares and the city’s edge, with water along it, clear of the middles; as a fresh map lays it; hidden with the towns, and shown again; with no hill, a square out`,
+          [
+            pieces.find(([, { source }]) => source !== undefined)?.[0],
+            pieces.find(([, { source }]) => source !== undefined)?.[1].source,
+            pieces.some(([, { joins }]) => joins.includes(`${at[0]},${at[1]}`)),
+            [...stone.keys()].every(
+              (key) => keys.includes(key) || key === `${at[0]},${at[1]}`
+            ),
+            keys.every((key) => stone.has(key) && water.has(key)),
+            keys.every((key) => {
+              const [x, y] = key.split(',').map(Number) as [number, number],
+                [cu, cv] = land.layout.centre(x, y);
+
+              return stone
+                .get(key)!
+                .every(
+                  ([u, , v]) =>
+                    Math.hypot(u - cu, v - cv) >= UNIT_ROOM + GAP - 1e-6
+                );
+            }),
+            [...written(freshOverlays)]
+              .filter(([key, laid]) => laid !== mine.get(key))
+              .map(([key]) => key),
+            farRun,
+            hidden,
+            shownAgain,
+            out.map(([, { joins, source }]) => [joins, source]),
+          ],
+          [
+            hill,
+            'spring',
+            true,
+            true,
+            true,
+            true,
+            [],
+            true,
+            0,
+            [],
+            [[[`${at[0]},${at[1]}`], 'none']],
+          ]
+        );
+      }
+
       // A Wonder that prefers a river (the Hanging Gardens), beside a river on its own: on it where it's a pool, its
       //  fields under it, but not where it's a pond (#1509), whose water leaves it no room, so it isn't lost. And on a
       //  page played on as one loaded afresh, as the pond comes or goes: fields pillaged from its pool, or built on
@@ -2580,6 +2758,158 @@ const hullOf = (points: readonly Point[]): Point[] => {
       '1,0',
       [],
     ]
+  );
+}
+
+// An aqueduct's run (`aqueductRuns`): from its city out, square by square across their edges, to the nearest spring
+//  in the hills or mountains, else the nearest river, else a square out; never through a Wonder's square, the Great
+//  Wall's run, or ground that's taken; on a mountain only at its end; none for a city with no aqueduct.
+{
+  // A city at 0,0 on a square grid, its squares those within two steps each way, edges up, down and across.
+  const edges = (key: string) => {
+      const [x, y] = key.split(',').map(Number) as [number, number];
+
+      return [
+        [x + 1, y],
+        [x - 1, y],
+        [x, y + 1],
+        [x, y - 1],
+      ].map(([ex, ey]) => `${ex},${ey}`);
+    },
+    squares = (
+      as: (x: number, y: number) => Partial<WonderGround> = () => ({})
+    ) =>
+      [-2, -1, 0, 1, 2].flatMap((y) =>
+        [-2, -1, 0, 1, 2]
+          .filter((x) => x !== 0 || y !== 0)
+          .map((x) =>
+            ground(`${x},${y}`, Math.max(Math.abs(x), Math.abs(y)), as(x, y))
+          )
+      ),
+    runOf = (
+      as: (x: number, y: number) => Partial<WonderGround>,
+      wonders: string[] = [],
+      aqueduct = true
+    ) => {
+      const city = {
+          ...cityOf(wonders, squares(as)),
+          ...(aqueduct ? { aqueduct: true as const } : {}),
+        },
+        placed = wonderSites([city]),
+        runs = aqueductRuns([city], placed, new Map(), edges);
+
+      return {
+        placed: [...placed.keys()],
+        run: Object.fromEntries(
+          [...runs].map(([key, { joins, source }]) => [
+            key,
+            [[...joins].sort(), source ?? null],
+          ])
+        ),
+      };
+    },
+    // Hills two out to the east, a river beside it to the south: the hills.
+    spring = runOf((x, y) => ({
+      hill: x === 2 && y === 0,
+      river: x === 0 && y === 1,
+    })),
+    // A river beside it to the west, and no hills.
+    river = runOf((x, y) => ({ river: x === -1 && y === 0 })),
+    // A mountain two out to the north, mountains beside it either side of the way there: on the mountain, past them.
+    mountain = runOf((x, y) => ({
+      steep: (x === 0 && y === -2) || (y === -1 && x !== 0),
+    })),
+    // Neither: a square out.
+    none = runOf(() => ({})),
+    // The hills two out to the east, but the square between taken: round it.
+    round = runOf((x, y) => ({
+      hill: x === 2 && y === 0,
+      taken: x === 1 && y === 0,
+    })),
+    // A Wonder on the hills beside it (the Oracle prefers them), and no others: a square out.
+    oracle = runOf((x, y) => ({ hill: x === 1 && y === 0 }), ['Oracle']),
+    without = runOf((x, y) => ({ hill: x === 2 && y === 0 }), [], false);
+
+  expect(
+    'an aqueduct’s run from its city, square by square, to the nearest hills, else the nearest river, else a square out; on a mountain only at its end; round ground that’s taken; never on a Wonder’s square; none for a city with no aqueduct',
+    [
+      spring.run,
+      river.run,
+      mountain.run,
+      Object.values(none.run).map(([joins, source]) => [joins, source]),
+      Object.keys(round.run).includes('1,0'),
+      Object.values(round.run).filter(([, source]) => source === 'spring')
+        .length,
+      Object.keys(oracle.run).some((key) => oracle.placed.includes(key)),
+      Object.values(oracle.run).map(([, source]) => source),
+      without.run,
+    ],
+    [
+      { '1,0': [['0,0', '2,0'], null], '2,0': [['1,0'], 'spring'] },
+      { '-1,0': [['0,0'], 'river'] },
+      { '0,-1': [['0,-2', '0,0'], null], '0,-2': [['0,-1'], 'spring'] },
+      [[['0,0'], 'none']],
+      false,
+      1,
+      false,
+      ['none'],
+      {},
+    ]
+  );
+}
+
+// An aqueduct's course across a square (`aqueductCourse`): straight where that's clear of the middle; else bowed out,
+//  away from the middle, no more than it has to be, not round the far side of it.
+{
+  const straight = aqueductCourse([0, 0], [-0.5, -0.4], [0.5, -0.4], 0.3),
+    bowed = aqueductCourse([0, 0], [-0.5, -0.1], [0.5, -0.1], 0.3);
+
+  expect(
+    'an aqueduct’s course straight where it’s clear of the middle, else bowed out away from it, clear of it',
+    [
+      straight.every(([, v]) => Math.abs(v + 0.4) < 1e-9),
+      bowed.every(([, v]) => v <= -0.1 + 1e-9),
+      Math.min(...bowed.map(([u, v]) => Math.hypot(u, v))) >= 0.3 - 1e-9,
+    ],
+    [true, true, true]
+  );
+}
+
+// Where a run meets the next square in line with its city (`wallJoint`): the same point from either side, at the
+//  same end of the edge, on every grid's way across.
+{
+  const city: [number, number] = [0, 0];
+
+  expect(
+    'a joint in line with its city the same from either side',
+    (
+      [
+        [
+          [0, 1],
+          [0, 2],
+        ],
+        [
+          [1, 0],
+          [2, 0],
+        ],
+        [
+          [0.5, Math.sqrt(3) / 2],
+          [1, Math.sqrt(3)],
+        ],
+        [
+          [-0.5, Math.sqrt(3) / 2],
+          [-1, Math.sqrt(3)],
+        ],
+      ] as [number, number][][]
+    ).map(([a, b]) => {
+      const [one, other] = [
+        wallJoint(a!, b!, city, 0.3),
+        wallJoint(b!, a!, city, 0.3),
+      ];
+
+      return Math.hypot(one[0] - other[0], one[1] - other[1]) < 1e-9;
+    }),
+    [true, true, true, true]
   );
 }
 

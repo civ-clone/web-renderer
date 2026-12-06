@@ -44,7 +44,8 @@ import {
   growthOf,
 } from '@civ-clone/ui-models-builtin/vegetation';
 import { BeastKind, beastParts, beastReach } from './beasts';
-import { Route, SquareOverlay } from './overlayFor';
+import { AqueductOn, Route, SquareOverlay } from './overlayFor';
+import { aqueductCourse } from './aqueducts';
 import {
   CityLayout,
   CityPlan,
@@ -4979,6 +4980,422 @@ const GATEHOUSE = 1.6,
 // How far along the Great Wall from an opening's edge a tower by it stands: its corners clear of the opening.
 const TOWER_IN = (GREAT_WALL.tower / 2) * Math.SQRT2;
 
+// An aqueduct's stone and its water: pale stone in any era, as a Roman one's.
+export const AQUEDUCT_STONE = '#cbbd9e',
+  AQUEDUCT_WATER = '#4a7fa8';
+
+/**
+ * An aqueduct's size: how thick it is, and how tall over the ground at each end of its piece on a square; about how
+ *  wide its arches are; how deep the stone over them that carries its channel; how wide its spring house is; and its
+ *  channel's lips' height, of its thickness, and the water's width between them.
+ */
+export const AQUEDUCT = {
+  thick: 0.035,
+  tall: 0.09,
+  bay: 0.035,
+  deck: 0.012,
+  springHouse: 0.07,
+  lip: 0.3,
+  channel: 0.6,
+} as const;
+
+/**
+ * Whether the pier where an aqueduct's run meets the next square's piece, across the edge towards `offset`, is laid by
+ *  this square: by the one of the two it lies to the +u side of, or the +v where it's level, so it's laid once.
+ */
+const aqueductPierOn = ([du, dv]: readonly [number, number]): boolean =>
+  du > 1e-9 || (Math.abs(du) <= 1e-9 && dv > 0);
+
+// How wide each pier of an aqueduct's arch is, and how deep the stone over its crown, of the bay's width.
+const ARCH_PIER = 0.15,
+  ARCH_OVER = 0.12;
+
+// The shapes of aqueduct's bays made so far, by how tall each is.
+const archBays = new Map<number, BufferGeometry>();
+
+/**
+ * One bay of an aqueduct's arches, a unit each way about its middle, along z and across x: a pier either side and a
+ *  round arch between them, open through, under the stone over it, shaped as one `tall` times as tall as it's wide, a
+ *  quarter at a time, so its arch is round when it's drawn so. Made once for each shape.
+ */
+const archBay = (tall: number): BufferGeometry => {
+  const shape = Math.min(8, Math.max(0.5, Math.round(tall * 4) / 4));
+  let made = archBays.get(shape);
+
+  if (made === undefined) {
+    const half = 0.5 - ARCH_PIER,
+      top = shape / 2,
+      bottom = -shape / 2,
+      // Where its arch springs from its piers: its crown under its top by the stone over it, or from its foot.
+      spring = Math.max(bottom, top - ARCH_OVER - half);
+
+    made = new ExtrudeGeometry(
+      new Shape([
+        new Vector2(-0.5, bottom),
+        new Vector2(-half, bottom),
+        new Vector2(-half, spring),
+        ...Array.from({ length: 7 }, (_, index) => {
+          const angle = Math.PI * (1 - (index + 1) / 8);
+
+          return new Vector2(
+            Math.cos(angle) * half,
+            spring + Math.sin(angle) * half
+          );
+        }),
+        new Vector2(half, spring),
+        new Vector2(half, bottom),
+        new Vector2(0.5, bottom),
+        new Vector2(0.5, top),
+        new Vector2(-0.5, top),
+      ]),
+      { depth: 1, bevelEnabled: false }
+    );
+    made.translate(0, 0, -0.5);
+    made.scale(1, 1 / shape, 1);
+    made.rotateY(Math.PI / 2);
+    archBays.set(shape, made);
+  }
+
+  return made;
+};
+
+// Where an aqueduct's run ends on a river it takes its water from, as a point: the nearest point of its channels to
+//  where it comes in, `joint`, clear of the middle by `clear`. None where it ends elsewhere.
+const aqueductEnd = (
+  layer: Layer,
+  { source }: AqueductOn,
+  joint: Point,
+  clear: number
+): Point | null => {
+  const { centre } = layer.place;
+
+  return source === 'river'
+    ? layer.channels
+        .flatMap(([a, b]) =>
+          Array.from(
+            { length: 9 },
+            (_, index): Point => [
+              a[0] + ((b[0] - a[0]) * index) / 8,
+              a[1] + ((b[1] - a[1]) * index) / 8,
+            ]
+          )
+        )
+        .filter(
+          ([u, v]) => Math.hypot(u - centre[0], v - centre[1]) >= clear + 0.01
+        )
+        .sort(
+          (a, b) =>
+            Math.hypot(a[0] - joint[0], a[1] - joint[1]) -
+            Math.hypot(b[0] - joint[0], b[1] - joint[1])
+        )[0] ?? null
+    : null;
+};
+
+/**
+ * A piece of an aqueduct's run across the square (`aqueducts.ts`), where its overlay has one: from joint to joint, out
+ *  along each edge past the room round a unit, the one beside its city on the edge of its city's square; or, at its
+ *  run's far end, to its river, or a quarter of the way round the middle from where it comes in, on the side away from
+ *  its city; bowed sideways round a unit at its middle only where it has to be (`aqueductCourse`). Its channel at each
+ *  end of the piece is `AQUEDUCT.tall` over the ground there, so its pieces meet, and slopes straight between them,
+ *  never less than half as tall over the ground, on stone over a row of open arches (`archBay`); where it stands tall,
+ *  over a row of larger ones under them, down to the ground, as the Pont du Gard's are. Its water runs along its top
+ *  between two lips. A pier where it bends, so it has no gap there, and where it meets the next square's piece, laid
+ *  by the square on one side alone (`aqueductPierOn`); at a spring, a spring house, a stone tower over its channel
+ *  under a stone pyramid; and where it ends at a river or with no water in reach, a pier. Not over the water. What's
+ *  laid after it keeps off it, as off a road.
+ */
+const aqueduct = (layer: Layer, overlay: SquareOverlay): void => {
+  const piece = overlay.aqueduct;
+
+  if (piece === undefined) {
+    return;
+  }
+
+  const { place } = layer,
+    { centre } = place,
+    city: [number, number] = [
+      centre[0] + piece.city[0],
+      centre[1] + piece.city[1],
+    ],
+    clear = UNIT_ROOM + GAP + AQUEDUCT.thick,
+    // How far out along an edge from its middle its joints are: past the room round a unit, so a straight run's
+    //  straight, but short of the edge's end, where it would cross a third square; the same from either side.
+    halfEdge =
+      Math.min(
+        ...place.outline.map((corner, index) => {
+          const next = place.outline[(index + 1) % place.outline.length]!;
+
+          return Math.hypot(next[0] - corner[0], next[1] - corner[1]);
+        })
+      ) / 2,
+    joints = piece.joins.map((offset) =>
+      wallJoint(
+        centre,
+        place.toward(offset),
+        city,
+        Math.min(clear + AQUEDUCT.thick, halfEdge - AQUEDUCT.thick * 1.5)
+      )
+    ),
+    // Where it goes from its one joint, at its run's far end: to its river; or else a quarter of the way round the
+    //  middle from where it comes in, on the side away from its city, past the room round a unit.
+    end =
+      joints.length !== 1
+        ? null
+        : aqueductEnd(layer, piece, joints[0]!, clear) ??
+          (() => {
+            const [ju, jv] = [
+                joints[0]![0] - centre[0],
+                joints[0]![1] - centre[1],
+              ],
+              out = Math.hypot(ju, jv) || 1,
+              // Square to the way in, either side: the one further from the city.
+              side = -jv * piece.city[0] + ju * piece.city[1] > 0 ? -1 : 1,
+              reach = clear + GREAT_WALL.end;
+
+            return [
+              centre[0] + ((-jv * side) / out) * reach,
+              centre[1] + ((ju * side) / out) * reach,
+            ] as Point;
+          })(),
+    course =
+      joints.length === 0
+        ? []
+        : aqueductCourse(centre, joints[0]!, end ?? joints[1]!, clear);
+
+  if (course.length === 0) {
+    return;
+  }
+
+  const total = courseLength(course),
+    from = course[0]!,
+    to = course[course.length - 1]!,
+    // Its channel's top at each end of the piece, and how far along it is between them.
+    tops = [
+      layer.ground(from[0], from[1]) + AQUEDUCT.tall,
+      layer.ground(to[0], to[1]) + AQUEDUCT.tall,
+    ] as const,
+    lip = AQUEDUCT.thick * AQUEDUCT.lip,
+    lipWide = (AQUEDUCT.thick * (1 - AQUEDUCT.channel)) / 2,
+    // Its channel's top where it's `distance` along it, at `point`: straight from one end of the piece to the other,
+    //  but never less than half as tall over the ground there.
+    topAt = (point: Point, distance: number): number =>
+      Math.max(
+        tops[0] + (tops[1] - tops[0]) * (total === 0 ? 0 : distance / total),
+        layer.ground(...point) + AQUEDUCT.tall / 2
+      );
+  let along = 0;
+
+  wallLengths(course, []).forEach(({ from: a, to: b }) => {
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]),
+      grounds = [layer.ground(...a), layer.ground(...b)],
+      high = Math.max(...grounds),
+      low = Math.min(...grounds) - 0.006,
+      // Its channel's top at each end of the length, and halfway, sloping between them, so the lengths meet.
+      ends = [topAt(a, along), topAt(b, along + long)] as const,
+      top = (ends[0] + ends[1]) / 2,
+      rise = ends[1] - ends[0],
+      // The arches' tops, under the stone that carries its channel; a row of them a bay tall, where there's room for
+      //  another under it, down to the ground.
+      under = Math.min(...ends) - AQUEDUCT.deck,
+      upper = under - low > AQUEDUCT.bay * 2.2 ? AQUEDUCT.bay : under - low,
+      rows: (readonly [number, number, number])[] = [
+        [under - upper, under, AQUEDUCT.bay],
+        ...(under - upper > low + 1e-6
+          ? [[low, under - upper, AQUEDUCT.bay * 1.6] as const]
+          : []),
+      ],
+      [mu, mv] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+      across: Point = [
+        (b[1] - a[1]) / (long || 1),
+        -(b[0] - a[0]) / (long || 1),
+      ],
+      facing: [number, number, number] = [
+        0,
+        Math.atan2(b[0] - a[0], b[1] - a[1]),
+        0,
+      ],
+      // Its channel's stone, lips and water tilted along its slope.
+      sloping: [number, number, number] = [
+        -Math.atan2(rise, long),
+        facing[1],
+        0,
+      ],
+      // A little long, so its lengths meet where it bends.
+      length = Math.hypot(long, rise) + AQUEDUCT.thick / 2;
+
+    along += long;
+    layer.lines.push([a, b]);
+    layer.past.push([a, b]);
+
+    if (high < 0) {
+      return;
+    }
+
+    // Each row's bays, as near as fits a whole number of them along it to as wide as its row's are.
+    rows.forEach(([foot, head, wide]) => {
+      const count = Math.max(1, Math.round(long / wide)),
+        each = long / count,
+        shape = archBay((head - foot) / each);
+
+      for (let bay = 0; bay < count; bay++) {
+        const at = (bay + 0.5) / count;
+
+        layer.solid(
+          shape,
+          [
+            a[0] + (b[0] - a[0]) * at,
+            (foot + head) / 2,
+            a[1] + (b[1] - a[1]) * at,
+          ],
+          [AQUEDUCT.thick, head - foot, each],
+          AQUEDUCT_STONE,
+          facing,
+          'XYZ',
+          landmarkDetail(FACADE.masonry, AQUEDUCT.bay, low)
+        );
+      }
+    });
+    // Its stone as deep again as it rises, so it rests on its arches, flat on top, at its upper end too.
+    layer.solid(
+      box,
+      [mu, top - (AQUEDUCT.deck + Math.abs(rise)) / 2, mv],
+      [AQUEDUCT.thick, AQUEDUCT.deck + Math.abs(rise), length],
+      AQUEDUCT_STONE,
+      sloping,
+      'YXZ',
+      landmarkDetail(FACADE.masonry, AQUEDUCT.bay, low)
+    );
+    // Its channel's lips, along it either side, and the water between them, a little under their top.
+    [-1, 1].forEach((side) => {
+      const out = (side * (AQUEDUCT.thick - lipWide)) / 2;
+
+      layer.solid(
+        box,
+        [mu + across[0] * out, top + lip / 2, mv + across[1] * out],
+        [lipWide, lip, length],
+        AQUEDUCT_STONE,
+        sloping,
+        'YXZ',
+        landmarkDetail(FACADE.masonry, AQUEDUCT.bay, low)
+      );
+    });
+    layer.solid(
+      box,
+      [mu, top + lip * 0.35, mv],
+      [AQUEDUCT.thick * AQUEDUCT.channel, lip * 0.7, length],
+      AQUEDUCT_WATER,
+      sloping,
+      'YXZ'
+    );
+  });
+
+  // A block of stone at `point`, `wide` across, from the ground up to `over` its channel's top there, facing `heading`.
+  const block = (
+      point: Point,
+      distance: number,
+      wide: number,
+      heading: number,
+      over: number
+    ): number => {
+      const ground = layer.ground(...point),
+        top = topAt(point, distance) + over;
+
+      if (ground < 0) {
+        return top;
+      }
+
+      layer.solid(
+        box,
+        [point[0], (ground - 0.006 + top) / 2, point[1]],
+        [wide, top - ground + 0.006, wide],
+        AQUEDUCT_STONE,
+        [0, heading, 0],
+        'XYZ',
+        landmarkDetail(FACADE.masonry, AQUEDUCT.bay, ground - 0.006)
+      );
+
+      return top;
+    },
+    headingOf = (a: Point, b: Point): number =>
+      Math.atan2(b[0] - a[0], b[1] - a[1]);
+  let travelled = 0;
+
+  // Where it bends, between each length and the next.
+  course.forEach((point, index) => {
+    if (index > 0) {
+      travelled += Math.hypot(
+        point[0] - course[index - 1]![0],
+        point[1] - course[index - 1]![1]
+      );
+    }
+
+    if (index > 0 && index < course.length - 1) {
+      block(
+        point,
+        travelled,
+        AQUEDUCT.thick,
+        (headingOf(course[index - 1]!, point) +
+          headingOf(point, course[index + 1]!)) /
+          2,
+        -AQUEDUCT.deck
+      );
+    }
+  });
+
+  // Where it meets the next square's piece, laid from one side alone; and where it meets its city's, which lays none.
+  piece.joins.forEach((offset, index) => {
+    if (
+      aqueductPierOn(offset) ||
+      Math.hypot(
+        place.toward(offset)[0] - city[0],
+        place.toward(offset)[1] - city[1]
+      ) < 1e-6
+    ) {
+      const at = index === 0 ? from : to;
+
+      block(
+        at,
+        index === 0 ? 0 : total,
+        AQUEDUCT.thick,
+        index === 0
+          ? headingOf(from, course[1] ?? to)
+          : headingOf(course[course.length - 2] ?? from, to),
+        -AQUEDUCT.deck
+      );
+    }
+  });
+
+  // At its run's far end: a spring house, at a spring, its walls over its channel's lips, under a pyramid of stone; a
+  //  pier, at a river or where it has no water, as high as its lips.
+  if (piece.source !== undefined) {
+    const spring = piece.source === 'spring',
+      heading = headingOf(course[course.length - 2] ?? from, to),
+      eaves = block(
+        to,
+        total,
+        spring ? AQUEDUCT.springHouse : AQUEDUCT.thick,
+        heading,
+        spring ? lip * 3 : lip
+      );
+
+    if (spring && layer.ground(...to) >= 0) {
+      layer.solid(
+        pyramid,
+        [to[0], eaves + AQUEDUCT.springHouse * 0.3, to[1]],
+        [
+          AQUEDUCT.springHouse * Math.SQRT2,
+          AQUEDUCT.springHouse * 0.6,
+          AQUEDUCT.springHouse * Math.SQRT2,
+        ],
+        AQUEDUCT_STONE,
+        [0, heading + Math.PI / 4, 0],
+        'XYZ',
+        landmarkDetail(FACADE.masonry, AQUEDUCT.bay, eaves)
+      );
+    }
+  }
+};
+
 /**
  * A piece of the Great Wall's run across the square (`walls.ts`), where its overlay has one: from joint to joint, or out
  *  to its run's end, bowed away from its city clear of a unit at its middle, its ring and a fortified unit's bank; open
@@ -9388,6 +9805,7 @@ export const layOverlay = (
 
   // The Great Wall across it, kept clear by what's laid after it.
   greatWall(layer, overlay);
+  aqueduct(layer, overlay);
 
   // Roads' and railroads' bridges' walls, open for an airbase's apron, now it's laid.
   layer.later.forEach((lay) => lay());

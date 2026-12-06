@@ -28,26 +28,29 @@ const length = ([u, v]: Point): number => Math.hypot(u, v);
 
 /**
  * Where a wall meets the next square of its run, across the edge between the squares whose middles are `a` and `b`:
- *  that edge's middle, `WALL.joint` along it, away from the city's middle, `city`. The same point from either side.
+ *  that edge's middle, `out` along it (`WALL.joint`), away from the city's middle, `city`. The same point from either
+ *  side.
  */
 export const wallJoint = (
   a: Point,
   b: Point,
-  city: Point
+  city: Point,
+  out: number = WALL.joint
 ): [number, number] => {
   const middle: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
     across = length([b[0] - a[0], b[1] - a[1]]) || 1,
     // Along the edge: square to the way from one middle to the other.
     along: [number, number] = [-(b[1] - a[1]) / across, (b[0] - a[0]) / across],
+    side = along[0] * (middle[0] - city[0]) + along[1] * (middle[1] - city[1]),
+    // Where the city's in line with the two squares, the same end from either side: towards +u, or +v along the edge.
     away =
-      along[0] * (middle[0] - city[0]) + along[1] * (middle[1] - city[1]) >= 0
-        ? 1
-        : -1;
+      Math.abs(side) > 1e-6
+        ? Math.sign(side)
+        : Math.abs(along[0]) > 1e-6
+        ? Math.sign(along[0])
+        : Math.sign(along[1]);
 
-  return [
-    middle[0] + along[0] * away * WALL.joint,
-    middle[1] + along[1] * away * WALL.joint,
-  ];
+  return [middle[0] + along[0] * away * out, middle[1] + along[1] * away * out];
 };
 
 // A point along the curve from `from` to `to`, drawn out towards `pull`, at `t` of the way.
