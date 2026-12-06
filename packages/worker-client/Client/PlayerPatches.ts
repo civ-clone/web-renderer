@@ -233,7 +233,7 @@ export class PlayerPatches {
   //  added, which go as refs, as each is sent on its own, or its age when an advance starts a new one (D9), which can
   //  be another owner's in an observer's view, or the whole map's main player's.
   playerKey(
-    key: 'cities' | 'era' | 'units',
+    key: 'cities' | 'era' | 'eraShares' | 'units',
     player: Player = this.#view().primary()
   ): void {
     if (this.#queued.has(`${player.id()} ${key}`)) {

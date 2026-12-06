@@ -81,6 +81,7 @@ import {
   UNDATED,
   buildingOf,
   lookOf,
+  lotLookOf,
 } from './eras';
 import { ditherRank } from './thinning';
 import { standAt } from './stands';
@@ -3180,10 +3181,12 @@ const city = (layer: Layer, plan: CityPlan): void => {
     );
     run.forEach((at) => layer.disc(at, LANE / 2, PAVING, LIFT.road, 8, true));
   });
-  // Each building in its owner's era (`eras.ts`), on the same lots as in any other.
-  const look = lookOf(plan.era);
+  // Each building in its owner's era (`eras.ts`), or one before where it's yet to come up to it (`lotLookOf`), on
+  //  the same lots as in any other; its landmarks in its era.
+  const look = lookOf(plan.era),
+    lotLook = (lot: Lot): EraLook => lotLookOf(lot, plan.era, plan.eraShares);
 
-  lots.forEach((lot) => house(layer, lot, { look }));
+  lots.forEach((lot) => house(layer, lot, { look: lotLook(lot) }));
 
   // Its landmarks (`landmarks.ts`), those it has where there's room for them: its palace, if it's the capital, its
   //  temple, its marketplace, its factory, its library, its colosseum, its cathedral, its granary and its university;
@@ -3207,14 +3210,15 @@ const city = (layer: Layer, plan: CityPlan): void => {
   // Its houses' roofs, as they're laid, for what's laid on them, and how high their chimneys reach.
   const roofs = (): Roof[] =>
     lots.map((lot) => {
-      const { top, peak } = houseHeights(layer, lot, heightsIn(lot, look));
+      const built = lotLook(lot),
+        { top, peak } = houseHeights(layer, lot, heightsIn(lot, built));
 
       return {
         at: lot.at,
         width: lot.width,
         eaves: top,
         peak,
-        crown: top + crownOver(lot, look, lot.width * look.rise),
+        crown: top + crownOver(lot, built, lot.width * built.rise),
       };
     });
 
@@ -6103,7 +6107,10 @@ const suburbs = (
         others: overlay.beside
           .filter((offset) => !same(offset, plan.city))
           .map((offset) => place.toward(offset)),
-      }).map((lot): [Lot, EraLook] => [lot, lookOf(plan.era)])
+      }).map((lot): [Lot, EraLook] => [
+        lot,
+        lotLookOf(lot, plan.era, plan.eraShares),
+      ])
     );
 
   return lots.map(([lot, look]) => {

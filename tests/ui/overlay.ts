@@ -15,7 +15,7 @@
 import * as Civ1Features from '@civ-clone/civ1-world/TerrainFeatures';
 import * as Civ2Features from '@civ-clone/civ2-world/TerrainFeatures';
 import { Color, SphereGeometry, Vector3 } from 'three';
-import { Era, Tile } from '@civ-clone/ui-protocol/types';
+import { Era, EraShares, Tile } from '@civ-clone/ui-protocol/types';
 import {
   FACADE,
   HOUSE,
@@ -23,6 +23,8 @@ import {
   TOWERS,
   UNDATED,
   buildingOf,
+  ERAS,
+  lotEraOf,
 } from '@civ-clone/ui-map-3d/overlay/eras';
 import {
   specialLook,
@@ -5132,8 +5134,8 @@ const stallsStand = (
         );
       });
     },
-    // A neighbour's square with a city of size 20 beside it, west, in `era`.
-    suburbIn = (era?: Era) =>
+    // A neighbour's square with a city of size 20 beside it, west, in `era`, knowing `eraShares` of it where given.
+    suburbIn = (era?: Era, eraShares?: EraShares) =>
       overlayFor(square(['Irrigation'], { terrain: 'Grassland' }), [
         {
           offset: [-1, 0],
@@ -5143,7 +5145,9 @@ const stallsStand = (
               id: 'City-Big',
               name: 'Big',
               growth: { size: 20 },
-              player: era ? { era } : {},
+              player: era
+                ? { era, ...(eraShares === undefined ? {} : { eraShares }) }
+                : {},
             },
           },
         } as unknown as OverlayNeighbour,
@@ -5216,6 +5220,133 @@ const stallsStand = (
         ),
     ],
     [true, true, true, true, true, true, true, true, true, true]
+  );
+
+  // Part of the way through the industrial age (`eraShares`), all of every age before: which lots are laid in its
+  //  walls, and which in the renaissance's, the age before; on a neighbour's square too.
+  const modernising = (eraShares: EraShares) => {
+      const tile = eraCity('industrial') as any;
+
+      tile.city.player.eraShares = eraShares;
+
+      const overlay = overlayFor(tile, [])!,
+        lotsIn = (era: Era) =>
+          new Set(
+            pointsIn(overlay, LOOKS[era].walls).map((point) => lotOf(point).lot)
+          );
+
+      return {
+        overlay,
+        industrial: lotsIn('industrial'),
+        renaissance: lotsIn('renaissance'),
+        medieval: lotsIn('medieval'),
+      };
+    },
+    sharesOf = (industrial: number): EraShares => ({
+      ancient: 1,
+      classical: 1,
+      medieval: 1,
+      renaissance: 1,
+      industrial,
+    }),
+    shares10 = [0, 0.3, 0.6, 1].map((share) => modernising(sharesOf(share))),
+    // Its lots as `lotEraOf` has them, at each share.
+    expected = [0, 0.3, 0.6, 1].map(
+      (share) =>
+        lots.filter(
+          (lot) => lotEraOf(lot, 'industrial', sharesOf(share)) === 'industrial'
+        ).length
+    ),
+    // Knowing a little of the industrial age, and less than all of the renaissance: a little under four ages' worth,
+    //  so its houses are renaissance and medieval, none industrial.
+    lagging: EraShares = { ...sharesOf(0.3), renaissance: 0.6 },
+    behindHand = modernising(lagging),
+    // A neighbour's square beside an industrial city, none of the way through its age, and all of it.
+    [behind, through] = [0, 1].map((share) =>
+      suburbIn('industrial', sharesOf(share))
+    ),
+    // Coming into the renaissance with one of its advances, from knowing 0.4 of the medieval age, all of the ancient
+    //  and all or 0.7 of the classical: which lots change, and by how many ages.
+    coming = [1, 0.7].map((classical) => {
+      const before = lots.map((lot) =>
+          lotEraOf(lot, 'medieval', { ancient: 1, classical, medieval: 0.4 })
+        ),
+        after = lots.map((lot) =>
+          lotEraOf(lot, 'renaissance', {
+            ancient: 1,
+            classical,
+            medieval: 0.4,
+            renaissance: 0.1,
+          })
+        ),
+        steps = lots
+          .map(
+            (_, index) =>
+              ERAS.indexOf(after[index]!) - ERAS.indexOf(before[index]!)
+          )
+          .filter((step) => step !== 0);
+
+      return (
+        steps.length > 0 &&
+        steps.length < lots.length / 4 &&
+        steps.every((step) => step === 1)
+      );
+    });
+
+  expect(
+    "part of the way through its age, so many of its houses are in it and the rest in the age before, each lot all in one, more of them the further it's through, the same ones staying; behind with an age before, its houses an age behind; coming into an age moves a few houses an age, as any advance does, whether or not it knew all of the ages before",
+    [
+      shares10.map(({ overlay }) => overlay.city!.eraShares!.industrial),
+      shares10.map(({ industrial }) => industrial.size),
+      shares10.every(
+        ({ industrial, renaissance, medieval }) =>
+          industrial.size + renaissance.size === lots.length &&
+          medieval.size === 0 &&
+          [...industrial].every((lot) => !renaissance.has(lot))
+      ),
+      shares10.every(({ industrial }, index) =>
+        [...(shares10[index - 1]?.industrial ?? [])].every((lot) =>
+          industrial.has(lot)
+        )
+      ),
+      expected[1]! > 0 && expected[2]! < lots.length,
+      (['industrial', 'renaissance', 'medieval'] as const).map(
+        (era) =>
+          behindHand[era].size ===
+          lots.filter((lot) => lotEraOf(lot, 'industrial', lagging) === era)
+            .length
+      ),
+      [
+        behindHand.industrial.size,
+        behindHand.renaissance.size > 0,
+        behindHand.medieval.size > 0,
+      ],
+      behindHand.renaissance.size + behindHand.medieval.size,
+      coming,
+      [behind, through].map(({ suburbs }) =>
+        suburbs.map((plan) => plan.eraShares!.industrial)
+      ),
+      pointsIn(behind, LOOKS.industrial.walls).length,
+      pointsIn(behind, LOOKS.renaissance.walls).length > 0,
+      pointsIn(through, LOOKS.renaissance.walls).length,
+      pointsIn(through, LOOKS.industrial.walls).length > 0,
+    ],
+    [
+      [0, 0.3, 0.6, 1],
+      expected,
+      true,
+      true,
+      true,
+      [true, true, true],
+      [0, true, true],
+      lots.length,
+      [true, true],
+      [[0], [1]],
+      0,
+      true,
+      0,
+      true,
+    ]
   );
 
   // Rioting, in each era: how many roofs burn, and whether each one's flames start from its eaves as it's laid under

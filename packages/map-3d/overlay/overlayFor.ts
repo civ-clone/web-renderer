@@ -265,7 +265,8 @@ export const overlayFor = (
         city.walled === true,
         landmarksOf((city.improvements ?? []).map(({ _ }) => _)),
         // A Harbour's docks (`docks.ts`): your own city's, as a rival's buildings aren't sent.
-        has(city, 'Harbour')
+        has(city, 'Harbour'),
+        city.player?.eraShares ?? null
       ),
       suburbs: [],
       beside: [],
@@ -352,7 +353,8 @@ export const overlayFor = (
         const { city } = neighbour,
           steps = city ? suburbStepsFor(city.growth?.size ?? 1) : 0,
           // Built in the city's own era, as on its square.
-          era = city?.player?.era;
+          era = city?.player?.era,
+          eraShares = city?.player?.eraShares;
 
         return city && steps > 0
           ? [
@@ -361,6 +363,7 @@ export const overlayFor = (
                 steps,
                 city: offset,
                 ...(era ? { era } : {}),
+                ...(era && eraShares != null ? { eraShares } : {}),
               },
             ]
           : [];
