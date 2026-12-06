@@ -72,7 +72,9 @@ import disorderPieces, { Roof } from './disorder';
 import celebrationPieces from './celebration';
 import {
   EraLook,
+  FACADE,
   Facade,
+  FacadeStyle,
   ROOFS,
   STOREY,
   UNDATED,
@@ -463,6 +465,17 @@ const box = new BoxGeometry(1, 1, 1),
   })(),
   // The top half of a sphere, from its middle up: a silo's roof.
   dome = new SphereGeometry(0.5, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2),
+  // A dome open a hair at its top, as a hut's roof is (`hutRoof`), so its detail (`facadeOn`) has no seam where its
+  //  triangles would meet at a point: a palace's tower's.
+  cupola = new SphereGeometry(
+    0.5,
+    8,
+    3,
+    0,
+    Math.PI * 2,
+    1e-4,
+    Math.PI / 2 - 1e-4
+  ),
   // A wedge, its front face upright (towards +z), sloping from that face's top back to its bottom: the rock a tunnel's
   //  dug into. Its faces flat.
   wedge = (() => {
@@ -487,8 +500,10 @@ const box = new BoxGeometry(1, 1, 1),
   crown = new SphereGeometry(0.5, 5, 3),
   // A log, open at its ends, which its cut ends close, each a flat disc facing out.
   log = new CylinderGeometry(0.5, 0.5, 1, 8, 1, true),
-  // A post, six-sided and open at its ends, which stand on something and under something: a temple's column.
-  post = new CylinderGeometry(0.5, 0.5, 1, 6, 1, true),
+  // A post, six-sided and open at its ends, which stand on something and under something: a temple's column. Turned a
+  //  twelfth, so it has a corner across its middle each way, where its detail (`facadeOn`) mirrors round, and none of
+  //  its faces is all at one place round it.
+  post = new CylinderGeometry(0.5, 0.5, 1, 6, 1, true, Math.PI / 6),
   cutEnd = new CircleGeometry(0.5, 8);
 
 // Where on a square its mine, hut, specials and farm stand, by seeded angle and how far out: plants keep clear of them.
@@ -3581,6 +3596,54 @@ const house = (
   );
 };
 
+/**
+ * A landmark's walls' detail, as its era's houses' are (`house`): measured up from `base`, its storeys its era's; none
+ *  of daub, a hut's, which is plain. Round where it's `round`. A palace's, of stone where its era's houses are timber
+ *  framed (`grand`), so it isn't taken for a large house.
+ */
+const landmarkWalls = (
+  look: EraLook,
+  base: number,
+  round = false,
+  grand = false
+): Facade | null =>
+  look.wallStyle === FACADE.daub
+    ? null
+    : {
+        style:
+          grand && look.wallStyle === FACADE.timber
+            ? FACADE.stone
+            : look.wallStyle,
+        storey: look.storey,
+        base,
+        round,
+      };
+
+/**
+ * A landmark's roof's detail, in its era's first roof colour, as a house's roof in it is: measured from its `eaves`, its
+ *  courses a share of `wide` apart, as a house's are of its width. Round where it's `round`.
+ */
+const landmarkRoof = (
+  look: EraLook,
+  wide: number,
+  eaves: number,
+  round = false
+): Facade => ({
+  style: look.roofStyles[0]!,
+  storey: wide * ROOF_COURSE,
+  base: eaves,
+  round,
+  roof: true,
+});
+
+/** A landmark's own detail (`FACADE`): `style`, measured up from `base`, each `storey` tall; round where it's `round`. */
+const landmarkDetail = (
+  style: FacadeStyle,
+  storey: number,
+  base: number,
+  round = false
+): Facade => ({ style, storey, base, round });
+
 // How many storeys a palace's hall has, as its era builds them (`EraLook#storeys`), and an ancient one's, under its
 //  cone; how many more its tower rises over the hall; and how wide an ancient palace's side huts are, of its depth.
 const PALACE_HALL = 2,
@@ -3633,9 +3696,20 @@ const palace = (
         cylinder,
         [hu, (low + top) / 2, hv],
         [wide * WALLED, top - low, wide * WALLED],
-        walls
+        walls,
+        [0, 0, 0],
+        'XYZ',
+        landmarkWalls(look, base, true)
       );
-      layer.solid(cone, [hu, top + rise / 2, hv], [wide, rise, wide], roof);
+      layer.solid(
+        hutRoof,
+        [hu, top + rise / 2, hv],
+        [wide, rise, wide],
+        roof,
+        [0, 0, 0],
+        'XYZ',
+        landmarkRoof(look, wide, top, true)
+      );
 
       return { at: [hu, hv], width: wide, eaves: top, peak: top + rise };
     };
@@ -3664,15 +3738,21 @@ const palace = (
     [pu, (low + top) / 2, pv],
     [width * WALLED, top - low, depth * WALLED],
     walls,
-    [0, facing, 0]
+    [0, facing, 0],
+    'XYZ',
+    landmarkWalls(look, base, false, true)
   );
 
   if (look.roofing === 'flat') {
-    layer.solid(box, [pu, top + rise / 2, pv], [width, rise, depth], roof, [
-      0,
-      facing,
-      0,
-    ]);
+    layer.solid(
+      box,
+      [pu, top + rise / 2, pv],
+      [width, rise, depth],
+      roof,
+      [0, facing, 0],
+      'XYZ',
+      landmarkRoof(look, depth, top)
+    );
   } else {
     // Two slopes to a ridge along its front, out to its edges, as a gabled house's are, turned a quarter.
     layer.solid(
@@ -3681,7 +3761,8 @@ const palace = (
       [depth / (Math.sqrt(3) / 2), width, rise / 0.75],
       roof,
       [-Math.PI / 2, facing + Math.PI / 2, 0],
-      'YXZ'
+      'YXZ',
+      landmarkRoof(look, depth, top)
     );
   }
 
@@ -3698,7 +3779,9 @@ const palace = (
     [pu, (low + crown) / 2, pv],
     [wide, crown - low, wide],
     walls,
-    [0, facing, 0]
+    [0, facing, 0],
+    'XYZ',
+    landmarkWalls(look, base, false, true)
   );
 
   if (look.roofing === 'gabled') {
@@ -3707,11 +3790,21 @@ const palace = (
       [pu, crown + wide * 0.4, pv],
       [wide * Math.SQRT2, wide * 0.8, wide * Math.SQRT2],
       roof,
-      [0, facing + Math.PI / 4, 0]
+      [0, facing + Math.PI / 4, 0],
+      'XYZ',
+      landmarkRoof(look, wide, crown)
     );
   } else {
     // A dome over the tower's top.
-    layer.solid(dome, [pu, crown, pv], [wide, wide, wide], roof);
+    layer.solid(
+      cupola,
+      [pu, crown, pv],
+      [wide, wide, wide],
+      roof,
+      [0, 0, 0],
+      'XYZ',
+      landmarkRoof(look, wide, crown, true)
+    );
   }
 
   // What stands there, as roofs: the hall's, as wide as its corners reach from its middle, and the tower's.
@@ -3777,7 +3870,11 @@ export const TEMPLE_STONE = '#ece7dc',
   TEMPLE_COLUMNS = 6,
   TEMPLE_COLUMN = 0.07,
   ZIGGURAT = 3,
-  ZIGGURAT_IN = 0.22;
+  ZIGGURAT_IN = 0.22,
+  // How many grooves run up a temple's column, round it; and how tall an ancient temple's mud bricks' storey is, of
+  //  its era's, so they're laid in courses finer than a stone temple's blocks.
+  FLUTES = 16,
+  MUD_BRICK = 0.4;
 
 /**
  * A temple on its site (`sprawl.ts`'s `Site`), facing the city's middle: on a stepped platform of pale stone, a row
@@ -3810,7 +3907,9 @@ const temple = (layer: Layer, site: Site, look: EraLook): Roof[] => {
         [tu, (floor + top) / 2, tv],
         [width * drawnIn, top - floor, depth * drawnIn],
         look.walls[terrace % look.walls.length]!,
-        [0, facing, 0]
+        [0, facing, 0],
+        'XYZ',
+        landmarkDetail(FACADE.masonry, look.storey * MUD_BRICK, base)
       );
       floor = top;
     }
@@ -3824,9 +3923,20 @@ const temple = (layer: Layer, site: Site, look: EraLook): Roof[] => {
       cylinder,
       [tu, (top + eaves) / 2, tv],
       [shrine * WALLED, eaves - top, shrine * WALLED],
-      look.walls[0]!
+      look.walls[0]!,
+      [0, 0, 0],
+      'XYZ',
+      landmarkWalls(look, top, true)
     );
-    layer.solid(cone, [tu, eaves + rise / 2, tv], [shrine, rise, shrine], roof);
+    layer.solid(
+      hutRoof,
+      [tu, eaves + rise / 2, tv],
+      [shrine, rise, shrine],
+      roof,
+      [0, 0, 0],
+      'XYZ',
+      landmarkRoof(look, shrine, eaves, true)
+    );
 
     return [siteRoof(site, eaves, eaves + rise)];
   }
@@ -3842,7 +3952,9 @@ const temple = (layer: Layer, site: Site, look: EraLook): Roof[] => {
       [tu, (low + base + step * (index + 1)) / 2, tv],
       [width - inset, base + step * (index + 1) - low, depth - inset],
       TEMPLE_STONE,
-      [0, facing, 0]
+      [0, facing, 0],
+      'XYZ',
+      landmarkDetail(FACADE.masonry, look.storey, base)
     );
   }
 
@@ -3861,7 +3973,9 @@ const temple = (layer: Layer, site: Site, look: EraLook): Roof[] => {
     [tu, (floor + eaves) / 2, tv],
     [wide - column * 3, eaves - floor, deep - column * 3],
     CELLA,
-    [0, facing, 0]
+    [0, facing, 0],
+    'XYZ',
+    landmarkDetail(FACADE.masonry, look.storey, base)
   );
   [-1, 1].forEach((end) => {
     for (let index = 0; index < TEMPLE_COLUMNS; index++) {
@@ -3875,7 +3989,10 @@ const temple = (layer: Layer, site: Site, look: EraLook): Roof[] => {
         post,
         [cu, (floor + eaves) / 2, cv],
         [column, eaves - floor, column],
-        TEMPLE_STONE
+        TEMPLE_STONE,
+        [0, 0, 0],
+        'XYZ',
+        landmarkDetail(FACADE.fluted, (Math.PI * column) / FLUTES, floor, true)
       );
     }
   });
@@ -3885,7 +4002,9 @@ const temple = (layer: Layer, site: Site, look: EraLook): Roof[] => {
     [tu, eaves + lintel / 2, tv],
     [wide, lintel, deep],
     TEMPLE_STONE,
-    [0, facing, 0]
+    [0, facing, 0],
+    'XYZ',
+    landmarkDetail(FACADE.masonry, look.storey, base)
   );
   layer.solid(
     prism,
@@ -3893,7 +4012,8 @@ const temple = (layer: Layer, site: Site, look: EraLook): Roof[] => {
     [wide / (Math.sqrt(3) / 2), deep, rise / 0.75],
     roof,
     [-Math.PI / 2, facing, 0],
-    'YXZ'
+    'YXZ',
+    landmarkRoof(look, wide, eaves + lintel)
   );
 
   return [siteRoof(site, eaves + lintel, eaves + lintel + rise)];
@@ -3917,8 +4037,11 @@ export const STALLS = [3, 2] as const,
     '#d0702c',
   ] as const;
 
-// Mixed into the city's seed for its stalls' awnings, apart from what else it seeds.
-const AWNED = 0x5e1a7b3d;
+// Mixed into the city's seed for its stalls' awnings, apart from what else it seeds. How many planks a counter's front
+//  is, up it, and how many pairs of stripes an awning has, across it.
+const AWNED = 0x5e1a7b3d,
+  PLANKS = 3,
+  STRIPES = 4;
 
 /**
  * A marketplace on its site, paved over, with stalls in rows on it, each a counter under an awning, the awnings in
@@ -3988,7 +4111,9 @@ const marketplace = (
         [su, (foot + counter) / 2, sv],
         [counterWide, counter - foot, counterDeep],
         COUNTER,
-        [0, facing, 0]
+        [0, facing, 0],
+        'XYZ',
+        landmarkDetail(FACADE.planks, (counter - floor) / PLANKS, floor)
       );
       // A pole up the middle of it, and its awning on top, a four-sided cone turned an eighth to square with the
       //  counter, out to the stall's edges.
@@ -3996,7 +4121,10 @@ const marketplace = (
         stem,
         [su, (counter + eaves) / 2, sv],
         [stall * 0.06, eaves - counter, stall * 0.06],
-        COUNTER
+        COUNTER,
+        [0, 0, 0],
+        'XYZ',
+        landmarkDetail(FACADE.planks, eaves - counter, counter, true)
       );
       layer.solid(
         pyramid,
@@ -4007,7 +4135,12 @@ const marketplace = (
             share(seed ^ AWNED, row * across + column) * AWNINGS.length
           )
         ]!,
-        [0, facing + Math.PI / 4, 0]
+        [0, facing + Math.PI / 4, 0],
+        'XYZ',
+        {
+          ...landmarkDetail(FACADE.stripes, stall / STRIPES, eaves),
+          roof: true,
+        }
       );
     }
   }
@@ -4031,7 +4164,9 @@ export const FACTORY_BRICK = '#7a3f2e',
   CHIMNEY_OUT = 0.33,
   CHIMNEY_BACK = 0.3,
   CHIMNEY_OVER_ROOF = 4,
-  CHIMNEY_OVER_CITY = 2;
+  CHIMNEY_OVER_CITY = 2,
+  // How tall a storey of its chimneys' brick courses is, of a chimney's width: four courses to it.
+  CHIMNEY_BRICK = 0.8;
 
 /**
  * A factory on its site, facing the city's middle: a long, low brick shed, two of its era's storeys tall, under a row
@@ -4070,7 +4205,9 @@ const factory = (
     [fu, (low + eaves) / 2, fv],
     [width * WALLED, eaves - low, depth * WALLED],
     FACTORY_BRICK,
-    [0, facing, 0]
+    [0, facing, 0],
+    'XYZ',
+    landmarkDetail(FACADE.brick, look.storey, base)
   );
 
   // Its ridges, each two slopes along its front, turned a quarter as a palace's hall's is.
@@ -4087,7 +4224,8 @@ const factory = (
       [ridge / (Math.sqrt(3) / 2), width, rise / 0.75],
       FACTORY_ROOF,
       [-Math.PI / 2, facing + Math.PI / 2, 0],
-      'YXZ'
+      'YXZ',
+      { ...landmarkRoof(look, ridge, eaves), style: FACADE.slate }
     );
   }
 
@@ -4106,7 +4244,10 @@ const factory = (
       cylinder,
       [cu, (eaves + band) / 2, cv],
       [CHIMNEY, band - eaves, CHIMNEY],
-      FACTORY_BRICK
+      FACTORY_BRICK,
+      [0, 0, 0],
+      'XYZ',
+      landmarkDetail(FACADE.masonry, CHIMNEY * CHIMNEY_BRICK, eaves, true)
     );
     layer.solid(
       cylinder,
@@ -9039,8 +9180,8 @@ export const facadeOf = (laid: Soup): Float32Array => {
  * Where each point of a building's walls or roof, laid from `first` on, is on them (`Soup#facades`, `Facade`): how far
  *  along and how far up, so a pattern runs along each face and its courses lie level. Round, by how far round its
  *  middle it is from its front, either way, so it has no seam. Walls, along each face as it stands, from its corners.
- *  A roof, each triangle its own way: along its level edge, the eaves on a slope; and on a level face, a flat roof's
- *  top, across and along it, square to its edges.
+ *  A roof, each triangle its own way: along its level edge, the eaves on a slope. And on a level face, a flat roof's
+ *  top or a box of walls' (a temple's step, a terrace), across and along it, square to its edges.
  */
 export const facadeOn = (
   soup: Soup,
@@ -9087,15 +9228,16 @@ export const facadeOn = (
         //  as the slope under it, and its joints run straight down it.
         along = Math.abs(Math.atan2(lz, lx)) * radius;
         up = y! - facade.base;
+      } else if (flat) {
+        // A level face, a flat roof's top or the top of a box of walls: across it and along it, square to its edges, so
+        //  its pattern lies across it, not all on one of its courses' lines.
+        along = lx * size[0];
+        up = lz * size[2];
       } else if (!facade.roof) {
         // Walls: along a box's faces as it stands, before it's turned, each face's own way, so its windows and frame
         //  are placed from its corners, where two faces meet.
         along = lx * size[0] + lz * size[2];
         up = y! - facade.base;
-      } else if (flat) {
-        // A flat roof's top: across it and along it, square to its edges.
-        along = lx * size[0];
-        up = lz * size[2];
       } else {
         along = x! * ex + z! * ez;
         up = y! - facade.base;

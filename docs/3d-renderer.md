@@ -2135,6 +2135,12 @@ Landmark buildings replace ordinary lots near the middle:
   - A factory is a long, low brick shed, two of its era's storeys, under four slate ridges along its front, with two
     chimneys at its back corners, on its roof, four storeys over its eaves and two over the city's tallest buildings
     (`tierFor`).
+  - Each has its walls' and roofs' detail, as the houses have (`FACADE`): a palace's walls are its era's, or stone
+    where its houses are timber framed, so it isn't taken for a large house, under its era's roof's courses, round on
+    its dome; a temple's stone laid in blocks, its columns fluted; an ancient temple's terraces in mud brick; a
+    marketplace's counters and poles of planks, its awnings striped; and a factory's brick walls with windows, under
+    slate, its chimneys in brick courses. The palace's and the shrine's cones are a hut's roof (`hutRoof`), so their
+    thatch has no seam. Only the paving and the chimneys' tops are plain, and a hut's daub walls, as a house's are.
   - None burns in disorder or flies a flag celebrating: they stand among the roofs (`among`), so no smoke from a
     roof's fire passes into one, nor any pennant across one, lower than its top or into a chimney. Where they stand
     behind the middle in place of houses that would burn, a city with all four burns fewer columns in disorder than it

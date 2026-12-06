@@ -17,6 +17,7 @@ import * as Civ2Features from '@civ-clone/civ2-world/TerrainFeatures';
 import { Color, SphereGeometry, Vector3 } from 'three';
 import { Era, Tile } from '@civ-clone/ui-protocol/types';
 import {
+  FACADE,
   HOUSE,
   LOOKS,
   TOWERS,
@@ -6055,6 +6056,45 @@ const stallsStand = (
 
         return crown > houses;
       }),
+      // Its palace, temple, marketplace and factory drawn with detail (`FACADE`) as its houses are, in each era and with
+      //  none: how many points on their sites have none, but its marketplace's paving, its chimneys' tops, and an
+      //  ancient hut's or shrine's daub walls, which are as plain as its houses' are.
+      plainOnSites = [undefined, ...eras].map((era) => {
+        const look = era ? LOOKS[era] : UNDATED,
+          { layout, laid, points } = laidOf(
+            overlayFor(cityWith(era, ['Palace', ...all]), [])!
+          ),
+          sites = Object.values(layout.sites!),
+          detailed = new Set<number>();
+
+        for (let entry = 0; entry < laid.facades.length; entry += 5) {
+          if (laid.facades[entry + 3]! > 0.5) {
+            detailed.add(laid.facades[entry]!);
+          }
+        }
+
+        return [
+          sites.length,
+          points.filter(
+            ({ at: here, y, colour }, point) =>
+              !detailed.has(point) &&
+              sites.some((site) => fromSite(here, site!) < 1e-6) &&
+              !isIn(colour, [
+                ROUTE_COLOURS.street,
+                CHIMNEY_TOP,
+                ...flamesAndFlags,
+              ]) &&
+              !(
+                look.wallStyle === FACADE.daub &&
+                isIn(colour, look.walls) &&
+                // A temple's daub is its shrine's, over its ziggurat's three terraces of mud brick.
+                (layout.sites!.Temple === undefined ||
+                  fromSite(here, layout.sites!.Temple) >= 1e-6 ||
+                  y > look.storey * 3 - 1e-6)
+              )
+          ).length,
+        ];
+      }),
       // Rioting and celebrating with all of them, a street out every way, size 30, with no era and the modern one; and
       //  one more rioting: smoke's and pennants' points in a temple or a marketplace lower than its top, in a factory's
       //  shed lower than its ridges' top, or in one of its chimneys lower than its top.
@@ -6217,7 +6257,7 @@ const stallsStand = (
       })();
 
     expect(
-      'a city’s temple, marketplace and factory, from its buildings, each drawn on its site in its era, on the ground: a temple’s gable to its front and its columns along its front and back, a marketplace paved with six stalls standing on it, a factory’s four ridges and its chimneys at its back over the city; no smoke or pennant through them, where smoke would go if they weren’t there',
+      'a city’s temple, marketplace and factory, from its buildings, each drawn on its site in its era, on the ground: a temple’s gable to its front and its columns along its front and back, a marketplace paved with six stalls standing on it, a factory’s four ridges and its chimneys at its back over the city; each with its walls’ and roofs’ detail; no smoke or pennant through them, where smoke would go if they weren’t there',
       [
         overlayFor(
           cityWith(undefined, ['Factory', 'Bank', ...all.slice(0, 2)]),
@@ -6226,6 +6266,7 @@ const stallsStand = (
         LANDMARKS,
         drawn,
         overHouses,
+        plainOnSites,
         crossing,
       ],
       [
@@ -6244,6 +6285,7 @@ const stallsStand = (
           crown: true,
         })),
         [undefined, ...eras].map(() => true),
+        [undefined, ...eras].map(() => [4, 0]),
         { smoke: 0, pennants: 0, unwarned: true },
       ]
     );
