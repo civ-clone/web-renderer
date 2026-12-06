@@ -8915,7 +8915,7 @@ export const facadeOf = (laid: Soup): Float32Array => {
  *  A roof, each triangle its own way: along its level edge, the eaves on a slope; and on a level face, a flat roof's
  *  top, across and along it, square to its edges.
  */
-const facadeOn = (
+export const facadeOn = (
   soup: Soup,
   first: number,
   shape: ArrayLike<number>,
@@ -8923,7 +8923,6 @@ const facadeOn = (
   facade: Facade
 ): void => {
   const from = facade.from ?? 0,
-    radius = size[0] * 0.5,
     p = soup.positions;
 
   for (let corner = 0; corner < shape.length / 3; corner += 3) {
@@ -8948,21 +8947,6 @@ const facadeOn = (
       // Its level edge's way: square to its normal, across the ground.
       ex = level === 0 ? 1 : nz / level,
       ez = level === 0 ? 0 : -nx / level;
-    // How far round the middle the triangle's middle is, before it's turned, for a round one.
-    let middle = 0;
-
-    if (facade.round) {
-      let sx = 0,
-        sz = 0;
-
-      for (let at = 0; at < 3; at++) {
-        sx += shape[(corner + at) * 3]!;
-        sz += shape[(corner + at) * 3 + 2]!;
-      }
-
-      middle = Math.atan2(sz, sx);
-    }
-
     points.forEach((point, at) => {
       const [x, y, z] = [a, b, c][at]!,
         lx = shape[(corner + at) * 3]!,
@@ -8971,10 +8955,9 @@ const facadeOn = (
 
       if (facade.round) {
         // How far round from its front either way, so it meets itself at its back with no seam, mirrored there and at
-        //  its front; its peak as far round as the triangle's middle.
-        along =
-          Math.abs(Math.hypot(lx, lz) < 1e-9 ? middle : Math.atan2(lz, lx)) *
-          radius;
+        //  its front; as far round as it is out from its middle, so a cone's peak, which every one of its triangles
+        //  shares, is none of the way round for each of them.
+        along = Math.abs(Math.atan2(lz, lx)) * Math.hypot(lx, lz) * size[0];
         up = y! - facade.base;
       } else if (!facade.roof) {
         // Walls: along a box's faces as it stands, before it's turned, each face's own way, so its windows and frame

@@ -20,7 +20,7 @@
 //    are roofs for; the same for the same city;
 //  - both of those in every era (`eras.ts`), its roofs as that era builds them, over fewer seeds.
 
-import { Color, Euler, Mesh, Vector3 } from 'three';
+import { Color, ConeGeometry, Euler, Mesh, Vector3 } from 'three';
 import { LOOKS, buildingOf, lookOf } from '@civ-clone/ui-map-3d/overlay/eras';
 import type { Era } from '@civ-clone/ui-protocol/types';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
@@ -60,6 +60,7 @@ import {
   FORTRESS_COLOURS,
   OverlayMesh,
   ROOFS,
+  facadeOn,
   layOverlay,
   roadHalf,
   soup,
@@ -529,6 +530,58 @@ expect(
     .filter((look) => look.roofStyles.length !== look.roofs.length).length,
   0
 );
+
+// A round roof's detail meets itself where its triangles meet, at its peak too, which all of them share: each point,
+//  however many triangles it's a corner of, is as far along and up for each, so no seam runs down its slope.
+{
+  const shape = new ConeGeometry(0.5, 1, 8).toNonIndexed().attributes[
+      'position'
+    ]!.array,
+    size = [0.6, 0.4, 0.6] as const,
+    laid = soup(),
+    seams: string[] = [];
+
+  for (let at = 0; at < shape.length; at += 3) {
+    laid.positions.push(
+      shape[at]! * size[0],
+      shape[at + 1]! * size[1],
+      shape[at + 2]! * size[2]
+    );
+  }
+
+  facadeOn(laid, 0, shape, size, {
+    style: 9,
+    storey: 0.05,
+    base: 0,
+    round: true,
+    roof: true,
+  });
+
+  const at = new Map<string, string>();
+
+  for (let entry = 0; entry < laid.facades.length; entry += 5) {
+    const point = laid.facades[entry]!,
+      key = [0, 1, 2]
+        .map((axis) => laid.positions[point * 3 + axis]!.toFixed(4))
+        .join(','),
+      value = [laid.facades[entry + 1]!, laid.facades[entry + 2]!]
+        .map((n) => n.toFixed(4))
+        .join(','),
+      seen = at.get(key);
+
+    if (seen === undefined) {
+      at.set(key, value);
+    } else if (seen !== value) {
+      seams.push(`${key}: ${seen} and ${value}`);
+    }
+  }
+
+  expect(
+    'a round roof’s detail has no seam, at its peak or down its slope',
+    seams.slice(0, 3),
+    []
+  );
+}
 
 // Dense at the middle, thinning outward: for many cities, the first lots are nearer the middle than the last.
 {
