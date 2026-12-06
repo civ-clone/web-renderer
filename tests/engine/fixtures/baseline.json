@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1203,
+        "total": 1206,
         "byType": {
           "Action": 75,
           "ActionPerformed": 1,
@@ -141,13 +141,14 @@
           "BuildingComplete": 11,
           "BuildingHeld": 1,
           "BuildOnCitySquare": 2,
+          "BuildOverflow": 1,
           "BuildPriority": 18,
           "BuildWeight": 2,
           "Built": 13,
           "CanBeWorked": 3,
           "CanJoinCity": 1,
           "CanStow": 2,
-          "Captured": 20,
+          "Captured": 21,
           "CatchUp": 2,
           "CelebrateLeader": 1,
           "ChanceOfSuccess": 1,
@@ -222,7 +223,7 @@
           "Stowed": 1,
           "Strength": 1,
           "TechnologyStolen": 2,
-          "TerrainChanged": 4,
+          "TerrainChanged": 5,
           "TileReassigned": 1,
           "TileReleased": 1,
           "Tiles": 1,
@@ -255,9 +256,9 @@
         "hash": "c3266290"
       },
       "dto": {
-        "objects": 2336,
-        "bytes": 411667,
-        "hash": "5cf7e56d"
+        "objects": 2335,
+        "bytes": 411494,
+        "hash": "c3c78d1b"
       },
       "registries": {
         "cities": 4,
@@ -375,7 +376,7 @@
       "randomCalls": 8643,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1203,
+        "total": 1206,
         "byType": {
           "Action": 75,
           "ActionPerformed": 1,
@@ -402,13 +403,14 @@
           "BuildingComplete": 11,
           "BuildingHeld": 1,
           "BuildOnCitySquare": 2,
+          "BuildOverflow": 1,
           "BuildPriority": 18,
           "BuildWeight": 2,
           "Built": 13,
           "CanBeWorked": 3,
           "CanJoinCity": 1,
           "CanStow": 2,
-          "Captured": 20,
+          "Captured": 21,
           "CatchUp": 2,
           "CelebrateLeader": 1,
           "ChanceOfSuccess": 1,
@@ -483,7 +485,7 @@
           "Stowed": 1,
           "Strength": 1,
           "TechnologyStolen": 2,
-          "TerrainChanged": 4,
+          "TerrainChanged": 5,
           "TileReassigned": 1,
           "TileReleased": 1,
           "Tiles": 1,
@@ -516,9 +518,9 @@
         "hash": "3f1911bd"
       },
       "dto": {
-        "objects": 59907,
-        "bytes": 10573634,
-        "hash": "8431dd85"
+        "objects": 59803,
+        "bytes": 10555375,
+        "hash": "f443ed06"
       },
       "registries": {
         "cities": 5,
@@ -806,7 +808,7 @@
       "randomCalls": 8771,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1203,
+        "total": 1206,
         "byType": {
           "Action": 75,
           "ActionPerformed": 1,
@@ -833,13 +835,14 @@
           "BuildingComplete": 11,
           "BuildingHeld": 1,
           "BuildOnCitySquare": 2,
+          "BuildOverflow": 1,
           "BuildPriority": 18,
           "BuildWeight": 2,
           "Built": 13,
           "CanBeWorked": 3,
           "CanJoinCity": 1,
           "CanStow": 2,
-          "Captured": 20,
+          "Captured": 21,
           "CatchUp": 2,
           "CelebrateLeader": 1,
           "ChanceOfSuccess": 1,
@@ -914,7 +917,7 @@
           "Stowed": 1,
           "Strength": 1,
           "TechnologyStolen": 2,
-          "TerrainChanged": 4,
+          "TerrainChanged": 5,
           "TileReassigned": 1,
           "TileReleased": 1,
           "Tiles": 1,

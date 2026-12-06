@@ -695,3 +695,29 @@ an attacker at sea, the human's city at Chieftain) but is still one rule, and no
 city in the 50 turns meets one of them when its defender loses. The checksums
 (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call counts are
 unchanged.
+
+## Accepted change: spare shields, captures, terrain changes and pillage (#1065, #1004, #1112, #1113, #1109)
+
+Three rules join the game, at every checkpoint (rule totals 1203 → 1206):
+
+- civ1-city's `BuildOverflow` (0 → 1): a computer player's city keeps the shields
+  left over once it completes a unit or an improvement, as v474.05 (#1065);
+- civ1-city's plunder (`Captured` 20 → 21): a captured city's loser gives up the
+  city's share of its gold (#1004);
+- civ1-world's terrain-change rule (`TerrainChanged` 4 → 5): Settlers changing a
+  square's terrain take off its Irrigation and Mine (#1112).
+
+civ1-city-improvement's capture rule now loses what v474.05 loses (#1004), and
+civ1-unit refuses Pillage on a city's square (#1113) and wakes a unit asleep
+aboard when it disembarks (#1109). These change no rule count.
+
+The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state counts and random-call
+counts are unchanged. The DTO is not, from turn 10 (2336 → 2335 objects,
+411667 → 411494 bytes; at turn 50 59907 → 59803 objects, 10573634 → 10555375
+bytes): the computer players' cities carry their spare shields into their next
+builds, so their production and what they hold differ.
+
+The 80 seeds (1–40, 41–80) at 150 turns play cleanly before and after (`npm run
+soak`, 80 of 80 each). Per seed, the computer players together build a few more
+units (+0.4 and +3.1 a game, |t| < 2) and Wonders (+0.33 and 0), and lose fewer
+cities to the barbarians (−1.1 and −0.5), with their spare shields carried over.

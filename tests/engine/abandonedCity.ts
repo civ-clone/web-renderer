@@ -357,9 +357,11 @@ const run = async (): Promise<void> => {
     [false, 1, true]
   );
   expect(
-    'and we are told of the revolt, and that it was captured, and nothing of it being destroyed',
+    'and we are told of the plunder, the revolt, and that it was captured, and nothing of it being destroyed',
     toldVictim,
     [
+      // Our treasury's share for the city, as v474.05 takes on every capture (#1004).
+      ['City.plundered', true, victim.name()],
       ['Diplomat.incited', false, victim.name()],
       ['City.captured-from-us', true, victim.name()],
     ]
