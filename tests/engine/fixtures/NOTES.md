@@ -733,3 +733,9 @@ attack by a land unit aboard a ship (#1606). These change no rule count.
 
 The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call counts are unchanged: no city in the
 50 turns has a Courthouse, is founded on a Mine, or is attacked from a ship.
+
+## Accepted change: corruption, ships and treaty partners, railroads by hand, a new city's square, and Diplomats (#1617, #1619, #1134, #1135, #972)
+
+- **New rules (1206 → 1210 at every checkpoint):** two `FreeRailroadMove`, civ1-unit's by-hand rule and civ1-enhanced's "Railroads for everyone", which supersedes it (#1134). One `Created`: civ1-unit stops work a new city's square may not have (#1135). One `TechnologyStolen`: civ1-unit reports a theft that finds nothing (#972).
+- **The game itself changes from turn 10:** corruption uses v474.05's divisors and the 32-square cap, and the trade split rounds as v474.05 (#1617). That moves every city's trade, and so the checksums (`3fa76a42 / ce1d4375 / 7e91fe4f`), the state and the DTO. The turn-1 checksum is unchanged.
+- **Random calls by turn 50:** 8771 → 8756, as the changed trade sends the game down another path. The ship captures (#1619) and the Diplomats' changes (#972) aren't separated out here: the soak covers them.

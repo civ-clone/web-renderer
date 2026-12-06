@@ -17,6 +17,7 @@ import Government from '@civ-clone/core-government/Government';
 import Naval from '@civ-clone/base-unit-type-naval/Naval';
 import Player from '@civ-clone/core-player/Player';
 import PlayerGovernment from '@civ-clone/core-government/PlayerGovernment';
+import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import SingleUse from '@civ-clone/base-unit-trait-single-use/SingleUse';
 import Spaceship from '@civ-clone/core-spaceship/Spaceship';
 import TradeMissions from '@civ-clone/base-unit-trait-trade-missions/TradeMissions';
@@ -35,6 +36,7 @@ import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as interactionRegistryInstance } from '@civ-clone/core-diplomacy/InteractionRegistry';
 import { instance as playerGovernmentRegistryInstance } from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
+import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
 import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegistry';
 import { instance as spaceshipRegistryInstance } from '@civ-clone/core-spaceship/SpaceshipRegistry';
 import startCounting from './lib/counters';
@@ -65,6 +67,14 @@ class Barbarians {}
 const unitOf = (Type: typeof Unit, ...traits: unknown[]): Unit =>
   Object.assign(Object.create(Type.prototype), {
     hasTrait: (Trait: unknown): boolean => traits.includes(Trait),
+  });
+
+// A player's research that has completed `advances`, made without a player's rules: only its player and what it has
+//  completed are read.
+const researchOf = (player: Player, ...advances: unknown[]): PlayerResearch =>
+  Object.assign(Object.create(PlayerResearch.prototype), {
+    player: () => player,
+    complete: () => advances,
   });
 
 // A spaceship of `player`'s, launched and landed as asked.
@@ -199,6 +209,16 @@ const spaceshipOf = (
   engine.emit('player:government:collapsed', second, {});
   engine.emit('player:respawned', second, null);
 
+  // The advances known, read at the end: three for the first player, two for the barbarians (the soak sums theirs),
+  //  one for the second; the fourth has no research at all. The barbarians are a player of the game, as they are in
+  //  one.
+  playerRegistryInstance.register(barbarians);
+  playerResearchRegistryInstance.register(
+    researchOf(first, {}, {}, {}),
+    researchOf(barbarians, {}, {}),
+    researchOf(second, {})
+  );
+
   const report = counting.report(),
     of = (player: Player) =>
       report.players.find(({ id }) => id === player.id())!;
@@ -292,6 +312,17 @@ const spaceshipOf = (
       respawns: 1,
       respawned: 1,
     }
+  );
+
+  expect(
+    'the advances each player knows, the barbarians as barbarians, and none for a player without research',
+    [
+      of(first).advancesKnown,
+      [of(barbarians).barbarian, of(barbarians).advancesKnown],
+      of(second).advancesKnown,
+      of(fourth).advancesKnown,
+    ],
+    [3, [true, 2], 1, 0]
   );
 
   if (failures.length > 0) {

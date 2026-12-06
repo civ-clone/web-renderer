@@ -19,6 +19,7 @@ import Player from '@civ-clone/core-player/Player';
 import Game from '@civ-clone/ui-worker-client/Game';
 import civOnePlugins from './lib/plugins';
 import { execFileSync } from 'child_process';
+import { writeSync } from 'fs';
 import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
 import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
@@ -272,8 +273,21 @@ const play = (name: string, setup: Setup): void => {
     },
     wait = (ms: number): Promise<void> =>
       new Promise((resolve) => setTimeout(resolve, ms)),
+    // The report goes out whole before the process exits: a write to a pipe is asynchronous on macOS, so exiting
+    //  straight after `process.stdout.write` cuts a report longer than the pipe's 64 KiB off there.
     finish = (): never => {
-      process.stdout.write(JSON.stringify(report) + '\n');
+      const output = Buffer.from(JSON.stringify(report) + '\n');
+
+      for (let written = 0; written < output.length; ) {
+        try {
+          written += writeSync(1, output, written);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'EAGAIN') {
+            throw error;
+          }
+        }
+      }
+
       process.exit(0);
     },
     sentCount = (channel: string, paused?: boolean): number =>

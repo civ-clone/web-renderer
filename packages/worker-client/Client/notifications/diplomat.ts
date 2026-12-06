@@ -46,6 +46,15 @@ export const diplomatNotifications: NotificationTable = [
           }),
   ],
 
+  // v474.05 tells only the thief when its Diplomat finds nothing new to steal (civd `DIPLOMAT.C` `dip_menu`, #972).
+  [
+    'city:no-technology-found',
+    (ctx: NotificationContext, city: City, thief: Player) =>
+      ctx.view.owns(thief)
+        ? new Notification('Diplomat.no-technology-found', { city })
+        : null,
+  ],
+
   [
     'city:sabotaged',
     (ctx: NotificationContext, city: City, saboteur: Player, target: unknown) =>

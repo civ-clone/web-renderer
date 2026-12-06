@@ -76,6 +76,11 @@ i18next.addResources('en', 'ruleset', {
   'civ1-enhanced.railroads-in-cities.name': 'Cities can have a Railroad',
   'civ1-enhanced.railroads-in-cities.description':
     'Settlers can build a Railroad on a city’s square, and a unit moves along a railroad for free only between two squares that both have one. In the original, a city can’t have a Railroad, and a unit leaving a railroad moves for free onto any square with a road, so a train enters a city for free and leaves it for a road move.',
+  // #1134
+  'civ1-enhanced.railroads-for-everyone.name':
+    'Every unit moves along a railroad for free',
+  'civ1-enhanced.railroads-for-everyone.description':
+    'Every unit, a computer player’s or one on a goto too, moves along a railroad for free. In the original, only your own units do, and only when you move them by hand: a unit on a goto, and every computer player’s unit, pays a road move for each step.',
   // #847
   'civ1-enhanced.coastal-wonders.name':
     'Only a coastal city can build the Colossus, the Lighthouse, Magellan’s Expedition or Darwin’s Voyage',

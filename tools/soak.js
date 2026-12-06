@@ -326,6 +326,7 @@ const totals = (counters) => {
     spaceshipParts: 0,
     spaceshipsLaunched: 0,
     spaceshipsArrived: 0,
+    barbarianAdvances: 0,
   };
 
   counters.players.forEach((player) => {
@@ -347,6 +348,10 @@ const totals = (counters) => {
     ].forEach((key) => {
       sum[key] += player[key] ?? 0;
     });
+
+    if (player.barbarian) {
+      sum.barbarianAdvances += player.advancesKnown ?? 0;
+    }
   });
 
   return { ...sum, game: counters.game };
@@ -380,7 +385,7 @@ const describeTotals = (sum, indent) => {
     `treaties: ceasefire ${game.ceasefire}, peace ${game.peace}, alliance ${game.alliance}, war ${game.war}`,
     `units built ${sum.unitsBuilt}: ${list(sum.unitsBuiltByKind)}`,
     `space: Apollo ${sum.apolloBuilt}, parts ${sum.spaceshipParts}, launched ${sum.spaceshipsLaunched}, arrived ${sum.spaceshipsArrived}`,
-    `barbarians: raids at sea ${game.barbarianRaidsAtSea}, uprisings ${game.barbarianUprisings}, from huts ${game.barbarianHuts}, landings ${game.barbarianLandings}, cities taken ${game.citiesTakenByBarbarians}, ransoms ${game.barbarianRansoms}`,
+    `barbarians: raids at sea ${game.barbarianRaidsAtSea}, uprisings ${game.barbarianUprisings}, from huts ${game.barbarianHuts}, landings ${game.barbarianLandings}, cities taken ${game.citiesTakenByBarbarians}, ransoms ${game.barbarianRansoms}, advances known ${sum.barbarianAdvances}`,
     `civil wars ${game.civilWars}, global warmings ${game.globalWarmings}, meltdowns ${game.nuclearMeltdowns}, respawns ${game.respawns}`,
   ]
     .map((text) => `${indent}${text}`)
