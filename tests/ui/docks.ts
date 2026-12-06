@@ -16,6 +16,7 @@ import {
 } from '@civ-clone/ui-map-3d/overlay/docks';
 import overlayFor from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import {
+  LIGHTHOUSE,
   OverlayPlace,
   layOverlay,
   soup,
@@ -383,9 +384,10 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
 // The city's plan has docks with a Harbour and the sea beside it, and none with either missing; a sea square beside it
 //  knows of its pier, where its quay is and which side it's on, unless it has none that reaches it; its whale keeps
 //  clear of the pier's line, moved for it where it'd stand on it; and the city's square's shapes have a deck over the
-//  water, at its height, with them, and nothing over the water without; past a river through it, at the sea.
+//  water, at its height, and a lighthouse on it, with them, and nothing over the water without; past a river through
+//  it, at the sea.
 {
-  const city = (buildings: string[]) =>
+  const city = (buildings: string[], era?: Era) =>
       ({
         terrain: { _: 'Grassland', features: [] },
         improvements: [],
@@ -396,7 +398,7 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
           id: 'City-Port',
           name: 'Port',
           growth: { size: 6 },
-          player: {},
+          player: era === undefined ? {} : { era },
           improvements: buildings.map((_) => ({ _ })),
         },
       } as unknown as Parameters<typeof overlayFor>[0]),
@@ -454,25 +456,59 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       ],
       period: { u: 32, v: null },
     },
-    // The heights of the shapes' points that lie over the water and above it, past where the town ends.
+    // The shapes' points that lie over the water and above it, past where the town ends, as [u, height, v].
     overWater = (overlay: ReturnType<typeof overlayFor>) => {
       const laid = soup();
 
       layOverlay(overlay!, place, laid);
 
       const { positions } = laid,
-        heights: number[] = [];
+        over: [number, number, number][] = [];
 
       for (let at = 0; at < positions.length; at += 3) {
         if (positions[at + 2]! > 5.5 + 0.45 && positions[at + 1]! > 0) {
-          heights.push(positions[at + 1]!);
+          over.push([positions[at]!, positions[at + 1]!, positions[at + 2]!]);
         }
       }
 
-      return heights;
+      return over;
     },
-    decked = overWater(withDocks),
+    decked = overWater(withDocks).map(([, y]) => y),
     plain = overWater(without),
+    // Over its deck, and its bollards: its lighthouse alone, each era's, rising from one spot, inside the pier's
+    //  width (its gallery a little wider), to a beacon's height or a tower's, on the pier's line and as far from a
+    //  ship at the quay, the sea square's middle, as it keeps.
+    lit = ([undefined, 'medieval', 'modern'] as const).map((era) => {
+      const tall = overWater(overlayFor(city(['Harbour'], era), [sea])!).filter(
+          ([, y]) => y > DOCKS.deck + 0.012
+        ),
+        spread = tall.reduce(
+          (most, [u, , v]) =>
+            tall.reduce(
+              (far, [ou, , ov]) => Math.max(far, Math.hypot(u - ou, v - ov)),
+              most
+            ),
+          0
+        );
+
+      const [mu, mv] = [0, 2].map(
+          (axis) =>
+            tall.reduce((sum, point) => sum + point[axis]!, 0) / tall.length
+        ) as [number, number],
+        aside = Math.abs(mu - 5.5);
+
+      return (
+        tall.length > 0 &&
+        spread <= DOCKS.width * LIGHTHOUSE.foot * LIGHTHOUSE.reach + 1e-6 &&
+        Math.abs(aside - DOCKS.aside) <=
+          (DOCKS.width * (1 - LIGHTHOUSE.foot)) / 2 + 1e-3 &&
+        Math.hypot(mu - 5.5, mv - 6.5) >= LIGHTHOUSE.clear - 2e-3 &&
+        Math.max(...tall.map(([, y]) => y)) >=
+          DOCKS.deck +
+            (era === 'modern' ? LIGHTHOUSE.tower : LIGHTHOUSE.beacon) -
+            1e-6
+      );
+    }),
     // On a square with a river across the street's line north (`riverAt`), as `Land` gives it its rivers, the sea to
     //  the north: how near the middle, up the street, the points laid with docks and not without come.
     riverDeck = (() => {
@@ -554,7 +590,8 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       whales.every(({ lined, clear }) => lined && clear),
       whales.some(({ moved }) => moved),
       decked.length > 0,
-      near(Math.max(...decked)) <= near(DOCKS.deck + 0.012),
+      decked.some((y) => near(y) === near(DOCKS.deck)),
+      lit,
       plain.length,
       // Past the river's water, which ends at the square's edge, 0.5.
       riverDeck > 0.5,
@@ -572,6 +609,7 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       true,
       true,
       true,
+      [true, true, true],
       0,
       true,
     ]

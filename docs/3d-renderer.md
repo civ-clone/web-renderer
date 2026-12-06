@@ -2206,8 +2206,9 @@ Landmark buildings replace ordinary lots near the middle:
     geometry, each a pier either side and a round arch between), and, where there's room, over a row of larger ones
     under them down to the ground, as the Pont du Gard's are. Its water runs along its top between two lips. A pier
     fills each bend, and each joint, laid by one of the two squares alone, or by the run's where it meets its city's
-    square. At a spring, a spring house: a stone tower over its channel under a stone pyramid; at a river, a pier. Pale stone in every era, in courses (`FACADE.masonry`). What's laid after it
-    keeps off it, as off a road, and it's hidden with the towns.
+    square. At a spring, a spring house: a stone tower over its channel under a stone pyramid; at a river, a pier.
+    Pale stone in every era, in courses (`FACADE.masonry`). What's laid after it keeps off it, as off a road, and it's
+    hidden with the towns.
 - **Rivals' cities:** only the landmarks the rules make public (D9): their walls, for now.
 - **The palace:** a capital's palace takes the middle.
   - **As built (4.2, third part;** `overlay/landmarks.ts`, sited by `sprawl.ts`, built by `overlayMesh.ts`'s `palace`):
@@ -2309,6 +2310,12 @@ Landmark buildings replace ordinary lots near the middle:
     (`DOCK_LOOKS`): timber on timber piles to the medieval, with no era too; a stone mole built up from the sea's
     floor in the renaissance; and concrete on concrete piles with a head across its end, for ships to lie alongside,
     in the industrial and modern eras.
+  - **A lighthouse** (`lighthouse` in `overlayMesh.ts`, `LIGHTHOUSE`) stands on the deck, its foot 0.7 of the deck's
+    width, inside it, as near the end as keeps its middle 0.47 from the sea square's middle, past a ship's bow as it
+    turns there and a Carrier's flight deck turned to a corner; a pier too short for that has none. Up to the medieval
+    era, and with no era, a round beacon of stone 0.09 tall, drawn in as it rises, its fire burning on top; from the
+    renaissance (`BANDED`) a tower 0.12 tall painted in four bands, white and red, each drawn in as the whole is, so
+    each meets the next, under a lit lantern with a dark gallery round its foot and a red cap.
   - **Not yet:**
     - A city on Hills or Mountains whose quay is across an edge, a square's width away (every quay on the hex grid, and
       on the square and staggered-iso grids those that aren't on a corner), has no pier: its land runs further out,
@@ -2322,7 +2329,8 @@ Landmark buildings replace ordinary lots near the middle:
       houses round it; and a Carrier at the quay, turned to a corner, over the end of its head.
     - Some pass over it, above its deck: a ship coming in to the quay from another sea square, its bow as it turns at
       the quay's middle; a Trireme's oars, sailing along the street; and a Carrier's flight deck, at the quay or sailing
-      along the street, over its head.
+      along the street, over its head. A Trireme's oars reach a little past the deck's inner edge, so they cut the
+      foot of a beacon as it sails past.
     - Two cities side by side, a corner of the sea between them, can have their piers cross (#1468).
     - On a city whose own land is low, as Swamp or River can be, the land's under the water as far in as the pier
       may start, so it starts there, short of the dry land.

@@ -3270,7 +3270,8 @@ const PIER_FOOT = -0.06,
 /**
  * A city's docks, a Harbour's (`docks.ts`): its pier out from its quay's shore, beside the street down to it, built in
  *  its era: its deck, held up by piles or a stone mole down into the water, with bollards along its edges, and, a
- *  deep-water one, a head across its end. None where the land doesn't meet the water near enough (`pierOf`).
+ *  deep-water one, a head across its end; and a lighthouse at its end (`lighthouse`). None where the land doesn't meet
+ *  the water near enough (`pierOf`).
  */
 const docks = (layer: Layer, plan: CityPlan): void => {
   const [quay] = quayOf(layer.place, plan.sea),
@@ -3334,13 +3335,38 @@ const docks = (layer: Layer, plan: CityPlan): void => {
     }
   }
 
-  // Bollards along both its edges, evenly, clear of its ends.
+  // Where its lighthouse stands: as near its end as keeps clear of a ship at the quay, on its deck; or nowhere, where
+  //  it's too short.
+  const ship = layer.place.toward(quay!),
+    foot = (DOCKS.width * LIGHTHOUSE.foot) / 2,
+    // How far back from its end, along it, its middle stands, so it's `LIGHTHOUSE.clear` from the ship's spot.
+    aside = Math.abs(
+      (ship[0] - to[0]) * across[0] + (ship[1] - to[1]) * across[1]
+    ),
+    out = (ship[0] - to[0]) * along[0] + (ship[1] - to[1]) * along[1],
+    back = Math.max(
+      foot,
+      Math.sqrt(Math.max(0, LIGHTHOUSE.clear ** 2 - aside ** 2)) - out
+    ),
+    light: [number, number] | null =
+      back + foot <= length
+        ? [to[0] - along[0] * back, to[1] - along[1] * back]
+        : null;
+
+  // Bollards along both its edges, evenly, clear of its ends and its lighthouse.
   const bollards = Math.max(1, Math.floor(length / BOLLARD.apart)),
     edge = DOCKS.width / 2 - BOLLARD.across;
 
   for (let b = 1; b <= bollards; b++) {
     [-1, 1].forEach((side) => {
       const [bu, bv] = at(b / (bollards + 1), side * edge);
+
+      if (
+        light !== null &&
+        Math.hypot(bu - light[0], bv - light[1]) < foot + BOLLARD.across
+      ) {
+        return;
+      }
 
       layer.solid(
         cylinder,
@@ -3381,6 +3407,154 @@ const docks = (layer: Layer, plan: CityPlan): void => {
       );
     });
   }
+
+  // Its lighthouse.
+  if (light !== null) {
+    lighthouse(layer, light, plan.era);
+  }
+};
+
+/**
+ * A lighthouse's size, in squares: how wide its tower is at its foot, of its pier's width; how tall it stands over the
+ *  deck, a beacon's and a tower's with a lantern; how many bands of colour a banded one is painted in, up it; and how
+ *  tall its lantern, its gallery and its cap are, and how far its gallery reaches out, of its tower's top; and how
+ *  far its middle keeps from where a ship at its quay stands, past a ship's bow as it turns there and a Carrier's
+ *  flight deck turned to a corner.
+ */
+export const LIGHTHOUSE = {
+  foot: 0.7,
+  beacon: 0.09,
+  tower: 0.12,
+  bands: 4,
+  lantern: 0.016,
+  gallery: 0.004,
+  cap: 0.014,
+  reach: 1.4,
+  clear: 0.47,
+} as const;
+
+/**
+ * Each era's lighthouse: a stone beacon, its fire burning on top, up to the medieval; a tower painted in bands, under
+ *  a lantern of glass, a gallery round it and a cap, from the renaissance.
+ */
+export const LIGHTHOUSE_LOOKS = {
+  beacon: { stone: '#bfb3a0', fire: '#f2a33a' },
+  banded: {
+    bands: ['#f1efe9', '#b8322a'],
+    lantern: '#f6d77a',
+    gallery: '#3a3a3a',
+    cap: '#b8322a',
+  },
+} as const;
+
+// Which eras' lighthouses are towers painted in bands, rather than beacons of stone.
+const BANDED: { readonly [era in NonNullable<CityPlan['era']>]: boolean } = {
+  ancient: false,
+  classical: false,
+  medieval: false,
+  renaissance: true,
+  industrial: true,
+  modern: true,
+};
+
+// Round shapes drawn in towards their tops, a unit each way, by how wide their tops are of their feet.
+const tapers = new Map<number, BufferGeometry>();
+
+/** A round shape drawn in towards its top, a unit each way, its top `ratio` as wide as its foot. */
+const taperOf = (ratio: number): BufferGeometry => {
+  let made = tapers.get(ratio);
+
+  if (made === undefined) {
+    made = new CylinderGeometry(ratio / 2, 0.5, 1, 16);
+    tapers.set(ratio, made);
+  }
+
+  return made;
+};
+
+/**
+ * A lighthouse on a city's pier (`docks.ts`), its middle at `[lu, lv]`, standing on its deck, inside its width: up to the medieval era a round beacon of stone, drawn in as it rises, its fire on top;
+ *  from the renaissance a tower painted in bands, white and red, under a lit lantern, a gallery round its foot and a
+ *  red cap.
+ */
+const lighthouse = (
+  layer: Layer,
+  [lu, lv]: readonly [number, number],
+  era?: CityPlan['era'] | null
+): void => {
+  const foot = DOCKS.width * LIGHTHOUSE.foot,
+    deck = DOCKS.deck,
+    banded = era ? BANDED[era] : false,
+    tall = banded ? LIGHTHOUSE.tower : LIGHTHOUSE.beacon,
+    top = deck + tall,
+    // How wide it is at `height` over the deck: drawn in to 0.72 of its foot at its top, as its tower's shape is.
+    wideAt = (height: number): number => foot * (1 - 0.28 * (height / tall));
+
+  if (!banded) {
+    const { stone, fire } = LIGHTHOUSE_LOOKS.beacon,
+      flame = foot * 0.45;
+
+    layer.solid(
+      taperOf(0.72),
+      [lu, deck + tall / 2, lv],
+      [foot, tall, foot],
+      stone,
+      [0, 0, 0],
+      'XYZ',
+      landmarkDetail(FACADE.masonry, tall / 6, deck, true)
+    );
+    layer.solid(
+      cone,
+      [lu, top + flame / 2, lv],
+      [wideAt(tall) * 0.6, flame, wideAt(tall) * 0.6],
+      fire
+    );
+
+    return;
+  }
+
+  const { bands, lantern, gallery, cap } = LIGHTHOUSE_LOOKS.banded,
+    each = tall / LIGHTHOUSE.bands;
+
+  // Its tower, a band at a time, each drawn in as the whole is, so each meets the next.
+  for (let band = 0; band < LIGHTHOUSE.bands; band++) {
+    const below = band * each,
+      wide = wideAt(below);
+
+    layer.solid(
+      taperOf(wideAt(below + each) / wide),
+      [lu, deck + below + each / 2, lv],
+      [wide, each, wide],
+      bands[band % bands.length]!
+    );
+  }
+
+  // Its gallery, a disc reaching out round the lantern's foot, the lantern lit, and its cap.
+  const crown = wideAt(tall),
+    out = crown * LIGHTHOUSE.reach;
+
+  layer.solid(
+    cylinder16,
+    [lu, top + LIGHTHOUSE.gallery / 2, lv],
+    [out, LIGHTHOUSE.gallery, out],
+    gallery
+  );
+  layer.solid(
+    cylinder16,
+    [lu, top + LIGHTHOUSE.gallery + LIGHTHOUSE.lantern / 2, lv],
+    [crown * 0.8, LIGHTHOUSE.lantern, crown * 0.8],
+    lantern
+  );
+  layer.solid(
+    cone,
+    [
+      lu,
+      top + LIGHTHOUSE.gallery + LIGHTHOUSE.lantern + LIGHTHOUSE.cap / 2,
+      lv,
+    ],
+    [crown, LIGHTHOUSE.cap, crown],
+    cap
+  );
 };
 
 /** How tall a building stands: its storeys, each `storey` tall, and how high its roof rises over its eaves (`rise`). */
