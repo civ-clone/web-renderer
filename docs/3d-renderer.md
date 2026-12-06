@@ -2477,19 +2477,22 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     its square where its run is only that square (below).
     - Each part is laid in the site's own frame, its front facing the square's middle, and scaled with the site from
       the largest footing. None reaches past its footing, and none is taller than 0.3, as the plain one.
+    - Each is measured up from the highest of the ground under the site, as a house's storeys are, and each part on
+      the ground is carried down to the lowest of it, a skirt in its own colour, as a house's walls are: so on a slope
+      none is sunk into the high side and none has a gap under it on the low. It has no plinth.
     - One the table doesn't know is the plain one: a platform of pale stone, a step at a time, with an obelisk on it.
   - **A set's model** (`names.wonder`, §10): where a set of models draws a Wonder, it's drawn with the earliest such
     set's model in place of its look: one copy, as a set's specials are (instanced, never thinned), on the same site,
     its box's middle on the site's, turned with it, as big as fits the site across and deep and no taller than 1.75 of
-    its width (`WONDER_TALL`), so a slender tower isn't shrunk to its footprint's height. On land it stands from the
-    lowest of the ground under its site, from the lowest of its box; at sea, its origin on the water's surface, its
-    waterline. Every Wonder but the Great Wall, whose run the map lays (below): the Pyramids, the Statue of Liberty,
-    Shakespeare's Theatre, Women's Suffrage, the Hoover Dam, King Richard's Crusade, Magellan's Expedition, Darwin's
-    Voyage, the Eiffel Tower and Copernicus' Observatory, from models-realistic-by; the Hanging Gardens, the Colossus,
-    the Lighthouse, the Great Library, the Oracle and Sun Tzu's War Academy, from models-0ad; Michelangelo's Chapel,
-    Marco Polo's Embassy, J.S. Bach's Cathedral, Leonardo's Workshop, Isaac Newton's College, Adam Smith's Trading Co.,
-    the United Nations, the Manhattan Project, the Apollo Program, SETI and the Cure for Cancer, from
-    models-realistic-cc0.
+    its width (`WONDER_TALL`), so a slender tower isn't shrunk to its footprint's height. On land its box's foot stands
+    halfway between the lowest of the ground under its site and the highest, so it's sunk no more into the high side
+    than it stands over the low; at sea, its origin on the water's surface, its waterline. Every Wonder but the Great
+    Wall, whose run the map lays (below): the Pyramids, the Statue of Liberty, Shakespeare's Theatre, Women's Suffrage,
+    the Hoover Dam, King Richard's Crusade, Magellan's Expedition, Darwin's Voyage, the Eiffel Tower and Copernicus'
+    Observatory, from models-realistic-by; the Hanging Gardens, the Colossus, the Lighthouse, the Great Library, the
+    Oracle and Sun Tzu's War Academy, from models-0ad; Michelangelo's Chapel, Marco Polo's Embassy, J.S. Bach's
+    Cathedral, Leonardo's Workshop, Isaac Newton's College, Adam Smith's Trading Co., the United Nations, the Manhattan
+    Project, the Apollo Program, SETI and the Cure for Cancer, from models-realistic-cc0.
   - **The Great Wall's run** (`wonders.ts`'s `wallRuns`, `walls.ts`): from its own square, its gate, along its city's
     edge each way, through the squares beside each across an edge, as far as two each way (`WALL_REACH`): each the next
     of its city's squares as far out as its own that a Wonder could stand on, with no special, and no Wonder's square;

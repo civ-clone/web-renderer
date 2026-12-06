@@ -4304,9 +4304,10 @@ const WONDER_SHAPES: { readonly [shape in WonderShape]: BufferGeometry } = {
 
 /**
  * One of your cities' Wonders, `name`, on its site (`wonders.ts`'s `wonderSiteOn`), as the built-in set's look for it
- *  (`wonderLooks.ts`): standing on the land from the lowest of it, sunk into the rest as a house's walls are, so it
- *  has no gap under it on a slope; or `afloat`, at the water's surface. Each part scaled with the site from the largest
- *  footing, turned with it to face the square's middle.
+ *  (`wonderLooks.ts`): standing on the land, its parts measured up from the highest of it, as a house's storeys are,
+ *  so none is sunk into a slope, and each part on the ground carried down to the lowest of it, a skirt in its own
+ *  colour, as a house's walls are, so none has a gap under it; or `afloat`, at the water's surface. Each part scaled
+ *  with the site from the largest footing, turned with it to face the square's middle.
  */
 const wonderPlaceholder = (
   layer: Layer,
@@ -4320,7 +4321,8 @@ const wonderPlaceholder = (
       width,
       depth,
     } = site,
-    floor = afloat ? 0 : siteGround(layer, site).low,
+    { low, base } = afloat ? { low: 0, base: 0 } : siteGround(layer, site),
+    floor = base,
     scale = width / WONDER_LOOK_FOOTING[0],
     cos = Math.cos(facing),
     sin = Math.sin(facing);
@@ -4328,8 +4330,9 @@ const wonderPlaceholder = (
   const model = layer.place.wonderModel?.(name) ?? null;
 
   // A set's model of it, in place of its look: as big as fits its site across and deep, and no taller than
-  //  `WONDER_TALL` of its width, its box's middle on the site's, turned with it; standing on the land from the lowest
-  //  of it, or at sea, its origin at the water's surface, its waterline. Drawn as a set's specials are, never thinned.
+  //  `WONDER_TALL` of its width, its box's middle on the site's, turned with it; standing on the land from halfway
+  //  between the lowest of it and the highest, so on a slope it's sunk no more into the high side than it stands over
+  //  the low; or at sea, its origin at the water's surface, its waterline. Drawn as a set's specials are, never thinned.
   if (model !== null) {
     const [ax, ay, az] = model.min,
       [bx, by, bz] = model.max,
@@ -4345,7 +4348,7 @@ const wonderPlaceholder = (
 
     laid.push(
       wu - (mx * cos + mz * sin),
-      afloat ? 0 : floor - ay * grown,
+      afloat ? 0 : (low + base) / 2 - ay * grown,
       wv - (mz * cos - mx * sin),
       grown,
       facing,
@@ -4414,6 +4417,18 @@ const wonderPlaceholder = (
             [tip, way, 0],
             'YXZ'
           );
+      }
+
+      // Its skirt, where it stands on the ground (but a ball, which only touches it): from its foot down to the lowest
+      //  of the ground under the site, as wide and deep as it is, round under a round part.
+      if (!afloat && y <= 0 && shape !== 'sphere' && floor - low > 1e-9) {
+        layer.solid(
+          ['cylinder', 'cone', 'dome'].includes(shape) ? cylinder : box,
+          [u, (low + floor) / 2, v],
+          [w, floor - low, d],
+          colour,
+          [0, way, 0]
+        );
       }
     }
   );
@@ -8778,8 +8793,8 @@ const woods = (layer: Layer, overlay: SquareOverlay, growth: Growth): void => {
 
 /**
  * Lays `overlay` for the square at `place` into `soup`. What stands on it (its mine, specials, hut, plants), where and
- *  with how much room, the lines across it they keep clear of, and its farm's buildings' footprints, which its fields
- *  keep clear of.
+ *  with how much room, the lines across it they keep clear of, its farm's buildings' footprints, which its fields
+ *  keep clear of, and the site of a Wonder that stands on it, if one does.
  */
 export const layOverlay = (
   overlay: SquareOverlay,
@@ -8793,6 +8808,7 @@ export const layOverlay = (
   ])[];
   grown: readonly (readonly [number, number, PlantKind])[];
   farm: readonly (readonly (readonly [number, number])[])[];
+  wonder?: Site;
 } => {
   const layer = new Layer(soup, place),
     { centre, radius } = place;
@@ -9097,7 +9113,13 @@ export const layOverlay = (
   // Once all that's laid has taken its room, where its fish swim.
   settleSwimmers(layer);
 
-  return { taken: layer.taken, lines: layer.lines, grown: layer.grown, farm };
+  return {
+    taken: layer.taken,
+    lines: layer.lines,
+    grown: layer.grown,
+    farm,
+    ...(wonder === null ? {} : { wonder }),
+  };
 };
 
 /** The overlay of a chunk whose corner is at (`u`, `v`): each of its squares' laid together, relative to the corner. */

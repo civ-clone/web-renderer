@@ -772,9 +772,14 @@ const hullOf = (points: readonly Point[]): Point[] => {
           cityAt: readonly [number, number],
           wonder: boolean,
           name = 'Pyramids'
-        ): { grown: number; stone: [number, number][]; top: number } => {
+        ): {
+          grown: number;
+          stone: [number, number][];
+          footing: [number, number][];
+          top: number;
+        } => {
           const into = soup(),
-            { grown } = layOverlay(
+            { grown, wonder: site } = layOverlay(
               overlayFor(
                 { terrain: forest, improvements: [], goodyHut: null } as never,
                 offsets.map((offset) => ({
@@ -811,6 +816,8 @@ const hullOf = (points: readonly Point[]): Point[] => {
           return {
             grown: grown.length,
             stone,
+            // Its site's corners, as it keeps clear.
+            footing: site === undefined ? [] : siteFootprint(site),
             top: Math.max(
               ...into.positions.filter((_, index) => index % 3 === 1)
             ),
@@ -929,7 +936,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
           into = soup(),
           sandstone = new Color('#d6bd85');
 
-        const { taken } = layOverlay(
+        const { wonder: placed } = layOverlay(
           overlayFor(
             { terrain: forest, improvements: [], goodyHut: null } as never,
             offsets.map((offset) => ({
@@ -947,8 +954,9 @@ const hullOf = (points: readonly Point[]): Point[] => {
 
         const laid = into.plants.get('pyramids') ?? [],
           [u, y, v, grown, facing] = laid as number[],
-          // Its site, as it's kept clear of: its middle, and as far as its corners reach from it.
-          [pu, pv, reach] = taken[taken.length - 1] ?? [0, 0, 0],
+          // Its site's outline, and how low its box's foot is: halfway between the lowest of the ground under it, a
+          //  hair under the flat ground here (`siteGround`), and the highest.
+          footing = placed === undefined ? [] : hullOf(siteFootprint(placed)),
           foot = y! + model.min[1] * grown!,
           // The box's corners, as the model's laid: turned its way, then scaled from its origin.
           corners = [model.min[0], model.max[0]].flatMap((x) =>
@@ -961,7 +969,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
             corners.reduce((sum, [cu]) => sum + cu, 0) / 4,
             corners.reduce((sum, [, cv]) => sum + cv, 0) / 4,
           ],
-          site = [pu, pv],
+          site = placed?.at ?? [Infinity, Infinity],
           // How wide its site is, as wide as the box at the most.
           across = (model.max[0] - model.min[0]) * grown!,
           look = Array.from({ length: into.colours.length / 3 }, (_, n) =>
@@ -975,11 +983,9 @@ const hullOf = (points: readonly Point[]): Point[] => {
 
         if (
           laid.length !== PLANT_NUMBERS ||
-          !corners.every(
-            ([cu, cv]) => Math.hypot(cu - pu, cv - pv) <= reach + 1e-6
-          ) ||
+          !corners.every((corner) => insideBy(footing, corner, -1e-6)) ||
           Math.hypot(middle[0]! - site[0]!, middle[1]! - site[1]!) > 0.01 ||
-          !(foot < 0 && foot > -0.01) ||
+          Math.abs(foot - -0.0025) > 1e-6 ||
           (model.max[1] - model.min[1]) * grown! >
             WONDER_TALL * across + 1e-9 ||
           look
@@ -990,6 +996,85 @@ const hullOf = (points: readonly Point[]): Point[] => {
             )}, its middle ${middle} on ${site}, look ${look}`
           );
         }
+      }
+
+      {
+        // On a slope across its site: none of its look sunk out of sight, every triangle of it but those lying level
+        //  reaching the ground under it or over it, and none with a gap under it, its lowest down to the lowest of the
+        //  ground there.
+        const sloped: OverlayPlace = {
+          ...place,
+          heightAt: (u) => (u - place.centre[0]) * 0.3,
+        };
+
+        [
+          'Oracle',
+          'Pyramids',
+          'GreatLibrary',
+          'ShakespearesTheatre',
+          'ApolloProgram',
+        ].forEach((name) => {
+          const into = soup(),
+            look = lookOf(name),
+            { wonder: placed } = layOverlay(
+              overlayFor(
+                { terrain: forest, improvements: [], goodyHut: null } as never,
+                offsets.map((offset) => ({
+                  offset,
+                  tile: {
+                    terrain: forest,
+                    improvements: [],
+                    city: null,
+                  } as never,
+                })),
+                { name, kind: 'land' }
+              )!,
+              sloped,
+              into
+            ),
+            corners = placed === undefined ? [] : siteFootprint(placed),
+            hull = hullOf(corners);
+          let buried = 0,
+            lowest = Infinity;
+
+          for (let at = 0; at < into.positions.length; at += 9) {
+            const points = [0, 1, 2].map((corner) => [
+              into.positions[at + corner * 3]!,
+              into.positions[at + corner * 3 + 1]!,
+              into.positions[at + corner * 3 + 2]!,
+            ]) as [number, number, number][];
+
+            if (
+              look.some((colour) =>
+                colour.every(
+                  (part, n) => Math.abs(into.colours[at + n]! - part) < 1e-4
+                )
+              ) &&
+              points.every(([u, , v]) => insideBy(hull, [u, v], -1e-6))
+            ) {
+              // Not a level face, as a skirt's foot is, under the ground where it's carried down to the lowest of it.
+              if (
+                points.some(([, y]) => Math.abs(y - points[0]![1]) > 1e-9) &&
+                points.every(([u, y, v]) => y < sloped.heightAt(u, v) - 1e-6)
+              ) {
+                buried++;
+              }
+
+              lowest = Math.min(lowest, ...points.map(([, y]) => y));
+            }
+          }
+
+          if (
+            corners.length === 0 ||
+            buried > 0 ||
+            lowest >
+              Math.min(...corners.map(([u, v]) => sloped.heightAt(u, v))) + 1e-6
+          ) {
+            faults.push(
+              `${topologyId}: ${name} on a slope, ${buried} of its triangles sunk, its lowest ${lowest}`
+            );
+          }
+        });
       }
 
       {
@@ -1015,7 +1100,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
 
       offsets.forEach((cityAt) => {
         const without = laid(cityAt, false),
-          { grown, stone } = laid(cityAt, true),
+          { grown, stone, footing } = laid(cityAt, true),
           [su, sv] = place.toward(cityAt),
           stand: [number, number] = [su, sv + IN_FRONT_OF_CITY],
           way = `${topologyId} city at ${cityAt}`;
@@ -1026,13 +1111,18 @@ const hullOf = (points: readonly Point[]): Point[] => {
           );
         }
 
-        if (stone.length === 0) {
+        if (stone.length === 0 || footing.length === 0) {
           faults.push(`${way}: no placeholder`);
         }
 
+        // Its look within its site.
+        if (!stone.every((point) => insideBy(hullOf(footing), point, -1e-6))) {
+          faults.push(`${way}: its look past its site`);
+        }
+
         {
-          // Its platform's outline, as far round as its stone reaches.
-          const hull = hullOf(stone),
+          // Its site's outline, all it keeps clear, not only as far as its look reaches.
+          const hull = hullOf(footing),
             fromMiddle = hullFrom(hull, place.centre, place.centre),
             fromWay = hullFrom(hull, place.centre, stand),
             fromStand = hullFrom(hull, stand, stand);
@@ -1681,12 +1771,20 @@ const hullOf = (points: readonly Point[]): Point[] => {
           const [x, y] = key.split(',').map(Number) as [number, number],
             [cu, cv] = land.layout.centre(x, y),
             points = stoneAt.get(key) ?? [],
-            // From its platform's outline, as far round as its stone reaches.
-            nearest = hullFrom(
-              hullOf(points.map(([u, , v]) => [u, v] as const)),
-              [cu, cv],
-              [cu, cv]
+            // Its site's outline, all it keeps clear, as it was laid.
+            footing = land.wonderFootings().get(key),
+            corners = footing === undefined ? [] : siteFootprint(footing),
+            hull = hullOf(corners),
+            nearest = hullFrom(hull, [cu, cv], [cu, cv]);
+
+          if (
+            corners.length === 0 ||
+            !points.every(([u, , v]) => insideBy(hull, [u, v], -1e-6))
+          ) {
+            faults.push(
+              `${topologyId} ${name} at ${key}: no site, or its look past it`
             );
+          }
 
           if (nearest < UNIT_ROOM + GAP - 1e-6) {
             faults.push(
@@ -1696,16 +1794,18 @@ const hullOf = (points: readonly Point[]): Point[] => {
             );
           }
 
-          if (points.some(([u, , v]) => land.heightAt(u, v) < 0)) {
+          if (
+            [...points.map(([u, , v]) => [u, v] as const), ...corners].some(
+              ([u, v]) => land.heightAt(u, v) < 0
+            )
+          ) {
             faults.push(`${topologyId} ${name} at ${key}: in the water`);
           }
 
-          // Its platform's footprint, as far round as its stone reaches, drawn in a little: no field under it, and no
-          //  farm on its square.
-          const hull = hullOf(points.map(([u, , v]) => [u, v] as const)),
-            under = (fieldsAt.get(key) ?? []).filter(([u, , v]) =>
-              insideBy(hull, [u, v], 0.005)
-            );
+          // Its site, drawn in a little: no field under it, and no farm on its square.
+          const under = (fieldsAt.get(key) ?? []).filter(([u, , v]) =>
+            insideBy(hull, [u, v], 0.005)
+          );
 
           if (under.length > 0) {
             faults.push(

@@ -67,7 +67,7 @@ import {
   linkKey,
   onTrunk,
 } from './overlay/routeLinks';
-import { quayOf } from './overlay/sprawl';
+import { Site, quayOf } from './overlay/sprawl';
 import wonderSites, {
   WallPiece,
   WonderCity,
@@ -161,6 +161,8 @@ class Land {
   #squaresByChunk: Map<string, [number, number][]> | null = null;
   // What was last laid on each square, by `x,y`, as `overlayFor` said: a chunk's made again only when one changes.
   #laid = new Map<string, string>();
+  // The site each Wonder on land was last laid on, by its square's `x,y` (`layOverlay`).
+  #wonderFootings = new Map<string, Site>();
   // Each chunk's overlay as it was last made, by `i,j`, with the towns shown and with them hidden: taken again rather
   //  than made again while its squares would be laid as they were then. Let go when the land it's laid on may move.
   #made = new Map<string, { shown?: Made; hidden?: Made }>();
@@ -851,7 +853,17 @@ class Land {
         making.done++;
 
         if (square !== null) {
-          layOverlay(square.overlay, square.place, making.laid);
+          const { wonder } = layOverlay(
+            square.overlay,
+            square.place,
+            making.laid
+          );
+
+          if (wonder === undefined) {
+            this.#wonderFootings.delete(`${x},${y}`);
+          } else {
+            this.#wonderFootings.set(`${x},${y}`, wonder);
+          }
         }
 
         if (making.done < making.squares.length && spent()) {
@@ -1159,6 +1171,11 @@ class Land {
       city: [round(cu - u, periodU), round(cv - v, periodV)],
       gate,
     };
+  }
+
+  /** The site each Wonder was last laid on, by its square's `x,y`: where it stands on it, and how wide and deep. */
+  wonderFootings(): ReadonlyMap<string, Site> {
+    return this.#wonderFootings;
   }
 
   /**
