@@ -885,75 +885,99 @@ expect(
   }
 );
 
-// Houses line the streets and the lanes: each beside one is set along it, its front `FRONTAGE` back from its edge,
-//  facing it, square to it; the rest face the plaza.
+// Houses line the streets and the lanes: in many cities, each beside one is set along one of those it's beside, its
+//  front `FRONTAGE` back from its edge, facing it, square to it (where a lane bends or crosses a street, the one its
+//  row was laid along may not be the nearest); the rest face the plaza.
 {
   const place = squareAt(5, 5),
     [u, v] = place.centre,
-    { streets, lanes, lots } = sprawl(
-      place,
-      planFor(citySeed('Lined'), 30, [east, north, west, south, [1, 1]]),
-      inFrontOf(place.centre)
-    ),
-    ways = [
-      ...streets.map((segment) => ({ segment, wide: STREET })),
-      ...lanes.flatMap(segmentsOf).map((segment) => ({ segment, wide: LANE })),
+    wayed: (readonly [number, number])[][] = [
+      [east, north, west, south, [1, 1]],
+      [east],
+      [north, west],
     ],
     // The way a lot faces.
     facingOf = ({ facing }: Lot) => [Math.sin(facing), Math.cos(facing)],
-    // The street or lane a lot's beside, if any: across from it, within its own width of its edge and the room left
-    //  round it, the nearest.
-    besideOf = (lot: Lot) =>
-      ways
-        .map(({ segment: [a, b], wide }) => {
+    faults: string[] = [];
+  let beside = 0,
+    laned = 0;
+
+  for (let city = 0; city < 60; city++) {
+    const { streets, lanes, lots } = sprawl(
+        place,
+        planFor(citySeed(`Lined-${city}`), 30, wayed[city % wayed.length]!),
+        inFrontOf(place.centre)
+      ),
+      ways = [
+        ...streets.map((segment) => ({ segment, wide: STREET })),
+        ...lanes
+          .flatMap(segmentsOf)
+          .map((segment) => ({ segment, wide: LANE })),
+      ],
+      // The streets and lanes a lot's beside: across from it, within its own width of the edge and the room left round
+      //  it.
+      besideOf = (lot: Lot) =>
+        ways.flatMap(({ segment: [a, b], wide }) => {
           const du = b[0] - a[0],
             dv = b[1] - a[1],
             t =
               ((lot.at[0] - a[0]) * du + (lot.at[1] - a[1]) * dv) /
-              (du * du + dv * dv);
+              (du * du + dv * dv),
+            off = fromSegment(lot.at, a, b);
 
-          return { a, b, wide, t, off: fromSegment(lot.at, a, b) };
-        })
-        .filter(
-          ({ t, off, wide }) =>
-            t >= 0 && t <= 1 && off <= wide / 2 + lot.width + GAP
-        )
-        .sort((a, b) => a.off - b.off)[0],
-    beside = lots.filter((lot) => besideOf(lot) !== undefined),
-    lined = beside.filter((lot) => {
-      const { a, b, wide, off } = besideOf(lot)!,
-        [fu, fv] = facingOf(lot),
-        length = Math.hypot(b[0] - a[0], b[1] - a[1]),
-        // How far along its way it faces: none, facing square to it; and towards it, not away.
-        along = Math.abs((fu * (b[0] - a[0]) + fv * (b[1] - a[1])) / length),
-        ahead = fromSegment([lot.at[0] + fu * off, lot.at[1] + fv * off], a, b);
+          return t >= 0 && t <= 1 && off <= wide / 2 + lot.width + GAP
+            ? [{ a, b, wide, off }]
+            : [];
+        });
 
-      return (
-        along < 1e-9 &&
-        ahead < off &&
-        Math.abs(off - (wide / 2 + FRONTAGE + lot.width / 2)) < 1e-9
-      );
-    }),
-    others = lots.filter((lot) => !beside.includes(lot)),
-    toPlaza = others.filter((lot) => {
-      const [fu, fv] = facingOf(lot),
-        out = Math.hypot(u - lot.at[0], v - lot.at[1]);
+    laned += lanes.length > 0 ? 1 : 0;
 
-      return (
-        Math.abs(fu - (u - lot.at[0]) / out) < 1e-9 &&
-        Math.abs(fv - (v - lot.at[1]) / out) < 1e-9
-      );
+    lots.forEach((lot, index) => {
+      const near = besideOf(lot),
+        [fu, fv] = facingOf(lot);
+
+      if (near.length === 0) {
+        const out = Math.hypot(u - lot.at[0], v - lot.at[1]);
+
+        if (
+          Math.abs(fu - (u - lot.at[0]) / out) > 1e-9 ||
+          Math.abs(fv - (v - lot.at[1]) / out) > 1e-9
+        ) {
+          faults.push(`city ${city} lot ${index}: not facing the plaza`);
+        }
+
+        return;
+      }
+
+      beside++;
+
+      const lined = near.some(({ a, b, wide, off }) => {
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]),
+          // How far along its way it faces: none, facing square to it; and towards it, not away.
+          along = Math.abs((fu * (b[0] - a[0]) + fv * (b[1] - a[1])) / length),
+          ahead = fromSegment(
+            [lot.at[0] + fu * off, lot.at[1] + fv * off],
+            a,
+            b
+          );
+
+        return (
+          along < 1e-9 &&
+          ahead < off &&
+          Math.abs(off - (wide / 2 + FRONTAGE + lot.width / 2)) < 1e-9
+        );
+      });
+
+      if (!lined) {
+        faults.push(`city ${city} lot ${index}: beside a way, not lined up`);
+      }
     });
+  }
 
   expect(
-    'houses line the streets and lanes: each beside one set along it, its front a little back from its edge, facing it, square to it, and the rest face the plaza',
-    [
-      beside.length >= 12,
-      lined.length,
-      toPlaza.length === others.length,
-      lanes.length > 0,
-    ],
-    [true, beside.length, true, true]
+    'houses line the streets and lanes: in many cities, each beside one set along it, its front a little back from its edge, facing it, square to it, and the rest face the plaza',
+    [faults.slice(0, 5), beside > 60 * 12, laned],
+    [[], true, 60]
   );
 }
 

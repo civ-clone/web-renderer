@@ -3112,9 +3112,15 @@ const city = (layer: Layer, plan: CityPlan): void => {
     segmentsOf(run).forEach(([from, to]) =>
       layer.strip(from, to, LANE, PAVING, LIFT.road, true)
     );
-    run
-      .slice(1, -1)
-      .forEach((at) => layer.disc(at, LANE / 2, PAVING, LIFT.road, 8, true));
+    // Its bends, and where a ring closes, its last point back on its first.
+    const closed =
+      run.length > 2 &&
+      run[0]![0] === run[run.length - 1]![0] &&
+      run[0]![1] === run[run.length - 1]![1];
+
+    (closed ? run.slice(0, -1) : run.slice(1, -1)).forEach((at) =>
+      layer.disc(at, LANE / 2, PAVING, LIFT.road, 8, true)
+    );
   });
   // Each building in its owner's era (`eras.ts`), on the same lots as in any other.
   const look = lookOf(plan.era);
