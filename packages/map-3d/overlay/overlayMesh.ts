@@ -426,6 +426,9 @@ export const SMOG_LIFT = [0.07, 0.16] as const;
 /** How far smog reaches from a square's middle, in its radius (as far as its nearest edge), past it so neighbours join. */
 export const SMOG_REACH = 1.4;
 
+/** How wide a colosseum's arena is, of the colosseum, where its seats come down to it. */
+export const ARENA = 0.5;
+
 // The shapes solids are made from: each a unit across, cut to size.
 const box = new BoxGeometry(1, 1, 1),
   cylinder = new CylinderGeometry(0.5, 0.5, 1, 8),
@@ -459,6 +462,53 @@ const box = new BoxGeometry(1, 1, 1),
     );
 
     made.rotateX(-Math.PI / 2);
+
+    return made;
+  })(),
+  // A cylinder open at both ends, smoother than a solid's: a colosseum's outer wall.
+  arenaWall = new CylinderGeometry(0.5, 0.5, 1, 16, 1, true),
+  // A solid cylinder as smooth: a colosseum's arena.
+  cylinder16 = new CylinderGeometry(0.5, 0.5, 1, 16),
+  // A colosseum's seats: open at both ends, drawn in from a half across at its top to `ARENA` of it at its foot, and
+  //  facing in, so it's seen from above, from inside it, and lit as a bowl.
+  bowl = (() => {
+    const made = new CylinderGeometry(
+        0.5,
+        ARENA / 2,
+        1,
+        16,
+        1,
+        true
+      ).toNonIndexed(),
+      positions = made.getAttribute('position'),
+      normals = made.getAttribute('normal');
+
+    for (let at = 0; at < positions.count; at += 3) {
+      [positions, normals].forEach((attribute) => {
+        const [x, y, z] = [
+          attribute.getX(at + 1),
+          attribute.getY(at + 1),
+          attribute.getZ(at + 1),
+        ];
+
+        attribute.setXYZ(
+          at + 1,
+          attribute.getX(at + 2),
+          attribute.getY(at + 2),
+          attribute.getZ(at + 2)
+        );
+        attribute.setXYZ(at + 2, x, y, z);
+      });
+    }
+
+    for (let at = 0; at < normals.count; at++) {
+      normals.setXYZ(
+        at,
+        -normals.getX(at),
+        -normals.getY(at),
+        -normals.getZ(at)
+      );
+    }
 
     return made;
   })(),
@@ -3135,7 +3185,8 @@ const city = (layer: Layer, plan: CityPlan): void => {
   lots.forEach((lot) => house(layer, lot, { look }));
 
   // Its landmarks (`landmarks.ts`), those it has where there's room for them: its palace, if it's the capital, its
-  //  temple, its marketplace and its factory; and what stands there, for its smoke and flags to keep clear of.
+  //  temple, its marketplace, its factory, its library, its colosseum and its cathedral; and what stands there, for its
+  //  smoke and flags to keep clear of.
   const landmarks = LANDMARKS.flatMap((landmark) => {
     const site = sites[landmark];
 
@@ -4272,6 +4323,287 @@ const factory = (
   ];
 };
 
+// A library's hall: how many of its era's storeys tall it is, how deep its porch is, of its depth, and how many columns
+//  stand along it; its dome's copper, and how wide its dome is, of the hall's depth.
+export const LIBRARY_STOREYS = 1.5,
+  LIBRARY_PORCH = 0.24,
+  LIBRARY_COLUMNS = 4,
+  LIBRARY_DOME = '#6f9a88',
+  LIBRARY_DOME_WIDE = 0.8;
+
+/**
+ * A library on its site, facing the city's middle: a hall a storey and a half tall, low among its era's houses, in its
+ *  era's walls (of stone where they're timber framed, and of mud brick where they're daub), with a porch across its
+ *  front, a row of pale stone columns on a stone floor under a pediment in its era's first roof colour; a ledge of
+ *  stone round its flat roof, and a copper dome over its middle. Standing on the land where it is, from the lowest of
+ *  it. Returns what stands there, as roofs, for what's laid round it to keep clear of.
+ */
+const library = (layer: Layer, site: Site, look: EraLook): Roof[] => {
+  const { facing, width, depth } = site,
+    { low, base } = siteGround(layer, site),
+    porch = depth * LIBRARY_PORCH,
+    hall = depth - porch,
+    // The hall's middle, behind its porch, and the porch's.
+    [hu, hv] = onSite(site, 0, -porch / 2),
+    [pu, pv] = onSite(site, 0, hall / 2),
+    eaves = base + look.storey * LIBRARY_STOREYS,
+    step = look.storey / 4,
+    lintel = look.storey / 4,
+    top = eaves + lintel,
+    column = width * TEMPLE_COLUMN,
+    rise = width * 0.15,
+    wide = hall * LIBRARY_DOME_WIDE;
+
+  layer.solid(
+    box,
+    [hu, (low + eaves) / 2, hv],
+    [width * WALLED, eaves - low, hall * WALLED],
+    look.walls[0]!,
+    [0, facing, 0],
+    'XYZ',
+    landmarkWalls(look, base, false, true) ??
+      landmarkDetail(FACADE.masonry, look.storey * MUD_BRICK, base)
+  );
+  // Its porch's floor, a step up, and its columns along its front.
+  layer.solid(
+    box,
+    [pu, (low + base + step) / 2, pv],
+    [width, base + step - low, porch],
+    TEMPLE_STONE,
+    [0, facing, 0],
+    'XYZ',
+    landmarkDetail(FACADE.masonry, look.storey, base)
+  );
+
+  for (let index = 0; index < LIBRARY_COLUMNS; index++) {
+    const [cu, cv] = onSite(
+      site,
+      ((index + 0.5) / LIBRARY_COLUMNS - 0.5) * (width - column),
+      depth / 2 - column
+    );
+
+    layer.solid(
+      post,
+      [cu, (base + step + eaves) / 2, cv],
+      [column, eaves - base - step, column],
+      TEMPLE_STONE,
+      [0, 0, 0],
+      'XYZ',
+      landmarkDetail(
+        FACADE.fluted,
+        (Math.PI * column) / FLUTES,
+        base + step,
+        true
+      )
+    );
+  }
+
+  // A ledge round its roof, over the hall and its porch, the porch's pediment over it, its gable to the front, and the
+  //  dome over the hall's middle.
+  layer.solid(
+    box,
+    [site.at[0], eaves + lintel / 2, site.at[1]],
+    [width, lintel, depth],
+    TEMPLE_STONE,
+    [0, facing, 0],
+    'XYZ',
+    landmarkDetail(FACADE.masonry, look.storey, base)
+  );
+  layer.solid(
+    prism,
+    [pu, top + rise / 3, pv],
+    [width / (Math.sqrt(3) / 2), porch, rise / 0.75],
+    look.roofs[0]!,
+    [-Math.PI / 2, facing, 0],
+    'YXZ',
+    landmarkRoof(look, width, top)
+  );
+  layer.solid(
+    cupola,
+    [hu, top, hv],
+    [wide, wide, wide],
+    LIBRARY_DOME,
+    [0, 0, 0],
+    'XYZ',
+    { ...landmarkRoof(look, wide, top, true), style: FACADE.slate }
+  );
+
+  return [
+    siteRoof(site, top, top + rise),
+    { at: [hu, hv], width: wide, eaves: top, peak: top + wide / 2 },
+  ];
+};
+
+// A colosseum's stone and its arena's sand; how tall its wall is, of its width, as low and wide as the Roman one, in
+//  any era, and how many rows of arches it has; and how high its arena's floor is, of its wall. How wide its arena
+//  is is `ARENA`, by the shapes, as its seats are made to it.
+export const COLOSSEUM_STONE = '#d6c6a2',
+  ARENA_SAND = '#d8bd86',
+  COLOSSEUM_TALL = 0.28,
+  COLOSSEUM_ROWS = 3,
+  ARENA_FLOOR = 0.15;
+
+/**
+ * A colosseum on its site: a low oval wall of pale stone, three rows of arches round it, and inside it, seats in tiers
+ *  down to an oval arena of sand, which show from above. Standing on the land where it is, from the lowest of it.
+ *  Returns what stands there, as a roof, for what's laid round it to keep clear of.
+ */
+const colosseum = (layer: Layer, site: Site, look: EraLook): Roof[] => {
+  const {
+      at: [cu, cv],
+      facing,
+      width,
+      depth,
+    } = site,
+    { low, base } = siteGround(layer, site),
+    tall = width * COLOSSEUM_TALL,
+    top = base + tall,
+    floor = base + tall * ARENA_FLOOR,
+    row = tall / COLOSSEUM_ROWS;
+
+  layer.solid(
+    arenaWall,
+    [cu, (low + top) / 2, cv],
+    [width, top - low, depth],
+    COLOSSEUM_STONE,
+    [0, facing, 0],
+    'XYZ',
+    landmarkDetail(FACADE.arcade, row, base, true)
+  );
+  // Its seats, in tiers, four to a row of arches, as a wall's courses are, and its arena, a hair over the seats' foot.
+  layer.solid(
+    bowl,
+    [cu, (floor + top) / 2, cv],
+    [width, top - floor, depth],
+    COLOSSEUM_STONE,
+    [0, facing, 0],
+    'XYZ',
+    landmarkDetail(FACADE.masonry, row, floor, true)
+  );
+  layer.solid(
+    cylinder16,
+    [cu, (low + floor) / 2 + 0.0005, cv],
+    [width * ARENA, floor - low, depth * ARENA],
+    ARENA_SAND,
+    [0, facing, 0]
+  );
+
+  return [siteRoof(site, top, top)];
+};
+
+// A cathedral's stone and its roofs' lead; how wide its nave is, of its width, and how many storeys it rises; its
+//  tower's width, of its width, and how many storeys it rises over the nave, and over the city's tallest buildings, at
+//  the least; and how tall its spire is, of the tower's width.
+export const CATHEDRAL_STONE = '#cfc7b6',
+  CATHEDRAL_ROOF = '#5a6068',
+  NAVE = 0.6,
+  NAVE_STOREYS = 3,
+  CATHEDRAL_TOWER = 0.5,
+  TOWER_OVER_NAVE = 3,
+  TOWER_OVER_CITY = 2,
+  SPIRE = 2.4;
+
+/**
+ * A cathedral on its site, facing the city's middle, of pale stone in any era, its tall windows in rows: a long nave
+ *  back from its front, three of its era's storeys tall under a steep roof of lead, crossed by a transept as tall, and
+ *  a square tower at its front, its spire over the city's tallest buildings, near its middle (`tier`, `tierFor`).
+ *  Standing on the land where it is, from the lowest of it. Returns what stands there, as roofs, for what's laid round
+ *  it to keep clear of.
+ */
+const cathedral = (
+  layer: Layer,
+  site: Site,
+  look: EraLook,
+  tier: number
+): Roof[] => {
+  const { facing, width, depth } = site,
+    { low, base } = siteGround(layer, site),
+    nave = width * NAVE,
+    tower = width * CATHEDRAL_TOWER,
+    long = depth - tower,
+    [nu, nv] = onSite(site, 0, -tower / 2),
+    [cu, cv] = onSite(site, 0, -tower / 2 - long * 0.15),
+    [tu, tv] = onSite(site, 0, depth / 2 - tower / 2),
+    eaves = base + look.storey * NAVE_STOREYS,
+    rise = nave * 0.8,
+    crown =
+      base +
+      look.storey *
+        Math.max(
+          NAVE_STOREYS + TOWER_OVER_NAVE,
+          look.storeys(tier + 2) + TOWER_OVER_CITY
+        ),
+    spire = tower * SPIRE,
+    walls = landmarkDetail(FACADE.stone, look.storey * 1.5, base),
+    lead = (wide: number, from: number): Facade => ({
+      ...landmarkRoof(look, wide, from),
+      style: FACADE.slate,
+    });
+
+  // Its nave, back from its tower, under two slopes to a ridge running back from its front.
+  layer.solid(
+    box,
+    [nu, (low + eaves) / 2, nv],
+    [nave, eaves - low, long],
+    CATHEDRAL_STONE,
+    [0, facing, 0],
+    'XYZ',
+    walls
+  );
+  layer.solid(
+    prism,
+    [nu, eaves + rise / 3, nv],
+    [nave / (Math.sqrt(3) / 2), long, rise / 0.75],
+    CATHEDRAL_ROOF,
+    [-Math.PI / 2, facing, 0],
+    'YXZ',
+    lead(nave, eaves)
+  );
+  // Its transept, across it, as wide as the site, as deep as the nave's wide, its ridge across, turned a quarter.
+  layer.solid(
+    box,
+    [cu, (low + eaves) / 2, cv],
+    [width, eaves - low, nave],
+    CATHEDRAL_STONE,
+    [0, facing, 0],
+    'XYZ',
+    walls
+  );
+  layer.solid(
+    prism,
+    [cu, eaves + rise / 3, cv],
+    [nave / (Math.sqrt(3) / 2), width, rise / 0.75],
+    CATHEDRAL_ROOF,
+    [-Math.PI / 2, facing + Math.PI / 2, 0],
+    'YXZ',
+    lead(nave, eaves)
+  );
+  // Its tower, at its front, and its spire, a four-sided cone turned an eighth to square with it.
+  layer.solid(
+    box,
+    [tu, (low + crown) / 2, tv],
+    [tower, crown - low, tower],
+    CATHEDRAL_STONE,
+    [0, facing, 0],
+    'XYZ',
+    walls
+  );
+  layer.solid(
+    pyramid,
+    [tu, crown + spire / 2, tv],
+    [tower * Math.SQRT2, spire, tower * Math.SQRT2],
+    CATHEDRAL_ROOF,
+    [0, facing + Math.PI / 4, 0],
+    'XYZ',
+    lead(tower, crown)
+  );
+
+  return [
+    siteRoof(site, eaves, eaves + rise),
+    { at: [tu, tv], width: tower, eaves: crown, peak: crown + spire },
+  ];
+};
+
 /** How each landmark the map draws (`landmarks.ts`) is built on its site, in its city's era, for the city's plan. */
 const BUILT: {
   readonly [landmark in Landmark]: (
@@ -4286,6 +4618,10 @@ const BUILT: {
   Marketplace: (layer, site, look, { seed }) =>
     marketplace(layer, site, look, seed),
   Factory: (layer, site, look, { tier }) => factory(layer, site, look, tier),
+  Library: (layer, site, look) => library(layer, site, look),
+  Colosseum: (layer, site, look) => colosseum(layer, site, look),
+  Cathedral: (layer, site, look, { tier }) =>
+    cathedral(layer, site, look, tier),
 };
 
 // How tall a set's model of a Wonder may stand, of its site's width: a slender tower's left room across rather than

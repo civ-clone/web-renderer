@@ -18,7 +18,8 @@ export type Roofing = 'hipped' | 'gabled' | 'conical' | 'flat';
  *  with windows (stucco), windows (brick and plaster), or bands of glass. Its roof: thatch, tile, slate, shingle or a
  *  concrete slab, each weathered in patches about half a roof across, which show at any distance, under courses which show only
  *  near, fading to their average further off. A landmark's own: masonry, blocks in courses, as fine as brick
- *  on a chimney; a column's fluting; a counter's planks; and an awning's stripes.
+ *  on a chimney; a column's fluting; a counter's planks; an awning's stripes; and an arcade, a row of arches each
+ *  storey, as round a colosseum.
  */
 export const FACADE = {
   daub: 0,
@@ -37,6 +38,7 @@ export const FACADE = {
   fluted: 14,
   planks: 15,
   stripes: 16,
+  arcade: 17,
 } as const;
 
 /** One of a building's looks' detail (`FACADE`). */

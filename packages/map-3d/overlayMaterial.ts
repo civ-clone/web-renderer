@@ -98,9 +98,9 @@ vec4 facadeDetail(vec4 facade, vec4 d) {
   // How far along and up change over a pixel, in storeys.
   float wa = facadeWidth(d, 1.0, 0.0) / storey;
   float wu = facadeWidth(d, 0.0, 1.0) / storey;
-  float is[17];
+  float is[18];
 
-  for (int at = 0; at < 17; at++) {
+  for (int at = 0; at < 18; at++) {
     is[at] = 1.0 - step(0.5, abs(style - float(at)));
   }
 
@@ -183,12 +183,20 @@ vec4 facadeDetail(vec4 facade, vec4 d) {
   float woodGrain = facadeNoise(vec2(along / (storey * 2.5), floors * 6.0), max(wa / 2.5, wu * 6.0));
   float planks = (1.0 - seams * 0.4) * (0.84 + woodGrain * 0.32) * (1.0 + w * 0.4);
   float stripes = mix(0.76, 1.24, facadeSpan(along / storey, wa, 0.25, 0.75)) * (1.0 + w * 0.3);
-  float landmark = is[13] * masonry + is[14] * fluted + is[15] * planks + is[16] * stripes;
+  // Arcade: a row of arches each storey, each in a bay a storey wide, its opening dark, a pier between each, and a
+  //  ledge at each floor; the arch's top rounded. Its openings cover about 0.42 of it, which it fades to further off.
+  float bay = fract(along / storey) - 0.5;
+  float inFloor = fract(floors);
+  float arched = step(length(vec2(bay / 0.3, max(inFloor - 0.55, 0.0) / 0.3)), 1.0) * step(0.08, inFloor);
+  float opening = mix(0.42, arched, facadeFade(max(wa, wu)));
+  float ledges = facadeLines(floors, wu, 0.05);
+  float arcade = (1.0 - opening * 0.6) * (1.0 - ledges * 0.2) * (1.0 + w * 0.5);
+  float landmark = is[13] * masonry + is[14] * fluted + is[15] * planks + is[16] * stripes + is[17] * arcade;
 
   vec3 scale = vec3(walls + landmark) + is[8] * thatch + is[9] * tile + is[10] * slate + is[11] * shingle +
     is[12] * concrete +
     vec3(1.0 - is[2] - is[3] - is[4] - is[5] - is[6] - is[7] - is[8] - is[9] - is[10] - is[11] - is[12] - is[13] -
-      is[14] - is[15] - is[16]);
+      is[14] - is[15] - is[16] - is[17]);
 
   return vec4(scale, is[6] * glass);
 }
