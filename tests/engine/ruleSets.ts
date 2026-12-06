@@ -6,7 +6,7 @@
 //  load puts it back, and that the civilopedia stops saying a unit goes obsolete in a game where it doesn't. And, with
 //  sets of its own in rules of its own (#954), that what is wrong with the sets goes to the page with each answer, and
 //  that a game is not started or loaded under sets with a problem that blocks. With the plugins again, the enhanced
-//  rules (`civ1-enhanced`, #954, #959, #960): where play departs from the original, each of the twenty-one a set that a
+//  rules (`civ1-enhanced`, #954, #959, #960): where play departs from the original, each of the twenty-three a set that a
 //  game can switch back, as it starts (all on but four new variants: the Hydro Plant on its own square, SDI Defense
 //  sparing its city, defectors staying veteran, the barbarians' activity), switched, started, saved and loaded. The
 //  barbarians' activity (#1008) is a choice of level beneath its set, named and described, and a level drawn at random
@@ -45,6 +45,8 @@ import {
   RAILROADS_FOR_EVERYONE,
   COASTAL_WONDERS,
   RANDOM_SPECIAL_RESOURCES,
+  RANDOM_HUTS,
+  ANY_HUT_OUTCOME,
   SDI_DEFENSE_SPARES_CITIES,
   SETTLERS_WAIT_FOR_SIZE_TWO,
   STARTING_ADVANCES_COUNT,
@@ -137,6 +139,13 @@ import {
   TO_GRASSLAND,
 } from '@civ-clone/civ1-world/Rules/Tile/terrain-changed';
 import { PATTERNED_FEATURES } from '@civ-clone/civ1-world/Rules/World/built';
+import {
+  ANY_OUTCOME_RULES,
+  DISTRIBUTION_RULES,
+  PATTERNED_HUTS_RULE,
+  RANDOM_HUTS_RULE,
+  SLOT_RULES,
+} from '@civ-clone/civ1-goody-hut/RuleIds';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 
 const failures: string[] = [];
@@ -454,6 +463,19 @@ const check = async (): Promise<void> => {
         ],
         [PATTERNED_FEATURES, PATTERNED_TERRAIN_CHANGED],
       ],
+      // #1630: today's huts, placed at random, on to start with, in place of v474.05's, by each square's position.
+      [
+        RANDOM_HUTS,
+        [RANDOM_HUTS_RULE, ...Object.values(DISTRIBUTION_RULES)],
+        PATTERNED_HUTS_RULE,
+      ],
+      // #655: today's odds, any outcome a hut can give, each as likely, on to start with, in place of v474.05's four
+      //  slots.
+      [
+        ANY_HUT_OUTCOME,
+        Object.values(ANY_OUTCOME_RULES),
+        Object.values(SLOT_RULES),
+      ],
     ],
     // The new variants, each off to start with.
     startsOff = [
@@ -497,7 +519,7 @@ const check = async (): Promise<void> => {
     asStarted = ruleSetsData(null);
 
   expect(
-    'the enhanced rules are a set the setup is told of, mixed: four new variants off, the other seventeen on, as a game starts; nothing is chosen, and nothing is wrong',
+    'the enhanced rules are a set the setup is told of, mixed: four new variants off, the other nineteen on, as a game starts; nothing is chosen, and nothing is wrong',
     [enhanced(asStarted.sets), asStarted.choices, asStarted.problems],
     [['set', 'mixed', true, drawn(asPlayed)], [], []]
   );
@@ -720,6 +742,8 @@ const check = async (): Promise<void> => {
       { id: RAILROADS_FOR_EVERYONE, value: false },
       { id: COASTAL_WONDERS, value: false },
       { id: RANDOM_SPECIAL_RESOURCES, value: false },
+      { id: RANDOM_HUTS, value: false },
+      { id: ANY_HUT_OUTCOME, value: false },
     ],
     enhancedOn = [HYDRO_PLANT_SITE, OBSOLETE_BUILDS, SDI_DEFENSE_SPARES_CITIES];
 

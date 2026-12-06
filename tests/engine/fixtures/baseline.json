@@ -114,9 +114,9 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1212,
+        "total": 1217,
         "byType": {
-          "Action": 75,
+          "Action": 79,
           "ActionPerformed": 1,
           "Activate": 3,
           "Active": 3,
@@ -144,7 +144,7 @@
           "BuildOverflow": 1,
           "BuildPriority": 18,
           "BuildWeight": 2,
-          "Built": 14,
+          "Built": 15,
           "CanBeWorked": 3,
           "CanJoinCity": 1,
           "CanStow": 2,
@@ -377,9 +377,9 @@
       "randomCalls": 8643,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1212,
+        "total": 1217,
         "byType": {
-          "Action": 75,
+          "Action": 79,
           "ActionPerformed": 1,
           "Activate": 3,
           "Active": 3,
@@ -407,7 +407,7 @@
           "BuildOverflow": 1,
           "BuildPriority": 18,
           "BuildWeight": 2,
-          "Built": 14,
+          "Built": 15,
           "CanBeWorked": 3,
           "CanJoinCity": 1,
           "CanStow": 2,
@@ -810,9 +810,9 @@
       "randomCalls": 8756,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1212,
+        "total": 1217,
         "byType": {
-          "Action": 75,
+          "Action": 79,
           "ActionPerformed": 1,
           "Activate": 3,
           "Active": 3,
@@ -840,7 +840,7 @@
           "BuildOverflow": 1,
           "BuildPriority": 18,
           "BuildWeight": 2,
-          "Built": 14,
+          "Built": 15,
           "CanBeWorked": 3,
           "CanJoinCity": 1,
           "CanStow": 2,
