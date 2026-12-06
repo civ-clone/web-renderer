@@ -2106,14 +2106,16 @@ How the kit is made:
 Landmark buildings replace ordinary lots near the middle:
 
 - **Your own cities:** each building the kit draws stands among its houses (a Temple, a Marketplace, a Factory with
-  chimneys, a Library, a Colosseum, a Cathedral, a Granary and a University; the rest can follow the same way).
+  chimneys, a Library, a Colosseum, a Cathedral, a Granary, a University, Barracks, a Courthouse and a Bank; the rest
+  can follow the same way).
   - **As built (4.2, fourth part;** `overlay/landmarks.ts`, sited by `sprawl.ts`, built by `overlayMesh.ts`'s `temple`,
-    `marketplace`, `factory`, `library`, `colosseum`, `cathedral`, `granary` and `university`): the kit (`LANDMARKS`) is
-    the Palace (below), the Temple, the Marketplace, the Factory, the Library, the Colosseum, the Cathedral, the Granary
-    and the University, in that order. One on a single lot didn't read among a city's houses at the default distance, so
-    each has a site of its own, about two lots across, as the palace has. Each is found room for after those before it
-    in the kit, whether the city has them or not, so no building's place moves as another's built or sold, or as the
-    capital moves. One added to the kit goes at the end, so those before it keep theirs.
+    `marketplace`, `factory`, `library`, `colosseum`, `cathedral`, `granary`, `university`, `barracks`, `courthouse` and
+    `bank`): the kit (`LANDMARKS`) is the Palace (below), the Temple, the Marketplace, the Factory, the Library, the
+    Colosseum, the Cathedral, the Granary, the University, the Barracks, the Courthouse and the Bank, in that order. One
+    on a single lot didn't read among a city's houses at the default distance, so each has a site of its own, about two
+    lots across, as the palace has. Each is found room for after those before it in the kit, whether the city has them
+    or not, so no building's place moves as another's built or sold, or as the capital moves. One added to the kit goes
+    at the end, so those before it keep theirs.
   - Each faces the middle, as near it as there's room, and then as near its heading (`FOOTINGS`): a temple, 0.1 across
     its front by 0.08 deep, from the north-west, and a marketplace, 0.1 each way, from the east, each as far round as
     there's room; and a factory, 0.11 by 0.08, from the north, no further round than east or west, so its middle is
@@ -2158,6 +2160,16 @@ Landmark buildings replace ordinary lots near the middle:
     large enough to read, so they crowd out houses: a city of size 1 with the first seven still has 5 houses, as
     before, but with all nine, where streets leave it every way, it can have as few as 2 (the sprawl suite checks
     both). An aqueduct isn't one of them: it runs to the city across the land (below).
+  - Barracks, a Courthouse and a Bank came next, at the end of the kit in that order, smaller still. Barracks, 0.07 by
+    0.045, from the west, are two long, low wings, three quarters of a storey tall, along the site's front and back,
+    each under a ridge (a slab where the era's roofs are flat), a drill yard between them with a flagpole at its middle,
+    its red flag over the wings. A courthouse, 0.05 square, from the north-east, is a block two storeys tall in its
+    era's grand walls, or mud brick, under a ridge, with a portico of four pale stone columns under a pediment at its
+    front, and a cupola on its roof under a pyramid. A bank, 0.045 square, from the south-east, is a block of pale stone
+    with windows, three storeys tall (mud brick in the ancient era, a treasury), under a flat roof behind a cornice that
+    reaches out all round, with plain pilasters up its front. With all twelve, a city of size 1 can be left with no houses on its own
+    square where its streets leave every way; with the first nine it keeps at least 2, as before (the sprawl suite
+    checks both). No city so small has so many buildings in play.
   - Each has its walls' and roofs' detail, as the houses have (`FACADE`): a palace's walls are its era's, or stone where
     its houses are timber framed, so it isn't taken for a large house, under its era's roof's courses, round on its
     dome; a temple's stone laid in blocks, its columns fluted; an ancient temple's terraces in mud brick; a

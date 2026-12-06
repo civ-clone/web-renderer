@@ -4740,6 +4740,338 @@ const university = (layer: Layer, site: Site, look: EraLook): Roof[] => {
   ];
 };
 
+// A roof over a block on `site` `wide` across and `deep` back to front, its middle at `at`, its eaves at `eaves`: two
+//  slopes to a ridge along its front, or a slab where its era's roofs are flat, in its era's first roof colour, its
+//  rise `rise`. Returns its peak.
+const ridgeRoof = (
+  layer: Layer,
+  at: Point,
+  facing: number,
+  wide: number,
+  deep: number,
+  eaves: number,
+  rise: number,
+  look: EraLook
+): number => {
+  if (look.roofing === 'flat') {
+    layer.solid(
+      box,
+      [at[0], eaves + rise / 4, at[1]],
+      [wide, rise / 2, deep],
+      look.roofs[0]!,
+      [0, facing, 0],
+      'XYZ',
+      landmarkRoof(look, deep, eaves)
+    );
+
+    return eaves + rise / 2;
+  }
+
+  layer.solid(
+    prism,
+    [at[0], eaves + rise / 3, at[1]],
+    [deep / (Math.sqrt(3) / 2), wide, rise / 0.75],
+    look.roofs[0]!,
+    [-Math.PI / 2, facing + Math.PI / 2, 0],
+    'YXZ',
+    landmarkRoof(look, deep, eaves)
+  );
+
+  return eaves + rise;
+};
+
+// A barracks' two wings, along its front and its back, each a share of its depth; how many of its era's storeys they
+//  are, low and long; its flagpole's height, in storeys over the wings' eaves, and its flag's colour and size, of the pole's height.
+export const BARRACKS_WING = 0.4,
+  BARRACKS_STOREYS = 0.75,
+  FLAGPOLE = '#4a4440',
+  FLAGPOLE_OVER = 1.6,
+  FLAG = '#b8322a',
+  FLAG_WIDE = 0.28,
+  FLAG_DEEP = 0.18;
+
+/**
+ * Barracks on their site, facing the city's middle: two long, low wings, along its front and its back, three quarters
+ *  of a storey of its era's tall, in its era's walls (mud brick where they're daub), each under a ridge along it (a
+ *  slab where its era's roofs are flat), a drill yard between them, and a flagpole in the yard's middle, its flag
+ *  flying over the wings. Standing on the land where it is, from the lowest of it. Returns what stands there, as
+ *  roofs, for what's laid round it to keep clear of.
+ */
+const barracks = (layer: Layer, site: Site, look: EraLook): Roof[] => {
+  const { facing, width, depth } = site,
+    { low, base } = siteGround(layer, site),
+    walls =
+      landmarkWalls(look, base) ??
+      landmarkDetail(FACADE.masonry, look.storey * MUD_BRICK, base),
+    deep = depth * BARRACKS_WING,
+    eaves = base + look.storey * BARRACKS_STOREYS,
+    rise = deep * Math.min(look.rise, 0.5),
+    roofs = [-1, 1].map((side): Roof => {
+      const at = onSite(site, 0, (side * (depth - deep)) / 2);
+
+      layer.solid(
+        box,
+        [at[0], (low + eaves) / 2, at[1]],
+        [width * WALLED, eaves - low, deep * WALLED],
+        look.walls[0]!,
+        [0, facing, 0],
+        'XYZ',
+        walls
+      );
+
+      const peak = ridgeRoof(layer, at, facing, width, deep, eaves, rise, look);
+
+      return {
+        at,
+        width: Math.hypot(width, deep) * Math.SQRT1_2,
+        eaves,
+        peak,
+      };
+    }),
+    pole = Math.max(width, depth) * 0.04,
+    top = eaves + look.storey * FLAGPOLE_OVER,
+    flag = (top - base) * FLAG_WIDE,
+    [pu, pv] = site.at,
+    [fu, fv] = onSite(site, flag / 2, 0);
+
+  layer.solid(
+    post,
+    [pu, (base + top) / 2, pv],
+    [pole, top - base, pole],
+    FLAGPOLE,
+    [0, 0, 0],
+    'XYZ'
+  );
+  layer.solid(
+    box,
+    [fu, top - (top - base) * FLAG_DEEP * 0.5 - pole, fv],
+    [flag, (top - base) * FLAG_DEEP, pole / 2],
+    FLAG,
+    [0, facing, 0],
+    'XYZ'
+  );
+
+  // Its flag, from its pole out: reaching as far as its end, as a roof's reach is (`disorder.ts`).
+  return [
+    ...roofs,
+    {
+      at: site.at,
+      width: (flag + pole) * Math.SQRT2,
+      eaves: top - flag,
+      peak: top,
+    },
+  ];
+};
+
+// A courthouse's block: how many of its era's storeys it is; how deep its portico is, of its depth, and how many
+//  columns stand along its front; and its cupola's width, of its depth, and how many storeys it rises over the roof.
+export const COURTHOUSE_STOREYS = 2,
+  PORTICO = 0.3,
+  PORTICO_COLUMNS = 4,
+  CUPOLA = 0.3,
+  CUPOLA_OVER = 1;
+
+/**
+ * A courthouse on its site, facing the city's middle: a square block, two of its era's storeys tall, in its era's
+ *  grand walls (mud brick where they're daub), under a ridge along its front (a slab where its era's roofs are flat),
+ *  with a portico at its front, a row of pale stone columns under a pediment, and a cupola on its roof over its
+ *  middle, under a pyramid. Standing on the land where it is, from the lowest of it. Returns what stands there, as
+ *  roofs, for what's laid round it to keep clear of.
+ */
+const courthouse = (layer: Layer, site: Site, look: EraLook): Roof[] => {
+  const { facing, width, depth } = site,
+    { low, base } = siteGround(layer, site),
+    walls =
+      landmarkWalls(look, base, false, true) ??
+      landmarkDetail(FACADE.masonry, look.storey * MUD_BRICK, base),
+    porch = depth * PORTICO,
+    deep = depth - porch,
+    hall = onSite(site, 0, -porch / 2),
+    eaves = base + look.storey * COURTHOUSE_STOREYS,
+    rise = width * 0.2,
+    column = width * TEMPLE_COLUMN,
+    lintel = look.storey / 4;
+
+  layer.solid(
+    box,
+    [hall[0], (low + eaves) / 2, hall[1]],
+    [width * WALLED, eaves - low, deep * WALLED],
+    look.walls[0]!,
+    [0, facing, 0],
+    'XYZ',
+    walls
+  );
+
+  const peak = ridgeRoof(layer, hall, facing, width, deep, eaves, rise, look);
+
+  // Its portico: a step of stone under it, its columns along its front, a lintel over them and a pediment, its gable
+  //  to the front.
+  const porchAt = onSite(site, 0, (depth - porch) / 2),
+    step = look.storey / 4;
+
+  layer.solid(
+    box,
+    [porchAt[0], (low + base + step) / 2, porchAt[1]],
+    [width, base + step - low, porch],
+    TEMPLE_STONE,
+    [0, facing, 0],
+    'XYZ',
+    landmarkDetail(FACADE.masonry, look.storey, base)
+  );
+
+  for (let index = 0; index < PORTICO_COLUMNS; index++) {
+    const [cu, cv] = onSite(
+      site,
+      ((index + 0.5) / PORTICO_COLUMNS - 0.5) * (width - column * 2),
+      depth / 2 - column
+    );
+
+    layer.solid(
+      post,
+      [cu, (base + step + eaves) / 2, cv],
+      [column, eaves - base - step, column],
+      TEMPLE_STONE,
+      [0, 0, 0],
+      'XYZ',
+      landmarkDetail(FACADE.fluted, (Math.PI * column) / FLUTES, base, true)
+    );
+  }
+
+  layer.solid(
+    box,
+    [porchAt[0], eaves + lintel / 2, porchAt[1]],
+    [width, lintel, porch],
+    TEMPLE_STONE,
+    [0, facing, 0],
+    'XYZ',
+    landmarkDetail(FACADE.masonry, look.storey, base)
+  );
+  layer.solid(
+    prism,
+    [porchAt[0], eaves + lintel + rise / 3, porchAt[1]],
+    [width / (Math.sqrt(3) / 2), porch, rise / 0.75],
+    TEMPLE_STONE,
+    [-Math.PI / 2, facing, 0],
+    'YXZ',
+    landmarkDetail(FACADE.masonry, look.storey, base)
+  );
+
+  // Its cupola, over its middle, on its roof.
+  const cupola = depth * CUPOLA,
+    from = peak - rise / 2,
+    crown = peak + look.storey * CUPOLA_OVER,
+    cap = cupola * 0.9;
+
+  layer.solid(
+    box,
+    [hall[0], (from + crown) / 2, hall[1]],
+    [cupola, crown - from, cupola],
+    look.walls[0]!,
+    [0, facing, 0],
+    'XYZ',
+    walls
+  );
+  layer.solid(
+    pyramid,
+    [hall[0], crown + cap / 2, hall[1]],
+    [cupola * Math.SQRT2, cap, cupola * Math.SQRT2],
+    look.roofs[0]!,
+    [0, facing + Math.PI / 4, 0],
+    'XYZ',
+    landmarkRoof(look, cupola, crown)
+  );
+
+  return [
+    siteRoof(site, eaves, Math.max(peak, eaves + lintel + rise)),
+    { at: hall, width: cupola, eaves: crown, peak: crown + cap },
+  ];
+};
+
+// A bank's block: how many of its era's storeys it is, and its stone; how far its cornice reaches out, of its width,
+//  and how deep it is, of a storey; how many bays its pilasters part its front into, one at each corner and one
+//  between each two, and how wide each is, of its width.
+export const BANK_STOREYS = 3,
+  BANK_STONE = '#d9d2c3',
+  CORNICE_OUT = 0.08,
+  CORNICE_DEEP = 0.3,
+  PILASTERS = 5,
+  PILASTER = 0.06;
+
+/**
+ * A bank on its site, facing the city's middle: a square block of pale stone with windows, three of its era's storeys
+ *  tall (of mud brick in its era's walls where they're daub, as an ancient treasury's), under a flat roof behind a
+ *  cornice that reaches out all round, and plain pilasters up its front between its windows, standing out from its
+ *  wall. Standing on the land where it
+ *  is, from the lowest of it. Returns what stands there, as a roof, for what's laid round it to keep clear of.
+ */
+const bank = (layer: Layer, site: Site, look: EraLook): Roof[] => {
+  const {
+      at: [bu, bv],
+      facing,
+      width,
+      depth,
+    } = site,
+    { low, base } = siteGround(layer, site),
+    daub = look.wallStyle === FACADE.daub,
+    stone = daub ? look.walls[0]! : BANK_STONE,
+    // Its walls in stone with windows, or mud brick; its cornice and pilasters plain courses.
+    walls = daub
+      ? landmarkDetail(FACADE.masonry, look.storey * MUD_BRICK, base)
+      : landmarkDetail(FACADE.stone, look.storey, base),
+    plain = landmarkDetail(FACADE.masonry, look.storey, base),
+    eaves = base + look.storey * BANK_STOREYS,
+    cornice = look.storey * CORNICE_DEEP,
+    out = width * CORNICE_OUT,
+    pilaster = width * PILASTER;
+
+  layer.solid(
+    box,
+    [bu, (low + eaves) / 2, bv],
+    [width * WALLED, eaves - low, depth * WALLED],
+    stone,
+    [0, facing, 0],
+    'XYZ',
+    walls
+  );
+  layer.solid(
+    box,
+    [bu, eaves + cornice / 2, bv],
+    [width + out, cornice, depth + out],
+    stone,
+    [0, facing, 0],
+    'XYZ',
+    plain
+  );
+
+  for (let index = 0; index <= PILASTERS; index++) {
+    const [pu, pv] = onSite(
+      site,
+      (index / PILASTERS - 0.5) * (width * WALLED - pilaster),
+      (depth * WALLED) / 2
+    );
+
+    layer.solid(
+      box,
+      [pu, (base + eaves) / 2, pv],
+      [pilaster, eaves - base, pilaster / 2],
+      stone,
+      [0, facing, 0],
+      'XYZ',
+      plain
+    );
+  }
+
+  // Out to its cornice's corners.
+  return [
+    {
+      at: site.at,
+      width: Math.hypot(width + out, depth + out) * Math.SQRT1_2,
+      eaves,
+      peak: eaves + cornice,
+    },
+  ];
+};
+
 /** How each landmark the map draws (`landmarks.ts`) is built on its site, in its city's era, for the city's plan. */
 const BUILT: {
   readonly [landmark in Landmark]: (
@@ -4760,6 +5092,9 @@ const BUILT: {
     cathedral(layer, site, look, tier),
   Granary: (layer, site, look) => granary(layer, site, look),
   University: (layer, site, look) => university(layer, site, look),
+  Barracks: (layer, site, look) => barracks(layer, site, look),
+  Courthouse: (layer, site, look) => courthouse(layer, site, look),
+  Bank: (layer, site, look) => bank(layer, site, look),
 };
 
 // How tall a set's model of a Wonder may stand, of its site's width: a slender tower's left room across rather than

@@ -1,8 +1,8 @@
 // A city's landmarks on the 3D map (docs/3d-renderer.md §7.3, plan 4.0 and 4.2): those of its buildings the map draws
 //  among its houses, by their type names, as the rules name them, each where its sprawl finds room for it
 //  (`sprawl.ts`), built by code in its owner's era (`overlayMesh.ts`): a capital's palace, a temple, a marketplace, a
-//  factory, a library, a colosseum, a cathedral, a granary and a university. A rival's buildings aren't sent, so only
-//  your own cities have landmarks.
+//  factory, a library, a colosseum, a cathedral, a granary, a university, barracks, a courthouse and a bank. A rival's
+//  buildings aren't sent, so only your own cities have landmarks.
 
 /**
  * The buildings the map draws as landmarks, by type name, in the order they're found room for: each clear of those
@@ -19,6 +19,9 @@ export const LANDMARKS = [
   'Cathedral',
   'Granary',
   'University',
+  'Barracks',
+  'Courthouse',
+  'Bank',
 ] as const;
 
 /** A building the map draws as a landmark. */
@@ -55,6 +58,9 @@ export type Footing = {
  *  - A cathedral is long and narrow, its spire over the city, so behind its middle, as a factory is.
  *  - A granary is small, two silos side by side, tried first to the south.
  *  - A university is about a lot and a half across, a hall with a tower over its middle, tried first to the east.
+ *  - Barracks are long and shallow, two low wings with a yard between, tried first to the west.
+ *  - A courthouse is about a lot across, with a portico at its front, tried first to the north-east.
+ *  - A bank is about a lot across and three storeys tall, tried first to the south-east.
  *  The sprawl suite's check says where each finds room, and that a factory's chimneys, at its back, stand behind the
  *  middle.
  */
@@ -68,6 +74,9 @@ export const FOOTINGS: { readonly [landmark in Landmark]: Footing } = {
   Cathedral: { width: 0.06, depth: 0.09, heading: 0, round: 8 },
   Granary: { width: 0.05, depth: 0.035, heading: Math.PI, round: 16 },
   University: { width: 0.08, depth: 0.05, heading: Math.PI / 2, round: 16 },
+  Barracks: { width: 0.07, depth: 0.045, heading: -Math.PI / 2, round: 16 },
+  Courthouse: { width: 0.05, depth: 0.05, heading: Math.PI / 4, round: 16 },
+  Bank: { width: 0.045, depth: 0.045, heading: (Math.PI * 3) / 4, round: 16 },
 };
 
 /** How wide a palace is across its front, and how deep. */
