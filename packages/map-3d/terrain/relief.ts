@@ -24,7 +24,7 @@
 // Deterministic: the same squares always give the same land.
 
 import { GroundLayout } from '../layouts/GroundLayout';
-import { REACH, weight } from './kernel';
+import { REACH, distanceOf, weight } from './kernel';
 import { smooth } from './cover';
 import { Noise, fractalNoise, periodicNoise } from './noise';
 import {
@@ -297,7 +297,7 @@ const halfRidge = (
       length === 0
         ? 0
         : Math.max(0, Math.min(1, ((pu - su) * du + (pv - sv) * dv) / length)),
-    w = weight(Math.hypot(pu - su - du * t, pv - sv - dv * t)),
+    w = weight(distanceOf(pu - su - du * t, pv - sv - dv * t)),
     fall = 1 - t;
 
   return w === 0
@@ -546,7 +546,7 @@ export const hillRidgeHeight = (
         (1 - HILL_RIDGES.crest)
     ),
     across = (ov * du - ou * dv) / width,
-    out = Math.hypot(along, across);
+    out = distanceOf(along, across);
 
   return out < 1 ? (height * (1 + Math.cos(Math.PI * out))) / 2 : 0;
 };
@@ -574,7 +574,7 @@ export const hillRidgeOf = (
       range[0] + (range[1] - range[0]) * chance(x, y, seed, salt + at),
     either = (most: number, at: number): number =>
       (chance(x, y, seed, salt + at) * 2 - 1) * most,
-    apart = Math.hypot(bu, bv),
+    apart = distanceOf(bu, bv),
     // A spur's turned a little more its own way.
     slant =
       angle + (spur ? HILL_RIDGES.spurTurn + either(HILL_RIDGES.wiggle, 0) : 0),
@@ -688,7 +688,7 @@ export const knollHeight = (
   let top = 0;
 
   for (const { u, v, reach, height } of knolls) {
-    const distance = Math.hypot(pu - u, pv - v);
+    const distance = distanceOf(pu - u, pv - v);
 
     if (distance < reach) {
       top = Math.max(
@@ -798,6 +798,11 @@ export const createRelief = ({
     flowsByCourse: Map<Course, -1 | 0 | 1> | null = null;
 
   const index = (x: number, y: number): number | null => {
+    // Most squares asked for are on the world as they are: no wrapping to work out, which every point of the land asks.
+    if (x >= 0 && x < width && y >= 0 && y < height) {
+      return y * width + x;
+    }
+
     const wrappedX = ((x % width) + width) % width;
 
     if (!wrapsY && (y < 0 || y >= height)) {
@@ -1170,7 +1175,7 @@ export const createRelief = ({
     const [cu, cv] = layout.centre(0, parity);
 
     return Math.max(
-      ...layout.outline(0, parity).map(([u, v]) => Math.hypot(u - cu, v - cv))
+      ...layout.outline(0, parity).map(([u, v]) => distanceOf(u - cu, v - cv))
     );
   };
 
@@ -1186,7 +1191,7 @@ export const createRelief = ({
       for (let dx = -6; dx <= 6; dx++) {
         const [u, v] = layout.centre(dx, parity + dy);
 
-        if (Math.hypot(u - cu, v - cv) < radius + 1e-9) {
+        if (distanceOf(u - cu, v - cv) < radius + 1e-9) {
           found.push([dx, dy]);
         }
       }
@@ -1235,7 +1240,7 @@ export const createRelief = ({
 
             const [u, v] = layout.centre(x + dx, y + dy);
 
-            return [[dx, dy, Math.hypot(u - cu, v - cv)]];
+            return [[dx, dy, distanceOf(u - cu, v - cv)]];
           }
         )
       ),
@@ -1255,7 +1260,7 @@ export const createRelief = ({
         stepsTo(0, parity, nx, ny).map(([dx, dy]) => {
           const [u, v] = layout.centre(dx, parity + dy);
 
-          return Math.hypot(u - cu, v - cv);
+          return distanceOf(u - cu, v - cv);
         })
       );
     }),
@@ -1303,7 +1308,7 @@ export const createRelief = ({
               Math.min(1, ((pu - su) * du + (pv - sv) * dv) / length)
             );
 
-    return Math.hypot(pu - su - du * t, pv - sv - dv * t);
+    return distanceOf(pu - su - du * t, pv - sv - dv * t);
   };
 
   // Every range's ridge, joining each peak to each neighbouring peak, across an edge or a corner, listed under every
@@ -1362,7 +1367,7 @@ export const createRelief = ({
           bv = tv - cv + to.v,
           ah = fromRelief.base * PEAK_SHARE * from.scale,
           bh = toRelief.base * PEAK_SHARE * to.scale,
-          length = Math.hypot(bu - au, bv - av) || 1,
+          length = distanceOf(bu - au, bv - av) || 1,
           // Each ridge its own, from the square it's made by and which way it runs.
           salt = 16 + (dy + 2) * 5 + (dx + 2),
           bend = (chance(x, y, seed, salt) * 2 - 1) * BEND,
@@ -1374,8 +1379,8 @@ export const createRelief = ({
           // A circle round it as far as it reaches: about its saddle, out to the further peak, and the kernel's reach.
           reach =
             Math.max(
-              Math.hypot(au - mu, av - mv),
-              Math.hypot(bu - mu, bv - mv)
+              distanceOf(au - mu, av - mv),
+              distanceOf(bu - mu, bv - mv)
             ) + REACH,
           ridge: Ridge = {
             au,
@@ -1524,7 +1529,7 @@ export const createRelief = ({
           }
 
           // As far from its middle as its ellipse reaches, past its level crest, and a square's corner beyond.
-          const near = (Math.hypot(ridge.length, ridge.width) + corner) ** 2,
+          const near = (distanceOf(ridge.length, ridge.width) + corner) ** 2,
             candidates = reachOfRidges[y & 1] ?? [];
 
           for (let at = 0; at < candidates.length; at += 4) {
@@ -1878,7 +1883,7 @@ export const createRelief = ({
           bed = bedWidthOf(alongOf(course.widths, along)),
           // How many ways round a pool or a pond it's looked at.
           sides = course.pond === null ? 8 : POND.sides,
-          length = Math.hypot(du, dv),
+          length = distanceOf(du, dv),
           // And, at a point between two pieces (a whole step, not an end), the way between the points a quarter of a
           //  step either side, which at a bend is between the two pieces': elsewhere both are on one piece, its own.
           [bu, bv] =
@@ -1890,7 +1895,7 @@ export const createRelief = ({
                   return [eu - au, ev - av];
                 })()
               : [0, 0],
-          bisected = Math.hypot(bu, bv),
+          bisected = distanceOf(bu, bv),
           // At its bed's edge, and its bank's top: square to the piece it's on, and to the way between those either
           //  side; a pond's, all round its shore.
           ways: [number, number][] = [0, BANK].flatMap((past) =>
@@ -2060,7 +2065,7 @@ export const createRelief = ({
   const offsetsFor = (parity: number): [number, number][] => {
     const [cu, cv] = layout.centre(0, parity),
       corner = Math.max(
-        ...layout.outline(0, parity).map(([u, v]) => Math.hypot(u - cu, v - cv))
+        ...layout.outline(0, parity).map(([u, v]) => distanceOf(u - cu, v - cv))
       ),
       found: [number, number][] = [];
 
@@ -2070,7 +2075,7 @@ export const createRelief = ({
 
         // As far again as a peak or a colour wanders: up to `WANDER` either way, so its diagonal.
         if (
-          Math.hypot(u - cu, v - cv) <
+          distanceOf(u - cu, v - cv) <
           REACH + corner + WANDER * Math.SQRT2 + 1e-9
         ) {
           found.push([dx, dy]);
@@ -2236,37 +2241,38 @@ export const createRelief = ({
     const levelHere = (): number => {
       const [ou, ov] = layout.centre(x0, y0);
 
-      return smooth(DUNES.level[0], DUNES.level[1], Math.hypot(u - ou, v - ov));
+      return smooth(DUNES.level[0], DUNES.level[1], distanceOf(u - ou, v - ov));
     };
 
     // Where the colour's taken from.
     const colourU = u + WANDER * wanderU(u, v),
       colourV = v + WANDER * wanderV(u, v);
 
-    (offsets[y0 & 1] ?? []).forEach(([dx, dy]) => {
+    // A loop rather than `forEach`, as this is every point of the land's, for every square about it.
+    for (const [dx, dy] of offsets[y0 & 1] ?? []) {
       const x = x0 + dx,
         y = y0 + dy,
         at = index(x, y);
 
       if (at === null) {
-        return;
+        continue;
       }
 
       const square = squares[at];
 
       if (square === undefined) {
-        return;
+        continue;
       }
 
       const [cu, cv] = layout.centre(x, y),
         { relief, colour, peak, surface } = square,
-        w = weight(Math.hypot(u - cu, v - cv)),
+        w = weight(distanceOf(u - cu, v - cv)),
         // A peak's own, from where it stands; and the colour's, sharper than the land's, from where it's taken.
         peakW =
           relief.shape === 'peaked'
-            ? weight(Math.hypot(u - cu - peak.u, v - cv - peak.v))
+            ? weight(distanceOf(u - cu - peak.u, v - cv - peak.v))
             : 0,
-        shade = weight(Math.hypot(colourU - cu, colourV - cv)) ** 3;
+        shade = weight(distanceOf(colourU - cu, colourV - cv)) ** 3;
 
       if (w > 0) {
         const noise = noiseFor[relief.shape],
@@ -2299,7 +2305,7 @@ export const createRelief = ({
           }
 
           if (square.water && !square.unknown) {
-            fromKept = Math.min(fromKept, Math.hypot(u - cu, v - cv));
+            fromKept = Math.min(fromKept, distanceOf(u - cu, v - cv));
           } else if (
             at !== own &&
             (square.unknown || relief.shape !== 'pools' || square.built)
@@ -2353,7 +2359,7 @@ export const createRelief = ({
         landGreen += shade * colour[1];
         landBlue += shade * colour[2];
       }
-    });
+    }
 
     // The ranges through this square: the highest of them and the peaks, so a ridge leaves its own peaks as they are.
     const through = own === null ? [] : ridgesIn[own] ?? [],
@@ -2444,7 +2450,7 @@ export const createRelief = ({
                 smooth(
                   HILL_SHELF.from,
                   HILL_SHELF.to,
-                  Math.hypot(u - ou, v - ov)
+                  distanceOf(u - ou, v - ov)
                 )
               );
             })(),
@@ -2463,7 +2469,7 @@ export const createRelief = ({
               return smooth(
                 POOLS.level[0],
                 POOLS.level[1],
-                Math.hypot(u - ou, v - ov)
+                distanceOf(u - ou, v - ov)
               );
             })(),
       poolShare =

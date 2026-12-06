@@ -17,3 +17,10 @@ export const weight = (distance: number): number => {
 
   return fall * fall * fall * fall * (4 * r + 1);
 };
+
+/**
+ * How far a point `du` across and `dv` down is from another: as `Math.hypot`, which guards against overflow no distance
+ *  on a map comes near, and so takes twice as long, in what's worked out for every point of the land.
+ */
+export const distanceOf = (du: number, dv: number): number =>
+  Math.sqrt(du * du + dv * dv);

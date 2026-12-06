@@ -136,34 +136,34 @@ export const alongCourse = (
   { points }: RiverPath,
   t: number
 ): { point: [number, number]; way: [number, number] } => {
+  // Worked out an axis at a time, with no arrays made on the way: every bank asks for many of these.
   const steps = points.length - 1,
     at = Math.max(0, Math.min(steps, t * steps)),
     step = Math.min(steps - 1, Math.floor(at)),
     s = at - step,
-    p = (index: number): readonly [number, number] =>
-      points[Math.max(0, Math.min(steps, index))]!,
-    [p0, p1, p2, p3] = [p(step - 1), p(step), p(step + 1), p(step + 2)],
-    point = [0, 1].map(
-      (axis) =>
-        0.5 *
-        (2 * p1[axis]! +
-          (-p0[axis]! + p2[axis]!) * s +
-          (2 * p0[axis]! - 5 * p1[axis]! + 4 * p2[axis]! - p3[axis]!) * s * s +
-          (-p0[axis]! + 3 * p1[axis]! - 3 * p2[axis]! + p3[axis]!) * s * s * s)
-    ) as [number, number],
-    way = [0, 1].map(
-      (axis) =>
-        0.5 *
-        (-p0[axis]! +
-          p2[axis]! +
-          2 * (2 * p0[axis]! - 5 * p1[axis]! + 4 * p2[axis]! - p3[axis]!) * s +
-          3 * (-p0[axis]! + 3 * p1[axis]! - 3 * p2[axis]! + p3[axis]!) * s * s)
-    ),
-    size = Math.hypot(way[0]!, way[1]!);
+    p0 = points[Math.max(0, Math.min(steps, step - 1))]!,
+    p1 = points[Math.max(0, Math.min(steps, step))]!,
+    p2 = points[Math.max(0, Math.min(steps, step + 1))]!,
+    p3 = points[Math.max(0, Math.min(steps, step + 2))]!,
+    pointOn = (axis: 0 | 1): number =>
+      0.5 *
+      (2 * p1[axis] +
+        (-p0[axis] + p2[axis]) * s +
+        (2 * p0[axis] - 5 * p1[axis] + 4 * p2[axis] - p3[axis]) * s * s +
+        (-p0[axis] + 3 * p1[axis] - 3 * p2[axis] + p3[axis]) * s * s * s),
+    wayOn = (axis: 0 | 1): number =>
+      0.5 *
+      (-p0[axis] +
+        p2[axis] +
+        2 * (2 * p0[axis] - 5 * p1[axis] + 4 * p2[axis] - p3[axis]) * s +
+        3 * (-p0[axis] + 3 * p1[axis] - 3 * p2[axis] + p3[axis]) * s * s),
+    wu = wayOn(0),
+    wv = wayOn(1),
+    size = Math.hypot(wu, wv);
 
   return {
-    point,
-    way: size === 0 ? [1, 0] : [way[0]! / size, way[1]! / size],
+    point: [pointOn(0), pointOn(1)],
+    way: size === 0 ? [1, 0] : [wu / size, wv / size],
   };
 };
 

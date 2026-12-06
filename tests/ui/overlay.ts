@@ -1443,15 +1443,19 @@ expect(
 
       const bare = laid([]);
 
-      bare.points.forEach((point) =>
-        without.set(mark(point), (without.get(mark(point)) ?? 0) + 1)
-      );
+      // Each point's mark made once: there are thousands of these to compare.
+      bare.points.forEach((point) => {
+        const marked = mark(point);
+
+        without.set(marked, (without.get(marked) ?? 0) + 1);
+      });
 
       const withIt = laid([feature]),
         points = withIt.points.filter((point) => {
-          const left = without.get(mark(point)) ?? 0;
+          const marked = mark(point),
+            left = without.get(marked) ?? 0;
 
-          without.set(mark(point), left - 1);
+          without.set(marked, left - 1);
 
           return left <= 0;
         }),
