@@ -3127,12 +3127,18 @@ const city = (layer: Layer, plan: CityPlan): void => {
     docks(layer, plan);
   }
 
-  // Its houses' roofs, as they're laid, for what's laid on them.
+  // Its houses' roofs, as they're laid, for what's laid on them, and how high their chimneys reach.
   const roofs = (): Roof[] =>
     lots.map((lot) => {
       const { top, peak } = houseHeights(layer, lot, heightsIn(lot, look));
 
-      return { at: lot.at, width: lot.width, eaves: top, peak };
+      return {
+        at: lot.at,
+        width: lot.width,
+        eaves: top,
+        peak,
+        crown: top + crownOver(lot, look, lot.width * look.rise),
+      };
     });
 
   // In civil disorder: fires on some of its roofs behind its middle, and smoke rising from them, leaning away from its
@@ -3340,7 +3346,29 @@ const STACK = 0.14,
   STACK_POT = '#3a3330',
   STACK_ALONG = 0.3,
   STACK_OFF = 0.16,
-  STACKED = 0.75;
+  STACKED = 0.75,
+  // A modern block's plant's height, of its width.
+  PLANT_HIGH = 0.22;
+
+/**
+ * How many chimneys a house on `lot` has in its era (`look`), as `rooftop` stands them: its era's, or none on some
+ *  houses, by the lot's own share (apart from those its colours are picked by, `buildingOf`).
+ */
+const chimneysOn = (lot: Lot, look: EraLook): number =>
+  (lot.roof * 13.7) % 1 < STACKED ? look.chimneys : 0;
+
+/**
+ * How high what stands on a house's roof reaches over its walls' `top`, under a roof rising `rise` (`rooftop`): a
+ *  modern block's plant, its chimneys' pots, or its roof's peak where it has neither.
+ */
+const crownOver = (lot: Lot, look: EraLook, rise: number): number =>
+  look.roofing === 'conical'
+    ? rise
+    : look.plant
+    ? rise + lot.width * PLANT_HIGH
+    : chimneysOn(lot, look) > 0
+    ? rise + lot.width * (STACK_OVER + STACK / 2)
+    : rise;
 
 /**
  * What stands on a house's roof, turned its way, over its walls' `top` and a roof rising `rise` (#1573): its era's
@@ -3366,7 +3394,7 @@ const rooftop = (
 
   if (look.plant) {
     const [pu, pv] = placed(width * 0.12, -width * 0.1),
-      high = lot.width * 0.22;
+      high = lot.width * PLANT_HIGH;
 
     layer.solid(
       box,
@@ -3379,7 +3407,7 @@ const rooftop = (
     return;
   }
 
-  const count = own < STACKED ? look.chimneys : 0;
+  const count = chimneysOn(lot, look);
 
   for (let at = 0; at < count; at++) {
     const end = count === 2 ? (at === 0 ? -1 : 1) : own < STACKED / 2 ? -1 : 1,

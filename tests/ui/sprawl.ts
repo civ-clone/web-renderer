@@ -78,6 +78,7 @@ import disorderPieces, {
   DISORDER,
   DISORDER_ROOM,
   DisorderPiece,
+  Roof,
   disorderColumns,
   nearestTo,
 } from '@civ-clone/ui-map-3d/overlay/disorder';
@@ -2334,6 +2335,67 @@ expect(
     [
       [false, false, false, false, false, false, false, false],
       [true, true, true, true, true, true, true, true],
+    ]
+  );
+}
+
+// What stands on a roof, its chimneys' pots, reaches over its peak (`Roof#crown`, #1621): a pennant that would fly
+//  lower than a chimney beside it, its neighbour's or its own, flies none, and smoke that would rise into one doesn't
+//  burn there, its city's fire on the ground behind its plaza instead; where the chimneys reach no higher than the
+//  peak, both do as they did.
+{
+  const roof = { at: [0.5, 0.3] as const, width: 0.05, eaves: 0.1, peak: 0.12 },
+    // Beside it, near enough for its pennant and its smoke to pass over, and lower than both.
+    neighbour = {
+      at: [0.56, 0.3] as const,
+      width: 0.1,
+      eaves: 0.1,
+      peak: 0.12,
+    },
+    tall = 0.6,
+    flown = (roofs: Roof[]) =>
+      [1, 2, 3, 4, 5, 6, 7, 8].map(
+        (seed) =>
+          celebrationPieces({
+            centre: [0.5, 0.5],
+            units: [0.5, 0.76],
+            roofs,
+            seed,
+            flags: 1,
+          }).length > 0
+      ),
+    // How far behind the city's middle its fire burns: on a roof, 0.3, or on the ground behind its plaza, 0.2.
+    burnt = (roofs: Roof[]) =>
+      [1, 2, 3, 4].map((seed) =>
+        disorderPieces({
+          centre: [0.5, 0.6],
+          units: [0.5, 0.86],
+          roofs,
+          seed,
+          columns: 1,
+          ground: () => 0.1,
+        })
+          .filter(({ kind }) => kind === 'fire')
+          // Its flames side by side, across the way its smoke leans: to the nearest hundredth.
+          .map(({ at }) => Number((0.6 - at[2]).toFixed(2)))
+          .filter((each, index, all) => all.indexOf(each) === index)
+      );
+
+  expect(
+    'a pennant lower than a chimney beside it, its neighbour’s or its own, flies no flag, and smoke that would rise into one burns on the ground behind the plaza instead; chimneys no higher than the peak change neither',
+    [
+      flown([roof, { ...neighbour, crown: tall }]),
+      flown([{ ...roof, crown: tall }]),
+      flown([roof, { ...neighbour, crown: neighbour.peak }]).every(Boolean),
+      burnt([roof, { ...neighbour, crown: tall }]),
+      burnt([roof, { ...neighbour, crown: neighbour.peak }]),
+    ],
+    [
+      [false, false, false, false, false, false, false, false],
+      [false, false, false, false, false, false, false, false],
+      true,
+      [[0.2], [0.2], [0.2], [0.2]],
+      [[0.3], [0.3], [0.3], [0.3]],
     ]
   );
 }

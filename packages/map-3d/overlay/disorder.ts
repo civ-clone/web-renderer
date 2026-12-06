@@ -21,13 +21,20 @@ export type DisorderPiece = {
   alpha: number;
 };
 
-/** A roof a fire can burn on: where its building stands, how wide it is, and how high its eaves and its peak are. */
+/**
+ * A roof a fire can burn on: where its building stands, how wide it is, and how high its eaves and its peak are; and
+ *  how high what stands on it reaches, its chimneys' pots or a modern block's plant, where it's over its peak.
+ */
 export type Roof = {
   at: readonly [number, number];
   width: number;
   eaves: number;
   peak: number;
+  crown?: number;
 };
+
+/** How high a roof reaches, what stands on it included: what smoke and flags keep over. */
+export const crownOf = (roof: Roof): number => roof.crown ?? roof.peak;
 
 /** The numbers a city's disorder is laid by. */
 export const DISORDER = {
@@ -160,7 +167,7 @@ const column = (
  * What a city in disorder is laid with, `columns` columns of it (`disorderColumns`): on the middle at `centre`, its
  *  units standing at `units`, its buildings' `roofs`, seeded `seed`, and `ground` the land's height at a point. Fires
  *  only on roofs behind its middle, chosen by its seed, whose whole column keeps `DISORDER_ROOM` from its units and
- *  whose smoke is over every roof it reaches, and what stands `among` them (landmarks', which burn not), as far as
+ *  whose smoke is over every roof it reaches, chimneys and all, and what stands `among` them (landmarks', which burn not), as far as
  *  the roof's corners; their flames rising from the eaves, half as wide as the roof each, so they're within it. With
  *  none, one on the ground behind its plaza, or further back where what stands among them is there, or none.
  */
@@ -197,7 +204,7 @@ export const disorderPieces = ({
                   piece.at[2] - roof.at[1]
                 ) >=
                   piece.size[0] / 2 + roof.width * Math.SQRT1_2 ||
-                piece.at[1] - piece.size[1] / 2 >= roof.peak
+                piece.at[1] - piece.size[1] / 2 >= crownOf(roof)
             ))
       ),
     burning = roofs
