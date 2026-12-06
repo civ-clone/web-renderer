@@ -64,7 +64,6 @@ import {
   FIELD_COLOURS,
   OverlayPlace,
   WALK_ROOM,
-  WONDER_STONE,
   layOverlay,
   soup,
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
@@ -712,7 +711,15 @@ const hullOf = (points: readonly Point[]): Point[] => {
 //  walk from its middle into the city, to where they stand in front of its buildings.
 {
   const forest = { _: 'Forest', __: ['Forest'], features: [] },
-    { r, g, b } = new Color(WONDER_STONE),
+    // A Wonder's look's colours, each as red, green and blue: where they're laid is where it stands.
+    lookOf = (name: string) =>
+      [...new Set(wonderLookOf(name).map(({ colour }) => colour))].map(
+        (css) => {
+          const { r, g, b } = new Color(css);
+
+          return [r, g, b];
+        }
+      ),
     faults: string[] = [];
 
   (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
@@ -786,12 +793,15 @@ const hullOf = (points: readonly Point[]): Point[] => {
               place,
               into
             ),
-            stone: [number, number][] = [];
+            stone: [number, number][] = [],
+            look = lookOf(name);
 
           for (let index = 0; index < into.colours.length; index += 3) {
             if (
-              [r, g, b].every(
-                (part, n) => Math.abs(into.colours[index + n]! - part) < 1e-4
+              look.some((colour) =>
+                colour.every(
+                  (part, n) => Math.abs(into.colours[index + n]! - part) < 1e-4
+                )
               )
             ) {
               stone.push([into.positions[index]!, into.positions[index + 2]!]);
@@ -907,8 +917,9 @@ const hullOf = (points: readonly Point[]): Point[] => {
         }
       }
       {
-        // A set's model of it, in place of its look: one copy, its box within its plinth, its middle on the plinth's,
-        //  standing on it, as big as fits its site and no taller than `WONDER_TALL` of its width; none of its look.
+        // A set's model of it, in place of its look: one copy, its box within its site, its middle on the site's,
+        //  standing on the land from the lowest of it, sunk a little into it, as big as fits its site and no taller
+        //  than `WONDER_TALL` of its width; none of its look.
         const model: WonderModel = {
             id: 'pyramids',
             // Its origin off its box's middle and above its foot, as a model's may be.
@@ -918,7 +929,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
           into = soup(),
           sandstone = new Color('#d6bd85');
 
-        layOverlay(
+        const { taken } = layOverlay(
           overlayFor(
             { terrain: forest, improvements: [], goodyHut: null } as never,
             offsets.map((offset) => ({
@@ -935,25 +946,10 @@ const hullOf = (points: readonly Point[]): Point[] => {
         );
 
         const laid = into.plants.get('pyramids') ?? [],
-          stone: [number, number, number][] = [],
-          [u, y, v, grown, facing] = laid as number[];
-
-        for (let index = 0; index < into.colours.length; index += 3) {
-          if (
-            [r, g, b].every(
-              (part, n) => Math.abs(into.colours[index + n]! - part) < 1e-4
-            )
-          ) {
-            stone.push([
-              into.positions[index]!,
-              into.positions[index + 1]!,
-              into.positions[index + 2]!,
-            ]);
-          }
-        }
-
-        const hull = hullOf(stone.map(([su, , sv]) => [su, sv] as const)),
-          top = Math.max(...stone.map(([, sy]) => sy)),
+          [u, y, v, grown, facing] = laid as number[],
+          // Its site, as it's kept clear of: its middle, and as far as its corners reach from it.
+          [pu, pv, reach] = taken[taken.length - 1] ?? [0, 0, 0],
+          foot = y! + model.min[1] * grown!,
           // The box's corners, as the model's laid: turned its way, then scaled from its origin.
           corners = [model.min[0], model.max[0]].flatMap((x) =>
             [model.min[2], model.max[2]].map((z): [number, number] => [
@@ -965,11 +961,8 @@ const hullOf = (points: readonly Point[]): Point[] => {
             corners.reduce((sum, [cu]) => sum + cu, 0) / 4,
             corners.reduce((sum, [, cv]) => sum + cv, 0) / 4,
           ],
-          plinth = [
-            stone.reduce((sum, [su]) => sum + su, 0) / stone.length,
-            stone.reduce((sum, [, , sv]) => sum + sv, 0) / stone.length,
-          ],
-          // How wide its site is: its plinth's across, as wide as the box at the most.
+          site = [pu, pv],
+          // How wide its site is, as wide as the box at the most.
           across = (model.max[0] - model.min[0]) * grown!,
           look = Array.from({ length: into.colours.length / 3 }, (_, n) =>
             into.colours.slice(n * 3, n * 3 + 3)
@@ -982,9 +975,11 @@ const hullOf = (points: readonly Point[]): Point[] => {
 
         if (
           laid.length !== PLANT_NUMBERS ||
-          !corners.every((corner) => insideBy(hull, corner, -1e-6)) ||
-          Math.hypot(middle[0]! - plinth[0]!, middle[1]! - plinth[1]!) > 0.01 ||
-          Math.abs(y! + model.min[1] * grown! - top) > 1e-6 ||
+          !corners.every(
+            ([cu, cv]) => Math.hypot(cu - pu, cv - pv) <= reach + 1e-6
+          ) ||
+          Math.hypot(middle[0]! - site[0]!, middle[1]! - site[1]!) > 0.01 ||
+          !(foot < 0 && foot > -0.01) ||
           (model.max[1] - model.min[1]) * grown! >
             WONDER_TALL * across + 1e-9 ||
           look
@@ -992,13 +987,13 @@ const hullOf = (points: readonly Point[]): Point[] => {
           faults.push(
             `${topologyId}: the Pyramids' model ${JSON.stringify(
               laid
-            )}, its middle ${middle} on ${plinth}, look ${look}`
+            )}, its middle ${middle} on ${site}, look ${look}`
           );
         }
       }
 
       {
-        // Each its own look on its square: the Eiffel Tower over the Pyramids, as tall as its look over its plinth,
+        // Each its own look on its square: the Eiffel Tower over the Pyramids, as tall as its look over the ground,
         //  scaled with its site.
         const away: [number, number] = [99, 99],
           pyramids = laid(away, true, 'Pyramids').top,
@@ -1092,7 +1087,15 @@ const hullOf = (points: readonly Point[]): Point[] => {
 
       return [r, g, b];
     },
-    stone = rgb(WONDER_STONE),
+    // Every Wonder's look's colours, as they're laid: where they are is where one stands.
+    looks = [
+      ...new Set(
+        [...Object.values(WONDER_LOOKS), WONDER_FALLBACK].flatMap((parts) =>
+          parts.map(({ colour }) => colour)
+        )
+      ),
+    ],
+    stone = looks.map(rgb),
     wonder = (name: string) => ({
       _: name,
       __: [name, 'Wonder', 'CityImprovement'],
@@ -1232,8 +1235,10 @@ const hullOf = (points: readonly Point[]): Point[] => {
           index += 3
         ) {
           if (
-            stone.every(
-              (part, n) => Math.abs(mesh.colours[index + n]! - part) < 1e-4
+            stone.some((colour) =>
+              colour.every(
+                (part, n) => Math.abs(mesh.colours[index + n]! - part) < 1e-4
+              )
             )
           ) {
             found++;
@@ -1533,7 +1538,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
 
           return found;
         };
-        const laidStone = (from: Land) => laidIn(from, [WONDER_STONE]);
+        const laidStone = (from: Land) => laidIn(from, looks);
 
         const stoneAt = laidStone(land),
           fieldsAt = laidIn(land, FIELD_COLOURS),
@@ -1544,10 +1549,14 @@ const hullOf = (points: readonly Point[]): Point[] => {
               kind !== 'harbour' && !land.wallPieces().has(key)
           );
 
+        // Its look on each Wonder's square, on land and at sea, and nowhere else.
         expect(
-          `${topologyId}: a placeholder on each Wonder’s square on land, and nowhere else`,
+          `${topologyId}: a placeholder on each Wonder’s square, and nowhere else`,
           [...stoneAt.keys()].sort(),
-          onLand.map(([key]) => key).sort()
+          [...land.wonderSites()]
+            .filter(([key]) => !land.wallPieces().has(key))
+            .map(([key]) => key)
+            .sort()
         );
 
         // The Great Wall's run: more than its own square, each piece's wall on its square, clear of a unit at its
@@ -2255,7 +2264,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
 }
 
 // Each Wonder's own look (`wonderLooks.ts`): every one of Civ1's and Civ2's; each its own, on its footing, standing on
-//  its plinth, or those at sea from a little under the water's surface, no taller than the plain one; and laid on its
+//  the ground, or those at sea from a little under the water's surface, no taller than the plain one; and laid on its
 //  square as its look, as big as its site.
 {
   const atSea = Object.keys(WONDER_SITES).filter(
@@ -2330,7 +2339,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
   }
 
   expect(
-    'each Wonder its own look, on its footing, on its plinth (those at sea from a little under the surface), taller than a house and no taller than the plain one; none alike',
+    'each Wonder its own look, on its footing, on the ground (those at sea from a little under the surface), taller than a house and no taller than the plain one; none alike',
     faults,
     []
   );

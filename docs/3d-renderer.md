@@ -2464,31 +2464,31 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
   - **Clearing the ground:** no city's houses spread onto its square, nothing grows there, and woods beside it stop at
     it. No farm's built there, and fields' rows stop short of it. It's hidden with the towns (`t`).
   - **Its look** (5.2, `packages/models-builtin/wonderLooks.ts`): each Wonder's own, made by code until a set has a
-    model of it, a few plain shapes on a plinth of pale stone across its site, enough to tell one from another: the
-    Pyramids two pyramids, the Hanging Gardens green terraces, the Lighthouse a white tower and its light, the Great
-    Library a hall behind a row of columns, the Oracle a round temple, King Richard's a keep with towers at its corners,
-    Marco Polo's a walled court of tents, Michelangelo's a domed chapel, Copernicus' a tower under an observatory's
-    dome, Shakespeare's the Globe, Leonardo's a workshop with its wheel, J.S. Bach's a cathedral and its spire, Isaac
-    Newton's a college round a court, the Statue of Liberty, the Eiffel Tower, Women's Suffrage a domed hall with its
-    banner, the Hoover Dam across its lake, the Manhattan Project a reactor and its cooling tower, the United Nations a
-    glass slab, Apollo a rocket on its pad, SETI a dish, the Cure for Cancer a hospital; and Civ2's Sun Tzu's a pagoda,
-    Adam Smith's an exchange behind its portico. At sea, the Colossus a bronze giant astride a rock, holding up his
-    fire, Magellan's a carrack under square sails with red crosses, Darwin's Voyage the Beagle, a low dark brig. The
-    Great Wall is a stretch of wall on its square where its run is only that square (below).
+    model of it, a few plain shapes standing on the land, enough to tell one from another: the Pyramids two pyramids,
+    the Hanging Gardens green terraces, the Lighthouse a white tower and its light, the Great Library a hall behind a
+    row of columns, the Oracle a round temple, King Richard's a keep with towers at its corners, Marco Polo's a walled
+    court of tents, Michelangelo's a domed chapel, Copernicus' a tower under an observatory's dome, Shakespeare's the
+    Globe, Leonardo's a workshop with its wheel, J.S. Bach's a cathedral and its spire, Isaac Newton's a college round a
+    court, the Statue of Liberty, the Eiffel Tower, Women's Suffrage a domed hall with its banner, the Hoover Dam across
+    its lake, the Manhattan Project a reactor and its cooling tower, the United Nations a glass slab, Apollo a rocket on
+    its pad, SETI a dish, the Cure for Cancer a hospital; and Civ2's Sun Tzu's a pagoda, Adam Smith's an exchange behind
+    its portico. At sea, the Colossus a bronze giant astride a rock, holding up his fire, Magellan's a carrack under
+    square sails with red crosses, Darwin's Voyage the Beagle, a low dark brig. The Great Wall is a stretch of wall on
+    its square where its run is only that square (below).
     - Each part is laid in the site's own frame, its front facing the square's middle, and scaled with the site from
       the largest footing. None reaches past its footing, and none is taller than 0.3, as the plain one.
     - One the table doesn't know is the plain one: a platform of pale stone, a step at a time, with an obelisk on it.
   - **A set's model** (`names.wonder`, §10): where a set of models draws a Wonder, it's drawn with the earliest such
-    set's model in place of its look: one copy, as a set's specials are (instanced, never thinned), on the same site
-    and plinth, its box's middle on the site's, turned with it, as big as fits the site across and deep and no taller
-    than 1.75 of its width (`WONDER_TALL`), so a slender tower isn't shrunk to its footprint's height. On land it
-    stands on its plinth from the lowest of its box; at sea, with no plinth, its origin on the water's surface, its
+    set's model in place of its look: one copy, as a set's specials are (instanced, never thinned), on the same site,
+    its box's middle on the site's, turned with it, as big as fits the site across and deep and no taller than 1.75 of
+    its width (`WONDER_TALL`), so a slender tower isn't shrunk to its footprint's height. On land it stands from the
+    lowest of the ground under its site, from the lowest of its box; at sea, its origin on the water's surface, its
     waterline. Every Wonder but the Great Wall, whose run the map lays (below): the Pyramids, the Statue of Liberty,
     Shakespeare's Theatre, Women's Suffrage, the Hoover Dam, King Richard's Crusade, Magellan's Expedition, Darwin's
     Voyage, the Eiffel Tower and Copernicus' Observatory, from models-realistic-by; the Hanging Gardens, the Colossus,
     the Lighthouse, the Great Library, the Oracle and Sun Tzu's War Academy, from models-0ad; Michelangelo's Chapel,
-    Marco Polo's Embassy, J.S. Bach's Cathedral, Leonardo's Workshop, Isaac Newton's College, Adam Smith's Trading
-    Co., the United Nations, the Manhattan Project, the Apollo Program, SETI and the Cure for Cancer, from
+    Marco Polo's Embassy, J.S. Bach's Cathedral, Leonardo's Workshop, Isaac Newton's College, Adam Smith's Trading Co.,
+    the United Nations, the Manhattan Project, the Apollo Program, SETI and the Cure for Cancer, from
     models-realistic-cc0.
   - **The Great Wall's run** (`wonders.ts`'s `wallRuns`, `walls.ts`): from its own square, its gate, along its city's
     edge each way, through the squares beside each across an edge, as far as two each way (`WALL_REACH`): each the next
@@ -2506,7 +2506,7 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
       (Chosen on 2026-11-30: openings, not arches, as a unit's taller than an arch the wall's height allows.)
     - What's laid after it keeps off it, as off a road; its own square clears its ground as any Wonder's, the others
       only under it. It's hidden with the towns (`t`), and laid again where its run changes.
-  - **At sea** (`harbour`): it stands wholly in the water, from its surface with no plinth, its hull or rock a little
+  - **At sea** (`harbour`): it stands wholly in the water, from its surface, its hull or rock a little
     under it. It's looked for from the way to the land beside its square (`shore`, the neighbours seen and on the land,
     their middles' mean way from its own; north where they cancel out), not north, so it's as near its shore as there's
     room. It keeps clear of a ship at its middle and its foam (`DOCKS.stand`, as at a city's docks), of the piers of the

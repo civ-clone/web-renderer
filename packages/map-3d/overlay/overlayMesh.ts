@@ -114,7 +114,6 @@ import {
 } from './walls';
 import {
   WONDER_LOOK_FOOTING,
-  WONDER_PLINTH,
   WonderShape,
   wonderLookOf,
 } from '@civ-clone/ui-models-builtin/wonderLooks';
@@ -4290,9 +4289,6 @@ const BUILT: {
 //  shrunk to its footprint's height.
 export const WONDER_TALL = 1.75;
 
-// A Wonder's plinth's stone, as the built-in set's looks lay it (`wonderLooks.ts`).
-export const WONDER_STONE = WONDER_PLINTH.colour;
-
 // Each shape a Wonder's parts are made of (`WonderShape`), as the overlay's.
 const WONDER_SHAPES: { readonly [shape in WonderShape]: BufferGeometry } = {
   box,
@@ -4308,8 +4304,8 @@ const WONDER_SHAPES: { readonly [shape in WonderShape]: BufferGeometry } = {
 
 /**
  * One of your cities' Wonders, `name`, on its site (`wonders.ts`'s `wonderSiteOn`), as the built-in set's look for it
- *  (`wonderLooks.ts`): on a plinth of pale stone across its site, standing on the land from the lowest of it to over
- *  the highest, or `afloat`, at the water's surface with none, each part on it scaled with the site from the largest
+ *  (`wonderLooks.ts`): standing on the land from the lowest of it, sunk into the rest as a house's walls are, so it
+ *  has no gap under it on a slope; or `afloat`, at the water's surface. Each part scaled with the site from the largest
  *  footing, turned with it to face the square's middle.
  */
 const wonderPlaceholder = (
@@ -4324,26 +4320,15 @@ const wonderPlaceholder = (
       width,
       depth,
     } = site,
-    { low, base } = afloat ? { low: 0, base: 0 } : siteGround(layer, site),
-    floor = afloat ? 0 : base + WONDER_PLINTH.tall,
+    floor = afloat ? 0 : siteGround(layer, site).low,
     scale = width / WONDER_LOOK_FOOTING[0],
     cos = Math.cos(facing),
     sin = Math.sin(facing);
 
-  if (!afloat) {
-    layer.solid(
-      box,
-      [wu, (low + floor) / 2, wv],
-      [width, floor - low, depth],
-      WONDER_PLINTH.colour,
-      [0, facing, 0]
-    );
-  }
-
   const model = layer.place.wonderModel?.(name) ?? null;
 
   // A set's model of it, in place of its look: as big as fits its site across and deep, and no taller than
-  //  `WONDER_TALL` of its width, its box's middle on the site's, turned with it; standing on its plinth from the lowest
+  //  `WONDER_TALL` of its width, its box's middle on the site's, turned with it; standing on the land from the lowest
   //  of it, or at sea, its origin at the water's surface, its waterline. Drawn as a set's specials are, never thinned.
   if (model !== null) {
     const [ax, ay, az] = model.min,
