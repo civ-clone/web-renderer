@@ -4236,6 +4236,9 @@ export class MapView3D implements MapRenderer {
 
     const rising = this.#followHeight(budget !== null);
 
+    // Kept over the land again for the height it now looks at, as from a mountain down to the plain its eye may have
+    //  come into the mountain behind it (`#settle`).
+    this.#orbit = this.#settle(this.#orbit);
     this.#showYields();
     this.#stage.view(this.#orbit, this.#lookHeight ?? 0, this.#period());
     // The square under a still mouse, which may be another as the map moves under it: once the camera's placed, as a
