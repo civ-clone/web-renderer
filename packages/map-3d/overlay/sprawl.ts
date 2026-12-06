@@ -19,7 +19,11 @@
 //   as each square lays its own half of a road, by how far out the city has spread, so it needs to know only its
 //   neighbours.
 
-import type { Era, EraShares } from '@civ-clone/ui-protocol/types';
+import type {
+  BuildingStyle,
+  Era,
+  EraShares,
+} from '@civ-clone/ui-protocol/types';
 import { FOOTINGS, Footing, LANDMARKS, Landmark } from './landmarks';
 
 /** A square a city stands on, as the overlay knows it (`OverlayPlace`). */
@@ -93,6 +97,9 @@ export type CityPlan = {
   // How much of that era, and those before it, its owner knows (0 to 1 each), which of its houses are built in which
   //  (`lotEraOf`): missing where the rules send none, when they're all in it.
   eraShares?: EraShares;
+  // The tradition its houses are built in, its owner's civilization's (`STYLES` in `eras.ts`): missing with none, when
+  //  they're built as each era's are.
+  style?: BuildingStyle;
   walled?: true;
   landmarks?: Landmark[];
   // Docks out from its quay (`docks.ts`), where it has a Harbour and the sea's beside it.
@@ -184,7 +191,8 @@ export const planFor = (
   walled = false,
   landmarks: readonly Landmark[] = [],
   docks = false,
-  eraShares: EraShares | null = null
+  eraShares: EraShares | null = null,
+  style: BuildingStyle | null = null
 ): CityPlan => ({
   seed,
   lots: lotsFor(size),
@@ -195,6 +203,7 @@ export const planFor = (
   ...(celebration > 0 ? { celebration } : {}),
   ...(era ? { era } : {}),
   ...(era && eraShares !== null ? { eraShares } : {}),
+  ...(style ? { style } : {}),
   ...(walled ? { walled: true as const } : {}),
   ...(landmarks.length > 0 ? { landmarks: [...landmarks] } : {}),
   ...(docks && sea.length > 0 ? { docks: true as const } : {}),
@@ -863,7 +872,8 @@ export const suburbReach = (steps: number): number =>
 /**
  * A city's houses on a neighbour's square: its seed, how many steps out it's spread (`suburbStepsFor`), and the
  *  offset from that square to the city's; and the era they're built in, its own (`CityPlan#era`), missing with none,
- *  and how much of it and the ages before its owner knows (`CityPlan#eraShares`).
+ *  and how much of it and the ages before its owner knows (`CityPlan#eraShares`); and the tradition they're built in,
+ *  its own (`CityPlan#style`).
  */
 export type SuburbPlan = {
   seed: number;
@@ -871,6 +881,7 @@ export type SuburbPlan = {
   city: readonly [number, number];
   era?: Era;
   eraShares?: EraShares;
+  style?: BuildingStyle;
 };
 
 /** A road or railroad on a square, from its middle out one way, along its bend: `key` is the way it goes, its own. */

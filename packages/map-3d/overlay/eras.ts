@@ -3,7 +3,11 @@
 //  buildings stand, and only what stands there changes. With no era (a world with no game, or rules that send none),
 //  as the map has always drawn them.
 
-import type { Era, EraShares } from '@civ-clone/ui-protocol/types';
+import type {
+  BuildingStyle,
+  Era,
+  EraShares,
+} from '@civ-clone/ui-protocol/types';
 import type { Lot } from './sprawl';
 
 /**
@@ -195,9 +199,136 @@ export const LOOKS: { readonly [era in Era]: EraLook } = {
   },
 };
 
-/** How a city's buildings look in `era`: as the map has always drawn them, with none. */
-export const lookOf = (era?: Era | null): EraLook =>
-  era ? LOOKS[era] ?? UNDATED : UNDATED;
+// A flat roof of earth or plaster over mud brick, a slab a little over its eaves.
+const EARTHEN_RISE = 0.06;
+
+/**
+ * Each tradition's buildings (`BuildingStyle`, a civilization's), in the eras it builds its own way: before the
+ *  industrial age, after which every city builds alike. Where a tradition has none for an era, its buildings are the
+ *  era's own (`LOOKS`), as timber's always are: the map's eras were drawn as timber builds.
+ */
+export const STYLES: {
+  readonly [style in BuildingStyle]: { readonly [era in Era]?: EraLook };
+} = {
+  // Mud brick under flat roofs of earth, whitewashed and taller as the ages go on, never a chimney.
+  earthen: {
+    ancient: {
+      walls: ['#b48a5e', '#a67d55', '#bd9466'],
+      roofs: ['#9e7b55', '#93714d'],
+      storey: 0.036,
+      rise: EARTHEN_RISE,
+      roofing: 'flat',
+      storeys: () => 1,
+      wallStyle: FACADE.daub,
+      roofStyles: [FACADE.daub, FACADE.daub],
+      chimneys: 0,
+      chimney: '#7d7468',
+    },
+    classical: {
+      walls: ['#e6d9bd', '#d9c7a3', '#c9ad84'],
+      roofs: ['#a88560', '#9b7a57'],
+      storey: STOREY,
+      rise: EARTHEN_RISE,
+      roofing: 'flat',
+      storeys: (lotStoreys) => lotStoreys,
+      wallStyle: FACADE.daub,
+      roofStyles: [FACADE.daub, FACADE.daub],
+      chimneys: 0,
+      chimney: '#7d7468',
+    },
+    medieval: {
+      walls: ['#d7b98c', '#ccab7c', '#e3cfae'],
+      roofs: ['#b08d66', '#a3825e'],
+      storey: STOREY,
+      rise: EARTHEN_RISE,
+      roofing: 'flat',
+      storeys: (lotStoreys) => lotStoreys,
+      wallStyle: FACADE.stucco,
+      roofStyles: [FACADE.daub, FACADE.daub],
+      chimneys: 0,
+      chimney: '#7d7468',
+    },
+    renaissance: {
+      walls: ['#eee3cc', '#e2c99d', '#d4b07e'],
+      roofs: ['#bc9a72', '#ae8d68'],
+      storey: 0.048,
+      rise: EARTHEN_RISE,
+      roofing: 'flat',
+      storeys: (lotStoreys) => lotStoreys + 1,
+      wallStyle: FACADE.stucco,
+      roofStyles: [FACADE.daub, FACADE.daub],
+      chimneys: 0,
+      chimney: '#7d7468',
+    },
+  },
+  // Whitewashed stone and stucco under low terracotta, through the medieval age as well as the classical.
+  stone: {
+    medieval: {
+      walls: ['#ece4d2', '#e0d3b8', '#d2c3a2'],
+      roofs: ['#b5603c', '#a65838', '#c07250'],
+      storey: STOREY,
+      rise: 0.25,
+      roofing: 'hipped',
+      storeys: (lotStoreys) => lotStoreys,
+      wallStyle: FACADE.stucco,
+      roofStyles: [FACADE.tile, FACADE.tile, FACADE.tile],
+      chimneys: 1,
+      chimney: '#8a6a52',
+    },
+  },
+  // Dark tiled hipped roofs over white plaster and red-brown timber.
+  eastern: {
+    classical: {
+      walls: ['#e9e4da', '#8f3b2c', '#dcd5c6'],
+      roofs: ['#4d5150', '#585b57', '#434746'],
+      storey: STOREY,
+      rise: 0.3,
+      roofing: 'hipped',
+      storeys: (lotStoreys) => lotStoreys,
+      wallStyle: FACADE.plaster,
+      roofStyles: [FACADE.tile, FACADE.tile, FACADE.tile],
+      chimneys: 0,
+      chimney: '#7d7468',
+    },
+    medieval: {
+      walls: ['#7e3326', '#efeae0', '#93412f'],
+      roofs: ['#3f4a47', '#4a5550', '#384240'],
+      storey: STOREY,
+      rise: 0.34,
+      roofing: 'hipped',
+      storeys: (lotStoreys) => lotStoreys,
+      wallStyle: FACADE.timber,
+      roofStyles: [FACADE.tile, FACADE.tile, FACADE.tile],
+      chimneys: 0,
+      chimney: '#7d7468',
+    },
+    renaissance: {
+      walls: ['#f1ece2', '#e4ddcf', '#8a3a2b'],
+      roofs: ['#3a4446', '#454f51', '#50595a'],
+      storey: 0.048,
+      rise: 0.32,
+      roofing: 'hipped',
+      storeys: (lotStoreys) => lotStoreys,
+      wallStyle: FACADE.plaster,
+      roofStyles: [FACADE.tile, FACADE.tile, FACADE.tile],
+      chimneys: 1,
+      chimney: '#6e6a64',
+    },
+  },
+  timber: {},
+};
+
+/**
+ * How a city's buildings look in `era`, built in its civilization's tradition (`style`, `STYLES`) where it has one:
+ *  as the map has always drawn them, with no era.
+ */
+export const lookOf = (
+  era?: Era | null,
+  style?: BuildingStyle | null
+): EraLook =>
+  era
+    ? (style ? STYLES[style]?.[era] : undefined) ?? LOOKS[era] ?? UNDATED
+    : UNDATED;
 
 /** The eras in the order a player comes to them. */
 export const ERAS: readonly Era[] = [
@@ -270,11 +401,15 @@ export const buildingOf = (lot: Lot, look: EraLook): Building => ({
   storey: look.storey,
 });
 
-/** How `lot`'s building looks, in a city of `era` whose owner knows `shares` of the ages (`lotEraOf`). */
+/**
+ * How `lot`'s building looks, in a city of `era` whose owner knows `shares` of the ages (`lotEraOf`), in its
+ *  civilization's tradition (`style`).
+ */
 export const lotLookOf = (
   lot: Lot,
   era?: Era | null,
-  shares?: EraShares | null
-): EraLook => lookOf(lotEraOf(lot, era, shares));
+  shares?: EraShares | null,
+  style?: BuildingStyle | null
+): EraLook => lookOf(lotEraOf(lot, era, shares), style);
 
 export default lookOf;

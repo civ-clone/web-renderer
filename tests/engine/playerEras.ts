@@ -31,7 +31,14 @@ import {
   SpaceFlight,
   Writing,
 } from '@civ-clone/civ1-science/Advances';
-import { Greek, Roman } from '@civ-clone/civ1-civilization/Civilizations';
+import {
+  Chinese,
+  English,
+  Greek,
+  Roman,
+  Zulu,
+} from '@civ-clone/civ1-civilization/Civilizations';
+import { Viking } from '@civ-clone/civ1-world-civilizations/Civilizations';
 import {
   knownUnknownCity,
   unknownCityOf,
@@ -121,6 +128,24 @@ const run = async (): Promise<void> => {
     player.setCivilization(index === 0 ? new Roman() : new Greek());
     defaultGame.rules.process(Added, player);
   });
+
+  // The tradition each civilization's buildings are in on the 3D map, as Civ2 draws the same tribes.
+  const styleOf = (civilization: {
+    attributes(): { name(): string; value(): unknown }[];
+  }) =>
+    civilization
+      .attributes()
+      .find((attribute) => attribute.name() === 'buildingStyle')
+      ?.value();
+
+  expect(
+    "each civilization's buildings in its own tradition, the rest of the world's too, on any player",
+    [
+      styleOf(us.civilization()),
+      ...[new Zulu(), new Chinese(), new English(), new Viking()].map(styleOf),
+    ],
+    ['stone', 'earthen', 'eastern', 'timber', 'timber']
+  );
 
   expect(
     "the plain civ1 set has none of civ1-enhanced's rules, era or not",

@@ -11,7 +11,8 @@ import type { AqueductSource } from './aqueducts';
 import type { PierSide } from './docks';
 import type { WonderSiteKind } from '@civ-clone/ui-models-builtin/wonders';
 import landmarksOf from './landmarks';
-import { Tile } from '@civ-clone/ui-protocol/types';
+import type { BuildingStyle, Player, Tile } from '@civ-clone/ui-protocol/types';
+import { STYLES } from './eras';
 import { growthOf } from '@civ-clone/ui-models-builtin/vegetation';
 import { disorderColumns } from './disorder';
 import { flagsFor } from './celebration';
@@ -182,6 +183,22 @@ export const UNBUILT = ['Mine', 'Fortress', 'Airbase'];
 export const NOT_SPECIALS = ['River'];
 
 /** Whether `tile`, a square or a city, has an improvement, a building, named `name`. */
+/**
+ * The tradition a player's cities are built in (`BuildingStyle`): their civilization's `buildingStyle` attribute, as
+ *  the rules give it, or none, where it's missing or isn't one the map builds (`STYLES`).
+ */
+export const styleOf = (
+  player?: Pick<Player, 'civilization'> | null
+): BuildingStyle | null => {
+  const style = player?.civilization?.attributes?.find(
+    ({ name }) => name === 'buildingStyle'
+  )?.value;
+
+  return typeof style === 'string' && style in STYLES
+    ? (style as BuildingStyle)
+    : null;
+};
+
 export const has = (tile: Pick<Tile, 'improvements'>, name: string): boolean =>
   (tile.improvements ?? []).some(({ _ }) => _ === name);
 
@@ -266,7 +283,8 @@ export const overlayFor = (
         landmarksOf((city.improvements ?? []).map(({ _ }) => _)),
         // A Harbour's docks (`docks.ts`): your own city's, as a rival's buildings aren't sent.
         has(city, 'Harbour'),
-        city.player?.eraShares ?? null
+        city.player?.eraShares ?? null,
+        styleOf(city.player)
       ),
       suburbs: [],
       beside: [],
@@ -354,7 +372,8 @@ export const overlayFor = (
           steps = city ? suburbStepsFor(city.growth?.size ?? 1) : 0,
           // Built in the city's own era, as on its square.
           era = city?.player?.era,
-          eraShares = city?.player?.eraShares;
+          eraShares = city?.player?.eraShares,
+          style = styleOf(city?.player);
 
         return city && steps > 0
           ? [
@@ -364,6 +383,7 @@ export const overlayFor = (
                 city: offset,
                 ...(era ? { era } : {}),
                 ...(era && eraShares != null ? { eraShares } : {}),
+                ...(style ? { style } : {}),
               },
             ]
           : [];

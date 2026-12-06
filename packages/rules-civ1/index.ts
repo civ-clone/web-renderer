@@ -2,6 +2,7 @@
 //  the plugin list once the plugins are in (`package.json`'s `civ-clone.rules`), which hands them to the client and
 //  registers Civ1's AdditionalData, as a plugin registers its own when it is imported.
 
+import registerBuildingStyles from './buildingStyles';
 import {
   FAMOUS_LEADERS,
   famousLeader,
@@ -105,6 +106,8 @@ export const register = (): void => {
     eraData(),
     eraSharesData()
   );
+  // The tradition each civilization's buildings are built in, for the 3D map.
+  registerBuildingStyles();
 };
 
 register();

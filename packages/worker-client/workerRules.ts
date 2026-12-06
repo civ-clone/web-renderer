@@ -24,14 +24,18 @@ import type { CityImprovementRegistry } from '@civ-clone/core-city-improvement/C
 import type { InteractionRegistry } from '@civ-clone/core-diplomacy/InteractionRegistry';
 import type { PlayerGovernmentRegistry } from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import type { Treaty } from '@civ-clone/ui-protocol/reports';
-import type { Era, EraShares } from '@civ-clone/ui-protocol/types';
+import type {
+  BuildingStyle,
+  Era,
+  EraShares,
+} from '@civ-clone/ui-protocol/types';
 import type { NotificationTable } from './Client/notifications/NotificationContext';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import type Turn from '@civ-clone/core-turn-based-game/Turn';
 
 export type PlayerActionType = new (...args: any[]) => PlayerAction;
 
-export type { Era, EraShares, Treaty };
+export type { BuildingStyle, Era, EraShares, Treaty };
 
 // What a rule set's own notices are made of (`notifications`), so a rule set's worker rules needn't reach past the
 //  worker client.

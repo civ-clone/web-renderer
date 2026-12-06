@@ -41,7 +41,12 @@ import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGener
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
-import { Greek, Roman } from '@civ-clone/civ2-civilization/Civilizations';
+import {
+  Babylonian,
+  German,
+  Greek,
+  Roman,
+} from '@civ-clone/civ2-civilization/Civilizations';
 import { Gold, Production } from '@civ-clone/civ2-city/Yields';
 import processCityYields from '@civ-clone/base-player/lib/processCityYields';
 import {
@@ -140,6 +145,23 @@ const run = async (): Promise<void> => {
     player.setCivilization(index === 0 ? new Roman() : new Greek());
     defaultGame.rules.process(Added, player);
   });
+
+  // The tradition each tribe's buildings are in on the 3D map, its city style.
+  expect(
+    "each tribe's buildings in the tradition of its city style",
+    [
+      us.civilization(),
+      them.civilization(),
+      new Babylonian(),
+      new German(),
+    ].map((civilization) =>
+      civilization
+        .attributes()
+        .find((attribute) => attribute.name() === 'buildingStyle')
+        ?.value()
+    ),
+    ['stone', 'stone', 'earthen', 'timber']
+  );
 
   // Next to the column of Ocean.
   const [shore] = world
