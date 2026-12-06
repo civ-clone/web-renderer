@@ -3185,8 +3185,8 @@ const city = (layer: Layer, plan: CityPlan): void => {
   lots.forEach((lot) => house(layer, lot, { look }));
 
   // Its landmarks (`landmarks.ts`), those it has where there's room for them: its palace, if it's the capital, its
-  //  temple, its marketplace, its factory, its library, its colosseum and its cathedral; and what stands there, for its
-  //  smoke and flags to keep clear of.
+  //  temple, its marketplace, its factory, its library, its colosseum, its cathedral, its granary, its aqueduct and its
+  //  university; and what stands there, for its smoke and flags to keep clear of.
   const landmarks = LANDMARKS.flatMap((landmark) => {
     const site = sites[landmark];
 
@@ -4607,6 +4607,197 @@ const cathedral = (
   ];
 };
 
+// A granary's silos: how many stand side by side, and how tall each is, of its width, squat in any era.
+export const SILOS = 2,
+  SILO_TALL = 1.2;
+
+/**
+ * A granary on its site: silos side by side across it, each round in its era's walls (mud brick where they're daub),
+ *  under a cone of its era's first roof colour, as a hut's is. Standing on the land where it is, from the lowest of it.
+ *  Returns what stands there, as roofs, for what's laid round it to keep clear of.
+ */
+const granary = (layer: Layer, site: Site, look: EraLook): Roof[] => {
+  const { width, depth } = site,
+    { low, base } = siteGround(layer, site),
+    wide = Math.min(width / SILOS, depth),
+    eaves = base + wide * SILO_TALL,
+    rise = wide * 0.6;
+
+  return Array.from({ length: SILOS }, (_, index): Roof => {
+    const at = onSite(site, ((index + 0.5) / SILOS - 0.5) * width, 0);
+
+    layer.solid(
+      cylinder16,
+      [at[0], (low + eaves) / 2, at[1]],
+      [wide * WALLED, eaves - low, wide * WALLED],
+      look.walls[index % look.walls.length]!,
+      [0, 0, 0],
+      'XYZ',
+      landmarkWalls(look, base, true) ??
+        landmarkDetail(FACADE.masonry, look.storey * MUD_BRICK, base, true)
+    );
+    layer.solid(
+      hutRoof,
+      [at[0], eaves + rise / 2, at[1]],
+      [wide, rise, wide],
+      look.roofs[0]!,
+      [0, 0, 0],
+      'XYZ',
+      landmarkRoof(look, wide, eaves, true)
+    );
+
+    return { at, width: wide, eaves, peak: eaves + rise };
+  });
+};
+
+// An aqueduct's stone and its water; how tall it stands, of a storey, as tall in any era; how many rows of arches it
+//  has; and how wide its channel's water is, of its depth.
+export const AQUEDUCT_STONE = '#cbbd9e',
+  AQUEDUCT_WATER = '#4a7fa8',
+  AQUEDUCT_STOREYS = 1.6,
+  AQUEDUCT_ROWS = 2,
+  AQUEDUCT_CHANNEL = 0.6;
+
+/**
+ * An aqueduct on its site, along its front: a long wall of pale stone, two rows of arches through it, carrying a
+ *  channel of water along its top, a stone lip either side. Standing on the land where it is, from the lowest of it.
+ *  Returns what stands there, as a roof, for what's laid round it to keep clear of.
+ */
+const aqueduct = (layer: Layer, site: Site, look: EraLook): Roof[] => {
+  const {
+      at: [au, av],
+      facing,
+      width,
+      depth,
+    } = site,
+    { low, base } = siteGround(layer, site),
+    top = base + look.storey * AQUEDUCT_STOREYS,
+    row = (top - base) / AQUEDUCT_ROWS,
+    lip = depth * ((1 - AQUEDUCT_CHANNEL) / 2);
+
+  layer.solid(
+    box,
+    [au, (low + top) / 2, av],
+    [width, top - low, depth],
+    AQUEDUCT_STONE,
+    [0, facing, 0],
+    'XYZ',
+    landmarkDetail(FACADE.arcade, row, base)
+  );
+  // Its channel's lips, along it either side, and the water between them, a little under their top.
+  [-1, 1].forEach((side) => {
+    const [lu, lv] = onSite(site, 0, (side * (depth - lip)) / 2);
+
+    layer.solid(
+      box,
+      [lu, top + lip / 2, lv],
+      [width, lip, lip],
+      AQUEDUCT_STONE,
+      [0, facing, 0],
+      'XYZ',
+      landmarkDetail(FACADE.masonry, row, base)
+    );
+  });
+  layer.solid(
+    box,
+    [au, top + lip * 0.35, av],
+    [width, lip * 0.7, depth * AQUEDUCT_CHANNEL],
+    AQUEDUCT_WATER,
+    [0, facing, 0]
+  );
+
+  return [siteRoof(site, top + lip, top + lip)];
+};
+
+// A university's hall: how many of its era's storeys tall it is; its tower's width, of the hall's depth, and how many
+//  storeys it rises over the hall.
+export const UNIVERSITY_STOREYS = 2,
+  UNIVERSITY_TOWER = 0.55,
+  UNIVERSITY_TOWER_OVER = 2;
+
+/**
+ * A university on its site, facing the city's middle: a long hall across its front, two of its era's storeys tall, in
+ *  its era's walls (of stone where they're timber framed, of mud brick where they're daub), under two slopes to a
+ *  ridge along it (a slab, where its era's roofs are flat), and a square tower over its middle, two storeys over the
+ *  hall, under a pyramid in its era's first roof colour. Standing on the land where it is, from the lowest of it.
+ *  Returns what stands there, as roofs, for what's laid round it to keep clear of.
+ */
+const university = (layer: Layer, site: Site, look: EraLook): Roof[] => {
+  const {
+      at: [uu, uv],
+      facing,
+      width,
+      depth,
+    } = site,
+    { low, base } = siteGround(layer, site),
+    walls =
+      landmarkWalls(look, base, false, true) ??
+      landmarkDetail(FACADE.masonry, look.storey * MUD_BRICK, base),
+    eaves = base + look.storey * UNIVERSITY_STOREYS,
+    rise = depth * Math.min(look.rise, 0.5),
+    tower = depth * UNIVERSITY_TOWER,
+    crown = eaves + look.storey * UNIVERSITY_TOWER_OVER,
+    spire = tower * 0.8;
+
+  layer.solid(
+    box,
+    [uu, (low + eaves) / 2, uv],
+    [width * WALLED, eaves - low, depth * WALLED],
+    look.walls[0]!,
+    [0, facing, 0],
+    'XYZ',
+    walls
+  );
+
+  if (look.roofing === 'flat') {
+    layer.solid(
+      box,
+      [uu, eaves + rise / 4, uv],
+      [width, rise / 2, depth],
+      look.roofs[0]!,
+      [0, facing, 0],
+      'XYZ',
+      landmarkRoof(look, depth, eaves)
+    );
+  } else {
+    // Two slopes to a ridge along its front, out to its edges, as a palace's hall's are.
+    layer.solid(
+      prism,
+      [uu, eaves + rise / 3, uv],
+      [depth / (Math.sqrt(3) / 2), width, rise / 0.75],
+      look.roofs[0]!,
+      [-Math.PI / 2, facing + Math.PI / 2, 0],
+      'YXZ',
+      landmarkRoof(look, depth, eaves)
+    );
+  }
+
+  // Its tower, over its middle, and a pyramid on it, turned an eighth to square with it.
+  layer.solid(
+    box,
+    [uu, (low + crown) / 2, uv],
+    [tower, crown - low, tower],
+    look.walls[0]!,
+    [0, facing, 0],
+    'XYZ',
+    walls
+  );
+  layer.solid(
+    pyramid,
+    [uu, crown + spire / 2, uv],
+    [tower * Math.SQRT2, spire, tower * Math.SQRT2],
+    look.roofs[0]!,
+    [0, facing + Math.PI / 4, 0],
+    'XYZ',
+    landmarkRoof(look, tower, crown)
+  );
+
+  return [
+    siteRoof(site, eaves, eaves + rise),
+    { at: site.at, width: tower, eaves: crown, peak: crown + spire },
+  ];
+};
+
 /** How each landmark the map draws (`landmarks.ts`) is built on its site, in its city's era, for the city's plan. */
 const BUILT: {
   readonly [landmark in Landmark]: (
@@ -4625,6 +4816,9 @@ const BUILT: {
   Colosseum: (layer, site, look) => colosseum(layer, site, look),
   Cathedral: (layer, site, look, { tier }) =>
     cathedral(layer, site, look, tier),
+  Granary: (layer, site, look) => granary(layer, site, look),
+  Aqueduct: (layer, site, look) => aqueduct(layer, site, look),
+  University: (layer, site, look) => university(layer, site, look),
 };
 
 // How tall a set's model of a Wonder may stand, of its site's width: a slender tower's left room across rather than

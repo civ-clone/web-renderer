@@ -2106,10 +2106,12 @@ How the kit is made:
 Landmark buildings replace ordinary lots near the middle:
 
 - **Your own cities:** each building the kit draws stands among its houses (a Temple, a Marketplace, a Factory with
-  chimneys, a Library, a Colosseum and a Cathedral; the rest can follow the same way).
+  chimneys, a Library, a Colosseum, a Cathedral, a Granary, an Aqueduct and a University; the rest can follow the same
+  way).
   - **As built (4.2, fourth part;** `overlay/landmarks.ts`, sited by `sprawl.ts`, built by `overlayMesh.ts`'s `temple`,
-    `marketplace`, `factory`, `library`, `colosseum` and `cathedral`): the kit (`LANDMARKS`) is the Palace (below), the
-    Temple, the Marketplace, the Factory, the Library, the Colosseum and the Cathedral, in that order. One on a single
+    `marketplace`, `factory`, `library`, `colosseum`, `cathedral`, `granary`, `aqueduct` and `university`): the kit
+    (`LANDMARKS`) is the Palace (below), the Temple, the Marketplace, the Factory, the Library, the Colosseum, the
+    Cathedral, the Granary, the Aqueduct and the University, in that order. One on a single
     lot didn't read among a city's houses at the default distance, so each has a site of its own, about two lots across,
     as the palace has. Each is found room for after those before it in the kit, whether the city has them or not, so no
     building's place moves as another's built or sold, or as the capital moves. One added to the kit goes at the end, so
@@ -2150,14 +2152,24 @@ Landmark buildings replace ordinary lots near the middle:
     crossed by a transept as tall, with a square tower at its front, two storeys over the city's tallest buildings, and
     a spire on it. Larger, a cathedral had no room in some cities on the square grid, or a city of size 1 with every one
     of them had a house fewer, as the sprawl suite checks.
+  - The Granary, the Aqueduct and the University came next, at the end of the kit in that order. A granary, 0.05 by
+    0.035, from the south, is two round silos side by side in its era's walls, or mud brick where they're daub, each a
+    little taller than it's wide, under a cone of its era's roof. An aqueduct, 0.1 by 0.02, from the west, is a long,
+    thin wall of pale stone 1.6 storeys tall in two rows of arches (`FACADE.arcade`), with a lip of stone along each
+    side of its top and water in the channel between them. A university, 0.08 by 0.05, from the east, is a hall two
+    storeys tall in its era's grand walls, or mud brick where they're daub, under a ridge along its front (a flat roof
+    where its era's are flat), with a tower over its middle two storeys over the hall's eaves, under a pyramid. They're
+    kept large enough to read, so they crowd out houses: a city of size 1 with the first seven still has at least 5
+    houses, as before, but with all ten, where streets leave it every way, it can have as few as 2 (the sprawl suite
+    checks both).
   - Each has its walls' and roofs' detail, as the houses have (`FACADE`): a palace's walls are its era's, or stone where
     its houses are timber framed, so it isn't taken for a large house, under its era's roof's courses, round on its
     dome; a temple's stone laid in blocks, its columns fluted; an ancient temple's terraces in mud brick; a
     marketplace's counters and poles of planks, its awnings striped; and a factory's brick walls with windows, under
     slate, its chimneys in brick courses; a library's dome in copper seams; a colosseum's wall in arches and its seats
     in tiers; and a cathedral's stone with windows, under lead. The palace's and the shrine's cones are a hut's roof
-    (`hutRoof`), so their thatch has no seam. Only the paving, the chimneys' tops and a colosseum's sand are plain, and
-    a hut's daub walls, as a house's are.
+    (`hutRoof`), so their thatch has no seam. Only the paving, the chimneys' tops, a colosseum's sand and an aqueduct's
+    water are plain, and a hut's daub walls, as a house's are.
   - None burns in disorder or flies a flag celebrating: they stand among the roofs (`among`), so no smoke from a roof's
     fire passes into one, nor any pennant across one, lower than its top or into a chimney. Where they stand behind the
     middle in place of houses that would burn, a city with all four (measured before the Library, the Colosseum and the

@@ -2660,7 +2660,8 @@ expect(
 //  before it. Its palace where it stands alone (above); its temple from the north-west and its marketplace from the
 //  east, each as far round as there's room; and its factory from the north, no further round than east or west; its
 //  library from the south-west and its colosseum from the south-east, each as far round as there's room; and its
-//  cathedral from the north, as its factory is.
+//  cathedral from the north, as its factory is; its granary from the south, its aqueduct from the west and its
+//  university from the east, each as far round as there's room.
 {
   const place = squareAt(5, 5),
     [u, v] = place.centre,
@@ -2717,6 +2718,9 @@ expect(
         ['Library', 0.179, 4, true],
         ['Colosseum', 0.234, -3, true],
         ['Cathedral', 0.259, 3, true],
+        ['Granary', 0.0915, 7, true],
+        ['Aqueduct', 0.224, 24, true],
+        ['University', 0.259, 8, true],
       ],
       [
         ['Palace', 0.144, 5, true],
@@ -2726,6 +2730,9 @@ expect(
         ['Library', 0.199, 9, true],
         ['Colosseum', 0.254, 7, true],
         ['Cathedral', 0.259, 2, true],
+        ['Granary', 0.2315, 5, true],
+        ['Aqueduct', 0.264, 4, true],
+        ['University', 0.279, 9, true],
       ],
       [
         ['Palace', 0.164, 0, true],
@@ -2735,6 +2742,9 @@ expect(
         ['Library', 0.239, 23, true],
         ['Colosseum', 0.274, -7, true],
         ['Cathedral', 0.279, 2, true],
+        ['Granary', 0.0915, 0, true],
+        ['Aqueduct', 0.264, 6, true],
+        ['University', 0.279, 8, true],
       ],
       [
         ['Palace', 0.324, 2, true],
@@ -2744,6 +2754,9 @@ expect(
         ['Library', 0.179, -6, true],
         ['Colosseum', 0.314, 10, true],
         ['Cathedral', 0.199, 2, true],
+        ['Granary', 0.1515, 6, true],
+        ['Aqueduct', 0.284, 22, true],
+        ['University', 0.319, -2, true],
       ],
     ]
   );
@@ -2770,7 +2783,18 @@ expect(
   expect(
     'a palace, a factory and a cathedral behind the middle or nowhere, the others as far round as there’s room: with only the half of its square in front of the middle its own',
     [Object.keys(sites), Object.values(sites).every((site) => site!.at[1] > v)],
-    [['Temple', 'Marketplace', 'Library', 'Colosseum'], true]
+    [
+      [
+        'Temple',
+        'Marketplace',
+        'Library',
+        'Colosseum',
+        'Granary',
+        'Aqueduct',
+        'University',
+      ],
+      true,
+    ]
   );
 }
 
@@ -2936,8 +2960,25 @@ expect(
                 faults.push(`${which}: a house not in a landmark’s way moved`);
               }
 
-              if (citySize === 1 && capital.lots.length !== 5) {
-                faults.push(`${which}: ${capital.lots.length} lots at size 1`);
+              // At size 1, its five houses with the first seven, up to its cathedral; with every one, as few as two
+              //  where its streets leave every way and take most of the room.
+              if (citySize === 1) {
+                const seven = sprawl(
+                  place,
+                  planFor(seed, citySize, ways, [], 0, 0, null, false, [
+                    ...LANDMARKS.slice(0, LANDMARKS.indexOf('Cathedral') + 1),
+                  ]),
+                  inFront
+                ).lots.length;
+
+                if (
+                  seven !== 5 ||
+                  capital.lots.length < (count === all.length ? 2 : 5)
+                ) {
+                  faults.push(
+                    `${which}: ${seven} lots at size 1 with seven, ${capital.lots.length} with every one`
+                  );
+                }
               }
 
               // Whichever it has, at size 8: each it has on the site it has with all of them, and no other; its houses
