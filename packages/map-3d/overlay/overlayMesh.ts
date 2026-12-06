@@ -3107,20 +3107,13 @@ const city = (layer: Layer, plan: CityPlan): void => {
   streets.forEach(([from, to]) =>
     layer.strip(from, to, STREET, PAVING, LIFT.road, true)
   );
-  // Its side streets, each segment of a lane in turn, with a round of paving where two meet, so a bend has no notch.
+  // Its side streets, each segment of a lane in turn, with a round of paving at each of its points, so a bend has no
+  //  notch, nor where a ring closes or two runs of one meet, and its ends are rounded.
   lanes.forEach((run) => {
     segmentsOf(run).forEach(([from, to]) =>
       layer.strip(from, to, LANE, PAVING, LIFT.road, true)
     );
-    // Its bends, and where a ring closes, its last point back on its first.
-    const closed =
-      run.length > 2 &&
-      run[0]![0] === run[run.length - 1]![0] &&
-      run[0]![1] === run[run.length - 1]![1];
-
-    (closed ? run.slice(0, -1) : run.slice(1, -1)).forEach((at) =>
-      layer.disc(at, LANE / 2, PAVING, LIFT.road, 8, true)
-    );
+    run.forEach((at) => layer.disc(at, LANE / 2, PAVING, LIFT.road, 8, true));
   });
   // Each building in its owner's era (`eras.ts`), on the same lots as in any other.
   const look = lookOf(plan.era);

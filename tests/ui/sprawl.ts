@@ -1082,6 +1082,21 @@ expect(
       ]),
       spot
     ),
+    // Over many cities, each with a road in from one way, the most lanes out a second road takes away.
+    mostTaken = Math.max(
+      ...['Lanes', '23,3', ...Array.from({ length: 30 }, (_, n) => `City-${n}`)]
+        .map(citySeed)
+        .flatMap((seed) =>
+          [north, west, south].map((way) => {
+            const without = sprawl(place, planFor(seed, 12, [east]), spot).lanes
+                .length,
+              withIt = sprawl(place, planFor(seed, 12, [east, way]), spot).lanes
+                .length;
+
+            return without - withIt;
+          })
+        )
+    ),
     onLandmark = built.lanes
       .flatMap(segmentsOf)
       .some((segment) =>
@@ -1103,9 +1118,10 @@ expect(
       ),
       roaded.length <= lanes.length,
       lanes.length - roaded.length <= 1,
+      mostTaken <= 1,
       onLandmark,
     ],
-    [true, true, true, true, true, true, false]
+    [true, true, true, true, true, true, true, false]
   );
 }
 

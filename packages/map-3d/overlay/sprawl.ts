@@ -525,7 +525,9 @@ export const lanesFor = (
       const angle =
         turned +
         (n / LANES_OUT) * Math.PI * 2 +
-        (share(laned, 40 + n) - 0.5) * (Math.PI / LANES_OUT);
+        // No further either way than leaves two neighbours far enough apart that one street is too near only one.
+        (share(laned, 40 + n) - 0.5) *
+          ((Math.PI * 2) / LANES_OUT - LANE_FROM_STREET * 2);
 
       return { angle, n };
     })
