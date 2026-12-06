@@ -175,7 +175,8 @@ vec4 facadeDetail(vec4 facade, vec4 d) {
   float wb = wa / 0.55;
   float block = mix(0.5, facadeHash(vec2(floor(blocks), floor(courses)) + 7.0), facadeFade(max(wc, wb)));
   float mortar = facadeLines(courses, wc, 0.07);
-  float blockJoints = facadeLines(blocks, wb, 0.04);
+  // Faded as its courses are too, as which way they're staggered changes from one to the next.
+  float blockJoints = facadeLines(blocks, max(wb, wc), 0.04);
   float masonry = (1.0 - mortar * 0.32) * (1.0 - blockJoints * 0.26) * (0.88 + block * 0.24) * (1.0 + w * 0.5);
   float fluted = (1.0 - facadeLines(along / storey, wa, 0.22) * 0.32) * (1.0 + w * 0.35);
   float seams = facadeLines(floors, wu, 0.06);

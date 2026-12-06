@@ -6058,7 +6058,7 @@ const stallsStand = (
       }),
       // Its palace, temple, marketplace and factory drawn with detail (`FACADE`) as its houses are, in each era and with
       //  none: how many points on their sites have none, but its marketplace's paving, its chimneys' tops, and an
-      //  ancient hut's daub walls, which are as plain as its houses' are.
+      //  ancient hut's or shrine's daub walls, which are as plain as its houses' are.
       plainOnSites = [undefined, ...eras].map((era) => {
         const look = era ? LOOKS[era] : UNDATED,
           { layout, laid, points } = laidOf(
@@ -6076,7 +6076,7 @@ const stallsStand = (
         return [
           sites.length,
           points.filter(
-            ({ at: here, colour }, point) =>
+            ({ at: here, y, colour }, point) =>
               !detailed.has(point) &&
               sites.some((site) => fromSite(here, site!) < 1e-6) &&
               !isIn(colour, [
@@ -6084,7 +6084,14 @@ const stallsStand = (
                 CHIMNEY_TOP,
                 ...flamesAndFlags,
               ]) &&
-              !(look.wallStyle === FACADE.daub && isIn(colour, look.walls))
+              !(
+                look.wallStyle === FACADE.daub &&
+                isIn(colour, look.walls) &&
+                // A temple's daub is its shrine's, over its ziggurat's three terraces of mud brick.
+                (layout.sites!.Temple === undefined ||
+                  fromSite(here, layout.sites!.Temple) >= 1e-6 ||
+                  y > look.storey * 3 - 1e-6)
+              )
           ).length,
         ];
       }),
