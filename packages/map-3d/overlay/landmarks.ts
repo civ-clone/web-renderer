@@ -1,7 +1,8 @@
 // A city's landmarks on the 3D map (docs/3d-renderer.md §7.3, plan 4.0 and 4.2): those of its buildings the map draws
 //  among its houses, by their type names, as the rules name them, each where its sprawl finds room for it
-//  (`sprawl.ts`), built by code in its owner's era (`overlayMesh.ts`): a capital's palace, a temple, a marketplace
-//  and a factory. A rival's buildings aren't sent, so only your own cities have landmarks.
+//  (`sprawl.ts`), built by code in its owner's era (`overlayMesh.ts`): a capital's palace, a temple, a marketplace, a
+//  factory, a library, a colosseum and a cathedral. A rival's buildings aren't sent, so only your own cities have
+//  landmarks.
 
 /**
  * The buildings the map draws as landmarks, by type name, in the order they're found room for: each clear of those
@@ -13,6 +14,9 @@ export const LANDMARKS = [
   'Temple',
   'Marketplace',
   'Factory',
+  'Library',
+  'Colosseum',
+  'Cathedral',
 ] as const;
 
 /** A building the map draws as a landmark. */
@@ -44,6 +48,9 @@ export type Footing = {
  *    a marketplace to the east, each as far round as there's room, and a factory, whose chimneys rise over the city,
  *    behind its middle, as a palace is. A fifth larger each way, some cities on the hex grid with four streets or
  *    more would have no room for a factory.
+ *  - A library is smaller, about a lot across, so it crowds out few houses, tried first to the south-west.
+ *  - A colosseum is about two lots across and a little less deep, low enough to stand in front, to the south-east.
+ *  - A cathedral is long and narrow, its spire over the city, so behind its middle, as a factory is.
  *  The sprawl suite's check says where each finds room, and that a factory's chimneys, at its back, stand behind the
  *  middle.
  */
@@ -52,6 +59,9 @@ export const FOOTINGS: { readonly [landmark in Landmark]: Footing } = {
   Temple: { width: 0.1, depth: 0.08, heading: -Math.PI / 4, round: 16 },
   Marketplace: { width: 0.1, depth: 0.1, heading: Math.PI / 2, round: 16 },
   Factory: { width: 0.11, depth: 0.08, heading: 0, round: 8 },
+  Library: { width: 0.06, depth: 0.05, heading: (-Math.PI * 3) / 4, round: 16 },
+  Colosseum: { width: 0.1, depth: 0.08, heading: (Math.PI * 3) / 4, round: 16 },
+  Cathedral: { width: 0.06, depth: 0.09, heading: 0, round: 8 },
 };
 
 /** How wide a palace is across its front, and how deep. */

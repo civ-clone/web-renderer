@@ -48,6 +48,12 @@ import overlayMesh, {
   FACTORY_BRICK,
   FACTORY_ROOF,
   TEMPLE_STONE,
+  ARENA,
+  ARENA_SAND,
+  CATHEDRAL_ROOF,
+  CATHEDRAL_STONE,
+  COLOSSEUM_STONE,
+  LIBRARY_DOME,
   FARMSTEAD_COLOURS,
   FORTRESS,
   FORTRESS_COLOURS,
@@ -6271,7 +6277,15 @@ const stallsStand = (
       ],
       [
         ['Temple', 'Marketplace', 'Factory'],
-        ['Palace', 'Temple', 'Marketplace', 'Factory'],
+        [
+          'Palace',
+          'Temple',
+          'Marketplace',
+          'Factory',
+          'Library',
+          'Colosseum',
+          'Cathedral',
+        ],
         [undefined, ...eras].map(() => ({
           templeStands: true,
           stallsStand: true,
@@ -6288,6 +6302,208 @@ const stallsStand = (
         [undefined, ...eras].map(() => [4, 0]),
         { smoke: 0, pennants: 0, unwarned: true },
       ]
+    );
+
+    // A city's library, colosseum and cathedral, in each era. Each on its site, standing on the ground there, with
+    //  detail on all of it but a colosseum's sand. A library: four columns along its porch, from its floor a quarter
+    //  storey up, and its dome, the highest of it, over its hall, behind the porch. A colosseum: open over its middle,
+    //  its seats coming down to its sand, facing up and in, its wall as tall as 0.28 of its width, its sand 0.15 of
+    //  that up. A cathedral: its spire at its front over its middle, six storeys up at the least, its nave's ridge
+    //  running back from it, and its transept out to its sides.
+    const added = ['Library', 'Colosseum', 'Cathedral'],
+      addedDrawn = [undefined, ...eras].map((era) => {
+        const look = era ? LOOKS[era] : UNDATED,
+          { layout, laid, points } = laidOf(
+            overlayFor(cityWith(era, added), [])!
+          ),
+          sites = layout.sites!,
+          detailed = new Set<number>();
+
+        for (let entry = 0; entry < laid.facades.length; entry += 5) {
+          if (laid.facades[entry + 3]! > 0.5) {
+            detailed.add(laid.facades[entry]!);
+          }
+        }
+
+        const numbered = points.map((point, index) => ({ ...point, index })),
+          onSite = (landmark: Landmark) =>
+            numbered.filter(
+              ({ at: here }) => fromSite(here, sites[landmark]!) < 1e-6
+            ),
+          stands = (landmark: Landmark) =>
+            Math.min(...onSite(landmark).map(({ y }) => y)) <=
+            groundOf(sites[landmark]!).low + 1e-6,
+          library = sites.Library!,
+          libraryBase = groundOf(library).base,
+          libraryPoints = onSite('Library'),
+          dome = libraryPoints.filter(({ colour }) =>
+            isIn(colour, [LIBRARY_DOME])
+          ),
+          domeTop = dome.reduce((top, point) =>
+            point.y > top.y ? point : top
+          ),
+          porchFloor = libraryBase + look.storey / 4,
+          porch = library.depth * 0.24,
+          columns = groupsOf(
+            libraryPoints
+              .filter(
+                ({ at: here, y, colour }) =>
+                  isIn(colour, [TEMPLE_STONE]) &&
+                  Math.abs(y - porchFloor) < 1e-6 &&
+                  axesOf(library, here)[1]! > library.depth / 2 - porch &&
+                  Math.abs(axesOf(library, here)[0]!) < library.width / 2 - 1e-3
+              )
+              .map(({ at: here }) => here),
+            library.width * 0.07 * 0.55
+          ),
+          colosseum = sites.Colosseum!,
+          colosseumBase = groundOf(colosseum).base,
+          colosseumPoints = onSite('Colosseum'),
+          colosseumTop = colosseumBase + colosseum.width * 0.28,
+          arenaFloor = colosseumBase + colosseum.width * 0.28 * 0.15,
+          inArena = (here: [number, number], by: number) => {
+            const [across, ahead] = axesOf(colosseum, here);
+
+            return (
+              (across! / ((colosseum.width * ARENA * by) / 2)) ** 2 +
+                (ahead! / ((colosseum.depth * ARENA * by) / 2)) ** 2 <=
+              1 + 1e-6
+            );
+          },
+          sand = colosseumPoints.filter(({ colour }) =>
+            isIn(colour, [ARENA_SAND])
+          ),
+          colosseumStone = colosseumPoints.filter(({ colour }) =>
+            isIn(colour, [COLOSSEUM_STONE])
+          ),
+          // Its seats' triangles, those of its stone wholly over its arena's floor with a point at its foot: which way
+          //  each faces, as it's wound, how it lies from its middle, and whether each point's normal agrees with it,
+          //  so they face up and in, seen from above, and lit as they face.
+          seats = (() => {
+            const found: {
+              facing: [number, number, number];
+              toMiddle: [number, number];
+              lit: number[];
+            }[] = [];
+
+            for (let at = 0; at < laid.positions.length; at += 9) {
+              const corners = [0, 1, 2].map((corner) => at / 3 + corner),
+                [a, b, c] = corners.map((point) => [
+                  laid.positions[point * 3]!,
+                  laid.positions[point * 3 + 1]!,
+                  laid.positions[point * 3 + 2]!,
+                ]) as [number, number, number][];
+
+              if (
+                corners.every(
+                  (point) =>
+                    fromSite(points[point]!.at, colosseum) < 1e-6 &&
+                    isIn(points[point]!.colour, [COLOSSEUM_STONE]) &&
+                    points[point]!.y > arenaFloor - 1e-6
+                ) &&
+                corners.some((point) => inArena(points[point]!.at, 1))
+              ) {
+                const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+                  ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+                  facing: [number, number, number] = [
+                    ab[1]! * ac[2]! - ab[2]! * ac[1]!,
+                    ab[2]! * ac[0]! - ab[0]! * ac[2]!,
+                    ab[0]! * ac[1]! - ab[1]! * ac[0]!,
+                  ];
+
+                found.push({
+                  facing,
+                  toMiddle: [
+                    colosseum.at[0] - (a[0] + b[0] + c[0]) / 3,
+                    colosseum.at[1] - (a[2] + b[2] + c[2]) / 3,
+                  ],
+                  lit: corners.map(
+                    (point) =>
+                      laid.normals[point * 3]! * facing[0] +
+                      laid.normals[point * 3 + 1]! * facing[1] +
+                      laid.normals[point * 3 + 2]! * facing[2]
+                  ),
+                });
+              }
+            }
+
+            return found;
+          })(),
+          cathedral = sites.Cathedral!,
+          cathedralBase = groundOf(cathedral).base,
+          cathedralPoints = onSite('Cathedral'),
+          lead = cathedralPoints.filter(({ colour }) =>
+            isIn(colour, [CATHEDRAL_ROOF])
+          ),
+          spire = lead.reduce((top, point) => (point.y > top.y ? point : top)),
+          spireAxes = axesOf(cathedral, spire.at),
+          cathedralStone = cathedralPoints.filter(({ colour }) =>
+            isIn(colour, [CATHEDRAL_STONE])
+          );
+
+        return {
+          sites: added.every((landmark) => sites[landmark as Landmark]),
+          stand: added.every((landmark) => stands(landmark as Landmark)),
+          library:
+            columns.length === 4 &&
+            libraryPoints.every(({ y }) => y <= domeTop.y + 1e-9) &&
+            Math.abs(axesOf(library, domeTop.at)[0]!) < 1e-5 &&
+            Math.abs(axesOf(library, domeTop.at)[1]! + porch / 2) < 1e-5,
+          colosseum:
+            sand.length > 0 &&
+            sand.every(({ at: here }) => inArena(here, 1)) &&
+            Math.abs(Math.max(...sand.map(({ y }) => y)) - arenaFloor) < 1e-3 &&
+            Math.abs(
+              Math.max(...colosseumStone.map(({ y }) => y)) - colosseumTop
+            ) < 1e-6 &&
+            colosseumStone.some(
+              ({ at: here, y }) =>
+                inArena(here, 1) && Math.abs(y - arenaFloor) < 1e-6
+            ) &&
+            colosseumPoints.every(
+              ({ at: here, y }) => !inArena(here, 0.5) || y < arenaFloor + 1e-3
+            ) &&
+            seats.length > 0 &&
+            seats.every(
+              ({ facing: [fx, fy, fz], toMiddle: [tx, tz], lit }) =>
+                fy > 0 && fx * tx + fz * tz > 0 && lit.every((dot) => dot > 0)
+            ),
+          cathedral:
+            Math.abs(spireAxes[0]!) < 1e-6 &&
+            spireAxes[1]! > 0 &&
+            spire.y > cathedralBase + look.storey * 6 &&
+            lead.some(
+              ({ at: here, y }) =>
+                y < spire.y - 1e-3 &&
+                Math.abs(axesOf(cathedral, here)[0]!) < 1e-6 &&
+                axesOf(cathedral, here)[1]! < -cathedral.depth / 4
+            ) &&
+            cathedralStone.some(
+              ({ at: here }) =>
+                Math.abs(
+                  Math.abs(axesOf(cathedral, here)[0]!) - cathedral.width / 2
+                ) < 1e-6
+            ),
+          plain: added
+            .flatMap((landmark) => onSite(landmark as Landmark))
+            .filter(
+              ({ index, colour }) =>
+                !detailed.has(index) && !isIn(colour, [ARENA_SAND])
+            ).length,
+        };
+      });
+
+    expect(
+      'a city’s library, colosseum and cathedral, from its buildings, each drawn on its site in its era, on the ground: a library’s porch of four columns and its dome over its hall, a colosseum open over its sand, its seats down to it, and a cathedral’s spire at its front over its nave and transept; each with its detail',
+      addedDrawn,
+      [undefined, ...eras].map(() => ({
+        sites: true,
+        stand: true,
+        library: true,
+        colosseum: true,
+        cathedral: true,
+        plain: 0,
+      }))
     );
   }
 
