@@ -6307,9 +6307,9 @@ const stallsStand = (
     // A city's library, colosseum and cathedral, in each era. Each on its site, standing on the ground there, with
     //  detail on all of it but a colosseum's sand. A library: four columns along its porch, from its floor a quarter
     //  storey up, and its dome, the highest of it, over its hall, behind the porch. A colosseum: open over its middle,
-    //  its seats coming down to its sand, its wall as tall as 0.28 of its width, its sand 0.15 of that up. A cathedral:
-    //  its spire at its front over its middle, six storeys up at the least, its nave's ridge running back from it, and
-    //  its transept out to its sides.
+    //  its seats coming down to its sand, facing up and in, its wall as tall as 0.28 of its width, its sand 0.15 of
+    //  that up. A cathedral: its spire at its front over its middle, six storeys up at the least, its nave's ridge
+    //  running back from it, and its transept out to its sides.
     const added = ['Library', 'Colosseum', 'Cathedral'],
       addedDrawn = [undefined, ...eras].map((era) => {
         const look = era ? LOOKS[era] : UNDATED,
@@ -6376,6 +6376,59 @@ const stallsStand = (
           colosseumStone = colosseumPoints.filter(({ colour }) =>
             isIn(colour, [COLOSSEUM_STONE])
           ),
+          // Its seats' triangles, those of its stone wholly over its arena's floor with a point at its foot: which way
+          //  each faces, as it's wound, how it lies from its middle, and whether each point's normal agrees with it,
+          //  so they face up and in, seen from above, and lit as they face.
+          seats = (() => {
+            const found: {
+              facing: [number, number, number];
+              toMiddle: [number, number];
+              lit: number[];
+            }[] = [];
+
+            for (let at = 0; at < laid.positions.length; at += 9) {
+              const corners = [0, 1, 2].map((corner) => at / 3 + corner),
+                [a, b, c] = corners.map((point) => [
+                  laid.positions[point * 3]!,
+                  laid.positions[point * 3 + 1]!,
+                  laid.positions[point * 3 + 2]!,
+                ]) as [number, number, number][];
+
+              if (
+                corners.every(
+                  (point) =>
+                    fromSite(points[point]!.at, colosseum) < 1e-6 &&
+                    isIn(points[point]!.colour, [COLOSSEUM_STONE]) &&
+                    points[point]!.y > arenaFloor - 1e-6
+                ) &&
+                corners.some((point) => inArena(points[point]!.at, 1))
+              ) {
+                const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+                  ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+                  facing: [number, number, number] = [
+                    ab[1]! * ac[2]! - ab[2]! * ac[1]!,
+                    ab[2]! * ac[0]! - ab[0]! * ac[2]!,
+                    ab[0]! * ac[1]! - ab[1]! * ac[0]!,
+                  ];
+
+                found.push({
+                  facing,
+                  toMiddle: [
+                    colosseum.at[0] - (a[0] + b[0] + c[0]) / 3,
+                    colosseum.at[1] - (a[2] + b[2] + c[2]) / 3,
+                  ],
+                  lit: corners.map(
+                    (point) =>
+                      laid.normals[point * 3]! * facing[0] +
+                      laid.normals[point * 3 + 1]! * facing[1] +
+                      laid.normals[point * 3 + 2]! * facing[2]
+                  ),
+                });
+              }
+            }
+
+            return found;
+          })(),
           cathedral = sites.Cathedral!,
           cathedralBase = groundOf(cathedral).base,
           cathedralPoints = onSite('Cathedral'),
@@ -6409,6 +6462,11 @@ const stallsStand = (
             ) &&
             colosseumPoints.every(
               ({ at: here, y }) => !inArena(here, 0.5) || y < arenaFloor + 1e-3
+            ) &&
+            seats.length > 0 &&
+            seats.every(
+              ({ facing: [fx, fy, fz], toMiddle: [tx, tz], lit }) =>
+                fy > 0 && fx * tx + fz * tz > 0 && lit.every((dot) => dot > 0)
             ),
           cathedral:
             Math.abs(spireAxes[0]!) < 1e-6 &&
