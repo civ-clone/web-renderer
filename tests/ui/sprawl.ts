@@ -2660,7 +2660,8 @@ expect(
 //  before it. Its palace where it stands alone (above); its temple from the north-west and its marketplace from the
 //  east, each as far round as there's room; and its factory from the north, no further round than east or west; its
 //  library from the south-west and its colosseum from the south-east, each as far round as there's room; and its
-//  cathedral from the north, as its factory is.
+//  cathedral from the north, as its factory is; its granary from the south and its university from the east, each as
+//  far round as there's room.
 {
   const place = squareAt(5, 5),
     [u, v] = place.centre,
@@ -2717,6 +2718,8 @@ expect(
         ['Library', 0.179, 4, true],
         ['Colosseum', 0.234, -3, true],
         ['Cathedral', 0.259, 3, true],
+        ['Granary', 0.0915, 7, true],
+        ['University', 0.219, 23, true],
       ],
       [
         ['Palace', 0.144, 5, true],
@@ -2726,6 +2729,8 @@ expect(
         ['Library', 0.199, 9, true],
         ['Colosseum', 0.254, 7, true],
         ['Cathedral', 0.259, 2, true],
+        ['Granary', 0.2315, 5, true],
+        ['University', 0.279, 9, true],
       ],
       [
         ['Palace', 0.164, 0, true],
@@ -2735,6 +2740,8 @@ expect(
         ['Library', 0.239, 23, true],
         ['Colosseum', 0.274, -7, true],
         ['Cathedral', 0.279, 2, true],
+        ['Granary', 0.0915, 0, true],
+        ['University', 0.279, 8, true],
       ],
       [
         ['Palace', 0.324, 2, true],
@@ -2744,6 +2751,8 @@ expect(
         ['Library', 0.179, -6, true],
         ['Colosseum', 0.314, 10, true],
         ['Cathedral', 0.199, 2, true],
+        ['Granary', 0.1515, 6, true],
+        ['University', 0.299, 22, true],
       ],
     ]
   );
@@ -2770,7 +2779,17 @@ expect(
   expect(
     'a palace, a factory and a cathedral behind the middle or nowhere, the others as far round as there’s room: with only the half of its square in front of the middle its own',
     [Object.keys(sites), Object.values(sites).every((site) => site!.at[1] > v)],
-    [['Temple', 'Marketplace', 'Library', 'Colosseum'], true]
+    [
+      [
+        'Temple',
+        'Marketplace',
+        'Library',
+        'Colosseum',
+        'Granary',
+        'University',
+      ],
+      true,
+    ]
   );
 }
 
@@ -2936,8 +2955,26 @@ expect(
                 faults.push(`${which}: a house not in a landmark’s way moved`);
               }
 
-              if (citySize === 1 && capital.lots.length !== 5) {
-                faults.push(`${which}: ${capital.lots.length} lots at size 1`);
+              // At size 1, its five houses with the first seven, up to its cathedral; with every one, no more, and as
+              //  few as two where its streets leave every way and take most of the room.
+              if (citySize === 1) {
+                const seven = sprawl(
+                  place,
+                  planFor(seed, citySize, ways, [], 0, 0, null, false, [
+                    ...LANDMARKS.slice(0, LANDMARKS.indexOf('Cathedral') + 1),
+                  ]),
+                  inFront
+                ).lots.length;
+
+                if (
+                  seven !== 5 ||
+                  capital.lots.length > 5 ||
+                  capital.lots.length < (count === all.length ? 2 : 5)
+                ) {
+                  faults.push(
+                    `${which}: ${seven} lots at size 1 with seven, ${capital.lots.length} with every one`
+                  );
+                }
               }
 
               // Whichever it has, at size 8: each it has on the site it has with all of them, and no other; its houses
@@ -2946,7 +2983,23 @@ expect(
                 citySize === 8 &&
                 LANDMARKS.every((landmark) => capital.sites?.[landmark])
               ) {
+                // Every mix of the first seven, as before the rest came, and every mix of the rest with none or all
+                //  of the first seven: every mix took too long.
+                const first = (1 << (LANDMARKS.indexOf('Cathedral') + 1)) - 1,
+                  rest = (1 << LANDMARKS.length) - 1 - first,
+                  masks = new Set<number>();
+
                 for (let mask = 0; mask < 1 << LANDMARKS.length; mask++) {
+                  if (
+                    (mask & rest) === 0 ||
+                    (mask & first) === 0 ||
+                    (mask & first) === first
+                  ) {
+                    masks.add(mask);
+                  }
+                }
+
+                for (const mask of masks) {
                   const some = LANDMARKS.filter((_, bit) => mask & (1 << bit)),
                     laid = sprawl(
                       place,
