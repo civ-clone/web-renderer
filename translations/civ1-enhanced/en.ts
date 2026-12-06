@@ -99,7 +99,7 @@ i18next.addResources('en', 'ruleset', {
   'civ1-enhanced.any-hut-outcome.name':
     'A hut gives any of its outcomes, each as likely',
   'civ1-enhanced.any-hut-outcome.description':
-    'A hut gives an advance, a city, gold, or mercenaries or barbarians, each as likely, of those it can give where it is. In the original, a hut picks one of four outcomes, each as likely, and gives gold or mercenaries instead when it can\'t: so gold comes more often, and an advance never after 1000 AD.',
+    "A hut gives an advance, a city, gold, or mercenaries or barbarians, each as likely, of those it can give where it is. In the original, a hut picks one of four outcomes, each as likely, and gives gold or mercenaries instead when it can't: so gold comes more often, and an advance never on the first turn or after 1000 AD.",
   // #1008: the set, and the choice of level beneath it. The levels and the choice share their names with Civilization
   //  II's (`translations/civ2-barbarians`), and describe what each does in this game.
   'civ1-enhanced.barbarian-activity.name':

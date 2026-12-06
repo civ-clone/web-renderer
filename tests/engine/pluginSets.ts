@@ -436,6 +436,10 @@ const routeGoodsRecords = (): string[][] =>
   ]);
 
 const play = (name: string, path: string): void => {
+  // A defeated player leaves the registry, but their civilization was still one of the game's: how the game plays out
+  //  (a hut's barbarians taking a lone city, say) isn't the suite's to count.
+  const defeated = new Set<string>();
+
   const receivers = new Map<string, (data: any, meta?: any) => void>(),
     sent: { channel: string; data: any }[] = [],
     replies: { channel: string; data: any; id: number }[] = [],
@@ -577,10 +581,6 @@ const play = (name: string, path: string): void => {
   engine.on('turn:start', (): void => {
     turns++;
   });
-
-  // A defeated player leaves the registry, but their civilization was still one of the game's: how the game plays out
-  //  (a hut's barbarians taking a lone city, say) isn't the suite's to count.
-  const defeated = new Set<string>();
 
   engine.on('player:defeated', (player: any): void => {
     const civilization = player?.civilization?.() ?? null;
