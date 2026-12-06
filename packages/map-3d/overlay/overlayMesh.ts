@@ -7369,8 +7369,8 @@ export const plantShape = (kind: PlantKind, s = 1, facing = 0): Soup => {
   return into;
 };
 
-// How far the point (`u`, `v`) is from the line from `a` to `b`.
-const distanceTo = (
+// How far the point (`u`, `v`) is from the line from `a` to `b`, squared: to compare, with no root to take.
+const squaredDistanceTo = (
   u: number,
   v: number,
   a: readonly [number, number],
@@ -7387,8 +7387,19 @@ const distanceTo = (
             Math.min(1, ((u - a[0]) * du + (v - a[1]) * dv) / length)
           );
 
-  return Math.hypot(u - (a[0] + du * t), v - (a[1] + dv * t));
+  const eu = u - (a[0] + du * t),
+    ev = v - (a[1] + dv * t);
+
+  return eu * eu + ev * ev;
 };
+
+// How far the point (`u`, `v`) is from the line from `a` to `b`.
+const distanceTo = (
+  u: number,
+  v: number,
+  a: readonly [number, number],
+  b: readonly [number, number]
+): number => Math.sqrt(squaredDistanceTo(u, v, a, b));
 
 /**
  * Where `path` runs nearest (`u`, `v`): how far that is from its middle line, and how wide its water is either side
@@ -7415,17 +7426,18 @@ export const riverNear = (
     step = Math.max(0, Math.min(steps - 1, Math.floor(along))),
     t = steps === 0 ? 0 : along - step,
     next = steps === 0 ? step : step + 1;
-  let distance = Math.hypot(u - su, v - sv);
+  // Compared squared, a root taken only of the nearest: this is asked of every point near a river.
+  let squared = (u - su) * (u - su) + (v - sv) * (v - sv);
 
   for (let at = 0; at < steps; at++) {
-    distance = Math.min(
-      distance,
-      distanceTo(u, v, points[at]!, points[at + 1]!)
+    squared = Math.min(
+      squared,
+      squaredDistanceTo(u, v, points[at]!, points[at + 1]!)
     );
   }
 
   return [
-    distance,
+    Math.sqrt(squared),
     pond === null
       ? (widths[step] ?? 0) * (1 - t) + (widths[next] ?? 0) * t
       : pondAt(pond, Math.atan2(v - sv, u - su)),
