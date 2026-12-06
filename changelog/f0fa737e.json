@@ -1,0 +1,1 @@
+{"version":"0.1.0@f0fa737e","date":"2026-12-06T00:39:41.000Z","localChanges":["chore: CI's tests run as two jobs side by side, each half of npm test, so a pull request's checks finish sooner (#1610)"],"externalChanges":{}}

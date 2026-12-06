@@ -60,8 +60,9 @@ import { instance as cityImprovementRegistryInstance } from '@civ-clone/core-cit
 
 // Long enough for the human, playing by hand, to have founded a few cities and have units to move about (#411), and
 //  short of the turn the default seed's game is won (98 since the pillage, sale and disorder fixes of #413, #679 and
-//  #680): the checks are of a game in progress.
-const TURNS = Number(process.env.PATCH_REFS_TURNS ?? 95);
+//  #680; 73 since captures, spare shields and terrain changes follow v474.05, #1004, #1065, #1112): the checks are of a
+//  game in progress.
+const TURNS = Number(process.env.PATCH_REFS_TURNS ?? 70);
 
 const objectMap: ObjectMap = { hierarchy: {}, objects: {} },
   missing = new Map<string, number>(),
