@@ -86,6 +86,11 @@ i18next.addResources('en', 'ruleset', {
     'Only a coastal city can build the Colossus, the Lighthouse, Magellan’s Expedition or Darwin’s Voyage',
   'civ1-enhanced.coastal-wonders.description':
     'In the original, an inland city can build them too.',
+  // #1307
+  'civ1-enhanced.random-special-resources.name':
+    'Special resources, and the shields on Grassland and River, are placed at random',
+  'civ1-enhanced.random-special-resources.description':
+    'Each square has its own chance of a special resource, and each Grassland or River square of a shield. In the original, they follow a pattern: one special resource in every block of four by four squares, and a shield on about half of the Grassland and River squares, each worked out from where the square is. A special resource on Grassland or River shows once the land is changed, so planting a forest there can bring out Game.',
   // #1008: the set, and the choice of level beneath it. The levels and the choice share their names with Civilization
   //  II's (`translations/civ2-barbarians`), and describe what each does in this game.
   'civ1-enhanced.barbarian-activity.name':
