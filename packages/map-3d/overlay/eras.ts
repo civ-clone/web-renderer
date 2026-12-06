@@ -16,7 +16,7 @@ export type Roofing = 'hipped' | 'gabled' | 'conical' | 'flat';
  * The detail a building's walls and roof are drawn with (#1573, `overlayMaterial.ts`), worked out where each point is
  *  on them (`Facade`). Its walls: none (daub, as a hut's), narrow windows (stone), a timber frame, a line at each floor
  *  with windows (stucco), windows (brick and plaster), or bands of glass. Its roof: thatch, tile, slate, shingle or a
- *  concrete slab, each weathered in patches a roof across, which show at any distance, under courses which show only
+ *  concrete slab, each weathered in patches about half a roof across, which show at any distance, under courses which show only
  *  near, fading to their average further off.
  */
 export const FACADE = {
@@ -40,14 +40,16 @@ export type FacadeStyle = (typeof FACADE)[keyof typeof FACADE];
 /**
  * What a building's walls or roof are drawn with: their look's detail (`style`), how tall a storey is (a roof's
  *  courses, how far apart), where they're measured up from (the ground at its highest under its walls, its eaves under
- *  its roof), whether they're round, along which they're measured round its middle rather than along each face
- *  (`facadeOn` in `overlayMesh.ts`), and how far along they start, so no two roofs are weathered alike.
+ *  its roof), whether they're round, along which they're measured round its middle rather than along each face,
+ *  whether they're a roof, measured each triangle its own way rather than from the walls' corners (`facadeOn` in
+ *  `overlayMesh.ts`), and how far along they start, so no two roofs are weathered alike.
  */
 export type Facade = {
   style: FacadeStyle;
   storey: number;
   base: number;
   round?: boolean;
+  roof?: boolean;
   from?: number;
 };
 

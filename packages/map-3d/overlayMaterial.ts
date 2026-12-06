@@ -21,9 +21,10 @@ import { WIND_GLSL, WindUniforms, replaced, windUniforms } from './wind';
 /**
  * A building's walls' and roof's detail (#1573), worked out where each point is on them (`OverlayMesh#facade`: how far
  *  along, how far up, its look, `FACADE` in `overlay/eras.ts`, and how tall a storey is, or how far apart a roof's
- *  courses): what its colour's scaled by, and how rough it is. Every look's worked out and the building's own kept, as how fast a pattern changes from pixel
- *  to pixel (`fwidth`) can't be taken inside a branch; and each pattern fades to its average where it's finer than a
- *  few pixels, so a far city doesn't shimmer, and is no lighter or darker than a near one.
+ *  courses): what its colour's scaled by, and how rough it is. Every look's worked out and the building's own kept, as
+ *  how fast a pattern changes from pixel to pixel (`fwidth`) can't be taken inside a branch; and each pattern fades to
+ *  its average where it's finer than a few pixels, so a far city doesn't shimmer, and is no lighter or darker than a
+ *  near one.
  */
 export const FACADE_GLSL = `
 // How much of a pattern in \`x\` is drawn: all of it where its cells are many pixels apart, none where they come closer

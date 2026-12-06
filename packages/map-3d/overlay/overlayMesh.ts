@@ -3377,6 +3377,7 @@ const house = (
             storey: width * ROOF_COURSE,
             base: top,
             round,
+            roof: true,
             from: lot.roof * ROOF_FROM,
           };
 
@@ -8909,10 +8910,10 @@ export const facadeOf = (laid: Soup): Float32Array => {
 
 /**
  * Where each point of a building's walls or roof, laid from `first` on, is on them (`Soup#facades`, `Facade`): how far
- *  along and how far up, each triangle's own way, so a pattern runs along each face and its courses level. Round, by
- *  how far round its middle it is, each triangle's points taken round the same way as its middle, so none spans the
- *  turn's seam, and its peak as far round as the triangle's middle. Otherwise along its face's level edge, the eaves on
- *  a slope; and on a level face, a flat roof's top, east and south across it, its up as how far south.
+ *  along and how far up, so a pattern runs along each face and its courses lie level. Round, by how far round its
+ *  middle it is from its front, either way, so it has no seam. Walls, along each face as it stands, from its corners.
+ *  A roof, each triangle its own way: along its level edge, the eaves on a slope; and on a level face, a flat roof's
+ *  top, across and along it, square to its edges.
  */
 const facadeOn = (
   soup: Soup,
@@ -8969,15 +8970,21 @@ const facadeOn = (
       let along: number, up: number;
 
       if (facade.round) {
-        const off = Math.hypot(lx, lz) < 1e-9 ? 0 : Math.atan2(lz, lx) - middle;
-
+        // How far round from its front either way, so it meets itself at its back with no seam, mirrored there and at
+        //  its front; its peak as far round as the triangle's middle.
         along =
-          (middle + off - Math.PI * 2 * Math.round(off / (Math.PI * 2))) *
+          Math.abs(Math.hypot(lx, lz) < 1e-9 ? middle : Math.atan2(lz, lx)) *
           radius;
         up = y! - facade.base;
+      } else if (!facade.roof) {
+        // Walls: along a box's faces as it stands, before it's turned, each face's own way, so its windows and frame
+        //  are placed from its corners, where two faces meet.
+        along = lx * size[0] + lz * size[2];
+        up = y! - facade.base;
       } else if (flat) {
-        along = x!;
-        up = z!;
+        // A flat roof's top: across it and along it, square to its edges.
+        along = lx * size[0];
+        up = lz * size[2];
       } else {
         along = x! * ex + z! * ez;
         up = y! - facade.base;
