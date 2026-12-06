@@ -19,9 +19,9 @@ import { FIELD_TILE, SURFACE_SIZE, fieldTexture } from './terrain/surfaces';
 import { WIND_GLSL, WindUniforms, replaced, windUniforms } from './wind';
 
 /**
- * A building's walls' detail (#1573), worked out where each point is on them (`OverlayMesh#facade`: how far
- *  along, how far up, its look, `FACADE` in `overlay/eras.ts`, and how tall a storey is): what its colour's scaled by,
- *  and how rough it is. Every look's worked out and the building's own kept, as how fast a pattern changes from pixel
+ * A building's walls' and roof's detail (#1573), worked out where each point is on them (`OverlayMesh#facade`: how far
+ *  along, how far up, its look, `FACADE` in `overlay/eras.ts`, and how tall a storey is, or how far apart a roof's
+ *  courses): what its colour's scaled by, and how rough it is. Every look's worked out and the building's own kept, as how fast a pattern changes from pixel
  *  to pixel (`fwidth`) can't be taken inside a branch; and each pattern fades to its average where it's finer than a
  *  few pixels, so a far city doesn't shimmer, and is no lighter or darker than a near one.
  */
@@ -60,15 +60,34 @@ float facadeHash(vec2 cell) {
   return fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
-// What a building's colour's scaled by (x), and how much of it is glass (y), which shines, where it's \`facade\`.
-vec2 facadeDetail(vec4 facade) {
+// Smooth noise from 0 to 1 over \`p\`, its cells a whole number apart, a finer layer over a coarser; its average, a half,
+//  where its cells come closer than a few pixels apart.
+float facadeNoise(vec2 p) {
+  vec2 cell = floor(p);
+  vec2 f = fract(p);
+  vec2 s = f * f * (3.0 - 2.0 * f);
+  float n = mix(
+    mix(facadeHash(cell), facadeHash(cell + vec2(1.0, 0.0)), s.x),
+    mix(facadeHash(cell + vec2(0.0, 1.0)), facadeHash(cell + vec2(1.0, 1.0)), s.x),
+    s.y
+  );
+
+  return mix(0.5, n, facadeFade(max(fwidth(p.x), fwidth(p.y)) * 0.25));
+}
+
+float facadeWeathering(vec2 p) {
+  return facadeNoise(p) * 0.65 + facadeNoise(p * 2.7 + 17.0) * 0.35;
+}
+
+// What a building's colour's scaled by (rgb), and how much of it is glass (a), which shines, where it's \`facade\`.
+vec4 facadeDetail(vec4 facade) {
   float along = facade.x;
   float up = facade.y;
   float style = facade.z;
   float storey = max(facade.w, 1e-4);
-  float is[8];
+  float is[13];
 
-  for (int at = 0; at < 8; at++) {
+  for (int at = 0; at < 13; at++) {
     is[at] = 1.0 - step(0.5, abs(style - float(at)));
   }
 
@@ -93,15 +112,43 @@ vec2 facadeDetail(vec4 facade) {
   float braces = facadeLines((along / (storey * 0.6)) + floors, 0.05) * 0.8;
   float frame = beams + braces - beams * braces;
 
-  float scale =
+  float walls =
     is[2] * (1.0 - narrow * 0.5) +
     is[3] * (1.0 - frame * 0.58) * (1.0 - narrow * 0.4) +
     is[4] * (1.0 - facadeLines(floors, 0.05) * 0.12) * (1.0 - windows * 0.5) +
     (is[5] + is[7]) * (1.0 - windows * 0.5) +
-    is[6] * mix(1.0, mix(0.42, 1.3, lit), glass) +
-    (1.0 - is[2] - is[3] - is[4] - is[5] - is[6] - is[7]);
+    is[6] * mix(1.0, mix(0.42, 1.3, lit), glass);
 
-  return vec2(scale, is[6] * glass);
+  // A roof: its courses (rows) up from its eaves, \`storey\` apart, each a row of tiles, slates or shingles, each a
+  //  shade of its own and set half a one along from the row under it, with a shadow under each row's lip; or, of thatch,
+  //  layers of straw, streaked down the slope.
+  float rows = up / storey;
+  float row = floor(rows);
+  float slates = along / (storey * mix(1.3, 0.8, is[11])) + 0.5 * mod(row, 2.0);
+  float laid = facadeFade(max(fwidth(rows), fwidth(slates)));
+  float shade = mix(0.5, facadeHash(vec2(floor(slates), row)), laid);
+  float lips = facadeLines(rows, 0.14);
+  float joints = facadeLines(slates, 0.06);
+  float straw = facadeNoise(vec2(along / (storey * 0.3), up / (storey * 3.0)));
+  float layers = facadeLines(up / (storey * 1.5), 0.18);
+  // Weathered in patches about half a roof across, which show at any distance: lichen on tile and stone, moss and
+  //  damp on thatch and shingle, stains on concrete. Each about its colour, so on average no lighter or darker.
+  float w = facadeWeathering(vec2(along, up) / (storey * 3.0)) - 0.5;
+  // Darker in under the eaves, where the rain runs off and the walls shade it.
+  float eaves = 1.0 - smoothstep(0.0, storey * 1.5, abs(up));
+  vec3 thatch = vec3((1.0 - layers * 0.25) * (0.78 + straw * 0.44) * (1.0 - eaves * 0.25)) * (1.0 + w * vec3(0.8, 0.9, 0.5));
+  vec3 tile = vec3((1.0 - lips * 0.4) * (1.0 - joints * 0.2) * (0.8 + shade * 0.4) * (1.0 - eaves * 0.15)) *
+    (1.0 + w * vec3(0.9, 0.8, 0.35));
+  vec3 slate = vec3((1.0 - lips * 0.38) * (1.0 - joints * 0.2) * (0.82 + shade * 0.36) * (1.0 - eaves * 0.15)) *
+    (1.0 + w * vec3(0.55, 0.6, 0.65));
+  vec3 shingle = vec3((1.0 - lips * 0.34) * (1.0 - joints * 0.25) * (0.74 + shade * 0.52) * (1.0 - eaves * 0.2)) *
+    (1.0 + w * vec3(0.7, 0.85, 0.5));
+  vec3 concrete = vec3((1.0 - facadeLines(along / (storey * 4.0), 0.03) * 0.2) * (1.0 + w * 0.7));
+
+  vec3 scale = vec3(walls) + is[8] * thatch + is[9] * tile + is[10] * slate + is[11] * shingle + is[12] * concrete +
+    vec3(1.0 - is[2] - is[3] - is[4] - is[5] - is[6] - is[7] - is[8] - is[9] - is[10] - is[11] - is[12]);
+
+  return vec4(scale, is[6] * glass);
 }
 `;
 
@@ -199,14 +246,14 @@ ${shader.fragmentShader
   vec4 fieldDetail = texture2D(fieldGrain, fieldAt);
   diffuseColor.rgb *= mix(1.0, 0.5 + fieldDetail.r, fieldShare);
   // A building's walls' detail (#1573): none where it's not one.
-  vec2 facadeShade = facadeDetail(vFacade);
-  diffuseColor.rgb *= facadeShade.x;`
+  vec4 facadeShade = facadeDetail(vFacade);
+  diffuseColor.rgb *= facadeShade.rgb;`
   )
   .replace(
     '#include <roughnessmap_fragment>',
     `#include <roughnessmap_fragment>
   roughnessFactor = mix(roughnessFactor, fieldDetail.a, fieldShare);
-  roughnessFactor = mix(roughnessFactor, 0.3, facadeShade.y);`
+  roughnessFactor = mix(roughnessFactor, 0.3, facadeShade.a);`
   )
   .replace(
     '#include <normal_fragment_maps>',

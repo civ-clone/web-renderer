@@ -1424,9 +1424,11 @@ class Layer {
       if (facade !== null) {
         // Along its walls, by how far round it, as it stands, before it's turned: round its middle on a round one;
         //  along a box's faces, each face's own way, its corners where two faces meet.
-        const along = facade.round
-            ? Math.atan2(z, x) * size[0] * 0.5
-            : x * size[0] + z * size[2],
+        const along =
+            (facade.from ?? 0) +
+            (facade.round
+              ? Math.atan2(z, x) * size[0] * 0.5
+              : x * size[0] + z * size[2]),
           up = e[1]! * x + e[5]! * y + e[9]! * z + e[13]! - facade.base;
 
         soup.facades.push(
@@ -3341,6 +3343,11 @@ const houseHeights = (
   };
 };
 
+// How far apart a house's roof's courses are, of its width, and how far along its roof each house's weathering starts,
+//  at most, by its lot's own share (`Lot#roof`), so no two roofs are weathered alike.
+const ROOF_COURSE = 0.14,
+  ROOF_FROM = 40;
+
 /**
  * A house on its lot, facing its way, its roof's eaves out to the lot's edges, standing on the land where it is: in a
  *  city's era (`look`, `eras.ts`), as the map has always drawn them with none, unless it's given walls, a roof and a
@@ -3374,7 +3381,19 @@ const house = (
     wallFacade = (round = false): Facade | null =>
       plain
         ? null
-        : { style: look.wallStyle, storey: heights.storey, base, round };
+        : { style: look.wallStyle, storey: heights.storey, base, round },
+    // Its roof's, measured up from its eaves, its courses a share of its width apart, and starting along it at its own
+    //  place, so no two are weathered alike.
+    roofFacade = (round = false): Facade | null =>
+      plain
+        ? null
+        : {
+            style: building.roofStyle,
+            storey: width * ROOF_COURSE,
+            base: top,
+            round,
+            from: lot.roof * ROOF_FROM,
+          };
 
   // Round walls under a cone, as a hut's, or four under the roof its era has.
   if (look.roofing === 'conical') {
@@ -3387,11 +3406,15 @@ const house = (
       'XYZ',
       wallFacade(true)
     );
-    layer.solid(cone, [bu, top + rise / 2, bv], [width, rise, width], roofCss, [
-      0,
-      facing,
-      0,
-    ]);
+    layer.solid(
+      cone,
+      [bu, top + rise / 2, bv],
+      [width, rise, width],
+      roofCss,
+      [0, facing, 0],
+      'XYZ',
+      roofFacade(true)
+    );
 
     return;
   }
@@ -3408,11 +3431,15 @@ const house = (
 
   if (look.roofing === 'flat') {
     // A slab over its walls, out to the lot's edges.
-    layer.solid(box, [bu, top + rise / 2, bv], [width, rise, width], roofCss, [
-      0,
-      facing,
-      0,
-    ]);
+    layer.solid(
+      box,
+      [bu, top + rise / 2, bv],
+      [width, rise, width],
+      roofCss,
+      [0, facing, 0],
+      'XYZ',
+      roofFacade()
+    );
 
     return;
   }
@@ -3426,7 +3453,8 @@ const house = (
       [width / (Math.sqrt(3) / 2), width, rise / 0.75],
       roofCss,
       [-Math.PI / 2, facing, 0],
-      'YXZ'
+      'YXZ',
+      roofFacade()
     );
 
     return;
@@ -3439,7 +3467,9 @@ const house = (
     [bu, top + rise / 2, bv],
     [width * Math.SQRT2, rise, width * Math.SQRT2],
     roofCss,
-    [0, facing + Math.PI / 4, 0]
+    [0, facing + Math.PI / 4, 0],
+    'XYZ',
+    roofFacade()
   );
 };
 
