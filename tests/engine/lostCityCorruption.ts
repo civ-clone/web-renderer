@@ -102,18 +102,20 @@ const corruptionSent = (city: City): string | undefined => {
     : JSON.stringify(corruption.values);
 };
 
-// A square of land at least four from every city, for another one.
+// The square of land nearest `near` at least four from every city, for another one: near enough to the capital that
+//  losing it moves the city's corruption to the furthest distance, which v474.05 caps at 32 (#1617).
 const site = (near: Tile): Tile => {
-  const tile = near
+  const [tile] = near
     .map()
     .entries()
-    .find(
+    .filter(
       (tile) =>
         tile.isLand() &&
         cityRegistryInstance
           .entries()
           .every((city) => city.tile().distanceFrom(tile) >= 4)
-    );
+    )
+    .sort((a, b) => a.distanceFrom(near) - b.distanceFrom(near));
 
   if (!tile) {
     fail('there is no room for another city');
