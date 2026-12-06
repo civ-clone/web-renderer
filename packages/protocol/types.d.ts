@@ -44,7 +44,7 @@ export type Era =
   | 'industrial'
   | 'modern';
 
-/** How much of each age a player knows, from 0 to 1, for their own and those just before it. */
+/** How much of each age a player knows, from 0 to 1, for every age up to and including their own. */
 export type EraShares = { [era in Era]?: number };
 
 export interface City extends EntityInstance<'City'> {
@@ -209,8 +209,8 @@ export interface Player extends EntityInstance {
   cities: City[];
   // Its age, a rival's too (its stand-in carries it), under rules that say.
   era?: Era;
-  // How much of its age, and the two before, it knows, from 0 to 1 each, under rules that say: which of its cities'
-  //  houses are in which (`lotEraOf` on the 3D map).
+  // How much it knows of every age up to and including its own, from 0 to 1 each, under rules that say: which of its
+  //  cities' houses are in which (`lotEraOf` on the 3D map).
   eraShares?: EraShares;
   government: PlayerGovernment;
   mandatoryActions: PlayerAction[];

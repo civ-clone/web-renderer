@@ -133,8 +133,8 @@ export type WorkerRules = {
    */
   era?: (player: Player) => Era;
   /**
-   * How much `player` knows of their age (`era`) and those just before it, from 0 to 1 each, which the map builds their
-   *  cities' houses in by (`lotEraOf`): sent as the `eraShares` AdditionalData of your own player, and on a rival's
+   * How much `player` knows of every age up to and including their own (`era`), from 0 to 1 each, which the map builds
+   *  their cities' houses in by (`lotEraOf`): sent as the `eraShares` AdditionalData of your own player, and on a rival's
    *  stand-in. Under rules without it, a player's cities are all in their age.
    */
   eraShares?: (player: Player) => EraShares;

@@ -204,6 +204,23 @@ const run = async (): Promise<void> => {
     ['classical', { ancient: 1, classical: tenth(1 / tierCount(1)) }]
   );
 
+  // An age of two tiers counts the advances of both: three of the Industrial tier are three of its fifteen with the
+  //  Electric tier's, a fifth, not half of its own six.
+  const builder = addPlayer();
+
+  builder.setCivilization(new Greek());
+
+  [...tiers]
+    .filter(([, tier]) => tier === 4)
+    .slice(0, 3)
+    .forEach(([AdvanceType]) => researchOf(builder).addAdvance(AdvanceType));
+
+  expect(
+    "an age of two tiers, as much of it as its share of both tiers' advances",
+    [additional(builder, 'era'), sharesOf(builder).industrial],
+    ['industrial', tenth(3 / (tierCount(4) + tierCount(5)))]
+  );
+
   // The walker, in the modern age: the shares of it and every age before it, Future Technology, which can be repeated
   //  and is in no tier, counting for none.
   const modernShares = sharesOf(walker);

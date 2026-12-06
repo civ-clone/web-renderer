@@ -2124,6 +2124,9 @@ How the kit is made:
     - An advance that changes a share (to the tenth) sends its player's age and shares and their cities' squares
       again, as one into a new age does, so at most about ten times an age; one in no age (Future Technology, which
       can be repeated) sends nothing more.
+    - The tenths make the steps uneven in a short age: of the ancient age's seven advances, some move a fifth of its
+      houses, others a tenth; in the long ages (eleven advances or more), some move none. No step moves a house more
+      than an age.
     - A rival's shares tell you how many of an age's advances they know, to a tenth of the age, about as much as their
       houses show.
     - Only Civ1's rules send shares. Under Civ2's (`peopleEra`, from key advances), there are none, and a city's houses

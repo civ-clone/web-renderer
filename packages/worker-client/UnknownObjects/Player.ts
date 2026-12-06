@@ -5,8 +5,8 @@ import type { Era, EraShares } from '@civ-clone/ui-protocol/types';
 import { currentWorkerRules } from '../workerRules';
 
 // What another player shows of its own: its civilization and, under rules that say (D9), its age, which the map draws
-//  its cities in, and how much of it and the ages before it knows. The age is read from the player as each payload is made, so a rival's cities drawn again after an
-//  advance carry it. Not sent where the rules have none, so a stand-in is as it was.
+//  its cities in, and how much of it and the ages before it knows. The age is read from the player as each payload is
+//  made, so a rival's cities drawn again after an advance carry it. Not sent where the rules have none, so a stand-in is as it was.
 export class Player extends DataObject {
   #civilization: Civilization;
   #player: CorePlayer | null;
