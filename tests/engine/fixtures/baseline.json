@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1218,
+        "total": 1228,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -154,6 +154,7 @@
           "ChanceOfSuccess": 1,
           "Changed": 2,
           "ChooseSlot": 2,
+          "CityDisaster": 8,
           "CityInvestigated": 1,
           "CitySabotaged": 3,
           "CivilDisorder": 2,
@@ -218,7 +219,7 @@
           "Spawn": 1,
           "Spawning": 1,
           "Spend": 3,
-          "Start": 10,
+          "Start": 12,
           "Started": 2,
           "Step": 17,
           "Stowed": 1,
@@ -386,7 +387,7 @@
       "randomCalls": 8630,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1218,
+        "total": 1228,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -426,6 +427,7 @@
           "ChanceOfSuccess": 1,
           "Changed": 2,
           "ChooseSlot": 2,
+          "CityDisaster": 8,
           "CityInvestigated": 1,
           "CitySabotaged": 3,
           "CivilDisorder": 2,
@@ -490,7 +492,7 @@
           "Spawn": 1,
           "Spawning": 1,
           "Spend": 3,
-          "Start": 10,
+          "Start": 12,
           "Started": 2,
           "Step": 17,
           "Stowed": 1,
@@ -878,7 +880,7 @@
       "randomCalls": 8867,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1218,
+        "total": 1228,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -918,6 +920,7 @@
           "ChanceOfSuccess": 1,
           "Changed": 2,
           "ChooseSlot": 2,
+          "CityDisaster": 8,
           "CityInvestigated": 1,
           "CitySabotaged": 3,
           "CivilDisorder": 2,
@@ -982,7 +985,7 @@
           "Spawn": 1,
           "Spawning": 1,
           "Spend": 3,
-          "Start": 10,
+          "Start": 12,
           "Started": 2,
           "Step": 17,
           "Stowed": 1,

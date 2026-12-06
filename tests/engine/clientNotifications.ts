@@ -11,6 +11,16 @@ import {
 } from '@civ-clone/civ1-goody-hut/GoodyHuts';
 import { Nomads as NomadsHut } from '@civ-clone/base-goody-hut-nomads/Nomads';
 import {
+  Discontent,
+  Earthquake,
+  Famine,
+  Fire,
+  Flood,
+  Pirates,
+  Plague,
+  Volcano,
+} from '@civ-clone/civ1-city-disaster/Disasters';
+import {
   Bomber,
   Fighter,
   Nuclear,
@@ -28,7 +38,10 @@ import {
   registrationOrder,
 } from '@civ-clone/ui-worker-client/Client/notifications/registerNotifications';
 import { Anarchy } from '@civ-clone/civ1-government/Governments';
-import { Barracks } from '@civ-clone/civ1-city-improvement/CityImprovements';
+import {
+  Barracks,
+  Temple,
+} from '@civ-clone/civ1-city-improvement/CityImprovements';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import Part from '@civ-clone/core-spaceship/Part';
 import Player from '@civ-clone/core-player/Player';
@@ -749,6 +762,95 @@ const contextOf = ({
       null,
     ]
   );
+  // Civ1's city disasters (#150): in full to the owner, the headline to a player who has seen the city, and nothing to
+  //  one who hasn't.
+  const library = named('Library', { _: 'Library' }),
+    disasterIn = (city: unknown) => [
+      new Earthquake(city as any, library),
+      new Fire(city as any, library),
+      new Plague(city as any, 2),
+      new Flood(city as any, 2),
+      new Volcano(city as any, 3),
+      new Famine(city as any, 3),
+      new Pirates(city as any),
+      new Discontent(city as any, 'riot', Temple),
+      new Discontent(city as any, 'corruption', null),
+      new Discontent(city as any, 'scandal', Temple),
+    ];
+
+  expect(
+    'a disaster in our city',
+    disasterIn(ourCity).map((disaster) =>
+      city('city:disaster', [ourCity, disaster])
+    ),
+    [
+      [
+        'City.disaster.Earthquake',
+        false,
+        { city: 'Rome', cityImprovement: 'Library' },
+      ],
+      [
+        'City.disaster.Fire',
+        false,
+        { city: 'Rome', cityImprovement: 'Library' },
+      ],
+      ['City.disaster.Plague', false, { city: 'Rome', lost: 2 }],
+      ['City.disaster.Flood', false, { city: 'Rome', lost: 2 }],
+      ['City.disaster.Volcano', false, { city: 'Rome', lost: 3 }],
+      ['City.disaster.Famine', false, { city: 'Rome', lost: 3 }],
+      ['City.disaster.Pirates', false, { city: 'Rome' }],
+      [
+        'City.disaster.Discontent.riot',
+        false,
+        { city: 'Rome', demand: { _: 'Temple' } },
+      ],
+      ['City.disaster.Discontent.corruption.taxes', false, { city: 'Rome' }],
+      [
+        'City.disaster.Discontent.scandal',
+        false,
+        { city: 'Rome', demand: { _: 'Temple' } },
+      ],
+    ]
+  );
+  expect(
+    "a disaster in a rival's city we've seen",
+    disasterIn(rivalCity).map((disaster) =>
+      city('city:disaster', [rivalCity, disaster], { seen: ['Babylon tile'] })
+    ),
+    [
+      'Earthquake',
+      'Fire',
+      'Plague',
+      'Flood',
+      'Volcano',
+      'Famine',
+      'Pirates',
+      'riot',
+      'corruption',
+      'scandal',
+    ].map((name) => [`City.disaster.seen.${name}`, true, { city: 'Babylon' }])
+  );
+  expect(
+    "a disaster in a rival's city we haven't seen",
+    disasterIn(rivalCity).map((disaster) =>
+      city('city:disaster', [rivalCity, disaster])
+    ),
+    disasterIn(rivalCity).map(() => null)
+  );
+  expect(
+    'a disaster the client does not know',
+    city('city:disaster', [ourCity, named('Meteor')]),
+    null
+  );
+  // The rest, ours with lower taxes, so that every key is made.
+  (['riot', 'scandal'] as const).forEach((kind) =>
+    city('city:disaster', [ourCity, new Discontent(ourCity as any, kind, null)])
+  );
+  city('city:disaster', [
+    ourCity,
+    new Discontent(ourCity as any, 'corruption', Temple),
+  ]);
+
   expect(
     "a meltdown in our city, and none for a rival's",
     [
@@ -1319,6 +1421,29 @@ const contextOf = ({
     'City.captured-by-us',
     'City.celebration-growth',
     'City.civil-disorder',
+    'City.disaster.Discontent.corruption',
+    'City.disaster.Discontent.corruption.taxes',
+    'City.disaster.Discontent.riot',
+    'City.disaster.Discontent.riot.taxes',
+    'City.disaster.Discontent.scandal',
+    'City.disaster.Discontent.scandal.taxes',
+    'City.disaster.Earthquake',
+    'City.disaster.Famine',
+    'City.disaster.Fire',
+    'City.disaster.Flood',
+    'City.disaster.Pirates',
+    'City.disaster.Plague',
+    'City.disaster.Volcano',
+    'City.disaster.seen.Earthquake',
+    'City.disaster.seen.Famine',
+    'City.disaster.seen.Fire',
+    'City.disaster.seen.Flood',
+    'City.disaster.seen.Pirates',
+    'City.disaster.seen.Plague',
+    'City.disaster.seen.Volcano',
+    'City.disaster.seen.corruption',
+    'City.disaster.seen.riot',
+    'City.disaster.seen.scandal',
     'City.improvement-unsupported',
     'City.leader-celebration',
     'City.leader-celebration-ended',
@@ -1515,6 +1640,7 @@ const contextOf = ({
       'barbarians:landed',
       'barbarians:uprising',
       'barbarians:ransom',
+      'city:disaster',
     ]
   );
 

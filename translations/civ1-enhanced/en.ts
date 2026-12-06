@@ -100,6 +100,10 @@ i18next.addResources('en', 'ruleset', {
     'A hut gives any of its outcomes, each as likely',
   'civ1-enhanced.any-hut-outcome.description':
     "A hut gives an advance, a city, gold, or mercenaries or barbarians, each as likely, of those it can give where it is. In the original, a hut picks one of four outcomes, each as likely, and gives gold or mercenaries instead when it can't: so gold comes more often, and an advance never on the first turn or after 1000 AD.",
+  // #150
+  'civ1-enhanced.no-city-disasters.name': 'Cities are spared disasters',
+  'civ1-enhanced.no-city-disasters.description':
+    'No disaster strikes a city. In the original, after the first 50 turns, a city of size 5 or more, whose owner has another city, can now and then be struck by an earthquake, plague, a flood, a volcano, famine, fire, pirates or riots. Each but the earthquake and the riots is kept away by an improvement: an Aqueduct, City Walls, a Temple, a Granary or Barracks.',
   // #1008: the set, and the choice of level beneath it. The levels and the choice share their names with Civilization
   //  II's (`translations/civ2-barbarians`), and describe what each does in this game.
   'civ1-enhanced.barbarian-activity.name':

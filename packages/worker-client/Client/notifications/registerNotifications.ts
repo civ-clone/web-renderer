@@ -79,6 +79,8 @@ export const registrationOrder: string[] = [
   'barbarians:landed',
   'barbarians:uprising',
   'barbarians:ransom',
+  // #150
+  'city:disaster',
 ];
 
 export const registerNotifications = (

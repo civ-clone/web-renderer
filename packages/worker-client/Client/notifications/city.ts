@@ -36,6 +36,52 @@ const ours =
         })
       : null;
 
+// Civ1's city disasters (#150), from civ1-city-disaster's `city:disaster`, by the disaster's class: what each one
+//  carries for its notice. The client knows them by name only, as the rules are a plugin's. One it doesn't know isn't
+//  told.
+const disasterNotice = (
+  city: City,
+  disaster: any
+): [key: string, headline: string, data: Record<string, unknown>] | null => {
+  const name: string = disaster?.constructor?.name ?? '';
+
+  switch (name) {
+    case 'Earthquake':
+    case 'Fire':
+      return [
+        `City.disaster.${name}`,
+        `City.disaster.seen.${name}`,
+        { city, cityImprovement: disaster.improvement() },
+      ];
+
+    case 'Plague':
+    case 'Flood':
+    case 'Volcano':
+    case 'Famine':
+      return [
+        `City.disaster.${name}`,
+        `City.disaster.seen.${name}`,
+        { city, lost: disaster.lost() },
+      ];
+
+    case 'Pirates':
+      return ['City.disaster.Pirates', 'City.disaster.seen.Pirates', { city }];
+
+    case 'Discontent': {
+      const kind: string = disaster.kind(),
+        demand: Function | null = disaster.demand();
+
+      return [
+        `City.disaster.Discontent.${kind}${demand === null ? '.taxes' : ''}`,
+        `City.disaster.seen.${kind}`,
+        demand === null ? { city } : { city, demand: { _: demand.name } },
+      ];
+    }
+  }
+
+  return null;
+};
+
 // A rival's wonder, or anything we build.
 const buildingComplete = (
   ctx: NotificationContext,
@@ -327,6 +373,27 @@ export const cityNotifications: NotificationTable = [
 
   // Civ2's Nuclear Plant meltdown (M2c), in a city of ours in disorder.
   ['city:nuclear-meltdown', ours('City.nuclear-meltdown')],
+
+  // Civ1's city disasters (#150): told in full to the city's owner, and as a headline to a player who has seen the city,
+  //  as Civ1 tells a disaster in a rival's city that is in view.
+  [
+    'city:disaster',
+    (ctx: NotificationContext, city: City, disaster: unknown) => {
+      const notice = disasterNotice(city, disaster);
+
+      if (notice === null) {
+        return null;
+      }
+
+      const [key, headline, data] = notice;
+
+      return ctx.view.owns(city.player())
+        ? new Notification(key, data)
+        : ctx.hasSeen(city.tile())
+        ? new Notification(headline, { city }, true)
+        : null;
+    },
+  ],
 
   // Civ2's Apollo Program (M2c), which shows every player the whole map: told to everyone, its builder named only once
   //  met (#59). Seeing a city of theirs on the revealed map isn't contact, as it isn't in Civ2.

@@ -47,6 +47,7 @@ import {
   RANDOM_SPECIAL_RESOURCES,
   RANDOM_HUTS,
   ANY_HUT_OUTCOME,
+  NO_CITY_DISASTERS,
   SDI_DEFENSE_SPARES_CITIES,
   SETTLERS_WAIT_FOR_SIZE_TWO,
   STARTING_ADVANCES_COUNT,
@@ -79,6 +80,7 @@ import {
   STEAL_RULE,
   TIERED_COST_RULE,
   UNITED_NATIONS_PACIFIED_RULE,
+  NO_DISASTER_RULE,
 } from '@civ-clone/civ1-enhanced/RuleIds';
 import {
   CHIEFTAIN_SETTLERS_RULE as CIV1_CHIEFTAIN_SETTLERS_RULE,
@@ -146,6 +148,7 @@ import {
   RANDOM_HUTS_RULE,
   SLOT_RULES,
 } from '@civ-clone/civ1-goody-hut/RuleIds';
+import { DISASTER_RULES } from '@civ-clone/civ1-city-disaster/RuleIds';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 
 const failures: string[] = [];
@@ -476,6 +479,8 @@ const check = async (): Promise<void> => {
         Object.values(ANY_OUTCOME_RULES),
         Object.values(SLOT_RULES),
       ],
+      // #150: no city disasters, as Civ1 Enhanced had none before, on to start with, in place of v474.05's.
+      [NO_CITY_DISASTERS, NO_DISASTER_RULE, DISASTER_RULES],
     ],
     // The new variants, each off to start with.
     startsOff = [
@@ -744,6 +749,7 @@ const check = async (): Promise<void> => {
       { id: RANDOM_SPECIAL_RESOURCES, value: false },
       { id: RANDOM_HUTS, value: false },
       { id: ANY_HUT_OUTCOME, value: false },
+      { id: NO_CITY_DISASTERS, value: false },
     ],
     enhancedOn = [HYDRO_PLANT_SITE, OBSOLETE_BUILDS, SDI_DEFENSE_SPARES_CITIES];
 
