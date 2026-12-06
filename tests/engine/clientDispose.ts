@@ -247,9 +247,9 @@ const run = async (): Promise<void> => {
       //  as they happen (`Client/mapEvents.ts`), 42 for the patches (a
       //  warming and a civil war among them, M2e, a dropped build, #978, and 7 for a rival's walls, #688 and #1069: a
       //  Wonder built or obsolete, a city captured or lost, a civil war, a building sabotaged or lost for want of gold),
-      //  2 for a Diplomat's reports, 1 for famine, 3 for the game's end, and 47 notifications, a Diplomat finding
-      //  nothing to steal among them (#972).
-      102,
+      //  2 for a Diplomat's reports, 1 for famine, 3 for the game's end, 47 notifications, a Diplomat finding
+      //  nothing to steal among them (#972), and a city disaster's patch and notice (#150).
+      104,
       [
         'action',
         'cheat',

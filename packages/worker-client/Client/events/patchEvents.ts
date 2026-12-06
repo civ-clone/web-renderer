@@ -573,18 +573,20 @@ export const registerPatchEvents = (
   on('player:civil-war', (loser: Player, rebels: Player) =>
     redrawRivalCitiesLater(citiesOf(loser, rebels))
   );
-  // A building lost, sabotaged by a Diplomat or Spy (City Walls among the targets) or sold for want of gold to keep it:
-  //  that city alone, a rival's or ours, which a rival's Diplomat can sabotage in its own turn.
-  ['city:sabotaged', 'city:unsupported-improvement'].forEach((event) =>
-    on(event, (city: City) => {
-      if (ctx.view.owns(city.player())) {
-        ctx.patches.city(city);
+  // A building lost, sabotaged by a Diplomat or Spy (City Walls among the targets), sold for want of gold to keep it, or
+  //  lost to a disaster, which can also take the food and shields (#150): that city alone, a rival's or ours, which a
+  //  rival's Diplomat can sabotage in its own turn.
+  ['city:sabotaged', 'city:unsupported-improvement', 'city:disaster'].forEach(
+    (event) =>
+      on(event, (city: City) => {
+        if (ctx.view.owns(city.player())) {
+          ctx.patches.city(city);
 
-        return;
-      }
+          return;
+        }
 
-      redrawRivalCitiesLater([city]);
-    })
+        redrawRivalCitiesLater([city]);
+      })
   );
 
   // Our build is told of in `Client/notifications/city.ts`, as a rival's wonder is. A rival's building can be its

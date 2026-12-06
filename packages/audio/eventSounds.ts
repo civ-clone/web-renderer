@@ -106,6 +106,20 @@ export const notificationTune = (
       return tunes.celebrationEnded;
 
     case 'City.civil-disorder':
+    // Civ1's city disasters (#150), in a city of ours.
+    case 'City.disaster.Earthquake':
+    case 'City.disaster.Plague':
+    case 'City.disaster.Flood':
+    case 'City.disaster.Volcano':
+    case 'City.disaster.Famine':
+    case 'City.disaster.Fire':
+    case 'City.disaster.Pirates':
+    case 'City.disaster.Discontent.riot':
+    case 'City.disaster.Discontent.riot.taxes':
+    case 'City.disaster.Discontent.corruption':
+    case 'City.disaster.Discontent.corruption.taxes':
+    case 'City.disaster.Discontent.scandal':
+    case 'City.disaster.Discontent.scandal.taxes':
     case 'City.food-storage-exhausted':
     case 'City.food-storage-exhausted.unit-lost':
       return tunes.disaster;
