@@ -60,6 +60,8 @@ import {
   FORTRESS_COLOURS,
   OverlayMesh,
   ROOFS,
+  facadeOn,
+  hutRoof,
   layOverlay,
   roadHalf,
   soup,
@@ -517,6 +519,86 @@ expect(
   expect(
     'a city’s lots from the front: grown, it keeps its buildings; shrunk, it loses the outermost',
     notPrefix.slice(0, 5),
+    []
+  );
+}
+
+// A roof's detail for each of its colours, in every era and with none: as many of each, so each colour keeps its own.
+expect(
+  'each era’s roofs have a detail (`roofStyles`) for each of their colours',
+  [undefined, ...ERAS]
+    .map((era) => lookOf(era))
+    .filter((look) => look.roofStyles.length !== look.roofs.length).length,
+  0
+);
+
+// A hut's roof's detail meets itself where its triangles meet, at its peak too: each point, however many triangles it's
+//  a corner of, is as far along and up for each, so no seam runs down its slope. And its joints run straight down it:
+//  its peak's as far round as the eaves under it.
+{
+  const shape = hutRoof.toNonIndexed().attributes['position']!.array,
+    size = [0.6, 0.4, 0.6] as const,
+    laid = soup(),
+    seams: string[] = [],
+    skewed: string[] = [],
+    // A number to nine places, -0 as 0.
+    fine = (n: number): string => (Math.round(n * 1e9) / 1e9 + 0).toFixed(9);
+
+  for (let at = 0; at < shape.length; at += 3) {
+    laid.positions.push(
+      shape[at]! * size[0],
+      shape[at + 1]! * size[1],
+      shape[at + 2]! * size[2]
+    );
+  }
+
+  facadeOn(laid, 0, shape, size, {
+    style: 9,
+    storey: 0.05,
+    base: 0,
+    round: true,
+    roof: true,
+  });
+
+  const at = new Map<string, string>(),
+    round = new Map<string, string>();
+
+  for (let entry = 0; entry < laid.facades.length; entry += 5) {
+    const point = laid.facades[entry]!,
+      x = shape[point * 3]!,
+      z = shape[point * 3 + 2]!,
+      key = [0, 1, 2].map((axis) => fine(shape[point * 3 + axis]!)).join(','),
+      along = fine(laid.facades[entry + 1]!),
+      value = `${along},${fine(laid.facades[entry + 2]!)}`,
+      seen = at.get(key);
+
+    if (seen === undefined) {
+      at.set(key, value);
+    } else if (seen !== value) {
+      seams.push(`${key}: ${seen} and ${value}`);
+    }
+
+    // Each way round from its middle, as far along from its peak to its eaves.
+    if (Math.hypot(x, z) > 1e-7) {
+      const way = fine(Math.abs(Math.atan2(z, x))),
+        before = round.get(way);
+
+      if (before === undefined) {
+        round.set(way, along);
+      } else if (before !== along) {
+        skewed.push(`${way}: ${before} and ${along}`);
+      }
+    }
+  }
+
+  expect(
+    'a hut’s roof’s detail has no seam, at its peak or down its slope',
+    seams.slice(0, 3),
+    []
+  );
+  expect(
+    'a hut’s roof’s detail runs straight down its slope, its peak as far round as its eaves',
+    skewed.slice(0, 3),
     []
   );
 }

@@ -68,7 +68,15 @@ import { IN_FRONT_OF_CITY } from '../markers/drawMarker';
 import { LANDMARKS, Landmark } from './landmarks';
 import disorderPieces, { Roof } from './disorder';
 import celebrationPieces from './celebration';
-import { EraLook, ROOFS, STOREY, UNDATED, buildingOf, lookOf } from './eras';
+import {
+  EraLook,
+  Facade,
+  ROOFS,
+  STOREY,
+  UNDATED,
+  buildingOf,
+  lookOf,
+} from './eras';
 import { ditherRank } from './thinning';
 import { standAt } from './stands';
 import {
@@ -240,6 +248,9 @@ export type OverlayMesh = {
   //  tall the plant is, for it to sway in the wind (`wind.ts`, `overlayMaterial.ts`); none (all 0) for a point not of a
   //  plant that sways.
   sway: Float32Array;
+  // Where each point of a building is on its own walls (`Facade`, #1573): how far along them and how far up from its
+  //  ground, its look (`FacadeStyle`) and how tall a storey is; all 0, drawn plain, for a point not of one.
+  facade: Float32Array;
   // Its water, a field's ditches and the channel feeding them, relative to the corner, drawn with the rivers'
   //  (`riverMaterial.ts`): each point's foam, how far into the water it is, how much it's the sea's (none) and which way
   //  it flows; none where it has none.
@@ -289,6 +300,9 @@ export type Soup = {
   // The runs of points laid as a plant that sways in the wind (`wind.ts`): from the first to past the last, where its
   //  foot is (east, up, south) and how tall it is, six numbers a run (`Layer#swayed`).
   swaying: number[];
+  // Each point laid as a building's walls, five numbers a point: the point's index, how far along them, how far up,
+  //  its look and how tall a storey is (`Facade`, `Layer#solid`).
+  facades: number[];
   haze: { positions: number[]; colours: number[] };
   glow: { positions: number[]; colours: number[] };
   smoke: { positions: number[]; colours: number[] };
@@ -305,6 +319,7 @@ export const soup = (): Soup => ({
   colours: [],
   grained: [],
   swaying: [],
+  facades: [],
   haze: { positions: [], colours: [] },
   glow: { positions: [], colours: [] },
   smoke: { positions: [], colours: [] },
@@ -412,6 +427,9 @@ export const SMOG_REACH = 1.4;
 const box = new BoxGeometry(1, 1, 1),
   cylinder = new CylinderGeometry(0.5, 0.5, 1, 8),
   cone = new ConeGeometry(0.5, 1, 8),
+  // A cone a hair across at its top, a hut's roof: its triangles meet down whole edges, each top point as far round as
+  //  its slope rather than all at one, so its detail (`facadeOn`) has no seam down it and runs straight down it.
+  hutRoof = new CylinderGeometry(1e-5, 0.5, 1, 8),
   pyramid = new ConeGeometry(0.5, 1, 4),
   // Four-sided, drawn in to six tenths at its top: an obelisk.
   obelisk = new CylinderGeometry(0.3, 0.5, 1, 4),
@@ -1360,16 +1378,21 @@ class Layer {
     });
   }
 
-  /** A solid made of `shape`, its middle at (`u`, `y`, `v`), as big as `size`, turned by `turn`. */
+  /**
+   * A solid made of `shape`, its middle at (`u`, `y`, `v`), as big as `size`, turned by `turn`; a building's walls or
+   *  roof, drawn with its look's detail, where it's given a `facade`.
+   */
   solid(
     shape: BufferGeometry,
     at: readonly [number, number, number],
     size: readonly [number, number, number],
     css: string,
     turn: readonly [number, number, number] = [0, 0, 0],
-    order: EulerOrder = 'XYZ'
+    order: EulerOrder = 'XYZ',
+    facade: Facade | null = null
   ): void {
     const { positions, normals } = trianglesOf(shape),
+      first = this.soup.positions.length / 3,
       matrix = MATRIX.compose(
         POSITION.set(...at),
         ROTATION.setFromEuler(EULER.set(...turn, order)),
@@ -1400,6 +1423,10 @@ class Layer {
       );
       soup.normals.push(tx / length, ty / length, tz / length);
       soup.colours.push(r, g, b);
+    }
+
+    if (facade !== null) {
+      facadeOn(soup, first, positions, size, facade);
     }
   }
 
@@ -3040,7 +3067,7 @@ const sow = (
 };
 
 // The colours a city's roofs come in with no era (`eras.ts`), as the suites read them from here.
-export { ROOFS };
+export { ROOFS, hutRoof };
 
 // A city's paving, and how wide a building's walls are, under the eaves of a roof its lot's width. Its buildings'
 //  walls and roofs are its era's (`eras.ts`), each building's seeded: none in its owner's colours, which its name
@@ -3304,6 +3331,11 @@ const houseHeights = (
   };
 };
 
+// How far apart a house's roof's courses are, of its width, and how far along its roof each house's weathering starts,
+//  at most, by its lot's own share (`Lot#roof`), so no two roofs are weathered alike.
+const ROOF_COURSE = 0.14,
+  ROOF_FROM = 40;
+
 /**
  * A house on its lot, facing its way, its roof's eaves out to the lot's edges, standing on the land where it is: in a
  *  city's era (`look`, `eras.ts`), as the map has always drawn them with none, unless it's given walls, a roof and a
@@ -3329,7 +3361,28 @@ const house = (
     { low, top } = houseHeights(layer, lot, heights),
     rise = width * look.rise,
     wallsCss = walls ?? building.walls,
-    roofCss = roof ?? building.roof;
+    roofCss = roof ?? building.roof,
+    // Its walls' detail measured up from the ground at its highest, as its storeys stand on it (`Facade`). Not a
+    //  farmhouse's, which is given its own colours: it stays plain.
+    plain = walls !== undefined || roof !== undefined,
+    base = top - heights.storey * heights.storeys,
+    wallFacade = (round = false): Facade | null =>
+      plain
+        ? null
+        : { style: look.wallStyle, storey: heights.storey, base, round },
+    // Its roof's, measured up from its eaves, its courses a share of its width apart, and starting along it at its own
+    //  place, so no two are weathered alike.
+    roofFacade = (round = false): Facade | null =>
+      plain
+        ? null
+        : {
+            style: building.roofStyle,
+            storey: width * ROOF_COURSE,
+            base: top,
+            round,
+            roof: true,
+            from: lot.roof * ROOF_FROM,
+          };
 
   // Round walls under a cone, as a hut's, or four under the roof its era has.
   if (look.roofing === 'conical') {
@@ -3338,13 +3391,19 @@ const house = (
       [bu, (low + top) / 2, bv],
       [width * WALLED, top - low, width * WALLED],
       wallsCss,
-      [0, facing, 0]
+      [0, facing, 0],
+      'XYZ',
+      wallFacade(true)
     );
-    layer.solid(cone, [bu, top + rise / 2, bv], [width, rise, width], roofCss, [
-      0,
-      facing,
-      0,
-    ]);
+    layer.solid(
+      hutRoof,
+      [bu, top + rise / 2, bv],
+      [width, rise, width],
+      roofCss,
+      [0, facing, 0],
+      'XYZ',
+      roofFacade(true)
+    );
 
     return;
   }
@@ -3354,16 +3413,22 @@ const house = (
     [bu, (low + top) / 2, bv],
     [width * WALLED, top - low, width * WALLED],
     wallsCss,
-    [0, facing, 0]
+    [0, facing, 0],
+    'XYZ',
+    wallFacade()
   );
 
   if (look.roofing === 'flat') {
     // A slab over its walls, out to the lot's edges.
-    layer.solid(box, [bu, top + rise / 2, bv], [width, rise, width], roofCss, [
-      0,
-      facing,
-      0,
-    ]);
+    layer.solid(
+      box,
+      [bu, top + rise / 2, bv],
+      [width, rise, width],
+      roofCss,
+      [0, facing, 0],
+      'XYZ',
+      roofFacade()
+    );
 
     return;
   }
@@ -3377,7 +3442,8 @@ const house = (
       [width / (Math.sqrt(3) / 2), width, rise / 0.75],
       roofCss,
       [-Math.PI / 2, facing, 0],
-      'YXZ'
+      'YXZ',
+      roofFacade()
     );
 
     return;
@@ -3390,7 +3456,9 @@ const house = (
     [bu, top + rise / 2, bv],
     [width * Math.SQRT2, rise, width * Math.SQRT2],
     roofCss,
-    [0, facing + Math.PI / 4, 0]
+    [0, facing + Math.PI / 4, 0],
+    'XYZ',
+    roofFacade()
   );
 };
 
@@ -8824,6 +8892,96 @@ export const swayOf = (laid: Soup, u: number, v: number): Float32Array => {
   return sway;
 };
 
+/**
+ * Where each point of a building is on its own walls or roof, four numbers a point (`OverlayMesh#facade`), from those
+ *  laid as one (`Soup#facades`); all 0 for the rest.
+ */
+export const facadeOf = (laid: Soup): Float32Array => {
+  const facade = new Float32Array((laid.positions.length / 3) * 4);
+
+  for (let at = 0; at < laid.facades.length; at += 5) {
+    const point = laid.facades[at]!;
+
+    facade[point * 4] = laid.facades[at + 1]!;
+    facade[point * 4 + 1] = laid.facades[at + 2]!;
+    facade[point * 4 + 2] = laid.facades[at + 3]!;
+    facade[point * 4 + 3] = laid.facades[at + 4]!;
+  }
+
+  return facade;
+};
+
+/**
+ * Where each point of a building's walls or roof, laid from `first` on, is on them (`Soup#facades`, `Facade`): how far
+ *  along and how far up, so a pattern runs along each face and its courses lie level. Round, by how far round its
+ *  middle it is from its front, either way, so it has no seam. Walls, along each face as it stands, from its corners.
+ *  A roof, each triangle its own way: along its level edge, the eaves on a slope; and on a level face, a flat roof's
+ *  top, across and along it, square to its edges.
+ */
+export const facadeOn = (
+  soup: Soup,
+  first: number,
+  shape: ArrayLike<number>,
+  size: readonly [number, number, number],
+  facade: Facade
+): void => {
+  const from = facade.from ?? 0,
+    radius = size[0] * 0.5,
+    p = soup.positions;
+
+  for (let corner = 0; corner < shape.length / 3; corner += 3) {
+    const points = [first + corner, first + corner + 1, first + corner + 2],
+      [a, b, c] = points.map((point) => [
+        p[point * 3]!,
+        p[point * 3 + 1]!,
+        p[point * 3 + 2]!,
+      ]) as [number[], number[], number[]],
+      // The face's normal, not normalised: its level part, and how level it is.
+      ux = b[0]! - a[0]!,
+      uy = b[1]! - a[1]!,
+      uz = b[2]! - a[2]!,
+      vx = c[0]! - a[0]!,
+      vy = c[1]! - a[1]!,
+      vz = c[2]! - a[2]!,
+      nx = uy * vz - uz * vy,
+      ny = uz * vx - ux * vz,
+      nz = ux * vy - uy * vx,
+      level = Math.hypot(nx, nz),
+      flat = Math.abs(ny) > level * 4,
+      // Its level edge's way: square to its normal, across the ground.
+      ex = level === 0 ? 1 : nz / level,
+      ez = level === 0 ? 0 : -nx / level;
+    points.forEach((point, at) => {
+      const [x, y, z] = [a, b, c][at]!,
+        lx = shape[(corner + at) * 3]!,
+        lz = shape[(corner + at) * 3 + 2]!;
+      let along: number, up: number;
+
+      if (facade.round) {
+        // How far round from its front either way, so it meets itself at its back with no seam, mirrored there and at
+        //  its front. A hut's roof's peak's a hair across (`hutRoof`), so each of its triangles' points is as far round
+        //  as the slope under it, and its joints run straight down it.
+        along = Math.abs(Math.atan2(lz, lx)) * radius;
+        up = y! - facade.base;
+      } else if (!facade.roof) {
+        // Walls: along a box's faces as it stands, before it's turned, each face's own way, so its windows and frame
+        //  are placed from its corners, where two faces meet.
+        along = lx * size[0] + lz * size[2];
+        up = y! - facade.base;
+      } else if (flat) {
+        // A flat roof's top: across it and along it, square to its edges.
+        along = lx * size[0];
+        up = lz * size[2];
+      } else {
+        along = x! * ex + z! * ez;
+        up = y! - facade.base;
+      }
+
+      soup.facades.push(point, from + along, up, facade.style, facade.storey);
+    });
+  }
+};
+
 /** Which way each point's field's rows run, two numbers a point, from the runs laid as rows (`Soup#grained`). */
 export const grainOf = (laid: Soup): Float32Array => {
   const grain = new Float32Array((laid.positions.length / 3) * 2);
@@ -8904,6 +9062,7 @@ export const meshOf = (u: number, v: number, laid: Soup): OverlayMesh => {
     grain,
     grainShift: grainShiftOf(grain, u, v),
     sway: swayOf(laid, u, v),
+    facade: facadeOf(laid),
     water:
       laid.water.indices.length === 0
         ? null

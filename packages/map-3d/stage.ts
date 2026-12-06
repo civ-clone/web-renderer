@@ -2140,6 +2140,8 @@ export const createStage: StageFactory = (
       );
       // Where each point's plant stands, for it to sway in the wind.
       geometry.setAttribute('sway', new BufferAttribute(mesh.sway, 4));
+      // Where each point of a building is on its walls or roof, for their detail (#1573).
+      geometry.setAttribute('facade', new BufferAttribute(mesh.facade, 4));
 
       // Whether any of its plants sway, laid in it or drawn by a set's models, or it has a ruin's glow (`glow.ts`), which
       //  is still where they are: either way, it's drawn again while it's in sight.
