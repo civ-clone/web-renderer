@@ -1,5 +1,5 @@
 // The built-in set's Wonders (docs/3d-renderer.md §7.6, plan 5.2): what each looks like, made by code, until a hosted
-//  set has a model of it (D3). Each a few plain shapes on a plinth of pale stone, enough to tell one from another from
+//  set has a model of it (D3). Each a few plain shapes standing on the land, enough to tell one from another from
 //  the map's distance: the Pyramids a pyramid, the Lighthouse a tower with its light, the Eiffel Tower a tapering
 //  lattice, and so on.
 
@@ -22,7 +22,7 @@ export type WonderShape =
   | 'wedge';
 
 /**
- * One part of a Wonder: its shape; where its foot's middle is, across (x), up from the plinth's top (y) and towards its
+ * One part of a Wonder: its shape; where its foot's middle is, across (x), up from the ground (y) and towards its
  *  front (z), which faces the square's middle; how wide (x), tall (y) and deep (z) it is; its colour; and how far it's
  *  turned about the upright and then tipped back about its own across, in radians. In world units as the largest
  *  footing (`WONDER_FOOTINGS`, 0.26 across by 0.2 deep, so x within ±0.13 and z within ±0.1), scaled down with it.
@@ -38,9 +38,6 @@ export type WonderPart = {
 
 /** The largest footing a Wonder's parts are drawn for: across and deep. */
 export const WONDER_LOOK_FOOTING = [0.26, 0.2] as const;
-
-/** A Wonder's plinth under its parts: its stone, and how tall it stands over the highest ground under it. */
-export const WONDER_PLINTH = { colour: '#ddd0b0', tall: 0.008 } as const;
 
 const STONE = '#ddd0b0',
   SANDSTONE = '#d6bd85',
@@ -135,7 +132,7 @@ const merlons = (
 
 /**
  * Each Wonder's look, by its type name, as Civ1's and Civ2's name it. Those at sea (`harbour`) are drawn from the
- *  water's surface, with no plinth, their hulls and rocks a little below it.
+ *  water's surface, their hulls and rocks a little below it.
  */
 export const WONDER_LOOKS: {
   readonly [wonder: string]: readonly WonderPart[];
