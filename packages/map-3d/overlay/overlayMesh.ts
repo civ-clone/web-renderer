@@ -4793,7 +4793,7 @@ const university = (layer: Layer, site: Site, look: EraLook): Roof[] => {
   );
 
   return [
-    siteRoof(site, eaves, eaves + rise),
+    siteRoof(site, eaves, eaves + (look.roofing === 'flat' ? rise / 2 : rise)),
     { at: site.at, width: tower, eaves: crown, peak: crown + spire },
   ];
 };

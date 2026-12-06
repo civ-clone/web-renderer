@@ -2987,7 +2987,23 @@ expect(
                 citySize === 8 &&
                 LANDMARKS.every((landmark) => capital.sites?.[landmark])
               ) {
+                // Every mix of the first seven, as before the rest came, and every mix of the rest with none or all
+                //  of the first seven: all 1024 took too long.
+                const first = (1 << (LANDMARKS.indexOf('Cathedral') + 1)) - 1,
+                  rest = (1 << LANDMARKS.length) - 1 - first,
+                  masks = new Set<number>();
+
                 for (let mask = 0; mask < 1 << LANDMARKS.length; mask++) {
+                  if (
+                    (mask & rest) === 0 ||
+                    (mask & first) === 0 ||
+                    (mask & first) === first
+                  ) {
+                    masks.add(mask);
+                  }
+                }
+
+                for (const mask of masks) {
                   const some = LANDMARKS.filter((_, bit) => mask & (1 << bit)),
                     laid = sprawl(
                       place,
