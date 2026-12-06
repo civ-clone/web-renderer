@@ -538,6 +538,11 @@ const expect = (description: string, actual: string, expected: string) => {
       'Indians rebel! Civil War in Asansol. Babylonian influence suspected.',
     ],
     [
+      'Diplomat.no-technology-found',
+      { city: asansol },
+      'No new technology found in Asansol.',
+    ],
+    [
       'Diplomat.sabotaged.improvement',
       { city: asansol, improvement: 'Granary' },
       'Granary destroyed in Asansol.',

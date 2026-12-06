@@ -986,6 +986,18 @@ const contextOf = ({
     null
   );
 
+  // #972: only the thief is told its Diplomat found nothing, as v474.05 tells it.
+  expect(
+    'nothing new found to steal by our Diplomat',
+    diplomat('city:no-technology-found', [rivalCity, us]),
+    ['Diplomat.no-technology-found', false, { city: 'Babylon' }]
+  );
+  expect(
+    'nothing new found to steal in our city',
+    diplomat('city:no-technology-found', [ourCity, rival]),
+    null
+  );
+
   expect(
     'an improvement of ours sabotaged',
     diplomat('city:sabotaged', [
@@ -1328,6 +1340,7 @@ const contextOf = ({
     'CityImprovement.obsolete',
     'Diplomat.advance-stolen',
     'Diplomat.incited',
+    'Diplomat.no-technology-found',
     'Diplomat.sabotaged.improvement',
     'Diplomat.sabotaged.production',
     'Diplomat.sabotaged.production.city-improvement',
@@ -1470,6 +1483,7 @@ const contextOf = ({
       'city:unsupported-improvement',
       'unit:trade-route-established',
       'player:advance-stolen',
+      'city:no-technology-found',
       'city:sabotaged',
       'city:incited',
       'unit:bribed',

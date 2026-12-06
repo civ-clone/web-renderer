@@ -29,6 +29,7 @@ const categories: [NoticeCategory, string[]][] = [
     'science',
     [
       'Diplomat.advance-stolen',
+      'Diplomat.no-technology-found',
       'GoodyHut.action-performed.Advance',
       'Player.age-reached',
       'Player.research-complete',

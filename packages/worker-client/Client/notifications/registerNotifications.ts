@@ -44,6 +44,8 @@ export const registrationOrder: string[] = [
   'city:unsupported-improvement',
   'unit:trade-route-established',
   'player:advance-stolen',
+  // #972
+  'city:no-technology-found',
   'city:sabotaged',
   'city:incited',
   'unit:bribed',

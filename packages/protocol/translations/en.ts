@@ -242,6 +242,8 @@ i18next.addResources('en', 'notification', {
   'Game.retirement-warning.title': 'Retirement',
   'Diplomat.advance-stolen.body': `$t({{thief.civilization._}}.plural, { "defaultValue": "{{thief.civilization._}}", "ns": "civilization" }) steal $t({{advance}}.name, { "defaultValue": "{{advance}}", "ns": "science" }).`,
   'Diplomat.advance-stolen.title': 'Technology stolen!',
+  'Diplomat.no-technology-found.body': `No new technology found in {{- city, cityName}}.`,
+  'Diplomat.no-technology-found.title': 'Nothing to steal',
   'Diplomat.incited.body': `$t({{originalPlayer.civilization._}}.plural, { "defaultValue": "{{originalPlayer.civilization._}}", "ns": "civilization" }) rebel! Civil War in {{- city, cityName}}. $t({{inciter.civilization._}}.name, { "defaultValue": "{{inciter.civilization._}}", "ns": "civilization" }) influence suspected.`,
   'Diplomat.incited.title': 'Civil war!',
   'Diplomat.sabotaged.improvement.body': `$t(Improvement.{{improvement}}.name, { "defaultValue": "{{improvement}}", "ns": "city" }) destroyed in {{- city, cityName}}.`,
