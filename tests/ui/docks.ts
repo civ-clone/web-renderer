@@ -476,7 +476,8 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
     decked = overWater(withDocks).map(([, y]) => y),
     plain = overWater(without),
     // Over its deck, and its bollards: its lighthouse alone, each era's, rising from one spot, inside the pier's
-    //  width (its gallery a little wider), to a beacon's height or a tower's.
+    //  width (its gallery a little wider), to a beacon's height or a tower's, on the pier's line and as far from a
+    //  ship at the quay, the sea square's middle, as it keeps.
     lit = ([undefined, 'medieval', 'modern'] as const).map((era) => {
       const tall = overWater(overlayFor(city(['Harbour'], era), [sea])!).filter(
           ([, y]) => y > DOCKS.deck + 0.012
@@ -490,9 +491,18 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
           0
         );
 
+      const [mu, mv] = [0, 2].map(
+          (axis) =>
+            tall.reduce((sum, point) => sum + point[axis]!, 0) / tall.length
+        ) as [number, number],
+        aside = Math.abs(mu - 5.5);
+
       return (
         tall.length > 0 &&
         spread <= DOCKS.width * LIGHTHOUSE.foot * LIGHTHOUSE.reach + 1e-6 &&
+        Math.abs(aside - DOCKS.aside) <=
+          (DOCKS.width * (1 - LIGHTHOUSE.foot)) / 2 + 1e-3 &&
+        Math.hypot(mu - 5.5, mv - 6.5) >= LIGHTHOUSE.clear - 2e-3 &&
         Math.max(...tall.map(([, y]) => y)) >=
           DOCKS.deck +
             (era === 'modern' ? LIGHTHOUSE.tower : LIGHTHOUSE.beacon) -

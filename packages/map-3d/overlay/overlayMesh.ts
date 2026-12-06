@@ -3335,13 +3335,38 @@ const docks = (layer: Layer, plan: CityPlan): void => {
     }
   }
 
-  // Bollards along both its edges, evenly, clear of its ends.
+  // Where its lighthouse stands: as near its end as keeps clear of a ship at the quay, on its deck; or nowhere, where
+  //  it's too short.
+  const ship = layer.place.toward(quay!),
+    foot = (DOCKS.width * LIGHTHOUSE.foot) / 2,
+    // How far back from its end, along it, its middle stands, so it's `LIGHTHOUSE.clear` from the ship's spot.
+    aside = Math.abs(
+      (ship[0] - to[0]) * across[0] + (ship[1] - to[1]) * across[1]
+    ),
+    out = (ship[0] - to[0]) * along[0] + (ship[1] - to[1]) * along[1],
+    back = Math.max(
+      foot,
+      Math.sqrt(Math.max(0, LIGHTHOUSE.clear ** 2 - aside ** 2)) - out
+    ),
+    light: [number, number] | null =
+      back + foot <= length
+        ? [to[0] - along[0] * back, to[1] - along[1] * back]
+        : null;
+
+  // Bollards along both its edges, evenly, clear of its ends and its lighthouse.
   const bollards = Math.max(1, Math.floor(length / BOLLARD.apart)),
     edge = DOCKS.width / 2 - BOLLARD.across;
 
   for (let b = 1; b <= bollards; b++) {
     [-1, 1].forEach((side) => {
       const [bu, bv] = at(b / (bollards + 1), side * edge);
+
+      if (
+        light !== null &&
+        Math.hypot(bu - light[0], bv - light[1]) < foot + BOLLARD.across
+      ) {
+        return;
+      }
 
       layer.solid(
         cylinder,
@@ -3382,14 +3407,19 @@ const docks = (layer: Layer, plan: CityPlan): void => {
       );
     });
   }
-  // A lighthouse at its end, over the water.
-  lighthouse(layer, to, along, plan.era);
+
+  // Its lighthouse.
+  if (light !== null) {
+    lighthouse(layer, light, plan.era);
+  }
 };
 
 /**
  * A lighthouse's size, in squares: how wide its tower is at its foot, of its pier's width; how tall it stands over the
  *  deck, a beacon's and a tower's with a lantern; how many bands of colour a banded one is painted in, up it; and how
- *  tall its lantern, its gallery and its cap are, and how far its gallery reaches out, of its tower's top.
+ *  tall its lantern, its gallery and its cap are, and how far its gallery reaches out, of its tower's top; and how
+ *  far its middle keeps from where a ship at its quay stands, past a ship's bow as it turns there and a Carrier's
+ *  flight deck turned to a corner.
  */
 export const LIGHTHOUSE = {
   foot: 0.7,
@@ -3400,6 +3430,7 @@ export const LIGHTHOUSE = {
   gallery: 0.004,
   cap: 0.014,
   reach: 1.4,
+  clear: 0.47,
 } as const;
 
 /**
@@ -3416,38 +3447,44 @@ export const LIGHTHOUSE_LOOKS = {
   },
 } as const;
 
-// Round shapes drawn in towards their tops, a unit each way, by how wide their tops are of their feet, to a hundredth.
+// Which eras' lighthouses are towers painted in bands, rather than beacons of stone.
+const BANDED: { readonly [era in NonNullable<CityPlan['era']>]: boolean } = {
+  ancient: false,
+  classical: false,
+  medieval: false,
+  renaissance: true,
+  industrial: true,
+  modern: true,
+};
+
+// Round shapes drawn in towards their tops, a unit each way, by how wide their tops are of their feet.
 const tapers = new Map<number, BufferGeometry>();
 
 /** A round shape drawn in towards its top, a unit each way, its top `ratio` as wide as its foot. */
 const taperOf = (ratio: number): BufferGeometry => {
-  const key = Math.round(ratio * 100) / 100;
-  let made = tapers.get(key);
+  let made = tapers.get(ratio);
 
   if (made === undefined) {
-    made = new CylinderGeometry(key / 2, 0.5, 1, 16);
-    tapers.set(key, made);
+    made = new CylinderGeometry(ratio / 2, 0.5, 1, 16);
+    tapers.set(ratio, made);
   }
 
   return made;
 };
 
 /**
- * A lighthouse at the end of a city's pier (`docks.ts`), standing on its deck, inside its width, so it keeps out of a
- *  ship's way as the pier does: up to the medieval era a round beacon of stone, drawn in as it rises, its fire on top;
+ * A lighthouse on a city's pier (`docks.ts`), its middle at `[lu, lv]`, standing on its deck, inside its width: up to the medieval era a round beacon of stone, drawn in as it rises, its fire on top;
  *  from the renaissance a tower painted in bands, white and red, under a lit lantern, a gallery round its foot and a
  *  red cap.
  */
 const lighthouse = (
   layer: Layer,
-  end: readonly [number, number],
-  along: readonly [number, number],
+  [lu, lv]: readonly [number, number],
   era?: CityPlan['era'] | null
 ): void => {
   const foot = DOCKS.width * LIGHTHOUSE.foot,
-    [lu, lv] = [end[0] - (along[0] * foot) / 2, end[1] - (along[1] * foot) / 2],
     deck = DOCKS.deck,
-    banded = era === 'renaissance' || era === 'industrial' || era === 'modern',
+    banded = era ? BANDED[era] : false,
     tall = banded ? LIGHTHOUSE.tower : LIGHTHOUSE.beacon,
     top = deck + tall,
     // How wide it is at `height` over the deck: drawn in to 0.72 of its foot at its top, as its tower's shape is.
