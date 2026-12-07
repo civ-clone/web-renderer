@@ -55,6 +55,9 @@ import hasMet from './lib/hasMet';
 import { playerProgress, turnProgress } from './lib/progress';
 import registries from './Client/registries';
 import workerRules from './workerRules';
+import City from '@civ-clone/core-city/City';
+import { instance as rubbleInstance } from './lib/rubble';
+import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
 
 export interface IGame {
   start(): void;
@@ -93,6 +96,7 @@ export class Game implements IGame {
     this.#spawnClients();
     this.#warnOfUnknownRuleSets();
     this.#reportTurns();
+    this.#keepRubble();
 
     transport.receive('save', (request): void => this.#saveReceived(request));
     transport.receive('load', (request): void => this.#loadReceived(request));
@@ -176,6 +180,15 @@ export class Game implements IGame {
     );
   }
 
+  // The turn each city's destroyed, which the engine doesn't keep, for the rubble it leaves to break down from
+  //  (`lib/rubble.ts`): for a new game and a loaded one alike. Bound before any client is, so a client sending the
+  //  square on the same event sends it with its rubble.
+  #keepRubble(): void {
+    engine.on('city:destroyed', (city: City): void =>
+      rubbleInstance.record(city, turnInstance.value())
+    );
+  }
+
   // What the page hears as the turns go round, for a new game and a loaded one alike.
   #reportTurns(): void {
     // A sign of life as each player's turn starts (#470), so that the page, waiting on a request while the AI players
@@ -228,7 +241,10 @@ export class Game implements IGame {
     let data: string;
 
     try {
-      const file: SaveGame & { pluginSet?: string } = save(defaultGame, {
+      const file: SaveGame & {
+        pluginSet?: string;
+        rubble?: ReturnType<typeof rubbleInstance.toJSON>;
+      } = save(defaultGame, {
         name,
         describeClient: (client: unknown): DescribedClient =>
           this.#describeClient(client as Client),
@@ -239,6 +255,9 @@ export class Game implements IGame {
       if (this.#set !== null) {
         file.pluginSet = this.#set.id;
       }
+
+      // The turn each city destroyed went, for its rubble (`lib/rubble.ts`), which the game itself doesn't keep.
+      file.rubble = rubbleInstance.toJSON(turnInstance.value());
 
       data = JSON.stringify(file);
     } catch (error) {
@@ -775,6 +794,12 @@ export class Game implements IGame {
 
         this.#stopAtEnding(observed);
 
+        // The rubble its destroyed cities left (`lib/rubble.ts`), before any client sends a square: none in a save
+        //  made before there was any.
+        rubbleInstance.restore(
+          (file as SaveGame & { rubble?: unknown }).rubble
+        );
+
         // Each client from the seat the save records, or the one the page reassigned it to (#608): a person's
         //  again, or the AI that served it.
         return loadGame(
@@ -819,6 +844,9 @@ export class Game implements IGame {
     }
 
     this.#playing = true;
+
+    // No rubble but what this game's cities leave.
+    rubbleInstance.clear();
 
     // A game nobody here plays is watched instead (#607): the page sees it as one of its players, and can hold the
     //  turns. Made before the engine starts, so it hears the game start.

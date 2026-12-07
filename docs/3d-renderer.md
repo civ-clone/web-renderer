@@ -2480,8 +2480,25 @@ Landmark buildings replace ordinary lots near the middle:
     (`townSeedOf`, `overlay/overlayFor.ts`), which a city never leaves, not its id. A rival's city reaches the page as a
     stand-in with an id of its own (`unknownCityOf`), so its id changes as it's taken from or by the player; its square
     doesn't. Its name, banner and units take the new owner's colours.
-- **Destroyed:** the city is left as rubble for a few turns, as long as the client's tile still shows it, then it's
-  gone.
+- **Destroyed:** the city is left as rubble, which breaks down over the turns after it, then it's gone (my
+  choice on 2026-12-07: 10 to 20 turns, "the natural progression of things").
+  - **Kept by the worker** (`packages/worker-client/lib/rubble.ts`): the engine keeps a destroyed city in its
+    registry, but not the turn it went, so the worker records it when the city's destroyed (`city:destroyed`), by its
+    square, and writes it into a save beside the game (`file.rubble`), restored when it's loaded and cleared for a new
+    game. A save made before there was rubble has none. Each city's rubble lasts 10 to 20 turns, from a hash of its
+    id, so a war's ruins don't all go at once. Once it's gone and sent as gone, its record's forgotten and
+    isn't saved.
+  - **Sent** as the tile's `rubble` (`AdditionalData/rubble.ts`): the city's founder (`City#originalPlayer`), and how
+    far it's broken down, from 0 to 1; none once it's gone, or where a city stands on the square again. The squares
+    whose rubble changes are sent again at each turn's start (`patchEvents.ts`). A square a player knew in a save made
+    before there was rubble is given its key when it's loaded (`addMissingTileKeys`), so it's sent too.
+  - **Drawn** (`overlayMesh.ts`'s `rubble`): laid out as a town of size 3 was (`RUBBLE_SIZE`, `overlayFor.ts`), its
+    streets out to the roads coming in, in its founder's age and tradition. On each lot, the stubs of a house's walls
+    in their own colours, some fallen, round a heap of what fell in: sooty while it's fresh, its roof's colour, then
+    mossy. As it breaks down its walls stand lower, its heaps settle and more of its lots are bare. Nothing grows on
+    the square, no fields are drawn and no city beside it spreads its houses onto it until it's gone. It's hidden with
+    the towns (`t`), and not drawn at sea or where a Wonder stands. Its neighbours' fields and woods stop at its edge,
+    as they do at a city's.
 
 ### 7.5 Names
 

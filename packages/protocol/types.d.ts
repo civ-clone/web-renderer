@@ -383,8 +383,16 @@ export interface Tile extends EntityInstance, Coordinate {
   isWater: boolean;
   terrain: Terrain;
   workedBy: City | null;
+  // The rubble a city destroyed there leaves, for the 3D map, as it breaks down over 10 to 20 turns: who built the city,
+  //  and how far it's broken down, from 0 to 1. None where there's none, a city stands, or it's gone.
+  rubble?: Rubble | null;
   units: Unit[];
   yields: Yield[];
+}
+
+export interface Rubble {
+  player: Player | null;
+  broken: number;
 }
 
 export interface PlayerTile extends Tile {

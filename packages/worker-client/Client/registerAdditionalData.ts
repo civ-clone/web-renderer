@@ -7,6 +7,7 @@ import age from '../AdditionalData/age';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import queueHeld from '../AdditionalData/queueHeld';
 import researchCosts from '../AdditionalData/researchCosts';
+import rubble from '../AdditionalData/rubble';
 import tradeRoutes from '../AdditionalData/tradeRoutes';
 
 let registered = false;
@@ -23,6 +24,7 @@ export const register = (): void => {
     age(),
     queueHeld(),
     researchCosts(),
+    rubble(),
     tradeRoutes()
   );
 };

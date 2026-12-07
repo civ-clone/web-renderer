@@ -293,6 +293,14 @@ export const populate = (tiles: Tile[], seed: number): void => {
       } as unknown as Tile['city'];
     }
 
+    // Now and then, the rubble of a city destroyed there, as far broken down as chance has it.
+    if (!tile.city && chance(x, y, seed, 91) < 0.006) {
+      tile.rubble = {
+        player: player as unknown as NonNullable<Tile['rubble']>['player'],
+        broken: chance(x, y, seed, 92),
+      };
+    }
+
     const count =
       chance(x, y, seed, 6) < (tile.city ? 0.8 : 0.05)
         ? 1 + Math.floor(chance(x, y, seed, 7) * 4)

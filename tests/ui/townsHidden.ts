@@ -359,6 +359,94 @@ const differing = (
   );
 }
 
+// The rubble of a city destroyed (`Tile#rubble`), hidden with the towns (`t`): every chunk as in the same world with no
+//  rubble in it, and shown again as it was. On every grid.
+{
+  const width = 24,
+    height = 8,
+    faults: string[] = [];
+
+  (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
+    (topologyId) => {
+      const tileOf = () => ({ terrain: 'Grassland' }),
+        { tiles, land, laid, stage } = landOf(
+          topologyId,
+          width,
+          height,
+          tileOf
+        ),
+        at = tiles.find(({ x, y }) => x === 9 && y === 4)!,
+        afresh = (shown: boolean, ruined: boolean) => {
+          const other = new Land(
+              new World({
+                _: 'World',
+                __: ['World', 'DataObject'],
+                id: 'world',
+                width,
+                height,
+                topologyId,
+                tiles: tiles.map((tile) =>
+                  tile === at && !ruined ? { ...tile, rubble: null } : tile
+                ) as never,
+              })
+            ),
+            laidAfresh = new Map<string, OverlayMesh | null>();
+
+          other.showTowns(shown, 0, 0);
+          other.queueAll(0, 0);
+          other.build(
+            {
+              setChunk: () => undefined,
+              setOverlay: (i: number, j: number, mesh: OverlayMesh | null) =>
+                void laidAfresh.set(`${i},${j}`, mesh),
+            } as unknown as Stage,
+            null
+          );
+
+          return laidAfresh;
+        };
+
+      Object.assign(at, {
+        rubble: { player: null, broken: 0.2 },
+        improvements: [{ _: 'Road' }],
+      });
+      land.queueAll(0, 0);
+      land.build(stage, null);
+
+      const shown = afresh(true, true),
+        bare = afresh(true, false);
+
+      if (differing(shown, bare).length === 0) {
+        faults.push(`${topologyId}: no rubble drawn`);
+      }
+
+      if (differing(laid, shown).length > 0) {
+        faults.push(`${topologyId}: shown, not as laid afresh`);
+      }
+
+      land.showTowns(false, 0, 0);
+      land.build(stage, null);
+
+      if (differing(laid, bare).length > 0) {
+        faults.push(`${topologyId}: hidden, not as with none`);
+      }
+
+      land.showTowns(true, 0, 0);
+      land.build(stage, null);
+
+      if (differing(laid, shown).length > 0) {
+        faults.push(`${topologyId}: shown again, not as it was`);
+      }
+    }
+  );
+
+  expect(
+    'rubble hidden with the towns: every chunk as with none, and shown again as it was, on every grid',
+    faults,
+    []
+  );
+}
+
 // The towns hidden and shown again, over and over (`t`): each chunk's mesh as it was made with the towns that way is
 //  taken again, the same mesh, where nothing on it has changed; and every chunk, at every press, is as a land laid
 //  afresh lays it. Between presses, with the towns hidden or shown: a road built beside a town, a town grown,

@@ -278,15 +278,16 @@ class Land {
             .edgeDirections()
             .map((direction) => topology.neighbour(x, y, direction))
             .filter((square): square is [number, number] => square !== null),
-        // A city on it, hidden with the towns or not, as the land's the same either way; ground it's cleared or holds
-        //  (fields, a fort, a mine: `CLEARED`, `UNBUILT`); a goody hut: a river on its own there's a pool, not a pond, so
-        //  none of them stands in its water. A special stays beside a pond, if smaller: Civ1 puts a shield on half its
-        //  rivers.
+        // A city on it, or its rubble, hidden with the towns or not, as the land's the same either way; ground it's
+        //  cleared or holds (fields, a fort, a mine: `CLEARED`, `UNBUILT`); a goody hut: a river on its own there's a
+        //  pool, not a pond, so none of them stands in its water. A special stays beside a pond, if smaller: Civ1 puts
+        //  a shield on half its rivers.
         builtAt: (x, y) => {
           const tile = world.get(x, y);
 
           return (
             Boolean(tile.city) ||
+            Boolean(tile.rubble) ||
             Boolean(tile.goodyHut) ||
             [...CLEARED, ...UNBUILT].some((name) => has(tile, name))
           );
@@ -668,10 +669,12 @@ class Land {
   }
 
   // Whether a city stands on the square at (`x`, `y`), as the world has it or as one's kept from before a battle, or
-  //  one of its Wonders does, or a piece of the Great Wall's run or of an aqueduct's: hidden with the towns (`t`).
+  //  the rubble of one, or one of its Wonders does, or a piece of the Great Wall's run or of an aqueduct's: hidden with
+  //  the towns (`t`).
   #townAt(x: number, y: number): boolean {
     return (
       Boolean(this.#world.get(x, y).city) ||
+      Boolean(this.#world.get(x, y).rubble) ||
       Boolean(this.#keptCity(x, y)) ||
       this.wonderSites().has(`${x},${y}`) ||
       this.wallPieces().has(`${x},${y}`) ||
@@ -1000,10 +1003,16 @@ class Land {
     this.#keptCity = keptAt;
   }
 
-  // The tile at (`x`, `y`) as it's shown: its city kept as it was (`keepCities`), if one is; none, the towns hidden.
+  // The tile at (`x`, `y`) as it's shown: its city kept as it was (`keepCities`), if one is; none, nor any rubble of
+  //  one (`Tile#rubble`), the towns hidden.
   #shownAt(x: number, y: number): Tile {
-    const tile = this.#world.get(x, y),
-      city = this.#townsShown ? this.#keptCity(x, y) : null;
+    const tile = this.#world.get(x, y);
+
+    if (!this.#townsShown) {
+      return { ...tile, city: null, rubble: null };
+    }
+
+    const city = this.#keptCity(x, y);
 
     return city === undefined ? tile : { ...tile, city };
   }
