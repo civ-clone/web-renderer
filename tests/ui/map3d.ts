@@ -5436,13 +5436,15 @@ expect(
       ({ yields }) => yields
     );
 
-    // 0,1, which it doesn't work, yields food on its own, but trade to Ur, as the city's own figure says; and 3,1,
-    //  never seen, has a figure too, as Civ2's rules give one for every square of a city's, which isn't to be shown.
+    // 0,1, which it doesn't work, yields food on its own, but trade to Ur, as the city's own figure says; 1,2, which
+    //  it works, one food on its own but three to Ur; and 3,1, never seen, has a figure too, as Civ2's rules give one
+    //  for every square of a city's, which isn't to be shown.
     const unseen = at(3, 1).terrain;
 
     Object.assign(ur, {
       squareYields: [
         { x: 0, y: 1, yields: [{ _: 'Trade', value: 3 }] },
+        { x: 1, y: 2, yields: [{ _: 'Food', value: 3 }] },
         { x: 3, y: 1, yields: [{ _: 'Food', value: 2 }] },
       ],
     });
@@ -5605,7 +5607,8 @@ expect(
     runFrames();
     workedSet.splice(0);
 
-    // Every square's yields shown (`y`) and hidden again while it's lit: 0,1's own, then Ur's figure for it again.
+    // Every square's yields shown (`y`) and hidden again while it's lit: 0,1's own, then none on it again, not worked,
+    //  with those of 1,1, which is, still there.
     const iconsOn = (key: string) =>
       (yieldsAt() ?? []).find(([at]) => at === key)?.[1] ?? 0;
 
@@ -5616,7 +5619,7 @@ expect(
 
     hovered.toggleYields();
     runFrames();
-    toggled.push(iconsOn('0,1'));
+    toggled.push(iconsOn('0,1'), iconsOn('1,1'));
 
     // With less motion, a battle on its own square, under the pointer, then a key: the hover over, the pointer's band
     //  back on 1,1, as it gave way to the squares Ur works, not to the light alone.
@@ -5752,6 +5755,8 @@ expect(
         litNow() === bandOf([1, 1], [2, 1]),
         shownIn.yaw === awayFrom.yaw,
         same(shownIn, awayFrom),
+        // The squares it works, and no others: not 0,1 or 1,2, its own but not worked.
+        yieldsAt(),
       ];
 
     // The game asks to look at 3,3: not while the city's shown.
@@ -5963,7 +5968,7 @@ expect(
     small.remove();
 
     expect(
-      'a city’s screen opened onto the map: shown for the first screen and not a second; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; moved by the game while there’s none; in the opening again once there is one; back to where it was moved once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again; turned by the player meanwhile, it stays turned where it is, at the distance and pitch it had; brought nearer too, it stays as it is; over another window, it’s marked covered, the camera not moved, and gives way to another screen; with the map under it, shown, and no other is; taken out of the page unclosed, it’s let go; a screen in the page with no opening gives way to the next, its opening marked covered, and its closing leaves the next in place; one not yet looked at gives way to no one',
+      'a city’s screen opened onto the map: shown for the first screen and not a second; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit, with what each yields it and no other square’s; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; moved by the game while there’s none; in the opening again once there is one; back to where it was moved once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again; turned by the player meanwhile, it stays turned where it is, at the distance and pitch it had; brought nearer too, it stays as it is; over another window, it’s marked covered, the camera not moved, and gives way to another screen; with the map under it, shown, and no other is; taken out of the page unclosed, it’s let go; a screen in the page with no opening gives way to the next, its opening marked covered, and its closing leaves the next in place; one not yet looked at gives way to no one',
       [
         shown,
         asked,
@@ -5984,7 +5989,17 @@ expect(
         notLookedAt,
       ],
       [
-        [[true, false], [true, true, true], true, true, false],
+        [
+          [true, false],
+          [true, true, true],
+          true,
+          true,
+          false,
+          [
+            ['1,1', 2],
+            ['2,1', 1],
+          ],
+        ],
         true,
         [false, [true, true, true]],
         [true, [true, true, true]],
@@ -6025,7 +6040,7 @@ expect(
     battlesLit.length = 0;
 
     expect(
-      'the squares a city works lit as the mouse rests on it, once a tooltip would open: those it works, as one band, the pointer’s band giving way, with what each of its squares seen would yield it, worked or not; a battle’s light on one in its place till it’s gone; one no longer worked, no longer lit, its yields still shown; nothing given again for frames with nothing changed; the band laid again on land changed under it; every square’s own yields with `y`, and the city’s again without; after a battle on its own square, a key ends it and the pointer’s band is back; none once the mouse has left',
+      'the squares a city works lit as the mouse rests on it, once a tooltip would open: those it works, as one band, the pointer’s band giving way, with what each of those yields it, and not what the squares it doesn’t work would; a battle’s light on one in its place till it’s gone; one no longer worked, no longer lit, its yields gone too; nothing given again for frames with nothing changed; the band laid again on land changed under it; every square’s own yields with `y`, and the city’s again without; after a battle on its own square, a key ends it and the pointer’s band is back; none once the mouse has left',
       [
         beforeDwell,
         dwelt,
@@ -6042,26 +6057,24 @@ expect(
       [
         [1, [], null],
         [[true], [null]],
+        // 1,2 a token and its number: Ur's own figure for it, not the square's one food.
         [
-          ['0,1', 2],
           ['1,1', 2],
-          ['1,2', 1],
+          ['1,2', 2],
           ['2,1', 1],
         ],
         ['without 2,1', 'all'],
         [
           [true],
           [
-            ['0,1', 2],
             ['1,1', 2],
-            ['1,2', 1],
             ['2,1', 1],
           ],
         ],
         [0, 0],
         [true],
         [true],
-        [1, 0, 2],
+        [1, 0, 0, 2],
         [[null], [true], null],
         [null],
       ]

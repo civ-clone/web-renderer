@@ -357,12 +357,13 @@ export class MapView3D implements MapRenderer {
     }
   >();
   // The squares lit for the city the mouse rests on, or its banner (`workedSquares.ts`, plan 3.5), or the one whose
-  //  screen is opened onto the map (`#held`, #1444), which comes first: its square (`x,y`), or none; the squares it works, by key, as last worked out,
-  //  and all its own, whose yields are shown (`#showYields`); those drawn, by key, all but where a battle's lit, to lay
-  //  them again only once that changes; and whether they're to be worked out again, as tiles have been taken since.
+  //  screen is opened onto the map (`#held`, #1444), which comes first: its square (`x,y`), or none; the squares it
+  //  works, by key, as last worked out, and those whose yields are shown (`#showYields`, `#placeWorked`); those drawn,
+  //  by key, all but where a battle's lit, to lay them again only once that changes; and whether they're to be worked
+  //  out again, as tiles have been taken since.
   #workedCity: string | null = null;
   #worked: ReadonlySet<string> = new Set();
-  #workedRadius: ReadonlySet<string> = new Set();
+  #workedYields: ReadonlySet<string> = new Set();
   #workedDrawn = '';
   #workedStale = false;
   // A city's screen opened onto the map (`CityOnMap`, #1444), while one is: whose it is; the city's square (`x,y`) and
@@ -643,7 +644,7 @@ export class MapView3D implements MapRenderer {
   #stopBlink: () => void = (): void => {};
   #yieldsShown = false;
   // Whether the yields drawn are out of date (`#showYields`), and which are drawn: every square's (`all`), or those of
-  //  the squares lit for the city the mouse rests on, by key; or none (`null`).
+  //  the squares worked by the city the mouse rests on or whose screen is open, by key; or none (`null`).
   #yieldsStale = true;
   #yieldsDrawn: string | null = null;
   // Each square's yields laid out, by `x,y`, or nothing where it yields nothing, and the yields they're of: kept until
@@ -2536,16 +2537,15 @@ export class MapView3D implements MapRenderer {
       this.#worked = new Set(
         city ? workedSquares(city, (u, v) => this.world.get(u, v)) : []
       );
-      // Its squares the player has seen: what one never seen yields the city isn't for the map to tell, as `y` doesn't.
-      //  One seen while it's lit is, as any tiles taken work these out again.
-      this.#workedRadius = new Set(
-        city
-          ? citySquares(city).filter((key) => {
-              const [u, v] = key.split(',').map(Number) as [number, number];
+      // Those whose yields are shown: the squares it works, those lit, with its screen opened onto the map too, and no
+      //  others. Only those the player has seen: what one never seen yields the city isn't for the map to tell, as `y`
+      //  doesn't; one seen while it's lit is, as any tiles taken work these out again.
+      this.#workedYields = new Set(
+        [...this.#worked].filter((key) => {
+          const [u, v] = key.split(',').map(Number) as [number, number];
 
-              return this.world.get(u, v).terrain._ !== 'Unknown';
-            })
-          : []
+          return this.world.get(u, v).terrain._ !== 'Unknown';
+        })
       );
     }
 
@@ -4659,10 +4659,10 @@ export class MapView3D implements MapRenderer {
 
   // What each square yields, drawn again on the stage if it's out of date or others are to be drawn: every square's,
   //  where they're shown (`y`), each what it yields the city on it or working it; otherwise those of the city the mouse
-  //  rests on (`#placeWorked`), all its squares, worked or not, each what it would yield that city, as the city screen
-  //  shows them; or none, taken away.
+  //  rests on, or the one whose screen is opened onto the map, the squares it works (`#placeWorked`), each what it
+  //  yields that city, as the city screen shows them; or none, taken away.
   #showYields(): void {
-    const only = this.#yieldsShown ? null : this.#workedRadius,
+    const only = this.#yieldsShown ? null : this.#workedYields,
       drawing =
         only === null ? 'all' : only.size === 0 ? null : [...only].join(' ');
 
