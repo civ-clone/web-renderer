@@ -2,7 +2,7 @@
 //  the city went, as the engine keeps no such turn, and broken down over 10 to 20 turns, each city's its own.
 //  1. each city's lasts between the fewest and most turns, its own, the same each time it's asked;
 //  2. a square's rubble is fresh on the turn its city went, broken down further each turn, and gone at its last;
-//  3. none where a city stands again, and then forgotten, nor where none went;
+//  3. none where a city stands again, though it's still sent till it would have gone, nor where none went;
 //  4. the squares whose rubble changes each turn are those to send again, up to and including the turn it goes, and
 //     after that it's forgotten, and not saved;
 //  5. a save keeps it, and loading one with none, or with anything that isn't a record, keeps only what's sound;
@@ -115,9 +115,6 @@ expect(
   on(31, registryOf(ruined, cityOn('City-8', square, false))),
   null
 );
-// Built over, it was forgotten: as it was, for what follows.
-rubble.record(ruined, 30);
-
 {
   const built = new Rubble();
 
@@ -125,9 +122,9 @@ rubble.record(ruined, 30);
   built.on(square, 31, registryOf(ruined, cityOn('City-8', square, false)));
 
   expect(
-    'built over: forgotten, and not sent again',
-    [built.toJSON(), built.changing(32)],
-    [{}, []]
+    'built over: still sent again, so every player who saw it is told it’s gone',
+    built.changing(32),
+    [[4, 6]]
   );
 }
 expect(

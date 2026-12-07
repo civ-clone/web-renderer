@@ -105,14 +105,9 @@ export class Rubble {
 
     const broken = (turn - record.turn) / rubbleLasts(record.city);
 
-    if (broken >= 1 || broken < 0) {
-      return null;
-    }
-
-    // A city founded on it since: built over, and not to be sent again.
-    if (cities.getByTile(tile) !== null) {
-      this.#by.delete(keyOf(tile.x(), tile.y()));
-
+    // None where it's gone, or a city's been founded on it since: still sent again each turn till it would have gone,
+    //  so every player who saw it is told it's gone, whoever's map sent the square when the city was founded.
+    if (broken >= 1 || broken < 0 || cities.getByTile(tile) !== null) {
       return null;
     }
 
