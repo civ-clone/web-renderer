@@ -9,6 +9,7 @@ import {
   tileYieldIcons,
 } from '@civ-clone/ui-client/lib/yieldMap';
 import Map from '../Map';
+import { groupIcons } from '@civ-clone/ui-assets/lib/groupIcons';
 import { drawnSpriteImage } from '@civ-clone/ui-assets/lib/interfaceArt';
 import { Reach } from '../../lib/projection';
 import { Tile } from '@civ-clone/ui-protocol/types';
@@ -24,8 +25,25 @@ type Icon = {
   drawn: boolean;
 };
 
-// How large a drawn icon is where the art has no sprite to take the size of: Civ1's are 8 px.
+// How large a drawn icon is where the art has no sprite to take the size of: about Civ1's, which are 7 px.
 const DRAWN_ICON = 8;
+
+// The icon drawn in code for `yieldName` while those are in use, by the interface's name for its group's icon
+//  (`groupIcons`), as the drawings are kept; or null.
+const drawing = (yieldName: string): CanvasImageSource | null =>
+  drawnSpriteImage(groupIcons[yieldName] ?? `city/${yieldName.toLowerCase()}`);
+
+// `drawn` as an icon in the place of a sprite `width` × `height`: a square, as the drawings are, of the sprite's
+//  longer side, so one that isn't square isn't squashed into.
+const squared = (
+  drawn: CanvasImageSource,
+  width: number,
+  height: number
+): Icon => {
+  const side = Math.max(width, height) || DRAWN_ICON;
+
+  return { image: drawn, width: side, height: side, drawn: true };
+};
 
 // The whole tile, where a pack's own icons go when it says nothing of where.
 const wholeTile: TileArea = { x: 0, y: 0, width: 1, height: 1 };
@@ -217,22 +235,25 @@ export class Yields extends Map {
   }
 
   /**
-   * The icon drawn in code for `yieldName` while those are in use (#1463), whatever the pack has; otherwise the map's
-   *  pack's own when it has one and it is imported, and the interface's when it doesn't.
+   * The map's pack's own icon for `yieldName` when it has one and it is imported, and the interface's when it doesn't;
+   *  or the one drawn in code while those are in use (#1463), in the place and at the size of whichever it would be.
    */
   #icon(yieldName: string): Icon {
     const tileset = this.tileset(),
-      word = tileset.yields?.names[yieldName],
-      path = `city/${yieldName.toLowerCase()}`;
+      word = tileset.yields?.names[yieldName];
 
-    if (word !== undefined && drawnSpriteImage(path) === null) {
+    if (word !== undefined) {
       const own = expandName(tileset.yields!.sprite, { yield: word });
 
       if (hasPreloadedImage(own, tileset)) {
         const image = this.getPreloadedImage(own),
-          [width, height] = imageSize(image);
+          [width, height] = imageSize(image),
+          drawn = drawing(yieldName);
 
-        return { image, width, height, drawn: false };
+        // As large as the pack's own, whose place it takes.
+        return drawn === null
+          ? { image, width, height, drawn: false }
+          : squared(drawn, width, height);
       }
     }
 
@@ -247,16 +268,11 @@ export class Yields extends Map {
     const path = `city/${yieldName.toLowerCase()}`,
       sprite = this.getInterfaceImage(path),
       [width, height] = imageSize(sprite),
-      drawn = drawnSpriteImage(path);
+      drawn = drawing(yieldName);
 
-    if (drawn === null) {
-      return { image: sprite, width, height, drawn: false };
-    }
-
-    // A square, as the drawings are: the sprite's longer side, so a sprite that isn't square isn't squashed into.
-    const side = Math.max(width, height) || DRAWN_ICON;
-
-    return { image: drawn, width: side, height: side, drawn: true };
+    return drawn === null
+      ? { image: sprite, width, height, drawn: false }
+      : squared(drawn, width, height);
   }
 
   // Draws `icon` with its top left at `x`, `y`: a sprite as it is, a drawing fitted to its size and smoothed.

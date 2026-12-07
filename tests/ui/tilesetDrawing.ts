@@ -2400,6 +2400,26 @@ expect(
         ],
       ]
     );
+
+    // While yield icons are drawn in code (#1463), a drawing comes before the pack's own, so one screen doesn't show
+    //  both kinds: as large as the pack's own, whose place it takes.
+    preloadImage('drawn/food', 64, 64);
+    useDrawnSprites(new Map([['city/food', './assets/drawn/food.png']]));
+
+    const mixed = yieldsDrawn(squareYields);
+
+    useDrawnSprites(null);
+
+    expect(
+      "Civ2's map with ICONS.GIF while food's icon is drawn in code: the drawing for food, as large as the pack's own in its place, and the pack's own for the rest",
+      mixed,
+      [
+        'drawImage(drawn/food,22,6,10,10)',
+        'drawImage(drawn/food,32,6,10,10)',
+        'drawImage(civ2/icons/small/shield,22,16,10,10)',
+        'drawImage(civ2/icons/small/trade,32,16,10,10)',
+      ]
+    );
     expect(
       "Civ2's map: one icon alone is in the diamond's middle, and twelve, six across, close up to stay within its middle half",
       [

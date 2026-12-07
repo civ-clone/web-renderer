@@ -268,8 +268,8 @@ has the design.
 While a game is on the 3D map, every yield's icon, in every screen, is one drawn in code for that map, not a sprite cut
 from a set's sheet: food, production, trade, gold, research, luxuries, pollution, unhappiness and corruption
 (`packages/client/lib/drawnIcons.ts`). Each is a shape of its own with a dark edge, so it's told apart by its outline
-before its colour and reads on light and dark alike, on the land and in a table. On the 2D map the icons are the art's
-own, as before.
+before its colour and reads on light and dark alike, on the land and in a table. In a game on the 2D map the icons are
+the art's own, as before.
 
 - **Chosen as a game starts** (`GameSession#followMapArt`, `useDrawnArt` in `packages/game/lib/drawnArt.ts`), by
   whether games are drawn on the 3D map (`map3dReady`), before anything of the game is drawn. What's drawn keeps its
@@ -285,8 +285,8 @@ own, as before.
   shows any such image smoothed, wherever a sheet's sprite is shown as its pixels, and an icon's width
   (`--tileset-icon`) wherever a place has no width of its own for it: a sheet's sprite is made the size it's shown, so
   some places set none. The city banners, the order buttons and a 2D map's yields (the classic city screen's squares),
-  drawn on a canvas, fit the drawing to the place its sprite would take and smooth it (`drawnSpriteImage`). On the
-  2D map a drawing is used whatever icons the map's pack has of its own.
+  drawn on a canvas, fit the drawing to the place its sprite would take and smooth it (`drawnSpriteImage`). On such
+  a 2D map a drawing is used whatever icons the map's pack has of its own, at the size of the pack's.
 - **Not yet:** the people, the buildings' pictures and the status meters are the art's own (#1703, #1704).
 
 ## Sprite overlays
@@ -475,7 +475,8 @@ isometric grid, rather than the tile's box. The interface's own art the map draw
 unhappy citizen, the banners' icons, the action buttons' pictures) comes from `interfaceArt()`, the theme's, whatever the
 map is drawn with, through `Map.getInterfaceImage`; except the yields of a pack that declares its own (`yields`, #999),
 which `Yields` takes from the map's pack, icon by icon, wherever that icon is imported (`hasPreloadedImage`), and from
-the interface's where not. It lays those out in a block centred in the pack's `area`, one row or two of
+the interface's where not (or, while the 3D map is in use, draws in code in the place of either, see "Icons drawn in
+code"). It lays those out in a block centred in the pack's `area`, one row or two of
 `tileYieldGrid`'s columns, each icon its own size apart or closer, so the block fits the area while an icon does; the
 largest icon drawn sets the spacing. A pack without `yields` is drawn as before, each icon at `tileYieldIcons`'
 fraction of the tile's box, on a grid whose tiles fill their boxes. Where they have a shape of their own (`outline()`:
