@@ -2899,7 +2899,7 @@ expect(
 //  (#1442): on the square grid, with a street north, the palace and the factory behind it, which it runs through,
 //  and the marketplace, the library and the granary; the other seven stand where they did with no streets. With one
 //  north-east and one north-west, nine, the university, the barracks and the bank staying. And the same whichever of
-//  them the city has.
+//  them the city has, and whatever order its ways are given in.
 {
   const place = squareAt(5, 5),
     [, v] = place.centre,
@@ -2919,7 +2919,7 @@ expect(
     both = sitesOf(two, LANDMARKS);
 
   expect(
-    'a street north moves only the palace and factory in its way and the three they push aside; streets north-east and north-west move nine; a city with one of its landmarks has it where one with all has',
+    'a street north moves only the palace and factory in its way and the three they push aside; streets north-east and north-west move nine; a city with one of its landmarks has it where one with all has; the order of its ways changes nothing',
     [
       LANDMARKS.filter(
         (landmark) =>
@@ -2934,11 +2934,14 @@ expect(
           JSON.stringify(sitesOf([[0, -1]], [landmark])[landmark]) !==
           JSON.stringify(north[landmark])
       ),
+      JSON.stringify(sitesOf([...two].reverse(), LANDMARKS)) ===
+        JSON.stringify(both),
     ],
     [
       ['Palace', 'Marketplace', 'Factory', 'Library', 'Granary'],
       ['University', 'Barracks', 'Bank'],
       [],
+      true,
     ]
   );
 }

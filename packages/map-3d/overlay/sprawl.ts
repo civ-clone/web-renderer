@@ -809,9 +809,9 @@ export const sprawl = (
 };
 
 /**
- * How much further out from a city's middle a landmark a street runs through may be found room for, clear of those
- *  after it still where they'd stand with no streets, before it's found room nearer, clear only of those before it,
- *  moving those after it in its way (#1442).
+ * How much further out from a city's middle a landmark that must move may be found room for, clear of those after it
+ *  that nothing's yet in the way of where they'd stand with no streets, before it's found room nearer, clear only of
+ *  those before it, moving those after it in its way (#1442).
  */
 export const LANDMARK_SHIFT = 0.15;
 
@@ -820,10 +820,10 @@ export const LANDMARK_SHIFT = 0.15;
  *  `strips` and its units at `inFront`, if there's room for it (#1442). First where each would stand with no streets,
  *  in their order, clear of those before it. Then, in their order, each kept there where its streets and those found
  *  room for before it are clear of it; or else found room for as near its heading as there's room: clear of those
- *  after it still to be kept where they stand with no streets, if that's no more than `LANDMARK_SHIFT` further out, or
- *  else clear only of those before it. So a road built into the city, or lost, moves only the landmarks in its way
- *  and those they push aside, the same ones whatever order its roads were built in. Building or selling one moves
- *  none, as all are found room for alike whether the city has them or not.
+ *  after it that no street or landmark's yet in the way of there, if that's no more than `LANDMARK_SHIFT` further
+ *  out, or else clear only of those before it. So a road built into the city, or lost, moves only the landmarks in
+ *  its way and those they push aside, the same ones whatever order its roads were built in. Building or selling one
+ *  moves none, as all are found room for alike whether the city has them or not.
  */
 const sitesFor = (
   place: SprawlPlace,
