@@ -29,10 +29,10 @@ const ROW = 3,
   REPEAT = 0.6,
   DIGIT = 0.6,
   DIGIT_STEP = 0.56,
-  DIGIT_AT: readonly [number, number] = [0.34, -0.26],
-  // As wide as a block's taken to be at the least, so a square with one kind hasn't a token three times the size of
-  //  its neighbour's with three.
-  NARROWEST = 3.5;
+  DIGIT_AT: readonly [number, number] = [0.34, -0.2],
+  // As wide as a block's taken to be at the least, a row of kinds each with a number of one digit: so a square with
+  //  one kind hasn't a token three times the size of its neighbour's with three.
+  NARROWEST = ROW * (0.5 + DIGIT_AT[0] + DIGIT / 2) + (ROW - 1) * BETWEEN;
 
 /** A square's yields, and where they stand: over its middle (`u`, height, `v`) on the land as it's drawn. */
 export type YieldSquare = {

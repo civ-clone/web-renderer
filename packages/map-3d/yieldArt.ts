@@ -63,8 +63,8 @@ const sheaf = (context: Context): void => {
       context.moveTo(0.1, 0.24);
       context.quadraticCurveTo(0.5, -0.04, 0.9, 0.24);
       context.lineTo(0.62, 0.56);
-      context.lineTo(0.8, 0.92);
-      context.lineTo(0.2, 0.92);
+      context.lineTo(0.8, 0.9);
+      context.lineTo(0.2, 0.9);
       context.lineTo(0.38, 0.56);
     },
     '#f7dc7a',
@@ -86,7 +86,7 @@ const sheaf = (context: Context): void => {
       context,
       () => {
         context.moveTo(0.5 + lean * 0.25, 0.62);
-        context.lineTo(0.5 + lean * 0.75, 0.88);
+        context.lineTo(0.5 + lean * 0.75, 0.86);
       },
       'rgba(122, 78, 14, 0.55)',
       0.03
@@ -113,8 +113,8 @@ const shield = (context: Context): void => {
       context.moveTo(0.12, 0.1);
       context.lineTo(0.88, 0.1);
       context.lineTo(0.88, 0.48);
-      context.quadraticCurveTo(0.88, 0.8, 0.5, 0.95);
-      context.quadraticCurveTo(0.12, 0.8, 0.12, 0.48);
+      context.quadraticCurveTo(0.88, 0.77, 0.5, 0.9);
+      context.quadraticCurveTo(0.12, 0.77, 0.12, 0.48);
     },
     '#c9d3df',
     '#5d6b7d'
@@ -127,8 +127,8 @@ const shield = (context: Context): void => {
       context.moveTo(0.24, 0.22);
       context.lineTo(0.76, 0.22);
       context.lineTo(0.76, 0.48);
-      context.quadraticCurveTo(0.76, 0.72, 0.5, 0.82);
-      context.quadraticCurveTo(0.24, 0.72, 0.24, 0.48);
+      context.quadraticCurveTo(0.76, 0.69, 0.5, 0.78);
+      context.quadraticCurveTo(0.24, 0.69, 0.24, 0.48);
       context.closePath();
     },
     'rgba(40, 52, 68, 0.6)',

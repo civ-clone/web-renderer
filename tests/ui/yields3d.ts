@@ -1,5 +1,6 @@
-// What each square yields on the 3D map (`y`): laid out as the 2D map lays them in its tile, fitted to each grid's
-//  squares so a square's icons stay within it from above however the camera's turned, and their atlas.
+// What each square yields on the 3D map (`y`): one token for each kind, in the 2D map's order, with how many beside
+//  it where there's more than one (#1463), fitted to each grid's squares so a square's tokens stay within it from
+//  above however the camera's turned; the map's own drawings of them, and their atlas.
 
 import topologyFor, {
   TopologyName,
@@ -8,6 +9,8 @@ import { tileYieldGrid } from '@civ-clone/ui-client/lib/yieldMap';
 import { groundLayoutFor } from '@civ-clone/ui-map-3d/layouts';
 import {
   YIELDS_FILL,
+  YIELD_REPEATS,
+  digitName,
   innerOf,
   laidYields,
   yieldIconSize,
@@ -15,6 +18,7 @@ import {
   yieldSlots,
 } from '@civ-clone/ui-map-3d/yields';
 import { atlasCells, atlasPlaces } from '@civ-clone/ui-map-3d/yieldIcons';
+import { drawYield, drawsYield } from '@civ-clone/ui-map-3d/yieldArt';
 
 const failures: string[] = [];
 let checks = 0;
@@ -37,45 +41,114 @@ const yields = (food: number, shields: number, trade: number) => [
   { _: 'Trade', value: trade },
 ];
 
-// The layout: as the 2D map's, centred.
-expect(
-  'a square’s icons are the 2D map’s, in its two rows and columns, centred on the block they make',
-  [
-    yieldSlots(yields(1, 0, 0)),
-    yieldSlots(yields(2, 1, 0)),
-    yieldSlots(yields(2, 1, 2)).slots.map(({ _, right, up }) => [_, right, up]),
-    yieldSlots([]),
-  ],
-  [
-    { columns: 2, slots: [{ _: 'Food', right: 0, up: 0 }] },
-    {
-      columns: 2,
-      slots: [
-        { _: 'Food', right: -0.5, up: 0.5 },
-        { _: 'Food', right: 0.5, up: 0.5 },
-        { _: 'Production', right: -0.5, up: -0.5 },
-      ],
-    },
-    [
-      ['Food', -1, 0.5],
-      ['Food', 0, 0.5],
-      ['Production', 1, 0.5],
-      ['Trade', -1, -0.5],
-      ['Trade', 0, -0.5],
-    ],
-    { columns: 2, slots: [] },
-  ]
-);
+// What's drawn of a block, by name, and each one's box in tokens: left, right, foot and top.
+const names = (made: ReturnType<typeof yieldSlots>) =>
+    made.slots.map(({ _ }) => _),
+  boxes = (made: ReturnType<typeof yieldSlots>) =>
+    made.slots.map(({ right, up, scale }) => [
+      right - scale / 2,
+      right + scale / 2,
+      up - scale / 2,
+      up + scale / 2,
+    ]),
+  near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
-expect(
-  'its icons are the 2D map’s, in its order',
-  [yields(2, 1, 2), yields(3, 3, 6), yields(0, 0, 1)].map(
-    (made) =>
-      JSON.stringify(yieldSlots(made).slots.map(({ _ }) => _)) ===
-      JSON.stringify(tileYieldGrid(made).icons.map(({ _ }) => _))
-  ),
-  [true, true, true]
-);
+// The layout: a token for each kind, and its number.
+{
+  const one = yieldSlots(yields(1, 0, 0)),
+    two = yieldSlots(yields(2, 1, 0)),
+    many = yieldSlots(yields(12, 3, 1)),
+    [sheaf, count, shield] = two.slots;
+
+  expect(
+    'a square’s yields are one token for each kind, and beside it how many where there’s more than one; none where it yields nothing',
+    [
+      one,
+      names(two),
+      names(many),
+      yieldSlots([]),
+      yieldSlots(yields(0, 0, 0)).slots,
+    ],
+    [
+      { across: 1, down: 1, slots: [{ _: 'Food', right: 0, up: 0, scale: 1 }] },
+      ['Food', digitName(2), 'Production'],
+      ['Food', digitName(1), digitName(2), 'Production', digitName(3), 'Trade'],
+      { across: 0, down: 0, slots: [] },
+      [],
+    ]
+  );
+
+  expect(
+    'a number is smaller than its token, at its foot on its right, over its corner, its digits left to right; the next kind is clear of it, to its right; and the block is centred',
+    [
+      count!.scale < 1 && sheaf!.scale === 1 && shield!.scale === 1,
+      count!.right > sheaf!.right && count!.up < sheaf!.up,
+      // Over its token's corner, not off it.
+      count!.right - count!.scale / 2 < sheaf!.right + 0.5,
+      shield!.right - 0.5 > count!.right + count!.scale / 2,
+      many.slots[1]!.right < many.slots[2]!.right &&
+        near(many.slots[1]!.up, many.slots[2]!.up),
+      [one, two, many].every((made) => {
+        const all = boxes(made);
+
+        return (
+          near(
+            Math.min(...all.map(([left]) => left!)),
+            -Math.max(...all.map(([, right]) => right!))
+          ) &&
+          near(Math.max(...all.map(([, right]) => right!)) * 2, made.across)
+        );
+      }),
+    ],
+    [true, true, true, true, true, true]
+  );
+
+  expect(
+    'its kinds are in the 2D map’s order',
+    [yields(2, 1, 2), yields(3, 3, 6), yields(0, 0, 1)].map(
+      (made) =>
+        JSON.stringify(
+          names(yieldSlots(made)).filter((name) => !name.startsWith('#'))
+        ) ===
+        JSON.stringify([
+          ...new Set(tileYieldGrid(made).icons.map(({ _ }) => _)),
+        ])
+    ),
+    [true, true, true]
+  );
+
+  const five = yieldSlots(
+      ['Food', 'Gold', 'Production', 'Science', 'Trade'].map((_) => ({
+        _,
+        value: 1,
+      }))
+    ),
+    ups = [...new Set(five.slots.map(({ up }) => up))];
+
+  expect(
+    'more than three kinds are in rows of three, the first row on top; as many of a kind as are shown side by side are that many tokens, and more are one and a number',
+    [
+      five.down,
+      ups,
+      five.slots.map(({ _ }) => _),
+      YIELD_REPEATS,
+      names(yieldSlots(yields(3, 0, 0), 3)),
+      names(yieldSlots(yields(4, 0, 0), 3)),
+      yieldSlots(yields(3, 0, 0), 3).slots.map(({ right }) =>
+        Math.round(right * 100)
+      ),
+    ],
+    [
+      2,
+      [0.5, -0.5],
+      ['Food', 'Gold', 'Production', 'Science', 'Trade'],
+      1,
+      ['Food', 'Food', 'Food'],
+      ['Food', digitName(4)],
+      [-60, 0, 60],
+    ]
+  );
+}
 
 // On each grid: the circle inside a square, and a block of icons that fits inside it from above, so it stays inside
 //  its square turned any way. Seen from straight above, an icon is upright on the screen, so its block is turned with
@@ -104,13 +177,36 @@ grids.forEach((topologyId) => {
     inner = innerOf(layout, topology),
     faults: string[] = [];
 
-  [2, 3, 4, 5, 6].forEach((columns) => {
-    const size = yieldIconSize(columns, inner),
-      across = columns * size,
-      down = 2 * size;
+  [
+    yields(1, 0, 0),
+    yields(2, 1, 0),
+    yields(2, 1, 2),
+    yields(12, 10, 11),
+    ['Food', 'Gold', 'Production', 'Science', 'Trade'].map((_) => ({
+      _,
+      value: 3,
+    })),
+  ].forEach((made, which) => {
+    const block = yieldSlots(made),
+      size = yieldIconSize(block.across, block.down, inner),
+      across = block.across * size,
+      down = block.down * size;
 
     if (Math.hypot(across, down) > YIELDS_FILL * inner + 1e-9) {
-      faults.push(`${columns} columns: wider than the circle`);
+      faults.push(`block ${which}: wider than the circle`);
+    }
+
+    // Everything drawn of it is inside the block.
+    if (
+      boxes(block).some(
+        ([left, right, foot, top]) =>
+          left! < -block.across / 2 - 1e-9 ||
+          right! > block.across / 2 + 1e-9 ||
+          foot! < -block.down / 2 - 1e-9 ||
+          top! > block.down / 2 + 1e-9
+      )
+    ) {
+      faults.push(`block ${which}: something drawn outside it`);
     }
 
     [
@@ -139,7 +235,7 @@ grids.forEach((topologyId) => {
 
           if (!inside(corner, outline)) {
             faults.push(
-              `${columns} columns at (${x}, ${y}) turned ${degree}°: a corner outside the square`
+              `block ${which} at (${x}, ${y}) turned ${degree}°: a corner outside the square`
             );
           }
         });
@@ -147,14 +243,22 @@ grids.forEach((topologyId) => {
     });
   });
 
+  const sizeOf = (made: ReturnType<typeof yields>) => {
+    const block = yieldSlots(made);
+
+    return yieldIconSize(block.across, block.down, inner);
+  };
+
   expect(
-    `${topologyId}: a square’s icons fit inside it from above, turned any way, however many there are, smaller the more there are`,
+    `${topologyId}: a square’s tokens fit inside it from above, turned any way, whatever it yields; one kind’s, two’s and three’s are the same size, and smaller only where a block is wider or has a second row`,
     [
       faults.slice(0, 5),
-      yieldIconSize(3, inner) < yieldIconSize(2, inner),
-      yieldIconSize(6, inner) < yieldIconSize(3, inner),
+      near(sizeOf(yields(1, 0, 0)), sizeOf(yields(2, 1, 0))),
+      near(sizeOf(yields(2, 1, 0)), sizeOf(yields(2, 1, 2))),
+      sizeOf(yields(12, 10, 11)) < sizeOf(yields(2, 1, 2)),
+      yieldIconSize(3, 2, inner) < yieldIconSize(3, 1, inner),
     ],
-    [[], true, true]
+    [[], true, true, true, true]
   );
 });
 
@@ -190,7 +294,7 @@ grids.forEach((topologyId) => {
   );
 }
 
-// Every icon, as the stage takes them.
+// Every token and digit, as the stage takes them.
 {
   const laid = [
       laidYields({ at: [0.5, 0.2, 0.5], yields: yields(1, 1, 0) }, 1),
@@ -199,29 +303,135 @@ grids.forEach((topologyId) => {
     ],
     mesh = yieldMesh(
       laid.flatMap((square) => (square === null ? [] : [square]))
-    );
+    ),
+    coins = yieldSlots(yields(0, 0, 2)),
+    size = yieldIconSize(coins.across, coins.down, 1);
 
   expect(
-    'a square that yields nothing has no icons; the rest are each where their square stands, in their place in its block, as big as its icons are, in the cell of their kind',
+    'a square that yields nothing has none; the rest are each where their square stands, in the cell of their kind, a digit in its own; each one’s place is in its own size, and a digit’s size is its share of its token’s',
     [
       laid[1],
       mesh.count,
       mesh.names,
       [...mesh.cells],
       [...mesh.anchors],
-      [...mesh.slots],
-      [...new Set(mesh.sizes)].map((size) => Math.round(size * 1000)),
+      [...mesh.slots].map((slot) => Math.round(slot * 1000)),
+      [...mesh.sizes].map((each) => Math.round(each * 1000)),
     ],
     [
       null,
       4,
-      ['Food', 'Production', 'Trade'],
-      [0, 1, 2, 2],
+      ['Food', 'Production', 'Trade', digitName(2)],
+      [0, 1, 2, 3],
       [0.5, 0.2, 0.5, 0.5, 0.2, 0.5, 2.5, 0.1, 0.5, 2.5, 0.1, 0.5].map((n) =>
         Math.fround(n)
       ),
-      [-0.5, 0, 0.5, 0, -0.5, 0, 0.5, 0],
-      [Math.round(yieldIconSize(2, 1) * 1000)],
+      [
+        ...yieldSlots(yields(1, 1, 0)).slots.flatMap(({ right, up }) => [
+          right,
+          up,
+        ]),
+        ...coins.slots.flatMap(({ right, up, scale }) => [
+          right / scale,
+          up / scale,
+        ]),
+      ].map((slot) => Math.round(Math.fround(slot) * 1000)),
+      [size, size, ...coins.slots.map(({ scale }) => size * scale)].map(
+        (each) => Math.round(Math.fround(each) * 1000)
+      ),
+    ]
+  );
+}
+
+// The map's own drawings: a token for food, production and trade, and every digit; each inside its box, its dark edge
+//  and all, so it keeps to its cell's room; and each a shape of its own.
+{
+  type Drawn = { points: [number, number][]; calls: string[] };
+
+  const drawn = (name: string): Drawn => {
+      const points: [number, number][] = [],
+        calls: string[] = [],
+        // The box it's drawn in: moved and scaled, as the atlas does.
+        box = { x: 0, y: 0, size: 1 },
+        at = (x: number, y: number): [number, number] => [
+          box.x + x * box.size,
+          box.y + y * box.size,
+        ],
+        context = new Proxy(
+          {
+            translate: (x: number, y: number) => {
+              box.x = x;
+              box.y = y;
+            },
+            scale: (size: number) => {
+              box.size = size;
+            },
+            moveTo: (x: number, y: number) => points.push(at(x, y)),
+            lineTo: (x: number, y: number) => points.push(at(x, y)),
+            quadraticCurveTo: (
+              _cx: number,
+              _cy: number,
+              x: number,
+              y: number
+            ) => points.push(at(x, y)),
+            arc: (x: number, y: number, radius: number) =>
+              points.push(
+                at(x - radius, y - radius),
+                at(x + radius, y + radius)
+              ),
+            fillText: (text: string, x: number, y: number) => {
+              calls.push(`text ${text}`);
+              points.push(at(x, y));
+            },
+            createLinearGradient: () => ({ addColorStop: () => {} }),
+          } as { [name: string]: unknown },
+          {
+            get: (target, property: string) =>
+              target[property] ??
+              (() => {
+                calls.push(property);
+              }),
+            set: () => true,
+          }
+        );
+
+      drawYield(context as never, name, 16, 144, 96);
+
+      return { points, calls };
+    },
+    tokens = ['Food', 'Production', 'Trade'].map(drawn),
+    digits = Array.from({ length: 10 }, (_, value) => drawn(digitName(value))),
+    // How far its dark edge reaches past its outline, at the most, in a box 96 across.
+    edge = 0.09 * 96,
+    insideBox = ({ points }: Drawn) =>
+      points.length > 0 &&
+      points.every(
+        ([x, y]) =>
+          x >= 16 + edge - 1e-9 &&
+          x <= 112 - edge + 1e-9 &&
+          y >= 144 + edge - 1e-9 &&
+          y <= 240 - edge + 1e-9
+      );
+
+  expect(
+    'the map draws food, production and trade itself, and every digit, and no other; each inside its box, its edge too; each token an outline of its own; each digit its own figure; one it doesn’t draw draws nothing',
+    [
+      ['Food', 'Production', 'Trade', digitName(0), digitName(9)].map(
+        drawsYield
+      ),
+      ['Luxuries', 'food', '#', '#10', 'toString'].map(drawsYield),
+      tokens.map(insideBox),
+      new Set(tokens.map(({ points }) => JSON.stringify(points))).size,
+      digits.map(({ calls }) => calls.find((call) => call.startsWith('text'))),
+      drawn('Luxuries'),
+    ],
+    [
+      [true, true, true, true, true],
+      [false, false, false, false, false],
+      [true, true, true],
+      3,
+      Array.from({ length: 10 }, (_, value) => `text ${value}`),
+      { points: [], calls: [] },
     ]
   );
 }
@@ -257,10 +467,10 @@ grids.forEach((topologyId) => {
         [4, 3],
       ],
       [
-        ['Food', 8, 8, 48, 48],
-        ['Trade', 136, 20, 48, 24],
-        ['Luxuries', 8, 72, 48, 48],
-        ['Science', 84, 72, 24, 48],
+        ['Food', 16, 16, 96, 96],
+        ['Trade', 272, 40, 96, 48],
+        ['Luxuries', 16, 144, 96, 96],
+        ['Science', 168, 144, 48, 96],
       ],
     ]
   );
