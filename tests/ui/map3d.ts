@@ -5753,7 +5753,7 @@ expect(
         litNow() === bandOf([1, 1], [2, 1]),
         shownIn.yaw === awayFrom.yaw,
         same(shownIn, awayFrom),
-        // All its squares seen, worked or not, 0,1 with Ur's own figure for it: they're worked and freed here.
+        // The squares it works, and no others: not 0,1 or 1,2, its own but not worked.
         yieldsAt(),
       ];
 
@@ -5966,7 +5966,7 @@ expect(
     small.remove();
 
     expect(
-      'a city’s screen opened onto the map: shown for the first screen and not a second; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit, and what each of its squares seen would yield it, worked or not; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; moved by the game while there’s none; in the opening again once there is one; back to where it was moved once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again; turned by the player meanwhile, it stays turned where it is, at the distance and pitch it had; brought nearer too, it stays as it is; over another window, it’s marked covered, the camera not moved, and gives way to another screen; with the map under it, shown, and no other is; taken out of the page unclosed, it’s let go; a screen in the page with no opening gives way to the next, its opening marked covered, and its closing leaves the next in place; one not yet looked at gives way to no one',
+      'a city’s screen opened onto the map: shown for the first screen and not a second; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit, with what each yields it and no other square’s; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; moved by the game while there’s none; in the opening again once there is one; back to where it was moved once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again; turned by the player meanwhile, it stays turned where it is, at the distance and pitch it had; brought nearer too, it stays as it is; over another window, it’s marked covered, the camera not moved, and gives way to another screen; with the map under it, shown, and no other is; taken out of the page unclosed, it’s let go; a screen in the page with no opening gives way to the next, its opening marked covered, and its closing leaves the next in place; one not yet looked at gives way to no one',
       [
         shown,
         asked,
@@ -5994,9 +5994,7 @@ expect(
           true,
           false,
           [
-            ['0,1', 2],
             ['1,1', 2],
-            ['1,2', 1],
             ['2,1', 1],
           ],
         ],
