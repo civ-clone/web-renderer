@@ -1,0 +1,1 @@
+{"version":"0.1.0@c8c6e4e2","date":"2026-12-07T20:59:27.000Z","localChanges":["chore: the tests run in four jobs side by side and the deploy builds alongside them, so a change reaches civ.one in about half the time (#1698)"],"externalChanges":{}}
