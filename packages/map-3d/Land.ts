@@ -987,6 +987,7 @@ class Land {
           making.laid.haze.positions.length === 0 &&
           making.laid.glow.positions.length === 0 &&
           making.laid.smoke.positions.length === 0 &&
+          making.laid.fire.positions.length === 0 &&
           making.laid.plants.size === 0
             ? null
             : meshOf(i * stepsU * spacingU, j * stepsV * spacingV, making.laid);

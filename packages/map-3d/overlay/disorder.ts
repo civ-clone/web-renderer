@@ -88,13 +88,14 @@ export const SMOKE = [
  *  fire (the way its smoke doesn't lean) and along it, how wide its foot is, each a share of half the fire's width,
  *  how tall it is, a share of the fire's height, which of its colours its foot is, and which way its tip leans, across
  *  the fire. The tallest first, in the fire's middle, hottest at its foot and the only one that colour, a shorter one
- *  either side leaning out, and a small one in front. Each one's foot within the fire's width, its tip over its own foot.
+ *  either side leaning out, and a small one in front, on the side the smoke leans from, which is the side the city is
+ *  seen from. Each one's foot within the fire's width, its tip over its own foot.
  */
 export const TONGUES = [
   { across: 0, along: 0, width: 1.1, height: 1, foot: 0, out: 0 },
   { across: -0.5, along: 0.1, width: 0.95, height: 0.74, foot: 1, out: -1 },
   { across: 0.5, along: 0.15, width: 0.95, height: 0.62, foot: 1, out: 1 },
-  { across: 0.08, along: 0.38, width: 0.6, height: 0.45, foot: 2, out: 0 },
+  { across: 0.08, along: -0.38, width: 0.6, height: 0.45, foot: 2, out: 0 },
 ] as const;
 
 // A share, 0 to 1, from a city's seed and which of its numbers it is: the same each time.
@@ -126,8 +127,8 @@ const spotOf = (
   Math.round((u - centre[0]) * 4096) * 65537 +
   Math.round((v - centre[1]) * 4096);
 
-// A column from a fire whose flames, each `width` across, rise from (`u`, `base`, `v`), leaning away from `from`, its
-//  smoke billowing as the fire at `spot` in a city seeded `seed` does, so a fire that stays keeps its shape.
+// A column from a fire whose flames, `width` half the fire's width, rise from (`u`, `base`, `v`), leaning away from
+//  `from`, its smoke billowing as the fire at `spot` in a city seeded `seed` does, so a fire that stays keeps its shape.
 const column = (
   u: number,
   base: number,

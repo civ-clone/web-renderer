@@ -2491,7 +2491,7 @@ Landmark buildings replace ordinary lots near the middle:
     the suites.
   - **Each column:** four tongues of flame (#1546, `TONGUES`), together as wide as the roof, so they're within its
     eaves, rising from them: the tallest in the middle, about 0.1 tall, a shorter one either side leaning out, and a
-    small one in front. Each is a cone, hot yellow or orange at its foot and red at its tip, a little taller or shorter
+    small one in front, nearer the units. Each is a cone, hot yellow or orange at its foot and red at its tip, a little taller or shorter
     and leaning its own way by where the fire is in its city, with the smoke and never past its own foot. Over them, six
     puffs of smoke, from 0.06 over the flames, 0.09 apart, dark at the bottom and lighter as they rise, from 0.076 to
     0.276 across and a little flatter than round. Each leans further from where the units stand the higher it is, as far
