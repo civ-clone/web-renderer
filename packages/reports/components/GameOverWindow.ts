@@ -6,6 +6,7 @@ import {
   enterHallOfFame,
   hallOfFameEntry,
 } from '@civ-clone/ui-client/lib/hallOfFame';
+import { returnToMainMenu } from '@civ-clone/ui-client/lib/mainMenu';
 import { allowLeaving } from '@civ-clone/ui-component-window/leaveGuard';
 import { button } from '@civ-clone/ui-component-button/button';
 import { h } from '@civ-clone/ui-widgets/lib/html';
@@ -57,10 +58,11 @@ const endingText = ({
     year: yearLabel(year),
   });
 
+// On this page, where the game can be taken down and the menu opened again (#673).
 const goToMainMenu = (): void => {
   allowLeaving();
 
-  window.location.reload();
+  returnToMainMenu();
 };
 
 /**
