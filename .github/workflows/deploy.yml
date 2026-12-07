@@ -33,7 +33,10 @@ permissions:
 # (`npm test -- --shard`), and the build runs alongside them: one after another
 # in a single job, they took eight minutes, and a suite that grew timed a deploy
 # out. `publish` waits for all of them, so nothing reaches the site unless every
-# suite passed and the build that was tested is the one that's published.
+# suite passed. Each job generates the release notes for itself, from the same
+# commit: the test workflow hands a build on the same way on every pull
+# request (its `built` job), so that hand-off is tried before it's relied on
+# here.
 jobs:
   # Typechecks src/, packages/ and tests/, then every suite, between them. A
   # deploy that skipped these would be the only place the renderer ships
@@ -112,7 +115,7 @@ jobs:
 
       # What `publish` puts on the site. `build.json` names the build, for the
       # stylesheet's and script's URLs.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: build
           path: |
@@ -120,7 +123,7 @@ jobs:
             index.html
             build.json
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   publish:
     needs: [test, build]
@@ -136,7 +139,7 @@ jobs:
           node-version: 24
 
       # Over the checkout: `dist/`, and the `index.html` and `build.json` the build left.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: build
 

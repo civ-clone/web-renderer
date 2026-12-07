@@ -13,7 +13,9 @@
 # eight minutes in one job and four in two. The fifth checks the formatting,
 # builds the game and runs it in a browser (#878), so none waits on another.
 # Each job pays for its own checkout and install, half a minute or so, so five
-# cost a little more in all but finish in about a third of the time.
+# cost a little more in all but finish in about half the time. A last job
+# takes the build as deploy.yml's `publish` does, which runs only on `main`:
+# so the way a build is handed on is tried here first.
 # A pull request that changes only the docs runs none of it: no suite reads
 # them.
 
@@ -87,3 +89,43 @@ jobs:
       - run: npm run build
 
       - run: npm run test:browser
+
+      # Handed on as deploy.yml's build is, to the same three paths.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: build
+          path: |
+            dist/
+            index.html
+            build.json
+          if-no-files-found: error
+          retention-days: 1
+
+  # As deploy.yml's `publish` starts: the checkout, with nothing installed, and the build over it. What it reads is
+  # there, and the last build's sets can be read from one laid out as the site is.
+  built:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: build
+
+      - run: |
+          test -s dist/frontend.js
+          test -s dist/backend.js
+          test -s dist/app.css
+          test -s dist/releases.json
+          test -s index.html
+          node -p "encodeURIComponent(require('./build.json').version)"
+          mkdir site
+          cp -R dist index.html site/
+          node tools/sets-asked-for.js site

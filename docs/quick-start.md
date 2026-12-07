@@ -147,10 +147,10 @@ loads the same save as one from before a plugin was renamed, and opens the
 page with site data blocked, failing on any error the page reports. It is not
 part of `npm test`; the test workflow runs it after the build.
 
-Open a pull request against `main`. The test workflow runs
-`npm run prettier:check`, the same `npm test`, then the build and
-`npm run test:browser` (a pull request that only changes docs runs none of
-it), and merging to `main`
+Open a pull request against `main`. The test workflow runs the same `npm test`
+in four jobs, a quarter each, and beside them `npm run prettier:check`, the
+build and `npm run test:browser` (a pull request that only changes docs runs
+none of it), and merging to `main`
 deploys to civ.one. **Commit messages are the release
 notes**: every commit body on `main` is shown to players in the game's release
 window, one bullet per paragraph, so write it for a player ("When choosing your
