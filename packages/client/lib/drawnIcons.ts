@@ -166,7 +166,6 @@ const coin = (context: Context): void => {
   );
 };
 
-
 // A pair of arrows, one going each way: goods exchanged.
 const arrows = (context: Context): void => {
   const arrow = (y: number, towards: 1 | -1, light: string, dark: string) =>

@@ -1,3 +1,10 @@
+// A sprite drawn in code, not cut from a sheet (`DRAWN_MARK`, #1463): smoothed at whatever size it's shown, wherever
+//  a sheet's sprite would be shown as its pixels. Its URL is all that tells it apart, in every place an icon is drawn,
+//  so this outranks each of those places' own rule.
+img[src$='#drawn'] {
+  image-rendering: auto !important;
+}
+
 // A yield's icon beside an amount outside the city screen (#683): the size the city screen draws them.
 .yield-amount .yield-icon,
 .trade-rates .yield-icon,

@@ -209,14 +209,38 @@ export interface InterfaceSprite {
   key: string;
 }
 
+// The interface's sprites drawn in code (#1463), by the interface's name for each, as the asset store keeps them
+//  (`AssetStore#setDrawn`): while there are any, each is drawn in place of any set's sprite of that name, whatever the
+//  theme's art or the game's. Set as a game starts on the 3D map, whose icons they are, and taken away as one starts
+//  on the 2D map; what's drawn already keeps the picture it has, as with the map's art (`followMapArt`).
+let drawnSprites: ReadonlyMap<string, string> = new Map();
+
+/** Has the interface draw `sprites`, each a name of the interface's and the key its drawing is kept by; or none. */
+export const useDrawnSprites = (
+  sprites: ReadonlyMap<string, string> | null
+): void => {
+  drawnSprites = sprites ?? new Map();
+};
+
+/** Where the interface's sprite `name` is kept when it's one drawn in code (`useDrawnSprites`), or null. */
+export const drawnSpriteKey = (name: string): string | null =>
+  drawnSprites.get(name) ?? null;
+
 /**
- * Where the interface's sprite `name` is drawn from: the game's own art (`gameInterfaceArt`) when that names it and it
+ * Where the interface's sprite `name` is drawn from: its drawing in code, while there is one (`useDrawnSprites`); the
+ *  game's own art (`gameInterfaceArt`) when that names it and it
  *  has been imported; otherwise, in such a game, civ.one's own art (`ownInterfaceArt`) when that has it loaded; and
  *  otherwise the theme's (`interfaceArt`), whether or not it has it.
  */
 export const interfaceSprite = (name: string): InterfaceSprite => {
   const theme = interfaceArt(),
-    game = gameInterfaceArt();
+    game = gameInterfaceArt(),
+    drawn = drawnSpriteKey(name);
+
+  // One drawn in code comes first: at the theme's sizes, as it has none of its own.
+  if (drawn !== null) {
+    return { tileset: theme, key: drawn };
+  }
 
   if (game !== null) {
     const names = game.names.ui!;

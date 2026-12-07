@@ -56,6 +56,7 @@ import {
 } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import MapView2D, { MapView2DDeps, ringColours } from '../MapView2D';
 import mapSquares from './mapSquares';
+import useDrawnArt from './drawnArt';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import { unitMarkerMode } from '@civ-clone/ui-map/components/Map/UnitMarker';
 
@@ -312,6 +313,9 @@ const canvasFor2D = (canvas: HTMLCanvasElement): HTMLCanvasElement => {
   return fresh;
 };
 
+/** Whether games are drawn on the 3D map: asked for, and readied (`prepareMap3D`). */
+export const map3dReady = (): boolean => factory !== null;
+
 /**
  * The map a game is drawn on: the 3D map, once `prepareMap3D` has readied it, or else the 2D map. The 3D map is given
  *  what the 2D map is, with the world made here and the 2D art's sizes read as the 2D map's portal reads them, which
@@ -416,6 +420,8 @@ export const makeMapView = (
   } catch (error) {
     console.error(error);
     tell(t('Map3D.not-started'));
+    // The art's own icons from here on, as on the 2D map: what's drawn already keeps the 3D map's.
+    useDrawnArt(false);
 
     return new MapView2D({ ...deps, mapPortal: canvasFor2D(deps.mapPortal) });
   }
