@@ -2428,8 +2428,7 @@ Landmark buildings replace ordinary lots near the middle:
       only where it crosses, so its plants and houses can leave a strip bare across its dry land.
     - Its room for ships is worked out for units at their usual size. With the units drawn larger (the game's unit
       size, up to 1.5 times), a large ship at the quay or sailing along the street can reach over its end and head.
-  - **Still to do:** cranes and warehouses, ships moored alongside, and Civ2's
-    Port Facility.
+  - **Still to do:** cranes and warehouses, ships moored alongside, and Civ2's Port Facility.
 
 ### 7.4 States
 
