@@ -5,9 +5,9 @@
 // What it draws comes from its address, which the form on the page sets: `grid` (`square`, `staggered-iso` or
 //  `hex-odd-r`), `width`, `height`, `seed`, `seen` (how much has been seen, 0 to 1), and `x` and `y`, the square the map
 //  is centred on; `gallery=1` lays out every unit type about it, `specials=1` every special, and `improvements=1`
-//  fortresses, airbases, mines and farms; `lines=1` draws the grid's lines. The arrow keys move the map two squares'
-//  width at a time, as the screen shows it; `[` and `]` turn it, `\` turns it back to north, and `z` and `x` zoom in and
-//  out, as in a game.
+//  fortresses, airbases, mines and farms; `lines=1` draws the grid's lines, and `yields=1` what each square yields
+//  (made up, by its terrain and where it is). The arrow keys move the map two squares' width at a time, as the screen shows it; `[` and `]`
+//  turn it, `\` turns it back to north, `z` and `x` zoom in and out, and `y` shows and hides the yields, as in a game.
 
 import { MAP3D_GLOBAL, Map3DScript } from '@civ-clone/ui-map/MapView3DFactory';
 import { PlayerTile, Tile } from '@civ-clone/ui-protocol/types';
@@ -48,6 +48,45 @@ const populated = (
   return tiles;
 };
 
+// What a square of each terrain yields here, food, production and trade, made up: something like the games', with
+//  every fourth square a richer one, so numbers of all sizes are seen.
+const yieldsOf: { [terrain: string]: [number, number, number] } = {
+  Ocean: [1, 0, 2],
+  Grassland: [2, 0, 0],
+  Plains: [1, 1, 0],
+  Forest: [1, 2, 0],
+  Hills: [1, 0, 0],
+  Mountains: [0, 1, 0],
+  Desert: [0, 1, 0],
+  Tundra: [1, 0, 0],
+  Swamp: [1, 0, 0],
+  Jungle: [1, 0, 0],
+  River: [2, 0, 1],
+};
+
+const madeUpYields = (x: number, y: number, terrain: string) => {
+  const rich = (x * 7 + y * 13) % 4 === 0,
+    richest = (x * 5 + y * 3) % 23 === 0;
+
+  return (yieldsOf[terrain] ?? [0, 0, 0]).flatMap((value, kind) => {
+    const name = ['Food', 'Production', 'Trade'][kind]!,
+      made =
+        value + (rich ? 1 + ((x + kind) % 2) : 0) + (richest ? 9 - kind : 0);
+
+    return made === 0
+      ? []
+      : [
+          {
+            _: name,
+            __: [name, 'Yield', 'DataObject'],
+            id: `${name}-${x}--${y}`,
+            value: made,
+            values: [],
+          },
+        ];
+  });
+};
+
 // A square as the client gets it: only what the 3D map reads is filled in.
 const tileAt = (x: number, y: number, terrain: string): PlayerTile => {
   const water = terrain === 'Ocean',
@@ -71,7 +110,7 @@ const tileAt = (x: number, y: number, terrain: string): PlayerTile => {
       workedBy: null,
       x,
       y,
-      yields: [],
+      yields: madeUpYields(x, y, terrain) as Tile['yields'],
     };
 
   return { ...tile, tile } as PlayerTile;
@@ -175,6 +214,7 @@ const start = (script: Map3DScript): void => {
       '\\': () => view.faceNorth(),
       z: () => view.zoomBy(1),
       x: () => view.zoomBy(-1),
+      y: () => view.toggleYields(),
     },
     // The camera's bearing, from the 3D view itself: the debug page knows it's that.
     yaw = (): number =>
@@ -183,6 +223,10 @@ const start = (script: Map3DScript): void => {
     remember = (): void => keep({ x: String(centre.x), y: String(centre.y) });
 
   view.centre(world.get(centre.x, centre.y));
+
+  if (options.yields) {
+    view.toggleYields();
+  }
 
   // However the camera's moved since (dragged, glided, zoomed about the pointer, sent by the minimap): once it's still,
   //  the address follows, and the arrows move on from there. Looked at four times a second; never mid-move, so an

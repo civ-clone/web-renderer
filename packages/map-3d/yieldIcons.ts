@@ -1,19 +1,22 @@
-// What each square yields, as three.js draws it (`yields.ts` lays them out): every icon one instance of a quad, facing
-//  the camera and upright on the screen, standing over its square's middle, its size in the world's units, so it
-//  shrinks with distance as the land does. One draw call for each copy of the world in sight.
+// What each square yields, as three.js draws it (`yields.ts` lays them out): every token, and every digit of its
+//  number, one instance of a quad, facing the camera and upright on the screen, standing over its square's middle, its
+//  size in the world's units, so it shrinks with distance as the land does. One draw call for each copy of the world in
+//  sight.
 //
-// The icons are the page's (the map's pack's own, or the interface's), drawn into an atlas: each in a cell with room round it, so smaller copies of the atlas
-//  (for icons far off) don't run one into the next. Drawn crisp up close, as the 2D map draws pixel art, and smoothed
-//  smaller. They're tested against the depth of what's drawn, so a hill in front hides them; but nearer the camera than
-//  they are by `DEPTH_BIAS`, so what stands on their own square (its trees, its unit, its city) and its slope don't.
+// The tokens are the map's own drawings (`yieldArt.ts`), and for a kind it has none for, the page's icon (the map's
+//  pack's own, or the interface's), drawn into an atlas: each in a cell with room round it, so smaller copies of the
+//  atlas (for tokens far off) don't run one into the next. Smoothed larger and smaller: the drawings are smooth, and a
+//  pack's pixel art is drawn into its cell block by block first, so it stays crisp. They're tested against the depth of
+//  what's drawn, so a hill in front hides them; but nearer the camera than they are by `DEPTH_BIAS`, so what stands on
+//  their own square (its trees, its unit, its city) and its slope don't.
 
 import {
   CanvasTexture,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
+  LinearFilter,
   LinearMipmapLinearFilter,
   Mesh,
-  NearestFilter,
   Object3D,
   PlaneGeometry,
   SRGBColorSpace,
@@ -21,6 +24,7 @@ import {
   UniformsLib,
   UniformsUtils,
 } from 'three';
+import { YIELD_ART, drawYield, drawsYield } from './yieldArt';
 import { YieldMesh } from './yields';
 
 /** How far nearer the camera the icons are, for what's in front of them, in the world's units: a square's things. */
@@ -30,7 +34,7 @@ export const DEPTH_BIAS = 0.6;
 export const YIELDS_LIFT = 0.05;
 
 // An atlas cell's size in px, and the room round its icon on each side, as a share of the cell.
-const CELL = 64,
+const CELL = 128,
   PAD = 0.125;
 
 const vertexShader = /* glsl */ `
@@ -252,7 +256,14 @@ export class YieldIcons {
   #drawAtlas(mesh: YieldMesh): void {
     // Drawn again for an icon whose art has arrived, or been replaced, since.
     const key = mesh.names
-      .map((name) => `${name}:${this.#imageId(this.#iconFor(name))}`)
+      .map(
+        (name) =>
+          `${name}:${
+            drawsYield(name)
+              ? `drawn ${YIELD_ART}`
+              : this.#imageId(this.#iconFor(name))
+          }`
+      )
       .join(',');
 
     if (key === this.#atlasKey && this.#atlas !== null) {
@@ -267,13 +278,24 @@ export class YieldIcons {
     canvas.height = down * CELL;
 
     if (context !== null) {
-      // Pixel art, as the 2D map draws it: each pixel a block, not blurred.
+      // A pack's pixel art, as the 2D map draws it: each pixel a block, not blurred.
       context.imageSmoothingEnabled = false;
       atlasPlaces(mesh.names, (name) => {
+        // The map's own drawings fill their cell's room.
+        if (drawsYield(name)) {
+          return [1, 1];
+        }
+
         const image = this.#iconFor(name);
 
         return image === null ? null : imageSize(image);
       }).forEach(({ _, x, y, width, height }) => {
+        if (drawsYield(_)) {
+          drawYield(context, _, x, y, width);
+
+          return;
+        }
+
         const image = this.#iconFor(_);
 
         if (image !== null) {
@@ -288,7 +310,7 @@ export class YieldIcons {
     // Each pixel's colour weighed by how solid it is, so the smaller copies' edges mix as they should, and the shader
     //  can take the colour back out (an imported icon's soft edge isn't brightened).
     this.#atlas.premultiplyAlpha = true;
-    this.#atlas.magFilter = NearestFilter;
+    this.#atlas.magFilter = LinearFilter;
     this.#atlas.minFilter = LinearMipmapLinearFilter;
     this.#atlas.generateMipmaps = true;
     this.#atlasKey = key;

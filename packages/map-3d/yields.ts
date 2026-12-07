@@ -1,15 +1,38 @@
-// What each square yields, on the 3D map (docs/3d-renderer.md §11, the `y` key): the 2D map's icons, standing in the
-//  world over each square's middle, facing the camera, as strategy maps show them. They're laid out as the 2D map lays
-//  them in its tile (`tileYieldGrid`: two rows, more columns the more there are), as big as fits the square seen from
-//  above, so they shrink with distance like the land, and a nearer hill hides them.
+// What each square yields, on the 3D map (docs/3d-renderer.md §11, the `y` key): tokens standing in the world over
+//  each square's middle, facing the camera, as strategy maps show them. One token for each kind it yields, in the 2D
+//  map's order, with how many beside it where there's more than one (#1463): a row of the same icon over and over hid
+//  the land it described. As big as fits the square seen from above, so they shrink with distance like the land, and
+//  a nearer hill hides them.
 
 import { Yield } from '@civ-clone/ui-protocol/types';
-import { tileYieldGrid } from '@civ-clone/ui-client/lib/yieldMap';
+import { netTileYields } from '@civ-clone/ui-client/lib/yieldMap';
 import type { Topology } from '@civ-clone/ui-client/lib/topologyFor';
 import type { GroundLayout } from './layouts';
 
-/** How much of the circle inside a square a block of icons takes, so neighbouring blocks don't touch. */
+/** How much of the circle inside a square a block of tokens takes, so neighbouring blocks don't touch. */
 export const YIELDS_FILL = 0.9;
+
+/**
+ * How many of a kind a square shows as that many tokens, side by side: more than that, and it's one token and a
+ *  number.
+ */
+export const YIELD_REPEATS = 1;
+
+/** A digit's name among a mesh's `names`: no yield is called by one. */
+export const digitName = (digit: number): string => `#${digit}`;
+
+// A block's shape, in tokens: how many kinds a row has at the most, the room between two kinds, how far a token
+//  repeated is from the one before it, and how big a number's digits are, how far each is from the one before it, and
+//  where the first is from its token's middle, right and up: at its foot, on its right.
+const ROW = 3,
+  BETWEEN = 0.2,
+  REPEAT = 0.6,
+  DIGIT = 0.62,
+  DIGIT_STEP = 0.56,
+  DIGIT_AT: readonly [number, number] = [0.46, -0.24],
+  // As wide as a block's taken to be at the least, so a square with one kind hasn't a token three times the size of
+  //  its neighbour's with three.
+  NARROWEST = 2.6;
 
 /** A square's yields, and where they stand: over its middle (`u`, height, `v`) on the land as it's drawn. */
 export type YieldSquare = {
@@ -17,13 +40,16 @@ export type YieldSquare = {
   yields: Pick<Yield<string>, '_' | 'value'>[];
 };
 
-/** One icon of a square's yields: which, and its place in the block, in icons from the block's middle, right and up. */
-export type YieldSlot = { _: string; right: number; up: number };
+/**
+ * One thing drawn of a square's yields, a token or a digit of its number: which, its place in the block, in tokens
+ *  from the block's middle, right and up, and how big it is, in tokens.
+ */
+export type YieldSlot = { _: string; right: number; up: number; scale: number };
 
 /**
- * Every icon to draw, as the stage takes them: each one's square's middle (`u`, height, `v`, three to an icon), its
- *  place in its block (right and up, in icons, two to an icon), how big its icons are (in the world's units, one to an
- *  icon), and which of `names` it is (one to an icon).
+ * Every token and digit to draw, as the stage takes them: each one's square's middle (`u`, height, `v`, three to
+ *  each), its place in its block (right and up, in its own size, two to each), how big it is (in the world's units,
+ *  one to each), and which of `names` it is (one to each).
  */
 export type YieldMesh = {
   count: number;
@@ -34,31 +60,97 @@ export type YieldMesh = {
   names: string[];
 };
 
-/** A square's icons, as `tileYieldGrid` lays them, centred on the block they make. */
-export const yieldSlots = (
-  yields: Pick<Yield<string>, '_' | 'value'>[]
-): { columns: number; slots: YieldSlot[] } => {
-  const { columns, icons } = tileYieldGrid(yields),
-    across = Math.min(columns, icons.length),
-    down = Math.ceil(icons.length / columns);
+// One kind's part of a block: what's drawn of it, from its own left edge and middle line, and how wide it is.
+const kindOf = (
+  _: string,
+  value: number,
+  repeats: number
+): { wide: number; slots: YieldSlot[] } => {
+  if (value <= repeats) {
+    return {
+      wide: 1 + (value - 1) * REPEAT,
+      slots: Array.from({ length: value }, (__, index) => ({
+        _,
+        right: 0.5 + index * REPEAT,
+        up: 0,
+        scale: 1,
+      })),
+    };
+  }
+
+  const digits = [...String(value)].map(Number);
 
   return {
-    columns,
-    slots: icons.map(({ _, column, row }) => ({
-      _,
-      right: column - (across - 1) / 2,
-      up: (down - 1) / 2 - row,
-    })),
+    // Its token, and as far as its number's last digit reaches past it.
+    wide:
+      0.5 + DIGIT_AT[0] + (digits.length - 1) * DIGIT_STEP * DIGIT + DIGIT / 2,
+    slots: [
+      { _, right: 0.5, up: 0, scale: 1 },
+      ...digits.map((digit, index) => ({
+        _: digitName(digit),
+        right: 0.5 + DIGIT_AT[0] + index * DIGIT_STEP * DIGIT,
+        up: DIGIT_AT[1],
+        scale: DIGIT,
+      })),
+    ],
   };
 };
 
 /**
- * How big a square's icons are, in the world's units, on a square with a circle `inner` across inside it: the 2D map's
- *  grid of `columns` across and two down, fitted in that circle, so it fits the square from above however the camera's
- *  turned. A square with more icons has smaller ones, as on the 2D map.
+ * A square's tokens, centred on the block they make, and how far across and down that block is, in tokens: each kind
+ *  it yields, in the 2D map's order, `ROW` to a row; one of up to `repeats` shown as that many tokens, and of more as
+ *  one token and a number.
  */
-export const yieldIconSize = (columns: number, inner: number): number =>
-  (YIELDS_FILL * inner) / Math.hypot(columns, 2);
+export const yieldSlots = (
+  yields: Pick<Yield<string>, '_' | 'value'>[],
+  repeats = YIELD_REPEATS
+): { across: number; down: number; slots: YieldSlot[] } => {
+  const kinds = netTileYields(yields)
+      // As the 2D map sorts them (`tileYieldGrid`).
+      .sort((a, b) => a._.charCodeAt(0) - b._.charCodeAt(0))
+      .map(({ _, value }) => kindOf(_, value, repeats)),
+    rows = Array.from({ length: Math.ceil(kinds.length / ROW) }, (_, row) =>
+      kinds.slice(row * ROW, (row + 1) * ROW)
+    ),
+    widths = rows.map(
+      (row) =>
+        row.reduce((total, { wide }) => total + wide, 0) +
+        (row.length - 1) * BETWEEN
+    ),
+    down = rows.length;
+
+  return {
+    across: Math.max(0, ...widths),
+    down,
+    slots: rows.flatMap((row, at) => {
+      let left = -widths[at]! / 2;
+
+      return row.flatMap(({ wide, slots }) => {
+        const from = left;
+
+        left += wide + BETWEEN;
+
+        return slots.map((slot) => ({
+          ...slot,
+          right: from + slot.right,
+          up: (down - 1) / 2 - at + slot.up,
+        }));
+      });
+    }),
+  };
+};
+
+/**
+ * How big a square's tokens are, in the world's units, on a square with a circle `inner` across inside it: its block,
+ *  `across` tokens by `down`, fitted in that circle, so it fits the square from above however the camera's turned. A
+ *  block narrower than `NARROWEST` is fitted as if it were that wide, so squares' tokens are much of a size.
+ */
+export const yieldIconSize = (
+  across: number,
+  down: number,
+  inner: number
+): number =>
+  (YIELDS_FILL * inner) / Math.hypot(Math.max(across, NARROWEST), down);
 
 /**
  * How wide a circle fits inside a square of `layout`, in the world's units: as far as it is to a neighbour across an
@@ -80,7 +172,7 @@ export const innerOf = (
   );
 };
 
-/** A square's icons, laid out: where they stand, how big they are, and each one's place in its block. */
+/** A square's tokens, laid out: where they stand, how big they are, and each one's place in its block. */
 export type LaidYields = {
   at: readonly [number, number, number];
   size: number;
@@ -92,11 +184,11 @@ export const laidYields = (
   { at, yields }: YieldSquare,
   inner: number
 ): LaidYields | null => {
-  const { columns, slots } = yieldSlots(yields);
+  const { across, down, slots } = yieldSlots(yields);
 
   return slots.length === 0
     ? null
-    : { at, size: yieldIconSize(columns, inner), slots };
+    : { at, size: yieldIconSize(across, down, inner), slots };
 };
 
 /** Every icon of `squares`, laid out already, as the stage draws them. */
@@ -115,7 +207,7 @@ export const yieldMesh = (squares: Iterable<LaidYields>): YieldMesh => {
   let index = 0;
 
   laid.forEach(({ at, size, slots }) => {
-    slots.forEach(({ _, right, up }) => {
+    slots.forEach(({ _, right, up, scale }) => {
       let cell = cells.get(_);
 
       if (cell === undefined) {
@@ -126,9 +218,10 @@ export const yieldMesh = (squares: Iterable<LaidYields>): YieldMesh => {
       mesh.anchors[index * 3] = at[0];
       mesh.anchors[index * 3 + 1] = at[1];
       mesh.anchors[index * 3 + 2] = at[2];
-      mesh.slots[index * 2] = right;
-      mesh.slots[index * 2 + 1] = up;
-      mesh.sizes[index] = size;
+      // Its place in its own size, as the stage moves it.
+      mesh.slots[index * 2] = right / scale;
+      mesh.slots[index * 2 + 1] = up / scale;
+      mesh.sizes[index] = size * scale;
       mesh.cells[index] = cell;
       index++;
     });
