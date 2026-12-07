@@ -192,33 +192,6 @@ const arrows = (context: Context): void => {
   arrow(0.7, -1, '#ffbf73', '#c2500f');
 };
 
-// A pile of coins, seen from the side: three, one on another.
-const coins = (context: Context): void => {
-  [0.72, 0.52, 0.32].forEach((y) => {
-    solid(
-      context,
-      () => {
-        context.moveTo(0.14, y);
-        context.lineTo(0.14, y + 0.1);
-        context.bezierCurveTo(0.14, y + 0.27, 0.86, y + 0.27, 0.86, y + 0.1);
-        context.lineTo(0.86, y);
-        context.bezierCurveTo(0.86, y - 0.17, 0.14, y - 0.17, 0.14, y);
-      },
-      '#ffe873',
-      '#d9a514'
-    );
-    line(
-      context,
-      () => {
-        context.moveTo(0.14, y);
-        context.bezierCurveTo(0.14, y + 0.17, 0.86, y + 0.17, 0.86, y);
-      },
-      'rgba(132, 92, 6, 0.7)',
-      0.035
-    );
-  });
-};
-
 // A flask: a narrow neck, widening to a flat foot, half full.
 const flask = (context: Context): void => {
   const glass = (): void => {
@@ -274,9 +247,9 @@ const gem = (context: Context): void => {
     () => {
       context.moveTo(0.28, 0.14);
       context.lineTo(0.72, 0.14);
-      context.lineTo(0.92, 0.4);
+      context.lineTo(0.9, 0.4);
       context.lineTo(0.5, 0.9);
-      context.lineTo(0.08, 0.4);
+      context.lineTo(0.1, 0.4);
     },
     '#f3b6ff',
     '#8f2fc4'
@@ -286,8 +259,8 @@ const gem = (context: Context): void => {
   line(
     context,
     () => {
-      context.moveTo(0.08, 0.4);
-      context.lineTo(0.92, 0.4);
+      context.moveTo(0.1, 0.4);
+      context.lineTo(0.9, 0.4);
       context.moveTo(0.28, 0.14);
       context.lineTo(0.36, 0.4);
       context.lineTo(0.5, 0.9);
@@ -313,11 +286,11 @@ const smoke = (context: Context): void => {
   solid(
     context,
     () => {
-      context.moveTo(0.22, 0.82);
-      context.bezierCurveTo(0.02, 0.82, 0.02, 0.52, 0.22, 0.5);
-      context.bezierCurveTo(0.18, 0.26, 0.46, 0.14, 0.56, 0.32);
-      context.bezierCurveTo(0.72, 0.2, 0.92, 0.36, 0.82, 0.52);
-      context.bezierCurveTo(1, 0.56, 0.98, 0.82, 0.78, 0.82);
+      context.moveTo(0.25, 0.8);
+      context.bezierCurveTo(0.07, 0.8, 0.07, 0.53, 0.25, 0.51);
+      context.bezierCurveTo(0.21, 0.29, 0.46, 0.18, 0.55, 0.34);
+      context.bezierCurveTo(0.7, 0.24, 0.88, 0.38, 0.79, 0.53);
+      context.bezierCurveTo(0.95, 0.56, 0.93, 0.8, 0.75, 0.8);
     },
     '#b9b2a6',
     '#5c554c'
@@ -419,9 +392,6 @@ const drawings: { [name: string]: (context: Context) => void } = {
   Pollution: smoke,
   Unhappiness: frown,
   Corruption: brokenCoin,
-  // Tried beside them, for the sheet they're chosen from.
-  'Trade (coin)': coin,
-  'Gold (pile)': coins,
 };
 
 /** The names of what's drawn here. */

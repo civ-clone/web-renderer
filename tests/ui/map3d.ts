@@ -10028,9 +10028,10 @@ expect(
     );
 
   expect(
-    'map3d.js bundles three.js, its own code, the built-in model set, the emitter, and from the rest only the factory’s name, reduced motion, the shared gestures and the yields’ layout, none with state of its own',
+    'map3d.js bundles three.js, its own code, the built-in model set, the emitter, and from the rest only the factory’s name, reduced motion, the shared gestures, the yields’ layout and the icons drawn in code, none with state of its own',
     others.sort(),
     [
+      'packages/client/lib/drawnIcons.ts',
       'packages/client/lib/instanceOf.ts',
       'packages/client/lib/yieldMap.ts',
       'packages/map/MapView3DFactory.ts',

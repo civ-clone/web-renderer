@@ -19,6 +19,7 @@ import {
 } from '@civ-clone/ui-map-3d/yields';
 import { atlasCells, atlasPlaces } from '@civ-clone/ui-map-3d/yieldIcons';
 import { drawYield, drawsYield } from '@civ-clone/ui-map-3d/yieldArt';
+import { drawnIconNames } from '@civ-clone/ui-client/lib/drawnIcons';
 
 const failures: string[] = [];
 let checks = 0;
@@ -387,6 +388,14 @@ grids.forEach((topologyId) => {
               x: number,
               y: number
             ) => points.push(at(x, y)),
+            bezierCurveTo: (
+              _ax: number,
+              _ay: number,
+              _bx: number,
+              _by: number,
+              x: number,
+              y: number
+            ) => points.push(at(x, y)),
             arc: (x: number, y: number, radius: number) =>
               points.push(
                 at(x - radius, y - radius),
@@ -412,7 +421,7 @@ grids.forEach((topologyId) => {
 
       return { points, calls };
     },
-    tokens = ['Food', 'Production', 'Trade'].map(drawn),
+    tokens = drawnIconNames().map(drawn),
     digits = Array.from({ length: 10 }, (_, value) => drawn(digitName(value))),
     // How far its dark edge reaches past its outline, at the most, in a box 96 across.
     edge = 0.09 * 96,
@@ -427,22 +436,22 @@ grids.forEach((topologyId) => {
       );
 
   expect(
-    'the map draws food, production and trade itself, and every digit, and no other; each inside its box, its edge too; each token an outline of its own; each digit its own figure; one it doesn’t draw draws nothing',
+    'the map draws every icon drawn in code itself, food, production and trade among them, and every digit, and no other; each inside its box, its edge too; each token an outline of its own; each digit its own figure; one it doesn’t draw draws nothing',
     [
       ['Food', 'Production', 'Trade', digitName(0), digitName(9)].map(
         drawsYield
       ),
-      ['Luxuries', 'food', '#', '#10', 'toString'].map(drawsYield),
+      ['Shields', 'food', '#', '#10', 'toString'].map(drawsYield),
       tokens.map(insideBox),
       new Set(tokens.map(({ points }) => JSON.stringify(points))).size,
       digits.map(({ calls }) => calls.find((call) => call.startsWith('text'))),
-      drawn('Luxuries'),
+      drawn('Shields'),
     ],
     [
       [true, true, true, true, true],
       [false, false, false, false, false],
-      [true, true, true],
-      3,
+      drawnIconNames().map(() => true),
+      drawnIconNames().length,
       Array.from({ length: 10 }, (_, value) => `text ${value}`),
       { points: [], calls: [] },
     ]
