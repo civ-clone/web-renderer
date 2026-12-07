@@ -21,6 +21,7 @@ import {
   CityPlan,
   SuburbPlan,
   citySeed,
+  farSuburbStepsFor,
   planFor,
   suburbStepsFor,
 } from './sprawl';
@@ -135,7 +136,8 @@ export type SquareOverlay = {
   //  be. Nothing else is laid on a city's lot.
   city: CityPlan | null;
   // The houses of each city beside it that has spread onto it (`suburb`), by its seed, how far out it's spread, and the
-  //  offset to it: on land that isn't steep or taken by a mine, a fortress or an airbase. Fields give way to them.
+  //  offset to it: on land that isn't steep or taken by a mine, a fortress or an airbase. Fields give way to them. Where
+  //  no city's beside it, those of each city two out from it that line its road or railroad (`SuburbPlan#far`).
   suburbs: SuburbPlan[];
   // Where it has them, every city beside it, whatever its size, by offset: each builds on its own side, and the ways in
   //  to each are kept clear.
@@ -239,7 +241,9 @@ export const overlayFor = (
   wonder: WonderOn | null = null,
   wall: WallOn | null = null,
   pond = false,
-  aqueduct: AqueductOn | null = null
+  aqueduct: AqueductOn | null = null,
+  // The cities two out from it (`SuburbPlan#far`), by offset: none where none's given.
+  further: readonly OverlayNeighbour[] = []
 ): SquareOverlay | null => {
   // What runs across it, kept clear of the ways units walk into it, as a wall is.
   const runs = wall !== null || aqueduct !== null;
@@ -384,32 +388,50 @@ export const overlayFor = (
     !STEEP.includes(terrain) &&
     !UNBUILT.some((name) => has(tile, name))
   ) {
-    overlay.suburbs = neighbours
-      .flatMap(({ offset, tile: neighbour }): SuburbPlan[] => {
-        const { city } = neighbour,
-          steps = city ? suburbStepsFor(city.growth?.size ?? 1) : 0,
-          // Built in the city's own era, as on its square.
-          era = city?.player?.era,
-          eraShares = city?.player?.eraShares,
-          style = styleOf(city?.player);
+    const plansOf = (
+      cities: readonly OverlayNeighbour[],
+      far: boolean
+    ): SuburbPlan[] =>
+      cities
+        .flatMap(({ offset, tile: neighbour }): SuburbPlan[] => {
+          const { city } = neighbour,
+            size = city?.growth?.size ?? 1,
+            steps = city
+              ? far
+                ? farSuburbStepsFor(size)
+                : suburbStepsFor(size)
+              : 0,
+            // Built in the city's own era, as on its square.
+            era = city?.player?.era,
+            eraShares = city?.player?.eraShares,
+            style = styleOf(city?.player);
 
-        return city && steps > 0
-          ? [
-              {
-                seed: townSeedOf(neighbour, city),
-                steps,
-                city: offset,
-                ...(era ? { era } : {}),
-                ...(era && eraShares != null ? { eraShares } : {}),
-                ...(style ? { style } : {}),
-              },
-            ]
-          : [];
-      })
-      .sort(
-        (a, b) =>
-          a.seed - b.seed || a.city[0] - b.city[0] || a.city[1] - b.city[1]
-      );
+          return city && steps > 0
+            ? [
+                {
+                  seed: townSeedOf(neighbour, city),
+                  steps,
+                  city: offset,
+                  ...(far ? { far: true as const } : {}),
+                  ...(era ? { era } : {}),
+                  ...(era && eraShares != null ? { eraShares } : {}),
+                  ...(style ? { style } : {}),
+                },
+              ]
+            : [];
+        })
+        .sort(
+          (a, b) =>
+            a.seed - b.seed || a.city[0] - b.city[0] || a.city[1] - b.city[1]
+        );
+
+    overlay.suburbs = plansOf(neighbours, false);
+
+    // Where no city's beside it, the cities two out that have spread this far, along its road or railroad: their houses
+    //  line it, as a town's do along the roads out of it.
+    if (road && !neighbours.some(({ tile: { city } }) => Boolean(city))) {
+      overlay.suburbs = plansOf(further, true);
+    }
   }
 
   // At sea, the cities beside it with docks whose piers may reach it, which what stands here keeps clear of.

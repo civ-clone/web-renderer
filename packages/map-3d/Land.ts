@@ -68,7 +68,7 @@ import {
   linkKey,
   onTrunk,
 } from './overlay/routeLinks';
-import { Site, quayOf } from './overlay/sprawl';
+import { FAR_SUBURBS_FROM, Site, quayOf } from './overlay/sprawl';
 import { AqueductPiece, aqueductRuns } from './overlay/aqueducts';
 import wonderSites, {
   WallPiece,
@@ -539,7 +539,12 @@ class Land {
     this.#layAgain(
       squares.length === 0
         ? [...this.#chunksOfSquares().values()].flat()
-        : this.#besides([...squares, ...moved, ...relinked])
+        : this.#besides([
+            ...squares,
+            ...moved,
+            ...relinked,
+            ...this.#outFromCities(squares),
+          ])
     );
 
     if (terrain.length === 0) {
@@ -594,7 +599,14 @@ class Land {
     this.#townsShown = shown;
     this.#focus = [u, v];
     // The links drawn, as roads into a city are, with the towns shown and not.
-    this.#layAgain(this.#besides([...towns, ...this.#relinked(true, [])]));
+    this.#layAgain(
+      this.#besides([
+        ...towns,
+        ...this.#relinked(true, []),
+        // And their houses along the roads two out.
+        ...this.#outFromCities(towns),
+      ])
+    );
   }
 
   /**
@@ -1041,7 +1053,9 @@ class Land {
         wonder === null ? null : { name: wonder.wonder, kind: wonder.kind },
         piece === undefined ? null : this.#wallOn(x, y, piece),
         this.#pondAt(x, y),
-        aqueduct === undefined ? null : this.#aqueductOn(x, y, aqueduct)
+        aqueduct === undefined ? null : this.#aqueductOn(x, y, aqueduct),
+        // Only a road's houses are two out from their city (`SuburbPlan#far`).
+        has(tile, 'Road') ? this.#furtherCities(x, y) : []
       ),
       kept = this.#keptCity(x, y),
       // The ways out of it whose links are drawn (`#drawnLinks`): its road and railroad join only those.
@@ -2212,6 +2226,82 @@ class Land {
   }
 
   // `squares`, and the squares beside each.
+  /**
+   * The squares two out from (`x`, `y`), each once, by where it is and its offset: those two steps away by more than
+   *  one way, as the city's radius is on Civ1's square grid, which leaves out its corners, two steps away by one.
+   */
+  #twoOut(
+    x: number,
+    y: number
+  ): { at: [number, number]; offset: [number, number] }[] {
+    const topology = this.#world.topology(),
+      near = new Set([`${x},${y}`]),
+      found = new Map<
+        string,
+        { at: [number, number]; offset: [number, number]; ways: number }
+      >(),
+      steps = topology.directions().flatMap((direction) => {
+        const at = topology.neighbour(x, y, direction);
+
+        if (at === null) {
+          return [];
+        }
+
+        near.add(at.join());
+
+        return [{ at, offset: topology.offset(direction, x, y) }];
+      });
+
+    steps.forEach(({ at: [nx, ny], offset: [ox, oy] }) =>
+      topology.directions().forEach((direction) => {
+        const at = topology.neighbour(nx, ny, direction);
+
+        if (at === null || near.has(at.join())) {
+          return;
+        }
+
+        const [dx, dy] = topology.offset(direction, nx, ny),
+          key = at.join(),
+          was = found.get(key);
+
+        found.set(key, {
+          at,
+          offset: [ox + dx, oy + dy],
+          ways: (was?.ways ?? 0) + 1,
+        });
+      })
+    );
+
+    return [...found.values()]
+      .filter(({ ways }) => ways > 1)
+      .map(({ at, offset }) => ({ at, offset }));
+  }
+
+  // The squares two out from those of `squares` with a city on them, as shown, or laid as one before: its houses may
+  //  line their roads (`SuburbPlan#far`), and as it grows or goes, they're laid again too.
+  #outFromCities(
+    squares: readonly (readonly [number, number])[]
+  ): [number, number][] {
+    return squares.flatMap(([x, y]) =>
+      this.#shownAt(x, y).city ||
+      (this.#laid.get(`${x},${y}`) ?? 'null').includes('"city":{')
+        ? this.#twoOut(x, y).map(({ at }) => at)
+        : []
+    );
+  }
+
+  // The cities two out from (`x`, `y`) that may line its roads with their houses, as they're shown: of
+  //  `FAR_SUBURBS_FROM` or more.
+  #furtherCities(x: number, y: number): OverlayNeighbour[] {
+    return this.#twoOut(x, y).flatMap(({ at, offset }) => {
+      const tile = this.#shownAt(at[0], at[1]);
+
+      return (tile.city?.growth?.size ?? 0) >= FAR_SUBURBS_FROM
+        ? [{ offset, tile } as OverlayNeighbour]
+        : [];
+    });
+  }
+
   #besides(squares: [number, number][]): [number, number][] {
     const topology = this.#world.topology(),
       found = new Map<string, [number, number]>();

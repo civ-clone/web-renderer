@@ -862,6 +862,30 @@ const ALONG_MOST = 32;
 // Mixed into the city's seed for its lots on a neighbour's square, so each neighbour's are its own.
 const SUBURBED = 0x6c8e9cf5;
 
+/** From what size a city's houses line the roads on the squares two out from it (`SuburbPlan#far`). */
+export const FAR_SUBURBS_FROM = 10;
+
+// How far from a city's middle its houses reach along the roads two out at `FAR_SUBURBS_FROM`: across the near part of
+//  the nearest such square, whose nearest edge is 1.5 out on the square grid and middle 2. A step further each size
+//  after, as on its neighbours' squares, to past the middle at 2.4.
+const FAR_SUBURB_FIRST = 1.85;
+
+// How many of the lots along the roads two out are built: more than at the edge of its neighbours' squares, so they
+//  read as a row of houses along the road out of town.
+const FAR_BUILT = 0.7;
+
+/** How many steps out along the roads two out a city of `size` has spread: none below `FAR_SUBURBS_FROM`. */
+export const farSuburbStepsFor = (size: number): number =>
+  size < FAR_SUBURBS_FROM
+    ? 0
+    : Math.min(SUBURB_STEPS, size - FAR_SUBURBS_FROM + 1);
+
+/** How far from its middle a city `steps` out (`farSuburbStepsFor`) reaches along the roads two out: none at none. */
+export const farSuburbReach = (steps: number): number =>
+  steps <= 0
+    ? 0
+    : FAR_SUBURB_FIRST + (Math.min(steps, SUBURB_STEPS) - 1) * SUBURB_STEP;
+
 /** How many steps out onto its neighbours' squares a city of `size` has spread: none below `SUBURBS_FROM`. */
 export const suburbStepsFor = (size: number): number =>
   size < SUBURBS_FROM ? 0 : Math.min(SUBURB_STEPS, size - SUBURBS_FROM + 1);
@@ -876,12 +900,14 @@ export const suburbReach = (steps: number): number =>
  * A city's houses on a neighbour's square: its seed, how many steps out it's spread (`suburbStepsFor`), and the
  *  offset from that square to the city's; and the era they're built in, its own (`CityPlan#era`), missing with none,
  *  and how much of it and the ages before its owner knows (`CityPlan#eraShares`); and the tradition they're built in,
- *  its own (`CityPlan#style`).
+ *  its own (`CityPlan#style`). On a square two out from the city (`far`), its houses only line the square's roads
+ *  and railroads, as a town's do along the roads out of it, and its steps are `farSuburbStepsFor`'s.
  */
 export type SuburbPlan = {
   seed: number;
   steps: number;
   city: readonly [number, number];
+  far?: true;
   era?: Era;
   eraShares?: EraShares;
   style?: BuildingStyle;
@@ -997,10 +1023,10 @@ export const boxesApart = (p: Point[], q: Point[], gap: number): boolean =>
  */
 export const suburb = (
   place: SprawlPlace,
-  { seed: citySeed, steps, city }: SuburbPlan,
+  { seed: citySeed, steps, city, far }: SuburbPlan,
   clear: SuburbClear
 ): Lot[] => {
-  const reach = suburbReach(steps);
+  const reach = far ? farSuburbReach(steps) : suburbReach(steps);
 
   if (reach === 0) {
     return [];
@@ -1077,7 +1103,7 @@ export const suburb = (
 
       if (
         order <= reach &&
-        share(seed, n * 5 + 4) < builtShare(out) &&
+        share(seed, n * 5 + 4) < (far ? FAR_BUILT : builtShare(out)) &&
         place.owns(at[0], at[1]) &&
         (!grid || fromRuns(at) >= ROADSIDE + GAP * 2 + NARROWEST + WIDER)
       ) {
@@ -1093,8 +1119,8 @@ export const suburb = (
       }
     };
 
-  // A jostled grid over the square.
-  for (let j = -cells; j <= cells; j++) {
+  // A jostled grid over the square: none two out, where the houses only line the roads.
+  for (let j = far ? cells + 1 : -cells; j <= cells; j++) {
     for (let i = -cells; i <= cells; i++) {
       const n = (j + cells) * (cells * 2 + 1) + (i + cells);
 

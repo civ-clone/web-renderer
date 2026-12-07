@@ -8024,6 +8024,46 @@ const stallsStand = (
   );
 }
 
+// A city grown to 10 lays again the squares two out from it, whose roads its houses line now (`SuburbPlan#far`), as
+//  does hiding the towns (`t`), though they're in other chunks than its own and its neighbours': a city's change
+//  reaches them.
+{
+  // A city whose neighbour east is in its chunk, and the square two out east in the next.
+  const probe = landOf('square', 64, 16, () => ({ terrain: 'Plains' })).land,
+    at = Array.from({ length: 60 }, (_, x) => x).find(
+      (x) =>
+        probe.overlayKeyOf(x, 8) === probe.overlayKeyOf(x + 1, 8) &&
+        probe.overlayKeyOf(x + 1, 8) !== probe.overlayKeyOf(x + 2, 8)
+    )!,
+    { tiles, land, laid, stage } = landOf('square', 64, 16, (x, y) => ({
+      terrain: 'Plains',
+      city: x === at && y === 8,
+      improvements: x === at + 2 && y === 8 ? ['Road'] : [],
+    })),
+    city = tiles[8 * 64 + at]!.city as { growth?: { size: number } },
+    far = land.overlayKeyOf(at + 2, 8);
+
+  city.growth = { size: 9 };
+  land.queueAll(0, 0);
+  land.build(stage, null);
+  laid.clear();
+  city.growth = { size: 10 };
+  land.changed([[at, 8]], 0, 0);
+  land.build(stage, null);
+
+  const grown = laid.has(far);
+
+  laid.clear();
+  land.showTowns(false, 0, 0);
+  land.build(stage, null);
+
+  expect(
+    'a city grown to 10 lays the square two out along a road again, in another chunk; hiding the towns, too',
+    [far !== land.overlayKeyOf(at + 1, 8), grown, laid.has(far)],
+    [true, true, true]
+  );
+}
+
 // A city that builds its walls is laid again with them, and one that loses them (taken by a player whose rules have
 //  none, say) without: its plan carries them. A release that changes nothing else lays nothing again.
 {
@@ -8763,6 +8803,74 @@ expect(
         ],
         [],
       ],
+    ]
+  );
+}
+
+// Two out from a city of 10 or more (`SuburbPlan#far`): on a square with a road and no city beside it, its houses line
+//  the road, from its own steps; none below 10, none with no road, none where a city's beside it (whose own houses
+//  are there instead), and none on mountains.
+{
+  const far = (size: number, name = 'Far'): OverlayNeighbour => ({
+      offset: [-2, 0],
+      tile: {
+        improvements: [],
+        city: { id: `City-${name}`, name, growth: { size } },
+      } as unknown as OverlayNeighbour['tile'],
+    }),
+    near = (size: number): OverlayNeighbour => ({
+      offset: [1, 0],
+      tile: {
+        improvements: [],
+        city: { id: 'City-Near', name: 'Near', growth: { size } },
+      } as unknown as OverlayNeighbour['tile'],
+    }),
+    on = (
+      improvements: string[],
+      terrain: string,
+      further: OverlayNeighbour[],
+      neighbours: OverlayNeighbour[] = []
+    ) =>
+      overlayFor(
+        square(improvements, { terrain }) as unknown as Parameters<
+          typeof overlayFor
+        >[0],
+        neighbours,
+        null,
+        null,
+        false,
+        null,
+        further
+      ),
+    plans = (overlay: ReturnType<typeof overlayFor>) =>
+      overlay?.suburbs.map(({ city, steps, far: two }) => [
+        city,
+        steps,
+        two ?? false,
+      ]) ?? null;
+
+  expect(
+    'two out from a city of 10 or more, along a road with no city beside it, its houses; below 10, with no road, beside a city, or on mountains, none',
+    [
+      plans(on(['Road'], 'Grassland', [far(10)])),
+      plans(on(['Road'], 'Grassland', [far(15)])),
+      plans(on(['Road'], 'Grassland', [far(9)])),
+      plans(on([], 'Grassland', [far(15)])),
+      plans(on(['Road'], 'Grassland', [far(15)], [near(5)])),
+      plans(on(['Road'], 'Mountains', [far(15)])),
+      on(['Road'], 'Grassland', [
+        far(12, 'Alpha'),
+        { ...far(12, 'Beta'), offset: [2, 0] },
+      ])?.suburbs.length,
+    ],
+    [
+      [[[-2, 0], 1, true]],
+      [[[-2, 0], 6, true]],
+      [],
+      [],
+      [[[1, 0], 2, false]],
+      [],
+      2,
     ]
   );
 }

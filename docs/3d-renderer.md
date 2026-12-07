@@ -1984,7 +1984,7 @@ All of these are driven by map events (§8):
 - **How many lots are built** grows with the city's size:
   - dense at the middle, thinning outward;
   - reaching neighbouring squares at about size 4;
-  - reaching worked squares further out at about size 10.
+  - reaching the roads two out at about size 10 (as built, below: not worked squares, which a rival's aren't sent).
 - **Deterministic:** everything is seeded from the city's square (#1430). The same city, at the same size and era, is
   always laid out the same, whoever holds it.
 - **Growing:**
@@ -2021,8 +2021,8 @@ All of these are driven by map events (§8):
     colour of its own lot's, none the owner's.
   - A city attacked is laid as it was till the battle's blow, as its marker shows it: one that shrinks loses its outer
     houses then, and one destroyed its whole town.
-  - Still to come: lanes following the land, worked squares further out, and modernising a few lots at a time;
-    landmarks, the palace and docks are 4.2's (§7.3).
+  - Still to come: lanes following the land. Modernising a few lots at a time is in (#1656), and squares further out
+    are the third part, below; landmarks, the palace and docks are 4.2's (§7.3).
 - **As built (4.1, second part: neighbouring squares;** `suburb` in `overlay/sprawl.ts`, laid by `overlayMesh.ts`):
   - From size 4, a city's houses spill onto the squares round it. Each square lays them on its own ground, as each lays
     its own half of a road, from the city beside it (`overlayFor`'s `suburbs`: its seed, how far it's spread, and the
@@ -2056,6 +2056,18 @@ All of these are driven by map events (§8):
     whatever size the other is. So a city's houses there hang on that city and the square alone: it keeps them as it
     grows, whatever the others do.
   - A city attacked keeps its houses round it till the battle's blow, as it keeps its town.
+- **As built (4.1, third part: two out;** `SuburbPlan#far` in `overlay/sprawl.ts`, found by `Land`):
+  - From size 10, a city's houses line the roads and railroads on the squares two out from it: those two steps away
+    by more than one way, as Civ1's city radius has them on the square grid, its corners left out. Not the squares it
+    works, as the plan had it: a rival's aren't sent, so a city would look another way as it changed hands, and a
+    city's laid the same whoever holds it (#1430). A road's there for anyone to see.
+  - Only on a square with no city beside it, whose neighbours' houses stand there instead, and on land a city builds
+    on, as on its neighbours' squares. Two cities two out each build on their own side of it.
+  - Only along its roads, not on a grid over it, so they read as a row of houses along the road out of town: from
+    1.85 from the city's middle at size 10, over the near part of the square, a step of 0.05 further each size, to
+    2.4 at 21, past its middle. 0.7 of the lots there are built, more than at the edge of its neighbours' squares.
+  - The squares two out from a city are laid again as it changes, or the towns are hidden or shown (`t`), as their
+    houses hang on it, whichever chunk they're in.
 
 ### 7.3 Buildings
 

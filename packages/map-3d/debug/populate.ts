@@ -161,7 +161,12 @@ export const improve = (tiles: Tile[], seed: number): void => {
     const near = fromCity(tile),
       improvements: string[] = [];
 
-    if (near === 0 || (near === 1 && chance(x, y, seed, 82) < 0.7)) {
+    // Roads on and round its cities, and some on out, which the big ones' houses line (`SuburbPlan#far`).
+    if (
+      near === 0 ||
+      (near === 1 && chance(x, y, seed, 82) < 0.7) ||
+      (near === 2 && chance(x, y, seed, 82) < 0.4)
+    ) {
       improvements.push('Road');
 
       if (chance(x, y, seed, 83) < 0.35) {

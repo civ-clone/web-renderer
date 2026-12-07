@@ -6135,7 +6135,11 @@ const suburbs = (
     lots = overlay.suburbs.flatMap((plan) =>
       suburb(place, plan, {
         ...clear,
-        others: overlay.beside
+        // Every other city beside it, and, two out, the others whose houses line its roads too.
+        others: [
+          ...overlay.beside,
+          ...overlay.suburbs.filter(({ far }) => far).map(({ city }) => city),
+        ]
           .filter((offset) => !same(offset, plan.city))
           .map((offset) => place.toward(offset)),
       }).map((lot): [Lot, EraLook] => [
