@@ -265,10 +265,12 @@ export class Yields extends Map {
    *  for, so it's laid out as that would be.
    */
   #interfaceIcon(yieldName: string): Icon {
-    const path = `city/${yieldName.toLowerCase()}`,
+    const drawn = drawing(yieldName),
+      named = `city/${yieldName.toLowerCase()}`,
+      // The sprite a drawing stands in for is its group's (`groupIcons`), which isn't always named for the yield.
+      path = drawn === null ? named : groupIcons[yieldName] ?? named,
       sprite = this.getInterfaceImage(path),
-      [width, height] = imageSize(sprite),
-      drawn = drawing(yieldName);
+      [width, height] = imageSize(sprite);
 
     return drawn === null
       ? { image: sprite, width, height, drawn: false }
