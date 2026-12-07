@@ -284,10 +284,10 @@ own, as before.
 - **Shown smoothed, at an icon's width.** A drawing's URL ends `#drawn`, and `packages/assets/styles/_icons.scss`
   shows any such image smoothed, wherever a sheet's sprite is shown as its pixels, and an icon's width
   (`--tileset-icon`) wherever a place has no width of its own for it: a sheet's sprite is made the size it's shown, so
-  some places set none. The city banners and the order buttons, drawn on a canvas, fit the drawing to its place and
-  smooth it (`drawnSpriteImage`).
-- **Not yet:** the people, the buildings' pictures and the status meters are the art's own; and a 2D map drawn while
-  the 3D map is in use (the classic city screen's squares) draws the art's own yield icons on it (#1703, #1704).
+  some places set none. The city banners, the order buttons and a 2D map's yields (the classic city screen's squares),
+  drawn on a canvas, fit the drawing to the place its sprite would take and smooth it (`drawnSpriteImage`). On the
+  2D map a drawing is used whatever icons the map's pack has of its own.
+- **Not yet:** the people, the buildings' pictures and the status meters are the art's own (#1703, #1704).
 
 ## Sprite overlays
 

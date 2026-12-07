@@ -37,6 +37,7 @@ import { mapTileset, setMapGrid } from '@civ-clone/ui-assets/lib/tilesets';
 import Unworkable from '@civ-clone/ui-map/components/Map/Unworkable';
 import projectionFor from '@civ-clone/ui-map/lib/projectionFor';
 import Yields, { innerArea } from '@civ-clone/ui-map/components/Map/Yields';
+import { useDrawnSprites } from '@civ-clone/ui-assets/lib/interfaceArt';
 import isoJson from './fixtures/iso-tileset.json';
 import civ2Json from '@civ-clone/ui-tileset-civ2/civ2.json';
 import hexPixelArtJson from '@civ-clone/civ1-tileset-pixelart/pack-hex/tileset.json';
@@ -2260,6 +2261,61 @@ expect(
         'drawImage(city/trade,13,16,14,14)',
       ]
     );
+
+    // While the interface's yield icons are drawn in code (#1463, on the 3D map), the 2D map's are too, as the classic
+    //  city screen draws its squares on one (#1704): each fitted to the place its sprite would take, and smoothed, as
+    //  it's kept far larger; one with no drawing is its sprite still, sharp.
+    {
+      preloadImage('drawn/food', 64, 64);
+      preloadImage('drawn/trade', 64, 64);
+      useDrawnSprites(
+        new Map([
+          ['city/food', './assets/drawn/food.png'],
+          ['city/trade', './assets/drawn/trade.png'],
+        ])
+      );
+
+      const { calls, canvas } = recordingCanvas(200, 200),
+        world = hexWorld({});
+
+      class HexYields extends Yields {
+        override tileset(): TilesetDescriptor {
+          return hexPixelArt;
+        }
+
+        draw(tile: Tile): void {
+          this.drawTile(tile, 0, 0);
+        }
+      }
+
+      new HexYields(world, 2, { width: 64, height: 72 }, canvas).draw({
+        ...world.get(2, 1),
+        yields: [
+          { _: 'Food', value: 1 },
+          { _: 'Production', value: 1 },
+          { _: 'Trade', value: 1 },
+        ],
+      } as unknown as Tile);
+
+      useDrawnSprites(null);
+
+      expect(
+        'while yield icons are drawn in code, the 2D map draws them too: each as large as its sprite and smoothed, and a sprite with no drawing as it was',
+        calls.filter(
+          (call) =>
+            call.startsWith('drawImage(') ||
+            call.startsWith('imageSmoothingEnabled=')
+        ),
+        [
+          'imageSmoothingEnabled=true',
+          'drawImage(drawn/food,36,44,28,28)',
+          'imageSmoothingEnabled=false',
+          'drawImage(city/production,64,44,28,28)',
+          'imageSmoothingEnabled=true',
+          'drawImage(drawn/trade,36,72,28,28)',
+        ]
+      );
+    }
   }
 
   // Civ2's own yield icons (#999): the map takes them from its pack when the player has imported ICONS.GIF, and the
