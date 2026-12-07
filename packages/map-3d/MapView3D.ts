@@ -3605,8 +3605,8 @@ export class MapView3D implements MapRenderer {
     return hold;
   }
 
-  // Whether something other than the map lies under the middle of the opening's column: another window the screen was
-  //  opened over, as a report that lists the cities is, which would show through the opening in the map's place. The
+  // Whether something other than the map lies just under the screen at the middle of the opening's column: another
+  //  window the screen was opened over, as a report that lists the cities is, which would show through the opening in the map's place. The
   //  opening's marked so (`data-covered`), and the screen's stylesheet then shows the city's own map. By its column,
   //  which is there whether or not the opening is.
   #openingCovered(opening: HTMLElement): boolean {
@@ -3623,11 +3623,16 @@ export class MapView3D implements MapRenderer {
       return false;
     }
 
-    const under = document
-      .elementsFromPoint(left + width / 2, top + height / 2)
-      .find((element) => !(own ?? column).contains(element));
+    // What's there, from the top down: the first thing below the screen itself. What's over the screen, as a window
+    //  opened from it is, covers the city whichever map shows it.
+    const within = own ?? column,
+      stack = document.elementsFromPoint(left + width / 2, top + height / 2),
+      last = stack.reduce(
+        (found, element, index) => (within.contains(element) ? index : found),
+        -1
+      );
 
-    return under !== this.#canvas;
+    return last !== -1 && stack[last + 1] !== this.#canvas;
   }
 
   // Where the opening is over the map's canvas, in the page's pixels from the canvas's top left corner, and the
