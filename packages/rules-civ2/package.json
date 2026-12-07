@@ -40,6 +40,7 @@
     "@civ-clone/civ2-city": "*",
     "@civ-clone/civ2-city-happiness": "*",
     "@civ-clone/civ2-city-improvement": "*",
+    "@civ-clone/civ2-civilization": "*",
     "@civ-clone/civ2-difficulty": "*",
     "@civ-clone/civ2-diplomacy": "*",
     "@civ-clone/civ2-government": "*",

@@ -3184,7 +3184,8 @@ const city = (layer: Layer, plan: CityPlan): void => {
   // Each building in its owner's era (`eras.ts`), or one before where it's yet to come up to it (`lotLookOf`), on
   //  the same lots as in any other; its landmarks in its era.
   const look = lookOf(plan.era),
-    lotLook = (lot: Lot): EraLook => lotLookOf(lot, plan.era, plan.eraShares);
+    lotLook = (lot: Lot): EraLook =>
+      lotLookOf(lot, plan.era, plan.eraShares, plan.style);
 
   lots.forEach((lot) => house(layer, lot, { look: lotLook(lot) }));
 
@@ -6109,7 +6110,7 @@ const suburbs = (
           .map((offset) => place.toward(offset)),
       }).map((lot): [Lot, EraLook] => [
         lot,
-        lotLookOf(lot, plan.era, plan.eraShares),
+        lotLookOf(lot, plan.era, plan.eraShares, plan.style),
       ])
     );
 

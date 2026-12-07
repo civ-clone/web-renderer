@@ -16,6 +16,7 @@
 //  supplies, the ship's layout in a save, and the notices of barbarians, global warming, a civil war and a launch. It
 //  imports nothing of Civ1's (the civ2 set's isolation suite checks that none of it loads).
 
+import registerBuildingStyles from './buildingStyles';
 import { citizenSummary } from '@civ-clone/base-city-happiness/lib/calculateCitizenState';
 import {
   acceptRevolution,
@@ -254,6 +255,9 @@ export const register = (): void => {
     ...cities(),
     spaceshipSupply()
   );
+
+  // The tradition each tribe's buildings are built in, for the 3D map, from its city style.
+  registerBuildingStyles();
 
   ruleRegistryInstance.register(
     promoted(engineInstance),

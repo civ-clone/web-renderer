@@ -15,7 +15,12 @@
 import * as Civ1Features from '@civ-clone/civ1-world/TerrainFeatures';
 import * as Civ2Features from '@civ-clone/civ2-world/TerrainFeatures';
 import { Color, SphereGeometry, Vector3 } from 'three';
-import { Era, EraShares, Tile } from '@civ-clone/ui-protocol/types';
+import {
+  BuildingStyle,
+  Era,
+  EraShares,
+  Tile,
+} from '@civ-clone/ui-protocol/types';
 import {
   FACADE,
   HOUSE,
@@ -24,6 +29,9 @@ import {
   UNDATED,
   buildingOf,
   ERAS,
+  type EraLook,
+  STYLES,
+  lookOf,
   lotEraOf,
 } from '@civ-clone/ui-map-3d/overlay/eras';
 import {
@@ -4982,14 +4990,29 @@ const stallsStand = (
 //  celebrating, its flags from their tops, as each era builds them; and a city's houses on a neighbour's square in its
 //  era too.
 {
-  const eraCity = (era?: Era, rioting = false, celebrating = false, size = 8) =>
+  const eraCity = (
+      era?: Era,
+      rioting = false,
+      celebrating = false,
+      size = 8,
+      style?: string
+    ) =>
       ({
         ...square(['Road']),
         city: {
           id: 'City-Era',
           name: 'Era',
           growth: { size },
-          player: era ? { era } : {},
+          player: {
+            ...(era ? { era } : {}),
+            ...(style
+              ? {
+                  civilization: {
+                    attributes: [{ name: 'buildingStyle', value: style }],
+                  },
+                }
+              : {}),
+          },
           civilDisorderDeclared: rioting,
           celebrateLeader: celebrating,
         },
@@ -5135,7 +5158,7 @@ const stallsStand = (
       });
     },
     // A neighbour's square with a city of size 20 beside it, west, in `era`, knowing `eraShares` of it where given.
-    suburbIn = (era?: Era, eraShares?: EraShares) =>
+    suburbIn = (era?: Era, eraShares?: EraShares, style?: BuildingStyle) =>
       overlayFor(square(['Irrigation'], { terrain: 'Grassland' }), [
         {
           offset: [-1, 0],
@@ -5145,9 +5168,18 @@ const stallsStand = (
               id: 'City-Big',
               name: 'Big',
               growth: { size: 20 },
-              player: era
-                ? { era, ...(eraShares === undefined ? {} : { eraShares }) }
-                : {},
+              player: {
+                ...(era
+                  ? { era, ...(eraShares === undefined ? {} : { eraShares }) }
+                  : {}),
+                ...(style === undefined
+                  ? {}
+                  : {
+                      civilization: {
+                        attributes: [{ name: 'buildingStyle', value: style }],
+                      },
+                    }),
+              },
             },
           },
         } as unknown as OverlayNeighbour,
@@ -5351,9 +5383,9 @@ const stallsStand = (
 
   // Rioting, in each era: how many roofs burn, and whether each one's flames start from its eaves as it's laid under
   //  them.
-  const burning = (era?: Era) => {
-    const rioting = overlayFor(eraCity(era, true), [])!,
-      roofs = pointsIn(rioting, era ? LOOKS[era].roofs : ROOFS),
+  const burning = (era?: Era, style?: BuildingStyle) => {
+    const rioting = overlayFor(eraCity(era, true, false, 8, style), [])!,
+      roofs = pointsIn(rioting, lookOf(era, style).roofs),
       flames = pointsIn(rioting, FLAMES),
       lowest = (points: [number, number, number][]) => {
         const byLot = new Map<Lot, number>();
@@ -5379,14 +5411,14 @@ const stallsStand = (
 
   expect(
     'rioting, in each era: its fires on its roofs as that era builds them, each rising from its roof’s eaves',
-    [undefined, ...eras].map(burning),
+    [undefined, ...eras].map((era) => burning(era)),
     [undefined, ...eras].map(() => [3, true])
   );
 
   // Celebrating, in each era: how many flags fly, and whether each pole rises from the top of the roof laid under it.
-  const flying = (era?: Era) => {
-    const celebrating = overlayFor(eraCity(era, false, true), [])!,
-      roofs = pointsIn(celebrating, era ? LOOKS[era].roofs : ROOFS),
+  const flying = (era?: Era, style?: BuildingStyle) => {
+    const celebrating = overlayFor(eraCity(era, false, true, 8, style), [])!,
+      roofs = pointsIn(celebrating, lookOf(era, style).roofs),
       poles = pointsIn(celebrating, [POLE]),
       // The heights of `points` over each lot.
       byLot = (points: [number, number, number][]) => {
@@ -5416,8 +5448,89 @@ const stallsStand = (
 
   expect(
     'celebrating, in each era: its flags on its roofs as that era builds them, each pole rising from its roof’s top',
-    [undefined, ...eras].map(flying),
+    [undefined, ...eras].map((era) => flying(era)),
     [undefined, ...eras].map(() => [flagsFor(8), true])
+  );
+
+  // In each civilization's tradition (`STYLES`, its `buildingStyle` attribute), in each era: its plan carries it, and
+  //  its houses are laid in the tradition's walls where it has its own for the era, none of the era's own, and in the
+  //  era's where it hasn't, as from the industrial age on; each tradition's colours its own; and its fires and flags
+  //  on its roofs as it builds them.
+  const styles = Object.keys(STYLES) as BuildingStyle[],
+    own = (style: BuildingStyle, era: Era) => STYLES[style][era],
+    styled = styles.flatMap((style) =>
+      eras.map((era) => {
+        const overlay = overlayFor(eraCity(era, false, false, 8, style), [])!,
+          look = lookOf(era, style);
+
+        return {
+          style,
+          era,
+          planned: overlay.city!.style,
+          walls: pointsIn(overlay, look.walls).length > 0,
+          eras:
+            own(style, era) === undefined ||
+            pointsIn(overlay, LOOKS[era].walls).length === 0,
+          own: own(style, era) !== undefined,
+        };
+      })
+    ),
+    // Every tradition's own looks, and each era's, and with none: the colours of each.
+    looks = [
+      ...styles.flatMap((style) =>
+        eras.flatMap((era) => (own(style, era) ? [own(style, era)!] : []))
+      ),
+    ],
+    colours = (look: EraLook) => [...look.walls, ...look.roofs],
+    others = [UNDATED, ...eras.map((era) => LOOKS[era])].flatMap(colours),
+    shared = looks.flatMap((look, index) =>
+      colours(look).filter(
+        (colour) =>
+          others.includes(colour) ||
+          looks.some(
+            (other, at) => at !== index && colours(other).includes(colour)
+          ) ||
+          look.roofs.includes(colour) !== !look.walls.includes(colour)
+      )
+    ),
+    // Each tradition's own eras, rioting and celebrating.
+    ownEras = styles.flatMap((style) =>
+      eras.filter((era) => own(style, era)).map((era) => [era, style] as const)
+    );
+
+  expect(
+    "in each civilization's tradition: its plan carries it; its houses in its own walls where it has them for the era, none of the era's, and the era's where it hasn't; each tradition's colours its own; its fires and flags on its roofs as it builds them; and none, or one the map doesn't build, as each era builds",
+    [
+      styled.every(({ style, planned }) => planned === style),
+      styled.every(({ walls, eras }) => walls && eras),
+      styles.map((style) =>
+        styled
+          .filter((each) => each.style === style && each.own)
+          .map(({ era }) => era)
+      ),
+      shared,
+      ownEras.map(([era, style]) => burning(era, style)),
+      ownEras.map(([era, style]) => flying(era, style)),
+      [undefined, 'thatched'].map(
+        (style) =>
+          'style' in
+          overlayFor(eraCity('medieval', false, false, 8, style), [])!.city!
+      ),
+    ],
+    [
+      true,
+      true,
+      [
+        ['ancient', 'classical', 'medieval', 'renaissance'],
+        ['medieval'],
+        ['classical', 'medieval', 'renaissance'],
+        [],
+      ],
+      [],
+      ownEras.map(() => [3, true]),
+      ownEras.map(() => [flagsFor(8), true]),
+      [false, false],
+    ]
   );
 
   // A capital, in each era (`landmarks.ts`): its plan has its palace, from its buildings, and a city with other
@@ -6862,6 +6975,19 @@ const stallsStand = (
       pointsIn(suburbIn(), [HOUSE]).length > 0,
     ],
     [['medieval'], [false], true, 0, true]
+  );
+
+  // In its owner's tradition (`STYLES`) too: its houses in its walls, none in the era's own.
+  const easternSuburb = suburbIn('medieval', undefined, 'eastern');
+
+  expect(
+    "a city's houses on a neighbour's square in its owner's tradition",
+    [
+      easternSuburb.suburbs.map(({ style }) => style),
+      pointsIn(easternSuburb, STYLES.eastern.medieval!.walls).length > 0,
+      pointsIn(easternSuburb, LOOKS.medieval.walls).length,
+    ],
+    [['eastern'], true, 0]
   );
 }
 

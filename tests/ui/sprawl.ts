@@ -21,7 +21,12 @@
 //  - both of those in every era (`eras.ts`), its roofs as that era builds them, over fewer seeds.
 
 import { Color, Euler, Mesh, Vector3 } from 'three';
-import { LOOKS, buildingOf, lookOf } from '@civ-clone/ui-map-3d/overlay/eras';
+import {
+  LOOKS,
+  STYLES,
+  buildingOf,
+  lookOf,
+} from '@civ-clone/ui-map-3d/overlay/eras';
 import type { Era } from '@civ-clone/ui-protocol/types';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import Land from '@civ-clone/ui-map-3d/Land';
@@ -549,10 +554,36 @@ expect(
 // A roof's detail for each of its colours, in every era and with none: as many of each, so each colour keeps its own.
 expect(
   'each era’s roofs have a detail (`roofStyles`) for each of their colours',
-  [undefined, ...ERAS]
-    .map((era) => lookOf(era))
-    .filter((look) => look.roofStyles.length !== look.roofs.length).length,
+  [
+    ...[undefined, ...ERAS].map((era) => lookOf(era)),
+    ...Object.values(STYLES).flatMap((eras) => Object.values(eras)),
+  ].filter((look) => look.roofStyles.length !== look.roofs.length).length,
   0
+);
+
+// Each tradition's houses (`STYLES`) no taller than its era's own at any size, and their roofs no steeper than the
+//  steepest era's: the landmarks, in the era's look, stand a storey and more over its tallest houses' walls, so over
+//  theirs and their roofs too.
+const steepest = Math.max(...ERAS.map((era) => LOOKS[era].rise));
+
+expect(
+  'no tradition’s houses are taller than their era’s own, nor their roofs steeper than any era’s, so landmarks still stand over them',
+  Object.entries(STYLES).flatMap(([style, eras]) =>
+    Object.entries(eras).flatMap(([era, look]) =>
+      Array.from({ length: 12 }, (_, index) => index + 1)
+        .filter((lotStoreys) => {
+          const own = LOOKS[era as Era];
+
+          return (
+            look.storey * look.storeys(lotStoreys) >
+              own.storey * own.storeys(lotStoreys) + 1e-9 ||
+            look.rise > steepest
+          );
+        })
+        .map((lotStoreys) => `${style} ${era} ${lotStoreys}`)
+    )
+  ),
+  []
 );
 
 // A hut's roof's detail meets itself where its triangles meet, at its peak too: each point, however many triangles it's

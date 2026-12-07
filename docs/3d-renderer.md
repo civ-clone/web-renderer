@@ -2089,6 +2089,23 @@ How the kit is made:
       middle, taller as the city grows, stand over the rest; nine at the most (`TOWERS`), so a big city's middle
       doesn't tower without limit over its units, which stand in front of it (a camera turned to look across it at
       its lowest can still lose a unit behind one).
+  - Each civilization builds in its own tradition (`STYLES`, by its `buildingStyle` attribute, `BuildingStyle`) until
+    the industrial age, after which every city builds alike, as in Civ2. Civ1's fourteen are in the tradition Civ2
+    draws them in (its city styles, RULES.TXT's @LEADERS); under Civ2's rules each tribe's city style gives it; the
+    rest of the world's (`civ1-world-civilizations`) as Civ2 draws those it has (Japanese, Viking, Sioux), the others
+    by where they are. Where a tradition has nothing of its own for an era, its buildings are the era's (`LOOKS`), and
+    none of its houses is taller than the era's, so its landmarks still stand over them. A civilization without one (a
+    mod's, say) builds as timber does. Landmarks keep to the era alone; fires in disorder and flags celebrating stand
+    on the roofs as each tradition builds them:
+    - **earthen** (Aztec, Babylonian, Egyptian, Mongol, Zulu; Ethiopian, Inca, Kongo, Malian, Sioux): mud brick under
+      flat roofs of earth, from the ancient age to the renaissance, whitewashed and taller as the ages go on, never a
+      chimney;
+    - **stone** (American, Greek, Roman; Brazilian): whitewashed stucco under low terracotta through the medieval age
+      as well as the classical;
+    - **eastern** (Chinese, Indian; Indonesian, Japanese, Khmer): dark tiled hipped roofs over white plaster and
+      red-brown timber, in the classical, medieval and renaissance ages;
+    - **timber** (English, French, German, Russian; Australian, Chukchi, Viking): the eras' own, as the map has always
+      drawn them.
   - Their walls' and roofs' detail (#1573, `FACADE`, drawn by `overlayMaterial.ts`'s `FACADE_GLSL`), worked out in
     the shader from where each point is on them (`OverlayMesh#facade`: how far along, how far up from the ground at its
     highest or from its eaves, the look, and its storey's height or how far apart its courses are), so it costs no

@@ -187,6 +187,14 @@ export interface SpendCost extends EntityInstance<'SpendCost'> {
   value: number;
 }
 
+/**
+ * The tradition a civilization's buildings are built in, up to the industrial age, which the 3D map draws its cities'
+ *  houses in: mud brick under flat roofs (`earthen`), whitewashed stone and stucco under low tiled roofs (`stone`),
+ *  dark tiled roofs over plaster and red timber (`eastern`), or timber, plaster and steep gables (`timber`). Sent as a
+ *  civilization's `buildingStyle` attribute, under rules that give one.
+ */
+export type BuildingStyle = 'earthen' | 'stone' | 'eastern' | 'timber';
+
 export interface Attribute extends EntityInstance<'Attribute'> {
   name: string;
   value: any;
