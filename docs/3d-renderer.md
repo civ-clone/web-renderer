@@ -2057,17 +2057,19 @@ All of these are driven by map events (§8):
     grows, whatever the others do.
   - A city attacked keeps its houses round it till the battle's blow, as it keeps its town.
 - **As built (4.1, third part: two out;** `SuburbPlan#far` in `overlay/sprawl.ts`, found by `Land`):
-  - From size 10, a city's houses line the roads and railroads on the squares two out from it: those two steps away
-    by more than one way, as Civ1's city radius has them on the square grid, its corners left out. Not the squares it
-    works, as the plan had it: a rival's aren't sent, so a city would look another way as it changed hands, and a
+  - From size 10, a city's houses line the roads and railroads on the squares two out from it: on a grid with
+    diagonals, those two steps away by more than one way, as Civ1's city radius has them on the square grid, its
+    corners left out; on a hex grid, the whole ring, as a city's radius is there. Not the squares it works, as the plan had it: a rival's aren't sent, so a city would look another way as it changed hands, and a
     city's laid the same whoever holds it (#1430). A road's there for anyone to see.
   - Only on a square with no city beside it, whose neighbours' houses stand there instead, and on land a city builds
     on, as on its neighbours' squares. Two cities two out each build on their own side of it.
   - Only along its roads, not on a grid over it, so they read as a row of houses along the road out of town: from
     1.85 from the city's middle at size 10, over the near part of the square, a step of 0.05 further each size, to
-    2.4 at 21, past its middle. 0.7 of the lots there are built, more than at the edge of its neighbours' squares.
-  - The squares two out from a city are laid again as it changes, or the towns are hidden or shown (`t`), as their
-    houses hang on it, whichever chunk they're in.
+    2.4 at 21, past its middle. That's tuned for the square grid, whose square two out has its middle 2 out; on a hex
+    grid, the squares between the axes have theirs at about 1.73, so houses there reach past it from size 10. 0.7 of the lots there are built, more than at the edge of its neighbours' squares.
+  - The squares with a road two out from a city are laid again as it changes or goes, or the towns are hidden or
+    shown (`t`), as their houses hang on it, whichever chunk they're in. `Land` remembers which cities have had houses
+    laid two out, so a city that goes before its own square's ever laid still takes them with it.
 
 ### 7.3 Buildings
 

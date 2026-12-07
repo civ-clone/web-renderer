@@ -8025,22 +8025,24 @@ const stallsStand = (
 }
 
 // A city grown to 10 lays again the squares two out from it, whose roads its houses line now (`SuburbPlan#far`), as
-//  does hiding the towns (`t`), though they're in other chunks than its own and its neighbours': a city's change
-//  reaches them.
-{
+//  does hiding the towns (`t`), and its going, though they're in other chunks than its own and its neighbours': a
+//  city's change reaches them. On a hex grid, the square two out along an axis is one, though it's two steps away by
+//  only one way: a city's radius there is the whole ring.
+(['square', 'hex-odd-r'] as TopologyId[]).forEach((topologyId) => {
   // A city whose neighbour east is in its chunk, and the square two out east in the next.
-  const probe = landOf('square', 64, 16, () => ({ terrain: 'Plains' })).land,
+  const probe = landOf(topologyId, 64, 16, () => ({ terrain: 'Plains' })).land,
     at = Array.from({ length: 60 }, (_, x) => x).find(
       (x) =>
         probe.overlayKeyOf(x, 8) === probe.overlayKeyOf(x + 1, 8) &&
         probe.overlayKeyOf(x + 1, 8) !== probe.overlayKeyOf(x + 2, 8)
     )!,
-    { tiles, land, laid, stage } = landOf('square', 64, 16, (x, y) => ({
+    { tiles, land, laid, stage } = landOf(topologyId, 64, 16, (x, y) => ({
       terrain: 'Plains',
       city: x === at && y === 8,
       improvements: x === at + 2 && y === 8 ? ['Road'] : [],
     })),
-    city = tiles[8 * 64 + at]!.city as { growth?: { size: number } },
+    square = tiles[8 * 64 + at]!,
+    city = square.city as { growth?: { size: number } },
     far = land.overlayKeyOf(at + 2, 8);
 
   city.growth = { size: 9 };
@@ -8057,12 +8059,21 @@ const stallsStand = (
   land.showTowns(false, 0, 0);
   land.build(stage, null);
 
+  const hidden = laid.has(far);
+
+  land.showTowns(true, 0, 0);
+  land.build(stage, null);
+  laid.clear();
+  (square as { city: unknown }).city = null;
+  land.changed([[at, 8]], 0, 0);
+  land.build(stage, null);
+
   expect(
-    'a city grown to 10 lays the square two out along a road again, in another chunk; hiding the towns, too',
-    [far !== land.overlayKeyOf(at + 1, 8), grown, laid.has(far)],
-    [true, true, true]
+    `${topologyId}: a city grown to 10 lays the square two out along a road again, in another chunk; hiding the towns, too, and its going`,
+    [far !== land.overlayKeyOf(at + 1, 8), grown, hidden, laid.has(far)],
+    [true, true, true, true]
   );
-}
+});
 
 // A city that builds its walls is laid again with them, and one that loses them (taken by a player whose rules have
 //  none, say) without: its plan carries them. A release that changes nothing else lays nothing again.

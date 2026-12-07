@@ -867,7 +867,8 @@ export const FAR_SUBURBS_FROM = 10;
 
 // How far from a city's middle its houses reach along the roads two out at `FAR_SUBURBS_FROM`: across the near part of
 //  the nearest such square, whose nearest edge is 1.5 out on the square grid and middle 2. A step further each size
-//  after, as on its neighbours' squares, to past the middle at 2.4.
+//  after, as on its neighbours' squares, to past the middle at 2.4. Tuned for the square grid: on a hex grid, the
+//  squares between the axes have their middles at about 1.73, so the houses there reach past them from the first.
 const FAR_SUBURB_FIRST = 1.85;
 
 // How many of the lots along the roads two out are built: more than at the edge of its neighbours' squares, so they

@@ -165,6 +165,9 @@ class Land {
   #squaresByChunk: Map<string, [number, number][]> | null = null;
   // What was last laid on each square, by `x,y`, as `overlayFor` said: a chunk's made again only when one changes.
   #laid = new Map<string, string>();
+  // The squares whose city has had houses laid along the roads two out from it (`#furtherCities`), as they're laid
+  //  again when it's gone, even before its own square ever is.
+  #farFrom = new Set<string>();
   // The site each Wonder (on land or at sea) was last laid on, by its square's `x,y` (`layOverlay`).
   #wonderFootings = new Map<string, Site>();
   // Each chunk's overlay as it was last made, by `i,j`, with the towns shown and with them hidden: taken again rather
@@ -539,12 +542,10 @@ class Land {
     this.#layAgain(
       squares.length === 0
         ? [...this.#chunksOfSquares().values()].flat()
-        : this.#besides([
-            ...squares,
-            ...moved,
-            ...relinked,
+        : [
+            ...this.#besides([...squares, ...moved, ...relinked]),
             ...this.#outFromCities(squares),
-          ])
+          ]
     );
 
     if (terrain.length === 0) {
@@ -599,14 +600,11 @@ class Land {
     this.#townsShown = shown;
     this.#focus = [u, v];
     // The links drawn, as roads into a city are, with the towns shown and not.
-    this.#layAgain(
-      this.#besides([
-        ...towns,
-        ...this.#relinked(true, []),
-        // And their houses along the roads two out.
-        ...this.#outFromCities(towns),
-      ])
-    );
+    this.#layAgain([
+      ...this.#besides([...towns, ...this.#relinked(true, [])]),
+      // And their houses along the roads two out.
+      ...this.#outFromCities(towns),
+    ]);
   }
 
   /**
@@ -2227,8 +2225,9 @@ class Land {
 
   // `squares`, and the squares beside each.
   /**
-   * The squares two out from (`x`, `y`), each once, by where it is and its offset: those two steps away by more than
-   *  one way, as the city's radius is on Civ1's square grid, which leaves out its corners, two steps away by one.
+   * The squares two out from (`x`, `y`), each once, by where it is and its offset. On a grid with diagonals, only
+   *  those two steps away by more than one way, as the city's radius is on Civ1's square grid, which leaves out its
+   *  corners, two steps away by one; on a hex grid, the whole ring, as a city's radius there is.
    */
   #twoOut(
     x: number,
@@ -2272,20 +2271,23 @@ class Land {
       })
     );
 
+    const diagonals = topology.directions().length === 8;
+
     return [...found.values()]
-      .filter(({ ways }) => ways > 1)
+      .filter(({ ways }) => !diagonals || ways > 1)
       .map(({ at, offset }) => ({ at, offset }));
   }
 
-  // The squares two out from those of `squares` with a city on them, as shown, or laid as one before: its houses may
-  //  line their roads (`SuburbPlan#far`), and as it grows or goes, they're laid again too.
+  // The squares with a road two out from those of `squares` with a city on them, as shown, or whose houses have lined
+  //  them before (`SuburbPlan#far`): as it grows or goes, they're laid again too.
   #outFromCities(
     squares: readonly (readonly [number, number])[]
   ): [number, number][] {
     return squares.flatMap(([x, y]) =>
-      this.#shownAt(x, y).city ||
-      (this.#laid.get(`${x},${y}`) ?? 'null').includes('"city":{')
-        ? this.#twoOut(x, y).map(({ at }) => at)
+      this.#shownAt(x, y).city || this.#farFrom.has(`${x},${y}`)
+        ? this.#twoOut(x, y)
+            .map(({ at }) => at)
+            .filter(([ax, ay]) => has(this.#shownAt(ax, ay), 'Road'))
         : []
     );
   }
@@ -2296,9 +2298,13 @@ class Land {
     return this.#twoOut(x, y).flatMap(({ at, offset }) => {
       const tile = this.#shownAt(at[0], at[1]);
 
-      return (tile.city?.growth?.size ?? 0) >= FAR_SUBURBS_FROM
-        ? [{ offset, tile } as OverlayNeighbour]
-        : [];
+      if ((tile.city?.growth?.size ?? 0) < FAR_SUBURBS_FROM) {
+        return [];
+      }
+
+      this.#farFrom.add(at.join());
+
+      return [{ offset, tile } as OverlayNeighbour];
     });
   }
 
