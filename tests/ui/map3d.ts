@@ -5637,6 +5637,177 @@ expect(
 
     const left = highlightsSet.splice(0);
 
+    // Ur's screen opened onto the map (#1444): the camera brings the city and all its squares into the screen's
+    //  opening, its worked squares lit with no mouse on it, and a button over each square; asked to look elsewhere
+    //  meanwhile, it stays; it follows the opening as it moves; with no opening, as the screen laid out too small for
+    //  one has none, it goes where it was asked, and comes back with the opening; and once the screen closes it goes
+    //  there, the squares no longer lit. A second screen isn't shown while the first is, and is once it's closed.
+    Object.defineProperty(ownCanvas, 'getBoundingClientRect', {
+      value: () => ({
+        left: 0,
+        top: 0,
+        right: box.width,
+        bottom: box.height,
+        width: box.width,
+        height: box.height,
+      }),
+      configurable: true,
+    });
+
+    let openingBox = { left: 200, top: 100, width: 240, height: 300 };
+
+    const opening = {
+        getBoundingClientRect: () => openingBox,
+      } as unknown as HTMLElement,
+      squareButtons = ur.tiles.map(({ x, y }) => ({
+        x,
+        y,
+        button: document.createElement('button') as HTMLElement,
+      })),
+      // Whether every button is within the opening, and whether they fill it one way: each by its own box, from the
+      //  opening's top left corner.
+      placedIn = (): boolean[] => {
+        const boxes = squareButtons.map(({ button }) =>
+            ['left', 'top', 'width', 'height'].map((side) =>
+              parseFloat(button.style.getPropertyValue(side))
+            )
+          ),
+          leftmost = Math.min(...boxes.map(([across]) => across!)),
+          rightmost = Math.max(
+            ...boxes.map(([across, , wide]) => across! + wide!)
+          ),
+          highest = Math.min(...boxes.map(([, down]) => down!)),
+          lowest = Math.max(...boxes.map(([, down, , tall]) => down! + tall!));
+
+        return [
+          leftmost >= -0.5 &&
+            highest >= -0.5 &&
+            rightmost <= openingBox.width + 0.5 &&
+            lowest <= openingBox.height + 0.5,
+          (rightmost - leftmost) / openingBox.width > 0.9 ||
+            (lowest - highest) / openingBox.height > 0.9,
+          squareButtons.every(
+            ({ button }) =>
+              !button.hidden &&
+              button.classList.contains('outlined') &&
+              button.style.getPropertyValue('clip-path').startsWith('polygon(')
+          ),
+        ];
+      },
+      // The same camera, to a thousandth: brought round from elsewhere, it's found by steps.
+      same = (a: unknown, b: unknown): boolean => {
+        const rounded = (orbit: unknown): string =>
+          JSON.stringify(orbit, (_, value) =>
+            typeof value === 'number' ? Math.round(value * 1000) / 1000 : value
+          );
+
+        return rounded(a) === rounded(b);
+      },
+      litNow = (): string | null | undefined => pointsOf(workedSet.at(-1)),
+      cityOf = { ...ur, tile: at(1, 1) } as unknown as Parameters<
+        ReturnType<NonNullable<typeof hovered.portal.holdCity>>['show']
+      >[0],
+      hold = hovered.portal.holdCity(),
+      second = hovered.portal.holdCity(),
+      awayFrom = hovered.orbit();
+
+    workedSet.splice(0);
+
+    const opened = [
+      hold.show(cityOf, opening, squareButtons),
+      second.show(cityOf, opening, squareButtons),
+    ];
+
+    runFrames();
+
+    const shownIn = hovered.orbit(),
+      shown = [
+        opened,
+        placedIn(),
+        litNow() === bandOf([1, 1], [2, 1]),
+        shownIn.yaw === awayFrom.yaw,
+        same(shownIn, awayFrom),
+      ];
+
+    // The game asks to look at 3,3: not while the city's shown.
+    hovered.portal.setCenter(3, 3);
+    runFrames();
+
+    const asked = same(hovered.orbit(), shownIn);
+
+    // The window dragged: the opening elsewhere.
+    openingBox = { left: 20, top: 150, width: 300, height: 200 };
+    runFrames();
+
+    const followed = [same(hovered.orbit(), shownIn), placedIn()];
+
+    // Drawn again, as for each update, with new buttons: placed, and the camera where it was.
+    const again = hovered.orbit();
+
+    squareButtons.forEach(
+      (square) => (square.button = document.createElement('button'))
+    );
+    hold.show(cityOf, opening, squareButtons);
+    runFrames();
+
+    const redrawn = [same(hovered.orbit(), again), placedIn()];
+
+    // No opening: back to the distance and pitch it had, looking where the game asked.
+    const narrow = openingBox;
+
+    openingBox = { left: 0, top: 0, width: 0, height: 0 };
+    workedSet.splice(0);
+    runFrames();
+
+    const [askedU, askedV] = hovered.land().layout.centre(3, 3),
+      wentBack = (): boolean =>
+        same(hovered.orbit(), { ...awayFrom, focus: [askedU, askedV] }),
+      without = [wentBack(), litNow()];
+
+    openingBox = narrow;
+    runFrames();
+
+    const withAgain = [same(hovered.orbit(), again), placedIn()];
+
+    workedSet.splice(0);
+    hold.release();
+    runFrames();
+
+    const closed = [wentBack(), litNow(), frames.size];
+
+    // The second screen, now the first has closed, and closed in its turn.
+    const secondShown = second.show(cityOf, opening, squareButtons);
+
+    runFrames();
+    second.release();
+    runFrames();
+
+    expect(
+      'a city’s screen opened onto the map: shown for the first screen and not a second; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; in the opening again once there is one; back once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again',
+      [
+        shown,
+        asked,
+        followed,
+        redrawn,
+        without,
+        withAgain,
+        closed,
+        secondShown,
+        wentBack(),
+      ],
+      [
+        [[true, false], [true, true, true], true, true, false],
+        true,
+        [false, [true, true, true]],
+        [true, [true, true, true]],
+        [true, null],
+        [true, [true, true, true]],
+        [true, null, 0],
+        true,
+        true,
+      ]
+    );
+
     hovered.dispose();
     Object.assign(at(1, 1), {
       city: null,

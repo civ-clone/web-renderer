@@ -10,7 +10,13 @@
 // Reaches beyond its canvas where the 2D map does: the `window` `resize` handler and an observer of the canvas's
 //  parent, which size the canvas to it, and the minimap's canvas, which it draws its overview on.
 
-import { Coordinate, Tile, Unit } from '@civ-clone/ui-protocol/types';
+import {
+  City as CityData,
+  Coordinate,
+  Tile,
+  Unit,
+} from '@civ-clone/ui-protocol/types';
+import { CityOnMap, CitySquare } from '@civ-clone/ui-map/MapPortal';
 import { MapEvent, MapEventUnit } from '@civ-clone/ui-protocol/mapEvents';
 import {
   CityBannerImage,
@@ -68,6 +74,7 @@ import {
 import prefersReducedMotion from '@civ-clone/ui-map/lib/reducedMotion';
 import { UnitMarkerMode } from '@civ-clone/ui-map/components/Map/UnitMarker';
 import CameraInput from './camera/CameraInput';
+import { framed, screenBox } from './camera/frame';
 import markerFor, { MarkerWords, TileMarker } from './markers/markerFor';
 import {
   IN_FRONT_OF_CITY,
@@ -253,6 +260,14 @@ const everyHalfSecond = (tick: () => void): (() => void) => {
   return (): void => clearInterval(interval);
 };
 
+// Where a city screen's opening is over the map's canvas (#1444): its box in the page's pixels, from the canvas's top
+//  left corner, and the canvas's size.
+type OpeningPlace = {
+  rect: { left: number; top: number; width: number; height: number };
+  width: number;
+  height: number;
+};
+
 export class MapView3D implements MapRenderer {
   readonly portal: MapPortal3D;
   readonly world: World;
@@ -350,6 +365,30 @@ export class MapView3D implements MapRenderer {
   #workedRadius: ReadonlySet<string> = new Set();
   #workedDrawn = '';
   #workedStale = false;
+  // A city's screen opened onto the map (`CityOnMap`, #1444), while one is: whose it is; the city's square (`x,y`) and
+  //  all its own; the opening in the screen, and the buttons for its squares, as last drawn; where the camera goes
+  //  back to once the screen closes, which is wherever the game has asked it to look meanwhile; whether the player has
+  //  moved the camera since it was last brought round, and so it stays where they've put it; whether the opening's
+  //  there to show the city in, as it isn't where the screen is laid out too small for one; the city last brought into
+  //  view, as another is glided to and the same one, its opening moved, is followed at once; and the city and the
+  //  opening's place as last looked at, and the buttons' as last placed, to do either again only once they change.
+  #held: {
+    hold: CityOnMap;
+    key: string;
+    own: readonly string[];
+    opening: HTMLElement;
+    squares: readonly CitySquare[];
+    back: Orbit;
+    stay: boolean;
+    shown: boolean;
+    framed: string | null;
+    seen: string;
+    placed: string;
+  } | null = null;
+  // The frame the opening's place is next looked at on, while a screen's opened onto the map.
+  #heldWatch: number | null = null;
+  // Whether the camera's being moved to show a city in its screen's opening, or back from it: not by the player.
+  #framing = false;
   // Units arriving or leaving with no move (`fades.ts`): the units each square's marked with, and the square each unit's
   //  marked on, to tell, as tiles are taken, which have come and which have gone; those fading out, drawn where they
   //  stood as they were; and those fading in, by the square they're marked on. Not till the view's drawn once.
@@ -664,6 +703,7 @@ export class MapView3D implements MapRenderer {
     this.portal = new MapPortal3D(deps, {
       centre: () => this.#centreSquare(),
       centreOn: (x, y) => this.#centreSoon(x, y),
+      holdCity: () => this.#holdCity(),
       // Drawn again, and the camera settled again: stopping at the poles, or not, changes how far round the world
       //  repeats, and so how far down it looks drawn back (`lowestPitch`).
       changed: () => {
@@ -980,6 +1020,7 @@ export class MapView3D implements MapRenderer {
 
   /** The camera put where it's asked, at once, for the `?debug=1` console. */
   setOrbit(orbit: Orbit): void {
+    this.#movedByPlayer();
     this.#endHover();
     this.#glide = null;
     this.#orbit = this.#settle(orbit);
@@ -1117,6 +1158,16 @@ export class MapView3D implements MapRenderer {
     this.#bannerGround = null;
     this.#bannerHidden.clear();
     this.#endHover();
+    this.#held = null;
+
+    if (
+      this.#heldWatch !== null &&
+      typeof cancelAnimationFrame === 'function'
+    ) {
+      cancelAnimationFrame(this.#heldWatch);
+    }
+
+    this.#heldWatch = null;
     this.#input.dispose();
     this.#minimap?.dispose();
     window.removeEventListener('resize', this.#resizeHandler);
@@ -2443,7 +2494,12 @@ export class MapView3D implements MapRenderer {
   // The squares the city on `tile` works lit, as the mouse rests on it or its banner (`workedSquares.ts`), from the
   //  next frame; or none, for a square with no city, or none at all (`null`).
   #lightWorked(tile: Tile | null): void {
-    const city = tile?.city ? `${tile.x},${tile.y}` : null;
+    // The city whose screen is opened onto the map comes first (#1444): its squares stay lit while it's shown.
+    const city = this.#held?.shown
+      ? this.#held.key
+      : tile?.city
+      ? `${tile.x},${tile.y}`
+      : null;
 
     if (city === null && this.#workedCity === null) {
       return;
@@ -3427,35 +3483,384 @@ export class MapView3D implements MapRenderer {
     };
   }
 
-  // Glides the camera to look at the middle of the square at (`x`, `y`), unless it's there already.
+  // Glides the camera to look at the middle of the square at (`x`, `y`), unless it's there already. While a city's
+  //  shown in its screen's opening (#1444), the camera stays on the city, and goes there once the screen closes.
   #centreOn(x: number, y: number): void {
     const [u, v] = this.#land.layout.centre(x, y),
       [toU, toV] = (this.#glide?.to ?? this.#orbit).focus;
+
+    if (this.#held?.shown) {
+      this.#held.back = { ...this.#held.back, focus: [u, v] };
+      this.#held.stay = false;
+
+      return;
+    }
 
     if (u === toU && v === toV) {
       return;
     }
 
     const target: Orbit = {
-        ...(this.#glide?.to ?? this.#orbit),
-        focus: [u, v],
-      },
-      { u: periodU, v: periodV } = this.#period(),
-      short = (delta: number, period: number | null): number =>
-        period === null ? delta : delta - period * Math.round(delta / period),
-      [fromU, fromV] = this.#orbit.focus,
-      away = Math.hypot(short(u - fromU, periodU), short(v - fromV, periodV));
+      ...(this.#glide?.to ?? this.#orbit),
+      focus: [u, v],
+    };
 
-    // The first time, as a game starts or loads, and anywhere further than the camera sees round its focus: there at
-    //  once, rather than gliding over the world.
-    if (!this.#centred || away > this.#orbit.distance * 1.5) {
+    // The first time, as a game starts or loads: there at once.
+    if (!this.#centred) {
       this.#centred = true;
       this.setOrbit(target);
 
       return;
     }
 
+    this.#go(target);
+  }
+
+  // The camera to `target`: gliding, or, anywhere further than the camera sees round its focus, there at once, rather
+  //  than gliding over the world.
+  #go(target: Orbit): void {
+    const { u: periodU, v: periodV } = this.#period(),
+      short = (delta: number, period: number | null): number =>
+        period === null ? delta : delta - period * Math.round(delta / period),
+      [fromU, fromV] = this.#orbit.focus,
+      [u, v] = target.focus,
+      away = Math.hypot(short(u - fromU, periodU), short(v - fromV, periodV));
+
+    if (away > this.#orbit.distance * 1.5) {
+      this.setOrbit(target);
+
+      return;
+    }
+
     this.#moveTo(target);
+  }
+
+  // The camera moved, by the player unless it's to show a city in its screen's opening or to go back from it: where a
+  //  screen's opened onto the map, the camera then stays where they've put it when the screen closes.
+  #movedByPlayer(): void {
+    if (this.#held !== null && !this.#framing) {
+      this.#held.stay = true;
+    }
+  }
+
+  // For a city's screen to open onto the map (`CityOnMap`, #1444): one at a time, so a second screen opened meanwhile
+  //  draws its own map. The opening's not in the page yet as the screen's drawn, so it's looked for on the next frame
+  //  (`#watchHeld`), and from then on, as the window's moved, made bigger, or laid out again with no opening at all.
+  #holdCity(): CityOnMap {
+    const hold: CityOnMap = {
+      show: (city, opening, squares) => {
+        const held = this.#held;
+
+        if (this.#disposed || (held !== null && held.hold !== hold)) {
+          return false;
+        }
+
+        this.#held = {
+          back: this.#glide?.to ?? this.#orbit,
+          stay: false,
+          shown: false,
+          framed: null,
+          seen: '',
+          ...held,
+          hold,
+          key: `${city.tile.x},${city.tile.y}`,
+          own: citySquares(city),
+          opening,
+          squares,
+          placed: '',
+        };
+
+        if (this.#heldWatch === null) {
+          this.#watchHeld();
+        }
+
+        this.#draw();
+
+        return true;
+      },
+      release: () => {
+        const held = this.#held;
+
+        if (held === null || held.hold !== hold) {
+          return;
+        }
+
+        this.#held = null;
+        this.#lightWorked(null);
+
+        if (held.shown && !held.stay) {
+          this.#go(held.back);
+        }
+
+        this.#draw();
+      },
+    };
+
+    return hold;
+  }
+
+  // Where the opening is over the map's canvas, in the page's pixels from the canvas's top left corner, and the
+  //  canvas's size; or nothing where either has no size, as an opening not in the page, or not laid out, hasn't.
+  #openingPlace(opening: HTMLElement): OpeningPlace | null {
+    const canvas = this.#canvas.getBoundingClientRect(),
+      box = opening.getBoundingClientRect();
+
+    if (
+      !(canvas.width > 0) ||
+      !(canvas.height > 0) ||
+      !(box.width > 1) ||
+      !(box.height > 1)
+    ) {
+      return null;
+    }
+
+    return {
+      rect: {
+        left: box.left - canvas.left,
+        top: box.top - canvas.top,
+        width: box.width,
+        height: box.height,
+      },
+      width: canvas.width,
+      height: canvas.height,
+    };
+  }
+
+  // The opening's place looked at, each frame while a screen's opened onto the map: the camera's brought round again
+  //  once it or the city has changed (`#reframe`). Nothing tells the map a window's been dragged.
+  #watchHeld = (): void => {
+    const held = this.#held;
+
+    this.#heldWatch = null;
+
+    if (held === null || this.#disposed) {
+      return;
+    }
+
+    const place = this.#openingPlace(held.opening),
+      seen = `${held.key}|${
+        place === null
+          ? ''
+          : [
+              place.rect.left,
+              place.rect.top,
+              place.rect.width,
+              place.rect.height,
+              place.width,
+              place.height,
+            ]
+              .map(Math.round)
+              .join(',')
+      }`;
+
+    if (seen !== held.seen) {
+      held.seen = seen;
+      this.#reframe(place);
+    }
+
+    if (typeof requestAnimationFrame === 'function') {
+      this.#heldWatch = requestAnimationFrame(this.#watchHeld);
+    }
+  };
+
+  // The city whose screen is opened onto the map brought into view in the opening at `place` (`framed`), all its own
+  //  squares in it, and its worked squares lit: glided to, or, where it's the city already shown and its opening has
+  //  moved, at once, so it stays in the opening as the window's dragged. With no opening, as where the screen's laid
+  //  out too small for one and draws the city's map itself, the camera goes back, as it does when the screen closes.
+  #reframe(place: OpeningPlace | null): void {
+    const held = this.#held;
+
+    if (held === null) {
+      return;
+    }
+
+    this.#framing = true;
+
+    try {
+      if (place === null) {
+        if (held.shown) {
+          held.shown = false;
+          held.framed = null;
+          this.#lightWorked(null);
+
+          if (!held.stay) {
+            this.#go(held.back);
+          }
+        }
+
+        return;
+      }
+
+      const from = this.#glide?.to ?? this.#orbit,
+        [x, y] = held.key.split(',').map(Number) as [number, number],
+        target = framed(
+          from,
+          held.own.flatMap((key) => {
+            const [u, v] = key.split(',').map(Number) as [number, number];
+
+            return this.#cornersNear(u, v, x, y, from.focus);
+          }),
+          screenBox(place.rect, place.width, place.height),
+          place.width / place.height,
+          ([u, v]) => Math.max(0, this.#land.heightAt(u, v))
+        );
+
+      held.shown = true;
+      held.stay = false;
+      held.placed = '';
+      this.#lightWorked(null);
+
+      if (held.framed === held.key) {
+        this.setOrbit(target);
+      } else {
+        held.framed = held.key;
+        this.#go(target);
+      }
+    } finally {
+      this.#framing = false;
+    }
+  }
+
+  // The corners of the square at (`x`, `y`) in the scene, on the land as high as it is there: the copy of it nearest
+  //  the city at (`cityX`, `cityY`), across a wrap where it's one of the city's from the far side of the world, and
+  //  that city's copy nearest `near`, a point on the ground.
+  #cornersNear(
+    x: number,
+    y: number,
+    cityX: number,
+    cityY: number,
+    near: readonly [number, number]
+  ): [number, number, number][] {
+    const { layout } = this.#land,
+      { u: periodU, v: periodV } = this.#period(),
+      nearest = (value: number, to: number, period: number | null): number =>
+        period === null ? 0 : period * Math.round((to - value) / period),
+      [cityU, cityV] = layout.centre(cityX, cityY),
+      [nearU, nearV] = [
+        cityU + nearest(cityU, near[0], periodU),
+        cityV + nearest(cityV, near[1], periodV),
+      ],
+      [u, v] = layout.centre(x, y),
+      [byU, byV] = [nearest(u, nearU, periodU), nearest(v, nearV, periodV)];
+
+    return layout
+      .outline(x, y)
+      .map(([cornerU, cornerV]): [number, number, number] => [
+        cornerU + byU,
+        Math.max(0, this.#land.heightAt(cornerU, cornerV)),
+        cornerV + byV,
+      ]);
+  }
+
+  // The buttons for the squares of the city whose screen is opened onto the map, each put over its square as the
+  //  camera shows it now and clipped to its outline there, so a click or a touch on a square in the opening lands on
+  //  its button, and the keyboard's ring is drawn round the square itself (#854). Only once any of it has changed.
+  #placeHeld(): void {
+    const held = this.#held,
+      place =
+        held === null || !held.shown ? null : this.#openingPlace(held.opening);
+
+    if (held === null || place === null) {
+      return;
+    }
+
+    const { focus, yaw, pitch, distance } = this.#orbit,
+      look = this.#lookHeight ?? 0,
+      { rect, width, height } = place,
+      placed = [
+        held.key,
+        ...focus,
+        yaw,
+        pitch,
+        distance,
+        look,
+        rect.left,
+        rect.top,
+        width,
+        height,
+      ].join(',');
+
+    if (placed === held.placed) {
+      return;
+    }
+
+    held.placed = placed;
+
+    const [cityX, cityY] = held.key.split(',').map(Number) as [number, number],
+      percent = (value: number): string => `${Math.round(value * 1e4) / 100}%`,
+      // The ground under the opening's middle: the copy of the city nearest it is the one shown there, where the
+      //  camera's focus, off to one side of the opening, may be nearer another on a small world.
+      under =
+        groundAt(
+          this.#orbit,
+          look,
+          [
+            ((rect.left + rect.width / 2) / width) * 2 - 1,
+            1 - ((rect.top + rect.height / 2) / height) * 2,
+          ],
+          width / height
+        ) ?? focus;
+
+    held.squares.forEach(({ x, y, button }) => {
+      const corners = this.#cornersNear(x, y, cityX, cityY, under).map(
+        (corner) => toScreen(this.#orbit, look, corner, width / height)
+      );
+
+      // Behind the camera: nowhere to press.
+      if (corners.some((corner) => corner === null)) {
+        button.hidden = true;
+
+        return;
+      }
+
+      const points = (corners as [number, number][]).map(
+          ([across, up]): [number, number] => [
+            ((across + 1) / 2) * width - rect.left,
+            ((1 - up) / 2) * height - rect.top,
+          ]
+        ),
+        left = Math.min(...points.map(([across]) => across)),
+        top = Math.min(...points.map(([, down]) => down)),
+        wide = Math.max(...points.map(([across]) => across)) - left || 1,
+        tall = Math.max(...points.map(([, down]) => down)) - top || 1,
+        // Each corner as a share of the button's box, and the ring's inner edge, an eighth of the way in to its middle.
+        outline = points.map(([across, down]): [number, number] => [
+          (across - left) / wide,
+          (down - top) / tall,
+        ]),
+        middle = outline
+          .reduce(
+            ([sumX, sumY], [across, down]) => [sumX + across, sumY + down],
+            [0, 0]
+          )
+          .map((sum) => sum / outline.length) as [number, number],
+        path = (ring: [number, number][]): string[] =>
+          ring.map(([across, down]) => `${percent(across)} ${percent(down)}`),
+        outer = path(outline),
+        inner = path(
+          outline.map(([across, down]): [number, number] => [
+            across + (middle[0] - across) / 8,
+            down + (middle[1] - down) / 8,
+          ])
+        );
+
+      button.hidden = false;
+      Object.assign(button.style, {
+        left: `${left}px`,
+        top: `${top}px`,
+        width: `${wide}px`,
+        height: `${tall}px`,
+        clipPath: `polygon(${outer.join(', ')})`,
+      });
+      button.style.setProperty(
+        '--focus-ring',
+        `polygon(evenodd, ${[...outer, outer[0]].join(', ')}, ${[
+          ...inner,
+          inner[0],
+        ].join(', ')})`
+      );
+      button.classList.add('outlined');
+    });
   }
 
   // The camera kept on the world, round its period, or within its rows where it doesn't wrap over the poles or the
@@ -3502,6 +3907,7 @@ export class MapView3D implements MapRenderer {
     turn = this.#turnLeft() +
       shortTurn(target.yaw - (this.#glide?.to ?? this.#orbit).yaw)
   ): void {
+    this.#movedByPlayer();
     // The square under the mouse is about to move away.
     this.#endHover();
 
@@ -4273,6 +4679,7 @@ export class MapView3D implements MapRenderer {
     this.#orbit = this.#settle(this.#orbit);
     this.#showYields();
     this.#stage.view(this.#orbit, this.#lookHeight ?? 0, this.#period());
+    this.#placeHeld();
     // The square under a still mouse, which may be another as the map moves under it: once the camera's placed, as a
     //  unit's picked through it.
     this.#showHighlight(true);
@@ -4634,6 +5041,14 @@ export class MapView3D implements MapRenderer {
         this.#keptDistance = distance;
         this.#distance.set(distance);
       };
+
+    // Brought in to show a city in its screen's opening (#1444): not the distance the player chose, which it goes back
+    //  to once the screen closes.
+    if (this.#held?.shown && !this.#held.stay) {
+      stop();
+
+      return;
+    }
 
     if (now) {
       stop();
