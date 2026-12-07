@@ -774,3 +774,13 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   aircraft enters, with nothing given. Every hut `Action` also needs a unit that opens huts, which changes no count.
 - **A hut's tribe** settles only on a site worth 13 or more by `score_sites`, otherwise it gives gold. Civ1 Enhanced's
   "A hut gives any of its outcomes" is on in this game, so its own check still applies and this doesn't show here.
+
+## Accepted change: barbarians and the difficulty levels fight as in v474.05 (#170, #174)
+
+- **New rules (1228 → 1231 at every checkpoint):** a `Strength` rule from civ1-barbarians (its multipliers against
+  people, computer players, a last city and a Palace), an `AttackRolls` rule from civ1-barbarians (two rolls against a
+  city), and a `BattleStrength` rule from civ1-unit (Chieftain's and Warlord's handicaps, which never apply at King).
+- **Turn 50 moves.** This game is King with all computer players, and barbarians from huts are about by turn 50. They
+  now attack computer players at half strength, so their battles end differently: the turn-50 checksum moves
+  (fc68c6d8 → c817efd1), with the state and DTO hashes, the units and the random-call count (8867 → 8811), as play
+  differs from the first changed battle. Turns 1 and 10 are unchanged, checksums and random-call counts alike.
