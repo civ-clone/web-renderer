@@ -1,4 +1,4 @@
-import { Player } from '@civ-clone/ui-protocol/types';
+import { Player, PlayerResearch } from '@civ-clone/ui-protocol/types';
 import {
   advanceNames,
   researchingName,
@@ -15,10 +15,8 @@ import { s } from '@dom111/element';
 import { t } from 'i18next';
 import watchPlayer, { researchIds } from './lib/watchPlayer';
 
-const template = async (player: Player) => {
-  const playerResearch = player.research,
-    // What counts twice toward the advance too, where research can (#174).
-    perTurn = researchPerTurn(player.cities, playerResearch);
+// `perTurn` with what counts twice toward the advance too, where research can (#174).
+const template = async (playerResearch: PlayerResearch, perTurn: number) => {
   const researchIcon = await assetStore
     .shownAtURL(interfaceSpriteKey(groupIcons.Research), interfaceArt().ui.icon)
     .then((url) => `<img src="${url}">`);
@@ -81,7 +79,10 @@ export class ScienceReport extends Window {
   }
 
   override update() {
-    template(this.#player).then((template) => super.update(template));
+    template(
+      this.#player.research,
+      researchPerTurn(this.#player.cities, this.#player.research)
+    ).then((template) => super.update(template));
   }
 }
 
