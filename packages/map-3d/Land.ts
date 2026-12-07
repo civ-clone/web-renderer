@@ -298,6 +298,42 @@ class Land {
             [...CLEARED, ...UNBUILT].some((name) => has(tile, name))
           );
         },
+        // Where a city's quay is, as its docks find it (`quayOf`, from the sea squares beside it), where its harbour's
+        //  cut into the land (#1467), across an edge: any coastal city's, with a Harbour or not, hidden with the towns
+        //  or not, as the land's the same either way and gives none of that away.
+        quayAt: (x, y) => {
+          if (!world.get(x, y).city) {
+            return null;
+          }
+
+          const sea = topology.directions().flatMap((direction) => {
+              const at = topology.neighbour(x, y, direction);
+
+              return at !== null &&
+                SEA.includes(world.get(at[0], at[1]).terrain?._ ?? '')
+                ? [topology.offset(direction, x, y)]
+                : [];
+            }),
+            [quay] = quayOf(
+              {
+                centre: this.layout.centre(x, y),
+                toward: ([dx, dy]) => this.layout.centre(x + dx, y + dy),
+                owns: () => false,
+              },
+              sea
+            );
+
+          // Across an edge alone: a quay on a corner has room for its docks as it is, and a cut toward it would leave
+          //  the land on the squares beside that corner standing between it and the sea.
+          return quay !== undefined &&
+            topology.edgeDirections().some((direction) => {
+              const [dx, dy] = topology.offset(direction, x, y);
+
+              return dx === quay[0] && dy === quay[1];
+            })
+            ? quay
+            : null;
+        },
       },
     });
     this.#grid = chunkGrid(this.layout, height);

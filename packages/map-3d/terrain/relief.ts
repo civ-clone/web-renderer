@@ -91,6 +91,10 @@ export type ReliefSource = {
   // Whether the square at (`x`, `y`) has what a pond would be under built on it: a city, its fields, a fort, a mine, a
   //  goody hut. A river on its own there is a pool, not a pond (`POND`). None where it's not given.
   builtAt?(x: number, y: number): boolean;
+  // Where a city on the square at (`x`, `y`) has its quay (`quayOf`): the neighbour across an edge, by offset, its
+  //  street runs down to the sea at, where its harbour's cut into the land (`HARBOUR_CUT`, #1467). None where there's
+  //  no city, no sea beside it, or its quay's on a corner, which has room for its docks as it is; or it's not given.
+  quayAt?(x: number, y: number): readonly [number, number] | null;
 };
 
 /** A point's height, in world units, and its colour, as linear red, green and blue from 0 to 1. */
@@ -229,7 +233,30 @@ type Square = {
   knolls: readonly Knoll[];
   // Whether it's a `pools` terrain built on (`ReliefSource#builtAt`), round which there are no pools (`POOLS`).
   built: boolean;
+  // Where a city on it has its quay, by offset (`ReliefSource#quayAt`): its harbour's cut toward it. None elsewhere.
+  quay: readonly [number, number] | null;
 };
+
+/**
+ * A city's harbour (#1467): the land cut down under its quay, so the sea comes in to `water` out from its middle along
+ *  the way to its quay's middle, and its docks have room before a ship there, however steep the land it stands on. A
+ *  strip `half` either side of that way, the land falling `slope` for each unit out, to no deeper than `floor`, eased
+ *  in over `edge` past its sides, from `from` to `to` out, so the town inside its walls stands as it was, and off
+ *  again from the quay's middle to `beyond` past it, so a far shore across the water isn't cut. Only where the land's
+ *  over `floor`, so the cove runs on through the shallows to meet the sea's bed without a step, and only on the
+ *  city's own square and its quay's: the land on another square beside the quay is as it was. On flatter land, whose
+ *  sea comes in nearer than `water`, it cuts little more than the shallows.
+ */
+export const HARBOUR_CUT = {
+  water: 0.55,
+  slope: 1,
+  floor: -0.02,
+  half: 0.22,
+  edge: 0.1,
+  from: 0.4,
+  to: 0.48,
+  beyond: 0.2,
+} as const;
 
 /** How far a peak can stand off its square's middle, and a terrain's colour reach past its edge, in world units. */
 export const WANDER = 0.22;
@@ -885,6 +912,13 @@ export const createRelief = ({
           // Built on, or not, where it's a swamp's: only there, as its pools are drawn in.
           builtPools(x, y, name) ? ' built' : ''
         }${
+          // A city's quay, where its harbour's cut.
+          (() => {
+            const quay = source.quayAt?.(x, y) ?? null;
+
+            return quay === null ? '' : ` quay ${quay.join(',')}`;
+          })()
+        }${
           source.riverAt?.(x, y) === true
             ? // Built on, or not, where it's a river on its own: a pond only where it's not. Only there, as building
               //  anywhere else changes no land.
@@ -990,6 +1024,7 @@ export const createRelief = ({
               ? knollsOf(x, y, seed, insides[y & 1] ?? 0)
               : [],
           built: !unknown && builtPools(x, y, names[at] ?? ''),
+          quay: unknown ? null : source.quayAt?.(x, y) ?? null,
         };
       }
 
@@ -1012,6 +1047,7 @@ export const createRelief = ({
         peak,
         knolls: [],
         built: false,
+        quay: null,
       };
     });
 
@@ -2088,6 +2124,9 @@ export const createRelief = ({
 
   const offsets = [offsetsFor(0), offsetsFor(1)];
 
+  // The offsets from a square, by its row's parity, of its neighbours and itself: the cities whose quays it may be.
+  const neighbours = [0, 1].map((parity) => offsetsWithin(parity, furthest));
+
   // Each square's outline, from its middle, by its row's parity: (`u`, `v`) by turns.
   const outlines = [0, 1].map((parity) => {
     const [cu, cv] = layout.centre(0, parity);
@@ -2143,6 +2182,71 @@ export const createRelief = ({
     }
 
     return least;
+  };
+
+  // The land's height `height` at (`u`, `v`), on the square at (`x0`, `y0`), `own`, with the harbours of the cities
+  //  near it cut into it (`HARBOUR_CUT`): its own city's, or, at sea, that of each city beside it whose quay it is.
+  const harbourCut = (
+    u: number,
+    v: number,
+    x0: number,
+    y0: number,
+    own: Square,
+    height: number
+  ): number => {
+    if (height <= HARBOUR_CUT.floor || (own.quay === null && !own.water)) {
+      return height;
+    }
+
+    const { water, slope, floor, half, edge, from, to, beyond } = HARBOUR_CUT,
+      ownAt = index(x0, y0),
+      cities: (readonly [number, number])[] =
+        own.quay === null ? neighbours[y0 & 1] ?? [] : [[0, 0]];
+
+    let cut = height;
+
+    for (const [dx, dy] of cities) {
+      const x = x0 + dx,
+        y = y0 + dy,
+        at = index(x, y),
+        quay = at === null ? null : squares[at]?.quay ?? null;
+
+      // At sea, only a city whose quay this square is.
+      if (
+        quay === null ||
+        (own.quay === null && index(x + quay[0], y + quay[1]) !== ownAt)
+      ) {
+        continue;
+      }
+
+      const [cu, cv] = layout.centre(x, y),
+        [mu, mv] = layout.centre(x + quay[0], y + quay[1]),
+        length = Math.hypot(mu - cu, mv - cv);
+
+      if (length === 0) {
+        continue;
+      }
+
+      const au = (mu - cu) / length,
+        av = (mv - cv) / length,
+        out = (u - cu) * au + (v - cv) * av,
+        aside = Math.abs((v - cv) * au - (u - cu) * av),
+        // How much of the cut there is: eased off past its sides, short of its start, and past the quay's middle.
+        eased =
+          (1 - smooth(half, half + edge, aside)) *
+          smooth(from, to, out) *
+          (1 - smooth(length, length + beyond, out));
+
+      if (eased <= 0) {
+        continue;
+      }
+
+      const depth = Math.max(floor, slope * (water - out));
+
+      cut = Math.min(cut, height + (depth - height) * eased);
+    }
+
+    return cut;
   };
 
   // The land at (`u`, `v`) as it would be with no rivers: what their levels are taken from.
@@ -2484,13 +2588,15 @@ export const createRelief = ({
       // The land as it would be with no ice sheet; and the sheet's lift over it (`ICE`), as much as the land round it
       //  is ice, and none at the water's edge, rising to all of it a little over it, so it stands in a cliff there.
       bare = (total > 0 ? blended / total : 0) + mountains + knolled,
-      carried =
+      uncut =
         (iced === 0
           ? bare
           : bare +
             ICE.lift *
               smooth(ICE.share[0], ICE.share[1], iced / total) *
               smooth(ICE.edge[0], ICE.edge[1], bare)) - dip,
+      // And where a city's harbour's cut into it (`HARBOUR_CUT`).
+      carried = harbourCut(u, v, x0, y0, ownSquare, uncut),
       // How much of the whole blend it takes, water squares and all, rather than the land squares' alone (squares never
       //  seen count as land for colour, though they've no surface): all of it `SEA_FLOOR_FADE` under the sea's level,
       //  none at it or above, smoothly between, the two results mixed rather than the squares' weights scaled, so the
