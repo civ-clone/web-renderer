@@ -18,6 +18,8 @@ import {
   stripInteractionCollaborators,
 } from './diplomacy';
 import { PluginManifest } from './Plugins';
+import Tile from '@civ-clone/core-world/Tile';
+import PlayerTile from '@civ-clone/core-player-world/PlayerTile';
 import { registerBarbarianClasses } from './barbarians';
 import { registerClasses } from '@civ-clone/core-save-game/registerClasses';
 
@@ -41,6 +43,29 @@ export const releaseTilesOfDestroyedCities = (game = defaultGame): void =>
   game.workedTiles
     .filter((workedTile) => workedTile.city().destroyed())
     .forEach((workedTile) => game.workedTiles.unregister(workedTile));
+
+/**
+ * Give every square a player knows each piece of data the game gives a square now.
+ *
+ * A `PlayerTile` adds its data's keys only when it's made: hydrated from a save, it's given the data, but keeps the
+ * keys the save listed, and a square's sent with only those. So a save made before the worker gave squares `rubble`
+ * would never send it for a square its player had seen before it was made.
+ */
+export const addMissingTileKeys = (game = defaultGame): void => {
+  const keys = game.additionalData
+    .getByType(Tile)
+    .map((additionalData) => additionalData.key() as keyof PlayerTile);
+
+  game.playerWorlds.entries().forEach((playerWorld) =>
+    playerWorld.entries().forEach((playerTile) => {
+      const missing = keys.filter((key) => !playerTile.keys().includes(key));
+
+      if (missing.length > 0) {
+        playerTile.addKey(...missing);
+      }
+    })
+  );
+};
 
 /**
  * Give every ship the game's transport and rule registries back.
@@ -170,6 +195,7 @@ export const restoreGame = (
 
   releaseTilesOfDestroyedCities(defaultGame);
   restoreTransportRegistries(defaultGame);
+  addMissingTileKeys(defaultGame);
 
   const seats = new Map<string, Seat>(
     file.clients.map((descriptor: ClientDescriptor): [string, Seat] => [

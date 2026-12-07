@@ -105,7 +105,14 @@ export class Rubble {
 
     const broken = (turn - record.turn) / rubbleLasts(record.city);
 
-    if (broken >= 1 || broken < 0 || cities.getByTile(tile) !== null) {
+    if (broken >= 1 || broken < 0) {
+      return null;
+    }
+
+    // A city founded on it since: built over, and not to be sent again.
+    if (cities.getByTile(tile) !== null) {
+      this.#by.delete(keyOf(tile.x(), tile.y()));
+
       return null;
     }
 

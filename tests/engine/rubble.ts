@@ -2,11 +2,12 @@
 //  the city went, as the engine keeps no such turn, and broken down over 10 to 20 turns, each city's its own.
 //  1. each city's lasts between the fewest and most turns, its own, the same each time it's asked;
 //  2. a square's rubble is fresh on the turn its city went, broken down further each turn, and gone at its last;
-//  3. none where a city stands again, nor where none went;
+//  3. none where a city stands again, and then forgotten, nor where none went;
 //  4. the squares whose rubble changes each turn are those to send again, up to and including the turn it goes, and
 //     after that it's forgotten, and not saved;
 //  5. a save keeps it, and loading one with none, or with anything that isn't a record, keeps only what's sound;
-//  6. the tile's `rubble` data reads the current turn.
+//  6. the tile's `rubble` data reads the current turn;
+//  7. a square its player knew in a save made before there was rubble is given the key, so it's sent.
 
 import {
   RUBBLE_TURNS_LEAST,
@@ -20,6 +21,8 @@ import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import Turn from '@civ-clone/core-turn-based-game/Turn';
 import { rubble as rubbleData } from '@civ-clone/ui-worker-client/AdditionalData/rubble';
+import { addMissingTileKeys } from '@civ-clone/ui-worker-client/loadGame';
+import Game from '@civ-clone/core-game/Game';
 
 const failures: string[] = [];
 let checks = 0;
@@ -112,6 +115,21 @@ expect(
   on(31, registryOf(ruined, cityOn('City-8', square, false))),
   null
 );
+// Built over, it was forgotten: as it was, for what follows.
+rubble.record(ruined, 30);
+
+{
+  const built = new Rubble();
+
+  built.record(ruined, 30);
+  built.on(square, 31, registryOf(ruined, cityOn('City-8', square, false)));
+
+  expect(
+    'built over: forgotten, and not sent again',
+    [built.toJSON(), built.changing(32)],
+    [{}, []]
+  );
+}
 expect(
   "its founder unknown where the city isn't in the registry",
   on(31, registryOf())?.player,
@@ -215,6 +233,34 @@ expect(
   (data.data(square) as { broken: number } | null)?.broken,
   (turn.value() - 30) / turns
 );
+
+// 7.
+{
+  const playerTile = (keys: string[]) => ({
+      keys: () => keys,
+      addKey: (...added: string[]) => keys.push(...added),
+    }),
+    old = playerTile(['id', 'terrain', 'city']),
+    current = playerTile(['id', 'terrain', 'city', 'rubble']);
+
+  addMissingTileKeys({
+    additionalData: {
+      getByType: () => ['city', 'rubble'].map((key) => ({ key: () => key })),
+    },
+    playerWorlds: {
+      entries: () => [{ entries: () => [old, current] }],
+    },
+  } as unknown as Game);
+
+  expect(
+    'a square known in an older save is given the key; one with it, nothing more',
+    [old.keys(), current.keys()],
+    [
+      ['id', 'terrain', 'city', 'rubble'],
+      ['id', 'terrain', 'city', 'rubble'],
+    ]
+  );
+}
 
 if (failures.length > 0) {
   process.stderr.write(
