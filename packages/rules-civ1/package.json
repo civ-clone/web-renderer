@@ -32,7 +32,7 @@
     "@civ-clone/core-game": "^0.1.17",
     "@civ-clone/core-government": "^0.1.6",
     "@civ-clone/core-player": "^0.1.10",
-    "@civ-clone/core-science": "^0.1.9",
+    "@civ-clone/core-science": "^0.1.11",
     "@civ-clone/core-terrain": "^0.1.4",
     "@civ-clone/library-government": "^0.1.2"
   }

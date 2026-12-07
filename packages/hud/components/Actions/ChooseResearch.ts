@@ -59,7 +59,9 @@ export class ChooseResearch extends Action {
           'Research'
         );
       },
-      rows: ChoiceRow[] = playerResearch.available.map(({ _: advance }) => {
+      rows: ChoiceRow[] = (
+        playerResearch.offered ?? playerResearch.available
+      ).map(({ _: advance }) => {
         const name = advanceName(advance, held(playerResearch, advance) + 1),
           cost = playerResearch.costs?.[advance],
           left = turns(advance);

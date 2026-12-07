@@ -261,6 +261,9 @@ export interface PlayerGovernment extends EntityInstance {
 
 export interface PlayerResearch extends EntityInstance {
   available: Entity[];
+  // The advances the player is offered to choose from, which a rule set's difficulty levels can make fewer than
+  //  `available` (Civ1's, from Warlord up, #174). Missing from an older engine: `available` stands in.
+  offered?: Entity[];
   complete: EntityInstance[];
   cost: Yield;
   // Keyed on advance name, only while choosing what to research next.
