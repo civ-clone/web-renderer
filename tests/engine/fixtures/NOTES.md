@@ -785,3 +785,18 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   50 the checksum moves (`fc68c6d8` → `c817efd1`), with the state and DTO hashes, the units (28 → 25), a city changing
   hands, and the random-call count (8867 → 8811). The DTO is also much smaller (82300 → 45404 objects). Turns 1 and 10
   are unchanged: checksums, hashes and random-call counts alike.
+
+## Accepted change: research and Barracks by difficulty level (#174)
+
+- **New rules (1231 → 1233 at every checkpoint):** a `Withheld` rule from civ1-science (on Chieftain, half of a computer
+  player's advances that a person lacks are withheld) and an `Offered` rule from civ1-science (from Warlord up, a
+  person's research menu leaves some advances out). civ1-science's rule that adds a city's research now has an id and
+  doubles a person's research on Chieftain, and civ1-city-improvement's Barracks `Cost` adds a person's upkeep from
+  Prince. Neither changes a count.
+- **The DTO grows** (turn 1 144977 → 148305 bytes, turn 10 446707 → 452213, turn 50 7888896 → 7912368), and its hashes
+  move, because every player's research now sends `offered` alongside `available`. This game is King with only
+  computer players, so none of the new rules applies. The checksums, state hashes and random-call counts are unchanged
+  at every checkpoint.
+- **The client transcript** is recorded again: research sends `offered`, and Civ1's cities and research send
+  `extraResearch` and `extraResearchFor` (what the research estimates add on Chieftain). Both are empty at King, so they
+  add nothing to the conformance DTO.

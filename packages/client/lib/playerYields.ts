@@ -1,7 +1,23 @@
-import { Player, Yield } from '@civ-clone/ui-protocol/types';
+import { City, PlayerResearch } from '@civ-clone/ui-protocol/types';
+import { reduceKnownYield } from './yieldMap';
 
-export const combinedYields = (player: Player) =>
-  player.cities.reduce(
-    (yields: Yield[], city) => yields.concat(city.yields),
-    []
+/**
+ * The research a player's `cities` give a turn toward `advance`, by name (the one `research` is researching, by default):
+ *  what their yields say, and on top what the rules count a second time toward it (Civ1's Chieftain, #174).
+ */
+export const researchPerTurn = (
+  cities: City[],
+  research: PlayerResearch,
+  advance: string | null = research.researching?._ ?? null
+): number => {
+  const countedTwice =
+    advance !== null && (research.extraResearchFor ?? []).includes(advance);
+
+  return cities.reduce(
+    (total, city) =>
+      total +
+      reduceKnownYield(city.yields, 'Research') +
+      (countedTwice ? city.extraResearch ?? 0 : 0),
+    0
   );
+};

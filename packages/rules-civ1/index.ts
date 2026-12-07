@@ -37,6 +37,7 @@ import autoBuild from '@civ-clone/civ1-city/lib/autoBuild';
 import { civilDisorder } from '@civ-clone/civ1-city-happiness/lib/cityStatus';
 import civilDisorderDeclared from './AdditionalData/civilDisorderDeclared';
 import conquestBonusFor from '@civ-clone/civ1-game-end/lib/conquestBonusFor';
+import extraResearchData from './AdditionalData/extraResearch';
 import eraData, { era, eraShares, eraSharesData } from './AdditionalData/era';
 import { levelOf } from '@civ-clone/civ1-difficulty/level';
 import { wonderHistory } from '@civ-clone/civ1-wonder/lib/wonderHistory';
@@ -104,7 +105,9 @@ export const register = (): void => {
     terrainMoveCost(),
     walledData(),
     eraData(),
-    eraSharesData()
+    eraSharesData(),
+    // What the research estimates add where research counts twice, on Chieftain (#174).
+    ...extraResearchData()
   );
   // The tradition each civilization's buildings are built in, for the 3D map.
   registerBuildingStyles();

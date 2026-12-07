@@ -14,9 +14,14 @@ export const turnsLeft = (
   data: { cost: { value: number }; progress: { value: number } },
   yields: Yield[],
   yieldName: string
+) => turnsAt(data, reduceKnownYield(yields, yieldName));
+
+// `turnsLeft`, at `net` a turn: for research, which can count for more than the cities' yields say (`researchPerTurn`).
+export const turnsAt = (
+  data: { cost: { value: number }; progress: { value: number } },
+  net: number
 ) => {
-  const net = reduceKnownYield(yields, yieldName),
-    remaining = data.cost.value - data.progress.value;
+  const remaining = data.cost.value - data.progress.value;
 
   // Done at the end of the turn, whatever comes in: progress already covers the cost.
   if (remaining <= 0) {

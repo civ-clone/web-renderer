@@ -12,6 +12,7 @@ import './lib/seed';
 import { BridgeBuilding, Gunpowder } from '@civ-clone/civ1-science/Advances';
 import { HOOVER_DAM_PLANT_RULE_PREFIX } from '@civ-clone/civ1-wonder/RuleIds';
 import { Musketman } from '@civ-clone/civ1-unit/Units';
+import { Chieftain, King } from '@civ-clone/civ1-difficulty/Difficulties';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
@@ -791,23 +792,64 @@ const check = async (): Promise<void> => {
     [[1, ['Desert']]]
   );
 
-  // In a game, Barracks say what applies now (#1310): with Gunpowder, 1 gold until Combustion, then 2.
+  // In a game, Barracks say what applies now (#1310): with Gunpowder, 1 gold until Combustion, then 2. From Prince
+  //  your Barracks cost 1 more (#174), so on King it's 2, then 3.
+  (
+    [
+      [
+        Chieftain,
+        [
+          [1, null, 'Combustion'],
+          [2, 'Combustion', null],
+        ],
+      ],
+      [
+        King,
+        [
+          [2, null, 'Combustion'],
+          [3, 'Combustion', null],
+        ],
+      ],
+    ] as const
+  ).forEach(([Level, upkeep]) =>
+    expect(
+      `with Gunpowder on ${Level.name}, Barracks cost ${upkeep[0][0]} gold until Combustion, then ${upkeep[1][0]}`,
+      civilopediaData(defaultGame, {
+        knows: (AdvanceType) => AdvanceType === Gunpowder,
+        difficulty: Level,
+      })
+        .find(({ key }) => key === 'Barracks')
+        ?.effects.filter(({ type }) => type === 'upkeep')
+        .map(({ value, from, until }) => [
+          value,
+          (from as { class?: string } | null | undefined)?.class ?? null,
+          (until as { class?: string } | null | undefined)?.class ?? null,
+        ]),
+      upkeep
+    )
+  );
+
+  // With no level, every band is listed: below Prince, Prince to King, and Emperor.
   expect(
-    'with Gunpowder, Barracks cost 1 gold until Combustion, then 2',
+    'with no level, Barracks list each band',
     civilopediaData(defaultGame, {
       knows: (AdvanceType) => AdvanceType === Gunpowder,
       difficulty: null,
     })
       .find(({ key }) => key === 'Barracks')
       ?.effects.filter(({ type }) => type === 'upkeep')
-      .map(({ value, from, until }) => [
+      .map(({ value, atLeast, below }) => [
         value,
-        (from as { class?: string } | null | undefined)?.class ?? null,
-        (until as { class?: string } | null | undefined)?.class ?? null,
+        (atLeast as { name?: string } | null | undefined)?.name ?? null,
+        (below as { name?: string } | null | undefined)?.name ?? null,
       ]),
     [
-      [1, null, 'Combustion'],
-      [2, 'Combustion', null],
+      [1, null, 'Prince'],
+      [2, 'Prince', 'Emperor'],
+      [3, 'Emperor', null],
+      [2, null, 'Prince'],
+      [3, 'Prince', 'Emperor'],
+      [4, 'Emperor', null],
     ]
   );
 

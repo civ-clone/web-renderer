@@ -8,7 +8,7 @@ import Cost from '@civ-clone/core-science/Rules/Cost';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 
 /**
- * The cost of each advance a player could research next, keyed on its name, so the research chooser can show how many
+ * The cost of each advance a player is offered to research next (#174), keyed on its name, so the research chooser can show how many
  * turns each would take (#15). `PlayerResearch#cost()` only holds the cost of the advance currently being researched,
  * and is `Infinity` between advances, which is exactly when the chooser opens.
  *
@@ -27,7 +27,7 @@ export const researchCosts = (
       }
 
       return playerResearch
-        .available()
+        .offered()
         .reduce(
           (
             costs: { [advance: string]: number },

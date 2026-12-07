@@ -1,22 +1,22 @@
-import { Player, PlayerResearch, Yield } from '@civ-clone/ui-protocol/types';
+import { Player, PlayerResearch } from '@civ-clone/ui-protocol/types';
 import {
   advanceNames,
   researchingName,
 } from '@civ-clone/ui-client/lib/advances';
 import { groupIcons } from '@civ-clone/ui-assets/lib/groupIcons';
-import { reduceKnownYield } from '@civ-clone/ui-client/lib/yieldMap';
 import Window from '@civ-clone/ui-component-window/Window';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import interfaceArt, {
   interfaceSpriteKey,
 } from '@civ-clone/ui-assets/lib/interfaceArt';
-import { combinedYields } from '@civ-clone/ui-client/lib/playerYields';
-import { turnsLeft } from '@civ-clone/ui-city/components/lib/cityYields';
+import { researchPerTurn } from '@civ-clone/ui-client/lib/playerYields';
+import { turnsAt } from '@civ-clone/ui-city/components/lib/cityYields';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import watchPlayer, { researchIds } from './lib/watchPlayer';
 
-const template = async (playerResearch: PlayerResearch, yields: Yield[]) => {
+// `perTurn` with what counts twice toward the advance too, where research can (#174).
+const template = async (playerResearch: PlayerResearch, perTurn: number) => {
   const researchIcon = await assetStore
     .shownAtURL(interfaceSpriteKey(groupIcons.Research), interfaceArt().ui.icon)
     .then((url) => `<img src="${url}">`);
@@ -31,10 +31,10 @@ const template = async (playerResearch: PlayerResearch, yields: Yield[]) => {
     })}</strong></p><p>${t('ScienceReport.progress', {
       progress: playerResearch.progress.value,
       total: playerResearch.cost.value,
-      turns: turnsLeft(playerResearch, yields, 'Research'),
+      turns: turnsAt(playerResearch, perTurn),
       context: playerResearch.researching ? 'researching' : 'notresearching',
     })}</p><p>${researchIcon} ${t('Progress.per-turn', {
-      count: reduceKnownYield(yields, 'Research'),
+      count: perTurn,
     })}</p><div class="discovered">${names
       .map((name) => `<div>${name}</div>`)
       .join('')}</div></div>`
@@ -79,9 +79,10 @@ export class ScienceReport extends Window {
   }
 
   override update() {
-    template(this.#player.research, combinedYields(this.#player)).then(
-      (template) => super.update(template)
-    );
+    template(
+      this.#player.research,
+      researchPerTurn(this.#player.cities, this.#player.research)
+    ).then((template) => super.update(template));
   }
 }
 
