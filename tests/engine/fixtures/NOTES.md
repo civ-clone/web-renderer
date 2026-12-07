@@ -800,3 +800,14 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
 - **The client transcript** is recorded again: research sends `offered`, and Civ1's cities and research send
   `extraResearch` and `extraResearchFor` (what the research estimates add on Chieftain). Both are empty at King, so they
   add nothing to the conformance DTO.
+
+## Accepted change: the last rules by difficulty level (#174)
+
+- **New rules (1233 → 1239 at every checkpoint):** two `Start` rules (civ1-wonder's, which gives the computer players
+  their Wonders, and civ1-enhanced's, which holds its set in force), a `Build` rule from civ1-wonder (a computer
+  player builds no Wonder while a person plays), a `KnowsCity` rule from simple-ai-client (the computer players come to
+  know a person's unseen cities) and two `SettlesHere` rules (a computer player's Settlers settling up against a
+  person's city: simple-ai-client's, and the one civ1-enhanced registers in its place).
+- Nothing else moves. This game has only computer players, and each of these rules asks for a person: the checksums,
+  state hashes, DTO sizes and random-call counts are unchanged at every checkpoint, and the client transcript is as it
+  was.
