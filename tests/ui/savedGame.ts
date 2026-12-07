@@ -17,8 +17,10 @@ import { installTilesets } from '@civ-clone/ui-assets/lib/tilesets';
 import { failStore, resetStore, storedRecords } from './lib/FakeStore';
 import {
   fileName,
+  PendingLoad,
   loadSaveFromFile,
   discardPendingSave,
+  provideSaveLoader,
   readPendingSave,
   savedTopologyId,
   takePendingSave,
@@ -208,6 +210,40 @@ const reset = () => {
       await discardPendingSave().then(readPendingSave),
     ]),
     JSON.stringify([retried, retried, null])
+  );
+
+  // On a page that can load a save where it is (#673), it is given the save and its seats: nothing is handed over, and
+  //  nothing reloads.
+  reset();
+
+  const here: PendingLoad[] = [];
+
+  provideSaveLoader((load): void => {
+    here.push(load);
+  });
+
+  await loadSaveFromFile(new File([retried], 'here.civ-clone.json'));
+
+  provideSaveLoader(null);
+
+  expect(
+    'a page that can load a save where it is is given it, with nothing handed over and no reload',
+    JSON.stringify([
+      here,
+      reloads,
+      storedRecords().get('civ-clone:pending-save') ?? null,
+      session.size,
+      alerts.length,
+    ]),
+    JSON.stringify([[{ data: retried, seats: {} }], 0, null, 0, 0])
+  );
+
+  await loadSaveFromFile(new File([retried], 'again.civ-clone.json'));
+
+  expect(
+    'and one that no longer can hands it over and reloads, as before',
+    JSON.stringify([here.length, reloads]),
+    JSON.stringify([1, 1])
   );
 
   // A plain-JSON save, as a browser with no `CompressionStream` writes.

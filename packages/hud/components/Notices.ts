@@ -21,9 +21,18 @@ export class Notices {
   // The notices whose city has been among the view's own in the data (#970).
   #citySeen = new Set<string>();
 
+  #endTurn = (): void => this.clear();
+
   constructor() {
     // A notice that arrives after the turn has ended (during another player's turn) is still there for the next one.
-    document.addEventListener('endturn', () => this.clear());
+    document.addEventListener('endturn', this.#endTurn);
+  }
+
+  /** Stops listening for the turn's end: the game has gone (#673), and the next one has notices of its own. */
+  dispose(): void {
+    document.removeEventListener('endturn', this.#endTurn);
+
+    this.clear();
   }
 
   // A watcher's turns end without End Turn (#607): the session clears them when its view changes, and rolls them as

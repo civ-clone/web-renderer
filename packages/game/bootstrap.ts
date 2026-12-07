@@ -2,15 +2,28 @@ import { t } from 'i18next';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import GameSession from './GameSession';
 import GameOverWindow from '@civ-clone/ui-reports/components/GameOverWindow';
+import { forgetCivilopedia } from '@civ-clone/ui-reports/components/Civilopedia';
 import { ObserverState } from '@civ-clone/ui-protocol/observer';
 import titleScreen from '@civ-clone/ui-menus/components/titleScreen';
 import {
+  PendingLoad,
+  handOverSave,
   downloadFile,
   saveFile,
   discardPendingSave,
+  provideSaveLoader,
   readPendingSave,
 } from '@civ-clone/ui-menus/lib/savedGame';
 import { keepSave } from '@civ-clone/ui-client/lib/browserSaves';
+import {
+  pageLeft,
+  provideMainMenuReturn,
+  returnToMainMenu,
+  whileOpen,
+} from '@civ-clone/ui-client/lib/mainMenu';
+import { isReplaceable } from '@civ-clone/ui-client/ReplaceableTransport';
+import { closeAllWindows } from '@civ-clone/ui-component-window/Window';
+import { stopGuarding } from '@civ-clone/ui-component-window/leaveGuard';
 import Notices from '@civ-clone/ui-hud/components/Notices';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
@@ -27,6 +40,7 @@ import prepareMapArt, {
 } from '@civ-clone/ui-menus/lib/mapArt';
 import { provideStartPreparation } from '@civ-clone/ui-client/lib/startPreparation';
 import { prepareMap3D } from './lib/map3d';
+import useDrawnArt from './lib/drawnArt';
 import setOptionDefaults from './app/options';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import {
@@ -37,13 +51,20 @@ import {
   uiThemeFrom,
 } from '@civ-clone/ui-widgets/lib/theme';
 import {
+  followMapArt,
   interfaceArt,
   provideInterfaceArt,
 } from '@civ-clone/ui-assets/lib/interfaceArt';
 import {
   applyInterface,
   currentInterface,
+  interfaceChoiceWaits,
 } from '@civ-clone/ui-platform/lib/interfaceMode';
+import {
+  setMapGrid,
+  setRuleSetTileset,
+} from '@civ-clone/ui-assets/lib/tilesets';
+import { allowLeaving } from '@civ-clone/ui-component-window/leaveGuard';
 import { installGlyphs } from '@civ-clone/ui-platform/lib/glyphs';
 import ReloadGuard from './app/ReloadGuard';
 import NotificationBar from './app/NotificationBar';
@@ -62,8 +83,29 @@ import EventSounds from '@civ-clone/ui-audio/eventSounds';
 const describe = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+// The page's own markup for the menu and the game, as `index.html` has it: a copy, kept from before anything is drawn
+//  into it, is what each game after the first is drawn into (#673).
+const MENU = '#mainmenu',
+  GAME = '#game';
+
 export class Renderer {
   #transport: Transport;
+  #queryParams = new URLSearchParams(window.location.search);
+  #debugFlags!: DebugFlags;
+  // Once a game is running, F5 is a leader-screen shortcut (TradeReport), not a reload; only Ctrl/Cmd+R stays a reload
+  //  from that point on. Until the game is left for the menu again.
+  #gameStarted = false;
+  // What listens for the game now open, or the menu before it: the page's receivers first, then the game's, which the
+  //  game adds. Run when the game is left.
+  #disposers: Array<() => void> = [];
+  // Made once the game data, and the map it draws on, have arrived.
+  #session: GameSession | null = null;
+  // The menu's and the game's markup, untouched: see `MENU`.
+  #pristine: { menu: Node | null; game: Node | null } | null = null;
+  // On its way back to the menu: asked twice (a key held on the button), it goes once.
+  #returning = false;
+  // The art the interface is drawn with on this page (#1063): a theme chosen since with other art waits for a new one.
+  #art: string[] = [];
 
   constructor(transport: Transport) {
     this.#transport = transport;
@@ -80,8 +122,8 @@ export class Renderer {
   }
 
   async #start(): Promise<void> {
-    const transport = this.#transport;
-    const queryParams = new URLSearchParams(window.location.search);
+    const transport = this.#transport,
+      queryParams = this.#queryParams;
 
     // The options first, and the look from them before anything is drawn, so nothing shows in the wrong colours
     //  first (#736, #706).
@@ -98,19 +140,16 @@ export class Renderer {
     );
     // The interface's art is the theme's (#1063), as it is now: what's drawn with it stays drawn, so a theme chosen with
     //  other art changes it at the next load.
-    const art = uiThemeArt(currentUiTheme());
+    const art = (this.#art = uiThemeArt(currentUiTheme()));
 
     provideInterfaceArt(() => art);
     applyColourScheme(options.get('colourScheme', 'system'));
     // The interface's glyphs, for every `glyph()` to refer to (#741).
     installGlyphs();
 
-    const debugFlags = new DebugFlags(
+    const debugFlags = (this.#debugFlags = new DebugFlags(
       parseBooleanParam(queryParams.get('debug'), false)
-    );
-    // Once a game is running, F5 is a leader-screen shortcut (TradeReport),
-    // not a reload; only Ctrl/Cmd+R stays a reload from that point on.
-    let gameStarted = false;
+    ));
 
     // Every sprite of the tilesets there are, decoded before anything is drawn from them (#730), and the ones whose
     //  sprites have all been imported installed, so their grids are offered (#97). A hosted set's sheet is fetched now
@@ -135,9 +174,176 @@ export class Renderer {
     // Silent without an ASOUND.CVL; with one, waits for the player's first key or click (#126).
     await music.init();
 
-    new ReloadGuard(() => gameStarted);
+    new ReloadGuard(() => this.#gameStarted);
 
     DebugPanel.automateLocalPlayer(debugFlags, transport);
+
+    // The way back to the menu from a game without a new page (#673), where the worker can be started again: Quit, a
+    //  game's ending, a game that can't be drawn. And a save chosen to load, from the menu or from a game, loaded the
+    //  same way. Anywhere else each stays a reload.
+    if (isReplaceable(transport)) {
+      provideMainMenuReturn((): void => this.#reopen(null));
+      provideSaveLoader((load): void => this.#reopen(load));
+    }
+
+    await this.#open(await readPendingSave(), true);
+  }
+
+  // Leaves the game, or a start that stopped, for the main menu, or for the save given, on this page (#673). After
+  //  whatever asked has returned: a game that can't be drawn asks from inside the worker's own message, which the
+  //  transport is still handing out.
+  #reopen(load: PendingLoad | null, handedOver: boolean = false): void {
+    if (this.#returning) {
+      return;
+    }
+
+    this.#returning = true;
+
+    // An interface, or a theme with other art, chosen during the game has been waiting for the next load, which is
+    //  this one: it takes a new page, as it always has, with the save handed over to it as before.
+    if (this.#needsNewPage()) {
+      if (load === null || handedOver) {
+        allowLeaving();
+        window.location.reload();
+
+        return;
+      }
+
+      // Said, and the page left as it is, still asking before it's left, when the save can't be handed over.
+      handOverSave(load.data, load.seats).catch((): void => {
+        this.#returning = false;
+      });
+
+      return;
+    }
+
+    queueMicrotask((): void => {
+      this.#close();
+      this.#returning = false;
+
+      void this.#open(load, handedOver);
+    });
+  }
+
+  // Whether what the player has chosen since the page started can only be drawn by a new page: another interface, whose
+  //  windows and slots are fixed as the page starts (#738), or a theme drawing with other interface art (#1063).
+  #needsNewPage(): boolean {
+    return (
+      interfaceChoiceWaits() ||
+      uiThemeArt(currentUiTheme()).join() !== this.#art.join()
+    );
+  }
+
+  // Takes down the game and everything the page set up for it, and leaves the page as it was before the menu was
+  //  first drawn, with a new worker: one worker plays one game, as it plays one set of plugins (#668).
+  #close(): void {
+    const session = this.#session,
+      transport = this.#transport,
+      // Each step on its own: a reload couldn't fail part of the way, and one step that throws here mustn't leave the
+      //  page with no menu and the old worker still playing.
+      attempt = (step: () => void): void => {
+        try {
+          step();
+        } catch (error) {
+          console.error(error);
+        }
+      };
+
+    this.#session = null;
+    this.#gameStarted = false;
+
+    // Whatever was still being readied for what was open is no longer wanted.
+    pageLeft();
+
+    // The game's own first, which runs the disposers too; then whatever is left, where there was no game yet.
+    attempt((): void => session?.dispose());
+    this.#disposers.splice(0).forEach(attempt);
+
+    // Its windows would stand over the menu, and what told of a start that stopped.
+    attempt(closeAllWindows);
+    attempt((): void =>
+      document
+        .querySelectorAll('dialog.start-failure')
+        .forEach((dialog) => dialog.remove())
+    );
+
+    attempt((): void => music.stop());
+    attempt(stopGuarding);
+    // What the last game's rules said of themselves isn't the next one's to read.
+    attempt((): void => forgetCivilopedia(transport));
+
+    // The interface's art is the theme's again, as on a fresh page: the game's map may have been drawn with other
+    //  art, which the interface followed (`GameSession`).
+    attempt((): void => {
+      // Nor is the last game's rule set's art, or its grid, the next one's.
+      setRuleSetTileset(null);
+      setMapGrid();
+      followMapArt(null);
+      // Nor the icons made for a 3D map.
+      useDrawnArt(false);
+      setTilesetSizes(interfaceArt());
+      void setCursor();
+    });
+
+    attempt((): void => this.#restorePage());
+
+    if (isReplaceable(transport)) {
+      attempt((): void => transport.replace());
+    }
+  }
+
+  // Keeps the menu's and the game's markup as the page has it, before anything is drawn into it.
+  #keepPage(): void {
+    this.#pristine ??= {
+      menu: document.querySelector(MENU)?.cloneNode(true) ?? null,
+      game: document.querySelector(GAME)?.cloneNode(true) ?? null,
+    };
+  }
+
+  // Puts a copy of the markup kept in place of what the menu and a game have drawn into. The menu is taken out of the
+  //  page as a game starts, and goes back before the game's.
+  #restorePage(): void {
+    if (this.#pristine === null) {
+      return;
+    }
+
+    const { menu, game } = this.#pristine;
+
+    document.querySelector(MENU)?.remove();
+
+    if (game !== null) {
+      document.querySelector(GAME)?.replaceWith(game.cloneNode(true));
+    }
+
+    if (menu !== null) {
+      const before = document.querySelector(GAME);
+
+      if (before === null) {
+        document.body.prepend(menu.cloneNode(true));
+      } else {
+        before.before(menu.cloneNode(true));
+      }
+    }
+
+    document.getElementById('notification')?.replaceChildren();
+  }
+
+  // The menu, and the game it leads to: every receiver for it, listening before the worker is told anything. Once as
+  //  the page starts, with the save waiting to be loaded, if one is; and again each time a game is left for the menu.
+  //  `handedOver` for a save that waited in the browser's storage for this page, which is forgotten once it is sent: one
+  //  chosen on this page was never kept there, and what is there may be another tab's (#1155).
+  async #open(
+    pendingLoad: PendingLoad | null,
+    handedOver: boolean = false
+  ): Promise<void> {
+    const transport = this.#transport,
+      queryParams = this.#queryParams,
+      debugFlags = this.#debugFlags;
+
+    // Whether this is still what the page has open, asked after each wait: it may have gone on to something else.
+    const stillOpen = whileOpen();
+
+    this.#keepPage();
 
     // Whether a save is waiting to be loaded and its load not yet sent: a start that stops then can go back to the menu
     //  without it, as well as try again (#1114).
@@ -147,10 +353,9 @@ export class Renderer {
       const elements = appElements(),
         notifications = new Notifications(),
         notices = new Notices(),
-        // Read here so the welcome window can be skipped — a loaded game is
+        // Read as the page started, so the welcome window can be skipped — a loaded game is
         // not a new one — and forgotten once its load is sent, so a reload
         // tries again a load that stopped before then (#1114).
-        pendingLoad = await readPendingSave(),
         pendingSave = pendingLoad === null ? null : pendingLoad.data,
         // The list, or the classic menu (#749).
         mainMenu = new (titleScreen.current())(
@@ -168,12 +373,17 @@ export class Renderer {
         buildSidebar(sidebar, elements);
       }
 
-      // Made once the game data, and the map it draws on, have arrived. The
-      //  choice windows' receiver below, registered before then, forgets the
-      //  keys kept for a unit through it.
-      let gameSession: GameSession | null = null;
+      // The session is made once the game data, and the map it draws on, have arrived. The choice windows' receiver
+      //  below, registered before then, forgets the keys kept for a unit through it.
+      const transportDisposers = this.#disposers;
 
-      const transportDisposers: Array<() => void> = [];
+      // What the menu and the game keep outside the page's markup: gone with them.
+      transportDisposers.push(
+        (): void => notifications.dispose(),
+        (): void => notices.dispose(),
+        (): void => mainMenu.remove(),
+        (): void => sounds.dispose()
+      );
 
       // A game nobody here plays is watched (#607): the worker says so, with the players to see it as, before the first
       //  `gameData`. Kept for the session to build on, and for the ending, which is then nobody's own.
@@ -267,51 +477,59 @@ export class Renderer {
         )
       );
 
-      transportDisposers.push(notificationBar.listen(transport));
+      transportDisposers.push(notificationBar.listen(transport), (): void =>
+        notificationBar.dispose()
+      );
 
-      // From the start: a load or a new game can fail before there is a game to show (#470).
-      transportDisposers.push(WorkerFailures.listen(transport));
+      // From the start: a load or a new game can fail before there is a game to show (#470). A load that failed leaves nothing to show: back to the menu, on this page where that can be.
+      transportDisposers.push(
+        WorkerFailures.listen(transport, {
+          reload: (): void => returnToMainMenu(),
+        })
+      );
 
       transportDisposers.push(
         ChoiceHandler.listen(transport, {
-          clearKeys: (): void => gameSession?.clearKeys(),
+          clearKeys: (): void => this.#session?.clearKeys(),
           debugFlags,
-          meeting: (meeting): void => gameSession?.meeting(meeting),
+          meeting: (meeting): void => this.#session?.meeting(meeting),
           sounds,
         })
       );
 
-      transport.receiveOnce(
-        'gameData',
-        (
-          // The map as it arrived: the transport does not rebuild it, so that
-          // it is rebuilt once, here (#333).
-          objectMap: ObjectMap
-        ): void => {
-          gameSession = new GameSession({
-            elements,
-            transport,
-            notifications,
-            notices,
-            haltedUnits,
-            debugFlags,
-            notificationBar,
-            pendingSave,
-            cheatsEnabled: parseBooleanParam(queryParams.get('cheat'), false),
-            observer: (): ObserverState | null => observerState,
-            setGameStarted: (): void => {
-              gameStarted = true;
-              // The title menu's music fades as the game begins (#126).
-              if (!endingHeard) {
-                music.stop();
-              }
-            },
-            transportDisposers,
-            sounds,
-          });
+      transportDisposers.push(
+        transport.receiveOnce(
+          'gameData',
+          (
+            // The map as it arrived: the transport does not rebuild it, so that
+            // it is rebuilt once, here (#333).
+            objectMap: ObjectMap
+          ): void => {
+            const session = (this.#session = new GameSession({
+              elements,
+              transport,
+              notifications,
+              notices,
+              haltedUnits,
+              debugFlags,
+              notificationBar,
+              pendingSave,
+              cheatsEnabled: parseBooleanParam(queryParams.get('cheat'), false),
+              observer: (): ObserverState | null => observerState,
+              setGameStarted: (): void => {
+                this.#gameStarted = true;
+                // The title menu's music fades as the game begins (#126).
+                if (!endingHeard) {
+                  music.stop();
+                }
+              },
+              transportDisposers,
+              sounds,
+            }));
 
-          gameSession.start(objectMap);
-        }
+            session.start(objectMap);
+          }
+        )
       );
 
       // Last, because the worker starts hydrating the moment it is told to and
@@ -334,7 +552,18 @@ export class Renderer {
         await prepareSavedMapArt(transport, save);
         await prepareMap3D();
 
-        await discardPendingSave();
+        if (!stillOpen()) {
+          return;
+        }
+
+        if (handedOver) {
+          await discardPendingSave();
+
+          if (!stillOpen()) {
+            return;
+          }
+        }
+
         loadWaiting = false;
 
         // Marks a DevTools timeline or `performance.getEntriesByType('mark')` can read, for where a load's time goes
@@ -348,13 +577,25 @@ export class Renderer {
       }
     } catch (e) {
       console.error(e);
+
+      // What stopped was left for something else, which says for itself how it goes.
+      if (!stillOpen()) {
+        return;
+      }
+
       showStartFailure(
         e,
         document.body,
-        undefined,
+        // A save that was being loaded is tried again as it is, on this page where that can be (#673): the one that
+        //  waited as the page started is still waiting for a reload (#1114).
+        loadWaiting && pendingLoad !== null && isReplaceable(transport)
+          ? (): void => this.#reopen(pendingLoad, handedOver)
+          : undefined,
         loadWaiting
           ? (): void =>
-              void discardPendingSave().finally(() => window.location.reload())
+              void (
+                handedOver ? discardPendingSave() : Promise.resolve()
+              ).finally(() => returnToMainMenu())
           : null
       );
     }

@@ -28,6 +28,14 @@ export class NotificationBar {
     }, 4000);
   }
 
+  /** Empties the line now and drops its timer: the game has gone (#673), and the next one's message is its own. */
+  dispose(): void {
+    window.clearTimeout(this.#timer);
+
+    this.#timer = undefined;
+    this.#notificationArea.textContent = '';
+  }
+
   // Returns the disposer for `Renderer`'s `transportDisposers`.
   listen(transport: Transport): () => void {
     return transport.receive(

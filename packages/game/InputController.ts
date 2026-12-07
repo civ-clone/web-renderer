@@ -153,7 +153,7 @@ export class InputController {
     on(document, 'keyup', this.#keyupListener);
   }
 
-  // Not called yet: the listener has always lasted as long as the page, and the `pagehide` teardown leaves it.
+  // With the game (`GameSession#dispose`): left listening, a game left for the main menu would go on taking the keys.
   dispose(): void {
     off(document, 'keydown', this.#listener);
     off(document, 'keyup', this.#keyupListener);

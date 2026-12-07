@@ -75,6 +75,8 @@ import {
 } from '@civ-clone/ui-assets/lib/interfaceArt';
 import { mapTileset } from '@civ-clone/ui-assets/lib/tilesets';
 import { setCursor, setTilesetSizes } from './app/assets';
+import { hideTooltip } from '@civ-clone/ui-component-tooltip/Tooltip';
+import { returnToMainMenu } from '@civ-clone/ui-client/lib/mainMenu';
 
 // One game, from its first `gameData` (#344): the welcome, the map, the active unit, the panels, the menu, the debug
 //  panel and the keyboard, the render pair, the order each update runs in, and the game's receivers.
@@ -82,6 +84,9 @@ import { setCursor, setTilesetSizes } from './app/assets';
 // `start` registers every receiver synchronously, before it returns: the worker sends a `gameDataPatch` or
 //  `turnStarted` straight after `gameData`, and one that arrived before its receiver would be lost. Nothing in it may
 //  `await`.
+//
+// `dispose` takes it all down again (#673): at `pagehide`, as it always was, and when the game is left for the main menu
+//  with the page staying, where anything left listening would go on answering for a game that has gone.
 //
 // What belongs to the page rather than the game (the reload guard, which reads whether the game has started; the
 //  choice windows; the save and game over receivers; the notification bar) is made in `Renderer` and handed in.
@@ -105,7 +110,7 @@ export type GameSessionDeps = {
   observer?: () => ObserverState | null;
   // Once a game is running, F5 is a leader-screen shortcut: the reload guard reads this live.
   setGameStarted: () => void;
-  // The page's transport disposers, which the `pagehide` teardown runs: the game's are added after them.
+  // The page's transport disposers, which `dispose` runs: the game's are added after them.
   transportDisposers: Array<() => void>;
   // The game's moments as Civ1's tunes (#126): the welcome, and each notice as it's shown. Not for a game being
   //  watched, which is nobody's own to hear.
@@ -153,6 +158,18 @@ export class GameSession {
   #firstTurnStarted: boolean = true;
   // The help as the game is played (#1295), for a game of the player's own: made with the interface.
   #tips: GameTips | null = null;
+  // `#buildDebugPanel`'s and `#bindKeyboard`'s, kept for `dispose`.
+  #debugPanel: DebugPanel | null = null;
+  #inputController: InputController | null = null;
+  #disposed: boolean = false;
+  // `pagehide`, not `beforeunload`: the leave guard can still cancel an unload after `beforeunload`, and a page
+  //  restored from the back/forward cache comes back as it was. Tearing down in either case left a game with nothing
+  //  listening to the worker.
+  #pageHidden = (event: PageTransitionEvent): void => {
+    if (!event.persisted) {
+      this.dispose();
+    }
+  };
 
   constructor(deps: GameSessionDeps) {
     this.#deps = deps;
@@ -166,6 +183,40 @@ export class GameSession {
   /** Forgets the keys kept for a unit: the choice windows' receiver, registered before the game, calls this. */
   clearKeys(): void {
     this.#unitController?.clearKeys();
+  }
+
+  /**
+   * Takes down everything the game set up: the map, the debug panel, the keyboard, and every disposer, the page's first
+   *  and then the game's in the order they were added. Once: as the page goes, or as the game is left for the main menu
+   *  (#673). A game whose start stopped part of the way is taken down as far as it got.
+   */
+  dispose(): void {
+    if (this.#disposed) {
+      return;
+    }
+
+    this.#disposed = true;
+
+    window.removeEventListener('pagehide', this.#pageHidden);
+
+    // Each on its own: one that throws mustn't leave the rest standing, on a page that goes on to another game.
+    const attempt = (step: () => void): void => {
+      try {
+        step();
+      } catch (error) {
+        console.error(error);
+      }
+    };
+
+    // Unset where `start` stopped before making them.
+    attempt((): void => (this.#mapView as MapRenderer | undefined)?.dispose());
+    attempt((): void => this.#debugPanel?.dispose());
+    attempt((): void => this.#inputController?.dispose());
+    // One open over the map would otherwise stay, with nothing left to close it.
+    attempt(hideTooltip);
+
+    // Emptied as they run: the page's own teardown runs what is left, which is then nothing.
+    this.#deps.transportDisposers.splice(0).forEach(attempt);
   }
 
   // Each phase in turn (#869), all of them synchronous: see the note at the top of this file. Once for a session:
@@ -197,9 +248,9 @@ export class GameSession {
       this.#helpAsItsPlayed();
       this.#buildInterface(observer);
 
-      const debugPanel = this.#buildDebugPanel();
+      this.#debugPanel = this.#buildDebugPanel();
 
-      this.#tearDownOnPageHide(debugPanel);
+      window.addEventListener('pagehide', this.#pageHidden);
       this.#noteEndTurnSent();
       this.#stopRenderingOnTearDown();
       this.#followUpdates();
@@ -240,7 +291,7 @@ export class GameSession {
       window.alert(unsupportedGridMessage(topologyId ?? 'square'));
 
       allowLeaving();
-      window.location.reload();
+      returnToMainMenu();
 
       return false;
     }
@@ -445,7 +496,7 @@ export class GameSession {
         : null,
       unitController = new ActiveUnitController({
         arrivalClosed: (): void => {
-          if (!gameState.waiting()) {
+          if (!this.#disposed && !gameState.waiting()) {
             gameState.update();
           }
         },
@@ -570,26 +621,6 @@ export class GameSession {
     });
   }
 
-  // Everything the game set up is taken down as the page goes.
-  #tearDownOnPageHide(debugPanel: DebugPanel): void {
-    const { transportDisposers } = this.#deps,
-      mapView = this.#mapView;
-
-    // `pagehide`, not `beforeunload`: the leave guard can still cancel an unload after `beforeunload`, and a
-    //  page restored from the back/forward cache comes back as it was. Tearing down in either case left a
-    //  game with nothing listening to the worker.
-    window.addEventListener('pagehide', (event) => {
-      if (event.persisted) {
-        return;
-      }
-
-      mapView.dispose();
-      debugPanel.dispose();
-
-      transportDisposers.forEach((dispose) => dispose());
-    });
-  }
-
   // An End Turn sent by hand is noted, so that auto end of turn doesn't send another.
   #noteEndTurnSent(): void {
     const { transportDisposers } = this.#deps;
@@ -624,6 +655,7 @@ export class GameSession {
       data = gameState.data();
 
     if (
+      !this.#disposed &&
       !this.#endTurnSent &&
       // Not while the trade rates are being tried out, or their answer is on its way: moving them can clear the disorder
       //  that held the turn, and the figures until the answer are from before them (#1058).
@@ -671,7 +703,8 @@ export class GameSession {
   }
 
   #scheduleRender(): void {
-    if (this.#renderFrame !== null) {
+    // Not for a game taken down: a window of its own closing afterwards (an arrival's) mustn't draw it again.
+    if (this.#disposed || this.#renderFrame !== null) {
       return;
     }
 
@@ -1141,7 +1174,7 @@ export class GameSession {
       mapView = this.#mapView,
       hud = this.#hud!;
 
-    new InputController({
+    this.#inputController = new InputController({
       actionArea,
       data: () => gameState.data(),
       gameMenu: this.#gameMenuItem,

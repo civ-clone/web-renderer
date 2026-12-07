@@ -2,7 +2,8 @@
 //  for an Escape that isn't cancelled, and when closing a notice opens the next one in the same keydown, it closed that
 //  one too, with no cancelable `cancel`: it stayed in the page, not drawn, holding the keys, and no more notices were
 //  shown. So Escape and Enter are cancelled where a window acts on them, and a dialog the browser closes anyway is
-//  closed properly, or shown again if it can't be closed (the Game Over window).
+//  closed properly, or shown again if it can't be closed (the Game Over window). And every window open can be closed at
+//  once, for a game that is left with the page staying (#673).
 //
 // linkedom has no `<dialog>` behaviour, so the browser's part is played here: `close()` on the element, then its own
 //  `close` event.
@@ -13,7 +14,7 @@ import './lib/interfaces';
 
 import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
-import Window from '@civ-clone/ui-component-window/Window';
+import Window, { closeAllWindows } from '@civ-clone/ui-component-window/Window';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import i18next from 'i18next';
 
@@ -306,6 +307,32 @@ const run = async (): Promise<void> => {
   expect('and is shown once that window has closed', others(), [false]);
 
   closeNotice();
+
+  // A game left for the menu with the page staying (#673): every window goes, one that can't be closed by the player
+  //  and one that opens as another closes included.
+  const under = new Window('Under', 'Body'),
+    over = new Window('Over', 'Body', { canClose: false, modal: true }),
+    overHeard = closesHeard(over);
+
+  let next: Window | null = null;
+
+  over.on('close', (): void => {
+    next ??= new Window('Next', 'Body');
+  });
+
+  closeAllWindows();
+
+  expect(
+    'every window open is closed, each as its own close does',
+    [
+      inPage(under),
+      inPage(over),
+      overHeard.count,
+      next === null ? null : inPage(next),
+      document.querySelectorAll('dialog.window:not(.ui-window-ghost)').length,
+    ],
+    [[false, false], [false, false], 1, [false, false], 0]
+  );
 
   applyInterface('classic', null);
 

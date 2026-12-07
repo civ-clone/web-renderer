@@ -560,6 +560,87 @@ const inGame = async (page) => {
   return false;
 };
 
+// A press as the menus take it: their items act on `pointerup`.
+const PRESS = `
+  const press = (element) =>
+    ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach((type) =>
+      element.dispatchEvent(
+        new (type.startsWith('pointer') ? PointerEvent : MouseEvent)(type, {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+        })
+      )
+    );
+`;
+
+// Chooses `item` from the game menu, in either interface.
+const gameMenu = async (page, item) => {
+  await page.run(
+    `${PRESS} press(document.querySelector('#game-menu button'));`
+  );
+  await until(
+    page,
+    `${PRESS}
+    const row = [...document.querySelectorAll('[role=menuitem]')].find((row) =>
+      row.textContent.trim().startsWith(${JSON.stringify(item)})
+    );
+
+    if (!row) {
+      return false;
+    }
+
+    press(row);
+
+    return true;`,
+    { timeout: 5_000, every: 100 }
+  );
+};
+
+// Answers the confirmation that is open with OK.
+const confirm = (page) =>
+  until(
+    page,
+    `const ok = [...document.querySelectorAll('dialog.window[open] button')].find(
+      (button) => button.textContent.trim() === 'OK'
+    );
+
+    if (!ok) {
+      return false;
+    }
+
+    ok.click();
+
+    return true;`,
+    { timeout: 5_000, every: 100 }
+  );
+
+// Clicks the first `selector` in the window with class `name`, once it is open.
+const clickIn = (page, name, selector) =>
+  until(
+    page,
+    `const found = document.querySelector('dialog.window.${name}[open] ${selector}');
+
+    if (!found) {
+      return false;
+    }
+
+    found.click();
+
+    return true;`,
+    { timeout: 10_000, every: 100 }
+  );
+
+// How many windows with class `name` one press of `key` opens: none where nothing takes the key.
+const answers = async (page, key, name) => {
+  await page.key(key, KEY_CODES[key]);
+  await sleep(600);
+
+  return page.run(
+    `return document.querySelectorAll('dialog.window.${name}[open]').length;`
+  );
+};
+
 const main = async () => {
   const checks = [],
     check = (description, passed, detail = '') =>
@@ -709,6 +790,67 @@ const main = async () => {
           JSON.stringify(await page.run(openWindows))
         );
 
+        // Quit and Load Game without a new page (#673): the game is taken down, the menu comes back, and a save loads
+        //  into a second game, all on the page that was there. Something only this page has says it is the same one.
+        await page.run(`window.smokePage = 'kept';`);
+        await gameMenu(page, 'Save Game');
+
+        check(
+          `${mode}: the game is saved in the browser`,
+          await until(
+            page,
+            `return /Saved in this browser/.test(document.getElementById('notification').textContent);`,
+            { timeout: 10_000 }
+          )
+        );
+
+        await gameMenu(page, 'Quit');
+        await confirm(page);
+
+        check(
+          `${mode}: Quit brings the title menu back, with nothing of the game left`,
+          await until(
+            page,
+            `return document.querySelector('#mainmenu button') !== null &&
+              document.querySelector('#game.active') === null &&
+              document.querySelector('dialog[open]') === null;`,
+            { timeout: 10_000 }
+          ),
+          JSON.stringify(await page.run(openWindows))
+        );
+        check(
+          `${mode}: on the page that was there`,
+          (await page.run(`return window.smokePage;`)) === 'kept'
+        );
+        check(
+          `${mode}: and no report answers its key there`,
+          !(await answers(page, 'F1', 'city-status'))
+        );
+
+        await page.run(`
+          [...document.querySelectorAll('#mainmenu button')]
+            .find((button) => /^Load/i.test(button.textContent.trim()))
+            .click();
+        `);
+        await clickIn(page, 'load-game-window', 'tr button');
+        await clickIn(page, 'resume-game-window', 'button.resume');
+
+        check(
+          `${mode}: the save loads into a game there, whose reports answer their keys`,
+          await inGame(page)
+        );
+        check(
+          `${mode}: still on the same page`,
+          (await page.run(`return window.smokePage;`)) === 'kept'
+        );
+        check(
+          `${mode}: and a report opens once for one press, not once for each game there has been`,
+          (await answers(page, 'F1', 'city-status')) === 1,
+          JSON.stringify(await page.run(openWindows))
+        );
+
+        await page.key('Escape', KEY_CODES.Escape);
+
         check(
           `${mode}: nothing went wrong on the way`,
           unexpected(page).length === 0,
@@ -854,7 +996,7 @@ const main = async () => {
   }
 
   process.stdout.write(
-    `PASS ${NAME} (${checks.length} checks: both interfaces load a save, open every report and a city; an older save loads; site data blocked; a worker's errors are heard)\n`
+    `PASS ${NAME} (${checks.length} checks: both interfaces load a save, open every report and a city, and quit and load again on the same page; an older save loads; site data blocked; a worker's errors are heard)\n`
   );
 };
 
