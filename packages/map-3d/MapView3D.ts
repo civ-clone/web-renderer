@@ -643,7 +643,8 @@ export class MapView3D implements MapRenderer {
   #stopBlink: () => void = (): void => {};
   #yieldsShown = false;
   // Whether the yields drawn are out of date (`#showYields`), and which are drawn: every square's (`all`), or those of
-  //  the squares lit for the city the mouse rests on, by key; or none (`null`).
+  //  the squares the city the mouse rests on works, or all those of the city whose screen is open, by key; or none
+  //  (`null`).
   #yieldsStale = true;
   #yieldsDrawn: string | null = null;
   // Each square's yields laid out, by `x,y`, or nothing where it yields nothing, and the yields they're of: kept until
@@ -2537,19 +2538,20 @@ export class MapView3D implements MapRenderer {
         city ? workedSquares(city, (u, v) => this.world.get(u, v)) : []
       );
       // Those whose yields are shown: the squares it works, as the mouse rests on it; and, with its screen opened onto
-      //  the map, where squares are worked and freed, all its own that the player has seen. What one never seen yields
-      //  the city isn't for the map to tell, as `y` doesn't; one seen while it's lit is, as any tiles taken work these
-      //  out again.
+      //  the map, where squares are worked and freed, all its own. Of either, only those the player has seen: what one
+      //  never seen yields the city isn't for the map to tell, as `y` doesn't; one seen while it's lit is, as any
+      //  tiles taken work these out again.
       this.#workedRadius = new Set(
-        !city
+        (!city
           ? []
           : this.#held?.shown
-          ? citySquares(city).filter((key) => {
-              const [u, v] = key.split(',').map(Number) as [number, number];
+          ? citySquares(city)
+          : [...this.#worked]
+        ).filter((key) => {
+          const [u, v] = key.split(',').map(Number) as [number, number];
 
-              return this.world.get(u, v).terrain._ !== 'Unknown';
-            })
-          : this.#worked
+          return this.world.get(u, v).terrain._ !== 'Unknown';
+        })
       );
     }
 

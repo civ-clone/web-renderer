@@ -5605,7 +5605,8 @@ expect(
     runFrames();
     workedSet.splice(0);
 
-    // Every square's yields shown (`y`) and hidden again while it's lit: 0,1's own, then none on it again, not worked.
+    // Every square's yields shown (`y`) and hidden again while it's lit: 0,1's own, then none on it again, not worked,
+    //  with those of 1,1, which is, still there.
     const iconsOn = (key: string) =>
       (yieldsAt() ?? []).find(([at]) => at === key)?.[1] ?? 0;
 
@@ -5616,7 +5617,7 @@ expect(
 
     hovered.toggleYields();
     runFrames();
-    toggled.push(iconsOn('0,1'));
+    toggled.push(iconsOn('0,1'), iconsOn('1,1'));
 
     // With less motion, a battle on its own square, under the pointer, then a key: the hover over, the pointer's band
     //  back on 1,1, as it gave way to the squares Ur works, not to the light alone.
@@ -6039,7 +6040,7 @@ expect(
     battlesLit.length = 0;
 
     expect(
-      'the squares a city works lit as the mouse rests on it, once a tooltip would open: those it works, as one band, the pointer’s band giving way, with what each of those yields it, and not what the squares it doesn’t work would; a battle’s light on one in its place till it’s gone; one no longer worked, no longer lit, its yields still shown; nothing given again for frames with nothing changed; the band laid again on land changed under it; every square’s own yields with `y`, and the city’s again without; after a battle on its own square, a key ends it and the pointer’s band is back; none once the mouse has left',
+      'the squares a city works lit as the mouse rests on it, once a tooltip would open: those it works, as one band, the pointer’s band giving way, with what each of those yields it, and not what the squares it doesn’t work would; a battle’s light on one in its place till it’s gone; one no longer worked, no longer lit, its yields gone too; nothing given again for frames with nothing changed; the band laid again on land changed under it; every square’s own yields with `y`, and the city’s again without; after a battle on its own square, a key ends it and the pointer’s band is back; none once the mouse has left',
       [
         beforeDwell,
         dwelt,
@@ -6072,7 +6073,7 @@ expect(
         [0, 0],
         [true],
         [true],
-        [1, 0, 0],
+        [1, 0, 0, 2],
         [[null], [true], null],
         [null],
       ]
