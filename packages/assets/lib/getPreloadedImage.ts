@@ -65,6 +65,10 @@ export const getPreloadedImage = (
   return missingImagePlaceholder;
 };
 
+/** The decoded sprite kept by the whole key `key`, or null: for one that is no tileset's, as one drawn in code. */
+export const spriteAt = (key: string): CanvasImageSource | null =>
+  sprites.get(key) ?? null;
+
 /**
  * Whether `tileset`'s sprite `path` is loaded, without reporting it missing: for drawing code that takes an optional
  *  sprite when the player has imported it and another one when not (#999).

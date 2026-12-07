@@ -10,6 +10,7 @@ import {
 import {
   hasPreloadedImage,
   onPreloadedImagesChanged,
+  spriteAt,
 } from './getPreloadedImage';
 
 // The interface's art (#1063): the icons, citizens, meters, cursors and textures every screen draws, and the map draws
@@ -225,6 +226,17 @@ export const useDrawnSprites = (
 /** Where the interface's sprite `name` is kept when it's one drawn in code (`useDrawnSprites`), or null. */
 export const drawnSpriteKey = (name: string): string | null =>
   drawnSprites.get(name) ?? null;
+
+/**
+ * The picture of the interface's sprite `name` when it's one drawn in code, for what draws it on a canvas; or null,
+ *  for one that isn't, or isn't there yet. Much larger than a sheet's sprite: it's to be fitted to where it goes, and
+ *  smoothed.
+ */
+export const drawnSpriteImage = (name: string): CanvasImageSource | null => {
+  const key = drawnSpriteKey(name);
+
+  return key === null ? null : spriteAt(key);
+};
 
 /**
  * Where the interface's sprite `name` is drawn from: its drawing in code, while there is one (`useDrawnSprites`); the

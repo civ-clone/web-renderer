@@ -445,6 +445,10 @@ export class AssetStore extends Store<{
    *  made again at the size it's shown at for an `<img>` (`shownAtURL`).
    */
   setDrawn(sprites: ReadonlyMap<string, DrawnSprite>): void {
+    // What's drawn from already, without the drawings there were.
+    const loaded = new Map(this.#loaded);
+
+    this.#drawn.forEach((_, key) => loaded.delete(key));
     this.#drawn = new Map(sprites);
     this.#hosted.set(
       DRAWN_MARK,
@@ -457,7 +461,7 @@ export class AssetStore extends Store<{
     );
     this.#cachedScaledImages.clear();
     this.#cachedURLs.clear();
-    this.#show(new Map(this.#loaded));
+    this.#show(loaded);
   }
 
   /**
