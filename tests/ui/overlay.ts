@@ -1260,6 +1260,7 @@ expect(
       laidWith({ improvements: [{ _: 'Irrigation' }] }),
       laidWith({ goodyHut: { _: 'GoodyHut' } }),
       laidWith({ improvements: [{ _: 'Mine' }] }),
+      laidWith({ rubble: { player: null, broken: 0.3 } }),
     ],
     // A special there stays beside the pond: Civ1 puts a shield on half its rivers.
     [specialHeads, , special] = laidWith({
@@ -1272,7 +1273,7 @@ expect(
     );
 
   expect(
-    'on the land as it’s laid, a lone river on bare ground is a pond with its reeds, bulrushes and ducks, dug out wide, with a special too; built on (a city, its fields, a goody hut, a mine), a pool, with none, its land not dug out so far; with a set’s duck given it, that drawn instead',
+    'on the land as it’s laid, a lone river on bare ground is a pond with its reeds, bulrushes and ducks, dug out wide, with a special too; built on (a city, its fields, a goody hut, a mine, a city’s rubble), a pool, with none, its land not dug out so far; with a set’s duck given it, that drawn instead',
     [
       bareHeads,
       bareDucks,
@@ -1288,6 +1289,7 @@ expect(
       true,
       true,
       [
+        [false, false],
         [false, false],
         [false, false],
         [false, false],

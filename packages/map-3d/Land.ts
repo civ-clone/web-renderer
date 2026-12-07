@@ -278,15 +278,16 @@ class Land {
             .edgeDirections()
             .map((direction) => topology.neighbour(x, y, direction))
             .filter((square): square is [number, number] => square !== null),
-        // A city on it, hidden with the towns or not, as the land's the same either way; ground it's cleared or holds
-        //  (fields, a fort, a mine: `CLEARED`, `UNBUILT`); a goody hut: a river on its own there's a pool, not a pond, so
-        //  none of them stands in its water. A special stays beside a pond, if smaller: Civ1 puts a shield on half its
-        //  rivers.
+        // A city on it, or its rubble, hidden with the towns or not, as the land's the same either way; ground it's
+        //  cleared or holds (fields, a fort, a mine: `CLEARED`, `UNBUILT`); a goody hut: a river on its own there's a
+        //  pool, not a pond, so none of them stands in its water. A special stays beside a pond, if smaller: Civ1 puts
+        //  a shield on half its rivers.
         builtAt: (x, y) => {
           const tile = world.get(x, y);
 
           return (
             Boolean(tile.city) ||
+            Boolean(tile.rubble) ||
             Boolean(tile.goodyHut) ||
             [...CLEARED, ...UNBUILT].some((name) => has(tile, name))
           );
