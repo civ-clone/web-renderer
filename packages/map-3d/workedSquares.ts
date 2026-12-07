@@ -1,5 +1,5 @@
-// The squares a city works, lit on the 3D map while the mouse rests on it (docs/3d-renderer.md §4.6, plan 3.5), as
-//  its screen covers the map while it's open (#1444): a band on each, as the square under the pointer has
+// The squares a city works, lit on the 3D map while the mouse rests on it (docs/3d-renderer.md §4.6, plan 3.5), and
+//  while its screen is opened onto the map (#1444): a band on each, as the square under the pointer has
 //  (`highlight.ts`), in two tones of blue (`litColours`), apart from the pointer's warm white, a battle's orange and
 //  the active unit's ring; and what each of its squares would yield it, worked or not. Only where the game says which
 //  city works a square (`workedBy`) and which squares are a city's, as it does for the player's own cities. Pure: the

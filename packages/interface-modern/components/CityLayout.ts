@@ -30,6 +30,7 @@ import {
 } from '@civ-clone/ui-city/components/lib/cityYields';
 import {
   renderMap,
+  renderMapSquares,
   renderYields,
 } from '@civ-clone/ui-city/components/lib/cityParts';
 import { growthLimitText } from '@civ-clone/ui-client/components/lib/city';
@@ -539,6 +540,29 @@ const renderCityMap = (
   return map;
 };
 
+// The middle column: the city's map, or, where the screen can open onto the map (the 3D map, #1444), an opening the
+//  map shows the city through, with a button over each of its squares (`renderMapSquares`), which the map keeps over
+//  the squares as it draws them. The city's own map is drawn as well, for where the screen is laid out without the
+//  opening (the stylesheet shows one or the other): the map looks for the opening, and shows the city in it while
+//  it's there.
+const renderCentre = (city: CityData, context: CityScreenContext): Node[] => {
+  const map = renderCityMap(city, context);
+
+  if (context.onMap === null) {
+    return [map];
+  }
+
+  const { element, squares } = renderMapSquares(city, context.transport),
+    opening = s('<div class="ui-city-opening"></div>', element);
+
+  // Another screen's opened onto the map already.
+  if (!context.onMap.show(city, opening, squares)) {
+    return [map];
+  }
+
+  return [opening, map];
+};
+
 /** The new city screen (#746), for `City`'s `layout`. */
 export const cityLayout: CityLayout = {
   render: (city, context) =>
@@ -556,7 +580,7 @@ export const cityLayout: CityLayout = {
           renderTradeRoutes(city),
           renderUnits(city, context)
         ),
-        s('<div class="ui-city-centre"></div>', renderCityMap(city, context)),
+        s('<div class="ui-city-centre"></div>', ...renderCentre(city, context)),
         s(
           '<div class="ui-city-right"></div>',
           renderProduction(city, context),

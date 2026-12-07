@@ -286,8 +286,8 @@ layers [verified]. The game used a small part of it:
 - **The portal, passed on:** the HUD (`Hud` takes `portal` and `world`), the unit panel, the city list, the game menu,
   the cheats and the city openers all hold the game's portal. Between them they call `openCity` and `setCenter`
   (`showCityOnMap.ts`, `CityStatus`, `UnitCard` and the reports, for example).
-- **The city screen:** it stays 2D, but sizes its own map from the game portal's `zoom()` and `nativeTileSize()`
-  (`cityParts.ts`).
+- **The city screen:** it draws its own map in 2D, sized from the game portal's `zoom()` and `nativeTileSize()`
+  (`cityParts.ts`). On the 3D map, the new interface's screen opens onto the map instead (`holdCity`, §2.2).
 
 That use is now two interfaces, which both views implement (slice 0.1). Both are in `packages/map`, so the 3D view's
 package can implement them without depending on the game's:
@@ -316,7 +316,8 @@ package can implement them without depending on the game's:
   - **The HUD, reports and menus:** `openCity` and `setCenter`; `center` (the cheats); `playerId` and `transport`
     (the city openers).
   - **The active unit's controller:** `isVisible`, `setCenter` and `render`.
-  - **The city screen:** `zoom`, `scale` and `nativeTileSize` to size its map, and the `activate-unit` event.
+  - **The city screen:** `zoom`, `scale` and `nativeTileSize` to size its map, the `activate-unit` event, and
+    `holdCity`, which only a map that can show a city through an opening in the screen has (#1444).
   - **Options:** `zoom`, `setZoom`, `lockVerticalEdges` and `setLockVerticalEdges`.
   - **The cheats:** the `tile-clicked` event.
 
@@ -342,6 +343,36 @@ And:
 ### 2.2 What stays 2D
 
 - **The city screen's map:** it builds a `Portal` of its own [verified: `packages/city/components/lib/cityParts.ts`].
+- **As built, the city screen opened onto the map** (#1444; `MapPortal#holdCity`, `MapView3D#holdCity`,
+  `camera/frame.ts`), the new interface's screen for one of the player's own cities:
+  - **The opening:** the screen's middle column is clear, and the window paints nothing itself, so the map behind shows
+    through it: the stylesheet paints the window's colour on what's round the opening instead (`_ui-city.scss`). Nothing
+    is stacked over anything.
+  - **The camera:** brought round so the city and every square it may work are in the opening, as large as they'll go
+    (`framed`): turned as the player had it, looking down at least 65°. It glides to a city, and to the next as the
+    screen steps to it; it follows the opening at once as the window is dragged, maximised or resized, which the view
+    sees by looking at the opening's place each frame while a screen is held, as nothing tells it a window has moved.
+  - **The squares:** those the city works are lit, and each of its squares shows what it would yield the city, as when
+    the mouse rests on a city (§4.6), for as long as the screen is open. A button for each square lies over it in the
+    opening, clipped to the square's outline as the camera shows it, so a click or a touch on a square works it or frees
+    it, and Tab and Enter do too (#854), the keyboard's ring drawn round the square itself. The arrow keys go to the
+    nearest square that way on the screen, however the camera's turned and whatever the grid, a hexagonal one too.
+  - **Whose camera:** while the city's shown, the game's own centring (`setCenter`) is kept for later. When the screen
+    closes the camera goes back to the distance and pitch it had, looking where it did, or where the game last asked. If
+    the player has moved or turned the camera meanwhile, it stays where they've put it, drawn back to the distance and
+    pitch it had; if they've changed the distance too, it stays just as it is, and that distance is kept as theirs. The
+    distance brought in for a city never is. A screen taken out of the page without closing is let go as if it had
+    closed.
+  - **Where there's no opening:** laid out narrower than 60em or shorter than 30em, the screen draws the city's own 2D
+    map, and the camera isn't moved: both are in the page, and the stylesheet shows one. It does the same where
+    something other than the map lies just under the middle of the opening, as a window the screen was opened over would
+    (`#openingCovered`, which marks the opening `data-covered`); what's over the screen, as its own production list is,
+    doesn't count. Something under a corner of the opening, as a notice at the edge of the page can be once the window's
+    dragged over it, still shows through. A rival's city (a Diplomat's investigation), the classic interface's screen,
+    and a second screen opened while another's city is shown, draw their own map too; a screen that isn't showing its
+    city gives way to the next.
+  - **What the opening doesn't show that the 2D map does:** the squares another city works or an enemy occupies aren't
+    marked as unworkable, though each button's label says so.
 - **The minimap and the overview:** these draw the world, not the view. Today the overview gets its tiles by riding
   in `GamePortal`'s layer list, which `portal.build()` feeds (`MapView2D.ts`), and the square grid's minimap reads the
   portal's `rawVisibleRange()` for its box [verified: `packages/map-square/Minimap.ts`]. The 3D view keeps a 2D
@@ -852,8 +883,8 @@ blended across squares.
 
 - **Grid lines,** an option (off by default): lines along each square's outline, laid on the land, drawn from the
   layout.
-- **The square under the pointer** gets a soft highlight in its outline. The squares a city works get one too, while
-  the mouse rests on the city, as its screen covers the map while it's open (#1444).
+- **The square under the pointer** gets a soft highlight in its outline. The squares a city works get one too, while the
+  mouse rests on the city, and while its screen is opened onto the map (§2.2, #1444).
 - **As built, the square under the pointer** (first part, `highlight.ts`):
   - **What:** a band of warm light inside its outline, `HIGHLIGHT.width` (0.09) wide all round, its inner corners where
     the bands along each side meet, as bright as `HIGHLIGHT.edge` (0.55) at the outline and fading smoothly to none at
@@ -887,7 +918,8 @@ blended across squares.
   - **When:** while the mouse rests on a city's square, or its banner, from when its tooltip would open, 0.4 s on,
     whether or not there's a tooltip, till the hover ends as a tooltip's does (the mouse moving off, leaving the map, a
     press or a key, the camera moving, other players' moves, a menu opening). Not for a touch, nor from the keyboard,
-    which can't rest on a city (#1444).
+    which can't rest on a city. And for as long as a city's screen is opened onto the map (§2.2, #1444), for that city,
+    whatever the mouse rests on.
   - **Which:** the squares of the city's own (`City#tiles`) that say it works them (`Tile#workedBy`), its own square
     among them, read from the tiles rather than the city's `tilesWorked`, as each square's patch says when that
     changes, though the city's own isn't sent in an automated turn. Only the player's own cities: a rival's city has no

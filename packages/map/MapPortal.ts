@@ -20,6 +20,25 @@ export type CityOpener = {
   open(city: CityData, portal: MapPortal): void;
 };
 
+/** One of a city's squares on its screen: where it is on the world, and the button that works it there. */
+export type CitySquare = { x: number; y: number; button: HTMLElement };
+
+/**
+ * A city's screen opened onto the map (#1444): the map shows the screen's city through an opening in it, rather than
+ *  the screen drawing a map of its own.
+ */
+export type CityOnMap = {
+  /**
+   * Brings `city` and the squares it may work into view in `opening`, an element of the screen the map shows through,
+   *  lights the squares it works, and keeps `squares`' buttons over their squares as they're drawn. Again for each
+   *  time the screen is drawn, and for another city as the screen steps to it. Whether the map does: not while
+   *  another screen is opened onto it, when the screen draws its own map.
+   */
+  show(city: CityData, opening: HTMLElement, squares: CitySquare[]): boolean;
+  /** The screen has closed: the map goes back to where it was, or to wherever it's been asked to look since. */
+  release(): void;
+};
+
 /** What others hear from the map, or tell it. */
 export type MapPortalEvents = {
   // A unit chosen to act: on the map, or in a city screen's units (`activate-unit` is emitted on the game's portal).
@@ -39,6 +58,11 @@ export interface MapPortal {
     event: K,
     ...args: MapPortalEvents[K]
   ): void;
+  /**
+   * For a city's screen to open onto the map (`CityOnMap`), where the map can show a city through one: the 3D map
+   *  does, and the 2D map doesn't, so its city screens draw the city's map themselves.
+   */
+  holdCity?(): CityOnMap;
   /** Whether the square is in view, `margin` squares in from the edges, and not under what floats over the map. */
   isVisible(x: number, y: number, margin?: number): boolean;
   /** Whether the view stops at the top and bottom rows rather than wrapping over the poles. */

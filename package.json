@@ -175,6 +175,7 @@
     "test:cover": "node tools/run-suite.js ui cover",
     "test:debug-world": "node tools/run-suite.js ui debugWorld",
     "test:orbit": "node tools/run-suite.js ui orbit",
+    "test:frame": "node tools/run-suite.js ui frame",
     "test:walks": "node tools/run-suite.js ui walks",
     "test:battles": "node tools/run-suite.js ui battles",
     "test:fly-over": "node tools/run-suite.js ui flyOver",

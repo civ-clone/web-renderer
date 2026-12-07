@@ -19,7 +19,7 @@ import CityBuildAvailable from '@civ-clone/ui-protocol/Requests/CityBuildAvailab
 import { openCityBuild } from './choices';
 import CityNameWindow from './CityNameWindow';
 import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
-import MapPortal from '@civ-clone/ui-map/MapPortal';
+import MapPortal, { CityOnMap } from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
@@ -168,6 +168,10 @@ const heldNoteId = (city: CityData): string => `city-held-${city.id}`,
 /** What a layout of the city screen is given to draw it with: the screen's own actions, for its buttons and clicks. */
 export interface CityScreenContext {
   portal: MapPortal;
+  // For a layout that opens the screen onto the map rather than drawing the city's map itself (#1444), where the map
+  //  can show a city through one, as the 3D map can: none on the 2D map, nor for a rival's city, which the map may
+  //  not have as it was sent.
+  onMap: CityOnMap | null;
   transport: Transport;
   // A rival's city, as a Diplomat investigates it (#58): shown, with nothing to change.
   readOnly: boolean;
@@ -220,6 +224,7 @@ export class City extends Window {
   ) {
     const context: CityScreenContext = {
       portal,
+      onMap: readOnly ? null : portal.holdCity?.() ?? null,
       transport,
       readOnly,
       chooseProduction: () => this.changeProduction(),
@@ -492,6 +497,8 @@ export class City extends Window {
   }
 
   override close(): void {
+    // The map goes back to where it was, if the screen was opened onto it (#1444).
+    this.#context.onMap?.release();
     this.#unwatch?.();
     this.#stopFollowingArt();
 
