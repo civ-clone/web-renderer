@@ -211,6 +211,19 @@ export const renderYields = (
 const plain = (key: string, options: TOptions = {}): string =>
   t(key, { ...options, interpolation: { escapeValue: false } });
 
+// What a square is to the city: its own, one another city works (`taken`), one it works, or one free to work.
+const squareState = (
+  tile: PlayerTile,
+  city: CityData
+): 'city' | 'taken' | 'worked' | 'free' =>
+  tile.id === city.tile.id
+    ? 'city'
+    : tile.workedBy !== null && tile.workedBy.id !== city.id
+    ? 'taken'
+    : city.tilesWorked.some(({ id }) => id === tile.id)
+    ? 'worked'
+    : 'free';
+
 // A square in words, for the button over it: what it is, whether the city works it, and what it yields.
 const squareLabel = (tile: PlayerTile, city: CityData): string => {
   const { terrain } = tile,
@@ -232,14 +245,7 @@ const squareLabel = (tile: PlayerTile, city: CityData): string => {
           value,
         })
       ),
-    state =
-      tile.id === city.tile.id
-        ? 'city'
-        : tile.workedBy !== null && tile.workedBy.id !== city.id
-        ? 'taken'
-        : city.tilesWorked.some(({ id }) => id === tile.id)
-        ? 'worked'
-        : 'free';
+    state = squareState(tile, city);
 
   return plain(`CitySquares.${state}`, {
     square,
@@ -375,6 +381,9 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
     // One stop for Tab: the city's own square, until another has had the focus.
     button.setAttribute('tabindex', '-1');
     button.dataset.own = String(tile.id === city.tile.id);
+    // What the square is to the city, as its label says in words: for a stylesheet to mark one it can't work where
+    //  the map under the buttons doesn't (the 3D map, #1692).
+    button.dataset.state = squareState(tile, city);
     button.setAttribute('aria-label', squareLabel(tile, city));
     button.addEventListener('click', () => toggle(tile));
 
