@@ -131,7 +131,7 @@ is meant to move it.
 `npm test` (`tools/test-all.js`) runs every script named `test:*` in
 `package.json`, and the two type-checks, as many at a time as the machine has
 cores; `--jobs 1` runs them one after another, and `--shard 1/2` runs the first
-of two even shares, as CI's two test jobs do. The longest suites start first,
+of two even shares, as CI's four test jobs do with four. The longest suites start first,
 and are shared out between shards back and forth (`LONGEST_FIRST` in
 `tools/test-all.js`, worth keeping up to date when a suite grows). A new suite
 needs its `test:<name>` script and nothing else: there is no list to add it to.
@@ -147,10 +147,10 @@ loads the same save as one from before a plugin was renamed, and opens the
 page with site data blocked, failing on any error the page reports. It is not
 part of `npm test`; the test workflow runs it after the build.
 
-Open a pull request against `main`. The test workflow runs
-`npm run prettier:check`, the same `npm test`, then the build and
-`npm run test:browser` (a pull request that only changes docs runs none of
-it), and merging to `main`
+Open a pull request against `main`. The test workflow runs the same `npm test`
+in four jobs, a quarter each, and beside them `npm run prettier:check`, the
+build and `npm run test:browser`, then takes the build as the deploy does (a
+pull request that only changes docs runs none of it), and merging to `main`
 deploys to civ.one. **Commit messages are the release
 notes**: every commit body on `main` is shown to players in the game's release
 window, one bullet per paragraph, so write it for a player ("When choosing your

@@ -82,8 +82,8 @@ expect(
     second.filter((name) => name.startsWith('test:')).slice(0, 2),
   ],
   [
-    ['test:overlay', 'test:banks'],
-    ['test:chunks', 'test:townsHidden'],
+    ['test:overlay', 'test:townsHidden'],
+    ['test:chunks', 'test:sprawl'],
   ]
 );
 expect(
