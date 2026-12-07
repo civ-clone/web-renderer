@@ -797,3 +797,6 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   move, because every player's research now sends `offered` alongside `available`. This game is King with only
   computer players, so none of the new rules applies. The checksums, state hashes and random-call counts are unchanged
   at every checkpoint.
+- **The client transcript** is recorded again: research sends `offered`, and Civ1's cities and research send
+  `extraResearch` and `extraResearchFor` (what the research estimates add on Chieftain). Both are empty at King, so they
+  add nothing to the conformance DTO.

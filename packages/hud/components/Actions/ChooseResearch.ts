@@ -7,7 +7,7 @@ import Action from './Action';
 import { ChoiceRow } from '@civ-clone/ui-component-choice-window/ChoiceWindow';
 import Transport from '@civ-clone/ui-client/Transport';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
-import { combinedYields } from '@civ-clone/ui-client/lib/playerYields';
+import { researchPerTurn } from '@civ-clone/ui-client/lib/playerYields';
 import {
   advanceName,
   held,
@@ -16,7 +16,7 @@ import {
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import {
-  turnsLeft,
+  turnsAt,
   yieldIcon,
 } from '@civ-clone/ui-city/components/lib/cityYields';
 import entryDetails from '../lib/choiceDetails';
@@ -39,15 +39,16 @@ export class ChooseResearch extends Action {
 
   override activate(): void {
     const playerResearch = this.value(),
-      yields = this.#player ? combinedYields(this.#player) : null,
+      player = this.#player,
+      // Each at its own rate, as research can count for more toward some advances than others (#174).
       turns = (advance: string): number | null => {
         const cost = playerResearch.costs?.[advance];
 
-        if (yields === null || cost === undefined) {
+        if (player === null || cost === undefined) {
           return null;
         }
 
-        return turnsLeft(
+        return turnsAt(
           {
             ...playerResearch,
             cost: {
@@ -55,8 +56,7 @@ export class ChooseResearch extends Action {
               value: cost,
             },
           },
-          yields,
-          'Research'
+          researchPerTurn(player.cities, playerResearch, advance)
         );
       },
       rows: ChoiceRow[] = (

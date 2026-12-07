@@ -82,6 +82,7 @@ const cityYielding = (gold: number, research: number) => ({
     cities = [cityYielding(5, 4), cityYielding(-8, 2)],
     researching = 'Writing' as string | null,
     progress = 12,
+    extraResearchFor = undefined as string[] | undefined,
   }: {
     actions?: PlayerAction[];
     government?: string;
@@ -90,6 +91,7 @@ const cityYielding = (gold: number, research: number) => ({
     cities?: object[];
     researching?: string | null;
     progress?: number;
+    extraResearchFor?: string[];
   } = {}): Player =>
     ({
       id: 'Player-1',
@@ -102,6 +104,7 @@ const cityYielding = (gold: number, research: number) => ({
         cost: { value: 60 },
         progress: { value: progress },
         researching: researching === null ? null : { _: researching },
+        extraResearchFor,
       },
       treasuries: [{ yield: { _: 'Gold' }, value: gold }],
     } as unknown as Player);
@@ -376,6 +379,31 @@ const run = async (): Promise<void> => {
       false
     );
     expect('and is signed', text(element, '.gold .detail'), '+6 / turn');
+  }
+
+  {
+    // Research that counts twice toward the advance (Civ1's Chieftain, #174): 6 a turn and 6 more, 48 bulbs to go.
+    const doubled = (extraResearchFor: string[]) =>
+      build(
+        player({
+          cities: [
+            { ...cityYielding(5, 4), extraResearch: 4 },
+            { ...cityYielding(-8, 2), extraResearch: 2 },
+          ],
+          extraResearchFor,
+        })
+      );
+
+    expect(
+      'research counting twice toward the advance counts in its turns',
+      text(doubled(['Writing']), '.research .detail'),
+      '4 turns'
+    );
+    expect(
+      'but not toward another advance',
+      text(doubled(['Alphabet']), '.research .detail'),
+      '8 turns'
+    );
   }
 
   {
