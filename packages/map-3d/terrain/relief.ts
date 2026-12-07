@@ -241,10 +241,11 @@ type Square = {
  * A city's harbour (#1467): the land cut down under its quay, so the sea comes in to `water` out from its middle along
  *  the way to its quay's middle, and its docks have room before a ship there, however steep the land it stands on. A
  *  strip `half` either side of that way, the land falling `slope` for each unit out, to no deeper than `floor`, eased
- *  in over `edge` past its sides and from `from` to `to` out, so the town inside its walls stands as it was. Only
- *  where the land's over the sea's level, and only on the city's own square and the sea's beside it: the shallows
- *  are as they were, and the land on another square beside a corner quay too. On flatter land, whose sea comes in
- *  nearer than `water`, it cuts nothing.
+ *  in over `edge` past its sides, from `from` to `to` out, so the town inside its walls stands as it was, and off
+ *  again from the quay's middle to `beyond` past it, so a far shore across the water isn't cut. Only where the land's
+ *  over `floor`, so the cove runs on through the shallows to meet the sea's bed without a step, and only on the
+ *  city's own square and its quay's: the land on another square beside the quay is as it was. On flatter land, whose
+ *  sea comes in nearer than `water`, it cuts little more than the shallows.
  */
 export const HARBOUR_CUT = {
   water: 0.55,
@@ -254,6 +255,7 @@ export const HARBOUR_CUT = {
   edge: 0.1,
   from: 0.4,
   to: 0.48,
+  beyond: 0.2,
 } as const;
 
 /** How far a peak can stand off its square's middle, and a terrain's colour reach past its edge, in world units. */
@@ -2122,6 +2124,9 @@ export const createRelief = ({
 
   const offsets = [offsetsFor(0), offsetsFor(1)];
 
+  // The offsets from a square, by its row's parity, of its neighbours and itself: the cities whose quays it may be.
+  const neighbours = [0, 1].map((parity) => offsetsWithin(parity, furthest));
+
   // Each square's outline, from its middle, by its row's parity: (`u`, `v`) by turns.
   const outlines = [0, 1].map((parity) => {
     const [cu, cv] = layout.centre(0, parity);
@@ -2179,9 +2184,8 @@ export const createRelief = ({
     return least;
   };
 
-  // The land at (`u`, `v`) as it would be with no rivers: what their levels are taken from.
   // The land's height `height` at (`u`, `v`), on the square at (`x0`, `y0`), `own`, with the harbours of the cities
-  //  near it cut into it (`HARBOUR_CUT`): its own city's, or, at sea, those of the cities whose quays it may be.
+  //  near it cut into it (`HARBOUR_CUT`): its own city's, or, at sea, that of each city beside it whose quay it is.
   const harbourCut = (
     u: number,
     v: number,
@@ -2190,53 +2194,62 @@ export const createRelief = ({
     own: Square,
     height: number
   ): number => {
-    if (height <= 0 || (own.quay === null && !own.water)) {
+    if (height <= HARBOUR_CUT.floor || (own.quay === null && !own.water)) {
       return height;
     }
 
+    const { water, slope, floor, half, edge, from, to, beyond } = HARBOUR_CUT,
+      ownAt = index(x0, y0),
+      cities: (readonly [number, number])[] =
+        own.quay === null ? neighbours[y0 & 1] ?? [] : [[0, 0]];
+
     let cut = height;
 
-    (own.quay === null ? offsets[y0 & 1] ?? [] : [[0, 0] as const]).forEach(
-      ([dx, dy]) => {
-        const x = x0 + dx,
-          y = y0 + dy,
-          at = index(x, y),
-          quay = at === null ? null : squares[at]?.quay ?? null;
+    for (const [dx, dy] of cities) {
+      const x = x0 + dx,
+        y = y0 + dy,
+        at = index(x, y),
+        quay = at === null ? null : squares[at]?.quay ?? null;
 
-        if (quay === null) {
-          return;
-        }
-
-        const [cu, cv] = layout.centre(x, y),
-          [mu, mv] = layout.centre(x + quay[0], y + quay[1]),
-          length = Math.hypot(mu - cu, mv - cv);
-
-        if (length === 0) {
-          return;
-        }
-
-        const au = (mu - cu) / length,
-          av = (mv - cv) / length,
-          out = (u - cu) * au + (v - cv) * av,
-          aside = Math.abs((v - cv) * au - (u - cu) * av),
-          { water, slope, floor, half, edge, from, to } = HARBOUR_CUT,
-          // Where it's cut to, and how much of that, past its sides and short of its start, it's eased off.
-          eased =
-            (1 - smooth(half, half + edge, aside)) * smooth(from, to, out);
-
-        if (eased <= 0) {
-          return;
-        }
-
-        const depth = Math.max(floor, slope * (water - out));
-
-        cut = Math.min(cut, height + (depth - height) * eased);
+      // At sea, only a city whose quay this square is.
+      if (
+        quay === null ||
+        (own.quay === null && index(x + quay[0], y + quay[1]) !== ownAt)
+      ) {
+        continue;
       }
-    );
+
+      const [cu, cv] = layout.centre(x, y),
+        [mu, mv] = layout.centre(x + quay[0], y + quay[1]),
+        length = Math.hypot(mu - cu, mv - cv);
+
+      if (length === 0) {
+        continue;
+      }
+
+      const au = (mu - cu) / length,
+        av = (mv - cv) / length,
+        out = (u - cu) * au + (v - cv) * av,
+        aside = Math.abs((v - cv) * au - (u - cu) * av),
+        // How much of the cut there is: eased off past its sides, short of its start, and past the quay's middle.
+        eased =
+          (1 - smooth(half, half + edge, aside)) *
+          smooth(from, to, out) *
+          (1 - smooth(length, length + beyond, out));
+
+      if (eased <= 0) {
+        continue;
+      }
+
+      const depth = Math.max(floor, slope * (water - out));
+
+      cut = Math.min(cut, height + (depth - height) * eased);
+    }
 
     return cut;
   };
 
+  // The land at (`u`, `v`) as it would be with no rivers: what their levels are taken from.
   const landAt = (u: number, v: number): GroundSample => {
     const [x0, y0] = layout.tileAt(u, v),
       own = index(x0, y0),

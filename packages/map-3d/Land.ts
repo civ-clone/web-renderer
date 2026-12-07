@@ -299,8 +299,8 @@ class Land {
           );
         },
         // Where a city's quay is, as its docks find it (`quayOf`, from the sea squares beside it), where its harbour's
-        //  cut into the land (#1467), across an edge: any city's, hidden with the towns or not, as the land's the same
-        //  either way.
+        //  cut into the land (#1467), across an edge: any coastal city's, with a Harbour or not, hidden with the towns
+        //  or not, as the land's the same either way and gives none of that away.
         quayAt: (x, y) => {
           if (!world.get(x, y).city) {
             return null;
@@ -318,7 +318,8 @@ class Land {
               {
                 centre: this.layout.centre(x, y),
                 toward: ([dx, dy]) => this.layout.centre(x + dx, y + dy),
-              } as Parameters<typeof quayOf>[0],
+                owns: () => false,
+              },
               sea
             );
 

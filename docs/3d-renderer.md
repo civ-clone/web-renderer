@@ -2381,19 +2381,19 @@ Landmark buildings replace ordinary lots near the middle:
     reaches as far as a pier reads the land, so a land change near enough to reshape where it meets the sea lets go of a
     chunk kept while the towns are hidden (`t`); the land's own rebuild lays it again.
   - **Its harbour** (`HARBOUR_CUT` in `terrain/relief.ts`, #1467): a coastal city's land is cut down toward its quay,
-    where that's across an edge, so the sea comes in to 0.55 out from its middle along the way there, however steep
-    the land it stands on. Hills and Mountains run further out into the sea than flatter land, their coast past 0.7
-    out, which would leave no room for a pier before a ship at the sea square's middle; cut, it's about 0.6 on every
-    grid. The cut's a strip 0.22 either side of the way to the quay's middle, eased off over 0.1 past its sides and
-    from 0.4 to 0.48 out, so the town inside its walls stands as it was; the land in it falls 1 for each unit out, to
-    no deeper than 0.02 under the sea's level. It's cut only where the land's over the sea's level, and only on the
-    city's own square and the sea's beside it, so the shallows are as they were, and so is the land on the other
-    squares beside it. Flatter land, whose coast is nearer, is barely touched: on the hex grid, a little of the dry
-    land within 0.05 of the water's edge comes down. A quay on a corner has room as it is, and a cut toward it would
-    leave the land on the squares beside that corner standing between it and the sea, so there's none there. It's
-    part of the land (`ReliefSource#quayAt`), so the land's mesh, the water over it, its shore's foam, and all that
-    stands on it see it alike. It's any city's, a rival's too, and stays when the towns are hidden (`t`), as the land
-    is the same either way.
+    where that's across an edge, so the sea comes in to 0.55 out from its middle along the way there, however steep the
+    land it stands on. Hills and Mountains run further out into the sea than flatter land, their coast past 0.7 out,
+    which would leave no room for a pier before a ship at the sea square's middle. The cut's a strip 0.22 either side of
+    the way to the quay's middle, eased off over 0.1 past its sides, from 0.4 to 0.48 out, so the town inside its walls
+    stands as it was, and from the quay's middle to 0.2 past it, so a far shore across a narrow inlet isn't cut. The
+    land in it falls 1 for each unit out, to no deeper than 0.02 under the sea's level, and runs on through the shallows
+    to meet the sea's bed there without a step. It's cut only on the city's own square and its quay's, so the land on
+    the other squares beside it is as it was. Flatter land, whose coast is nearer, is barely touched: on the hex grid, a
+    little of the dry land within 0.05 of the water's edge comes down. A quay on a corner has room as it is, and a cut
+    toward it would leave the land on the squares beside that corner standing between it and the sea, so there's none
+    there. It's part of the land (`ReliefSource#quayAt`), so the land's mesh, the water over it, its shore's foam, and
+    all that stands on it see it alike. It's any coastal city's, with a Harbour or not, a rival's too, and stays when
+    the towns are hidden (`t`), as the land is the same either way and gives none of that away.
   - **What:** a deck 0.06 wide, 0.018 over the water, with bollards along both its edges, built in the city's era
     (`DOCK_LOOKS`): timber on timber piles to the medieval, with no era too; a stone mole built up from the sea's
     floor in the renaissance; and concrete on concrete piles with a head across its end, for ships to lie alongside,
