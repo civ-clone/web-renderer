@@ -10,7 +10,7 @@ import './lib/seed';
 import '@civ-clone/ui-worker-client/Game';
 import { Chieftain, King } from '@civ-clone/civ1-difficulty/Difficulties';
 import { River } from '@civ-clone/civ1-world/Terrains';
-import { Anarchy } from '@civ-clone/civ1-government/Governments';
+import { Anarchy, Despotism } from '@civ-clone/civ1-government/Governments';
 import City from '@civ-clone/core-city/City';
 import Client from '@civ-clone/core-client/Client';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
@@ -18,6 +18,7 @@ import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import { Research } from '@civ-clone/civ1-science/Yields';
 import { Scientist } from '@civ-clone/library-city/Specialists';
+import { SetiProgram } from '@civ-clone/civ1-wonder/Wonders';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
 import { Greek, Roman } from '@civ-clone/civ1-civilization/Civilizations';
 import Added from '@civ-clone/core-player/Rules/Added';
@@ -151,6 +152,17 @@ const run = async (): Promise<void> => {
     [Known!.name],
   ]);
 
+  // The SETI Program adds half as much again, after the doubling: not doubled itself.
+  const beforeSeti = research(ours);
+
+  defaultGame.wonders.register(new SetiProgram(ours, defaultGame.rules));
+
+  expect(
+    "the SETI Program's share isn't counted twice",
+    [research(ours), additional(ours, 'extraResearch')],
+    [beforeSeti + Math.floor(beforeSeti / 2), beforeSeti]
+  );
+
   expect(
     "a computer player's: nothing",
     [
@@ -168,6 +180,7 @@ const run = async (): Promise<void> => {
     undefined
   );
 
+  defaultGame.playerGovernments.getByPlayer(us).set(new Despotism());
   defaultGame.difficulty.set(King);
 
   expect('above Chieftain: nothing', sent(), [undefined, undefined]);
