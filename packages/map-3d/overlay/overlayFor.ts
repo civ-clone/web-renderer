@@ -30,7 +30,7 @@ import {
 export type OverlayNeighbour = {
   offset: readonly [number, number];
   tile: Pick<Tile, 'city' | 'improvements'> &
-    Partial<Pick<Tile, 'terrain' | 'x' | 'y'>>;
+    Partial<Pick<Tile, 'rubble' | 'terrain' | 'x' | 'y'>>;
   // Beside a sea square, a city's pier (`docks.ts`'s `pierOf`), where it has one: the square its quay's street runs
   //  down to (`quayOf`), by its offset from the sea square, [0, 0] for that one, and the side of the street it's on.
   //  None where it has none, or the quay's neither that square nor one of its neighbours.
@@ -230,11 +230,12 @@ export const has = (tile: Pick<Tile, 'improvements'>, name: string): boolean =>
 /** Ground cleared of what grows there: fields, a fortress, an airbase. A pond's not on it either (`Land`). */
 export const CLEARED = ['Irrigation', 'Farmland', 'Fortress', 'Airbase'];
 
-/** The woods `tile` grows (`Growth#canopy`), or none: none on a city's lot, or on cleared ground. */
+/** The woods `tile` grows (`Growth#canopy`), or none: none on a city's lot or its rubble, or on cleared ground. */
 export const woodsOf = (
-  tile: Pick<Tile, 'improvements'> & Partial<Pick<Tile, 'city' | 'terrain'>>
+  tile: Pick<Tile, 'improvements'> &
+    Partial<Pick<Tile, 'city' | 'rubble' | 'terrain'>>
 ): string | null =>
-  tile.city || CLEARED.some((name) => has(tile, name))
+  tile.city || tile.rubble || CLEARED.some((name) => has(tile, name))
     ? null
     : growthOf(tile.terrain?._ ?? 'Unknown')?.canopy ?? null;
 
@@ -545,6 +546,7 @@ export const overlayFor = (
         ({ tile: neighbour, wonder: there }) =>
           there !== true &&
           !neighbour.city &&
+          !neighbour.rubble &&
           (has(neighbour, 'Irrigation') || has(neighbour, 'Farmland'))
       )
       .map(({ offset }) => offset);
@@ -553,6 +555,7 @@ export const overlayFor = (
         ({ tile: neighbour, wonder: there }) =>
           there !== true &&
           !neighbour.city &&
+          !neighbour.rubble &&
           (has(neighbour, 'Farmland')
             ? overlay.irrigation === 'farmland'
             : has(neighbour, 'Irrigation') &&

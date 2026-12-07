@@ -11550,6 +11550,30 @@ const coversAt = (
     ]
   );
 
+  // Its neighbours': their fields and woods stop at its edge, as at a city's, though its square's still irrigated or
+  //  wooded.
+  const ruinBeside = (improvements: string[], terrain: string) => ({
+      offset: [1, 0] as [number, number],
+      tile: {
+        improvements: named(...improvements),
+        terrain: { _: terrain, features: [] },
+        rubble: { player: null, broken: 0.3 },
+      } as unknown as OverlayNeighbour['tile'],
+    }),
+    field = overlayFor(square(['Irrigation'], { terrain: 'Grassland' }), [
+      ruinBeside(['Irrigation'], 'Grassland'),
+      neighbour([-1, 0], ['Irrigation']),
+    ]),
+    wood = overlayFor(square([], { terrain: 'Forest' }), [
+      ruinBeside([], 'Forest'),
+    ]);
+
+  expect(
+    'rubble beside: a neighbour’s fields and woods stop at its edge',
+    [field?.fields, field?.alike, wood?.woods],
+    [[[-1, 0]], [], []]
+  );
+
   // How high it stands over the land, and how much there is of it.
   const drawn = (broken: number) => {
       const mesh = overlayMesh(16, 0, [

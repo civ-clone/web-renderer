@@ -1,9 +1,10 @@
 // The rubble a destroyed city leaves on its square (`lib/rubble.ts`), for the 3D map: kept by the worker from the turn
 //  the city went, as the engine keeps no such turn, and broken down over 10 to 20 turns, each city's its own.
-//  1. it lasts between the fewest and most turns, the same each time for the same city;
+//  1. each city's lasts between the fewest and most turns, its own, the same each time it's asked;
 //  2. a square's rubble is fresh on the turn its city went, broken down further each turn, and gone at its last;
 //  3. none where a city stands again, nor where none went;
-//  4. the squares whose rubble changes each turn are those to send again, up to and including the turn it goes;
+//  4. the squares whose rubble changes each turn are those to send again, up to and including the turn it goes, and
+//     after that it's forgotten, and not saved;
 //  5. a save keeps it, and loading one with none, or with anything that isn't a record, keeps only what's sound;
 //  6. the tile's `rubble` data reads the current turn.
 
@@ -45,7 +46,11 @@ const tileAt = (x: number, y: number) =>
       destroyed: () => destroyed,
       originalPlayer: () => founder,
     } as unknown as City),
-  registryOf = (...cities: City[]) => ({ entries: () => cities });
+  registryOf = (...cities: City[]) => ({
+    entries: () => cities,
+    getByTile: (tile: Tile) =>
+      cities.find((city) => !city.destroyed() && city.tile() === tile) ?? null,
+  });
 
 // 1.
 const ids = Array.from({ length: 200 }, (_, index) => `City-${index}`),
@@ -136,6 +141,33 @@ expect(
   false
 );
 
+{
+  const forgetting = new Rubble();
+
+  forgetting.record(ruined, 30);
+  forgetting.changing(30 + turns);
+
+  expect(
+    'kept on the turn it goes, to be sent as gone',
+    Object.keys(forgetting.toJSON()),
+    ['4,6']
+  );
+
+  forgetting.changing(31 + turns);
+
+  expect('forgotten after', forgetting.toJSON(), {});
+
+  forgetting.record(ruined, 30);
+
+  expect(
+    'and not saved once gone',
+    [forgetting.toJSON(30 + turns), forgetting.toJSON(31 + turns)].map(
+      (saved) => Object.keys(saved)
+    ),
+    [['4,6'], []]
+  );
+}
+
 // 5.
 const saved = JSON.parse(JSON.stringify(other.toJSON())),
   loaded = new Rubble();
@@ -164,8 +196,16 @@ loaded.clear();
 expect('none, for a new game', loaded.toJSON(), {});
 
 // 6.
+const current = new Rubble();
+
+current.record(ruined, 30);
+
 const turn = new Turn(),
-  data = rubbleData(other, registryOf(ruined) as unknown as CityRegistry, turn);
+  data = rubbleData(
+    current,
+    registryOf(ruined) as unknown as CityRegistry,
+    turn
+  );
 
 turn.set(31);
 

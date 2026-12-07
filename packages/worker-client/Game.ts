@@ -257,7 +257,7 @@ export class Game implements IGame {
       }
 
       // The turn each city destroyed went, for its rubble (`lib/rubble.ts`), which the game itself doesn't keep.
-      file.rubble = rubbleInstance.toJSON();
+      file.rubble = rubbleInstance.toJSON(turnInstance.value());
 
       data = JSON.stringify(file);
     } catch (error) {
@@ -771,10 +771,6 @@ export class Game implements IGame {
     // The file says which rule sets its game is played under (#158), and they are not the page's to change.
     this.#playing = true;
 
-    // The rubble its destroyed cities left (`lib/rubble.ts`), before any client sends a square: none in a save made
-    //  before there was any.
-    rubbleInstance.restore((file as SaveGame & { rubble?: unknown }).rubble);
-
     // And which set of plugins (#668), read before any is loaded: one made before there were sets is loaded with the
     //  set every plugin was in then.
     const pluginSet =
@@ -797,6 +793,12 @@ export class Game implements IGame {
         }
 
         this.#stopAtEnding(observed);
+
+        // The rubble its destroyed cities left (`lib/rubble.ts`), before any client sends a square: none in a save
+        //  made before there was any.
+        rubbleInstance.restore(
+          (file as SaveGame & { rubble?: unknown }).rubble
+        );
 
         // Each client from the seat the save records, or the one the page reassigned it to (#608): a person's
         //  again, or the AI that served it.

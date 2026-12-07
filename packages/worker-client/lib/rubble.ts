@@ -1,4 +1,5 @@
 import City from '@civ-clone/core-city/City';
+import CityRegistry from '@civ-clone/core-city/CityRegistry';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 
@@ -54,9 +55,22 @@ export class Rubble {
     this.#by.clear();
   }
 
-  /** As a save keeps it, by square. */
-  toJSON(): Record<string, RubbleRecord> {
+  /** As a save keeps it, by square: only what's still there on `turn`, if given. */
+  toJSON(turn?: number): Record<string, RubbleRecord> {
+    if (turn !== undefined) {
+      this.#prune(turn);
+    }
+
     return Object.fromEntries(this.#by);
+  }
+
+  // What's broken down altogether by `turn`, and sent as gone, forgotten.
+  #prune(turn: number): void {
+    this.#by.forEach((record, key) => {
+      if (turn - record.turn > rubbleLasts(record.city)) {
+        this.#by.delete(key);
+      }
+    });
   }
 
   /** As a save kept it: anything that isn't a record is left out, and a save with none has none. */
@@ -78,25 +92,24 @@ export class Rubble {
    * The rubble on `tile` on `turn`, of a city of `cities` destroyed there: none where there's none, where a city stands
    *  now, or where it's broken down altogether.
    */
-  on(tile: Tile, turn: number, cities: { entries(): City[] }): RubbleOn | null {
+  on(
+    tile: Tile,
+    turn: number,
+    cities: Pick<CityRegistry, 'entries' | 'getByTile'>
+  ): RubbleOn | null {
     const record = this.#by.get(keyOf(tile.x(), tile.y()));
 
     if (record === undefined) {
       return null;
     }
 
-    const all = cities.entries(),
-      broken = (turn - record.turn) / rubbleLasts(record.city);
+    const broken = (turn - record.turn) / rubbleLasts(record.city);
 
-    if (
-      broken >= 1 ||
-      broken < 0 ||
-      all.some((city) => !city.destroyed() && city.tile() === tile)
-    ) {
+    if (broken >= 1 || broken < 0 || cities.getByTile(tile) !== null) {
       return null;
     }
 
-    const city = all.find((each) => each.id() === record.city);
+    const city = cities.entries().find((each) => each.id() === record.city);
 
     return {
       player: city?.originalPlayer() ?? null,
@@ -108,6 +121,8 @@ export class Rubble {
    * The squares whose rubble changes on `turn`, as it breaks down a little more each turn, or goes: to be sent again.
    */
   changing(turn: number): [number, number][] {
+    this.#prune(turn);
+
     return [...this.#by.entries()]
       .filter(
         ([, record]) =>
