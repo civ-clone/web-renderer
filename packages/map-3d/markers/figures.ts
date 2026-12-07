@@ -718,10 +718,23 @@ const vehicle = (
   return parts;
 };
 
+/**
+ * A ship's size, life size: its length and beam, how much bigger a large one is, and how far ahead of its middle a
+ *  sailing ship's bow's cone stands, as a share of its length, and how long that cone is. A pier keeps clear of it
+ *  (`docks.ts`).
+ */
+export const SHIP = {
+  length: 0.3,
+  beam: 0.07,
+  large: 1.25,
+  bow: 0.45,
+  bowLength: 0.1,
+} as const;
+
 const ship = (look: UnitLook, colours: FigureColours): Parts => {
-  const scale = look.large ? 1.25 : 1,
-    length = 0.3 * scale,
-    beam = 0.07 * scale,
+  const scale = look.large ? SHIP.large : 1,
+    length = SHIP.length * scale,
+    beam = SHIP.beam * scale,
     parts = new Parts();
 
   switch (look.hull) {
@@ -737,8 +750,8 @@ const ship = (look: UnitLook, colours: FigureColours): Parts => {
         .add({
           shape: cone,
           colour: HULL,
-          at: [0, 0.03, length * 0.45],
-          size: [beam, 0.1, 0.045],
+          at: [0, 0.03, length * SHIP.bow],
+          size: [beam, SHIP.bowLength, 0.045],
           turn: [Math.PI / 2, 0, 0],
         })
         .add({

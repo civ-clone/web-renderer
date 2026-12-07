@@ -66,7 +66,14 @@ import {
   sprawl,
   suburb,
 } from './sprawl';
-import { DOCKS, dockLookOf, pierClearOf, pierOf } from './docks';
+import {
+  DOCKS,
+  PIER_HEAD,
+  PIER_PILES,
+  dockLookOf,
+  pierClearOf,
+  pierOf,
+} from './docks';
 import { IN_FRONT_OF_CITY } from '../markers/drawMarker';
 import { LANDMARKS, Landmark } from './landmarks';
 import disorderPieces, { Roof } from './disorder';
@@ -1561,7 +1568,7 @@ class Layer {
   //  an airbase's runway. And what stands there already: where, and how much room it takes.
   readonly lines: [readonly [number, number], readonly [number, number]][] = [];
   // Its roads and railroads among them, each from its middle out one way, keyed by that way: the houses of a city beside
-  //  it line them. And the roads past its corners, which they keep clear of too.
+  //  it line them. And the roads past its corners, and the piers of the cities beside it, which they keep clear of too.
   readonly runs: Run[] = [];
   readonly past: [readonly [number, number], readonly [number, number]][] = [];
   // What bridges' walls open for as they do for the square's roads and railroads: an airbase's runway and its apron,
@@ -3352,18 +3359,14 @@ const rubble = (layer: Layer, plan: RubblePlan): void => {
 
 // How deep under the water a pier's piles, or its mole, reach: past the sea's floor beside the land (`seaFloor.shore`).
 const PIER_FOOT = -0.06,
-  // How thick its deck is; how far apart its piles are, along it, and how thick; and its bollards' size and colour.
+  // How thick its deck is; and its bollards' size and colour. Its piles' are `docks.ts`'s.
   PIER_DECK = 0.01,
-  PIER_PILES = { apart: 0.05, thick: 0.008 } as const,
   BOLLARD = {
     across: 0.009,
     tall: 0.01,
     colour: '#3b3a38',
     apart: 0.07,
-  } as const,
-  // How far across a deep-water pier's head is, no further either side of its line than what's at sea keeps clear of it
-  //  (`LINE_CLEAR`), and how deep, along it.
-  PIER_HEAD = { across: 0.1, along: 0.03 } as const;
+  } as const;
 
 /**
  * A city's docks, a Harbour's (`docks.ts`): its pier out from its quay's shore, beside the street down to it, built in
@@ -10464,12 +10467,14 @@ export const layOverlay = (
     pollution(layer);
   }
 
-  // At sea, where the piers of the cities beside it with docks are (`docks.ts`), kept clear as its lines are.
+  // Where the piers of the cities beside it with docks are (`docks.ts`), at sea or on the land beside a corner quay,
+  //  kept clear as its lines are, and by the houses of the cities beside it as the roads past its corners are (#1469).
   (overlay.harbours ?? []).forEach(({ city: offset, quay, side }) => {
     const line = pierClearOf(place.toward(quay), place.toward(offset), side);
 
     if (line !== null) {
       layer.lines.push(line);
+      layer.past.push(line);
     }
   });
 

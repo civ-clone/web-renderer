@@ -154,9 +154,9 @@ export type SquareOverlay = {
   // Where a Wonder stands at sea, its neighbours seen and on the land, by offset: the shore it stands nearest. None
   //  elsewhere.
   shore?: (readonly [number, number])[];
-  // At sea, each city beside it with a pier (`docks.ts`) that may reach it, by offset, the square its quay's street
-  //  runs down to, by offset, this one or a neighbour, and the side of the street it's on: what stands at sea keeps
-  //  clear of its pier. None where there are none.
+  // Each city beside it with a pier (`docks.ts`) that may reach it, by offset, the square its quay's street runs down
+  //  to, by offset, this one or a neighbour, and the side of the street it's on: what stands there, at sea or on the
+  //  land beside a corner quay, keeps clear of its pier. None where there are none.
   harbours?: {
     city: readonly [number, number];
     quay: readonly [number, number];
@@ -483,8 +483,9 @@ export const overlayFor = (
     }
   }
 
-  // At sea, the cities beside it with docks whose piers may reach it, which what stands here keeps clear of.
-  if (SEA.includes(terrain)) {
+  // The cities beside it with docks whose piers may reach it, which what stands here keeps clear of: at sea, or on the
+  //  land beside a corner a city's quay's on, which its pier crosses on its way to the shore (#1469).
+  {
     const harbours = neighbours.flatMap(({ offset, tile: neighbour, pier }) =>
       neighbour.city && has(neighbour.city, 'Harbour') && pier
         ? [{ city: offset, quay: pier.quay, side: pier.side }]

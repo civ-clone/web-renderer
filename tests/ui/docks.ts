@@ -6,6 +6,7 @@
 import {
   DOCKS,
   DOCK_LOOKS,
+  PIER_HEAD,
   TIMBER,
   dockLookOf,
   nearestOf,
@@ -142,8 +143,9 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
   );
 }
 
-// Down to the south, the side with fewer of the city's other sea squares beside it, so fewer ships sailing out to them
-//  pass over it, then as its seed has it; and where there's no room on the side it'd have, the other.
+// Down to the south, the side with fewer of the city's other sea squares beside it, ahead of the city, so fewer ships
+//  sailing out to them pass over it, then as its seed has it; the sea beside the city and behind it, which no ship
+//  sails out to past it, not counted (#1469); and where there's no room on the side it'd have, the other.
 {
   const sides = (others: Point[]) => [
       ...new Set(
@@ -168,13 +170,19 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
     };
 
   expect(
-    'a pier down to the south on the side with fewer sea squares beside it, then by seed; on the other where there’s no room on its own',
+    'a pier down to the south on the side with fewer sea squares beside it ahead of the city, then by seed; on the other where there’s no room on its own',
     [
       sides([[6.5, 6.5]]),
       sides([[4.5, 6.5]]),
       sides([
         [4.5, 6.5],
         [6.5, 6.5],
+      ]),
+      // The sea to the south-east, ahead, and to the west and north-west, beside and behind: away from the south-east.
+      sides([
+        [6.5, 6.5],
+        [4.5, 5.5],
+        [4.5, 4.5],
       ]),
       fallen && [fallen.side, Math.sign(fallen.from[0] - 5.5)],
       pierOf(walled, [0, 1], 1),
@@ -184,6 +192,7 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       ['1,-1'],
       ['-1,1'],
       ['-1,1', '1,-1'],
+      ['1,-1'],
       [-first, first === 1 ? 1 : -1],
       null,
     ]
@@ -672,7 +681,9 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       at: Point,
       harbour: boolean,
       fish: boolean,
-      terrainAt: (x: number, y: number) => string
+      terrainAt: (x: number, y: number) => string,
+      // Other cities, as `at`'s, on these squares.
+      others: Point[] = []
     ) => {
       const tiles = Array.from({ length: size * size }, (_, index) => {
           const x = index % size,
@@ -710,15 +721,17 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
           tiles: tiles as never,
         });
 
-      tiles[at[1] * size + at[0]]!.city = {
-        id: 'City-Port',
-        name: 'Port',
-        // Big enough to spread its houses onto the squares beside it.
-        growth: { size: 8 },
-        // Modern, so its pier has a head across its end, the widest it's built.
-        player: { era: 'modern' },
-        improvements: harbour ? [{ _: 'Harbour' }] : [],
-      };
+      [at, ...others].forEach(([cx, cy], index) => {
+        tiles[cy * size + cx]!.city = {
+          id: `City-Port${index || ''}`,
+          name: 'Port',
+          // Big enough to spread its houses onto the squares beside it.
+          growth: { size: 8 },
+          // Modern, so its pier has a head across its end, the widest it's built.
+          player: { era: 'modern' },
+          improvements: harbour ? [{ _: 'Harbour' }] : [],
+        };
+      });
 
       return { world, land: new Land(world) };
     },
@@ -768,8 +781,9 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       (x: number, y: number) => boolean,
       Point,
       (x: number, y: number) => string,
-      // Steep land on the side its pier would be first, so it's on the other.
-      boolean?
+      // Steep land on the side its pier would be first, so it's on the other; or there, or none, where there's too
+      //  little room on the other once it's clear of a ship at the quay.
+      (boolean | 'or none')?
     ][] = (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).flatMap(
       (topologyId): typeof coasts => [
         [topologyId, 'south', (_x, y) => y >= 9, [2, 8], grass],
@@ -842,6 +856,32 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
               ] as (typeof coasts)[number],
             ]
           : [
+              ...(topologyId === 'hex-odd-r'
+                ? // Its quay to the north-east, then to the north-west, with steep land on the other, on the side its pier
+                  //  would be first: on the other side of the street, facing +v, where a ship at the quay turned as
+                  //  it's turned until it's moved reached over its head with its bow (#1469). Short of it now, which
+                  //  leaves too little room for one: none, till steep land leaves more (#1467).
+                  (
+                    [
+                      ['north-east', [5, 3]],
+                      ['north-west', [6, 3]],
+                    ] as [string, Point][]
+                  ).map(
+                    ([way, steepAt]) =>
+                      [
+                        topologyId,
+                        `north, its quay to the ${way}, hills beside it`,
+                        (x: number, y: number) =>
+                          y <= 3 && (x !== steepAt[0] || y !== steepAt[1]),
+                        [6, 4] as Point,
+                        (x: number, y: number) =>
+                          x === steepAt[0] && y === steepAt[1]
+                            ? 'Hills'
+                            : 'Grassland',
+                        'or none',
+                      ] as (typeof coasts)[number]
+                  )
+                : []),
               ...(topologyId === 'staggered-iso'
                 ? [
                     // On a River square, straight down to its quay, a corner off, with River beside it.
@@ -856,6 +896,27 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
                           ? 'River'
                           : 'Grassland',
                     ] as (typeof coasts)[number],
+                    // Straight down to its quay, a corner off, with the pier crossing the land beside it: its suburbs
+                    //  there kept clear of it (#1469). Not Jungle, whose trees, laid again across the square as its
+                    //  room changes, would be taken for the pier's here.
+                    ...(
+                      [
+                        [7, 8],
+                        [6, 7],
+                      ] as Point[]
+                    ).flatMap(([x, y]) =>
+                      ['Swamp', 'Forest'].map(
+                        (beside) =>
+                          [
+                            topologyId,
+                            `south, ${beside} beside it`,
+                            (_sx: number, sy: number) => sy >= y + 2,
+                            [x, y] as Point,
+                            (tx: number, ty: number) =>
+                              tx === x && ty === y ? 'Grassland' : beside,
+                          ] as (typeof coasts)[number]
+                      )
+                    ),
                   ]
                 : []),
               [
@@ -880,14 +941,26 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       { layout } = land,
       topology = world.topology(),
       bare = pointsOf(fishless(false).land, world, at),
-      dock = added(pointsOf(land, world, at), bare),
-      // What stands taller than its deck's bollards where there are no docks: houses, trees and the rest.
+      laid = pointsOf(land, world, at),
+      // What's laid with docks that isn't without: the pier, and what's moved for it on the land beside a corner quay.
+      changed = added(laid, bare),
+      // What stands taller than its deck's bollards where there are no docks, and stands there still with them:
+      //  houses, trees and the rest.
       standing = [...bare]
-        .filter(([key]) => Number(key.split(',')[1]) > DOCKS.deck + 0.012)
+        .filter(
+          ([key]) =>
+            Number(key.split(',')[1]) > DOCKS.deck + 0.012 && laid.has(key)
+        )
         .map(([, point]) => point),
       centre = layout.centre(...at),
       toward = ([dx, dy]: readonly [number, number]) =>
         layout.centre(at[0] + dx, at[1] + dy),
+      // Whether a point's on the city's own square or the sea's.
+      ours = ([u, v]: Point) => {
+        const [x, y] = layout.tileAt(u, v);
+
+        return (x === at[0] && y === at[1]) || sea(x, y);
+      },
       seas = topology.directions().flatMap((direction) => {
         const [nx, ny] = topology.neighbour(...at, direction)!;
 
@@ -912,10 +985,22 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       ),
       along = unit(centre, middle),
       front: Point = [centre[0], centre[1] + IN_FRONT_OF_CITY],
-      // How far to one side of the street through the city's middle each of its points is, to the right facing out.
-      asides = dock.map(
-        ([u, v]) => -(u - centre[0]) * along[1] + (v - centre[1]) * along[0]
+      // How far to one side of the street through the city's middle a point is, to the right facing out.
+      asideOf = ([u, v]: Point) =>
+        -(u - centre[0]) * along[1] + (v - centre[1]) * along[0],
+      // The pier: what's changed on the city's square or the sea's, and elsewhere, as it crosses the land beside a
+      //  corner quay, within its head's reach of its line (the side it's on, from the rest); not what's moved for it
+      //  there, kept clear of its line by more than that.
+      dock = changed.filter(
+        (point, _, all) =>
+          ours(point) ||
+          Math.abs(
+            asideOf(point) * Math.sign(asideOf(all.find(ours) ?? point)) -
+              DOCKS.aside
+          ) <=
+            PIER_HEAD.across / 2 + 1e-6
       ),
+      asides = dock.map(asideOf),
       side = Math.sign(asides[0] ?? 0),
       // How far out along the street each of its points is, the furthest, and where its line starts, the nearest.
       outs = dock.map(
@@ -938,12 +1023,6 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
         along,
         across,
       }),
-      // Whether a point's on the city's own square or the sea's.
-      ours = ([u, v]: Point) => {
-        const [x, y] = layout.tileAt(u, v);
-
-        return (x === at[0] && y === at[1]) || sea(x, y);
-      },
       // Where a ship sails from in front of the city's buildings to the quay's middle: facing the way out, as it
       //  faces the way it moves from square to square, and the way it goes.
       lane = Array.from(
@@ -981,7 +1060,7 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       // And as a ship's turned until it's moved (`MapView3D`'s facings): toward +v.
       turned = [...facings, [0, 1] as Point],
       problems = [
-        dock.length === 0 && 'no pier',
+        dock.length === 0 && steep !== 'or none' && 'no pier',
         dock.some(
           ([u, v]) =>
             Math.hypot(u - centre[0], v - centre[1]) <
@@ -997,8 +1076,7 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
             !ours(point) &&
             land.surfaceAt(...point) >= 0
         ) && 'over the land beside it',
-        // Past where it meets the land beside it, as over that land: a river's bank on a square beside it, where it
-        //  starts, may have houses to its very edge. On the city's own square or the sea's, nowhere.
+        // Anywhere along it, on the city's own square, the sea's, or the land beside a corner quay it crosses (#1469).
         standing.some(([u, v]) => {
           const out = (u - centre[0]) * along[0] + (v - centre[1]) * along[1],
             aside =
@@ -1007,7 +1085,6 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
               DOCKS.aside;
 
           return (
-            (out > nearest + DOCKS.inland + 0.006 || ours([u, v])) &&
             out >= nearest &&
             out <= furthest &&
             Math.abs(aside) <= DOCKS.width / 2
@@ -1076,6 +1153,39 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
     faults,
     []
   );
+
+  {
+    // Two cities side by side, each with a Harbour, each the other's neighbour: each is laid, as is the land and sea
+    //  round them, without a city's square asking for the other's pier, which would ask for its own in turn.
+    const faults: string[] = [];
+
+    (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
+      (topologyId) => {
+        const { land, world } = landOf(
+          topologyId,
+          (_x, y) => y >= 9,
+          [5, 8],
+          true,
+          false,
+          () => 'Grassland',
+          [[6, 8]]
+        );
+
+        try {
+          pointsOf(land, world, [5, 8]);
+          pointsOf(land, world, [6, 8]);
+        } catch (error) {
+          faults.push(`${topologyId}: ${(error as Error).message}`);
+        }
+      }
+    );
+
+    expect(
+      'two cities side by side with Harbours are each laid, neither asking for the other’s pier while laying its own',
+      faults,
+      []
+    );
+  }
 }
 
 if (failures.length > 0) {

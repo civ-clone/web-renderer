@@ -6,17 +6,19 @@
 //  `overlayMesh.ts` lays it.
 
 import type { Era } from '@civ-clone/ui-protocol/types';
-import { IN_FRONT_OF_CITY } from '../markers/drawMarker';
+import { IN_FRONT_OF_CITY, UNIT_SCALE } from '../markers/drawMarker';
+import { SHIP } from '../markers/figures';
 import { GAP, UNIT_ROOM, WALLS, share } from './sprawl';
 
 /**
  * A pier's size, in squares: how far to one side of its quay's street it runs, clear of a ship's hull (half its
- *  beam, at the most, 0.09) and its head's reach (`overlayMesh.ts`'s `PIER_HEAD`, 0.05) either side of a ship's way
+ *  beam, at the most, 0.09) and its head's reach (`PIER_HEAD`, 0.05) either side of a ship's way
  *  out along the street; how wide it is, and its deck's height over the water; how far out it reaches at the most,
  *  and the shortest it's built (where there's less room, none); how far back from the shore it starts, so it meets
  *  the land (or further, to where the land's dry, but no nearer than `nearestOf` lets it); how far apart it looks for
  *  the shore and the land; and how far short of the sea square's middle it stops, so a ship there, turned any way it
- *  can face, and as it's turned until it's moved (`+v`), is clear of it.
+ *  can face, is clear of it (`pierOn` stops it shorter still where a large ship there, as it's turned until it's
+ *  moved, `+v`, would reach it).
  */
 export const DOCKS = {
   aside: 0.16,
@@ -28,6 +30,55 @@ export const DOCKS = {
   step: 0.005,
   stand: 0.32,
 } as const;
+
+/**
+ * How far across a deep-water pier's head is, no further either side of its line than what's at sea keeps clear of it
+ *  (`overlayMesh.ts`'s `LINE_CLEAR`), and how deep, along it. A pier's kept clear of a ship as if it had one, whatever
+ *  its era, so it's as long in every era.
+ */
+export const PIER_HEAD = { across: 0.1, along: 0.03 } as const;
+
+/** How far apart a pier's piles are, along it, and how thick: those at its ends reach half that past them. */
+export const PIER_PILES = { apart: 0.05, thick: 0.008 } as const;
+
+// A large ship's hull as it's drawn (`figures.ts`'s `ship`), a sailing ship's or a steamship's, whichever reaches
+//  further: half its length along its middle (a steamship's band, 0.86 of it), half its band's width, a little wider
+//  than its beam, where its bow's cone starts and ends ahead of its middle, and half the cone's width at its base. Not
+//  a Carrier's flight deck, which reaches further still.
+const HULL = (() => {
+  const length = SHIP.length * SHIP.large * UNIT_SCALE,
+    beam = SHIP.beam * SHIP.large * UNIT_SCALE,
+    bow = length * SHIP.bow,
+    reach = (SHIP.bowLength / 2) * UNIT_SCALE;
+
+  return {
+    half: length * 0.43,
+    beam: beam / 2 + 0.002 * UNIT_SCALE,
+    bow: [bow - reach, bow + reach] as const,
+    bowBeam: beam / 2,
+  };
+})();
+
+// Whether (`u`, `v`) is under a ship's hull (`HULL`) at `at`, facing `way`, a unit long.
+const underShip = (
+  u: number,
+  v: number,
+  at: readonly [number, number],
+  way: readonly [number, number]
+): boolean => {
+  const du = u - at[0],
+    dv = v - at[1],
+    along = du * way[0] + dv * way[1],
+    across = Math.abs(-du * way[1] + dv * way[0]),
+    [base, tip] = HULL.bow;
+
+  return (
+    (Math.abs(along) <= HULL.half && across <= HULL.beam) ||
+    (along >= base &&
+      along <= tip &&
+      across <= (HULL.bowBeam * (tip - along)) / (tip - base))
+  );
+};
 
 /** What a pier's laid on: a city's square, its neighbours, and the land's height, under 0 at sea. */
 export type PierPlace = {
@@ -144,8 +195,8 @@ export const nearestOf = (
  * Which side of the street down to its quay's middle `sea` a city on `centre`, seeded `seed`, would have its pier,
  *  first, then the other: away from where a ship in port stands, in front of its buildings (`+v`), so a ship sailing
  *  out to its quay passes it. Where the way out runs straight up or down, the side with fewer of its `others`, the
- *  middles of the other sea squares beside it, so fewer ships sailing out to them pass over it; then as its seed has
- *  it.
+ *  middles of the other sea squares beside it, ahead of it, so fewer ships sailing out to them pass over it; then as
+ *  its seed has it.
  */
 export const pierSides = (
   centre: readonly [number, number],
@@ -157,11 +208,15 @@ export const pierSides = (
     dv = sea[1] - centre[1],
     // `across`, as `lineOf` has it, unscaled.
     [au, av] = [-dv, du],
-    // How many of the others lie to the right of the street, less how many to its left.
+    // How many of the others ahead of the city lie to the right of the street, less how many to its left: one beside
+    //  the city or behind it, a ship sails out to without passing the pier (#1469).
     leaning = others.reduce((sum, [ou, ov]) => {
-      const aside = (ou - centre[0]) * au + (ov - centre[1]) * av;
+      const ahead = (ou - centre[0]) * du + (ov - centre[1]) * dv,
+        aside = (ou - centre[0]) * au + (ov - centre[1]) * av;
 
-      return sum + (aside > 1e-9 ? 1 : aside < -1e-9 ? -1 : 0);
+      return ahead <= 1e-9
+        ? sum
+        : sum + (aside > 1e-9 ? 1 : aside < -1e-9 ? -1 : 0);
     }, 0),
     first: PierSide =
       Math.abs(av) > 1e-9 * Math.hypot(au, av)
@@ -203,9 +258,9 @@ const distanceTo = (
  *  first, or, where there's none there, the other. From the first point beside the street, out past the town
  *  (`nearestOf`), where the land's under the water and that's the sea, not a river through the city's square, nor on
  *  another square beside it that isn't the sea: from `DOCKS.inland` back on the land, or, where that's under the water
- *  too, as far back as it's dry, but no nearer than `nearestOf`. Out `DOCKS.length`,
- *  or as far as leaves the neighbour's middle clear for a ship. None on a side where the land doesn't meet the sea
- *  before then, or there's less room than `DOCKS.shortest`.
+ *  too, as far back as it's dry, but no nearer than `nearestOf`. Out `DOCKS.length`, or as far as leaves the
+ *  neighbour's middle clear for a ship, and clear of a large ship there that hasn't moved. None on a side where the
+ *  land doesn't meet the sea before then, or there's less room than `DOCKS.shortest`.
  */
 export const pierOf = (
   place: PierPlace,
@@ -301,7 +356,6 @@ const pierOn = (
     return null;
   }
 
-  const end = Math.min(shore + DOCKS.length, limit);
   // Back on the land, so it meets it: where the land by the shore's low enough to be under the water, back to where
   //  it's dry, but no nearer than it may start. Over the water, that may be a square beside it, not the sea's, as a
   //  pier on a corner crosses one; but never its dry land, as the shore's on the city's square or the sea's.
@@ -309,6 +363,49 @@ const pierOn = (
 
   while (start > nearest && place.heightAt(...at(start)) < 0) {
     start = Math.max(nearest, start - DOCKS.step);
+  }
+
+  // Short of a ship at the quay's middle as it's turned until it's moved, facing +v, which reaches further toward the
+  //  pier than `DOCKS.stand` leaves room for where the pier's on the side it faces, its bow over the pier's head
+  //  (#1469): its deck's edges and its head's, a step apart, all clear of its hull.
+  const clearAt = (out: number): boolean => {
+    // Its piles at its end reach past it.
+    const past = out + PIER_PILES.thick / 2;
+
+    for (let t = start; t <= past + 1e-9; t += DOCKS.step) {
+      const [u, v] = at(Math.min(t, past)),
+        // The deck, or, at its end, the head across it.
+        reach =
+          t >= out - PIER_HEAD.along ? PIER_HEAD.across / 2 : DOCKS.width / 2;
+
+      for (let a = -reach; a <= reach + 1e-9; a += DOCKS.step) {
+        if (underShip(u + across[0] * a, v + across[1] * a, quay, [0, 1])) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  };
+  let end = Math.min(shore + DOCKS.length, limit);
+
+  if (!clearAt(end)) {
+    while (end - shore >= DOCKS.shortest && !clearAt(end)) {
+      end -= DOCKS.step;
+    }
+
+    // And as far out again, within that step, as it's clear.
+    let out = end + DOCKS.step;
+
+    for (let halve = 0; halve < 6; halve++) {
+      const half = (end + out) / 2;
+
+      if (clearAt(half)) {
+        end = half;
+      } else {
+        out = half;
+      }
+    }
   }
 
   return end - shore < DOCKS.shortest
@@ -323,10 +420,10 @@ const pierOn = (
 };
 
 /**
- * Where a sea square keeps what stands on it clear of the pier of a city beside it, on `city`, whose quay's street runs
- *  down to the sea square at `quay`, it or another, on `side` of the street (`pierOf`'s): the pier's line, from as near
- *  the city as it can start (`nearestOf`) out as far as it could reach. The land and a river through the city's square
- *  move only where along this line the pier starts and ends.
+ * Where a square, at sea or the land beside a corner quay, keeps what stands on it clear of the pier of a city beside
+ *  it, on `city`, whose quay's street runs down to the sea square at `quay`, it or another, on `side` of the street
+ *  (`pierOf`'s): the pier's line, from as near the city as it can start (`nearestOf`) out as far as it could reach.
+ *  The land and a river through the city's square move only where along this line the pier starts and ends.
  */
 export const pierClearOf = (
   quay: readonly [number, number],
