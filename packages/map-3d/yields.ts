@@ -1,8 +1,8 @@
 // What each square yields, on the 3D map (docs/3d-renderer.md §11, the `y` key): tokens standing in the world over
 //  each square's middle, facing the camera, as strategy maps show them. One token for each kind it yields, in the 2D
-//  map's order, two to a row, with how many beside it where there's more than one (#1463): a row of the same icon over and over hid
-//  the land it described. As big as fits the square seen from above, so they shrink with distance like the land, and
-//  a nearer hill hides them.
+//  map's order, two to a row, with how many beside it where there's more than one (#1463): a row of the same icon over
+//  and over hid the land it described. As big as fits the square seen from above, so they shrink with distance like
+//  the land, and a nearer hill hides them.
 
 import { Yield } from '@civ-clone/ui-protocol/types';
 import { netTileYields } from '@civ-clone/ui-client/lib/yieldMap';
@@ -184,7 +184,7 @@ export type LaidYields = {
   slots: YieldSlot[];
 };
 
-/** A square's icons laid out on squares `inner` across, or nothing where it yields nothing. */
+/** A square's tokens laid out on squares `inner` across, or nothing where it yields nothing. */
 export const laidYields = (
   { at, yields }: YieldSquare,
   inner: number
@@ -198,7 +198,7 @@ export const laidYields = (
 
 /**
  * Every token and digit of `squares`, laid out already, as the stage draws them: its `names` in order, whichever
- *  square came first, so the same kinds are the same atlas, not drawn again as squares change.
+ *  square came first, so the same kinds and digits are the same atlas, whatever order squares come in.
  */
 export const yieldMesh = (squares: Iterable<LaidYields>): YieldMesh => {
   const laid = [...squares],
