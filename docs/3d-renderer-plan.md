@@ -621,7 +621,8 @@ Since #1335, farms have their buildings, mines their headframes and tunnels, for
 city's screen is open, they'd be hidden by it: the Modern city screen covers 90% of the map, and the Classic one all of
 it. So they're lit while the mouse rests on one of the player's own cities, or its banner, as its tooltip would open: a
 band in two tones of blue on each, the city's own square among them, and what each of its squares would yield it, worked
-or not. A city screen bringing its city into view on the map, or laid out round it, is for later (#1444).
+or not. The new interface's city screen now opens onto the map, which brings its city into view there (#1444, spec
+§2.2, "As built, the city screen opened onto the map"); the classic screen still covers it.
 
 ---
 

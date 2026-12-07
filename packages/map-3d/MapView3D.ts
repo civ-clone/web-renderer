@@ -356,8 +356,8 @@ export class MapView3D implements MapRenderer {
       again: number | null;
     }
   >();
-  // The squares lit for the city the mouse rests on, or its banner (`workedSquares.ts`, plan 3.5), as its screen covers
-  //  the map while it's open (#1444): its square (`x,y`), or none; the squares it works, by key, as last worked out,
+  // The squares lit for the city the mouse rests on, or its banner (`workedSquares.ts`, plan 3.5), or the one whose
+  //  screen is opened onto the map (`#held`, #1444), which comes first: its square (`x,y`), or none; the squares it works, by key, as last worked out,
   //  and all its own, whose yields are shown (`#showYields`); those drawn, by key, all but where a battle's lit, to lay
   //  them again only once that changes; and whether they're to be worked out again, as tiles have been taken since.
   #workedCity: string | null = null;
