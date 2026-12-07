@@ -369,7 +369,8 @@ export class MapView3D implements MapRenderer {
   //  all its own; the opening in the screen, and the buttons for its squares, as last drawn; where the camera goes
   //  back to once the screen closes, which is wherever the game has asked it to look meanwhile; whether the player has
   //  moved the camera since it was last brought round, and so it stays where they've put it; whether the opening's
-  //  there to show the city in, as it isn't where the screen is laid out too small for one; the city last brought into
+  //  there to show the city in, as it isn't where the screen is laid out too small for one, or (`covered`) something
+  //  other than the map lies under it; the city last brought into
   //  view, as another is glided to and the same one, its opening moved, is followed at once; and the city and the
   //  opening's place as last looked at, and the buttons' as last placed, to do either again only once they change.
   #held: {
@@ -381,6 +382,7 @@ export class MapView3D implements MapRenderer {
     back: Orbit;
     stay: boolean;
     shown: boolean;
+    covered: boolean;
     framed: string | null;
     seen: string;
     placed: string;
@@ -3538,7 +3540,7 @@ export class MapView3D implements MapRenderer {
   // The camera moved, by the player unless it's to show a city in its screen's opening or to go back from it: where a
   //  screen's opened onto the map, the camera then stays where they've put it when the screen closes.
   #movedByPlayer(): void {
-    if (this.#held !== null && !this.#framing) {
+    if (this.#held?.shown && !this.#framing) {
       this.#held.stay = true;
     }
   }
@@ -3555,10 +3557,14 @@ export class MapView3D implements MapRenderer {
           return false;
         }
 
+        // Covered when it was last looked at: the new opening too, from the start, rather than shown for a frame.
+        opening.toggleAttribute('data-covered', held?.covered ?? false);
+
         this.#held = {
           back: this.#glide?.to ?? this.#orbit,
           stay: false,
           shown: false,
+          covered: false,
           framed: null,
           seen: '',
           ...held,
@@ -3599,9 +3605,49 @@ export class MapView3D implements MapRenderer {
     return hold;
   }
 
+  // Whether something other than the map lies under the middle of the opening's column: another window the screen was
+  //  opened over, as a report that lists the cities is, which would show through the opening in the map's place. The
+  //  opening's marked so (`data-covered`), and the screen's stylesheet then shows the city's own map. By its column,
+  //  which is there whether or not the opening is.
+  #openingCovered(opening: HTMLElement): boolean {
+    const column = opening.parentElement,
+      own = opening.closest('dialog');
+
+    if (column === null || typeof document.elementsFromPoint !== 'function') {
+      return false;
+    }
+
+    const { left, top, width, height } = column.getBoundingClientRect();
+
+    if (!(width > 1) || !(height > 1)) {
+      return false;
+    }
+
+    const under = document
+      .elementsFromPoint(left + width / 2, top + height / 2)
+      .find((element) => !(own ?? column).contains(element));
+
+    return under !== this.#canvas;
+  }
+
   // Where the opening is over the map's canvas, in the page's pixels from the canvas's top left corner, and the
-  //  canvas's size; or nothing where either has no size, as an opening not in the page, or not laid out, hasn't.
+  //  canvas's size; or nothing where either has no size, as an opening not in the page, or not laid out, hasn't, or
+  //  where it's covered (`#openingCovered`).
   #openingPlace(opening: HTMLElement): OpeningPlace | null {
+    const held = this.#held,
+      covered = this.#openingCovered(opening);
+
+    if (held !== null && held.opening === opening) {
+      held.covered = covered;
+    }
+
+    opening.toggleAttribute('data-covered', covered);
+
+    return covered ? null : this.#openingBox(opening);
+  }
+
+  // The opening's box over the map's canvas (`OpeningPlace`), or nothing where either has no size.
+  #openingBox(opening: HTMLElement): OpeningPlace | null {
     const canvas = this.#canvas.getBoundingClientRect(),
       box = opening.getBoundingClientRect();
 
@@ -3705,6 +3751,11 @@ export class MapView3D implements MapRenderer {
           ([u, v]) => Math.max(0, this.#land.heightAt(u, v))
         );
 
+      // Shown again, or for the first time: it goes back to where it is now, wherever it's been moved with no opening.
+      if (!held.shown) {
+        held.back = from;
+      }
+
       held.shown = true;
       held.stay = false;
       held.placed = '';
@@ -3758,7 +3809,7 @@ export class MapView3D implements MapRenderer {
   #placeHeld(): void {
     const held = this.#held,
       place =
-        held === null || !held.shown ? null : this.#openingPlace(held.opening);
+        held === null || !held.shown ? null : this.#openingBox(held.opening);
 
     if (held === null || place === null) {
       return;

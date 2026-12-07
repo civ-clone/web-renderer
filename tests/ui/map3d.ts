@@ -5656,9 +5656,11 @@ expect(
 
     let openingBox = { left: 200, top: 100, width: 240, height: 300 };
 
-    const opening = {
-        getBoundingClientRect: () => openingBox,
-      } as unknown as HTMLElement,
+    const opening = Object.defineProperty(
+        document.createElement('div'),
+        'getBoundingClientRect',
+        { value: () => openingBox }
+      ) as HTMLElement,
       squareButtons = ur.tiles.map(({ x, y }) => ({
         x,
         y,
@@ -5759,10 +5761,18 @@ expect(
     workedSet.splice(0);
     runFrames();
 
-    const [askedU, askedV] = hovered.land().layout.centre(3, 3),
-      wentBack = (): boolean =>
-        same(hovered.orbit(), { ...awayFrom, focus: [askedU, askedV] }),
-      without = [wentBack(), litNow()];
+    const wentBack = (x: number, y: number): boolean =>
+        same(hovered.orbit(), {
+          ...awayFrom,
+          focus: hovered.land().layout.centre(x, y),
+        }),
+      without = [wentBack(3, 3), litNow()];
+
+    // Asked to look at 2,2 with no opening: there at once, and that's where it goes back to from now on.
+    hovered.portal.setCenter(2, 2);
+    runFrames();
+
+    const moved = wentBack(2, 2);
 
     openingBox = narrow;
     runFrames();
@@ -5773,7 +5783,7 @@ expect(
     hold.release();
     runFrames();
 
-    const closed = [wentBack(), litNow(), frames.size];
+    const closed = [wentBack(2, 2), litNow(), frames.size];
 
     // The second screen, now the first has closed, and closed in its turn.
     const secondShown = second.show(cityOf, opening, squareButtons);
@@ -5783,17 +5793,18 @@ expect(
     runFrames();
 
     expect(
-      'a city’s screen opened onto the map: shown for the first screen and not a second; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; in the opening again once there is one; back once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again',
+      'a city’s screen opened onto the map: shown for the first screen and not a second; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; moved by the game while there’s none; in the opening again once there is one; back to where it was moved once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again',
       [
         shown,
         asked,
         followed,
         redrawn,
         without,
+        moved,
         withAgain,
         closed,
         secondShown,
-        wentBack(),
+        wentBack(2, 2),
       ],
       [
         [[true, false], [true, true, true], true, true, false],
@@ -5801,6 +5812,7 @@ expect(
         [false, [true, true, true]],
         [true, [true, true, true]],
         [true, null],
+        true,
         [true, [true, true, true]],
         [true, null, 0],
         true,

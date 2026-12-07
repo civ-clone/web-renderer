@@ -1,11 +1,10 @@
 import {
   City as CityData,
-  Coordinate,
   PlainObject,
   PlayerTile,
 } from '@civ-clone/ui-protocol/types';
 import MapPortal, { CitySquare } from '@civ-clone/ui-map/MapPortal';
-import topologyFor, { Topology } from '@civ-clone/ui-client/lib/topologyFor';
+import { Topology } from '@civ-clone/ui-client/lib/topologyFor';
 import { TOptions, t } from 'i18next';
 import {
   netTileYields,
@@ -336,17 +335,17 @@ const renderSquares = (
   );
 };
 
-// The buttons themselves, one for each of `placed` that's one of the city's squares, each where `placed` has it on
-//  `topology`'s grid (the city map's small world, or the world itself, `wrapped` round it), which the arrow keys move
-//  over; `place` puts each where its square is drawn.
+// The buttons themselves, one for each of `placed` that's one of the city's squares, which `place` puts where its
+//  square is drawn. The arrow keys move over `topology`'s grid, each button where `placed` has it there (the city
+//  map's small world); or, with no grid given, to the nearest button that way on the screen, wherever each has been
+//  put, as on a map that can be turned (#1444), and whatever the grid, a hexagonal one too. `name` is what the
+//  keyboard's place among them is kept by, apart from another set of buttons for the same city.
 const squareButtons = <Placed extends { id: string; x: number; y: number }>(
   city: CityData,
   placed: Placed[],
-  topology: Topology,
+  topology: Topology | null,
   toggle: (tile: PlayerTile) => void,
   place: (button: HTMLButtonElement, at: Placed) => void,
-  wrapped: (at: Coordinate) => Coordinate = (at) => at,
-  // What the keyboard's place among them is kept by, apart from another set of buttons for the same city.
   name = 'square'
 ): HTMLElement => {
   const squares = s('<div class="city-squares" role="group"></div>'),
@@ -416,7 +415,9 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
   squares.addEventListener('keydown', (event) => {
     const arrow = arrows[event.key],
       direction =
-        arrow === undefined || topology.edgeDirections().length !== 4
+        arrow === undefined ||
+        topology === null ||
+        topology.edgeDirections().length !== 4
           ? undefined
           : topology.edgeDirections()[arrow],
       from = event.target as HTMLElement;
@@ -431,7 +432,8 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
 
     // With Shift too: left to the screen, it would be the next city.
     if (
-      direction === undefined ||
+      arrow === undefined ||
+      (topology !== null && direction === undefined) ||
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
@@ -444,6 +446,48 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
     event.preventDefault();
     event.stopPropagation();
 
+    // By where the buttons are on the screen: the nearest whose middle is that way from this one's, no further to
+    //  either side than it is along.
+    if (topology === null || direction === undefined) {
+      const middle = (button: HTMLElement): [number, number] => {
+          const { left, top, width, height } = button.getBoundingClientRect();
+
+          return [left + width / 2, top + height / 2];
+        },
+        [fromX, fromY] = middle(from),
+        [alongX, alongY] = (
+          [
+            [0, -1],
+            [1, 0],
+            [0, 1],
+            [-1, 0],
+          ] as const
+        )[arrow]!;
+      let next: HTMLButtonElement | null = null,
+        nearest = Infinity;
+
+      buttons.forEach((button) => {
+        if (button === from || button.hidden) {
+          return;
+        }
+
+        const [x, y] = middle(button),
+          [dx, dy] = [x - fromX, y - fromY],
+          along = dx * alongX + dy * alongY,
+          aside = Math.abs(dx * alongY - dy * alongX),
+          far = Math.hypot(dx, dy);
+
+        if (along > 0 && aside <= along && far < nearest) {
+          next = button;
+          nearest = far;
+        }
+      });
+
+      (next as HTMLButtonElement | null)?.focus();
+
+      return;
+    }
+
     // The next of the city's squares that way, over any that aren't its own. A step is the topology's from the row
     //  it starts on, which on a staggered grid depends on whether that row is shifted. The small world's squares are
     //  never across its edges, so the steps aren't wrapped.
@@ -453,7 +497,8 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
     for (let steps = 0; steps < buttons.size; steps++) {
       const [dx, dy] = topology.offset(direction, x, y);
 
-      ({ x, y } = wrapped({ x: x + dx, y: y + dy }));
+      x += dx;
+      y += dy;
 
       const next = buttons.get(at({ x, y }));
 
@@ -480,30 +525,22 @@ const workSquare =
 
 /**
  * The city's squares as buttons alone, with no map drawn under them, for a screen that shows the city on the map
- *  itself (#1444): the same buttons as the city's own map has (`renderSquares`), on the world's grid, each with the
- *  square it's for, for the map to put where it draws that square.
+ *  itself (#1444): the same buttons as the city's own map has (`renderSquares`), each with the square it's for, for
+ *  the map to put where it draws that square, the arrow keys moving between them as they lie on the screen.
  */
 export const renderMapSquares = (
   city: CityData,
   transport: Transport
 ): { element: HTMLElement; squares: CitySquare[] } => {
-  const { height, width } = city.player.world,
-    topology = topologyFor(city.player.world),
-    round = (value: number, size: number, wraps: boolean): number =>
-      wraps ? ((value % size) + size) % size : value,
-    squares: CitySquare[] = [];
+  const squares: CitySquare[] = [];
 
   return {
     element: squareButtons(
       city,
       city.tiles,
-      topology,
+      null,
       workSquare(city, transport),
       (button, { x, y }) => squares.push({ x, y, button }),
-      ({ x, y }) => ({
-        x: round(x, width, topology.wrapsX()),
-        y: round(y, height, topology.wrapsY()),
-      }),
       'map-square'
     ),
     squares,

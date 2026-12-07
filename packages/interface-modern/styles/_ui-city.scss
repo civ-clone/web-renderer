@@ -390,14 +390,15 @@ button.ui-city-unit {
 //  round and between them, so nothing else of the map shows. The opening is as big as its column, the middle of the
 //  three, with a button over each of the city's squares where the map draws it (`renderCentre`); the city's own map
 //  isn't shown. Only where there's the width and height for three columns: laid out any smaller (below), the screen
-//  has no opening and shows the city's own map, and the map sees there's none. Only where `:has` is known, too, so
-//  the opening is never there with the window still painted over the map.
+//  has no opening and shows the city's own map, and the map sees there's none; as it does where the map finds
+//  something else under the opening (`data-covered`), another window the screen was opened over. Only where `:has`
+//  is known, too, so the opening is never there with the window still painted over the map.
 .ui-city-opening {
   display: none;
 }
 
 @media (min-width: 60.01em) and (min-height: 30.01em) {
-  .window.ui-city-window:has(.ui-city-opening) {
+  .window.ui-city-window:has(.ui-city-opening:not([data-covered])) {
     background: none;
 
     > .ui-window-header {
