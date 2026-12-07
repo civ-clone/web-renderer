@@ -3609,7 +3609,7 @@ The 3D view must show all of this before it stops being experimental:
 | The active unit's marker and blink                         | §6.3                                                                                                                                                                          |
 | Cities, sizes, disorder, the owner's colours               | §7                                                                                                                                                                            |
 | City names and banners, with their tooltips                | §7.5, §9.2                                                                                                                                                                    |
-| Yields (`y`)                                               | the 2D map's icons (the map's pack's own, or the interface's) standing in the world over each square, facing the camera, shrinking with distance (as strategy maps show them) |
+| Yields (`y`)                                               | a token for each kind a square yields, with how many where there's more than one, standing in the world over each square, facing the camera, shrinking with distance (as strategy maps show them): the map's own drawings for food, production and trade, and for others the 2D map's icons (the map's pack's own, or the interface's) |
 | Hiding units and cities (`t`)                              | §6.3                                                                                                                                                                          |
 | Target picking and long press                              | §9.2                                                                                                                                                                          |
 | The unit menu on right-click (modern interface, #808)      | the same menu, for the unit or square picked (§9.2)                                                                                                                           |
@@ -3649,7 +3649,8 @@ CI has no GPU, so the logic is kept apart from the drawing and tested headless:
 - **Map events:** a worker-client suite, like the battle sound's. A move the player can't see sends nothing.
 - **What's drawn:** a debug page (`dist/map3d-debug.html`, plan 1.1b) that draws a seeded, made-up world on any grid,
   for screenshots in a browser at each slice, with the place it looks at kept in its address. With `?gallery=1` it lays
-  out every unit type the built-in set names, rather than its seeded cities and units. Under `?debug=1`, a game
+  out every unit type the built-in set names, rather than its seeded cities and units, and with `?yields=1` it shows
+  what each square yields, made up. Under `?debug=1`, a game
   under `?3d=1` and the debug page have a stats overlay (frame time, draw calls, triangles, chunks waiting). Pixel
   comparisons can come later, if CI gets a software GPU.
 

@@ -75,7 +75,12 @@ import {
 } from '@civ-clone/ui-game/lib/map3d';
 import { FLASH_SIZE, Stage } from '@civ-clone/ui-map-3d/stage';
 import { movingKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
-import { YieldMesh, yieldIconSize } from '@civ-clone/ui-map-3d/yields';
+import {
+  YieldMesh,
+  digitName,
+  yieldIconSize,
+  yieldSlots,
+} from '@civ-clone/ui-map-3d/yields';
 import highlightOf, { HighlightMesh } from '@civ-clone/ui-map-3d/highlight';
 import { mergedBands } from '@civ-clone/ui-map-3d/workedSquares';
 import { BATTLE_LIGHT } from '@civ-clone/ui-map-3d/battleLights';
@@ -1896,13 +1901,29 @@ expect(
     ['Unit-1', { x: 1, y: 0 }, { units: false, yields: true, waiting: true }]
   );
 
-  // What each square yields, while `y` shows them: given to the stage as icons standing over each square's middle,
-  //  laid out as the 2D map lays them, and taken away when they're hidden. A square's laid out again when it changes.
+  // What each square yields, while `y` shows them: given to the stage as tokens standing over each square's middle,
+  //  one for each kind and its number (`yieldSlots`), and taken away when they're hidden. A square's laid out again
+  //  when it changes.
   {
     const yieldsOf = (food: number, trade: number) => [
         { _: 'Food', value: food },
         { _: 'Trade', value: trade },
       ],
+      // What's drawn of a square at (`u`, `v`) yielding `made`, as the stage is given it: where it stands, and its
+      //  place in its block, in its own size.
+      slotsAt = (u: number, v: number, made: ReturnType<typeof yieldsOf>) =>
+        yieldSlots(made).slots.map(({ right, up, scale }) => [
+          u,
+          v,
+          Math.fround(right / scale),
+          Math.fround(up / scale),
+        ]),
+      // A block's token's size on a square one across, and its digits'.
+      tokenSize = (made: ReturnType<typeof yieldsOf>) => {
+        const { across, down } = yieldSlots(made);
+
+        return yieldIconSize(across, down, 1);
+      },
       lastYields = (): YieldMesh | null | undefined =>
         yieldsSet[yieldsSet.length - 1],
       described = (mesh: YieldMesh | null | undefined) =>
@@ -1989,14 +2010,12 @@ expect(
         raised > flatHeight + 0.1,
       ],
       [
-        6,
-        // The city's three food, where its figure was a food and two trade, and the square's own none.
-        [0, 0, 0],
-        [
-          [1.5, 1.5, -0.5, 0.5],
-          [1.5, 1.5, 0.5, 0.5],
-          [1.5, 1.5, -0.5, -0.5],
-        ],
+        5,
+        // The city's three food, a token and its number, where its figure was a food and two trade, and the square's
+        //  own none.
+        // Among the two, the three, food and trade, in order: food, then the three.
+        [2, 1],
+        slotsAt(1.5, 1.5, yieldsOf(3, 0)),
         true,
       ]
     );
@@ -2012,7 +2031,7 @@ expect(
     view.toggleYields();
 
     expect(
-      'shown, each square’s yields are icons over its middle, as the 2D map lays them out, the same size on a square, made again only for a square that changes, and taken away when hidden',
+      'shown, each square’s yields are tokens over its middle, one for each kind and its number, the same size on both squares, made again only for a square that changes, and taken away when hidden',
       [
         shown,
         setWhenShown,
@@ -2026,23 +2045,26 @@ expect(
       [
         {
           count: 4,
-          names: ['Food', 'Trade'],
-          cells: [0, 0, 1, 0],
+          names: [digitName(2), 'Food', 'Trade'],
+          cells: [1, 0, 2, 1],
           at: [
-            [0.5, 0.5, -0.5, 0.5],
-            [0.5, 0.5, 0.5, 0.5],
-            [0.5, 0.5, -0.5, -0.5],
-            [1.5, 1.5, 0, 0],
+            ...slotsAt(0.5, 0.5, yieldsOf(2, 1)),
+            ...slotsAt(1.5, 1.5, yieldsOf(1, 0)),
           ],
-          sizes: [Math.round(yieldIconSize(2, 1) * 1000) / 1000],
+          // A token's, the same on both squares, and a digit's.
+          sizes: [
+            tokenSize(yieldsOf(2, 1)),
+            tokenSize(yieldsOf(2, 1)) *
+              yieldSlots(yieldsOf(2, 1)).slots[1]!.scale,
+          ].map((size) => Math.round(Math.fround(size) * 1000) / 1000),
         },
         1,
         1,
         6,
-        [1.5, 1.5, -0.5, 0.5],
+        slotsAt(1.5, 1.5, yieldsOf(1, 2))[0],
         [7, null],
         7,
-        6,
+        5,
       ]
     );
 
@@ -2149,7 +2171,8 @@ expect(
       expect(
         'the world handed over again, yielding something else with nothing released, has its yields given to the stage again',
         handedOver,
-        [16 * 3]
+        // Three food each: a token and its number.
+        [16 * 2]
       );
     }
 
@@ -6020,7 +6043,7 @@ expect(
         [1, [], null],
         [[true], [null]],
         [
-          ['0,1', 3],
+          ['0,1', 2],
           ['1,1', 2],
           ['1,2', 1],
           ['2,1', 1],
@@ -6029,7 +6052,7 @@ expect(
         [
           [true],
           [
-            ['0,1', 3],
+            ['0,1', 2],
             ['1,1', 2],
             ['1,2', 1],
             ['2,1', 1],
@@ -6038,7 +6061,7 @@ expect(
         [0, 0],
         [true],
         [true],
-        [1, 0, 3],
+        [1, 0, 2],
         [[null], [true], null],
         [null],
       ]

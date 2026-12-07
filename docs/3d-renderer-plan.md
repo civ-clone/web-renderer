@@ -364,6 +364,8 @@ Epic's UE4 skeleton or only match its bone names.
   - The debug page lays out every unit type with `?gallery=1`, every special with `?specials=1`, and fortresses,
     airbases, mines and farms with `?improvements=1` (#1335), with bridges over rivers among them, and a river
     falling from mountains, white where it's steepest.
+  - With `?yields=1` it shows what each square yields, made up by its terrain, with numbers of every size among
+    them; `y` shows and hides them, as in a game (#1463).
 - **Facing:** a unit faces the way it last moved, or attacked, from the map's events (P2), and a defender faces its
   attacker.
 - **The active unit's marker:** a ring, a blink or both, as the player chooses in Options, or the theme does, and in the
@@ -739,19 +741,29 @@ spread round it, and changes colours: its town is laid from its square, which a 
 rival's city reaches the page as a stand-in with an id of its own, so its id changes as it's taken from or by the
 player. Every city's town was laid out afresh, once, as this shipped.
 
-**Yields (`y`): done.** The 2D map's icons for what each square yields (the map's pack's own, or the interface's) stand
-in the world over each square's middle, as strategy maps show them, rather than on the screen:
-- **Laid out** as the 2D map lays them in its tile (`tileYieldGrid`: two rows, more columns the more there are), in a
-  block that fits the circle inside the square, so it stays within the square from above however the camera's turned
-  (`packages/map-3d/yields.ts`). The lower the camera looks, the smaller the blocks are (by the sine of its pitch),
-  so they still fit their squares.
-- **Drawn** as one instance each of a quad that faces the camera, upright on the screen, its size in the world's units,
-  so the icons shrink with distance as the land does, down to dots far out, on every square in sight, at every copy of
-  the world (`packages/map-3d/yieldIcons.ts`). One draw call for each copy, faded by the haze.
+**Yields (`y`): done.** What each square yields stands in the world over its middle, as strategy maps show it, rather
+than on the screen: a token for each kind, and how many (#1463).
+- **Laid out** as one token for each kind it yields, in the 2D map's order, two to a row, so three kinds are two over
+  one, with a number at its foot where there's more than one of it (`YIELD_REPEATS`): the 2D map's row of the same
+  icon over and over, three or four to a square, hid the land it described over a city's 21 squares. The block fits
+  the circle inside the square, so it stays within the square from above however the camera's turned, and is fitted
+  as if it were always two kinds wide and two rows down, so tokens are one size on squares of up to four kinds whose
+  numbers have one digit, and smaller only past that (`packages/map-3d/yields.ts`). The lower the camera looks, the
+  smaller the blocks are (by the sine of its pitch), so they still fit their squares.
+- **Drawn** as one instance each, a token or a digit, of a quad that faces the camera, upright on the screen, its size
+  in the world's units, so they shrink with distance as the land does, down to dots far out, on every square in sight,
+  at every copy of the world (`packages/map-3d/yieldIcons.ts`). One draw call for each copy, faded by the haze.
 - **Hidden** by what's in front, as the land is, but drawn as if 0.6 nearer the camera than they are, so what stands on
-  their own square (its trees, its unit, its city) and its slope don't bury them.
-- **The art** is the page's (`yieldIcon`), as the 3D map's script keeps none of its own: drawn into an atlas, each icon
-  in a cell with room round it, crisp up close and smoothed smaller.
+  their own square (its trees, its unit, its city) and its slope don't bury them. That depth is one for everything on
+  a square, taken from where its block stands, so a number is always drawn over its token.
+- **The art** is the map's own for food, production and trade, and for the digits (`packages/map-3d/yieldArt.ts`):
+  a pale sheaf, a steel shield and an orange coin, each told apart by its outline before its colour, drawn 96 px
+  across with a dark edge round it and shaded from the top left, so it reads on light land and dark alike and is
+  soft seen close, not blocks, as the 2D map's pixel icons were. Their edges are cut out, not blended, as before. A
+  kind it has no drawing for keeps the page's icon (`yieldIcon`: the map's pack's own, or the interface's), so rules
+  with yields of their own still show them. All are drawn into an atlas, each in a cell with room round it, in the
+  kinds' order, so squares changing don't draw it again. Tokens lit by the scene, from a set of models, are a
+  follow-up (#1700).
 - **Cost:** each square's icons are laid out once and kept until its land or yields change, so drawing them again after
   a change costs well under 1 ms on an explored 80×50 world. The first time they're shown, laying them all out takes
   about 16 ms.
