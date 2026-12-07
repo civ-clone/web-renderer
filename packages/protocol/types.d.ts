@@ -85,6 +85,9 @@ export interface City extends EntityInstance<'City'> {
   // Whether the map draws it walled, as the rules say (#688): City Walls, or under Civ2 its owner's Great Wall too
   //  (#1069). A rival's city's too. Absent under rules that don't say.
   walled?: boolean;
+  // Research the city adds a second time toward the advances its player's `extraResearchFor` lists, under rules where
+  //  research can count twice (Civ1's Chieftain, #174). Missing where it adds none.
+  extraResearch?: number;
   tile: PlayerTile;
   tiles: PlayerTile[];
   tilesWorked: PlayerTile[];
@@ -261,10 +264,16 @@ export interface PlayerGovernment extends EntityInstance {
 
 export interface PlayerResearch extends EntityInstance {
   available: Entity[];
+  // The advances the player is offered to choose from, which a rule set's difficulty levels can make fewer than
+  //  `available` (Civ1's, from Warlord up, #174). Missing from an older engine: `available` stands in.
+  offered?: Entity[];
   complete: EntityInstance[];
   cost: Yield;
   // Keyed on advance name, only while choosing what to research next.
   costs: { [advance: string]: number };
+  // The advances, by name, toward which its cities' `extraResearch` counts: the one being researched, or those offered
+  //  while choosing. Missing when there are none.
+  extraResearchFor?: string[];
   progress: Yield;
   researching: Entity | null;
   // The age the player is in, by name, under rules with ages (#1076); `null` or missing under rules without.

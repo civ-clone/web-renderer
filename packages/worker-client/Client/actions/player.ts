@@ -24,8 +24,9 @@ export const handleChooseResearch: ActionHandler<ChooseResearch> = async (
     return false;
   }
 
+  // Only what the player is offered (#174), so a page can't choose an advance its menu left out.
   const [ChosenAdvance] = playerResearch
-    .available()
+    .offered()
     .filter((AdvanceType: typeof Advance) => AdvanceType.name === chosen);
 
   if (!ChosenAdvance) {

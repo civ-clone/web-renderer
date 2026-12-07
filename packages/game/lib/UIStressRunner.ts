@@ -200,12 +200,13 @@ export class UIStressRunner {
   private chooseResearch(action: PlayerAction, turn: number): boolean {
     const playerResearch = action.value as GameData['player']['research'];
 
-    if (!playerResearch.available.length) {
+    const offered = playerResearch.offered ?? playerResearch.available;
+
+    if (!offered.length) {
       return false;
     }
 
-    const advance =
-      playerResearch.available[turn % playerResearch.available.length]!;
+    const advance = offered[turn % offered.length]!;
 
     this.#transport.send('action', {
       name: 'ChooseResearch',

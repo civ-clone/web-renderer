@@ -395,8 +395,9 @@ i18next.addResources('en', 'default', {
   'Civilopedia.class.CoastBound': 'ships that must stay by the coast',
   'Civilopedia.class.Waste': 'Waste',
   'Civilopedia.class.Part': 'spaceship parts',
-  // The difficulty a Civilization II rule changes at (#1291).
+  // The difficulty a rule changes at: Civilization II's (#1291), and the original game's Barracks (#174).
   'Civilopedia.class.Prince': 'Prince',
+  'Civilopedia.class.Emperor': 'Emperor',
   // A terrain's work that is no tile improvement (#620).
   'Civilopedia.class.TransformTerrain': 'Transforming the terrain',
   'Civilopedia.class.ClearForest': 'Clearing the forest',

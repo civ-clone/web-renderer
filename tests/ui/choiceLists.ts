@@ -663,6 +663,27 @@ const run = async (): Promise<void> => {
 
   await settle();
 
+  // Where research counts twice toward an advance (Civ1's Chieftain, #174), its turns count it too, and only its.
+  new ChooseResearch(
+    action('ChooseResearch', { ...research, extraResearchFor: ['Alphabet'] }),
+    transport,
+    {
+      cities: player.cities.map((city) => ({ ...city, extraResearch: 10 })),
+    } as any
+  ).activate();
+
+  expect(
+    'classic research: research counting twice toward an advance shortens only its turns',
+    Array.from(top().querySelectorAll('option')).map(
+      (option) => option.textContent
+    ),
+    ['Alphabet (2 turns)', 'BronzeWorking (100 turns)']
+  );
+
+  dispose();
+
+  await settle();
+
   finished = true;
 
   if (failures.length > 0) {
