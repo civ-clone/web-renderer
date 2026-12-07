@@ -7,7 +7,7 @@
 /**
  * The buildings the map draws as landmarks, by type name, in the order they're found room for: each clear of those
  *  before it, whether the city has them or not, so a building's place never moves as others are built or sold. One
- *  added goes at the end, so those before it keep theirs.
+ *  added goes at the end, so those before it keep theirs, but one a street's moved (`sprawl.ts`'s `sitesFor`).
  */
 export const LANDMARKS = [
   'Palace',

@@ -2188,8 +2188,15 @@ Landmark buildings replace ordinary lots near the middle:
     never in front of the city's, beyond the units, as they're seen from the south. Its chimneys, at its back, are
     behind the middle on every grid with any streets, as the sprawl suite checks. On the square, diamond and hex grids
     every one has room at every size with any streets. A fifth larger each way, some cities on the hex grid with four
-    streets or more would have no room for a factory. A street built or lost can move them, as it moves the palace
-    (#1442).
+    streets or more would have no room for a factory. A street built or lost moves only those in its way and those they
+    push aside (#1442, `sitesFor`): each is first found room for as though the city had no streets, and stays there
+    unless a street runs through it or one before it, moved, is in its way. One that must move is found room for clear
+    of those after it that no street or landmark is yet in the way of where they stood, if that's no more than 0.15
+    further out (`LANDMARK_SHIFT`), or else as near the middle as there's room, clear only of those before it, and those
+    after it in its way move in turn. So its sites hang on which streets it has, not the order they were built in. On
+    the square grid with all twelve, one street north moves five (two are in its way), and one north-east and one
+    north-west move nine (eight are in their way); every one moved before. The middle of a city is closely built, so a
+    street every way still moves them all. One added to the kit, at the end, can move one a street's moved.
   - The city's lots are laid as they'd be with none, and those in the way of the ones it has go, with no others in their
     place, the next lots out making up its size. With all four (measured before the Library, the Colosseum and the
     Cathedral), a city of size 14 or more has about 11 fewer houses on its square, and up to 18 fewer. Where its streets
