@@ -5890,8 +5890,57 @@ expect(
 
     delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
 
+    // Two screens. One in the page with no opening laid out, as one too small has none, gives way to the next: its
+    //  opening's marked covered, its own closing changes nothing, and the next, shown, gives way to no one. One not
+    //  yet looked at in the page doesn't give way.
+    const boxed = (box: object, into?: HTMLElement): HTMLElement => {
+        const element = Object.defineProperty(
+          document.createElement('div'),
+          'getBoundingClientRect',
+          { value: () => box }
+        ) as HTMLElement;
+
+        into?.append(element);
+
+        return element;
+      },
+      none = { left: 0, top: 0, width: 0, height: 0 },
+      small = boxed(none, document.body),
+      [sixth, seventh, eighth] = [0, 1, 2].map(() =>
+        hovered.portal.holdCity()
+      ) as [
+        ReturnType<typeof hovered.portal.holdCity>,
+        ReturnType<typeof hovered.portal.holdCity>,
+        ReturnType<typeof hovered.portal.holdCity>
+      ];
+
+    sixth.show(cityOf, small, squareButtons);
+    runFrames();
+
+    const gaveWay = [
+      small.hasAttribute('data-covered'),
+      seventh.show(cityOf, boxed(openingBox, document.body), squareButtons),
+      small.hasAttribute('data-covered'),
+    ];
+
+    runFrames();
+    sixth.release();
+    gaveWay.push(eighth.show(cityOf, boxed(none), squareButtons));
+    seventh.release();
+    runFrames();
+
+    // Not in the page, and with no box: never looked at.
+    sixth.show(cityOf, boxed(none), squareButtons);
+    runFrames();
+
+    const notLookedAt = seventh.show(cityOf, boxed(openingBox), squareButtons);
+
+    sixth.release();
+    runFrames();
+    small.remove();
+
     expect(
-      'a city’s screen opened onto the map: shown for the first screen and not a second; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; moved by the game while there’s none; in the opening again once there is one; back to where it was moved once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again; turned by the player meanwhile, it stays turned where it is, at the distance and pitch it had; brought nearer too, it stays as it is; over another window, it’s marked covered, the camera not moved, and gives way to another screen; with the map under it, shown, and no other is; taken out of the page unclosed, it’s let go',
+      'a city’s screen opened onto the map: shown for the first screen and not a second; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; moved by the game while there’s none; in the opening again once there is one; back to where it was moved once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again; turned by the player meanwhile, it stays turned where it is, at the distance and pitch it had; brought nearer too, it stays as it is; over another window, it’s marked covered, the camera not moved, and gives way to another screen; with the map under it, shown, and no other is; taken out of the page unclosed, it’s let go; a screen in the page with no opening gives way to the next, its opening marked covered, and its closing leaves the next in place; one not yet looked at gives way to no one',
       [
         shown,
         asked,
@@ -5908,6 +5957,8 @@ expect(
         coveredNow,
         uncovered,
         vanished,
+        gaveWay,
+        notLookedAt,
       ],
       [
         [[true, false], [true, true, true], true, true, false],
@@ -5925,6 +5976,8 @@ expect(
         [true, true, true],
         [false, false, false, false],
         [true, 0],
+        [false, true, true, false],
+        false,
       ]
     );
 

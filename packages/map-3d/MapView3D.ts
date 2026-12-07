@@ -3564,7 +3564,7 @@ export class MapView3D implements MapRenderer {
     //  still the one the city was brought in to, which isn't.
     if (Number.isFinite(further) && further > 0) {
       held.zoom += Math.log(further);
-      held.zoomed ||= Math.abs(held.zoom) > Math.log(1.02);
+      held.zoomed = Math.abs(held.zoom) > Math.log(1.02);
     }
   }
 
