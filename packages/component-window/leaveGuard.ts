@@ -40,6 +40,13 @@ const pushGuardEntry = (): void =>
     asking = true;
 
     import('./ConfirmationWindow').then(({ ConfirmationWindow }) => {
+      // The game went while this was on its way (`stopGuarding`): nothing to ask about.
+      if (!guarding || !asking) {
+        asking = false;
+
+        return;
+      }
+
       const confirmation = new ConfirmationWindow(
         t('LeaveGuard.title'),
         t('LeaveGuard.body'),
@@ -71,8 +78,12 @@ export const guardLeaving = (): void => {
   }
 
   guarding = true;
+  leaving = false;
 
-  pushGuardEntry();
+  // Its own entry is still the page's after a game left without a new page (`stopGuarding`): one is enough.
+  if (history.state?.leaveGuard !== true) {
+    pushGuardEntry();
+  }
 
   window.addEventListener('popstate', popStateHandler);
   window.addEventListener('beforeunload', beforeUnloadHandler);
@@ -80,6 +91,20 @@ export const guardLeaving = (): void => {
 
 export const allowLeaving = (): void => {
   leaving = true;
+};
+
+/**
+ * Stops guarding: the game has gone and the page stays (#673), so there is nothing to lose by leaving until the next
+ *  game guards again. The history entry stays where it is, for that game to use: going back past it now would race the
+ *  next game's own entry.
+ */
+export const stopGuarding = (): void => {
+  guarding = false;
+  leaving = false;
+  asking = false;
+
+  window.removeEventListener('popstate', popStateHandler);
+  window.removeEventListener('beforeunload', beforeUnloadHandler);
 };
 
 export default guardLeaving;

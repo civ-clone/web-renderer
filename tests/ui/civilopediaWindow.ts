@@ -12,8 +12,11 @@ import './lib/interfaces';
 import Civilopedia, {
   CivilopediaData,
   entryHtml,
+  forgetCivilopedia,
   indexHtml,
+  loadCivilopedia,
 } from '@civ-clone/ui-reports/components/Civilopedia';
+import Transport from '@civ-clone/ui-client/Transport';
 import CityBuildUnavailableWindow, {
   reasons,
 } from '@civ-clone/ui-reports/components/CityBuildUnavailableWindow';
@@ -920,6 +923,28 @@ const run = async (): Promise<void> => {
       'Content citizens ×2, from each Temple, in all your cities' +
       'Defense of the units in the city ×2, against ships, except when ships defend'
   );
+
+  // One page plays game after game on one transport (#673): each game's rules are asked for again.
+  let askedTimes = 0;
+  const games = {
+    request: async (request: { channel(): string }) => {
+      if (request.channel() === 'getCivilopedia') {
+        askedTimes++;
+      }
+
+      return [];
+    },
+  } as unknown as Transport;
+
+  await loadCivilopedia(games);
+  await loadCivilopedia(games);
+
+  expect('asked for once in a game', askedTimes, 1);
+
+  forgetCivilopedia(games);
+  await loadCivilopedia(games);
+
+  expect('and again for the next game on the page', askedTimes, 2);
 
   finished = true;
 
