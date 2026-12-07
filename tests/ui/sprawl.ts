@@ -3039,7 +3039,9 @@ expect(
       [4, 5, 6, 7].forEach((y) => {
         const x = 5,
           [u, v] = layout.centre(x, y),
-          place: SprawlPlace = {
+          // The square, made afresh: what's found for one is kept with it (`sitesFor`), so one made anew is found
+          //  room for from nothing.
+          placed = (): SprawlPlace => ({
             centre: [u, v],
             toward: ([dx, dy]) => layout.centre(x + dx, y + dy),
             owns: (pu, pv) => {
@@ -3047,11 +3049,76 @@ expect(
 
               return tx === x && ty === y;
             },
-          },
+          }),
+          place = placed(),
           inFront: Point = [u, v + IN_FRONT_OF_CITY],
           all = topology
             .directions()
             .map((direction) => topology.offset(direction, x, y));
+
+        // Whichever it has, and however it came by them, each stands where it does with all of them: with six of
+        //  its sets of streets, a city asked about with each alone, on a square made afresh each time; one that builds
+        //  them one after another, on a square kept; and one with every other of them, then all. None has anything
+        //  kept from the city with all of them, on its own square.
+        for (
+          let mask = 0;
+          mask < 1 << all.length;
+          mask += Math.ceil((1 << all.length) / 6)
+        ) {
+          const sitesOn = (on: SprawlPlace, some: readonly Landmark[]) =>
+              sprawl(
+                on,
+                planFor(
+                  1,
+                  1,
+                  all.filter((_, bit) => mask & (1 << bit)),
+                  [],
+                  0,
+                  0,
+                  null,
+                  false,
+                  [...some]
+                ),
+                inFront
+              ).sites ?? {},
+            every = sitesOn(placed(), LANDMARKS),
+            growing = placed(),
+            mixed = placed(),
+            alternate = LANDMARKS.filter((_, index) => index % 2 === 1),
+            only = (some: readonly Landmark[]) =>
+              JSON.stringify(
+                Object.fromEntries(
+                  some.flatMap((landmark) =>
+                    every[landmark] === undefined
+                      ? []
+                      : [[landmark, every[landmark]]]
+                  )
+                )
+              );
+
+          LANDMARKS.forEach((landmark, index) => {
+            const upTo = LANDMARKS.slice(0, index + 1);
+
+            if (
+              JSON.stringify(sitesOn(placed(), [landmark])) !==
+                only([landmark]) ||
+              JSON.stringify(sitesOn(growing, upTo)) !== only(upTo)
+            ) {
+              faults.push(
+                `${topologyId} row ${y}, streets ${mask}: its ${landmark} not where it stands with all of them, alone or built in turn`
+              );
+            }
+          });
+
+          if (
+            JSON.stringify(sitesOn(mixed, alternate)) !== only(alternate) ||
+            JSON.stringify(sitesOn(mixed, LANDMARKS)) !== only(LANDMARKS)
+          ) {
+            faults.push(
+              `${topologyId} row ${y}, streets ${mask}: its landmarks not where they stand with all of them, some built first`
+            );
+          }
+        }
 
         // Room for every one with any streets, a quay's among them: a site depends only on them, not on the city's
         //  seed or size.

@@ -818,7 +818,10 @@ export const LANDMARK_SHIFT = 0.15;
 // What's been found for a square's landmarks with each set of streets, as far down their order as has been asked for:
 //  where each stands with no streets (`unstreeted`), those of them its streets are clear of (`clear`, their
 //  footprints), and where each stands with them (`found`, and `taken`, their footprints). A city's landmarks are found
-//  room for alike whichever it has, so one asked about again, with more or fewer of them, is only looked up.
+//  room for alike whichever it has, which this depends on: so one asked about again with no more of them is only
+//  looked up, and with more, carried on from where it was left. Kept with the place itself, which is taken never to
+//  change where it is or what it owns: the map makes one anew for each square it draws, so this is for those who keep
+//  one, a suite laying one city out with every mix of its landmarks.
 type Sited = {
   unstreeted: (Site | undefined)[];
   clear: (Point[] | null)[];
@@ -854,7 +857,9 @@ const sitesFor = (
   const key = JSON.stringify([inFront, strips]),
     places = sited.get(place) ?? new Map<string, Sited>();
 
-  sited.set(place, places);
+  if (!sited.has(place)) {
+    sited.set(place, places);
+  }
 
   if (!places.has(key)) {
     // Where each stands with no streets, and those its streets are clear of, which it's kept clear of if it can be.
