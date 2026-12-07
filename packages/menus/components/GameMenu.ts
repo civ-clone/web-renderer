@@ -21,6 +21,7 @@ import { windowKey } from '@civ-clone/ui-component-window/windowEyebrows';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import ScienceReport from '@civ-clone/ui-reports/components/ScienceReport';
 import Transport from '@civ-clone/ui-client/Transport';
+import { returnToMainMenu } from '@civ-clone/ui-client/lib/mainMenu';
 import { allowLeaving } from '@civ-clone/ui-component-window/leaveGuard';
 import { chooseSave } from './LoadGameWindow';
 import { SaveDetails } from '@civ-clone/ui-protocol/Transport';
@@ -150,8 +151,8 @@ export class GameMenu extends Element {
           },
         },
       ],
-      // Retire ends the game with your score (#176); Quit leaves it for the main menu, reloading for a fresh worker as
-      //  loading a save does (#362).
+      // Retire ends the game with your score (#176); Quit leaves it for the main menu (#362), on this page with a fresh
+      //  worker where that can be (#673).
       end: GameMenuItem[] = [
         {
           label: t('GameMenu.retire'),
@@ -174,7 +175,7 @@ export class GameMenu extends Element {
               () => {
                 allowLeaving();
 
-                window.location.reload();
+                returnToMainMenu();
               }
             );
           },

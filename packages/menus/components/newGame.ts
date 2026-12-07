@@ -1,3 +1,4 @@
+import { whileOpen } from '@civ-clone/ui-client/lib/mainMenu';
 import prepareStart from '@civ-clone/ui-client/lib/startPreparation';
 import {
   WorldSize,
@@ -239,7 +240,10 @@ export const startNewGame = async (
       return false;
     }
 
-    if (!(await prepareStart(options.topologyId ?? 'square'))) {
+    // The page may have gone on to something else while the art was fetched (a save loaded, #673): nothing starts.
+    const stillOpen = whileOpen();
+
+    if (!(await prepareStart(options.topologyId ?? 'square')) || !stillOpen()) {
       return false;
     }
 

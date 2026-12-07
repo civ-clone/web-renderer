@@ -67,6 +67,7 @@ import installPacks, {
 import prepareStart, {
   provideStartPreparation,
 } from '@civ-clone/ui-client/lib/startPreparation';
+import { pageLeft } from '@civ-clone/ui-client/lib/mainMenu';
 import prepareMapArt, {
   prepareSavedMapArt,
 } from '@civ-clone/ui-menus/lib/mapArt';
@@ -1606,6 +1607,45 @@ const ids = (tilesets: TilesetDescriptor[]): string[] =>
         'a second New Game while the first waits for its art sends nothing',
         [requests, sent],
         [1, ['start']]
+      );
+
+      provideStartPreparation(prepareMapArt);
+    }
+
+    // The page left for something else while a new game waits for its art (a save loaded where the page is, #673):
+    //  the game isn't started in what is open by then.
+    {
+      const sent: string[] = [];
+      let waited = 0,
+        release: (ready: boolean) => void = () => {};
+
+      const transport = {
+        request: async () => ({}),
+        send: (channel: string) => sent.push(channel),
+      } as any;
+
+      provideStartPreparation(
+        () =>
+          new Promise<boolean>((resolve) => {
+            waited++;
+            release = resolve;
+          })
+      );
+
+      (document as unknown as Document)
+        .querySelectorAll('dialog[open]')
+        .forEach((dialog) => dialog.removeAttribute('open'));
+      askPlayerCount(transport, { topologyId: 'square' }, [2, 3], 2);
+      choose('2');
+      await settle();
+      pageLeft();
+      release(true);
+      await settle();
+
+      expect(
+        "a new game whose art comes after the page has left for something else isn't started",
+        [waited, sent],
+        [1, []]
       );
 
       provideStartPreparation(prepareMapArt);

@@ -280,6 +280,19 @@ export class EventSounds {
     this.#clearTimeout = clearTimeout;
   }
 
+  /**
+   * Drops what was still to be heard: the game has gone and the page stays (#673), and a jingle or the end of the
+   *  talks' tune a moment later would play over, or stop, the menu's.
+   */
+  dispose(): void {
+    this.#batch = null;
+
+    if (this.#talksEnd !== null) {
+      this.#clearTimeout(this.#talksEnd);
+      this.#talksEnd = null;
+    }
+  }
+
   /** The player the game's notices are told to, read as each one is heard. */
   attach(player: () => Player | null): void {
     this.#player = player;
@@ -315,7 +328,12 @@ export class EventSounds {
 
     this.#batch = [tune];
     this.#setTimeout(() => {
-      const batch = this.#batch ?? [];
+      // The game has gone (`dispose`): its notices aren't heard over the menu.
+      if (this.#batch === null) {
+        return;
+      }
+
+      const batch = this.#batch;
 
       this.#batch = null;
       this.#jingle(loudest(batch));
