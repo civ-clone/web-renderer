@@ -466,6 +466,18 @@ button.ui-city-unit {
           color-mix(in srgb, var(--ui-negative) 25%, transparent) 0.25rem 0.5rem
         );
       }
+
+      // With the system's colours forced, a gradient is taken away: the stripes in the system's own colours, kept.
+      @media (forced-colors: active) {
+        > .city-squares > button.city-square[data-state='taken'] {
+          background: repeating-linear-gradient(
+            45deg,
+            CanvasText 0 0.125rem,
+            transparent 0.125rem 0.5rem
+          );
+          forced-color-adjust: none;
+        }
+      }
     }
   }
 }
