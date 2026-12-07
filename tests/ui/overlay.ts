@@ -40,10 +40,12 @@ import {
 } from '@civ-clone/ui-models-builtin/specials';
 import overlayFor, {
   OverlayNeighbour,
+  RUBBLE_SIZE,
   SquareOverlay,
   townSeedOf,
 } from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import overlayMesh, {
+  RUBBLE_COLOURS,
   POND_LIFE,
   LILY_PADS,
   SHOAL_SPLASH,
@@ -11476,6 +11478,108 @@ const coversAt = (
     [[], true, true, true]
   );
 });
+
+// The rubble of a city destroyed on a square (`SquareOverlay#rubble`), as it breaks down: laid out as a small town, its
+//  streets out to the roads coming in; nothing grows there, no fields, and no city's houses beside it spread onto it.
+//  A square with nothing else on it is laid for it. None at sea or where a Wonder stands. Drawn, it stands lower and
+//  has fewer lots as it goes, from fresh (`broken` 0) to all but gone; how far is kept between 0 and 1.
+{
+  const ruinOn = (
+      broken: number,
+      {
+        terrain = 'Grassland',
+        improvements = [] as string[],
+        neighbours = [] as OverlayNeighbour[],
+      } = {}
+    ) =>
+      overlayFor(
+        {
+          ...square(improvements, { terrain }),
+          x: 17,
+          y: 3,
+          rubble: { player: null, broken },
+        } as unknown as Parameters<typeof overlayFor>[0],
+        neighbours
+      ),
+    spreading: OverlayNeighbour = {
+      offset: [-1, 0],
+      tile: {
+        improvements: [],
+        city: { id: 'City-Spread', name: 'Spread', growth: { size: 12 } },
+      } as unknown as OverlayNeighbour['tile'],
+    },
+    fresh = ruinOn(0, {
+      improvements: ['Road', 'Irrigation'],
+      neighbours: [neighbour([0, -1], ['Road']), spreading],
+    });
+
+  expect(
+    'rubble: a small town’s plan, its streets out to the road coming in where its own road was; nothing grows, no fields, no houses spread onto it; a square with only rubble is laid for it; none at sea or under a Wonder; how far it’s gone kept between 0 and 1',
+    [
+      fresh?.rubble?.tier,
+      fresh?.rubble?.ways,
+      fresh?.rubble?.broken,
+      fresh?.vegetation,
+      fresh?.irrigation,
+      fresh?.suburbs,
+      ruinOn(0.5, { terrain: 'River' }) !== null,
+      ruinOn(0.5, { terrain: 'Ocean' })?.rubble,
+      overlayFor(
+        {
+          ...square([], { terrain: 'Grassland' }),
+          rubble: { player: null, broken: 0 },
+        } as unknown as Parameters<typeof overlayFor>[0],
+        [],
+        { name: 'Pyramids', kind: 'Pyramids' } as unknown as Parameters<
+          typeof overlayFor
+        >[2]
+      )?.rubble,
+      [ruinOn(-1)?.rubble?.broken, ruinOn(3)?.rubble?.broken],
+    ],
+    [
+      tierFor(RUBBLE_SIZE),
+      [[0, -1]],
+      0,
+      false,
+      null,
+      [],
+      true,
+      undefined,
+      undefined,
+      [0, 1],
+    ]
+  );
+
+  // How high it stands over the land, and how much there is of it.
+  const drawn = (broken: number) => {
+      const mesh = overlayMesh(16, 0, [
+          { overlay: ruinOn(broken)!, place: place(17, 3) },
+        ]),
+        points = pointsOf(mesh);
+
+      return {
+        points: points.length,
+        top: Math.max(...points.map(([u, y]) => y - heightAt(u))),
+        soot: hasColour(mesh, RUBBLE_COLOURS.soot),
+        moss: hasColour(mesh, RUBBLE_COLOURS.moss),
+        normals: unitNormals(mesh),
+      };
+    },
+    [young, half, old] = [0, 0.5, 0.9].map(drawn);
+
+  expect(
+    'rubble drawn: as it breaks down, lower and less of it; sooty while it’s fresh, mossy at the last; its normals of length one',
+    [
+      young!.points > half!.points && half!.points > old!.points,
+      young!.top > half!.top && half!.top > old!.top,
+      [young!.soot, old!.soot],
+      [young!.moss, old!.moss],
+      old!.points > 0,
+      young!.normals,
+    ],
+    [true, true, [true, false], [false, true], true, true]
+  );
+}
 
 if (failures.length > 0) {
   process.stderr.write(

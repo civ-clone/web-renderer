@@ -44,7 +44,7 @@ import {
   growthOf,
 } from '@civ-clone/ui-models-builtin/vegetation';
 import { BeastKind, beastParts, beastReach } from './beasts';
-import { AqueductOn, Route, SquareOverlay } from './overlayFor';
+import { AqueductOn, Route, RubblePlan, SquareOverlay } from './overlayFor';
 import { aqueductCourse } from './aqueducts';
 import {
   CityLayout,
@@ -3255,6 +3255,99 @@ const city = (layer: Layer, plan: CityPlan): void => {
       layer.solid(box, at, size, colour, [0, turn, 0])
     );
   }
+};
+
+// What a destroyed city's rubble is laid with, as well as its houses' own colours: the soot of the fires that took it,
+//  and the moss that grows over it as it breaks down.
+export const RUBBLE_COLOURS = { soot: '#2f2a27', moss: '#5f7a3c' } as const;
+
+// How thick the stubs of a ruined house's walls are.
+const RUBBLE_WALL = 0.007;
+
+/**
+ * The rubble of a city destroyed on the square (`RubblePlan`), as it breaks down: on each lot its town had, the stubs
+ *  of a house's walls in their own colours, some fallen, round a heap of what fell in, its roof's colour, sooty at
+ *  first, mossy later. As it goes from fresh (`broken` 0) to gone (1), its walls fall lower, its heaps settle, and
+ *  more of its lots are bare. Each lot taken, so what's laid after keeps clear of it.
+ */
+const rubble = (layer: Layer, plan: RubblePlan): void => {
+  const { place } = layer,
+    [u, v] = place.centre,
+    { lots } = sprawl(place, plan, [u, v + IN_FRONT_OF_CITY]),
+    standing = 1 - plan.broken,
+    { seed } = plan;
+
+  lots.forEach((lot, index) => {
+    const n = 2100 + index * 16;
+
+    // Cleared away, more of them the further it's gone.
+    if (fraction(seed, n) < plan.broken * 0.85) {
+      return;
+    }
+
+    const look = lotLookOf(lot, plan.era, plan.eraShares, plan.style),
+      building = buildingOf(lot, look),
+      { low, top } = houseHeights(layer, lot, heightsIn(lot, look)),
+      tall = top - low,
+      half = (lot.width * WALLED) / 2,
+      at = turned(lot.at[0], lot.at[1], lot.facing);
+
+    layer.taken.push([lot.at[0], lot.at[1], lot.width * 0.6]);
+
+    // Its four walls' stubs, some fallen altogether, each broken to a height of its own.
+    (
+      [
+        [0, -1],
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+      ] as const
+    ).forEach(([sx, sz], side) => {
+      if (fraction(seed, n + 1 + side) < 0.3) {
+        return;
+      }
+
+      const height =
+          tall * standing * (0.3 + 0.6 * fraction(seed, n + 5 + side)),
+        long = half * 2 * (0.5 + 0.5 * fraction(seed, n + 9 + side));
+
+      if (height < 0.002) {
+        return;
+      }
+
+      const [wu, wv] = at(
+          sx * (half - RUBBLE_WALL / 2),
+          sz * (half - RUBBLE_WALL / 2)
+        ),
+        [across, along] = sx === 0 ? [long, RUBBLE_WALL] : [RUBBLE_WALL, long],
+        ground = layer.ground(wu, wv);
+
+      layer.solid(
+        box,
+        [wu, low + (ground - low + height) / 2, wv],
+        [across, ground - low + height, along],
+        building.walls,
+        [0, lot.facing, 0]
+      );
+    });
+
+    // What fell in, heaped inside them: sooty while it's fresh, mossy as it settles.
+    const heap = tall * (0.15 + 0.3 * standing),
+      [hu, hv] = lot.at,
+      hy = layer.ground(hu, hv);
+
+    layer.solid(
+      pyramid,
+      [hu, hy + heap / 2 - 0.002, hv],
+      [half * 1.5, heap, half * 1.5],
+      plan.broken < 0.25
+        ? RUBBLE_COLOURS.soot
+        : plan.broken > 0.6
+        ? RUBBLE_COLOURS.moss
+        : building.roof,
+      [0, lot.facing + fraction(seed, n + 13) * Math.PI, 0]
+    );
+  });
 };
 
 // How deep under the water a pier's piles, or its mole, reach: past the sea's floor beside the land (`seaFloor.shore`).
@@ -10333,6 +10426,11 @@ export const layOverlay = (
 
   if (overlay.railroad !== null) {
     railroad(layer, overlay.railroad, routeWays(overlay), junctionOn(overlay));
+  }
+
+  // The rubble of a city destroyed there, among its roads, before anything else claims its place.
+  if (overlay.rubble !== undefined) {
+    rubble(layer, overlay.rubble);
   }
 
   // A city's lot with its town hidden: the unit standing in front of where its buildings are has its stand clear, as at

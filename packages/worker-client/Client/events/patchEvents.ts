@@ -26,6 +26,7 @@ import { CityNewsCollector } from '../cityNews';
 import { ClientContext, Disposer, Registries } from '../ClientContext';
 import { filterToReference, filterToReferenceAllExcept } from '../refs';
 import { knownUnknownCity } from '../standIns';
+import { Rubble, instance as rubbleInstance } from '../../lib/rubble';
 import type UnknownCity from '../../UnknownObjects/City';
 import {
   type WorkerRules,
@@ -53,6 +54,8 @@ export type PatchEventsContext = Pick<
     automation: Pick<Automation, 'automatedTurn'>;
     // What happened to each city during the engine call under way: a city captured from us, destroyed or abandoned.
     cityNews: Pick<CityNewsCollector, 'of'>;
+    // The rubble destroyed cities leave, which breaks down as the turns go (`lib/rubble.ts`): every client's the same.
+    rubble?: Pick<Rubble, 'changing'>;
   };
 
 export const registerPatchEvents = (
@@ -65,6 +68,18 @@ export const registerPatchEvents = (
 
       listeners.push([event, listener]);
     };
+
+  // The squares whose rubble breaks down a little more, or goes, as a turn starts, sent again: the map draws it from
+  //  the square (`AdditionalData/rubble.ts`). Those the player has seen.
+  on('turn:start', (turn: number) =>
+    (ctx.rubble ?? rubbleInstance).changing(turn).forEach(([x, y]) => {
+      const playerTile = ctx.view.world().get(x, y);
+
+      if (playerTile instanceof PlayerTile) {
+        ctx.patches.tile(playerTile);
+      }
+    })
+  );
 
   on('player:visibility-changed', (tile, player) => {
     if (!ctx.view.owns(player)) {

@@ -29,6 +29,7 @@
     "test:orders-across-turns": "node tools/run-suite.js ui ordersAcrossTurns",
     "test:join-city": "node tools/run-suite.js engine joinCity",
     "test:renamed-city": "node tools/run-suite.js engine renamedCity",
+    "test:rubble": "node tools/run-suite.js engine rubble",
     "test:engine-sources": "node tools/engine-sources.js",
     "test:rule-lint": "node tools/rule-lint.js",
     "test:asset-slices": "node tools/asset-slices.js",
@@ -390,7 +391,12 @@
       "civ2": {
         "rules": "@civ-clone/ui-rules-civ2",
         "hidden": true,
-        "tileset": ["civ2", "iso-pixelart", "civ1-pixelart", "hex-pixelart"],
+        "tileset": [
+          "civ2",
+          "iso-pixelart",
+          "civ1-pixelart",
+          "hex-pixelart"
+        ],
         "plugins": [
           "@civ-clone/base-civilization-barbarian",
           "@civ-clone/base-strategy-victory",
@@ -430,7 +436,12 @@
         "extends": "civ2",
         "original": "civ2",
         "hidden": true,
-        "tileset": ["civ2", "iso-pixelart", "civ1-pixelart", "hex-pixelart"],
+        "tileset": [
+          "civ2",
+          "iso-pixelart",
+          "civ1-pixelart",
+          "hex-pixelart"
+        ],
         "plugins": [
           "@civ-clone/civ2-enhanced"
         ]

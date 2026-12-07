@@ -668,10 +668,12 @@ class Land {
   }
 
   // Whether a city stands on the square at (`x`, `y`), as the world has it or as one's kept from before a battle, or
-  //  one of its Wonders does, or a piece of the Great Wall's run or of an aqueduct's: hidden with the towns (`t`).
+  //  the rubble of one, or one of its Wonders does, or a piece of the Great Wall's run or of an aqueduct's: hidden with
+  //  the towns (`t`).
   #townAt(x: number, y: number): boolean {
     return (
       Boolean(this.#world.get(x, y).city) ||
+      Boolean(this.#world.get(x, y).rubble) ||
       Boolean(this.#keptCity(x, y)) ||
       this.wonderSites().has(`${x},${y}`) ||
       this.wallPieces().has(`${x},${y}`) ||
@@ -1000,10 +1002,16 @@ class Land {
     this.#keptCity = keptAt;
   }
 
-  // The tile at (`x`, `y`) as it's shown: its city kept as it was (`keepCities`), if one is; none, the towns hidden.
+  // The tile at (`x`, `y`) as it's shown: its city kept as it was (`keepCities`), if one is; none, nor any rubble of
+  //  one (`Tile#rubble`), the towns hidden.
   #shownAt(x: number, y: number): Tile {
-    const tile = this.#world.get(x, y),
-      city = this.#townsShown ? this.#keptCity(x, y) : null;
+    const tile = this.#world.get(x, y);
+
+    if (!this.#townsShown) {
+      return { ...tile, city: null, rubble: null };
+    }
+
+    const city = this.#keptCity(x, y);
 
     return city === undefined ? tile : { ...tile, city };
   }

@@ -79,6 +79,12 @@ export const townSeedOf = (
     ? citySeed(`${tile.x},${tile.y}`)
     : citySeed(String(city.id ?? city.name ?? ''));
 
+/** A destroyed city's rubble (`SquareOverlay#rubble`): its town's plan, and how far it's broken down, from 0 to 1. */
+export type RubblePlan = CityPlan & { broken: number };
+
+/** How big a town a destroyed city's rubble is laid out as: whatever it was, it was small when it went. */
+export const RUBBLE_SIZE = 3;
+
 /** The ways a road or railroad leaves its square, by its neighbours' offsets, or that it's on its own. */
 export type Route = {
   joins: (readonly [number, number])[];
@@ -168,6 +174,11 @@ export type SquareOverlay = {
   // A piece of an aqueduct's run on it (`AqueductOn`): it runs across it, as a wall's does, clear of a unit at its
   //  middle, and what grows or is built there keeps off it. None elsewhere.
   aqueduct?: AqueductOn;
+  // The rubble of a city destroyed there (`Tile#rubble`), as it breaks down: laid out as a small town of its builder's
+  //  age and tradition was, its streets out to the roads, and how far it's broken down, from 0 to 1. Nothing grows
+  //  there, no fields are sown and no city's houses spread onto it, till it's gone. None elsewhere, or with the towns
+  //  hidden (`t`).
+  rubble?: RubblePlan;
   // A pond on it (#1509, `terrain/rivers.ts`), its river on its own: its reeds, bulrushes and ducks are laid round it
   //  (`pondLife`), on a square with nothing else on it too.
   pond?: true;
@@ -236,7 +247,7 @@ export const woodsOf = (
  */
 export const overlayFor = (
   tile: Pick<Tile, 'improvements' | 'terrain' | 'goodyHut'> &
-    Partial<Pick<Tile, 'city' | 'isWater' | 'x' | 'y'>>,
+    Partial<Pick<Tile, 'city' | 'isWater' | 'rubble' | 'x' | 'y'>>,
   neighbours: readonly OverlayNeighbour[],
   wonder: WonderOn | null = null,
   wall: WallOn | null = null,
@@ -378,10 +389,47 @@ export const overlayFor = (
     own = wonder === null ? woodsOf(tile) : null,
     terrain = tile.terrain?._ ?? 'Unknown';
 
+  // The rubble of a city destroyed there, on land, where no Wonder's taken its place: its streets out to the roads
+  //  coming in, as the city's were, and its houses in its builder's age and tradition.
+  const ruined = tile.rubble ?? null;
+
+  if (
+    ruined !== null &&
+    wonder === null &&
+    tile.isWater !== true &&
+    !SEA.includes(terrain)
+  ) {
+    overlay.rubble = {
+      ...planFor(
+        townSeedOf(tile, { id: '', name: '' }),
+        RUBBLE_SIZE,
+        neighbours
+          .filter(
+            ({ tile: neighbour }) =>
+              has(neighbour, 'Road') && (road || has(neighbour, 'Railroad'))
+          )
+          .map(({ offset }) => offset),
+        [],
+        0,
+        0,
+        ruined.player?.era ?? null,
+        false,
+        [],
+        false,
+        null,
+        styleOf(ruined.player)
+      ),
+      broken: Math.min(1, Math.max(0, ruined.broken)),
+    };
+    overlay.vegetation = false;
+    overlay.irrigation = null;
+  }
+
   // Each city beside it that's spread this far, on land a city builds on, in an order of their own, whichever way
-  //  round they are: none where a Wonder stands.
+  //  round they are: none where a Wonder stands, or rubble.
   if (
     wonder === null &&
+    overlay.rubble === undefined &&
     tile.isWater !== true &&
     !SEA.includes(terrain) &&
     terrain !== 'Unknown' &&
@@ -544,6 +592,7 @@ export const overlayFor = (
     !overlay.hut &&
     !overlay.vegetation &&
     overlay.suburbs.length === 0 &&
+    overlay.rubble === undefined &&
     wonder === null &&
     !runs &&
     !pond;
