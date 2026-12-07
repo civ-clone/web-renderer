@@ -5856,13 +5856,22 @@ expect(
     fourth.show(cityOf, opening, squareButtons);
     runFrames();
 
+    // The other screen's opening, somewhere the map's under it.
+    const otherColumn = Object.defineProperty(
+        document.createElement('div'),
+        'getBoundingClientRect',
+        { value: () => openingBox }
+      ) as HTMLElement,
+      otherOpening = otherColumn.cloneNode() as HTMLElement;
+
     const coveredNow = [
       opening.hasAttribute('data-covered'),
       same(hovered.orbit(), resting),
-      fifth.show(cityOf, opening, squareButtons),
+      fifth.show(cityOf, otherOpening, squareButtons),
     ];
 
     fifth.release();
+    opening.removeAttribute('data-covered');
     under = ownCanvas;
     fourth.show(cityOf, opening, squareButtons);
     runFrames();
@@ -5870,7 +5879,8 @@ expect(
     const uncovered = [
       opening.hasAttribute('data-covered'),
       same(hovered.orbit(), resting),
-      fifth.show(cityOf, opening, squareButtons),
+      fifth.show(cityOf, otherOpening, squareButtons),
+      otherOpening.hasAttribute('data-covered'),
     ];
 
     column.remove();
@@ -5913,7 +5923,7 @@ expect(
         [true, true, false, true, false, true],
         [true, true, false, false, true, false],
         [true, true, true],
-        [false, false, false],
+        [false, false, false, false],
         [true, 0],
       ]
     );
