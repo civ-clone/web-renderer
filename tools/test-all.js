@@ -45,11 +45,13 @@ const scripts = require(path.join(webRenderer, 'package.json')).scripts,
   //  package.json they start late, and everything waits for them at the end. Shared out between shards in turn, so
   //  each gets its share of the long ones.
   LONGEST_FIRST = [
-    'test:overlay',
     'test:chunks',
     'test:sprawl',
     'test:townsHidden',
     'test:woods',
+    'test:overlay:3of3',
+    'test:overlay:1of3',
+    'test:overlay:2of3',
     'test:banks',
     'test:docks',
     'test:overlap-draw:1of4',
