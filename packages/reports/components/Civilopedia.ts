@@ -32,9 +32,14 @@ export interface CivilopediaData {
   requirements: Map<string, RequirementData>;
 }
 
-// The entries are definitions, the same for the whole page, so they are asked for once per transport: the plugins, and
-//  so the ruleset, are loaded once per page, and the costs are those before any city or difficulty changes them.
+// The entries are definitions, the same for the whole game, so they are asked for once per transport and game: the
+//  plugins, and so the ruleset, are loaded once for each, and the costs are those before any city or difficulty changes
+//  them.
 const loaded = new WeakMap<Transport, Promise<CivilopediaData>>();
+
+/** Forgets `transport`'s entries: its game has gone (#673), and the next may be played by other rules. */
+export const forgetCivilopedia = (transport: Transport): void =>
+  void loaded.delete(transport);
 
 export const loadCivilopedia = (
   transport: Transport
@@ -53,8 +58,12 @@ export const loadCivilopedia = (
       })
     );
 
-    // A failure is asked again next time, not kept.
-    request.catch(() => loaded.delete(transport));
+    // A failure is asked again next time, not kept: unless another game's have been asked for since.
+    request.catch(() => {
+      if (loaded.get(transport) === request) {
+        loaded.delete(transport);
+      }
+    });
 
     loaded.set(transport, request);
   }

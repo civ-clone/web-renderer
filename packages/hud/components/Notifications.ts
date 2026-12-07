@@ -101,6 +101,14 @@ export class Notifications {
     this.check();
   }
 
+  /** Drops everything waiting and stops looking for room to show it: the game has gone (#673). */
+  dispose(): void {
+    this.#notifications = [];
+    this.#shown = null;
+
+    this.periodicChecker(true);
+  }
+
   /** Drops those waiting that `predicate` matches: the help, turned off with some of it still to come. */
   discard(predicate: (notification: Notification) => boolean): void {
     this.#notifications = this.#notifications.filter(

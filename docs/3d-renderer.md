@@ -371,8 +371,8 @@ And:
     dragged over it, still shows through. A rival's city (a Diplomat's investigation), the classic interface's screen,
     and a second screen opened while another's city is shown, draw their own map too; a screen that isn't showing its
     city gives way to the next.
-  - **What the opening doesn't show that the 2D map does:** the squares another city works or an enemy occupies aren't
-    marked as unworkable, though each button's label says so.
+  - **Squares another city works:** each is washed in red stripes, as the 2D city map washes it red, by
+    its button (`data-state="taken"`, the state its label says in words; #1692): the map itself draws nothing for it.
 - **The minimap and the overview:** these draw the world, not the view. Today the overview gets its tiles by riding
   in `GamePortal`'s layer list, which `portal.build()` feeds (`MapView2D.ts`), and the square grid's minimap reads the
   portal's `rawVisibleRange()` for its box [verified: `packages/map-square/Minimap.ts`]. The 3D view keeps a 2D

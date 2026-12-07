@@ -9,10 +9,41 @@ import {
   tileYieldIcons,
 } from '@civ-clone/ui-client/lib/yieldMap';
 import Map from '../Map';
+import { groupIcons } from '@civ-clone/ui-assets/lib/groupIcons';
+import { drawnSpriteImage } from '@civ-clone/ui-assets/lib/interfaceArt';
 import { Reach } from '../../lib/projection';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { hasPreloadedImage } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import { imageSize } from '@civ-clone/ui-assets/lib/imageSize';
+
+// One yield's icon: what to draw and how large, in the map's own px before its scale. One drawn in code (#1463) is far
+//  larger than that, and is fitted to it and smoothed.
+type Icon = {
+  image: CanvasImageSource;
+  width: number;
+  height: number;
+  drawn: boolean;
+};
+
+// How large a drawn icon is where the art has no sprite to take the size of: about Civ1's, which are 7 px.
+const DRAWN_ICON = 8;
+
+// The icon drawn in code for `yieldName` while those are in use, by the interface's name for its group's icon
+//  (`groupIcons`), as the drawings are kept; or null.
+const drawing = (yieldName: string): CanvasImageSource | null =>
+  drawnSpriteImage(groupIcons[yieldName] ?? `city/${yieldName.toLowerCase()}`);
+
+// `drawn` as an icon in the place of a sprite `width` × `height`: a square, as the drawings are, of the sprite's
+//  longer side, so one that isn't square isn't squashed into.
+const squared = (
+  drawn: CanvasImageSource,
+  width: number,
+  height: number
+): Icon => {
+  const side = Math.max(width, height) || DRAWN_ICON;
+
+  return { image: drawn, width: side, height: side, drawn: true };
+};
 
 // The whole tile, where a pack's own icons go when it says nothing of where.
 const wholeTile: TileArea = { x: 0, y: 0, width: 1, height: 1 };
@@ -122,8 +153,8 @@ export class Yields extends Map {
     if (own === undefined && outline === undefined) {
       tileYieldIcons(squareYields(tile, squareCity(tile))).forEach(
         ({ _, x, y }) =>
-          this.putImage(
-            this.getInterfaceImage(`city/${_.toLowerCase()}`),
+          this.#put(
+            this.#interfaceIcon(_),
             offsetX + width * x,
             offsetY + height * y
           )
@@ -145,10 +176,9 @@ export class Yields extends Map {
     }
 
     const images = icons.map(({ _ }) => this.#icon(_)),
-      sizes = images.map((image) => imageSize(image)),
       scale = this.scale(),
-      iconWidth = Math.max(...sizes.map(([w]) => w)) * scale,
-      iconHeight = Math.max(...sizes.map(([, h]) => h)) * scale,
+      iconWidth = Math.max(...images.map((icon) => icon.width)) * scale,
+      iconHeight = Math.max(...images.map((icon) => icon.height)) * scale,
       // A pack's own icons where it says, or the whole tile where it doesn't; the interface's inside the tile's shape.
       area =
         own !== undefined || outline === undefined
@@ -169,12 +199,14 @@ export class Yields extends Map {
 
     // An icon smaller than the largest (the interface's beside the pack's own) is centred in its place.
     icons.forEach(({ column, row }, index) => {
-      const [w, h] = sizes[index]!;
+      const icon = images[index]!;
 
-      this.putImage(
-        images[index]!,
-        offsetX + across(column) + Math.round((iconWidth - w * scale) / 2),
-        offsetY + down(row) + Math.round((iconHeight - h * scale) / 2)
+      this.#put(
+        icon,
+        offsetX +
+          across(column) +
+          Math.round((iconWidth - icon.width * scale) / 2),
+        offsetY + down(row) + Math.round((iconHeight - icon.height * scale) / 2)
       );
     });
   }
@@ -202,20 +234,68 @@ export class Yields extends Map {
     return area;
   }
 
-  /** The map's pack's own icon for `yieldName` when it has one and it is imported, the interface's otherwise. */
-  #icon(yieldName: string): CanvasImageSource {
+  /**
+   * The map's pack's own icon for `yieldName` when it has one and it is imported, and the interface's when it doesn't;
+   *  or the one drawn in code while those are in use (#1463), in the place and at the size of whichever it would be.
+   */
+  #icon(yieldName: string): Icon {
     const tileset = this.tileset(),
       word = tileset.yields?.names[yieldName];
 
     if (word !== undefined) {
-      const path = expandName(tileset.yields!.sprite, { yield: word });
+      const own = expandName(tileset.yields!.sprite, { yield: word });
 
-      if (hasPreloadedImage(path, tileset)) {
-        return this.getPreloadedImage(path);
+      if (hasPreloadedImage(own, tileset)) {
+        const image = this.getPreloadedImage(own),
+          [width, height] = imageSize(image),
+          drawn = drawing(yieldName);
+
+        // As large as the pack's own, whose place it takes.
+        return drawn === null
+          ? { image, width, height, drawn: false }
+          : squared(drawn, width, height);
       }
     }
 
-    return this.getInterfaceImage(`city/${yieldName.toLowerCase()}`);
+    return this.#interfaceIcon(yieldName);
+  }
+
+  /**
+   * The interface's icon for `yieldName`; or the one drawn in code in its place, as large as the sprite it stands in
+   *  for, so it's laid out as that would be.
+   */
+  #interfaceIcon(yieldName: string): Icon {
+    const drawn = drawing(yieldName),
+      named = `city/${yieldName.toLowerCase()}`,
+      // The sprite a drawing stands in for is its group's (`groupIcons`), which isn't always named for the yield.
+      path = drawn === null ? named : groupIcons[yieldName] ?? named,
+      sprite = this.getInterfaceImage(path),
+      [width, height] = imageSize(sprite);
+
+    return drawn === null
+      ? { image: sprite, width, height, drawn: false }
+      : squared(drawn, width, height);
+  }
+
+  // Draws `icon` with its top left at `x`, `y`: a sprite as it is, a drawing fitted to its size and smoothed.
+  #put(icon: Icon, x: number, y: number): void {
+    if (!icon.drawn) {
+      this.putImage(icon.image, x, y);
+
+      return;
+    }
+
+    const context = this.context(),
+      width = icon.width * this.scale(),
+      height = icon.height * this.scale();
+
+    context.save();
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(icon.image, x, y, width, height);
+    context.restore();
+
+    this.markDirty(x, y, width, height);
   }
 }
 export default Yields;

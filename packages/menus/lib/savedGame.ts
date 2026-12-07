@@ -212,7 +212,8 @@ export const unsupportedGridMessage = (topologyId: string): string => {
 };
 
 /**
- * Reads a save the player chose, or an autosave (#653), shows its seats for reassigning (#608), and reloads into it.
+ * Reads a save the player chose, or an autosave (#653), shows its seats for reassigning (#608), and loads it: on this
+ * page where that can be (`provideSaveLoader`), or by reloading into it.
  * Closing the seats window instead loads nothing.
  */
 export const loadSaveFromFile = async (
@@ -268,7 +269,27 @@ export const loadSaveFromFile = async (
     return;
   }
 
+  // On this page, where it can be (#673): nothing is handed over, and nothing reloads.
+  if (loadHere !== null) {
+    loadHere({ data, seats });
+
+    return;
+  }
+
   await handOverSave(data, seats);
+};
+
+/** Loads a save on the page as it is: whatever game is open is taken down, and the save's put in its place. */
+export type SaveLoader = (load: PendingLoad) => void;
+
+let loadHere: SaveLoader | null = null;
+
+/**
+ * Loads a chosen save with `loader` from now on, on this page (#673): or, given null, by handing it over to the page a
+ *  reload brings (`handOverSave`), as a page that can't start its worker again still does.
+ */
+export const provideSaveLoader = (loader: SaveLoader | null): void => {
+  loadHere = loader;
 };
 
 /**

@@ -1,0 +1,45 @@
+// Leaving a game for the main menu without a new page (#673): Quit, a game's ending, and a game that can't be drawn all
+//  used to reload, which needed every file again and hung on a poor connection. The page says how (`Renderer`), as it
+//  is the one that can take a game down and open the menu again; before it has, or on a page that can't, the way back
+//  is still a reload.
+
+/** Takes the game down and opens the main menu again, on the same page. */
+export type MainMenuReturn = () => void;
+
+let toMainMenu: MainMenuReturn | null = null;
+
+/** Goes back to the main menu with `mainMenuReturn` from now on, or by reloading, given null. */
+export const provideMainMenuReturn = (
+  mainMenuReturn: MainMenuReturn | null
+): void => {
+  toMainMenu = mainMenuReturn;
+};
+
+/**
+ * Leaves the game for the main menu: on this page where it can be, or with `reload`. The caller has already asked,
+ *  where there was something to ask.
+ */
+export const returnToMainMenu = (
+  reload: () => void = (): void => window.location.reload()
+): void => (toMainMenu ?? reload)();
+
+// How many times the page has left what it had open (a game, or the menu) for something else, without a new page.
+let left = 0;
+
+/** Notes that the page has left what it had open: whatever was still on its way for it is no longer wanted. */
+export const pageLeft = (): void => {
+  left++;
+};
+
+/**
+ * Whether the page still has open what it had when this was called: asked again after waiting for something (art
+ *  fetched, say), before going on with it. A reload used to end whatever was still waiting; now the page outlives it
+ *  (#673), and a new game still being readied mustn't start in the worker of a save loaded meanwhile.
+ */
+export const whileOpen = (): (() => boolean) => {
+  const opened = left;
+
+  return (): boolean => left === opened;
+};
+
+export default returnToMainMenu;

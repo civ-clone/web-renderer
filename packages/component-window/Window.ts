@@ -55,6 +55,30 @@ const defaultOptions: WindowSettings = {
   size: 'auto',
 };
 
+// Each window by its dialog, for `closeAllWindows`: held only as long as the dialog is.
+const windows = new WeakMap<Element, Window>();
+
+/**
+ * Closes every window open, the last shown first, each as its own `close()` does: for a game that is leaving while the
+ *  page stays (#673), whose windows would otherwise stand over the menu. One that opens as another closes is closed
+ *  too.
+ */
+export const closeAllWindows = (): void => {
+  // As many rounds as there could be windows opening one another, and no more: a window that reopens itself for good
+  //  mustn't hold the page.
+  for (let round = 0; round < 100; round++) {
+    const open = Array.from(document.querySelectorAll('dialog.window'))
+      .map((dialog) => windows.get(dialog))
+      .filter((found): found is Window => found !== undefined);
+
+    if (open.length === 0) {
+      return;
+    }
+
+    open.reverse().forEach((found) => found.close());
+  }
+};
+
 export class Window
   extends TransientElement<
     HTMLDialogElement,
@@ -96,6 +120,8 @@ export class Window
         }></dialog>`
       )
     );
+
+    windows.set(this.element(), this);
 
     this.on('cancel', (event) => event.preventDefault());
 

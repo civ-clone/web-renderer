@@ -193,6 +193,10 @@ export const defineSlot = <Implementation>(
 /** The interface the next page load will use. */
 export const chosenInterface = (): InterfaceMode => chosen ?? inUse();
 
+/** Whether the player has chosen another interface than the one in use, which only a new page brings. */
+export const interfaceChoiceWaits = (): boolean =>
+  chosenInterface() !== inUse();
+
 /** Remembers the player's choice, for `chosenInterface`. The `interface` option is what keeps it. */
 export const chooseInterface = (choice: InterfaceMode): void => {
   chosen = choice;

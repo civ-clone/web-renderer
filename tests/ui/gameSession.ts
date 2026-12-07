@@ -3,7 +3,8 @@
 //  `Renderer` always registered them; a patch that arrives straight after `gameData` is applied; `turnStarted`
 //  renders at once rather than next frame; the welcome window opens only for a new game; `clearKeys`, which the
 //  choice windows call, reaches the game's active unit controller once there is one; and `pagehide` runs every
-//  disposer, the page's first, and leaves the session alone when the page is kept in the back/forward cache.
+//  disposer, the page's first, and leaves the session alone when the page is kept in the back/forward cache; a game
+//  is taken down once, however it is asked (#673).
 
 // Must stay first: the components read `document` as they load.
 import './lib/dom';
@@ -664,24 +665,65 @@ const run = async (): Promise<void> => {
   // A loaded game is not welcomed.
   document.querySelectorAll('.welcome').forEach((welcome) => welcome.remove());
 
-  new GameSession({
-    elements,
-    transport,
-    notifications: new Notifications(),
-    notices: new Notices(),
-    haltedUnits: new HaltedUnits(),
-    debugFlags: new DebugFlags(false),
-    notificationBar: new NotificationBar(elements.notificationArea),
-    pendingSave: 'a save',
-    cheatsEnabled: false,
-    setGameStarted: (): void => {},
-    transportDisposers: [],
-  }).start(makeMap(1));
+  // Left for the menu with the page staying (#673): taken down there and then, a disposer that throws not stopping the
+  //  rest, and not again when the page goes.
+  const left: string[] = [],
+    leftDisposers: Array<() => void> = [
+      (): void => {
+        left.push('page');
+      },
+      (): void => {
+        throw new Error('a disposer that throws');
+      },
+      (): void => {
+        left.push('after the throw');
+      },
+    ],
+    loaded = new GameSession({
+      elements,
+      transport,
+      notifications: new Notifications(),
+      notices: new Notices(),
+      haltedUnits: new HaltedUnits(),
+      debugFlags: new DebugFlags(false),
+      notificationBar: new NotificationBar(elements.notificationArea),
+      pendingSave: 'a save',
+      cheatsEnabled: false,
+      setGameStarted: (): void => {},
+      transportDisposers: leftDisposers,
+    });
+
+  loaded.start(makeMap(1));
 
   expect(
     'a loaded game is not welcomed',
     document.querySelectorAll('.welcome').length,
     0
+  );
+
+  const said = console.error;
+
+  console.error = (): void => {};
+
+  loaded.dispose();
+
+  console.error = said;
+
+  const leftOnce = left.length;
+
+  expect(
+    "a game left is taken down at once, the page's disposers first, past one that throws",
+    [left.slice(0, 1), left.includes('after the throw'), leftDisposers.length],
+    [['page'], true, 0]
+  );
+
+  loaded.dispose();
+  window.dispatchEvent(new Event('pagehide'));
+
+  expect(
+    'and not again, asked twice or as the page goes',
+    left.length,
+    leftOnce
   );
 
   // A new game opens on the player's start, once (#705), and a loaded one where it is.

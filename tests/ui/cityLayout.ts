@@ -1132,6 +1132,16 @@ const run = async (): Promise<void> => {
           shown.splice(0),
         ];
 
+      // What each square is to the city, for the stylesheet to mark one another city works (#1692): the 3D map
+      //  draws nothing for it, as the 2D city map does.
+      expect(
+        'each button in the opening says what its square is to the city: its own, worked, free, or taken by another',
+        inOpening().map(
+          ({ dataset }) => `${dataset.x},${dataset.y} ${dataset.state}`
+        ),
+        ['1,2 free', '2,1 taken', '2,2 city', '2,3 free', '3,2 worked']
+      );
+
       // The arrow keys, by where the buttons lie on the screen: each given a box as the map would put it, 40px a
       //  square, turned a quarter, so the square to the east is below the city's and the one to the north to its right.
       let focused: string | undefined;
