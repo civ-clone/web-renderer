@@ -6,8 +6,9 @@
 //  `hex-odd-r`), `width`, `height`, `seed`, `seen` (how much has been seen, 0 to 1), and `x` and `y`, the square the map
 //  is centred on; `gallery=1` lays out every unit type about it, `specials=1` every special, and `improvements=1`
 //  fortresses, airbases, mines and farms; `lines=1` draws the grid's lines, and `yields=1` what each square yields
-//  (made up, by its terrain and where it is). The arrow keys move the map two squares' width at a time, as the screen shows it; `[` and `]`
-//  turn it, `\` turns it back to north, `z` and `x` zoom in and out, and `y` shows and hides the yields, as in a game.
+//  (made up, by its terrain and where it is). The arrow keys move the map two squares' width at a time, as the screen
+//  shows it; `[` and `]` turn it, `\` turns it back to north, `z` and `x` zoom in and out, and `y` shows and hides the
+//  yields, as in a game.
 
 import { MAP3D_GLOBAL, Map3DScript } from '@civ-clone/ui-map/MapView3DFactory';
 import { PlayerTile, Tile } from '@civ-clone/ui-protocol/types';

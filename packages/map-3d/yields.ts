@@ -25,14 +25,14 @@ export const digitName = (digit: number): string => `#${digit}`;
 //  repeated is from the one before it, and how big a number's digits are, how far each is from the one before it, and
 //  where the first is from its token's middle, right and up: at its foot, on its right.
 const ROW = 3,
-  BETWEEN = 0.2,
+  BETWEEN = 0.14,
   REPEAT = 0.6,
-  DIGIT = 0.62,
+  DIGIT = 0.6,
   DIGIT_STEP = 0.56,
-  DIGIT_AT: readonly [number, number] = [0.46, -0.24],
+  DIGIT_AT: readonly [number, number] = [0.34, -0.26],
   // As wide as a block's taken to be at the least, so a square with one kind hasn't a token three times the size of
   //  its neighbour's with three.
-  NARROWEST = 2.6;
+  NARROWEST = 3.5;
 
 /** A square's yields, and where they stand: over its middle (`u`, height, `v`) on the land as it's drawn. */
 export type YieldSquare = {
