@@ -50,7 +50,8 @@ import { beforeEndTurn } from '@civ-clone/ui-client/lib/endTurn';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import ActiveUnitController from './ActiveUnitController';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
-import { makeMapView } from './lib/map3d';
+import { makeMapView, map3dReady } from './lib/map3d';
+import useDrawnArt from './lib/drawnArt';
 import Hud from './Hud';
 import GameState from '@civ-clone/ui-client/game/GameState';
 import InputController from './InputController';
@@ -282,6 +283,8 @@ export class GameSession {
   //  drawn. Art chosen during the game that would change it takes a new page (`#artChanged`).
   #followMapArt(): void {
     followMapArt(this.#mapArt());
+    // On the 3D map, every screen's icons are the ones drawn for it (#1463).
+    useDrawnArt(map3dReady());
     setTilesetSizes(interfaceArt());
     void setCursor();
   }

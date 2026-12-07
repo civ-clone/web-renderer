@@ -263,6 +263,32 @@ has the design.
   installed, hosted ones included (`mayOfferOtherGames`, `presentTilesets`): Civ2's rules are drawn with Civ2's art
   where it's imported, and otherwise with the isometric pixel art, so they're offered with nothing imported.
 
+## Icons drawn in code (#1463)
+
+While a game is on the 3D map, every yield's icon, in every screen, is one drawn in code for that map, not a sprite cut
+from a set's sheet: food, production, trade, gold, research, luxuries, pollution, unhappiness and corruption
+(`packages/client/lib/drawnIcons.ts`). Each is a shape of its own with a dark edge, so it's told apart by its outline
+before its colour and reads on light and dark alike, on the land and in a table. On the 2D map the icons are the art's
+own, as before.
+
+- **Chosen as a game starts** (`GameSession#followMapArt`, `useDrawnArt` in `packages/game/lib/drawnArt.ts`), by
+  whether games are drawn on the 3D map (`map3dReady`), before anything of the game is drawn. What's drawn keeps its
+  picture, so nothing is drawn again mid-game: the 3D map is asked for with the page (`?3d=1`), and a game that falls
+  back to the 2D map as it starts draws the art's own icons from then on.
+- **The asset store keeps each drawing** by a key of its own (`AssetStore#setDrawn`, `drawn/<which drawings>/<name>`),
+  beside the sets' sprites: there at once at 64 px, for what draws a sprite on a canvas, and made again at the size
+  it's shown at, three px to each CSS px, for an `<img>` (`shownAtURL`).
+- **The interface asks as it always has,** by civ.one's name for a sprite (`interfaceSprite`, `interfaceSpriteKey`),
+  and gets the drawing while there is one (`useDrawnSprites`), whatever the theme's art or the game's own. Corruption
+  has a drawing of its own (`city/corruption`), where the art's is its Trade icon with an arrow darkened.
+- **Shown smoothed, at an icon's width.** A drawing's URL ends `#drawn`, and `packages/assets/styles/_icons.scss`
+  shows any such image smoothed, wherever a sheet's sprite is shown as its pixels, and an icon's width
+  (`--tileset-icon`) wherever a place has no width of its own for it: a sheet's sprite is made the size it's shown, so
+  some places set none. The city banners and the order buttons, drawn on a canvas, fit the drawing to its place and
+  smooth it (`drawnSpriteImage`).
+- **Not yet:** the people, the buildings' pictures and the status meters are the art's own; and a 2D map drawn while
+  the 3D map is in use (the classic city screen's squares) draws the art's own yield icons on it (#1703, #1704).
+
 ## Sprite overlays
 
 A sprite in `extract-data.json` can have an `overlay`: rows of palette indices, two hex digits per pixel, with `..`

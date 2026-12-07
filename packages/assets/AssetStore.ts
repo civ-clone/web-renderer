@@ -18,6 +18,21 @@ import { setSprites } from './lib/getPreloadedImage';
 export const shownAtScale = (spriteWidth: number, width: number): number =>
   spriteWidth > 0 ? Math.max(1, Math.ceil(width / spriteWidth)) : 1;
 
+/** A sprite drawn in code, not cut from a sheet: its picture `size` px across, made afresh each time it's asked for. */
+export type DrawnSprite = (size: number) => HTMLCanvasElement;
+
+/**
+ * What ends the URL of a drawn sprite's picture (`AssetStore#shownAtURL`), for a stylesheet to tell it by: it's shown
+ *  smoothed, where a sheet's sprites are shown as the pixels they are.
+ */
+export const DRAWN_MARK = '#drawn';
+
+/** How wide a drawn sprite is kept, in px, for what draws it as an image of its own size. */
+export const DRAWN_SIZE = 64;
+
+// How many of its own px a drawn sprite is made with for each CSS px it's shown at: enough for any screen.
+const DRAWN_DENSITY = 3;
+
 /**
  * An imported sprite, kept as its PNG (#730). Imports from before that kept it as a data URI in `uri`, which `load`
  * turns into a `blob` the first time it reads one.
@@ -316,6 +331,8 @@ export class AssetStore extends Store<{
   // The hosted sets' sprites, by set id, once each one's sheet has loaded (`loadHostedPack`), and each one loading.
   #hosted = new Map<string, Map<string, CanvasImageSource>>();
   #hostedLoading = new Map<string, Promise<void>>();
+  // The sprites drawn in code (`setDrawn`), by key.
+  #drawn = new Map<string, DrawnSprite>();
   #loads = 0;
   // The packs loaded beside the store's own tileset.
   #others: AssetPack[] = [];
@@ -420,6 +437,31 @@ export class AssetStore extends Store<{
     );
     this.#loaded = loaded;
     setSprites(loaded);
+  }
+
+  /**
+   * Draws from `sprites` from then on, each drawn in code and kept by its key, in place of any there were: the icons
+   *  made for the 3D map (#1463). Each is there at once, at `DRAWN_SIZE`, for what draws a sprite at its own size, and
+   *  made again at the size it's shown at for an `<img>` (`shownAtURL`).
+   */
+  setDrawn(sprites: ReadonlyMap<string, DrawnSprite>): void {
+    // What's drawn from already, without the drawings there were.
+    const loaded = new Map(this.#loaded);
+
+    this.#drawn.forEach((_, key) => loaded.delete(key));
+    this.#drawn = new Map(sprites);
+    this.#hosted.set(
+      DRAWN_MARK,
+      new Map(
+        [...sprites].map(([key, draw]): [string, CanvasImageSource] => [
+          key,
+          draw(DRAWN_SIZE),
+        ])
+      )
+    );
+    this.#cachedScaledImages.clear();
+    this.#cachedURLs.clear();
+    this.#show(loaded);
   }
 
   /**
@@ -637,7 +679,19 @@ export class AssetStore extends Store<{
    *  reports draw the same icons on every render.
    */
   async shownAtURL(path: string, width: number): Promise<string> {
-    const key = `${path}@${width}`;
+    const key = `${path}@${width}`,
+      drawn = this.#drawn.get(path);
+
+    // One drawn in code: made at the size it's shown at, with px to spare for a dense screen, and marked, so it's
+    //  shown smoothed (`DRAWN_MARK`). Asked for at its own size (`spriteURL`), as it's kept.
+    if (drawn !== undefined && !this.#cachedURLs.has(key)) {
+      this.#cachedURLs.set(
+        key,
+        `${drawn(
+          Math.max(DRAWN_SIZE, Math.ceil(width) * DRAWN_DENSITY)
+        ).toDataURL('image/png')}${DRAWN_MARK}`
+      );
+    }
 
     if (!this.#cachedURLs.has(key)) {
       const url = (await this.getShownAt(path, width)).toDataURL('image/png');

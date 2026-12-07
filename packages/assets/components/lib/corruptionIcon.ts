@@ -1,7 +1,10 @@
 import { assetStore } from '../../AssetStore';
 import { groupIcons } from '../../lib/groupIcons';
 import { s } from '@dom111/element';
-import interfaceArt, { interfaceSpriteKey } from '../../lib/interfaceArt';
+import interfaceArt, {
+  drawnSpriteKey,
+  interfaceSpriteKey,
+} from '../../lib/interfaceArt';
 
 // Near enough to white, for a sprite that's been scaled or imported from another tileset.
 const WHITE = 200;
@@ -101,14 +104,23 @@ const corruptionURL = (path: string, width: number): Promise<string> => {
   return urls.get(key)!;
 };
 
+/** The interface's name for corruption's own picture: one no set has, only the icons drawn in code (#1463). */
+export const CORRUPTION_SPRITE = 'city/corruption';
+
 /** The Corruption column's icon, as `yieldIcon` draws a yield's: decorative, as the heading's words are its name. */
 export const corruptionIcon = (): HTMLElement => {
   const icon = s('<span class="yield-icon corruption-icon"></span>');
 
-  // The theme's Trade, whose shape `darkenTopArrow` is drawn for (#792), whatever the game's own art (#1054).
-  corruptionURL(
-    interfaceSpriteKey(groupIcons.Trade, interfaceArt()),
-    interfaceArt().ui.icon
+  const drawn = drawnSpriteKey(CORRUPTION_SPRITE);
+
+  // Its own drawing, while the interface's icons are drawn in code (#1463); otherwise the theme's Trade, whose shape
+  //  `darkenTopArrow` is drawn for (#792), whatever the game's own art (#1054).
+  (drawn !== null
+    ? assetStore.shownAtURL(drawn, interfaceArt().ui.icon)
+    : corruptionURL(
+        interfaceSpriteKey(groupIcons.Trade, interfaceArt()),
+        interfaceArt().ui.icon
+      )
   )
     .then((url) => icon.append(s(`<img src="${url}" alt="">`)))
     // A tileset without the picture: the tooltip and the figures still say it.

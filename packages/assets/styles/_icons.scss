@@ -1,3 +1,16 @@
+// A sprite drawn in code, not cut from a sheet (`DRAWN_MARK`, #1463): smoothed at whatever size it's shown, wherever
+//  a sheet's sprite would be shown as its pixels. Its URL is all that tells it apart, in every place an icon is drawn,
+//  so this outranks each of those places' own rule.
+img[src$='#drawn'] {
+  image-rendering: auto !important;
+}
+
+// Its picture is several times the size it's shown at, where a sheet's sprite is made the size it's shown: an icon's
+//  width, wherever no rule of a place's own says another (`:where` gives way to any of them).
+:where(img[src$='#drawn']) {
+  width: var(--tileset-icon, 14px);
+}
+
 // A yield's icon beside an amount outside the city screen (#683): the size the city screen draws them.
 .yield-amount .yield-icon,
 .trade-rates .yield-icon,

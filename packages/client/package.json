@@ -32,6 +32,7 @@
     "./lib/difficulty": "./lib/difficulty.ts",
     "./lib/dismissals": "./lib/dismissals.ts",
     "./lib/distantActions": "./lib/distantActions.ts",
+    "./lib/drawnIcons": "./lib/drawnIcons.ts",
     "./lib/endTurn": "./lib/endTurn.ts",
     "./lib/gameHandOver": "./lib/gameHandOver.ts",
     "./lib/gameSetup": "./lib/gameSetup.ts",

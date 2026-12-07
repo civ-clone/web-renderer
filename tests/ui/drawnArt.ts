@@ -1,0 +1,213 @@
+// The interface's icons drawn in code (#1463, `drawnIcons.ts`): while a game is on the 3D map, every yield's icon in
+//  every screen is the one drawn for that map, in place of the theme's or the game's own sprite; and the art's own
+//  again on the 2D map. The asset store keeps each drawing by a key of its own, makes its picture at the size it's
+//  shown at, and marks its URL so a stylesheet shows it smoothed.
+
+// Must stay first: `AssetStore` opens its database as it loads, and `Window` reads `document.body`.
+import { document } from './lib/dom';
+import './lib/interfaces';
+import './lib/artPacks';
+
+import {
+  DRAWN_MARK,
+  DRAWN_SIZE,
+  assetStore,
+} from '@civ-clone/ui-assets/AssetStore';
+import {
+  drawnSpriteImage,
+  drawnSpriteKey,
+  interfaceSprite,
+  interfaceSpriteKey,
+} from '@civ-clone/ui-assets/lib/interfaceArt';
+import useDrawnArt, {
+  drawnInterfaceSprites,
+  drawnKey,
+} from '@civ-clone/ui-game/lib/drawnArt';
+import { CORRUPTION_SPRITE } from '@civ-clone/ui-assets/components/lib/corruptionIcon';
+import {
+  DRAWN_ICONS,
+  drawnIconNames,
+} from '@civ-clone/ui-client/lib/drawnIcons';
+import { imageSize } from '@civ-clone/ui-assets/lib/imageSize';
+
+const failures: string[] = [];
+let checks = 0,
+  finished = false;
+
+// A suite that stops before its checks would otherwise pass in silence (#473).
+process.on('exit', (code: number): void => {
+  if (code === 0 && !finished) {
+    process.stderr.write(`FAIL drawn-art: stopped after ${checks} checks\n`);
+    process.exitCode = 1;
+  }
+});
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+  checks++;
+
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    failures.push(
+      `${description}\n    expected: ${JSON.stringify(
+        expected
+      )}\n    actual:   ${JSON.stringify(actual)}`
+    );
+  }
+};
+
+// A canvas that says how big it was made and whether anything was drawn on it: linkedom's draws nothing.
+const canvases: { width: number; height: number; strokes: number }[] = [],
+  createElement = document.createElement.bind(document);
+
+(document as any).createElement = (name: string) => {
+  if (name !== 'canvas') {
+    return createElement(name);
+  }
+
+  const canvas = {
+    width: 0,
+    height: 0,
+    strokes: 0,
+    getContext: () =>
+      new Proxy(
+        {
+          createLinearGradient: () => ({ addColorStop: () => {} }),
+          stroke: () => {
+            canvas.strokes++;
+          },
+        } as { [name: string]: unknown },
+        {
+          get: (target, property: string) => target[property] ?? (() => {}),
+          set: () => true,
+        }
+      ),
+    toDataURL: () => `png ${canvas.width}x${canvas.height}`,
+  };
+
+  canvases.push(canvas);
+
+  return canvas;
+};
+
+(async () => {
+  const before = [
+    interfaceSpriteKey('city/food'),
+    interfaceSpriteKey('city/people_content_m'),
+  ];
+
+  expect(
+    'what’s drawn in code: each group of yields’ icon and corruption’s, each kept by a key that says which drawings they are',
+    [
+      drawnInterfaceSprites(),
+      drawnInterfaceSprites().every(([, drawing]) =>
+        drawnIconNames().includes(drawing)
+      ),
+      drawnKey('Food'),
+    ],
+    [
+      [
+        ['city/food', 'Food'],
+        ['city/production', 'Production'],
+        ['city/trade', 'Trade'],
+        ['city/gold', 'Gold'],
+        ['city/luxury', 'Luxuries'],
+        ['city/pollution', 'Pollution'],
+        ['city/bulb', 'Research'],
+        ['city/sad', 'Unhappiness'],
+        [CORRUPTION_SPRITE, 'Corruption'],
+      ],
+      true,
+      `drawn/${DRAWN_ICONS}/Food`,
+    ]
+  );
+
+  expect(
+    'on the 2D map, nothing is drawn in code: each sprite is the art’s own, and corruption has none',
+    [
+      drawnSpriteKey('city/food'),
+      drawnSpriteKey(CORRUPTION_SPRITE),
+      drawnSpriteImage('city/food'),
+      await assetStore.has(drawnKey('Food')),
+    ],
+    [null, null, null, false]
+  );
+
+  useDrawnArt(true);
+
+  const kept = drawnSpriteImage('city/production'),
+    made = canvases.length;
+
+  expect(
+    'on the 3D map, every yield’s sprite is its drawing, whatever the art, and corruption has one; a sprite with no drawing is the art’s own; each is there at once, drawn, at the size it’s kept',
+    [
+      interfaceSprite('city/food').key,
+      interfaceSpriteKey('city/bulb'),
+      drawnSpriteKey(CORRUPTION_SPRITE),
+      interfaceSpriteKey('city/people_content_m') === before[1],
+      await assetStore.has(drawnKey('Food')),
+      kept === null ? null : imageSize(kept),
+      made,
+      canvases.every(({ strokes }) => strokes > 0),
+    ],
+    [
+      drawnKey('Food'),
+      drawnKey('Research'),
+      drawnKey('Corruption'),
+      true,
+      true,
+      [DRAWN_SIZE, DRAWN_SIZE],
+      9,
+      true,
+    ]
+  );
+
+  const small = await assetStore.shownAtURL(drawnKey('Food'), 14),
+    again = await assetStore.shownAtURL(drawnKey('Food'), 14),
+    afterTwo = canvases.length,
+    large = await assetStore.shownAtURL(drawnKey('Food'), 40),
+    own = await assetStore.spriteURL(drawnKey('Gold'));
+
+  expect(
+    'a drawing’s URL is of a picture made for the size it’s shown at, with px to spare and never smaller than it’s kept, made once for each size, and marked as drawn',
+    [small, again, afterTwo - made, large, own, DRAWN_MARK],
+    [
+      `png ${DRAWN_SIZE}x${DRAWN_SIZE}#drawn`,
+      `png ${DRAWN_SIZE}x${DRAWN_SIZE}#drawn`,
+      1,
+      'png 120x120#drawn',
+      `png ${DRAWN_SIZE}x${DRAWN_SIZE}#drawn`,
+      '#drawn',
+    ]
+  );
+
+  // Asked for again, nothing is made again; and off, the art's own are back.
+  useDrawnArt(true);
+
+  const unchanged = canvases.length;
+
+  useDrawnArt(false);
+
+  expect(
+    'asked for again, nothing is drawn again; on the 2D map once more, each sprite is the art’s own again and the drawings are gone',
+    [
+      unchanged - afterTwo,
+      interfaceSpriteKey('city/food') === before[0],
+      drawnSpriteKey(CORRUPTION_SPRITE),
+      drawnSpriteImage('city/production'),
+      await assetStore.has(drawnKey('Food')),
+    ],
+    [2, true, null, null, false]
+  );
+
+  finished = true;
+
+  if (failures.length > 0) {
+    process.stderr.write(
+      `FAIL drawn-art: ${
+        failures.length
+      } of ${checks} checks failed\n  ${failures.join('\n  ')}\n`
+    );
+    process.exit(1);
+  }
+
+  process.stdout.write(`PASS drawn-art (${checks} checks)\n`);
+})();

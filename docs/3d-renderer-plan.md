@@ -756,13 +756,15 @@ than on the screen: a token for each kind, and how many (#1463).
 - **Hidden** by what's in front, as the land is, but drawn as if 0.6 nearer the camera than they are, so what stands on
   their own square (its trees, its unit, its city) and its slope don't bury them. That depth is one for everything on
   a square, taken from where its block stands, so a number is always drawn over its token.
-- **The art** is the map's own for food, production and trade, and for the digits (`packages/map-3d/yieldArt.ts`):
-  a pale sheaf, a steel shield and an orange coin, each told apart by its outline before its colour, drawn 96 px
+- **The art** is drawn in code for every kind the interface has an icon for (`packages/client/lib/drawnIcons.ts`:
+  a pale sheaf for food, a steel shield for production, a pair of orange arrows for trade, and the rest), and for the
+  digits (`packages/map-3d/yieldArt.ts`), each told apart by its outline before its colour, drawn 96 px
   across with a dark edge round it and shaded from the top left, so it reads on light land and dark alike and is
   soft seen close, not blocks, as the 2D map's pixel icons were. Their edges are cut out, not blended, as before. A
   kind it has no drawing for keeps the page's icon (`yieldIcon`: the map's pack's own, or the interface's), so rules
   with yields of their own still show them. All are drawn into an atlas, each in a cell with room round it, in the
-  kinds' order, so it's drawn again only when a kind or a digit comes or goes. Tokens lit by the scene, from a set of
+  kinds' order, so it's drawn again only when a kind or a digit comes or goes. While the 3D map is in use, every
+  screen draws the same icons (docs/asset-system.md, "Icons drawn in code"). Tokens lit by the scene, from a set of
   models, are a follow-up (#1700).
 - **Cost:** each square's tokens are laid out once and kept until its land or yields change, so drawing them again after
   a change costs well under 1 ms on an explored 80×50 world. The first time they're shown, laying them all out takes
