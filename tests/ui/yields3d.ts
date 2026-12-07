@@ -126,11 +126,16 @@ const names = (made: ReturnType<typeof yieldSlots>) =>
     ups = [...new Set(five.slots.map(({ up }) => up))];
 
   expect(
-    'more than three kinds are in rows of three, the first row on top; as many of a kind as are shown side by side are that many tokens, and more are one and a number',
+    'more than two kinds are in rows of two, the first row on top, so three are two over one; as many of a kind as are shown side by side are that many tokens, and more are one and a number',
     [
       five.down,
       ups,
       five.slots.map(({ _ }) => _),
+      yieldSlots(yields(1, 1, 1)).slots.map(({ _, right, up }) => [
+        _,
+        Math.round(right * 100),
+        up,
+      ]),
       YIELD_REPEATS,
       names(yieldSlots(yields(3, 0, 0), 3)),
       names(yieldSlots(yields(4, 0, 0), 3)),
@@ -139,9 +144,14 @@ const names = (made: ReturnType<typeof yieldSlots>) =>
       ),
     ],
     [
-      2,
-      [0.5, -0.5],
+      3,
+      [1, 0, -1],
       ['Food', 'Gold', 'Production', 'Science', 'Trade'],
+      [
+        ['Food', -57, 0.5],
+        ['Production', 57, 0.5],
+        ['Trade', 0, -0.5],
+      ],
       1,
       ['Food', 'Food', 'Food'],
       ['Food', digitName(4)],
@@ -250,13 +260,13 @@ grids.forEach((topologyId) => {
   };
 
   expect(
-    `${topologyId}: a square’s tokens fit inside it from above, turned any way, whatever it yields; one kind’s, two’s and three’s are the same size, and smaller only where a block is wider or has a second row`,
+    `${topologyId}: a square’s tokens fit inside it from above, turned any way, whatever it yields; one kind’s, two’s and three’s are the same size, their numbers of one digit, and smaller only where a block is wider or has a third row`,
     [
       faults.slice(0, 5),
       near(sizeOf(yields(1, 0, 0)), sizeOf(yields(2, 1, 0))),
       near(sizeOf(yields(2, 1, 0)), sizeOf(yields(2, 1, 2))),
       sizeOf(yields(12, 10, 11)) < sizeOf(yields(2, 1, 2)),
-      yieldIconSize(3, 2, inner) < yieldIconSize(3, 1, inner),
+      yieldIconSize(2, 3, inner) < yieldIconSize(2, 2, inner),
     ],
     [[], true, true, true, true]
   );
@@ -308,11 +318,13 @@ grids.forEach((topologyId) => {
     size = yieldIconSize(coins.across, coins.down, 1);
 
   expect(
-    'a square that yields nothing has none; the rest are each where their square stands, in the cell of their kind, a digit in its own; each one’s place is in its own size, and a digit’s size is its share of its token’s',
+    'a square that yields nothing has none; the rest are each where their square stands, in the cell of their kind, a digit in its own, the kinds in order whichever square comes first, so the same atlas does; each one’s place is in its own size, and a digit’s size is its share of its token’s',
     [
       laid[1],
       mesh.count,
-      mesh.names,
+      yieldMesh(
+        laid.flatMap((square) => (square === null ? [] : [square])).reverse()
+      ).names,
       [...mesh.cells],
       [...mesh.anchors],
       [...mesh.slots].map((slot) => Math.round(slot * 1000)),
@@ -321,8 +333,9 @@ grids.forEach((topologyId) => {
     [
       null,
       4,
-      ['Food', 'Production', 'Trade', digitName(2)],
-      [0, 1, 2, 3],
+      // In order, whichever square came first.
+      [digitName(2), 'Food', 'Production', 'Trade'],
+      [1, 2, 3, 0],
       [0.5, 0.2, 0.5, 0.5, 0.2, 0.5, 2.5, 0.1, 0.5, 2.5, 0.1, 0.5].map((n) =>
         Math.fround(n)
       ),

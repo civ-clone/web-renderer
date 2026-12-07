@@ -2013,7 +2013,8 @@ expect(
         5,
         // The city's three food, a token and its number, where its figure was a food and two trade, and the square's
         //  own none.
-        [0, 3],
+        // Among the two, the three, food and trade, in order: food, then the three.
+        [2, 1],
         slotsAt(1.5, 1.5, yieldsOf(3, 0)),
         true,
       ]
@@ -2030,7 +2031,7 @@ expect(
     view.toggleYields();
 
     expect(
-      'shown, each square’s yields are tokens over its middle, one for each kind and its number, the same size on every square, made again only for a square that changes, and taken away when hidden',
+      'shown, each square’s yields are tokens over its middle, one for each kind and its number, the same size on both squares, made again only for a square that changes, and taken away when hidden',
       [
         shown,
         setWhenShown,
@@ -2044,8 +2045,8 @@ expect(
       [
         {
           count: 4,
-          names: ['Food', digitName(2), 'Trade'],
-          cells: [0, 1, 2, 0],
+          names: [digitName(2), 'Food', 'Trade'],
+          cells: [1, 0, 2, 1],
           at: [
             ...slotsAt(0.5, 0.5, yieldsOf(2, 1)),
             ...slotsAt(1.5, 1.5, yieldsOf(1, 0)),

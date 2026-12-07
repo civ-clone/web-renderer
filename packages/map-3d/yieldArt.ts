@@ -1,6 +1,6 @@
 // The yields' tokens as the 3D map draws them itself (#1463): each kind a shape of its own, told apart by its outline
-//  before its colour, drawn large and smooth with a dark edge round it, so it reads on light land and dark alike and
-//  isn't blown up past what it was drawn at, as the 2D map's pixel icons were. A sheaf for food, a shield for
+//  before its colour, drawn large with a dark edge round it, so it reads on light land and dark alike and is soft,
+//  not blocks, seen close, as the 2D map's pixel icons weren't. A sheaf for food, a shield for
 //  production, a coin for trade; and the digits of how many. A kind with no drawing here keeps the map's pack's icon,
 //  or the interface's (`yieldIcons.ts`), so a set of rules with yields of its own still shows them.
 //
@@ -67,8 +67,8 @@ const sheaf = (context: Context): void => {
       context.lineTo(0.2, 0.9);
       context.lineTo(0.38, 0.56);
     },
-    '#f7dc7a',
-    '#c98f24'
+    '#f6ecb4',
+    '#b99a4a'
   );
 
   // Its stalks, from the tie out to its ears and down to its foot.
@@ -100,7 +100,7 @@ const sheaf = (context: Context): void => {
       context.moveTo(0.37, 0.58);
       context.lineTo(0.63, 0.58);
     },
-    '#8a3a1c',
+    '#4f7a2a',
     0.1
   );
 };
@@ -148,8 +148,8 @@ const coin = (context: Context): void => {
   solid(
     context,
     () => context.arc(0.5, 0.5, 0.39, 0, Math.PI * 2),
-    '#ffe98f',
-    '#d2921a'
+    '#ffd95e',
+    '#cf7d0c'
   );
   line(
     context,
@@ -170,16 +170,18 @@ const coin = (context: Context): void => {
 const digit =
   (text: string) =>
   (context: Context): void => {
+    // Set a hundred px high in a box a hundred across: a font asked for at 1px is rounded as each browser likes.
+    context.scale(0.01, 0.01);
     context.font =
-      "800 1px system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+      "800 100px system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
     context.textAlign = 'center';
     context.textBaseline = 'alphabetic';
     context.lineJoin = 'round';
     context.strokeStyle = EDGE;
-    context.lineWidth = 0.24;
-    context.strokeText(text, 0.5, 0.86);
+    context.lineWidth = 22;
+    context.strokeText(text, 50, 86);
     context.fillStyle = '#ffffff';
-    context.fillText(text, 0.5, 0.86);
+    context.fillText(text, 50, 86);
   };
 
 const drawings: { [name: string]: (context: Context) => void } = {

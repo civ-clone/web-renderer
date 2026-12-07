@@ -1,6 +1,6 @@
 // What each square yields, on the 3D map (docs/3d-renderer.md §11, the `y` key): tokens standing in the world over
 //  each square's middle, facing the camera, as strategy maps show them. One token for each kind it yields, in the 2D
-//  map's order, with how many beside it where there's more than one (#1463): a row of the same icon over and over hid
+//  map's order, two to a row, with how many beside it where there's more than one (#1463): a row of the same icon over and over hid
 //  the land it described. As big as fits the square seen from above, so they shrink with distance like the land, and
 //  a nearer hill hides them.
 
@@ -23,16 +23,19 @@ export const digitName = (digit: number): string => `#${digit}`;
 
 // A block's shape, in tokens: how many kinds a row has at the most, the room between two kinds, how far a token
 //  repeated is from the one before it, and how big a number's digits are, how far each is from the one before it, and
-//  where the first is from its token's middle, right and up: at its foot, on its right.
-const ROW = 3,
+//  where the first is from its token's middle, right and up: at its foot, on its right. Two kinds to a row, so three
+//  kinds are two over one, and tokens and their numbers are as big as the square has room for: a number has to be
+//  read from as far out as a game begins.
+const ROW = 2,
   BETWEEN = 0.14,
   REPEAT = 0.6,
-  DIGIT = 0.6,
-  DIGIT_STEP = 0.56,
-  DIGIT_AT: readonly [number, number] = [0.34, -0.2],
-  // As wide as a block's taken to be at the least, a row of kinds each with a number of one digit: so a square with
-  //  one kind hasn't a token three times the size of its neighbour's with three.
-  NARROWEST = ROW * (0.5 + DIGIT_AT[0] + DIGIT / 2) + (ROW - 1) * BETWEEN;
+  DIGIT = 0.7,
+  DIGIT_STEP = 0.62,
+  DIGIT_AT: readonly [number, number] = [0.36, -0.15],
+  // As wide and as far down as a block's taken to be at the least, two rows of kinds each with a number of one
+  //  digit: so a square with one kind hasn't a token twice the size of its neighbour's with three.
+  NARROWEST = ROW * (0.5 + DIGIT_AT[0] + DIGIT / 2) + (ROW - 1) * BETWEEN,
+  SHORTEST = 2;
 
 /** A square's yields, and where they stand: over its middle (`u`, height, `v`) on the land as it's drawn. */
 export type YieldSquare = {
@@ -143,14 +146,16 @@ export const yieldSlots = (
 /**
  * How big a square's tokens are, in the world's units, on a square with a circle `inner` across inside it: its block,
  *  `across` tokens by `down`, fitted in that circle, so it fits the square from above however the camera's turned. A
- *  block narrower than `NARROWEST` is fitted as if it were that wide, so squares' tokens are much of a size.
+ *  block narrower than `NARROWEST` or with fewer rows than `SHORTEST` is fitted as if it were that big, so the tokens
+ *  of squares with up to four kinds, their numbers of one digit, are all one size.
  */
 export const yieldIconSize = (
   across: number,
   down: number,
   inner: number
 ): number =>
-  (YIELDS_FILL * inner) / Math.hypot(Math.max(across, NARROWEST), down);
+  (YIELDS_FILL * inner) /
+  Math.hypot(Math.max(across, NARROWEST), Math.max(down, SHORTEST));
 
 /**
  * How wide a circle fits inside a square of `layout`, in the world's units: as far as it is to a neighbour across an
@@ -191,7 +196,10 @@ export const laidYields = (
     : { at, size: yieldIconSize(across, down, inner), slots };
 };
 
-/** Every icon of `squares`, laid out already, as the stage draws them. */
+/**
+ * Every token and digit of `squares`, laid out already, as the stage draws them: its `names` in order, whichever
+ *  square came first, so the same kinds are the same atlas, not drawn again as squares change.
+ */
 export const yieldMesh = (squares: Iterable<LaidYields>): YieldMesh => {
   const laid = [...squares],
     count = laid.reduce((total, { slots }) => total + slots.length, 0),
@@ -226,6 +234,15 @@ export const yieldMesh = (squares: Iterable<LaidYields>): YieldMesh => {
       index++;
     });
   });
+
+  // In order, and each one's cell with it.
+  const sorted = [...mesh.names].sort(),
+    moved = mesh.names.map((name) => sorted.indexOf(name));
+
+  mesh.cells.forEach((cell, at) => {
+    mesh.cells[at] = moved[cell]!;
+  });
+  mesh.names = sorted;
 
   return mesh;
 };

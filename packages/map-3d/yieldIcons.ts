@@ -55,14 +55,17 @@ const vertexShader = /* glsl */ `
 
   void main() {
     vec4 mvPosition = modelViewMatrix * vec4(anchor + vec3(0.0, lift, 0.0), 1.0);
+    vec4 stands = mvPosition;
 
     // Upright on the screen, facing the camera: its place in its block, across and up the screen.
     mvPosition.xy += (slot + position.xy) * size * lean;
     gl_Position = projectionMatrix * mvPosition;
 
-    // Its depth as if it were nearer the camera along the same line of sight, by bias.
-    float away = length(mvPosition.xyz);
-    vec4 nearer = projectionMatrix * vec4(mvPosition.xyz * max(0.0, (away - bias) / away), 1.0);
+    // Its depth as if it were nearer the camera along the line of sight to where it stands, by bias: the same for
+    //  the whole of it, and for everything on its square, so a number is drawn over its token, as it's given after
+    //  it, and never part behind it.
+    float away = length(stands.xyz);
+    vec4 nearer = projectionMatrix * vec4(stands.xyz * max(0.0, (away - bias) / away), 1.0);
 
     gl_Position.z = nearer.z / nearer.w * gl_Position.w;
 

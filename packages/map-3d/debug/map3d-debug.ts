@@ -50,7 +50,7 @@ const populated = (
 };
 
 // What a square of each terrain yields here, food, production and trade, made up: something like the games', with
-//  every fourth square a richer one, so numbers of all sizes are seen.
+//  every fourth square a richer one and a few far richer, so numbers of one digit and two are seen.
 const yieldsOf: { [terrain: string]: [number, number, number] } = {
   Ocean: [1, 0, 2],
   Grassland: [2, 0, 0],
