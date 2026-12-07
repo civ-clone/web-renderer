@@ -5436,13 +5436,15 @@ expect(
       ({ yields }) => yields
     );
 
-    // 0,1, which it doesn't work, yields food on its own, but trade to Ur, as the city's own figure says; and 3,1,
-    //  never seen, has a figure too, as Civ2's rules give one for every square of a city's, which isn't to be shown.
+    // 0,1, which it doesn't work, yields food on its own, but trade to Ur, as the city's own figure says; 1,2, which
+    //  it works, one food on its own but three to Ur; and 3,1, never seen, has a figure too, as Civ2's rules give one
+    //  for every square of a city's, which isn't to be shown.
     const unseen = at(3, 1).terrain;
 
     Object.assign(ur, {
       squareYields: [
         { x: 0, y: 1, yields: [{ _: 'Trade', value: 3 }] },
+        { x: 1, y: 2, yields: [{ _: 'Food', value: 3 }] },
         { x: 3, y: 1, yields: [{ _: 'Food', value: 2 }] },
       ],
     });
@@ -6055,9 +6057,10 @@ expect(
       [
         [1, [], null],
         [[true], [null]],
+        // 1,2 a token and its number: Ur's own figure for it, not the square's one food.
         [
           ['1,1', 2],
-          ['1,2', 1],
+          ['1,2', 2],
           ['2,1', 1],
         ],
         ['without 2,1', 'all'],
