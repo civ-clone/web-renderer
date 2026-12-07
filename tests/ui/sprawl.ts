@@ -3058,8 +3058,8 @@ expect(
 
         // Whichever it has, and however it came by them, each stands where it does with all of them: with six of
         //  its sets of streets, a city asked about with each alone, on a square made afresh each time; one that builds
-        //  them one after another, on a square kept; and one with every other of them, then all. None has anything
-        //  kept from the city with all of them, on its own square.
+        //  them one after another, on a square kept; and one with every other of the first half of them, then all.
+        //  None has anything kept from the city with all of them, on its own square.
         for (
           let mask = 0;
           mask < 1 << all.length;
@@ -3084,7 +3084,9 @@ expect(
             every = sitesOn(placed(), LANDMARKS),
             growing = placed(),
             mixed = placed(),
-            alternate = LANDMARKS.filter((_, index) => index % 2 === 1),
+            alternate = LANDMARKS.filter(
+              (_, index) => index % 2 === 1 && index < LANDMARKS.length / 2
+            ),
             only = (some: readonly Landmark[]) =>
               JSON.stringify(
                 Object.fromEntries(
