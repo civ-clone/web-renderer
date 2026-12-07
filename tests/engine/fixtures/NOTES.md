@@ -781,6 +781,7 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   people, computer players, a last city and a Palace), an `AttackRolls` rule from civ1-barbarians (two rolls against a
   city), and a `BattleStrength` rule from civ1-unit (Chieftain's and Warlord's handicaps, which never apply at King).
 - **Turn 50 moves.** This game is King with all computer players, and barbarians from huts are about by turn 50. They
-  now attack computer players at half strength, so their battles end differently: the turn-50 checksum moves
-  (fc68c6d8 → c817efd1), with the state and DTO hashes, the units and the random-call count (8867 → 8811), as play
-  differs from the first changed battle. Turns 1 and 10 are unchanged, checksums and random-call counts alike.
+  now attack computer players at half strength, so their battles end differently and play differs from there. At turn
+  50 the checksum moves (`fc68c6d8` → `c817efd1`), with the state and DTO hashes, the units (28 → 25), a city changing
+  hands, and the random-call count (8867 → 8811). The DTO is also much smaller (82300 → 45404 objects). Turns 1 and 10
+  are unchanged: checksums, hashes and random-call counts alike.
