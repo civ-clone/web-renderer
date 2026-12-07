@@ -7252,6 +7252,39 @@ if (share(1)) {
     },
     hazeOf = (overlay: SquareOverlay) =>
       overlayMesh(16, 2, [{ overlay, place: at }]).haze.positions.length,
+    // Whether each point of the flames says how high over its tongue's foot it is, for its flicker (`fire.ts`): a
+    //  tip, the tip's colour, how high it is over the lowest point of the flames that's under it; a foot, none.
+    tipsSayHowHigh = (overlay: SquareOverlay) => {
+      const { fire } = overlayMesh(16, 2, [{ overlay, place: at }]),
+        red = new Color(FLAMES[FLAMES.length - 1]!),
+        points = Array.from(
+          { length: fire.positions.length / 3 },
+          (_, point) => ({
+            y: fire.positions[point * 3 + 1]!,
+            tip:
+              Math.abs(fire.colours[point * 4]! - red.r) < 1e-4 &&
+              Math.abs(fire.colours[point * 4 + 1]! - red.g) < 1e-4 &&
+              Math.abs(fire.colours[point * 4 + 2]! - red.b) < 1e-4,
+            over: fire.colours[point * 4 + 3]!,
+          })
+        );
+
+      return (
+        points.some(({ tip }) => tip) &&
+        points.some(({ tip }) => !tip) &&
+        points.every(({ tip, over }) => (tip ? over > 0.03 : over === 0)) &&
+        // A tongue's a cone of triangles, each a tip and two points of its foot, one after another.
+        points.every(
+          ({ tip, over, y }, point) =>
+            !tip ||
+            points
+              .slice(point - (point % 3), point - (point % 3) + 3)
+              .some(
+                (other) => !other.tip && Math.abs(y - other.y - over) < 1e-5
+              )
+        )
+      );
+    },
     // How solid a puff of smoke can be, from the lowest to the highest.
     alphas = SMOKE.map(
       (colour, puff) => DISORDER.firstAlpha - puff * DISORDER.alphaFalls
@@ -7356,6 +7389,7 @@ if (share(1)) {
         ),
         pointsOf(rioting, SMOKE).length === 0 &&
           pointsOf(rioting, FLAMES, true).length === 0 &&
+          tipsSayHowHigh(rioting) &&
           flames.length > 0 &&
           hazeOf(rioting) === 0 &&
           laidSmoke.every(({ rgba: [, , , alpha] }) =>
