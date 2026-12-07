@@ -3330,10 +3330,10 @@ expect(
       );
     }
 
-    // A city's walls (#1170's `walled`, spec §7.3), on land sloping each of 16 ways round, on a few squares (nothing in
-    //  the walls is seeded, so it's the slope that moves them), with no streets, one east and west, and one every way:
-    //  none unwalled. Walled, every stone and slate of them in the ring its sprawl
-    //  keeps for them (`WALLS`), so clear of its buildings and the houses round it, and clear of the room kept for the
+    // A city's walls (#1170's `walled`, spec §7.3), on land sloping each of 16 ways round (where they stand hangs on its
+    //  middle, its units and its streets alone, not the square, so one square does; the slope lifts them and steps
+    //  them), with no streets, one east and west, one north-east, and one every way: none unwalled. Walled, every stone
+    //  and slate of them in the ring its sprawl keeps for them (`WALLS`), so clear of its buildings and the houses round it, and clear of the room kept for the
     //  unit in front of its buildings, where they're open; their walls and towers on the ground, the walls their full
     //  height over the highest of it; nothing of them in the way of a street, a gate's tower each side of each, and
     //  each side of the front; and six round towers between the ways the streets can go, the two in front, where it's
@@ -3362,18 +3362,15 @@ expect(
         stoneOrSlate = isColour(FORTRESS_COLOURS.stone, FORTRESS_COLOURS.slate),
         // Sixteen ways round, a sixteenth of a turn apart, east first.
         turns = Array.from({ length: 16 }, (_, index) => (index * Math.PI) / 8),
-        // Land on the square at (`x`, 3) rising toward `angle`, as steeply as `slope` does.
+        // Land on the square at (0, 3) rising toward `angle`, `rise` for each step across it: as steeply as `slope`
+        //  does, unless said.
         slopeOn =
-          (x: number, angle: number) =>
+          (angle: number, rise = 0.3, base = 0.4) =>
           (u: number, v: number): number =>
-            0.4 +
-            0.3 *
-              (Math.cos(angle) * (u - x - 0.5) + Math.sin(angle) * (v - 3.5)),
-        // Each slope round, on one of four squares in turn.
-        slopes = turns.map((angle, index) => ({
-          x: index % 4,
-          height: slopeOn(index % 4, angle),
-        })),
+            base +
+            rise * (Math.cos(angle) * (u - 0.5) + Math.sin(angle) * (v - 3.5)),
+        // Each slope round.
+        slopes = turns.map((angle) => ({ x: 0, height: slopeOn(angle) })),
         // Its stone, each a box (12 triangles) or a round tower (a cylinder's 32), after any boxes in a run.
         stonesOf = (triangles: Triangle[]) =>
           runsOf(triangles, FORTRESS_COLOURS.stone).flatMap((run) => {
@@ -3617,15 +3614,15 @@ expect(
           // Rising south: with no streets, the lengths beside the tower just south of east are laid round past east,
           //  their angles a turn on, and stand over its own ground.
           (_u: number, v: number) => 3 + 1.2 * v,
+          // And rising steeply each of 16 ways round.
+          ...turns.map((angle) => slopeOn(angle, 1.2, 3)),
         ].flatMap((height) =>
-          [[], roadsTo([1, 0], [-1, 0])].flatMap((around) =>
-            [0, 1, 2, 3].map((x) =>
-              towersOver(
-                stonesOf(
-                  trianglesOn(
-                    overlayFor(walledCity(true), around)!,
-                    place(x, 3, { height })
-                  )
+          [[], roadsTo([1, 0], [-1, 0])].map((around) =>
+            towersOver(
+              stonesOf(
+                trianglesOn(
+                  overlayFor(walledCity(true), around)!,
+                  place(0, 3, { height })
                 )
               )
             )
@@ -3633,8 +3630,8 @@ expect(
         ),
         // By the sea, its shore 0.3 out from the middle, each of 16 ways round: the land falls under it past the shore,
         //  where with no sea the ring's walled (but in front, south, where it's open).
-        byTheSea = turns.map((angle, index) => {
-          const x = index % 4,
+        byTheSea = turns.map((angle) => {
+          const x = 0,
             [cu, cv] = [x + 0.5, 3.5],
             // How far out toward the shore (u, v) is.
             out = (u: number, v: number) =>
@@ -3646,7 +3643,7 @@ expect(
                   place(x, 3, { height })
                 ).filter(stoneOrSlate)
               ),
-            ground = slopeOn(x, angle + Math.PI / 3),
+            ground = slopeOn(angle + Math.PI / 3),
             points = wallsOn((u, v) =>
               out(u, v) > 0.3 ? -0.05 : ground(u, v)
             );
@@ -3658,7 +3655,9 @@ expect(
               points.every(([u, , v]) => out(u, v) <= 0.3 + 0.03) &&
               points.some(([u, , v]) => out(u, v) < -0.3),
             // With no sea, walls past where the shore would be: so the sea's what keeps them off it. Every way but due
-            //  south, where its front's open.
+            //  south, where its front's open. Narrowly: there, its gates' towers either side of the front reach 0.34
+            //  out of the 0.35 this looks past, and due north, those on the far side 0.31 back of the 0.3 asked for;
+            //  so a larger gate's tower, or more room for its units, may need these moving.
             past: wallsOn(ground).some(([u, , v]) => out(u, v) > 0.3 + 0.05),
           };
         });
@@ -3799,15 +3798,21 @@ expect(
             })
           )
         ),
-        // On hex and diamond land rising steeply, both ways, with no streets and with one north-east: every tower over
-        //  the walls and merlons within it.
+        // On hex and diamond land rising steeply, both ways, with no streets, one east and one north-east: every tower
+        //  over the walls and merlons within it.
         steepGrid = grids.flatMap((grid) =>
           [4, 5].flatMap((y) =>
             [
               (u: number, v: number) => 0.1 + 0.6 * u + 0.35 * v,
               (u: number, v: number) => 3 + 1.2 * u - 0.8 * v,
             ].flatMap((height) =>
-              [[], roadsTo(northEast(grid.ways(y)))].map((around) =>
+              [
+                [],
+                roadsTo(
+                  ...grid.ways(y).filter(([dx, dy]) => dy === 0 && dx > 0)
+                ),
+                roadsTo(northEast(grid.ways(y))),
+              ].map((around) =>
                 towersOver(
                   stonesOf(
                     trianglesOn(
