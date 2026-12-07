@@ -149,6 +149,7 @@ expect(
     specials: false,
     improvements: false,
     lines: false,
+    yields: false,
     distance: null,
     x: 40,
     y: 25,
@@ -157,7 +158,7 @@ expect(
 expect(
   'each as asked',
   pageOptions(
-    '?grid=hex-odd-r&width=40&height=30&seed=9&seen=0.5&distance=12.5&x=3&y=4&gallery=1&specials=1&improvements=1&lines=1'
+    '?grid=hex-odd-r&width=40&height=30&seed=9&seen=0.5&distance=12.5&x=3&y=4&gallery=1&specials=1&improvements=1&lines=1&yields=1'
   ),
   {
     topologyId: 'hex-odd-r',
@@ -169,6 +170,7 @@ expect(
     specials: true,
     improvements: true,
     lines: true,
+    yields: true,
     distance: 12.5,
     x: 3,
     y: 4,
@@ -187,6 +189,7 @@ expect(
     specials: false,
     improvements: false,
     lines: false,
+    yields: false,
     distance: null,
     x: 0,
     y: 80,
