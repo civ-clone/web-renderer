@@ -114,6 +114,50 @@ export type Pier = {
   side: PierSide;
 };
 
+/**
+ * The pier of a city beside another, which that one's keeps clear of (#1468): the neighbour it's on, by offset, and
+ *  where it starts and ends, from that neighbour's middle.
+ */
+export type PierBeside = {
+  city: readonly [number, number];
+  from: readonly [number, number];
+  to: readonly [number, number];
+};
+
+/** How far apart the lines of two cities' piers are kept: both their heads' reach, and a little more between them. */
+export const PIERS_APART = PIER_HEAD.across + 0.02;
+
+// How near the segments `a`–`b` and `c`–`d` come: none apart where they cross.
+const segmentsApart = (
+  a: readonly [number, number],
+  b: readonly [number, number],
+  c: readonly [number, number],
+  d: readonly [number, number]
+): number => {
+  const turn = (
+      [ou, ov]: readonly [number, number],
+      [pu, pv]: readonly [number, number],
+      [qu, qv]: readonly [number, number]
+    ) => (pu - ou) * (qv - ov) - (pv - ov) * (qu - ou),
+    [abc, abd, cda, cdb] = [
+      turn(a, b, c),
+      turn(a, b, d),
+      turn(c, d, a),
+      turn(c, d, b),
+    ];
+
+  if (abc * abd < 0 && cda * cdb < 0) {
+    return 0;
+  }
+
+  return Math.min(
+    distanceTo(...a, c, d),
+    distanceTo(...b, c, d),
+    distanceTo(...c, a, b),
+    distanceTo(...d, a, b)
+  );
+};
+
 // The line a pier runs out along, for a city on `centre` docking toward its neighbour's middle `sea`, to `side` of the
 //  street: where it starts from, beside the city's middle, the way out, the way across, and how far out it may reach,
 //  from there, before a ship at that neighbour's middle; or none, for a neighbour on the same spot.
@@ -260,7 +304,8 @@ const distanceTo = (
  *  another square beside it that isn't the sea: from `DOCKS.inland` back on the land, or, where that's under the water
  *  too, as far back as it's dry, but no nearer than `nearestOf`. Out `DOCKS.length`, or as far as leaves the
  *  neighbour's middle clear for a ship, and clear of a large ship there that hasn't moved. None on a side where the
- *  land doesn't meet the sea before then, or there's less room than `DOCKS.shortest`.
+ *  land doesn't meet the sea before then, or there's less room than `DOCKS.shortest`, or where it comes within
+ *  `PIERS_APART` of the pier of a city beside it that's laid first (`beside`, #1468).
  */
 export const pierOf = (
   place: PierPlace,
@@ -269,20 +314,37 @@ export const pierOf = (
   {
     channels = [],
     sea = [],
+    beside = [],
   }: {
     channels?: readonly Channel[];
     sea?: readonly (readonly [number, number])[];
+    beside?: readonly PierBeside[];
   } = {}
 ): Pier | null => {
   const middle = place.toward(quay),
     others = sea
       .filter(([dx, dy]) => dx !== quay[0] || dy !== quay[1])
-      .map((offset) => place.toward(offset));
+      .map((offset) => place.toward(offset)),
+    // The piers beside it, where they are from its own neighbours' middles.
+    theirs = beside.map(({ city, from, to }) => {
+      const [mu, mv] = place.toward(city);
+
+      return [
+        [mu + from[0], mv + from[1]],
+        [mu + to[0], mv + to[1]],
+      ] as const;
+    });
 
   for (const side of pierSides(place.centre, middle, seed, others)) {
     const pier = pierOn(place, middle, side, channels, sea);
 
-    if (pier !== null) {
+    if (
+      pier !== null &&
+      theirs.every(
+        ([from, to]) =>
+          segmentsApart(pier.from, pier.to, from, to) >= PIERS_APART
+      )
+    ) {
       return pier;
     }
   }

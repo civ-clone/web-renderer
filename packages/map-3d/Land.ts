@@ -57,7 +57,7 @@ import overlayMesh, {
   roadHalf,
   routeWays,
 } from './overlay/overlayMesh';
-import { Pier, PierSide, pierOf, pierReach } from './overlay/docks';
+import { Pier, PierBeside, PierSide, pierOf, pierReach } from './overlay/docks';
 import { junctionOf } from './overlay/junctions';
 import { BankPlace, bankEnd, bankJunction } from './overlay/banks';
 import {
@@ -137,6 +137,12 @@ export const plantModelOf = (
       : models.get(`${terrain}:${base}`) ?? models.get(base)) ??
     null
   );
+};
+
+// A city's pier, or none, and its quay (`quayOf`), as `Land` keeps them.
+type Docked = {
+  pier: Pier | null;
+  quay: readonly [number, number] | undefined;
 };
 
 class Land {
@@ -543,13 +549,25 @@ class Land {
       this.#farFrom.clear();
     }
 
+    // A pier reads the land where it meets the sea, so where that's changed, each is found again before what's laid is
+    //  compared with what was, so the piers of the cities laid after one beside it are seen to move (#1468).
+    if (terrain.length > 0) {
+      this.#piers.clear();
+    }
+
     // What's laid on them and beside them, as roads join their neighbours, where it's changed: every square's, for a
-    //  world replaced with none released.
+    //  world replaced with none released. And the cities with docks laid after any beside them, or beside where the
+    //  land's changed, whose piers may move with that one's.
     this.#layAgain(
       squares.length === 0
         ? [...this.#chunksOfSquares().values()].flat()
         : [
-            ...this.#besides([...squares, ...moved, ...relinked]),
+            ...this.#besides([
+              ...squares,
+              ...moved,
+              ...relinked,
+              ...this.#piersAfter(this.#besides([...squares, ...terrain])),
+            ]),
             ...this.#outFromCities(squares),
           ]
     );
@@ -1065,6 +1083,15 @@ class Land {
             //  whose own pier the city beside it would ask for in turn, without end.
             ...(!tile.city && neighbour.city && has(neighbour.city, 'Harbour')
               ? { pier: this.#pierFrom(x, y, at[0], at[1]) }
+              : {}),
+            // On a city's square, the pier of a city with docks beside it that's laid first, by row and then across
+            //  it, which its own keeps clear of (#1468). Laid first, that one asks only for those laid before it.
+            ...(tile.city &&
+            has(tile.city, 'Harbour') &&
+            neighbour.city &&
+            has(neighbour.city, 'Harbour') &&
+            Land.#before(at[0], at[1], x, y)
+              ? this.#pierBeside(at[0], at[1])
               : {}),
           } as OverlayNeighbour,
         ];
@@ -1914,14 +1941,14 @@ class Land {
     cx: number,
     cy: number
   ): { quay: readonly [number, number]; side: PierSide } | null {
-    const plan = this.#overlayAt(cx, cy)?.city ?? null;
+    const docked = this.#docksAt(cx, cy);
 
-    if (plan === null || plan.docks !== true) {
+    if (docked === null) {
       return null;
     }
 
     const topology = this.#world.topology(),
-      { pier, quay } = this.#pierOf(cx, cy, plan.seed, plan.sea),
+      { pier, quay } = docked,
       way =
         quay === undefined || pier === null
           ? undefined
@@ -1943,16 +1970,115 @@ class Land {
       : { quay: offset, side: pier.side };
   }
 
-  // The pier of the city at (`cx`, `cy`), seeded `seed`, with the sea at `sea` beside it, as `docks` lays it, or none,
-  //  and its quay (`quayOf`): as it was laid last, where its plan's as it was then and the land's not moved since.
+  // The pier of the city with docks at (`cx`, `cy`), from its middle, for a city beside it whose own keeps clear of it
+  //  (`OverlayNeighbour#pierBeside`): none where it has none.
+  #pierBeside(cx: number, cy: number): Pick<OverlayNeighbour, 'pierBeside'> {
+    const pier = this.#docksAt(cx, cy)?.pier ?? null,
+      [mu, mv] = this.layout.centre(cx, cy);
+
+    return pier === null
+      ? {}
+      : {
+          pierBeside: {
+            from: [pier.from[0] - mu, pier.from[1] - mv],
+            to: [pier.to[0] - mu, pier.to[1] - mv],
+          },
+        };
+  }
+
+  // Whether the city with docks at (`cx`, `cy`) laid first comes before the one at (`x`, `y`): by row, then across it.
+  static #before(cx: number, cy: number, x: number, y: number): boolean {
+    return cy < y || (cy === y && cx < x);
+  }
+
+  // The pier of the city at (`cx`, `cy`) and its quay, as its plan lays it (`overlayFor`'s, `CityPlan#docks`, `#sea`,
+  //  `#seed` and `#piersBeside`), worked out from its square and its neighbours alone, not the whole of what's laid
+  //  there; or none where it has no docks. The piers of the cities beside it laid first are found once each, in
+  //  `found`, however many of the cities after them ask (#1468).
+  #docksAt(
+    cx: number,
+    cy: number,
+    found = new Map<string, Docked | null>()
+  ): Docked | null {
+    const key = `${cx},${cy}`,
+      known = found.get(key);
+
+    if (known !== undefined) {
+      return known;
+    }
+
+    const topology = this.#world.topology(),
+      city = this.#shownAt(cx, cy).city,
+      around = city
+        ? topology.directions().flatMap((direction) => {
+            const at = topology.neighbour(cx, cy, direction);
+
+            return at === null
+              ? []
+              : [
+                  {
+                    at,
+                    offset: topology.offset(direction, cx, cy),
+                    tile: this.#shownAt(at[0], at[1]),
+                  },
+                ];
+          })
+        : [],
+      sea = around
+        .filter(({ tile }) => SEA.includes(tile.terrain?._ ?? ''))
+        .map(({ offset }) => offset);
+    let docked: Docked | null = null;
+
+    if (city && has(city, 'Harbour') && sea.length > 0) {
+      const beside = around.flatMap(({ at, offset, tile }): PierBeside[] => {
+        if (
+          !tile.city ||
+          !has(tile.city, 'Harbour') ||
+          !Land.#before(at[0], at[1], cx, cy)
+        ) {
+          return [];
+        }
+
+        const pier = this.#docksAt(at[0], at[1], found)?.pier ?? null,
+          [mu, mv] = this.layout.centre(at[0], at[1]);
+
+        return pier === null
+          ? []
+          : [
+              {
+                city: offset,
+                from: [pier.from[0] - mu, pier.from[1] - mv],
+                to: [pier.to[0] - mu, pier.to[1] - mv],
+              },
+            ];
+      });
+
+      docked = this.#pierOf(
+        cx,
+        cy,
+        townSeedOf({ x: cx, y: cy }, city),
+        sea,
+        beside
+      );
+    }
+
+    found.set(key, docked);
+
+    return docked;
+  }
+
+  // The pier of the city at (`cx`, `cy`), seeded `seed`, with the sea at `sea` beside it and the piers it keeps clear
+  //  of `beside`, as `docks` lays it, or none, and its quay (`quayOf`): as it was laid last, where its plan's as it was
+  //  then and the land's not moved since.
   #pierOf(
     cx: number,
     cy: number,
     seed: number,
-    sea: readonly (readonly [number, number])[]
-  ): { pier: Pier | null; quay: readonly [number, number] | undefined } {
+    sea: readonly (readonly [number, number])[],
+    beside: readonly PierBeside[]
+  ): Docked {
     const key = `${cx},${cy}`,
-      plan = JSON.stringify([seed, sea]),
+      plan = JSON.stringify([seed, sea, beside]),
       kept = this.#piers.get(key);
 
     if (kept !== undefined && kept.plan === plan) {
@@ -1983,6 +2109,7 @@ class Land {
           : pierOf(place, quay, seed, {
               channels: channelsOf(this.#relief.coursesAt(cx, cy)),
               sea,
+              beside,
             });
 
     this.#piers.set(key, { plan, pier, quay });
@@ -2333,6 +2460,37 @@ class Land {
 
       return [{ offset, tile } as OverlayNeighbour];
     });
+  }
+
+  // The cities with docks whose piers may have moved with a change on `squares`: those laid after a city with docks
+  //  beside one of them, which keep clear of its pier, and so on after those (#1468). Each is laid again with the
+  //  squares beside it, which keep clear of its pier in turn.
+  #piersAfter(squares: [number, number][]): [number, number][] {
+    const topology = this.#world.topology(),
+      found = new Map<string, [number, number]>(),
+      next = [...squares];
+
+    for (let square = next.pop(); square !== undefined; square = next.pop()) {
+      const [x, y] = square;
+
+      topology.directions().forEach((direction) => {
+        const at = topology.neighbour(x, y, direction),
+          city = at === null ? null : this.#shownAt(at[0], at[1]).city;
+
+        if (
+          at !== null &&
+          city &&
+          has(city, 'Harbour') &&
+          Land.#before(x, y, at[0], at[1]) &&
+          !found.has(at.join())
+        ) {
+          found.set(at.join(), at);
+          next.push(at);
+        }
+      });
+    }
+
+    return [...found.values()];
   }
 
   // `squares`, and the squares beside each.

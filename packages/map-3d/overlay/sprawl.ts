@@ -25,6 +25,7 @@ import type {
   EraShares,
 } from '@civ-clone/ui-protocol/types';
 import { FOOTINGS, Footing, LANDMARKS, Landmark } from './landmarks';
+import type { PierBeside } from './docks';
 
 /** A square a city stands on, as the overlay knows it (`OverlayPlace`). */
 export type SprawlPlace = {
@@ -104,6 +105,9 @@ export type CityPlan = {
   landmarks?: Landmark[];
   // Docks out from its quay (`docks.ts`), where it has a Harbour and the sea's beside it.
   docks?: true;
+  // The piers of the cities beside it laid before its own, which its own keeps clear of (`pierOf`, #1468): missing
+  //  where there are none.
+  piersBeside?: PierBeside[];
   // Its owner's two colours (`coloursOf`), which its barracks' flag flies: none where its owner, or their colours,
   //  aren't known.
   colours?: readonly [string, string];
