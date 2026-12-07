@@ -5605,7 +5605,7 @@ expect(
     runFrames();
     workedSet.splice(0);
 
-    // Every square's yields shown (`y`) and hidden again while it's lit: 0,1's own, then Ur's figure for it again.
+    // Every square's yields shown (`y`) and hidden again while it's lit: 0,1's own, then none on it again, not worked.
     const iconsOn = (key: string) =>
       (yieldsAt() ?? []).find(([at]) => at === key)?.[1] ?? 0;
 
@@ -5752,6 +5752,8 @@ expect(
         litNow() === bandOf([1, 1], [2, 1]),
         shownIn.yaw === awayFrom.yaw,
         same(shownIn, awayFrom),
+        // All its squares seen, worked or not, 0,1 with Ur's own figure for it: they're worked and freed here.
+        yieldsAt(),
       ];
 
     // The game asks to look at 3,3: not while the city's shown.
@@ -5963,7 +5965,7 @@ expect(
     small.remove();
 
     expect(
-      'a city’s screen opened onto the map: shown for the first screen and not a second; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; moved by the game while there’s none; in the opening again once there is one; back to where it was moved once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again; turned by the player meanwhile, it stays turned where it is, at the distance and pitch it had; brought nearer too, it stays as it is; over another window, it’s marked covered, the camera not moved, and gives way to another screen; with the map under it, shown, and no other is; taken out of the page unclosed, it’s let go; a screen in the page with no opening gives way to the next, its opening marked covered, and its closing leaves the next in place; one not yet looked at gives way to no one',
+      'a city’s screen opened onto the map: shown for the first screen and not a second; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit, and what each of its squares seen would yield it, worked or not; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; moved by the game while there’s none; in the opening again once there is one; back to where it was moved once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again; turned by the player meanwhile, it stays turned where it is, at the distance and pitch it had; brought nearer too, it stays as it is; over another window, it’s marked covered, the camera not moved, and gives way to another screen; with the map under it, shown, and no other is; taken out of the page unclosed, it’s let go; a screen in the page with no opening gives way to the next, its opening marked covered, and its closing leaves the next in place; one not yet looked at gives way to no one',
       [
         shown,
         asked,
@@ -5984,7 +5986,19 @@ expect(
         notLookedAt,
       ],
       [
-        [[true, false], [true, true, true], true, true, false],
+        [
+          [true, false],
+          [true, true, true],
+          true,
+          true,
+          false,
+          [
+            ['0,1', 2],
+            ['1,1', 2],
+            ['1,2', 1],
+            ['2,1', 1],
+          ],
+        ],
         true,
         [false, [true, true, true]],
         [true, [true, true, true]],
@@ -6025,7 +6039,7 @@ expect(
     battlesLit.length = 0;
 
     expect(
-      'the squares a city works lit as the mouse rests on it, once a tooltip would open: those it works, as one band, the pointer’s band giving way, with what each of its squares seen would yield it, worked or not; a battle’s light on one in its place till it’s gone; one no longer worked, no longer lit, its yields still shown; nothing given again for frames with nothing changed; the band laid again on land changed under it; every square’s own yields with `y`, and the city’s again without; after a battle on its own square, a key ends it and the pointer’s band is back; none once the mouse has left',
+      'the squares a city works lit as the mouse rests on it, once a tooltip would open: those it works, as one band, the pointer’s band giving way, with what each of those yields it, and not what the squares it doesn’t work would; a battle’s light on one in its place till it’s gone; one no longer worked, no longer lit, its yields still shown; nothing given again for frames with nothing changed; the band laid again on land changed under it; every square’s own yields with `y`, and the city’s again without; after a battle on its own square, a key ends it and the pointer’s band is back; none once the mouse has left',
       [
         beforeDwell,
         dwelt,
@@ -6043,7 +6057,6 @@ expect(
         [1, [], null],
         [[true], [null]],
         [
-          ['0,1', 2],
           ['1,1', 2],
           ['1,2', 1],
           ['2,1', 1],
@@ -6052,16 +6065,14 @@ expect(
         [
           [true],
           [
-            ['0,1', 2],
             ['1,1', 2],
-            ['1,2', 1],
             ['2,1', 1],
           ],
         ],
         [0, 0],
         [true],
         [true],
-        [1, 0, 2],
+        [1, 0, 0],
         [[null], [true], null],
         [null],
       ]

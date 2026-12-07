@@ -622,8 +622,8 @@ Since #1335, farms have their buildings, mines their headframes and tunnels, for
 **3.5, the squares a city works: done** (spec §4.6, "As built, the squares a city works"). Lit on the map while the
 city's screen is open, they'd be hidden by it: the Modern city screen covers 90% of the map, and the Classic one all of
 it. So they're lit while the mouse rests on one of the player's own cities, or its banner, as its tooltip would open: a
-band in two tones of blue on each, the city's own square among them, and what each of its squares would yield it, worked
-or not. The new interface's city screen now opens onto the map, which brings its city into view there (#1444, spec
+band in two tones of blue on each, the city's own square among them, and what each of them yields it; with its screen
+opened onto the map, what each of its squares would, worked or not. The new interface's city screen now opens onto the map, which brings its city into view there (#1444, spec
 §2.2, "As built, the city screen opened onto the map"); the classic screen still covers it.
 
 ---

@@ -352,8 +352,9 @@ And:
     (`framed`): turned as the player had it, looking down at least 65°. It glides to a city, and to the next as the
     screen steps to it; it follows the opening at once as the window is dragged, maximised or resized, which the view
     sees by looking at the opening's place each frame while a screen is held, as nothing tells it a window has moved.
-  - **The squares:** those the city works are lit, and each of its squares shows what it would yield the city, as when
-    the mouse rests on a city (§4.6), for as long as the screen is open. A button for each square lies over it in the
+  - **The squares:** those the city works are lit, as when the mouse rests on a city (§4.6), and each of its squares
+    the player has seen shows what it would yield the city, worked or not, as squares are worked and freed here, for as
+    long as the screen is open. A button for each square lies over it in the
     opening, clipped to the square's outline as the camera shows it, so a click or a touch on a square works it or frees
     it, and Tab and Enter do too (#854), the keyboard's ring drawn round the square itself. The arrow keys go to the
     nearest square that way on the screen, however the camera's turned and whatever the grid, a hexagonal one too.
@@ -935,13 +936,14 @@ blended across squares.
   - **Which comes first:** a battle's light, where one's on a square it works, which drops out of the band till the
     light's gone; then the squares it works, over the pointer's band, which gives way on any of them, the city's own
     square among them.
-  - **Its squares' yields:** while they're lit, the yields' icons stand over every square of the city's own that the
-    player has seen (`City#tiles`, `citySquares`), worked or not, as what a square never seen yields isn't for the map
-    to tell, though Civ2's rules send a figure for it, as `y` does (§11's yields): what each would yield that city, as
-    the city screen shows it (`squareYields`, with the city's own figures where the rules have them), so the squares it
-    isn't working can be weighed against those it is. None once the hover ends. The cities' banners give way only to
-    `y`'s yields, so one may cover a few of the icons: the city's own, as the hover's on it, and a neighbour's. With `y`
-    on, every square's are shown, each what it yields the city on it or working it, as before.
+  - **Its squares' yields:** while the mouse rests on the city, the yields' tokens stand over the squares it works,
+    those lit, and no others: what each yields that city, as the city screen shows it (`squareYields`, with the city's
+    own figures where the rules have them). With its screen opened onto the map (§2.2), they stand over every square of
+    the city's own that the player has seen (`City#tiles`, `citySquares`), worked or not, so the squares it isn't
+    working can be weighed against those it is; what a square never seen yields isn't for the map to tell, though
+    Civ2's rules send a figure for it, as `y` doesn't (§11's yields). None once the hover ends. The cities' banners
+    give way only to `y`'s yields, so one may cover a few of the tokens: the city's own, as the hover's on it, and a
+    neighbour's. With `y` on, every square's are shown, each what it yields the city on it or working it, as before.
 - **As built, grid lines** (`grid.ts`):
   - **What:** a thin dark line along every square's outline, on every grid: squares, the staggered grid's diamonds and
     hexes. An option, off as it comes ("Grid lines on the 3D map", under `?3d=1`; `lines=1` on the debug page), shown

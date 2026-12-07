@@ -358,7 +358,7 @@ export class MapView3D implements MapRenderer {
   >();
   // The squares lit for the city the mouse rests on, or its banner (`workedSquares.ts`, plan 3.5), or the one whose
   //  screen is opened onto the map (`#held`, #1444), which comes first: its square (`x,y`), or none; the squares it works, by key, as last worked out,
-  //  and all its own, whose yields are shown (`#showYields`); those drawn, by key, all but where a battle's lit, to lay
+  //  and those whose yields are shown (`#showYields`, `#placeWorked`); those drawn, by key, all but where a battle's lit, to lay
   //  them again only once that changes; and whether they're to be worked out again, as tiles have been taken since.
   #workedCity: string | null = null;
   #worked: ReadonlySet<string> = new Set();
@@ -2536,16 +2536,20 @@ export class MapView3D implements MapRenderer {
       this.#worked = new Set(
         city ? workedSquares(city, (u, v) => this.world.get(u, v)) : []
       );
-      // Its squares the player has seen: what one never seen yields the city isn't for the map to tell, as `y` doesn't.
-      //  One seen while it's lit is, as any tiles taken work these out again.
+      // Those whose yields are shown: the squares it works, as the mouse rests on it; and, with its screen opened onto
+      //  the map, where squares are worked and freed, all its own that the player has seen. What one never seen yields
+      //  the city isn't for the map to tell, as `y` doesn't; one seen while it's lit is, as any tiles taken work these
+      //  out again.
       this.#workedRadius = new Set(
-        city
+        !city
+          ? []
+          : this.#held?.shown
           ? citySquares(city).filter((key) => {
               const [u, v] = key.split(',').map(Number) as [number, number];
 
               return this.world.get(u, v).terrain._ !== 'Unknown';
             })
-          : []
+          : this.#worked
       );
     }
 
@@ -4659,8 +4663,8 @@ export class MapView3D implements MapRenderer {
 
   // What each square yields, drawn again on the stage if it's out of date or others are to be drawn: every square's,
   //  where they're shown (`y`), each what it yields the city on it or working it; otherwise those of the city the mouse
-  //  rests on (`#placeWorked`), all its squares, worked or not, each what it would yield that city, as the city screen
-  //  shows them; or none, taken away.
+  //  rests on, the squares it works, or of the one whose screen is opened onto the map, all its squares, worked or not
+  //  (`#placeWorked`), each what it would yield that city, as the city screen shows them; or none, taken away.
   #showYields(): void {
     const only = this.#yieldsShown ? null : this.#workedRadius,
       drawing =
