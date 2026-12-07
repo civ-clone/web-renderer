@@ -5792,8 +5792,96 @@ expect(
     second.release();
     runFrames();
 
+    const secondClosed = wentBack(2, 2);
+
+    // Turned by the player while a city's shown: it stays turned, where it is, once the screen closes, drawn back to
+    //  the distance and pitch it had. Brought nearer too: it stays as near.
+    const kept = (zoom: boolean) => {
+      const third = hovered.portal.holdCity();
+
+      third.show(cityOf, opening, squareButtons);
+      runFrames();
+      hovered.turnBy(2);
+
+      if (zoom) {
+        hovered.zoomBy(1);
+      }
+
+      runFrames();
+
+      const during = hovered.orbit();
+
+      third.release();
+      runFrames();
+
+      const after = hovered.orbit();
+
+      hovered.setOrbit(awayFrom);
+      runFrames();
+
+      return [
+        same(after.focus, during.focus),
+        same(after.yaw, during.yaw),
+        same(after.yaw, awayFrom.yaw),
+        same(after.distance, awayFrom.distance),
+        same(after.distance, during.distance),
+        same(after.pitch, awayFrom.pitch),
+      ];
+    };
+
+    // Opened over another window, which lies under the middle of the opening's column: marked covered, the camera
+    //  not moved, and another screen may be shown instead; with the map under it again, shown. Then taken out of the
+    //  page with no word that the screen closed: let go, the camera back, no frames asked for.
+    const column = Object.defineProperty(
+        document.createElement('div'),
+        'getBoundingClientRect',
+        { value: () => openingBox }
+      ) as HTMLElement,
+      beneath = document.createElement('div'),
+      fourth = hovered.portal.holdCity(),
+      fifth = hovered.portal.holdCity(),
+      resting = hovered.orbit();
+    let under: Element = beneath;
+
+    column.append(opening);
+    document.body.append(column);
+    Object.assign(document, {
+      elementsFromPoint: () => [
+        squareButtons[0]!.button,
+        opening,
+        column,
+        under,
+      ],
+    });
+    fourth.show(cityOf, opening, squareButtons);
+    runFrames();
+
+    const coveredNow = [
+      opening.hasAttribute('data-covered'),
+      same(hovered.orbit(), resting),
+      fifth.show(cityOf, opening, squareButtons),
+    ];
+
+    fifth.release();
+    under = ownCanvas;
+    fourth.show(cityOf, opening, squareButtons);
+    runFrames();
+
+    const uncovered = [
+      opening.hasAttribute('data-covered'),
+      same(hovered.orbit(), resting),
+      fifth.show(cityOf, opening, squareButtons),
+    ];
+
+    column.remove();
+    runFrames();
+
+    const vanished = [same(hovered.orbit(), resting), frames.size];
+
+    delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
+
     expect(
-      'a city’s screen opened onto the map: shown for the first screen and not a second; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; moved by the game while there’s none; in the opening again once there is one; back to where it was moved once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again',
+      'a city’s screen opened onto the map: shown for the first screen and not a second; every square’s button in the opening, filling it one way, clipped to its square; its worked squares lit; the camera turned as it was, and moved; not moved by the game meanwhile; following the opening as it moves; where it was when the screen’s drawn again; back, where the game asked, with no opening, nothing lit; moved by the game while there’s none; in the opening again once there is one; back to where it was moved once the screen closes, nothing lit, and no frames asked for; and the second screen shown once the first has closed, then back again; turned by the player meanwhile, it stays turned where it is, at the distance and pitch it had; brought nearer too, it stays as it is; over another window, it’s marked covered, the camera not moved, and gives way to another screen; with the map under it, shown, and no other is; taken out of the page unclosed, it’s let go',
       [
         shown,
         asked,
@@ -5804,7 +5892,12 @@ expect(
         withAgain,
         closed,
         secondShown,
-        wentBack(2, 2),
+        secondClosed,
+        kept(false),
+        kept(true),
+        coveredNow,
+        uncovered,
+        vanished,
       ],
       [
         [[true, false], [true, true, true], true, true, false],
@@ -5817,6 +5910,11 @@ expect(
         [true, null, 0],
         true,
         true,
+        [true, true, false, true, false, true],
+        [true, true, false, false, true, false],
+        [true, true, true],
+        [false, false, false],
+        [true, 0],
       ]
     );
 

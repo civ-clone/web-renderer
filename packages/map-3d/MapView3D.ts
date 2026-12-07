@@ -372,7 +372,8 @@ export class MapView3D implements MapRenderer {
   //  there to show the city in, as it isn't where the screen is laid out too small for one, or (`covered`) something
   //  other than the map lies under it; the city last brought into
   //  view, as another is glided to and the same one, its opening moved, is followed at once; and the city and the
-  //  opening's place as last looked at, and the buttons' as last placed, to do either again only once they change.
+  //  opening's place as last looked at, and the buttons' as last placed, to do either again only once they change;
+  //  and whether the opening has been seen in the page, as it isn't yet when the screen's drawn, to tell when it's gone.
   #held: {
     hold: CityOnMap;
     key: string;
@@ -381,11 +382,13 @@ export class MapView3D implements MapRenderer {
     squares: readonly CitySquare[];
     back: Orbit;
     stay: boolean;
+    zoomed: boolean;
     shown: boolean;
     covered: boolean;
     framed: string | null;
     seen: string;
     placed: string;
+    attached: boolean;
   } | null = null;
   // The frame the opening's place is next looked at on, while a screen's opened onto the map.
   #heldWatch: number | null = null;
@@ -1022,7 +1025,7 @@ export class MapView3D implements MapRenderer {
 
   /** The camera put where it's asked, at once, for the `?debug=1` console. */
   setOrbit(orbit: Orbit): void {
-    this.#movedByPlayer();
+    this.#movedByPlayer(orbit.distance);
     this.#endHover();
     this.#glide = null;
     this.#orbit = this.#settle(orbit);
@@ -3104,6 +3107,7 @@ export class MapView3D implements MapRenderer {
 
   /** Brings the camera `steps` nearer, or further away for fewer than none, about the point it looks at. */
   zoomBy(steps: number): void {
+    this.#movedByPlayer(zoomed(this.#glide?.to ?? this.#orbit, steps).distance);
     this.#endHover();
     this.#orbit = this.#settle(zoomed(this.#orbit, steps));
 
@@ -3494,6 +3498,7 @@ export class MapView3D implements MapRenderer {
     if (this.#held?.shown) {
       this.#held.back = { ...this.#held.back, focus: [u, v] };
       this.#held.stay = false;
+      this.#held.zoomed = false;
 
       return;
     }
@@ -3538,10 +3543,21 @@ export class MapView3D implements MapRenderer {
   }
 
   // The camera moved, by the player unless it's to show a city in its screen's opening or to go back from it: where a
-  //  screen's opened onto the map, the camera then stays where they've put it when the screen closes.
-  #movedByPlayer(): void {
-    if (this.#held?.shown && !this.#framing) {
-      this.#held.stay = true;
+  //  screen's opened onto the map, the camera then stays where they've put it when the screen closes, at the distance
+  //  and pitch it had before unless they've changed the distance too.
+  #movedByPlayer(distance: number): void {
+    const held = this.#held;
+
+    if (held === null || !held.shown || this.#framing) {
+      return;
+    }
+
+    held.stay = true;
+
+    // Nearer or further too, to `distance`: theirs from now on, to keep. Turned or moved across alone, the distance
+    //  is still the one the city was brought in to, which isn't.
+    if (distance !== (this.#glide?.to ?? this.#orbit).distance) {
+      held.zoomed = true;
     }
   }
 
@@ -3551,11 +3567,16 @@ export class MapView3D implements MapRenderer {
   #holdCity(): CityOnMap {
     const hold: CityOnMap = {
       show: (city, opening, squares) => {
-        const held = this.#held;
-
-        if (this.#disposed || (held !== null && held.hold !== hold)) {
+        // Another screen's, while its city's shown: not this one's too. One that isn't showing its city, as one laid
+        //  out too small or covered isn't, gives way.
+        if (
+          this.#disposed ||
+          (this.#held !== null && this.#held.hold !== hold && this.#held.shown)
+        ) {
           return false;
         }
+
+        const held = this.#held?.hold === hold ? this.#held : null;
 
         // Covered when it was last looked at: the new opening too, from the start, rather than shown for a frame.
         opening.toggleAttribute('data-covered', held?.covered ?? false);
@@ -3563,6 +3584,7 @@ export class MapView3D implements MapRenderer {
         this.#held = {
           back: this.#glide?.to ?? this.#orbit,
           stay: false,
+          zoomed: false,
           shown: false,
           covered: false,
           framed: null,
@@ -3574,6 +3596,7 @@ export class MapView3D implements MapRenderer {
           opening,
           squares,
           placed: '',
+          attached: false,
         };
 
         if (this.#heldWatch === null) {
@@ -3585,30 +3608,47 @@ export class MapView3D implements MapRenderer {
         return true;
       },
       release: () => {
-        const held = this.#held;
-
-        if (held === null || held.hold !== hold) {
-          return;
+        if (this.#held?.hold === hold) {
+          this.#letGo();
         }
-
-        this.#held = null;
-        this.#lightWorked(null);
-
-        if (held.shown && !held.stay) {
-          this.#go(held.back);
-        }
-
-        this.#draw();
       },
     };
 
     return hold;
   }
 
+  // The screen opened onto the map has gone: nothing's held, its city's squares are no longer lit, and the camera
+  //  goes back where it was; or, moved by the player meanwhile, stays where they've put it, drawn back to the distance
+  //  and pitch it had unless they've chosen a distance since.
+  #letGo(): void {
+    const held = this.#held;
+
+    if (held === null) {
+      return;
+    }
+
+    this.#held = null;
+    this.#lightWorked(null);
+
+    if (held.shown && !(held.stay && held.zoomed)) {
+      this.#go(
+        held.stay
+          ? {
+              ...(this.#glide?.to ?? this.#orbit),
+              distance: held.back.distance,
+              pitch: held.back.pitch,
+            }
+          : held.back
+      );
+    }
+
+    this.#draw();
+  }
+
   // Whether something other than the map lies just under the screen at the middle of the opening's column: another
-  //  window the screen was opened over, as a report that lists the cities is, which would show through the opening in the map's place. The
-  //  opening's marked so (`data-covered`), and the screen's stylesheet then shows the city's own map. By its column,
-  //  which is there whether or not the opening is.
+  //  window the screen was opened over, as a report that lists the cities is, which would show through the opening in
+  //  the map's place. The opening's marked so (`data-covered`), and the screen's stylesheet then shows the city's own
+  //  map. By its column, which is there whether or not the opening is.
   #openingCovered(opening: HTMLElement): boolean {
     const column = opening.parentElement,
       own = opening.closest('dialog');
@@ -3688,6 +3728,16 @@ export class MapView3D implements MapRenderer {
       return;
     }
 
+    // In the page, then out of it with no word that the screen closed, as a window taken away without closing leaves
+    //  it: let go, as if it had said.
+    if (held.opening.isConnected) {
+      held.attached = true;
+    } else if (held.attached) {
+      this.#letGo();
+
+      return;
+    }
+
     const place = this.#openingPlace(held.opening),
       seen = `${held.key}|${
         place === null
@@ -3734,8 +3784,16 @@ export class MapView3D implements MapRenderer {
           held.framed = null;
           this.#lightWorked(null);
 
-          if (!held.stay) {
-            this.#go(held.back);
+          if (!(held.stay && held.zoomed)) {
+            this.#go(
+              held.stay
+                ? {
+                    ...(this.#glide?.to ?? this.#orbit),
+                    distance: held.back.distance,
+                    pitch: held.back.pitch,
+                  }
+                : held.back
+            );
           }
         }
 
@@ -3763,6 +3821,7 @@ export class MapView3D implements MapRenderer {
 
       held.shown = true;
       held.stay = false;
+      held.zoomed = false;
       held.placed = '';
       this.#lightWorked(null);
 
@@ -3963,7 +4022,7 @@ export class MapView3D implements MapRenderer {
     turn = this.#turnLeft() +
       shortTurn(target.yaw - (this.#glide?.to ?? this.#orbit).yaw)
   ): void {
-    this.#movedByPlayer();
+    this.#movedByPlayer(target.distance);
     // The square under the mouse is about to move away.
     this.#endHover();
 
@@ -5099,8 +5158,8 @@ export class MapView3D implements MapRenderer {
       };
 
     // Brought in to show a city in its screen's opening (#1444): not the distance the player chose, which it goes back
-    //  to once the screen closes.
-    if (this.#held?.shown && !this.#held.stay) {
+    //  to once the screen closes, unless they've chosen another meanwhile.
+    if (this.#held?.shown && !this.#held.zoomed) {
       stop();
 
       return;

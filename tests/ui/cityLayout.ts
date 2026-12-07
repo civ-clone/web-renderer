@@ -1102,9 +1102,17 @@ const run = async (): Promise<void> => {
             screen.element().querySelector('.ui-city-centre, .city-map')!
               .children
           ).map(({ className }) => className),
-        opened = new City(mapped([centre, east]), onMap, transport, {
-          layout: modernCityLayout,
-        }),
+        owned = {
+          ...player,
+          world: { ...player.world, tiles },
+          cities: [] as CityData[],
+        },
+        opened = new City(
+          mapped([centre, east], { player: owned }),
+          onMap,
+          transport,
+          { layout: modernCityLayout }
+        ),
         inOpening = (): HTMLButtonElement[] =>
           Array.from(
             opened.element().querySelectorAll('.ui-city-opening .city-square')
@@ -1124,24 +1132,59 @@ const run = async (): Promise<void> => {
           shown.splice(0),
         ];
 
-      // Drawn again, as it is for each update: the layout's own drawing, with the screen's hold on the map.
-      const noop = (): void => {};
+      // The arrow keys, by where the buttons lie on the screen: each given a box as the map would put it, 40px a
+      //  square, turned a quarter, so the square to the east is below the city's and the one to the north to its right.
+      let focused: string | undefined;
 
-      opened.update(
-        modernCityLayout.render(mapped([centre, south]), {
-          portal: onMap,
-          transport,
-          readOnly: false,
-          onMap: (onMap as MapPortal).holdCity!(),
-          chooseProduction: noop,
-          completeProduction: noop,
-          sellImprovement: noop,
-          changeSpecialist: noop,
-          toggleAuto: noop,
-          step: noop,
-          rename: noop,
+      inOpening().forEach((button) => {
+        const [x, y] = [Number(button.dataset.x), Number(button.dataset.y)];
+
+        Object.defineProperties(button, {
+          getBoundingClientRect: {
+            value: () => ({
+              left: (2 - y) * 40,
+              top: x * 40,
+              width: 40,
+              height: 40,
+            }),
+          },
+          focus: {
+            value: () => (focused = `${button.dataset.x},${button.dataset.y}`),
+          },
+        });
+      });
+
+      const own = inOpening().find(
+          ({ dataset }) => dataset.x === '2' && dataset.y === '2'
+        )!,
+        arrowed = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].map(
+          (arrow) => {
+            focused = undefined;
+            key(own, arrow);
+
+            return focused;
+          }
+        );
+
+      focused = undefined;
+      key(
+        inOpening().find(
+          ({ dataset }) => dataset.x === '3' && dataset.y === '2'
+        )!,
+        'ArrowDown'
+      );
+      arrowed.push(focused);
+
+      // Stepped to the player's next city: the screen draws it, and tells the map.
+      owned.cities.push(
+        mapped([centre, east], { player: owned }),
+        mapped([centre, south], {
+          player: owned,
+          id: 'City-N',
+          name: 'Nippur',
         })
       );
+      opened.step(1);
 
       const again = shown.splice(0).map(([name, , buttons]) => [name, buttons]);
 
@@ -1176,8 +1219,8 @@ const run = async (): Promise<void> => {
       [second, rivals, classic].forEach((screen) => screen.close());
 
       expect(
-        'a screen opened onto the map: its middle column is the opening, then its own map; a button for each of its squares in the opening, kept apart from its own map’s, given to the map with where each is; a press works the square; told again as it’s drawn again; told once that it’s closed; a second screen and a rival’s have their own map alone, the rival’s never asking; and the classic screen has no opening',
-        [drawn, pressed, again, closed.released, others],
+        'a screen opened onto the map: its middle column is the opening, then its own map; a button for each of its squares in the opening, kept apart from its own map’s, given to the map with where each is; a press works the square; the arrow keys go to the nearest square that way on the screen, and nowhere with none; told again as it steps to the next city; told once that it’s closed; a second screen and a rival’s have their own map alone, the rival’s never asking; and the classic screen has no opening',
+        [drawn, pressed, arrowed, again, closed.released, others],
         [
           [
             ['ui-city-opening', 'city-map'],
@@ -1191,9 +1234,10 @@ const run = async (): Promise<void> => {
             [['Mari', ['1,2', '2,1', '2,2', '2,3', '3,2'], 5]],
           ],
           [{ name: 'ChangeWorkedTile', id: 'City-M', tile: 'Tile-2-3' }],
-          [['Mari', 5]],
+          ['3,2', '2,1', '1,2', '2,3', undefined],
+          [['Nippur', 5]],
           1,
-          [['city-map'], ['city-map'], 3, 0, 0],
+          [['city-map'], ['city-map'], 2, 0, 0],
         ]
       );
     }

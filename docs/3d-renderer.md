@@ -359,15 +359,18 @@ And:
     nearest square that way on the screen, however the camera's turned and whatever the grid, a hexagonal one too.
   - **Whose camera:** while the city's shown, the game's own centring (`setCenter`) is kept for later. When the screen
     closes the camera goes back to the distance and pitch it had, looking where it did, or where the game last asked. If
-    the player has moved the camera meanwhile, it stays where they've put it. The distance brought in for a city isn't
-    kept as the player's own.
+    the player has moved or turned the camera meanwhile, it stays where they've put it, drawn back to the distance and
+    pitch it had; if they've changed the distance too, it stays just as it is, and that distance is kept as theirs. The
+    distance brought in for a city never is. A screen taken out of the page without closing is let go as if it had
+    closed.
   - **Where there's no opening:** laid out narrower than 60em or shorter than 30em, the screen draws the city's own 2D
     map, and the camera isn't moved: both are in the page, and the stylesheet shows one. It does the same where
     something other than the map lies just under the middle of the opening, as a window the screen was opened over would
     (`#openingCovered`, which marks the opening `data-covered`); what's over the screen, as its own production list is,
     doesn't count. Something under a corner of the opening, as a notice at the edge of the page can be once the window's
     dragged over it, still shows through. A rival's city (a Diplomat's investigation), the classic interface's screen,
-    and a second screen opened while one is shown, draw their own map too.
+    and a second screen opened while another's city is shown, draw their own map too; a screen that isn't showing its
+    city gives way to the next.
   - **What the opening doesn't show that the 2D map does:** the squares another city works or an enemy occupies aren't
     marked as unworkable, though each button's label says so.
 - **The minimap and the overview:** these draw the world, not the view. Today the overview gets its tiles by riding
