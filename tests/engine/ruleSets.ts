@@ -48,6 +48,8 @@ import {
   RANDOM_HUTS,
   ANY_HUT_OUTCOME,
   NO_CITY_DISASTERS,
+  COMPUTER_PLAYERS_BUILD_WONDERS,
+  CROWDING_KEEPS_CITY_SPACING,
   SDI_DEFENSE_SPARES_CITIES,
   SETTLERS_WAIT_FOR_SIZE_TWO,
   STARTING_ADVANCES_COUNT,
@@ -81,6 +83,7 @@ import {
   TIERED_COST_RULE,
   UNITED_NATIONS_PACIFIED_RULE,
   NO_DISASTER_RULE,
+  NO_COMPUTER_WONDER_RULE,
 } from '@civ-clone/civ1-enhanced/RuleIds';
 import {
   CHIEFTAIN_SETTLERS_RULE as CIV1_CHIEFTAIN_SETTLERS_RULE,
@@ -91,7 +94,15 @@ import {
   START_AFRESH_RULE as CIV1_START_AFRESH_RULE,
   STEAL_RULE as CIV1_STEAL_RULE,
 } from '@civ-clone/civ1-unit/RuleIds';
-import { UNITED_NATIONS_PACIFIED_RULE as CIV1_UNITED_NATIONS_PACIFIED_RULE } from '@civ-clone/civ1-wonder/RuleIds';
+import {
+  COMPUTER_BUILDS_NO_WONDER_RULE,
+  COMPUTER_WONDER_RULE,
+  UNITED_NATIONS_PACIFIED_RULE as CIV1_UNITED_NATIONS_PACIFIED_RULE,
+} from '@civ-clone/civ1-wonder/RuleIds';
+import {
+  CROWDS_PERSON_RULE,
+  CROWDS_PERSON_SPACED_RULE,
+} from '@civ-clone/simple-ai-client/RuleIds';
 import {
   LAND_UPRISING_RULE as CIV1_LAND_UPRISING_RULE,
   RAIDERS_ONLY_RULE as CIV1_RAIDERS_ONLY_RULE,
@@ -481,6 +492,19 @@ const check = async (): Promise<void> => {
       ],
       // #150: no city disasters, as Civ1 Enhanced had none before, on to start with, in place of v474.05's.
       [NO_CITY_DISASTERS, NO_DISASTER_RULE, DISASTER_RULES],
+      // #174: the computer players building their own Wonders, on to start with, in place of v474.05's giving them.
+      [
+        COMPUTER_PLAYERS_BUILD_WONDERS,
+        NO_COMPUTER_WONDER_RULE,
+        [COMPUTER_WONDER_RULE, COMPUTER_BUILDS_NO_WONDER_RULE],
+      ],
+      // #174: a computer player settling up against a person keeps 4 squares off, on to start with, in place of
+      //  v474.05's 2.
+      [
+        CROWDING_KEEPS_CITY_SPACING,
+        CROWDS_PERSON_SPACED_RULE,
+        CROWDS_PERSON_RULE,
+      ],
     ],
     // The new variants, each off to start with.
     startsOff = [
@@ -524,7 +548,7 @@ const check = async (): Promise<void> => {
     asStarted = ruleSetsData(null);
 
   expect(
-    'the enhanced rules are a set the setup is told of, mixed: four new variants off, the other twenty on, as a game starts; nothing is chosen, and nothing is wrong',
+    'the enhanced rules are a set the setup is told of, mixed: four new variants off, the others on, as a game starts; nothing is chosen, and nothing is wrong',
     [enhanced(asStarted.sets), asStarted.choices, asStarted.problems],
     [['set', 'mixed', true, drawn(asPlayed)], [], []]
   );
@@ -750,6 +774,8 @@ const check = async (): Promise<void> => {
       { id: RANDOM_HUTS, value: false },
       { id: ANY_HUT_OUTCOME, value: false },
       { id: NO_CITY_DISASTERS, value: false },
+      { id: COMPUTER_PLAYERS_BUILD_WONDERS, value: false },
+      { id: CROWDING_KEEPS_CITY_SPACING, value: false },
     ],
     enhancedOn = [HYDRO_PLANT_SITE, OBSOLETE_BUILDS, SDI_DEFENSE_SPARES_CITIES];
 

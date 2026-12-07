@@ -104,6 +104,15 @@ i18next.addResources('en', 'ruleset', {
   'civ1-enhanced.no-city-disasters.name': 'Cities are spared disasters',
   'civ1-enhanced.no-city-disasters.description':
     'No disaster strikes a city. In the original, after the first 50 turns, a city of size 5 or more, whose owner has another city, can now and then be struck by an earthquake, plague, a flood, a volcano, famine, fire, pirates or riots. Each but the earthquake and the riots is kept away by an improvement: an Aqueduct, City Walls, a Temple, a Granary or Barracks.',
+  // #174
+  'civ1-enhanced.computer-players-build-wonders.name':
+    'Computer players build their own Wonders',
+  'civ1-enhanced.computer-players-build-wonders.description':
+    'A computer player builds a Wonder in its cities, as you do. In the original, while a person plays, the computer players build none: each turn the game may give one of their cities a Wonder its player has the advance for, more often the higher the level, and on Chieftain only one you could build yourself.',
+  'civ1-enhanced.crowding-keeps-city-spacing.name':
+    'Computer players settle no nearer than 4 squares to your cities',
+  'civ1-enhanced.crowding-keeps-city-spacing.description':
+    'Above Chieftain, a computer player that knows fewer advances than you has its Settlers found cities up against yours, but no nearer than 4 squares to any city. In the original, they settle as near as 2 squares, and the nearer they are, the better the land has to be.',
   // #1008: the set, and the choice of level beneath it. The levels and the choice share their names with Civilization
   //  II's (`translations/civ2-barbarians`), and describe what each does in this game.
   'civ1-enhanced.barbarian-activity.name':
