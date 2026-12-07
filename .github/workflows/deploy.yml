@@ -29,10 +29,24 @@ concurrency:
 permissions:
   contents: read
 
+# Three kinds of job. The suites run in four jobs side by side, a quarter each
+# (`npm test -- --shard`), and the build runs alongside them: one after another
+# in a single job, they took eight minutes, and a suite that grew timed a deploy
+# out. `publish` waits for all of them, so nothing reaches the site unless every
+# suite passed and the build that was tested is the one that's published.
 jobs:
-  deploy:
+  # Typechecks src/, packages/ and tests/, then every suite, between them. A
+  # deploy that skipped these would be the only place the renderer ships
+  # without them.
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+
+    strategy:
+      # One failing doesn't stop the others: every share's failures are worth seeing.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
     steps:
       # Full history: the release notes walk every commit since the newest entry.
@@ -62,11 +76,69 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node generate-changelog.mjs --release
 
-      # Typechecks src/, packages/ and tests/, then every suite. A deploy that skipped
-      # these would be the only place the renderer ships without them.
-      - run: npm test
+      - run: npm test -- --shard ${{ matrix.shard }}/4
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      # Full history: the release notes walk every commit since the newest entry.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # The same pnpm the lockfile was written with. Its settings — overrides,
+      # `blockExoticSubdeps`, `minimumReleaseAge`, `allowBuilds` — live in
+      # pnpm-workspace.yaml, so a frozen install here matches a local one.
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.5.2
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Before the build, which copies them into `dist/`.
+      - name: Generate the release notes
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node generate-changelog.mjs --release
 
       - run: npm run build
+
+      # What `publish` puts on the site. `build.json` names the build, for the
+      # stylesheet's and script's URLs.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build
+          path: |
+            dist/
+            index.html
+            build.json
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      # For `tools/sets-asked-for.js`, which needs nothing installed.
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # Over the checkout: `dist/`, and the `index.html` and `build.json` the build left.
+      - uses: actions/download-artifact@v4
+        with:
+          name: build
 
       - uses: actions/checkout@v7
         with:

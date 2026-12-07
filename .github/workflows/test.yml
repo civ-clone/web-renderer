@@ -8,12 +8,12 @@
 # unformatted source), then the build and the built game in a real browser
 # (#878). Nothing here deploys.
 #
-# Two jobs side by side, each running half of `npm test` (`--shard`): the
-# suites grew to about eight minutes in one, with four cores each doing their
-# share. Each job pays for its own checkout and install, a minute or so, so two
-# cost a little more in all but finish in about half the time. The first checks
-# the formatting too, the second builds the game and runs it in a browser
-# (#878), so neither waits on the other.
+# Five jobs side by side. Four each run a quarter of `npm test` (`--shard`):
+# the suites are about half an hour of work, which four cores got through in
+# eight minutes in one job and four in two. The fifth checks the formatting,
+# builds the game and runs it in a browser (#878), so none waits on another.
+# Each job pays for its own checkout and install, half a minute or so, so five
+# cost a little more in all but finish in about a third of the time.
 # A pull request that changes only the docs runs none of it: no suite reads
 # them.
 
@@ -37,13 +37,13 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
 
     strategy:
-      # One failing doesn't stop the other: both halves' failures are worth seeing.
+      # One failing doesn't stop the others: every share's failures are worth seeing.
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
 
     steps:
       - uses: actions/checkout@v7
@@ -60,15 +60,30 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: npm run prettier:check
-        if: matrix.shard == 1
+      - run: npm test -- --shard ${{ matrix.shard }}/4
 
-      - run: npm test -- --shard ${{ matrix.shard }}/2
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.5.2
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: npm run prettier:check
 
       # The built game in a real browser (#878): the page comes up, a save loads, and the reports and a city open
       # under both interfaces. The runner's own Chrome is found on the PATH.
       - run: npm run build
-        if: matrix.shard == 2
 
       - run: npm run test:browser
-        if: matrix.shard == 2

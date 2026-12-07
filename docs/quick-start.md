@@ -131,7 +131,7 @@ is meant to move it.
 `npm test` (`tools/test-all.js`) runs every script named `test:*` in
 `package.json`, and the two type-checks, as many at a time as the machine has
 cores; `--jobs 1` runs them one after another, and `--shard 1/2` runs the first
-of two even shares, as CI's two test jobs do. The longest suites start first,
+of two even shares, as CI's four test jobs do with four. The longest suites start first,
 and are shared out between shards back and forth (`LONGEST_FIRST` in
 `tools/test-all.js`, worth keeping up to date when a suite grows). A new suite
 needs its `test:<name>` script and nothing else: there is no list to add it to.

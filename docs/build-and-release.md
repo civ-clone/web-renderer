@@ -251,9 +251,11 @@ git push origin main
 
 That is the deploy, and merging a PR into `main` does the same.
 [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) runs on every
-push to `main`: a full-history checkout, a frozen `pnpm install`, `node
-generate-changelog.mjs --release` (with the workflow's `GITHUB_TOKEN` for the
-engine commit logs), `npm test`, `npm run build`, then it mirrors `dist/` and `index.html` into
+push to `main`. Five jobs run side by side, each on a full-history checkout with
+a frozen `pnpm install` and `node generate-changelog.mjs --release` (with the
+workflow's `GITHUB_TOKEN` for the engine commit logs): four run a quarter of
+`npm test` each (`--shard`), and the fifth runs `npm run build` and hands the
+build on. When all five have passed, a last job mirrors `dist/` and `index.html` into
 [`civ-clone/civ-clone.github.io`](https://github.com/civ-clone/civ-clone.github.io)
 and commits "Updates from build `<sha>` of web-renderer." GitHub Pages serves
 that repository's `master` at the root, with `CNAME` pointing at `civ.one`.
