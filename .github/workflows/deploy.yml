@@ -111,6 +111,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node generate-changelog.mjs --release
 
+      # The notes this build ships are these, not a shard's: checked here too.
+      - run: npm run test:changelog
+
       - run: npm run build
 
       # What `publish` puts on the site. `build.json` names the build, for the
@@ -123,6 +126,8 @@ jobs:
             index.html
             build.json
           if-no-files-found: error
+          # A run begun again uploads it again.
+          overwrite: true
           retention-days: 7
 
   publish:
