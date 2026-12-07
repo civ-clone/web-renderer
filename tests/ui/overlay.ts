@@ -8075,6 +8075,45 @@ const stallsStand = (
   );
 });
 
+// A chunk with no town on or beside it, but a road two out from one of 10 (`SuburbPlan#far`), is laid one way with the
+//  towns shown and another hidden (`t`): kept for each, so showing them again takes the first mesh again.
+{
+  const probe = landOf('square', 64, 16, () => ({ terrain: 'Plains' })).land,
+    at = Array.from({ length: 60 }, (_, x) => x).find(
+      (x) =>
+        probe.overlayKeyOf(x, 8) === probe.overlayKeyOf(x + 1, 8) &&
+        probe.overlayKeyOf(x + 1, 8) !== probe.overlayKeyOf(x + 2, 8)
+    )!,
+    { tiles, land, laid, stage } = landOf('square', 64, 16, (x, y) => ({
+      terrain: 'Plains',
+      city: x === at && y === 8,
+      improvements: x === at + 2 && y === 8 ? ['Road'] : [],
+    })),
+    far = land.overlayKeyOf(at + 2, 8);
+
+  (tiles[8 * 64 + at]!.city as { growth?: { size: number } }).growth = {
+    size: 10,
+  };
+  land.queueAll(0, 0);
+  land.build(stage, null);
+
+  const shown = laid.get(far);
+
+  land.showTowns(false, 0, 0);
+  land.build(stage, null);
+
+  const hidden = laid.get(far);
+
+  land.showTowns(true, 0, 0);
+  land.build(stage, null);
+
+  expect(
+    'a chunk with a road two out from a city of 10 is kept with the towns shown and hidden, each its own',
+    [shown !== undefined, hidden !== shown, laid.get(far) === shown],
+    [true, true, true]
+  );
+}
+
 // A city that builds its walls is laid again with them, and one that loses them (taken by a player whose rules have
 //  none, say) without: its plan carries them. A release that changes nothing else lays nothing again.
 {

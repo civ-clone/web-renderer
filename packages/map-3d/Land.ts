@@ -932,13 +932,21 @@ class Land {
       this.#making = null;
 
       // Kept as it's laid with the towns as they are now, for `t` to take again: one with no town on or beside its
-      //  squares is laid the same either way, so it's kept for both, and no other kept for it lingers.
+      //  squares, nor two out from a road on them (`SuburbPlan#far`), is laid the same either way, so it's kept for
+      //  both, and no other kept for it lingers.
       if (making.keep) {
         const made = { signatures: making.signatures, mesh };
 
         this.#made.set(
           making.key,
-          this.#besides(making.squares).some(([x, y]) => this.#townAt(x, y))
+          this.#besides(making.squares).some(([x, y]) => this.#townAt(x, y)) ||
+            making.squares.some(
+              ([x, y]) =>
+                has(this.#world.get(x, y), 'Road') &&
+                this.#twoOut(x, y).some(({ at: [ax, ay] }) =>
+                  this.#townAt(ax, ay)
+                )
+            )
             ? {
                 ...this.#made.get(making.key),
                 [this.#townsShown ? 'shown' : 'hidden']: made,
