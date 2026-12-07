@@ -48,6 +48,7 @@ import {
 import { ChunkMesh } from './terrain/chunks';
 import { puffAt } from './markers/puff';
 import landMaterial from './landMaterial';
+import { fireMaterial } from './fire';
 import { glowMaterial } from './glow';
 import makeOverlayMaterial from './overlayMaterial';
 import { blow, isStill, leanInstances, windUniforms } from './wind';
@@ -848,6 +849,7 @@ export const createStage: StageFactory = (
         haze: BufferGeometry | null;
         glow: BufferGeometry | null;
         smoke: BufferGeometry | null;
+        fire: BufferGeometry | null;
         water: BufferGeometry | null;
         span: [number, number];
         beasts: Map<string, Beast>;
@@ -981,6 +983,9 @@ export const createStage: StageFactory = (
     // Smoke rising from a city in civil disorder, drawn in two passes (`smoke.ts`). Clipped as what's laid on the land
     //  is.
     smokeMaterial = smokeMaterials(),
+    // The flames of a city in civil disorder, in their own colours whatever the light (`fire.ts`). Clipped as what's
+    //  laid on the land is.
+    burning = fireMaterial(),
     // What's laid on the land stops where the land does past a pole the view's stopped at: the last row's fields and
     //  roads on a staggered or hex world reach a little past it, where the land, the sea and the cloud stop (and are
     //  drawn a period round too, where the land is theirs: `overlayCopies`).
@@ -1767,6 +1772,7 @@ export const createStage: StageFactory = (
     glowing.clippingPlanes = overlayMaterial.clippingPlanes;
     smokeMaterial.depth.clippingPlanes = overlayMaterial.clippingPlanes;
     smokeMaterial.colour.clippingPlanes = overlayMaterial.clippingPlanes;
+    burning.clippingPlanes = overlayMaterial.clippingPlanes;
     // Rivers' water too, so a course across the poles' water stops at them.
     riverWater.clippingPlanes = overlayMaterial.clippingPlanes;
     highlightMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
@@ -2107,6 +2113,7 @@ export const createStage: StageFactory = (
         old.haze?.dispose();
         old.glow?.dispose();
         old.smoke?.dispose();
+        old.fire?.dispose();
         old.water?.dispose();
         old.beasts.forEach((_, beast) => {
           if (beastsAt.get(beast) === key) {
@@ -2174,7 +2181,8 @@ export const createStage: StageFactory = (
         },
         haze = seeThrough(mesh.haze),
         glow = seeThrough(mesh.glow),
-        rising = seeThrough(mesh.smoke);
+        rising = seeThrough(mesh.smoke),
+        flames = seeThrough(mesh.fire);
 
       // Its plants, as a set's models draw them: each model's, where it's had, every plant's matrix in one buffer every
       //  copy of the world shares, standing on the land as tall as it's laid and turned its way.
@@ -2351,6 +2359,7 @@ export const createStage: StageFactory = (
         haze?.boundingBox,
         glow?.boundingBox,
         rising?.boundingBox,
+        flames?.boundingBox,
         ditches?.boundingBox,
         plantsBox,
       ].forEach((each) => {
@@ -2364,6 +2373,7 @@ export const createStage: StageFactory = (
         haze: BufferGeometry | null;
         glow: BufferGeometry | null;
         smoke: BufferGeometry | null;
+        fire: BufferGeometry | null;
         water: BufferGeometry | null;
         span: [number, number];
         beasts: Map<string, Beast>;
@@ -2373,6 +2383,7 @@ export const createStage: StageFactory = (
         haze,
         glow,
         smoke: rising,
+        fire: flames,
         water: ditches,
         beasts,
         swimmers,
@@ -2414,6 +2425,11 @@ export const createStage: StageFactory = (
 
             light.renderOrder = SMOG_ORDER;
             drawn.add(light);
+          }
+
+          // A rioting city's flames, with what's solid: they cast no shadow and take none.
+          if (flames !== null) {
+            drawn.add(new Mesh(flames, burning));
           }
 
           // After the cloud, which would paint over its tops, and before what stands over units.
@@ -3267,15 +3283,18 @@ export const createStage: StageFactory = (
         river?.dispose();
       });
       chunks.clear();
-      overlays.forEach(({ geometry, haze, glow, smoke, water, drawn }) => {
-        drawn.forEach(letGoOfPlants);
-        drawn.forEach(letGoOfSkeletons);
-        geometry.dispose();
-        haze?.dispose();
-        glow?.dispose();
-        smoke?.dispose();
-        water?.dispose();
-      });
+      overlays.forEach(
+        ({ geometry, haze, glow, smoke, fire, water, drawn }) => {
+          drawn.forEach(letGoOfPlants);
+          drawn.forEach(letGoOfSkeletons);
+          geometry.dispose();
+          haze?.dispose();
+          glow?.dispose();
+          smoke?.dispose();
+          fire?.dispose();
+          water?.dispose();
+        }
+      );
       overlays.clear();
       beastsAt.clear();
       beastIdlers.clear();
@@ -3303,6 +3322,7 @@ export const createStage: StageFactory = (
       glowing.dispose();
       smokeMaterial.depth.dispose();
       smokeMaterial.colour.dispose();
+      burning.dispose();
       plantModels.forEach(({ parts }) =>
         parts.forEach(({ geometry, material }) => {
           geometry.dispose();

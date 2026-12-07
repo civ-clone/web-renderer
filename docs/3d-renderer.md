@@ -2489,15 +2489,18 @@ Landmark buildings replace ordinary lots near the middle:
     When a road's built and its street clears some lots, a house left standing keeps its fire and its smoke just as
     they were, unless a lot taken further out in place of those cleared ranks ahead of it: about one in twelve did, in
     the suites.
-  - **Each column:** two flames, cones half as wide as the roof each, side by side across it, so they're within its
-    eaves, rising from them, 0.1 and 0.075 tall, in orange and yellow. Over them, six puffs of smoke, from 0.06 over the
-    flames, 0.09 apart, dark at the bottom and lighter as they rise, from 0.076 to 0.276 across and a little flatter
-    than round. Each leans further from where the units stand the higher it is, as far as about 0.3, and is thrown a
-    little to one side or the other, so the smoke billows rather than stacks. Big enough to tell close in; at the
-    default zoom it's small.
+  - **Each column:** four tongues of flame (#1546, `TONGUES`), together as wide as the roof, so they're within its
+    eaves, rising from them: the tallest in the middle, about 0.1 tall, a shorter one either side leaning out, and a
+    small one in front. Each is a cone, hot yellow or orange at its foot and red at its tip, a little taller or shorter
+    and leaning its own way by where the fire is in its city, with the smoke and never past its own foot. Over them, six
+    puffs of smoke, from 0.06 over the flames, 0.09 apart, dark at the bottom and lighter as they rise, from 0.076 to
+    0.276 across and a little flatter than round. Each leans further from where the units stand the higher it is, as far
+    as about 0.3, and is thrown a little to one side or the other, so the smoke billows rather than stacks. Big enough
+    to tell close in; at the default zoom it's small.
   - **Drawn:**
-    - **its flames** as the land's buildings are, lit, so a flame's side away from the sun is darker than a glow would
-      be;
+    - **its flames** in their own colours whatever the light (`fire.ts`, `OverlayMesh#fire`): a mesh of its own in
+      each chunk that has any, drawn with what's solid and lit by nothing, so a fire glows the same in a taller
+      building's shadow and on its side away from the sun. They cast no shadow, and don't move yet;
     - **its smoke** see-through, so a unit behind it shows through it whichever way the camera looks (#1420): a mesh
       of its own in each chunk, lit by nothing, as smog is (§5.4), but drawn after the cloud, as it rises well over
       the cloud's plane, which would otherwise paint over its tops, and before what stands over units (`smoke.ts`).

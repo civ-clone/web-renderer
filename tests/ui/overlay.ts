@@ -5140,6 +5140,24 @@ if (share(2)) {
         }
       }
 
+      // And those of its flames, laid apart from what's solid (`Soup#fire`), four numbers a colour.
+      for (let point = 0; point * 3 < laid.fire.positions.length; point++) {
+        if (
+          wanted.some(
+            ({ r, g, b }) =>
+              Math.abs(laid.fire.colours[point * 4]! - r) < 1e-4 &&
+              Math.abs(laid.fire.colours[point * 4 + 1]! - g) < 1e-4 &&
+              Math.abs(laid.fire.colours[point * 4 + 2]! - b) < 1e-4
+          )
+        ) {
+          found.push([
+            laid.fire.positions[point * 3]!,
+            laid.fire.positions[point * 3 + 1]!,
+            laid.fire.positions[point * 3 + 2]!,
+          ]);
+        }
+      }
+
       return found;
     },
     // The lot a point's most within, and how far out it is, as a share of the half-width, along the lot's own sides.
@@ -7181,6 +7199,24 @@ if (share(1)) {
             laid.positions[point]! + 16,
             laid.positions[point + 1]!,
             laid.positions[point + 2]! + 2,
+          ]);
+        }
+      }
+
+      // And those of its flames, laid apart from what's solid (`OverlayMesh#fire`), four numbers a colour.
+      for (let point = 0; point * 3 < laid.fire.positions.length; point++) {
+        if (
+          wanted.some(
+            ({ r, g, b }) =>
+              Math.abs(laid.fire.colours[point * 4]! - r) < 1e-4 &&
+              Math.abs(laid.fire.colours[point * 4 + 1]! - g) < 1e-4 &&
+              Math.abs(laid.fire.colours[point * 4 + 2]! - b) < 1e-4
+          )
+        ) {
+          found.push([
+            laid.fire.positions[point * 3]! + 16,
+            laid.fire.positions[point * 3 + 1]!,
+            laid.fire.positions[point * 3 + 2]! + 2,
           ]);
         }
       }
