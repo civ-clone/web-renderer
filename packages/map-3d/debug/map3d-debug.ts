@@ -66,6 +66,11 @@ const yieldsOf: { [terrain: string]: [number, number, number] } = {
 };
 
 const madeUpYields = (x: number, y: number, terrain: string) => {
+  // A square never seen yields nothing the map's told of, as in a game.
+  if (terrain === 'Unknown') {
+    return [];
+  }
+
   const rich = (x * 7 + y * 13) % 4 === 0,
     richest = (x * 5 + y * 3) % 23 === 0;
 
