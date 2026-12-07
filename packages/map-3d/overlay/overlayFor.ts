@@ -182,7 +182,6 @@ export const UNBUILT = ['Mine', 'Fortress', 'Airbase'];
 /** Features drawn otherwise than as a special: Civ2's rivers, which are drawn as rivers (§5.3). */
 export const NOT_SPECIALS = ['River'];
 
-/** Whether `tile`, a square or a city, has an improvement, a building, named `name`. */
 /**
  * The tradition a player's cities are built in (`BuildingStyle`): their civilization's `buildingStyle` attribute, as
  *  the rules give it, or none, where it's missing or isn't one the map builds (`STYLES`).
@@ -194,11 +193,13 @@ export const styleOf = (
     ({ name }) => name === 'buildingStyle'
   )?.value;
 
-  return typeof style === 'string' && style in STYLES
+  return typeof style === 'string' &&
+    Object.prototype.hasOwnProperty.call(STYLES, style)
     ? (style as BuildingStyle)
     : null;
 };
 
+/** Whether `tile`, a square or a city, has an improvement, a building, named `name`. */
 export const has = (tile: Pick<Tile, 'improvements'>, name: string): boolean =>
   (tile.improvements ?? []).some(({ _ }) => _ === name);
 

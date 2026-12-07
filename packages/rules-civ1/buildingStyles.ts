@@ -55,7 +55,8 @@ export const buildingStyles: readonly [typeof Civilization, BuildingStyle][] = [
   [French, 'timber'],
   [German, 'timber'],
   [Russian, 'timber'],
-  // The rest of the world's (`civ1-world-civilizations`), which Civ2 doesn't draw.
+  // The rest of the world's (`civ1-world-civilizations`): as Civ2 draws those it has (Japanese, Viking, Sioux), the
+  //  others by where they are.
   [Ethiopian, 'earthen'],
   [Inca, 'earthen'],
   [Kongo, 'earthen'],

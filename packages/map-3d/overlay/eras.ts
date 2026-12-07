@@ -210,7 +210,8 @@ const EARTHEN_RISE = 0.06;
 export const STYLES: {
   readonly [style in BuildingStyle]: { readonly [era in Era]?: EraLook };
 } = {
-  // Mud brick under flat roofs of earth, whitewashed and taller as the ages go on, never a chimney.
+  // Mud brick under flat roofs of earth, whitewashed and taller as the ages go on, never a chimney: never taller than
+  //  the era's own, so its landmarks still stand over them.
   earthen: {
     ancient: {
       walls: ['#b48a5e', '#a67d55', '#bd9466'],
@@ -254,7 +255,7 @@ export const STYLES: {
       storey: 0.048,
       rise: EARTHEN_RISE,
       roofing: 'flat',
-      storeys: (lotStoreys) => lotStoreys + 1,
+      storeys: (lotStoreys) => lotStoreys,
       wallStyle: FACADE.stucco,
       roofStyles: [FACADE.daub, FACADE.daub],
       chimneys: 0,

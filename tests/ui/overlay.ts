@@ -5158,7 +5158,7 @@ const stallsStand = (
       });
     },
     // A neighbour's square with a city of size 20 beside it, west, in `era`, knowing `eraShares` of it where given.
-    suburbIn = (era?: Era, eraShares?: EraShares) =>
+    suburbIn = (era?: Era, eraShares?: EraShares, style?: BuildingStyle) =>
       overlayFor(square(['Irrigation'], { terrain: 'Grassland' }), [
         {
           offset: [-1, 0],
@@ -5168,9 +5168,18 @@ const stallsStand = (
               id: 'City-Big',
               name: 'Big',
               growth: { size: 20 },
-              player: era
-                ? { era, ...(eraShares === undefined ? {} : { eraShares }) }
-                : {},
+              player: {
+                ...(era
+                  ? { era, ...(eraShares === undefined ? {} : { eraShares }) }
+                  : {}),
+                ...(style === undefined
+                  ? {}
+                  : {
+                      civilization: {
+                        attributes: [{ name: 'buildingStyle', value: style }],
+                      },
+                    }),
+              },
             },
           },
         } as unknown as OverlayNeighbour,
@@ -6966,6 +6975,19 @@ const stallsStand = (
       pointsIn(suburbIn(), [HOUSE]).length > 0,
     ],
     [['medieval'], [false], true, 0, true]
+  );
+
+  // In its owner's tradition (`STYLES`) too: its houses in its walls, none in the era's own.
+  const easternSuburb = suburbIn('medieval', undefined, 'eastern');
+
+  expect(
+    "a city's houses on a neighbour's square in its owner's tradition",
+    [
+      easternSuburb.suburbs.map(({ style }) => style),
+      pointsIn(easternSuburb, STYLES.eastern.medieval!.walls).length > 0,
+      pointsIn(easternSuburb, LOOKS.medieval.walls).length,
+    ],
+    [['eastern'], true, 0]
   );
 }
 
