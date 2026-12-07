@@ -1,8 +1,11 @@
 import {
   City as CityData,
+  Coordinate,
   PlainObject,
   PlayerTile,
 } from '@civ-clone/ui-protocol/types';
+import MapPortal, { CitySquare } from '@civ-clone/ui-map/MapPortal';
+import topologyFor, { Topology } from '@civ-clone/ui-client/lib/topologyFor';
 import { TOptions, t } from 'i18next';
 import {
   netTileYields,
@@ -13,7 +16,6 @@ import {
 import Cities from '@civ-clone/ui-map/components/Map/Cities';
 import Fog from '@civ-clone/ui-map/components/Map/Fog';
 import Landscape from '@civ-clone/ui-map/components/Map/Landscape';
-import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import Transport from '@civ-clone/ui-client/Transport';
 import Units from '@civ-clone/ui-map/components/Map/Units';
@@ -282,11 +284,7 @@ const renderSquares = (
   canvas: HTMLCanvasElement,
   toggle: (tile: PlayerTile) => void
 ): HTMLElement => {
-  const squares = s('<div class="city-squares" role="group"></div>'),
-    buttons = new Map<string, HTMLButtonElement>(),
-    at = ({ x, y }: { x: number; y: number }): string => `${x},${y}`,
-    topology = cityPortal.world().topology(),
-    outline = cityPortal.projection().outline?.(),
+  const outline = cityPortal.projection().outline?.(),
     corners = (outline ?? []).map(([x, y]) => `${x * 100}% ${y * 100}%`),
     clipPath = outline === undefined ? null : `polygon(${corners.join(', ')})`,
     // The focus ring for a clipped button: its outline, less the outline drawn `--ring` in towards the middle, each
@@ -314,9 +312,48 @@ const renderSquares = (
             inner[0],
           ].join(', ')})`;
 
+  return squareButtons(
+    city,
+    localTiles,
+    cityPortal.world().topology(),
+    toggle,
+    (button, localTile) => {
+      const box = cityPortal.boxOf(localTile),
+        percent = (part: number, whole: number): string =>
+          `${(part / whole) * 100}%`;
+
+      button.style.left = percent(box.x, canvas.width);
+      button.style.top = percent(box.y, canvas.height);
+      button.style.width = percent(box.width, canvas.width);
+      button.style.height = percent(box.height, canvas.height);
+
+      if (clipPath !== null && ring !== null) {
+        button.style.clipPath = clipPath;
+        button.style.setProperty('--focus-ring', ring);
+        button.classList.add('outlined');
+      }
+    }
+  );
+};
+
+// The buttons themselves, one for each of `placed` that's one of the city's squares, each where `placed` has it on
+//  `topology`'s grid (the city map's small world, or the world itself, `wrapped` round it), which the arrow keys move
+//  over; `place` puts each where its square is drawn.
+const squareButtons = <Placed extends { id: string; x: number; y: number }>(
+  city: CityData,
+  placed: Placed[],
+  topology: Topology,
+  toggle: (tile: PlayerTile) => void,
+  place: (button: HTMLButtonElement, at: Placed) => void,
+  wrapped: (at: Coordinate) => Coordinate = (at) => at
+): HTMLElement => {
+  const squares = s('<div class="city-squares" role="group"></div>'),
+    buttons = new Map<string, HTMLButtonElement>(),
+    at = ({ x, y }: { x: number; y: number }): string => `${x},${y}`;
+
   squares.setAttribute('aria-label', plain('CitySquares.label'));
 
-  localTiles.forEach((localTile) => {
+  placed.forEach((localTile) => {
     const tile = city.tiles.find(({ id }) => id === localTile.id);
 
     if (!tile) {
@@ -324,22 +361,10 @@ const renderSquares = (
     }
 
     const button = s<HTMLButtonElement>(
-        '<button type="button" class="btn-bare city-square"></button>'
-      ),
-      box = cityPortal.boxOf(localTile),
-      percent = (part: number, whole: number): string =>
-        `${(part / whole) * 100}%`;
+      '<button type="button" class="btn-bare city-square"></button>'
+    );
 
-    button.style.left = percent(box.x, canvas.width);
-    button.style.top = percent(box.y, canvas.height);
-    button.style.width = percent(box.width, canvas.width);
-    button.style.height = percent(box.height, canvas.height);
-
-    if (clipPath !== null && ring !== null) {
-      button.style.clipPath = clipPath;
-      button.style.setProperty('--focus-ring', ring);
-      button.classList.add('outlined');
-    }
+    place(button, localTile);
 
     button.dataset.x = String(localTile.x);
     button.dataset.y = String(localTile.y);
@@ -426,8 +451,7 @@ const renderSquares = (
     for (let steps = 0; steps < buttons.size; steps++) {
       const [dx, dy] = topology.offset(direction, x, y);
 
-      x += dx;
-      y += dy;
+      ({ x, y } = wrapped({ x: x + dx, y: y + dy }));
 
       const next = buttons.get(at({ x, y }));
 
@@ -440,6 +464,47 @@ const renderSquares = (
   });
 
   return squares;
+};
+
+// Works the square, or frees it, as the engine decides which.
+const workSquare =
+  (city: CityData, transport: Transport) =>
+  (tile: PlayerTile): void =>
+    transport.send('action', {
+      name: 'ChangeWorkedTile',
+      id: city.id,
+      tile: tile.id,
+    });
+
+/**
+ * The city's squares as buttons alone, with no map drawn under them, for a screen that shows the city on the map
+ *  itself (#1444): the same buttons as the city's own map has (`renderSquares`), on the world's grid, each with the
+ *  square it's for, for the map to put where it draws that square.
+ */
+export const renderMapSquares = (
+  city: CityData,
+  transport: Transport
+): { element: HTMLElement; squares: CitySquare[] } => {
+  const { height, width } = city.player.world,
+    topology = topologyFor(city.player.world),
+    round = (value: number, size: number, wraps: boolean): number =>
+      wraps ? ((value % size) + size) % size : value,
+    squares: CitySquare[] = [];
+
+  return {
+    element: squareButtons(
+      city,
+      city.tiles,
+      topology,
+      workSquare(city, transport),
+      (button, { x, y }) => squares.push({ x, y, button }),
+      ({ x, y }) => ({
+        x: round(x, width, topology.wrapsX()),
+        y: round(y, height, topology.wrapsY()),
+      })
+    ),
+    squares,
+  };
 };
 
 /** Makes the city map's portal: a `Portal`, unless a test draws it with a tileset of its own. */
@@ -543,12 +608,7 @@ export const renderMap = (
 
   cityPortal.render();
 
-  const toggle = (tile: PlayerTile): void =>
-    transport.send('action', {
-      name: 'ChangeWorkedTile',
-      id: city.id,
-      tile: tile.id,
-    });
+  const toggle = workSquare(city, transport);
 
   // A click on a square lands on its button (#854), which does what the click on the canvas used to.
   return s(

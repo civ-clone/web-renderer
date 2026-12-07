@@ -1,13 +1,18 @@
 // The 3D map as the rest of the game holds it (`MapPortal`, docs/3d-renderer.md §2.1): the HUD, the reports, the menus
 //  and the city screens.
 //
-// Its centre is the square the view's camera looks at, and centring it glides the camera there; it opens cities. The
-//  city screen still draws its map with the 2D art, so the sizes it reads (`nativeTileSize`, `scale`, `zoom`) are that
-//  art's, as the page's bundle reads them (`MapView3DDeps['art']`).
+// Its centre is the square the view's camera looks at, and centring it glides the camera there; it opens cities, and
+//  a city's screen can open onto it (`holdCity`, #1444). A screen that draws its own map still does with the 2D art,
+//  so the sizes it reads (`nativeTileSize`, `scale`, `zoom`) are that art's, as the page's bundle reads them
+//  (`MapView3DDeps['art']`).
 
 import { City as CityData, Coordinate } from '@civ-clone/ui-protocol/types';
 import { EventEmitter } from '@dom111/typed-event-emitter';
-import { MapPortal, MapPortalEvents } from '@civ-clone/ui-map/MapPortal';
+import {
+  CityOnMap,
+  MapPortal,
+  MapPortalEvents,
+} from '@civ-clone/ui-map/MapPortal';
 import { MapView3DDeps } from '@civ-clone/ui-map/MapView3DFactory';
 import { Size } from '@civ-clone/ui-map/lib/projection';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -23,6 +28,8 @@ export type MapPortal3DCamera = {
   centre(): Coordinate;
   // Look at the square at (`x`, `y`).
   centreOn(x: number, y: number): void;
+  // A city's screen opened onto the map (`CityOnMap`).
+  holdCity(): CityOnMap;
   // Something has changed: draw again.
   changed(): void;
   // Whether the square at (`x`, `y`) is on the screen, `margin` squares in from its edges, and not under what floats
@@ -48,6 +55,11 @@ export class MapPortal3D
 
   center(): Coordinate {
     return this.#camera.centre();
+  }
+
+  /** For a city's screen to open onto the map: the camera brings the city into view in its opening (#1444). */
+  holdCity(): CityOnMap {
+    return this.#camera.holdCity();
   }
 
   /** Whether the square is on the screen, `margin` squares in from its edges, and not under what floats over the map. */
