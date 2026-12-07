@@ -10,6 +10,7 @@ import {
 import {
   hasPreloadedImage,
   onPreloadedImagesChanged,
+  spriteAt,
 } from './getPreloadedImage';
 
 // The interface's art (#1063): the icons, citizens, meters, cursors and textures every screen draws, and the map draws
@@ -209,12 +210,40 @@ export interface InterfaceSprite {
   key: string;
 }
 
+// The interface's sprites drawn in code (#1463), by the interface's name for each, as the asset store keeps them
+//  (`AssetStore#setDrawn`): while there are any, each is drawn in place of any set's sprite of that name, whatever the
+//  theme's art or the game's. Set as a game starts on the 3D map, whose icons they are, and taken away as one starts
+//  on the 2D map; what's drawn already keeps the picture it has, as with the map's art (`followMapArt`).
+let drawnSprites: ReadonlyMap<string, string> = new Map();
+
+/** Has the interface draw `sprites`, each a name of the interface's and the key its drawing is kept by; or none. */
+export const useDrawnSprites = (
+  sprites: ReadonlyMap<string, string> | null
+): void => {
+  drawnSprites = sprites ?? new Map();
+};
+
+/** Where the interface's sprite `name` is kept when it's one drawn in code (`useDrawnSprites`), or null. */
+export const drawnSpriteKey = (name: string): string | null =>
+  drawnSprites.get(name) ?? null;
+
 /**
- * Where the interface's sprite `name` is drawn from: the game's own art (`gameInterfaceArt`) when that names it and it
+ * The picture of the interface's sprite `name` when it's one drawn in code, for what draws it on a canvas; or null,
+ *  for one that isn't, or isn't there yet. Much larger than a sheet's sprite: it's to be fitted to where it goes, and
+ *  smoothed.
+ */
+export const drawnSpriteImage = (name: string): CanvasImageSource | null => {
+  const key = drawnSpriteKey(name);
+
+  return key === null ? null : spriteAt(key);
+};
+
+/**
+ * Where the art has the interface's sprite `name`: the game's own art (`gameInterfaceArt`) when that names it and it
  *  has been imported; otherwise, in such a game, civ.one's own art (`ownInterfaceArt`) when that has it loaded; and
  *  otherwise the theme's (`interfaceArt`), whether or not it has it.
  */
-export const interfaceSprite = (name: string): InterfaceSprite => {
+const artSprite = (name: string): InterfaceSprite => {
   const theme = interfaceArt(),
     game = gameInterfaceArt();
 
@@ -241,6 +270,18 @@ export const interfaceSprite = (name: string): InterfaceSprite => {
   }
 
   return { tileset: theme, key: interfaceSpriteKey(name, theme) };
+};
+
+/**
+ * Where the interface's sprite `name` is drawn from: its drawing in code, while there is one (`useDrawnSprites`), and
+ *  otherwise the art's own (`artSprite`). A drawing is no set's: `tileset` is the set whose sprite it stands in for,
+ *  whose sizes it's shown at.
+ */
+export const interfaceSprite = (name: string): InterfaceSprite => {
+  const from = artSprite(name),
+    drawn = drawnSpriteKey(name);
+
+  return drawn === null ? from : { tileset: from.tileset, key: drawn };
 };
 
 // What's drawn with the interface's art in a game with art of its own, to draw again as the sprites change

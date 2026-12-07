@@ -4,6 +4,7 @@ import { Reach } from '@civ-clone/ui-map/lib/projection';
 import { Rect } from '@civ-clone/ui-map/lib/viewport';
 import { buildOutlook } from '@civ-clone/ui-client/lib/cityTurns';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
+import { drawnSpriteImage } from '@civ-clone/ui-assets/lib/interfaceArt';
 import { groupIcons } from '@civ-clone/ui-assets/lib/groupIcons';
 import { reduceKnownYield } from '@civ-clone/ui-client/lib/yieldMap';
 import { imageSize } from '@civ-clone/ui-assets/lib/imageSize';
@@ -492,9 +493,11 @@ export class CityBanners extends CityNames {
     context.restore();
   }
 
-  // An icon from the interface's tileset, whatever the map is drawn with, fitted to `rect` and kept sharp.
+  // An icon from the interface's tileset, whatever the map is drawn with, fitted to `rect` and kept sharp; or the one
+  //  drawn in code in its place (#1463), which is far larger than it's shown, smoothed.
   #drawIcon(path: string, rect: Rect): void {
-    const image = this.getInterfaceImage(path),
+    const drawn = drawnSpriteImage(path),
+      image = drawn ?? this.getInterfaceImage(path),
       [width, height] = imageSize(image);
 
     // A missing icon is the placeholder, which has no size, and `drawImage` throws on a zero-sized source.
@@ -505,7 +508,8 @@ export class CityBanners extends CityNames {
     const fit = Math.min(rect.width / width, rect.height / height),
       context = this.context();
 
-    context.imageSmoothingEnabled = false;
+    context.imageSmoothingEnabled = drawn !== null;
+    context.imageSmoothingQuality = 'high';
     context.drawImage(
       image,
       Math.round(rect.x + (rect.width - width * fit) / 2),
