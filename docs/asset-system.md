@@ -281,9 +281,11 @@ own, as before.
 - **The interface asks as it always has,** by civ.one's name for a sprite (`interfaceSprite`, `interfaceSpriteKey`),
   and gets the drawing while there is one (`useDrawnSprites`), whatever the theme's art or the game's own. Corruption
   has a drawing of its own (`city/corruption`), where the art's is its Trade icon with an arrow darkened.
-- **Shown smoothed.** A drawing's URL ends `#drawn`, and one rule (`packages/assets/styles/_icons.scss`) shows any
-  such image smoothed, wherever a sheet's sprite is shown as its pixels. The city banners, drawn on a canvas, fit the
-  drawing to its place and smooth it (`drawnSpriteImage`).
+- **Shown smoothed, at an icon's width.** A drawing's URL ends `#drawn`, and `packages/assets/styles/_icons.scss`
+  shows any such image smoothed, wherever a sheet's sprite is shown as its pixels, and an icon's width
+  (`--tileset-icon`) wherever a place has no width of its own for it: a sheet's sprite is made the size it's shown, so
+  some places set none. The city banners and the order buttons, drawn on a canvas, fit the drawing to its place and
+  smooth it (`drawnSpriteImage`).
 - **Not yet:** the people, the buildings' pictures and the status meters are the art's own; and a 2D map drawn while
   the 3D map is in use (the classic city screen's squares) draws the art's own yield icons on it (#1703, #1704).
 

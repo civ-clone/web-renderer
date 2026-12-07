@@ -239,20 +239,13 @@ export const drawnSpriteImage = (name: string): CanvasImageSource | null => {
 };
 
 /**
- * Where the interface's sprite `name` is drawn from: its drawing in code, while there is one (`useDrawnSprites`); the
- *  game's own art (`gameInterfaceArt`) when that names it and it
+ * Where the art has the interface's sprite `name`: the game's own art (`gameInterfaceArt`) when that names it and it
  *  has been imported; otherwise, in such a game, civ.one's own art (`ownInterfaceArt`) when that has it loaded; and
  *  otherwise the theme's (`interfaceArt`), whether or not it has it.
  */
-export const interfaceSprite = (name: string): InterfaceSprite => {
+const artSprite = (name: string): InterfaceSprite => {
   const theme = interfaceArt(),
-    game = gameInterfaceArt(),
-    drawn = drawnSpriteKey(name);
-
-  // One drawn in code comes first: at the theme's sizes, as it has none of its own.
-  if (drawn !== null) {
-    return { tileset: theme, key: drawn };
-  }
+    game = gameInterfaceArt();
 
   if (game !== null) {
     const names = game.names.ui!;
@@ -277,6 +270,18 @@ export const interfaceSprite = (name: string): InterfaceSprite => {
   }
 
   return { tileset: theme, key: interfaceSpriteKey(name, theme) };
+};
+
+/**
+ * Where the interface's sprite `name` is drawn from: its drawing in code, while there is one (`useDrawnSprites`), and
+ *  otherwise the art's own (`artSprite`). A drawing is no set's: `tileset` is the set whose sprite it stands in for,
+ *  whose sizes it's shown at.
+ */
+export const interfaceSprite = (name: string): InterfaceSprite => {
+  const from = artSprite(name),
+    drawn = drawnSpriteKey(name);
+
+  return drawn === null ? from : { tileset: from.tileset, key: drawn };
 };
 
 // What's drawn with the interface's art in a game with art of its own, to draw again as the sprites change

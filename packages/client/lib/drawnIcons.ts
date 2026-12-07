@@ -9,7 +9,7 @@
 //  interface both draw with it.
 
 /** Which drawings these are: a part of any key a picture of them is kept by, so one made before they changed isn't used. */
-export const DRAWN_ICONS = '2';
+export const DRAWN_ICONS = '3';
 
 type Context = CanvasRenderingContext2D;
 
@@ -350,21 +350,20 @@ const frown = (context: Context): void => {
   });
 };
 
-// A coin gone dull, a piece broken out of it: trade lost.
+// A coin gone dull, a wedge broken out of its top and a crack running down from it: trade lost.
 const brokenCoin = (context: Context): void => {
   solid(
     context,
     () => {
-      context.arc(0.5, 0.5, 0.39, Math.PI * 1.72, Math.PI * 1.38);
-      context.lineTo(0.52, 0.38);
-      context.lineTo(0.5, 0.22);
+      context.arc(0.5, 0.5, 0.39, Math.PI * 1.8, Math.PI * 1.4);
+      context.lineTo(0.5, 0.46);
     },
     '#b9ad9a',
     '#6b5f4f'
   );
   line(
     context,
-    () => context.arc(0.5, 0.5, 0.26, Math.PI * 1.85, Math.PI * 1.3),
+    () => context.arc(0.5, 0.5, 0.26, Math.PI * 1.95, Math.PI * 1.25),
     'rgba(48, 40, 30, 0.6)',
     0.05
   );
@@ -372,10 +371,10 @@ const brokenCoin = (context: Context): void => {
   line(
     context,
     () => {
-      context.moveTo(0.52, 0.38);
-      context.lineTo(0.44, 0.52);
-      context.lineTo(0.54, 0.62);
-      context.lineTo(0.48, 0.76);
+      context.moveTo(0.5, 0.46);
+      context.lineTo(0.44, 0.58);
+      context.lineTo(0.54, 0.66);
+      context.lineTo(0.48, 0.78);
     },
     EDGE,
     0.04

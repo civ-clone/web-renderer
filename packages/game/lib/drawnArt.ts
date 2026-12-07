@@ -59,11 +59,12 @@ export const useDrawnArt = (drawn: boolean): void => {
 
   const sprites = drawn ? drawnInterfaceSprites() : [];
 
-  assetStore.setDrawn(
-    new Map(sprites.map(([, name]) => [drawnKey(name), sprite(name)]))
-  );
+  // The names first: the store tells what's drawn already that the sprites have changed, which asks by name.
   useDrawnSprites(
     drawn ? new Map(sprites.map(([as, name]) => [as, drawnKey(name)])) : null
+  );
+  assetStore.setDrawn(
+    new Map(sprites.map(([, name]) => [drawnKey(name), sprite(name)]))
   );
 };
 

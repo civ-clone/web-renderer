@@ -10,6 +10,7 @@ import {
   gameInterfaceArt,
   hasInterfaceArt,
   interfaceArt,
+  drawnSpriteImage,
   interfaceSprite,
   interfaceSpriteName,
 } from './interfaceArt';
@@ -412,6 +413,26 @@ export const drawUnitActionIcon = (
       // One of the interface's sprites (`city/trade`), from wherever the game takes it (`interfaceSprite`), fitted into
       //  the picture; or a sprite of the art the icons are drawn with (`terrain/land`), by its own name.
       if (layer.interface) {
+        const drawn = drawnSpriteImage(layer.path);
+
+        // One drawn in code (#1463), far larger than it's shown: fitted to most of the picture, smoothed.
+        if (drawn !== null) {
+          const inset = Math.round(pictureSize / 8);
+
+          context.imageSmoothingEnabled = true;
+          context.imageSmoothingQuality = 'high';
+          context.drawImage(
+            drawn,
+            inset,
+            inset,
+            pictureSize - inset * 2,
+            pictureSize - inset * 2
+          );
+          context.imageSmoothingEnabled = false;
+
+          return;
+        }
+
         const from = interfaceSprite(layer.path).tileset,
           picture = getPreloadedImage(
             interfaceSpriteName(layer.path, from),
