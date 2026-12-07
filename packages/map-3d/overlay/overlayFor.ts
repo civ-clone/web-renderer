@@ -263,13 +263,18 @@ export const overlayFor = (
 ): SquareOverlay | null => {
   // What runs across it, kept clear of the ways units walk into it, as a wall is.
   const runs = wall !== null || aqueduct !== null,
-    // The piers of the cities beside a city that are laid before its own (`CityPlan#piersBeside`).
+    // The piers of the cities beside a city that are laid before its own (`CityPlan#piersBeside`): none where it has
+    //  no sea beside it, so no docks.
     piersBesideOf = (
       around: readonly OverlayNeighbour[]
     ): { piersBeside?: PierBeside[] } => {
-      const piers = around.flatMap(({ offset, pierBeside }) =>
-        pierBeside === undefined ? [] : [{ city: offset, ...pierBeside }]
-      );
+      const piers = around.some(({ tile: neighbour }) =>
+        SEA.includes(neighbour.terrain?._ ?? '')
+      )
+        ? around.flatMap(({ offset, pierBeside }) =>
+            pierBeside === undefined ? [] : [{ city: offset, ...pierBeside }]
+          )
+        : [];
 
       return piers.length === 0 ? {} : { piersBeside: piers };
     };
