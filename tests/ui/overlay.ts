@@ -5140,6 +5140,24 @@ if (share(2)) {
         }
       }
 
+      // And those of its flames, laid apart from what's solid (`Soup#fire`), four numbers a colour.
+      for (let point = 0; point * 3 < laid.fire.positions.length; point++) {
+        if (
+          wanted.some(
+            ({ r, g, b }) =>
+              Math.abs(laid.fire.colours[point * 4]! - r) < 1e-4 &&
+              Math.abs(laid.fire.colours[point * 4 + 1]! - g) < 1e-4 &&
+              Math.abs(laid.fire.colours[point * 4 + 2]! - b) < 1e-4
+          )
+        ) {
+          found.push([
+            laid.fire.positions[point * 3]!,
+            laid.fire.positions[point * 3 + 1]!,
+            laid.fire.positions[point * 3 + 2]!,
+          ]);
+        }
+      }
+
       return found;
     },
     // The lot a point's most within, and how far out it is, as a share of the half-width, along the lot's own sides.
@@ -7163,7 +7181,12 @@ if (share(1)) {
     units: [number, number] = [at.centre[0], at.centre[1] + IN_FRONT_OF_CITY],
     // Each point of one of `colours`, back on the ground and its height, laid on its own in a chunk whose corner's at
     //  (16, 2), so its points are moved back each way.
-    pointsOf = (overlay: SquareOverlay, colours: readonly string[]) => {
+    pointsOf = (
+      overlay: SquareOverlay,
+      colours: readonly string[],
+      // Only what's solid, which is lit and shadowed, and so not its flames.
+      solidOnly = false
+    ) => {
       const laid = overlayMesh(16, 2, [{ overlay, place: at }]),
         wanted = colours.map((css) => new Color(css)),
         found: [number, number, number][] = [];
@@ -7181,6 +7204,28 @@ if (share(1)) {
             laid.positions[point]! + 16,
             laid.positions[point + 1]!,
             laid.positions[point + 2]! + 2,
+          ]);
+        }
+      }
+
+      // And those of its flames, laid apart from what's solid (`OverlayMesh#fire`), four numbers a colour.
+      for (
+        let point = 0;
+        !solidOnly && point * 3 < laid.fire.positions.length;
+        point++
+      ) {
+        if (
+          wanted.some(
+            ({ r, g, b }) =>
+              Math.abs(laid.fire.colours[point * 4]! - r) < 1e-4 &&
+              Math.abs(laid.fire.colours[point * 4 + 1]! - g) < 1e-4 &&
+              Math.abs(laid.fire.colours[point * 4 + 2]! - b) < 1e-4
+          )
+        ) {
+          found.push([
+            laid.fire.positions[point * 3]! + 16,
+            laid.fire.positions[point * 3 + 1]!,
+            laid.fire.positions[point * 3 + 2]! + 2,
           ]);
         }
       }
@@ -7310,6 +7355,8 @@ if (share(1)) {
             Math.hypot(u - units[0], v - units[1]) >= DISORDER_ROOM - 1e-6
         ),
         pointsOf(rioting, SMOKE).length === 0 &&
+          pointsOf(rioting, FLAMES, true).length === 0 &&
+          flames.length > 0 &&
           hazeOf(rioting) === 0 &&
           laidSmoke.every(({ rgba: [, , , alpha] }) =>
             alphas.some((solid) => Math.abs(alpha! - solid) < 1e-6)

@@ -89,7 +89,9 @@ import disorderPieces, {
   DISORDER,
   DISORDER_ROOM,
   DisorderPiece,
+  FLAMES,
   Roof,
+  TONGUES,
   disorderColumns,
   nearestTo,
 } from '@civ-clone/ui-map-3d/overlay/disorder';
@@ -2004,6 +2006,10 @@ expect(
   );
 }
 
+// A fire's middle tongue of flame, which says where the fire is: the only one whose foot is the hottest colour.
+const middle = (piece: DisorderPiece): boolean =>
+  piece.kind === 'fire' && piece.colour === FLAMES[0];
+
 // A city in civil disorder, 30 seeds of it at 10 sizes, with streets out 4 sets of ways, and the sea north or west, or
 //  none: its fires on its own roofs behind its middle, each column's flames rising from one's eaves, within it, or on
 //  the ground behind its plaza where there's none (never, here); every piece keeping the room its buildings leave its
@@ -2021,7 +2027,7 @@ expect(
       [east, north, west, south],
     ],
     seas: (readonly (readonly [number, number])[])[] = [[], [north], [west]],
-    perColumn = 2 + DISORDER.puffs,
+    perColumn = TONGUES.length + DISORDER.puffs,
     ground = 0.02,
     // A roof as the overlay lays it, on flat land 0.02 up, in the era being swept (`eras.ts`): its eaves over its
     //  storeys, and its peak over them.
@@ -2066,11 +2072,14 @@ expect(
               }),
               count = pieces.length / perColumn,
               fires = pieces.filter((piece) => piece.kind === 'fire'),
-              onGround = fires.every(
-                ({ at: [u, , v] }) =>
-                  Math.abs(u - centre[0]) <= DISORDER.fireWidth &&
-                  Math.abs(v - (centre[1] - DISORDER.behindPlaza)) <= 1e-9
-              ),
+              // Where each fire is: its middle tongue, the only one with the hottest foot.
+              onGround = fires
+                .filter(middle)
+                .every(
+                  ({ at: [u, , v] }) =>
+                    Math.abs(u - centre[0]) <= DISORDER.fireWidth &&
+                    Math.abs(v - (centre[1] - DISORDER.behindPlaza)) <= 1e-9
+                ),
               name = `${era ?? 'none'} ${seed} ${size} ${ways.join(
                 '|'
               )} ${sea.join('|')}`;
@@ -2082,7 +2091,8 @@ expect(
               wrong.push(`${name}: ${pieces.length} pieces`);
             }
 
-            // Each flame on a roof behind the middle, rising from its eaves, half as wide as it, within it.
+            // Each tongue of flame on a roof behind the middle, rising from its eaves, within it, and no wider than a
+            //  little over half of it.
             fires.forEach(({ at: [u, y, v], size: [width, height] }) => {
               const base = y - height / 2;
 
@@ -2093,7 +2103,7 @@ expect(
                     lot.at[1] < centre[1] &&
                     Math.hypot(u - lot.at[0], v - lot.at[1]) + width / 2 <=
                       lot.width / 2 + 1e-9 &&
-                    Math.abs(width - lot.width / 2) < 1e-9 &&
+                    width <= lot.width * 0.55 + 1e-9 &&
                     Math.abs(base - roofOf(lot).eaves) < 1e-9
                 )
               ) {
@@ -2195,7 +2205,7 @@ expect(
         columns: 2,
         ground: () => ground,
       })
-        .filter((piece) => piece.kind === 'fire')
+        .filter(middle)
         .map(({ at: [u, y, v], size: [, height] }) => [
           Math.abs(u - centre[0]) <= DISORDER.fireWidth,
           Math.round((y - height / 2) * 1e6) / 1e6,
@@ -2211,12 +2221,44 @@ expect(
       true,
       0,
       0,
-      [
-        [true, ground, DISORDER.behindPlaza],
-        [true, ground, DISORDER.behindPlaza],
-      ],
+      [[true, ground, DISORDER.behindPlaza]],
     ]
   );
+
+  // A fire's flames (#1546): tongues of them, the middle one first and the tallest, each red at its tip, hotter at
+  //  its foot, and leaning no further than its own foot's edge, so a piece's place and size say where all of it is.
+  {
+    const tongues = disorderPieces({
+      centre,
+      units,
+      roofs: [],
+      seed: 7,
+      columns: 1,
+      ground: () => ground,
+    }).filter((piece) => piece.kind === 'fire');
+
+    expect(
+      'a fire’s flames: a tongue for each of its shapes, the middle one first, the tallest and the only one hottest at its foot; each red at its tip and another colour at its foot; none leaning past its own foot; and no two leaning alike',
+      [
+        tongues.length,
+        tongues.findIndex(middle),
+        tongues.filter(middle).length,
+        tongues.every(({ size }) => size[1] <= tongues[0]!.size[1]),
+        tongues.every(
+          ({ colour, tip }) =>
+            tip === FLAMES[FLAMES.length - 1] &&
+            colour !== tip &&
+            (FLAMES as readonly string[]).includes(colour)
+        ),
+        tongues.every(
+          ({ lean, size }) =>
+            lean !== undefined && Math.hypot(...lean) <= size[0] / 2
+        ),
+        new Set(tongues.map(({ lean }) => lean!.join())).size,
+      ],
+      [TONGUES.length, 0, 1, true, true, true, TONGUES.length]
+    );
+  }
 
   // A roof right behind its middle, so near its units that its column would come into their room (its smoke, here):
   //  passed over, for the ground behind its plaza.
@@ -2237,9 +2279,9 @@ expect(
       columns: 1,
       ground: () => ground,
     })
-      .filter((piece) => piece.kind === 'fire')
+      .filter(middle)
       .map(({ at: [, , v] }) => Math.round((centre[1] - v) * 1e6) / 1e6),
-    [DISORDER.behindPlaza, DISORDER.behindPlaza]
+    [DISORDER.behindPlaza]
   );
 
   // A road built into a city in disorder, clearing a street through some of its lots and taking others in their place,
@@ -2262,15 +2304,12 @@ expect(
         }),
         spot = ([u, v]: readonly [number, number]) =>
           `${u.toFixed(9)},${v.toFixed(9)}`,
-        // Each burning house's column, by where it stands: its two flames either side of it.
+        // Each burning house's column, by where it stands: its first piece, its fire's middle tongue.
         burning = new Map<string, string>();
 
       for (let column = 0; column * perColumn < pieces.length; column++) {
-        const [left, right] = pieces.slice(column * perColumn),
-          at = [
-            (left!.at[0] + right!.at[0]) / 2,
-            (left!.at[2] + right!.at[2]) / 2,
-          ] as const;
+        const first = pieces[column * perColumn]!,
+          at = [first.at[0], first.at[2]] as const;
 
         burning.set(
           spot(at),
@@ -2637,8 +2676,8 @@ expect(
 
         return [
           ...pieces
-            .filter(({ kind }) => kind === 'fire')
-            // Its flames side by side, across the way its smoke leans: to the nearest hundredth.
+            .filter(middle)
+            // Where its fire is, by its middle tongue: to the nearest hundredth.
             .map(({ at }) => Number((0.8 - at[2]).toFixed(2)))
             .filter((each, index, all) => all.indexOf(each) === index),
           pieces.some(
@@ -2705,9 +2744,9 @@ expect(
       columns: 1,
       ground: () => 0.1,
     })
-      .filter(({ kind }) => kind === 'fire')
+      .filter(middle)
       .map(({ at }) => Number((0.5 - at[2]).toFixed(6)))
-      // Its flames, side by side.
+      // Where its fire is, by its middle tongue.
       .filter((each, index, all) => all.indexOf(each) === index);
 
   expect(

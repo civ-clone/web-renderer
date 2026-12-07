@@ -10,8 +10,10 @@
 import { GAP, UNIT_ROOM } from './sprawl';
 
 /**
- * One piece of a city's disorder: a flame or a puff of smoke, its middle (`u`, height, `v`), its size each way, its
- *  colour, and how solid it is: a flame wholly, a puff of smoke less so the higher it is, as it thins.
+ * One piece of a city's disorder: a tongue of flame or a puff of smoke, its middle (`u`, height, `v`), its size each
+ *  way, its colour, and how solid it is: a flame wholly, a puff of smoke less so the higher it is, as it thins. A
+ *  flame is a cone, its foot `size` across about `at`, and has its tip's colour too, and how far its tip leans from
+ *  over its foot's middle, along the ground (east, south): never past its foot's edge, so it's all within `size`.
  */
 export type DisorderPiece = {
   kind: 'fire' | 'smoke';
@@ -19,6 +21,8 @@ export type DisorderPiece = {
   size: [number, number, number];
   colour: string;
   alpha: number;
+  tip?: string;
+  lean?: [number, number];
 };
 
 /**
@@ -38,8 +42,8 @@ export const crownOf = (roof: Roof): number => roof.crown ?? roof.peak;
 
 /** The numbers a city's disorder is laid by. */
 export const DISORDER = {
-  // A flame's height, rising from its roof's eaves, and how wide it is on the ground behind a city's plaza, where
-  //  there's no roof to fit: on a roof, half as wide as the roof, two side by side, so they stay within it.
+  // A fire's height, rising from its roof's eaves, and half how wide it is on the ground behind a city's plaza, where
+  //  there's no roof to fit: on a roof, as wide as the roof, so its flames stay within it.
   fireHeight: 0.1,
   fireWidth: 0.05,
   // A column's puffs: how many, how far over its flames the first is and how far apart they are up, how big across the
@@ -76,7 +80,23 @@ export const SMOKE = [
     '#827e77',
     '#94908a',
   ] as const,
-  FLAMES = ['#ff7316', '#ffbf33'] as const;
+  // Its flames': hot at the foot, each tongue's own, and red at every tip.
+  FLAMES = ['#ffe066', '#ffb326', '#ff8a1c', '#f0421a'] as const;
+
+/**
+ * A fire's tongues of flame (#1546), so it reads as flames rather than a cone: where each one's foot is, across the
+ *  fire (the way its smoke doesn't lean) and along it, how wide its foot is, each a share of half the fire's width,
+ *  how tall it is, a share of the fire's height, which of its colours its foot is, and which way its tip leans, across
+ *  the fire. The tallest first, in the fire's middle, hottest at its foot and the only one that colour, a shorter one
+ *  either side leaning out, and a small one in front, on the side the smoke leans from, which is the side the city is
+ *  seen from. Each one's foot within the fire's width, its tip over its own foot.
+ */
+export const TONGUES = [
+  { across: 0, along: 0, width: 1.1, height: 1, foot: 0, out: 0 },
+  { across: -0.5, along: 0.1, width: 0.95, height: 0.74, foot: 1, out: -1 },
+  { across: 0.5, along: 0.15, width: 0.95, height: 0.62, foot: 1, out: 1 },
+  { across: 0.08, along: -0.38, width: 0.6, height: 0.45, foot: 2, out: 0 },
+] as const;
 
 // A share, 0 to 1, from a city's seed and which of its numbers it is: the same each time.
 const share = (seed: number, which: number): number => {
@@ -107,8 +127,8 @@ const spotOf = (
   Math.round((u - centre[0]) * 4096) * 65537 +
   Math.round((v - centre[1]) * 4096);
 
-// A column from a fire whose flames, each `width` across, rise from (`u`, `base`, `v`), leaning away from `from`, its
-//  smoke billowing as the fire at `spot` in a city seeded `seed` does, so a fire that stays keeps its shape.
+// A column from a fire whose flames, `width` half the fire's width, rise from (`u`, `base`, `v`), leaning away from
+//  `from`, its smoke billowing as the fire at `spot` in a city seeded `seed` does, so a fire that stays keeps its shape.
 const column = (
   u: number,
   base: number,
@@ -123,17 +143,40 @@ const column = (
     leanV = (v - from[1]) / away,
     pieces: DisorderPiece[] = [];
 
-  // Two flames side by side, across the way the smoke leans, touching at the middle, one a little taller.
-  FLAMES.forEach((colour, flame) => {
-    const height = DISORDER.fireHeight * (flame === 0 ? 1 : 0.75),
-      side = ((flame === 0 ? -1 : 1) * width) / 2;
+  // Its tongues of flame (`TONGUES`), across the way the smoke leans and along it: each a little taller or shorter
+  //  and leaning its own way, by the fire's place in its city, the way the smoke goes and, at the sides, outward, but
+  //  never past its own foot's edge.
+  TONGUES.forEach((tongue, index) => {
+    const across = tongue.across * width,
+      along = tongue.along * width,
+      wide = tongue.width * width,
+      height =
+        DISORDER.fireHeight *
+        tongue.height *
+        (0.9 + 0.3 * share(seed + 101 + index, spot)),
+      reach = wide * 0.45,
+      sideways =
+        (tongue.out * 0.6 + (share(seed + 201 + index, spot) - 0.5) * 0.8) *
+        reach,
+      forward = (0.2 + 0.5 * share(seed + 301 + index, spot)) * reach,
+      far = Math.hypot(sideways, forward),
+      kept = far > reach ? reach / far : 1;
 
     pieces.push({
       kind: 'fire',
-      at: [u - leanV * side, base + height / 2, v + leanU * side],
-      size: [width, height, width],
-      colour,
+      at: [
+        u - leanV * across + leanU * along,
+        base + height / 2,
+        v + leanU * across + leanV * along,
+      ],
+      size: [wide, height, wide],
+      colour: FLAMES[tongue.foot]!,
       alpha: 1,
+      tip: FLAMES[FLAMES.length - 1]!,
+      lean: [
+        (-leanV * sideways + leanU * forward) * kept,
+        (leanU * sideways + leanV * forward) * kept,
+      ],
     });
   });
 
@@ -168,8 +211,8 @@ const column = (
  *  units standing at `units`, its buildings' `roofs`, seeded `seed`, and `ground` the land's height at a point. Fires
  *  only on roofs behind its middle, chosen by its seed, whose whole column keeps `DISORDER_ROOM` from its units and
  *  whose smoke is over every roof it reaches, chimneys and all (`crownOf`), and what stands `among` them (landmarks',
- *  which burn not), as far as the roof's corners; their flames rising from the eaves, half as wide as the roof each,
- *  so they're within it. With none, one on the ground behind its plaza, or further back where a house or what stands
+ *  which burn not), as far as the roof's corners; their flames rising from the eaves, tongues of them as wide as the
+ *  roof together, so they're within it. With none, one on the ground behind its plaza, or further back where a house or what stands
  *  among them is there or its smoke would reach one, or none.
  */
 export const disorderPieces = ({

@@ -279,6 +279,9 @@ export type OverlayMesh = {
   // The glow round a ruin yet to be found (`glow.ts`), laid as the haze is, drawn adding its light to what's under it.
   glow: { positions: Float32Array; colours: Float32Array };
   smoke: { positions: Float32Array; colours: Float32Array };
+  // The flames of a city in civil disorder (`disorder.ts`), laid as the haze is, drawn solid and in their own colours
+  //  whatever the light (`fire.ts`), so they glow in a shadow and on their side away from the sun.
+  fire: { positions: Float32Array; colours: Float32Array };
   plants: { [model: string]: Float32Array };
   // The fish a set's models draw that swim near the camera (`swimming.ts`), by the model, `SWIMMER_NUMBERS` each.
   swimmers: { [model: string]: Float32Array };
@@ -318,6 +321,7 @@ export type Soup = {
   haze: { positions: number[]; colours: number[] };
   glow: { positions: number[]; colours: number[] };
   smoke: { positions: number[]; colours: number[] };
+  fire: { positions: number[]; colours: number[] };
   // Water laid on it, a field's ditches and the channel feeding them, drawn as the rivers' is (`terrain/ribbons.ts`).
   water: RibbonMesh;
   plants: Map<string, number[]>;
@@ -335,6 +339,7 @@ export const soup = (): Soup => ({
   haze: { positions: [], colours: [] },
   glow: { positions: [], colours: [] },
   smoke: { positions: [], colours: [] },
+  fire: { positions: [], colours: [] },
   water: {
     positions: [],
     indices: [],
@@ -1550,6 +1555,38 @@ class Layer {
         e[2]! * x + e[6]! * y + e[10]! * z + e[14]!
       );
       smoke.colours.push(r * lit, g * lit, b * lit, alpha);
+    }
+  }
+
+  /**
+   * A tongue of flame (`fire.ts`): a cone, its foot `size` across with its middle under (`u`, `y`, `v`) and `foot`'s
+   *  colour, its tip `size` high over it, leaning `lean` along the ground (east, south) and `tip`'s colour. It takes
+   *  no light and isn't shaded, so it glows the same from every side.
+   */
+  flame(
+    at: readonly [number, number, number],
+    size: readonly [number, number, number],
+    foot: string,
+    tip: string,
+    lean: readonly [number, number]
+  ): void {
+    const { positions } = trianglesOf(cone),
+      low = colourOf(foot),
+      high = colourOf(tip),
+      fire = this.soup.fire;
+
+    // The cone's points are at its foot (-0.5) and its tip (0.5) only: each takes its end's colour, and the tip its
+    //  lean.
+    for (let point = 0; point < positions.length; point += 3) {
+      const up = positions[point + 1]! + 0.5,
+        colour = up > 0.5 ? high : low;
+
+      fire.positions.push(
+        at[0] + positions[point]! * size[0] + lean[0] * up,
+        at[1] + positions[point + 1]! * size[1],
+        at[2] + positions[point + 2]! * size[2] + lean[1] * up
+      );
+      fire.colours.push(colour[0], colour[1], colour[2], 1);
     }
   }
 
@@ -3242,9 +3279,9 @@ const city = (layer: Layer, plan: CityPlan): void => {
       seed: plan.seed,
       columns: plan.disorder ?? 0,
       ground: (gu, gv) => layer.ground(gu, gv),
-    }).forEach(({ kind, at, size, colour, alpha }) =>
+    }).forEach(({ kind, at, size, colour, alpha, tip, lean }) =>
       kind === 'fire'
-        ? layer.solid(cone, at, size, colour)
+        ? layer.flame(at, size, colour, tip ?? colour, lean ?? [0, 0])
         : layer.smoke(sphere, at, size, colour, alpha)
     );
   }
@@ -10915,6 +10952,10 @@ export const meshOf = (u: number, v: number, laid: Soup): OverlayMesh => {
     smoke: {
       positions: relative(laid.smoke.positions),
       colours: new Float32Array(laid.smoke.colours),
+    },
+    fire: {
+      positions: relative(laid.fire.positions),
+      colours: new Float32Array(laid.fire.colours),
     },
     plants: Object.fromEntries(
       [...laid.plants].map(([model, numbers]) => {
