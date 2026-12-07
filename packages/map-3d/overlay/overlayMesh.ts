@@ -4960,23 +4960,32 @@ const ridgeRoof = (
 };
 
 // A barracks' two wings, along its front and its back, each a share of its depth; how many of its era's storeys they
-//  are, low and long; its flagpole's height, in storeys over the wings' eaves, and its flag's colour and size, of the pole's height.
+//  are, low and long; its flagpole's height, in storeys over the wings' eaves; its flag's colour, where its city's
+//  owner isn't known, and its size, of the pole's height; and how deep the band of its owner's second colour across
+//  its middle is, of the flag's depth.
 export const BARRACKS_WING = 0.4,
   BARRACKS_STOREYS = 0.75,
   FLAGPOLE = '#4a4440',
   FLAGPOLE_OVER = 1.6,
   FLAG = '#b8322a',
   FLAG_WIDE = 0.28,
-  FLAG_DEEP = 0.18;
+  FLAG_DEEP = 0.18,
+  FLAG_BAND = 1 / 3;
 
 /**
  * Barracks on their site, facing the city's middle: two long, low wings, along its front and its back, three quarters
  *  of a storey of its era's tall, in its era's walls (mud brick where they're daub), each under a ridge along it (a
  *  slab where its era's roofs are flat), a drill yard between them, and a flagpole in the yard's middle, its flag
- *  flying over the wings. Standing on the land where it is, from the lowest of it. Returns what stands there, as
+ *  flying over the wings: its owner's first colour with a band of their second across its middle (`colours`), or plain
+ *  red where they're not known. Standing on the land where it is, from the lowest of it. Returns what stands there, as
  *  roofs, for what's laid round it to keep clear of.
  */
-const barracks = (layer: Layer, site: Site, look: EraLook): Roof[] => {
+const barracks = (
+  layer: Layer,
+  site: Site,
+  look: EraLook,
+  colours?: readonly [string, string]
+): Roof[] => {
   const { facing, width, depth } = site,
     { low, base } = siteGround(layer, site),
     walls =
@@ -5022,14 +5031,34 @@ const barracks = (layer: Layer, site: Site, look: EraLook): Roof[] => {
     [0, 0, 0],
     'XYZ'
   );
+  const flagAt: [number, number, number] = [
+      fu,
+      top - (top - base) * FLAG_DEEP * 0.5 - pole,
+      fv,
+    ],
+    flagDeep = (top - base) * FLAG_DEEP;
+
   layer.solid(
     box,
-    [fu, top - (top - base) * FLAG_DEEP * 0.5 - pole, fv],
-    [flag, (top - base) * FLAG_DEEP, pole / 2],
-    FLAG,
+    flagAt,
+    [flag, flagDeep, pole / 2],
+    colours?.[0] ?? FLAG,
     [0, facing, 0],
     'XYZ'
   );
+
+  // Its band, a little thicker than the flag so it shows on both faces, and a little shorter so its ends don't meet
+  //  the flag's. None where the owner's colours are one.
+  if (colours !== undefined && colours[1] !== colours[0]) {
+    layer.solid(
+      box,
+      flagAt,
+      [flag * 0.98, flagDeep * FLAG_BAND, pole * 0.7],
+      colours[1],
+      [0, facing, 0],
+      'XYZ'
+    );
+  }
 
   // Its flag, from its pole out: reaching as far as its end, as a roof's reach is (`disorder.ts`).
   return [
@@ -5272,7 +5301,8 @@ const BUILT: {
     cathedral(layer, site, look, tier),
   Granary: (layer, site, look) => granary(layer, site, look),
   University: (layer, site, look) => university(layer, site, look),
-  Barracks: (layer, site, look) => barracks(layer, site, look),
+  Barracks: (layer, site, look, { colours }) =>
+    barracks(layer, site, look, colours),
   Courthouse: (layer, site, look) => courthouse(layer, site, look),
   Bank: (layer, site, look) => bank(layer, site, look),
 };
