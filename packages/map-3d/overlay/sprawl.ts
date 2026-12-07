@@ -618,9 +618,10 @@ export const sprawl = (
     // Where its landmarks stand (`landmarks.ts`), each facing its middle, as near it as there's room and as near the
     //  way its footing has it (a palace behind its plaza, to the north, away from its units, so it's seen past them
     //  from the south), round either way and further out where its streets or those before it are in the way. Each
-    //  is found room for clear of those before it, whether the city has them or not, so its place never moves as
-    //  others are built or sold; and kept where it would stand with no streets while that's clear, so a road built
-    //  into the city moves as few as it can (#1442, `sitesFor`). On its square, inside its walls, and clear of the plaza, its streets and its units.
+    //  is found room for alike whether the city has them or not, so its place never moves as others are built or
+    //  sold; and kept where it would stand with no streets while that's clear, so a road built into the city moves
+    //  only those in its way and those they push aside (#1442, `sitesFor`). On its square, inside its walls, and
+    //  clear of the plaza, its streets and its units.
     //  None for one where there's no room anywhere.
     sites = sitesFor(place, strips, inFront, landmarks),
     present = landmarks.flatMap((landmark): [Landmark, Site][] => {
@@ -808,8 +809,9 @@ export const sprawl = (
 };
 
 /**
- * How much further out from a city's middle a landmark a street runs through may be found room for, clear of every
- *  other, before it's found room nearer, clear only of those before it, moving those after it in its way (#1442).
+ * How much further out from a city's middle a landmark a street runs through may be found room for, clear of those
+ *  after it still where they'd stand with no streets, before it's found room nearer, clear only of those before it,
+ *  moving those after it in its way (#1442).
  */
 export const LANDMARK_SHIFT = 0.15;
 
@@ -817,11 +819,11 @@ export const LANDMARK_SHIFT = 0.15;
  * Where each landmark the map draws (`LANDMARKS`) stands in a city on the square at `place`, with its streets'
  *  `strips` and its units at `inFront`, if there's room for it (#1442). First where each would stand with no streets,
  *  in their order, clear of those before it. Then, in their order, each kept there where its streets and those found
- *  room for before it are clear of it; or else found room for as near its heading as there's room: clear of every
- *  other kept where it stands with no streets, if that's no more than `LANDMARK_SHIFT` further out, or else clear only
- *  of those before it. So a road built into the city, or lost, moves only the landmarks in its way, and few others, the
- *  same ones whatever order its roads were built in. Building or selling one moves none, as all are found room for
- *  alike whether the city has them or not.
+ *  room for before it are clear of it; or else found room for as near its heading as there's room: clear of those
+ *  after it still to be kept where they stand with no streets, if that's no more than `LANDMARK_SHIFT` further out, or
+ *  else clear only of those before it. So a road built into the city, or lost, moves only the landmarks in its way
+ *  and those they push aside, the same ones whatever order its roads were built in. Building or selling one moves
+ *  none, as all are found room for alike whether the city has them or not.
  */
 const sitesFor = (
   place: SprawlPlace,
@@ -863,8 +865,14 @@ const sitesFor = (
         const footing = FOOTINGS[landmark],
           open = unstreeted[index],
           corners = clear[index] ?? null,
+          // Those after it still to be kept where they stand with no streets: clear of its streets, and of those found
+          //  room for so far.
           others = clear.flatMap((each, at) =>
-            at === index || each === null ? [] : [each]
+            at > index &&
+            each !== null &&
+            taken.every((other) => apart(each, other, GAP))
+              ? [each]
+              : []
           ),
           site =
             open !== undefined &&
