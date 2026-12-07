@@ -28,7 +28,7 @@ import {
 } from '@civ-clone/ui-map/MapView3DFactory';
 import MapView2D from '@civ-clone/ui-game/MapView2D';
 import MapView3D, { keptCity } from '@civ-clone/ui-map-3d/MapView3D';
-import { bannerPlaces } from '@civ-clone/ui-map-3d/banners';
+import { bannerPlaces, bannerShows } from '@civ-clone/ui-map-3d/banners';
 import {
   RigFacts,
   STRIDE,
@@ -9805,11 +9805,20 @@ expect(
             height: box.height,
             period: bannered.land().layout.period(),
             reach: 60,
+            // Faded too where the land hides the city, as the map reads it.
+            ground: {
+              at: (pu, pv) => Math.max(0, bannered.land().surfaceAt(pu, pv)),
+              tallest: bannered.land().tallest(),
+              step: Math.min(
+                bannered.land().surface().spacingU,
+                bannered.land().surface().spacingV
+              ),
+            },
           }
-        ).map(({ x, y, clear }) => [
-          Math.round(x * ratio - 25),
-          Math.round(y * ratio) + gap,
-          clear,
+        ).map((place) => [
+          Math.round(place.x * ratio - 25),
+          Math.round(place.y * ratio) + gap,
+          bannerShows(place),
         ]);
       },
       drawnAt = () => urs().map(([, x, y, alpha]) => [x, y, alpha]);

@@ -2,12 +2,20 @@
 //  the camera sees it, under its middle, from the lowest corner of its outline on the screen however the camera's
 //  turned; at every copy of the world the stage marks; none for a square behind the camera, past the haze, or too far
 //  off the screen to reach on to it; none, drawn back, further past where the camera looks than half the world round,
-//  where the haze stops (#1316); and the lowest on the screen last, to be drawn over the rest.
+//  where the haze stops (#1316); and the lowest on the screen last, to be drawn over the rest. A city the land hides
+//  from the camera has its banner faded, to a floor, its clearness of the haze as it was, so it still takes clicks.
 
 import {
+  BANNER_HIDDEN_DEPTH,
+  BANNER_HIDDEN_SHOWS,
+  BANNER_SIGHT_FROM,
+  BANNER_SIGHT_UP,
+  BannerGround,
   BannerSite,
   BannerView,
   bannerPlaces,
+  bannerShows,
+  hiddenBy,
 } from '@civ-clone/ui-map-3d/banners';
 import {
   Orbit,
@@ -64,6 +72,8 @@ const width = 800,
     return [((x + 1) / 2) * width, ((1 - y) / 2) * height];
   },
   round = (value: number) => Math.round(value * 1000) / 1000,
+  // Where across the screen a point on the ground at (`u`, 10) is, in px.
+  screenOf = (orbit: Orbit, u: number) => screen(orbit, [u, 0, 10])[0],
   rounded = (places: { key: string; x: number; y: number }[]) =>
     places.map(({ key, x, y }) => [key, round(x), round(y)]),
   // How far along the way the camera looks a point on the ground is, as the haze measures it.
@@ -322,6 +332,168 @@ const width = 800,
     'drawn back from a wide world, a city 80 ahead, past half the world round, has no banner, though it’s on the screen; one 40 ahead has',
     [placed(0), seen(-40), placed(-40), sightFor(90, round).far],
     [1, true, 0, 154]
+  );
+}
+
+// The land hiding a city: a ridge across the way between the camera and the city fades its banner, to a floor, and
+//  leaves how clear of the haze it is as it was; one behind it, or the land flat, doesn't.
+{
+  const orbit = defaultOrbit([10, 10]),
+    from = eye(orbit, 0),
+    city = site('10,10', 10, 10),
+    // How far across from the city towards the camera a point `share` of the way is, on the ground.
+    towards = (share: number): [number, number] => [
+      10 + (from[0] - 10) * share,
+      10 + (from[2] - 10) * share,
+    ],
+    across = Math.hypot(from[0] - 10, from[2] - 10),
+    // A ridge, `high` tall and 0.4 wide, across the line from the city to the camera, `at` across from the city.
+    ridge = (at: number, high: number): BannerGround => {
+      const [ru, rv] = towards(at / across),
+        du = (from[0] - 10) / across,
+        dv = (from[2] - 10) / across;
+
+      return {
+        at: (u, v) =>
+          Math.abs((u - ru) * du + (v - rv) * dv) < 0.2 ? high : 0,
+        tallest: high,
+        step: 0.05,
+      };
+    },
+    // The line from the camera to the city, how high it is `at` across from the city.
+    lineAt = (at: number) =>
+      BANNER_SIGHT_UP + (from[1] - BANNER_SIGHT_UP) * (at / across),
+    placed = (ground?: BannerGround) =>
+      bannerPlaces([city], view(orbit, ground ? { ground } : {}))[0]!,
+    plain = placed(),
+    flat = placed({ at: () => 0, tallest: 0, step: 0.05 }),
+    hidden = placed(ridge(1, lineAt(1) + 1)),
+    behind = placed(ridge(-1, lineAt(1) + 1)),
+    // Just under the line where it's lowest over the ridge, at its near edge.
+    grazed = placed(ridge(1, lineAt(0.75) - 0.01));
+
+  expect(
+    'no land given, or flat land, hides nothing',
+    [plain.hidden, flat.hidden, bannerShows(plain)],
+    [0, 0, plain.clear]
+  );
+  expect(
+    'a ridge in front of the city hides it all, its banner shown at the floor, as clear of the haze as it was',
+    [hidden.hidden, hidden.clear, round(bannerShows(hidden))],
+    [1, plain.clear, round(plain.clear * BANNER_HIDDEN_SHOWS)]
+  );
+  {
+    const kept = new Map<string, number>(),
+      wall = ridge(1, lineAt(1) + 1);
+    let reads = 0;
+    const counted: BannerGround = {
+        ...wall,
+        kept,
+        at: (u, v) => {
+          reads++;
+
+          return wall.at(u, v);
+        },
+      },
+      first = placed(counted),
+      readFirst = reads,
+      again = placed(counted);
+
+    expect(
+      'kept, how far the land hid it is read once, and the same again with none of the land read',
+      [
+        first.hidden,
+        again.hidden,
+        readFirst > 0,
+        reads === readFirst,
+        kept.size,
+      ],
+      [1, 1, true, true, 1]
+    );
+  }
+  expect(
+    'a ridge behind the city, or one the line passes over, hides nothing',
+    [behind.hidden, grazed.hidden],
+    [0, 0]
+  );
+}
+
+// How far the land hides a city eases in with how deep under the land the line to it runs, so it doesn't pop as the
+//  camera moves; the city's own slope, nearer than `BANNER_SIGHT_FROM`, doesn't hide it; and it's looked along only as
+//  far as the line's under the land's tallest.
+{
+  const to: [number, number, number] = [0, 0, 0],
+    from: [number, number, number] = [0, 2, 4],
+    // The line's height where it's lowest over the wall, at its nearest point looked at, 0.9 across.
+    line = 0.45,
+    wall = (high: number): BannerGround => ({
+      at: (_u, v) => (v > 0.875 && v < 1.125 ? high : 0),
+      tallest: Math.max(high, 0.01),
+      step: 0.05,
+    }),
+    deep = (by: number) => hiddenBy(from, to, wall(line + by)),
+    half = BANNER_HIDDEN_DEPTH / 2,
+    seen: number[] = [];
+
+  expect(
+    'grazing the land, half as deep as all, all as deep, and deeper',
+    [deep(-0.01), round(deep(half)), deep(BANNER_HIDDEN_DEPTH), deep(1)],
+    [0, 0.5, 1, 1]
+  );
+  expect(
+    'its own slope, nearer than it can first be hidden, doesn’t hide it',
+    hiddenBy(from, to, {
+      at: (_u, v) => (v < BANNER_SIGHT_FROM - 0.01 ? 5 : 0),
+      tallest: 5,
+      step: 0.05,
+    }),
+    0
+  );
+  hiddenBy(from, to, {
+    at: (_u, v) => {
+      seen.push(v);
+
+      return 0;
+    },
+    tallest: 1,
+    step: 0.05,
+  });
+  expect(
+    'looked along no further than where the line’s over the land’s tallest',
+    seen.length > 0 && Math.max(...seen) <= 2 + 1e-9,
+    true
+  );
+}
+
+// A world that wraps: a copy of a city is looked at on the world's first copy, from the camera moved as far the other
+//  way, so the land in front of the copy, as the camera sees it, hides it.
+{
+  const orbit = { ...defaultOrbit([0.2, 10]), distance: 5 },
+    period = { u: 4, v: null },
+    // A ridge across in front of the city's copy at -0.5, on the world's first copy at 3.5: on the ground, a band of
+    //  the land between it and the camera.
+    ground: BannerGround = {
+      at: (u, v) => {
+        const wrapped = ((u % 4) + 4) % 4;
+
+        return wrapped > 3 && v > 10.5 && v < 11 ? 3 : 0;
+      },
+      tallest: 3,
+      step: 0.05,
+    },
+    copies = bannerPlaces(
+      [site('3.5,10', 3.5, 10)],
+      view(orbit, { period, reach: 50, ground })
+    );
+
+  expect(
+    'the copy in front of the camera is hidden by the ridge before it, wherever its first copy is',
+    copies.length > 0 &&
+      copies.every(({ x, hidden }) =>
+        Math.abs(x - screenOf(orbit, -0.5)) < 1 ? hidden === 1 : true
+      ) &&
+      copies.some(({ x }) => Math.abs(x - screenOf(orbit, -0.5)) < 1),
+    true
   );
 }
 

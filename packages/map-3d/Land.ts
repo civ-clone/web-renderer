@@ -149,6 +149,8 @@ class Land {
   #grid: ChunkGrid;
   // The chunks still to build, by `i,j`, in the order they're wanted.
   #queue: string[] = [];
+  // The highest point of the land built so far (`tallest`).
+  #tallest = 0;
   // How far a change to a square reaches, in world units.
   #reach: number;
   // How far past its chunk what's laid on a chunk reads the land's heights: its squares' outlines reach a corner past
@@ -454,6 +456,14 @@ class Land {
   /** How far the ground runs down: its period where it wraps over the poles, or to its last row's bottom. */
   extentV(): number {
     return this.#grid.chunksV * this.#grid.stepsV * this.#grid.spacingV;
+  }
+
+  /**
+   * The highest the land's been drawn, of the chunks built so far: what's behind it can't be hidden by the land higher
+   *  than this. It's never lowered as land's built again, as a little too high only costs a look or two further.
+   */
+  tallest(): number {
+    return this.#tallest;
   }
 
   /** The land's height at a point on the ground. */
@@ -809,7 +819,13 @@ class Land {
       const key = this.#queue.shift()!,
         [i, j] = key.split(',').map(Number) as [number, number];
 
-      stage.setChunk(i, j, buildChunk(this.#grid, this.#relief, i, j));
+      const chunk = buildChunk(this.#grid, this.#relief, i, j);
+
+      for (let at = 1; at < chunk.positions.length; at += 3) {
+        this.#tallest = Math.max(this.#tallest, chunk.positions[at]!);
+      }
+
+      stage.setChunk(i, j, chunk);
       this.#overlaysDue.add(key);
     }
 
