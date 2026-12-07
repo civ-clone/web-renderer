@@ -549,8 +549,15 @@ class Land {
       this.#farFrom.clear();
     }
 
+    // A pier reads the land where it meets the sea, so where that's changed, each is found again before what's laid is
+    //  compared with what was, so the piers of the cities laid after one beside it are seen to move (#1468).
+    if (terrain.length > 0) {
+      this.#piers.clear();
+    }
+
     // What's laid on them and beside them, as roads join their neighbours, where it's changed: every square's, for a
-    //  world replaced with none released.
+    //  world replaced with none released. And the cities with docks laid after any beside them, or beside where the
+    //  land's changed, whose piers may move with that one's.
     this.#layAgain(
       squares.length === 0
         ? [...this.#chunksOfSquares().values()].flat()
@@ -559,7 +566,7 @@ class Land {
               ...squares,
               ...moved,
               ...relinked,
-              ...this.#piersAfter(squares),
+              ...this.#piersAfter(this.#besides([...squares, ...terrain])),
             ]),
             ...this.#outFromCities(squares),
           ]
