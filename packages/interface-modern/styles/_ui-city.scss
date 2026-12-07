@@ -455,6 +455,17 @@ button.ui-city-unit {
         inset: 0;
         position: absolute;
       }
+
+      // A square another city works, which this one can't (#1692): the 2D city map washes it red, and the 3D map
+      //  draws nothing for it, so its button does, clipped to the square as the camera shows it. Striped, so it's
+      //  told by more than its colour.
+      > .city-squares > button.city-square[data-state='taken'] {
+        background: repeating-linear-gradient(
+          45deg,
+          color-mix(in srgb, var(--ui-negative) 60%, transparent) 0 0.25rem,
+          color-mix(in srgb, var(--ui-negative) 25%, transparent) 0.25rem 0.5rem
+        );
+      }
     }
   }
 }
