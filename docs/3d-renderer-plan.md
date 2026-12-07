@@ -623,8 +623,9 @@ Since #1335, farms have their buildings, mines their headframes and tunnels, for
 city's screen is open, they'd be hidden by it: the Modern city screen covers 90% of the map, and the Classic one all of
 it. So they're lit while the mouse rests on one of the player's own cities, or its banner, as its tooltip would open: a
 band in two tones of blue on each, the city's own square among them, and what each of them yields it; with its screen
-opened onto the map, what each of its squares would, worked or not. The new interface's city screen now opens onto the map, which brings its city into view there (#1444, spec
-§2.2, "As built, the city screen opened onto the map"); the classic screen still covers it.
+opened onto the map, what each of its squares would, worked or not. The new interface's city screen now opens onto the
+map, which brings its city into view there (#1444, spec §2.2, "As built, the city screen opened onto the map"); the
+classic screen still covers it.
 
 ---
 
@@ -762,9 +763,9 @@ than on the screen: a token for each kind, and how many (#1463).
   soft seen close, not blocks, as the 2D map's pixel icons were. Their edges are cut out, not blended, as before. A
   kind it has no drawing for keeps the page's icon (`yieldIcon`: the map's pack's own, or the interface's), so rules
   with yields of their own still show them. All are drawn into an atlas, each in a cell with room round it, in the
-  kinds' order, so it's drawn again only when a kind or a digit comes or goes. Tokens lit by the scene, from a set of models, are a
-  follow-up (#1700).
-- **Cost:** each square's icons are laid out once and kept until its land or yields change, so drawing them again after
+  kinds' order, so it's drawn again only when a kind or a digit comes or goes. Tokens lit by the scene, from a set of
+  models, are a follow-up (#1700).
+- **Cost:** each square's tokens are laid out once and kept until its land or yields change, so drawing them again after
   a change costs well under 1 ms on an explored 80×50 world. The first time they're shown, laying them all out takes
   about 16 ms.
 
