@@ -2380,6 +2380,20 @@ Landmark buildings replace ordinary lots near the middle:
     the land beside a corner, which a pier crosses, its plants and the houses of the cities beside it. `Land`'s overhang
     reaches as far as a pier reads the land, so a land change near enough to reshape where it meets the sea lets go of a
     chunk kept while the towns are hidden (`t`); the land's own rebuild lays it again.
+  - **Its harbour** (`HARBOUR_CUT` in `terrain/relief.ts`, #1467): a coastal city's land is cut down toward its quay,
+    where that's across an edge, so the sea comes in to 0.55 out from its middle along the way there, however steep
+    the land it stands on. Hills and Mountains run further out into the sea than flatter land, their coast past 0.7
+    out, which would leave no room for a pier before a ship at the sea square's middle; cut, it's about 0.6 on every
+    grid. The cut's a strip 0.22 either side of the way to the quay's middle, eased off over 0.1 past its sides and
+    from 0.4 to 0.48 out, so the town inside its walls stands as it was; the land in it falls 1 for each unit out, to
+    no deeper than 0.02 under the sea's level. It's cut only where the land's over the sea's level, and only on the
+    city's own square and the sea's beside it, so the shallows are as they were, and so is the land on the other
+    squares beside it. Flatter land, whose coast is nearer, is barely touched: on the hex grid, a little of the dry
+    land within 0.05 of the water's edge comes down. A quay on a corner has room as it is, and a cut toward it would
+    leave the land on the squares beside that corner standing between it and the sea, so there's none there. It's
+    part of the land (`ReliefSource#quayAt`), so the land's mesh, the water over it, its shore's foam, and all that
+    stands on it see it alike. It's any city's, a rival's too, and stays when the towns are hidden (`t`), as the land
+    is the same either way.
   - **What:** a deck 0.06 wide, 0.018 over the water, with bollards along both its edges, built in the city's era
     (`DOCK_LOOKS`): timber on timber piles to the medieval, with no era too; a stone mole built up from the sea's
     floor in the renaissance; and concrete on concrete piles with a head across its end, for ships to lie alongside,
@@ -2391,12 +2405,10 @@ Landmark buildings replace ordinary lots near the middle:
     renaissance (`BANDED`) a tower 0.12 tall painted in four bands, white and red, each drawn in as the whole is, so
     each meets the next, under a lit lantern with a dark gallery round its foot and a red cap.
   - **Not yet:**
-    - A city on Hills or Mountains whose quay is across an edge, a square's width away (every quay on the hex grid, and
-      on the square and staggered-iso grids those that aren't on a corner), has no pier: its land runs further out,
-      its coast past 0.7 from its middle, leaving no room before a ship at the sea square's middle (#1467). Hills or
-      Mountains on both sides of a quay can leave no room either side too: Mountains beside a quay on a corner, or Hills
-      either side of one on the hex grid. So can Hills on one side of a quay to the north-east or north-west on the hex
-      grid, as the other's too short once it's clear of a ship at the quay that hasn't moved.
+    - Hills or Mountains on another land square beside a quay aren't cut, so they can still leave a pier no room on
+      that side, and too little on the other: Mountains beside a quay on a corner, Hills either side of one on the hex
+      grid, or Hills on the land beside a quay to the north-east on the hex grid, where the other side's too short once
+      it's clear of a ship at the quay that hasn't moved.
     - A ship sailing out from port to a sea square beside the quay on the pier's side, or to a neighbouring city's,
       can pass over the pier's landward end. On a straight coast one of those does, whichever side it's on. Where the
       pier's had to go on the other side, a ship sailing out to the quay can too.
@@ -2416,7 +2428,7 @@ Landmark buildings replace ordinary lots near the middle:
       only where it crosses, so its plants and houses can leave a strip bare across its dry land.
     - Its room for ships is worked out for units at their usual size. With the units drawn larger (the game's unit
       size, up to 1.5 times), a large ship at the quay or sailing along the street can reach over its end and head.
-  - **Still to do:** docks for cities on Hills and Mountains, cranes and warehouses, ships moored alongside, and Civ2's
+  - **Still to do:** cranes and warehouses, ships moored alongside, and Civ2's
     Port Facility.
 
 ### 7.4 States

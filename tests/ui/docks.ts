@@ -828,6 +828,30 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
         [topologyId, 'east', (x) => x >= 9, [8, 5], grass],
         [topologyId, 'west', (x) => x <= 3, [4, 5], grass],
         [topologyId, 'diagonal', (x, y) => x - y >= 4, [7, 4], grass],
+        // On Hills, or Mountains, which run further out into the sea than flatter land: its harbour cut into them, so
+        //  there's room (#1467).
+        ...['Hills', 'Mountains'].map(
+          (steepLand) =>
+            [
+              topologyId,
+              `south, the city on ${steepLand}`,
+              (_x: number, y: number) => y >= 9,
+              [5, 8] as Point,
+              (x: number, y: number) =>
+                x === 5 && y === 8 ? steepLand : 'Grassland',
+            ] as (typeof coasts)[number]
+        ),
+        // And with a river through it down to its quay, whose bed's cut with it.
+        [
+          topologyId,
+          'south, the city on Hills, a river through it',
+          (_x, y) => y >= 9,
+          [5, 8],
+          (x, y) =>
+            x === 5 && y >= 6
+              ? `${y === 8 ? 'Hills' : 'Grassland'} and a river`
+              : 'Grassland',
+        ],
         [
           topologyId,
           'a river into it',
@@ -892,17 +916,18 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
             ]
           : [
               ...(topologyId === 'hex-odd-r'
-                ? // Its quay to the north-east, then to the north-west, with steep land on the other, on the side its pier
-                  //  would be first: on the other side of the street, facing +v, where a ship at the quay turned as
-                  //  it's turned until it's moved reached over its head with its bow (#1469). Short of it now, which
-                  //  leaves too little room for one: none, till steep land leaves more (#1467).
+                ? // Its quay to the north-east, then to the north-west, with steep land on the side its pier would be first.
+                  //  To the north-west, the Hills are at sea beside it, whose coast its harbour's cut into (#1467): on that
+                  //  side. To the north-east, on the land beside it, which isn't cut: on the other side of the street,
+                  //  facing +v, short of a ship at the quay turned as it's turned until it's moved (#1469), which leaves
+                  //  too little room for one: none.
                   (
                     [
-                      ['north-east', [5, 3]],
-                      ['north-west', [6, 3]],
-                    ] as [string, Point][]
+                      ['north-east', [5, 3], 'or none'],
+                      ['north-west', [6, 3], false],
+                    ] as [string, Point, false | 'or none'][]
                   ).map(
-                    ([way, steepAt]) =>
+                    ([way, steepAt, steep]) =>
                       [
                         topologyId,
                         `north, its quay to the ${way}, hills beside it`,
@@ -913,7 +938,7 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
                           x === steepAt[0] && y === steepAt[1]
                             ? 'Hills'
                             : 'Grassland',
-                        'or none',
+                        steep,
                       ] as (typeof coasts)[number]
                   )
                 : []),
@@ -961,7 +986,7 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
                 [8, 6] as Point,
                 (x: number, y: number) =>
                   y < 6 && y >= 4 && x >= 7 ? 'Mountains' : 'Grassland',
-                true,
+                topologyId !== 'hex-odd-r',
               ] as (typeof coasts)[number],
             ]),
       ]
