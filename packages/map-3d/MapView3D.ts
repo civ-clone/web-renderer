@@ -107,7 +107,7 @@ import { citySquares, mergedBands, workedSquares } from './workedSquares';
 import { BattleLight, battleLight, lightAt, litAgain } from './battleLights';
 import Minimap3D from './minimap/Minimap3D';
 import { LaidYields, innerOf, laidYields, yieldMesh } from './yields';
-import { BannerSite, bannerPlaces } from './banners';
+import { BannerSite, bannerPlaces, bannerShows } from './banners';
 import idleSquares, {
   IDLE_DISTANCE,
   IDLE_DISTANCE_OUT,
@@ -506,6 +506,11 @@ export class MapView3D implements MapRenderer {
   // Where each city with a banner stands on the land, by its square, worked out once: again only where the land under
   //  it changes.
   #bannerSites = new Map<string, BannerSite>();
+  // The land as it's drawn, read for whether it hides a city from the camera, each of its points once, till it changes.
+  #bannerGround: ReturnType<Land['surface']> | null = null;
+  // How far the land hid each banner's city, kept for the camera and the land as they were (`#bannerHiddenFor`).
+  #bannerHidden = new Map<string, number>();
+  #bannerHiddenFor = '';
   // The banners' canvas's pixels to each of the page's, as it was last sized, or none before it was.
   #bannerRatio: number | null = null;
   // The banners drawn the last frame that take the pointer, in the order they were drawn: each city's square, and where
@@ -1109,6 +1114,8 @@ export class MapView3D implements MapRenderer {
     this.#bannerCanvas?.remove();
     this.#banners.clear();
     this.#bannerSites.clear();
+    this.#bannerGround = null;
+    this.#bannerHidden.clear();
     this.#endHover();
     this.#input.dispose();
     this.#minimap?.dispose();
@@ -3633,6 +3640,11 @@ export class MapView3D implements MapRenderer {
     //  square newly seen says which, as for the yields.
     reshaped.forEach(([x, y]) => this.#bannerSites.delete(`${x},${y}`));
 
+    if (reshaped.length > 0) {
+      this.#bannerGround = null;
+      this.#bannerHidden.clear();
+    }
+
     // The square an open tooltip is about has changed: it says what's there now, once the banners are drawn as they are
     //  now, so one over a banner moves with it, or goes if it's no longer under the mouse.
     const hover = this.#hover;
@@ -3958,24 +3970,44 @@ export class MapView3D implements MapRenderer {
     });
 
     // A step down from the square, as on the 2D map.
-    const gap = Math.round(this.#art.scale() * this.#bannerDensity());
+    const gap = Math.round(this.#art.scale() * this.#bannerDensity()),
+      ground = (this.#bannerGround ??= this.#land.surface()),
+      look = this.#lookHeight ?? 0,
+      { focus, yaw, pitch, distance } = this.#orbit,
+      // Read again as the camera moves, or the land: changed (`#bannerGround` dropped), or built higher.
+      hiddenFor = `${focus[0]} ${
+        focus[1]
+      } ${yaw} ${pitch} ${distance} ${look} ${this.#land.tallest()}`;
+
+    if (hiddenFor !== this.#bannerHiddenFor) {
+      this.#bannerHidden.clear();
+      this.#bannerHiddenFor = hiddenFor;
+    }
 
     bannerPlaces(sites, {
       orbit: this.#orbit,
-      look: this.#lookHeight ?? 0,
+      look,
       width,
       height,
       period: this.#period(),
       reach: widest,
-    }).forEach(({ key, x, y, clear }) => {
+      ground: {
+        kept: this.#bannerHidden,
+        at: (u, v) => Math.max(0, ground.at(u, v)),
+        tallest: this.#land.tallest(),
+        // Half the points' spacing, so a peak between two of them across the line isn't missed by much.
+        step: Math.min(ground.spacingU, ground.spacingV) / 2,
+      },
+    }).forEach((place) => {
+      const { key, x, y, clear } = place;
       const banner = this.#banners.get(key)?.banner;
 
       if (banner) {
         const left = Math.round(x * ratio - banner.centre),
           top = Math.round(y * ratio) + gap;
 
-        // Faded into the haze as the land is.
-        context.globalAlpha = clear;
+        // Faded into the haze as the land is, and further where the land hides its city: but still there to click.
+        context.globalAlpha = bannerShows(place);
         context.drawImage(banner.image, left, top);
         this.#bannersDrawn = true;
 
