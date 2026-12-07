@@ -3435,6 +3435,12 @@ expect(
             })
           );
         },
+        // How many round towers there are, and whether every tower stands over the stone within it: none of the walls
+        //  or their merlons comes out of it. Or -1, where one doesn't.
+        roundOver = (stones: Triangle[][]) =>
+          towersOver(stones)
+            ? stones.filter((solid) => solid.length === 32).length
+            : -1,
         // Whether every tower stands over the stone within it: none of the walls or their merlons comes out of it.
         towersOver = (stones: Triangle[][]) =>
           stones
@@ -3606,8 +3612,8 @@ expect(
             };
           })
         ),
-        // On land rising steeply both ways, with no streets and with them east and west: every tower over the walls
-        //  and merlons within it.
+        // On land rising steeply both ways, and each of 16 ways round, with no streets and with them east and west:
+        //  every tower over the walls and merlons within it, and six round towers, as on gentler land.
         steep = [
           (u: number, v: number) => 0.1 + 0.6 * u + 0.35 * v,
           (u: number, v: number) => 3 + 1.2 * u - 0.8 * v,
@@ -3618,7 +3624,7 @@ expect(
           ...turns.map((angle) => slopeOn(angle, 1.2, 3)),
         ].flatMap((height) =>
           [[], roadsTo([1, 0], [-1, 0])].map((around) =>
-            towersOver(
+            roundOver(
               stonesOf(
                 trianglesOn(
                   overlayFor(walledCity(true), around)!,
@@ -3799,32 +3805,32 @@ expect(
           )
         ),
         // On hex and diamond land rising steeply, both ways, with no streets, one east and one north-east: every tower
-        //  over the walls and merlons within it.
-        steepGrid = grids.flatMap((grid) =>
-          [4, 5].flatMap((y) =>
-            [
-              (u: number, v: number) => 0.1 + 0.6 * u + 0.35 * v,
-              (u: number, v: number) => 3 + 1.2 * u - 0.8 * v,
-            ].flatMap((height) =>
+        //  over the walls and merlons within it, and as many round towers as on flat land; by grid, each count once.
+        steepGrid = grids.map((grid) => [
+          ...new Set(
+            [4, 5].flatMap((y) =>
               [
-                [],
-                roadsTo(
-                  ...grid.ways(y).filter(([dx, dy]) => dy === 0 && dx > 0)
-                ),
-                roadsTo(northEast(grid.ways(y))),
-              ].map((around) =>
-                towersOver(
-                  stonesOf(
-                    trianglesOn(
-                      overlayFor(walledCity(true), around)!,
-                      gridAt(grid, y, height)
+                (u: number, v: number) => 0.1 + 0.6 * u + 0.35 * v,
+                (u: number, v: number) => 3 + 1.2 * u - 0.8 * v,
+              ].flatMap((height) =>
+                [
+                  [],
+                  roadsTo(grid.ways(y).find(([dx, dy]) => dy === 0 && dx > 0)!),
+                  roadsTo(northEast(grid.ways(y))),
+                ].map((around) =>
+                  roundOver(
+                    stonesOf(
+                      trianglesOn(
+                        overlayFor(walledCity(true), around)!,
+                        gridAt(grid, y, height)
+                      )
                     )
                   )
                 )
               )
             )
-          )
-        );
+          ),
+        ]);
 
       expect(
         'a city’s walls only where it has them: round its buildings, clear of its units in front, grounded, gated where its streets leave, towered between its ways and over its walls, merlons out, lengths joined; none in the sea; on hex and the diamonds too',
@@ -3846,8 +3852,9 @@ expect(
           ),
           byTheSea.filter(({ ashore }) => !ashore).length,
           byTheSea.flatMap(({ past }, index) => (past ? [] : [index])),
-          steep.filter((one) => !one).length,
-          steepGrid.filter((one) => !one).length,
+          // Each round tower over the stone within it, and as many as on flat land: six.
+          [...new Set(steep)],
+          steepGrid,
           onGrid.map(({ round }) => round),
           (['ringed', 'gated', 'apart'] as const).map(
             (key) => onGrid.filter((one) => !one[key]).length
@@ -3863,8 +3870,9 @@ expect(
           0,
           // Due south, the fifth way round.
           [4],
-          0,
-          0,
+          [6],
+          // Hex, then the diamonds.
+          [[5], [6]],
           // Hex, then the diamonds: on an even row and an odd, every way and one.
           [5, 5, 5, 5, 6, 6, 6, 6],
           [0, 0, 0],
