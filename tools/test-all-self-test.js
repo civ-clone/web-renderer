@@ -57,7 +57,7 @@ expect(
 expect(
   'the type-checks and the longest suites start first',
   everything.slice(0, 4),
-  ['ts:compile', 'ts:compile:tests', 'ts:compile:strict', 'test:overlay']
+  ['ts:compile', 'ts:compile:tests', 'ts:compile:strict', 'test:chunks']
 );
 expect('nothing is run twice', new Set(everything).size, everything.length);
 
@@ -82,8 +82,8 @@ expect(
     second.filter((name) => name.startsWith('test:')).slice(0, 2),
   ],
   [
-    ['test:overlay', 'test:townsHidden'],
-    ['test:chunks', 'test:sprawl'],
+    ['test:chunks', 'test:woods'],
+    ['test:sprawl', 'test:townsHidden'],
   ]
 );
 expect(

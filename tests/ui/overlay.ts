@@ -191,6 +191,42 @@ const offLanes = (
 const failures: string[] = [];
 let checks = 0;
 
+// How many shares its blocks of checks are in, so `npm test` can run the shares side by side (#1699): the suite is
+//  the longest there is, and a CI job can't finish before its longest suite does. `--part k/3` runs the kth share's
+//  blocks, and the checks made for each grid that are in it (`shared`); without it, all of them. What's outside
+//  both, the checks there too, is run by every share, as the blocks draw on it.
+const SHARES = 3;
+
+// `--part k/3`, or null for every share.
+const part = ((): number | null => {
+  const index = process.argv.indexOf('--part'),
+    match = /^(\d+)\/(\d+)$/.exec(process.argv[index + 1] ?? '');
+
+  if (index === -1) {
+    return null;
+  }
+
+  if (
+    match === null ||
+    Number(match[2]) !== SHARES ||
+    Number(match[1]) < 1 ||
+    Number(match[1]) > SHARES
+  ) {
+    throw new TypeError(`--part needs a share of ${SHARES}, as in --part 1/3`);
+  }
+
+  return Number(match[1]);
+})();
+
+// Whether the block in share `of` runs here. A new block takes the share that's quickest (time each to see which):
+//  the three took about 20 s each alone when they were shared out, December 2026 (49 s as one).
+const share = (of: 1 | 2 | 3): boolean => part === null || part === of;
+
+// `list` where share `of` runs here, and nothing where it doesn't: for checks made once for each of a list, outside
+//  a block.
+const shared = <Item>(of: 1 | 2 | 3, list: readonly Item[]): readonly Item[] =>
+  share(of) ? list : [];
+
 const expect = (description: string, actual: unknown, expected: unknown) => {
   checks++;
 
@@ -542,7 +578,7 @@ expect(
 //  lowest and highest; mostly solid at its middle, nothing at its edge, reaching 1.4 times the square's radius so
 //  polluted neighbours' join; laid relative to the chunk's corner, as what's solid is; facing up. Past the shore it
 //  carries on, riding the water's surface over the sea, not its floor.
-{
+if (share(1)) {
   // Hills and hollows across and down, more than a road's land, all of it above the sea's level: a haze laid flat
   //  wouldn't follow them.
   const hilly = (u: number, v: number): number =>
@@ -658,7 +694,7 @@ expect(
 
 // A shoal's splashes (#1510): flat on the sea's surface, just over it, under each fish that leaps, so it's seen from
 //  afar, white on the water: white points just over the surface.
-{
+if (share(1)) {
   const band = pointsOf(fishMesh).filter(
     ([, y], point) =>
       y > SHOAL_SPLASH.above - 0.0011 &&
@@ -753,7 +789,7 @@ expect(
 //  0.35 out from its middle, and the sea to its west. Pads float on most, flat on the water's surface, each on the
 //  square's own water, deep enough, out of the unit's stand, and none near the sea; some with a flower. None where the
 //  land's dry.
-{
+if (share(1)) {
   const sea: OverlayNeighbour = {
       offset: [-1, 0],
       tile: {
@@ -849,7 +885,7 @@ expect(
 //  each, all of each on the water, clear of the unit's stand at its middle (`POND_LIFE.stand`), on the water's surface. On 40 squares,
 //  every pond has its reeds, and nearly every one a duck or more, none more than `POND_LIFE.ducks` says; a square
 //  without a pond, none.
-{
+if (share(1)) {
   const pondOn = (x: number) => {
       const shore = pondShore(x, 3, 1),
         centre: [number, number] = [x + 0.5, 3.5];
@@ -1075,7 +1111,7 @@ expect(
 
 // A road's bridge over a pond reads its water's edge by its shore (`riverNear`): as far out as its shore is each way
 //  round, not its furthest.
-{
+if (share(1)) {
   const shore = pondShore(5, 5, 1),
     centre: [number, number] = [5.5, 5.5],
     path = {
@@ -1106,7 +1142,7 @@ expect(
 
 // `names.pond` as a set of models' manifest names it (`modelSet.ts`): by its kind (`duck`), drawn by a model the set
 //  has, and by none that draws anything else.
-{
+if (share(1)) {
   const manifestOf = (pond: unknown, extra: Record<string, unknown> = {}) => ({
       schema: 1,
       kind: 'models',
@@ -1164,7 +1200,7 @@ expect(
 
 // On the land as it's laid (`Land`), a river on its own on bare ground is a pond, its square laid with its reeds,
 //  bulrushes and ducks though nothing else is on it; with a city, fields or a goody hut on it, a pool, with none.
-{
+if (share(3)) {
   const width = 12,
     height = 8,
     pondAt = [5, 4] as const,
@@ -1307,7 +1343,7 @@ expect(
 //  horses and seals each reach across over a quarter of the square, a stack of logs (Civ1's shield on grassland) over a
 //  fifth, and each stands up off it; every beast stands on the land, not in it or over it; a herd of horses isn't all
 //  one coat; and where roads every way leave less room, a special takes less, so it's drawn smaller.
-{
+if (share(1)) {
   const FLAT = 0.1,
     laidOn = (feature: string) =>
       overlayMesh(16, 0, [
@@ -1421,7 +1457,7 @@ expect(
 //  keeps its height, as it's only drawn narrower to fit. On a shore, nothing of one on land stands in the sea, but on
 //  land just under the water's level it's still drawn. Entering a hut moves no special, as specials are claimed first.
 //  A log's cut ends face out.
-{
+if (share(1)) {
   const FLAT = 0.1,
     everyWay = [
       [1, 0],
@@ -1669,7 +1705,7 @@ expect(
 
 // On every grid, an open square's special takes the same room whatever its seed: the most a square of the grid has room
 //  for, in one of its corners, which a hex's are shallower, so it's sought a little nearer in too.
-{
+if (share(1)) {
   const roomsOn = (topologyId: TopologyId): number[] => {
     const width = 16,
       height = 12,
@@ -1746,7 +1782,7 @@ expect(
 //  the tropics and wheat towards the poles, in patches a square or two across, the same each time; each row in its
 //  crop's colour with its plants on it, on farmland two crops in turn; drawn with a set's models where it has them,
 //  none under water, and few enough for fields everywhere.
-{
+if (share(1)) {
   const period = { u: 32, v: null },
     // Each crop's share of a terrain's squares, over a world 32 across and 16 down, all at `latitude`.
     shares = (terrain: string, latitude: number) => {
@@ -2217,7 +2253,7 @@ expect(
 
 // Farms and mines (#1335): an irrigated square, or farmland, has a farm's buildings among its fields, and farmland a
 //  silo among them; a mine on a mountain is a tunnel's mouth, and elsewhere a headframe over a shaft, with no mouth.
-{
+if (share(2)) {
   const coloured = (mesh: ReturnType<typeof overlayMesh>, css: string) => {
       const colour = new Color(css);
       let found = 0;
@@ -4110,7 +4146,7 @@ expect(
 
 // On the land, on every grid: a world 64 across and 48 down of grassland, in chunks about 16 across, with roads along the rows at its poles and
 //  across its east-west seam, and one square more to build a road on.
-(['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
+shared(3, ['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
   (topologyId) => {
     const width = 64,
       height = 48,
@@ -4297,7 +4333,7 @@ const landOf = (
 //  the model, rather than as the built-in set's shapes, as tall as those would be; a kind on a terrain of its own drawn
 //  with its own model before the kind's; every chunk laid again when the models change; and a chunk with nothing but
 //  plants a set draws kept.
-{
+if (share(2)) {
   const { land, laid, stage } = landOf('square', 32, 16, (x) => ({
       terrain: x < 16 ? 'Forest' : 'Jungle',
     })),
@@ -4446,7 +4482,7 @@ const landOf = (
 // A set's trees each keep the room their model takes (#1363), as the land says: a forest laid with its models reaching
 //  round as far as they're tall grows far fewer trees than one whose models' reach isn't known, as each keeps further
 //  from its square's clearing; and one given the reach of a model that draws none of its trees grows as many.
-{
+if (share(3)) {
   const treesWith = (reaches: ReadonlyMap<string, number>): number => {
       const { land, laid, stage } = landOf('square', 32, 16, () => ({
         terrain: 'Forest',
@@ -4493,7 +4529,7 @@ const landOf = (
 
 // Draped over the land as it's drawn, its flat triangles, not the true relief: on hills, every point of every road and
 //  field above the triangle it lies over, by the chunk's own points and indices.
-{
+if (share(3)) {
   const { land, chunks, laid, stage } = landOf('square', 32, 16, () => ({
     terrain: 'Hills',
     improvements: ['Road', 'Irrigation'],
@@ -4666,7 +4702,7 @@ const landOf = (
 //  farmland: each triangle laid flat, as far over the land at each of its corners, is that far over it at its middle and
 //  its edges' middles too, so each of what's laid flat lies at its own lift over the land everywhere, and they stay in
 //  their order. Without the spacing, they don't: they're draped only at their own points, and cut across the creases.
-{
+if (share(1)) {
   const spacing = 0.125,
     relief = (u: number, v: number) =>
       0.4 * Math.abs(Math.sin(2.7 * u + 1.3 * v)) +
@@ -4777,7 +4813,7 @@ const landOf = (
 
 // A road's drawn along its bend: every point of a road east from 16 squares in a row within half its width of its
 //  half (`roadHalf`), and on some of them, bowing furthest, well off the straight line.
-{
+if (share(1)) {
   const offBend: string[] = [];
   let offStraight = 0;
 
@@ -4834,7 +4870,7 @@ const landOf = (
 //  streets out to each neighbour whose road or railroad comes in (a road where the city's square has one too, or a
 //  railroad, which joins a city), and the sea beside it, for its quay, and not to a neighbour with nothing, nor a road
 //  that doesn't join it. Laid as paving and houses, not a road.
-{
+if (share(1)) {
   const cityOn = (improvements: string[], size = 6) =>
       ({
         ...square(improvements),
@@ -4906,7 +4942,7 @@ const landOf = (
 
 // A city's houses as they're laid on flat land: each roof out to its lot's footprint and no further, its corners at
 //  the footprint's, and its walls inside them, under the eaves.
-{
+if (share(1)) {
   const city = overlayFor(
       {
         ...square(['Road']),
@@ -5046,7 +5082,7 @@ const stallsStand = (
 //  from the street, and the other roofs pitched to a point; rioting, its fires rising from its roofs' eaves, and
 //  celebrating, its flags from their tops, as each era builds them; and a city's houses on a neighbour's square in its
 //  era too.
-{
+if (share(2)) {
   const eraCity = (
       era?: Era,
       rioting = false,
@@ -7109,7 +7145,7 @@ const stallsStand = (
 //  fire's flames, none in them, and over every roof it passes, every point of them keeping the room its buildings leave
 //  its units; the smoke see-through, a mesh of its own, shaded by the sun and thinning as it rises; none out of
 //  disorder.
-{
+if (share(1)) {
   const tileOf = (size: number, disorder: boolean) =>
       ({
         ...square(['Road']),
@@ -7345,7 +7381,7 @@ const stallsStand = (
 //  size has, so its square's laid again as it starts celebrating and stops. Laid, at sizes 3 and 9, as many poles as
 //  that, each rising from the peak of the roof laid under it, with its pennant out from its top along one line; none
 //  laid when it isn't, nor in a rival's city, which says nothing of it, nor while it's in disorder.
-{
+if (share(1)) {
   const tileOf = (size: number, celebrating: boolean) =>
       ({
         ...square(['Road']),
@@ -7521,7 +7557,7 @@ const stallsStand = (
 
 // A road built to a city: the houses that stay keep their roofs as they're drawn, whatever lots the street clears
 //  before them.
-{
+if (share(1)) {
   const cityOn = (ways: [number, number][]) =>
       overlayFor(
         {
@@ -7594,7 +7630,7 @@ const stallsStand = (
 
 // A city's houses on a slope: each stands on the land at every corner, its walls down to the ground under the lowest,
 //  with no gap under any.
-{
+if (share(1)) {
   const slope = (u: number, v: number) => 0.5 * (u + v),
     city = overlayFor(
       {
@@ -7659,7 +7695,7 @@ const stallsStand = (
 //  its middle, each as it bends with its square's other ways; along a railroad's half, where it takes the way, as it
 //  bends; on a city's side, straight to or from the edge; nothing with no road between them, nor between squares that aren't neighbours; over the world's seam, from the
 //  copy beside it.
-{
+if (share(1)) {
   const width = 16,
     height = 12,
     roads = new Set(['4,5', '5,5', '6,5', '7,5', '15,5', '0,5', '4,7']),
@@ -7777,7 +7813,7 @@ const stallsStand = (
 //  every square to every neighbour it's drawn to (as many links as join them all, `drawnLinks`, each walked both
 //  ways), over the world's seam and its poles too, starts at the middle it leaves, as the arriving square sees it, ends
 //  at the middle it comes to, and runs on with no gap.
-(['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
+shared(2, ['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
   (topologyId) => {
     const size = 8,
       world = new World({
@@ -7882,7 +7918,7 @@ const stallsStand = (
 // A road's halves, on every grid, every way out of every square: each bends on its own square, short of the edge, and
 //  meets its neighbour's half at the same point there, going the same way, so the road runs on smoothly. Each bows
 //  no further from the straight line than `ROAD_BOW` of its length, and some bow a good part of that.
-(['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
+shared(2, ['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
   (topologyId) => {
     const width = 16,
       height = 12,
@@ -8003,7 +8039,7 @@ const stallsStand = (
 
 // Across the world's east-west seam on the square grid: a road at the last square joins the first at its copy east of
 //  it, halfway there, not back across the world. On grassland: beside a river, it'd keep to its bank (`bankEnd`).
-{
+if (share(3)) {
   const { land, laid, stage } = landOf('square', 64, 32, (x, y) => ({
     terrain: 'Grassland',
     improvements: y === 10 && (x === 63 || x === 0) ? ['Road'] : [],
@@ -8029,7 +8065,7 @@ const stallsStand = (
 
 // A change beside a chunk's edge remakes the chunk next door; a release that changes nothing remakes nothing; a city
 //  founded beside a railroad remakes it; and what's waiting is made nearest where the map's centred first.
-{
+if (share(3)) {
   const { tiles, land, laid, order, stage } = landOf(
     'square',
     64,
@@ -8085,7 +8121,7 @@ const stallsStand = (
 //  does hiding the towns (`t`), and its going, though they're in other chunks than its own and its neighbours': a
 //  city's change reaches them. On a hex grid, the square two out along an axis is one, though it's two steps away by
 //  only one way: a city's radius there is the whole ring.
-(['square', 'hex-odd-r'] as TopologyId[]).forEach((topologyId) => {
+shared(2, ['square', 'hex-odd-r'] as TopologyId[]).forEach((topologyId) => {
   // A city whose neighbour east is in its chunk, and the square two out east in the next.
   const probe = landOf(topologyId, 64, 16, () => ({ terrain: 'Plains' })).land,
     at = Array.from({ length: 60 }, (_, x) => x).find(
@@ -8136,7 +8172,7 @@ const stallsStand = (
 //  away by more than one way, its corners left out, as Civ1's city radius has them; on a hex grid, the whole ring. Each
 //  square two out in a chunk apart from the city's and its neighbours', with a road on it alone, is laid again as the
 //  city grows to 10 only if it's one of those.
-(['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
+shared(3, ['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
   (topologyId) => {
     const width = 64,
       height = 16,
@@ -8222,7 +8258,7 @@ const stallsStand = (
 
 // A chunk with no town on or beside it, but a road two out from one of 10 (`SuburbPlan#far`), is laid one way with the
 //  towns shown and another hidden (`t`): kept for each, so showing them again takes the first mesh again.
-{
+if (share(2)) {
   const probe = landOf('square', 64, 16, () => ({ terrain: 'Plains' })).land,
     at = Array.from({ length: 60 }, (_, x) => x).find(
       (x) =>
@@ -8261,7 +8297,7 @@ const stallsStand = (
 
 // A city that builds its walls is laid again with them, and one that loses them (taken by a player whose rules have
 //  none, say) without: its plan carries them. A release that changes nothing else lays nothing again.
-{
+if (share(1)) {
   const { tiles, land, laid, stage } = landOf('square', 32, 16, (x, y) => ({
       terrain: 'Plains',
       city: x === 10 && y === 8,
@@ -8319,7 +8355,7 @@ const stallsStand = (
 //  the only one but those cutting its corners, which close loops of their own. Taking up a road on its east side opens
 //  it, and the step's drawn, its squares laid again where they are, in another chunk. Every chunk then as in the same
 //  world laid afresh.
-{
+if (share(2)) {
   const ring = (x: number, y: number): boolean =>
       (x === 4 && y >= 2 && y <= 7) ||
       (x === 5 && y >= 8 && y <= 13) ||
@@ -8371,7 +8407,7 @@ const stallsStand = (
 // Where a square's routes meet off its middle (#1383, beside a mountain's peak): a road, or a railroad, through it,
 //  north to south, is laid round there, with their joints there, and nothing of them on the middle; meeting at the middle,
 //  they cover it.
-{
+if (share(1)) {
   const railroad = overlayFor(square(['Road', 'Railroad']), [
       neighbour([0, -1], ['Road', 'Railroad']),
       neighbour([0, 1], ['Road', 'Railroad']),
@@ -8462,7 +8498,7 @@ const stallsStand = (
 
 // A busy chunk's overlay is made a few squares at a time within the frame's budget, and comes out as it would in one go.
 //  It's made again with those whose links drawn the road taken up changes, and no others (#1498).
-{
+if (share(3)) {
   const { tiles, land, laid, stage } = landOf('square', 32, 16, () => ({
       terrain: 'Forest',
       improvements: ['Road'],
@@ -8549,57 +8585,61 @@ const stallsStand = (
 }
 
 // Fields lie inside their square, a diamond or a hex as much as a square: every point of a lone square's fields is on it.
-(['staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach((topologyId) => {
-  const { land, laid, stage } = landOf(topologyId, 32, 16, (x, y) => ({
-    improvements: x === 9 && y === 5 ? ['Farmland'] : [],
-  }));
+shared(1, ['staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
+  (topologyId) => {
+    const { land, laid, stage } = landOf(topologyId, 32, 16, (x, y) => ({
+      improvements: x === 9 && y === 5 ? ['Farmland'] : [],
+    }));
 
-  land.queueAll(0, 0);
-  land.build(stage, null);
+    land.queueAll(0, 0);
+    land.build(stage, null);
 
-  const off = pointsOf(laid.get(land.overlayKeyOf(9, 5))!).filter(
-    ([u, , v]) => land.layout.tileAt(u, v).join() !== '9,5'
-  );
+    const off = pointsOf(laid.get(land.overlayKeyOf(9, 5))!).filter(
+      ([u, , v]) => land.layout.tileAt(u, v).join() !== '9,5'
+    );
 
-  expect(`${topologyId}: a square’s fields lie inside it`, off.length, 0);
-});
+    expect(`${topologyId}: a square’s fields lie inside it`, off.length, 0);
+  }
+);
 
 // On the grids whose edges cut squares (an odd row's last square, the last row of a world that wraps over the poles), a
 //  square's overlay lies where its square is, as its marker does, not taken round to the other side: with the poles
 //  stopped at, there'd be no copy there to bring it back.
-(['staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach((topologyId) => {
-  const edges: [number, number][] = [
-      [9, 15],
-      [31, 15],
-      [31, 7],
-    ],
-    { land, laid, stage } = landOf(topologyId, 32, 16, (x, y) => ({
-      improvements: edges.some(([ex, ey]) => ex === x && ey === y)
-        ? ['Farmland']
-        : [],
-    }));
+shared(2, ['staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
+  (topologyId) => {
+    const edges: [number, number][] = [
+        [9, 15],
+        [31, 15],
+        [31, 7],
+      ],
+      { land, laid, stage } = landOf(topologyId, 32, 16, (x, y) => ({
+        improvements: edges.some(([ex, ey]) => ex === x && ey === y)
+          ? ['Farmland']
+          : [],
+      }));
 
-  land.queueAll(0, 0);
-  land.build(stage, null);
+    land.queueAll(0, 0);
+    land.build(stage, null);
 
-  expect(
-    `${topologyId}: the overlay of a square on the world’s edge lies where its square is`,
-    edges.map(([x, y]) => {
-      const [cu, cv] = land.layout.centre(x, y),
-        points = pointsOf(laid.get(land.overlayKeyOf(x, y))!).filter(
-          ([u, , v]) => Math.hypot(u - cu, v - cv) < 0.6
-        );
+    expect(
+      `${topologyId}: the overlay of a square on the world’s edge lies where its square is`,
+      edges.map(([x, y]) => {
+        const [cu, cv] = land.layout.centre(x, y),
+          points = pointsOf(laid.get(land.overlayKeyOf(x, y))!).filter(
+            ([u, , v]) => Math.hypot(u - cu, v - cv) < 0.6
+          );
 
-      return points.length > 0;
-    }),
-    edges.map(() => true)
-  );
-});
+        return points.length > 0;
+      }),
+      edges.map(() => true)
+    );
+  }
+);
 
 // A square changed while its chunk's overlay is being made, a square a frame: one the make has passed has it begun
 //  again; one it hasn't reached yet is read as it is when it gets there, without beginning again. Either way the chunk
 //  ends as making it in one go would, with nothing left to make.
-{
+if (share(2)) {
   const width = 32,
     height = 16,
     remade = (change: [number, number]) => {
@@ -8731,7 +8771,7 @@ expect(
   ]
 );
 
-(['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
+shared(1, ['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
   (topologyId) => {
     const width = 32,
       height = 16,
@@ -8913,7 +8953,7 @@ expect(
 //  them. Two cities beside one square, both, in an order of their own, whichever way round they are. A square with
 //  nothing else on it is laid for them, and knows the roads past its corners and every city beside it, whatever its
 //  size, as its houses keep clear of them.
-{
+if (share(1)) {
   const cityAt = (
       offset: [number, number],
       size: number,
@@ -9005,7 +9045,7 @@ expect(
 // Two out from a city of 10 or more (`SuburbPlan#far`): on a square with a road and no city beside it, its houses line
 //  the road, from its own steps; none below 10, none with no road, none where a city's beside it (whose own houses
 //  are there instead), and none on mountains.
-{
+if (share(1)) {
   const far = (size: number, name = 'Far'): OverlayNeighbour => ({
       offset: [-2, 0],
       tile: {
@@ -9072,7 +9112,7 @@ expect(
 
 // A city taken from or by the player: a rival's reaches the page as a stand-in with an id of its own, so its id changes
 //  as it changes hands, but its square doesn't (#1430).
-{
+if (share(1)) {
   const held = (id: string, x: number, y: number) =>
       ({
         ...square([], { terrain: 'Grassland' }),
@@ -9170,7 +9210,7 @@ expect(
 //  and grows there: the fields' rows give way, though they're still there; the woods' trees and the grass's plants keep
 //  clear; and what was there first, its special and its hut, stays where it was as the city reaches it, its houses
 //  clear of them.
-{
+if (share(3)) {
   type Point = readonly [number, number];
 
   const at = place(17, 3),
@@ -9830,7 +9870,7 @@ expect(
 // Rivers' channels (§5.3): what's laid on a square keeps clear of the channels of the rivers through it, out to their
 //  flat beds' edges (their water's width and `FLOOR`), as it does of its lines. A row of a field across one stops short
 //  of it either side, exactly where the channel's round ends and the band between them meet it.
-{
+if (share(1)) {
   const reach = RIVER_WIDTH + FLOOR,
     // How far a point is from the line from `a` to `b`.
     off = (
@@ -10107,7 +10147,7 @@ expect(
 //  clear of its channel, so nothing's laid near the line through the river squares' middles, as far from it as a bend
 //  can't take the channel; on the same world with no river, its fields are. A square more of the river, and what's
 //  laid round it is laid again, clear of it too.
-{
+if (share(3)) {
   const width = 12,
     height = 10,
     reach = RIVER_WIDTH + FLOOR,
@@ -10304,7 +10344,7 @@ const coversAt = (
 //  `BRIDGE.clearance` over the water's surface across the water and a little past it, falling to the land beyond, never
 //  under the land; walls along it there; a fortress's walls leave a gate for the river; and where no river's near, it's
 //  laid as it was.
-{
+if (share(1)) {
   // A river from north to south through (17, 3)'s middle, at `level`.
   const northSouth = (level: number): RiverPath => ({
       points: [
@@ -11383,109 +11423,113 @@ const coversAt = (
 //  and a city where two rivers meet. Wherever two squares' roads, railroads or a city's streets meet, at the edge
 //  between them or across the world's seam, their decks are at one height, on a bridge or not; and some are on
 //  bridges, with walls.
-(['square', 'hex-odd-r', 'staggered-iso'] as const).forEach((topologyId) => {
-  const width = 20,
-    height = 16,
-    { tiles, land, laid, stage } = landOf(
-      topologyId,
-      width,
-      height,
-      (x, y) => ({
-        terrain:
-          x === 10 || y === 8 || (x === 0 && y > 4 && y < 12)
-            ? 'River'
-            : 'Grassland',
-        improvements:
-          (x > 5 && x < 15 && y > 3 && y < 13) || x === 19 || x === 0
-            ? y > 8
-              ? ['Road', 'Railroad']
-              : ['Road']
-            : [],
-      })
-    ),
-    { u: periodU } = land.layout.period(),
-    // Roads', railroads' and streets' points' heights, by where they are on the ground, round the world's copies, as
-    //  their decks: less each's lift.
-    heights = new Map<string, Set<number>>(),
-    kinds: [css: string, group: string, lift: number][] = [
-      [ROUTE_COLOURS.road, 'deck', LIFT.road],
-      [ROUTE_COLOURS.street, 'deck', LIFT.road],
-      [ROUTE_COLOURS.ballast, 'deck', LIFT.ballast],
-      [ROUTE_COLOURS.rail, 'deck', LIFT.rail],
-    ],
-    walls = { count: 0 },
-    streets = { count: 0 };
+shared(1, ['square', 'hex-odd-r', 'staggered-iso'] as const).forEach(
+  (topologyId) => {
+    const width = 20,
+      height = 16,
+      { tiles, land, laid, stage } = landOf(
+        topologyId,
+        width,
+        height,
+        (x, y) => ({
+          terrain:
+            x === 10 || y === 8 || (x === 0 && y > 4 && y < 12)
+              ? 'River'
+              : 'Grassland',
+          improvements:
+            (x > 5 && x < 15 && y > 3 && y < 13) || x === 19 || x === 0
+              ? y > 8
+                ? ['Road', 'Railroad']
+                : ['Road']
+              : [],
+        })
+      ),
+      { u: periodU } = land.layout.period(),
+      // Roads', railroads' and streets' points' heights, by where they are on the ground, round the world's copies, as
+      //  their decks: less each's lift.
+      heights = new Map<string, Set<number>>(),
+      kinds: [css: string, group: string, lift: number][] = [
+        [ROUTE_COLOURS.road, 'deck', LIFT.road],
+        [ROUTE_COLOURS.street, 'deck', LIFT.road],
+        [ROUTE_COLOURS.ballast, 'deck', LIFT.ballast],
+        [ROUTE_COLOURS.rail, 'deck', LIFT.rail],
+      ],
+      walls = { count: 0 },
+      streets = { count: 0 };
 
-  tiles[8 * width + 10]!.city = {
-    id: 'City-Bridges',
-    name: 'Bridges',
-    growth: { size: 8 },
-  } as never;
-  land.queueAll(0, 0);
-  land.build(stage, null);
+    tiles[8 * width + 10]!.city = {
+      id: 'City-Bridges',
+      name: 'Bridges',
+      growth: { size: 8 },
+    } as never;
+    land.queueAll(0, 0);
+    land.build(stage, null);
 
-  laid.forEach((mesh) => {
-    if (mesh === null) {
-      return;
-    }
+    laid.forEach((mesh) => {
+      if (mesh === null) {
+        return;
+      }
 
-    const points = pointsOf(mesh);
+      const points = pointsOf(mesh);
 
-    kinds.forEach(([css, group, lift]) => {
-      const { r, g, b } = new Color(css);
+      kinds.forEach(([css, group, lift]) => {
+        const { r, g, b } = new Color(css);
 
-      points.forEach(([u, y, v], at) => {
-        const c = mesh.colours;
+        points.forEach(([u, y, v], at) => {
+          const c = mesh.colours;
 
-        if (
-          Math.abs(c[at * 3]! - r) < 1e-4 &&
-          Math.abs(c[at * 3 + 1]! - g) < 1e-4 &&
-          Math.abs(c[at * 3 + 2]! - b) < 1e-4
-        ) {
-          // To a hundred-thousandth: two squares' points at one place differ by a 32-bit rounding, but points laid
-          //  as near as 0.00004 apart, where a cell's cut along the land's, are two.
-          const key = `${group}:${(((u % periodU) + periodU) % periodU).toFixed(
-            5
-          )},${v.toFixed(5)}`;
+          if (
+            Math.abs(c[at * 3]! - r) < 1e-4 &&
+            Math.abs(c[at * 3 + 1]! - g) < 1e-4 &&
+            Math.abs(c[at * 3 + 2]! - b) < 1e-4
+          ) {
+            // To a hundred-thousandth: two squares' points at one place differ by a 32-bit rounding, but points laid
+            //  as near as 0.00004 apart, where a cell's cut along the land's, are two.
+            const key = `${group}:${(
+              ((u % periodU) + periodU) %
+              periodU
+            ).toFixed(5)},${v.toFixed(5)}`;
 
-          heights.set(key, (heights.get(key) ?? new Set()).add(y - lift));
-        }
+            heights.set(key, (heights.get(key) ?? new Set()).add(y - lift));
+          }
+        });
       });
+
+      walls.count += pointsColoured(mesh, BRIDGE_COLOURS.stone).length;
+      streets.count += pointsColoured(mesh, ROUTE_COLOURS.street).length;
     });
 
-    walls.count += pointsColoured(mesh, BRIDGE_COLOURS.stone).length;
-    streets.count += pointsColoured(mesh, ROUTE_COLOURS.street).length;
-  });
+    const mismatched = [...heights].filter(
+        ([, ys]) => Math.max(...ys) - Math.min(...ys) > 2e-6
+      ),
+      // How many points are over the land by more than the float's rounding: on a deck.
+      raised = [...heights].filter(([key, ys]) => {
+        const [u, v] = key.split(':')[1]!.split(',').map(Number);
 
-  const mismatched = [...heights].filter(
-      ([, ys]) => Math.max(...ys) - Math.min(...ys) > 2e-6
-    ),
-    // How many points are over the land by more than the float's rounding: on a deck.
-    raised = [...heights].filter(([key, ys]) => {
-      const [u, v] = key.split(':')[1]!.split(',').map(Number);
+        return (
+          key.startsWith('deck') &&
+          Math.min(...ys) > land.heightAt(u!, v!) + 1e-3
+        );
+      }).length;
 
-      return (
-        key.startsWith('deck') && Math.min(...ys) > land.heightAt(u!, v!) + 1e-3
-      );
-    }).length;
-
-  expect(
-    `${topologyId}: where two squares’ roads, railroads and a city’s streets meet, over rivers or not, across the seam too, their decks are at one height; some on bridges, with walls`,
-    [
-      mismatched.slice(0, 3).map(([key]) => key),
-      raised > 0,
-      walls.count > 0,
-      streets.count > 0,
-    ],
-    [[], true, true, true]
-  );
-});
+    expect(
+      `${topologyId}: where two squares’ roads, railroads and a city’s streets meet, over rivers or not, across the seam too, their decks are at one height; some on bridges, with walls`,
+      [
+        mismatched.slice(0, 3).map(([key]) => key),
+        raised > 0,
+        walls.count > 0,
+        streets.count > 0,
+      ],
+      [[], true, true, true]
+    );
+  }
+);
 
 // The rubble of a city destroyed on a square (`SquareOverlay#rubble`), as it breaks down: laid out as a small town, its
 //  streets out to the roads coming in; nothing grows there, no fields, and no city's houses beside it spread onto it.
 //  A square with nothing else on it is laid for it. None at sea or where a Wonder stands. Drawn, it stands lower and
 //  has fewer lots as it goes, from fresh (`broken` 0) to all but gone; how far is kept between 0 and 1.
-{
+if (share(1)) {
   const ruinOn = (
       broken: number,
       {
@@ -11609,14 +11653,18 @@ const coversAt = (
 
 if (failures.length > 0) {
   process.stderr.write(
-    `FAIL overlay: ${
+    `FAIL overlay${part === null ? '' : ` ${part}/${SHARES}`}: ${
       failures.length
     } of ${checks} checks failed\n  ${failures.join('\n  ')}\n`
   );
   process.exit(1);
 }
 
-process.stdout.write(`PASS overlay (${checks} checks)\n`);
+process.stdout.write(
+  `PASS overlay${
+    part === null ? '' : ` ${part}/${SHARES}`
+  } (${checks} checks)\n`
+);
 
 // The cut ends of a stack of logs on flat land: how many triangles there are in their pale, and how many face in
 //  toward the stack's middle rather than out along its logs.
