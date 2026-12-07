@@ -53,14 +53,16 @@ export const loadFailed = ({ id }: Pick<TilesetDescriptor, 'id'>): boolean =>
 /**
  * Draws from `tileset`'s sprites once they are there: for a hosted set (#1063), its sheet fetched and cut up into
  *  `store` (`loadHostedPack`), once; for an imported one, at once, as `installPacks` loaded them. Rejects, saying which
- *  art couldn't be loaded and why, when the sheet can't be, which `loadFailed` says until a later try loads it.
+ *  art couldn't be loaded and why, when the sheet can't be, which `loadFailed` says until a later try loads it. Said in
+ *  the loading bar while it's `waited` for (`loadHostedPack`).
  */
 export const ensureTilesetLoaded = async (
   tileset: TilesetDescriptor,
-  store: AssetStore = assetStore
+  store: AssetStore = assetStore,
+  waited: boolean = true
 ): Promise<void> => {
   try {
-    await store.loadHostedPack(packFor(tileset));
+    await store.loadHostedPack(packFor(tileset), undefined, waited);
     setSheetFailed(tileset.id, null);
   } catch (error) {
     const reason = String((error as Error)?.message ?? error);
@@ -110,7 +112,8 @@ export const startFallbackInterfaceArt = (
 
     return (
       store
-        .loadHostedPack(packFor(own))
+        // Behind the game, which is being played: no loading bar is put over it.
+        .loadHostedPack(packFor(own), undefined, false)
         // Loaded: whatever an earlier try said, it's there now.
         .then(() => setSheetFailed(own.id, null))
         .catch((error) => {
@@ -138,7 +141,8 @@ export const startFallbackInterfaceArt = (
  */
 const loadMapInterfaceArt = async (
   map: TilesetDescriptor,
-  store: AssetStore
+  store: AssetStore,
+  waited: boolean = true
 ): Promise<void> => {
   const own = ownInterfaceArt();
 
@@ -147,7 +151,7 @@ const loadMapInterfaceArt = async (
   }
 
   try {
-    await store.loadHostedPack(packFor(own));
+    await store.loadHostedPack(packFor(own), undefined, waited);
     setSheetFailed(own.id, null);
   } catch (error) {
     console.error(`Could not load the ${own.id} set's sheet.`, error);
@@ -279,8 +283,10 @@ export const useMapArt = async (
     throw new Error(`No ${id} set is installed for the ${grid} grid.`);
   }
 
-  await ensureTilesetLoaded(tileset, store);
-  await loadMapInterfaceArt(tileset, store);
+  // Chosen in the library, which says for itself that it's being fetched, and lets another be chosen meanwhile: no
+  //  loading bar is put over it, or over the game it may have been opened from.
+  await ensureTilesetLoaded(tileset, store, false);
+  await loadMapInterfaceArt(tileset, store, false);
 
   if (stillWanted()) {
     chooseMapTileset(grid, id);

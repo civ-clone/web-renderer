@@ -324,7 +324,9 @@
   --ui-rate-luxury: #d777c6;
   --ui-rate-science: #6aa6e8;
 
-  .window {
+  // And the loading bar, drawn as a window is.
+  .window,
+  dialog.loading {
     @include light();
   }
 }

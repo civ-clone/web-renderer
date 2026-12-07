@@ -1,5 +1,9 @@
 import { Record, Store } from '@civ-clone/ui-platform/Store';
 import {
+  ProgressTask,
+  beginProgress,
+} from '@civ-clone/ui-platform/lib/progress';
+import {
   AssetPack,
   HostedSheet,
   PackMetadata,
@@ -161,6 +165,48 @@ const fetched = async <T>(
   return read(response);
 };
 
+/** Told how much of a sheet has come, of how much, as it's fetched. */
+export type FetchProgress = (done: number, total: number) => void;
+
+/**
+ * `response`, telling `told` how much of its body has come as it's read (#1715), where it says how much there is and
+ *  what comes is what it counted: a body the server compressed is counted compressed, and read as more. Otherwise as
+ *  it is, and `told` hears nothing.
+ */
+const counted = (response: Response, told: FetchProgress): Response => {
+  const total = Number(response.headers.get('Content-Length'));
+
+  if (
+    response.body === null ||
+    !Number.isFinite(total) ||
+    total <= 0 ||
+    response.headers.has('Content-Encoding') ||
+    typeof TransformStream === 'undefined'
+  ) {
+    return response;
+  }
+
+  let done = 0;
+
+  return new Response(
+    response.body.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller): void {
+          done += chunk.byteLength;
+          told(done, total);
+
+          controller.enqueue(chunk);
+        },
+      })
+    ),
+    {
+      headers: response.headers,
+      status: response.status,
+      statusText: response.statusText,
+    }
+  );
+};
+
 /**
  * What `read` makes of the response to fetching `url`, a hosted set's sheet or index (#1063), once it has come, said
  *  it's there, and been read whole. Rejects for one that isn't all there within `timeout` ms, its body too.
@@ -233,12 +279,13 @@ const isSheetIndex = (index: unknown, id: string): index is SheetIndex => {
  *  fetched, the sheet decoded (`decodeSprite`), and each sprite the pack lists cut out of it (`cutSprite`), all within
  *  `timeout` ms. Nothing is read from or written to the browser's storage, so it loads with storage blocked (#850).
  *  Rejects when the sheet or its index can't be fetched or read in time; a sprite the index doesn't have is left out,
- *  and drawn as missing.
+ *  and drawn as missing. `told` hears how much of the sheet has come, where that can be counted (#1715).
  */
 export const loadHosted = (
   pack: AssetPack,
   hosted: HostedSheet,
-  timeout: number = HOSTED_TIMEOUT
+  timeout: number = HOSTED_TIMEOUT,
+  told: FetchProgress = (): void => {}
 ): Promise<Map<string, CanvasImageSource>> => {
   // What it's doing, for a timeout to say which step held it up (#1114).
   const step = { doing: 'being fetched' };
@@ -246,7 +293,7 @@ export const loadHosted = (
   return withinTime(
     `The ${pack.id} set's sheet`,
     timeout,
-    (signal) => cutHosted(pack, hosted, signal, step),
+    (signal) => cutHosted(pack, hosted, signal, step, told),
     () => step.doing
   );
 };
@@ -255,10 +302,11 @@ const cutHosted = async (
   pack: AssetPack,
   { sheet, index }: HostedSheet,
   signal: AbortSignal,
-  step: { doing: string }
+  step: { doing: string },
+  told: FetchProgress
 ): Promise<Map<string, CanvasImageSource>> => {
   const [blob, json] = await Promise.all([
-    fetched(sheet, (response) => response.blob(), signal),
+    fetched(sheet, (response) => counted(response, told).blob(), signal),
     fetched(index, (response): Promise<unknown> => response.json(), signal),
   ]);
 
@@ -331,6 +379,8 @@ export class AssetStore extends Store<{
   // The hosted sets' sprites, by set id, once each one's sheet has loaded (`loadHostedPack`), and each one loading.
   #hosted = new Map<string, Map<string, CanvasImageSource>>();
   #hostedLoading = new Map<string, Promise<void>>();
+  // What the loading bar is told of each one's sheet as it comes (#1715), for each thing waiting on it.
+  #hostedWaits = new Map<string, Set<ProgressTask>>();
   // The sprites drawn in code (`setDrawn`), by key.
   #drawn = new Map<string, DrawnSprite>();
   #loads = 0;
@@ -467,11 +517,13 @@ export class AssetStore extends Store<{
   /**
    * Fetches `pack`'s sheet, a hosted set's (#1063), and draws from its sprites from then on: once, however often it's
    *  asked, until it fails, when it can be asked again. Rejects, saying why, when the sheet can't be loaded within
-   *  `timeout` ms (`loadHosted`). Resolves at once for a pack that isn't hosted.
+   *  `timeout` ms (`loadHosted`). Resolves at once for a pack that isn't hosted. Said in the loading bar (#1715) while
+   *  it's `waited` for, with how much of the sheet has come: not one fetched behind a game that's being played.
    */
   loadHostedPack(
     pack: AssetPack,
-    timeout: number = HOSTED_TIMEOUT
+    timeout: number = HOSTED_TIMEOUT,
+    waited: boolean = true
   ): Promise<void> {
     const { id, hosted } = pack;
 
@@ -479,9 +531,16 @@ export class AssetStore extends Store<{
       return Promise.resolve();
     }
 
+    // Whoever waits for it, however many, and whichever of them began it.
+    const waits = this.#hostedWaits.get(id) ?? new Set<ProgressTask>();
+
+    this.#hostedWaits.set(id, waits);
+
     const loading =
       this.#hostedLoading.get(id) ??
-      loadHosted(pack, hosted, timeout).then(
+      loadHosted(pack, hosted, timeout, (done, total) =>
+        waits.forEach((task) => task.update(done, total))
+      ).then(
         (sprites) => {
           this.#hosted.set(id, sprites);
           this.#hostedLoading.delete(id);
@@ -497,7 +556,18 @@ export class AssetStore extends Store<{
 
     this.#hostedLoading.set(id, loading);
 
-    return loading;
+    if (!waited) {
+      return loading;
+    }
+
+    const task = beginProgress('Loading.art');
+
+    waits.add(task);
+
+    return loading.finally((): void => {
+      waits.delete(task);
+      task.end();
+    });
   }
 
   /** Whether `pack`'s sheet, a hosted set's, has loaded (`loadHostedPack`). */

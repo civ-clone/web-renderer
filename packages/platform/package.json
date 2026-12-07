@@ -13,6 +13,7 @@
     "./lib/glyphs": "./lib/glyphs.ts",
     "./lib/interfaceMode": "./lib/interfaceMode.ts",
     "./lib/mappedKey": "./lib/mappedKey.ts",
+    "./lib/progress": "./lib/progress.ts",
     "./lib/singleChoice": "./lib/singleChoice.ts"
   },
   "peerDependencies": {

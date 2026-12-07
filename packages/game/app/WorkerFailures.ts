@@ -1,5 +1,6 @@
 import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
 import Transport from '@civ-clone/ui-client/Transport';
+import { endAllProgress } from '@civ-clone/ui-platform/lib/progress';
 import { t } from 'i18next';
 
 export interface WorkerFailuresDeps {
@@ -27,6 +28,9 @@ export const WorkerFailures = {
     const showing = new Map<string, NotificationWindow>(),
       show = (message: string, notAnswering?: boolean): void => {
         const saying = `${notAnswering ? 'quiet' : 'error'}|${message}`;
+
+        // Whatever was waited for isn't coming, or not soon: the loading bar (#1715) would be over what this says.
+        endAllProgress();
 
         // Said, and still on the page: once is enough (#859).
         if (showing.get(saying)?.element().isConnected) {
@@ -60,6 +64,8 @@ export const WorkerFailures = {
         ),
         // The page put its menu away to load, and the save is gone from where it waited: a reload is the menu again.
         transport.receive('loadFailed', ({ message }): void => {
+          endAllProgress();
+
           alert(
             t('SavedGame.could-not-load', {
               error: message,

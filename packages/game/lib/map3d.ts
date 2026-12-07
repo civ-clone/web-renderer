@@ -7,6 +7,7 @@
 //  (`sayMapArtFellBack`).
 
 import { t } from 'i18next';
+import { beginProgress } from '@civ-clone/ui-platform/lib/progress';
 import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
 import build from '@civ-clone/ui-client/lib/build';
 import hostedModelSets from '@civ-clone/ui-models-hosted';
@@ -190,6 +191,8 @@ export const prepareMap3D = async ({
     return;
   }
 
+  const waiting = beginProgress('Loading.map-3d');
+
   try {
     loading ??= load();
     factory = await loading;
@@ -198,6 +201,8 @@ export const prepareMap3D = async ({
     // Tried again by the next start, if there is one.
     loading = null;
     tell(t('Map3D.not-loaded'));
+  } finally {
+    waiting.end();
   }
 };
 

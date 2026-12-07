@@ -12,6 +12,11 @@ import './lib/classicInterface';
 import './lib/artPacks';
 
 import {
+  ProgressState,
+  currentProgress,
+  onProgress,
+} from '@civ-clone/ui-platform/lib/progress';
+import {
   AssetStore,
   cutSprite,
   fetchHosted,
@@ -867,6 +872,85 @@ const ids = (tilesets: TilesetDescriptor[]): string[] =>
       ],
       [[], true, [], 2, 2]
     );
+  }
+
+  // What the loading bar is told (#1715): a sheet waited for is said, with how much of it has come where the server
+  //  says how much there is; one fetched behind a game is not; and a wait is over however the fetch ends.
+  {
+    const fetching = (globalThis as any).fetch,
+      heard: (ProgressState | null)[] = [],
+      stop = onProgress((state) => heard.push(state)),
+      store = new AssetStore(civ1, [fixturePack]);
+
+    (globalThis as any).fetch = async (url: string): Promise<Response> => {
+      const response: Response = await fetching(url);
+
+      return url.endsWith('.png')
+        ? new Response(response.body, {
+            headers: { 'Content-Length': String(fixture.png.byteLength) },
+          })
+        : response;
+    };
+
+    await store.load();
+    heard.length = 0;
+
+    const behind = store.loadHostedPack(fixturePack, undefined, false);
+
+    expect(
+      'a sheet fetched behind a game is not said',
+      currentProgress(),
+      null
+    );
+
+    const waited = store.loadHostedPack(fixturePack);
+
+    expect(
+      'the same sheet, once somebody waits for it, is',
+      currentProgress()?.stage,
+      'Loading.art'
+    );
+
+    await Promise.all([behind, waited]);
+
+    expect(
+      'with all of it counted as it came, and nothing waited for once it has',
+      [
+        heard.some(
+          (state) =>
+            state?.done === fixture.png.byteLength &&
+            state?.total === fixture.png.byteLength
+        ),
+        currentProgress(),
+        fixtureSprite('a').width,
+      ],
+      [true, null, 2]
+    );
+
+    const failing = new AssetStore(civ1, [fixturePack]);
+
+    await failing.load();
+    offline = true;
+
+    const failed = failing.loadHostedPack(fixturePack).then(
+      () => 'loaded',
+      () => 'failed'
+    );
+
+    expect(
+      'a sheet that will fail is waited for',
+      currentProgress()?.stage,
+      'Loading.art'
+    );
+    expect(
+      'and no longer once it has',
+      [await failed, currentProgress()],
+      ['failed', null]
+    );
+
+    offline = false;
+    (globalThis as any).fetch = fetching;
+    stop();
   }
 
   // Storage blocked (#850): the imported packs' sprites are left out, and the hosted set's still load.

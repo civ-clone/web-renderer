@@ -844,6 +844,12 @@ const main = async () => {
           (await page.run(`return window.smokePage;`)) === 'kept'
         );
         check(
+          `${mode}: with the loading bar on the page, and put away`,
+          (await page.run(
+            `const bar = document.querySelectorAll('dialog.loading'); return bar.length === 1 && !bar[0].open;`
+          )) === true
+        );
+        check(
           `${mode}: and a report opens once for one press, not once for each game there has been`,
           (await answers(page, 'F1', 'city-status')) === 1,
           JSON.stringify(await page.run(openWindows))

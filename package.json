@@ -61,6 +61,7 @@
     "test:glyphs": "node tools/glyphs.js",
     "test:glyph-sheet": "node tools/run-suite.js ui glyphSheet",
     "test:controls": "node tools/controls.js",
+    "test:loading-bar": "node tools/run-suite.js ui loadingBar",
     "test:progress-bar": "node tools/run-suite.js ui progressBar",
     "test:stat-pill": "node tools/run-suite.js ui statPill",
     "test:tooltip": "node tools/run-suite.js ui tooltip",

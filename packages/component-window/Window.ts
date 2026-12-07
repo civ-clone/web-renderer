@@ -1,3 +1,4 @@
+import { holdProgress } from '@civ-clone/ui-platform/lib/progress';
 import { TransientElement, ITransientElement } from './TransientElement';
 import { s } from '@dom111/element';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
@@ -95,6 +96,8 @@ export class Window
   // The keys are bound the first time the window is shown, and stay bound: bound again each time, a window shown
   //  twice answered one Escape twice, running its cancel twice (#869).
   #closeBound: boolean = false;
+  // Lets the loading bar back (#1715), where it stood aside for this window (`holdProgress`).
+  #releaseProgress: (() => void) | null = null;
   #title: string;
   // What the window looks like around its body, which the interface says (#860): chosen once, as the window is made.
   #chrome: WindowChrome = windowChrome.current()({
@@ -131,13 +134,21 @@ export class Window
     //  properly. After `close()` the dialog has already gone, and listeners only ever hear `close()`'s own event.
     this.on('close', (event) => {
       // The `?debug=1` panel's "close open dialogs" means it: the native close goes to the listeners as it always did.
-      if (event instanceof CustomEvent || this.element().dataset.forceClose) {
+      if (event instanceof CustomEvent) {
+        return;
+      }
+
+      if (this.element().dataset.forceClose) {
+        this.#letProgressBack();
+
         return;
       }
 
       event.stopImmediatePropagation();
 
       if (!this.element().isConnected) {
+        this.#letProgressBack();
+
         return;
       }
 
@@ -323,6 +334,12 @@ export class Window
     });
   }
 
+  // The window has gone, however it went: the loading bar comes back, if it stood aside for it (#1715).
+  #letProgressBack(): void {
+    this.#releaseProgress?.();
+    this.#releaseProgress = null;
+  }
+
   close(): void {
     // Once is enough: a list chosen from closes itself, and the caller often closes it again from its choice, and its
     //  close listeners would run again (#599).
@@ -333,6 +350,8 @@ export class Window
     this.#closed = true;
 
     this.#chrome.closing();
+
+    this.#letProgressBack();
 
     this.element().close();
     this.remove();
@@ -355,17 +374,28 @@ export class Window
   override display(focus = this.options.autofocus): void {
     this.#closed = false;
 
-    this.#chrome.opening();
+    // Shown while something is waited for (a game still starting asks a question; a notice says what went wrong), it
+    //  has to be seen and answered: the loading bar, a modal over everything, stands aside until it closes (#1715).
+    this.#releaseProgress ??= holdProgress();
 
-    super.display();
+    try {
+      this.#chrome.opening();
 
-    if (!this.#closeBound) {
-      this.#closeBound = true;
+      super.display();
 
-      this.bindClose();
+      if (!this.#closeBound) {
+        this.#closeBound = true;
+
+        this.bindClose();
+      }
+
+      this.showDialog();
+    } catch (error) {
+      // Not shown after all: nothing for the bar to stand aside for.
+      this.#letProgressBack();
+
+      throw error;
     }
-
-    this.showDialog();
 
     if (!focus) {
       return;
