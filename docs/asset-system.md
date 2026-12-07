@@ -285,7 +285,7 @@ own, as before.
   such image smoothed, wherever a sheet's sprite is shown as its pixels. The city banners, drawn on a canvas, fit the
   drawing to its place and smooth it (`drawnSpriteImage`).
 - **Not yet:** the people, the buildings' pictures and the status meters are the art's own; and a 2D map drawn while
-  the 3D map is in use (the classic city screen's squares) draws the art's own yield icons on it.
+  the 3D map is in use (the classic city screen's squares) draws the art's own yield icons on it (#1703, #1704).
 
 ## Sprite overlays
 
