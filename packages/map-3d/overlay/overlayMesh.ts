@@ -3382,6 +3382,7 @@ const docks = (layer: Layer, plan: CityPlan): void => {
         : pierOf(layer.place, quay, plan.seed, {
             channels: layer.channels,
             sea: plan.sea,
+            beside: plan.piersBeside ?? [],
           });
 
   if (pier === null) {

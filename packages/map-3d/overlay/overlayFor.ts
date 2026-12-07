@@ -8,7 +8,7 @@
 //  diamond neighbours alike. What's there is the engine's to say: this only draws it.
 
 import type { AqueductSource } from './aqueducts';
-import type { PierSide } from './docks';
+import type { PierBeside, PierSide } from './docks';
 import type { WonderSiteKind } from '@civ-clone/ui-models-builtin/wonders';
 import landmarksOf from './landmarks';
 import type { BuildingStyle, Player, Tile } from '@civ-clone/ui-protocol/types';
@@ -35,6 +35,10 @@ export type OverlayNeighbour = {
   //  down to (`quayOf`), by its offset from the sea square, [0, 0] for that one, and the side of the street it's on.
   //  None where it has none, or the quay's neither that square nor one of its neighbours.
   pier?: { quay: readonly [number, number]; side: PierSide } | null;
+  // Beside a city with docks, the pier of a city with docks on this neighbour that's laid first, which its own keeps
+  //  clear of (#1468): where it starts and ends, from this neighbour's middle. None where it has none, or it's laid
+  //  after.
+  pierBeside?: Pick<PierBeside, 'from' | 'to'>;
   // Where one of your cities' Wonders stands on it (`wonders.ts`): none of its woods run across to it.
   wonder?: true;
 };
@@ -258,7 +262,17 @@ export const overlayFor = (
   further: readonly OverlayNeighbour[] = []
 ): SquareOverlay | null => {
   // What runs across it, kept clear of the ways units walk into it, as a wall is.
-  const runs = wall !== null || aqueduct !== null;
+  const runs = wall !== null || aqueduct !== null,
+    // The piers of the cities beside a city that are laid before its own (`CityPlan#piersBeside`).
+    piersBesideOf = (
+      around: readonly OverlayNeighbour[]
+    ): { piersBeside?: PierBeside[] } => {
+      const piers = around.flatMap(({ offset, pierBeside }) =>
+        pierBeside === undefined ? [] : [{ city: offset, ...pierBeside }]
+      );
+
+      return piers.length === 0 ? {} : { piersBeside: piers };
+    };
 
   if (tile.city) {
     const city = tile.city;
@@ -319,6 +333,7 @@ export const overlayFor = (
         ...(city.player && hasColours(city.player)
           ? { colours: coloursOf(city.player) }
           : {}),
+        ...piersBesideOf(neighbours),
       },
       suburbs: [],
       beside: [],

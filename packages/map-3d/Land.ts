@@ -57,7 +57,7 @@ import overlayMesh, {
   roadHalf,
   routeWays,
 } from './overlay/overlayMesh';
-import { Pier, PierSide, pierOf, pierReach } from './overlay/docks';
+import { Pier, PierBeside, PierSide, pierOf, pierReach } from './overlay/docks';
 import { junctionOf } from './overlay/junctions';
 import { BankPlace, bankEnd, bankJunction } from './overlay/banks';
 import {
@@ -1066,6 +1066,15 @@ class Land {
             ...(!tile.city && neighbour.city && has(neighbour.city, 'Harbour')
               ? { pier: this.#pierFrom(x, y, at[0], at[1]) }
               : {}),
+            // On a city's square, the pier of a city with docks beside it that's laid first, by row and then across
+            //  it, which its own keeps clear of (#1468). Laid first, that one asks only for those laid before it.
+            ...(tile.city &&
+            has(tile.city, 'Harbour') &&
+            neighbour.city &&
+            has(neighbour.city, 'Harbour') &&
+            (at[1] < y || (at[1] === y && at[0] < x))
+              ? this.#pierBeside(at[0], at[1])
+              : {}),
           } as OverlayNeighbour,
         ];
       }),
@@ -1921,7 +1930,13 @@ class Land {
     }
 
     const topology = this.#world.topology(),
-      { pier, quay } = this.#pierOf(cx, cy, plan.seed, plan.sea),
+      { pier, quay } = this.#pierOf(
+        cx,
+        cy,
+        plan.seed,
+        plan.sea,
+        plan.piersBeside ?? []
+      ),
       way =
         quay === undefined || pier === null
           ? undefined
@@ -1943,16 +1958,46 @@ class Land {
       : { quay: offset, side: pier.side };
   }
 
-  // The pier of the city at (`cx`, `cy`), seeded `seed`, with the sea at `sea` beside it, as `docks` lays it, or none,
-  //  and its quay (`quayOf`): as it was laid last, where its plan's as it was then and the land's not moved since.
+  // The pier of the city with docks at (`cx`, `cy`), from its middle, for a city beside it whose own keeps clear of it
+  //  (`OverlayNeighbour#pierBeside`): none where it has none.
+  #pierBeside(cx: number, cy: number): Pick<OverlayNeighbour, 'pierBeside'> {
+    const plan = this.#overlayAt(cx, cy)?.city ?? null;
+
+    if (plan === null || plan.docks !== true) {
+      return {};
+    }
+
+    const { pier } = this.#pierOf(
+        cx,
+        cy,
+        plan.seed,
+        plan.sea,
+        plan.piersBeside ?? []
+      ),
+      [mu, mv] = this.layout.centre(cx, cy);
+
+    return pier === null
+      ? {}
+      : {
+          pierBeside: {
+            from: [pier.from[0] - mu, pier.from[1] - mv],
+            to: [pier.to[0] - mu, pier.to[1] - mv],
+          },
+        };
+  }
+
+  // The pier of the city at (`cx`, `cy`), seeded `seed`, with the sea at `sea` beside it and the piers it keeps clear
+  //  of `beside`, as `docks` lays it, or none, and its quay (`quayOf`): as it was laid last, where its plan's as it was
+  //  then and the land's not moved since.
   #pierOf(
     cx: number,
     cy: number,
     seed: number,
-    sea: readonly (readonly [number, number])[]
+    sea: readonly (readonly [number, number])[],
+    beside: readonly PierBeside[]
   ): { pier: Pier | null; quay: readonly [number, number] | undefined } {
     const key = `${cx},${cy}`,
-      plan = JSON.stringify([seed, sea]),
+      plan = JSON.stringify([seed, sea, beside]),
       kept = this.#piers.get(key);
 
     if (kept !== undefined && kept.plan === plan) {
@@ -1983,6 +2028,7 @@ class Land {
           : pierOf(place, quay, seed, {
               channels: channelsOf(this.#relief.coursesAt(cx, cy)),
               sea,
+              beside,
             });
 
     this.#piers.set(key, { plan, pier, quay });

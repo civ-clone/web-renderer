@@ -6,6 +6,7 @@
 import {
   DOCKS,
   DOCK_LOOKS,
+  PIERS_APART,
   PIER_HEAD,
   TIMBER,
   dockLookOf,
@@ -324,6 +325,35 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       null,
       near(Math.hypot(Math.SQRT2 - DOCKS.stand, DOCKS.aside)),
     ]
+  );
+}
+
+// Clear of the pier of a city beside it that's laid first (#1468): on the other side of its street where that one
+//  would cross it, or none where it would cross both; as it was where that one's further off.
+{
+  const place = placeAt(0.5),
+    // A pier as laid from the city beside it, to the east, from that city's middle.
+    beside = ({ from, to }: { from: Point; to: Point }, shift = 0) => ({
+      city: [1, 0] as const,
+      from: [from[0] - 6.5 + shift, from[1] - 5.5] as const,
+      to: [to[0] - 6.5 + shift, to[1] - 5.5] as const,
+    }),
+    sideOf = (pier: ReturnType<typeof pierOf>) =>
+      pier === null ? null : pier.side;
+
+  expect(
+    'a pier on the other side of its street from the pier of a city beside it laid first, none where both sides are in the way, as it was where that one’s off',
+    [
+      sideOf(pierOf(place, [0, 1], 1, { beside: [beside(left)] })),
+      sideOf(pierOf(place, [0, 1], 2, { beside: [beside(right)] })),
+      pierOf(place, [0, 1], 1, { beside: [beside(left), beside(right)] }),
+      sideOf(
+        pierOf(place, [0, 1], 1, {
+          beside: [beside(left, -(PIERS_APART + DOCKS.aside * 2 + 0.01))],
+        })
+      ),
+    ],
+    [right.side, left.side, null, left.side]
   );
 }
 
@@ -679,7 +709,8 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       topologyId: TopologyId,
       sea: (x: number, y: number) => boolean,
       at: Point,
-      harbour: boolean,
+      // Whether its cities have Harbours, or, by index, which do.
+      harbour: boolean | readonly number[],
       fish: boolean,
       terrainAt: (x: number, y: number) => string,
       // Other cities, as `at`'s, on these squares.
@@ -729,7 +760,11 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
           growth: { size: 8 },
           // Modern, so its pier has a head across its end, the widest it's built.
           player: { era: 'modern' },
-          improvements: harbour ? [{ _: 'Harbour' }] : [],
+          improvements: (
+            typeof harbour === 'boolean' ? harbour : harbour.includes(index)
+          )
+            ? [{ _: 'Harbour' }]
+            : [],
         };
       });
 
@@ -1184,6 +1219,58 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       'two cities side by side with Harbours are each laid, neither asking for the other’s pier while laying its own',
       faults,
       []
+    );
+
+    // Side by side, on the square grid, the sea in the corner between them and below (#1468): the one to the west's
+    //  pier, to that corner, laid first, as it is without the other's; the other's, straight down, which would cross
+    //  it, on the other side of its street, clear of it.
+    const sea = (x: number, y: number) => y >= 10 || (x === 9 && y === 9),
+      [none, first, second, both] = [[], [0], [1], [0, 1]].map((harbours) => {
+        const { land, world } = landOf(
+          'square',
+          sea,
+          [8, 8],
+          harbours,
+          false,
+          () => 'Grassland',
+          [[9, 8]]
+        );
+
+        return pointsOf(land, world, [9, 9]);
+      }) as [
+        Map<string, Point>,
+        Map<string, Point>,
+        Map<string, Point>,
+        Map<string, Point>
+      ],
+      // The top of a deck added to `to`, from `from`.
+      deck = (from: Map<string, Point>, to: Map<string, Point>) =>
+        [...to]
+          .filter(
+            ([key]) =>
+              !from.has(key) && Number(key.split(',')[1]) === DOCKS.deck
+          )
+          .map(([, point]) => point),
+      apart = (a: Point[], b: Point[]) =>
+        Math.min(
+          ...a.flatMap((p) =>
+            b.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]))
+          )
+        ),
+      firsts = deck(none, first),
+      alone = deck(none, second),
+      moved = deck(first, both);
+
+    expect(
+      'two cities side by side with Harbours, the sea in the corner between them: the one laid first keeps its pier, the other’s goes on the other side of its street, clear of it',
+      [
+        firsts.length > 0 && alone.length > 0 && moved.length > 0,
+        apart(firsts, alone) < PIERS_APART - PIER_HEAD.across,
+        // All that's laid with the first's alone is there with both, but what makes way for the other's pier.
+        [...first].every(([key]) => none.has(key) || both.has(key)),
+        apart(firsts, moved) >= PIERS_APART - PIER_HEAD.across - 1e-6,
+      ],
+      [true, true, true, true]
     );
   }
 }

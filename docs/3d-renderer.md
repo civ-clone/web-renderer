@@ -2355,7 +2355,10 @@ Landmark buildings replace ordinary lots near the middle:
       beside it ahead of its middle, so fewer ships sailing out to those pass over it, then the side the city's seed
       has it;
     - and where there's no room on that side, as where Hills or Mountains beside the quay push the coast out, on the
-      other.
+      other;
+    - and where it would come within 0.12 of the pier of a city beside it with docks that's laid first, the one in an
+      earlier row, or earlier in the same row, on the other side, or none where both are in the way (`piersBeside`,
+      #1468). That one's laid without regard to it, so it's decided alike from either city and from the sea.
   - **Nearest:** it starts no nearer than where its deck clears the outer face of the walls (0.445 from the middle)
     and the room the city's buildings keep round a unit in front of them (0.254 round where it stands), and a step more
     for the piles at its end (`nearestOf`). That's 0.43 out along its line, or up to 0.48 where the room in front is in
@@ -2403,7 +2406,6 @@ Landmark buildings replace ordinary lots near the middle:
       the quay's middle; a Trireme's oars, sailing along the street; and a Carrier's flight deck, at the quay or sailing
       along the street, over its head. A Trireme's oars reach a little past the deck's inner edge, so they cut the
       foot of a beacon as it sails past.
-    - Two cities side by side, a corner of the sea between them, can have their piers cross (#1468).
     - On a city whose own land is low, as Swamp or River can be, the land's under the water as far in as the pier
       may start, so it starts there, short of the dry land.
     - Its shore's found along its middle, so where it starts on a corner, its deck's landward end can lie over the
