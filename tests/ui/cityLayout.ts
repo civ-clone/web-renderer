@@ -19,6 +19,7 @@ import City from '@civ-clone/ui-city/components/City';
 import classicCityLayout from '@civ-clone/ui-interface-classic/components/classicCityLayout';
 import modernCityLayout from '@civ-clone/ui-interface-modern/components/CityLayout';
 import { City as CityData, GameData } from '@civ-clone/ui-protocol/types';
+import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
@@ -1056,6 +1057,146 @@ const run = async (): Promise<void> => {
 
     // Worked by another city: it says so.
     north.workedBy = { id: 'City-Other' };
+
+    // Opened onto the map (#1444), where the map can show a city through an opening in the screen, as the 3D map can:
+    //  the middle column is the opening, a button for each of the city's squares in it, each given to the map with
+    //  where its square is on the world, and the city's own map after it, for where the screen's laid out with no
+    //  opening; a press on one works its square; the map's told again as the city's drawn again, and that the screen
+    //  has closed. Where the map's showing another screen's city, and for a rival's city, the screen has its own map
+    //  alone; and the classic screen keeps its own.
+    {
+      const shown: [string, string[], number][] = [],
+        held = { made: 0, released: 0, taken: false },
+        onMap = {
+          ...portal,
+          holdCity: () => {
+            held.made++;
+
+            return {
+              show: (
+                city: CityData,
+                opening: HTMLElement,
+                squares: { x: number; y: number; button: HTMLElement }[]
+              ) => {
+                if (held.taken) {
+                  return false;
+                }
+
+                shown.push([
+                  city.name,
+                  squares.map(({ x, y }) => `${x},${y}`),
+                  squares.filter(
+                    ({ button }) =>
+                      button.parentElement?.parentElement === opening
+                  ).length,
+                ]);
+
+                return true;
+              },
+              release: () => void held.released++,
+            };
+          },
+        } as unknown as Portal,
+        centreOf = (screen: City): string[] =>
+          Array.from(
+            screen.element().querySelector('.ui-city-centre, .city-map')!
+              .children
+          ).map(({ className }) => className),
+        opened = new City(mapped([centre, east]), onMap, transport, {
+          layout: modernCityLayout,
+        }),
+        inOpening = (): HTMLButtonElement[] =>
+          Array.from(
+            opened.element().querySelectorAll('.ui-city-opening .city-square')
+          );
+
+      sent = [];
+      click(
+        inOpening().find(
+          ({ dataset }) => dataset.x === '2' && dataset.y === '3'
+        )!
+      );
+
+      const pressed = sent.splice(0),
+        drawn = [
+          centreOf(opened),
+          inOpening().map(({ dataset }) => dataset.focusKey),
+          shown.splice(0),
+        ];
+
+      // Drawn again, as it is for each update: the layout's own drawing, with the screen's hold on the map.
+      const noop = (): void => {};
+
+      opened.update(
+        modernCityLayout.render(mapped([centre, south]), {
+          portal: onMap,
+          transport,
+          readOnly: false,
+          onMap: (onMap as MapPortal).holdCity!(),
+          chooseProduction: noop,
+          completeProduction: noop,
+          sellImprovement: noop,
+          changeSpecialist: noop,
+          toggleAuto: noop,
+          step: noop,
+          rename: noop,
+        })
+      );
+
+      const again = shown.splice(0).map(([name, , buttons]) => [name, buttons]);
+
+      opened.close();
+
+      const closed = { ...held };
+
+      held.taken = true;
+
+      const second = new City(mapped([centre]), onMap, transport, {
+          layout: modernCityLayout,
+        }),
+        rivals = new City(mapped([centre]), onMap, transport, {
+          layout: modernCityLayout,
+          readOnly: true,
+        }),
+        made = held.made;
+
+      held.taken = false;
+
+      const classic = new City(mapped([centre]), onMap, transport, {
+          layout: classicCityLayout,
+        }),
+        others = [
+          centreOf(second),
+          centreOf(rivals),
+          made,
+          classic.element().querySelectorAll('.ui-city-opening').length,
+          shown.length,
+        ];
+
+      [second, rivals, classic].forEach((screen) => screen.close());
+
+      expect(
+        'a screen opened onto the map: its middle column is the opening, then its own map; a button for each of its squares in the opening, kept apart from its own map’s, given to the map with where each is; a press works the square; told again as it’s drawn again; told once that it’s closed; a second screen and a rival’s have their own map alone, the rival’s never asking; and the classic screen has no opening',
+        [drawn, pressed, again, closed.released, others],
+        [
+          [
+            ['ui-city-opening', 'city-map'],
+            [
+              'map-square:1,2',
+              'map-square:2,1',
+              'map-square:2,2',
+              'map-square:2,3',
+              'map-square:3,2',
+            ],
+            [['Mari', ['1,2', '2,1', '2,2', '2,3', '3,2'], 5]],
+          ],
+          [{ name: 'ChangeWorkedTile', id: 'City-M', tile: 'Tile-2-3' }],
+          [['Mari', 5]],
+          1,
+          [['city-map'], ['city-map'], 3, 0, 0],
+        ]
+      );
+    }
 
     const first = mapped([centre, east]),
       mapScreen = openCity(first, portal, transport),
