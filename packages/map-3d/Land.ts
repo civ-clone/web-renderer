@@ -68,7 +68,7 @@ import {
   linkKey,
   onTrunk,
 } from './overlay/routeLinks';
-import { Site, quayOf } from './overlay/sprawl';
+import { FAR_SUBURBS_FROM, Site, quayOf } from './overlay/sprawl';
 import { AqueductPiece, aqueductRuns } from './overlay/aqueducts';
 import wonderSites, {
   WallPiece,
@@ -165,6 +165,9 @@ class Land {
   #squaresByChunk: Map<string, [number, number][]> | null = null;
   // What was last laid on each square, by `x,y`, as `overlayFor` said: a chunk's made again only when one changes.
   #laid = new Map<string, string>();
+  // The squares whose city has had houses laid along the roads two out from it (`#furtherCities`), as they're laid
+  //  again when it's gone, even before its own square ever is.
+  #farFrom = new Set<string>();
   // The site each Wonder (on land or at sea) was last laid on, by its square's `x,y` (`layOverlay`).
   #wonderFootings = new Map<string, Site>();
   // Each chunk's overlay as it was last made, by `i,j`, with the towns shown and with them hidden: taken again rather
@@ -534,12 +537,20 @@ class Land {
       //  change which are drawn far off, so the squares at the ends of any drawn or no longer are laid again too.
       relinked = this.#relinked(squares.length === 0 || always, squares);
 
+    // A world replaced has every square laid again, so which cities have had houses laid two out is found again too.
+    if (squares.length === 0) {
+      this.#farFrom.clear();
+    }
+
     // What's laid on them and beside them, as roads join their neighbours, where it's changed: every square's, for a
     //  world replaced with none released.
     this.#layAgain(
       squares.length === 0
         ? [...this.#chunksOfSquares().values()].flat()
-        : this.#besides([...squares, ...moved, ...relinked])
+        : [
+            ...this.#besides([...squares, ...moved, ...relinked]),
+            ...this.#outFromCities(squares),
+          ]
     );
 
     if (terrain.length === 0) {
@@ -594,7 +605,11 @@ class Land {
     this.#townsShown = shown;
     this.#focus = [u, v];
     // The links drawn, as roads into a city are, with the towns shown and not.
-    this.#layAgain(this.#besides([...towns, ...this.#relinked(true, [])]));
+    this.#layAgain([
+      ...this.#besides([...towns, ...this.#relinked(true, [])]),
+      // And their houses along the roads two out.
+      ...this.#outFromCities(towns),
+    ]);
   }
 
   /**
@@ -922,13 +937,21 @@ class Land {
       this.#making = null;
 
       // Kept as it's laid with the towns as they are now, for `t` to take again: one with no town on or beside its
-      //  squares is laid the same either way, so it's kept for both, and no other kept for it lingers.
+      //  squares, nor two out from a road on them (`SuburbPlan#far`), is laid the same either way, so it's kept for
+      //  both, and no other kept for it lingers.
       if (making.keep) {
         const made = { signatures: making.signatures, mesh };
 
         this.#made.set(
           making.key,
-          this.#besides(making.squares).some(([x, y]) => this.#townAt(x, y))
+          this.#besides(making.squares).some(([x, y]) => this.#townAt(x, y)) ||
+            making.squares.some(
+              ([x, y]) =>
+                has(this.#world.get(x, y), 'Road') &&
+                this.#twoOut(x, y).some(({ at: [ax, ay] }) =>
+                  this.#townAt(ax, ay)
+                )
+            )
             ? {
                 ...this.#made.get(making.key),
                 [this.#townsShown ? 'shown' : 'hidden']: made,
@@ -1014,34 +1037,39 @@ class Land {
       aqueduct = this.#townsShown
         ? this.aqueductPieces().get(`${x},${y}`)
         : undefined,
+      neighbours = topology.directions().flatMap((direction) => {
+        const at = topology.neighbour(x, y, direction);
+
+        if (at === null) {
+          return [];
+        }
+
+        const neighbour = this.#shownAt(at[0], at[1]);
+
+        return [
+          {
+            offset: topology.offset(direction, x, y),
+            tile: neighbour,
+            ...(wonderAt(at[0], at[1]) === null ? {} : { wonder: true }),
+            ...(tile.isWater && neighbour.city && has(neighbour.city, 'Harbour')
+              ? { pier: this.#pierFrom(x, y, at[0], at[1]) }
+              : {}),
+          } as OverlayNeighbour,
+        ];
+      }),
       overlay = overlayFor(
         tile,
-        topology.directions().flatMap((direction) => {
-          const at = topology.neighbour(x, y, direction);
-
-          if (at === null) {
-            return [];
-          }
-
-          const neighbour = this.#shownAt(at[0], at[1]);
-
-          return [
-            {
-              offset: topology.offset(direction, x, y),
-              tile: neighbour,
-              ...(wonderAt(at[0], at[1]) === null ? {} : { wonder: true }),
-              ...(tile.isWater &&
-              neighbour.city &&
-              has(neighbour.city, 'Harbour')
-                ? { pier: this.#pierFrom(x, y, at[0], at[1]) }
-                : {}),
-            } as OverlayNeighbour,
-          ];
-        }),
+        neighbours,
         wonder === null ? null : { name: wonder.wonder, kind: wonder.kind },
         piece === undefined ? null : this.#wallOn(x, y, piece),
         this.#pondAt(x, y),
-        aqueduct === undefined ? null : this.#aqueductOn(x, y, aqueduct)
+        aqueduct === undefined ? null : this.#aqueductOn(x, y, aqueduct),
+        // Only a road's houses are two out from their city (`SuburbPlan#far`), and only with none on it or beside it.
+        has(tile, 'Road') &&
+          !tile.city &&
+          !neighbours.some(({ tile: { city } }) => city)
+          ? this.#furtherCities(x, y)
+          : []
       ),
       kept = this.#keptCity(x, y),
       // The ways out of it whose links are drawn (`#drawnLinks`): its road and railroad join only those.
@@ -2209,6 +2237,90 @@ class Land {
     }
 
     return this.#squaresByChunk;
+  }
+
+  /**
+   * The squares two out from (`x`, `y`), each once, by where it is and its offset. On a grid with diagonals, only
+   *  those two steps away by more than one way, as the city's radius is on Civ1's square grid, which leaves out its
+   *  corners, two steps away by one; on a hex grid, the whole ring, as a city's radius there is.
+   */
+  #twoOut(
+    x: number,
+    y: number
+  ): { at: [number, number]; offset: [number, number] }[] {
+    const topology = this.#world.topology(),
+      near = new Set([`${x},${y}`]),
+      found = new Map<
+        string,
+        { at: [number, number]; offset: [number, number]; ways: number }
+      >(),
+      steps = topology.directions().flatMap((direction) => {
+        const at = topology.neighbour(x, y, direction);
+
+        if (at === null) {
+          return [];
+        }
+
+        near.add(at.join());
+
+        return [{ at, offset: topology.offset(direction, x, y) }];
+      });
+
+    steps.forEach(({ at: [nx, ny], offset: [ox, oy] }) =>
+      topology.directions().forEach((direction) => {
+        const at = topology.neighbour(nx, ny, direction);
+
+        if (at === null || near.has(at.join())) {
+          return;
+        }
+
+        const [dx, dy] = topology.offset(direction, nx, ny),
+          key = at.join(),
+          was = found.get(key);
+
+        found.set(key, {
+          at,
+          offset: [ox + dx, oy + dy],
+          ways: (was?.ways ?? 0) + 1,
+        });
+      })
+    );
+
+    const diagonals = topology.directions().length === 8;
+
+    return [...found.values()]
+      .filter(({ ways }) => !diagonals || ways > 1)
+      .map(({ at, offset }) => ({ at, offset }));
+  }
+
+  // The squares with a road two out from those of `squares` with a city on them, as shown, or whose houses have lined
+  //  them before (`SuburbPlan#far`): as it grows or goes, they're laid again too.
+  #outFromCities(
+    squares: readonly (readonly [number, number])[]
+  ): [number, number][] {
+    return squares.flatMap(([x, y]) =>
+      this.#shownAt(x, y).city || this.#farFrom.has(`${x},${y}`)
+        ? this.#twoOut(x, y)
+            .map(({ at }) => at)
+            .filter(([ax, ay]) => has(this.#shownAt(ax, ay), 'Road'))
+        : []
+    );
+  }
+
+  // The cities two out from (`x`, `y`) that may line its roads with their houses, as they're shown: of
+  //  `FAR_SUBURBS_FROM` or more.
+  #furtherCities(x: number, y: number): OverlayNeighbour[] {
+    return this.#twoOut(x, y).flatMap(({ at, offset }) => {
+      const tile = this.#shownAt(at[0], at[1]);
+
+      if ((tile.city?.growth?.size ?? 0) < FAR_SUBURBS_FROM) {
+        return [];
+      }
+
+      this.#farFrom.add(at.join());
+
+      return [{ offset, tile } as OverlayNeighbour];
+    });
   }
 
   // `squares`, and the squares beside each.

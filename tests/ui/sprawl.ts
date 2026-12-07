@@ -51,6 +51,9 @@ import sprawl, {
   stripOf,
   lotsFor,
   planFor,
+  FAR_SUBURBS_FROM,
+  farSuburbReach,
+  farSuburbStepsFor,
   suburb,
   suburbReach,
   suburbStepsFor,
@@ -1759,6 +1762,94 @@ expect(
     'each square round a city its own: no house on one stands where one on another does, against its middle',
     [laid > 200, alike],
     [true, 0]
+  );
+}
+
+// Two out from a city (`SuburbPlan#far`), from size 10, its houses line the square's road in to it, a step further each
+//  size, and stand nowhere else: none off the road, and none without one. Size by size, each one's houses are the
+//  next's first.
+{
+  const place = { ...squareAt(12, 10), seed: 91 },
+    toCity = [-2, 0] as const,
+    cityAt = place.toward(toCity),
+    // Its road in to the city, and on out the other way.
+    road = [...roadHalf(place, west).points].reverse(),
+    out = roadHalf(place, east).points,
+    pieces = [road, out].flatMap((points) =>
+      points.slice(1).map((point, at) => [points[at]!, point] as const)
+    ),
+    laid = (
+      size: number,
+      runs = [
+        { key: 7, points: road },
+        { key: 3, points: out },
+      ]
+    ) =>
+      suburb(
+        place,
+        {
+          seed: citySeed('City-Far'),
+          steps: farSuburbStepsFor(size),
+          city: toCity,
+          far: true,
+        },
+        { ...besideCity(place, cityAt, runs, false), stands: [] }
+      ),
+    sizes = [9, 10, 12, 16, 21, 30].map((size) => laid(size)),
+    // Whether each prefix holds, size to size.
+    grows = sizes.every(
+      (lots, at) =>
+        at === 0 ||
+        positions(sizes[at - 1]!).every(
+          (position, index) => positions(lots)[index] === position
+        )
+    ),
+    // How far each lot of the biggest is from the road, and from the city's middle.
+    biggest = sizes[sizes.length - 1]!,
+    offRoad = biggest.filter(
+      (lot) =>
+        !pieces.some(
+          ([a, b]) => fromSegment(lot.at, a, b) <= ROADSIDE + lot.width + GAP
+        )
+    ).length,
+    furthest = Math.max(
+      ...biggest.map(({ at }) =>
+        Math.hypot(at[0] - cityAt[0], at[1] - cityAt[1])
+      )
+    );
+
+  expect(
+    'two out, from size 10, houses line the road in, more each size to a point, each size’s the next’s first; none off the road, none past its reach, none with no road',
+    [
+      [9, 10, 20, 21, 40].map(farSuburbStepsFor),
+      FAR_SUBURBS_FROM,
+      farSuburbReach(0),
+      farSuburbReach(1) > 1.5,
+      farSuburbReach(12) === farSuburbReach(40),
+      sizes.map((lots) => lots.length > 0),
+      sizes.every(
+        (lots, at) => at === 0 || lots.length >= sizes[at - 1]!.length
+      ),
+      sizes[sizes.length - 1]!.length > sizes[1]!.length,
+      grows,
+      offRoad,
+      furthest <= farSuburbReach(farSuburbStepsFor(30)) + 0.04,
+      laid(30, []).length,
+    ],
+    [
+      [0, 1, 11, 12, 12],
+      10,
+      0,
+      true,
+      true,
+      [false, true, true, true, true, true],
+      true,
+      true,
+      true,
+      0,
+      true,
+      0,
+    ]
   );
 }
 
