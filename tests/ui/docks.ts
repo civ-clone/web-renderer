@@ -6,6 +6,7 @@
 import {
   DOCKS,
   DOCK_LOOKS,
+  PIER_HEAD,
   TIMBER,
   dockLookOf,
   nearestOf,
@@ -891,6 +892,27 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
                           ? 'River'
                           : 'Grassland',
                     ] as (typeof coasts)[number],
+                    // Straight down to its quay, a corner off, with the pier crossing the land beside it: its suburbs
+                    //  there kept clear of it (#1469). Not Jungle, whose trees, laid again across the square as its
+                    //  room changes, would be taken for the pier's here.
+                    ...(
+                      [
+                        [7, 8],
+                        [6, 7],
+                      ] as Point[]
+                    ).flatMap(([x, y]) =>
+                      ['Swamp', 'Forest'].map(
+                        (beside) =>
+                          [
+                            topologyId,
+                            `south, ${beside} beside it`,
+                            (_sx: number, sy: number) => sy >= y + 2,
+                            [x, y] as Point,
+                            (tx: number, ty: number) =>
+                              tx === x && ty === y ? 'Grassland' : beside,
+                          ] as (typeof coasts)[number]
+                      )
+                    ),
                   ]
                 : []),
               [
@@ -915,14 +937,26 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       { layout } = land,
       topology = world.topology(),
       bare = pointsOf(fishless(false).land, world, at),
-      dock = added(pointsOf(land, world, at), bare),
-      // What stands taller than its deck's bollards where there are no docks: houses, trees and the rest.
+      laid = pointsOf(land, world, at),
+      // What's laid with docks that isn't without: the pier, and what's moved for it on the land beside a corner quay.
+      changed = added(laid, bare),
+      // What stands taller than its deck's bollards where there are no docks, and stands there still with them:
+      //  houses, trees and the rest.
       standing = [...bare]
-        .filter(([key]) => Number(key.split(',')[1]) > DOCKS.deck + 0.012)
+        .filter(
+          ([key]) =>
+            Number(key.split(',')[1]) > DOCKS.deck + 0.012 && laid.has(key)
+        )
         .map(([, point]) => point),
       centre = layout.centre(...at),
       toward = ([dx, dy]: readonly [number, number]) =>
         layout.centre(at[0] + dx, at[1] + dy),
+      // Whether a point's on the city's own square or the sea's.
+      ours = ([u, v]: Point) => {
+        const [x, y] = layout.tileAt(u, v);
+
+        return (x === at[0] && y === at[1]) || sea(x, y);
+      },
       seas = topology.directions().flatMap((direction) => {
         const [nx, ny] = topology.neighbour(...at, direction)!;
 
@@ -947,10 +981,22 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       ),
       along = unit(centre, middle),
       front: Point = [centre[0], centre[1] + IN_FRONT_OF_CITY],
-      // How far to one side of the street through the city's middle each of its points is, to the right facing out.
-      asides = dock.map(
-        ([u, v]) => -(u - centre[0]) * along[1] + (v - centre[1]) * along[0]
+      // How far to one side of the street through the city's middle a point is, to the right facing out.
+      asideOf = ([u, v]: Point) =>
+        -(u - centre[0]) * along[1] + (v - centre[1]) * along[0],
+      // The pier: what's changed on the city's square or the sea's, and elsewhere, as it crosses the land beside a
+      //  corner quay, within its head's reach of its line (the side it's on, from the rest); not what's moved for it
+      //  there, kept clear of its line by more than that.
+      dock = changed.filter(
+        (point, _, all) =>
+          ours(point) ||
+          Math.abs(
+            asideOf(point) * Math.sign(asideOf(all.find(ours) ?? point)) -
+              DOCKS.aside
+          ) <=
+            PIER_HEAD.across / 2 + 1e-6
       ),
+      asides = dock.map(asideOf),
       side = Math.sign(asides[0] ?? 0),
       // How far out along the street each of its points is, the furthest, and where its line starts, the nearest.
       outs = dock.map(
@@ -973,12 +1019,6 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
         along,
         across,
       }),
-      // Whether a point's on the city's own square or the sea's.
-      ours = ([u, v]: Point) => {
-        const [x, y] = layout.tileAt(u, v);
-
-        return (x === at[0] && y === at[1]) || sea(x, y);
-      },
       // Where a ship sails from in front of the city's buildings to the quay's middle: facing the way out, as it
       //  faces the way it moves from square to square, and the way it goes.
       lane = Array.from(
@@ -1032,8 +1072,7 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
             !ours(point) &&
             land.surfaceAt(...point) >= 0
         ) && 'over the land beside it',
-        // Past where it meets the land beside it, as over that land: a river's bank on a square beside it, where it
-        //  starts, may have houses to its very edge. On the city's own square or the sea's, nowhere.
+        // Anywhere along it, on the city's own square, the sea's, or the land beside a corner quay it crosses (#1469).
         standing.some(([u, v]) => {
           const out = (u - centre[0]) * along[0] + (v - centre[1]) * along[1],
             aside =
@@ -1042,7 +1081,6 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
               DOCKS.aside;
 
           return (
-            (out > nearest + DOCKS.inland + 0.006 || ours([u, v])) &&
             out >= nearest &&
             out <= furthest &&
             Math.abs(aside) <= DOCKS.width / 2

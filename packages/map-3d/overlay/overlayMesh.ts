@@ -1568,7 +1568,7 @@ class Layer {
   //  an airbase's runway. And what stands there already: where, and how much room it takes.
   readonly lines: [readonly [number, number], readonly [number, number]][] = [];
   // Its roads and railroads among them, each from its middle out one way, keyed by that way: the houses of a city beside
-  //  it line them. And the roads past its corners, which they keep clear of too.
+  //  it line them. And the roads past its corners, and the piers of the cities beside it, which they keep clear of too.
   readonly runs: Run[] = [];
   readonly past: [readonly [number, number], readonly [number, number]][] = [];
   // What bridges' walls open for as they do for the square's roads and railroads: an airbase's runway and its apron,
@@ -10467,12 +10467,14 @@ export const layOverlay = (
     pollution(layer);
   }
 
-  // At sea, where the piers of the cities beside it with docks are (`docks.ts`), kept clear as its lines are.
+  // Where the piers of the cities beside it with docks are (`docks.ts`), at sea or on the land beside a corner quay,
+  //  kept clear as its lines are, and by the houses of the cities beside it as the roads past its corners are (#1469).
   (overlay.harbours ?? []).forEach(({ city: offset, quay, side }) => {
     const line = pierClearOf(place.toward(quay), place.toward(offset), side);
 
     if (line !== null) {
       layer.lines.push(line);
+      layer.past.push(line);
     }
   });
 

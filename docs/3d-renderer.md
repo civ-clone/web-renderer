@@ -2352,7 +2352,8 @@ Landmark buildings replace ordinary lots near the middle:
     - on the side away from where a ship in port stands, in front of the city's buildings, so a ship sailing from
       there to the sea square's middle, or back, passes it;
     - where the street runs straight up or down the map, on the side with fewer of the city's other sea squares
-      beside it, so fewer ships sailing out to those pass over it, then the side the city's seed has it;
+      beside it ahead of its middle, so fewer ships sailing out to those pass over it, then the side the city's seed
+      has it;
     - and where there's no room on that side, as where Hills or Mountains beside the quay push the coast out, on the
       other.
   - **Nearest:** it starts no nearer than where its deck clears the outer face of the walls (0.445 from the middle)
@@ -2365,13 +2366,15 @@ Landmark buildings replace ordinary lots near the middle:
     square, further back, to where it's dry, but no nearer than that. On a corner, that may be across the water of the
     square beside it, but never its dry land, so it stays clear of what's built there. Out 0.26 from the shore, or as
     far as stops 0.32 short of the sea square's middle (along its line), so a ship there is clear of it, turned any way
-    it can face, or as it's turned until it's first moved, toward `+v`. None where the land doesn't meet the sea before
-    then, or where that leaves under 0.08.
+    it can face; and shorter again where a large ship there as it's turned until it's first moved, toward `+v`, would
+    still reach over its deck or head, as on the hex grid where it's on the side that ship's bow faces. None where the
+    land doesn't meet the sea before then, or where that leaves under 0.08.
   - **Past its square:** it's the first of a city's pieces laid past its own square, as a chunk's shapes may be. For
-    each sea square beside a city with docks, `Land` lays the city's pier as `docks` does (`pierOf`), and tells the
-    sea square which square its quay's street runs down to (`quayOf`), itself or one of its neighbours, and which side
-    the pier's on. The sea square keeps what stands on it, a whale or fish, clear of the pier's line from the town's
-    edge out as far as it could reach, as of a road (`harbours`, `pierClearOf`). `Land`'s overhang reaches as far as a
+    square beside a city with docks, `Land` lays the city's pier as `docks` does (`pierOf`), and tells the square
+    which square its quay's street runs down to (`quayOf`), itself or one of its neighbours, and which side the pier's
+    on. The square keeps what stands on it clear of the pier's line from the town's edge out as far as it could reach,
+    as of a road (`harbours`, `pierClearOf`): at sea a whale or fish, and on the land beside a corner, which a pier
+    crosses, its plants and the houses of the cities beside it. `Land`'s overhang reaches as far as a
     pier reads the land, so a land change near enough to reshape where it meets the sea lets go of a chunk kept while
     the towns are hidden (`t`); the land's own rebuild lays it again.
   - **What:** a deck 0.06 wide, 0.018 over the water, with bollards along both its edges, built in the city's era
@@ -2389,7 +2392,8 @@ Landmark buildings replace ordinary lots near the middle:
       on the square and staggered-iso grids those that aren't on a corner), has no pier: its land runs further out,
       its coast past 0.7 from its middle, leaving no room before a ship at the sea square's middle (#1467). Hills or
       Mountains on both sides of a quay can leave no room either side too: Mountains beside a quay on a corner, or Hills
-      either side of one on the hex grid.
+      either side of one on the hex grid. So can Hills on one side of a quay to the north-east or north-west on the hex
+      grid, as the other's too short once it's clear of a ship at the quay that hasn't moved.
     - A ship sailing out from port to a sea square beside the quay on the pier's side, or to a neighbouring city's,
       can pass over the pier's landward end. On a straight coast one of those does, whichever side it's on. Where the
       pier's had to go on the other side, a ship sailing out to the quay can too.
@@ -2403,14 +2407,7 @@ Landmark buildings replace ordinary lots near the middle:
     - On a city whose own land is low, as Swamp or River can be, the land's under the water as far in as the pier
       may start, so it starts there, short of the dry land.
     - Its shore's found along its middle, so where it starts on a corner, its deck's landward end can lie over the
-      edge of the square beside it, and over a house or plant standing at that edge: 4 of 232 piers on the
-      staggered-iso grid in a sweep of random coasts. On the square grid, it's been seen over ground too low to show
-      (#1469).
-    - On the hex grid, at a quay to the north-east or north-west, where steep land has put the pier on the other side
-      of its street, a large ship at the quay that hasn't moved since the game was loaded can reach over its head
-      (#1469).
-    - Where the sea's on several sides of a city, the side with fewer of its other sea squares beside it counts those
-      behind it too, so the pier can go on the side more ships sail out past (#1469).
+      edge of the square beside it, over ground too low to show.
     - Its room for ships is worked out for units at their usual size. With the units drawn larger (the game's unit
       size, up to 1.5 times), a large ship at the quay or sailing along the street can reach over its end and head.
   - **Still to do:** docks for cities on Hills and Mountains, cranes and warehouses, ships moored alongside, and Civ2's

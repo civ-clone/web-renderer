@@ -1060,7 +1060,9 @@ class Land {
             offset: topology.offset(direction, x, y),
             tile: neighbour,
             ...(wonderAt(at[0], at[1]) === null ? {} : { wonder: true }),
-            ...(tile.isWater && neighbour.city && has(neighbour.city, 'Harbour')
+            // A city's pier, where it may reach this square: at sea, or on the land beside a corner its quay's on,
+            //  which a pier crosses (#1469).
+            ...(neighbour.city && has(neighbour.city, 'Harbour')
               ? { pier: this.#pierFrom(x, y, at[0], at[1]) }
               : {}),
           } as OverlayNeighbour,
