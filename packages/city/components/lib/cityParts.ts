@@ -345,7 +345,9 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
   topology: Topology,
   toggle: (tile: PlayerTile) => void,
   place: (button: HTMLButtonElement, at: Placed) => void,
-  wrapped: (at: Coordinate) => Coordinate = (at) => at
+  wrapped: (at: Coordinate) => Coordinate = (at) => at,
+  // What the keyboard's place among them is kept by, apart from another set of buttons for the same city.
+  name = 'square'
 ): HTMLElement => {
   const squares = s('<div class="city-squares" role="group"></div>'),
     buttons = new Map<string, HTMLButtonElement>(),
@@ -370,7 +372,7 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
     button.dataset.y = String(localTile.y);
     // Which square it is, for the keyboard to be put back on once the city is drawn again: its label says what the
     //  square is doing, and two squares can read alike.
-    button.dataset.focusKey = `square:${at(localTile)}`;
+    button.dataset.focusKey = `${name}:${at(localTile)}`;
     // One stop for Tab: the city's own square, until another has had the focus.
     button.setAttribute('tabindex', '-1');
     button.dataset.own = String(tile.id === city.tile.id);
@@ -501,7 +503,8 @@ export const renderMapSquares = (
       ({ x, y }) => ({
         x: round(x, width, topology.wrapsX()),
         y: round(y, height, topology.wrapsY()),
-      })
+      }),
+      'map-square'
     ),
     squares,
   };
