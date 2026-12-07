@@ -425,7 +425,9 @@ const siteFor = (
   strips: Point[][],
   inFront: Point,
   taken: readonly Point[][],
-  { width, depth, heading, round }: Footing
+  { width, depth, heading, round }: Footing,
+  // How far out its middle may be, at the most.
+  furthest = Infinity
 ): Site | undefined => {
   const [u, v] = place.centre,
     turns = Array.from(
@@ -437,7 +439,7 @@ const siteFor = (
 
   for (
     let out = PLAZA + GAP + depth / 2;
-    out + depth / 2 <= SPRAWL_REACH - GAP;
+    out + depth / 2 <= SPRAWL_REACH - GAP && out <= furthest + 1e-9;
     out += SITE_STEP
   ) {
     for (const turn of turns) {
@@ -617,7 +619,8 @@ export const sprawl = (
     //  way its footing has it (a palace behind its plaza, to the north, away from its units, so it's seen past them
     //  from the south), round either way and further out where its streets or those before it are in the way. Each
     //  is found room for clear of those before it, whether the city has them or not, so its place never moves as
-    //  others are built or sold. On its square, inside its walls, and clear of the plaza, its streets and its units.
+    //  others are built or sold; and kept where it would stand with no streets while that's clear, so a road built
+    //  into the city moves as few as it can (#1442, `sitesFor`). On its square, inside its walls, and clear of the plaza, its streets and its units.
     //  None for one where there's no room anywhere.
     sites = sitesFor(place, strips, inFront, landmarks),
     present = landmarks.flatMap((landmark): [Landmark, Site][] => {
@@ -805,9 +808,20 @@ export const sprawl = (
 };
 
 /**
+ * How much further out from a city's middle a landmark a street runs through may be found room for, clear of every
+ *  other, before it's found room nearer, clear only of those before it, moving those after it in its way (#1442).
+ */
+export const LANDMARK_SHIFT = 0.15;
+
+/**
  * Where each landmark the map draws (`LANDMARKS`) stands in a city on the square at `place`, with its streets'
- *  `strips` and its units at `inFront`, if there's room for it: in their order, each clear of those before it, as far
- *  as the last of those it has (`has`), as none after that moves one before it.
+ *  `strips` and its units at `inFront`, if there's room for it (#1442). First where each would stand with no streets,
+ *  in their order, clear of those before it. Then, in their order, each kept there where its streets and those found
+ *  room for before it are clear of it; or else found room for as near its heading as there's room: clear of every
+ *  other kept where it stands with no streets, if that's no more than `LANDMARK_SHIFT` further out, or else clear only
+ *  of those before it. So a road built into the city, or lost, moves only the landmarks in its way, and few others, the
+ *  same ones whatever order its roads were built in. Building or selling one moves none, as all are found room for
+ *  alike whether the city has them or not.
  */
 const sitesFor = (
   place: SprawlPlace,
@@ -815,21 +829,69 @@ const sitesFor = (
   inFront: Point,
   has: readonly Landmark[]
 ): { [landmark in Landmark]?: Site } => {
-  const taken: Point[][] = [],
+  const [u, v] = place.centre,
     last = Math.max(...has.map((landmark) => LANDMARKS.indexOf(landmark)), -1);
 
-  return Object.fromEntries(
-    LANDMARKS.slice(0, last + 1).flatMap((landmark): [Landmark, Site][] => {
-      const site = siteFor(place, strips, inFront, taken, FOOTINGS[landmark]);
+  if (last < 0) {
+    return {};
+  }
 
-      if (site === undefined) {
-        return [];
+  // Where each stands with no streets, and those its streets are clear of, which it's kept clear of if it can be.
+  const opens: Point[][] = [],
+    unstreeted = LANDMARKS.map((landmark) => {
+      const site = siteFor(place, [], inFront, opens, FOOTINGS[landmark]);
+
+      if (site !== undefined) {
+        opens.push(siteFootprint(site));
       }
 
-      taken.push(siteFootprint(site));
+      return site;
+    }),
+    clear = unstreeted.map((site) => {
+      const corners = site === undefined ? null : siteFootprint(site);
 
-      return [[landmark, site]];
-    })
+      return corners !== null &&
+        strips.every((strip) => apart(corners, strip, GAP))
+        ? corners
+        : null;
+    }),
+    taken: Point[][] = [];
+
+  return Object.fromEntries(
+    LANDMARKS.slice(0, last + 1).flatMap(
+      (landmark, index): [Landmark, Site][] => {
+        const footing = FOOTINGS[landmark],
+          open = unstreeted[index],
+          corners = clear[index] ?? null,
+          others = clear.flatMap((each, at) =>
+            at === index || each === null ? [] : [each]
+          ),
+          site =
+            open !== undefined &&
+            corners !== null &&
+            taken.every((other) => apart(corners, other, GAP))
+              ? open
+              : siteFor(
+                  place,
+                  strips,
+                  inFront,
+                  [...taken, ...others],
+                  footing,
+                  open === undefined
+                    ? Infinity
+                    : Math.hypot(open.at[0] - u, open.at[1] - v) +
+                        LANDMARK_SHIFT
+                ) ?? siteFor(place, strips, inFront, taken, footing);
+
+        if (site === undefined) {
+          return [];
+        }
+
+        taken.push(siteFootprint(site));
+
+        return [[landmark, site]];
+      }
+    )
   );
 };
 

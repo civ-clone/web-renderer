@@ -2785,6 +2785,8 @@ expect(
 //  cathedral from the north, as its factory is; its granary from the south and its university from the east, each as
 //  far round as there's room; its barracks from the west, its courthouse from the north-east and its bank from the
 //  south-east, likewise.
+//  With streets, each is kept where it stands with none while they and those before it are clear of it (#1442): one
+//  north moves five, and one north-east and one north-west nine. A street every way moves them all.
 {
   const place = squareAt(5, 5),
     [u, v] = place.centre,
@@ -2849,31 +2851,31 @@ expect(
       ],
       [
         ['Palace', 0.144, 5, true],
-        ['Temple', 0.114, -5, true],
-        ['Marketplace', 0.224, -3, true],
-        ['Factory', 0.214, -7, true],
-        ['Library', 0.199, 9, true],
-        ['Colosseum', 0.254, 7, true],
-        ['Cathedral', 0.259, 2, true],
-        ['Granary', 0.2315, 5, true],
-        ['University', 0.279, 9, true],
-        ['Barracks', 0.2765, 23, true],
-        ['Courthouse', 0.259, -5, true],
-        ['Bank', 0.2765, 5, true],
+        ['Temple', 0.154, -6, true],
+        ['Marketplace', 0.264, 7, true],
+        ['Factory', 0.314, 5, true],
+        ['Library', 0.239, -5, true],
+        ['Colosseum', 0.234, -3, true],
+        ['Cathedral', 0.259, 3, true],
+        ['Granary', 0.0915, -6, true],
+        ['University', 0.219, 23, true],
+        ['Barracks', 0.2365, -7, true],
+        ['Courthouse', 0.239, 5, true],
+        ['Bank', 0.2365, 9, true],
       ],
       [
         ['Palace', 0.164, 0, true],
-        ['Temple', 0.174, -7, true],
-        ['Marketplace', 0.184, 7, true],
+        ['Temple', 0.174, 7, true],
+        ['Marketplace', 0.284, 7, true],
         ['Factory', 0.274, 0, true],
-        ['Library', 0.239, 23, true],
-        ['Colosseum', 0.274, -7, true],
+        ['Library', 0.119, -7, true],
+        ['Colosseum', 0.294, 23, true],
         ['Cathedral', 0.279, 2, true],
         ['Granary', 0.0915, 0, true],
-        ['University', 0.279, 8, true],
-        ['Barracks', 0.2765, -2, true],
-        ['Courthouse', 0.279, 5, true],
-        ['Bank', 0.2565, 10, true],
+        ['University', 0.219, 23, true],
+        ['Barracks', 0.2365, -7, true],
+        ['Courthouse', 0.179, -6, true],
+        ['Bank', 0.2365, 9, true],
       ],
       [
         ['Palace', 0.324, 2, true],
@@ -2890,6 +2892,47 @@ expect(
         ['Bank', 0.3365, 7, true],
       ],
     ]
+  );
+}
+
+// A road built into a city moves only the landmarks in its way, and those one of them, moved, is then in the way of
+//  (#1442): on the square grid, with a street north, the palace and the factory behind it, which it runs through,
+//  and the marketplace, the library and the granary; the other seven stand where they did with no streets. And the
+//  same whichever of them the city has, and whatever order its ways are given in.
+{
+  const place = squareAt(5, 5),
+    [, v] = place.centre,
+    inFront: Point = [place.centre[0], v + IN_FRONT_OF_CITY],
+    sitesOf = (ways: [number, number][], has: readonly string[]) =>
+      (sprawl(
+        place,
+        planFor(7, 8, ways, [], 0, 0, null, false, [...has] as never),
+        inFront
+      ).sites ?? {}) as { [landmark: string]: unknown },
+    none = sitesOf([], LANDMARKS),
+    north = sitesOf([[0, -1]], LANDMARKS),
+    two: [number, number][] = [
+      [1, -1],
+      [-1, -1],
+    ],
+    both = sitesOf(two, LANDMARKS);
+
+  expect(
+    'a street north moves only the palace and factory in its way and the three they push aside; a city with some of its landmarks has them where one with all has; the order of its ways changes nothing',
+    [
+      LANDMARKS.filter(
+        (landmark) =>
+          JSON.stringify(north[landmark]) !== JSON.stringify(none[landmark])
+      ),
+      LANDMARKS.filter(
+        (landmark) =>
+          JSON.stringify(sitesOf([[0, -1]], [landmark])[landmark]) !==
+          JSON.stringify(north[landmark])
+      ),
+      JSON.stringify(sitesOf([...two].reverse(), LANDMARKS)) ===
+        JSON.stringify(both),
+    ],
+    [['Palace', 'Marketplace', 'Factory', 'Library', 'Granary'], [], true]
   );
 }
 
