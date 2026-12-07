@@ -66,7 +66,14 @@ import {
   sprawl,
   suburb,
 } from './sprawl';
-import { DOCKS, dockLookOf, pierClearOf, pierOf } from './docks';
+import {
+  DOCKS,
+  PIER_HEAD,
+  PIER_PILES,
+  dockLookOf,
+  pierClearOf,
+  pierOf,
+} from './docks';
 import { IN_FRONT_OF_CITY } from '../markers/drawMarker';
 import { LANDMARKS, Landmark } from './landmarks';
 import disorderPieces, { Roof } from './disorder';
@@ -3352,18 +3359,14 @@ const rubble = (layer: Layer, plan: RubblePlan): void => {
 
 // How deep under the water a pier's piles, or its mole, reach: past the sea's floor beside the land (`seaFloor.shore`).
 const PIER_FOOT = -0.06,
-  // How thick its deck is; how far apart its piles are, along it, and how thick; and its bollards' size and colour.
+  // How thick its deck is; and its bollards' size and colour. Its piles' are `docks.ts`'s.
   PIER_DECK = 0.01,
-  PIER_PILES = { apart: 0.05, thick: 0.008 } as const,
   BOLLARD = {
     across: 0.009,
     tall: 0.01,
     colour: '#3b3a38',
     apart: 0.07,
-  } as const,
-  // How far across a deep-water pier's head is, no further either side of its line than what's at sea keeps clear of it
-  //  (`LINE_CLEAR`), and how deep, along it.
-  PIER_HEAD = { across: 0.1, along: 0.03 } as const;
+  } as const;
 
 /**
  * A city's docks, a Harbour's (`docks.ts`): its pier out from its quay's shore, beside the street down to it, built in

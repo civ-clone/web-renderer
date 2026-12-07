@@ -142,8 +142,9 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
   );
 }
 
-// Down to the south, the side with fewer of the city's other sea squares beside it, so fewer ships sailing out to them
-//  pass over it, then as its seed has it; and where there's no room on the side it'd have, the other.
+// Down to the south, the side with fewer of the city's other sea squares beside it, ahead of the city, so fewer ships
+//  sailing out to them pass over it, then as its seed has it; the sea beside the city and behind it, which no ship
+//  sails out to past it, not counted (#1469); and where there's no room on the side it'd have, the other.
 {
   const sides = (others: Point[]) => [
       ...new Set(
@@ -168,13 +169,19 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
     };
 
   expect(
-    'a pier down to the south on the side with fewer sea squares beside it, then by seed; on the other where there’s no room on its own',
+    'a pier down to the south on the side with fewer sea squares beside it ahead of the city, then by seed; on the other where there’s no room on its own',
     [
       sides([[6.5, 6.5]]),
       sides([[4.5, 6.5]]),
       sides([
         [4.5, 6.5],
         [6.5, 6.5],
+      ]),
+      // The sea to the south-east, ahead, and to the west and north-west, beside and behind: away from the south-east.
+      sides([
+        [6.5, 6.5],
+        [4.5, 5.5],
+        [4.5, 4.5],
       ]),
       fallen && [fallen.side, Math.sign(fallen.from[0] - 5.5)],
       pierOf(walled, [0, 1], 1),
@@ -184,6 +191,7 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       ['1,-1'],
       ['-1,1'],
       ['-1,1', '1,-1'],
+      ['1,-1'],
       [-first, first === 1 ? 1 : -1],
       null,
     ]
@@ -768,8 +776,9 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       (x: number, y: number) => boolean,
       Point,
       (x: number, y: number) => string,
-      // Steep land on the side its pier would be first, so it's on the other.
-      boolean?
+      // Steep land on the side its pier would be first, so it's on the other; or there, or none, where there's too
+      //  little room on the other once it's clear of a ship at the quay.
+      (boolean | 'or none')?
     ][] = (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).flatMap(
       (topologyId): typeof coasts => [
         [topologyId, 'south', (_x, y) => y >= 9, [2, 8], grass],
@@ -842,6 +851,32 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
               ] as (typeof coasts)[number],
             ]
           : [
+              ...(topologyId === 'hex-odd-r'
+                ? // Its quay to the north-east, then to the north-west, with steep land on the other, on the side its pier
+                  //  would be first: on the other side of the street, facing +v, where a ship at the quay turned as
+                  //  it's turned until it's moved reached over its head with its bow (#1469). Short of it now, which
+                  //  leaves too little room for one: none, till steep land leaves more (#1467).
+                  (
+                    [
+                      ['north-east', [5, 3]],
+                      ['north-west', [6, 3]],
+                    ] as [string, Point][]
+                  ).map(
+                    ([way, steepAt]) =>
+                      [
+                        topologyId,
+                        `north, its quay to the ${way}, hills beside it`,
+                        (x: number, y: number) =>
+                          y <= 3 && (x !== steepAt[0] || y !== steepAt[1]),
+                        [6, 4] as Point,
+                        (x: number, y: number) =>
+                          x === steepAt[0] && y === steepAt[1]
+                            ? 'Hills'
+                            : 'Grassland',
+                        'or none',
+                      ] as (typeof coasts)[number]
+                  )
+                : []),
               ...(topologyId === 'staggered-iso'
                 ? [
                     // On a River square, straight down to its quay, a corner off, with River beside it.
@@ -981,7 +1016,7 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       // And as a ship's turned until it's moved (`MapView3D`'s facings): toward +v.
       turned = [...facings, [0, 1] as Point],
       problems = [
-        dock.length === 0 && 'no pier',
+        dock.length === 0 && steep !== 'or none' && 'no pier',
         dock.some(
           ([u, v]) =>
             Math.hypot(u - centre[0], v - centre[1]) <
