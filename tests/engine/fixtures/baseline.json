@@ -28,8 +28,8 @@
       },
       "dto": {
         "objects": 824,
-        "bytes": 144977,
-        "hash": "999298da"
+        "bytes": 148305,
+        "hash": "efdf1946"
       },
       "registries": {
         "cities": 0,
@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1231,
+        "total": 1233,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -195,6 +195,7 @@
           "Moved": 16,
           "MovementCost": 20,
           "Obsolete": 1,
+          "Offered": 1,
           "OverseasSettlers": 1,
           "Pacified": 3,
           "PickGenerator": 1,
@@ -245,6 +246,7 @@
           "Visibility": 1,
           "VisibilityChanged": 1,
           "WantedAdvances": 4,
+          "Withheld": 1,
           "WonderHelped": 1,
           "Year": 5,
           "Yield": 190,
@@ -261,8 +263,8 @@
       },
       "dto": {
         "objects": 2573,
-        "bytes": 446707,
-        "hash": "0f8d4e06"
+        "bytes": 452213,
+        "hash": "c5810f25"
       },
       "registries": {
         "cities": 4,
@@ -389,7 +391,7 @@
       "randomCalls": 8630,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1231,
+        "total": 1233,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -470,6 +472,7 @@
           "Moved": 16,
           "MovementCost": 20,
           "Obsolete": 1,
+          "Offered": 1,
           "OverseasSettlers": 1,
           "Pacified": 3,
           "PickGenerator": 1,
@@ -520,6 +523,7 @@
           "Visibility": 1,
           "VisibilityChanged": 1,
           "WantedAdvances": 4,
+          "Withheld": 1,
           "WonderHelped": 1,
           "Year": 5,
           "Yield": 190,
@@ -536,8 +540,8 @@
       },
       "dto": {
         "objects": 45404,
-        "bytes": 7888896,
-        "hash": "e8a912dd"
+        "bytes": 7912368,
+        "hash": "370e9dc5"
       },
       "registries": {
         "cities": 5,
@@ -857,7 +861,7 @@
       "randomCalls": 8811,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1231,
+        "total": 1233,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -938,6 +942,7 @@
           "Moved": 16,
           "MovementCost": 20,
           "Obsolete": 1,
+          "Offered": 1,
           "OverseasSettlers": 1,
           "Pacified": 3,
           "PickGenerator": 1,
@@ -988,6 +993,7 @@
           "Visibility": 1,
           "VisibilityChanged": 1,
           "WantedAdvances": 4,
+          "Withheld": 1,
           "WonderHelped": 1,
           "Year": 5,
           "Yield": 190,
