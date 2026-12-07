@@ -681,7 +681,9 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       at: Point,
       harbour: boolean,
       fish: boolean,
-      terrainAt: (x: number, y: number) => string
+      terrainAt: (x: number, y: number) => string,
+      // Other cities, as `at`'s, on these squares.
+      others: Point[] = []
     ) => {
       const tiles = Array.from({ length: size * size }, (_, index) => {
           const x = index % size,
@@ -719,15 +721,17 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
           tiles: tiles as never,
         });
 
-      tiles[at[1] * size + at[0]]!.city = {
-        id: 'City-Port',
-        name: 'Port',
-        // Big enough to spread its houses onto the squares beside it.
-        growth: { size: 8 },
-        // Modern, so its pier has a head across its end, the widest it's built.
-        player: { era: 'modern' },
-        improvements: harbour ? [{ _: 'Harbour' }] : [],
-      };
+      [at, ...others].forEach(([cx, cy], index) => {
+        tiles[cy * size + cx]!.city = {
+          id: `City-Port${index || ''}`,
+          name: 'Port',
+          // Big enough to spread its houses onto the squares beside it.
+          growth: { size: 8 },
+          // Modern, so its pier has a head across its end, the widest it's built.
+          player: { era: 'modern' },
+          improvements: harbour ? [{ _: 'Harbour' }] : [],
+        };
+      });
 
       return { world, land: new Land(world) };
     },
@@ -1149,6 +1153,64 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
     faults,
     []
   );
+
+  {
+    // Two cities side by side, each with a Harbour, each the other's neighbour: each square's laid as its neighbours'
+    //  piers say, a city's own square too, but a city's never asks for the other's while it's asking for its own.
+    const faults: string[] = [];
+
+    (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).forEach(
+      (topologyId) => {
+        const { land, world } = landOf(
+            topologyId,
+            (_x, y) => y >= 9,
+            [5, 8],
+            true,
+            false,
+            () => 'Grassland',
+            [[6, 8]]
+          ),
+          topology = world.topology();
+
+        try {
+          const piers = (
+            [
+              [5, 8],
+              [6, 8],
+            ] as Point[]
+          ).filter((at) => {
+            pointsOf(land, world, at);
+
+            return topology.directions().some((direction) => {
+              const [nx, ny] = topology.neighbour(...at, direction) ?? [-1, -1];
+
+              return (
+                ny >= 9 &&
+                (land.overlayOf(
+                  ...(land.overlayKeyOf(nx, ny).split(',').map(Number) as [
+                    number,
+                    number
+                  ])
+                )?.positions.length ?? 0) > 0
+              );
+            });
+          });
+
+          if (piers.length === 0) {
+            faults.push(`${topologyId}: nothing laid at sea`);
+          }
+        } catch (error) {
+          faults.push(`${topologyId}: ${(error as Error).message}`);
+        }
+      }
+    );
+
+    expect(
+      'two cities side by side with Harbours are each laid, neither asking for the other’s pier while laying its own',
+      faults,
+      []
+    );
+  }
 }
 
 if (failures.length > 0) {

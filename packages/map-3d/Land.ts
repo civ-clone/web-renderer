@@ -1033,8 +1033,8 @@ class Land {
       );
   }
 
-  // What's laid on the square at (`x`, `y`), as its tile and its neighbours' say; at sea, with where the pier of each
-  //  city beside it with docks is.
+  // What's laid on the square at (`x`, `y`), as its tile and its neighbours' say; off a city's square, with where the
+  //  pier of each city beside it with docks is.
   #overlayAt(x: number, y: number): SquareOverlay | null {
     const topology = this.#world.topology(),
       tile = this.#shownAt(x, y),
@@ -1061,8 +1061,9 @@ class Land {
             tile: neighbour,
             ...(wonderAt(at[0], at[1]) === null ? {} : { wonder: true }),
             // A city's pier, where it may reach this square: at sea, or on the land beside a corner its quay's on,
-            //  which a pier crosses (#1469).
-            ...(neighbour.city && has(neighbour.city, 'Harbour')
+            //  which a pier crosses (#1469). Not on another city's square, which lays none of what keeps clear of it,
+            //  and whose own pier the city beside it would ask for in turn, without end.
+            ...(!tile.city && neighbour.city && has(neighbour.city, 'Harbour')
               ? { pier: this.#pierFrom(x, y, at[0], at[1]) }
               : {}),
           } as OverlayNeighbour,

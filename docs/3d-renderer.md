@@ -2408,6 +2408,10 @@ Landmark buildings replace ordinary lots near the middle:
       may start, so it starts there, short of the dry land.
     - Its shore's found along its middle, so where it starts on a corner, its deck's landward end can lie over the
       edge of the square beside it, over ground too low to show.
+    - A Carrier at the quay that hasn't moved since the game was loaded can still reach over the pier's end: it's kept
+      clear of a sailing ship's or a steamship's hull, not a Carrier's flight deck.
+    - The land beside a corner quay keeps clear of the whole line the pier could take, from the town's edge out, not
+      only where it crosses, so its plants and houses can leave a strip bare across its dry land.
     - Its room for ships is worked out for units at their usual size. With the units drawn larger (the game's unit
       size, up to 1.5 times), a large ship at the quay or sailing along the street can reach over its end and head.
   - **Still to do:** docks for cities on Hills and Mountains, cranes and warehouses, ships moored alongside, and Civ2's
