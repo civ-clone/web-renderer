@@ -2519,11 +2519,12 @@ canvas.
 - **Faded:** a banner whose city the land hides from the camera, behind a hill or a mountain, is drawn at as little as
   0.35 of how clear of the haze it is (`BANNER_HIDDEN_SHOWS`), so it's still seen and still says where the city is.
 - **Hidden:** the line from the camera to a point 0.08 over the city's square's middle, about its houses' roofs, is
-  followed back towards the camera from 0.25 off the middle, as its own houses stand nearer, at the land's points'
-  spacing, as far as it's under the tallest land built (`Land#tallest`). How deep under the land it runs at its
-  deepest fades it smoothly, all of it by 0.05 deep (`BANNER_HIDDEN_DEPTH`), so it doesn't pop as the camera moves
-  (`hiddenBy`, `banners.ts`). Looking down from over the city, the line clears the land in a square or two; tilted low
-  across a range from the far side, the range hides it.
+  followed back towards the camera from 0.25 off the middle, as its own houses stand nearer, at half the land's points'
+  spacing, as far as it's under the tallest land built (`Land#tallest`) as it rises to the camera, all the way where it
+  falls to one lower than the city. How deep under the land it runs at its deepest fades it smoothly, all of it by 0.05
+  deep (`BANNER_HIDDEN_DEPTH`), so it doesn't pop as the camera moves (`hiddenBy`, `banners.ts`). Looking down from over
+  the city, the line clears the land in a square or two; tilted low across a range from the far side, the range hides
+  it.
 - **Read:** from the land as it's drawn (`Land#surface`), each of its points once, kept till the land under a square
   changes; and how far each city's hidden, at each copy of the world, kept till the camera moves, so a frame with
   nothing changed reads none of it again.

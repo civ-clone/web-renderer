@@ -3995,7 +3995,8 @@ export class MapView3D implements MapRenderer {
         kept: this.#bannerHidden,
         at: (u, v) => Math.max(0, ground.at(u, v)),
         tallest: this.#land.tallest(),
-        step: Math.min(ground.spacingU, ground.spacingV),
+        // Half the points' spacing, so a peak between two of them across the line isn't missed by much.
+        step: Math.min(ground.spacingU, ground.spacingV) / 2,
       },
     }).forEach((place) => {
       const { key, x, y, clear } = place;

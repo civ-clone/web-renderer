@@ -370,7 +370,7 @@ const width = 800,
     hidden = placed(ridge(1, lineAt(1) + 1)),
     behind = placed(ridge(-1, lineAt(1) + 1)),
     // Just under the line where it's lowest over the ridge, at its near edge.
-    grazed = placed(ridge(1, lineAt(0.75) - 0.01));
+    grazed = placed(ridge(1, lineAt(0.8) - 0.01));
 
   expect(
     'no land given, or flat land, hides nothing',
@@ -458,6 +458,15 @@ const width = 800,
     tallest: 1,
     step: 0.05,
   });
+  expect(
+    'a city on high, seen from a camera lower than it, is hidden by a ridge near the camera though the line starts over the land’s tallest',
+    hiddenBy([0, 0.2, 4], [0, 1, 0], {
+      at: (_u, v) => (v > 3 && v < 3.5 ? 0.5 : 0),
+      tallest: 0.5,
+      step: 0.05,
+    }),
+    1
+  );
   expect(
     'looked along no further than where the line’s over the land’s tallest',
     seen.length > 0 && Math.max(...seen) <= 2 + 1e-9,

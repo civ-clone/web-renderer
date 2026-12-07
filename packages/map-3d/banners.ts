@@ -58,7 +58,8 @@ export const BANNER_HIDDEN_SHOWS = 0.35;
 /**
  * How far the land hides the point `to` from `from`, from 0 to 1: how deep under the land the line between them runs
  *  at its deepest, from `BANNER_SIGHT_FROM` along it towards `from`, eased over `BANNER_HIDDEN_DEPTH`. Looked along
- *  only as far as the line's under the land's tallest, so, as the camera looks down, only a square or two.
+ *  only as far as the line's under the land's tallest, as it rises to the camera, so, as the camera looks down, only a
+ *  square or two: all the way, where it falls to a camera lower than the city.
  */
 export const hiddenBy = (
   from: ScenePoint,
@@ -80,8 +81,14 @@ export const hiddenBy = (
   for (let along = BANNER_SIGHT_FROM; along < across; along += step) {
     const up = to[1] + rise * along;
 
+    // Over the land's tallest: no further, as the line rises towards the camera; looked on past, where it falls to a
+    //  camera lower than the city, as nearer the camera the land may still stand over it.
     if (up > tallest) {
-      break;
+      if (rise >= 0) {
+        break;
+      }
+
+      continue;
     }
 
     deepest = Math.max(

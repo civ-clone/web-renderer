@@ -9809,10 +9809,11 @@ expect(
             ground: {
               at: (pu, pv) => Math.max(0, bannered.land().surfaceAt(pu, pv)),
               tallest: bannered.land().tallest(),
-              step: Math.min(
-                bannered.land().surface().spacingU,
-                bannered.land().surface().spacingV
-              ),
+              step:
+                Math.min(
+                  bannered.land().surface().spacingU,
+                  bannered.land().surface().spacingV
+                ) / 2,
             },
           }
         ).map((place) => [
