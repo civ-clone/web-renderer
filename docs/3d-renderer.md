@@ -2211,13 +2211,15 @@ Landmark buildings replace ordinary lots near the middle:
   - Barracks, a Courthouse and a Bank came next, at the end of the kit in that order, smaller still. Barracks, 0.07 by
     0.045, from the west, are two long, low wings, three quarters of a storey tall, along the site's front and back,
     each under a ridge (a slab where the era's roofs are flat), a drill yard between them with a flagpole at its middle,
-    its red flag over the wings. A courthouse, 0.05 square, from the north-east, is a block two storeys tall in its
-    era's grand walls, or mud brick, under a ridge, with a portico of four pale stone columns under a pediment at its
-    front, and a cupola on its roof under a pyramid. A bank, 0.045 square, from the south-east, is a block of pale stone
-    with windows, three storeys tall (mud brick in the ancient era, a treasury), under a flat roof behind a cornice that
-    reaches out all round, with plain pilasters up its front. With all twelve, a city of size 1 can be left with no houses on its own
-    square where its streets leave every way; with the first nine it keeps at least 2, as before (the sprawl suite
-    checks both). No city so small has so many buildings in play.
+    its flag over the wings: the owner's first colour with a band of their second across its middle (`CityPlan#colours`,
+    as their civilization's `colors` attribute says, which units are marked in too), or red where it doesn't say them. A
+    courthouse, 0.05 square, from the north-east, is a block two storeys tall in its era's grand walls, or mud brick,
+    under a ridge, with a portico of four pale stone columns under a pediment at its front, and a cupola on its roof
+    under a pyramid. A bank, 0.045 square, from the south-east, is a block of pale stone with windows, three storeys
+    tall (mud brick in the ancient era, a treasury), under a flat roof behind a cornice that reaches out all round, with
+    plain pilasters up its front. With all twelve, a city of size 1 can be left with no houses on its own square where
+    its streets leave every way; with the first nine it keeps at least 2, as before (the sprawl suite checks both). No
+    city so small has so many buildings in play.
   - Each has its walls' and roofs' detail, as the houses have (`FACADE`): a palace's walls are its era's, or stone where
     its houses are timber framed, so it isn't taken for a large house, under its era's roof's courses, round on its
     dome; a temple's stone laid in blocks, its columns fluted; an ancient temple's terraces in mud brick; a

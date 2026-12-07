@@ -104,6 +104,9 @@ export type CityPlan = {
   landmarks?: Landmark[];
   // Docks out from its quay (`docks.ts`), where it has a Harbour and the sea's beside it.
   docks?: true;
+  // Its owner's two colours (`coloursOf`), which its barracks' flag flies: none where its owner, or their colours,
+  //  aren't known.
+  colours?: readonly [string, string];
 };
 
 /**

@@ -15,6 +15,7 @@ import type { BuildingStyle, Player, Tile } from '@civ-clone/ui-protocol/types';
 import { STYLES } from './eras';
 import { growthOf } from '@civ-clone/ui-models-builtin/vegetation';
 import { disorderColumns } from './disorder';
+import { coloursOf } from '../markers/markerFor';
 import { flagsFor } from './celebration';
 import {
   CityPlan,
@@ -199,6 +200,16 @@ export const styleOf = (
     : null;
 };
 
+// Whether a player's civilization says its colours (`coloursOf`): a barracks' flag is red where it doesn't, rather than
+//  the grey a marker is.
+const hasColours = (player: Pick<Player, 'civilization'>): boolean => {
+  const colours = player.civilization?.attributes?.find(
+    ({ name }) => name === 'colors'
+  )?.value;
+
+  return Array.isArray(colours) && typeof colours[0] === 'string';
+};
+
 /** Whether `tile`, a square or a city, has an improvement, a building, named `name`. */
 export const has = (tile: Pick<Tile, 'improvements'>, name: string): boolean =>
   (tile.improvements ?? []).some(({ _ }) => _ === name);
@@ -255,38 +266,44 @@ export const overlayFor = (
       //  and towards the sea. In civil disorder, fires on its roofs (`disorder.ts`); celebrating, flags on them
       //  (`celebration.ts`), as the city's shown. Built in its owner's age (`eras.ts`, D9), a rival's as its stand-in
       //  carries it, and walled where it has walls, a rival's as its stand-in says (#1170). Its landmarks
-      //  (`landmarks.ts`), those of its buildings the map draws so: your own city's, as a rival's aren't sent.
-      city: planFor(
-        townSeedOf(tile, city),
-        city.growth?.size ?? 1,
-        neighbours
-          .filter(
-            ({ tile: neighbour }) =>
-              has(neighbour, 'Road') &&
-              (has(tile, 'Road') || has(neighbour, 'Railroad'))
-          )
-          .map(({ offset }) => offset),
-        neighbours
-          .filter(({ tile: neighbour }) =>
-            SEA.includes(neighbour.terrain?._ ?? '')
-          )
-          .map(({ offset }) => offset),
-        city.civilDisorderDeclared === true
-          ? disorderColumns(city.growth?.size ?? 1)
-          : 0,
-        // Not while it's in disorder, which it's declared at the turn's start, though raising its luxuries could make
-        //  it celebrate as things stand: its fires, not flags.
-        city.celebrateLeader === true && city.civilDisorderDeclared !== true
-          ? flagsFor(city.growth?.size ?? 1)
-          : 0,
-        city.player?.era ?? null,
-        city.walled === true,
-        landmarksOf((city.improvements ?? []).map(({ _ }) => _)),
-        // A Harbour's docks (`docks.ts`): your own city's, as a rival's buildings aren't sent.
-        has(city, 'Harbour'),
-        city.player?.eraShares ?? null,
-        styleOf(city.player)
-      ),
+      //  (`landmarks.ts`), those of its buildings the map draws so: your own city's, as a rival's aren't sent. Its
+      //  owner's colours, for its barracks' flag.
+      city: {
+        ...planFor(
+          townSeedOf(tile, city),
+          city.growth?.size ?? 1,
+          neighbours
+            .filter(
+              ({ tile: neighbour }) =>
+                has(neighbour, 'Road') &&
+                (has(tile, 'Road') || has(neighbour, 'Railroad'))
+            )
+            .map(({ offset }) => offset),
+          neighbours
+            .filter(({ tile: neighbour }) =>
+              SEA.includes(neighbour.terrain?._ ?? '')
+            )
+            .map(({ offset }) => offset),
+          city.civilDisorderDeclared === true
+            ? disorderColumns(city.growth?.size ?? 1)
+            : 0,
+          // Not while it's in disorder, which it's declared at the turn's start, though raising its luxuries could make
+          //  it celebrate as things stand: its fires, not flags.
+          city.celebrateLeader === true && city.civilDisorderDeclared !== true
+            ? flagsFor(city.growth?.size ?? 1)
+            : 0,
+          city.player?.era ?? null,
+          city.walled === true,
+          landmarksOf((city.improvements ?? []).map(({ _ }) => _)),
+          // A Harbour's docks (`docks.ts`): your own city's, as a rival's buildings aren't sent.
+          has(city, 'Harbour'),
+          city.player?.eraShares ?? null,
+          styleOf(city.player)
+        ),
+        ...(city.player && hasColours(city.player)
+          ? { colours: coloursOf(city.player) }
+          : {}),
+      },
       suburbs: [],
       beside: [],
     };

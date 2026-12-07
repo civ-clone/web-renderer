@@ -6916,6 +6916,61 @@ const stallsStand = (
         bank: true,
       }))
     );
+
+    // Barracks' flag in its owner's colours, where their civilization says them: their first, with a band of their
+    //  second across it; all of their one, where the two are one.
+    const flown = (colours: [string, string]) => {
+        const tile = cityWith(undefined, ['Barracks']) as unknown as {
+            city: { player: object };
+          },
+          owned = {
+            ...tile,
+            city: {
+              ...tile.city,
+              player: {
+                ...tile.city.player,
+                civilization: {
+                  attributes: [{ name: 'colors', value: [...colours, '#000'] }],
+                },
+              },
+            },
+          } as unknown as Parameters<typeof overlayFor>[0],
+          overlay = overlayFor(owned, [])!,
+          { layout, points } = laidOf(overlay),
+          site = layout.sites!.Barracks!,
+          onBarracks = points.filter(
+            ({ at: here }) => fromSite(here, site) < 1e-6
+          ),
+          // The field's, and its band's: the band standing out of both its faces, and inside its top and bottom.
+          pole = Math.max(site.width, site.depth) * 0.04,
+          field = onBarracks.filter(({ colour }) => isIn(colour, [colours[0]])),
+          band = onBarracks.filter(({ colour }) => isIn(colour, [colours[1]])),
+          aheads = band.map(({ at: here }) => axesOf(site, here)[1]!),
+          heights = (from: typeof band) => from.map(({ y }) => y);
+
+        return [
+          overlay.city!.colours,
+          ...colours.map((colour) =>
+            onBarracks.some((point) => isIn(point.colour, [colour]))
+          ),
+          onBarracks.some((point) => isIn(point.colour, [FLAG])),
+          colours[0] === colours[1] ||
+            (aheads.some((ahead) => ahead > pole / 4 + 1e-9) &&
+              aheads.some((ahead) => ahead < -pole / 4 - 1e-9) &&
+              Math.min(...heights(band)) > Math.min(...heights(field)) &&
+              Math.max(...heights(band)) < Math.max(...heights(field))),
+        ];
+      },
+      oneColour = flown(['#2a4fb8', '#2a4fb8']);
+
+    expect(
+      'barracks fly their owner’s colours, their second as a band across their first, and none of the red; one colour, all of it',
+      [flown(['#2a4fb8', '#e8d24a']), oneColour.slice(0, 2)],
+      [
+        [['#2a4fb8', '#e8d24a'], true, true, false, true],
+        [['#2a4fb8', '#2a4fb8'], true],
+      ]
+    );
   }
 
   // A big modern city, on flat land: how many storeys its tallest building has, and how tall its tallest roof stands
