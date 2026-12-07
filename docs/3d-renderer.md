@@ -2370,13 +2370,13 @@ Landmark buildings replace ordinary lots near the middle:
     still reach over its deck or head, as on the hex grid where it's on the side that ship's bow faces. None where the
     land doesn't meet the sea before then, or where that leaves under 0.08.
   - **Past its square:** it's the first of a city's pieces laid past its own square, as a chunk's shapes may be. For
-    square beside a city with docks, `Land` lays the city's pier as `docks` does (`pierOf`), and tells the square
-    which square its quay's street runs down to (`quayOf`), itself or one of its neighbours, and which side the pier's
-    on. The square keeps what stands on it clear of the pier's line from the town's edge out as far as it could reach,
-    as of a road (`harbours`, `pierClearOf`): at sea a whale or fish, and on the land beside a corner, which a pier
-    crosses, its plants and the houses of the cities beside it. `Land`'s overhang reaches as far as a
-    pier reads the land, so a land change near enough to reshape where it meets the sea lets go of a chunk kept while
-    the towns are hidden (`t`); the land's own rebuild lays it again.
+    each square beside a city with docks, other than another city's, `Land` lays the city's pier as `docks` does
+    (`pierOf`), and tells the square which square its quay's street runs down to (`quayOf`), itself or one of its
+    neighbours, and which side the pier's on. The square keeps what stands on it clear of the pier's line from the
+    town's edge out as far as it could reach, as of a road (`harbours`, `pierClearOf`): at sea a whale or fish, and on
+    the land beside a corner, which a pier crosses, its plants and the houses of the cities beside it. `Land`'s overhang
+    reaches as far as a pier reads the land, so a land change near enough to reshape where it meets the sea lets go of a
+    chunk kept while the towns are hidden (`t`); the land's own rebuild lays it again.
   - **What:** a deck 0.06 wide, 0.018 over the water, with bollards along both its edges, built in the city's era
     (`DOCK_LOOKS`): timber on timber piles to the medieval, with no era too; a stone mole built up from the sea's
     floor in the renaissance; and concrete on concrete piles with a head across its end, for ships to lie alongside,

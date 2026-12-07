@@ -1061,8 +1061,8 @@ class Land {
             tile: neighbour,
             ...(wonderAt(at[0], at[1]) === null ? {} : { wonder: true }),
             // A city's pier, where it may reach this square: at sea, or on the land beside a corner its quay's on,
-            //  which a pier crosses (#1469). Not on another city's square, which lays none of what keeps clear of it,
-            //  and whose own pier the city beside it would ask for in turn, without end.
+            //  which a pier crosses (#1469). Not on another city's square, whose lot takes no notice of a pier, and
+            //  whose own pier the city beside it would ask for in turn, without end.
             ...(!tile.city && neighbour.city && has(neighbour.city, 'Harbour')
               ? { pier: this.#pierFrom(x, y, at[0], at[1]) }
               : {}),
