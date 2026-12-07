@@ -815,6 +815,22 @@ export const sprawl = (
  */
 export const LANDMARK_SHIFT = 0.15;
 
+// What's been found for a square's landmarks with each set of streets, as far down their order as has been asked for:
+//  where each stands with no streets (`unstreeted`), those of them its streets are clear of (`clear`, their
+//  footprints), and where each stands with them (`found`, and `taken`, their footprints). A city's landmarks are found
+//  room for alike whichever it has, which this depends on: so one asked about again with no more of them is only
+//  looked up, and with more, carried on from where it was left. Kept with the place itself, which is taken never to
+//  change where it is or what it owns: the map makes one anew for each square it draws, so this is for those who keep
+//  one, a suite laying one city out with every mix of its landmarks.
+type Sited = {
+  unstreeted: (Site | undefined)[];
+  clear: (Point[] | null)[];
+  taken: Point[][];
+  found: (Site | undefined)[];
+};
+
+const sited = new WeakMap<SprawlPlace, Map<string, Sited>>();
+
 /**
  * Where each landmark the map draws (`LANDMARKS`) stands in a city on the square at `place`, with its streets'
  *  `strips` and its units at `inFront`, if there's room for it (#1442). First where each would stand with no streets,
@@ -838,66 +854,89 @@ const sitesFor = (
     return {};
   }
 
-  // Where each stands with no streets, and those its streets are clear of, which it's kept clear of if it can be.
-  const opens: Point[][] = [],
-    unstreeted = LANDMARKS.map((landmark) => {
-      const site = siteFor(place, [], inFront, opens, FOOTINGS[landmark]);
+  const key = JSON.stringify([inFront, strips]),
+    places = sited.get(place) ?? new Map<string, Sited>();
 
-      if (site !== undefined) {
-        opens.push(siteFootprint(site));
-      }
+  if (!sited.has(place)) {
+    sited.set(place, places);
+  }
 
-      return site;
-    }),
-    clear = unstreeted.map((site) => {
-      const corners = site === undefined ? null : siteFootprint(site);
+  if (!places.has(key)) {
+    // Where each stands with no streets, and those its streets are clear of, which it's kept clear of if it can be.
+    const opens: Point[][] = [],
+      unstreeted = LANDMARKS.map((landmark) => {
+        const site = siteFor(place, [], inFront, opens, FOOTINGS[landmark]);
 
-      return corners !== null &&
-        strips.every((strip) => apart(corners, strip, GAP))
-        ? corners
-        : null;
-    }),
-    taken: Point[][] = [];
+        if (site !== undefined) {
+          opens.push(siteFootprint(site));
+        }
+
+        return site;
+      });
+
+    places.set(key, {
+      unstreeted,
+      clear: unstreeted.map((site) => {
+        const corners = site === undefined ? null : siteFootprint(site);
+
+        return corners !== null &&
+          strips.every((strip) => apart(corners, strip, GAP))
+          ? corners
+          : null;
+      }),
+      taken: [],
+      found: [],
+    });
+  }
+
+  const { unstreeted, clear, taken, found } = places.get(key)!;
+
+  // Each in its order, from where the last call for these streets left off.
+  for (let index = found.length; index <= last; index++) {
+    const footing = FOOTINGS[LANDMARKS[index]!],
+      open = unstreeted[index],
+      corners = clear[index] ?? null,
+      // Those after it still to be kept where they stand with no streets: clear of its streets, and of those found
+      //  room for so far.
+      others = clear.flatMap((each, at) =>
+        at > index &&
+        each !== null &&
+        taken.every((other) => apart(each, other, GAP))
+          ? [each]
+          : []
+      ),
+      site =
+        open !== undefined &&
+        corners !== null &&
+        taken.every((other) => apart(corners, other, GAP))
+          ? open
+          : siteFor(
+              place,
+              strips,
+              inFront,
+              [...taken, ...others],
+              footing,
+              open === undefined
+                ? Infinity
+                : Math.hypot(open.at[0] - u, open.at[1] - v) + LANDMARK_SHIFT
+            ) ?? siteFor(place, strips, inFront, taken, footing);
+
+    if (site !== undefined) {
+      taken.push(siteFootprint(site));
+    }
+
+    found.push(site);
+  }
 
   return Object.fromEntries(
     LANDMARKS.slice(0, last + 1).flatMap(
       (landmark, index): [Landmark, Site][] => {
-        const footing = FOOTINGS[landmark],
-          open = unstreeted[index],
-          corners = clear[index] ?? null,
-          // Those after it still to be kept where they stand with no streets: clear of its streets, and of those found
-          //  room for so far.
-          others = clear.flatMap((each, at) =>
-            at > index &&
-            each !== null &&
-            taken.every((other) => apart(each, other, GAP))
-              ? [each]
-              : []
-          ),
-          site =
-            open !== undefined &&
-            corners !== null &&
-            taken.every((other) => apart(corners, other, GAP))
-              ? open
-              : siteFor(
-                  place,
-                  strips,
-                  inFront,
-                  [...taken, ...others],
-                  footing,
-                  open === undefined
-                    ? Infinity
-                    : Math.hypot(open.at[0] - u, open.at[1] - v) +
-                        LANDMARK_SHIFT
-                ) ?? siteFor(place, strips, inFront, taken, footing);
+        const site = found[index];
 
-        if (site === undefined) {
-          return [];
-        }
-
-        taken.push(siteFootprint(site));
-
-        return [[landmark, site]];
+        // Its own copy, as a caller may keep it.
+        return site === undefined
+          ? []
+          : [[landmark, { ...site, at: [...site.at] }]];
       }
     )
   );
