@@ -808,8 +808,7 @@ class Layer {
    *  where none reaches. Or a causeway's (`CAUSEWAY`), where the land's lower than it: over a swamp's pool.
    */
   deckAt(u: number, v: number): number {
-    let highest =
-      this.place.heightAt(u, v) < CAUSEWAY.level ? CAUSEWAY.level : -Infinity;
+    let highest = this.place.heightAt(u, v) < 0 ? CAUSEWAY.level : -Infinity;
 
     for (const water of this.#waters) {
       const near = this.#near(water, u, v);
@@ -898,10 +897,7 @@ class Layer {
     bridged = false
   ): void {
     // On no deck: not what a deck's for, or with no river through the square and the land clear of the water.
-    if (
-      !bridged ||
-      (this.#waters.length === 0 && this.ground(u, v) >= CAUSEWAY.level)
-    ) {
+    if (!bridged || (this.#waters.length === 0 && this.ground(u, v) >= 0)) {
       this.soup.positions.push(u, this.ground(u, v) + lift, v);
       this.soup.normals.push(...this.#normal(u, v));
       this.soup.colours.push(...colour);

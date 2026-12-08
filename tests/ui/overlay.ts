@@ -52,6 +52,7 @@ import overlayMesh, {
   AIRBASE_COLOURS,
   BRIDGE,
   BRIDGE_COLOURS,
+  CAUSEWAY,
   CITY_WALLS,
   PALACE_TOWER_WIDE,
   AWNINGS,
@@ -10591,6 +10592,62 @@ if (share(1)) {
     }),
     crossings.map(({ name }) => [name, true, true, true, true, true, true])
   );
+
+  // A causeway (`CAUSEWAY`, #1581): where a road or a railroad crosses still water with no river through the square, a
+  //  swamp's pool, it's laid at `CAUSEWAY.level` over it, not under the water, with walls along it there; and away
+  //  from the pool, and on dry land, as it was.
+  {
+    // Flat land with a pool east of the square's middle, across the road.
+    const pool = (u: number, v: number) =>
+        Math.hypot(u - 17.78, v - 3.5) < 0.09 ? -0.05 : 0.1,
+      dry = () => 0.1,
+      inPool = ([u, , v]: readonly number[]) =>
+        Math.hypot(u! - 17.78, v! - 3.5) < 0.09;
+
+    expect(
+      'a road and a railroad across a pool: over its water on a causeway, with its walls only there, a road’s stone and a railroad’s girders; elsewhere, and on dry land, as without it and with no walls',
+      [['Road'], ['Road', 'Railroad']].map((improvements) => {
+        const route = eastWest(improvements),
+          colour =
+            improvements.length > 1
+              ? ROUTE_COLOURS.ballast
+              : ROUTE_COLOURS.road,
+          lift = improvements.length > 1 ? LIFT.ballast : LIFT.road,
+          over = laid(route, pool),
+          plain = laid(route, dry),
+          wet = pointsColoured(over, colour).filter(inPool),
+          keyed = (mesh: OverlayMesh) =>
+            new Map(
+              pointsColoured(mesh, colour)
+                .filter((point) => !inPool(point))
+                .map(([u, y, v]) => [`${u.toFixed(5)},${v.toFixed(5)}`, y])
+            ),
+          before = keyed(plain),
+          after = keyed(over),
+          stone =
+            improvements.length > 1
+              ? BRIDGE_COLOURS.girder
+              : BRIDGE_COLOURS.stone,
+          walls = pointsColoured(over, stone);
+
+        return [
+          wet.length > 0,
+          wet.every(([, y]) => Math.abs(y - (CAUSEWAY.level + lift)) < 1e-9),
+          after.size === before.size &&
+            [...after].every(
+              ([key, y]) => Math.abs(y - (before.get(key) ?? Infinity)) < 1e-9
+            ),
+          walls.length > 0,
+          walls.every(([u, , v]) => Math.hypot(u - 17.78, v - 3.5) < 0.2),
+          pointsColoured(plain, stone).length,
+        ];
+      }),
+      [
+        [true, true, true, true, true, 0],
+        [true, true, true, true, true, 0],
+      ]
+    );
+  }
 
   // On flat land, where its deck falls to the land past the water, the road's tilted with it: its normals lean away
   //  from the river, as the land's under it don't. Its points from the deck's end to a little past the ramp: as many
