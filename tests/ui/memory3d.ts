@@ -25,7 +25,7 @@ import {
   Texture,
 } from 'three';
 import { holds, memoryOf, textureBytes } from '@civ-clone/ui-map-3d/memory';
-import { onCard } from '@civ-clone/ui-map-3d/stage';
+import { giveOverlay, onCard } from '@civ-clone/ui-map-3d/stage';
 
 const failures: string[] = [];
 let checks = 0;
@@ -164,6 +164,46 @@ const box = new BoxGeometry(1, 1, 1),
       [ways.count, kinds.count],
     ],
     [120 + 30 + 10, 120 + 30 + 10, true, true, [30, 0, 0], [10, 10]]
+  );
+}
+
+// What's laid on the land given to the card, let go of once it has it, and given afresh where the card's lost it
+//  (`giveOverlay`): the same numbers again, in full.
+{
+  const geometry = new BufferGeometry(),
+    mesh = {
+      normals: new Float32Array([0, 1, 0, 1, 0, 0]),
+      colours: new Float32Array([1, 0.5, 0, 0, 0, 1]),
+      grain: new Float32Array([0, 0, 0, 1]),
+      grainShift: new Float32Array([0, 0, 0.5, 0.25]),
+      sway: new Float32Array(8),
+      facade: new Float32Array(8),
+    },
+    names = ['normal', 'color', 'detail', 'detailKind'],
+    held = () => names.map((name) => [...geometry.getAttribute(name).array]),
+    first = (giveOverlay(geometry, mesh), held());
+
+  names.forEach((name) =>
+    (geometry.getAttribute(name) as BufferAttribute).onUploadCallback()
+  );
+
+  const letGo = held();
+
+  giveOverlay(geometry, mesh);
+
+  expect(
+    'what’s laid on the land is let go of once the card has it, and given afresh as it was where the card’s lost it',
+    [first, letGo, JSON.stringify(held()) === JSON.stringify(first)],
+    [
+      [
+        [0, 127, 0, 127, 0, 0],
+        [65535, 32768, 0, 0, 0, 65535],
+        [0, 0, 0, 0, 0, 1, 0.5, 0.25],
+        [0, 1],
+      ],
+      [[], [], [], []],
+      true,
+    ]
   );
 }
 

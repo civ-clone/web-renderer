@@ -164,6 +164,34 @@ export const onCard = (attribute: BufferAttribute): BufferAttribute =>
     ) => BufferAttribute['array'])(0);
   });
 
+/**
+ * What's laid on the land given to `geometry` as the card's to have it (`overlay/packed.ts`), but where its points
+ *  are; and as given. Each is let go of once the card has it (`onCard`), as the mesh's own numbers are kept to give
+ *  it again (`Land`): so it's given afresh, from those, where the card's lost what it had (`webglcontextrestored`).
+ */
+export const giveOverlay = (
+  geometry: BufferGeometry,
+  mesh: Parameters<typeof packed>[0]
+): ReturnType<typeof packed> => {
+  const given = packed(mesh);
+
+  geometry.setAttribute(
+    'normal',
+    onCard(new BufferAttribute(given.normals, 3, true))
+  );
+  geometry.setAttribute(
+    'color',
+    onCard(new BufferAttribute(given.colours, 3, true))
+  );
+  geometry.setAttribute('detail', onCard(new BufferAttribute(given.detail, 4)));
+  geometry.setAttribute(
+    'detailKind',
+    onCard(new BufferAttribute(given.kinds, 1))
+  );
+
+  return given;
+};
+
 /** What the stage has drawn, for the debug overlay. */
 export type StageStats = {
   drawCalls: number;
@@ -972,6 +1000,8 @@ export const createStage: StageFactory = (
         span: [number, number];
         beasts: Map<string, Beast>;
         swimmers: Map<string, SwimmerLaid>;
+        // Given to the card afresh, where it's lost what it had.
+        again: () => void;
       }
     >(),
     // Where each beast drawn on a special stands (`Beast`), by its key: the chunk whose overlay lays it.
@@ -1297,6 +1327,12 @@ export const createStage: StageFactory = (
 
   // Taken down: models loaded after are let go of.
   let disposed = false;
+
+  // The card's lost what it had and has its context again: three.js gives it everything again from what it's kept,
+  //  which what's laid on the land hasn't (`onCard`), so that's made again first.
+  const restored = (): void => overlays.forEach(({ again }) => again());
+
+  canvas.addEventListener('webglcontextrestored', restored);
 
   // What it takes of the card's memory, as last reckoned for the debug overlay, and when.
   let memory: Memory | null = null,
@@ -2579,25 +2615,9 @@ export const createStage: StageFactory = (
       // As the card's given them (`overlay/packed.ts`): a point's way and colour in less, and in one four numbers
       //  whichever it has of which way a field's rows run, for its texture, where its plant stands, for it to sway in
       //  the wind, and where it is on a building's walls or roof, for their detail (#1573).
-      const given = packed(mesh),
-        { normals, colours, detail, kinds } = given;
+      const given = giveOverlay(geometry, mesh);
 
-      // Each let go of once the card has it (`onCard`): the mesh's own numbers are kept to give it again (`Land`), and
-      //  these are made of them each time.
       geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
-      geometry.setAttribute(
-        'normal',
-        onCard(new BufferAttribute(normals, 3, true))
-      );
-      geometry.setAttribute(
-        'color',
-        onCard(new BufferAttribute(colours, 3, true))
-      );
-      geometry.setAttribute('detail', onCard(new BufferAttribute(detail, 4)));
-      geometry.setAttribute(
-        'detailKind',
-        onCard(new BufferAttribute(kinds, 1))
-      );
 
       // Whether any of its plants sway, laid in it or drawn by a set's models, or it has a ruin's glow (`glow.ts`) or a
       //  rioting city's flames (`fire.ts`), which are still where they are: either way, it's drawn again while it's in
@@ -2854,6 +2874,7 @@ export const createStage: StageFactory = (
         span: [number, number];
         beasts: Map<string, Beast>;
         swimmers: Map<string, SwimmerLaid>;
+        again: () => void;
       } = {
         geometry,
         haze,
@@ -2863,6 +2884,7 @@ export const createStage: StageFactory = (
         water: ditches,
         beasts,
         swimmers,
+        again: () => void giveOverlay(geometry, mesh),
         // How far down the ground it reaches, from its top to its bottom.
         span: [mesh.v + box.min.z, mesh.v + box.max.z],
         at: [mesh.u, 0, mesh.v],
@@ -3777,6 +3799,7 @@ export const createStage: StageFactory = (
     },
     dispose: (): void => {
       disposed = true;
+      canvas.removeEventListener('webglcontextrestored', restored);
       chunks.forEach(({ geometry, river }) => {
         geometry.dispose();
         river?.dispose();

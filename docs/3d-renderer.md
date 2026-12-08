@@ -3431,8 +3431,11 @@ debug mode.
     each way, its colour in two bytes a part), the meshes measure about 190 MB. With the pictures, which came to
     between 165 and 200 MB from one run to the next as the models came in, that's 415 to 450 MB at Medium, within
     the budget, and about 645 at High. It's drawn as it was.
-  - What's made for the card is let go of once the card has it (`onCard`), and made again from the mesh's own numbers
-    where the mesh is given again (`Land` keeps those, as it did): so the page holds no more than it did.
+  - What's made for the card is let go of once the card has it (`onCard`), which is when it's first drawn, and made
+    again from the mesh's own numbers where the mesh is given again (`Land` keeps those, as it did): so, of what's
+    been in sight, the page holds no more than it did. Where the card loses what it had and is given its context
+    again (`webglcontextrestored`), three.js gives it everything again from what's kept, so what's laid on the land
+    is made again for it first (`giveOverlay`).
   - The pictures are next: 148 MB of the 181 is 63 of the hosted sets' models' own, 1,024 or 512 texels square and
     not packed, which 6.4's packing (§10, KTX2) is for.
 - **Where it stands** (2026-12-08, a hex world at turn 225, an M2 Pro, 1880 by 800 at 2 device pixels, the
