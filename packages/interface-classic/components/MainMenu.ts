@@ -13,12 +13,18 @@ import { h } from '@civ-clone/ui-widgets/lib/html';
 import { mappedKeyFromEvent } from '@civ-clone/ui-platform/lib/mappedKey';
 import build from '@civ-clone/ui-client/lib/build';
 import { t } from 'i18next';
+import {
+  mainMenuExtras,
+  provideNewGame,
+} from '@civ-clone/ui-client/lib/mainMenu';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
 import { askEarth, askNewGame } from '@civ-clone/ui-menus/components/newGame';
 import { canLoad, cantPlayReason } from '@civ-clone/ui-menus/lib/playable';
 
 export class MainMenu extends Element {
   #transport: Transport;
+  // Takes back this menu's way to a new game (`provideNewGame`).
+  #withdrawNewGame: () => void = (): void => {};
 
   constructor(element: HTMLElement, transport: Transport) {
     super(element);
@@ -37,7 +43,21 @@ export class MainMenu extends Element {
     const reason = cantPlayReason(),
       playable = reason === null,
       loadable = canLoad(),
-      why = s<HTMLParagraphElement>('<p class="no-art" role="alert"></p>');
+      why = s<HTMLParagraphElement>('<p class="no-art" role="alert"></p>'),
+      // Each game, or Customise… for the game setup (#1247).
+      newGame = (): void =>
+        askNewGame(
+          this.#transport,
+          () => this.remove(),
+          () =>
+            // Not answered: the player has been told, and the menu is still here (#580).
+            GameSetupWindow.ask(this.#transport, () => this.remove()).catch(
+              unlessRequestFailed
+            )
+        );
+
+    // For whatever starts a new game from somewhere other than this menu's own button (`openNewGame`).
+    this.#withdrawNewGame = provideNewGame(playable ? newGame : null);
 
     why.textContent = reason ?? '';
     why.hidden = playable;
@@ -57,18 +77,7 @@ export class MainMenu extends Element {
                 }>${t('MainMenu.new-game')}</button>`
               ),
               {
-                // Each game, or Customise… for the game setup (#1247).
-                click: () => {
-                  askNewGame(
-                    this.#transport,
-                    () => this.remove(),
-                    () =>
-                      // Not answered: the player has been told, and the menu is still here (#580).
-                      GameSetupWindow.ask(this.#transport, () =>
-                        this.remove()
-                      ).catch(unlessRequestFailed)
-                  );
-                },
+                click: newGame,
               }
             ),
             h(
@@ -96,6 +105,14 @@ export class MainMenu extends Element {
               click: () => askEarth(this.#transport, () => this.remove()),
             }
           ),
+          // What something else has the menu offer beside a new game (`addMainMenuExtra`).
+          ...(playable ? mainMenuExtras() : []).map(({ label, action }) => {
+            const extra = s('<button class="btn-bare"></button>');
+
+            extra.textContent = label();
+
+            return h(extra, { click: action });
+          }),
           h(
             s(
               `<button class="btn-bare"${playable ? '' : ' hidden'}>${t(
@@ -190,6 +207,8 @@ export class MainMenu extends Element {
   }
 
   override remove(): void {
+    this.#withdrawNewGame();
+
     this.queryAll('button').forEach((button) =>
       button.setAttribute('disabled', '')
     );

@@ -26,6 +26,8 @@
     "release:changelog": "node generate-changelog.mjs --release",
     "test": "node tools/test-all.js",
     "test:active-unit": "node tools/run-suite.js ui activeUnit",
+    "test:host-games": "node tools/run-suite.js ui hostGames",
+    "test:guest-worker": "node tools/run-suite.js ui guestWorker",
     "test:orders-across-turns": "node tools/run-suite.js ui ordersAcrossTurns",
     "test:join-city": "node tools/run-suite.js engine joinCity",
     "test:renamed-city": "node tools/run-suite.js engine renamedCity",
@@ -266,6 +268,7 @@
     "test:talks-before-an-empty-city": "node tools/run-suite.js engine talksBeforeAnEmptyCity",
     "test:meet-each-turn": "node tools/run-suite.js engine meetEachTurn",
     "test:add-player": "node tools/run-suite.js engine addPlayer",
+    "test:remote-seat": "node tools/run-suite.js engine remoteSeat",
     "test:seats": "node tools/run-suite.js engine seats",
     "test:start-handicap": "node tools/run-suite.js engine startHandicap",
     "test:lazy-plugins": "node tools/run-suite.js engine lazyPlugins",
@@ -701,6 +704,7 @@
     "@civ-clone/ui-map-isometric": "workspace:*",
     "@civ-clone/ui-map-square": "workspace:*",
     "@civ-clone/ui-menus": "workspace:*",
+    "@civ-clone/ui-network": "workspace:*",
     "@civ-clone/ui-models-builtin": "workspace:*",
     "@civ-clone/ui-models-hosted": "workspace:*",
     "@civ-clone/ui-protocol": "workspace:*",
@@ -717,6 +721,7 @@
     "i18next": "^26.4.3",
     "i18next-browser-languagedetector": "^8.2.1",
     "idb": "^7.1.1",
+    "link-room": "^0.2.0",
     "marked": "^18.1.1",
     "three": "0.187.0"
   }

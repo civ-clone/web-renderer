@@ -16,11 +16,17 @@ export const registerBuildPreferences = (
   ctx: BuildPreferencesContext,
   buildPreferencesRegistry: BuildPreferencesRegistry = defaultGame.buildPreferences
 ): TransportDisposer =>
-  transport.receive('buildPreferences', ({ firstBuild, repeat }): void =>
+  transport.receive('buildPreferences', (preferences): void => {
+    // Whatever was sent: a page somewhere else (#162) may send anything.
+    const { firstBuild, repeat } = (preferences ?? {}) as {
+      firstBuild?: unknown;
+      repeat?: unknown;
+    };
+
     buildPreferencesRegistry.set(ctx.player(), {
       firstBuild: firstBuild === true,
       repeat: repeat === true,
-    })
-  );
+    });
+  });
 
 export default registerBuildPreferences;

@@ -114,8 +114,13 @@ export class Renderer {
   // The art the interface is drawn with on this page (#1063): a theme chosen since with other art waits for a new one.
   #art: string[] = [];
 
-  constructor(transport: Transport) {
+  // The page of a player whose game is in somebody else's page (#162): there is no menu, as nothing is started from
+  //  here, and the game arrives when its host starts one.
+  #guest: boolean;
+
+  constructor(transport: Transport, { guest = false } = {}) {
     this.#transport = transport;
+    this.#guest = guest;
   }
 
   // Whatever stops the game starting is said, not only logged (#850): the page would otherwise stay blank.
@@ -382,10 +387,12 @@ export class Renderer {
         // tries again a load that stopped before then (#1114).
         pendingSave = pendingLoad === null ? null : pendingLoad.data,
         // The list, or the classic menu (#749).
-        mainMenu = new (titleScreen.current())(
-          elements.mainMenuElement,
-          this.#transport
-        ),
+        mainMenu = this.#guest
+          ? { remove: (): void => {} }
+          : new (titleScreen.current())(
+              elements.mainMenuElement,
+              this.#transport
+            ),
         // Units whose GoTo stopped next to a choice (#357).
         haltedUnits = new HaltedUnits(),
         // The game's moments as Civ1's tunes (#126).

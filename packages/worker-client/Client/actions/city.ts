@@ -34,7 +34,8 @@ export const handleReassignWorkers = async (
 ): Promise<boolean> => {
   const [city] = ctx.cities.getBy('id', action.city);
 
-  if (!city) {
+  // Found by its id among every city there is, so only the player's own (#162).
+  if (!city || !ctx.view.owns(city.player())) {
     return false;
   }
 
@@ -199,7 +200,8 @@ export const handleCompleteProduction: ActionHandler<
   const cityBuild = playerAction.value(),
     [playerTreasury] = ctx.playerTreasuries.getBy('id', action.treasury);
 
-  if (!playerTreasury) {
+  // Their own treasury and no other's (#162): the id is the page's to send.
+  if (!playerTreasury || playerTreasury.player() !== ctx.player()) {
     console.warn(`No playerTreasury found for id: ${action.treasury}.`);
 
     return false;
@@ -225,7 +227,11 @@ export const handleSellImprovement: ActionHandler<PlayerAction<City>> = async (
       .getByCity(city)
       .filter((cityImprovement) => cityImprovement.id() === action.improvement);
 
-  if (!playerTreasury || !cityImprovement) {
+  if (
+    !playerTreasury ||
+    playerTreasury.player() !== ctx.player() ||
+    !cityImprovement
+  ) {
     console.warn(
       `No playerTreasury (${action.treasury}) or improvement (${action.improvement}) found.`
     );
