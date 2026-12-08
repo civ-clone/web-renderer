@@ -812,7 +812,7 @@ the land.
 |---|---|
 | 6.1 | Light: shadow map steadied, neutral tone mapping, its choice in Options (all done). No cascades, sky, height haze or ambient occlusion (spec §9.3). |
 | 6.2 | Quality presets, the first-game benchmark, the stats overlay; the budget (spec §9.4) measured on a Civ2 large map. Done: it's over the budget revealed and zoomed right out, and in memory, which 6.3 takes up. |
-| 6.3 | Speed: building meshes and scatter in a worker if the main thread misses frames; level of detail on far chunks. |
+| 6.3 | Speed: building meshes and scatter in a worker if the main thread misses frames; level of detail on far chunks (done for the land). Memory: what's laid on the land given to the card in under half (done; spec §9.4). |
 | 6.4 | Art: hosted model sets in the library, each under its own licence, chosen over the built-in set's placeholders (spec §10); licences and attribution shown on each set and in the art credits list. Changing the model set mid-game hands the game over to a new page (spec §11). |
 
 ---

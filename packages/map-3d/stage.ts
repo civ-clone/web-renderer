@@ -55,6 +55,7 @@ import landMaterial from './landMaterial';
 import { fireMaterial, flickerReach } from './fire';
 import { glowMaterial } from './glow';
 import makeOverlayMaterial from './overlayMaterial';
+import { packed } from './overlay/packed';
 import { blow, isStill, leanInstances, windUniforms } from './wind';
 import { HighlightMesh } from './highlight';
 import { Tone, litColours } from './battleLights';
@@ -2564,19 +2565,16 @@ export const createStage: StageFactory = (
 
       const geometry = new BufferGeometry();
 
+      // As the card's given them (`overlay/packed.ts`): a point's way and colour in less, and in one four numbers
+      //  whichever it has of which way a field's rows run, for its texture, where its plant stands, for it to sway in
+      //  the wind, and where it is on a building's walls or roof, for their detail (#1573).
+      const { normals, colours, detail, kinds } = packed(mesh);
+
       geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
-      geometry.setAttribute('normal', new BufferAttribute(mesh.normals, 3));
-      geometry.setAttribute('color', new BufferAttribute(mesh.colours, 3));
-      // Which way a field's rows run, for its texture.
-      geometry.setAttribute('grain', new BufferAttribute(mesh.grain, 2));
-      geometry.setAttribute(
-        'grainShift',
-        new BufferAttribute(mesh.grainShift, 2)
-      );
-      // Where each point's plant stands, for it to sway in the wind.
-      geometry.setAttribute('sway', new BufferAttribute(mesh.sway, 4));
-      // Where each point of a building is on its walls or roof, for their detail (#1573).
-      geometry.setAttribute('facade', new BufferAttribute(mesh.facade, 4));
+      geometry.setAttribute('normal', new BufferAttribute(normals, 3, true));
+      geometry.setAttribute('color', new BufferAttribute(colours, 3, true));
+      geometry.setAttribute('detail', new BufferAttribute(detail, 4));
+      geometry.setAttribute('detailKind', new BufferAttribute(kinds, 1));
 
       // Whether any of its plants sway, laid in it or drawn by a set's models, or it has a ruin's glow (`glow.ts`) or a
       //  rioting city's flames (`fire.ts`), which are still where they are: either way, it's drawn again while it's in

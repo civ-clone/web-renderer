@@ -17,7 +17,7 @@
 //   --only a,b       only these, with load: still, pan, byShader, zoomOut, stillFar, panFar, byShaderFar, turn, zoomIn,
 //                    stillNear, panNear
 //   --profile dir    a .cpuprofile of each, for `tools/cpu-profile-summary.js`
-//   --shots dir      a screenshot as it opens and zoomed out, to compare before and after a change
+//   --shots dir      a screenshot as it opens, zoomed out and close in, to compare before and after a change
 //   --label name     named in the results, the profiles and the screenshots
 //   --quality name   how much the 3D map draws: low, medium or high, as Options has it (high, where it's not said)
 //   --query a=b      more for the page's query string (`debug=1` for what the map takes of the graphics card's memory)
@@ -1011,6 +1011,7 @@ const main = async () => {
       true
     );
     await record(page, 'stillNear', () => sleep(3000), results);
+    await shot(page, 'near');
     await record(page, 'panNear', () => pan(page), results);
 
     results.heapMB = await page.run(
