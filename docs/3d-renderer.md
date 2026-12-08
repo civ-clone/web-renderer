@@ -3288,6 +3288,9 @@ mapEvent:
   - Further off still, where a figure would stand under `MODEL_PIXELS`, a marker's models aren't drawn at all
     (`modelSeen`, `modelsSeen`): a unit's told there by what stands over it, its flag and its label, which are as big
     on the screen however far off. A mesh playing a clip, drawn on its own, is drawn as it was.
+    A special's models laid on the land likewise, what grazes or swims, by how tall the tallest stands (`shadeOne`):
+    zoomed right out they were specks, and a third of all that was drawn. A Wonder's model, far taller, is drawn from
+    far further off; a wood's plants always are, thinned, as they're the wood's colour.
   - It's fitted again whenever the camera moves, turns or zooms, and when the page changes shape. So turning or tilting
     now resamples the map each frame, as panning always has: its texels shift, by under a texel a frame on a very slow
     turn (0.02°) and by tens of texels on a key's turn. On screen, the slow turn changed about 3% more pixels from frame
@@ -3350,6 +3353,9 @@ debug mode.
     it was 33. The first zoom is as it was. That's in a view 800 px tall: it's by the page's pixels, so in a view
     over about 1,180 tall the land is never drawn coarse, even zoomed right out. Looking straight down from there,
     rivers and roads between hills are drawn as they were: the coarse land doesn't cover them.
+  - With specials' models not drawn where they'd be a few pixels tall, it's 1,264 draw calls and 7.8M triangles at
+    about 53 frames a second, 59 turning. What's left is the sun's shadows of the land and what's laid on it (3.5M),
+    cities' buildings and fields (2.7M), the land (0.8M) and the plants (0.6M, in 684 draw calls).
 
 ---
 

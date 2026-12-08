@@ -2191,12 +2191,18 @@ export const createStage: StageFactory = (
       // What's laid as instances, a copy's plants and the like, casts nothing once the nearest of it is small on the
       //  screen (`shadowSeen`), by how tall the tallest stands: a Wonder's model goes on casting from far further off
       //  than a wood does.
-      const tall = drawn.userData[TALL] as number | undefined;
+      const tall = drawn.userData[TALL] as number | undefined,
+        depth = depthOf(piece.center) - piece.radius;
 
       drawn.castShadow =
         shading.intersectsSphere(piece) &&
-        (tall === undefined ||
-          shadowSeen(depthOf(piece.center) - piece.radius, focal, tall));
+        (tall === undefined || shadowSeen(depth, focal, tall));
+
+      // A special's models, what grazes or swims or a Wonder's, aren't drawn at all once the nearest is smaller still
+      //  (`modelSeen`). A wood's plants are, thinned (`thinPlants`): they're the wood's colour from far off.
+      if (tall !== undefined && drawn.userData[ALL_PLANTS] === undefined) {
+        drawn.visible = modelSeen(depth, focal, tall);
+      }
     },
     shadeCopy = (copy: Object3D): void => {
       const bounds = boundsOf(copy);
