@@ -818,3 +818,12 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   person playing pays) and civ1-enhanced's (everyone pays, under its set, which starts on).
 - Nothing else moves. With the set on, every player pays upkeep as before: the checksums, state hashes, DTO sizes and
   random-call counts are unchanged at every checkpoint.
+
+## Accepted change: cities that add no research say so (#1680)
+
+- **Turn 50's checksum, state hash and DTO, and turn 10's DTO hash, move; play does not.** rules-civ1's new
+  `addsNoResearch` asks each city for its yields while the turn-10 DTO is built, and those yields take ids, so entities
+  created after it are numbered differently (as with #31's sale values and #965). The turn-50 DTO is 12 bytes longer
+  for the longer ids.
+- Random-call counts, entity and field counts and rule counts are unchanged at every checkpoint, and turn 1 and turn 10's
+  checksums and state hashes are as they were.
