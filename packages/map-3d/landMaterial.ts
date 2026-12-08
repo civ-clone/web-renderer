@@ -10,6 +10,7 @@
 //  sides, weighed by which the ground faces (`coverRockFacing`, `terrain/cover.ts`), so it stretches less down a
 //  mountain's side.
 
+import { holds } from './memory';
 import {
   Color,
   DataArrayTexture,
@@ -100,6 +101,9 @@ export const landMaterial = (
   // Numbers, not colours: kept as they are.
   detail.colorSpace = NoColorSpace;
   detail.needsUpdate = true;
+
+  // Counted in what the map takes of the card's memory, as the material doesn't have it itself.
+  holds(material, detail);
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms['surfaceDetail'] = { value: detail };

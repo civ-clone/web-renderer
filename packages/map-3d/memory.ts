@@ -3,7 +3,7 @@
 //  each picture once with its smaller copies, and what's drawn into. With no GPU, so it's tested without a canvas.
 //  It's the most the scene could ask for: the card is given a mesh or a picture when it's first drawn, and all in the
 //  scene is counted, drawn yet or not. A picture a shader is handed only as it's compiled (`onBeforeCompile`) isn't
-//  seen: the land's detail and the fields' grain, under a megabyte between them.
+//  among its material's own, so whatever hands it over says so (`holds`).
 
 import {
   BufferAttribute,
@@ -12,6 +12,7 @@ import {
   InterleavedBufferAttribute,
   Material,
   Object3D,
+  SkinnedMesh,
   Texture,
 } from 'three';
 
@@ -32,6 +33,14 @@ export type Memory = {
   textures: number;
   targets: number;
   total: number;
+};
+
+// The pictures a material's shader is handed as it's compiled, which the material itself doesn't have.
+const held = new WeakMap<Material, Texture[]>();
+
+/** `material`'s shader is handed `picture` as it's compiled (`onBeforeCompile`): counted with the material's own. */
+export const holds = (material: Material, picture: Texture): void => {
+  held.set(material, [...(held.get(material) ?? []), picture]);
 };
 
 /** A picture's smaller copies take a third as much again. */
@@ -119,20 +128,30 @@ export const memoryOf = (scene: Object3D, drawn: DrawnInto): Memory => {
       }
     }
 
-    [material ?? []].flat().forEach((each) =>
-      [
-        ...Object.values(each),
-        ...Object.values(
-          (each as { uniforms?: Record<string, { value: unknown }> })
-            .uniforms ?? {}
-        ).map(({ value }) => value),
-      ].forEach((value) => {
-        if (value instanceof Texture && !pictures.has(value)) {
-          pictures.add(value);
-          textures += textureBytes(value);
-        }
-      })
-    );
+    const count = (value: unknown): void => {
+      if (value instanceof Texture && !pictures.has(value)) {
+        pictures.add(value);
+        textures += textureBytes(value);
+      }
+    };
+
+    // A figure's bones are handed to its shader as a picture.
+    if (object instanceof SkinnedMesh) {
+      count(object.skeleton?.boneTexture);
+    }
+
+    [material ?? []]
+      .flat()
+      .forEach((each) =>
+        [
+          ...Object.values(each),
+          ...Object.values(
+            (each as { uniforms?: Record<string, { value: unknown }> })
+              .uniforms ?? {}
+          ).map(({ value }) => value),
+          ...(held.get(each) ?? []),
+        ].forEach(count)
+      );
   });
 
   // The canvas: what's shown and what's being drawn, each sample's colour, and each sample's depth. The sun's shadow

@@ -2,10 +2,12 @@
 //  - a mesh's points are counted once however many meshes draw them, with its indices, and a mesh drawn many times
 //    over has where each copy stands;
 //  - a picture is counted once however many materials have it, in a shader's uniforms too, with its smaller copies
-//    where it has them, and by what it was given where it's made of numbers or packed;
+//    where it has them, and by what it was given where it's made of numbers or packed; one a shader's handed as it's
+//    compiled where that's said, and a figure's bones;
 //  - the canvas and the sun's shadow map are counted, antialiased or not, and nothing for no shadow map.
 
 import {
+  Bone,
   BoxGeometry,
   CompressedTexture,
   DataTexture,
@@ -15,9 +17,11 @@ import {
   RGBAFormat,
   Scene,
   ShaderMaterial,
+  Skeleton,
+  SkinnedMesh,
   Texture,
 } from 'three';
-import { memoryOf, textureBytes } from '@civ-clone/ui-map-3d/memory';
+import { holds, memoryOf, textureBytes } from '@civ-clone/ui-map-3d/memory';
 
 const failures: string[] = [];
 let checks = 0;
@@ -102,6 +106,28 @@ const box = new BoxGeometry(1, 1, 1),
     'a picture is counted once however many materials have it, and in a shader’s uniforms',
     memoryOf(scene, none).textures,
     64 * 32 * 4 + 8 * 8 * 4 + 125
+  );
+
+  // One a shader's handed only as it's compiled, as the land's detail is; and a figure's bones.
+  const compiled = new MeshBasicMaterial(),
+    handed = new DataTexture(new Uint8Array(4 * 4 * 4), 4, 4, RGBAFormat),
+    figure = new SkinnedMesh(box, compiled),
+    skeleton = new Skeleton([new Bone(), new Bone()]);
+
+  holds(compiled, handed);
+  holds(compiled, plain);
+  figure.bind(skeleton);
+  skeleton.computeBoneTexture();
+  scene.add(figure);
+
+  expect(
+    'a picture a shader’s handed as it’s compiled is counted where it’s said to be, once; and a figure’s bones',
+    memoryOf(scene, none).textures,
+    64 * 32 * 4 +
+      8 * 8 * 4 +
+      125 +
+      4 * 4 * 4 +
+      textureBytes(skeleton.boneTexture!)
   );
 }
 

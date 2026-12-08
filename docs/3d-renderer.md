@@ -3416,9 +3416,10 @@ debug mode.
   packed or made of numbers; and what's drawn into, the canvas with its samples and depth, and the sun's shadow map.
   It's the most the scene could ask of the card, not what the driver takes: the card's given a mesh or a picture
   when it's first drawn, and all in the scene is counted, drawn yet or not, so a game's figure is only reached once
-  the whole world's been looked over. A picture handed to a shader only as it's compiled isn't seen (the land's
-  detail and the fields' grain, under a megabyte). The overlay shows it with the three apart, reckoned again a second
-  on at the soonest, as the whole scene is walked for it; `tools/map-bench.js` reads it from the overlay under
+  the whole world's been looked over. A picture handed to a shader only as it's compiled isn't among its material's
+  own, so what hands it over says so (`holds`: the land's detail and the fields' grain). The overlay shows it with
+  the three apart, reckoned again a second on at the soonest, as the whole scene is walked for it, so it's as old as
+  the last frame drawn, as the overlay's other figures are; `tools/map-bench.js` reads it from the overlay under
   `--query debug=1`, in a run of its own, as that walk is in the frames it would time.
   - On the same late game, revealed (2026-12-08), it's about 580 MB at Low, 610 at Medium and 800 at High, over the
     budget's 512 at each. At Medium the meshes are 368 MB, the pictures 181 and what's drawn into 62. The meshes and
