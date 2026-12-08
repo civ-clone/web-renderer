@@ -642,6 +642,13 @@ blended across squares.
       500 triangles rather than 33,000, and looking the same. Every point on its border is still a triangle's corner,
       so it meets the next chunk's edge point for point. It has nothing to shade, so it casts no shadow, and isn't
       drawn into the sun's shadow map.
+    - **Drawn from far off:** a chunk that isn't flat carries a second set of triangles after its own, in one buffer,
+      between every `COARSE_STRIDE`th of its points each way (`coarseIndices`, `ChunkMesh#coarse`): a quarter as
+      many. The stage draws a chunk with them (`detailOf`, by its geometry's draw range) once one of their cells is
+      `COARSE_PIXELS` of the page's pixels across or less where the camera looks (`coarseSeen`), for the screen and
+      for the sun's shadows alike. It's by the camera's distance, so every chunk changes at once, and their edges
+      still meet: every chunk has the same steps, so an edge's points are the same from its corner on both sides.
+      Its points, and so its colours and its normals, are those it had.
     - **Refreshed:** a square seen changes the land carried on into squares never seen beside it, up to 0.55 past
       its edge, and wherever else land carried on is blended from it, which `refresh()` doesn't list: `Land` rebuilds
       over its own reach round each square it does list (`Land#reach`, 4 to 5), which takes them in, and the relief
@@ -3335,9 +3342,14 @@ debug mode.
   - With no shadows cast by plants and models too small on the screen for theirs to be seen (§9.3), revealed and
     zoomed right out goes from those 3,408 draw calls and 37M triangles to 2,024 and 23M, at about 34 frames
     a second where it was 29. The first zoom is as it was.
-  - With markers' models not drawn where they'd be a few pixels tall, it's 1,899 and 20M, at the same rate: what's
-    left zoomed right out is the land and its shadows (9M), cities' buildings and fields (7M) and what swims (3M),
-    and it's the pixels that cost, not the triangles (43 frames a second at one device pixel).
+  - With markers' models not drawn where they'd be a few pixels tall, it's 1,899 and 20M, at about 36: what's left
+    zoomed right out is the land and its shadows (9M), cities' buildings and fields (7M) and what swims (3M). It's
+    the triangles that cost there: at one device pixel it's 41 frames a second, and with half of each frame's
+    script taken away, the same.
+  - With the land drawn coarse from far off (§4), it's 15M triangles at about 43 frames a second, 47 turning where
+    it was 33. The first zoom is as it was. That's in a view 800 px tall: it's by the page's pixels, so in a view
+    over about 1,180 tall the land is never drawn coarse, even zoomed right out. Looking straight down from there,
+    rivers and roads between hills are drawn as they were: the coarse land doesn't cover them.
 
 ---
 

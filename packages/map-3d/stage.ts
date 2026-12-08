@@ -45,7 +45,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { ChunkMesh } from './terrain/chunks';
+import { ChunkMesh, coarseSeen } from './terrain/chunks';
 import { puffAt } from './markers/puff';
 import landMaterial from './landMaterial';
 import { fireMaterial, flickerReach } from './fire';
@@ -760,6 +760,12 @@ export const tallestOf = (matrices: ArrayLike<number>): number => {
 
   return tallest;
 };
+
+// Where a chunk's geometry keeps how many of its indices are its own triangles' (those after are its coarse ones'), and
+//  how far across a coarse cell is, or nothing with none.
+const DETAIL = 'detail';
+
+type Detail = { fine: number; cell: number | null };
 
 // Where a copy keeps which copy of the world it's at, as `u,v` (`copiesKept`).
 const COPY_AT = 'copyAt';
@@ -1834,6 +1840,21 @@ export const createStage: StageFactory = (
   //  camera's first placed.
   let shadeBy = Infinity;
 
+  // The page's pixels a world unit is across where the camera looks, as last placed.
+  let pixelsPerUnit = Infinity;
+
+  // A chunk's land drawn with all its triangles, or, small enough on the screen, with its coarse ones (`coarseSeen`).
+  const detailOf = (geometry: BufferGeometry): void => {
+    const { fine, cell } = geometry.userData[DETAIL] as Detail,
+      all = geometry.index?.count ?? 0;
+
+    if (cell !== null && coarseSeen(cell, pixelsPerUnit)) {
+      geometry.setDrawRange(fine, all - fine);
+    } else {
+      geometry.setDrawRange(0, fine);
+    }
+  };
+
   const view = (
     orbit: Orbit,
     height: number,
@@ -1845,6 +1866,17 @@ export const createStage: StageFactory = (
       { near, far } = aimCameras(camera, sun, orbit, height, seen, heights);
 
     shadeBy = shadeReach(heights[0], heights[1] + STANDS_OVER, SUN_FROM);
+
+    // The land drawn coarser from far off, every chunk alike, so their edges meet.
+    const perUnit =
+      viewHeight /
+      (2 * Math.tan((camera.fov * Math.PI) / 180 / 2)) /
+      orbit.distance;
+
+    if (perUnit !== pixelsPerUnit) {
+      pixelsPerUnit = perUnit;
+      chunks.forEach(({ geometry }) => detailOf(geometry));
+    }
 
     fog.near = near;
     fog.far = far;
@@ -2271,7 +2303,19 @@ export const createStage: StageFactory = (
       geometry.setAttribute('shore', new BufferAttribute(mesh.shore, 1, true));
       // Which points are on squares never seen, where the grid's lines aren't drawn.
       geometry.setAttribute('unseen', new BufferAttribute(mesh.unseen, 1));
-      geometry.setIndex(new BufferAttribute(mesh.indices, 1));
+      // Its triangles, and after them those it's drawn with from far off (`detailOf`), in the one buffer.
+      const indices = new Uint32Array(
+        mesh.indices.length + (mesh.coarse?.indices.length ?? 0)
+      );
+
+      indices.set(mesh.indices);
+      indices.set(mesh.coarse?.indices ?? [], mesh.indices.length);
+      geometry.setIndex(new BufferAttribute(indices, 1));
+      geometry.userData[DETAIL] = {
+        fine: mesh.indices.length,
+        cell: mesh.coarse?.cell ?? null,
+      } satisfies Detail;
+      detailOf(geometry);
       geometry.computeBoundingSphere();
 
       const old = chunks.get(key);

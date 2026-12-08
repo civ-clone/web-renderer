@@ -12,10 +12,14 @@ import createRelief, {
   ReliefSource,
 } from '@civ-clone/ui-map-3d/terrain/relief';
 import {
+  COARSE_PIXELS,
+  COARSE_STRIDE,
   ChunkMesh,
   buildChunk,
   chunkGrid,
   chunksNear,
+  coarseIndices,
+  coarseSeen,
   flatIndices,
 } from '@civ-clone/ui-map-3d/terrain/chunks';
 import { Stage } from '@civ-clone/ui-map-3d/stage';
@@ -597,6 +601,80 @@ ids.forEach((topologyId) => {
   );
 });
 
+// A chunk's coarse triangles: every one faces up, they cover the chunk once, and its border's points are the same from
+//  each corner whichever chunk's they are, so chunks drawn so still meet. With steps that don't divide, the last are
+//  narrower.
+[
+  [4, 4, 2],
+  [5, 3, 2],
+  [8, 6, 4],
+  [7, 7, 4],
+].forEach(([stepsU, stepsV, stride]) => {
+  const coarse = coarseIndices(stepsU!, stepsV!, stride!)!,
+    columns = stepsU! + 1,
+    place = (index: number): [number, number] => [
+      index % columns,
+      Math.floor(index / columns),
+    ],
+    triangles = Array.from({ length: coarse.length / 3 }, (_, at) =>
+      [coarse[at * 3]!, coarse[at * 3 + 1]!, coarse[at * 3 + 2]!].map(place)
+    ),
+    doubled = triangles.map(
+      ([a, b, c]) =>
+        (c![0] - a![0]) * (b![1] - a![1]) - (b![0] - a![0]) * (c![1] - a![1])
+    ),
+    // The points used along each edge, as steps from its start.
+    along = (pick: (point: [number, number]) => number | null): number[] =>
+      [
+        ...new Set(
+          triangles
+            .flat()
+            .map((point) => pick(point as [number, number]))
+            .filter((step): step is number => step !== null)
+        ),
+      ].sort((a, b) => a - b),
+    every = (steps: number): number[] => [
+      ...Array.from(
+        { length: Math.ceil(steps / stride!) },
+        (_, at) => at * stride!
+      ),
+      steps,
+    ];
+
+  expect(
+    `a chunk ${stepsU} by ${stepsV} drawn coarse, every ${stride}: its triangles face up, cover it once, and its edges' points match the next chunk's`,
+    [
+      doubled.every((each) => each > 0),
+      doubled.reduce((sum, each) => sum + each, 0),
+      triangles.length,
+      along(([a, b]) => (b === 0 ? a : null)),
+      along(([a, b]) => (b === stepsV ? a : null)),
+      along(([a, b]) => (a === 0 ? b : null)),
+      along(([a, b]) => (a === stepsU ? b : null)),
+    ],
+    [
+      true,
+      2 * stepsU! * stepsV!,
+      2 * Math.ceil(stepsU! / stride!) * Math.ceil(stepsV! / stride!),
+      every(stepsU!),
+      every(stepsU!),
+      every(stepsV!),
+      every(stepsV!),
+    ]
+  );
+});
+
+expect(
+  'coarse triangles are for strides over one, and drawn only while their cells are small on the screen',
+  [
+    coarseIndices(4, 4, 1),
+    coarseSeen(0.25, COARSE_PIXELS / 0.25),
+    coarseSeen(0.25, (COARSE_PIXELS / 0.25) * 1.01),
+    COARSE_STRIDE,
+  ],
+  [null, true, false, 2]
+);
+
 // What makes a chunk flat: every point the same, those a step past its border too, which its normals are worked out
 //  from. Level ground that differs in anything at one point is drawn a cell at a time, as its fan would smear it.
 {
@@ -708,6 +786,20 @@ ids.forEach((topologyId) => {
       ),
     ],
     [true, true]
+  );
+  expect(
+    `${topologyId}: a flat chunk has no coarse triangles, and any other has them, a stride's cells across`,
+    [
+      unseen.every(({ coarse }) => coarse === null),
+      oneSeen.every(({ flat, coarse }) => flat === (coarse === null)),
+      JSON.stringify([...oneSeen[0]!.coarse!.indices]) ===
+        JSON.stringify([
+          ...coarseIndices(grid.stepsU, grid.stepsV, COARSE_STRIDE)!,
+        ]),
+      oneSeen[0]!.coarse!.cell ===
+        COARSE_STRIDE * Math.max(grid.spacingU, grid.spacingV),
+    ],
+    [true, true, true, true]
   );
   expect(
     `${topologyId}: with one square seen, the chunk it's in is drawn a cell at a time, and some far from it are still flat`,
