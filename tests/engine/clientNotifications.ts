@@ -1729,6 +1729,8 @@ const contextOf = ({
       'barbarians:uprising',
       'barbarians:ransom',
       'city:disaster',
+      // Civilization's own, after the shared ones (#125).
+      'player:civil-war',
     ]
   );
 

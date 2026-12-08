@@ -9,6 +9,8 @@ i18next.addResources('en', 'default', {
     '$t({{- civilization}}.name, { "defaultValue": "{{player.civilization._}}", "ns": "civilization" })',
   'Generic.civilization-name.nation':
     '$t({{- civilization}}.nation, { "defaultValue": "{{- civilization}}", "ns": "civilization" })',
+  'Generic.civilization-name.plural':
+    '$t({{- civilization}}.plural, { "defaultValue": "{{player.civilization._}}", "ns": "civilization" })',
   // For a nation that opens a sentence: `.nation` carries its own article ("the Aztec Empire"), lower case for
   //  anywhere else in a sentence (#359).
   'Generic.civilization-name.nation-start':
@@ -360,4 +362,33 @@ i18next.addResources('en', 'notification', {
   'Wonder.apollo-revealed.unmet.body':
     'A far away civilization’s $t({{wonder._}}.name, { "defaultValue": "{{wonder._}}", "ns": "wonder" }) has revealed the whole world to every civilization.',
   'Wonder.apollo-revealed.unmet.title': 'The world revealed',
+});
+
+// A civil war (base-civil-war), in our own words, for every rule set that has one (#125, M2e #1008): told to the
+//  civilization that split, with how many cities left it, and to everyone who has met it. Rebels not yet met aren't
+//  named (#59).
+const the = (path: string): string =>
+  `the $t(Generic.civilization-name.plural, { "civilization": "{{${path}.civilization._}}", "ns": "default" })`;
+
+i18next.addResources('en', 'notification', {
+  'Player.civil-war-ours.title': 'Civil war!',
+  'Player.civil-war-ours.body_one': `Our capital has fallen and the empire is torn apart: a city has broken away to join ${the(
+    'rebels'
+  )}.`,
+  'Player.civil-war-ours.body_other': `Our capital has fallen and the empire is torn apart: {{count, number}} cities have broken away to join ${the(
+    'rebels'
+  )}.`,
+  'Player.civil-war-ours.unmet.title': 'Civil war!',
+  'Player.civil-war-ours.unmet.body_one':
+    'Our capital has fallen and the empire is torn apart: a city has broken away under a new flag.',
+  'Player.civil-war-ours.unmet.body_other':
+    'Our capital has fallen and the empire is torn apart: {{count, number}} cities have broken away under a new flag.',
+  'Player.civil-war.title': 'Civil war',
+  'Player.civil-war.body': `With their capital lost, ${the(
+    'loser'
+  )} have split in civil war, and ${the('rebels')} rise from the ruins.`,
+  'Player.civil-war.unmet.title': 'Civil war',
+  'Player.civil-war.unmet.body': `With their capital lost, ${the(
+    'loser'
+  )} have split in civil war, and a new civilization rises from the ruins.`,
 });

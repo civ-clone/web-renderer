@@ -44,6 +44,7 @@ export type {
   NotificationTable,
 } from './Client/notifications/NotificationContext';
 export { Notification };
+export { civilWarNotices } from './Client/notifications/civilWar';
 
 /** The registries the relations between players are read from. */
 export type RelationRegistries = {

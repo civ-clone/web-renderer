@@ -23,4 +23,7 @@ i18next.addResources('en-GB', 'ruleset', {
     'Advances a civilisation starts with count',
   'civ1-enhanced.starting-advances-count.description':
     'Every advance a civilisation knows, including those it starts the game with or inherits when it comes back, counts towards its power ranking, its chance of pollution and how far the leading civilisation is ahead of the game’s schedule, which makes research dearer for everyone, and, unless each advance has a fixed research cost, towards the cost of its next one. In the original, only the advances gained once the game is under way count, so those a civilisation starts with don’t make its research dearer.',
+  // #125
+  'civ1-enhanced.civil-war-by-captor.description':
+    'A civilisation with more than 4 cities that loses its capital to a weaker one splits in two: its farthest cities break away as a new civilisation, with half the gold, and the two are at war. In the original, only a computer player’s empire splits, and only when it is stronger than you, whoever took the capital.',
 });

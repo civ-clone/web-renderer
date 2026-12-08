@@ -24,8 +24,6 @@ i18next.addResources('en', 'default', {
   'Reputation.7': 'Notorious',
   // A leader with the title their government gives them (Civ2): "Chairman Mao".
   'Generic.leader-titled': '{{- title}} {{- leader}}',
-  'Generic.civilization-name.plural':
-    '$t({{- civilization}}.plural, { "defaultValue": "{{player.civilization._}}", "ns": "civilization" })',
   'ChooseFromList.capture-city.steal-advance.body':
     'Choose an advance to acquire from {{- data, cityName}}:',
   'ChooseFromList.capture-city.steal-advance.choice':
