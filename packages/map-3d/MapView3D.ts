@@ -669,6 +669,9 @@ export class MapView3D implements MapRenderer {
   #modelsArrived = false;
   #stopUnitSize: () => void = (): void => {};
   #stopGrid: () => void = (): void => {};
+  // No longer told of how units move changing in Options, nor of less motion being asked for or no longer (#1340).
+  #stopWalksChanged: () => void = (): void => {};
+  #stopMotionChanged: () => void = (): void => {};
   // How the unit awaiting orders is marked, as the player chose it (`unitMarkerMode`), and in what colour, as the theme
   //  gives it, each read at each blink, and as they were last read; whether its figures are shown in the blink now; the
   //  square it's marked on; and what stops the blink.
@@ -874,6 +877,28 @@ export class MapView3D implements MapRenderer {
           this.#draw();
         }
       }) ?? ((): void => {});
+    // Drawn again as units' moves are turned back on in Options, or less motion is no longer asked for (#1340): a frame
+    //  with nothing else changed, from which the units near the camera idle again, as nothing else would start them
+    //  till the camera moved or a unit walked. Turned off, the frame under way stops them anyway.
+    const again = (): void => {
+      if (!this.#disposed) {
+        this.#draw();
+      }
+    };
+
+    this.#stopWalksChanged = deps.walks?.onChange?.(again) ?? ((): void => {});
+
+    const motion =
+      typeof window === 'undefined'
+        ? undefined
+        : window.matchMedia?.('(prefers-reduced-motion: reduce)');
+
+    if (typeof motion?.addEventListener === 'function') {
+      motion.addEventListener('change', again);
+      this.#stopMotionChanged = (): void =>
+        motion.removeEventListener('change', again);
+    }
+
     // The unit awaiting orders blinking where it does, every half a second as the 2D map's blinks, and marked again as
     //  the player chooses: a choice in Options takes at the next tick.
     this.#stopBlink = (deps.blinkEvery ?? everyHalfSecond)(() => this.#blink());
@@ -1197,6 +1222,8 @@ export class MapView3D implements MapRenderer {
 
     this.#stopUnitSize();
     this.#stopGrid();
+    this.#stopWalksChanged();
+    this.#stopMotionChanged();
     this.#stopArtChanged();
     this.#stopRestyled();
     this.#bannerCanvas?.remove();

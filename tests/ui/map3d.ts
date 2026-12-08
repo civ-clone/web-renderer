@@ -1578,6 +1578,62 @@ expect(
     ]
   );
 
+  // How units move, changed in Options, and less motion asked for or no longer (#1340): the map's drawn again at once,
+  //  with nothing else changed, so units stood still may idle again from there; and neither's heard once the map's gone.
+  {
+    staged.splice(0);
+    optionsRegistry.set(MAP3D_WALKS_OPTION, 'off');
+
+    const walksOff = staged.splice(0).includes('render');
+
+    optionsRegistry.set(MAP3D_WALKS_OPTION, 'normal');
+
+    const walksOn = staged.splice(0).includes('render');
+
+    optionsRegistry.set(MAP3D_RIVALS_WALK_OPTION, false);
+
+    const rivalsOff = staged.splice(0).includes('render');
+
+    optionsRegistry.set(MAP3D_RIVALS_WALK_OPTION, true);
+    staged.splice(0);
+
+    const heard: (() => void)[] = [];
+
+    Object.assign(window, {
+      matchMedia: () => ({
+        matches: false,
+        addEventListener: (_type: string, listener: () => void) =>
+          void heard.push(listener),
+        removeEventListener: (_type: string, listener: () => void) =>
+          void heard.splice(heard.indexOf(listener), 1),
+      }),
+    });
+
+    const moving = makeMapView(deps2D) as MapView3D;
+
+    moving.queueTile(town);
+    moving.releaseTiles();
+    staged.splice(0);
+    heard.forEach((listener) => listener());
+
+    const motionChanged = [
+      heard.length > 0,
+      staged.splice(0).includes('render'),
+    ];
+
+    moving.dispose();
+    delete (window as { matchMedia?: unknown }).matchMedia;
+    optionsRegistry.set(MAP3D_WALKS_OPTION, 'fast');
+    optionsRegistry.set(MAP3D_WALKS_OPTION, 'normal');
+
+    expect(
+      'the map’s drawn again at once as units’ moves are changed in Options, or less motion is asked for or no longer, and hears neither once it’s gone',
+      [walksOff, walksOn, rivalsOff, motionChanged, heard.length],
+      [true, true, true, [true, true], 0]
+    );
+    staged.splice(0);
+  }
+
   // A size chosen before the game: its units are drawn at it from the start.
   optionsRegistry.set(MAP3D_UNIT_SIZE_OPTION, 1.25);
   // As the map shown re-marks it: only the new map's marking counts.
