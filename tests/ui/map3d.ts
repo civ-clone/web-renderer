@@ -1600,10 +1600,11 @@ expect(
     const heard: (() => void)[] = [];
 
     Object.assign(window, {
-      matchMedia: () => ({
+      // Only what's listened for on the query for less motion: the map listens on others, as for its colours.
+      matchMedia: (query: string) => ({
         matches: false,
         addEventListener: (_type: string, listener: () => void) =>
-          void heard.push(listener),
+          void (query.includes('reduced-motion') && heard.push(listener)),
         removeEventListener: (_type: string, listener: () => void) =>
           void heard.splice(heard.indexOf(listener), 1),
       }),
@@ -1616,10 +1617,7 @@ expect(
     staged.splice(0);
     heard.forEach((listener) => listener());
 
-    const motionChanged = [
-      heard.length > 0,
-      staged.splice(0).includes('render'),
-    ];
+    const motionChanged = [heard.length, staged.splice(0).includes('render')];
 
     moving.dispose();
     delete (window as { matchMedia?: unknown }).matchMedia;
@@ -1629,7 +1627,7 @@ expect(
     expect(
       'the map’s drawn again at once as units’ moves are changed in Options, or less motion is asked for or no longer, and hears neither once it’s gone',
       [walksOff, walksOn, rivalsOff, motionChanged, heard.length],
-      [true, true, true, [true, true], 0]
+      [true, true, true, [1, true], 0]
     );
     staged.splice(0);
   }
