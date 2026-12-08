@@ -2503,7 +2503,9 @@ Landmark buildings replace ordinary lots near the middle:
       each chunk that has any, drawn with what's solid and lit by nothing, so a fire glows the same in a taller
       building's shadow and on its side away from the sun. They cast no shadow. Each tongue's tip flickers
       (`FLICKER`, `flickerAt`): a tenth of its height side to side each way and a seventh up and down, three, five and
-      seven times in 2.4 s, each tip out of step with the rest by where it's laid, its foot where it is. It's moved in
+      seven times in 2.4 s, each tip out of step with the rest by where it's laid, its foot where it is. As it's by
+      the tongue's height, a tall tongue's tip can go a little past its own foot's edge, and the tallest's a little into
+      the lowest puff of smoke, which what's laid never does. It's moved in
       the material's vertex shader by a phase the wind's uniforms carry (`blow`), so it's still, as laid, where less
       motion's asked for or the camera's drawn back past where plants sway, and a chunk with flames in sight is drawn
       again each frame as one with swaying plants is;
