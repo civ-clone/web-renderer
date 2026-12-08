@@ -86,6 +86,8 @@ export interface MapRenderer {
   turnBy(steps: number): void;
   /** Shows or hides the yields (`y`). */
   toggleYields(): void;
+  /** Shows or hides the grid's lines (`g`), as the option in Options does: only a map that draws them does anything. */
+  toggleGrid(): void;
   /** Zooms in `steps` tenths, or out where it's less than none, about the middle. */
   zoomBy(steps: number): void;
 }

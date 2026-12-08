@@ -95,6 +95,7 @@ export type InputControllerDeps = {
     | 'faceNorth'
     | 'toggleUnits'
     | 'toggleYields'
+    | 'toggleGrid'
     | 'turnBy'
     | 'zoomBy'
   >;
@@ -349,6 +350,12 @@ export class InputController {
 
     if (key === gameKeys.toggleYields) {
       mapView.toggleYields();
+
+      return;
+    }
+
+    if (key === gameKeys.toggleGrid) {
+      mapView.toggleGrid();
 
       return;
     }

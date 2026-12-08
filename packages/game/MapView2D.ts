@@ -468,6 +468,9 @@ export class MapView2D implements MapRenderer {
   /** The 2D map always looks north. */
   faceNorth(): void {}
 
+  /** The 2D map draws no grid lines. */
+  toggleGrid(): void {}
+
   /** The 2D map doesn't turn: the keys that move a unit are its own. */
   heading(): null {
     return null;

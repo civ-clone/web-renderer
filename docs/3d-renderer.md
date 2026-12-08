@@ -964,7 +964,9 @@ blended across squares.
 - **As built, grid lines** (`grid.ts`):
   - **What:** a thin dark line along every square's outline, on every grid: squares, the staggered grid's diamonds and
     hexes. An option, off as it comes ("Grid lines on the 3D map", under `?3d=1`; `lines=1` on the debug page), shown
-    or hidden at once as it's changed, without the map built again.
+    or hidden at once as it's changed, without the map built again. `g` on the map changes the option itself
+    (`gameKeys.toggleGrid`, Civilization V's key), so Options shows what the key did and the choice is kept; the 2D
+    map, with no lines to draw, does nothing.
   - **How:** the land's own chunks drawn a second time with a material of their own, as each chunk's child. Each point
     is lifted `GRID.lift` (0.04, the light's) over the land, or over the sea's surface at sea, and drawn only near a
     square's edge: how far it is from the nearest edge of the square it's on comes from where it is on the ground, as
@@ -3182,6 +3184,7 @@ mapEvent:
   - drag with two fingers to tilt.
 - **Keys:**
   - two keys turn the view, and one returns it to north-up: `[`, `]` and `\`;
+  - `g` shows or hides the grid's lines (§4.6);
   - the 2D map's keys keep working;
   - the keys that move a unit (the arrows, Home, End, Page Up and Page Down, and the number pad) turn with the view:
     each moves a unit to the neighbour nearest the way it points, turned on the ground as the camera's turned to, so

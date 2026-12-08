@@ -20,6 +20,8 @@ export const gameKeys = {
   centre: 'c',
   toggleUnits: 't',
   toggleYields: 'y',
+  // Civilization V's: only a map with lines of its own to draw does anything (the 3D map, not offered).
+  toggleGrid: 'g',
   zoomIn: 'z',
   zoomOut: 'x',
   // The turn.
@@ -41,7 +43,7 @@ export const zoomKeys: { [key: string]: number } = {
 
 /**
  * What the How to play help lists, in its order: each command it names, with the keys that do it. Commands of a map
- *  that turns (the 3D map, not offered) and the cheats aren't listed.
+ *  that turns or draws its grid's lines (the 3D map, not offered) and the cheats aren't listed.
  */
 export const helpCommands: GameCommand[][] = [
   ['endTurn'],

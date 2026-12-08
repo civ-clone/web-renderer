@@ -133,6 +133,9 @@ const controller = new InputController({
     toggleYields: (): void => {
       calls.push('toggleYields');
     },
+    toggleGrid: (): void => {
+      calls.push('toggleGrid');
+    },
     picking: () => picking,
     endPicking: (): void => {
       pickingEnded.push('map');
@@ -521,18 +524,19 @@ const run = async (): Promise<void> => {
 
   expect('with no action, Tab is left alone', event.defaultPrevented, false);
 
-  // `c`, `w`, `t`, `y`.
+  // `c`, `w`, `t`, `y`, `g`.
 
   reset();
   press({ key: 'c' });
   event = press({ key: 'w' });
   press({ key: 't' });
   press({ key: 'y' });
+  press({ key: 'g' });
 
   expect(
-    'c centres on the active unit, w waits, t and y toggle the layers',
+    'c centres on the active unit, w waits, t and y toggle the layers, g the grid’s lines',
     calls,
-    ['centre 3,4', 'wait', 'toggleUnits', 'toggleYields']
+    ['centre 3,4', 'wait', 'toggleUnits', 'toggleYields', 'toggleGrid']
   );
   expect('w goes no further', event.defaultPrevented, true);
 
