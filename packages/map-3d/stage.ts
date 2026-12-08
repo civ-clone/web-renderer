@@ -2459,9 +2459,16 @@ export const createStage: StageFactory = (
         const shared = new InstancedBufferAttribute(matrices, 16);
         let tall = 0;
 
+        // From the lowest of it, where that's under its origin: a Wonder's model is seated on its lowest.
         model.parts.forEach(({ geometry: part }) => {
-          part.computeBoundingBox();
-          tall = Math.max(tall, part.boundingBox!.max.y);
+          if (part.boundingBox === null) {
+            part.computeBoundingBox();
+          }
+
+          tall = Math.max(
+            tall,
+            part.boundingBox!.max.y - Math.min(part.boundingBox!.min.y, 0)
+          );
         });
         tall *= tallestOf(matrices);
 

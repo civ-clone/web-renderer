@@ -3273,8 +3273,8 @@ mapEvent:
     or a city's models, cast only while something `SHADOW_TALL` high stands `SHADOW_PIXELS` of the page's pixels or
     more where they are (`shadowSeen`): a copy's plants by the nearest of them, a marker's meshes each by where it is
     (`castsNow`), those that don't drawn in a batch of their own. A mesh that can't be drawn in a batch, one playing
-    a clip, casts as it did. What else is laid as instances, a special's model or a Wonder's, is judged by how tall
-    the tallest of it stands (`tallestOf`), so a Wonder casts from far further off. The land itself goes on casting,
+    a clip, casts as it did. What's laid as instances taller than that, a tall wood, a special's model or a Wonder's, is judged by how
+    tall the tallest of it stands (`tallestOf`), so a Wonder casts from far further off. The land itself goes on casting,
     so hills and mountains shade as they did. It's by depth into the view, so it depends on the page's height and the
     tilt: in a view 800 px tall at the first zoom nothing changes, and tilted low the far distance has lost its small
     shadows already.
