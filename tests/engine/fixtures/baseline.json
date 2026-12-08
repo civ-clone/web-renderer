@@ -16,7 +16,7 @@
   "checksums": {
     "1": "fffab976",
     "10": "ad1fdaf7",
-    "50": "c817efd1"
+    "50": "4147fb6e"
   },
   "snapshots": {
     "1": {
@@ -270,7 +270,7 @@
       "dto": {
         "objects": 2573,
         "bytes": 452213,
-        "hash": "c5810f25"
+        "hash": "91047965"
       },
       "registries": {
         "cities": 4,
@@ -548,12 +548,12 @@
       "state": {
         "entities": 2507,
         "fields": 10046,
-        "hash": "59b435d3"
+        "hash": "29391651"
       },
       "dto": {
         "objects": 45404,
-        "bytes": 7912368,
-        "hash": "370e9dc5"
+        "bytes": 7912380,
+        "hash": "d9962d2d"
       },
       "registries": {
         "cities": 5,

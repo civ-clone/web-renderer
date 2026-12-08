@@ -45,6 +45,14 @@ export const extraResearch = (city: City): number | undefined => {
 };
 
 /**
+ * `true` when `city` adds no research this turn, though its yields show some: in disorder, or under Anarchy
+ *  (civ1-science's research rule skips it, and nothing takes the Research out of the yields the page is sent, #1680).
+ *  `undefined` otherwise, so most cities send nothing.
+ */
+export const addsNoResearch = (city: City): true | undefined =>
+  addsResearch(city, city.yields()) ? undefined : true;
+
+/**
  * Which advances, by name, `playerResearch`'s cities' `extraResearch` counts toward, `undefined` when none: the one being
  *  researched, or those offered while it's choosing, as the research costs are (`researchCosts`).
  */
@@ -69,6 +77,7 @@ export const extraResearchFor = (
 
 export const extraResearchData = (): AdditionalData[] => [
   new AdditionalData(City, 'extraResearch', extraResearch),
+  new AdditionalData(City, 'addsNoResearch', addsNoResearch),
   new AdditionalData(PlayerResearch, 'extraResearchFor', extraResearchFor),
 ];
 
