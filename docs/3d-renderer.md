@@ -616,10 +616,12 @@ blended across squares.
     - **Its colour** carries on too, turning to the colour of land never seen as it comes down.
     - **Its surfaces** (#1416) are those of the land seen beside it at their edge, and it's as wet (`shore`), with no
       step; less and less as it goes under the cloud, as smoothly as its height comes down, and none from 0.3, where
-      the cloud's whole. Not wet where it's the sea's floor carried on, held at sea level with no water over it
-      (`UNDER_CLOUD.dry`), which would be a dark, shining band at the cloud's edge. So the detail, and with it the
-      rock, snow and wet ground by where the land lies (§4.3), carries on down the slope and fades out under the
-      cloud: a snow cap or a rock face at the edge no longer ends at a line, with a slope of plain colour past it.
+      the cloud's whole. Not wet where it's the sea's floor carried on, held at sea level with no water over it,
+      which would be a dark, shining band at the cloud's edge: dry there, and as wet as the land seen only from 0.01
+      over the sea's level (`UNDER_CLOUD.dry`), so less wet than it across the edge on a beach's last hundredth. So
+      the detail, and with it the rock, snow and wet ground by where the land lies (§4.3), carries on down the slope
+      and fades out under the cloud: a snow cap or a rock face at the edge no longer ends at a line, with a slope of
+      plain colour past it.
     - **Only what's seen:** the height and colour it's given are those of the squares seen within the blend's reach,
       so nothing of its own is given away.
     - **Cost:** only a square never seen with one seen beside it, across an edge or a corner, is blended, and only

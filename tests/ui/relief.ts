@@ -423,7 +423,8 @@ ids.forEach((topologyId) => {
 
         wetAtEdge += ashore && inside.shore > 0.05 ? 1 : 0;
 
-        if (outside.height <= 0 && inside.shore !== 0) {
+        // Checked on a square in the sea below, as this world may have none beside it.
+        if (outside.height < -1e-6 && inside.shore > 1e-6) {
           surfaceSteps.push(`${x},${y} ${corner}@${along}: wet at the sea`);
         }
 
@@ -2164,6 +2165,52 @@ ids.forEach((topologyId) => {
     [true, true, true]
   );
 }
+
+// A square never seen in the sea (#1416): the sea's floor carried on into it is held at sea level, with no water over
+//  it, and is dry (`UNDER_CLOUD.dry`), not wet as the shore is, though all that's seen round it is water; while the
+//  floor seen beside it is as wet as can be.
+ids.forEach((topologyId) => {
+  const topology = topologyFor({ width, height, topologyId }),
+    layout: GroundLayout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    atSea = createRelief({
+      layout,
+      source: sourceFor(topology, (x, y) =>
+        x === 4 && y === 4 ? 'Unknown' : 'Ocean'
+      ),
+    }),
+    [cu, cv] = layout.centre(4, 4),
+    inside: ReturnType<typeof atSea.sample>[] = [];
+
+  for (let du = -0.5; du <= 0.5; du += 0.05) {
+    for (let dv = -0.5; dv <= 0.5; dv += 0.05) {
+      const [tx, ty] = layout.tileAt(cu + du, cv + dv);
+
+      if (tx === 4 && ty === 4) {
+        inside.push(atSea.sample(cu + du, cv + dv));
+      }
+    }
+  }
+
+  expect(
+    `${topologyId}: a square never seen in the sea is at sea level and dry all over, though its edge has the sea floor's surface; the floor seen beside it is wet`,
+    [
+      inside.length > 50,
+      inside.every(({ unseen }) => unseen),
+      inside.every(({ height: high }) => high === 0),
+      inside.some(
+        ({ surfaces }) => surfaces.reduce((sum, share) => sum + share, 0) > 0.5
+      ),
+      Math.max(...inside.map(({ shore }) => shore)),
+      atSea.sample(...layout.centre(5, 4)).shore > 0.9,
+    ],
+    [true, true, true, true, 0, true]
+  );
+});
 
 // A swamp's pools (`POOLS`, #1366), on every grid: among grassland, a lone square of swamp, a 3 by 3 block, and a block
 //  built on at its middle. Some of each swamp lies under the water, its water a lake's; its middle's dry, where a unit

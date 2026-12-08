@@ -283,7 +283,8 @@ export const UNDER_CLOUD = {
   within: 0.3,
   flatFrom: 0.4,
   flat: 0.55,
-  // Carried on no higher than this over the sea's level, it's as dry as land never seen is, not wet as the shore.
+  // Carried on at the sea's level or under it, it's dry, not wet as the shore; as wet as the land seen from this far
+  //  over it, and smoothly between.
   dry: 0.01,
 } as const;
 
