@@ -118,6 +118,11 @@ i18next.addResources('en', 'ruleset', {
     'Any empire can split in civil war, yours too',
   'civ1-enhanced.civil-war-by-captor.description':
     'A civilization with more than 4 cities that loses its capital to a weaker one splits in two: its farthest cities break away as a new civilization, with half the gold, and the two are at war. In the original, only a computer player’s empire splits, and only when it is stronger than you, whoever took the capital.',
+  // #1670
+  'civ1-enhanced.computer-players-pay-upkeep.name':
+    'Computer players pay upkeep for their city improvements',
+  'civ1-enhanced.computer-players-pay-upkeep.description':
+    'A computer player pays each turn for the upkeep of its city improvements, as you do. In the original, only a person playing pays upkeep: the computer players keep their improvements for nothing.',
   // #1008: the set, and the choice of level beneath it. The levels and the choice share their names with Civilization
   //  II's (`translations/civ2-barbarians`), and describe what each does in this game.
   'civ1-enhanced.barbarian-activity.name':

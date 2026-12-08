@@ -811,3 +811,10 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
 - Nothing else moves. This game has only computer players, and each of these rules asks for a person: the checksums,
   state hashes, DTO sizes and random-call counts are unchanged at every checkpoint, and the client transcript is as it
   was.
+
+## Accepted change: who pays upkeep (#1670)
+
+- **New rules (1255 → 1257 at every checkpoint):** two `PaysUpkeep` rules, a new type: civ1-city-improvement's (the
+  person playing pays) and civ1-enhanced's (everyone pays, under its set, which starts on).
+- Nothing else moves. With the set on, every player pays upkeep as before: the checksums, state hashes, DTO sizes and
+  random-call counts are unchanged at every checkpoint.

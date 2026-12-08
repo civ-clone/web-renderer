@@ -51,6 +51,7 @@ import {
   COMPUTER_PLAYERS_BUILD_WONDERS,
   CROWDING_KEEPS_CITY_SPACING,
   CIVIL_WAR_BY_CAPTOR,
+  COMPUTER_PLAYERS_PAY_UPKEEP,
   SDI_DEFENSE_SPARES_CITIES,
   SETTLERS_WAIT_FOR_SIZE_TWO,
   STARTING_ADVANCES_COUNT,
@@ -86,6 +87,7 @@ import {
   NO_DISASTER_RULE,
   NO_COMPUTER_WONDER_RULE,
   CIVIL_WAR_OUTRANKS_CAPTOR_RULE,
+  EVERYONE_PAYS_UPKEEP_RULE,
 } from '@civ-clone/civ1-enhanced/RuleIds';
 import {
   CHIEFTAIN_SETTLERS_RULE as CIV1_CHIEFTAIN_SETTLERS_RULE,
@@ -515,6 +517,9 @@ const check = async (): Promise<void> => {
         CIVIL_WAR_OUTRANKS_CAPTOR_RULE,
         CIVIL_WAR_WHOSE_RULES,
       ],
+      // #1670: a rule added to Civ1's, having the computer players pay upkeep too, on to start with; v474.05's rule,
+      //  charging the person, stays.
+      [COMPUTER_PLAYERS_PAY_UPKEEP, EVERYONE_PAYS_UPKEEP_RULE, null],
     ],
     // The new variants, each off to start with.
     startsOff = [
@@ -787,6 +792,7 @@ const check = async (): Promise<void> => {
       { id: COMPUTER_PLAYERS_BUILD_WONDERS, value: false },
       { id: CROWDING_KEEPS_CITY_SPACING, value: false },
       { id: CIVIL_WAR_BY_CAPTOR, value: false },
+      { id: COMPUTER_PLAYERS_PAY_UPKEEP, value: false },
     ],
     enhancedOn = [HYDRO_PLANT_SITE, OBSOLETE_BUILDS, SDI_DEFENSE_SPARES_CITIES];
 
@@ -1041,6 +1047,22 @@ const check = async (): Promise<void> => {
       await buildingAfterGunpowder([{ id: ENHANCED, value: false }]),
     ],
     [null, 'Warrior', 'Warrior']
+  );
+
+  // #1670: a save from before a set was added records nothing for it, and is played with it as it starts: on, so the
+  //  computer players go on paying their upkeep.
+  checkSavedRuleSets(
+    enhancedChoices.filter(({ id }) => id !== COMPUTER_PLAYERS_PAY_UPKEEP)
+  );
+
+  expect(
+    'a save from before the upkeep set is played with it on, and the computer players paying',
+    [
+      ruleSets.state(COMPUTER_PLAYERS_PAY_UPKEEP),
+      rules.getById(EVERYONE_PAYS_UPKEEP_RULE)?.enabled(),
+      ruleSets.state(CIVIL_WAR_BY_CAPTOR),
+    ],
+    ['on', true, 'off']
   );
 
   ruleSets.reset();
