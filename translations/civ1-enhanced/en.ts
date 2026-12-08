@@ -127,7 +127,7 @@ i18next.addResources('en', 'ruleset', {
   'civ1-enhanced.random-starting-advances.name':
     'Civilizations start with up to three random advances',
   'civ1-enhanced.random-starting-advances.description':
-    'Every civilization starts the game knowing up to three advances, picked at random. In the original, nobody does: each start is rated by its land, its continent and how near its neighbours are, and a civilization on a poorer start than the best is given a second Settlers, advances, or both to make up for it.',
+    'Every civilization starts the game knowing up to three advances, picked at random. In the original, nobody does: each start is rated by its land, its continent and how near its neighbors are, and a civilization on a poorer start than the best is given a second Settlers, advances, or both to make up for it.',
   // #1008: the set, and the choice of level beneath it. The levels and the choice share their names with Civilization
   //  II's (`translations/civ2-barbarians`), and describe what each does in this game.
   'civ1-enhanced.barbarian-activity.name':

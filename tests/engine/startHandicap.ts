@@ -22,17 +22,18 @@ import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
+import { RANDOM_STARTING_ADVANCES } from '@civ-clone/civ1-enhanced/RuleSets';
+import { START_HANDICAP_RULE } from '@civ-clone/civ1-player/RuleIds';
+import { STARTING_ADVANCES_RULE } from '@civ-clone/civ1-science/RuleIds';
 import { rateStarts } from '@civ-clone/civ1-player/lib/startHandicap';
 import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
 
-const RANDOM_STARTING_ADVANCES = 'civ1-enhanced:random-starting-advances',
-  STARTING_ADVANCES_RULE = 'civ1-science:player/added/starting-advances',
-  START_HANDICAP_RULE = 'civ1-player:players/seated/start-handicap';
-
 type Setup = {
   set: 'civ1' | 'civ1-enhanced';
   ruleSets?: { id: string; value: boolean }[];
+  // The world's seed, where the usual one won't do.
+  seed?: number;
 };
 
 const SCENARIOS: { [name: string]: Setup } = {
@@ -45,6 +46,9 @@ const SCENARIOS: { [name: string]: Setup } = {
   },
   // Civ1's own rules, where civ1-enhanced isn't loaded at all.
   civ1: { set: 'civ1' },
+  // A world where some starts are more than 3 behind the best, so that a second Settlers is owed: in the usual one
+  //  nobody is.
+  farBehind: { set: 'civ1', seed: 11 },
 };
 
 type Report = {
@@ -176,7 +180,16 @@ if (scenario !== null) {
         [process.argv[1], '--scenario', name],
         {
           encoding: 'utf8',
-          env: process.env,
+          env: {
+            ...process.env,
+            ...(SCENARIOS[name].seed === undefined
+              ? {}
+              : {
+                  CONFORMANCE_CONFIG: JSON.stringify({
+                    seed: SCENARIOS[name].seed,
+                  }),
+                }),
+          },
           maxBuffer: 64 * 1024 * 1024,
           timeout: 2 * 60 * 1000,
         }
@@ -229,6 +242,7 @@ if (scenario !== null) {
     [
       ['unticked', { startingAdvances: false, handicap: true }],
       ['civ1', { startingAdvances: null, handicap: true }],
+      ['farBehind', { startingAdvances: null, handicap: true }],
     ] as [string, Report['rules']][]
   ).forEach(([name, rules]) => {
     const report = run(name),
@@ -259,14 +273,26 @@ if (scenario !== null) {
       report.players.map(({ startingAdvances }) => startingAdvances),
       owed.map(({ advances }) => advances)
     );
+    // What the game gave, not what was owed: the checks above would pass a game that helped nobody if nobody were
+    //  owed anything.
     expect(
-      `${name}: the best start is given nothing, and in this game somebody is helped`,
+      `${name}: the best start is given nothing, and in this game somebody is given an advance`,
       [
-        owed.some(({ advances }) => advances === 0),
-        owed.some(({ advances, units }) => advances > 0 || units.length > 1),
+        report.players
+          .filter(({ score }) => score === best)
+          .every(({ advances, units }) => advances === 0 && units.length === 1),
+        report.players.some(({ advances }) => advances > 0),
       ],
       [true, true]
     );
+
+    if (name === 'farBehind') {
+      expect(
+        `${name}: and somebody a second Settlers`,
+        report.players.some(({ units }) => units.length === 2),
+        true
+      );
+    }
   });
 
   finished = true;
