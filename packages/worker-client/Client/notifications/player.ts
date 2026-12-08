@@ -19,7 +19,12 @@ export const playerNotifications: NotificationTable = [
       playerResearch: PlayerResearch,
       advance: Advance
     ) =>
-      !ctx.view.owns(playerResearch.player())
+      !ctx.view.owns(playerResearch.player()) ||
+      // What a civilization starts with isn't a discovery: the advances given as the game is set up, before the
+      //  first turn (a rule set's help for a poor start, #1646, Civilization II's included), and any it marks as
+      //  starting advances.
+      ctx.turn.value() === 0 ||
+      playerResearch.startingAdvances().includes(advance)
         ? null
         : new Notification('Player.research-complete', {
             playerResearch,

@@ -1297,9 +1297,10 @@ const contextOf = ({
   const future = named('FutureTechnology', {
       sourceClass: () => FutureTechnology,
     }),
-    researchOf = (researcher: unknown) =>
+    researchOf = (researcher: unknown, starting: unknown[] = []) =>
       named('research', {
         player: () => researcher,
+        startingAdvances: () => starting,
         complete: () => [
           new FutureTechnology(),
           named('Alphabet'),
@@ -1316,6 +1317,24 @@ const contextOf = ({
       { playerResearch: 'research', advance: 'FutureTechnology', number: 2 },
     ]
   );
+  // What we start with isn't told as a discovery: an advance marked as a starting advance, and any given before the
+  //  first turn, as a rule set's help for a poor start is (#1646).
+  expect(
+    'a starting advance of ours',
+    player('player:research-complete', [researchOf(us, [future]), future]),
+    null
+  );
+
+  turn = 0;
+
+  expect(
+    'an advance of ours before the first turn',
+    player('player:research-complete', [researchOf(us), future]),
+    null
+  );
+
+  turn = 1;
+
   expect(
     "a rival's research complete",
     player('player:research-complete', [researchOf(rival), future]),

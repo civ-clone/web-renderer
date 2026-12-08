@@ -27,6 +27,7 @@ import { START_HANDICAP_RULE } from '@civ-clone/civ1-player/RuleIds';
 import { STARTING_ADVANCES_RULE } from '@civ-clone/civ1-science/RuleIds';
 import { rateStarts } from '@civ-clone/civ1-player/lib/startHandicap';
 import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegistry';
+import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
 
 type Setup = {
@@ -54,6 +55,8 @@ const SCENARIOS: { [name: string]: Setup } = {
 type Report = {
   // Whether each rule is registered and switched on: `null` when it isn't registered.
   rules: { startingAdvances: boolean | null; handicap: boolean | null };
+  // The turn as the game started: 0, which is how the client knows not to tell these advances as discoveries.
+  turn: number;
   // Each civilization as the game started, in the order seated.
   players: {
     units: string[];
@@ -105,6 +108,7 @@ const play = ({ set, ruleSets }: Setup): void => {
         world!.landMasses()
       ),
       report: Report = {
+        turn: turnInstance.value(),
         rules: {
           startingAdvances: enabled(STARTING_ADVANCES_RULE),
           handicap: enabled(START_HANDICAP_RULE),
@@ -255,6 +259,7 @@ if (scenario !== null) {
 
     expect(`${name}: seven civilizations start`, report.players.length, 7);
     expect(`${name}: the handicap is given instead`, report.rules, rules);
+    expect(`${name}: before the first turn`, report.turn, 0);
     expect(
       `${name}: a second Settlers for each civilization more than 3 behind the best start`,
       report.players.map(({ units }) => units),
