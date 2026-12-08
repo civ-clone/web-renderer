@@ -22,6 +22,8 @@ import './lib/spawnedClients';
 
 import { CIVIL_WAR_BY_CAPTOR } from '@civ-clone/civ1-enhanced/RuleSets';
 import City from '@civ-clone/core-city/City';
+import DataObject, { ObjectMap } from '@civ-clone/core-data-object/DataObject';
+import applyDataPatches from '@civ-clone/ui-client/lib/applyDataPatches';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
 import { reconstituteData } from '@civ-clone/core-data-client/reconstituteData';
 import Client from '@civ-clone/core-client/Client';
@@ -161,6 +163,9 @@ const holdings = (player: Player) => ({
 class Person extends Client {}
 
 // What the person's real client sends the page: its notices, and how many patches of the game's data.
+// The game as the person's page holds it: what the first handover sends, with every patch since applied.
+const page: ObjectMap = { hierarchy: {}, objects: {} };
+
 const sent: { notices: any[]; patches: number; errors: unknown[] } = {
     notices: [],
     patches: 0,
@@ -174,10 +179,26 @@ const sent: { notices: any[]; patches: number; errors: unknown[] } = {
         sent.notices.push(reconstituteData(JSON.parse(JSON.stringify(data))));
       }
 
-      if (channel === 'gameDataPatch') {
-        JSON.stringify(data);
+      // Round-tripped, as `postMessage` would, and kept as the page keeps it (`GameState`).
+      if (channel === 'gameData') {
+        Object.assign(
+          page,
+          JSON.parse(
+            JSON.stringify(
+              data instanceof DataObject ? data.toPlainObject() : data
+            )
+          )
+        );
+      }
 
-        sent.patches++;
+      if (channel === 'gameDataPatch') {
+        applyDataPatches(page, JSON.parse(JSON.stringify(data)), {
+          changed: () => {},
+        });
+
+        if (data.length > 0) {
+          sent.patches++;
+        }
       }
 
       if (channel === 'workerError') {
@@ -295,12 +316,54 @@ const playSave = async (): Promise<void> => {
 
   clientRegistryInstance.register(person);
 
-  const gold = goldOf(g, first);
+  // The page is sent the game as it stands, so that the split reaches it as patches. Nothing is awaited from here
+  //  until the page has been read: the turn the first player's computer client had begun would play on.
+  person.initialData();
+
+  const sentBefore = sent.patches,
+    gold = goldOf(g, first);
 
   capital.capture(second);
+  person.flush();
 
-  // The capital fell in another player's turn, so the notice waits for the person's own: it is handed over, and
-  //  never ended, as nothing answers.
+  // The page, patched: the person's own cities, and who it shows holding each of the five squares.
+  const held = (value: any): any =>
+      value?.['#ref'] ? page.objects[value['#ref']] : value,
+    shownHolding = (city: City): string | undefined =>
+      held(
+        held(
+          held(
+            held(
+              page.objects[
+                g.playerWorlds.getByPlayer(first).getByTile(city.tile())!.id()
+              ]
+            )?.city
+          )?.player
+        )?.civilization
+      )?._,
+    civilizationOf = (player: Player): string =>
+      player.civilization().constructor.name;
+
+  const pageShows = [
+      sent.patches > sentBefore,
+      (held(page.objects[first.id()])?.cities ?? [])
+        .map((city: any) => city['#ref'] ?? city.id)
+        .sort(),
+      [capital, ...OTHERS.map(cityNamed)].map(shownHolding),
+    ],
+    gameHas = [
+      true,
+      g.cities
+        .getByPlayer(first)
+        .map((city) => city.id())
+        .sort(),
+      [capital, ...OTHERS.map(cityNamed)].map((city) =>
+        civilizationOf(city.player())
+      ),
+    ];
+
+  // The capital fell outside the person's turn, so the notice waits for their own: it is handed over, and never
+  //  ended, as nothing answers.
   void person.takeTurn();
 
   await new Promise((resolve) => setTimeout(resolve, 50));
@@ -335,6 +398,12 @@ const playSave = async (): Promise<void> => {
         .map((client) => client instanceof SimpleAIClient),
     ],
     [[true], [true]]
+  );
+
+  expect(
+    "the person's page is patched: its own cities are the ones it kept, the capital is its captor's, and the rebels, new to the page, hold theirs",
+    pageShows,
+    gameHas
   );
 
   const civilWarNotice = sent.notices.find(({ key }) => /civil-war/.test(key));
