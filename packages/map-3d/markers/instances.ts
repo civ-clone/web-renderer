@@ -120,8 +120,8 @@ const partsOf = new WeakMap<Object3D, Parts>(),
  * What's shown in `root`'s children to draw together, as `gatherDrawn` finds it, in the same order, without walking
  *  each of them every time: what a child's made of is looked for once, the first time it's gathered, so it's for
  *  children that nothing's added to or taken from after (a marker's copies are made whole, and made again to change).
- *  Whether each is shown, on its layer, in a material shown, is asked every time. A child `models` is false of has
- *  only its badges gathered, not its meshes.
+ *  Whether each is shown, on its layer, in a material shown, is asked every time. A child that `models`
+ *  returns false for has only its badges gathered, not its meshes.
  */
 export const gatherCopies = (
   root: Object3D,
