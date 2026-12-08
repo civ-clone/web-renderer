@@ -2097,7 +2097,8 @@ export const createStage: StageFactory = (
   // Whether any plants that sway in the wind were in sight when last drawn.
   let swaySeen = false;
 
-  // The share of a set's plants drawn at the most, and whether the sun's shadows are drawn (`Stage#quality`).
+  // The share of a set's plants drawn at the most, whether the sun's shadows are drawn, and whether the plants sway
+  //  (`Stage#quality`).
   let plantShare = 1,
     shadows = true,
     windy = true;
@@ -2108,17 +2109,22 @@ export const createStage: StageFactory = (
   const inSight = new Frustum(),
     seenFrom = new Matrix4(),
     // Whether any of a copy's plants that sway, or its ruin's glow or its city's flames, which reach further than the
-    //  land they're laid on might, are in sight.
+    //  land they're laid on might, are in sight. With no wind (`windy`) the plants are still, so only the glow and the
+    //  flames are looked for: no frame's drawn for a wood that doesn't move.
     swaysInSight = (copy: Object3D): boolean => {
       const spheres = [
-        (copy as Mesh).geometry?.boundingSphere ?? null,
-        ...copy.children
-          .filter(
-            (child) =>
-              ((child as InstancedMesh).material as Material | undefined)
-                ?.userData?.[SWAYS] === true
-          )
-          .map((child) => (child as InstancedMesh).boundingSphere),
+        ...(windy
+          ? [
+              (copy as Mesh).geometry?.boundingSphere ?? null,
+              ...copy.children
+                .filter(
+                  (child) =>
+                    ((child as InstancedMesh).material as Material | undefined)
+                      ?.userData?.[SWAYS] === true
+                )
+                .map((child) => (child as InstancedMesh).boundingSphere),
+            ]
+          : []),
         ...copy.children
           .filter(
             (child) =>

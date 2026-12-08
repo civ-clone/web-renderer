@@ -5122,7 +5122,8 @@ export class MapView3D implements MapRenderer {
     this.#stage.quality?.({ shadowMap, plants, wind });
   }
 
-  // Whether another frame's to be drawn for the plants swaying in the wind: any in sight as the map was just drawn
+  // Whether another frame's to be drawn for the plants swaying in the wind, or a ruin's glow or a city's flames, which
+  //  go on with no wind (§9.4), where the stage counts them alone: any in sight as the map was just drawn
   //  (`Stage#plantsInSight`, so plants first brought into sight by a frame go on swaying after it), with the camera as
   //  near as units idle (`IDLE_DISTANCE`), further out too small to be seen to; none, still.
   #swaying(): boolean {

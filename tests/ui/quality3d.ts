@@ -71,7 +71,7 @@ expect(
 );
 
 expect(
-  'Medium draws the page’s pixels and Low three quarters of them, whatever the screen’s',
+  'Medium draws the page’s pixels and Low three quarters of them, on a screen with as many or more',
   [1, 2, 3].map((device) => [
     pixelRatioFor('medium', device),
     pixelRatioFor('low', device),

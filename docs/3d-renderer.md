@@ -3344,8 +3344,8 @@ mapEvent:
   - Vegetation: the share is of the plants a set's models draw, on top of the thinning by distance (`thinCopy`). The
     built-in set's plants are part of what's laid on the land, and are all drawn at every quality. Far off, where
     they're thinned to their fewest already (`PLANTS_THIN_LEAST`), every quality draws that many: they're the wood's
-    colour there. No wind on Low (`blow`'s `windy`): the plants alone are still, and a ruin's glow and a rioting
-    city's flames go on, so frames are drawn for them as before.
+    colour there. No wind on Low (`blow`'s `windy`): the plants alone are still, and no frames are drawn for them
+    (`swaysInSight`). A ruin's glow and a rioting city's flames go on, and frames are drawn for those as before.
   - Terrain points and Post aren't built: every quality has the same land, and the canvas's own antialiasing, which is
     fixed when the canvas is first drawn to.
 - **What each is worth** (2026-12-08, the same late game as below, an M2 Pro, 1880 by 800 at 2 device pixels, the
@@ -3353,9 +3353,9 @@ mapEvent:
 
   |        | First zoom | Right out | Draw calls (first zoom, right out) | Triangles (first zoom, right out) |
   | ------ | ---------- | --------- | ---------------------------------- | --------------------------------- |
-  | High   | 112 fps    | 71 fps    | 517, 1,253                         | 5.2M, 7.7M                        |
-  | Medium | 119 fps    | 73 fps    | 518, 1,253                         | 5.0M, 7.5M                        |
-  | Low    | 133 fps    | 80 fps    | 259, 1,048                         | 2.3M, 3.8M                        |
+  | High   | 113 fps    | 72 fps    | 517, 1,253                         | 5.2M, 7.7M                        |
+  | Medium | 120 fps    | 74 fps    | 518, 1,253                         | 5.0M, 7.7M                        |
+  | Low    | 134 fps    | 84 fps    | 258, 1,051                         | 2.3M, 4.2M                        |
 
   On that machine the shadows are nearly all of it: it isn't short of pixels, and each knob alone but the shadows
   changed nothing measurable. A machine with a weaker GPU is where the render scale is for, and hasn't been measured.
