@@ -70,6 +70,8 @@ export const setOptionDefaults = (): void => {
     map3dGrid: false,
     // How much the 3D map draws. See `MAP3D_QUALITY_OPTION`.
     map3dQuality: 'high',
+    // Whether the 3D map has timed itself, to draw less where it's slow. See `MAP3D_QUALITY_MEASURED_OPTION`.
+    map3dQualityMeasured: false,
     // Civilization's music, with an ASOUND.CVL imported (#126): on, and its volume, 0 to 100. See `soundGain`.
     sound: true,
     soundVolume: 70,

@@ -289,6 +289,26 @@ const memoryStorage = (initial: { [key: string]: string } = {}) => {
   );
 }
 
+// Whether the player has chosen an option's value: only one kept in storage, not one at its default, however it reads.
+{
+  const { storage } = memoryStorage(),
+    registry = pageLoad(() => storage),
+    before = [registry.chosen('mapScale'), registry.chosen('toString')];
+
+  registry.set('mapScale', 2);
+
+  expect(
+    'an option is chosen once it’s set, even to its default, and not before; nor where storage can’t be read',
+    [
+      before,
+      registry.chosen('mapScale'),
+      pageLoad(() => storage).chosen('mapScale'),
+      pageLoad(() => null).chosen('mapScale'),
+    ],
+    [[false, false], true, true, false]
+  );
+}
+
 if (failures.length) {
   process.stderr.write(
     `FAIL gameOptions\n${failures

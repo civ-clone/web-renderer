@@ -471,7 +471,11 @@ export class GameSession {
         transport,
         world: gameState.data().player.world,
       },
-      { debug: this.#deps.debugFlags.debugMode }
+      {
+        debug: this.#deps.debugFlags.debugMode,
+        notify: (notification): void =>
+          this.#deps.notifications.receive(notification),
+      }
     );
 
     this.#mapView = mapView;

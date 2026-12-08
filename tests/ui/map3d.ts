@@ -67,9 +67,13 @@ import {
   MAP3D_DISTANCE_OPTION,
   cityBannersFor,
   forgetMap3D,
+  DETAIL_LOWERED_NOTICE,
+  keepMeasuredQuality,
   loadMap3DScript,
   makeMapView,
   map3dAsked,
+  measuringWanted,
+  sayLater,
   yieldIconFrom,
   prepareMap3D,
 } from '@civ-clone/ui-game/lib/map3d';
@@ -3156,6 +3160,258 @@ expect(
       'g changes the player’s choice, and the lines follow it: shown, then hidden; not once the map’s gone',
       [keyed, keyedAgain, gridShown],
       [[[true], true], [[false], false], false]
+    );
+  }
+
+  // The first game's timing (§9.4): where the page wants it, each quality `nextTrial` asks for is drawn every frame and
+  //  timed by how far apart its frames come, and the page's told once how much to draw. A quality in the page's own
+  //  hands meanwhile isn't touched: only the stage and the canvas are.
+  {
+    // How far apart the stage's frames come at each quality, by its shadow map, as the stage was last told: or as
+    //  `apart` says for the frame, by how many have been drawn.
+    const timedWith = (
+      apart: { [shadowMap: number]: number } | ((frame: number) => number),
+      wanted = true,
+      // Done after so many frames, with the map and what tells it of the option changing.
+      [after, during]: [
+        number,
+        (view: MapView3D, chosen: () => void) => void
+      ] = [0, () => {}]
+    ): unknown[] => {
+      let listener: (() => void) | null = null,
+        // As the page has it: everything, until it's told otherwise and keeps that.
+        quality: 'low' | 'medium' | 'high' = 'high';
+      const kept: string[] = [],
+        asked: string[] = [];
+
+      qualitiesSet.length = 0;
+
+      const view = new MapView3D(
+        {
+          activateUnit: () => {},
+          art: {
+            id: () => 'art',
+            nativeTileSize: () => ({ width: 16, height: 16 }),
+            scale: () => 1,
+            zoom: () => 1,
+          },
+          cameraDistance: { get: () => null, set: () => {} },
+          cityOpener: { opens: () => false, open: () => {} },
+          coveredBy: [],
+          lockVerticalEdges: false,
+          mapCanvas: ownCanvas,
+          minimapCanvas: null,
+          playerId: 'Player-1',
+          squares: {
+            click: () => {},
+            prompt: () => ({ close: () => {} }),
+            menu: () => {},
+            menuOnRightClick: () => false,
+            menuOpen: () => false,
+            tooltip: () => false,
+            endTooltip: () => {},
+          },
+          transport,
+          world: new World(worldData),
+          quality: {
+            get: () => quality,
+            onChange: (changed) => {
+              listener = changed;
+
+              return () => {
+                listener = null;
+              };
+            },
+            measure: {
+              wanted: () => {
+                asked.push('wanted');
+
+                return wanted;
+              },
+              // Kept as the page keeps it: everything is only noted, and less is the option's, told as any change.
+              done: (measured) => {
+                kept.push(measured);
+
+                if (measured !== 'high') {
+                  quality = measured;
+                  listener?.();
+                }
+              },
+            },
+          },
+        },
+        fakeStage
+      );
+
+      let count = 0;
+      const drawn: number[] = [];
+
+      while (frames.size > 0 && count < 2000) {
+        const waiting = [...frames.values()],
+          shadowMap = qualitiesSet[qualitiesSet.length - 1]?.shadowMap ?? 2048;
+
+        frames.clear();
+        now +=
+          typeof apart === 'function' ? apart(count) : apart[shadowMap] ?? 16;
+        waiting.forEach((callback) => callback(now));
+        count++;
+
+        if (drawn[drawn.length - 1] !== shadowMap) {
+          drawn.push(shadowMap);
+        }
+
+        if (count === after) {
+          during(view, () => {
+            quality = 'medium';
+            listener?.();
+          });
+        }
+      }
+
+      view.dispose();
+      qualitiesSet.length = 0;
+
+      // What was kept, the shadow maps drawn with in turn, how often the page was asked, and whether it stopped.
+      return [kept, drawn, asked.length, count < 2000];
+    };
+
+    expect(
+      'a first game drawn fast enough keeps everything: timed at High only, and the page told once',
+      timedWith({ 2048: 16 }),
+      [['high'], [2048], 1, true]
+    );
+    expect(
+      'drawn slowly, the least is timed next; faster, everything again, then the one between: fast enough, it’s kept',
+      timedWith({ 2048: 40, 0: 20, 1024: 21 }),
+      [['medium'], [2048, 0, 2048, 1024], 1, true]
+    );
+    expect(
+      'where the one between is too slow as well, the least is kept',
+      timedWith({ 2048: 40, 0: 20, 1024: 30 }),
+      [['low'], [2048, 0, 2048, 1024, 0], 1, true]
+    );
+    expect(
+      'frames held to 30 a second whatever’s drawn: the least is no faster, so everything’s kept, and drawn again',
+      timedWith({ 2048: 33, 0: 33, 1024: 33 }),
+      [['high'], [2048, 0, 2048], 1, true]
+    );
+    expect(
+      'slow only while the game was starting: fast enough the second time, everything’s kept',
+      timedWith((frame) => (frame < 60 ? 40 : 16)),
+      [['high'], [2048, 0, 2048], 1, true]
+    );
+    expect(
+      'a frame every two seconds: timed as that after three, not for ever, and the least kept where it’s as slow',
+      timedWith({ 2048: 2000, 0: 20, 1024: 2000 }),
+      [['low'], [2048, 0, 2048, 1024, 0], 1, true]
+    );
+    expect(
+      'a late frame or two has it timed again, as a page out of sight would: everything’s still kept',
+      timedWith((frame) => (frame === 30 || frame === 90 ? 5000 : 16)),
+      [['high'], [2048], 1, true]
+    );
+    expect(
+      'not timed where the page doesn’t want it',
+      timedWith({ 2048: 40, 0: 20, 1024: 21 }, false),
+      [[], [2048], 1, true]
+    );
+    // While the least is being timed, 70 frames in: the player's own choice is drawn, and nothing more is timed.
+    expect(
+      'a quality chosen while another’s timed ends it: nothing’s kept, and the choice is what’s drawn',
+      timedWith({ 2048: 40, 0: 20, 1024: 21 }, true, [
+        70,
+        (_, chosen) => chosen(),
+      ]),
+      [[], [2048, 0, 1024], 1, true]
+    );
+    expect(
+      'a map taken down while it’s timed keeps nothing, and asks for no more frames',
+      timedWith({ 2048: 40, 0: 20, 1024: 21 }, true, [
+        70,
+        (view) => view.dispose(),
+      ]),
+      [[], [2048, 0], 1, true]
+    );
+  }
+
+  // What the page does with it: timed until it has been once, and never where the player's chosen; kept, with that it
+  //  was timed, and the player told only where less is drawn than was.
+  {
+    // The game's own text, which nothing here has asked for yet.
+    await import('@civ-clone/ui-game/translations/en');
+
+    const kept = (
+      quality: 'low' | 'medium' | 'high'
+    ): [[string, unknown][], number, boolean] => {
+      const set: [string, unknown][] = [],
+        said: string[][] = [];
+
+      keepMeasuredQuality(
+        quality,
+        { set: (key: string, value: unknown) => void set.push([key, value]) },
+        (title, text) => void said.push([title, text])
+      );
+
+      return [
+        set,
+        said.length,
+        said.every(
+          ([title, text]) =>
+            title === 'Detail on the 3D map' &&
+            text!.includes(quality === 'low' ? 'Low' : 'Medium')
+        ),
+      ];
+    };
+
+    expect(
+      'everything kept, only that it was timed is kept, and nothing said; less, it’s kept as the player’s, and said once',
+      [kept('high'), kept('medium'), kept('low')],
+      [
+        [[['map3dQualityMeasured', true]], 0, true],
+        [
+          [
+            ['map3dQualityMeasured', true],
+            ['map3dQuality', 'medium'],
+          ],
+          1,
+          true,
+        ],
+        [
+          [
+            ['map3dQualityMeasured', true],
+            ['map3dQuality', 'low'],
+          ],
+          1,
+          true,
+        ],
+      ]
+    );
+
+    // Said through the game's notices where there are any: queued, not shown, until it's its turn.
+    const queued: { key: string; open?: unknown }[] = [];
+
+    sayLater((notification) => void queued.push(notification))('Title', 'Text');
+
+    expect(
+      'what the map says waits its turn among the game’s notices, with a window of its own to open then',
+      [
+        queued.map(({ key, open }) => [key, typeof open]),
+        document.querySelectorAll('.notificationWindow').length,
+      ],
+      [[[DETAIL_LOWERED_NOTICE, 'function']], 0]
+    );
+
+    const asking = (measured: unknown, chosen: boolean): boolean =>
+      measuringWanted({
+        get: (key: string, fallback: unknown) =>
+          key === 'map3dQualityMeasured' ? measured : fallback,
+        chosen: (key: string) => key === 'map3dQuality' && chosen,
+      });
+
+    expect(
+      'timed in a first game only: not once it has been, nor where the player has chosen how much is drawn',
+      [asking(false, false), asking(true, false), asking(false, true)],
+      [true, false, false]
     );
   }
 

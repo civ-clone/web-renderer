@@ -131,9 +131,16 @@ export type MapView3DDeps = {
   };
   // How much is drawn, as the player chose it (docs/3d-renderer.md §9.4), and what tells of a change, returning what
   //  stops it. Everything, where there's none.
+  //  `measure` is for the first game: where it's `wanted`, the map times how fast it draws once it's all there, drawing
+  //  less to see whether that's faster where it's slow, and says how much to draw from now on (`done`). It changes
+  //  nothing itself: what's told keeps it, and tells the player. Never timed where there's none.
   quality?: {
     get(): 'low' | 'medium' | 'high';
     onChange(changed: () => void): () => void;
+    measure?: {
+      wanted(): boolean;
+      done(quality: 'low' | 'medium' | 'high'): void;
+    };
   };
   // How units move from square to square, as the player chose it: walking, walking quickly, or at once (`off`); and
   //  whether other players' units are shown walking. Read at each move; walking, and shown, where there's none. And
