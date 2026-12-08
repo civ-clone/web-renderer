@@ -17,6 +17,7 @@ import './lib/seed';
 
 import { STARTING_ADVANCES_RULE } from '@civ-clone/civ1-science/RuleIds';
 import { START_HANDICAP_RULE } from '@civ-clone/civ1-player/RuleIds';
+import { DIPLOMAT_AUDIENCE_RULE } from '@civ-clone/civ1-diplomacy/RuleIds';
 import { Musketman, Warrior } from '@civ-clone/civ1-unit/Units';
 import {
   applyRuleSets,
@@ -55,6 +56,7 @@ import {
   CIVIL_WAR_BY_CAPTOR,
   COMPUTER_PLAYERS_PAY_UPKEEP,
   RANDOM_STARTING_ADVANCES,
+  DIPLOMATS_MEET_AS_AT_BORDERS,
   SDI_DEFENSE_SPARES_CITIES,
   SETTLERS_WAIT_FOR_SIZE_TWO,
   STARTING_ADVANCES_COUNT,
@@ -91,6 +93,7 @@ import {
   NO_COMPUTER_WONDER_RULE,
   CIVIL_WAR_OUTRANKS_CAPTOR_RULE,
   EVERYONE_PAYS_UPKEEP_RULE,
+  DIPLOMAT_MEETING_RULE,
 } from '@civ-clone/civ1-enhanced/RuleIds';
 import {
   CHIEFTAIN_SETTLERS_RULE as CIV1_CHIEFTAIN_SETTLERS_RULE,
@@ -526,6 +529,13 @@ const check = async (): Promise<void> => {
       // #1646: up to three random advances for each civilization as a game starts, as before, on to start with, in
       //  place of v474.05's help for the poorer starts.
       [RANDOM_STARTING_ADVANCES, STARTING_ADVANCES_RULE, START_HANDICAP_RULE],
+      // #1746: a Diplomat's meeting with a leader held as any meeting, as before, on to start with, in place of
+      //  v474.05's audience.
+      [
+        DIPLOMATS_MEET_AS_AT_BORDERS,
+        DIPLOMAT_MEETING_RULE,
+        DIPLOMAT_AUDIENCE_RULE,
+      ],
     ],
     // The new variants, each off to start with.
     startsOff = [
@@ -800,6 +810,7 @@ const check = async (): Promise<void> => {
       { id: CIVIL_WAR_BY_CAPTOR, value: false },
       { id: COMPUTER_PLAYERS_PAY_UPKEEP, value: false },
       { id: RANDOM_STARTING_ADVANCES, value: false },
+      { id: DIPLOMATS_MEET_AS_AT_BORDERS, value: false },
     ],
     enhancedOn = [HYDRO_PLANT_SITE, OBSOLETE_BUILDS, SDI_DEFENSE_SPARES_CITIES];
 
