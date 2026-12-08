@@ -3,7 +3,7 @@
 //  same material is drawn in one draw call, where each was a draw call of its own, as the camera sees them and again
 //  for the sun's shadows. Each is still a mesh in its marker, placed, copied, walked, blinked and faded as before, but
 //  on a layer of its own (`MARKER_LAYER`) that the camera doesn't draw. The stage gathers them as it draws
-//  (`gatherDrawn`), and draws those the camera sees, or that cast a shadow the sun's shadow map covers
+//  (`gatherCopies`), and draws those the camera sees, or that cast a shadow the sun's shadow map covers
 //  (`MarkerInstances#draw`).
 //
 // A unit's figures that play a clip are skinned, each posed its own way, so they stay on the camera's layer and are
@@ -210,7 +210,7 @@ export class MarkerInstances {
   }
 
   /**
-   * Draws `meshes` (`gatherDrawn`) as instances: those `camera` sees, or that cast a shadow `shadow` (the sun's shadow
+   * Draws `meshes` (`gatherCopies`) as instances: those `camera` sees, or that cast a shadow `shadow` (the sun's shadow
    *  camera, aimed) covers, each with others like it (`batchKey`). One that can't be drawn so (`batchable`) is put on
    *  the camera's layer too, to be drawn as a mesh of its own. A batch with none drawn in it is hidden, and let go of
    *  once it's had none for `KEEP` ms, `now` being the time. The world's matrices as they are: the caller works them

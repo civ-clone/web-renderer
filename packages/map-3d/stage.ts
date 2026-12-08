@@ -782,7 +782,9 @@ const BOUNDS = 'bounds',
 
 /**
  * How far from where it stands anything of a unit's or a city's marker reaches, at the most, with room to spare, in
- *  world units: its figures, its flag, what's over it, an aircraft as high as it flies.
+ *  world units: its figures, its flag, what's over it, an aircraft as high as it flies and as far as it flies over the
+ *  square it attacks, the next one. Its models are judged too small to draw by it too (`shadeMarker`), so whatever
+ *  comes to carry a marker's figures further from where it stands than this has to widen it.
  */
 export const MARKER_REACH = 4;
 
