@@ -10,6 +10,8 @@
 // - **Into the sea:** to a neighbour across an edge that's water, it runs on into the sea, opening out as it comes to
 //   the coast (`FLARE`).
 // - **Alone:** a river square with neither is a pool.
+// - **Where it rises:** the end of a river that nothing runs into is a spring, a small pool (`SPRING`), where relief
+//   says it is (`Course#spring`).
 // - **Level:** what its channel's cut under, at each point along it: under the land round it as it would be with no
 //   rivers (`underLand`), so the channel's always a channel. Where courses meet, they're at one level at the square's
 //   middle; away from it, each at its own. So near where they meet, one falling faster than another (a mouth to the
@@ -168,6 +170,13 @@ export const riverWidthOf = (through: number): number => {
 export const POOL_WIDTH = 0.12;
 
 /**
+ * A spring (#1590): where a river rises, at the end of it that nothing runs into, its water's a small round pool
+ *  `radius` across either way rather than the river's end, as narrow as it is there (`RIVER_WIDTHS`). Its water alone:
+ *  it lies on the channel's bed, which is flat that far out and further (`bedWidthOf`), so the land's as it was.
+ */
+export const SPRING = { radius: 0.1 } as const;
+
+/**
  * A pond (#1509): a river square with no river or water beside it, and every square beside it seen, has a pond round
  *  its middle rather than a pool. Its shore's about `radius` out, lobed as much as `wobble` of that either way (two,
  *  three and four lobes round, each its own way), never nearer than `least`; `sides` points round.
@@ -247,6 +256,9 @@ export type Course = {
   reach: number;
   // A pond's shore (`pondShore`), how far out it is each way round, its widths all its furthest; none for the rest.
   pond: number[] | null;
+  // Which of its points the river rises at, as a spring (`SPRING`): its first or its last, or none. Relief's to say
+  //  (`relief.ts`), once it knows which way every course flows.
+  spring: number | null;
 };
 
 /**
@@ -424,6 +436,7 @@ export const courseFrom = (
     cv,
     reach: reach * reach,
     pond: shore,
+    spring: null,
   };
 };
 

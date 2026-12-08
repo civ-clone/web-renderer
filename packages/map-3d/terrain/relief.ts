@@ -892,11 +892,11 @@ export const createRelief = ({
   };
 
   // What the square at (`x`, `y`) is read as: its terrain's name, whether it's water, and whether it has a river.
-  // Whether the river square at (`x`, `y`) is on its own: no river and no water across an edge.
-  const loneRiver = (x: number, y: number): boolean =>
-    (source.edgeNeighbours?.(x, y) ?? []).every(
-      ([nx, ny]) => source.riverAt?.(nx, ny) !== true && !source.waterAt(nx, ny)
-    );
+  // Whether the river square at (`x`, `y`) is a river's end, or on its own: a river or water across one edge at most.
+  const riverEnd = (x: number, y: number): boolean =>
+    (source.edgeNeighbours?.(x, y) ?? []).filter(
+      ([nx, ny]) => source.riverAt?.(nx, ny) === true || source.waterAt(nx, ny)
+    ).length <= 1;
 
   // Whether the square at (`x`, `y`), named `name`, is a `pools` terrain built on, which has none (`POOLS`).
   const builtPools = (x: number, y: number, name: string): boolean =>
@@ -920,9 +920,9 @@ export const createRelief = ({
           })()
         }${
           source.riverAt?.(x, y) === true
-            ? // Built on, or not, where it's a river on its own: a pond only where it's not. Only there, as building
-              //  anywhere else changes no land.
-              loneRiver(x, y) && source.builtAt?.(x, y) === true
+            ? // Built on, or not, where it's a river on its own, or a river's end: a pond, or a spring, only where
+              //  it's not. Only there, as building anywhere else changes no land nor water.
+              riverEnd(x, y) && source.builtAt?.(x, y) === true
               ? ' river built'
               : ' river'
             : ''
@@ -1193,6 +1193,89 @@ export const createRelief = ({
 
       coursesBy.forEach(({ into, link: { key } }) => {
         if ((was.get(key) ?? 0) !== flows.get(key)) {
+          into.forEach((at) =>
+            reshaped.set(`${at % width},${Math.floor(at / width)}`, [
+              at % width,
+              Math.floor(at / width),
+            ])
+          );
+        }
+      });
+
+      // Where each river rises, a spring (`SPRING`, #1590): at a square only one course meets, a river's end, which
+      //  flows away from it; of a river that meets the sea or a lake somewhere, as one that meets neither drains to its
+      //  lowest square only for want of knowing where it goes, and which end that is can change as the land's found;
+      //  with every square beside it seen, so it's not a river running on into the unknown, and a spring doesn't come
+      //  and go as the world's found; and nothing built on it, as a pond's. Worked out again over every river, as their
+      //  flows are, and the squares a course whose spring has come or gone reaches into have changed too.
+      const meeting = new Map<number, [course: Course, end: number][]>(),
+        meets = (at: number, course: Course, end: number): void => {
+          meeting.set(at, [...(meeting.get(at) ?? []), [course, end]]);
+        },
+        // Each river square's network, by one square of it, and the networks that meet water.
+        network = new Map<number, number>(),
+        networkOf = (at: number): number => {
+          let root = at;
+
+          while ((network.get(root) ?? root) !== root) {
+            root = network.get(root)!;
+          }
+
+          network.set(at, root);
+
+          return root;
+        },
+        drained = new Set<number>();
+
+      coursesBy.forEach(({ link: { from, to } }) => {
+        if (to !== null) {
+          network.set(networkOf(from), networkOf(to));
+        }
+      });
+      coursesBy.forEach(({ course, link: { key, from, to, water: into } }) => {
+        const flow = flows.get(key) ?? 0;
+
+        if (into !== null) {
+          drained.add(networkOf(from));
+        }
+
+        // A pool, a pond or a mouth is no river's end to rise at.
+        meets(
+          from,
+          course,
+          to !== null && into === null && flow === 1 ? 0 : -1
+        );
+
+        if (to !== null) {
+          meets(to, course, flow === -1 ? STEPS : -1);
+        }
+      });
+
+      meeting.forEach((courses, at) => {
+        const [[course, end]] = courses as [[Course, number]],
+          x = at % width,
+          y = Math.floor(at / width);
+
+        if (
+          courses.length === 1 &&
+          end >= 0 &&
+          drained.has(networkOf(at)) &&
+          source.builtAt?.(x, y) !== true &&
+          (source.edgeNeighbours?.(x, y) ?? []).every(([nx, ny]) => {
+            const there = index(nx, ny);
+
+            return there === null || squares[there]?.unknown !== true;
+          })
+        ) {
+          course.spring = end;
+        }
+      });
+
+      coursesBy.forEach(({ course, into, link: { key } }) => {
+        const before = old.get(key);
+
+        // One newly made, or made again, has had its squares taken as changed already, by how it's drawn.
+        if (before !== undefined && before.course.spring !== course.spring) {
           into.forEach((at) =>
             reshaped.set(`${at % width},${Math.floor(at / width)}`, [
               at % width,
