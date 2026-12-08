@@ -233,12 +233,13 @@ const INSTRUMENT = `
   // The browser's own frames, whether or not the page asks for any: how smoothly it can show them.
   let last = 0;
   bench.intervals = [];
-  // When the page's last few hundred frames came, whether or not the game drew in them: a gap is the page held up.
+  // When the page's frames of the last two seconds came, whether or not the game drew in them: a gap is the page
+  // held up.
   bench.ticks = [];
   const tick = (time) => {
     if (bench.recording && last) bench.intervals.push(time - last);
     bench.ticks.push(time);
-    if (bench.ticks.length > 300) bench.ticks.shift();
+    while (bench.ticks[0] < time - 2000) bench.ticks.shift();
     last = time;
     raf(tick);
   };
@@ -816,9 +817,11 @@ const main = async () => {
 
     // Settled: a second, by the page's clock, in which its frames came without a gap (none over 100 ms, so nothing
     // held it up) and none the game drew took it more than 4 ms. It needn't draw any: a map standing still asks for
-    // none. Waited for two minutes by this clock, however slow the page is to answer.
+    // none, so what's waited for must have begun before this is asked. Asked for two minutes by this clock, from a
+    // second after its frames are first kept, so it's always a whole second that's judged.
     const settle = async (since) => {
       await page.run(`__bench.frames = []; __bench.recording = true;`);
+      await sleep(600);
 
       const by = Date.now() + 120_000;
 
@@ -888,6 +891,9 @@ const main = async () => {
         );
 
       await sleep(500);
+      // The engine answers from its worker in its own time, the page idle till then: the map drawn again is the
+      // world come, and only then is it waited to settle.
+      await page.run(`__bench.frames = []; __bench.recording = true;`);
 
       const revealed = await press(
         `return [...document.querySelectorAll('button, [role=menuitem]')].find((item) => item.textContent.trim() === 'Reveal Map');`
@@ -899,7 +905,14 @@ const main = async () => {
         );
       }
 
-      await sleep(1000);
+      if (
+        !(await until(page, `return __bench.frames.length > 0;`, {
+          timeout: 60_000,
+        }))
+      ) {
+        console.error('  the map was never drawn again after Reveal Map');
+      }
+
       results.reveal = {
         settledMs: await settle(began),
         heapMB: await page.run(
