@@ -493,10 +493,15 @@ expect(
     [
       compiled.uniforms['fieldGrain']?.value === grain,
       compiled.uniforms['fieldTile']?.value === FIELD_TILE,
-      compiled.vertexShader.includes('attribute vec2 grain;'),
+      // Its rows' way and its corner's shift are its four numbers, where they're said to be a field's
+      //  (`overlay/packed.ts`).
+      compiled.vertexShader.includes('attribute float detailKind;') &&
+        compiled.vertexShader.includes(
+          'float isField = float(detailKind == 1.0);'
+        ) &&
+        compiled.vertexShader.includes('vGrain = detail.xy * isField;'),
       compiled.vertexShader.includes('vFieldGround = transformed.xz;'),
-      compiled.vertexShader.includes('attribute vec2 grainShift;') &&
-        compiled.vertexShader.includes('vGrainShift = grainShift;'),
+      compiled.vertexShader.includes('vGrainShift = detail.zw * isField;'),
       compiled.fragmentShader.includes(
         'float fieldShare = step(0.25, dot(vGrain, vGrain));'
       ),
