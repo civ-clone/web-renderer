@@ -3,6 +3,7 @@ import i18next from 'i18next';
 
 i18next.addResources('en-GB', 'default', {
   'GameOptions.colour-scheme': 'Colours',
+  'GameOptions.colours': 'Colours on the 3D map',
   'HowToPlay.first.screen':
     'The top bar shows your treasury, your research and your government. The sidebar has the map of the world, the active unit, your cities and how you compare with the other civilisations.',
   'HowToPlay.touch.tap-elsewhere': 'Tap anywhere else to centre the map there.',

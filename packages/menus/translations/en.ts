@@ -88,7 +88,7 @@ i18next.addResources('en', 'default', {
   'GameOptions.walks-choice.off': 'Move at once',
   'GameOptions.rivals-walk': "Show other players' units moving on the 3D map",
   'GameOptions.grid-lines': 'Grid lines on the 3D map',
-  'GameOptions.colours': 'Colours on the 3D map',
+  'GameOptions.colours': 'Colors on the 3D map',
   'GameOptions.colours-choice.filmic': 'Filmic',
   'GameOptions.colours-choice.neutral': 'Neutral',
   'GameOptions.colours-choice.soft': 'Soft',

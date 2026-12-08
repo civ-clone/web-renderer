@@ -300,6 +300,8 @@ const staged: string[] = [],
   gridsShown: boolean[] = [],
   qualitiesSet: { shadowMap: number; plants: number; wind: boolean }[] = [],
   coloursSet: string[] = [],
+  // How many times the stage had been told how much to draw, each time it was told its colours.
+  qualitiesAtColours: number[] = [],
   // The square whose unit's drawn under the pointer, as the stage would say, if any; and how far it was asked to look.
   unitUnderPointer: { key: string | null; within: number[] } = {
     key: null,
@@ -526,7 +528,10 @@ const staged: string[] = [],
     setWorked: (mesh) => void workedSet.push(mesh),
     showGrid: (shown) => void gridsShown.push(shown),
     quality: (quality) => void qualitiesSet.push(quality),
-    colours: (colours) => void coloursSet.push(colours),
+    colours: (colours) => {
+      coloursSet.push(colours);
+      qualitiesAtColours.push(qualitiesSet.length);
+    },
     view: (orbit, height, period) => {
       lookedAt.splice(0, 3, orbit.focus[0], orbit.focus[1], height);
       seenDown.push(period?.v);
@@ -3019,6 +3024,7 @@ expect(
 
     qualitiesSet.length = 0;
     coloursSet.length = 0;
+    qualitiesAtColours.length = 0;
 
     gridsShown.length = 0;
 
@@ -3100,9 +3106,14 @@ expect(
     runFrames();
 
     expect(
-      'the colours are drawn as Options has them: as chosen when the map’s made, and as changed, drawn at once',
-      [coloursAsMade, coloursSet.splice(0), staged.includes('render')],
-      [['filmic'], ['soft'], true]
+      'the colours are drawn as Options has them: as chosen before anything’s drawn, set with how much is, and as changed, drawn at once',
+      [
+        coloursAsMade,
+        qualitiesAtColours[0],
+        coloursSet.splice(0),
+        staged.includes('render'),
+      ],
+      [['filmic'], 0, ['soft'], true]
     );
 
     // How much is drawn, as Options has it: everything as it comes; and as it's changed, the stage told its shadows and

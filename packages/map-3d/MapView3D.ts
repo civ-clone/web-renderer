@@ -842,6 +842,8 @@ export class MapView3D implements MapRenderer {
     this.#bannersPaintedFor = this.#bannersFor();
     // The grid's lines, where the player's asked for them (§4.6): drawn over the land as it's built.
     this.#stage.showGrid?.(deps.grid?.get() ?? false);
+    // Its colours drawn as the player's asked (§9.3), before its first frame.
+    this.#stage.colours?.(deps.colours?.get() ?? 'neutral');
     // And as much drawn as the player's asked for (§9.4).
     this.#quality = (): Quality => this.#trial ?? deps.quality?.get() ?? 'high';
     this.#applyQuality();
@@ -927,8 +929,7 @@ export class MapView3D implements MapRenderer {
           this.#draw();
         }
       }) ?? ((): void => {});
-    // Its colours drawn as the player's asked (§9.3), now and as Options changes it.
-    this.#stage.colours?.(deps.colours?.get() ?? 'neutral');
+    // Its colours drawn as Options changes them (§9.3).
     this.#stopColours =
       deps.colours?.onChange((): void => {
         if (!this.#disposed) {
