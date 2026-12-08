@@ -88,6 +88,9 @@ export interface City extends EntityInstance<'City'> {
   // Research the city adds a second time toward the advances its player's `extraResearchFor` lists, under rules where
   //  research can count twice (Civ1's Chieftain, #174). Missing where it adds none.
   extraResearch?: number;
+  // `true` when the city adds no research this turn though its yields show some, as the rules say (Civ1: in disorder,
+  //  or under Anarchy, #1680). Missing otherwise.
+  addsNoResearch?: true;
   tile: PlayerTile;
   tiles: PlayerTile[];
   tilesWorked: PlayerTile[];

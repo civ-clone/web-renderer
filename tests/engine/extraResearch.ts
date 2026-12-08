@@ -4,7 +4,8 @@
 // - on Chieftain, a person's city sends `extraResearch`, the research it adds a second time (all of it, with no SETI
 //   Program), and its research sends `extraResearchFor`, the advances that's toward: those another civilization
 //   already discovered, among those offered while choosing, or the one being researched;
-// - neither is sent for a computer player, nor above Chieftain, nor under Anarchy, when a city adds no research.
+// - neither is sent for a computer player, nor above Chieftain, nor under Anarchy, when a city adds no research;
+// - any city that adds no research sends `addsNoResearch` (#1680).
 
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Game';
@@ -172,12 +173,28 @@ const run = async (): Promise<void> => {
     [undefined, undefined]
   );
 
+  // #1680: a city says when it adds no research, so the estimates leave out what its yields show.
+  expect(
+    'a city that adds its research says nothing',
+    [additional(ours, 'addsNoResearch'), additional(theirs, 'addsNoResearch')],
+    [undefined, undefined]
+  );
+
   defaultGame.playerGovernments.getByPlayer(us).set(new Anarchy());
 
   expect(
     'under Anarchy, a city adds no research, so nothing more',
     additional(ours, 'extraResearch'),
     undefined
+  );
+  expect(
+    "and says so, though its yields still show research; another player's city is as it was",
+    [
+      research(ours) > 0,
+      additional(ours, 'addsNoResearch'),
+      additional(theirs, 'addsNoResearch'),
+    ],
+    [true, true, undefined]
   );
 
   defaultGame.playerGovernments.getByPlayer(us).set(new Despotism());

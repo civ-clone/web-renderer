@@ -404,6 +404,30 @@ const run = async (): Promise<void> => {
       text(doubled(['Alphabet']), '.research .detail'),
       '8 turns'
     );
+
+    // A city the rules say adds no research this turn (Civ1's disorder and Anarchy, #1680) is left out, with what it
+    //  would have counted twice: 4 a turn, or 8 toward an advance that counts twice.
+    const rioting = (extraResearchFor?: string[]) =>
+      build(
+        player({
+          cities: [
+            { ...cityYielding(5, 4), extraResearch: 4 },
+            { ...cityYielding(-8, 2), extraResearch: 2, addsNoResearch: true },
+          ],
+          extraResearchFor,
+        })
+      );
+
+    expect(
+      "a city that adds no research isn't counted in the turns",
+      text(rioting(), '.research .detail'),
+      '12 turns'
+    );
+    expect(
+      'nor is what it would count twice',
+      text(rioting(['Writing']), '.research .detail'),
+      '6 turns'
+    );
   }
 
   {
