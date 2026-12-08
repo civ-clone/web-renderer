@@ -26,11 +26,13 @@ import GameOptionsRegistry, {
 import GameOptions, {
   unitSizeRow,
   gridRows,
+  coloursRows,
   qualityRows,
   walkRows,
 } from '@civ-clone/ui-menus/components/GameOptions';
 import {
   MAP3D_GRID_OPTION,
+  MAP3D_COLOURS_OPTION,
   MAP3D_QUALITY_OPTION,
   MAP3D_RIVALS_WALK_OPTION,
   MAP3D_UNIT_SIZE_OPTION,
@@ -879,6 +881,53 @@ const run = async (): Promise<void> => {
         qualityUnknown,
       ],
       [0, 1, [['low', 'medium', 'high'], 'high'], 'low', 'low', 'high']
+    );
+
+    // How the 3D map's colours are drawn: only under `?3d=1`, as its art was made as it comes, and kept as it's chosen.
+    //  A way the page doesn't know is that one.
+    const colours = coloursRows('?3d=1'),
+      coloursSelect = colours[0]?.querySelector('select') as HTMLSelectElement,
+      coloursFirst = [
+        [...coloursSelect.querySelectorAll('option')].map(({ value }) => value),
+        coloursSelect.value,
+      ];
+
+    coloursSelect.querySelectorAll('option').forEach((option) => {
+      option.toggleAttribute('selected', option.value === 'filmic');
+    });
+    coloursSelect.dispatchEvent(new Event('change'));
+
+    const coloursChosen = options.get(MAP3D_COLOURS_OPTION),
+      coloursReopened = (
+        coloursRows('?3d=1')[0]?.querySelector('select') as HTMLSelectElement
+      ).value;
+
+    options.set(MAP3D_COLOURS_OPTION, 'sepia');
+
+    const coloursUnknown = (
+      coloursRows('?3d=1')[0]?.querySelector('select') as HTMLSelectElement
+    ).value;
+
+    options.set(MAP3D_COLOURS_OPTION, 'neutral');
+
+    expect(
+      'Options has how the 3D map’s colours are drawn, under ?3d=1 only: Neutral, Filmic or Soft, Neutral at first, kept as chosen, as chosen opened again, and Neutral for a way it doesn’t know',
+      [
+        coloursRows('').length,
+        colours.length,
+        coloursFirst,
+        coloursChosen,
+        coloursReopened,
+        coloursUnknown,
+      ],
+      [
+        0,
+        1,
+        [['neutral', 'filmic', 'soft'], 'neutral'],
+        'filmic',
+        'filmic',
+        'neutral',
+      ]
     );
 
     // Changed elsewhere with Options open, as `g` on the map does: its tick follows, until Options is closed.

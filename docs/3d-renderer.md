@@ -3331,7 +3331,9 @@ mapEvent:
   show at low tilts and hardly at the default one. Decided against, 2026-12-08.
 - **Tone:** Khronos's neutral tone mapping, in sRGB: the art's colours come out about as they were made, and only
   the brightest are drawn in. ACES, which it was first, darkened and deepened them, the sea most, and AgX washed them
-  out. Antialiasing by MSAA, the canvas's own.
+  out. Options has the three, as "Colours on the 3D map": Neutral, Filmic (ACES) or Soft (AgX), kept as `map3dColours`
+  (`coloursRows`, `coloursFor`; `TONES` in `stage.ts`), and changing it redraws the map at once. Antialiasing by MSAA,
+  the canvas's own.
 - **Ambient occlusion:** screen-space, on High only.
 
 ### 9.4 Quality presets

@@ -13,6 +13,9 @@ import type { Notification } from '@civ-clone/ui-hud/components/Notifications';
 import build from '@civ-clone/ui-client/lib/build';
 import hostedModelSets from '@civ-clone/ui-models-hosted';
 import {
+  Colours,
+  coloursFor,
+  MAP3D_COLOURS_OPTION,
   MAP3D_GRID_OPTION,
   MAP3D_QUALITY_MEASURED_OPTION,
   MAP3D_QUALITY_OPTION,
@@ -487,6 +490,17 @@ export const makeMapView = (
         onChange: (changed: () => void): (() => void) =>
           options.onChange((key): void => {
             if (key === MAP3D_GRID_OPTION) {
+              changed();
+            }
+          }),
+      },
+      // How the colours are drawn (docs/3d-renderer.md §9.3), changed in Options as the game goes on.
+      colours: {
+        get: (): Colours =>
+          coloursFor(options.get(MAP3D_COLOURS_OPTION, 'neutral')),
+        onChange: (changed: () => void): (() => void) =>
+          options.onChange((key): void => {
+            if (key === MAP3D_COLOURS_OPTION) {
               changed();
             }
           }),
