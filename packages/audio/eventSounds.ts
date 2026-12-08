@@ -114,6 +114,8 @@ export const notificationTune = (
     case 'City.disaster.Famine':
     case 'City.disaster.Fire':
     case 'City.disaster.Pirates':
+    case 'City.disaster.Defection':
+    case 'City.disaster.Defection.unseen':
     case 'City.disaster.Discontent.riot':
     case 'City.disaster.Discontent.riot.taxes':
     case 'City.disaster.Discontent.corruption':

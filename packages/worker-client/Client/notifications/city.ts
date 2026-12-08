@@ -40,9 +40,20 @@ const ours =
 //  carries for its notice. The client knows them by name only, as the rules are a plugin's. One it doesn't know isn't
 //  told.
 const disasterNotice = (
+  ctx: NotificationContext,
   city: City,
   disaster: any
-): [key: string, headline: string, data: Record<string, unknown>] | null => {
+):
+  | [
+      key: string,
+      headline: string,
+      data: Record<string, unknown>,
+      // What the headline carries, when more than the city.
+      seen?: Record<string, unknown>,
+      // Whether a player who hasn't seen the city is given the headline too.
+      told?: boolean
+    ]
+  | null => {
   const name: string = disaster?.constructor?.name ?? '';
 
   switch (name) {
@@ -75,6 +86,25 @@ const disasterNotice = (
         `City.disaster.Discontent.${kind}${demand === null ? '.taxes' : ''}`,
         `City.disaster.seen.${kind}`,
         demand === null ? { city } : { city, demand: { _: demand.name } },
+      ];
+    }
+
+    // Instead of the unrest, the city goes over to the player of a happier city (#123). Told the same to whoever
+    //  sees it, and to the player it goes over to, who may never have seen it; the hand-over itself is told as an
+    //  incitement's is (`city:incited`). The city it admires isn't named to a player who has never seen it (#43).
+    case 'Defection': {
+      const admired: City = disaster.admired(),
+        gaining = ctx.view.owns(admired.player()),
+        known = gaining || ctx.hasSeen(admired.tile()),
+        data = known ? { city, admired } : { city },
+        unseen = known ? '' : '.unseen';
+
+      return [
+        `City.disaster.Defection${unseen}`,
+        `City.disaster.seen.Defection${unseen}`,
+        data,
+        data,
+        gaining,
       ];
     }
   }
@@ -379,18 +409,18 @@ export const cityNotifications: NotificationTable = [
   [
     'city:disaster',
     (ctx: NotificationContext, city: City, disaster: unknown) => {
-      const notice = disasterNotice(city, disaster);
+      const notice = disasterNotice(ctx, city, disaster);
 
       if (notice === null) {
         return null;
       }
 
-      const [key, headline, data] = notice;
+      const [key, headline, data, seen = { city }, told = false] = notice;
 
       return ctx.view.owns(city.player())
         ? new Notification(key, data)
-        : ctx.hasSeen(city.tile())
-        ? new Notification(headline, { city }, true)
+        : told || ctx.hasSeen(city.tile())
+        ? new Notification(headline, seen, true)
         : null;
     },
   ],

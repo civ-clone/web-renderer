@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1239,
+        "total": 1240,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -150,7 +150,7 @@
           "CanBeWorked": 3,
           "CanJoinCity": 1,
           "CanStow": 2,
-          "Captured": 21,
+          "Captured": 22,
           "CatchUp": 2,
           "CelebrateLeader": 1,
           "ChanceOfSuccess": 1,
@@ -393,7 +393,7 @@
       "randomCalls": 8630,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1239,
+        "total": 1240,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -429,7 +429,7 @@
           "CanBeWorked": 3,
           "CanJoinCity": 1,
           "CanStow": 2,
-          "Captured": 21,
+          "Captured": 22,
           "CatchUp": 2,
           "CelebrateLeader": 1,
           "ChanceOfSuccess": 1,
@@ -865,7 +865,7 @@
       "randomCalls": 8811,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1239,
+        "total": 1240,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -901,7 +901,7 @@
           "CanBeWorked": 3,
           "CanJoinCity": 1,
           "CanStow": 2,
-          "Captured": 21,
+          "Captured": 22,
           "CatchUp": 2,
           "CelebrateLeader": 1,
           "ChanceOfSuccess": 1,
