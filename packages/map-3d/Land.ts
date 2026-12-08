@@ -438,7 +438,8 @@ class Land {
   waterHeightAt(
     u: number,
     v: number,
-    heights = new Map<number, number>()
+    heights = new Map<number, number>(),
+    unseen = new Map<number, boolean>()
   ): number {
     const { spacingU, spacingV } = this.#grid,
       a = Math.floor(u / spacingU),
@@ -453,18 +454,32 @@ class Land {
         this.#pointHeight(a + 1, b + 1, heights) * fu,
       height = top * (1 - fv) + bottom * fv;
 
-    // Only where it would be under water: each of the four read again for whether it's been seen.
+    // Only where it would be under water: each of the four read for whether it's been seen, once into `unseen`, as a
+    //  square's pads ask of the same few points thousands of times.
     return height < 0 &&
-      [
-        [a, b],
-        [a + 1, b],
-        [a, b + 1],
-        [a + 1, b + 1],
-      ].some(
-        ([pa, pb]) => this.#relief.sample(pa! * spacingU, pb! * spacingV).unseen
-      )
+      (this.#pointUnseen(a, b, unseen) ||
+        this.#pointUnseen(a + 1, b, unseen) ||
+        this.#pointUnseen(a, b + 1, unseen) ||
+        this.#pointUnseen(a + 1, b + 1, unseen))
       ? 0
       : height;
+  }
+
+  // Whether the chunks' point `pa` across and `pb` down is on a square never seen, as its mesh and the water's texture
+  //  have it (`ReliefMap#sample`), read once into `unseen` for each, by the number `#pointHeight` keeps it by.
+  #pointUnseen(pa: number, pb: number, unseen: Map<number, boolean>): boolean {
+    const key = pa * 1048576 + pb;
+    let dark = unseen.get(key);
+
+    if (dark === undefined) {
+      dark = this.#relief.sample(
+        pa * this.#grid.spacingU,
+        pb * this.#grid.spacingV
+      ).unseen;
+      unseen.set(key, dark);
+    }
+
+    return dark;
   }
 
   // How high the land is at the chunks' point `pa` across and `pb` down, read once into `heights` for each: by a number
@@ -2299,8 +2314,10 @@ class Land {
   /** What's laid on the land of chunk `i` across and `j` down: its squares' roads, fields and the rest, or nothing. */
   overlayOf(i: number, j: number): OverlayMesh | null {
     const { stepsU, stepsV, spacingU, spacingV } = this.#grid,
-      // The land's heights at its points, each read once for the chunk.
+      // The land's heights at its points, each read once for the chunk; and whether each is on a square never seen,
+      //  where the water's asked (`waterHeightAt`).
       heights = new Map<number, number>(),
+      unseen = new Map<number, boolean>(),
       laid = (this.#chunksOfSquares().get(`${i},${j}`) ?? []).flatMap(
         ([x, y]) => this.#square(x, y, heights) ?? []
       );
@@ -2361,7 +2378,7 @@ class Land {
         radius: this.#radius,
         inner: this.#inner,
         heightAt: (pu, pv) => this.surfaceAt(pu, pv, heights),
-        waterHeightAt: (pu, pv) => this.waterHeightAt(pu, pv, heights),
+        waterHeightAt: (pu, pv) => this.waterHeightAt(pu, pv, heights, unseen),
         poolsAt: (pu, pv) => this.#relief.poolsAt(pu, pv),
         seed: squareSeed(x, y),
         latitude: Math.min(1, Math.abs((2 * v) / this.extentV() - 1)),
