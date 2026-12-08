@@ -193,6 +193,7 @@ export const gameOverTune = (
 ): number => (details.winner?.you ? tunes.celebration : tunes.celebrationEnded);
 
 const warDialogues = [
+  'declare-war.envoy',
   'declare-war.first-contact',
   'declare-war.mobilize',
   'declare-war.provoked',

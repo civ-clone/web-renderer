@@ -383,13 +383,19 @@ const run = async (): Promise<void> => {
       await flush();
       await unitAction(envoy, 'MeetWithLeader', site);
 
-      const [talks] = talksWith().filter(
+      const opened = talksWith().filter(
         (negotiation) => !before.includes(negotiation)
       );
 
       envoy.destroy();
 
-      return talks ?? fail('a second meeting with the king opened no talks');
+      if (opened.length !== 1) {
+        fail(
+          `a meeting with the king should open exactly one set of talks, and opened ${opened.length}`
+        );
+      }
+
+      return opened[0];
     };
 
   const ordinary = await meetAgain();
