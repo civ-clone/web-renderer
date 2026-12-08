@@ -5,8 +5,11 @@
 //  - an option's value that's no quality is High.
 
 import {
+  MEASURING,
   MOST_PIXELS,
   QUALITY_LEVELS,
+  framesPerSecond,
+  nextTrial,
   pixelRatioFor,
 } from '@civ-clone/ui-map-3d/quality';
 import { QUALITIES, qualityFor } from '@civ-clone/ui-client/lib/map3dOptions';
@@ -93,6 +96,46 @@ expect(
   'an option’s value that’s no quality is High, and each quality is itself',
   ['low', 'medium', 'high', 'ultra', undefined, 2, null].map(qualityFor),
   ['low', 'medium', 'high', 'high', 'high', 'high', 'high']
+);
+
+// The first game's timing: the frames a second are by the middle frame, and what's timed next, or kept, is `nextTrial`'s.
+expect(
+  'frames a second are by the middle one, a frame held up not counting; none for no frames, or none that took time',
+  [
+    framesPerSecond([16, 16, 16, 400, 16]),
+    framesPerSecond([20, 30]),
+    framesPerSecond([]),
+    framesPerSecond([0, NaN, -5]),
+  ],
+  [62.5, 40, 0, 0]
+);
+
+const { least, gain } = MEASURING;
+
+expect(
+  'everything’s timed first, and kept where it’s fast enough',
+  [nextTrial({}), nextTrial({ high: least }), nextTrial({ high: 144 })],
+  [{ time: 'high' }, { keep: 'high' }, { keep: 'high' }]
+);
+expect(
+  'too slow, the least is timed next; no faster, everything’s kept, as frames held back by something else would be',
+  [
+    nextTrial({ high: 30 }),
+    nextTrial({ high: 30, low: 30 }),
+    nextTrial({ high: 30, low: 30 * gain - 0.1 }),
+    nextTrial({ high: 12, low: 12.5 }),
+  ],
+  [{ time: 'low' }, { keep: 'high' }, { keep: 'high' }, { keep: 'high' }]
+);
+expect(
+  'faster at the least, the one between is timed, and kept where it’s fast enough; the least, where it isn’t',
+  [
+    nextTrial({ high: 30, low: 60 }),
+    nextTrial({ high: 30, low: 60, medium: least }),
+    nextTrial({ high: 30, low: 60, medium: least - 1 }),
+    nextTrial({ high: 20, low: 30, medium: 24 }),
+  ],
+  [{ time: 'medium' }, { keep: 'medium' }, { keep: 'low' }, { keep: 'low' }]
 );
 
 if (failures.length > 0) {

@@ -797,6 +797,15 @@ const main = async () => {
         transaction.onerror = () => reject(transaction.error);
       });
       database.close();
+      // The first game's timing of the 3D map (docs/3d-renderer.md §9.4) said to be done: it draws every frame for a
+      //  few seconds and may draw less after, neither of which is to be in what's timed here.
+      localStorage.setItem(
+        'gameOptions',
+        JSON.stringify({
+          ...JSON.parse(localStorage.getItem('gameOptions') ?? '{}'),
+          map3dQualityMeasured: true,
+        })
+      );
       sessionStorage.setItem(${JSON.stringify(PENDING)}, 'waiting');
       sessionStorage.setItem(${JSON.stringify(PENDING_SEATS)}, '{}');
     `);

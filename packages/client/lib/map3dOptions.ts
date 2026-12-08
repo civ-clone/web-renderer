@@ -91,3 +91,9 @@ export type Quality = (typeof QUALITIES)[number];
 /** How much `value` stands for: everything, for anything else. */
 export const qualityFor = (value: unknown): Quality =>
   QUALITIES.find((quality) => quality === value) ?? 'high';
+
+/**
+ * The option whether the 3D map has timed itself is kept in (docs/3d-renderer.md §9.4): the first game times how fast
+ *  it draws and draws less where that's too slow, once, and never where the player has chosen how much it draws.
+ */
+export const MAP3D_QUALITY_MEASURED_OPTION = 'map3dQualityMeasured';

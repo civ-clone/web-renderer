@@ -129,6 +129,14 @@ export class GameOptionsRegistry extends EntityRegistry<GameOption> {
     return option.value();
   }
 
+  /**
+   * Whether the player has given `key` a value of their own, kept in storage: one that's only its default hasn't been
+   *  chosen. Not, where storage can't be read.
+   */
+  chosen(key: string): boolean {
+    return Object.prototype.hasOwnProperty.call(this.#stored(), key);
+  }
+
   set(key: string, value: any): void {
     this.#register(key, value);
 

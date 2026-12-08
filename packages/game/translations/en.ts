@@ -18,6 +18,13 @@ i18next.addResources('en', 'default', {
   'Loading.world': 'Building the world…',
   // The 3D map, asked for with `?3d=1`, which this browser can't draw, couldn't be fetched, or couldn't be made on the
   //  map's canvas: the game is drawn in 2D instead.
+  // Said once, in the first game on the 3D map, where it timed itself and found it slow: it now draws less. The
+  //  levels are named as Options names them (`GameOptions.quality-choice`), and the option as it does.
+  'Map3D.detail-lowered_low':
+    'The 3D map was drawing slowly here, so its detail is now Low. You can change "Detail on the 3D map" in Options.',
+  'Map3D.detail-lowered_medium':
+    'The 3D map was drawing slowly here, so its detail is now Medium. You can change "Detail on the 3D map" in Options.',
+  'Map3D.detail-lowered-title': 'Detail on the 3D map',
   'Map3D.fell-back-title': 'The map is 2D',
   'Map3D.no-webgl2':
     "This browser can't draw the 3D map, which needs WebGL 2, so the map is 2D.",

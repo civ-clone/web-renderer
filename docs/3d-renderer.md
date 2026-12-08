@@ -3330,8 +3330,24 @@ mapEvent:
 | Terrain points per square | 4            | 8                | 8, finer up close         |
 | Post                      | FXAA         | MSAA 4×          | MSAA 4× + SSAO            |
 
-- **The first game** picks a preset from a short benchmark. Not built yet: High, which is all the map drew before there
-  were any, is what it comes with.
+- **The first game** times how fast the map draws, and draws less where that's slow (`MapView3D#measured`, decided by
+  `nextTrial` in `quality.ts`). High, which is all the map drew before there were any, is what it comes with.
+  - It's timed once, and never where the player has chosen a quality (`measuringWanted`: `map3dQualityMeasured`, and
+    whether `map3dQuality` is kept in storage, `GameOptionsRegistry#chosen`).
+  - It begins once the map's all there: nothing being built, no cloud clearing, no models just come, the page in sight.
+    Each quality is drawn every frame for half a second, then timed for a second and a half by how far apart the
+    browser's frames begin, which shows a slow graphics card as the script's own time doesn't. The middle frame counts.
+    A frame that builds something, or comes over a second late, has it timed again from there.
+  - Under 45 frames a second at High, Low is timed next, not Medium. Where Low is no faster by 15%, High is kept and
+    nothing's said: a browser holding its frames to 30 a second (a phone saving its battery, a 30 Hz screen) draws no
+    faster for drawing less, and neither does a machine slow at something else. Otherwise Medium is timed, and kept
+    where it reaches 45, and Low where it doesn't.
+  - While it's timed, what's drawn is the map's alone (`#trial`): nothing's kept and Options isn't told. Done, the
+    page keeps it (`keepMeasuredQuality`), and where that's less than High the player's told in a window, once, with
+    where to change it. A map taken down first is timed again in the next game.
+  - It times what the first game opens on, which is a small part of a late game: a machine can pass and still be slow
+    later, when the option is the player's to change. Models that come after it's done aren't timed either.
+  - `tools/map-bench.js` says it's been timed before it loads a save, so nothing it times has it in.
 - **The option** stays the player's after that: "Detail on the 3D map" in Options (`qualityRows`, kept as
   `map3dQuality`), under `?3d=1` only while the map's being made. The map follows it as it's changed, with no new page.
 - **Built so far** (`quality.ts`, `QUALITY_LEVELS`), of the table's rows:

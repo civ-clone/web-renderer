@@ -13,6 +13,7 @@ import build from '@civ-clone/ui-client/lib/build';
 import hostedModelSets from '@civ-clone/ui-models-hosted';
 import {
   MAP3D_GRID_OPTION,
+  MAP3D_QUALITY_MEASURED_OPTION,
   MAP3D_QUALITY_OPTION,
   MAP3D_RIVALS_WALK_OPTION,
   MAP3D_UNIT_SIZE_OPTION,
@@ -144,6 +145,45 @@ export const sayMap3DFellBack = (text: string): void => {
 
   new NotificationWindow(t('Map3D.fell-back-title'), body).display();
 };
+
+/**
+ * Keeps how much the 3D map found it can draw fast enough, its first game (docs/3d-renderer.md §9.4), and that it's
+ *  been timed, so it isn't again. Where that's less than everything, the player is told, in a window that stays until
+ *  it's closed, as it's changed how the map looks without their asking.
+ */
+export const keepMeasuredQuality = (
+  quality: Quality,
+  kept: Pick<typeof options, 'set'> = options,
+  say: (title: string, text: string) => void = (title, text): void => {
+    const body = document.createElement('p');
+
+    body.textContent = text;
+
+    new NotificationWindow(title, body).display();
+  }
+): void => {
+  kept.set(MAP3D_QUALITY_MEASURED_OPTION, true);
+
+  if (quality === 'high') {
+    return;
+  }
+
+  kept.set(MAP3D_QUALITY_OPTION, quality);
+  say(
+    t('Map3D.detail-lowered-title'),
+    t('Map3D.detail-lowered', { context: quality })
+  );
+};
+
+/**
+ * Whether the 3D map is to time itself this game: only until it has once, and never where the player has chosen how
+ *  much it draws.
+ */
+export const measuringWanted = (
+  kept: Pick<typeof options, 'get' | 'chosen'> = options
+): boolean =>
+  kept.get(MAP3D_QUALITY_MEASURED_OPTION, false) !== true &&
+  !kept.chosen(MAP3D_QUALITY_OPTION);
 
 export type PrepareMap3DOptions = {
   // The page's query string, which asks for it.
@@ -427,6 +467,11 @@ export const makeMapView = (
               changed();
             }
           }),
+        // The first game times it, and draws less where it's slow.
+        measure: {
+          wanted: (): boolean => measuringWanted(),
+          done: (quality: Quality): void => keepMeasuredQuality(quality),
+        },
       },
       // How the unit awaiting orders is marked, as on the 2D map: the player's choice in Options, or the theme's.
       unitMarker: () => unitMarkerMode(options.get('unitMarker', 'theme')),

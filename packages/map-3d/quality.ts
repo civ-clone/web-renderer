@@ -41,3 +41,74 @@ export const pixelRatioFor = (quality: Quality, device: number): number => {
   // Never more than the screen has, as a page zoomed out has under one to each of its own.
   return Math.min(QUALITY_LEVELS[quality].scale ?? screen, screen);
 };
+
+/**
+ * How the first game's measuring goes (`nextTrial`): the frames a second under which less is drawn, how much faster
+ *  the least has to be than everything for less to be worth drawing, and how long each is drawn for, in milliseconds,
+ *  before it's timed and while it is.
+ */
+export const MEASURING = {
+  least: 45,
+  gain: 1.15,
+  warmUp: 500,
+  timed: 1500,
+} as const;
+
+/**
+ * The frames a second that frames `intervals` milliseconds apart come at: by the middle one, so a frame or two held up
+ *  by something else doesn't count. None for no frames.
+ */
+export const framesPerSecond = (intervals: readonly number[]): number => {
+  const sorted = intervals
+    .filter((interval) => Number.isFinite(interval) && interval > 0)
+    .sort((a, b) => a - b);
+
+  if (sorted.length === 0) {
+    return 0;
+  }
+
+  const middle = sorted.length >> 1,
+    median =
+      sorted.length % 2 === 1
+        ? sorted[middle]!
+        : (sorted[middle - 1]! + sorted[middle]!) / 2;
+
+  return 1000 / median;
+};
+
+/**
+ * What the first game's measuring does next, from the frames a second each quality timed so far drew at: times another
+ *  (`time`), or is done, with the quality to keep (`keep`).
+ *
+ * Everything's kept where it's fast enough. Where it isn't, the least is timed next, not the one between: a browser
+ *  holding its frames to 30 a second (a phone saving its battery, a 30 Hz screen) draws no faster for drawing less,
+ *  and neither does a machine slow at something else, so where the least is no faster by `MEASURING.gain`, everything's
+ *  kept. Otherwise the most that's fast enough is kept, or the least where neither is.
+ */
+export const nextTrial = (
+  timed: Readonly<Partial<Record<Quality, number>>>
+): { time: Quality } | { keep: Quality } => {
+  const { high, medium, low } = timed;
+
+  if (high === undefined) {
+    return { time: 'high' };
+  }
+
+  if (high >= MEASURING.least) {
+    return { keep: 'high' };
+  }
+
+  if (low === undefined) {
+    return { time: 'low' };
+  }
+
+  if (low < high * MEASURING.gain) {
+    return { keep: 'high' };
+  }
+
+  if (medium === undefined) {
+    return { time: 'medium' };
+  }
+
+  return { keep: medium >= MEASURING.least ? 'medium' : 'low' };
+};
