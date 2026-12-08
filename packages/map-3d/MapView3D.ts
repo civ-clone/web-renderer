@@ -4648,11 +4648,12 @@ export class MapView3D implements MapRenderer {
     context.globalAlpha = 1;
   }
 
-  // The land told the square at (`x`, `y`) has changed, between releases: a city kept through a battle on it, or let
-  //  go, which is laid with the land, and where it stands on Hills beside the sea, cut into it (its harbour, #1681).
-  //  Where that reshapes the land, what reads its heights reads them again, as it does when a release reshapes it,
-  //  in the frame its callers draw next:
-  //  where the cities' banners stand and what hides them, the yields, and the square lit (#1730).
+  // The land told the square at (`x`, `y`) has changed, between releases, as a battle's begun or is over on it. The
+  //  land reads the world's tiles as they are now, so where the world's changed and its release hasn't been taken yet
+  //  (a coastal city gone, say, and the cut for its harbour with it, #1681), that may reshape the land here, and the
+  //  release finds nothing left to say. What reads the land's heights then reads them again, as when a release
+  //  reshapes it, in the frame under way or the next: where the cities' banners stand and what hides them, the
+  //  yields, and the square lit (#1730).
   #landChangedAt(x: number, y: number): void {
     const reshaped = this.#besides(
       this.#land.changed([[x, y]], ...this.#focus())

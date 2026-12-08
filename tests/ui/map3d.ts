@@ -10770,9 +10770,9 @@ expect(
       ]
     );
 
-    // A battle on a city's square tells the land of it between releases, its city kept as it was till the blow: where
-    //  that reshapes the land, as a city on Hills cut into for its harbour may (#1681), the banners read the land again
-    //  as they do when a release reshapes it, and not where it doesn't (#1730).
+    // A battle on a city's square tells the land of it between releases: where that reshapes the land, as it may where
+    //  the world's changed and its release hasn't been taken (a coastal city gone, and its harbour's cut, #1681), the
+    //  banners read the land again as they do when a release reshapes it, and not where it doesn't (#1730).
     {
       const land = bannered.land(),
         changed = land.changed.bind(land),
@@ -10865,6 +10865,7 @@ expect(
       site.units = [];
       land.surface = surface;
       land.changed = changed;
+      frames.clear();
       delete (globalThis as any).requestAnimationFrame;
       delete (globalThis as any).cancelAnimationFrame;
       Object.defineProperty(performance, 'now', {
