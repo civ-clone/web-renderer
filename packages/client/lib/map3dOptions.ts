@@ -97,3 +97,21 @@ export const qualityFor = (value: unknown): Quality =>
  *  it draws and draws less where that's too slow, once, and never where the player has chosen how much it draws.
  */
 export const MAP3D_QUALITY_MEASURED_OPTION = 'map3dQualityMeasured';
+
+/**
+ * The option how the 3D map's colours are drawn is kept in (docs/3d-renderer.md §9.3): how the light worked out for
+ *  each pixel becomes a colour on the screen.
+ */
+export const MAP3D_COLOURS_OPTION = 'map3dColours';
+
+/**
+ * The ways the 3D map's colours can be drawn, the first as it comes: about as its art was made (`neutral`); with more
+ *  contrast, and darker and deeper, as film is (`filmic`); or softer and paler (`soft`).
+ */
+export const COLOURS = ['neutral', 'filmic', 'soft'] as const;
+
+export type Colours = (typeof COLOURS)[number];
+
+/** The way `value` stands for: as the art was made, for anything else. */
+export const coloursFor = (value: unknown): Colours =>
+  COLOURS.find((colours) => colours === value) ?? 'neutral';

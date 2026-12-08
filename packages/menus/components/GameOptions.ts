@@ -38,6 +38,9 @@ import {
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import {
   MAP3D_GRID_OPTION,
+  COLOURS,
+  coloursFor,
+  MAP3D_COLOURS_OPTION,
   MAP3D_QUALITY_OPTION,
   QUALITIES,
   qualityFor,
@@ -376,6 +379,38 @@ export const qualityRows = (
 };
 
 /**
+ * How the 3D map's colours are drawn, under `?3d=1` only (docs/3d-renderer.md §9.3): about as its art was made, as it
+ *  comes, with a film's contrast, or softer. The map draws so as it's changed.
+ */
+export const coloursRows = (
+  search: string = globalThis.location?.search ?? ''
+): HTMLElement[] => {
+  if (!map3dAsked(search)) {
+    return [];
+  }
+
+  const current = coloursFor(options.get(MAP3D_COLOURS_OPTION, 'neutral')),
+    select = s<HTMLSelectElement>(
+      `<select>${COLOURS.map(
+        (colours) =>
+          `<option value="${colours}"${
+            colours === current ? ' selected' : ''
+          }>${t(`GameOptions.colours-choice.${colours}`)}</option>`
+      ).join('')}</select>`
+    );
+
+  return [
+    s(
+      `<label>${t('GameOptions.colours')}</label>`,
+      h(select, {
+        change: () =>
+          options.set(MAP3D_COLOURS_OPTION, coloursFor(select.value)),
+      })
+    ),
+  ];
+};
+
+/**
  * Whether the 3D map draws its grid's lines, under `?3d=1` only (docs/3d-renderer.md §4.6): the map shows or hides them
  *  as it's changed. Its tick follows the option where it's changed elsewhere, as `g` on the map does with Options
  *  still open, until `stopOnClose`'s stop is called.
@@ -602,6 +637,7 @@ export class GameOptions extends Window {
         ...unitSizeRow(),
         ...walkRows(),
         ...qualityRows(),
+        ...coloursRows(),
         ...gridRows(undefined, (stop): void => {
           stops.push(stop);
         }),

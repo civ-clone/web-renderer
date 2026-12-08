@@ -299,6 +299,7 @@ const staged: string[] = [],
   // Whether the grid's lines are shown, each time the stage was told.
   gridsShown: boolean[] = [],
   qualitiesSet: { shadowMap: number; plants: number; wind: boolean }[] = [],
+  coloursSet: string[] = [],
   // The square whose unit's drawn under the pointer, as the stage would say, if any; and how far it was asked to look.
   unitUnderPointer: { key: string | null; within: number[] } = {
     key: null,
@@ -525,6 +526,7 @@ const staged: string[] = [],
     setWorked: (mesh) => void workedSet.push(mesh),
     showGrid: (shown) => void gridsShown.push(shown),
     quality: (quality) => void qualitiesSet.push(quality),
+    colours: (colours) => void coloursSet.push(colours),
     view: (orbit, height, period) => {
       lookedAt.splice(0, 3, orbit.focus[0], orbit.focus[1], height);
       seenDown.push(period?.v);
@@ -3011,9 +3013,12 @@ expect(
     let gridShown = false,
       gridListener: (() => void) | null = null,
       qualityNow: 'low' | 'medium' | 'high' = 'high',
-      qualityListener: (() => void) | null = null;
+      qualityListener: (() => void) | null = null,
+      coloursNow: 'neutral' | 'filmic' | 'soft' = 'filmic',
+      coloursListener: (() => void) | null = null;
 
     qualitiesSet.length = 0;
+    coloursSet.length = 0;
 
     gridsShown.length = 0;
 
@@ -3069,11 +3074,36 @@ expect(
             };
           },
         },
+        colours: {
+          get: () => coloursNow,
+          onChange: (changed) => {
+            coloursListener = changed;
+
+            return () => {
+              coloursListener = null;
+            };
+          },
+        },
       },
       fakeStage
     );
 
     runFrames();
+
+    // How its colours are drawn, as Options has it: as chosen when the map's made, and as it's changed, with a frame
+    //  drawn; nothing heard once the map's gone (below).
+    const coloursAsMade = coloursSet.splice(0);
+
+    staged.length = 0;
+    coloursNow = 'soft';
+    coloursListener!();
+    runFrames();
+
+    expect(
+      'the colours are drawn as Options has them: as chosen when the map’s made, and as changed, drawn at once',
+      [coloursAsMade, coloursSet.splice(0), staged.includes('render')],
+      [['filmic'], ['soft'], true]
+    );
 
     // How much is drawn, as Options has it: everything as it comes; and as it's changed, the stage told its shadows and
     //  its plants, the canvas sized again to the quality's pixels, and a frame drawn.
@@ -3153,8 +3183,15 @@ expect(
 
     expect(
       'the grid’s lines: hidden as it comes; ticked, shown and drawn, the camera still; unticked, hidden; nothing heard once the map’s gone',
-      [asItComes, ticked, unticked, gridListener, qualityListener],
-      [[false], [[true], true], [false], null, null]
+      [
+        asItComes,
+        ticked,
+        unticked,
+        gridListener,
+        qualityListener,
+        coloursListener,
+      ],
+      [[false], [[true], true], [false], null, null, null]
     );
     expect(
       'g changes the player’s choice, and the lines follow it: shown, then hidden; not once the map’s gone',

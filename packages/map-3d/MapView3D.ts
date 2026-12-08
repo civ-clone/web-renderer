@@ -682,6 +682,8 @@ export class MapView3D implements MapRenderer {
   // How much is drawn, as the player chose it (`quality.ts`), and no longer told of it changing in Options.
   #quality: () => Quality = (): Quality => 'high';
   #stopQuality: () => void = (): void => {};
+  // No longer told of how the colours are drawn changing in Options.
+  #stopColours: () => void = (): void => {};
   // The first game's timing of how fast the map draws (§9.4, `#measured`): what's told how much to draw from now on,
   //  or none once it has been, or where it's not wanted; the quality being drawn while it's timed, which is none
   //  until it begins, and which trial that is; the frames a second each trial so far drew at; and of the one being
@@ -922,6 +924,15 @@ export class MapView3D implements MapRenderer {
       deps.grid?.onChange((): void => {
         if (!this.#disposed) {
           this.#stage.showGrid?.(deps.grid?.get() ?? false);
+          this.#draw();
+        }
+      }) ?? ((): void => {});
+    // Its colours drawn as the player's asked (§9.3), now and as Options changes it.
+    this.#stage.colours?.(deps.colours?.get() ?? 'neutral');
+    this.#stopColours =
+      deps.colours?.onChange((): void => {
+        if (!this.#disposed) {
+          this.#stage.colours?.(deps.colours?.get() ?? 'neutral');
           this.#draw();
         }
       }) ?? ((): void => {});
@@ -1291,6 +1302,7 @@ export class MapView3D implements MapRenderer {
     this.#stopUnitSize();
     this.#stopGrid();
     this.#stopQuality();
+    this.#stopColours();
     this.#stopWalksChanged();
     this.#stopMotionChanged();
     this.#stopArtChanged();

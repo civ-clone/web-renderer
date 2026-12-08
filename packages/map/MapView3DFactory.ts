@@ -129,6 +129,12 @@ export type MapView3DDeps = {
     onChange(changed: () => void): () => void;
     toggle?(): void;
   };
+  // How the colours are drawn, as the player chose it (docs/3d-renderer.md §9.3), and what tells of a change,
+  //  returning what stops it. As the art was made, where there's none.
+  colours?: {
+    get(): 'neutral' | 'filmic' | 'soft';
+    onChange(changed: () => void): () => void;
+  };
   // How much is drawn, as the player chose it (docs/3d-renderer.md §9.4), and what tells of a change, returning what
   //  stops it. Everything, where there's none.
   //  `measure` is for the first game: where it's `wanted`, the map times how fast it draws once it's all there, drawing

@@ -8,6 +8,8 @@
 //  shadows are drawn over what it sees (`shadowFit.ts`).
 
 import {
+  ACESFilmicToneMapping,
+  AgXToneMapping,
   PCFShadowMap,
   Box3,
   BufferAttribute,
@@ -176,6 +178,11 @@ export interface Stage {
    *  the plants a set's models draw that's drawn at the most; and whether the plants sway in the wind (`blowPlants`).
    */
   quality?(quality: { shadowMap: number; plants: number; wind: boolean }): void;
+  /**
+   * How the colours are drawn (§9.3, `TONES`): as the art was made, with a film's contrast, or softer. Each material's
+   *  shader is made again for it as it's next drawn, by three.js.
+   */
+  colours?(colours: 'neutral' | 'filmic' | 'soft'): void;
   /**
    * What's marked on the square `key` (`x,y`), standing at `at` (`u`, height, `v`), drawn at every copy of the world:
    *  one marked before is replaced, and nothing takes it away.
@@ -827,6 +834,17 @@ const SHADOW_MAP = 2048,
  */
 export const STANDS_OVER = 1;
 
+/**
+ * How the light worked out for each pixel becomes a colour on the screen (§9.3), by the player's choice: Khronos's
+ *  neutral tone mapping, the art's colours about as they were made, only the brightest drawn in; ACES, a film's, which
+ *  darkens and deepens them, the sea most; or AgX, softer and paler.
+ */
+export const TONES = {
+  neutral: NeutralToneMapping,
+  filmic: ACESFilmicToneMapping,
+  soft: AgXToneMapping,
+} as const;
+
 // The shadow camera's own across and up, in the world, as `aimCameras` reads them.
 const ACROSS = new Vector3(),
   UP = new Vector3();
@@ -1264,9 +1282,8 @@ export const createStage: StageFactory = (
   renderer.outputColorSpace = SRGBColorSpace;
   // For what's laid on the land, to stop at a pole the view's stopped at.
   renderer.localClippingEnabled = true;
-  // Khronos's neutral tone mapping (§9.3): the art's colours about as they were made, only the brightest drawn in.
-  //  ACES, which it was, darkens and deepens them, the sea most; AgX washes them out.
-  renderer.toneMapping = NeutralToneMapping;
+  // Khronos's neutral tone mapping (§9.3), as it comes: the player may choose another (`colours`).
+  renderer.toneMapping = TONES.neutral;
   renderer.shadowMap.enabled = true;
   // Filtered by a few lookups round each point, softened at its edge. (three.js has dropped its softer filter, and
   //  draws this one for it.)
@@ -2385,6 +2402,9 @@ export const createStage: StageFactory = (
     },
     showGrid: (shown): void => {
       lines.visible = shown;
+    },
+    colours: (colours): void => {
+      renderer.toneMapping = TONES[colours];
     },
     resize: (width, height, pixelRatio): void => {
       viewHeight = height;
