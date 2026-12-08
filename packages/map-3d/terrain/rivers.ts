@@ -171,7 +171,7 @@ export const POOL_WIDTH = 0.12;
 
 /**
  * A spring (#1590): where a river rises, at the end of it that nothing runs into, its water's a small round pool
- *  `radius` across either way rather than the river's end, as narrow as it is there (`RIVER_WIDTHS`). Its water alone:
+ *  `radius` out from its middle rather than the river's end, as narrow as it is there (`RIVER_WIDTHS`). Its water alone:
  *  it lies on the channel's bed, which is flat that far out and further (`bedWidthOf`), so the land's as it was.
  */
 export const SPRING = { radius: 0.1 } as const;

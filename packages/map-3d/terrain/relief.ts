@@ -1221,7 +1221,13 @@ export const createRelief = ({
             root = network.get(root)!;
           }
 
-          network.set(at, root);
+          // Every square on the way there joined straight to it, so a long river's walked once.
+          for (let on = at; on !== root; ) {
+            const next = network.get(on) ?? root;
+
+            network.set(on, root);
+            on = next;
+          }
 
           return root;
         },

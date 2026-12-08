@@ -678,9 +678,11 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
     inland = risen.filter((square) => square.endsWith(',7'));
 
   built.add('6,4');
-  relief.refresh([[6, 4]]);
 
-  const builtOn = springs();
+  // Built on, only its spring's changed: its water's laid again all along the course that had it, which the square
+  //  it's made from carries.
+  const covered = relief.refresh([[6, 4]]).map(([x, y]) => `${x},${y}`),
+    builtOn = springs();
 
   expect(
     `${topologyId}: a river rises as a spring at the end of it that nothing runs into, once every square beside it is seen, and its water's laid again there; none at its mouth, nor on a river that meets no water, nor under what's built`,
@@ -691,12 +693,45 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
       risen.some((square) => square === '2,4' || square === '1,4'),
       inland,
       builtOn.includes('6,4'),
+      ['5,4', '6,4'].every((square) => covered.includes(square)),
     ],
-    [false, true, true, false, [], false]
+    [false, true, true, false, [], false, true]
   );
 
   built.delete('6,4');
-  relief.refresh([[6, 4]]);
+
+  const cleared = relief.refresh([[6, 4]]).map(([x, y]) => `${x},${y}`);
+
+  // And the other way round: a river that rises in the west and runs east to the sea rises at its course's first
+  //  point, not its last.
+  const eastward = createRelief({
+    layout,
+    source: sourceFor(
+      topology,
+      (x, y) => (x > 10 || (x === 10 && y === 4) ? 'Ocean' : 'Grassland'),
+      (x, y) => y === 4 && x >= 5 && x <= 9
+    ),
+  });
+
+  eastward.refresh();
+
+  const [eu, ev] = layout.centre(5, 4),
+    east = eastward.courses().filter(({ course }) => course.spring !== null);
+
+  expect(
+    `${topologyId}: cleared, its spring's back and its water's laid again; and a river running the other way rises at its course's other end, where its head is`,
+    [
+      ['5,4', '6,4'].every((square) => cleared.includes(square)),
+      springs().includes('6,4'),
+      east.map(({ course }) => course.spring),
+      east.map(({ course, u, v }) => {
+        const [pu, pv] = pointAlong(course, course.spring!);
+
+        return Math.hypot(u + pu - eu, v + pv - ev) < 1e-6;
+      }),
+    ],
+    [true, true, [0], [true]]
+  );
 
   // Its water: a pool as far out as `SPRING.radius` every way round where it rises, deepest at its middle, where the
   //  river's own end is narrower; and none of it at the river's other end.
