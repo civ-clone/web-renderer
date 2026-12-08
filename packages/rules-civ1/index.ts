@@ -19,6 +19,7 @@ import {
 } from '@civ-clone/ui-worker-client/Client/actions/city';
 import {
   civilWarNotices,
+  globalWarmingNotices,
   setWorkerRules,
   WorkerRules,
 } from '@civ-clone/ui-worker-client/workerRules';
@@ -55,7 +56,7 @@ export const civ1Rules: WorkerRules = {
   // What a computer player took in an exchange of knowledge (#453).
   saveableClasses: [AdvanceTaken],
   // A civil war (civ1-game-end, #125).
-  notifications: [...civilWarNotices],
+  notifications: [...civilWarNotices, ...globalWarmingNotices],
   civilDisorder: (city) => civilDisorder(city) !== null,
   // Whether a rival's city is drawn walled, as last seen, as one's own is (`walled`, #688).
   walled: (city) => walled(city),

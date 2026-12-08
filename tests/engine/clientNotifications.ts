@@ -1750,6 +1750,8 @@ const contextOf = ({
       'city:disaster',
       // Civilization's own, after the shared ones (#125).
       'player:civil-war',
+      'world:global-warming-warning',
+      'world:global-warming',
     ]
   );
 

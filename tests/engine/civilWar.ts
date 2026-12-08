@@ -8,6 +8,8 @@
 //    government and the advances; the person keeps the rest; each side has a Palace; the two have met, with no
 //    treaty and the rebels holding a grudge (#398), and the rebels have met nobody else;
 //  - the person's rule set tells of it (`civ1Rules.notifications`).
+//  - then the world warms (#365), forced: land changes, the person is told and the page is sent the squares it knows;
+//    the loaded game still counts that warming, and warms again.
 // The game is then saved, as the worker saves it, and loaded in a second process (loading needs an engine that has
 //  not started a game), through the renderer's own load path: the civilization that joined mid-game is there with
 //  its cities, Palace, gold and contact, and starts a turn.
@@ -25,6 +27,7 @@ import City from '@civ-clone/core-city/City';
 import DataObject, { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import applyDataPatches from '@civ-clone/ui-client/lib/applyDataPatches';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
+import End from '@civ-clone/core-turn-based-game/Rules/End';
 import { reconstituteData } from '@civ-clone/core-data-client/reconstituteData';
 import Client from '@civ-clone/core-client/Client';
 import { Palace } from '@civ-clone/library-city/CityImprovements';
@@ -35,6 +38,10 @@ import Tile from '@civ-clone/core-world/Tile';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import { Warrior } from '@civ-clone/civ1-unit/Units';
 import { defaultGame as g } from '@civ-clone/core-game/defaultGame';
+import {
+  globalWarmingState,
+  setGlobalWarmingState,
+} from '@civ-clone/base-global-warming/lib/state';
 import { goldOf, rebelCitiesOf } from '@civ-clone/civ1-game-end/lib/civilWar';
 import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
@@ -159,6 +166,36 @@ const holdings = (player: Player) => ({
         g.units.getByTile(city.tile()).every((unit) => unit.player() === player)
       ),
 });
+
+// Global warming (#365), forced: the level is set as high as it goes for the round before this one, and the round's
+//  `End` rules are run, as the last player's turn ending would. Returns the terrain of every land square before it, to
+//  count what changed.
+const warm = (): { before: Map<Tile, string>; changed: Tile[] } => {
+  const squares = g.landMasses
+      .entries()
+      .flatMap((landMass) => landMass.tiles()),
+    before = new Map<Tile, string>(
+      squares.map((tile) => [tile, tile.terrain().constructor.name])
+    );
+
+  setGlobalWarmingState(
+    {
+      level: 99,
+      warmings: globalWarmingState(g.pendingEffects).warmings,
+      turn: g.turn.value() - 1,
+    },
+    g.pendingEffects
+  );
+
+  g.rules.process(End, g.turn);
+
+  return {
+    before,
+    changed: squares.filter(
+      (tile) => tile.terrain().constructor.name !== before.get(tile)
+    ),
+  };
+};
 
 class Person extends Client {}
 
@@ -456,9 +493,47 @@ const playSave = async (): Promise<void> => {
   const { civ1Rules } = await import('@civ-clone/ui-rules-civ1');
 
   expect(
-    'Civilization’s rule set tells of a civil war',
+    'Civilization’s rule set tells of a civil war, and of global warming',
     civ1Rules.notifications?.map(([event]) => event),
-    ['player:civil-war']
+    ['player:civil-war', 'world:global-warming-warning', 'world:global-warming']
+  );
+
+  // Global warming under Civilization's rules (#365), through the same client: the world warms, the person is told,
+  //  and the squares it changed reach the page.
+  const noticesBefore = sent.notices.length,
+    patchesBefore = sent.patches,
+    warming = warm();
+
+  person.flush();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  const shownTerrain = (tile: Tile): string | undefined => {
+    const shown = g.playerWorlds.getByPlayer(first).getByTile(tile);
+
+    return shown === null || shown === undefined
+      ? undefined
+      : held(held(page.objects[shown.id()])?.terrain)?._;
+  };
+
+  expect(
+    'the world warms: land changes, the count is kept with the level back at 0, the person is told, and the page shows the changed squares it knows as they now are',
+    [
+      warming.changed.length > 0,
+      {
+        level: globalWarmingState(g.pendingEffects).level,
+        warmings: globalWarmingState(g.pendingEffects).warmings,
+      },
+      sent.notices
+        .slice(noticesBefore)
+        .map((notice) => notice.key)
+        .filter((key: string) => /global-warming/.test(key)).length,
+      sent.patches > patchesBefore,
+      warming.changed.some((tile) => shownTerrain(tile) !== undefined),
+      warming.changed
+        .map((tile) => [shownTerrain(tile), tile.terrain().constructor.name])
+        .filter(([shown, real]) => shown !== undefined && shown !== real),
+    ],
+    [true, { level: 0, warmings: 1 }, 1, true, true, []]
   );
 
   writeFileSync(
@@ -512,6 +587,20 @@ const playLoad = (): void => {
       g.ruleSets.validate(),
     ],
     [players().map(() => 1), []]
+  );
+
+  // The warming before the save is still counted, and the loaded game warms again (#365).
+  const warmingsLoaded = globalWarmingState(g.pendingEffects).warmings,
+    warming = warm();
+
+  expect(
+    'loaded: the warming is still counted, and the world warms a second time',
+    [
+      warmingsLoaded,
+      globalWarmingState(g.pendingEffects).warmings,
+      warming.changed.length > 0,
+    ],
+    [1, 2, true]
   );
 
   g.rules.process(TurnStart, rebels);
