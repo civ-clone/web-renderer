@@ -3262,10 +3262,12 @@ mapEvent:
     further off than that isn't shown at all, so three.js skips it and everything on it, for the screen and for the
     shadows: a world's chunks are each copied at every copy of the world in sight, most of them nowhere near the view.
     A unit's or a city's copy likewise, by where it stands (`shadeMarker`), with room for what's over it, which is as
-    big on the screen however far off (`MARKER_PIXELS`).
+    big on the screen however far off (`MARKER_SHARE`).
   - When the copies of the world in sight change, as panning round its wrap does, each chunk's, overlay's and
     marker's copies are kept where they're still wanted and made only where they're new (`copiesKept`), in the order
     they'd be in made afresh. Before, all of them were made again, which was most of a 200 ms frame far out.
+    A copy's plants taken away are let go of on their own (`letGoOfPlantsAlone`): what three.js keeps for each mesh
+    goes, and the buffer of matrices the copies kept still draw from doesn't.
   - It's fitted again whenever the camera moves, turns or zooms, and when the page changes shape. So turning or tilting
     now resamples the map each frame, as panning always has: its texels shift, by under a texel a frame on a very slow
     turn (0.02°) and by tens of texels on a key's turn. On screen, the slow turn changed about 3% more pixels from frame

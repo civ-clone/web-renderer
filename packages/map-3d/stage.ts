@@ -752,8 +752,12 @@ const BOUNDS = 'bounds',
  */
 export const MARKER_REACH = 4;
 
-/** How far from where a marker stands what's over it reaches on the screen, at the most, in the page's pixels. */
-export const MARKER_PIXELS = 160;
+/**
+ * How far from where a marker stands what's over it reaches on the screen, at the most, as a share of the view's
+ *  height: its badges and labels are sized so, whatever the page's size, a long city's name the widest, about a sixth
+ *  either way.
+ */
+export const MARKER_SHARE = 0.25;
 
 // Where a piece of the land, or of what's laid on it, says it casts a shadow, on its `userData`: it does only while
 //  it's near enough what the camera sees to shade it (`shadeLand`).
@@ -900,6 +904,17 @@ export const createStage: StageFactory = (
     letGoOfPlants = (drawn: Object3D): void =>
       drawn.children.forEach((child) => {
         if ((child as InstancedMesh).isInstancedMesh) {
+          (child as InstancedMesh).dispose();
+        }
+      }),
+    // One copy's plants let go of while others drawn from the same buffer of matrices are kept (`copiesKept`): what
+    //  three.js keeps for each of its meshes is let go, and the buffer isn't, as each is given a spare of its own
+    //  first, never drawn from, for three.js to let go of in its place.
+    spareMatrices = new InstancedBufferAttribute(new Float32Array(16), 16),
+    letGoOfPlantsAlone = (drawn: Object3D): void =>
+      drawn.children.forEach((child) => {
+        if ((child as InstancedMesh).isInstancedMesh) {
+          (child as InstancedMesh).instanceMatrix = spareMatrices;
           (child as InstancedMesh).dispose();
         }
       }),
@@ -1255,7 +1270,8 @@ export const createStage: StageFactory = (
     placed: Placed,
     parent: Group,
     old: readonly Object3D[],
-    at: [number, number][] = copies
+    at: [number, number][] = copies,
+    letGo: (drawn: Object3D) => void = () => {}
   ): Object3D[] => {
     const had = new Map(
         old.map((drawn) => [drawn.userData[COPY_AT] as string, drawn])
@@ -1274,6 +1290,7 @@ export const createStage: StageFactory = (
       });
 
     had.forEach((drawn) => {
+      letGo(drawn);
       letGoOfSkeletons(drawn);
       parent.remove(drawn);
     });
@@ -1861,13 +1878,14 @@ export const createStage: StageFactory = (
         chunk.drawn = copiesKept(chunk, land, chunk.drawn);
       });
       overlays.forEach((overlay) => {
-        // A copy's plants aren't let go of with it while others are kept: they share their matrices' buffer, which
-        //  those still draw from (`letGoOfPlants`), and it goes with the last of them.
+        // A copy's plants are let go of with it, but not their matrices' buffer, which the copies kept still draw
+        //  from (`letGoOfPlantsAlone`): that goes when what's laid there is laid again, or the stage goes.
         overlay.drawn = copiesKept(
           overlay,
           land,
           overlay.drawn,
-          overlayCopies(copies, overlay.span, extent, period.v, stopped)
+          overlayCopies(copies, overlay.span, extent, period.v, stopped),
+          letGoOfPlantsAlone
         );
       });
       // Its beasts idling, those made afresh with the new copies too, posed as they were last.
@@ -2001,8 +2019,6 @@ export const createStage: StageFactory = (
     };
   // Whether any plants that sway in the wind were in sight when last drawn.
   let swaySeen = false;
-  // The page's pixels a thing one unit tall stands, one unit deep into the view, as last worked out (`thinPlants`).
-  let focalNow = 1;
 
   const inSight = new Frustum(),
     seenFrom = new Matrix4(),
@@ -2050,7 +2066,6 @@ export const createStage: StageFactory = (
       const focal =
         viewHeight / (2 * Math.tan((camera.fov * Math.PI) / 180 / 2));
 
-      focalNow = focal;
       swaySeen = false;
       overlays.forEach(({ drawn }) => {
         for (const copy of drawn) {
@@ -2125,12 +2140,15 @@ export const createStage: StageFactory = (
     //  seen or could shade something seen, so none of what's on it is gathered to draw (`gatherDrawn`), or walked by
     //  three.js, where it isn't. A copy's own `visible` is no one else's: what blinks or flashes is a part of it.
     //  What's over it, its badge and its flag's labels, is as big on the screen however far off, so reaches further
-    //  across the world the further it is (`MARKER_PIXELS`).
+    //  across the world the further it is (`MARKER_SHARE`).
     shadeMarker = (copy: Object3D): void => {
       piece.center.setFromMatrixPosition(copy.matrixWorld);
       piece.radius =
         MARKER_REACH +
-        (MARKER_PIXELS * piece.center.distanceTo(camera.position)) / focalNow;
+        MARKER_SHARE *
+          2 *
+          Math.tan((camera.fov * Math.PI) / 180 / 2) *
+          piece.center.distanceTo(camera.position);
       copy.visible = shading.intersectsSphere(piece);
     },
     shadeLand = (): void => {
