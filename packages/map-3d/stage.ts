@@ -107,7 +107,7 @@ import Water, {
 } from './water';
 import { AfloatLakes, afloatMaterial, afloatSpecials } from './afloat';
 import YieldIcons from './yieldIcons';
-import shadowSides, { heightsOf } from './shadowFit';
+import shadowSides, { heightsOf, shadeReach, widenedBy } from './shadowFit';
 import Badges from './markers/badges';
 import MarkerInstances, { gatherDrawn } from './markers/instances';
 import { smokeMaterials, smokeMeshes } from './smoke';
@@ -738,6 +738,31 @@ export const plantReachOf = (geometries: readonly BufferGeometry[]): number => {
 // Where a drawn copy's plants of a model keep how many they are, all of them, as fewer may be drawn.
 const ALL_PLANTS = 'allPlants';
 
+// Where a copy keeps which copy of the world it's at, as `u,v` (`copiesKept`).
+const COPY_AT = 'copyAt';
+
+// Where a copy of a chunk, or of what's laid on one, keeps the sphere round it and all that's on it (`boundsOf`), and how
+//  much room that leaves for what moves on it, a beast or a city's smoke, in world units.
+const BOUNDS = 'bounds',
+  COPY_SLACK = 1;
+
+/**
+ * How far from where it stands anything of a unit's or a city's marker reaches, at the most, with room to spare, in
+ *  world units: its figures, its flag, what's over it, an aircraft as high as it flies.
+ */
+export const MARKER_REACH = 4;
+
+/**
+ * How far from where a marker stands what's over it reaches on the screen, at the most, as a share of the view's
+ *  height: its badges and labels are sized so, whatever the page's size, a long city's name the widest, about a sixth
+ *  either way.
+ */
+export const MARKER_SHARE = 0.25;
+
+// Where a piece of the land, or of what's laid on it, says it casts a shadow, on its `userData`: it does only while
+//  it's near enough what the camera sees to shade it (`shadeLand`).
+const CASTS = 'casts';
+
 // Which drawn copies of what's laid on the land have plants that sway in the wind, as its `userData` says, and which
 //  plants' materials sway, as theirs says (`wind.ts`).
 const SWAYS = 'sways';
@@ -879,6 +904,17 @@ export const createStage: StageFactory = (
     letGoOfPlants = (drawn: Object3D): void =>
       drawn.children.forEach((child) => {
         if ((child as InstancedMesh).isInstancedMesh) {
+          (child as InstancedMesh).dispose();
+        }
+      }),
+    // One copy's plants let go of while others drawn from the same buffer of matrices are kept (`copiesKept`): what
+    //  three.js keeps for each of its meshes is let go, and the buffer isn't, as each is given a spare of its own
+    //  first, never drawn from, for three.js to let go of in its place.
+    spareMatrices = new InstancedBufferAttribute(new Float32Array(16), 16),
+    letGoOfPlantsAlone = (drawn: Object3D): void =>
+      drawn.children.forEach((child) => {
+        if ((child as InstancedMesh).isInstancedMesh) {
+          (child as InstancedMesh).instanceMatrix = spareMatrices;
           (child as InstancedMesh).dispose();
         }
       }),
@@ -1218,6 +1254,7 @@ export const createStage: StageFactory = (
         placed.at[1],
         placed.at[2] + offsetV
       );
+      drawn.userData[COPY_AT] = `${offsetU},${offsetV}`;
       parent.add(drawn);
       // Where it stands at once, not only once it's drawn: a unit marked since the last frame is picked where it stands
       //  (`unitAt`), not where its clone's matrices left it.
@@ -1225,6 +1262,41 @@ export const createStage: StageFactory = (
 
       return drawn;
     });
+
+  // `placed` drawn at the copies `at` in place of those it was (`old`): a copy where it was already is kept as it is,
+  //  one where it wasn't is made, and one that's no longer wanted is taken away. So panning across the world's wrap,
+  //  where the copies in sight change a few at a time, makes and lets go of those few, not all of everything.
+  const copiesKept = (
+    placed: Placed,
+    parent: Group,
+    old: readonly Object3D[],
+    at: [number, number][] = copies,
+    letGo: (drawn: Object3D) => void = () => {}
+  ): Object3D[] => {
+    const had = new Map(
+        old.map((drawn) => [drawn.userData[COPY_AT] as string, drawn])
+      ),
+      kept = at.map((offset) => {
+        const key = `${offset[0]},${offset[1]}`,
+          drawn = had.get(key);
+
+        if (drawn === undefined) {
+          return copiesOf(placed, parent, [offset])[0]!;
+        }
+
+        had.delete(key);
+
+        return drawn;
+      });
+
+    had.forEach((drawn) => {
+      letGo(drawn);
+      letGoOfSkeletons(drawn);
+      parent.remove(drawn);
+    });
+
+    return kept;
+  };
 
   // What's laid on a chunk, at the copies it's drawn at.
   const overlayCopiesOf = (
@@ -1735,6 +1807,9 @@ export const createStage: StageFactory = (
   //  with none laid.
   const landHeights = (): [number, number] =>
     heightsOf([...chunks.values()].map(({ geometry }) => geometry));
+  // How far from what's seen a piece of the land can be and still shade it (`shadeReach`): any way off, until the
+  //  camera's first placed.
+  let shadeBy = Infinity;
 
   const view = (
     orbit: Orbit,
@@ -1743,14 +1818,10 @@ export const createStage: StageFactory = (
   ): void => {
     const [u, v] = orbit.focus,
       sight = sightOf(orbit, seen),
-      { near, far } = aimCameras(
-        camera,
-        sun,
-        orbit,
-        height,
-        seen,
-        landHeights()
-      );
+      heights = landHeights(),
+      { near, far } = aimCameras(camera, sun, orbit, height, seen, heights);
+
+    shadeBy = shadeReach(heights[0], heights[1] + STANDS_OVER, SUN_FROM);
 
     fog.near = near;
     fog.far = far;
@@ -1802,37 +1873,40 @@ export const createStage: StageFactory = (
     if (key !== copiesKey) {
       copies = inSight;
       copiesKey = key;
+      // Each kept where it's still wanted (`copiesKept`), and made only where it's new.
       chunks.forEach((chunk) => {
-        chunk.drawn.forEach((drawn) => land.remove(drawn));
-        chunk.drawn = copiesOf(chunk, land);
+        chunk.drawn = copiesKept(chunk, land, chunk.drawn);
       });
       overlays.forEach((overlay) => {
-        // Every copy's plants let go of together: they share their matrices' buffer, which the new copies take again.
-        overlay.drawn.forEach((drawn) => {
-          letGoOfPlants(drawn);
-          letGoOfSkeletons(drawn);
-          land.remove(drawn);
-        });
-        overlay.drawn = overlayCopiesOf(overlay);
+        // A copy's plants are let go of with it, but not their matrices' buffer, which the copies kept still draw
+        //  from (`letGoOfPlantsAlone`): that goes when what's laid there is laid again, or the stage goes.
+        overlay.drawn = copiesKept(
+          overlay,
+          land,
+          overlay.drawn,
+          overlayCopies(copies, overlay.span, extent, period.v, stopped),
+          letGoOfPlantsAlone
+        );
       });
-      // Its beasts idling, made afresh with the copies, posed as they were last.
+      // Its beasts idling, those made afresh with the new copies too, posed as they were last.
       poseBeasts(beastSeconds);
 
       if (yieldsPlaced !== null) {
-        yieldsPlaced.drawn.forEach((drawn) => yieldsGroup.remove(drawn));
-        yieldsPlaced.drawn = copiesOf(yieldsPlaced, yieldsGroup);
+        yieldsPlaced.drawn = copiesKept(
+          yieldsPlaced,
+          yieldsGroup,
+          yieldsPlaced.drawn
+        );
       }
 
       [highlightPlaced, workedPlaced].forEach((placed) => {
         if (placed !== null) {
-          placed.drawn.forEach((drawn) => highlightGroup.remove(drawn));
-          placed.drawn = copiesOf(placed, highlightGroup);
+          placed.drawn = copiesKept(placed, highlightGroup, placed.drawn);
         }
       });
 
       battleLightsPlaced.forEach((placed) => {
-        placed.drawn.forEach((drawn) => highlightGroup.remove(drawn));
-        placed.drawn = copiesOf(placed, highlightGroup);
+        placed.drawn = copiesKept(placed, highlightGroup, placed.drawn);
       });
     }
 
@@ -1842,6 +1916,9 @@ export const createStage: StageFactory = (
     if (markersKey !== markerCopiesKey) {
       markerCopies = markersInSight;
       markerCopiesKey = markersKey;
+
+      const ordered = new Set<Object3D>();
+
       [
         ...markers.values(),
         ...walkers.values(),
@@ -1849,12 +1926,21 @@ export const createStage: StageFactory = (
         ...wakes.values(),
         ...shots.values(),
       ].forEach((marker) => {
-        marker.drawn.forEach((drawn) => {
-          markersGroup.remove(drawn);
-          letGoOfSkeletons(drawn);
-        });
-        marker.drawn = copiesOf(marker, markersGroup, markerCopies);
+        // Each kept where it's still wanted (`copiesKept`), as it is, and made only where it's new.
+        marker.drawn = copiesKept(
+          marker,
+          markersGroup,
+          marker.drawn,
+          markerCopies
+        );
+        marker.drawn.forEach((drawn) => ordered.add(drawn));
       });
+      // In the order they'd be in all made afresh, after whatever else is there: where badges overlap, the later's
+      //  over the earlier, and which that is mustn't turn on which copies were kept.
+      markersGroup.children = [
+        ...markersGroup.children.filter((child) => !ordered.has(child)),
+        ...ordered,
+      ];
       walkers.forEach(pose);
       // Posed as they were, mid-stride, not standing for a frame; and those idling, as they were last posed.
       walkers.forEach(({ drawn, rig, posed }) => {
@@ -1881,7 +1967,7 @@ export const createStage: StageFactory = (
       });
       puffs.forEach(shapePuff);
       shots.forEach(tumble);
-      // Copies made afresh, from the kit's materials: those faded, faded again.
+      // The copies made afresh are from the kit's materials: those faded, faded again, with those kept.
       walkers.forEach((walker) => {
         if (walker.opacity < 1) {
           fade(walker.drawn, walker.opacity, walker.faded);
@@ -1989,6 +2075,90 @@ export const createStage: StageFactory = (
       });
     };
 
+  // The land and what's laid on it are drawn, and cast shadows, only where they're seen or could shade something
+  //  seen. Every chunk has a copy at each of the world's copies in sight, most of them nowhere near the view, and
+  //  three.js walks each one's pieces every frame, for the screen and again for the sun's shadows, whose box, fitted
+  //  round what the camera sees, takes in several times the land that's on the screen far out. So a copy all too far
+  //  off isn't shown, which three.js skips whole; and of one that is, each piece casts a shadow only if it's near
+  //  enough itself. After `thinPlants`, which works out what's in sight.
+  const shading = new Frustum(),
+    piece = new Sphere(),
+    boxed = new Box3(),
+    sphereOf = (drawn: Object3D): Sphere | null =>
+      (drawn as InstancedMesh).boundingSphere ??
+      (drawn as Mesh).geometry?.boundingSphere ??
+      null,
+    // Round a copy and all that's on it, where it stands, worked out once: it doesn't move. With room for what moves
+    //  on it (`COPY_SLACK`).
+    boundsOf = (copy: Object3D): Sphere => {
+      let bounds = copy.userData[BOUNDS] as Sphere | undefined;
+
+      if (bounds === undefined) {
+        bounds = new Sphere();
+        bounds.makeEmpty();
+
+        for (const each of [copy, ...copy.children]) {
+          const sphere = sphereOf(each);
+
+          if (sphere !== null) {
+            bounds.union(piece.copy(sphere).applyMatrix4(each.matrixWorld));
+          } else if (!boxed.setFromObject(each).isEmpty()) {
+            bounds.union(boxed.getBoundingSphere(piece));
+          }
+        }
+
+        bounds.radius += COPY_SLACK;
+        copy.userData[BOUNDS] = bounds;
+      }
+
+      return bounds;
+    },
+    shadeOne = (drawn: Object3D): void => {
+      if (drawn.userData[CASTS] !== true) {
+        return;
+      }
+
+      const sphere = sphereOf(drawn);
+
+      drawn.castShadow =
+        sphere === null ||
+        shading.intersectsSphere(
+          piece.copy(sphere).applyMatrix4(drawn.matrixWorld)
+        );
+    },
+    shadeCopy = (copy: Object3D): void => {
+      const bounds = boundsOf(copy);
+
+      copy.visible = bounds.isEmpty() || shading.intersectsSphere(bounds);
+
+      if (copy.visible) {
+        shadeOne(copy);
+        copy.children.forEach(shadeOne);
+      }
+    },
+    // A unit's or a city's copy, by where it stands, with room for all of it (`MARKER_REACH`): shown only where it's
+    //  seen or could shade something seen, so none of what's on it is gathered to draw (`gatherDrawn`), or walked by
+    //  three.js, where it isn't. A copy's own `visible` is no one else's: what blinks or flashes is a part of it.
+    //  What's over it, its badge and its flag's labels, is as big on the screen however far off, so reaches further
+    //  across the world the further it is (`MARKER_SHARE`).
+    shadeMarker = (copy: Object3D): void => {
+      piece.center.setFromMatrixPosition(copy.matrixWorld);
+      piece.radius =
+        MARKER_REACH +
+        MARKER_SHARE *
+          2 *
+          Math.tan((camera.fov * Math.PI) / 180 / 2) *
+          piece.center.distanceTo(camera.position);
+      copy.visible = shading.intersectsSphere(piece);
+    },
+    shadeLand = (): void => {
+      widenedBy(inSight, shadeBy, shading);
+      chunks.forEach(({ drawn }) => drawn.forEach(shadeCopy));
+      overlays.forEach(({ drawn }) => drawn.forEach(shadeCopy));
+      markers.forEach(({ drawn }) => drawn.forEach(shadeMarker));
+      walkers.forEach(({ drawn }) => drawn.forEach(shadeMarker));
+    };
+
   return {
     render: (): void => {
       // Where everything is now, once, here rather than as three.js draws (`matrixWorldAutoUpdate`): the plants are
@@ -1996,6 +2166,7 @@ export const createStage: StageFactory = (
       scene.updateMatrixWorld();
       camera.updateMatrixWorld();
       thinPlants();
+      shadeLand();
       // What the markers draw together, gathered at once: their badges, and their meshes as instances, as the camera
       //  sees them and the sun's shadows fall.
       const drawn = gatherDrawn(markersGroup);
@@ -2084,6 +2255,7 @@ export const createStage: StageFactory = (
           // Flat land, as what's never been seen far from any that has is, has nothing to shade: it's left out of
           //  the sun's shadow map, which every such chunk the sun's box takes in would otherwise be drawn into again.
           drawn.castShadow = !mesh.flat;
+          drawn.userData[CASTS] = !mesh.flat;
           drawn.receiveShadow = true;
           // After the sea and before the square under the pointer's light (`GRID_ORDER`), as each is seen through.
           gridLines.renderOrder = GRID_ORDER;
@@ -2418,6 +2590,7 @@ export const createStage: StageFactory = (
 
           // Its specials, huts and mines cast shadows; what's laid flat takes the land's.
           drawn.castShadow = true;
+          drawn.userData[CASTS] = true;
           drawn.receiveShadow = true;
 
           if (ditches !== null) {
@@ -2470,6 +2643,7 @@ export const createStage: StageFactory = (
                 grown.userData[ALL_PLANTS] = matrices.count;
               }
               grown.castShadow = true;
+              grown.userData[CASTS] = true;
               grown.receiveShadow = true;
               // After the sea, so it doesn't hide what swims in it (`AFLOAT_ORDER`).
               if (model.afloat) {

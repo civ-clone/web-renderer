@@ -3255,6 +3255,20 @@ mapEvent:
     focus, and as deep along the sun's light, so what's between the sun and what's seen still casts its shadow and
     the map's bias means what it did.
   - Its map covers far less of the land, so shadows are sharper at every zoom: a tree's or a waggon's has its outline.
+  - The box is still a box, round a view that's wider far off than near, and far out it takes in several times the
+    land that's on the screen. So the land's pieces and what's laid on them cast only where they could shade something
+    seen (`shadeLand`): within `shadeReach` of what the camera sees, which is as far as the sun's light goes in coming
+    down from the highest that stands on the land to its lowest. A copy of a chunk, or of what's laid on one, all
+    further off than that isn't shown at all, so three.js skips it and everything on it, for the screen and for the
+    shadows: a world's chunks are each copied at every copy of the world in sight, most of them nowhere near the view.
+    A unit's or a city's copy likewise, by where it stands (`shadeMarker`), with room for what's over it, which is as
+    big on the screen however far off (`MARKER_SHARE`).
+  - When the copies of the world in sight change, as panning round its wrap does, each chunk's, overlay's and
+    marker's copies are kept where they're still wanted and made only where they're new (`copiesKept`). The markers
+    are put back in the order they'd be in made afresh, as that's the order they're drawn over each other in. Before,
+    all of them were made again, which was most of a 200 ms frame far out.
+    A copy's plants taken away are let go of on their own (`letGoOfPlantsAlone`): what three.js keeps for each mesh
+    goes, and the buffer of matrices the copies kept still draw from doesn't.
   - It's fitted again whenever the camera moves, turns or zooms, and when the page changes shape. So turning or tilting
     now resamples the map each frame, as panning always has: its texels shift, by under a texel a frame on a very slow
     turn (0.02°) and by tens of texels on a key's turn. On screen, the slow turn changed about 3% more pixels from frame
@@ -3300,6 +3314,12 @@ debug mode.
     the sun's shadow pass (27M): the plants' (16.5M in 1,003 draw calls) and the land's and what's laid on it (9.6M
     in 332, where 102 chunks are on the screen). Its script time is three.js's own, walking a scene of thousands of
     objects each frame.
+  - With the land's pieces casting only where they could shade something seen (§9.3), copies out of reach of the view
+    not shown, and copies kept as the world's copies in sight change, revealed and zoomed right out is 3,408 draw
+    calls and 37M triangles at about 29 frames a second, its worst frame 114 ms where it was 211; at the first zoom,
+    519 and 5.2M, at 6 ms of script a frame. As played and zoomed right out it's 925 and 8.6M. Far out it's the GPU
+    that's short, not script: at one device pixel it's 43 frames a second. Most of what's left there is units and
+    cities, a few pixels tall, and their shadows.
 
 ---
 
