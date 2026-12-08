@@ -740,6 +740,9 @@ const ALL_PLANTS = 'allPlants';
 
 // Where a copy of a chunk, or of what's laid on one, keeps the sphere round it and all that's on it (`boundsOf`), and how
 //  much room that leaves for what moves on it, a beast or a city's smoke, in world units.
+// Where a copy keeps which copy of the world it's at, as `u,v` (`copiesKept`).
+const COPY_AT = 'copyAt';
+
 const BOUNDS = 'bounds',
   COPY_SLACK = 1;
 
@@ -1227,6 +1230,7 @@ export const createStage: StageFactory = (
         placed.at[1],
         placed.at[2] + offsetV
       );
+      drawn.userData[COPY_AT] = `${offsetU},${offsetV}`;
       parent.add(drawn);
       // Where it stands at once, not only once it's drawn: a unit marked since the last frame is picked where it stands
       //  (`unitAt`), not where its clone's matrices left it.
@@ -1234,6 +1238,39 @@ export const createStage: StageFactory = (
 
       return drawn;
     });
+
+  // `placed` drawn at the copies `at` in place of those it was (`old`): a copy where it was already is kept as it is,
+  //  one where it wasn't is made, and one that's no longer wanted is taken away. So panning across the world's wrap,
+  //  where the copies in sight change a few at a time, makes and lets go of those few, not all of everything.
+  const copiesKept = (
+    placed: Placed,
+    parent: Group,
+    old: readonly Object3D[],
+    at: [number, number][] = copies
+  ): Object3D[] => {
+    const had = new Map(
+        old.map((drawn) => [drawn.userData[COPY_AT] as string, drawn])
+      ),
+      kept = at.map((offset) => {
+        const key = `${offset[0]},${offset[1]}`,
+          drawn = had.get(key);
+
+        if (drawn === undefined) {
+          return copiesOf(placed, parent, [offset])[0]!;
+        }
+
+        had.delete(key);
+
+        return drawn;
+      });
+
+    had.forEach((drawn) => {
+      letGoOfSkeletons(drawn);
+      parent.remove(drawn);
+    });
+
+    return kept;
+  };
 
   // What's laid on a chunk, at the copies it's drawn at.
   const overlayCopiesOf = (
@@ -1810,37 +1847,39 @@ export const createStage: StageFactory = (
     if (key !== copiesKey) {
       copies = inSight;
       copiesKey = key;
+      // Each kept where it's still wanted (`copiesKept`), and made only where it's new.
       chunks.forEach((chunk) => {
-        chunk.drawn.forEach((drawn) => land.remove(drawn));
-        chunk.drawn = copiesOf(chunk, land);
+        chunk.drawn = copiesKept(chunk, land, chunk.drawn);
       });
       overlays.forEach((overlay) => {
-        // Every copy's plants let go of together: they share their matrices' buffer, which the new copies take again.
-        overlay.drawn.forEach((drawn) => {
-          letGoOfPlants(drawn);
-          letGoOfSkeletons(drawn);
-          land.remove(drawn);
-        });
-        overlay.drawn = overlayCopiesOf(overlay);
+        // A copy's plants aren't let go of with it while others are kept: they share their matrices' buffer, which
+        //  those still draw from (`letGoOfPlants`), and it goes with the last of them.
+        overlay.drawn = copiesKept(
+          overlay,
+          land,
+          overlay.drawn,
+          overlayCopies(copies, overlay.span, extent, period.v, stopped)
+        );
       });
-      // Its beasts idling, made afresh with the copies, posed as they were last.
+      // Its beasts idling, those made afresh with the new copies too, posed as they were last.
       poseBeasts(beastSeconds);
 
       if (yieldsPlaced !== null) {
-        yieldsPlaced.drawn.forEach((drawn) => yieldsGroup.remove(drawn));
-        yieldsPlaced.drawn = copiesOf(yieldsPlaced, yieldsGroup);
+        yieldsPlaced.drawn = copiesKept(
+          yieldsPlaced,
+          yieldsGroup,
+          yieldsPlaced.drawn
+        );
       }
 
       [highlightPlaced, workedPlaced].forEach((placed) => {
         if (placed !== null) {
-          placed.drawn.forEach((drawn) => highlightGroup.remove(drawn));
-          placed.drawn = copiesOf(placed, highlightGroup);
+          placed.drawn = copiesKept(placed, highlightGroup, placed.drawn);
         }
       });
 
       battleLightsPlaced.forEach((placed) => {
-        placed.drawn.forEach((drawn) => highlightGroup.remove(drawn));
-        placed.drawn = copiesOf(placed, highlightGroup);
+        placed.drawn = copiesKept(placed, highlightGroup, placed.drawn);
       });
     }
 
