@@ -11,6 +11,7 @@ import {
 } from '@civ-clone/civ1-goody-hut/GoodyHuts';
 import { Nomads as NomadsHut } from '@civ-clone/base-goody-hut-nomads/Nomads';
 import {
+  Defection,
   Discontent,
   Earthquake,
   Famine,
@@ -851,6 +852,89 @@ const contextOf = ({
     new Discontent(ourCity as any, 'corruption', Temple),
   ]);
 
+  // A city that goes over to a happier one's player (#123): told to its owner, to whoever has seen it, and to the
+  //  player it goes over to. The city it admires is named only to a player who owns it or has seen it (#43).
+  const thirdCity = named('Nineveh', {
+    player: () => other,
+    tile: () => 'Nineveh tile',
+  });
+
+  expect(
+    'a city of ours that admires a rival city we have seen, and one we have not',
+    [
+      city(
+        'city:disaster',
+        [ourCity, new Defection(ourCity as any, rivalCity as any)],
+        { seen: ['Babylon tile'] }
+      ),
+      city('city:disaster', [
+        ourCity,
+        new Defection(ourCity as any, rivalCity as any),
+      ]),
+    ],
+    [
+      ['City.disaster.Defection', false, { city: 'Rome', admired: 'Babylon' }],
+      ['City.disaster.Defection.unseen', false, { city: 'Rome' }],
+    ]
+  );
+
+  expect(
+    'a rival city that admires ours, seen or not',
+    [
+      city(
+        'city:disaster',
+        [rivalCity, new Defection(rivalCity as any, ourCity as any)],
+        { seen: ['Babylon tile'] }
+      ),
+      city('city:disaster', [
+        rivalCity,
+        new Defection(rivalCity as any, ourCity as any),
+      ]),
+    ],
+    [
+      [
+        'City.disaster.seen.Defection',
+        true,
+        { city: 'Babylon', admired: 'Rome' },
+      ],
+      [
+        'City.disaster.seen.Defection',
+        true,
+        { city: 'Babylon', admired: 'Rome' },
+      ],
+    ]
+  );
+
+  expect(
+    "a rival city that admires another's: both seen, only the rival's seen, and neither",
+    [
+      city(
+        'city:disaster',
+        [rivalCity, new Defection(rivalCity as any, thirdCity as any)],
+        { seen: ['Babylon tile', 'Nineveh tile'] }
+      ),
+      city(
+        'city:disaster',
+        [rivalCity, new Defection(rivalCity as any, thirdCity as any)],
+        { seen: ['Babylon tile'] }
+      ),
+      city(
+        'city:disaster',
+        [rivalCity, new Defection(rivalCity as any, thirdCity as any)],
+        { seen: ['Nineveh tile'] }
+      ),
+    ],
+    [
+      [
+        'City.disaster.seen.Defection',
+        true,
+        { city: 'Babylon', admired: 'Nineveh' },
+      ],
+      ['City.disaster.seen.Defection.unseen', true, { city: 'Babylon' }],
+      null,
+    ]
+  );
+
   expect(
     "a meltdown in our city, and none for a rival's",
     [
@@ -1421,6 +1505,8 @@ const contextOf = ({
     'City.captured-by-us',
     'City.celebration-growth',
     'City.civil-disorder',
+    'City.disaster.Defection',
+    'City.disaster.Defection.unseen',
     'City.disaster.Discontent.corruption',
     'City.disaster.Discontent.corruption.taxes',
     'City.disaster.Discontent.riot',
@@ -1434,6 +1520,8 @@ const contextOf = ({
     'City.disaster.Pirates',
     'City.disaster.Plague',
     'City.disaster.Volcano',
+    'City.disaster.seen.Defection',
+    'City.disaster.seen.Defection.unseen',
     'City.disaster.seen.Earthquake',
     'City.disaster.seen.Famine',
     'City.disaster.seen.Fire',

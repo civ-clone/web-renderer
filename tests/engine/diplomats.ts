@@ -22,6 +22,11 @@ import { IntelligenceRow } from '@civ-clone/ui-protocol/reports';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import { Peace } from '@civ-clone/library-diplomacy/Declarations';
 import City from '@civ-clone/core-city/City';
+import CityDisaster from '@civ-clone/civ1-city-disaster/Rules/CityDisaster';
+import Happiness from '@civ-clone/base-city-yield-happiness/Happiness';
+import Unhappiness from '@civ-clone/base-city-yield-unhappiness/Unhappiness';
+import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegistry';
+import { DISCONTENT_RULE } from '@civ-clone/civ1-city-disaster/RuleIds';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
 import { Gold } from '@civ-clone/civ1-city/Yields';
 import Player from '@civ-clone/core-player/Player';
@@ -31,6 +36,10 @@ import Unit from '@civ-clone/core-unit/Unit';
 import { instance as cityGrowthRegistryInstance } from '@civ-clone/core-city-growth/CityGrowthRegistry';
 import { instance as cityImprovementRegistryInstance } from '@civ-clone/core-city-improvement/CityImprovementRegistry';
 import { Palace } from '@civ-clone/library-city/CityImprovements';
+import {
+  Granary,
+  Temple,
+} from '@civ-clone/civ1-city-improvement/CityImprovements';
 import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
 import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
@@ -446,8 +455,165 @@ const run = async (): Promise<void> => {
 
   told('Diplomat.unit-bribed');
 
+  // A rival's unhappy city goes over to the player of its own accord (#123), through the same rules as an incited
+  //  one, with every Civ1 rule in play. It stands on land the player has never seen, with a Warrior in it and another
+  //  beside it; the rival keeps three more cities, and the player's first city, founded before it, is the happier.
+  const spots = home
+      .tile()
+      .getSurroundingArea(6)
+      .entries()
+      .filter(
+        (tile) =>
+          free(tile) &&
+          !playerWorld.includes(tile) &&
+          tile.distanceFrom(home.tile()) >= 4 &&
+          tile.getNeighbours().some(free)
+      ),
+    apart: Tile[] = [];
+
+  spots.forEach((tile) => {
+    if (apart.every((other) => other.distanceFrom(tile) >= 2)) {
+      apart.push(tile);
+    }
+  });
+
+  if (apart.length < 4) {
+    fail(`only ${apart.length} unseen sites for the rival's cities`);
+  }
+
+  const [enviousSite, ...otherSites] = apart;
+
+  otherSites
+    .slice(0, 3)
+    .forEach((tile, i) => new City(rival, tile, `Loyal ${i}`));
+
+  const has = (city: City, Improvement: Function): boolean =>
+    cityImprovementRegistryInstance
+      .getByCity(city)
+      .some((improvement) => improvement instanceof Improvement);
+
+  const envious = new City(rival, enviousSite, 'Envious'),
+    enviousGrowth = cityGrowthRegistryInstance.getByCity(envious),
+    outside = enviousSite.getNeighbours().filter(free)[0],
+    defender = new Warrior(envious, rival, enviousSite),
+    sentry = new Warrior(envious, rival, outside),
+    incitedBefore = notifications.filter(
+      (notification) => notification.key === 'Diplomat.incited'
+    ).length;
+
+  while (enviousGrowth.size() < 5) {
+    enviousGrowth.grow();
+  }
+
+  // A Granary, which a city that goes over keeps, and a Temple, which it loses as an incited one does.
+  new Granary(envious);
+  new Temple(envious);
+
+  cityImprovementRegistryInstance
+    .getByCity(envious)
+    .filter((improvement) => improvement instanceof Palace)
+    .forEach((palace) => palace.destroy());
+
+  if (playerWorld.includes(enviousSite)) {
+    fail('the player has already seen the city that is to go over');
+  }
+
+  await flush();
+
+  // The citizens' moods, as the happiness rules would make them: three unhappy there, the player's city all happy.
+  const moods: [City, () => unknown[]][] = [
+      [envious, () => [new Unhappiness(3)]],
+      [home, () => [new Happiness(5)]],
+    ],
+    restore = moods.map(([city, yields]) => {
+      const own = Object.getOwnPropertyDescriptor(city, 'yields');
+
+      Object.defineProperty(city, 'yields', {
+        value: yields,
+        configurable: true,
+      });
+
+      return (): void => {
+        if (own) {
+          Object.defineProperty(city, 'yields', own);
+        } else {
+          delete (city as any).yields;
+        }
+      };
+    });
+
+  // The game was started with Civ1 Enhanced's "Cities are spared disasters" on, as a new game is, which switches the
+  //  original's unrest off: it is switched back on for the roll, as a game with that option off has it.
+  ruleRegistryInstance.enableById(DISCONTENT_RULE);
+
+  // A roll of 7: unrest.
+  ruleRegistryInstance.process(CityDisaster, envious, 7);
+
+  restore.forEach((undo) => undo());
+  ruleRegistryInstance.disableById(DISCONTENT_RULE);
+
+  await flush();
+
+  if (
+    envious.player() !== humanPlayer ||
+    envious.destroyed() ||
+    defender.player() !== humanPlayer ||
+    sentry.player() !== humanPlayer ||
+    defender.city() !== envious ||
+    enviousGrowth.size() !== 4 ||
+    !has(envious, Granary) ||
+    has(envious, Temple)
+  ) {
+    fail(
+      `the unhappy city is ${
+        envious.player() === humanPlayer ? "the player's" : "still the rival's"
+      }, of size ${enviousGrowth.size()}, its Warriors ${[defender, sentry]
+        .map((unit) => (unit.player() === humanPlayer ? 'ours' : 'theirs'))
+        .join(' and ')}, with ${cityImprovementRegistryInstance
+        .getByCity(envious)
+        .map((improvement) => improvement.constructor.name)
+        .join(', ')}`
+    );
+  }
+
+  // The player is shown the city and the squares it works, and it works some of them.
+  if (
+    !playerWorld.includes(enviousSite) ||
+    !envious
+      .tiles()
+      .entries()
+      .every((tile: Tile) => playerWorld.includes(tile)) ||
+    envious.tilesWorked().length < 2
+  ) {
+    fail(
+      `the player sees ${
+        envious
+          .tiles()
+          .entries()
+          .filter((tile: Tile) => playerWorld.includes(tile)).length
+      } of the city's squares, and it works ${envious.tilesWorked().length}`
+    );
+  }
+
+  if (
+    notifications.filter(
+      (notification) => notification.key === 'Diplomat.incited'
+    ).length !==
+    incitedBefore + 1
+  ) {
+    fail(
+      `the player was not told of the city going over: ${JSON.stringify(
+        notifications.slice(-6).map((notification) => notification.key)
+      )}`
+    );
+  }
+
+  if (ownersSent[envious.id()] !== humanPlayer!.id()) {
+    fail(`the UI holds ${ownersSent[envious.id()]} as the city's owner`);
+  }
+
   console.log(
-    `PASS diplomats (an advance stolen, a city sabotaged, an embassy established and its report read, Target investigated, a king met, a Chariot bribed and Target incited, each told and sent to the UI; a Warrior bribed from the player is sent to the UI too)`
+    `PASS diplomats (an advance stolen, a city sabotaged, an embassy established and its report read, Target investigated, a king met, a Chariot bribed and Target incited, each told and sent to the UI; a Warrior bribed from the player is sent to the UI too; an unhappy rival city goes over to the player of its own accord, keeping its Granary and losing its Temple, shown, worked and told)`
   );
 
   process.exit(0);
