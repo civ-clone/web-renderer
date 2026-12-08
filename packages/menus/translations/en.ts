@@ -143,6 +143,7 @@ i18next.addResources('en', 'default', {
   'ImportAssetsWindow.chosen': '{{files, list}}',
   'ImportAssetsWindow.done':
     'Done! Please reload the page to utilize the fresh assets.',
+  'ImportAssetsWindow.done-here': 'Done!',
   'ImportAssetsWindow.failed':
     'Importing the assets failed ({{error}}). Try again, and check that the browser lets this site store data.',
   'ImportAssetsWindow.missing-files': `Please provide all files to generate assets: {{files, list}}.`,
@@ -193,7 +194,7 @@ i18next.addResources('en', 'default', {
   'LibraryWindow.import': 'Import…',
   // During a game (#1118), when nothing can be imported.
   'LibraryWindow.import-in-game':
-    'Art and sound are imported from the main menu, as importing loads the page again, which would end this game.',
+    'Art and sound are imported from the main menu, as importing goes back to it, which would end this game.',
   'LibraryWindow.import-again': 'Import again',
   // The buttons' names for assistive technology, which say whose they are.
   'LibraryWindow.import-set': 'Import {{name}}',
