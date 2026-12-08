@@ -474,13 +474,21 @@ class Land {
 
   /**
    * The land as it's drawn, to lay something flat on it, cut along its cells as its mesh is (`lay`): its height at a
-   *  point (`surfaceAt`, each of its points read once), and how far apart its points are.
+   *  point (`surfaceAt`, each of its points read once), and how far apart its points are. Kept for long, as the
+   *  banners' is (#1662), it keeps about `most` points at most: once it has more, they're forgotten before the next
+   *  is read, and read again as they're asked for.
    */
-  surface(): Draping {
+  surface(most = Infinity): Draping {
     const heights = new Map<number, number>();
 
     return {
-      at: (u, v) => this.surfaceAt(u, v, heights),
+      at: (u, v) => {
+        if (heights.size > most) {
+          heights.clear();
+        }
+
+        return this.surfaceAt(u, v, heights);
+      },
       spacingU: this.#grid.spacingU,
       spacingV: this.#grid.spacingV,
     };

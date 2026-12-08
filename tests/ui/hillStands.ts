@@ -218,7 +218,7 @@ const synthetic = (topologyId: Id, shift: number) => {
 
 (['square', 'staggered-iso', 'hex-odd-r'] as Id[]).forEach((topologyId) => {
   const { width, height, squares } = synthetic(topologyId, 0),
-    { topology, layout, relief, ground, list } = build(
+    { land, topology, layout, relief, ground, list } = build(
       topologyId,
       width,
       height,
@@ -317,6 +317,45 @@ const synthetic = (topologyId: Id, shift: number) => {
       white += foamAt(ground, u + pu, v + pv) > 0 ? 1 : 0;
     }
   });
+
+  // The land read with few points kept (`Land#surface`'s `most`, #1662): the same heights as with all of them kept,
+  //  read over far more points than it keeps, there and back; and its points are forgotten as it goes, many times
+  //  over, as none are with all kept. Seen by how often a map's emptied while each reads, as the points kept are its
+  //  own.
+  const few = land.surface(8),
+    all = land.surface(),
+    spots = Array.from({ length: 400 }, (_, at): [number, number] => [
+      0.3 + (at % 20) * 0.37,
+      0.2 + Math.floor(at / 20) * 0.29,
+    ]),
+    thereAndBack = [...spots, ...[...spots].reverse()],
+    emptied = (reader: typeof few): [number, number] => {
+      const clear = Map.prototype.clear;
+      let times = 0;
+
+      Map.prototype.clear = function (this: Map<unknown, unknown>): void {
+        times++;
+        clear.call(this);
+      };
+
+      try {
+        return [
+          thereAndBack.filter(([u, v]) => reader.at(u, v) !== ground.at(u, v))
+            .length,
+          times,
+        ];
+      } finally {
+        Map.prototype.clear = clear;
+      }
+    },
+    [fewWrong, fewEmptied] = emptied(few),
+    [allWrong, allEmptied] = emptied(all);
+
+  expect(
+    `${topologyId}: the land read with only a few of its points kept is as high everywhere as with all kept, read twice over, and forgets its points as it goes, as one that keeps them all never does`,
+    [fewWrong, allWrong, fewEmptied - allEmptied > 50],
+    [0, 0, true]
+  );
 
   expect(
     `${topologyId}: a unit's stand on hills rests on the land at the square's middle, not up on its knolls or ridges; a lone square of hills a river runs through stays high round it; and a river coming down off hills has rapids over much of the way`,
