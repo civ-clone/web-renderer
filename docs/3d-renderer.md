@@ -2338,8 +2338,7 @@ Landmark buildings replace ordinary lots near the middle:
     Cathedral) burns fewer columns in disorder than it would with none in about 1% of cities (one fewer in most, two in
     a few), and celebrating flies fewer flags in about 3% (one fewer in two of three, and as many as five fewer). From
     size 4 it always has a fire, and a flag. A capital smaller than that, with its palace and factory pushed out due
-    north, can burn on the ground behind its plaza, where its smoke isn't kept clear of them, or not burn at all
-    (#1445).
+    north, burns on the ground to one side of them where there's a spot clear (#1445), which may be on a street.
 - **An aqueduct:** your own city's runs to it across the land from water nearby, as the Great Wall's run does, rather
   than standing among its houses.
   - **As built** (`overlay/aqueducts.ts`'s `aqueductRuns`, laid by `Land.ts` with the Wonders, drawn by
@@ -2529,8 +2528,11 @@ Landmark buildings replace ordinary lots near the middle:
     as far as the roof's corners, rather than into a taller one. In the suites, over 3,600 cities laid on the square
     grid (30 seeds at 10 sizes up to 40, streets out 4 sets of ways, the sea north or west or none), each had as many
     roofs to burn as it has columns. With none behind its middle it can burn on, one burns on the ground behind its
-    plaza, which isn't checked against its houses: it's never been needed. Where a capital's palace stands there, it
-    burns further back (0.28, then 0.36, from the middle), or not at all.
+    plaza, its smoke kept clear of its houses and landmarks as a roof's fire's is, its flames' foot of where they
+    stand, though not of its streets. Where a capital's palace stands there, it burns further back (0.28, then 0.36,
+    from the middle); then either side of that line, east first, 0.08 and 0.16 out, at 0.2 and 0.28 back
+    (`GROUND_SPOTS`, #1445), as a palace and a factory can take all of it between them; or not at all where none of
+    those is clear.
   - **Which:** chosen by where each house stands in the city, not which lot it is, and its smoke billows by that too.
     When a road's built and its street clears some lots, a house left standing keeps its fire and its smoke just as
     they were, unless a lot taken further out in place of those cleared ranks ahead of it: about one in twelve did, in
