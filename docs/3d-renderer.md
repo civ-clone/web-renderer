@@ -3302,6 +3302,13 @@ mapEvent:
     19 ms of script a frame: without it, the same view runs at 65 frames a second uncapped, from 49. Whatever comes to
     move a standing marker's copy after it's made, or the group they're all in, has to place it itself
     (`updateMatrixWorld`), or it's drawn, picked and labelled where it was.
+  - What the markers draw together, their badges and their meshes, is gathered each frame from what each copy's
+    remembered to be made of (`gatherCopies`), found the first time it's gathered, not by walking every part of every
+    copy: that walk was a sixth of a frame's work far out. Whether each is shown is still asked every frame, so what
+    blinks or fades is gathered as it was. And a copy none of whose models could be big enough to draw
+    (`shadeMarker`, by the nearest any could be, `MARKER_REACH`) has only its badges gathered. So nothing's to be
+    added to a marker's copy, or taken from it, after it's made: it's made again to change. The same far view runs at
+    70 frames a second uncapped, from 65.
   - It's fitted again whenever the camera moves, turns or zooms, and when the page changes shape. So turning or tilting
     now resamples the map each frame, as panning always has: its texels shift, by under a texel a frame on a very slow
     turn (0.02°) and by tens of texels on a key's turn. On screen, the slow turn changed about 3% more pixels from frame
