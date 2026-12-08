@@ -11069,6 +11069,26 @@ if (share(1)) {
           ([u, , v]) =>
             Math.abs(u - 17.5) < RIVER_WIDTH && Math.abs(v - 3.5) > 0.2
         ),
+      // With a road through it the way the river runs, its gates there are the river's: their towers would stand in
+      //  its water (#1438).
+      along = overlayFor(square(['Fortress', 'Road']), [
+        neighbour([0, 1], ['Road']),
+        neighbour([0, -1], ['Road']),
+      ])!,
+      // The road alone, whose bridge's walls stand in the water, of the same stone.
+      roadAlong = overlayFor(square(['Road']), [
+        neighbour([0, 1], ['Road']),
+        neighbour([0, -1], ['Road']),
+      ])!,
+      // Stone in the river's water, under its surface; and its gates' towers' roofs, by the river's line.
+      drowned = (mesh: OverlayMesh) =>
+        pointsColoured(mesh, FORTRESS_COLOURS.stone).filter(
+          ([u, y]) => Math.abs(u - 17.5) < RIVER_WIDTH && y < surface - 1e-6
+        ),
+      roofsBy = (mesh: OverlayMesh) =>
+        pointsColoured(mesh, FORTRESS_COLOURS.slate).filter(
+          ([u]) => Math.abs(u - 17.5) < 0.15
+        ),
       airbase = overlayFor(square(['Airbase']), [])!,
       runway = (mesh: OverlayMesh) =>
         pointsColoured(mesh, AIRBASE_COLOURS.tarmac).filter(
@@ -11086,12 +11106,27 @@ if (share(1)) {
       reach = 0.5 * RUNWAY.reach;
 
     expect(
-      'a fortress’s walls across the water leave a gate for it, where without the river they come down to the land; an airbase’s runway and its markings across it on a deck, with concrete walls, open where a road crosses it, as the road’s are for it',
+      'a fortress’s walls across the water leave a gate for it, where without the river they come down to the land, and a road the river’s way has no gate’s tower in its water; an airbase’s runway and its markings across it on a deck, with concrete walls, open where a road crosses it, as the road’s are for it',
       [
         gates(laid(fortress, height, [river])).length > 0,
         Math.min(...gates(laid(fortress, height, [river])).map(([, y]) => y)) >=
           surface + WATER_GATE - 1e-6,
         Math.min(...gates(laid(fortress, height)).map(([, y]) => y)) < surface,
+        // A road the river's way: no tower in its water, nor any stone of its own, only the road's bridge's; towers
+        //  there without the river.
+        [
+          drowned(laid(along, height, [river])).length -
+            drowned(laid(roadAlong, height, [river])).length,
+          roofsBy(laid(along, height, [river])).length,
+          roofsBy(laid(along, height)).length > 0,
+          // And east and west, off the river, its gates' towers stand as they did.
+          pointsColoured(
+            laid(fortress, height, [river]),
+            FORTRESS_COLOURS.slate
+          ).length ===
+            pointsColoured(laid(fortress, height), FORTRESS_COLOURS.slate)
+              .length,
+        ],
         runway(withAirbase).length > 0,
         Math.min(...runway(withAirbase).map(([, y]) => y)) >=
           surface + BRIDGE.clearance + LIFT.runway - 1e-6,
@@ -11116,7 +11151,20 @@ if (share(1)) {
             .every((to, at) => offLine(u, v, road[at]!, to) >= 0.035 - 5e-4)
         ),
       ],
-      [true, true, true, true, true, true, 0, true, true, true, true]
+      [
+        true,
+        true,
+        true,
+        [0, 0, true, true],
+        true,
+        true,
+        true,
+        0,
+        true,
+        true,
+        true,
+        true,
+      ]
     );
   }
 
