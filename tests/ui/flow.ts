@@ -20,7 +20,12 @@ import {
   drainageOf,
   flowsOf,
 } from '@civ-clone/ui-map-3d/terrain/flow';
-import { STEPS, pointAlong } from '@civ-clone/ui-map-3d/terrain/rivers';
+import {
+  SPRING,
+  STEPS,
+  nearestOn,
+  pointAlong,
+} from '@civ-clone/ui-map-3d/terrain/rivers';
 import {
   RibbonMesh,
   ribbonOf,
@@ -615,6 +620,198 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
     [[0], [0, 0]]
   );
 }
+
+// A river rises as a spring (#1590): a pool at the end of it nothing runs into.
+(['square', 'hex-odd-r'] as TopologyId[]).forEach((topologyId) => {
+  const topology = topologyFor({ width, height, topologyId }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    seen = new Map<string, string>([['7,4', 'Unknown']]),
+    built = new Set<string>(),
+    // A river from (6, 4) west to the sea at (1, 4); and one inland, from (3, 7) to (6, 7), that meets no water.
+    relief = createRelief({
+      layout,
+      source: {
+        ...sourceFor(
+          topology,
+          (x, y) =>
+            seen.get(`${x},${y}`) ??
+            (x < 1 || (x === 1 && y === 4) ? 'Ocean' : 'Grassland'),
+          (x, y) =>
+            (y === 4 && x >= 2 && x <= 6) || (y === 7 && x >= 3 && x <= 6)
+        ),
+        builtAt: (x, y) => built.has(`${x},${y}`),
+      },
+    }),
+    // Where each spring is, by its square: the square whose middle the end its course rises at is at.
+    springs = (): string[] =>
+      relief
+        .courses()
+        .filter(({ course }) => course.spring !== null)
+        .map(({ course, u, v }) => {
+          const [pu, pv] = pointAlong(course, course.spring!),
+            at = [...Array(width * height).keys()].find((square) => {
+              const [cu, cv] = layout.centre(
+                square % width,
+                Math.floor(square / width)
+              );
+
+              return Math.hypot(cu - u - pu, cv - v - pv) < 1e-6;
+            })!;
+
+          return `${at % width},${Math.floor(at / width)}`;
+        })
+        .sort();
+
+  relief.refresh();
+
+  const unseen = springs();
+
+  seen.delete('7,4');
+
+  const found = relief.refresh([[7, 4]]).map(([x, y]) => `${x},${y}`),
+    risen = springs(),
+    inland = risen.filter((square) => square.endsWith(',7'));
+
+  built.add('6,4');
+
+  // Built on, only its spring's changed: its water's laid again all along the course that had it, which the square
+  //  it's made from carries.
+  const covered = relief.refresh([[6, 4]]).map(([x, y]) => `${x},${y}`),
+    builtOn = springs();
+
+  expect(
+    `${topologyId}: a river rises as a spring at the end of it that nothing runs into, once every square beside it is seen, and its water's laid again there; none at its mouth, nor on a river that meets no water, nor under what's built`,
+    [
+      unseen.includes('6,4'),
+      risen.includes('6,4'),
+      found.includes('6,4'),
+      risen.some((square) => square === '2,4' || square === '1,4'),
+      inland,
+      builtOn.includes('6,4'),
+      ['5,4', '6,4'].every((square) => covered.includes(square)),
+    ],
+    [false, true, true, false, [], false, true]
+  );
+
+  built.delete('6,4');
+
+  const cleared = relief.refresh([[6, 4]]).map(([x, y]) => `${x},${y}`);
+
+  // And the other way round: a river that rises in the west and runs east to the sea rises at its course's first
+  //  point, not its last.
+  const eastward = createRelief({
+    layout,
+    source: sourceFor(
+      topology,
+      (x, y) => (x > 10 || (x === 10 && y === 4) ? 'Ocean' : 'Grassland'),
+      (x, y) => y === 4 && x >= 5 && x <= 9
+    ),
+  });
+
+  eastward.refresh();
+
+  const [eu, ev] = layout.centre(5, 4),
+    east = eastward.courses().filter(({ course }) => course.spring !== null);
+
+  expect(
+    `${topologyId}: cleared, its spring's back and its water's laid again; and a river running the other way rises at its course's other end, where its head is`,
+    [
+      ['5,4', '6,4'].every((square) => cleared.includes(square)),
+      springs().includes('6,4'),
+      east.map(({ course }) => course.spring),
+      east.map(({ course, u, v }) => {
+        const [pu, pv] = pointAlong(course, course.spring!);
+
+        return Math.hypot(u + pu - eu, v + pv - ev) < 1e-6;
+      }),
+    ],
+    [true, true, [0], [true]]
+  );
+
+  // Its water: a pool as far out as `SPRING.radius` every way round where it rises, deepest at its middle, where the
+  //  river's own end is narrower; and none of it at the river's other end.
+  const courses = relief.courses(),
+    rising = courses.find(({ course }) => course.spring !== null)!,
+    [su, sv] = pointAlong(rising.course, rising.course.spring!),
+    water = waterOf(courses),
+    narrow = rising.course.widths[rising.course.spring!]!,
+    out = (narrow + SPRING.radius) / 2,
+    round = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => (n / 8) * Math.PI * 2),
+    laid: RibbonMesh = {
+      positions: [],
+      indices: [],
+      foam: [],
+      deep: [],
+      toSea: [],
+      land: [],
+      flow: [],
+    };
+
+  ribbonOf(
+    rising.course,
+    rising.u,
+    rising.v,
+    laid,
+    { at: (u, v) => relief.height(u, v), spacingU: 0.125, spacingV: 0.125 },
+    water
+  );
+
+  const reach = (): number => {
+    let furthest = 0;
+
+    for (let point = 0; point < laid.positions.length; point += 3) {
+      const [du, dv] = [
+          laid.positions[point]! - rising.u - su,
+          laid.positions[point + 2]! - rising.v - sv,
+        ],
+        [, along] = nearestOn(rising.course, du + su, dv + sv);
+
+      // Past the river's end, where it rises, so of the pool's alone, not the river's as it runs on.
+      if (Math.abs(along - rising.course.spring!) < 1e-9) {
+        furthest = Math.max(furthest, Math.hypot(du, dv));
+      }
+    }
+
+    return furthest;
+  };
+
+  expect(
+    `${topologyId}: a spring's pool is wider than the river's end, as deep at its middle as the river's, shallower out to its edge every way round, and laid as far out as that`,
+    [
+      narrow < SPRING.radius,
+      water.deep(rising.u + su, rising.v + sv),
+      round.every((angle) => {
+        const deep = water.deep(
+          rising.u + su + Math.cos(angle) * out,
+          rising.v + sv + Math.sin(angle) * out
+        );
+
+        return deep > 0 && deep < 1;
+      }),
+      round.every(
+        (angle) =>
+          water.deep(
+            rising.u + su + Math.cos(angle) * (SPRING.radius + 0.01),
+            rising.v + sv + Math.sin(angle) * (SPRING.radius + 0.01)
+          ) === 0 ||
+          // But along the river itself, which runs on from it.
+          nearestOn(
+            rising.course,
+            su + Math.cos(angle) * (SPRING.radius + 0.01),
+            sv + Math.sin(angle) * (SPRING.radius + 0.01)
+          )[0] <
+            narrow + 0.01
+      ),
+      Math.abs(reach() - SPRING.radius) < 1e-6,
+    ],
+    [true, 1, true, true, true]
+  );
+});
 
 // Its material: each point's flow read, the ripples and white water carried down it by the clock, and still where it's
 //  not moving.
