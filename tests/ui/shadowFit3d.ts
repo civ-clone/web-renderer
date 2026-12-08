@@ -370,8 +370,12 @@ expect(
       shadowSeen(-1, focal),
       // The same tree, the page twice as tall: seen from twice as far.
       shadowSeen(edge * 1.9, focal * 2),
+      // Something four times as tall, from four times as far; something shorter, as a tree.
+      shadowSeen(edge * 3.9, focal, SHADOW_TALL * 4),
+      shadowSeen(edge * 4.1, focal, SHADOW_TALL * 4),
+      shadowSeen(edge * 0.99, focal, SHADOW_TALL / 3),
     ],
-    [true, true, false, false, true, true]
+    [true, true, false, false, true, true, true, false, true]
   );
 }
 

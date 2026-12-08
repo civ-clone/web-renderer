@@ -517,6 +517,25 @@ expect(
   [true, true, true, false, 1, false]
 );
 
+// A batch casts as its meshes are said to now, not as they're set to.
+const alone = new MarkerInstances(),
+  caster = meshOf(drawMarker(kit, { city: null, unit: unit('Spearman') }));
+
+caster.castShadow = true;
+caster.updateMatrixWorld(true);
+alone.draw([caster], camera, sun, undefined, () => false);
+
+const uncast = alone.batches.get(batchKey(caster, false))?.castShadow;
+
+alone.draw([caster], camera, sun);
+
+expect(
+  'a batch casts as its meshes are said to now',
+  [uncast, alone.batches.get(batchKey(caster))?.castShadow],
+  [false, true]
+);
+alone.dispose();
+
 // One casting no shadow that only the sun's shadow map covers, out of the camera's sight: not drawn.
 const unseenUnlit = drawMarker(kit, { city: null, unit: unit('Spearman') }),
   unseenGroup = new Group();

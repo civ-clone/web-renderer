@@ -75,7 +75,7 @@ export const batchable = (mesh: Mesh): boolean =>
 
 /**
  * What `mesh` is drawn as an instance with: the same shape, in the same material, casting and taking shadows the same,
- *  in the same order.
+ *  in the same order. `casts` is whether it casts now, where that isn't as it's set to (`MarkerInstances.draw`).
  */
 export const batchKey = (mesh: Mesh, casts = mesh.castShadow): string =>
   [

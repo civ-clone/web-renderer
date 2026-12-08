@@ -188,16 +188,20 @@ export const widenedBy = (
 export default shadowSides;
 
 /**
- * How tall, in world units, the things whose shadows are left out when small are taken to stand, a tree or a unit; and
- *  the page's pixels one stands on the screen at the least for its shadow to be cast.
+ * How tall, in world units, the things whose shadows are left out when small are taken to stand at the least, a tree
+ *  or a unit; and the page's pixels one stands on the screen at the least for its shadow to be cast.
  */
 export const SHADOW_TALL = 0.3,
   SHADOW_PIXELS = 8;
 
 /**
  * Whether something `depth` into the view is big enough on the screen for its shadow to be worth casting: `focal` is
- *  the page's pixels a thing one unit tall stands, one unit deep. A shadow a few pixels long isn't seen, and costs as
- *  much to draw as any other.
+ *  the page's pixels a thing one unit tall stands, one unit deep, and `tall` how tall it stands, where that's more
+ *  than `SHADOW_TALL`. A shadow a few pixels long isn't seen, and costs as much to draw as any other.
  */
-export const shadowSeen = (depth: number, focal: number): boolean =>
-  depth <= 0 || (SHADOW_TALL * focal) / depth >= SHADOW_PIXELS;
+export const shadowSeen = (
+  depth: number,
+  focal: number,
+  tall = SHADOW_TALL
+): boolean =>
+  depth <= 0 || (Math.max(tall, SHADOW_TALL) * focal) / depth >= SHADOW_PIXELS;
