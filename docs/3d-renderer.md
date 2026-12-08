@@ -2791,14 +2791,14 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
       (Chosen on 2026-11-30: openings, not arches, as a unit's taller than an arch the wall's height allows.)
     - What's laid after it keeps off it, as off a road; its own square clears its ground as any Wonder's, the others
       only under it. It's hidden with the towns (`t`), and laid again where its run changes.
-  - **Its ground** is looked at over a grid of 25 points across its site (`siteGrid` in `overlay/wonders.ts`, #1483):
-    all out of the water on land, all in it at sea, so no inlet or spit narrower than its site lies under it.
-  - **At sea** (`harbour`): it stands wholly in the water, from its surface, its hull or rock a little
-    under it. It's looked for from the way to the land beside its square (`shore`, the neighbours seen and on the land,
-    their middles' mean way from its own; north where they cancel out), not north, so it's as near its shore as there's
-    room. It keeps clear of a ship at its middle and its foam (`DOCKS.stand`, as at a city's docks), of the piers of the
-    cities beside it with docks, of what swims there, and of the ways ships sail off it to the sea beside it (`walks`,
-    at sea the neighbours of the sea).
+  - **At sea** (`harbour`): it stands wholly in the water, from its surface, its hull or rock a little under it. A
+    Wonder's ground is looked at over a grid of 25 points across its site (`siteGrid` in `overlay/wonders.ts`, #1483),
+    all in the water at sea and all out of it on land, so no spit or inlet as wide as those points are apart (0.065 at
+    most) lies under it. It's looked for from the way to the land beside its square (`shore`, the neighbours seen and on
+    the land, their middles' mean way from its own; north where they cancel out), not north, so it's as near its shore
+    as there's room. It keeps clear of a ship at its middle and its foam (`DOCKS.stand`, as at a city's docks), of the
+    piers of the cities beside it with docks, of what swims there, and of the ways ships sail off it to the sea beside
+    it (`walks`, at sea the neighbours of the sea).
   - **Where it stands:**
     - It's the largest of three sizes with room, and none is drawn where none has. It stands as near the unit's stand
       at its square's middle as there's room, and at that distance as near north of it as there's room, facing it.

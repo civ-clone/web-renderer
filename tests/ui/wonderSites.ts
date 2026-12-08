@@ -708,14 +708,65 @@ const hullOf = (points: readonly Point[]): Point[] => {
         ((v % 0.1) + 0.1) % 0.1 < 0.03 ? 1 : -1,
       found = on({ ground: striped });
 
+    // One inlet, 0.07 wide, across where the site on open ground stands: one's still found, clear of it, every point
+    //  of a finer grid across it dry. And at sea, a spit as wide: one found in the water, none of it over the spit.
+    const inlet = (_u: number, v: number) =>
+        Math.abs(v - site!.at[1]) < 0.035 ? -1 : 1,
+      beside = on({ ground: inlet }),
+      spit = (u: number, v: number) => -inlet(u, v),
+      floating = on({ ground: spit, afloat: true }),
+      // Nine points each way across a site, its edges among them.
+      fine = (each: NonNullable<typeof site>): [number, number][] => {
+        const [a, b, c, d] = siteFootprint(each) as [number, number][],
+          points: [number, number][] = [];
+
+        for (let row = 0; row <= 8; row++) {
+          for (let column = 0; column <= 8; column++) {
+            const s = column / 8,
+              t = row / 8;
+
+            points.push([
+              (a![0] * (1 - s) + b![0] * s) * (1 - t) +
+                (d![0] * (1 - s) + c![0] * s) * t,
+              (a![1] * (1 - s) + b![1] * s) * (1 - t) +
+                (d![1] * (1 - s) + c![1] * s) * t,
+            ]);
+          }
+        }
+
+        return points;
+      },
+      // A site turned, as most are: its grid has its middle, corners and edges' middles among its 25 points.
+      turned = {
+        at: [5.7, 5.3] as [number, number],
+        facing: 0.7,
+        width: 0.26,
+        depth: 0.2,
+      },
+      turnedCorners = siteFootprint(turned),
+      turnedGrid = siteGrid(turnedCorners);
+
     expect(
-      'on land in thin strips between water, no site with water between the points at its edges',
+      'on land in thin strips between water, no site with water between the points at its edges; beside one inlet, or at sea beside a spit, one clear of it; its grid’s 25 points across it, turned or not',
       [
         found === null ||
           siteGrid(siteFootprint(found)).every(([u, v]) => striped(u, v) >= 0),
-        siteGrid(siteFootprint(site!)).length,
+        beside !== null && fine(beside).every(([u, v]) => inlet(u, v) >= 0),
+        floating !== null && fine(floating).every(([u, v]) => spit(u, v) < 0),
+        turnedGrid.length,
+        [
+          turned.at,
+          ...turnedCorners,
+          ...turnedCorners.map(([u, v], index) => {
+            const [nu, nv] = turnedCorners[(index + 1) % 4]!;
+
+            return [(u + nu) / 2, (v + nv) / 2];
+          }),
+        ].every(([u, v]) =>
+          turnedGrid.some(([gu, gv]) => Math.hypot(gu - u!, gv - v!) < 1e-9)
+        ),
       ],
-      [true, 25]
+      [true, true, true, 25, true]
     );
   }
   {

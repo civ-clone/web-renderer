@@ -348,9 +348,8 @@ export const siteGrid = (
  *  square's middle, where a unit stands: as near it as there's room, and at that distance as near north of it as
  *  there's room (or the way `clear` says to look from), so behind it where the largest fits there; on the square,
  *  with room to its edge, out of the water (or, `afloat`, in it) across it (`siteGrid`), and clear of what `clear`
- *  says. None where nothing
- *  has room. It's tried no further out than a little past where a square reaches on any grid (a diamond's corners
- *  are 0.71 from its middle).
+ *  says. None where nothing has room. It's tried no further out than a little past where a square reaches on any grid
+ *  (a diamond's corners are 0.71 from its middle).
  */
 export const wonderSiteOn = (
   place: SprawlPlace,
@@ -379,7 +378,12 @@ export const wonderSiteOn = (
     // A road on its own, a line of no length: kept clear all round it.
     points = clear.lines
       .filter(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]) === 0)
-      .map(([a]) => a);
+      .map(([a]) => a),
+    // Whether the ground at a point is what it stands on: out of the water, or, afloat, in it.
+    grounded = ([gu, gv]: readonly [number, number]): boolean =>
+      clear.afloat === true
+        ? clear.ground(gu, gv) < 0
+        : clear.ground(gu, gv) >= 0;
 
   for (const paths of walking.filter(
     (each, index) => index === 0 || walking[0]!.length > 0
@@ -417,13 +421,10 @@ export const wonderSiteOn = (
               width: width + GAP * 2,
               depth: depth + GAP * 2,
             }).every(([cu, cv]) => place.owns(cu, cv)) &&
-            // Its middle, corners and edges' middles first, as most that fail do there; then the rest of a grid
-            //  across it, so no spit of land or inlet between them is under it (#1483).
-            [at, ...corners, ...edges, ...siteGrid(corners)].every(([gu, gv]) =>
-              clear.afloat === true
-                ? clear.ground(gu, gv) < 0
-                : clear.ground(gu, gv) >= 0
-            ) &&
+            // Its middle, corners and edges' middles first, as most that fail do there; then a grid across it, so
+            //  no spit of land or inlet as wide as the grid's points are apart is under it (#1483).
+            [at, ...corners, ...edges].every(grounded) &&
+            siteGrid(corners).every(grounded) &&
             clear.taken.every(
               ([tu, tv, room]) => fromFootprint([tu, tv], corners) >= room + GAP
             ) &&
