@@ -487,6 +487,36 @@ expect(
   [true, true, true, true]
 );
 
+// One of them said to cast no shadow now, as when it's small on the screen: in a batch of its own, which casts none,
+//  the mesh itself left as it was.
+const theirs = new Set(meshesIn(theirModel));
+
+// As the stage has its markers' meshes.
+meshesIn(owners).forEach((mesh) => {
+  mesh.castShadow = true;
+});
+
+instances.draw(
+  gatherDrawn(owners).meshes,
+  camera,
+  sun,
+  undefined,
+  (mesh) => mesh.castShadow && !theirs.has(mesh)
+);
+
+expect(
+  'a mesh said to cast no shadow now is drawn in a batch that casts none, and is left casting itself',
+  [
+    tintedPart(ourModel).castShadow,
+    tintedPart(theirModel).castShadow,
+    instances.batches.get(batchKey(tintedPart(ourModel)))?.castShadow,
+    instances.batches.get(batchKey(tintedPart(theirModel), false))?.castShadow,
+    instances.batches.get(batchKey(tintedPart(theirModel), false))?.count,
+    instances.batches.has(batchKey(tintedPart(theirModel))),
+  ],
+  [true, true, true, false, 1, false]
+);
+
 // One casting no shadow that only the sun's shadow map covers, out of the camera's sight: not drawn.
 const unseenUnlit = drawMarker(kit, { city: null, unit: unit('Spearman') }),
   unseenGroup = new Group();

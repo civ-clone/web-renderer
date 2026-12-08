@@ -77,11 +77,11 @@ export const batchable = (mesh: Mesh): boolean =>
  * What `mesh` is drawn as an instance with: the same shape, in the same material, casting and taking shadows the same,
  *  in the same order.
  */
-export const batchKey = (mesh: Mesh): string =>
+export const batchKey = (mesh: Mesh, casts = mesh.castShadow): string =>
   [
     mesh.geometry.id,
     (mesh.material as Material).id,
-    mesh.castShadow,
+    casts,
     mesh.receiveShadow,
     mesh.renderOrder,
   ].join(' ');
@@ -114,13 +114,15 @@ export class MarkerInstances {
    *  camera, aimed) covers, each with others like it (`batchKey`). One that can't be drawn so (`batchable`) is put on
    *  the camera's layer too, to be drawn as a mesh of its own. A batch with none drawn in it is hidden, and let go of
    *  once it's had none for `KEEP` ms, `now` being the time. The world's matrices as they are: the caller works them
-   *  out first. How many are drawn as instances.
+   *  out first. `casts` says whether a mesh casts its shadow now, where that isn't simply as it's set to: those that
+   *  don't are drawn in a batch of their own. How many are drawn as instances.
    */
   draw(
     meshes: readonly Mesh[],
     camera: Camera,
     shadow: Camera | null,
-    now: number = performance.now()
+    now: number = performance.now(),
+    casts: (mesh: Mesh) => boolean = (mesh) => mesh.castShadow
   ): number {
     this.#seen.setFromProjectionMatrix(
       viewing.multiplyMatrices(
@@ -138,7 +140,8 @@ export class MarkerInstances {
       );
     }
 
-    const groups = new Map<string, Mesh[]>();
+    const groups = new Map<string, Mesh[]>(),
+      casting = new Map<string, boolean>();
     let drawn = 0;
 
     meshes.forEach((mesh) => {
@@ -149,6 +152,8 @@ export class MarkerInstances {
       }
 
       mesh.layers.disable(0);
+
+      const shades = casts(mesh);
 
       if (mesh.frustumCulled) {
         const { geometry } = mesh;
@@ -163,7 +168,7 @@ export class MarkerInstances {
           !this.#seen.intersectsSphere(sphere) &&
           !(
             shadow !== null &&
-            mesh.castShadow &&
+            shades &&
             this.#shadowed.intersectsSphere(sphere)
           )
         ) {
@@ -171,11 +176,12 @@ export class MarkerInstances {
         }
       }
 
-      const key = batchKey(mesh),
+      const key = batchKey(mesh, shades),
         group = groups.get(key);
 
       if (group === undefined) {
         groups.set(key, [mesh]);
+        casting.set(key, shades);
       } else {
         group.push(mesh);
       }
@@ -207,7 +213,12 @@ export class MarkerInstances {
     });
 
     groups.forEach((group, key) => {
-      const batch = this.#batch(key, group[0]!, group.length),
+      const batch = this.#batch(
+          key,
+          group[0]!,
+          group.length,
+          casting.get(key) === true
+        ),
         { array } = batch.instanceMatrix;
 
       group.forEach((mesh, index) => {
@@ -234,7 +245,12 @@ export class MarkerInstances {
   }
 
   // The batch drawn with `key`, like `like`, with room for `count`: made afresh, twice as big, where there isn't.
-  #batch(key: string, like: Mesh, count: number): InstancedMesh {
+  #batch(
+    key: string,
+    like: Mesh,
+    count: number,
+    casts: boolean
+  ): InstancedMesh {
     const before = this.#batches.get(key);
 
     if (before !== undefined && before.instanceMatrix.count >= count) {
@@ -259,7 +275,7 @@ export class MarkerInstances {
     );
 
     batch.instanceMatrix.setUsage(DynamicDrawUsage);
-    batch.castShadow = like.castShadow;
+    batch.castShadow = casts;
     batch.receiveShadow = like.receiveShadow;
     batch.renderOrder = like.renderOrder;
     batch.name = key;

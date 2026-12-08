@@ -3269,6 +3269,11 @@ mapEvent:
     all of them were made again, which was most of a 200 ms frame far out.
     A copy's plants taken away are let go of on their own (`letGoOfPlantsAlone`): what three.js keeps for each mesh
     goes, and the buffer of matrices the copies kept still draw from doesn't.
+  - A shadow a few pixels long isn't seen, and costs as much to draw as any other. So what's scattered on the land,
+    a chunk's plants and the like, and a unit's or a city's models, cast only while something `SHADOW_TALL` high
+    stands `SHADOW_PIXELS` of the page's pixels or more where they are (`shadowSeen`): a copy's plants by the nearest
+    of them, a marker's meshes each by where it is (`castsNow`), those that don't drawn in a batch of their own. The
+    land itself goes on casting, so hills and mountains shade as they did. At the first zoom nothing changes.
   - It's fitted again whenever the camera moves, turns or zooms, and when the page changes shape. So turning or tilting
     now resamples the map each frame, as panning always has: its texels shift, by under a texel a frame on a very slow
     turn (0.02°) and by tens of texels on a key's turn. On screen, the slow turn changed about 3% more pixels from frame
@@ -3320,6 +3325,8 @@ debug mode.
     519 and 5.2M, at 6 ms of script a frame. As played and zoomed right out it's 925 and 8.6M. Far out it's the GPU
     that's short, not script: at one device pixel it's 43 frames a second. Most of what's left there is units and
     cities, a few pixels tall, and their shadows.
+  - With no shadows cast by plants and models too small on the screen for theirs to be seen (§9.3), revealed and
+    zoomed right out is 2,024 draw calls and 23M triangles at about 33 frames a second. The first zoom is as it was.
 
 ---
 

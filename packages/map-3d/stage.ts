@@ -107,7 +107,12 @@ import Water, {
 } from './water';
 import { AfloatLakes, afloatMaterial, afloatSpecials } from './afloat';
 import YieldIcons from './yieldIcons';
-import shadowSides, { heightsOf, shadeReach, widenedBy } from './shadowFit';
+import shadowSides, {
+  heightsOf,
+  shadeReach,
+  shadowSeen,
+  widenedBy,
+} from './shadowFit';
 import Badges from './markers/badges';
 import MarkerInstances, { gatherDrawn } from './markers/instances';
 import { smokeMaterials, smokeMeshes } from './smoke';
@@ -2020,6 +2025,9 @@ export const createStage: StageFactory = (
   // Whether any plants that sway in the wind were in sight when last drawn.
   let swaySeen = false;
 
+  // The page's pixels a thing one unit tall stands, one unit deep into the view, as last drawn.
+  let focal = 0;
+
   const inSight = new Frustum(),
     seenFrom = new Matrix4(),
     // Whether any of a copy's plants that sway, or its ruin's glow or its city's flames, which reach further than the
@@ -2053,6 +2061,9 @@ export const createStage: StageFactory = (
         );
       });
     },
+    // How deep into the view a point is, along the way the camera looks (`forward`, as `thinPlants` leaves it).
+    depthOf = (at: Vector3): number =>
+      offset.subVectors(at, camera.position).dot(forward),
     thinPlants = (): void => {
       camera.getWorldDirection(forward);
       inSight.setFromProjectionMatrix(
@@ -2063,8 +2074,7 @@ export const createStage: StageFactory = (
       );
 
       // The page's pixels a thing one unit tall stands, one unit deep into the view.
-      const focal =
-        viewHeight / (2 * Math.tan((camera.fov * Math.PI) / 180 / 2));
+      focal = viewHeight / (2 * Math.tan((camera.fov * Math.PI) / 180 / 2));
 
       swaySeen = false;
       overlays.forEach(({ drawn }) => {
@@ -2083,6 +2093,7 @@ export const createStage: StageFactory = (
   //  enough itself. After `thinPlants`, which works out what's in sight.
   const shading = new Frustum(),
     piece = new Sphere(),
+    at = new Vector3(),
     boxed = new Box3(),
     sphereOf = (drawn: Object3D): Sphere | null =>
       (drawn as InstancedMesh).boundingSphere ??
@@ -2120,11 +2131,19 @@ export const createStage: StageFactory = (
 
       const sphere = sphereOf(drawn);
 
+      if (sphere === null) {
+        drawn.castShadow = true;
+
+        return;
+      }
+
+      piece.copy(sphere).applyMatrix4(drawn.matrixWorld);
+      // What's scattered on the land, its plants and the like, casts nothing once the nearest of it is small on the
+      //  screen (`shadowSeen`).
       drawn.castShadow =
-        sphere === null ||
-        shading.intersectsSphere(
-          piece.copy(sphere).applyMatrix4(drawn.matrixWorld)
-        );
+        shading.intersectsSphere(piece) &&
+        (!(drawn as InstancedMesh).isInstancedMesh ||
+          shadowSeen(depthOf(piece.center) - piece.radius, focal));
     },
     shadeCopy = (copy: Object3D): void => {
       const bounds = boundsOf(copy);
@@ -2151,6 +2170,10 @@ export const createStage: StageFactory = (
           piece.center.distanceTo(camera.position);
       copy.visible = shading.intersectsSphere(piece);
     },
+    // Whether a marker's mesh casts its shadow now: not once it's small on the screen (`shadowSeen`).
+    castsNow = (mesh: Mesh): boolean =>
+      mesh.castShadow &&
+      shadowSeen(depthOf(at.setFromMatrixPosition(mesh.matrixWorld)), focal),
     shadeLand = (): void => {
       widenedBy(inSight, shadeBy, shading);
       chunks.forEach(({ drawn }) => drawn.forEach(shadeCopy));
@@ -2172,7 +2195,13 @@ export const createStage: StageFactory = (
       const drawn = gatherDrawn(markersGroup);
 
       badges.draw(drawn.sprites, camera);
-      instances.draw(drawn.meshes, camera, sun.shadow.camera);
+      instances.draw(
+        drawn.meshes,
+        camera,
+        sun.shadow.camera,
+        undefined,
+        castsNow
+      );
       renderer.render(scene, camera);
     },
     clearCloud: (now, seconds): boolean => water.clear(now, seconds),

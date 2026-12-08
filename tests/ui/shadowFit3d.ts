@@ -23,7 +23,10 @@ import { STANDS_OVER, aimCameras } from '@civ-clone/ui-map-3d/stage';
 import {
   heightsOf,
   seenBetween,
+  SHADOW_PIXELS,
+  SHADOW_TALL,
   shadeReach,
+  shadowSeen,
   shadowSides,
   widenedBy,
 } from '@civ-clone/ui-map-3d/shadowFit';
@@ -347,6 +350,28 @@ expect(
         .every((moved) => Math.abs(moved - by) < 1e-9),
     ],
     [true, true, false, 2, 2.5, 0, true]
+  );
+}
+
+// A shadow's cast only while what casts it is big enough on the screen to be seen: a view 800 px tall, a tree at each
+//  depth.
+{
+  const focal = 800 / (2 * Math.tan(FIELD_OF_VIEW / 2)),
+    edge = (SHADOW_TALL * focal) / SHADOW_PIXELS;
+
+  expect(
+    'a shadow is cast only while its caster is some pixels tall on the screen',
+    [
+      shadowSeen(10, focal),
+      shadowSeen(edge * 0.99, focal),
+      shadowSeen(edge * 1.01, focal),
+      shadowSeen(90, focal),
+      // Nearer than the camera, as the nearest of a chunk's plants can be: cast.
+      shadowSeen(-1, focal),
+      // The same tree, the page twice as tall: seen from twice as far.
+      shadowSeen(edge * 1.9, focal * 2),
+    ],
+    [true, true, false, false, true, true]
   );
 }
 
