@@ -1561,7 +1561,8 @@ class Layer {
   /**
    * A tongue of flame (`fire.ts`): a cone, its foot `size` across with its middle under (`u`, `y`, `v`) and `foot`'s
    *  colour, its tip `size` high over it, leaning `lean` along the ground (east, south) and `tip`'s colour. It takes
-   *  no light and isn't shaded, so it glows the same from every side.
+   *  no light and isn't shaded, so it glows the same from every side. Each point's colour's fourth number is how
+   *  high over the foot it is, none at the foot, which its flicker goes by.
    */
   flame(
     at: readonly [number, number, number],
@@ -1586,7 +1587,13 @@ class Layer {
         at[1] + positions[point + 1]! * size[1],
         at[2] + positions[point + 2]! * size[2] + lean[1] * up
       );
-      fire.colours.push(colour[0], colour[1], colour[2], 1);
+      // How high over its foot, for its flicker (`fire.ts`): its tip alone moves.
+      fire.colours.push(
+        colour[0],
+        colour[1],
+        colour[2],
+        up > 0.5 ? size[1] : 0
+      );
     }
   }
 
