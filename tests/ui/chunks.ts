@@ -788,6 +788,20 @@ ids.forEach((topologyId) => {
     [true, true]
   );
   expect(
+    `${topologyId}: a flat chunk has no coarse triangles, and any other has them, a stride's cells across`,
+    [
+      unseen.every(({ coarse }) => coarse === null),
+      oneSeen.every(({ flat, coarse }) => flat === (coarse === null)),
+      JSON.stringify([...oneSeen[0]!.coarse!.indices]) ===
+        JSON.stringify([
+          ...coarseIndices(grid.stepsU, grid.stepsV, COARSE_STRIDE)!,
+        ]),
+      oneSeen[0]!.coarse!.cell ===
+        COARSE_STRIDE * Math.max(grid.spacingU, grid.spacingV),
+    ],
+    [true, true, true, true]
+  );
+  expect(
     `${topologyId}: with one square seen, the chunk it's in is drawn a cell at a time, and some far from it are still flat`,
     [
       oneSeen[0]!.flat,

@@ -3347,7 +3347,9 @@ debug mode.
     the triangles that cost there: at one device pixel it's 41 frames a second, and with half of each frame's
     script taken away, the same.
   - With the land drawn coarse from far off (§4), it's 15M triangles at about 43 frames a second, 47 turning where
-    it was 33. The first zoom is as it was.
+    it was 33. The first zoom is as it was. That's in a view 800 px tall: it's by the page's pixels, so in a view
+    over about 1,180 tall the land is never drawn coarse, even zoomed right out. Looking straight down from there,
+    rivers and roads between hills are drawn as they were: the coarse land doesn't cover them.
 
 ---
 

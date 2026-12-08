@@ -162,7 +162,8 @@ export const coursesNear = (
  * The triangles of a chunk that's flat and the same at every point, `stepsU` cells across and `stepsV` down: a fan from
  *  a point in its middle to each pair of points along its border, wound to face up as its cells' are. Every point on
  *  its border is still a triangle's corner, so its edge meets the next chunk's point for point, with no gaps between
- *  them, whichever way that one's drawn.
+ *  them. Next to a chunk drawn coarse, which has every other of those points, it still lies along the same line: a flat
+ *  chunk's border is level, and the next chunk's edge is that border.
  */
 export const flatIndices = (stepsU: number, stepsV: number): Uint32Array => {
   const point = (a: number, b: number): number => b * (stepsU + 1) + a,
@@ -184,7 +185,6 @@ export const flatIndices = (stepsU: number, stepsV: number): Uint32Array => {
   return indices;
 };
 
-/** The mesh of the chunk `i` across and `j` down. */
 /** How many of a chunk's points each way its triangles drawn from far off span. */
 export const COARSE_STRIDE = 2;
 
@@ -238,6 +238,7 @@ export const coarseIndices = (
 export const coarseSeen = (cell: number, perUnit: number): boolean =>
   cell * perUnit <= COARSE_PIXELS;
 
+/** The mesh of the chunk `i` across and `j` down. */
 export const buildChunk = (
   grid: ChunkGrid,
   relief: ReliefMap,
