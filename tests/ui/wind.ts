@@ -30,7 +30,12 @@ import {
   replaced,
   windUniforms,
 } from '@civ-clone/ui-map-3d/wind';
-import { FLICKER, fireMaterial, flickerAt } from '@civ-clone/ui-map-3d/fire';
+import {
+  FLICKER,
+  fireMaterial,
+  flickerAt,
+  flickerReach,
+} from '@civ-clone/ui-map-3d/fire';
 import { GLOW, glowAt, glowMaterial } from '@civ-clone/ui-map-3d/glow';
 import { AdditiveBlending } from 'three';
 
@@ -163,8 +168,17 @@ const offWhole = (value: number, whole: number): number =>
       flickerAt(0.3, 3.2, 7.9, 0).join(),
       flickerAt(-1, 3.2, 7.9, 0.1).join(),
       [FLICKER.across, FLICKER.along, FLICKER.up].every(Number.isInteger),
+      // As far as the tallest tip of them goes, every way at once: no tip's ever further from where it's laid.
+      Math.abs(
+        flickerReach([1, 1, 1, 0, 1, 0, 0, 0.1, 1, 0, 0, 0.04]) -
+          0.1 * Math.hypot(FLICKER.sway, FLICKER.leap, FLICKER.sway)
+      ) < 1e-12,
+      tips.every(
+        (moved) => Math.hypot(...moved) <= flickerReach([0, 0, 0, 0.1]) + 1e-12
+      ),
+      flickerReach([]),
     ],
-    [true, true, true, true, true, '0,0,0', '0,0,0', true]
+    [true, true, true, true, true, '0,0,0', '0,0,0', true, true, true, 0]
   );
 }
 

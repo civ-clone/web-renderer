@@ -59,6 +59,21 @@ export const flickerAt = (
   ];
 };
 
+/**
+ * How far past where they're laid any of the flames whose `colours` these are can flicker (four numbers a point, the
+ *  fourth how high over its tongue's foot it is): as far as the tallest's tip goes, every way at once. What's in sight
+ *  is told by where they're laid, so a stage reaches that far further for them.
+ */
+export const flickerReach = (colours: ArrayLike<number>): number => {
+  let tallest = 0;
+
+  for (let point = 3; point < colours.length; point += 4) {
+    tallest = Math.max(tallest, colours[point]!);
+  }
+
+  return tallest * Math.hypot(FLICKER.sway, FLICKER.leap, FLICKER.sway);
+};
+
 const glslNumber = (value: number): string =>
   Number.isInteger(value) ? `${value}.0` : `${value}`;
 

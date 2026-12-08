@@ -48,7 +48,7 @@ import {
 import { ChunkMesh } from './terrain/chunks';
 import { puffAt } from './markers/puff';
 import landMaterial from './landMaterial';
-import { fireMaterial } from './fire';
+import { fireMaterial, flickerReach } from './fire';
 import { glowMaterial } from './glow';
 import makeOverlayMaterial from './overlayMaterial';
 import { blow, isStill, leanInstances, windUniforms } from './wind';
@@ -2189,6 +2189,15 @@ export const createStage: StageFactory = (
         glow = seeThrough(mesh.glow),
         rising = seeThrough(mesh.smoke),
         flames = seeThrough(mesh.fire);
+
+      // The flames reach as far as they flicker past where they're laid (`flickerReach`), so a tip at the edge of the
+      //  view isn't dropped as out of sight.
+      if (flames !== null) {
+        const reach = flickerReach(mesh.fire.colours);
+
+        flames.boundingSphere!.radius += reach;
+        flames.boundingBox!.expandByScalar(reach);
+      }
 
       // Its plants, as a set's models draw them: each model's, where it's had, every plant's matrix in one buffer every
       //  copy of the world shares, standing on the land as tall as it's laid and turned its way.
