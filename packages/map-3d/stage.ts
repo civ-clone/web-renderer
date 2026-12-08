@@ -107,7 +107,12 @@ import Water, {
 } from './water';
 import { AfloatLakes, afloatMaterial, afloatSpecials } from './afloat';
 import YieldIcons from './yieldIcons';
-import shadowSides, { heightsOf, shadeReach, widenedBy } from './shadowFit';
+import shadowSides, {
+  heightsOf,
+  shadeReach,
+  shadowSeen,
+  widenedBy,
+} from './shadowFit';
 import Badges from './markers/badges';
 import MarkerInstances, { gatherDrawn } from './markers/instances';
 import { smokeMaterials, smokeMeshes } from './smoke';
@@ -737,6 +742,23 @@ export const plantReachOf = (geometries: readonly BufferGeometry[]): number => {
 
 // Where a drawn copy's plants of a model keep how many they are, all of them, as fewer may be drawn.
 const ALL_PLANTS = 'allPlants';
+
+// Where what's laid as instances keeps how tall the tallest of them stands, in world units.
+const TALL = 'tall';
+
+/** How many times its model's height the tallest of the instances `matrices` lays stands: the longest of their ups. */
+export const tallestOf = (matrices: ArrayLike<number>): number => {
+  let tallest = 0;
+
+  for (let at = 0; at + 15 < matrices.length; at += 16) {
+    tallest = Math.max(
+      tallest,
+      Math.hypot(matrices[at + 4]!, matrices[at + 5]!, matrices[at + 6]!)
+    );
+  }
+
+  return tallest;
+};
 
 // Where a copy keeps which copy of the world it's at, as `u,v` (`copiesKept`).
 const COPY_AT = 'copyAt';
@@ -2020,6 +2042,9 @@ export const createStage: StageFactory = (
   // Whether any plants that sway in the wind were in sight when last drawn.
   let swaySeen = false;
 
+  // The page's pixels a thing one unit tall stands, one unit deep into the view, as last drawn.
+  let focal = 0;
+
   const inSight = new Frustum(),
     seenFrom = new Matrix4(),
     // Whether any of a copy's plants that sway, or its ruin's glow or its city's flames, which reach further than the
@@ -2053,6 +2078,9 @@ export const createStage: StageFactory = (
         );
       });
     },
+    // How deep into the view a point is, along the way the camera looks (`forward`, as `thinPlants` leaves it).
+    depthOf = (at: Vector3): number =>
+      offset.subVectors(at, camera.position).dot(forward),
     thinPlants = (): void => {
       camera.getWorldDirection(forward);
       inSight.setFromProjectionMatrix(
@@ -2063,8 +2091,7 @@ export const createStage: StageFactory = (
       );
 
       // The page's pixels a thing one unit tall stands, one unit deep into the view.
-      const focal =
-        viewHeight / (2 * Math.tan((camera.fov * Math.PI) / 180 / 2));
+      focal = viewHeight / (2 * Math.tan((camera.fov * Math.PI) / 180 / 2));
 
       swaySeen = false;
       overlays.forEach(({ drawn }) => {
@@ -2083,6 +2110,7 @@ export const createStage: StageFactory = (
   //  enough itself. After `thinPlants`, which works out what's in sight.
   const shading = new Frustum(),
     piece = new Sphere(),
+    at = new Vector3(),
     boxed = new Box3(),
     sphereOf = (drawn: Object3D): Sphere | null =>
       (drawn as InstancedMesh).boundingSphere ??
@@ -2120,11 +2148,22 @@ export const createStage: StageFactory = (
 
       const sphere = sphereOf(drawn);
 
+      if (sphere === null) {
+        drawn.castShadow = true;
+
+        return;
+      }
+
+      piece.copy(sphere).applyMatrix4(drawn.matrixWorld);
+      // What's laid as instances, a copy's plants and the like, casts nothing once the nearest of it is small on the
+      //  screen (`shadowSeen`), by how tall the tallest stands: a Wonder's model goes on casting from far further off
+      //  than a wood does.
+      const tall = drawn.userData[TALL] as number | undefined;
+
       drawn.castShadow =
-        sphere === null ||
-        shading.intersectsSphere(
-          piece.copy(sphere).applyMatrix4(drawn.matrixWorld)
-        );
+        shading.intersectsSphere(piece) &&
+        (tall === undefined ||
+          shadowSeen(depthOf(piece.center) - piece.radius, focal, tall));
     },
     shadeCopy = (copy: Object3D): void => {
       const bounds = boundsOf(copy);
@@ -2151,6 +2190,10 @@ export const createStage: StageFactory = (
           piece.center.distanceTo(camera.position);
       copy.visible = shading.intersectsSphere(piece);
     },
+    // Whether a marker's mesh casts its shadow now: not once it's small on the screen (`shadowSeen`).
+    castsNow = (mesh: Mesh): boolean =>
+      mesh.castShadow &&
+      shadowSeen(depthOf(at.setFromMatrixPosition(mesh.matrixWorld)), focal),
     shadeLand = (): void => {
       widenedBy(inSight, shadeBy, shading);
       chunks.forEach(({ drawn }) => drawn.forEach(shadeCopy));
@@ -2172,7 +2215,13 @@ export const createStage: StageFactory = (
       const drawn = gatherDrawn(markersGroup);
 
       badges.draw(drawn.sprites, camera);
-      instances.draw(drawn.meshes, camera, sun.shadow.camera);
+      instances.draw(
+        drawn.meshes,
+        camera,
+        sun.shadow.camera,
+        undefined,
+        castsNow
+      );
       renderer.render(scene, camera);
     },
     clearCloud: (now, seconds): boolean => water.clear(now, seconds),
@@ -2381,6 +2430,8 @@ export const createStage: StageFactory = (
           matrices: InstancedBufferAttribute;
           // How far each of its parts reaches, the same at every copy of the world, worked out once.
           spheres: Sphere[];
+          // How tall the tallest of them laid stands, in world units.
+          tall: number;
         }[] = [],
         plantsBox = new Box3(),
         at = new Vector3();
@@ -2406,11 +2457,26 @@ export const createStage: StageFactory = (
         }
 
         const shared = new InstancedBufferAttribute(matrices, 16);
+        let tall = 0;
+
+        // From the lowest of it, where that's under its origin: a Wonder's model is seated on its lowest.
+        model.parts.forEach(({ geometry: part }) => {
+          if (part.boundingBox === null) {
+            part.computeBoundingBox();
+          }
+
+          tall = Math.max(
+            tall,
+            part.boundingBox!.max.y - Math.min(part.boundingBox!.min.y, 0)
+          );
+        });
+        tall *= tallestOf(matrices);
 
         plants.push({
           id,
           model,
           matrices: shared,
+          tall,
           spheres: model.parts.map(({ geometry: part, material }) => {
             const measured = new InstancedMesh(part, material, 0);
 
@@ -2630,7 +2696,7 @@ export const createStage: StageFactory = (
           }
 
           // Its plants, each model's part drawn once for all of them, casting shadows cut out as its leaves are.
-          plants.forEach(({ model, matrices, spheres }) =>
+          plants.forEach(({ model, matrices, spheres, tall }) =>
             model.parts.forEach(({ geometry: part, material }, index) => {
               // Made empty, to take the shared matrices rather than make its own.
               const grown = new InstancedMesh(part, material, 0);
@@ -2644,6 +2710,7 @@ export const createStage: StageFactory = (
               }
               grown.castShadow = true;
               grown.userData[CASTS] = true;
+              grown.userData[TALL] = tall;
               grown.receiveShadow = true;
               // After the sea, so it doesn't hide what swims in it (`AFLOAT_ORDER`).
               if (model.afloat) {

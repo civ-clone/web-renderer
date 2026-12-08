@@ -1,0 +1,1 @@
+{"version":"0.1.0@df9eb6af","date":"2026-12-08T13:11:47.000Z","localChanges":["The turns to your next advance, in the top bar, the Science report and when choosing what to research, no longer count research from a city in civil disorder, or any while you are in Anarchy: those cities add none, so the estimate came out too short (closes #1680)."],"externalChanges":{}}
