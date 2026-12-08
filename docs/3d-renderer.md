@@ -3254,9 +3254,11 @@ mapEvent:
 
 ### 9.3 Light and atmosphere
 
-- **Sun:** one sun, high in the south-west of the default view, with cascaded shadow maps fitted to what the camera
-  sees.
-  - As built (#1424, `shadowFit.ts`): one shadow map, 2048 px a side, not cascades yet. Its box's sides are fitted round
+- **Sun:** one sun, high in the south-west of the default view, with a shadow map fitted to what the camera sees.
+  - One map, not cascades: at the default tilt a texel is about as big on the screen at every zoom (below), and
+    cascades would even it out only at the lowest tilt close in, for a shadow pass drawn two or three times, the one
+    part of a frame that's slow. Decided against, 2026-12-08.
+  - As built (#1424, `shadowFit.ts`): one shadow map, 2048 px a side. Its box's sides are fitted round
     what the camera sees of the land, from the sea's floor to the highest land laid, and what stands on it
     (`STANDS_OVER`), as far as the haze. It stays within the box it was before, `distance × 2.2` either way of the
     focus, but for the room steadying it takes, and as deep along the sun's light, so what's between the sun and what's
@@ -3322,9 +3324,14 @@ mapEvent:
     out.
   - On a late Civ2 game at the default view, the shadow pass draws 130 draw calls and 0.78M triangles a frame, from
     783 and 3.77M.
-- **Sky:** a sky made by code, which lights the scene and gives reflections (an environment map).
-- **Haze:** height fog and aerial perspective toward the horizon.
-- **Tone:** ACES or AgX tone mapping, in sRGB. Antialiasing by MSAA, or by FXAA on Low.
+- **Sky:** one colour, which the haze fades into, and a light from it over the ground's (`HemisphereLight`). The
+  camera never looks above the horizon (`lowestPitch`), so a sky made by code would only light the scene and be
+  reflected, and every material would need balancing again for it. Decided against, 2026-12-08.
+- **Haze:** by depth, into the sky's colour (§9.1). It starts past where the camera looks, so fog by height would
+  show at low tilts and hardly at the default one. Decided against, 2026-12-08.
+- **Tone:** Khronos's neutral tone mapping, in sRGB: the art's colours come out about as they were made, and only
+  the brightest are drawn in. ACES, which it was first, darkened and deepened them, the sea most, and AgX washed them
+  out. Antialiasing by MSAA, the canvas's own.
 - **Ambient occlusion:** screen-space, on High only.
 
 ### 9.4 Quality presets
@@ -3332,10 +3339,10 @@ mapEvent:
 |                           | Low          | Medium           | High                      |
 | ------------------------- | ------------ | ---------------- | ------------------------- |
 | Render scale              | 0.75         | 1                | 1 (device pixels up to 2) |
-| Shadows                   | none         | 2 cascades, 1024 | 3 cascades, 2048          |
+| Shadows                   | none         | one map, 1024    | one map, 2048             |
 | Vegetation                | 25%, no wind | 60%              | 100%                      |
 | Terrain points per square | 4            | 8                | 8, finer up close         |
-| Post                      | FXAA         | MSAA 4×          | MSAA 4× + SSAO            |
+| Post                      | MSAA         | MSAA             | MSAA + SSAO (not built)   |
 
 - **The first game** times how fast the map draws, and draws less where that's slow (`MapView3D#measured`, decided by
   `nextTrial` in `quality.ts`). High, which is all the map drew before there were any, is what it comes with.
@@ -3369,7 +3376,7 @@ mapEvent:
     to each of the page's at the most (`MOST_PIXELS`), so a phone with three draws two, where it drew three before.
     None draws more than the screen has, as a page zoomed out has under one.
     The cities' banners are painted at the screen's pixels whatever the quality: words stay sharp.
-  - Shadows: none, or one map 1024 or 2048 texels across (`Stage#quality`). The cascades are 6.1's. With none, nothing
+  - Shadows: none, or one map 1024 or 2048 texels across (`Stage#quality`). No cascades (§9.3). With none, nothing
     out of sight is kept drawn to shade what's in it, no marker's drawn into a shadow map, and the map's let go of.
   - Vegetation: the share is of the plants a set's models draw, on top of the thinning by distance (`thinCopy`). The
     built-in set's plants are part of what's laid on the land, and are all drawn at every quality. Far off, where

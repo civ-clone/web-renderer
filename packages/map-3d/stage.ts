@@ -8,7 +8,6 @@
 //  shadows are drawn over what it sees (`shadowFit.ts`).
 
 import {
-  ACESFilmicToneMapping,
   PCFShadowMap,
   Box3,
   BufferAttribute,
@@ -33,6 +32,7 @@ import {
   GreaterDepth,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  NeutralToneMapping,
   Object3D,
   PerspectiveCamera,
   Plane,
@@ -1264,7 +1264,9 @@ export const createStage: StageFactory = (
   renderer.outputColorSpace = SRGBColorSpace;
   // For what's laid on the land, to stop at a pole the view's stopped at.
   renderer.localClippingEnabled = true;
-  renderer.toneMapping = ACESFilmicToneMapping;
+  // Khronos's neutral tone mapping (§9.3): the art's colours about as they were made, only the brightest drawn in.
+  //  ACES, which it was, darkens and deepens them, the sea most; AgX washes them out.
+  renderer.toneMapping = NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   // Filtered by a few lookups round each point, softened at its edge. (three.js has dropped its softer filter, and
   //  draws this one for it.)

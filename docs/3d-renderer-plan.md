@@ -261,7 +261,8 @@ Building another world from the form starts it in the middle again.
   cloud over half a second, or at once under reduced motion (spec §4.5, "As built").
 - **Waves and surf** (#1365): the sea's normals move with the wind, swell out at sea and chop nearer the land, and
   surf rolls in to the shore, drawn again at the idle rate while any sea's near and in sight (spec §4.4).
-- **Still to do:** the sky and its environment map; the sea's surface itself moving, with ships bobbing on it.
+- **Still to do:** the sea's surface itself moving, with ships bobbing on it. A sky made by code, with its
+  environment map, was decided against (spec §9.3).
 - **Cost:** at the default distance, about 1,500 draw calls and 3 million triangles a frame on an 80×50 world, more
   zoomed out: each marker is several meshes, and the land and markers are drawn at every copy in sight, and again
   for the shadows. Instancing the markers and coarser distant chunks are for M6.
@@ -284,8 +285,8 @@ Building another world from the form starts it in the middle again.
 
 - **What:**
   - the sea surface with depth tint and shore foam;
-  - a sky made by code, with its environment map;
-  - the sun with one shadow cascade;
+  - a sky made by code, with its environment map (later decided against, spec §9.3);
+  - the sun with one shadow map;
   - tone mapping.
 
 ### 1.5 The minimap's view outline
@@ -809,7 +810,7 @@ the land.
 
 | Slice | What |
 |---|---|
-| 6.1 | Light: cascaded shadows fitted to the view, haze and aerial perspective, SSAO on High, choice of tone mapping. |
+| 6.1 | Light: shadow map steadied, neutral tone mapping (both done); SSAO on High. No cascades, sky or height haze (spec §9.3). |
 | 6.2 | Quality presets, the first-game benchmark, the stats overlay; the budget (spec §9.4) measured on a Civ2 large map. |
 | 6.3 | Speed: building meshes and scatter in a worker if the main thread misses frames; level of detail on far chunks. |
 | 6.4 | Art: hosted model sets in the library, each under its own licence, chosen over the built-in set's placeholders (spec §10); licences and attribution shown on each set and in the art credits list. Changing the model set mid-game hands the game over to a new page (spec §11). |
