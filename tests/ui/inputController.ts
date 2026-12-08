@@ -540,6 +540,18 @@ const run = async (): Promise<void> => {
   );
   expect('w goes no further', event.defaultPrevented, true);
 
+  // `g` held down: the player's choice changes once, not for each repeat.
+  reset();
+  event = new KeyboardEvent('keydown', {
+    bubbles: true,
+    cancelable: true,
+    key: 'g',
+  });
+  Object.defineProperty(event, 'repeat', { value: true });
+  document.dispatchEvent(event);
+
+  expect('g held down changes the grid’s lines no further', calls, []);
+
   reset();
   activeUnit = null;
   press({ key: 'c' });

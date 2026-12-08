@@ -838,6 +838,34 @@ const run = async (): Promise<void> => {
       [0, 1, ['checkbox', false], true, true]
     );
 
+    // Changed elsewhere with Options open, as `g` on the map does: its tick follows, until Options is closed.
+    const gridStops: (() => void)[] = [],
+      gridOpen = gridRows(
+        '?3d=1',
+        (stop) => void gridStops.push(stop)
+      )[0]?.querySelector('input') as HTMLInputElement;
+
+    options.set(MAP3D_GRID_OPTION, true);
+
+    const gridFollowed = gridOpen.checked;
+
+    options.set(MAP3D_GRID_OPTION, false);
+
+    const gridFollowedBack = gridOpen.checked;
+
+    gridStops.forEach((stop) => stop());
+    options.set(MAP3D_GRID_OPTION, true);
+
+    const gridClosed = gridOpen.checked;
+
+    options.set(MAP3D_GRID_OPTION, false);
+
+    expect(
+      'the tick follows the option changed elsewhere while Options is open, and no longer once it’s closed',
+      [gridFollowed, gridFollowedBack, gridStops.length, gridClosed],
+      [true, false, 1, false]
+    );
+
     // The Options window has it on a page that asked for the 3D map, and not on one that didn't.
     const location = Object.getOwnPropertyDescriptor(globalThis, 'location'),
       windowFor = (search: string): boolean[] => {

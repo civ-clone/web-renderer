@@ -965,8 +965,8 @@ blended across squares.
   - **What:** a thin dark line along every square's outline, on every grid: squares, the staggered grid's diamonds and
     hexes. An option, off as it comes ("Grid lines on the 3D map", under `?3d=1`; `lines=1` on the debug page), shown
     or hidden at once as it's changed, without the map built again. `g` on the map changes the option itself
-    (`gameKeys.toggleGrid`, Civilization V's key), so Options shows what the key did and the choice is kept; the 2D
-    map, with no lines to draw, does nothing.
+    (`gameKeys.toggleGrid`, Civilization V's key), once however long it's held, so the choice is kept and Options
+    shows what the key did, its tick following where it's open; the 2D map, with no lines to draw, does nothing.
   - **How:** the land's own chunks drawn a second time with a material of their own, as each chunk's child. Each point
     is lifted `GRID.lift` (0.04, the light's) over the land, or over the sea's surface at sea, and drawn only near a
     square's edge: how far it is from the nearest edge of the square it's on comes from where it is on the ground, as
