@@ -3388,8 +3388,8 @@ mapEvent:
     they're thinned to their fewest already (`PLANTS_THIN_LEAST`), every quality draws that many: they're the wood's
     colour there. No wind on Low (`blow`'s `windy`): the plants alone are still, and no frames are drawn for them
     (`swaysInSight`). A ruin's glow and a rioting city's flames go on, and frames are drawn for those as before.
-  - Terrain points and Post aren't built: every quality has the same land, and the canvas's own antialiasing, which is
-    fixed when the canvas is first drawn to.
+  - Terrain points aren't built: every quality has the same land. Post is the same at each, the canvas's own
+    antialiasing, which is fixed when the canvas is first drawn to.
 - **What each is worth** (2026-12-08, the same late game as below, an M2 Pro, 1880 by 800 at 2 device pixels, the
   production build, uncapped), panning at the first zoom and zoomed right out:
 
