@@ -287,12 +287,13 @@ class Land {
         // A city on it, or its rubble, hidden with the towns or not, as the land's the same either way; ground it's
         //  cleared or holds (fields, a fort, a mine: `CLEARED`, `UNBUILT`); a goody hut: a river on its own there's a
         //  pool, not a pond, so none of them stands in its water. A special stays beside a pond, if smaller: Civ1 puts
-        //  a shield on half its rivers.
+        //  a shield on half its rivers. Its city as it's kept from before a battle (`keepCities`), as it's laid, so the
+        //  land under one the world's dropped already stays as it was till its blow falls (#1522).
         builtAt: (x, y) => {
           const tile = world.get(x, y);
 
           return (
-            Boolean(tile.city) ||
+            Boolean(this.#cityAt(x, y)) ||
             Boolean(tile.rubble) ||
             Boolean(tile.goodyHut) ||
             [...CLEARED, ...UNBUILT].some((name) => has(tile, name))
@@ -300,9 +301,10 @@ class Land {
         },
         // Where a city's quay is, as its docks find it (`quayOf`, from the sea squares beside it), where its harbour's
         //  cut into the land (#1467), across an edge: any coastal city's, with a Harbour or not, hidden with the towns
-        //  or not, as the land's the same either way and gives none of that away.
+        //  or not, as the land's the same either way and gives none of that away; kept from before a battle or the
+        //  world's, as for `builtAt`.
         quayAt: (x, y) => {
-          if (!world.get(x, y).city) {
+          if (!this.#cityAt(x, y)) {
             return null;
           }
 

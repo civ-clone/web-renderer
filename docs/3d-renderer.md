@@ -1646,10 +1646,11 @@ Each is looked up by its type name in the model set.
     them, where what's laid on them has changed: a road built or taken up may change which are drawn some way off, but
     nothing else far off is laid again. With the towns hidden, as though no city stood there. A city kept as it was
     through a battle (`keepCities`) has its square told `changed` as it's kept, so if the world's dropped it already,
-    it's laid again as it's kept, with its Wonders, and its links are worked out again with it. Units still move as the
-    rules have it; between squares whose link isn't drawn, they walk straight. A road past a square's corner, between
-    two of its neighbours, is kept clear of by what grows or stands on it only where that link's drawn
-    (`SquareOverlay#pathLinks`).
+    it's laid again as it's kept, with its Wonders, and its links are worked out again with it. The land's read with
+    it too (`builtAt`, `quayAt`), so no pond's dug under it and its harbour stays cut till its blow falls (#1522).
+    Units still move as the rules have it; between squares whose link isn't drawn, they walk straight. A road past a
+    square's corner, between two of its neighbours, is kept clear of by what grows or stands on it only where that
+    link's drawn (`SquareOverlay#pathLinks`).
   - **As built (`roadHalf` and `routeLeaving` in `overlayMesh.ts`, pairing ways as rivers do, `leavingWay` in
     `ways.ts`):** each half, from the middle to the edge it shares
     with the neighbour, comes to the edge along the line between the squares' middles, so it meets the neighbour's
