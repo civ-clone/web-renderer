@@ -204,6 +204,11 @@ const LAND_SLACK = 0.05;
 //  where it hides the land: one fainter lets them through to the land, faded as it is.
 const BANNER_TAKES_POINTER = 0.5;
 
+// How many of the land's points the banners' reading of it keeps (`#bannerGround`, #1662), before it forgets them and
+//  reads again: far more than the cities in sight need, a square or two round each, and far fewer than a whole world
+//  seen over a long game, which it would otherwise come to hold.
+const BANNER_GROUND_MOST = 20000;
+
 // What was on a square attacked as a battle there came (`MapView3D#fight`): its city and units, and whether the
 //  battle's patch has been released for it since, the page's world as it is after the battle there.
 type Before = {
@@ -582,7 +587,8 @@ export class MapView3D implements MapRenderer {
   // Where each city with a banner stands on the land, by its square, worked out once: again only where the land under
   //  it changes.
   #bannerSites = new Map<string, BannerSite>();
-  // The land as it's drawn, read for whether it hides a city from the camera, each of its points once, till it changes.
+  // The land as it's drawn, read for whether it hides a city from the camera, each of its points once, till it changes,
+  //  or it's kept too many (`BANNER_GROUND_MOST`).
   #bannerGround: ReturnType<Land['surface']> | null = null;
   // How far the land hid each banner's city, kept for the camera and the land as they were (`#bannerHiddenFor`).
   #bannerHidden = new Map<string, number>();
@@ -4561,7 +4567,7 @@ export class MapView3D implements MapRenderer {
 
     // A step down from the square, as on the 2D map.
     const gap = Math.round(this.#art.scale() * this.#bannerDensity()),
-      ground = (this.#bannerGround ??= this.#land.surface()),
+      ground = (this.#bannerGround ??= this.#land.surface(BANNER_GROUND_MOST)),
       look = this.#lookHeight ?? 0,
       { focus, yaw, pitch, distance } = this.#orbit,
       // Read again as the camera moves, or the land: changed (`#bannerGround` dropped), or built higher.

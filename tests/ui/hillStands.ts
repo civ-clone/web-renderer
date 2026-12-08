@@ -218,7 +218,7 @@ const synthetic = (topologyId: Id, shift: number) => {
 
 (['square', 'staggered-iso', 'hex-odd-r'] as Id[]).forEach((topologyId) => {
   const { width, height, squares } = synthetic(topologyId, 0),
-    { topology, layout, relief, ground, list } = build(
+    { land, topology, layout, relief, ground, list } = build(
       topologyId,
       width,
       height,
@@ -317,6 +317,22 @@ const synthetic = (topologyId: Id, shift: number) => {
       white += foamAt(ground, u + pu, v + pv) > 0 ? 1 : 0;
     }
   });
+
+  // The land read with few points kept (`Land#surface`'s `most`, #1662): the same heights as with all of them kept,
+  //  read over far more points than it keeps, there and back.
+  const few = land.surface(8),
+    spots = Array.from({ length: 400 }, (_, at): [number, number] => [
+      0.3 + (at % 20) * 0.37,
+      0.2 + Math.floor(at / 20) * 0.29,
+    ]);
+
+  expect(
+    `${topologyId}: the land read with only a few of its points kept is as high everywhere as with all kept, read twice over`,
+    [...spots, ...[...spots].reverse()].filter(
+      ([u, v]) => few.at(u, v) !== ground.at(u, v)
+    ).length,
+    0
+  );
 
   expect(
     `${topologyId}: a unit's stand on hills rests on the land at the square's middle, not up on its knolls or ridges; a lone square of hills a river runs through stays high round it; and a river coming down off hills has rapids over much of the way`,
