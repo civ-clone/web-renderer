@@ -50,6 +50,7 @@ import {
   NO_CITY_DISASTERS,
   COMPUTER_PLAYERS_BUILD_WONDERS,
   CROWDING_KEEPS_CITY_SPACING,
+  CIVIL_WAR_BY_CAPTOR,
   SDI_DEFENSE_SPARES_CITIES,
   SETTLERS_WAIT_FOR_SIZE_TWO,
   STARTING_ADVANCES_COUNT,
@@ -84,6 +85,7 @@ import {
   UNITED_NATIONS_PACIFIED_RULE,
   NO_DISASTER_RULE,
   NO_COMPUTER_WONDER_RULE,
+  CIVIL_WAR_OUTRANKS_CAPTOR_RULE,
 } from '@civ-clone/civ1-enhanced/RuleIds';
 import {
   CHIEFTAIN_SETTLERS_RULE as CIV1_CHIEFTAIN_SETTLERS_RULE,
@@ -103,6 +105,7 @@ import {
   CROWDS_PERSON_RULE,
   CROWDS_PERSON_SPACED_RULE,
 } from '@civ-clone/simple-ai-client/RuleIds';
+import { CIVIL_WAR_WHOSE_RULES } from '@civ-clone/civ1-game-end/RuleIds';
 import {
   LAND_UPRISING_RULE as CIV1_LAND_UPRISING_RULE,
   RAIDERS_ONLY_RULE as CIV1_RAIDERS_ONLY_RULE,
@@ -505,6 +508,13 @@ const check = async (): Promise<void> => {
         CROWDS_PERSON_SPACED_RULE,
         CROWDS_PERSON_RULE,
       ],
+      // #125: an empire splits when it outranks whoever took its capital, on to start with, in place of v474.05's
+      //  two conditions (a computer player's, that outranks the person).
+      [
+        CIVIL_WAR_BY_CAPTOR,
+        CIVIL_WAR_OUTRANKS_CAPTOR_RULE,
+        CIVIL_WAR_WHOSE_RULES,
+      ],
     ],
     // The new variants, each off to start with.
     startsOff = [
@@ -776,6 +786,7 @@ const check = async (): Promise<void> => {
       { id: NO_CITY_DISASTERS, value: false },
       { id: COMPUTER_PLAYERS_BUILD_WONDERS, value: false },
       { id: CROWDING_KEEPS_CITY_SPACING, value: false },
+      { id: CIVIL_WAR_BY_CAPTOR, value: false },
     ],
     enhancedOn = [HYDRO_PLANT_SITE, OBSOLETE_BUILDS, SDI_DEFENSE_SPARES_CITIES];
 

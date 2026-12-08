@@ -13,6 +13,7 @@ import {
   Notification,
   NotificationContext,
   NotificationTable,
+  civilWarNotices,
 } from '@civ-clone/ui-worker-client/workerRules';
 import {
   UnitRegistry,
@@ -153,38 +154,8 @@ export const endgameNotices = (
       },
     ],
 
-    // A civil war (civ2-player, on base-civil-war): told to the civilization that split, which hears how many cities
-    //  left, and to everyone who has met it, who hear only that it split.
-    [
-      'player:civil-war',
-      (
-        ctx: NotificationContext,
-        loser: Player,
-        rebels: Player,
-        cities: City[]
-      ) => {
-        // The rebels go in the notice only once met: a player sent is sent with its civilization, named or not.
-        const met = ctx.hasMet(rebels);
-
-        if (ctx.view.owns(loser)) {
-          return new Notification(
-            met ? 'Player.civil-war-ours' : 'Player.civil-war-ours.unmet',
-            met ? { rebels, count: cities.length } : { count: cities.length },
-            true
-          );
-        }
-
-        if (ctx.view.owns(rebels) || !ctx.hasMet(loser)) {
-          return null;
-        }
-
-        return new Notification(
-          met ? 'Player.civil-war' : 'Player.civil-war.unmet',
-          met ? { loser, rebels } : { loser },
-          true
-        );
-      },
-    ],
+    // A civil war (civ2-player, on base-civil-war): the notice every rule set with one tells.
+    ...civilWarNotices,
 
     // A spaceship launched (civ2-spaceship), with the year it arrives: news for every civilization, the launcher named
     //  once met.

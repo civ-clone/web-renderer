@@ -156,12 +156,12 @@ const run = async (): Promise<void> => {
   await import('../../translations/civ2-city-improvement/en');
   await import('../../translations/civ2-enhanced/en');
   await import('../../translations/civ2-game-end/en');
-  await import('../../translations/civ2-player/en');
+  await import('../../packages/protocol/translations/en');
   await import('../../translations/civ2-score/en');
   await import('../../translations/civ2-spaceship/en');
   await import('../../translations/civ2-enhanced/en-GB');
   await import('../../translations/civ2-game-end/en-GB');
-  await import('../../translations/civ2-player/en-GB');
+  await import('../../packages/protocol/translations/en-GB');
   await import('../../translations/civ2-spaceship/en-GB');
 
   // A barbarian ship: told only on a square we have seen and see now: next to one of our cities (the engine gives a city

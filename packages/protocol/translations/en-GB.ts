@@ -36,3 +36,13 @@ i18next.addResources('en-GB', 'notification', {
     '$t(Generic.civilization-name.name, { "civilization": "{{player.civilization._}}", "ns": "default" }) spaceship construction cancelled.',
   'Spaceship.cancelled.title': 'Spaceship cancelled',
 });
+
+// A civil war, as en-GB has it where it differs from en.
+const the = (path: string): string =>
+  `the $t(Generic.civilization-name.plural, { "civilization": "{{${path}.civilization._}}", "ns": "default" })`;
+
+i18next.addResources('en-GB', 'notification', {
+  'Player.civil-war.unmet.body': `With their capital lost, ${the(
+    'loser'
+  )} have split in civil war, and a new civilisation rises from the ruins.`,
+});

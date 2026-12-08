@@ -113,6 +113,11 @@ i18next.addResources('en', 'ruleset', {
     'Computer players settle no nearer than 4 squares to your cities',
   'civ1-enhanced.crowding-keeps-city-spacing.description':
     'Above Chieftain, a computer player that knows fewer advances than you has its Settlers found cities up against yours, but no nearer than 4 squares to any city. In the original, they settle as near as 2 squares, and the nearer they are, the better the land has to be.',
+  // #125
+  'civ1-enhanced.civil-war-by-captor.name':
+    'Any empire can split in civil war, yours too',
+  'civ1-enhanced.civil-war-by-captor.description':
+    'A civilization with more than 4 cities that loses its capital to a weaker one splits in two: its farthest cities break away as a new civilization, with half the gold, and the two are at war. In the original, only a computer player’s empire splits, and only when it is stronger than you, whoever took the capital.',
   // #1008: the set, and the choice of level beneath it. The levels and the choice share their names with Civilization
   //  II's (`translations/civ2-barbarians`), and describe what each does in this game.
   'civ1-enhanced.barbarian-activity.name':
