@@ -309,13 +309,47 @@ export type WonderClear = {
   from?: number;
 };
 
+// How many points across and along a Wonder's site its ground's looked at (`siteGrid`): 0.065 apart at the most, on
+//  the largest of `WONDER_FOOTINGS`.
+const SITE_GRID = 5;
+
+/**
+ * The points of a grid across a site with `corners` (`siteFootprint`, in order round it), `SITE_GRID` each way, its
+ *  corners and edges among them: where its ground's looked at.
+ */
+export const siteGrid = (
+  corners: readonly (readonly [number, number])[]
+): [number, number][] => {
+  const [a, b, c, d] = corners as [
+      readonly [number, number],
+      readonly [number, number],
+      readonly [number, number],
+      readonly [number, number]
+    ],
+    points: [number, number][] = [];
+
+  for (let row = 0; row < SITE_GRID; row++) {
+    for (let column = 0; column < SITE_GRID; column++) {
+      const s = column / (SITE_GRID - 1),
+        t = row / (SITE_GRID - 1);
+
+      points.push([
+        (a[0] * (1 - s) + b[0] * s) * (1 - t) + (d[0] * (1 - s) + c[0] * s) * t,
+        (a[1] * (1 - s) + b[1] * s) * (1 - t) + (d[1] * (1 - s) + c[1] * s) * t,
+      ]);
+    }
+  }
+
+  return points;
+};
+
 /**
  * Where a Wonder's placeholder stands on its square at `place`: the largest of `WONDER_FOOTINGS` with room, facing the
  *  square's middle, where a unit stands: as near it as there's room, and at that distance as near north of it as
  *  there's room (or the way `clear` says to look from), so behind it where the largest fits there; on the square,
- *  with room to its edge, out of the water (or, `afloat`, in it), and clear of what `clear` says. None where nothing
- *  has room. It's tried no further out than a little past where a square reaches on any grid (a diamond's corners
- *  are 0.71 from its middle).
+ *  with room to its edge, out of the water (or, `afloat`, in it) across it (`siteGrid`), and clear of what `clear`
+ *  says. None where nothing has room. It's tried no further out than a little past where a square reaches on any grid
+ *  (a diamond's corners are 0.71 from its middle).
  */
 export const wonderSiteOn = (
   place: SprawlPlace,
@@ -344,7 +378,12 @@ export const wonderSiteOn = (
     // A road on its own, a line of no length: kept clear all round it.
     points = clear.lines
       .filter(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]) === 0)
-      .map(([a]) => a);
+      .map(([a]) => a),
+    // Whether the ground at a point is what it stands on: out of the water, or, afloat, in it.
+    grounded = ([gu, gv]: readonly [number, number]): boolean =>
+      clear.afloat === true
+        ? clear.ground(gu, gv) < 0
+        : clear.ground(gu, gv) >= 0;
 
   for (const paths of walking.filter(
     (each, index) => index === 0 || walking[0]!.length > 0
@@ -382,11 +421,10 @@ export const wonderSiteOn = (
               width: width + GAP * 2,
               depth: depth + GAP * 2,
             }).every(([cu, cv]) => place.owns(cu, cv)) &&
-            [at, ...corners, ...edges].every(([gu, gv]) =>
-              clear.afloat === true
-                ? clear.ground(gu, gv) < 0
-                : clear.ground(gu, gv) >= 0
-            ) &&
+            // Its middle, corners and edges' middles first, as most that fail do there; then a grid across it, so
+            //  no spit of land or inlet as wide as the grid's points are apart is under it (#1483).
+            [at, ...corners, ...edges].every(grounded) &&
+            siteGrid(corners).every(grounded) &&
             clear.taken.every(
               ([tu, tv, room]) => fromFootprint([tu, tv], corners) >= room + GAP
             ) &&
