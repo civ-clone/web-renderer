@@ -827,3 +827,16 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   for the longer ids.
 - Random-call counts, entity and field counts and rule counts are unchanged at every checkpoint, and turn 1 and turn 10's
   checksums and state hashes are as they were.
+
+## Accepted change: computer players know where each other's cities are (#1687)
+
+- **New rule (1257 → 1258 at every checkpoint):** a second `KnowsCity` rule, simple-ai-client's
+  `simple-ai-client:player/knows-city/computer-players`.
+- **Turn 1 is otherwise as it was** (checksum `fffab976`, state, 8600 random calls).
+- **Turn 10: the checksum (`ad1fdaf7` → `b1745cfa`), state hash and DTO hash move; nothing counted does.** Entity,
+  field and DTO sizes, random calls (8630) and the unit and city listings are the same: the computer players have
+  each other's unseen cities on their boards, and haven't yet acted differently for it.
+- **Turn 50: play has moved** (checksum `4147fb6e` → `c21a0a31`). Random calls 8811 → 8836, units 25 → 28, tile
+  improvements 13 → 10, fields 10046 → 10070, and different units stand in different places: the computer players
+  build attackers and march sooner.
+- The client transcript first differs around turn 13 of its 20, and is one message longer (341).

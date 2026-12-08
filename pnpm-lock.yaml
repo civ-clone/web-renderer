@@ -423,7 +423,7 @@ importers:
         version: https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/c7200edcba2764fe6457a29879706cf96fcf3611
       '@civ-clone/simple-ai-client':
         specifier: github:civ-clone/simple-ai-client
-        version: https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/0ec885a85cf5797985cc1c2f4fbcc100b55669de
+        version: https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/52fedc55f751816370952cea8d24f3fc83e4705f
       '@civ-clone/simple-world-generator':
         specifier: github:civ-clone/simple-world-generator
         version: https://codeload.github.com/civ-clone/simple-world-generator/tar.gz/15a7fdc268702f605c7fd38c21dda6e438658790
@@ -2957,9 +2957,9 @@ packages:
     resolution: {gitHosted: true, integrity: sha512-rgFyJYW4fcxJ0OrfzwpnICSRHtXHLohSeJO+UqNQzJ4hc7ygPXRT1YDwlGOMsMM5/px2ny6ChWBcnQut/bav4w==, tarball: https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/c7200edcba2764fe6457a29879706cf96fcf3611}
     version: 0.1.0
 
-  '@civ-clone/simple-ai-client@https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/0ec885a85cf5797985cc1c2f4fbcc100b55669de':
-    resolution: {gitHosted: true, integrity: sha512-hbg8heL9avV2JTo8Mz60ZlPUvOR/X2Sv/+D4SyvbXpsuZtp/ZMfOKqzJIUqMsXNY9jtaR83wd4cZzVe3XOJuIQ==, tarball: https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/0ec885a85cf5797985cc1c2f4fbcc100b55669de}
-    version: 0.1.47
+  '@civ-clone/simple-ai-client@https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/52fedc55f751816370952cea8d24f3fc83e4705f':
+    resolution: {gitHosted: true, integrity: sha512-nT8VG5KGnip78R6RBGOzrqlcd2McOW2P0cWdc75LPyexrRuiKMOUAzXyCVycAywZh+7LKxYS64CDQHGQQUR7yw==, tarball: https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/52fedc55f751816370952cea8d24f3fc83e4705f}
+    version: 0.1.48
 
   '@civ-clone/simple-world-generator@https://codeload.github.com/civ-clone/simple-world-generator/tar.gz/15a7fdc268702f605c7fd38c21dda6e438658790':
     resolution: {gitHosted: true, tarball: https://codeload.github.com/civ-clone/simple-world-generator/tar.gz/15a7fdc268702f605c7fd38c21dda6e438658790}
@@ -6861,7 +6861,7 @@ snapshots:
       '@civ-clone/core-world': 0.1.26
       '@civ-clone/core-yield': 0.1.6
       '@civ-clone/library-diplomacy': 0.1.5
-      '@civ-clone/simple-ai-client': https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/0ec885a85cf5797985cc1c2f4fbcc100b55669de
+      '@civ-clone/simple-ai-client': https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/52fedc55f751816370952cea8d24f3fc83e4705f
     transitivePeerDependencies:
       - encoding
       - supports-color
@@ -9491,7 +9491,7 @@ snapshots:
 
   '@civ-clone/models-realistic-cc0@https://codeload.github.com/civ-clone/models-realistic-cc0/tar.gz/c7200edcba2764fe6457a29879706cf96fcf3611': {}
 
-  '@civ-clone/simple-ai-client@https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/0ec885a85cf5797985cc1c2f4fbcc100b55669de':
+  '@civ-clone/simple-ai-client@https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/52fedc55f751816370952cea8d24f3fc83e4705f':
     dependencies:
       '@civ-clone/base-barbarians': 0.1.1
       '@civ-clone/base-city-happiness': 0.1.3
