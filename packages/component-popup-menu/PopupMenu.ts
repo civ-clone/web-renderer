@@ -118,7 +118,13 @@ export class PopupMenu extends Element {
       this.addClass('full-width');
     }
 
-    this.#targetPointerUpListener = () => this.remove();
+    // A press let go anywhere closes it, but for one on the menu's own box and not a row: the end of a drag of its
+    //  scrollbar, where its rows scroll (#1315).
+    this.#targetPointerUpListener = (event: Event) => {
+      if (event.target !== this.element()) {
+        this.remove();
+      }
+    };
 
     on(this.#options.target, 'pointerup', this.#targetPointerUpListener);
 
@@ -131,6 +137,10 @@ export class PopupMenu extends Element {
     this.element().style.setProperty(
       'max-height',
       `${Math.max(0, window.innerHeight - top)}px`
+    );
+    this.element().toggleAttribute(
+      'data-scrolls',
+      this.element().scrollHeight > this.element().clientHeight
     );
 
     if (this.#options.byKeyboard) {

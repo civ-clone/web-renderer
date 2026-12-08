@@ -1360,24 +1360,31 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
     view.innerHeight = 500;
     proto.getBoundingClientRect = () => ({ top: 120 } as DOMRect);
 
-    const capped = new PopupMenu({}, 0, 120, [
-      { label: 'One', action: () => {} },
-    ]);
+    let capped: PopupMenu;
 
-    if (had === undefined) {
-      delete proto.getBoundingClientRect;
-    } else {
-      Object.defineProperty(proto, 'getBoundingClientRect', had);
+    try {
+      capped = new PopupMenu({}, 0, 120, [{ label: 'One', action: () => {} }]);
+    } finally {
+      if (had === undefined) {
+        delete proto.getBoundingClientRect;
+      } else {
+        Object.defineProperty(proto, 'getBoundingClientRect', had);
+      }
+
+      view.innerHeight = innerHeight;
     }
-
-    view.innerHeight = innerHeight;
 
     expect(
       'the classic menu is no taller than the window has left under its top',
       capped.element().style.getPropertyValue('max-height'),
       '380px'
     );
-    capped.remove();
+
+    // Its scrollbar dragged and let go: a press that ends on the menu's own box, not a row, leaves it open.
+    pointer('pointerup', capped.element());
+    expect('a press let go on its scrollbar leaves it open', shown(), 1);
+    pointer('pointerup', document.body);
+    expect('one let go anywhere else closes it', shown(), 0);
 
     // A press on an item, as before: run, closed, and the focus left where it was.
     runs.length = 0;
