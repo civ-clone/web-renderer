@@ -66,7 +66,7 @@ const glslNumber = (value: number): string =>
  * The flames' material, for a stage to share between its chunks, clip at the poles and let go of: each point's own
  *  colour, in the haze in the distance as the land is. A point's colour's fourth number is how high over its tongue's
  *  foot it is, in the world's units, none at the foot: a tip flickers by it (`flickerAt`, by the wind's
- *  `flickerPhase`).
+ *  `flickerPhase`). So it's no measure of how solid a point is: drawn see-through, or tested by it, the feet would go.
  */
 export const fireMaterial = (wind: WindUniforms): MeshBasicMaterial => {
   const material = new MeshBasicMaterial({ vertexColors: true, fog: true });

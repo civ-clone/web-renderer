@@ -449,10 +449,18 @@ expect(
         'if (flickerPhase >= 0.0 && color.a > 0.0) {'
       ) > fireShader.vertexShader.indexOf('#include <begin_vertex>'),
       fireShader.vertexShader.includes('#include <begin_vertex>'),
+      // As `flickerAt` has it: each way's share of its height, how many times in a cycle, and its own step.
+      [
+        `transformed += color.a * vec3(`,
+        `${FLICKER.sway} * sin(6.2831853 * (${FLICKER.across}.0 * flickerPhase + flickerOwn)),`,
+        `${FLICKER.leap} * sin(6.2831853 * (${FLICKER.up}.0 * flickerPhase + flickerOwn * 3.0)),`,
+        `${FLICKER.sway} * sin(6.2831853 * (${FLICKER.along}.0 * flickerPhase + flickerOwn * 2.0))`,
+        'fract(sin(dot(position.xz, vec2(12.9898, 78.233))) * 43758.5453)',
+      ].every((line) => fireShader.vertexShader.includes(line)),
       fireShader.fragmentShader === ShaderLib.basic.fragmentShader,
       burning.customProgramCacheKey() !== glowing.customProgramCacheKey(),
     ],
-    [true, true, true, true, true, true]
+    [true, true, true, true, true, true, true]
   );
 
   // A set's plants', two models of different heights.
