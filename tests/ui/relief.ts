@@ -327,7 +327,8 @@ ids.forEach((topologyId) => {
     []
   );
 
-  // Surfaces: how much of each the ground is sums to 1 everywhere seen, and to 0 on a square never seen; and deep in a
+  // Surfaces: how much of each the ground is sums to 1 everywhere seen, and to 0 at the middle of a square never seen
+  //  (the land carried on into its edge has the land seen's, checked below); and deep in a
   //  square, its own terrain's surface is most of it, the sea's floor sand.
   const wrongSurface: string[] = [];
 
@@ -351,7 +352,7 @@ ids.forEach((topologyId) => {
   });
 
   expect(
-    `${topologyId}: each point's surfaces sum to 1, or to 0 on a square never seen; at a square's middle, its own terrain's surface is most of it, the sea's floor sand`,
+    `${topologyId}: each square's middle's surfaces sum to 1, or to 0 on a square never seen; there, its own terrain's surface is most of it, the sea's floor sand`,
     wrongSurface.slice(0, 3),
     []
   );
@@ -378,8 +379,13 @@ ids.forEach((topologyId) => {
   //  `UNDER_CLOUD.within` of land seen, and at sea level from `UNDER_CLOUD.flat`; never under sea level.
   const unseen = squares.filter(([x, y]) => unknown(x, y)),
     walls: string[] = [],
-    overCloud: string[] = [];
-  let carried = 0;
+    overCloud: string[] = [],
+    // Its surfaces: the land seen's at their edge, with no step, so its detail carries on; none where the cloud's
+    //  whole, from `UNDER_CLOUD.within`; never more than all of it.
+    surfaceSteps: string[] = [],
+    surfacedUnder: string[] = [];
+  let carried = 0,
+    surfacedAtEdge = 0;
 
   unseen.forEach(([x, y]) => {
     const [cu, cv] = layout.centre(x, y),
@@ -410,6 +416,19 @@ ids.forEach((topologyId) => {
 
         carried += inside.height > 0.01 ? 1 : 0;
 
+        const surfaceStep = Math.max(
+          ...inside.surfaces.map((share, at) =>
+            Math.abs(share - (outside.surfaces[at] ?? 0))
+          )
+        );
+
+        surfacedAtEdge +=
+          inside.surfaces.reduce((sum, share) => sum + share, 0) > 0.99 ? 1 : 0;
+
+        if (surfaceStep > 1e-5) {
+          surfaceSteps.push(`${x},${y} ${corner}@${along}: ${surfaceStep}`);
+        }
+
         if (step > 1e-6 || shade > 1e-5) {
           walls.push(`${x},${y} ${corner}@${along}: ${step} ${shade}`);
         }
@@ -433,6 +452,14 @@ ids.forEach((topologyId) => {
           ) {
             overCloud.push(`${x},${y} ${pu},${pv}: ${here} at ${from}`);
           }
+
+          const total = relief
+            .sample(pu, pv)
+            .surfaces.reduce((sum, share) => sum + share, 0);
+
+          if (total > 1 + 1e-9 || (from >= UNDER_CLOUD.within && total !== 0)) {
+            surfacedUnder.push(`${x},${y} ${pu},${pv}: ${total} at ${from}`);
+          }
         })
       );
     });
@@ -448,6 +475,12 @@ ids.forEach((topologyId) => {
       UNDER_CLOUD.ceiling < CLOUD_HEIGHT,
     ],
     [true, true, [], [], true]
+  );
+
+  expect(
+    `${topologyId}: the land carried on into a square never seen has the surfaces of the land seen at their edge, with no step, and none from ${UNDER_CLOUD.within} of it, where the cloud's whole`,
+    [surfacedAtEdge > 0, surfaceSteps.slice(0, 3), surfacedUnder.slice(0, 3)],
+    [true, [], []]
   );
 
   // A blob of squares never seen, a square and all beside it, among the pattern's: no step at any edge of one, whether

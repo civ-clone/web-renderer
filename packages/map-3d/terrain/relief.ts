@@ -2720,8 +2720,8 @@ export const createRelief = ({
           : ownSquare.colour;
 
     // Never seen (`UNDER_CLOUD`): the land seen beside it carries on under the cloud, as it's blended, so there's no
-    //  wall at the edge, brought under the cloud where it's whole, and to sea level further off; with no surface, as
-    //  the cloud's. Never under sea level, as no water's drawn over it.
+    //  wall at the edge, brought under the cloud where it's whole, and to sea level further off; with no surface
+    //  there, as the cloud's. Never under sea level, as no water's drawn over it.
     if (ownSquare.unknown) {
       const under = smooth(0, UNDER_CLOUD.within, fromSeen),
         flat = smooth(UNDER_CLOUD.flatFrom, UNDER_CLOUD.flat, fromSeen),
@@ -2743,7 +2743,17 @@ export const createRelief = ({
                 mixedBlue + (blue0 - mixedBlue) * flat,
               ]
             : ownSquare.colour,
-        surfaces: SURFACES.map(() => 0),
+        // The surfaces of the land seen beside it, which is all that's blended here, less and less as it goes under
+        //  the cloud and none where the cloud's whole: so a rock face or a snow cap at the edge doesn't end at a line,
+        //  and nothing's given away, as it's only what's been seen.
+        surfaces:
+          surfaced > 0
+            ? surfaces.map(
+                (share, at) =>
+                  mixed(surfaced, landSurfaced, share, landSurfaces[at] ?? 0) *
+                  (1 - under)
+              )
+            : SURFACES.map(() => 0),
         shore: 0,
         lake: 0,
         unseen: true,
