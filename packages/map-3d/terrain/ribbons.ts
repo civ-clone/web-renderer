@@ -10,6 +10,7 @@ import {
   MOUTH,
   PlacedCourse,
   RIVER_WIDTH,
+  SPRING,
   STEPS,
   alongOf,
   leavesForSea,
@@ -366,7 +367,16 @@ const waterAt = (
 
   const [off, along] = nearestOn(course, cu - u, cv - v),
     width = alongOf(course.widths, along),
-    deep = Math.max(0, 1 - off / Math.max(width, 1e-9)),
+    // Where it rises as a spring (`SPRING`), its pool's too, from its middle out to its edge.
+    [su, sv] =
+      course.spring === null ? [0, 0] : pointAlong(course, course.spring),
+    deep = Math.max(
+      0,
+      1 - off / Math.max(width, 1e-9),
+      course.spring === null
+        ? 0
+        : 1 - Math.hypot(cu - u - su, cv - v - sv) / SPRING.radius
+    ),
     start = course.levels[0] ?? 0,
     // How much the sea's its water is across here: none up a river. Down a mouth, from none at its square's middle to
     //  all of it where its level first comes down to the sea's (`meetsSea`, by the coast, halfway along it), smoothly along it
@@ -647,7 +657,16 @@ export const ribbonOf = (
     if (above(end) && (end === 0 || !course.mouth)) {
       const [pu, pv] = pointAlong(course, end);
 
-      shapes.push(...disc(u + pu, v + pv, widths[end] ?? 0));
+      // Its end, or where it rises there, a spring's pool (`SPRING`).
+      shapes.push(
+        ...disc(
+          u + pu,
+          v + pv,
+          end === course.spring
+            ? Math.max(SPRING.radius, widths[end] ?? 0)
+            : widths[end] ?? 0
+        )
+      );
     }
   });
 

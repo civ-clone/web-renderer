@@ -1352,6 +1352,16 @@ How plants are placed:
     On the debug page's worlds, rivers are short, up to about 8 squares draining; a long one on a real map widens more.
     Courses reach at least as far, and are listed under at least as many squares, as they did at 0.08, so what keeps
     off a river (a route along its bank) is told of it at least as far off.
+  - **Springs** (#1590, `SPRING`, `Course#spring`): where a river rises, its water's a round pool 0.1 out from its middle
+    rather than the river's end, 0.055 either side there. Relief says where (`refresh`), once it knows which way every
+    course flows: at a square only one course meets, which flows away from it; on a river that meets the sea or a lake
+    somewhere, as one that meets neither only drains to its lowest square for want of knowing where it goes; with every
+    square beside it seen, so it isn't a river running on into the unknown and its spring doesn't come and go as the
+    squares round it are found (it does come once its river's mouth is); and with nothing built on it, as a pond's. It's
+    water alone, laid and given its depth with the river's (`ribbonOf`, `waterOf`): the channel's bed is flat 0.26 out
+    from its end, so the land isn't cut again for it. What's laid on the land beside a river goes by the river's width
+    there, not the pool's. A square that's a river's end counts as changed when it's built on or cleared, so the pool
+    goes or comes then.
   - **Channel:** across its water and `FLOOR` (0.18, about the land's mesh's diagonal) past it, or past 0.08 where
     it's narrower (`bedWidthOf`), so a narrow river's channel is cut as it always was, the land is cut flat to its bed,
     so no triangle under its water rises over it, wherever the mesh's points fall. Its bank rises back to the land over

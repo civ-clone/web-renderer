@@ -1,0 +1,1 @@
+{"version":"0.1.0@c51ebc7c","date":"2026-12-08T00:29:17.000Z","localChanges":["A loading bar now shows while a saved game is loaded, a new world is built or artwork is fetched, when that takes more than a moment, filling up where there is something to count (#1715)."],"externalChanges":{}}
