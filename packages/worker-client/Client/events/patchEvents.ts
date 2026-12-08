@@ -764,6 +764,11 @@ export const registerPatchEvents = (
     ctx.patches.tile(goodyHut.tile())
   );
 
+  // A hut a global warming took (civ1-world, #365): its square may be one the warming left as it was.
+  on('goody-hut:removed', (goodyHut: GoodyHut) =>
+    ctx.patches.tile(goodyHut.tile())
+  );
+
   return () =>
     listeners.forEach(([event, listener]) => engine.off(event, listener));
 };

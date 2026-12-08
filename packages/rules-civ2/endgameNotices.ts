@@ -14,6 +14,7 @@ import {
   NotificationContext,
   NotificationTable,
   civilWarNotices,
+  globalWarmingNotices,
 } from '@civ-clone/ui-worker-client/workerRules';
 import {
   UnitRegistry,
@@ -135,24 +136,8 @@ export const endgameNotices = (
           : null,
     ],
 
-    // Global warming (civ2-city-improvement, on base-global-warming): news for every civilization. A warming says how
-    //  many of the squares we know have changed, not how many there are.
-    [
-      'world:global-warming-warning',
-      () => new Notification('World.global-warming-warning', {}, true),
-    ],
-    [
-      'world:global-warming',
-      (ctx: NotificationContext, warmings: number, changed: Tile[]) => {
-        const seen = changed.filter((tile: Tile) => ctx.hasSeen(tile)).length;
-
-        return new Notification(
-          seen === 0 ? 'World.global-warming.unseen' : 'World.global-warming',
-          { count: seen },
-          true
-        );
-      },
-    ],
+    // Global warming (civ2-city-improvement, on base-global-warming): the notices every rule set with it tells.
+    ...globalWarmingNotices,
 
     // A civil war (civ2-player, on base-civil-war): the notice every rule set with one tells.
     ...civilWarNotices,

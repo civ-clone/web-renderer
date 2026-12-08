@@ -98,8 +98,7 @@ const PLAYER_EVENTS: [
   ['respawned', 'player:respawned', (player) => player],
 ];
 
-// Counts for the game, one per event. Civil war (#125) and global warming (#365) are in no rule set yet, so nothing
-//  emits their events.
+// Counts for the game, one per event.
 const GAME_EVENTS: [counter: string, event: string][] = [
   ['barbarianRaidsAtSea', 'barbarians:raiders-at-sea'],
   ['barbarianUprisings', 'barbarians:uprising'],
