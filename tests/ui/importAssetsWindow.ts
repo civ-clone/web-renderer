@@ -35,7 +35,10 @@ import {
   currentUiTheme,
   uiThemes,
 } from '@civ-clone/ui-widgets/lib/theme';
-import ImportAssetsWindow from '@civ-clone/ui-menus/components/ImportAssetsWindow';
+import ImportAssetsWindow, {
+  provideImportFinisher,
+} from '@civ-clone/ui-menus/components/ImportAssetsWindow';
+import { currentProgress } from '@civ-clone/ui-platform/lib/progress';
 import LibraryWindow, {
   themeArtLine,
 } from '@civ-clone/ui-menus/components/LibraryWindow';
@@ -1037,6 +1040,34 @@ const run = async (): Promise<void> => {
         1,
       ]
     );
+    // Where the page can put an import to use as it is (#673), it does, and isn't reloaded.
+    let finished = 0;
+
+    provideImportFinisher(async (): Promise<void> => {
+      finished++;
+    });
+
+    expect(
+      'a finished import is put to use on the page as it is, where that can be, with no reload',
+      [await importWith([cvl()]), finished, reloads, currentProgress()],
+      ['Done!', 1, 1, null]
+    );
+
+    provideImportFinisher(async (): Promise<void> => {
+      throw new Error('could not be read again');
+    });
+    logged.length = 0;
+
+    await importWith([cvl()]);
+
+    expect(
+      'and one that cannot be is used by a new page after all, with nothing left waited for',
+      [reloads, logged.length > 0, currentProgress()],
+      [2, true, null]
+    );
+
+    provideImportFinisher(null);
+
     expect(
       "the key the music reads it from is its manifest's storage with the file's name (#1106)",
       [
@@ -2564,7 +2595,7 @@ const run = async (): Promise<void> => {
       chooseMapTileset('square', '');
       library.close();
 
-      // During a game (#1118): nothing is imported, as an import loads the page again, which says why; and a set whose
+      // During a game (#1118): nothing is imported, as an import goes back to the menu, which says why; and a set whose
       //  sheet can't be fetched isn't chosen, as the map would be drawn with sprites that aren't there, and says so.
       {
         const inGame = new LibraryWindow({}, { inGame: true });
@@ -2598,7 +2629,7 @@ const run = async (): Promise<void> => {
           [
             true,
             false,
-            'Art and sound are imported from the main menu, as importing loads the page again, which would end this game.',
+            'Art and sound are imported from the main menu, as importing goes back to it, which would end this game.',
             '',
             'Couldn’t be loaded',
           ]

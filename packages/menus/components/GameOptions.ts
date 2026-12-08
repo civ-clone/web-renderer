@@ -673,11 +673,11 @@ export class GameOptions extends Window {
           t('GameOptions.new-cities-build-defender')
         ),
         // Whether the tileset's sprites are imported, and the library, which the main menus and the game's menu open
-        //  too (#749, #1063, #1118). During a game it imports nothing, as an import reloads the page.
+        //  too (#749, #1063, #1118). During a game it imports nothing, as an import goes back to the main menu.
         ...(hasFeature('assetsInOptions') ? [assetsRow(portal !== null)] : [])
       ),
-      // From the main menu it must be closed before a game can start: its Interface and the library reload the page,
-      //  which they only do with no game to lose.
+      // From the main menu it must be closed before a game can start: its Interface reloads the page, and an import
+      //  draws the menu again, which they only do with no game to lose.
       { modal: portal === null }
     );
 

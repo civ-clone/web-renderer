@@ -47,7 +47,7 @@ import {
 //  It replaces Import assets: the imports are each set's own (`ImportAssetsWindow`), in any order (#1063). It opens
 //  before a game (the main menus, and Options) and during one (the game's menu, and Options, #1118). During a game the
 //  map is drawn with the art chosen for its grid at once, and a theme with other interface art carries the game over to
-//  a new page (`chooseUiTheme`); but nothing is imported, as an import loads the page again, which would lose the
+//  a new page (`chooseUiTheme`); but nothing is imported, as an import goes back to the menu, which would lose the
 //  game.
 
 /** Whose work a set is made from: a work, its author, where it is, and its licence. */

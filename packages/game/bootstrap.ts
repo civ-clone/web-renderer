@@ -5,6 +5,7 @@ import GameOverWindow from '@civ-clone/ui-reports/components/GameOverWindow';
 import { forgetCivilopedia } from '@civ-clone/ui-reports/components/Civilopedia';
 import { ObserverState } from '@civ-clone/ui-protocol/observer';
 import titleScreen from '@civ-clone/ui-menus/components/titleScreen';
+import { provideImportFinisher } from '@civ-clone/ui-menus/components/ImportAssetsWindow';
 import {
   PendingLoad,
   handOverSave,
@@ -192,6 +193,16 @@ export class Renderer {
     if (isReplaceable(transport)) {
       provideMainMenuReturn((): void => this.#reopen(null));
       provideSaveLoader((load): void => this.#reopen(load));
+      // And what an import wrote is put to use the same way: read again as it was when the page started, then the
+      //  menu drawn again with it. Imports are only made from the menu, so there's no game to leave.
+      provideImportFinisher(async (): Promise<void> => {
+        await installPacks();
+        // An ASOUND.CVL that came with it is there to be played: where another was playing, the music starts over
+        //  with this one.
+        await music.init();
+
+        this.#reopen(null);
+      });
     }
 
     await this.#open(await readPendingSave(), true);

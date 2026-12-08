@@ -8,12 +8,28 @@ import {
 import Window, { WindowOptions } from '@civ-clone/ui-component-window/Window';
 import { allowLeaving } from '@civ-clone/ui-component-window/leaveGuard';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
+import { beginProgress } from '@civ-clone/ui-platform/lib/progress';
 import { button } from '@civ-clone/ui-component-button/button';
 import { h } from '@civ-clone/ui-widgets/lib/html';
 import { s, t as textNode } from '@dom111/element';
 import { t } from 'i18next';
 
 // One set's import (#1063), opened from the library: that set's instructions, and only its files taken.
+
+/** Puts what an import wrote to use on the page as it is, and resolves once it's in use. */
+export type ImportFinisher = () => Promise<void>;
+
+let finish: ImportFinisher | null = null;
+
+/**
+ * Has a finished import put to use by `finisher` from now on, on this page (#673): or, given null, by reloading the
+ *  page, as one that can't start again without a new one still does.
+ */
+export const provideImportFinisher = (
+  finisher: ImportFinisher | null
+): void => {
+  finish = finisher;
+};
 
 /** The extensions of `pack`'s files, as the file input's `accept` takes them: `.PIC`, say. */
 const extensionsOf = (pack: PackImport): string =>
@@ -239,7 +255,7 @@ export class ImportAssetsWindow extends Window {
   }
 
   /**
-   * Extracts the sprites from `files`, the set's own, stores them, and reloads the page to use them. Rejects with what
+   * Extracts the sprites from `files`, the set's own, stores them, and has the page use them, as it is where it can (#673) and reloaded otherwise. Rejects with what
    *  went wrong, which `handleFileUpload` shows.
    */
   async #import(files: File[]): Promise<void> {
@@ -304,7 +320,28 @@ export class ImportAssetsWindow extends Window {
       return;
     }
 
-    // We need to reprocess everything and this is the lazy way...
+    // Everything drawn so far was drawn without it: on this page where that can be put right (#673), with the loading
+    //  bar saying so (#1715) while the art is read again, and otherwise by a new page.
+    if (finish !== null) {
+      // Nothing for the player to reload.
+      this.#progressInformation.innerText = t('ImportAssetsWindow.done-here');
+
+      const using = beginProgress('Loading.imported');
+
+      try {
+        await finish();
+      } catch (error) {
+        console.error(error);
+
+        allowLeaving();
+        location.reload();
+      } finally {
+        using.end();
+      }
+
+      return;
+    }
+
     allowLeaving();
 
     location.reload();
