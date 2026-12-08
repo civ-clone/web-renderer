@@ -182,11 +182,11 @@ ${shader.fragmentShader
   vec4 surface = vec4(0.0);
   vec3 groundTilt = vec3(0.0);
   ${layers}
-  // Fading to none (the colour alone) as the ground nears a square never seen, whose points have no surface.
+  // Fading to none (the colour alone) on a square never seen, as its ground goes under the cloud and has less of one.
   surface = surface / max(surfaceTotal, 1.0) + max(0.0, 1.0 - surfaceTotal) * vec4(0.5, 0.5, 0.5, roughness);
   groundTilt /= max(surfaceTotal, 1.0);
-  // Where the land lies (\`terrain/cover.ts\`): bare rock where it's steep, snow high up, wet at the waterline. Not on a
-  //  square never seen, whose ground is the cloud's.
+  // Where the land lies (\`terrain/cover.ts\`): bare rock where it's steep, snow high up, wet at the waterline. Less on a
+  //  square never seen, as it goes under the cloud, and none where the cloud's whole.
   float seen = min(surfaceTotal, 1.0);
   // How much of its surface is rock already (\`SURFACES\`: grass, plains, sand, rock, then the rest), so rock covers it
   //  as steeply as a mountain's, or only steeper ground on land that isn't rock (\`COVER.softFrom\`).

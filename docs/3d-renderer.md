@@ -610,13 +610,18 @@ blended across squares.
       the land seen, where the cloud's whole; and it all comes down to sea level from 0.4 to 0.55 (`UNDER_CLOUD` in
       `relief.ts`), as land seen nowhere near is. Never under sea level, as no water's drawn over it, so beside the
       sea it's as high as it was, at sea level, though its colour now takes a little of the sea's floor's, under the
-      cloud's edge, darkening as it goes.
+      cloud's edge, turning to land never seen's as it goes.
     - **Rivers** beside it cut the land carried on as they cut the land seen, but not under sea level, so there's no
       wall where one runs by the edge either.
-    - **Its colour** carries on too, darkening to the colour of land never seen as it comes down. It has no surface,
-      as before, so the detail fades out across the edge, and with it the rock, snow and wet ground by where the land
-      lies (§4.3): a snow cap or a rock face at the edge ends over a step of the mesh, and the slope carried on past
-      it is the terrain's colour alone.
+    - **Its colour** carries on too, turning to the colour of land never seen as it comes down.
+    - **Its surfaces** (#1416) are those of the land seen beside it at their edge, and it's as wet (`shore`), with no
+      step; less and less as it goes under the cloud, as smoothly as its height comes down, and none from 0.3, where
+      the cloud's whole. Not wet where it's the sea's floor carried on, held at sea level with no water over it,
+      which would be a dark, shining band at the cloud's edge: dry there, and as wet as the land seen only from 0.01
+      over the sea's level (`UNDER_CLOUD.dry`), so less wet than it across the edge on a beach's last hundredth. So
+      the detail, and with it the rock, snow and wet ground by where the land lies (§4.3), carries on down the slope
+      and fades out under the cloud: a snow cap or a rock face at the edge no longer ends at a line, with a slope of
+      plain colour past it.
     - **Only what's seen:** the height and colour it's given are those of the squares seen within the blend's reach,
       so nothing of its own is given away.
     - **Cost:** only a square never seen with one seen beside it, across an edge or a corner, is blended, and only
@@ -630,9 +635,15 @@ blended across squares.
       its edge, and wherever else land carried on is blended from it, which `refresh()` doesn't list: `Land` rebuilds
       over its own reach round each square it does list (`Land#reach`, 4 to 5), which takes them in, and the relief
       suite checks squares revealed a few at a time leave the land as if made afresh.
-    - **Still seen:** a dark strip along the far side of land seen at the cloud's edge, as before. It looks to be the
-      ground under the cloud's edge, darkening to the colour of land never seen, seen past it: the cloud's 0.18 up,
-      so from the side, its edge is over land seen.
+    - **The colour of land never seen** (#1416) is a light grey (`#a9b3c2`), where it was near black (`#1b1f24`).
+      The cloud's 0.18 up, so from the side its edge is over land seen, and the ground under it shows past the edge:
+      dark, that was a strip about a fifth of a square wide along the far side of land seen. Lit as the land is, the
+      grey is a little darker than the cloud, which isn't lit, so it reads as the cloud's shaded foot rather than
+      matching it. Land seen takes a little of this colour at the edge too, as it's blended with the squares beside it
+      whether they've been seen or not, so it pales towards the cloud where it used to darken.
+    - **Still seen:** beside the sea, a dark strip at the cloud's edge. No water's drawn over land never seen, which
+      is held at sea level there, so past the water's edge it's bare ground carrying on the colour of the sea's floor,
+      seen where the cloud's still thin.
 - **Deterministic:** the same squares always give the same land. Every random choice is seeded from the square's
   co-ordinates.
 
@@ -752,7 +763,8 @@ blended across squares.
     copy of the world has the same detail and neither its seam nor a chunk's border has one. The bumps tilt the light
     along the ground's own slope. Far off, the detail's smaller copies even out to the colour, and each surface's own
     roughness: snow and mud shinier than before, rock a little, where all land was as rough. A square never seen has
-    no surface, and lends none to its neighbours; the detail fades out towards it.
+    no surface of its own, and lends none to its neighbours; the land seen's carries on into its edge and fades out
+    under the cloud (§4.1).
   - **Rock laid from three sides** (triplanar): from above, from the east or west and from the north or south, each
     weighed by how squarely the ground faces it (`rockFacing`, `COVER.rockFaces` and `COVER.rockSharp` in
     `cover.ts`).

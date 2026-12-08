@@ -327,7 +327,8 @@ ids.forEach((topologyId) => {
     []
   );
 
-  // Surfaces: how much of each the ground is sums to 1 everywhere seen, and to 0 on a square never seen; and deep in a
+  // Surfaces: how much of each the ground is sums to 1 everywhere seen, and to 0 at the middle of a square never seen
+  //  (the land carried on into its edge has the land seen's, checked below); and deep in a
   //  square, its own terrain's surface is most of it, the sea's floor sand.
   const wrongSurface: string[] = [];
 
@@ -351,7 +352,7 @@ ids.forEach((topologyId) => {
   });
 
   expect(
-    `${topologyId}: each point's surfaces sum to 1, or to 0 on a square never seen; at a square's middle, its own terrain's surface is most of it, the sea's floor sand`,
+    `${topologyId}: each square's middle's surfaces sum to 1, or to 0 on a square never seen; there, its own terrain's surface is most of it, the sea's floor sand`,
     wrongSurface.slice(0, 3),
     []
   );
@@ -378,8 +379,14 @@ ids.forEach((topologyId) => {
   //  `UNDER_CLOUD.within` of land seen, and at sea level from `UNDER_CLOUD.flat`; never under sea level.
   const unseen = squares.filter(([x, y]) => unknown(x, y)),
     walls: string[] = [],
-    overCloud: string[] = [];
-  let carried = 0;
+    overCloud: string[] = [],
+    // Its surfaces: the land seen's at their edge, with no step, so its detail carries on; none where the cloud's
+    //  whole, from `UNDER_CLOUD.within`; never more than all of it.
+    surfaceSteps: string[] = [],
+    surfacedUnder: string[] = [];
+  let carried = 0,
+    surfacedAtEdge = 0,
+    wetAtEdge = 0;
 
   unseen.forEach(([x, y]) => {
     const [cu, cv] = layout.centre(x, y),
@@ -410,6 +417,31 @@ ids.forEach((topologyId) => {
 
         carried += inside.height > 0.01 ? 1 : 0;
 
+        // And as wet (`shore`), where the land seen is over the sea's level (by `UNDER_CLOUD.dry`): carried on from
+        //  the sea's floor it's dry, with no water over it.
+        const ashore = outside.height >= UNDER_CLOUD.dry;
+
+        wetAtEdge += ashore && inside.shore > 0.05 ? 1 : 0;
+
+        // Checked on a square in the sea below, as this world may have none beside it.
+        if (outside.height < -1e-6 && inside.shore > 1e-6) {
+          surfaceSteps.push(`${x},${y} ${corner}@${along}: wet at the sea`);
+        }
+
+        const surfaceStep = Math.max(
+          ashore ? Math.abs(inside.shore - outside.shore) : 0,
+          ...inside.surfaces.map((share, at) =>
+            Math.abs(share - (outside.surfaces[at] ?? 0))
+          )
+        );
+
+        surfacedAtEdge +=
+          inside.surfaces.reduce((sum, share) => sum + share, 0) > 0.99 ? 1 : 0;
+
+        if (surfaceStep > 1e-5) {
+          surfaceSteps.push(`${x},${y} ${corner}@${along}: ${surfaceStep}`);
+        }
+
         if (step > 1e-6 || shade > 1e-5) {
           walls.push(`${x},${y} ${corner}@${along}: ${step} ${shade}`);
         }
@@ -433,6 +465,18 @@ ids.forEach((topologyId) => {
           ) {
             overCloud.push(`${x},${y} ${pu},${pv}: ${here} at ${from}`);
           }
+
+          const total = relief
+            .sample(pu, pv)
+            .surfaces.reduce((sum, share) => sum + share, 0);
+
+          // All of them at the edge, less as smoothly as the land comes under the cloud, none from `within`.
+          const t = Math.min(1, from / UNDER_CLOUD.within),
+            kept = 1 - t * t * (3 - 2 * t);
+
+          if (Math.abs(total - kept) > 1e-6) {
+            surfacedUnder.push(`${x},${y} ${pu},${pv}: ${total} at ${from}`);
+          }
         })
       );
     });
@@ -448,6 +492,17 @@ ids.forEach((topologyId) => {
       UNDER_CLOUD.ceiling < CLOUD_HEIGHT,
     ],
     [true, true, [], [], true]
+  );
+
+  expect(
+    `${topologyId}: the land carried on into a square never seen has the surfaces of the land seen at their edge and, over the sea's level, is as wet, with no step, but dry beside the sea; less as it goes under the cloud, and none from ${UNDER_CLOUD.within} of it, where the cloud's whole`,
+    [
+      surfacedAtEdge > 0,
+      wetAtEdge > 0,
+      surfaceSteps.slice(0, 3),
+      surfacedUnder.slice(0, 3),
+    ],
+    [true, true, [], []]
   );
 
   // A blob of squares never seen, a square and all beside it, among the pattern's: no step at any edge of one, whether
@@ -2110,6 +2165,52 @@ ids.forEach((topologyId) => {
     [true, true, true]
   );
 }
+
+// A square never seen in the sea (#1416): the sea's floor carried on into it is held at sea level, with no water over
+//  it, and is dry (`UNDER_CLOUD.dry`), not wet as the shore is, though all that's seen round it is water; while the
+//  floor seen beside it is as wet as can be.
+ids.forEach((topologyId) => {
+  const topology = topologyFor({ width, height, topologyId }),
+    layout: GroundLayout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    atSea = createRelief({
+      layout,
+      source: sourceFor(topology, (x, y) =>
+        x === 4 && y === 4 ? 'Unknown' : 'Ocean'
+      ),
+    }),
+    [cu, cv] = layout.centre(4, 4),
+    inside: ReturnType<typeof atSea.sample>[] = [];
+
+  for (let du = -0.5; du <= 0.5; du += 0.05) {
+    for (let dv = -0.5; dv <= 0.5; dv += 0.05) {
+      const [tx, ty] = layout.tileAt(cu + du, cv + dv);
+
+      if (tx === 4 && ty === 4) {
+        inside.push(atSea.sample(cu + du, cv + dv));
+      }
+    }
+  }
+
+  expect(
+    `${topologyId}: a square never seen in the sea is at sea level and dry all over, though its edge has the sea floor's surface; the floor seen beside it is wet`,
+    [
+      inside.length > 50,
+      inside.every(({ unseen }) => unseen),
+      inside.every(({ height: high }) => high === 0),
+      inside.some(
+        ({ surfaces }) => surfaces.reduce((sum, share) => sum + share, 0) > 0.5
+      ),
+      Math.max(...inside.map(({ shore }) => shore)),
+      atSea.sample(...layout.centre(5, 4)).shore > 0.9,
+    ],
+    [true, true, true, true, 0, true]
+  );
+});
 
 // A swamp's pools (`POOLS`, #1366), on every grid: among grassland, a lone square of swamp, a 3 by 3 block, and a block
 //  built on at its middle. Some of each swamp lies under the water, its water a lake's; its middle's dry, where a unit
