@@ -3337,16 +3337,16 @@ mapEvent:
   - It begins once the map's all there: nothing being built, no cloud clearing, every set of models in or given up on,
     the camera still, the page in sight. Each trial is drawn every frame for half a second, then timed for a second and
     a half by how far apart the browser's frames begin, which shows a slow graphics card as the script's own time
-    doesn't. The middle frame counts. A frame that builds something, or has the camera moving, has it timed again from
-    there, so each trial draws the same view.
+    doesn't. The middle frame counts. A frame that leaves something to build, or has the camera moving, has it timed
+    again from there, so each trial draws the same view.
   - A frame over a second late has it timed again too, as the page was probably out of sight; but the third such in a
     trial is taken as how slow it is, or a map drawing a frame every few seconds would be timed for ever.
   - Under 45 frames a second at High, Low is timed next, not Medium. Where Low is no faster by 15%, High is kept and
     nothing's said: a browser holding its frames to 30 a second (a phone saving its battery, a 30 Hz screen) draws no
     faster for drawing less, and neither does a machine slow at something else.
-  - Otherwise High is timed a second time, as its first was while the game was starting, when the page is busiest:
-    at 45 now, it's kept and nothing's said. Still slow, Medium is timed, and kept where it reaches 45, and Low where
-    it doesn't.
+  - Otherwise High is timed a second time, as its first was while the game was starting, when the page is busiest: at 45
+    now, or no slower than Low after all, it's kept and nothing's said. Still slow, Medium is timed, and kept where it
+    reaches 45, and Low where it doesn't.
   - While it's timed, what's drawn is the map's alone (`#trial`): nothing's kept and Options isn't told. Done, the
     page keeps it (`keepMeasuredQuality`), and where that's less than High the player's told once, with where to
     change it, in a window that waits its turn among the game's notices as the help does (`sayLater`), so it never

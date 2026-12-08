@@ -5047,6 +5047,8 @@ export class MapView3D implements MapRenderer {
 
     if (
       measuring ||
+      // Models just come, with the timing still to begin: a frame without them coming, for it to begin at.
+      (arrived && this.#measure !== null) ||
       this.#land.pending() > 0 ||
       this.#land.overlaysPending() > 0 ||
       this.#walks.size() > 0 ||

@@ -138,11 +138,16 @@ expect(
     nextTrial({ high: 30, low: 60 }),
     nextTrial({ high: 30, low: 60, again: least }),
     nextTrial({ high: 30, low: 60, again: least - 1 }),
+    // Slow the first time only for the game starting, with frames held to 30 a second: the least is no faster.
+    nextTrial({ high: 10, low: 30, again: 30 }),
+    nextTrial({ high: 0.5, low: 30, again: 30 / gain + 0.1 }),
   ],
   [
     { time: 'high', as: 'again' },
     { keep: 'high' },
     { time: 'medium', as: 'medium' },
+    { keep: 'high' },
+    { keep: 'high' },
   ]
 );
 expect(

@@ -90,7 +90,7 @@ export type Trial = Quality | 'again';
  *  holding its frames to 30 a second (a phone saving its battery, a 30 Hz screen) draws no faster for drawing less,
  *  and neither does a machine slow at something else, so where the least is no faster by `MEASURING.gain`, everything's
  *  kept. Then everything's timed again, as it was first timed while the game was starting, when the page is at its
- *  busiest: fast enough now, it's kept. Otherwise the most that's fast enough is kept, or the least where neither is.
+ *  busiest: fast enough now, or as fast as the least after all, it's kept. Otherwise the most that's fast enough is kept, or the least where neither is.
  */
 export const nextTrial = (
   timed: Readonly<Partial<Record<Trial, number>>>
@@ -117,7 +117,8 @@ export const nextTrial = (
     return { time: 'high', as: 'again' };
   }
 
-  if (again >= MEASURING.least) {
+  // Fast enough now; or, timed fairly, the least is no faster than it after all, as frames held back would be.
+  if (again >= MEASURING.least || low < again * MEASURING.gain) {
     return { keep: 'high' };
   }
 
