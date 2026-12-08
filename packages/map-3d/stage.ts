@@ -2081,7 +2081,9 @@ export const createStage: StageFactory = (
           const drawn = new Mesh(geometry, material),
             gridLines = new Mesh(geometry, lines);
 
-          drawn.castShadow = true;
+          // Flat land, as what's never been seen far from any that has is, has nothing to shade: it's left out of
+          //  the sun's shadow map, which every such chunk the sun's box takes in would otherwise be drawn into again.
+          drawn.castShadow = !mesh.flat;
           drawn.receiveShadow = true;
           // After the sea and before the square under the pointer's light (`GRID_ORDER`), as each is seen through.
           gridLines.renderOrder = GRID_ORDER;

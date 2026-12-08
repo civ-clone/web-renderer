@@ -637,6 +637,11 @@ blended across squares.
       the debug world's land, on the square grid, is quicker with most of it unseen (about 60 ms rather than 100 with
       none seen, 196 rather than 208 with a fifth), about the same with a third seen, a few per cent slower from half
       (about 380 ms rather than 363), as the points carried on are blended, and the same with all of it seen.
+    - **Drawn:** a chunk that's flat and the same at every point, as one all of land never seen made flat is, is
+      drawn as a fan of triangles from its middle to each step of its border (`flatIndices`, `ChunkMesh#flat`): about
+      500 triangles rather than 33,000, and looking the same. Every point on its border is still a triangle's corner,
+      so it meets the next chunk's edge point for point. It has nothing to shade, so it casts no shadow, and isn't
+      drawn into the sun's shadow map.
     - **Refreshed:** a square seen changes the land carried on into squares never seen beside it, up to 0.55 past
       its edge, and wherever else land carried on is blended from it, which `refresh()` doesn't list: `Land` rebuilds
       over its own reach round each square it does list (`Land#reach`, 4 to 5), which takes them in, and the relief
@@ -3276,6 +3281,25 @@ mapEvent:
 
 **Budget at Medium:** 300 draw calls, 2 million triangles and 512 MB of GPU memory, measured by a stats overlay in
 debug mode.
+
+- **Measured:** `tools/map-bench.js` times the built game's map in Chrome with its GPU, on a saved game: frames a
+  second, script time a frame, draw calls and triangles, standing still, panning, zoomed out and turning, and the
+  triangles by shader and by what they're drawn into. `--reveal` shows the whole world first, by the cheat menu's
+  Reveal Map, as a late game's usually all explored. `tools/cpu-profile-summary.js` reads the profiles it takes.
+- **Where it stands** (2026-12-08, a hex world at turn 225, an M2 Pro, 1880 by 800 at 2 device pixels, the
+  production build), panning:
+
+  |                              | Draw calls | Triangles | Script a frame |
+  | ---------------------------- | ---------- | --------- | -------------- |
+  | As played, at the first zoom | 266        | 2.0M      | 3 ms           |
+  | As played, zoomed right out  | 1,224      | 11.3M     | 8 ms           |
+  | Revealed, at the first zoom  | 585        | 5.9M      | 8 ms           |
+  | Revealed, zoomed right out   | 4,441      | 47M       | 41 ms          |
+
+  - Revealed and zoomed right out it's well over budget, at about 23 frames a second. Over half its triangles are
+    the sun's shadow pass (27M): the plants' (16.5M in 1,003 draw calls) and the land's and what's laid on it (9.6M
+    in 332, where 102 chunks are on the screen). Its script time is three.js's own, walking a scene of thousands of
+    objects each frame.
 
 ---
 

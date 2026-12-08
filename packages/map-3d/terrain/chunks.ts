@@ -46,6 +46,9 @@ export type ChunkMesh = {
   // 1 at each point on a square never seen, and 0 elsewhere, for the cloud over them, and the grid's lines not on them.
   unseen: Float32Array;
   indices: Uint32Array;
+  // Whether it's flat and the same at every point, with no river's water, as land never seen far from any that has been
+  //  is: drawn as a fan (`flatIndices`), and with nothing to shade, left out of the sun's shadows.
+  flat: boolean;
   // The water of the rivers whose courses start in the chunk, relative to its corner, as the land's points are, and how
   //  white it is at each point (`foamAt`); or none.
   river: {
@@ -150,6 +153,32 @@ export const coursesNear = (
         )
     )
   );
+};
+
+/**
+ * The triangles of a chunk that's flat and the same at every point, `stepsU` cells across and `stepsV` down: a fan from
+ *  a point in its middle to each pair of points along its border, wound to face up as its cells' are. Every point on
+ *  its border is still a triangle's corner, so its edge meets the next chunk's point for point, with no gaps between
+ *  them, whichever way that one's drawn.
+ */
+export const flatIndices = (stepsU: number, stepsV: number): Uint32Array => {
+  const point = (a: number, b: number): number => b * (stepsU + 1) + a,
+    middle = point(Math.floor(stepsU / 2), Math.floor(stepsV / 2)),
+    // Round its border the way its cells' triangles are wound: down its left, along its bottom, up its right, and back
+    //  along its top.
+    border = [
+      ...Array.from({ length: stepsV }, (_, b) => point(0, b)),
+      ...Array.from({ length: stepsU }, (_, a) => point(a, stepsV)),
+      ...Array.from({ length: stepsV }, (_, b) => point(stepsU, stepsV - b)),
+      ...Array.from({ length: stepsU }, (_, a) => point(stepsU - a, 0)),
+    ],
+    indices = new Uint32Array(border.length * 3);
+
+  border.forEach((from, at) =>
+    indices.set([middle, from, border[(at + 1) % border.length]!], at * 3)
+  );
+
+  return indices;
 };
 
 /** The mesh of the chunk `i` across and `j` down. */
@@ -326,6 +355,20 @@ export const buildChunk = (
     }
   });
 
+  // A chunk that's the same at every point, as land never seen far from any that has been is, with no river's water:
+  //  drawn as a fan round its middle (`flatIndices`), which looks the same with far fewer triangles.
+  const flat =
+    ribbon.indices.length === 0 &&
+    heights.every((each) => each === heights[0]) &&
+    [colours, surfacesA, surfacesB].every((values) => {
+      const each = values.length / points;
+
+      return values.every((value, at) => value === values[at % each]);
+    }) &&
+    [shore, lake, mouth, unseen].every((values) =>
+      values.every((value) => value === values[0])
+    );
+
   return {
     u: originU,
     v: originV,
@@ -338,7 +381,8 @@ export const buildChunk = (
     lake,
     mouth,
     unseen,
-    indices,
+    indices: flat ? flatIndices(stepsU, stepsV) : indices,
+    flat,
     river:
       ribbon.indices.length === 0
         ? null
