@@ -483,6 +483,15 @@ export class CameraInput {
     this.#zoomAbout(steps, this.#at(event));
   }
 
+  /**
+   * Zooms `steps` about a point on the page, as the wheel there would: for what's heard off the canvas, as the wheel
+   *  over a city screen's opening is (#1692).
+   */
+  zoomAt(steps: number, point: { clientX: number; clientY: number }): void {
+    this.#glide.stop();
+    this.#zoomAbout(steps, this.#at(point));
+  }
+
   #zoomAbout(steps: number, pointer: [number, number]): void {
     const orbit = this.#target.orbit(),
       look = this.#target.lookHeight(),

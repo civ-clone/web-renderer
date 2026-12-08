@@ -399,10 +399,13 @@ export class MapView3D implements MapRenderer {
   //  on, and the wheel's turns counted as the map's own are (`WheelTurn`).
   #wheelOn: HTMLElement | null = null;
   #heldWheel = new WheelTurn();
-  // While the city's shown there, the wheel brings the camera nearer or draws it back, about the city, as `z` and its
-  //  keys do (`zoomBy`), and scrolls nothing; where the screen draws its own map, it's the page's, as it was.
+  // While the city's shown there, the wheel brings the camera nearer or draws it back, about the opening's middle,
+  //  so the city's squares stay round it wherever the opening is on the map (`CameraInput#zoomAt`), and scrolls
+  //  nothing; where the screen draws its own map, it's the page's, as it was.
   #wheelOverOpening = (event: Event): void => {
-    if (!this.#held?.shown) {
+    const held = this.#held;
+
+    if (!held?.shown) {
       return;
     }
 
@@ -411,7 +414,12 @@ export class MapView3D implements MapRenderer {
     const steps = this.#heldWheel.turned(event as WheelEvent, null);
 
     if (steps !== 0) {
-      this.zoomBy(steps);
+      const { left, top, width, height } = held.opening.getBoundingClientRect();
+
+      this.#input.zoomAt(steps, {
+        clientX: left + width / 2,
+        clientY: top + height / 2,
+      });
     }
   };
   // Whether the camera's being moved to show a city in its screen's opening, or back from it: not by the player.

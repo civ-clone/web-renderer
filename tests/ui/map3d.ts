@@ -6111,47 +6111,105 @@ expect(
     );
 
     // The wheel over the opening (#1692), where it lands on the squares' buttons: it brings the camera nearer while
-    //  the city's shown there, and scrolls nothing; where the screen draws its own map, with no opening, it's left to
-    //  the page; and once the screen's closed, it's no longer heard.
+    //  the city's shown there, about the opening's middle, so what's in an opening off the map's middle stays
+    //  round its own, and scrolls nothing; where the screen draws its own map, with no opening, it's left to the page; drawn
+    //  again with another opening, the one before is no longer heard; nor is either once the screen's closed.
     {
       const wheeling = hovered.portal.holdCity(),
-        turn = (): [boolean, boolean] => {
+        turnOver = (over: HTMLElement): [boolean, boolean] => {
           const before = hovered.orbit().distance,
             event = Object.assign(
               new Event('wheel', { cancelable: true, bubbles: true }),
               { deltaMode: 0, deltaY: -120, ctrlKey: false }
             );
 
-          opening.dispatchEvent(event);
+          over.dispatchEvent(event);
           runFrames();
 
           return [event.defaultPrevented, hovered.orbit().distance < before];
-        };
+        },
+        // Where the city's own button is in the opening: its middle.
+        cityAt = (): [number, number] => {
+          const [left, top, wide, tall] = [
+            'left',
+            'top',
+            'width',
+            'height',
+          ].map((side) =>
+            parseFloat(
+              squareButtons
+                .find(({ x, y }) => x === 1 && y === 1)!
+                .button.style.getPropertyValue(side)
+            )
+          ) as [number, number, number, number];
+
+          return [left + wide / 2, top + tall / 2];
+        },
+        another = Object.defineProperty(
+          document.createElement('div'),
+          'getBoundingClientRect',
+          { value: () => openingBox }
+        ) as HTMLElement;
 
       if (!opening.isConnected) {
         document.body.append(opening);
       }
 
+      document.body.append(another);
+      // Well off the middle of the map, 640 by 480.
       openingBox = { left: 20, top: 150, width: 300, height: 200 };
       wheeling.show(cityOf, opening, squareButtons);
       runFrames();
 
-      const overCity = turn();
+      const cityBefore = cityAt(),
+        focusBefore = hovered.orbit().focus,
+        overCity = turnOver(opening),
+        cityAfter = cityAt(),
+        // How much further from the opening's middle the city's button is, across and down: as much each way, so
+        //  it's about that point that all in the opening has grown, and the city's squares stay round it.
+        grown = [0, 1].map(
+          (way) =>
+            (cityAfter[way]! - [150, 100][way]!) /
+            (cityBefore[way]! - [150, 100][way]!)
+        ) as [number, number],
+        stayed = [
+          grown[0] > 1.05 && grown[0] < 1.2,
+          Math.abs(grown[0] - grown[1]) < 0.02,
+          // Not about the map's middle, which would leave the camera looking where it did.
+          same(hovered.orbit().focus, focusBefore),
+        ];
 
       openingBox = { left: 0, top: 0, width: 0, height: 0 };
       runFrames();
 
-      const noOpening = turn();
+      const noOpening = turnOver(opening);
+
+      // Drawn again with another opening: heard there, and not on the one before.
+      openingBox = { left: 20, top: 150, width: 300, height: 200 };
+      opening.remove();
+      wheeling.show(cityOf, another, squareButtons);
+      runFrames();
+
+      const redrawnOver = [turnOver(opening), turnOver(another)];
 
       wheeling.release();
       runFrames();
 
+      const closedOver = turnOver(another);
+
+      another.remove();
+
       expect(
-        'the wheel over a city screen’s opening brings the camera nearer and scrolls nothing while the city’s shown there; with no opening it’s the page’s; and it’s not heard once the screen’s closed',
-        [overCity, noOpening, turn()],
+        'the wheel over a city screen’s opening brings the camera nearer about the opening’s middle, what’s in it growing from there, and scrolls nothing while the city’s shown there; with no opening it’s the page’s; drawn again, the opening before isn’t heard; and none is once the screen’s closed',
+        [overCity, stayed, noOpening, redrawnOver, closedOver],
         [
           [true, true],
+          [true, true, false],
           [false, false],
+          [
+            [false, false],
+            [true, true],
+          ],
           [false, false],
         ]
       );
