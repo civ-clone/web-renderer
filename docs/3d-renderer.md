@@ -3264,8 +3264,9 @@ mapEvent:
     A unit's or a city's copy likewise, by where it stands (`shadeMarker`), with room for what's over it, which is as
     big on the screen however far off (`MARKER_SHARE`).
   - When the copies of the world in sight change, as panning round its wrap does, each chunk's, overlay's and
-    marker's copies are kept where they're still wanted and made only where they're new (`copiesKept`), in the order
-    they'd be in made afresh. Before, all of them were made again, which was most of a 200 ms frame far out.
+    marker's copies are kept where they're still wanted and made only where they're new (`copiesKept`). The markers
+    are put back in the order they'd be in made afresh, as that's the order they're drawn over each other in. Before,
+    all of them were made again, which was most of a 200 ms frame far out.
     A copy's plants taken away are let go of on their own (`letGoOfPlantsAlone`): what three.js keeps for each mesh
     goes, and the buffer of matrices the copies kept still draw from doesn't.
   - It's fitted again whenever the camera moves, turns or zooms, and when the page changes shape. So turning or tilting

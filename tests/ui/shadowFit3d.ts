@@ -289,7 +289,12 @@ expect(
 // What shades something seen is within reach of what's seen: from points in the camera's sight between `low` and
 //  `high`, back up the sun's light as far as it stays between them.
 {
-  const camera = new PerspectiveCamera(FIELD_OF_VIEW, 16 / 9, 0.5, 60),
+  const camera = new PerspectiveCamera(
+      (FIELD_OF_VIEW * 180) / Math.PI,
+      16 / 9,
+      0.5,
+      60
+    ),
     seen = new Frustum(),
     low = -0.15,
     high = 0.98 + STANDS_OVER,

@@ -738,11 +738,11 @@ export const plantReachOf = (geometries: readonly BufferGeometry[]): number => {
 // Where a drawn copy's plants of a model keep how many they are, all of them, as fewer may be drawn.
 const ALL_PLANTS = 'allPlants';
 
-// Where a copy of a chunk, or of what's laid on one, keeps the sphere round it and all that's on it (`boundsOf`), and how
-//  much room that leaves for what moves on it, a beast or a city's smoke, in world units.
 // Where a copy keeps which copy of the world it's at, as `u,v` (`copiesKept`).
 const COPY_AT = 'copyAt';
 
+// Where a copy of a chunk, or of what's laid on one, keeps the sphere round it and all that's on it (`boundsOf`), and how
+//  much room that leaves for what moves on it, a beast or a city's smoke, in world units.
 const BOUNDS = 'bounds',
   COPY_SLACK = 1;
 
