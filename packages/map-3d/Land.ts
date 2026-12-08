@@ -482,6 +482,9 @@ class Land {
     return dark;
   }
 
+  // Which of the land's points are on squares never seen, kept with the heights read with them (`#square`).
+  #unseenWith = new WeakMap<Map<number, number>, Map<number, boolean>>();
+
   // How high the land is at the chunks' point `pa` across and `pb` down, read once into `heights` for each: by a number
   //  of its own, whole numbers far either side of the world's few thousand points across and down. A method, and its
   //  key a number, as it's read for every point of everything laid on the land.
@@ -2314,10 +2317,8 @@ class Land {
   /** What's laid on the land of chunk `i` across and `j` down: its squares' roads, fields and the rest, or nothing. */
   overlayOf(i: number, j: number): OverlayMesh | null {
     const { stepsU, stepsV, spacingU, spacingV } = this.#grid,
-      // The land's heights at its points, each read once for the chunk; and whether each is on a square never seen,
-      //  where the water's asked (`waterHeightAt`).
+      // The land's heights at its points, each read once for the chunk.
       heights = new Map<number, number>(),
-      unseen = new Map<number, boolean>(),
       laid = (this.#chunksOfSquares().get(`${i},${j}`) ?? []).flatMap(
         ([x, y]) => this.#square(x, y, heights) ?? []
       );
@@ -2333,7 +2334,12 @@ class Land {
     y: number,
     heights: Map<number, number>
   ): { overlay: SquareOverlay; place: OverlayPlace } | null {
-    const laid = this.#overlayAt(x, y);
+    const laid = this.#overlayAt(x, y),
+      // Whether each of the land's points is on a square never seen, where the water's asked (`waterHeightAt`): read
+      //  once for as long as its heights are, a chunk's making.
+      unseen = this.#unseenWith.get(heights) ?? new Map<number, boolean>();
+
+    this.#unseenWith.set(heights, unseen);
 
     this.#laid.set(`${x},${y}`, JSON.stringify(laid));
 
