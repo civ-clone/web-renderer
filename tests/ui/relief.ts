@@ -2279,6 +2279,43 @@ ids.forEach((topologyId) => {
     [true, true, true, false, false]
   );
 
+  // By the sea: swamp at (2, 2) and (3, 3), the sea at (3, 2) and (2, 3), so they meet at a corner the sea laps over.
+  //  There can be no pool where the land's under the sea there, though there can at the swamp's middle; and wherever
+  //  a swamp inland is under its pools' water, there can.
+  {
+    const coastal = createRelief({
+        layout,
+        source: sourceFor(topology, (x, y) =>
+          (x === 2 && y === 2) || (x === 3 && y === 3)
+            ? 'Swamp'
+            : (x === 3 && y === 2) || (x === 2 && y === 3)
+            ? 'Ocean'
+            : 'Grassland'
+        ),
+      }),
+      shore = over(2, 2).filter(([u, v]) => {
+        const [cu, cv] = layout.centre(3, 2),
+          [du, dv] = layout.centre(2, 3);
+
+        return (
+          coastal.height(u, v) < 0 &&
+          Math.min(Math.hypot(u - cu, v - cv), Math.hypot(u - du, v - dv)) < 0.8
+        );
+      });
+
+    expect(
+      `${topologyId}: by the sea, a swamp's land under the sea's water can have no pool, its middle can; inland, wherever it's under water there can be one`,
+      [
+        shore.length > 0,
+        shore.some(([u, v]) => coastal.poolsAt(u, v)),
+        coastal.poolsAt(...layout.centre(2, 2)),
+        lone.length > 0 && block.length > 0,
+        [...lone, ...block].every(([u, v]) => pooled.poolsAt(u, v)),
+      ],
+      [true, false, true, true, true]
+    );
+  }
+
   expect(
     `${topologyId}: a swamp has pools under the water, a lake's, dry round its middles; the grassland round it never dips; a square built on has none; and no step across an edge`,
     [

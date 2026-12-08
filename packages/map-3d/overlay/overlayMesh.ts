@@ -186,8 +186,8 @@ export type OverlayPlace = {
   // The land's height as the water reads it (`Land#waterHeightAt`), whose surface is drawn only where that's under 0:
   //  as `heightAt`, where it's not given.
   waterHeightAt?(u: number, v: number): number;
-  // Whether the square a point's on can have pools of still water (`ReliefMap#poolsAt`), which a road crosses on a
-  //  causeway (`CAUSEWAY`): none can, where it's not given.
+  // Whether there can be a pool of still water at a point (`ReliefMap#poolsAt`), which a road crosses on a causeway
+  //  (`CAUSEWAY`): nowhere, where it's not given.
   poolsAt?(u: number, v: number): boolean;
   // A number of the square's own, for where things stand on it.
   seed: number;

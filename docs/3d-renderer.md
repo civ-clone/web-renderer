@@ -1471,14 +1471,15 @@ How plants are placed:
       wall's inner face starts `BRIDGE.under` (0.005) under the deck, as its route is laid less finely than its walls
       where its deck bends. Straight, evenly sloped lengths are one face. A city's streets have no walls.
     - **Causeways** (#1581): a swamp's pools keep off a square's middle but not off the middle of its edges, where
-      its roads leave it. So on a square that can have pools (`ReliefMap#poolsAt`: a `pools` terrain, seen, not built
-      on, given to what's laid as `OverlayPlace#poolsAt`), what's laid on a deck is never lower than `CAUSEWAY.level`
+      its roads leave it. So where there can be a pool (`ReliefMap#poolsAt`: on a `pools` terrain, seen, not built on,
+      no nearer a square of water than pools keep off, `POOLS.kept`; given to what's laid as
+      `OverlayPlace#poolsAt`), what's laid on a deck is never lower than `CAUSEWAY.level`
       (0.003): just over a pool's water, meeting the land at its shore with no step, the higher of it and a bridge's
       deck where a river's there too. A bridge's walls stand along it where the land's under the water (`walledAt`),
       from the pool's bed, not where it's only a little over low, dry land. A square with pools on it or beside it is
       laid as finely as one with a river (`STEP`), as its deck isn't flat between the land's points. The land isn't
-      changed, so building a road moves no pool. By the sea, a lake or a harbour nothing's changed: no such square's
-      pools reach there, and a square that can have none is laid as it was.
+      changed, so building a road moves no pool. By the sea, a lake or a harbour nothing's changed: no pool can be
+      that near water, so a swamp's road through a corner by the sea dips under it as any other does.
     - **Where they meet** (#1541, `overlay/banks.ts`): a road or railroad keeps off a river's water and crosses it
       only where it has to.
       - _Along a river:_ where a river links two squares, the route between them keeps to one of its banks, `BANK_ROOM`

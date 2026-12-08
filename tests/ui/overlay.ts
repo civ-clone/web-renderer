@@ -10596,7 +10596,7 @@ if (share(1)) {
   // A causeway (`CAUSEWAY`, #1581): on a square that can have pools (`OverlayPlace#poolsAt`), where a road or a railroad
   //  crosses one it's laid at `CAUSEWAY.level` over it, not under the water, with walls along it there only; on dry
   //  land as it was. Cut along the land's cells too, as `Land` has it laid (`spacing`). And where the square can have
-  //  none, as by the sea, it's laid under the water as it ever was, with no walls.
+  //  none, as by the sea, even beside a square that can, it's laid under the water as it ever was, with no walls.
   {
     // Flat land with a pool east of the square's middle, across the road, its shore steep.
     const pool = (u: number, v: number) =>
@@ -10635,6 +10635,13 @@ if (share(1)) {
           plain = lay(route, dry, pooled),
           bare = lay(route, dry, cut),
           sea = lay(route, pool, cut),
+          // Beside a square that can have pools, with none itself: its water's the sea's.
+          beside = lay(route, pool, {
+            ...cut,
+            poolsAt: (u: number) => u < 17,
+          }),
+          sunk = (mesh: OverlayMesh) =>
+            pointsColoured(mesh, colour).filter(inPool),
           wet = pointsColoured(over, colour).filter(inPool),
           walls = pointsColoured(over, stone);
 
@@ -10660,13 +10667,17 @@ if (share(1)) {
               )
             ),
           pointsColoured(plain, stone).length,
-          pointsColoured(sea, colour)
-            .filter(inPool)
-            .every(([, y]) => Math.abs(y - (-0.05 + lift)) < 1e-9),
-          pointsColoured(sea, stone).length,
+          [sea, beside].map(
+            (mesh) =>
+              sunk(mesh).length > 0 &&
+              sunk(mesh).every(
+                ([, y]) => Math.abs(y - (-0.05 + lift)) < 1e-9
+              ) &&
+              pointsColoured(mesh, stone).length === 0
+          ),
         ];
       }),
-      cases.map(() => [true, true, true, true, true, true, 0, true, 0])
+      cases.map(() => [true, true, true, true, true, true, 0, [true, true]])
     );
   }
 
