@@ -394,8 +394,12 @@ expect(
       modelSeen(-1, focal),
       MODEL_PIXELS < SHADOW_PIXELS,
       shadowSeen(edge * 0.99, focal),
+      // Something four times as tall, from four times as far; something shorter, as a figure.
+      modelSeen(edge * 3.9, focal, SHADOW_TALL * 4),
+      modelSeen(edge * 4.1, focal, SHADOW_TALL * 4),
+      modelSeen(edge * 0.99, focal, SHADOW_TALL / 3),
     ],
-    [true, false, true, true, false]
+    [true, false, true, true, false, true, false, true]
   );
 }
 

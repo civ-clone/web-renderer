@@ -408,6 +408,9 @@ type PlantModel = {
   reach: number;
   // Drawn fewer when it's small on the screen, as plants are; not a special's beasts.
   thinned: boolean;
+  // Whether it's drawn however small it is on the screen: a Wonder's model, as its city's buildings round it are, where
+  //  a special's isn't once it's a speck (`modelSeen`).
+  stays?: boolean;
   // Whether it swims in the sea, fish or whales (`afloat.ts`): drawn after the sea, seen through the water under it.
   afloat?: boolean;
 };
@@ -744,8 +747,10 @@ export const plantReachOf = (geometries: readonly BufferGeometry[]): number => {
 // Where a drawn copy's plants of a model keep how many they are, all of them, as fewer may be drawn.
 const ALL_PLANTS = 'allPlants';
 
-// Where what's laid as instances keeps how tall the tallest of them stands, in world units.
-const TALL = 'tall';
+// Where what's laid as instances keeps how tall the tallest of them stands, in world units; and whether it isn't drawn
+//  once that's a speck on the screen.
+const TALL = 'tall',
+  SPECK = 'speck';
 
 /** How many times its model's height the tallest of the instances `matrices` lays stands: the longest of their ups. */
 export const tallestOf = (matrices: ArrayLike<number>): number => {
@@ -2189,14 +2194,21 @@ export const createStage: StageFactory = (
 
       piece.copy(sphere).applyMatrix4(drawn.matrixWorld);
       // What's laid as instances, a copy's plants and the like, casts nothing once the nearest of it is small on the
-      //  screen (`shadowSeen`), by how tall the tallest stands: a Wonder's model goes on casting from far further off
-      //  than a wood does.
-      const tall = drawn.userData[TALL] as number | undefined;
+      //  screen (`shadowSeen`), by how tall the tallest stands: a Wonder's model goes on casting from a little further
+      //  off than a wood does.
+      const tall = drawn.userData[TALL] as number | undefined,
+        depth = depthOf(piece.center) - piece.radius;
 
       drawn.castShadow =
         shading.intersectsSphere(piece) &&
-        (tall === undefined ||
-          shadowSeen(depthOf(piece.center) - piece.radius, focal, tall));
+        (tall === undefined || shadowSeen(depth, focal, tall));
+
+      // A special's models, its beasts or its fish, its rocks or its derrick, and a pond's ducks, aren't drawn at all
+      //  once the nearest is smaller still (`modelSeen`). A wood's plants are, thinned (`thinPlants`): they're the
+      //  wood's colour from far off. And a Wonder's model is, as its city's buildings round it are.
+      if (tall !== undefined && drawn.userData[SPECK] === true) {
+        drawn.visible = modelSeen(depth, focal, tall);
+      }
     },
     shadeCopy = (copy: Object3D): void => {
       const bounds = boundsOf(copy);
@@ -2770,6 +2782,7 @@ export const createStage: StageFactory = (
               grown.castShadow = true;
               grown.userData[CASTS] = true;
               grown.userData[TALL] = tall;
+              grown.userData[SPECK] = !model.thinned && model.stays !== true;
               grown.receiveShadow = true;
               // After the sea, so it doesn't hide what swims in it (`AFLOAT_ORDER`).
               if (model.afloat) {
@@ -3556,7 +3569,7 @@ export const createStage: StageFactory = (
           }
 
           const key = modelKey(url, id),
-            { made } = specialModelOf(model),
+            made = { ...specialModelOf(model).made, stays: true },
             box = new Box3();
 
           model.parts.forEach(({ geometry }) => {
