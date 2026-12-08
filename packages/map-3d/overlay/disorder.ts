@@ -206,14 +206,28 @@ const column = (
   return pieces;
 };
 
+// Where a fire on the ground may burn, in the order they're tried: how far east of the line due north of the city's
+//  middle, and how much further back than `DISORDER.behindPlaza`.
+const GROUND_SPOTS: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [0, 0.08],
+  [0, 0.16],
+  ...[0.08, 0.16].flatMap((aside) =>
+    [0, 0.08].flatMap((further): [number, number][] => [
+      [aside, further],
+      [-aside, further],
+    ])
+  ),
+];
+
 /**
  * What a city in disorder is laid with, `columns` columns of it (`disorderColumns`): on the middle at `centre`, its
  *  units standing at `units`, its buildings' `roofs`, seeded `seed`, and `ground` the land's height at a point. Fires
  *  only on roofs behind its middle, chosen by its seed, whose whole column keeps `DISORDER_ROOM` from its units and
  *  whose smoke is over every roof it reaches, chimneys and all (`crownOf`), and what stands `among` them (landmarks',
  *  which burn not), as far as the roof's corners; their flames rising from the eaves, tongues of them as wide as the
- *  roof together, so they're within it. With none, one on the ground behind its plaza, or further back where a house or what stands
- *  among them is there or its smoke would reach one, or none.
+ *  roof together, so they're within it. With none, one on the ground behind its plaza, or further back, or to either
+ *  side, where a house or what stands among them is there or its smoke would reach one (`GROUND_SPOTS`), or none.
  */
 export const disorderPieces = ({
   centre,
@@ -280,20 +294,22 @@ export const disorderPieces = ({
   }
 
   // Behind its plaza, or further back where a house or what stands among its roofs is there (a landmark doesn't burn),
-  //  or its smoke would reach into one, chimneys and all, or its units' room. None where there's nowhere.
-  const u = centre[0];
-
+  //  or its smoke would reach into one, chimneys and all, or its units' room; then either side of that line, east
+  //  first, as a small capital's palace and factory can take all of it between them (#1445). None where there's
+  //  nowhere.
   return (
-    [0, 0.08, 0.16]
-      .map((further) => centre[1] - DISORDER.behindPlaza - further)
-      .filter((v) =>
+    GROUND_SPOTS.map(([aside, further]): [number, number] => [
+      centre[0] + aside,
+      centre[1] - DISORDER.behindPlaza - further,
+    ])
+      .filter(([u, v]) =>
         [...roofs, ...among].every(
           (roof) =>
             Math.hypot(u - roof.at[0], v - roof.at[1]) >=
             roof.width * Math.SQRT1_2 + DISORDER.fireWidth / 2
         )
       )
-      .map((v) =>
+      .map(([u, v]) =>
         column(
           u,
           ground(u, v),

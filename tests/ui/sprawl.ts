@@ -2701,8 +2701,8 @@ const middle = (piece: DisorderPiece): boolean =>
       flown([roof, { ...neighbour, crown: neighbour.peak }]).every(Boolean),
       burnt([roof, { ...neighbour, crown: chimneyed }]),
       burnt([roof, { ...neighbour, crown: neighbour.peak }]),
-      // So tall no smoke anywhere behind the plaza clears it: no fire at all.
-      burnt([roof, { ...neighbour, crown: 5 }]),
+      // So tall and wide no smoke anywhere behind the plaza clears it, nor to either side: no fire at all.
+      burnt([roof, { ...neighbour, width: 0.4, crown: 5 }]),
     ],
     [
       [false, false, false, false, false, false, false, false],
@@ -2726,8 +2726,8 @@ const middle = (piece: DisorderPiece): boolean =>
 }
 
 // With no roof to burn on, a city in disorder burns on the ground behind its plaza, 0.2 behind its middle; or further
-//  back, 0.28 or 0.36, where what stands among its roofs (a palace, which doesn't burn) is there; or not at all where
-//  it reaches all the way back.
+//  back, 0.28 or 0.36, where what stands among its roofs (a palace, which doesn't burn) is there; or to one side of
+//  that line, east first, where they take all of it; or not at all where there's nowhere.
 {
   const behind = (among: { at: [number, number]; width: number }[]) =>
     disorderPieces({
@@ -2745,18 +2745,40 @@ const middle = (piece: DisorderPiece): boolean =>
       ground: () => 0.1,
     })
       .filter(middle)
-      .map(({ at }) => Number((0.5 - at[2]).toFixed(6)))
-      // Where its fire is, by its middle tongue.
+      // Where its fire is, by its middle tongue: how far behind the middle, and how far east of it where it's aside.
+      .map(({ at }) => {
+        const aside = Number((at[0] - 0.5).toFixed(6)),
+          back = Number((0.5 - at[2]).toFixed(6));
+
+        return aside === 0 ? back : `${back} back, ${aside} east`;
+      })
       .filter((each, index, all) => all.indexOf(each) === index);
 
   expect(
-    'with no roof to burn on, a fire on the ground behind the plaza, or further back where a palace is, or none',
+    'with no roof to burn on, a fire on the ground behind the plaza, or further back where a palace is, or to one side where a palace and a factory take all of that, or none',
     [
       behind([]),
       behind([{ at: [0.5, 0.31], width: 0.06 }]),
       behind([{ at: [0.5, 0.2], width: 0.4 }]),
+      // A palace and a factory behind it, taking all of the line due north between them: to the east of it (#1445);
+      //  and with a temple there, to the west.
+      behind([
+        { at: [0.5, 0.31], width: 0.06 },
+        { at: [0.5, 0.18], width: 0.12 },
+      ]),
+      behind([
+        { at: [0.5, 0.31], width: 0.06 },
+        { at: [0.5, 0.18], width: 0.12 },
+        { at: [0.6, 0.3], width: 0.06 },
+      ]),
     ],
-    [[DISORDER.behindPlaza], [0.28], []]
+    [
+      [DISORDER.behindPlaza],
+      [0.28],
+      [],
+      ['0.2 back, 0.16 east'],
+      ['0.2 back, -0.16 east'],
+    ]
   );
 }
 
