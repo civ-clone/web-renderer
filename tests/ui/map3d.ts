@@ -10755,6 +10755,109 @@ expect(
       ]
     );
 
+    // A battle on a city's square tells the land of it between releases, its city kept as it was till the blow: where
+    //  that reshapes the land, as a city on Hills cut into for its harbour may (#1681), the banners read the land again
+    //  as they do when a release reshapes it, and not where it doesn't (#1730).
+    {
+      const land = bannered.land(),
+        changed = land.changed.bind(land),
+        surface = land.surface.bind(land),
+        fight = (id: string): void =>
+          bannered.mapEvent({
+            kind: 'battle',
+            attacker: {
+              id: `${id}-attacker`,
+              type: 'Phalanx',
+              player: 'Player-2',
+              tile: { x: site.x + 1, y: site.y },
+            },
+            defender: {
+              id: `${id}-defender`,
+              type: 'Phalanx',
+              player: 'Player-1',
+              tile: { x: site.x, y: site.y },
+            },
+            winner: 'defender',
+          });
+      let reads = 0,
+        reshapes = false,
+        told = 0;
+
+      // With frames, and the clock run by hand, as battles are only drawn so.
+      now = Math.max(now, realNow());
+      Object.defineProperty(performance, 'now', {
+        value: () => now,
+        configurable: true,
+      });
+      Object.assign(globalThis, {
+        requestAnimationFrame: (callback: () => void): number => {
+          frames.set(nextFrame, callback);
+
+          return nextFrame++;
+        },
+        cancelAnimationFrame: (frame: number) => void frames.delete(frame),
+      });
+      patch(ur(3));
+      // Its defender, on it.
+      site.units = [
+        unitOf('first-defender', 1, 'Player-1'),
+        unitOf('second-defender', 1, 'Player-1'),
+      ] as Tile['units'];
+      bannered.queueTile(site);
+      bannered.releaseTiles();
+      runFrames();
+      // The banners' reading alone, which keeps only so many of its points.
+      land.surface = (...most) => {
+        reads += most[0] === undefined ? 0 : 1;
+
+        return surface(...most);
+      };
+      land.changed = (squares, ...rest) => {
+        const reshaped = changed(squares, ...rest);
+
+        if (squares.length !== 1 || rest[2]) {
+          return reshaped;
+        }
+
+        told++;
+
+        return reshapes ? [...reshaped, [site.x, site.y]] : reshaped;
+      };
+
+      fight('first');
+      runFrames(1);
+
+      const unshaped = [told > 0, reads];
+
+      runFrames();
+      reshapes = true;
+      told = 0;
+      reads = 0;
+      fight('second');
+      runFrames(1);
+
+      expect(
+        'a battle on a city’s square that reshapes its land has the banners read the land again, and one that doesn’t, not',
+        [unshaped, [told > 0, reads]],
+        [
+          [true, 0],
+          [true, 1],
+        ]
+      );
+
+      reshapes = false;
+      runFrames();
+      site.units = [];
+      land.surface = surface;
+      land.changed = changed;
+      delete (globalThis as any).requestAnimationFrame;
+      delete (globalThis as any).cancelAnimationFrame;
+      Object.defineProperty(performance, 'now', {
+        value: realNow,
+        configurable: true,
+      });
+    }
+
     Object.assign(bad, { city: null });
     Object.assign(good, { city: null });
     bannered.queueTile(bad);
