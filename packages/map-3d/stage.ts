@@ -265,8 +265,8 @@ export interface Stage {
    */
   blowPlants?(seconds: number, moving: boolean): void;
   /**
-   * Whether any plants that sway in the wind were in sight when the map was last drawn, so another frame is to be
-   *  drawn for them, near enough.
+   * Whether any plants that sway in the wind, a ruin's glow or a rioting city's flames were in sight when the map was
+   *  last drawn, so another frame is to be drawn for them, near enough. With no wind (`quality`), not the plants.
    */
   plantsInSight?(): boolean;
   /**
@@ -2094,7 +2094,7 @@ export const createStage: StageFactory = (
         );
       });
     };
-  // Whether any plants that sway in the wind were in sight when last drawn.
+  // Whether any plants that sway in the wind, or a glow or flames, were in sight when last drawn (`swaysInSight`).
   let swaySeen = false;
 
   // The share of a set's plants drawn at the most, whether the sun's shadows are drawn, and whether the plants sway
@@ -2539,7 +2539,7 @@ export const createStage: StageFactory = (
 
       // Whether any of its plants sway, laid in it or drawn by a set's models, or it has a ruin's glow (`glow.ts`) or a
       //  rioting city's flames (`fire.ts`), which are still where they are: either way, it's drawn again while it's in
-      //  sight.
+      //  sight (but for its plants alone with no wind, `swaysInSight`).
       let sways =
         mesh.glow.positions.length > 0 || mesh.fire.positions.length > 0;
 
