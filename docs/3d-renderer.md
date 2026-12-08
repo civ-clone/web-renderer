@@ -357,6 +357,10 @@ And:
     square's outline as the camera shows it, so a click or a touch on a square works it or frees it, and Tab and Enter
     do too (#854), the keyboard's ring drawn round the square itself. The arrow keys go to the nearest square that way
     on the screen, however the camera's turned and whatever the grid, a hexagonal one too.
+  - **The wheel** over the opening lands on the squares' buttons, not the map, so the view hears it there
+    (`#wheelOverOpening`, #1692): while the city's shown it brings the camera nearer or draws it back about the city, by
+    the map's own steps (`WheelTurn`, `zoomBy`), a distance the player's chosen as with the keys, and scrolls nothing.
+    Where the screen draws its own map it's left to the page. A drag there still isn't the map's.
   - **Whose camera:** while the city's shown, the game's own centring (`setCenter`) is kept for later. When the screen
     closes the camera goes back to the distance and pitch it had, looking where it did, or where the game last asked. If
     the player has moved or turned the camera meanwhile, it stays where they've put it, drawn back to the distance and

@@ -109,6 +109,7 @@ import Battles, {
   quickerBattle,
 } from './battles';
 import pickGround from './camera/pick';
+import { WheelTurn } from '@civ-clone/ui-widgets/lib/mapGestures';
 import highlightOf, { HighlightMesh } from './highlight';
 import { citySquares, mergedBands, workedSquares } from './workedSquares';
 import { BattleLight, battleLight, lightAt, litAgain } from './battleLights';
@@ -394,6 +395,25 @@ export class MapView3D implements MapRenderer {
   } | null = null;
   // The frame the opening's place is next looked at on, while a screen's opened onto the map.
   #heldWatch: number | null = null;
+  // The wheel over the opening (#1692), where it lands on the squares' buttons and not the map: the opening listened
+  //  on, and the wheel's turns counted as the map's own are (`WheelTurn`).
+  #wheelOn: HTMLElement | null = null;
+  #heldWheel = new WheelTurn();
+  // While the city's shown there, the wheel brings the camera nearer or draws it back, about the city, as `z` and its
+  //  keys do (`zoomBy`), and scrolls nothing; where the screen draws its own map, it's the page's, as it was.
+  #wheelOverOpening = (event: Event): void => {
+    if (!this.#held?.shown) {
+      return;
+    }
+
+    event.preventDefault();
+
+    const steps = this.#heldWheel.turned(event as WheelEvent, null);
+
+    if (steps !== 0) {
+      this.zoomBy(steps);
+    }
+  };
   // Whether the camera's being moved to show a city in its screen's opening, or back from it: not by the player.
   #framing = false;
   // Units arriving or leaving with no move (`fades.ts`): the units each square's marked with, and the square each unit's
@@ -1169,6 +1189,7 @@ export class MapView3D implements MapRenderer {
     this.#bannerHidden.clear();
     this.#endHover();
     this.#held = null;
+    this.#hearWheelOn(null);
 
     if (
       this.#heldWatch !== null &&
@@ -3617,6 +3638,8 @@ export class MapView3D implements MapRenderer {
           attached: false,
         };
 
+        this.#hearWheelOn(opening);
+
         if (this.#heldWatch === null) {
           this.#watchHeld();
         }
@@ -3635,6 +3658,20 @@ export class MapView3D implements MapRenderer {
     return hold;
   }
 
+  // The wheel heard over `opening` (`#wheelOverOpening`), and no longer over the one before; or over none. Not
+  //  passive, as it keeps the page from scrolling.
+  #hearWheelOn(opening: HTMLElement | null): void {
+    if (opening === this.#wheelOn) {
+      return;
+    }
+
+    this.#wheelOn?.removeEventListener('wheel', this.#wheelOverOpening);
+    this.#wheelOn = opening;
+    opening?.addEventListener('wheel', this.#wheelOverOpening, {
+      passive: false,
+    });
+  }
+
   // The screen opened onto the map has gone: nothing's held, its city's squares are no longer lit, and the camera
   //  goes back where it was; or, moved by the player meanwhile, stays where they've put it, drawn back to the distance
   //  and pitch it had unless they've chosen a distance since.
@@ -3646,6 +3683,7 @@ export class MapView3D implements MapRenderer {
     }
 
     this.#held = null;
+    this.#hearWheelOn(null);
     this.#lightWorked(null);
 
     if (held.shown && !(held.stay && held.zoomed)) {

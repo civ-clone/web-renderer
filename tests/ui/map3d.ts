@@ -6110,6 +6110,53 @@ expect(
       ]
     );
 
+    // The wheel over the opening (#1692), where it lands on the squares' buttons: it brings the camera nearer while
+    //  the city's shown there, and scrolls nothing; where the screen draws its own map, with no opening, it's left to
+    //  the page; and once the screen's closed, it's no longer heard.
+    {
+      const wheeling = hovered.portal.holdCity(),
+        turn = (): [boolean, boolean] => {
+          const before = hovered.orbit().distance,
+            event = Object.assign(
+              new Event('wheel', { cancelable: true, bubbles: true }),
+              { deltaMode: 0, deltaY: -120, ctrlKey: false }
+            );
+
+          opening.dispatchEvent(event);
+          runFrames();
+
+          return [event.defaultPrevented, hovered.orbit().distance < before];
+        };
+
+      if (!opening.isConnected) {
+        document.body.append(opening);
+      }
+
+      openingBox = { left: 20, top: 150, width: 300, height: 200 };
+      wheeling.show(cityOf, opening, squareButtons);
+      runFrames();
+
+      const overCity = turn();
+
+      openingBox = { left: 0, top: 0, width: 0, height: 0 };
+      runFrames();
+
+      const noOpening = turn();
+
+      wheeling.release();
+      runFrames();
+
+      expect(
+        'the wheel over a city screen’s opening brings the camera nearer and scrolls nothing while the city’s shown there; with no opening it’s the page’s; and it’s not heard once the screen’s closed',
+        [overCity, noOpening, turn()],
+        [
+          [true, true],
+          [false, false],
+          [false, false],
+        ]
+      );
+    }
+
     hovered.dispose();
     Object.assign(at(1, 1), {
       city: null,
