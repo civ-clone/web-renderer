@@ -8,6 +8,13 @@ i18next.addResources('en', 'default', {
   'JoinCity.too-large.body':
     '{{- city}} is too large for Settlers to join. Only cities smaller than size {{size}} can be joined.',
   'JoinCity.too-large.title': 'City too large',
+  // What the loading bar says is being waited for (#1715).
+  'Loading.art': 'Fetching the artwork…',
+  'Loading.loading': 'Loading…',
+  'Loading.map-3d': 'Fetching the 3D map…',
+  'Loading.preparing': 'Getting ready…',
+  'Loading.saved-game': 'Loading the saved game…',
+  'Loading.world': 'Building the world…',
   // The 3D map, asked for with `?3d=1`, which this browser can't draw, couldn't be fetched, or couldn't be made on the
   //  map's canvas: the game is drawn in 2D instead.
   'Map3D.fell-back-title': 'The map is 2D',

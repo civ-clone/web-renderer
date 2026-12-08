@@ -1,4 +1,5 @@
 import i18next, { t } from 'i18next';
+import { endAllProgress } from '@civ-clone/ui-platform/lib/progress';
 import { s } from '@dom111/element';
 
 // Said in English when the game fails before its text has loaded.
@@ -36,6 +37,9 @@ export const showStartFailure = (
       i18next.isInitialized
         ? t(`StartFailure.${key}`, { defaultValue: FALLBACK[key] })
         : FALLBACK[key];
+
+  // Nothing is waited for any more, and the loading bar (#1715) would otherwise be over this.
+  endAllProgress();
 
   dialog.className = 'start-failure';
   dialog.setAttribute('role', 'alertdialog');

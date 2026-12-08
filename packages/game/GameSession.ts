@@ -43,6 +43,7 @@ import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import Transport from '@civ-clone/ui-client/Transport';
 import unitPanel from '@civ-clone/ui-hud/components/unitPanel';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
+import { endAllProgress } from '@civ-clone/ui-platform/lib/progress';
 import Dismissals from '@civ-clone/ui-client/lib/dismissals';
 import { actionKey } from '@civ-clone/ui-client/lib/nextTurnQueue';
 import shouldAutoEndTurn from '@civ-clone/ui-client/lib/autoEndTurn';
@@ -259,8 +260,15 @@ export class GameSession {
       this.#receiveDiplomatReports();
       this.#followArt();
       this.#bindKeyboard();
+
+      // The game is here, whenever it's first drawn: a watched one waits for its first turn to end, with a pause
+      //  that has to be within reach until then (#1715).
+      endAllProgress();
     } catch (e) {
       console.error(e);
+
+      // Whatever there is of the game can at least be reached, rather than left under the loading bar (#1715).
+      endAllProgress();
     }
   }
 
@@ -691,6 +699,9 @@ export class GameSession {
       this.#firstRender = false;
 
       performance.mark('civ:first-render');
+
+      // The game is here: nothing more is waited for (#1715).
+      endAllProgress();
     }
 
     dataChanges.notify(gameState.data());

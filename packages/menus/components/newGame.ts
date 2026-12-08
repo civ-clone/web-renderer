@@ -1,5 +1,7 @@
 import { whileOpen } from '@civ-clone/ui-client/lib/mainMenu';
-import prepareStart from '@civ-clone/ui-client/lib/startPreparation';
+import prepareStart, {
+  worldBuilding,
+} from '@civ-clone/ui-client/lib/startPreparation';
 import {
   WorldSize,
   defaultWorldSize,
@@ -251,6 +253,8 @@ export const startNewGame = async (
       await onFinished();
     }
 
+    // Before it's told to, so that however soon its game comes, the wait began first.
+    worldBuilding();
     transport.send('start', null);
 
     return true;

@@ -5,6 +5,7 @@
   "description": "A bar that fills to show how far something has come.",
   "license": "MIT",
   "exports": {
+    "./LoadingBar": "./LoadingBar.ts",
     "./ProgressBar": "./ProgressBar.ts"
   },
   "peerDependencies": {

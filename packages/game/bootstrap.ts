@@ -41,6 +41,11 @@ import prepareMapArt, {
 import { provideStartPreparation } from '@civ-clone/ui-client/lib/startPreparation';
 import { prepareMap3D } from './lib/map3d';
 import useDrawnArt from './lib/drawnArt';
+import { showLoading } from './app/loadingIndicator';
+import {
+  beginProgress,
+  endAllProgress,
+} from '@civ-clone/ui-platform/lib/progress';
 import setOptionDefaults from './app/options';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import {
@@ -151,6 +156,9 @@ export class Renderer {
       parseBooleanParam(queryParams.get('debug'), false)
     ));
 
+    // What's waited for from here on is said in a loading bar (#1715): art fetched, a game loaded, a world built.
+    showLoading();
+
     // Every sprite of the tilesets there are, decoded before anything is drawn from them (#730), and the ones whose
     //  sprites have all been imported installed, so their grids are offered (#97). A hosted set's sheet is fetched now
     //  only when the interface draws from it; a game's map's, as that game starts or loads (#1063).
@@ -254,6 +262,8 @@ export class Renderer {
 
     // Whatever was still being readied for what was open is no longer wanted.
     pageLeft();
+    // Nor waited for: the loading bar (#1715) goes with it.
+    endAllProgress();
 
     // The game's own first, which runs the disposers too; then whatever is left, where there was no game yet.
     attempt((): void => session?.dispose());
@@ -543,6 +553,9 @@ export class Renderer {
         loadWaiting = true;
         // Nothing to choose from the menu while the save's art is readied.
         mainMenu.remove();
+
+        // Said until the game is drawn (`GameSession`), has failed, or is left (#1715).
+        beginProgress('Loading.saved-game');
 
         const save = JSON.parse(pendingLoad.data);
 
