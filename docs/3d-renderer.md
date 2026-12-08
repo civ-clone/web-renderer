@@ -3569,7 +3569,9 @@ stand. The map used to draw a frame only when something changed; while units idl
   distance, a square and a half off the screen, and 14, so one at an edge doesn't swap back and forth; with none
   idling, none go on further. Further off, the
   motion's too small to see, and they stand as their models do.
-- **None idle** with motion reduced, with units' moves not shown (Options), or without frames to play them in.
+- **None idle** with motion reduced, with units' moves not shown (Options), or without frames to play them in. Turned
+  back on in Options, or motion no longer reduced, the map's drawn again at once, so they idle from then rather than
+  from the next thing to draw a frame (#1340: `walks.onChange`, and the media query's `change`).
 - **Drawn** (`Stage#idle`): a stack starts idling drawn afresh with its model's rigged copy, as a walker is, four at
   most a frame (`idleChanges`), the rest the next. Each is posed by the clock, each stack its own way into its clip
   (`idlePhase`), a squad's figures 0.13 s apart. One no longer near stands again, drawn with its model's parts, merged.

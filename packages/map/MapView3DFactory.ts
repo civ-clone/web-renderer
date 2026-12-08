@@ -126,10 +126,12 @@ export type MapView3DDeps = {
     onChange(changed: () => void): () => void;
   };
   // How units move from square to square, as the player chose it: walking, walking quickly, or at once (`off`); and
-  //  whether other players' units are shown walking. Read at each move; walking, and shown, where there's none.
+  //  whether other players' units are shown walking. Read at each move; walking, and shown, where there's none. And
+  //  told when either's changed in Options, where it can be, so units stood still may idle again at once (#1340).
   walks?: {
     speed(): 'normal' | 'fast' | 'off';
     rivals(): boolean;
+    onChange?(changed: () => void): () => void;
   };
   // The letter for what a busy unit is doing, as the 2D map writes it over the unit (the locale's), or nothing.
   unitStatus?: (unit: Unit) => string | null;

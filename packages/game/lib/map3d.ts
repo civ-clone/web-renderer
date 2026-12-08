@@ -417,6 +417,15 @@ export const makeMapView = (
         speed: () => walkSpeedFor(options.get(MAP3D_WALKS_OPTION, 'normal')),
         rivals: (): boolean =>
           options.get(MAP3D_RIVALS_WALK_OPTION, true) !== false,
+        onChange: (changed: () => void): (() => void) =>
+          options.onChange((key): void => {
+            if (
+              key === MAP3D_WALKS_OPTION ||
+              key === MAP3D_RIVALS_WALK_OPTION
+            ) {
+              changed();
+            }
+          }),
       },
       world,
       yieldIcon: yieldIconFrom(tileset),
