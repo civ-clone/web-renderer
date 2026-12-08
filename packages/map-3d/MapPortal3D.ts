@@ -89,7 +89,9 @@ export class MapPortal3D
   }
 
   playerId(): string | null {
-    return this.#deps.playerId;
+    const { playerId } = this.#deps;
+
+    return typeof playerId === 'function' ? playerId() : playerId;
   }
 
   render(): void {

@@ -466,7 +466,8 @@ export class GameSession {
         mapPortal,
         minimapCanvas,
         options,
-        playerId: gameState.data().player.id,
+        // Asked each time: a watcher's change of view puts another player's game in place (#613, #1239).
+        playerId: (): string => gameState.data().player.id,
         transport,
         world: gameState.data().player.world,
       },

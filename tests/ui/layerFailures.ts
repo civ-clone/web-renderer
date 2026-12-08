@@ -114,6 +114,28 @@ expect('the layers after a failing one still move with the map', viewports, [
 ]);
 expect('each failure is reported', errors.length, 2);
 
+// Whose map it is may be asked each time rather than given once: a watcher's change of view makes it another's (#1239).
+let whose: string | null = 'Player-1';
+
+const watched = new Portal(
+    new World({ width: size, height: size, tiles } as any),
+    {} as any,
+    fakeCanvas(48, 48).canvas,
+    { playerId: () => whose, scale: 1, tileSize: { width: 16, height: 16 } }
+  ),
+  asked = [watched.playerId()];
+
+whose = 'Player-2';
+asked.push(watched.playerId());
+whose = null;
+asked.push(watched.playerId());
+
+expect(
+  'a portal told how to ask whose map it is asks each time, and one told outright says that',
+  [asked, portal.playerId()],
+  [['Player-1', 'Player-2', null], null]
+);
+
 if (failures.length) {
   process.stderr.write(
     `FAIL layerFailures\n${failures

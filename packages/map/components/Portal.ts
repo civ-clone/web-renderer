@@ -54,7 +54,9 @@ export interface PortalSettings {
   // How a city opens from here, and which do (`lib/cityOpeners.ts`): none, for a portal nothing opens from.
   cityOpener: CityOpener | null;
   lockVerticalEdges: boolean;
-  playerId: string | null;
+  // Whose map it is, or how to ask, where that can change: a watcher's change of view puts another player's game in
+  //  place of the one the map was made for (#613, #1239).
+  playerId: string | null | (() => string | null);
   scale: number;
   // The tileset's native tile, across and down, before the scale.
   tileSize: Size;
@@ -132,7 +134,7 @@ export class Portal
   // Kept inside that tile, as the projection says where its edges are, so
   // `#center` is always the tile under the middle of the canvas.
   #offset: Coordinate = { x: 0, y: 0 };
-  #playerId: string | null = null;
+  #playerId: string | null | (() => string | null) = null;
   // Where tiles go on the world in pixels, at this portal's scale; made again
   // whenever the scale or the vertical wrap changes.
   #projection: Projection;
@@ -382,7 +384,9 @@ export class Portal
   }
 
   playerId(): string | null {
-    return this.#playerId;
+    return typeof this.#playerId === 'function'
+      ? this.#playerId()
+      : this.#playerId;
   }
 
   render(): void {

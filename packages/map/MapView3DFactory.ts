@@ -109,7 +109,9 @@ export type MapView3DDeps = {
   mapCanvas: HTMLCanvasElement;
   // The minimap's canvas, which the 3D map draws an overview of its own on, or nothing where there's none.
   minimapCanvas: HTMLCanvasElement | null;
-  playerId: string;
+  // Whose map it is, or how to ask, where a watcher's change of view may make it another's (#1239): read at each
+  //  move, battle and tooltip.
+  playerId: string | (() => string);
   // What a square does when clicked, held or right-clicked.
   squares: MapSquares;
   transport: Transport;
