@@ -36,6 +36,9 @@ export class PopupMenu extends Element {
   #centerY: number;
   // An item has run: a press's `pointerup` and a click with no pointer behind it must not both run one.
   #done = false;
+  // A press began on the menu's own box and not a row, which where its rows scroll is its scrollbar (#1315): letting
+  //  it go, wherever the drag ended, neither closes the menu nor runs the row under it.
+  #ownPress = false;
   #options: PopupMenuOptions = {
     align: 'left',
     byKeyboard: false,
@@ -118,12 +121,19 @@ export class PopupMenu extends Element {
       this.addClass('full-width');
     }
 
-    // A press let go anywhere closes it, but for one on the menu's own box and not a row: the end of a drag of its
-    //  scrollbar, where its rows scroll (#1315).
-    this.#targetPointerUpListener = (event: Event) => {
-      if (event.target !== this.element()) {
-        this.remove();
+    on(this.element(), 'pointerdown', (event: PointerEvent) => {
+      this.#ownPress = event.target === this.element();
+    });
+
+    // A press let go anywhere closes it, but for one that began on its scrollbar.
+    this.#targetPointerUpListener = () => {
+      if (this.#ownPress) {
+        this.#ownPress = false;
+
+        return;
       }
+
+      this.remove();
     };
 
     on(this.#options.target, 'pointerup', this.#targetPointerUpListener);
@@ -152,7 +162,8 @@ export class PopupMenu extends Element {
   //  item, or assistive technology's (#853). Then the menu closes.
   #item(button: HTMLElement, run: () => void): HTMLElement {
     const choose = (byKeyboard: boolean): void => {
-      if (this.#done) {
+      // Not the end of a drag of the menu's scrollbar, let go over the item.
+      if (this.#done || (!byKeyboard && this.#ownPress)) {
         return;
       }
 

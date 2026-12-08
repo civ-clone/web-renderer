@@ -1362,8 +1362,12 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
 
     let capped: PopupMenu;
 
+    const scrolled: string[] = [];
+
     try {
-      capped = new PopupMenu({}, 0, 120, [{ label: 'One', action: () => {} }]);
+      capped = new PopupMenu({}, 0, 120, [
+        { label: 'One', action: () => scrolled.push('one') },
+      ]);
     } finally {
       if (had === undefined) {
         delete proto.getBoundingClientRect;
@@ -1380,11 +1384,23 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
       '380px'
     );
 
-    // Its scrollbar dragged and let go: a press that ends on the menu's own box, not a row, leaves it open.
-    pointer('pointerup', capped.element());
-    expect('a press let go on its scrollbar leaves it open', shown(), 1);
+    // Its scrollbar dragged and let go: a press that began on the menu's own box, not a row, leaves it open wherever
+    //  it's let go, and runs no row it's let go over.
+    const row = capped.element().querySelector('button') as HTMLElement;
+
+    scrolled.length = 0;
+    pointer('pointerdown', capped.element());
+    pointer('pointerup', row);
+    expect(
+      'a drag of its scrollbar let go over a row leaves it open, the row not run',
+      [shown(), scrolled],
+      [1, []]
+    );
+    pointer('pointerdown', capped.element());
     pointer('pointerup', document.body);
-    expect('one let go anywhere else closes it', shown(), 0);
+    expect('and one let go outside it leaves it open too', shown(), 1);
+    pointer('pointerup', document.body);
+    expect('a press let go anywhere after that closes it', shown(), 0);
 
     // A press on an item, as before: run, closed, and the focus left where it was.
     runs.length = 0;

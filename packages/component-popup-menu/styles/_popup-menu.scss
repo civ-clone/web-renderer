@@ -6,6 +6,9 @@
   display: flex;
   flex-direction: column;
   opacity: 1;
+  padding: 0.5rem;
+  position: absolute;
+  transition: all 0.2s;
 
   // Its rows scroll within it where the window is too short for them all (`PopupMenu#build`): down only, with room
   //  kept for a scrollbar that's always shown, so it doesn't cover the rows' ends.
@@ -14,9 +17,6 @@
     overflow-y: auto;
     scrollbar-gutter: stable;
   }
-  padding: 0.5rem;
-  position: absolute;
-  transition: all 0.2s;
 
   &.center {
     transform: translate(-50%, -1rem);
