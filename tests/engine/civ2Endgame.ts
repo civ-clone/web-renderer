@@ -152,6 +152,7 @@ const run = async (): Promise<void> => {
 
   await import('../../translations/civ1-civilization/en');
   await import('../../translations/civ2-civilization/en');
+  await import('../../translations/base-global-warming/en');
   await import('../../translations/civ2-barbarians/en');
   await import('../../translations/civ2-city-improvement/en');
   await import('../../translations/civ2-enhanced/en');
@@ -236,6 +237,29 @@ const run = async (): Promise<void> => {
     [
       'The climate is changing: Our scientists warn that pollution is heating the world. Unless it is cleaned up, the seas will rise and the land will dry out.',
       'Global warming: The world has grown warmer. Coasts have sunk into swamp and jungle and inland fields have dried out: 2 squares we know have changed.',
+      'Global warming: The world has grown warmer. Coasts have sunk into swamp and jungle and inland fields have dried out: one square we know has changed.',
+      'Global warming: The world has grown warmer, changing coasts and fields in lands we have yet to see.',
+    ]
+  );
+
+  // Civilization's rule set (#365) has the same notices, from the same table and in the same words.
+  const { civ1Rules } = await import('@civ-clone/ui-rules-civ1'),
+    civ1Told = (event: string, ...args: any[]): Notification | null =>
+      (civ1Rules.notifications ?? [])
+        .filter(([name]) => name === event)
+        .map(
+          ([, handler]) => handler(ctx, ...args) as Notification | null
+        )[0] ?? null;
+
+  expect(
+    'Civilization’s rule set tells of global warming too, in the same words',
+    [
+      words(civ1Told('world:global-warming-warning', 12, 6)),
+      words(civ1Told('world:global-warming', 1, [tile(5), tile(77)])),
+      words(civ1Told('world:global-warming', 2, [tile(77)])),
+    ],
+    [
+      'The climate is changing: Our scientists warn that pollution is heating the world. Unless it is cleaned up, the seas will rise and the land will dry out.',
       'Global warming: The world has grown warmer. Coasts have sunk into swamp and jungle and inland fields have dried out: one square we know has changed.',
       'Global warming: The world has grown warmer, changing coasts and fields in lands we have yet to see.',
     ]

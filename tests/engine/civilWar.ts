@@ -456,9 +456,9 @@ const playSave = async (): Promise<void> => {
   const { civ1Rules } = await import('@civ-clone/ui-rules-civ1');
 
   expect(
-    'Civilization’s rule set tells of a civil war',
+    'Civilization’s rule set tells of a civil war, and of global warming',
     civ1Rules.notifications?.map(([event]) => event),
-    ['player:civil-war']
+    ['player:civil-war', 'world:global-warming-warning', 'world:global-warming']
   );
 
   writeFileSync(
