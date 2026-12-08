@@ -391,10 +391,11 @@ export const BRIDGE = {
 } as const;
 
 /**
- * A causeway (#1581): on a square that can have pools (`OverlayPlace#poolsAt`, a swamp's), what's laid on a bridge's
- *  deck (a road, a railroad) is never lower than `level` over the still water at the sea's level, so it crosses a pool
- *  over its water and meets the land at its shore with no step; with a bridge's walls along it over the water. Not by
- *  the sea or a harbour, which no such square's pools reach.
+ * A causeway (#1581): where there can be a pool (`OverlayPlace#poolsAt`, on a swamp), what's laid on a bridge's deck (a
+ *  road, a railroad) is never lower than `level` over the still water at the sea's level, so it crosses a pool over its
+ *  water and meets the land at its shore with no step; with a bridge's walls along it over the water. Not by the sea, a
+ *  lake or a harbour, as near as which there can be no pool. That holds while the land's no lower than `level` where
+ *  pools stop being kept off the water (`POOLS.kept`), as it is on the built-in terrain (about 0.003 to 0.005).
  */
 export const CAUSEWAY = { level: 0.003 } as const;
 
@@ -809,7 +810,7 @@ class Layer {
   /**
    * How high a bridge's deck is at (`u`, `v`): `BRIDGE.clearance` over a river's water, across it and `BRIDGE.past`
    *  either side, then falling as steeply as `BRIDGE.slope`; the highest of the rivers' there, and none (`-Infinity`)
-   *  where none reaches. Or a causeway's (`CAUSEWAY`), if higher, on a square that can have pools.
+   *  where none reaches. Or a causeway's (`CAUSEWAY`), if higher, where there can be a pool.
    */
   deckAt(u: number, v: number): number {
     return Math.max(
