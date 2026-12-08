@@ -44,6 +44,13 @@
   }
 }
 
+// Nothing scrolls the page itself: the menu and the game each fill the window, and what's longer scrolls inside its
+//  own window. Without this, anything a pixel past an edge brings a scrollbar where they're always shown, which takes
+//  its width off the window and so brings the other edge's too (#1315).
+html {
+  overflow: hidden;
+}
+
 body {
   // TODO: look into why this doesn't work like I'd expect!
   //--scale: attr(data-scale number, 2);
@@ -56,7 +63,8 @@ body {
   margin: 0;
   min-height: 100vh;
   min-height: 100dvh;
-  min-width: 100vw;
+  // Not `100vw`, which counts a scrollbar's width (#1315).
+  min-width: 100%;
   user-select: none;
 }
 
