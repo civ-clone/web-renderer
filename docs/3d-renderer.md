@@ -2667,7 +2667,7 @@ canvas.
   the city, the line clears the land in a square or two; tilted low across a range from the far side, the range hides
   it.
 - **Read:** from the land as it's drawn (`Land#surface`), each of its points once, kept till the land under a square
-  changes, or till 20,000 are kept (`BANNER_GROUND_MOST`, #1662), when they're forgotten and read again, so a long game
+  changes, or till 100,000 are kept (`BANNER_GROUND_MOST`, #1662), when they're forgotten and read again, so a long game
   with the whole world seen doesn't come to hold every point; and how far each city's hidden, at each copy of the
   world, kept till the camera moves, so a frame with nothing changed reads none of it again.
 - **Clicks:** taken as ever, by how clear of the haze it is alone: a banner is the one way to reach a city the land

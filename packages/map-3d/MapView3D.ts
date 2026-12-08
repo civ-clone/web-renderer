@@ -205,9 +205,10 @@ const LAND_SLACK = 0.05;
 const BANNER_TAKES_POINTER = 0.5;
 
 // How many of the land's points the banners' reading of it keeps (`#bannerGround`, #1662), before it forgets them and
-//  reads again: far more than the cities in sight need, a square or two round each, and far fewer than a whole world
-//  seen over a long game, which it would otherwise come to hold.
-const BANNER_GROUND_MOST = 20000;
+//  reads again: more than the cities in sight need in a frame, some fifty points for one looked down on and a few
+//  hundred for one far off and looked at low, and fewer than a large world seen over a long game, which it would
+//  otherwise come to hold.
+const BANNER_GROUND_MOST = 100000;
 
 // What was on a square attacked as a battle there came (`MapView3D#fight`): its city and units, and whether the
 //  battle's patch has been released for it since, the page's world as it is after the battle there.
