@@ -413,7 +413,9 @@ export class MapView3D implements MapRenderer {
 
     const steps = this.#heldWheel.turned(event as WheelEvent, null);
 
-    if (steps !== 0) {
+    // Not while the camera's still gliding to the city: zoomed from part of the way there, it would stop short, the
+    //  city off the opening, and be kept there as the player's own.
+    if (steps !== 0 && this.#glide === null) {
       const { left, top, width, height } = held.opening.getBoundingClientRect();
 
       this.#input.zoomAt(steps, {

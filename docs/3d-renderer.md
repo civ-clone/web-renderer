@@ -361,6 +361,7 @@ And:
     (`#wheelOverOpening`, #1692): while the city's shown it brings the camera nearer or draws it back about the
     opening's middle, so the city's squares stay round it wherever the window's been dragged (`CameraInput#zoomAt`),
     by the map's own steps (`WheelTurn`); a distance the player's chosen, as with the keys; and it scrolls nothing.
+    Not while the camera's still gliding to the city, which it would stop short of.
     Where the screen draws its own map it's left to the page. A drag there still isn't the map's.
   - **Whose camera:** while the city's shown, the game's own centring (`setCenter`) is kept for later. When the screen
     closes the camera goes back to the distance and pitch it had, looking where it did, or where the game last asked. If

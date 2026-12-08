@@ -6159,7 +6159,32 @@ expect(
       // Well off the middle of the map, 640 by 480.
       openingBox = { left: 20, top: 150, width: 300, height: 200 };
       wheeling.show(cityOf, opening, squareButtons);
+
+      // Turned while the camera's still gliding to the city: it scrolls nothing, and the camera goes on to where it
+      //  was going, no nearer.
+      runFrames(2);
+
+      const midGlide = hovered.moving(),
+        early = Object.assign(
+          new Event('wheel', { cancelable: true, bubbles: true }),
+          { deltaMode: 0, deltaY: -120, ctrlKey: false }
+        );
+
+      opening.dispatchEvent(early);
       runFrames();
+
+      const arrived = hovered.orbit();
+
+      wheeling.release();
+      runFrames();
+      wheeling.show(cityOf, opening, squareButtons);
+      runFrames();
+
+      const gliding = [
+        midGlide,
+        early.defaultPrevented,
+        same(hovered.orbit(), arrived),
+      ];
 
       const cityBefore = cityAt(),
         focusBefore = hovered.orbit().focus,
@@ -6200,9 +6225,10 @@ expect(
       another.remove();
 
       expect(
-        'the wheel over a city screen’s opening brings the camera nearer about the opening’s middle, what’s in it growing from there, and scrolls nothing while the city’s shown there; with no opening it’s the page’s; drawn again, the opening before isn’t heard; and none is once the screen’s closed',
-        [overCity, stayed, noOpening, redrawnOver, closedOver],
+        'the wheel over a city screen’s opening brings the camera nearer about the opening’s middle, what’s in it growing from there, and scrolls nothing while the city’s shown there; with no opening it’s the page’s; turned while the camera’s gliding to the city, it only scrolls nothing; drawn again, the opening before isn’t heard; and none is once the screen’s closed',
+        [gliding, overCity, stayed, noOpening, redrawnOver, closedOver],
         [
+          [true, true, true],
           [true, true],
           [true, true, false],
           [false, false],
