@@ -411,7 +411,11 @@ expect(
   expect(
     'the overlay’s points lean in the wind where they’re drawn, not where they’re lit from (so they find their still shadows), after where they are on their ground’s taken, by the wind the stage blows',
     [
-      shader.vertexShader.includes('attribute vec4 sway;'),
+      // Its sway is its four numbers, where they're said to be a plant's (`overlay/packed.ts`).
+      shader.vertexShader.includes('attribute vec4 detail;') &&
+        shader.vertexShader.includes(
+          'vec4 sway = detail * float(detailKind == 2.0);'
+        ),
       shader.vertexShader.includes(WIND_GLSL),
       shader.vertexShader.indexOf('vFieldGround = transformed.xz;') <
         shader.vertexShader.indexOf('windTransformed.xz += windLean('),

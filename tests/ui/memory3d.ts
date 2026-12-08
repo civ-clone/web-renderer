@@ -4,11 +4,14 @@
 //  - a picture is counted once however many materials have it, in a shader's uniforms too, with its smaller copies
 //    where it has them, and by what it was given where it's made of numbers or packed; one a shader's handed as it's
 //    compiled where that's said, and a figure's bones;
+//  - numbers let go of once the card has them are counted as what it has;
 //  - the canvas and the sun's shadow map are counted, antialiased or not, and nothing for no shadow map.
 
 import {
   Bone,
   BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
   CompressedTexture,
   DataTexture,
   InstancedMesh,
@@ -22,6 +25,7 @@ import {
   Texture,
 } from 'three';
 import { holds, memoryOf, textureBytes } from '@civ-clone/ui-map-3d/memory';
+import { giveOverlay, onCard } from '@civ-clone/ui-map-3d/stage';
 
 const failures: string[] = [];
 let checks = 0;
@@ -128,6 +132,78 @@ const box = new BoxGeometry(1, 1, 1),
       125 +
       4 * 4 * 4 +
       textureBytes(skeleton.boneTexture!)
+  );
+}
+
+// Numbers let go of once the card has them (`onCard`): still counted as what they take there.
+{
+  const geometry = new BufferGeometry(),
+    places = new BufferAttribute(new Float32Array(30), 3),
+    ways = onCard(new BufferAttribute(new Int8Array(30), 3, true)),
+    kinds = onCard(new BufferAttribute(new Uint8Array(10), 1)),
+    scene = new Scene();
+
+  geometry.setAttribute('position', places);
+  geometry.setAttribute('normal', ways);
+  geometry.setAttribute('detailKind', kinds);
+  scene.add(new Mesh(geometry, new MeshBasicMaterial()));
+
+  const before = memoryOf(scene, none).geometries;
+
+  // As three.js does once it's given the card each.
+  [places, ways, kinds].forEach((attribute) => attribute.onUploadCallback());
+
+  expect(
+    'numbers let go of once the card has them are of their kind still, none of them, and counted as what the card has; the rest are kept',
+    [
+      before,
+      memoryOf(scene, none).geometries,
+      ways.array instanceof Int8Array,
+      kinds.array instanceof Uint8Array,
+      [places.array.length, ways.array.length, kinds.array.length],
+      [ways.count, kinds.count],
+    ],
+    [120 + 30 + 10, 120 + 30 + 10, true, true, [30, 0, 0], [10, 10]]
+  );
+}
+
+// What's laid on the land given to the card, let go of once it has it, and given afresh where the card's lost it
+//  (`giveOverlay`): the same numbers again, in full.
+{
+  const geometry = new BufferGeometry(),
+    mesh = {
+      normals: new Float32Array([0, 1, 0, 1, 0, 0]),
+      colours: new Float32Array([1, 0.5, 0, 0, 0, 1]),
+      grain: new Float32Array([0, 0, 0, 1]),
+      grainShift: new Float32Array([0, 0, 0.5, 0.25]),
+      sway: new Float32Array(8),
+      facade: new Float32Array(8),
+    },
+    names = ['normal', 'color', 'detail', 'detailKind'],
+    held = () => names.map((name) => [...geometry.getAttribute(name).array]),
+    first = (giveOverlay(geometry, mesh), held());
+
+  names.forEach((name) =>
+    (geometry.getAttribute(name) as BufferAttribute).onUploadCallback()
+  );
+
+  const letGo = held();
+
+  giveOverlay(geometry, mesh);
+
+  expect(
+    'what’s laid on the land is let go of once the card has it, and given afresh as it was where the card’s lost it',
+    [first, letGo, JSON.stringify(held()) === JSON.stringify(first)],
+    [
+      [
+        [0, 127, 0, 127, 0, 0],
+        [65535, 32768, 0, 0, 0, 65535],
+        [0, 0, 0, 0, 0, 1, 0.5, 0.25],
+        [0, 1],
+      ],
+      [[], [], [], []],
+      true,
+    ]
   );
 }
 

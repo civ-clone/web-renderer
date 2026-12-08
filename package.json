@@ -151,6 +151,7 @@
     "test:badges-3d": "node tools/run-suite.js ui badges3d",
     "test:instances-3d": "node tools/run-suite.js ui instances3d",
     "test:memory-3d": "node tools/run-suite.js ui memory3d",
+    "test:packed-3d": "node tools/run-suite.js ui packed3d",
     "test:quality-3d": "node tools/run-suite.js ui quality3d",
     "test:shadow-fit-3d": "node tools/run-suite.js ui shadowFit3d",
     "test:map3d": "node tools/run-suite.js ui map3d",

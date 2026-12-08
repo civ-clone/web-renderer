@@ -5,6 +5,7 @@
 //  plain. And the built-in set's plants laid in it sway in the wind (`wind.ts`), by where each point's plant stands
 //  and how far up it it is (`OverlayMesh#sway`); none for the rest.
 
+import { DETAIL } from './overlay/packed';
 import { holds } from './memory';
 import {
   DataTexture,
@@ -253,10 +254,10 @@ export const overlayMaterial = (
     shader.uniforms['fieldTile'] = { value: FIELD_TILE };
     shader.uniforms['windPhase'] = wind.windPhase;
     shader.uniforms['windWave'] = wind.windWave;
-    shader.vertexShader = `attribute vec2 grain;
-attribute vec2 grainShift;
-attribute vec4 sway;
-attribute vec4 facade;
+    // A point's four numbers are whichever of these it has, as its kind says (`overlay/packed.ts`, `DETAIL`): none of
+    //  the others.
+    shader.vertexShader = `attribute vec4 detail;
+attribute float detailKind;
 varying vec4 vFacade;
 varying vec2 vGrain;
 varying vec2 vGrainShift;
@@ -266,9 +267,11 @@ ${WIND_GLSL}${replaced(
         shader.vertexShader,
         '#include <begin_vertex>',
         `#include <begin_vertex>
-  vFacade = facade;
-  vGrain = grain;
-  vGrainShift = grainShift;
+  float isField = float(detailKind == ${DETAIL.field.toFixed(1)});
+  vec4 sway = detail * float(detailKind == ${DETAIL.plant.toFixed(1)});
+  vFacade = detail * float(detailKind == ${DETAIL.building.toFixed(1)});
+  vGrain = detail.xy * isField;
+  vGrainShift = detail.zw * isField;
   // Where it is on its chunk's ground, east and south of its corner, the same at every copy of the world; and where
   //  that corner is in the texture (\`OverlayMesh#grainShift\`), so a plot's texture runs on into the next chunk.
   vFieldGround = transformed.xz;`

@@ -55,6 +55,7 @@ import landMaterial from './landMaterial';
 import { fireMaterial, flickerReach } from './fire';
 import { glowMaterial } from './glow';
 import makeOverlayMaterial from './overlayMaterial';
+import { packed, swaying } from './overlay/packed';
 import { blow, isStill, leanInstances, windUniforms } from './wind';
 import { HighlightMesh } from './highlight';
 import { Tone, litColours } from './battleLights';
@@ -151,6 +152,45 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 
 // How long what the map takes of the card's memory stands before it's reckoned again, in ms.
 const MEMORY_EVERY = 1000;
+
+/**
+ * `attribute`, its numbers let go of once the graphics card has them: nothing reads them after, and it's never
+ *  given again. An empty array of its kind is left, so what it takes on the card can still be reckoned (`memoryOf`).
+ */
+export const onCard = (attribute: BufferAttribute): BufferAttribute =>
+  attribute.onUpload(function (this: BufferAttribute) {
+    this.array = new (this.array.constructor as new (
+      length: number
+    ) => BufferAttribute['array'])(0);
+  });
+
+/**
+ * What's laid on the land given to `geometry` as the card's to have it (`overlay/packed.ts`), but where its points
+ *  are; and as given. Each is let go of once the card has it (`onCard`), as the mesh's own numbers are kept to give
+ *  it again (`Land`): so it's given afresh, from those, where the card's lost what it had (`webglcontextrestored`).
+ */
+export const giveOverlay = (
+  geometry: BufferGeometry,
+  mesh: Parameters<typeof packed>[0]
+): ReturnType<typeof packed> => {
+  const given = packed(mesh);
+
+  geometry.setAttribute(
+    'normal',
+    onCard(new BufferAttribute(given.normals, 3, true))
+  );
+  geometry.setAttribute(
+    'color',
+    onCard(new BufferAttribute(given.colours, 3, true))
+  );
+  geometry.setAttribute('detail', onCard(new BufferAttribute(given.detail, 4)));
+  geometry.setAttribute(
+    'detailKind',
+    onCard(new BufferAttribute(given.kinds, 1))
+  );
+
+  return given;
+};
 
 /** What the stage has drawn, for the debug overlay. */
 export type StageStats = {
@@ -960,6 +1000,8 @@ export const createStage: StageFactory = (
         span: [number, number];
         beasts: Map<string, Beast>;
         swimmers: Map<string, SwimmerLaid>;
+        // Given to the card afresh, where it's lost what it had.
+        again: () => void;
       }
     >(),
     // Where each beast drawn on a special stands (`Beast`), by its key: the chunk whose overlay lays it.
@@ -1285,6 +1327,12 @@ export const createStage: StageFactory = (
 
   // Taken down: models loaded after are let go of.
   let disposed = false;
+
+  // The card's lost what it had and has its context again: three.js gives it everything again from what it's kept,
+  //  which what's laid on the land hasn't (`onCard`), so that's made again first.
+  const restored = (): void => overlays.forEach(({ again }) => again());
+
+  canvas.addEventListener('webglcontextrestored', restored);
 
   // What it takes of the card's memory, as last reckoned for the debug overlay, and when.
   let memory: Memory | null = null,
@@ -2564,29 +2612,21 @@ export const createStage: StageFactory = (
 
       const geometry = new BufferGeometry();
 
+      // As the card's given them (`overlay/packed.ts`): a point's way and colour in less, and in one four numbers
+      //  whichever it has of which way a field's rows run, for its texture, where its plant stands, for it to sway in
+      //  the wind, and where it is on a building's walls or roof, for their detail (#1573).
+      const given = giveOverlay(geometry, mesh);
+
       geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
-      geometry.setAttribute('normal', new BufferAttribute(mesh.normals, 3));
-      geometry.setAttribute('color', new BufferAttribute(mesh.colours, 3));
-      // Which way a field's rows run, for its texture.
-      geometry.setAttribute('grain', new BufferAttribute(mesh.grain, 2));
-      geometry.setAttribute(
-        'grainShift',
-        new BufferAttribute(mesh.grainShift, 2)
-      );
-      // Where each point's plant stands, for it to sway in the wind.
-      geometry.setAttribute('sway', new BufferAttribute(mesh.sway, 4));
-      // Where each point of a building is on its walls or roof, for their detail (#1573).
-      geometry.setAttribute('facade', new BufferAttribute(mesh.facade, 4));
 
       // Whether any of its plants sway, laid in it or drawn by a set's models, or it has a ruin's glow (`glow.ts`) or a
       //  rioting city's flames (`fire.ts`), which are still where they are: either way, it's drawn again while it's in
       //  sight (but for its plants alone with no wind, `swaysInSight`).
-      let sways =
-        mesh.glow.positions.length > 0 || mesh.fire.positions.length > 0;
+      const sways =
+        mesh.glow.positions.length > 0 ||
+        mesh.fire.positions.length > 0 ||
+        swaying(given);
 
-      for (let point = 3; point < mesh.sway.length && !sways; point += 4) {
-        sways = mesh.sway[point]! > 0;
-      }
       geometry.computeBoundingSphere();
       geometry.computeBoundingBox();
 
@@ -2834,6 +2874,7 @@ export const createStage: StageFactory = (
         span: [number, number];
         beasts: Map<string, Beast>;
         swimmers: Map<string, SwimmerLaid>;
+        again: () => void;
       } = {
         geometry,
         haze,
@@ -2843,6 +2884,7 @@ export const createStage: StageFactory = (
         water: ditches,
         beasts,
         swimmers,
+        again: () => void giveOverlay(geometry, mesh),
         // How far down the ground it reaches, from its top to its bottom.
         span: [mesh.v + box.min.z, mesh.v + box.max.z],
         at: [mesh.u, 0, mesh.v],
@@ -3757,6 +3799,7 @@ export const createStage: StageFactory = (
     },
     dispose: (): void => {
       disposed = true;
+      canvas.removeEventListener('webglcontextrestored', restored);
       chunks.forEach(({ geometry, river }) => {
         geometry.dispose();
         river?.dispose();

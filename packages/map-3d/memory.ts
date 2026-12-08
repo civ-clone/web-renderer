@@ -62,7 +62,11 @@ const bytesOf = (
 
   seen.add(array);
 
-  return (array as { byteLength?: number }).byteLength ?? 0;
+  // One let go of once the card had it (`onCard`, `stage.ts`) still takes there what it did: as many numbers as it
+  //  has points for, of its kind.
+  return array.length === 0 && !('isInterleavedBufferAttribute' in attribute)
+    ? attribute.count * attribute.itemSize * array.BYTES_PER_ELEMENT
+    : array.byteLength;
 };
 
 const geometryBytes = (geometry: BufferGeometry, seen: Set<unknown>): number =>

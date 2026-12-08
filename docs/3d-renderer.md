@@ -3421,11 +3421,23 @@ debug mode.
   the three apart, reckoned again a second on at the soonest, as the whole scene is walked for it, so it's as old as
   the last frame drawn, as the overlay's other figures are; `tools/map-bench.js` reads it from the overlay under
   `--query debug=1`, in a run of its own, as that walk is in the frames it would time.
-  - On the same late game, revealed (2026-12-08), it's about 580 MB at Low, 610 at Medium and 800 at High, over the
-    budget's 512 at each. At Medium the meshes are 368 MB, the pictures 181 and what's drawn into 62. The meshes and
-    pictures are the same at every quality, so they're what to look at first (6.3). What's drawn into is all of what
-    High has over Medium, some 190 MB more for the screen's own pixels, each with four samples: on a card short of
-    memory, Medium is worth that.
+  - On the same late game, revealed (2026-12-08), it was about 580 MB at Low, 610 at Medium and 800 at High, over the
+    budget's 512 at each. At Medium the meshes were 368 MB, the pictures 181 and what's drawn into 62. The meshes and
+    pictures are the same at every quality. What's drawn into is all of what High has over Medium, some 190 MB more
+    for the screen's own pixels, each with four samples: on a card short of memory, Medium is worth that.
+  - Of the meshes' 368 MB, 311 was what's laid on the land: 3.9 million points at 84 bytes each, 48 of them for a
+    field's rows, a plant's sway and a building's walls, of which a point has one at the most. Given to the card in
+    38 bytes each (`overlay/packed.ts`: those in one four numbers with which it is, which way a point faces in a byte
+    each way, its colour in two bytes a part), the meshes measure about 190 MB. With the pictures, which came to
+    between 165 and 200 MB from one run to the next as the models came in, that's 415 to 450 MB at Medium, within
+    the budget, and about 645 at High. It's drawn as it was.
+  - What's made for the card is let go of once the card has it (`onCard`), which is when it's first drawn, and made
+    again from the mesh's own numbers where the mesh is given again (`Land` keeps those, as it did): so, of what's
+    been in sight, the page holds no more than it did. Where the card loses what it had and is given its context
+    again (`webglcontextrestored`), three.js gives it everything again from what's kept, so what's laid on the land
+    is made again for it first (`giveOverlay`).
+  - The pictures are next: 148 MB of the 181 is 63 of the hosted sets' models' own, 1,024 or 512 texels square and
+    not packed, which 6.4's packing (§10, KTX2) is for.
 - **Where it stands** (2026-12-08, a hex world at turn 225, an M2 Pro, 1880 by 800 at 2 device pixels, the
   production build), panning:
 
