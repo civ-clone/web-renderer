@@ -55,8 +55,8 @@ const SCENARIOS: { [name: string]: Setup } = {
 type Report = {
   // Whether each rule is registered and switched on: `null` when it isn't registered.
   rules: { startingAdvances: boolean | null; handicap: boolean | null };
-  // The turn as the game started: 0, which is how the client knows not to tell these advances as discoveries.
-  turn: number;
+  // The turn each advance was given on: 0, which is how the client knows not to tell them as discoveries.
+  turns: number[];
   // Each civilization as the game started, in the order seated.
   players: {
     units: string[];
@@ -92,6 +92,12 @@ const play = ({ set, ruleSets }: Setup): void => {
 
   new Game(transport, { ...pluginsFrom(pluginSets), default: set });
 
+  const turns: number[] = [];
+
+  engine.on('player:research-complete', (): void => {
+    turns.push(turnInstance.value());
+  });
+
   engine.on('world:built', (built: World): void => {
     world = built;
   });
@@ -108,7 +114,7 @@ const play = ({ set, ruleSets }: Setup): void => {
         world!.landMasses()
       ),
       report: Report = {
-        turn: turnInstance.value(),
+        turns,
         rules: {
           startingAdvances: enabled(STARTING_ADVANCES_RULE),
           handicap: enabled(START_HANDICAP_RULE),
@@ -259,7 +265,11 @@ if (scenario !== null) {
 
     expect(`${name}: seven civilizations start`, report.players.length, 7);
     expect(`${name}: the handicap is given instead`, report.rules, rules);
-    expect(`${name}: before the first turn`, report.turn, 0);
+    expect(
+      `${name}: each given before the first turn`,
+      [report.turns.length > 0, report.turns.every((turn) => turn === 0)],
+      [true, true]
+    );
     expect(
       `${name}: a second Settlers for each civilization more than 3 behind the best start`,
       report.players.map(({ units }) => units),
