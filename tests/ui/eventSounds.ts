@@ -473,6 +473,19 @@ expect(
   ]);
 }
 
+// A leader throwing out a Diplomat declares war as any other does (#1746): Prepare for war.
+{
+  const { box, eventSounds } = sounds(),
+    initiate = interaction('Initiate', them),
+    war = interaction('Dialogue', them, { key: 'declare-war.envoy' });
+
+  eventSounds.negotiationStep(negotiation('e', [them, us], [initiate, war]));
+
+  expect('war on an envoy: Prepare for war', box.calls.slice(-1), [
+    ['once', 33],
+  ]);
+}
+
 // War declared in the talks ends the treaty too: its notice doesn't play Prepare for war again straight after, but a
 //  later war does.
 {

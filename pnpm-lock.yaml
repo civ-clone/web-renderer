@@ -24,7 +24,7 @@ importers:
         version: 0.1.1
       '@civ-clone/base-diplomacy':
         specifier: ^0.1.4
-        version: 0.1.5
+        version: 0.1.6
       '@civ-clone/base-government-change':
         specifier: ^0.1.2
         version: 0.1.2
@@ -150,10 +150,10 @@ importers:
         version: https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
       '@civ-clone/civ1-diplomacy':
         specifier: github:civ-clone/civ1-diplomacy
-        version: https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/38a4e443d9095ce6863e6accc960dfe26fcd9e58
+        version: https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/64cffc918c07b77f5b8fce6fd3d112b4560a0e38
       '@civ-clone/civ1-enhanced':
         specifier: github:civ-clone/civ1-enhanced
-        version: https://codeload.github.com/civ-clone/civ1-enhanced/tar.gz/a7499dcf039c9549005378178fc88b5838938265
+        version: https://codeload.github.com/civ-clone/civ1-enhanced/tar.gz/d850a8a64da405bc3c53023c1b2481e64c92b4d2
       '@civ-clone/civ1-game':
         specifier: github:civ-clone/civ1-game
         version: https://codeload.github.com/civ-clone/civ1-game/tar.gz/dcc9c748b2fbf86e01a118c6dda3ff6c717c35ec
@@ -1438,8 +1438,8 @@ packages:
   '@civ-clone/base-diplomacy-interaction-contact@0.1.1':
     resolution: {integrity: sha512-Uu4n9wNTamGPyYqaR8xN13NrAetkXAbQQ8k7aVopBQnw6lRC1vTlmn8pwG+S99Pu9EHHnF3OjLG2fzTg7iQkng==}
 
-  '@civ-clone/base-diplomacy@0.1.5':
-    resolution: {integrity: sha512-27DXDqWPaXqd5JbVp7Zoqs/bqkLVO1MPMXUzu3LIaxdHb96MZZ1E4AscnL3dUqbbVZO3ls9VZ7WO/Y8VbM2Csg==}
+  '@civ-clone/base-diplomacy@0.1.6':
+    resolution: {integrity: sha512-NJaujS11SF7Nh9KaEwYMquN8/6fJlxTfEIwBSG8g1h/WRUFTd29e7yW4qkREV7j8JonnFy43FbwLTRWY0YUuDw==}
 
   '@civ-clone/base-game-end@0.1.2':
     resolution: {integrity: sha512-j/F29XwW2oO6AWJBxImmlx74k3I/M9D6HoCRppfUVP7EEtDXBKqKAH20V6DvqMDdSJcH562g03t8FKM2uO4ZZA==}
@@ -2602,17 +2602,17 @@ packages:
     resolution: {gitHosted: true, tarball: https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b}
     version: 0.1.1
 
-  '@civ-clone/civ1-diplomacy@https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/38a4e443d9095ce6863e6accc960dfe26fcd9e58':
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/38a4e443d9095ce6863e6accc960dfe26fcd9e58}
-    version: 0.1.12
+  '@civ-clone/civ1-diplomacy@https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/64cffc918c07b77f5b8fce6fd3d112b4560a0e38':
+    resolution: {gitHosted: true, tarball: https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/64cffc918c07b77f5b8fce6fd3d112b4560a0e38}
+    version: 0.1.13
 
   '@civ-clone/civ1-earth-generator@https://codeload.github.com/civ-clone/civ1-earth-generator/tar.gz/9b4e79ef515b2e9599750e0b01b853291ed0048b':
     resolution: {gitHosted: true, integrity: sha512-DInOLljlrlqU1YtlHXgNUKgUloMh63SIJWwLaQY7oOPJOvlkMFlNiy7ZT7p+6dZBxLAt0GjSCVaOA/ja/STvXg==, tarball: https://codeload.github.com/civ-clone/civ1-earth-generator/tar.gz/9b4e79ef515b2e9599750e0b01b853291ed0048b}
     version: 0.1.4
 
-  '@civ-clone/civ1-enhanced@https://codeload.github.com/civ-clone/civ1-enhanced/tar.gz/a7499dcf039c9549005378178fc88b5838938265':
-    resolution: {gitHosted: true, integrity: sha512-BNAOv9brqiPAUr2EGuY4KdXxUg6ntP71OX+W+wHGvrGXXnekC1/jccbyMp0crEsz01lcQ/NoZyJdoQE2E46hVw==, tarball: https://codeload.github.com/civ-clone/civ1-enhanced/tar.gz/a7499dcf039c9549005378178fc88b5838938265}
-    version: 0.1.21
+  '@civ-clone/civ1-enhanced@https://codeload.github.com/civ-clone/civ1-enhanced/tar.gz/d850a8a64da405bc3c53023c1b2481e64c92b4d2':
+    resolution: {gitHosted: true, integrity: sha512-xSYgr11rEqx5rBXuuyUJajwHjpy9lKuNPwQdM9d2QVv9x4uYKe+LlOiU5Ac8bk2Fq1nzz9qc9m+mCIHjRTjMNA==, tarball: https://codeload.github.com/civ-clone/civ1-enhanced/tar.gz/d850a8a64da405bc3c53023c1b2481e64c92b4d2}
+    version: 0.1.22
 
   '@civ-clone/civ1-game-end@https://codeload.github.com/civ-clone/civ1-game-end/tar.gz/e017c99c17600fe3dae358ec2b52660176ba1289':
     resolution: {gitHosted: true, integrity: sha512-VOn6gAlaYp9KElwAkMPI2+0p/bxInTTPJNJQ2OTv6Y1pfneOauzHtxmZUWzqQyO6g4qka2h+p4VrN3i/0jaHlg==, tarball: https://codeload.github.com/civ-clone/civ1-game-end/tar.gz/e017c99c17600fe3dae358ec2b52660176ba1289}
@@ -4402,7 +4402,7 @@ snapshots:
       '@civ-clone/core-turn-based-game': 0.1.10
       '@civ-clone/core-unit': 0.1.33
 
-  '@civ-clone/base-diplomacy@0.1.5':
+  '@civ-clone/base-diplomacy@0.1.6':
     dependencies:
       '@civ-clone/base-city-yield-gold': 0.1.1
       '@civ-clone/base-civilization-barbarian': 0.1.1
@@ -5833,7 +5833,7 @@ snapshots:
 
   '@civ-clone/base-unit-action-rules@0.1.6':
     dependencies:
-      '@civ-clone/base-diplomacy': 0.1.5
+      '@civ-clone/base-diplomacy': 0.1.6
       '@civ-clone/base-diplomacy-declaration-ceasefire': 0.1.0
       '@civ-clone/base-unit-action-embark': 0.1.6
       '@civ-clone/base-unit-action-join-city': 0.1.1
@@ -6766,14 +6766,15 @@ snapshots:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
 
-  '@civ-clone/civ1-diplomacy@https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/38a4e443d9095ce6863e6accc960dfe26fcd9e58':
+  '@civ-clone/civ1-diplomacy@https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/64cffc918c07b77f5b8fce6fd3d112b4560a0e38':
     dependencies:
       '@civ-clone/base-city-yield-gold': 0.1.1
       '@civ-clone/base-civilization-barbarian': 0.1.1
-      '@civ-clone/base-diplomacy': 0.1.5
+      '@civ-clone/base-diplomacy': 0.1.6
       '@civ-clone/base-diplomacy-declaration-peace': 0.1.0
       '@civ-clone/base-diplomacy-declaration-war': 0.1.0
       '@civ-clone/base-diplomacy-interaction-contact': 0.1.1
+      '@civ-clone/base-unit-action-meet-with-leader': 0.1.0
       '@civ-clone/base-unit-action-nuclear-attack': 0.1.0
       '@civ-clone/base-unit-action-steal-technology': 0.1.1
       '@civ-clone/base-unit-trait-detonates': 0.1.0
@@ -6824,13 +6825,14 @@ snapshots:
       - encoding
       - supports-color
 
-  '@civ-clone/civ1-enhanced@https://codeload.github.com/civ-clone/civ1-enhanced/tar.gz/a7499dcf039c9549005378178fc88b5838938265':
+  '@civ-clone/civ1-enhanced@https://codeload.github.com/civ-clone/civ1-enhanced/tar.gz/d850a8a64da405bc3c53023c1b2481e64c92b4d2':
     dependencies:
       '@civ-clone/base-civil-war': 0.1.0
       '@civ-clone/base-civilization-barbarian': 0.1.1
       '@civ-clone/base-science-age': 0.1.0
       '@civ-clone/base-science-research-tiered-cost': 0.1.1
       '@civ-clone/base-unit-action-industrial-sabotage': 0.1.1
+      '@civ-clone/base-unit-action-meet-with-leader': 0.1.0
       '@civ-clone/base-unit-action-nuclear-attack': 0.1.0
       '@civ-clone/base-unit-action-steal-technology': 0.1.1
       '@civ-clone/base-unit-trait-founds-cities': 0.1.0
@@ -6840,6 +6842,7 @@ snapshots:
       '@civ-clone/civ1-city-disaster': https://codeload.github.com/civ-clone/civ1-city-disaster/tar.gz/6814cee8f14ac8d46ebc5c221cf5ec90ff490699
       '@civ-clone/civ1-city-improvement': https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/d389e4ae5d007d777cbb3983df40a93874e012d4
       '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
+      '@civ-clone/civ1-diplomacy': https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/64cffc918c07b77f5b8fce6fd3d112b4560a0e38
       '@civ-clone/civ1-game-end': https://codeload.github.com/civ-clone/civ1-game-end/tar.gz/e017c99c17600fe3dae358ec2b52660176ba1289
       '@civ-clone/civ1-goody-hut': https://codeload.github.com/civ-clone/civ1-goody-hut/tar.gz/e96d013071d8cd29a13bdb6c948f50f48642d05d
       '@civ-clone/civ1-player': https://codeload.github.com/civ-clone/civ1-player/tar.gz/9687f174dc283b5138f8c64e3eccd37ca730f884
@@ -7162,7 +7165,7 @@ snapshots:
     dependencies:
       '@civ-clone/base-city-trade-route': 0.1.0
       '@civ-clone/base-civilization-barbarian': 0.1.1
-      '@civ-clone/base-diplomacy': 0.1.5
+      '@civ-clone/base-diplomacy': 0.1.6
       '@civ-clone/base-government-senate': 0.1.0
       '@civ-clone/base-science-advance-advancedflight': 0.1.0
       '@civ-clone/base-science-advance-automobile': 0.1.0
@@ -7664,7 +7667,7 @@ snapshots:
       '@civ-clone/base-city-yield-unit-support-food': 0.1.2
       '@civ-clone/base-city-yield-unit-support-production': 0.1.2
       '@civ-clone/base-civilization-barbarian': 0.1.1
-      '@civ-clone/base-diplomacy': 0.1.5
+      '@civ-clone/base-diplomacy': 0.1.6
       '@civ-clone/base-diplomacy-declaration-war': 0.1.0
       '@civ-clone/base-government-terms': 0.1.0
       '@civ-clone/base-government-unit-support': 0.1.0
@@ -7842,7 +7845,7 @@ snapshots:
     dependencies:
       '@civ-clone/base-city-yield-gold': 0.1.1
       '@civ-clone/base-civilization-barbarian': 0.1.1
-      '@civ-clone/base-diplomacy': 0.1.5
+      '@civ-clone/base-diplomacy': 0.1.6
       '@civ-clone/base-diplomacy-declaration-alliance': 0.1.0
       '@civ-clone/base-diplomacy-declaration-ceasefire': 0.1.0
       '@civ-clone/base-diplomacy-declaration-peace': 0.1.0
@@ -7947,7 +7950,7 @@ snapshots:
     dependencies:
       '@civ-clone/base-barbarians': 0.1.1
       '@civ-clone/base-civilization-barbarian': 0.1.1
-      '@civ-clone/base-diplomacy': 0.1.5
+      '@civ-clone/base-diplomacy': 0.1.6
       '@civ-clone/base-science-age': 0.1.0
       '@civ-clone/base-science-research-tiered-cost': 0.1.1
       '@civ-clone/base-spaceship': 0.1.1
@@ -8094,7 +8097,7 @@ snapshots:
       '@civ-clone/base-civil-war': 0.1.0
       '@civ-clone/base-civilization-barbarian': 0.1.1
       '@civ-clone/base-difficulty': 0.1.0
-      '@civ-clone/base-diplomacy': 0.1.5
+      '@civ-clone/base-diplomacy': 0.1.6
       '@civ-clone/base-diplomacy-declaration-war': 0.1.0
       '@civ-clone/base-diplomacy-interaction-contact': 0.1.1
       '@civ-clone/base-game-end': 0.1.2
@@ -8405,7 +8408,7 @@ snapshots:
       '@civ-clone/base-civilization-barbarian': 0.1.1
       '@civ-clone/base-combat-rounds': 0.1.1
       '@civ-clone/base-difficulty': 0.1.0
-      '@civ-clone/base-diplomacy': 0.1.5
+      '@civ-clone/base-diplomacy': 0.1.6
       '@civ-clone/base-diplomacy-declaration-ceasefire': 0.1.0
       '@civ-clone/base-diplomacy-declaration-peace': 0.1.0
       '@civ-clone/base-diplomacy-declaration-war': 0.1.0
@@ -8653,7 +8656,7 @@ snapshots:
       '@civ-clone/base-city-yield-unhappiness': 0.1.1
       '@civ-clone/base-civilization-barbarian': 0.1.1
       '@civ-clone/base-difficulty': 0.1.0
-      '@civ-clone/base-diplomacy': 0.1.5
+      '@civ-clone/base-diplomacy': 0.1.6
       '@civ-clone/base-diplomacy-interaction-contact': 0.1.1
       '@civ-clone/base-government-change': 0.1.2
       '@civ-clone/base-leader-personality': 0.1.2
@@ -9519,7 +9522,7 @@ snapshots:
       '@civ-clone/base-city-yield-gold': 0.1.1
       '@civ-clone/base-civilization-barbarian': 0.1.1
       '@civ-clone/base-combat-rounds': 0.1.1
-      '@civ-clone/base-diplomacy': 0.1.5
+      '@civ-clone/base-diplomacy': 0.1.6
       '@civ-clone/base-diplomacy-declaration-peace': 0.1.0
       '@civ-clone/base-government-change': 0.1.2
       '@civ-clone/base-government-terms': 0.1.0
