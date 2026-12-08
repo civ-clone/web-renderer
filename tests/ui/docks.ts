@@ -1416,10 +1416,50 @@ const near = (value: number) => Math.round(value * 1000) / 1000,
       cutAt() > cut + 0.01,
     ];
 
+    // And one on a river on its own, far from the sea, where a pond's dug once nothing's built on it (#1521): none
+    //  under it while it's kept, and one once it's let go.
+    const inland = landOf(
+        'square',
+        (_x, y) => y >= 9,
+        [5, 4],
+        false,
+        false,
+        (x, y) => (x === 5 && y === 4 ? 'Grassland and a river' : 'Grassland')
+      ),
+      lone = inland.world.get(5, 4),
+      town = lone.city,
+      [pu, pv] = inland.land.layout.centre(5, 4),
+      // The land's heights on it, round its middle.
+      round = (): number[] =>
+        [-0.2, -0.1, 0, 0.1, 0.2].flatMap((du) =>
+          [-0.2, -0.1, 0, 0.1, 0.2].map((dv) =>
+            inland.land.heightAt(pu + du, pv + dv)
+          )
+        ),
+      dry = round();
+
+    Object.assign(lone, { city: null });
+    inland.land.keepCities((x, y) => (x === 5 && y === 4 ? town : undefined));
+
+    const keptDry = [
+      inland.land.changed([[5, 4]], pu, pv).length,
+      round().every((height, at) => height === dry[at]),
+    ];
+
+    inland.land.keepCities(() => undefined);
+
+    const ponded = [
+      inland.land.changed([[5, 4]], pu, pv).length > 0,
+      // Dug, if only a little there: its bed's shallow.
+      Math.max(...round().map((height, at) => dry[at]! - height)) > 1e-4,
+    ];
+
     expect(
-      'a city on Hills by the sea, kept from before a battle: its harbour stays cut into them till it’s let go, then the land’s as the world has it',
-      [kept, gone],
+      'a city on Hills by the sea, kept from before a battle: its harbour stays cut into them till it’s let go, then the land’s as the world has it; and one on a lone river has no pond dug under it till then',
+      [kept, gone, keptDry, ponded],
       [
+        [0, true],
+        [true, true],
         [0, true],
         [true, true],
       ]
