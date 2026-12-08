@@ -2153,6 +2153,12 @@ ids.forEach((topologyId) => {
     under = (points: [number, number][]) =>
       points.filter(([u, v]) => pooled.height(u, v) < 0),
     lone = under(over(2, 2)),
+    // Whether a square's every point can have pools, or none can (`ReliefMap#poolsAt`); neither, where they differ.
+    canPool = (x: number, y: number): boolean | null => {
+      const can = over(x, y).map(([u, v]) => pooled.poolsAt(u, v));
+
+      return can.every(Boolean) ? true : can.some(Boolean) ? null : false;
+    },
     block = [5, 6, 7]
       .flatMap((y) => [6, 8].map((x) => [x, y] as const))
       .flatMap(([x, y]) => under(over(x, y))),
@@ -2266,6 +2272,12 @@ ids.forEach((topologyId) => {
       ],
       () => false
     );
+
+  expect(
+    `${topologyId}: a square can have pools where it's swamp not built on: the lone one and the block's can, the one built on and the grassland can't`,
+    [canPool(2, 2), canPool(6, 5), canPool(8, 7), canPool(7, 6), canPool(3, 2)],
+    [true, true, true, false, false]
+  );
 
   expect(
     `${topologyId}: a swamp has pools under the water, a lake's, dry round its middles; the grassland round it never dips; a square built on has none; and no step across an edge`,

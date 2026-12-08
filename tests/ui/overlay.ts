@@ -10593,59 +10593,80 @@ if (share(1)) {
     crossings.map(({ name }) => [name, true, true, true, true, true, true])
   );
 
-  // A causeway (`CAUSEWAY`, #1581): where a road or a railroad crosses still water with no river through the square, a
-  //  swamp's pool, it's laid at `CAUSEWAY.level` over it, not under the water, with walls along it there; and away
-  //  from the pool, and on dry land, as it was.
+  // A causeway (`CAUSEWAY`, #1581): on a square that can have pools (`OverlayPlace#poolsAt`), where a road or a railroad
+  //  crosses one it's laid at `CAUSEWAY.level` over it, not under the water, with walls along it there only; on dry
+  //  land as it was. Cut along the land's cells too, as `Land` has it laid (`spacing`). And where the square can have
+  //  none, as by the sea, it's laid under the water as it ever was, with no walls.
   {
-    // Flat land with a pool east of the square's middle, across the road.
+    // Flat land with a pool east of the square's middle, across the road, its shore steep.
     const pool = (u: number, v: number) =>
         Math.hypot(u - 17.78, v - 3.5) < 0.09 ? -0.05 : 0.1,
       dry = () => 0.1,
       inPool = ([u, , v]: readonly number[]) =>
-        Math.hypot(u! - 17.78, v! - 3.5) < 0.09;
+        Math.hypot(u! - 17.78, v! - 3.5) < 0.09,
+      lay = (
+        overlay: SquareOverlay,
+        height: (u: number, v: number) => number,
+        more: Partial<OverlayPlace>
+      ): OverlayMesh => {
+        const into = soup();
+
+        layOverlay(overlay, { ...place(17, 3, { height }), ...more }, into);
+
+        return { ...into, u: 0, v: 0 } as unknown as OverlayMesh;
+      },
+      cases = [['Road'], ['Road', 'Railroad']].flatMap((improvements) =>
+        [{}, { spacing: [1 / 16, 1 / 16] as const }].map((cut) => ({
+          improvements,
+          cut,
+        }))
+      );
 
     expect(
-      'a road and a railroad across a pool: over its water on a causeway, with its walls only there, a road’s stone and a railroad’s girders; elsewhere, and on dry land, as without it and with no walls',
-      [['Road'], ['Road', 'Railroad']].map((improvements) => {
+      'a road and a railroad across a pool, cut along the land’s cells or not: over its water on a causeway, with its walls only there, a road’s stone and a railroad’s girders; on dry land, as without it and with no walls; and by the sea, under the water with no walls',
+      cases.map(({ improvements, cut }) => {
         const route = eastWest(improvements),
-          colour =
-            improvements.length > 1
-              ? ROUTE_COLOURS.ballast
-              : ROUTE_COLOURS.road,
-          lift = improvements.length > 1 ? LIFT.ballast : LIFT.road,
-          over = laid(route, pool),
-          plain = laid(route, dry),
+          railroad = improvements.length > 1,
+          colour = railroad ? ROUTE_COLOURS.ballast : ROUTE_COLOURS.road,
+          lift = railroad ? LIFT.ballast : LIFT.road,
+          stone = railroad ? BRIDGE_COLOURS.girder : BRIDGE_COLOURS.stone,
+          pooled = { ...cut, poolsAt: () => true },
+          over = lay(route, pool, pooled),
+          plain = lay(route, dry, pooled),
+          bare = lay(route, dry, cut),
+          sea = lay(route, pool, cut),
           wet = pointsColoured(over, colour).filter(inPool),
-          keyed = (mesh: OverlayMesh) =>
-            new Map(
-              pointsColoured(mesh, colour)
-                .filter((point) => !inPool(point))
-                .map(([u, y, v]) => [`${u.toFixed(5)},${v.toFixed(5)}`, y])
-            ),
-          before = keyed(plain),
-          after = keyed(over),
-          stone =
-            improvements.length > 1
-              ? BRIDGE_COLOURS.girder
-              : BRIDGE_COLOURS.stone,
           walls = pointsColoured(over, stone);
 
         return [
           wet.length > 0,
           wet.every(([, y]) => Math.abs(y - (CAUSEWAY.level + lift)) < 1e-9),
-          after.size === before.size &&
-            [...after].every(
-              ([key, y]) => Math.abs(y - (before.get(key) ?? Infinity)) < 1e-9
-            ),
+          // Every layer of it over the water: none under the causeway's level.
+          [
+            ROUTE_COLOURS.road,
+            ROUTE_COLOURS.ballast,
+            ROUTE_COLOURS.sleeper,
+            ROUTE_COLOURS.rail,
+          ].every((layer) =>
+            pointsColoured(over, layer).every(([, y]) => y >= CAUSEWAY.level)
+          ),
           walls.length > 0,
-          walls.every(([u, , v]) => Math.hypot(u - 17.78, v - 3.5) < 0.2),
+          walls.every(([u, , v]) => Math.hypot(u - 17.78, v - 3.5) < 0.13),
+          // On dry land, on the land as without it, though cut finer where it's cut along the land's cells.
+          pointsColoured(plain, colour).length > 0 &&
+            [plain, bare].every((mesh) =>
+              pointsColoured(mesh, colour).every(
+                ([, y]) => Math.abs(y - (0.1 + lift)) < 1e-9
+              )
+            ),
           pointsColoured(plain, stone).length,
+          pointsColoured(sea, colour)
+            .filter(inPool)
+            .every(([, y]) => Math.abs(y - (-0.05 + lift)) < 1e-9),
+          pointsColoured(sea, stone).length,
         ];
       }),
-      [
-        [true, true, true, true, true, 0],
-        [true, true, true, true, true, 0],
-      ]
+      cases.map(() => [true, true, true, true, true, true, 0, true, 0])
     );
   }
 

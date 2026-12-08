@@ -143,6 +143,11 @@ export interface ReliefMap {
    *  those made beside one can reach into it, and cut the land carried on there (`UNDER_CLOUD`).
    */
   coursesAt(x: number, y: number): readonly RiverPath[];
+  /**
+   * Whether the square the point (`u`, `v`) is on can have pools (`POOLS`): a `pools` terrain, seen, not built on. Its
+   *  pools are all on it, so there are none where this isn't so.
+   */
+  poolsAt(u: number, v: number): boolean;
 }
 
 /**
@@ -2338,6 +2343,13 @@ export const createRelief = ({
     return cut;
   };
 
+  // Whether `square` can have pools at all (`POOLS`): a `pools` terrain, seen, not built on.
+  const canPool = (square: Square): boolean =>
+    square.relief.shape === 'pools' &&
+    !square.built &&
+    !square.water &&
+    !square.unknown;
+
   // The land at (`u`, `v`) as it would be with no rivers: what their levels are taken from.
   const landAt = (u: number, v: number): GroundSample => {
     const [x0, y0] = layout.tileAt(u, v),
@@ -2389,11 +2401,7 @@ export const createRelief = ({
 
     // Whether there can be pools here at all, on the point's own square (`POOLS`): if not, none of their distances
     //  are looked for.
-    const poolable =
-      ownSquare.relief.shape === 'pools' &&
-      !ownSquare.built &&
-      !ownSquare.water &&
-      !ownSquare.unknown;
+    const poolable = canPool(ownSquare);
     let total = 0,
       blended = 0,
       // The Hills squares' part of the height's weights, for their ridges (`HILL_RIDGES`); and the swamps', not built
@@ -2833,6 +2841,12 @@ export const createRelief = ({
     sample,
     height: (u: number, v: number): number => sample(u, v).height,
     refresh,
+    poolsAt: (u, v) => {
+      const at = index(...layout.tileAt(u, v)),
+        square = at === null ? undefined : squares[at];
+
+      return square !== undefined && square !== null && canPool(square);
+    },
     coursesAt: (x, y) => {
       const at = index(x, y),
         through = at === null ? [] : riversIn[at] ?? [],

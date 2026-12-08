@@ -2341,6 +2341,7 @@ class Land {
         inner: this.#inner,
         heightAt: (pu, pv) => this.surfaceAt(pu, pv, heights),
         waterHeightAt: (pu, pv) => this.waterHeightAt(pu, pv, heights),
+        poolsAt: (pu, pv) => this.#relief.poolsAt(pu, pv),
         seed: squareSeed(x, y),
         latitude: Math.min(1, Math.abs((2 * v) / this.extentV() - 1)),
         latitudeAt: (pv) =>

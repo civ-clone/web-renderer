@@ -186,6 +186,9 @@ export type OverlayPlace = {
   // The land's height as the water reads it (`Land#waterHeightAt`), whose surface is drawn only where that's under 0:
   //  as `heightAt`, where it's not given.
   waterHeightAt?(u: number, v: number): number;
+  // Whether the square a point's on can have pools of still water (`ReliefMap#poolsAt`), which a road crosses on a
+  //  causeway (`CAUSEWAY`): none can, where it's not given.
+  poolsAt?(u: number, v: number): boolean;
   // A number of the square's own, for where things stand on it.
   seed: number;
   // How far it is from the equator, from 0 there to 1 at the poles.
@@ -388,9 +391,10 @@ export const BRIDGE = {
 } as const;
 
 /**
- * A causeway (#1581): where what's laid on a bridge's deck (a road, a railroad, a runway) would be under still water at
- *  the sea's level, as across a swamp's pool, its deck is `level` over that water instead, wherever the land's lower,
- *  so it meets the land at the pool's shore with no step, and has a bridge's walls along it.
+ * A causeway (#1581): on a square that can have pools (`OverlayPlace#poolsAt`, a swamp's), what's laid on a bridge's
+ *  deck (a road, a railroad) is never lower than `level` over the still water at the sea's level, so it crosses a pool
+ *  over its water and meets the land at its shore with no step; with a bridge's walls along it over the water. Not by
+ *  the sea or a harbour, which no such square's pools reach.
  */
 export const CAUSEWAY = { level: 0.003 } as const;
 
@@ -805,10 +809,20 @@ class Layer {
   /**
    * How high a bridge's deck is at (`u`, `v`): `BRIDGE.clearance` over a river's water, across it and `BRIDGE.past`
    *  either side, then falling as steeply as `BRIDGE.slope`; the highest of the rivers' there, and none (`-Infinity`)
-   *  where none reaches. Or a causeway's (`CAUSEWAY`), where the land's lower than it: over a swamp's pool.
+   *  where none reaches. Or a causeway's (`CAUSEWAY`), if higher, on a square that can have pools.
    */
   deckAt(u: number, v: number): number {
-    let highest = this.place.heightAt(u, v) < 0 ? CAUSEWAY.level : -Infinity;
+    return Math.max(
+      this.#spanAt(u, v),
+      this.pooled && this.place.poolsAt?.(u, v) === true
+        ? CAUSEWAY.level
+        : -Infinity
+    );
+  }
+
+  // A bridge's deck over the rivers alone at (`u`, `v`), or none (`-Infinity`).
+  #spanAt(u: number, v: number): number {
+    let highest = -Infinity;
 
     for (const water of this.#waters) {
       const near = this.#near(water, u, v);
@@ -843,15 +857,37 @@ class Layer {
     return highest;
   }
 
-  // Whether anything laid on a deck has been raised onto a causeway (`CAUSEWAY`), so its walls are wanted.
-  #causeway = false;
+  #pooled: boolean | undefined;
 
   /**
-   * Whether any river runs through the square, for a bridge over it, or what's been laid on it so far has had to be
-   *  raised onto a causeway.
+   * Whether the square, or one beside it, can have pools (`OverlayPlace#poolsAt`), so what's laid on a deck here may be
+   *  on a causeway (`CAUSEWAY`). Asked of each square's middle, once.
    */
+  get pooled(): boolean {
+    const { poolsAt, centre, around, toward } = this.place;
+
+    return (this.#pooled ??=
+      poolsAt !== undefined &&
+      (poolsAt(...centre) ||
+        around.some((offset) => poolsAt(...toward(offset)))));
+  }
+
+  /** Whether any river runs through the square, for a bridge over it, or it may have a causeway over a pool. */
   get bridging(): boolean {
-    return this.#waters.length > 0 || this.#causeway;
+    return this.#waters.length > 0 || this.pooled;
+  }
+
+  /**
+   * Whether a bridge's or a causeway's wall stands at (`u`, `v`): where a bridge's deck is over the land, or a
+   *  causeway's over a pool's water, not where it's only a little over low, dry land.
+   */
+  walledAt(u: number, v: number): boolean {
+    const ground = this.ground(u, v);
+
+    return (
+      this.#spanAt(u, v) > ground ||
+      (ground < 0 && this.pooled && this.place.poolsAt?.(u, v) === true)
+    );
   }
 
   // The land's normal at a point, from its height either side; or a bridge's deck's, where it's on one, `deck` high at
@@ -896,8 +932,8 @@ class Layer {
     colour: [number, number, number],
     bridged = false
   ): void {
-    // On no deck: not what a deck's for, or with no river through the square and the land clear of the water.
-    if (!bridged || (this.#waters.length === 0 && this.ground(u, v) >= 0)) {
+    // On no deck: not what a deck's for, or with no river through the square and no pools on it or beside it.
+    if (!bridged || !this.bridging) {
       this.soup.positions.push(u, this.ground(u, v) + lift, v);
       this.soup.normals.push(...this.#normal(u, v));
       this.soup.colours.push(...colour);
@@ -917,7 +953,6 @@ class Layer {
     if (at === undefined) {
       const deck = this.deckAt(u, v);
 
-      this.#causeway ||= this.#waters.length === 0;
       at = [Math.max(this.ground(u, v), deck), ...this.#normal(u, v, deck)];
       across.set(v, at);
     }
@@ -929,11 +964,10 @@ class Layer {
 
   // How far apart what's laid flat must have points of its own, to follow what it lies on: nothing, where it's cut
   //  along the land's cells (`#flat`) and so lies exactly on it however far apart they are; but `STEP` for a route
-  //  that may be on a bridge's deck (anywhere on a square a river reaches into), as a deck is curved, not flat
-  //  between the land's points, or where the land's cells aren't known.
+  //  that may be on a bridge's deck or a causeway's (anywhere on a square a river reaches into, or with pools on it or
+  //  beside it), as a deck is curved, not flat between the land's points, or where the land's cells aren't known.
   #step(bridged: boolean): number {
-    return this.place.spacing === undefined ||
-      (bridged && this.#waters.length > 0)
+    return this.place.spacing === undefined || (bridged && this.bridging)
       ? STEP
       : Infinity;
   }
@@ -9462,7 +9496,7 @@ const bridgeWalls = (
   others: readonly Run[],
   given?: readonly (readonly [number, number])[]
 ): void => {
-  // None where no river runs through the square.
+  // None where no river runs through the square and it can have no causeway.
   if (!layer.bridging) {
     return;
   }
@@ -9551,7 +9585,7 @@ const bridgeWalls = (
           mv = (inner[1] + next.inner[1]) / 2;
 
         return (
-          layer.deckAt(mu, mv) > layer.ground(mu, mv) &&
+          layer.walledAt(mu, mv) &&
           // None of its corners on another road or railroad.
           !onAnother(inner[0], inner[1], others) &&
           !onAnother(outer[0], outer[1], others) &&
