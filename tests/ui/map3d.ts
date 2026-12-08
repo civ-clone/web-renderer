@@ -2506,7 +2506,10 @@ expect(
 
   // The mouse resting on a square: its tooltip opens after a moment, through the page's own; a key closes it, and while
   //  the other players move none opens.
+  // Whose map it is is asked each time, as a watcher's change of view may make it another's (#1239).
+  let whose = 'Player-1';
   const tooltips: string[] = [],
+    tippedFor: string[] = [],
     tipper = new MapView3D(
       {
         activateUnit: () => {},
@@ -2522,15 +2525,16 @@ expect(
         lockVerticalEdges: false,
         mapCanvas: ownCanvas,
         minimapCanvas: null,
-        playerId: 'Player-1',
+        playerId: () => whose,
         squares: {
           click: () => {},
           prompt: () => ({ close: () => {} }),
           menu: () => {},
           menuOnRightClick: () => false,
           menuOpen: () => false,
-          tooltip: (over, tile) => {
+          tooltip: (over, tile, playerId) => {
             tooltips.push(`open ${tile.x},${tile.y}`);
+            tippedFor.push(playerId);
 
             return true;
           },
@@ -2586,13 +2590,22 @@ expect(
 
   const closedByZoom = tooltips.splice(0);
 
+  // The view changed to another player's meanwhile: the next tooltip's asked for as theirs, and the portal says so.
+  whose = 'Player-2';
   restAt(box.width / 2, box.height / 2);
   await pause(450);
   tooltips.splice(0);
+
+  const askedFor = [
+    [...new Set(tippedFor.slice(0, -1))],
+    tippedFor.at(-1),
+    tipper.portal.playerId(),
+  ];
+
   tipper.dispose();
 
   expect(
-    'resting on a square opens its tooltip after a moment; a key, a zoom and taking the map down close it; while the other players move, none opens',
+    'resting on a square opens its tooltip after a moment; a key, a zoom and taking the map down close it; while the other players move, none opens; and it’s asked for as the player’s whose map it is now, a watcher’s view having changed',
     [
       waited,
       tipsOpened,
@@ -2601,6 +2614,7 @@ expect(
       reopened,
       closedByZoom,
       tooltips,
+      askedFor,
     ],
     [
       [],
@@ -2610,6 +2624,7 @@ expect(
       ['open 1,1'],
       ['closed'],
       ['closed'],
+      [['Player-1'], 'Player-2', 'Player-2'],
     ]
   );
 

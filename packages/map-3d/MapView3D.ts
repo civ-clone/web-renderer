@@ -547,7 +547,8 @@ export class MapView3D implements MapRenderer {
   #highlightStale = false;
   // Where the camera was when the square under the mouse was last picked, to pick it again only once it's moved.
   #highlightView = '';
-  #playerId: string;
+  // Whose map it is, asked each time: a watcher's change of view may have made it another's (#1239).
+  #playerId: () => string;
   #endHover = (): void => {
     const hover = this.#hover;
 
@@ -822,7 +823,13 @@ export class MapView3D implements MapRenderer {
     this.portal.on('activate-unit', (unit) => deps.activateUnit(unit));
 
     this.#squares = deps.squares;
-    this.#playerId = deps.playerId;
+    this.#playerId =
+      typeof deps.playerId === 'function'
+        ? deps.playerId
+        : (
+            (id) => (): string =>
+              id
+          )(deps.playerId);
     this.#transport = deps.transport;
     this.#input = new CameraInput(
       deps.mapCanvas,
@@ -1322,8 +1329,8 @@ export class MapView3D implements MapRenderer {
     if (
       typeof requestAnimationFrame !== 'function' ||
       speed === 'off' ||
-      (attacker.player !== this.#playerId &&
-        defender.player !== this.#playerId &&
+      (attacker.player !== this.#playerId() &&
+        defender.player !== this.#playerId() &&
         !(this.#walkOptions?.rivals() ?? true)) ||
       (!this.#visible(attacker.tile.x, attacker.tile.y, -0.5) &&
         !this.#visible(defender.tile.x, defender.tile.y, -0.5))
@@ -1549,7 +1556,7 @@ export class MapView3D implements MapRenderer {
 
     // Another player's unit stepping on from its battle, as one taking the square it emptied: on its new square once its
     //  battle's over, as the step's patch has it, rather than the battle unseen.
-    if (unit.player !== this.#playerId && this.#battles.attacking(unit.id)) {
+    if (unit.player !== this.#playerId() && this.#battles.attacking(unit.id)) {
       this.#awaiting.set(unit.id, {
         squares: [`${from.x},${from.y}`, `${to.x},${to.y}`],
         after: this.#queued,
@@ -1566,7 +1573,7 @@ export class MapView3D implements MapRenderer {
       seen =
         this.world.get(from.x, from.y).units.find(({ id }) => id === unit.id) ??
         (this.#leftOff(unit.id) ? this.#walkingUnits.get(unit.id) : undefined),
-      own = unit.player === this.#playerId;
+      own = unit.player === this.#playerId();
 
     if (
       seen === undefined ||
@@ -3515,7 +3522,7 @@ export class MapView3D implements MapRenderer {
       opened = this.#squares.tooltip(
         this.#canvas,
         under.tile,
-        this.#playerId,
+        this.#playerId(),
         canvas === null || under.box === null
           ? {
               left: hover.clientX - 10,

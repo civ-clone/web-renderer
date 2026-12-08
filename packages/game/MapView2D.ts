@@ -65,7 +65,8 @@ export type MapView2DDeps = {
   mapPortal: HTMLCanvasElement;
   minimapCanvas: HTMLCanvasElement;
   options: { get(key: string, defaultValue?: any): any };
-  playerId: string;
+  // Whose map it is, or how to ask, where a watcher's change of view may make it another's (#1239).
+  playerId: string | (() => string);
   transport: Transport;
   world: WorldData;
 };
