@@ -3295,6 +3295,13 @@ mapEvent:
     goes to; the built-in set's specials are part of what's laid on the land, and are drawn at any distance. A
     Wonder's model always is drawn (`stays`), as the city's buildings round it are, and a wood's plants, thinned, as
     they're the wood's colour.
+  - Where everything stands is worked out once a frame (`placeAll`), but not for the units and cities standing still
+    (`placeMarkers`): each copy of one is placed when it's made (`copiesOf`) and nothing moves it after. Only what does
+    move is asked each frame, the units walking, the wakes, smoke and shots, and the units an idle clip is posing. Far
+    out on a late game there are some 37,000 parts in 4,200 copies of markers, and asking each of them was 5 ms of a
+    19 ms frame: without it, the same view runs at 65 frames a second uncapped, from 49. Whatever comes to move a
+    standing marker's copy after it's made has to place it itself (`updateMatrixWorld`), or it's drawn, picked and
+    labelled where it was.
   - It's fitted again whenever the camera moves, turns or zooms, and when the page changes shape. So turning or tilting
     now resamples the map each frame, as panning always has: its texels shift, by under a texel a frame on a very slow
     turn (0.02°) and by tens of texels on a key's turn. On screen, the slow turn changed about 3% more pixels from frame

@@ -2253,6 +2253,38 @@ export const createStage: StageFactory = (
 
       return seenNow;
     },
+    // Where each marker that moves is now. One standing where it's drawn isn't asked: it's placed as it's made
+    //  (`copiesOf`) and never moves after, and far out, where every unit and city of a late game is in the view at once,
+    //  asking each part of each of them was a quarter of a frame. Those that do move are the ones walking, the wakes,
+    //  smoke and shots, and the ones standing that are posed by an idle clip.
+    placeMarkers = (): void => {
+      const place = ({ drawn }: { drawn: readonly Object3D[] }): void =>
+        drawn.forEach((copy) => copy.updateMatrixWorld());
+
+      markersGroup.updateWorldMatrix(false, false);
+      walkers.forEach(place);
+      wakes.forEach(place);
+      puffs.forEach(place);
+      shots.forEach(place);
+      idlers.forEach((key) => {
+        const placed = markers.get(key);
+
+        if (placed !== undefined) {
+          place(placed);
+        }
+      });
+    },
+    // Where everything is now: all of it asked, but the markers (`placeMarkers`).
+    placeAll = (): void => {
+      scene.updateWorldMatrix(false, false);
+      scene.children.forEach((child) => {
+        if (child === markersGroup) {
+          placeMarkers();
+        } else {
+          child.updateMatrixWorld();
+        }
+      });
+    },
     shadeLand = (): void => {
       widenedBy(inSight, shadeBy, shading);
       chunks.forEach(({ drawn }) => drawn.forEach(shadeCopy));
@@ -2265,7 +2297,7 @@ export const createStage: StageFactory = (
     render: (): void => {
       // Where everything is now, once, here rather than as three.js draws (`matrixWorldAutoUpdate`): the plants are
       //  thinned and the badges gathered by it. And where the camera is, which three.js works out itself as well.
-      scene.updateMatrixWorld();
+      placeAll();
       camera.updateMatrixWorld();
       thinPlants();
       shadeLand();
