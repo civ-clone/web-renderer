@@ -1399,8 +1399,29 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
     pointer('pointerdown', capped.element());
     pointer('pointerup', document.body);
     expect('and one let go outside it leaves it open too', shown(), 1);
+
+    // A press that begins anywhere else is a press as any other, whatever became of the one before.
+    pointer('pointerdown', capped.element());
+    pointer('pointerdown', row);
+    pointer('pointerup', row);
+    expect(
+      'a press on a row after one on the scrollbar runs the row and closes the menu',
+      [shown(), scrolled],
+      [0, ['one']]
+    );
+
+    const panned = new PopupMenu({}, 0, 0, [
+      { label: 'One', action: () => {} },
+    ]);
+
+    pointer('pointerdown', panned.element());
+    pointer('pointercancel', panned.element());
     pointer('pointerup', document.body);
-    expect('a press let go anywhere after that closes it', shown(), 0);
+    expect(
+      'a press on the scrollbar the browser took over holds back no later release',
+      shown(),
+      0
+    );
 
     // A press on an item, as before: run, closed, and the focus left where it was.
     runs.length = 0;

@@ -32,6 +32,8 @@ export class PopupMenu extends Element {
   #actions: PopupMenuAction[] = [];
   #launcher: object;
   #targetPointerUpListener: (event: PointerEvent) => void = () => {};
+  #targetPressListener: (event: Event) => void = () => {};
+  #targetCancelListener: () => void = () => {};
   #centerX: number;
   #centerY: number;
   // An item has run: a press's `pointerup` and a click with no pointer behind it must not both run one.
@@ -121,9 +123,25 @@ export class PopupMenu extends Element {
       this.addClass('full-width');
     }
 
-    on(this.element(), 'pointerdown', (event: PointerEvent) => {
+    // Every press says anew whether it's one on the scrollbar, wherever it begins, and one the browser takes over (a
+    //  finger's pan, which ends in no `pointerup`) isn't one any more: so none is left waiting for a release.
+    this.#targetPressListener = (event: Event) => {
       this.#ownPress = event.target === this.element();
-    });
+    };
+    this.#targetCancelListener = () => {
+      this.#ownPress = false;
+    };
+
+    this.#options.target.addEventListener(
+      'pointerdown',
+      this.#targetPressListener,
+      true
+    );
+    this.#options.target.addEventListener(
+      'pointercancel',
+      this.#targetCancelListener,
+      true
+    );
 
     // A press let go anywhere closes it, but for one that began on its scrollbar.
     this.#targetPointerUpListener = () => {
@@ -265,6 +283,16 @@ export class PopupMenu extends Element {
     }, 250);
 
     off(this.#options.target, 'pointerup', this.#targetPointerUpListener);
+    this.#options.target.removeEventListener(
+      'pointerdown',
+      this.#targetPressListener,
+      true
+    );
+    this.#options.target.removeEventListener(
+      'pointercancel',
+      this.#targetCancelListener,
+      true
+    );
 
     if (menuMap.get(this.#launcher) === this) {
       menuMap.delete(this.#launcher);
