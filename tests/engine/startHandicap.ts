@@ -180,15 +180,12 @@ if (scenario !== null) {
         [process.argv[1], '--scenario', name],
         {
           encoding: 'utf8',
+          // Always its own world, whatever seed this suite was run with: the checks are of these worlds.
           env: {
             ...process.env,
-            ...(SCENARIOS[name].seed === undefined
-              ? {}
-              : {
-                  CONFORMANCE_CONFIG: JSON.stringify({
-                    seed: SCENARIOS[name].seed,
-                  }),
-                }),
+            CONFORMANCE_CONFIG: JSON.stringify({
+              seed: SCENARIOS[name].seed ?? 1,
+            }),
           },
           maxBuffer: 64 * 1024 * 1024,
           timeout: 2 * 60 * 1000,
