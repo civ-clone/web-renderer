@@ -233,7 +233,15 @@ const INSTRUMENT = `
   // The browser's own frames, whether or not the page asks for any: how smoothly it can show them.
   let last = 0;
   bench.intervals = [];
-  const tick = (time) => { if (bench.recording && last) bench.intervals.push(time - last); last = time; raf(tick); };
+  // When the page's last few hundred frames came, whether or not the game drew in them: a gap is the page held up.
+  bench.ticks = [];
+  const tick = (time) => {
+    if (bench.recording && last) bench.intervals.push(time - last);
+    bench.ticks.push(time);
+    if (bench.ticks.length > 300) bench.ticks.shift();
+    last = time;
+    raf(tick);
+  };
   raf(tick);
 })();
 `;
@@ -806,16 +814,24 @@ const main = async () => {
       );
     }
 
-    // Settled: a second in which no frame took the page more than 4 ms.
+    // Settled: a second, by the page's clock, in which its frames came without a gap (none over 100 ms, so nothing
+    // held it up) and none the game drew took it more than 4 ms. It needn't draw any: a map standing still asks for
+    // none. Waited for two minutes by this clock, however slow the page is to answer.
     const settle = async (since) => {
       await page.run(`__bench.frames = []; __bench.recording = true;`);
 
-      for (let waited = 0; waited < 120_000; waited += 500) {
+      const by = Date.now() + 120_000;
+
+      while (Date.now() < by) {
         await sleep(500);
 
         const quiet = await page.run(
-          `const recent = __bench.frames.filter((frame) => frame.time > performance.now() - 1000);
-           return __bench.frames.length > 0 && recent.every((frame) => frame.js < 4);`
+          `const now = performance.now(),
+             ticks = [now - 1000, ...__bench.ticks.filter((time) => time > now - 1000), now],
+             recent = __bench.frames.filter((frame) => frame.time > now - 1000);
+           return __bench.ticks.length > 0 && __bench.ticks[0] <= now - 1000 &&
+             ticks.every((time, at) => at === 0 || time - ticks[at - 1] <= 100) &&
+             recent.every((frame) => frame.js < 4);`
         );
 
         if (quiet) {
