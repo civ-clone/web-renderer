@@ -2,7 +2,7 @@
 //  starts the game. Both interfaces draw it: the new interface's form (`GameSetupForm`, #750) and the classic
 //  `GameSetupWindow`, which differs only in how it treats a civilization's lone leader (#868).
 
-import prepareStart from './startPreparation';
+import prepareStart, { worldBuilding } from './startPreparation';
 import {
   WorldSize,
   customSizeProblem,
@@ -1019,6 +1019,8 @@ export class GameSetup {
       await onFinished();
     }
 
+    // Before it's told to, so that however soon its game comes, the wait began first.
+    worldBuilding();
     transport.send('start', null);
 
     return true;

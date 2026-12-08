@@ -1,0 +1,81 @@
+// The bar shown while a game or its art is waited for (#1715): what's waited for, over a bar that fills as far as it
+//  has come, or, where that can't be counted, a part that slides along it. Only `transform` moves, so it keeps moving
+//  while the page is busy. In the top layer as a modal `<dialog>`, so it needs no place in the stacking order.
+dialog.loading {
+  background: var(--ui-bg-2);
+  border: 1px solid var(--ui-window-edge);
+  border-radius: var(--ui-radius-window);
+  box-shadow: var(--ui-shadow-window);
+  box-sizing: border-box;
+  color: var(--ui-fg);
+  max-width: calc(100vw - 2rem);
+  padding: 1rem 1.25rem;
+  text-align: center;
+  width: 20rem;
+
+  &::backdrop {
+    background: var(--ui-backdrop);
+  }
+
+  &:focus,
+  &:focus-visible {
+    // It takes focus only to keep it from what's under it, and has nothing to press: the bar itself shows it's there.
+    outline: none;
+  }
+
+  p {
+    margin: 0 0 0.75rem;
+  }
+
+  .loading-bar {
+    background: var(--ui-bar-track);
+    border: 1px solid var(--ui-bar-edge);
+    border-radius: var(--ui-bar-radius);
+    box-shadow: var(--ui-bar-inset);
+    height: 0.875rem;
+    overflow: hidden;
+
+    .fill {
+      background: var(--ui-accent);
+      box-shadow: var(--ui-bar-gloss);
+      display: block;
+      height: 100%;
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 0.15s linear;
+    }
+
+    &.indeterminate .fill {
+      animation: loading-slide 1.2s ease-in-out infinite alternate;
+      transition: none;
+      width: 35%;
+    }
+  }
+}
+
+// From one end of the bar to the other and back: the fill is 35% of it, so 100/35 of its own width less one.
+@keyframes loading-slide {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(185.7%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.loading .loading-bar {
+    .fill {
+      transition: none;
+    }
+
+    // Still, and the whole bar: something is happening, without anything moving.
+    &.indeterminate .fill {
+      animation: none;
+      opacity: 0.6;
+      transform: none;
+      width: 100%;
+    }
+  }
+}
