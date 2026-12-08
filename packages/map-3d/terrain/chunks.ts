@@ -49,6 +49,9 @@ export type ChunkMesh = {
   // Whether it's flat and the same at every point, with no river's water, as land never seen far from any that has been
   //  is: drawn as a fan (`flatIndices`), and with nothing to shade, left out of the sun's shadows.
   flat: boolean;
+  // Its triangles drawn from far off (`coarseIndices`), every `COARSE_STRIDE`th point each way, and how far across the
+  //  widest of their cells is, in world units; or none, flat.
+  coarse: { indices: Uint32Array; cell: number } | null;
   // The water of the rivers whose courses start in the chunk, relative to its corner, as the land's points are, and how
   //  white it is at each point (`foamAt`); or none.
   river: {
@@ -182,6 +185,59 @@ export const flatIndices = (stepsU: number, stepsV: number): Uint32Array => {
 };
 
 /** The mesh of the chunk `i` across and `j` down. */
+/** How many of a chunk's points each way its triangles drawn from far off span. */
+export const COARSE_STRIDE = 2;
+
+/** How many of the page's pixels a coarse cell may be across, at the most, for a chunk to be drawn with them. */
+export const COARSE_PIXELS = 4.5;
+
+/**
+ * The triangles of a chunk `stepsU` cells across and `stepsV` down drawn from far off: two to every `stride` cells each
+ *  way, wound as its own are, between points it already has, the last of a row or a column narrower where the steps
+ *  don't divide. Every chunk drawn so at once, their edges still meet: an edge's points are the same from its corner
+ *  on both sides, as every chunk has the same steps. Nothing where that would be no fewer.
+ */
+export const coarseIndices = (
+  stepsU: number,
+  stepsV: number,
+  stride: number
+): Uint32Array | null => {
+  if (stride < 2 || (stepsU <= 1 && stepsV <= 1)) {
+    return null;
+  }
+
+  const indices = new Uint32Array(
+    Math.ceil(stepsU / stride) * Math.ceil(stepsV / stride) * 6
+  );
+  let cell = 0;
+
+  for (let b = 0; b < stepsV; b += stride) {
+    const down = Math.min(stride, stepsV - b);
+
+    for (let a = 0; a < stepsU; a += stride) {
+      const topLeft = b * (stepsU + 1) + a,
+        topRight = topLeft + Math.min(stride, stepsU - a),
+        bottomLeft = topLeft + down * (stepsU + 1),
+        bottomRight = topRight + down * (stepsU + 1);
+
+      indices.set(
+        [topLeft, bottomLeft, topRight, topRight, bottomLeft, bottomRight],
+        cell
+      );
+      cell += 6;
+    }
+  }
+
+  return indices;
+};
+
+/**
+ * Whether a chunk's coarse cells, `cell` across in world units, are small enough on the screen for it to be drawn with
+ *  them: `perUnit` is the page's pixels a world unit is across where the camera looks.
+ */
+export const coarseSeen = (cell: number, perUnit: number): boolean =>
+  cell * perUnit <= COARSE_PIXELS;
+
 export const buildChunk = (
   grid: ChunkGrid,
   relief: ReliefMap,
@@ -271,6 +327,8 @@ export const buildChunk = (
       );
     }
   }
+
+  const far = coarseIndices(stepsU, stepsV, COARSE_STRIDE);
 
   // The land as its mesh draws it at (`lu`, `lv`) from the chunk's corner: between the points of the triangle it's in,
   //  two to a cell, as above. Each point as high as the chunk has it, or, past its edge, as the next chunk will.
@@ -383,6 +441,10 @@ export const buildChunk = (
     unseen,
     indices: flat ? flatIndices(stepsU, stepsV) : indices,
     flat,
+    coarse:
+      flat || far === null
+        ? null
+        : { indices: far, cell: COARSE_STRIDE * Math.max(spacingU, spacingV) },
     river:
       ribbon.indices.length === 0
         ? null

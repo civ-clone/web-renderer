@@ -430,6 +430,7 @@ ids.forEach((topologyId) => {
     unseen: new Float32Array(9),
     indices: new Uint32Array(0),
     flat: false,
+    coarse: null,
     river: null,
   };
 

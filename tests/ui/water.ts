@@ -82,6 +82,7 @@ const ground = {
         .map((_, point) => (point === 4 ? 1 : 0)),
       indices: new Uint32Array(0),
       flat: false,
+      coarse: null,
     };
   },
   near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-3;
