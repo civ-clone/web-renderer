@@ -221,6 +221,8 @@ const INSTRUMENT = `
         current.js += performance.now() - started;
         current.draws += draws - d;
         current.triangles += triangles - t;
+        // How many triangles the last frame that drew anything drew, kept whether or not frames are.
+        if (current.draws > 0) bench.lastDrawn = current.triangles;
       }
     });
 
@@ -891,9 +893,10 @@ const main = async () => {
         );
 
       await sleep(500);
-      // The engine answers from its worker in its own time, the page idle till then: the map drawn again is the
-      // world come, and only then is it waited to settle.
-      await page.run(`__bench.frames = []; __bench.recording = true;`);
+      // The engine answers from its worker in its own time, and the map may be drawing all the while, as what's on it
+      // idles: a frame with more triangles than it drew before is the world come, and only then is it waited to
+      // settle.
+      const before = await page.run(`return __bench.lastDrawn ?? 0;`);
 
       const revealed = await press(
         `return [...document.querySelectorAll('button, [role=menuitem]')].find((item) => item.textContent.trim() === 'Reveal Map');`
@@ -906,11 +909,15 @@ const main = async () => {
       }
 
       if (
-        !(await until(page, `return __bench.frames.length > 0;`, {
-          timeout: 60_000,
-        }))
+        !(await until(
+          page,
+          `return (__bench.lastDrawn ?? 0) > ${before} * 1.05;`,
+          { timeout: 20_000 }
+        ))
       ) {
-        console.error('  the map was never drawn again after Reveal Map');
+        console.error(
+          '  no more was drawn after Reveal Map: all in view explored already, or the 2D map'
+        );
       }
 
       results.reveal = {
