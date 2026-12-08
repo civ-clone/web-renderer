@@ -117,6 +117,7 @@ import shadowSides, {
   shadeReach,
   modelSeen,
   shadowSeen,
+  steadySides,
   widenedBy,
 } from './shadowFit';
 import Badges from './markers/badges';
@@ -826,6 +827,10 @@ const SHADOW_MAP = 2048,
  */
 export const STANDS_OVER = 1;
 
+// The shadow camera's own across and up, in the world, as `aimCameras` reads them.
+const ACROSS = new Vector3(),
+  UP = new Vector3();
+
 /**
  * The scene's `camera` placed and aimed for `orbit`, at its focus raised to `height`, on a world that repeats every
  *  `seen`, as far as it sees (`sightFor`); and the `sun` placed over the focus, its shadows' box fitted round what the
@@ -864,13 +869,16 @@ export const aimCameras = (
   shadow.lookAt(sun.target.position);
   shadow.updateMatrixWorld();
 
-  const sides = shadowSides(
-    camera,
-    shadow,
-    far,
-    low,
-    high + STANDS_OVER,
-    reach
+  // Fitted round what's seen, then steadied (`steadySides`): the same size while the view's about the same, and on
+  //  whole texels of the world, by where the box's camera is along its own across and up.
+  const sides = steadySides(
+    shadowSides(camera, shadow, far, low, high + STANDS_OVER, reach),
+    [
+      shadow.position.dot(ACROSS.setFromMatrixColumn(shadow.matrixWorld, 0)),
+      shadow.position.dot(UP.setFromMatrixColumn(shadow.matrixWorld, 1)),
+    ],
+    sun.shadow.mapSize.width,
+    reach * 2
   );
 
   shadow.left = sides.left;

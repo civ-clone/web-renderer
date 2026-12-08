@@ -185,6 +185,50 @@ export const widenedBy = (
   return widened;
 };
 
+/**
+ * How much bigger each size a steadied box can be is than the last (`steadySides`): the box is up to that much bigger
+ *  than what it's fitted round, and its shadows that much less sharp, for staying the same size as the view moves.
+ */
+export const SIZE_STEP = 2 ** (1 / 8);
+
+// How many texels wider than what it's fitted round a steadied box is at the least: room to move it onto whole texels.
+const SPARE_TEXELS = 4;
+
+/**
+ * A shadow box's `sides` steadied, for a map `texels` across and up, drawn from a camera `at` so far across and up in
+ *  its own frame, in the world's units: fitted afresh as the view moves, the box's size and place change a little
+ *  every frame, each texel then covers other land than it did, and every shadow's edge crawls. So each way, its size
+ *  is the next of a set of sizes up (`SIZE_STEP`), the same until the view's changed that much, and its sides are on
+ *  whole texels of that size, counted from the world's origin, so a texel covers the same land wherever the box has
+ *  moved to. Never more than `most` across or up, but for the room to move it (the box it's kept within, which
+ *  changes only with the camera's distance), and it still takes in all that `sides` did.
+ */
+export const steadySides = (
+  sides: ShadowSides,
+  at: readonly [number, number],
+  texels: number,
+  most: number
+): ShadowSides => {
+  const spare = 1 + SPARE_TEXELS / texels,
+    steady = (low: number, high: number, from: number): [number, number] => {
+      const wanted = Math.max(high - low, MINIMUM) * spare,
+        size = Math.min(
+          SIZE_STEP ** Math.ceil(Math.log(wanted) / Math.log(SIZE_STEP)),
+          Math.max(most * spare, wanted)
+        ),
+        texel = size / texels,
+        // Round the middle of what's wanted, then down onto a whole texel, in the world.
+        placed =
+          Math.floor((from + (low + high - size) / 2) / texel) * texel - from;
+
+      return [placed, placed + size];
+    },
+    [left, right] = steady(sides.left, sides.right, at[0]),
+    [bottom, top] = steady(sides.bottom, sides.top, at[1]);
+
+  return { left, right, bottom, top };
+};
+
 export default shadowSides;
 
 /**

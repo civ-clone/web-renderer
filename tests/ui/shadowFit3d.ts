@@ -26,10 +26,12 @@ import {
   MODEL_PIXELS,
   SHADOW_PIXELS,
   SHADOW_TALL,
+  SIZE_STEP,
   modelSeen,
   shadeReach,
   shadowSeen,
   shadowSides,
+  steadySides,
   widenedBy,
 } from '@civ-clone/ui-map-3d/shadowFit';
 import { SUN_FROM } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
@@ -177,11 +179,15 @@ cases.forEach((one) => {
     now = frustumOf(shadow),
     was = frustumOf(before);
 
+  // Steadied (`steadySides`), a side may be past the box it was by the room a set size and whole texels take, no more.
+  const room =
+    reach * (SIZE_STEP * (1 + 8 / sun.shadow.mapSize.width) - 1) + 1e-9;
+
   if (
-    shadow.left < -reach - 1e-9 ||
-    shadow.right > reach + 1e-9 ||
-    shadow.bottom < -reach - 1e-9 ||
-    shadow.top > reach + 1e-9 ||
+    shadow.left < -reach - room ||
+    shadow.right > reach + room ||
+    shadow.bottom < -reach - room ||
+    shadow.top > reach + room ||
     !(shadow.right > shadow.left && shadow.top > shadow.bottom)
   ) {
     outside++;
@@ -220,7 +226,7 @@ cases.forEach((one) => {
 });
 
 expect(
-  'the box lies inside the one the shadows were drawn over before, as deep along the sun’s light, aimed as three.js aims it, and everything the camera sees of the land and what stands on it that that one covered, this one covers too: looking every way, near and far, on pages of every shape',
+  'the box lies inside the one the shadows were drawn over before, but for the room steadying it takes, as deep along the sun’s light, aimed as three.js aims it, and everything the camera sees of the land and what stands on it that that one covered, this one covers too: looking every way, near and far, on pages of every shape',
   [cases.length, points > 100000, outside, deeper, unaimed, missed, example],
   [2400, true, 0, 0, 0, 0, '']
 );
@@ -243,6 +249,96 @@ expect(
   share < 0.15,
   true
 );
+
+// Steadied: as the view pans a little at a time, the box keeps its size, and its sides stay on whole texels of the world,
+//  so each texel covers the land it did. Turned or drawn back far enough, it takes another of the set sizes.
+{
+  const texels = 2048,
+    steps: { width: number; height: number; offGrid: number }[] = [];
+
+  for (let step = 0; step < 200; step++) {
+    const camera = new PerspectiveCamera(
+        (FIELD_OF_VIEW * 180) / Math.PI,
+        1.43,
+        0.1,
+        400
+      ),
+      sun = new DirectionalLight();
+
+    sun.shadow.mapSize.set(texels, texels);
+    aimCameras(
+      camera,
+      sun,
+      {
+        focus: [3 + step * 0.0137, 7 + step * 0.0071],
+        yaw: 0,
+        pitch: degrees(55),
+        distance: 24,
+      },
+      0,
+      period,
+      land
+    );
+
+    const shadow = sun.shadow.camera,
+      width = shadow.right - shadow.left,
+      height = shadow.top - shadow.bottom,
+      // How far each of the box's sides is from a whole texel, in texels, counted from the world's origin.
+      off = (
+        [
+          [0, shadow.left, width],
+          [1, shadow.bottom, height],
+        ] as const
+      ).map(([column, side, size]) => {
+        const along =
+            shadow.position.dot(
+              new Vector3().setFromMatrixColumn(shadow.matrixWorld, column)
+            ) + side,
+          inTexels = along / (size / texels);
+
+        return Math.abs(inTexels - Math.round(inTexels));
+      });
+
+    steps.push({ width, height, offGrid: Math.max(...off) });
+  }
+
+  // To the millionth: its far side is its near one and its size, added.
+  const sizes = new Set(
+      steps.map(
+        ({ width, height }) => `${width.toFixed(6)}×${height.toFixed(6)}`
+      )
+    ),
+    stepsUp = (size: number): number => Math.log(size) / Math.log(SIZE_STEP);
+
+  expect(
+    'panned a little at a time, the box keeps one size, one of the set sizes each way, and its sides stay on whole texels of the world',
+    [
+      sizes.size,
+      steps.every(({ offGrid }) => offGrid < 1e-6),
+      [steps[0]!.width, steps[0]!.height].every(
+        (size) => Math.abs(stepsUp(size) - Math.round(stepsUp(size))) < 1e-9
+      ),
+    ],
+    [1, true, true]
+  );
+
+  const sides = { left: -3.2, right: 4.1, bottom: -1, top: 2.5 },
+    steadied = steadySides(sides, [12.345, -6.789], 1024, 100),
+    capped = steadySides(sides, [0, 0], 1024, 5);
+
+  expect(
+    'a steadied box takes in all it was fitted round, no more than a step bigger each way; and is as big as it’s let be, with the room to move it, where that’s less',
+    [
+      steadied.left <= sides.left && steadied.right >= sides.right,
+      steadied.bottom <= sides.bottom && steadied.top >= sides.top,
+      (steadied.right - steadied.left) / (sides.right - sides.left) <
+        SIZE_STEP * (1 + 4 / 1024) + 1e-9,
+      capped.left <= sides.left && capped.right >= sides.right,
+      Math.abs(capped.right - capped.left - 7.3 * (1 + 4 / 1024)) < 1e-9,
+    ],
+    [true, true, true, true, true]
+  );
+}
 
 // Looking at the sky over land below it: nothing seen between its heights.
 const skyward = new PerspectiveCamera(40, 1, 0.1, 400),

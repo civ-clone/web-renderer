@@ -3256,11 +3256,11 @@ mapEvent:
 
 - **Sun:** one sun, high in the south-west of the default view, with cascaded shadow maps fitted to what the camera
   sees.
-  - As built (#1424, `shadowFit.ts`): one shadow map, 2048 px a side, not cascades yet. Its box's sides are fitted
-    round what the camera sees of the land, from the sea's floor to the highest land laid, and what stands on it
+  - As built (#1424, `shadowFit.ts`): one shadow map, 2048 px a side, not cascades yet. Its box's sides are fitted round
+    what the camera sees of the land, from the sea's floor to the highest land laid, and what stands on it
     (`STANDS_OVER`), as far as the haze. It stays within the box it was before, `distance × 2.2` either way of the
-    focus, and as deep along the sun's light, so what's between the sun and what's seen still casts its shadow and
-    the map's bias means what it did.
+    focus, but for the room steadying it takes, and as deep along the sun's light, so what's between the sun and what's
+    seen still casts its shadow and the map's bias means what it did.
   - Its map covers far less of the land, so shadows are sharper at every zoom: a tree's or a waggon's has its outline.
   - The box is still a box, round a view that's wider far off than near, and far out it takes in several times the
     land that's on the screen. So the land's pieces and what's laid on them cast only where they could shade something
@@ -3309,10 +3309,17 @@ mapEvent:
     (`shadeMarker`, by the nearest any could be, `MARKER_REACH`) has only its badges gathered. So nothing's to be
     added to a marker's copy, or taken from it, after it's made: it's made again to change. The same far view runs at
     70 frames a second uncapped, from 65.
-  - It's fitted again whenever the camera moves, turns or zooms, and when the page changes shape. So turning or tilting
-    now resamples the map each frame, as panning always has: its texels shift, by under a texel a frame on a very slow
-    turn (0.02°) and by tens of texels on a key's turn. On screen, the slow turn changed about 3% more pixels from frame
-    to frame than it did. Steadying it (a box of set sizes, its corner on whole texels) is for 6.1's cascades.
+  - It's fitted again whenever the camera moves, turns or zooms, and when the page changes shape, and then steadied
+    (`steadySides`), or every shadow's edge would crawl as the view moves, each texel covering other land than it did
+    the frame before. Each way, the box is the next of a set of sizes up from what it's fitted round, each 9% bigger
+    than the last (`SIZE_STEP`), and its sides are on whole texels of that size, counted from the world's origin. So
+    panned, turned or tilted, a texel covers the same land until the view's changed enough for another size, when the
+    map's sampled afresh once. It costs up to 9% of the shadows' sharpness each way, and 1% more triangles in the
+    shadow pass on a late game; frames come as fast as they did.
+  - At the default tilt, on a screen with two pixels to each of the page's, a texel of the 2048 map covers about two
+    and a half of the screen's pixels each way, at every zoom: its size follows the camera's distance. At the lowest
+    tilt, close in, it's seven at the bottom of the view and under one at the top, which is what cascades would even
+    out.
   - On a late Civ2 game at the default view, the shadow pass draws 130 draw calls and 0.78M triangles a frame, from
     783 and 3.77M.
 - **Sky:** a sky made by code, which lights the scene and gives reflections (an environment map).
