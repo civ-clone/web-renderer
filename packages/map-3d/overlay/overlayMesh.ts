@@ -7031,7 +7031,8 @@ const roundTower = (
  *  at each corner under a slate roof; and a gate, flanked by two square towers, wherever a road or railroad leaves
  *  through its walls, wide enough for it at the angle it crosses, or in its south wall (towards the camera at its
  *  starting heading) where none does. Where a road leaves through a corner, both walls are open there, as wide as the
- *  widest gate that opened it, with no tower; and a gate's tower too near a corner's isn't drawn.
+ *  widest gate that opened it, with no tower; and a gate's tower too near a corner's isn't drawn, nor one by a river
+ *  (`Layer#waterAt`).
  */
 const fortress = (layer: Layer): void => {
   const corners = fortressCorners(layer.place),
@@ -7182,7 +7183,7 @@ const fortress = (layer: Layer): void => {
 
         const at = point(end + (index === 0 ? -1 : 1) * (GATE_TOWER / 2));
 
-        // None in a river's water, where it leaves the way a road does, as a city's walls have none (#1438).
+        // None by a river, where it leaves the way a road does, as a city's walls have none by one (#1438).
         if (layer.waterAt(at[0], at[1]) === null) {
           gateTower(layer, at, facing, tall);
         }
