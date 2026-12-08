@@ -2791,6 +2791,8 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
       (Chosen on 2026-11-30: openings, not arches, as a unit's taller than an arch the wall's height allows.)
     - What's laid after it keeps off it, as off a road; its own square clears its ground as any Wonder's, the others
       only under it. It's hidden with the towns (`t`), and laid again where its run changes.
+  - **Its ground** is looked at over a grid of 25 points across its site (`siteGrid` in `overlay/wonders.ts`, #1483):
+    all out of the water on land, all in it at sea, so no inlet or spit narrower than its site lies under it.
   - **At sea** (`harbour`): it stands wholly in the water, from its surface, its hull or rock a little
     under it. It's looked for from the way to the land beside its square (`shore`, the neighbours seen and on the land,
     their middles' mean way from its own; north where they cancel out), not north, so it's as near its shore as there's

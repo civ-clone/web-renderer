@@ -25,6 +25,7 @@ import wonderSites, {
   WonderClear,
   WonderGround,
   WonderPlace,
+  siteGrid,
   suits,
   wallRuns,
   wonderSiteOn,
@@ -697,6 +698,24 @@ const hullOf = (points: readonly Point[]): Point[] => {
         dry,
       ],
       [true, true, true, null]
+    );
+  }
+  {
+    // Land in thin strips with water between them, 0.03 of every 0.1 dry, which a site's middle, corners and edges'
+    //  middles alone could all stand on: its ground's looked at across it (`siteGrid`, #1483), so it has none there,
+    //  or one whose every point looked at is dry.
+    const striped = (_u: number, v: number) =>
+        ((v % 0.1) + 0.1) % 0.1 < 0.03 ? 1 : -1,
+      found = on({ ground: striped });
+
+    expect(
+      'on land in thin strips between water, no site with water between the points at its edges',
+      [
+        found === null ||
+          siteGrid(siteFootprint(found)).every(([u, v]) => striped(u, v) >= 0),
+        siteGrid(siteFootprint(site!)).length,
+      ],
+      [true, 25]
     );
   }
   {
