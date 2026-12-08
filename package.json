@@ -263,6 +263,7 @@
     "test:chieftain-peace-defeat": "node tools/run-suite.js engine chieftainPeaceDefeat",
     "test:add-player": "node tools/run-suite.js engine addPlayer",
     "test:seats": "node tools/run-suite.js engine seats",
+    "test:start-handicap": "node tools/run-suite.js engine startHandicap",
     "test:lazy-plugins": "node tools/run-suite.js engine lazyPlugins",
     "test:plugin-sets": "node tools/run-suite.js engine pluginSets",
     "test:plugin-set-choice": "node tools/run-suite.js ui pluginSetChoice",

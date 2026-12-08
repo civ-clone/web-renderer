@@ -840,3 +840,15 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   improvements 13 → 10, fields 10046 → 10070, and different units stand in different places: the computer players
   build attackers and march sooner.
 - The client transcript first differs around turn 13 of its 20, and is one message longer (341).
+
+## Accepted change: the original's start handicap, and random starting advances as a rule set (#1646)
+
+- **New rule (1258 → 1259 at every checkpoint):** civ1-player's `Seated` rule,
+  `civ1-player:players/seated/start-handicap`. The conformance game is played with the Enhanced rules as they start,
+  where `civ1-enhanced:random-starting-advances` supersedes it, so it never runs here.
+- **Nothing else moves:** every checksum, state hash, DTO hash, count and random-call count is as it was. The random
+  starting advances are the same rule under the same id, now registered by civ1-enhanced rather than civ1-science, and
+  run at a low priority, after a player's other `Added` rules: none of those draws a random number, so the draws come
+  in the same order. `client-transcript.json` passes unchanged and is not re-recorded.
+- The handicap itself is tested in civ1-player and, through a whole game start under each rule set, in
+  `tests/engine/startHandicap.ts`.

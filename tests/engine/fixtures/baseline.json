@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1258,
+        "total": 1259,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -219,6 +219,7 @@
           "RevolutionTerms": 1,
           "ScienceBias": 2,
           "Score": 6,
+          "Seated": 1,
           "Seceded": 6,
           "Sell": 1,
           "SenateIntervenes": 1,
@@ -397,7 +398,7 @@
       "randomCalls": 8630,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1258,
+        "total": 1259,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -502,6 +503,7 @@
           "RevolutionTerms": 1,
           "ScienceBias": 2,
           "Score": 6,
+          "Seated": 1,
           "Seceded": 6,
           "Sell": 1,
           "SenateIntervenes": 1,
@@ -900,7 +902,7 @@
       "randomCalls": 8836,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1258,
+        "total": 1259,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -1005,6 +1007,7 @@
           "RevolutionTerms": 1,
           "ScienceBias": 2,
           "Score": 6,
+          "Seated": 1,
           "Seceded": 6,
           "Sell": 1,
           "SenateIntervenes": 1,
