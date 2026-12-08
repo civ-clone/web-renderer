@@ -1546,6 +1546,8 @@ How plants are placed:
         peak, whose own junction wins.
     - **A fortress's walls,** where a length of them is over the water, or within `BRIDGE.past` of it, at its middle
       or either end, leave a gate for it, their foot `WATER_GATE` (0.02) over its surface.
+      A gate's tower by a river, over its water or within `BRIDGE.past` of it at its middle, as where a road leaves
+      the way the river does, is left out (#1438), as a city's are.
     - **A unit** at a river square's middle still stands on the land, so a little lower than a road's deck there.
   - **White water** (fifth part, `foamAt` in `terrain/ribbons.ts`, `riverMaterial.ts`): where a river's water falls
     steeply, it breaks white.
@@ -1848,7 +1850,8 @@ Each is looked up by its type name in the model set.
     square towers, as wide as the road, or the railroad's ballast, across the wall at the angle it crosses, with room
     for the towers' depth and a little more; or, where none does, one in the south wall (towards the camera at its
     starting heading). Where a road leaves through a corner, both walls are open there, as far as the gate that opened
-    it reaches, with no tower; a gate's tower that would stand in a corner's tower isn't drawn.
+    it reaches, with no tower; a gate's tower that would stand in a corner's tower isn't drawn, nor one by a river
+    (#1438).
   - **As built, an airbase** (#1335): a runway across the square south of its middle, marked with a dashed line down
     its middle, its edges, and bars across each end; a hangar under a vaulted roof, its doors facing the runway, an
     apron of tarmac between, over any road it crosses and under a railroad; and a control tower, a shaft with its glass
