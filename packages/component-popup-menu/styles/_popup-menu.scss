@@ -1,12 +1,22 @@
 .popup-menu {
   background: color-mix(in srgb, var(--ui-shade) 40%, transparent);
   border-radius: 1rem;
+  // Its padding counts in the height it's capped to.
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   opacity: 1;
   padding: 0.5rem;
   position: absolute;
   transition: all 0.2s;
+
+  // Its rows scroll within it where the window is too short for them all (`PopupMenu#build`): down only, with room
+  //  kept for a scrollbar that's always shown, so it doesn't cover the rows' ends.
+  &[data-scrolls] {
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
 
   &.center {
     transform: translate(-50%, -1rem);
@@ -26,6 +36,8 @@
     border-radius: 0.66rem;
     color: var(--ui-shade);
     cursor: pointer;
+    // Not squeezed where the menu is shorter than its rows.
+    flex: none;
     margin-bottom: 0.5rem;
     padding: 0.25rem 0.5rem;
 

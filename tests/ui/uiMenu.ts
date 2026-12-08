@@ -1348,6 +1348,81 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
 
     expect('an item that throws still closes its menu', shown(), 0);
 
+    // A window too short for its rows (#1315): no taller than what's left under its top, where its rows scroll, as
+    //  the page itself doesn't.
+    const view = window as unknown as { innerHeight: number },
+      { innerHeight } = view,
+      proto = HTMLElement.prototype as unknown as {
+        getBoundingClientRect?: () => DOMRect;
+      },
+      had = Object.getOwnPropertyDescriptor(proto, 'getBoundingClientRect');
+
+    view.innerHeight = 500;
+    proto.getBoundingClientRect = () => ({ top: 120 } as DOMRect);
+
+    let capped: PopupMenu;
+
+    const scrolled: string[] = [];
+
+    try {
+      capped = new PopupMenu({}, 0, 120, [
+        { label: 'One', action: () => scrolled.push('one') },
+      ]);
+    } finally {
+      if (had === undefined) {
+        delete proto.getBoundingClientRect;
+      } else {
+        Object.defineProperty(proto, 'getBoundingClientRect', had);
+      }
+
+      view.innerHeight = innerHeight;
+    }
+
+    expect(
+      'the classic menu is no taller than the window has left under its top',
+      capped.element().style.getPropertyValue('max-height'),
+      '380px'
+    );
+
+    // Its scrollbar dragged and let go: a press that began on the menu's own box, not a row, leaves it open wherever
+    //  it's let go, and runs no row it's let go over.
+    const row = capped.element().querySelector('button') as HTMLElement;
+
+    scrolled.length = 0;
+    pointer('pointerdown', capped.element());
+    pointer('pointerup', row);
+    expect(
+      'a drag of its scrollbar let go over a row leaves it open, the row not run',
+      [shown(), scrolled],
+      [1, []]
+    );
+    pointer('pointerdown', capped.element());
+    pointer('pointerup', document.body);
+    expect('and one let go outside it leaves it open too', shown(), 1);
+
+    // A press that begins anywhere else is a press as any other, whatever became of the one before.
+    pointer('pointerdown', capped.element());
+    pointer('pointerdown', row);
+    pointer('pointerup', row);
+    expect(
+      'a press on a row after one on the scrollbar runs the row and closes the menu',
+      [shown(), scrolled],
+      [0, ['one']]
+    );
+
+    const panned = new PopupMenu({}, 0, 0, [
+      { label: 'One', action: () => {} },
+    ]);
+
+    pointer('pointerdown', panned.element());
+    pointer('pointercancel', panned.element());
+    pointer('pointerup', document.body);
+    expect(
+      'a press on the scrollbar the browser took over holds back no later release',
+      shown(),
+      0
+    );
+
     // A press on an item, as before: run, closed, and the focus left where it was.
     runs.length = 0;
     menuOf(false);

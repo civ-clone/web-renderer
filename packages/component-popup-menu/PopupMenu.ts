@@ -32,10 +32,15 @@ export class PopupMenu extends Element {
   #actions: PopupMenuAction[] = [];
   #launcher: object;
   #targetPointerUpListener: (event: PointerEvent) => void = () => {};
+  #targetPressListener: (event: Event) => void = () => {};
+  #targetCancelListener: () => void = () => {};
   #centerX: number;
   #centerY: number;
   // An item has run: a press's `pointerup` and a click with no pointer behind it must not both run one.
   #done = false;
+  // A press began on the menu's own box and not a row, which where its rows scroll is its scrollbar (#1315): letting
+  //  it go, wherever the drag ended, neither closes the menu nor runs the row under it.
+  #ownPress = false;
   #options: PopupMenuOptions = {
     align: 'left',
     byKeyboard: false,
@@ -118,11 +123,53 @@ export class PopupMenu extends Element {
       this.addClass('full-width');
     }
 
-    this.#targetPointerUpListener = () => this.remove();
+    // Every press says anew whether it's one on the scrollbar, wherever it begins, and one the browser takes over (a
+    //  finger's pan, which ends in no `pointerup`) isn't one any more: so none is left waiting for a release.
+    this.#targetPressListener = (event: Event) => {
+      this.#ownPress = event.target === this.element();
+    };
+    this.#targetCancelListener = () => {
+      this.#ownPress = false;
+    };
+
+    this.#options.target.addEventListener(
+      'pointerdown',
+      this.#targetPressListener,
+      true
+    );
+    this.#options.target.addEventListener(
+      'pointercancel',
+      this.#targetCancelListener,
+      true
+    );
+
+    // A press let go anywhere closes it, but for one that began on its scrollbar.
+    this.#targetPointerUpListener = () => {
+      if (this.#ownPress) {
+        this.#ownPress = false;
+
+        return;
+      }
+
+      this.remove();
+    };
 
     on(this.#options.target, 'pointerup', this.#targetPointerUpListener);
 
     this.#options.target.append(this.element());
+
+    // No taller than the window has left under its top: its rows scroll within it, as the page itself doesn't
+    //  (#1315).
+    const { top } = this.element().getBoundingClientRect();
+
+    this.element().style.setProperty(
+      'max-height',
+      `${Math.max(0, window.innerHeight - top)}px`
+    );
+    this.element().toggleAttribute(
+      'data-scrolls',
+      this.element().scrollHeight > this.element().clientHeight
+    );
 
     if (this.#options.byKeyboard) {
       this.#items()[0]?.focus();
@@ -133,7 +180,8 @@ export class PopupMenu extends Element {
   //  item, or assistive technology's (#853). Then the menu closes.
   #item(button: HTMLElement, run: () => void): HTMLElement {
     const choose = (byKeyboard: boolean): void => {
-      if (this.#done) {
+      // Not the end of a drag of the menu's scrollbar, let go over the item.
+      if (this.#done || (!byKeyboard && this.#ownPress)) {
         return;
       }
 
@@ -235,6 +283,16 @@ export class PopupMenu extends Element {
     }, 250);
 
     off(this.#options.target, 'pointerup', this.#targetPointerUpListener);
+    this.#options.target.removeEventListener(
+      'pointerdown',
+      this.#targetPressListener,
+      true
+    );
+    this.#options.target.removeEventListener(
+      'pointercancel',
+      this.#targetCancelListener,
+      true
+    );
 
     if (menuMap.get(this.#launcher) === this) {
       menuMap.delete(this.#launcher);
