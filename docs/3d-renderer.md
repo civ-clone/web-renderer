@@ -3269,15 +3269,15 @@ mapEvent:
     all of them were made again, which was most of a 200 ms frame far out.
     A copy's plants taken away are let go of on their own (`letGoOfPlantsAlone`): what three.js keeps for each mesh
     goes, and the buffer of matrices the copies kept still draw from doesn't.
-  - A shadow a few pixels long isn't seen, and costs as much to draw as any other. So a chunk's plants, and a unit's
-    or a city's models, cast only while something `SHADOW_TALL` high stands `SHADOW_PIXELS` of the page's pixels or
-    more where they are (`shadowSeen`): a copy's plants by the nearest of them, a marker's meshes each by where it is
-    (`castsNow`), those that don't drawn in a batch of their own. A mesh that can't be drawn in a batch, one playing
-    a clip, casts as it did. What's laid as instances taller than that, a tall wood, a special's model or a Wonder's, is judged by how
-    tall the tallest of it stands (`tallestOf`), so a Wonder casts from far further off. The land itself goes on casting,
-    so hills and mountains shade as they did. It's by depth into the view, so it depends on the page's height and the
-    tilt: in a view 800 px tall at the first zoom nothing changes, and tilted low the far distance has lost its small
-    shadows already.
+  - A shadow a few pixels long isn't seen, and costs as much to draw as any other. So a chunk's plants, and a unit's or
+    a city's models, cast only while something `SHADOW_TALL` high stands `SHADOW_PIXELS` of the page's pixels or more
+    where they are (`shadowSeen`): a copy's plants by the nearest of them, a marker's meshes each by where it is
+    (`castsNow`), those that don't drawn in a batch of their own. A mesh that can't be drawn in a batch, one playing a
+    clip, casts as it did. What's laid as instances taller than that, a tall wood, a special's model or a Wonder's, is
+    judged by how tall the tallest of it stands (`tallestOf`), so a Wonder casts from far further off. The land itself
+    goes on casting, so hills and mountains shade as they did. It's by depth into the view, so it depends on the page's
+    height and the tilt: in a view 800 px tall at the first zoom nothing changes, and tilted low the far distance has
+    lost its small shadows already.
   - It's fitted again whenever the camera moves, turns or zooms, and when the page changes shape. So turning or tilting
     now resamples the map each frame, as panning always has: its texels shift, by under a texel a frame on a very slow
     turn (0.02°) and by tens of texels on a key's turn. On screen, the slow turn changed about 3% more pixels from frame
