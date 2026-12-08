@@ -259,6 +259,7 @@
     "test:game-end": "node tools/game-end.js",
     "test:has-met": "node tools/run-suite.js engine hasMet",
     "test:repeated-contacts": "node tools/run-suite.js engine repeatedContacts",
+    "test:chieftain-peace-defeat": "node tools/run-suite.js engine chieftainPeaceDefeat",
     "test:add-player": "node tools/run-suite.js engine addPlayer",
     "test:seats": "node tools/run-suite.js engine seats",
     "test:lazy-plugins": "node tools/run-suite.js engine lazyPlugins",
