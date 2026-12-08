@@ -1546,6 +1546,8 @@ How plants are placed:
         peak, whose own junction wins.
     - **A fortress's walls,** where a length of them is over the water, or within `BRIDGE.past` of it, at its middle
       or either end, leave a gate for it, their foot `WATER_GATE` (0.02) over its surface.
+      A gate's tower that would stand in the water, as where a road leaves the way the river does, is left out
+      (#1438), as a city's are.
     - **A unit** at a river square's middle still stands on the land, so a little lower than a road's deck there.
   - **White water** (fifth part, `foamAt` in `terrain/ribbons.ts`, `riverMaterial.ts`): where a river's water falls
     steeply, it breaks white.

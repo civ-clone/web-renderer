@@ -7168,7 +7168,8 @@ const fortress = (layer: Layer): void => {
       }
     });
 
-    // A square tower each side of each gap, but at an open corner, or where it'd stand in a corner's tower.
+    // A square tower each side of each gap, but at an open corner, where it'd stand in a corner's tower, or in a
+    //  river's water.
     const clear = tower + GATE_TOWER,
       first = open[side]! > 0 ? 0 : clear,
       last = length - (open[(side + 1) % 4]! > 0 ? 0 : clear);
@@ -7179,12 +7180,12 @@ const fortress = (layer: Layer): void => {
           return;
         }
 
-        gateTower(
-          layer,
-          point(end + (index === 0 ? -1 : 1) * (GATE_TOWER / 2)),
-          facing,
-          tall
-        );
+        const at = point(end + (index === 0 ? -1 : 1) * (GATE_TOWER / 2));
+
+        // None in a river's water, where it leaves the way a road does, as a city's walls have none (#1438).
+        if (layer.waterAt(at[0], at[1]) === null) {
+          gateTower(layer, at, facing, tall);
+        }
       })
     );
   });
