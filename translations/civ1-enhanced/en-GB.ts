@@ -26,4 +26,9 @@ i18next.addResources('en-GB', 'ruleset', {
   // #125
   'civ1-enhanced.civil-war-by-captor.description':
     'A civilisation with more than 4 cities that loses its capital to a weaker one splits in two: its farthest cities break away as a new civilisation, with half the gold, and the two are at war. In the original, only a computer player’s empire splits, and only when it is stronger than you, whoever took the capital.',
+  // #1646
+  'civ1-enhanced.random-starting-advances.name':
+    'Civilisations start with up to three random advances',
+  'civ1-enhanced.random-starting-advances.description':
+    'Every civilisation starts the game knowing up to three advances, picked at random. In the original, nobody does: each start is rated by its land, its continent and how near its neighbours are, and a civilisation on a poorer start than the best is given a second Settlers, advances, or both to make up for it.',
 });

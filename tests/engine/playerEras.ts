@@ -119,10 +119,8 @@ const run = async (): Promise<void> => {
     .load();
   await import('@civ-clone/ui-rules-civ1');
 
-  // No advances to start with: Civ1 picks them at random, which would start a player in any of the first tiers.
-  defaultGame.rules
-    .getById('civ1-science:player/added/starting-advances')!
-    .disable();
+  // No advances to start with: Civ1's own rules give none as a player is added (#1646), where a random one would
+  //  start a player in any of the first tiers.
 
   [us, them, walker].forEach((player, index) => {
     player.setCivilization(index === 0 ? new Roman() : new Greek());

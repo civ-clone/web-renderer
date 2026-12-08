@@ -15,6 +15,8 @@
 // Must stay first: it seeds the engine's random source before any engine module evaluates.
 import './lib/seed';
 
+import { STARTING_ADVANCES_RULE } from '@civ-clone/civ1-science/RuleIds';
+import { START_HANDICAP_RULE } from '@civ-clone/civ1-player/RuleIds';
 import { Musketman, Warrior } from '@civ-clone/civ1-unit/Units';
 import {
   applyRuleSets,
@@ -52,6 +54,7 @@ import {
   CROWDING_KEEPS_CITY_SPACING,
   CIVIL_WAR_BY_CAPTOR,
   COMPUTER_PLAYERS_PAY_UPKEEP,
+  RANDOM_STARTING_ADVANCES,
   SDI_DEFENSE_SPARES_CITIES,
   SETTLERS_WAIT_FOR_SIZE_TWO,
   STARTING_ADVANCES_COUNT,
@@ -520,6 +523,9 @@ const check = async (): Promise<void> => {
       // #1670: a rule added to Civ1's, having the computer players pay upkeep too, on to start with; v474.05's rule,
       //  charging the person, stays.
       [COMPUTER_PLAYERS_PAY_UPKEEP, EVERYONE_PAYS_UPKEEP_RULE, null],
+      // #1646: up to three random advances for each civilization as a game starts, as before, on to start with, in
+      //  place of v474.05's help for the poorer starts.
+      [RANDOM_STARTING_ADVANCES, STARTING_ADVANCES_RULE, START_HANDICAP_RULE],
     ],
     // The new variants, each off to start with.
     startsOff = [
@@ -793,6 +799,7 @@ const check = async (): Promise<void> => {
       { id: CROWDING_KEEPS_CITY_SPACING, value: false },
       { id: CIVIL_WAR_BY_CAPTOR, value: false },
       { id: COMPUTER_PLAYERS_PAY_UPKEEP, value: false },
+      { id: RANDOM_STARTING_ADVANCES, value: false },
     ],
     enhancedOn = [HYDRO_PLANT_SITE, OBSOLETE_BUILDS, SDI_DEFENSE_SPARES_CITIES];
 
