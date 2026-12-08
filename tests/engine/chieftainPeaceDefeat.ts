@@ -12,6 +12,7 @@ import './lib/spawnedClients';
 import '@civ-clone/ui-worker-client/Game';
 import { Greek, Roman } from '@civ-clone/civ1-civilization/Civilizations';
 import { Horseman, Settlers, Warrior } from '@civ-clone/civ1-unit/Units';
+import { Alphabet } from '@civ-clone/civ1-science/Advances';
 import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
 import Added from '@civ-clone/core-player/Rules/Added';
 import { Chieftain } from '@civ-clone/civ1-difficulty/Difficulties';
@@ -99,6 +100,11 @@ const run = async (): Promise<void> => {
 
   us.setCivilization(new Roman());
   defaultGame.rules.process(Added, us);
+  // An advance the computer players don't have, so the second of them asks for it before offering peace: Civ1's own
+  //  rules give nobody one to start with (#1646).
+  defaultGame.playerResearch
+    .getByPlayer(us)
+    .addAdvance(Alphabet, { starting: true });
   gameDifficultyRegistryInstance.set(Chieftain);
 
   let startPersonsTurn = (): void => {};
