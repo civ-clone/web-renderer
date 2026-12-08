@@ -432,7 +432,8 @@ class Land {
   /**
    * The land's height at a point as the water reads it (`water.ts`): from the same points as `surfaceAt`, each a texel
    *  of its texture, but blended between the four round it, as the texture's filtered, rather than cut into triangles.
-   *  The water's surface is drawn only where this is under 0.
+   *  The water's surface is drawn only where this is under 0, and nowhere any of the four is on a square never seen
+   *  (its `UNSEEN`, filtered with the rest): there this is 0, the sea's level, so nothing's taken to float (#1583).
    */
   waterHeightAt(
     u: number,
@@ -449,9 +450,21 @@ class Land {
         this.#pointHeight(a + 1, b, heights) * fu,
       bottom =
         this.#pointHeight(a, b + 1, heights) * (1 - fu) +
-        this.#pointHeight(a + 1, b + 1, heights) * fu;
+        this.#pointHeight(a + 1, b + 1, heights) * fu,
+      height = top * (1 - fv) + bottom * fv;
 
-    return top * (1 - fv) + bottom * fv;
+    // Only where it would be under water: each of the four read again for whether it's been seen.
+    return height < 0 &&
+      [
+        [a, b],
+        [a + 1, b],
+        [a, b + 1],
+        [a + 1, b + 1],
+      ].some(
+        ([pa, pb]) => this.#relief.sample(pa! * spacingU, pb! * spacingV).unseen
+      )
+      ? 0
+      : height;
   }
 
   // How high the land is at the chunks' point `pa` across and `pb` down, read once into `heights` for each: by a number

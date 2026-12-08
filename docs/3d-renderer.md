@@ -875,9 +875,9 @@ blended across squares.
   the square's own water at least 0.01 deep, and none within 0.8 of a neighbouring sea's middle, so none float on the
   sea off its coast; and each wholly on the square's own water, each of its corners and sides' middles too, under the
   water both as the land's mesh is drawn and as the water reads the land (`Land#waterHeightAt`, blended between its
-  points rather than cut into triangles), so none lies where no water's drawn; 0.0015 over the surface, so they're
-  drawn over it; a fifth with a pink flower. They're laid before the swamp's reeds and dead trees, which keep clear of
-  them.
+  points rather than cut into triangles, and never under water where any of the four is on a square never seen, as
+  the water isn't drawn there: #1583), so none lies where no water's drawn; 0.0015 over the surface, so they're drawn
+  over it; a fifth with a pink flower. They're laid before the swamp's reeds and dead trees, which keep clear of them.
 - **Rivers** are covered in §5.3.
 
 ### 4.5 What the player hasn't seen
