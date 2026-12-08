@@ -238,6 +238,17 @@ const INSTRUMENT = `
 })();
 `;
 
+// What's to be put away however this ends, a failure or a signal too: Chrome, and its profile.
+const stops = new Set();
+
+process.on('exit', () => stops.forEach((stop) => stop()));
+['SIGINT', 'SIGTERM', 'SIGHUP'].forEach((signal) =>
+  process.on(signal, () => process.exit(130))
+);
+
+// How long Chrome has to answer, in milliseconds: a tab that's crashed or hung never does.
+const ANSWER_WITHIN = 180_000;
+
 const launch = async () => {
   const port = await freePort(),
     profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bench3d-')),
@@ -270,6 +281,24 @@ const launch = async () => {
   // Read as it comes, so Chrome never waits on a full pipe.
   child.stderr.resume();
 
+  const stop = () => {
+    stops.delete(stop);
+    child.kill();
+
+    try {
+      fs.rmSync(profile, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
+    } catch {
+      // A temporary directory.
+    }
+  };
+
+  stops.add(stop);
+
   let target;
 
   for (let attempt = 0; attempt < 300 && !target; attempt++) {
@@ -285,8 +314,6 @@ const launch = async () => {
   }
 
   if (!target) {
-    child.kill();
-
     throw new Error('Chrome never opened a page');
   }
 
@@ -299,17 +326,32 @@ const launch = async () => {
   await new Promise((resolve, reject) => {
     socket.onopen = resolve;
     socket.onerror = reject;
-  }).catch((error) => {
-    child.kill();
-
-    throw error;
   });
+
+  // Whatever's still asked when the page's socket closes, a crashed tab's say, is answered with that.
+  socket.onclose = () => {
+    waiting.forEach(({ reject }) => reject(new Error('Chrome went away')));
+    waiting.clear();
+  };
 
   const send = (method, params = {}, sessionId = undefined) =>
     new Promise((resolve, reject) => {
-      const id = ++nextId;
+      const id = ++nextId,
+        late = setTimeout(() => {
+          waiting.delete(id);
+          reject(new Error(`no answer to ${method}`));
+        }, ANSWER_WITHIN);
 
-      waiting.set(id, { resolve, reject });
+      waiting.set(id, {
+        resolve: (value) => {
+          clearTimeout(late);
+          resolve(value);
+        },
+        reject: (error) => {
+          clearTimeout(late);
+          reject(error);
+        },
+      });
       socket.send(
         JSON.stringify({
           id,
@@ -434,18 +476,7 @@ const launch = async () => {
         // Gone.
       }
 
-      child.kill();
-
-      try {
-        fs.rmSync(profile, {
-          recursive: true,
-          force: true,
-          maxRetries: 10,
-          retryDelay: 100,
-        });
-      } catch {
-        // A temporary directory.
-      }
+      stop();
     },
   };
 };
@@ -519,7 +550,7 @@ const summary = (recorded, seconds) => {
 };
 
 // What `action` costs, under `name`. Left out by `--only`, one that `moves` the camera is still done, unmeasured, so
-// those after it are where their names say.
+// those after it are at the zoom their names say. The rest leave the camera where they found it.
 const record = async (page, name, action, results, moves = false) => {
   if (ONLY && !ONLY.includes(name)) {
     if (moves) {
@@ -562,7 +593,7 @@ const record = async (page, name, action, results, moves = false) => {
   console.error(`  ${name}: ${JSON.stringify(results[name])}`);
 };
 
-// What one frame draws, by where to and with which shader, the biggest first: taken over a short pan.
+// What one frame draws, by where to and with which shader, the biggest first: taken over a short pan, and back.
 const breakdown = async (page, name, results) => {
   if (ONLY && !ONLY.includes(name)) {
     return;
@@ -592,6 +623,8 @@ const breakdown = async (page, name, results) => {
      __bench.breakdown = null;
      return { by, frames };`
   );
+
+  await drag(page, [WIDTH * 0.4, HEIGHT / 2], [WIDTH * 0.6, HEIGHT / 2], 500);
 
   results[name] = Object.entries(by)
     .map(([key, { draws, triangles }]) => ({
@@ -739,6 +772,12 @@ const main = async () => {
     };
 
     const settled = await settle(navigated);
+
+    if (settled === null) {
+      console.error(
+        '  never settled: measured as it is, perhaps still building'
+      );
+    }
 
     const marks = await page.run(
       `__bench.recording = false;

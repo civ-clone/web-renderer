@@ -615,12 +615,10 @@ ids.forEach((topologyId) => {
       lake: 0,
       unseen: true,
     },
-    // The chunk's second point across and down, and one a step past its far corner.
+    // The chunk's second point across and down, and one a step past its right border, which the normals along that
+    //  border are worked out from.
     inside: [number, number] = [grid.spacingU, grid.spacingV],
-    past: [number, number] = [
-      (grid.stepsU + 1) * grid.spacingU,
-      (grid.stepsV + 1) * grid.spacingV,
-    ],
+    past: [number, number] = [(grid.stepsU + 1) * grid.spacingU, grid.spacingV],
     flatWith = (
       [du, dv]: [number, number],
       differing: Partial<GroundSample>
