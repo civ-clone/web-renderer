@@ -2,7 +2,8 @@
 //  what the unit's flag shows (spec §6.3). Pure: the stage draws what this says.
 //
 // The unit on top is the one the 2D map draws there: the active unit if it's in the stack, or else the one with the best
-//  defence, as the engine sends it. Hidden (`t`), only the active unit is marked (the 2D map hides it too: #1375).
+//  defence, as the engine sends it. Hidden (`t`), none is marked, the unit awaiting orders neither, as on the 2D map (#804,
+//  #1375), so the land under it can be seen.
 
 import { City, Player, Tile, Unit } from '@civ-clone/ui-protocol/types';
 
@@ -134,7 +135,7 @@ export const markerFor = (
           }
         : null,
     unit: UnitMarker | null =
-      top !== null && (shown || active)
+      top !== null && shown
         ? {
             id: top.id,
             type: top._,

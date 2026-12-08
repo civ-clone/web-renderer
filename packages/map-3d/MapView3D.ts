@@ -1121,6 +1121,8 @@ export class MapView3D implements MapRenderer {
 
     this.#blinkShown = !this.#blinkShown;
     this.#stage.showFigures?.(this.#ringedKey, this.#blinkShown);
+    // The minimap's marker in step with it (`#showMinimap`), which a frame that draws only what idles wouldn't place.
+    this.#showMinimap();
 
     // Only drawn again, as nothing else has changed: the next frame that draws only what idles, or at once where there
     //  are no frames.
@@ -2332,7 +2334,7 @@ export class MapView3D implements MapRenderer {
   }
 
   // Whether units coming and going fade: with frames, motion not asked against, and walks not chosen to be at once.
-  //  With units hidden (`t`), none's shown but the active one, so only it can.
+  //  With units hidden (`t`), none's shown, so none does.
   #fadesShown(): boolean {
     return (
       typeof requestAnimationFrame === 'function' &&
@@ -3086,8 +3088,9 @@ export class MapView3D implements MapRenderer {
   }
 
   /**
-   * Hides the units, but the unit awaiting orders, and the cities, their walls, names and towns, or shows them again
-   *  (`t`), so the land shows as it is. The towns are laid with the land, so it's laid again without them, or with them.
+   * Hides the units, the unit awaiting orders and its ring with them (#1375), and the cities, their walls, names and
+   *  towns, or shows them again (`t`), so the land shows as it is; the unit awaiting orders blinks or is ringed as
+   *  before once they're back. The towns are laid with the land, so it's laid again without them, or with them.
    */
   toggleUnits(): void {
     this.#unitsShown = !this.#unitsShown;
@@ -5110,9 +5113,18 @@ export class MapView3D implements MapRenderer {
       ? this.#ringedTile
       : this.#activeUnit?.tile ?? null;
 
+    // Its marker blinks in step with the unit, as the 2D map's does, so it's found on the minimap: there while the
+    //  unit's figures are, and throughout where it's only ringed, or the units are hidden (`t`), when nothing blinks
+    //  and the minimap, an overview whatever the map shows, marks it all the same (#804, #1375).
+    const blinkedOut =
+      this.#unitsShown &&
+      this.#mode !== 'ring' &&
+      this.#ringedKey !== null &&
+      !this.#blinkShown;
+
     minimap.show(
       this.#patch(),
-      active === null ? null : { x: active.x, y: active.y }
+      active === null || blinkedOut ? null : { x: active.x, y: active.y }
     );
   }
 

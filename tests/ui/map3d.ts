@@ -1254,14 +1254,9 @@ expect(
   view.toggleUnits();
 
   expect(
-    'the active unit is on top of its stack; t hides the rest, but not the active unit; shown again, all are back',
+    'the active unit is on top of its stack; t hides it with the rest, as on the 2D map; shown again, all are back',
     [activeOnTop, hiddenButActive, allHidden, marked()],
-    [
-      [romaName, 'Warriors', true],
-      [null, 'Warriors', true],
-      null,
-      [romaName, 'Phalanx', false],
-    ]
+    [[romaName, 'Warriors', true], null, null, [romaName, 'Phalanx', false]]
   );
 
   // How the unit awaiting orders is marked (§6.3), as the player chose it in Options, and in the theme's colour, each
@@ -1442,6 +1437,106 @@ expect(
         true,
         true,
         [],
+      ]
+    );
+  }
+
+  // The minimap's mark for the unit awaiting orders (#1375), on a canvas that says whether it was drawn when last
+  //  shown: in step with its figures where it blinks, as the 2D map's is; steady where it's a ring alone; and, with the
+  //  units hidden (`t`), steady too, the unit itself not marked and nothing blinking, till they're shown again.
+  {
+    let mode: UnitMarkerMode = 'blink',
+      tick = (): void => {};
+    const marks: boolean[] = [],
+      shown: [string, boolean][] = [],
+      ringed = new Map<string, TileMarker | null>(),
+      canvas = document.createElement('canvas'),
+      // The mark alone is a filled box four px across (`Minimap3D#show`), drawn after the canvas is cleared.
+      context = new Proxy(
+        {},
+        {
+          get:
+            (_, op) =>
+            (...args: unknown[]) => {
+              if (op === 'clearRect') {
+                marks.push(false);
+              }
+
+              if (op === 'fillRect' && args[2] === 4 && args[3] === 4) {
+                marks[marks.length - 1] = true;
+              }
+            },
+          set: () => true,
+        }
+      );
+
+    Object.defineProperty(canvas, 'getContext', { value: () => context });
+
+    const minimapped = new MapView3D(
+        {
+          ...given!,
+          minimapCanvas: canvas,
+          unitMarker: () => mode,
+          blinkEvery: (each) => {
+            tick = each;
+
+            return () => {};
+          },
+        },
+        () => ({
+          ...fakeStage(),
+          setMarker: (key, _at, marked) => void ringed.set(key, marked),
+          showFigures: (key, on) => void shown.push([key, on]),
+          clearCloud: () => false,
+        })
+      ),
+      ticks = (count: number) =>
+        Array.from({ length: count }, () => {
+          tick();
+
+          return marks.at(-1);
+        });
+
+    minimapped.queueTile(town);
+    minimapped.releaseTiles();
+    minimapped.setActiveUnit(warriors as unknown as Unit);
+
+    const marked = marks.at(-1),
+      blinks = ticks(3),
+      figures = shown.splice(0).map(([, on]) => on);
+
+    mode = 'ring';
+
+    const ringAlone = ticks(3);
+
+    mode = 'blink';
+    ticks(2);
+    minimapped.toggleUnits();
+    shown.length = 0;
+
+    const hidden = [
+      ringed.get(townKey)?.unit ?? null,
+      marks.at(-1),
+      ticks(3),
+      shown.length,
+    ];
+
+    minimapped.toggleUnits();
+
+    const back = [ringed.get(townKey)?.unit?.active, marks.at(-1), ticks(2)];
+
+    minimapped.dispose();
+
+    expect(
+      'the minimap’s mark for the unit awaiting orders blinks in step with its figures, is steady where it’s only ringed, and with units hidden is steady too, the unit not marked and nothing blinking, till they’re back',
+      [marked, blinks, figures, ringAlone, hidden, back],
+      [
+        true,
+        [false, true, false],
+        [false, true, false],
+        [true, true, true],
+        [null, true, [true, true, true], 0],
+        [true, true, [false, true]],
       ]
     );
   }
@@ -3927,8 +4022,8 @@ expect(
   repatched([1, 3, []]);
   walkersSet.length = 0;
 
-  // With units hidden, and cities' walls and names (`t`), the active unit in a city stands in front of its buildings,
-  //  or where they'd stand with the towns hidden, as it's drawn there, and sets off from there.
+  // With units hidden, and cities' walls and names (`t`), the active unit in a city isn't marked either, as on the 2D
+  //  map (#1375), nor drawn walking as it sets off.
   const hiddenTown = tiles[1 * 4 + 1] as Tile,
     [hiddenU, hiddenV] = middleOf(hiddenTown);
 
@@ -3954,11 +4049,7 @@ expect(
   patch([1, 1, []], [2, 1, [walker]]);
   runFrames(1);
 
-  const [hiddenFirst] = [...walkersPlaced.values()].map((frames) => frames[0]!),
-    fromHiddenCity = [
-      Math.abs(hiddenFirst![0]! - hiddenU) < 0.01,
-      Math.abs(hiddenFirst![2]! - (hiddenV + IN_FRONT_OF_CITY)) < 0.01,
-    ];
+  const fromHiddenCity = [walkersPlaced.size, drawnWalkers()];
 
   runFrames();
   glider.toggleUnits();
@@ -4005,11 +4096,11 @@ expect(
   walkersPlaced.clear();
 
   expect(
-    'with units hidden, the active unit in a city is marked in front of its buildings, with no walls or name, and sets off from there; a walker hurt on the way is drawn hurt; less motion asked for mid-walk ends it on the next frame',
+    'with units hidden, the active unit in a city isn’t marked, nor its city’s walls or name, and it isn’t drawn setting off; a walker hurt on the way is drawn hurt; less motion asked for mid-walk ends it on the next frame',
     [markedHidden, fromHiddenCity, hurtWalking, lessMotionMidWalk],
     [
-      [null, 'Unit-A', true],
-      [true, true],
+      [null, undefined, undefined],
+      [0, { ids: [], units: [] }],
       [1, 0.5],
       [0, ['Unit-A', 1]],
     ]
@@ -6606,7 +6697,7 @@ expect(
   shotsDrawn.clear();
 
   expect(
-    'twice as quick, a squad’s throws and their puffs are over with their battle; units hidden mid-flight, the shot’s taken away, and none’s thrown while they’re hidden, but the one ringed throws; a short battle after a long one by the same attacker waits for it',
+    'twice as quick, a squad’s throws and their puffs are over with their battle; units hidden mid-flight, the shot’s taken away, and none’s thrown while they’re hidden, by the unit awaiting orders neither; a short battle after a long one by the same attacker waits for it',
     [
       quickOver,
       [beforeHidden, hiddenMidFlight, thrownHidden, ringedThrows],
@@ -6614,7 +6705,7 @@ expect(
     ],
     [
       [3, true, [null, null, null], 0],
-      [2, [null, null], 0, 3],
+      [2, [null, null], 0, 0],
       [
         ['Unit-R', 1],
         ['Unit-T', 1],
@@ -9015,7 +9106,7 @@ expect(
   hiddenFade.push(walkers.size);
   runFrames();
 
-  // The active unit's ghost is drawn with units hidden, as the active unit is: it fades on.
+  // The active unit's ghost isn't drawn with units hidden, as the active unit isn't (#1375): its fade's over too.
   repatched([1, 1, [recruit]]);
   glider.setActiveUnit(placed(recruit, 1, 1));
   runFrames();
@@ -9078,14 +9169,14 @@ expect(
   runFrames();
 
   expect(
-    'with units hidden nothing fades, and hiding them mid-fade ends it; walking quickly, a fade takes half as long; one fading out faces the way it last went; a view not yet drawn fades nothing',
+    'with units hidden nothing fades, the unit that was awaiting orders neither, and hiding them mid-fade ends it; walking quickly, a fade takes half as long; one fading out faces the way it last went; a view not yet drawn fades nothing',
     [
       hiddenFade,
       quickFade < normalFade * 0.7 && quickFade > 5,
       facedAway,
       firstTaken,
     ],
-    [[1, [], 1, 0, 0, 1], true, [1.57], [1, []]]
+    [[1, [], 1, 0, 0, 0], true, [1.57], [1, []]]
   );
 
   // Units idle (plan 2.2) near the camera, close in: each whole frame asks the stage to pose those on the squares near

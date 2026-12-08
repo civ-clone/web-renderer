@@ -1948,6 +1948,8 @@ Each is looked up by its type name in the model set.
     like those for units idling (§10, its fifth part). Marked afresh, it's shown, and blinks from there. Walking, it
     doesn't blink. Hidden, its figures are still picked (§9.2, `BLINKED_OUT`), as the 2D map's blink doesn't change
     what's clicked either.
+  - **On the minimap** its mark blinks in step with its figures, as the 2D map's does (#1375), so it's found there:
+    placed at each tick (`#showMinimap`), and steady where it's a ring alone, or the units are hidden (`t`).
   - **The pointer** over it, in the theme's colour, is drawn however it's marked, so it's found at any distance.
 - **Drawn together** (#1424, `markers/badges.ts`): what stands over units and cities, a unit's flag, label and bar and
   a city's name, is drawn in one draw call for all of them in sight, where each was a draw call of its own.
@@ -1983,7 +1985,9 @@ Each is looked up by its type name in the model set.
   - On that late game, at the default view a frame drops from 235 calls to 137, and looking low (30°) at the same
     distance from 441 to 291. Each mesh kept is drawn in both passes now, so triangles rise a little: 1.36M to 1.38M,
     and 2.59M to 2.63M.
-- **Hidden units:** `t` hides units and cities, as it does on the 2D map, so the land shows as it is. A city's name
+- **Hidden units:** `t` hides units and cities, as it does on the 2D map, so the land shows as it is: the unit awaiting
+  orders and its ring too (#1375), which doesn't blink, walk or fade while it's hidden, and is back, ringed or blinking
+  as before, once they're shown. The minimap marks it throughout. A city's name
   goes, and its town: its buildings and walls, on its square and round it, are laid with the land (§7.2), so every
   square with a city on it or beside it is laid again as though none stood there, its woods and fields whole (but for
   one spot, below), and its roads as they run (`Land#showTowns`). Shown again, by `t` or for a unit to give orders to,
@@ -3548,7 +3552,7 @@ has a clip to play is paced as before.
   stands across the squad (`acrossSquad`), so none cross (#1405). Where it lands, it bursts in a puff of smoke of its
   own (`HIT_PUFF`, half a second). The Partisans' is a bottle, alight at its neck, tumbling end over end
   (`Stage#shot`). A battle ended at once takes its shots and their puffs with it. An attacker not drawn, as with units
-  hidden (`t`) but for the one ringed, throws nothing that's drawn: its shots wait till it is (#1403).
+  hidden (`t`), throws nothing that's drawn: its shots wait till it is (#1403).
 
 **As built, fifth part (clips, 2026-11-24): idling.** Units near the camera, with it close in, play `idle` where they
 stand. The map used to draw a frame only when something changed; while units idle, it draws frames for them.
