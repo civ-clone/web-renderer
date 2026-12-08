@@ -2999,7 +2999,8 @@ expect(
   );
 
   // The grid's lines (§4.6): hidden as the option comes; ticked in Options, shown, and drawn without the camera moving;
-  //  unticked, hidden; and nothing heard once the map's taken down.
+  //  unticked, hidden; `g` changes the player's choice, shown and hidden as Options has it; and nothing heard, nor
+  //  changed, once the map's taken down.
   {
     let gridShown = false,
       gridListener: (() => void) | null = null;
@@ -3042,6 +3043,11 @@ expect(
               gridListener = null;
             };
           },
+          // As the page's option: changed, and whoever listens told.
+          toggle: () => {
+            gridShown = !gridShown;
+            gridListener?.();
+          },
         },
       },
       fakeStage
@@ -3064,12 +3070,28 @@ expect(
 
     const unticked = gridsShown.splice(0);
 
+    gridded.toggleGrid();
+    runFrames();
+
+    const keyed = [gridsShown.splice(0), gridShown];
+
+    gridded.toggleGrid();
+    runFrames();
+
+    const keyedAgain = [gridsShown.splice(0), gridShown];
+
     gridded.dispose();
+    gridded.toggleGrid();
 
     expect(
       'the grid’s lines: hidden as it comes; ticked, shown and drawn, the camera still; unticked, hidden; nothing heard once the map’s gone',
       [asItComes, ticked, unticked, gridListener],
       [[false], [[true], true], [false], null]
+    );
+    expect(
+      'g changes the player’s choice, and the lines follow it: shown, then hidden; not once the map’s gone',
+      [keyed, keyedAgain, gridShown],
+      [[[true], true], [[false], false], false]
     );
   }
 

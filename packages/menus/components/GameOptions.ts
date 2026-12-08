@@ -342,10 +342,12 @@ export const walkRows = (
 
 /**
  * Whether the 3D map draws its grid's lines, under `?3d=1` only (docs/3d-renderer.md §4.6): the map shows or hides them
- *  as it's changed.
+ *  as it's changed. Its tick follows the option where it's changed elsewhere, as `g` on the map does with Options
+ *  still open, until `stopOnClose`'s stop is called.
  */
 export const gridRows = (
-  search: string = globalThis.location?.search ?? ''
+  search: string = globalThis.location?.search ?? '',
+  stopOnClose: (stop: () => void) => void = () => {}
 ): HTMLElement[] => {
   if (!map3dAsked(search)) {
     return [];
@@ -355,6 +357,14 @@ export const gridRows = (
     `<input type="checkbox"${
       options.get(MAP3D_GRID_OPTION, false) === true ? ' checked' : ''
     }>`
+  );
+
+  stopOnClose(
+    options.onChange((key): void => {
+      if (key === MAP3D_GRID_OPTION) {
+        shown.checked = options.get(MAP3D_GRID_OPTION, false) === true;
+      }
+    })
   );
 
   return [
@@ -556,7 +566,9 @@ export class GameOptions extends Window {
         }),
         ...unitSizeRow(),
         ...walkRows(),
-        ...gridRows(),
+        ...gridRows(undefined, (stop): void => {
+          stops.push(stop);
+        }),
         s(
           `<label>${t('GameOptions.lock-vertical-edges')}</label>`,
           (() => {

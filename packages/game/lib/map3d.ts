@@ -401,6 +401,12 @@ export const makeMapView = (
       // Whether the grid's lines are drawn (docs/3d-renderer.md §4.6), changed in Options as the game goes on.
       grid: {
         get: (): boolean => options.get(MAP3D_GRID_OPTION, false) === true,
+        // `g` on the map: the option itself changed, so Options shows it and it's kept.
+        toggle: (): void =>
+          options.set(
+            MAP3D_GRID_OPTION,
+            options.get(MAP3D_GRID_OPTION, false) !== true
+          ),
         onChange: (changed: () => void): (() => void) =>
           options.onChange((key): void => {
             if (key === MAP3D_GRID_OPTION) {

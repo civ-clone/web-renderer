@@ -670,6 +670,7 @@ export class MapView3D implements MapRenderer {
   #modelsArrived = false;
   #stopUnitSize: () => void = (): void => {};
   #stopGrid: () => void = (): void => {};
+  #toggleGrid: () => void = (): void => {};
   // No longer told of how units move changing in Options, nor of less motion being asked for or no longer (#1340).
   #stopWalksChanged: () => void = (): void => {};
   #stopMotionChanged: () => void = (): void => {};
@@ -876,7 +877,8 @@ export class MapView3D implements MapRenderer {
           this.#draw();
         }
       }) ?? ((): void => {});
-    // And the grid's lines shown or hidden, as Options changes them.
+    // And the grid's lines shown or hidden, as Options changes them, or `g` does through it.
+    this.#toggleGrid = (): void => deps.grid?.toggle?.();
     this.#stopGrid =
       deps.grid?.onChange((): void => {
         if (!this.#disposed) {
@@ -3168,6 +3170,16 @@ export class MapView3D implements MapRenderer {
     // The banners hidden or shown: an open tooltip over one goes, or one over the land may be over one now.
     this.#hoverChanged = true;
     this.#draw();
+  }
+
+  /**
+   * Shows or hides the grid's lines (`g`): the player's choice in Options changed to the other, so the lines follow
+   *  as they do when it's changed there, and the choice is kept.
+   */
+  toggleGrid(): void {
+    if (!this.#disposed) {
+      this.#toggleGrid();
+    }
   }
 
   /** Shows or hides what each square yields (`y`), over the squares in the world. */

@@ -32,7 +32,7 @@ const withoutCapsLock = (key: string, event: KeyboardEvent): string =>
     : key;
 
 // The game's keyboard: the leader screens (F1 to F9), the Civilopedia (`?`), a key passed on to a modal
-//  window, Shift+S to save, the unit keys, Escape, Enter to end the turn, Tab to the first action, `c`/`w`/`t`/`y`,
+//  window, Shift+S to save, the unit keys, Escape, Enter to end the turn, Tab to the first action, `c`/`w`/`t`/`y`/`g`,
 //  `z`/`x` to zoom the map in and out, `+`/`-` for the trade rates, and the Shift+5, Shift+6 cheat sequence.
 //
 // Registered on `document` in the bubble phase, after `ReloadGuard` (which must stay the first bubble listener: it
@@ -95,6 +95,7 @@ export type InputControllerDeps = {
     | 'faceNorth'
     | 'toggleUnits'
     | 'toggleYields'
+    | 'toggleGrid'
     | 'turnBy'
     | 'zoomBy'
   >;
@@ -349,6 +350,15 @@ export class InputController {
 
     if (key === gameKeys.toggleYields) {
       mapView.toggleYields();
+
+      return;
+    }
+
+    // Not as the key's held: it changes the player's choice, which is kept, and would flicker.
+    if (key === gameKeys.toggleGrid) {
+      if (!event.repeat) {
+        mapView.toggleGrid();
+      }
 
       return;
     }
