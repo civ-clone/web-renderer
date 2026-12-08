@@ -3278,6 +3278,9 @@ mapEvent:
     goes on casting, so hills and mountains shade as they did. It's by depth into the view, so it depends on the page's
     height and the tilt: in a view 800 px tall at the first zoom nothing changes, and tilted low the far distance has
     lost its small shadows already.
+  - Further off still, where a figure would stand under `MODEL_PIXELS`, a marker's models aren't drawn at all
+    (`modelSeen`, `modelsSeen`): a unit's told there by what stands over it, its flag and its label, which are as big
+    on the screen however far off. A mesh playing a clip, drawn on its own, is drawn as it was.
   - It's fitted again whenever the camera moves, turns or zooms, and when the page changes shape. So turning or tilting
     now resamples the map each frame, as panning always has: its texels shift, by under a texel a frame on a very slow
     turn (0.02°) and by tens of texels on a key's turn. On screen, the slow turn changed about 3% more pixels from frame
@@ -3332,6 +3335,9 @@ debug mode.
   - With no shadows cast by plants and models too small on the screen for theirs to be seen (§9.3), revealed and
     zoomed right out goes from those 3,408 draw calls and 37M triangles to 2,024 and 23M, at about 34 frames
     a second where it was 29. The first zoom is as it was.
+  - With markers' models not drawn where they'd be a few pixels tall, it's 1,899 and 20M, at the same rate: what's
+    left zoomed right out is the land and its shadows (9M), cities' buildings and fields (7M) and what swims (3M),
+    and it's the pixels that cost, not the triangles (43 frames a second at one device pixel).
 
 ---
 

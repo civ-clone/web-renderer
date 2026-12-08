@@ -110,6 +110,7 @@ import YieldIcons from './yieldIcons';
 import shadowSides, {
   heightsOf,
   shadeReach,
+  modelSeen,
   shadowSeen,
   widenedBy,
 } from './shadowFit';
@@ -2194,6 +2195,20 @@ export const createStage: StageFactory = (
     castsNow = (mesh: Mesh): boolean =>
       mesh.castShadow &&
       shadowSeen(depthOf(at.setFromMatrixPosition(mesh.matrixWorld)), focal),
+    // The markers' meshes big enough on the screen to be drawn (`modelSeen`), of those gathered.
+    seenNow: Mesh[] = [],
+    modelsSeen = (meshes: readonly Mesh[]): Mesh[] => {
+      seenNow.length = 0;
+      meshes.forEach((mesh) => {
+        if (
+          modelSeen(depthOf(at.setFromMatrixPosition(mesh.matrixWorld)), focal)
+        ) {
+          seenNow.push(mesh);
+        }
+      });
+
+      return seenNow;
+    },
     shadeLand = (): void => {
       widenedBy(inSight, shadeBy, shading);
       chunks.forEach(({ drawn }) => drawn.forEach(shadeCopy));
@@ -2216,7 +2231,7 @@ export const createStage: StageFactory = (
 
       badges.draw(drawn.sprites, camera);
       instances.draw(
-        drawn.meshes,
+        modelsSeen(drawn.meshes),
         camera,
         sun.shadow.camera,
         undefined,
