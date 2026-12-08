@@ -1470,6 +1470,16 @@ How plants are placed:
       road just reaching over the water at a junction has none. A railroad's girders stand on its ballast's deck. Each
       wall's inner face starts `BRIDGE.under` (0.005) under the deck, as its route is laid less finely than its walls
       where its deck bends. Straight, evenly sloped lengths are one face. A city's streets have no walls.
+    - **Causeways** (#1581): a swamp's pools keep off a square's middle but not off the middle of its edges, where
+      its roads leave it. So where there can be a pool (`ReliefMap#poolsAt`: on a `pools` terrain, seen, not built on,
+      no nearer a square of water than pools keep off, `POOLS.kept`; given to what's laid as
+      `OverlayPlace#poolsAt`), what's laid on a deck is never lower than `CAUSEWAY.level`
+      (0.003): just over a pool's water, meeting the land at its shore with no step, the higher of it and a bridge's
+      deck where a river's there too. A bridge's walls stand along it where the land's under the water (`walledAt`),
+      from the pool's bed, not where it's only a little over low, dry land. A square with pools on it or beside it is
+      laid as finely as one with a river (`STEP`), as its deck isn't flat between the land's points. The land isn't
+      changed, so building a road moves no pool. By the sea, a lake or a harbour nothing's changed: no pool can be
+      that near water, so a swamp's road through a corner by the sea dips under it as any other does.
     - **Where they meet** (#1541, `overlay/banks.ts`): a road or railroad keeps off a river's water and crosses it
       only where it has to.
       - _Along a river:_ where a river links two squares, the route between them keeps to one of its banks, `BANK_ROOM`
@@ -1830,8 +1840,8 @@ Each is looked up by its type name in the model set.
     its middle); the tower, and what's claimed after, off the apron too. Their walls stand on the ground.
   - **The debug page** lays out fortresses, airbases, mines and farms, some with roads, with `improvements=1`; and on
     Civ1's River squares with rivers through them, a road and a railroad across one, a road along one, a fortress and
-    an airbase on one. Last, Civ2's River on hills, falling from mountains to grassland, white where it's steepest, a
-    road across it.
+    an airbase on one. Then Civ2's River on hills, falling from mountains to grassland, white where it's steepest, a
+    road across it. Last, swamps: a road and a railroad out of one every way, through more swamp, over their pools.
 - **Pollution and fallout:** smog, a low, sooty brown haze over the square (#1335), darker than open land and rock,
   so it shows over mountains (forest, jungle and swamp are about as dark, and it's told from them by its hue):
   see-through, so the land and what's on it show through, thickest at its

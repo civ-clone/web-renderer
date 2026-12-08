@@ -143,6 +143,12 @@ export interface ReliefMap {
    *  those made beside one can reach into it, and cut the land carried on there (`UNDER_CLOUD`).
    */
   coursesAt(x: number, y: number): readonly RiverPath[];
+  /**
+   * Whether there can be a pool at the point (`u`, `v`) (`POOLS`): on a `pools` terrain, seen, not built on, and no
+   *  nearer a square of water than pools keep off. A square's pools are all on it, so there are none where this isn't
+   *  so, and what's under the water there is the sea or a lake.
+   */
+  poolsAt(u: number, v: number): boolean;
 }
 
 /**
@@ -2338,6 +2344,13 @@ export const createRelief = ({
     return cut;
   };
 
+  // Whether `square` can have pools at all (`POOLS`): a `pools` terrain, seen, not built on.
+  const canPool = (square: Square): boolean =>
+    square.relief.shape === 'pools' &&
+    !square.built &&
+    !square.water &&
+    !square.unknown;
+
   // The land at (`u`, `v`) as it would be with no rivers: what their levels are taken from.
   const landAt = (u: number, v: number): GroundSample => {
     const [x0, y0] = layout.tileAt(u, v),
@@ -2389,11 +2402,7 @@ export const createRelief = ({
 
     // Whether there can be pools here at all, on the point's own square (`POOLS`): if not, none of their distances
     //  are looked for.
-    const poolable =
-      ownSquare.relief.shape === 'pools' &&
-      !ownSquare.built &&
-      !ownSquare.water &&
-      !ownSquare.unknown;
+    const poolable = canPool(ownSquare);
     let total = 0,
       blended = 0,
       // The Hills squares' part of the height's weights, for their ridges (`HILL_RIDGES`); and the swamps', not built
@@ -2833,6 +2842,36 @@ export const createRelief = ({
     sample,
     height: (u: number, v: number): number => sample(u, v).height,
     refresh,
+    poolsAt: (u, v) => {
+      const [x0, y0] = layout.tileAt(u, v),
+        own = index(x0, y0),
+        ownSquare = own === null ? undefined : squares[own];
+
+      if (
+        ownSquare === undefined ||
+        ownSquare === null ||
+        !canPool(ownSquare)
+      ) {
+        return false;
+      }
+
+      // Not as near a square of water as pools keep off (`POOLS.kept`): what's under the water there is the sea or a
+      //  lake.
+      for (const [dx, dy] of offsets[y0 & 1] ?? []) {
+        const at = index(x0 + dx, y0 + dy),
+          square = at === null ? undefined : squares[at];
+
+        if (square?.water && !square.unknown) {
+          const [cu, cv] = layout.centre(x0 + dx, y0 + dy);
+
+          if (distanceOf(u - cu, v - cv) < POOLS.kept[0]) {
+            return false;
+          }
+        }
+      }
+
+      return true;
+    },
     coursesAt: (x, y) => {
       const at = index(x, y),
         through = at === null ? [] : riversIn[at] ?? [],

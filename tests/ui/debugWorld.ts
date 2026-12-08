@@ -424,22 +424,13 @@ const works = field.map((tile) => ({
 improvementsGallery(works, 15, 10);
 
 const shown = improvementsShown(),
-  // Its roads' neighbours: from where each is built, by its roads.
-  neighbours = new Set(
-    works.flatMap((tile) =>
-      shown
-        .filter(
-          ({ terrain, improvements }) =>
-            tile.terrain._ === terrain && names(tile) === improvements.join('+')
-        )
-        .flatMap(({ roads }) =>
-          roads.map(([dx, dy]) => at(tile.x + dx, tile.y + dy))
-        )
-    )
-  ),
-  // Where each is built: not its roads' neighbours.
+  // Where each is built: three across and three rows from the middle, where none of its roads' neighbours is, even one
+  //  that looks the same, as a swamp's road's neighbours do.
   builtAt = works.filter(
-    (tile) => (tile.improvements ?? []).length > 0 && !neighbours.has(tile)
+    (tile) =>
+      (tile.improvements ?? []).length > 0 &&
+      Math.abs(tile.x - 15) % 3 === 0 &&
+      Math.abs(tile.y - 10) % 3 === 0
   );
 
 expect(

@@ -516,6 +516,7 @@ export const specialsGallery = (
  *  too (`rivers`), so a river runs through it, with a road or a railroad crossing it, a road along it, a fortress and
  *  an airbase on it. Last, Civ2's River, a feature on hills (`river`), falling from mountains above to grassland below,
  *  each with the feature too, white over rapids where it falls steeply, a road across it from plains either side.
+ *  And swamps, a road and a railroad out of one every way through more swamp, to cross their pools on causeways.
  */
 export const improvementsShown = (
   topologyId = 'square'
@@ -606,6 +607,18 @@ export const improvementsShown = (
       [0, 1, 'Grassland'],
     ],
   },
+  ...[['Road'], ['Road', 'Railroad']].map((improvements) => ({
+    terrain: 'Swamp',
+    improvements,
+    roads: [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as [number, number][],
+    along: improvements,
+    beside: 'Swamp',
+  })),
 ];
 
 /**
