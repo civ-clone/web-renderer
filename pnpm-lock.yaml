@@ -123,7 +123,7 @@ importers:
         version: 0.1.0
       '@civ-clone/base-wonder':
         specifier: ^0.1.1
-        version: 0.1.1
+        version: 0.1.2
       '@civ-clone/civ1-asset-extractor':
         specifier: github:civ-clone/civ1-asset-extractor
         version: https://codeload.github.com/civ-clone/civ1-asset-extractor/tar.gz/1b28963c249091c4fa0bd1bb2e68de5577bfb7a2
@@ -2557,8 +2557,8 @@ packages:
   '@civ-clone/base-wonder-womenssuffrage@0.1.1':
     resolution: {integrity: sha512-WY8jRe19QMifSizBSegok25VK2v6lYIXuPnsBpGCVxgLThKlNF90UQqLLrCVysBFSVDA2j0o1ihbN7cECgbpEA==}
 
-  '@civ-clone/base-wonder@0.1.1':
-    resolution: {integrity: sha512-urPWsH+Pcm+/9k8zxe7b1BBuNdWbB/fbUMk/Bun3Y9+lVvq2JJMuZWf2PWlhEDJAifZnm76zRJYMzXiN3L/dbw==}
+  '@civ-clone/base-wonder@0.1.2':
+    resolution: {integrity: sha512-B4Q00Iq8TQL0S70UVosTsM4NOHWgk08fEjrWVeyi6RRoYNr4oQh6O/4kaNxoKsTbnDogybKGHlRfeMM2031M7Q==}
 
   '@civ-clone/base-world-start@0.1.1':
     resolution: {integrity: sha512-tSuxdFF3zkvITZIY50vAFCSMHY2XcIZoEv5hL7tJs+teGrH5qbttUdibPseEQC24R2sZ1o9As37Z+QAfJ1XOxA==}
@@ -6504,8 +6504,9 @@ snapshots:
     dependencies:
       '@civ-clone/core-wonder': 0.1.5
 
-  '@civ-clone/base-wonder@0.1.1':
+  '@civ-clone/base-wonder@0.1.2':
     dependencies:
+      '@civ-clone/base-civilization-barbarian': 0.1.1
       '@civ-clone/base-unit-action-help-build-wonder': 0.1.0
       '@civ-clone/base-unit-trait-trade-missions': 0.1.0
       '@civ-clone/core-city': 0.1.26
@@ -7272,7 +7273,7 @@ snapshots:
       '@civ-clone/base-civilization-barbarian': 0.1.1
       '@civ-clone/base-unit-action-help-build-wonder': 0.1.0
       '@civ-clone/base-unit-trait-trade-missions': 0.1.0
-      '@civ-clone/base-wonder': 0.1.1
+      '@civ-clone/base-wonder': 0.1.2
       '@civ-clone/base-wonder-apolloprogram': 0.1.1
       '@civ-clone/base-wonder-colossus': 0.1.1
       '@civ-clone/base-wonder-copernicus-observatory': 0.1.1
@@ -7399,7 +7400,7 @@ snapshots:
       '@civ-clone/base-unit-improvement-veteran': 0.1.0
       '@civ-clone/base-unit-type-naval': 0.1.0
       '@civ-clone/base-unit-type-naval-transport': 0.1.3
-      '@civ-clone/base-wonder': 0.1.1
+      '@civ-clone/base-wonder': 0.1.2
       '@civ-clone/base-wonder-great-wall': 0.1.1
       '@civ-clone/civ2-difficulty': https://codeload.github.com/civ-clone/civ2-difficulty/tar.gz/bc06afba6cb47cbff63bac2feddecf1436ac22c0
       '@civ-clone/civ2-government': https://codeload.github.com/civ-clone/civ2-government/tar.gz/5f094d4ee74f999a829a314add04972910062139
@@ -7454,7 +7455,7 @@ snapshots:
       '@civ-clone/base-unit-role': 0.1.1
       '@civ-clone/base-unit-type-air': 0.1.0
       '@civ-clone/base-unit-type-land': 0.1.0
-      '@civ-clone/base-wonder': 0.1.1
+      '@civ-clone/base-wonder': 0.1.2
       '@civ-clone/base-wonder-cureforcancer': 0.1.1
       '@civ-clone/base-wonder-hanging-gardens': 0.1.1
       '@civ-clone/base-wonder-jsbachscathedral': 0.1.1
@@ -7551,7 +7552,7 @@ snapshots:
       '@civ-clone/base-unit-type-air': 0.1.0
       '@civ-clone/base-unit-type-land': 0.1.0
       '@civ-clone/base-unit-type-naval': 0.1.0
-      '@civ-clone/base-wonder': 0.1.1
+      '@civ-clone/base-wonder': 0.1.2
       '@civ-clone/base-wonder-adamsmithstradingcompany': 0.1.0
       '@civ-clone/base-wonder-great-wall': 0.1.1
       '@civ-clone/base-wonder-hooverdam': 0.1.1
@@ -7806,7 +7807,7 @@ snapshots:
       '@civ-clone/base-science-advance-nuclearfission': 0.1.0
       '@civ-clone/base-science-advance-rocketry': 0.1.0
       '@civ-clone/base-science-advance-spaceflight': 0.1.0
-      '@civ-clone/base-wonder': 0.1.1
+      '@civ-clone/base-wonder': 0.1.2
       '@civ-clone/base-wonder-apolloprogram': 0.1.1
       '@civ-clone/base-wonder-manhattanproject': 0.1.1
       '@civ-clone/civ2-rules': https://codeload.github.com/civ-clone/civ2-rules/tar.gz/3ed07aaa74788140306d7f8a5c31f9d0960ef267
@@ -7853,7 +7854,7 @@ snapshots:
       '@civ-clone/base-unit-trait-detonates': 0.1.0
       '@civ-clone/base-unit-trait-diplomatic-missions': 0.1.0
       '@civ-clone/base-unit-trait-trade-missions': 0.1.0
-      '@civ-clone/base-wonder': 0.1.1
+      '@civ-clone/base-wonder': 0.1.2
       '@civ-clone/base-wonder-apolloprogram': 0.1.1
       '@civ-clone/base-wonder-eiffeltower': 0.1.0
       '@civ-clone/base-wonder-great-wall': 0.1.1
@@ -8302,7 +8303,7 @@ snapshots:
       '@civ-clone/base-spaceship-structural': 0.1.0
       '@civ-clone/base-spaceship-yield-mass': 0.1.1
       '@civ-clone/base-spaceship-yield-population': 0.1.1
-      '@civ-clone/base-wonder': 0.1.1
+      '@civ-clone/base-wonder': 0.1.2
       '@civ-clone/base-wonder-apolloprogram': 0.1.1
       '@civ-clone/civ2-difficulty': https://codeload.github.com/civ-clone/civ2-difficulty/tar.gz/bc06afba6cb47cbff63bac2feddecf1436ac22c0
       '@civ-clone/civ2-rules': https://codeload.github.com/civ-clone/civ2-rules/tar.gz/3ed07aaa74788140306d7f8a5c31f9d0960ef267
@@ -8585,7 +8586,7 @@ snapshots:
       '@civ-clone/base-unit-veteran-promotion': 0.1.0
       '@civ-clone/base-unit-warrior': 0.1.0
       '@civ-clone/base-unit-yield': 0.1.1
-      '@civ-clone/base-wonder': 0.1.1
+      '@civ-clone/base-wonder': 0.1.2
       '@civ-clone/base-wonder-great-wall': 0.1.1
       '@civ-clone/base-wonder-lighthouse': 0.1.1
       '@civ-clone/base-wonder-manhattanproject': 0.1.1
@@ -8653,7 +8654,7 @@ snapshots:
       '@civ-clone/base-unit-type-naval': 0.1.0
       '@civ-clone/base-unit-upgrade': 0.1.0
       '@civ-clone/base-unit-veteran-promotion': 0.1.0
-      '@civ-clone/base-wonder': 0.1.1
+      '@civ-clone/base-wonder': 0.1.2
       '@civ-clone/base-wonder-adamsmithstradingcompany': 0.1.0
       '@civ-clone/base-wonder-apolloprogram': 0.1.1
       '@civ-clone/base-wonder-colossus': 0.1.1
