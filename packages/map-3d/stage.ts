@@ -107,7 +107,7 @@ import Water, {
 } from './water';
 import { AfloatLakes, afloatMaterial, afloatSpecials } from './afloat';
 import YieldIcons from './yieldIcons';
-import shadowSides, { heightsOf } from './shadowFit';
+import shadowSides, { heightsOf, shadeReach, widenedBy } from './shadowFit';
 import Badges from './markers/badges';
 import MarkerInstances, { gatherDrawn } from './markers/instances';
 import { smokeMaterials, smokeMeshes } from './smoke';
@@ -737,6 +737,15 @@ export const plantReachOf = (geometries: readonly BufferGeometry[]): number => {
 
 // Where a drawn copy's plants of a model keep how many they are, all of them, as fewer may be drawn.
 const ALL_PLANTS = 'allPlants';
+
+// Where a copy of a chunk, or of what's laid on one, keeps the sphere round it and all that's on it (`boundsOf`), and how
+//  much room that leaves for what moves on it, a beast or a city's smoke, in world units.
+const BOUNDS = 'bounds',
+  COPY_SLACK = 1;
+
+// Where a piece of the land, or of what's laid on it, says it casts a shadow, on its `userData`: it does only while
+//  it's near enough what the camera sees to shade it (`shadeLand`).
+const CASTS = 'casts';
 
 // Which drawn copies of what's laid on the land have plants that sway in the wind, as its `userData` says, and which
 //  plants' materials sway, as theirs says (`wind.ts`).
@@ -1735,6 +1744,9 @@ export const createStage: StageFactory = (
   //  with none laid.
   const landHeights = (): [number, number] =>
     heightsOf([...chunks.values()].map(({ geometry }) => geometry));
+  // How far from what's seen a piece of the land can be and still shade it (`shadeReach`): any way off, until the
+  //  camera's first placed.
+  let shadeBy = Infinity;
 
   const view = (
     orbit: Orbit,
@@ -1743,14 +1755,10 @@ export const createStage: StageFactory = (
   ): void => {
     const [u, v] = orbit.focus,
       sight = sightOf(orbit, seen),
-      { near, far } = aimCameras(
-        camera,
-        sun,
-        orbit,
-        height,
-        seen,
-        landHeights()
-      );
+      heights = landHeights(),
+      { near, far } = aimCameras(camera, sun, orbit, height, seen, heights);
+
+    shadeBy = shadeReach(heights[0], heights[1] + STANDS_OVER, SUN_FROM);
 
     fog.near = near;
     fog.far = far;
@@ -1989,6 +1997,73 @@ export const createStage: StageFactory = (
       });
     };
 
+  // The land and what's laid on it are drawn, and cast shadows, only where they're seen or could shade something
+  //  seen. Every chunk has a copy at each of the world's copies in sight, most of them nowhere near the view, and
+  //  three.js walks each one's pieces every frame, for the screen and again for the sun's shadows, whose box, fitted
+  //  round what the camera sees, takes in several times the land that's on the screen far out. So a copy all too far
+  //  off isn't shown, which three.js skips whole; and of one that is, each piece casts a shadow only if it's near
+  //  enough itself. After `thinPlants`, which works out what's in sight.
+  const shading = new Frustum(),
+    piece = new Sphere(),
+    boxed = new Box3(),
+    sphereOf = (drawn: Object3D): Sphere | null =>
+      (drawn as InstancedMesh).boundingSphere ??
+      (drawn as Mesh).geometry?.boundingSphere ??
+      null,
+    // Round a copy and all that's on it, where it stands, worked out once: it doesn't move. With room for what moves
+    //  on it (`COPY_SLACK`).
+    boundsOf = (copy: Object3D): Sphere => {
+      let bounds = copy.userData[BOUNDS] as Sphere | undefined;
+
+      if (bounds === undefined) {
+        bounds = new Sphere();
+        bounds.makeEmpty();
+
+        for (const each of [copy, ...copy.children]) {
+          const sphere = sphereOf(each);
+
+          if (sphere !== null) {
+            bounds.union(piece.copy(sphere).applyMatrix4(each.matrixWorld));
+          } else if (!boxed.setFromObject(each).isEmpty()) {
+            bounds.union(boxed.getBoundingSphere(piece));
+          }
+        }
+
+        bounds.radius += COPY_SLACK;
+        copy.userData[BOUNDS] = bounds;
+      }
+
+      return bounds;
+    },
+    shadeOne = (drawn: Object3D): void => {
+      if (drawn.userData[CASTS] !== true) {
+        return;
+      }
+
+      const sphere = sphereOf(drawn);
+
+      drawn.castShadow =
+        sphere === null ||
+        shading.intersectsSphere(
+          piece.copy(sphere).applyMatrix4(drawn.matrixWorld)
+        );
+    },
+    shadeCopy = (copy: Object3D): void => {
+      const bounds = boundsOf(copy);
+
+      copy.visible = bounds.isEmpty() || shading.intersectsSphere(bounds);
+
+      if (copy.visible) {
+        shadeOne(copy);
+        copy.children.forEach(shadeOne);
+      }
+    },
+    shadeLand = (): void => {
+      widenedBy(inSight, shadeBy, shading);
+      chunks.forEach(({ drawn }) => drawn.forEach(shadeCopy));
+      overlays.forEach(({ drawn }) => drawn.forEach(shadeCopy));
+    };
+
   return {
     render: (): void => {
       // Where everything is now, once, here rather than as three.js draws (`matrixWorldAutoUpdate`): the plants are
@@ -1996,6 +2071,7 @@ export const createStage: StageFactory = (
       scene.updateMatrixWorld();
       camera.updateMatrixWorld();
       thinPlants();
+      shadeLand();
       // What the markers draw together, gathered at once: their badges, and their meshes as instances, as the camera
       //  sees them and the sun's shadows fall.
       const drawn = gatherDrawn(markersGroup);
@@ -2084,6 +2160,7 @@ export const createStage: StageFactory = (
           // Flat land, as what's never been seen far from any that has is, has nothing to shade: it's left out of
           //  the sun's shadow map, which every such chunk the sun's box takes in would otherwise be drawn into again.
           drawn.castShadow = !mesh.flat;
+          drawn.userData[CASTS] = !mesh.flat;
           drawn.receiveShadow = true;
           // After the sea and before the square under the pointer's light (`GRID_ORDER`), as each is seen through.
           gridLines.renderOrder = GRID_ORDER;
@@ -2418,6 +2495,7 @@ export const createStage: StageFactory = (
 
           // Its specials, huts and mines cast shadows; what's laid flat takes the land's.
           drawn.castShadow = true;
+          drawn.userData[CASTS] = true;
           drawn.receiveShadow = true;
 
           if (ditches !== null) {
@@ -2470,6 +2548,7 @@ export const createStage: StageFactory = (
                 grown.userData[ALL_PLANTS] = matrices.count;
               }
               grown.castShadow = true;
+              grown.userData[CASTS] = true;
               grown.receiveShadow = true;
               // After the sea, so it doesn't hide what swims in it (`AFLOAT_ORDER`).
               if (model.afloat) {

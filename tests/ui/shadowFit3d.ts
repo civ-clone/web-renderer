@@ -5,7 +5,9 @@
 //    pages of every shape;
 //  - its depth along the sun's light is as it was, and three.js aims its camera as it was aimed for it;
 //  - at the default view it's a small part of the box it was;
-//  - seeing nothing of the land, it's the box it was.
+//  - seeing nothing of the land, it's the box it was;
+//  - whatever shades a point the camera sees, from between the land's lowest and what stands highest on it, is within
+//    `shadeReach` of what the camera sees, so the land's pieces further off than that cast no shadow (`widenedBy`).
 
 import {
   BufferGeometry,
@@ -21,7 +23,9 @@ import { STANDS_OVER, aimCameras } from '@civ-clone/ui-map-3d/stage';
 import {
   heightsOf,
   seenBetween,
+  shadeReach,
   shadowSides,
+  widenedBy,
 } from '@civ-clone/ui-map-3d/shadowFit';
 import { SUN_FROM } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
 import {
@@ -281,6 +285,65 @@ expect(
     [0, 0],
   ]
 );
+
+// What shades something seen is within reach of what's seen: from points in the camera's sight between `low` and
+//  `high`, back up the sun's light as far as it stays between them.
+{
+  const camera = new PerspectiveCamera(FIELD_OF_VIEW, 16 / 9, 0.5, 60),
+    seen = new Frustum(),
+    low = -0.15,
+    high = 0.98 + STANDS_OVER,
+    by = shadeReach(low, high, SUN_FROM),
+    toSun = new Vector3(...SUN_FROM).normalize();
+
+  camera.position.set(12, 18, 30);
+  camera.lookAt(10, 0, 8);
+  camera.updateMatrixWorld();
+  seen.setFromProjectionMatrix(
+    new Matrix4().multiplyMatrices(
+      camera.projectionMatrix,
+      camera.matrixWorldInverse
+    )
+  );
+
+  const widened = widenedBy(seen, by),
+    narrower = widenedBy(seen, by * 0.5),
+    // Points across the view and down it, where each line of sight meets the lowest land, the highest, and halfway:
+    //  each with what's as far up the sun's light from it as stays under the highest.
+    casters = [-0.98, -0.5, 0, 0.5, 0.98].flatMap((x) =>
+      [-0.98, -0.5, 0, 0.5, 0.98].flatMap((y) =>
+        [low, (low + high) / 2, high].flatMap((level) => {
+          const along = new Vector3(x, y, 0.5)
+              .unproject(camera)
+              .sub(camera.position),
+            point = camera.position
+              .clone()
+              .addScaledVector(along, (level - camera.position.y) / along.y);
+
+          return seen.containsPoint(point)
+            ? [point.clone().addScaledVector(toSun, (high - point.y) / toSun.y)]
+            : [];
+        })
+      )
+    );
+
+  expect(
+    'what shades a point the camera sees is inside what it sees widened by the shadows’ reach, which is how far the sun’s light goes from the highest to the lowest; widened by half that, some of it is left out',
+    [
+      casters.length > 10,
+      casters.every((caster) => widened.containsPoint(caster)),
+      casters.every((caster) => narrower.containsPoint(caster)),
+      Math.round(shadeReach(0, 2, [0, 5, 0]) * 1000) / 1000,
+      Math.round(shadeReach(0, 2, [3, 4, 0]) * 1000) / 1000,
+      shadeReach(1, 0, SUN_FROM),
+      // The frustum it's widened from is left as it was.
+      seen.planes
+        .map(({ constant }, at) => widened.planes[at]!.constant - constant)
+        .every((moved) => Math.abs(moved - by) < 1e-9),
+    ],
+    [true, true, false, 2, 2.5, 0, true]
+  );
+}
 
 if (failures.length > 0) {
   process.stderr.write(

@@ -8,7 +8,13 @@
 // Pure, given three.js's cameras as they're placed: the scene's, and the sun's shadow camera, aimed as three.js aims it
 //  (`LightShadow#updateMatrices`).
 
-import { BufferGeometry, Camera, PerspectiveCamera, Vector3 } from 'three';
+import {
+  BufferGeometry,
+  Camera,
+  Frustum,
+  PerspectiveCamera,
+  Vector3,
+} from 'three';
 
 // The narrowest a box is drawn, across or up: past it, what's seen is all outside the box it was.
 const MINIMUM = 1e-3;
@@ -149,6 +155,34 @@ export const heightsOf = (
   }
 
   return [low, high];
+};
+
+/**
+ * How far from what the camera sees something can be and still shade it, in world units: the sun's light comes down
+ *  from `sun` (where it is from what it lights), and both what casts and what's shaded are between `low` and `high`,
+ *  so it's as far as the light goes in coming down from one to the other.
+ */
+export const shadeReach = (
+  low: number,
+  high: number,
+  sun: readonly [number, number, number]
+): number => (Math.max(0, high - low) * Math.hypot(...sun)) / sun[1];
+
+/**
+ * What `seen` takes in and everything within `by` of it, into `widened`: each of its sides moved out by that much.
+ *  What's wholly outside it is further than `by` from all that's seen, so with `shadeReach` it shades none of it.
+ */
+export const widenedBy = (
+  seen: Frustum,
+  by: number,
+  widened = new Frustum()
+): Frustum => {
+  widened.copy(seen);
+  widened.planes.forEach((plane) => {
+    plane.constant += by;
+  });
+
+  return widened;
 };
 
 export default shadowSides;
