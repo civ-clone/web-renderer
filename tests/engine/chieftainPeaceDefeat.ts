@@ -372,6 +372,8 @@ const run = async (): Promise<void> => {
         'Decline',
         'Accept OfferPeace',
         'Acknowledge',
+        // The audience carries on to the hand-over, which the person ends (#1746).
+        'Terminate',
       ],
       true,
       true,
