@@ -3134,7 +3134,7 @@ mapEvent:
     back once it's solid), and isn't left off its square: another on top there, or it walking away, ends its fade.
     Walking quickly halves it.
   - **Not:** till the view's drawn once; off the screen; with less motion asked for or units to move at once, which also
-    end fades under way; with units hidden, any but the active unit, the only one shown; more than eight in one batch
+    end fades under way; with units hidden (`t`), the unit awaiting orders too (#1375); more than eight in one batch
     anywhere, as a turn handed over or a stretch of the map coming into sight sends, which come and go at once; or a
     world replaced with most of it released at once, as an observer's change of view sends it.
   - A stack killed in a battle whose patch was held past the blow fades as the patch comes, the rest of it gone then.

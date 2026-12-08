@@ -2029,7 +2029,7 @@ export class MapView3D implements MapRenderer {
   //  attacked as its kind flies (`SHOT_LOOKS`), pointing the way it goes; one from a muzzle leaving smoke there, with a
   //  flash (`MUZZLE_PUFF`); each landed bursting in a puff of smoke there (`HIT_PUFF`), a shell's with a flash. Each
   //  puff's as quick as the battle's clips, added to `puffed`, then gone. Its attacker not drawn, as with units hidden
-  //  (`t`) but for the one ringed, none is.
+  //  (`t`), none is.
   #placeShots(now: number, going: Fighter[], puffed: Set<string>): void {
     // By the battle's clock (`fought`), not the clip its figures play: an attacker that's lost falls at the blow, its
     //  last figures' shots, quick ones landing before they've all left, still to leave (those it fires before it falls:
