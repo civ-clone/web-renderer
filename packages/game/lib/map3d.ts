@@ -9,6 +9,7 @@
 import { t } from 'i18next';
 import { beginProgress } from '@civ-clone/ui-platform/lib/progress';
 import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
+import type { Notification } from '@civ-clone/ui-hud/components/Notifications';
 import build from '@civ-clone/ui-client/lib/build';
 import hostedModelSets from '@civ-clone/ui-models-hosted';
 import {
@@ -146,21 +147,47 @@ export const sayMap3DFellBack = (text: string): void => {
   new NotificationWindow(t('Map3D.fell-back-title'), body).display();
 };
 
+/** What the player's told with, once the 3D map has timed itself and draws less (`keepMeasuredQuality`). */
+export const DETAIL_LOWERED_NOTICE = 'Map3D.detail-lowered';
+
+/**
+ * Says `text` to the player under `title`, in a window that stays until it's closed. Through the game's notices
+ *  (`notify`, `Notifications#receive`) it waits its turn as the game's help does, behind any notice, choice or
+ *  question, so it never takes the keys from one being answered; with none, it's shown at once.
+ */
+export const sayLater =
+  (notify?: (notification: Notification) => void) =>
+  (title: string, text: string): void => {
+    const window = (parent?: HTMLElement): NotificationWindow => {
+      const body = document.createElement('p');
+
+      body.textContent = text;
+
+      return new NotificationWindow(
+        title,
+        body,
+        parent === undefined ? {} : { modal: true, parent }
+      );
+    };
+
+    if (notify === undefined) {
+      window().display();
+
+      return;
+    }
+
+    notify({ key: DETAIL_LOWERED_NOTICE, data: {}, open: window });
+  };
+
 /**
  * Keeps how much the 3D map found it can draw fast enough, its first game (docs/3d-renderer.md §9.4), and that it's
- *  been timed, so it isn't again. Where that's less than everything, the player is told, in a window that stays until
- *  it's closed, as it's changed how the map looks without their asking.
+ *  been timed, so it isn't again. Where that's less than everything, the player is told (`say`), as it's changed how
+ *  the map looks without their asking.
  */
 export const keepMeasuredQuality = (
   quality: Quality,
   kept: Pick<typeof options, 'set'> = options,
-  say: (title: string, text: string) => void = (title, text): void => {
-    const body = document.createElement('p');
-
-    body.textContent = text;
-
-    new NotificationWindow(title, body).display();
-  }
+  say: (title: string, text: string) => void = sayLater()
 ): void => {
   kept.set(MAP3D_QUALITY_MEASURED_OPTION, true);
 
@@ -372,7 +399,14 @@ export const map3dReady = (): boolean => factory !== null;
  */
 export const makeMapView = (
   deps: MapView2DDeps,
-  { debug = false }: { debug?: boolean } = {}
+  {
+    debug = false,
+    notify,
+  }: {
+    debug?: boolean;
+    // The game's notices (`Notifications#receive`), which what the map has to say waits its turn among.
+    notify?: (notification: Notification) => void;
+  } = {}
 ): MapRenderer => {
   if (factory === null) {
     return new MapView2D(deps);
@@ -470,7 +504,8 @@ export const makeMapView = (
         // The first game times it, and draws less where it's slow.
         measure: {
           wanted: (): boolean => measuringWanted(),
-          done: (quality: Quality): void => keepMeasuredQuality(quality),
+          done: (quality: Quality): void =>
+            keepMeasuredQuality(quality, options, sayLater(notify)),
         },
       },
       // How the unit awaiting orders is marked, as on the 2D map: the player's choice in Options, or the theme's.

@@ -76,6 +76,7 @@ import { Quality } from '@civ-clone/ui-client/lib/map3dOptions';
 import {
   MEASURING,
   QUALITY_LEVELS,
+  Trial,
   framesPerSecond,
   nextTrial,
   pixelRatioFor,
@@ -683,11 +684,17 @@ export class MapView3D implements MapRenderer {
   #stopQuality: () => void = (): void => {};
   // The first game's timing of how fast the map draws (§9.4, `#measured`): what's told how much to draw from now on,
   //  or none once it has been, or where it's not wanted; the quality being drawn while it's timed, which is none
-  //  until it begins; the frames a second each timed so far drew at; and of the one being timed, when its drawing
-  //  began, when its last frame did, and how far apart its frames have come since it warmed up.
+  //  until it begins, and which trial that is; the frames a second each trial so far drew at; and of the one being
+  //  timed, when its drawing began, when its last frame did, how far apart its frames have come since it warmed up,
+  //  and how many came late. And the quality the stage and the canvas were last told, and how many sets of models are
+  //  still being fetched: nothing's timed until they're all in.
   #measure: ((quality: Quality) => void) | null = null;
   #trial: Quality | null = null;
-  #timed: Partial<Record<Quality, number>> = {};
+  #trialAs: Trial = 'high';
+  #trialLate = 0;
+  #drawnQuality: Quality | null = null;
+  #modelsLoading = 0;
+  #timed: Partial<Record<Trial, number>> = {};
   #trialBegan = 0;
   #trialFrame = 0;
   #trialIntervals: number[] = [];
@@ -981,6 +988,10 @@ export class MapView3D implements MapRenderer {
     // Whether any plant it draws is drawn with its model.
     let grown = false;
 
+    if (this.#stage.loadModels !== undefined) {
+      this.#modelsLoading++;
+    }
+
     this.#stage
       .loadModels?.(
         url,
@@ -1076,7 +1087,12 @@ export class MapView3D implements MapRenderer {
       })
       .catch((error: unknown) =>
         console.warn("The 3D map's models couldn't be loaded:", error)
-      );
+      )
+      // All in, or none to come: a frame, from which the first game's timing may begin (`#measured`).
+      .then(() => {
+        this.#modelsLoading--;
+        this.#draw();
+      });
   }
 
   // Every plant and special a set's models draw laid again with them: a kind on a terrain of its own with its own
@@ -5015,12 +5031,16 @@ export class MapView3D implements MapRenderer {
     this.#settled = true;
     this.#showStats();
 
-    // Timed while there are frames to time, and only frames with nothing being built or cleared.
+    // Timed while there are frames to time, and only frames with nothing being built or cleared, no models to come,
+    //  and the camera still: what's drawn is then the same from one quality to the next.
     const measuring =
       budget !== null &&
       this.#measured(
         !arrived &&
           !clearing &&
+          !moving &&
+          !rising &&
+          this.#modelsLoading === 0 &&
           this.#land.pending() === 0 &&
           this.#land.overlaysPending() === 0
       );
@@ -5156,8 +5176,10 @@ export class MapView3D implements MapRenderer {
   // The stage told how much to draw: its shadows, its plants and whether they sway. The canvas's pixels are
   //  `#resize`'s.
   #applyQuality(): void {
-    const { shadowMap, plants, wind } = QUALITY_LEVELS[this.#quality()];
+    const quality = this.#quality(),
+      { shadowMap, plants, wind } = QUALITY_LEVELS[quality];
 
+    this.#drawnQuality = quality;
     this.#stage.quality?.({ shadowMap, plants, wind });
   }
 
@@ -5168,28 +5190,34 @@ export class MapView3D implements MapRenderer {
     this.#resize();
   }
 
-  // `quality` drawn from this frame, to be timed: from when it began, its first frames left out (`MEASURING.warmUp`).
-  #time(quality: Quality): void {
-    const changed = quality !== this.#quality();
+  // `quality` drawn from this frame, to be timed as `trial`: from when it began, its first frames left out
+  //  (`MEASURING.warmUp`). Timed again from here where it was already being timed, its late frames still counted.
+  #time(quality: Quality, trial: Trial): void {
+    if (this.#trial === null || trial !== this.#trialAs) {
+      this.#trialLate = 0;
+    }
 
     this.#trial = quality;
+    this.#trialAs = trial;
     this.#trialBegan = this.#drawnAt;
     this.#trialFrame = this.#drawnAt;
     this.#trialIntervals = [];
 
-    if (changed) {
+    if (quality !== this.#drawnQuality) {
       this.#drawQuality();
     }
   }
 
   // The first game's timing (§9.4), a whole frame having just been drawn: whether the next is to be drawn for it.
   //
-  // It begins at the first frame that's `quiet`, with nothing being built or cleared and no models just come, and the
-  //  page in sight. Each quality `nextTrial` asks for is drawn, every frame, for `MEASURING.warmUp` and then
-  //  `MEASURING.timed`, and timed by how far apart the browser's frames began; a frame that isn't quiet, or comes over
-  //  a second after the last (the page hidden, say), has it timed again from there. Done, the map's told how much to
-  //  draw (`#measure`), which keeps it; until then what it draws is nobody's choice and nothing's kept, so a map taken
-  //  down first is timed again in the next game.
+  // It begins at the first frame that's `quiet`, with nothing being built or cleared, no models to come and the camera
+  //  still, and the page in sight. Each trial `nextTrial` asks for is drawn, every frame, for `MEASURING.warmUp` and
+  //  then `MEASURING.timed`, and timed by how far apart the browser's frames began. A frame that isn't quiet has it
+  //  timed again from there, and so does one that comes late (`MEASURING.late`), as the page may have been out of
+  //  sight: but after `MEASURING.lateFrames` of them it's that slow, and timed as that, or a map drawing a frame every
+  //  few seconds would be timed for ever. Done, the page is told how much to draw (`#measure`), which keeps it; until
+  //  then what's drawn is nobody's choice and nothing's kept, so a map taken down first is timed again in the next
+  //  game.
   #measured(quiet: boolean): boolean {
     if (this.#measure === null) {
       return false;
@@ -5205,33 +5233,46 @@ export class MapView3D implements MapRenderer {
 
       this.#timed = {};
       // Everything first, as `nextTrial` has it: nothing's chosen, where this is wanted.
-      this.#time('high');
+      this.#time('high', 'high');
 
       return true;
     }
 
-    if (!quiet || hidden || now - this.#trialFrame > 1000) {
-      this.#time(this.#trial);
+    const since = now - this.#trialFrame;
+
+    if (!quiet || hidden) {
+      this.#time(this.#trial, this.#trialAs);
 
       return true;
     }
 
-    if (now - this.#trialBegan >= MEASURING.warmUp) {
-      this.#trialIntervals.push(now - this.#trialFrame);
+    if (since > MEASURING.late) {
+      if (++this.#trialLate < MEASURING.lateFrames) {
+        this.#time(this.#trial, this.#trialAs);
+
+        return true;
+      }
+
+      // As slow as that: timed by this frame alone.
+      this.#trialIntervals = [since];
+    } else {
+      if (now - this.#trialBegan >= MEASURING.warmUp) {
+        this.#trialIntervals.push(since);
+      }
+
+      this.#trialFrame = now;
+
+      if (now - this.#trialBegan < MEASURING.warmUp + MEASURING.timed) {
+        return true;
+      }
     }
 
-    this.#trialFrame = now;
-
-    if (now - this.#trialBegan < MEASURING.warmUp + MEASURING.timed) {
-      return true;
-    }
-
-    this.#timed[this.#trial] = framesPerSecond(this.#trialIntervals);
+    this.#timed[this.#trialAs] = framesPerSecond(this.#trialIntervals);
 
     const next = nextTrial(this.#timed);
 
     if ('time' in next) {
-      this.#time(next.time);
+      this.#time(next.time, next.as);
 
       return true;
     }
@@ -5241,9 +5282,14 @@ export class MapView3D implements MapRenderer {
     this.#measure = null;
     this.#trial = null;
     this.#timed = {};
-    this.#drawQuality();
-    // Kept by what's told. Drawn once more, as what was last timed may not be what's kept.
+    // Kept by what's told, whose telling of a change draws it; drawn here where there was none to tell of, as what
+    //  was last timed may not be what's kept.
     done(next.keep);
+
+    if (this.#drawnQuality !== this.#quality()) {
+      this.#drawQuality();
+    }
+
     this.#draw();
 
     return false;

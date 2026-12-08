@@ -115,7 +115,7 @@ const { least, gain } = MEASURING;
 expect(
   'everything’s timed first, and kept where it’s fast enough',
   [nextTrial({}), nextTrial({ high: least }), nextTrial({ high: 144 })],
-  [{ time: 'high' }, { keep: 'high' }, { keep: 'high' }]
+  [{ time: 'high', as: 'high' }, { keep: 'high' }, { keep: 'high' }]
 );
 expect(
   'too slow, the least is timed next; no faster, everything’s kept, as frames held back by something else would be',
@@ -125,17 +125,34 @@ expect(
     nextTrial({ high: 30, low: 30 * gain - 0.1 }),
     nextTrial({ high: 12, low: 12.5 }),
   ],
-  [{ time: 'low' }, { keep: 'high' }, { keep: 'high' }, { keep: 'high' }]
+  [
+    { time: 'low', as: 'low' },
+    { keep: 'high' },
+    { keep: 'high' },
+    { keep: 'high' },
+  ]
 );
 expect(
-  'faster at the least, the one between is timed, and kept where it’s fast enough; the least, where it isn’t',
+  'faster at the least, everything’s timed again, and kept where it’s fast enough now the game has started',
   [
     nextTrial({ high: 30, low: 60 }),
-    nextTrial({ high: 30, low: 60, medium: least }),
-    nextTrial({ high: 30, low: 60, medium: least - 1 }),
-    nextTrial({ high: 20, low: 30, medium: 24 }),
+    nextTrial({ high: 30, low: 60, again: least }),
+    nextTrial({ high: 30, low: 60, again: least - 1 }),
   ],
-  [{ time: 'medium' }, { keep: 'medium' }, { keep: 'low' }, { keep: 'low' }]
+  [
+    { time: 'high', as: 'again' },
+    { keep: 'high' },
+    { time: 'medium', as: 'medium' },
+  ]
+);
+expect(
+  'still too slow, the one between is timed, and kept where it’s fast enough; the least, where it isn’t',
+  [
+    nextTrial({ high: 30, low: 60, again: 30, medium: least }),
+    nextTrial({ high: 30, low: 60, again: 30, medium: least - 1 }),
+    nextTrial({ high: 20, low: 30, again: 21, medium: 24 }),
+  ],
+  [{ keep: 'medium' }, { keep: 'low' }, { keep: 'low' }]
 );
 
 if (failures.length > 0) {

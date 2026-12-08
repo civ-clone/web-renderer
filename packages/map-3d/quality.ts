@@ -44,14 +44,17 @@ export const pixelRatioFor = (quality: Quality, device: number): number => {
 
 /**
  * How the first game's measuring goes (`nextTrial`): the frames a second under which less is drawn, how much faster
- *  the least has to be than everything for less to be worth drawing, and how long each is drawn for, in milliseconds,
- *  before it's timed and while it is.
+ *  the least has to be than everything for less to be worth drawing, how long each is drawn for, in milliseconds,
+ *  before it's timed and while it is; and how long after the last a frame is late, which has it timed again, as the
+ *  page was probably out of sight, until so many have been, when it's that slow.
  */
 export const MEASURING = {
   least: 45,
   gain: 1.15,
   warmUp: 500,
   timed: 1500,
+  late: 1000,
+  lateFrames: 3,
 } as const;
 
 /**
@@ -76,22 +79,26 @@ export const framesPerSecond = (intervals: readonly number[]): number => {
   return 1000 / median;
 };
 
+/** What's timed in the first game: each quality, and everything a second time (`again`). */
+export type Trial = Quality | 'again';
+
 /**
- * What the first game's measuring does next, from the frames a second each quality timed so far drew at: times another
- *  (`time`), or is done, with the quality to keep (`keep`).
+ * What the first game's measuring does next, from the frames a second each trial so far drew at: times a quality, as
+ *  one of the trials (`time`, `as`), or is done, with the quality to keep (`keep`).
  *
  * Everything's kept where it's fast enough. Where it isn't, the least is timed next, not the one between: a browser
  *  holding its frames to 30 a second (a phone saving its battery, a 30 Hz screen) draws no faster for drawing less,
  *  and neither does a machine slow at something else, so where the least is no faster by `MEASURING.gain`, everything's
- *  kept. Otherwise the most that's fast enough is kept, or the least where neither is.
+ *  kept. Then everything's timed again, as it was first timed while the game was starting, when the page is at its
+ *  busiest: fast enough now, it's kept. Otherwise the most that's fast enough is kept, or the least where neither is.
  */
 export const nextTrial = (
-  timed: Readonly<Partial<Record<Quality, number>>>
-): { time: Quality } | { keep: Quality } => {
-  const { high, medium, low } = timed;
+  timed: Readonly<Partial<Record<Trial, number>>>
+): { time: Quality; as: Trial } | { keep: Quality } => {
+  const { high, medium, low, again } = timed;
 
   if (high === undefined) {
-    return { time: 'high' };
+    return { time: 'high', as: 'high' };
   }
 
   if (high >= MEASURING.least) {
@@ -99,15 +106,23 @@ export const nextTrial = (
   }
 
   if (low === undefined) {
-    return { time: 'low' };
+    return { time: 'low', as: 'low' };
   }
 
   if (low < high * MEASURING.gain) {
     return { keep: 'high' };
   }
 
+  if (again === undefined) {
+    return { time: 'high', as: 'again' };
+  }
+
+  if (again >= MEASURING.least) {
+    return { keep: 'high' };
+  }
+
   if (medium === undefined) {
-    return { time: 'medium' };
+    return { time: 'medium', as: 'medium' };
   }
 
   return { keep: medium >= MEASURING.least ? 'medium' : 'low' };
