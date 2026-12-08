@@ -1514,7 +1514,7 @@ export class MapView3D implements MapRenderer {
     });
     // Its city laid as it's kept, with its Wonders and the roads it's a hub of, where the world's dropped it already:
     //  where it hasn't, nothing's laid again.
-    this.#land.changed([[defender.tile.x, defender.tile.y]], ...this.#focus());
+    this.#landChangedAt(defender.tile.x, defender.tile.y);
     // Drawn as the page has it; out of the dark, once it has it there (`#mark`).
     if (attackerUnit !== undefined) {
       this.#walkingUnits.set(attacker.id, attackerUnit);
@@ -2353,7 +2353,7 @@ export class MapView3D implements MapRenderer {
 
     this.#before.delete(battle.id);
     // Its city laid as it is now, or as the next battle there kept it.
-    this.#land.changed([[x, y]], ...this.#focus());
+    this.#landChangedAt(x, y);
 
     if (this.#awaiting.has(loser)) {
       this.#gone.add(loser);
@@ -2781,10 +2781,7 @@ export class MapView3D implements MapRenderer {
       this.#fallen.delete(id);
 
       if (this.#before.delete(id)) {
-        this.#land.changed(
-          [[battle.defenderSquare.x, battle.defenderSquare.y]],
-          ...this.#focus()
-        );
+        this.#landChangedAt(battle.defenderSquare.x, battle.defenderSquare.y);
       }
 
       // Its attacker's part over already, as it moved on: what's drawn under its id now is the attacker's own.
@@ -4269,12 +4266,7 @@ export class MapView3D implements MapRenderer {
 
     // Where the cities stand, worked out again where the land under them may have changed: a world sent again with a
     //  square newly seen says which, as for the yields.
-    reshaped.forEach(([x, y]) => this.#bannerSites.delete(`${x},${y}`));
-
-    if (reshaped.length > 0) {
-      this.#bannerGround = null;
-      this.#bannerHidden.clear();
-    }
+    this.#bannersReshaped(reshaped);
 
     // The square an open tooltip is about has changed: it says what's there now, once the banners are drawn as they are
     //  now, so one over a banner moves with it, or goes if it's no longer under the mouse.
@@ -4654,6 +4646,41 @@ export class MapView3D implements MapRenderer {
       }
     });
     context.globalAlpha = 1;
+  }
+
+  // The land told the square at (`x`, `y`) has changed, between releases, as a battle's begun or is over on it. The
+  //  land reads the world's tiles as they are now, so where the world's changed and its release hasn't been taken yet
+  //  (a coastal city gone, say, and the cut for its harbour with it, #1681), that may reshape the land here, and the
+  //  release finds nothing left to say. What reads the land's heights then reads them again, as when a release
+  //  reshapes it, in the frame under way or the next: where the cities' banners stand and what hides them, the
+  //  yields, and the square lit (#1730).
+  #landChangedAt(x: number, y: number): void {
+    const reshaped = this.#besides(
+      this.#land.changed([[x, y]], ...this.#focus())
+    );
+
+    if (reshaped.length === 0) {
+      return;
+    }
+
+    if (reshaped.some(([rx, ry]) => `${rx},${ry}` === this.#highlit)) {
+      this.#highlightStale = true;
+    }
+
+    this.#yieldsChanged([], reshaped);
+    this.#bannersReshaped(reshaped);
+  }
+
+  // Where the cities' banners stand, and the land they're hidden behind (`#bannerGround`), read again where the land's
+  //  been reshaped.
+  #bannersReshaped(reshaped: readonly (readonly [number, number])[]): void {
+    if (reshaped.length === 0) {
+      return;
+    }
+
+    reshaped.forEach(([x, y]) => this.#bannerSites.delete(`${x},${y}`));
+    this.#bannerGround = null;
+    this.#bannerHidden.clear();
   }
 
   // Squares that changed (`squares`), their yields laid out again; and those whose land may stand higher or lower
