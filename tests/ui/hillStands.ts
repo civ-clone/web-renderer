@@ -407,6 +407,68 @@ const synthetic = (topologyId: Id, shift: number) => {
   );
 });
 
+// The land's height as the water reads it (`Land#waterHeightAt`, #1583), on a world of swamp with squares never seen
+//  among it: under water in its pools, but never where any of the four points it's read from is on a square never
+//  seen, as the water isn't drawn there.
+(['square', 'staggered-iso', 'hex-odd-r'] as const).forEach((topologyId) => {
+  const width = 10,
+    height = 8,
+    dark = (x: number, y: number) => (x * 3 + y * 5) % 7 === 0,
+    { land, layout } = build(
+      topologyId,
+      width,
+      height,
+      Array.from({ length: height }, (_, y) =>
+        Array.from(
+          { length: width },
+          (_, x): Square => ({
+            terrain: dark(x, y) ? 'Unknown' : 'Swamp',
+            river: false,
+          })
+        )
+      )
+    ),
+    { spacingU, spacingV } = land.ground(),
+    // Well inside a square never seen, not on its edge, where a point is one square's or the other's.
+    unseenAt = (pa: number, pb: number): boolean =>
+      [
+        [-0.01, -0.01],
+        [0.01, -0.01],
+        [-0.01, 0.01],
+        [0.01, 0.01],
+      ].every(([du, dv]) => {
+        const [x, y] = layout.tileAt(pa * spacingU + du!, pb * spacingV + dv!);
+
+        return y >= 0 && y < height && dark(((x % width) + width) % width, y);
+      });
+  let wet = 0,
+    besideDark = 0,
+    wetBesideDark = 0;
+
+  for (let v = 0.03; v < land.extentV() - spacingV; v += 0.043) {
+    for (let u = 0.03; u < layout.period().u; u += 0.043) {
+      const a = Math.floor(u / spacingU),
+        b = Math.floor(v / spacingV),
+        beside =
+          unseenAt(a, b) ||
+          unseenAt(a + 1, b) ||
+          unseenAt(a, b + 1) ||
+          unseenAt(a + 1, b + 1),
+        under = land.waterHeightAt(u, v) < 0;
+
+      wet += under ? 1 : 0;
+      besideDark += beside ? 1 : 0;
+      wetBesideDark += beside && under ? 1 : 0;
+    }
+  }
+
+  expect(
+    `${topologyId}: the land as the water reads it is under water in a swamp's pools, but nowhere it's read from a point never seen`,
+    [wet > 100, besideDark > 100, wetBesideDark],
+    [true, true, 0]
+  );
+});
+
 if (failures.length > 0) {
   process.stderr.write(
     `FAIL hillStands: ${

@@ -183,8 +183,8 @@ export type OverlayPlace = {
   // Half the biggest square, with sides along the ground's axes, that fits inside it: where fields are laid.
   inner: number;
   heightAt(u: number, v: number): number;
-  // The land's height as the water reads it (`Land#waterHeightAt`), whose surface is drawn only where that's under 0:
-  //  as `heightAt`, where it's not given.
+  // The land's height as the water reads it (`Land#waterHeightAt`), whose surface is drawn only where that's under 0,
+  //  as it never is beside a point never seen: as `heightAt`, where it's not given.
   waterHeightAt?(u: number, v: number): number;
   // Whether there can be a pool of still water at a point (`ReliefMap#poolsAt`), which a road crosses on a causeway
   //  (`CAUSEWAY`): nowhere, where it's not given.

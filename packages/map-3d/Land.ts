@@ -432,12 +432,14 @@ class Land {
   /**
    * The land's height at a point as the water reads it (`water.ts`): from the same points as `surfaceAt`, each a texel
    *  of its texture, but blended between the four round it, as the texture's filtered, rather than cut into triangles.
-   *  The water's surface is drawn only where this is under 0.
+   *  The water's surface is drawn only where this is under 0, and nowhere any of the four is on a square never seen
+   *  (its `UNSEEN`, filtered with the rest): there this is 0, the sea's level, so nothing's taken to float (#1583).
    */
   waterHeightAt(
     u: number,
     v: number,
-    heights = new Map<number, number>()
+    heights = new Map<number, number>(),
+    unseen = new Map<number, boolean>()
   ): number {
     const { spacingU, spacingV } = this.#grid,
       a = Math.floor(u / spacingU),
@@ -449,10 +451,39 @@ class Land {
         this.#pointHeight(a + 1, b, heights) * fu,
       bottom =
         this.#pointHeight(a, b + 1, heights) * (1 - fu) +
-        this.#pointHeight(a + 1, b + 1, heights) * fu;
+        this.#pointHeight(a + 1, b + 1, heights) * fu,
+      height = top * (1 - fv) + bottom * fv;
 
-    return top * (1 - fv) + bottom * fv;
+    // Only where it would be under water: each of the four read for whether it's been seen, once into `unseen`, as a
+    //  square's pads ask of the same few points thousands of times.
+    return height < 0 &&
+      (this.#pointUnseen(a, b, unseen) ||
+        this.#pointUnseen(a + 1, b, unseen) ||
+        this.#pointUnseen(a, b + 1, unseen) ||
+        this.#pointUnseen(a + 1, b + 1, unseen))
+      ? 0
+      : height;
   }
+
+  // Whether the chunks' point `pa` across and `pb` down is on a square never seen, as its mesh and the water's texture
+  //  have it (`ReliefMap#sample`), read once into `unseen` for each, by the number `#pointHeight` keeps it by.
+  #pointUnseen(pa: number, pb: number, unseen: Map<number, boolean>): boolean {
+    const key = pa * 1048576 + pb;
+    let dark = unseen.get(key);
+
+    if (dark === undefined) {
+      dark = this.#relief.sample(
+        pa * this.#grid.spacingU,
+        pb * this.#grid.spacingV
+      ).unseen;
+      unseen.set(key, dark);
+    }
+
+    return dark;
+  }
+
+  // Which of the land's points are on squares never seen, kept with the heights read with them (`#square`).
+  #unseenWith = new WeakMap<Map<number, number>, Map<number, boolean>>();
 
   // How high the land is at the chunks' point `pa` across and `pb` down, read once into `heights` for each: by a number
   //  of its own, whole numbers far either side of the world's few thousand points across and down. A method, and its
@@ -2303,7 +2334,12 @@ class Land {
     y: number,
     heights: Map<number, number>
   ): { overlay: SquareOverlay; place: OverlayPlace } | null {
-    const laid = this.#overlayAt(x, y);
+    const laid = this.#overlayAt(x, y),
+      // Whether each of the land's points is on a square never seen, where the water's asked (`waterHeightAt`): read
+      //  once for as long as its heights are, a chunk's making.
+      unseen = this.#unseenWith.get(heights) ?? new Map<number, boolean>();
+
+    this.#unseenWith.set(heights, unseen);
 
     this.#laid.set(`${x},${y}`, JSON.stringify(laid));
 
@@ -2348,7 +2384,7 @@ class Land {
         radius: this.#radius,
         inner: this.#inner,
         heightAt: (pu, pv) => this.surfaceAt(pu, pv, heights),
-        waterHeightAt: (pu, pv) => this.waterHeightAt(pu, pv, heights),
+        waterHeightAt: (pu, pv) => this.waterHeightAt(pu, pv, heights, unseen),
         poolsAt: (pu, pv) => this.#relief.poolsAt(pu, pv),
         seed: squareSeed(x, y),
         latitude: Math.min(1, Math.abs((2 * v) / this.extentV() - 1)),
