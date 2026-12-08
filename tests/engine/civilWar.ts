@@ -6,7 +6,7 @@
 //  - with it on, as a game starts, the person's does when the second player takes the capital again: a new civilization joins the
 //    game with a computer player's client, and takes some of the cities with their units, half the gold, the
 //    government and the advances; the person keeps the rest; each side has a Palace; the two have met, with no
-//    treaty, and the rebels have met nobody else;
+//    treaty and the rebels holding a grudge (#398), and the rebels have met nobody else;
 //  - the person's rule set tells of it (`civ1Rules.notifications`).
 // The game is then saved, as the worker saves it, and loaded in a second process (loading needs an engine that has
 //  not started a game), through the renderer's own load path: the civilization that joined mid-game is there with
@@ -448,9 +448,9 @@ const playSave = async (): Promise<void> => {
   );
 
   expect(
-    'the two sides have met, with no treaty, and the rebels have met nobody else',
+    'the two sides have met, with no treaty and a grudge, and the rebels have met nobody else',
     [dealings(rebels, loyal), dealings(rebels, second)],
-    [['Contact'], []]
+    [['Contact', 'Vendetta'], []]
   );
 
   const { civ1Rules } = await import('@civ-clone/ui-rules-civ1');
@@ -498,9 +498,9 @@ const playLoad = (): void => {
   );
 
   expect(
-    'loaded: the two sides have met, with no treaty, and the rebels have still met nobody else',
+    'loaded: the two sides have met, with no treaty and a grudge, and the rebels have still met nobody else',
     [dealings(rebels, loyal), dealings(rebels, capital.player())],
-    [['Contact'], []]
+    [['Contact', 'Vendetta'], []]
   );
 
   expect(
