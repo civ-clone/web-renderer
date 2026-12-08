@@ -5,6 +5,7 @@
 //  overlay's, for the built-in set's plants laid in it (`OverlayMesh#sway`), and a set's plants' models' (`stage.ts`).
 //  Where less motion's asked for, they still lean, but stay as they are.
 
+import { flickerPhase } from './fire';
 import { glowPhase } from './glow';
 
 /** The wind (`windLean` in `WIND_GLSL`). */
@@ -37,12 +38,14 @@ export const isStill = (plant: string): boolean =>
 
 /**
  * The uniforms that move the plants (`blow`): how far through a gust's cycle, and the gusts' waves across the land; and
- *  how far through its cycle the glow round a ruin is (`glow.ts`), as it's still where they are.
+ *  how far through its cycle the glow round a ruin is (`glow.ts`), and a rioting city's flames' flicker (`fire.ts`), as
+ *  they're still where the plants are.
  */
 export type WindUniforms = {
   windPhase: { value: number };
   windWave: { value: [number, number] };
   glowPhase: { value: number };
+  flickerPhase: { value: number };
 };
 
 /**
@@ -67,6 +70,7 @@ export const windUniforms = (period: {
   return {
     windPhase: { value: 0 },
     glowPhase: { value: -1 },
+    flickerPhase: { value: -1 },
     windWave: {
       value: [
         waves(period.u, across),
@@ -80,7 +84,8 @@ export const windUniforms = (period: {
 
 /**
  * The plants moved to how the wind's blown by `seconds`, by the clock; or, where it's not `moving` (less motion asked
- *  for), as they stand at its start, still. The glow round a ruin with them (`glowPhase`), steady where they're still.
+ *  for), as they stand at its start, still. The glow round a ruin with them (`glowPhase`), steady where they're still,
+ *  and a rioting city's flames (`flickerPhase`), as they're laid.
  */
 export const blow = (
   uniforms: WindUniforms,
@@ -90,6 +95,7 @@ export const blow = (
   // The way through a cycle, worked out here, where the clock's a double, so it's as smooth however long it's run.
   uniforms.windPhase.value = moving ? (seconds / WIND.cycle) % 1 : 0;
   uniforms.glowPhase.value = glowPhase(seconds, moving);
+  uniforms.flickerPhase.value = flickerPhase(seconds, moving);
 };
 
 const glslNumber = (value: number): string =>

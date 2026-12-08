@@ -48,7 +48,7 @@ import {
 import { ChunkMesh } from './terrain/chunks';
 import { puffAt } from './markers/puff';
 import landMaterial from './landMaterial';
-import { fireMaterial } from './fire';
+import { fireMaterial, flickerReach } from './fire';
 import { glowMaterial } from './glow';
 import makeOverlayMaterial from './overlayMaterial';
 import { blow, isStill, leanInstances, windUniforms } from './wind';
@@ -985,7 +985,7 @@ export const createStage: StageFactory = (
     smokeMaterial = smokeMaterials(),
     // The flames of a city in civil disorder, in their own colours whatever the light (`fire.ts`). Clipped as what's
     //  laid on the land is.
-    burning = fireMaterial(),
+    burning = fireMaterial(wind),
     // What's laid on the land stops where the land does past a pole the view's stopped at: the last row's fields and
     //  roads on a staggered or hex world reach a little past it, where the land, the sea and the cloud stop (and are
     //  drawn a period round too, where the land is theirs: `overlayCopies`).
@@ -1936,8 +1936,8 @@ export const createStage: StageFactory = (
 
   const inSight = new Frustum(),
     seenFrom = new Matrix4(),
-    // Whether any of a copy's plants that sway, or its ruin's glow, which reaches further than the land it's laid on
-    //  might, are in sight.
+    // Whether any of a copy's plants that sway, or its ruin's glow or its city's flames, which reach further than the
+    //  land they're laid on might, are in sight.
     swaysInSight = (copy: Object3D): boolean => {
       const spheres = [
         (copy as Mesh).geometry?.boundingSphere ?? null,
@@ -1949,7 +1949,11 @@ export const createStage: StageFactory = (
           )
           .map((child) => (child as InstancedMesh).boundingSphere),
         ...copy.children
-          .filter((child) => (child as Mesh).material === glowing)
+          .filter(
+            (child) =>
+              (child as Mesh).material === glowing ||
+              (child as Mesh).material === burning
+          )
           .map((child) => (child as Mesh).geometry.boundingSphere),
       ];
 
@@ -2150,9 +2154,11 @@ export const createStage: StageFactory = (
       // Where each point of a building is on its walls or roof, for their detail (#1573).
       geometry.setAttribute('facade', new BufferAttribute(mesh.facade, 4));
 
-      // Whether any of its plants sway, laid in it or drawn by a set's models, or it has a ruin's glow (`glow.ts`), which
-      //  is still where they are: either way, it's drawn again while it's in sight.
-      let sways = mesh.glow.positions.length > 0;
+      // Whether any of its plants sway, laid in it or drawn by a set's models, or it has a ruin's glow (`glow.ts`) or a
+      //  rioting city's flames (`fire.ts`), which are still where they are: either way, it's drawn again while it's in
+      //  sight.
+      let sways =
+        mesh.glow.positions.length > 0 || mesh.fire.positions.length > 0;
 
       for (let point = 3; point < mesh.sway.length && !sways; point += 4) {
         sways = mesh.sway[point]! > 0;
@@ -2183,6 +2189,15 @@ export const createStage: StageFactory = (
         glow = seeThrough(mesh.glow),
         rising = seeThrough(mesh.smoke),
         flames = seeThrough(mesh.fire);
+
+      // The flames reach as far as they flicker past where they're laid (`flickerReach`), so a tip at the edge of the
+      //  view isn't dropped as out of sight.
+      if (flames !== null) {
+        const reach = flickerReach(mesh.fire.colours);
+
+        flames.boundingSphere!.radius += reach;
+        flames.boundingBox!.expandByScalar(reach);
+      }
 
       // Its plants, as a set's models draw them: each model's, where it's had, every plant's matrix in one buffer every
       //  copy of the world shares, standing on the land as tall as it's laid and turned its way.
