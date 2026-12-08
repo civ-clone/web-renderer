@@ -124,6 +124,15 @@ export class PopupMenu extends Element {
 
     this.#options.target.append(this.element());
 
+    // No taller than the window has left under its top: its rows scroll within it, as the page itself doesn't
+    //  (#1315).
+    const { top } = this.element().getBoundingClientRect();
+
+    this.element().style.setProperty(
+      'max-height',
+      `${Math.max(0, window.innerHeight - top)}px`
+    );
+
     if (this.#options.byKeyboard) {
       this.#items()[0]?.focus();
     }

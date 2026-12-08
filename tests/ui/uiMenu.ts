@@ -1348,6 +1348,37 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
 
     expect('an item that throws still closes its menu', shown(), 0);
 
+    // A window too short for its rows (#1315): no taller than what's left under its top, where its rows scroll, as
+    //  the page itself doesn't.
+    const view = window as unknown as { innerHeight: number },
+      { innerHeight } = view,
+      proto = HTMLElement.prototype as unknown as {
+        getBoundingClientRect?: () => DOMRect;
+      },
+      had = Object.getOwnPropertyDescriptor(proto, 'getBoundingClientRect');
+
+    view.innerHeight = 500;
+    proto.getBoundingClientRect = () => ({ top: 120 } as DOMRect);
+
+    const capped = new PopupMenu({}, 0, 120, [
+      { label: 'One', action: () => {} },
+    ]);
+
+    if (had === undefined) {
+      delete proto.getBoundingClientRect;
+    } else {
+      Object.defineProperty(proto, 'getBoundingClientRect', had);
+    }
+
+    view.innerHeight = innerHeight;
+
+    expect(
+      'the classic menu is no taller than the window has left under its top',
+      capped.element().style.getPropertyValue('max-height'),
+      '380px'
+    );
+    capped.remove();
+
     // A press on an item, as before: run, closed, and the focus left where it was.
     runs.length = 0;
     menuOf(false);

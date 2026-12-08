@@ -7,8 +7,6 @@
   justify-content: center;
   opacity: 0;
   transition: opacity 2s;
-  // Not `100vw`, which counts a scrollbar's width (#1315).
-  width: 100%;
 
   &.active {
     opacity: 1;
