@@ -21,6 +21,7 @@
 //   --label name     named in the results, the profiles and the screenshots
 //   --quality name   how much the 3D map draws: low, medium or high, as Options has it (high, where it's not said)
 //   --query a=b      more for the page's query string (`debug=1` for what the map takes of the graphics card's memory)
+//                    Take memory in a run of its own: reckoning it each second is in the frames that are timed.
 //
 // The results are JSON on stdout, and progress on stderr. Take timings on an idle machine (`uptime`), from the
 // production build: the counts hold whatever else is running, the times don't.
@@ -67,6 +68,11 @@ const args = process.argv.slice(2),
   CHROME =
     process.env.CHROME ??
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+
+if (QUALITY !== null && !['low', 'medium', 'high'].includes(QUALITY)) {
+  console.error(`--quality is low, medium or high, not ${QUALITY}`);
+  process.exit(2);
+}
 
 if (!checkout || !saveFile) {
   console.error('usage: map-bench.js <checkout> <save.json> [options]');

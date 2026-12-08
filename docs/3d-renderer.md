@@ -3414,12 +3414,17 @@ debug mode.
   in `memory.ts`): each mesh's points and indices once, with where each copy of one drawn many times over stands;
   each picture once, four bytes a texel and a third again for its smaller copies, or what it was given where it's
   packed or made of numbers; and what's drawn into, the canvas with its samples and depth, and the sun's shadow map.
-  It's about what's asked of the card, not what the driver takes. The overlay shows it with the three apart, reckoned
-  again a second on at the soonest, as the whole scene is walked for it; `tools/map-bench.js` reads it from the overlay
-  under `--query debug=1`.
-  - On the same late game, revealed (2026-12-08), it's about 580 MB at Low, 607 at Medium and 790 at High, over the
-    budget's 512 at each. At Medium the meshes are 368 MB, the pictures 181 and what's drawn into 58: so it's the
-    meshes to look at first (6.3), and drawing less to the screen is worth little of it.
+  It's the most the scene could ask of the card, not what the driver takes: the card's given a mesh or a picture
+  when it's first drawn, and all in the scene is counted, drawn yet or not, so a game's figure is only reached once
+  the whole world's been looked over. A picture handed to a shader only as it's compiled isn't seen (the land's
+  detail and the fields' grain, under a megabyte). The overlay shows it with the three apart, reckoned again a second
+  on at the soonest, as the whole scene is walked for it; `tools/map-bench.js` reads it from the overlay under
+  `--query debug=1`, in a run of its own, as that walk is in the frames it would time.
+  - On the same late game, revealed (2026-12-08), it's about 580 MB at Low, 610 at Medium and 800 at High, over the
+    budget's 512 at each. At Medium the meshes are 368 MB, the pictures 181 and what's drawn into 62. The meshes and
+    pictures are the same at every quality, so they're what to look at first (6.3). What's drawn into is all of what
+    High has over Medium, some 190 MB more for the screen's own pixels, each with four samples: on a card short of
+    memory, Medium is worth that.
 - **Where it stands** (2026-12-08, a hex world at turn 225, an M2 Pro, 1880 by 800 at 2 device pixels, the
   production build), panning:
 

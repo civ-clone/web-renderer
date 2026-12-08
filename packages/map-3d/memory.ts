@@ -1,6 +1,9 @@
 // How much of the graphics card's memory the 3D map takes, about (docs/3d-renderer.md §9.4): the budget's third figure,
 //  for the debug overlay. The browser doesn't say, so it's reckoned from what the scene holds: each mesh's points once,
 //  each picture once with its smaller copies, and what's drawn into. With no GPU, so it's tested without a canvas.
+//  It's the most the scene could ask for: the card is given a mesh or a picture when it's first drawn, and all in the
+//  scene is counted, drawn yet or not. A picture a shader is handed only as it's compiled (`onBeforeCompile`) isn't
+//  seen: the land's detail and the fields' grain, under a megabyte between them.
 
 import {
   BufferAttribute,
@@ -133,14 +136,14 @@ export const memoryOf = (scene: Object3D, drawn: DrawnInto): Memory => {
   });
 
   // The canvas: what's shown and what's being drawn, each sample's colour, and each sample's depth. The sun's shadow
-  //  map: a depth to each texel.
+  //  map: a depth to each texel, and a colour, which three.js's target has though nothing's drawn to it.
   const pixels = Math.max(0, drawn.width) * Math.max(0, drawn.height),
     samples = Math.max(1, drawn.samples),
     targets =
       pixels * 4 * 2 +
       (samples > 1 ? pixels * 4 * samples : 0) +
       pixels * 4 * samples +
-      drawn.shadowMap * drawn.shadowMap * 4;
+      drawn.shadowMap * drawn.shadowMap * 4 * 2;
 
   return {
     geometries,
