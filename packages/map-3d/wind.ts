@@ -85,15 +85,17 @@ export const windUniforms = (period: {
 /**
  * The plants moved to how the wind's blown by `seconds`, by the clock; or, where it's not `moving` (less motion asked
  *  for), as they stand at its start, still. The glow round a ruin with them (`glowPhase`), steady where they're still,
- *  and a rioting city's flames (`flickerPhase`), as they're laid.
+ *  and a rioting city's flames (`flickerPhase`), as they're laid. Not `windy`, the plants alone are still: the glow and
+ *  the flames go on.
  */
 export const blow = (
   uniforms: WindUniforms,
   seconds: number,
-  moving: boolean
+  moving: boolean,
+  windy = true
 ): void => {
   // The way through a cycle, worked out here, where the clock's a double, so it's as smooth however long it's run.
-  uniforms.windPhase.value = moving ? (seconds / WIND.cycle) % 1 : 0;
+  uniforms.windPhase.value = moving && windy ? (seconds / WIND.cycle) % 1 : 0;
   uniforms.glowPhase.value = glowPhase(seconds, moving);
   uniforms.flickerPhase.value = flickerPhase(seconds, moving);
 };

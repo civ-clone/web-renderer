@@ -294,6 +294,7 @@ const staged: string[] = [],
   workedSet: (HighlightMesh | null)[] = [],
   // Whether the grid's lines are shown, each time the stage was told.
   gridsShown: boolean[] = [],
+  qualitiesSet: { shadowMap: number; plants: number; wind: boolean }[] = [],
   // The square whose unit's drawn under the pointer, as the stage would say, if any; and how far it was asked to look.
   unitUnderPointer: { key: string | null; within: number[] } = {
     key: null,
@@ -519,6 +520,7 @@ const staged: string[] = [],
       void battlesLit.push([key, mesh, strength]),
     setWorked: (mesh) => void workedSet.push(mesh),
     showGrid: (shown) => void gridsShown.push(shown),
+    quality: (quality) => void qualitiesSet.push(quality),
     view: (orbit, height, period) => {
       lookedAt.splice(0, 3, orbit.focus[0], orbit.focus[1], height);
       seenDown.push(period?.v);
@@ -3003,7 +3005,11 @@ expect(
   //  changed, once the map's taken down.
   {
     let gridShown = false,
-      gridListener: (() => void) | null = null;
+      gridListener: (() => void) | null = null,
+      qualityNow: 'low' | 'medium' | 'high' = 'high',
+      qualityListener: (() => void) | null = null;
+
+    qualitiesSet.length = 0;
 
     gridsShown.length = 0;
 
@@ -3049,11 +3055,69 @@ expect(
             gridListener?.();
           },
         },
+        quality: {
+          get: () => qualityNow,
+          onChange: (changed) => {
+            qualityListener = changed;
+
+            return () => {
+              qualityListener = null;
+            };
+          },
+        },
       },
       fakeStage
     );
 
     runFrames();
+
+    // How much is drawn, as Options has it: everything as it comes; and as it's changed, the stage told its shadows and
+    //  its plants, the canvas sized again to the quality's pixels, and a frame drawn.
+    const qualityAsItComes = qualitiesSet.splice(0),
+      sizedAt = (): string[] =>
+        staged
+          .filter((did) => did.startsWith('resize'))
+          .map((did) => did.replace(/^.*@/, ''));
+
+    // Its canvas's box given a size, as the DOM here has no layout, so there's a canvas to size.
+    Object.defineProperties(ownBox, {
+      offsetWidth: { get: () => box.width, configurable: true },
+      offsetHeight: { get: () => box.height, configurable: true },
+    });
+    staged.length = 0;
+    qualityNow = 'low';
+    qualityListener!();
+    runFrames();
+
+    const lowered = [
+      qualitiesSet.splice(0),
+      sizedAt(),
+      staged.includes('render'),
+    ];
+
+    staged.length = 0;
+    qualityNow = 'medium';
+    qualityListener!();
+    runFrames();
+
+    const raised = [qualitiesSet.splice(0), sizedAt()];
+
+    qualityNow = 'high';
+    qualityListener!();
+    runFrames();
+    qualitiesSet.length = 0;
+    delete (ownBox as { offsetWidth?: number }).offsetWidth;
+    delete (ownBox as { offsetHeight?: number }).offsetHeight;
+
+    expect(
+      'how much is drawn follows Options: everything as it comes; Low, no shadows, a quarter of the plants, still, and three quarters of the page’s pixels, drawn at once; Medium, a 1024 shadow map, six tenths of the plants and the page’s pixels',
+      [qualityAsItComes, lowered, raised],
+      [
+        [{ shadowMap: 2048, plants: 1, wind: true }],
+        [[{ shadowMap: 0, plants: 0.25, wind: false }], ['0.75'], true],
+        [[{ shadowMap: 1024, plants: 0.6, wind: true }], ['1']],
+      ]
+    );
 
     const asItComes = gridsShown.splice(0);
 
@@ -3085,8 +3149,8 @@ expect(
 
     expect(
       'the grid’s lines: hidden as it comes; ticked, shown and drawn, the camera still; unticked, hidden; nothing heard once the map’s gone',
-      [asItComes, ticked, unticked, gridListener],
-      [[false], [[true], true], [false], null]
+      [asItComes, ticked, unticked, gridListener, qualityListener],
+      [[false], [[true], true], [false], null, null]
     );
     expect(
       'g changes the player’s choice, and the lines follow it: shown, then hidden; not once the map’s gone',

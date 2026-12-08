@@ -3330,8 +3330,35 @@ mapEvent:
 | Terrain points per square | 4            | 8                | 8, finer up close         |
 | Post                      | FXAA         | MSAA 4×          | MSAA 4× + SSAO            |
 
-- **The first game** picks a preset from a short benchmark.
-- **The option** stays the player's after that.
+- **The first game** picks a preset from a short benchmark. Not built yet: High, which is all the map drew before there
+  were any, is what it comes with.
+- **The option** stays the player's after that: "Detail on the 3D map" in Options (`qualityRows`, kept as
+  `map3dQuality`), under `?3d=1` only while the map's being made. The map follows it as it's changed, with no new page.
+- **Built so far** (`quality.ts`, `QUALITY_LEVELS`), of the table's rows:
+  - Render scale, as the table has it (`pixelRatioFor`, in `MapView3D#resize`). High draws the screen's own pixels, two
+    to each of the page's at the most (`MOST_PIXELS`), so a phone with three draws two, where it drew three before.
+    None draws more than the screen has, as a page zoomed out has under one.
+    The cities' banners are painted at the screen's pixels whatever the quality: words stay sharp.
+  - Shadows: none, or one map 1024 or 2048 texels across (`Stage#quality`). The cascades are 6.1's. With none, nothing
+    out of sight is kept drawn to shade what's in it, no marker's drawn into a shadow map, and the map's let go of.
+  - Vegetation: the share is of the plants a set's models draw, on top of the thinning by distance (`thinCopy`). The
+    built-in set's plants are part of what's laid on the land, and are all drawn at every quality. Far off, where
+    they're thinned to their fewest already (`PLANTS_THIN_LEAST`), every quality draws that many: they're the wood's
+    colour there. No wind on Low (`blow`'s `windy`): the plants alone are still, and no frames are drawn for them
+    (`swaysInSight`). A ruin's glow and a rioting city's flames go on, and frames are drawn for those as before.
+  - Terrain points and Post aren't built: every quality has the same land, and the canvas's own antialiasing, which is
+    fixed when the canvas is first drawn to.
+- **What each is worth** (2026-12-08, the same late game as below, an M2 Pro, 1880 by 800 at 2 device pixels, the
+  production build, uncapped), panning at the first zoom and zoomed right out:
+
+  |        | First zoom | Right out | Draw calls (first zoom, right out) | Triangles (first zoom, right out) |
+  | ------ | ---------- | --------- | ---------------------------------- | --------------------------------- |
+  | High   | 113 fps    | 72 fps    | 517, 1,253                         | 5.2M, 7.7M                        |
+  | Medium | 120 fps    | 74 fps    | 518, 1,253                         | 5.0M, 7.7M                        |
+  | Low    | 134 fps    | 84 fps    | 258, 1,051                         | 2.3M, 4.2M                        |
+
+  On that machine the shadows are nearly all of it: it isn't short of pixels, and each knob alone but the shadows
+  changed nothing measurable. A machine with a weaker GPU is where the render scale is for, and hasn't been measured.
 
 **Budget at Medium:** 300 draw calls, 2 million triangles and 512 MB of GPU memory, measured by a stats overlay in
 debug mode.

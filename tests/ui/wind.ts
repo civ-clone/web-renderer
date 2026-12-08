@@ -108,6 +108,19 @@ const offWhole = (value: number, whole: number): number =>
     [0, true, true, true, 0]
   );
 
+  // With no wind (Low, docs/3d-renderer.md §9.4): the plants alone are still, what glows and flickers as ever.
+  blow(wind, WIND.cycle / 4, true, false);
+
+  expect(
+    'with no wind the plants are still, and a ruin’s glow and a rioting city’s flames go on by the clock',
+    [
+      wind.windPhase.value,
+      wind.glowPhase.value >= 0,
+      wind.flickerPhase.value >= 0,
+    ],
+    [0, true, true]
+  );
+
   const glow = (seconds: number, moving: boolean) => {
     blow(wind, seconds, moving);
 

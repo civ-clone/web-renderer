@@ -76,3 +76,18 @@ export const MAP3D_RIVALS_WALK_OPTION = 'map3dRivalsWalk';
  *  §4.6): it doesn't, as it comes.
  */
 export const MAP3D_GRID_OPTION = 'map3dGrid';
+
+/**
+ * The option how much the 3D map draws is kept in (docs/3d-renderer.md §9.4): everything, as it comes, or less, for a
+ *  machine that can't keep up.
+ */
+export const MAP3D_QUALITY_OPTION = 'map3dQuality';
+
+/** How much the 3D map can draw, the least first. */
+export const QUALITIES = ['low', 'medium', 'high'] as const;
+
+export type Quality = (typeof QUALITIES)[number];
+
+/** How much `value` stands for: everything, for anything else. */
+export const qualityFor = (value: unknown): Quality =>
+  QUALITIES.find((quality) => quality === value) ?? 'high';

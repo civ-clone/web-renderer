@@ -84,7 +84,12 @@ import {
   SWIMMER_NUMBERS,
   WonderModel,
 } from './overlay/overlayMesh';
-import { plantMatrices, plantMatrix, plantsKept } from './overlay/thinning';
+import {
+  PLANTS_THIN_LEAST,
+  plantMatrices,
+  plantMatrix,
+  plantsKept,
+} from './overlay/thinning';
 import {
   SWIM_FOAM,
   SWIM_REACH,
@@ -165,6 +170,11 @@ export interface Stage {
   setOverlay(i: number, j: number, mesh: OverlayMesh | null): void;
   /** Whether the grid's lines are drawn over the land (`grid.ts`), as the player's chosen: they're not, as it comes. */
   showGrid?(shown: boolean): void;
+  /**
+   * How much is drawn (`quality.ts`): the sun's shadow map, so many texels across, or none for no shadows; the share of
+   *  the plants a set's models draw that's drawn at the most; and whether the plants sway in the wind (`blowPlants`).
+   */
+  quality?(quality: { shadowMap: number; plants: number; wind: boolean }): void;
   /**
    * What's marked on the square `key` (`x,y`), standing at `at` (`u`, height, `v`), drawn at every copy of the world:
    *  one marked before is replaced, and nothing takes it away.
@@ -255,8 +265,8 @@ export interface Stage {
    */
   blowPlants?(seconds: number, moving: boolean): void;
   /**
-   * Whether any plants that sway in the wind were in sight when the map was last drawn, so another frame is to be
-   *  drawn for them, near enough.
+   * Whether any plants that sway in the wind, a ruin's glow or a rioting city's flames were in sight when the map was
+   *  last drawn, so another frame is to be drawn for them, near enough. With no wind (`quality`), not the plants.
    */
   plantsInSight?(): boolean;
   /**
@@ -2078,11 +2088,20 @@ export const createStage: StageFactory = (
           shares.set(mesh.instanceMatrix, share);
         }
 
-        mesh.count = Math.ceil(all * share);
+        // Never fewer than the fewest they're thinned to by distance: from far off they're the wood's colour.
+        mesh.count = Math.ceil(
+          all * Math.max(PLANTS_THIN_LEAST, share * plantShare)
+        );
       });
     };
-  // Whether any plants that sway in the wind were in sight when last drawn.
+  // Whether any plants that sway in the wind, or a glow or flames, were in sight when last drawn (`swaysInSight`).
   let swaySeen = false;
+
+  // The share of a set's plants drawn at the most, whether the sun's shadows are drawn, and whether the plants sway
+  //  (`Stage#quality`).
+  let plantShare = 1,
+    shadows = true,
+    windy = true;
 
   // The page's pixels a thing one unit tall stands, one unit deep into the view, as last drawn.
   let focal = 0;
@@ -2090,17 +2109,22 @@ export const createStage: StageFactory = (
   const inSight = new Frustum(),
     seenFrom = new Matrix4(),
     // Whether any of a copy's plants that sway, or its ruin's glow or its city's flames, which reach further than the
-    //  land they're laid on might, are in sight.
+    //  land they're laid on might, are in sight. With no wind (`windy`) the plants are still, so only the glow and the
+    //  flames are looked for: no frame's drawn for a wood that doesn't move.
     swaysInSight = (copy: Object3D): boolean => {
       const spheres = [
-        (copy as Mesh).geometry?.boundingSphere ?? null,
-        ...copy.children
-          .filter(
-            (child) =>
-              ((child as InstancedMesh).material as Material | undefined)
-                ?.userData?.[SWAYS] === true
-          )
-          .map((child) => (child as InstancedMesh).boundingSphere),
+        ...(windy
+          ? [
+              (copy as Mesh).geometry?.boundingSphere ?? null,
+              ...copy.children
+                .filter(
+                  (child) =>
+                    ((child as InstancedMesh).material as Material | undefined)
+                      ?.userData?.[SWAYS] === true
+                )
+                .map((child) => (child as InstancedMesh).boundingSphere),
+            ]
+          : []),
         ...copy.children
           .filter(
             (child) =>
@@ -2247,6 +2271,7 @@ export const createStage: StageFactory = (
     },
     // Whether a marker's mesh casts its shadow now: not once it's small on the screen (`shadowSeen`).
     castsNow = (mesh: Mesh): boolean =>
+      shadows &&
       mesh.castShadow &&
       shadowSeen(depthOf(at.setFromMatrixPosition(mesh.matrixWorld)), focal),
     // The markers' meshes big enough on the screen to be drawn (`modelSeen`), of those gathered.
@@ -2297,7 +2322,8 @@ export const createStage: StageFactory = (
       });
     },
     shadeLand = (): void => {
-      widenedBy(inSight, shadeBy, shading);
+      // With no shadows drawn, nothing out of sight is kept to shade what's in it.
+      widenedBy(inSight, shadows ? shadeBy : 0, shading);
       chunks.forEach(({ drawn }) => drawn.forEach(shadeCopy));
       overlays.forEach(({ drawn }) => drawn.forEach(shadeCopy));
       markers.forEach(({ drawn }) => drawn.forEach(shadeMarker));
@@ -2330,6 +2356,23 @@ export const createStage: StageFactory = (
       renderer.render(scene, camera);
     },
     clearCloud: (now, seconds): boolean => water.clear(now, seconds),
+    quality: ({ shadowMap, plants, wind }): void => {
+      plantShare = plants;
+      windy = wind;
+      shadows = shadowMap > 0;
+      sun.castShadow = shadows;
+
+      if (shadows) {
+        sun.shadow.mapSize.set(shadowMap, shadowMap);
+      }
+
+      // The map let go of where it's no longer drawn into, or is another size now: three.js makes one as it next
+      //  draws shadows.
+      if (sun.shadow.map !== null && sun.shadow.map.width !== shadowMap) {
+        sun.shadow.map.dispose();
+        sun.shadow.map = null;
+      }
+    },
     showGrid: (shown): void => {
       lines.visible = shown;
     },
@@ -2496,7 +2539,7 @@ export const createStage: StageFactory = (
 
       // Whether any of its plants sway, laid in it or drawn by a set's models, or it has a ruin's glow (`glow.ts`) or a
       //  rioting city's flames (`fire.ts`), which are still where they are: either way, it's drawn again while it's in
-      //  sight.
+      //  sight (but for its plants alone with no wind, `swaysInSight`).
       let sways =
         mesh.glow.positions.length > 0 || mesh.fire.positions.length > 0;
 
@@ -3027,7 +3070,7 @@ export const createStage: StageFactory = (
       water.move(seconds, moving);
     },
     blowPlants: (seconds, moving): void => {
-      blow(wind, seconds, moving);
+      blow(wind, seconds, moving, windy);
     },
     plantsInSight: (): boolean => swaySeen,
     idleSpecials: (keys, seconds): boolean => {

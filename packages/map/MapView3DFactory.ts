@@ -129,6 +129,12 @@ export type MapView3DDeps = {
     onChange(changed: () => void): () => void;
     toggle?(): void;
   };
+  // How much is drawn, as the player chose it (docs/3d-renderer.md §9.4), and what tells of a change, returning what
+  //  stops it. Everything, where there's none.
+  quality?: {
+    get(): 'low' | 'medium' | 'high';
+    onChange(changed: () => void): () => void;
+  };
   // How units move from square to square, as the player chose it: walking, walking quickly, or at once (`off`); and
   //  whether other players' units are shown walking. Read at each move; walking, and shown, where there's none. And
   //  told when either's changed in Options, where it can be, so units stood still may idle again at once (#1340).
