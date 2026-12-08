@@ -416,7 +416,9 @@ ids.forEach((topologyId) => {
 
         carried += inside.height > 0.01 ? 1 : 0;
 
+        // And as wet (`shore`).
         const surfaceStep = Math.max(
+          Math.abs(inside.shore - outside.shore),
           ...inside.surfaces.map((share, at) =>
             Math.abs(share - (outside.surfaces[at] ?? 0))
           )
@@ -457,7 +459,11 @@ ids.forEach((topologyId) => {
             .sample(pu, pv)
             .surfaces.reduce((sum, share) => sum + share, 0);
 
-          if (total > 1 + 1e-9 || (from >= UNDER_CLOUD.within && total !== 0)) {
+          // All of them at the edge, less as smoothly as the land comes under the cloud, none from `within`.
+          const t = Math.min(1, from / UNDER_CLOUD.within),
+            kept = 1 - t * t * (3 - 2 * t);
+
+          if (Math.abs(total - kept) > 1e-6) {
             surfacedUnder.push(`${x},${y} ${pu},${pv}: ${total} at ${from}`);
           }
         })
@@ -478,7 +484,7 @@ ids.forEach((topologyId) => {
   );
 
   expect(
-    `${topologyId}: the land carried on into a square never seen has the surfaces of the land seen at their edge, with no step, and none from ${UNDER_CLOUD.within} of it, where the cloud's whole`,
+    `${topologyId}: the land carried on into a square never seen has the surfaces of the land seen at their edge and is as wet, with no step, less as it goes under the cloud, and none from ${UNDER_CLOUD.within} of it, where the cloud's whole`,
     [surfacedAtEdge > 0, surfaceSteps.slice(0, 3), surfacedUnder.slice(0, 3)],
     [true, [], []]
   );

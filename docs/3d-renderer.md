@@ -610,14 +610,15 @@ blended across squares.
       the land seen, where the cloud's whole; and it all comes down to sea level from 0.4 to 0.55 (`UNDER_CLOUD` in
       `relief.ts`), as land seen nowhere near is. Never under sea level, as no water's drawn over it, so beside the
       sea it's as high as it was, at sea level, though its colour now takes a little of the sea's floor's, under the
-      cloud's edge, darkening as it goes.
+      cloud's edge, turning to land never seen's as it goes.
     - **Rivers** beside it cut the land carried on as they cut the land seen, but not under sea level, so there's no
       wall where one runs by the edge either.
     - **Its colour** carries on too, turning to the colour of land never seen as it comes down.
-    - **Its surfaces** (#1416) are those of the land seen beside it at their edge, with no step, less and less as it
-      goes under the cloud and none from 0.3, where the cloud's whole. So the detail, and with it the rock, snow and
-      wet ground by where the land lies (§4.3), carries on down the slope and fades out under the cloud: a snow cap or
-      a rock face at the edge no longer ends at a line, with a slope of plain colour past it.
+    - **Its surfaces** (#1416) are those of the land seen beside it at their edge, and it's as wet (`shore`), with no
+      step; less and less as it goes under the cloud, as smoothly as its height comes down, and none from 0.3, where
+      the cloud's whole. So the detail, and with it the rock, snow and wet ground by where the land lies (§4.3),
+      carries on down the slope and fades out under the cloud: a snow cap or a rock face at the edge no longer ends at
+      a line, with a slope of plain colour past it.
     - **Only what's seen:** the height and colour it's given are those of the squares seen within the blend's reach,
       so nothing of its own is given away.
     - **Cost:** only a square never seen with one seen beside it, across an edge or a corner, is blended, and only
@@ -631,10 +632,15 @@ blended across squares.
       its edge, and wherever else land carried on is blended from it, which `refresh()` doesn't list: `Land` rebuilds
       over its own reach round each square it does list (`Land#reach`, 4 to 5), which takes them in, and the relief
       suite checks squares revealed a few at a time leave the land as if made afresh.
-    - **The colour of land never seen** (#1416) is the cloud's own grey (`#a9b3c2`, between the cloud's shade and
-      its light), where it was near black (`#1b1f24`). The cloud's 0.18 up, so from the side its edge is over land
-      seen, and the ground under it shows past the edge: dark, that was a strip about a fifth of a square wide along
-      the far side of land seen; grey, it reads as the cloud's own foot.
+    - **The colour of land never seen** (#1416) is a light grey (`#a9b3c2`), where it was near black (`#1b1f24`).
+      The cloud's 0.18 up, so from the side its edge is over land seen, and the ground under it shows past the edge:
+      dark, that was a strip about a fifth of a square wide along the far side of land seen. Lit as the land is, the
+      grey is a little darker than the cloud, which isn't lit, so it reads as the cloud's shaded foot rather than
+      matching it. Land seen takes a little of this colour at the edge too, as it's blended with the squares beside it
+      whether they've been seen or not, so it pales towards the cloud where it used to darken.
+    - **Still seen:** beside the sea, a dark strip at the cloud's edge. That's not the ground's colour: the sea's floor
+      is far under sea level, the land never seen beside it is held at sea level with no water drawn over it, and the
+      step between them shows as a dark face.
 - **Deterministic:** the same squares always give the same land. Every random choice is seeded from the square's
   co-ordinates.
 

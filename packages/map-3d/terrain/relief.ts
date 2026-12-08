@@ -2754,7 +2754,8 @@ export const createRelief = ({
                   (1 - under)
               )
             : SURFACES.map(() => 0),
-        shore: 0,
+        // As wet as the land seen at their edge, and less under the cloud as its surfaces are.
+        shore: surfaced > 0 ? (watered / surfaced) * (1 - under) : 0,
         lake: 0,
         unseen: true,
       };

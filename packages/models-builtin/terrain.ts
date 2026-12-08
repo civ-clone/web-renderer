@@ -66,8 +66,9 @@ export const seaFloor = { shore: -0.03, deep: -0.15, reach: 3 } as const;
 
 /**
  * A square the player has never seen (`Unknown`): no relief of its own, under cloud (§4.5); the land seen beside it
- *  carries on into it a little way (`UNDER_CLOUD` in the 3D map's `terrain/relief.ts`). Its colour is the cloud's own
- *  grey, as it shows past the cloud's edge from the side, where anything dark is a strip along the land seen (#1416).
+ *  carries on into it a little way (`UNDER_CLOUD` in the 3D map's `terrain/relief.ts`). Its colour is a light
+ *  grey, near the cloud's, as it shows past the cloud's edge from the side, where anything dark is a strip along the
+ *  land seen (#1416).
  */
 export const unknownTerrain: TerrainEntry = {
   relief: { base: 0, roughness: 0, shape: 'flat' },
