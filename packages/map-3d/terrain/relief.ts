@@ -283,6 +283,8 @@ export const UNDER_CLOUD = {
   within: 0.3,
   flatFrom: 0.4,
   flat: 0.55,
+  // Carried on no higher than this over the sea's level, it's as dry as land never seen is, not wet as the shore.
+  dry: 0.01,
 } as const;
 
 // How low a range's saddle is between its peaks, as a share of the lower peak's own height: from `low` to `high`.
@@ -2754,8 +2756,15 @@ export const createRelief = ({
                   (1 - under)
               )
             : SURFACES.map(() => 0),
-        // As wet as the land seen at their edge, and less under the cloud as its surfaces are.
-        shore: surfaced > 0 ? (watered / surfaced) * (1 - under) : 0,
+        // As wet as the land seen at their edge, and less under the cloud as its surfaces are. Dry where it's the
+        //  sea's floor carried on, held at sea level (no higher than `UNDER_CLOUD.dry` before that): no water's over
+        //  it, and wet, it's a dark, shining band along the cloud's edge.
+        shore:
+          surfaced > 0
+            ? (watered / surfaced) *
+              (1 - under) *
+              smooth(0, UNDER_CLOUD.dry, carried)
+            : 0,
         lake: 0,
         unseen: true,
       };

@@ -385,7 +385,8 @@ ids.forEach((topologyId) => {
     surfaceSteps: string[] = [],
     surfacedUnder: string[] = [];
   let carried = 0,
-    surfacedAtEdge = 0;
+    surfacedAtEdge = 0,
+    wetAtEdge = 0;
 
   unseen.forEach(([x, y]) => {
     const [cu, cv] = layout.centre(x, y),
@@ -416,9 +417,18 @@ ids.forEach((topologyId) => {
 
         carried += inside.height > 0.01 ? 1 : 0;
 
-        // And as wet (`shore`).
+        // And as wet (`shore`), where the land seen is over the sea's level (by `UNDER_CLOUD.dry`): carried on from
+        //  the sea's floor it's dry, with no water over it.
+        const ashore = outside.height >= UNDER_CLOUD.dry;
+
+        wetAtEdge += ashore && inside.shore > 0.05 ? 1 : 0;
+
+        if (outside.height <= 0 && inside.shore !== 0) {
+          surfaceSteps.push(`${x},${y} ${corner}@${along}: wet at the sea`);
+        }
+
         const surfaceStep = Math.max(
-          Math.abs(inside.shore - outside.shore),
+          ashore ? Math.abs(inside.shore - outside.shore) : 0,
           ...inside.surfaces.map((share, at) =>
             Math.abs(share - (outside.surfaces[at] ?? 0))
           )
@@ -484,9 +494,14 @@ ids.forEach((topologyId) => {
   );
 
   expect(
-    `${topologyId}: the land carried on into a square never seen has the surfaces of the land seen at their edge and is as wet, with no step, less as it goes under the cloud, and none from ${UNDER_CLOUD.within} of it, where the cloud's whole`,
-    [surfacedAtEdge > 0, surfaceSteps.slice(0, 3), surfacedUnder.slice(0, 3)],
-    [true, [], []]
+    `${topologyId}: the land carried on into a square never seen has the surfaces of the land seen at their edge and, over the sea's level, is as wet, with no step, but dry beside the sea; less as it goes under the cloud, and none from ${UNDER_CLOUD.within} of it, where the cloud's whole`,
+    [
+      surfacedAtEdge > 0,
+      wetAtEdge > 0,
+      surfaceSteps.slice(0, 3),
+      surfacedUnder.slice(0, 3),
+    ],
+    [true, true, [], []]
   );
 
   // A blob of squares never seen, a square and all beside it, among the pattern's: no step at any edge of one, whether

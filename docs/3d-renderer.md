@@ -616,9 +616,10 @@ blended across squares.
     - **Its colour** carries on too, turning to the colour of land never seen as it comes down.
     - **Its surfaces** (#1416) are those of the land seen beside it at their edge, and it's as wet (`shore`), with no
       step; less and less as it goes under the cloud, as smoothly as its height comes down, and none from 0.3, where
-      the cloud's whole. So the detail, and with it the rock, snow and wet ground by where the land lies (§4.3),
-      carries on down the slope and fades out under the cloud: a snow cap or a rock face at the edge no longer ends at
-      a line, with a slope of plain colour past it.
+      the cloud's whole. Not wet where it's the sea's floor carried on, held at sea level with no water over it
+      (`UNDER_CLOUD.dry`), which would be a dark, shining band at the cloud's edge. So the detail, and with it the
+      rock, snow and wet ground by where the land lies (§4.3), carries on down the slope and fades out under the
+      cloud: a snow cap or a rock face at the edge no longer ends at a line, with a slope of plain colour past it.
     - **Only what's seen:** the height and colour it's given are those of the squares seen within the blend's reach,
       so nothing of its own is given away.
     - **Cost:** only a square never seen with one seen beside it, across an edge or a corner, is blended, and only
@@ -638,9 +639,9 @@ blended across squares.
       grey is a little darker than the cloud, which isn't lit, so it reads as the cloud's shaded foot rather than
       matching it. Land seen takes a little of this colour at the edge too, as it's blended with the squares beside it
       whether they've been seen or not, so it pales towards the cloud where it used to darken.
-    - **Still seen:** beside the sea, a dark strip at the cloud's edge. That's not the ground's colour: the sea's floor
-      is far under sea level, the land never seen beside it is held at sea level with no water drawn over it, and the
-      step between them shows as a dark face.
+    - **Still seen:** beside the sea, a dark strip at the cloud's edge. No water's drawn over land never seen, which
+      is held at sea level there, so past the water's edge it's bare ground carrying on the colour of the sea's floor,
+      seen where the cloud's still thin.
 - **Deterministic:** the same squares always give the same land. Every random choice is seeded from the square's
   co-ordinates.
 
