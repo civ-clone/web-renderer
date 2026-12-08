@@ -19,7 +19,8 @@
 //   --profile dir    a .cpuprofile of each, for `tools/cpu-profile-summary.js`
 //   --shots dir      a screenshot as it opens and zoomed out, to compare before and after a change
 //   --label name     named in the results, the profiles and the screenshots
-//   --query a=b      more for the page's query string
+//   --quality name   how much the 3D map draws: low, medium or high, as Options has it (high, where it's not said)
+//   --query a=b      more for the page's query string (`debug=1` for what the map takes of the graphics card's memory)
 //
 // The results are JSON on stdout, and progress on stderr. Take timings on an idle machine (`uptime`), from the
 // production build: the counts hold whatever else is running, the times don't.
@@ -44,15 +45,23 @@ const args = process.argv.slice(2),
   [checkout, saveFile] = args.filter(
     (arg, index) =>
       !arg.startsWith('--') &&
-      !['dsf', 'size', 'profile', 'label', 'only', 'query', 'shots'].includes(
-        (args[index - 1] ?? '').replace(/^--/, '')
-      )
+      ![
+        'dsf',
+        'size',
+        'profile',
+        'label',
+        'only',
+        'quality',
+        'query',
+        'shots',
+      ].includes((args[index - 1] ?? '').replace(/^--/, ''))
   ),
   DSF = Number(flag('dsf', '2')),
   [WIDTH, HEIGHT] = flag('size', '1880x800').split('x').map(Number),
   PROFILE_DIR = flag('profile', null),
   LABEL = flag('label', has('2d') ? '2d' : '3d'),
   ONLY = flag('only', null)?.split(','),
+  QUALITY = flag('quality', null),
   QUERY = flag('query', ''),
   SHOTS = flag('shots', null),
   CHROME =
@@ -631,6 +640,18 @@ const record = async (page, name, action, results, moves = false) => {
   }
 
   results[name] = summary(recorded, seconds);
+
+  // What the 3D map reckons it takes of the card's memory, where its debug overlay is there to say (`--query debug=1`).
+  const memory = await page.run(
+    `return /GPU memory about (\\d+) MB \\(meshes (\\d+), pictures (\\d+), drawn into (\\d+)\\)/.exec(document.querySelector('.map3d-stats')?.textContent ?? '')?.slice(1).map(Number) ?? null;`
+  );
+
+  if (memory !== null) {
+    const [total, meshes, pictures, drawnInto] = memory;
+
+    results[name].gpuMemoryMB = { total, meshes, pictures, drawnInto };
+  }
+
   console.error(`  ${name}: ${JSON.stringify(results[name])}`);
 };
 
@@ -804,6 +825,9 @@ const main = async () => {
         JSON.stringify({
           ...JSON.parse(localStorage.getItem('gameOptions') ?? '{}'),
           map3dQualityMeasured: true,
+          ...${JSON.stringify(
+            QUALITY === null ? {} : { map3dQuality: QUALITY }
+          )},
         })
       );
       sessionStorage.setItem(${JSON.stringify(PENDING)}, 'waiting');

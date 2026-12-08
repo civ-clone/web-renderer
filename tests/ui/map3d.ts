@@ -540,7 +540,12 @@ const staged: string[] = [],
         staged.push('view');
       }
     },
-    stats: () => ({ drawCalls: 0, triangles: 0, geometries: 0 }),
+    stats: () => ({
+      drawCalls: 0,
+      triangles: 0,
+      geometries: 0,
+      memory: { geometries: 0, textures: 0, targets: 0, total: 0 },
+    }),
     dispose: () => void staged.push('dispose'),
   });
 
