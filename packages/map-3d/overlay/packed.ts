@@ -71,14 +71,31 @@ export const packed = (
     // Not a loop over the two: it's run for every point of a world.
     if (some(mesh.sway, four)) {
       kinds[point] = DETAIL.plant;
-      detail.set(mesh.sway.subarray(four, four + 4), four);
+      detail[four] = mesh.sway[four]!;
+      detail[four + 1] = mesh.sway[four + 1]!;
+      detail[four + 2] = mesh.sway[four + 2]!;
+      detail[four + 3] = mesh.sway[four + 3]!;
     }
 
     if (some(mesh.facade, four)) {
       kinds[point] = DETAIL.building;
-      detail.set(mesh.facade.subarray(four, four + 4), four);
+      detail[four] = mesh.facade[four]!;
+      detail[four + 1] = mesh.facade[four + 1]!;
+      detail[four + 2] = mesh.facade[four + 2]!;
+      detail[four + 3] = mesh.facade[four + 3]!;
     }
   }
 
   return { normals, colours, detail, kinds };
+};
+
+/** Whether any of `overlay`'s points is of a plant that sways: one with some height (`OverlayMesh#sway`). */
+export const swaying = ({ detail, kinds }: PackedOverlay): boolean => {
+  for (let point = 0; point < kinds.length; point++) {
+    if (kinds[point] === DETAIL.plant && detail[point * 4 + 3]! > 0) {
+      return true;
+    }
+  }
+
+  return false;
 };

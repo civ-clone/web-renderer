@@ -4,11 +4,14 @@
 //  - a picture is counted once however many materials have it, in a shader's uniforms too, with its smaller copies
 //    where it has them, and by what it was given where it's made of numbers or packed; one a shader's handed as it's
 //    compiled where that's said, and a figure's bones;
+//  - numbers let go of once the card has them are counted as what it has;
 //  - the canvas and the sun's shadow map are counted, antialiased or not, and nothing for no shadow map.
 
 import {
   Bone,
   BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
   CompressedTexture,
   DataTexture,
   InstancedMesh,
@@ -22,6 +25,7 @@ import {
   Texture,
 } from 'three';
 import { holds, memoryOf, textureBytes } from '@civ-clone/ui-map-3d/memory';
+import { onCard } from '@civ-clone/ui-map-3d/stage';
 
 const failures: string[] = [];
 let checks = 0;
@@ -128,6 +132,38 @@ const box = new BoxGeometry(1, 1, 1),
       125 +
       4 * 4 * 4 +
       textureBytes(skeleton.boneTexture!)
+  );
+}
+
+// Numbers let go of once the card has them (`onCard`): still counted as what they take there.
+{
+  const geometry = new BufferGeometry(),
+    places = new BufferAttribute(new Float32Array(30), 3),
+    ways = onCard(new BufferAttribute(new Int8Array(30), 3, true)),
+    kinds = onCard(new BufferAttribute(new Uint8Array(10), 1)),
+    scene = new Scene();
+
+  geometry.setAttribute('position', places);
+  geometry.setAttribute('normal', ways);
+  geometry.setAttribute('detailKind', kinds);
+  scene.add(new Mesh(geometry, new MeshBasicMaterial()));
+
+  const before = memoryOf(scene, none).geometries;
+
+  // As three.js does once it's given the card each.
+  [places, ways, kinds].forEach((attribute) => attribute.onUploadCallback());
+
+  expect(
+    'numbers let go of once the card has them are of their kind still, none of them, and counted as what the card has; the rest are kept',
+    [
+      before,
+      memoryOf(scene, none).geometries,
+      ways.array instanceof Int8Array,
+      kinds.array instanceof Uint8Array,
+      [places.array.length, ways.array.length, kinds.array.length],
+      [ways.count, kinds.count],
+    ],
+    [120 + 30 + 10, 120 + 30 + 10, true, true, [30, 0, 0], [10, 10]]
   );
 }
 

@@ -3426,10 +3426,13 @@ debug mode.
     pictures are the same at every quality. What's drawn into is all of what High has over Medium, some 190 MB more
     for the screen's own pixels, each with four samples: on a card short of memory, Medium is worth that.
   - Of the meshes' 368 MB, 311 was what's laid on the land: 3.9 million points at 84 bytes each, 48 of them for a
-    field's rows, a plant's sway and a building's walls, of which a point has one at the most and half have none.
-    Given to the card in 38 bytes each (`overlay/packed.ts`: those in one four numbers with which it is, which way a
-    point faces in a byte each way, its colour in two bytes a part), the meshes are about 190 MB, and it's about
-    415 MB at Medium, within the budget, and 645 at High. It's drawn as it was.
+    field's rows, a plant's sway and a building's walls, of which a point has one at the most. Given to the card in
+    38 bytes each (`overlay/packed.ts`: those in one four numbers with which it is, which way a point faces in a byte
+    each way, its colour in two bytes a part), the meshes measure about 190 MB. With the pictures, which came to
+    between 165 and 200 MB from one run to the next as the models came in, that's 415 to 450 MB at Medium, within
+    the budget, and about 645 at High. It's drawn as it was.
+  - What's made for the card is let go of once the card has it (`onCard`), and made again from the mesh's own numbers
+    where the mesh is given again (`Land` keeps those, as it did): so the page holds no more than it did.
   - The pictures are next: 148 MB of the 181 is 63 of the hosted sets' models' own, 1,024 or 512 texels square and
     not packed, which 6.4's packing (§10, KTX2) is for.
 - **Where it stands** (2026-12-08, a hex world at turn 225, an M2 Pro, 1880 by 800 at 2 device pixels, the

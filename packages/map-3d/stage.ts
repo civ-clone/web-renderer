@@ -55,7 +55,7 @@ import landMaterial from './landMaterial';
 import { fireMaterial, flickerReach } from './fire';
 import { glowMaterial } from './glow';
 import makeOverlayMaterial from './overlayMaterial';
-import { packed } from './overlay/packed';
+import { packed, swaying } from './overlay/packed';
 import { blow, isStill, leanInstances, windUniforms } from './wind';
 import { HighlightMesh } from './highlight';
 import { Tone, litColours } from './battleLights';
@@ -152,6 +152,17 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 
 // How long what the map takes of the card's memory stands before it's reckoned again, in ms.
 const MEMORY_EVERY = 1000;
+
+/**
+ * `attribute`, its numbers let go of once the graphics card has them: nothing reads them after, and it's never
+ *  given again. An empty array of its kind is left, so what it takes on the card can still be reckoned (`memoryOf`).
+ */
+export const onCard = (attribute: BufferAttribute): BufferAttribute =>
+  attribute.onUpload(function (this: BufferAttribute) {
+    this.array = new (this.array.constructor as new (
+      length: number
+    ) => BufferAttribute['array'])(0);
+  });
 
 /** What the stage has drawn, for the debug overlay. */
 export type StageStats = {
@@ -2568,23 +2579,34 @@ export const createStage: StageFactory = (
       // As the card's given them (`overlay/packed.ts`): a point's way and colour in less, and in one four numbers
       //  whichever it has of which way a field's rows run, for its texture, where its plant stands, for it to sway in
       //  the wind, and where it is on a building's walls or roof, for their detail (#1573).
-      const { normals, colours, detail, kinds } = packed(mesh);
+      const given = packed(mesh),
+        { normals, colours, detail, kinds } = given;
 
+      // Each let go of once the card has it (`onCard`): the mesh's own numbers are kept to give it again (`Land`), and
+      //  these are made of them each time.
       geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
-      geometry.setAttribute('normal', new BufferAttribute(normals, 3, true));
-      geometry.setAttribute('color', new BufferAttribute(colours, 3, true));
-      geometry.setAttribute('detail', new BufferAttribute(detail, 4));
-      geometry.setAttribute('detailKind', new BufferAttribute(kinds, 1));
+      geometry.setAttribute(
+        'normal',
+        onCard(new BufferAttribute(normals, 3, true))
+      );
+      geometry.setAttribute(
+        'color',
+        onCard(new BufferAttribute(colours, 3, true))
+      );
+      geometry.setAttribute('detail', onCard(new BufferAttribute(detail, 4)));
+      geometry.setAttribute(
+        'detailKind',
+        onCard(new BufferAttribute(kinds, 1))
+      );
 
       // Whether any of its plants sway, laid in it or drawn by a set's models, or it has a ruin's glow (`glow.ts`) or a
       //  rioting city's flames (`fire.ts`), which are still where they are: either way, it's drawn again while it's in
       //  sight (but for its plants alone with no wind, `swaysInSight`).
-      let sways =
-        mesh.glow.positions.length > 0 || mesh.fire.positions.length > 0;
+      const sways =
+        mesh.glow.positions.length > 0 ||
+        mesh.fire.positions.length > 0 ||
+        swaying(given);
 
-      for (let point = 3; point < mesh.sway.length && !sways; point += 4) {
-        sways = mesh.sway[point]! > 0;
-      }
       geometry.computeBoundingSphere();
       geometry.computeBoundingBox();
 

@@ -4,7 +4,7 @@
 //    plant's its sway, a building's its facade, each as exact as it was and said to be which; a point of none has none;
 //  - it takes under half what it did.
 
-import { DETAIL, packed } from '@civ-clone/ui-map-3d/overlay/packed';
+import { DETAIL, packed, swaying } from '@civ-clone/ui-map-3d/overlay/packed';
 
 const failures: string[] = [];
 let checks = 0;
@@ -83,6 +83,37 @@ expect(
       ),
   ],
   [4 * 38, 4 * 84]
+);
+
+expect(
+  'it has plants that sway where a plant’s point has some height, and not for a field’s or a building’s, nor a plant’s with none',
+  [
+    swaying(packed(mesh)),
+    swaying(packed({ ...mesh, sway: new Float32Array(16) })),
+    swaying(
+      packed({
+        ...mesh,
+        sway: new Float32Array([
+          0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0,
+        ]),
+      })
+    ),
+  ],
+  [true, false, false]
+);
+
+// A point said to be two things, which nothing lays, is drawn as the last of them: a building over a plant over a
+//  field's rows.
+expect(
+  'a point of two is drawn as the last of a field’s rows, a plant and a building that it is',
+  [
+    ...packed({
+      ...mesh,
+      grain: new Float32Array(8).fill(1),
+      sway: new Float32Array(16).fill(1),
+    }).kinds,
+  ],
+  [DETAIL.plant, DETAIL.plant, DETAIL.plant, DETAIL.building]
 );
 
 if (failures.length > 0) {
