@@ -2274,7 +2274,8 @@ export const createStage: StageFactory = (
         }
       });
     },
-    // Where everything is now: all of it asked, but the markers (`placeMarkers`).
+    // Where everything is now: all of it asked, but the markers (`placeMarkers`). Each of the scene's own children
+    //  places itself (`matrixAutoUpdate`): one that didn't would have to be placed by hand.
     placeAll = (): void => {
       scene.updateWorldMatrix(false, false);
       scene.children.forEach((child) => {
