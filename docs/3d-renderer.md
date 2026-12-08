@@ -3334,7 +3334,10 @@ mapEvent:
   out. Options has the three, as "Colours on the 3D map": Neutral, Filmic (ACES) or Soft (AgX), kept as `map3dColours`
   (`coloursRows`, `coloursFor`; `TONES` in `stage.ts`), and changing it redraws the map at once. Antialiasing by MSAA,
   the canvas's own.
-- **Ambient occlusion:** screen-space, on High only.
+- **Ambient occlusion:** none. Tried in screen space on High (three's GTAO, from the frame's own depth), on a late
+  game: it halved the frames a second (112 to 55 at the first zoom, 70 to 41 zoomed right out), hardly showed at its
+  usual strength, and at three times that dirtied units, cities and their badges. Drawing through a target for it
+  would also have High's colours differ from Medium's. Decided against, 2026-12-08.
 
 ### 9.4 Quality presets
 
@@ -3344,7 +3347,7 @@ mapEvent:
 | Shadows                   | none         | one map, 1024    | one map, 2048             |
 | Vegetation                | 25%, no wind | 60%              | 100%                      |
 | Terrain points per square | 4            | 8                | 8, finer up close         |
-| Post                      | MSAA         | MSAA             | MSAA + SSAO (not built)   |
+| Post                      | MSAA         | MSAA             | MSAA                      |
 
 - **The first game** times how fast the map draws, and draws less where that's slow (`MapView3D#measured`, decided by
   `nextTrial` in `quality.ts`). High, which is all the map drew before there were any, is what it comes with.
@@ -3385,8 +3388,8 @@ mapEvent:
     they're thinned to their fewest already (`PLANTS_THIN_LEAST`), every quality draws that many: they're the wood's
     colour there. No wind on Low (`blow`'s `windy`): the plants alone are still, and no frames are drawn for them
     (`swaysInSight`). A ruin's glow and a rioting city's flames go on, and frames are drawn for those as before.
-  - Terrain points and Post aren't built: every quality has the same land, and the canvas's own antialiasing, which is
-    fixed when the canvas is first drawn to.
+  - Terrain points aren't built: every quality has the same land. Post is the same at each, the canvas's own
+    antialiasing, which is fixed when the canvas is first drawn to.
 - **What each is worth** (2026-12-08, the same late game as below, an M2 Pro, 1880 by 800 at 2 device pixels, the
   production build, uncapped), panning at the first zoom and zoomed right out:
 
