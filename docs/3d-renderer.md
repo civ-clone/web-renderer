@@ -3334,7 +3334,10 @@ mapEvent:
   out. Options has the three, as "Colours on the 3D map": Neutral, Filmic (ACES) or Soft (AgX), kept as `map3dColours`
   (`coloursRows`, `coloursFor`; `TONES` in `stage.ts`), and changing it redraws the map at once. Antialiasing by MSAA,
   the canvas's own.
-- **Ambient occlusion:** screen-space, on High only.
+- **Ambient occlusion:** none. Tried in screen space on High (three's GTAO, from the frame's own depth), on a late
+  game: it halved the frames a second (112 to 55 at the first zoom, 70 to 41 zoomed right out), hardly showed at its
+  usual strength, and at three times that dirtied units, cities and their badges. Drawing through a target for it
+  would also have High's colours differ from Medium's. Decided against, 2026-12-08.
 
 ### 9.4 Quality presets
 
@@ -3344,7 +3347,7 @@ mapEvent:
 | Shadows                   | none         | one map, 1024    | one map, 2048             |
 | Vegetation                | 25%, no wind | 60%              | 100%                      |
 | Terrain points per square | 4            | 8                | 8, finer up close         |
-| Post                      | MSAA         | MSAA             | MSAA + SSAO (not built)   |
+| Post                      | MSAA         | MSAA             | MSAA                      |
 
 - **The first game** times how fast the map draws, and draws less where that's slow (`MapView3D#measured`, decided by
   `nextTrial` in `quality.ts`). High, which is all the map drew before there were any, is what it comes with.
