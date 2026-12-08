@@ -5643,13 +5643,19 @@ export class MapView3D implements MapRenderer {
       return;
     }
 
-    const { drawCalls, triangles, geometries } = this.#stage.stats();
+    const { drawCalls, triangles, geometries, memory } = this.#stage.stats(),
+      megabytes = (bytes: number): number => Math.round(bytes / 1048576);
 
     this.#stats.textContent = [
       `frame ${this.#frameTime.toFixed(1)} ms`,
       `draw calls ${drawCalls}`,
       `triangles ${triangles.toLocaleString()}`,
       `geometries ${geometries}`,
+      `GPU memory about ${megabytes(memory.total)} MB (meshes ${megabytes(
+        memory.geometries
+      )}, pictures ${megabytes(memory.textures)}, drawn into ${megabytes(
+        memory.targets
+      )})`,
       `chunks waiting ${this.#land.pending()}`,
     ].join('\n');
   }

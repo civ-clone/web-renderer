@@ -1,0 +1,157 @@
+// How much of the graphics card's memory the 3D map takes, about (`memory.ts`, plan 6.2), without a GPU:
+//  - a mesh's points are counted once however many meshes draw them, with its indices, and a mesh drawn many times
+//    over has where each copy stands;
+//  - a picture is counted once however many materials have it, in a shader's uniforms too, with its smaller copies
+//    where it has them, and by what it was given where it's made of numbers or packed; one a shader's handed as it's
+//    compiled where that's said, and a figure's bones;
+//  - the canvas and the sun's shadow map are counted, antialiased or not, and nothing for no shadow map.
+
+import {
+  Bone,
+  BoxGeometry,
+  CompressedTexture,
+  DataTexture,
+  InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
+  RGBAFormat,
+  Scene,
+  ShaderMaterial,
+  Skeleton,
+  SkinnedMesh,
+  Texture,
+} from 'three';
+import { holds, memoryOf, textureBytes } from '@civ-clone/ui-map-3d/memory';
+
+const failures: string[] = [];
+let checks = 0;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+  checks++;
+
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    failures.push(
+      `${description}\n    expected: ${JSON.stringify(
+        expected
+      )}\n    actual:   ${JSON.stringify(actual)}`
+    );
+  }
+};
+
+const none = { width: 0, height: 0, samples: 1, shadowMap: 0 };
+
+// A box: 24 points, each with a place, a normal and a place on a picture (8 numbers of 4 bytes), and 36 indices of 2.
+const box = new BoxGeometry(1, 1, 1),
+  boxBytes = 24 * 8 * 4 + 36 * 2;
+
+{
+  const scene = new Scene(),
+    material = new MeshBasicMaterial();
+
+  scene.add(new Mesh(box, material), new Mesh(box, material));
+
+  expect(
+    'a mesh’s points and indices are counted once, however many meshes draw them',
+    memoryOf(scene, none),
+    { geometries: boxBytes, textures: 0, targets: 0, total: boxBytes }
+  );
+
+  scene.add(new InstancedMesh(box, material, 10));
+
+  expect(
+    'a mesh drawn many times over has where each copy stands counted too',
+    memoryOf(scene, none).geometries,
+    boxBytes + 10 * 16 * 4
+  );
+}
+
+{
+  const picture = new Texture({ width: 64, height: 32 } as HTMLImageElement),
+    plain = new Texture({ width: 64, height: 32 } as HTMLImageElement),
+    numbers = new DataTexture(new Uint8Array(8 * 8 * 4), 8, 8, RGBAFormat),
+    packed = new CompressedTexture(
+      [
+        { data: new Uint8Array(100), width: 16, height: 16 },
+        { data: new Uint8Array(25), width: 8, height: 8 },
+      ] as unknown as ConstructorParameters<typeof CompressedTexture>[0],
+      16,
+      16
+    );
+
+  plain.generateMipmaps = false;
+
+  expect(
+    'a picture takes four bytes a texel, a third as much again with its smaller copies; one made of numbers or packed, what it was given',
+    [picture, plain, numbers, packed].map(textureBytes),
+    [Math.round(64 * 32 * 4 * (4 / 3)), 64 * 32 * 4, 8 * 8 * 4, 125]
+  );
+
+  const scene = new Scene();
+
+  scene.add(
+    new Mesh(box, new MeshBasicMaterial({ map: plain })),
+    new Mesh(box, [
+      new MeshBasicMaterial({ map: plain }),
+      new MeshBasicMaterial({ alphaMap: numbers }),
+    ]),
+    new Mesh(
+      box,
+      new ShaderMaterial({
+        uniforms: { art: { value: packed }, by: { value: 2 } },
+      })
+    )
+  );
+
+  expect(
+    'a picture is counted once however many materials have it, and in a shader’s uniforms',
+    memoryOf(scene, none).textures,
+    64 * 32 * 4 + 8 * 8 * 4 + 125
+  );
+
+  // One a shader's handed only as it's compiled, as the land's detail is; and a figure's bones.
+  const compiled = new MeshBasicMaterial(),
+    handed = new DataTexture(new Uint8Array(4 * 4 * 4), 4, 4, RGBAFormat),
+    figure = new SkinnedMesh(box, compiled),
+    skeleton = new Skeleton([new Bone(), new Bone()]);
+
+  holds(compiled, handed);
+  holds(compiled, plain);
+  figure.bind(skeleton);
+  skeleton.computeBoneTexture();
+  scene.add(figure);
+
+  expect(
+    'a picture a shader’s handed as it’s compiled is counted where it’s said to be, once; and a figure’s bones',
+    memoryOf(scene, none).textures,
+    64 * 32 * 4 +
+      8 * 8 * 4 +
+      125 +
+      4 * 4 * 4 +
+      textureBytes(skeleton.boneTexture!)
+  );
+}
+
+expect(
+  'the canvas is counted as shown and as drawn, with its depth; antialiased, each sample too; and the sun’s shadow map',
+  [
+    memoryOf(new Scene(), { width: 100, height: 50, samples: 1, shadowMap: 0 }),
+    memoryOf(new Scene(), { width: 100, height: 50, samples: 4, shadowMap: 0 }),
+    memoryOf(new Scene(), { width: 0, height: 0, samples: 1, shadowMap: 1024 }),
+  ].map(({ targets, total }) => [targets, total === targets]),
+  [
+    [5000 * 4 * 3, true],
+    [5000 * 4 * (2 + 4 + 4), true],
+    [1024 * 1024 * 8, true],
+  ]
+);
+
+if (failures.length > 0) {
+  process.stderr.write(
+    `FAIL memory3d: ${
+      failures.length
+    } of ${checks} checks failed\n  ${failures.join('\n  ')}\n`
+  );
+  process.exit(1);
+}
+
+process.stdout.write(`PASS memory3d (${checks} checks)\n`);

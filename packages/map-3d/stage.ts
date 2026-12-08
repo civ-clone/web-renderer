@@ -44,9 +44,11 @@ import {
   SkinnedMesh,
   Sphere,
   Texture,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { Memory, memoryOf } from './memory';
 import { ChunkMesh, coarseSeen } from './terrain/chunks';
 import { puffAt } from './markers/puff';
 import landMaterial from './landMaterial';
@@ -147,11 +149,16 @@ import {
 } from './markers/clips';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
+// How long what the map takes of the card's memory stands before it's reckoned again, in ms.
+const MEMORY_EVERY = 1000;
+
 /** What the stage has drawn, for the debug overlay. */
 export type StageStats = {
   drawCalls: number;
   triangles: number;
   geometries: number;
+  /** How much of the graphics card's memory it takes, about (`memoryOf`), reckoned again a second on at the soonest. */
+  memory: Memory;
 };
 
 /** Draws the scene on a canvas. */
@@ -1278,6 +1285,10 @@ export const createStage: StageFactory = (
 
   // Taken down: models loaded after are let go of.
   let disposed = false;
+
+  // What it takes of the card's memory, as last reckoned for the debug overlay, and when.
+  let memory: Memory | null = null,
+    memoryAt = 0;
 
   renderer.outputColorSpace = SRGBColorSpace;
   // For what's laid on the land, to stop at a pole the view's stopped at.
@@ -3720,11 +3731,30 @@ export const createStage: StageFactory = (
         }
       );
     },
-    stats: (): StageStats => ({
-      drawCalls: renderer.info.render.calls,
-      triangles: renderer.info.render.triangles,
-      geometries: renderer.info.memory.geometries,
-    }),
+    stats: (): StageStats => {
+      const now = performance.now();
+
+      // The whole scene is walked for it, so not at every frame.
+      if (memory === null || now - memoryAt >= MEMORY_EVERY) {
+        const context = renderer.getContext(),
+          size = renderer.getDrawingBufferSize(new Vector2());
+
+        memoryAt = now;
+        memory = memoryOf(scene, {
+          width: size.x,
+          height: size.y,
+          samples: context.getParameter(context.SAMPLES) as number,
+          shadowMap: sun.shadow.map === null ? 0 : sun.shadow.map.width,
+        });
+      }
+
+      return {
+        drawCalls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        geometries: renderer.info.memory.geometries,
+        memory,
+      };
+    },
     dispose: (): void => {
       disposed = true;
       chunks.forEach(({ geometry, river }) => {

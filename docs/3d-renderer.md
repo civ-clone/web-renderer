@@ -3409,6 +3409,23 @@ debug mode.
   second, script time a frame, draw calls and triangles, standing still, panning, zoomed out and turning, and the
   triangles by shader and by what they're drawn into. `--reveal` shows the whole world first, by the cheat menu's
   Reveal Map, as a late game's usually all explored. `tools/cpu-profile-summary.js` reads the profiles it takes.
+  `--quality` has it draw as Options' Low, Medium or High would.
+- **Memory:** the browser doesn't say what the graphics card holds, so the map reckons it from its scene (`memoryOf`
+  in `memory.ts`): each mesh's points and indices once, with where each copy of one drawn many times over stands;
+  each picture once, four bytes a texel and a third again for its smaller copies, or what it was given where it's
+  packed or made of numbers; and what's drawn into, the canvas with its samples and depth, and the sun's shadow map.
+  It's the most the scene could ask of the card, not what the driver takes: the card's given a mesh or a picture
+  when it's first drawn, and all in the scene is counted, drawn yet or not, so a game's figure is only reached once
+  the whole world's been looked over. A picture handed to a shader only as it's compiled isn't among its material's
+  own, so what hands it over says so (`holds`: the land's detail and the fields' grain). The overlay shows it with
+  the three apart, reckoned again a second on at the soonest, as the whole scene is walked for it, so it's as old as
+  the last frame drawn, as the overlay's other figures are; `tools/map-bench.js` reads it from the overlay under
+  `--query debug=1`, in a run of its own, as that walk is in the frames it would time.
+  - On the same late game, revealed (2026-12-08), it's about 580 MB at Low, 610 at Medium and 800 at High, over the
+    budget's 512 at each. At Medium the meshes are 368 MB, the pictures 181 and what's drawn into 62. The meshes and
+    pictures are the same at every quality, so they're what to look at first (6.3). What's drawn into is all of what
+    High has over Medium, some 190 MB more for the screen's own pixels, each with four samples: on a card short of
+    memory, Medium is worth that.
 - **Where it stands** (2026-12-08, a hex world at turn 225, an M2 Pro, 1880 by 800 at 2 device pixels, the
   production build), panning:
 
@@ -3885,8 +3902,8 @@ CI has no GPU, so the logic is kept apart from the drawing and tested headless:
   for screenshots in a browser at each slice, with the place it looks at kept in its address. With `?gallery=1` it lays
   out every unit type the built-in set names, rather than its seeded cities and units, and with `?yields=1` it shows
   what each square yields, made up. Under `?debug=1`, a game
-  under `?3d=1` and the debug page have a stats overlay (frame time, draw calls, triangles, chunks waiting). Pixel
-  comparisons can come later, if CI gets a software GPU.
+  under `?3d=1` and the debug page have a stats overlay (frame time, draw calls, triangles, GPU memory, chunks
+  waiting). Pixel comparisons can come later, if CI gets a software GPU.
 
 ---
 

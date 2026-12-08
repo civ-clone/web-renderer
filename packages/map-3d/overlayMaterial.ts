@@ -5,6 +5,7 @@
 //  plain. And the built-in set's plants laid in it sway in the wind (`wind.ts`), by where each point's plant stands
 //  and how far up it it is (`OverlayMesh#sway`); none for the rest.
 
+import { holds } from './memory';
 import {
   DataTexture,
   LinearFilter,
@@ -243,6 +244,9 @@ export const overlayMaterial = (
   // Numbers, not colours: kept as they are.
   grain.colorSpace = NoColorSpace;
   grain.needsUpdate = true;
+
+  // Counted in what the map takes of the card's memory, as the material doesn't have it itself.
+  holds(material, grain);
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms['fieldGrain'] = { value: grain };
