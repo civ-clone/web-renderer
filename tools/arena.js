@@ -550,6 +550,43 @@ ${roles
 `
   );
 
+  // Each variant registers its own rules: they ask for its own classes (its `SimpleAIClient`, its rule types), so a
+  //  variant without them would play without its rules. An id addresses one rule, so the baseline's are renamed
+  //  first; a rule set that names the AI's rules (civ1-enhanced) then acts on the candidate's alone.
+  const renameRuleIds = (directory) =>
+    fs.readdirSync(directory, { withFileTypes: true }).forEach((entry) => {
+      const file = path.join(directory, entry.name);
+
+      if (entry.isDirectory()) {
+        if (entry.name !== 'node_modules' && entry.name !== 'tests') {
+          renameRuleIds(file);
+        }
+
+        return;
+      }
+
+      // Regular files only: a link would be written through to the source it points at.
+      if (
+        !entry.isFile() ||
+        !/\.ts$/.test(entry.name) ||
+        /\.d\.ts$/.test(entry.name)
+      ) {
+        return;
+      }
+
+      const source = fs.readFileSync(file, 'utf8');
+      const renamed = source.replace(
+        /'simple-ai-client:(?=[a-z])/g,
+        "'simple-ai-client-baseline:"
+      );
+
+      if (renamed !== source) {
+        fs.writeFileSync(file, renamed);
+      }
+    });
+
+  renameRuleIds(path.join(root, 'baseline'));
+
   fs.writeFileSync(
     pluginPath,
     `import variants from ${JSON.stringify(variantsPath.replace(/\.ts$/, ''))};
@@ -632,6 +669,43 @@ const bundle = async (root, { pluginPath, pluginSetsPath, variantsPath }) => {
             build.onResolve({ filter: /^arena:plugin-sets$/ }, () => ({
               path: pluginSetsPath,
             }));
+
+            // An installed package that imports the AI's rules or their ids (civ1-enhanced registers one of its
+            //  rules and names others) gets the candidate's, not the installed copy: a rule set acts on the
+            //  candidate's rules alone, and the baseline keeps its own. Only those modules: anything else an installed
+            //  package imported from the AI would be its play, which the bundle check below must still refuse.
+            build.onResolve(
+              { filter: /^@civ-clone\/simple-ai-client\/(RuleIds$|Rules\/)/ },
+              (args) => {
+                if (!/[\\/]node_modules[\\/]/.test(args.importer)) {
+                  return undefined;
+                }
+
+                const module = args.path.slice(
+                  '@civ-clone/simple-ai-client/'.length
+                );
+
+                if (
+                  !fs.existsSync(path.join(root, 'candidate', `${module}.ts`))
+                ) {
+                  return {
+                    errors: [
+                      {
+                        text: `the candidate has no ${module}.ts, which the installed rule sets import (${path.relative(
+                          webRenderer,
+                          args.importer
+                        )}): a candidate needs to be at least as new as the installed simple-ai-client's rules`,
+                      },
+                    ],
+                  };
+                }
+
+                return build.resolve(`./${module}`, {
+                  resolveDir: path.join(root, 'candidate'),
+                  kind: args.kind,
+                });
+              }
+            );
 
             // `--set`: the set's loader for the installed AI loads the variants instead, as `plugins.ts`'s import
             //  does below.

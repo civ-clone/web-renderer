@@ -34,7 +34,9 @@ used, so `civ sync`ing a branch there doesn't affect the arena.
 
 Both variants must be at or after `d660d9b`, the first commit whose
 `SimpleAIClient` takes a `StrategyRegistry` as its last constructor argument.
-The arena refuses anything older.
+The arena refuses anything older. The candidate must also have the rule
+modules the installed rule sets import from the AI (see below): with the
+packages installed today, `707e8e2` or later. The baseline may be older.
 
 ## How two AIs share one game
 
@@ -57,6 +59,20 @@ the AI and one copy of everything else, so both play with the same `Unit`,
   registry is built once per game and shared by the variant's seats, as the
   game-wide registry is in a normal game. The constructor argument's position
   is read from the variant's source.
+
+Each variant registers its own rules as well as its own strategies: a
+variant's rules ask for its own classes (its `SimpleAIClient`, its rule
+types), so one played under the other's rules would play without them. A
+rule's id addresses one rule, so the baseline's ids are renamed in its copy
+(`simple-ai-client-baseline:…`). An installed package that imports the AI's
+rules or their ids (`RuleIds`, `Rules/…`), as civ1-enhanced does for the rule
+its set registers, gets the candidate's, so the candidate must have every such
+module the installed packages ask for (an old ref may not, and is refused by
+name). Any other import of the AI from an installed package is still refused
+by the bundle check below. So: a rule set that names the AI's rules acts on the candidate's
+alone, and the baseline keeps the rule it would have had replaced. Check a
+change to the tool with the same tree as both variants on long games
+(`--turns 400`): every paired difference must be 0.
 
 After bundling, the runner reads esbuild's metafile and refuses to play if
 any package is bundled from two directories, if the installed
