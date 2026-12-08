@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1269,
+        "total": 1271,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -188,7 +188,7 @@
           "Interaction": 2,
           "KnowsCity": 2,
           "Landed": 2,
-          "LeaderMet": 1,
+          "LeaderMet": 3,
           "Lost": 2,
           "LostAtSea": 3,
           "MayNegotiate": 3,
@@ -403,7 +403,7 @@
       "randomCalls": 8630,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1269,
+        "total": 1271,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -477,7 +477,7 @@
           "Interaction": 2,
           "KnowsCity": 2,
           "Landed": 2,
-          "LeaderMet": 1,
+          "LeaderMet": 3,
           "Lost": 2,
           "LostAtSea": 3,
           "MayNegotiate": 3,
@@ -912,7 +912,7 @@
       "randomCalls": 8836,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1269,
+        "total": 1271,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -986,7 +986,7 @@
           "Interaction": 2,
           "KnowsCity": 2,
           "Landed": 2,
-          "LeaderMet": 1,
+          "LeaderMet": 3,
           "Lost": 2,
           "LostAtSea": 3,
           "MayNegotiate": 3,

@@ -8,6 +8,7 @@ i18next.addResources(
     'AdvanceTaken.exchange-knowledge.taken': 'In exchange, the $t(Generic.civilization-name.plural, { "civilization": "{{interaction.by.civilization._}}", "ns": "default" }) take $t({{interaction.advance._}}.name, { "defaultValue": "{{interaction.advance._}}", "ns": "science" }).',
     'Declaration.Peace': 'peace treaty',
     'Dialogue.accept-peace.neutral': 'We affirm this treaty of eternal friendship and goodwill between the people of the $t(Generic.civilization-name.name, { "civilization": "{{interaction.by.civilization._}}", "ns": "default" }) and $t(Generic.civilization-name.name, { "civilization": "{{interaction.for.0.civilization._}}", "ns": "default" }) civilizations.',
+    'Dialogue.declare-war.envoy': 'We have nothing to say to your envoy. Take this back to your people instead: we are at WAR!',
     'Dialogue.declare-war.first-contact': 'Your people are strangers to us, and strangers we do not trust. Prepare for WAR!',
     'Dialogue.declare-war.mobilize': 'Very well, we will mobilize our armies for WAR! You will pay for your foolish pride!',
     'Dialogue.declare-war.provoked': 'You have tried our patience for the last time. Our treaty is at an end, and our armies march on you!',

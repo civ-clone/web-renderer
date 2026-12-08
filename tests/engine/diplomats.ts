@@ -20,6 +20,8 @@ import { BronzeWorking } from '@civ-clone/civ1-science/Advances';
 import ChoiceMeta from '@civ-clone/core-client/ChoiceMeta';
 import { IntelligenceRow } from '@civ-clone/ui-protocol/reports';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
+import Never from '@civ-clone/core-diplomacy/Expiries/Never';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { Peace } from '@civ-clone/library-diplomacy/Declarations';
 import City from '@civ-clone/core-city/City';
 import CityDisaster from '@civ-clone/civ1-city-disaster/Rules/CityDisaster';
@@ -338,6 +340,74 @@ const run = async (): Promise<void> => {
       } with ${ambassador
         .moves()
         .value()} moves, after ${negotiationSteps} steps of talks`
+    );
+  }
+
+  // With Civ1 Enhanced's option off, the meeting is the original's audience (#1746): a leader at peace offers the
+  //  peace again, and a hostile one throws the Diplomat out. Neither is said at a meeting at a border.
+  const said = (negotiation: Negotiation): string[] =>
+      negotiation
+        .interactions()
+        .map((action: any): string =>
+          typeof action.key === 'function'
+            ? `${action.constructor.name}:${action.key()}`
+            : action.constructor.name
+        ),
+    talksWith = (): Negotiation[] =>
+      interactionRegistryInstance
+        .getByPlayers(humanPlayer!, rival)
+        .filter(
+          (interaction): interaction is Negotiation =>
+            interaction instanceof Negotiation
+        ),
+    audienceLines = (negotiation: Negotiation): string[] =>
+      said(negotiation).filter((line) =>
+        ['OfferPeace', 'Dialogue:declare-war.envoy'].includes(line)
+      ),
+    atPeace = (): boolean =>
+      interactionRegistryInstance
+        .getByPlayers(humanPlayer!, rival)
+        .some(
+          (interaction) => interaction instanceof Peace && interaction.active()
+        ),
+    meetAgain = async (): Promise<Negotiation> => {
+      if (!atPeace()) {
+        interactionRegistryInstance.register(
+          new Peace(humanPlayer!, rival, new Never(), ruleRegistryInstance)
+        );
+      }
+
+      const envoy = diplomatAt(beside[1]),
+        before = talksWith();
+
+      await flush();
+      await unitAction(envoy, 'MeetWithLeader', site);
+
+      const [talks] = talksWith().filter(
+        (negotiation) => !before.includes(negotiation)
+      );
+
+      envoy.destroy();
+
+      return talks ?? fail('a second meeting with the king opened no talks');
+    };
+
+  const ordinary = await meetAgain();
+
+  defaultGame.ruleSets.set('civ1-enhanced:diplomats-meet-as-at-borders', false);
+
+  const audience = await meetAgain();
+
+  defaultGame.ruleSets.set('civ1-enhanced:diplomats-meet-as-at-borders', true);
+
+  if (
+    audienceLines(ordinary).length !== 0 ||
+    audienceLines(audience).length !== 1
+  ) {
+    fail(
+      `at peace, a Diplomat's meeting said ${JSON.stringify(
+        said(ordinary)
+      )}, and with the option off ${JSON.stringify(said(audience))}`
     );
   }
 
