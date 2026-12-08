@@ -746,6 +746,15 @@ const COPY_AT = 'copyAt';
 const BOUNDS = 'bounds',
   COPY_SLACK = 1;
 
+/**
+ * How far from where it stands anything of a unit's or a city's marker reaches, at the most, with room to spare, in
+ *  world units: its figures, its flag, what's over it, an aircraft as high as it flies.
+ */
+export const MARKER_REACH = 4;
+
+/** How far from where a marker stands what's over it reaches on the screen, at the most, in the page's pixels. */
+export const MARKER_PIXELS = 160;
+
 // Where a piece of the land, or of what's laid on it, says it casts a shadow, on its `userData`: it does only while
 //  it's near enough what the camera sees to shade it (`shadeLand`).
 const CASTS = 'casts';
@@ -1889,6 +1898,9 @@ export const createStage: StageFactory = (
     if (markersKey !== markerCopiesKey) {
       markerCopies = markersInSight;
       markerCopiesKey = markersKey;
+
+      const ordered = new Set<Object3D>();
+
       [
         ...markers.values(),
         ...walkers.values(),
@@ -1896,12 +1908,21 @@ export const createStage: StageFactory = (
         ...wakes.values(),
         ...shots.values(),
       ].forEach((marker) => {
-        marker.drawn.forEach((drawn) => {
-          markersGroup.remove(drawn);
-          letGoOfSkeletons(drawn);
-        });
-        marker.drawn = copiesOf(marker, markersGroup, markerCopies);
+        // Each kept where it's still wanted (`copiesKept`), as it is, and made only where it's new.
+        marker.drawn = copiesKept(
+          marker,
+          markersGroup,
+          marker.drawn,
+          markerCopies
+        );
+        marker.drawn.forEach((drawn) => ordered.add(drawn));
       });
+      // In the order they'd be in all made afresh, after whatever else is there: where badges overlap, the later's
+      //  over the earlier, and which that is mustn't turn on which copies were kept.
+      markersGroup.children = [
+        ...markersGroup.children.filter((child) => !ordered.has(child)),
+        ...ordered,
+      ];
       walkers.forEach(pose);
       // Posed as they were, mid-stride, not standing for a frame; and those idling, as they were last posed.
       walkers.forEach(({ drawn, rig, posed }) => {
@@ -1928,7 +1949,7 @@ export const createStage: StageFactory = (
       });
       puffs.forEach(shapePuff);
       shots.forEach(tumble);
-      // Copies made afresh, from the kit's materials: those faded, faded again.
+      // The copies made afresh are from the kit's materials: those faded, faded again, with those kept.
       walkers.forEach((walker) => {
         if (walker.opacity < 1) {
           fade(walker.drawn, walker.opacity, walker.faded);
@@ -1980,6 +2001,8 @@ export const createStage: StageFactory = (
     };
   // Whether any plants that sway in the wind were in sight when last drawn.
   let swaySeen = false;
+  // The page's pixels a thing one unit tall stands, one unit deep into the view, as last worked out (`thinPlants`).
+  let focalNow = 1;
 
   const inSight = new Frustum(),
     seenFrom = new Matrix4(),
@@ -2027,6 +2050,7 @@ export const createStage: StageFactory = (
       const focal =
         viewHeight / (2 * Math.tan((camera.fov * Math.PI) / 180 / 2));
 
+      focalNow = focal;
       swaySeen = false;
       overlays.forEach(({ drawn }) => {
         for (const copy of drawn) {
@@ -2097,10 +2121,24 @@ export const createStage: StageFactory = (
         copy.children.forEach(shadeOne);
       }
     },
+    // A unit's or a city's copy, by where it stands, with room for all of it (`MARKER_REACH`): shown only where it's
+    //  seen or could shade something seen, so none of what's on it is gathered to draw (`gatherDrawn`), or walked by
+    //  three.js, where it isn't. A copy's own `visible` is no one else's: what blinks or flashes is a part of it.
+    //  What's over it, its badge and its flag's labels, is as big on the screen however far off, so reaches further
+    //  across the world the further it is (`MARKER_PIXELS`).
+    shadeMarker = (copy: Object3D): void => {
+      piece.center.setFromMatrixPosition(copy.matrixWorld);
+      piece.radius =
+        MARKER_REACH +
+        (MARKER_PIXELS * piece.center.distanceTo(camera.position)) / focalNow;
+      copy.visible = shading.intersectsSphere(piece);
+    },
     shadeLand = (): void => {
       widenedBy(inSight, shadeBy, shading);
       chunks.forEach(({ drawn }) => drawn.forEach(shadeCopy));
       overlays.forEach(({ drawn }) => drawn.forEach(shadeCopy));
+      markers.forEach(({ drawn }) => drawn.forEach(shadeMarker));
+      walkers.forEach(({ drawn }) => drawn.forEach(shadeMarker));
     };
 
   return {
