@@ -14,6 +14,7 @@ i18next.addResources(
     'Dialogue.declare-war.rejected': 'You refuse us? Then we will take what we want by force. This means WAR!',
     'Dialogue.farewell.hostile': 'We have nothing more to say to you. Watch your borders.',
     'Dialogue.handover': 'You respond...',
+    'Dialogue.overruled': 'You are overruled by the Senate. Treaty signed.',
     'Dialogue.welcome.no-peace': 'Greetings from $t(Generic.leader-name, { "leader": "{{interaction.by.civilization.leader._}}", "ns": "default" }), leader of the powerful $t(Generic.civilization-name.plural, { "civilization": "{{interaction.by.civilization._}}", "ns": "default" }).',
     'Dialogue.welcome.peace': 'Greetings from $t(Generic.leader-name, { "leader": "{{interaction.by.civilization.leader._}}", "ns": "default" }), leader of the powerful $t(Generic.civilization-name.nation, { "civilization": "{{interaction.by.civilization._}}", "ns": "default" }). We always enjoy spending time with our good friends $t(Generic.civilization-name.nation, { "civilization": "{{interaction.for.0.civilization._}}", "ns": "default" }).',
     'Dialogue.welcome.vendetta': 'So, you dare show yourselves to $t(Generic.leader-name, { "leader": "{{interaction.by.civilization.leader._}}", "ns": "default" })? The $t(Generic.civilization-name.plural, { "civilization": "{{interaction.by.civilization._}}", "ns": "default" }) have not forgotten your treachery.',

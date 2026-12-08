@@ -407,6 +407,28 @@ const run = async (): Promise<void> => {
 
   expect('Enter accepts', sent, [['chooseFromList', 'accept']]);
 
+  // Under the Republic or Democracy the Senate signs a peace the player refuses (#133): told as the scene, not as the
+  //  leader's words.
+  const overruled = said('overruled');
+
+  reset();
+  step(
+    [
+      ...greeted,
+      answer('Acknowledge', greeting),
+      peace,
+      answer('Decline', peace),
+      overruled,
+    ],
+    [['ok', answer('Acknowledge', overruled)]]
+  );
+
+  expect(
+    'the Senate overruling a refused peace is the scene',
+    [conversation().pop(), replies()],
+    ['(You are overruled by the Senate. Treaty signed.)', ['1OK']]
+  );
+
   // The hand-over at peace: Good bye first, as the engine offers it, then a demand of the player's own. Escape says
   //  Good bye.
   const handover = said('handover');

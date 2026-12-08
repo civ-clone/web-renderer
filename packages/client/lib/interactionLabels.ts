@@ -102,13 +102,14 @@ export const interactionContext = (
   /**
    * Whether `interaction` is the scene rather than anyone's words: an emissary arriving ("An emissary from Germany
    *  wishes to speak with you…"), what an exchange took ("In exchange, the Germans take Bronze Working."), or the
-   *  hand-over to the player ("You respond..."). Said by nobody (#751).
+   *  hand-over to the player ("You respond..."), or the player's own Senate signing the peace they refused ("You are
+   *  overruled by the Senate. Treaty signed.", #133). Said by nobody (#751).
    */
   narrated = (interaction: Interactions): boolean =>
     instanceOf(interaction, 'Initiate') ||
     instanceOf(interaction, 'AdvanceTaken') ||
     (instanceOf(interaction, 'Dialogue') &&
-      (interaction as Dialogue).key === 'handover'),
+      ['handover', 'overruled'].includes((interaction as Dialogue).key)),
   /** A player as the talks name them: their leader, with their title under rules with titles, or failing one, their nation. */
   playerName = (player: Player): string =>
     player.civilization?.leader
