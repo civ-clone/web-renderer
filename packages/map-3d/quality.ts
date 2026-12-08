@@ -30,8 +30,14 @@ export const QUALITY_LEVELS: Readonly<Record<Quality, QualityLevel>> = {
 
 /**
  * How many of the canvas's pixels `quality` draws to each of the page's, on a screen with `device` of its own to each:
- *  its own scale, or the screen's, to `MOST_PIXELS` at the most.
+ *  its own scale, or the screen's, to `MOST_PIXELS` at the most, and never more than the screen's.
  */
-export const pixelRatioFor = (quality: Quality, device: number): number =>
-  QUALITY_LEVELS[quality].scale ??
-  Math.min(MOST_PIXELS, Number.isFinite(device) && device > 0 ? device : 1);
+export const pixelRatioFor = (quality: Quality, device: number): number => {
+  const screen = Math.min(
+    MOST_PIXELS,
+    Number.isFinite(device) && device > 0 ? device : 1
+  );
+
+  // Never more than the screen has, as a page zoomed out has under one to each of its own.
+  return Math.min(QUALITY_LEVELS[quality].scale ?? screen, screen);
+};

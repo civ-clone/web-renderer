@@ -5110,20 +5110,16 @@ export class MapView3D implements MapRenderer {
   #sway(now: number): void {
     this.#stage.blowPlants?.(
       now / 1000,
-      this.#mayIdle() && this.#windy() && this.#orbit.distance <= IDLE_DISTANCE
+      this.#mayIdle() && this.#orbit.distance <= IDLE_DISTANCE
     );
   }
 
-  // Whether the quality has the plants sway (§9.4).
-  #windy(): boolean {
-    return QUALITY_LEVELS[this.#quality()].wind;
-  }
-
-  // The stage told how much to draw: its shadows and its plants. The canvas's pixels are `#resize`'s.
+  // The stage told how much to draw: its shadows, its plants and whether they sway. The canvas's pixels are
+  //  `#resize`'s.
   #applyQuality(): void {
-    const { shadowMap, plants } = QUALITY_LEVELS[this.#quality()];
+    const { shadowMap, plants, wind } = QUALITY_LEVELS[this.#quality()];
 
-    this.#stage.quality?.({ shadowMap, plants });
+    this.#stage.quality?.({ shadowMap, plants, wind });
   }
 
   // Whether another frame's to be drawn for the plants swaying in the wind: any in sight as the map was just drawn
@@ -5132,7 +5128,6 @@ export class MapView3D implements MapRenderer {
   #swaying(): boolean {
     return (
       this.#mayIdle() &&
-      this.#windy() &&
       this.#orbit.distance <= IDLE_DISTANCE &&
       (this.#stage.plantsInSight?.() ?? false)
     );

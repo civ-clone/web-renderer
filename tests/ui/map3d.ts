@@ -294,7 +294,7 @@ const staged: string[] = [],
   workedSet: (HighlightMesh | null)[] = [],
   // Whether the grid's lines are shown, each time the stage was told.
   gridsShown: boolean[] = [],
-  qualitiesSet: { shadowMap: number; plants: number }[] = [],
+  qualitiesSet: { shadowMap: number; plants: number; wind: boolean }[] = [],
   // The square whose unit's drawn under the pointer, as the stage would say, if any; and how far it was asked to look.
   unitUnderPointer: { key: string | null; within: number[] } = {
     key: null,
@@ -3095,25 +3095,12 @@ expect(
       staged.includes('render'),
     ];
 
-    // And on Low the plants are still: drawn close, where they'd sway, the stage is told they don't move.
-    gridded.setOrbit({ ...gridded.orbit(), distance: 5 });
-    blowAsked.length = 0;
-    gridded.portal.render();
-    runFrames(2);
-
-    const stillOnLow = blowAsked.splice(0).map(([, moving]) => moving);
-
     staged.length = 0;
     qualityNow = 'medium';
     qualityListener!();
     runFrames();
 
     const raised = [qualitiesSet.splice(0), sizedAt()];
-
-    gridded.portal.render();
-    runFrames(2);
-
-    const swaysOnMedium = blowAsked.splice(0).map(([, moving]) => moving);
 
     qualityNow = 'high';
     qualityListener!();
@@ -3123,20 +3110,12 @@ expect(
     delete (ownBox as { offsetHeight?: number }).offsetHeight;
 
     expect(
-      'how much is drawn follows Options: everything as it comes; Low, no shadows, a quarter of the plants and three quarters of the page’s pixels, drawn at once; Medium, a 1024 shadow map, six tenths of the plants and the page’s pixels; the plants still on Low, and swaying on Medium',
+      'how much is drawn follows Options: everything as it comes; Low, no shadows, a quarter of the plants, still, and three quarters of the page’s pixels, drawn at once; Medium, a 1024 shadow map, six tenths of the plants and the page’s pixels',
+      [qualityAsItComes, lowered, raised],
       [
-        qualityAsItComes,
-        lowered,
-        raised,
-        stillOnLow.length > 0 && stillOnLow.every((moving) => !moving),
-        swaysOnMedium.some(Boolean),
-      ],
-      [
-        [{ shadowMap: 2048, plants: 1 }],
-        [[{ shadowMap: 0, plants: 0.25 }], ['0.75'], true],
-        [[{ shadowMap: 1024, plants: 0.6 }], ['1']],
-        true,
-        true,
+        [{ shadowMap: 2048, plants: 1, wind: true }],
+        [[{ shadowMap: 0, plants: 0.25, wind: false }], ['0.75'], true],
+        [[{ shadowMap: 1024, plants: 0.6, wind: true }], ['1']],
       ]
     );
 

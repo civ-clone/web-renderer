@@ -84,6 +84,12 @@ expect(
 );
 
 expect(
+  'none draws more pixels than the screen has, as a page zoomed out has under one to each of its own',
+  QUALITIES.map((quality) => pixelRatioFor(quality, 0.5)),
+  [0.5, 0.5, 0.5]
+);
+
+expect(
   'an option’s value that’s no quality is High, and each quality is itself',
   ['low', 'medium', 'high', 'ultra', undefined, 2, null].map(qualityFor),
   ['low', 'medium', 'high', 'high', 'high', 'high', 'high']

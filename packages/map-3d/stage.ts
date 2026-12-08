@@ -84,7 +84,12 @@ import {
   SWIMMER_NUMBERS,
   WonderModel,
 } from './overlay/overlayMesh';
-import { plantMatrices, plantMatrix, plantsKept } from './overlay/thinning';
+import {
+  PLANTS_THIN_LEAST,
+  plantMatrices,
+  plantMatrix,
+  plantsKept,
+} from './overlay/thinning';
 import {
   SWIM_FOAM,
   SWIM_REACH,
@@ -164,12 +169,12 @@ export interface Stage {
    */
   setOverlay(i: number, j: number, mesh: OverlayMesh | null): void;
   /** Whether the grid's lines are drawn over the land (`grid.ts`), as the player's chosen: they're not, as it comes. */
-  /**
-   * How much is drawn (`quality.ts`): the sun's shadow map, so many texels across, or none for no shadows; and the share
-   *  of the plants a set's models draw that's drawn at the most.
-   */
-  quality?(quality: { shadowMap: number; plants: number }): void;
   showGrid?(shown: boolean): void;
+  /**
+   * How much is drawn (`quality.ts`): the sun's shadow map, so many texels across, or none for no shadows; the share of
+   *  the plants a set's models draw that's drawn at the most; and whether the plants sway in the wind (`blowPlants`).
+   */
+  quality?(quality: { shadowMap: number; plants: number; wind: boolean }): void;
   /**
    * What's marked on the square `key` (`x,y`), standing at `at` (`u`, height, `v`), drawn at every copy of the world:
    *  one marked before is replaced, and nothing takes it away.
@@ -2083,7 +2088,10 @@ export const createStage: StageFactory = (
           shares.set(mesh.instanceMatrix, share);
         }
 
-        mesh.count = Math.ceil(all * share * plantShare);
+        // Never fewer than the fewest they're thinned to by distance: from far off they're the wood's colour.
+        mesh.count = Math.ceil(
+          all * Math.max(PLANTS_THIN_LEAST, share * plantShare)
+        );
       });
     };
   // Whether any plants that sway in the wind were in sight when last drawn.
@@ -2091,7 +2099,8 @@ export const createStage: StageFactory = (
 
   // The share of a set's plants drawn at the most, and whether the sun's shadows are drawn (`Stage#quality`).
   let plantShare = 1,
-    shadows = true;
+    shadows = true,
+    windy = true;
 
   // The page's pixels a thing one unit tall stands, one unit deep into the view, as last drawn.
   let focal = 0;
@@ -2341,15 +2350,20 @@ export const createStage: StageFactory = (
       renderer.render(scene, camera);
     },
     clearCloud: (now, seconds): boolean => water.clear(now, seconds),
-    quality: ({ shadowMap, plants }): void => {
+    quality: ({ shadowMap, plants, wind }): void => {
       plantShare = plants;
+      windy = wind;
       shadows = shadowMap > 0;
       sun.castShadow = shadows;
 
-      if (shadows && sun.shadow.mapSize.x !== shadowMap) {
+      if (shadows) {
         sun.shadow.mapSize.set(shadowMap, shadowMap);
-        // Drawn into a map of the new size: three.js makes it as it next draws.
-        sun.shadow.map?.dispose();
+      }
+
+      // The map let go of where it's no longer drawn into, or is another size now: three.js makes one as it next
+      //  draws shadows.
+      if (sun.shadow.map !== null && sun.shadow.map.width !== shadowMap) {
+        sun.shadow.map.dispose();
         sun.shadow.map = null;
       }
     },
@@ -3050,7 +3064,7 @@ export const createStage: StageFactory = (
       water.move(seconds, moving);
     },
     blowPlants: (seconds, moving): void => {
-      blow(wind, seconds, moving);
+      blow(wind, seconds, moving, windy);
     },
     plantsInSight: (): boolean => swaySeen,
     idleSpecials: (keys, seconds): boolean => {
