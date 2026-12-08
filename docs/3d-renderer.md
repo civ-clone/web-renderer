@@ -3342,7 +3342,7 @@ mapEvent:
 | Shadows                   | none         | one map, 1024    | one map, 2048             |
 | Vegetation                | 25%, no wind | 60%              | 100%                      |
 | Terrain points per square | 4            | 8                | 8, finer up close         |
-| Post                      | FXAA         | MSAA 4×          | MSAA 4× + SSAO            |
+| Post                      | MSAA         | MSAA             | MSAA + SSAO (not built)   |
 
 - **The first game** times how fast the map draws, and draws less where that's slow (`MapView3D#measured`, decided by
   `nextTrial` in `quality.ts`). High, which is all the map drew before there were any, is what it comes with.
