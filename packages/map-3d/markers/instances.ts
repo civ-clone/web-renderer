@@ -3,7 +3,7 @@
 //  same material is drawn in one draw call, where each was a draw call of its own, as the camera sees them and again
 //  for the sun's shadows. Each is still a mesh in its marker, placed, copied, walked, blinked and faded as before, but
 //  on a layer of its own (`MARKER_LAYER`) that the camera doesn't draw. The stage gathers them as it draws
-//  (`gatherDrawn`), and draws those the camera sees, or that cast a shadow the sun's shadow map covers
+//  (`gatherCopies`), and draws those the camera sees, or that cast a shadow the sun's shadow map covers
 //  (`MarkerInstances#draw`).
 //
 // A unit's figures that play a clip are skinned, each posed its own way, so they stay on the camera's layer and are
@@ -67,6 +67,106 @@ export const gatherDrawn = (root: Object3D): Drawn => {
   return { sprites, meshes };
 };
 
+// What of a copy could be gathered, each with what it's in, itself first, up to the copy: found once, as walking all of
+//  every copy each frame was a sixth of a frame's work far out on a late game.
+type Part<T> = { object: T; within: Object3D[] };
+type Parts = { sprites: Part<Sprite>[]; meshes: Part<Mesh>[] };
+
+const partsOf = new WeakMap<Object3D, Parts>(),
+  partsIn = (copy: Object3D): Parts => {
+    const had = partsOf.get(copy);
+
+    if (had !== undefined) {
+      return had;
+    }
+
+    const parts: Parts = { sprites: [], meshes: [] };
+
+    copy.traverse((object) => {
+      const within: Object3D[] = [];
+
+      for (
+        let at: Object3D | null = object;
+        at !== null && at !== copy;
+        at = at.parent
+      ) {
+        within.push(at);
+      }
+
+      if (object instanceof Sprite) {
+        parts.sprites.push({ object, within });
+      } else if (
+        (object as Mesh).isMesh &&
+        !(object as InstancedMesh).isInstancedMesh
+      ) {
+        parts.meshes.push({ object: object as Mesh, within });
+      }
+    });
+    partsOf.set(copy, parts);
+
+    return parts;
+  },
+  shown = ({ within }: Part<Object3D>): boolean => {
+    for (let index = 0; index < within.length; index++) {
+      if (!within[index]!.visible) {
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+/**
+ * What's shown in `root`'s children to draw together, as `gatherDrawn` finds it, in the same order, without walking
+ *  each of them every time: what a child's made of is looked for once, the first time it's gathered, so it's for
+ *  children that nothing's added to or taken from after (a marker's copies are made whole, and made again to change).
+ *  Whether each is shown, on its layer, in a material shown, is asked every time. A child that `models`
+ *  returns false for has only its badges gathered, not its meshes.
+ */
+export const gatherCopies = (
+  root: Object3D,
+  models: (copy: Object3D) => boolean = () => true
+): Drawn => {
+  const sprites: Sprite[] = [],
+    meshes: Mesh[] = [];
+
+  if (!root.visible) {
+    return { sprites, meshes };
+  }
+
+  root.children.forEach((copy) => {
+    if (!copy.visible) {
+      return;
+    }
+
+    const parts = partsIn(copy);
+
+    parts.sprites.forEach((part) => {
+      if (shown(part) && isBadge(part.object)) {
+        sprites.push(part.object);
+      }
+    });
+
+    if (!models(copy)) {
+      return;
+    }
+
+    parts.meshes.forEach((part) => {
+      const mesh = part.object;
+
+      if (
+        shown(part) &&
+        mesh.layers.isEnabled(MARKER_LAYER) &&
+        [mesh.material].flat().some((material) => material.visible)
+      ) {
+        meshes.push(mesh);
+      }
+    });
+  });
+
+  return { sprites, meshes };
+};
+
 /** Whether `mesh` can be drawn as an instance of others like it: not skinned, in one material, solid. */
 export const batchable = (mesh: Mesh): boolean =>
   !(mesh as { isSkinnedMesh?: boolean }).isSkinnedMesh &&
@@ -110,7 +210,7 @@ export class MarkerInstances {
   }
 
   /**
-   * Draws `meshes` (`gatherDrawn`) as instances: those `camera` sees, or that cast a shadow `shadow` (the sun's shadow
+   * Draws `meshes` (`gatherCopies`) as instances: those `camera` sees, or that cast a shadow `shadow` (the sun's shadow
    *  camera, aimed) covers, each with others like it (`batchKey`). One that can't be drawn so (`batchable`) is put on
    *  the camera's layer too, to be drawn as a mesh of its own. A batch with none drawn in it is hidden, and let go of
    *  once it's had none for `KEEP` ms, `now` being the time. The world's matrices as they are: the caller works them

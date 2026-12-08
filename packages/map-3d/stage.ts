@@ -115,7 +115,7 @@ import shadowSides, {
   widenedBy,
 } from './shadowFit';
 import Badges from './markers/badges';
-import MarkerInstances, { gatherDrawn } from './markers/instances';
+import MarkerInstances, { gatherCopies } from './markers/instances';
 import { smokeMaterials, smokeMeshes } from './smoke';
 import { YieldMesh } from './yields';
 import {
@@ -782,7 +782,9 @@ const BOUNDS = 'bounds',
 
 /**
  * How far from where it stands anything of a unit's or a city's marker reaches, at the most, with room to spare, in
- *  world units: its figures, its flag, what's over it, an aircraft as high as it flies.
+ *  world units: its figures, its flag, what's over it, an aircraft as high as it flies and as far as it flies over the
+ *  square it attacks, the next one. Its models are judged too small to draw by it too (`shadeMarker`), so whatever
+ *  comes to carry a marker's figures further from where it stands than this has to widen it.
  */
 export const MARKER_REACH = 4;
 
@@ -796,6 +798,8 @@ export const MARKER_SHARE = 0.25;
 // Where a piece of the land, or of what's laid on it, says it casts a shadow, on its `userData`: it does only while
 //  it's near enough what the camera sees to shade it (`shadeLand`).
 const CASTS = 'casts';
+// On a marker's copy: whether any of its models could be big enough on the screen to be drawn (`shadeMarker`).
+const MODELS = 'models';
 
 // Which drawn copies of what's laid on the land have plants that sway in the wind, as its `userData` says, and which
 //  plants' materials sway, as theirs says (`wind.ts`).
@@ -2221,7 +2225,7 @@ export const createStage: StageFactory = (
       }
     },
     // A unit's or a city's copy, by where it stands, with room for all of it (`MARKER_REACH`): shown only where it's
-    //  seen or could shade something seen, so none of what's on it is gathered to draw (`gatherDrawn`), or walked by
+    //  seen or could shade something seen, so none of what's on it is gathered to draw (`gatherCopies`), or walked by
     //  three.js, where it isn't. A copy's own `visible` is no one else's: what blinks or flashes is a part of it.
     //  What's over it, its badge and its flag's labels, is as big on the screen however far off, so reaches further
     //  across the world the further it is (`MARKER_SHARE`).
@@ -2234,6 +2238,12 @@ export const createStage: StageFactory = (
           Math.tan((camera.fov * Math.PI) / 180 / 2) *
           piece.center.distanceTo(camera.position);
       copy.visible = shading.intersectsSphere(piece);
+      // Whether any of its models could be big enough on the screen to be drawn (`modelSeen`), by the nearest any
+      //  could be: where none could, they aren't gathered at all, only what's over them (`gatherCopies`).
+      copy.userData[MODELS] = modelSeen(
+        depthOf(piece.center) - MARKER_REACH,
+        focal
+      );
     },
     // Whether a marker's mesh casts its shadow now: not once it's small on the screen (`shadowSeen`).
     castsNow = (mesh: Mesh): boolean =>
@@ -2304,7 +2314,10 @@ export const createStage: StageFactory = (
       shadeLand();
       // What the markers draw together, gathered at once: their badges, and their meshes as instances, as the camera
       //  sees them and the sun's shadows fall.
-      const drawn = gatherDrawn(markersGroup);
+      const drawn = gatherCopies(
+        markersGroup,
+        (copy) => copy.userData[MODELS] !== false
+      );
 
       badges.draw(drawn.sprites, camera);
       instances.draw(

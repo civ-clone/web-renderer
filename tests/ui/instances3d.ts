@@ -32,6 +32,7 @@ import MarkerInstances, {
   MARKER_LAYER,
   batchKey,
   batchable,
+  gatherCopies,
   gatherDrawn,
   instanced,
 } from '@civ-clone/ui-map-3d/markers/instances';
@@ -244,6 +245,65 @@ expect(
   ],
   // The first, second, rival, shaded and away markers' figures (with their stands, one mesh each).
   [true, true, 5, false]
+);
+
+const copied = gatherCopies(world),
+  part = meshesIn(first)[0]!.parent!,
+  same = (): boolean[] => {
+    const walked = gatherDrawn(world),
+      remembered = gatherCopies(world);
+
+    return [
+      walked.sprites.length === remembered.sprites.length &&
+        walked.sprites.every((sprite, at) => sprite === remembered.sprites[at]),
+      walked.meshes.length === remembered.meshes.length &&
+        walked.meshes.every((mesh, at) => mesh === remembered.meshes[at]),
+    ];
+  };
+
+expect(
+  'gathered from what each marker’s remembered to be made of, it’s what a walk of them all finds, in the same order',
+  [
+    copied.sprites.length > 0,
+    copied.sprites.every((sprite, at) => sprite === drawn.sprites[at]),
+    copied.sprites.length === drawn.sprites.length,
+    copied.meshes.every((mesh, at) => mesh === drawn.meshes[at]),
+    copied.meshes.length,
+  ],
+  [true, true, true, true, 5]
+);
+
+part.visible = false;
+
+const partHidden = [...same(), gatherCopies(world).meshes.length];
+
+part.visible = true;
+first.visible = false;
+
+const markerHidden = [...same(), gatherCopies(world).meshes.length];
+
+first.visible = true;
+
+expect(
+  'what’s shown is asked every time: a part hidden since isn’t gathered, nor a marker hidden, and each is again once shown',
+  [partHidden, markerHidden, [...same(), gatherCopies(world).meshes.length]],
+  [
+    [true, true, 4],
+    [true, true, 4],
+    [true, true, 5],
+  ]
+);
+
+const badgesOnly = gatherCopies(world, (copy) => copy !== first);
+
+expect(
+  'a marker whose models are too small to draw has only its badges gathered',
+  [
+    badgesOnly.sprites.length === drawn.sprites.length,
+    badgesOnly.meshes.length,
+    meshesIn(first).some((mesh) => badgesOnly.meshes.includes(mesh)),
+  ],
+  [true, 4, false]
 );
 
 const instances = new MarkerInstances(),
