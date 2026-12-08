@@ -14,7 +14,7 @@
 //   --uncapped       frames as fast as they'll come, for what a frame costs past the display's 60 a second
 //   --dsf 2          the display's pixels to a CSS pixel
 //   --size 1880x800  the window
-//   --only a,b       only these: load, still, pan, byShader, zoomOut, stillFar, panFar, byShaderFar, turn, zoomIn,
+//   --only a,b       only these, with load: still, pan, byShader, zoomOut, stillFar, panFar, byShaderFar, turn, zoomIn,
 //                    stillNear, panNear
 //   --profile dir    a .cpuprofile of each, for `tools/cpu-profile-summary.js`
 //   --shots dir      a screenshot as it opens and zoomed out, to compare before and after a change
@@ -283,7 +283,8 @@ const launch = async () => {
 
   const stop = () => {
     stops.delete(stop);
-    child.kill();
+    // At once: it has nothing to save, and its profile's taken away next.
+    child.kill('SIGKILL');
 
     try {
       fs.rmSync(profile, {
@@ -328,14 +329,26 @@ const launch = async () => {
     socket.onerror = reject;
   });
 
-  // Whatever's still asked when the page's socket closes, a crashed tab's say, is answered with that.
-  socket.onclose = () => {
-    waiting.forEach(({ reject }) => reject(new Error('Chrome went away')));
+  // Whatever's still asked when Chrome goes, or its tab crashes, is answered with that, and so is whatever's asked
+  // after.
+  let gone = null;
+
+  const lost = (why) => {
+    gone ??= why;
+    waiting.forEach(({ reject }) => reject(new Error(gone)));
     waiting.clear();
   };
 
+  socket.onclose = () => lost('Chrome went away');
+
   const send = (method, params = {}, sessionId = undefined) =>
     new Promise((resolve, reject) => {
+      if (gone !== null) {
+        reject(new Error(gone));
+
+        return;
+      }
+
       const id = ++nextId,
         late = setTimeout(() => {
           waiting.delete(id);
@@ -364,6 +377,12 @@ const launch = async () => {
 
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
+
+    if (message.method === 'Inspector.targetCrashed') {
+      lost('the tab crashed');
+
+      return;
+    }
 
     if (message.id && waiting.has(message.id)) {
       const { resolve, reject } = waiting.get(message.id);
@@ -444,6 +463,7 @@ const launch = async () => {
   };
 
   return {
+    gone: () => gone !== null,
     problems,
     workers,
     send,
@@ -481,9 +501,19 @@ const launch = async () => {
   };
 };
 
+// Waits for `check` to give something, for up to `timeout` by the clock. A check that throws in the page is asked
+// again; with Chrome gone, or not answering, there's no more to wait for.
 const until = async (page, check, { timeout = 60_000, every = 100 } = {}) => {
-  for (let waited = 0; waited < timeout; waited += every) {
-    const value = await page.run(check).catch(() => null);
+  const by = Date.now() + timeout;
+
+  while (Date.now() < by) {
+    const value = await page.run(check).catch((error) => {
+      if (page.gone() || /^no answer to /.test(error.message)) {
+        throw error;
+      }
+
+      return null;
+    });
 
     if (value) {
       return value;
@@ -677,7 +707,32 @@ const drag = async (page, from, to, ms) => {
     await sleep(16);
   }
 
+  // Held still before it's let go, so the map doesn't glide on and is left where the drag put it.
+  await sleep(150);
   await page.mouse('mouseReleased', to[0], to[1]);
+};
+
+// The wheel turned as far as the map zooms, out or in. One turn of the wheel zooms only so far, however much it's
+// turned (`WheelTurn` in `mapGestures.ts`), and a pause starts another: so several turns, each more than one takes,
+// with a pause between. It always ends as far out or in as the map goes, whatever a slow frame does to the pauses,
+// so what's measured after it is at the same distance in every run.
+const wheel = async (page, deltaY) => {
+  for (let turn = 0; turn < 4; turn++) {
+    for (let step = 0; step < 14; step++) {
+      await page.send('Input.dispatchMouseEvent', {
+        type: 'mouseWheel',
+        x: WIDTH / 2,
+        y: HEIGHT / 2,
+        deltaX: 0,
+        deltaY,
+      });
+      await sleep(40);
+    }
+
+    await sleep(500);
+  }
+
+  await sleep(1500);
 };
 
 const pan = async (page) => {
@@ -846,23 +901,12 @@ const main = async () => {
     await record(page, 'pan', () => pan(page), results);
     await breakdown(page, 'byShader', results);
 
-    // Out as far as it goes, by the wheel.
+    // Out as far as it goes, by the wheel (`wheel`).
     await record(
       page,
       'zoomOut',
       async () => {
-        for (let step = 0; step < 40; step++) {
-          await page.send('Input.dispatchMouseEvent', {
-            type: 'mouseWheel',
-            x: WIDTH / 2,
-            y: HEIGHT / 2,
-            deltaX: 0,
-            deltaY: 240,
-          });
-          await sleep(50);
-        }
-
-        await sleep(1500);
+        await wheel(page, 240);
       },
       results,
       true
@@ -886,18 +930,7 @@ const main = async () => {
       page,
       'zoomIn',
       async () => {
-        for (let step = 0; step < 40; step++) {
-          await page.send('Input.dispatchMouseEvent', {
-            type: 'mouseWheel',
-            x: WIDTH / 2,
-            y: HEIGHT / 2,
-            deltaX: 0,
-            deltaY: -240,
-          });
-          await sleep(50);
-        }
-
-        await sleep(1500);
+        await wheel(page, -240);
       },
       results,
       true

@@ -3292,13 +3292,14 @@ debug mode.
   |                              | Draw calls | Triangles | Script a frame |
   | ---------------------------- | ---------- | --------- | -------------- |
   | As played, at the first zoom | 266        | 2.0M      | 3 ms           |
-  | As played, zoomed out        | 869        | 7.6M      | 7 ms           |
-  | Revealed, at the first zoom  | 586        | 5.9M      | 8 ms           |
-  | Revealed, zoomed out         | 3,294      | 34M       | 34 ms          |
+  | As played, zoomed right out  | 1,224      | 11.3M     | 8 ms           |
+  | Revealed, at the first zoom  | 585        | 5.9M      | 8 ms           |
+  | Revealed, zoomed right out   | 4,441      | 47M       | 41 ms          |
 
-  - Revealed and zoomed out it's well over budget, at about 23 frames a second. Over half its triangles are the
-    sun's shadow pass: the plants' (11.5M in 760 draw calls) and the land's (7.2M, in 249 chunks where 66 are on the
-    screen). Its script time is three.js's own, walking a scene of thousands of objects each frame.
+  - Revealed and zoomed right out it's well over budget, at about 23 frames a second. Over half its triangles are
+    the sun's shadow pass (27M): the plants' (16.5M in 1,003 draw calls) and the land's and what's laid on it (9.6M
+    in 332, where 102 chunks are on the screen). Its script time is three.js's own, walking a scene of thousands of
+    objects each frame.
 
 ---
 
