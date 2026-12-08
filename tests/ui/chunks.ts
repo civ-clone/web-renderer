@@ -2,7 +2,8 @@
 //  - the chunks divide the world's period exactly;
 //  - a point two chunks share has the same place, height and normal in both, across the world's wrap too;
 //  - every normal is a unit, and faces up;
-//  - a change to a square reaches the chunks round it, and only those, taken round the world's period.
+//  - a change to a square reaches the chunks round it, and only those, taken round the world's period;
+//  - a chunk that's flat and the same all over is drawn as a fan that covers it, and no other is.
 
 import topologyFor, { Topology } from '@civ-clone/ui-client/lib/topologyFor';
 import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';
@@ -14,6 +15,7 @@ import {
   buildChunk,
   chunkGrid,
   chunksNear,
+  flatIndices,
 } from '@civ-clone/ui-map-3d/terrain/chunks';
 import { Stage } from '@civ-clone/ui-map-3d/stage';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
@@ -539,6 +541,131 @@ ids.forEach((topologyId) => {
       differ.filter((key) => !rebuilt.has(key)),
     ],
     [true, true, true, []]
+  );
+});
+
+// A flat chunk's fan: every triangle faces up, they cover the chunk once, and every step along its border is a
+//  triangle's edge, so it meets the next chunk's points one for one.
+[
+  [4, 3],
+  [5, 5],
+  [2, 2],
+].forEach(([stepsU, stepsV]) => {
+  const fan = flatIndices(stepsU!, stepsV!),
+    columns = stepsU! + 1,
+    place = (index: number): [number, number] => [
+      index % columns,
+      Math.floor(index / columns),
+    ],
+    triangles = Array.from({ length: fan.length / 3 }, (_, at) =>
+      [fan[at * 3]!, fan[at * 3 + 1]!, fan[at * 3 + 2]!].map(place)
+    ),
+    // Twice each triangle's area, over 0 where it's wound as a cell's are: (0, 0), (0, 1), (1, 0).
+    doubled = triangles.map(
+      ([a, b, c]) =>
+        (c![0] - a![0]) * (b![1] - a![1]) - (b![0] - a![0]) * (c![1] - a![1])
+    ),
+    edges = new Set(
+      triangles.map(([, from, to]) => `${from!.join(',')}>${to!.join(',')}`)
+    ),
+    border = [
+      ...Array.from({ length: stepsV! }, (_, b) => `0,${b}>0,${b + 1}`),
+      ...Array.from(
+        { length: stepsU! },
+        (_, a) => `${a},${stepsV}>${a + 1},${stepsV}`
+      ),
+      ...Array.from(
+        { length: stepsV! },
+        (_, b) => `${stepsU},${stepsV! - b}>${stepsU},${stepsV! - b - 1}`
+      ),
+      ...Array.from(
+        { length: stepsU! },
+        (_, a) => `${stepsU! - a},0>${stepsU! - a - 1},0`
+      ),
+    ];
+
+  expect(
+    `a flat chunk ${stepsU} by ${stepsV}: its fan's triangles face up, cover it once, and take in every step of its border`,
+    [
+      doubled.every((each) => each > 0),
+      doubled.reduce((sum, each) => sum + each, 0),
+      border.filter((edge) => !edges.has(edge)),
+      triangles.length,
+    ],
+    [true, 2 * stepsU! * stepsV!, [], 2 * (stepsU! + stepsV!)]
+  );
+});
+
+ids.forEach((topologyId) => {
+  const topology = topologyFor({ width, height, topologyId }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    grid = chunkGrid(layout, height, { size: 5, perUnit: 3 }),
+    all = (relief: ReturnType<typeof createRelief>): ChunkMesh[] =>
+      Array.from({ length: grid.chunksU * grid.chunksV }, (_, at) =>
+        buildChunk(
+          grid,
+          relief,
+          at % grid.chunksU,
+          Math.floor(at / grid.chunksU)
+        )
+      ),
+    fan = flatIndices(grid.stepsU, grid.stepsV),
+    cells = grid.stepsU * grid.stepsV * 6,
+    unseen = all(
+      createRelief({
+        layout,
+        source: {
+          ...sourceFor(topology),
+          terrainAt: () => 'Unknown',
+          waterAt: () => false,
+        },
+      })
+    ),
+    // One square seen, in the world's first corner.
+    oneSeen = all(
+      createRelief({
+        layout,
+        source: {
+          ...sourceFor(topology),
+          terrainAt: (x, y) => (x === 1 && y === 1 ? 'Hills' : 'Unknown'),
+          waterAt: () => false,
+        },
+      })
+    ),
+    seen = all(createRelief({ layout, source: sourceFor(topology) }));
+
+  expect(
+    `${topologyId}: every chunk of a world never seen is flat, and drawn as a fan`,
+    [
+      unseen.every(({ flat }) => flat),
+      unseen.every(
+        ({ indices }) =>
+          JSON.stringify([...indices]) === JSON.stringify([...fan])
+      ),
+    ],
+    [true, true]
+  );
+  expect(
+    `${topologyId}: with one square seen, the chunk it's in is drawn a cell at a time, and some far from it are still flat`,
+    [
+      oneSeen[0]!.flat,
+      oneSeen[0]!.indices.length,
+      oneSeen.some(({ flat }) => flat),
+      oneSeen.every(
+        ({ flat, indices }) => indices.length === (flat ? fan.length : cells)
+      ),
+    ],
+    [false, cells, true, true]
+  );
+  expect(
+    `${topologyId}: no chunk of a world all seen is flat`,
+    seen.filter(({ flat }) => flat).length,
+    0
   );
 });
 

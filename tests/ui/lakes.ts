@@ -429,6 +429,7 @@ ids.forEach((topologyId) => {
     mouth: new Uint8Array(9),
     unseen: new Float32Array(9),
     indices: new Uint32Array(0),
+    flat: false,
     river: null,
   };
 
