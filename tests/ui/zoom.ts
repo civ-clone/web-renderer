@@ -26,10 +26,12 @@ import GameOptionsRegistry, {
 import GameOptions, {
   unitSizeRow,
   gridRows,
+  qualityRows,
   walkRows,
 } from '@civ-clone/ui-menus/components/GameOptions';
 import {
   MAP3D_GRID_OPTION,
+  MAP3D_QUALITY_OPTION,
   MAP3D_RIVALS_WALK_OPTION,
   MAP3D_UNIT_SIZE_OPTION,
   MAP3D_WALKS_OPTION,
@@ -836,6 +838,47 @@ const run = async (): Promise<void> => {
       "Options has whether the 3D map draws its grid's lines, under ?3d=1 only: not at first, kept as chosen, and as chosen opened again",
       [gridRows('').length, grid.length, gridFirst, gridChosen, gridReopened],
       [0, 1, ['checkbox', false], true, true]
+    );
+
+    // How much the 3D map draws: only under `?3d=1`, everything as it comes, and kept as it's chosen. A quality the
+    //  page doesn't know is everything.
+    const quality = qualityRows('?3d=1'),
+      qualitySelect = quality[0]?.querySelector('select') as HTMLSelectElement,
+      qualityFirst = [
+        [...qualitySelect.querySelectorAll('option')].map(({ value }) => value),
+        qualitySelect.value,
+      ];
+
+    // As the test's DOM keeps a select's choice: by the attribute.
+    qualitySelect.querySelectorAll('option').forEach((option) => {
+      option.toggleAttribute('selected', option.value === 'low');
+    });
+    qualitySelect.dispatchEvent(new Event('change'));
+
+    const qualityChosen = options.get(MAP3D_QUALITY_OPTION),
+      qualityReopened = (
+        qualityRows('?3d=1')[0]?.querySelector('select') as HTMLSelectElement
+      ).value;
+
+    options.set(MAP3D_QUALITY_OPTION, 'ultra');
+
+    const qualityUnknown = (
+      qualityRows('?3d=1')[0]?.querySelector('select') as HTMLSelectElement
+    ).value;
+
+    options.set(MAP3D_QUALITY_OPTION, 'high');
+
+    expect(
+      'Options has how much the 3D map draws, under ?3d=1 only: Low, Medium or High, High at first, kept as chosen, as chosen opened again, and High for a quality it doesn’t know',
+      [
+        qualityRows('').length,
+        quality.length,
+        qualityFirst,
+        qualityChosen,
+        qualityReopened,
+        qualityUnknown,
+      ],
+      [0, 1, [['low', 'medium', 'high'], 'high'], 'low', 'low', 'high']
     );
 
     // Changed elsewhere with Options open, as `g` on the map does: its tick follows, until Options is closed.

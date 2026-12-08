@@ -13,11 +13,14 @@ import build from '@civ-clone/ui-client/lib/build';
 import hostedModelSets from '@civ-clone/ui-models-hosted';
 import {
   MAP3D_GRID_OPTION,
+  MAP3D_QUALITY_OPTION,
   MAP3D_RIVALS_WALK_OPTION,
   MAP3D_UNIT_SIZE_OPTION,
   MAP3D_WALKS_OPTION,
   map3dAsked,
   map3dModelsAsked,
+  Quality,
+  qualityFor,
   unitSizeFor,
   walkSpeedFor,
 } from '@civ-clone/ui-client/lib/map3dOptions';
@@ -410,6 +413,17 @@ export const makeMapView = (
         onChange: (changed: () => void): (() => void) =>
           options.onChange((key): void => {
             if (key === MAP3D_GRID_OPTION) {
+              changed();
+            }
+          }),
+      },
+      // How much is drawn (docs/3d-renderer.md §9.4), changed in Options as the game goes on.
+      quality: {
+        get: (): Quality =>
+          qualityFor(options.get(MAP3D_QUALITY_OPTION, 'high')),
+        onChange: (changed: () => void): (() => void) =>
+          options.onChange((key): void => {
+            if (key === MAP3D_QUALITY_OPTION) {
               changed();
             }
           }),

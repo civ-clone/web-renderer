@@ -72,6 +72,8 @@ import {
   zoomed,
 } from './camera/orbit';
 import prefersReducedMotion from '@civ-clone/ui-map/lib/reducedMotion';
+import { Quality } from '@civ-clone/ui-client/lib/map3dOptions';
+import { QUALITY_LEVELS, pixelRatioFor } from './quality';
 import { UnitMarkerMode } from '@civ-clone/ui-map/components/Map/UnitMarker';
 import CameraInput from './camera/CameraInput';
 import { framed, screenBox } from './camera/frame';
@@ -670,6 +672,9 @@ export class MapView3D implements MapRenderer {
   #modelsArrived = false;
   #stopUnitSize: () => void = (): void => {};
   #stopGrid: () => void = (): void => {};
+  // How much is drawn, as the player chose it (`quality.ts`), and no longer told of it changing in Options.
+  #quality: () => Quality = (): Quality => 'high';
+  #stopQuality: () => void = (): void => {};
   #toggleGrid: () => void = (): void => {};
   // No longer told of how units move changing in Options, nor of less motion being asked for or no longer (#1340).
   #stopWalksChanged: () => void = (): void => {};
@@ -812,6 +817,9 @@ export class MapView3D implements MapRenderer {
     this.#bannersPaintedFor = this.#bannersFor();
     // The grid's lines, where the player's asked for them (§4.6): drawn over the land as it's built.
     this.#stage.showGrid?.(deps.grid?.get() ?? false);
+    // And as much drawn as the player's asked for (§9.4).
+    this.#quality = (): Quality => deps.quality?.get() ?? 'high';
+    this.#applyQuality();
     this.#land.queueAll(...this.#focus());
     // How the unit awaiting orders is marked, and in what colour, as the page says now, before anything's marked.
     this.#markerMode = deps.unitMarker ?? ((): UnitMarkerMode => 'ring');
@@ -883,6 +891,16 @@ export class MapView3D implements MapRenderer {
       deps.grid?.onChange((): void => {
         if (!this.#disposed) {
           this.#stage.showGrid?.(deps.grid?.get() ?? false);
+          this.#draw();
+        }
+      }) ?? ((): void => {});
+    // And as much drawn as Options asks for now: the canvas sized again, as its pixels may have changed.
+    this.#stopQuality =
+      deps.quality?.onChange((): void => {
+        if (!this.#disposed) {
+          this.#applyQuality();
+          this.#size = '';
+          this.#resize();
           this.#draw();
         }
       }) ?? ((): void => {});
@@ -1231,6 +1249,7 @@ export class MapView3D implements MapRenderer {
 
     this.#stopUnitSize();
     this.#stopGrid();
+    this.#stopQuality();
     this.#stopWalksChanged();
     this.#stopMotionChanged();
     this.#stopArtChanged();
@@ -5091,8 +5110,20 @@ export class MapView3D implements MapRenderer {
   #sway(now: number): void {
     this.#stage.blowPlants?.(
       now / 1000,
-      this.#mayIdle() && this.#orbit.distance <= IDLE_DISTANCE
+      this.#mayIdle() && this.#windy() && this.#orbit.distance <= IDLE_DISTANCE
     );
+  }
+
+  // Whether the quality has the plants sway (§9.4).
+  #windy(): boolean {
+    return QUALITY_LEVELS[this.#quality()].wind;
+  }
+
+  // The stage told how much to draw: its shadows and its plants. The canvas's pixels are `#resize`'s.
+  #applyQuality(): void {
+    const { shadowMap, plants } = QUALITY_LEVELS[this.#quality()];
+
+    this.#stage.quality?.({ shadowMap, plants });
   }
 
   // Whether another frame's to be drawn for the plants swaying in the wind: any in sight as the map was just drawn
@@ -5101,6 +5132,7 @@ export class MapView3D implements MapRenderer {
   #swaying(): boolean {
     return (
       this.#mayIdle() &&
+      this.#windy() &&
       this.#orbit.distance <= IDLE_DISTANCE &&
       (this.#stage.plantsInSight?.() ?? false)
     );
@@ -5445,8 +5477,10 @@ export class MapView3D implements MapRenderer {
     const parent = this.#canvas.parentElement,
       width = parent?.offsetWidth ?? 0,
       height = parent?.offsetHeight ?? 0,
-      ratio = window.devicePixelRatio || 1,
-      size = `${width}×${height}@${ratio}`;
+      device = window.devicePixelRatio || 1,
+      // As many of the canvas's pixels to each of the page's as the quality draws (§9.4).
+      ratio = pixelRatioFor(this.#quality(), device),
+      size = `${width}×${height}@${ratio}/${device}`;
 
     if (width === 0 || height === 0 || size === this.#size) {
       return;
@@ -5465,9 +5499,10 @@ export class MapView3D implements MapRenderer {
         top: `${this.#canvas.offsetTop || 0}px`,
         width: `${width}px`,
       });
-      this.#bannerCanvas.width = Math.round(width * ratio);
-      this.#bannerCanvas.height = Math.round(height * ratio);
-      this.#bannerRatio = ratio;
+      // The screen's, whatever the quality draws the map with: a banner's words are to be as sharp as the page's.
+      this.#bannerCanvas.width = Math.round(width * device);
+      this.#bannerCanvas.height = Math.round(height * device);
+      this.#bannerRatio = device;
     }
 
     // What floats over the map sits elsewhere over it now.

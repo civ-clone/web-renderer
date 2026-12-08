@@ -68,6 +68,8 @@ export const setOptionDefaults = (): void => {
     map3dRivalsWalk: true,
     // Whether the 3D map draws its grid's lines. See `MAP3D_GRID_OPTION`.
     map3dGrid: false,
+    // How much the 3D map draws. See `MAP3D_QUALITY_OPTION`.
+    map3dQuality: 'high',
     // Civilization's music, with an ASOUND.CVL imported (#126): on, and its volume, 0 to 100. See `soundGain`.
     sound: true,
     soundVolume: 70,

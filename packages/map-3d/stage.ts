@@ -164,6 +164,11 @@ export interface Stage {
    */
   setOverlay(i: number, j: number, mesh: OverlayMesh | null): void;
   /** Whether the grid's lines are drawn over the land (`grid.ts`), as the player's chosen: they're not, as it comes. */
+  /**
+   * How much is drawn (`quality.ts`): the sun's shadow map, so many texels across, or none for no shadows; and the share
+   *  of the plants a set's models draw that's drawn at the most.
+   */
+  quality?(quality: { shadowMap: number; plants: number }): void;
   showGrid?(shown: boolean): void;
   /**
    * What's marked on the square `key` (`x,y`), standing at `at` (`u`, height, `v`), drawn at every copy of the world:
@@ -2078,11 +2083,15 @@ export const createStage: StageFactory = (
           shares.set(mesh.instanceMatrix, share);
         }
 
-        mesh.count = Math.ceil(all * share);
+        mesh.count = Math.ceil(all * share * plantShare);
       });
     };
   // Whether any plants that sway in the wind were in sight when last drawn.
   let swaySeen = false;
+
+  // The share of a set's plants drawn at the most, and whether the sun's shadows are drawn (`Stage#quality`).
+  let plantShare = 1,
+    shadows = true;
 
   // The page's pixels a thing one unit tall stands, one unit deep into the view, as last drawn.
   let focal = 0;
@@ -2247,6 +2256,7 @@ export const createStage: StageFactory = (
     },
     // Whether a marker's mesh casts its shadow now: not once it's small on the screen (`shadowSeen`).
     castsNow = (mesh: Mesh): boolean =>
+      shadows &&
       mesh.castShadow &&
       shadowSeen(depthOf(at.setFromMatrixPosition(mesh.matrixWorld)), focal),
     // The markers' meshes big enough on the screen to be drawn (`modelSeen`), of those gathered.
@@ -2297,7 +2307,8 @@ export const createStage: StageFactory = (
       });
     },
     shadeLand = (): void => {
-      widenedBy(inSight, shadeBy, shading);
+      // With no shadows drawn, nothing out of sight is kept to shade what's in it.
+      widenedBy(inSight, shadows ? shadeBy : 0, shading);
       chunks.forEach(({ drawn }) => drawn.forEach(shadeCopy));
       overlays.forEach(({ drawn }) => drawn.forEach(shadeCopy));
       markers.forEach(({ drawn }) => drawn.forEach(shadeMarker));
@@ -2330,6 +2341,18 @@ export const createStage: StageFactory = (
       renderer.render(scene, camera);
     },
     clearCloud: (now, seconds): boolean => water.clear(now, seconds),
+    quality: ({ shadowMap, plants }): void => {
+      plantShare = plants;
+      shadows = shadowMap > 0;
+      sun.castShadow = shadows;
+
+      if (shadows && sun.shadow.mapSize.x !== shadowMap) {
+        sun.shadow.mapSize.set(shadowMap, shadowMap);
+        // Drawn into a map of the new size: three.js makes it as it next draws.
+        sun.shadow.map?.dispose();
+        sun.shadow.map = null;
+      }
+    },
     showGrid: (shown): void => {
       lines.visible = shown;
     },
