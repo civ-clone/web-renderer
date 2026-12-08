@@ -23,8 +23,10 @@ import { STANDS_OVER, aimCameras } from '@civ-clone/ui-map-3d/stage';
 import {
   heightsOf,
   seenBetween,
+  MODEL_PIXELS,
   SHADOW_PIXELS,
   SHADOW_TALL,
+  modelSeen,
   shadeReach,
   shadowSeen,
   shadowSides,
@@ -376,6 +378,24 @@ expect(
       shadowSeen(edge * 0.99, focal, SHADOW_TALL / 3),
     ],
     [true, true, false, false, true, true, true, false, true]
+  );
+}
+
+// A marker's models are drawn only while a figure's some pixels tall, and for longer than they cast.
+{
+  const focal = 800 / (2 * Math.tan(FIELD_OF_VIEW / 2)),
+    edge = (SHADOW_TALL * focal) / MODEL_PIXELS;
+
+  expect(
+    'a marker’s models are drawn only while a figure is some pixels tall, further off than its shadow is cast',
+    [
+      modelSeen(edge * 0.99, focal),
+      modelSeen(edge * 1.01, focal),
+      modelSeen(-1, focal),
+      MODEL_PIXELS < SHADOW_PIXELS,
+      shadowSeen(edge * 0.99, focal),
+    ],
+    [true, false, true, true, false]
   );
 }
 

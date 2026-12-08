@@ -205,3 +205,14 @@ export const shadowSeen = (
   tall = SHADOW_TALL
 ): boolean =>
   depth <= 0 || (Math.max(tall, SHADOW_TALL) * focal) / depth >= SHADOW_PIXELS;
+
+/** The page's pixels a figure `SHADOW_TALL` high stands on the screen at the least for a marker's models to be drawn. */
+export const MODEL_PIXELS = 6;
+
+/**
+ * Whether a marker's models `depth` into the view are big enough on the screen to be worth drawing, `focal` as
+ *  `shadowSeen` has it: smaller, a unit is told by what stands over it, its flag and its label, which are as big on
+ *  the screen however far off, and its figures are a few pixels under them.
+ */
+export const modelSeen = (depth: number, focal: number): boolean =>
+  depth <= 0 || (SHADOW_TALL * focal) / depth >= MODEL_PIXELS;
