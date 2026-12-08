@@ -1,0 +1,1 @@
+{"version":"0.1.0@953ba4fe","date":"2026-12-08T03:47:41.000Z","localChanges":["When watching a game and changing whose view you're watching, the map's tooltips now say which of that player's cities works a square, and a click on their units offers them, rather than the first player's you watched (closes #1239)."],"externalChanges":{}}
