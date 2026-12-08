@@ -8,6 +8,7 @@
 import topologyFor, { Topology } from '@civ-clone/ui-client/lib/topologyFor';
 import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';
 import createRelief, {
+  GroundSample,
   ReliefSource,
 } from '@civ-clone/ui-map-3d/terrain/relief';
 import {
@@ -595,6 +596,66 @@ ids.forEach((topologyId) => {
     [true, 2 * stepsU! * stepsV!, [], 2 * (stepsU! + stepsV!)]
   );
 });
+
+// What makes a chunk flat: every point the same, those a step past its border too, which its normals are worked out
+//  from. Level ground that differs in anything at one point is drawn a cell at a time, as its fan would smear it.
+{
+  const layout = groundLayoutFor({
+      width,
+      height,
+      topologyId: 'square',
+      wrapsY: false,
+    }),
+    grid = chunkGrid(layout, height, { size: 5, perUnit: 3 }),
+    level: GroundSample = {
+      height: 0,
+      colour: [0.4, 0.5, 0.6],
+      surfaces: [0, 0, 0, 0, 0, 0, 0, 0],
+      shore: 0,
+      lake: 0,
+      unseen: true,
+    },
+    // The chunk's second point across and down, and one a step past its far corner.
+    inside: [number, number] = [grid.spacingU, grid.spacingV],
+    past: [number, number] = [
+      (grid.stepsU + 1) * grid.spacingU,
+      (grid.stepsV + 1) * grid.spacingV,
+    ],
+    flatWith = (
+      [du, dv]: [number, number],
+      differing: Partial<GroundSample>
+    ): boolean =>
+      buildChunk(
+        grid,
+        {
+          sample: (u: number, v: number): GroundSample =>
+            Math.abs(u - du) < 1e-9 && Math.abs(v - dv) < 1e-9
+              ? { ...level, ...differing }
+              : level,
+          courses: () => [],
+        } as unknown as Parameters<typeof buildChunk>[1],
+        0,
+        0
+      ).flat;
+
+  expect(
+    'a chunk is flat with every point the same, and not with one that differs in its height, colour, surfaces, shore, lake or whether it has been seen, or a point a step past its border that is higher',
+    [
+      flatWith(inside, {}),
+      flatWith(inside, { height: 0.2 }),
+      flatWith(inside, { colour: [0.4, 0.5, 0.7] }),
+      flatWith(inside, { surfaces: [0, 0, 1, 0, 0, 0, 0, 0] }),
+      flatWith(inside, { surfaces: [0, 0, 0, 0, 0, 0, 1, 0] }),
+      flatWith(inside, { shore: 1 }),
+      flatWith(inside, { lake: 1 }),
+      flatWith(inside, { unseen: false }),
+      flatWith(past, { height: 0.2 }),
+      // Its colour's not the chunk's, a step past its border: only its height is read there.
+      flatWith(past, { colour: [0.4, 0.5, 0.7] }),
+    ],
+    [true, false, false, false, false, false, false, false, false, true]
+  );
+}
 
 ids.forEach((topologyId) => {
   const topology = topologyFor({ width, height, topologyId }),

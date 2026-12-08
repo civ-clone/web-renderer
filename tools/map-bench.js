@@ -267,6 +267,9 @@ const launch = async () => {
       { stdio: ['ignore', 'ignore', 'pipe'] }
     );
 
+  // Read as it comes, so Chrome never waits on a full pipe.
+  child.stderr.resume();
+
   let target;
 
   for (let attempt = 0; attempt < 300 && !target; attempt++) {
@@ -281,6 +284,12 @@ const launch = async () => {
     }
   }
 
+  if (!target) {
+    child.kill();
+
+    throw new Error('Chrome never opened a page');
+  }
+
   const socket = new WebSocket(target.webSocketDebuggerUrl),
     waiting = new Map(),
     problems = [],
@@ -290,6 +299,10 @@ const launch = async () => {
   await new Promise((resolve, reject) => {
     socket.onopen = resolve;
     socket.onerror = reject;
+  }).catch((error) => {
+    child.kill();
+
+    throw error;
   });
 
   const send = (method, params = {}, sessionId = undefined) =>
@@ -505,8 +518,14 @@ const summary = (recorded, seconds) => {
   };
 };
 
-const record = async (page, name, action, results) => {
+// What `action` costs, under `name`. Left out by `--only`, one that `moves` the camera is still done, unmeasured, so
+// those after it are where their names say.
+const record = async (page, name, action, results, moves = false) => {
   if (ONLY && !ONLY.includes(name)) {
+    if (moves) {
+      await action();
+    }
+
     return;
   }
 
@@ -806,7 +825,8 @@ const main = async () => {
 
         await sleep(1500);
       },
-      results
+      results,
+      true
     );
     await shot(page, 'far');
     await record(page, 'stillFar', () => sleep(3000), results);
@@ -840,7 +860,8 @@ const main = async () => {
 
         await sleep(1500);
       },
-      results
+      results,
+      true
     );
     await record(page, 'stillNear', () => sleep(3000), results);
     await record(page, 'panNear', () => pan(page), results);

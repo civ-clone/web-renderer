@@ -3286,8 +3286,8 @@ debug mode.
   second, script time a frame, draw calls and triangles, standing still, panning, zoomed out and turning, and the
   triangles by shader and by what they're drawn into. `--reveal` shows the whole world first, by the cheat menu's
   Reveal Map, as a late game's usually all explored. `tools/cpu-profile-summary.js` reads the profiles it takes.
-- **Where it stands** (2026-12-08, a hex world at turn 225, an M2 Pro, 1880 by 800 at 2 device
-  pixels, the production build), panning:
+- **Where it stands** (2026-12-08, a hex world at turn 225, an M2 Pro, 1880 by 800 at 2 device pixels, the
+  production build), panning:
 
   |                              | Draw calls | Triangles | Script a frame |
   | ---------------------------- | ---------- | --------- | -------------- |
