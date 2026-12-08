@@ -62,6 +62,7 @@ class FakeContext implements MusicContext {
     {
       worklet = true,
       moduleFails = false,
+      moduleSlow = false,
       resumeFails = false,
       lag = false,
       blocked = false,
@@ -78,6 +79,10 @@ class FakeContext implements MusicContext {
       this.audioWorklet = {
         addModule: (url: string): Promise<void> => {
           this.modules.push(url);
+
+          if (moduleSlow) {
+            return new Promise((resolve) => setTimeout(resolve, 20));
+          }
 
           return moduleFails
             ? Promise.reject(new Error('The module could not be loaded.'))
@@ -183,6 +188,7 @@ const player = ({
   context = {} as {
     worklet?: boolean;
     moduleFails?: boolean;
+    moduleSlow?: boolean;
     resumeFails?: boolean;
     lag?: boolean;
     blocked?: boolean;
@@ -192,9 +198,11 @@ const player = ({
   },
 } = {}) => {
   const stub: Stub = { contexts: [], nodes: [], messages: [] },
+    // What's read at each `init`, so a test can import another CVL.
+    held = { value: sound },
     gestures = new EventTarget(),
     music = new Music({
-      sound: async () => sound,
+      sound: async () => held.value,
       gain: () => gain.value,
       workletUrl: () => 'dist/musicWorklet.js?v=test',
       gestureTarget: gestures,
@@ -226,7 +234,7 @@ const player = ({
       await settle();
     };
 
-  return { stub, music, gesture, gain };
+  return { stub, music, gesture, gain, held };
 };
 
 // Each message's kind and what it says, the CVL as its length.
@@ -809,6 +817,182 @@ const run = async (): Promise<void> => {
     ],
     [0, 0, 0.25, 0.48999999999999994, 1, 1, 0]
   );
+
+  // A CVL imported once the music has started: the old context is let go of and the theme taken up with the new one.
+  {
+    const { stub, music, gesture, held } = player();
+
+    await music.init();
+    music.play(3);
+    await gesture();
+
+    // Read again and the same, in a buffer of its own as the store gives: nothing changes.
+    held.value = cvl.slice(0);
+    await music.init();
+    await settle();
+
+    expect(
+      'the same CVL read again: the context is kept',
+      [stub.contexts.length, stub.contexts[0].closed],
+      [1, false]
+    );
+
+    const [oldNode] = stub.nodes;
+
+    held.value = new Uint8Array([0x4d, 0x5a, 9, 8, 7, 6, 5]).buffer;
+    await music.init();
+    await settle();
+
+    expect(
+      'another CVL: the old context is closed and a new one made and resumed',
+      [stub.contexts.length, stub.contexts[0].closed, stub.contexts[1]?.state],
+      [2, true, 'running']
+    );
+    expect(
+      'the new worklet is sent the new CVL and the theme that was playing',
+      sent(stub).slice(-3),
+      [{ load: 7 }, { volume: 0.49 }, { play: { id: 3, level: 3 } }]
+    );
+
+    // What the old worklet says isn't about this one.
+    oldNode.reply({ error: 'Not a CVL.' });
+    await settle();
+
+    expect(
+      'the old worklet failing leaves the new one playing',
+      [music.available, stub.contexts[1]?.state],
+      [true, 'running']
+    );
+  }
+
+  // One that can't be read at a later `init`: what was playing carries on.
+  {
+    let fails = false;
+    const stub: Stub = { contexts: [], nodes: [], messages: [] },
+      gestures = new EventTarget(),
+      music = new Music({
+        sound: async () => {
+          if (fails) {
+            throw new Error('The store could not be read.');
+          }
+
+          return cvl.slice(0);
+        },
+        gain: () => 0.49,
+        workletUrl: () => 'dist/musicWorklet.js?v=test',
+        gestureTarget: gestures,
+        createContext: () => {
+          const made = new FakeContext({}, stub);
+
+          stub.contexts.push(made);
+
+          return made;
+        },
+        createNode: () => new FakeNode(stub),
+      });
+
+    await music.init();
+    music.play(3);
+    gestures.dispatchEvent(new Event('pointerdown'));
+    await settle();
+
+    fails = true;
+    await music.init();
+    await settle();
+
+    expect(
+      'a read that fails later: the context is kept and the music available',
+      [stub.contexts.length, stub.contexts[0].closed, music.available],
+      [1, false, true]
+    );
+  }
+
+  // Started over while the worklet's module loads: the start overtaken makes no worklet, and the new one's tunes are
+  //  counted from its own.
+  {
+    const { stub, music, gesture, held } = player({
+      context: { moduleSlow: true },
+    });
+
+    await music.init();
+    music.play(3);
+    await gesture();
+
+    held.value = new Uint8Array([0x4d, 0x5a, 6]).buffer;
+    await music.init();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    expect(
+      'overtaken during the load: one worklet, on the second context, sent the new CVL once',
+      [
+        stub.contexts.length,
+        stub.contexts[0].closed,
+        stub.nodes.length,
+        sent(stub).filter((message) => 'load' in message),
+        sent(stub).filter((message) => 'play' in message).length,
+      ],
+      [2, true, 1, [{ load: 3 }], 1]
+    );
+  }
+
+  // A CVL that couldn't be played, then one imported in its place: the music is available again.
+  {
+    const { stub, music, gesture, held } = player();
+
+    await music.init();
+    music.play(3);
+    await gesture();
+    stub.nodes[0].reply({ error: 'Not a CVL.' });
+    await settle();
+
+    expect('a CVL the worklet refuses: unavailable', music.available, false);
+
+    // The same one read again is tried again, as art imported alone leaves it.
+    await music.init();
+    await settle();
+
+    expect(
+      'read again after failing: tried again in a new context',
+      [music.available, stub.contexts.length],
+      [true, 2]
+    );
+
+    stub.nodes[1].reply({ error: 'Not a CVL.' });
+    held.value = new Uint8Array([0x4d, 0x5a, 4, 4]).buffer;
+    await music.init();
+    await settle();
+
+    expect(
+      'one imported in its place: available, and playing in a new context',
+      [music.available, stub.contexts.length, sent(stub).pop()],
+      [true, 3, { play: { id: 3, level: 3 } }]
+    );
+  }
+
+  // None before, one imported: the theme asked for starts at the next gesture, as at first.
+  {
+    const { stub, music, gesture, held } = player({ sound: null });
+
+    await music.init();
+    music.play(3);
+    await gesture();
+
+    expect('no CVL: no context', stub.contexts.length, 0);
+
+    held.value = cvl;
+    await music.init();
+    await settle();
+
+    expect('a CVL imported: available', music.available, true);
+
+    await gesture();
+
+    expect(
+      'and the theme starts at the next gesture',
+      [stub.contexts.length, sent(stub).pop()],
+      [1, { play: { id: 3, level: 3 } }]
+    );
+  }
 
   finished = true;
 

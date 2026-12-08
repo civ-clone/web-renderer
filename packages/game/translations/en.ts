@@ -10,6 +10,7 @@ i18next.addResources('en', 'default', {
   'JoinCity.too-large.title': 'City too large',
   // What the loading bar says is being waited for (#1715).
   'Loading.art': 'Fetching the artwork…',
+  'Loading.imported': 'Putting what you imported to use…',
   'Loading.loading': 'Loading…',
   'Loading.map-3d': 'Fetching the 3D map…',
   'Loading.preparing': 'Getting ready…',

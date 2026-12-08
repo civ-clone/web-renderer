@@ -62,6 +62,21 @@ const defaultNode = (context: MusicContext): MusicNode =>
 
 type Tune = { id: number; level: number };
 
+const sameBytes = (a: ArrayBuffer | null, b: ArrayBuffer | null): boolean => {
+  if (a === null || b === null) {
+    return a === b;
+  }
+
+  if (a.byteLength !== b.byteLength) {
+    return false;
+  }
+
+  const left = new Uint8Array(a),
+    right = new Uint8Array(b);
+
+  return left.every((byte, index) => byte === right[index]);
+};
+
 export class Music {
   #options: MusicOptions;
   #sound: ArrayBuffer | null = null;
@@ -87,12 +102,22 @@ export class Music {
     this.#options = options;
   }
 
-  /** Reads the CVL and, if there is one, waits for the first gesture. Never rejects. */
+  /**
+   * Reads the CVL and, if there is one, waits for the first gesture. Never rejects. Called again (a CVL imported since),
+   *  it starts over with what it reads when that differs, or when the last one couldn't be played.
+   */
   async init(): Promise<void> {
+    const before = this.#sound;
+
     try {
       this.#sound = await this.#options.sound();
     } catch {
-      this.#sound = null;
+      // Not read this time: what was read before is still what there is to play.
+      this.#sound = before;
+    }
+
+    if (this.#failed || !sameBytes(before, this.#sound)) {
+      this.#startOver();
     }
 
     if (this.#sound === null) {
@@ -196,6 +221,36 @@ export class Music {
     }
   }
 
+  /** Lets go of the context and its worklet, so that the next start loads the CVL there is now. */
+  #startOver(): void {
+    const context = this.#context,
+      node = this.#node;
+
+    if (node !== null) {
+      // Its replies are about tunes this one no longer counts.
+      node.port.onmessage = null;
+    }
+
+    this.#context = null;
+    this.#node = null;
+    this.#starting = null;
+    this.#failed = false;
+    this.#running = false;
+    this.#transition = Promise.resolve();
+    this.#plays = 0;
+
+    context?.close?.().catch((): void => {});
+
+    // A jingle's moment has passed; a theme is taken up again, at once if a gesture has already been made.
+    if (this.#once) {
+      this.#wanted = null;
+    }
+
+    if (this.#wanted !== null) {
+      this.#start();
+    }
+  }
+
   #gain(): number {
     try {
       return Math.min(1, Math.max(0, this.#options.gain()));
@@ -275,8 +330,9 @@ export class Music {
     this.#transition = this.#transition
       .then(() => (running ? context.resume() : context.suspend()))
       .catch((): void => {
-        // Refused (a resume the browser won't allow yet): asked again next time, unless asked otherwise since.
-        if (this.#running === running) {
+        // Refused (a resume the browser won't allow yet): asked again next time, unless asked otherwise since, or of
+        //  a context since let go of.
+        if (this.#context === context && this.#running === running) {
           this.#running = !running;
         }
       });
@@ -320,6 +376,11 @@ export class Music {
     const started = context.audioWorklet
       .addModule(this.#options.workletUrl())
       .then((): boolean => {
+        // Started over while the module loaded: that start has its own context.
+        if (this.#context !== context) {
+          return false;
+        }
+
         const node = (this.#options.createNode ?? defaultNode)(context!);
 
         node.port.onmessage = ({ data }): void => this.#receive(data);
@@ -342,6 +403,10 @@ export class Music {
         return true;
       })
       .catch((): boolean => {
+        if (this.#context !== context) {
+          return false;
+        }
+
         this.#failed = true;
         this.#node = null;
         this.#context = null;
