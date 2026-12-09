@@ -17,7 +17,7 @@ import Player from '@civ-clone/core-player/Player';
 import { SaveError } from '@civ-clone/core-save-game/SaveGame';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
 import Effect from '@civ-clone/core-rule/Effect';
-import { defaultGame, defaultSlots } from '@civ-clone/core-game/defaultGame';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { gameForLoad } from '@civ-clone/core-save-game/gameForLoad';
 import { hydrate } from '@civ-clone/core-save-game/hydrate';
 import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
@@ -576,7 +576,7 @@ const report = (): void => {
   push(`under 1MB gzipped at turn ${TURNS}`, () => gzipped < 1024 * 1024, true);
 
   const loadTarget = (): Game => {
-    const game = gameForLoad(defaultSlots);
+    const game = gameForLoad(defaultGame);
 
     registerClasses(game, { collisions: [] });
     // As the app does (`packages/worker-client/Game.ts`): the diplomacy classes `registerClasses` can't name.

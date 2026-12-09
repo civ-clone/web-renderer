@@ -359,6 +359,53 @@ share a civilisation. A fresh boot re-registers all of them.
 unregistrations. No extra save data — the players already carry their
 civilisations — but omitting it silently allows a duplicate civilisation later.
 
+### A plugin's own state: extensions
+
+`Game`'s slots are a fixed list, and the disposition table is keyed by them, so a
+registry a plugin owns (which religion each city follows) can't be a slot. It is
+an **extension** instead (core-game 0.1.20, core-save-game 0.1.26; #1818, and
+`docs/plugin-design.md` section 5):
+
+```ts
+export const cityReligions = defineExtension('religion:city-religions', {
+  create: (game) => new CityReligionRegistry(),
+  disposition: 'state', // or 'classes'
+  collaborator: '_cityReligionRegistry', // optional
+});
+
+const registry = game.extension(cityReligions); // this game's own, typed
+```
+
+- **Defined once,** as the plugin's module is imported. The name is
+  `<owner>:<what>`, the owner being the plugin's own name (an add-on's id, or its
+  package name without the scope). The `:` keeps it apart from every slot. It is
+  what a save records, so it never changes once a save has it.
+- **Per game,** like a slot: a game makes its own the first time it is asked, so
+  `new Game()` and `gameForLoad` start with it empty.
+- **`state`** is a registry of entities. Saving writes its membership under its
+  name in `registries`, when it holds something, and its entities travel in
+  `entities` like any other. An extension that holds nothing writes nothing.
+  That only keeps the extension's data out: the plugin itself is still recorded
+  with the game's plugins, and the file still needs it to load.
+- **`classes`** is a registry of constructors, which the plugin fills for a game
+  as it sets up. `registerClasses` takes them, and `gameForLoad(game)` carries
+  them over. Given slots alone, `gameForLoad` carries none.
+- **`collaborator`** is the transient field a loaded entity gets the game's own
+  back in, as `Game.inject` gives it the core registries. It is named for what it
+  holds (`_cityReligionRegistry`), because every loaded entity declaring that
+  field gets it.
+- **Saving** writes the extensions in name order, and refuses a `state`
+  extension holding anything but entities; `registerClasses` refuses a `classes`
+  extension holding anything but classes.
+- **Loading** refuses a file naming an extension nothing loaded defines, or one
+  defined as `classes`, before changing anything. A file without an extension's entry leaves it empty: a plugin
+  creates its state on first use, and can't tell an emptied registry from one
+  never made.
+- **A plugin's entity classes** are registered with `game.classes` by the plugin
+  itself; one it forgets saves fine and then can't be loaded.
+- **`onHydrated` and `create`** both run before membership is restored, so
+  neither may ask the extension what it holds.
+
 ## Pending effects
 
 [`01-constraints.md`](./01-constraints.md) §4 found one unserialisable
