@@ -26,6 +26,7 @@ import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
+import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
 import { instance as randomInstance } from '@civ-clone/core-random';
 import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
 import World from '@civ-clone/core-world/World';
@@ -303,6 +304,15 @@ if (mode === 'load') {
     delete file_.engine.plugins[leader];
     file_.idCounters.MeetWithKing = file_.idCounters.MeetWithLeader ?? 108;
     delete file_.idCounters.MeetWithLeader;
+
+    // And before the Religion advance became `ReligionAdvance` (#1825): a player who knows it, as a save then named it.
+    const research = file_.entities.find(({ id }) => id === 'PlayerResearch-1');
+
+    if (!research || !Array.isArray(research.state._complete)) {
+      throw new Error("The save has no player's research to make old.");
+    }
+
+    (research.state._complete as unknown[]).push({ $class: 'Religion' });
   }
 
   // No `engine.start()`: that is what generates a world. Plugins are imported
@@ -316,6 +326,24 @@ if (mode === 'load') {
       );
 
       report.difficultyAtLoad = difficulty();
+
+      if (old) {
+        // The advance it named `Religion` is known as `ReligionAdvance`, and a save made now names that.
+        const [first] = playerRegistryInstance.entries(),
+          known = playerResearchRegistryInstance
+            .getByPlayer(first)
+            .complete()
+            .map((Advance) => typeNameOf(Advance)),
+          resaved = JSON.stringify(
+            save(defaultGame, { name: 'load-suite', createdAt: 0 })
+          );
+
+        report.religionAdvance = `${known.includes(
+          'ReligionAdvance'
+        )} ${resaved.includes(
+          '{"$class":"ReligionAdvance"}'
+        )} ${resaved.includes('{"$class":"Religion"}')}`;
+      }
 
       if (old) {
         // Nobody is playing, so it's the easiest level, without asking.

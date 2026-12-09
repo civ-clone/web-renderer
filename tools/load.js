@@ -93,6 +93,13 @@ const playSeed = (seed) => {
     `${loadedOld.difficultyAtLoad} / ${loadedOld.difficultyHeadless} / ${loadedOld.difficultyAsked} / ${loadedOld.difficultyChosen}`,
     'none / Chieftain / choose-difficulty: Chieftain, Warlord, Prince, King, Emperor / Emperor',
   ]);
+  // A save that names the Religion advance as it was called before it became `ReligionAdvance` (#1825) loads it, and
+  //  saving again names it `ReligionAdvance`.
+  checks.push([
+    'a save naming the advance Religion loads it as ReligionAdvance, and saves it so',
+    loadedOld.religionAdvance,
+    'true true false',
+  ]);
   // The file must name the stream the game was on. `core-random`'s `seed()` used
   // to report the clock seed the generator was constructed with, not the one
   // `restore` moved it to, so every save named a different stream and the game
