@@ -2,6 +2,12 @@ import Window from '@civ-clone/ui-component-window/Window';
 import { Player } from '@civ-clone/ui-protocol/types';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
+import { GameScope, Registry } from '@civ-clone/ui-platform/lib/registry';
+import reportEntries, {
+  ReportEntry,
+} from '@civ-clone/ui-client/lib/reportEntries';
+import Civilopedia from './Civilopedia';
+import ScienceReport from './ScienceReport';
 import { defineSlot } from '@civ-clone/ui-platform/lib/interfaceMode';
 
 // Where the reports are put together (#735): the interface's `reports` slot (#824), which each interface in
@@ -68,3 +74,101 @@ export const openTopCities = (
   portal: MapPortal,
   transport: Transport
 ): Window => reports.current().topCities(player, portal, transport);
+
+/** What a report is opened with: the player whose it is, the map, and the transport to the worker. */
+export type ReportContext = {
+  player: Player;
+  portal: MapPortal;
+  transport: Transport;
+};
+
+/** Opens a report. */
+export type ReportOpener = (context: ReportContext) => unknown;
+
+/**
+ * What opens each report, by its id (#166): `reportEntries` (`@civ-clone/ui-client/lib/reportEntries`) has its name,
+ *  group and key, and `registerReport` adds both for a game. The built-in ones open through the interface's `reports`
+ *  slot, as each is opened, so whichever interface is in use draws it.
+ */
+export const reportOpeners = new Registry<ReportOpener>(
+  'report opener',
+  (opener, id): void => {
+    if (typeof opener !== 'function') {
+      throw new TypeError(`${id}'s opener must be a function.`);
+    }
+  }
+);
+
+(
+  [
+    [
+      'cityStatus',
+      ({ player, portal, transport }) =>
+        openCityStatus(player, portal, transport),
+    ],
+    ['militaryReport', ({ transport }) => openMilitaryReport(transport)],
+    [
+      'intelligenceReport',
+      ({ transport }) => openIntelligenceReport(transport),
+    ],
+    [
+      'happinessReport',
+      ({ player, portal, transport }) =>
+        openHappinessReport(player, portal, transport),
+    ],
+    [
+      'tradeReport',
+      ({ player, portal, transport }) =>
+        openTradeReport(player, portal, transport),
+    ],
+    ['scienceReport', ({ player }) => new ScienceReport(player)],
+    [
+      'wondersReport',
+      ({ player, portal, transport }) =>
+        openWondersReport(player, portal, transport),
+    ],
+    [
+      'topCities',
+      ({ player, portal, transport }) =>
+        openTopCities(player, portal, transport),
+    ],
+    ['civilizationScore', ({ transport }) => openCivilizationScore(transport)],
+    ['civilopedia', ({ transport }) => Civilopedia.open(transport)],
+  ] as [string, ReportOpener][]
+).forEach(([id, opener]) => reportOpeners.register(id, opener));
+
+/**
+ * Opens the report `id`, as its key and its menu item do. One that fails to open is logged, and opens nothing: a
+ *  plugin's report mustn't stop the key or the menu answering.
+ */
+export const openReport = (id: string, context: ReportContext): void => {
+  const opener = reportOpeners.get(id);
+
+  if (opener === undefined) {
+    console.error(`There is no report '${id}' to open.`);
+
+    return;
+  }
+
+  try {
+    opener(context);
+  } catch (error) {
+    console.error(`The ${id} report couldn't be opened:`, error);
+  }
+};
+
+/**
+ * Adds a report for a game (#166): its name, group and key, and what opens it. Both go when the game is left. Refused,
+ *  adding neither, for an id either registry has already, or an entry or opener that isn't one.
+ */
+export const registerReport = (
+  scope: GameScope,
+  id: string,
+  { open, ...entry }: ReportEntry & { open: ReportOpener }
+): void => {
+  reportEntries.check(id, entry);
+  reportOpeners.check(id, open);
+
+  scope.register(reportEntries, id, entry);
+  scope.register(reportOpeners, id, open);
+};
