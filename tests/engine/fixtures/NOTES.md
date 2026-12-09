@@ -852,3 +852,17 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   in the same order. `client-transcript.json` passes unchanged and is not re-recorded.
 - The handicap itself is tested in civ1-player and, through a whole game start under each rule set, in
   `tests/engine/startHandicap.ts`.
+
+## Accepted change: a city's builds as rules, and every enhanced rule on as a game starts (#1813, #1814)
+
+- **New rules (1274 → 1276 at every checkpoint):** civ1-enhanced's `city/created/no-first-build` (a `Created` rule)
+  and `city/building-complete/no-repeat` (a `BuildingComplete` rule), the enhanced sides of civ1-unit's first-build
+  defender and repeated unit. Only a person's cities use them, and the conformance game has none, so neither changes
+  what is built.
+- **A new field:** core-city-build 0.1.25 adds `locked` (#1815) to each city's build, which adds fields to every
+  checkpoint after turn 1 (9837 → 9841 at turn 10, 10070 → 10075 at turn 50) and moves its state and DTO hashes and
+  checksums. Turn 1, before any city exists, is unchanged, and so are the random-call counts.
+- **The enhanced rules that now start on** (the Hydro Plant site, SDI Defense sparing its city, defectors staying
+  veteran, the Barbarians' activity) are not seen by turn 50 of this game.
+- `client-transcript.json` is re-recorded: the human's first city now starts on Warriors rather than asking, so the
+  script answers one city-build question fewer (333 messages, from 342).
