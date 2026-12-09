@@ -2161,8 +2161,8 @@ packages:
   '@civ-clone/base-unit-action-found-city@0.1.4':
     resolution: {integrity: sha512-dwQsqefiIvIJfvVoVKFUTp2bujKrUAWx+2oUsx7qQNiewPlkifkGXsjFnUcovAkpLyLfirpbmzRG58CCTHNecA==}
 
-  '@civ-clone/base-unit-action-goto@0.1.10':
-    resolution: {integrity: sha512-zGTOoaFL7x52OR/nY5alBg1egaIVc2uTCFwNzyHpRJAuX09cnFE7C9qdg5Z8egDGsu9tGBoGkHJyGTOHJuN9rA==}
+  '@civ-clone/base-unit-action-goto@0.1.11':
+    resolution: {integrity: sha512-J7NUTYyzkTxB3rKY65ht9wJwPUKa2VBezqH33t9odzPy2fQMiXqAbD2K34iZ/uIGPMkkbBnH2BgugRDYPsCx2w==}
 
   '@civ-clone/base-unit-action-help-build-wonder@0.1.0':
     resolution: {integrity: sha512-fLLqDznlEYgk8X6HEb/dT3w7+WnGe+9h9TeBV7xWpgs+xac5+6YjeAFZRH1I0hKknXsZRjR7a9SkC6mlN66uwg==}
@@ -5614,7 +5614,7 @@ snapshots:
     dependencies:
       '@civ-clone/base-unit-action-build-railroad': 0.1.5
       '@civ-clone/base-unit-action-build-road': 0.1.5
-      '@civ-clone/base-unit-action-goto': 0.1.10
+      '@civ-clone/base-unit-action-goto': 0.1.11
       '@civ-clone/base-unit-trait-terraforms': 0.1.0
       '@civ-clone/core-data-object': 0.1.19
       '@civ-clone/core-game': 0.1.18
@@ -5740,7 +5740,7 @@ snapshots:
       '@civ-clone/core-unit': 0.1.33
       '@civ-clone/core-world': 0.1.26
 
-  '@civ-clone/base-unit-action-goto@0.1.10':
+  '@civ-clone/base-unit-action-goto@0.1.11':
     dependencies:
       '@civ-clone/base-unit-action-capture-city': 0.1.2
       '@civ-clone/base-unit-action-move': 0.1.2
@@ -6137,7 +6137,7 @@ snapshots:
     dependencies:
       '@civ-clone/base-unit-action-embark': 0.1.6
       '@civ-clone/base-unit-action-establish-embassy': 0.1.1
-      '@civ-clone/base-unit-action-goto': 0.1.10
+      '@civ-clone/base-unit-action-goto': 0.1.11
       '@civ-clone/base-unit-action-investigate-city': 0.1.1
       '@civ-clone/base-unit-action-meet-with-leader': 0.1.0
       '@civ-clone/base-unit-action-nuclear-attack': 0.1.0
@@ -7253,7 +7253,7 @@ snapshots:
       '@civ-clone/base-unit-action-establish-embassy': 0.1.1
       '@civ-clone/base-unit-action-establish-trade-route': 0.1.0
       '@civ-clone/base-unit-action-explore': 0.1.0
-      '@civ-clone/base-unit-action-goto': 0.1.10
+      '@civ-clone/base-unit-action-goto': 0.1.11
       '@civ-clone/base-unit-action-incite-revolt': 0.1.1
       '@civ-clone/base-unit-action-industrial-sabotage': 0.1.1
       '@civ-clone/base-unit-action-investigate-city': 0.1.1
@@ -8538,7 +8538,7 @@ snapshots:
       '@civ-clone/base-unit-action-explore': 0.1.0
       '@civ-clone/base-unit-action-fortify': 0.1.8
       '@civ-clone/base-unit-action-found-city': 0.1.4
-      '@civ-clone/base-unit-action-goto': 0.1.10
+      '@civ-clone/base-unit-action-goto': 0.1.11
       '@civ-clone/base-unit-action-incite-revolt': 0.1.1
       '@civ-clone/base-unit-action-industrial-sabotage': 0.1.1
       '@civ-clone/base-unit-action-investigate-city': 0.1.1
@@ -9454,7 +9454,7 @@ snapshots:
       '@civ-clone/base-unit-action-explore': 0.1.0
       '@civ-clone/base-unit-action-fortify': 0.1.8
       '@civ-clone/base-unit-action-found-city': 0.1.4
-      '@civ-clone/base-unit-action-goto': 0.1.10
+      '@civ-clone/base-unit-action-goto': 0.1.11
       '@civ-clone/base-unit-action-help-build-wonder': 0.1.0
       '@civ-clone/base-unit-action-incite-revolt': 0.1.1
       '@civ-clone/base-unit-action-industrial-sabotage': 0.1.1

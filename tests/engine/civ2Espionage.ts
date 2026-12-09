@@ -409,7 +409,7 @@ const run = async (): Promise<void> => {
           patches: { unit: () => {}, city: () => {}, onTiles: () => {} },
           talks: {
             pending: Promise.resolve(),
-            talkToPlayersMet: async () => {},
+            talkAfterAction: async () => {},
           },
         } as any,
         {
