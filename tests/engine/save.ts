@@ -46,6 +46,8 @@ import City from '@civ-clone/core-city/City';
 import TradeRoute from '@civ-clone/core-city/TradeRoute';
 import AdvanceStolen from '@civ-clone/base-unit-action-steal-technology/AdvanceStolen';
 import Embassy from '@civ-clone/base-unit-action-establish-embassy/Embassy';
+import DiplomatAudience from '@civ-clone/civ1-diplomacy/Records/DiplomatAudience';
+import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import {
   changeSpecialist,
   changeWorkedTile,
@@ -375,6 +377,31 @@ const report = (): void => {
     defaultGame.interactions.register(embassy as never);
   }
 
+  // A Diplomat's audience (#1797), which the meeting clock reads, so which meeting it was has to survive a save.
+  const audienceMeeting =
+      routeHome && routePartner
+        ? new Negotiation(
+            routeHome.player(),
+            routePartner.player(),
+            defaultGame.rules
+          )
+        : null,
+    audience =
+      audienceMeeting && routeHome && routePartner
+        ? new DiplomatAudience(
+            routeHome.player(),
+            routePartner.player(),
+            audienceMeeting,
+            defaultGame.rules,
+            defaultGame.turn
+          )
+        : null;
+
+  if (audienceMeeting && audience) {
+    defaultGame.interactions.register(audience as never);
+    defaultGame.interactions.register(audienceMeeting as never);
+  }
+
   // Future Technology (#128): a player holding two while researching a third. Each is another `FutureTechnology` in
   //  the completed advances, so the count has to survive as entities rather than a number.
   const futurePlayer = defaultGame.players.entries().at(-1),
@@ -702,6 +729,29 @@ const report = (): void => {
           return [restored.holder().id(), restored.host().id()];
         }),
     embassy ? [[embassy.holder().id(), embassy.host().id()]] : null
+  );
+
+  // The audience, after the round trip: the meeting it names is one of the meetings loaded.
+  push(
+    "the Diplomat's audience comes back, naming its meeting",
+    () =>
+      target.interactions
+        .entries()
+        .filter((interaction) => interaction instanceof DiplomatAudience)
+        .map((interaction) => {
+          const restored = (
+            interaction as unknown as DiplomatAudience
+          ).negotiation();
+
+          return [
+            restored instanceof Negotiation &&
+              target.interactions.entries().includes(restored as never),
+            restored.players().map((player) => player.id()),
+          ];
+        }),
+    audienceMeeting
+      ? [[true, audienceMeeting.players().map((player) => player.id())]]
+      : null
   );
 
   // The Fortress and the one being built, after the round trip.

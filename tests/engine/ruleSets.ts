@@ -16,7 +16,10 @@ import './lib/seed';
 
 import { STARTING_ADVANCES_RULE } from '@civ-clone/civ1-science/RuleIds';
 import { START_HANDICAP_RULE } from '@civ-clone/civ1-player/RuleIds';
-import { DIPLOMAT_AUDIENCE_RULE } from '@civ-clone/civ1-diplomacy/RuleIds';
+import {
+  DIPLOMAT_AUDIENCE_RULE,
+  RESTARTS_CLOCK_RULE as CIV1_RESTARTS_CLOCK_RULE,
+} from '@civ-clone/civ1-diplomacy/RuleIds';
 import { Musketman, Warrior } from '@civ-clone/civ1-unit/Units';
 import {
   applyRuleSets,
@@ -57,6 +60,7 @@ import {
   RANDOM_STARTING_ADVANCES,
   DIPLOMATS_MEET_AS_AT_BORDERS,
   TALKS_BEFORE_AN_EMPTY_CITY,
+  AUDIENCES_RESTART_CLOCK,
   NEW_CITIES_BUILD_NOTHING,
   UNITS_DONT_REPEAT,
   SDI_DEFENSE_SPARES_CITIES,
@@ -97,6 +101,7 @@ import {
   EVERYONE_PAYS_UPKEEP_RULE,
   DIPLOMAT_MEETING_RULE,
   TALKS_BEFORE_AN_EMPTY_CITY_RULE,
+  AUDIENCE_RESTARTS_CLOCK_RULE,
   NO_FIRST_BUILD_RULE,
   NO_REPEAT_RULE,
 } from '@civ-clone/civ1-enhanced/RuleIds';
@@ -546,6 +551,13 @@ const check = async (): Promise<void> => {
       // #733: ours, on to start with: a land unit beside an empty city meets its owner. Nothing of v474.05's is
       //  replaced, as it has no meeting there at all.
       [TALKS_BEFORE_AN_EMPTY_CITY, TALKS_BEFORE_AN_EMPTY_CITY_RULE, null],
+      // #1797: every meeting restarts the meeting clock, a Diplomat's audience too, on to start with, in place of
+      //  v474.05's, where an audience leaves it as it was.
+      [
+        AUDIENCES_RESTART_CLOCK,
+        AUDIENCE_RESTARTS_CLOCK_RULE,
+        CIV1_RESTARTS_CLOCK_RULE,
+      ],
       // #1813: the build options that were a browser's. A new city builds nothing until its player chooses, off to
       //  start with, in place of v474.05's defender; and a city asks after each unit, on to start with, in place of
       //  v474.05's repeat.
@@ -828,6 +840,7 @@ const check = async (): Promise<void> => {
       { id: RANDOM_STARTING_ADVANCES, value: false },
       { id: DIPLOMATS_MEET_AS_AT_BORDERS, value: false },
       { id: TALKS_BEFORE_AN_EMPTY_CITY, value: false },
+      { id: AUDIENCES_RESTART_CLOCK, value: false },
       { id: UNITS_DONT_REPEAT, value: false },
     ],
     enhancedOn = [OBSOLETE_BUILDS, SDI_DEFENSE_SPARES_CITIES];

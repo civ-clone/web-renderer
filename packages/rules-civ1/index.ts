@@ -28,6 +28,7 @@ import {
   terrainMoveCost,
 } from './AdditionalData/terrainRules';
 import AdvanceTaken from '@civ-clone/base-diplomacy/Dialogues/AdvanceTaken';
+import DiplomatAudience from '@civ-clone/civ1-diplomacy/Records/DiplomatAudience';
 import ChooseGovernment from '@civ-clone/base-player-action-choose-government/ChooseGovernment';
 import CompleteProduction from '@civ-clone/base-treasury/PlayerActions/CompleteProduction';
 import { Revolution } from '@civ-clone/library-government/PlayerActions';
@@ -54,8 +55,9 @@ export const civ1Rules: WorkerRules = {
     [Revolution, handleRevolution],
     [ChooseGovernment, handleChooseGovernment],
   ],
-  // What a computer player took in an exchange of knowledge (#453).
-  saveableClasses: [AdvanceTaken],
+  // What a computer player took in an exchange of knowledge (#453), and which meetings were a Diplomat's audience, which
+  //  the meeting clock reads (#1797).
+  saveableClasses: [AdvanceTaken, DiplomatAudience],
   // A civil war (civ1-game-end, #125).
   notifications: [...civilWarNotices, ...globalWarmingNotices],
   civilDisorder: (city) => civilDisorder(city) !== null,

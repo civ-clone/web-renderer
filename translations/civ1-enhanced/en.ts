@@ -138,6 +138,11 @@ i18next.addResources('en', 'ruleset', {
     'Talks before an empty city is entered',
   'civ1-enhanced.talks-before-an-empty-city.description':
     'A land unit next to another player’s city with no units in it meets the city’s owner, so the two of you can talk before the city is walked into. This applies only when one of you is a person, you are not at peace, and you have not talked in the last 16 turns (32 after a treaty). In the original, an empty city is taken without a word.',
+  // #1797
+  'civ1-enhanced.audiences-restart-clock.name':
+    'A Diplomat’s meeting with a leader counts as a meeting',
+  'civ1-enhanced.audiences-restart-clock.description':
+    'When your Diplomat is received by a leader, the wait before your next meeting with them starts again, as it does after any meeting. In the original, it doesn’t, so that leader can meet you again, or be asked for tribute, as soon as before. This applies only when a Diplomat’s meeting with a leader is not an ordinary meeting.',
   // #1008: the set, and the choice of level beneath it. The levels and the choice share their names with Civilization
   //  II's (`translations/civ2-barbarians`), and describe what each does in this game.
   'civ1-enhanced.barbarian-activity.name':
