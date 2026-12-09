@@ -19,7 +19,10 @@ import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import nextTurnQueue from '@civ-clone/ui-client/lib/nextTurnQueue';
+import playerActions from '@civ-clone/ui-client/lib/playerActions';
+import { registerPlayerAction } from '@civ-clone/ui-hud/components/Actions';
 
 const failures: string[] = [];
 let checks = 0,
@@ -598,6 +601,97 @@ const run = async (): Promise<void> => {
   expect('new: the Next Turn button in the action area', flagged, [true, true]);
 
   applyInterface('classic', null);
+
+  // A plugin's action that can't be drawn (#166): one with no component isn't queued, and one whose component fails is
+  //  dropped as it's pressed, so the button moves on rather than staying on an item that does nothing.
+  {
+    const scope = new GameScope(),
+      pluginArea = document.createElement('div');
+
+    scope.register(playerActions, 'FixtureUndrawn', {
+      panel: 'primary',
+      priority: 1,
+      queue: 1,
+    });
+    registerPlayerAction(scope, 'FixtureBroken', {
+      panel: 'primary',
+      priority: 2,
+      queue: 2,
+      component: () => {
+        throw new Error('broken');
+      },
+    });
+
+    document.body.append(pluginArea);
+
+    const plugin = new NextTurn(pluginArea, {
+        centreActiveUnit: () => {},
+        portal,
+        transport,
+      }),
+      label = () =>
+        pluginArea.querySelector('.ui-next-turn-label')?.textContent,
+      { error } = console;
+
+    plugin.build(
+      nextTurnQueue(
+        [
+          action('FixtureUndrawn', 'undrawn-0'),
+          action('FixtureBroken', 'broken-0'),
+          action('ChooseResearch', 'research-1'),
+        ],
+        [],
+        false
+      ),
+      false,
+      player,
+      1
+    );
+
+    expect(
+      'an action with nothing to draw it is not queued',
+      pluginArea.querySelector('.ui-next-turn-place')?.textContent,
+      '1 of 2'
+    );
+
+    console.error = () => {};
+
+    try {
+      plugin.press();
+    } finally {
+      console.error = error;
+    }
+
+    expect(
+      'pressing an action that fails to draw moves the button on',
+      label(),
+      'Choose research'
+    );
+    expect(
+      'and it is counted no more',
+      pluginArea.querySelector('.ui-next-turn-place')?.textContent,
+      '1 of 1'
+    );
+
+    plugin.build(
+      nextTurnQueue(
+        [
+          action('FixtureBroken', 'broken-0'),
+          action('ChooseResearch', 'research-1'),
+        ],
+        [],
+        false
+      ),
+      false,
+      player,
+      1
+    );
+
+    expect('nor queued again that turn', label(), 'Choose research');
+
+    scope.dispose();
+    pluginArea.remove();
+  }
 
   finished = true;
 

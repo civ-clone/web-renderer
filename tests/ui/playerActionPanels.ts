@@ -4,11 +4,19 @@
 // list names, that the ignored actions reach neither, that waiting empties the
 // player's actions but not the notices, and that a missing action is skipped.
 
-import partitionActions, {
-  ignoredActionList,
-  primaryActionList,
-} from '@civ-clone/ui-client/lib/playerActionPanels';
+import partitionActions from '@civ-clone/ui-client/lib/playerActionPanels';
+import playerActions from '@civ-clone/ui-client/lib/playerActions';
 import { PlayerAction } from '@civ-clone/ui-protocol/types';
+
+// The registry's built-in placements (#166), by panel, sorted by name.
+const placed = (panel: string): string[] =>
+    playerActions
+      .entries()
+      .filter(([, placement]) => placement.panel === panel)
+      .map(([name]) => name)
+      .sort(),
+  primaryActionList = placed('primary'),
+  ignoredActionList = placed('elsewhere');
 
 const failures: string[] = [];
 let checks = 0,
@@ -110,7 +118,7 @@ const action = (_: string, id: string = _): PlayerAction =>
   }
 }
 
-// The lists, as `render()` had them.
+// The lists, as `render()` had them, now the registry's built-in placements.
 check(
   `the primary list (${primaryActionList.join()})`,
   primaryActionList.join() ===

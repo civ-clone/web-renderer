@@ -46,6 +46,7 @@ import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry'
 import { endAllProgress } from '@civ-clone/ui-platform/lib/progress';
 import Dismissals from '@civ-clone/ui-client/lib/dismissals';
 import { actionKey } from '@civ-clone/ui-client/lib/nextTurnQueue';
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import shouldAutoEndTurn from '@civ-clone/ui-client/lib/autoEndTurn';
 import { beforeEndTurn } from '@civ-clone/ui-client/lib/endTurn';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
@@ -162,6 +163,8 @@ export class GameSession {
   #debugPanel: DebugPanel | null = null;
   #inputController: InputController | null = null;
   #disposed: boolean = false;
+  // What this game's plugins add to the page's registries (#166), all of it gone when the game is left.
+  readonly #scope = new GameScope();
   // `pagehide`, not `beforeunload`: the leave guard can still cancel an unload after `beforeunload`, and a page
   //  restored from the back/forward cache comes back as it was. Tearing down in either case left a game with nothing
   //  listening to the worker.
@@ -173,6 +176,11 @@ export class GameSession {
 
   constructor(deps: GameSessionDeps) {
     this.#deps = deps;
+  }
+
+  /** What this game's plugins register with the page through (#166): all of it goes when the game is left. */
+  scope(): GameScope {
+    return this.#scope;
   }
 
   /** Talks waiting on the player's answer, for the Next Turn button (#702): the choice windows' receiver calls this. */
@@ -214,6 +222,9 @@ export class GameSession {
     attempt((): void => this.#inputController?.dispose());
     // One open over the map would otherwise stay, with nothing left to close it.
     attempt(hideTooltip);
+
+    // What the game's plugins added to the page's registries: the next game on this page has its own.
+    attempt((): void => this.#scope.dispose());
 
     // Emptied as they run: the page's own teardown runs what is left, which is then nothing.
     this.#deps.transportDisposers.splice(0).forEach(attempt);

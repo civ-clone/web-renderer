@@ -13,6 +13,10 @@ import Revolution from './Actions/Revolution';
 import Spaceship from './Actions/Spaceship';
 import Transport from '@civ-clone/ui-client/Transport';
 import { getClosestAncestorMatching } from '@civ-clone/ui-widgets/lib/html';
+import playerActions, {
+  PlayerActionPlacement,
+} from '@civ-clone/ui-client/lib/playerActions';
+import { GameScope, Registry } from '@civ-clone/ui-platform/lib/registry';
 import { hideTooltipWithin } from '@civ-clone/ui-component-tooltip/Tooltip';
 import { mappedKeyFromEvent } from '@civ-clone/ui-platform/lib/mappedKey';
 
@@ -26,9 +30,103 @@ export interface IActions {
   build(actions: PlayerAction[], player?: Player): void;
 }
 
+/** What every action's component is made with: the map, the transport to the worker, and the player, if known. */
+export type PlayerActionContext = {
+  portal: MapPortal;
+  transport: Transport;
+  player?: Player;
+};
+
+/** Makes the `Action` that draws one of the player's actions and does what pressing it does. */
+export type PlayerActionComponent = (
+  playerAction: PlayerAction,
+  context: PlayerActionContext
+) => Action;
+
+/**
+ * What draws each of the player's actions, by its name (#166): read by `createAction`, so a new one is added by
+ *  registering it, not by editing this file. Where each goes is the player-action registry's
+ *  (`@civ-clone/ui-client/lib/playerActions`); `registerPlayerAction` adds both through a game's scope.
+ */
+export const playerActionComponents = new Registry<PlayerActionComponent>(
+  'player action component',
+  (component, name): void => {
+    if (typeof component !== 'function') {
+      throw new TypeError(`${name}'s component must be a function.`);
+    }
+  }
+);
+
+(
+  [
+    [
+      'AdjustTradeRates',
+      (action, { transport }) => new AdjustTradeRates(action, transport),
+    ],
+    [
+      'ChooseGovernment',
+      (action, { transport }) => new ChooseGovernment(action, transport),
+    ],
+    [
+      'ChooseResearch',
+      (action, { transport, player }) =>
+        new ChooseResearch(action, transport, player),
+    ],
+    [
+      'CityBuild',
+      (action, { portal, transport }) =>
+        new CityBuild(action, portal, transport),
+    ],
+    [
+      'CivilDisorder',
+      (action, { portal, transport }) =>
+        new CivilDisorder(action, portal, transport),
+    ],
+    ['EndTurn', (action, { transport }) => new EndTurn(action, transport)],
+    [
+      'Notice',
+      (action, { portal, transport }) => new Notice(action, portal, transport),
+    ],
+    [
+      'LaunchSpaceship',
+      (action, { transport }) => new Spaceship(action, transport),
+    ],
+    [
+      'Revolution',
+      (action, { transport }) => new Revolution(action, transport),
+    ],
+  ] as [string, PlayerActionComponent][]
+).forEach(([name, component]) =>
+  playerActionComponents.register(name, component)
+);
+
+/**
+ * Adds one of the player's actions for a game (#166): where it goes, and what draws it. Both go when the game is left.
+ *  Refused, adding neither, for a name either registry has already, or a placement or component that isn't one.
+ */
+export const registerPlayerAction = (
+  scope: GameScope,
+  name: string,
+  {
+    component,
+    ...placement
+  }: PlayerActionPlacement & { component: PlayerActionComponent }
+): void => {
+  if (playerActions.has(name) || playerActionComponents.has(name)) {
+    throw new TypeError(`There is a player action '${name}' already.`);
+  }
+
+  // Both checked before either is added.
+  playerActions.check(name, placement);
+  playerActionComponents.check(name, component);
+  scope.register(playerActions, name, placement);
+  scope.register(playerActionComponents, name, component);
+};
+
 /**
  * The `Action` for one of the player's actions, which draws its orb and does what pressing it does: shared by the orbs
- *  and the Next Turn button (#702). Null for those handled elsewhere (the unit, the city screen) and any not known.
+ *  and the Next Turn button (#702). Null for those handled elsewhere (the unit, the city screen) and any not known. A
+ *  component that fails is logged and left out, so one action's failure leaves the rest of the panel standing.
  */
 export const createAction = (
   playerAction: PlayerAction,
@@ -36,47 +134,30 @@ export const createAction = (
   transport: Transport,
   player?: Player
 ): Action | null => {
-  switch (playerAction._) {
-    case 'AdjustTradeRates':
-      return new AdjustTradeRates(playerAction, transport);
+  if (playerActions.get(playerAction._)?.panel === 'elsewhere') {
+    return null;
+  }
 
-    case 'ChooseGovernment':
-      return new ChooseGovernment(playerAction, transport);
+  const component = playerActionComponents.get(playerAction._);
 
-    case 'ChooseResearch':
-      return new ChooseResearch(playerAction, transport, player);
+  if (component === undefined) {
+    console.log('need to handle ' + playerAction._);
 
-    case 'CityBuild':
-      return new CityBuild(playerAction, portal, transport);
+    return null;
+  }
 
-    case 'CivilDisorder':
-      return new CivilDisorder(playerAction, portal, transport);
+  try {
+    const action = component(playerAction, { portal, transport, player });
 
-    case 'EndTurn':
-      return new EndTurn(playerAction, transport);
+    if (!(action instanceof Action)) {
+      throw new TypeError(`${String(action)} is no action.`);
+    }
 
-    case 'Notice':
-      return new Notice(playerAction, portal, transport);
+    return action;
+  } catch (error) {
+    console.error(`The ${playerAction._} action couldn't be drawn:`, error);
 
-    case 'LaunchSpaceship':
-      return new Spaceship(playerAction, transport);
-
-    case 'Revolution':
-      return new Revolution(playerAction, transport);
-
-    case 'ActiveUnit':
-    case 'ChangeProduction':
-    case 'ChangeSpecialist':
-    case 'ChangeWorkedTile':
-    case 'CompleteProduction':
-    case 'InactiveUnit':
-    case 'SellImprovement':
-      return null;
-
-    default:
-      console.log('need to handle ' + playerAction._);
-
-      return null;
+    return null;
   }
 };
 

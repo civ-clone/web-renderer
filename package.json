@@ -350,7 +350,8 @@
     "test:opl2": "node tools/run-suite.js ui opl2",
     "test:music": "node tools/run-suite.js ui music",
     "test:music-worklet": "node tools/run-suite.js ui musicWorklet",
-    "test:event-sounds": "node tools/run-suite.js ui eventSounds"
+    "test:event-sounds": "node tools/run-suite.js ui eventSounds",
+    "test:page-registries": "node tools/run-suite.js ui pageRegistries"
   },
   "civ-clone": {
     "excludes": [

@@ -327,6 +327,18 @@ moved onto it:
 
 This is the largest piece and the most mechanical: one registry per pull request, each moving its built-in entries.
 
+Built so far:
+
+- **The registry and a game's scope** (`@civ-clone/ui-platform/lib/registry`). A name a registry has already is refused,
+  built in or not, and so is an entry the registry's own check refuses, adding nothing. In `platform`, so every page
+  package can keep one. A game's scope (`GameSession#scope`) takes out all it added when the game is left, by `dispose`,
+  which every route out of a game reaches, and refuses more after.
+- **Player actions.** Where each goes is `@civ-clone/ui-client/lib/playerActions`, so the panels and the Next Turn
+  queue read it with nothing else loaded; what draws each is `playerActionComponents` in
+  `@civ-clone/ui-hud/components/Actions`. `registerPlayerAction(scope, name, {panel, priority, queue, component})` adds
+  both halves in one call. A component that throws, or makes no `Action`, is logged and left out, and the rest of the
+  panel is drawn. The Next Turn button queues only what has a component, and drops one that fails as it's pressed.
+
 ## 8. Yields, the Civilopedia and art (#1820, #1821, #1822)
 
 **Yields.** A yield registry on the page: name, icon, theme token, order, and the group it totals under. The city
