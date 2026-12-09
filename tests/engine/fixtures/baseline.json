@@ -28,8 +28,8 @@
       },
       "dto": {
         "objects": 824,
-        "bytes": 148305,
-        "hash": "efdf1946"
+        "bytes": 148425,
+        "hash": "ce54289e"
       },
       "registries": {
         "cities": 0,
@@ -276,8 +276,8 @@
       },
       "dto": {
         "objects": 2573,
-        "bytes": 452213,
-        "hash": "6d611397"
+        "bytes": 452408,
+        "hash": "a9235dad"
       },
       "registries": {
         "cities": 4,
@@ -566,8 +566,8 @@
       },
       "dto": {
         "objects": 36613,
-        "bytes": 6442003,
-        "hash": "7629ec52"
+        "bytes": 6442888,
+        "hash": "20a6a238"
       },
       "registries": {
         "cities": 5,

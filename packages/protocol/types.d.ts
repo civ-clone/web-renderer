@@ -230,6 +230,9 @@ export interface Player extends EntityInstance {
   mandatoryActions: PlayerAction[];
   research: PlayerResearch;
   spaceship: Spaceship | null;
+  // How near the world is to warming, under rules that say: `null` while it isn't, otherwise a stage from 0 to 3, the
+  //  same for every player.
+  warming?: number | null;
   treasuries: PlayerTreasury[];
   units: Unit[];
   world: World;

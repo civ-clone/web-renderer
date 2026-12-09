@@ -498,6 +498,24 @@ const playSave = async (): Promise<void> => {
     ['player:civil-war', 'world:global-warming-warning', 'world:global-warming']
   );
 
+  // How near the world is to warming, as the status display's sun shows it (#365): handed over with the player, none
+  //  while nothing warms; a stage once the level rises, as the next hand-over would send it.
+  const handedOver = held(page.objects[first.id()]) ?? {},
+    levelBefore = globalWarmingState(g.pendingEffects);
+
+  setGlobalWarmingState({ ...levelBefore, level: 9 }, g.pendingEffects);
+
+  const risen = (first.toPlainObject() as ObjectMap).objects[first.id()]
+    ?.warming;
+
+  setGlobalWarmingState(levelBefore, g.pendingEffects);
+
+  expect(
+    "the player is handed over with no sun while nothing warms, and a stage once the level's risen",
+    ['warming' in handedOver, handedOver.warming, risen],
+    [true, null, 2]
+  );
+
   // Global warming under Civilization's rules (#365), through the same client: the world warms, the person is told,
   //  and the squares it changed reach the page.
   const noticesBefore = sent.notices.length,

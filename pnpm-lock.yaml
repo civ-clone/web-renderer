@@ -25,6 +25,9 @@ importers:
       '@civ-clone/base-diplomacy':
         specifier: ^0.1.4
         version: 0.1.6
+      '@civ-clone/base-global-warming':
+        specifier: ^0.1.0
+        version: 0.1.0
       '@civ-clone/base-government-change':
         specifier: ^0.1.2
         version: 0.1.2
