@@ -3485,7 +3485,7 @@ debug mode.
   - That one frame is the world arriving: about 320 ms of the map's own script, reading thousands of squares changed
     at once (`Land#changed`). Only Reveal Map does that, so it's left. Of the script's time building, a third is
     under where the ground is at a point (`landAt` in `relief.ts`, a sixth in it alone), and as much again under
-    what's laid on the land: were more wanted, that's where it is, before 6.3's worker.
+    what's laid on the land: were more wanted, that's where it is, before a worker.
 
 ---
 

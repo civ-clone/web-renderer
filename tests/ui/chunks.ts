@@ -403,11 +403,14 @@ ids.forEach((topologyId) => {
   const under = tiles.find((each) => each.x === 1 && each.y === 1)!,
     was = { terrain: under.terrain, isWater: under.isWater },
     interrupted = new Land(world);
+  let handedBefore = false;
 
   interrupted.queueAll(0, 0);
 
   const partMade = slowly(interrupted, (calls) => {
-      if (calls === 2) {
+      // Some way into the first chunk, the rows beside the square read already.
+      if (calls === 15) {
+        handedBefore = interrupted.pending() === before.size;
         under.terrain = {
           _: 'Mountains',
           __: ['Mountains'],
@@ -431,15 +434,18 @@ ids.forEach((topologyId) => {
     [
       was.terrain._ === 'Mountains',
       same(asItIs.get('0,0')!, before.get('0,0')!),
-      // Handed once, and as the land is now: never one made partly of the land as it was.
-      partMade.handed
-        .filter(({ key }) => key === '0,0')
-        .map(({ mesh }) => same(mesh, asItIs.get('0,0')!)),
+      // None made yet when the land changed, and the first then comes later than it does left alone: begun again.
+      handedBefore,
+      partMade.handed[0]!.after > madeSlowly.handed[0]!.after,
+      // Each handed once, and as the land is now: never one made partly of the land as it was.
+      partMade.handed.length,
+      partMade.handed.filter(({ key, mesh }) => !same(mesh, asItIs.get(key)!))
+        .length,
       [...asItIs.keys()].filter(
         (key) => !same(partMade.built.get(key)!, asItIs.get(key)!)
       ),
     ],
-    [false, false, [true], []]
+    [false, false, true, true, asItIs.size, 0, []]
   );
 
   land.changed([[20, 20]], 0, 0);
