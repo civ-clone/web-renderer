@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1276,
+        "total": 1278,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -217,6 +217,7 @@
           "Renamed": 1,
           "Requirements": 61,
           "Resolved": 7,
+          "RestartsClock": 2,
           "RevoltIncited": 1,
           "RevolutionTerms": 1,
           "ScienceBias": 2,
@@ -405,7 +406,7 @@
       "randomCalls": 8630,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1276,
+        "total": 1278,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -508,6 +509,7 @@
           "Renamed": 1,
           "Requirements": 61,
           "Resolved": 7,
+          "RestartsClock": 2,
           "RevoltIncited": 1,
           "RevolutionTerms": 1,
           "ScienceBias": 2,
@@ -916,7 +918,7 @@
       "randomCalls": 8836,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1276,
+        "total": 1278,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -1019,6 +1021,7 @@
           "Renamed": 1,
           "Requirements": 61,
           "Resolved": 7,
+          "RestartsClock": 2,
           "RevoltIncited": 1,
           "RevolutionTerms": 1,
           "ScienceBias": 2,
