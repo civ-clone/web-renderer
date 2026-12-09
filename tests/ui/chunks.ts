@@ -338,11 +338,19 @@ ids.forEach((topologyId) => {
   const slowly = (
     slow: Land,
     between: (calls: number) => void = () => undefined
-  ): { built: Map<string, ChunkMesh>; calls: number } => {
+  ): {
+    built: Map<string, ChunkMesh>;
+    calls: number;
+    // Every chunk handed over, in order, with how many calls had been made before the one that handed it.
+    handed: { key: string; mesh: ChunkMesh; after: number }[];
+  } => {
     const built = new Map<string, ChunkMesh>(),
+      handed: { key: string; mesh: ChunkMesh; after: number }[] = [],
       stage = {
-        setChunk: (i: number, j: number, mesh: ChunkMesh) =>
-          void built.set(`${i},${j}`, mesh),
+        setChunk: (i: number, j: number, mesh: ChunkMesh) => {
+          built.set(`${i},${j}`, mesh);
+          handed.push({ key: `${i},${j}`, mesh, after: calls });
+        },
         setOverlay: () => undefined,
       } as unknown as Stage,
       now = performance.now;
@@ -363,7 +371,7 @@ ids.forEach((topologyId) => {
       performance.now = now;
     }
 
-    return { built, calls };
+    return { built, calls, handed };
   };
 
   const slow = new Land(world);
@@ -375,14 +383,20 @@ ids.forEach((topologyId) => {
   expect(
     `${topologyId}: built a little a frame, a chunk's made over several, and every one comes out as it does at once`,
     [
-      madeSlowly.calls > before.size * 2,
+      // No chunk in the first calls, and every one some calls after the one before it.
+      madeSlowly.handed[0]!.after > 10,
+      madeSlowly.handed.every(
+        ({ after }, at) =>
+          at === 0 || after - madeSlowly.handed[at - 1]!.after > 10
+      ),
+      madeSlowly.handed.length,
       madeSlowly.built.size,
       [...before.keys()].filter(
         (key) => !same(madeSlowly.built.get(key)!, before.get(key)!)
       ),
       slow.pending(),
     ],
-    [true, before.size, [], 0]
+    [true, true, before.size, before.size, [], 0]
   );
 
   // The land changed under a chunk part-made: it's begun again, so it's of the land as it is now.
@@ -417,11 +431,15 @@ ids.forEach((topologyId) => {
     [
       was.terrain._ === 'Mountains',
       same(asItIs.get('0,0')!, before.get('0,0')!),
+      // Handed once, and as the land is now: never one made partly of the land as it was.
+      partMade.handed
+        .filter(({ key }) => key === '0,0')
+        .map(({ mesh }) => same(mesh, asItIs.get('0,0')!)),
       [...asItIs.keys()].filter(
         (key) => !same(partMade.built.get(key)!, asItIs.get(key)!)
       ),
     ],
-    [false, false, []]
+    [false, false, [true], []]
   );
 
   land.changed([[20, 20]], 0, 0);

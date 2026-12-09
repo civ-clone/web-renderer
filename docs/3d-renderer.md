@@ -3483,9 +3483,9 @@ debug mode.
     frames as it takes, and one part-made when the land changes under it is begun again: the same world is 55 frames
     a second, the script 18 ms in one frame in twenty, and one frame late, for under half a second longer in all.
   - That one frame is the world arriving: about 320 ms of the map's own script, reading thousands of squares changed
-    at once (`Land#changed`). Only Reveal Map does that, so it's left. A third of the script's time building is
-    still where the ground is at a point (`landAt` in `relief.ts`), and as much again what's laid on the land: were
-    more wanted, that's where it is, before 6.3's worker.
+    at once (`Land#changed`). Only Reveal Map does that, so it's left. Of the script's time building, a third is
+    under where the ground is at a point (`landAt` in `relief.ts`, a sixth in it alone), and as much again under
+    what's laid on the land: were more wanted, that's where it is, before 6.3's worker.
 
 ---
 

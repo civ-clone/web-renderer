@@ -240,7 +240,7 @@ export const coarseSeen = (cell: number, perUnit: number): boolean =>
 
 /**
  * The mesh of the chunk `i` across and `j` down, made a row of its points at a time: each `next()` reads one row of the
- *  land, which is nearly all a chunk costs, and the last returns the mesh. So a frame can stop part-way through one
+ *  land, which is nearly all a chunk costs, and the last makes the mesh of them, with its rivers, and returns it. So a frame can stop part-way through one
  *  (`Land#build`). The land mustn't change between them: one begun before it did is begun again.
  */
 export function* chunkSteps(

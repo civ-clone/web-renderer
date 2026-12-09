@@ -948,13 +948,22 @@ class Land {
         };
       }
 
-      // A row of its points at least, every time, and as many as the time left allows: a chunk's the work of a frame
+      // A row of its points at least, where there's any time at all, and as many as the time left allows: a chunk's the work of a frame
       //  or two by itself, so it's made over as many as it takes rather than holding one up.
       const { key, steps } = this.#building;
-      let step = steps.next();
+      let step: ReturnType<typeof steps.next>;
 
-      while (step.done !== true && !spent()) {
+      try {
         step = steps.next();
+
+        while (step.done !== true && !spent()) {
+          step = steps.next();
+        }
+      } catch (error) {
+        // Not gone on with: its steps are over, and the next frame would ask them for a chunk they'll never give.
+        this.#building = null;
+
+        throw error;
       }
 
       if (step.done !== true) {
