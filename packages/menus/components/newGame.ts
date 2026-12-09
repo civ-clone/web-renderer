@@ -1,4 +1,4 @@
-import { whileOpen } from '@civ-clone/ui-client/lib/mainMenu';
+import { newGameStarting, whileOpen } from '@civ-clone/ui-client/lib/mainMenu';
 import prepareStart, {
   worldBuilding,
 } from '@civ-clone/ui-client/lib/startPreparation';
@@ -226,6 +226,7 @@ export const startNewGame = async (
   }
 
   starting = true;
+  newGameStarting(true);
 
   try {
     try {
@@ -260,6 +261,7 @@ export const startNewGame = async (
     return true;
   } finally {
     starting = false;
+    newGameStarting(false);
   }
 };
 

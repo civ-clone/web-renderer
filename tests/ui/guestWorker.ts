@@ -129,6 +129,38 @@ const settled = (): Promise<void> =>
   );
   expect('nothing was sent down the one that had gone', first.got.length, 3);
 
+  // Connected again, the game this connection sends not yet here: the page still has the game from before.
+  worker.postMessage({ channel: 'action', data: 'of the old game' });
+  worker.postMessage({ channel: 'chooseFromList', data: 'another answer' });
+
+  expect(
+    'an order given before the game as it stands has arrived is not passed on, and anything else is',
+    second.got.slice(2),
+    [{ channel: 'chooseFromList', data: 'another answer' }]
+  );
+
+  // What the connection before it still had to say is nothing to the page now, its game least of all.
+  const before = heard.length;
+
+  first.say({ channel: 'gameData', data: {} });
+  await settled();
+  worker.postMessage({ channel: 'action', data: 'of the old game still' });
+
+  expect(
+    'a game from the connection that was replaced is not handed on, and lets no order through',
+    [heard.length - before, second.got.length],
+    [0, 3]
+  );
+
+  second.say({ channel: 'gameData', data: {} });
+  await settled();
+  worker.postMessage({ channel: 'action', data: 'of this game' });
+
+  expect('once it has, orders go again', second.got.at(-1), {
+    channel: 'action',
+    data: 'of this game',
+  });
+
   // A game whose map can't be readied.
   ready = false;
   heard.splice(0);
@@ -159,6 +191,59 @@ const settled = (): Promise<void> =>
     'and no other is kept or told anything',
     [third.closed, third.got],
     [true, []]
+  );
+
+  // A game that can't be readied, from a connection replaced while it was tried: nothing of this page's has failed.
+  let slowFailed = 0,
+    slowHeard = 0,
+    answer: (ready: boolean) => void = (): void => {};
+
+  const slow = new GuestWorker(
+      (): Promise<boolean> =>
+        new Promise((resolve): void => {
+          answer = resolve;
+        })
+    ),
+    gone = pipe(),
+    kept = pipe();
+
+  slow.onFailed = (): void => void slowFailed++;
+  slow.addEventListener('message', (): void => void slowHeard++);
+  slow.attach(gone);
+  gone.say({ channel: 'gameData', data: {} });
+  await settled();
+  slow.attach(kept);
+  answer(false);
+  await settled();
+
+  expect(
+    'a game that couldn’t be readied, from a connection since replaced, fails nothing',
+    [slowFailed, slowHeard, slow.failed, kept.closed],
+    [0, 0, false, false]
+  );
+
+  kept.say({ channel: 'gameData', data: {} });
+  await settled();
+  answer(true);
+  await settled();
+
+  expect(
+    'and the game from the one that replaced it is handed on',
+    slowHeard,
+    1
+  );
+
+  // Nor once the one that replaced it has closed too, with none yet in its place.
+  kept.close();
+  gone.say({ channel: 'gameData', data: {} });
+  await settled();
+  answer(true);
+  await settled();
+
+  expect(
+    'nor is it handed on once the one that replaced it has closed',
+    slowHeard,
+    1
   );
 
   // The same when readying it throws.

@@ -15,6 +15,7 @@ import ReplaceableTransport from '@civ-clone/ui-client/ReplaceableTransport';
 import WorkerTransport from '@civ-clone/worker-transport/WorkerTransport';
 import { setBuild } from '@civ-clone/ui-client/lib/build';
 import GuestWorker from '@civ-clone/ui-network/GuestWorker';
+import { NotificationWindow } from '@civ-clone/ui-component-window/NotificationWindow';
 import HostWindow from '@civ-clone/ui-network/components/HostWindow';
 import hostGames from '@civ-clone/ui-network/hostGames';
 import joinGame from '@civ-clone/ui-network/joinGame';
@@ -98,7 +99,15 @@ if (joining) {
     invite = (): void =>
       void hosting
         ?.then((hosted) => HostWindow.show(hosted))
-        .catch((error) => console.error(error));
+        .catch((error): void => {
+          // Said, where the menu's item would otherwise do nothing: no room could be opened, so there is no link.
+          console.error(error);
+
+          new NotificationWindow(
+            t('Network.Host.title'),
+            t('Network.Host.failed')
+          );
+        });
 
   if (hosting !== null) {
     // The way back to the link, from the menu, for as long as it offers a new game.

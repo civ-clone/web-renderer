@@ -326,6 +326,16 @@ export class TurnHandover {
       };
 
       const listener = async (...args: any[]): Promise<void> => {
+        // What isn't an order at all is not acted on, answered or said to have gone wrong: a page somewhere else
+        //  (#162) can send anything, and it is nothing to the game or to its own turn.
+        if (
+          typeof args[0] !== 'object' ||
+          args[0] === null ||
+          typeof args[0].name !== 'string'
+        ) {
+          return;
+        }
+
         // How far the action got, for when something throws (#470): the turn's end, once it is decided, and the answer
         //  and `turnEnded`, once they have gone.
         let playerState: ReturnType<typeof patches.playerState> | null = null,

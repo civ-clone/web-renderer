@@ -52,21 +52,26 @@ export const joinGame = async (
 
       // The host has pressed start, and is choosing the game: said until the game sends something.
       worker.onHost = (said): void => {
-        if (said === 'setup' && !over) {
+        const stage =
+          said === 'setup'
+            ? 'Network.settingUp'
+            : said === 'waiting'
+            ? stages.connected
+            : null;
+
+        if (stage !== null && !over) {
           waiting.end();
-          waiting = beginProgress('Network.settingUp');
+          waiting = beginProgress(stage);
         }
       };
 
       // Whatever the host's page sends first is the game's: a choice to make as it starts, or the game as it stands.
-      worker.addEventListener(
-        'message',
-        (): void => {
-          over = true;
-          waiting.end();
-        },
-        { once: true }
-      );
+      const first = (): void => {
+        over = true;
+        waiting.end();
+      };
+
+      worker.addEventListener('message', first, { once: true });
 
       // Says this page is here, and so asks for the game as it stands.
       worker.attach(pipe);
@@ -74,6 +79,7 @@ export const joinGame = async (
       pipe.onClose((): void => {
         over = true;
         waiting.end();
+        worker.removeEventListener('message', first);
 
         // Let go on purpose, the game not being one this page can draw: not looked for again.
         if (worker.failed) {

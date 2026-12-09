@@ -65,7 +65,13 @@ export class ChoicePrompt {
 
     this.cancel();
 
-    open.forEach(({ fallback, resolve }) => void fallback().then(resolve));
+    // Their choices are remembered as answered ones are: an answer that was on its way, or waited at their page
+    //  until they were back, is to a question no longer asked, and never to whatever is asked next.
+    open.forEach((prompt): void => {
+      this.#settle(prompt);
+
+      void prompt.fallback().then(prompt.resolve);
+    });
   }
 
   // Sends `meta` to the UI and resolves with the value of the choice it answers with, or with `fallback`'s if it

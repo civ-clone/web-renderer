@@ -257,6 +257,15 @@ let arrive: (pipe: NetworkPipe) => void = () => {};
       .length,
     1
   );
+  hosted.waiting();
+
+  expect(
+    'and that it has yet to start one after all',
+    here.got.filter(
+      (message) => JSON.stringify(message) === '{"host":"waiting"}'
+    ).length,
+    1
+  );
   expect(
     'one that hasn’t said it is here is told nothing',
     unheard.got.length,

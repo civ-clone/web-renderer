@@ -26,6 +26,8 @@ export type HostedGuests = {
   reachable(): boolean;
   /** Tells every page that is here that the host is setting a game up. */
   settingUp(): void;
+  /** Tells every page that is here that the host has yet to start a game, after all. */
+  waiting(): void;
   close(): void;
 };
 
@@ -99,6 +101,20 @@ export const hostGames = async (
         name: REMOTE_SEATS,
         value: [...seated],
       });
+
+  // Something of the host page's own, to every page that is here.
+  const say = (what: string): void =>
+    pipes.forEach((pipe): void => {
+      if (!greeted.has(pipe)) {
+        return;
+      }
+
+      try {
+        pipe.send({ host: what });
+      } catch (error) {
+        console.warn(error);
+      }
+    });
 
   let reachable = true;
 
@@ -241,18 +257,8 @@ export const hostGames = async (
       };
     },
     reachable: () => reachable,
-    settingUp: () =>
-      pipes.forEach((pipe): void => {
-        if (!greeted.has(pipe)) {
-          return;
-        }
-
-        try {
-          pipe.send({ host: 'setup' });
-        } catch (error) {
-          console.warn(error);
-        }
-      }),
+    settingUp: () => say('setup'),
+    waiting: () => say('waiting'),
     close: () => {
       // Nothing more is said of anybody: the room has gone, not they.
       leaving.forEach((timer) => clearTimeout(timer));

@@ -278,6 +278,29 @@ const promptsAlone = async (): Promise<void> => {
     [0, 'unsettled', 'unsettled']
   );
 
+  // `abandon()` settles what was open at random (#162), and an answer to it that turns up later, as one does that
+  //  waited at a page whose connection had gone, is not taken for the answer to what is asked next.
+  const [left, leftChosen] = ask(['K', 'L'], 'left');
+
+  choicePrompt.abandon();
+
+  expect(
+    'abandon() settles what was open at random',
+    await settled(leftChosen),
+    'at random'
+  );
+
+  const [, nextChosen] = ask(['M', 'N'], 'next');
+
+  transport.deliver('chooseFromList', idOf(left, 'K'));
+  expect(
+    'a late answer to an abandoned prompt is nobody else’s',
+    [await settled(nextChosen), warnings.splice(0)],
+    ['unsettled', []]
+  );
+
+  choicePrompt.cancel();
+
   console.warn = warn;
 };
 

@@ -424,6 +424,43 @@ const run = async (): Promise<void> => {
 
   next.turnStarted();
 
+  // And what was opened, and so left the queue for the turn, is back in it: its answer may never have arrived.
+  const queued = (): void =>
+    next.build(nextTurnQueue([disorder, end], [end], false), false, player, 3);
+
+  queued();
+
+  // On to the disorder, if the button was left on End turn.
+  if (shown()[0] === 'End turn') {
+    next.skip();
+  }
+
+  next.press();
+  await settle();
+  document.querySelectorAll('dialog[open]').forEach((dialog) => {
+    (dialog as HTMLDialogElement).close();
+    dialog.remove();
+  });
+  queued();
+
+  // Only End turn is left, so there is nothing to skip to.
+  next.skip();
+
+  const opened = shown()[0];
+
+  next.turnStarted();
+  queued();
+  next.skip();
+
+  expect(
+    'what was opened this turn is offered again once the turn is said to be the player’s',
+    [opened, shown()[0]],
+    ['End turn', 'Civil disorder in Lagash!']
+  );
+
+  next.turnStarted();
+  next.build(nextTurnQueue([end], [end], false), false, player, 3);
+
   // Talks waiting on an answer (#702): ahead of everything, even while waiting, and pressing brings their window back.
   let shownMeeting = 0;
 
