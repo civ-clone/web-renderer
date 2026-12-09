@@ -368,11 +368,17 @@ export const yieldData = (city: CityData, yieldName: string) =>
  * One icon for a group of yields (`Gold`, `Research`, `Trade` and so on, see `groupIcons`), drawn once its picture has
  *  loaded. Decorative: wherever an amount is shown, its number is there as text too (#683).
  */
-export const yieldIcon = (group: string): HTMLElement => {
-  const icon = s('<span class="yield-icon"></span>'),
-    path = groupIcons[group];
+export const yieldIcon = (group: string): HTMLElement =>
+  spriteIcon(groupIcons[group]);
 
-  // A group without a picture: the amount beside it says it all, as below.
+/**
+ * One icon of the interface's (`status/pollution_0`, say), as `yieldIcon` draws a group's, from whichever art the
+ *  interface is drawn with. Decorative: what it stands for is said in words beside it. Empty with no `path`.
+ */
+export const spriteIcon = (path: string | undefined): HTMLElement => {
+  const icon = s('<span class="yield-icon"></span>');
+
+  // Nothing to draw: the words beside it say it all, as below.
   if (path === undefined) {
     return icon;
   }
