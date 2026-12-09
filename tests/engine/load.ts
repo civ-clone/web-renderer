@@ -333,7 +333,8 @@ if (mode === 'load') {
           known = playerResearchRegistryInstance
             .getByPlayer(first)
             .complete()
-            .map((Advance) => typeNameOf(Advance)),
+            // Typed as advances, but what research keeps is their classes.
+            .map((Advance) => typeNameOf(Advance as never)),
           resaved = JSON.stringify(
             save(defaultGame, { name: 'load-suite', createdAt: 0 })
           );
