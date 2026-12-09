@@ -361,11 +361,11 @@ const lockSent = (locked: boolean | undefined, building: object | null) => {
 };
 
 expect(
-  'the lock locks, answering ChangeProduction while building, even from an engine that sends no lock, and unlocks',
-  [lockSent(false, {}), lockSent(undefined, null), lockSent(true, {})],
+  'the lock locks, answering ChangeProduction while building, and unlocks, as a CityBuild while building nothing',
+  [lockSent(false, {}), lockSent(true, null), lockSent(true, {})],
   [
     [['action', { name: 'ChangeProduction', id: 'build-1', lock: true }]],
-    [['action', { name: 'CityBuild', id: 'build-1', lock: true }]],
+    [['action', { name: 'CityBuild', id: 'build-1', lock: false }]],
     [['action', { name: 'ChangeProduction', id: 'build-1', lock: false }]],
   ]
 );
