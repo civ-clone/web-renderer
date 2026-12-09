@@ -32,6 +32,16 @@ let latched: boolean | null = null;
  */
 export const map3dHere = (): boolean => (latched ??= map3dChosen());
 
+/**
+ * Whether the page's 3D map's own options apply: whether it draws on the 3D map, once that's settled, and otherwise
+ *  whether it's chosen, for the next game.
+ */
+export const map3dOptionsApply = (): boolean => latched ?? map3dChosen();
+
+/** Whether the map chosen isn't the one this page draws on, which takes a new page: false before it's settled. */
+export const map3dChoiceWaits = (): boolean =>
+  latched !== null && latched !== map3dChosen();
+
 /** Forgets which map this page draws on, as a fresh page would: for the tests. */
 export const forgetMap3dHere = (): void => {
   latched = null;

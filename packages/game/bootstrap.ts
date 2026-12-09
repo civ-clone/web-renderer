@@ -41,6 +41,7 @@ import prepareMapArt, {
 } from '@civ-clone/ui-menus/lib/mapArt';
 import { provideStartPreparation } from '@civ-clone/ui-client/lib/startPreparation';
 import { prepareMap3D } from './lib/map3d';
+import { map3dChoiceWaits } from '@civ-clone/ui-client/lib/map3dChoice';
 import useDrawnArt from './lib/drawnArt';
 import { showLoading } from './app/loadingIndicator';
 import {
@@ -245,10 +246,12 @@ export class Renderer {
   }
 
   // Whether what the player has chosen since the page started can only be drawn by a new page: another interface, whose
-  //  windows and slots are fixed as the page starts (#738), or a theme drawing with other interface art (#1063).
+  //  windows and slots are fixed as the page starts (#738), a theme drawing with other interface art (#1063), or the
+  //  other map (`map3dHere`).
   #needsNewPage(): boolean {
     return (
       interfaceChoiceWaits() ||
+      map3dChoiceWaits() ||
       uiThemeArt(currentUiTheme()).join() !== this.#art.join()
     );
   }

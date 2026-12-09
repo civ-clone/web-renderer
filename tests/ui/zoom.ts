@@ -41,6 +41,7 @@ import {
   MAP_OPTION,
 } from '@civ-clone/ui-client/lib/map3dOptions';
 import GamePortal from '@civ-clone/ui-game/GamePortal';
+import { forgetMap3dHere } from '@civ-clone/ui-client/lib/map3dChoice';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import { scaleOfZoom } from '@civ-clone/ui-map/components/Portal';
 import World from '@civ-clone/ui-map/components/World';
@@ -975,6 +976,8 @@ const run = async (): Promise<void> => {
 
     // The Options window has it where the 3D map is chosen, and not where it isn't.
     const windowFor = (map: string): boolean[] => {
+        // As at the menu of a page that hasn't drawn a game yet.
+        forgetMap3dHere();
         options.set(MAP_OPTION, map);
 
         const optionsWindow = new GameOptions(null),
@@ -1086,6 +1089,27 @@ const run = async (): Promise<void> => {
       waitsOpen = rows(true, false)[1]?.hidden,
       back = choose(waiting, '2d'),
       afterWaiting = [...made];
+
+    // On a page drawing on the 3D map: 2D chosen waits as 3D did, and 3D chosen back is the page's own again.
+    options.set(MAP_OPTION, '3d');
+    made.length = 0;
+
+    const on3D = mapRows(true, {
+        reload: () => void made.push('reload'),
+        handOver: () => (made.push('hand over'), false),
+        here: () => true,
+        webgl2: () => true,
+      }),
+      on3DAtFirst = on3D[1]?.hidden,
+      on3DWaits = choose(on3D, '2d'),
+      on3DBack = choose(on3D, '3d'),
+      on3DMade = [...made];
+
+    expect(
+      'on a page drawing on the 3D map, 2D chosen during a game is handed over or waits, and 3D chosen back is nothing',
+      [on3DAtFirst, on3DWaits, on3DBack, on3DMade],
+      [true, false, true, ['hand over']]
+    );
 
     expect(
       'Options has Map, 2D at first; chosen from the menu it’s kept and the page loads again; during a game the game is handed over, or the hint says it waits, shown again when reopened; chosen back, nothing',

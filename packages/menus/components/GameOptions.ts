@@ -55,9 +55,10 @@ import {
   unitSizeFor,
   walkSpeedFor,
 } from '@civ-clone/ui-client/lib/map3dOptions';
-import map3dChosen, {
+import {
   hasWebGL2,
   map3dHere,
+  map3dOptionsApply,
 } from '@civ-clone/ui-client/lib/map3dChoice';
 import { handOverGame } from '@civ-clone/ui-client/lib/gameHandOver';
 import { s } from '@dom111/element';
@@ -261,11 +262,13 @@ export const zoomRow = (
 };
 
 /**
- * How big the 3D map draws its units, where the 3D map is chosen only, while it's still being made (docs/3d-renderer.md §6.2): a
+ * How big the 3D map draws its units, on the 3D map only (docs/3d-renderer.md §6.2): a
  *  slider from half as big as the map draws them to half as big again, and the size it's at. The map draws them again
  *  once it's let go.
  */
-export const unitSizeRow = (map3d: boolean = map3dChosen()): HTMLElement[] => {
+export const unitSizeRow = (
+  map3d: boolean = map3dOptionsApply()
+): HTMLElement[] => {
   if (!map3d) {
     return [];
   }
@@ -309,10 +312,12 @@ export const unitSizeRow = (map3d: boolean = map3dChosen()): HTMLElement[] => {
 };
 
 /**
- * How the 3D map's units move from square to square, and whether other players' are shown moving, where the 3D map is chosen only
+ * How the 3D map's units move from square to square, and whether other players' are shown moving, on the 3D map only
  *  (docs/3d-renderer.md §8.2). The map reads them at each move.
  */
-export const walkRows = (map3d: boolean = map3dChosen()): HTMLElement[] => {
+export const walkRows = (
+  map3d: boolean = map3dOptionsApply()
+): HTMLElement[] => {
   if (!map3d) {
     return [];
   }
@@ -350,10 +355,12 @@ export const walkRows = (map3d: boolean = map3dChosen()): HTMLElement[] => {
 };
 
 /**
- * How much the 3D map draws, where the 3D map is chosen only (docs/3d-renderer.md §9.4): everything, as it comes, or less, for a
+ * How much the 3D map draws, on the 3D map only (docs/3d-renderer.md §9.4): everything, as it comes, or less, for a
  *  machine that can't keep up. The map draws so as it's changed.
  */
-export const qualityRows = (map3d: boolean = map3dChosen()): HTMLElement[] => {
+export const qualityRows = (
+  map3d: boolean = map3dOptionsApply()
+): HTMLElement[] => {
   if (!map3d) {
     return [];
   }
@@ -380,10 +387,12 @@ export const qualityRows = (map3d: boolean = map3dChosen()): HTMLElement[] => {
 };
 
 /**
- * How the 3D map's colours are drawn, where the 3D map is chosen only (docs/3d-renderer.md §9.3): about as its art was made, as it
+ * How the 3D map's colours are drawn, on the 3D map only (docs/3d-renderer.md §9.3): about as its art was made, as it
  *  comes, with a film's contrast, or softer. The map draws so as it's changed.
  */
-export const coloursRows = (map3d: boolean = map3dChosen()): HTMLElement[] => {
+export const coloursRows = (
+  map3d: boolean = map3dOptionsApply()
+): HTMLElement[] => {
   if (!map3d) {
     return [];
   }
@@ -410,12 +419,12 @@ export const coloursRows = (map3d: boolean = map3dChosen()): HTMLElement[] => {
 };
 
 /**
- * Whether the 3D map draws its grid's lines, where the 3D map is chosen only (docs/3d-renderer.md §4.6): the map shows or hides them
- *  as it's changed. Its tick follows the option where it's changed elsewhere, as `g` on the map does with Options
+ * Whether the 3D map draws its grid's lines, on the 3D map only (docs/3d-renderer.md §4.6): the map shows or hides
+ *  them as it's changed. Its tick follows the option where it's changed elsewhere, as `g` on the map does with Options
  *  still open, until `stopOnClose`'s stop is called.
  */
 export const gridRows = (
-  map3d: boolean = map3dChosen(),
+  map3d: boolean = map3dOptionsApply(),
   stopOnClose: (stop: () => void) => void = () => {}
 ): HTMLElement[] => {
   if (!map3d) {

@@ -976,8 +976,8 @@ blended across squares.
     `y` on, every square's are shown, each what it yields the city on it or working it, as before.
 - **As built, grid lines** (`grid.ts`):
   - **What:** a thin dark line along every square's outline, on every grid: squares, the staggered grid's diamonds and
-    hexes. An option, off as it comes ("Grid lines on the 3D map"; `lines=1` on the debug page), shown
-    or hidden at once as it's changed, without the map built again. `g` on the map changes the option itself
+    hexes. An option, off as it comes ("Grid lines on the 3D map"; `lines=1` on the debug page), shown or hidden at
+    once as it's changed, without the map built again. `g` on the map changes the option itself
     (`gameKeys.toggleGrid`, Civilization V's key), once however long it's held, so the choice is kept and Options
     shows what the key did, its tick following where it's open; the 2D map, with no lines to draw, does nothing.
   - **How:** the land's own chunks drawn a second time with a material of their own, as each chunk's child. Each point
@@ -3934,9 +3934,9 @@ CI has no GPU, so the logic is kept apart from the drawing and tested headless:
 - **What's drawn:** a debug page (`dist/map3d-debug.html`, plan 1.1b) that draws a seeded, made-up world on any grid,
   for screenshots in a browser at each slice, with the place it looks at kept in its address. With `?gallery=1` it lays
   out every unit type the built-in set names, rather than its seeded cities and units, and with `?yields=1` it shows
-  what each square yields, made up. Under `?debug=1`, a game
-  on the 3D map and the debug page have a stats overlay (frame time, draw calls, triangles, GPU memory, chunks
-  waiting). Pixel comparisons can come later, if CI gets a software GPU.
+  what each square yields, made up. Under `?debug=1`, a game on the 3D map and the debug page have a stats overlay
+  (frame time, draw calls, triangles, GPU memory, chunks waiting). Pixel comparisons can come later, if CI gets a
+  software GPU.
 
 ---
 
@@ -3964,13 +3964,13 @@ A machine without WebGL2 isn't offered it, unless it's chosen already, so it can
 
 **As built** (M7):
 
-- **The option** (`map`, `MAP_OPTION` in `packages/client/lib/map3dOptions.ts`), Options' first row of the map's
+- **The option** (`map`, `MAP_OPTION` in `packages/client/lib/map3dOptions.ts`), Options' Map, after Zoom
   (`mapRows`). Read once a page, as it first asks (`map3dHere`), as what's drawn keeps its picture (`useDrawnArt`):
   - **from the main menu,** choosing the other map loads the page again at once, as a theme with other art does;
   - **during a game,** the game is handed over to a new page (`handOverGame`, #1118), saved and loaded again on the
     other map. Where it can't be now (waiting for the turn, or a game being watched), a hint says the map changes the
-    next time the page loads.
-- **The 3D map's own options** (unit size, how units move, detail, colours, grid lines) and its sets in the library
-  are shown where it's chosen.
+    next time the page loads, or the game is left for the menu, which then takes a new page (`map3dChoiceWaits`).
+- **The 3D map's own options** (unit size, how units move, detail, colours, grid lines) are shown where the page
+  draws on it, or at the menu where it's chosen (`map3dOptionsApply`); its sets in the library where it's chosen.
 - **`?3d=1` is gone.** `tools/map-bench.js` chooses the map in the options it sets before loading its save; `--2d`
   chooses the 2D map.

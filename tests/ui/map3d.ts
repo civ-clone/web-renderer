@@ -65,7 +65,11 @@ import {
   MAP_OPTION,
   mapFor,
 } from '@civ-clone/ui-client/lib/map3dOptions';
-import { map3dHere } from '@civ-clone/ui-client/lib/map3dChoice';
+import {
+  map3dChoiceWaits,
+  map3dHere,
+  map3dOptionsApply,
+} from '@civ-clone/ui-client/lib/map3dChoice';
 import {
   MAP3D_DISTANCE_OPTION,
   cityBannersFor,
@@ -632,29 +636,40 @@ chooseMapTileset('square', '');
   forgetMap3D();
   optionsRegistry.set(MAP_OPTION, '3d');
 
-  const first = map3dHere();
+  // Before a page has drawn a game, nothing waits, and the 3D map's options follow what's chosen.
+  const unsettled = [map3dChoiceWaits(), map3dOptionsApply()],
+    first = map3dHere();
 
   optionsRegistry.set(MAP_OPTION, '2d');
 
-  const after = map3dHere();
+  // Then the page keeps its map, the other one chosen waits for a new page, and its options are still the page's.
+  const after = map3dHere(),
+    settled = [map3dChoiceWaits(), map3dOptionsApply()];
+
+  optionsRegistry.set(MAP_OPTION, '3d');
+
+  const chosenBack = map3dChoiceWaits();
 
   forgetMap3D();
+  optionsRegistry.set(MAP_OPTION, '2d');
 
   const fresh = map3dHere();
 
   forgetMap3D();
 
   expect(
-    "the 3D map is chosen with Map's 3D, and nothing else; a page draws on the map chosen when it first asked, until a new page",
+    "the 3D map is chosen with Map's 3D, and nothing else; a page draws on the map chosen when it first asked, until a new page, the other chosen meanwhile waiting for one, and the 3D map's options the page's",
     [
       ['3d', '2d', '3D', undefined, null].map(mapFor),
       ['3d', '2d', true, undefined].map((value) => map3dChosen(kept(value))),
       [first, after, fresh],
+      [unsettled, settled, chosenBack],
     ],
     [
       ['3d', '2d', '2d', '2d', '2d'],
       [true, false, false, false],
       [true, true, false],
+      [[false, true], [true, true], false],
     ]
   );
 }

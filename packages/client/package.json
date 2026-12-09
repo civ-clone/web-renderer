@@ -43,6 +43,7 @@
     "./lib/interactionLabels": "./lib/interactionLabels.ts",
     "./lib/lastNewGame": "./lib/lastNewGame.ts",
     "./lib/mainMenu": "./lib/mainMenu.ts",
+    "./lib/map3dChoice": "./lib/map3dChoice.ts",
     "./lib/map3dOptions": "./lib/map3dOptions.ts",
     "./lib/nextTurnQueue": "./lib/nextTurnQueue.ts",
     "./lib/parseBooleanParam": "./lib/parseBooleanParam.ts",
