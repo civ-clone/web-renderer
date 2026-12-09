@@ -1,0 +1,25 @@
+{
+  "name": "@civ-clone/ui-network",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A game played from more than one page (#162), not offered yet: the host's page passes a player somewhere else what the worker sends their seat, over a connection straight between the two browsers, and that player's page plays with no worker of its own.",
+  "license": "MIT",
+  "dependencies": {
+    "@civ-clone/ui-client": "workspace:*",
+    "@civ-clone/ui-component-button": "workspace:*",
+    "@civ-clone/ui-component-window": "workspace:*",
+    "@civ-clone/ui-platform": "workspace:*",
+    "@civ-clone/ui-protocol": "workspace:*"
+  },
+  "exports": {
+    "./GuestWorker": "./GuestWorker.ts",
+    "./components/HostWindow": "./components/HostWindow.ts",
+    "./hostGames": "./hostGames.ts",
+    "./joinGame": "./joinGame.ts",
+    "./lib/networkAsked": "./lib/networkAsked.ts"
+  },
+  "peerDependencies": {
+    "i18next": "^26.4.3",
+    "link-room": "^0.2.0"
+  }
+}

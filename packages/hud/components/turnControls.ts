@@ -21,6 +21,9 @@ export type NextTurnControl = {
   press(): void;
   /** Moves on to what's next. */
   skip(): void;
+  /** The turn is the player's, said by the game: as a turn starts, or again part-way through one to a page whose
+   *  connection to another player's game went and came back (#162). */
+  turnStarted(): void;
   /** Whose turn it is while waiting (#588), or null once it's the player's again. */
   waitingFor(notice: TransportTranslatedNotice | null): void;
 };

@@ -951,6 +951,7 @@ export class GameSession {
     gameState.setWaiting(false);
     mapView.setWaiting(false);
     this.#waitingBanner.textContent = '';
+    this.#hud!.nextTurn()?.turnStarted();
     this.#hud!.nextTurn()?.waitingFor(null);
 
     gameState.update();

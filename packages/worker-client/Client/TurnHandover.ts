@@ -61,6 +61,8 @@ export class TurnHandover {
   // The listener of the turn under way, which acts on each `action`, for `dispose`.
   #listener: ((...args: any[]) => Promise<void>) | null = null;
   #sentInitialData: boolean = false;
+  // Hands what is left of a turn being played by hand to automation's computer player, while there is such a turn.
+  #playOut: (() => void) | null = null;
 
   constructor(
     context: TurnHandoverContext,
@@ -118,6 +120,23 @@ export class TurnHandover {
     }
 
     return this.#context.automation.ourTurn();
+  }
+
+  // The rest of the turn under way, if it is being played by hand, is played by automation's computer player, and the
+  //  turn ends when it has: for a player whose page has gone (#162), whom the game would otherwise wait on for good.
+  playOut(): void {
+    this.#playOut?.();
+  }
+
+  // Whether the turn is the player's to play just now, said to a page that can't have followed (#162): one that has
+  //  only just been sent the game, which until told otherwise takes the turn for its own, or one whose connection
+  //  went, which may have missed the turn starting or ending, or the answer to an order. `turnStarted` frees whatever
+  //  the page was still waiting on.
+  sendTurnState(): void {
+    this.#context.transport.send(
+      this.#handedOver ? 'turnStarted' : 'turnEnded',
+      null
+    );
   }
 
   sendInitialData(): void {
@@ -277,6 +296,35 @@ export class TurnHandover {
         this.#handOver();
       }, 1);
 
+      this.#playOut = (): void => {
+        this.#playOut = null;
+
+        if (this.#handOverTimer !== null) {
+          clearTimeout(this.#handOverTimer);
+          this.#handOverTimer = null;
+        }
+
+        this.#eventEmitter.off('action', listener);
+
+        if (this.#listener === listener) {
+          this.#listener = null;
+        }
+
+        this.#handedOver = false;
+
+        automation.client
+          .takeTurn()
+          .then(() => {
+            patches.wholePlayer(
+              filterToReference(PlayerWorld, PlayerTile, Tile)
+            );
+
+            patches.flush();
+            resolve();
+          })
+          .catch(reject);
+      };
+
       const listener = async (...args: any[]): Promise<void> => {
         // How far the action got, for when something throws (#470): the turn's end, once it is decided, and the answer
         //  and `turnEnded`, once they have gone.
@@ -309,6 +357,7 @@ export class TurnHandover {
 
           if (turnEnded) {
             ended = true;
+            this.#playOut = null;
 
             this.#eventEmitter.off('action', listener);
 

@@ -1,0 +1,266 @@
+import { REMOTE_SEATS } from '@civ-clone/ui-protocol/lib/remote';
+import Transport from '@civ-clone/ui-client/Transport';
+import loadNetwork from './lib/loadNetwork';
+import { NetworkPipe, PipeState } from './types';
+
+// How long a guest whose connection has closed is waited for before the computer plays for them, in ms.
+const GRACE = 8000,
+  // How long a page that has connected has to say it is here, in ms.
+  HELLO_WITHIN = 10000,
+  // How often one player's page may arrive, and be sent the whole game, in `ARRIVALS_COUNTED_FOR` ms.
+  MOST_ARRIVALS = 6,
+  ARRIVALS_COUNTED_FOR = 60000,
+  // The most a guest may send in `COUNTED_FOR` ms before its connection is closed.
+  MOST_SENT = 400,
+  COUNTED_FOR = 10000,
+  // The most that may wait to be taken by a guest's page, in bytes, before its connection is closed.
+  MOST_WAITING = 32 * 1024 * 1024;
+
+export type HostedGuests = {
+  link: string;
+  /** Who is connected, and how each connection stands. */
+  guests(): { id: string; state: PipeState }[];
+  /** Calls `listener` whenever who is here changes. Returns what stops it. */
+  onChange(listener: () => void): () => void;
+  /** Whether anybody new can find the game just now. */
+  reachable(): boolean;
+  /** Tells every page that is here that the host is setting a game up. */
+  settingUp(): void;
+  close(): void;
+};
+
+/**
+ * Hosts games for players somewhere else (#162), from this page: opens a room they join with its link, and passes
+ * what each one's page and their seat in the worker say to each other, inside the worker's `remote` channel.
+ *
+ * The worker is told who is connected (`remoteSeats`), and seats them when a game next starts. It is told when one
+ * goes, so that nobody is kept waiting on them, and when one is here, so that a page that has only just arrived is
+ * sent the game as it stands.
+ *
+ * A guest's page is named by its connection, never by anything it sends, and what it sends only ever goes to the
+ * worker as that guest's own.
+ */
+export const hostGames = async (
+  transport: Transport,
+  page: string,
+  // How long each wait is, for the suites to shorten.
+  { grace = GRACE, helloWithin = HELLO_WITHIN } = {}
+): Promise<HostedGuests> => {
+  const network = await loadNetwork(),
+    pipes: Map<string, NetworkPipe> = new Map(),
+    states: Map<string, PipeState> = new Map(),
+    // The connections whose page has said it is here. Until it has, a page is sent nothing and has no seat: what it
+    //  was sent before it was sent the game would be about things it has never heard of.
+    greeted: Set<NetworkPipe> = new Set(),
+    present = (id: string): boolean => {
+      const pipe = pipes.get(id);
+
+      return pipe !== undefined && greeted.has(pipe);
+    },
+    // Those the worker has been told are here, and not yet that they have gone.
+    seated: Set<string> = new Set(),
+    // Those of them with no page here just now, who may yet be back, each with what will say they have gone.
+    leaving: Map<string, ReturnType<typeof setTimeout>> = new Map(),
+    // When each has lately said it is here.
+    arrivals: Map<string, number[]> = new Map(),
+    stay = (id: string): void => {
+      clearTimeout(leaving.get(id));
+      leaving.delete(id);
+    },
+    // Said to have gone only if they stay away: a page loaded again, or a connection that blinked, is back within
+    //  moments, and its turn is still its own. Counted from when their page was last here, whatever has connected
+    //  for them since without saying so.
+    leave = (id: string): void => {
+      if (!seated.has(id) || present(id) || leaving.has(id)) {
+        return;
+      }
+
+      leaving.set(
+        id,
+        setTimeout((): void => {
+          leaving.delete(id);
+
+          if (present(id)) {
+            return;
+          }
+
+          seated.delete(id);
+          arrivals.delete(id);
+          seats();
+          transport.send('remote', { seat: id, gone: true });
+          changed();
+        }, grace)
+      );
+    },
+    listeners: (() => void)[] = [],
+    changed = (): void => listeners.forEach((listener) => listener()),
+    seats = (): void =>
+      transport.send('setOption', {
+        name: REMOTE_SEATS,
+        value: [...seated],
+      });
+
+  let reachable = true;
+
+  transport.receive('remote', ({ seat, message }): void => {
+    const pipe = pipes.get(seat);
+
+    if (pipe === undefined || !greeted.has(pipe)) {
+      return;
+    }
+
+    // A page that has stopped taking what it is sent is not kept for, and neither is one sent more than the
+    //  connection carries: either way it has gone, and can come back for the game as it stands.
+    if (pipe.buffered() > MOST_WAITING) {
+      pipe.close();
+
+      return;
+    }
+
+    try {
+      pipe.send(message);
+    } catch (error) {
+      console.warn(error);
+      pipe.close();
+    }
+  });
+
+  const room = await network.host({
+    page,
+    onReachable: (now): void => {
+      reachable = now;
+      changed();
+    },
+    onGuest: (pipe): void => {
+      const { id } = pipe;
+
+      // How many messages it has sent in the stretch of time being counted.
+      let sent = 0,
+        since = Date.now();
+
+      // In place of any connection the same page had before.
+      pipes.set(id, pipe);
+      states.set(id, 'connected');
+
+      // A page that connects and never says it is here is no player's.
+      setTimeout((): void => {
+        if (!greeted.has(pipe)) {
+          pipe.close();
+        }
+      }, helloWithin);
+
+      pipe.onMessage((message): void => {
+        // Every message counts, whatever it is: more than anybody playing sends, and whatever it is doing isn't done
+        //  at this page's cost or the worker's.
+        if (Date.now() - since > COUNTED_FOR) {
+          sent = 0;
+          since = Date.now();
+        }
+
+        if (++sent > MOST_SENT) {
+          pipe.close();
+
+          return;
+        }
+
+        if (pipes.get(id) !== pipe) {
+          return;
+        }
+
+        // The guest's page saying it is here, which is the host page's to answer and not the seat's. Heeded once
+        //  for a connection, and only so often for a player: the worker answers with the whole game.
+        if ((message as { hello?: unknown } | null)?.hello === true) {
+          if (greeted.has(pipe)) {
+            return;
+          }
+
+          const now = Date.now(),
+            recent = (arrivals.get(id) ?? []).filter(
+              (at) => now - at < ARRIVALS_COUNTED_FOR
+            );
+
+          if (recent.length >= MOST_ARRIVALS) {
+            pipe.close();
+
+            return;
+          }
+
+          arrivals.set(id, [...recent, now]);
+          greeted.add(pipe);
+          stay(id);
+          seated.add(id);
+          seats();
+          transport.send('remote', { seat: id, here: true });
+          changed();
+
+          return;
+        }
+
+        if (greeted.has(pipe)) {
+          transport.send('remote', { seat: id, message });
+        }
+      });
+
+      pipe.onState((state): void => {
+        if (pipes.get(id) === pipe) {
+          states.set(id, state);
+          changed();
+        }
+      });
+
+      pipe.onClose((): void => {
+        greeted.delete(pipe);
+
+        if (pipes.get(id) === pipe) {
+          pipes.delete(id);
+          states.delete(id);
+          changed();
+        }
+
+        leave(id);
+      });
+    },
+  });
+
+  return {
+    link: room.link,
+    guests: () =>
+      [...seated].map((id) => ({
+        id,
+        state: present(id) ? states.get(id) ?? 'connected' : 'unsteady',
+      })),
+    onChange: (listener) => {
+      listeners.push(listener);
+
+      return (): void => {
+        const index = listeners.indexOf(listener);
+
+        if (index !== -1) {
+          listeners.splice(index, 1);
+        }
+      };
+    },
+    reachable: () => reachable,
+    settingUp: () =>
+      pipes.forEach((pipe): void => {
+        if (!greeted.has(pipe)) {
+          return;
+        }
+
+        try {
+          pipe.send({ host: 'setup' });
+        } catch (error) {
+          console.warn(error);
+        }
+      }),
+    close: () => {
+      // Nothing more is said of anybody: the room has gone, not they.
+      leaving.forEach((timer) => clearTimeout(timer));
+      leaving.clear();
+      seated.clear();
+      room.close();
+    },
+  };
+};
+
+export default hostGames;

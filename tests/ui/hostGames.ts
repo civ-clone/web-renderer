@@ -1,0 +1,278 @@
+// The host's page between the worker and the pages of players somewhere else (#162): who the worker is told is here
+//  and has gone, whatever order their connections come and go in, and what of theirs reaches it.
+
+// Must stay first: modules read `document` as they load.
+import './lib/dom';
+import './lib/interfaces';
+
+import {
+  NETWORK_GLOBAL,
+  Network,
+  NetworkPipe,
+} from '@civ-clone/ui-network/types';
+import Transport from '@civ-clone/ui-client/Transport';
+import hostGames from '@civ-clone/ui-network/hostGames';
+
+const failures: string[] = [];
+let checks = 0;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+  checks++;
+
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    failures.push(
+      `${description}\n    expected: ${JSON.stringify(
+        expected
+      )}\n    actual:   ${JSON.stringify(actual)}`
+    );
+  }
+};
+
+type FakePipe = NetworkPipe & {
+  say(message: unknown): void;
+  got: unknown[];
+  closed: boolean;
+  waiting: number;
+};
+
+const pipe = (id: string): FakePipe => {
+  const messages: ((message: unknown) => void)[] = [],
+    closes: (() => void)[] = [],
+    made: FakePipe = {
+      id,
+      got: [],
+      closed: false,
+      waiting: 0,
+      send: (message) => void made.got.push(message),
+      buffered: () => made.waiting,
+      onMessage: (handler) => void messages.push(handler),
+      onClose: (handler) => void closes.push(handler),
+      onState: () => {},
+      close: () => {
+        if (made.closed) {
+          return;
+        }
+
+        made.closed = true;
+        closes.forEach((handler) => handler());
+      },
+      say: (message) => messages.forEach((handler) => handler(message)),
+    };
+
+  return made;
+};
+
+// What the page sent the worker, and the worker's way to send the page something for a seat.
+const sent: [string, unknown][] = [];
+let toPage: (envelope: { seat: string; message: unknown }) => void = () => {};
+
+const transport = {
+    send: (channel: string, data: unknown) => void sent.push([channel, data]),
+    receive: (channel: string, handler: typeof toPage) => {
+      if (channel === 'remote') {
+        toPage = handler;
+      }
+
+      return () => {};
+    },
+  } as unknown as Transport,
+  told = (): string[] =>
+    sent
+      .splice(0)
+      .map(([channel, data]: [string, any]) =>
+        channel === 'setOption'
+          ? `seats ${data.value.join(',')}`
+          : 'here' in data
+          ? `here ${data.seat}`
+          : 'gone' in data
+          ? `gone ${data.seat}`
+          : `from ${data.seat} ${JSON.stringify(data.message)}`
+      ),
+  wait = (ms: number): Promise<void> =>
+    new Promise((resolve) => setTimeout(resolve, ms)),
+  GRACE = 60,
+  HELLO = 40;
+
+let arrive: (pipe: NetworkPipe) => void = () => {};
+
+(globalThis as unknown as { [NETWORK_GLOBAL]: Network })[NETWORK_GLOBAL] = {
+  isLink: () => true,
+  host: async ({ onGuest }) => {
+    arrive = onGuest;
+
+    return { link: 'the link', close: () => {} };
+  },
+  join: async () => pipe('nobody'),
+};
+
+(async (): Promise<void> => {
+  const hosted = await hostGames(transport, 'https://example.test/', {
+    grace: GRACE,
+    helloWithin: HELLO,
+  });
+
+  expect('the link is the room’s', hosted.link, 'the link');
+
+  // Connected, and nothing until it says it is here.
+  const first = pipe('ann');
+
+  arrive(first);
+  first.say({ channel: 'action', data: { name: 'EndTurn' } });
+  toPage({ seat: 'ann', message: 'early' });
+
+  expect('a page that hasn’t said it is here has no seat', told(), []);
+  expect('and is sent nothing', first.got, []);
+
+  first.say({ hello: true });
+  first.say({ hello: true });
+
+  expect('here, once', told(), ['seats ann', 'here ann']);
+
+  first.say({ channel: 'action', data: 1 });
+  toPage({ seat: 'ann', message: 'yours' });
+  toPage({ seat: 'bob', message: 'not yours' });
+
+  expect('what it sends is its own seat’s', told(), [
+    'from ann {"channel":"action","data":1}',
+  ]);
+  expect('and what is its seat’s reaches it', first.got, ['yours']);
+
+  // Back within the wait: never said to have gone.
+  first.close();
+
+  const second = pipe('ann');
+
+  arrive(second);
+  second.say({ hello: true });
+
+  await wait(GRACE * 2);
+
+  expect('back in time is here again, and never gone', told(), [
+    'seats ann',
+    'here ann',
+  ]);
+
+  // Closed, connected again without a word, and closed: gone all the same, counted from when it was last here.
+  second.close();
+
+  const silent = pipe('ann');
+
+  arrive(silent);
+  silent.close();
+
+  await wait(GRACE * 2);
+
+  expect('a connection that never says it is here keeps no seat', told(), [
+    'seats ',
+    'gone ann',
+  ]);
+
+  // One that connects and says nothing is closed.
+  const mute = pipe('cat');
+
+  arrive(mute);
+
+  await wait(HELLO * 2);
+
+  expect('a page that never says it is here is closed', mute.closed, true);
+  expect('with nothing said of it', told(), []);
+
+  // A new connection for a seat whose old one is still open: the old one's words are nobody's.
+  const older = pipe('dee'),
+    newer = pipe('dee');
+
+  arrive(older);
+  older.say({ hello: true });
+  arrive(newer);
+  older.say({ channel: 'action', data: 'old' });
+  told();
+  newer.say({ hello: true });
+  older.close();
+
+  await wait(GRACE * 2);
+
+  expect('the newer connection is the seat’s', told(), [
+    'seats dee',
+    'here dee',
+  ]);
+
+  // More than anybody playing sends, hellos and all.
+  const loud = pipe('eve');
+
+  arrive(loud);
+
+  for (let i = 0; i < 500 && !loud.closed; i++) {
+    loud.say({ hello: true, i });
+  }
+
+  expect('a page that sends too much is closed', loud.closed, true);
+
+  // One that takes nothing it is sent.
+  newer.waiting = 64 * 1024 * 1024;
+  toPage({ seat: 'dee', message: 'more' });
+
+  expect('a page that takes nothing it is sent is closed', newer.closed, true);
+
+  // Arriving over and over.
+  told();
+
+  let last = pipe('fay');
+
+  for (let i = 0; i < 12; i++) {
+    last = pipe('fay');
+    arrive(last);
+    last.say({ hello: true });
+  }
+
+  expect(
+    'a player’s page is sent the game only so often',
+    told().filter((line) => line === 'here fay').length,
+    6
+  );
+  expect('and the connection that asked again is closed', last.closed, true);
+
+  await wait(GRACE * 2);
+  told();
+
+  // The host pressing Start is said to the pages that are here, and to nobody else.
+  const here = pipe('gus'),
+    unheard = pipe('hal'),
+    broken = pipe('ivy');
+
+  arrive(here);
+  here.say({ hello: true });
+  arrive(unheard);
+  arrive(broken);
+  broken.say({ hello: true });
+  broken.send = (): void => {
+    throw new Error('gone');
+  };
+  told();
+
+  hosted.settingUp();
+
+  expect(
+    'a page that is here is told the host is setting up',
+    here.got.filter((message) => JSON.stringify(message) === '{"host":"setup"}')
+      .length,
+    1
+  );
+  expect(
+    'one that hasn’t said it is here is told nothing',
+    unheard.got.length,
+    0
+  );
+  expect('and the game hears nothing of it', told(), []);
+
+  if (failures.length) {
+    process.stderr.write(
+      `FAIL hostGames\n${failures
+        .map((failure) => `  ${failure}`)
+        .join('\n')}\n`
+    );
+    process.exit(1);
+  }
+
+  console.log(`PASS hostGames (${checks} checks)`);
+  process.exit(0);
+})();

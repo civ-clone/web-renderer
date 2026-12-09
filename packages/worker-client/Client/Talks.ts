@@ -256,15 +256,18 @@ export class Talks {
       return [];
     }
 
-    // How often players talk is the ruleset's to say (`MayNegotiate`).
-    const talkedTo = surroundingPlayers.filter((player) =>
-      mayNegotiate(
-        player,
-        this.player(),
-        this.#context.rules,
-        this.#context.interactions,
-        this.#context.turn
-      )
+    // How often players talk is the ruleset's to say (`MayNegotiate`). Never of its own accord with another person
+    //  (#162): these talks are a computer player's script, which would hold both people up, one waiting on the other
+    //  for every step. The two have still met (`Contact` is the engine's, made as the units come side by side).
+    const talkedTo = surroundingPlayers.filter(
+      (player) =>
+        mayNegotiate(
+          player,
+          this.player(),
+          this.#context.rules,
+          this.#context.interactions,
+          this.#context.turn
+        ) && this.#context.clients.getByPlayer(player) instanceof AIClient
     );
 
     await talkedTo.reduce(

@@ -1,3 +1,7 @@
+import {
+  mainMenuExtras,
+  provideNewGame,
+} from '@civ-clone/ui-client/lib/mainMenu';
 import { BrowserSave, listSaves } from '@civ-clone/ui-client/lib/browserSaves';
 import { Element, s } from '@dom111/element';
 import ReleaseWindow, {
@@ -73,6 +77,8 @@ export class TitleMenu extends Element {
   // Gone, maybe before `build` has read the saves: a save loading as the page opens removes the menu at once.
   #removed = false;
   #transport: Transport;
+  // Takes back this menu's way to a new game (`provideNewGame`).
+  #withdrawNewGame: () => void = (): void => {};
 
   constructor(element: HTMLElement, transport: Transport) {
     super(element);
@@ -162,6 +168,15 @@ export class TitleMenu extends Element {
               hotkey: t('TitleMenu.key.earth'),
               action: (): void => askEarth(this.#transport, finished),
             },
+            // What something else has the menu offer beside a new game (`addMainMenuExtra`).
+            ...mainMenuExtras().map(
+              ({ name, label, hotkey, action }): TitleMenuItem => ({
+                name,
+                label: label(),
+                hotkey: hotkey(),
+                action,
+              })
+            ),
           ]
         : []),
       ...(loadable
@@ -203,6 +218,12 @@ export class TitleMenu extends Element {
         action: (): void => void new LibraryWindow(),
       },
     ];
+
+    // For whatever starts a new game from somewhere other than this menu's own item (`openNewGame`).
+    // Straight over the last build's, with no moment between them when there is none.
+    this.#withdrawNewGame = provideNewGame(
+      this.#items.find(({ name }) => name === 'new-game')?.action ?? null
+    );
 
     // Built again when Continue finds the saves changed.
     this.element().querySelector('.ui-title-menu-panel')?.remove();
@@ -332,6 +353,8 @@ export class TitleMenu extends Element {
 
   override remove(): void {
     this.#removed = true;
+
+    this.#withdrawNewGame();
 
     document.removeEventListener('keydown', this.#keydown);
 
