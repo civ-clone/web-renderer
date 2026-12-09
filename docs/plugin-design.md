@@ -1,0 +1,513 @@
+# Plugins that add a whole mechanic: design
+
+A design for review, not a description of what exists. It covers the seams #1825 lists (#1817 to #1823, and #166), with
+Religion as the first plugin built on them (#1824, then the mechanic itself). Nothing here is built.
+[`plugin-and-translation-loading.md`](./plugin-and-translation-loading.md) describes how plugins load today.
+
+Section 13 lists the decisions made.
+
+## 1. What this has to make possible
+
+Someone outside this repository writes a set of packages, installs them into a build of civ.one, and a new game has a
+tickbox for them. Ticked, the game has a new mechanic: rules, state, units, advances, a yield, windows, art, Civilopedia
+pages, computer players that use it. Unticked, the game plays, saves and looks exactly as it does without the packages
+installed. Nothing in web-renderer names the plugin.
+
+Religion is the proof, and a Civ4 or Civ5 rule set must be able to use it as it stands later.
+
+## 2. Principles
+
+1. **Unticked means not in the game.** In the worker, a plugin that isn't in the game is never imported, so nothing of
+   it is registered. On the page its code, styles and translations are in the bundle, but it registers nothing until
+   a game with it starts, and what it registered is removed when that game is left.
+2. **The plugin declares itself.** Everything the host needs to know is in the plugin's own `package.json`, under the
+   `civ-clone` key the engine plugins already use. The host's generators read it.
+3. **Presence, not names.** What loads and what activates is decided by which packages are in the game, never by a
+   plugin's id. That is what lets a Civ4 set that has religion built in use the same packages with no tickbox.
+4. **Registries, not lists.** Wherever the renderer has a fixed list (actions, reports, yields, Civilopedia kinds), it
+   becomes a registry, and what is built in registers the same way a plugin does. A registry is proved by moving the
+   built-in entries onto it, not by a test double alone.
+5. **The engine says, the renderer draws (#274).** Where a generic protocol can carry a plugin's feature (a
+   notification, a concept page, a pick made in the moment), the plugin needs no renderer code for it. Its UI package is for what deserves a
+   window of its own, and it reads what the engine offers, never which rules are in force.
+6. **State is lazy.** A plugin's saved state may be absent (a save made before the plugin kept it), so it is created
+   on first use, never assumed.
+7. **One irreversible step at a time.** A published `core-*` API can't be taken back. Each one here is small, reviewed
+   before release, and released with its first real user.
+
+## 3. What a plugin is
+
+A plugin is a set of packages. For Religion:
+
+| Package                                                                                                  | What it holds                                                                                                       | Reused by a Civ4 or Civ5 set                |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `core-religion`                                                                                          | The shared concepts: religions, where they are, who follows them, beliefs; the rule types; the actions. No numbers. | as it is                                    |
+| `base-unit-missionary`, `base-unit-action-spread-religion`, `base-city-improvement-…`, `base-religion-…` | One thing each, as the engine has them today.                                                                       | those the game has                          |
+| `base-yield-faith` and the faith rules' package                                                          | Faith: the yield, its store, and what it buys. Apart from the rest, so a game without faith leaves them out.        | Civ5 yes, Civ4 no                           |
+| `base-strategy-religion`                                                                                 | The computer players' strategies for the core's actions and the Missionary.                                         | as it is                                    |
+| `ui-religion`                                                                                            | Everything for the renderer: windows, styles, translations, sprites, models, and the small worker-side part.        | as it is                                    |
+| `religion`                                                                                               | The add-on that is ticked: the rules and numbers for a game with no religion of its own. It depends on the others.  | no: such a set brings its own rules package |
+| `civ1-religion`                                                                                          | Only if needed: what applies only when Civ1's packages are in the game (a Temple producing faith).                  | no                                          |
+
+So "reused as it stands" means everything but the rules and numbers: the core, the `base-*` packages, the strategies
+and the UI. A set with religion built in names those among its own plugins beside a rules package of its own, and has
+no tickbox for it. **Presence decides everything**: a game without faith doesn't load the faith packages, so nothing
+has to pin or hide a rule-set choice, which `RuleSet` can't do today. The UI needs no knowledge of which game it is in:
+it shows a faith total when the player's data carries one, and a belief choice when the engine asks for one.
+
+Each package declares its part:
+
+```json
+// @civ-clone/religion/package.json: an add-on, offered as a tickbox
+"civ-clone": {
+  "addOn": { "id": "religion" }
+}
+
+// @civ-clone/ui-religion/package.json: active whenever the core is in the game
+"civ-clone": {
+  "when": ["@civ-clone/core-religion"],
+  "ui": {
+    "page": "./page.ts",
+    "worker": "./worker.ts",
+    "styles": "./styles/_religion.scss",
+    "translations": "./translations",
+    "art": "./art/art.json"
+  }
+}
+
+// @civ-clone/civ1-religion/package.json: loaded whenever both are in the game
+"civ-clone": {
+  "when": ["@civ-clone/religion", "@civ-clone/civ1-city-improvement"]
+}
+```
+
+- **An add-on's plugins** are the package itself and every installed plugin it depends on that the set doesn't already
+  have, found by the walk `tools/lib/pluginSets.js` already does. A package it only imports from, such as an advance
+  it names as a prerequisite, goes in `importsOnly`, as today, so it isn't brought into a game that lacks it.
+- **`when`** is one rule for glue and for UI: a package with it is part of any game that has every package it names,
+  without being asked for. "Has" means among the composition's plugins or reached by its walk, so a library with no
+  entry point counts as a plugin does. Glue between two add-ons is the same thing: it names both.
+- **A UI package is not an engine plugin.** The `ui-` prefix keeps meaning that: the plugin generator skips it, it is
+  in no manifest and no save, and a headless host without it loads the same saves. Only its `civ-clone.ui` is read,
+  by the generator of section 9. `tests/ui/packages.ts`, which takes `@civ-clone/ui-` to mean this workspace, learns
+  of installed ones.
+- **`conflicts`** works as it does now. An add-on isn't offered for a set it conflicts with, nor for a set that already
+  has its packages. The host leaves an installed add-on out with `civ-clone.excludes`, as it does a package today.
+- **Class names are unique.** What reaches the page as an object's type is its class's name
+  (`core-data-object/DataObject.ts`), and the worker and the page match actions, sprites and translations on it. A
+  class's `static type`, which `MonarchyAdvance` uses to keep saves apart, doesn't travel. So a plugin's classes must
+  have names nothing else in its composition has, and a test that loads each composition checks it, since only
+  loading sees the classes.
+- **The engine's own names are put right first.** `base-science-advance-religion`'s class is `Religion`, which is of
+  more use as the core's concept, so the advance becomes `ReligionAdvance`. The engine has some twenty more shared
+  names (`University`, `Communism`, `Fortified`), told apart in saves by a `static type` only. Each is renamed so
+  its class name is its type name, and the rule then holds for everything, not only for plugins. A save names
+  classes by type, so the classes that already have a `static type` keep loading; `Religion` has none, so old saves
+  need its old name kept as an alias. Nothing does that today: `ClassRegistry` knows one type name for a class, so
+  an alias is a small new published API of its own, built before the first rename. Translations, sprites and the Civilopedia follow the class name and move with
+  it.
+
+## 4. Add-ons (#1817)
+
+### A composition
+
+A game is played with a **composition**: a set, the add-ons ticked, and the `when` packages those bring in. It replaces
+the bare set id everywhere one travels today:
+
+- `#choose` in the worker, which compares set objects;
+- `playGame` in `packages/menus/lib/pluginSets.ts`, which returns early when the set is the one already chosen, and
+  sends nothing for the default set: ticking an add-on on the default set must not fall into either;
+- the setup's data (`client/lib/gameSetup.ts`), New Game's remembered choices, the `pluginSets` and
+  `choosePluginSet` requests, and the handover of a saved game to a new page;
+- quick start and Earth, which play the default set with the add-ons the last game had, as they keep its other
+  enhanced options;
+- `mayOfferOtherGames()`, which keeps a page with only the interface's art from asking the worker which games there
+  are: the page asks whenever an add-on is installed too, or its tickbox would never be offered.
+
+Two compositions are the same when their set, their sorted add-on ids and the `when` packages loaded are: a save
+records all three, and a worker that has one loaded plays no other.
+
+### Building
+
+`buildPluginList.js` gains add-ons beside sets:
+
+- A package with `civ-clone.addOn` or `when`, and every plugin only an add-on's walk reaches (`core-religion`, the
+  `base-*` packages), counts as loaded: none trips "installed, but no set loads it".
+- For each set and add-on it works out the add-on's plugins (its closure, less the set's), and whether it is offered
+  there. For each `when` package it records what it waits for.
+- A `when` package brings only itself: every plugin it depends on must be one it waits for, or a game of other
+  rules would be given that plugin with it.
+- It stops, saying why, for: two add-ons with one id; a `when` naming a package that isn't installed; an add-on that
+  no set can take.
+- `src/js/pluginSets.ts` gains the add-ons (id, plugins and manifest by set, which they conflict with) and the `when`
+  packages. `src/js/plugins.ts` (the default set, which the engine suites and the arena import) is unchanged.
+
+### Load order
+
+Rules at the same priority run in the order they were registered, so order is part of how a game plays:
+
+1. the set's plugins, in package-name order, exactly as without the add-on;
+2. each add-on's plugins, add-ons in id order, each in package-name order;
+3. the `when` packages, in package-name order;
+4. the set's worker rules, then each UI package's worker part.
+
+So ticking an add-on never reorders the set's own rules, glue always finds what it amends already registered, and
+renaming an add-on's package doesn't change how the set's rules fall.
+
+### The worker
+
+- `Game.#choose` fixes the composition. Asking for another once one is fixed is refused, as another set is today.
+- `pluginSets` answers with the add-ons each set offers and the composition fixed, if any. It still loads nothing.
+- A save records `addOns: ['religion']` and `also: ['@civ-clone/civ1-religion']` (the `when` packages loaded) beside
+  `pluginSet`. A load loads **exactly** those, whatever their `when` says now: a glue package installed since
+  doesn't join an old game, and one whose `when` has changed and would no longer fire is still loaded for a game
+  that was played with it. A save naming something this build lacks is refused, saying what. `core-save-game`'s manifest check stays as the backstop.
+- The page is told, with the game's first data, the composition it is played with and which UI packages that makes
+  active: a set with a mechanic built in has no add-on to go by.
+
+### The setup
+
+- The Rules section lists each add-on the game offers as a tickbox, above the rule sets, with a name and description
+  from translations (`addon` namespace), which the UI package brings and which are loaded with the page.
+- Ticking one is a change of game as the worker sees it: the page replaces the worker (`ReplaceableTransport`), chooses
+  the composition, and asks for the setup data again, as `switchSetupGame` does when the game changes. The player's
+  other choices are kept where they still exist.
+- Once ticked, the add-on's own rule sets appear beneath its row, as any set's do.
+
+### Tests and tools
+
+- A test-only add-on with its own tiny engine plugin lives under `tests/`. The generator takes extra package paths
+  for a test run only, so it is never in civ.one's build.
+- `tests/engine/lib/plugins.ts`, the soak and the arena take a composition, so add-on games are played headlessly.
+- A suite loads every composition the build can make and fails when a class an add-on or `when` package brings
+  shares its name with another in the composition (section 3).
+- The checks: unticked, none of its registrations exist and the conformance baseline is untouched; ticked, they do;
+  a save made with it loads with it and is refused without it.
+
+## 5. A plugin's saved state (#1818)
+
+`Game`'s slots are a closed type and `core-save-game`'s `DISPOSITIONS` is keyed by them, so a plugin's registry is
+neither saved nor restored, and a loaded entity whose transient field names the plugin's registry fails
+`assertInjected`. `gameForLoad` and `new Game()` build a game from the slots alone, so anything bolted onto one game
+object would be missing from the next.
+
+### Proposed API (`core-game`, `core-save-game`)
+
+An extension is **defined once**, and the definition is a typed handle:
+
+```ts
+// core-religion, as it is imported
+export const cityReligions = defineExtension('religion:city-religions', {
+  create: () => new CityReligionRegistry(), // a registry of DataObjects
+  disposition: 'state', // or 'classes'
+  collaborator: '_cityReligionRegistry', // optional: the transient field a loaded entity gets it back in
+});
+
+// in the plugin's register(game), and anywhere it needs the registry
+const registry = game.extension(cityReligions); // a CityReligionRegistry, with no cast
+```
+
+- **`state` extensions are per game.** A `Game` makes its own the first time it is asked, so `new Game()` and
+  `gameForLoad` start with them empty, as they do the state slots.
+- **`classes` extensions are per game too,** and carried over like the class slots: `new Game()` makes fresh ones,
+  and `gameForLoad` takes the ones to carry from a game it is given, which is a small change to its signature
+  (today it takes slots). They hold constructors (the religions that exist), never instances: an instance held as a
+  definition and referenced from state would be saved as an entity and come back as a copy. `registerClasses` harvests
+  them as it does the class slots.
+- **Names** carry a `:` (`<package>:<what>`), which no slot name has. A second definition of a name, or of a
+  collaborator field already taken by the game or another extension, is refused.
+- **Saving:** `save` writes the membership of each `state` extension this game has made and that holds something
+  into `registries` under its name, and its entities travel in `entities` like any other. An extension only defined,
+  because some module was imported, writes nothing, so a build without the plugin still loads the save. No new
+  top-level field and no format bump.
+- **Loading:** pass 4 of `hydrate` puts membership back into the extension's registry. A name with no definition is
+  refused, naming it, though the manifest check will normally have refused the file first. `Game.fill` gives a loaded
+  entity the collaborators its extensions declare.
+- **Other transient fields** (caches, derived values) are the entity's own to put back in `onHydrated`. That hook runs
+  before registry membership is restored, so it may read the entity's own fields and other entities, but not ask a
+  registry what it holds: anything that needs the registries waits for `save:loaded`. The game's fixed tables of
+  caches stay as they are.
+- **Classes:** the plugin registers its own entity classes with `game.classes`, with unique names (section 3).
+- **Absent state:** a save without an extension's entry leaves its registry empty. The plugin creates state on first
+  use (principle 6).
+- An older engine given a save with an extension's membership refuses it, which is right.
+
+### Alternatives I'd not take
+
+- **One generic `pluginState` slot** holding every plugin's objects. Smaller, but each plugin's registry becomes a view
+  rebuilt after a load, and collaborators still need an answer.
+- **Fields on existing entities** (`city._religion`). Saved for free today, but it means a plugin patching core
+  classes.
+
+This is the irreversible step. I'd write it against the skeleton's needs, have it design-reviewed, and publish it only
+when the skeleton round-trips a save with it, through `gameForLoad` as well as the default game.
+
+## 6. The worker side (#1819)
+
+The aim is that a plugin ships as little worker code as possible, and that no new engine API is made for it.
+
+- **A decision the game waits on** (which religion to found, which belief to take) is a mandatory player action of
+  the plugin's own, offered by a rule for as long as the plugin's saved state says the choice is owed. So it survives
+  a save, which an open prompt doesn't. The plugin contributes its handler and registers its window, for which
+  `component-choice-window` has the general choice window. `base-strategy-religion` ships a strategy for every such action,
+  because a computer player's turn ends early on a mandatory action nothing handles; the host check plays whole
+  computer games to catch one that is missed.
+- **A pick made in the moment,** inside an action the player is already taking, can use `chooseFromList`, which
+  exists: it is a promise an effect awaits, it reaches the page generically (`ChoicePrompt`), and a computer player
+  offers it to its strategies as a `ChooseFromList` action, so `base-strategy-religion` can answer it, and picks at
+  random if none does. It is not saved, so nothing that must outlast the moment uses it.
+- **A standing decision** (adopting or changing a religion, at any time) is a player action too, but not mandatory,
+  so it never holds up a computer player. Computer players are only ever offered mandatory actions, so their strategy
+  doesn't wait to be offered this one: `base-strategy-religion` decides before or after the turn and calls the core
+  directly.
+- **A general "plain choice" action,** an interface the worker and page could handle with no plugin code at all, is
+  left out until a second plugin shows the need: it would be a published engine API, and a plugin's own actions
+  cover what Religion needs.
+- **Strategies.** Ties between strategies go to registration order, and an add-on loads after its set, so a plugin's
+  strategy states its priority by rule rather than relying on where it loads.
+- **Unit actions** already travel generically in the worker. Their key, icon and label come from the page's registry
+  (section 7).
+- **Contributions.** A UI package's `worker` entry calls:
+
+  ```ts
+  contribute({
+    actionHandlers: [[AdoptReligion, adopt], [ChooseBelief, choose]],
+    notifications: { 'religion:founded': … }, // engine event to notification
+    foreign: { City: ['religion'] }, // which additional data another player's city shows
+  });
+  ```
+
+  The worker client gathers contributions from every loaded package: `handleAction.ts`, `registerNotifications.ts` and
+  `UnknownObjects/*` read them beside what they have. The handler still finds the action in `player.actions()` first.
+  An action's id is new each time the actions are sent, so a handler finds its action by class and by its value's
+  id, as today: the value must be a saved entity.
+
+- **`setWorkerRules` stays single.** Its single-answer questions (civil disorder, citizens' moods, the rating) belong
+  to the game. An add-on changes them only through engine rules those answers already read.
+- **Additional data** needs nothing: the engine's registry is open, and the plugin's engine packages register their
+  own.
+
+## 7. The page's registries (#166)
+
+One small module per registry in the package that owns the list today, each with a test, and the built-in entries
+moved onto it:
+
+| Registry             | Replaces                                                                                           | An entry                                                                      |
+| -------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Player actions       | `createAction`'s switch (`hud/components/Actions.ts`), `playerActionPanels.ts`, `nextTurnQueue.ts` | action's class name, component, whether it is primary, its place in the queue |
+| Unit actions         | `unitActionKeys.ts`                                                                                | action's class name, key, icon, label key                                     |
+| Reports              | `reports.ts`, the menu's literal items, `gameKeys.ts`                                              | id, title key, how to open it, menu group, key                                |
+| City screen sections | none today                                                                                         | id, title key, component, order                                               |
+| HUD player stats     | Gold and Research in `PlayerDetails.ts` and `empire.ts`                                            | id, icon, value from the player's data, tooltip                               |
+| Map layers           | `GamePortal`'s fixed list                                                                          | layer, order, option                                                          |
+
+- **Two lifetimes.** What is built in registers when the page loads and stays. What a plugin registers belongs to the
+  game: leaving a game replaces only the worker, not the page, so each registry drops its game-scoped entries when the
+  page leaves the game, by any route: back to the menu, or straight into a saved game on the same page. Plugins
+  can only register through the game scope they are handed (section 9).
+- Interfaces keep their slots for choosing **which implementation** of a part they use. Registries are for **adding**
+  to a part, and both interfaces' implementations read the same registry, so a plugin never edits an interface.
+
+This is the largest piece and the most mechanical: one registry per pull request, each moving its built-in entries.
+
+## 8. Yields, the Civilopedia and art (#1820, #1821, #1822)
+
+**Yields.** A yield registry on the page: name, icon, theme token, order, and the group it totals under. The city
+screen's rows, the map's overlay and the icon lookup read it. An unknown yield gets a neutral icon and its name, not
+an empty space. A per-player total is a HUD player stat (section 7).
+
+**Civilopedia.**
+
+- A concept is structure only: a class with links to other entries and the effects it has. Its words are
+  translations. It needs a tiny `core-concept` package (`core-rule` can't hold it, as `core-game` depends on that),
+  with concepts registered in a `classes` extension (section 5). This is a published API too, so it gets the same
+  review.
+- The worker's Civilopedia gathers kinds from a registry, with `concept` as a built-in kind, and answers with the
+  sections there are.
+- The page draws its sections from the answer, and a kind it has no view for with a general one (title, text from
+  translations, effects, links). Effects on a new yield use the existing wording keys with the yield's name.
+- A plugin's advances appear in the tree where its requirements put them, with no change.
+
+**Art.** A UI package's `art.json` says what it brings, each file with its licence:
+
+```json
+{
+  "sprites": {
+    "unit/missionary": {
+      "civ1-pixelart": "square/missionary.png",
+      "iso-pixelart": "iso/missionary.png"
+    }
+  },
+  "models": {
+    "Missionary": { "look": { "base": "infantry-foot", "robe": true } }
+  }
+}
+```
+
+- **Sprites** are single images, copied into the build by the generator and fetched when the plugin activates. They
+  are layered onto the named pack for that game. The hosted packs' built sheets (`tools/lib/hostedSets.js`) and
+  `registerTileset` stay as they are, for whole packs.
+- **A pack the plugin has no sprite for** (the imported Civ1 and Civ2 art) gets a **marker**: a shield in the owner's
+  colours with the unit's initials, drawn in code. Today such a unit draws nothing.
+- **3D models** are keyed by class name, as data, because the 3D map is a separate bundle built without class names
+  kept. A model is a look built from the existing parts, or a file the build hosts. The fallback by kind stays.
+- I'd draw Religion's sprites for the three pixel-art grids, as the packs that ship were drawn. All of it original.
+
+## 9. UI packages outside the repository (#1823)
+
+### Finding and loading
+
+A generator beside `buildPluginList.js` reads every installed package with `civ-clone.ui` and writes:
+
+- `src/js/uiPlugins.ts`: for each, what it waits for (`when`) and its page entry;
+- its worker entry into the loaders of `pluginSets.ts`, loaded after the set's worker rules;
+- its stylesheet into a generated partial that `app.scss` uses. A plugin's selectors all sit under a class of its
+  own, so they match nothing of the renderer's;
+- its translations into `src/js/translations.ts`: `en` and `en-GB` files, covering its windows and the names of its
+  engine packages' units, yields, advances and rule sets, in the namespaces those already use. They load with the
+  page whether or not the plugin is in a game, so a test over the installed plugins fails for a key that already
+  exists: a plugin can add words, not change them.
+
+The page entry exports `activate(scope)`. When a game starts or loads, the page calls it for each UI package whose
+`when` the game's composition satisfies, and waits for it and its art before the game's windows are built. `scope`
+is the only way to register: into the registries of sections 7 and 8, and art. The scope is disposed whenever the page closes a game, whatever
+it does next, and everything registered through it goes (principle 1). That holds for a game left while `activate` was still
+being waited for: the scope is closed at once, what it had registered so far goes with it, anything registered through
+it afterwards is refused, and what `activate` resolves with later is ignored.
+
+### What a UI package builds against
+
+Today's `ui-*` packages are private workspace packages of TypeScript source, so an outside package has nothing to
+compile or test against. **Decided: publish the packages a plugin builds on, and only those.**
+
+How much they change, from `git log` on 2026-12-09 (the packages were split out on 2026-11-08, so this is their whole
+life, of 470 commits to `main` in that time):
+
+| Packages                                       | Commits in 30 days | Exported entries removed |
+| ---------------------------------------------- | ------------------ | ------------------------ |
+| The ten `component-*` packages                 | 1 to 12 each       | none                     |
+| `platform`                                     | 14                 | none                     |
+| `widgets`                                      | 12                 | none                     |
+| `assets`                                       | 47                 | none                     |
+| `protocol`                                     | 57                 | none                     |
+| `client`                                       | 72                 | one                      |
+| `hud`, `menus`, `map`, `game`, `worker-client` | 33 to 80 each      | not for publishing       |
+
+So the components and `platform` are quiet, and even the busy packages only ever add entries. What changes weekly is
+inside the files, and in the packages a plugin shouldn't build on anyway.
+
+- **Published first:** the `component-*` packages a window needs, with what those depend on at run time (`widgets`,
+  which the windows import, and `platform`), and one new small package for what
+  sections 6 to 8 add (the scope and its registries, `contribute`), which doesn't exist yet and so starts with a
+  surface made for plugins.
+- **Published when a plugin needs them:** the types of `protocol`, and the parts of `client` and `assets` a window
+  uses (requests over the transport, icons), split out of those packages rather than publishing them whole.
+- **Never:** `game`, `hud`, `menus`, the maps, the interfaces, `worker-client`.
+- They stay in this repository's workspace and are published from it, built, each with a version. A civ.one build
+  resolves them to its own sources, so there is one copy, and one set of registries, at run time. A UI package names
+  them as peer dependencies with ranges, and the generator refuses one the build doesn't satisfy.
+- **What it costs:** a published package's exported surface is a promise. A breaking change to one needs a major
+  version, and the plugins civ.one ships are the check that says when one has happened. It doesn't make concurrent
+  work here easier: every feature still ends in a web-renderer change.
+
+### Testing from outside
+
+- The plugin's repository runs its engine packages' tests as engine packages do, and its UI tests against the
+  published packages.
+- web-renderer offers a **host check**: a script that installs a plugin into a checkout, builds, and plays a headless
+  game with the add-on ticked (the soak). The plugin's CI runs it, and so does web-renderer's for the plugins civ.one
+  ships.
+- `tests/ui/packages.ts` checks an installed UI package's declared entries exist and that it imports nothing of the
+  renderer's but the published packages.
+
+## 10. What else a plugin touches
+
+- **Advances.** A new advance needs a place in each game's tree. Civ1 and Civ2 share the `base-science-advance-*`
+  packages, so `religion` states its prerequisites against those, and each requirement applies only where its
+  advances are in the game. Where a game's tree differs, that is glue. Computer players research what is available,
+  so they need nothing new. Future Technology waits on every registered advance, which is right in a game that has
+  them.
+- **Network play (#162).** Two players must have the same composition, `when` packages included: it joins the room's
+  handshake when that is built.
+- **Hosted model and art sets** are unaffected: a plugin's art travels with the build, not with a hosted set.
+
+## 11. Religion's core, in outline
+
+Enough to check the seams against. The detail is phase 2's, checked against the real games then.
+
+- **Definitions:** the religions (real names), a class each in a package each, in a `classes` extension.
+- **State** (extensions, section 5): a founded religion (its founder, holy city, turn, beliefs); a city's followers by
+  religion; a player's religion (adopted, or derived) and pending choices. A player's faith store is the faith
+  packages' own.
+- **Rule types** in `core-religion`: when a religion is founded and by whom; whether a player may adopt one; passive
+  spread each turn; what a missionary does; which beliefs are on offer; what follows a change of a city's majority.
+  Benefits are ordinary yield and happiness rules whose criteria ask the core.
+- **Actions:** founding and choosing a belief are decisions the game waits on, so mandatory actions; adopting is a
+  standing action (section 6). The unit action is spreading.
+- **Two readings of one core.** Civ4 founds by advance, has presence as present or not, a state religion, and no
+  faith. Civ5 founds by faith, has followers and pressure, and beliefs. Each is a rules package over the same core:
+  the tickable `religion` is one such, Civ5-shaped with adopting a religion, and a Civ4 set brings another and leaves
+  the faith packages out.
+- **Rule order.** As an add-on, Religion's rules register after the set's; built into a set they fall among them by
+  package name. So none of its rules may depend on where it registers among other packages' rules at the same
+  priority: where order matters it states a priority, and the host check plays it both ways.
+
+## 12. Order of work, and who does it
+
+| Step                                                  | Depends on     | Size                  | Model                                                               |
+| ----------------------------------------------------- | -------------- | --------------------- | ------------------------------------------------------------------- |
+| #1817 add-ons: compositions, generator, worker, saves | —              | medium to large       | this one: the composition and the save are easy to get subtly wrong |
+| #1817 add-ons: the setup's tickboxes                  | the above      | small                 | cheaper                                                             |
+| #1818 saved state                                     | —              | small, high stakes    | this one, with a design review before publishing                    |
+| #166 registries, one per pull request                 | —              | large, mechanical     | cheaper, after I do the first as the pattern                        |
+| #1819 worker contributions                            | #166's pattern | medium                | cheaper, after the first contribution as the pattern                |
+| #1820 yields, #1821 Civilopedia, #1822 art            | #166's pattern | medium each           | cheaper                                                             |
+| #1823 UI packages, the scope, publishing              | #166           | medium to large       | this one for the published surface, cheaper for the generators      |
+| Save aliases for a renamed class                      | —              | small, published API  | this one                                                            |
+| Class names: `ReligionAdvance` and the shared names   | —              | medium, many packages | cheaper, after the first rename as the pattern                      |
+| #1824 skeleton                                        | all of it      | medium                | this one: it is the integration test                                |
+
+#1817, #1818 and the first registry of #166 can start together. An engine-only skeleton (no UI) can start as soon as
+#1817 and #1818 stand, to test them early.
+
+Every step keeps today's games exactly as they are: the conformance baseline and the existing suites are the check.
+
+## 13. Decisions
+
+Made on 2026-12-09:
+
+1. **An add-on is declared in the plugin's own `package.json`** (section 3).
+2. **`when` packages load by presence and are recorded in saves,** and a save loads what it recorded even where an
+   updated `when` would no longer fire (sections 3 and 4).
+3. **"Reused as it stands" means everything but the rules and numbers** (section 3). The tickable `religion` is one
+   rules package, Civ5-shaped with adopting a religion; a Civ4 set brings its own beside the shared packages.
+4. **Saved state is defined extensions** (section 5).
+5. **No new engine API for choices** (section 6).
+6. **A UI package builds against published `ui-*` packages,** only those a plugin needs (section 9).
+7. **One repository for a plugin,** its packages within it as web-renderer's are within `packages/`, each published
+   by itself: an easier model for anyone building a plugin than a repository per package. They keep the engine's
+   naming (`core-religion`, `base-unit-missionary`, `ui-religion`).
+8. **Quick start and Earth include an add-on the last game had,** as they do other enhanced options.
+9. **A unit without art in a pack gets a marker** (section 8).
+10. **Class names are unique everywhere,** the engine's included: the advance becomes `ReligionAdvance`, and the
+    other shared names are renamed to match their type names (section 3).
+
+11. **Renaming goes only as far as it has to.** The classes that share a name today are renamed; every advance is
+    not. A new kind known to reuse names (civics, districts, policies, beliefs) takes its kind as a suffix from the
+    start (`FeudalismCivic`). Where two established classes clash, the more general concept keeps the bare name. A
+    clash is caught by the test that loads each composition, as a side effect of loading it, and a later rename is
+    cheap once saves can alias an old name. A clash that got through would be survivable on the page, as an object
+    also carries the names of the classes it extends (`__`), and two unrelated classes of one name differ there.
+
+## 14. Risks
+
+- **The published packages' surface** (section 9) is the likeliest thing to be wrong first time. Publishing few, and
+  adding from the skeleton's real needs, limits the cost.
+- **Unique class names** are checked for the compositions one build can make. Two plugins from different
+  authors can still clash when first installed together: the test says so, and one must rename.
+- **Two add-ons** that both touch one rule meet the rule sets' conflict checks (#954, #962) once loaded. Declared
+  `conflicts` keep the known cases from being ticked together.
+- **Bundle size.** Every add-on is in `backend.js` and `frontend.js` whether or not it is ticked, until plugins can be
+  fetched separately (#964).
+- **Art for every pack.** A plugin's units need a sprite per grid, and imported packs never have one: the marker has to
+  be good enough to play with.
