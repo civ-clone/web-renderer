@@ -13,7 +13,12 @@ import {
 import { TilesetDescriptor, spriteKey } from './tilesets/TilesetDescriptor';
 import civ1Adlib from './sounds/civ1Adlib';
 import { soundFileKey } from './sounds/SoundDescriptor';
-import { interfaceTileset } from './lib/tilesets';
+import {
+  bundledTilesets,
+  installedTilesets,
+  interfaceTileset,
+} from './lib/tilesets';
+import pluginArt, { PluginSprite } from './lib/pluginArt';
 import { imageSize } from './lib/imageSize';
 import scaleImage from './lib/scaleImage';
 import { setSprites } from './lib/getPreloadedImage';
@@ -482,9 +487,34 @@ export class AssetStore extends Store<{
 
   // Draws from `loaded`, the imported packs' sprites, and the hosted sets' that have loaded.
   #show(loaded: Map<string, CanvasImageSource>): void {
+    // What's drawn from is often what was, the plugins' sprites among it: they're taken out where theirs is what's
+    //  there, and put back below, where they still belong.
+    this.#pluginShown.forEach(
+      (image, key) => loaded.get(key) === image && loaded.delete(key)
+    );
     this.#hosted.forEach((sprites) =>
       sprites.forEach((image, key) => loaded.set(key, image))
     );
+    // The plugins' last (#1822), each under the key of each pack it suits that's here now, so a pack installed after
+    //  them has them too; and only where nothing else draws: a pack's own sprite, an import's or a hosted set's,
+    //  loaded before them or after, is never drawn over by a plugin's.
+    const packs = new Map(
+      [...bundledTilesets(), ...installedTilesets()].map((pack) => [
+        pack.id,
+        pack,
+      ])
+    );
+
+    this.#pluginShown = new Map();
+    this.#pluginSprites.forEach(([packId, name, image]) => {
+      const pack = packs.get(packId),
+        key = pack === undefined ? null : spriteKey(pack, name);
+
+      if (key !== null && !loaded.has(key)) {
+        loaded.set(key, image);
+        this.#pluginShown.set(key, image);
+      }
+    });
     this.#loaded = loaded;
     setSprites(loaded);
   }
@@ -568,6 +598,132 @@ export class AssetStore extends Store<{
       waits.delete(task);
       task.end();
     });
+  }
+
+  #pluginLoads = 0;
+  // The plugins' sprites, each by the id of a pack it suits and its name there, and those drawn, by key (`#show`).
+  #pluginSprites: [string, string, CanvasImageSource][] = [];
+  #pluginShown = new Map<string, CanvasImageSource>();
+  #pluginArtReady: Promise<void> = Promise.resolve();
+  // Each plugin sprite's image, by its URL or loader, so one already loaded isn't loaded again when another changes.
+  #pluginImages = new Map<PluginSprite, Promise<CanvasImageSource>>();
+
+  /** Settles once the plugins' sprites registered so far are drawn from (`loadPluginArt`). */
+  get pluginArtReady(): Promise<void> {
+    return this.#pluginArtReady;
+  }
+
+  /**
+   * Loads the sprites the game's plugins have registered (`pluginArt`, #1822), each as its pack's own, and draws from
+   *  them from then on, in place of those there were: a plugin's art goes when its game does. One that can't be loaded
+   *  is said, and drawn as missing (a marker, an initial). Called whenever the registry changes.
+   */
+  loadPluginArt(): Promise<void> {
+    const load = ++this.#pluginLoads;
+
+    this.#pluginArtReady = (async (): Promise<void> => {
+      const packs = new Map(
+          [...bundledTilesets(), ...installedTilesets()].map((pack) => [
+            pack.id,
+            pack,
+          ])
+        ),
+        registered = pluginArt.entries(),
+        // Each sprite loaded at once, a failure said and left out.
+        loadedSprites = await Promise.all(
+          registered.flatMap(([id, art]) =>
+            Object.entries(art.sprites).map(([name, sprite]) =>
+              this.#pluginImage(sprite).then(
+                (image): [string, string[], CanvasImageSource] | null => [
+                  name,
+                  art.packs,
+                  image,
+                ],
+                (error): null => {
+                  this.#pluginImages.delete(sprite);
+                  console.error(
+                    `${id}'s sprite ${name} couldn't be loaded:`,
+                    error
+                  );
+
+                  return null;
+                }
+              )
+            )
+          )
+        );
+
+      // Registered again since: that load's are the ones to draw, and this one settles with it.
+      if (load !== this.#pluginLoads) {
+        return this.#pluginArtReady;
+      }
+
+      // What's drawn from already, without the plugins' sprites there were: only where it was the plugin's own that
+      //  was drawn, so a pack's own under the same name stays.
+      const loaded = new Map(this.#loaded);
+
+      this.#pluginShown.forEach(
+        (image, key) => loaded.get(key) === image && loaded.delete(key)
+      );
+
+      this.#pluginSprites = loadedSprites.flatMap((found) =>
+        found === null
+          ? []
+          : found[1].map((packId): [string, string, CanvasImageSource] => [
+              packId,
+              found[0],
+              found[2],
+            ])
+      );
+
+      // A plugin adds names a pack hasn't: its own art never stands in for the pack's, which is said.
+      this.#pluginSprites.forEach(([packId, name]) => {
+        const pack = packs.get(packId);
+
+        if (pack !== undefined && loaded.has(spriteKey(pack, name))) {
+          console.error(
+            `${name} is ${packId}'s own sprite: a plugin's isn't drawn in its place.`
+          );
+        }
+      });
+
+      // Only those still registered are kept.
+      const kept = new Set(
+        registered.flatMap(([, art]) => Object.values(art.sprites))
+      );
+
+      [...this.#pluginImages.keys()]
+        .filter((sprite) => !kept.has(sprite))
+        .forEach((sprite) => this.#pluginImages.delete(sprite));
+
+      this.#cachedScaledImages.clear();
+      this.#cachedURLs.clear();
+      this.#show(loaded);
+    })();
+
+    return this.#pluginArtReady;
+  }
+
+  #pluginImage(sprite: PluginSprite): Promise<CanvasImageSource> {
+    if (!this.#pluginImages.has(sprite)) {
+      this.#pluginImages.set(
+        sprite,
+        typeof sprite === 'function'
+          ? // Inside a promise, so a loader that throws at once fails as one that rejects does.
+            Promise.resolve().then(sprite)
+          : fetch(sprite)
+              .then((response) => {
+                if (!response.ok) {
+                  throw new Error(`${sprite} answered ${response.status}.`);
+                }
+
+                return response.blob();
+              })
+              .then((blob) => decodeSprite(blob))
+      );
+    }
+
+    return this.#pluginImages.get(sprite)!;
   }
 
   /** Whether `pack`'s sheet, a hosted set's, has loaded (`loadHostedPack`). */
@@ -893,3 +1049,8 @@ export class AssetStore extends Store<{
 }
 
 export const assetStore = new AssetStore();
+
+// A game's plugins' sprites are drawn from as they're registered, and dropped as their game is left (#1822).
+pluginArt.onChange((): void => {
+  assetStore.loadPluginArt();
+});

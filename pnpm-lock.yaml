@@ -934,6 +934,9 @@ importers:
       '@civ-clone/ui-client':
         specifier: workspace:*
         version: link:../client
+      '@civ-clone/ui-models-builtin':
+        specifier: workspace:*
+        version: link:../models-builtin
       '@civ-clone/ui-platform':
         specifier: workspace:*
         version: link:../platform

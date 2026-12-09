@@ -73,6 +73,7 @@ import map3dChosen, {
 } from '@civ-clone/ui-client/lib/map3dChoice';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import { unitMarkerMode } from '@civ-clone/ui-map/components/Map/UnitMarker';
+import unitLooks from '@civ-clone/ui-map/lib/unitLooks';
 
 /** The option the 3D camera's distance is kept in, as each set's zoom is kept in its own (`zoomOption`). */
 export const MAP3D_DISTANCE_OPTION = 'map3dDistance';
@@ -427,6 +428,7 @@ export const makeMapView = (
   try {
     return factory({
       activateUnit: deps.activateUnit,
+      unitLooks: (type: string) => unitLooks.get(type),
       art: {
         id: () => tileset().id,
         nativeTileSize: () => nativeTileSize(tileset()),

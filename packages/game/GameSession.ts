@@ -1,4 +1,6 @@
 import { City as CityData, DataPatch } from '@civ-clone/ui-protocol/types';
+import { assetStore } from '@civ-clone/ui-assets/AssetStore';
+import pluginArt from '@civ-clone/ui-assets/lib/pluginArt';
 import { TransportHandledAction } from '@civ-clone/ui-protocol/Transport';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
@@ -486,6 +488,21 @@ export class GameSession {
     );
 
     this.#mapView = mapView;
+
+    // A game's plugins' art (#1822), loaded once the map is drawn, or changed while it's played: drawn again with it,
+    //  so a unit drawn as a marker meanwhile is drawn with its sprite.
+    const redrawPluginArt = (): void =>
+      void assetStore.pluginArtReady.then((): void => {
+        if (!this.#disposed) {
+          this.#mapView.redrawSprites();
+        }
+      });
+
+    this.#deps.transportDisposers.push(pluginArt.onChange(redrawPluginArt));
+
+    if (pluginArt.entries().length > 0) {
+      redrawPluginArt();
+    }
 
     const { portal, world } = mapView,
       // The active unit and its actions, as the interface shows them (#860): kept for the game, redrawing only what

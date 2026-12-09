@@ -94,6 +94,7 @@ import {
 import standHeight from './markers/standHeight';
 import {
   airborne,
+  lookUpPluginUnits,
   spentStriking,
   unitFire,
   unitLook,
@@ -748,6 +749,7 @@ export class MapView3D implements MapRenderer {
     this.#words = { cityName: deps.cityName, unitStatus: deps.unitStatus };
     this.#unitSize = UNIT_SCALE * (deps.unitSize?.get() ?? 1);
     this.#artId = deps.art.id();
+    lookUpPluginUnits(deps.unitLooks ?? ((): undefined => undefined));
     this.world = deps.world;
     this.#land = new Land(deps.world);
     // A city attacked is laid as it was till the blow, as its marker shows it (`#before`): the first battle there's.
@@ -3097,6 +3099,9 @@ export class MapView3D implements MapRenderer {
    * The 3D map isn't drawn with the 2D art, but the unit panel and windows are, so another set chosen mid-game (#1118)
    *  is `redrawn`, for the game to draw them again with it.
    */
+  /** Nothing to do: the 3D map draws its units from looks read as each is drawn, not from the 2D sprites (#1822). */
+  redrawSprites(): void {}
+
   redrawArt(): 'redrawn' | 'unchanged' {
     const id = this.#art.id();
 

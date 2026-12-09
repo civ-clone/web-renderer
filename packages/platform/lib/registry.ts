@@ -14,6 +14,7 @@ export class Registry<Entry> {
   readonly #entries = new Map<string, { entry: Entry; added: object }>();
   readonly #what: string;
   readonly #check: EntryCheck<Entry>;
+  readonly #listeners = new Set<() => void>();
 
   /** `what` is what an entry is, for the page's own messages: "player action". */
   constructor(what: string, check: EntryCheck<Entry> = (): void => {}) {
@@ -31,12 +32,37 @@ export class Registry<Entry> {
     const added = {};
 
     this.#entries.set(name, { entry, added });
+    this.#changed();
 
     return (): void => {
       if (this.#entries.get(name)?.added === added) {
         this.#entries.delete(name);
+        this.#changed();
       }
     };
+  }
+
+  /**
+   * Calls `listener` after each entry is added or taken out, for what has to act on a change rather than read the list
+   *  when it's next needed (a plugin's sprites to load, #1822). Returns what stops it.
+   */
+  onChange(listener: () => void): Unregister {
+    this.#listeners.add(listener);
+
+    return (): void => {
+      this.#listeners.delete(listener);
+    };
+  }
+
+  // A listener that fails is said, and the rest still told.
+  #changed(): void {
+    this.#listeners.forEach((listener) => {
+      try {
+        listener();
+      } catch (error) {
+        console.error(`A ${this.#what} listener failed:`, error);
+      }
+    });
   }
 
   /** Throws what `register` would refuse `entry` under `name` for, adding nothing. */

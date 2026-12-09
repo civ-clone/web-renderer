@@ -156,6 +156,37 @@ export const drawUnitHitPoints = (
  *
  * The result may be a shared cache entry, so callers must treat it as immutable.
  */
+/**
+ * A unit with no picture, as a disc in its player's colours with its initial, filling the smaller side of `width` ×
+ *  `height`.
+ */
+const drawMarker = (
+  context: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  [fill = '#ffffff', edge = '#000000']: string[],
+  name: string
+): void => {
+  const radius = Math.max(1, Math.min(width, height) / 2 - 1);
+
+  context.fillStyle = fill;
+  context.strokeStyle = edge;
+  context.lineWidth = Math.max(1, radius / 8);
+  context.beginPath();
+  context.arc(width / 2, height / 2, radius, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.fillStyle = edge;
+  context.font = `bold ${Math.round(radius * 1.2)}px sans-serif`;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(
+    Array.from(name)[0]?.toLocaleUpperCase() ?? '?',
+    width / 2,
+    height / 2
+  );
+};
+
 export const renderUnit = (
   unit: Pick<UnitData, '_' | 'player' | 'improvements'>,
   tileset: TilesetDescriptor = mapTileset(),
@@ -192,26 +223,32 @@ export const renderUnit = (
       colouring.mode === 'replaceColours'
         ? replaceColours(source, colouring.keys, replacements)
         : source,
-    [width, height] = imageSize(recoloured),
+    missing = !isDrawable(source),
+    // A unit the pack has no picture of (a game's plugin's, #1822, or an import without it): a marker the size of a
+    //  tile, so it's never drawn as nothing.
+    [width, height] = missing
+      ? [tileset.tile.width, tileset.tile.height]
+      : imageSize(recoloured),
     // `replaceColours` may hand back a shared cache entry, so the overlays below
     // go onto a canvas of our own rather than drawing onto it.
     unitCanvas = s<HTMLCanvasElement>('<canvas></canvas>'),
     context = unitCanvas.getContext('2d')!;
   // Whether every sprite this unit is drawn with was there to draw: one drawn without one would stay that way in the
-  //  cache after it is loaded.
-  let complete = isDrawable(source);
+  //  cache after it is loaded. A marker is cached too, as the cache is emptied when the sprites change.
+  let complete = true;
 
   unitCanvas.width = width;
   unitCanvas.height = height;
 
   context.imageSmoothingEnabled = false;
 
-  // A missing sprite has no size, and `drawImage` throws on one.
-  if (width > 0 && height > 0) {
+  if (missing) {
+    drawMarker(context, width, height, colours, unit._);
+  } else {
     context.drawImage(recoloured, 0, 0);
   }
 
-  if (colouring.mode === 'overlay') {
+  if (!missing && colouring.mode === 'overlay') {
     const anchor = resolveAnchor(tileset, spriteName, colouring.anchor),
       // The overlay's sprite, or the stack's, with its keys swapped for the player's colours, where the anchor puts
       //  the overlay and `offset` from that.
