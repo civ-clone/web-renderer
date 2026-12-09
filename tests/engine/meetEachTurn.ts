@@ -218,7 +218,10 @@ const run = async (): Promise<void> => {
   );
   expect(
     'its unit standing beside the person’s meets the person, with neither moving',
-    [talksWith(first), firstsWarrior.tile() === world.get(11, 10)],
+    [
+      talksWith(first),
+      !firstsWarrior.destroyed() && firstsWarrior.tile() === world.get(11, 10),
+    ],
     [1, true]
   );
 
@@ -285,6 +288,7 @@ const run = async (): Promise<void> => {
       fortified(Warrior, fifth, 26, 20),
     ],
     neitherMoved = (): boolean =>
+      standing.every((unit) => !unit.destroyed()) &&
       standing[0].tile() === world.get(25, 20) &&
       standing[1].tile() === world.get(26, 20);
 

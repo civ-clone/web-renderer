@@ -406,7 +406,7 @@ const order = async (): Promise<void> => {
 
   check(
     '4. First contact on GoTo',
-    negotiated(goToRival),
+    negotiated(goToRival) && goToDiplomat.tile() === contactEnd,
     `Diplomat ${describeTile(contactStart)} -> ${describe(
       goToDiplomat
     )}; negotiation started: ${negotiated(goToRival)}`
@@ -418,7 +418,8 @@ const order = async (): Promise<void> => {
 
   check(
     '4. First contact moved by hand (control)',
-    negotiated(manualRival),
+    negotiated(manualRival) &&
+      manualDiplomat.tile() === offset(manualStart, 4, 0),
     `Diplomat ${describeTile(manualStart)} -> ${describe(
       manualDiplomat
     )}; negotiation started: ${negotiated(manualRival)}`
