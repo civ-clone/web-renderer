@@ -866,3 +866,13 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   veteran, the Barbarians' activity) are not seen by turn 50 of this game.
 - `client-transcript.json` is re-recorded: the human's first city now starts on Warriors rather than asking, so the
   script answers one city-build question fewer (333 messages, from 342).
+
+## Accepted change: one `Lost` rule for each city a player loses (#627)
+
+- **Rules (1287 → 1286 at every checkpoint):** core-city 0.1.27 adds `Lost`, processed once for each city a player
+  loses. civ1-player's and simple-ai-client's captured and destroyed pairs become one `Lost` rule each, civ1-city
+  adds `city/lost/emit`, and civ1-city's `city/destroyed/destroy-ships-and-aircraft` becomes the Low
+  `city/lost/destroy-ships-and-aircraft`: `Captured` 23 → 21, `Destroyed` 21 → 18, `Lost` 2 → 6.
+- **Nothing else moves:** every checksum, state hash, DTO hash, count and random-call count is as it was. No city
+  is lost in the first 50 turns of the conformance game. `client-transcript.json` passes unchanged and isn't
+  re-recorded.

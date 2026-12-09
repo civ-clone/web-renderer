@@ -262,7 +262,8 @@ export const registerPatchEvents = (
       //  wonder that works in all of them, so they all go in full (#515): nothing else in this flush sends them in full
       //  (for a city lost, the whole player below sends them as refs), and the next turn's hand-over, which does, is
       //  too late for a city screen open until then. A size 1 city that its capture destroys is already the
-      //  capturer's when `city:destroyed` is raised, so that loss is sent from here.
+      //  capturer's when `city:destroyed` is raised, so its patches go from here. The notice comes from
+      //  `city:lost`.
       if (
         [capturingPlayer, originalPlayer].some((player) =>
           ctx.view.owns(player)
@@ -277,18 +278,6 @@ export const registerPatchEvents = (
         ctx.patches.wholePlayer(
           filterToReferenceAllExcept(Player, PlayerAction, Civilization)
         );
-
-        Object.assign(ctx.cityNews.of(city), {
-          capturedBy: capturingPlayer,
-          capturedFrom: originalPlayer,
-        });
-      }
-
-      // A size 1 city that our capture destroyed was already ours when that was heard of (`capture()` hands it over
-      //  before the rules that destroy it run), but it is no loss of ours (#501): the capture is told in
-      //  `Client/notifications/city.ts`.
-      if (ctx.view.owns(capturingPlayer) && !ctx.view.owns(originalPlayer)) {
-        ctx.cityNews.of(city).ours = false;
       }
     }
   );
@@ -357,19 +346,25 @@ export const registerPatchEvents = (
     ctx.cityNews.of(city).abandoned = true;
   });
 
-  on('city:destroyed', (city: City, player: Player | null) => {
+  on('city:destroyed', (city: City) => {
     cityChanged(city, true, true);
 
     // Our other cities, as for one captured from us (#515): it may have been the capital, or held a wonder.
     if (ctx.view.owns(city.player())) {
       ctx.patches.cities();
     }
-
-    Object.assign(ctx.cityNews.of(city), {
-      destroyed: true,
-      destroyedBy: player ?? null,
-    });
   });
+
+  // A city we lost, taken or destroyed, told once as ours (#627): a size 1 city razed in its capture is one loss, by the
+  //  capturer, and a city we take is no loss of ours (#501), the capture being told in `Client/notifications/city.ts`.
+  on(
+    'city:lost',
+    (city: City, player: Player, by: Player | null, destroyed: boolean) => {
+      if (ctx.view.owns(player)) {
+        ctx.cityNews.of(city).lost = { from: player, by, destroyed };
+      }
+    }
+  );
 
   // Which city works a tile is part of the tile (`workedBy`), so it goes out whenever that changes (#138): a city
   //  founded, growing, shrinking or destroyed, a tile the player chose, workers reassigned, an enemy unit in the way.
