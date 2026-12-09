@@ -109,6 +109,8 @@ export const editQueue = (cityBuild: CityBuildItem, edit: QueueEdit): void => {
     if (cityBuild.building() === null) {
       cityBuild.choose(buildItem.item());
       takeOffAuto(cityBuild);
+      // A choice by hand, as below: off any lock too (#1833).
+      cityBuild.setLocked(false);
 
       return;
     }
@@ -204,9 +206,16 @@ export const handleCityBuild: ActionHandler<
   }
 
   // The player's choice: the first queued item, if it's that, leaves the queue (#774).
+  const previous = cityBuild.building()?.item() ?? null;
+
   cityBuild.choose(buildItem.item());
-  // Choosing a build by hand takes the city off Auto.
+  // Choosing a build by hand takes the city off Auto, and choosing another takes it off its lock, which was for what it
+  //  built before (#1833). Confirming the same item, as the Change window offers it, leaves the lock on.
   takeOffAuto(cityBuild);
+
+  if (buildItem.item() !== previous) {
+    cityBuild.setLocked(false);
+  }
 
   return false;
 };
