@@ -304,7 +304,7 @@ const run = async (): Promise<void> => {
       rules: defaultGame.rules,
       transport: { send: () => {} },
       turn: defaultGame.turn,
-      units: { getByTile: () => [] },
+      units: { getByPlayer: () => [], getByTile: () => [] },
       players: defaultGame.players,
       notifier: {
         notify: (notification: any) => notices.push(notification.key()),

@@ -19,6 +19,9 @@ import Resolution from '@civ-clone/core-diplomacy/Proposal/Resolution';
 import Unit from '@civ-clone/core-unit/Unit';
 import { choosers } from '@civ-clone/simple-ai-client/lib/Diplomacy/negotiate';
 import mayNegotiate from '@civ-clone/library-diplomacy/lib/mayNegotiate';
+import playersMet, {
+  playersAdded,
+} from '@civ-clone/library-diplomacy/lib/playersMet';
 import Automation from './Automation';
 import { ClientContext, Disposer, Registries } from './ClientContext';
 import Timeout from '../Error/Timeout';
@@ -46,8 +49,8 @@ export type TalksContext = Pick<
   | 'rules'
   | 'turn'
 > &
-  // The units next to one of ours that has moved, and the players still in the game, for an audience asked for.
-  Registries<{ units: 'getByTile'; players: 'entries' }>;
+  // Our units and the units next to them, and the players still in the game, for an audience asked for.
+  Registries<{ units: 'getByTile' | 'getByPlayer'; players: 'entries' }>;
 
 // How many rounds in a row the talks may go without a step before they are ended (see `#negotiate`).
 export const maxStalledRounds = 3;
@@ -93,17 +96,24 @@ export class Talks {
     return this.#context.player();
   }
 
-  // The players next to one of our units that has moved, to offer talks with once the action is over.
+  // The players one of our units meets where it stands, to offer talks with once the action is over: those with a
+  //  unit next to it, and whoever the rules add (`playersMet`, as a computer player's client asks).
   meetNeighboursOf(unit: Unit): void {
-    unit
-      .tile()
-      .getNeighbours()
-      .forEach((tile) =>
-        this.#context.units.getByTile(tile).forEach((tileUnit) => {
-          if (tileUnit.player() !== this.player()) {
-            this.#metOnTheWay.add(tileUnit.player());
-          }
-        })
+    playersMet(unit, this.#context.units, this.#context.rules).forEach(
+      (player) => this.#metOnTheWay.add(player)
+    );
+  }
+
+  // The players the rules have each of our units meet for standing where it is (`playersAdded`), as the turn starts:
+  //  a unit that ended the last turn beside them would otherwise act before a word was said (#733). The players with
+  //  a unit next door are still met only by a unit that has moved.
+  meetWhereStanding(): void {
+    this.#context.units
+      .getByPlayer(this.player())
+      .forEach((unit) =>
+        playersAdded(unit, this.#context.rules).forEach((player) =>
+          this.#metOnTheWay.add(player)
+        )
       );
   }
 
@@ -174,7 +184,15 @@ export class Talks {
   }
 
   handOver(): void {
-    // Anyone met by a GoTo carried on at the start of the turn, then the audiences computer players asked for.
+    // A rule that throws is reported, and the rest of the hand-over's talks are still held.
+    try {
+      this.meetWhereStanding();
+    } catch (error) {
+      console.error(error);
+    }
+
+    // Anyone the rules have our units meet where they stand, or met by a GoTo carried on at the start of the turn,
+    //  then the audiences computer players asked for.
     //  With none asked for, no more than before, so the hand-over's talks settle as soon as they always have (#503).
     //  A computer player just talked to on the way isn't heard again.
     this.#talks = this.#talks
@@ -224,7 +242,6 @@ export class Talks {
     this.#talks.then(settled, settled);
   }
 
-  // TODO: This is duplicated between here and SimpleAIClient, this should be re-usable.
   // Offers talks with each player a unit of ours has moved next to since the last time (`#metOnTheWay`), if they may
   //  talk now (`MayNegotiate`).
   //  Answers the players talked to.
