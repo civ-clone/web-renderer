@@ -47,10 +47,7 @@ const us = { name: 'us' } as unknown as Player,
   city = (name: string) => ({ name } as unknown as City),
   news = (overrides: Partial<CityNews>): CityNews => ({
     ours: true,
-    capturedBy: null,
-    capturedFrom: null,
-    destroyed: false,
-    destroyedBy: null,
+    lost: null,
     famine: false,
     famineUnitLost: null,
     abandoned: false,
@@ -76,7 +73,7 @@ const us = { name: 'us' } as unknown as Player,
 
   expect(
     'a city captured from us',
-    outcome(news({ capturedBy: rival, capturedFrom: us })),
+    outcome(news({ lost: { from: us, by: rival, destroyed: false } })),
     [
       [
         'City.captured-from-us',
@@ -90,10 +87,7 @@ const us = { name: 'us' } as unknown as Player,
     'a city captured from us and destroyed by the capture',
     outcome(
       news({
-        capturedBy: rival,
-        capturedFrom: us,
-        destroyed: true,
-        destroyedBy: other,
+        lost: { from: us, by: rival, destroyed: true },
       })
     ),
     [['City.destroyed-by', true, { city: 'Rome', player: 'rival' }]]
@@ -101,26 +95,34 @@ const us = { name: 'us' } as unknown as Player,
 
   expect(
     'a city of ours destroyed by a player',
-    outcome(news({ destroyed: true, destroyedBy: rival })),
+    outcome(news({ lost: { from: us, by: rival, destroyed: true } })),
     [['City.destroyed-by', true, { city: 'Rome', player: 'rival' }]]
   );
 
   expect(
     'a city of ours destroyed by no one',
-    outcome(news({ destroyed: true })),
+    outcome(news({ lost: { from: us, by: null, destroyed: true } })),
     [['City.destroyed', true, { city: 'Rome' }]]
   );
 
   // Removed by its own Settlers (#969): told once that it was abandoned, not that it was destroyed.
   expect(
     'a city of ours abandoned by its Settlers',
-    outcome(news({ abandoned: true, destroyed: true })),
+    outcome(
+      news({ abandoned: true, lost: { from: us, by: null, destroyed: true } })
+    ),
     [['City.abandoned', true, { city: 'Rome' }]]
   );
 
   expect(
     'a city of ours abandoned and starving: the abandoning is told',
-    outcome(news({ abandoned: true, destroyed: true, famine: true })),
+    outcome(
+      news({
+        abandoned: true,
+        famine: true,
+        lost: { from: us, by: null, destroyed: true },
+      })
+    ),
     [['City.abandoned', true, { city: 'Rome' }]]
   );
 
@@ -132,7 +134,13 @@ const us = { name: 'us' } as unknown as Player,
 
   expect(
     "a rival's city abandoned by its Settlers tells us nothing",
-    outcome(news({ ours: false, abandoned: true, destroyed: true })),
+    outcome(
+      news({
+        ours: false,
+        abandoned: true,
+        lost: { from: rival, by: null, destroyed: true },
+      })
+    ),
     []
   );
 
@@ -161,7 +169,12 @@ const us = { name: 'us' } as unknown as Player,
 
   expect(
     'a city of ours starving and captured: the capture is told',
-    outcome(news({ famine: true, capturedBy: rival, capturedFrom: us })),
+    outcome(
+      news({
+        famine: true,
+        lost: { from: us, by: rival, destroyed: false },
+      })
+    ),
     [
       [
         'City.captured-from-us',
@@ -173,7 +186,9 @@ const us = { name: 'us' } as unknown as Player,
 
   expect(
     'a city of ours starving and destroyed: the destruction is told',
-    outcome(news({ famine: true, destroyed: true })),
+    outcome(
+      news({ famine: true, lost: { from: us, by: null, destroyed: true } })
+    ),
     [['City.destroyed', true, { city: 'Rome' }]]
   );
 
@@ -183,15 +198,24 @@ const us = { name: 'us' } as unknown as Player,
     "a rival's city starving, destroyed or captured tells us nothing",
     [
       news({ ours: false, famine: true }),
-      news({ ours: false, destroyed: true, destroyedBy: rival }),
-      news({ ours: false, capturedBy: rival, capturedFrom: other }),
+      news({
+        ours: false,
+        lost: { from: other, by: rival, destroyed: true },
+      }),
+      news({
+        ours: false,
+        lost: { from: other, by: rival, destroyed: false },
+      }),
     ].map((entry) => outcome(entry)),
     [[], [], []]
   );
 
   expect(
     'the news is told for whose it is',
-    outcome(news({ ours: false, capturedBy: us, capturedFrom: rival }), rival),
+    outcome(
+      news({ ours: false, lost: { from: rival, by: us, destroyed: false } }),
+      rival
+    ),
     [
       [
         'City.captured-from-us',
@@ -207,7 +231,10 @@ const us = { name: 'us' } as unknown as Player,
       [
         [city('Rome'), news({ famine: true })],
         [city('Veii'), news({ ours: false, famine: true })],
-        [city('Antium'), news({ destroyed: true })],
+        [
+          city('Antium'),
+          news({ lost: { from: us, by: null, destroyed: true } }),
+        ],
       ],
       us
     ).map(describe),
@@ -230,7 +257,7 @@ const us = { name: 'us' } as unknown as Player,
 
   // One engine call: Rome starves and is captured, Veii (a rival's) starves, Antium starves and loses its Settlers.
   collector.of(rome).famine = true;
-  Object.assign(collector.of(rome), { capturedBy: rival, capturedFrom: us });
+  collector.of(rome).lost = { from: us, by: rival, destroyed: false };
   collector.of(veii).famine = true;
   Object.assign(collector.of(antium), {
     famine: true,
@@ -260,7 +287,7 @@ const us = { name: 'us' } as unknown as Player,
 
   expect('and nothing more after it', told, []);
 
-  collector.of(antium).destroyed = true;
+  collector.of(antium).lost = { from: us, by: null, destroyed: true };
 
   await Promise.resolve();
 
@@ -281,7 +308,7 @@ const us = { name: 'us' } as unknown as Player,
 
   const readDuring = collector.abandoned(antium);
 
-  collector.of(antium).destroyed = true;
+  collector.of(antium).lost = { from: us, by: null, destroyed: true };
 
   await Promise.resolve();
 
@@ -304,7 +331,11 @@ const us = { name: 'us' } as unknown as Player,
 
       if (!reentered) {
         reentered = true;
-        reentrant.of(antium).destroyed = true;
+        reentrant.of(antium).lost = {
+          from: us,
+          by: null,
+          destroyed: true,
+        };
       }
     }
   );
