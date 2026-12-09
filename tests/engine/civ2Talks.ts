@@ -717,10 +717,12 @@ const run = async (): Promise<void> => {
 
   expect('talks asked for twice open once', count() - held, 1);
 
-  // An audience asked for that the page never heard of, as after a load (#1850): civ2-diplomacy keeps it in the treaty
-  //  flags, and the hand-over holds it, once, from what the game keeps (`audiencesWaiting`).
+  // An audience asked for, which civ2-diplomacy keeps in the treaty flags (#1850): the hand-over holds it, once, from
+  //  what the game keeps (`audiencesWaiting`), whether or not the page heard it asked for (as after a load, it didn't).
   held = count();
   askAudience(dependencies, them, us, null);
+  // And heard of by event as well, as in a game the page has followed: still held once.
+  talks.audienceDue(them);
 
   const waitingBefore = currentWorkerRules()?.audiencesWaiting?.(us) ?? [];
 
