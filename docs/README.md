@@ -38,7 +38,8 @@ this repo, is planned and recorded in
 15. [`asound-cvl-format.md`](./asound-cvl-format.md): the Civ1 AdLib sound driver and its music bytecode
 16. [`asound-cvl-reverse-engineering.md`](./asound-cvl-reverse-engineering.md): how it was decoded, verification, tools (issue #126)
 17. [`soak.md`](./soak.md): whole headless games of any plugin set, grid and players
-18. [`plugin-design.md`](./plugin-design.md): a design, not yet built, for plugins that add a whole mechanic, with Religion first (#1825)
+18. [`network-play.md`](./network-play.md): how browsers connect for network play (a room joined from a link), with
+    sources and a proof of concept; a first cut uses it behind `?p2p=1`, offered in no menu
 
 The two dated reports (12 and 13) keep their original findings, with a status
 note at the top. Outstanding work is listed in [`TODO.md`](./TODO.md) and
