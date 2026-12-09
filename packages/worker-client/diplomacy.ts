@@ -15,6 +15,7 @@ import {
   ExchangeKnowledge,
   Gift,
   JoinWar,
+  JoinWarWithGift,
   OfferCeasefire,
   OfferPeace,
   OfferPeaceWithGift,
@@ -66,6 +67,8 @@ export const registerDiplomacyClasses = (game: Game): void =>
       // What a gift of gold, a tribute or a price carries.
       Gold,
       JoinWar,
+      // A leader's call to war with the gold it pays (#1788).
+      JoinWarWithGift,
       // When a pair last met, and how much patience one has left with the other (base-diplomacy).
       LastContactRecord,
       OfferCeasefire,

@@ -47,6 +47,8 @@ import TradeRoute from '@civ-clone/core-city/TradeRoute';
 import AdvanceStolen from '@civ-clone/base-unit-action-steal-technology/AdvanceStolen';
 import Embassy from '@civ-clone/base-unit-action-establish-embassy/Embassy';
 import DiplomatAudience from '@civ-clone/civ1-diplomacy/Records/DiplomatAudience';
+import FoughtRecord from '@civ-clone/civ1-diplomacy/Records/FoughtRecord';
+import WarCall from '@civ-clone/civ1-diplomacy/Records/WarCall';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import {
   changeSpecialist,
@@ -402,6 +404,44 @@ const report = (): void => {
     defaultGame.interactions.register(audienceMeeting as never);
   }
 
+  // Who has fought whom, and a leader's calls to war (#1788): one waiting for an audience, and one made in the
+  //  audience above, which the meeting clock reads.
+  const [caller, called, enemy] = defaultGame.players.entries(),
+    fought =
+      caller && enemy
+        ? new FoughtRecord(caller, enemy, defaultGame.rules, defaultGame.turn)
+        : null,
+    waitingCall =
+      caller && called && enemy
+        ? new WarCall(
+            caller,
+            called,
+            enemy,
+            150,
+            null,
+            defaultGame.rules,
+            defaultGame.turn
+          )
+        : null,
+    madeCall =
+      audienceMeeting && enemy
+        ? new WarCall(
+            audienceMeeting.players()[0],
+            audienceMeeting.players()[1],
+            enemy,
+            0,
+            audienceMeeting,
+            defaultGame.rules,
+            defaultGame.turn
+          )
+        : null;
+
+  [fought, waitingCall, madeCall].forEach((record) => {
+    if (record) {
+      defaultGame.interactions.register(record as never);
+    }
+  });
+
   // Future Technology (#128): a player holding two while researching a third. Each is another `FutureTechnology` in
   //  the completed advances, so the count has to survive as entities rather than a number.
   const futurePlayer = defaultGame.players.entries().at(-1),
@@ -751,6 +791,57 @@ const report = (): void => {
         }),
     audienceMeeting
       ? [[true, audienceMeeting.players().map((player) => player.id())]]
+      : null
+  );
+
+  // The records of #1788, after the round trip.
+  push(
+    'who fought whom, and the calls to war, come back',
+    () =>
+      target.interactions
+        .entries()
+        .filter(
+          (interaction) =>
+            interaction instanceof FoughtRecord ||
+            interaction instanceof WarCall
+        )
+        .map((interaction) =>
+          interaction instanceof WarCall
+            ? [
+                'call',
+                interaction.players().map((player) => player.id()),
+                interaction.against().id(),
+                interaction.gold(),
+                interaction.negotiation() === null
+                  ? null
+                  : target.interactions
+                      .entries()
+                      .includes(interaction.negotiation() as never),
+              ]
+            : [
+                'fought',
+                (interaction as FoughtRecord).fighter().id(),
+                (interaction as FoughtRecord).foe().id(),
+              ]
+        ),
+    fought && waitingCall && madeCall
+      ? [
+          ['fought', fought.fighter().id(), fought.foe().id()],
+          [
+            'call',
+            waitingCall.players().map((player) => player.id()),
+            waitingCall.against().id(),
+            150,
+            null,
+          ],
+          [
+            'call',
+            madeCall.players().map((player) => player.id()),
+            madeCall.against().id(),
+            0,
+            true,
+          ],
+        ]
       : null
   );
 

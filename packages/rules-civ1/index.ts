@@ -28,7 +28,15 @@ import {
   terrainMoveCost,
 } from './AdditionalData/terrainRules';
 import AdvanceTaken from '@civ-clone/base-diplomacy/Dialogues/AdvanceTaken';
-import DiplomatAudience from '@civ-clone/civ1-diplomacy/Records/DiplomatAudience';
+import Player from '@civ-clone/core-player/Player';
+import { callDue } from '@civ-clone/civ1-diplomacy/lib/warCall';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import { dependenciesOf } from '@civ-clone/civ1-diplomacy/registerRules';
+import {
+  DiplomatAudience,
+  FoughtRecord,
+  WarCall,
+} from '@civ-clone/civ1-diplomacy/Records';
 import ChooseGovernment from '@civ-clone/base-player-action-choose-government/ChooseGovernment';
 import CompleteProduction from '@civ-clone/base-treasury/PlayerActions/CompleteProduction';
 import { Revolution } from '@civ-clone/library-government/PlayerActions';
@@ -55,9 +63,20 @@ export const civ1Rules: WorkerRules = {
     [Revolution, handleRevolution],
     [ChooseGovernment, handleChooseGovernment],
   ],
-  // What a computer player took in an exchange of knowledge (#453), and which meetings were a Diplomat's audience, which
-  //  the meeting clock reads (#1797).
-  saveableClasses: [AdvanceTaken, DiplomatAudience],
+  // What a computer player took in an exchange of knowledge (#453), which meetings were a Diplomat's audience, which
+  //  the meeting clock reads (#1797), and who has fought whom and a leader's calls to war (#1788).
+  saveableClasses: [AdvanceTaken, DiplomatAudience, FoughtRecord, WarCall],
+  // A leader asking for an audience to call the person to its war (#1788).
+  // A computer player waits for an audience to make a call to war (#1788), as long as the call can still be made: read
+  //  from the calls the game holds, so a save keeps them, and one that has lapsed isn't heard as an ordinary meeting,
+  //  off the clock.
+  audiencesWaiting: (person: Player): Player[] => {
+    const dependencies = dependenciesOf(defaultGame);
+
+    return defaultGame.players
+      .entries()
+      .filter((computer: Player) => callDue(dependencies, computer, person));
+  },
   // A civil war (civ1-game-end, #125).
   notifications: [...civilWarNotices, ...globalWarmingNotices],
   civilDisorder: (city) => civilDisorder(city) !== null,

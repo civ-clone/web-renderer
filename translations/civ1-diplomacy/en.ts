@@ -29,6 +29,8 @@ i18next.addResources(
     'OfferPeaceWithGift_advance': 'Perhaps you would think again? Sign our treaty, and we will teach you $t({{interaction.gifts.0._}}.name, { "defaultValue": "{{interaction.gifts.0._}}", "ns": "science" }).',
     'OfferPeaceWithGift_gold': 'Perhaps you would think again? Sign our treaty, and {{interaction.gifts.0.value, number}} $t({{interaction.gifts.0._}}.name, { "defaultValue": "{{interaction.gifts.0._}}", "ns": "yield" }) are yours.',
     'OfferPeaceWithGift_everything': 'We beg you, spare us! Sign our treaty, and everything we have is yours.',
+    // A leader's call for help in its war, with gold (#1788). A call with no gold reads as Civ2's `JoinWar`.
+    'JoinWarWithGift': 'The $t(Generic.civilization-name.plural, { "civilization": "{{interaction.against.civilization._}}", "ns": "default" }) are too strong for us alone. Declare war on them, and {{interaction.gift.value, number}} gold is yours.',
     'Resolution.CancelTreaty.Accept_own': 'Cancel our treaty with the $t(Generic.civilization-name.plural, { "civilization": "{{interaction.proposal.with.civilization._}}", "ns": "default" }).',
     'Resolution.CancelTreaty.Decline_own': 'We keep our word.',
     'Resolution.AdvanceTaken.Acknowledge': 'OK',
@@ -47,5 +49,7 @@ i18next.addResources(
     'Resolution.OfferPeace.Decline': 'Reject',
     'Resolution.OfferPeaceWithGift.Accept': 'Accept',
     'Resolution.OfferPeaceWithGift.Decline': 'Reject',
+    'Resolution.JoinWarWithGift.Accept_own': 'Take the gold, and declare war.',
+    'Resolution.JoinWarWithGift.Decline_own': 'We will not fight your war.',
   }
 );

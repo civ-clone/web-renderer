@@ -153,9 +153,15 @@ export type WorkerRules = {
   /**
    * The engine events by which a computer player asks for an audience with a person (each with the computer player and
    *  the person), which the person's client opens at the start of their turn, led by the computer player. None by
-   *  default: Civ1's computer players talk only when their units meet.
+   *  default, where computer players talk only when their units meet.
    */
   audienceEvents?: string[];
+  /**
+   * The computer players with an audience waiting with `person`, as the game holds them, asked at each of the person's
+   *  hand-overs and heard with those `audienceEvents` asked for. Read from the game, so a save keeps them. None by
+   *  default. Civ1's computer players wait for one to make a call to war, until it lapses.
+   */
+  audiencesWaiting?: (person: Player) => Player[];
   /**
    * The rule set's own notices: its engine events and how each is told, registered after every rule set's own, in this
    *  order. None by default.
