@@ -64,7 +64,7 @@
     "@civ-clone/core-yield": "^0.1.6",
     "@civ-clone/library-city": "^0.1.5",
     "@civ-clone/library-civilization": "^0.1.0",
-    "@civ-clone/library-diplomacy": "^0.1.6",
+    "@civ-clone/library-diplomacy": "^0.1.7",
     "@civ-clone/library-science": "^0.1.1",
     "@civ-clone/library-unit": "^0.1.15",
     "@civ-clone/simple-ai-client": "*",
