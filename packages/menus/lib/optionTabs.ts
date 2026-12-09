@@ -9,7 +9,9 @@ export interface OptionTab {
 }
 
 // The tab last chosen, for the page: Options opens on it again.
-let chosen: string | null = null;
+let chosen: string | null = null,
+  // Each window's tabs' ids their own, as in a game a second Options can be opened beside the first.
+  made = 0;
 
 /** Forgets the tab last chosen, for tests. */
 export const forgetOptionTab = (): void => {
@@ -23,9 +25,8 @@ export const forgetOptionTab = (): void => {
  */
 export const optionTabs = (name: string, tabs: OptionTab[]): HTMLElement[] => {
   const shown = tabs.filter(({ rows }) => rows.length > 0),
-    list = s(
-      `<div class="option-tabs" role="tablist" aria-label="${name}"></div>`
-    ),
+    prefix = `option-${++made}`,
+    list = s('<div class="option-tabs" role="tablist"></div>'),
     panels = s('<div class="option-panels"></div>'),
     buttons: HTMLButtonElement[] = [],
     sections: HTMLElement[] = [],
@@ -45,14 +46,23 @@ export const optionTabs = (name: string, tabs: OptionTab[]): HTMLElement[] => {
       }
     };
 
+  // As text, never markup.
+  list.setAttribute('aria-label', name);
+
   shown.forEach(({ id, label, rows }, index): void => {
     const button = s<HTMLButtonElement>(
-        `<button type="button" class="btn-bare" role="tab" id="option-tab-${id}" aria-controls="option-panel-${id}">${label}</button>`
+        `<button type="button" class="btn-bare" role="tab" data-tab="${id}"></button>`
       ),
       section = s(
-        `<div class="option-panel" role="tabpanel" id="option-panel-${id}" aria-labelledby="option-tab-${id}"></div>`,
+        `<div class="option-panel" role="tabpanel" data-tab="${id}"></div>`,
         ...rows
       );
+
+    button.id = `${prefix}-tab-${id}`;
+    button.setAttribute('aria-controls', `${prefix}-panel-${id}`);
+    button.textContent = label;
+    section.id = `${prefix}-panel-${id}`;
+    section.setAttribute('aria-labelledby', button.id);
 
     list.append(h(button, { click: () => choose(index) }));
     panels.append(section);

@@ -1023,14 +1023,22 @@ const run = async (): Promise<void> => {
 
       const optionsWindow = new GameOptions(null),
         element = optionsWindow.element(),
-        tabs = [...element.querySelectorAll('[role="tab"]')],
+        tabs = [...element.querySelectorAll<HTMLElement>('[role="tab"]')],
         panels = [...element.querySelectorAll('[role="tabpanel"]')],
-        shown = (): string[] =>
+        shown = (): Array<string | null> =>
           panels
             .filter((panel) => !panel.hasAttribute('hidden'))
-            .map((panel) => panel.id),
+            .map((panel) => panel.getAttribute('data-tab')),
+        // linkedom has no focus, so where it's put is noted by hand.
+        focused: { tab: HTMLElement | null } = { tab: null },
         found = {
-          tabs: tabs.map((tab) => tab.id),
+          tabs: tabs.map((tab) => {
+            tab.focus = (): void => {
+              focused.tab = tab;
+            };
+
+            return tab.getAttribute('data-tab');
+          }),
           // Every row's label is in a panel.
           outside: [...element.querySelectorAll('label')].filter(
             (label) => label.closest('[role="tabpanel"]') === null
@@ -1041,13 +1049,32 @@ const run = async (): Promise<void> => {
 
             return [shown(), tabs[1].getAttribute('aria-selected')];
           })(),
+          // Sent from the tab with the focus, which follows the chosen tab, the only one in the page's tab order.
           keys: ['ArrowRight', 'End', 'Home', 'ArrowLeft'].map((key) => {
-            tabs[0].parentElement!.dispatchEvent(
+            (
+              tabs.find(
+                (tab) => tab.getAttribute('aria-selected') === 'true'
+              ) as HTMLElement
+            ).dispatchEvent(
               new window.KeyboardEvent('keydown', { key, bubbles: true })
             );
 
-            return shown()[0];
+            const on = tabs.find(
+              (tab) => tab.getAttribute('aria-selected') === 'true'
+            );
+
+            return [
+              shown()[0],
+              focused.tab === on,
+              tabs.map((tab) => tab.getAttribute('tabindex')).join(''),
+            ];
           }),
+          // Each tab names its own panel, unlike a second window's.
+          paired: tabs.every(
+            (tab) =>
+              element.querySelector(`#${tab.getAttribute('aria-controls')}`) ===
+              panels[tabs.indexOf(tab)]
+          ),
         };
 
       optionsWindow.close();
@@ -1056,12 +1083,21 @@ const run = async (): Promise<void> => {
       const again = new GameOptions(null),
         reopened = [...again.element().querySelectorAll('[role="tabpanel"]')]
           .filter((panel) => !panel.hasAttribute('hidden'))
-          .map((panel) => panel.id);
+          .map((panel) => panel.getAttribute('data-tab'));
+
+      const ids = [...again.element().querySelectorAll('[role="tab"]')].map(
+        (tab) => tab.id
+      );
 
       again.close();
       forgetOptionTab();
 
-      return { ...found, reopened };
+      return {
+        ...found,
+        reopened,
+        // Another window's ids aren't this one's.
+        apart: ids.every((id) => !tabs.some((tab) => tab.id === id)),
+      };
     };
 
     expect(
@@ -1069,41 +1105,34 @@ const run = async (): Promise<void> => {
       [tabsFor('3d'), tabsFor('2d')],
       [
         {
-          tabs: [
-            'option-tab-game',
-            'option-tab-map',
-            'option-tab-map3d',
-            'option-tab-interface',
-            'option-tab-sound',
-          ],
+          tabs: ['game', 'map', 'map3d', 'interface', 'sound'],
           outside: 0,
-          first: ['option-panel-game'],
-          clicked: [['option-panel-map'], 'true'],
+          first: ['game'],
+          clicked: [['map'], 'true'],
           keys: [
-            'option-panel-map3d',
-            'option-panel-sound',
-            'option-panel-game',
-            'option-panel-sound',
+            ['map3d', true, '-1-10-1-1'],
+            ['sound', true, '-1-1-1-10'],
+            ['game', true, '0-1-1-1-1'],
+            ['sound', true, '-1-1-1-10'],
           ],
-          reopened: ['option-panel-sound'],
+          paired: true,
+          reopened: ['sound'],
+          apart: true,
         },
         {
-          tabs: [
-            'option-tab-game',
-            'option-tab-map',
-            'option-tab-interface',
-            'option-tab-sound',
-          ],
+          tabs: ['game', 'map', 'interface', 'sound'],
           outside: 0,
-          first: ['option-panel-game'],
-          clicked: [['option-panel-map'], 'true'],
+          first: ['game'],
+          clicked: [['map'], 'true'],
           keys: [
-            'option-panel-interface',
-            'option-panel-sound',
-            'option-panel-game',
-            'option-panel-sound',
+            ['interface', true, '-1-10-1'],
+            ['sound', true, '-1-1-10'],
+            ['game', true, '0-1-1-1'],
+            ['sound', true, '-1-1-10'],
           ],
-          reopened: ['option-panel-sound'],
+          paired: true,
+          reopened: ['sound'],
+          apart: true,
         },
       ]
     );
