@@ -36,13 +36,13 @@ export const optionTabs = (name: string, tabs: OptionTab[]): HTMLElement[] => {
 
         button.setAttribute('aria-selected', String(on));
         button.setAttribute('tabindex', on ? '0' : '-1');
-        sections[i].toggleAttribute('hidden', !on);
+        sections[i]?.toggleAttribute('hidden', !on);
       });
 
-      chosen = shown[index].id;
+      chosen = shown[index]?.id ?? chosen;
 
       if (focus) {
-        buttons[index].focus();
+        buttons[index]?.focus();
       }
     };
 
