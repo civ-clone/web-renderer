@@ -4,7 +4,8 @@
 //
 //   sets: { [id]: { plugins: string[], extends?: string, rules?: string, hidden?: boolean,
 //    tileset?: string | string[], original?: string } }
-//   plugins: [{ name, dependencies: string[], conflicts: string[], importsOnly?: string[] }], every plugin installed
+//   plugins: [{ name, dependencies: string[], conflicts: string[], importsOnly?: string[], addOn?: { id: string },
+//    when?: string[] }], every plugin installed
 //   dependenciesOf: (name) => string[] | null, any other installed package's, or null for one that isn't installed
 //   conflicts: { [name]: string[] }, conflicts declared for plugins beside their own (`civ-clone.conflicts` in the root
 //    `package.json`): for plugins that don't declare them themselves yet, such as Civ2's against their Civ1 twins
@@ -24,6 +25,15 @@
 //  plugins in one set where one says it conflicts with the other (`civ-clone.conflicts` in its `package.json`, or the
 //  root's for it), a set that extends one that isn't there or extends itself, a set with no worker rules, and a plugin
 //  installed that no set loads, which would otherwise be left out of every game without a word.
+//
+// An **add-on** (#1817) is a plugin a game can be played with on top of its set, when the player ticks it: one whose
+//  own `package.json` says `civ-clone.addOn: { id }`. Its plugins are itself and what it depends on, by the same walk;
+//  what a game with it loads is those the set doesn't already have. It is offered for each set it doesn't conflict
+//  with and that doesn't have it already (a set that does has it built in, with nothing to tick). A plugin with
+//  `civ-clone.when: [names]` is one a game has without being asked, whenever it has every package named: glue between
+//  an add-on and a set, or between two add-ons. Which of those a game has depends on what is ticked, so that is worked
+//  out where the game is (`packages/worker-client/Plugins.ts`), from what is recorded here: what each waits for, and
+//  what each set and add-on brings, libraries included. Neither kind is "installed, but no set loads it".
 
 // Plugins are ordered and looked up by package name (#474), which today is always the package's folder name too: an
 //  aliased install whose name differs from its folder would sort differently from main's directory order.
@@ -62,7 +72,52 @@ const resolvePluginSets = (
   const installed = new Map(plugins.map((plugin) => [plugin.name, plugin])),
     problems = [],
     resolved = [],
-    loaded = new Set();
+    loaded = new Set(),
+    // Each set's plugins, and every package its walk reached, plugins and libraries alike.
+    reached = new Map();
+
+  // Every installed plugin `roots` name or depend on, however indirectly, and every package passed through on the way.
+  const walk = (roots) => {
+    const members = new Set(),
+      visited = new Set(),
+      queue = [...roots];
+
+    while (queue.length > 0) {
+      const name = queue.shift();
+
+      if (visited.has(name)) {
+        continue;
+      }
+
+      visited.add(name);
+
+      if (installed.has(name)) {
+        members.add(name);
+        queue.push(...followedDependencies(installed.get(name)));
+
+        continue;
+      }
+
+      queue.push(...(dependenciesOf(name) ?? []));
+    }
+
+    return { members, visited };
+  };
+
+  // The conflicts either of two groups of plugins declares with the other, as [name, other] pairs.
+  const conflictsBetween = (some, others) =>
+    [
+      [some, others],
+      [others, some],
+    ].flatMap(([from, against]) =>
+      [...from].flatMap((name) =>
+        installed
+          .get(name)
+          .conflicts.concat(conflicts[name] ?? [])
+          .filter((other) => against.has(other))
+          .map((other) => [name, other])
+      )
+    );
 
   // What a set names, with what the sets it extends name, and its rules: its own, or the nearest it extends.
   const named = (id, seen = []) => {
@@ -95,9 +150,7 @@ const resolvePluginSets = (
 
   Object.keys(sets).forEach((id) => {
     const { roots, rules } = named(id),
-      members = new Set(),
-      visited = new Set(),
-      queue = [...roots];
+      { members, visited } = walk(roots);
 
     roots
       .filter((name) => !installed.has(name))
@@ -107,24 +160,7 @@ const resolvePluginSets = (
         )
       );
 
-    while (queue.length > 0) {
-      const name = queue.shift();
-
-      if (visited.has(name)) {
-        continue;
-      }
-
-      visited.add(name);
-
-      if (installed.has(name)) {
-        members.add(name);
-        queue.push(...followedDependencies(installed.get(name)));
-
-        continue;
-      }
-
-      queue.push(...(dependenciesOf(name) ?? []));
-    }
+    reached.set(id, { members, visited });
 
     members.forEach((name) =>
       installed
@@ -212,7 +248,350 @@ const resolvePluginSets = (
       tilesets: tilesetsOf(sets[id]) ?? [],
       original:
         typeof sets[id].original === 'string' ? sets[id].original : null,
+      // The libraries its walk passed through, which a `when` may name as it may a plugin.
+      has: [...visited].filter((name) => !members.has(name)).sort(byName),
     });
+  });
+
+  // The add-ons (#1817): what each brings, the sets it can be ticked on, and the add-ons it can't be ticked with.
+  const addOnPlugins = plugins.filter(({ addOn }) => addOn !== undefined),
+    addOns = [];
+
+  addOnPlugins.forEach(({ name, addOn, when }) => {
+    if (
+      addOn === null ||
+      typeof addOn !== 'object' ||
+      typeof addOn.id !== 'string' ||
+      addOn.id === ''
+    ) {
+      problems.push(
+        `${name} has \`civ-clone.addOn\` ${JSON.stringify(
+          addOn
+        )}, which isn't \`{ "id": "…" }\``
+      );
+
+      return;
+    }
+
+    if (when !== undefined) {
+      problems.push(
+        `${name} is an add-on and has a \`when\`: an add-on is ticked, and a \`when\` plugin never is`
+      );
+    }
+
+    const twin = addOns.find(({ id }) => id === addOn.id);
+
+    if (twin !== undefined) {
+      problems.push(
+        `${name} and ${twin.package} are both the add-on ${addOn.id}`
+      );
+
+      return;
+    }
+
+    const { members, visited } = walk([name]);
+
+    members.forEach((member) => loaded.add(member));
+
+    addOns.push({
+      id: addOn.id,
+      package: name,
+      plugins: [...members].sort(byName),
+      has: [...visited].filter((member) => !members.has(member)).sort(byName),
+      // Not for a set that has it already, where it is built in, nor one any of its plugins conflicts with.
+      sets: resolved
+        .filter(({ id }) => {
+          const set = reached.get(id).members,
+            brought = new Set(
+              [...members].filter((member) => !set.has(member))
+            );
+
+          return (
+            !set.has(name) &&
+            conflictsBetween(brought, new Set([...set, ...brought])).length ===
+              0
+          );
+        })
+        .map(({ id }) => id),
+      conflictsWith: [],
+    });
+  });
+
+  addOns.forEach((addOn) => {
+    if (addOn.sets.length === 0) {
+      problems.push(
+        `the add-on ${addOn.id} (${addOn.package}) can't be added to any set: each has it already, or has a plugin it conflicts with`
+      );
+    }
+
+    addOn.conflictsWith = addOns
+      .filter(
+        (other) =>
+          other !== addOn &&
+          conflictsBetween(new Set(addOn.plugins), new Set(other.plugins))
+            .length > 0
+      )
+      .map(({ id }) => id)
+      .sort();
+  });
+
+  // The plugins a game has without being asked (#1817), each with what it waits for and what it brings.
+  const also = [];
+
+  plugins
+    .filter(({ addOn, when }) => when !== undefined && addOn === undefined)
+    .forEach(({ name, when }) => {
+      if (
+        !Array.isArray(when) ||
+        when.length === 0 ||
+        when.some((other) => typeof other !== 'string' || other === '')
+      ) {
+        problems.push(
+          `${name} has \`civ-clone.when\` ${JSON.stringify(
+            when
+          )}, which isn't a list of package names`
+        );
+
+        return;
+      }
+
+      when
+        .filter(
+          (other) => !installed.has(other) && dependenciesOf(other) === null
+        )
+        .forEach((other) =>
+          problems.push(
+            `${name} waits for ${other} (\`civ-clone.when\`), which isn't installed`
+          )
+        );
+
+      const { members, visited } = walk([name]),
+        waitedFor = walk(when);
+
+      // It comes into a game that has what it waits for, and brings nothing else: a plugin it depends on and doesn't
+      //  wait for would be pulled into a game of other rules with it.
+      [...members]
+        .filter((member) => member !== name && !waitedFor.members.has(member))
+        .sort(byName)
+        .forEach((member) =>
+          problems.push(
+            `${name} depends on ${member}, which it doesn't wait for: name it in \`civ-clone.when\`, so that only a game that has it has ${name}`
+          )
+        );
+
+      // Every plugin it can't be in a game with, whichever of the two says so: checked below for each set, alone and
+      //  with its add-ons, and again where the game is put together.
+      const against = plugins
+        .map((plugin) => plugin.name)
+        .filter(
+          (other) =>
+            other !== name &&
+            conflictsBetween(new Set([name]), new Set([other])).length > 0
+        )
+        .sort(byName);
+
+      also.push({
+        name,
+        when: [...when],
+        conflicts: against,
+        has: [...visited].filter((member) => !members.has(member)).sort(byName),
+      });
+    });
+
+  also.sort((a, b) => byName(a.name, b.name));
+  addOns.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+
+  // An add-on that depends on another's package would bring it without the game saying it has that add-on.
+  addOns.forEach((addOn) =>
+    addOns
+      .filter(
+        (other) => other !== addOn && addOn.plugins.includes(other.package)
+      )
+      .forEach((other) =>
+        problems.push(
+          `the add-on ${addOn.id} depends on ${other.package}, the add-on ${other.id}: an add-on can't bring another with it`
+        )
+      )
+  );
+
+  // The plugins that come with a game that has `members` (and passes through `passed`), in the order they come: each
+  //  that has all it waits for, and again while what one brought lets another in, as the worker works it out
+  //  (`compose` in `packages/worker-client/Plugins.ts`). With them, each pair of one of them and a plugin of the game
+  //  it conflicts with.
+  const comingWith = (members, passed) => {
+    const present = new Set(members),
+      has = new Set([...members, ...passed]),
+      came = [];
+
+    for (;;) {
+      const ready = also.filter(
+        ({ name, when }) =>
+          !present.has(name) && when.every((other) => has.has(other))
+      );
+
+      if (ready.length === 0) {
+        break;
+      }
+
+      ready.forEach((plugin) => {
+        came.push(plugin.name);
+        present.add(plugin.name);
+        has.add(plugin.name);
+        plugin.has.forEach((other) => has.add(other));
+      });
+    }
+
+    return {
+      came,
+      // Two that came and conflict with each other are one clash, said of the first.
+      clashes: came
+        .flatMap((name) =>
+          also
+            .find((plugin) => plugin.name === name)
+            .conflicts.filter((other) => present.has(other))
+            .map((other) => [name, other])
+        )
+        .filter(
+          ([name, other], index, all) =>
+            !all.slice(0, index).some(([a, b]) => a === other && b === name)
+        ),
+    };
+  };
+
+  // Every game the build can make: each set alone, and with each group of its add-ons that can be ticked together.
+  //  A set that can't be played as it stands, or with one of its add-ons, is a problem. Two add-ons that can't be
+  //  played together on some set can't be ticked together, on any. Three or more that can each be ticked with each
+  //  other and not all at once can't be said that way, so that is a problem too.
+  const arrives = new Set(),
+    // Whichever of the two came first: in a game with more, they may come the other way round.
+    known = (clashes, [name, other]) =>
+      clashes.some(
+        ([a, b]) => (a === name && b === other) || (a === other && b === name)
+      ),
+    said = (clashes, what, before = []) =>
+      clashes
+        .filter((clash) => !known(before, clash))
+        .forEach(([name, other]) =>
+          problems.push(
+            `${what} has all ${name} waits for, and ${other}, which it conflicts with`
+          )
+        ),
+    games = resolved.map(({ id }) => {
+      const { members: set, visited: passed } = reached.get(id);
+
+      return {
+        id,
+        offered: addOns.filter(({ sets }) => sets.includes(id)),
+        // The game of the set with `ticked`, and the clashes in it that a game with fewer of them doesn't have.
+        play: (...ticked) =>
+          comingWith(
+            new Set([...set, ...ticked.flatMap(({ plugins }) => plugins)]),
+            new Set([
+              ...passed,
+              ...ticked.flatMap(({ plugins, has }) => [...plugins, ...has]),
+            ])
+          ),
+      };
+    }),
+    // Each group of `size` of `from`, in their order.
+    groups = (from, size) =>
+      size === 0
+        ? [[]]
+        : from.flatMap((first, index) =>
+            groups(from.slice(index + 1), size - 1).map((rest) => [
+              first,
+              ...rest,
+            ])
+          ),
+    together = (ticked) =>
+      ticked.every((addOn) =>
+        ticked.every((other) => !addOn.conflictsWith.includes(other.id))
+      ),
+    // What came with a game the build can make. One whose clash is a problem said above still counts, so that the
+    //  one problem is said; add-ons that can't be ticked together make no game, and what waited for them never comes.
+    played = ({ came }) => came.forEach((name) => arrives.add(name));
+
+  // A set alone, and with each one of its add-ons.
+  games.forEach(({ id, offered, play }) => {
+    const alone = play();
+
+    played(alone);
+    said(alone.clashes, `set ${id}`);
+
+    offered.forEach((addOn) => {
+      const game = play(addOn);
+
+      played(game);
+      said(
+        game.clashes,
+        `set ${id} with the add-on ${addOn.id}`,
+        alone.clashes
+      );
+    });
+  });
+
+  // Which of them have plugins that conflict, whatever else a game has: the rest of `conflictsWith`, found next, is
+  //  only so while the plugin that comes between them is installed, so a save made before it was isn't held to it.
+  addOns.forEach((addOn) => {
+    addOn.directConflicts = [...addOn.conflictsWith];
+  });
+
+  // Two of them, on every set, before any game of more: which can be ticked together is the same on every set.
+  games.forEach(({ offered, play }) =>
+    groups(offered, 2)
+      .filter(together)
+      .forEach(([addOn, other]) => {
+        const fewer = [play(), play(addOn), play(other)];
+
+        if (
+          play(addOn, other).clashes.some(
+            (clash) => !fewer.some(({ clashes }) => known(clashes, clash))
+          )
+        ) {
+          addOn.conflictsWith = [...addOn.conflictsWith, other.id].sort();
+          other.conflictsWith = [...other.conflictsWith, addOn.id].sort();
+        }
+      })
+  );
+
+  games.forEach(({ id, offered, play }) => {
+    for (let size = 2; size <= offered.length; size++) {
+      groups(offered, size)
+        .filter(together)
+        .forEach((ticked) => {
+          const game = play(...ticked);
+
+          played(game);
+
+          if (size > 2) {
+            said(
+              game.clashes,
+              `set ${id} with the add-ons ${ticked
+                .map((addOn) => addOn.id)
+                .join(', ')}`,
+              groups(ticked, size - 1).flatMap(
+                (fewer) => play(...fewer).clashes
+              )
+            );
+          }
+        });
+    }
+  });
+
+  // One that comes with no game the build can make is never loaded, as a plugin in no set isn't.
+  also.forEach(({ name }) => {
+    if (
+      !arrives.has(name) &&
+      !loaded.has(name) &&
+      // Said already, where what it waits for isn't installed at all.
+      !problems.some((problem) => problem.startsWith(`${name} waits for `))
+    ) {
+      problems.push(
+        `nothing ever has all ${name} waits for (\`civ-clone.when\`): no set has them, alone or with its add-ons`
+      );
+    }
+
+    loaded.add(name);
   });
 
   // A conflict declared for a name that isn't an installed plugin guards nothing, so a misspelt one is said.
@@ -234,7 +613,7 @@ const resolvePluginSets = (
       )
     );
 
-  return { sets: resolved, problems };
+  return { sets: resolved, addOns, also, problems };
 };
 
 // What's wrong with the sets a game gets without asking (`civ-clone.defaultSet` and `setForSavesWithoutOne`), given the

@@ -20,11 +20,14 @@ import {
 } from '@civ-clone/ui-protocol/lib/savedSeats';
 import Observer from './Observer';
 import {
+  Composition,
   PluginSet,
   Plugins,
+  composition,
   drawnWith,
   isOffered,
   offeredSets,
+  sameComposition,
 } from './Plugins';
 import { registerDiplomacyClasses } from './diplomacy';
 import { registerBarbarianClasses } from './barbarians';
@@ -71,6 +74,25 @@ type ResolvedSeat = {
   choice: SeatChoice;
 };
 
+// A list of names the page or a file sent, or nothing where it sent none. Anything else is refused, not taken for
+//  none: a game asked for with add-ons that can't be read isn't played without them.
+const stringsOf = (value: unknown, what: string): string[] | undefined => {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+
+  if (
+    !Array.isArray(value) ||
+    value.some((entry) => typeof entry !== 'string')
+  ) {
+    throw new Error(
+      `The ${what} asked for can't be read: ${JSON.stringify(value)}.`
+    );
+  }
+
+  return value;
+};
+
 export class Game implements IGame {
   #automateLocalPlayer: boolean = false;
   #eventsBound: boolean = false;
@@ -93,10 +115,11 @@ export class Game implements IGame {
   //  own first turn, which may be a long while after.
   #remotesGreeted: boolean = false;
 
-  // The rules this game can be played with, which the worker's entry hands in (#825), and the set of them it is (#668):
-  //  fixed by the first thing that needs them, as plugins can't be unloaded.
+  // The rules this game can be played with, which the worker's entry hands in (#825), and what of them it is: a set
+  //  (#668), with the add-ons ticked on top of it (#1817). Fixed by the first thing that needs them, as plugins can't be
+  //  unloaded.
   #plugins: Plugins;
-  #set: PluginSet | null = null;
+  #composition: Composition | null = null;
 
   // What is set up for every game in this worker, new or loaded, each in the order it has always been registered
   //  (#869): the engine's events the page hears of, then the page's messages and requests, the larger each to a
@@ -126,11 +149,22 @@ export class Game implements IGame {
   }
 
   /**
-   * The set of plugins this game is played with (#668): the one asked for, or the one already loaded, or the default.
-   *  The first fixes it. Plugins register their rules into the engine's registries as they are imported, and can't be
-   *  taken out again, so one set can't be swapped for another: asked for, it is refused, not loaded on top.
+   * What this game is played with: the set asked for (#668) and the add-ons ticked on it (#1817), or what is already
+   *  loaded, or the default set with no add-on. The first fixes it. Plugins register their rules into the engine's
+   *  registries as they are imported, and can't be taken out again, so one can't be swapped for another, nor an
+   *  add-on put on or taken off: asked for, it is refused, not loaded on top. `also` is a save's own record of the
+   *  plugins that came with those, which it goes on being played with; a new game's are worked out.
    */
-  #choose(id: unknown = this.#set?.id ?? this.#plugins.default): PluginSet {
+  #choose(id?: unknown, addOns: string[] = [], also?: string[]): Composition {
+    // Asked for nothing in particular: what is fixed already, or the default set with no add-on.
+    if (id === undefined) {
+      if (this.#composition !== null) {
+        return this.#composition;
+      }
+
+      id = this.#plugins.default;
+    }
+
     const set = this.#plugins.sets.find((candidate) => candidate.id === id);
 
     if (set === undefined) {
@@ -143,28 +177,56 @@ export class Game implements IGame {
       );
     }
 
-    if (this.#set !== null && this.#set !== set) {
-      // A set the page doesn't offer without its art isn't one a player without it is told of.
-      const named = (set: PluginSet): string =>
-        isOffered(set) ? set.id : 'other';
+    // A set the page doesn't offer without its art isn't one a player without it is told of.
+    const named = (set: PluginSet): string =>
+      isOffered(set) ? set.id : 'other';
 
+    if (this.#composition !== null && this.#composition.set !== set) {
       throw new Error(
-        `The ${named(this.#set)} rules are loaded here already, and the ${named(
+        `The ${named(
+          this.#composition.set
+        )} rules are loaded here already, and the ${named(
           set
         )} rules can't be loaded on top of them: they need the page loaded again.`
       );
     }
 
-    this.#set = set;
+    const chosen = composition(this.#plugins, set, addOns, also);
 
-    return set;
+    if (
+      this.#composition !== null &&
+      !sameComposition(this.#composition, chosen)
+    ) {
+      const withAddOns = ({ addOns, also }: Composition): string =>
+        addOns.length + also.length === 0
+          ? 'no add-ons'
+          : [...addOns, ...also].join(', ');
+
+      throw new Error(
+        `The ${named(set)} rules are loaded here already with ${withAddOns(
+          this.#composition
+        )}, and can't be played with ${withAddOns(
+          chosen
+        )} instead: they need the page loaded again.`
+      );
+    }
+
+    this.#composition = chosen;
+
+    return chosen;
   }
 
-  /** Loads the set of plugins `#choose` fixes: resolves with it once they are all in. */
-  #load(id?: unknown): Promise<PluginSet> {
-    return new Promise<PluginSet>((resolve) =>
-      resolve(id === undefined ? this.#choose() : this.#choose(id))
-    ).then((set: PluginSet) => set.load().then(() => set));
+  /** Loads the plugins `#choose` fixes: resolves with what the game is played with once they are all in. */
+  #load(id?: unknown, addOns?: unknown, also?: unknown): Promise<Composition> {
+    return new Promise<Composition>((resolve) =>
+      resolve(
+        this.#choose(
+          id,
+          stringsOf(addOns, 'add-ons') ?? [],
+          stringsOf(also, 'plugins')
+        )
+      )
+    ).then((chosen: Composition) => chosen.load().then(() => chosen));
   }
 
   // A player brought into a running game (#168) is a computer player's: the engine asks for its client, as it never
@@ -281,6 +343,8 @@ export class Game implements IGame {
     try {
       const file: SaveGame & {
         pluginSet?: string;
+        addOns?: string[];
+        also?: string[];
         rubble?: ReturnType<typeof rubbleInstance.toJSON>;
       } = save(defaultGame, {
         name,
@@ -290,8 +354,18 @@ export class Game implements IGame {
 
       // Which set of plugins the game is played with (#668), for a load to load: the file's own manifest says which
       //  packages, but not which set they were, and a save without it is taken as made before there were sets.
-      if (this.#set !== null) {
-        file.pluginSet = this.#set.id;
+      if (this.#composition !== null) {
+        file.pluginSet = this.#composition.set.id;
+
+        // And the add-ons ticked on it, with the plugins that came with them (#1817): a load plays it with exactly
+        //  those. Left out of a game with none, whose file is as it always was.
+        if (this.#composition.addOns.length > 0) {
+          file.addOns = [...this.#composition.addOns];
+        }
+
+        if (this.#composition.also.length > 0) {
+          file.also = [...this.#composition.also];
+        }
       }
 
       // The turn each city destroyed went, for its rubble (`lib/rubble.ts`), which the game itself doesn't keep.
@@ -421,15 +495,43 @@ export class Game implements IGame {
             : null,
         })),
         default: this.#plugins.default,
-        chosen: this.#set?.id ?? null,
+        chosen: this.#composition?.set.id ?? null,
+        // The add-ons a game can be played with on top of a set offered here (#1817), and those fixed with the set.
+        addOns: (this.#plugins.addOns ?? [])
+          .map(({ id, sets, conflictsWith }) => ({
+            id,
+            sets: sets.filter((set) =>
+              offeredSets(this.#plugins, have).some(({ id }) => id === set)
+            ),
+            conflictsWith: [...conflictsWith],
+          }))
+          .filter(({ sets }) => sets.length > 0),
+        chosenAddOns: [...(this.#composition?.addOns ?? [])],
+        // And the plugins that came with those: a save is played here only if it records all three the same.
+        chosenAlso: [...(this.#composition?.also ?? [])],
       };
     });
 
     // The set a new game is played with, loaded: everything the setup asks for next comes from it. Refused once
     //  another set is fixed, as `#choose` refuses it: the page plays that set in a worker of its own.
-    answer(this.#transport, 'choosePluginSet', (id: unknown) =>
-      this.#load(id).then(({ id }) => id)
-    );
+    //  With add-ons (#1817), the page asks for the set and them together, as `{ id, addOns }`.
+    answer(this.#transport, 'choosePluginSet', (choice: unknown) => {
+      if (choice === null || typeof choice !== 'object') {
+        return this.#load(choice).then(({ set }) => set.id);
+      }
+
+      const { id, addOns } = choice as { id?: unknown; addOns?: unknown };
+
+      // With add-ons, the set is named: one left out isn't taken for whatever is here already, which would answer
+      //  as if the add-ons had been chosen too.
+      if (typeof id !== 'string') {
+        throw new Error(
+          `There are no ${JSON.stringify(id ?? choice)} rules here.`
+        );
+      }
+
+      return this.#load(id, addOns).then(({ set }) => set.id);
+    });
 
     // The levels come from the rules rather than a list here, so a ruleset with other levels needs no change to the menu
     //  (#173). The plugins are imported for it, as a load does, before the game has started. A failure is answered as
@@ -900,12 +1002,17 @@ export class Game implements IGame {
 
     // And which set of plugins (#668), read before any is loaded: one made before there were sets is loaded with the
     //  set every plugin was in then.
-    const pluginSet =
-      (file as SaveGame & { pluginSet?: unknown }).pluginSet ??
-      this.#plugins.withoutOne;
+    //  The add-ons it was played with and the plugins that came with them (#1817) are the file's too: exactly those,
+    //  and none for a file that names none.
+    const { pluginSet, addOns, also } = file as SaveGame & {
+      pluginSet?: unknown;
+      addOns?: unknown;
+      also?: unknown;
+    };
 
-    this.#load(pluginSet)
-      .then((set: PluginSet) => {
+    // A file that names no plugins that came with the rest had none, and isn't given those a new game would be.
+    this.#load(pluginSet ?? this.#plugins.withoutOne, addOns, also ?? [])
+      .then(({ manifest }: Composition) => {
         // Sets that can't be used as the save chose them are said before the game is put back, and it isn't (#954).
         //  A set that names something not loaded is played without it, and said as a set the save chose that isn't
         //  here is.
@@ -937,7 +1044,7 @@ export class Game implements IGame {
               this.#seatAvailableHere(player, changed.get(player.id()) ?? seat),
               observed
             ),
-          set.manifest,
+          manifest,
           () => this.#observer?.observeFirst()
         );
       })
@@ -953,10 +1060,10 @@ export class Game implements IGame {
   }
 
   start(): void {
-    let seats: ResolvedSeat[], set: PluginSet;
+    let seats: ResolvedSeat[], chosen: Composition;
 
     try {
-      set = this.#choose();
+      chosen = this.#choose();
       seats = this.#resolveSeats();
 
       // The rule sets the game was set up with (#158), before anything is made under the rules. Refused with the
@@ -996,7 +1103,7 @@ export class Game implements IGame {
       // it against, and the class registry is what turns a saved `type` back
       // into something to allocate. Registered before any player claims a
       // civilisation, because `civ1-player` unregisters one as it is claimed.
-      engine.registerPlugins(set.manifest);
+      engine.registerPlugins(chosen.manifest);
       registerClasses(defaultGame);
       registerDiplomacyClasses(defaultGame);
       registerBarbarianClasses(defaultGame);
@@ -1036,7 +1143,7 @@ export class Game implements IGame {
     engine.start();
 
     // A game that can't start would otherwise leave the page waiting with nothing to say why (#470).
-    this.#load(set.id)
+    this.#load()
       .then(() => engine.emit('plugins:load:end'))
       .catch((error: unknown): void => {
         console.error(error);
