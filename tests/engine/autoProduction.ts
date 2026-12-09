@@ -462,6 +462,21 @@ const run = async (): Promise<void> => {
     );
   }
 
+  // A city left building nothing while still locked (a build cancelled) comes off its lock when something is added to its
+  //  queue, as that's a choice by hand too (#1833).
+  await send(cityBuild, { chosen: 'Warrior' });
+  await send(cityBuild, { lock: true });
+  cityBuild.cancel();
+  await send(cityBuild, { queue: { op: 'add', chosen: 'Warrior' } });
+
+  if (cityBuild.locked() || cityBuild.building()?.item() !== warrior!.item()) {
+    fail(
+      'adding to the queue of a locked city building nothing left it locked'
+    );
+  }
+
+  finish(cityBuild);
+
   // Building nothing, there's nothing to start again: a lock is ignored (#1833).
   await send(cityBuild, { lock: true });
 

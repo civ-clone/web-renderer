@@ -57,9 +57,9 @@ i18next.addResources('en', 'default', {
   // The production lock (#1815): the toggle's name, its tooltip off and on, and the marker beside the city's build.
   'City.Build.lock': 'Lock production',
   'City.Build.lock-title':
-    'Lock production: when the city runs out of things to build, it starts the last thing it finished again, if it’s a unit, without asking',
+    'Lock production: when the city runs out of things to build, it starts the last thing it finished again, if it’s a unit it can still build, without asking',
   'City.Build.lock-title-on':
-    'Production is locked: when the city runs out of things to build, it starts the last thing it finished again, if it’s a unit. Press to unlock it',
+    'Production is locked: when the city runs out of things to build, it starts the last thing it finished again, if it’s a unit it can still build. Press to unlock it',
   'City.Build.lock-marker': 'Production locked',
   'City.Build.unavailable': 'Can’t build…',
   'City.Build.change': 'Change',
