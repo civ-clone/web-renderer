@@ -3481,8 +3481,8 @@ debug mode.
     second, one frame in seven late, the script's 15 ms in the middle frame and 48 in one in twenty, against the
     10 ms a frame it's given to build in (`BUILD_BUDGET`), and one stop of a third of a second as the world arrives.
     A late game loaded takes 4 seconds to be all there. A sixth of the script's time building is where the ground is
-    at a point (`landAt` in `relief.ts`) and the noise under it. That's the case for 6.3's worker, or for making the ground
-    cheaper to ask: a turn's few new squares don't show it, a game loaded or a world revealed does.
+    at a point (`landAt` in `relief.ts`) and the noise under it. That's the case for 6.3's worker, or for making the
+    ground cheaper to ask: a turn's few new squares don't show it, a game loaded or a world revealed does.
 ---
 
 ## 10. Model sets in the library
