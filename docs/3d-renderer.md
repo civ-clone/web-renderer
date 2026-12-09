@@ -423,8 +423,7 @@ As built in slice 0.2:
 - **When it's fetched:** a new game and a load both wait for the map's art before the worker is told to start
   (`provideStartPreparation`, `prepareSavedMapArt`). The script is fetched there too, so the game itself still starts
   all at once, on whichever map is ready.
-- **The gate:** Options' Map (M7, below), and WebGL2. The map is 2D, and a window says why, once, if any of these
-  happen:
+- **The gate:** Options' Map (§14), and WebGL2. The map is 2D, and a window says why, once, if any of these happen:
   - the browser has no WebGL2;
   - the script won't load within 30 seconds;
   - three.js can't make its renderer on the map's own canvas. Then the 2D map gets a fresh canvas.

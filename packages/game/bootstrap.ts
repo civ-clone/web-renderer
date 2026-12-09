@@ -166,7 +166,7 @@ export class Renderer {
     //  only when the interface draws from it; a game's map's, as that game starts or loads (#1063).
     await installPacks();
 
-    // The art the map is drawn with, and the 3D map if the page asked for it (`lib/map3d.ts`), both before the game
+    // The art the map is drawn with, and the 3D map if it's chosen (`lib/map3d.ts`), both before the game
     //  starts.
     provideStartPreparation(async (topologyId: string): Promise<boolean> => {
       if (!(await prepareMapArt(topologyId))) {
