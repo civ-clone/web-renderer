@@ -15,6 +15,7 @@ import ChoiceMeta from '@civ-clone/core-client/ChoiceMeta';
 import City from '@civ-clone/core-city/City';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
+import { workerRules } from '@civ-clone/ui-worker-client/workerRules';
 import Player from '@civ-clone/core-player/Player';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
 import Unit from '@civ-clone/core-unit/Unit';
@@ -412,8 +413,29 @@ const run = async (): Promise<void> => {
   }
 
   await send(cityBuild, { chosen: 'Warrior' });
-  cityBuild.setAuto(true);
+  await send(cityBuild, { auto: true });
+
+  if (!cityBuild.auto()) {
+    fail('the city did not go on Auto');
+  }
+
+  // Taking the city off Auto by locking it tells the rules, as taking it off by hand does, so a ruleset that keeps a mode
+  //  as well as the flag (Civ2's) forgets it. Civ1's has no such hook: one is lent for the lock.
+  const rules = workerRules(),
+    hadHook = rules.autoBuildStopped,
+    stopped: unknown[] = [];
+
+  rules.autoBuildStopped = (stoppedBuild) => stopped.push(stoppedBuild);
+
   await send(cityBuild, { lock: true });
+
+  rules.autoBuildStopped = hadHook;
+
+  if (stopped.length !== 1 || stopped[0] !== cityBuild) {
+    fail(
+      `locking a city on Auto told the rules ${stopped.length} times, not once for it`
+    );
+  }
 
   if (!cityBuild.locked() || cityBuild.auto()) {
     fail('the lock action did not lock the city and take it off Auto');
@@ -457,6 +479,55 @@ const run = async (): Promise<void> => {
     );
   }
 
+  // A city left building nothing while still locked (a build cancelled) comes off its lock when something is added to its
+  //  queue, as that's a choice by hand too (#1833).
+  await send(cityBuild, { chosen: 'Warrior' });
+  await send(cityBuild, { lock: true });
+  cityBuild.cancel();
+  await send(cityBuild, { queue: { op: 'add', chosen: 'Warrior' } });
+
+  if (cityBuild.locked() || cityBuild.building()?.item() !== warrior!.item()) {
+    fail(
+      'adding to the queue of a locked city building nothing left it locked'
+    );
+  }
+
+  finish(cityBuild);
+
+  // Building nothing, there's nothing to start again: a lock is ignored (#1833).
+  await send(cityBuild, { lock: true });
+
+  if (cityBuild.locked()) {
+    fail('a city building nothing was locked');
+  }
+
+  // Choosing another by hand takes the city off its lock, which was for what it built before (#1833); confirming the
+  //  same, as the Change window offers it, doesn't.
+  await send(cityBuild, { chosen: 'Warrior' });
+  await send(cityBuild, { lock: true });
+  await send(cityBuild, { chosen: 'Warrior' });
+
+  if (!cityBuild.locked()) {
+    fail('confirming the Warriors the city was building took off its lock');
+  }
+
+  const other = cityBuild
+    .available()
+    .find((buildItem) => buildItem.item() !== warrior!.item())!;
+
+  await send(cityBuild, { chosen: other.item().name });
+
+  if (
+    cityBuild.locked() ||
+    sentCityBuilds().get(cityBuild.id())?.locked !== false
+  ) {
+    fail(
+      `choosing ${
+        other.item().name
+      } by hand left the city locked, or the UI was not told`
+    );
+  }
+
   // An improvement can't be built twice: the lock goes once it's finished, and the city is left to its player.
   const improvement = cityBuild
     .available()
@@ -477,7 +548,7 @@ const run = async (): Promise<void> => {
   }
 
   pass(
-    'the lock takes the city off Auto, starts a finished unit again, and goes once an improvement is finished; unlocked, the city asks'
+    'the lock takes the city off Auto, starts a finished unit again, and goes once an improvement is finished, or another is chosen by hand; unlocked, the city asks; building nothing, it is ignored'
   );
 
   console.log(`PASS autoProduction (${checks.join('; ')})`);
