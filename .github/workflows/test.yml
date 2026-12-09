@@ -99,7 +99,8 @@ jobs:
             index.html
             build.json
           if-no-files-found: error
-          retention-days: 1
+          # Long enough to be put on the preview site (preview.yml).
+          retention-days: 3
 
   # As deploy.yml's `publish` starts: the checkout, with nothing installed, and the build over it. What it reads is
   # there, and the last build's sets can be read from one laid out as the site is.

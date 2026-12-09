@@ -1,0 +1,189 @@
+# Put a pull request's build at https://civ.pixolium.co.uk/b/pr-<number>/, to try before it merges.
+#
+# Run by hand, always from `main` ("Run workflow", leaving "Use workflow from" on `main`), naming the pull
+# request. Nothing else starts it: no push, and no pull request.
+#
+# It builds nothing. The Test workflow has already built the pull request, in a run of the pull request's own, and
+# kept the build; this fetches that and uploads it. So none of a branch's code runs here at all: not where the
+# server's key is, and not in a run on `main`'s ref either, where it could have left a cache for the deploy to
+# civ.one to restore.
+#
+# What keeps the server's key safe:
+#
+# - The key is a secret of the `preview` environment, which only `main` may use and which asks for approval of
+#   each run. A branch that changed this file couldn't reach it: its own copy of the workflow isn't on `main`.
+# - The build is handled as data: checked to be plain files of a sensible size before the key is anywhere near,
+#   in steps that don't have it.
+# - On the server the key can do one thing: write files under /srv/civ-pixolium/b, through `rrsync`. No shell, no
+#   reading back, no forwarding, and nothing outside that folder.
+#
+# So the most a pull request can do, once approved, is put static files under that one hostname.
+
+name: Preview on civ.pixolium.co.uk
+
+on:
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: The pull request's number
+        required: true
+        type: string
+
+# To list the Test workflow's runs and fetch a build; the pull request is read as anybody can read it.
+permissions:
+  actions: read
+  pull-requests: read
+
+jobs:
+  # Before anything is asked of me: is there a build to show?
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    outputs:
+      number: ${{ steps.find.outputs.number }}
+      run: ${{ steps.find.outputs.run }}
+
+    steps:
+      - name: Find the pull request's build
+        id: find
+        env:
+          # Through the environment, never written into the script.
+          NUMBER: ${{ inputs.pull_request }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -eu
+
+          case "$NUMBER" in
+            '' | 0* | *[!0-9]*)
+              echo "::error::That isn't a pull request's number."
+              exit 1
+              ;;
+          esac
+
+          if [ "${#NUMBER}" -gt 7 ]; then
+            echo "::error::That isn't a pull request's number."
+            exit 1
+          fi
+
+          if ! HEAD="$(gh api "repos/$REPOSITORY/pulls/$NUMBER" --jq .head.sha)"; then
+            echo "::error::#$NUMBER isn't a pull request."
+            exit 1
+          fi
+
+          # The Test workflow's runs for the pull request as it is now, newest first, and the first of them that
+          # kept a build: a run begun again keeps more than one, and a newer run may not have got that far.
+          RUNS="$(gh api "repos/$REPOSITORY/actions/workflows/test.yml/runs?head_sha=$HEAD&event=pull_request&per_page=20" \
+            --jq '.workflow_runs | sort_by(.run_started_at) | reverse | .[].id')"
+          RUN=''
+
+          for CANDIDATE in $RUNS; do
+            case "$CANDIDATE" in
+              '' | *[!0-9]*) continue ;;
+            esac
+
+            KEPT="$(gh api "repos/$REPOSITORY/actions/runs/$CANDIDATE/artifacts?name=build" \
+              --jq '[.artifacts[] | select(.expired | not)] | length')"
+
+            if [ "$KEPT" -ge 1 ]; then
+              RUN="$CANDIDATE"
+              break
+            fi
+          done
+
+          if [ -z "$RUN" ]; then
+            echo "::error::There is no build of #$NUMBER as it is now ($HEAD). The Test workflow keeps one for three days once its build job has passed. It doesn't run at all while the pull request conflicts with main, or when only docs changed."
+            exit 1
+          fi
+
+          # What is being approved, exactly.
+          echo "Pull request #$NUMBER at $HEAD, as built by Test run $RUN." >> "$GITHUB_STEP_SUMMARY"
+
+          echo "number=$NUMBER" >> "$GITHUB_OUTPUT"
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: find
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: preview
+      url: https://civ.pixolium.co.uk/b/pr-${{ needs.find.outputs.number }}/
+
+    # One upload at a time, whichever pull request's: the server takes one at a time too. Never stopped part-way.
+    concurrency:
+      group: preview
+      cancel-in-progress: false
+
+    steps:
+      # The build only, as data. No checkout: nothing of the branch's runs here.
+      - uses: actions/download-artifact@v8
+        with:
+          name: build
+          run-id: ${{ needs.find.outputs.run }}
+          github-token: ${{ github.token }}
+          path: built
+
+      # Without the key: everything that reads what the pull request built.
+      - name: Lay the site out
+        run: |
+          set -eu
+
+          # Files and folders only. A link would be read here, or served there, as whatever it pointed to.
+          ODD="$(find built ! -type f ! -type d -print -quit)"
+
+          if [ -n "$ODD" ]; then
+            echo "::error::The build has something in it that isn't a file or a folder."
+            exit 1
+          fi
+
+          # A build is about 90 MB.
+          SIZE="$(du -sm built | cut -f1)"
+
+          case "$SIZE" in
+            '' | *[!0-9]*)
+              echo "::error::The build's size couldn't be read."
+              exit 1
+              ;;
+          esac
+
+          if [ "$SIZE" -gt 400 ]; then
+            echo "::error::The build is far larger than a build should be."
+            exit 1
+          fi
+
+          # The build on the stylesheet's and script's URLs, as the deploy to civ.one puts it, so a page cached
+          # from the last preview doesn't run with this one's worker.
+          VERSION="$(jq -rn --slurpfile build built/build.json '$build[0].version | @uri')"
+
+          mkdir site
+          cp -R built/dist site/dist
+          sed -e "s#dist/app\.css#dist/app.css?v=${VERSION}#" \
+            -e "s#dist/frontend\.js#dist/frontend.js?v=${VERSION}#" \
+            built/index.html > site/index.html
+
+          chmod -R u=rwX,go=rX site
+
+      - name: Upload it
+        env:
+          NUMBER: ${{ needs.find.outputs.number }}
+          SSH_KEY: ${{ secrets.PREVIEW_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.PREVIEW_KNOWN_HOSTS }}
+        run: |
+          set -eu
+
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ssh"
+          trap 'rm -f "$RUNNER_TEMP/ssh/key" "$RUNNER_TEMP/ssh/known_hosts"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$RUNNER_TEMP/ssh/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+
+          # `--delete` within the pull request's own folder, as the deploy to civ.one does: a build's files are
+          #  named by their content, so each preview would otherwise leave the last one's 90 MB beside its own.
+          #  No `-l`: links aren't sent.
+          rsync -rtp --delete \
+            -e "ssh -F /dev/null -i $RUNNER_TEMP/ssh/key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/ssh/known_hosts" \
+            site/ "civ-deploy@civ.pixolium.co.uk:pr-${NUMBER}/"
+
+          echo "Published to https://civ.pixolium.co.uk/b/pr-${NUMBER}/" >> "$GITHUB_STEP_SUMMARY"
