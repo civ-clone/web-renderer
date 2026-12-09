@@ -384,19 +384,20 @@ const brokenCoin = (context: Context): void => {
 };
 
 // The sun, for how near the world is to warming: `step` 0 to 3, from pale yellow, its rays short, to red, its rays
-//  long, so the steps differ in shape as well as colour.
+//  long, so the steps differ in shape as well as colour. Even the shortest reaches past the disc's dark edge (its
+//  radius and `EDGE_WIDTH` more), so every step has rays to see.
 const SUNS: [light: string, dark: string, rays: number][] = [
-  ['#fff6c2', '#d8b440', 0.06],
-  ['#ffe27a', '#d98e1c', 0.09],
-  ['#ffb35c', '#c8551a', 0.12],
-  ['#ff8a6a', '#a8231b', 0.15],
+  ['#fff6c2', '#d8b440', 0.14],
+  ['#ffe27a', '#d98e1c', 0.16],
+  ['#ffb35c', '#c8551a', 0.18],
+  ['#ff8a6a', '#a8231b', 0.2],
 ];
 
 const sun =
   (step: number) =>
   (context: Context): void => {
     const [light, dark, rays] = SUNS[step]!,
-      disc = 0.25;
+      disc = 0.2;
 
     // Its rays, eight of them, each a point out from its edge, drawn first so the disc is over their feet: in its
     //  darker colour, their edge thinner than a token's, so a ray isn't all edge.
