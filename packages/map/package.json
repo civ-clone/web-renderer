@@ -7,6 +7,7 @@
   "dependencies": {
     "@civ-clone/ui-assets": "workspace:*",
     "@civ-clone/ui-client": "workspace:*",
+    "@civ-clone/ui-models-builtin": "workspace:*",
     "@civ-clone/ui-platform": "workspace:*",
     "@civ-clone/ui-protocol": "workspace:*"
   },
@@ -28,6 +29,7 @@
     "./components/World": "./components/World.ts",
     "./lib/ActiveUnitTiles": "./lib/ActiveUnitTiles.ts",
     "./lib/cityMapLayout": "./lib/cityMapLayout.ts",
+    "./lib/unitLooks": "./lib/unitLooks.ts",
     "./lib/mapLayers": "./lib/mapLayers.ts",
     "./lib/projection": "./lib/projection.ts",
     "./lib/projectionFor": "./lib/projectionFor.ts",

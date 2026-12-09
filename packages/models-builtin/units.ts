@@ -177,9 +177,61 @@ export const unitTable: { readonly [type: string]: UnitLook } = {
   Nuclear: { shape: 'missile', era: 'modern', squad: 1, large: true },
 };
 
+const shapes: UnitShape[] = [
+    'foot',
+    'mounted',
+    'elephant',
+    'siege',
+    'vehicle',
+    'cart',
+    'ship',
+    'aircraft',
+    'helicopter',
+    'missile',
+  ],
+  eras: UnitEra[] = [
+    'ancient',
+    'medieval',
+    'renaissance',
+    'industrial',
+    'modern',
+  ];
+
 /**
- * What a unit of `type` is drawn as: the table's entry, or for a type it doesn't know, by its kind, as the engine's
- *  class names (`unit.__`) say: a ship, an aircraft, or soldiers on foot.
+ * Refuses, saying why, a look a game's plugin gives its unit `type` (#1822) that the map can't draw, or one for a type
+ *  the table has already. The page keeps those it takes (`unitLooks` in `@civ-clone/ui-map`).
+ */
+export const checkUnitLook = (look: unknown, type: string): void => {
+  const { shape, era, squad } = (look ?? {}) as Partial<UnitLook>;
+
+  if (Object.prototype.hasOwnProperty.call(unitTable, type)) {
+    throw new TypeError(`${type} has a look already.`);
+  }
+
+  if (!shapes.includes(shape as UnitShape) || !eras.includes(era as UnitEra)) {
+    throw new TypeError(
+      `${type}'s look needs a shape and an era the map draws.`
+    );
+  }
+
+  if (!Number.isInteger(squad) || squad! < 1) {
+    throw new TypeError(`${type}'s look needs a squad of one or more.`);
+  }
+};
+
+/** The looks of a game's plugins' units, by type: the page's, handed to the 3D map (`MapView3DDeps.unitLooks`). */
+export type PluginUnitLooks = (type: string) => UnitLook | undefined;
+
+let pluginLooks: PluginUnitLooks = () => undefined;
+
+/** Where `unitLook` finds a game's plugins' units' looks from now on: the 3D map sets it from the page as it's made. */
+export const lookUpPluginUnits = (looks: PluginUnitLooks): void => {
+  pluginLooks = looks;
+};
+
+/**
+ * What a unit of `type` is drawn as: the table's entry, a game's plugin's look for it (`lookUpPluginUnits`), or for a type
+ *  neither knows, by its kind, as the engine's class names (`unit.__`) say: a ship, an aircraft, or soldiers on foot.
  */
 export const unitLook = (
   type: string,
@@ -188,6 +240,7 @@ export const unitLook = (
   (Object.prototype.hasOwnProperty.call(unitTable, type)
     ? unitTable[type]
     : undefined) ??
+  pluginLooks(type) ??
   (kinds.includes('Naval') || kinds.includes('NavalTransport')
     ? ship('industrial', 'steam')
     : kinds.includes('Air')

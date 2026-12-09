@@ -357,6 +357,12 @@ export class MapView2D implements MapRenderer {
     return stackedOtherWay ? 'reload' : 'redrawn';
   }
 
+  /** Draws every layer again with the sprites as they are now: a game's plugins' art, loaded since (#1822). */
+  redrawSprites(): void {
+    this.portal.retile(this.portal.nativeTileSize(), this.portal.zoom());
+    this.#minimapAfterRender();
+  }
+
   dispose(): void {
     off(window, 'resize', this.#resizeHandler);
     this.#resizeObserver?.disconnect();

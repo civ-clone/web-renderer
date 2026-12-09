@@ -293,6 +293,7 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   `ui-worker-client` is a peer dependency of a UI package, never its own copy: the contributions live in its module. The handler still finds the action in `player.actions()` first. An action's id is new each time the actions
   are sent, so a handler finds its action by class and by its value's id, as today: the value must be a saved
   entity.
+
 - **Found and loaded.** `buildPluginList.js` reads `civ-clone.ui.worker` and `civ-clone.when` from every installed
   package (`tools/lib/uiPackages.js`), and writes the part's loader and what it waits for into `pluginSets.ts`. The
   worker loads it after the set's worker rules, into any game whose plugins, add-ons and libraries include everything
@@ -371,6 +372,13 @@ Built so far:
   `packages/reports/components/lib/civilopediaKinds.ts` orders the index's sections and names each kind's entries. A
   plugin registers its own kinds there; one nobody registered is still listed, under its own name, after the rest. Any
   entry shows `Civilopedia.text.<key>` from the translations when there is one, and its links under "See also".
+- **Art (#1822).** A plugin registers sprites for packs that exist through `pluginArt` in
+  `packages/assets/lib/pluginArt.ts`: the ids of the packs they suit, and each image (a URL, or what loads it) by the
+  name the pack draws it by, such as `units/missionary`. `assetStore` loads them as they're registered and draws them as
+  the pack's own, and drops them when the game is left; one that can't be loaded is logged. A unit a pack has no
+  picture of, a plugin's or a missing import's, is drawn as a disc in its player's colours with its initial, a tile's
+  size, never as nothing. `Registry.onChange` is what tells the store. On the 3D map, a plugin's unit is drawn from
+  the built-in figures' parts it names through `unitLooks` (`packages/map/lib/unitLooks.ts`), which the page hands the 3D map's script, or by its kind.
 - **City screen sections.** A plugin adds a section to the city screen through `citySections` in
   `@civ-clone/ui-city/components/lib/citySections`: a `column` (`yields` or `production`), an `order`, a `title(city)`
   and a `render(city, context)` that draws what goes under it, or nothing. The modern screen puts it at the foot of

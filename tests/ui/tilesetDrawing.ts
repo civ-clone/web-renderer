@@ -2822,7 +2822,8 @@ expect(
   );
 
   expect(
-    "a window's unit whose sprite isn't there draws nothing rather than throwing",
+    // A marker with its initial, a tile's size, never nothing (#1822).
+    "a window's unit whose sprite isn't there is drawn as a marker rather than throwing",
     (() => {
       madeCanvases.length = 0;
 
@@ -2837,9 +2838,14 @@ expect(
         isoTileset
       );
 
-      return madeCanvases[0]!.filter((call) => call.startsWith('drawImage'));
+      return [
+        madeCanvases[0]!.filter((call) => call.startsWith('drawImage')),
+        madeCanvases.some((calls) =>
+          calls.some((call) => call.startsWith('fillText(string,'))
+        ),
+      ];
     })(),
-    []
+    [['drawImage(object,0,8,64,32)'], true]
   );
 
   expect(

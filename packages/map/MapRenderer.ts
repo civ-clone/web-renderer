@@ -58,6 +58,8 @@ export interface MapRenderer {
    *  draws it as it should be.
    */
   redrawArt(): 'redrawn' | 'unchanged' | 'reload';
+  /** Draws the map again with the sprites as they are now, the art the same: a game's plugins' art, loaded (#1822). */
+  redrawSprites(): void;
   /** The world has been refreshed, so the queued tiles can be drawn. */
   releaseTiles(): void;
   /**
