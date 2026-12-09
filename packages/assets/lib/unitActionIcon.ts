@@ -16,6 +16,7 @@ import {
 } from './interfaceArt';
 import citySprite from './citySprite';
 import replaceColours from './replaceColours';
+import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import renderUnit, { replacementColours } from './renderUnit';
 
 // What a unit action's button shows (#348), as layers drawn one over another. `unitActionIconLayers` decides it from
@@ -97,10 +98,125 @@ const unitLayer = (
   status,
 });
 
+/** What an order's picture is drawn for: the action, its unit and the unit's tile, the unit's status mark, and the art. */
+export type UnitActionIconContext = {
+  action: UnitAction;
+  unit: Unit;
+  tile: Tile | null;
+  status: string;
+  tileset: TilesetDescriptor;
+};
+
+/** The layers of one order's picture. One with none of its own is the unit, with its status mark over it. */
+export type UnitActionIcon = (context: UnitActionIconContext) => IconLayer[];
+
+/**
+ * Each order's picture by its action's name (#166): read by `unitActionIconLayers`, so a game's plugin gives its order a
+ *  picture by registering one (`scope.register(unitActionIcons, name, icon)`), not by editing this file. Every
+ *  interface's order icons that draw from the game's art read it (`orderIcons`).
+ */
+export const unitActionIcons = new Registry<UnitActionIcon>(
+  'unit action icon',
+  (icon, name): void => {
+    if (typeof icon !== 'function') {
+      throw new TypeError(`${name}'s icon must be a function.`);
+    }
+  }
+);
+
+const city = (unit: Unit, text: string | null): IconLayer => ({
+  type: 'city',
+  text,
+  colours: civilizationColours(unit),
+  civilization: unit.player?.civilization?._,
+});
+
+// What the land becomes, as the engine sends it: the unit, with its mark, where it doesn't.
+const becomes: UnitActionIcon = ({ action, unit, status, tileset }) => {
+  if (!action.result) {
+    return [unitLayer(unit, status)];
+  }
+
+  const { base, over } = ground(tileset, action.result);
+
+  return [base, ...over];
+};
+
+const road: UnitActionIcon = ({ tileset }) =>
+    square(tileset, ...across(tileset.families.road.sprite)),
+  railroad: UnitActionIcon = ({ tileset }) =>
+    square(tileset, ...across(tileset.families.railroad.sprite));
+
+(
+  [
+    ['Fortify', ({ unit, status }) => [unitLayer(unit, status, true)]],
+    ['FoundCity', ({ unit }) => [city(unit, null)]],
+    [
+      'JoinCity',
+      ({ unit, tile }) => [
+        city(unit, String((tile?.city?.growth.size ?? 0) + 1)),
+      ],
+    ],
+    // The city, marked as the unit's own, so it isn't mistaken for No orders.
+    ['SetHomeCity', ({ unit, status }) => [city(unit, status)]],
+    // Sent by the engine, which is what knows what the action leaves.
+    ['ClearForest', becomes],
+    ['ClearJungle', becomes],
+    ['ClearSwamp', becomes],
+    ['PlantForest', becomes],
+    [
+      'BuildIrrigation',
+      ({ tileset }) => {
+        // As the map draws it (`Landscape`): beneath the terrain, or over it when the tileset says so.
+        const { sprite, overTerrain } = tileset.families.irrigation,
+          irrigation = image(sprite),
+          { base, over } = ground(tileset, 'Grassland');
+
+        return [
+          base,
+          ...(overTerrain ? [...over, irrigation] : [irrigation, ...over]),
+        ];
+      },
+    ],
+    [
+      'BuildMine',
+      ({ tileset }) => square(tileset, tileset.families.mine.sprite),
+    ],
+    [
+      'CleanPollution',
+      ({ tileset }) => square(tileset, tileset.families.pollution.sprite),
+    ],
+    ['BuildRoad', road],
+    ['RoadTo', road],
+    ['BuildRailroad', railroad],
+    ['RailroadTo', railroad],
+    [
+      'Unload',
+      ({ unit, tile, status }) => {
+        // The units aboard are not sent with the transport, so these are the stowed units on its tile.
+        const cargo = (tile?.units ?? []).filter(
+          (other) => other.busy?._ === 'Stowed'
+        );
+
+        return cargo.length > 0
+          ? cargo.slice(0, 4).map((other) => unitLayer(other, ''))
+          : [unitLayer(unit, status)];
+      },
+    ],
+    [
+      'EstablishTradeRoute',
+      () => [{ type: 'image', path: 'city/trade', interface: true }],
+    ],
+  ] as [string, UnitActionIcon][]
+).forEach(([name, icon]) => unitActionIcons.register(name, icon));
+
 /**
  * @param status The text drawn over the unit for actions that have no picture of their own: the same short marks the
  *  map puts on a busy unit.
  * @param tile The unit's tile as the world holds it, for the city and the cargo on it.
+ *
+ * The unit, with its mark, for an action with no picture of its own (`unitActionIcons`), and for one whose picture
+ *  fails, which is logged: one order's picture mustn't stop the others being drawn.
  */
 export const unitActionIconLayers = (
   action: UnitAction,
@@ -110,98 +226,24 @@ export const unitActionIconLayers = (
   tileset: TilesetDescriptor = orderIconArt()
 ): IconLayer[] => {
   const fallback = [unitLayer(unit, status)],
-    { families } = tileset;
+    icon = unitActionIcons.get(action._);
 
-  switch (action._) {
-    case 'Fortify':
-      return [unitLayer(unit, status, true)];
+  if (icon === undefined) {
+    return fallback;
+  }
 
-    case 'FoundCity':
-      return [
-        {
-          type: 'city',
-          text: null,
-          colours: civilizationColours(unit),
-          civilization: unit.player?.civilization?._,
-        },
-      ];
+  try {
+    const layers = icon({ action, unit, tile, status, tileset });
 
-    case 'JoinCity':
-      return [
-        {
-          type: 'city',
-          text: String((tile?.city?.growth.size ?? 0) + 1),
-          colours: civilizationColours(unit),
-          civilization: unit.player?.civilization?._,
-        },
-      ];
-
-    case 'SetHomeCity':
-      // The city, marked as the unit's own, so it isn't mistaken for No orders.
-      return [
-        {
-          type: 'city',
-          text: status,
-          colours: civilizationColours(unit),
-          civilization: unit.player?.civilization?._,
-        },
-      ];
-
-    case 'ClearForest':
-    case 'ClearJungle':
-    case 'ClearSwamp':
-    case 'PlantForest':
-      // Sent by the engine, which is what knows what the action leaves.
-      if (!action.result) {
-        return fallback;
-      }
-
-      const { base, over } = ground(tileset, action.result);
-
-      return [base, ...over];
-
-    case 'BuildIrrigation': {
-      // As the map draws it (`Landscape`): beneath the terrain, or over it when the tileset says so.
-      const { sprite, overTerrain } = families.irrigation,
-        irrigation = image(sprite),
-        { base, over } = ground(tileset, 'Grassland');
-
-      return [
-        base,
-        ...(overTerrain ? [...over, irrigation] : [irrigation, ...over]),
-      ];
+    if (!Array.isArray(layers)) {
+      throw new TypeError(`${String(layers)} is no list of layers.`);
     }
 
-    case 'BuildMine':
-      return square(tileset, families.mine.sprite);
+    return layers;
+  } catch (error) {
+    console.error(`The ${action._} order's picture couldn't be drawn:`, error);
 
-    case 'CleanPollution':
-      return square(tileset, families.pollution.sprite);
-
-    case 'BuildRoad':
-    case 'RoadTo':
-      return square(tileset, ...across(families.road.sprite));
-
-    case 'BuildRailroad':
-    case 'RailroadTo':
-      return square(tileset, ...across(families.railroad.sprite));
-
-    case 'Unload': {
-      // The units aboard are not sent with the transport, so these are the stowed units on its tile.
-      const cargo = (tile?.units ?? []).filter(
-        (other) => other.busy?._ === 'Stowed'
-      );
-
-      return cargo.length > 0
-        ? cargo.slice(0, 4).map((other) => unitLayer(other, ''))
-        : fallback;
-    }
-
-    case 'EstablishTradeRoute':
-      return [{ type: 'image', path: 'city/trade', interface: true }];
-
-    default:
-      return fallback;
+    return fallback;
   }
 };
 

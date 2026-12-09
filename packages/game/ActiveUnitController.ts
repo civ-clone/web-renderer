@@ -9,7 +9,7 @@ import { TransportHandledAction } from '@civ-clone/ui-protocol/Transport';
 import Transport from '@civ-clone/ui-client/Transport';
 import {
   directionKeys,
-  keyToActionsMap,
+  keyToActions,
   movingKeys,
 } from '@civ-clone/ui-client/lib/unitActionKeys';
 import chooseActiveUnit from '@civ-clone/ui-client/lib/chooseActiveUnit';
@@ -437,7 +437,7 @@ export class ActiveUnitController {
       pressed = this.#unturned(key, topology);
 
     return (
-      (pressed in keyToActionsMap || pressed in directionKeys(topology)) &&
+      (pressed in keyToActions() || pressed in directionKeys(topology)) &&
       this.#pendingMove.press(
         pressed,
         hasUnitActions(activeUnit),
