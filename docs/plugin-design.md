@@ -140,7 +140,8 @@ records all three, and a worker that has one loaded plays no other.
 - It stops, saying why, for: two add-ons with one id; a `when` naming a package that isn't installed; an add-on that
   no set can take.
 - `src/js/pluginSets.ts` gains the add-ons (id, plugins and manifest by set, which they conflict with) and the `when`
-  packages. `src/js/plugins.ts` (the default set, which the engine suites and the arena import) is unchanged.
+  packages. `src/js/plugins.ts` (the default set, which the engine suites and the arena import) gains
+  only the `when` packages the default set gets on its own, so those suites play the game civ.one plays.
 
 ### Load order
 

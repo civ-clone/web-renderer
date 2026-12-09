@@ -112,6 +112,8 @@ i18next.addResources('en', 'default', {
   // The map's zoom (#1063), and what it's at: 1.4×.
   'GameOptions.zoom': 'Zoom',
   'GameOptions.zoom-value': '{{zoom}}×',
+  'GameSetup.add-on-conflicts': 'Can’t be played with {{names, list}}.',
+  'GameSetup.add-ons': 'Add-ons',
   'GameSetup.add-seat': 'Add a seat',
   'GameSetup.advanced': 'Advanced',
   'GameSetup.ai': 'AI',

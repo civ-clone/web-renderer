@@ -33,7 +33,7 @@ import {
 } from '@civ-clone/ui-protocol/Requests/WorldSizes';
 import { TopologyId } from './topologyFor';
 import Transport from '../Transport';
-import { rememberNewGame } from './lastNewGame';
+import { lastNewGame, rememberAddOns, rememberNewGame } from './lastNewGame';
 import { rememberDifficulty } from './difficulty';
 import { t } from 'i18next';
 import { unlessRequestFailed } from './unlessRequestFailed';
@@ -48,6 +48,12 @@ export type GameSetupPreset = {
   advanced?: boolean;
   earth?: boolean;
   pluginSet?: string;
+  /**
+   * The add-ons ticked (#1817), by id, for each game a setup before this one had them ticked or cleared for (`gameOf`
+   *  its set, as what a game was last started with is kept): used where this game's rules offer them and they can be
+   *  ticked together. A game without an entry opens as it was last started.
+   */
+  addOns?: { [game: string]: string[] };
   /**
    * The seats a setup for another game, or the same game's other rules, had (#668, #1248): who plays each, a person's
    *  name, and each one's civilization, leader and AI, kept where this game has them, and otherwise left to chance and
@@ -96,6 +102,11 @@ export type GameChoice = {
    *  game is played only on `grid`.
    */
   grids?: TopologyId[] | null;
+  /**
+   * The add-ons offered for the set chosen (#1817), each ticked or not, with those it can't be ticked with. Empty when
+   *  the game offers none.
+   */
+  addOns: { id: string; ticked: boolean; conflictsWith: string[] }[];
 };
 
 /** The game the set `id` is played as (#1248): itself, or the game whose original rules it is. */
@@ -180,6 +191,8 @@ export const requestSetupData = async (
 
 export class GameSetup {
   readonly data: SetupData;
+  // The add-ons the setup before this one had, by game (#1817): what a start remembers where these rules offer none.
+  readonly #addOnsBefore: GameSetupPreset['addOns'];
 
   topologyId: TopologyId = 'square';
   earth: boolean = false;
@@ -220,6 +233,7 @@ export class GameSetup {
 
   constructor(data: SetupData, preset: GameSetupPreset = {}) {
     this.data = data;
+    this.#addOnsBefore = preset.addOns;
 
     this.ruleSets = data.ruleSets?.sets ?? [];
     this.ruleSetChoices = data.ruleSets?.choices ?? [];
@@ -422,6 +436,7 @@ export class GameSetup {
     | 'width'
     | 'height'
     | 'ruleSetChoices'
+    | 'addOns'
   > {
     const known = new Set<string>(),
       collect = (nodes: RuleSetNode[]): void =>
@@ -455,6 +470,38 @@ export class GameSetup {
         ...(preset.ruleSetChoices ?? []).filter(({ id }) => !known.has(id)),
         ...this.ruleSetChoices,
       ],
+      // The add-ons ticked (#1817), for a game that offers them where they are; one that offers none keeps what the
+      //  setup before it had, as it does the rule sets it doesn't know.
+      ...(this.offersAddOns() || preset.addOns !== undefined
+        ? { addOns: this.keptAddOns(preset) }
+        : {}),
+    };
+  }
+
+  /**
+   * The add-ons to take to another setup (#1817), by game: this game's are those `ticked` here (the ones ticked now,
+   *  unless a tick is changing them) after those the setup before had for it that these rules don't offer, and every
+   *  other game's are left as they were, so a look at another game neither unticks this one's nor ticks its own. A game
+   *  no setup has ticked or cleared anything for has no entry, and opens as it was last started.
+   */
+  keptAddOns(
+    preset: Pick<GameSetupPreset, 'addOns'>,
+    ticked: string[] = this.addOns()
+  ): { [game: string]: string[] } {
+    const game = this.gameKey(),
+      before = preset.addOns?.[game],
+      // With nothing from a setup before, what the game was last started with: the add-ons of its other rules, which
+      //  these don't offer, aren't forgotten by a setup opened on these.
+      had = before ?? lastNewGame(game).addOns ?? [],
+      offered = new Set((this.data.game?.addOns ?? []).map(({ id }) => id));
+
+    return {
+      ...preset.addOns,
+      ...(offered.size > 0 || before !== undefined
+        ? {
+            [game]: [...had.filter((id) => !offered.has(id)), ...ticked],
+          }
+        : {}),
     };
   }
 
@@ -488,6 +535,18 @@ export class GameSetup {
         this.data.civilizations.length,
       this.data.civilizations.length
     );
+  }
+
+  /** Whether the game offers any add-ons (#1817): a setup made without the answer has none. */
+  offersAddOns(): boolean {
+    return (this.data.game?.addOns ?? []).length > 0;
+  }
+
+  /** The add-ons ticked for this game (#1817), by id. */
+  addOns(): string[] {
+    return (this.data.game?.addOns ?? [])
+      .filter(({ ticked }) => ticked)
+      .map(({ id }) => id);
   }
 
   /** The game the setup is for, by its set's game (`gameOf`): its enhanced rules' set, or `''` for the only one. */
@@ -1002,17 +1061,29 @@ export class GameSetup {
     }
 
     // What New Game starts this game with next time (#1247): a size it offers, on its grid, not Earth or a size typed.
+    const game = this.gameKey(),
+      // The add-ons the game is played with next time (#1817): those ticked, with those kept for the game's other
+      //  rules; where these rules offer none, what the setup before had for the game (cleared there, they stay
+      //  cleared), or else what it was last started with, so its original rules don't forget its enhanced rules'.
+      addOns =
+        this.keptAddOns({ addOns: this.#addOnsBefore })[game] ??
+        lastNewGame(game).addOns;
+
     if (!this.earth && this.size !== null) {
-      rememberNewGame(
-        this.data.game === undefined
-          ? ''
-          : gameOf(this.data.game, this.data.game.id),
-        {
-          topologyId: this.topologyId,
-          size: this.size.key,
-          players: this.seats.length,
-        }
-      );
+      rememberNewGame(game, {
+        topologyId: this.topologyId,
+        size: this.size.key,
+        players: this.seats.length,
+        // Only for a game that has had any (#1817): one without keeps what it always kept.
+        ...(addOns === undefined ? {} : { addOns }),
+      });
+    } else if (
+      this.offersAddOns() ||
+      this.#addOnsBefore?.[game] !== undefined
+    ) {
+      // On Earth or a size typed in, the add-ons are still what the game is played with next time (#1817): the rest
+      //  stays as the last game that set it left it.
+      rememberAddOns(game, addOns ?? []);
     }
 
     if (onFinished) {

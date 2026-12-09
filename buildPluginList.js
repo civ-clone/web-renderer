@@ -221,19 +221,57 @@ const write = (target, contents) => {
   }
 };
 
+// What a game of the default set has beyond its plugins without being asked (#1817): each `when` plugin that has all it
+//  waits for, in name order, and again while what one brought lets another in, as the worker works it out (`compose`
+//  in `packages/worker-client/Plugins.ts`). The engine suites import these too, to play the game civ.one plays.
+const defaultAlso = (() => {
+  const included = new Set(defaultSet.plugins),
+    present = new Set([...defaultSet.plugins, ...(defaultSet.has ?? [])]),
+    came = [];
+
+  for (;;) {
+    const ready = also.filter(
+      ({ name, when }) =>
+        !included.has(name) && when.every((other) => present.has(other))
+    );
+
+    if (ready.length === 0) {
+      return came;
+    }
+
+    ready.forEach((plugin) => {
+      if (!included.has(plugin.name)) {
+        included.add(plugin.name);
+        present.add(plugin.name);
+        plugin.has.forEach((other) => present.add(other));
+        came.push(plugin.name);
+      }
+    });
+  }
+})();
+
 // The default set, imported: what the engine suites and the arena play, as civ.one did before a game could choose
 //  (#668). Importing it runs every plugin in it, so the worker's entry never does.
 write(
   __dirname + '/src/js/plugins.ts',
-  defaultSet.plugins
+  [...defaultSet.plugins, ...defaultAlso]
     .map((name) => `import '${byPackage.get(name).entrypoint}';`)
     .join('\n') +
     `\nimport '${defaultSet.rules}';` +
     `\n\nexport const plugins: { [name: string]: string } = ${JSON.stringify(
-      manifestOf(defaultSet.plugins),
+      manifestOf([...defaultSet.plugins, ...defaultAlso]),
       null,
       2
     )};\n`
+);
+
+// The add-ons there are, by id, for the page (#1817): it can't ask the worker which there are without asking it which
+//  games there are, which is only asked once there is something to choose. None installed, none listed.
+write(
+  __dirname + '/src/js/addOns.ts',
+  `// Written by \`buildPluginList.js\` (#1817): the add-ons civ.one has, which the frontend tells the menus.\nexport const installedAddOns: string[] = ${JSON.stringify(
+    addOns.map(({ id }) => id)
+  )};\n`
 );
 
 // Every set, for the worker to load one of (#668). Nothing here runs a plugin: each is behind a loader of its own, so

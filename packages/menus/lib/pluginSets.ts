@@ -1,4 +1,5 @@
 import PluginSets, {
+  AddOnOption,
   PluginSetOption,
   PluginSetsAnswer,
 } from '@civ-clone/ui-protocol/Requests/PluginSets';
@@ -16,6 +17,7 @@ import {
   SetupData,
   requestSetupData,
 } from '@civ-clone/ui-client/lib/gameSetup';
+import { lastNewGame } from '@civ-clone/ui-client/lib/lastNewGame';
 import ChoosePluginSet from '@civ-clone/ui-protocol/Requests/ChoosePluginSet';
 import WorldSizes from '@civ-clone/ui-protocol/Requests/WorldSizes';
 import { TopologyId } from '@civ-clone/ui-client/lib/topologyFor';
@@ -42,6 +44,20 @@ export type GameChoices = {
   sets: PluginSetOption[];
   default: string;
   chosen: string | null;
+  /** The add-ons a game can be played with on top of a set (#1817), none from a worker or a build that has none. */
+  addOns: AddOnOption[];
+  /** The add-ons fixed with `chosen`, and the plugins that came with them: none until something fixes a game. */
+  chosenAddOns: string[];
+  chosenAlso: string[];
+};
+
+// The add-ons the build has (`src/js/addOns.ts`, written by `buildPluginList.js`), by id: the page can't ask the worker
+//  which there are without asking it which games there are, which `mayOfferOtherGames` is there to avoid.
+let installedAddOns: string[] = [];
+
+/** Says which add-ons are installed (#1817): the page's entry gives the ones the build has. None, unless it does. */
+export const setInstalledAddOns = (ids: string[]): void => {
+  installedAddOns = [...ids];
 };
 
 /**
@@ -60,10 +76,12 @@ export const importableTilesets = (): string[] =>
 /**
  * Whether there can be another game to offer: once there is art beyond the interface's, which every game has, as a
  *  game that needs art of its own is drawn with another game's (Civ2's, imported) or civ.one's own isometric pixel art,
- *  which ships with it (#1063). Until then, nothing is asked of the worker, and nothing has been chosen there, so New
- *  Game, Earth and the setup go on as they always have.
+ *  which ships with it (#1063), or while an add-on is installed (#1817), whose tickbox the worker has to be asked for.
+ *  Until then, nothing is asked of the worker, and nothing has been chosen there, so New Game, Earth and the setup go on
+ *  as they always have.
  */
 export const mayOfferOtherGames = (): boolean =>
+  installedAddOns.length > 0 ||
   installedTilesets().some((tileset) => tileset.id !== interfaceTileset().id);
 
 /**
@@ -75,6 +93,9 @@ export const gameChoices = ({
   sets,
   default: defaultSet,
   chosen,
+  addOns,
+  chosenAddOns,
+  chosenAlso,
 }: PluginSetsAnswer): GameChoices => {
   const originals = new Set(
       sets.flatMap(({ original }) =>
@@ -93,6 +114,9 @@ export const gameChoices = ({
     ],
     default: defaultSet,
     chosen,
+    addOns: addOns ?? [],
+    chosenAddOns: chosenAddOns ?? [],
+    chosenAlso: chosenAlso ?? [],
   };
 };
 
@@ -217,15 +241,49 @@ export const gameGrids = (
 };
 
 /**
- * Makes the worker's set `id` before anything is asked of it. A worker that has fixed another set is replaced with a new
- *  one, as plugins can't be unloaded (`ReplaceableTransport`); one that hasn't fixed any is told which, unless it is the
- *  default, which the setup's first question loads as it always has.
+ * The add-ons of `wanted` that a game with the set `id` can have (#1817), in the order asked for: those offered for the
+ *  set, and not one that can't be ticked with another kept before it.
+ */
+export const usableAddOns = (
+  { addOns }: Pick<GameChoices, 'addOns'>,
+  id: string,
+  wanted: string[] = []
+): string[] => {
+  const kept: AddOnOption[] = [];
+
+  [...new Set(wanted)].forEach((addOn) => {
+    const offered = addOns.find(
+      (option) => option.id === addOn && option.sets.includes(id)
+    );
+
+    if (
+      offered !== undefined &&
+      !kept.some(
+        (other) =>
+          other.conflictsWith.includes(addOn) ||
+          offered.conflictsWith.includes(other.id)
+      )
+    ) {
+      kept.push(offered);
+    }
+  });
+
+  return kept.map(({ id }) => id);
+};
+
+/**
+ * Makes the worker's game, the set `id` with the add-ons ticked on it (#1817), before anything is asked of it. A worker
+ *  that has fixed another game (another set, or the same with other add-ons) is replaced with a new one, as plugins
+ *  can't be unloaded (`ReplaceableTransport`); one that hasn't fixed any is told which, unless it is the default
+ *  without add-ons, which the setup's first question loads as it always has. The request is the first the new worker
+ *  gets: any other would fix the default.
  */
 export const playGame = async (
   transport: Transport,
   id: string,
   choices: Pick<GameChoices, 'default' | 'chosen'> &
-    Partial<Pick<GameChoices, 'games' | 'sets'>>
+    Partial<Pick<GameChoices, 'games' | 'sets' | 'chosenAddOns'>>,
+  addOns: string[] = []
 ): Promise<void> => {
   // Its map drawn with the art its rule set names, when it names some (#1063, decision 2 of docs/asset-library.md).
   setRuleSetTileset(
@@ -234,9 +292,14 @@ export const playGame = async (
     )
   );
 
+  const wanted = [...new Set(addOns)].sort(),
+    fixed = [...(choices.chosenAddOns ?? [])].sort();
+
   if (
-    choices.chosen === id ||
-    (choices.chosen === null && id === choices.default)
+    choices.chosen === null
+      ? id === choices.default && wanted.length === 0
+      : choices.chosen === id &&
+        JSON.stringify(wanted) === JSON.stringify(fixed)
   ) {
     return;
   }
@@ -251,8 +314,8 @@ export const playGame = async (
     transport.replace();
   }
 
-  if (id !== choices.default) {
-    await transport.request(new ChoosePluginSet(id));
+  if (id !== choices.default || wanted.length > 0) {
+    await transport.request(new ChoosePluginSet(id, wanted));
   }
 };
 
@@ -324,9 +387,19 @@ export const requestGameSetupData = async (
   }
 
   const choices = await askGameChoices(transport),
-    id = preselectedGame(choices, preset.pluginSet, choices.sets);
+    id = preselectedGame(choices, preset.pluginSet, choices.sets),
+    game = gameOf(setupGames(choices), id),
+    // The add-ons a setup before this one had for the game, where these rules offer them (#1817), as the worker plays
+    //  them. A game none had any for, as when the setup is opened afresh or another game is looked at, has what it
+    //  was last started with, as quick start has: not none, which starting from it would then remember.
+    addOns = usableAddOns(
+      choices,
+      id,
+      preset.addOns?.[game] ?? lastNewGame(game).addOns
+    ),
+    offered = choices.addOns.filter(({ sets }) => sets.includes(id));
 
-  await playGame(transport, id, choices);
+  await playGame(transport, id, choices, addOns);
 
   // The game's own world sizes (#1175), asked for only here, where there can be another game to play: the default's
   //  rules (Civ1's) offer none.
@@ -337,8 +410,10 @@ export const requestGameSetupData = async (
 
   const { games, originals } = setupGames(choices);
 
-  // One game, without original rules beside its own, is nothing to choose.
-  return games.length < 2 && originals[gameOf({ originals }, id)] === undefined
+  // One game, without original rules beside its own or add-ons to tick, is nothing to choose.
+  return games.length < 2 &&
+    originals[gameOf({ originals }, id)] === undefined &&
+    offered.length === 0
     ? { ...data, worldSizes }
     : {
         ...data,
@@ -349,6 +424,11 @@ export const requestGameSetupData = async (
           originals,
           grid: gameGrid(choices.sets.find((game) => game.id === id)),
           grids: gameGrids(choices.sets.find((game) => game.id === id)),
+          addOns: offered.map(({ id, conflictsWith }) => ({
+            id,
+            ticked: addOns.includes(id),
+            conflictsWith,
+          })),
         },
       };
 };
@@ -360,16 +440,22 @@ export const requestGameSetupData = async (
  *  answer has been said already, #470). The open setup is closed once, whatever happens, after the new one is open.
  */
 export const switchSetupGame = async (
-  open: (pluginSet: string) => Promise<unknown>,
+  open: (pluginSet: string, addOns?: string[]) => Promise<unknown>,
   current: string,
   next: string,
-  close: () => void
+  close: () => void,
+  // The add-ons the setup for `next` is to have (#1817), when the switch is a tick: what is asked of the one it was
+  //  switched from is left as it was.
+  nextAddOns?: string[]
 ): Promise<void> => {
   let failure: unknown = null;
 
-  for (const pluginSet of [next, current]) {
+  for (const [pluginSet, addOns] of [
+    [next, nextAddOns],
+    [current, undefined],
+  ] as const) {
     try {
-      await open(pluginSet);
+      await open(pluginSet, addOns);
 
       failure = null;
 
