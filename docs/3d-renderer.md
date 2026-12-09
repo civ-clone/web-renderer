@@ -3963,13 +3963,14 @@ A machine without WebGL2 isn't offered it, unless it's chosen already, so it can
 
 **As built** (M7):
 
-- **The option** (`map`, `MAP_OPTION` in `packages/client/lib/map3dOptions.ts`), Options' Map, after Zoom
+- **The option** (`map`, `MAP_OPTION` in `packages/client/lib/map3dOptions.ts`), Options' Map, first on its Map tab
   (`mapRows`). Read once a page, as it first asks (`map3dHere`), as what's drawn keeps its picture (`useDrawnArt`):
   - **from the main menu,** choosing the other map loads the page again at once, as a theme with other art does;
   - **during a game,** the game is handed over to a new page (`handOverGame`, #1118), saved and loaded again on the
     other map. Where it can't be now (waiting for the turn, or a game being watched), a hint says the map changes the
     next time the page loads, or the game is left for the menu, which then takes a new page (`map3dChoiceWaits`).
-- **The 3D map's own options** (unit size, how units move, detail, colours, grid lines) are shown where the page
-  draws on it, or at the menu where it's chosen (`map3dOptionsApply`); its sets in the library where it's chosen.
+- **The 3D map's own options** (unit size, how units move, detail, colours, grid lines) are on Options' 3D map tab,
+  shown where the page draws on it, or at the menu where it's chosen (`map3dOptionsApply`); its sets in the library
+  where it's chosen. Options' other tabs are Game, Map, Interface and Sound (`packages/menus/lib/optionTabs.ts`).
 - **`?3d=1` is gone.** `tools/map-bench.js` chooses the map in the options it sets before loading its save; `--2d`
   chooses the 2D map.

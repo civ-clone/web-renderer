@@ -28,8 +28,9 @@ art to draw the game with until you reload online.
 On Brave, put Shields down while importing and playing, or the images come out
 wrong (Brave "farbles" canvas reads as a fingerprinting defence).
 
-Options' **Map** chooses whether games are drawn on the 2D map, as they are at
-first, or the 3D map, in a browser with WebGL 2. The 3D map is a script of its
+Options' **Map**, on its Map tab, chooses whether games are drawn on the 2D map,
+as they are at first, or the 3D map, in a browser with WebGL 2, whose own
+options are then on the 3D map tab. The 3D map is a script of its
 own (`dist/map3d.js`, built with the rest), fetched the first time a game starts
 on it. Choosing the other map during a game carries the game over to a new page;
 [`docs/3d-renderer.md`](./3d-renderer.md) has the rest.

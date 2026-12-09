@@ -39,6 +39,12 @@ i18next.addResources('en', 'default', {
   'GameMenu.wonders-report': 'Wonders of the World',
   'GameOptions.title': '$t(GameMenu.options)',
   'GameOptions.auto-end-turn': 'Auto End of Turn?',
+  // The window's tabs.
+  'GameOptions.tab.game': 'Game',
+  'GameOptions.tab.map': 'Map',
+  'GameOptions.tab.map3d': '3D map',
+  'GameOptions.tab.interface': 'Interface',
+  'GameOptions.tab.sound': 'Sound',
   'GameOptions.show-help': 'Show help as you play',
   // The new interface's Assets row (#749): whether the tileset's sprites are imported, and the import.
   'GameOptions.assets': 'Assets',

@@ -240,6 +240,9 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
   (shown with `?cheat=1`, or Shift+5 then Shift+6; `GameSession` hands them in
   from `packages/game/debug/cheats.ts`, #863), in the interface's menu
   from the same `mapMenus` slot: a popup, or modern's `UiMenu`.
+- `GameOptions`: the options in tabs (`menus/lib/optionTabs.ts`): Game, Map,
+  3D map (only where the page draws on it), Interface and Sound. A tab with no
+  rows isn't shown, and Options opens on the tab last chosen.
 - City screen: `City`, with its own small `Portal` (`Landscape`, `Fog`,
   `Cities`, `Units`, `Yields`, `Unworkable`). Clicking a tile changes which
   tiles the city works; keys 1–8 change specialists, `c` changes production and

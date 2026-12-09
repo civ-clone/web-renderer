@@ -24,6 +24,7 @@ import GameOptionsRegistry, {
   instance as options,
 } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import GameOptions, {
+  forgetOptionTab,
   mapRows,
   unitSizeRow,
   gridRows,
@@ -1010,6 +1011,100 @@ const run = async (): Promise<void> => {
       [
         [true, true, true],
         [false, false, false],
+      ]
+    );
+
+    // Its rows in tabs: Game, Map, Interface and Sound, and 3D map on the 3D map only; every row in one, one tab's
+    //  showing at a time, chosen by a click or the keys, and Options opening on the tab last chosen.
+    const tabsFor = (map: string) => {
+      forgetMap3dHere();
+      forgetOptionTab();
+      options.set(MAP_OPTION, map);
+
+      const optionsWindow = new GameOptions(null),
+        element = optionsWindow.element(),
+        tabs = [...element.querySelectorAll('[role="tab"]')],
+        panels = [...element.querySelectorAll('[role="tabpanel"]')],
+        shown = (): string[] =>
+          panels
+            .filter((panel) => !panel.hasAttribute('hidden'))
+            .map((panel) => panel.id),
+        found = {
+          tabs: tabs.map((tab) => tab.id),
+          // Every row's label is in a panel.
+          outside: [...element.querySelectorAll('label')].filter(
+            (label) => label.closest('[role="tabpanel"]') === null
+          ).length,
+          first: shown(),
+          clicked: (() => {
+            (tabs[1] as HTMLElement).click();
+
+            return [shown(), tabs[1].getAttribute('aria-selected')];
+          })(),
+          keys: ['ArrowRight', 'End', 'Home', 'ArrowLeft'].map((key) => {
+            tabs[0].parentElement!.dispatchEvent(
+              new window.KeyboardEvent('keydown', { key, bubbles: true })
+            );
+
+            return shown()[0];
+          }),
+        };
+
+      optionsWindow.close();
+
+      // Opened again, on the tab it was left on.
+      const again = new GameOptions(null),
+        reopened = [...again.element().querySelectorAll('[role="tabpanel"]')]
+          .filter((panel) => !panel.hasAttribute('hidden'))
+          .map((panel) => panel.id);
+
+      again.close();
+      forgetOptionTab();
+
+      return { ...found, reopened };
+    };
+
+    expect(
+      'Options has its rows in tabs, 3D map only on the 3D map, one showing at a time, chosen by a click or the keys, and opens on the last',
+      [tabsFor('3d'), tabsFor('2d')],
+      [
+        {
+          tabs: [
+            'option-tab-game',
+            'option-tab-map',
+            'option-tab-map3d',
+            'option-tab-interface',
+            'option-tab-sound',
+          ],
+          outside: 0,
+          first: ['option-panel-game'],
+          clicked: [['option-panel-map'], 'true'],
+          keys: [
+            'option-panel-map3d',
+            'option-panel-sound',
+            'option-panel-game',
+            'option-panel-sound',
+          ],
+          reopened: ['option-panel-sound'],
+        },
+        {
+          tabs: [
+            'option-tab-game',
+            'option-tab-map',
+            'option-tab-interface',
+            'option-tab-sound',
+          ],
+          outside: 0,
+          first: ['option-panel-game'],
+          clicked: [['option-panel-map'], 'true'],
+          keys: [
+            'option-panel-interface',
+            'option-panel-sound',
+            'option-panel-game',
+            'option-panel-sound',
+          ],
+          reopened: ['option-panel-sound'],
+        },
       ]
     );
   }
