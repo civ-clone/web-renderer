@@ -14,8 +14,8 @@
 //   --uncapped       frames as fast as they'll come, for what a frame costs past the display's 60 a second
 //   --dsf 2          the display's pixels to a CSS pixel
 //   --size 1880x800  the window
-//   --only a,b       only these, with load: still, pan, byShader, zoomOut, stillFar, panFar, byShaderFar, turn, zoomIn,
-//                    stillNear, panNear
+//   --only a,b       only these, with load: building (with --reveal), still, pan, byShader, zoomOut, stillFar,
+//                    panFar, byShaderFar, turn, zoomIn, stillNear, panNear
 //   --profile dir    a .cpuprofile of each, for `tools/cpu-profile-summary.js`
 //   --shots dir      a screenshot as it opens, zoomed out and close in, to compare before and after a change
 //   --label name     named in the results, the profiles and the screenshots
@@ -937,30 +937,43 @@ const main = async () => {
       // settle.
       const before = await page.run(`return __bench.lastDrawn ?? 0;`);
 
-      const revealed = await press(
-        `return [...document.querySelectorAll('button, [role=menuitem]')].find((item) => item.textContent.trim() === 'Reveal Map');`
+      // Timed while the world's built, as `building`: whether frames are missed as the land and what's on it are made.
+      let settledMs = null;
+
+      await record(
+        page,
+        'building',
+        async () => {
+          const revealed = await press(
+            `return [...document.querySelectorAll('button, [role=menuitem]')].find((item) => item.textContent.trim() === 'Reveal Map');`
+          );
+
+          if (!revealed) {
+            throw new Error(
+              `no Reveal Map to press (the menu's button: ${opened})`
+            );
+          }
+
+          if (
+            !(await until(
+              page,
+              `return (__bench.lastDrawn ?? 0) > ${before} * 1.05;`,
+              { timeout: 20_000 }
+            ))
+          ) {
+            console.error(
+              '  no more was drawn after Reveal Map: all in view explored already, or the 2D map'
+            );
+          }
+
+          settledMs = await settle(began);
+        },
+        results,
+        true
       );
 
-      if (!revealed) {
-        throw new Error(
-          `no Reveal Map to press (the menu's button: ${opened})`
-        );
-      }
-
-      if (
-        !(await until(
-          page,
-          `return (__bench.lastDrawn ?? 0) > ${before} * 1.05;`,
-          { timeout: 20_000 }
-        ))
-      ) {
-        console.error(
-          '  no more was drawn after Reveal Map: all in view explored already, or the 2D map'
-        );
-      }
-
       results.reveal = {
-        settledMs: await settle(began),
+        settledMs,
         heapMB: await page.run(
           `return Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576);`
         ),

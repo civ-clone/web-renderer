@@ -3473,6 +3473,16 @@ debug mode.
     about 53 frames a second, 59 turning. What's left is the sun's shadows of the land and what's laid on it (3.5M),
     cities' buildings and fields (2.7M), the land (0.8M) and the plants (0.6M, in 684 draw calls).
 
+  - Held to the display's 60 frames a second (2026-12-09, after the memory's packing above, the machine quiet),
+    revealed: it's 60 panning at the first zoom, at 5 ms of script a frame, and zoomed right out 59 panning and 60
+    turning, at 11 or 12 ms, with a frame in a hundred late. The packing cost nothing that shows.
+  - **While it's built** is where frames are missed (`building`, timed by `tools/map-bench.js --reveal` from Reveal
+    Map being pressed until nothing's left to build): the whole world's made in about 5 seconds at 46 frames a
+    second, one frame in seven late, the script's 15 ms in the middle frame and 48 in one in twenty, against the
+    10 ms a frame it's given to build in (`BUILD_BUDGET`), and one stop of a third of a second as the world arrives.
+    A late game loaded takes 4 seconds to be all there. A sixth of the script's time building is where the ground is
+    at a point (`landAt` in `relief.ts`) and the noise under it. That's the case for 6.3's worker, or for making the ground
+    cheaper to ask: a turn's few new squares don't show it, a game loaded or a world revealed does.
 ---
 
 ## 10. Model sets in the library
