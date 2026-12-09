@@ -7,7 +7,8 @@
 //  plain price makes the offer and a war straight after, which answers it. The rules keep one offer for each pair, so
 //  a second incident while the first is being asked isn't asked again. The rules keep the offer until it is answered,
 //  so those still open are asked at each hand-over too (`WorkerRules.incidentOffer.open`): one open when the game was
-//  saved is asked after a load (#1084). A war or a treaty between the two answers it, as the rules say.
+//  saved is asked after a load (#1084), or let pass at the start of a turn automation plays. A war or a treaty between
+//  the two answers it, as the rules say.
 
 import {
   ChoiceMeta,

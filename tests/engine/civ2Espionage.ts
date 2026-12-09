@@ -600,12 +600,53 @@ const run = async (): Promise<void> => {
     await settle();
     handOver();
     await settle();
+
+    const askedByHand = [...asked],
+      answeredByHand = offer.pending(them, us);
+
+    // One open as a turn automation plays starts (`Talks.turnStarted`): let pass, not asked.
+    makePeace(deps, us, them);
     reloaded();
+    incident();
+    await settle();
+
+    const reloadedAgain = registerIncidentOffers(engine, {
+      view: stubView(() => us),
+      automation,
+      patches: { player: () => {}, flush: () => {} },
+      talks: {
+        onHandOver: (callback: (player: Player) => void) => {
+          handOvers.push(callback);
+
+          return () => handOvers.splice(handOvers.indexOf(callback), 1);
+        },
+      },
+      choose: async (meta: any) => {
+        asked.push(meta.key());
+
+        return false;
+      },
+    } as any);
+
+    automation.enabled = true;
+    asked.length = 0;
+    handOver();
+    await settle();
+    reloadedAgain();
+    automation.enabled = false;
 
     expect(
-      'an offer open at a hand-over is asked then, once it is answered not again, and no hand-over asks once disposed',
-      [unaskedWhileAway, asked, offer.pending(them, us), handOvers.length],
-      [[], ['diplomacy.incident-offer'], false, 0]
+      'an offer open at a hand-over is asked then, once it is answered not again; under automation it is let pass; no hand-over asks once disposed',
+      [
+        unaskedWhileAway,
+        askedByHand,
+        answeredByHand,
+        asked,
+        offer.pending(them, us),
+        treatyLevel(deps, us, them),
+        handOvers.length,
+      ],
+      [[], ['diplomacy.incident-offer'], false, [], false, TreatyLevel.Peace, 0]
     );
   }
 

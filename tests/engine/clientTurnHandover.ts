@@ -213,6 +213,7 @@ const metOnTheWay = new Set<any>(),
   talks: any = {
     metOnTheWay,
     handOver: () => record('talks.handOver'),
+    turnStarted: () => record('talks.turnStarted'),
     underWay: false,
   };
 
@@ -520,8 +521,10 @@ const run = async (): Promise<void> => {
   automation.setEnabled(true);
   engineListeners['unit:halted'](unit, tile);
   await turnHandover.takeTurn();
+  // What is asked at each turn's start is still answered (an incident offer open after a load is let pass, #1084).
   expect('an automated turn', events.splice(0), [
     'patches.unit',
+    'talks.turnStarted',
     'automation.takeTurn',
     'patches.update(turn)',
     'patches.update(year)',
