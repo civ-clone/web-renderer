@@ -3,7 +3,7 @@
 //  manifest naming them so, which the 3D map reads and loads as it does any set's; the set's files from before removed,
 //  and nothing else; a model missing, not beside its manifest, or not the file it says, failing the build. The sets the
 //  renderer declares, 0 A.D.'s ancient units and the two sets of realistic ones, are built as the suite's runner builds
-//  them, and the page asks for them under `?3d=1`, unless it asked for another. The deploy keeps the last build's sets
+//  them, and the page asks for them on the 3D map, unless it asked for another. The deploy keeps the last build's sets
 //  for one more deploy, models and all (`setsAskedFor`).
 
 import { execFileSync } from 'child_process';

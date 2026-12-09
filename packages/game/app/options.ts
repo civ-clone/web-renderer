@@ -57,6 +57,8 @@ export const setOptionDefaults = (): void => {
     uiTheme: '',
     // How the unit awaiting orders is marked (#753): the theme's, or the blink, the ring or both. See `UNIT_MARKER_CHOICES`.
     unitMarker: 'theme',
+    // Which map games are drawn on: 2D or 3D. See `MAP_OPTION`.
+    map: '2d',
     // The 3D map's camera's distance, as the player last chose it, or 0 for the camera's own (docs/3d-renderer.md §11).
     //  See `MAP3D_DISTANCE_OPTION`.
     map3dDistance: 0,

@@ -16,7 +16,7 @@ i18next.addResources('en', 'default', {
   'Loading.preparing': 'Getting ready…',
   'Loading.saved-game': 'Loading the saved game…',
   'Loading.world': 'Building the world…',
-  // The 3D map, asked for with `?3d=1`, which this browser can't draw, couldn't be fetched, or couldn't be made on the
+  // The 3D map, chosen in Options (Map), which this browser can't draw, couldn't be fetched, or couldn't be made on the
   //  map's canvas: the game is drawn in 2D instead.
   // Said once, in the first game on the 3D map, where it timed itself and found it slow: it now draws less. The
   //  levels are named as Options names them (`GameOptions.quality-choice`), and the option as it does.

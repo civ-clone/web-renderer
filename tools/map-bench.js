@@ -790,9 +790,9 @@ const turnText = `return document.body.textContent.match(/turn\\s+(\\d+)/i)?.[1]
 const main = async () => {
   const server = await serve(),
     base = `http://127.0.0.1:${server.address().port}`,
-    url = `${base}/?${has('2d') ? '' : '3d=1'}${
-      has('reveal') ? '&cheat=1' : ''
-    }${QUERY ? `&${QUERY}` : ''}`,
+    url = `${base}/?${has('reveal') ? 'cheat=1' : ''}${
+      QUERY ? `&${QUERY}` : ''
+    }`,
     page = await launch(),
     results = {};
 
@@ -831,6 +831,8 @@ const main = async () => {
         'gameOptions',
         JSON.stringify({
           ...JSON.parse(localStorage.getItem('gameOptions') ?? '{}'),
+          // The map measured, as Options' Map chooses it.
+          map: ${JSON.stringify(has('2d') ? '2d' : '3d')},
           map3dQualityMeasured: true,
           ...${JSON.stringify(
             QUALITY === null ? {} : { map3dQuality: QUALITY }

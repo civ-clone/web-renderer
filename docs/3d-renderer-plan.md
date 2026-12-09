@@ -818,6 +818,11 @@ the land.
 
 ## M7: offering it
 
+**Done** (spec §14, "As built"): Options has Map, 2D as it comes, and isn't offered it without WebGL2. A page draws on
+the map chosen when it first asked; from the menu, choosing the other loads the page again, and during a game the game
+is handed over to a new page, or the map waits for the next load. `?3d=1` is gone, and `tools/map-bench.js` chooses
+the map in its options.
+
 - **What:**
   - Options gains **Map: 2D or 3D**;
   - `?3d=1` is removed;

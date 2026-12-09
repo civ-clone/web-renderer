@@ -24,6 +24,7 @@ import GameOptionsRegistry, {
   instance as options,
 } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import GameOptions, {
+  mapRows,
   unitSizeRow,
   gridRows,
   coloursRows,
@@ -37,6 +38,7 @@ import {
   MAP3D_RIVALS_WALK_OPTION,
   MAP3D_UNIT_SIZE_OPTION,
   MAP3D_WALKS_OPTION,
+  MAP_OPTION,
 } from '@civ-clone/ui-client/lib/map3dOptions';
 import GamePortal from '@civ-clone/ui-game/GamePortal';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
@@ -720,14 +722,14 @@ const run = async (): Promise<void> => {
     optionsWindow.close();
   }
 
-  // The size of the 3D map's units: only under `?3d=1`, from half as big as the map draws them to half as big again in
+  // The size of the 3D map's units: only where the 3D map is chosen, from half as big as the map draws them to half as big again in
   //  quarters, at the size kept, saying what it's at; let go, the size is kept, which the 3D map draws its units at.
   {
-    const unitSizes = (search: string) =>
-        unitSizeRow(search).map(
+    const unitSizes = (map3d?: boolean) =>
+        unitSizeRow(map3d).map(
           (row) => row.querySelector('input') as HTMLInputElement
         ),
-      [slider] = unitSizes('?3d=1'),
+      [slider] = unitSizes(true),
       shown = () => slider?.parentElement?.querySelector('output')?.textContent,
       atFirst = [
         slider?.getAttribute('min'),
@@ -745,14 +747,14 @@ const run = async (): Promise<void> => {
     slider!.dispatchEvent(new Event('change'));
 
     expect(
-      "Options has the 3D map's unit size under ?3d=1 only, from half to half as big again in quarters, at the map's own size, kept once it's let go",
+      "Options has the 3D map's unit size where the 3D map is chosen only, from half to half as big again in quarters, at the map's own size, kept once it's let go",
       [
-        unitSizes('').length,
-        unitSizes('?3d=0').length,
+        unitSizes(false).length,
+        unitSizes().length,
         atFirst,
         moving,
         [shown(), options.get(MAP3D_UNIT_SIZE_OPTION)],
-        unitSizes('?3d=1')[0]?.value,
+        unitSizes(true)[0]?.value,
       ],
       [
         0,
@@ -766,9 +768,9 @@ const run = async (): Promise<void> => {
 
     options.set(MAP3D_UNIT_SIZE_OPTION, 1);
 
-    // How the 3D map's units move, and whether others' are shown moving: only under `?3d=1`, walking and shown as they
+    // How the 3D map's units move, and whether others' are shown moving: only where the 3D map is chosen, walking and shown as they
     //  come, and kept as they're chosen. A way the page doesn't know is walking.
-    const walks = walkRows('?3d=1'),
+    const walks = walkRows(true),
       select = walks[0]?.querySelector('select') as HTMLSelectElement,
       rivals = walks[1]?.querySelector('input') as HTMLInputElement,
       asFirst = [
@@ -791,7 +793,7 @@ const run = async (): Promise<void> => {
     ];
 
     // Opened again: as chosen.
-    const reopened = walkRows('?3d=1'),
+    const reopened = walkRows(true),
       asChosen = [
         reopened[0]?.querySelector('option[selected]')?.getAttribute('value'),
         reopened[1]?.querySelector('input')?.hasAttribute('checked'),
@@ -800,7 +802,7 @@ const run = async (): Promise<void> => {
     options.set(MAP3D_WALKS_OPTION, 'sideways');
 
     const unknown = (
-      walkRows('?3d=1')[0]?.querySelector('select') as
+      walkRows(true)[0]?.querySelector('select') as
         | HTMLSelectElement
         | undefined
     )?.value;
@@ -809,8 +811,15 @@ const run = async (): Promise<void> => {
     options.set(MAP3D_RIVALS_WALK_OPTION, true);
 
     expect(
-      "Options has how the 3D map's units move, and whether others' are shown moving, under ?3d=1 only: walking and shown at first, kept as chosen, and as chosen opened again; a way it doesn't know is walking",
-      [walkRows('').length, walks.length, asFirst, chosen, asChosen, unknown],
+      "Options has how the 3D map's units move, and whether others' are shown moving, where the 3D map is chosen only: walking and shown at first, kept as chosen, and as chosen opened again; a way it doesn't know is walking",
+      [
+        walkRows(false).length,
+        walks.length,
+        asFirst,
+        chosen,
+        asChosen,
+        unknown,
+      ],
       [
         0,
         2,
@@ -821,8 +830,8 @@ const run = async (): Promise<void> => {
       ]
     );
 
-    // Whether the 3D map draws its grid's lines: only under `?3d=1`, not as it comes, and kept as it's chosen.
-    const grid = gridRows('?3d=1'),
+    // Whether the 3D map draws its grid's lines: only where the 3D map is chosen, not as it comes, and kept as it's chosen.
+    const grid = gridRows(true),
       gridBox = grid[0]?.querySelector('input') as HTMLInputElement,
       gridFirst = [gridBox.type, gridBox.hasAttribute('checked')];
 
@@ -830,21 +839,27 @@ const run = async (): Promise<void> => {
     gridBox.dispatchEvent(new Event('change'));
 
     const gridChosen = options.get(MAP3D_GRID_OPTION),
-      gridReopened = gridRows('?3d=1')[0]
+      gridReopened = gridRows(true)[0]
         ?.querySelector('input')
         ?.hasAttribute('checked');
 
     options.set(MAP3D_GRID_OPTION, false);
 
     expect(
-      "Options has whether the 3D map draws its grid's lines, under ?3d=1 only: not at first, kept as chosen, and as chosen opened again",
-      [gridRows('').length, grid.length, gridFirst, gridChosen, gridReopened],
+      "Options has whether the 3D map draws its grid's lines, where the 3D map is chosen only: not at first, kept as chosen, and as chosen opened again",
+      [
+        gridRows(false).length,
+        grid.length,
+        gridFirst,
+        gridChosen,
+        gridReopened,
+      ],
       [0, 1, ['checkbox', false], true, true]
     );
 
-    // How much the 3D map draws: only under `?3d=1`, everything as it comes, and kept as it's chosen. A quality the
+    // How much the 3D map draws: only where the 3D map is chosen, everything as it comes, and kept as it's chosen. A quality the
     //  page doesn't know is everything.
-    const quality = qualityRows('?3d=1'),
+    const quality = qualityRows(true),
       qualitySelect = quality[0]?.querySelector('select') as HTMLSelectElement,
       qualityFirst = [
         [...qualitySelect.querySelectorAll('option')].map(({ value }) => value),
@@ -859,21 +874,21 @@ const run = async (): Promise<void> => {
 
     const qualityChosen = options.get(MAP3D_QUALITY_OPTION),
       qualityReopened = (
-        qualityRows('?3d=1')[0]?.querySelector('select') as HTMLSelectElement
+        qualityRows(true)[0]?.querySelector('select') as HTMLSelectElement
       ).value;
 
     options.set(MAP3D_QUALITY_OPTION, 'ultra');
 
     const qualityUnknown = (
-      qualityRows('?3d=1')[0]?.querySelector('select') as HTMLSelectElement
+      qualityRows(true)[0]?.querySelector('select') as HTMLSelectElement
     ).value;
 
     options.set(MAP3D_QUALITY_OPTION, 'high');
 
     expect(
-      'Options has how much the 3D map draws, under ?3d=1 only: Low, Medium or High, High at first, kept as chosen, as chosen opened again, and High for a quality it doesn’t know',
+      'Options has how much the 3D map draws, where the 3D map is chosen only: Low, Medium or High, High at first, kept as chosen, as chosen opened again, and High for a quality it doesn’t know',
       [
-        qualityRows('').length,
+        qualityRows(false).length,
         quality.length,
         qualityFirst,
         qualityChosen,
@@ -883,9 +898,9 @@ const run = async (): Promise<void> => {
       [0, 1, [['low', 'medium', 'high'], 'high'], 'low', 'low', 'high']
     );
 
-    // How the 3D map's colours are drawn: only under `?3d=1`, as its art was made as it comes, and kept as it's chosen.
+    // How the 3D map's colours are drawn: only where the 3D map is chosen, as its art was made as it comes, and kept as it's chosen.
     //  A way the page doesn't know is that one.
-    const colours = coloursRows('?3d=1'),
+    const colours = coloursRows(true),
       coloursSelect = colours[0]?.querySelector('select') as HTMLSelectElement,
       coloursFirst = [
         [...coloursSelect.querySelectorAll('option')].map(({ value }) => value),
@@ -899,21 +914,21 @@ const run = async (): Promise<void> => {
 
     const coloursChosen = options.get(MAP3D_COLOURS_OPTION),
       coloursReopened = (
-        coloursRows('?3d=1')[0]?.querySelector('select') as HTMLSelectElement
+        coloursRows(true)[0]?.querySelector('select') as HTMLSelectElement
       ).value;
 
     options.set(MAP3D_COLOURS_OPTION, 'sepia');
 
     const coloursUnknown = (
-      coloursRows('?3d=1')[0]?.querySelector('select') as HTMLSelectElement
+      coloursRows(true)[0]?.querySelector('select') as HTMLSelectElement
     ).value;
 
     options.set(MAP3D_COLOURS_OPTION, 'neutral');
 
     expect(
-      'Options has how the 3D map’s colours are drawn, under ?3d=1 only: Neutral, Filmic or Soft, Neutral at first, kept as chosen, as chosen opened again, and Neutral for a way it doesn’t know',
+      'Options has how the 3D map’s colours are drawn, where the 3D map is chosen only: Neutral, Filmic or Soft, Neutral at first, kept as chosen, as chosen opened again, and Neutral for a way it doesn’t know',
       [
-        coloursRows('').length,
+        coloursRows(false).length,
         colours.length,
         coloursFirst,
         coloursChosen,
@@ -933,7 +948,7 @@ const run = async (): Promise<void> => {
     // Changed elsewhere with Options open, as `g` on the map does: its tick follows, until Options is closed.
     const gridStops: (() => void)[] = [],
       gridOpen = gridRows(
-        '?3d=1',
+        true,
         (stop) => void gridStops.push(stop)
       )[0]?.querySelector('input') as HTMLInputElement;
 
@@ -958,13 +973,9 @@ const run = async (): Promise<void> => {
       [true, false, 1, false]
     );
 
-    // The Options window has it on a page that asked for the 3D map, and not on one that didn't.
-    const location = Object.getOwnPropertyDescriptor(globalThis, 'location'),
-      windowFor = (search: string): boolean[] => {
-        Object.defineProperty(globalThis, 'location', {
-          configurable: true,
-          value: { search },
-        });
+    // The Options window has it where the 3D map is chosen, and not where it isn't.
+    const windowFor = (map: string): boolean[] => {
+        options.set(MAP_OPTION, map);
 
         const optionsWindow = new GameOptions(null),
           element = optionsWindow.element(),
@@ -988,22 +999,127 @@ const run = async (): Promise<void> => {
 
         return found;
       },
-      inWindow = [windowFor('?3d=1'), windowFor('')];
-
-    if (location === undefined) {
-      delete (globalThis as { location?: unknown }).location;
-    } else {
-      Object.defineProperty(globalThis, 'location', location);
-    }
+      inWindow = [windowFor('3d'), windowFor('2d')];
 
     expect(
-      "the Options window has the 3D map's unit size, how its units move, and its grid's lines, where the page asked for the 3D map, and not otherwise",
+      "the Options window has the 3D map's unit size, how its units move, and its grid's lines, where the 3D map is chosen, and not otherwise",
       inWindow,
       [
         [true, true, true],
         [false, false, false],
       ]
     );
+  }
+
+  // Map: 2D, as it comes, or 3D, kept as it's chosen. From the main menu the page loads again at once; during a game
+  //  the game is handed over to a new page, or, where it can't be now, a hint says the map changes next load; and
+  //  chosen back to the map the page draws on, nothing is handed over and there's no hint.
+  {
+    const made: string[] = [],
+      rows = (inGame: boolean, handsOver = true) =>
+        mapRows(inGame, {
+          reload: () => void made.push('reload'),
+          handOver: () => (made.push('hand over'), handsOver),
+          here: () => false,
+          webgl2: () => true,
+        }),
+      choose = (row: HTMLElement[], map: string) => {
+        const select = row[0]?.querySelector('select') as HTMLSelectElement;
+
+        // As the test's DOM keeps a select's choice: by the attribute.
+        select.querySelectorAll('option').forEach((option) => {
+          option.toggleAttribute('selected', option.value === map);
+        });
+        select.dispatchEvent(new Event('change'));
+
+        return row[1]?.hidden;
+      };
+
+    // Kept from one page to the next, as every option with a default is.
+    const keptStorage = Object.getOwnPropertyDescriptor(
+      globalThis,
+      'localStorage'
+    );
+
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: memoryStorage({ map: '3d' }).storage,
+    });
+    setOptionDefaults();
+
+    const keptFromBefore = options.get(MAP_OPTION);
+
+    if (keptStorage === undefined) {
+      delete (globalThis as { localStorage?: unknown }).localStorage;
+    } else {
+      Object.defineProperty(globalThis, 'localStorage', keptStorage);
+    }
+
+    expect(
+      'Map as it was chosen is kept for the next page',
+      keptFromBefore,
+      '3d'
+    );
+
+    options.set(MAP_OPTION, '2d');
+
+    const menu = rows(false),
+      listed = [...(menu[0]?.querySelectorAll('option') ?? [])].map(
+        (option) => [option.value, option.selected]
+      );
+
+    choose(menu, '3d');
+
+    const fromMenu = [options.get(MAP_OPTION), [...made]];
+
+    made.length = 0;
+    options.set(MAP_OPTION, '2d');
+
+    const handedOver = choose(rows(true), '3d'),
+      afterHandOver = [...made];
+
+    made.length = 0;
+    options.set(MAP_OPTION, '2d');
+
+    const waiting = rows(true, false),
+      waits = choose(waiting, '3d'),
+      waitsOpen = rows(true, false)[1]?.hidden,
+      back = choose(waiting, '2d'),
+      afterWaiting = [...made];
+
+    expect(
+      'Options has Map, 2D at first; chosen from the menu it’s kept and the page loads again; during a game the game is handed over, or the hint says it waits, shown again when reopened; chosen back, nothing',
+      [
+        listed,
+        fromMenu,
+        [handedOver, afterHandOver],
+        [waits, waitsOpen, back, afterWaiting],
+      ],
+      [
+        [
+          ['2d', true],
+          ['3d', false],
+        ],
+        ['3d', ['reload']],
+        [true, ['hand over']],
+        [false, false, true, ['hand over']],
+      ]
+    );
+
+    // A browser without WebGL2 isn't offered it, unless it's chosen already, to be chosen back.
+    const without = (map: string) => {
+      options.set(MAP_OPTION, map);
+
+      return mapRows(false, { webgl2: () => false }).length;
+    };
+
+    expect(
+      "a browser that can't draw the 3D map isn't offered Map, unless 3D is chosen already",
+      [without('2d'), without('3d')],
+      [0, 2]
+    );
+
+    options.set(MAP_OPTION, '2d');
   }
 
   // Zoomed about a point (#1101): the spot of the world under it stays there, within a whole scale and across one.

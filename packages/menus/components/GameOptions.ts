@@ -49,10 +49,17 @@ import {
   MAP3D_WALKS_OPTION,
   UNIT_SIZES,
   WALK_SPEEDS,
-  map3dAsked,
+  MAP_CHOICES,
+  MAP_OPTION,
+  mapFor,
   unitSizeFor,
   walkSpeedFor,
 } from '@civ-clone/ui-client/lib/map3dOptions';
+import map3dChosen, {
+  hasWebGL2,
+  map3dHere,
+} from '@civ-clone/ui-client/lib/map3dChoice';
+import { handOverGame } from '@civ-clone/ui-client/lib/gameHandOver';
 import { s } from '@dom111/element';
 import sendBuildPreferences from '@civ-clone/ui-client/lib/buildPreferences';
 import { soundChanged } from '@civ-clone/ui-assets/lib/soundGain';
@@ -254,14 +261,12 @@ export const zoomRow = (
 };
 
 /**
- * How big the 3D map draws its units, under `?3d=1` only, while it's still being made (docs/3d-renderer.md §6.2): a
+ * How big the 3D map draws its units, where the 3D map is chosen only, while it's still being made (docs/3d-renderer.md §6.2): a
  *  slider from half as big as the map draws them to half as big again, and the size it's at. The map draws them again
  *  once it's let go.
  */
-export const unitSizeRow = (
-  search: string = globalThis.location?.search ?? ''
-): HTMLElement[] => {
-  if (!map3dAsked(search)) {
+export const unitSizeRow = (map3d: boolean = map3dChosen()): HTMLElement[] => {
+  if (!map3d) {
     return [];
   }
 
@@ -304,13 +309,11 @@ export const unitSizeRow = (
 };
 
 /**
- * How the 3D map's units move from square to square, and whether other players' are shown moving, under `?3d=1` only
+ * How the 3D map's units move from square to square, and whether other players' are shown moving, where the 3D map is chosen only
  *  (docs/3d-renderer.md §8.2). The map reads them at each move.
  */
-export const walkRows = (
-  search: string = globalThis.location?.search ?? ''
-): HTMLElement[] => {
-  if (!map3dAsked(search)) {
+export const walkRows = (map3d: boolean = map3dChosen()): HTMLElement[] => {
+  if (!map3d) {
     return [];
   }
 
@@ -347,13 +350,11 @@ export const walkRows = (
 };
 
 /**
- * How much the 3D map draws, under `?3d=1` only (docs/3d-renderer.md §9.4): everything, as it comes, or less, for a
+ * How much the 3D map draws, where the 3D map is chosen only (docs/3d-renderer.md §9.4): everything, as it comes, or less, for a
  *  machine that can't keep up. The map draws so as it's changed.
  */
-export const qualityRows = (
-  search: string = globalThis.location?.search ?? ''
-): HTMLElement[] => {
-  if (!map3dAsked(search)) {
+export const qualityRows = (map3d: boolean = map3dChosen()): HTMLElement[] => {
+  if (!map3d) {
     return [];
   }
 
@@ -379,13 +380,11 @@ export const qualityRows = (
 };
 
 /**
- * How the 3D map's colours are drawn, under `?3d=1` only (docs/3d-renderer.md §9.3): about as its art was made, as it
+ * How the 3D map's colours are drawn, where the 3D map is chosen only (docs/3d-renderer.md §9.3): about as its art was made, as it
  *  comes, with a film's contrast, or softer. The map draws so as it's changed.
  */
-export const coloursRows = (
-  search: string = globalThis.location?.search ?? ''
-): HTMLElement[] => {
-  if (!map3dAsked(search)) {
+export const coloursRows = (map3d: boolean = map3dChosen()): HTMLElement[] => {
+  if (!map3d) {
     return [];
   }
 
@@ -411,15 +410,15 @@ export const coloursRows = (
 };
 
 /**
- * Whether the 3D map draws its grid's lines, under `?3d=1` only (docs/3d-renderer.md §4.6): the map shows or hides them
+ * Whether the 3D map draws its grid's lines, where the 3D map is chosen only (docs/3d-renderer.md §4.6): the map shows or hides them
  *  as it's changed. Its tick follows the option where it's changed elsewhere, as `g` on the map does with Options
  *  still open, until `stopOnClose`'s stop is called.
  */
 export const gridRows = (
-  search: string = globalThis.location?.search ?? '',
+  map3d: boolean = map3dChosen(),
   stopOnClose: (stop: () => void) => void = () => {}
 ): HTMLElement[] => {
-  if (!map3dAsked(search)) {
+  if (!map3d) {
     return [];
   }
 
@@ -444,6 +443,74 @@ export const gridRows = (
         change: () => options.set(MAP3D_GRID_OPTION, shown.checked),
       })
     ),
+  ];
+};
+
+/**
+ * Map: 2D or 3D (docs/3d-renderer-plan.md M7), kept as it's chosen. What's drawn keeps its picture, so the other map
+ *  takes a new page: from the main menu it loads at once, and during a game the game is handed over to one (#1118), or
+ *  where it can't be now (waiting for the turn, or a game being watched), the map waits for the next load, with a hint
+ *  saying so, as the theme's art does. A browser that can't draw the 3D map isn't offered it, unless it's chosen
+ *  already (the browser's changed since), so it can be chosen back.
+ */
+export const mapRows = (
+  inGame: boolean,
+  {
+    reload = () => window.location.reload(),
+    handOver = handOverGame,
+    here = map3dHere,
+    webgl2 = hasWebGL2,
+  }: {
+    reload?: () => void;
+    handOver?: () => boolean;
+    // Whether this page draws on the 3D map.
+    here?: () => boolean;
+    webgl2?: () => boolean;
+  } = {}
+): HTMLElement[] => {
+  const current = mapFor(options.get(MAP_OPTION, '2d'));
+
+  if (current === '2d' && !webgl2()) {
+    return [];
+  }
+
+  const waits = (choice: string): boolean =>
+      inGame && (choice === '3d') !== here(),
+    select = s<HTMLSelectElement>(
+      `<select>${MAP_CHOICES.map(
+        (choice) =>
+          `<option value="${choice}"${
+            choice === current ? ' selected' : ''
+          }>${t(`GameOptions.map-choice.${choice}`)}</option>`
+      ).join('')}</select>`
+    ),
+    hint = s<HTMLParagraphElement>(
+      `<p class="hint"${waits(current) ? '' : ' hidden'}>${t(
+        'GameOptions.map-next-load'
+      )}</p>`
+    );
+
+  return [
+    s(
+      `<label>${t('GameOptions.map')}</label>`,
+      h(select, {
+        change: () => {
+          const choice = mapFor(select.value);
+
+          options.set(MAP_OPTION, choice);
+
+          if (!inGame) {
+            reload();
+
+            return;
+          }
+
+          // Back to the map this page draws on: nothing to hand over.
+          hint.hidden = !waits(choice) || handOver();
+        },
+      })
+    ),
+    hint,
   ];
 };
 
@@ -634,6 +701,7 @@ export class GameOptions extends Window {
         ...zoomRow(portal, (stop): void => {
           stops.push(stop);
         }),
+        ...mapRows(portal !== null),
         ...unitSizeRow(),
         ...walkRows(),
         ...qualityRows(),

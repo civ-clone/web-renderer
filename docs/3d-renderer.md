@@ -423,7 +423,8 @@ As built in slice 0.2:
 - **When it's fetched:** a new game and a load both wait for the map's art before the worker is told to start
   (`provideStartPreparation`, `prepareSavedMapArt`). The script is fetched there too, so the game itself still starts
   all at once, on whichever map is ready.
-- **The gate:** `?3d=1`, and WebGL2. The map is 2D, and a window says why, once, if any of these happen:
+- **The gate:** Options' Map (M7, below), and WebGL2. The map is 2D, and a window says why, once, if any of these
+  happen:
   - the browser has no WebGL2;
   - the script won't load within 30 seconds;
   - three.js can't make its renderer on the map's own canvas. Then the 2D map gets a fresh canvas.
@@ -975,7 +976,7 @@ blended across squares.
     `y` on, every square's are shown, each what it yields the city on it or working it, as before.
 - **As built, grid lines** (`grid.ts`):
   - **What:** a thin dark line along every square's outline, on every grid: squares, the staggered grid's diamonds and
-    hexes. An option, off as it comes ("Grid lines on the 3D map", under `?3d=1`; `lines=1` on the debug page), shown
+    hexes. An option, off as it comes ("Grid lines on the 3D map"; `lines=1` on the debug page), shown
     or hidden at once as it's changed, without the map built again. `g` on the map changes the option itself
     (`gameKeys.toggleGrid`, Civilization V's key), once however long it's held, so the choice is kept and Options
     shows what the key did, its tick following where it's open; the 2D map, with no lines to draw, does nothing.
@@ -2982,7 +2983,7 @@ mapEvent:
   - While they wait, whether a square's in sight is as the camera will look once they've moved on. The unit walking
     made active again, the camera's errand is dropped.
   - Others' walks hold nothing, nor do the player's other units' walks, as GoTos at the turn's start.
-- **Options** (third part), under `?3d=1` only, read at each move:
+- **Options** (third part), where the 3D map is chosen only, read at each move:
   - **Units moving on the 3D map:** walk, walk quickly (twice as fast), or move at once (no walks);
   - **Show other players' units moving:** off, their units are on their new squares at once, unless they're walking
     already.
@@ -3375,7 +3376,7 @@ mapEvent:
   - Where the browser keeps nothing (storage blocked), it's timed in each page's first game.
   - `tools/map-bench.js` says it's been timed before it loads a save, so nothing it times has it in.
 - **The option** stays the player's after that: "Detail on the 3D map" in Options (`qualityRows`, kept as
-  `map3dQuality`), under `?3d=1` only while the map's being made. The map follows it as it's changed, with no new page.
+  `map3dQuality`), where the 3D map is chosen only. The map follows it as it's changed, with no new page.
 - **Built so far** (`quality.ts`, `QUALITY_LEVELS`), of the table's rows:
   - Render scale, as the table has it (`pixelRatioFor`, in `MapView3D#resize`). High draws the screen's own pixels, two
     to each of the page's at the most (`MOST_PIXELS`), so a phone with three draws two, where it drew three before.
@@ -3657,8 +3658,8 @@ mix(owner, white, alpha)`. An owner's colour darker than `TINT_FLOOR` (a luminan
   `dist/sets/<id>.<hash>.<name>.glb`, each as its manifest's SHA-256 says it is, and its manifest, naming them so, as
   `<id>.<hash>.json`. The hash is the manifest's, so the browser keeps them until the set changes. The set's files from
   before are removed by name, and the package is told where each manifest is (`modelSets.js`).
-- **The page** draws with them under `?3d=1`, unless `?models=` asks for another.
-- **The library** lists each, where the page asked for the 3D map, under Units on the 3D map. It says it comes with
+- **The page** draws with them on the 3D map, unless `?models=` asks for another.
+- **The library** lists each, where the 3D map is chosen, under Units on the 3D map. It says it comes with
   civ.one, its licence, linked, and the credit it gives (`licence.attribution`). Under it, a list the player opens
   names every work the set's made from (`credits`): each work linked, its author, and its licence, linked.
 
@@ -3934,7 +3935,7 @@ CI has no GPU, so the logic is kept apart from the drawing and tested headless:
   for screenshots in a browser at each slice, with the place it looks at kept in its address. With `?gallery=1` it lays
   out every unit type the built-in set names, rather than its seeded cities and units, and with `?yields=1` it shows
   what each square yields, made up. Under `?debug=1`, a game
-  under `?3d=1` and the debug page have a stats overlay (frame time, draw calls, triangles, GPU memory, chunks
+  on the 3D map and the debug page have a stats overlay (frame time, draw calls, triangles, GPU memory, chunks
   waiting). Pixel comparisons can come later, if CI gets a software GPU.
 
 ---
@@ -3952,13 +3953,24 @@ CI has no GPU, so the logic is kept apart from the drawing and tested headless:
 
 ## 14. What a player will see
 
-At first, nothing: the 3D map is behind `?3d=1` until it shows everything in §11.
-
-After that, Options gains **Map: 2D or 3D**, defaulting to 2D. The 3D map:
+Options has **Map: 2D or 3D**, 2D as it comes (plan M7). The 3D map:
 
 - shows the same game, with land you can turn around and tilt;
 - shows units walking, sailing and fighting;
 - shows cities that grow from huts to towers, with Wonders on the land around them;
 - carries the same windows and keys.
 
-A machine without WebGL2 isn't offered it.
+A machine without WebGL2 isn't offered it, unless it's chosen already, so it can be chosen back.
+
+**As built** (M7):
+
+- **The option** (`map`, `MAP_OPTION` in `packages/client/lib/map3dOptions.ts`), Options' first row of the map's
+  (`mapRows`). Read once a page, as it first asks (`map3dHere`), as what's drawn keeps its picture (`useDrawnArt`):
+  - **from the main menu,** choosing the other map loads the page again at once, as a theme with other art does;
+  - **during a game,** the game is handed over to a new page (`handOverGame`, #1118), saved and loaded again on the
+    other map. Where it can't be now (waiting for the turn, or a game being watched), a hint says the map changes the
+    next time the page loads.
+- **The 3D map's own options** (unit size, how units move, detail, colours, grid lines) and its sets in the library
+  are shown where it's chosen.
+- **`?3d=1` is gone.** `tools/map-bench.js` chooses the map in the options it sets before loading its save; `--2d`
+  chooses the 2D map.

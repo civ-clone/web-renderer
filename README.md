@@ -28,8 +28,9 @@ modern interface over the top. You can set a game up seat by seat (human or
 computer, civilization and leader or Random, which AI plays a computer seat),
 watch a game with no human player as any of its civilizations or the whole map,
 pausing it between turns, play on Earth at three sizes with all of the
-original's civilizations and the world's, save and load (the file remembers who
-played each seat, and lets you reassign them on loading), read a Civilopedia,
+original's civilizations and the world's, play on a 3D map (Options' Map), save
+and load (the file remembers who played each seat, and lets you reassign them on
+loading), read a Civilopedia,
 and see what changed in each release from the version in the corner of the menu.
 The AI is simple but plays the whole game, including war, diplomacy, barbarians,
 pollution, the space race and conquest. Open problems and ideas are the

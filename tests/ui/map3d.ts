@@ -1,5 +1,5 @@
 // The 3D map's entry (docs/3d-renderer.md §2.4, plan 0.2):
-//  - `?3d=1` asks for it; a browser without WebGL2, a script that won't load, or a 3D map that can't be made on the
+//  - Options' Map chooses it; a browser without WebGL2, a script that won't load, or a 3D map that can't be made on the
 //    map's canvas leaves the map 2D, and the player is told why once;
 //  - the script is fetched by a tag versioned by the build, once however many starts ask, and given up after a while;
 //  - a game drawn in 3D is given what the 2D map is, with the 2D art's sizes as the 2D map's portal has them, and the
@@ -62,7 +62,10 @@ import {
   MAP3D_RIVALS_WALK_OPTION,
   MAP3D_UNIT_SIZE_OPTION,
   MAP3D_WALKS_OPTION,
+  MAP_OPTION,
+  mapFor,
 } from '@civ-clone/ui-client/lib/map3dOptions';
+import { map3dHere } from '@civ-clone/ui-client/lib/map3dChoice';
 import {
   MAP3D_DISTANCE_OPTION,
   cityBannersFor,
@@ -71,7 +74,7 @@ import {
   keepMeasuredQuality,
   loadMap3DScript,
   makeMapView,
-  map3dAsked,
+  map3dChosen,
   measuringWanted,
   sayLater,
   yieldIconFrom,
@@ -622,13 +625,39 @@ chooseMapTileset('square', '');
   setSprites(new Map());
 }
 
-// The query string.
+// Options' Map: the 2D map unless it's 3D, and a page keeps the map it first drew on, whatever's chosen after.
+{
+  const kept = (value: unknown) => ({ get: () => value });
 
-expect(
-  '?3d=1 asks for the 3D map, and anything else not',
-  ['?3d=1', '?3d=true', '?debug=1', '', '?3d=0'].map(map3dAsked),
-  [true, true, false, false, false]
-);
+  forgetMap3D();
+  optionsRegistry.set(MAP_OPTION, '3d');
+
+  const first = map3dHere();
+
+  optionsRegistry.set(MAP_OPTION, '2d');
+
+  const after = map3dHere();
+
+  forgetMap3D();
+
+  const fresh = map3dHere();
+
+  forgetMap3D();
+
+  expect(
+    "the 3D map is chosen with Map's 3D, and nothing else; a page draws on the map chosen when it first asked, until a new page",
+    [
+      ['3d', '2d', '3D', undefined, null].map(mapFor),
+      ['3d', '2d', true, undefined].map((value) => map3dChosen(kept(value))),
+      [first, after, fresh],
+    ],
+    [
+      ['3d', '2d', '2d', '2d', '2d'],
+      [true, false, false, false],
+      [true, true, false],
+    ]
+  );
+}
 
 (async (): Promise<void> => {
   const told: string[] = [],
@@ -654,7 +683,7 @@ expect(
     };
 
   // Not asked for: nothing is fetched, nothing is said, and the map is 2D.
-  await prepareMap3D({ say, search: '', webgl2: () => true, load });
+  await prepareMap3D({ say, chosen: false, webgl2: () => true, load });
 
   expect('not asked for, nothing is fetched or said', [loads, told], [0, []]);
 
@@ -671,8 +700,8 @@ expect(
   // Asked for, in a browser without WebGL2: said once, and drawn in 2D.
   fresh();
 
-  await prepareMap3D({ say, search: '?3d=1', webgl2: () => false, load });
-  await prepareMap3D({ say, search: '?3d=1', webgl2: () => false, load });
+  await prepareMap3D({ say, chosen: true, webgl2: () => false, load });
+  await prepareMap3D({ say, chosen: true, webgl2: () => false, load });
 
   expect(
     'without WebGL2, nothing is fetched, and the player is told why once',
@@ -695,7 +724,7 @@ expect(
 
   await prepareMap3D({
     say,
-    search: '?3d=1',
+    chosen: true,
     webgl2: () => true,
     load: () => Promise.reject(new Error('offline')),
   });
@@ -718,7 +747,7 @@ expect(
 
   await prepareMap3D({
     say,
-    search: '?3d=1',
+    chosen: true,
     webgl2: () => true,
     load: async () => () => {
       throw new Error('Error creating WebGL context.');
@@ -773,10 +802,10 @@ expect(
   fresh();
 
   await Promise.all([
-    prepareMap3D({ say, search: '?3d=1', webgl2: () => true, load }),
-    prepareMap3D({ say, search: '?3d=1', webgl2: () => true, load }),
+    prepareMap3D({ say, chosen: true, webgl2: () => true, load }),
+    prepareMap3D({ say, chosen: true, webgl2: () => true, load }),
   ]);
-  await prepareMap3D({ say, search: '?3d=1', webgl2: () => true, load });
+  await prepareMap3D({ say, chosen: true, webgl2: () => true, load });
 
   expect(
     'with WebGL2, fetched once for starts at once and after, and nothing said',
@@ -12327,7 +12356,8 @@ expect(
     fresh();
     await prepareMap3D({
       say,
-      search: '?3d=1&models=/sets/try/manifest.json',
+      chosen: true,
+      search: '?models=/sets/try/manifest.json',
       webgl2: () => true,
       load,
     });
@@ -12338,7 +12368,7 @@ expect(
     trying.dispose();
     // The page as it was, for what follows.
     fresh();
-    await prepareMap3D({ say, search: '?3d=1', webgl2: () => true, load });
+    await prepareMap3D({ say, chosen: true, webgl2: () => true, load });
 
     expect(
       'asked to try a set, the page draws units with it alone, not beside the ones that ship',

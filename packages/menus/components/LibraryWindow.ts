@@ -37,10 +37,8 @@ import i18next, { t } from 'i18next';
 // Civilization's music, a set of its own: registered wherever the library can open.
 import '../lib/civ1Sound';
 import hostedModelSets from '@civ-clone/ui-models-hosted';
-import {
-  map3dAsked,
-  map3dModelsAsked,
-} from '@civ-clone/ui-client/lib/map3dOptions';
+import { map3dModelsAsked } from '@civ-clone/ui-client/lib/map3dOptions';
+import map3dChosen from '@civ-clone/ui-client/lib/map3dChoice';
 
 // The library of art and sound (#1063): every set the game can draw or play with, by what it is for (the map's art by
 //  grid, the interface's themes, the sound), saying where each comes from, whether it's ready, and opening its import.
@@ -206,14 +204,15 @@ const soundLibrarySets = (): LibrarySet[] =>
   }));
 
 /**
- * The sets of models the 3D map draws units with (docs/3d-renderer.md §10), where the page asked for the 3D map: the
+ * The sets of models the 3D map draws units with (docs/3d-renderer.md §10), where the 3D map is chosen: the
  *  ones that ship with civ.one, each shown with its licence and the credit it gives, wherever it's used.
  */
 const modelLibrarySets = (
-  search: string = typeof location === 'undefined' ? '' : location.search
+  search: string = typeof location === 'undefined' ? '' : location.search,
+  map3d: boolean = map3dChosen()
 ): LibrarySet[] =>
   // Not where it asked for another set to try, which the map draws with instead.
-  map3dAsked(search) && map3dModelsAsked(search) === undefined
+  map3d && map3dModelsAsked(search) === undefined
     ? hostedModelSets.map(({ id, name, licence, credits }) => ({
         id,
         name,
@@ -424,14 +423,17 @@ export class LibraryWindow extends Window {
     {
       inGame = false,
       search,
+      map3d,
     }: {
       inGame?: boolean;
-      // The page's query, which says whether it asked for the 3D map: the page's own where it's not said.
+      // The page's query, which may ask for another set of models to try: the page's own where it's not said.
       search?: string;
+      // Whether the 3D map is chosen: as the options say where it's not said.
+      map3d?: boolean;
     } = {}
   ) {
-    // The 3D map's units' sets, where the page asked for the 3D map.
-    const models = modelLibrarySets(search);
+    // The 3D map's units' sets, where the 3D map is chosen.
+    const models = modelLibrarySets(search, map3d);
     const storageBlocked = s<HTMLDivElement>(
         '<div class="storage-blocked" role="alert" hidden></div>'
       ),
