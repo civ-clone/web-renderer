@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1272,
+        "total": 1274,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -192,7 +192,8 @@
           "Lost": 2,
           "LostAtSea": 3,
           "MayNegotiate": 3,
-          "Meets": 1,
+          "Meets": 2,
+          "MeetsBeside": 1,
           "MilitaryStrength": 1,
           "MilitaryUnhappinessTolerance": 2,
           "Moved": 16,
@@ -404,7 +405,7 @@
       "randomCalls": 8630,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1272,
+        "total": 1274,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -482,7 +483,8 @@
           "Lost": 2,
           "LostAtSea": 3,
           "MayNegotiate": 3,
-          "Meets": 1,
+          "Meets": 2,
+          "MeetsBeside": 1,
           "MilitaryStrength": 1,
           "MilitaryUnhappinessTolerance": 2,
           "Moved": 16,
@@ -566,8 +568,8 @@
       },
       "dto": {
         "objects": 36613,
-        "bytes": 6442888,
-        "hash": "20a6a238"
+        "bytes": 6442864,
+        "hash": "af9f9057"
       },
       "registries": {
         "cities": 5,
@@ -914,7 +916,7 @@
       "randomCalls": 8836,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1272,
+        "total": 1274,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -992,7 +994,8 @@
           "Lost": 2,
           "LostAtSea": 3,
           "MayNegotiate": 3,
-          "Meets": 1,
+          "Meets": 2,
+          "MeetsBeside": 1,
           "MilitaryStrength": 1,
           "MilitaryUnhappinessTolerance": 2,
           "Moved": 16,
