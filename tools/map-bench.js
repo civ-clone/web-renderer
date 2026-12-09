@@ -14,8 +14,8 @@
 //   --uncapped       frames as fast as they'll come, for what a frame costs past the display's 60 a second
 //   --dsf 2          the display's pixels to a CSS pixel
 //   --size 1880x800  the window
-//   --only a,b       only these, with load: still, pan, byShader, zoomOut, stillFar, panFar, byShaderFar, turn, zoomIn,
-//                    stillNear, panNear
+//   --only a,b       only these, with load: building (with --reveal), still, pan, byShader, zoomOut, stillFar,
+//                    panFar, byShaderFar, turn, zoomIn, stillNear, panNear
 //   --profile dir    a .cpuprofile of each, for `tools/cpu-profile-summary.js`
 //   --shots dir      a screenshot as it opens, zoomed out and close in, to compare before and after a change
 //   --label name     named in the results, the profiles and the screenshots
@@ -605,8 +605,9 @@ const summary = (recorded, seconds) => {
   };
 };
 
-// What `action` costs, under `name`. Left out by `--only`, one that `moves` the camera is still done, unmeasured, so
-// those after it are at the zoom their names say. The rest leave the camera where they found it.
+// What `action` costs, under `name`. Left out by `--only`, one that `moves` the camera, or that those after it need
+// done (the world revealed), is still done, unmeasured, so those after it are at the zoom their names say. The rest
+// leave the camera where they found it.
 const record = async (page, name, action, results, moves = false) => {
   if (ONLY && !ONLY.includes(name)) {
     if (moves) {
@@ -860,8 +861,13 @@ const main = async () => {
     // held it up) and none the game drew took it more than 4 ms. It needn't draw any: a map standing still asks for
     // none, so what's waited for must have begun before this is asked. Asked for two minutes by this clock, from a
     // second after its frames are first kept, so it's always a whole second that's judged.
-    const settle = async (since) => {
-      await page.run(`__bench.frames = []; __bench.recording = true;`);
+    // Within a phase being recorded (`recording`), the frames kept so far are left: they're the phase's.
+    const settle = async (since, recording = false) => {
+      await page.run(
+        recording
+          ? `__bench.recording = true;`
+          : `__bench.frames = []; __bench.recording = true;`
+      );
       await sleep(600);
 
       const by = Date.now() + 120_000;
@@ -937,30 +943,50 @@ const main = async () => {
       // settle.
       const before = await page.run(`return __bench.lastDrawn ?? 0;`);
 
-      const revealed = await press(
-        `return [...document.querySelectorAll('button, [role=menuitem]')].find((item) => item.textContent.trim() === 'Reveal Map');`
+      // Timed while the world's built, as `building`: whether frames are missed as the land and what's on it are made.
+      let settledMs = null,
+        built = true;
+
+      await record(
+        page,
+        'building',
+        async () => {
+          const revealed = await press(
+            `return [...document.querySelectorAll('button, [role=menuitem]')].find((item) => item.textContent.trim() === 'Reveal Map');`
+          );
+
+          if (!revealed) {
+            throw new Error(
+              `no Reveal Map to press (the menu's button: ${opened})`
+            );
+          }
+
+          if (
+            !(await until(
+              page,
+              `return (__bench.lastDrawn ?? 0) > ${before} * 1.05;`,
+              { timeout: 20_000 }
+            ))
+          ) {
+            console.error(
+              '  no more was drawn after Reveal Map: all in view explored already, or the 2D map'
+            );
+            built = false;
+          }
+
+          settledMs = await settle(began, true);
+        },
+        results,
+        true
       );
 
-      if (!revealed) {
-        throw new Error(
-          `no Reveal Map to press (the menu's button: ${opened})`
-        );
-      }
-
-      if (
-        !(await until(
-          page,
-          `return (__bench.lastDrawn ?? 0) > ${before} * 1.05;`,
-          { timeout: 20_000 }
-        ))
-      ) {
-        console.error(
-          '  no more was drawn after Reveal Map: all in view explored already, or the 2D map'
-        );
+      // Nothing more came to build: what was timed was the wait for it, not building.
+      if (!built) {
+        delete results.building;
       }
 
       results.reveal = {
-        settledMs: await settle(began),
+        settledMs,
         heapMB: await page.run(
           `return Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576);`
         ),

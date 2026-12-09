@@ -3472,6 +3472,17 @@ debug mode.
   - With specials' models not drawn where they'd be a few pixels tall, it's 1,264 draw calls and 7.8M triangles at
     about 53 frames a second, 59 turning. What's left is the sun's shadows of the land and what's laid on it (3.5M),
     cities' buildings and fields (2.7M), the land (0.8M) and the plants (0.6M, in 684 draw calls).
+  - Held to the display's 60 frames a second (2026-12-09, after the memory's packing above, the machine quiet),
+    revealed: it's 60 panning at the first zoom, at 5 ms of script a frame, and zoomed right out 59 panning and 60
+    turning, at 11 or 12 ms, with a frame in a hundred late. The packing cost nothing that shows.
+  - **While it's built** is where frames are missed (`building`, timed by `tools/map-bench.js --reveal` from Reveal
+    Map being pressed until the map's been quiet a second, so with that second in it): the whole world's made in
+    about 4 seconds, and over the 5 it's 45 frames a second, one frame in six late, the script's 15 ms in the middle
+    frame and 50 in one in twenty, against the 10 ms a frame it's given to build in (`BUILD_BUDGET`). One frame is
+    370 ms of the map's own script: the one the world arrives in. A late game loaded takes 4 seconds to be all there.
+    A sixth of the script's time building is where the ground is at a point (`landAt` in `relief.ts`) and the noise
+    under it. That's the case for 6.3's worker, or for making the ground cheaper to ask and that one frame shorter: a
+    turn's few new squares don't show it, a game loaded or a world revealed does.
 
 ---
 
