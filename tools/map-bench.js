@@ -605,8 +605,9 @@ const summary = (recorded, seconds) => {
   };
 };
 
-// What `action` costs, under `name`. Left out by `--only`, one that `moves` the camera is still done, unmeasured, so
-// those after it are at the zoom their names say. The rest leave the camera where they found it.
+// What `action` costs, under `name`. Left out by `--only`, one that `moves` the camera, or that those after it need
+// done (the world revealed), is still done, unmeasured, so those after it are at the zoom their names say. The rest
+// leave the camera where they found it.
 const record = async (page, name, action, results, moves = false) => {
   if (ONLY && !ONLY.includes(name)) {
     if (moves) {
@@ -860,8 +861,13 @@ const main = async () => {
     // held it up) and none the game drew took it more than 4 ms. It needn't draw any: a map standing still asks for
     // none, so what's waited for must have begun before this is asked. Asked for two minutes by this clock, from a
     // second after its frames are first kept, so it's always a whole second that's judged.
-    const settle = async (since) => {
-      await page.run(`__bench.frames = []; __bench.recording = true;`);
+    // Within a phase being recorded (`recording`), the frames kept so far are left: they're the phase's.
+    const settle = async (since, recording = false) => {
+      await page.run(
+        recording
+          ? `__bench.recording = true;`
+          : `__bench.frames = []; __bench.recording = true;`
+      );
       await sleep(600);
 
       const by = Date.now() + 120_000;
@@ -938,7 +944,8 @@ const main = async () => {
       const before = await page.run(`return __bench.lastDrawn ?? 0;`);
 
       // Timed while the world's built, as `building`: whether frames are missed as the land and what's on it are made.
-      let settledMs = null;
+      let settledMs = null,
+        built = true;
 
       await record(
         page,
@@ -964,13 +971,19 @@ const main = async () => {
             console.error(
               '  no more was drawn after Reveal Map: all in view explored already, or the 2D map'
             );
+            built = false;
           }
 
-          settledMs = await settle(began);
+          settledMs = await settle(began, true);
         },
         results,
         true
       );
+
+      // Nothing more came to build: what was timed was the wait for it, not building.
+      if (!built) {
+        delete results.building;
+      }
 
       results.reveal = {
         settledMs,
