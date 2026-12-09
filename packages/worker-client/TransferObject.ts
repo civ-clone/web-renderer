@@ -27,7 +27,12 @@ export class TransferObject extends DataObject {
     this.#year = year;
     this.#uiPackages = [...uiPackages];
 
-    this.addKey('difficulty', 'player', 'turn', 'uiPackages', 'year');
+    this.addKey('difficulty', 'player', 'turn', 'year');
+
+    // Sent only when there are some, so a game with none sends what it always has.
+    if (this.#uiPackages.length > 0) {
+      this.addKey('uiPackages');
+    }
   }
 
   difficulty(): GameDifficulty | null {
