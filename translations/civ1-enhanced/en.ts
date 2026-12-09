@@ -168,6 +168,15 @@ i18next.addResources('en', 'ruleset', {
     '$t(civ2-barbarians.activity.random.name)',
   'civ1-enhanced.barbarian-activity.level.random.description':
     '$t(civ2-barbarians.activity.random.description)',
+  // A city's builds (#1813).
+  'civ1-enhanced.new-cities-build-nothing.name':
+    'A new city builds nothing until you choose',
+  'civ1-enhanced.new-cities-build-nothing.description':
+    'In the original, a city you found starts building a defender: Warriors, Musketmen once you know Gunpowder, or Riflemen once you know Conscription.',
+  'civ1-enhanced.units-dont-repeat.name':
+    'A city that finishes a unit asks what to build next',
+  'civ1-enhanced.units-dont-repeat.description':
+    'In the original, a city keeps building the same unit, whatever it is, until you change it.',
 });
 
 // The eight ages (#1076), one for each research tier, named for what each tier holds: `.name` within a sentence, and

@@ -1,7 +1,8 @@
 // Nuclear units detonate (#129):
 //  a. a city can only build a Nuclear unit once a Manhattan Project exists somewhere in the world;
 //  b. a Nuclear unit attacking destroys every unit in the 3×3 area (its owner's too) except those in a city with SDI
-//     Defense, halves the cities there, pollutes the land around, and the UI is told about the SDI save;
+//     Defense, halves the cities there but one with SDI Defense (#1814), pollutes the land around, and the UI is told
+//     about the SDI save;
 //  c. a rival's Nuclear unit detonating next to ours tells the UI who did it;
 //  d. against a civilization we have a Peace with, the attack on offer is the Sneak one, and it ends the peace.
 //
@@ -297,8 +298,8 @@ const order = async (): Promise<void> => {
     `sdi defender destroyed=${sdiDefender.destroyed()}, outside destroyed=${outside.destroyed()}`
   );
   check(
-    'b. Cities in the area are halved, SDI or not',
-    sizeOf(bigCity) === 4 && sizeOf(sdiCity) === 3,
+    'b. Cities in the area are halved, but one with SDI Defense is spared (#1814)',
+    sizeOf(bigCity) === 4 && sizeOf(sdiCity) === 6,
     `sizes ${sizeOf(bigCity)} (from 7), ${sizeOf(sdiCity)} (from 6)`
   );
   check(

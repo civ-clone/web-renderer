@@ -140,7 +140,7 @@ export class GameMenu extends Element {
         {
           label: t('GameMenu.options'),
           action: () => {
-            new GameOptions(this.#portal, this.#transport);
+            new GameOptions(this.#portal);
           },
         },
         // The library of art and sound (#1118): the map's art and the theme changed during the game.

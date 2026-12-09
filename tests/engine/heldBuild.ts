@@ -19,7 +19,7 @@
 //  build list and the queue name too, and whose wait is told once, however often checked or chosen again in the turn),
 //  and a computer player's waiting build is told to a watcher of a group with them, never to the human player; and on
 //  King a size-1 city with others is removed by its Settlers, which stand on its square.
-// And, on the same game, "Bribed and defecting units stay veteran" (#960): off to start with, then ticked.
+// And, on the same game, "Bribed and defecting units stay veteran" (#960): on to start with (#1814), then unticked.
 //
 // This is also the only guard against two copies of `@civ-clone/core-city-build` being installed: `CityBuild#held()`
 //  finds the `Hold` rules by their class, so with a second copy the plugins' rules are made from the other `Hold`,
@@ -656,8 +656,9 @@ const originals = async (): Promise<void> => {
   applyRuleSets([]);
 };
 
-// "Bribed and defecting units stay veteran" (#960), off to start with: a veteran Warrior of a rival's that changes
-//  sides to us arrives as a new unit, no longer a veteran, as in the original; with the box ticked it stays one.
+// "Bribed and defecting units stay veteran" (#960), on to start with (#1814): a veteran Warrior of a rival's that
+//  changes sides to us stays one; with the box unticked it arrives as a new unit, no longer a veteran, as in the
+//  original.
 const defectors = (): void => {
   const [rival] = playerRegistryInstance
       .entries()
@@ -681,14 +682,14 @@ const defectors = (): void => {
     };
 
   expect(
-    'a veteran that changes sides to us is no longer one as the game starts, as in the original, and stays one with "Bribed and defecting units stay veteran" ticked',
+    'a veteran that changes sides to us stays one as the game starts (#1814), and is no longer one with "Bribed and defecting units stay veteran" unticked, as in the original',
     [
       veteranAfterDefecting([]),
-      veteranAfterDefecting([{ id: DEFECTORS_STAY_VETERAN, value: true }]),
+      veteranAfterDefecting([{ id: DEFECTORS_STAY_VETERAN, value: false }]),
     ],
     [
-      [true, false],
       [true, true],
+      [true, false],
     ]
   );
 };
@@ -706,7 +707,7 @@ const report = (): void => {
   }
 
   console.log(
-    `PASS heldBuild (${checks} checks: a size-1 city's Settlers are held from the moment they are chosen, said so in the build list and the queue, paid for and waiting, told once per wait (not again chosen again or changed back, again after sabotage and after a completion), completed the turn it grows to 2, and not held once it grows first; unticked, held on Chieftain by the original's rule, and on King the city is removed and its Settlers live; a veteran that defects stays one only with the box ticked)`
+    `PASS heldBuild (${checks} checks: a size-1 city's Settlers are held from the moment they are chosen, said so in the build list and the queue, paid for and waiting, told once per wait (not again chosen again or changed back, again after sabotage and after a completion), completed the turn it grows to 2, and not held once it grows first; unticked, held on Chieftain by the original's rule, and on King the city is removed and its Settlers live; a veteran that defects stays one unless the box is unticked)`
   );
 
   process.exit(0);

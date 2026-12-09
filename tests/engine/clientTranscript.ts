@@ -507,7 +507,24 @@ const playTurn = async (): Promise<void> => {
 
       acted.set(unit, times + 1);
 
+      const tile = unit.tile();
+
       await act(action);
+
+      // A person's new city starts on a defender, as the original's does (#1813): it isn't left to ask.
+      if (action.unitAction === 'FoundCity') {
+        const founded = cityRegistryInstance.getByTile(tile);
+
+        if (founded === null) {
+          return fail(`no city was founded at ${tile.x()},${tile.y()}`);
+        }
+
+        if (cityBuildRegistryInstance.getByCity(founded).building() === null) {
+          return fail(
+            `the city founded at ${tile.x()},${tile.y()} builds nothing`
+          );
+        }
+      }
 
       continue;
     }

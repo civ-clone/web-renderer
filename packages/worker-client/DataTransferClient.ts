@@ -38,7 +38,6 @@ import {
 import PlayerPatches from './Client/PlayerPatches';
 import Notifier from './Client/Notifier';
 import CityNewsCollector from './Client/cityNews';
-import registerBuildPreferences from './Client/buildPreferences';
 import registerCheats from './Client/cheats';
 import registerRequests, {
   civilizationScore as civilizationScoreFor,
@@ -179,10 +178,6 @@ export class DataTransferClient extends Client implements IClient {
 
     if (!readOnly && !remote) {
       this.#disposers.push(registerCheats(transport, this.#context));
-    }
-
-    if (!readOnly) {
-      this.#disposers.push(registerBuildPreferences(transport, this.#context));
     }
 
     this.#disposers.push(registerRequests(transport, this.#context));

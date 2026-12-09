@@ -52,7 +52,7 @@
     "@civ-clone/civ2-wonder": "*",
     "@civ-clone/civ2-world": "*",
     "@civ-clone/core-city": "^0.1.26",
-    "@civ-clone/core-city-build": "^0.1.23",
+    "@civ-clone/core-city-build": "^0.1.25",
     "@civ-clone/core-city-happiness": "^0.1.2",
     "@civ-clone/core-city-improvement": "^0.1.7",
     "@civ-clone/core-civilization": "^0.1.9",

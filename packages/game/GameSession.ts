@@ -68,7 +68,6 @@ import {
   playerCityOpener,
 } from '@civ-clone/ui-hud/lib/cityOpeners';
 import { ObserverState } from '@civ-clone/ui-protocol/observer';
-import sendBuildPreferences from '@civ-clone/ui-client/lib/buildPreferences';
 import {
   followMapArt,
   interfaceArt,
@@ -324,9 +323,6 @@ export class GameSession {
 
     if (!this.#observing) {
       guardLeaving();
-
-      // What the player has asked their cities to choose by themselves, before they found any (#690, #691).
-      sendBuildPreferences(transport);
     }
   }
 
@@ -884,11 +880,6 @@ export class GameSession {
     this.#unitController!.dataReceived();
 
     gameState.replace(rawData);
-
-    // A new client's whole game: it knows nothing of the build options yet (#690, #691).
-    if (!this.#observing) {
-      sendBuildPreferences(transport);
-    }
 
     // A whole new game's data, as an observer's change of view sends (#613): every square is drawn again, since
     //  what was unknown may now be known, which no patch has said, and the notices were the old view's.

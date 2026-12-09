@@ -74,9 +74,7 @@ i18next.addResources('en', 'default', {
   'GameOptions.interface-choice.modern': 'Modern',
   'GameOptions.interface-next-load':
     'The interface changes the next time the page loads.',
-  'GameOptions.keep-building-military-units': 'Keep building military units',
   'GameOptions.lock-vertical-edges': 'Stop the map at the poles',
-  'GameOptions.new-cities-build-defender': 'New cities build a defender',
   // Civilization's music from the player's ASOUND.CVL (#126).
   'GameOptions.sound': 'Sound',
   'GameOptions.sound-unavailable':

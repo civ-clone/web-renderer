@@ -349,8 +349,6 @@ const playGuestTurn = async (move: boolean): Promise<string[]> => {
   say({ channel: 'pluginSets', data: [], id: 7 });
   say({ channel: 'save', data: { name: 'theirs' } });
   // What a handler can't take is nothing to the worker.
-  say({ channel: 'buildPreferences' });
-  say({ channel: 'buildPreferences', data: null });
   say('nonsense');
   say({ channel: 5 });
   say({ channel: 'action', data: { name: 'EndTurn' } }, 'nobody');
