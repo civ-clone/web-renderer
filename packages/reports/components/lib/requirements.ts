@@ -3,10 +3,8 @@
 //  Nothing here decides whether a requirement is met. An entry whose relation and range can't say what its rule does has
 //  its own wording, keyed by its id (`ruleKey`), as a condition has (#965).
 
-import {
-  CivilopediaEntry,
-  CivilopediaKind,
-} from '@civ-clone/ui-protocol/civilopedia';
+import { CivilopediaEntry } from '@civ-clone/ui-protocol/civilopedia';
+import { kindName } from './civilopediaKinds';
 import {
   RequirementData,
   RequirementTargetData,
@@ -17,26 +15,8 @@ import { t } from 'i18next';
 
 export type EntriesByKey = Map<string, CivilopediaEntry>;
 
-// Each kind's name, from the namespace the rest of the game names it from.
-const names: { [kind in CivilopediaKind]: (name: string) => string } = {
-  advance: (name) => advanceName(name),
-  // #1076
-  age: (name) => t(`Age.${name}.title`, { defaultValue: name, ns: 'science' }),
-  unit: (name) => t(`${name}.name`, { defaultValue: name, ns: 'unit' }),
-  improvement: (name) =>
-    t(`Improvement.${name}.name`, { defaultValue: name, ns: 'city' }),
-  wonder: (name) => t(`${name}.name`, { defaultValue: name, ns: 'wonder' }),
-  government: (name) =>
-    t(`${name}.name`, { defaultValue: name, ns: 'government' }),
-  spaceship: (name) =>
-    t(`${name}.name`, { defaultValue: name, ns: 'spaceship' }),
-  tileImprovement: (name) =>
-    t(`Improvement.${name}.name`, { defaultValue: name, ns: 'world' }),
-  terrain: (name) => t(`${name}.name`, { defaultValue: name, ns: 'world' }),
-};
-
 export const entryName = (entry: CivilopediaEntry): string =>
-  names[entry.kind](entry.name);
+  kindName(entry.kind, entry.name);
 
 // A class with no entry of its own is a base class some entries are about (`Naval`, `CityImprovement`).
 export const className = (key: string, entries: EntriesByKey): string => {

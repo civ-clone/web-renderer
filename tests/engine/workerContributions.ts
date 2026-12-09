@@ -12,6 +12,7 @@ import './lib/seed';
 import '../../src/js/plugins';
 import {
   FixtureBlessCity,
+  FixtureMissionary,
   NAME,
   blessed,
   faith,
@@ -26,10 +27,13 @@ import {
   handleAction,
 } from '@civ-clone/ui-worker-client/Client/handleAction';
 import {
+  CivilopediaItem,
+  Contribution,
   clearContributions,
   contribute,
   contributions,
 } from '@civ-clone/ui-worker-client/contributions';
+import civilopediaData from '@civ-clone/ui-worker-client/lib/civilopedia';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'fs';
 import { Grassland } from '@civ-clone/civ1-world/Terrains';
 import { Greek, Roman } from '@civ-clone/civ1-civilization/Civilizations';
@@ -599,6 +603,102 @@ const run = async (): Promise<void> => {
       ['fixtureFaith', 'fixtureSaints'],
     ]
   );
+
+  // Its Civilopedia entries (#1821): a concept page that links to its unit, and the unit's own entry; one plugin whose
+  //  entries can't be read leaves the rest of the Civilopedia as it was.
+  {
+    const entries = civilopediaData(defaultGame),
+      concept = entries.find(({ name }) => name === 'FixtureFaithConcept'),
+      missionary = entries.find(({ name }) => name === 'FixtureMissionary');
+
+    expect(
+      "a plugin's concept page, linking to its unit, and the unit's own entry",
+      [
+        concept?.kind,
+        concept?.links,
+        concept?.requires,
+        missionary?.kind,
+        missionary?.stats === null,
+      ],
+      ['concept', [missionary?.key], [], 'unit', false]
+    );
+
+    const { error } = console,
+      errors: string[] = [];
+
+    console.error = (...args: unknown[]) => errors.push(args.join(' '));
+
+    let count: number;
+
+    try {
+      contribute('@civ-clone/ui-broken-plugin', {
+        civilopedia: () => {
+          throw new Error('broken');
+        },
+      });
+      contribute('@civ-clone/ui-odd-plugin', {
+        civilopedia: () => [
+          { Item: 'nothing', kind: 'concept' } as unknown as CivilopediaItem,
+          // A plain class listed as a unit, which has no stats to read.
+          { Item: class FixtureNotAUnit {}, kind: 'unit' },
+          // Nor as a government or an advance, which only the game's own are.
+          { Item: class FixtureNotAGovernment {}, kind: 'government' },
+          { Item: class FixtureNotAnAdvance {}, kind: 'advance' },
+          // Links that aren't a list: only this one is left out.
+          {
+            Item: class FixtureBadLinks {},
+            kind: 'concept',
+            links: FixtureMissionary,
+          } as unknown as CivilopediaItem,
+          { Item: class FixtureGoodConcept {}, kind: 'concept' },
+        ],
+      });
+
+      count = civilopediaData(defaultGame).length;
+    } finally {
+      console.error = error;
+    }
+
+    expect(
+      "a class listed as a kind it isn't is left out",
+      civilopediaData(defaultGame).some(({ name }) =>
+        [
+          'FixtureNotAUnit',
+          'FixtureNotAGovernment',
+          'FixtureNotAnAdvance',
+        ].includes(name)
+      ),
+      false
+    );
+    expect(
+      "one entry that isn't one leaves its plugin's others sent",
+      civilopediaData(defaultGame).some(
+        ({ name }) => name === 'FixtureGoodConcept'
+      ),
+      true
+    );
+    expect(
+      "a plugin whose entries can't be read, or aren't entries, is said, and the rest are sent",
+      [count >= entries.length, errors.length >= 2],
+      [true, true]
+    );
+
+    let refused = false;
+
+    try {
+      contribute('@civ-clone/ui-wrong-plugin', {
+        civilopedia: [] as unknown as Contribution['civilopedia'],
+      });
+    } catch {
+      refused = true;
+    }
+
+    expect(
+      'Civilopedia entries that are no function are refused',
+      refused,
+      true
+    );
+  }
 
   clearContributions();
 

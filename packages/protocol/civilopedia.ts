@@ -1,6 +1,6 @@
 // The Civilopedia's entries as the worker sends them (#183, #825), and what refuses a city's build item.
 
-export type CivilopediaKind =
+export type BuiltInCivilopediaKind =
   | 'advance'
   | 'age'
   | 'unit'
@@ -9,7 +9,12 @@ export type CivilopediaKind =
   | 'government'
   | 'spaceship'
   | 'tileImprovement'
-  | 'terrain';
+  | 'terrain'
+  // How something works, or what something is, rather than a thing in the game (#1821): a religion, say.
+  | 'concept';
+
+/** A built-in kind, or a game's plugin's own (#1821), which the page shows as it shows a concept. */
+export type CivilopediaKind = BuiltInCivilopediaKind | (string & {});
 
 export interface CivilopediaEntry {
   /** The save key (`RailroadAdvance`), as requirement entries name their classes: unique across kinds. */
@@ -36,6 +41,8 @@ export interface CivilopediaEntry {
    *  classes, in the rules' order. The page says each in words by its `type`.
    */
   effects: CivilopediaEffect[];
+  /** Other entries it points to, by their keys, as a game's plugin lists them for its own entries (#1821). */
+  links?: string[];
 }
 
 /**

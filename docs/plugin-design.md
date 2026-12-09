@@ -364,6 +364,13 @@ Built so far:
   entry is still listed by name under the rows. `yieldStatPill(name)` in `@civ-clone/ui-hud/components/PlayerDetails`
   draws a top-bar stat of what the empire's cities make of a yield each turn, for `playerStats`. Its own art comes with
   #1822.
+- **Civilopedia (#1821).** A plugin's worker part lists its own entries with `contribute(name, { civilopedia })`, a
+  function of the game giving each class, the kind it's listed under and the classes its page links to. A class with an
+  entry already (a unit its rules make available) keeps it, with the links added. There is a new built-in kind,
+  `concept`, for how something works or what something is. On the page, `civilopediaKinds` in
+  `packages/reports/components/lib/civilopediaKinds.ts` orders the index's sections and names each kind's entries. A
+  plugin registers its own kinds there; one nobody registered is still listed, under its own name, after the rest. Any
+  entry shows `Civilopedia.text.<key>` from the translations when there is one, and its links under "See also".
 - **City screen sections.** A plugin adds a section to the city screen through `citySections` in
   `@civ-clone/ui-city/components/lib/citySections`: a `column` (`yields` or `production`), an `order`, a `title(city)`
   and a `render(city, context)` that draws what goes under it, or nothing. The modern screen puts it at the foot of

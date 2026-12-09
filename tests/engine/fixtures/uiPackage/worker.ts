@@ -1,9 +1,10 @@
 // A test-only UI package's worker part (#1819), for `tests/engine/workerContributions.ts`: as a plugin's UI package
-//  does, it hands the worker client an action of its own and what acts on it, a notice, and a field another player's
-//  city shows, as it is imported.
+//  does, it hands the worker client an action of its own and what acts on it, a notice, a field another player's city
+//  shows, and Civilopedia entries, as it is imported.
 import City from '@civ-clone/core-city/City';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
+import Unit from '@civ-clone/core-unit/Unit';
 import contribute from '@civ-clone/ui-worker-client/contributions';
 
 export class FixtureBlessCity extends PlayerAction {}
@@ -16,6 +17,10 @@ export const saints = new Map<City, string[]>();
 
 /** What the handler was given, so the test can tell it ran. */
 export const blessed: City[] = [];
+
+/** A unit of the plugin's, and a concept page about what it does, which links to it (#1821). */
+export class FixtureMissionary extends Unit {}
+export class FixtureFaithConcept {}
 
 export const NAME = '@civ-clone/ui-test-plugin';
 
@@ -36,6 +41,10 @@ contribute(NAME, {
       (ctx, city: City) =>
         new Notification('fixture.blessed', { city: city.name() }),
     ],
+  ],
+  civilopedia: () => [
+    { Item: FixtureFaithConcept, kind: 'concept', links: [FixtureMissionary] },
+    { Item: FixtureMissionary, kind: 'unit' },
   ],
   foreign: {
     City: {
