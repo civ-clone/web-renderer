@@ -159,7 +159,8 @@ export type WorkerRules = {
   /**
    * The computer players with an audience waiting with `person`, as the game holds them, asked at each of the person's
    *  hand-overs and heard with those `audienceEvents` asked for. Read from the game, so a save keeps them. None by
-   *  default. Civ1's computer players wait for one to make a call to war, until it lapses.
+   *  default. Civ1's computer players wait for one to make a call to war, until it lapses; Civ2's for each audience
+   *  they've asked for and not had.
    */
   audiencesWaiting?: (person: Player) => Player[];
   /**
@@ -196,6 +197,13 @@ export type WorkerRules = {
     } | null;
     // Whether the offer is still open: the rules may answer it themselves in the same move (a war that follows).
     pending: (perpetrator: Player, victim: Player) => boolean;
+    // The offers still open to `victim`, as the game keeps them: asked at each of its hand-overs, so one open when the
+    //  game was saved is asked after a load.
+    open?: (victim: Player) => {
+      perpetrator: Player;
+      victim: Player;
+      alliance: boolean;
+    }[];
     accept: (perpetrator: Player, victim: Player) => void;
     decline: (perpetrator: Player, victim: Player) => void;
   };

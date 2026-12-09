@@ -41,7 +41,8 @@ process.on('exit', (code: number): void => {
 });
 
 // On to start with, sorted as `on` sorts: the three fixes, since #1597 the fixed research costs (#1072), the ages
-//  (#1076) and the research cost by age (#1077), and a city asking after each unit (#1828).
+//  (#1076) and the research cost by age (#1077), a city asking after each unit (#1828), and the war offered only on
+//  civilizations met (#1085).
 const ENHANCED = [
     'civ2-enhanced:ages',
     'civ2-enhanced:attitude-drift',
@@ -50,6 +51,7 @@ const ENHANCED = [
     'civ2-enhanced:research-cost-by-age',
     'civ2-enhanced:treaty-breaking',
     'civ2-enhanced:units-dont-repeat',
+    'civ2-enhanced:war-menu-met',
   ],
   // Off to start with: the barbarian and score corrections (M2e), the computer players’ launch wait (M2e part 2), and a
   //  new city building nothing (#1828).

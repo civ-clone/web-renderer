@@ -69,4 +69,8 @@ i18next.addResources('en', 'ruleset', {
     'A city that finishes a unit asks what to build next',
   'civ2-enhanced.units-dont-repeat.description':
     'In the original, a city keeps building the same unit, whatever it is, until you change it. Whichever you choose, you can have a city carry on by locking its production.',
+  'civ2-enhanced.war-menu-met.name':
+    'In talks, you can offer to declare war only on civilizations you’ve met',
+  'civ2-enhanced.war-menu-met.description':
+    'In the original, the favours you can offer include war on every other civilization, even one you’ve never met.',
 });
