@@ -468,7 +468,7 @@ if (scenario !== null) {
     problems = (found: Inventory): string[] => [
       ...found.civ1Rules.map((id) => `rule ${id}`),
       ...found.advances
-        .filter((name) => name === 'Religion')
+        .filter((name) => name === 'ReligionAdvance')
         .map((name) => `advance ${name}`),
       ...found.terrains
         .filter((name) => ['Arctic', 'River'].includes(name))
@@ -516,7 +516,7 @@ if (scenario !== null) {
     'as is civ2 with Civ1’s improvements, science, spaceship and units added: Civ1 rules and Religion (Civ1’s units, improvements, Wonders and, since civ2-spaceship, spaceship parts are base classes civ2 builds too)',
     [
       problems(content).some((problem) => problem.startsWith('rule civ1-')),
-      problems(content).includes('advance Religion'),
+      problems(content).includes('advance ReligionAdvance'),
     ],
     [true, true]
   );

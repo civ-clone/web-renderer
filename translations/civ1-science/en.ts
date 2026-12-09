@@ -60,7 +60,7 @@ i18next.addResources(
     'Railroad.name': 'Railroad',
     'Recycling.name': 'Recycling',
     'Refining.name': 'Refining',
-    'Religion.name': 'Religion',
+    'ReligionAdvance.name': 'Religion',
     'Robotics.name': 'Robotics',
     'Rocketry.name': 'Rocketry',
     'SpaceFlight.name': 'Space Flight',

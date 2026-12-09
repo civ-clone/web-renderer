@@ -37,7 +37,7 @@
     "@civ-clone/core-civilization": "^0.1.9",
     "@civ-clone/core-client": "^0.1.4",
     "@civ-clone/core-data-client": "^0.1.2",
-    "@civ-clone/core-data-object": "^0.1.19",
+    "@civ-clone/core-data-object": "^0.1.20",
     "@civ-clone/core-difficulty": "^0.1.0",
     "@civ-clone/core-diplomacy": "^0.1.9",
     "@civ-clone/core-engine": "^0.1.6",
