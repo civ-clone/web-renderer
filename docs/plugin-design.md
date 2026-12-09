@@ -103,9 +103,16 @@ Each package declares its part:
   names (`University`, `Communism`, `Fortified`), told apart in saves by a `static type` only. Each is renamed so
   its class name is its type name, and the rule then holds for everything, not only for plugins. A save names
   classes by type, so the classes that already have a `static type` keep loading; `Religion` has none, so old saves
-  need its old name kept as an alias. Nothing does that today: `ClassRegistry` knows one type name for a class, so
-  an alias is a small new published API of its own, built before the first rename. Translations, sprites and the Civilopedia follow the class name and move with
+  need its old name kept as an alias. Translations, sprites and the Civilopedia follow the class name and move with
   it.
+- **Built (#1873):** `core-data-object` 0.1.20 gives `ClassRegistry` aliases (`static aliases`, `alias()`), and
+  `base-science-advance-religion` 0.1.1 makes the advance `ReligionAdvance`, with `aliases = ['Religion']`. Its old
+  `./Religion` export is the same class, so no rules package changed. The load suite loads a save naming `Religion`.
+- **So `Religion` stays taken in a save** wherever the advance is in the game: the alias means a save's `Religion` is
+  the advance, and `ClassRegistry` refuses a class of that name beside it. The plugin's core may still call its
+  concept `Religion` in code, but nothing a save names may be called that: a base class saves never name isn't
+  registered, and anything that is gets a name of its own (`Buddhism`, `ReligionState`). The composition test above
+  catches a mistake, as registering it would throw.
 
 ## 4. Add-ons (#1817)
 
