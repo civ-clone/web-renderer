@@ -876,3 +876,13 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
 - **Nothing else moves:** every checksum, state hash, DTO hash, count and random-call count is as it was. No city
   is lost in the first 50 turns of the conformance game. `client-transcript.json` passes unchanged and isn't
   re-recorded.
+
+## Accepted change: one event for each change of a civilization's capital (#460)
+
+- **Rules (1286 → 1288 at every checkpoint):** civ1-city-improvement 0.1.21 adds
+  `city-improvement/destroyed/palace-changed` (core-city-improvement 0.1.9's improvement `Destroyed` rule, counted
+  with core-city's `Destroyed` by class name) and `city/lost/palace-changed`, from base-city-improvement-rules 0.1.1's
+  `capitalChanged`: `Destroyed` 18 → 19, `Lost` 6 → 7. The move-capital rule now emits `palace:changed` too, in place.
+- **Nothing else moves:** every checksum, state hash, DTO hash, count and random-call count is as it was. Each
+  player's first Palace now raises `palace:changed`, which only sends cities, and the patches aren't in the
+  checksums. `client-transcript.json` passes unchanged and isn't re-recorded.
