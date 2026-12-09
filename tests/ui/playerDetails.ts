@@ -8,8 +8,11 @@ import './lib/interfaces';
 import './lib/artPacks';
 
 import { Player, PlayerAction } from '@civ-clone/ui-protocol/types';
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import statPill from '@civ-clone/ui-component-stat-pill/StatPill';
 import PlayerDetails, {
   PlayerDetailsReports,
+  playerStats,
 } from '@civ-clone/ui-hud/components/PlayerDetails';
 import Transport from '@civ-clone/ui-client/Transport';
 import { confirmRevolution } from '@civ-clone/ui-hud/components/Actions/Revolution';
@@ -646,6 +649,96 @@ const run = async (): Promise<void> => {
       'a stage past the last shows the last',
       text(element, '.warming .value'),
       'Imminent'
+    );
+  }
+
+  // A game's plugin's stat (#166): drawn in its place among the built-in ones, a failing one left out and said, and
+  //  gone when the game is left.
+  {
+    const scope = new GameScope(),
+      classes = (element: HTMLElement) =>
+        Array.from(element.children)
+          .slice(1)
+          .map((child) => child.classList[child.classList.length - 1]);
+
+    const before = classes(build(player()));
+
+    scope.register(playerStats, 'fixtureFaith', {
+      order: 45,
+      pill: ({ player }) =>
+        statPill({
+          className: 'fixture-faith',
+          label: 'Faith',
+          value: String(player.cities.length),
+        }),
+    });
+    scope.register(playerStats, 'fixtureBroken', {
+      order: 5,
+      pill: () => {
+        throw new Error('broken');
+      },
+    });
+
+    const { error } = console,
+      errors: string[] = [];
+
+    console.error = (...args: unknown[]) => errors.push(args.join(' '));
+
+    let element: HTMLElement;
+
+    try {
+      element = build(player());
+    } finally {
+      console.error = error;
+    }
+
+    expect(
+      "a plugin's stat comes in its place, after the treasury",
+      Array.from(element.children)
+        .map((child) => child.classList.contains('fixture-faith'))
+        .indexOf(true) ===
+        Array.from(element.children).indexOf(element.querySelector('.gold')!) +
+          1,
+      true
+    );
+    expect(
+      'a stat that fails is said, and left out',
+      errors.some((line) => line.includes('fixtureBroken')),
+      true
+    );
+
+    let refused = false;
+
+    try {
+      scope.register(playerStats, 'fixtureUndrawn', { order: 46 });
+    } catch {
+      refused = true;
+    }
+
+    expect(
+      "a plugin's stat with nothing to draw it is refused",
+      refused && !playerStats.has('fixtureUndrawn'),
+      true
+    );
+
+    scope.dispose();
+
+    expect(
+      "leaving the game takes the plugin's stats out",
+      classes(build(player())),
+      before
+    );
+    expect(
+      'the built-in stats, in their order',
+      playerStats.entries().map(([id, { order }]) => `${id}:${order}`),
+      [
+        'research:10',
+        'age:20',
+        'warming:30',
+        'treasury:40',
+        'government:50',
+        'tradeRates:60',
+      ]
     );
   }
 

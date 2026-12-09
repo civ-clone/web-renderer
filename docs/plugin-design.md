@@ -351,7 +351,12 @@ Built so far:
   both. The keys and the Game menu read them as they're used, and `openReport` logs one that fails to open. A key is
   checked against every other kind (`keyTaken` in `gameKeys.ts`, which each key registry lists its keys to), so a
   report's key and a unit order's can't clash either way. Not yet: How to play lists only the built-in reports' keys, a
-  plugin's window has no eyebrow key, and the HUD's Science and Trade pills name F6 and F5 themselves.
+  plugin's window has no eyebrow key.
+- **HUD player stats.** The top bar's stats take their order from `playerStats` in
+  `@civ-clone/ui-hud/components/PlayerDetails`: research 10, age 20, warming 30, treasury 40, government 50, trade rates
+  60. A plugin's stat draws its own pill from the player (`statPill` does the drawing); one that fails is logged and
+  left out. The built-in ones are still drawn by `PlayerDetails` from the totals they share, and only take their place
+  from the registry. The Science and Trade pills open their reports through `openReport`, with the reports' own keys.
 
 ## 8. Yields, the Civilopedia and art (#1820, #1821, #1822)
 
