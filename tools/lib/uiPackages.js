@@ -148,7 +148,11 @@ const uiPackageFiles = (packages, cssDir) => {
     pageParts: `// Written by \`buildPluginList.js\` (#1823): the UI packages' page parts, which \`frontend.ts\` hands the game.
 ${[
   "import { UiPagePart } from '@civ-clone/ui-game/lib/uiPackages';",
-  ...withPage.map(({ page }, index) => `import page${index} from '${page}';`),
+  // Without a `.ts` extension, which TypeScript won't take in an import; the bundler finds the file either way.
+  ...withPage.map(
+    ({ page }, index) =>
+      `import page${index} from '${page.replace(/\.tsx?$/, '')}';`
+  ),
 ].join('\n')}
 
 export const uiPageParts: { [name: string]: UiPagePart } = {${withPage

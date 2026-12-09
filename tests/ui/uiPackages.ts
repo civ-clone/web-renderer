@@ -179,10 +179,11 @@ const run = async (): Promise<void> => {
     css.includes('.fixture-ui-package') && css.includes('.second-ui-package')
   );
   check(
-    'and the page list names only the package with a page part',
+    'and the page list names only the package with a page part, imported without a .ts TypeScript would refuse',
     files.pageParts.includes(JSON.stringify(NAME)) &&
       !files.pageParts.includes('ui-second-test-plugin') &&
-      (files.pageParts.match(/^import page\d+ from/gm) ?? []).length === 1
+      (files.pageParts.match(/^import page\d+ from/gm) ?? []).length === 1 &&
+      !/^import page\d+ from '[^']*\.tsx?';$/m.test(files.pageParts)
   );
 
   // Built into the page beside its own code, the package's imports are the page's own modules, not copies: a copy of a

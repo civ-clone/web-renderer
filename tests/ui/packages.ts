@@ -4,7 +4,13 @@
 //  however far round. Each interface is a package of its own: nothing depends on one, it depends on nothing that puts
 //  the page together (`game`), and only civ.one's own list of them (`src/js/interfaces.ts`) imports them.
 
-import { existsSync, readFileSync, readdirSync } from 'fs';
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+} from 'fs';
 import { join, relative } from 'path';
 import {
   packageOf,
@@ -879,6 +885,22 @@ expect(
   false
 );
 
+// A package's JavaScript, for a UI package from outside that ships no TypeScript.
+const scriptsUnder = (dir: string): string[] =>
+  readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+
+    if (name === 'node_modules') {
+      return [];
+    }
+
+    return statSync(path).isDirectory()
+      ? scriptsUnder(path)
+      : /\.[cm]?js$/.test(path)
+      ? [path]
+      : [];
+  });
+
 // A UI package from outside this repository (#1823), and the test one beside the suites: it reaches the frontend only
 //  through what a package here exports, its published surface, and only as a peer, so that the page has one copy of
 //  each module (a second registry would be one the page never reads). Installed ones are found as the build finds them.
@@ -887,8 +909,12 @@ const { uiPackagesIn } = require('../../tools/lib/uiPackages'),
     join(root, 'tests/engine/fixtures/uiPackage'),
     ...(existsSync(join(root, 'node_modules/@civ-clone'))
       ? readdirSync(join(root, 'node_modules/@civ-clone'))
-          .filter((name) => !name.startsWith('ui-'))
           .map((name) => join(root, 'node_modules/@civ-clone', name))
+          // Not this repository's own packages, which are linked in from packages/.
+          .filter(
+            (directory) =>
+              !realpathSync(directory).startsWith(join(root, 'packages') + '/')
+          )
       : []),
   ].filter(
     (directory) => uiPackagesIn([directory], () => true).packages.length > 0
@@ -908,37 +934,38 @@ expect(
       ) as Manifest & { peerDependencies?: { [name: string]: string } },
       label = manifest.name;
 
-    return sourcesUnder(directory).flatMap((path) =>
-      specifiersOf(readFileSync(path, 'utf8'))
-        .filter((spec) => spec.startsWith(scope))
-        .flatMap((spec) => {
-          const [, name, ...rest] = spec.split('/'),
-            folder = name!.slice('ui-'.length),
-            dependency = `@civ-clone/${name}`,
-            subpath = rest.length === 0 ? '.' : `./${rest.join('/')}`,
-            exported = Object.keys(manifests[folder]?.exports ?? {}),
-            problems: string[] = [];
+    return [...sourcesUnder(directory), ...scriptsUnder(directory)].flatMap(
+      (path) =>
+        specifiersOf(readFileSync(path, 'utf8'))
+          .filter((spec) => spec.startsWith(scope))
+          .flatMap((spec) => {
+            const [, name, ...rest] = spec.split('/'),
+              folder = name!.slice('ui-'.length),
+              dependency = `@civ-clone/${name}`,
+              subpath = rest.length === 0 ? '.' : `./${rest.join('/')}`,
+              exported = Object.keys(manifests[folder]?.exports ?? {}),
+              problems: string[] = [];
 
-          if (!names.includes(folder) || !exported.includes(subpath)) {
-            problems.push(
-              `${label} imports ${spec}, which no package here exports`
-            );
-          }
+            if (!names.includes(folder) || !exported.includes(subpath)) {
+              problems.push(
+                `${label} imports ${spec}, which no package here exports`
+              );
+            }
 
-          if (!(dependency in (manifest.peerDependencies ?? {}))) {
-            problems.push(
-              `${label} imports ${dependency} without a peer on it`
-            );
-          }
+            if (!(dependency in (manifest.peerDependencies ?? {}))) {
+              problems.push(
+                `${label} imports ${dependency} without a peer on it`
+              );
+            }
 
-          if (dependency in (manifest.dependencies ?? {})) {
-            problems.push(
-              `${label} depends on ${dependency}: a copy of its own, which the page never reads`
-            );
-          }
+            if (dependency in (manifest.dependencies ?? {})) {
+              problems.push(
+                `${label} depends on ${dependency}: a copy of its own, which the page never reads`
+              );
+            }
 
-          return problems;
-        })
+            return problems;
+          })
     );
   }),
   []
