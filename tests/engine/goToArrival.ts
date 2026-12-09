@@ -142,6 +142,21 @@ const negotiated = (rival: Player): boolean =>
         interaction.isBetween(rival, humanPlayer!)
     );
 
+// Whether talks with `rival` have started, given time to: the client opens them on its chain of talks
+//  (`Talks.pending`), behind any still under way, so on a busy machine they can start after `settle`'s 50ms.
+const talksStart = async (
+  rival: Player,
+  ms: number = 5000
+): Promise<boolean> => {
+  const deadline = Date.now() + ms;
+
+  while (!negotiated(rival) && Date.now() < deadline) {
+    await settle();
+  }
+
+  return negotiated(rival);
+};
+
 // The tiles the UI has been sent `unit`'s `name` actions for, since `from`: from the unit's `actionsForNeighbours`, as
 //  the arrow keys and `HaltedUnits` read them.
 const actionTargetsSent = (
@@ -406,7 +421,7 @@ const order = async (): Promise<void> => {
 
   check(
     '4. First contact on GoTo',
-    negotiated(goToRival) && goToDiplomat.tile() === contactEnd,
+    (await talksStart(goToRival)) && goToDiplomat.tile() === contactEnd,
     `Diplomat ${describeTile(contactStart)} -> ${describe(
       goToDiplomat
     )}; negotiation started: ${negotiated(goToRival)}`
@@ -418,7 +433,7 @@ const order = async (): Promise<void> => {
 
   check(
     '4. First contact moved by hand (control)',
-    negotiated(manualRival) &&
+    (await talksStart(manualRival)) &&
       manualDiplomat.tile() === offset(manualStart, 4, 0),
     `Diplomat ${describeTile(manualStart)} -> ${describe(
       manualDiplomat
