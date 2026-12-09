@@ -596,6 +596,59 @@ const run = async (): Promise<void> => {
     ['talks over', 'perform']
   );
 
+  // Two orders waiting on the same talks: the first to go on meets someone too, and the second waits for those talks
+  //  as well, not only for those it was waiting on.
+  const meetingAgain: any = {
+    ...meeting,
+    id: () => 'unit-3',
+    actions: () => [
+      {
+        sourceClass: () => ({ name: 'Move' }),
+        perform: () => {
+          record('perform(meets again)');
+          heldTalks.metOnTheWay.add(player as any);
+        },
+      },
+    ],
+  };
+
+  player.actions = () => [
+    new ActiveUnit(player, meeting),
+    new ActiveUnit(player, meetingAgain),
+    new ActiveUnit(player, unit),
+  ];
+  events.length = 0;
+
+  const first = handleAction(talksCtx, { ...moved, id: 'unit-2' });
+
+  await new Promise((resolve) => setTimeout(resolve, 5));
+
+  const thenMeets = handleAction(talksCtx, { ...moved, id: 'unit-3' }),
+    last = handleAction(talksCtx, moved);
+
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  heldTalks.end();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  expect(
+    'an order waits for talks begun while it was waiting',
+    untimed(events.splice(0)).filter((event) => !event.startsWith('patches.')),
+    [
+      'perform(meets)',
+      'talks open',
+      'talks over',
+      'perform(meets again)',
+      'talks open',
+    ]
+  );
+
+  heldTalks.end();
+  await Promise.all([first, thenMeets, last]);
+  expect(
+    'and is carried out once they are over',
+    untimed(events.splice(0)).filter((event) => !event.startsWith('patches.')),
+    ['talks over', 'perform']
+  );
+
   // Through the client, as the action listener calls it: its `handleAction` settles when the handler does.
   Object.defineProperty(Talks.prototype, 'pending', {
     get() {
