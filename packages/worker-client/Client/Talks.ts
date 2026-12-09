@@ -288,7 +288,7 @@ export class Talks {
           this.#context.rules,
           this.#context.interactions,
           this.#context.turn
-        ) && this.#context.clients.getByPlayer(player) instanceof AIClient
+        ) && this.#isComputer(player)
     );
 
     await talkedTo.reduce(
@@ -298,6 +298,18 @@ export class Talks {
     );
 
     return talkedTo;
+  }
+
+  // Whether a computer player plays `player`. One with no client at all, which the registry throws for, is not one to
+  //  talk to either, and is no reason for the order that met them to fail.
+  #isComputer(player: Player): boolean {
+    try {
+      return this.#context.clients.getByPlayer(player) instanceof AIClient;
+    } catch (error) {
+      console.warn(error);
+
+      return false;
+    }
   }
 
   // Gold given or taken in the talks moves without an event to say so (`civ1-diplomacy`'s `give`), so the player's

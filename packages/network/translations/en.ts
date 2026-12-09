@@ -12,6 +12,8 @@ i18next.addResources('en', 'default', {
   'Network.Host.about':
     'Send this link to the players you want in your game, then start it. Whoever has joined when the game starts plays in a computer player’s place. Continue and Load game don’t bring them in yet.',
   'Network.Host.copy': 'Copy',
+  'Network.Host.failed':
+    'A game for other players couldn’t be opened just now, so there is no link to send. Load the page again to try once more.',
   'Network.Host.joined_zero': 'Nobody has joined yet.',
   'Network.Host.joined_one': '{{count, number}} player has joined.',
   'Network.Host.joined_other': '{{count, number}} players have joined.',

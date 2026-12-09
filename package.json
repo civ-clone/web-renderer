@@ -28,6 +28,7 @@
     "test:active-unit": "node tools/run-suite.js ui activeUnit",
     "test:host-games": "node tools/run-suite.js ui hostGames",
     "test:guest-worker": "node tools/run-suite.js ui guestWorker",
+    "test:join-game": "node tools/run-suite.js ui joinGame",
     "test:orders-across-turns": "node tools/run-suite.js ui ordersAcrossTurns",
     "test:join-city": "node tools/run-suite.js engine joinCity",
     "test:renamed-city": "node tools/run-suite.js engine renamedCity",

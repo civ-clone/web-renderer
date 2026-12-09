@@ -95,6 +95,16 @@ export const onNewGameWay = (listener: () => void): (() => void) => {
   return (): void => void newGameListeners.delete(listener);
 };
 
+let startingNewGame = false;
+
+/** Says a new game that was chosen is being started, or no longer is: between the last question and the menu going. */
+export const newGameStarting = (starting: boolean): void => {
+  startingNewGame = starting;
+};
+
+/** Whether a new game that was chosen is being started: nothing is asked any more, and the menu has yet to go. */
+export const isNewGameStarting = (): boolean => startingNewGame;
+
 /** Asks which new game to start, as the menu's own item does. Whether there was a menu to ask. */
 export const openNewGame = (): boolean => {
   const ask = newGame;

@@ -4,9 +4,85 @@ import { t } from 'i18next';
 import { HostedGuests } from '../hostGames';
 import {
   canOpenNewGame,
+  isNewGameStarting,
   onNewGameWay,
   openNewGame,
 } from '@civ-clone/ui-client/lib/mainMenu';
+
+// The one watch there is for the host backing out, stopped before another begins.
+let stopWatching: (() => void) | null = null;
+
+// How long after a window that asked has closed with none open before the host is taken to have backed out: the next
+//  question may wait on the engine before it opens.
+const BACKED_OUT_AFTER = 1500;
+
+// Once the host has been asked which game, tells `hosted` if it backs out of choosing one: the windows that ask have
+//  all closed, no game chosen is being started, and the menu is still there to be asked again. Nothing is said after
+//  that: a question that slow to open leaves them told the host is waiting until the game itself arrives.
+const backedOut = (hosted: HostedGuests): void => {
+  let checking: ReturnType<typeof setTimeout> | null = null;
+
+  const later = (): void => {
+      if (checking !== null) {
+        clearTimeout(checking);
+      }
+
+      checking = setTimeout(check, BACKED_OUT_AFTER);
+    },
+    stop = (): void => {
+      watching.disconnect();
+      stopWay();
+
+      if (checking !== null) {
+        clearTimeout(checking);
+      }
+
+      if (stopWatching === stop) {
+        stopWatching = null;
+      }
+    },
+    check = (): void => {
+      checking = null;
+
+      // Being started: looked at again in a while, as nothing closes when that ends.
+      if (isNewGameStarting()) {
+        later();
+
+        return;
+      }
+
+      // Still being asked: looked at again when that window closes. The bar that says what is waited for is no
+      //  question, and stays on the page when it is hidden.
+      if (document.querySelector('dialog[open]:not(.loading)') !== null) {
+        return;
+      }
+
+      stop();
+      hosted.waiting();
+    },
+    // A window that closes is taken off the page there and then, so nothing on the page hears it close: what leaves
+    //  the page is watched for.
+    watching = new MutationObserver((records): void => {
+      if (
+        records.some(({ removedNodes }) =>
+          [...removedNodes].some((node) => node.nodeName === 'DIALOG')
+        )
+      ) {
+        later();
+      }
+    }),
+    // A game chosen: the menu that was asked has gone.
+    stopWay = onNewGameWay((): void => {
+      if (!canOpenNewGame()) {
+        stop();
+      }
+    });
+
+  stopWatching?.();
+  stopWatching = stop;
+
+  watching.observe(document.body, { childList: true, subtree: true });
+};
 
 /**
  * What the host of a game for players somewhere else sees before starting it (#162): the link to send them, and who
@@ -18,7 +94,17 @@ export class HostWindow extends NotificationWindow {
 
   /** Shows the window for `hosted`, or the one already showing. */
   static show(hosted: HostedGuests): void {
-    HostWindow.#open ??= new HostWindow(hosted);
+    if (HostWindow.#open !== null) {
+      return;
+    }
+
+    HostWindow.#open = new HostWindow(hosted);
+
+    // Back at the link with no game started: whoever was told a game was being set up is told it isn't, as when the
+    //  host backed out of choosing one.
+    if (canOpenNewGame()) {
+      hosted.waiting();
+    }
   }
 
   #start: () => void;
@@ -60,6 +146,7 @@ export class HostWindow extends NotificationWindow {
 
         if (openNewGame()) {
           hosted.settingUp();
+          backedOut(hosted);
         }
       };
 
