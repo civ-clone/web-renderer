@@ -242,6 +242,8 @@ const generated = ['src/js/plugins.ts', 'src/js/pluginSets.ts'],
           ...sourcesUnder(join(root, 'src')).filter(
             (path) => !generated.some((file) => path === join(root, file))
           ),
+          // The test UI package (#1823), which uses what a plugin from outside builds on: the published surface.
+          ...sourcesUnder(join(root, 'tests/engine/fixtures/uiPackage')),
         ].flatMap((path) =>
           specifiersOf(readFileSync(path, 'utf8'))
             .filter(
@@ -875,6 +877,71 @@ expect(
   'the frontend is all in packages',
   existsSync(join(root, 'src/js/UI')),
   false
+);
+
+// A UI package from outside this repository (#1823), and the test one beside the suites: it reaches the frontend only
+//  through what a package here exports, its published surface, and only as a peer, so that the page has one copy of
+//  each module (a second registry would be one the page never reads). Installed ones are found as the build finds them.
+const { uiPackagesIn } = require('../../tools/lib/uiPackages'),
+  outsideUiPackages: string[] = [
+    join(root, 'tests/engine/fixtures/uiPackage'),
+    ...(existsSync(join(root, 'node_modules/@civ-clone'))
+      ? readdirSync(join(root, 'node_modules/@civ-clone'))
+          .filter((name) => !name.startsWith('ui-'))
+          .map((name) => join(root, 'node_modules/@civ-clone', name))
+      : []),
+  ].filter(
+    (directory) => uiPackagesIn([directory], () => true).packages.length > 0
+  );
+
+expect(
+  'the test UI package outside packages/ is found',
+  outsideUiPackages.includes(join(root, 'tests/engine/fixtures/uiPackage')),
+  true
+);
+
+expect(
+  'a UI package from outside imports only what a package here exports, each one it names as a peer, never a dependency',
+  outsideUiPackages.flatMap((directory) => {
+    const manifest = JSON.parse(
+        readFileSync(join(directory, 'package.json'), 'utf8')
+      ) as Manifest & { peerDependencies?: { [name: string]: string } },
+      label = manifest.name;
+
+    return sourcesUnder(directory).flatMap((path) =>
+      specifiersOf(readFileSync(path, 'utf8'))
+        .filter((spec) => spec.startsWith(scope))
+        .flatMap((spec) => {
+          const [, name, ...rest] = spec.split('/'),
+            folder = name!.slice('ui-'.length),
+            dependency = `@civ-clone/${name}`,
+            subpath = rest.length === 0 ? '.' : `./${rest.join('/')}`,
+            exported = Object.keys(manifests[folder]?.exports ?? {}),
+            problems: string[] = [];
+
+          if (!names.includes(folder) || !exported.includes(subpath)) {
+            problems.push(
+              `${label} imports ${spec}, which no package here exports`
+            );
+          }
+
+          if (!(dependency in (manifest.peerDependencies ?? {}))) {
+            problems.push(
+              `${label} imports ${dependency} without a peer on it`
+            );
+          }
+
+          if (dependency in (manifest.dependencies ?? {})) {
+            problems.push(
+              `${label} depends on ${dependency}: a copy of its own, which the page never reads`
+            );
+          }
+
+          return problems;
+        })
+    );
+  }),
+  []
 );
 
 if (failures.length > 0) {

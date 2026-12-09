@@ -14,6 +14,7 @@
     "./Game": "./Game.ts",
     "./Plugins": "./Plugins.ts",
     "./answer": "./answer.ts",
+    "./contributions": "./contributions.ts",
     "./workerRules": "./workerRules.ts"
   },
   "peerDependencies": {

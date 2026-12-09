@@ -23,7 +23,8 @@
   },
   "exports": {
     "./app/startFailure": "./app/startFailure.ts",
-    "./bootstrap": "./bootstrap.ts"
+    "./bootstrap": "./bootstrap.ts",
+    "./lib/uiPackages": "./lib/uiPackages.ts"
   },
   "peerDependencies": {
     "@civ-clone/core-data-object": "^0.1.19",

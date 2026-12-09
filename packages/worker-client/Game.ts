@@ -63,6 +63,7 @@ import workerRules from './workerRules';
 import City from '@civ-clone/core-city/City';
 import { instance as rubbleInstance } from './lib/rubble';
 import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
+import { setGameUiPackages } from './lib/gameUiPackages';
 
 export interface IGame {
   start(): void;
@@ -212,6 +213,7 @@ export class Game implements IGame {
     }
 
     this.#composition = chosen;
+    setGameUiPackages(chosen.ui);
 
     return chosen;
   }

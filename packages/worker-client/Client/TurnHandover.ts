@@ -20,6 +20,7 @@ import Unit from '@civ-clone/core-unit/Unit';
 import { ClientContext, Disposer, Registries } from './ClientContext';
 import { filterToReference } from './refs';
 import { describeError } from '../answer';
+import { gameUiPackages } from '../lib/gameUiPackages';
 
 export type TurnHandoverContext = Pick<
   ClientContext,
@@ -154,7 +155,8 @@ export class TurnHandover {
         payload,
         this.#context.turn,
         this.#context.year,
-        this.#context.difficulties.entries()[0] ?? null
+        this.#context.difficulties.entries()[0] ?? null,
+        gameUiPackages()
       ).toPlainObject((object: any) =>
         object === payload ? object : filter(object)
       )

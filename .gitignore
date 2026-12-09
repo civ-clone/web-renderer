@@ -216,6 +216,10 @@ src/js/pluginSets.ts
 src/js/pluginSets.ts.*.tmp
 src/js/addOns.ts
 src/js/addOns.ts.*.tmp
+src/js/uiPackages.ts
+src/js/uiPackages.ts.*.tmp
+src/css/_plugins.scss
+src/css/_plugins.scss.*.tmp
 src/js/translations.ts.*.tmp
 .dist/*
 build.json

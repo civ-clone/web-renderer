@@ -55,6 +55,8 @@ export type Composition = {
   also: string[];
   /** Every plugin of the game and its version: the set's, the add-ons' and the rest. */
   manifest: PluginManifest;
+  /** The UI packages the game has (#1823), in name order: the page starts their page parts. */
+  ui: string[];
   /**
    * Imports them all, the set's first and in its own order, then its worker rules, then the worker part of each UI
    *  package the game has (#1819). Once is enough.
@@ -85,10 +87,11 @@ export type Plugins = {
 /** The sets as `buildPluginList.js` writes them: what each loads, in order, and a loader for each plugin. */
 export type PluginSetData = {
   /**
-   * The UI packages with a worker part (#1819), in name order: each is part of any game that has every package it
-   *  waits for (`when`), and its part (`worker`, a loader's name) is loaded after the set's worker rules.
+   * The UI packages (#1819, #1823), in name order: each is part of any game that has every package it waits for
+   *  (`when`), and its worker part, where it has one (`worker`, a loader's name), is loaded after the set's worker
+   *  rules. The page is told which a game has (`Composition.ui`), and starts their page parts itself.
    */
-  ui?: { name: string; when: string[]; worker: string }[];
+  ui?: { name: string; when: string[]; worker?: string }[];
   loaders: { [name: string]: () => Promise<unknown> };
   sets: {
     id: string;
@@ -158,10 +161,14 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
         Promise.resolve()
       ),
     // The worker parts of the UI packages a game that has `present` has (#1819), in name order.
+    uiIn = (present: Set<string>) =>
+      (data.ui ?? []).filter(({ when }) =>
+        when.every((name) => present.has(name))
+      ),
     uiWorkers = (present: Set<string>): string[] =>
-      (data.ui ?? [])
-        .filter(({ when }) => when.every((name) => present.has(name)))
-        .map(({ worker }) => worker),
+      uiIn(present).flatMap(({ worker }) =>
+        typeof worker === 'string' ? [worker] : []
+      ),
     sets = data.sets.map(
       ({
         id,
@@ -360,6 +367,7 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
       set,
       addOns: ids,
       also,
+      ui: uiIn(present).map(({ name }) => name),
       // The set's own where there is nothing more, as it always was; with more, in an order that is the same in
       //  every browser, whatever its language.
       manifest:
@@ -434,6 +442,8 @@ export const composition = (
     addOns: [],
     also: [],
     manifest: set.manifest,
+    // Rules handed in alone bring no UI packages.
+    ui: [],
     load: set.load,
   };
 };

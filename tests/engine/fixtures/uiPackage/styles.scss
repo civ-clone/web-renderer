@@ -1,0 +1,4 @@
+// The test-only UI package's styles (#1823): taken into the page's stylesheet with the package.
+.fixture-ui-package {
+  color: var(--ui-accent);
+}
