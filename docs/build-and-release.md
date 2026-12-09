@@ -214,7 +214,7 @@ What an entry contains:
   (`Co-Authored-By:`, `Claude-Session:`, `Signed-off-by:` and the like), so a
   closing `Note: …` stays and a `release:` subject is never mistaken for one.
   A paragraph that is only `Closes #nn.` is dropped too. So a commit
-  message *is* its release note, and is worth writing for a player as well as a
+  message _is_ its release note, and is worth writing for a player as well as a
   reviewer. `npm run test:changelog` covers the shapes.
 - **External changes** compare the `@civ-clone` packages resolved in the
   lockfile at the commit and its parent — `pnpm-lock.yaml`, or `yarn.lock` for
@@ -310,6 +310,23 @@ git push
 
 Build first, on the commit being released. `update.sh` copies over the old
 `dist/` without deleting anything.
+
+## Previewing a pull request
+
+`.github/workflows/preview.yml` puts a pull request's build at `https://civ.pixolium.co.uk/b/pr-<number>/`, so it can
+be tried from somewhere else before it merges. It has nothing to do with civ.one.
+
+- Run it by hand from the Actions tab or with `gh workflow run preview.yml --ref main -f pull_request=<number>`.
+  Always from `main`: the `preview` environment, which holds the server's key, refuses any other ref.
+- It builds nothing. It takes the build the Test workflow kept for the pull request's newest commit (three days), so
+  that run's build job has to have passed first, and the build is of the pull request merged with `main` as it was when Test ran.
+- Each run asks for approval before it uploads. Read a pull request from a fork before approving: its scripts
+  are then served from that hostname, beside every other preview.
+- None of the pull request's code runs in this workflow. Keep it that way: no checkout, install or script of a
+  branch's here, where a run is on `main`'s ref and shares its caches with the deploy.
+- On the server the key belongs to `civ-deploy` and is tied to `rrsync -wo /srv/civ-pixolium/b`, so it can only write
+  under that folder. `PREVIEW_SSH_KEY` (secret) and `PREVIEW_KNOWN_HOSTS` (variable) are the environment's.
+- A merged pull request's folder stays until I remove it on the server.
 
 ## Rewrite recommendations
 
