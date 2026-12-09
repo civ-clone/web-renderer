@@ -269,7 +269,8 @@ export const handleSellImprovement: ActionHandler<PlayerAction<City>> = async (
 
   playerTreasury.sell(cityImprovement);
 
-  // Selling the Palace changes every city's corruption, so every city goes again (#460 would say when).
+  // Every city: what an improvement does for other cities is the rules' to say, and some reach them all, a Palace by
+  //  corruption (#460) and, in Civ2, an Airport by the capital link and trade routes.
   ctx.patches.playerObject(playerTreasury);
   ctx.cities
     .getByPlayer(ctx.player())

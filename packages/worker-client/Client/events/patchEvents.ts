@@ -366,6 +366,14 @@ export const registerPatchEvents = (
     }
   );
 
+  // A capital moved or lost changes every one of the player's cities' corruption, so they all go again (#460): a Palace
+  //  built, sold, sabotaged, or lost with its city, whoever's turn it is.
+  on('palace:changed', (player: Player) => {
+    if (ctx.view.owns(player)) {
+      ctx.patches.cities();
+    }
+  });
+
   // Which city works a tile is part of the tile (`workedBy`), so it goes out whenever that changes (#138): a city
   //  founded, growing, shrinking or destroyed, a tile the player chose, workers reassigned, an enemy unit in the way.
   //  The city's yields change with it, so ours goes too (#411): a city founded next to it takes a square it worked.

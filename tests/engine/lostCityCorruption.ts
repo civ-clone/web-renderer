@@ -4,8 +4,13 @@
 //  captured, when it captures one, and when one is destroyed. The whole player that goes with a loss sends the cities
 //  as refs, and the turn's hand-over, which sends them in full, can be turns away.
 //
+// So does a capital moved without a city changing hands (#460): a Palace built in another city, a Palace sold, and a
+//  Palace built again where there was none, each send every city in full, whoever's turn it is. Selling anything does,
+//  as what it did for other cities is the rules' to say.
+//
 // Drives a seeded game with a human `DataTransferClient`, as `cityNews` does. On the human's first turn the test founds
-//  its capital with the starting Settlers, builds two more cities directly, and has a rival take the capital.
+//  its capital with the starting Settlers, builds two more cities directly, moves the capital about, and has a rival
+//  take the capital.
 
 // Must stay first: it seeds the engine's random source before any engine module evaluates.
 import { config } from './lib/seed';
@@ -13,17 +18,25 @@ import './lib/spawnedClients';
 
 import ChoiceMeta from '@civ-clone/core-client/ChoiceMeta';
 import City from '@civ-clone/core-city/City';
+import {
+  Barracks,
+  Palace,
+} from '@civ-clone/civ1-city-improvement/CityImprovements';
+import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import { Corruption } from '@civ-clone/civ1-city/Yields';
+import { Gold } from '@civ-clone/civ1-treasury/Yields';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
 import Player from '@civ-clone/core-player/Player';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
 import { Settlers } from '@civ-clone/civ1-unit/Units';
 import Tile from '@civ-clone/core-world/Tile';
 import { instance as cityGrowthRegistryInstance } from '@civ-clone/core-city-growth/CityGrowthRegistry';
+import { instance as cityImprovementRegistryInstance } from '@civ-clone/core-city-improvement/CityImprovementRegistry';
 import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
 import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
+import { instance as playerTreasuryRegistryInstance } from '@civ-clone/core-treasury/PlayerTreasuryRegistry';
 import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
 
@@ -158,6 +171,51 @@ const expectSentInFull = (what: string, cities: City[]): void => {
   });
 };
 
+// Sells `improvement` through the page's action, as the City window does (#31).
+const sell = async (improvement: CityImprovement): Promise<void> => {
+  await Promise.resolve(
+    actionHandler!({
+      name: 'SellImprovement',
+      id: improvement.city().id(),
+      improvement: improvement.id(),
+      treasury: playerTreasuryRegistryInstance
+        .getByPlayerAndType(humanPlayer!, Gold)
+        .id(),
+    })
+  );
+  await settle();
+  flush();
+
+  if (!improvement.destroyed()) {
+    fail(`the ${improvement.constructor.name} was not sold`);
+  }
+};
+
+// Runs `change`, then checks that it moved `moved`'s corruption and sent every one of `cities` in full.
+const expectCapitalMoved = async (
+  what: string,
+  cities: City[],
+  moved: City,
+  change: () => unknown
+): Promise<void> => {
+  const before = corruptionNow(moved);
+
+  clear();
+  await change();
+  await settle();
+  flush();
+
+  checks++;
+
+  if (corruptionNow(moved) === before) {
+    fail(
+      `${what}: ${moved.name()}'s corruption did not change (${before}), so there is nothing to check`
+    );
+  }
+
+  expectSentInFull(what, cities);
+};
+
 const run = async (): Promise<void> => {
   const [founder] = unitRegistryInstance
     .getByPlayer(humanPlayer!)
@@ -194,6 +252,40 @@ const run = async (): Promise<void> => {
 
   [capital, ...others].forEach((city) => growTo(city, 3));
   await settle();
+
+  const [antium, veii] = others,
+    everyCity = [capital, ...others];
+
+  // Anything sold: every city goes.
+  const barracks = new Barracks(veii);
+
+  await settle();
+  clear();
+  await sell(barracks);
+  expectSentInFull('Barracks sold', everyCity);
+
+  // The capital moved: a Palace built elsewhere, the Palace sold, and one built where there was none (#460).
+  await expectCapitalMoved(
+    'a Palace built in another city',
+    everyCity,
+    capital,
+    () => new Palace(antium)
+  );
+
+  const [palace] = cityImprovementRegistryInstance
+    .getByCity(antium)
+    .filter((improvement) => improvement instanceof Palace);
+
+  await expectCapitalMoved('the Palace sold', everyCity, antium, () =>
+    sell(palace)
+  );
+  await expectCapitalMoved(
+    'a Palace built with none standing',
+    everyCity,
+    capital,
+    () => new Palace(capital)
+  );
+
   clear();
 
   // The capital lost: the others' corruption is measured over the furthest distance now, and each goes in full.
@@ -248,7 +340,7 @@ const run = async (): Promise<void> => {
   expectSentInFull('a city of ours destroyed', others);
 
   console.log(
-    `PASS lostCityCorruption (${checks} checks: a city lost, won or destroyed sends the player's other cities in full, with their corruption as it is now)`
+    `PASS lostCityCorruption (${checks} checks: a capital moved, or a city lost, won or destroyed, sends the player's other cities in full, with their corruption as it is now; or anything sold)`
   );
 
   process.exit(0);
