@@ -6,9 +6,8 @@
 //  load puts it back, and that the civilopedia stops saying a unit goes obsolete in a game where it doesn't. And, with
 //  sets of its own in rules of its own (#954), that what is wrong with the sets goes to the page with each answer, and
 //  that a game is not started or loaded under sets with a problem that blocks. With the plugins again, the enhanced
-//  rules (`civ1-enhanced`, #954, #959, #960): where play departs from the original, each of the twenty-four a set that a
-//  game can switch back, as it starts (all on but four new variants: the Hydro Plant on its own square, SDI Defense
-//  sparing its city, defectors staying veteran, the barbarians' activity), switched, started, saved and loaded. The
+//  rules (`civ1-enhanced`, #954, #959, #960): where play departs from the original, each a set that a game can switch
+//  back, as it starts (all on but a new city that builds nothing, #1813, #1814), switched, started, saved and loaded. The
 //  barbarians' activity (#1008) is a choice of level beneath its set, named and described, and a level drawn at random
 //  is saved and loaded with it.
 
@@ -58,6 +57,8 @@ import {
   RANDOM_STARTING_ADVANCES,
   DIPLOMATS_MEET_AS_AT_BORDERS,
   TALKS_BEFORE_AN_EMPTY_CITY,
+  NEW_CITIES_BUILD_NOTHING,
+  UNITS_DONT_REPEAT,
   SDI_DEFENSE_SPARES_CITIES,
   SETTLERS_WAIT_FOR_SIZE_TWO,
   STARTING_ADVANCES_COUNT,
@@ -96,9 +97,13 @@ import {
   EVERYONE_PAYS_UPKEEP_RULE,
   DIPLOMAT_MEETING_RULE,
   TALKS_BEFORE_AN_EMPTY_CITY_RULE,
+  NO_FIRST_BUILD_RULE,
+  NO_REPEAT_RULE,
 } from '@civ-clone/civ1-enhanced/RuleIds';
 import {
   CHIEFTAIN_SETTLERS_RULE as CIV1_CHIEFTAIN_SETTLERS_RULE,
+  FIRST_BUILD_DEFENDER_RULE as CIV1_FIRST_BUILD_DEFENDER_RULE,
+  REPEAT_UNIT_RULE as CIV1_REPEAT_UNIT_RULE,
   HALVE_CITIES_RULE as CIV1_HALVE_CITIES_RULE,
   NO_RAILROAD_IN_CITIES_RULE as CIV1_NO_RAILROAD_IN_CITIES_RULE,
   RAILROAD_BY_HAND_RULE as CIV1_RAILROAD_BY_HAND_RULE,
@@ -541,14 +546,18 @@ const check = async (): Promise<void> => {
       // #733: ours, on to start with: a land unit beside an empty city meets its owner. Nothing of v474.05's is
       //  replaced, as it has no meeting there at all.
       [TALKS_BEFORE_AN_EMPTY_CITY, TALKS_BEFORE_AN_EMPTY_CITY_RULE, null],
+      // #1813: the build options that were a browser's. A new city builds nothing until its player chooses, off to
+      //  start with, in place of v474.05's defender; and a city asks after each unit, on to start with, in place of
+      //  v474.05's repeat.
+      [
+        NEW_CITIES_BUILD_NOTHING,
+        NO_FIRST_BUILD_RULE,
+        CIV1_FIRST_BUILD_DEFENDER_RULE,
+      ],
+      [UNITS_DONT_REPEAT, NO_REPEAT_RULE, CIV1_REPEAT_UNIT_RULE],
     ],
-    // The new variants, each off to start with.
-    startsOff = [
-      HYDRO_PLANT_SITE,
-      SDI_DEFENSE_SPARES_CITIES,
-      DEFECTORS_STAY_VETERAN,
-      BARBARIAN_ACTIVITY,
-    ],
+    // Those off to start with (#1814): only the new city that builds nothing.
+    startsOff = [NEW_CITIES_BUILD_NOTHING],
     // As a game starts: every one on but the variants that start off; the research sets (#1597) and the coastal
     //  Wonders (#847) start on.
     asPlayed = sets.map(([id]) => id).filter((id) => !startsOff.includes(id)),
@@ -584,12 +593,12 @@ const check = async (): Promise<void> => {
     asStarted = ruleSetsData(null);
 
   expect(
-    'the enhanced rules are a set the setup is told of, mixed: four new variants off, the others on, as a game starts; nothing is chosen, and nothing is wrong',
+    'the enhanced rules are a set the setup is told of, mixed: the new city that builds nothing off, the others on, as a game starts; nothing is chosen, and nothing is wrong',
     [enhanced(asStarted.sets), asStarted.choices, asStarted.problems],
     [['set', 'mixed', true, drawn(asPlayed)], [], []]
   );
   expect(
-    "and so the originals of the four variants run, and each other enhanced rule in place of the original's",
+    "and so the original's defender for a new city runs, and each other enhanced rule in place of the original's",
     running(),
     inForce(asPlayed)
   );
@@ -619,7 +628,8 @@ const check = async (): Promise<void> => {
       `${id} ticked: the set is on, and its rule runs in place of the original`,
       switched({ id, value: true }).seen,
       [
-        ['set', 'mixed', true, drawn(on)],
+        // The parent on once every one beneath it is.
+        ['set', on.length === sets.length ? 'on' : 'mixed', true, drawn(on)],
         [{ id, value: true }],
         [],
         inForce(on),
@@ -650,14 +660,14 @@ const check = async (): Promise<void> => {
     allOff.seen,
     [
       ['set', 'off', true, drawn([])],
-      // The shortest list that says so: the four variants start off.
+      // The shortest list that says so: the new city that builds nothing starts off.
       asPlayed.map((id) => ({ id, value: false })),
       [],
       inForce([]),
     ]
   );
   expect(
-    'and ticked again as one: every one on, the four variants too',
+    'and ticked again as one: every one on, the new city that builds nothing too',
     switched({ id: ENHANCED, value: true }, allOff.answer.choices).seen,
     [
       ['set', 'on', true, drawn(sets.map(([id]) => id))],
@@ -786,10 +796,10 @@ const check = async (): Promise<void> => {
   );
 
   // --- the enhanced rules started, saved and loaded (#954) ------------------------------------------------------
-  // The Hydro Plant's and SDI Defense's ticked, and every set that starts on unticked but the obsolete build; defectors,
-  //  which start off, left off.
+  // Every set unticked but SDI Defense's and the obsolete build, which start on (#1814); the new city that builds
+  //  nothing, which starts off, left off.
   const enhancedChoices = [
-      { id: HYDRO_PLANT_SITE, value: true },
+      { id: HYDRO_PLANT_SITE, value: false },
       { id: BARBARIAN_LEADER_RANSOM, value: false },
       { id: CAPTURED_CITY_BUILD, value: false },
       { id: POLLUTION_IN_EVERY_CITY, value: false },
@@ -797,12 +807,13 @@ const check = async (): Promise<void> => {
       { id: BARBARIAN_UPRISINGS, value: false },
       { id: UNITED_NATIONS_STOPS_COMPUTER_WARS, value: false },
       { id: EVEN_ADVANCE_STEALING, value: false },
-      { id: SDI_DEFENSE_SPARES_CITIES, value: true },
+      { id: DEFECTORS_STAY_VETERAN, value: false },
       { id: SETTLERS_WAIT_FOR_SIZE_TWO, value: false },
       { id: FIXED_RESEARCH_COSTS, value: false },
       { id: AGES, value: false },
       { id: RESEARCH_COST_BY_AGE, value: false },
       { id: STARTING_ADVANCES_COUNT, value: false },
+      { id: BARBARIAN_ACTIVITY, value: false },
       { id: RAILROADS_IN_CITIES, value: false },
       { id: RAILROADS_FOR_EVERYONE, value: false },
       { id: COASTAL_WONDERS, value: false },
@@ -817,8 +828,9 @@ const check = async (): Promise<void> => {
       { id: RANDOM_STARTING_ADVANCES, value: false },
       { id: DIPLOMATS_MEET_AS_AT_BORDERS, value: false },
       { id: TALKS_BEFORE_AN_EMPTY_CITY, value: false },
+      { id: UNITS_DONT_REPEAT, value: false },
     ],
-    enhancedOn = [HYDRO_PLANT_SITE, OBSOLETE_BUILDS, SDI_DEFENSE_SPARES_CITIES];
+    enhancedOn = [OBSOLETE_BUILDS, SDI_DEFENSE_SPARES_CITIES];
 
   // What the civilopedia and the build-refusal window are told a Hydro Plant needs where it stands (#954): the
   //  conditions of its requirements in force, as the worker sends them when asked.
@@ -852,18 +864,18 @@ const check = async (): Promise<void> => {
   hydrate(enhancedFile, loaded);
 
   expect(
-    'a Hydro Plant needs Mountains or a River next to the city as the game starts, and on or next to it in a game started with the enhanced site, or loaded from one: one or the other, never both',
+    'a Hydro Plant needs Mountains or a River on or next to the city as the game starts (#1814), and next to it in a game started with the original site, or loaded from one: one or the other, never both',
     [defaultSite, startedSite, resetSite, hydroSite()],
     [
-      ['civ1-city-improvement:mountains-or-river-nearby'],
       ['civ1-enhanced:mountains-or-river-on-or-nearby'],
       ['civ1-city-improvement:mountains-or-river-nearby'],
       ['civ1-enhanced:mountains-or-river-on-or-nearby'],
+      ['civ1-city-improvement:mountains-or-river-nearby'],
     ]
   );
 
   expect(
-    'a game started with the Hydro Plant on its own square, SDI Defense sparing its city, and the original ransom, captured build, pollution, Barbarian builds and uprisings, United Nations, stealing, Settlers, research costs, ages, research cost by age, count of advances and special resources saves them, and loads under them again',
+    'a game started with SDI Defense sparing its city, and the original Hydro Plant site, ransom, defectors, barbarians’ activity, a unit repeated, captured build, pollution, Barbarian builds and uprisings, United Nations, stealing, Settlers, research costs, ages, research cost by age, count of advances and special resources saves them, and loads under them again',
     [
       startedRunning,
       enhancedFile.ruleSets,
@@ -893,7 +905,7 @@ const check = async (): Promise<void> => {
     level = find(described, BARBARIAN_ACTIVITY_LEVEL);
 
   expect(
-    "the barbarians' activity is a set the setup is told of, off, over a choice of four levels and a random one, Active to start with, each named as Civilization II's choice is and described",
+    "the barbarians' activity is a set the setup is told of, on, over a choice of four levels and a random one, Active to start with, each named as Civilization II's choice is and described",
     [
       [activitySet?.kind, activitySet?.state, activitySet?.switchable],
       activitySet?.members.map(({ id, kind }) => `${id} ${kind}`),
@@ -910,7 +922,7 @@ const check = async (): Promise<void> => {
       ],
     ],
     [
-      ['set', 'off', true],
+      ['set', 'on', true],
       [`${BARBARIAN_ACTIVITY_RULE} rule`, `${BARBARIAN_ACTIVITY_LEVEL} choice`],
       ['choice', DEFAULT_MEMBER, true],
       MEMBERS.map((id, index) => [
@@ -935,9 +947,9 @@ const check = async (): Promise<void> => {
 
   await i18next.changeLanguage('en');
 
-  // Switched on at random: the level is drawn when it is first asked for, kept with the game, and loaded with it.
+  // At random (the set is on as it starts, #1814): the level is drawn when it is first asked for, kept with the game,
+  //  and loaded with it.
   const barbarianChoices = [
-    { id: BARBARIAN_ACTIVITY, value: true },
     { id: BARBARIAN_ACTIVITY_LEVEL, value: memberId('random') },
   ];
 

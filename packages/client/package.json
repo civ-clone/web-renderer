@@ -23,7 +23,6 @@
     "./lib/autoEndTurn": "./lib/autoEndTurn.ts",
     "./lib/browserSaves": "./lib/browserSaves.ts",
     "./lib/build": "./lib/build.ts",
-    "./lib/buildPreferences": "./lib/buildPreferences.ts",
     "./lib/chooseActiveUnit": "./lib/chooseActiveUnit.ts",
     "./lib/chooseFromList": "./lib/chooseFromList.ts",
     "./lib/citizens": "./lib/citizens.ts",

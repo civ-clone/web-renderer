@@ -10,7 +10,6 @@ import chooseUiTheme, {
   themeChangesArt,
 } from '../lib/chooseUiTheme';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
-import Transport from '@civ-clone/ui-client/Transport';
 import { UNIT_MARKER_CHOICES } from '@civ-clone/ui-map/components/Map/UnitMarker';
 import LibraryWindow from './LibraryWindow';
 import optionTabs, { forgetOptionTab } from '../lib/optionTabs';
@@ -63,7 +62,6 @@ import {
 } from '@civ-clone/ui-client/lib/map3dChoice';
 import { handOverGame } from '@civ-clone/ui-client/lib/gameHandOver';
 import { s } from '@dom111/element';
-import sendBuildPreferences from '@civ-clone/ui-client/lib/buildPreferences';
 import { soundChanged } from '@civ-clone/ui-assets/lib/soundGain';
 import forgetVisitParam from '@civ-clone/ui-platform/lib/forgetVisitParam';
 import { t } from 'i18next';
@@ -627,35 +625,11 @@ export const themeRows = (
 };
 
 export class GameOptions extends Window {
-  // The map's options take effect as they are changed, so the window is given
-  // the portal to apply them to, and the build options the transport to send them to the game on (#690, #691).
-  //  From the main menu there's no game yet (#749): the map's options are kept for the next one.
-  constructor(portal: MapPortal | null, transport: Transport | null = null) {
+  // The map's options take effect as they are changed, so the window is given the portal to apply them to. From the
+  //  main menu there's no game yet (#749): the map's options are kept for the next one.
+  constructor(portal: MapPortal | null) {
     // What stops listening once the window has closed: the zoom following the map's art (#1118).
     const stops: Array<() => void> = [];
-
-    // A checkbox for a build option the game's rules act on.
-    const buildOption = (key: string, label: string): HTMLElement =>
-      s(
-        `<label>${label}</label>`,
-        (() => {
-          const input = s<HTMLInputElement>(
-            `<input type="checkbox"${
-              options.get(key, false) ? ' checked' : ''
-            }>`
-          );
-
-          return h(input, {
-            change: () => {
-              options.set(key, input.checked);
-
-              if (transport !== null) {
-                sendBuildPreferences(transport);
-              }
-            },
-          });
-        })()
-      );
 
     super(
       t('GameOptions.title'),
@@ -714,14 +688,6 @@ export class GameOptions extends Window {
                     change: () => options.set('autosave', select.value),
                   });
                 })()
-              ),
-              buildOption(
-                'keepBuildingMilitaryUnits',
-                t('GameOptions.keep-building-military-units')
-              ),
-              buildOption(
-                'newCitiesBuildDefender',
-                t('GameOptions.new-cities-build-defender')
               ),
             ],
           },
