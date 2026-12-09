@@ -1,0 +1,110 @@
+import { beginProgress } from '@civ-clone/ui-platform/lib/progress';
+import GuestWorker from './GuestWorker';
+import loadNetwork from './lib/loadNetwork';
+import { JoinProgress, NetworkPipe } from './types';
+
+// How often a connection that has gone is looked for again before the page says it has gone.
+const TRIES = 5;
+
+/**
+ * Joins the game `link` is for, as the page of a player somewhere else (#162), and keeps `worker` connected to its
+ * host: a connection that goes is made again, and the host's page then sends the game as it stands.
+ *
+ * Resolves once first connected. Rejects when the host can't be found or reached, and calls `lost` when a connection
+ * that was made has gone and couldn't be made again.
+ */
+export const joinGame = async (
+  worker: GuestWorker,
+  link: string,
+  { lost }: { lost: (error: unknown) => void }
+): Promise<void> => {
+  const network = await loadNetwork(),
+    stages: { [Stage in JoinProgress]: string } = {
+      finding: 'Network.finding',
+      connecting: 'Network.connecting',
+      connected: 'Network.waiting',
+    },
+    connect = async (): Promise<NetworkPipe> => {
+      let stage = beginProgress(stages.finding);
+
+      try {
+        return await network.join(link, {
+          onProgress: (progress) => {
+            stage.end();
+            stage = beginProgress(stages[progress]);
+          },
+        });
+      } finally {
+        stage.end();
+      }
+    },
+    keep = (pipe: NetworkPipe): void => {
+      // The game turned out to be one this page can't draw while this connection was being made: not kept.
+      if (worker.failed) {
+        pipe.close();
+
+        return;
+      }
+
+      // Said until the host starts a game, or sends the one there is.
+      let waiting = beginProgress(stages.connected),
+        over = false;
+
+      // The host has pressed start, and is choosing the game: said until the game sends something.
+      worker.onHost = (said): void => {
+        if (said === 'setup' && !over) {
+          waiting.end();
+          waiting = beginProgress('Network.settingUp');
+        }
+      };
+
+      // Whatever the host's page sends first is the game's: a choice to make as it starts, or the game as it stands.
+      worker.addEventListener(
+        'message',
+        (): void => {
+          over = true;
+          waiting.end();
+        },
+        { once: true }
+      );
+
+      // Says this page is here, and so asks for the game as it stands.
+      worker.attach(pipe);
+
+      pipe.onClose((): void => {
+        over = true;
+        waiting.end();
+
+        // Let go on purpose, the game not being one this page can draw: not looked for again.
+        if (worker.failed) {
+          return;
+        }
+
+        void (async (): Promise<void> => {
+          let last: unknown = null;
+
+          for (let attempt = 0; attempt < TRIES; attempt++) {
+            if (worker.failed) {
+              return;
+            }
+
+            try {
+              keep(await connect());
+
+              return;
+            } catch (error) {
+              last = error;
+            }
+          }
+
+          if (!worker.failed) {
+            lost(last);
+          }
+        })();
+      });
+    };
+
+  keep(await connect());
+};
+
+export default joinGame;

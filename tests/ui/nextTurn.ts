@@ -401,6 +401,29 @@ const run = async (): Promise<void> => {
 
   expect("not once the turn is the player's", shown()[0], 'End turn');
 
+  // Told the turn is the player's again part-way through it (#162), as a page is whose connection to another
+  //  player's game went and came back: an End turn sent before may never have arrived, so it is offered again.
+  const sentBefore = sent.length;
+
+  next.press();
+
+  expect('End turn pressed is not offered again that turn', shown()[3], true);
+
+  next.turnStarted();
+  next.build(nextTurnQueue([end], [end], false), false, player, 3);
+
+  expect(
+    'but is once the game says the turn is the player’s again',
+    shown()[3],
+    false
+  );
+
+  next.press();
+
+  expect('and can be sent again', sent.length, sentBefore + 2);
+
+  next.turnStarted();
+
   // Talks waiting on an answer (#702): ahead of everything, even while waiting, and pressing brings their window back.
   let shownMeeting = 0;
 

@@ -29,6 +29,9 @@ type OpenPrompt = {
   resolve: (value: any) => void;
 };
 
+// How many choices of answered prompts are remembered.
+const REMEMBERED = 256;
+
 export class ChoicePrompt {
   // What the player may see, which the choices are serialised through.
   #dataFilter: DataFilter;
@@ -37,6 +40,8 @@ export class ChoicePrompt {
   #listenerDisposer: TransportDisposer | null = null;
   // The prompts open, in the order they were sent.
   #open: Set<OpenPrompt> = new Set();
+  // The ids of the choices of the prompts lately answered.
+  #answered: Set<string> = new Set();
   #transport: Transport<TransportDataMap>;
 
   constructor(transport: Transport<TransportDataMap>, dataFilter: DataFilter) {
@@ -53,6 +58,16 @@ export class ChoicePrompt {
     this.#open.clear();
   }
 
+  // Settles every prompt open as its `fallback` would, and listens for none of their answers: whoever was asked has
+  //  gone (#162), and what waits on them would wait for good.
+  abandon(): void {
+    const open = [...this.#open];
+
+    this.cancel();
+
+    open.forEach(({ fallback, resolve }) => void fallback().then(resolve));
+  }
+
   // Sends `meta` to the UI and resolves with the value of the choice it answers with, or with `fallback`'s if it
   //  answers with an id that isn't one of them while this is the only prompt open.
   promptChoice<Name extends keyof ChoiceMetaDataMap>(
@@ -64,19 +79,38 @@ export class ChoicePrompt {
       //  and known tiles: 20 MB and 10 s per step of a talk in a large game, and rivals' state the page should not see.
       //  Still the `ChoiceMeta` the transport expects, which a test's transport hands to an AI to answer; only what it
       //  serialises as changes.
-      this.#transport.send(
-        'chooseFromList',
-        Object.create(meta, {
-          toPlainObject: {
-            value: () => meta.toPlainObject(this.#dataFilter(standalone)),
-          },
-        })
-      );
+      this.#send(meta);
 
       this.#open.add({ meta, fallback, resolve });
 
       this.#listen();
     });
+  }
+
+  // Sends every prompt open again, in the order they were first sent: whoever was asked is at a page that has never
+  //  seen them (#162), and what waits on their answers would otherwise wait for good.
+  askAgain(): void {
+    this.#open.forEach(({ meta }) => this.#send(meta));
+  }
+
+  #send(meta: ChoiceMeta<any>): void {
+    this.#transport.send(
+      'chooseFromList',
+      Object.create(meta, {
+        toPlainObject: {
+          value: () => meta.toPlainObject(this.#dataFilter(standalone)),
+        },
+      })
+    );
+  }
+
+  // Remembers the choices of a prompt just answered, and forgets the oldest beyond a few prompts' worth.
+  #settle(prompt: OpenPrompt): void {
+    prompt.meta.choices().forEach((choice) => this.#answered.add(choice.id()));
+
+    while (this.#answered.size > REMEMBERED) {
+      this.#answered.delete(this.#answered.values().next().value!);
+    }
   }
 
   // Listens for the next answer, unless something already is or no prompt is open.
@@ -112,11 +146,18 @@ export class ChoicePrompt {
 
       if (choice) {
         this.#open.delete(prompt);
+        this.#settle(prompt);
 
         prompt.resolve(choice.value());
 
         return;
       }
+    }
+
+    // An answer to a prompt already answered: a page that was asked twice (`askAgain`) answering its second copy. It
+    //  is nobody else's answer.
+    if (this.#answered.has(chosenId)) {
+      return;
     }
 
     // Not one of the choices offered. With one prompt open, it can only be that one's answer, so it is chosen at random

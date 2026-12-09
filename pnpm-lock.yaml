@@ -502,6 +502,9 @@ importers:
       '@civ-clone/ui-models-hosted':
         specifier: workspace:*
         version: link:packages/models-hosted
+      '@civ-clone/ui-network':
+        specifier: workspace:*
+        version: link:packages/network
       '@civ-clone/ui-protocol':
         specifier: workspace:*
         version: link:packages/protocol
@@ -544,6 +547,9 @@ importers:
       idb:
         specifier: ^7.1.1
         version: 7.1.1
+      link-room:
+        specifier: ^0.2.0
+        version: 0.2.0
       marked:
         specifier: ^18.1.1
         version: 18.2.0
@@ -1022,6 +1028,24 @@ importers:
   packages/models-builtin: {}
 
   packages/models-hosted: {}
+
+  packages/network:
+    dependencies:
+      '@civ-clone/ui-client':
+        specifier: workspace:*
+        version: link:../client
+      '@civ-clone/ui-component-button':
+        specifier: workspace:*
+        version: link:../component-button
+      '@civ-clone/ui-component-window':
+        specifier: workspace:*
+        version: link:../component-window
+      '@civ-clone/ui-platform':
+        specifier: workspace:*
+        version: link:../platform
+      '@civ-clone/ui-protocol':
+        specifier: workspace:*
+        version: link:../protocol
 
   packages/platform: {}
 
@@ -3150,6 +3174,9 @@ packages:
     resolution: {integrity: sha512-Yhlar6v9WQgUp/He7BdgzOz8lqMQ8sU+jkCq7Wx8Myc5YFJLbEe7lgui/V7G1qB1DJykHSGwreceSaD60Y0PUQ==}
     hasBin: true
 
+  '@noble/secp256k1@3.3.0':
+    resolution: {integrity: sha512-CK4x4wbZ69I1EoRMb4gtKlRXUwcRliCyuXfdwv93zcj8a9Ghn0JO+Ro8DB8GF+b4wh8wQE7rD6/BMqSxg15VWQ==}
+
   '@parcel/watcher-android-arm64@2.6.0':
     resolution: {integrity: sha512-trgpLSCKRC/huFjXX/Smh+0sWe4+YtKfktIToiMl59ghz7z+qkH6kMvNnUbLyRs9N11t8l4svSCs1+5B3rOAhA==}
     engines: {node: '>= 10.0.0'}
@@ -3486,6 +3513,9 @@ packages:
   is-glob@4.0.3:
     resolution: {integrity: sha512-xelSayHH36ZgE7ZWhli7pW34hNbNl8Ojv5KVmkJD4hBdD3th8Tfk9vYasLM+mXWOZhFkgZfxhLSnrwRr4elSSg==}
     engines: {node: '>=0.10.0'}
+
+  link-room@0.2.0:
+    resolution: {integrity: sha512-7zoN5X+Zt5yNN6R15VoR0bJDoun1CQ35E2d8oBNGwd9tkxTe1tDklmDqVm/ks2dz2/oxn4G778Ae2eP5fQg70Q==}
 
   linkedom@0.18.15:
     resolution: {integrity: sha512-o0w7eD/SvoCao+pUi6dzocCLuMR11g4Tv/et0W2OUzwWmUcewntSzyl+Ua/K+0yKym0Y/Mav3nFAaI5Av5jvZg==}
@@ -9764,6 +9794,8 @@ snapshots:
       - encoding
       - supports-color
 
+  '@noble/secp256k1@3.3.0': {}
+
   '@parcel/watcher-android-arm64@2.6.0':
     optional: true
 
@@ -10094,6 +10126,10 @@ snapshots:
     dependencies:
       is-extglob: 2.1.1
     optional: true
+
+  link-room@0.2.0:
+    dependencies:
+      '@noble/secp256k1': 3.3.0
 
   linkedom@0.18.15(canvas@2.11.2):
     dependencies:

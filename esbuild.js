@@ -70,6 +70,9 @@
         // The 3D map's debug page's own script (docs/3d-renderer-plan.md 1.1b): dist/map3d-debug.js, which only
         //  dist/map3d-debug.html loads.
         'packages/map-3d/debug/map3d-debug.ts',
+        // The connecting code for a game played from more than one page (#162): dist/network.js, fetched only by a
+        //  page that hosts or joins one, so nobody else downloads it or opens a connection to anything.
+        'packages/network/network.ts',
       ],
       keepNames: false,
     },

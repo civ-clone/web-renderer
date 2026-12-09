@@ -17,6 +17,8 @@ export type Seat = {
   ai?: string;
   // A human seat's name, for the hand-over and notifications once there can be several (#161).
   name?: string;
+  // A human seat played from another page (#162): who is connected there, as the host's page names them.
+  remote?: string;
 };
 
 const KINDS: SeatKind[] = ['human', 'computer'];
@@ -25,7 +27,7 @@ export const isSeat = (value: unknown): value is Seat =>
   typeof value === 'object' &&
   value !== null &&
   KINDS.includes((value as Seat).kind) &&
-  ['civilization', 'leader', 'ai', 'name'].every(
+  ['civilization', 'leader', 'ai', 'name', 'remote'].every(
     (key: string): boolean =>
       (value as Record<string, unknown>)[key] === undefined ||
       typeof (value as Record<string, unknown>)[key] === 'string'
