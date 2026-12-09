@@ -148,6 +148,9 @@ export interface BuildItem extends EntityInstance<'BuildItem'> {
 export interface CityBuild extends EntityInstance<'CityBuild'> {
   // Whether the city chooses its improvements itself (#194).
   auto: boolean;
+  // Whether the city's production is locked (#1815): once it finishes an item it can build again, it starts the same
+  //  again without asking. Never with `auto`. Missing from an engine before core-city-build 0.1.25.
+  locked?: boolean;
   building: BuildItem | null;
   city: City;
   // Why it's building nothing (#716): it finished `item`, stopped building it, or can no longer build it, or the city is

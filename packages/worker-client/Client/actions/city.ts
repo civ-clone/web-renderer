@@ -138,7 +138,7 @@ export const handleCityBuild: ActionHandler<
   CityBuild | ChangeProduction
 > = async (ctx, action, playerAction) => {
   const cityBuild = playerAction.value() as CityBuildItem,
-    { auto, autoMode, chosen, queue } = action;
+    { auto, autoMode, chosen, lock, queue } = action;
 
   // What the city is building, which is all a choice changes (#411).
   ctx.patches.cityBuild(cityBuild);
@@ -163,6 +163,20 @@ export const handleCityBuild: ActionHandler<
       ctx.rules,
       typeof autoMode === 'string' ? autoMode : undefined
     );
+
+    return false;
+  }
+
+  // The lock (#1815): the city starts the same item again once it's finished. Locking takes it off Auto, as the engine
+  //  does, and, under rules that keep more than the flag, forgets its mode.
+  if (typeof lock === 'boolean') {
+    const wasAuto = cityBuild.auto();
+
+    cityBuild.setLocked(lock);
+
+    if (lock && wasAuto) {
+      workerRules().autoBuildStopped?.(cityBuild);
+    }
 
     return false;
   }

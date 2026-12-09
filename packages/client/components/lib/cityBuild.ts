@@ -171,6 +171,15 @@ export const toggleAuto = (
     ...(mode !== undefined && !cityBuild.auto ? { autoMode: mode } : {}),
   });
 
+// Locks a city's production, so it starts the same item again once it's finished, or unlocks it (#1815). As `toggleAuto`
+//  does, it answers the city's `CityBuild` action while it builds nothing, and its `ChangeProduction` action otherwise.
+export const toggleLock = (cityBuild: CityBuild, transport: Transport): void =>
+  transport.send('action', {
+    name: cityBuild.building === null ? 'CityBuild' : 'ChangeProduction',
+    id: cityBuild.id,
+    lock: !cityBuild.locked,
+  });
+
 /**
  * The other ways a city can be put on Auto, under rules with a choice of what it chooses from (Civ2's units only and
  *  improvements only, M2c): each mode with its label. None while it's on Auto, which the one button takes it off, or

@@ -9,6 +9,8 @@ import { NotificationContext, NotificationTable } from './NotificationContext';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import Part from '@civ-clone/core-spaceship/Part';
 import Player from '@civ-clone/core-player/Player';
+import FoundsCities from '@civ-clone/base-unit-trait-founds-cities/FoundsCities';
+import NonCombatant from '@civ-clone/base-unit-trait-non-combatant/NonCombatant';
 import Unit from '@civ-clone/core-unit/Unit';
 import Wonder from '@civ-clone/core-wonder/Wonder';
 import CelebrateLeader from '@civ-clone/core-city-happiness/Rules/CelebrateLeader';
@@ -135,13 +137,20 @@ const buildingComplete = (
     return null;
   }
 
-  // Already building another, as the player who keeps building military units asked (#690): told every few turns,
-  //  it would only be noise. The rule that starts it runs before the completion is announced.
+  // Already building another, as the rules or the city's lock started it (#1813, #1815): they run before the
+  //  completion is announced. A military unit is left unsaid, as told every few turns it would only be noise (#690).
+  //  Any other is told, saying the city carries on, as v474.05 opens the city to say so (#1826): Settlers cost the
+  //  city a citizen each. Which is which is the unit's traits, as the engine's own repeat rule asks.
   if (
     build instanceof Unit &&
     cityBuild.building()?.item() === build.constructor
   ) {
-    return null;
+    return build.hasTrait(NonCombatant) || build.hasTrait(FoundsCities)
+      ? new Notification('City.building-complete.unit-again', {
+          cityBuild,
+          build,
+        })
+      : null;
   }
 
   return new Notification(

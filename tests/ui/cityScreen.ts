@@ -37,7 +37,10 @@ import { ObjectMap, PlainObject } from '@civ-clone/core-data-object/DataObject';
 import IncrementalReconstituter from '@civ-clone/ui-client/lib/IncrementalReconstituter';
 import applyDataPatches from '@civ-clone/ui-client/lib/applyDataPatches';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
-import { toggleAuto } from '@civ-clone/ui-client/components/lib/cityBuild';
+import {
+  toggleAuto,
+  toggleLock,
+} from '@civ-clone/ui-client/components/lib/cityBuild';
 import watchCity from '@civ-clone/ui-city/components/lib/watchCity';
 
 const failures: string[] = [];
@@ -342,6 +345,30 @@ expect(
 expect('Stop Auto turns it off', autoSent(true, {}), [
   ['action', { name: 'ChangeProduction', id: 'build-1', auto: false }],
 ]);
+
+// And the production lock (#1815), the same way.
+const lockSent = (locked: boolean | undefined, building: object | null) => {
+  const sent: unknown[] = [];
+
+  toggleLock(
+    { id: 'build-1', locked, building } as any,
+    {
+      send: (channel: string, data: unknown) => sent.push([channel, data]),
+    } as any
+  );
+
+  return sent;
+};
+
+expect(
+  'the lock locks, answering ChangeProduction while building, even from an engine that sends no lock, and unlocks',
+  [lockSent(false, {}), lockSent(undefined, null), lockSent(true, {})],
+  [
+    [['action', { name: 'ChangeProduction', id: 'build-1', lock: true }]],
+    [['action', { name: 'CityBuild', id: 'build-1', lock: true }]],
+    [['action', { name: 'ChangeProduction', id: 'build-1', lock: false }]],
+  ]
+);
 
 expect(
   'a polluted square draws what each yield nets to',

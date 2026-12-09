@@ -54,6 +54,13 @@ i18next.addResources('en', 'default', {
   'Progress.turns_zero': 'Never',
   'SquareTooltip.list': '{{items, list(type: unit)}}',
   'City.Build.auto-marker': 'Auto',
+  // The production lock (#1815): the toggle's name, its tooltip off and on, and the marker beside the city's build.
+  'City.Build.lock': 'Lock production',
+  'City.Build.lock-title':
+    'Lock production: once this is finished, the city starts another without asking',
+  'City.Build.lock-title-on':
+    'Production is locked: once this is finished, the city starts another. Press to unlock it',
+  'City.Build.lock-marker': 'Production locked',
   'City.Build.unavailable': 'Can’t build…',
   'City.Build.change': 'Change',
   'City.Build.choose': 'Choose',

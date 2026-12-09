@@ -353,6 +353,66 @@ const run = async (): Promise<void> => {
     [true, true, true, true]
   );
 
+  // The production lock (#1815): offered only while the city builds something, pressed while it's locked, with a marker
+  //  beside the build then. A press, or L, sends it.
+  const lockButton = (): HTMLButtonElement | null =>
+      screen.element().querySelector('.build-actions button.lock'),
+    lockMarker = (): Element | null =>
+      screen.element().querySelector('.build header .lock-marker'),
+    building = (locked: boolean): CityData => {
+      const city = cityData(['S-3', 'S-5']);
+
+      Object.assign(city.build, {
+        building: { _: 'BuildItem', item: { _: 'Temple', __: ['Temple'] } },
+        cost: { value: 40 },
+        locked,
+      });
+
+      return city;
+    };
+
+  focused = document.body;
+  update(cityData(['S-3', 'S-5']));
+
+  const nothingBuilt = lockButton();
+
+  update(building(false));
+
+  const unlocked = [
+    lockButton()?.getAttribute('aria-pressed'),
+    lockButton()?.getAttribute('aria-label'),
+    lockMarker() !== null,
+  ];
+
+  sent = [];
+  lockButton()?.click();
+  key(screen.element(), 'l');
+
+  const pressed = sent.map(({ name, ...rest }) => [name, rest]);
+
+  update(building(true));
+
+  expect(
+    'the lock: none while nothing is built; then unpressed, named, with no marker, and a press or L locks it; locked, pressed, with the marker',
+    [
+      nothingBuilt,
+      unlocked,
+      pressed,
+      lockButton()?.getAttribute('aria-pressed'),
+      lockMarker()?.getAttribute('aria-label'),
+    ],
+    [
+      null,
+      ['false', 'City.Build.lock', false],
+      [
+        ['ChangeProduction', { id: 'CityBuild-1', lock: true }],
+        ['ChangeProduction', { id: 'CityBuild-1', lock: true }],
+      ],
+      'true',
+      'City.Build.lock-marker',
+    ]
+  );
+
   focused = document.body;
   update(cityData(['S-3', 'S-5']));
 

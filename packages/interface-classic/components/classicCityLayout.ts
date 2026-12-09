@@ -12,6 +12,8 @@ import {
   describeBuy,
   renderBuildProgress,
   renderHeldNote,
+  renderLockMarker,
+  renderLockToggle,
   renderTradeRoutes,
 } from '@civ-clone/ui-city/components/City';
 import {
@@ -19,6 +21,7 @@ import {
   getLabelForBuildable,
   getLabelForBuildableEntity,
   toggleAuto,
+  toggleLock,
 } from '@civ-clone/ui-client/components/lib/cityBuild';
 import {
   renderFigures,
@@ -49,7 +52,8 @@ const renderBuild = (
     chooseProduction: () => void,
     completeProduction: (spendCost: SpendCost) => void,
     readOnly: boolean,
-    toggleAutoProduction: () => void
+    toggleAutoProduction: () => void,
+    toggleProductionLock: () => void
   ): HTMLElement =>
     s(
       `<div class="build"></div>`,
@@ -67,7 +71,9 @@ const renderBuild = (
             }) as string),
         city.build.auto
           ? s(`<span class="auto">${t('City.Build.auto-marker')}</span>`)
-          : ''
+          : '',
+        // And one that's locked starts the same again (#1815).
+        renderLockMarker(city)
       ),
       ...renderBuildProgress(city),
       // Just above the buttons, Buy among them, which points to it (#959).
@@ -102,6 +108,7 @@ const renderBuild = (
                 },
               }
             ),
+            renderLockToggle(city, toggleProductionLock),
             ...city.build.spendCost.map((spendCost) =>
               h(
                 describeBuy(
@@ -290,8 +297,13 @@ const renderBuild = (
             renderTradeRoutes(city)
           )
         ),
-        renderBuild(city, chooseProduction, completeProduction, readOnly, () =>
-          toggleAuto(city.build, transport)
+        renderBuild(
+          city,
+          chooseProduction,
+          completeProduction,
+          readOnly,
+          () => toggleAuto(city.build, transport),
+          () => toggleLock(city.build, transport)
         )
       ),
       cityActions

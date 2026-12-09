@@ -11,6 +11,7 @@ import {
   heldPurchaseText,
   heldText,
   toggleAuto,
+  toggleLock,
 } from '@civ-clone/ui-client/components/lib/cityBuild';
 import { buildHold } from '@civ-clone/ui-client/lib/cityTurns';
 import { renderFigures, turnsLeft, yieldImages } from './lib/cityYields';
@@ -23,6 +24,8 @@ import MapPortal, { CityOnMap } from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
+import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
+import button from '@civ-clone/ui-component-button/button';
 import keepFocus from './lib/keepFocus';
 import { reduceKnownYield } from '@civ-clone/ui-client/lib/yieldMap';
 import progressBar from '@civ-clone/ui-component-progress-bar/ProgressBar';
@@ -103,6 +106,46 @@ const heldNoteId = (city: CityData): string => `city-held-${city.id}`,
 
     return note;
   },
+  // The production lock (#1815), beside Auto in each layout: a toggle with the lock's picture, named for a screen reader
+  //  and in its tooltip, pressed while the city's production is locked. Only while the city builds something, as it's
+  //  what's being built that is started again.
+  renderLockToggle = (
+    city: CityData,
+    toggle: () => void
+  ): HTMLButtonElement | '' => {
+    if (city.build.building === null) {
+      return '';
+    }
+
+    const locked = city.build.locked === true,
+      element = button(`${glyph('unlock')}${glyph('lock')}`, {
+        variant: 'icon',
+        className: 'lock',
+        hotkey: 'l',
+        title: t(locked ? 'City.Build.lock-title-on' : 'City.Build.lock-title'),
+      });
+
+    element.setAttribute('aria-label', t('City.Build.lock'));
+    element.setAttribute('aria-pressed', String(locked));
+    element.addEventListener('click', () => toggle());
+
+    return element;
+  },
+  // That the city's production is locked (#1815), beside its name, as Auto's marker is: the lock's picture, named.
+  renderLockMarker = (city: CityData): HTMLElement | '' => {
+    if (city.build.locked !== true) {
+      return '';
+    }
+
+    const marker = s(
+      `<span class="lock-marker" role="img">${glyph('lock')}</span>`
+    );
+
+    marker.setAttribute('aria-label', t('City.Build.lock-marker'));
+    marker.title = t('City.Build.lock-marker');
+
+    return marker;
+  },
   // The routes this city holds, and what each adds to its trade (#57).
   renderTradeRoutes = (city: CityData): Node | string =>
     city.tradeRoutes?.length
@@ -180,6 +223,8 @@ export interface CityScreenContext {
   sellImprovement(improvement: CityImprovement, saleValue: SpendCost): void;
   changeSpecialist(specialist: Specialist): void;
   toggleAuto(): void;
+  // The production lock on or off (#1815).
+  toggleLock(): void;
   step(by: number): void;
   rename(): void;
 }
@@ -233,6 +278,7 @@ export class City extends Window {
         this.sellImprovement(improvement, saleValue),
       changeSpecialist: (specialist) => this.#changeSpecialist(specialist),
       toggleAuto: () => toggleAuto(this.#city.build, transport),
+      toggleLock: () => toggleLock(this.#city.build, transport),
       step: (by) => this.step(by),
       rename: () => this.rename(),
     };
@@ -286,6 +332,17 @@ export class City extends Window {
       // Auto on or off (#194).
       if (['a', 'A'].includes(event.key)) {
         toggleAuto(this.#city.build, this.#transport);
+
+        event.preventDefault();
+        event.stopPropagation();
+      }
+
+      // The production lock on or off (#1815), for what the city is building.
+      if (
+        ['l', 'L'].includes(event.key) &&
+        this.#city.build.building !== null
+      ) {
+        toggleLock(this.#city.build, this.#transport);
 
         event.preventDefault();
         event.stopPropagation();
@@ -564,6 +621,13 @@ export class City extends Window {
 }
 
 // Drawn by the new layout too (#746).
-export { describeBuy, renderBuildProgress, renderHeldNote, renderTradeRoutes };
+export {
+  describeBuy,
+  renderBuildProgress,
+  renderHeldNote,
+  renderLockMarker,
+  renderLockToggle,
+  renderTradeRoutes,
+};
 
 export default City;
