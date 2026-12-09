@@ -140,7 +140,7 @@ export class GameSession {
   #gameState!: GameState;
   // `#buildInterface`'s.
   #waitingBanner!: HTMLElement;
-  // The map the game is shown on (`MapRenderer`): the 2D map, or the 3D map under `?3d=1` (`lib/map3d.ts`).
+  // The map the game is shown on (`MapRenderer`): the 2D map, or the 3D map where it's chosen (`lib/map3d.ts`).
   #mapView!: MapRenderer;
   #dismissals!: Dismissals;
   #gameMenuItem!: GameMenu;

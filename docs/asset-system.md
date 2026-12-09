@@ -273,8 +273,9 @@ the art's own, as before.
 
 - **Chosen as a game starts** (`GameSession#followMapArt`, `useDrawnArt` in `packages/game/lib/drawnArt.ts`), by
   whether games are drawn on the 3D map (`map3dReady`), before anything of the game is drawn. What's drawn keeps its
-  picture, so nothing is drawn again mid-game: the 3D map is asked for with the page (`?3d=1`), and a game that falls
-  back to the 2D map as it starts draws the art's own icons from then on.
+  picture, so nothing is drawn again mid-game: a page draws on the map chosen in Options when it first asked
+  (`map3dHere`), the other map takes a new page, and a game that falls back to the 2D map as it starts draws the art's
+  own icons from then on.
 - **The asset store keeps each drawing** by a key of its own (`AssetStore#setDrawn`, `drawn/<which drawings>/<name>`),
   beside the sets' sprites: there at once at 64 px, for what draws a sprite on a canvas, and made again at the size
   it's shown at, three px to each CSS px, for an `<img>` (`shownAtURL`).

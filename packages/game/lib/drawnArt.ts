@@ -1,7 +1,7 @@
 // The interface's icons while a game is on the 3D map (#1463): every yield's, in every screen, is the one drawn in
 //  code for that map (`drawnIcons.ts`), not the theme's or the game's pixel art, so the map and the screens round it
 //  are of a piece. On the 2D map they're the art's own, as before. Chosen as a game starts, before anything of it is
-//  drawn: what's drawn keeps its picture, so the other map takes a new page, as it does anyway (`?3d=1`).
+//  drawn: what's drawn keeps its picture, so the other map takes a new page, as it does anyway (`map3dHere`).
 
 import {
   DRAWN_ICONS,

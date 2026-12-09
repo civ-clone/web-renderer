@@ -313,8 +313,8 @@ const manifest = (): Record<string, unknown> => ({
 expect(
   'the page asks for a set by its path on this site, and for none otherwise',
   [
-    map3dModelsAsked('?3d=1&models=/sets/0ad/manifest.json'),
-    map3dModelsAsked('?3d=1'),
+    map3dModelsAsked('?debug=1&models=/sets/0ad/manifest.json'),
+    map3dModelsAsked('?debug=1'),
     map3dModelsAsked('?models='),
     map3dModelsAsked('?models=sets/manifest.json'),
     map3dModelsAsked('?models=//example.com/manifest.json'),

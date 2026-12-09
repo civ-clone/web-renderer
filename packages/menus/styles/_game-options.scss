@@ -1,4 +1,57 @@
 .game-options {
+  // Its tabs (Game, Map, 3D map, Interface, Sound): the chosen one underlined in the theme's colour, on the list's line.
+  //  On one line, scrolled across where the window is too narrow for them all.
+  .option-tabs {
+    border-bottom: 1px solid var(--ui-line);
+    display: flex;
+    margin-bottom: 0.25rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+
+    [role='tab'] {
+      appearance: none;
+      background: none;
+      border: 0;
+      border-bottom: 3px solid transparent;
+      color: var(--ui-fg-muted);
+      cursor: pointer;
+      flex: none;
+      font: inherit;
+      min-height: 0;
+      padding: 0.4rem 0.6rem;
+      white-space: nowrap;
+
+      &:hover {
+        color: var(--ui-fg);
+      }
+
+      &[aria-selected='true'] {
+        border-bottom-color: var(--ui-accent);
+        color: var(--ui-fg);
+      }
+
+      &:focus-visible {
+        outline: var(--ui-focus-outline);
+        outline-offset: calc(-1 * var(--ui-focus-offset));
+      }
+    }
+  }
+
+  // Every tab's rows in the one place, so the window is as big as the largest and doesn't jump as tabs are chosen: the
+  //  others are there but unseen.
+  .option-panels {
+    display: grid;
+  }
+
+  .option-panel {
+    grid-area: 1 / 1;
+
+    &[hidden] {
+      display: block;
+      visibility: hidden;
+    }
+  }
+
   label {
     display: flex;
     justify-content: space-between;

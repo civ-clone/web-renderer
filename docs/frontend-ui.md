@@ -29,8 +29,9 @@ rest for each game.
 
 1. Read query parameters (`?debug=1` turns on local-player automation and the UI
    stress runner, see [`ui-stress-harness.md`](ui-stress-harness.md); `?cheat=1`
-   shows the cheat menu items; `?3d=1` draws the game on the 3D map, not yet
-   offered, see [`3d-renderer.md`](3d-renderer.md) §2.4).
+   shows the cheat menu items). Which map a game is drawn on is Options' Map,
+   2D or 3D, read once a page (`map3dHere`), see
+   [`3d-renderer.md`](3d-renderer.md) §2.4 and §14.
 2. Decode the tileset's sprites (`assetStore.load()`, #730), so nothing is drawn
    before they are there, then verify assets via `assetStore.hasAllAssets()` and
    configure cursor.
@@ -239,6 +240,9 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
   (shown with `?cheat=1`, or Shift+5 then Shift+6; `GameSession` hands them in
   from `packages/game/debug/cheats.ts`, #863), in the interface's menu
   from the same `mapMenus` slot: a popup, or modern's `UiMenu`.
+- `GameOptions`: the options in tabs (`menus/lib/optionTabs.ts`): Game, Map,
+  3D map (only where the page draws on it), Interface and Sound. A tab with no
+  rows isn't shown, and Options opens on the tab last chosen.
 - City screen: `City`, with its own small `Portal` (`Landscape`, `Fog`,
   `Cities`, `Units`, `Yields`, `Unworkable`). Clicking a tile changes which
   tiles the city works; keys 1–8 change specialists, `c` changes production and

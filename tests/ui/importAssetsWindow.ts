@@ -2268,15 +2268,15 @@ const run = async (): Promise<void> => {
       ],
       ['Ready', 'https://example.com/licence', null]
     );
-    // Where the page asked for the 3D map: its units' set, 0 A.D.'s, which ships with civ.one, in a section of its own,
+    // Where the 3D map is chosen: its units' set, 0 A.D.'s, which ships with civ.one, in a section of its own,
     //  with its licence linked and the credit it asks for. None where it didn't.
     {
-      const with3D = new LibraryWindow({}, { search: '?3d=1' }),
-        without = new LibraryWindow({}, { search: '' }),
+      const with3D = new LibraryWindow({}, { search: '', map3d: true }),
+        without = new LibraryWindow({}, { search: '', map3d: false }),
         // Asked to try another set, which the map draws with instead.
         trying = new LibraryWindow(
           {},
-          { search: '?3d=1&models=/sets/other/manifest.json' }
+          { search: '?models=/sets/other/manifest.json', map3d: true }
         );
 
       await settle();
@@ -2427,7 +2427,7 @@ const run = async (): Promise<void> => {
             url: 'http://example.com/<b>licence</b>',
           };
 
-          const odd = new LibraryWindow({}, { search: '?3d=1' });
+          const odd = new LibraryWindow({}, { search: '', map3d: true });
 
           await settle();
 

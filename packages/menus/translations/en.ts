@@ -39,6 +39,12 @@ i18next.addResources('en', 'default', {
   'GameMenu.wonders-report': 'Wonders of the World',
   'GameOptions.title': '$t(GameMenu.options)',
   'GameOptions.auto-end-turn': 'Auto End of Turn?',
+  // The window's tabs.
+  'GameOptions.tab.game': 'Game',
+  'GameOptions.tab.map': 'Map',
+  'GameOptions.tab.map3d': '3D map',
+  'GameOptions.tab.interface': 'Interface',
+  'GameOptions.tab.sound': 'Sound',
   'GameOptions.show-help': 'Show help as you play',
   // The new interface's Assets row (#749): whether the tileset's sprites are imported, and the import.
   'GameOptions.assets': 'Assets',
@@ -57,6 +63,12 @@ i18next.addResources('en', 'default', {
   'GameOptions.colour-scheme-choice.dark': 'Dark',
   'GameOptions.colour-scheme-choice.light': 'Light',
   'GameOptions.colour-scheme-choice.system': 'System default',
+  // Which map a game is drawn on: the 2D map or the 3D map. A change during a game that can't be carried over to a new
+  //  page now (waiting for the turn) waits for the next load.
+  'GameOptions.map': 'Map',
+  'GameOptions.map-choice.2d': '2D',
+  'GameOptions.map-choice.3d': '3D',
+  'GameOptions.map-next-load': 'The map changes the next time the page loads.',
   'GameOptions.interface': 'Interface',
   'GameOptions.interface-choice.classic': 'Classic',
   'GameOptions.interface-choice.modern': 'Modern',
@@ -81,7 +93,7 @@ i18next.addResources('en', 'default', {
   'GameOptions.unit-marker-choice.both': 'Ring and blink',
   'GameOptions.unit-marker-choice.ring': 'Ring',
   'GameOptions.unit-marker-choice.theme': "The theme's way",
-  // How the 3D map's units move from square to square (`?3d=1`), and whether other players' are shown moving.
+  // How the 3D map's units move from square to square, and whether other players' are shown moving.
   'GameOptions.walks': 'Units moving on the 3D map',
   'GameOptions.walks-choice.fast': 'Walk quickly',
   'GameOptions.walks-choice.normal': 'Walk',
@@ -96,7 +108,7 @@ i18next.addResources('en', 'default', {
   'GameOptions.quality-choice.high': 'High',
   'GameOptions.quality-choice.low': 'Low',
   'GameOptions.quality-choice.medium': 'Medium',
-  // How big the 3D map draws its units (`?3d=1`), and the size they're at: 1.25×.
+  // How big the 3D map draws its units, and the size they're at: 1.25×.
   'GameOptions.unit-size': 'Size of units on the 3D map',
   'GameOptions.unit-size-value': '{{size}}×',
   // The map's zoom (#1063), and what it's at: 1.4×.

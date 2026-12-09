@@ -1,11 +1,17 @@
-// What the 3D map is asked for with, and its options that the Options window shows (docs/3d-renderer.md §6.2), for the
-//  page and its menus alike. Imports nothing with state of its own.
+// Which map a game is drawn on, and the 3D map's options that the Options window shows (docs/3d-renderer.md §6.2), for
+//  the page and its menus alike. Imports nothing with state of its own.
 
-import parseBooleanParam from './parseBooleanParam';
+/** The option the map a game is drawn on is kept in (docs/3d-renderer-plan.md M7): the 2D map, as it comes, or 3D. */
+export const MAP_OPTION = 'map';
 
-/** Whether the page asked for the 3D map (`?3d=1`). */
-export const map3dAsked = (search: string): boolean =>
-  parseBooleanParam(new URLSearchParams(search).get('3d'), false);
+export type MapChoice = '2d' | '3d';
+
+/** The maps, in the order Options lists them. */
+export const MAP_CHOICES: MapChoice[] = ['2d', '3d'];
+
+/** The map `value` chooses: the 2D map for anything but `3d`. */
+export const mapFor = (value: unknown): MapChoice =>
+  value === '3d' ? '3d' : '2d';
 
 /**
  * The set of models the page asked the 3D map to draw units with (`?models=`, its manifest's path on this site, to try

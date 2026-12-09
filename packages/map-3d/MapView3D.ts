@@ -1,4 +1,5 @@
-// The 3D map (`MapRenderer`, docs/3d-renderer.md §2.1), behind `?3d=1` until it shows everything the 2D map does (§11).
+// The 3D map (`MapRenderer`, docs/3d-renderer.md §2.1), chosen in Options (Map): it shows everything the 2D map does
+//  (§11).
 //
 // It shows the land (slice 1.1), its relief and its terrain's colours, built a few chunks a frame from where the map is
 //  centred, and again where tile patches change it. The camera (slice 1.2) orbits a point on the ground: centring the

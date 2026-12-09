@@ -1,8 +1,9 @@
-// The 3D map, behind `?3d=1` (docs/3d-renderer.md §2.4, §14), and which map a game is drawn on.
+// The 3D map, chosen in Options (Map, docs/3d-renderer-plan.md M7, docs/3d-renderer.md §2.4, §14), and which map a
+//  game is drawn on.
 //
 // The 3D map is a script of its own, `dist/map3d.js`, fetched the first time a game starts or loads in 3D, before the
 //  worker is told to start it: the game itself then starts as it always has, all at once, on whichever map is ready.
-//  A page that didn't ask for it, or a browser without WebGL2, never fetches it. Nothing here stops a game starting:
+//  A player who hasn't chosen it, or a browser without WebGL2, never fetches it. Nothing here stops a game starting:
 //  failing anything, the map is 2D, and the player is told why once, in a window, as the map's art falling back is
 //  (`sayMapArtFellBack`).
 
@@ -22,7 +23,6 @@ import {
   MAP3D_RIVALS_WALK_OPTION,
   MAP3D_UNIT_SIZE_OPTION,
   MAP3D_WALKS_OPTION,
-  map3dAsked,
   map3dModelsAsked,
   Quality,
   qualityFor,
@@ -66,6 +66,11 @@ import {
 import MapView2D, { MapView2DDeps, ringColours } from '../MapView2D';
 import mapSquares from './mapSquares';
 import useDrawnArt from './drawnArt';
+import map3dChosen, {
+  forgetMap3dHere,
+  hasWebGL2,
+  map3dHere,
+} from '@civ-clone/ui-client/lib/map3dChoice';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import { unitMarkerMode } from '@civ-clone/ui-map/components/Map/UnitMarker';
 
@@ -76,20 +81,9 @@ export const MAP3D_DISTANCE_OPTION = 'map3dDistance';
 const LOAD_TIMEOUT = 30000;
 
 // Where the page and its menus both read it.
-export { map3dAsked };
+export { map3dChosen };
 
-/** Whether this browser can draw the 3D map: three.js's renderer needs WebGL2. The context asked for is let go. */
-export const hasWebGL2 = (): boolean => {
-  try {
-    const context = document.createElement('canvas').getContext('webgl2');
-
-    context?.getExtension('WEBGL_lose_context')?.loseContext();
-
-    return context !== null;
-  } catch {
-    return false;
-  }
-};
+export { hasWebGL2 };
 
 /**
  * Fetches `dist/map3d.js`, versioned by the build so a cached copy doesn't outlive a deploy, and resolves its factory.
@@ -216,7 +210,9 @@ export const measuringWanted = (
   !kept.chosen(MAP3D_QUALITY_OPTION);
 
 export type PrepareMap3DOptions = {
-  // The page's query string, which asks for it.
+  // Whether the player has chosen the 3D map, as the game starts.
+  chosen?: boolean;
+  // The page's query string, which may ask for a set of models to try (`?models=`).
   search?: string;
   webgl2?: () => boolean;
   load?: () => Promise<CreateMapView3D>;
@@ -240,17 +236,18 @@ const tell = (text: string): void => {
 };
 
 /**
- * Readies the 3D map, if the page asked for it and this browser can draw it: its script is fetched once, however many
+ * Readies the 3D map, if the player chose it and this browser can draw it: its script is fetched once, however many
  *  starts ask for it, and every game after is drawn on it (`makeMapView`). Otherwise, or if the script can't be
  *  fetched, the map is 2D, and the player is told why, once.
  */
 export const prepareMap3D = async ({
-  search = window.location.search,
+  chosen = map3dHere(),
+  search = globalThis.location?.search ?? '',
   webgl2 = hasWebGL2,
   load = loadMap3DScript,
   say: sayWith = sayMap3DFellBack,
 }: PrepareMap3DOptions = {}): Promise<void> => {
-  if (factory !== null || !map3dAsked(search)) {
+  if (factory !== null || !chosen) {
     return;
   }
 
@@ -282,6 +279,7 @@ export const prepareMap3D = async ({
 /** Forgets the 3D map's script and what the player's been told, as a fresh page would: for the tests. */
 export const forgetMap3D = (): void => {
   factory = null;
+  forgetMap3dHere();
   loading = null;
   told = false;
   say = sayMap3DFellBack;

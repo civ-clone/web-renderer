@@ -2,8 +2,8 @@ import { Rect } from '../../lib/viewport';
 import prefersReducedMotion from '../../lib/reducedMotion';
 
 // How the unit awaiting orders is marked on the map (#753): Civ1's blink, a ring round its square that pulses softly,
-//  or both. The player's choice in Options (`unitMarker`), or by default the theme's (`--ui-unit-marker`): the Civ1 set
-//  blinks, slate rings. A player who has asked their system for less motion gets the ring where the theme would blink
+//  or both. The player's choice in Options (`unitMarker`), or by default the theme's (`--ui-unit-marker`): both, in
+//  each theme of ours. A player who has asked their system for less motion gets the ring where the theme would blink
 //  (#856); the blink chosen in Options is still theirs to have.
 
 export type UnitMarkerMode = 'blink' | 'ring' | 'both';

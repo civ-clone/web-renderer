@@ -13,6 +13,7 @@ import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { UNIT_MARKER_CHOICES } from '@civ-clone/ui-map/components/Map/UnitMarker';
 import LibraryWindow from './LibraryWindow';
+import optionTabs, { forgetOptionTab } from '../lib/optionTabs';
 import Window from '@civ-clone/ui-component-window/Window';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import { packImports } from '@civ-clone/ui-assets/lib/packImports';
@@ -49,10 +50,18 @@ import {
   MAP3D_WALKS_OPTION,
   UNIT_SIZES,
   WALK_SPEEDS,
-  map3dAsked,
+  MAP_CHOICES,
+  MAP_OPTION,
+  mapFor,
   unitSizeFor,
   walkSpeedFor,
 } from '@civ-clone/ui-client/lib/map3dOptions';
+import {
+  hasWebGL2,
+  map3dHere,
+  map3dOptionsApply,
+} from '@civ-clone/ui-client/lib/map3dChoice';
+import { handOverGame } from '@civ-clone/ui-client/lib/gameHandOver';
 import { s } from '@dom111/element';
 import sendBuildPreferences from '@civ-clone/ui-client/lib/buildPreferences';
 import { soundChanged } from '@civ-clone/ui-assets/lib/soundGain';
@@ -254,14 +263,14 @@ export const zoomRow = (
 };
 
 /**
- * How big the 3D map draws its units, under `?3d=1` only, while it's still being made (docs/3d-renderer.md §6.2): a
+ * How big the 3D map draws its units, on the 3D map only (docs/3d-renderer.md §6.2): a
  *  slider from half as big as the map draws them to half as big again, and the size it's at. The map draws them again
  *  once it's let go.
  */
 export const unitSizeRow = (
-  search: string = globalThis.location?.search ?? ''
+  map3d: boolean = map3dOptionsApply()
 ): HTMLElement[] => {
-  if (!map3dAsked(search)) {
+  if (!map3d) {
     return [];
   }
 
@@ -304,13 +313,13 @@ export const unitSizeRow = (
 };
 
 /**
- * How the 3D map's units move from square to square, and whether other players' are shown moving, under `?3d=1` only
+ * How the 3D map's units move from square to square, and whether other players' are shown moving, on the 3D map only
  *  (docs/3d-renderer.md §8.2). The map reads them at each move.
  */
 export const walkRows = (
-  search: string = globalThis.location?.search ?? ''
+  map3d: boolean = map3dOptionsApply()
 ): HTMLElement[] => {
-  if (!map3dAsked(search)) {
+  if (!map3d) {
     return [];
   }
 
@@ -347,13 +356,13 @@ export const walkRows = (
 };
 
 /**
- * How much the 3D map draws, under `?3d=1` only (docs/3d-renderer.md §9.4): everything, as it comes, or less, for a
+ * How much the 3D map draws, on the 3D map only (docs/3d-renderer.md §9.4): everything, as it comes, or less, for a
  *  machine that can't keep up. The map draws so as it's changed.
  */
 export const qualityRows = (
-  search: string = globalThis.location?.search ?? ''
+  map3d: boolean = map3dOptionsApply()
 ): HTMLElement[] => {
-  if (!map3dAsked(search)) {
+  if (!map3d) {
     return [];
   }
 
@@ -379,13 +388,13 @@ export const qualityRows = (
 };
 
 /**
- * How the 3D map's colours are drawn, under `?3d=1` only (docs/3d-renderer.md §9.3): about as its art was made, as it
+ * How the 3D map's colours are drawn, on the 3D map only (docs/3d-renderer.md §9.3): about as its art was made, as it
  *  comes, with a film's contrast, or softer. The map draws so as it's changed.
  */
 export const coloursRows = (
-  search: string = globalThis.location?.search ?? ''
+  map3d: boolean = map3dOptionsApply()
 ): HTMLElement[] => {
-  if (!map3dAsked(search)) {
+  if (!map3d) {
     return [];
   }
 
@@ -411,15 +420,15 @@ export const coloursRows = (
 };
 
 /**
- * Whether the 3D map draws its grid's lines, under `?3d=1` only (docs/3d-renderer.md §4.6): the map shows or hides them
- *  as it's changed. Its tick follows the option where it's changed elsewhere, as `g` on the map does with Options
+ * Whether the 3D map draws its grid's lines, on the 3D map only (docs/3d-renderer.md §4.6): the map shows or hides
+ *  them as it's changed. Its tick follows the option where it's changed elsewhere, as `g` on the map does with Options
  *  still open, until `stopOnClose`'s stop is called.
  */
 export const gridRows = (
-  search: string = globalThis.location?.search ?? '',
+  map3d: boolean = map3dOptionsApply(),
   stopOnClose: (stop: () => void) => void = () => {}
 ): HTMLElement[] => {
-  if (!map3dAsked(search)) {
+  if (!map3d) {
     return [];
   }
 
@@ -444,6 +453,74 @@ export const gridRows = (
         change: () => options.set(MAP3D_GRID_OPTION, shown.checked),
       })
     ),
+  ];
+};
+
+/**
+ * Map: 2D or 3D (docs/3d-renderer-plan.md M7), kept as it's chosen. What's drawn keeps its picture, so the other map
+ *  takes a new page: from the main menu it loads at once, and during a game the game is handed over to one (#1118), or
+ *  where it can't be now (waiting for the turn, or a game being watched), the map waits for the next load, with a hint
+ *  saying so, as the theme's art does. A browser that can't draw the 3D map isn't offered it, unless it's chosen
+ *  already (the browser's changed since), so it can be chosen back.
+ */
+export const mapRows = (
+  inGame: boolean,
+  {
+    reload = () => window.location.reload(),
+    handOver = handOverGame,
+    here = map3dHere,
+    webgl2 = hasWebGL2,
+  }: {
+    reload?: () => void;
+    handOver?: () => boolean;
+    // Whether this page draws on the 3D map.
+    here?: () => boolean;
+    webgl2?: () => boolean;
+  } = {}
+): HTMLElement[] => {
+  const current = mapFor(options.get(MAP_OPTION, '2d'));
+
+  if (current === '2d' && !webgl2()) {
+    return [];
+  }
+
+  const waits = (choice: string): boolean =>
+      inGame && (choice === '3d') !== here(),
+    select = s<HTMLSelectElement>(
+      `<select>${MAP_CHOICES.map(
+        (choice) =>
+          `<option value="${choice}"${
+            choice === current ? ' selected' : ''
+          }>${t(`GameOptions.map-choice.${choice}`)}</option>`
+      ).join('')}</select>`
+    ),
+    hint = s<HTMLParagraphElement>(
+      `<p class="hint"${waits(current) ? '' : ' hidden'}>${t(
+        'GameOptions.map-next-load'
+      )}</p>`
+    );
+
+  return [
+    s(
+      `<label>${t('GameOptions.map')}</label>`,
+      h(select, {
+        change: () => {
+          const choice = mapFor(select.value);
+
+          options.set(MAP_OPTION, choice);
+
+          if (!inGame) {
+            reload();
+
+            return;
+          }
+
+          // Back to the map this page draws on: nothing to hand over.
+          hint.hidden = !waits(choice) || handOver();
+        },
+      })
+    ),
+    hint,
   ];
 };
 
@@ -502,6 +579,9 @@ export const interfaceRows = (
 };
 
 export { themeChangesArt };
+
+// For tests: Options opens on its first tab again.
+export { forgetOptionTab };
 
 /**
  * Theme (#735), applied as it's chosen (`chooseUiTheme`), as the library's Use does. A theme drawing with other
@@ -581,184 +661,228 @@ export class GameOptions extends Window {
       t('GameOptions.title'),
       s(
         `<div></div>`,
-        s(
-          `<label>${t('GameOptions.auto-end-turn')}</label>`,
-          (() => {
-            const input = s<HTMLInputElement>(
-              `<input type="checkbox"${
-                options.get('autoEndOfTurn') ? ' checked' : ''
-              }>`
-            );
-
-            return h(input, {
-              change: () => options.set('autoEndOfTurn', input.checked),
-            });
-          })()
-        ),
-        s(
-          `<label>${t('GameOptions.show-help')}</label>`,
-          (() => {
-            const input = s<HTMLInputElement>(
-              `<input type="checkbox"${
-                options.get('showHelp', true) ? ' checked' : ''
-              }>`
-            );
-
-            return h(input, {
-              change: () => options.set('showHelp', input.checked),
-            });
-          })()
-        ),
-        s(
-          `<label>${t('GameOptions.unit-edge-margin')}</label>`,
-          (() => {
-            const input = s<HTMLInputElement>(
-              `<input type="number" min="0" max="10" step="1" value="${options.get(
-                'unitEdgeMargin',
-                0
-              )}">`
-            );
-
-            return h(input, {
-              change: () => {
-                const value = parseInt(input.value, 10);
-
-                options.set(
-                  'unitEdgeMargin',
-                  Number.isNaN(value) ? 0 : Math.min(10, Math.max(0, value))
-                );
-              },
-            });
-          })()
-        ),
-        ...zoomRow(portal, (stop): void => {
-          stops.push(stop);
-        }),
-        ...unitSizeRow(),
-        ...walkRows(),
-        ...qualityRows(),
-        ...coloursRows(),
-        ...gridRows(undefined, (stop): void => {
-          stops.push(stop);
-        }),
-        s(
-          `<label>${t('GameOptions.lock-vertical-edges')}</label>`,
-          (() => {
-            const input = s<HTMLInputElement>(
-              `<input type="checkbox"${
-                options.get(
-                  'lockVerticalEdges',
-                  portal?.lockVerticalEdges() ?? false
-                )
-                  ? ' checked'
-                  : ''
-              }>`
-            );
-
-            return h(input, {
-              change: () => {
-                options.set('lockVerticalEdges', input.checked);
-                portal?.setLockVerticalEdges(input.checked);
-              },
-            });
-          })()
-        ),
-        s(
-          `<label>${t('GameOptions.unit-marker')}</label>`,
-          (() => {
-            // How the unit awaiting orders is marked (#753), the theme's way unless one is chosen. The map reads it
-            //  at its next blink.
-            const current = options.get('unitMarker', 'theme'),
-              select = s<HTMLSelectElement>(
-                `<select>${UNIT_MARKER_CHOICES.map(
-                  (choice) =>
-                    `<option value="${choice}"${
-                      choice === current ? ' selected' : ''
-                    }>${t(`GameOptions.unit-marker-choice.${choice}`)}</option>`
-                ).join('')}</select>`
-              );
-
-            return h(select, {
-              change: () => options.set('unitMarker', select.value),
-            });
-          })()
-        ),
-        // Only where the interface has the tooltip (#748).
-        ...(hasFeature('squareTooltips')
-          ? [
+        ...optionTabs(t('GameOptions.title'), [
+          {
+            id: 'game',
+            label: t('GameOptions.tab.game'),
+            rows: [
               s(
-                `<label>${t('GameOptions.square-tooltips')}</label>`,
+                `<label>${t('GameOptions.auto-end-turn')}</label>`,
                 (() => {
                   const input = s<HTMLInputElement>(
                     `<input type="checkbox"${
-                      options.get('squareTooltips', true) ? ' checked' : ''
+                      options.get('autoEndOfTurn') ? ' checked' : ''
                     }>`
                   );
 
                   return h(input, {
-                    change: () => options.set('squareTooltips', input.checked),
+                    change: () => options.set('autoEndOfTurn', input.checked),
                   });
                 })()
               ),
-            ]
-          : []),
-        s(
-          `<label>${t('GameOptions.autosave')}</label>`,
-          (() => {
-            // How often the game is kept in the browser (#653).
-            const current = options.get('autosave', '5'),
-              select = s<HTMLSelectElement>(
-                `<select>${AUTOSAVE_CHOICES.map(
-                  (choice) =>
-                    `<option value="${choice}"${
-                      choice === current ? ' selected' : ''
-                    }>${t(`GameOptions.autosave-choice.${choice}`)}</option>`
-                ).join('')}</select>`
-              );
+              s(
+                `<label>${t('GameOptions.show-help')}</label>`,
+                (() => {
+                  const input = s<HTMLInputElement>(
+                    `<input type="checkbox"${
+                      options.get('showHelp', true) ? ' checked' : ''
+                    }>`
+                  );
 
-            return h(select, {
-              change: () => options.set('autosave', select.value),
-            });
-          })()
-        ),
-        ...interfaceRows(portal !== null),
-        ...themeRows(portal !== null),
-        s(
-          `<label>${t('GameOptions.colour-scheme')}</label>`,
-          (() => {
-            // The interface's colours (#706), applied as they are chosen.
-            const current = options.get('colourScheme', 'system'),
-              select = s<HTMLSelectElement>(
-                `<select>${COLOUR_SCHEMES.map(
-                  (choice) =>
-                    `<option value="${choice}"${
-                      choice === current ? ' selected' : ''
-                    }>${t(
-                      `GameOptions.colour-scheme-choice.${choice}`
-                    )}</option>`
-                ).join('')}</select>`
-              );
+                  return h(input, {
+                    change: () => options.set('showHelp', input.checked),
+                  });
+                })()
+              ),
+              s(
+                `<label>${t('GameOptions.autosave')}</label>`,
+                (() => {
+                  // How often the game is kept in the browser (#653).
+                  const current = options.get('autosave', '5'),
+                    select = s<HTMLSelectElement>(
+                      `<select>${AUTOSAVE_CHOICES.map(
+                        (choice) =>
+                          `<option value="${choice}"${
+                            choice === current ? ' selected' : ''
+                          }>${t(
+                            `GameOptions.autosave-choice.${choice}`
+                          )}</option>`
+                      ).join('')}</select>`
+                    );
 
-            return h(select, {
-              change: () => {
-                options.set('colourScheme', select.value);
-                applyColourScheme(select.value);
-              },
-            });
-          })()
-        ),
-        ...soundRows(),
-        buildOption(
-          'keepBuildingMilitaryUnits',
-          t('GameOptions.keep-building-military-units')
-        ),
-        buildOption(
-          'newCitiesBuildDefender',
-          t('GameOptions.new-cities-build-defender')
-        ),
-        // Whether the tileset's sprites are imported, and the library, which the main menus and the game's menu open
-        //  too (#749, #1063, #1118). During a game it imports nothing, as an import goes back to the main menu.
-        ...(hasFeature('assetsInOptions') ? [assetsRow(portal !== null)] : [])
+                  return h(select, {
+                    change: () => options.set('autosave', select.value),
+                  });
+                })()
+              ),
+              buildOption(
+                'keepBuildingMilitaryUnits',
+                t('GameOptions.keep-building-military-units')
+              ),
+              buildOption(
+                'newCitiesBuildDefender',
+                t('GameOptions.new-cities-build-defender')
+              ),
+            ],
+          },
+          {
+            id: 'map',
+            label: t('GameOptions.tab.map'),
+            rows: [
+              ...mapRows(portal !== null),
+              ...zoomRow(portal, (stop): void => {
+                stops.push(stop);
+              }),
+              s(
+                `<label>${t('GameOptions.unit-edge-margin')}</label>`,
+                (() => {
+                  const input = s<HTMLInputElement>(
+                    `<input type="number" min="0" max="10" step="1" value="${options.get(
+                      'unitEdgeMargin',
+                      0
+                    )}">`
+                  );
+
+                  return h(input, {
+                    change: () => {
+                      const value = parseInt(input.value, 10);
+
+                      options.set(
+                        'unitEdgeMargin',
+                        Number.isNaN(value)
+                          ? 0
+                          : Math.min(10, Math.max(0, value))
+                      );
+                    },
+                  });
+                })()
+              ),
+              s(
+                `<label>${t('GameOptions.lock-vertical-edges')}</label>`,
+                (() => {
+                  const input = s<HTMLInputElement>(
+                    `<input type="checkbox"${
+                      options.get(
+                        'lockVerticalEdges',
+                        portal?.lockVerticalEdges() ?? false
+                      )
+                        ? ' checked'
+                        : ''
+                    }>`
+                  );
+
+                  return h(input, {
+                    change: () => {
+                      options.set('lockVerticalEdges', input.checked);
+                      portal?.setLockVerticalEdges(input.checked);
+                    },
+                  });
+                })()
+              ),
+              s(
+                `<label>${t('GameOptions.unit-marker')}</label>`,
+                (() => {
+                  // How the unit awaiting orders is marked (#753), the theme's way unless one is chosen. The map
+                  //  reads it at its next blink.
+                  const current = options.get('unitMarker', 'theme'),
+                    select = s<HTMLSelectElement>(
+                      `<select>${UNIT_MARKER_CHOICES.map(
+                        (choice) =>
+                          `<option value="${choice}"${
+                            choice === current ? ' selected' : ''
+                          }>${t(
+                            `GameOptions.unit-marker-choice.${choice}`
+                          )}</option>`
+                      ).join('')}</select>`
+                    );
+
+                  return h(select, {
+                    change: () => options.set('unitMarker', select.value),
+                  });
+                })()
+              ),
+              // Only where the interface has the tooltip (#748).
+              ...(hasFeature('squareTooltips')
+                ? [
+                    s(
+                      `<label>${t('GameOptions.square-tooltips')}</label>`,
+                      (() => {
+                        const input = s<HTMLInputElement>(
+                          `<input type="checkbox"${
+                            options.get('squareTooltips', true)
+                              ? ' checked'
+                              : ''
+                          }>`
+                        );
+
+                        return h(input, {
+                          change: () =>
+                            options.set('squareTooltips', input.checked),
+                        });
+                      })()
+                    ),
+                  ]
+                : []),
+            ],
+          },
+          {
+            // On the 3D map only: none of its rows are there otherwise, and nor is the tab.
+            id: 'map3d',
+            label: t('GameOptions.tab.map3d'),
+            rows: [
+              ...unitSizeRow(),
+              ...walkRows(),
+              ...qualityRows(),
+              ...coloursRows(),
+              ...gridRows(undefined, (stop): void => {
+                stops.push(stop);
+              }),
+            ],
+          },
+          {
+            id: 'interface',
+            label: t('GameOptions.tab.interface'),
+            rows: [
+              ...interfaceRows(portal !== null),
+              ...themeRows(portal !== null),
+              s(
+                `<label>${t('GameOptions.colour-scheme')}</label>`,
+                (() => {
+                  // The interface's colours (#706), applied as they are chosen.
+                  const current = options.get('colourScheme', 'system'),
+                    select = s<HTMLSelectElement>(
+                      `<select>${COLOUR_SCHEMES.map(
+                        (choice) =>
+                          `<option value="${choice}"${
+                            choice === current ? ' selected' : ''
+                          }>${t(
+                            `GameOptions.colour-scheme-choice.${choice}`
+                          )}</option>`
+                      ).join('')}</select>`
+                    );
+
+                  return h(select, {
+                    change: () => {
+                      options.set('colourScheme', select.value);
+                      applyColourScheme(select.value);
+                    },
+                  });
+                })()
+              ),
+              // Whether the tileset's sprites are imported, and the library, which the main menus and the game's menu
+              //  open too (#749, #1063, #1118). During a game it imports nothing, as an import goes back to the main
+              //  menu.
+              ...(hasFeature('assetsInOptions')
+                ? [assetsRow(portal !== null)]
+                : []),
+            ],
+          },
+          {
+            id: 'sound',
+            label: t('GameOptions.tab.sound'),
+            rows: soundRows(),
+          },
+        ])
       ),
       // From the main menu it must be closed before a game can start: its Interface reloads the page, and an import
       //  draws the menu again, which they only do with no game to lose.
