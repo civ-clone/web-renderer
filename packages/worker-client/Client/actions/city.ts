@@ -171,6 +171,11 @@ export const handleCityBuild: ActionHandler<
   // The lock (#1815): the city starts the same item again once it's finished. Locking takes it off Auto, as the engine
   //  does, and, under rules that keep more than the flag, forgets its mode.
   if (typeof lock === 'boolean') {
+    // Nothing to start again: while the city builds nothing, a lock can only be taken off.
+    if (lock && cityBuild.building() === null) {
+      return false;
+    }
+
     const wasAuto = cityBuild.auto();
 
     cityBuild.setLocked(lock);

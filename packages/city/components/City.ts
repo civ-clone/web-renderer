@@ -26,6 +26,7 @@ import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { escape } from '@civ-clone/ui-widgets/lib/html';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
 import button from '@civ-clone/ui-component-button/button';
+import instanceOf from '@civ-clone/ui-client/lib/instanceOf';
 import keepFocus from './lib/keepFocus';
 import { reduceKnownYield } from '@civ-clone/ui-client/lib/yieldMap';
 import progressBar from '@civ-clone/ui-component-progress-bar/ProgressBar';
@@ -106,14 +107,18 @@ const heldNoteId = (city: CityData): string => `city-held-${city.id}`,
 
     return note;
   },
+  // Whether the city's production lock can be toggled (#1815): while it builds a unit, the only kind of item it can
+  //  build again (read from the item's kind, as sent), or while it's locked, so a lock can always be undone.
+  canToggleLock = (city: CityData): boolean =>
+    city.build.locked === true ||
+    instanceOf(city.build.building?.item ?? null, 'Unit'),
   // The production lock (#1815), beside Auto in each layout: a toggle with the lock's picture, named for a screen reader
-  //  and in its tooltip, pressed while the city's production is locked. Only while the city builds something, as it's
-  //  what's being built that is started again.
+  //  and in its tooltip, pressed while the city's production is locked.
   renderLockToggle = (
     city: CityData,
     toggle: () => void
   ): HTMLButtonElement | '' => {
-    if (city.build.building === null) {
+    if (!canToggleLock(city)) {
       return '';
     }
 
@@ -337,11 +342,8 @@ export class City extends Window {
         event.stopPropagation();
       }
 
-      // The production lock on or off (#1815), for what the city is building.
-      if (
-        ['l', 'L'].includes(event.key) &&
-        this.#city.build.building !== null
-      ) {
+      // The production lock on or off (#1815), for the unit the city is building.
+      if (['l', 'L'].includes(event.key) && canToggleLock(this.#city)) {
         toggleLock(this.#city.build, this.#transport);
 
         event.preventDefault();

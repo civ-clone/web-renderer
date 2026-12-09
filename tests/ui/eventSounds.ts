@@ -241,13 +241,14 @@ expect(
   [36, 36, 36]
 );
 expect(
-  'a unit, an improvement, a spaceship part built',
+  'a unit (built again too, #1826), an improvement, a spaceship part built',
   [
     tune('City.building-complete.unit'),
+    tune('City.building-complete.unit-again'),
     tune('City.building-complete.city-improvement'),
     tune('City.building-complete.spaceship-part'),
   ],
-  [44, 44, 44]
+  [44, 44, 44, 44]
 );
 expect('a nuclear attack', tune('Unit.nuclear-attack'), 42);
 expect(
