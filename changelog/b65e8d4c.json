@@ -1,0 +1,1 @@
+{"version":"0.1.0@b65e8d4c","date":"2026-12-09T15:04:47.000Z","localChanges":["chore: network play, not offered yet: under ?p2p=1 a guest that connects again can't send orders from the game it had before, and is told when the host stops setting a game up (#1830) (#1839)"],"externalChanges":{}}
