@@ -302,9 +302,12 @@ export class PlayerDetails extends Element {
 
     // How near the world is to warming, as the original's sun shows it, under rules that say (#365): nothing while it
     //  isn't, then four stages, each its own sun in the art.
-    const warming = this.#player.warming;
+    const stage = this.#player.warming;
 
-    if (typeof warming === 'number') {
+    if (typeof stage === 'number') {
+      // Four stages, as the art has four suns.
+      const warming = Math.min(Math.max(Math.trunc(stage), 0), 3);
+
       this.append(
         statPill({
           className: 'warming',

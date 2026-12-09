@@ -637,6 +637,18 @@ const run = async (): Promise<void> => {
     expect('and its word', text(element, '.warming .value'), 'Slight');
   }
 
+  {
+    const element = build({ ...player(), warming: 7 } as Player);
+
+    await settle();
+
+    expect(
+      'a stage past the last shows the last',
+      text(element, '.warming .value'),
+      'Imminent'
+    );
+  }
+
   finished = true;
 
   if (failures.length) {
