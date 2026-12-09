@@ -1,3 +1,4 @@
+import { yieldRowNames } from '@civ-clone/ui-assets/lib/yieldKinds';
 import {
   City as CityData,
   PlainObject,
@@ -32,17 +33,15 @@ import { yieldIcon } from './cityYields';
 
 // The yield rows the city screen draws, one a group. This is the screen's layout, not a rule: the groups themselves come
 //  from the engine's class ancestry.
-const yieldRows = [
-  'Food',
-  'Production',
-  'Trade',
-  'Luxuries',
-  'Gold',
-  'Research',
-];
+// The yields with a row of their own, in order: the built-in ones and a game's plugins' (#1820).
+const yieldRows = (): string[] => yieldRowNames();
 
 // The groups drawn elsewhere on the screen: the rows above, and the citizens, which show Happiness and Unhappiness.
-const drawnYieldGroups = [...yieldRows, 'Happiness', 'Unhappiness'];
+const drawnYieldGroups = (): string[] => [
+  ...yieldRows(),
+  'Happiness',
+  'Unhappiness',
+];
 
 const yieldName = (group: string): string =>
   t(`${group}.name`, {
@@ -129,7 +128,8 @@ export const renderYields = (
   city: CityData,
   { labelled = false }: { labelled?: boolean } = {}
 ): Node => {
-  const rows = yieldRows.map(
+  const drawn = drawnYieldGroups(),
+    rows = yieldRows().map(
       (group) => [group, splitYield(group, city.yields)] as const
     ),
     pollution = Number.isFinite(city.pollution)
@@ -180,9 +180,7 @@ export const renderYields = (
     // Other, unknown yields
     ...Object.entries(
       city.yields
-        .filter(
-          (cityYield) => !drawnYieldGroups.includes(yieldGroup(cityYield))
-        )
+        .filter((cityYield) => !drawn.includes(yieldGroup(cityYield)))
         .reduce((yieldObject, cityYield) => {
           if (!(cityYield._ in yieldObject)) {
             yieldObject[cityYield._] = 0;

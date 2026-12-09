@@ -9,7 +9,7 @@ import {
   Specialist,
   Yield,
 } from '@civ-clone/ui-protocol/types';
-import { groupIcons } from '@civ-clone/ui-assets/lib/groupIcons';
+import { yieldIconPath } from '@civ-clone/ui-assets/lib/yieldKinds';
 import {
   reduceKnownYield,
   yieldGroup,
@@ -365,11 +365,30 @@ export const yieldData = (city: CityData, yieldName: string) =>
   );
 
 /**
- * One icon for a group of yields (`Gold`, `Research`, `Trade` and so on, see `groupIcons`), drawn once its picture has
+ * One icon for a group of yields (`Gold`, `Research`, `Trade` and so on, see `yieldKinds`), drawn once its picture has
  *  loaded. Decorative: wherever an amount is shown, its number is there as text too (#683).
  */
-export const yieldIcon = (group: string): HTMLElement =>
-  spriteIcon(groupIcons[group]);
+export const yieldIcon = (group: string): HTMLElement => {
+  const path = yieldIconPath(group);
+
+  if (path !== undefined) {
+    return spriteIcon(path);
+  }
+
+  // A yield with no picture (a game's plugin's, #1820): its initial, so there's something to see where the others
+  //  have an icon.
+  // Decorative, as an icon is: the name is said beside it.
+  const icon = s(
+    '<span class="yield-icon yield-initial" aria-hidden="true"></span>'
+  );
+
+  icon.textContent =
+    Array.from(
+      t(`${group}.name`, { defaultValue: group, ns: 'yield' })
+    )[0]?.toLocaleUpperCase() ?? '?';
+
+  return icon;
+};
 
 /**
  * One icon of the interface's (`status/pollution_0`, say), as `yieldIcon` draws a group's, from whichever art the

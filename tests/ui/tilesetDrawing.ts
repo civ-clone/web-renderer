@@ -10,6 +10,8 @@
 
 // Must stay first: it gives the layers a `document` and the preloaded images to draw with.
 import { FakeImage, askedFor, preloadImage } from './lib/fakeCanvas';
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import yieldKinds from '@civ-clone/ui-assets/lib/yieldKinds';
 import './lib/grids';
 import './lib/artPacks';
 
@@ -2185,6 +2187,60 @@ expect(
     })(),
     ['./assets/city/people_unhappy_m.png', './assets/city/food.png']
   );
+
+  // A game's plugin's yield (#1820): drawn with the icon it registers; one with no picture at all drawn as its initial,
+  //  not left blank.
+  {
+    const scope = new GameScope(),
+      before = askedFor().length,
+      { calls, canvas } = recordingCanvas(200, 200),
+      world = isoWorld({});
+
+    scope.register(yieldKinds, 'FixtureFaith', {
+      icon: 'city/bulb',
+      order: 65,
+      row: true,
+    });
+
+    class IsoYields extends Yields {
+      override tileset(): TilesetDescriptor {
+        return isoTileset;
+      }
+
+      draw(tile: Tile): void {
+        this.drawTile(tile, 0, 0);
+      }
+    }
+
+    const { error } = console;
+
+    console.error = () => {};
+
+    try {
+      new IsoYields(world, 2, { width: 64, height: 32 }, canvas).draw({
+        ...world.get(1, 1),
+        yields: [
+          { _: 'FixtureFaith', value: 1 },
+          { _: 'FixtureZeal', value: 1 },
+        ],
+      } as unknown as Tile);
+    } finally {
+      console.error = error;
+    }
+
+    expect(
+      "a plugin's yield is drawn with the icon it registers",
+      askedFor().slice(before).includes('./assets/city/bulb.png'),
+      true
+    );
+    expect(
+      'a yield with no picture is drawn as its initial',
+      calls.some((call) => call.startsWith('fillText(string,')),
+      true
+    );
+
+    scope.dispose();
+  }
 
   // A pack with no yield icons of its own on a grid whose tiles have a shape (#1122): the interface's icons go inside the
   //  largest near-square box in the tile's shape, not at the box's fractions, which put them on the neighbours.

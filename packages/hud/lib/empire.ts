@@ -61,3 +61,14 @@ export const empireTotals = (player: Player): EmpireTotals => {
     researchTurns: turnsAt(research, perTurn),
   };
 };
+
+/**
+ * What the empire's cities make of a yield a turn, by its group's name (a game's plugin's `Faith`, say, #1820), from
+ *  their yields as the engine sends them.
+ */
+export const empireYield = (player: Player, yieldName: string): number =>
+  player.cities.reduce(
+    (total, city: City): number =>
+      total + reduceKnownYields(city.yields, yieldName)[0],
+    0
+  );

@@ -357,6 +357,13 @@ Built so far:
   trade rates 60. A plugin's stat draws its own pill from the player (`statPill` does the drawing); one that fails is
   logged and left out. The built-in ones are still drawn by `PlayerDetails` from the totals they share, and only take their place
   from the registry. The Science and Trade pills open their reports through `openReport`, with the reports' own keys.
+- **Yields (#1820).** `yieldKinds` in `@civ-clone/ui-assets/lib/yieldKinds` says how the page shows each kind of
+  yield, by the engine's class name for it: its `icon` (an interface sprite), whether the city screen gives it a
+  `row`, and the row's `order`. The built-in ones are registered there. A plugin's yield with a row is drawn with the
+  others, with its bar; one with no icon shows its initial, in the page and on the map's yield overlay. A yield with no
+  entry is still listed by name under the rows. `yieldStatPill(name)` in `@civ-clone/ui-hud/components/PlayerDetails`
+  draws a top-bar stat of what the empire's cities make of a yield each turn, for `playerStats`. Its own art comes with
+  #1822.
 - **City screen sections.** A plugin adds a section to the city screen through `citySections` in
   `@civ-clone/ui-city/components/lib/citySections`: a `column` (`yields` or `production`), an `order`, a `title(city)`
   and a `render(city, context)` that draws what goes under it, or nothing. The modern screen puts it at the foot of

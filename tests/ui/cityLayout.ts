@@ -20,6 +20,7 @@ import citySections, {
   CitySection,
 } from '@civ-clone/ui-city/components/lib/citySections';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import yieldKinds from '@civ-clone/ui-assets/lib/yieldKinds';
 import { s } from '@dom111/element';
 import classicCityLayout from '@civ-clone/ui-interface-classic/components/classicCityLayout';
 import modernCityLayout from '@civ-clone/ui-interface-modern/components/CityLayout';
@@ -2152,6 +2153,81 @@ const run = async (): Promise<void> => {
       "leaving the game takes the plugin's sections out",
       [drawn(modernCityLayout), drawn(classicCityLayout)],
       [[], []]
+    );
+  }
+
+  // A game's plugin's yield (#1820): a row of its own in its place under both layouts, with its icon, or its initial
+  //  where it has none; gone, and shown by name with the others the screen has no row for, once the game is left.
+  {
+    const scope = new GameScope(),
+      city = () =>
+        ({
+          ...cityData('City-H', 'Babylon'),
+          yields: [
+            ...cityData('City-H', 'Babylon').yields,
+            { _: 'FixtureFaith', __: ['FixtureFaith', 'Yield'], value: 3 },
+            { _: 'FixtureZeal', __: ['FixtureZeal', 'Yield'], value: 2 },
+          ],
+        } as CityData),
+      shown = (layout: typeof classicCityLayout) => {
+        const window = new City(city(), portal, transport, { layout }),
+          element = window.element(),
+          found = [
+            Array.from(element.querySelectorAll<HTMLElement>('.yield-row')).map(
+              ({ dataset }) => dataset.yield
+            ),
+            Array.from(
+              element.querySelectorAll('.yield-row .yield-initial')
+            ).map((initial) => initial.textContent),
+            Array.from(element.querySelectorAll('.other-yield')).map(
+              (other) => other.firstElementChild!.textContent
+            ),
+          ];
+
+        window.close();
+
+        return found;
+      };
+
+    scope.register(yieldKinds, 'FixtureFaith', { order: 55, row: true });
+    scope.register(yieldKinds, 'FixtureZeal', { order: 65, row: true });
+
+    const rows = [
+      'Food',
+      'Production',
+      'Trade',
+      'Luxuries',
+      'Gold',
+      'FixtureFaith',
+      'Research',
+      'FixtureZeal',
+    ];
+
+    expect(
+      "a plugin's yields have rows in their places, with their initials for icons, under both layouts",
+      [shown(modernCityLayout), shown(classicCityLayout)],
+      [
+        [rows, ['F', 'F'], []],
+        [rows, ['F', 'F'], []],
+      ]
+    );
+
+    let refused = false;
+
+    try {
+      scope.register(yieldKinds, 'Fixture"Bad', { order: 1, row: true });
+    } catch {
+      refused = true;
+    }
+
+    expect("a yield that isn't named as a class is refused", refused, true);
+
+    scope.dispose();
+
+    expect(
+      'once the game is left, they are shown by name with the yields the screen has no row for',
+      shown(modernCityLayout)[2],
+      ['FixtureFaith', 'FixtureZeal']
     );
   }
 
