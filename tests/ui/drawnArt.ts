@@ -95,7 +95,7 @@ const canvases: { width: number; height: number; strokes: number }[] = [],
   ];
 
   expect(
-    'what’s drawn in code: each group of yields’ icon and corruption’s, each kept by a key that says which drawings they are',
+    'what’s drawn in code: each group of yields’ icon, corruption’s and the status bar’s suns, each kept by a key that says which drawings they are',
     [
       drawnInterfaceSprites(),
       drawnInterfaceSprites().every(([, drawing]) =>
@@ -114,6 +114,10 @@ const canvases: { width: number; height: number; strokes: number }[] = [],
         ['city/bulb', 'Research'],
         ['city/sad', 'Unhappiness'],
         [CORRUPTION_SPRITE, 'Corruption'],
+        ['status/pollution_0', 'Sun0'],
+        ['status/pollution_25', 'Sun25'],
+        ['status/pollution_50', 'Sun50'],
+        ['status/pollution_75', 'Sun75'],
       ],
       true,
       `drawn/${DRAWN_ICONS}/Food`,
@@ -137,11 +141,12 @@ const canvases: { width: number; height: number; strokes: number }[] = [],
     made = canvases.length;
 
   expect(
-    'on the 3D map, every yield’s sprite is its drawing, whatever the art, and corruption has one; a sprite with no drawing is the art’s own; each is there at once, drawn, at the size it’s kept',
+    'on the 3D map, every yield’s sprite is its drawing, whatever the art, and corruption and the status bar’s suns have one; a sprite with no drawing is the art’s own; each is there at once, drawn, at the size it’s kept',
     [
       interfaceSprite('city/food').key,
       interfaceSpriteKey('city/bulb'),
       drawnSpriteKey(CORRUPTION_SPRITE),
+      interfaceSpriteKey('status/pollution_75'),
       interfaceSpriteKey('city/people_content_m') === before[1],
       await assetStore.has(drawnKey('Food')),
       kept === null ? null : imageSize(kept),
@@ -152,10 +157,11 @@ const canvases: { width: number; height: number; strokes: number }[] = [],
       drawnKey('Food'),
       drawnKey('Research'),
       drawnKey('Corruption'),
+      drawnKey('Sun75'),
       true,
       true,
       [DRAWN_SIZE, DRAWN_SIZE],
-      9,
+      13,
       true,
     ]
   );
