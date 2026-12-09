@@ -9,7 +9,7 @@ import {
   tileYieldIcons,
 } from '@civ-clone/ui-client/lib/yieldMap';
 import Map from '../Map';
-import { groupIcons } from '@civ-clone/ui-assets/lib/groupIcons';
+import { yieldIconPath } from '@civ-clone/ui-assets/lib/yieldKinds';
 import { drawnSpriteImage } from '@civ-clone/ui-assets/lib/interfaceArt';
 import { Reach } from '../../lib/projection';
 import { Tile } from '@civ-clone/ui-protocol/types';
@@ -23,15 +23,19 @@ type Icon = {
   width: number;
   height: number;
   drawn: boolean;
+  // For a yield the art has no picture of (a game's plugin's, #1820): its initial, drawn in place of `image`.
+  initial?: string;
 };
 
 // How large a drawn icon is where the art has no sprite to take the size of: about Civ1's, which are 7 px.
 const DRAWN_ICON = 8;
 
 // The icon drawn in code for `yieldName` while those are in use, by the interface's name for its group's icon
-//  (`groupIcons`), as the drawings are kept; or null.
+//  (`yieldKinds`), as the drawings are kept; or null.
 const drawing = (yieldName: string): CanvasImageSource | null =>
-  drawnSpriteImage(groupIcons[yieldName] ?? `city/${yieldName.toLowerCase()}`);
+  drawnSpriteImage(
+    yieldIconPath(yieldName) ?? `city/${yieldName.toLowerCase()}`
+  );
 
 // `drawn` as an icon in the place of a sprite `width` × `height`: a square, as the drawings are, of the sprite's
 //  longer side, so one that isn't square isn't squashed into.
@@ -267,10 +271,21 @@ export class Yields extends Map {
   #interfaceIcon(yieldName: string): Icon {
     const drawn = drawing(yieldName),
       named = `city/${yieldName.toLowerCase()}`,
-      // The sprite a drawing stands in for is its group's (`groupIcons`), which isn't always named for the yield.
-      path = drawn === null ? named : groupIcons[yieldName] ?? named,
+      // The sprite a drawing stands in for is its group's (`yieldKinds`), which isn't always named for the yield.
+      path = yieldIconPath(yieldName) ?? named,
       sprite = this.getInterfaceImage(path),
       [width, height] = imageSize(sprite);
+
+    if (drawn === null && (width === 0 || height === 0)) {
+      // No picture of it at all: its initial, the size of a drawing.
+      return {
+        image: sprite,
+        width: DRAWN_ICON,
+        height: DRAWN_ICON,
+        drawn: true,
+        initial: Array.from(yieldName)[0]?.toLocaleUpperCase() ?? '?',
+      };
+    }
 
     return drawn === null
       ? { image: sprite, width, height, drawn: false }
@@ -288,6 +303,26 @@ export class Yields extends Map {
     const context = this.context(),
       width = icon.width * this.scale(),
       height = icon.height * this.scale();
+
+    if (icon.initial !== undefined) {
+      const radius = width / 2;
+
+      context.save();
+      context.fillStyle = '#ffffffd0';
+      context.beginPath();
+      context.arc(x + radius, y + radius, radius - 0.5, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#000';
+      context.font = `bold ${Math.round(width * 0.7)}px sans-serif`;
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(icon.initial, x + radius, y + radius);
+      context.restore();
+
+      this.markDirty(x, y, width, height);
+
+      return;
+    }
 
     context.save();
     context.imageSmoothingEnabled = true;

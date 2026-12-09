@@ -23,3 +23,17 @@ img[src$='#drawn'] {
     width: var(--tileset-icon);
   }
 }
+
+.yield-initial {
+  // A yield with no picture (a game's plugin's, #1820): its initial, about an icon's size.
+  align-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  display: inline-flex;
+  font-size: 0.7em;
+  font-weight: var(--type-heading-weight);
+  height: 1.4em;
+  justify-content: center;
+  line-height: 1;
+  width: 1.4em;
+}

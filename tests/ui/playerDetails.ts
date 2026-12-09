@@ -13,6 +13,7 @@ import statPill from '@civ-clone/ui-component-stat-pill/StatPill';
 import PlayerDetails, {
   PlayerDetailsReports,
   playerStats,
+  yieldStatPill,
 } from '@civ-clone/ui-hud/components/PlayerDetails';
 import Transport from '@civ-clone/ui-client/Transport';
 import { confirmRevolution } from '@civ-clone/ui-hud/components/Actions/Revolution';
@@ -740,6 +741,36 @@ const run = async (): Promise<void> => {
         'tradeRates:60',
       ]
     );
+  }
+
+  // A game's plugin's yield as a stat (#1820): its initial where it has no icon, its name, and what the empire's
+  //  cities make of it a turn.
+  {
+    const scope = new GameScope(),
+      faithCity = (value: number) => ({
+        yields: [{ _: 'FixtureFaith', __: ['FixtureFaith', 'Yield'], value }],
+      });
+
+    scope.register(playerStats, 'fixtureFaithStat', {
+      order: 45,
+      pill: yieldStatPill('FixtureFaith'),
+    });
+
+    const element = build(
+        player({ cities: [faithCity(2), faithCity(3), cityYielding(1, 1)] })
+      ),
+      pill = element.querySelector('.yield-stat');
+
+    expect(
+      "a plugin's yield as a stat: its initial, and what the empire makes a turn",
+      [
+        pill?.querySelector('.yield-initial')?.textContent,
+        pill?.querySelector('.value')?.textContent,
+      ],
+      ['F', '5 / turn']
+    );
+
+    scope.dispose();
   }
 
   finished = true;

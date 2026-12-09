@@ -12,7 +12,12 @@ import {
   refreshTradeRates,
   tradeRatesKey,
 } from './Actions/AdjustTradeRates';
-import { empireTotals, rateClasses, ratePosition } from '../lib/empire';
+import {
+  empireTotals,
+  empireYield,
+  rateClasses,
+  ratePosition,
+} from '../lib/empire';
 import { researchingName } from '@civ-clone/ui-client/lib/advances';
 import { TOptions, t } from 'i18next';
 import {
@@ -114,6 +119,25 @@ export const playerStats = new Registry<PlayerStat>(
     ['tradeRates', 60],
   ] as [string, number][]
 ).forEach(([id, order]) => playerStats.register(id, { order }));
+
+/**
+ * A stat's pill for a yield the empire makes (a game's plugin's `Faith`, say, #1820): its icon, its name, and what the
+ *  empire's cities make of it a turn, for `playerStats`' `pill`:
+ *  `scope.register(playerStats, 'faith', { order: 45, pill: yieldStatPill('Faith') })`.
+ */
+export const yieldStatPill =
+  (yieldName: string): PlayerStat['pill'] =>
+  ({ player }) => {
+    const perTurn = empireYield(player, yieldName);
+
+    return statPill({
+      className: 'yield-stat',
+      label: t(`${yieldName}.name`, { defaultValue: yieldName, ns: 'yield' }),
+      value: text('Progress.per-turn', { count: perTurn }),
+      tone: perTurn < 0 ? 'negative' : perTurn > 0 ? 'positive' : null,
+      before: [yieldIcon(yieldName)],
+    });
+  };
 
 // A report an item opens: its title and key for the tooltip, and how to open it.
 export type Report = {

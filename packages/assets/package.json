@@ -15,6 +15,7 @@
     "./lib/citySprite": "./lib/citySprite.ts",
     "./lib/getPreloadedImage": "./lib/getPreloadedImage.ts",
     "./lib/groupIcons": "./lib/groupIcons.ts",
+    "./lib/yieldKinds": "./lib/yieldKinds.ts",
     "./lib/imageSize": "./lib/imageSize.ts",
     "./lib/installPacks": "./lib/installPacks.ts",
     "./lib/interfaceArt": "./lib/interfaceArt.ts",
