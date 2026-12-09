@@ -35,6 +35,7 @@ import SellImprovement from '@civ-clone/base-treasury/PlayerActions/SellImprovem
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import { aircraftRange } from '@civ-clone/civ1-unit/Rules/Player/turnEnd';
 import anarchyTurns from './AdditionalData/anarchyTurns';
+import warming from './AdditionalData/warming';
 import autoBuild from '@civ-clone/civ1-city/lib/autoBuild';
 import { civilDisorder } from '@civ-clone/civ1-city-happiness/lib/cityStatus';
 import civilDisorderDeclared from './AdditionalData/civilDisorderDeclared';
@@ -108,6 +109,7 @@ export const register = (): void => {
     terrainDefenceBonus(),
     terrainMoveCost(),
     walledData(),
+    warming(),
     eraData(),
     eraSharesData(),
     // What the research estimates add where research counts twice, on Chieftain (#174).

@@ -16,6 +16,7 @@ import { empireTotals, rateClasses, ratePosition } from '../lib/empire';
 import { researchingName } from '@civ-clone/ui-client/lib/advances';
 import { TOptions, t } from 'i18next';
 import {
+  spriteIcon,
   turnsText,
   yieldData,
   yieldIcon,
@@ -295,6 +296,23 @@ export class PlayerDetails extends Element {
             defaultValue: research.age,
             ns: 'science',
           }),
+        })
+      );
+    }
+
+    // How near the world is to warming, as the original's sun shows it, under rules that say (#365): nothing while it
+    //  isn't, then four stages, each its own sun in the art.
+    const warming = this.#player.warming;
+
+    if (typeof warming === 'number') {
+      this.append(
+        statPill({
+          className: 'warming',
+          label: text('PlayerDetails.Warming.title'),
+          value: text('PlayerDetails.Warming.value', {
+            context: String(warming),
+          }),
+          before: [spriteIcon(`status/pollution_${warming * 25}`)],
         })
       );
     }

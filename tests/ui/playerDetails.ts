@@ -578,6 +578,65 @@ const run = async (): Promise<void> => {
     );
   }
 
+  // How near the world is to warming, as the original's sun shows it (#365): nothing while it isn't, or under rules
+  //  that don't say.
+  {
+    const element = build({ ...player(), warming: null } as Player);
+
+    await settle();
+
+    expect(
+      'no sun while nothing warms',
+      element.querySelector('.warming'),
+      null
+    );
+    expect(
+      'nor under rules without warming',
+      build(player()).querySelector('.warming'),
+      null
+    );
+  }
+
+  {
+    const element = build({ ...player(), warming: 2 } as Player);
+
+    await settle();
+
+    expect(
+      'a stage of warming is said in words',
+      text(element, '.warming .value'),
+      'High'
+    );
+    expect(
+      'and named for a screen reader',
+      text(element, '.warming .visually-hidden'),
+      'Global warming: '
+    );
+    expect(
+      "with that stage's sun",
+      element.querySelector('.warming .yield-icon img')?.getAttribute('src'),
+      './assets/status/pollution_50.png'
+    );
+    expect(
+      'after the research',
+      element.querySelector('.research ~ .warming') !== null,
+      true
+    );
+  }
+
+  {
+    const element = build({ ...player(), warming: 0 } as Player);
+
+    await settle();
+
+    expect(
+      'the first stage has a sun too',
+      element.querySelector('.warming .yield-icon img')?.getAttribute('src'),
+      './assets/status/pollution_0.png'
+    );
+    expect('and its word', text(element, '.warming .value'), 'Slight');
+  }
+
   finished = true;
 
   if (failures.length) {
