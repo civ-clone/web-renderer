@@ -6,10 +6,7 @@
 //  Civilopedia's (#1196).
 
 import gameKeys, { helpCommands } from '@civ-clone/ui-client/lib/gameKeys';
-import {
-  keyName,
-  keyToActionsMap,
-} from '@civ-clone/ui-client/lib/unitActionKeys';
+import { keyName, keyToActions } from '@civ-clone/ui-client/lib/unitActionKeys';
 import Window from '@civ-clone/ui-component-window/Window';
 import cannotHover from '@civ-clone/ui-widgets/lib/cannotHover';
 import { hasFeature } from '@civ-clone/ui-platform/lib/interfaceMode';
@@ -119,7 +116,7 @@ export const gameKeyRows = (): [string[], string][] =>
 
 /** A unit's order keys, as rows: each key with the orders it gives, by their names on the unit's buttons. */
 export const unitKeyRows = (): [string[], string][] =>
-  Object.entries(keyToActionsMap).map(([key, actions]): [string[], string] => [
+  Object.entries(keyToActions()).map(([key, actions]): [string[], string] => [
     [key],
     // Once each: two orders can share a name (Pillage, and a Spy's).
     Array.from(

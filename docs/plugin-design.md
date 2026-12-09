@@ -312,7 +312,7 @@ moved onto it:
 | Registry             | Replaces                                                                                           | An entry                                                                      |
 | -------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | Player actions       | `createAction`'s switch (`hud/components/Actions.ts`), `playerActionPanels.ts`, `nextTurnQueue.ts` | action's class name, component, whether it is primary, its place in the queue |
-| Unit actions         | `unitActionKeys.ts`                                                                                | action's class name, key, icon, label key                                     |
+| Unit actions         | `unitActionKeys.ts`, `unitActionIcon.ts`'s switch                                                  | action's class name, key; its picture; label from its translation             |
 | Reports              | `reports.ts`, the menu's literal items, `gameKeys.ts`                                              | id, title key, how to open it, menu group, key                                |
 | City screen sections | none today                                                                                         | id, title key, component, order                                               |
 | HUD player stats     | Gold and Research in `PlayerDetails.ts` and `empire.ts`                                            | id, icon, value from the player's data, tooltip                               |
@@ -338,6 +338,13 @@ Built so far:
   `@civ-clone/ui-hud/components/Actions`. `registerPlayerAction(scope, name, {panel, priority, queue, component})` adds
   both halves in one call. A component that throws, or makes no `Action`, is logged and left out, and the rest of the
   panel is drawn. The Next Turn button queues only what has a component, and drops one that fails as it's pressed.
+- **Unit actions.** Each order's key is `unitActionKeys` in `@civ-clone/ui-client/lib/unitActionKeys`, read through
+  `keyToActions()` and `keyForAction`; a plugin's order under a key the built-in ones use is tried after them. A key that
+  is the game's own (`gameKeys`) or moves a unit is refused. Each order's picture is `unitActionIcons` in
+  `@civ-clone/ui-assets/lib/unitActionIcon`, which the order icons drawn from the game's art read; one that throws, or
+  gives no list of layers, is drawn as the unit and logged. The two are separate, as some orders have a picture and no
+  key (Road to, Establish trade route). An order's name on its button is still its translation, `Action.<name>.name`,
+  until a plugin can register translations.
 
 ## 8. Yields, the Civilopedia and art (#1820, #1821, #1822)
 

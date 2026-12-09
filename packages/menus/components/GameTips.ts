@@ -12,10 +12,7 @@ import type { Player, Unit } from '@civ-clone/ui-protocol/types';
 import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
 import type Notifications from '@civ-clone/ui-hud/components/Notifications';
 import cannotHover from '@civ-clone/ui-widgets/lib/cannotHover';
-import {
-  keyName,
-  keyToActionsMap,
-} from '@civ-clone/ui-client/lib/unitActionKeys';
+import { keyName, keyForAction } from '@civ-clone/ui-client/lib/unitActionKeys';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
@@ -31,12 +28,7 @@ const byDevice: GameTip[] = [
 ];
 
 // The orders whose keys tips give, by the key the game binds to them.
-const keyFor = (action: string): string =>
-  keyName(
-    Object.entries(keyToActionsMap).find(([, actions]) =>
-      actions.includes(action)
-    )?.[0] ?? ''
-  );
+const keyFor = (action: string): string => keyName(keyForAction(action) ?? '');
 
 /** A tip's words, for the device in hand. */
 export const tipText = (tip: GameTip): string =>

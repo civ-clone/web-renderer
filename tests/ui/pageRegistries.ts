@@ -1,4 +1,4 @@
-// The page's registries (#166): a registry refuses a name it has, and takes out only what it added; a game's scope
+// The page's registries (#166), the player's actions and a unit's orders. A registry refuses a name it has, and takes out only what it added; a game's scope
 //  takes out all it added when the game is left, and refuses more after; the player actions' built-in placements; and
 //  a test plugin's action, registered through a game's scope in one call, reaches the panels, the Next Turn queue and
 //  `createAction` without any of them knowing of it, and is gone, leaving the built-in ones as they were, once the game
@@ -15,7 +15,18 @@ import {
 } from '@civ-clone/ui-hud/components/Actions';
 import Action from '@civ-clone/ui-hud/components/Actions/Action';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
-import { PlayerAction } from '@civ-clone/ui-protocol/types';
+import { PlayerAction, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
+import {
+  IconLayer,
+  unitActionIconLayers,
+  unitActionIcons,
+} from '@civ-clone/ui-assets/lib/unitActionIcon';
+import {
+  keyForAction,
+  keyToActions,
+  unitActionKeys,
+} from '@civ-clone/ui-client/lib/unitActionKeys';
+import { TilesetDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import Transport from '@civ-clone/ui-client/Transport';
 import nextTurnQueue from '@civ-clone/ui-client/lib/nextTurnQueue';
 import partitionActions from '@civ-clone/ui-client/lib/playerActionPanels';
@@ -358,6 +369,122 @@ check(
   ids(partitionActions([action('FixtureBlessCity')], [], false).secondary) ===
     'FixtureBlessCity'
 );
+
+// Unit actions (#166): the keys, as the literal had them, and a plugin's order's key and picture.
+{
+  const before = JSON.stringify(keyToActions());
+
+  check(
+    'the built-in unit keys, in their order',
+    before ===
+      JSON.stringify({
+        ' ': ['NoOrders'],
+        a: ['Automate'],
+        b: ['FoundCity', 'JoinCity'],
+        D: ['Disband'],
+        e: ['Explore', 'BuildAirbase'],
+        f: ['Fortify', 'BuildFortress'],
+        h: ['SetHomeCity'],
+        i: [
+          'BuildIrrigation',
+          'BuildFarmland',
+          'ClearForest',
+          'ClearSwamp',
+          'ClearJungle',
+        ],
+        l: ['Airlift'],
+        m: ['BuildMine', 'PlantForest'],
+        o: ['TransformTerrain'],
+        p: ['CleanPollution', 'Paradrop'],
+        P: ['Pillage', 'SneakPillage'],
+        r: ['BuildRoad', 'BuildRailroad'],
+        s: ['Sleep'],
+        u: ['Unload'],
+      })
+  );
+
+  const unitScope = new GameScope(),
+    unit = { _: 'Settlers' } as Unit,
+    layers = (name: string) =>
+      unitActionIconLayers(
+        { _: name } as UnitAction,
+        unit,
+        null,
+        'S',
+        {} as TilesetDescriptor
+      );
+
+  unitScope.register(unitActionKeys, 'FixturePray', { key: 'b' });
+  unitScope.register(unitActionKeys, 'FixtureBless', { key: 'k' });
+
+  check(
+    "a plugin's order shares a key after the built-in ones",
+    keyToActions().b?.join() === 'FoundCity,JoinCity,FixturePray' &&
+      keyToActions().k?.join() === 'FixtureBless' &&
+      keyForAction('FixtureBless') === 'k'
+  );
+
+  for (const [description, key] of [
+    ["the game's own key", 'c'],
+    ['a key that turns the map', '['],
+    ['a key that turns the cheats on', '%'],
+    ['a key with a name (one that moves a unit)', 'ArrowUp'],
+    ['no key', ''],
+  ]) {
+    check(
+      `${description} is refused for a unit order`,
+      throws(() =>
+        unitScope.register(unitActionKeys, 'FixtureMiskeyed', { key: key! })
+      ) !== null && !unitActionKeys.has('FixtureMiskeyed')
+    );
+  }
+
+  unitScope.register(unitActionIcons, 'FixtureBless', () => [
+    { type: 'image', path: 'fixture/bless' },
+  ]);
+  unitScope.register(unitActionIcons, 'FixtureBroken', () => {
+    throw new Error('broken');
+  });
+  unitScope.register(
+    unitActionIcons,
+    'FixtureNoLayers',
+    () => null as unknown as IconLayer[]
+  );
+
+  let broken: IconLayer[] = [],
+    noLayers: IconLayer[] = [];
+
+  const seen = logged(() => {
+    broken = layers('FixtureBroken');
+    noLayers = layers('FixtureNoLayers');
+  });
+
+  check(
+    "a plugin's order is drawn with its own picture",
+    JSON.stringify(layers('FixtureBless')) ===
+      JSON.stringify([{ type: 'image', path: 'fixture/bless' }])
+  );
+  check(
+    'an order whose picture gives no layers is drawn as the unit, and said',
+    noLayers[0]?.type === 'unit' &&
+      seen.error.some((line) => line.includes('FixtureNoLayers'))
+  );
+  check(
+    'an order whose picture fails is drawn as the unit, and said',
+    broken.length === 1 &&
+      broken[0]!.type === 'unit' &&
+      seen.error.some((line) => line.includes('FixtureBroken'))
+  );
+
+  unitScope.dispose();
+
+  check(
+    "leaving the game takes the plugin's keys and pictures out",
+    JSON.stringify(keyToActions()) === before &&
+      !unitActionIcons.has('FixtureBless') &&
+      layers('FixtureBless')[0]?.type === 'unit'
+  );
+}
 
 finished = true;
 

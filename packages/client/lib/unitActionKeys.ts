@@ -1,12 +1,15 @@
 import { Direction, Topology, TopologyName, topologyName } from './topologyFor';
+import { Registry } from '@civ-clone/ui-platform/lib/registry';
+import gameKeys from './gameKeys';
 
 // The keys for a unit's own-tile actions. The first action in a list that the unit can take is the one the key sends,
 //  and the first key an action appears under is the one its button's tooltip shows (#348).
 //
 // Civ2's orders (M2b) take Civ2's keys, after what those keys already did: O transforms, F builds a fortress and E an
 //  airbase (a unit that builds them neither fortifies nor explores), P paradrops (nothing that cleans up pollution
-//  can) and L airlifts. I builds Farmland (M2c) on a square already irrigated, where irrigating is no longer offered. Paradrop and Airlift then ask where (`distantOrders`).
-export const keyToActionsMap: { [key: string]: string[] } = {
+//  can) and L airlifts. I builds Farmland (M2c) on a square already irrigated, where irrigating is no longer offered.
+//  Paradrop and Airlift then ask where (`distantOrders`). The built-in keys, each with the actions it sends in order.
+const builtInKeys: [string, string[]][] = Object.entries({
   ' ': ['NoOrders'],
   a: ['Automate'],
   b: ['FoundCity', 'JoinCity'],
@@ -29,7 +32,52 @@ export const keyToActionsMap: { [key: string]: string[] } = {
   r: ['BuildRoad', 'BuildRailroad'],
   s: ['Sleep'],
   u: ['Unload'],
-};
+});
+
+// The game's keys `gameKeys` doesn't list, which `InputController` answers after a unit's: those that turn a map that
+//  turns (the 3D map's), and the two that turn the cheats on (Shift+5 then Shift+6, as a US keyboard types them).
+const otherGameKeys = ['[', ']', '\\', '%', '^'];
+
+/** The key that sends a unit action (#166). Each action has one; a key may send several, tried in the order registered. */
+export type UnitActionKey = { key: string };
+
+/**
+ * The unit actions' keys by action name (#166): read through `keyToActions`, so a game's plugin adds an order's key by
+ *  registering it (`scope.register(unitActionKeys, name, { key })`), after the built-in ones under that key. Refused: a
+ *  key that is the game's own (`gameKeys`, the map's turning and the cheats'), which would never reach it or would
+ *  take it over, and anything but one character (so none of the keys that move a unit, all named keys).
+ */
+export const unitActionKeys = new Registry<UnitActionKey>(
+  'unit action key',
+  (entry, name): void => {
+    const key = (entry as Partial<UnitActionKey> | null)?.key;
+
+    if (typeof key !== 'string' || [...key].length !== 1) {
+      throw new TypeError(`${name}'s key must be one character.`);
+    }
+
+    if (
+      (Object.values(gameKeys) as string[]).includes(key) ||
+      otherGameKeys.includes(key)
+    ) {
+      throw new TypeError(`${name}'s key, ${key}, is the game's own.`);
+    }
+  }
+);
+
+/**
+ * Each key and the unit actions it sends, in the order they're tried: the first a unit can take is the one the key
+ *  sends, and the first key an action appears under is the one its button's tooltip shows (#348). Read when wanted, as a
+ *  game's plugins add to it.
+ */
+export const keyToActions = (): { [key: string]: string[] } =>
+  unitActionKeys
+    .entries()
+    .reduce((keys: { [key: string]: string[] }, [name, { key }]) => {
+      (keys[key] ??= []).push(name);
+
+      return keys;
+    }, {});
 
 // The keys that move a unit, or do whatever it can do to the tile that way, for each grid (#88). The numeric keypad
 //  reaches these too, through `mappedKey`.
@@ -185,12 +233,14 @@ export const movingKeys = (
     : turnedDirectionKeys(directionKeys(topology), heading);
 
 export const keyForAction = (actionName: string): string | null =>
-  Object.entries(keyToActionsMap).find(([, actions]) =>
-    actions.includes(actionName)
-  )?.[0] ?? null;
+  unitActionKeys.get(actionName)?.key ?? null;
 
 // As `aria-keyshortcuts` names a key, and as the tooltip shows it: a capital is typed with Shift (Disband, Pillage).
 export const keyName = (key: string): string =>
   key === ' ' ? 'Space' : /^[A-Z]$/.test(key) ? `Shift+${key}` : key;
 
-export default keyToActionsMap;
+builtInKeys.forEach(([key, names]) =>
+  names.forEach((name) => unitActionKeys.register(name, { key }))
+);
+
+export default keyToActions;

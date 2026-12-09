@@ -22,7 +22,7 @@ import actionResult from '@civ-clone/ui-worker-client/AdditionalData/actionResul
 import distantActions from '@civ-clone/ui-client/lib/distantActions';
 import {
   directionKeys,
-  keyToActionsMap,
+  keyToActions,
 } from '@civ-clone/ui-client/lib/unitActionKeys';
 import currentTileset from '@civ-clone/ui-assets/lib/tilesets';
 import topologyFor, {
@@ -207,7 +207,7 @@ expect(
 expect(
   'the keys cover the standing orders',
   ['Explore', 'Automate', 'Sleep', 'Fortify', 'NoOrders'].every((name) =>
-    Object.values(keyToActionsMap).some((actions) => actions.includes(name))
+    Object.values(keyToActions()).some((actions) => actions.includes(name))
   ),
   true
 );

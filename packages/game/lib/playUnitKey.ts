@@ -3,7 +3,7 @@ import { t } from 'i18next';
 import Transport from '@civ-clone/ui-client/Transport';
 import {
   directionKeys,
-  keyToActionsMap,
+  keyToActions,
 } from '@civ-clone/ui-client/lib/unitActionKeys';
 import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
@@ -60,8 +60,10 @@ export const playUnitKey = (
     return null;
   }
 
-  if (key in keyToActionsMap) {
-    const actions = [...keyToActionsMap[key]!];
+  const keyed = keyToActions()[key];
+
+  if (keyed !== undefined) {
+    const actions = [...keyed];
 
     while (actions.length) {
       const actionName = actions.shift(),

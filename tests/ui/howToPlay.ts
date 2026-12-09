@@ -16,7 +16,7 @@ import howToPlayPrompt, {
   howToPlaySeen,
 } from '@civ-clone/ui-menus/components/howToPlayPrompt';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
-import { keyToActionsMap } from '@civ-clone/ui-client/lib/unitActionKeys';
+import { keyToActions } from '@civ-clone/ui-client/lib/unitActionKeys';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 
@@ -222,7 +222,7 @@ const run = async (): Promise<void> => {
   expect(
     'every unit order key is listed, each with its orders by name',
     unitKeyRows().map(([[key]]) => key),
-    Object.keys(keyToActionsMap)
+    Object.keys(keyToActions())
   );
   expect(
     'named as the unit’s buttons name them',
