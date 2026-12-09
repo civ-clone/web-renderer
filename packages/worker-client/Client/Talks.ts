@@ -65,10 +65,13 @@ export class Talks {
   #talks: Promise<void> = Promise.resolve();
   // How many of the links in `#talks` have yet to settle: talks are under way while any has (#491).
   #unsettled: number = 0;
-  // The computer players that asked for an audience with the player since the last hand-over (Civ2's rules, M2d,
-  //  `WorkerRules.audienceEvents`): each heard once, at the start of the player's turn, after the players met on the
-  //  way.
+  // The computer players that asked for an audience with the player since the last hand-over
+  //  (`WorkerRules.audienceEvents`, Civ2's rules, M2d), with those the game has waiting (`audiencesWaiting`, Civ1's
+  //  calls to war, #1788): each heard once, at the start of the player's turn, before the players met on the way.
   #audiences: Set<Player> = new Set();
+  // Those of them the game has waiting (`audiencesWaiting`), asked about again as each is held: one held before it
+  //  can change what it's for (two calls against the same enemy, the first accepted).
+  #waiting: Set<Player> = new Set();
   // The players whose talks the player has opened and that are queued or under way, so a second request for the same
   //  talks is ignored.
   #opened: Set<Player> = new Set();
@@ -192,43 +195,68 @@ export class Talks {
       console.error(error);
     }
 
-    // Anyone the rules have our units meet where they stand, or met by a GoTo carried on at the start of the turn,
-    //  then the audiences computer players asked for.
+    // With those asked for, the audiences the game has waiting (`WorkerRules.audiencesWaiting`), which a save keeps.
+    try {
+      this.#audiencesWaiting().forEach((computer) => {
+        if (!this.#audiences.has(computer)) {
+          this.#waiting.add(computer);
+        }
+
+        this.#audiences.add(computer);
+      });
+    } catch (error) {
+      console.error(error);
+    }
+
+    // The audiences computer players asked for, then anyone the rules have our units meet where they stand, or met by
+    //  a GoTo carried on at the start of the turn. An audience is heard first, as what it was asked for: talks at a
+    //  border first would be taken for it (#1788). Whether a border meeting follows it is the rules' to say
+    //  (`MayNegotiate`).
     //  With none asked for, no more than before, so the hand-over's talks settle as soon as they always have (#503).
-    //  A computer player just talked to on the way isn't heard again.
     this.#talks = this.#talks
       .then(
         (): Promise<any> =>
           this.#audiences.size === 0
             ? this.talkToPlayersMet()
-            : this.talkToPlayersMet().then((talkedTo) =>
-                this.holdAudiences(talkedTo)
-              )
+            : this.holdAudiences()
+                .catch((error) => console.error(error))
+                .then(() => this.talkToPlayersMet())
       )
       .catch((error) => console.error(error));
 
     this.#countUntilSettled();
   }
 
-  // Each audience asked for since the last hand-over, a computer player's talks as it leads them: not with one talked to
-  //  already (`talkedTo`), one no longer in the game, or one no longer in contact.
-  async holdAudiences(talkedTo: Player[] = []): Promise<void> {
-    const computers = Array.from(this.#audiences).filter(
-      (computer) =>
-        !talkedTo.includes(computer) &&
-        this.#context.players.entries().includes(computer) &&
-        this.#context.interactions
-          .getByPlayers(computer, this.player())
-          .some((interaction) => interaction instanceof Contact)
-    );
+  // Each audience asked for since the last hand-over, a computer player's talks as it leads them: not with one no longer
+  //  in the game, or one no longer in contact, nor one the game had waiting that it no longer has, asked again as it
+  //  comes to be held.
+  async holdAudiences(): Promise<void> {
+    const waiting = new Set(this.#waiting),
+      computers = Array.from(this.#audiences).filter(
+        (computer) =>
+          this.#context.players.entries().includes(computer) &&
+          this.#context.interactions
+            .getByPlayers(computer, this.player())
+            .some((interaction) => interaction instanceof Contact)
+      );
 
     this.#audiences.clear();
+    this.#waiting.clear();
 
     await computers.reduce(
       (promise, computer): Promise<any> =>
-        promise.then(() => this.handleNegotiation(computer)),
+        promise.then(() =>
+          !waiting.has(computer) || this.#audiencesWaiting().includes(computer)
+            ? this.handleNegotiation(computer)
+            : undefined
+        ),
       Promise.resolve()
     );
+  }
+
+  // The computer players the game has an audience waiting for with the player (`WorkerRules.audiencesWaiting`).
+  #audiencesWaiting(): Player[] {
+    return currentWorkerRules()?.audiencesWaiting?.(this.player()) ?? [];
   }
 
   // Counts the link just added to `#talks` until it settles, either way. Off to one side, so the chain an action waits

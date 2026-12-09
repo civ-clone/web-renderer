@@ -5,6 +5,7 @@
 //  (`civ2-diplomacy:audience-due`), held at the next hand-over, led by the computer player.
 
 // Must stay first: seeds `Math.random` before any engine module evaluates.
+import mayNegotiate from '@civ-clone/library-diplomacy/lib/mayNegotiate';
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Game';
 import {
@@ -645,7 +646,21 @@ const run = async (): Promise<void> => {
     [1, true, 'Initiate', true]
   );
 
-  // Not again with a computer player the hand-over just talked to, nor one no longer in contact or in the game, nor while
+  // The hand-over holds the audiences before the talks with players met on the way (#1788): a computer player just heard
+  //  isn't talked to again at a border, as the rules space the meetings.
+  expect(
+    'no border meeting straight after an audience with the same computer player',
+    mayNegotiate(
+      them,
+      us,
+      defaultGame.rules,
+      defaultGame.interactions,
+      defaultGame.turn
+    ),
+    false
+  );
+
+  // Not with a computer player no longer in contact or in the game, nor while
   //  automation plays the turn (its computer player does its own talking).
   const stranger = computerPlayer(Egyptian),
     count = (): number => negotiations.length;
@@ -658,13 +673,11 @@ const run = async (): Promise<void> => {
   let held = count();
 
   freshTurn();
-  talks.audienceDue(them);
-  await talks.holdAudiences([them]);
   talks.audienceDue(stranger);
   await talks.holdAudiences();
 
   expect(
-    'no audience with a computer player just talked to, nor one out of contact',
+    'no audience with a computer player out of contact',
     count() - held,
     0
   );

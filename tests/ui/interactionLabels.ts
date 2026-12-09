@@ -65,6 +65,9 @@ const egypt = {
     advances: [writing],
     tribute: kind === 'advance' ? writing : gold,
     gifts: kind === 'advance' ? [writing] : [{ ...gold, value: 100 }],
+    // A call to war: the enemy, and the gold offered.
+    against: mongols,
+    gift: { ...gold, value: 100 },
   }),
   entity = (className: string, parents: string[], data: object) =>
     ({
