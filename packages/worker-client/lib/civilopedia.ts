@@ -32,6 +32,7 @@ import Yield from '@civ-clone/core-yield/Yield';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { ageOf } from '@civ-clone/base-science-age/lib/ageOf';
 import { entriesInForce } from './requirements';
+import { contributedCivilopedia } from '../contributions';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 import {
   CivilopediaClass,
@@ -55,6 +56,25 @@ const kinds: [CivilopediaKind, Class][] = [
 
 export const kindOf = (Item: Class): CivilopediaKind | null =>
   kinds.find(([, Base]) => Item.prototype instanceof Base)?.[0] ?? null;
+
+// The built-in kinds a game's plugin can list a class of its own under (#1821), each by its class; any other kind is
+//  its own, or a concept, which can be any class.
+const pluginKinds: [CivilopediaKind, Class][] = [
+  ['government', Government],
+  ['tileImprovement', TileImprovement],
+  ['terrain', Terrain],
+];
+
+const isPluginKindOf = (Item: Class, kind: CivilopediaKind): boolean =>
+  kind === 'advance' || kind === 'age'
+    ? false
+    : kinds.some(([name]) => name === kind)
+    ? kindOf(Item) === kind
+    : pluginKinds.some(([name]) => name === kind)
+    ? pluginKinds.some(
+        ([name, Base]) => name === kind && Item.prototype instanceof Base
+      )
+    : true;
 
 // Those in force, as `requirementsData` sends them: an entry left out there must not be named here.
 const ids = (entries: Requirement[], kept: Set<Requirement>): string[] =>
@@ -466,14 +486,54 @@ export const civilopediaData = (
       .map((Item) => entry(Item, 'terrain')),
   ];
 
+  // A game's plugins' own entries (#1821): a class with an entry already keeps it, with the plugin's links added.
+  //  One that can't be made (a plain class listed as a unit, say) is logged and left out, so the rest are sent.
+  contributedCivilopedia(game).forEach(({ Item, kind, links = [] }) => {
+    try {
+      const key = typeNameOf(Item as Class),
+        linked = links.map((Link) => typeNameOf(Link as Class)),
+        found = all.find((made) => made.key === key);
+
+      if (found !== undefined) {
+        if (found.kind !== kind) {
+          console.error(
+            `${Item.name} has a Civilopedia entry as a ${found.kind} already: it isn't listed as a ${kind} as well.`
+          );
+        }
+
+        found.links = [...new Set([...(found.links ?? []), ...linked])];
+
+        return;
+      }
+
+      // A built-in kind is read as that kind is: only a class of it can be listed as one. An advance or an age is
+      //  only ever the game's own, which has its place in the tree: one a plugin brings is one the game has.
+      if (!isPluginKindOf(Item as Class, kind)) {
+        throw new TypeError(`${Item.name} can't be listed under ${kind}.`);
+      }
+
+      all.push({ ...entry(Item as Class, kind), links: linked });
+    } catch (error) {
+      console.error(
+        `${Item.name}'s Civilopedia entry couldn't be made:`,
+        error
+      );
+    }
+  });
+
   // On the entries as sent, some of which are copies with more fields (an advance's age): by key, which is unique.
   all.forEach((made: CivilopediaEntry): void => {
-    made.effects = effectsOf(
-      itemOf.get(made.key)!,
-      described,
-      entryClasses,
-      situation
-    );
+    // A plugin's entry whose effects can't be read (#1821) is sent without them.
+    try {
+      made.effects = effectsOf(
+        itemOf.get(made.key)!,
+        described,
+        entryClasses,
+        situation
+      );
+    } catch (error) {
+      console.error(`${made.name}'s effects couldn't be read:`, error);
+    }
   });
 
   return all;

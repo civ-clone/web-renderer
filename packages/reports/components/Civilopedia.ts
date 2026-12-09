@@ -20,7 +20,8 @@ import Transport from '@civ-clone/ui-client/Transport';
 import FilterableWindow from '@civ-clone/ui-component-window/FilterableWindow';
 import { escape, h } from '@civ-clone/ui-widgets/lib/html';
 import { s } from '@dom111/element';
-import { t } from 'i18next';
+import i18next, { t } from 'i18next';
+import { kindsInOrder } from './lib/civilopediaKinds';
 
 // The Civilopedia (#183): an entry for everything the game knows, each saying what it needs, what it leads to, what
 //  makes it obsolete, what replaces it and what makes it work better, linked to one another. Civ1 grouped its entries
@@ -70,20 +71,6 @@ export const loadCivilopedia = (
 
   return loaded.get(transport)!;
 };
-
-// Civ1's order (advances, improvements, units, terrain), with what it showed elsewhere in between.
-const sections: CivilopediaKind[] = [
-  'advance',
-  // Under rules with ages (#1076).
-  'age',
-  'improvement',
-  'wonder',
-  'unit',
-  'government',
-  'spaceship',
-  'tileImprovement',
-  'terrain',
-];
 
 // The order a page lists an entry's requirements in, each line saying its relation ("Needs", "Obsolete with"). A
 //  relation a plugin adds comes after these.
@@ -153,7 +140,13 @@ export const entryHtml = (
         : [t('Civilopedia.cost', { cost: entry.cost })]),
     ];
 
+  // What a concept, or any entry, says of itself (#1821), from the translations: `Civilopedia.text.<key>`.
+  const text = i18next.exists(`Civilopedia.text.${entry.key}`)
+    ? `<p class="entry-text">${t(`Civilopedia.text.${entry.key}`)}</p>`
+    : '';
+
   const lines = [
+    text,
     facts.length === 0 ? '' : `<p class="entry-facts">${facts.join(' · ')}</p>`,
     // An advance's age, and an age's advances, by name (#1076).
     section(
@@ -190,6 +183,11 @@ export const entryHtml = (
         inOrder(leadsTo).map((requirement) => targetLine(requirement, entries))
       )
     ),
+    // What a game's plugin points it to (#1821).
+    section(
+      t('Civilopedia.heading.links'),
+      unique((entry.links ?? []).map((key) => classLink(key, entries)))
+    ),
     section(
       t('Civilopedia.heading.goes-here'),
       unique(
@@ -200,14 +198,22 @@ export const entryHtml = (
 
   return [
     `<h3 class="entry-name">${escape(entryName(entry))}</h3>`,
-    `<p class="entry-kind">${t(`Civilopedia.kind.${entry.kind}`)}</p>`,
+    `<p class="entry-kind">${t(`Civilopedia.kind.${entry.kind}`, {
+      defaultValue: escape(entry.kind),
+    })}</p>`,
     lines === '' ? `<p>${t('Civilopedia.nothing-known')}</p>` : lines,
   ].join('');
 };
 
 /** The index: each section's entries, by name. */
 export const indexHtml = ({ entries }: CivilopediaData): string =>
-  sections
+  // In the kinds' order (#1821): an entry of a kind nobody registered comes under its own heading, after them.
+  [
+    ...new Set([
+      ...kindsInOrder(),
+      ...Array.from(entries.values()).map(({ kind }) => kind),
+    ]),
+  ]
     .map((kind) => {
       const inSection = Array.from(entries.values())
         .filter((entry) => entry.kind === kind)
@@ -216,7 +222,8 @@ export const indexHtml = ({ entries }: CivilopediaData): string =>
       return inSection.length === 0
         ? ''
         : `<section class="index-section"><h4>${t(
-            `Civilopedia.section.${kind}`
+            `Civilopedia.section.${kind}`,
+            { defaultValue: escape(kind) }
           )}</h4><ul>${inSection
             .map((entry) => `<li>${classLink(entry.key, entries)}</li>`)
             .join('')}</ul></section>`;

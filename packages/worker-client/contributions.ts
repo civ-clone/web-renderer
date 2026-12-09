@@ -5,6 +5,7 @@
 //  worker rules. The single-answer questions (civil disorder, citizens' moods, the rating) stay the set's.
 
 import type City from '@civ-clone/core-city/City';
+import type Game from '@civ-clone/core-game/Game';
 import type { ActionHandler } from './Client/actions/ActionContext';
 // Read when a plugin contributes, never as this is imported: each of these imports this.
 import { reservedCityKey } from './UnknownObjects/City';
@@ -38,10 +39,23 @@ export type Contribution = {
   actionHandlers?: [PlayerActionType, ActionHandler<any>][];
   /** The plugin's own notices, after the shared ones and the set's, in its own order. */
   notifications?: NotificationTable;
+  /**
+   * Its own Civilopedia entries (#1821), asked for each time the Civilopedia is: each class, the kind it's listed under
+   *  (a built-in kind, `concept`, or its own), and the classes its page links to. A class that already has an entry
+   *  (a unit the plugin's rules make available, say) keeps that one, with these links added.
+   */
+  civilopedia?: (game: Game) => CivilopediaItem[];
   /** What another player's city shows of it: as last seen, as its size is. */
   foreign?: {
     City?: ForeignCityFields;
   };
+};
+
+/** One of a plugin's Civilopedia entries. */
+export type CivilopediaItem = {
+  Item: Function & { name: string };
+  kind: string;
+  links?: (Function & { name: string })[];
 };
 
 const contributed = new Map<string, Contribution>();
@@ -178,9 +192,11 @@ export const contribute = (name: string, given: Contribution): void => {
       }
     ),
     fields = Object.entries({ ...(given.foreign?.City ?? {}) }),
+    civilopedia = given.civilopedia,
     contribution: Contribution = {
       actionHandlers,
       notifications,
+      ...(civilopedia === undefined ? {} : { civilopedia }),
       foreign: { City: Object.fromEntries(fields) },
     },
     others = [...contributed.entries()],
@@ -202,6 +218,12 @@ export const contribute = (name: string, given: Contribution): void => {
       );
     }
   });
+
+  if (civilopedia !== undefined && typeof civilopedia !== 'function') {
+    throw new TypeError(
+      `${name}'s Civilopedia entries must be a function of the game.`
+    );
+  }
 
   fields.forEach(([key, valueOf]) => {
     if (reservedCityKey(key)) {
@@ -277,6 +299,48 @@ export const contributedNotifications = (): NotificationTable =>
       },
     ])
   );
+
+/**
+ * The plugins' Civilopedia entries for `game`, in the order the plugins were loaded. A plugin whose entries can't be
+ *  read, or aren't entries, is logged and left out, so the rest of the Civilopedia is still sent.
+ */
+export const contributedCivilopedia = (game: Game): CivilopediaItem[] =>
+  [...contributed.entries()].flatMap(([name, { civilopedia }]) => {
+    if (civilopedia === undefined) {
+      return [];
+    }
+
+    try {
+      const items = civilopedia(game);
+
+      if (!Array.isArray(items)) {
+        throw new TypeError('they are not a list.');
+      }
+
+      return items.filter((item): boolean => {
+        const fine =
+          typeof item?.Item === 'function' &&
+          typeof item.kind === 'string' &&
+          item.kind !== '' &&
+          (item.links === undefined ||
+            (Array.isArray(item.links) &&
+              item.links.every((link) => typeof link === 'function')));
+
+        if (!fine) {
+          console.error(
+            `${name} gave a Civilopedia entry that isn't one:`,
+            item
+          );
+        }
+
+        return fine;
+      });
+    } catch (error) {
+      console.error(`${name}'s Civilopedia entries couldn't be read:`, error);
+
+      return [];
+    }
+  });
 
 /** What another player's city shows of the plugins, by key. */
 export const contributedForeignCityFields = (): ForeignCityFields =>

@@ -32,6 +32,8 @@ import { conditionText } from '@civ-clone/ui-reports/components/lib/requirements
 import { HOOVER_DAM_PLANT_RULE_PREFIX } from '@civ-clone/civ1-wonder/RuleIds';
 import { RequirementData } from '@civ-clone/ui-protocol/requirements';
 import i18next from 'i18next';
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import civilopediaKinds from '@civ-clone/ui-reports/components/lib/civilopediaKinds';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 
 const failures: string[] = [];
@@ -945,6 +947,70 @@ const run = async (): Promise<void> => {
   await loadCivilopedia(games);
 
   expect('and again for the next game on the page', askedTimes, 2);
+
+  // A game's plugin's pages (#1821): a concept page with its text, linking to one of its units; a kind of its own
+  //  under its own heading, in the order it registers; an entry of a kind nobody registered still listed, after them.
+  {
+    const scope = new GameScope(),
+      plugin: CivilopediaData = {
+        entries: new Map(
+          [
+            entry('FixtureFaith', 'concept', { links: ['FixtureMissionary'] }),
+            entry('FixtureMissionary', 'unit'),
+            entry('FixtureBuddhism', 'fixtureReligion'),
+            entry('FixtureOdd', 'fixtureUnknown'),
+          ].map((item) => [item.key, item])
+        ),
+        requirements: new Map(),
+      };
+
+    i18next.addResourceBundle(
+      'en',
+      'default',
+      {
+        'Civilopedia.text.FixtureFaith':
+          'Faith is <b>what</b> a city believes.',
+        'Civilopedia.section.fixtureReligion': 'Religions',
+        'Civilopedia.kind.fixtureReligion': 'Religion',
+        'Civilopedia.name.FixtureFaith': 'Faith',
+      },
+      true,
+      true
+    );
+
+    scope.register(civilopediaKinds, 'fixtureReligion', {
+      order: 55,
+      name: (name) => name.replace('Fixture', ''),
+    });
+
+    const page = entryHtml(plugin.entries.get('FixtureFaith')!, plugin);
+
+    expect(
+      "a concept's page: its name, its kind, its text, and what it points to, a link",
+      [text(page), links(page)],
+      [
+        'FaithConceptFaith is what a city believes.See alsoFixtureMissionary',
+        ['FixtureMissionary'],
+      ]
+    );
+    expect(
+      "a plugin's own kind under its heading, in its place; one nobody registered after the rest",
+      text(indexHtml(plugin)),
+      'UnitsFixtureMissionaryReligionsBuddhismConceptsFaithfixtureUnknownFixtureOdd'
+    );
+
+    let refused = false;
+
+    try {
+      scope.register(civilopediaKinds, 'fixture kind', { order: 1 });
+    } catch {
+      refused = true;
+    }
+
+    expect("a kind that can't name a translation is refused", refused, true);
+
+    scope.dispose();
+  }
 
   finished = true;
 
