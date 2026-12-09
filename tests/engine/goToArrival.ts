@@ -142,6 +142,23 @@ const negotiated = (rival: Player): boolean =>
         interaction.isBetween(rival, humanPlayer!)
     );
 
+// Whether talks with `rival` have been held, given time to be. A `GoTo` or `Move` only asks for the action:
+//  `unitAction` waits `settle`'s 50ms, not for the talks with the players met on the way that follow it, and each step
+//  of those waits on a timer (a computer player's answer, the stub's choice). The `Negotiation` is registered once
+//  they end.
+const talksHeld = async (
+  rival: Player,
+  ms: number = 10000
+): Promise<boolean> => {
+  const deadline = Date.now() + ms;
+
+  while (!negotiated(rival) && Date.now() < deadline) {
+    await settle();
+  }
+
+  return negotiated(rival);
+};
+
 // The tiles the UI has been sent `unit`'s `name` actions for, since `from`: from the unit's `actionsForNeighbours`, as
 //  the arrow keys and `HaltedUnits` read them.
 const actionTargetsSent = (
@@ -406,10 +423,10 @@ const order = async (): Promise<void> => {
 
   check(
     '4. First contact on GoTo',
-    negotiated(goToRival) && goToDiplomat.tile() === contactEnd,
+    (await talksHeld(goToRival)) && goToDiplomat.tile() === contactEnd,
     `Diplomat ${describeTile(contactStart)} -> ${describe(
       goToDiplomat
-    )}; negotiation started: ${negotiated(goToRival)}`
+    )}; talks held: ${negotiated(goToRival)}`
   );
 
   for (let step = 1; step <= 4; step++) {
@@ -418,11 +435,11 @@ const order = async (): Promise<void> => {
 
   check(
     '4. First contact moved by hand (control)',
-    negotiated(manualRival) &&
+    (await talksHeld(manualRival)) &&
       manualDiplomat.tile() === offset(manualStart, 4, 0),
     `Diplomat ${describeTile(manualStart)} -> ${describe(
       manualDiplomat
-    )}; negotiation started: ${negotiated(manualRival)}`
+    )}; talks held: ${negotiated(manualRival)}`
   );
 
   // Out of the way.
