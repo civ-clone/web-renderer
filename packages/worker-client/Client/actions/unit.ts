@@ -26,6 +26,13 @@ export const handleActiveUnit: ActionHandler<ActiveUnit> = async (
   action,
   playerAction
 ) => {
+  // Talks open as the turn was handed over are finished first: what they settle says what the unit may then do, so an
+  //  order sent while they are open is read once they are over, and can't take a city that is being talked about
+  //  (#733).
+  if (ctx.talks.underWay) {
+    await ctx.talks.pending;
+  }
+
   const { unitAction, target, choice } = action,
     unit: Unit = playerAction.value(),
     [playerTile] = ctx.view.world().filter((tile) => tile.id() === target);

@@ -133,6 +133,11 @@ i18next.addResources('en', 'ruleset', {
     'A Diplomat’s meeting with a leader is an ordinary meeting',
   'civ1-enhanced.diplomats-meet-as-at-borders.description':
     'When your Diplomat meets a leader, the talks go as they do when your units meet theirs. In the original, a hostile leader throws your Diplomat out and declares war, and a leader you are at peace with offers the peace again: refuse it, and unless your Senate overrules you, the treaty is over.',
+  // #733
+  'civ1-enhanced.talks-before-an-empty-city.name':
+    'Talks before an empty city is entered',
+  'civ1-enhanced.talks-before-an-empty-city.description':
+    'A land unit next to another player’s city with no units in it meets the city’s owner, so the two of you can talk before the city is walked into. This applies only when one of you is a person, you are not at peace, and you have not talked in the last 16 turns (32 after a treaty). In the original, an empty city is taken without a word.',
   // #1008: the set, and the choice of level beneath it. The levels and the choice share their names with Civilization
   //  II's (`translations/civ2-barbarians`), and describe what each does in this game.
   'civ1-enhanced.barbarian-activity.name':

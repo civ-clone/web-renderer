@@ -57,6 +57,7 @@ import {
   COMPUTER_PLAYERS_PAY_UPKEEP,
   RANDOM_STARTING_ADVANCES,
   DIPLOMATS_MEET_AS_AT_BORDERS,
+  TALKS_BEFORE_AN_EMPTY_CITY,
   SDI_DEFENSE_SPARES_CITIES,
   SETTLERS_WAIT_FOR_SIZE_TWO,
   STARTING_ADVANCES_COUNT,
@@ -94,6 +95,7 @@ import {
   CIVIL_WAR_OUTRANKS_CAPTOR_RULE,
   EVERYONE_PAYS_UPKEEP_RULE,
   DIPLOMAT_MEETING_RULE,
+  TALKS_BEFORE_AN_EMPTY_CITY_RULE,
 } from '@civ-clone/civ1-enhanced/RuleIds';
 import {
   CHIEFTAIN_SETTLERS_RULE as CIV1_CHIEFTAIN_SETTLERS_RULE,
@@ -536,6 +538,9 @@ const check = async (): Promise<void> => {
         DIPLOMAT_MEETING_RULE,
         DIPLOMAT_AUDIENCE_RULE,
       ],
+      // #733: ours, on to start with: a land unit beside an empty city meets its owner. Nothing of v474.05's is
+      //  replaced, as it has no meeting there at all.
+      [TALKS_BEFORE_AN_EMPTY_CITY, TALKS_BEFORE_AN_EMPTY_CITY_RULE, null],
     ],
     // The new variants, each off to start with.
     startsOff = [
@@ -811,6 +816,7 @@ const check = async (): Promise<void> => {
       { id: COMPUTER_PLAYERS_PAY_UPKEEP, value: false },
       { id: RANDOM_STARTING_ADVANCES, value: false },
       { id: DIPLOMATS_MEET_AS_AT_BORDERS, value: false },
+      { id: TALKS_BEFORE_AN_EMPTY_CITY, value: false },
     ],
     enhancedOn = [HYDRO_PLANT_SITE, OBSOLETE_BUILDS, SDI_DEFENSE_SPARES_CITIES];
 
