@@ -23,6 +23,15 @@ export type PluginSetOption = {
   original?: string | null;
 };
 
+/** An add-on (#1817) as the worker offers it: plugins a new game can be played with on top of its set. */
+export type AddOnOption = {
+  id: string;
+  /** The sets offered here that it can be ticked on. */
+  sets: string[];
+  /** The add-ons it can't be ticked with. */
+  conflictsWith: string[];
+};
+
 export type PluginSetsAnswer = {
   /** The sets the page may offer, given the art packs it says it has, in their order. */
   sets: PluginSetOption[];
@@ -33,6 +42,18 @@ export type PluginSetsAnswer = {
    *  needed one.
    */
   chosen: string | null;
+  /**
+   * The add-ons a game can be played with on top of a set offered here (#1817): unticked, a game has nothing of one.
+   *  Left out by an older worker.
+   */
+  addOns?: AddOnOption[];
+  /** The add-ons fixed with `chosen`: none until something needed the plugins. Left out by an older worker. */
+  chosenAddOns?: string[];
+  /**
+   * The plugins that came with `chosen` and `chosenAddOns` without being asked for, as a save records them (`also`):
+   *  a save is played in this worker only if its set, add-ons and these are all the same.
+   */
+  chosenAlso?: string[];
 };
 
 // The sets of plugins a new game can be played with (#668), for the art packs the page has (their ids): answered

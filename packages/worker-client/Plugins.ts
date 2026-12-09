@@ -31,8 +31,45 @@ export type PluginSet = {
   load: () => Promise<unknown>;
 };
 
+/**
+ * An add-on (#1817): plugins a game can be played with on top of its set, when the player ticks it. Unticked, none of
+ *  them is imported, so nothing of them is registered.
+ */
+export type AddOn = {
+  id: string;
+  /** The sets it can be ticked on: not one that has it already, nor one it conflicts with. */
+  sets: string[];
+  /** The add-ons it can't be ticked with. */
+  conflictsWith: string[];
+};
+
+/**
+ * What a game is played with (#1817): a set, the add-ons ticked on top of it, and the plugins that come with those
+ *  without being asked for (`also`: each waits for packages the game has). One worker plays one of them.
+ */
+export type Composition = {
+  set: PluginSet;
+  /** The add-ons' ids, in their order. */
+  addOns: string[];
+  /** The plugins the game has because of what else it has, in the order they load: a save records them. */
+  also: string[];
+  /** Every plugin of the game and its version: the set's, the add-ons' and the rest. */
+  manifest: PluginManifest;
+  /** Imports them all, the set's first and in its own order, then its worker rules. Once is enough. */
+  load: () => Promise<unknown>;
+};
+
 export type Plugins = {
   sets: PluginSet[];
+  /** The add-ons there are, for whichever set (#1817). None from rules handed in without any. */
+  addOns?: AddOn[];
+  /**
+   * The game played with `set` and `addOns` (#1817). With `also` left out, the plugins that come with them are worked
+   *  out from what each waits for, as for a new game; given, they are exactly those, as for a save, which goes on
+   *  being played with what it was played with whatever is installed since. Throws for a set or add-on there isn't,
+   *  an add-on that can't be ticked on that set or with another, and a plugin that isn't installed.
+   */
+  compose?: (set: string, addOns?: string[], also?: string[]) => Composition;
   /** The set a new game is played with, unless another is chosen. */
   default: string;
   /**
@@ -57,7 +94,35 @@ export type PluginSetData = {
     tilesets?: string[];
     /** The set it is the enhanced rules of (`civ-clone.sets.<id>.original`), when it is. */
     original?: string | null;
+    /** The libraries its plugins reach, which have no plugin entry of their own: a `when` may name one. */
+    has?: string[];
     manifest: PluginManifest;
+  }[];
+  /** Each add-on (#1817): its package, everything that brings (in order), and the versions of those. */
+  addOns?: {
+    id: string;
+    package: string;
+    plugins: string[];
+    has: string[];
+    sets: string[];
+    conflictsWith: string[];
+    /**
+     * Those of `conflictsWith` whose own plugins conflict. The rest only can't be ticked together because of a plugin
+     *  that would come with the two, which a save made before that plugin was installed doesn't have.
+     */
+    directConflicts?: string[];
+    manifest: PluginManifest;
+  }[];
+  /**
+   * Each plugin a game has whenever it has the packages named in `when` (#1817): it brings itself alone, as it waits
+   *  for every plugin it depends on. `conflicts` are the plugins it can't be in a game with.
+   */
+  also?: {
+    name: string;
+    when: string[];
+    conflicts: string[];
+    has: string[];
+    version: string;
   }[];
   default: string;
   withoutOne: string;
@@ -68,52 +133,296 @@ export type PluginSetData = {
  *  as it is imported, and rules at the same priority run in the order they were registered, so the order is part of
  *  how the game plays. Only what is loaded runs: a plugin in no set chosen is never imported.
  */
-export const pluginsFrom = (data: PluginSetData): Plugins => ({
-  sets: data.sets.map(
-    ({
-      id,
-      plugins,
-      rules,
-      hidden,
-      tilesets,
-      original,
-      manifest,
-    }): PluginSet => {
-      let loading: Promise<unknown> | null = null;
+export const pluginsFrom = (data: PluginSetData): Plugins => {
+  // One plugin after another, in order: a plugin registers its rules as it is imported.
+  const importAll = (id: string, names: string[]): Promise<unknown> =>
+      names.reduce(
+        (previous: Promise<unknown>, name: string) =>
+          previous.then(() => {
+            const loader = data.loaders[name];
 
-      return {
+            if (loader === undefined) {
+              throw new Error(`The ${id} plugins have no loader for ${name}.`);
+            }
+
+            return loader();
+          }),
+        Promise.resolve()
+      ),
+    sets = data.sets.map(
+      ({
         id,
+        plugins,
+        rules,
+        hidden,
+        tilesets,
+        original,
         manifest,
-        hidden: hidden === true,
-        tilesets: Array.isArray(tilesets) ? [...tilesets] : [],
-        original: typeof original === 'string' ? original : null,
-        load: (): Promise<unknown> => {
-          if (loading === null) {
-            loading = [...plugins, rules].reduce(
-              (previous: Promise<unknown>, name: string) =>
-                previous.then(() => {
-                  const loader = data.loaders[name];
+      }): PluginSet => {
+        let loading: Promise<unknown> | null = null;
 
-                  if (loader === undefined) {
-                    throw new Error(
-                      `The ${id} plugins have no loader for ${name}.`
-                    );
-                  }
+        return {
+          id,
+          manifest,
+          hidden: hidden === true,
+          tilesets: Array.isArray(tilesets) ? [...tilesets] : [],
+          original: typeof original === 'string' ? original : null,
+          load: (): Promise<unknown> => {
+            if (loading === null) {
+              loading = importAll(id, [...plugins, rules]);
+            }
 
-                  return loader();
-                }),
-              Promise.resolve()
-            );
+            return loading;
+          },
+        };
+      }
+    ),
+    addOns = data.addOns ?? [],
+    waiting = data.also ?? [],
+    // One composition for each set and its add-ons, so that loading it again is the same loading.
+    composed = new Map<string, Composition>();
+
+  const compose = (
+    setId: string,
+    chosen: string[] = [],
+    recorded?: string[]
+  ): Composition => {
+    const set = sets.find(({ id }) => id === setId),
+      details = data.sets.find(({ id }) => id === setId);
+
+    if (set === undefined || details === undefined) {
+      throw new Error(`There are no ${JSON.stringify(setId)} rules here.`);
+    }
+
+    // A save's add-on that its set has had built in since is in the game anyway, as a plugin that came with it is.
+    const ids = [...new Set(chosen)]
+        .filter(
+          (id) =>
+            recorded === undefined ||
+            !addOns.some(
+              (addOn) =>
+                addOn.id === id && details.plugins.includes(addOn.package)
+            )
+        )
+        .sort(),
+      ticked = ids.map((id) => {
+        const addOn = addOns.find((candidate) => candidate.id === id);
+
+        if (addOn === undefined) {
+          throw new Error(`There is no ${JSON.stringify(id)} add-on here.`);
+        }
+
+        if (!addOn.sets.includes(setId)) {
+          throw new Error(
+            `The ${id} add-on can't be added to the ${setId} rules.`
+          );
+        }
+
+        return addOn;
+      });
+
+    ticked.forEach((addOn) =>
+      ticked
+        .filter(({ id }) =>
+          // A save's game has the plugins it records, and what conflicts among those is found below.
+          (recorded === undefined
+            ? addOn.conflictsWith
+            : addOn.directConflicts ?? addOn.conflictsWith
+          ).includes(id)
+        )
+        .forEach(({ id }) => {
+          throw new Error(
+            `The ${addOn.id} and ${id} add-ons can't be played together.`
+          );
+        })
+    );
+
+    // What the game loads beyond its set, in order, and every package it then has, libraries included.
+    const extras: string[] = [],
+      included = new Set<string>(details.plugins),
+      present = new Set<string>([...details.plugins, ...(details.has ?? [])]),
+      manifest: PluginManifest = { ...set.manifest },
+      bring = (from: {
+        plugins: string[];
+        has: string[];
+        manifest: PluginManifest;
+      }): void => {
+        from.plugins.forEach((name) => {
+          if (!included.has(name)) {
+            included.add(name);
+            extras.push(name);
+
+            const version = from.manifest[name];
+
+            if (version !== undefined) {
+              manifest[name] = version;
+            }
           }
 
-          return loading;
-        },
-      };
+          present.add(name);
+        });
+
+        from.has.forEach((name) => present.add(name));
+      },
+      also: string[] = [],
+      comeWith = ({
+        name,
+        has,
+        version,
+      }: {
+        name: string;
+        has: string[];
+        version: string;
+      }): void =>
+        bring({ plugins: [name], has, manifest: { [name]: version } });
+
+    ticked.forEach(bring);
+
+    if (recorded !== undefined) {
+      // A save's: exactly what it was played with, in that order, whatever each waits for now.
+      //  One named twice is one, and one the set or an add-on has by now is in the game anyway.
+      [...new Set(recorded)].forEach((name) => {
+        if (included.has(name)) {
+          return;
+        }
+
+        const plugin = waiting.find((candidate) => candidate.name === name);
+
+        if (plugin === undefined) {
+          throw new Error(`The plugin ${name} isn't installed here.`);
+        }
+
+        also.push(name);
+        comeWith(plugin);
+      });
+    } else {
+      // A new game's: each plugin that has all it waits for, in name order, and again while what one brought lets
+      //  another in. One the set or an add-on has already is in the game anyway.
+      for (;;) {
+        const ready = waiting.filter(
+          ({ name, when }) =>
+            !included.has(name) && when.every((other) => present.has(other))
+        );
+
+        if (ready.length === 0) {
+          break;
+        }
+
+        ready.forEach((plugin) => {
+          if (!included.has(plugin.name)) {
+            also.push(plugin.name);
+            comeWith(plugin);
+          }
+        });
+      }
     }
-  ),
-  default: data.default,
-  withoutOne: data.withoutOne,
-});
+
+    // One that came with the rest and can't be played with something else the game has: the build says so for a set
+    //  and for each add-on on it, and this is the same for add-ons together and for what a save records.
+    also.forEach((name) =>
+      (waiting.find((candidate) => candidate.name === name)?.conflicts ?? [])
+        .filter((other) => included.has(other))
+        .forEach((other) => {
+          throw new Error(
+            `The plugins ${name} and ${other} can't be played together.`
+          );
+        })
+    );
+
+    const key = JSON.stringify([setId, ids, also]),
+      known = composed.get(key);
+
+    if (known !== undefined) {
+      return known;
+    }
+
+    let loading: Promise<unknown> | null = null;
+
+    const composition: Composition = {
+      set,
+      addOns: ids,
+      also,
+      // The set's own where there is nothing more, as it always was; with more, in an order that is the same in
+      //  every browser, whatever its language.
+      manifest:
+        extras.length === 0
+          ? set.manifest
+          : Object.fromEntries(
+              Object.entries(manifest).sort(([a], [b]) =>
+                a < b ? -1 : a > b ? 1 : 0
+              )
+            ),
+      // With nothing beyond the set, the set's own loading, so the two are one.
+      load: (): Promise<unknown> => {
+        if (extras.length === 0) {
+          return set.load();
+        }
+
+        if (loading === null) {
+          loading = importAll(setId, [
+            ...details.plugins,
+            ...extras,
+            details.rules,
+          ]);
+        }
+
+        return loading;
+      },
+    };
+
+    composed.set(key, composition);
+
+    return composition;
+  };
+
+  return {
+    sets,
+    addOns: addOns.map(({ id, sets, conflictsWith }) => ({
+      id,
+      sets: [...sets],
+      conflictsWith: [...conflictsWith],
+    })),
+    compose,
+    default: data.default,
+    withoutOne: data.withoutOne,
+  };
+};
+
+/**
+ * The game played with `set` alone, or with what `plugins` composes (#1817): rules handed in without a `compose` of
+ *  their own have no add-ons, and a game with them is its set.
+ */
+export const composition = (
+  plugins: Plugins,
+  set: PluginSet,
+  addOns: string[] = [],
+  also?: string[]
+): Composition => {
+  if (plugins.compose !== undefined) {
+    return plugins.compose(set.id, addOns, also);
+  }
+
+  if (addOns.length > 0 || (also ?? []).length > 0) {
+    throw new Error(
+      `There is no ${JSON.stringify(addOns[0] ?? also?.[0])} add-on here: the ${
+        set.id
+      } rules have none.`
+    );
+  }
+
+  return {
+    set,
+    addOns: [],
+    also: [],
+    manifest: set.manifest,
+    load: set.load,
+  };
+};
+
+/** Whether two games are played with the same plugins: the same set, add-ons and what came with them. */
+export const sameComposition = (a: Composition, b: Composition): boolean =>
+  a.set === b.set &&
+  JSON.stringify([a.addOns, a.also]) === JSON.stringify([b.addOns, b.also]);
 
 /**
  * The art `set` is drawn with on a page with the art packs `tilesets` (by id): the first of its own that the page has,

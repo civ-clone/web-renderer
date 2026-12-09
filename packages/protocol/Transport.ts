@@ -139,7 +139,10 @@ declare global {
     // The sets of plugins a new game can be played with (#668), for the art packs the page has imported, and the one
     //  loaded; and loading one, which fixes the worker's set.
     pluginSets: TransportData<PluginSetsAnswer, string[]>;
-    choosePluginSet: TransportData<string, string>;
+    choosePluginSet: TransportData<
+      string,
+      string | { id: string; addOns: string[] }
+    >;
     // A Diplomat has established an embassy (#58): the civilization it's with, to open the intelligence report on.
     embassyEstablished: TransportData<string, never>;
     // Keep playing after the game has ended (#176).

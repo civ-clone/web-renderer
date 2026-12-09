@@ -64,6 +64,14 @@ const getScriptEntrypoints = (glob = globModule, fs = fsModule) => {
             conflicts: (packageDetails['civ-clone'] ?? {}).conflicts ?? [],
             // Those of them it only imports modules from, which a set doesn't load for it.
             importsOnly: (packageDetails['civ-clone'] ?? {}).importsOnly ?? [],
+            // An add-on a game can be played with on top of its set, and a plugin a game has whenever it has the
+            //  packages named (#1817). Left out where the package says neither.
+            ...('addOn' in (packageDetails['civ-clone'] ?? {})
+              ? { addOn: packageDetails['civ-clone'].addOn }
+              : {}),
+            ...('when' in (packageDetails['civ-clone'] ?? {})
+              ? { when: packageDetails['civ-clone'].when }
+              : {}),
           });
 
         if (typeof packageDetails.main === 'string') {
@@ -153,12 +161,17 @@ const config = require('./package.json')['civ-clone'] ?? {},
       return null;
     }
   },
-  { sets, problems } = resolvePluginSets(
+  { sets, addOns, also, problems } = resolvePluginSets(
     config.sets ?? {},
     entrypoints,
     dependenciesOf,
     config.conflicts ?? {}
   );
+
+// The libraries a game reaches are only asked about by a plugin that waits for one (`when`), so only those are written:
+//  all of them would be a quarter of the file.
+const waitedFor = new Set(also.flatMap(({ when }) => when)),
+  askedOf = (has) => has.filter((name) => waitedFor.has(name));
 
 unreadable.forEach((name) =>
   problems.push(
@@ -231,7 +244,12 @@ write(
 //  where it is used, as \`PluginSetData\`, so that this imports nothing.
 const loaders: { [name: string]: () => Promise<unknown> } = {
 ${[
-  ...[...new Set(sets.flatMap(({ plugins }) => plugins))]
+  ...[
+    ...new Set([
+      ...[...sets, ...addOns].flatMap(({ plugins }) => plugins),
+      ...also.map(({ name }) => name),
+    ]),
+  ]
     .sort(byName)
     .map((name) => [name, byPackage.get(name).entrypoint]),
   ...[...new Set(sets.map(({ rules }) => rules))].map((rules) => [
@@ -253,16 +271,55 @@ const sets: {
   hidden: boolean;
   tilesets: string[];
   original: string | null;
+  has: string[];
   manifest: { [name: string]: string };
 }[] = ${JSON.stringify(
-    sets.map(({ id, plugins, rules, hidden, tilesets, original }) => ({
+    sets.map(({ id, plugins, rules, hidden, tilesets, original, has }) => ({
       id,
       plugins,
       rules,
       hidden,
       tilesets,
       original,
+      has: askedOf(has),
       manifest: manifestOf(plugins),
+    })),
+    null,
+    2
+  )};
+
+// The add-ons a game can be played with on top of its set (#1817), and the plugins a game has whenever it has the
+//  packages each waits for. Each with the versions of what it brings, for the game's manifest.
+const addOns: {
+  id: string;
+  package: string;
+  plugins: string[];
+  has: string[];
+  sets: string[];
+  conflictsWith: string[];
+  directConflicts: string[];
+  manifest: { [name: string]: string };
+}[] = ${JSON.stringify(
+    addOns.map((addOn) => ({
+      ...addOn,
+      has: askedOf(addOn.has),
+      manifest: manifestOf(addOn.plugins),
+    })),
+    null,
+    2
+  )};
+
+const also: {
+  name: string;
+  when: string[];
+  conflicts: string[];
+  has: string[];
+  version: string;
+}[] = ${JSON.stringify(
+    also.map((plugin) => ({
+      ...plugin,
+      has: askedOf(plugin.has),
+      version: manifestOf([plugin.name])[plugin.name],
     })),
     null,
     2
@@ -271,6 +328,8 @@ const sets: {
 export const pluginSets = {
   loaders,
   sets,
+  addOns,
+  also,
   default: ${JSON.stringify(config.defaultSet)},
   withoutOne: ${JSON.stringify(config.setForSavesWithoutOne)},
 };
