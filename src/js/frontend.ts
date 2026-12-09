@@ -14,6 +14,8 @@ import Renderer from '@civ-clone/ui-game/bootstrap';
 import ReplaceableTransport from '@civ-clone/ui-client/ReplaceableTransport';
 import WorkerTransport from '@civ-clone/worker-transport/WorkerTransport';
 import { setBuild } from '@civ-clone/ui-client/lib/build';
+import { setInstalledAddOns } from '@civ-clone/ui-menus/lib/pluginSets';
+import { installedAddOns } from './addOns';
 import GuestWorker from '@civ-clone/ui-network/GuestWorker';
 import { NotificationWindow } from '@civ-clone/ui-component-window/NotificationWindow';
 import HostWindow from '@civ-clone/ui-network/components/HostWindow';
@@ -43,6 +45,10 @@ setBuild({
   version,
   musicWorkletUrl: versioned('musicWorklet.js'),
 });
+
+// The add-ons the build has (#1817), which New Game and the setup are to ask the worker about: there is a choice to make
+//  once one is installed.
+setInstalledAddOns(installedAddOns);
 
 // One worker plays one set of plugins (#668): a new game with another set gets a new worker, in this one's place, and
 //  is told again what the page told this one (`setOption`: the debug panel's automation).

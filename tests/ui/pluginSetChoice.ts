@@ -35,6 +35,11 @@ import {
   RequestFailed,
   disposedMessage,
 } from '@civ-clone/core-data-client/AbstractTransport';
+import {
+  lastNewGame,
+  rememberAddOns,
+  rememberNewGame,
+} from '@civ-clone/ui-client/lib/lastNewGame';
 import ReplaceableTransport from '@civ-clone/ui-client/ReplaceableTransport';
 import Request from '@civ-clone/core-data-client/Request';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -42,9 +47,14 @@ import i18next from 'i18next';
 import { installTilesets, mapTileset } from '@civ-clone/ui-assets/lib/tilesets';
 import supportedTopologies from '@civ-clone/ui-map/lib/supportedTopologies';
 import {
+  followSavedRuleSet,
   gameChoices,
   mayOfferOtherGames,
+  playGame,
+  requestGameSetupData,
   preselectedGame,
+  setInstalledAddOns,
+  usableAddOns,
 } from '@civ-clone/ui-menus/lib/pluginSets';
 
 const failures: string[] = [];
@@ -175,6 +185,12 @@ const fakeWorkers = () => {
       conflict: null as string | null,
       // The rule sets' answer waits on it, when given.
       holdRules: null as Promise<void> | null,
+      // The add-ons the worker offers (#1817), none by default: with none, its answer says nothing of them, as a worker
+      //  or a build without any does. `chosenAddOns` are those fixed with `chosen`.
+      addOns: [] as { id: string; sets: string[]; conflictsWith: string[] }[],
+      chosenAddOns: [] as string[],
+      // Only the default set, with no original rules beside it: one game, and nothing else to choose.
+      single: false,
     },
     // Each with its art in the order it prefers it, as civ.one's are: Civ2's own, then the isometric pixel art, then the
     //  square and hex pixel art, for Civ2 on those grids (#1249).
@@ -213,6 +229,7 @@ const fakeWorkers = () => {
       replace: (): void => {
         log.push(['replace', worker.chosen]);
         worker.chosen = null;
+        worker.chosenAddOns = [];
       },
       request: (request: Request): Promise<unknown> => {
         const [args] = request.args();
@@ -226,7 +243,15 @@ const fakeWorkers = () => {
         switch (request.channel()) {
           case 'pluginSets':
             return Promise.resolve({
+              ...(worker.addOns.length === 0
+                ? {}
+                : {
+                    addOns: worker.addOns,
+                    chosenAddOns: worker.chosenAddOns,
+                    chosenAlso: [],
+                  }),
               sets: sets
+                .filter(({ id }) => !worker.single || id === 'civ1-enhanced')
                 .map(({ id, tilesets, original }) => ({
                   id,
                   tilesets,
@@ -247,25 +272,39 @@ const fakeWorkers = () => {
                   tilesets: tilesets.filter((id) =>
                     (args as string[]).includes(id)
                   ),
-                  original,
+                  original: worker.single ? null : original,
                 })),
               default: 'civ1-enhanced',
               chosen: worker.chosen,
             });
-          case 'choosePluginSet':
-            if (worker.refuse === args) {
+          case 'choosePluginSet': {
+            // A set by its id, or with add-ons ticked (#1817) as `{ id, addOns }`.
+            const id =
+                typeof args === 'string' ? args : (args as { id: string }).id,
+              ticked =
+                typeof args === 'string'
+                  ? []
+                  : [...(args as { addOns: string[] }).addOns].sort();
+
+            if (worker.refuse === id) {
               return Promise.reject(
                 new RequestFailed('choosePluginSet', 'could not load')
               );
             }
 
-            if (worker.chosen !== null && worker.chosen !== args) {
+            if (
+              worker.chosen !== null &&
+              (worker.chosen !== id ||
+                JSON.stringify(worker.chosenAddOns) !== JSON.stringify(ticked))
+            ) {
               return Promise.reject(new Error('loaded already'));
             }
 
-            worker.chosen = args as string;
+            worker.chosen = id;
+            worker.chosenAddOns = ticked;
 
-            return (worker.hold ?? Promise.resolve()).then(() => args);
+            return (worker.hold ?? Promise.resolve()).then(() => id);
+          }
           case 'difficulties':
             return Promise.resolve(
               levels[load()]!.map((name, level) => ({ name, level }))
@@ -640,6 +679,778 @@ const civ2Metadata: PackMetadata = {
       ]
     );
 
+    closeAll();
+  }
+
+  // Add-ons (#1817): plugins a game can be played with on top of its set, ticked in the setup's Rules section. A game
+  //  with them is another game as the worker sees it: a worker of its own, told the add-ons first.
+  {
+    const offer = [
+      {
+        id: 'religion',
+        sets: ['civ1-enhanced'],
+        conflictsWith: [] as string[],
+      },
+      { id: 'fame', sets: ['civ1-enhanced'], conflictsWith: [] as string[] },
+      // Can't be played with Religion, from either one's word.
+      { id: 'schism', sets: ['civ1-enhanced'], conflictsWith: ['religion'] },
+      // Offered on Civ2's rules only.
+      { id: 'senate', sets: ['civ2-enhanced'], conflictsWith: [] as string[] },
+    ];
+
+    i18next.addResources('en', 'addon', {
+      'religion.name': 'Religion',
+      'religion.description': 'Faiths spread between cities.',
+    });
+
+    // Nothing installed, nothing offered: the setup asks and shows what it always has.
+    setInstalledAddOns([]);
+    expect(
+      'with no add-ons installed and no art there is no other game to offer',
+      mayOfferOtherGames(),
+      false
+    );
+
+    // playGame: the worker is reused only for the game it has.
+    {
+      const sets = gameChoices({
+          sets: [{ id: 'civ1-enhanced', tileset: null }],
+          default: 'civ1-enhanced',
+          chosen: null,
+        }),
+        played = async (
+          id: string,
+          fixed: [string | null, string[]],
+          addOns?: string[],
+          replaceable = true
+        ): Promise<string[]> => {
+          const sent: string[] = [],
+            transport = {
+              request: (request: Request): Promise<unknown> => {
+                sent.push(
+                  `${request.channel()} ${JSON.stringify(request.args()[0])}`
+                );
+
+                return Promise.resolve(id);
+              },
+              ...(replaceable
+                ? { replace: (): void => void sent.push('replace') }
+                : {}),
+            } as unknown as Transport;
+
+          await playGame(
+            transport,
+            id,
+            { ...sets, chosen: fixed[0], chosenAddOns: fixed[1] },
+            addOns
+          );
+
+          return sent;
+        };
+
+      expect(
+        'the answer without add-ons says none are offered or fixed',
+        [sets.addOns, sets.chosenAddOns, sets.chosenAlso],
+        [[], [], []]
+      );
+      expect(
+        'nothing fixed, the default and no add-ons: nothing is sent, as it always was',
+        await played('civ1-enhanced', [null, []]),
+        []
+      );
+      expect(
+        'nothing fixed, the default with add-ons: they are chosen, sorted, with no new worker',
+        await played('civ1-enhanced', [null, []], ['religion', 'fame']),
+        ['choosePluginSet {"id":"civ1-enhanced","addOns":["fame","religion"]}']
+      );
+      expect(
+        'the same set and add-ons fixed, in any order: the worker is reused',
+        await played(
+          'civ1-enhanced',
+          ['civ1-enhanced', ['fame', 'religion']],
+          ['religion', 'fame']
+        ),
+        []
+      );
+      expect(
+        'the same set with other add-ons fixed: a new worker, told them first',
+        await played(
+          'civ1-enhanced',
+          ['civ1-enhanced', ['fame']],
+          ['religion']
+        ),
+        [
+          'replace',
+          'choosePluginSet {"id":"civ1-enhanced","addOns":["religion"]}',
+        ]
+      );
+      expect(
+        'add-ons fixed and none wanted: a new worker, and the default asks nothing more of it',
+        await played('civ1-enhanced', ['civ1-enhanced', ['fame']]),
+        ['replace']
+      );
+      expect(
+        'another set fixed: a new worker, told the set',
+        await played('civ2-enhanced', ['civ1-enhanced', []], ['senate']),
+        [
+          'replace',
+          'choosePluginSet {"id":"civ2-enhanced","addOns":["senate"]}',
+        ]
+      );
+      expect(
+        'a transport that cannot be replaced refuses a game other than the one it has',
+        await played(
+          'civ1-enhanced',
+          ['civ1-enhanced', ['fame']],
+          [],
+          false
+        ).then(
+          () => 'played',
+          (error) => String(error.message).startsWith('The civ1-enhanced')
+        ),
+        true
+      );
+    }
+
+    // A save is loaded on a worker that has fixed nothing: the page's part only asks which sets there are, which fixes
+    //  none (`pluginSets`), so whichever composition the save names is the one the worker then fixes.
+    {
+      const { log, transport } = fakeWorkers();
+
+      await followSavedRuleSet(transport, 'civ1-enhanced');
+
+      expect(
+        "following a save's rules fixes nothing in the worker, whatever add-ons the save has",
+        channels(log).filter((channel) => channel !== 'pluginSets'),
+        []
+      );
+    }
+
+    // The usable add-ons: those the set offers, none that conflicts with one kept before it.
+    {
+      const choices = gameChoices({
+        sets: [{ id: 'civ1-enhanced', tileset: null }],
+        default: 'civ1-enhanced',
+        chosen: null,
+        addOns: offer,
+      });
+
+      expect(
+        'a conflicting add-on is dropped, as is one the set does not offer or there is not',
+        [
+          usableAddOns(choices, 'civ1-enhanced', [
+            'schism',
+            'religion',
+            'senate',
+            'nothing',
+            'fame',
+          ]),
+          usableAddOns(choices, 'civ1-enhanced', ['religion', 'schism']),
+          usableAddOns({ addOns: offer }, 'civ2-enhanced', ['senate']),
+        ],
+        [['schism', 'fame'], ['religion'], ['senate']]
+      );
+    }
+
+    // With an add-on installed, and no art: the worker is asked, one game is still something to tick on.
+    setInstalledAddOns(['religion', 'fame', 'schism', 'senate']);
+    expect('an installed add-on may be offered', mayOfferOtherGames(), true);
+
+    for (const [name, ask] of [
+      ['classic', GameSetupWindow.ask.bind(GameSetupWindow)],
+      ['modern', GameSetupForm.ask.bind(GameSetupForm)],
+    ] as const) {
+      closeAll();
+
+      const { log, transport, worker } = fakeWorkers(),
+        setups = () =>
+          openDialogs().filter((dialog) =>
+            dialog.classList.contains('game-setup-window')
+          ),
+        rows = (root: Element | undefined) =>
+          Array.from(
+            root?.querySelectorAll<HTMLInputElement>('input[data-add-on]') ?? []
+          ),
+        tickAddOn = async (id: string): Promise<void> => {
+          const box = rows(setups()[0]).find(
+            ({ dataset }) => dataset.addOn === id
+          )!;
+
+          box.checked = !box.checked;
+          box.dispatchEvent(new Event('change'));
+
+          for (let index = 0; index < 10; index++) {
+            await settle();
+          }
+        },
+        state = (root: Element | undefined) =>
+          rows(root).map(({ dataset, checked, disabled }) => [
+            dataset.addOn,
+            checked,
+            disabled,
+          ]);
+
+      worker.single = true;
+      worker.addOns = offer;
+
+      await ask(transport, () => {});
+
+      expect(
+        `${name}: with add-ons offered and one game, the setup asks the worker which, plays the default as it was, and lists the add-ons above the rules, none ticked`,
+        [
+          channels(log).slice(0, 2),
+          channels(log).includes('choosePluginSet'),
+          setups().length,
+          // Offered for this set only.
+          state(setups()[0]),
+          rows(setups()[0]).every(
+            (box) => box.type === 'checkbox' && box.closest('label') !== null
+          ),
+          gameCards(setups()[0]).length,
+        ],
+        [
+          ['pluginSets', 'civilizations'],
+          false,
+          1,
+          [
+            ['religion', false, false],
+            ['fame', false, false],
+            ['schism', false, false],
+          ],
+          true,
+          1,
+        ]
+      );
+
+      const [religion, fame] = rows(setups()[0]);
+
+      expect(
+        `${name}: each has its name and description from the translations, or its id`,
+        [
+          text(religion!.closest('label')),
+          text(
+            setups()[0]!.querySelector(
+              `#${religion!.getAttribute('aria-describedby')}`
+            )
+          ),
+          text(fame!.closest('label')),
+          fame!.hasAttribute('aria-describedby'),
+        ],
+        ['Religion', 'Faiths spread between cities.', 'fame', false]
+      );
+
+      // Some other choices, which a switch keeps.
+      const difficulty = setups()[0]!.querySelector(
+          'select[name=difficulty]'
+        ) as HTMLSelectElement,
+        seatName = setups()[0]!.querySelector(
+          'input[name="name"]'
+        ) as HTMLInputElement | null;
+
+      difficulty.value = 'King';
+      difficulty.dispatchEvent(new Event('change'));
+
+      if (seatName !== null) {
+        seatName.value = 'Dom';
+        seatName.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+
+      const elementFocus = HTMLElement.prototype.focus,
+        ownInputFocus = Object.prototype.hasOwnProperty.call(
+          HTMLInputElement.prototype,
+          'focus'
+        )
+          ? HTMLInputElement.prototype.focus
+          : null;
+      let focused: HTMLElement | null = null;
+
+      HTMLElement.prototype.focus = function (this: HTMLElement) {
+        focused = this;
+      };
+
+      if (ownInputFocus !== null) {
+        HTMLInputElement.prototype.focus = HTMLElement.prototype.focus;
+      }
+
+      log.length = 0;
+      await tickAddOn('religion');
+
+      HTMLElement.prototype.focus = elementFocus;
+
+      if (ownInputFocus !== null) {
+        HTMLInputElement.prototype.focus = ownInputFocus;
+      }
+
+      const replaced = channels(log).indexOf('replace');
+
+      expect(
+        `${name}: ticking an add-on replaces the worker, and choosing the set with it is the first request the new worker gets`,
+        [
+          replaced,
+          log[replaced + 1],
+          worker.chosen,
+          worker.chosenAddOns,
+          setups().length,
+        ],
+        [
+          1,
+          ['choosePluginSet', { id: 'civ1-enhanced', addOns: ['religion'] }],
+          'civ1-enhanced',
+          ['religion'],
+          1,
+        ]
+      );
+
+      expect(
+        `${name}: the new setup has it ticked, the add-on it can't be played with disabled and saying so, the other choices kept, and the keyboard on the checkbox`,
+        [
+          state(setups()[0]),
+          text(
+            setups()[0]!.querySelector(
+              `#${rows(setups()[0])[2]!
+                .getAttribute('aria-describedby')!
+                .split(' ')
+                .pop()}`
+            )
+          ),
+          (
+            setups()[0]!.querySelector(
+              'select[name=difficulty]'
+            ) as HTMLSelectElement
+          ).value,
+          seatName === null
+            ? 'Dom'
+            : (
+                setups()[0]!.querySelector(
+                  'input[name="name"]'
+                ) as HTMLInputElement
+              ).value,
+          (focused as HTMLInputElement | null)?.dataset?.addOn,
+          (focused as HTMLElement | null)?.isConnected,
+        ],
+        [
+          [
+            ['religion', true, false],
+            ['fame', false, false],
+            ['schism', false, true],
+          ],
+          'Can’t be played with Religion.',
+          'King',
+          'Dom',
+          'religion',
+          true,
+        ]
+      );
+
+      // Another add-on as well: a new worker again, told both, sorted.
+      log.length = 0;
+      await tickAddOn('fame');
+
+      expect(
+        `${name}: ticking a second one asks for both`,
+        [
+          channels(log).filter((channel) =>
+            ['replace', 'choosePluginSet'].includes(channel)
+          ),
+          worker.chosenAddOns,
+          state(setups()[0]).map(([, checked]) => checked),
+        ],
+        [
+          ['replace', 'choosePluginSet'],
+          ['fame', 'religion'],
+          [true, true, false],
+        ]
+      );
+
+      // Clearing them all: a new worker, which the default needs nothing more told.
+      await tickAddOn('religion');
+      log.length = 0;
+      await tickAddOn('fame');
+
+      expect(
+        `${name}: clearing the last replaces the worker too, and the default is left to load as it always was`,
+        [
+          channels(log).filter((channel) =>
+            ['replace', 'choosePluginSet'].includes(channel)
+          ),
+          worker.chosen,
+          worker.chosenAddOns,
+          state(setups()[0]).map(([, checked, disabled]) => [
+            checked,
+            disabled,
+          ]),
+        ],
+        [
+          ['replace'],
+          'civ1-enhanced',
+          [],
+          [
+            [false, false],
+            [false, false],
+            [false, false],
+          ],
+        ]
+      );
+
+      // A new worker for a game that can't be loaded: the setup is the one it was.
+      worker.refuse = 'civ1-enhanced';
+      log.length = 0;
+      await tickAddOn('fame');
+
+      expect(
+        `${name}: an add-on the worker can't load leaves the setup as it was, unticked`,
+        [setups().length, state(setups()[0]).map(([, checked]) => checked)],
+        [1, [false, false, false]]
+      );
+
+      worker.refuse = null;
+      closeAll();
+    }
+
+    // Quick start and Earth play the default with the add-ons the last game had, where they are still offered.
+    {
+      const { log, transport, worker } = fakeWorkers();
+
+      worker.single = true;
+      worker.addOns = offer;
+      stored.clear();
+      stored.set(
+        'civ.newGame',
+        JSON.stringify({
+          'civ1-enhanced': {
+            topologyId: 'square',
+            size: 'normal',
+            players: 7,
+            addOns: ['fame', 'schism', 'religion', 'senate', 'gone'],
+          },
+        })
+      );
+
+      askNewGame(transport, undefined, noSetup);
+      await settle();
+      choose('civ1-enhanced');
+      await settle();
+
+      expect(
+        "New Game's quick start plays the add-ons the game had, where offered and without a clash, chosen first",
+        [
+          log.find(([channel]) => channel !== 'pluginSets'),
+          worker.chosenAddOns,
+          shown().title,
+        ],
+        [
+          [
+            'choosePluginSet',
+            { id: 'civ1-enhanced', addOns: ['fame', 'schism'] },
+          ],
+          ['fame', 'schism'],
+          'Difficulty level',
+        ]
+      );
+
+      closeAll();
+
+      const earth = fakeWorkers();
+
+      earth.worker.single = true;
+      earth.worker.addOns = offer;
+      askEarth(earth.transport);
+      await settle();
+
+      expect(
+        'Earth plays the same, and asks how big a world',
+        [
+          earth.log.find(([channel]) => channel !== 'pluginSets'),
+          shown().title,
+        ],
+        [
+          [
+            'choosePluginSet',
+            { id: 'civ1-enhanced', addOns: ['fame', 'schism'] },
+          ],
+          'How big a world?',
+        ]
+      );
+
+      closeAll();
+      stored.clear();
+
+      // Without any remembered, they play as they always have.
+      const plain = fakeWorkers();
+
+      plain.worker.single = true;
+      plain.worker.addOns = offer;
+      askNewGame(plain.transport, undefined, noSetup);
+      await settle();
+      choose('civ1-enhanced');
+      await settle();
+
+      expect(
+        'with none remembered the default is left to load with the first question, as ever',
+        [channels(plain.log).includes('choosePluginSet'), plain.worker.chosen],
+        [false, 'civ1-enhanced']
+      );
+
+      closeAll();
+    }
+
+    // The add-ons a setup carries to the next are kept by game: this game's as they are ticked, with those kept for
+    //  its other rules, and another game's left alone, so that a look at one neither unticks nor ticks the other's.
+    {
+      const data = (
+          id: string,
+          addOns: { id: string; ticked: boolean; conflictsWith: string[] }[]
+        ) =>
+          ({
+            aiClients: ['SimpleAIClient'],
+            civilizations: [],
+            difficulties: [],
+            existing: {},
+            game: {
+              id,
+              games: ['civ1-enhanced', 'civ2-enhanced'],
+              originals: { 'civ1-enhanced': 'civ1' },
+              grid: null,
+              addOns,
+            },
+          } as any),
+        religion = (ticked: boolean) => [
+          { id: 'religion', ticked, conflictsWith: [] },
+          { id: 'fame', ticked: false, conflictsWith: [] },
+        ],
+        senate = [{ id: 'senate', ticked: true, conflictsWith: [] }],
+        kept = { 'civ1-enhanced': ['religion'] };
+
+      expect(
+        'a setup carries the add-ons ticked, by game; one cleared carries none; rules that offer none keep what the game had, and say nothing of a game nothing was ticked for',
+        [
+          new GameSetup(data('civ1-enhanced', religion(true)), {}).carried()
+            .addOns,
+          new GameSetup(data('civ1-enhanced', religion(false)), {
+            addOns: kept,
+          }).carried({ addOns: kept }).addOns,
+          new GameSetup(data('civ1', []), { addOns: kept }).carried({
+            addOns: kept,
+          }).addOns,
+          new GameSetup(data('civ1', []), {
+            addOns: { 'civ2-enhanced': [] },
+          }).carried({ addOns: { 'civ2-enhanced': [] } }).addOns,
+          'addOns' in new GameSetup(data('civ1', []), {}).carried(),
+        ],
+        [
+          { 'civ1-enhanced': ['religion'] },
+          { 'civ1-enhanced': [] },
+          { 'civ1-enhanced': ['religion'] },
+          { 'civ2-enhanced': [] },
+          false,
+        ]
+      );
+
+      const other = new GameSetup(data('civ2-enhanced', senate), {
+        addOns: kept,
+      });
+
+      expect(
+        "another game's setup keeps this one's add-ons beside its own, as a tick there does, and has none of its own until it is shown",
+        [
+          other.carried({ addOns: kept }).addOns,
+          other.keptAddOns({ addOns: kept }, []),
+          'civ2-enhanced' in
+            new GameSetup(data('civ1-enhanced', religion(true)), {}).carried()
+              .addOns!,
+        ],
+        [
+          { 'civ1-enhanced': ['religion'], 'civ2-enhanced': ['senate'] },
+          { 'civ1-enhanced': ['religion'], 'civ2-enhanced': [] },
+          false,
+        ]
+      );
+
+      // What a start remembers, through the setup's own start.
+      const started = async (
+        setup: GameSetup,
+        before?: unknown
+      ): Promise<unknown> => {
+        stored.clear();
+
+        if (before !== undefined) {
+          stored.set(
+            'civ.newGame',
+            JSON.stringify({ 'civ1-enhanced': before })
+          );
+        }
+
+        await setup.start(
+          {
+            request: () => Promise.resolve(undefined),
+            send: () => {},
+          } as unknown as Transport,
+          { landCoverage: '0.4', landSize: '0.2', maxIterations: '20' },
+          ''
+        );
+
+        const all = JSON.parse(stored.get('civ.newGame') ?? '{}');
+
+        stored.clear();
+
+        return all['civ1-enhanced'] ?? null;
+      };
+
+      const last = { topologyId: 'square', size: 'normal', players: 7 },
+        ticked = (await started(
+          new GameSetup(data('civ1-enhanced', religion(true)), {})
+        )) as any,
+        cleared = (await started(
+          new GameSetup(data('civ1-enhanced', religion(false)), {
+            addOns: kept,
+          }),
+          { ...last, addOns: ['religion'] }
+        )) as any,
+        // Cleared in the enhanced rules' setup, then started with the original rules, which offer none.
+        original = (await started(
+          new GameSetup(data('civ1', []), { addOns: { 'civ1-enhanced': [] } }),
+          { ...last, addOns: ['religion'] }
+        )) as any,
+        // Nothing ticked or cleared for it: the original rules keep what the enhanced rules were last played with.
+        untouched = (await started(new GameSetup(data('civ1', []), {}), {
+          ...last,
+          addOns: ['religion'],
+        })) as any,
+        earth = new GameSetup(data('civ1-enhanced', religion(true)), {
+          earth: true,
+        }),
+        onEarth = (await started(earth, { ...last, addOns: [] })) as any,
+        never = (await started(
+          new GameSetup(data('civ1', []), {}),
+          last
+        )) as any,
+        // Opened afresh on rules that offer some: what the game's other rules had, which these don't offer, is kept.
+        others = (await started(
+          new GameSetup(data('civ1-enhanced', religion(true)), {}),
+          { ...last, addOns: ['x', 'religion'] }
+        )) as any;
+
+      expect(
+        'a start remembers the add-ons ticked; cleared, none, and still none when started with rules that offer none; untouched, what the game had; on Earth, only the add-ons; and those of its other rules are kept',
+        [
+          ticked?.addOns,
+          cleared?.addOns,
+          original?.addOns,
+          untouched?.addOns,
+          [earth.earth, onEarth],
+          others?.addOns,
+        ],
+        [
+          ['religion'],
+          [],
+          [],
+          ['religion'],
+          [true, { ...last, addOns: ['religion'] }],
+          ['x', 'religion'],
+        ]
+      );
+      expect(
+        'a start of a game that never had an add-on writes nothing of them',
+        never !== null && 'addOns' in never,
+        false
+      );
+    }
+
+    // A setup opened afresh is ticked as the game was last started, as quick start plays it, and not unticked.
+    {
+      const { log, transport, worker } = fakeWorkers();
+
+      worker.single = true;
+      worker.addOns = offer;
+      stored.clear();
+      stored.set(
+        'civ.newGame',
+        JSON.stringify({
+          'civ1-enhanced': {
+            topologyId: 'square',
+            size: 'normal',
+            players: 7,
+            addOns: ['religion', 'gone'],
+          },
+        })
+      );
+
+      const fresh = await requestGameSetupData(transport, {}),
+        // Cleared in a setup before: it stays cleared, whatever the game was last started with.
+        again = fakeWorkers();
+
+      again.worker.single = true;
+      again.worker.addOns = offer;
+
+      const clearedBefore = await requestGameSetupData(again.transport, {
+        addOns: { 'civ1-enhanced': [] },
+      });
+
+      expect(
+        'a setup opened afresh has the add-ons the game was last started with, chosen before anything else is asked; cleared in a setup before, they stay cleared',
+        [
+          fresh.game?.addOns.filter(({ ticked }) => ticked).map(({ id }) => id),
+          clearedBefore.game?.addOns.some(({ ticked }) => ticked),
+          log.find(([channel]) => channel !== 'pluginSets'),
+        ],
+        [
+          ['religion'],
+          false,
+          ['choosePluginSet', { id: 'civ1-enhanced', addOns: ['religion'] }],
+        ]
+      );
+
+      stored.clear();
+    }
+
+    // What a game was last started with keeps its add-ons, and a game that had none stored has none.
+    {
+      const kept = new Map<string, string>(),
+        storage = () => ({
+          getItem: (key: string) => kept.get(key) ?? null,
+          setItem: (key: string, value: string) => void kept.set(key, value),
+        });
+
+      rememberNewGame(
+        'civ1-enhanced',
+        { topologyId: 'square', size: 'normal', players: 7, addOns: ['fame'] },
+        storage
+      );
+      rememberNewGame(
+        'civ2-enhanced',
+        { topologyId: 'staggered-iso', size: 'normal', players: 7 },
+        storage
+      );
+
+      expect(
+        'the add-ons a game was last started with are remembered with it',
+        [
+          lastNewGame('civ1-enhanced', storage).addOns,
+          'addOns' in lastNewGame('civ2-enhanced', storage),
+        ],
+        [['fame'], false]
+      );
+
+      // Started on Earth: the add-ons are what it's played with next time, and the rest is as it was.
+      rememberAddOns('civ1-enhanced', ['religion'], storage);
+      rememberAddOns('civ5', [], storage);
+
+      expect(
+        'the add-ons of a game started on a map New Game does not offer are remembered, and nothing else of it',
+        [lastNewGame('civ1-enhanced', storage), lastNewGame('civ5', storage)],
+        [
+          {
+            topologyId: 'square',
+            size: 'normal',
+            players: 7,
+            addOns: ['religion'],
+          },
+          { addOns: [] },
+        ]
+      );
+    }
+
+    setInstalledAddOns([]);
     closeAll();
   }
 

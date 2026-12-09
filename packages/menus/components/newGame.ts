@@ -36,6 +36,7 @@ import {
   mayOfferOtherGames,
   playGame,
   preselectedGame,
+  usableAddOns,
 } from '../lib/pluginSets';
 import { gameTitle } from '../lib/gameNames';
 import {
@@ -50,6 +51,15 @@ import {
 //  Cancel or Escape backs out.
 
 export type FinishedHandler = () => void;
+
+/**
+ * The add-ons the game `id` was last started with (#1817), where it still offers them: quick start and Earth play the
+ *  game as it was last, as they keep its other enhanced options.
+ */
+const lastAddOns = (
+  choices: Parameters<typeof usableAddOns>[0],
+  id: string
+): string[] => usableAddOns(choices, id, lastNewGame(id).addOns);
 
 /** The game setup, for the game chosen last, or the default, as Customise… opens it (#1247). */
 export type CustomiseHandler = () => void;
@@ -74,7 +84,7 @@ export const askGame = (
   askGameChoices(transport)
     .then((choices) => {
       const play = (id: string): void => {
-        playGame(transport, id, choices)
+        playGame(transport, id, choices, lastAddOns(choices, id))
           .then(() =>
             onChoose(id, gameGrid(choices.games.find((game) => game.id === id)))
           )
@@ -417,7 +427,9 @@ const startChosenGame = (
   own: TopologyId | null,
   grids: TopologyId[],
   rulesKnown: boolean,
-  onFinished?: FinishedHandler
+  onFinished?: FinishedHandler,
+  // The add-ons the game is played with (#1817), when it offers any: kept for next time as they were.
+  addOns?: string[]
 ): void => {
   const last = lastNewGame(game);
 
@@ -439,7 +451,12 @@ const startChosenGame = (
       )
         .then((started) => {
           if (started) {
-            rememberNewGame(game, { topologyId, size: size.key, players });
+            rememberNewGame(game, {
+              topologyId,
+              size: size.key,
+              players,
+              ...(addOns === undefined ? {} : { addOns }),
+            });
           }
         })
         // The art fetched or the game's own start failing: said, rather than left unhandled.
@@ -555,20 +572,39 @@ export const askNewGame = (
           grids: playableGrids(choices.games.find((game) => game.id === id)),
         })),
         preselectedGame(choices),
-        (id) =>
-          playGame(transport, id, choices)
-            .then(() =>
-              startChosenGame(
-                transport,
-                id,
-                gameGrid(choices.games.find((game) => game.id === id)),
-                playableGrids(choices.games.find((game) => game.id === id)),
-                true,
-                onFinished
+        (id) => {
+          const addOns = lastAddOns(choices, id);
+
+          return (
+            playGame(transport, id, choices, addOns)
+              .then(() =>
+                startChosenGame(
+                  transport,
+                  id,
+                  gameGrid(choices.games.find((game) => game.id === id)),
+                  playableGrids(choices.games.find((game) => game.id === id)),
+                  true,
+                  onFinished,
+                  // Where the game offers none now, what it had is kept, as the setup keeps it.
+                  //  Where it offers some, so are those it had that these rules don't offer: its other rules'.
+                  choices.addOns.some(({ sets }) => sets.includes(id))
+                    ? [
+                        ...(lastNewGame(id).addOns ?? []).filter(
+                          (addOn) =>
+                            !choices.addOns.some(
+                              (option) =>
+                                option.id === addOn && option.sets.includes(id)
+                            )
+                        ),
+                        ...addOns,
+                      ]
+                    : lastNewGame(id).addOns
+                )
               )
-            )
-            // Not answered, the player has been told (#580); anything else is said: nothing more is asked.
-            .catch(gameFailed)
+              // Not answered, the player has been told (#580); anything else is said: nothing more is asked.
+              .catch(gameFailed)
+          );
+        }
       )
     )
     .catch(unlessRequestFailed);

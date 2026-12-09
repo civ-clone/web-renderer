@@ -520,17 +520,133 @@ export const renderRuleSets = (
  */
 export type SetupGame = {
   choice: GameChoice;
-  switchTo: (pluginSet: string, focus: RuleSwitch) => void;
+  /**
+   * Opens the setup for `pluginSet`: with `addOns` (#1817), the ids of the add-ons ticked on it when one was ticked or
+   *  cleared, and otherwise those ticked now, where it offers them.
+   */
+  switchTo: (pluginSet: string, focus: RuleSwitch, addOns?: string[]) => void;
 };
 
-/** The radio buttons a setup is switched with (#1248), by their group's name, for the keyboard to go back to. */
-export type RuleSwitch = 'rule-game' | 'rule-variant';
+/**
+ * The controls a setup is switched with, for the keyboard to go back to (#1248): the radio buttons, by their group's
+ *  name, and an add-on's checkbox (#1817), by `add-on:` and its id.
+ */
+export type RuleSwitch = 'rule-game' | 'rule-variant' | `add-on:${string}`;
 
-/** Puts the keyboard on the checked radio button of the group `name` in `root`: a setup switched with it (#1248). */
-export const focusRuleSwitch = (root: Element, name: RuleSwitch): void =>
+/**
+ * Puts the keyboard on the control a setup was switched with (#1248, #1817) in `root`: the checked radio button of the
+ *  group `name`, or the add-on's checkbox.
+ */
+export const focusRuleSwitch = (root: Element, name: RuleSwitch): void => {
+  if (name.startsWith('add-on:')) {
+    Array.from(root.querySelectorAll<HTMLInputElement>('input[data-add-on]'))
+      .find(({ dataset }) => dataset.addOn === name.slice('add-on:'.length))
+      ?.focus();
+
+    return;
+  }
+
   Array.from(root.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`))
     .find(({ checked }) => checked)
     ?.focus();
+};
+
+/** An add-on's name for the page: its translation, or its id when it has none (the add-on's own package brings it). */
+export const addOnName = (id: string): string =>
+  t(`${key(id)}.name`, { defaultValue: id, ns: 'addon' });
+
+/** A line on what it does, or nothing. */
+export const addOnDescription = (id: string): string =>
+  t(`${key(id)}.description`, { defaultValue: '', ns: 'addon' });
+
+/**
+ * The add-ons a game can be played with (#1817), a checkbox each, above the rule sets. Ticking or clearing one is a
+ *  change of game, so it is `switchTo` the same set with the add-ons as they would be: the setup is opened again on a
+ *  worker with that game. One that can't be played with a ticked add-on is disabled, and says which.
+ */
+const renderAddOns = ({ choice, switchTo }: SetupGame): HTMLElement[] => {
+  const addOns = choice.addOns ?? [];
+
+  if (addOns.length === 0) {
+    return [];
+  }
+
+  const list = document.createElement('ul'),
+    ticked = addOns.filter(({ ticked }) => ticked);
+
+  list.className = 'rule-sets add-ons';
+  list.setAttribute('aria-label', t('GameSetup.add-ons'));
+  list.append(
+    ...addOns.map(({ id, ticked: on, conflictsWith }) => {
+      const row = document.createElement('li'),
+        // The ticked add-ons it can't be played with, from either one's word.
+        clashes = ticked
+          .filter(
+            (other) =>
+              other.id !== id &&
+              (conflictsWith.includes(other.id) ||
+                other.conflictsWith.includes(id))
+          )
+          .map((other) => other.id),
+        [control, wrapper] = input('checkbox', id, addOnName(id), {
+          checked: on,
+          disabled: clashes.length > 0,
+        }),
+        description = addOnDescription(id),
+        lines: HTMLElement[] = [];
+
+      // Found again by the add-on, which a redraw keeps the keyboard on.
+      delete control.dataset.ruleSet;
+      control.dataset.addOn = id;
+
+      if (description !== '') {
+        lines.push(identified(text('p', 'rule-set-description', description)));
+      }
+
+      if (clashes.length > 0) {
+        lines.push(
+          identified(
+            text(
+              'p',
+              'rule-set-description rule-set-note',
+              t('GameSetup.add-on-conflicts', {
+                names: clashes.map(addOnName),
+                interpolation: { escapeValue: false },
+              })
+            )
+          )
+        );
+      }
+
+      if (lines.length > 0) {
+        control.setAttribute(
+          'aria-describedby',
+          lines.map(({ id }) => id).join(' ')
+        );
+      }
+
+      control.addEventListener('change', () =>
+        switchTo(
+          choice.id,
+          `add-on:${id}`,
+          addOns
+            .filter((other) =>
+              other.id === id ? control.checked : other.ticked
+            )
+            .map((other) => other.id)
+        )
+      );
+
+      row.className = 'rule-set';
+      row.dataset.kind = 'add-on';
+      row.append(wrapper, ...lines);
+
+      return row;
+    })
+  );
+
+  return [list];
+};
 
 // A radio button and its label, as the setup's own controls are: the label first in the tree for a screen reader, the
 //  button inside it so the whole row is what's clicked.
@@ -652,7 +768,7 @@ const renderGames = (
     rules.append(variants);
   }
 
-  rules.append(rest);
+  rules.append(...renderAddOns({ choice, switchTo }), rest);
 
   return [cards, rules];
 };

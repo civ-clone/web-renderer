@@ -13,6 +13,8 @@ export type LastNewGame = {
   /** The world size's key: `normal`, `large`… */
   size?: string;
   players?: number;
+  /** The add-ons it had (#1817), by id, which quick start and Earth play it with where they are still offered. */
+  addOns?: string[];
 };
 
 const storageKey = 'civ.newGame';
@@ -67,19 +69,54 @@ export const lastNewGame = (
     last.players = stored.players;
   }
 
+  if (
+    Array.isArray(stored.addOns) &&
+    stored.addOns.every((id) => typeof id === 'string')
+  ) {
+    last.addOns = [...stored.addOns];
+  }
+
   return last;
 };
 
 /** Keeps what `game` was started with, for New Game to start it with next time. */
 export const rememberNewGame = (
   game: string,
-  choices: Required<LastNewGame>,
+  choices: Required<Omit<LastNewGame, 'addOns'>> & Pick<LastNewGame, 'addOns'>,
   storage: () => LastNewGameStorage | null = browserStorage
 ): void => {
   try {
     storage()?.setItem(
       storageKey,
       JSON.stringify({ ...readAll(storage), [game]: choices })
+    );
+  } catch {
+    // Storage is blocked or full: the next game starts with the defaults instead.
+  }
+};
+
+/**
+ * Keeps the add-ons `game` was started with (#1817), leaving the rest of what it was last started with as it is: for a
+ *  game started on a map New Game doesn't offer again (Earth, a size typed in).
+ */
+export const rememberAddOns = (
+  game: string,
+  addOns: string[],
+  storage: () => LastNewGameStorage | null = browserStorage
+): void => {
+  try {
+    const all = readAll(storage),
+      stored = all[game];
+
+    storage()?.setItem(
+      storageKey,
+      JSON.stringify({
+        ...all,
+        [game]: {
+          ...(stored !== null && typeof stored === 'object' ? stored : {}),
+          addOns,
+        },
+      })
     );
   } catch {
     // Storage is blocked or full: the next game starts with the defaults instead.

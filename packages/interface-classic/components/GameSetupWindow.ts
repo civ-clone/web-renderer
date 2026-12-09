@@ -147,7 +147,11 @@ export class GameSetupWindow extends Window {
 
     // Which game (#668), and which of its rules (#1248), in the Rules section: another is another setup, with that
     //  game's civilizations and levels, in this one's place.
-    const switchGame = (pluginSet: string, focus: RuleSwitch): void => {
+    const switchGame = (
+      pluginSet: string,
+      focus: RuleSwitch,
+      addOns?: string[]
+    ): void => {
       // One switch at a time: a second change, or a start, while one is on its way would reach a worker part
       //  way to another game.
       if (this.#switching) {
@@ -169,7 +173,7 @@ export class GameSetupWindow extends Window {
       let opened: GameSetupWindow | null = null;
 
       // Nothing opens for a setup closed meanwhile (#1248): while its rule sets are answered, or the other is asked.
-      const open = (game: string): Promise<unknown> =>
+      const open = (game: string, ticked?: string[]): Promise<unknown> =>
         this.#setup.closed
           ? Promise.resolve()
           : GameSetupWindow.ask(this.#transport, this.#onFinished, {
@@ -179,6 +183,11 @@ export class GameSetupWindow extends Window {
               ...this.#setup.carried(preset),
               difficulty: difficultySelect.value,
               land: { landCoverage, landSize, maxIterations },
+              // The add-ons as a tick has them (#1817), or else as the setup has them now: with either, those kept
+              //  for another game.
+              ...(ticked === undefined
+                ? {}
+                : { addOns: this.#setup.keptAddOns(preset, ticked) }),
               pluginSet: game,
             }).then((window) => {
               if (this.#setup.closed) {
@@ -195,8 +204,12 @@ export class GameSetupWindow extends Window {
         .then(() =>
           this.#setup.closed
             ? undefined
-            : switchSetupGame(open, data.game!.id, pluginSet, () =>
-                this.close()
+            : switchSetupGame(
+                open,
+                data.game!.id,
+                pluginSet,
+                () => this.close(),
+                addOns
               )
         )
         .then(() => {
