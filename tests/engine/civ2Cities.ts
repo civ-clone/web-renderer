@@ -11,7 +11,9 @@
 //   a person's change across categories halves it, and changing back the same turn restores it;
 // - the Auto mode (`autoMode`), and the worker rules' `autoBuild` putting a city on Auto in a mode;
 // - a rival's city, sent as a stand-in, with its style;
-// - whether a city is walled (#688, #1069): City Walls, or its owner's Great Wall, a rival's too.
+// - whether a city is walled (#688, #1069): City Walls, or its owner's Great Wall, a rival's too;
+// - a person's new city starting on the best defender it can build, and building it again once finished, and a
+//   computer player's building nothing (#1828).
 
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Game';
@@ -773,16 +775,18 @@ const run = async (): Promise<void> => {
     rivals = addCity(them, world.get(40, 30), 'Rivals');
 
   foundedBuild.progress().set(foundedBuild.cost().value());
-  foundedBuild.check();
+
+  const built = foundedBuild.check();
 
   expect(
     'a new city: ours starts on a defender, and builds another once it is finished; theirs on nothing of ours',
     [
       first !== null && civ2Defenders.includes(first as never),
+      first !== null && built instanceof first,
       foundedBuild.building()?.item() === first,
       defaultGame.cityBuilds.getByCity(rivals).building() === null,
     ],
-    [true, true, true]
+    [true, true, true, true]
   );
 
   finished = true;

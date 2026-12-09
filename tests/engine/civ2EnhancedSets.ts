@@ -1,8 +1,8 @@
 // The civ2-enhanced set (M2d, #1007): loaded, it registers civ2-enhanced's rule sets beneath its own, the three fixes,
-//  the fixed research costs (#1072), the ages (#1076) and the research cost by age (#1077) on to start with (#1597),
-//  and M2e’s barbarian and score corrections and the computer players’ launch wait (M2e part 2) off, and the game
-//  setup can switch each off and on again (`ruleSets` request), each named and described in our own words
-//  (`translations/civ2-enhanced`).
+//  the fixed research costs (#1072), the ages (#1076) and the research cost by age (#1077) (#1597), and units that
+//  don't repeat (#1828) on to start with; new cities that build nothing (#1828), M2e’s barbarian and score corrections
+//  and the computer players’ launch wait (M2e part 2) off; and the game setup can switch each off and on again
+//  (`ruleSets` request), each named and described in our own words (`translations/civ2-enhanced`).
 
 // Must stay first: seeds `Math.random` before any engine module evaluates.
 import './lib/seed';
@@ -80,7 +80,7 @@ const run = async (): Promise<void> => {
     first = ruleSetsData(null);
 
   expect(
-    'civ2-enhanced’s rule sets are offered, the three fixes and the research sets on to start with and the rest off',
+    'civ2-enhanced’s rule sets are offered, the three fixes, the research sets and units that don’t repeat on to start with and the rest off',
     [
       ALL.every((id) =>
         first.sets.some((set: any) => JSON.stringify(set).includes(id))
