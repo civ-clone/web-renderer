@@ -176,10 +176,19 @@ export class Portal
     this.#transport = transport;
     this.#projection = this.createProjection();
 
+    // A layer that can't be made (a game's plugin's, #166) is said and left out, as one that fails to draw is (#32).
     layers.forEach((MapType) => {
-      const layer = new MapType(this.#world, this.scale(), this.#tileSize);
+      let layer: Map;
 
-      layer.setWrapVertical(!this.#lockVerticalEdges);
+      try {
+        layer = new MapType(this.#world, this.scale(), this.#tileSize);
+
+        layer.setWrapVertical(!this.#lockVerticalEdges);
+      } catch (error) {
+        console.error(`The ${MapType.name} map layer couldn't be made:`, error);
+
+        return;
+      }
 
       this.#layers.push(layer);
     });
@@ -219,8 +228,15 @@ export class Portal
     return this.#center;
   }
 
+  // The layer of that very kind before one of a kind made from it: a game's plugin's layer that extends `Cities`, say,
+  //  and is stacked below it, isn't taken for the map's own cities (#166).
   getLayer<T extends Map>(LayerType: IConstructor<T>): T | null {
-    return (this.getLayers(LayerType).shift() as T) ?? null;
+    const layers = this.getLayers(LayerType);
+
+    return (
+      ((layers.find((layer) => layer.constructor === LayerType) ??
+        layers[0]) as T) ?? null
+    );
   }
 
   getLayers(LayerType: typeof Map): Map[] {

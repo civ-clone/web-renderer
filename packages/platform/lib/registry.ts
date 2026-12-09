@@ -74,7 +74,8 @@ export class GameScope {
   register<Entry>(
     registry: Registry<Entry>,
     name: string,
-    entry: Entry
+    // Typed by the registry, so a literal such as `above: 'yields'` is checked against it, not widened to a string.
+    entry: NoInfer<Entry>
   ): Unregister {
     if (this.#disposed) {
       throw new TypeError(
