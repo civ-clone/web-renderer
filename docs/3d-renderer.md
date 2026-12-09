@@ -3475,14 +3475,17 @@ debug mode.
   - Held to the display's 60 frames a second (2026-12-09, after the memory's packing above, the machine quiet),
     revealed: it's 60 panning at the first zoom, at 5 ms of script a frame, and zoomed right out 59 panning and 60
     turning, at 11 or 12 ms, with a frame in a hundred late. The packing cost nothing that shows.
-  - **While it's built** is where frames are missed (`building`, timed by `tools/map-bench.js --reveal` from Reveal
-    Map being pressed until the map's been quiet a second, so with that second in it): the whole world's made in
-    about 4 seconds, and over the 5 it's 45 frames a second, one frame in six late, the script's 15 ms in the middle
-    frame and 50 in one in twenty, against the 10 ms a frame it's given to build in (`BUILD_BUDGET`). One frame is
-    370 ms of the map's own script: the one the world arrives in. A late game loaded takes 4 seconds to be all there.
-    A sixth of the script's time building is where the ground is at a point (`landAt` in `relief.ts`) and the noise
-    under it. That's the case for 6.3's worker, or for making the ground cheaper to ask and that one frame shorter: a
-    turn's few new squares don't show it, a game loaded or a world revealed does.
+  - **While it's built** is where frames were missed (`building`, timed by `tools/map-bench.js --reveal` from Reveal
+    Map being pressed until the map's been quiet a second, so with that second in it): the whole world made in about
+    4 seconds at 45 frames a second, one frame in six late, the script 15 ms in the middle frame and 50 in one in
+    twenty, against the 10 ms a frame it's given to build in (`BUILD_BUDGET`). A chunk of the land was the work of a
+    frame or two by itself, and made whole. Now it's made a row of its points at a time (`chunkSteps`), over as many
+    frames as it takes, and one part-made when the land changes under it is begun again: the same world is 55 frames
+    a second, the script 18 ms in one frame in twenty, and one frame late, for under half a second longer in all.
+  - That one frame is the world arriving: about 320 ms of the map's own script, reading thousands of squares changed
+    at once (`Land#changed`). Only Reveal Map does that, so it's left. Of the script's time building, a third is
+    under where the ground is at a point (`landAt` in `relief.ts`, a sixth in it alone), and as much again under
+    what's laid on the land: were more wanted, that's where it is, before a worker.
 
 ---
 

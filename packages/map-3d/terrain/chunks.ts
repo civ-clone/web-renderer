@@ -238,13 +238,18 @@ export const coarseIndices = (
 export const coarseSeen = (cell: number, perUnit: number): boolean =>
   cell * perUnit <= COARSE_PIXELS;
 
-/** The mesh of the chunk `i` across and `j` down. */
-export const buildChunk = (
+/**
+ * The mesh of the chunk `i` across and `j` down, made a row of its points at a time: each `next()` reads one row of the
+ *  land, which is nearly all a chunk costs, and the last makes the mesh of them, with its rivers, and returns it. So a
+ *  frame can stop part-way through one (`Land#build`). The land mustn't change between them: one begun before it did
+ *  is begun again.
+ */
+export function* chunkSteps(
   grid: ChunkGrid,
   relief: ReliefMap,
   i: number,
   j: number
-): ChunkMesh => {
+): Generator<void, ChunkMesh, void> {
   const { stepsU, stepsV, spacingU, spacingV } = grid,
     firstU = i * stepsU,
     firstV = j * stepsV,
@@ -285,6 +290,8 @@ export const buildChunk = (
         unseen[point] = sampled.unseen ? 1 : 0;
       }
     }
+
+    yield;
   }
 
   const height = (a: number, b: number): number =>
@@ -459,6 +466,24 @@ export const buildChunk = (
             flow: new Float32Array(ribbon.flow),
           },
   };
+}
+
+/** The mesh of the chunk `i` across and `j` down, made at once. */
+export const buildChunk = (
+  grid: ChunkGrid,
+  relief: ReliefMap,
+  i: number,
+  j: number
+): ChunkMesh => {
+  const steps = chunkSteps(grid, relief, i, j);
+
+  for (;;) {
+    const step = steps.next();
+
+    if (step.done) {
+      return step.value;
+    }
+  }
 };
 
 /**

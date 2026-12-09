@@ -134,9 +134,8 @@ and a colour per terrain. It's built a few chunks a frame, from where the map is
 - **Colour:** one per terrain, blended by the same kernel as the height.
 - **Squares never seen:** as built here, flat at sea level and dark, under 1.4's cloud. Since #1393, the land seen
   beside one carries on into it under the cloud, and comes down to sea level within 0.55 of its edge.
-- **Speed:** an 80×50 world builds in 250–370 ms, 17–25 ms a chunk. A frame builds chunks until 10 ms have gone, but
-  a chunk is built whole, so in practice a frame builds one: smaller chunks, or a chunk over several frames, are for
-  M6.
+- **Speed:** an 80×50 world builds in 250–370 ms, 17–25 ms a chunk. A frame builds chunks until 10 ms have gone. A
+  chunk was built whole then, so in practice a frame built one; since 6.3 a chunk's made over several frames.
 - **`?debug=1`:** the stats overlay, and `window.civMap3DView` for the console.
 - **Moved to 1.1b:** fixed seeds and a world on any grid without a game. Saved camera positions wait for the camera (1.2).
 
@@ -812,7 +811,7 @@ the land.
 |---|---|
 | 6.1 | Light: shadow map steadied, neutral tone mapping, its choice in Options (all done). No cascades, sky, height haze or ambient occlusion (spec §9.3). |
 | 6.2 | Quality presets, the first-game benchmark, the stats overlay; the budget (spec §9.4) measured on a Civ2 large map. Done: it's over the budget revealed and zoomed right out, and in memory, which 6.3 takes up. |
-| 6.3 | Speed: building meshes and scatter in a worker if the main thread misses frames; level of detail on far chunks (done for the land). Memory: what's laid on the land given to the card in under half (done; spec §9.4). |
+| 6.3 | Speed: building meshes and scatter in a worker if the main thread misses frames (it did while a whole world was built: a chunk's made over several frames instead, which was enough, so no worker; spec §9.4); level of detail on far chunks (done for the land). Memory: what's laid on the land given to the card in under half (done; spec §9.4). |
 | 6.4 | Art: hosted model sets in the library, each under its own licence, chosen over the built-in set's placeholders (spec §10); licences and attribution shown on each set and in the art credits list. Changing the model set mid-game hands the game over to a new page (spec §11). |
 
 ---

@@ -19,7 +19,7 @@
 import groundLayoutFor, { GroundLayout } from './layouts';
 import { REACH } from './terrain/kernel';
 import createRelief, { BEND, ReliefMap, WANDER } from './terrain/relief';
-import { ChunkGrid, buildChunk, chunkGrid, chunksNear } from './terrain/chunks';
+import { ChunkGrid, chunkGrid, chunkSteps, chunksNear } from './terrain/chunks';
 import { Stage } from './stage';
 import { Ground } from './water';
 import type { Ground as Draping } from './terrain/ribbons';
@@ -155,6 +155,9 @@ class Land {
   #grid: ChunkGrid;
   // The chunks still to build, by `i,j`, in the order they're wanted.
   #queue: string[] = [];
+  // The chunk part-made (`chunkSteps`), where a frame's time ran out before it was all read: gone on with in the next.
+  #building: { key: string; steps: ReturnType<typeof chunkSteps> } | null =
+    null;
   // The highest point of the land built so far (`tallest`).
   #tallest = 0;
   // How far a change to a square reaches, in world units.
@@ -570,6 +573,7 @@ class Land {
     }
 
     this.#queue = this.#nearestFirst(all, u, v);
+    this.#building = null;
     this.#focus = [u, v];
     all.forEach((key) => this.#overlaysDue.add(key));
     this.#landChanged();
@@ -678,6 +682,11 @@ class Land {
       u,
       v
     );
+
+    // One part-made from the land as it was: begun again, in its turn.
+    if (this.#building !== null && near.includes(this.#building.key)) {
+      this.#building = null;
+    }
 
     return terrain;
   }
@@ -897,7 +906,7 @@ class Land {
 
   /** How many chunks wait to be built. */
   pending(): number {
-    return this.#queue.length;
+    return this.#queue.length + (this.#building === null ? 0 : 1);
   }
 
   /** How many chunks wait to have what's laid on them made again, one being made among them. */
@@ -924,15 +933,48 @@ class Land {
       spent = (): boolean =>
         budget !== null && performance.now() - started >= budget;
 
-    while (this.#queue.length > 0) {
+    while (this.#building !== null || this.#queue.length > 0) {
       if (spent()) {
         return;
       }
 
-      const key = this.#queue.shift()!,
-        [i, j] = key.split(',').map(Number) as [number, number];
+      if (this.#building === null) {
+        const next = this.#queue.shift()!,
+          [bi, bj] = next.split(',').map(Number) as [number, number];
 
-      const chunk = buildChunk(this.#grid, this.#relief, i, j);
+        this.#building = {
+          key: next,
+          steps: chunkSteps(this.#grid, this.#relief, bi, bj),
+        };
+      }
+
+      // A row of its points at least, where there's any time at all, and as many as the time left allows: a chunk's
+      //  the work of a frame or two by itself, so it's made over as many as it takes rather than holding one up.
+      const { key, steps } = this.#building;
+      let step: ReturnType<typeof steps.next>;
+
+      try {
+        step = steps.next();
+
+        while (step.done !== true && !spent()) {
+          step = steps.next();
+        }
+      } catch (error) {
+        // Not gone on with, and left unmade: its steps are over, and the next frame would ask them for a chunk
+        //  they'll never give.
+        this.#building = null;
+
+        throw error;
+      }
+
+      if (step.done !== true) {
+        return;
+      }
+
+      this.#building = null;
+
+      const [i, j] = key.split(',').map(Number) as [number, number],
+        chunk = step.value;
 
       for (let at = 1; at < chunk.positions.length; at += 3) {
         this.#tallest = Math.max(this.#tallest, chunk.positions[at]!);
