@@ -3,7 +3,7 @@
 //  2. a journey blocked part way hands the unit back awake, no longer on GoTo, with its moves;
 //  3. a Caravan sent to its city building a Wonder stops next to it, and the UI is told to offer the choice (on the
 //     turn it is sent, and when the journey carries on at the start of a turn);
-//  4. a unit on GoTo that passes another civilization's unit meets it, as a unit moved there by hand does.
+//  4. a land unit on GoTo that passes another civilization's unit meets it, as a unit moved there by hand does.
 //
 // Drives a seeded game with a human `DataTransferClient`, as `tradeRoutes` does. On the human's first turn the starting
 // Settlers found a city, and the test places everything each scenario needs on chosen tiles (rival cities and units
@@ -14,7 +14,13 @@
 import { config } from './lib/seed';
 import './lib/spawnedClients';
 
-import { Bomber, Caravan, Settlers, Warrior } from '@civ-clone/civ1-unit/Units';
+import {
+  Bomber,
+  Caravan,
+  Diplomat,
+  Settlers,
+  Warrior,
+} from '@civ-clone/civ1-unit/Units';
 import { BronzeWorking } from '@civ-clone/civ1-science/Advances';
 import Buildable from '@civ-clone/core-city-build/Buildable';
 import BusyGoTo from '@civ-clone/base-unit-action-goto/Busy/GoTo';
@@ -290,21 +296,30 @@ const order = async (): Promise<void> => {
   playerTileOf(nowStart);
   playerTileOf(laterStart);
 
-  // 4. First contact, far from everything else. A rival's Warriors stand either side of the first step, so a route
-  //  of six steps east has to pass between them, and ends out of their reach.
+  // 4. First contact, far from everything else, on land: only a land unit on land meets anyone (#1801). A rival's
+  //  Warriors stand either side of the second step, so a route of four steps east has to pass between them, and starts
+  //  and ends out of their reach. A Diplomat, as it ignores their zones of control.
   const contactStart = offset(homeTile, 25, 0),
-    contactEnd = offset(contactStart, 6, 0),
+    contactEnd = offset(contactStart, 4, 0),
     manualStart = offset(contactStart, 0, 8),
     goToRival = rivals[1],
     manualRival = rivals[2];
 
   [1, -1].forEach((dy) => {
-    new Warrior(null, goToRival, offset(contactStart, 1, dy));
-    new Warrior(null, manualRival, offset(manualStart, 1, dy));
+    new Warrior(null, goToRival, offset(contactStart, 2, dy));
+    new Warrior(null, manualRival, offset(manualStart, 2, dy));
   });
 
-  const goToBomber = new Bomber(null, humanPlayer!, contactStart),
-    manualBomber = new Bomber(null, humanPlayer!, manualStart);
+  [contactStart, manualStart].forEach((start) => {
+    [-1, 0, 1].forEach((dy) =>
+      [0, 1, 2, 3, 4].forEach((dx) =>
+        offset(start, dx, dy).setTerrain(new Grassland())
+      )
+    );
+  });
+
+  const goToDiplomat = new Diplomat(null, humanPlayer!, contactStart),
+    manualDiplomat = new Diplomat(null, humanPlayer!, manualStart);
 
   playerTileOf(contactStart);
   playerTileOf(manualStart);
@@ -383,31 +398,36 @@ const order = async (): Promise<void> => {
     fail('the contact rivals have already been met');
   }
 
-  await unitAction(goToBomber, 'GoTo', contactEnd);
+  // Moves enough for the whole route, so the meeting is made on the way, not where it stops.
+  goToDiplomat.moves().set(10);
+  manualDiplomat.moves().set(10);
+
+  await unitAction(goToDiplomat, 'GoTo', contactEnd);
 
   check(
     '4. First contact on GoTo',
-    negotiated(goToRival),
-    `Bomber ${describeTile(contactStart)} -> ${describe(
-      goToBomber
+    negotiated(goToRival) && goToDiplomat.tile() === contactEnd,
+    `Diplomat ${describeTile(contactStart)} -> ${describe(
+      goToDiplomat
     )}; negotiation started: ${negotiated(goToRival)}`
   );
 
-  for (let step = 1; step <= 6; step++) {
-    await unitAction(manualBomber, 'Move', offset(manualStart, step, 0));
+  for (let step = 1; step <= 4; step++) {
+    await unitAction(manualDiplomat, 'Move', offset(manualStart, step, 0));
   }
 
   check(
     '4. First contact moved by hand (control)',
-    negotiated(manualRival),
-    `Bomber ${describeTile(manualStart)} -> ${describe(
-      manualBomber
+    negotiated(manualRival) &&
+      manualDiplomat.tile() === offset(manualStart, 4, 0),
+    `Diplomat ${describeTile(manualStart)} -> ${describe(
+      manualDiplomat
     )}; negotiation started: ${negotiated(manualRival)}`
   );
 
-  // Out of the way: they'd crash at the end of the turn either way.
-  goToBomber.destroy();
-  manualBomber.destroy();
+  // Out of the way.
+  goToDiplomat.destroy();
+  manualDiplomat.destroy();
 
   scenarios = {
     home,

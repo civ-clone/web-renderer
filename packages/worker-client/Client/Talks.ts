@@ -105,8 +105,9 @@ export class Talks {
   }
 
   // The players the rules have each of our units meet for standing where it is (`playersAdded`), as the turn starts:
-  //  a unit that ended the last turn beside them would otherwise act before a word was said (#733). The players with
-  //  a unit next door are still met only by a unit that has moved.
+  //  a unit that ended the last turn beside them would otherwise act before a word was said (#733). Civ1's rules add
+  //  the players with a unit next door, so units that stand side by side meet each turn the rules allow (#1801);
+  //  without such a rule, those are met only by a unit that has moved.
   meetWhereStanding(): void {
     this.#context.units
       .getByPlayer(this.player())
