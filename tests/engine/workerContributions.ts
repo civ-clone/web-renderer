@@ -1,0 +1,625 @@
+// What a plugin adds to the worker client (#1819): a UI package's worker part, found from its own `package.json` as
+//  `buildPluginList.js` finds it (`uiPackagesIn`; the generator's own output is #1858's), loaded after the set's worker
+//  rules into any game that has what it waits for, hands the client an action of its own and what acts on it, a
+//  notice, and a field another player's city shows, without `rules-civ1`, `rules-civ2` or `handleAction.ts` knowing of
+//  it. A foreign city's field is as last seen, as its size is. What isn't plain or isn't new is refused: a second call
+//  under a name, an action something else already acts on, a field the city already has. A plugin's mistakes fail
+//  alone.
+
+// Must stay first: seeds `Math.random` before any engine module evaluates.
+import './lib/seed';
+// The default set and its worker rules, as civ.one plays it.
+import '../../src/js/plugins';
+import {
+  FixtureBlessCity,
+  NAME,
+  blessed,
+  faith,
+  saints,
+} from './fixtures/uiPackage/worker';
+import {
+  PluginSetData,
+  pluginsFrom,
+} from '@civ-clone/ui-worker-client/Plugins';
+import {
+  actionHandlers,
+  handleAction,
+} from '@civ-clone/ui-worker-client/Client/handleAction';
+import {
+  clearContributions,
+  contribute,
+  contributions,
+} from '@civ-clone/ui-worker-client/contributions';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'fs';
+import { Grassland } from '@civ-clone/civ1-world/Terrains';
+import { Greek, Roman } from '@civ-clone/civ1-civilization/Civilizations';
+import { join } from 'path';
+import ChooseResearch from '@civ-clone/library-science/PlayerActions/ChooseResearch';
+import MandatoryPlayerAction from '@civ-clone/core-player/MandatoryPlayerAction';
+import PlayerAction from '@civ-clone/core-player/PlayerAction';
+import { Revolution } from '@civ-clone/library-government/PlayerActions';
+import City from '@civ-clone/core-city/City';
+import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
+import Notification from '@civ-clone/ui-protocol/Notification';
+import Player from '@civ-clone/core-player/Player';
+import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
+import UnknownCity from '@civ-clone/ui-worker-client/UnknownObjects/City';
+import World from '@civ-clone/core-world/World';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import registerNotifications from '@civ-clone/ui-worker-client/Client/notifications/registerNotifications';
+import { tmpdir } from 'os';
+import { workerRules } from '@civ-clone/ui-worker-client/workerRules';
+
+const { uiPackagesIn } = require('../../tools/lib/uiPackages');
+
+const failures: string[] = [];
+let checks = 0,
+  finished = false;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+  checks++;
+
+  const [a, e] = [actual, expected].map((value) => JSON.stringify(value));
+
+  if (a !== e) {
+    failures.push(`${description}\n    expected: ${e}\n    actual:   ${a}`);
+  }
+};
+
+const refusal = (run: () => unknown): string | null => {
+  try {
+    run();
+
+    return null;
+  } catch (e) {
+    return (e as Error).message;
+  }
+};
+
+// A run that stops before it reports has checked nothing (#473).
+process.on('exit', (code: number): void => {
+  if (code === 0 && !finished) {
+    process.stderr.write(
+      'FAIL workerContributions: stopped before the checks ran\n'
+    );
+    process.exitCode = 1;
+  }
+});
+
+// Run from the repository, bundled elsewhere: `__dirname` is the bundle's.
+const ROOT = process.cwd(),
+  FIXTURE = join(ROOT, 'tests/engine/fixtures/uiPackage'),
+  installed = (name: string) =>
+    existsSync(join(ROOT, 'node_modules', name, 'package.json'));
+
+const run = async (): Promise<void> => {
+  // Found from its own `package.json`, as `buildPluginList.js` finds it among the installed packages.
+
+  expect(
+    "a UI package's worker part is found from its own package.json",
+    uiPackagesIn(
+      [FIXTURE, join(ROOT, 'node_modules/@civ-clone/core-city')],
+      installed
+    ),
+    {
+      packages: [
+        {
+          name: NAME,
+          when: ['@civ-clone/core-city'],
+          entrypoint: join(FIXTURE, 'worker.ts'),
+        },
+      ],
+      problems: [],
+    }
+  );
+
+  const scratch = mkdtempSync(join(tmpdir(), 'ui-packages-')),
+    packageIn = (name: string, civClone: object, worker = true): string => {
+      const directory = join(scratch, name);
+
+      mkdirSync(directory);
+      writeFileSync(
+        join(directory, 'package.json'),
+        JSON.stringify({ name: `@civ-clone/${name}`, 'civ-clone': civClone })
+      );
+
+      if (worker) {
+        writeFileSync(join(directory, 'worker.js'), '');
+      }
+
+      return directory;
+    };
+
+  expect(
+    'one that would be in no game, waits for what is not installed, or has no worker part is refused, saying why',
+    uiPackagesIn(
+      [
+        packageIn('ui-no-when', { ui: { worker: './worker.js' } }),
+        packageIn('ui-missing', {
+          when: ['@civ-clone/not-installed'],
+          ui: { worker: './worker.js' },
+        }),
+        packageIn(
+          'ui-no-worker',
+          { when: ['@civ-clone/core-city'], ui: { worker: './worker.js' } },
+          false
+        ),
+        packageIn('ui-page-only', { when: ['@civ-clone/core-city'], ui: {} }),
+      ],
+      installed
+    ),
+    {
+      packages: [],
+      problems: [
+        '@civ-clone/ui-no-when has a worker part but no `civ-clone.when`: it would be in no game',
+        "@civ-clone/ui-missing waits for @civ-clone/not-installed, which isn't installed",
+        "@civ-clone/ui-no-worker's worker part, ./worker.js, does not exist",
+      ],
+    }
+  );
+
+  // Loaded after the set's worker rules, into a game that has what it waits for.
+
+  const loaded: string[] = [],
+    loader = (name: string) => () => {
+      loaded.push(name);
+
+      return Promise.resolve();
+    },
+    data: PluginSetData = {
+      loaders: Object.fromEntries(
+        [
+          'a',
+          'b',
+          'c',
+          'rules',
+          'u-b#worker',
+          'u-c#worker',
+          'u-lib#worker',
+        ].map((name) => [name, loader(name)])
+      ),
+      sets: [
+        {
+          id: 'set',
+          plugins: ['a', 'b'],
+          rules: 'rules',
+          has: ['lib'],
+          manifest: {},
+        },
+      ],
+      addOns: [
+        {
+          id: 'add-on',
+          package: 'c',
+          plugins: ['c'],
+          has: [],
+          sets: ['set'],
+          conflictsWith: [],
+          manifest: { c: '1.0.0' },
+        },
+      ],
+      also: [],
+      ui: [
+        { name: 'u-b', when: ['b'], worker: 'u-b#worker' },
+        { name: 'u-c', when: ['c'], worker: 'u-c#worker' },
+        { name: 'u-lib', when: ['lib', 'a'], worker: 'u-lib#worker' },
+      ],
+      default: 'set',
+      withoutOne: 'set',
+    },
+    plugins = pluginsFrom(data);
+
+  await plugins.sets[0]!.load();
+
+  expect(
+    "a set's games load the worker part of each UI package they have, after the worker rules, a library counting",
+    loaded.splice(0),
+    ['a', 'b', 'rules', 'u-b#worker', 'u-lib#worker']
+  );
+
+  await plugins.compose!('set', ['add-on']).load();
+
+  expect(
+    "and one the add-on lets in, with the add-on's own plugins before the rules",
+    loaded.splice(0),
+    ['a', 'b', 'c', 'rules', 'u-b#worker', 'u-c#worker', 'u-lib#worker']
+  );
+
+  // What it hands the client: an action of its own and what acts on it.
+
+  const handlers = actionHandlers();
+
+  expect(
+    "its action is acted on after the shared ones and the set's",
+    [
+      handlers.findIndex(([action]) => action === FixtureBlessCity),
+      handlers.length - 1,
+      handlers.length > workerRules().actionHandlers.length + 1,
+    ],
+    [handlers.length - 1, handlers.length - 1, true]
+  );
+
+  // A world and two players, for a city of theirs.
+  class Fill extends FillGenerator {}
+
+  const world = await new World(
+      new Fill(20, 20, Grassland),
+      defaultGame.rules,
+      defaultGame.landMasses
+    ).build(),
+    [us, them] = [new Roman(), new Greek()].map((civilization) => {
+      const player = new Player(defaultGame.rules);
+
+      defaultGame.playerWorlds.register(
+        new PlayerWorld(player, world, defaultGame.rules)
+      );
+      player.setCivilization(civilization);
+
+      return player;
+    }),
+    theirs = new City(them!, world.get(10, 10), 'Theirs', defaultGame.rules),
+    playerActions = [new FixtureBlessCity(us!, theirs)],
+    ctx = { player: () => ({ actions: () => playerActions }) } as any;
+
+  await handleAction(ctx, { name: 'FixtureBlessCity', id: theirs.id() });
+  await handleAction(ctx, { name: 'FixtureBlessCity', id: 'another' });
+
+  expect(
+    "the player's own action is acted on by what the plugin brought, and only the one the player has",
+    blessed.map((city) => city.name()),
+    ['Theirs']
+  );
+
+  // A notice.
+
+  const listening: [string, (...args: any[]) => void][] = [],
+    notified: Notification[] = [];
+
+  registerNotifications(
+    // As the client's engine is, with only what registering asks of it.
+    {
+      on: (event: string, listener: (...args: any[]) => void) =>
+        listening.push([event, listener]),
+      off: () => undefined,
+    } as any,
+    {
+      notifier: { notify: (notice: Notification) => notified.push(notice) },
+    } as any
+  );
+
+  listening
+    .filter(([event]) => event === 'fixture:city-blessed')
+    .forEach(([, listener]) => listener(theirs));
+
+  expect(
+    'its notice is told, after every other',
+    [
+      notified.map((notice) => [notice.key(), notice.data()]),
+      listening.findIndex(([event]) => event === 'fixture:city-blessed'),
+    ],
+    [[['fixture.blessed', { city: 'Theirs' }]], listening.length - 1]
+  );
+
+  // A field another player's city shows, as last seen.
+
+  faith.set(theirs, 3);
+  saints.set(theirs, ['Aidan']);
+
+  const standIn = UnknownCity.fromCity(theirs);
+
+  faith.set(theirs, 5);
+  saints.get(theirs)!.push('Brigid');
+
+  // The city as the player is sent it: its own entry among the objects that go with it.
+  const asSent = (): unknown => {
+    const sent = standIn.toPlainObject() as unknown as {
+        objects?: {
+          [id: string]: { fixtureFaith?: unknown; fixtureSaints?: unknown };
+        };
+      },
+      { fixtureFaith, fixtureSaints } = sent.objects?.[standIn.id()] ?? {};
+
+    return [fixtureFaith, fixtureSaints];
+  };
+
+  expect(
+    "another player's city shows the plugin's fields as they were when last seen, a list it changes since included",
+    asSent(),
+    [3, ['Aidan']]
+  );
+
+  standIn.update(theirs);
+
+  expect('and as they are once seen again', asSent(), [5, ['Aidan', 'Brigid']]);
+
+  // What something else already acts on, or would be found for first, and a field the city has or another plugin
+  //  shows, are refused as the plugin contributes, leaving what there was.
+
+  class FixtureBlessCityAgain extends FixtureBlessCity {}
+
+  const named = (name: string) =>
+      Object.defineProperty(class extends FixtureBlessCity {}, 'name', {
+        value: name,
+      }),
+    other = '@civ-clone/ui-other',
+    refusals = [
+      () =>
+        contribute(other, {
+          actionHandlers: [[FixtureBlessCity, async () => false]],
+        }),
+      () =>
+        contribute(other, {
+          actionHandlers: [[FixtureBlessCityAgain, async () => false]],
+        }),
+      () =>
+        contribute(other, {
+          actionHandlers: [
+            [named('FixtureBlessCity') as any, async () => false],
+          ],
+        }),
+      () =>
+        contribute(other, {
+          actionHandlers: [[ChooseResearch, async () => false]],
+        }),
+      () =>
+        contribute(other, {
+          actionHandlers: [
+            [class FixtureRevolution extends Revolution {}, async () => false],
+          ],
+        }),
+      () =>
+        contribute(other, {
+          actionHandlers: [
+            [class EndTurn extends PlayerAction {}, async () => false],
+          ],
+        }),
+      () =>
+        contribute(other, {
+          actionHandlers: [['FixtureConvert' as any, async () => false]],
+        }),
+      () => contribute(other, { foreign: { City: { fixtureFaith: () => 1 } } }),
+      () =>
+        contribute(other, { foreign: { City: { name: () => 'Elsewhere' } } }),
+      () => contribute(other, { foreign: { City: { id: () => 'City-1' } } }),
+      () => contribute(other, { foreign: { City: { walled: () => true } } }),
+      () => contribute(other, { foreign: { City: { _keys: () => [] } } }),
+      () => contribute(other, { foreign: { City: { toString: () => '' } } }),
+    ].map(refusal);
+
+  expect(
+    "an action a plugin, the client or the set's rules act on, a subclass or namesake of one, one acted on by name, what isn't an action, and a field the city has, a data object's, an object's or another plugin's are refused",
+    refusals,
+    [
+      "@civ-clone/ui-other can't act on FixtureBlessCity: something else already does.",
+      "@civ-clone/ui-other can't act on FixtureBlessCityAgain: something else already does.",
+      "@civ-clone/ui-other can't act on FixtureBlessCity: something else already does.",
+      "@civ-clone/ui-other can't act on ChooseResearch: something else already does.",
+      "@civ-clone/ui-other can't act on FixtureRevolution: something else already does.",
+      "@civ-clone/ui-other can't act on EndTurn: something else already does.",
+      "@civ-clone/ui-other can only act on a player's action: FixtureConvert isn't one.",
+      "@civ-clone/ui-other can't show 'fixtureFaith' on another player's city: @civ-clone/ui-test-plugin already does.",
+      "@civ-clone/ui-other can't show 'name' on another player's city: the city already has it.",
+      "@civ-clone/ui-other can't show 'id' on another player's city: the city already has it.",
+      "@civ-clone/ui-other can't show 'walled' on another player's city: the city already has it.",
+      "@civ-clone/ui-other can't show '_keys' on another player's city: the city already has it.",
+      "@civ-clone/ui-other can't show 'toString' on another player's city: the city already has it.",
+    ]
+  );
+
+  expect(
+    'and leave what there was',
+    [
+      contributions().length,
+      actionHandlers().length,
+      contributions().map(({ foreign }) => Object.keys(foreign!.City!)),
+    ],
+    [1, handlers.length, [['fixtureFaith', 'fixtureSaints']]]
+  );
+
+  // A plugin that fails to say what a city shows, or to tell its notice, fails alone.
+
+  const errors: unknown[] = [],
+    error = console.error,
+    cyclic: { self?: unknown } = {};
+
+  cyclic.self = cyclic;
+  console.error = (...args: unknown[]) => errors.push(args[0]);
+
+  const relics: { [faith: number]: () => unknown } = {
+      5: () => ({ name: 'Relic', saints: ['Aidan'] }),
+      6: () => cyclic,
+      7: () => BigInt(10),
+      8: () => new Date(0),
+      9: () => {
+        throw new Error('no relic');
+      },
+      10: () => ({ '#ref': 'Player-1' }),
+      11: () => Promise.reject(new Error('no relic later')),
+      // A list with a method of its own, which isn't asked: what it holds is copied as it is.
+      12: () =>
+        Object.assign(['Columba'], {
+          map: () => cyclic,
+        }),
+    },
+    shown = {
+      fixtureRelic: (city: City) => relics[faith.get(city)!]!() as any,
+    };
+
+  contribute(other, {
+    // Handing back nothing, as a handler that forgets to return does.
+    notifications: [['fixture:city-blessed', (() => undefined) as any]],
+    foreign: { City: shown },
+  });
+
+  // What the plugin does with its own objects afterwards changes nothing.
+  (shown as any).name = () => 'Elsewhere';
+
+  const failing = UnknownCity.fromCity(theirs),
+    sentRelic = () =>
+      (
+        failing.toPlainObject() as unknown as {
+          objects: { [id: string]: { fixtureRelic?: unknown; name?: unknown } };
+        }
+      ).objects[failing.id()]!;
+
+  [6, 7, 8, 9, 10, 11].forEach((level) => {
+    faith.set(theirs, level);
+    failing.update(theirs);
+  });
+
+  // The promise's failure is told once it has failed.
+  //  Microtasks only: a timer would let the game's own turn start, which these bare players can't take.
+  await Promise.resolve();
+  await Promise.resolve();
+
+  const lastShown = sentRelic().fixtureRelic;
+
+  faith.set(theirs, 12);
+  failing.update(theirs);
+
+  const failingNotices: Notification[] = [],
+    failingListeners: [string, (...args: any[]) => void][] = [];
+
+  registerNotifications(
+    {
+      on: (event: string, listener: (...args: any[]) => void) =>
+        failingListeners.push([event, listener]),
+      off: () => undefined,
+    } as any,
+    {
+      notifier: {
+        notify: (notice: Notification) => failingNotices.push(notice),
+      },
+    } as any
+  );
+  failingListeners
+    .filter(([event]) => event === 'fixture:city-blessed')
+    .forEach(([, listener]) => listener(theirs));
+
+  // And one whose notice can't be sent: the engine goes on.
+  const throwingListeners: [string, (...args: any[]) => void][] = [];
+
+  registerNotifications(
+    {
+      on: (event: string, listener: (...args: any[]) => void) =>
+        throwingListeners.push([event, listener]),
+      off: () => undefined,
+    } as any,
+    {
+      notifier: {
+        notify: () => {
+          throw new Error("can't send");
+        },
+      },
+    } as any
+  );
+
+  const sendingFailed = refusal(() =>
+    throwingListeners
+      .filter(([event]) => event === 'fixture:city-blessed')
+      .forEach(([, listener]) => listener(theirs))
+  );
+
+  console.error = error;
+  faith.set(theirs, 5);
+
+  expect(
+    "another player's city goes on being sent, showing what a field last was when the plugin can't say or says what isn't plain data, and the other plugin's notice is still told when one hands back no notice",
+    [
+      lastShown,
+      sentRelic().fixtureRelic,
+      sendingFailed,
+      sentRelic().name,
+      asSent(),
+      failingNotices.map((notice) => notice.key()),
+      errors,
+    ],
+    [
+      { name: 'Relic', saints: ['Aidan'] },
+      ['Columba'],
+      null,
+      'Theirs',
+      [5, ['Aidan', 'Brigid']],
+      ['fixture.blessed'],
+      [
+        ...new Array(6).fill(
+          "A plugin couldn't say what 'fixtureRelic' another player's city shows:"
+        ),
+        'A plugin failed after the fact:',
+        // The other plugin's, which hands back no notice, then each plugin's where no notice can be sent.
+        ...new Array(3).fill(
+          "A plugin couldn't tell of 'fixture:city-blessed':"
+        ),
+      ],
+    ]
+  );
+
+  const third = '@civ-clone/ui-third';
+
+  expect(
+    "a contribution that isn't one, or a base class of what something else acts on, is refused, and one refused leaves what that package brought before",
+    [
+      refusal(() =>
+        contribute(third, { notifications: 'fixture:city-blessed' as any })
+      ),
+      refusal(() =>
+        contribute(third, { foreign: { City: { fixtureCount: 3 as any } } })
+      ),
+      refusal(() =>
+        contribute(third, {
+          actionHandlers: [[MandatoryPlayerAction, async () => false]],
+        })
+      ),
+      Object.keys(contributions()[1]!.foreign!.City!),
+    ],
+    [
+      "@civ-clone/ui-third's notices must each be an event and what tells of it.",
+      "@civ-clone/ui-third has nothing to read 'fixtureCount' of another player's city with.",
+      "@civ-clone/ui-third can't act on MandatoryPlayerAction: something else already does.",
+      ['fixtureRelic'],
+    ]
+  );
+
+  // A package brings all it adds in one call: a second, its own or another's under its name, is refused.
+
+  expect(
+    'a second contribution under the same name is refused, leaving the first',
+    [
+      refusal(() =>
+        contribute(NAME, {
+          notifications: [['fixture:city-blessed', () => null]],
+        })
+      ),
+      contributions().length,
+      Object.keys(contributions()[0]!.foreign!.City!),
+    ],
+    [
+      '@civ-clone/ui-test-plugin has contributed already: a package brings all it adds in one call.',
+      2,
+      ['fixtureFaith', 'fixtureSaints'],
+    ]
+  );
+
+  clearContributions();
+
+  expect(
+    'and without the plugins, the client acts on what it did',
+    actionHandlers().some(([action]) => action === FixtureBlessCity),
+    false
+  );
+
+  finished = true;
+
+  if (failures.length > 0) {
+    process.stderr.write(`FAIL workerContributions\n${failures.join('\n')}\n`);
+    process.exit(1);
+  }
+
+  process.stdout.write(`PASS workerContributions (${checks} checks)\n`);
+  process.exit(0);
+};
+
+run().catch((error) => {
+  process.stderr.write(`FAIL workerContributions\n${error.stack}\n`);
+  process.exit(1);
+});

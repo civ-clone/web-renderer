@@ -7,6 +7,7 @@ const {
   followedDependencies,
   resolvePluginSets,
 } = require('./tools/lib/pluginSets');
+const { uiPackagesIn, workerKey } = require('./tools/lib/uiPackages');
 
 // Each package's plugin entry point, sorted by package directory name.
 //
@@ -46,6 +47,12 @@ const getScriptEntrypoints = (glob = globModule, fs = fsModule) => {
         } catch (e) {
           console.warn(`skipped ${pathName}: ${e.message}`);
 
+          return;
+        }
+
+        // A UI package (#1819), whatever its directory is called: what it brings is read by `tools/lib/uiPackages.js`,
+        //  and it is never an engine plugin, in no set, manifest or save.
+        if ('ui' in (packageDetails['civ-clone'] ?? {})) {
           return;
         }
 
@@ -168,9 +175,30 @@ const config = require('./package.json')['civ-clone'] ?? {},
     config.conflicts ?? {}
   );
 
-// The libraries a game reaches are only asked about by a plugin that waits for one (`when`), so only those are written:
-//  all of them would be a quarter of the file.
-const waitedFor = new Set(also.flatMap(({ when }) => when)),
+// The UI packages installed with a worker part (#1819), each part of any game that has what it waits for. Found where
+//  the plugins are, the frontend's own `ui-` packages among them, which have none.
+const { packages: uiPackages, problems: uiProblems } = uiPackagesIn(
+  [
+    ...new Set(
+      (config.paths ?? ['node_modules/@civ-clone/*']).flatMap(
+        (pattern) =>
+          globModule.sync(pattern, { cwd: __dirname, absolute: true }) || []
+      )
+    ),
+  ]
+    .filter((pathName) => !excluded.has(path.basename(pathName)))
+    .sort(),
+  (name) =>
+    fsModule.existsSync(
+      path.join(__dirname, 'node_modules', name, 'package.json')
+    )
+);
+
+problems.push(...uiProblems);
+
+// The libraries a game reaches are only asked about by a plugin or UI package that waits for one (`when`), so only
+//  those are written: all of them would be a quarter of the file.
+const waitedFor = new Set([...also, ...uiPackages].flatMap(({ when }) => when)),
   askedOf = (has) => has.filter((name) => waitedFor.has(name));
 
 unreadable.forEach((name) =>
@@ -224,7 +252,7 @@ const write = (target, contents) => {
 // What a game of the default set has beyond its plugins without being asked (#1817): each `when` plugin that has all it
 //  waits for, in name order, and again while what one brought lets another in, as the worker works it out (`compose`
 //  in `packages/worker-client/Plugins.ts`). The engine suites import these too, to play the game civ.one plays.
-const defaultAlso = (() => {
+const { came: defaultAlso, present: defaultPresent } = (() => {
   const included = new Set(defaultSet.plugins),
     present = new Set([...defaultSet.plugins, ...(defaultSet.has ?? [])]),
     came = [];
@@ -236,7 +264,7 @@ const defaultAlso = (() => {
     );
 
     if (ready.length === 0) {
-      return came;
+      return { came, present };
     }
 
     ready.forEach((plugin) => {
@@ -258,6 +286,11 @@ write(
     .map((name) => `import '${byPackage.get(name).entrypoint}';`)
     .join('\n') +
     `\nimport '${defaultSet.rules}';` +
+    // And, after them, the worker part of each UI package the default set's games have (#1819).
+    uiPackages
+      .filter(({ when }) => when.every((name) => defaultPresent.has(name)))
+      .map(({ entrypoint }) => `\nimport '${entrypoint}';`)
+      .join('') +
     `\n\nexport const plugins: { [name: string]: string } = ${JSON.stringify(
       manifestOf([...defaultSet.plugins, ...defaultAlso]),
       null,
@@ -294,6 +327,7 @@ ${[
     rules,
     rules,
   ]),
+  ...uiPackages.map(({ name, entrypoint }) => [workerKey(name), entrypoint]),
 ]
   .map(
     ([name, entrypoint]) =>
@@ -363,11 +397,24 @@ const also: {
     2
   )};
 
+// The UI packages with a worker part (#1819), by name: each is loaded, after the set's worker rules, into any game that
+//  has every package it waits for, from its loader under \`<name>#worker\`.
+const ui: { name: string; when: string[]; worker: string }[] = ${JSON.stringify(
+    uiPackages.map(({ name, when }) => ({
+      name,
+      when,
+      worker: workerKey(name),
+    })),
+    null,
+    2
+  )};
+
 export const pluginSets = {
   loaders,
   sets,
   addOns,
   also,
+  ui,
   default: ${JSON.stringify(config.defaultSet)},
   withoutOne: ${JSON.stringify(config.setForSavesWithoutOne)},
 };

@@ -1,0 +1,288 @@
+// What a plugin adds to the worker client (#1819), beside what every rule set shares and what the set's own worker
+//  rules hand in (`setWorkerRules`): its own player actions and what acts on each, its own notices, and what another
+//  player's city shows of it. A UI package's worker entry (`civ-clone.ui.worker` in its `package.json`) calls
+//  `contribute` as it is imported, which the worker does for each UI package the game's plugins let in, after the set's
+//  worker rules. The single-answer questions (civil disorder, citizens' moods, the rating) stay the set's.
+
+import type City from '@civ-clone/core-city/City';
+import type { ActionHandler } from './Client/actions/ActionContext';
+// Read when a plugin contributes, never as this is imported: each of these imports this.
+import { reservedCityKey } from './UnknownObjects/City';
+import { sharedActionHandlers } from './Client/handleAction';
+import { currentWorkerRules } from './workerRules';
+import type { NotificationTable } from './Client/notifications/NotificationContext';
+import Notification from '@civ-clone/ui-protocol/Notification';
+import PlayerAction from '@civ-clone/core-player/PlayerAction';
+
+type PlayerActionType = new (...args: any[]) => PlayerAction;
+
+/** A value another player's city can show: plain data, copied as it is read (`plainData`), so it can't change until read again. */
+export type ForeignValue =
+  | string
+  | number
+  | boolean
+  | null
+  | ForeignValue[]
+  | { [key: string]: ForeignValue };
+
+/** What another player's city shows of the plugin: each key's value, read whenever the player is sent the city. */
+export type ForeignCityFields = {
+  [key: string]: (city: City) => ForeignValue;
+};
+
+export type Contribution = {
+  /**
+   * The plugin's own player actions and what acts on each, tried after the shared ones and the set's. What a handler
+   *  resolves with says whether the player's turn is over: almost always `false`.
+   */
+  actionHandlers?: [PlayerActionType, ActionHandler<any>][];
+  /** The plugin's own notices, after the shared ones and the set's, in its own order. */
+  notifications?: NotificationTable;
+  /** What another player's city shows of it: as last seen, as its size is. */
+  foreign?: {
+    City?: ForeignCityFields;
+  };
+};
+
+const contributed = new Map<string, Contribution>();
+
+// The actions the client acts on by name before any handler is asked (`dispatchAction` in `Client/handleAction.ts`).
+const byName = ['EndTurn', 'OpenTalks', 'ReassignWorkers', 'RenameCity'];
+
+// Whether a handler for `taken` would be found for an action of class `action` before one for `action` itself:
+//  dispatch takes the first an action is an instance of, and the page names an action by its class's name.
+//  Either way round: a plugin's handler for a class others' actions are instances of would take theirs.
+const shadows = (taken: PlayerActionType, action: PlayerActionType): boolean =>
+  taken === action ||
+  action.prototype instanceof taken ||
+  taken.prototype instanceof action ||
+  taken.name === action.name;
+
+/**
+ * `value` as plain data another player's city can be sent with (#1819): text, finite numbers, true and false, null,
+ *  and lists and plain objects of those, copied. Throws for anything else, and for a list or object that holds itself.
+ */
+export const plainData = (
+  value: unknown,
+  holding: object[] = []
+): ForeignValue => {
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'boolean' ||
+    (typeof value === 'number' && Number.isFinite(value))
+  ) {
+    return value as ForeignValue;
+  }
+
+  // A promise's failure is the plugin's too, and told as such rather than left for the worker to find.
+  if (typeof (value as { then?: unknown } | null)?.then === 'function') {
+    (value as Promise<unknown>).then(undefined, (error) =>
+      console.error('A plugin failed after the fact:', error)
+    );
+  }
+
+  if (typeof value !== 'object' || holding.includes(value)) {
+    throw new TypeError(`${String(value)} isn't plain data.`);
+  }
+
+  const prototype = Object.getPrototypeOf(value);
+
+  // Copied item by item into a list of its own: the plugin's list's own methods aren't asked.
+  if (prototype === Array.prototype) {
+    const list = value as unknown[],
+      copy: ForeignValue[] = [];
+
+    for (let index = 0; index < list.length; index++) {
+      copy.push(plainData(list[index], [...holding, value]));
+    }
+
+    return copy;
+  }
+
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError(
+      `A ${prototype?.constructor?.name ?? 'value'} isn't plain data.`
+    );
+  }
+
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => {
+      // What the page would read as something else: an object's prototype, or a reference to one of the game's.
+      if (key === '__proto__' || key === '#ref') {
+        throw new TypeError(`'${key}' isn't a key plain data can have.`);
+      }
+
+      return [key, plainData(item, [...holding, value])];
+    })
+  );
+};
+
+// What a notice handler may hand back: nothing, a notice, or a list of them.
+const told = (result: unknown): boolean =>
+  result === null ||
+  result instanceof Notification ||
+  (Array.isArray(result) &&
+    result.every((notice) => notice instanceof Notification));
+
+/**
+ * Adds what `name` (the UI package's own name) brings to the worker client, all of it in one call. Refused, leaving
+ *  everything as it was: a name that has contributed already, whether a second call of the same package's or another
+ *  package's using its name; what isn't a player's action, or one the client acts on by name; an action something
+ *  else acts on (the client, the set's worker rules, which are loaded first, or another plugin), or that one of those
+ *  would be found for first; and a field another player's city has already, or that another plugin shows.
+ */
+export const contribute = (name: string, given: Contribution): void => {
+  if (contributed.has(name)) {
+    throw new TypeError(
+      `${name} has contributed already: a package brings all it adds in one call.`
+    );
+  }
+
+  // As it is now, checked: what the plugin does with its own objects afterwards changes nothing here.
+  const actionHandlers = [...(given.actionHandlers ?? [])].map(
+      (entry): [PlayerActionType, ActionHandler<any>] => {
+        const [action, handler] = Array.isArray(entry) ? entry : [];
+
+        if (
+          typeof action !== 'function' ||
+          !(action.prototype instanceof PlayerAction)
+        ) {
+          throw new TypeError(
+            `${name} can only act on a player's action: ${String(
+              (action as { name?: string } | undefined)?.name ?? action
+            )} isn't one.`
+          );
+        }
+
+        if (typeof handler !== 'function') {
+          throw new TypeError(
+            `${name} has nothing to act on ${action.name} with.`
+          );
+        }
+
+        return [action, handler];
+      }
+    ),
+    notifications = [...(given.notifications ?? [])].map(
+      (entry): NotificationTable[number] => {
+        const [event, handler] = Array.isArray(entry) ? entry : [];
+
+        if (typeof event !== 'string' || typeof handler !== 'function') {
+          throw new TypeError(
+            `${name}'s notices must each be an event and what tells of it.`
+          );
+        }
+
+        return [event, handler];
+      }
+    ),
+    fields = Object.entries({ ...(given.foreign?.City ?? {}) }),
+    contribution: Contribution = {
+      actionHandlers,
+      notifications,
+      foreign: { City: Object.fromEntries(fields) },
+    },
+    others = [...contributed.entries()],
+    actions = actionHandlers.map(([action]) => action),
+    taken = [
+      ...sharedActionHandlers,
+      ...(currentWorkerRules()?.actionHandlers ?? []),
+      ...others.flatMap(([, other]) => other.actionHandlers ?? []),
+    ].map(([action]) => action);
+
+  actions.forEach((action, index) => {
+    if (
+      byName.includes(action.name) ||
+      actions.findIndex((other) => shadows(other, action)) !== index ||
+      taken.some((other) => shadows(other, action))
+    ) {
+      throw new TypeError(
+        `${name} can't act on ${action.name}: something else already does.`
+      );
+    }
+  });
+
+  fields.forEach(([key, valueOf]) => {
+    if (reservedCityKey(key)) {
+      throw new TypeError(
+        `${name} can't show '${key}' on another player's city: the city already has it.`
+      );
+    }
+
+    if (typeof valueOf !== 'function') {
+      throw new TypeError(
+        `${name} has nothing to read '${key}' of another player's city with.`
+      );
+    }
+
+    const owner = others.find(
+      ([, other]) => key in (other.foreign?.City ?? {})
+    );
+
+    if (owner !== undefined) {
+      throw new TypeError(
+        `${name} can't show '${key}' on another player's city: ${owner[0]} already does.`
+      );
+    }
+  });
+
+  contributed.set(name, Object.freeze(contribution));
+};
+
+/** What every plugin brought, in the order they were loaded. */
+export const contributions = (): Contribution[] => [...contributed.values()];
+
+/** Forgets every contribution: for a test that loads more than one game in one process. */
+export const clearContributions = (): void => contributed.clear();
+
+/** The plugins' own player actions and what acts on each. */
+export const contributedActionHandlers = (): [
+  PlayerActionType,
+  ActionHandler<any>
+][] => contributions().flatMap(({ actionHandlers }) => actionHandlers ?? []);
+
+/**
+ * The plugins' own notices. A plugin's failure to tell one is its own: nothing is told, and the engine goes on as if
+ *  the notice had been, as it does for the rest of its listeners.
+ */
+export const contributedNotifications = (): NotificationTable =>
+  contributions().flatMap(({ notifications }) =>
+    (notifications ?? []).map(([event, handler]): NotificationTable[number] => [
+      event,
+      (...args) => {
+        try {
+          const result = handler(...args);
+
+          if (
+            typeof (result as { then?: unknown } | null)?.then === 'function'
+          ) {
+            (result as unknown as Promise<unknown>).then(undefined, (error) =>
+              console.error(`A plugin couldn't tell of '${event}':`, error)
+            );
+          }
+
+          if (!told(result)) {
+            throw new TypeError(
+              `It handed back ${String(result)}, which is no notice.`
+            );
+          }
+
+          return result;
+        } catch (error) {
+          console.error(`A plugin couldn't tell of '${event}':`, error);
+
+          return null;
+        }
+      },
+    ])
+  );
+
+/** What another player's city shows of the plugins, by key. */
+export const contributedForeignCityFields = (): ForeignCityFields =>
+  Object.assign(
+    {},
+    ...contributions().map(({ foreign }) => foreign?.City ?? {})
+  );
+
+export default contribute;

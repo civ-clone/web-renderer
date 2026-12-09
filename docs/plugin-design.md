@@ -268,20 +268,36 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   strategy states its priority by rule rather than relying on where it loads.
 - **Unit actions** already travel generically in the worker. Their key, icon and label come from the page's registry
   (section 7).
-- **Contributions.** A UI package's `worker` entry calls:
+- **Contributions** (built in #1819). A UI package's `worker` entry calls, as it is imported:
 
   ```ts
-  contribute({
+  contribute('@civ-clone/ui-religion', {
     actionHandlers: [[AdoptReligion, adopt], [ChooseBelief, choose]],
-    notifications: { 'religion:founded': … }, // engine event to notification
-    foreign: { City: ['religion'] }, // which additional data another player's city shows
+    notifications: [['religion:founded', (ctx, religion) => …]], // as the set's worker rules give theirs
+    foreign: { City: { religion: (city) => … } }, // what another player's city shows, by key
   });
   ```
 
-  The worker client gathers contributions from every loaded package: `handleAction.ts`, `registerNotifications.ts` and
-  `UnknownObjects/*` read them beside what they have. The handler still finds the action in `player.actions()` first.
-  An action's id is new each time the actions are sent, so a handler finds its action by class and by its value's
-  id, as today: the value must be a saved entity.
+  A package brings everything in one call: a second under the same name is refused, whichever package makes it.
+  A handler resolves with whether the player's turn is over, almost always `false`.
+  `handleAction.ts`, `registerNotifications.ts` and `UnknownObjects/City.ts` read the contributions after what they
+  have: the shared handlers, then the set's, then the plugins'. `contribute` refuses, changing nothing, an action
+  something already acts on, or a subclass or namesake of one, as the first handler an action is an instance of wins
+  and the page names an action by its class's name; and a foreign field the city already has or another plugin
+  shows, or that isn't a plain name. It keeps a checked copy of what it is given. A foreign field is plain data
+  (text, finite numbers, booleans, null, and lists and plain objects of them), read when the city's size is (when it's seen, and
+  when rules that draw style or walls redraw a rival's city) and copied, never as it is sent. A plugin's field that throws or isn't plain data, or notice handler that throws or hands back
+  no notice, fails alone: the field shows what it last did, the notice isn't told, and the error is logged.
+  These guard against a plugin's mistakes, not against a plugin meant to do harm: a UI package's worker part runs in
+  the worker with all the access the worker has, so installing one is trusting it.
+  `ui-worker-client` is a peer dependency of a UI package, never its own copy: the contributions live in its module. The handler still finds the action in `player.actions()` first. An action's id is new each time the actions
+  are sent, so a handler finds its action by class and by its value's id, as today: the value must be a saved
+  entity.
+- **Found and loaded.** `buildPluginList.js` reads `civ-clone.ui.worker` and `civ-clone.when` from every installed
+  package (`tools/lib/uiPackages.js`), and writes the part's loader and what it waits for into `pluginSets.ts`. The
+  worker loads it after the set's worker rules, into any game whose plugins, add-ons and libraries include everything
+  it waits for. `src/js/plugins.ts` imports those the default set's games have. A UI package's worker part names no
+  classes for a save: a plugin's engine package registers its own with `game.classes` (#1818).
 
 - **`setWorkerRules` stays single.** Its single-answer questions (civil disorder, citizens' moods, the rating) belong
   to the game. An add-on changes them only through engine rules those answers already read.

@@ -16,6 +16,7 @@ import diplomatNotifications from './diplomat';
 import playerNotifications from './player';
 import unitNotifications from './unit';
 import { currentWorkerRules } from '../../workerRules';
+import { contributedNotifications } from '../../contributions';
 
 export const notificationTables: NotificationTable[] = [
   cityNotifications,
@@ -92,8 +93,15 @@ export const registerNotifications = (
       .flat()
       // Those the rule set tells of in its own way (M2d).
       .filter(([event]) => !replaced.includes(event)),
-    // The rule set's own (M2d), after every rule set's, in its own order.
-    ruleSetHandlers = currentWorkerRules()?.notifications ?? [];
+    // The rule set's own (M2d), after every rule set's, in its own order, then the plugins' (#1819).
+    plugins = contributedNotifications(),
+    // A plugin's (#1819) fail alone: the whole of telling one, sending it included, as `contributedNotifications`
+    //  says.
+    fromPlugins = new Set(plugins.map(([, handler]) => handler)),
+    ruleSetHandlers = [
+      ...(currentWorkerRules()?.notifications ?? []),
+      ...plugins,
+    ];
 
   handlers.forEach(([event]) => {
     if (!registrationOrder.includes(event)) {
@@ -112,17 +120,27 @@ export const registerNotifications = (
     [...handlers, ...ruleSetHandlers]
       .filter(([handlerEvent]) => handlerEvent === event)
       .map(([, handler]): [string, (...args: any[]) => void] => {
-        const listener = (...args: any[]): void => {
-          const notification = handler(ctx, ...args);
+        const tell = (...args: any[]): void => {
+            const notification = handler(ctx, ...args);
 
-          if (notification === null) {
-            return;
-          }
+            if (notification === null) {
+              return;
+            }
 
-          (Array.isArray(notification) ? notification : [notification]).forEach(
-            (notification) => ctx.notifier.notify(notification)
-          );
-        };
+            (Array.isArray(notification)
+              ? notification
+              : [notification]
+            ).forEach((notification) => ctx.notifier.notify(notification));
+          },
+          listener = fromPlugins.has(handler)
+            ? (...args: any[]): void => {
+                try {
+                  tell(...args);
+                } catch (error) {
+                  console.error(`A plugin couldn't tell of '${event}':`, error);
+                }
+              }
+            : tell;
 
         engine.on(event, listener);
 

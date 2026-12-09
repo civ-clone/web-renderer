@@ -273,6 +273,7 @@
     "test:start-handicap": "node tools/run-suite.js engine startHandicap",
     "test:lazy-plugins": "node tools/run-suite.js engine lazyPlugins",
     "test:add-ons": "node tools/run-suite.js engine addOns",
+    "test:worker-contributions": "node tools/run-suite.js engine workerContributions",
     "test:plugin-sets": "node tools/run-suite.js engine pluginSets",
     "test:plugin-set-choice": "node tools/run-suite.js ui pluginSetChoice",
     "test:civ2-isolation": "node tools/run-suite.js engine civ2Isolation",
