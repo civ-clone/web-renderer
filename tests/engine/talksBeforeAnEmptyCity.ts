@@ -171,14 +171,21 @@ const run = async (): Promise<void> => {
         ),
       ]);
     },
-    // A city of the person's with nobody in it, and a computer player's Horseman already beside it as its turn starts.
+    // A city of the person's with nobody in it, and a computer player's Horseman `away` squares from it as its turn
+    //  starts: beside it, or a step off, with the moves to step beside it and in.
     emptyCityBeside = (
       player: Player,
       x: number,
-      name: string
+      name: string,
+      away: number = 1
     ): { city: City; unit: Unit } => ({
       city: new City(us, world.get(x, 10), name, defaultGame.rules),
-      unit: new Horseman(null, player, world.get(x + 1, 10), defaultGame.rules),
+      unit: new Horseman(
+        null,
+        player,
+        world.get(x + away, 10),
+        defaultGame.rules
+      ),
     });
 
   expect(
@@ -215,11 +222,38 @@ const run = async (): Promise<void> => {
     [true, true]
   );
 
+  // On, from a step away: the meeting comes between the step beside the city and the step in.
+  seen.splice(0);
+
+  const stepping = computerPlayer(new Babylonian(), 10);
+
+  watched = emptyCityBeside(stepping, 15, 'Cumae', 2);
+
+  expect(
+    'on, a step away: the computer player’s turn ends',
+    await turnOf(stepping),
+    'the person’s turn'
+  );
+  expect(
+    'on, a step away: the meeting is held once it is beside the city, with a move left and the city still the person’s',
+    [
+      talksWith(stepping).length,
+      seen.length > 0,
+      seen.every(([ours, moves]) => ours && moves === 1),
+    ],
+    [1, true, true]
+  );
+  expect(
+    'on, a step away: with peace made, the city is not taken',
+    [atPeaceWith(stepping), watched.city.player() === us],
+    [true, true]
+  );
+
   // Off: as in the original, no meeting, and the city is walked into.
   defaultGame.ruleSets.set(OPTION, false);
   seen.splice(0);
 
-  const second = computerPlayer(new Babylonian(), 15);
+  const second = computerPlayer(new Greek(), 15);
 
   watched = emptyCityBeside(second, 20, 'Antium');
 
