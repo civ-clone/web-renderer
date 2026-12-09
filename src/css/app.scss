@@ -1,6 +1,8 @@
 // Each theme's tokens come with the interface that brings it (#861), which registers it for Options.
 @use '../../packages/interface-classic/styles/civ1-classic';
 @use '../../packages/interface-modern/styles/slate';
+// The UI packages' own styles (#1823), as `buildPluginList.js` lists them.
+@use 'plugins';
 
 @import 'fonts';
 

@@ -7,7 +7,11 @@ const {
   followedDependencies,
   resolvePluginSets,
 } = require('./tools/lib/pluginSets');
-const { uiPackagesIn, workerKey } = require('./tools/lib/uiPackages');
+const {
+  uiPackageFiles,
+  uiPackagesIn,
+  workerKey,
+} = require('./tools/lib/uiPackages');
 
 // Each package's plugin entry point, sorted by package directory name.
 //
@@ -288,7 +292,10 @@ write(
     `\nimport '${defaultSet.rules}';` +
     // And, after them, the worker part of each UI package the default set's games have (#1819).
     uiPackages
-      .filter(({ when }) => when.every((name) => defaultPresent.has(name)))
+      .filter(
+        ({ when, entrypoint }) =>
+          entrypoint !== null && when.every((name) => defaultPresent.has(name))
+      )
       .map(({ entrypoint }) => `\nimport '${entrypoint}';`)
       .join('') +
     `\n\nexport const plugins: { [name: string]: string } = ${JSON.stringify(
@@ -327,7 +334,9 @@ ${[
     rules,
     rules,
   ]),
-  ...uiPackages.map(({ name, entrypoint }) => [workerKey(name), entrypoint]),
+  ...uiPackages
+    .filter(({ entrypoint }) => entrypoint !== null)
+    .map(({ name, entrypoint }) => [workerKey(name), entrypoint]),
 ]
   .map(
     ([name, entrypoint]) =>
@@ -397,13 +406,13 @@ const also: {
     2
   )};
 
-// The UI packages with a worker part (#1819), by name: each is loaded, after the set's worker rules, into any game that
-//  has every package it waits for, from its loader under \`<name>#worker\`.
-const ui: { name: string; when: string[]; worker: string }[] = ${JSON.stringify(
-    uiPackages.map(({ name, when }) => ({
+// The UI packages (#1819, #1823), by name: each is part of any game that has every package it waits for, and its
+//  worker part, where it has one, is loaded after the set's worker rules from its loader under \`<name>#worker\`.
+const ui: { name: string; when: string[]; worker?: string }[] = ${JSON.stringify(
+    uiPackages.map(({ name, when, entrypoint }) => ({
       name,
       when,
-      worker: workerKey(name),
+      ...(entrypoint === null ? {} : { worker: workerKey(name) }),
     })),
     null,
     2
@@ -422,3 +431,16 @@ export const pluginSets = {
 export default pluginSets;
 `
 );
+
+// The UI packages' page parts (#1823), for the page: each is handed to the game (`setUiPageParts`), which starts it in
+//  a game that has its package. Importing a page part runs nothing of the game's. Their text is loaded with the page's
+//  own, once i18next is set up (`buildTranslationList.js`); their styles are taken into the page's stylesheet.
+{
+  const { pageParts, styles } = uiPackageFiles(
+    uiPackages,
+    path.join(__dirname, 'src', 'css')
+  );
+
+  write(__dirname + '/src/js/uiPackages.ts', pageParts);
+  write(__dirname + '/src/css/_plugins.scss', styles);
+}

@@ -484,6 +484,8 @@ export interface GameData extends EntityInstance {
   difficulty: GameDifficulty | null;
   player: Player;
   turn: Yield;
+  // The UI packages the game has (#1823), whose page parts the page starts: left out by a worker from before them.
+  uiPackages?: string[];
   year: Yield;
 }
 

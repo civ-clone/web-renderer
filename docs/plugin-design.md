@@ -458,6 +458,31 @@ it does next, and everything registered through it goes (principle 1). That hold
 being waited for: the scope is closed at once, what it had registered so far goes with it, anything registered through
 it afterwards is refused, and what `activate` resolves with later is ignored.
 
+### What's built (#1823, first part)
+
+- **Declared:** a package's `civ-clone.ui` names any of `worker`, `page`, `styles` and `translations`, each a path in
+  the package. `tools/lib/uiPackages.js` finds them wherever plugins are found and refuses, saying why, a part that
+  isn't there, a `when` that names nothing, or one that waits for a package that isn't installed.
+- **Written:** `buildPluginList.js` writes `src/js/uiPackages.ts` (the page parts, by package name, which
+  `frontend.ts` hands `setUiPageParts`) and `src/css/_plugins.scss` (each package's styles, which `app.scss` takes in).
+  `buildTranslationList.js` adds each package's `translations/*.ts` after the page's own, so they load once i18next is
+  set up, as the page's do. All three are generated and ignored by git.
+- **Which games:** the worker names the UI packages a game has (`Composition.ui`, by `when`, as it picks worker parts)
+  and sends them with the game's data (`GameData.uiPackages`). The page doesn't work it out again, and a network guest
+  gets the host's list.
+- **Started:** `GameSession.start` calls each named package's page part, its default export, with the game's scope,
+  synchronously, right after the game's state is first built and before anything is drawn. Importing a page part must
+  change nothing. One that throws is logged, and the rest are started. A name this page has no page part for (a
+  worker part alone, or a host's package this build lacks) is passed over.
+- **Differences from the plan above:** the entry is the default export rather than `activate`, and it's synchronous.
+  Art it registers loads afterwards, and the map is drawn again when it has (#1822). Nothing waits on a promise yet.
+- **One copy:** an outside package names each `@civ-clone/ui-*` it imports as a peer, never a dependency, and imports
+  only what a package here exports. `tests/ui/packages.ts` checks the test package and every installed one, and
+  `tests/ui/uiPackages.ts` checks a build resolves its imports to the page's own modules. The test package's imports
+  count as uses of the exports they name, so the surface a plugin needs stays exported:
+  `@civ-clone/ui-worker-client/contributions` is exported for it now.
+- **Not yet:** publishing to npm (below), and a check that a package's peer ranges match the build.
+
 ### What a UI package builds against
 
 Today's `ui-*` packages are private workspace packages of TypeScript source, so an outside package has nothing to

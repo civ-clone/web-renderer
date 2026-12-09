@@ -9,12 +9,15 @@ export class TransferObject extends DataObject {
   #player: Player;
   #turn: Turn;
   #year: Year;
+  #uiPackages: string[];
 
   constructor(
     player: Player,
     turn: Turn,
     year: Year,
-    difficulty: GameDifficulty | null = null
+    difficulty: GameDifficulty | null = null,
+    // The UI packages the game has (#1823), whose page parts the page starts.
+    uiPackages: string[] = []
   ) {
     super();
 
@@ -22,8 +25,14 @@ export class TransferObject extends DataObject {
     this.#player = player;
     this.#turn = turn;
     this.#year = year;
+    this.#uiPackages = [...uiPackages];
 
     this.addKey('difficulty', 'player', 'turn', 'year');
+
+    // Sent only when there are some, so a game with none sends what it always has.
+    if (this.#uiPackages.length > 0) {
+      this.addKey('uiPackages');
+    }
   }
 
   difficulty(): GameDifficulty | null {
@@ -36,6 +45,10 @@ export class TransferObject extends DataObject {
 
   turn(): Turn {
     return this.#turn;
+  }
+
+  uiPackages(): string[] {
+    return [...this.#uiPackages];
   }
 
   year(): Year {

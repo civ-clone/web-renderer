@@ -1,15 +1,22 @@
-// The UI packages installed (#1819): a package with `civ-clone.ui` in its `package.json` brings the frontend parts of
-//  a plugin, and is part of any game that has every package its `civ-clone.when` names. Only its worker part is read
-//  here, which the worker imports after the set's worker rules; the page's parts come with #1823. A UI package is no
-//  engine plugin: it is in no set, no manifest and no save.
+// The UI packages installed (#1819, #1823): a package with `civ-clone.ui` in its `package.json` brings the frontend
+//  parts of a plugin, and is part of any game that has every package its `civ-clone.when` names. Each part is a path
+//  in the package, any of them left out:
+//  - `worker`, which the worker imports after the set's worker rules;
+//  - `page`, whose default export the page calls with the game's scope (`GameScope`) as a game with it starts;
+//  - `styles`, a stylesheet the page's own takes in (`src/css/_plugins.scss`);
+//  - `translations`, a directory whose `*.ts` the page loads with its own (`src/js/uiPackages.ts`).
+//  A UI package is no engine plugin: it is in no set, no manifest and no save.
 
 const fsModule = require('fs');
 const path = require('path');
 
+const PARTS = ['worker', 'page', 'styles', 'translations'];
+
 /**
- * Each UI package among `directories` (package directories, as the plugin glob finds them) that has a worker part,
- *  sorted by name, and what stops one being used: a worker part that isn't there, a `when` that names nothing, or
- *  names a package `installed` says isn't installed.
+ * Each UI package among `directories` (package directories, as the plugin glob finds them) that brings any part, sorted
+ *  by name, with the absolute path of each part it has (`entrypoint` its worker part's, or null; `page`, `styles` and
+ *  `translations`, each or null), and what stops one being used: a part that isn't a path or isn't there, a `when`
+ *  that names nothing, or names a package `installed` says isn't installed.
  */
 const uiPackagesIn = (directories, installed, fs = fsModule) => {
   const packages = [],
@@ -27,17 +34,26 @@ const uiPackagesIn = (directories, installed, fs = fsModule) => {
     }
 
     const config = details['civ-clone'] ?? {},
-      worker = (config.ui ?? {}).worker;
+      ui = config.ui;
 
-    if (typeof worker !== 'string') {
+    if (ui === null || typeof ui !== 'object') {
+      return;
+    }
+
+    const given = PARTS.filter((part) => part in ui);
+
+    if (given.length === 0) {
       return;
     }
 
     const when = config.when ?? [],
-      entrypoint = path.resolve(directory, worker);
+      label =
+        typeof details.name === 'string' && details.name !== ''
+          ? details.name
+          : directory;
 
-    if (typeof details.name !== 'string' || details.name === '') {
-      problems.push(`${directory} has a worker part but no name`);
+    if (label === directory) {
+      problems.push(`${directory} brings UI parts but has no name`);
 
       return;
     }
@@ -48,7 +64,7 @@ const uiPackagesIn = (directories, installed, fs = fsModule) => {
       when.some((name) => typeof name !== 'string')
     ) {
       problems.push(
-        `${details.name} has a worker part but no \`civ-clone.when\`: it would be in no game`
+        `${label} brings UI parts but has no \`civ-clone.when\`: it would be in no game`
       );
 
       return;
@@ -57,20 +73,57 @@ const uiPackagesIn = (directories, installed, fs = fsModule) => {
     const missing = when.filter((name) => !installed(name));
 
     missing.forEach((name) =>
-      problems.push(`${details.name} waits for ${name}, which isn't installed`)
+      problems.push(`${label} waits for ${name}, which isn't installed`)
     );
 
     if (missing.length > 0) {
       return;
     }
 
-    if (!fs.existsSync(entrypoint)) {
-      problems.push(`${details.name}'s worker part, ${worker}, does not exist`);
+    const parts = {};
+    let usable = true;
 
+    given.forEach((part) => {
+      const value = ui[part],
+        resolved =
+          typeof value === 'string' ? path.resolve(directory, value) : null;
+
+      if (resolved === null) {
+        problems.push(`${label}'s ${part} part isn't a path`);
+        usable = false;
+
+        return;
+      }
+
+      if (!fs.existsSync(resolved)) {
+        problems.push(`${label}'s ${part} part, ${value}, does not exist`);
+        usable = false;
+
+        return;
+      }
+
+      if (part === 'translations' && !fs.statSync(resolved).isDirectory()) {
+        problems.push(`${label}'s translations, ${value}, isn't a directory`);
+        usable = false;
+
+        return;
+      }
+
+      parts[part] = resolved;
+    });
+
+    if (!usable) {
       return;
     }
 
-    packages.push({ name: details.name, when: [...when], entrypoint });
+    packages.push({
+      name: details.name,
+      when: [...when],
+      entrypoint: parts.worker ?? null,
+      page: parts.page ?? null,
+      styles: parts.styles ?? null,
+      translations: parts.translations ?? null,
+    });
   });
 
   return {
@@ -81,7 +134,47 @@ const uiPackagesIn = (directories, installed, fs = fsModule) => {
   };
 };
 
+/**
+ * What `buildPluginList.js` writes for `packages` (#1823): `pageParts`, the page's list of their page parts (written to
+ *  `src/js/uiPackages.ts`), and `styles`, the stylesheet that takes in theirs (`src/css/_plugins.scss`), with each
+ *  path relative to `cssDir`, where it's written. Each stylesheet is used under a namespace of its own, so two packages
+ *  can both have a `styles.scss`.
+ */
+const uiPackageFiles = (packages, cssDir) => {
+  const withPage = packages.filter(({ page }) => page !== null),
+    withStyles = packages.filter(({ styles }) => styles !== null);
+
+  return {
+    pageParts: `// Written by \`buildPluginList.js\` (#1823): the UI packages' page parts, which \`frontend.ts\` hands the game.
+${[
+  "import { UiPagePart } from '@civ-clone/ui-game/lib/uiPackages';",
+  // Without a `.ts` extension, which TypeScript won't take in an import; the bundler finds the file either way.
+  ...withPage.map(
+    ({ page }, index) =>
+      `import page${index} from '${page.replace(/\.tsx?$/, '')}';`
+  ),
+].join('\n')}
+
+export const uiPageParts: { [name: string]: UiPagePart } = {${withPage
+      .map(({ name }, index) => `\n  ${JSON.stringify(name)}: page${index},`)
+      .join('')}${withPage.length > 0 ? '\n' : ''}};
+
+export default uiPageParts;
+`,
+    styles: `// Written by \`buildPluginList.js\` (#1823): each UI package's styles, taken into the page's own.${withStyles
+      .map(
+        ({ styles }, index) =>
+          `\n@use '${path
+            .relative(cssDir, styles)
+            .split(path.sep)
+            .join('/')}' as ui-package-${index};`
+      )
+      .join('')}
+`,
+  };
+};
+
 /** The loader key of a UI package's worker part, beside its engine packages' in `pluginSets.ts`. */
 const workerKey = (name) => `${name}#worker`;
 
-module.exports = { uiPackagesIn, workerKey };
+module.exports = { uiPackageFiles, uiPackagesIn, workerKey };

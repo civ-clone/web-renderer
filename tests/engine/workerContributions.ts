@@ -111,6 +111,9 @@ const run = async (): Promise<void> => {
           name: NAME,
           when: ['@civ-clone/core-city'],
           entrypoint: join(FIXTURE, 'worker.ts'),
+          page: join(FIXTURE, 'page.ts'),
+          styles: join(FIXTURE, 'styles.scss'),
+          translations: join(FIXTURE, 'translations'),
         },
       ],
       problems: [],
@@ -148,18 +151,50 @@ const run = async (): Promise<void> => {
           { when: ['@civ-clone/core-city'], ui: { worker: './worker.js' } },
           false
         ),
-        packageIn('ui-page-only', { when: ['@civ-clone/core-city'], ui: {} }),
+        packageIn('ui-nothing', { when: ['@civ-clone/core-city'], ui: {} }),
+        packageIn('ui-bad-path', {
+          when: ['@civ-clone/core-city'],
+          ui: { page: 3 },
+        }),
+        packageIn('ui-file-text', {
+          when: ['@civ-clone/core-city'],
+          ui: { translations: './worker.js' },
+        }),
       ],
       installed
     ),
     {
       packages: [],
       problems: [
-        '@civ-clone/ui-no-when has a worker part but no `civ-clone.when`: it would be in no game',
+        '@civ-clone/ui-no-when brings UI parts but has no `civ-clone.when`: it would be in no game',
         "@civ-clone/ui-missing waits for @civ-clone/not-installed, which isn't installed",
         "@civ-clone/ui-no-worker's worker part, ./worker.js, does not exist",
+        "@civ-clone/ui-bad-path's page part isn't a path",
+        "@civ-clone/ui-file-text's translations, ./worker.js, isn't a directory",
       ],
     }
+  );
+
+  expect(
+    'one with only a page part is found, with no worker part',
+    uiPackagesIn(
+      [
+        packageIn('ui-page-only', {
+          when: ['@civ-clone/core-city'],
+          ui: { page: './worker.js' },
+        }),
+      ],
+      installed
+    ).packages.map(
+      ({
+        entrypoint,
+        page,
+      }: {
+        entrypoint: string | null;
+        page: string | null;
+      }) => [entrypoint, page !== null]
+    ),
+    [[null, true]]
   );
 
   // Loaded after the set's worker rules, into a game that has what it waits for.
@@ -207,6 +242,8 @@ const run = async (): Promise<void> => {
         { name: 'u-b', when: ['b'], worker: 'u-b#worker' },
         { name: 'u-c', when: ['c'], worker: 'u-c#worker' },
         { name: 'u-lib', when: ['lib', 'a'], worker: 'u-lib#worker' },
+        // A page part alone (#1823): nothing for the worker to load.
+        { name: 'u-page', when: ['a'] },
       ],
       default: 'set',
       withoutOne: 'set',
@@ -221,12 +258,23 @@ const run = async (): Promise<void> => {
     ['a', 'b', 'rules', 'u-b#worker', 'u-lib#worker']
   );
 
-  await plugins.compose!('set', ['add-on']).load();
+  const withAddOn = plugins.compose!('set', ['add-on']);
+
+  await withAddOn.load();
 
   expect(
     "and one the add-on lets in, with the add-on's own plugins before the rules",
     loaded.splice(0),
     ['a', 'b', 'c', 'rules', 'u-b#worker', 'u-c#worker', 'u-lib#worker']
+  );
+
+  expect(
+    'the game names every UI package it has for the page, one with a page part alone among them (#1823)',
+    [plugins.compose!('set').ui, withAddOn.ui],
+    [
+      ['u-b', 'u-lib', 'u-page'],
+      ['u-b', 'u-c', 'u-lib', 'u-page'],
+    ]
   );
 
   // What it hands the client: an action of its own and what acts on it.

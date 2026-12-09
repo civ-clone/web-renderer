@@ -44,6 +44,7 @@ import { openTradeRates } from '@civ-clone/ui-hud/components/Actions/AdjustTrade
 import appElements from '@civ-clone/ui-game/app/elements';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
+import { setUiPageParts } from '@civ-clone/ui-game/lib/uiPackages';
 import { ObjectMap, PlainObject } from '@civ-clone/core-data-object/DataObject';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 
@@ -356,7 +357,27 @@ const run = async (): Promise<void> => {
 
   expect('clearKeys before the game has started does nothing', keysCleared, 0);
 
-  session.start(makeMap(1));
+  // The game's UI packages, as the worker names them (#1823): their page parts are started through the game's scope.
+  const startedWith: unknown[] = [],
+    firstMap = makeMap(1);
+
+  setUiPageParts({
+    '@civ-clone/ui-session-test': (scope) => startedWith.push(scope),
+    '@civ-clone/ui-not-in-this-game': (scope) => startedWith.push(scope),
+  });
+  (firstMap.hierarchy as PlainObject).uiPackages = [
+    '@civ-clone/ui-session-test',
+  ];
+
+  session.start(firstMap);
+
+  expect(
+    "the page part of each UI package the game has is started through the game's scope, and no other",
+    startedWith.length === 1 && startedWith[0] === session.scope(),
+    true
+  );
+
+  setUiPageParts({});
 
   session.clearKeys();
 

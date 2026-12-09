@@ -1,6 +1,7 @@
 import { City as CityData, DataPatch } from '@civ-clone/ui-protocol/types';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import pluginArt from '@civ-clone/ui-assets/lib/pluginArt';
+import { startUiPackages } from './lib/uiPackages';
 import { TransportHandledAction } from '@civ-clone/ui-protocol/Transport';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
@@ -250,6 +251,9 @@ export class GameSession {
 
     try {
       this.#rebuild(objectMap);
+
+      // What the game's UI packages bring to the page (#1823), before anything is drawn or built from it.
+      startUiPackages(this.#gameState.data().uiPackages, this.#scope);
 
       if (!this.#canBeDrawn()) {
         return;
