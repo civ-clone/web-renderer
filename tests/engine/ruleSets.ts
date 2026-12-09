@@ -29,7 +29,7 @@ import {
 import Rule from '@civ-clone/core-rule/Rule';
 import RuleSet from '@civ-clone/core-rule/RuleSet';
 import RuleSetRegistry from '@civ-clone/core-rule/RuleSetRegistry';
-import { defaultGame, defaultSlots } from '@civ-clone/core-game/defaultGame';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import {
   AGES,
   BARBARIAN_ACTIVITY,
@@ -781,7 +781,7 @@ const check = async (): Promise<void> => {
     [true, 13, 13]
   );
 
-  const loaded = gameForLoad(defaultSlots);
+  const loaded = gameForLoad(defaultGame);
 
   registerClasses(loaded, { collisions: [] });
   hydrate(file, loaded);

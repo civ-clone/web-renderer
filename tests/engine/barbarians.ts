@@ -45,7 +45,7 @@ import Unit from '@civ-clone/core-unit/Unit';
 import spawnUnits, {
   createUnit,
 } from '@civ-clone/civ1-barbarians/lib/spawnUnits';
-import { defaultGame, defaultSlots } from '@civ-clone/core-game/defaultGame';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { gameForLoad } from '@civ-clone/core-save-game/gameForLoad';
 import { hydrate } from '@civ-clone/core-save-game/hydrate';
 import hasMet from '@civ-clone/ui-worker-client/lib/hasMet';
@@ -528,7 +528,7 @@ const run = async (): Promise<void> => {
     fail('the save does not name the barbarians');
   }
 
-  const target = gameForLoad(defaultSlots);
+  const target = gameForLoad(defaultGame);
 
   registerClasses(target, { collisions: [] });
   registerDiplomacyClasses(target);
