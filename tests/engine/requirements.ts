@@ -140,9 +140,9 @@ const check = async (): Promise<void> => {
   // As the page gets them: every entry, classes named as saves name them (Railroad the advance is `RailroadAdvance`).
   const data = requirementsData();
 
-  // But the enhanced Hydro Plant site's (#954), whose rule starts switched off: the original's is in force instead.
+  // But the original Hydro Plant site's, as the enhanced site's (#954) is in force instead: it starts on (#1814).
   expect(
-    'getRequirements answers with every entry in force: all but the enhanced Hydro Plant site, which starts off',
+    'getRequirements answers with every entry in force: all but the original Hydro Plant site, as the enhanced one starts on',
     [
       data.length,
       requirements
@@ -150,7 +150,10 @@ const check = async (): Promise<void> => {
         .filter(({ id }: Requirement) => !data.some((sent) => sent.id === id))
         .map(({ id }: Requirement) => id),
     ],
-    [requirements.length - 1, ['civ1-enhanced:city/build/hydro-plant-site']]
+    [
+      requirements.length - 1,
+      ['civ1-city-improvement:city/build/hydro-plant-site'],
+    ]
   );
   expect(
     'naming classes as saves do, and conditions by their ids',
