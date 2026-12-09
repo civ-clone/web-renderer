@@ -24,6 +24,7 @@ import Client from '@civ-clone/core-client/Client';
 import FillGenerator from '@civ-clone/simple-world-generator/tests/lib/FillGenerator';
 import { Fortify } from '@civ-clone/civ1-unit/Actions';
 import { Grassland } from '@civ-clone/civ1-world/Terrains';
+import { civilizationNumber } from '@civ-clone/civ1-diplomacy/Rules/Player/may-negotiate';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
 import Player from '@civ-clone/core-player/Player';
@@ -290,6 +291,34 @@ const run = async (): Promise<void> => {
     'two computer players’ units standing side by side meet at first contact',
     talksWith(fourth, fifth),
     1
+  );
+
+  // And again on their next turn in four, not on the turns between.
+  const meetsThisTurn = (): boolean =>
+    (civilizationNumber(fourth) +
+      civilizationNumber(fifth) +
+      defaultGame.turn.value()) %
+      4 ===
+    0;
+
+  do {
+    nextTurns(1);
+  } while (meetsThisTurn());
+
+  await turnOf(fourth);
+
+  expect('not on a turn that isn’t theirs', talksWith(fourth, fifth), 1);
+
+  while (!meetsThisTurn()) {
+    nextTurns(1);
+  }
+
+  await turnOf(fourth);
+
+  expect(
+    'but on the next that is, neither having moved',
+    talksWith(fourth, fifth),
+    2
   );
 
   expect('with nothing thrown', reported, []);
