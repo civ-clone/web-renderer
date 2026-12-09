@@ -3439,7 +3439,7 @@ debug mode.
   - The pictures were next: 148 MB of the 181 was 63 of the hosted sets' models' own, 1,024 or 512 texels square.
     The map draws a person under 200 device pixels tall, so the realistic sets' textures were halved in the sets
     themselves (2026-12-09, `tools/halve.py` in each, run once: 512 and 256 texels, the owner's colours' masks with
-    them), and the models look the same at that size and at twice it. The pictures are about 70 MB now, and the
+    them), and the models look the same at that size and at twice it. The pictures are 70 to 76 MB now, and the
     whole is about 315 MB at Medium and 507 at High: within the budget at each. KTX2 (§10) would save more, with a
     decoder in the bundle and the loader taking a glTF extension it refuses now; it isn't needed for the budget.
 - **Where it stands** (2026-12-08, a hex world at turn 225, an M2 Pro, 1880 by 800 at 2 device pixels, the
@@ -3516,8 +3516,9 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
 "params": { … } }`, naming one of the built-in set's generators (a figure, a ship, a vehicle, an aircraft, a
   building, a Wonder's placeholder). The validator refuses `generate` in any other set.
 
-- **Files:** glTF binary (`.glb`), its textures as JPEG and PNG, no bigger than the map needs (512 texels square, 256
-  for a person, §9.4). KTX2 (Basis) and mesh compression would make them smaller still, but aren't needed yet.
+- **Files:** glTF binary (`.glb`), its textures as JPEG and PNG, no bigger than the map needs: the realistic sets' at
+  512 texels square, 256 for a person (§9.4), and 0 A.D.'s in atlases of up to 1,024. KTX2 (Basis) and mesh
+  compression would make them smaller still, but aren't needed yet.
 - **Hosted sets:** built into `dist/sets/<id>/`, hashed by content, fetched when a 3D game starts.
 - **The built-in set** (MIT) holds only what's made by code: the land, the cities, and plain placeholders for units
   and Wonders (D3). Third-party models come as hosted sets of their own, each under its own licence, and are chosen
@@ -3637,10 +3638,10 @@ mix(owner, white, alpha)`. An owner's colour darker than `TINT_FLOOR` (a luminan
     pile for a grassland's shield, crystals for gems, a banana for fruit, coal, a date palm for an oasis and a pumpjack
     for oil;
   - 10 drawing Wonders (§7.6);
-  - about 14.1 MB in all, and 3.7 MB more for the rigged copies of those that have clips (2026-12-09, textures halved).
+  - about 14.1 MB in all, and 2.1 MB more for the rigged copies of those that have clips (2026-12-09, textures halved).
 
   The realistic ones are reduced from far finer models, each to a few thousand triangles, with its colours baked into
-  one texture (JPEG, 512 px for people and 1024 px for the rest), and a second, of up to 512 px, where a prop was put in
+  one texture (JPEG, 256 px for people and 512 px for the rest), and a second, of up to 256 px, where a prop was put in
   (the Partisan's molotov, the Diplomat's hat, the Paratrooper's canopy, the Fanatic's torch, the Riflemen's, Marines'
   and Alpine Troops' rifles, the Musketmen's musket, the Cavalry's sabre, the Dragoon's carbine). Each ship floats with
   its waterline at its origin, and each but the people has a scale of its own, so all sit beside each other and 0 A.D.'s
