@@ -27,11 +27,10 @@ less than is commonly claimed for it, that is said here.
   they are back. What it doesn't do yet is in civ-clone/web-renderer#1830. It also has no setting yet for ICE servers
   or the rendezvous, and doesn't keep the host's signing key, so a host that loads its page again makes a new link.
 - **Played by hand in civ.one:** a Chrome host and a Firefox guest on one machine, past turn 80.
-- **Talks between two people are not designed yet.** The talks there are were written for a person facing a computer
-  player: they open themselves, hold up whoever moved, and offer a script. Between two people nothing opens of its
-  own accord for now; a Diplomat's Meet with Leader still opens the scripted talks. Two people can't yet agree peace.
-  What is wanted is offers either may send when they choose, answered when the other gets to them, with nothing
-  waiting on the answer.
+- **Talks between two people are designed and not built** ([below](#talks-between-two-people)). The talks there are
+  were written for a person facing a computer player. Between two people nothing opens of its own accord for now; a
+  Diplomat's Meet with Leader still opens the scripted talks under the Civilization rules. Two people can't yet
+  choose to make peace.
 - **Shown by its tests:** three isolated browser contexts of one Chromium, sharing nothing but the link, find each
   other through a WebTorrent tracker run locally, connect over real WebRTC data channels, and play a game to its end,
   with none of them sent another's hand. A live run through the public trackers and public STUN servers, also on one
@@ -386,6 +385,285 @@ the two tools printed on the day, at commit `57b1462`, before the last round of 
 through the public trackers was repeated after them, with the same result. For two people to try it by hand, the page does have to be on
 HTTPS somewhere, and where is the third of the [questions](#questions) below, now decided.
 
+## Talks between two people
+
+The talks there are were written for a person facing a computer player, and don't suit two people
+([#1835](https://github.com/civ-clone/web-renderer/issues/1835)). This is the design for what replaces them between
+two people. Talks between a person and a computer player stay as they are. None of it is built.
+
+### What is there today
+
+- **A meeting is a script the leader runs.** The worker makes a `Negotiation`, asks the rules for the next steps, and
+  asks whoever is to choose with a prompt (`Talks` in `packages/worker-client/Client/Talks.ts`). A person's prompt
+  has no time limit. While talks are under way the order that started them waits, and End turn is refused.
+- **Under the Civilization rules the script is a computer player's.** It greets, asks for knowledge or tribute, and
+  ends in peace or war, led by whichever player the talks were opened against. Between two people it would give one
+  of them a computer player's lines and stance.
+- **Under the Civilization II rules a meeting is strictly a computer player and a person.** With two people the rules
+  offer no steps, the Intelligence Report shows no "Send an emissary" for a person, and what an answer does (peace,
+  an alliance, a gift, maps) is only applied inside such a meeting.
+- **Between two people, the page opens nothing of its own accord** since #1798. Under the Civilization rules a
+  Diplomat's Meet with Leader against a person's city still runs the script; Civilization II has no such order.
+- **A seat the computer is minding is a gap.** A guest that has gone is played by a computer player's client, which
+  has no such check: it can open the Civilization script against a person, who is then asked with no time limit,
+  and it answers computer players' talks for the seat, peace included.
+- **What the engine already has that this can use:** the proposals themselves (`OfferPeace`, `OfferCeasefire`,
+  `ProposeAlliance`, `ExchangeKnowledge`, `Gift`, `ShareMaps` and the rest, in `library-diplomacy`), what making
+  each treaty does (`makePeace`, `makeCeasefire`, `makeAlliance` in `base-diplomacy`), and one registry of
+  interactions between players that is saved with the game.
+
+### Offers
+
+An offer is one proposal from one player to another that stands until it is answered, withdrawn, or lapses.
+
+- **Nothing waits on it.** Sending one is an order like any other: it is done when it is sent. It never holds up a
+  unit, End turn, or the other player. No part of it is a prompt left open for someone whose turn it isn't.
+- **It is sent on the sender's turn and answered on the receiver's.** A player's orders are only heard on their own
+  turn, and that stays so. The receiver finds the offer waiting at the start of their turn; the sender hears the
+  answer at the start of theirs.
+- **Nobody is made to answer.** An offer left alone lapses (below), which is a refusal without a word. The one
+  exception is a Senate, which makes its player accept peace under the Civilization rules, and may under Civilization
+  II, a ceasefire included ([below](#what-it-doesnt-change)).
+- **The rules keep it.** An offer is an interaction between the two players in the engine's registry, so it is in a
+  save, is there for a guest that joins again, and is there whichever page the receiver is at. The worker's open
+  prompts aren't saved, and are given to the computer to answer once a guest has gone.
+- **Accepting one does what the same answer does in a meeting.** The offer holds the engine's own proposal, and an
+  acceptance resolves it through the rules, so peace made by an offer is the peace a meeting makes. A gift under the
+  Civilization rules has no such answer in a meeting, and what accepting one does is new.
+
+### What may be offered
+
+The rules say, and the page shows what it is given. A new rule in the engine answers, for a player and another,
+which proposals the first may send the second now. Each rule set registers its own:
+
+|                              | Civilization            | Civilization II        |
+| ---------------------------- | ----------------------- | ---------------------- |
+| Peace                        | Yes, when not at peace  | Yes, when not at peace |
+| Ceasefire                    | No: the rules have none | Yes, when at war       |
+| Alliance                     | No: the rules have none | Yes, when at peace     |
+| Exchange knowledge           | Yes                     | Yes                    |
+| A gift of gold or an advance | Yes                     | Yes                    |
+| A gift of a unit             | No                      | Yes                    |
+| Share maps                   | No                      | Yes                    |
+
+Left out, under both: demanding tribute or a withdrawal, asking an ally for help, and paying for a war. Those only
+mean something said to a computer player, where the script follows a demand up. Two people can say it, and then
+offer or attack.
+
+Two things need no answer, so they are orders and not offers:
+
+- **War.** Attacking a player one is at peace with is already an order of its own that breaks the treaty, under both
+  rule sets. A Senate limits it as it does against a computer player. Under the Civilization rules a Republic's or
+  Democracy's Senate always refuses to break a peace, so for such a player a peace with a person lasts as long as
+  the government does. Under Civilization II an ally can't be attacked at all, so the alliance has to be ended
+  first, and a Senate may refuse the attack.
+- **Ending an alliance,** under Civilization II. It takes effect at once, and the other player is told. In a meeting
+  it is a proposal; between two people it becomes an order.
+
+Under Civilization II a ceasefire between a computer player and a person ends at the computer player's next
+audience. Between two people
+nothing would end it but peace, an alliance, or one of them attacking.
+
+Gifts of gold and advances under the Civilization rules are an addition to them: the original has none outside a
+peace bought with one, and play between people is outside what its rules cover.
+
+These are my reading of what suits each rule set, not of what the originals did with two people. The original
+Civilization had one player. What Civilization II's multiplayer edition offered between people needs checking
+before the Civilization II column is built.
+
+### Sending, answering and checking
+
+Everything here comes from a guest's page, so the worker checks all of it.
+
+- **Sending.** With the rest of what a player may do on their turn, the worker sends which kinds of offer they may
+  make to each player they have met. The page sends back the kind and the player (`MakeOffer`), and for a gift what
+  is given: an amount of gold, an advance, or a unit. The worker checks that the rules allow that kind to that
+  player now, that the gold is a whole number above nothing and no more than the treasury, and that the advance or
+  unit is the sender's.
+- **Answering.** The receiver's page is given their standing offers with the game. `AnswerOffer` carries an offer's
+  id and yes or no. The worker checks that the offer is to that player and still stands.
+- **Checked again when accepted.** Things change between the offer and the answer: the gold is spent, the unit is
+  lost, war or peace has come from elsewhere. An offer that could no longer be made when it is accepted lapses, and
+  both are told why.
+- **Withdrawing.** The sender may withdraw their own standing offer (`WithdrawOffer`). The worker checks
+  that the offer is from that player and still stands.
+- **One at a time.** One offer of each kind stands from one player to another, a gift counting by what is given
+  (gold, an advance, a unit). Sending it again replaces it.
+- **Nothing is left behind.** An offer withdrawn or replaced is taken out of the registry, so sending and
+  withdrawing can't grow a save.
+- **Only its two players see it.** A standing offer is in the game as sent to its sender and its receiver, and to
+  nobody else.
+
+### How long an offer stands
+
+Turns are taken one after another. An offer lapses at the end of the receiver's next turn: the first of their turns
+to start after it was sent, whether they or the computer plays it.
+
+It follows that an offer is always answered or lapsed before its sender plays again. So:
+
+- withdrawing and replacing an offer only matter within the turn it was sent;
+- "Later" puts an offer off until End turn, and no further;
+- two offers can only cross where each was sent in turn before either lapsed, and accepting one that leaves the
+  other with nothing to do (both offered peace) lapses the other when it is checked.
+
+**The answer waits for the sender.** An offer that is answered or has lapsed stays in the registry, marked with what
+became of it, until the start of the sender's next turn that they play themselves. They are told then, and it is
+removed. A turn the computer plays for them tells nobody, so it removes nothing. A notice sent at the
+moment of the answer would be lost to a sender who isn't connected, and to a save.
+
+### Exchanging knowledge
+
+In a meeting, each side picks an advance through a prompt, one after the other, while the meeting waits. Between
+two people that would leave the one who accepted waiting on the other's pick with no limit, out of turn. So an
+exchange is made in two halves, both kept by the rules:
+
+1. The receiver accepts, and picks at once from what the sender has that they lack. It is their turn, so the pick
+   is an ordinary prompt. They learn the advance.
+2. The sender is owed a pick. At the start of their next turn they are told the exchange was accepted and pick from
+   what the receiver has that they lack. Until then the pick owed is in the registry, and so in a save.
+
+If the receiver has nothing to pick when they accept, the offer lapses and nothing changes hands. The sender then
+knows the receiver lacks nothing of theirs. If the sender
+has nothing to pick when their turn comes, they are told so: the receiver has gained and they have not, which is
+the risk of offering.
+
+Neither pick is one the computer may make for a player. A pick owed to a seat the computer is minding, or to a
+player who has the computer play their turns, waits until they play a turn themselves. The engine's proposal for
+an exchange carries a list of advances, which an offer leaves empty: filled in, it would show each side the other's
+list before anything was agreed.
+
+### What an offer shows
+
+- An offer shows the receiver what it names and who sent it, and nothing else of the sender's.
+- **Exchange knowledge** may be offered whenever the two have met, whether or not either has anything the other
+  lacks: offering it only when there is something to gain would tell the sender so. Each side sees the other's list
+  only when it picks.
+- **A gift of an advance** is chosen from every advance the sender has, not only those the receiver lacks, which
+  would show the sender what the receiver knows. It names the advance, so the receiver learns the sender has it. If
+  the receiver has it already when they accept, the gift lapses, and the sender learns that much.
+- The answer, and a lapse, are told to the sender and to nobody else.
+
+### Where it is opened from
+
+- **The Intelligence Report** (F3) in both interfaces. Its "Send an emissary" on a person's row opens a window of the
+  offers that can be made to them and the ones standing either way, with Withdraw beside one's own. Under the
+  Civilization rules that button isn't shown at all today (#1071); it would be, for a person.
+- **Next turn.** A standing offer to the player is an item of its own in the modern interface's queue, after the
+  notices and before End turn, which opens it with Accept, Decline and Later. It never stops the turn being ended.
+  The classic interface shows it as a window at the start of the turn with the same three answers.
+- **Only on the player's own turn.** Orders aren't heard at any other time, so the window's buttons and the Next
+  turn item do nothing while someone else is moving.
+- **A Diplomat's Meet with Leader** against a person's city, under the Civilization rules, opens the same window for
+  that city's owner, in place of the script it opens today. It spends the Diplomat's move, as it does now. Against a
+  city whose seat the computer is minding it does the same, and the window says its player is away: an offer made
+  there lapses unless its player is back before the end of their next turn. The computer never gives that order
+  against a person's city for a seat it is playing, whether it is minding the seat or its player has it play their
+  turns.
+
+A notice can't carry an answer back to the worker today, so the Next turn item is a new kind, not a notice.
+
+### A seat the computer is minding
+
+A guest that has gone is played by the computer until they are back. The computer is minding the seat and makes no
+agreement for its player. It still moves and fights for them, and where the rules allow it that can break a treaty. Closing the gap that is there today is part of the work:
+
+- it makes and answers no offers, so offers to that seat lapse in the ordinary way unless its player is back first;
+- a pick owed to that seat from an exchange waits until its player is back;
+- no meeting is opened with it or by it. The rules that say whether two players may meet (`MayNegotiate`) answer no
+  for a seat that is being minded, before any meeting exists. The worker is what knows a seat is being minded, and
+  tells the rules;
+- a computer player's audience is held until the player next plays a turn themselves, as it is now: Civilization II's
+  audiences, and under the Civilization rules a leader's call to war (#1788). It isn't turned away: under
+  Civilization II a refused audience can have a Senate force a treaty.
+
+**No meeting between two people's seats, whoever is playing them.** A player at their own page who has the computer
+play their turns uses the same computer player's client, and under the Civilization rules it can open the script
+against another person today. So those rules answer no to a meeting between two seats that are people's, minded
+or not, and the script never runs between two people.
+
+Having the computer weigh offers for a seat it is minding, as it weighs a computer player's own, is not part of
+this work. It could follow.
+
+A player who chose to have the computer play their turns is otherwise as now: the computer answers computer
+players' talks for them. Their offers wait and lapse as anyone's do, and the computer doesn't answer them; only
+their Senate does, where it would ([below](#what-it-doesnt-change)).
+
+### What it doesn't change
+
+- **Attitude and patience** are a computer player's view of a person, and nothing between two people moves them.
+  Civilization II's treaties also set attitude and patience when signed in a meeting; between two people they
+  don't.
+- **Reputation** is what computer players think of a player who breaks treaties, which only Civilization II keeps.
+  Breaking a treaty with a person counts towards it as breaking one with a computer player does: the computer
+  players can see it.
+- **A Senate** does for a person's offer what it does for a computer player's. A Republic's or Democracy's Senate
+  makes its player accept peace under the Civilization rules, and may under Civilization II, a ceasefire included.
+  The Senate accepts as the offer is put to its player: at the start of a turn they play themselves, or, for a guest
+  who comes back partway through a turn the computer began for them, as they take that turn over. The acceptance is
+  checked then as any is. The offer is shown as accepted by the Senate, with nothing to answer, and an answer sent
+  for it is refused. A seat the computer is minding is put nothing, so its Senate accepts nothing and the offer
+  lapses at the end of that turn. A player who has the computer play their turns is still bound, as they are by a
+  computer player's talks: their Senate accepts at the start of that turn, and they are told at the next turn they
+  play themselves. An exception, or a rule set that changes this, can come later.
+- **How often players may meet** (`mayNegotiate`) spaces out meetings, and doesn't apply to offers. One offer of a
+  kind at a time is the only limit.
+
+### Chat
+
+Most of what two people negotiate would be said in plain words, with the offers making the outcome binding. Chat
+is its own piece of work, later. It would be a message of its own kind beside the game's, passed by the host's
+page between guests, not kept by the rules and not saved.
+
+### A second person at the same page
+
+Offers are kept by the rules and answered through a player's own client, so they would serve two people at one
+page (#161) as they are. Nothing here depends on the players being on different machines.
+
+### What has to change, and where
+
+- **`library-diplomacy` or `base-diplomacy`:**
+
+  - the offer, as an interaction that is saved, with what became of it and any pick owed;
+  - the rule that says what may be offered;
+  - making, answering, withdrawing and lapsing.
+
+  The engine's `Proposal` belongs to a `Negotiation`, so an offer holds a negotiation of its own with the one
+  proposal in it. That negotiation is not registered as a meeting, or it would count towards when the two last met.
+  The audience record being added for
+  [#1797](https://github.com/civ-clone/web-renderer/issues/1797) is saved the same way, pointing at its negotiation.
+
+- **`civ1-diplomacy` and `civ2-diplomacy`:**
+
+  - each registers what may be offered;
+  - Civilization II's effects of an answer are tied to a computer player's meeting, and need to apply to an offer
+    too, without what they do to attitude and patience;
+  - the Civilization rules gain what accepting a gift of gold or an advance does;
+  - a Senate's part is tied to the meeting's script under both, and needs to apply to an offer;
+  - the exchange of knowledge needs its two halves under both;
+  - both answer no to a meeting between two people's seats, and with a seat that is being minded, which needs the
+    rules to know a seat is a person's while the computer plays it;
+  - Civilization II gains the order that ends an alliance.
+
+- **`core-save-game`:** the new classes.
+- **web-renderer:**
+  - the worker's side: `MakeOffer`, `AnswerOffer`, `WithdrawOffer`, offers in a player's data, what became of them
+    told at the start of a turn, and telling the rules which seats are people's, which are being minded, and which have the computer play
+    their turns;
+  - a Meet with Leader asks whether the two may meet, where today the worker starts the script without asking:
+    against a person's seat it opens the offers window, and from a seat the computer is minding it opens nothing;
+  - the Next turn item, and a window in each interface. "Send an emissary" stays hidden for a computer player under
+    the Civilization rules.
+
+The engine packages need releasing for this, which waits on my go each time.
+
+### In what order
+
+1. Peace, under both rule sets, from sending to a save and a guest joining again, with the seat the computer is
+   minding closed off. Two people can then end a war.
+2. Exchange knowledge and gifts of gold and advances under both; ceasefire, alliance, gifts of units and maps under
+   Civilization II.
+3. Chat.
+
 ## Limits
 
 - **Some pairs of networks won't connect without a relay.** When both ends are behind NATs that give a different
@@ -461,6 +739,19 @@ HTTPS somewhere, and where is the third of the [questions](#questions) below, no
    two people to try it by hand between two home networks, and from js-shithead's Pages site.
 4. **Decided: the new page replaces js-shithead's old one,** and keeps a game against the computer, which connects to
    nothing. That is merged.
+5. **Decided: an offer stands until the end of the receiver's next turn.**
+6. **Decided: a Diplomat's Meet with Leader against a person's city, under the Civilization rules, opens the offers
+   window.**
+7. **Decided: a seat the computer is minding makes and answers no offers,** no meeting opens with it or by it, and a
+   computer player's audience is held until its player is back. Having the computer answer for it could follow.
+8. **Decided: gold and advances may be given freely under the Civilization rules.** Play between people is outside
+   what the original's rules cover.
+9. **Decided: breaking a treaty with a person counts towards reputation.**
+10. **Open: what Civilization II's multiplayer edition offered between people,** to check before that column of
+    [the table](#what-may-be-offered) is built.
+11. **Decided: a Senate treats a person's offer as it treats a computer player's.** It makes its player accept peace
+    where it would a computer player's. Under the Civilization rules a Senate also never breaks a peace, so one made
+    with a person lasts while that government does. An exception, or a rule set that changes this, can come later.
 
 ## References
 
