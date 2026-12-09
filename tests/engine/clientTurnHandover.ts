@@ -366,7 +366,8 @@ const run = async (): Promise<void> => {
     'patches.unit@0',
     // Its flush held: no gameDataPatch here.
     'talkToPlayersMet@1',
-    // A microtask after it: those talks are a link of the client's chain of talks (`talkAfterAction`, #1804).
+    // A microtask later than the handler waiting for the talks itself: the stand-in for `talkAfterAction` (#1804) is
+    //  one promise more.
     'patches.unit@3',
     'patches.city@3',
     'patches.city@3',

@@ -392,8 +392,8 @@ const moved = {
 //  patched as below: the action is performed at once, the talks under way are waited for, the talks with the players
 //  met offered a microtask later with flushes still held, what the action changed queued a microtask after that, and
 //  the hold let go two after that.
-// What changed is queued a microtask later than at 1c64f77: the talks with those met are a link of the client's chain
-//  of talks now (`Talks#talkAfterAction`, #1804), one promise more to settle.
+// What changed is queued a microtask later than at 1c64f77, with the stand-in for `Talks#talkAfterAction` below (#1804),
+//  which waits for the talks under way, then offers those with the players met, as the handler itself did then.
 const activeUnitTicks = [
     'perform@0',
     'pending@0',
