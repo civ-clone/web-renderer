@@ -476,6 +476,41 @@ const run = async (): Promise<void> => {
     ]
   );
 
+  // Talks open before the order came (those at the start of the turn, #733): the order is read once they are over,
+  //  so nothing is done while they are open.
+  let finishOpenTalks = (): void => {};
+  const openTalks = new Promise<void>((resolve) => {
+    finishOpenTalks = resolve;
+  });
+
+  player.actions = () => [new ActiveUnit(player, unit)];
+  events.length = 0;
+
+  const held = patches.hold(() =>
+    handleAction(
+      {
+        ...ctx,
+        talks: { pending: openTalks, talkToPlayersMet, underWay: true } as any,
+      },
+      moved
+    )
+  );
+
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  expect(
+    'an order sent while talks are open does nothing until they are over',
+    untimed(events.splice(0)),
+    []
+  );
+
+  finishOpenTalks();
+  await held;
+  expect(
+    'and is carried out once they are',
+    untimed(events.splice(0)).slice(0, 2),
+    ['perform', 'talkToPlayersMet']
+  );
+
   // Through the client, as the action listener calls it: its `handleAction` settles when the handler does.
   Object.defineProperty(Talks.prototype, 'pending', {
     get() {

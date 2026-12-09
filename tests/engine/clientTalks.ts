@@ -8,6 +8,8 @@ import { DataFilter } from '@civ-clone/ui-worker-client/Client/visibilityFilter'
 import { Gold } from '@civ-clone/civ1-city/Yields';
 import Player from '@civ-clone/core-player/Player';
 import PlayerPatches from '@civ-clone/ui-worker-client/Client/PlayerPatches';
+import Effect from '@civ-clone/core-rule/Effect';
+import Meets from '@civ-clone/library-diplomacy/Rules/Unit/Meets';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
@@ -78,7 +80,7 @@ const ours = new Player(),
     rules,
     transport,
     turn: { value: () => 1 },
-    units: { getByTile: () => [] },
+    units: { getByPlayer: () => [], getByTile: () => [] },
   } as unknown as TalksContext),
   treasuryPatches = (): any[] =>
     sent
@@ -252,6 +254,8 @@ playerResearchRegistryInstance.register(new PlayerResearch(ours));
     counted = (start: (talks: Talks) => void): Promise<string[]> => {
       const chained = new Talks({
         player: () => ours,
+        // No units of ours to look round as the turn is handed over.
+        units: { getByPlayer: () => [] },
       } as unknown as TalksContext);
 
       Object.assign(chained, {
@@ -293,6 +297,76 @@ playerResearchRegistryInstance.register(new PlayerResearch(ours));
     await counted((chained) => chained.handOver()),
     ['talkToPlayersMet@1', 'pending settled(undefined)@5']
   );
+
+  // Who is met as the turn is handed over (#733): the players the rules have our units meet where they stand, each
+  //  talked to once, and not those whose units are only next door, who are met by a unit that has moved.
+  {
+    const added = new Player(),
+      meetingRules = new RuleRegistry(),
+      // Two of our units, each beside the same unit of `rival`'s and one of our own.
+      neighbour = { owners: [rival, ours] },
+      unit = () => ({
+        player: () => ours,
+        tile: () => ({ getNeighbours: () => [neighbour] }),
+      }),
+      talkedTo: Player[] = [],
+      meeting = new Talks({
+        player: () => ours,
+        clients: { getByPlayer: () => client },
+        interactions: { getByPlayers: () => [], register: (): void => {} },
+        patches,
+        rules: meetingRules,
+        transport,
+        turn: { value: () => 1 },
+        units: {
+          getByPlayer: (player: Player) =>
+            player === ours ? [unit(), unit()] : [],
+          getByTile: (tile: typeof neighbour) =>
+            tile.owners.map((owner) => ({ player: () => owner })),
+        },
+      } as unknown as TalksContext),
+      who = (): string[] =>
+        talkedTo
+          .splice(0)
+          .map((player) =>
+            player === rival ? 'rival' : player === added ? 'added' : 'another'
+          );
+
+    Object.assign(meeting, {
+      handleNegotiation: async (player: Player): Promise<void> => {
+        talkedTo.push(player);
+      },
+    });
+
+    meeting.handOver();
+    await meeting.pending;
+
+    expect(
+      'with no rule that adds anyone, nobody is talked to as the turn starts, whoever is next door',
+      who(),
+      []
+    );
+
+    meetingRules.register(new Meets(new Effect((): Player[] => [added, ours])));
+
+    meeting.handOver();
+    await meeting.pending;
+
+    expect(
+      'the players the rules add are talked to as the turn starts, once, and never ourselves',
+      who(),
+      ['added']
+    );
+
+    meeting.meetNeighboursOf(unit() as any);
+    await meeting.talkToPlayersMet();
+
+    expect(
+      'a unit that has moved meets those next door and those the rules add',
+      who(),
+      ['rival', 'added']
+    );
+  }
 
   finished = true;
 
