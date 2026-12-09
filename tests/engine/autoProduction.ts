@@ -412,7 +412,12 @@ const run = async (): Promise<void> => {
   }
 
   await send(cityBuild, { chosen: 'Warrior' });
-  cityBuild.setAuto(true);
+  await send(cityBuild, { auto: true });
+
+  if (!cityBuild.auto()) {
+    fail('the city did not go on Auto');
+  }
+
   await send(cityBuild, { lock: true });
 
   if (!cityBuild.locked() || cityBuild.auto()) {
@@ -457,6 +462,34 @@ const run = async (): Promise<void> => {
     );
   }
 
+  // Building nothing, there's nothing to start again: a lock is ignored (#1833).
+  await send(cityBuild, { lock: true });
+
+  if (cityBuild.locked()) {
+    fail('a city building nothing was locked');
+  }
+
+  // Choosing by hand takes the city off its lock, which was for what it built before (#1833).
+  await send(cityBuild, { chosen: 'Warrior' });
+  await send(cityBuild, { lock: true });
+
+  const other = cityBuild
+    .available()
+    .find((buildItem) => buildItem.item() !== warrior!.item())!;
+
+  await send(cityBuild, { chosen: other.item().name });
+
+  if (
+    cityBuild.locked() ||
+    sentCityBuilds().get(cityBuild.id())?.locked !== false
+  ) {
+    fail(
+      `choosing ${
+        other.item().name
+      } by hand left the city locked, or the UI was not told`
+    );
+  }
+
   // An improvement can't be built twice: the lock goes once it's finished, and the city is left to its player.
   const improvement = cityBuild
     .available()
@@ -477,7 +510,7 @@ const run = async (): Promise<void> => {
   }
 
   pass(
-    'the lock takes the city off Auto, starts a finished unit again, and goes once an improvement is finished; unlocked, the city asks'
+    'the lock takes the city off Auto, starts a finished unit again, and goes once an improvement is finished, or another is chosen by hand; unlocked, the city asks; building nothing, it is ignored'
   );
 
   console.log(`PASS autoProduction (${checks.join('; ')})`);

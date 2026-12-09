@@ -205,8 +205,9 @@ export const handleCityBuild: ActionHandler<
 
   // The player's choice: the first queued item, if it's that, leaves the queue (#774).
   cityBuild.choose(buildItem.item());
-  // Choosing a build by hand takes the city off Auto.
+  // Choosing a build by hand takes the city off Auto, and off its lock, which was for what it built before (#1833).
   takeOffAuto(cityBuild);
+  cityBuild.setLocked(false);
 
   return false;
 };

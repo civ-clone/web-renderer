@@ -506,7 +506,88 @@ const run = async (): Promise<void> => {
   expect('and so does B', confirmations().length, 1);
 
   clearConfirmations();
+
+  // The production lock (#1815) is offered only for a unit, the only kind of item a city builds again: none for this
+  //  Library.
+  const libraryLock = buying
+    .element()
+    .querySelector('.ui-city-production-actions button.lock');
+
   buying.close();
+
+  // Building a unit, the lock sits among the production buttons, and a press sends it; once locked, it's pressed, and
+  //  the marker shows. Still locked on a Library, as a lock the engine has yet to drop can be, it can be taken off.
+  const unitBuild = (item: string, classes: string[], locked: boolean) =>
+      cityData('City-E', 'Babylon', {
+        build: {
+          id: 'City-E-Build',
+          building: { item: { _: item, __: [item, ...classes] } },
+          auto: false,
+          locked,
+          progress: { value: 0 },
+          cost: { value: 10 },
+          spendCost: [],
+        },
+      }),
+    lockOf = (screen: { element(): HTMLElement }) =>
+      screen
+        .element()
+        .querySelector<HTMLButtonElement>(
+          '.ui-city-production-actions button.lock'
+        );
+
+  const warriors = openCity(
+    unitBuild('Warrior', ['Unit'], false),
+    portal,
+    transport
+  );
+
+  sent = [];
+  click(lockOf(warriors));
+
+  const warriorsLock = [
+    lockOf(warriors)?.getAttribute('aria-pressed'),
+    warriors.element().querySelector('.lock-marker') !== null,
+    sent,
+  ];
+
+  warriors.close();
+
+  const lockedWarriors = openCity(
+      unitBuild('Warrior', ['Unit'], true),
+      portal,
+      transport
+    ),
+    lockedState = [
+      lockOf(lockedWarriors)?.getAttribute('aria-pressed'),
+      lockedWarriors.element().querySelector('.lock-marker') !== null,
+    ];
+
+  lockedWarriors.close();
+
+  const lockedLibrary = openCity(
+      unitBuild('Library', ['CityImprovement'], true),
+      portal,
+      transport
+    ),
+    lockedLibraryLock = lockOf(lockedLibrary) !== null;
+
+  lockedLibrary.close();
+
+  expect(
+    'the lock: none for a Library; for Warriors unpressed, unmarked, and a press sends it; locked, pressed and marked; still locked on a Library, offered',
+    [libraryLock, warriorsLock, lockedState, lockedLibraryLock],
+    [
+      null,
+      [
+        'false',
+        false,
+        [{ name: 'ChangeProduction', id: 'City-E-Build', lock: true }],
+      ],
+      ['true', true],
+      true,
+    ]
+  );
 
   // A rival's city, as a Diplomat investigates it: nothing to press.
   const investigated = openCity(
