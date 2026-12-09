@@ -260,8 +260,9 @@
   --ui-section-motion: var(--ui-motion-slow);
   // Never seen with no pulse, but a theme drawing one has its colour here.
   --ui-pulse-ring: var(--ui-glow);
-  // The unit awaiting orders (#753): Civ1's blink. A ring, where the player chooses one, in white, still.
-  --ui-unit-marker: blink;
+  // The unit awaiting orders (#753): Civ1's blink, with a ring round its square in white, still, as every theme
+  //  marks it as it comes.
+  --ui-unit-marker: both;
   --ui-unit-ring: #fff;
   --ui-unit-ring-halo: rgba(255, 255, 255, 0.35);
   --ui-unit-ring-glow: rgba(255, 255, 255, 0.5);
