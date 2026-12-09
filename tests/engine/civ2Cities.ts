@@ -33,6 +33,7 @@ import {
 } from '@civ-clone/civ2-city-improvement/CityImprovements';
 import { Grassland, Ocean } from '@civ-clone/civ2-world/Terrains';
 import { Musketman, Settlers, Warrior } from '@civ-clone/civ2-unit/Units';
+import { defenders as civ2Defenders } from '@civ-clone/civ2-unit/registerRules';
 import Capitalization from '@civ-clone/base-city-improvement-capitalization/Capitalization';
 import City from '@civ-clone/core-city/City';
 import Client from '@civ-clone/core-client/Client';
@@ -761,6 +762,27 @@ const run = async (): Promise<void> => {
         .some((effect: any) => effect.handler() === 'civ2-city:auto-mode'),
     ],
     [null, false]
+  );
+
+  // A person's new city starts on the best defender it can build, as the original's does (#1828), found through the
+  //  rules' own `Created`, which registers the city's build first; a computer player's (with no person's client) doesn't.
+  //  Without civ2-enhanced, a city that finishes a unit builds another, as the original's does.
+  const founded = addCity(us, world.get(40, 10), 'Founded'),
+    foundedBuild = defaultGame.cityBuilds.getByCity(founded),
+    first = foundedBuild.building()?.item() ?? null,
+    rivals = addCity(them, world.get(40, 30), 'Rivals');
+
+  foundedBuild.progress().set(foundedBuild.cost().value());
+  foundedBuild.check();
+
+  expect(
+    'a new city: ours starts on a defender, and builds another once it is finished; theirs on nothing of ours',
+    [
+      first !== null && civ2Defenders.includes(first as never),
+      foundedBuild.building()?.item() === first,
+      defaultGame.cityBuilds.getByCity(rivals).building() === null,
+    ],
+    [true, true, true]
   );
 
   finished = true;

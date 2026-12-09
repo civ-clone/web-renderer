@@ -58,3 +58,15 @@ i18next.addResources('en', 'ruleset', {
   'civ2-enhanced.computer-launch-wait.description':
     'In the original, a slip in the game compares the rival’s arrival with a ship that never flies, so no computer player ever waits.',
 });
+
+// civ2-enhanced's build sets (#1828), as civ1-enhanced's (#1813): the first off to start with, the second on.
+i18next.addResources('en', 'ruleset', {
+  'civ2-enhanced.new-cities-build-nothing.name':
+    'A new city builds nothing until you choose',
+  'civ2-enhanced.new-cities-build-nothing.description':
+    'In the original, a city you found starts building the best defender it can.',
+  'civ2-enhanced.units-dont-repeat.name':
+    'A city that finishes a unit asks what to build next',
+  'civ2-enhanced.units-dont-repeat.description':
+    'In the original, a city keeps building the same unit, whatever it is, until you change it. Whichever you choose, you can have a city carry on by locking its production.',
+});

@@ -40,8 +40,8 @@ process.on('exit', (code: number): void => {
   }
 });
 
-// On to start with, sorted as `on` sorts: the three fixes, and since #1597 the fixed research costs (#1072), the ages
-//  (#1076) and the research cost by age (#1077).
+// On to start with, sorted as `on` sorts: the three fixes, since #1597 the fixed research costs (#1072), the ages
+//  (#1076) and the research cost by age (#1077), and a city asking after each unit (#1828).
 const ENHANCED = [
     'civ2-enhanced:ages',
     'civ2-enhanced:attitude-drift',
@@ -49,13 +49,16 @@ const ENHANCED = [
     'civ2-enhanced:fixed-research-costs',
     'civ2-enhanced:research-cost-by-age',
     'civ2-enhanced:treaty-breaking',
+    'civ2-enhanced:units-dont-repeat',
   ],
-  // Off to start with: the barbarian and score corrections (M2e) and the computer players’ launch wait (M2e part 2).
+  // Off to start with: the barbarian and score corrections (M2e), the computer players’ launch wait (M2e part 2), and a
+  //  new city building nothing (#1828).
   STARTS_OFF = [
     'civ2-enhanced:barbarian-uprisings',
     'civ2-enhanced:barbarian-cities',
     'civ2-enhanced:pollution-score',
     'civ2-enhanced:computer-launch-wait',
+    'civ2-enhanced:new-cities-build-nothing',
   ],
   ALL = [...ENHANCED, ...STARTS_OFF];
 
