@@ -75,6 +75,9 @@ export class Talks {
   // The players whose talks the player has opened and that are queued or under way, so a second request for the same
   //  talks is ignored.
   #opened: Set<Player> = new Set();
+  // What else is asked as each of the player's turns starts (`onHandOver`), automation's too: an incident offer still
+  //  open after a load (`Client/incidentOffers.ts`), which automation lets pass.
+  #handOvers: Set<(player: Player) => void> = new Set();
 
   constructor(context: TalksContext) {
     this.#context = context;
@@ -182,6 +185,28 @@ export class Talks {
     );
   }
 
+  // The player's turn has started, by hand (`handOver`) or played by automation (`TurnHandover.takeTurn`): what is asked
+  //  at each turn's start (`onHandOver`) is, each with the player. One that throws is reported, and the rest still run.
+  turnStarted(): void {
+    this.#handOvers.forEach((handOver) => {
+      try {
+        handOver(this.player());
+      } catch (error) {
+        console.error(error);
+      }
+    });
+  }
+
+  // `handOver` is called at the start of each of the player's turns (`turnStarted`), by hand or by automation, with the
+  //  player, until the disposer it returns is called.
+  onHandOver(handOver: (player: Player) => void): Disposer {
+    this.#handOvers.add(handOver);
+
+    return (): void => {
+      this.#handOvers.delete(handOver);
+    };
+  }
+
   // A computer player asks for an audience (M2d): heard at the next hand-over, once however often it asks.
   audienceDue(computer: Player): void {
     this.#audiences.add(computer);
@@ -194,6 +219,8 @@ export class Talks {
     } catch (error) {
       console.error(error);
     }
+
+    this.turnStarted();
 
     // With those asked for, the audiences the game has waiting (`WorkerRules.audiencesWaiting`), which a save keeps.
     try {

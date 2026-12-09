@@ -81,6 +81,10 @@ import {
 import cityStyle from './lib/cityStyle';
 import { attitude, leaderTitle, reputation, treaty } from './lib/relations';
 import { audienceEvents, mayOpenTalks } from './lib/talks';
+import audiencesDue from '@civ-clone/civ2-diplomacy/lib/audiences';
+import dependenciesOf from '@civ-clone/civ2-diplomacy/lib/dependenciesOf';
+import Player from '@civ-clone/core-player/Player';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import leaderTitleData from './AdditionalData/leaderTitle';
 import rechoose from './AdditionalData/rechoose';
 import { limitedRates, maxRates } from './AdditionalData/tradeRates';
@@ -160,6 +164,10 @@ export const civ2Rules: WorkerRules = {
   // Talks a person opens from the Foreign Advisor, and the audiences computer players ask for.
   mayOpenTalks,
   audienceEvents,
+  // The audiences asked for and not yet held, which civ2-diplomacy keeps in the treaty flags, so a save keeps them
+  //  (#1850). Heard at the hand-over with those `audienceEvents` asked for, once each.
+  audiencesWaiting: (person: Player): Player[] =>
+    audiencesDue(dependenciesOf(defaultGame), person),
   // A revolution offered as an advance makes a government available, which a person is asked about.
   revolutionOffer: {
     event: 'player:government:available',

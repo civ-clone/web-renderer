@@ -14,4 +14,8 @@ i18next.addResources('en-GB', 'ruleset', {
     'Civilisations move through four ages as they learn',
   'civ2-enhanced.ages.description':
     'A civilisation enters a new age, from the Ancient Age through the Renaissance and the Industrial Age to the Modern Age, with the first advance it learns from a later era, and you are told when yours does. The original sorts advances into these four eras only to choose their pictures.',
+  'civ2-enhanced.war-menu-met.name':
+    'In talks, you can offer to declare war only on civilisations you’ve met',
+  'civ2-enhanced.war-menu-met.description':
+    'In the original, the favours you can offer include war on every other civilisation, even one you’ve never met.',
 });

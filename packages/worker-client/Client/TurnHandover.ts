@@ -250,9 +250,11 @@ export class TurnHandover {
       }
 
       if (automation.enabled) {
-        // Automation's own client does the talking.
+        // Automation's own client does the talking. What is asked at each turn's start is still answered: an incident
+        //  offer open after a load is let pass, as one made while automation plays is.
         this.#context.talks.metOnTheWay.clear();
         this.#heldHalts.splice(0);
+        this.#context.talks.turnStarted();
 
         automation.client
           .takeTurn()

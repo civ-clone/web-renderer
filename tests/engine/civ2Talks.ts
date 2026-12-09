@@ -59,6 +59,7 @@ import Talks, {
   TalksContext,
   registerTalkEvents,
 } from '@civ-clone/ui-worker-client/Client/Talks';
+import { askAudience } from '@civ-clone/civ2-diplomacy/lib/audiences';
 import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import World from '@civ-clone/core-world/World';
@@ -633,7 +634,11 @@ const run = async (): Promise<void> => {
   await talks.pending;
   dispose();
 
-  const audiences = negotiations.slice(before);
+  // Those with `them`: a computer player whose audience earlier in the game was never held is owed it still, and is
+  //  heard at this hand-over too, as the game keeps it (#1850).
+  const audiences = negotiations
+    .slice(before)
+    .filter((negotiation) => negotiation.players().includes(them));
 
   expect(
     'the hand-over holds it, once, led by the computer player, who asks to be received',
@@ -711,6 +716,36 @@ const run = async (): Promise<void> => {
   await talks.pending;
 
   expect('talks asked for twice open once', count() - held, 1);
+
+  // An audience asked for, which civ2-diplomacy keeps in the treaty flags (#1850): the hand-over holds it, once, from
+  //  what the game keeps (`audiencesWaiting`), whether or not the page heard it asked for (as after a load, it didn't).
+  held = count();
+  askAudience(dependencies, them, us, null);
+  // And heard of by event as well, as in a game the page has followed: still held once.
+  talks.audienceDue(them);
+
+  const waitingBefore = currentWorkerRules()?.audiencesWaiting?.(us) ?? [];
+
+  freshTurn();
+  talks.handOver();
+  await talks.pending;
+
+  const heldAfterLoad = count() - held;
+
+  freshTurn();
+  talks.handOver();
+  await talks.pending;
+
+  expect(
+    'an audience kept by the game is held at the next hand-over, once',
+    [
+      waitingBefore.map((player) => player === them),
+      heldAfterLoad,
+      count() - held,
+      currentWorkerRules()?.audiencesWaiting?.(us) ?? [],
+    ],
+    [[true], 1, 1, []]
+  );
 
   // A war the person declares, through the registered rules: the victim's ally joins it quietly, which is told as an
   //  ally joining (`civ2-diplomacy:ally-joins-war`), not as a war declared on the person as well.

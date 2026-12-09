@@ -450,10 +450,19 @@ const run = async (): Promise<void> => {
       asked: string[] = [],
       answer = { value: true as boolean },
       automation = { enabled: false },
+      handOvers: ((player: Player) => void)[] = [],
+      handOver = () => handOvers.forEach((callback) => callback(us)),
       dispose = registerIncidentOffers(engine, {
         view: stubView(() => us),
         automation,
         patches: { player: () => {}, flush: () => {} },
+        talks: {
+          onHandOver: (callback: (player: Player) => void) => {
+            handOvers.push(callback);
+
+            return () => handOvers.splice(handOvers.indexOf(callback), 1);
+          },
+        },
         choose: async (meta: any) => {
           asked.push(meta.key());
 
@@ -558,7 +567,87 @@ const run = async (): Promise<void> => {
       );
     }
 
+    // An offer still open at a hand-over, as one is after a load, which no event asks for (#1084): asked then, and once
+    //  answered, not again.
+    automation.enabled = false;
+    makePeace(deps, us, them);
+    asked.length = 0;
     dispose();
+    incident();
+    await settle();
+
+    const unaskedWhileAway = [...asked];
+
+    const reloaded = registerIncidentOffers(engine, {
+      view: stubView(() => us),
+      automation,
+      patches: { player: () => {}, flush: () => {} },
+      talks: {
+        onHandOver: (callback: (player: Player) => void) => {
+          handOvers.push(callback);
+
+          return () => handOvers.splice(handOvers.indexOf(callback), 1);
+        },
+      },
+      choose: async (meta: any) => {
+        asked.push(meta.key());
+
+        return false;
+      },
+    } as any);
+
+    handOver();
+    await settle();
+    handOver();
+    await settle();
+
+    const askedByHand = [...asked],
+      answeredByHand = offer.pending(them, us);
+
+    // One open as a turn automation plays starts (`Talks.turnStarted`): let pass, not asked.
+    makePeace(deps, us, them);
+    reloaded();
+    incident();
+    await settle();
+
+    const reloadedAgain = registerIncidentOffers(engine, {
+      view: stubView(() => us),
+      automation,
+      patches: { player: () => {}, flush: () => {} },
+      talks: {
+        onHandOver: (callback: (player: Player) => void) => {
+          handOvers.push(callback);
+
+          return () => handOvers.splice(handOvers.indexOf(callback), 1);
+        },
+      },
+      choose: async (meta: any) => {
+        asked.push(meta.key());
+
+        return false;
+      },
+    } as any);
+
+    automation.enabled = true;
+    asked.length = 0;
+    handOver();
+    await settle();
+    reloadedAgain();
+    automation.enabled = false;
+
+    expect(
+      'an offer open at a hand-over is asked then, once it is answered not again; under automation it is let pass; no hand-over asks once disposed',
+      [
+        unaskedWhileAway,
+        askedByHand,
+        answeredByHand,
+        asked,
+        offer.pending(them, us),
+        treatyLevel(deps, us, them),
+        handOvers.length,
+      ],
+      [[], ['diplomacy.incident-offer'], false, [], false, TreatyLevel.Peace, 0]
+    );
   }
 
   // A delivery's goods.

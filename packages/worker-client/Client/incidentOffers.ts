@@ -6,8 +6,9 @@
 // Asked once the move that made the incident is over, and only if the offer is still open then: a city incited at the
 //  plain price makes the offer and a war straight after, which answers it. The rules keep one offer for each pair, so
 //  a second incident while the first is being asked isn't asked again. The rules keep the offer until it is answered,
-//  so one still open when the game is saved isn't asked again after a load; a war or a treaty between the two answers
-//  it, as the rules say.
+//  so those still open are asked at each hand-over too (`WorkerRules.incidentOffer.open`): one open when the game was
+//  saved is asked after a load (#1084), or let pass at the start of a turn automation plays. A war or a treaty between
+//  the two answers it, as the rules say.
 
 import {
   ChoiceMeta,
@@ -16,6 +17,7 @@ import {
 import Engine from '@civ-clone/core-engine/Engine';
 import Player from '@civ-clone/core-player/Player';
 import { ClientContext, Disposer } from './ClientContext';
+import Talks from './Talks';
 import { currentWorkerRules } from '../workerRules';
 
 declare global {
@@ -35,6 +37,8 @@ export type IncidentOfferContext = Pick<
   ClientContext,
   'view' | 'automation' | 'patches'
 > & {
+  // The talks, whose hand-overs ask again the offers still open.
+  talks: Pick<Talks, 'onHandOver'>;
   // The client's own `chooseFromList`, which asks the player.
   choose: (
     meta: ChoiceMeta<IncidentOfferKey>
@@ -54,15 +58,16 @@ export const registerIncidentOffers = (
   // The pairs being asked, by their players' ids.
   const asking = new Set<string>();
 
-  const listener = (...args: unknown[]): void => {
-    const offer = rules.offer(...args);
-
-    if (offer === null || !ctx.view.owns(offer.victim)) {
-      return;
-    }
-
-    const { perpetrator, victim, alliance } = offer,
-      pair = `${perpetrator.id()} ${victim.id()}`;
+  const ask = ({
+    perpetrator,
+    victim,
+    alliance,
+  }: {
+    perpetrator: Player;
+    victim: Player;
+    alliance: boolean;
+  }): void => {
+    const pair = `${perpetrator.id()} ${victim.id()}`;
 
     if (asking.has(pair)) {
       return;
@@ -111,9 +116,26 @@ export const registerIncidentOffers = (
       .finally(() => asking.delete(pair));
   };
 
+  const listener = (...args: unknown[]): void => {
+    const offer = rules.offer(...args);
+
+    if (offer === null || !ctx.view.owns(offer.victim)) {
+      return;
+    }
+
+    ask(offer);
+  };
+
   engine.on(rules.event, listener);
 
-  return (): void => engine.off(rules.event, listener);
+  const handOvers = ctx.talks.onHandOver((player: Player): void =>
+    (rules.open?.(player) ?? []).forEach(ask)
+  );
+
+  return (): void => {
+    engine.off(rules.event, listener);
+    handOvers();
+  };
 };
 
 export default registerIncidentOffers;
