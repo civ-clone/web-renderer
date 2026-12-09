@@ -10,9 +10,9 @@ import Dismissals from '@civ-clone/ui-client/lib/dismissals';
 import Notices from '@civ-clone/ui-hud/components/Notices';
 import PlayerDetails from '@civ-clone/ui-hud/components/PlayerDetails';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
-import ScienceReport from '@civ-clone/ui-reports/components/ScienceReport';
 import PowerList from '@civ-clone/ui-hud/components/PowerList';
-import { openTradeReport } from '@civ-clone/ui-reports/components/reports';
+import { openReport } from '@civ-clone/ui-reports/components/reports';
+import reportEntries from '@civ-clone/ui-client/lib/reportEntries';
 import Transport from '@civ-clone/ui-client/Transport';
 import { UnitPanel } from '@civ-clone/ui-hud/components/unitPanel';
 import { actionKey } from '@civ-clone/ui-client/lib/nextTurnQueue';
@@ -161,14 +161,25 @@ export class Hud {
       data.player,
       transport,
       {
+        // As their keys open them (#166).
         science: {
-          key: 'F6',
-          open: () => new ScienceReport(data.player),
+          key: reportEntries.get('scienceReport')?.key ?? '',
+          open: () =>
+            openReport('scienceReport', {
+              player: data.player,
+              portal,
+              transport,
+            }),
           title: t('ScienceReport.title'),
         },
         trade: {
-          key: 'F5',
-          open: () => openTradeReport(data.player, portal, transport),
+          key: reportEntries.get('tradeReport')?.key ?? '',
+          open: () =>
+            openReport('tradeReport', {
+              player: data.player,
+              portal,
+              transport,
+            }),
           title: t('TradeReport.title'),
         },
       }

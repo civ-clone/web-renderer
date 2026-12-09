@@ -26,6 +26,7 @@ import statPill, {
   StatPillTone,
 } from '@civ-clone/ui-component-stat-pill/StatPill';
 import tooltip from '@civ-clone/ui-component-tooltip/Tooltip';
+import { Registry } from '@civ-clone/ui-platform/lib/registry';
 
 // Every string here is set as text, not markup, so i18next's HTML escaping would show a name with `&` or `'` in it as
 //  `&amp;` or `&#39;` (#704).
@@ -57,6 +58,62 @@ const reportStat = (
     before,
     onClick: report?.open ?? null,
   });
+
+/** What a player stat's pill is drawn from: the player, and the transport to the worker, if there is one. */
+export type PlayerStatContext = {
+  player: Player;
+  transport: Transport | null;
+};
+
+/**
+ * One of the empire's stats in the top bar (#166), in `order`, lowest first. A game's plugin draws its own (`pill`,
+ *  with `statPill` from `@civ-clone/ui-component-stat-pill/StatPill`, say), or nothing for a player it has nothing to
+ *  show for. The built-in ones (research 10, age 20, warming 30, treasury 40, government 50, trade rates 60) are drawn
+ *  here, from what they share, and only take their place from the registry.
+ */
+export type PlayerStat = {
+  order: number;
+  pill?: (context: PlayerStatContext) => HTMLElement | null;
+};
+
+const builtInStats = [
+  'research',
+  'age',
+  'warming',
+  'treasury',
+  'government',
+  'tradeRates',
+];
+
+export const playerStats = new Registry<PlayerStat>(
+  'player stat',
+  (stat, id): void => {
+    const { order, pill } = (stat ?? {}) as Partial<PlayerStat>;
+
+    if (!Number.isFinite(order)) {
+      throw new TypeError(`${id}'s order must be a number.`);
+    }
+
+    // Only the built-in ones, drawn here, have none.
+    if (
+      (pill !== undefined || !builtInStats.includes(id)) &&
+      typeof pill !== 'function'
+    ) {
+      throw new TypeError(`${id}'s pill must be a function.`);
+    }
+  }
+);
+
+(
+  [
+    ['research', 10],
+    ['age', 20],
+    ['warming', 30],
+    ['treasury', 40],
+    ['government', 50],
+    ['tradeRates', 60],
+  ] as [string, number][]
+).forEach(([id, order]) => playerStats.register(id, { order }));
 
 // A report an item opens: its title and key for the tooltip, and how to open it.
 export type Report = {
@@ -284,11 +341,14 @@ export class PlayerDetails extends Element {
             : null,
       });
 
-    this.append(heading, researching);
+    const builtIn = new Map<string, HTMLElement | null>([
+      ['research', researching],
+    ]);
 
     // The age the civilization is in, under rules with ages (#1076).
     if (research.age) {
-      this.append(
+      builtIn.set(
+        'age',
         statPill({
           className: 'age',
           label: text('PlayerDetails.Age.title'),
@@ -308,7 +368,8 @@ export class PlayerDetails extends Element {
       // Four stages, as the art has four suns.
       const warming = Math.min(Math.max(Math.trunc(stage), 0), 3);
 
-      this.append(
+      builtIn.set(
+        'warming',
         statPill({
           className: 'warming',
           label: text('PlayerDetails.Warming.title'),
@@ -320,13 +381,38 @@ export class PlayerDetails extends Element {
       );
     }
 
-    this.append(gold, governmentStat);
+    builtIn.set('treasury', gold);
+    builtIn.set('government', governmentStat);
+    builtIn.set('tradeRates', this.#tradeRates(actions));
 
-    const tradeRates = this.#tradeRates(actions);
+    this.append(heading);
 
-    if (tradeRates) {
-      this.append(tradeRates);
-    }
+    // In the registry's order (#166): the built-in ones as drawn above, and a game's plugins' as they draw them. One
+    //  that fails is logged and left out, so the rest of the bar is drawn.
+    playerStats
+      .entries()
+      .sort(([, a], [, b]) => a.order - b.order)
+      .forEach(([id, { pill }]) => {
+        let element: HTMLElement | null | undefined = builtIn.get(id);
+
+        if (pill !== undefined) {
+          try {
+            element = pill({ player: this.#player, transport });
+
+            if (element !== null && !(element instanceof HTMLElement)) {
+              throw new TypeError(`${String(element)} is no element.`);
+            }
+          } catch (error) {
+            console.error(`The ${id} stat couldn't be drawn:`, error);
+
+            element = null;
+          }
+        }
+
+        if (element) {
+          this.append(element);
+        }
+      });
   }
 
   // The tax split, only while the engine offers to change it (#274).
