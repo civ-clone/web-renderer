@@ -333,6 +333,97 @@ ids.forEach((topologyId) => {
 
   const before = meshes(land);
 
+  // A chunk's made over as many frames as it takes: with a clock that a frame's time runs out on after two rows of a
+  //  chunk's points, the same meshes come, over many more calls than there are chunks.
+  const slowly = (
+    slow: Land,
+    between: (calls: number) => void = () => undefined
+  ): { built: Map<string, ChunkMesh>; calls: number } => {
+    const built = new Map<string, ChunkMesh>(),
+      stage = {
+        setChunk: (i: number, j: number, mesh: ChunkMesh) =>
+          void built.set(`${i},${j}`, mesh),
+        setOverlay: () => undefined,
+      } as unknown as Stage,
+      now = performance.now;
+    let ticks = 0,
+      calls = 0;
+
+    performance.now = () => ticks++;
+
+    try {
+      while (
+        (slow.pending() > 0 || slow.overlaysPending() > 0) &&
+        calls < 100_000
+      ) {
+        slow.build(stage, 3);
+        between(++calls);
+      }
+    } finally {
+      performance.now = now;
+    }
+
+    return { built, calls };
+  };
+
+  const slow = new Land(world);
+
+  slow.queueAll(0, 0);
+
+  const madeSlowly = slowly(slow);
+
+  expect(
+    `${topologyId}: built a little a frame, a chunk's made over several, and every one comes out as it does at once`,
+    [
+      madeSlowly.calls > before.size * 2,
+      madeSlowly.built.size,
+      [...before.keys()].filter(
+        (key) => !same(madeSlowly.built.get(key)!, before.get(key)!)
+      ),
+      slow.pending(),
+    ],
+    [true, before.size, [], 0]
+  );
+
+  // The land changed under a chunk part-made: it's begun again, so it's of the land as it is now.
+  const under = tiles.find((each) => each.x === 1 && each.y === 1)!,
+    was = { terrain: under.terrain, isWater: under.isWater },
+    interrupted = new Land(world);
+
+  interrupted.queueAll(0, 0);
+
+  const partMade = slowly(interrupted, (calls) => {
+      if (calls === 2) {
+        under.terrain = {
+          _: 'Mountains',
+          __: ['Mountains'],
+          id: 'changed-under',
+        };
+        under.isWater = false;
+        interrupted.changed([[1, 1]], 0, 0);
+      }
+    }),
+    afresh = new Land(world);
+
+  afresh.queueAll(0, 0);
+
+  const asItIs = meshes(afresh);
+
+  under.terrain = was.terrain;
+  under.isWater = was.isWater;
+
+  expect(
+    `${topologyId}: the land changed under a chunk part-made, it's made again of the land as it is`,
+    [
+      was.terrain._ === 'Mountains',
+      same(asItIs.get('0,0')!, before.get('0,0')!),
+      [...asItIs.keys()].filter(
+        (key) => !same(partMade.built.get(key)!, asItIs.get(key)!)
+      ),
+    ],
+    [false, false, []]
+  );
+
   land.changed([[20, 20]], 0, 0);
 
   expect(
