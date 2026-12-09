@@ -264,6 +264,7 @@
     "test:repeated-contacts": "node tools/run-suite.js engine repeatedContacts",
     "test:chieftain-peace-defeat": "node tools/run-suite.js engine chieftainPeaceDefeat",
     "test:talks-before-an-empty-city": "node tools/run-suite.js engine talksBeforeAnEmptyCity",
+    "test:meet-each-turn": "node tools/run-suite.js engine meetEachTurn",
     "test:add-player": "node tools/run-suite.js engine addPlayer",
     "test:seats": "node tools/run-suite.js engine seats",
     "test:start-handicap": "node tools/run-suite.js engine startHandicap",
