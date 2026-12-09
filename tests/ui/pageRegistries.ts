@@ -1,4 +1,4 @@
-// The page's registries (#166), the player's actions and a unit's orders. A registry refuses a name it has, and takes out only what it added; a game's scope
+// The page's registries (#166): the player's actions, a unit's orders and the reports. A registry refuses a name it has, and takes out only what it added; a game's scope
 //  takes out all it added when the game is left, and refuses more after; the player actions' built-in placements; and
 //  a test plugin's action, registered through a game's scope in one call, reaches the panels, the Next Turn queue and
 //  `createAction` without any of them knowing of it, and is gone, leaving the built-in ones as they were, once the game
@@ -15,6 +15,16 @@ import {
 } from '@civ-clone/ui-hud/components/Actions';
 import Action from '@civ-clone/ui-hud/components/Actions/Action';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
+import reportEntries, {
+  reportForKey,
+} from '@civ-clone/ui-client/lib/reportEntries';
+import {
+  ReportContext,
+  openReport,
+  registerReport,
+  reportOpeners,
+} from '@civ-clone/ui-reports/components/reports';
+import { windowKey } from '@civ-clone/ui-component-window/windowEyebrows';
 import { PlayerAction, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import {
   IconLayer,
@@ -483,6 +493,178 @@ check(
     JSON.stringify(keyToActions()) === before &&
       !unitActionIcons.has('FixtureBless') &&
       layers('FixtureBless')[0]?.type === 'unit'
+  );
+}
+
+// Reports (#166): the built-in ones as the menu and the keys had them, and a plugin's.
+{
+  check(
+    'the built-in reports, their names, groups and keys, in order',
+    JSON.stringify(reportEntries.entries()) ===
+      JSON.stringify([
+        [
+          'cityStatus',
+          { label: 'GameMenu.city-status', group: 'reports', key: 'F1' },
+        ],
+        [
+          'militaryReport',
+          { label: 'GameMenu.military-report', group: 'reports', key: 'F2' },
+        ],
+        [
+          'intelligenceReport',
+          {
+            label: 'GameMenu.intelligence-report',
+            group: 'reports',
+            key: 'F3',
+          },
+        ],
+        [
+          'happinessReport',
+          { label: 'GameMenu.happiness-report', group: 'reports', key: 'F4' },
+        ],
+        [
+          'tradeReport',
+          { label: 'GameMenu.trade-report', group: 'reports', key: 'F5' },
+        ],
+        [
+          'scienceReport',
+          { label: 'GameMenu.science-report', group: 'reports', key: 'F6' },
+        ],
+        [
+          'wondersReport',
+          { label: 'GameMenu.wonders-report', group: 'reports', key: 'F7' },
+        ],
+        [
+          'topCities',
+          { label: 'GameMenu.top-cities', group: 'reports', key: 'F8' },
+        ],
+        [
+          'civilizationScore',
+          { label: 'GameMenu.civilization-score', group: 'reports', key: 'F9' },
+        ],
+        [
+          'civilopedia',
+          { label: 'GameMenu.civilopedia', group: 'reference', key: '?' },
+        ],
+      ])
+  );
+  check(
+    "each built-in report's key is the one its window's eyebrow shows",
+    (
+      [
+        ['cityStatus', 'city-status'],
+        ['militaryReport', 'military-report'],
+        ['intelligenceReport', 'intelligence-report'],
+        ['happinessReport', 'happiness-report'],
+        ['tradeReport', 'trade-report'],
+        ['scienceReport', 'science-report'],
+        ['wondersReport', 'wonders-report'],
+        ['topCities', 'top-cities-report'],
+        ['civilizationScore', 'civilization-score-report'],
+      ] as [string, string][]
+    ).every(
+      ([id, windowClass]) =>
+        reportEntries.get(id)?.key === windowKey(windowClass)
+    )
+  );
+  check(
+    'every built-in report has an opener',
+    reportEntries.entries().every(([id]) => reportOpeners.has(id))
+  );
+
+  const reportScope = new GameScope(),
+    before = JSON.stringify(reportEntries.entries()),
+    opened: unknown[] = [],
+    context = { player: {}, portal: {}, transport: {} } as ReportContext;
+
+  registerReport(reportScope, 'fixtureFaith', {
+    label: 'Fixture.faith',
+    group: 'reports',
+    key: 'F10',
+    open: (given) => opened.push(given),
+  });
+
+  check(
+    "a plugin's report is opened by its key, with what it's opened with",
+    reportForKey('F10') === 'fixtureFaith' &&
+      (openReport('fixtureFaith', context), opened[0] === context)
+  );
+
+  registerReport(reportScope, 'fixtureRelics', {
+    label: 'Fixture.relics',
+    group: 'reference',
+    key: 'k',
+    open: () => {},
+  });
+
+  check(
+    "a unit's order can't take a key a report has",
+    throws(() =>
+      reportScope.register(unitActionKeys, 'FixtureKneel', { key: 'k' })
+    ) !== null && !unitActionKeys.has('FixtureKneel')
+  );
+
+  for (const [description, entry] of [
+    ["a built-in report's key", { key: 'F1' }],
+    ["a unit's order's key", { key: 's' }],
+    ['a key that moves a unit', { key: 'ArrowUp' }],
+    ['Escape', { key: 'Escape' }],
+    ['Shift', { key: 'Shift' }],
+    ['Control', { key: 'Control' }],
+    ["the game's own key", { key: 'c' }],
+    ["a group there isn't", { group: 'sidebar' }],
+    ['no label', { label: '' }],
+    ['an opener that is no function', { open: 1 }],
+  ] as [string, object][]) {
+    check(
+      `${description} is refused for a report, adding neither half`,
+      throws(() =>
+        registerReport(reportScope, 'fixtureMisplaced', {
+          label: 'Fixture.misplaced',
+          group: 'reports',
+          open: () => {},
+          ...entry,
+        } as unknown as Parameters<typeof registerReport>[2])
+      ) !== null &&
+        !reportEntries.has('fixtureMisplaced') &&
+        !reportOpeners.has('fixtureMisplaced')
+    );
+  }
+
+  check(
+    "a plugin's report named like one of the game's commands can't take its key",
+    throws(() =>
+      registerReport(reportScope, 'findCity', {
+        label: 'Fixture.findCity',
+        group: 'reports',
+        key: '/',
+        open: () => {},
+      })
+    ) !== null && !reportEntries.has('findCity')
+  );
+
+  registerReport(reportScope, 'fixtureBroken', {
+    label: 'Fixture.broken',
+    group: 'reports',
+    open: () => {
+      throw new Error('broken');
+    },
+  });
+
+  const seen = logged(() => openReport('fixtureBroken', context));
+
+  check(
+    'a report that fails to open is said, and nothing more',
+    seen.error.some((line) => line.includes('fixtureBroken'))
+  );
+
+  reportScope.dispose();
+
+  check(
+    "leaving the game takes the plugin's reports out",
+    JSON.stringify(reportEntries.entries()) === before &&
+      !reportOpeners.has('fixtureFaith') &&
+      reportForKey('F10') === null
   );
 }
 

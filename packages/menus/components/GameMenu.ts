@@ -1,15 +1,8 @@
 import { Element, s } from '@dom111/element';
-import {
-  openCityStatus,
-  openCivilizationScore,
-  openHappinessReport,
-  openIntelligenceReport,
-  openMilitaryReport,
-  openTopCities,
-  openTradeReport,
-  openWondersReport,
-} from '@civ-clone/ui-reports/components/reports';
-import Civilopedia from '@civ-clone/ui-reports/components/Civilopedia';
+import { openReport } from '@civ-clone/ui-reports/components/reports';
+import reportEntries, {
+  ReportEntry,
+} from '@civ-clone/ui-client/lib/reportEntries';
 import HowToPlay from './HowToPlay';
 import { openSpaceshipWindow } from '@civ-clone/ui-hud/components/Actions/Spaceship';
 import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
@@ -19,7 +12,6 @@ import { Player } from '@civ-clone/ui-protocol/types';
 import { GameMenuItem, GameMenuRows, mapMenus } from './mapMenus';
 import { windowKey } from '@civ-clone/ui-component-window/windowEyebrows';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
-import ScienceReport from '@civ-clone/ui-reports/components/ScienceReport';
 import Transport from '@civ-clone/ui-client/Transport';
 import { returnToMainMenu } from '@civ-clone/ui-client/lib/mainMenu';
 import { allowLeaving } from '@civ-clone/ui-component-window/leaveGuard';
@@ -182,73 +174,7 @@ export class GameMenu extends Element {
         },
       ],
       reports: GameMenuItem[] = [
-        {
-          label: t('GameMenu.city-status'),
-          key: windowKey('city-status'),
-          action: () => {
-            openCityStatus(this.#getPlayer(), this.#portal, this.#transport);
-          },
-        },
-        {
-          label: t('GameMenu.military-report'),
-          key: windowKey('military-report'),
-          action: () => {
-            openMilitaryReport(this.#transport);
-          },
-        },
-        {
-          label: t('GameMenu.intelligence-report'),
-          key: windowKey('intelligence-report'),
-          action: () => {
-            openIntelligenceReport(this.#transport);
-          },
-        },
-        {
-          label: t('GameMenu.happiness-report'),
-          key: windowKey('happiness-report'),
-          action: () => {
-            openHappinessReport(
-              this.#getPlayer(),
-              this.#portal,
-              this.#transport
-            );
-          },
-        },
-        {
-          label: t('GameMenu.trade-report'),
-          key: windowKey('trade-report'),
-          action: () => {
-            openTradeReport(this.#getPlayer(), this.#portal, this.#transport);
-          },
-        },
-        {
-          label: t('GameMenu.science-report'),
-          key: windowKey('science-report'),
-          action: () => {
-            new ScienceReport(this.#getPlayer());
-          },
-        },
-        {
-          label: t('GameMenu.wonders-report'),
-          key: windowKey('wonders-report'),
-          action: () => {
-            openWondersReport(this.#getPlayer(), this.#portal, this.#transport);
-          },
-        },
-        {
-          label: t('GameMenu.top-cities'),
-          key: windowKey('top-cities-report'),
-          action: () => {
-            openTopCities(this.#getPlayer(), this.#portal, this.#transport);
-          },
-        },
-        {
-          label: t('GameMenu.civilization-score'),
-          key: windowKey('civilization-score-report'),
-          action: () => {
-            openCivilizationScore(this.#transport);
-          },
-        },
+        ...this.#registered('reports'),
         // Our spaceship, once there is one (M2e): under Civ2's rules the Launch orb comes only once it can go.
         ...(this.#getPlayer().spaceship === null ||
         this.#getPlayer().spaceship === undefined
@@ -283,13 +209,7 @@ export class GameMenu extends Element {
             this.findCity();
           },
         },
-        {
-          label: t('GameMenu.civilopedia'),
-          key: '?',
-          action: () => {
-            Civilopedia.open(this.#transport);
-          },
-        },
+        ...this.#registered('reference'),
         {
           label: t('HowToPlay.title'),
           key: null,
@@ -301,6 +221,24 @@ export class GameMenu extends Element {
       cheats: GameMenuItem[] = this.#cheatsEnabled ? this.#cheats() : [];
 
     return { game, reports, reference, cheats, end };
+  }
+
+  // The reports in `group`, as registered (#166): the built-in ones and a game's plugins', read each time the menu
+  //  opens.
+  #registered(group: ReportEntry['group']): GameMenuItem[] {
+    return reportEntries
+      .entries()
+      .filter(([, entry]) => entry.group === group)
+      .map(([id, { label, key }]) => ({
+        label: t(label),
+        key: key ?? null,
+        action: () =>
+          openReport(id, {
+            player: this.#getPlayer(),
+            portal: this.#portal,
+            transport: this.#transport,
+          }),
+      }));
   }
 
   build(): void {

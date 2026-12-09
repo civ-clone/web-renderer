@@ -345,6 +345,13 @@ Built so far:
   gives no list of layers, is drawn as the unit and logged. The two are separate, as some orders have a picture and no
   key (Road to, Establish trade route). An order's name on its button is still its translation, `Action.<name>.name`,
   until a plugin can register translations.
+- **Reports.** Each report's Game menu label, group (`reports` or `reference`) and key is `reportEntries` in
+  `@civ-clone/ui-client/lib/reportEntries`; what opens it is `reportOpeners` in `@civ-clone/ui-reports/components/reports`,
+  the built-in ones through the interface's `reports` slot. `registerReport(scope, id, {label, group, key, open})` adds
+  both. The keys and the Game menu read them as they're used, and `openReport` logs one that fails to open. A key is
+  checked against every other kind (`keyTaken` in `gameKeys.ts`, which each key registry lists its keys to), so a
+  report's key and a unit order's can't clash either way. Not yet: How to play lists only the built-in reports' keys, a
+  plugin's window has no eyebrow key, and the HUD's Science and Trade pills name F6 and F5 themselves.
 
 ## 8. Yields, the Civilopedia and art (#1820, #1821, #1822)
 

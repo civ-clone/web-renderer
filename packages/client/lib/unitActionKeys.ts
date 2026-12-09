@@ -1,6 +1,6 @@
 import { Direction, Topology, TopologyName, topologyName } from './topologyFor';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
-import gameKeys from './gameKeys';
+import { addKeyLister, keyTaken } from './gameKeys';
 
 // The keys for a unit's own-tile actions. The first action in a list that the unit can take is the one the key sends,
 //  and the first key an action appears under is the one its button's tooltip shows (#348).
@@ -34,18 +34,14 @@ const builtInKeys: [string, string[]][] = Object.entries({
   u: ['Unload'],
 });
 
-// The game's keys `gameKeys` doesn't list, which `InputController` answers after a unit's: those that turn a map that
-//  turns (the 3D map's), and the two that turn the cheats on (Shift+5 then Shift+6, as a US keyboard types them).
-const otherGameKeys = ['[', ']', '\\', '%', '^'];
-
 /** The key that sends a unit action (#166). Each action has one; a key may send several, tried in the order registered. */
 export type UnitActionKey = { key: string };
 
 /**
  * The unit actions' keys by action name (#166): read through `keyToActions`, so a game's plugin adds an order's key by
  *  registering it (`scope.register(unitActionKeys, name, { key })`), after the built-in ones under that key. Refused: a
- *  key that is the game's own (`gameKeys`, the map's turning and the cheats'), which would never reach it or would
- *  take it over, and anything but one character (so none of the keys that move a unit, all named keys).
+ *  key something else answers (`keyTaken`: the game's own, the map's turning and the cheats', a report's), which would
+ *  never reach it or would take it over, and anything but one character (so none of the keys that move a unit, all named keys).
  */
 export const unitActionKeys = new Registry<UnitActionKey>(
   'unit action key',
@@ -56,11 +52,10 @@ export const unitActionKeys = new Registry<UnitActionKey>(
       throw new TypeError(`${name}'s key must be one character.`);
     }
 
-    if (
-      (Object.values(gameKeys) as string[]).includes(key) ||
-      otherGameKeys.includes(key)
-    ) {
-      throw new TypeError(`${name}'s key, ${key}, is the game's own.`);
+    const taken = keyTaken(key, 'unit order');
+
+    if (taken !== null) {
+      throw new TypeError(`${name}'s key, ${key}, is ${taken}'s.`);
     }
   }
 );
@@ -241,6 +236,10 @@ export const keyName = (key: string): string =>
 
 builtInKeys.forEach(([key, names]) =>
   names.forEach((name) => unitActionKeys.register(name, { key }))
+);
+
+addKeyLister('unit order', () =>
+  unitActionKeys.entries().map(([name, { key }]) => [key, name])
 );
 
 export default keyToActions;

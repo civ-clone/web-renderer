@@ -2,20 +2,10 @@ import gameKeys, { zoomKeys } from '@civ-clone/ui-client/lib/gameKeys';
 import { GameData, Unit } from '@civ-clone/ui-protocol/types';
 import { emit, off, on } from '@dom111/element';
 import { t } from 'i18next';
-import {
-  openCityStatus,
-  openCivilizationScore,
-  openHappinessReport,
-  openIntelligenceReport,
-  openMilitaryReport,
-  openTopCities,
-  openTradeReport,
-  openWondersReport,
-} from '@civ-clone/ui-reports/components/reports';
-import Civilopedia from '@civ-clone/ui-reports/components/Civilopedia';
+import { openReport } from '@civ-clone/ui-reports/components/reports';
+import { reportForKey } from '@civ-clone/ui-client/lib/reportEntries';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
-import ScienceReport from '@civ-clone/ui-reports/components/ScienceReport';
 import Transport from '@civ-clone/ui-client/Transport';
 import { PlayerTradeRates } from '@civ-clone/ui-protocol/types';
 import endTurn from '@civ-clone/ui-client/lib/endTurn';
@@ -117,7 +107,6 @@ export type InputControllerDeps = {
 export class InputController {
   #deps: InputControllerDeps;
   #lastShiftedCode = '';
-  #leaderScreensMap: { [key: string]: () => any };
   #listener = (event: KeyboardEvent): void => this.#keydown(event);
   // The zoom key being held down (#1101), whose repeats carry on zooming: none for a key first pressed elsewhere, as `x`
   //  closing the city screen, held on after it's closed. Let go of any key, none.
@@ -128,27 +117,6 @@ export class InputController {
 
   constructor(deps: InputControllerDeps) {
     this.#deps = deps;
-
-    const { data, portal, transport } = deps;
-
-    this.#leaderScreensMap = {
-      [gameKeys.cityStatus]: () =>
-        openCityStatus(data().player, portal, transport),
-      [gameKeys.militaryReport]: () => openMilitaryReport(transport),
-      [gameKeys.intelligenceReport]: () => openIntelligenceReport(transport),
-      [gameKeys.happinessReport]: () =>
-        openHappinessReport(data().player, portal, transport),
-      [gameKeys.tradeReport]: () =>
-        openTradeReport(data().player, portal, transport),
-      [gameKeys.scienceReport]: () => new ScienceReport(data().player),
-      [gameKeys.wondersReport]: () =>
-        openWondersReport(data().player, portal, transport),
-      [gameKeys.topCities]: () =>
-        openTopCities(data().player, portal, transport),
-      [gameKeys.civilizationScore]: () => openCivilizationScore(transport),
-      // Civ1 opened its Civilopedia from the menu alone (#183).
-      [gameKeys.civilopedia]: () => Civilopedia.open(transport),
-    };
 
     on(document, 'keydown', this.#listener);
     on(document, 'keyup', this.#keyupListener);
@@ -162,17 +130,16 @@ export class InputController {
 
   #keydown(event: KeyboardEvent): void {
     const {
-        actionArea,
-        data,
-        gameMenu,
-        mapView,
-        nextTurn,
-        notificationBar,
-        transport,
-        unitController,
-        waiting,
-      } = this.#deps,
-      leaderScreensMap = this.#leaderScreensMap;
+      actionArea,
+      data,
+      gameMenu,
+      mapView,
+      nextTurn,
+      notificationBar,
+      transport,
+      unitController,
+      waiting,
+    } = this.#deps;
 
     // None of the game's keys takes Ctrl, Cmd or Alt: those are the browser's (Ctrl+R reloads, Ctrl+F finds), and
     //  must not also build a road or fortify (#479).
@@ -203,9 +170,15 @@ export class InputController {
     ).pop();
 
     // Not over a modal window, which would leave the screen drawn but out of reach until the modal one closes (#183).
-    if (key in leaderScreensMap && !modalWindow) {
-      // Checked by `key`, as mapped, but run by `event.key`: for these keys the two are the same.
-      leaderScreensMap[event.key]!();
+    // The reports' keys (#166), and a game's plugins' reports': read as the key is pressed.
+    const report = reportForKey(key);
+
+    if (report !== null && !modalWindow) {
+      openReport(report, {
+        player: data().player,
+        portal: this.#deps.portal,
+        transport,
+      });
 
       event.preventDefault();
     }
@@ -383,7 +356,9 @@ export class InputController {
     const turn =
       key === NORTH_KEY
         ? 'north'
-        : turnKeys[key] ?? (gameKey(key) ? undefined : turnCodes[event.code]);
+        : turnKeys[key] ??
+          // A report's key (#166) is the report's, wherever it is on the keyboard.
+          (gameKey(key) || report !== null ? undefined : turnCodes[event.code]);
 
     if (
       turn !== undefined &&

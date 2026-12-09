@@ -68,4 +68,51 @@ export const helpCommands: GameCommand[][] = [
   ['saveGame'],
 ];
 
+// The game's keys `gameKeys` doesn't list, which `InputController` answers after a unit's: those that turn a map that
+//  turns (the 3D map's), and the two that turn the cheats on (Shift+5 then Shift+6, as a US keyboard types them).
+export const otherGameKeys: readonly string[] = ['[', ']', '\\', '%', '^'];
+
+/** Lists the keys of one kind the game's plugins can add to (a unit's orders, the reports'), each with what it does. */
+export type KeyLister = () => [key: string, what: string][];
+
+const listers = new Map<string, KeyLister>();
+
+/** Adds the keys of `kind` to those `keyTaken` looks through: once for a kind, by the registry that keeps them. */
+export const addKeyLister = (kind: string, lister: KeyLister): void => {
+  listers.set(kind, lister);
+};
+
+/**
+ * What already answers `key` other than what `kind` keeps, or null for nothing (#166): the game's own keys, as
+ *  `gameKeys` and `otherGameKeys` have them, and each other kind's. A key registry asks before adding a key, so a key
+ *  isn't answered twice, or never reached.
+ */
+export const keyTaken = (key: string, kind: string): string | null => {
+  const command = (Object.keys(gameKeys) as GameCommand[]).find(
+    (command) => gameKeys[command] === key
+  );
+
+  if (command !== undefined) {
+    return command;
+  }
+
+  if (otherGameKeys.includes(key)) {
+    return 'the map or the cheats';
+  }
+
+  for (const [other, lister] of listers) {
+    if (other === kind) {
+      continue;
+    }
+
+    const found = lister().find(([listed]) => listed === key);
+
+    if (found !== undefined) {
+      return found[1];
+    }
+  }
+
+  return null;
+};
+
 export default gameKeys;
