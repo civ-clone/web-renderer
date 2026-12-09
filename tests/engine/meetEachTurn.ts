@@ -1,8 +1,8 @@
 // Units that stand next to each other meet each turn, not only once one of them has moved (#1801), as v474.05's do:
 //  with the Civ1 set loaded, a computer player playing as it does in a game (simple-ai-client) and the person's side
 //  through the client's own `Talks`. Only a land unit on land meets, and only the owners of units beside it on land
-//  that aren't aircraft; a computer player and the person meet again 16 turns after they last met, or 32 after a
-//  treaty.
+//  that aren't aircraft; a computer player and the person meet again 32 turns after talks that made a treaty (16
+//  without one, not checked here), and two computer players one turn in four.
 
 // Must stay first: seeds `Math.random` before any engine module evaluates.
 import './lib/seed';
@@ -207,8 +207,9 @@ const run = async (): Promise<void> => {
   //  person as its turn starts.
   const first = computerPlayer(new Greek(), 5);
 
+  const firstsWarrior = fortified(Warrior, first, 11, 10);
+
   fortified(Warrior, us, 10, 10);
-  fortified(Warrior, first, 11, 10);
 
   expect(
     'a computer player’s turn ends',
@@ -217,8 +218,8 @@ const run = async (): Promise<void> => {
   );
   expect(
     'its unit standing beside the person’s meets the person, with neither moving',
-    talksWith(first),
-    1
+    [talksWith(first), firstsWarrior.tile() === world.get(11, 10)],
+    [1, true]
   );
 
   // The person's side: a unit of theirs standing beside a computer player's meets it as the turn starts, and again
@@ -279,8 +280,13 @@ const run = async (): Promise<void> => {
   const fourth = computerPlayer(new Aztec(), 30),
     fifth = computerPlayer(new Chinese(), 32);
 
-  fortified(Warrior, fourth, 25, 20);
-  fortified(Warrior, fifth, 26, 20);
+  const standing = [
+      fortified(Warrior, fourth, 25, 20),
+      fortified(Warrior, fifth, 26, 20),
+    ],
+    neitherMoved = (): boolean =>
+      standing[0].tile() === world.get(25, 20) &&
+      standing[1].tile() === world.get(26, 20);
 
   expect(
     'a computer player’s turn ends',
@@ -289,8 +295,8 @@ const run = async (): Promise<void> => {
   );
   expect(
     'two computer players’ units standing side by side meet at first contact',
-    talksWith(fourth, fifth),
-    1
+    [talksWith(fourth, fifth), neitherMoved()],
+    [1, true]
   );
 
   // And again on their next turn in four, not on the turns between.
@@ -305,20 +311,26 @@ const run = async (): Promise<void> => {
     nextTurns(1);
   } while (meetsThisTurn());
 
-  await turnOf(fourth);
-
+  expect(
+    'a computer player’s turn ends, on a turn that isn’t theirs',
+    await turnOf(fourth),
+    'the person’s turn'
+  );
   expect('not on a turn that isn’t theirs', talksWith(fourth, fifth), 1);
 
   while (!meetsThisTurn()) {
     nextTurns(1);
   }
 
-  await turnOf(fourth);
-
+  expect(
+    'a computer player’s turn ends, on their turn',
+    await turnOf(fourth),
+    'the person’s turn'
+  );
   expect(
     'but on the next that is, neither having moved',
-    talksWith(fourth, fifth),
-    2
+    [talksWith(fourth, fifth), neitherMoved()],
+    [2, true]
   );
 
   expect('with nothing thrown', reported, []);
