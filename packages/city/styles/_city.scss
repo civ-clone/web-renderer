@@ -194,6 +194,37 @@
     display: flex;
     justify-content: space-between;
   }
+
+  // The production lock (#1815): open, and faint, until it's pressed, as a trade rate's lock is (#1058).
+  button.lock {
+    opacity: 0.6;
+
+    .glyph-lock {
+      display: none;
+    }
+
+    &[aria-pressed='true'] {
+      opacity: 1;
+
+      .glyph-lock {
+        display: inline;
+      }
+
+      .glyph-unlock {
+        display: none;
+      }
+    }
+  }
+
+  .lock-marker {
+    color: var(--ui-fg-muted);
+    display: inline-flex;
+
+    svg {
+      height: 1em;
+      width: 1em;
+    }
+  }
 }
 
 .city-screen-window {

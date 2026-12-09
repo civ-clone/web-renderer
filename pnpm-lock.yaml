@@ -118,6 +118,12 @@ importers:
       '@civ-clone/base-unit-fuel':
         specifier: ^0.1.1
         version: 0.1.1
+      '@civ-clone/base-unit-trait-founds-cities':
+        specifier: ^0.1.0
+        version: 0.1.0
+      '@civ-clone/base-unit-trait-non-combatant':
+        specifier: ^0.1.0
+        version: 0.1.0
       '@civ-clone/base-unit-trait-paradrop':
         specifier: ^0.1.0
         version: 0.1.0

@@ -23,12 +23,15 @@ import {
 } from '@civ-clone/civ1-city-disaster/Disasters';
 import {
   Bomber,
+  Diplomat,
   Fighter,
   Nuclear,
   Settlers,
   Trireme,
   Warrior,
 } from '@civ-clone/civ1-unit/Units';
+import FoundsCities from '@civ-clone/base-unit-trait-founds-cities/FoundsCities';
+import NonCombatant from '@civ-clone/base-unit-trait-non-combatant/NonCombatant';
 import {
   NotificationContext,
   NotificationTable,
@@ -112,12 +115,18 @@ const named = <T = any>(
     player: () => rival,
     tile: () => 'Babylon tile',
   }),
-  unitOf = (player: unknown, prototype: object = Settlers.prototype) =>
+  // A unit of `player`'s, with `traits` (#1826): only those a test needs, as no rules declare any here.
+  unitOf = (
+    player: unknown,
+    prototype: object = Settlers.prototype,
+    traits: Function[] = []
+  ) =>
     named(
       `${(prototype.constructor as Function).name} of ${player}`,
       {
         player: () => player,
         sourceClass: () => prototype.constructor,
+        hasTrait: (Trait: Function) => traits.includes(Trait),
       },
       prototype
     ),
@@ -463,7 +472,9 @@ const contextOf = ({
     });
   }
 
-  // A unit built again without asking (#690) isn't told of; another unit next, or a unit chosen by hand, still is.
+  // A military unit built again without asking (#690) isn't told of; another unit next, or a unit chosen by hand, still
+  //  is. Any other unit built again is told, saying the city carries on (#1826): one that founds cities or isn't a
+  //  fighting unit.
   {
     const unit = unitOf(us, Trireme.prototype),
       buildingOf = (item: unknown) => ({ item: () => item });
@@ -476,6 +487,25 @@ const contextOf = ({
       ]),
       null
     );
+    [
+      ['Settlers', Settlers.prototype, FoundsCities],
+      ['a Diplomat', Diplomat.prototype, NonCombatant],
+    ].forEach(([name, prototype, Trait]) => {
+      const again = unitOf(us, prototype as object, [Trait as Function]);
+
+      expect(
+        `our city carrying on with ${name}`,
+        city('city:building-complete', [
+          buildOf(ourCity, buildingOf((again as object).constructor)),
+          again,
+        ]),
+        [
+          'City.building-complete.unit-again',
+          false,
+          { cityBuild: 'build', build: (again as { name: string }).name },
+        ]
+      );
+    });
     expect(
       'our city going on to something else',
       city('city:building-complete', [
@@ -1515,6 +1545,7 @@ const contextOf = ({
     'City.building-complete.other',
     'City.building-complete.spaceship-part',
     'City.building-complete.unit',
+    'City.building-complete.unit-again',
     'City.building-complete.wonder',
     'City.building-held.city-improvement',
     'City.building-held.other',

@@ -12,6 +12,8 @@ import {
   describeBuy,
   renderBuildProgress,
   renderHeldNote,
+  renderLockMarker,
+  renderLockToggle,
   renderTradeRoutes,
 } from '@civ-clone/ui-city/components/City';
 import {
@@ -356,8 +358,13 @@ const renderProduction = (
   city: CityData,
   context: CityScreenContext
 ): HTMLElement => {
-  const { readOnly, chooseProduction, completeProduction, toggleAuto } =
-    context;
+  const {
+    readOnly,
+    chooseProduction,
+    completeProduction,
+    toggleAuto,
+    toggleLock,
+  } = context;
 
   const building = city.build.building,
     name = building
@@ -388,7 +395,9 @@ const renderProduction = (
       // A city on Auto chooses its own improvements (#194).
       city.build.auto
         ? s(`<span class="auto-marker">${t('City.Build.auto-marker')}</span>`)
-        : ''
+        : '',
+      // And one that's locked starts the same again (#1815).
+      renderLockMarker(city)
     ),
     ...renderBuildProgress(city),
     renderQueue(city, context),
@@ -431,7 +440,8 @@ const renderProduction = (
               hotkey: 'a',
             }),
             { click: () => toggleAuto() }
-          )
+          ),
+          renderLockToggle(city, toggleLock)
         )
   );
 };

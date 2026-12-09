@@ -267,13 +267,15 @@ declare global {
       value: [string, number][];
     };
     // `chosen` starts that build and takes the city off Auto; `auto` puts the city on Auto, or takes it off and leaves
-    //  its build as it is (#194).
+    //  its build as it is (#194); `lock` locks its production, so it starts the same again once it's finished, taking
+    //  it off Auto, or unlocks it (#1815).
     ChangeProduction: {
       id: string;
       chosen?: string;
       auto?: boolean;
       // With `auto`, what the city chooses from, under rules with a choice (Civ2's `units` or `improvements`, M2c).
       autoMode?: string;
+      lock?: boolean;
       queue?: QueueEdit;
     };
     ChooseGovernment: {
@@ -297,6 +299,7 @@ declare global {
       auto?: boolean;
       // With `auto`, what the city chooses from, under rules with a choice (Civ2's `units` or `improvements`, M2c).
       autoMode?: string;
+      lock?: boolean;
       queue?: QueueEdit;
     };
     CompleteProduction: {

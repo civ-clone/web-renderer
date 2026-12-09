@@ -52,6 +52,10 @@ i18next.addResources('en', 'notification', {
   'City.building-complete.unit.body':
     '{{- cityBuild.city, cityName}} has completed work on $t({{build._}}.name, { "defaultValue": "{{build._}}", "ns": "unit" })!',
   'City.building-complete.unit.title': 'Building complete!',
+  // A unit that isn't a military one, finished and started again (#1826).
+  'City.building-complete.unit-again.body':
+    '{{- cityBuild.city, cityName}} has completed work on $t({{build._}}.name, { "defaultValue": "{{build._}}", "ns": "unit" }), and carries on building another.',
+  'City.building-complete.unit-again.title': 'Building complete!',
   'City.building-complete.city-improvement.body':
     '{{- cityBuild.city, cityName}} has completed work on $t(Improvement.{{build._}}.name, { "defaultValue": "{{build._}}", "ns": "city" })!',
   'City.building-complete.city-improvement.title': 'Building complete!',

@@ -3,7 +3,7 @@
 // Drives a seeded game with a human `DataTransferClient` over a stub transport. A `SimpleAIClient` for the same player
 // plays the first turn, so the human has a city, and the player is given the advances for a Temple and a Granary. Then
 // the test sends the actions the production picker sends and checks what the city builds, and that the UI is told the
-// city is on Auto.
+// city is on Auto. And the production lock (#1815), which the city screen's lock sends.
 
 // Must stay first: it seeds the engine's random source before any engine module evaluates.
 import { config } from './lib/seed';
@@ -401,6 +401,84 @@ const run = async (): Promise<void> => {
   }
 
   pass('choosing the first queued item takes it from the queue');
+
+  // The lock (#1815): locking takes the city off Auto, and the UI is told the city's locked.
+  const warrior = cityBuild
+    .available()
+    .find((buildItem) => buildItem.item().name === 'Warrior');
+
+  if (!warrior) {
+    fail('the city cannot build Warriors');
+  }
+
+  await send(cityBuild, { chosen: 'Warrior' });
+  cityBuild.setAuto(true);
+  await send(cityBuild, { lock: true });
+
+  if (!cityBuild.locked() || cityBuild.auto()) {
+    fail('the lock action did not lock the city and take it off Auto');
+  }
+
+  if (
+    sentCityBuilds().get(cityBuild.id())?.locked !== true ||
+    sentCityBuilds().get(cityBuild.id())?.auto !== false
+  ) {
+    fail("the patch after the lock action did not tell the UI it's locked");
+  }
+
+  // Locked, a finished unit is started again without asking.
+  finish(cityBuild);
+
+  if (cityBuild.building()?.item() !== warrior!.item() || !cityBuild.locked()) {
+    fail(
+      `a locked city followed its Warriors with ${
+        cityBuild.building()?.item().name ?? 'nothing'
+      }`
+    );
+  }
+
+  // Unlocked, it asks again, as a person's city does after a unit as the game starts (#1813).
+  await send(cityBuild, { lock: false });
+
+  if (
+    cityBuild.locked() ||
+    sentCityBuilds().get(cityBuild.id())?.locked !== false
+  ) {
+    fail('unlocking did not unlock the city, or the UI was not told');
+  }
+
+  finish(cityBuild);
+
+  if (cityBuild.building() !== null) {
+    fail(
+      `an unlocked city followed its Warriors with ${
+        cityBuild.building()?.item().name
+      }`
+    );
+  }
+
+  // An improvement can't be built twice: the lock goes once it's finished, and the city is left to its player.
+  const improvement = cityBuild
+    .available()
+    .find((buildItem) => !isUnit(buildItem))!;
+
+  await send(cityBuild, { chosen: improvement.item().name });
+  await send(cityBuild, { lock: true });
+  finish(cityBuild);
+
+  if (cityBuild.locked() || cityBuild.building() !== null) {
+    fail(
+      `a locked city that finished ${
+        improvement.item().name
+      } kept its lock, or chose ${
+        cityBuild.building()?.item().name ?? 'nothing'
+      }`
+    );
+  }
+
+  pass(
+    'the lock takes the city off Auto, starts a finished unit again, and goes once an improvement is finished; unlocked, the city asks'
+  );
 
   console.log(`PASS autoProduction (${checks.join('; ')})`);
 

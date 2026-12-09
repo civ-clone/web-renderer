@@ -353,6 +353,85 @@ const run = async (): Promise<void> => {
     [true, true, true, true]
   );
 
+  // The production lock (#1815): offered only while the city builds a unit, the only kind of item it can build again, or
+  //  is still locked; pressed while it's locked, with a marker beside the build then. A press, or L, sends it.
+  const lockButton = (): HTMLButtonElement | null =>
+      screen.element().querySelector('.build-actions button.lock'),
+    lockMarker = (): Element | null =>
+      screen.element().querySelector('.build header .lock-marker'),
+    building = (locked: boolean, unit = true): CityData => {
+      const city = cityData(['S-3', 'S-5']);
+
+      Object.assign(city.build, {
+        building: {
+          _: 'BuildItem',
+          item: unit
+            ? { _: 'Warrior', __: ['Warrior', 'Unit'] }
+            : { _: 'Temple', __: ['Temple'] },
+        },
+        cost: { value: 40 },
+        locked,
+      });
+
+      return city;
+    };
+
+  focused = document.body;
+  update(cityData(['S-3', 'S-5']));
+
+  const nothingBuilt = lockButton();
+
+  update(building(false, false));
+  sent = [];
+  key(screen.element(), 'l');
+
+  const anImprovement = [lockButton(), sent.length];
+
+  update(building(true, false));
+
+  const stillLocked = lockButton() !== null;
+
+  update(building(false));
+
+  const unlocked = [
+    lockButton()?.getAttribute('aria-pressed'),
+    lockButton()?.getAttribute('aria-label'),
+    lockMarker() !== null,
+  ];
+
+  sent = [];
+  lockButton()?.click();
+  key(screen.element(), 'l');
+
+  const pressed = sent.map(({ name, ...rest }) => [name, rest]);
+
+  update(building(true));
+
+  expect(
+    'the lock: none while nothing is built, nor for an improvement, where L does nothing, unless it is still locked; for a unit unpressed, named, with no marker, and a press or L locks it; locked, pressed, with the marker',
+    [
+      nothingBuilt,
+      anImprovement,
+      stillLocked,
+      unlocked,
+      pressed,
+      lockButton()?.getAttribute('aria-pressed'),
+      lockMarker()?.getAttribute('aria-label'),
+    ],
+    [
+      null,
+      [null, 0],
+      true,
+      ['false', 'City.Build.lock', false],
+      [
+        ['ChangeProduction', { id: 'CityBuild-1', lock: true }],
+        ['ChangeProduction', { id: 'CityBuild-1', lock: true }],
+      ],
+      'true',
+      'City.Build.lock-marker',
+    ]
+  );
+
   focused = document.body;
   update(cityData(['S-3', 'S-5']));
 

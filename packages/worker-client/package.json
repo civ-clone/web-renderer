@@ -25,6 +25,8 @@
     "@civ-clone/base-science-age": "^0.1.0",
     "@civ-clone/base-unit-action-establish-embassy": "^0.1.0",
     "@civ-clone/base-unit-action-steal-technology": "^0.1.0",
+    "@civ-clone/base-unit-trait-founds-cities": "^0.1.0",
+    "@civ-clone/base-unit-trait-non-combatant": "^0.1.0",
     "@civ-clone/core-ai-client": "^0.1.3",
     "@civ-clone/core-city": "^0.1.26",
     "@civ-clone/core-city-build": "^0.1.25",

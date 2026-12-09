@@ -176,7 +176,7 @@ i18next.addResources('en', 'ruleset', {
   'civ1-enhanced.units-dont-repeat.name':
     'A city that finishes a unit asks what to build next',
   'civ1-enhanced.units-dont-repeat.description':
-    'In the original, a city keeps building the same unit, whatever it is, until you change it.',
+    'In the original, a city keeps building the same unit, whatever it is, until you change it. Whichever you choose, you can have a city carry on by locking its production.',
 });
 
 // The eight ages (#1076), one for each research tier, named for what each tier holds: `.name` within a sentence, and

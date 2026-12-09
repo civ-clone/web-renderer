@@ -577,6 +577,8 @@
     "@civ-clone/base-unit-action-steal-technology": "^0.1.0",
     "@civ-clone/base-unit-agent": "^0.1.2",
     "@civ-clone/base-unit-fuel": "^0.1.1",
+    "@civ-clone/base-unit-trait-founds-cities": "^0.1.0",
+    "@civ-clone/base-unit-trait-non-combatant": "^0.1.0",
     "@civ-clone/base-unit-trait-paradrop": "^0.1.0",
     "@civ-clone/base-unit-veteran-promotion": "^0.1.0",
     "@civ-clone/base-wonder": "^0.1.1",
