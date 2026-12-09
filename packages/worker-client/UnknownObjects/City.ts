@@ -3,6 +3,11 @@ import DataObject from '@civ-clone/core-data-object/DataObject';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import { workerRules } from '../workerRules';
+import {
+  ForeignValue,
+  contributedForeignCityFields,
+  plainData,
+} from '../contributions';
 import { instance as cityGrowthRegistryInstance } from '@civ-clone/core-city-growth/CityGrowthRegistry';
 
 export class City extends DataObject {
@@ -21,6 +26,9 @@ export class City extends DataObject {
   // Whether it's drawn walled, under rules that say (#688), as last seen: v474.05 reads the walls as they are now, which
   //  tells the player of walls built since they last saw it.
   #walled: boolean | null = null;
+  // What the plugins show of it (#1819), by key: read when its size is (when it's seen, and when rules that draw a
+  //  city's style or walls redraw a rival's), never as it is sent.
+  #contributed = new Map<string, ForeignValue>();
 
   constructor(
     name: string,
@@ -92,6 +100,34 @@ export class City extends DataObject {
     return this.#walled;
   }
 
+  // Each key a plugin shows (#1819), as a key of its own, read as its size is, and copied as plain data, so that it stays as it was
+  //  when read until it is read again. `contribute` has refused a key the city has already. A plugin's failure to say
+  //  is its own: the field shows what it last did (nothing, the first time), and the city goes on being sent.
+  #setContributed(city: CoreCity): void {
+    Object.entries(contributedForeignCityFields()).forEach(([key, valueOf]) => {
+      let value: ForeignValue = this.#contributed.get(key) ?? null;
+
+      try {
+        value = plainData(valueOf(city));
+      } catch (error) {
+        console.error(
+          `A plugin couldn't say what '${key}' another player's city shows:`,
+          error
+        );
+      }
+
+      if (!this.#contributed.has(key)) {
+        Object.defineProperty(this, key, {
+          value: (): ForeignValue | undefined => this.#contributed.get(key),
+        });
+        // A key of its own, which `keys()` can't know of: no plugin's field is in the class's type.
+        this.addKey(key as keyof this);
+      }
+
+      this.#contributed.set(key, value);
+    });
+  }
+
   static fromCity(city: CoreCity): City {
     const cityGrowth = cityGrowthRegistryInstance.getByCity(city);
 
@@ -106,6 +142,7 @@ export class City extends DataObject {
 
     unknownCity.#setStyle(city);
     unknownCity.#setWalled(city);
+    unknownCity.#setContributed(city);
 
     return unknownCity;
   }
@@ -149,7 +186,33 @@ export class City extends DataObject {
     this.#civilDisorderDeclared = workerRules().civilDisorder(city);
     this.#setStyle(city);
     this.#setWalled(city);
+    this.#setContributed(city);
   }
 }
+
+/**
+ * Whether a plugin can show `key` on another player's city (#1819): a plain name, starting with a lower-case letter, so
+ *  never a data object's own field (`_keys`, `_id`) nor what a city is sent as (`_`, `__`), and none the city has of
+ *  its own or may, nor an object's.
+ */
+export const reservedCityKey = (key: string): boolean =>
+  !/^[a-z][A-Za-z0-9]*$/.test(key) ||
+  [
+    'civilDisorderDeclared',
+    'growth',
+    'originalPlayer',
+    'style',
+    'walled',
+    'addKey',
+    'allTransient',
+    'id',
+    'keys',
+    'sourceClass',
+    'stateKeys',
+    'toPlainObject',
+    ...Object.getOwnPropertyNames(City.prototype),
+    ...Object.getOwnPropertyNames(DataObject.prototype),
+    ...Object.getOwnPropertyNames(Object.prototype),
+  ].includes(key);
 
 export default City;

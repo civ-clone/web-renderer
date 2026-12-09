@@ -1,6 +1,7 @@
 // Acting on what the UI sends on `action` (#449), moved out of `DataTransferClient`: Reassign Workers and End Turn,
 //  then the player's action it names, found by name and value id and handed to the first handler in `actionHandlers()`
-//  it is an instance of: the ones every rule set shares, then the rule set's own (#865). Says whether the turn is over.
+//  it is an instance of: the ones every rule set shares, then the rule set's own (#865), then the plugins' (#1819). Says
+//  whether the turn is over.
 
 import {
   ActiveUnit,
@@ -11,6 +12,7 @@ import {
   CityBuild,
 } from '@civ-clone/core-city-build/PlayerActions';
 import { PlayerActionType, workerRules } from '../workerRules';
+import { contributedActionHandlers } from '../contributions';
 import { handleActiveUnit, handleInactiveUnit } from './actions/unit';
 import {
   handleAdjustTradeRates,
@@ -50,10 +52,12 @@ export const sharedActionHandlers: [PlayerActionType, ActionHandler<any>][] = [
   [LaunchSpaceship, handleLaunchSpaceship],
 ];
 
-// Those, then the rule set's own (#865), which its worker rules hand in.
+// Those, then the rule set's own (#865), which its worker rules hand in, then the plugins' own (#1819), each of which
+//  acts on actions nothing before it does (`contribute` refuses one that would never be reached).
 export const actionHandlers = (): [PlayerActionType, ActionHandler<any>][] => [
   ...sharedActionHandlers,
   ...workerRules().actionHandlers,
+  ...contributedActionHandlers(),
 ];
 
 // The player's action the UI means: the one of that name whose value has that id (none, for an action with no value).

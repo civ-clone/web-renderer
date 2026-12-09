@@ -1,0 +1,12 @@
+{
+  "name": "@civ-clone/ui-test-plugin",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A test-only UI package (#1819), for tests/engine/workerContributions.ts. Never installed: nothing in node_modules points here, so civ.one's plugin list never has it.",
+  "civ-clone": {
+    "when": ["@civ-clone/core-city"],
+    "ui": {
+      "worker": "./worker.ts"
+    }
+  }
+}

@@ -55,7 +55,10 @@ export type Composition = {
   also: string[];
   /** Every plugin of the game and its version: the set's, the add-ons' and the rest. */
   manifest: PluginManifest;
-  /** Imports them all, the set's first and in its own order, then its worker rules. Once is enough. */
+  /**
+   * Imports them all, the set's first and in its own order, then its worker rules, then the worker part of each UI
+   *  package the game has (#1819). Once is enough.
+   */
   load: () => Promise<unknown>;
 };
 
@@ -81,6 +84,11 @@ export type Plugins = {
 
 /** The sets as `buildPluginList.js` writes them: what each loads, in order, and a loader for each plugin. */
 export type PluginSetData = {
+  /**
+   * The UI packages with a worker part (#1819), in name order: each is part of any game that has every package it
+   *  waits for (`when`), and its part (`worker`, a loader's name) is loaded after the set's worker rules.
+   */
+  ui?: { name: string; when: string[]; worker: string }[];
   loaders: { [name: string]: () => Promise<unknown> };
   sets: {
     id: string;
@@ -149,6 +157,11 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
           }),
         Promise.resolve()
       ),
+    // The worker parts of the UI packages a game that has `present` has (#1819), in name order.
+    uiWorkers = (present: Set<string>): string[] =>
+      (data.ui ?? [])
+        .filter(({ when }) => when.every((name) => present.has(name)))
+        .map(({ worker }) => worker),
     sets = data.sets.map(
       ({
         id,
@@ -158,6 +171,7 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
         tilesets,
         original,
         manifest,
+        has,
       }): PluginSet => {
         let loading: Promise<unknown> | null = null;
 
@@ -169,7 +183,11 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
           original: typeof original === 'string' ? original : null,
           load: (): Promise<unknown> => {
             if (loading === null) {
-              loading = importAll(id, [...plugins, rules]);
+              loading = importAll(id, [
+                ...plugins,
+                rules,
+                ...uiWorkers(new Set([...plugins, ...(has ?? [])])),
+              ]);
             }
 
             return loading;
@@ -363,6 +381,7 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
             ...details.plugins,
             ...extras,
             details.rules,
+            ...uiWorkers(present),
           ]);
         }
 
