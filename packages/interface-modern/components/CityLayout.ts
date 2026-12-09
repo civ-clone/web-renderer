@@ -46,12 +46,16 @@ import {
   queuedHold,
   turnsLeft,
 } from '@civ-clone/ui-client/lib/cityTurns';
-import { h } from '@civ-clone/ui-widgets/lib/html';
+import { escape, h } from '@civ-clone/ui-widgets/lib/html';
 import instanceOf from '@civ-clone/ui-client/lib/instanceOf';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import { openUnitSelection } from '@civ-clone/ui-city/components/choices';
 import progressBar from '@civ-clone/ui-component-progress-bar/ProgressBar';
 import { reduceKnownYield } from '@civ-clone/ui-client/lib/yieldMap';
+import {
+  CitySectionColumn,
+  drawCitySections,
+} from '@civ-clone/ui-city/components/lib/citySections';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import unitLabel from '@civ-clone/ui-hud/lib/unitLabel';
@@ -573,6 +577,20 @@ const renderCentre = (city: CityData, context: CityScreenContext): Node[] => {
   return [opening, map];
 };
 
+// A game's plugins' sections (#166), after the screen's own in their column.
+const renderPluginSections = (
+  city: CityData,
+  context: CityScreenContext,
+  column: CitySectionColumn
+): HTMLElement[] =>
+  drawCitySections(city, context, column).map(({ content, id, title }) => {
+    const element = section(escape(title), content);
+
+    element.dataset.citySection = id;
+
+    return element;
+  });
+
 /** The new city screen (#746), for `City`'s `layout`. */
 export const cityLayout: CityLayout = {
   render: (city, context) =>
@@ -588,14 +606,16 @@ export const cityLayout: CityLayout = {
             renderYields(city, { labelled: true })
           ),
           renderTradeRoutes(city),
-          renderUnits(city, context)
+          renderUnits(city, context),
+          ...renderPluginSections(city, context, 'yields')
         ),
         s('<div class="ui-city-centre"></div>', ...renderCentre(city, context)),
         s(
           '<div class="ui-city-right"></div>',
           renderProduction(city, context),
           renderImprovements(city, context),
-          renderWonders(city, context)
+          renderWonders(city, context),
+          ...renderPluginSections(city, context, 'production')
         )
       ),
       context.readOnly ? '' : renderCityButtons(context)
