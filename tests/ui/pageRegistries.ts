@@ -1,0 +1,372 @@
+// The page's registries (#166): a registry refuses a name it has, and takes out only what it added; a game's scope
+//  takes out all it added when the game is left, and refuses more after; the player actions' built-in placements; and
+//  a test plugin's action, registered through a game's scope in one call, reaches the panels, the Next Turn queue and
+//  `createAction` without any of them knowing of it, and is gone, leaving the built-in ones as they were, once the game
+//  is left. A component that fails leaves the panel standing.
+
+// Must stay first: the components read `document` as they load.
+import './lib/dom';
+
+import { GameScope, Registry } from '@civ-clone/ui-platform/lib/registry';
+import {
+  createAction,
+  playerActionComponents,
+  registerPlayerAction,
+} from '@civ-clone/ui-hud/components/Actions';
+import Action from '@civ-clone/ui-hud/components/Actions/Action';
+import MapPortal from '@civ-clone/ui-map/MapPortal';
+import { PlayerAction } from '@civ-clone/ui-protocol/types';
+import Transport from '@civ-clone/ui-client/Transport';
+import nextTurnQueue from '@civ-clone/ui-client/lib/nextTurnQueue';
+import partitionActions from '@civ-clone/ui-client/lib/playerActionPanels';
+import playerActions from '@civ-clone/ui-client/lib/playerActions';
+
+const failures: string[] = [];
+let checks = 0,
+  finished = false;
+
+const check = (description: string, passed: boolean): void => {
+  checks++;
+
+  if (!passed) {
+    failures.push(description);
+  }
+};
+
+const throws = (run: () => unknown): string | null => {
+  try {
+    run();
+  } catch (error) {
+    return (error as Error).message;
+  }
+
+  return null;
+};
+
+// A suite that stops before its checks would otherwise pass in silence (#473).
+process.on('exit', (code: number): void => {
+  if (code === 0 && !finished) {
+    process.stderr.write(
+      `FAIL pageRegistries: stopped after ${checks} checks\n`
+    );
+    process.exitCode = 1;
+  }
+});
+
+const action = (_: string, id: string = _) =>
+    ({ _, id, value: null } as unknown as PlayerAction),
+  ids = (actions: PlayerAction[]) => actions.map(({ _ }) => _).join(),
+  portal = {} as MapPortal,
+  transport = {} as Transport,
+  // What the console is told, by level, while `run` runs.
+  logged = (run: () => void): { log: string[]; error: string[] } => {
+    const seen = { log: [] as string[], error: [] as string[] },
+      { log, error } = console;
+
+    console.log = (...args: unknown[]) => seen.log.push(args.join(' '));
+    console.error = (...args: unknown[]) => seen.error.push(args.join(' '));
+
+    try {
+      run();
+    } finally {
+      console.log = log;
+      console.error = error;
+    }
+
+    return seen;
+  };
+
+// A registry: a name it has is refused, and taking one out takes out only what that registration added.
+{
+  const registry = new Registry<number>('number'),
+    unregister = registry.register('one', 1);
+
+  registry.register('two', 2);
+
+  check(
+    'a name a registry has is refused',
+    throws(() => registry.register('one', 11)) ===
+      "There is a number 'one' already."
+  );
+  check('the refused entry leaves the first', registry.get('one') === 1);
+  check(
+    'the entries are in the order they were registered',
+    registry
+      .entries()
+      .map(([name]) => name)
+      .join() === 'one,two'
+  );
+
+  unregister();
+  registry.register('one', 111);
+  unregister();
+
+  check(
+    "an old registration's unregister leaves a new one under the name",
+    registry.get('one') === 111
+  );
+
+  const same = { same: true },
+    shared = new Registry<object>('object'),
+    old = shared.register('same', same);
+
+  old();
+  shared.register('same', same);
+  old();
+
+  check(
+    "an old registration's unregister leaves a new one of the same entry",
+    shared.get('same') === same
+  );
+
+  const checked = new Registry<number>('number', (entry, name) => {
+    if (entry < 0) {
+      throw new TypeError(`${name} is negative.`);
+    }
+  });
+
+  check(
+    "an entry the registry's check refuses is refused, adding nothing",
+    throws(() => checked.register('minus', -1)) === 'minus is negative.' &&
+      !checked.has('minus')
+  );
+}
+
+// A game's scope: all it added goes as the game is left, and it adds nothing after.
+{
+  const registry = new Registry<string>('word'),
+    scope = new GameScope();
+
+  registry.register('built-in', 'kept');
+  scope.register(registry, 'first', 'a');
+  scope.register(registry, 'second', 'b');
+  scope.dispose();
+
+  check(
+    'leaving the game takes out what its scope added, and only that (' +
+      registry
+        .entries()
+        .map(([name]) => name)
+        .join() +
+      ')',
+    registry
+      .entries()
+      .map(([name]) => name)
+      .join() === 'built-in'
+  );
+  check(
+    'a scope left adds no more',
+    throws(() => scope.register(registry, 'late', 'c')) !== null &&
+      !registry.has('late')
+  );
+  check('a scope left says so', scope.disposed());
+}
+
+// The built-in placements, as the panels and the queue had them before the registry.
+const builtIn = playerActions.entries().map(([name]) => name),
+  builtInComponents = playerActionComponents.entries().map(([name]) => name);
+
+check(
+  `the primary panel's built-in order (${ids(
+    partitionActions(
+      ['EndTurn', 'CityBuild', 'ChooseResearch', 'CivilDisorder'].map((name) =>
+        action(name)
+      ),
+      [action('Notice')],
+      false
+    ).primary
+  )})`,
+  ids(
+    partitionActions(
+      ['EndTurn', 'CityBuild', 'ChooseResearch', 'CivilDisorder'].map((name) =>
+        action(name)
+      ),
+      [action('Notice')],
+      false
+    ).primary
+  ) === 'Notice,CivilDisorder,CityBuild,ChooseResearch,EndTurn'
+);
+check(
+  'every built-in action with a component has a placement',
+  builtInComponents.every((name) => playerActions.has(name))
+);
+
+// A test plugin's action, registered through a game's scope in one call.
+class FixtureBlessCity extends Action {}
+
+const scope = new GameScope();
+
+registerPlayerAction(scope, 'FixtureBlessCity', {
+  panel: 'primary',
+  priority: 70,
+  queue: 25,
+  component: (playerAction, { transport }) =>
+    new FixtureBlessCity(playerAction, transport),
+});
+
+{
+  const { primary, secondary } = partitionActions(
+    [
+      action('EndTurn'),
+      action('FixtureBlessCity'),
+      action('CityBuild'),
+      action('ChooseResearch'),
+    ],
+    [],
+    false
+  );
+
+  check(
+    `the plugin's action takes its place in the primary panel (${ids(
+      primary
+    )})`,
+    ids(primary) === 'CityBuild,FixtureBlessCity,ChooseResearch,EndTurn'
+  );
+  check("the plugin's action isn't secondary", ids(secondary) === '');
+
+  const queue = nextTurnQueue(primary, [action('ActiveUnit')], false);
+
+  check(
+    `the plugin's action takes its place in the Next Turn queue (${queue
+      .map((item) => (item.kind === 'units' ? 'units' : item.action._))
+      .join()})`,
+    queue
+      .map((item) => (item.kind === 'units' ? 'units' : item.action._))
+      .join() === 'ChooseResearch,FixtureBlessCity,CityBuild,units,EndTurn'
+  );
+  check(
+    "the plugin's component draws its action",
+    createAction(action('FixtureBlessCity'), portal, transport) instanceof
+      FixtureBlessCity
+  );
+}
+
+// Refused, adding neither half: a name either registry has already.
+check(
+  'a built-in name is refused',
+  throws(() =>
+    registerPlayerAction(scope, 'EndTurn', {
+      panel: 'secondary',
+      component: (playerAction) => new Action(playerAction, transport),
+    })
+  ) === "There is a player action 'EndTurn' already."
+);
+check(
+  "the refused name leaves the built-in's placement",
+  playerActions.get('EndTurn')?.panel === 'primary'
+);
+check(
+  "a plugin's name is refused a second time",
+  throws(() =>
+    registerPlayerAction(scope, 'FixtureBlessCity', {
+      panel: 'secondary',
+      component: (playerAction) => new Action(playerAction, transport),
+    })
+  ) !== null && playerActions.get('FixtureBlessCity')?.priority === 70
+);
+
+// A placement or component that isn't one is refused, adding neither.
+for (const [description, entry] of [
+  ['an unknown panel', { panel: 'sidebar' }],
+  ['a priority that is no number', { panel: 'primary', priority: 'high' }],
+  ['a queued action off the primary panel', { panel: 'secondary', queue: 5 }],
+  ['a primary action with no place in the queue', { panel: 'primary' }],
+  ['a component that is no function', { panel: 'secondary', component: 1 }],
+] as [string, object][]) {
+  check(
+    `${description} is refused, adding neither`,
+    throws(() =>
+      registerPlayerAction(scope, 'FixtureMisplaced', {
+        component: (playerAction: PlayerAction) =>
+          new Action(playerAction, transport),
+        ...entry,
+      } as unknown as Parameters<typeof registerPlayerAction>[2])
+    ) !== null &&
+      !playerActions.has('FixtureMisplaced') &&
+      !playerActionComponents.has('FixtureMisplaced')
+  );
+}
+
+// A component that fails is logged and left out; the actions beside it are drawn.
+{
+  registerPlayerAction(scope, 'FixtureThrows', {
+    panel: 'secondary',
+    component: () => {
+      throw new Error('broken');
+    },
+  });
+  registerPlayerAction(scope, 'FixtureNoAction', {
+    panel: 'secondary',
+    component: () => ({} as Action),
+  });
+
+  let thrown: Action | null = null,
+    noAction: Action | null = null;
+
+  const seen = logged(() => {
+    thrown = createAction(action('FixtureThrows'), portal, transport);
+    noAction = createAction(action('FixtureNoAction'), portal, transport);
+  });
+
+  check(
+    'a component that throws draws nothing',
+    thrown === null && seen.error.some((line) => line.includes('broken'))
+  );
+  check(
+    'a component that makes no action draws nothing',
+    noAction === null &&
+      seen.error.some((line) => line.includes('FixtureNoAction'))
+  );
+}
+
+// Handled elsewhere: nothing, and nothing said; not known: nothing, and said.
+{
+  let elsewhere: Action | null = null,
+    unknown: Action | null = null;
+
+  const seen = logged(() => {
+    elsewhere = createAction(action('ActiveUnit'), portal, transport);
+    unknown = createAction(action('FixtureUnknown'), portal, transport);
+  });
+
+  check('an action handled elsewhere draws nothing', elsewhere === null);
+  check(
+    `only the unknown action is told of (${seen.log.join('; ')})`,
+    unknown === null && seen.log.join() === 'need to handle FixtureUnknown'
+  );
+}
+
+// Leaving the game: the plugin's action is gone, and the built-in ones are as they were.
+scope.dispose();
+
+check(
+  "leaving the game takes the plugin's placements out",
+  playerActions
+    .entries()
+    .map(([name]) => name)
+    .join() === builtIn.join()
+);
+check(
+  "leaving the game takes the plugin's components out",
+  playerActionComponents
+    .entries()
+    .map(([name]) => name)
+    .join() === builtInComponents.join()
+);
+check(
+  "the plugin's action goes back to the secondary panel, as any not known",
+  ids(partitionActions([action('FixtureBlessCity')], [], false).secondary) ===
+    'FixtureBlessCity'
+);
+
+finished = true;
+
+if (failures.length > 0) {
+  process.stderr.write(
+    `FAIL pageRegistries (${failures.length} of ${checks} checks)\n` +
+      failures.map((failure) => `  - ${failure}\n`).join('')
+  );
+  process.exit(1);
+}
+
+process.stdout.write(`PASS pageRegistries (${checks} checks)\n`);

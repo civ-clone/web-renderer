@@ -1,24 +1,17 @@
+import playerActions, { unitsInQueue } from './playerActions';
 import { PlayerAction } from '@civ-clone/ui-protocol/types';
 
-// What the Next Turn button (#702) goes through, in order: the questions the engine is waiting on, then the units
-//  awaiting orders (as one item), then the standing notices, then End turn, which the engine offers only once nothing
-//  it must have is left. Pure, so the button and the tests share it.
+// What the Next Turn button (#702) goes through, in the order the player-action registry gives (#166): the questions
+//  the engine is waiting on, then the units awaiting orders (as one item), then the standing notices, then End turn,
+//  which the engine offers only once nothing it must have is left. Pure, so the button and the tests share it.
 
 export type NextTurnItem =
   | { id: string; kind: 'action'; action: PlayerAction }
   | { id: 'units'; kind: 'units'; count: number };
 
-const order = [
-  'ChooseGovernment',
-  'ChooseResearch',
-  'CityBuild',
-  // The units go here.
-  'CivilDisorder',
-  'Notice',
-  'EndTurn',
-];
-
-const unitsAt = order.indexOf('CivilDisorder');
+// Each action's place, as the player-action registry gives it (#166); none for one that isn't queued.
+const placeOf = (action: PlayerAction): number | undefined =>
+  playerActions.get(action._)?.queue;
 
 // What an item is, across a turn's rebuilds: an action's own id is new each time the engine sends the list again, so
 //  it's the kind and what it's about (the city, the research) instead. A notice's id is its own, and kept. Shared with
@@ -41,11 +34,11 @@ export const nextTurnQueue = (
     return [];
   }
 
-  const rank = (item: NextTurnItem) =>
-      item.kind === 'units' ? unitsAt - 0.5 : order.indexOf(item.action._),
+  const rank = (item: NextTurnItem): number =>
+      item.kind === 'units' ? unitsInQueue : placeOf(item.action)!,
     units = playerActions.filter((action) => action?._ === 'ActiveUnit').length,
     items: NextTurnItem[] = primary
-      .filter((action) => order.includes(action._))
+      .filter((action) => placeOf(action) !== undefined)
       .map((action) => ({ id: actionKey(action), kind: 'action', action }));
 
   if (units > 0) {

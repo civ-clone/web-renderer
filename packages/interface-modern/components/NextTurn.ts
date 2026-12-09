@@ -8,7 +8,10 @@ import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { TransportTranslatedNotice } from '@civ-clone/ui-protocol/Transport';
 import button from '@civ-clone/ui-component-button/button';
-import { createAction } from '@civ-clone/ui-hud/components/Actions';
+import {
+  createAction,
+  playerActionComponents,
+} from '@civ-clone/ui-hud/components/Actions';
 import endTurn from '@civ-clone/ui-client/lib/endTurn';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
 import { setNoticeCategory } from './lib/noticeCategory';
@@ -77,7 +80,13 @@ export class NextTurn extends Element {
       this.#turn = turn;
     }
 
-    const items = queue.filter((item) => !this.#seen.has(item.id)),
+    // Only what can be drawn: a plugin's action with nothing to draw it would hold the button on an item it can't
+    //  press (#166).
+    const items = queue.filter(
+        (item) =>
+          !this.#seen.has(item.id) &&
+          (item.kind !== 'action' || playerActionComponents.has(item.action._))
+      ),
       current = this.#items[this.#index]?.id ?? null,
       kept = items.findIndex((item) => item.id === current);
 
@@ -145,7 +154,17 @@ export class NextTurn extends Element {
       return;
     }
 
-    this.#action(item)?.activate();
+    const action = this.#action(item);
+
+    // One that failed to draw (`createAction` has said why) is gone from the queue, rather than a button that does
+    //  nothing.
+    if (action === null) {
+      this.#drop(item.id);
+
+      return;
+    }
+
+    action.activate();
 
     // Seen, and gone from the queue for the turn: opening a notice's window dismisses it, and civil disorder stays an
     //  action until it's put right, and doesn't hold up the turn. Now, as nothing the engine sends may follow.
