@@ -405,8 +405,8 @@ from there. Between them and 0 A.D.'s, every unit type in Civ1's and Civ2's rule
 lists every work it's made from, with its author, its licence and a link: the art credits list (D3). Paratroopers are
 drawn once, under their canopy, as tall as a Knight. Each model takes its owner's colour on one part (a coat, a sail, a
 band along a hull, the wingtips). Still to do:
-- **Textures:** 512 and 1024 px each, where 0 A.D.'s pack each part at no more than 128 px, so about 163 MB on the GPU
-  before mipmaps, with the owner's colours' masks: smaller, or KTX2;
+- **Textures: done.** They were 512 and 1024 px each, about 163 MB on the GPU before mipmaps; halved in the sets
+  themselves (6.4, spec §9.4), they look the same on the map, and the map's within its memory budget at every quality;
 - **Poses: done.** The Riflemen, Explorers, Spies, Partisans and Marines, and the Fanatics, stood in an A-pose.
   They're posed with their arms at their sides in the sets' own files, which needed nothing here;
 - **Clips, first part: done** (spec §10, "As built, third part"). A model's rigged copy, in its set's manifest, is
@@ -812,7 +812,7 @@ the land.
 | 6.1 | Light: shadow map steadied, neutral tone mapping, its choice in Options (all done). No cascades, sky, height haze or ambient occlusion (spec §9.3). |
 | 6.2 | Quality presets, the first-game benchmark, the stats overlay; the budget (spec §9.4) measured on a Civ2 large map. Done: it's over the budget revealed and zoomed right out, and in memory, which 6.3 takes up. |
 | 6.3 | Speed: building meshes and scatter in a worker if the main thread misses frames (it did while a whole world was built: a chunk's made over several frames instead, which was enough, so no worker; spec §9.4); level of detail on far chunks (done for the land). Memory: what's laid on the land given to the card in under half (done; spec §9.4). |
-| 6.4 | Art: hosted model sets in the library, each under its own licence, chosen over the built-in set's placeholders (spec §10); licences and attribution shown on each set and in the art credits list. Changing the model set mid-game hands the game over to a new page (spec §11). |
+| 6.4 | Art: hosted model sets in the library, each under its own licence, chosen over the built-in set's placeholders (spec §10); licences and attribution shown on each set and in the art credits list. Changing the model set mid-game hands the game over to a new page (spec §11). Done: the sets ship and are drawn, their licences and credits in the library, and their textures halved to fit the memory budget (spec §9.4). The sets aren't chosen between (each draws what the one before it doesn't), so a change mid-game waits on there being a choice; M7's change of map hands over as that would. |
 
 ---
 

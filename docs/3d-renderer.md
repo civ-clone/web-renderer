@@ -3436,8 +3436,12 @@ debug mode.
     been in sight, the page holds no more than it did. Where the card loses what it had and is given its context
     again (`webglcontextrestored`), three.js gives it everything again from what's kept, so what's laid on the land
     is made again for it first (`giveOverlay`).
-  - The pictures are next: 148 MB of the 181 is 63 of the hosted sets' models' own, 1,024 or 512 texels square and
-    not packed, which 6.4's packing (§10, KTX2) is for.
+  - The pictures were next: 148 MB of the 181 was 63 of the hosted sets' models' own, 1,024 or 512 texels square.
+    The map draws a person under 200 device pixels tall, so the realistic sets' textures were halved in the sets
+    themselves (2026-12-09, `tools/halve.py` in each, run once: 512 and 256 texels, the owner's colours' masks with
+    them), and the models look the same at that size and at twice it. The pictures are about 70 MB now, and the
+    whole is about 315 MB at Medium and 507 at High: within the budget at each. KTX2 (§10) would save more, with a
+    decoder in the bundle and the loader taking a glTF extension it refuses now; it isn't needed for the budget.
 - **Where it stands** (2026-12-08, a hex world at turn 225, an M2 Pro, 1880 by 800 at 2 device pixels, the
   production build), panning:
 
@@ -3512,7 +3516,8 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
 "params": { … } }`, naming one of the built-in set's generators (a figure, a ship, a vehicle, an aircraft, a
   building, a Wonder's placeholder). The validator refuses `generate` in any other set.
 
-- **Files:** glTF binary (`.glb`). Textures compressed with KTX2 (Basis), with mesh compression where it's worth it.
+- **Files:** glTF binary (`.glb`), its textures as JPEG and PNG, no bigger than the map needs (512 texels square, 256
+  for a person, §9.4). KTX2 (Basis) and mesh compression would make them smaller still, but aren't needed yet.
 - **Hosted sets:** built into `dist/sets/<id>/`, hashed by content, fetched when a 3D game starts.
 - **The built-in set** (MIT) holds only what's made by code: the land, the cities, and plain placeholders for units
   and Wonders (D3). Third-party models come as hosted sets of their own, each under its own licence, and are chosen
@@ -3619,7 +3624,7 @@ mix(owner, white, alpha)`. An owner's colour darker than `TINT_FLOOR` (a luminan
   - 12 drawing specials: three horses, a bison, a caribou, a fox, a tuna, gold quartz, ironstone, a mulberry for silk,
     a grapevine for wine and a derrick for a swamp's oil;
   - 11 drawing Wonders (§7.6);
-  - about 18.4 MB in all, and 10.4 MB more for the rigged copies of those that have clips.
+  - about 15.5 MB in all, and 9.3 MB more for the rigged copies of those that have clips (2026-12-09, textures halved).
 
 - **Realistic units adapted from their authors'**
   ([civ-clone/models-realistic-by](https://github.com/civ-clone/models-realistic-by), CC BY 4.0, from Sketchfab, but
@@ -3632,7 +3637,7 @@ mix(owner, white, alpha)`. An owner's colour darker than `TINT_FLOOR` (a luminan
     pile for a grassland's shield, crystals for gems, a banana for fruit, coal, a date palm for an oasis and a pumpjack
     for oil;
   - 10 drawing Wonders (§7.6);
-  - about 17.3 MB in all, and 2.4 MB more for the rigged copies of those that have clips.
+  - about 14.1 MB in all, and 3.7 MB more for the rigged copies of those that have clips (2026-12-09, textures halved).
 
   The realistic ones are reduced from far finer models, each to a few thousand triangles, with its colours baked into
   one texture (JPEG, 512 px for people and 1024 px for the rest), and a second, of up to 512 px, where a prop was put in
