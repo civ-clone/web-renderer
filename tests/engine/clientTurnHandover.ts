@@ -243,6 +243,11 @@ const actionContext: any = {
       record('talkToPlayersMet');
       patches.flush();
     },
+    // As `Talks#talkAfterAction`: the talks with those met, after the talks under way.
+    async talkAfterAction(): Promise<void> {
+      await this.pending;
+      await this.talkToPlayersMet();
+    },
   },
   cities: { getBy: () => [], getByPlayer: () => [] },
   cityImprovements: { getByCity: () => [] },
@@ -361,16 +366,17 @@ const run = async (): Promise<void> => {
     'patches.unit@0',
     // Its flush held: no gameDataPatch here.
     'talkToPlayersMet@1',
-    'patches.unit@2',
-    'patches.city@2',
-    'patches.city@2',
-    'patches.onTiles@2',
-    'settled(false)@3',
-    'patches.playerStateChanged(state)@4',
-    'patches.actions@4',
-    'gameDataPatch@4',
-    'actionHandled@4',
-    'unitHalted(unit-1)@4',
+    // A microtask after it: those talks are a link of the client's chain of talks (`talkAfterAction`, #1804).
+    'patches.unit@3',
+    'patches.city@3',
+    'patches.city@3',
+    'patches.onTiles@3',
+    'settled(false)@4',
+    'patches.playerStateChanged(state)@5',
+    'patches.actions@5',
+    'gameDataPatch@5',
+    'actionHandled@5',
+    'unitHalted(unit-1)@5',
   ]);
 
   // End Turn: one patch, `actionHandled` and `turnEnded`, and the turn is over 10 ms later.

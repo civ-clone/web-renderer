@@ -26,10 +26,11 @@ export const handleActiveUnit: ActionHandler<ActiveUnit> = async (
   action,
   playerAction
 ) => {
-  // Talks open as the turn was handed over are finished first: what they settle says what the unit may then do, so an
-  //  order sent while they are open is read once they are over, and can't take a city that is being talked about
-  //  (#733).
-  if (ctx.talks.underWay) {
+  // Talks under way are finished first: what they settle says what the unit may then do, so an order sent while they
+  //  are open is read once they are over, and can't take a city that is being talked about (#733). Those begun by
+  //  another unit's move too (#1804). Waited for until none is left: another order's talks may begin while this one
+  //  waits.
+  while (ctx.talks.underWay) {
     await ctx.talks.pending;
   }
 
@@ -76,9 +77,8 @@ export const handleActiveUnit: ActionHandler<ActiveUnit> = async (
     actionToPerform!.perform();
   }
 
-  await ctx.talks.pending;
-
-  await ctx.talks.talkToPlayersMet();
+  // Any talks the move began (`talkAfterAction`), after those already under way.
+  await ctx.talks.talkAfterAction();
 
   // What the action changed (#411): the unit, the cities that support it before and after, and what of ours is on
   //  the square it acted from, the square it acted on, and the square it is on now. A Caravan that helped build a

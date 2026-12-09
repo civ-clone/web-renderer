@@ -243,6 +243,27 @@ export class Talks {
     this.#talks.then(settled, settled);
   }
 
+  // The talks with the players a unit of ours met as it acted (`talkToPlayersMet`), as a link of `#talks`, so they are
+  //  under way (`underWay`) for as long as they are open, and an order sent meanwhile waits for them (#1804). Only from
+  //  outside the chain: the hand-over calls `talkToPlayersMet` from inside a link of its own, and would wait on itself.
+  //  With nobody met, nothing is added, and what's waited for is the chain as it is.
+  talkAfterAction(): Promise<void> {
+    if (this.#metOnTheWay.size === 0) {
+      return this.#talks;
+    }
+
+    this.#talks = this.#talks
+      .then(() => this.talkToPlayersMet())
+      .then(
+        () => {},
+        (error) => console.error(error)
+      );
+
+    this.#countUntilSettled();
+
+    return this.#talks;
+  }
+
   // Offers talks with each player a unit of ours has moved next to since the last time (`#metOnTheWay`), if they may
   //  talk now (`MayNegotiate`).
   //  Answers the players talked to.

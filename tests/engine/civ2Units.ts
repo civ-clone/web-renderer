@@ -246,7 +246,7 @@ const run = async (): Promise<void> => {
           patches: { unit: () => {}, city: () => {}, onTiles: () => {} },
           talks: {
             pending: Promise.resolve(),
-            talkToPlayersMet: async () => {},
+            talkAfterAction: async () => {},
           },
         } as any,
         { unitAction: 'Paradrop', target: target.id() },
@@ -472,7 +472,7 @@ const run = async (): Promise<void> => {
         },
         talks: {
           pending: Promise.resolve(),
-          talkToPlayersMet: async () => {},
+          talkAfterAction: async () => {},
         },
       } as any,
       {

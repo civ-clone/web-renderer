@@ -221,7 +221,7 @@ const patchesCalls: string[] = [],
         unit: () => patchesCalls.push('unit'),
       },
       actions: new ActionsState(),
-      talks: { pending: Promise.resolve(), talkToPlayersMet: async () => {} },
+      talks: { pending: Promise.resolve(), talkAfterAction: async () => {} },
       cities: { getBy: () => [], getByPlayer: () => [] },
       cityImprovements: { getByCity: () => [] },
       playerTreasuries: { getBy: () => [] },
@@ -339,6 +339,14 @@ const tile = { id: () => 'tile' },
     record(sent.length === before ? 'held' : 'not-held');
   };
 
+// As `Talks#talkAfterAction`: the talks with those met, after the talks under way.
+const talkAfterAction = async function (this: {
+  pending: Promise<void>;
+}): Promise<void> {
+  await this.pending;
+  await talkToPlayersMet();
+};
+
 ['unit', 'city', 'onTiles'].forEach((name) => {
   (patches as any)[name] = () => record(`patches.${name}`);
 });
@@ -384,17 +392,19 @@ const moved = {
 //  patched as below: the action is performed at once, the talks under way are waited for, the talks with the players
 //  met offered a microtask later with flushes still held, what the action changed queued a microtask after that, and
 //  the hold let go two after that.
+// What changed is queued a microtask later than at 1c64f77: the talks with those met are a link of the client's chain
+//  of talks now (`Talks#talkAfterAction`, #1804), one promise more to settle.
 const activeUnitTicks = [
     'perform@0',
     'pending@0',
     'talkToPlayersMet@1',
     'held@1',
-    'patches.unit@2',
-    'patches.city@2',
-    'patches.city@2',
-    'patches.onTiles@2',
-    'settled(false)@3',
-    'released@4',
+    'patches.unit@3',
+    'patches.city@3',
+    'patches.city@3',
+    'patches.onTiles@3',
+    'settled(false)@4',
+    'released@5',
   ],
   inactiveUnitTicks = [
     'perform(Activate)@0',
@@ -416,7 +426,7 @@ const run = async (): Promise<void> => {
 
         return Promise.resolve();
       },
-      talkToPlayersMet,
+      talkAfterAction,
     } as any,
     view: stubView(() => player, {
       getByTile: () => null,
@@ -449,7 +459,7 @@ const run = async (): Promise<void> => {
 
   const waiting = patches.hold(() =>
     handleAction(
-      { ...ctx, talks: { pending: talksUnderWay, talkToPlayersMet } as any },
+      { ...ctx, talks: { pending: talksUnderWay, talkAfterAction } as any },
       moved
     )
   );
@@ -482,6 +492,12 @@ const run = async (): Promise<void> => {
   const openTalks = new Promise<void>((resolve) => {
     finishOpenTalks = resolve;
   });
+  // Under way until they are over: the handler waits for as long as it is told so.
+  let openTalksUnderWay = true;
+
+  openTalks.then(() => {
+    openTalksUnderWay = false;
+  });
 
   player.actions = () => [new ActiveUnit(player, unit)];
   events.length = 0;
@@ -490,7 +506,13 @@ const run = async (): Promise<void> => {
     handleAction(
       {
         ...ctx,
-        talks: { pending: openTalks, talkToPlayersMet, underWay: true } as any,
+        talks: {
+          pending: openTalks,
+          talkAfterAction,
+          get underWay() {
+            return openTalksUnderWay;
+          },
+        } as any,
       },
       moved
     )
@@ -511,6 +533,69 @@ const run = async (): Promise<void> => {
     ['perform', 'talkToPlayersMet']
   );
 
+  // Talks begun by a move (#1804): with the client's own `Talks`, a second order sent while they are open does nothing
+  //  until they are over, as one sent while the hand-over's are.
+  class HeldTalks extends Talks {
+    end = (): void => {};
+
+    async talkToPlayersMet(): Promise<any[]> {
+      // As the client's: those met are talked to once.
+      this.metOnTheWay.clear();
+      record('talks open');
+
+      await new Promise<void>((resolve) => {
+        this.end = resolve;
+      });
+
+      record('talks over');
+
+      return [];
+    }
+  }
+
+  const heldTalks = new HeldTalks({} as any),
+    meeting: any = {
+      ...unit,
+      id: () => 'unit-2',
+      actions: () => [
+        {
+          sourceClass: () => ({ name: 'Move' }),
+          perform: () => {
+            record('perform(meets)');
+            heldTalks.metOnTheWay.add(player as any);
+          },
+        },
+      ],
+    },
+    talksCtx = { ...ctx, talks: heldTalks as any };
+
+  player.actions = () => [
+    new ActiveUnit(player, meeting),
+    new ActiveUnit(player, unit),
+  ];
+  events.length = 0;
+
+  const meets = handleAction(talksCtx, { ...moved, id: 'unit-2' });
+
+  await new Promise((resolve) => setTimeout(resolve, 5));
+
+  const second = handleAction(talksCtx, moved);
+
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  expect(
+    "an order sent while another's move has talks open does nothing until they are over",
+    untimed(events.splice(0)).filter((event) => !event.startsWith('patches.')),
+    ['perform(meets)', 'talks open']
+  );
+
+  heldTalks.end();
+  await Promise.all([meets, second]);
+  expect(
+    'and is carried out once they are',
+    untimed(events.splice(0)).filter((event) => !event.startsWith('patches.')),
+    ['talks over', 'perform']
+  );
+
   // Through the client, as the action listener calls it: its `handleAction` settles when the handler does.
   Object.defineProperty(Talks.prototype, 'pending', {
     get() {
@@ -520,6 +605,7 @@ const run = async (): Promise<void> => {
     },
   });
   (Talks.prototype as any).talkToPlayersMet = talkToPlayersMet;
+  (Talks.prototype as any).talkAfterAction = talkAfterAction;
   ['unit', 'city', 'onTiles'].forEach((name) => {
     (PlayerPatches.prototype as any)[name] = function () {
       record(`patches.${name}`);
