@@ -42,4 +42,66 @@ export const whileOpen = (): (() => boolean) => {
   return (): boolean => left === opened;
 };
 
+/** Something the main menu offers that isn't the menu's own to know of, each word read as the menu is built. */
+export type MainMenuExtra = {
+  name: string;
+  label: () => string;
+  /** The key that does the same, as one letter. */
+  hotkey: () => string;
+  action: () => void;
+};
+
+const extras: MainMenuExtra[] = [];
+
+/** Has the main menu offer `extra` whenever it offers a new game, from the next time it is built. */
+export const addMainMenuExtra = (extra: MainMenuExtra): void => {
+  if (!extras.some(({ name }) => name === extra.name)) {
+    extras.push(extra);
+  }
+};
+
+export const mainMenuExtras = (): MainMenuExtra[] => [...extras];
+
+let newGame: (() => void) | null = null;
+
+const newGameListeners = new Set<() => void>();
+
+/** The way to ask which new game to start, while the menu that asks is up. Returns what withdraws it, if it is still the way. */
+export const provideNewGame = (ask: (() => void) | null): (() => void) => {
+  const changed = (newGame === null) !== (ask === null);
+
+  newGame = ask;
+
+  if (changed) {
+    [...newGameListeners].forEach((listener) => listener());
+  }
+
+  return (): void => {
+    if (newGame === ask && ask !== null) {
+      newGame = null;
+
+      [...newGameListeners].forEach((listener) => listener());
+    }
+  };
+};
+
+/** Whether a menu is up that can be asked for a new game. */
+export const canOpenNewGame = (): boolean => newGame !== null;
+
+/** Calls `listener` whenever a way to a new game comes or goes. Returns what stops it. */
+export const onNewGameWay = (listener: () => void): (() => void) => {
+  newGameListeners.add(listener);
+
+  return (): void => void newGameListeners.delete(listener);
+};
+
+/** Asks which new game to start, as the menu's own item does. Whether there was a menu to ask. */
+export const openNewGame = (): boolean => {
+  const ask = newGame;
+
+  ask?.();
+
+  return ask !== null;
+};
+
 export default returnToMainMenu;

@@ -81,9 +81,13 @@ export class DataTransferClient extends Client implements IClient {
     {
       automationEnabled = false,
       readOnly = false,
+      remote = false,
       view: givenView,
     }: {
       automationEnabled?: boolean;
+      // A player whose page is somewhere else (#162), and isn't trusted with the game as the host's own page is: no
+      //  cheats, and no retiring or keeping playing, which end or go on with the game for everyone.
+      remote?: boolean;
       // Whose game the client sends (#613): the player's own view unless the observer gives it one of several
       //  civilisations, or of the whole map, with this player as its primary.
       view?: View;
@@ -172,7 +176,7 @@ export class DataTransferClient extends Client implements IClient {
       this.#disposers.push(() => engineInstance.off(event, listener));
     };
 
-    if (!readOnly) {
+    if (!readOnly && !remote) {
       this.#disposers.push(registerCheats(transport, this.#context));
     }
 
@@ -229,7 +233,9 @@ export class DataTransferClient extends Client implements IClient {
     });
 
     this.#disposers.push(
-      registerGameEnd(engineInstance, this.#context, { readOnly })
+      registerGameEnd(engineInstance, this.#context, {
+        readOnly: readOnly || remote,
+      })
     );
 
     // A view of nobody's own (the whole map, #613) has nobody to be told: the notices are the primary player's.
@@ -261,6 +267,36 @@ export class DataTransferClient extends Client implements IClient {
     this.#disposers.splice(0).forEach((dispose) => dispose());
     this.#choicePrompt.cancel();
     this.#turnHandover.dispose();
+  }
+
+  /**
+   * Whoever played this seat has gone (#162): the computer plays it from here, the rest of a turn under way and the
+   * answer to anything they were being asked included, so that nobody else is kept waiting on them. Undone with
+   * `setAutomationEnabled(false)` when they are back.
+   */
+  leave(): void {
+    this.#context.automation.setEnabled(true);
+    this.#choicePrompt.abandon();
+    this.#turnHandover.playOut();
+  }
+
+  /**
+   * The player somewhere else is here, or here again at a page that knows nothing of the game (#162): theirs to play,
+   * with the game as it stands when there is one (`game`), and whatever they were being asked.
+   */
+  arrive(game: boolean): void {
+    if (this.#disposed) {
+      return;
+    }
+
+    this.#context.automation.setEnabled(false);
+
+    if (game) {
+      this.#turnHandover.sendInitialData();
+      this.#turnHandover.sendTurnState();
+    }
+
+    this.#choicePrompt.askAgain();
   }
 
   setAutomationEnabled(enabled: boolean): void {
@@ -314,6 +350,19 @@ export class DataTransferClient extends Client implements IClient {
     }
 
     this.#turnHandover.sendInitialData();
+  }
+
+  /**
+   * The game, for a player somewhere else, as soon as there is one to send (#162), and that the turn isn't theirs yet:
+   * their page would otherwise take orders nobody is listening for, and wait on answers that never come.
+   */
+  greet(): void {
+    if (this.#disposed) {
+      return;
+    }
+
+    this.#turnHandover.sendInitialData();
+    this.#turnHandover.sendTurnState();
   }
 
   /**

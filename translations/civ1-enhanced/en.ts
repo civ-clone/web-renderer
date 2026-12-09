@@ -172,7 +172,7 @@ i18next.addResources('en', 'ruleset', {
   'civ1-enhanced.new-cities-build-nothing.name':
     'A new city builds nothing until you choose',
   'civ1-enhanced.new-cities-build-nothing.description':
-    'In the original, a city you found starts building a defender: Militia, Musketeers once you know Gunpowder, or Riflemen once you know Conscription.',
+    'In the original, a city you found starts building a defender: Warriors, Musketmen once you know Gunpowder, or Riflemen once you know Conscription.',
   'civ1-enhanced.units-dont-repeat.name':
     'A city that finishes a unit asks what to build next',
   'civ1-enhanced.units-dont-repeat.description':

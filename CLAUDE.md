@@ -26,6 +26,9 @@ So write each message for a player when you commit, not at release time. Once co
   - Medium findings are fixed before going on.
   - Low findings may be raised as issues instead.
   - Merging is blocked until every review thread is resolved.
+  - `main` asks for a code owner's approval too. Once the reviews above are done and CI is green on the exact head,
+    merge with `gh pr merge --squash --admin --match-head-commit <sha>`: you act as me, so there is nobody else to
+    approve. `--admin` is for that approval only, never to pass a failing check or an unresolved thread.
 - **Write as dom111.** You act as my account, so PRs, issues, comments and docs speak in the first person and don't
   refer to me in the third person.
 - **Don't avoid bumping dependencies.** When a bump makes the work easier or better, weigh it against the cost of

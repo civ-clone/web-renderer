@@ -1,5 +1,7 @@
 import Client from '@civ-clone/core-client/Client';
 import DataTransferClient from './DataTransferClient';
+import RemoteSeatTransport from './RemoteSeatTransport';
+import { REMOTE_SEATS, RemoteInbound } from '@civ-clone/ui-protocol/lib/remote';
 import Player from '@civ-clone/core-player/Player';
 import { SaveGame } from '@civ-clone/core-save-game/SaveGame';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
@@ -80,6 +82,16 @@ export class Game implements IGame {
   //  that the clients of a game before this one in the same worker aren't kept for it.
   #seats: WeakMap<Client, Seat> = new WeakMap();
   #transport: Transport<TransportDataMap>;
+  // The players whose pages are somewhere else (#162), by the name the host's page gives each: who is connected, to
+  //  be seated when a game starts, and then each one's own transport and the client that plays their seat.
+  #remoteSeats: string[] = [];
+  #remotes: Map<
+    string,
+    { transport: RemoteSeatTransport; client: DataTransferClient }
+  > = new Map();
+  // Whether this game's remote players have been sent it yet: they are sent it as its first turn starts, not at their
+  //  own first turn, which may be a long while after.
+  #remotesGreeted: boolean = false;
 
   // The rules this game can be played with, which the worker's entry hands in (#825), and the set of them it is (#668):
   //  fixed by the first thing that needs them, as plugins can't be unloaded.
@@ -105,6 +117,9 @@ export class Game implements IGame {
 
     transport.receive('start', (): void => this.#startReceived());
     transport.receive('setOption', (option): void => this.#setOption(option));
+    transport.receive('remote', (envelope): void =>
+      this.#remoteReceived(envelope)
+    );
 
     this.#answerCivilopedia();
     this.#answerOptions();
@@ -200,9 +215,12 @@ export class Game implements IGame {
 
     // The turn and whose turn it is, for the line along the top of the page (#588). Bound here, with the sign of life,
     //  so a loaded game says so too, where `bindEvents` only runs for a new one.
-    engine.on('turn:start', (turn: number): void =>
-      this.#transport.send('notification', turnProgress(turn))
-    );
+    engine.on('turn:start', (turn: number): void => {
+      this.#transport.send('notification', turnProgress(turn));
+      this.#remotes.forEach(({ transport }) =>
+        transport.send('notification', turnProgress(turn))
+      );
+    });
 
     engine.on('player:turn-start', (player: Player | null): void => {
       if (!player) {
@@ -210,6 +228,26 @@ export class Game implements IGame {
 
         return;
       }
+
+      // The game, for each player somewhere else, as soon as there is one to send (#162). Then whose turn it is, read
+      //  as each of them.
+      if (!this.#remotesGreeted) {
+        this.#remotesGreeted = true;
+        this.#remotes.forEach(({ client }) => client.greet());
+      }
+
+      this.#remotes.forEach(({ client, transport }) => {
+        const notice = playerProgress(
+          player,
+          client.player(),
+          (reader: Player, other: Player): boolean =>
+            hasMet(reader, other, registries)
+        );
+
+        if (notice !== null) {
+          transport.send('notification', notice);
+        }
+      });
 
       // Read as the local player, or as the observer's view, which may know everyone (#613).
       const notice = playerProgress(
@@ -467,6 +505,15 @@ export class Game implements IGame {
 
   // The page's `setOption`: one engine option, or the local player's automation.
   #setOption({ name, value }: { name: string; value: any }): void {
+    // Who is connected from somewhere else (#162), for the next game to seat: not one of the engine's options.
+    if (name === REMOTE_SEATS) {
+      this.#remoteSeats = Array.isArray(value)
+        ? value.filter((id): id is string => typeof id === 'string')
+        : [];
+
+      return;
+    }
+
     if (name === 'automateLocalPlayer') {
       this.#automateLocalPlayer = !!value;
       this.#localPlayerClient?.setAutomationEnabled(this.#automateLocalPlayer);
@@ -485,17 +532,25 @@ export class Game implements IGame {
     engine.setOption(name, value);
   }
 
-  // What the civilopedia asks for.
-  #answerCivilopedia(): void {
+  // What the civilopedia asks for: of the page at the keyboard, and of the page of a player somewhere else (#162),
+  //  for whom an entry's effects are as they stand for that player.
+  #answerCivilopedia(
+    transport: Pick<
+      Transport<TransportDataMap>,
+      'receive' | 'reply' | 'send'
+    > = this.#transport,
+    asking: () => Player | null = () =>
+      this.#localPlayerClient?.player() ?? null
+  ): void {
     // What the ruleset's things need, make obsolete and are replaced by, for the civilopedia (#37, #183).
-    answer(this.#transport, 'getRequirements', () => requirementsData());
+    answer(transport, 'getRequirements', () => requirementsData());
 
     // Every entry the civilopedia shows, with the requirement entries about it and a unit's numbers (#183).
-    answer(this.#transport, 'getCivilopedia', () => civilopediaData());
+    answer(transport, 'getCivilopedia', () => civilopediaData());
 
-    // An entry's effects as they stand for the player at the keyboard (#1310): none for an observer or before a game.
-    answer(this.#transport, 'getCivilopediaInForce', (key: string) => {
-      const player = this.#localPlayerClient?.player() ?? null;
+    // An entry's effects as they stand for the player asking (#1310): none for an observer or before a game.
+    answer(transport, 'getCivilopediaInForce', (key: string) => {
+      const player = asking();
 
       return player === null
         ? null
@@ -618,14 +673,16 @@ export class Game implements IGame {
   // Every seat resolved before any player exists (#604): a seat that can't be filled stops the game before it starts,
   //  and says why, rather than leaving a partly set up game running (#470).
   #resolveSeats(): ResolvedSeat[] {
-    const seats = seatsFromOptions(
-        engine.option('seats'),
-        engine.option('players')
+    const seats = this.#withRemoteSeats(
+        seatsFromOptions(engine.option('seats'), engine.option('players'))
       ),
       taken: TakenCivilizations = new Set();
 
     if (
-      seats.filter((seat: Seat): boolean => seat.kind === 'human').length > 1
+      seats.filter(
+        (seat: Seat): boolean =>
+          seat.kind === 'human' && seat.remote === undefined
+      ).length > 1
     ) {
       throw new TypeError(
         'Only one human seat can be played here for now (civ-clone/web-renderer#161).'
@@ -640,6 +697,54 @@ export class Game implements IGame {
 
       return { seat, choice: resolveSeatChoice(seat, defaultGame, taken) };
     });
+  }
+
+  // Each player connected from somewhere else (#162) takes a computer's seat, in order, as that seat was set up:
+  //  its civilization and leader stay as chosen. With more of them than computers, the rest watch nothing and play
+  //  nothing. A seat list that already names remote seats is left as it is.
+  #withRemoteSeats(seats: Seat[]): Seat[] {
+    if (seats.some((seat) => seat.remote !== undefined)) {
+      return seats;
+    }
+
+    const waiting = [...this.#remoteSeats];
+
+    return seats.map((seat: Seat): Seat => {
+      if (seat.kind !== 'computer' || waiting.length === 0) {
+        return seat;
+      }
+
+      const { ai, ...rest } = seat;
+
+      return { ...rest, kind: 'human', remote: waiting.shift() };
+    });
+  }
+
+  // What the host's page passes on from a player somewhere else (#162), or says of them.
+  #remoteReceived(envelope: RemoteInbound): void {
+    const remote = this.#remotes.get(envelope?.seat);
+
+    if (remote === undefined) {
+      return;
+    }
+
+    if ('message' in envelope) {
+      remote.transport.deliver(envelope.message);
+
+      return;
+    }
+
+    if ('gone' in envelope) {
+      remote.client.leave();
+
+      return;
+    }
+
+    // Here, or here again on a page that knows nothing of the game: the game as it stands, and theirs to play again.
+    //  Before the first turn there is no game to send yet, and they are still theirs to play when it comes.
+    if ('here' in envelope) {
+      remote.client.arrive(this.#remotesGreeted);
+    }
   }
 
   // A watched game's computer players give the worker a moment before each turn they take (#607): an all-computer
@@ -667,6 +772,12 @@ export class Game implements IGame {
   //  file always had it.
   #describeClient(client: Client): DescribedClient {
     const seat = this.#seats.get(client);
+
+    // A seat played from somewhere else (#162) is saved as the computer's: a save is loaded by one page, with nobody
+    //  connected to it, and a second human seat is refused there.
+    if (seat?.remote !== undefined) {
+      return { kind: 'ai', module: typeNameOf(SimpleAIClient) };
+    }
 
     return {
       kind: seat?.kind === 'human' ? 'human' : 'ai',
@@ -721,6 +832,22 @@ export class Game implements IGame {
       const AIClientType = this.#aiClientType(seat.ai);
 
       return new (paced ? this.#paced(AIClientType) : AIClientType)(player);
+    }
+
+    // A player somewhere else (#162) has a transport of their own, through the host's page.
+    if (seat.remote !== undefined) {
+      const id = seat.remote,
+        transport = new RemoteSeatTransport((message): void =>
+          this.#transport.send('remote', { seat: id, message })
+        ),
+        client = new DataTransferClient(player, transport, { remote: true });
+
+      this.#remotes.set(id, { transport, client });
+
+      // What the rules say is theirs to read as it is anybody's; what is set up, saved or chosen is the host's.
+      this.#answerCivilopedia(transport, () => client.player());
+
+      return client;
     }
 
     // One human player on this transport until each seat has its own (#161): a second one, in a seat list or a
@@ -844,6 +971,14 @@ export class Game implements IGame {
     }
 
     this.#playing = true;
+
+    // Nobody from the game before this one.
+    this.#remotes.forEach(({ client, transport }) => {
+      client.dispose();
+      transport.dispose();
+    });
+    this.#remotes.clear();
+    this.#remotesGreeted = false;
 
     // No rubble but what this game's cities leave.
     rubbleInstance.clear();

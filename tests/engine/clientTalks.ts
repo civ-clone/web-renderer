@@ -3,6 +3,7 @@
 //  as nothing else would send it (#492), whether the talks end or fail. Then, counted in microtasks (#503), when the
 //  talks a Meet with Leader starts and those the hand-over starts settle for an action that waits for them.
 
+import AIClient from '@civ-clone/core-ai-client/AIClient';
 import ActionsState from '@civ-clone/ui-worker-client/Client/ActionsState';
 import { DataFilter } from '@civ-clone/ui-worker-client/Client/visibilityFilter';
 import { Gold } from '@civ-clone/civ1-city/Yields';
@@ -310,9 +311,15 @@ playerResearchRegistryInstance.register(new PlayerResearch(ours));
         tile: () => ({ getNeighbours: () => [neighbour] }),
       }),
       talkedTo: Player[] = [],
+      // Those played by somebody (#162), and what plays everybody else: a computer player's client.
+      people: Set<Player> = new Set(),
+      computer = Object.create(AIClient.prototype),
       meeting = new Talks({
         player: () => ours,
-        clients: { getByPlayer: () => client },
+        clients: {
+          getByPlayer: (player: Player) =>
+            people.has(player) ? client : computer,
+        },
         interactions: { getByPlayers: () => [], register: (): void => {} },
         patches,
         rules: meetingRules,
@@ -365,6 +372,17 @@ playerResearchRegistryInstance.register(new PlayerResearch(ours));
       'a unit that has moved meets those next door and those the rules add',
       who(),
       ['rival', 'added']
+    );
+
+    // Talks are a computer player's script: with another person they would hold both up (#162).
+    people.add(rival);
+
+    meeting.meetNeighboursOf(unit() as any);
+
+    expect(
+      'another person met is not talked to, and whoever else was met still is',
+      [await meeting.talkToPlayersMet(), who()],
+      [[added], ['added']]
     );
   }
 

@@ -174,6 +174,14 @@ export class NextTurn extends Element {
     this.#draw();
   }
 
+  /** The turn is the player's, said by the game. Said again part-way through a turn (#162), the game has been sent
+   *  whole and is played from there: an End turn or an answer sent before may never have arrived, so End turn is
+   *  offered again, and so is whatever was opened and still waits. Nothing is drawn: the game's data follows. */
+  turnStarted(): void {
+    this.#seen.clear();
+    this.#sent = false;
+  }
+
   /** Who the game is waiting for: the worker's `Game.progress.player` or `Game.progress.unmet-player` notice, which
    *  names only a civilization the player has met (#59). Anything else, or null, says the other civilizations. */
   waitingFor(notice: TransportTranslatedNotice | null): void {

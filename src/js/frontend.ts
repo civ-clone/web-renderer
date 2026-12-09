@@ -14,6 +14,22 @@ import Renderer from '@civ-clone/ui-game/bootstrap';
 import ReplaceableTransport from '@civ-clone/ui-client/ReplaceableTransport';
 import WorkerTransport from '@civ-clone/worker-transport/WorkerTransport';
 import { setBuild } from '@civ-clone/ui-client/lib/build';
+import GuestWorker from '@civ-clone/ui-network/GuestWorker';
+import HostWindow from '@civ-clone/ui-network/components/HostWindow';
+import hostGames from '@civ-clone/ui-network/hostGames';
+import joinGame from '@civ-clone/ui-network/joinGame';
+import {
+  hasGameLink,
+  networkAsked,
+} from '@civ-clone/ui-network/lib/networkAsked';
+import prepareStart from '@civ-clone/ui-client/lib/startPreparation';
+import showStartFailure from '@civ-clone/ui-game/app/startFailure';
+import {
+  addMainMenuExtra,
+  canOpenNewGame,
+  onNewGameWay,
+} from '@civ-clone/ui-client/lib/mainMenu';
+import { t } from 'i18next';
 import { version } from '../../build.json';
 
 // The build's version on the URLs of its own files, as on the page's own script and stylesheet (#476): a
@@ -29,7 +45,7 @@ setBuild({
 
 // One worker plays one set of plugins (#668): a new game with another set gets a new worker, in this one's place, and
 //  is told again what the page told this one (`setOption`: the debug panel's automation).
-const renderer = new Renderer(
+const local = () =>
   new ReplaceableTransport(
     () => {
       const worker = new Worker(versioned('backend.js'));
@@ -44,7 +60,74 @@ const renderer = new Renderer(
       };
     },
     { replay: ['setOption'] }
-  )
-);
+  );
 
-renderer.init();
+// A game played from more than one page (#162), not offered yet: only under `?p2p=1`. Without it nothing here runs,
+//  and the connecting code is never fetched.
+const network = networkAsked(window.location.search),
+  joining = network && hasGameLink(window.location.hash);
+
+if (joining) {
+  // A link to somebody's game: it is played in their page, so this one has no worker. What stands in for it passes
+  //  the page's messages to the host, and holds the game as it arrives until its map's art is ready.
+  const worker = new GuestWorker(prepareStart);
+
+  worker.onFailed = (): void => {
+    showStartFailure(new Error(t('Network.noArt')));
+  };
+
+  new Renderer(
+    new WorkerTransport(worker as unknown as Worker, {
+      rawChannels: ['gameData'],
+      // What it asks is answered between the other players' turns, however long those take.
+      silenceTimeout: null,
+    }),
+    { guest: true }
+  )
+    .init()
+    .then(() =>
+      joinGame(worker, window.location.href, {
+        lost: () => showStartFailure(new Error(t('Network.lost'))),
+      })
+    )
+    .catch((error) => showStartFailure(error));
+} else {
+  const transport = local(),
+    // The room, and the link to it: begun at once, and shown once the menu is up.
+    hosting = network ? hostGames(transport, window.location.href) : null,
+    invite = (): void =>
+      void hosting
+        ?.then((hosted) => HostWindow.show(hosted))
+        .catch((error) => console.error(error));
+
+  if (hosting !== null) {
+    // The way back to the link, from the menu, for as long as it offers a new game.
+    addMainMenuExtra({
+      name: 'network-host',
+      label: () => t('Network.Menu.invite'),
+      hotkey: () => t('Network.Menu.key.invite'),
+      action: invite,
+    });
+  }
+
+  new Renderer(transport).init().then((): void => {
+    if (hosting === null) {
+      return;
+    }
+
+    // Shown over the menu that can start a game, as soon as there is one: not over a save that loaded as the
+    //  page opened.
+    if (canOpenNewGame()) {
+      invite();
+
+      return;
+    }
+
+    const stop = onNewGameWay((): void => {
+      if (canOpenNewGame()) {
+        stop();
+        invite();
+      }
+    });
+  });
+}

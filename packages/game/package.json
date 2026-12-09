@@ -22,6 +22,7 @@
     "@civ-clone/ui-widgets": "workspace:*"
   },
   "exports": {
+    "./app/startFailure": "./app/startFailure.ts",
     "./bootstrap": "./bootstrap.ts"
   },
   "peerDependencies": {

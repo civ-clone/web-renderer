@@ -1,0 +1,1 @@
+{"version":"0.1.0@badb3438","date":"2026-12-09T12:48:06.000Z","localChanges":["chore: work towards network play, not offered yet: under ?p2p=1 a game has a link to send, and whoever opens it plays in a computer player's place from their own browser (#162) (#1798)"],"externalChanges":{}}

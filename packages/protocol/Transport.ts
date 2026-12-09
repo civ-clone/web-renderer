@@ -1,4 +1,5 @@
 import { SeatChanges } from './lib/savedSeats';
+import { RemoteInbound, RemoteOutbound } from './lib/remote';
 import { CheatPlayersResult } from './Requests/CheatPlayers';
 import { CivilizationOption } from './Requests/Civilizations';
 import { ObserverState, ObserverChoice } from './observer';
@@ -220,6 +221,9 @@ declare global {
       }
     >;
     start: TransportData<null, null>;
+    // Everything between a player whose page is somewhere else and their seat in the worker (#162), which goes
+    //  through the host's page (`lib/remote.ts`).
+    remote: TransportData<RemoteOutbound, RemoteInbound>;
     // A request the worker could not answer, so the page's `request` with its id rejects, rather than waiting for good
     //  (#470).
     requestFailed: TransportData<TransportFailure, never>;
