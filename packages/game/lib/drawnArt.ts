@@ -13,7 +13,10 @@ import { CORRUPTION_SPRITE } from '@civ-clone/ui-assets/components/lib/corruptio
 import { groupIcons } from '@civ-clone/ui-assets/lib/groupIcons';
 import { useDrawnSprites } from '@civ-clone/ui-assets/lib/interfaceArt';
 
-/** The interface's name for each sprite drawn in code, and the drawing it is: each group of yields', and corruption's. */
+/**
+ * The interface's name for each sprite drawn in code, and the drawing it is: each group of yields', corruption's, and
+ *  the status bar's suns, from calm to hot (#1806).
+ */
 export const drawnInterfaceSprites = (): [sprite: string, drawing: string][] =>
   [
     ...Object.entries(groupIcons).map(([group, sprite]): [string, string] => [
@@ -21,6 +24,10 @@ export const drawnInterfaceSprites = (): [sprite: string, drawing: string][] =>
       group,
     ]),
     [CORRUPTION_SPRITE, 'Corruption'] as [string, string],
+    ...[0, 25, 50, 75].map((warming): [string, string] => [
+      `status/pollution_${warming}`,
+      `Sun${warming}`,
+    ]),
   ].filter(([, drawing]) => drawsIcon(drawing));
 
 /** Where the asset store keeps the drawing `drawing`: by which drawings these are, so a change of them is a new key. */

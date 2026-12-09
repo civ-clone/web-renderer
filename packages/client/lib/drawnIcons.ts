@@ -3,7 +3,9 @@
 //  outline before its colour, with a dark edge round it, so it reads on light and dark alike, at a token's size on
 //  the map and an icon's in a table: a sheaf for food, a shield for production, a pair of arrows for trade, a coin
 //  for gold, a flask for research, a gem for luxuries, a cloud of smoke for pollution, a frowning face for
-//  unhappiness and a broken coin for corruption. Named as the yields' groups are (`groupIcons`).
+//  unhappiness and a broken coin for corruption. Named as the yields' groups are (`groupIcons`). And the status
+//  bar's sun, for how near the world is to warming (#1806), in four steps from a pale one to a red one with its rays
+//  flaring.
 //
 // Each is drawn in a box one unit across, from its top left, `y` down the page. Imports nothing: the map and the
 //  interface both draw with it.
@@ -381,6 +383,56 @@ const brokenCoin = (context: Context): void => {
   );
 };
 
+// The sun, for how near the world is to warming: `step` 0 to 3, from pale yellow, its rays short, to red, its rays
+//  long, so the steps differ in shape as well as colour.
+const SUNS: [light: string, dark: string, rays: number][] = [
+  ['#fff6c2', '#d8b440', 0.06],
+  ['#ffe27a', '#d98e1c', 0.09],
+  ['#ffb35c', '#c8551a', 0.12],
+  ['#ff8a6a', '#a8231b', 0.15],
+];
+
+const sun =
+  (step: number) =>
+  (context: Context): void => {
+    const [light, dark, rays] = SUNS[step]!,
+      disc = 0.25;
+
+    // Its rays, eight of them, each a point out from its edge, drawn first so the disc is over their feet: in its
+    //  darker colour, their edge thinner than a token's, so a ray isn't all edge.
+    context.lineJoin = 'round';
+    context.beginPath();
+    for (let ray = 0; ray < 8; ray++) {
+      const angle = (ray / 8) * Math.PI * 2 - Math.PI / 2,
+        side = Math.PI / 9;
+
+      context.moveTo(
+        0.5 + Math.cos(angle - side) * (disc - 0.02),
+        0.5 + Math.sin(angle - side) * (disc - 0.02)
+      );
+      context.lineTo(
+        0.5 + Math.cos(angle) * (disc + rays),
+        0.5 + Math.sin(angle) * (disc + rays)
+      );
+      context.lineTo(
+        0.5 + Math.cos(angle + side) * (disc - 0.02),
+        0.5 + Math.sin(angle + side) * (disc - 0.02)
+      );
+      context.closePath();
+    }
+    context.strokeStyle = EDGE;
+    context.lineWidth = EDGE_WIDTH;
+    context.stroke();
+    context.fillStyle = dark;
+    context.fill();
+    solid(
+      context,
+      () => context.arc(0.5, 0.5, disc, 0, Math.PI * 2),
+      light,
+      dark
+    );
+  };
+
 const drawings: { [name: string]: (context: Context) => void } = {
   Food: sheaf,
   Production: shield,
@@ -391,6 +443,10 @@ const drawings: { [name: string]: (context: Context) => void } = {
   Pollution: smoke,
   Unhappiness: frown,
   Corruption: brokenCoin,
+  Sun0: sun(0),
+  Sun25: sun(1),
+  Sun50: sun(2),
+  Sun75: sun(3),
 };
 
 /** The names of what's drawn here. */
