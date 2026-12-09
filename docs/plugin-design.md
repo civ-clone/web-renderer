@@ -357,6 +357,11 @@ Built so far:
   60. A plugin's stat draws its own pill from the player (`statPill` does the drawing); one that fails is logged and
   left out. The built-in ones are still drawn by `PlayerDetails` from the totals they share, and only take their place
   from the registry. The Science and Trade pills open their reports through `openReport`, with the reports' own keys.
+- **City screen sections.** A plugin adds a section to the city screen through `citySections` in
+  `@civ-clone/ui-city/components/lib/citySections`: a `column` (`yields` or `production`), an `order`, a `title(city)`
+  and a `render(city, context)` that draws what goes under it, or nothing. The modern screen puts it at the foot of
+  that column, with its own section heading; the classic screen puts all of them under its details, after the trade
+  routes. One that fails is logged and left out.
 
 ## 8. Yields, the Civilopedia and art (#1820, #1821, #1822)
 

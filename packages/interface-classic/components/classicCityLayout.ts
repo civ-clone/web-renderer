@@ -9,6 +9,7 @@ import {
 } from '@civ-clone/ui-protocol/types';
 import {
   CityLayout,
+  CityScreenContext,
   describeBuy,
   renderBuildProgress,
   renderHeldNote,
@@ -39,6 +40,7 @@ import Transport from '@civ-clone/ui-client/Transport';
 import Unit from '@civ-clone/ui-hud/components/Unit';
 import UnitSelectionWindow from './UnitSelectionWindow';
 import { h } from '@civ-clone/ui-widgets/lib/html';
+import { drawCitySections } from '@civ-clone/ui-city/components/lib/citySections';
 import instanceOf from '@civ-clone/ui-client/lib/instanceOf';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import { reduceKnownYield } from '@civ-clone/ui-client/lib/yieldMap';
@@ -266,7 +268,9 @@ const renderBuild = (
     ) => void,
     changeSpecialist: (specialist: Specialist) => void,
     readOnly: boolean,
-    cityActions: Node | string = ''
+    cityActions: Node | string = '',
+    // For a game's plugins' sections (#166).
+    context: CityScreenContext | null = null
   ) => {
     return s(
       '<div class="city-screen"></div>',
@@ -294,7 +298,8 @@ const renderBuild = (
           s(
             '<div class="info"></div>',
             renderGarrisonedUnits(city, portal, transport, readOnly),
-            renderTradeRoutes(city)
+            renderTradeRoutes(city),
+            ...(context ? renderPluginSections(city, context) : [])
           )
         ),
         renderBuild(
@@ -309,6 +314,19 @@ const renderBuild = (
       cityActions
     );
   },
+  // A game's plugins' sections (#166), each with its heading as the garrison's has, under the city's details.
+  renderPluginSections = (city: CityData, context: CityScreenContext): Node[] =>
+    drawCitySections(city, context).map(({ content, id, title }) => {
+      const element = s(
+        '<div class="city-plugin-section"><header></header></div>',
+        content
+      );
+
+      element.querySelector('header')!.textContent = title;
+      element.dataset.citySection = id;
+
+      return element;
+    }),
   // The player's other cities, either side of this one (#678), and renaming it (#676). With one city there is nowhere
   //  to step to, and the buttons do nothing: the list is read when one is pressed, as a city can be gained or lost
   //  while the screen is open.
@@ -348,7 +366,8 @@ export const classicCityLayout: CityLayout = {
       context.sellImprovement,
       context.changeSpecialist,
       context.readOnly,
-      context.readOnly ? '' : renderCityActions(context.step, context.rename)
+      context.readOnly ? '' : renderCityActions(context.step, context.rename),
+      context
     ),
   window: {
     canResize: true,

@@ -21,6 +21,7 @@
     "./components/FindCity": "./components/FindCity.ts",
     "./components/choices": "./components/choices.ts",
     "./components/lib/cityParts": "./components/lib/cityParts.ts",
+    "./components/lib/citySections": "./components/lib/citySections.ts",
     "./components/lib/cityYields": "./components/lib/cityYields.ts",
     "./components/openCity": "./components/openCity.ts"
   },

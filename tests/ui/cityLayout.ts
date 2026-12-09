@@ -16,6 +16,11 @@ import './lib/grids';
 import './lib/artPacks';
 
 import City from '@civ-clone/ui-city/components/City';
+import citySections, {
+  CitySection,
+} from '@civ-clone/ui-city/components/lib/citySections';
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import { s } from '@dom111/element';
 import classicCityLayout from '@civ-clone/ui-interface-classic/components/classicCityLayout';
 import modernCityLayout from '@civ-clone/ui-interface-modern/components/CityLayout';
 import { City as CityData, GameData } from '@civ-clone/ui-protocol/types';
@@ -2016,6 +2021,137 @@ const run = async (): Promise<void> => {
         [width * 3, `${width * 2.5}px`],
         [width * 3, `${width * 3}px`],
       ]
+    );
+  }
+
+  // A game's plugin's sections (#166): drawn in their column under the modern layout, under the details under the
+  //  classic one, with their heading as text; one with nothing to show, or that fails, left out; all gone when the
+  //  game is left.
+  {
+    const scope = new GameScope(),
+      drawn = (layout: typeof classicCityLayout) => {
+        const window = new City(
+            cityData('City-G', 'Nineveh'),
+            portal,
+            transport,
+            {
+              layout,
+            }
+          ),
+          element = window.element(),
+          found = Array.from(
+            element.querySelectorAll<HTMLElement>('[data-city-section]')
+          ).map(
+            (section) =>
+              `${section.dataset.citySection}:${
+                section.parentElement!.className.split(' ')[0]
+              }:${section.querySelector('h3, header')!.textContent}:${
+                section.querySelector('.fixture-content')?.textContent
+              }`
+          );
+
+        window.close();
+
+        return found;
+      };
+
+    scope.register(citySections, 'fixtureFaith', {
+      column: 'yields',
+      order: 2,
+      title: () => 'Faith & <b>belief</b>',
+      render: (city) => s(`<p class="fixture-content">${city.name.length}</p>`),
+    });
+    scope.register(citySections, 'fixtureHoly', {
+      column: 'production',
+      order: 1,
+      title: () => 'Holy sites',
+      render: () => s('<p class="fixture-content">none</p>'),
+    });
+    scope.register(citySections, 'fixtureFirst', {
+      column: 'yields',
+      order: 1,
+      title: () => 'First',
+      render: () => s('<p class="fixture-content">1</p>'),
+    });
+    scope.register(citySections, 'fixtureNothing', {
+      column: 'yields',
+      order: 3,
+      title: () => 'Nothing',
+      render: () => null,
+    });
+    scope.register(citySections, 'fixtureBroken', {
+      column: 'production',
+      order: 0,
+      title: () => 'Broken',
+      render: () => {
+        throw new Error('broken');
+      },
+    });
+
+    const { error } = console,
+      errors: string[] = [];
+
+    console.error = (...args: unknown[]) => errors.push(args.join(' '));
+
+    let modern: string[], classic: string[];
+
+    try {
+      modern = drawn(modernCityLayout);
+      classic = drawn(classicCityLayout);
+    } finally {
+      console.error = error;
+    }
+
+    expect(
+      "the modern screen draws a plugin's sections in their column, in order, the heading as text",
+      modern,
+      [
+        'fixtureFirst:ui-city-left:First:1',
+        'fixtureFaith:ui-city-left:Faith & <b>belief</b>:7',
+        'fixtureHoly:ui-city-right:Holy sites:none',
+      ]
+    );
+    expect(
+      'the classic screen draws them under its details, in order',
+      classic,
+      [
+        'fixtureHoly:info:Holy sites:none',
+        'fixtureFirst:info:First:1',
+        'fixtureFaith:info:Faith & <b>belief</b>:7',
+      ]
+    );
+    expect(
+      'a section that fails is said, under each layout, and left out',
+      errors.filter((line) => line.includes('fixtureBroken')).length,
+      2
+    );
+
+    let refused = 0;
+
+    for (const bad of [
+      { column: 'left', order: 1, title: () => '', render: () => null },
+      { column: 'yields', order: NaN, title: () => '', render: () => null },
+      { column: 'yields', order: 1, render: () => null },
+    ]) {
+      try {
+        scope.register(
+          citySections,
+          `fixtureBad${refused}`,
+          bad as unknown as CitySection
+        );
+      } catch {
+        refused++;
+      }
+    }
+
+    expect('a section with no column, order or title is refused', refused, 3);
+
+    scope.dispose();
+
+    expect(
+      "leaving the game takes the plugin's sections out",
+      [drawn(modernCityLayout), drawn(classicCityLayout)],
+      [[], []]
     );
   }
 
