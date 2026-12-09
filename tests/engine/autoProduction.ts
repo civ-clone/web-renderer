@@ -15,6 +15,7 @@ import ChoiceMeta from '@civ-clone/core-client/ChoiceMeta';
 import City from '@civ-clone/core-city/City';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
+import { workerRules } from '@civ-clone/ui-worker-client/workerRules';
 import Player from '@civ-clone/core-player/Player';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
 import Unit from '@civ-clone/core-unit/Unit';
@@ -418,7 +419,23 @@ const run = async (): Promise<void> => {
     fail('the city did not go on Auto');
   }
 
+  // Taking the city off Auto by locking it tells the rules, as taking it off by hand does, so a ruleset that keeps a mode
+  //  as well as the flag (Civ2's) forgets it. Civ1's has no such hook: one is lent for the lock.
+  const rules = workerRules(),
+    hadHook = rules.autoBuildStopped,
+    stopped: unknown[] = [];
+
+  rules.autoBuildStopped = (stoppedBuild) => stopped.push(stoppedBuild);
+
   await send(cityBuild, { lock: true });
+
+  rules.autoBuildStopped = hadHook;
+
+  if (stopped.length !== 1 || stopped[0] !== cityBuild) {
+    fail(
+      `locking a city on Auto told the rules ${stopped.length} times, not once for it`
+    );
+  }
 
   if (!cityBuild.locked() || cityBuild.auto()) {
     fail('the lock action did not lock the city and take it off Auto');
