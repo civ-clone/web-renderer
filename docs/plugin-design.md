@@ -314,9 +314,9 @@ moved onto it:
 | Player actions       | `createAction`'s switch (`hud/components/Actions.ts`), `playerActionPanels.ts`, `nextTurnQueue.ts` | action's class name, component, whether it is primary, its place in the queue |
 | Unit actions         | `unitActionKeys.ts`, `unitActionIcon.ts`'s switch                                                  | action's class name, key; its picture; label from its translation             |
 | Reports              | `reports.ts`, the menu's literal items, `gameKeys.ts`                                              | id, title key, how to open it, menu group, key                                |
-| City screen sections | none today                                                                                         | id, title key, component, order                                               |
-| HUD player stats     | Gold and Research in `PlayerDetails.ts` and `empire.ts`                                            | id, icon, value from the player's data, tooltip                               |
-| Map layers           | `GamePortal`'s fixed list                                                                          | layer, order, option                                                          |
+| City screen sections | none today                                                                                         | id, column, order, title, what it draws                                       |
+| HUD player stats     | the order of the stats in `PlayerDetails.ts`                                                       | id, order, the pill it draws from the player                                  |
+| Map layers           | `MapView2D`'s fixed list                                                                           | layer, the map's own layer it goes above, order                               |
 
 - **Two lifetimes.** What is built in registers when the page loads and stays. What a plugin registers belongs to the
   game: leaving a game replaces only the worker, not the page, so each registry drops its game-scoped entries when the
@@ -353,15 +353,23 @@ Built so far:
   report's key and a unit order's can't clash either way. Not yet: How to play lists only the built-in reports' keys, a
   plugin's window has no eyebrow key.
 - **HUD player stats.** The top bar's stats take their order from `playerStats` in
-  `@civ-clone/ui-hud/components/PlayerDetails`: research 10, age 20, warming 30, treasury 40, government 50, trade rates
-  60. A plugin's stat draws its own pill from the player (`statPill` does the drawing); one that fails is logged and
-  left out. The built-in ones are still drawn by `PlayerDetails` from the totals they share, and only take their place
+  `@civ-clone/ui-hud/components/PlayerDetails`: research is 10, age 20, warming 30, treasury 40, government 50 and
+  trade rates 60. A plugin's stat draws its own pill from the player (`statPill` does the drawing); one that fails is
+  logged and left out. The built-in ones are still drawn by `PlayerDetails` from the totals they share, and only take their place
   from the registry. The Science and Trade pills open their reports through `openReport`, with the reports' own keys.
 - **City screen sections.** A plugin adds a section to the city screen through `citySections` in
   `@civ-clone/ui-city/components/lib/citySections`: a `column` (`yields` or `production`), an `order`, a `title(city)`
   and a `render(city, context)` that draws what goes under it, or nothing. The modern screen puts it at the foot of
   that column, with its own section heading; the classic screen puts all of them under its details, after the trade
   routes. One that fails is logged and left out.
+- **Map layers.** A plugin adds a layer to the 2D map through `mapLayers` in `@civ-clone/ui-map/lib/mapLayers`: a
+  `layer` (a `Map` subclass, made with the map's world, scale and tile size, drawing its tiles as the map's own layers
+  do), the map's own layer it goes `above` (`landscape`, `fog`, `yields`, `units`, `cities`, `cityNames` or
+  `activeUnit`), and an `order` among plugins' layers above the same one. The map reads the registry when it is made, at
+  the start of a game. A layer that can't be made is logged and left out, as one that fails to draw already was (#32).
+  The 3D map doesn't draw them yet.
+- **Typing.** `GameScope.register` types an entry by its registry (`NoInfer`), so a literal such as `above: 'yields'`
+  is checked against the registry's type instead of widened to `string`.
 
 ## 8. Yields, the Civilopedia and art (#1820, #1821, #1822)
 

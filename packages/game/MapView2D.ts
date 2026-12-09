@@ -19,6 +19,10 @@ import GamePortal from './GamePortal';
 import IntervalHandler from '@civ-clone/ui-client/lib/IntervalHandler';
 import Landscape from '@civ-clone/ui-map/components/Map/Landscape';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
+import {
+  MapLayerPlace,
+  withPluginLayers,
+} from '@civ-clone/ui-map/lib/mapLayers';
 import { Map as MapLayer } from '@civ-clone/ui-map/components/Map';
 import Transport from '@civ-clone/ui-client/Transport';
 import UnitMarker, {
@@ -187,20 +191,29 @@ export class MapView2D implements MapRenderer {
           ),
           tileSize: nativeTileSize(tileset),
         },
-        Landscape,
-        // Never composited onto the map; it rides in the layer list so
-        // `portal.build()` feeds it tile updates like any other layer.
-        overview.layer,
-        Fog,
-        Yields,
-        // A pack whose cities are taller than their tile (Civ2's 64 × 48, #97) has its units drawn over them, so a unit
-        //  in a city stands in front of it, as in Civ2; Civ1's box cities are drawn over their units.
-        ...(tileset.cities.mode === 'styles'
-          ? [Cities, Units]
-          : [Units, Cities]),
-        // The banners, which the classic theme draws as these labels, or the classic labels (#747).
-        this.#cityLabels.layer,
-        ActiveUnit
+        // With a game's plugins' layers, each above the layer it names (#166).
+        ...withPluginLayers([
+          ['landscape', Landscape],
+          // Never composited onto the map; it rides in the layer list so
+          // `portal.build()` feeds it tile updates like any other layer.
+          [null, overview.layer],
+          ['fog', Fog],
+          ['yields', Yields],
+          // A pack whose cities are taller than their tile (Civ2's 64 × 48, #97) has its units drawn over them, so a
+          //  unit in a city stands in front of it, as in Civ2; Civ1's box cities are drawn over their units.
+          ...((tileset.cities.mode === 'styles'
+            ? [
+                ['cities', Cities],
+                ['units', Units],
+              ]
+            : [
+                ['units', Units],
+                ['cities', Cities],
+              ]) as [MapLayerPlace, typeof MapLayer][]),
+          // The banners, which the classic theme draws as these labels, or the classic labels (#747).
+          ['cityNames', this.#cityLabels.layer],
+          ['activeUnit', ActiveUnit],
+        ])
       ),
       overviewMap = portal.getLayer(overview.layer)!,
       activeUnitsMap = portal.getLayer(ActiveUnit) as ActiveUnit;

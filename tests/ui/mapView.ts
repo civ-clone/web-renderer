@@ -16,6 +16,8 @@ import { Tile, Unit, World as WorldData } from '@civ-clone/ui-protocol/types';
 import CityBanners from '@civ-clone/ui-interface-modern/components/CityBanners';
 import MapView2D from '@civ-clone/ui-game/MapView2D';
 import { Map as MapLayer } from '@civ-clone/ui-map/components/Map';
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import mapLayers from '@civ-clone/ui-map/lib/mapLayers';
 import Units from '@civ-clone/ui-map/components/Map/Units';
 import Cities from '@civ-clone/ui-map/components/Map/Cities';
 import { unitMarkerMode } from '@civ-clone/ui-map/components/Map/UnitMarker';
@@ -1297,6 +1299,156 @@ applyInterface('classic', null);
 
   chooseMapTileset('square', '');
   artView.dispose();
+}
+
+// A game's plugin's layers (#166): each made with the map and stacked just above the layer it names, in order; one
+//  that can't be made said and left out; all gone from a map made once the game is left.
+{
+  class FixtureFaith extends MapLayer {}
+  class FixtureFirst extends MapLayer {}
+  class FixtureOverCities extends MapLayer {}
+  class FixtureCitiesBelow extends Cities {}
+  class FixtureBroken extends MapLayer {
+    constructor(...args: ConstructorParameters<typeof MapLayer>) {
+      super(...args);
+
+      throw new Error('broken');
+    }
+  }
+
+  const scope = new GameScope(),
+    view = () =>
+      new MapView2D({
+        activateUnit: () => {},
+        cityOpener: playerCityOpener(),
+        activeUnit: () => null,
+        mapPortal,
+        minimapCanvas,
+        options: { get: (key: string, defaultValue?: any) => defaultValue },
+        playerId: 'Player-1',
+        transport: {
+          send: () => {},
+          receive: () => () => {},
+        } as unknown as Transport,
+        world: {
+          id: 'PlayerWorld-3',
+          width,
+          height,
+          tiles,
+        } as unknown as WorldData,
+      }),
+    stack = (view: MapView2D): string[] =>
+      view.portal
+        .getLayers(MapLayer)
+        .map((layer) => layer.constructor.name)
+        .filter(
+          (name) =>
+            name.startsWith('Fixture') ||
+            ['Fog', 'Yields', 'Units', 'Cities'].includes(name)
+        );
+
+  const before = stack(view());
+
+  scope.register(mapLayers, 'fixtureFaith', {
+    above: 'yields',
+    layer: FixtureFaith,
+    order: 2,
+  });
+  scope.register(mapLayers, 'fixtureFirst', {
+    above: 'yields',
+    layer: FixtureFirst,
+    order: 1,
+  });
+  scope.register(mapLayers, 'fixtureOverCities', {
+    above: 'cities',
+    layer: FixtureOverCities,
+    order: 1,
+  });
+  scope.register(mapLayers, 'fixtureCitiesBelow', {
+    above: 'landscape',
+    layer: FixtureCitiesBelow,
+    order: 1,
+  });
+  scope.register(mapLayers, 'fixtureBroken', {
+    above: 'fog',
+    layer: FixtureBroken,
+    order: 1,
+  });
+
+  const { error } = console,
+    errors: string[] = [];
+
+  console.error = (...args: unknown[]) => errors.push(args.join(' '));
+
+  let withPlugins: string[];
+
+  try {
+    withPlugins = stack(view());
+  } finally {
+    console.error = error;
+  }
+
+  expect(
+    "a plugin's layers go just above the layer they name, in order",
+    withPlugins,
+    [
+      'FixtureCitiesBelow',
+      'Fog',
+      'Yields',
+      'FixtureFirst',
+      'FixtureFaith',
+      'Units',
+      'Cities',
+      'FixtureOverCities',
+    ]
+  );
+  {
+    const made = view();
+
+    expect(
+      "a plugin's layer made from the cities' isn't taken for the map's own, though stacked under it",
+      made.citiesLayer.constructor,
+      Cities
+    );
+  }
+
+  expect(
+    "a layer that can't be made is said, and left out",
+    errors.some((line) => line.includes('FixtureBroken')),
+    true
+  );
+
+  let refused = 0;
+
+  for (const bad of [
+    { above: 'sky', layer: FixtureFaith, order: 1 },
+    { above: 'fog', layer: class {}, order: 1 },
+    { above: 'fog', layer: FixtureFaith, order: NaN },
+  ]) {
+    try {
+      scope.register(
+        mapLayers,
+        `fixtureBad${refused}`,
+        bad as unknown as Parameters<typeof mapLayers.register>[1]
+      );
+    } catch {
+      refused++;
+    }
+  }
+
+  expect(
+    'a layer in no place, not a map, or with no order is refused',
+    refused,
+    3
+  );
+
+  scope.dispose();
+
+  expect(
+    "a map made once the game is left has none of the plugin's layers",
+    stack(view()),
+    before
+  );
 }
 
 finished = true;

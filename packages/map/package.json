@@ -28,6 +28,7 @@
     "./components/World": "./components/World.ts",
     "./lib/ActiveUnitTiles": "./lib/ActiveUnitTiles.ts",
     "./lib/cityMapLayout": "./lib/cityMapLayout.ts",
+    "./lib/mapLayers": "./lib/mapLayers.ts",
     "./lib/projection": "./lib/projection.ts",
     "./lib/projectionFor": "./lib/projectionFor.ts",
     "./lib/overview": "./lib/overview.ts",
