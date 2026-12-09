@@ -469,9 +469,15 @@ const run = async (): Promise<void> => {
     fail('a city building nothing was locked');
   }
 
-  // Choosing by hand takes the city off its lock, which was for what it built before (#1833).
+  // Choosing another by hand takes the city off its lock, which was for what it built before (#1833); confirming the
+  //  same, as the Change window offers it, doesn't.
   await send(cityBuild, { chosen: 'Warrior' });
   await send(cityBuild, { lock: true });
+  await send(cityBuild, { chosen: 'Warrior' });
+
+  if (!cityBuild.locked()) {
+    fail('confirming the Warriors the city was building took off its lock');
+  }
 
   const other = cityBuild
     .available()
