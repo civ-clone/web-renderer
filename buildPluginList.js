@@ -11,6 +11,7 @@ const {
   uiPackageFiles,
   uiPackagesIn,
   workerKey,
+  workerLoaders,
 } = require('./tools/lib/uiPackages');
 
 // Each package's plugin entry point, sorted by package directory name.
@@ -334,9 +335,7 @@ ${[
     rules,
     rules,
   ]),
-  ...uiPackages
-    .filter(({ entrypoint }) => entrypoint !== null)
-    .map(({ name, entrypoint }) => [workerKey(name), entrypoint]),
+  ...workerLoaders(uiPackages),
 ]
   .map(
     ([name, entrypoint]) =>

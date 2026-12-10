@@ -150,7 +150,7 @@ const run = async (): Promise<void> => {
     '.second-ui-package { order: 2; }'
   );
 
-  const { uiPackageFiles, uiPackagesIn } = createRequire(
+  const { uiPackageFiles, uiPackagesIn, workerLoaders } = createRequire(
       join(process.cwd(), 'package.json')
     )('./tools/lib/uiPackages'),
     { packages } = uiPackagesIn(
@@ -184,6 +184,18 @@ const run = async (): Promise<void> => {
       !files.pageParts.includes('ui-second-test-plugin') &&
       (files.pageParts.match(/^import page\d+ from/gm) ?? []).length === 1 &&
       !/^import page\d+ from '[^']*\.tsx?';$/m.test(files.pageParts)
+  );
+  // A worker part written in TypeScript, as the fixture's is: its `import()` in `pluginSets.ts` failed the build's
+  //  type check with its `.ts` (#1824).
+  check(
+    'a worker part is loaded by a path without a .ts, and only for the package that has one',
+    JSON.stringify(workerLoaders(packages)) ===
+      JSON.stringify([
+        [
+          `${NAME}#worker`,
+          join(process.cwd(), 'tests/engine/fixtures/uiPackage/worker'),
+        ],
+      ])
   );
 
   // Built into the page beside its own code, the package's imports are the page's own modules, not copies: a copy of a
