@@ -63,7 +63,7 @@
     "@civ-clone/core-unit": "^0.1.34",
     "@civ-clone/core-wonder": "^0.1.5",
     "@civ-clone/core-world": "^0.1.27",
-    "@civ-clone/core-world-generator": "^0.1.10",
+    "@civ-clone/core-world-generator": "^0.1.11",
     "@civ-clone/core-yield": "^0.1.6",
     "@civ-clone/library-city": "^0.1.5",
     "@civ-clone/library-civilization": "^0.1.0",

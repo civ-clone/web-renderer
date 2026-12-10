@@ -11,7 +11,12 @@ import type Civilization from '@civ-clone/core-civilization/Civilization';
 import Player from '@civ-clone/core-player/Player';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
 import World from '@civ-clone/core-world/World';
+import {
+  locateOnEarth,
+  nearestOnEarth,
+} from '@civ-clone/core-world-generator/lib/earthLocation';
 import { earthMaps } from '@civ-clone/civ1-earth-generator/EarthMaps';
+import locateOnEarthMap from '@civ-clone/civ1-earth-generator/lib/earthLocation';
 import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
 import { instance as earthStartTileRegistryInstance } from '@civ-clone/civ1-earth-generator/EarthStartTileRegistry';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
@@ -83,6 +88,27 @@ engine.on('game:start', (): void => {
     world.generatorId(),
     'earth'
   );
+
+  // A plugin can find a real place on it (core-world-generator's EarthLocation, answered by civ1-earth-generator).
+  const fuji = locateOnEarth(world, 35.36, 138.73),
+    uluru = nearestOnEarth(world, -25.34, 131.04, {
+      matches: (tile) => tile.isLand(),
+    });
+
+  expect(
+    'Mount Fuji is where the Earth map has it',
+    fuji ? { x: fuji.x(), y: fuji.y() } : null,
+    locateOnEarthMap(
+      'square',
+      'earth',
+      world.width(),
+      world.height(),
+      35.36,
+      138.73
+    )
+  );
+  expect('Mount Fuji is on land', fuji?.isLand() ?? false, true);
+  expect('there is land by Uluru', uluru !== null, true);
 
   const players = playerRegistryInstance.entries();
 

@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1288,
+        "total": 1289,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -170,6 +170,7 @@
           "Discovered": 3,
           "Distribution": 15,
           "DistributionGroups": 1,
+          "EarthLocation": 1,
           "EmbassyEstablished": 1,
           "End": 4,
           "Expansion": 4,
@@ -407,7 +408,7 @@
       "randomCalls": 8630,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1288,
+        "total": 1289,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -463,6 +464,7 @@
           "Discovered": 3,
           "Distribution": 15,
           "DistributionGroups": 1,
+          "EarthLocation": 1,
           "EmbassyEstablished": 1,
           "End": 4,
           "Expansion": 4,
@@ -920,7 +922,7 @@
       "randomCalls": 8836,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1288,
+        "total": 1289,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -976,6 +978,7 @@
           "Discovered": 3,
           "Distribution": 15,
           "DistributionGroups": 1,
+          "EarthLocation": 1,
           "EmbassyEstablished": 1,
           "End": 4,
           "Expansion": 4,
