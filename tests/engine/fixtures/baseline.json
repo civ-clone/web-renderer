@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1289,
+        "total": 1290,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -163,7 +163,7 @@
           "CivilWar": 5,
           "Complete": 17,
           "Cost": 43,
-          "Created": 22,
+          "Created": 23,
           "Defeated": 14,
           "Destroyed": 19,
           "Detonated": 6,
@@ -408,7 +408,7 @@
       "randomCalls": 8630,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1289,
+        "total": 1290,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -457,7 +457,7 @@
           "CivilWar": 5,
           "Complete": 17,
           "Cost": 43,
-          "Created": 22,
+          "Created": 23,
           "Defeated": 14,
           "Destroyed": 19,
           "Detonated": 6,
@@ -922,7 +922,7 @@
       "randomCalls": 8836,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1289,
+        "total": 1290,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -971,7 +971,7 @@
           "CivilWar": 5,
           "Complete": 17,
           "Cost": 43,
-          "Created": 22,
+          "Created": 23,
           "Defeated": 14,
           "Destroyed": 19,
           "Detonated": 6,

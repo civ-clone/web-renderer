@@ -62,6 +62,7 @@ import {
   TALKS_BEFORE_AN_EMPTY_CITY,
   AUDIENCES_RESTART_CLOCK,
   NEW_CITIES_BUILD_NOTHING,
+  BEST_DEFENDER_FIRST,
   UNITS_DONT_REPEAT,
   SDI_DEFENSE_SPARES_CITIES,
   SETTLERS_WAIT_FOR_SIZE_TWO,
@@ -103,6 +104,7 @@ import {
   TALKS_BEFORE_AN_EMPTY_CITY_RULE,
   AUDIENCE_RESTARTS_CLOCK_RULE,
   NO_FIRST_BUILD_RULE,
+  BEST_DEFENDER_FIRST_RULE,
   NO_REPEAT_RULE,
 } from '@civ-clone/civ1-enhanced/RuleIds';
 import {
@@ -559,11 +561,18 @@ const check = async (): Promise<void> => {
         CIV1_RESTARTS_CLOCK_RULE,
       ],
       // #1813: the build options that were a browser's. A new city builds nothing until its player chooses, off to
-      //  start with, in place of v474.05's defender; and a city asks after each unit, on to start with, in place of
-      //  v474.05's repeat.
+      //  start with, in place of v474.05's defender and of the best defender (#1908); and a city asks after each unit,
+      //  on to start with, in place of v474.05's repeat.
       [
         NEW_CITIES_BUILD_NOTHING,
         NO_FIRST_BUILD_RULE,
+        [CIV1_FIRST_BUILD_DEFENDER_RULE, BEST_DEFENDER_FIRST_RULE],
+      ],
+      // #1908: the best defender a new city can build, Spearmen with Bronze Working, as play was, on to start with,
+      //  in place of v474.05's.
+      [
+        BEST_DEFENDER_FIRST,
+        BEST_DEFENDER_FIRST_RULE,
         CIV1_FIRST_BUILD_DEFENDER_RULE,
       ],
       [UNITS_DONT_REPEAT, NO_REPEAT_RULE, CIV1_REPEAT_UNIT_RULE],
@@ -574,21 +583,39 @@ const check = async (): Promise<void> => {
     //  Wonders (#847) start on.
     asPlayed = sets.map(([id]) => id).filter((id) => !startsOff.includes(id)),
     // Which of the rules they switch run, enhanced and original (a set may have more than one of each).
+    // Each once, in order: a rule can be one set's and another's original (#1908).
+    once = (ids: string[]): string[] => [...new Set(ids)].sort(),
     running = (): string[] =>
-      sets
-        .flatMap(([, enhanced, originals]) => [
-          ...originalsOf(enhanced),
-          ...originalsOf(originals),
-        ])
-        .filter(
-          (id): id is string =>
-            id !== null && (rules.getById(id)?.enabled() ?? false)
-        ),
-    // Which of them should run with `on` the sets in force: each one's enhanced rule, or else its original.
-    inForce = (on: string[]): string[] =>
-      sets.flatMap(([id, enhanced, originals]) =>
-        on.includes(id) ? originalsOf(enhanced) : originalsOf(originals)
+      once(
+        sets
+          .flatMap(([, enhanced, originals]) => [
+            ...originalsOf(enhanced),
+            ...originalsOf(originals),
+          ])
+          .filter(
+            (id): id is string =>
+              id !== null && (rules.getById(id)?.enabled() ?? false)
+          )
       ),
+    // Which of them should run with `on` the sets in force: each one's enhanced rule, or else its original; but none a
+    //  set in force stands in the place of, as the new city that builds nothing does of the best defender (#1908).
+    inForce = (on: string[]): string[] => {
+      const replaced = sets
+          .filter(([id]) => on.includes(id))
+          .flatMap(([, , originals]) => originalsOf(originals)),
+        // And none that's a set's own rule while that set's off, though another set off stands in its place.
+        off = sets
+          .filter(([id]) => !on.includes(id))
+          .flatMap(([, enhanced]) => originalsOf(enhanced));
+
+      return once(
+        sets
+          .flatMap(([id, enhanced, originals]) =>
+            on.includes(id) ? originalsOf(enhanced) : originalsOf(originals)
+          )
+          .filter((id) => !replaced.includes(id) && !off.includes(id))
+      );
+    },
     // How the setup should draw each set with `on` the sets in force.
     drawn = (on: string[]): string[] =>
       sets.map(([id]) => `${id} ${on.includes(id) ? 'on' : 'off'}`),
@@ -610,7 +637,7 @@ const check = async (): Promise<void> => {
     [['set', 'mixed', true, drawn(asPlayed)], [], []]
   );
   expect(
-    "and so the original's defender for a new city runs, and each other enhanced rule in place of the original's",
+    "and so the best defender for a new city runs, and each other enhanced rule in place of the original's",
     running(),
     inForce(asPlayed)
   );
@@ -841,6 +868,7 @@ const check = async (): Promise<void> => {
       { id: DIPLOMATS_MEET_AS_AT_BORDERS, value: false },
       { id: TALKS_BEFORE_AN_EMPTY_CITY, value: false },
       { id: AUDIENCES_RESTART_CLOCK, value: false },
+      { id: BEST_DEFENDER_FIRST, value: false },
       { id: UNITS_DONT_REPEAT, value: false },
     ],
     enhancedOn = [OBSOLETE_BUILDS, SDI_DEFENSE_SPARES_CITIES];
