@@ -52,6 +52,10 @@ import Player from '@civ-clone/core-player/Player';
 import Action from '@civ-clone/core-unit/Action';
 import Unit from '@civ-clone/core-unit/Unit';
 import Notification from '@civ-clone/ui-protocol/Notification';
+import CityRegistry from '@civ-clone/core-city/CityRegistry';
+import Effect from '@civ-clone/core-rule/Effect';
+import Rule from '@civ-clone/core-rule/Rule';
+import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import { stubView } from './lib/view';
 import { Pyramids } from '@civ-clone/civ1-wonder/Wonders';
 import { Structural } from '@civ-clone/civ1-spaceship/Parts';
@@ -1162,6 +1166,37 @@ const contextOf = ({
       { goodyHut: 'hut', action: 'Gold', amount: 100 },
     ]
   );
+  {
+    // A real outcome holds its game's registries (#1044): the notice carries its name, not it, so none of them.
+    const rules = new RuleRegistry(),
+      cities = new CityRegistry();
+
+    rules.register(
+      ...Array.from(
+        { length: 200 },
+        (_, index) => new Rule(`test:rule/${index}`, new Effect(() => index))
+      )
+    );
+
+    const finder = unitOf(us),
+      outcome = new CityHut(hut as never, finder as never, cities, rules),
+      notification = handlerOf(unitNotifications, 'goody-hut:action-performed')(
+        contextOf({ unitsOn: { 'hut tile': [finder] } }),
+        hut,
+        outcome
+      ) as Notification,
+      sent = JSON.stringify(notification.toPlainObject());
+
+    expect(
+      "a hut's notice names its outcome and carries none of its registries (#1044)",
+      [
+        notification.data().action,
+        sent.includes('test:rule/'),
+        sent.length < 2000,
+      ],
+      ['City', false, true]
+    );
+  }
   expect(
     "a rival's unit finds a hut",
     unit(
