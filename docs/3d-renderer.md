@@ -2297,6 +2297,15 @@ Landmark buildings replace ordinary lots near the middle:
     kit and of the plugin's before it, in their names' order; where that leaves no room, clear only of the kit's the
     city has. Its footing is the one it's like, scaled each way (`footingOf`), and it's built by that one's code with
     its era's storeys scaled too.
+  - A game's plugin's tile improvement can be drawn as one of the kit too (`improvementLooks`, docs/plugin-design.md
+    section 7): a Holy Site as a Temple, say. Its square's overlay carries them (`SquareOverlay#pluginImprovements`, from
+    `pluginImprovementsOf`) in their names' order, with the era they're built in: the first city beside the square
+    whose owner's age is known, or else ancient (`IMPROVEMENT_ERA`). One that `clears` joins `CLEARED` and one that
+    `takes` joins `UNBUILT` (`clearedBy`, `takenBy`, `takersOf`), and a square with one is never empty and has no pond.
+    Each claims a spot as a mine does (`IMPROVEMENT_SPOT`, after the mine, a fortress, an airbase, pollution and the
+    piers, before the specials and the hut), room for its scaled footing's corners, or 0.85 or 0.7 of it where there's
+    no more and that keeps its scale 0.5 or more, as a temple's fixed steps would leave a smaller one inside out, and is built by the kit's code on a site there facing the square's middle. A square with none has the
+    overlay it always had. A hosted model could take a look's place later, by the improvement's name.
   - The city's lots are laid as they'd be with none, and those in the way of the ones it has go, with no others in their
     place, the next lots out making up its size. With all four (measured before the Library, the Colosseum and the
     Cathedral), a city of size 14 or more has about 11 fewer houses on its square, and up to 18 fewer. Where its streets

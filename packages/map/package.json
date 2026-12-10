@@ -40,7 +40,8 @@
     "./MapPortal": "./MapPortal.ts",
     "./MapRenderer": "./MapRenderer.ts",
     "./MapView3DFactory": "./MapView3DFactory.ts",
-    "./lib/landmarkLooks": "./lib/landmarkLooks.ts"
+    "./lib/landmarkLooks": "./lib/landmarkLooks.ts",
+    "./lib/improvementLooks": "./lib/improvementLooks.ts"
   },
   "peerDependencies": {
     "@civ-clone/core-registry": "^0.1.6",

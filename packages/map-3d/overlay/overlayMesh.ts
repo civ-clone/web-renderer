@@ -59,6 +59,7 @@ import {
   WALKWAY,
   WALLS,
   footprintOf,
+  planFor,
   quayOf,
   share,
   siteFootprint,
@@ -75,7 +76,8 @@ import {
   pierOf,
 } from './docks';
 import { IN_FRONT_OF_CITY } from '../markers/drawMarker';
-import { LANDMARKS, Landmark } from './landmarks';
+import { FOOTINGS, LANDMARKS, Landmark } from './landmarks';
+import { LANDMARK_LOOK_SMALLEST } from '@civ-clone/ui-models-builtin/landmarks';
 import disorderPieces, { Roof } from './disorder';
 import celebrationPieces from './celebration';
 import {
@@ -1751,25 +1753,28 @@ class Layer {
    * A place for something taking the most of `rooms` (largest first) it has room for inside the square, but for
    *  `EDGE_REACH`, taken for it, with the room it takes: as `claim`, but trying a ring a little nearer in too, and the
    *  last of `rooms` where none has room for any. Only where it's `dry`, if that's asked, and none where nowhere is.
+   *  The `distance` may be given for each room, for something whose largest needs trying further out.
    */
   claimMost(
     n: number,
-    distance: number,
+    distance: number | ((room: number) => number),
     rooms: readonly number[]
   ): [number, number, number];
   claimMost(
     n: number,
-    distance: number,
+    distance: number | ((room: number) => number),
     rooms: readonly number[],
     dry: (u: number, v: number, room: number) => boolean
   ): [number, number, number] | null;
   claimMost(
     n: number,
-    distance: number,
+    distance: number | ((room: number) => number),
     rooms: readonly number[],
     dry?: (u: number, v: number, room: number) => boolean
   ): [number, number, number] | null {
-    let found = this.#search(n, distance, rooms[0]!, true, dry),
+    const out = (room: number): number =>
+      typeof distance === 'number' ? distance : distance(room);
+    let found = this.#search(n, out(rooms[0]!), rooms[0]!, true, dry),
       room = rooms[0]!;
 
     for (const each of rooms.slice(1)) {
@@ -1777,7 +1782,7 @@ class Layer {
         break;
       }
 
-      found = this.#search(n, distance, each, true, dry);
+      found = this.#search(n, out(each), each, true, dry);
       room = each;
     }
 
@@ -5485,6 +5490,90 @@ const bank = (layer: Layer, site: Site, look: EraLook): Roof[] => {
       peak: eaves + cornice,
     },
   ];
+};
+
+// Where on a square a game's plugin's improvements stand, by seeded angle and how far out, as `SPOTS`' do, but further
+//  out for one too large to clear a unit at the middle there, as far as its room and the unit's stand need, a little
+//  over (`improvementOut`); and how much smaller than its look says each may be drawn, where its square hasn't the
+//  room, the most there's room for.
+const IMPROVEMENT_SPOT = (index: number): [number, number] => [17 + index, 0.6],
+  IMPROVEMENT_FITS = [1, 0.85, 0.7] as const,
+  IMPROVEMENT_OVER = 0.01;
+
+/**
+ * How far out of a square `radius` across a game's plugin's improvement taking `room` is first tried, as a share of
+ *  its radius: `IMPROVEMENT_SPOT`'s, or where it just clears a unit's stand at the middle, if that's further, so a
+ *  large one has its full size on a square with room for it.
+ */
+const improvementOut =
+  (radius: number) =>
+  (room: number): number =>
+    Math.max(
+      IMPROVEMENT_SPOT(0)[1],
+      (STAND_CLEAR + room) / radius + IMPROVEMENT_OVER
+    );
+
+/**
+ * How much smaller than its look a game's plugin's improvement drawn at `scale` may be, largest first, where its square
+ *  hasn't the room: never smaller than the smallest a look may be (`LANDMARK_LOOK_SMALLEST`), as a temple's steps, a
+ *  fixed size each, would leave its walls inside out.
+ */
+export const improvementFits = (scale: number): number[] =>
+  IMPROVEMENT_FITS.filter(
+    (fit) => fit === 1 || scale * fit >= LANDMARK_LOOK_SMALLEST - 1e-9
+  );
+
+/**
+ * A game's plugin's improvements on a square (`PluginImprovements`), each built as the landmark it's like, scaled, in
+ *  the era its square's given: on the most room there is for it out of the water, as a hut's ruins are, or else where
+ *  there's the most, facing the square's middle, a little smaller where there's not room for all of it.
+ */
+const pluginImprovements = (layer: Layer, overlay: SquareOverlay): void => {
+  const built = overlay.pluginImprovements;
+
+  if (built === undefined) {
+    return;
+  }
+
+  const { centre, seed } = layer.place,
+    look = lookOf(built.era),
+    plan = planFor(seed, 1, [], [], 0, 0, built.era);
+
+  built.looks.forEach(({ like, scale }, index) => {
+    const footing = FOOTINGS[like],
+      width = footing.width * scale,
+      depth = footing.depth * scale,
+      full = Math.hypot(width, depth) / 2,
+      rooms = improvementFits(scale).map((fit) => full * fit),
+      [u, v, room] =
+        layer.claimMost(
+          IMPROVEMENT_SPOT(index)[0],
+          improvementOut(layer.place.radius),
+          rooms,
+          (u, v, room) =>
+            ROUND.every(
+              ([du, dv]) => layer.ground(u + du * room, v + dv * room) >= 0
+            )
+        ) ??
+        layer.claimMost(
+          IMPROVEMENT_SPOT(index)[0],
+          improvementOut(layer.place.radius),
+          rooms
+        ),
+      fit = room / full;
+
+    BUILT[like](
+      layer,
+      {
+        at: [u, v],
+        facing: Math.atan2(centre[0] - u, centre[1] - v),
+        width: width * fit,
+        depth: depth * fit,
+      },
+      scaledLook(look, scale * fit),
+      plan
+    );
+  });
 };
 
 /** An era's look with its storeys `scale` as tall, for a game's plugin's landmark drawn like a built-in one, scaled. */
@@ -10594,6 +10683,11 @@ export const layOverlay = (
     }
   });
 
+  // A game's plugin's improvements (`PluginImprovements`), each the landmark it's drawn like, on a spot of its own
+  //  claimed as a mine's is, clear of its roads, its mine, its piers and a unit at its middle, and kept clear of by its
+  //  specials, its hut and what grows there.
+  pluginImprovements(layer, overlay);
+
   overlay.specials.forEach(([terrain, feature], index) => {
     const look = specialLook(terrain, feature),
       models = layer.place.specialModel?.(terrain, feature) ?? null,
@@ -10767,7 +10861,8 @@ export const layOverlay = (
     overlay.vegetation &&
     overlay.irrigation === null &&
     !overlay.fortress &&
-    !overlay.airbase
+    !overlay.airbase &&
+    !(overlay.pluginImprovements?.looks ?? []).some(({ clears }) => clears)
   ) {
     // What floats on its water first, so what grows in the shallows keeps clear of it.
     if (growth.floating !== undefined) {

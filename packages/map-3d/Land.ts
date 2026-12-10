@@ -38,6 +38,9 @@ import overlayFor, {
   WallOn,
   AqueductOn,
   has,
+  pluginImprovementsOf,
+  takenBy,
+  takersOf,
   townSeedOf,
 } from './overlay/overlayFor';
 import overlayMesh, {
@@ -288,7 +291,7 @@ class Land {
             .map((direction) => topology.neighbour(x, y, direction))
             .filter((square): square is [number, number] => square !== null),
         // A city on it, or its rubble, hidden with the towns or not, as the land's the same either way; ground it's
-        //  cleared or holds (fields, a fort, a mine: `CLEARED`, `UNBUILT`); a goody hut: a river on its own there's a
+        //  cleared or holds (fields, a fort, a mine: `CLEARED`, `UNBUILT`, or a game's plugin's); a goody hut: a river on its own there's a
         //  pool, not a pond, so none of them stands in its water. A special stays beside a pond, if smaller: Civ1 puts
         //  a shield on half its rivers. Its city as it's kept from before a battle (`keepCities`), as it's laid, so the
         //  land under one the world's dropped already stays as it was till its blow falls (#1522).
@@ -299,7 +302,9 @@ class Land {
             Boolean(this.#cityAt(x, y)) ||
             Boolean(tile.rubble) ||
             Boolean(tile.goodyHut) ||
-            [...CLEARED, ...UNBUILT].some((name) => has(tile, name))
+            [...CLEARED, ...UNBUILT].some((name) => has(tile, name)) ||
+            // A game's plugin's improvement the map draws, which stands there as a mine does.
+            pluginImprovementsOf(tile).length > 0
           );
         },
         // Where a city's quay is, as its docks find it (`quayOf`, from the sea squares beside it), where its harbour's
@@ -1525,7 +1530,7 @@ class Land {
       tile.terrain?._ ?? 'Unknown',
       (tile.terrain?.features ?? []).map(({ _ }) => _),
       tile.isWater === true,
-      UNBUILT.filter((name) => has(tile, name)),
+      takersOf(tile),
       tile.goodyHut !== null && tile.goodyHut !== undefined,
       // A pond there, where no Wonder stands: fields built or pillaged, a fort, a hut, a city, or a square beside it
       //  seen, may make or take one.
@@ -2003,7 +2008,7 @@ class Land {
           // A pond's water, too (`#pondAt`), where there's no room for one.
           taken:
             Boolean(this.#cityAt(sx, sy)) ||
-            UNBUILT.some((name) => has(tile, name)) ||
+            takenBy(tile) ||
             (tile.goodyHut !== null && tile.goodyHut !== undefined) ||
             this.#pondAt(sx, sy),
           shore: land

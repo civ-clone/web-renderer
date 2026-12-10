@@ -20,6 +20,11 @@ import {
 } from '@civ-clone/ui-models-builtin/units';
 import unitLooks from '@civ-clone/ui-map/lib/unitLooks';
 import landmarkLooks from '@civ-clone/ui-map/lib/landmarkLooks';
+import improvementLooks from '@civ-clone/ui-map/lib/improvementLooks';
+import {
+  improvementLookOf,
+  lookUpPluginImprovements,
+} from '@civ-clone/ui-models-builtin/improvements';
 import {
   landmarkLookOf,
   lookUpPluginLandmarks,
@@ -227,6 +232,79 @@ const run = async (): Promise<void> => {
       })()
     );
 
+    // A plugin's tile improvement drawn on the 3D map as a built-in landmark, scaled (`improvementLooks`).
+    const holySite = {
+      like: 'Temple',
+      scale: 1,
+      clears: true,
+      takes: true,
+    } as const;
+
+    scope.register(improvementLooks, 'FixtureHolySite', holySite);
+    scope.register(improvementLooks, 'FixturePlainSite', {
+      like: 'Library',
+      scale: 0.5,
+    });
+    // As the 3D map is handed them.
+    lookUpPluginImprovements((type) => improvementLooks.get(type));
+
+    check(
+      "a plugin's tile improvement is drawn on the 3D map as it says, with or without clearing and taking its ground",
+      improvementLookOf('FixtureHolySite') === holySite &&
+        improvementLookOf('FixturePlainSite')?.scale === 0.5
+    );
+
+    const improvementRefused = (
+      [
+        // Those the map draws already.
+        ...[
+          'Road',
+          'Railroad',
+          'Irrigation',
+          'Farmland',
+          'Mine',
+          'Fortress',
+          'Airbase',
+          'Pollution',
+        ].map((type) => [type, holySite] as const),
+        // Not an engine's class name, or one every object has.
+        ['Holy Site', holySite],
+        ['', holySite],
+        ['toString', holySite],
+        ['constructor', holySite],
+        // Like nothing the map draws.
+        ['FixtureOdd', { like: 'Pyramid', scale: 1 }],
+        ['FixtureOwn', { like: 'hasOwnProperty', scale: 1 }],
+        ['FixtureNoLike', { scale: 1 }],
+        // Out of its scale's range.
+        ['FixtureTiny', { like: 'Temple', scale: 0.49 }],
+        ['FixtureHuge', { like: 'Temple', scale: 1.6 }],
+        ['FixtureNaN', { like: 'Temple', scale: NaN }],
+        ['FixtureWords', { like: 'Temple', scale: '1' }],
+        // Clearing or taking that's neither true nor false.
+        ['FixtureClears', { like: 'Temple', scale: 1, clears: 'yes' }],
+        ['FixtureTakes', { like: 'Temple', scale: 1, takes: 1 }],
+        ['FixtureEmpty', null],
+      ] as const
+    ).filter(([type, look]) => {
+      try {
+        scope.register(
+          improvementLooks,
+          type,
+          look as unknown as typeof holySite
+        );
+
+        return false;
+      } catch {
+        return true;
+      }
+    }).length;
+
+    check(
+      "an improvement look for one the map draws, a name that's no class's, or one the map can't draw, is refused",
+      improvementRefused === 22
+    );
+
     // A pack that's only there after the plugin's art is: it has the plugin's sprite once it's drawn from.
     scope.register(pluginArt, 'fixtureLatePackArt', {
       packs: ['fixture-late-pack'],
@@ -293,6 +371,12 @@ const run = async (): Promise<void> => {
         landmarkLooks.entries().length === 0
     );
     check(
+      "and its improvements' looks",
+      improvementLookOf('FixtureHolySite') === undefined &&
+        improvementLookOf('FixturePlainSite') === undefined &&
+        improvementLooks.entries().length === 0
+    );
+    check(
       "and stays when the plugin's game is left",
       getPreloadedImage(later, withArt) === laterOwn
     );
@@ -303,6 +387,7 @@ const run = async (): Promise<void> => {
   } finally {
     console.error = error;
     lookUpPluginLandmarks(() => undefined);
+    lookUpPluginImprovements(() => undefined);
   }
 
   finished = true;

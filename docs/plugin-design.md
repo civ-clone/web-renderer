@@ -405,6 +405,17 @@ Built so far:
   it as each city is laid, so a plugin registers its looks as its page part starts, before the map is made. A plugin's
   landmarks are found room for after every built-in one, so none of those moves for one; among themselves they go in
   their names' order, so one can move when the city builds another whose name comes before it.
+- **Tile improvements on the 3D map.** A plugin's tile improvement can stand on its square on the 3D map through
+  `improvementLooks` (`packages/map/lib/improvementLooks.ts`), by the engine's class name: the built-in landmark it's
+  drawn `like`, a `scale` (0.5 to 1.5, as a landmark's), and whether it `clears` its ground (no woods, as on fields or a
+  fortress) and `takes` it (no city's houses spread onto it and no Wonder stands there, as with a mine), so
+  `{ like: 'Temple', scale: 1, clears: true, takes: true }` for a Holy Site. It's drawn as that landmark is, on a spot of
+  its own claimed as a mine's is, clear of the roads and a mine, facing the square's middle, smaller where the square
+  hasn't room for all of it (but never below a scale of 0.5); specials, a hut and what grows keep clear of it. It's built in the era of the first city beside its
+  square whose owner's age is known, or else ancient, as the map isn't told whose land a square is. An improvement the
+  map draws already (Road, Railroad, Irrigation, Farmland, Mine, Fortress, Airbase, Pollution) can't be given a look.
+  The page hands the registry over as it does `landmarkLooks`, read as each square is laid. On the 2D map the same
+  improvement is drawn from its pack's sprite (`improvements/<name>`, #1884).
 - **City screen sections.** A plugin adds a section to the city screen through `citySections` in
   `@civ-clone/ui-city/components/lib/citySections`: a `column` (`yields` or `production`), an `order`, a `title(city)`
   and a `render(city, context)` that draws what goes under it, or nothing. The modern screen puts it at the foot of
