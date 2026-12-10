@@ -178,6 +178,10 @@ i18next.addResources('en', 'ruleset', {
     'A new city builds nothing until you choose',
   'civ1-enhanced.new-cities-build-nothing.description':
     'In the original, a city you found starts building a defender: Warriors, Musketmen once you know Gunpowder, or Riflemen once you know Conscription.',
+  'civ1-enhanced.best-defender-first.name':
+    'A new city builds the best defender it can',
+  'civ1-enhanced.best-defender-first.description':
+    'A city you found starts building the best defender you can build, such as Spearmen once you know Bronze Working. In the original, it starts on Warriors, Musketmen once you know Gunpowder, or Riflemen once you know Conscription, never Spearmen.',
   'civ1-enhanced.units-dont-repeat.name':
     'A city that finishes a unit asks what to build next',
   'civ1-enhanced.units-dont-repeat.description':
