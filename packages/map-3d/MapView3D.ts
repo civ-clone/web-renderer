@@ -101,6 +101,7 @@ import {
 } from '@civ-clone/ui-models-builtin/units';
 import { lookUpPluginLandmarks } from '@civ-clone/ui-models-builtin/landmarks';
 import { lookUpPluginImprovements } from '@civ-clone/ui-models-builtin/improvements';
+import { lookUpPluginNaturalWonders } from '@civ-clone/ui-models-builtin/naturalWonders';
 import Walks, {
   CRUISE,
   OWN_PACE,
@@ -681,6 +682,11 @@ export class MapView3D implements MapRenderer {
   // The model each of a game's plugin's tile improvements is drawn with, by the engine's name for it, likewise: the
   //  earliest set that draws it draws it, and the look the plugin gives it the rest.
   #improvementModels = new Map<string, { rank: number; model: WonderModel }>();
+  // The model each of a game's plugin's natural wonders is drawn with, by the engine's name for its feature, likewise.
+  #naturalWonderModels = new Map<
+    string,
+    { rank: number; model: WonderModel }
+  >();
   // Whether models have arrived since the squares were last marked: they're all marked again at the next frame, once
   //  however many arrived.
   #modelsArrived = false;
@@ -758,6 +764,9 @@ export class MapView3D implements MapRenderer {
     lookUpPluginLandmarks(deps.landmarkLooks ?? ((): undefined => undefined));
     lookUpPluginImprovements(
       deps.improvementLooks ?? ((): undefined => undefined)
+    );
+    lookUpPluginNaturalWonders(
+      deps.naturalWonderLooks ?? ((): undefined => undefined)
     );
     this.world = deps.world;
     this.#land = new Land(deps.world);
@@ -1121,6 +1130,25 @@ export class MapView3D implements MapRenderer {
               });
               grown = true;
             });
+        },
+        (id, naturalWonders, box) => {
+          if (this.#disposed) {
+            return;
+          }
+
+          naturalWonders
+            .filter(
+              (naturalWonder) =>
+                (this.#naturalWonderModels.get(naturalWonder)?.rank ??
+                  Infinity) > rank
+            )
+            .forEach((naturalWonder) => {
+              this.#naturalWonderModels.set(naturalWonder, {
+                rank,
+                model: { id, ...box },
+              });
+              grown = true;
+            });
         }
       )
       // Laid again once for the set, once all its models have been tried, rather than for each as it arrives.
@@ -1180,6 +1208,12 @@ export class MapView3D implements MapRenderer {
       new Map(
         [...this.#improvementModels].map(([improvement, { model }]) => [
           improvement,
+          model,
+        ])
+      ),
+      new Map(
+        [...this.#naturalWonderModels].map(([naturalWonder, { model }]) => [
+          naturalWonder,
           model,
         ])
       )

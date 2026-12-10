@@ -29,6 +29,12 @@ import {
   landmarkLookOf,
   lookUpPluginLandmarks,
 } from '@civ-clone/ui-models-builtin/landmarks';
+import naturalWonderLooks from '@civ-clone/ui-map/lib/naturalWonderLooks';
+import {
+  NaturalWonderLook,
+  lookUpPluginNaturalWonders,
+  naturalWonderLookOf,
+} from '@civ-clone/ui-models-builtin/naturalWonders';
 import { spriteKey } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 
 const failures: string[] = [];
@@ -305,6 +311,74 @@ const run = async (): Promise<void> => {
       improvementRefused === 22
     );
 
+    // A plugin's natural wonder drawn on the map as one of a few shapes of the land, scaled (`naturalWonderLooks`).
+    const fuji: NaturalWonderLook = { shape: 'peak' };
+
+    scope.register(naturalWonderLooks, 'FixtureFuji', fuji);
+    scope.register(naturalWonderLooks, 'FixtureUluru', {
+      shape: 'rock',
+      scale: 1.5,
+    });
+    scope.register(naturalWonderLooks, 'FixtureReef', {
+      shape: 'reef',
+      scale: 0.5,
+    });
+    // As the 3D map is handed them.
+    lookUpPluginNaturalWonders((type) => naturalWonderLooks.get(type));
+
+    check(
+      "a plugin's natural wonder is drawn as it says, at its own size or scaled",
+      naturalWonderLookOf('FixtureFuji') === fuji &&
+        naturalWonderLookOf('FixtureUluru')?.scale === 1.5 &&
+        naturalWonderLookOf('FixtureReef')?.shape === 'reef'
+    );
+
+    const naturalRefused = (
+      [
+        // Features the map draws already: specials, and rivers.
+        ...['Horse', 'Oil', 'Whales', 'Shield', 'Coal', 'River'].map(
+          (type) => [type, fuji] as const
+        ),
+        // Not an engine's class name, or one every object has.
+        ['Mount Fuji', fuji],
+        ['', fuji],
+        ['Tundra:Game', fuji],
+        ['toString', fuji],
+        ['constructor', fuji],
+        // A shape the map doesn't draw, or none.
+        ['FixtureOdd', { shape: 'Pyramid' }],
+        ['FixtureOwn', { shape: 'hasOwnProperty' }],
+        ['FixtureNoShape', {}],
+        ['FixtureEmpty', null],
+        ['FixtureWord', 'peak'],
+        // Out of its scale's range.
+        ['FixtureTiny', { shape: 'peak', scale: 0.49 }],
+        ['FixtureHuge', { shape: 'peak', scale: 1.6 }],
+        ['FixtureNaN', { shape: 'peak', scale: NaN }],
+        ['FixtureWords', { shape: 'peak', scale: '1' }],
+        ['FixtureNull', { shape: 'peak', scale: null }],
+      ] as const
+    ).filter(([type, look]) => {
+      try {
+        scope.register(
+          naturalWonderLooks,
+          type,
+          look as unknown as NaturalWonderLook
+        );
+
+        return false;
+      } catch {
+        return true;
+      }
+    }).length;
+
+    check(
+      "a natural wonder look for a feature the map draws, a name that's no class's, or one the map can't draw, is refused",
+      naturalRefused === 21 &&
+        naturalWonderLookOf('Horse') === undefined &&
+        naturalWonderLookOf('toString') === undefined
+    );
+
     // A pack that's only there after the plugin's art is: it has the plugin's sprite once it's drawn from.
     scope.register(pluginArt, 'fixtureLatePackArt', {
       packs: ['fixture-late-pack'],
@@ -377,6 +451,12 @@ const run = async (): Promise<void> => {
         improvementLooks.entries().length === 0
     );
     check(
+      "and its natural wonders' looks",
+      naturalWonderLookOf('FixtureFuji') === undefined &&
+        naturalWonderLookOf('FixtureUluru') === undefined &&
+        naturalWonderLooks.entries().length === 0
+    );
+    check(
       "and stays when the plugin's game is left",
       getPreloadedImage(later, withArt) === laterOwn
     );
@@ -388,6 +468,7 @@ const run = async (): Promise<void> => {
     console.error = error;
     lookUpPluginLandmarks(() => undefined);
     lookUpPluginImprovements(() => undefined);
+    lookUpPluginNaturalWonders(() => undefined);
   }
 
   finished = true;

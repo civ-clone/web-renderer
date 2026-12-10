@@ -76,6 +76,7 @@ import {
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
 import { IN_FRONT_OF_CITY } from '@civ-clone/ui-map-3d/markers/drawMarker';
 import Land from '@civ-clone/ui-map-3d/Land';
+import { lookUpPluginNaturalWonders } from '@civ-clone/ui-models-builtin/naturalWonders';
 import { Stage } from '@civ-clone/ui-map-3d/stage';
 import World from '@civ-clone/ui-map/components/World';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
@@ -1876,6 +1877,45 @@ const hullOf = (points: readonly Point[]): Point[] => {
             []
           );
         }
+      }
+
+      // A game's plugin's natural wonder (`naturalWonderLooks`) on a Wonder's square, which it fills: the Wonder moves
+      //  off it, where a fresh map has it; and back once it's gone.
+      {
+        lookUpPluginNaturalWonders((type) =>
+          type === 'FixturePeak' ? { shape: 'peak' } : undefined
+        );
+
+        const [oracle] = [...land.wonderSites()].find(
+            ([, { wonder: name }]) => name === 'Oracle'
+          )!,
+          [x, y] = oracle.split(',').map(Number) as [number, number],
+          terrain = tiles[y * size + x]!.terrain as {
+            features: { _: string }[];
+          },
+          features = terrain.features;
+
+        terrain.features = [...features, { _: 'FixturePeak' }];
+        land.changed([[x, y]], 0, 0);
+
+        const moved = [
+          land.wonderSites().get(oracle)?.wonder,
+          [...land.wonderSites()].some(
+            ([, { wonder: name }]) => name === 'Oracle'
+          ),
+          JSON.stringify([...land.wonderSites()].sort()) ===
+            JSON.stringify([...new Land(world).wonderSites()].sort()),
+        ];
+
+        terrain.features = features;
+        land.changed([[x, y]], 0, 0);
+        lookUpPluginNaturalWonders(() => undefined);
+
+        expect(
+          `${topologyId}: a Wonder moves off a plugin's natural wonder, where a fresh map has it, and back once it's gone`,
+          [...moved, land.wonderSites().get(oracle)?.wonder],
+          [undefined, true, true, 'Oracle']
+        );
       }
 
       // What's laid on each Wonder's square on land: its placeholder, on its square, clear of the unit's stand at its

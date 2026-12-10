@@ -5,6 +5,7 @@
 
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { specialTable } from '@civ-clone/ui-models-builtin/specials';
+import type { NaturalWonderLook } from '@civ-clone/ui-models-builtin/naturalWonders';
 import { unitTable } from '@civ-clone/ui-models-builtin/units';
 
 // Civ1's colours for a few civilizations, as the engine sends them (`colors`), and some of their cities' names.
@@ -445,6 +446,75 @@ export const specialsShown = (): [string, string][] => [
   ['Plains', 'Unobtainium'],
 ];
 
+/**
+ * The natural wonders the page shows (`?naturalWonders=1`), by the feature each is, its look (`naturalWonderLooks` on a
+ *  game's page) and the terrain it's shown on: each shape at its own size, the volcano on land and at sea, and the peak
+ *  smallest and largest. Named as the realistic set made for civ.one names its models of them, so with that set loaded
+ *  (`models=`), its models are drawn in their place.
+ */
+export const DEBUG_NATURAL_WONDERS: {
+  readonly [feature: string]: {
+    terrain: string;
+    look: NaturalWonderLook;
+  };
+} = {
+  MountFuji: { terrain: 'Mountains', look: { shape: 'peak' } },
+  DebugVolcano: { terrain: 'Mountains', look: { shape: 'volcano' } },
+  Krakatoa: { terrain: 'Ocean', look: { shape: 'volcano' } },
+  Uluru: { terrain: 'Desert', look: { shape: 'rock' } },
+  OldFaithful: { terrain: 'Plains', look: { shape: 'geyser' } },
+  GreatBarrierReef: { terrain: 'Ocean', look: { shape: 'reef' } },
+  MountKailash: { terrain: 'Hills', look: { shape: 'peak', scale: 0.5 } },
+  Kilimanjaro: { terrain: 'Grassland', look: { shape: 'peak', scale: 1.5 } },
+};
+
+/**
+ * The page's natural wonders (`?naturalWonders=1`): each of `DEBUG_NATURAL_WONDERS` laid out as the specials are
+ *  (`specialsGallery`), with a unit on each, Warriors on land and a Trireme at sea, to see it stands clear of them.
+ */
+export const naturalWondersGallery = (
+  tiles: Tile[],
+  x: number,
+  y: number,
+  rows: number
+): void => {
+  const [player] = playersOf();
+
+  specialsGallery(
+    tiles,
+    x,
+    y,
+    rows,
+    Object.entries(DEBUG_NATURAL_WONDERS).map(
+      ([feature, { terrain }]) => [terrain, feature] as const
+    )
+  );
+
+  tiles
+    .filter(({ terrain: { features } }) =>
+      features.some(({ _ }) =>
+        Object.prototype.hasOwnProperty.call(DEBUG_NATURAL_WONDERS, _)
+      )
+    )
+    .forEach((tile) => {
+      const type = tile.isLand ? 'Warriors' : 'Trireme';
+
+      tile.units = [
+        {
+          _: type,
+          __: kindsOf(type),
+          id: `Unit-${tile.x}-${tile.y}-0`,
+          player,
+          defence: { value: 1 },
+          busy: null,
+          improvements: [],
+          hitPoints: null,
+          tile,
+        } as unknown as Tile['units'][number],
+      ];
+    });
+};
+
 /** How many rows apart the page's specials are on the grid `topologyId`: 4 on the staggered grid, 2 on the rest. */
 export const specialsRows = (topologyId: string): number =>
   topologyId === 'staggered-iso' ? 4 : 2;
@@ -459,7 +529,8 @@ export const specialsGallery = (
   tiles: Tile[],
   x: number,
   y: number,
-  rows = 2
+  rows = 2,
+  shown: readonly (readonly [string, string])[] = specialsShown()
 ): void => {
   const spaced = (tile: Tile): boolean =>
       Math.abs(tile.x - x) % 2 === 0 && Math.abs(tile.y - y) % rows === 0,
@@ -478,7 +549,6 @@ export const specialsGallery = (
             a.y - b.y ||
             a.x - b.x
         ),
-    shown = specialsShown(),
     squares = {
       sea: nearest(true),
       land: nearest(false),

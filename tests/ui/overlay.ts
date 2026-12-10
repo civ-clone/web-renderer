@@ -46,6 +46,10 @@ import overlayFor, {
   woodsOf,
 } from '@civ-clone/ui-map-3d/overlay/overlayFor';
 import { lookUpPluginImprovements } from '@civ-clone/ui-models-builtin/improvements';
+import {
+  NaturalWonderLook,
+  lookUpPluginNaturalWonders,
+} from '@civ-clone/ui-models-builtin/naturalWonders';
 import overlayMesh, {
   RUBBLE_COLOURS,
   POND_LIFE,
@@ -56,6 +60,7 @@ import overlayMesh, {
   LINE_CLEAR,
   STAND_CLEAR,
   improvementFits,
+  naturalWonderFootings,
   BRIDGE_COLOURS,
   CAUSEWAY,
   CITY_WALLS,
@@ -128,6 +133,7 @@ import {
   ModelManifest,
   pondsOf,
   improvementsOf,
+  naturalWondersOf,
   readModelManifest,
 } from '@civ-clone/ui-map-3d/models/modelSet';
 import { RiverPath } from '@civ-clone/ui-map-3d/terrain/relief';
@@ -720,6 +726,386 @@ if (share(3)) {
     );
   } finally {
     lookUpPluginImprovements(() => undefined);
+  }
+}
+
+// A game's plugin's natural wonder (`naturalWonderLooks` on the page, `naturalWonderOf`): with no look, its feature is a
+//  special, as any the table doesn't know; with one, its square's overlay has it, not as a special, the first by name
+//  where there are two, and nothing grows there, no woods run onto it, no city's houses spread onto it, and a reef at
+//  sea isn't nothing. It's laid filling as much of its square as there's room for, larger than a Wonder, clear of a unit
+//  at its middle, on the square, and what's laid after keeps clear of it; at sea, in the water; where there's no room,
+//  its smallest north of the middle; a set's model of it in place of its shape, 100 metres to a square, centred.
+if (share(2)) {
+  const looks: { [type: string]: NaturalWonderLook } = {
+      FixturePeak: { shape: 'peak' },
+      FixtureReef: { shape: 'reef' },
+      FixtureRock: { shape: 'rock', scale: 1.4 },
+      FixtureSmall: { shape: 'geyser', scale: 0.5 },
+      FixtureVolcano: { shape: 'volcano' },
+    },
+    onLand = (features: string[], terrain = 'Grassland', hut = false) =>
+      square([], { terrain, features, hut }),
+    unlooked = overlayFor(onLand(['FixturePeak']), []),
+    // A city of size 12 to the west, whose houses spread onto the square, and a forest beside it either side.
+    cityWest: OverlayNeighbour = {
+      offset: [-1, 0],
+      tile: {
+        improvements: [],
+        city: {
+          id: 'City-West',
+          name: 'West',
+          growth: { size: 12 },
+          player: {},
+        },
+      } as unknown as OverlayNeighbour['tile'],
+    },
+    forestAt = (offset: [number, number], features: string[] = []) =>
+      ({
+        offset,
+        tile: {
+          improvements: [],
+          city: null,
+          terrain: { _: 'Forest', features: named(...features) },
+        },
+      } as unknown as OverlayNeighbour);
+
+  lookUpPluginNaturalWonders((type) =>
+    Object.prototype.hasOwnProperty.call(looks, type) ? looks[type] : undefined
+  );
+
+  try {
+    const looked = overlayFor(onLand(['Coal', 'FixturePeak']), [])!,
+      two = overlayFor(onLand(['FixtureReef', 'FixturePeak']), [])!,
+      reef = overlayFor(onLand(['FixtureReef'], 'Ocean'), []),
+      woodsBeside = overlayFor(onLand([], 'Forest'), [
+        forestAt([1, 0], ['FixturePeak']),
+        forestAt([-1, 0]),
+      ])!;
+
+    expect(
+      "a plugin's natural wonder: a special with no look; with one, its overlay's, not a special, the first by name, nothing growing, no woods onto it, no city's houses, and at sea not nothing",
+      [
+        unlooked?.specials,
+        unlooked?.naturalWonder,
+        unlooked?.vegetation,
+        looked.naturalWonder,
+        looked.specials,
+        looked.vegetation,
+        two.naturalWonder?.name,
+        two.specials,
+        overlayFor(onLand(['FixtureRock']), [])?.naturalWonder,
+        reef?.naturalWonder?.shape,
+        woodsOf(onLand(['FixturePeak'], 'Forest')),
+        woodsBeside.woods,
+        overlayFor(onLand([]), [cityWest])!.suburbs.length > 0,
+        overlayFor(onLand(['FixturePeak']), [cityWest])!.suburbs,
+        overlayFor(onLand(['FixturePeak']), [cityWest])!.beside,
+        Array.isArray(looked.walks),
+      ],
+      [
+        [['Grassland', 'FixturePeak']],
+        undefined,
+        true,
+        { name: 'FixturePeak', shape: 'peak', scale: 1 },
+        [['Grassland', 'Coal']],
+        false,
+        'FixturePeak',
+        [],
+        { name: 'FixtureRock', shape: 'rock', scale: 1.4 },
+        'reef',
+        null,
+        [[-1, 0]],
+        true,
+        [],
+        [[-1, 0]],
+        true,
+      ]
+    );
+
+    const flat = place(17, 3, { height: () => 0.1 }),
+      laidOn = (
+        overlay: SquareOverlay,
+        at: OverlayPlace = flat,
+        laid = soup()
+      ) => layOverlay(overlay, at, laid),
+      peak = overlayFor(onLand(['FixturePeak'], 'Grassland', true), [])!,
+      peakSoup = soup(),
+      laid = laidOn(peak, flat, peakSoup),
+      site = laid.naturalWonder!,
+      [su, sv] = site?.at ?? [NaN, NaN],
+      // The hut, laid after it: the last of what's taken.
+      [hu, hv, hutRoom] = laid.taken[laid.taken.length - 1]!,
+      // Points laid within its site.
+      within = (each: ReturnType<typeof soup>) => {
+        let count = 0;
+
+        for (let point = 0; point < each.positions.length; point += 3) {
+          if (
+            Math.hypot(
+              each.positions[point]! - su,
+              each.positions[point + 2]! - sv
+            ) <
+            Math.hypot(site.width, site.depth) / 2
+          ) {
+            count++;
+          }
+        }
+
+        return count;
+      },
+      bare = soup();
+
+    laidOn(overlayFor(onLand([], 'Grassland', true), [])!, flat, bare);
+
+    expect(
+      "a plugin's natural wonder is laid larger than a Wonder, on its square, clear of a unit at its middle, drawn there, nothing growing, and its hut clear of it",
+      [
+        site !== undefined,
+        site.width > 0.26,
+        siteFootprint(site).every(([u, v]) => flat.owns(u, v)),
+        Math.hypot(su - flat.centre[0], sv - flat.centre[1]) - site.depth / 2 >=
+          UNIT_ROOM - 1e-9,
+        within(peakSoup) > within(bare) + 50,
+        // Nothing grows there, but what grows up through its hut's ruins, as on any.
+        laidOn(overlayFor(onLand(['FixturePeak']), [])!).grown.length,
+        laidOn(overlayFor(onLand([]), [])!).grown.length > 0,
+        Math.hypot(hu - su, hv - sv) >=
+          Math.hypot(site.width, site.depth) / 2 + hutRoom - 1e-9,
+      ],
+      [true, true, true, true, true, 0, true, true]
+    );
+
+    // A set's model of it (as big as Mount Fuji's in the realistic set made for civ.one, but its origin off its box's
+    //  middle, as a model's may be): filling its square, 100 metres to a square, whatever the set's scale, its box's
+    //  middle on the square's, facing north, its foot on the lowest of the land, claiming no room.
+    const fujiModel = {
+        id: 'fuji',
+        min: [-40, 0, -60] as const,
+        max: [50, 36, 30] as const,
+      },
+      modelled = soup(),
+      modelledLaid = laidOn(
+        peak,
+        {
+          ...flat,
+          naturalWonderModel: (name) =>
+            name === 'FixturePeak' ? fujiModel : null,
+        },
+        modelled
+      ),
+      modelledSite = modelledLaid.naturalWonder!,
+      [mu, my, mv, grown, facing] = (modelled.plants.get('fuji') ??
+        []) as number[],
+      [cu, cv] = flat.centre,
+      hutless = laidOn(overlayFor(onLand([], 'Grassland', true), [])!);
+
+    expect(
+      "a set's model of a plugin's natural wonder drawn in place of its shape, filling its square, 100 metres to a square, its box's middle on the square's, facing north, on the land, claiming no room",
+      [
+        modelled.plants.get('fuji')?.length,
+        grown,
+        Math.abs(mu! + 5 * grown! - cu) < 1e-9 &&
+          Math.abs(mv! - 15 * grown! - cv) < 1e-9,
+        facing,
+        my! <= 0.1 && my! >= 0.09,
+        [modelledSite.at, modelledSite.width, modelledSite.depth].map((each) =>
+          JSON.stringify(each)
+        ),
+        within(modelled) < within(peakSoup),
+        // Its hut where it is on a square with nothing else there.
+        JSON.stringify(modelledLaid.taken) ===
+          JSON.stringify(hutless.taken.slice(0, modelledLaid.taken.length)),
+      ],
+      [
+        7,
+        0.01,
+        true,
+        0,
+        true,
+        [JSON.stringify([cu, cv]), '0.9', '0.9'],
+        true,
+        true,
+      ]
+    );
+
+    // At sea, all water: a reef in the water, and a set's model of it at the water's surface.
+    const sea = place(17, 3, { height: () => -0.2 }),
+      // As the realistic set's Great Barrier Reef is: its origin at its waterline, 3 metres of it under the water.
+      reefModel = {
+        id: 'reef',
+        min: [-41, -3, -40] as const,
+        max: [41, 2.8, 40] as const,
+      },
+      reefSoup = soup(),
+      reefSite = laidOn(
+        reef!,
+        { ...sea, naturalWonderModel: () => reefModel },
+        reefSoup
+      ).naturalWonder,
+      // A natural wonder on land where there's no land: no room for any site, so its smallest north of the middle.
+      crowded = laidOn(
+        overlayFor(onLand(['FixturePeak']), [])!,
+        sea
+      ).naturalWonder,
+      small = laidOn(overlayFor(onLand(['FixtureSmall']), [])!).naturalWonder,
+      // A volcano at sea, as Krakatoa is: rising out of the water.
+      volcano = soup(),
+      volcanoSite = laidOn(
+        overlayFor(onLand(['FixtureVolcano'], 'Ocean'), [])!,
+        sea,
+        volcano
+      ).naturalWonder,
+      volcanoHeights = Array.from(
+        { length: volcano.positions.length / 3 },
+        (_, at) => volcano.positions[at * 3 + 1]!
+      );
+
+    expect(
+      "a plugin's natural wonder at sea stands in the water, a set's model of it at the surface; with no room, its smallest north of the middle; a smaller look on a smaller site",
+      [
+        reefSite?.at,
+        (reefSoup.plants.get('reef') ?? [])[1],
+        volcanoSite !== undefined && volcanoSite.width >= 0.26,
+        Math.max(...volcanoHeights) > 0.2,
+        Math.min(...volcanoHeights) >= -1e-9,
+        crowded?.width,
+        crowded !== undefined &&
+          Math.abs(crowded.at[0] - sea.centre[0]) < 1e-9 &&
+          crowded.at[1] < sea.centre[1] - UNIT_ROOM,
+        small !== undefined && small.width <= 0.18 + 1e-9,
+        naturalWonderFootings(1)[0],
+        naturalWonderFootings(1.5).length,
+        naturalWonderFootings(0.5).length,
+        // Larger, it's tried at each size it would be at its own too, the largest first: never drawn smaller.
+        naturalWonderFootings(1).every(([width]) =>
+          naturalWonderFootings(1.5).some(
+            ([larger]) => Math.abs(larger - width) < 1e-9
+          )
+        ),
+        naturalWonderFootings(1.5).every(
+          ([width], index, all) => index === 0 || width < all[index - 1]![0]
+        ),
+        // A set's model on land beside the sea, its edges at the shore: its foot no lower than the water's surface.
+        (() => {
+          const coast = soup();
+
+          laidOn(
+            peak,
+            {
+              ...place(17, 3, { height: (u) => 0.1 - 0.3 * (u - 17) }),
+              naturalWonderModel: () => fujiModel,
+            },
+            coast
+          );
+
+          return (coast.plants.get('fuji') ?? [])[1];
+        })(),
+      ],
+      [
+        [17.5, 3.5],
+        0,
+        true,
+        true,
+        true,
+        0.15,
+        true,
+        true,
+        [0.36, (0.36 * 0.2) / 0.26],
+        11,
+        6,
+        true,
+        true,
+        0,
+      ]
+    );
+
+    // On a slope, a peak's cone is carried down to the lowest of the land under it as its own slope, with no skirt
+    //  under it as a Wonder's parts have: as many points of its rock as on the flat, and down as low as the land.
+    const rockOf = (laid: ReturnType<typeof soup>) => {
+        const { r, g, b } = new Color('#7d7266'),
+          heights: number[] = [];
+
+        for (let at = 0; at < laid.colours.length; at += 3) {
+          if (
+            Math.abs(laid.colours[at]! - r) < 1e-4 &&
+            Math.abs(laid.colours[at + 1]! - g) < 1e-4 &&
+            Math.abs(laid.colours[at + 2]! - b) < 1e-4
+          ) {
+            heights.push(laid.positions[at + 1]!);
+          }
+        }
+
+        return heights;
+      },
+      slope = place(17, 3, { height: (u) => 0.1 + 0.3 * (u - 17) }),
+      sloped = soup(),
+      slopedSite = laidOn(
+        overlayFor(onLand(['FixturePeak']), [])!,
+        slope,
+        sloped
+      ).naturalWonder!,
+      flatRock = rockOf(peakSoup),
+      slopedRock = rockOf(sloped),
+      lowest = Math.min(
+        ...siteFootprint(slopedSite).map(([u, v]) => slope.heightAt(u, v))
+      );
+
+    expect(
+      "a plugin's peak on a slope rises out of the land, its cone carried down as its own slope, with no skirt",
+      [
+        slopedRock.length === flatRock.length,
+        Math.min(...slopedRock) <= lowest,
+        Math.min(...slopedRock) >= lowest - 0.02,
+      ],
+      [true, true, true]
+    );
+
+    // On steep ground, falling towards the square's middle, its cones are carried down no wider than its site, so
+    //  steeper: all of it on its site, clear of a unit at the middle, on the square.
+    const steep = place(17, 3, {
+        height: (u, v) => 0.1 + Math.hypot(u - 17.5, v - 3.5),
+      }),
+      steepSoup = soup(),
+      steepSite = laidOn(
+        overlayFor(onLand(['FixturePeak']), [])!,
+        steep,
+        steepSoup
+      ).naturalWonder!,
+      steepPoints = Array.from(
+        { length: steepSoup.positions.length / 3 },
+        (_, at): [number, number] => [
+          steepSoup.positions[at * 3]!,
+          steepSoup.positions[at * 3 + 2]!,
+        ]
+      ),
+      onSite = ([u, v]: [number, number]) => {
+        const du = u - steepSite.at[0],
+          dv = v - steepSite.at[1],
+          cos = Math.cos(steepSite.facing),
+          sin = Math.sin(steepSite.facing);
+
+        return (
+          Math.abs(du * cos - dv * sin) <= steepSite.width / 2 + 1e-6 &&
+          Math.abs(du * sin + dv * cos) <= steepSite.depth / 2 + 1e-6
+        );
+      };
+
+    expect(
+      "a plugin's peak on steep ground keeps to its site, clear of a unit at the middle, on its square",
+      [
+        steepPoints.length > 0,
+        steepPoints.every(onSite),
+        steepPoints.every(
+          ([u, v]) =>
+            Math.hypot(u - steep.centre[0], v - steep.centre[1]) >=
+            UNIT_ROOM - 1e-6
+        ),
+        steepPoints.every(([u, v]) => steep.owns(u, v)),
+      ],
+      [true, true, true, true]
+    );
+  } finally {
+    lookUpPluginNaturalWonders(() => undefined);
   }
 }
 
@@ -1521,6 +1907,76 @@ if (share(1)) {
   );
 }
 
+// `names.naturalWonder` as a set of models' manifest names it (`modelSet.ts`): a game's plugin's natural wonder by the
+//  engine's name for its feature, never one the map draws already, drawn by a model the set has, and by none that draws
+//  anything else.
+if (share(1)) {
+  const manifestOf = (
+      naturalWonder: unknown,
+      extra: Record<string, unknown> = {}
+    ) => ({
+      schema: 1,
+      kind: 'models',
+      id: 'example',
+      name: 'Example',
+      source: 'hosted',
+      licence: { name: 'CC0', url: 'https://example.com' },
+      credits: [
+        {
+          work: 'A work',
+          author: 'Someone',
+          url: 'https://example.com',
+          licence: { name: 'CC0', url: 'https://example.com' },
+        },
+      ],
+      scale: 0.1,
+      models: {
+        a: { file: 'a.glb' },
+        b: { file: 'b.glb' },
+        c: { file: 'c.glb' },
+      },
+      names: { unit: { Warrior: 'a' }, naturalWonder, ...extra },
+    }),
+    read = (naturalWonder: unknown, extra?: Record<string, unknown>) => {
+      const manifest = readModelManifest(manifestOf(naturalWonder, extra));
+
+      return typeof manifest === 'string' ? manifest : 'ok';
+    };
+
+  expect(
+    'a set’s plugins’ natural wonders read by name, each model with those it draws; one the map draws already, a name that’s no class’s, a model it hasn’t, one drawing anything else, or not a list: refused',
+    [
+      read({ MountFuji: 'b' }),
+      read(undefined),
+      read({ MountFuji: 'b', Uluru: 'b' }, { special: { Horse: 'c' } }),
+      [
+        ...naturalWondersOf(
+          readModelManifest(
+            manifestOf({ MountFuji: 'b', Uluru: 'b' })
+          ) as ModelManifest
+        ),
+      ],
+      [
+        read({ Horse: 'b' }),
+        read({ Oil: 'b' }),
+        read({ River: 'b' }),
+        read({ 'Mount Fuji': 'b' }),
+        read({ toString: 'b' }),
+        read({ MountFuji: 'z' }),
+        read({ MountFuji: '' }),
+        read({ MountFuji: 'a' }),
+        read({ MountFuji: 'b' }, { plant: { conifer: 'b' } }),
+        read({ MountFuji: 'b' }, { wonder: { Pyramids: 'b' } }),
+        read({ MountFuji: 'b' }, { pond: { duck: 'b' } }),
+        read({ MountFuji: 'b' }, { special: { Horse: ['c', 'b'] } }),
+        read({ MountFuji: 'b' }, { improvement: { HolySite: 'b' } }),
+        read(['b']),
+      ].map((said) => said !== 'ok'),
+    ],
+    ['ok', 'ok', 'ok', [['b', ['MountFuji', 'Uluru']]], Array(14).fill(true)]
+  );
+}
+
 // On the land as it's laid (`Land`), a river on its own on bare ground is a pond, its square laid with its reeds,
 //  bulrushes and ducks though nothing else is on it; with a city, fields or a goody hut on it, a pool, with none.
 if (share(3)) {
@@ -1611,6 +2067,11 @@ if (share(3)) {
       ];
     };
 
+  // A game's plugin's natural wonder, which fills its square (`naturalWonderLooks`).
+  lookUpPluginNaturalWonders((type) =>
+    type === 'FixturePeak' ? { shape: 'peak' } : undefined
+  );
+
   const [bareHeads, bareDucks, bare] = laidWith({}),
     built = [
       laidWith({
@@ -1620,6 +2081,13 @@ if (share(3)) {
       laidWith({ goodyHut: { _: 'GoodyHut' } }),
       laidWith({ improvements: [{ _: 'Mine' }] }),
       laidWith({ rubble: { player: null, broken: 0.3 } }),
+      laidWith({
+        terrain: {
+          _: 'River',
+          __: ['River'],
+          features: [{ _: 'FixturePeak' }],
+        },
+      }),
     ],
     // A special there stays beside the pond: Civ1 puts a shield on half its rivers.
     [specialHeads, , special] = laidWith({
@@ -1632,7 +2100,7 @@ if (share(3)) {
     );
 
   expect(
-    'on the land as it’s laid, a lone river on bare ground is a pond with its reeds, bulrushes and ducks, dug out wide, with a special too; built on (a city, its fields, a goody hut, a mine, a city’s rubble), a pool, with none, its land not dug out so far; with a set’s duck given it, that drawn instead',
+    'on the land as it’s laid, a lone river on bare ground is a pond with its reeds, bulrushes and ducks, dug out wide, with a special too; built on (a city, its fields, a goody hut, a mine, a city’s rubble, a natural wonder), a pool, with none, its land not dug out so far; with a set’s duck given it, that drawn instead',
     [
       bareHeads,
       bareDucks,
@@ -1653,6 +2121,7 @@ if (share(3)) {
         [false, false],
         [false, false],
         [false, false],
+        [false, false],
       ],
       true,
       true,
@@ -1660,6 +2129,8 @@ if (share(3)) {
       [false, true],
     ]
   );
+
+  lookUpPluginNaturalWonders(() => undefined);
 }
 
 // Specials are big enough to be seen at play's zoom (#1335): on flat land with nothing else on the square, a herd of

@@ -31,6 +31,7 @@ import {
   pondsOf,
   wondersOf,
   improvementsOf,
+  naturalWondersOf,
 } from './modelSet';
 
 /** A part of a model: what it's made of, its texture, and how it's coloured. */
@@ -314,8 +315,9 @@ export const modelKey = (url: string, id: string): string => `${url}#${id}`;
  *  Each model that draws a plant (a tree) is given to `grown`, with the plants it draws, and each that draws a special
  *  (a herd's beast, a whale) to `specialised`, with the specials it draws and the models each one's herd takes in
  *  turn, each that draws a Wonder to `wondered`, with the Wonders it draws, and each that draws what lives on a pond
- *  to `ponded`, with the kinds it draws, and each that draws a plugin's tile improvement to `improved`, with the
- *  improvements it draws. Resolves with the manifest once all
+ *  to `ponded`, with the kinds it draws, each that draws a plugin's tile improvement to `improved`, with the
+ *  improvements it draws, and each that draws a plugin's natural wonder to `naturalised`, with the natural wonders it
+ *  draws. Resolves with the manifest once all
  *  have been tried, or rejects saying why there's none (it can't be fetched, or isn't a set of models). A model that
  *  can't be had is said in `failed`, and the rest go on.
  */
@@ -353,6 +355,11 @@ export const loadModels = async (
     id: string,
     model: LoadedModel,
     improvements: readonly string[]
+  ) => void = () => {},
+  naturalised: (
+    id: string,
+    model: LoadedModel,
+    naturalWonders: readonly string[]
   ) => void = () => {}
 ): Promise<ModelManifest> => {
   // Only this site's, the manifest and its models: whatever asked for it, nothing's fetched from another.
@@ -382,6 +389,7 @@ export const loadModels = async (
     wonders = wondersOf(manifest),
     ponds = pondsOf(manifest),
     improvements = improvementsOf(manifest),
+    naturalWonders = naturalWondersOf(manifest),
     // Where the manifest is: each model's beside it.
     beside = new URL('.', at).href;
 
@@ -422,6 +430,7 @@ export const loadModels = async (
         ...wonders.keys(),
         ...ponds.keys(),
         ...improvements.keys(),
+        ...naturalWonders.keys(),
       ]),
     ].map(async (id) => {
       const entry = manifest.models[id]!;
@@ -462,6 +471,10 @@ export const loadModels = async (
 
         if (improvements.has(id)) {
           improved(id, model, improvements.get(id)!);
+        }
+
+        if (naturalWonders.has(id)) {
+          naturalised(id, model, naturalWonders.get(id)!);
         }
       } catch (error) {
         failed(id, error);

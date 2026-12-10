@@ -436,7 +436,8 @@ export interface Stage {
    *  `specialised` is told of it as it's ready, with the specials it draws, how far it reaches round its origin, and
    *  for each special the models its herd's beasts take in turn (by their ids among every set's). Each that draws a
    *  Wonder is drawn likewise, and `wondered` is told of it as it's ready, with the Wonders it draws and its box; and
-   *  each that draws a game's plugin's tile improvement, `improved`, likewise, with the improvements it draws.
+   *  each that draws a game's plugin's tile improvement, `improved`, likewise, with the improvements it draws, and a
+   *  natural wonder, `naturalised`, with the natural wonders it draws.
    *  Resolves once all have been tried, or rejects saying why there's none. A stage that draws no models has none.
    */
   loadModels?(
@@ -458,6 +459,11 @@ export interface Stage {
     improved?: (
       id: string,
       improvements: readonly string[],
+      box: Pick<WonderModel, 'min' | 'max'>
+    ) => void,
+    naturalised?: (
+      id: string,
+      naturalWonders: readonly string[],
       box: Pick<WonderModel, 'min' | 'max'>
     ) => void
   ): Promise<void>;
@@ -3622,7 +3628,8 @@ export const createStage: StageFactory = (
       specialised,
       wondered,
       ponded,
-      improved
+      improved,
+      naturalised
     ): Promise<void> => {
       // A model laid by its box, a Wonder's or a plugin's tile improvement's: drawn where an overlay lays it, as a
       //  special's model is, however small it is on the screen, as a city's buildings are; told of with its box.
@@ -3795,7 +3802,12 @@ export const createStage: StageFactory = (
         },
         // A model drawing a game's plugin's tile improvement: as a Wonder's.
         (id, model, improvements) =>
-          boxed(id, model, (key, box) => improved?.(key, improvements, box))
+          boxed(id, model, (key, box) => improved?.(key, improvements, box)),
+        // A model drawing a game's plugin's natural wonder: as a Wonder's.
+        (id, model, naturalWonders) =>
+          boxed(id, model, (key, box) =>
+            naturalised?.(key, naturalWonders, box)
+          )
       );
     },
     stats: (): StageStats => {

@@ -3,6 +3,7 @@
 
 import { PLANT_KINDS } from '@civ-clone/ui-models-builtin/vegetation';
 import { IMPROVEMENTS } from '@civ-clone/ui-models-builtin/improvements';
+import { BUILT_IN_FEATURES } from '@civ-clone/ui-models-builtin/naturalWonders';
 
 /**
  * A licence, or a credit's, by name and link; and, where it asks for one (CC BY, CC BY-SA), the credit shown wherever
@@ -90,7 +91,9 @@ export type ModelManifest = {
   //  turn; each Wonder, where it draws any, by the engine's name for it (`Pyramids`), by a model; and what lives on a
   //  pond (`terrain/rivers.ts`), where it draws any, by its kind (`POND_KINDS`), by a model; and each of a game's
   //  plugin's tile improvements, where it draws any, by the engine's name for it (`HolySite`), by a model, in place of
-  //  the look the plugin gives it (`improvementLooks` on the page), which it still needs.
+  //  the look the plugin gives it (`improvementLooks` on the page), which it still needs; and each of a game's plugin's
+  //  natural wonders, where it draws any, by the engine's name for its feature (`MountFuji`), by a model, in place of
+  //  the look the plugin gives it (`naturalWonderLooks` on the page), which it still needs.
   names: {
     unit: { [type: string]: string };
     plant?: { [plant: string]: string };
@@ -98,6 +101,7 @@ export type ModelManifest = {
     wonder?: { [wonder: string]: string };
     pond?: { [kind: string]: string };
     improvement?: { [improvement: string]: string };
+    naturalWonder?: { [naturalWonder: string]: string };
   };
 };
 
@@ -430,6 +434,33 @@ export const readModelManifest = (json: unknown): ModelManifest | string => {
     return `improvement ${unimproved[0]}: not a plugin's tile improvement, or drawn by a model the set hasn't, or that draws anything else`;
   }
 
+  if (names.naturalWonder !== undefined && !isObject(names.naturalWonder)) {
+    return 'natural wonder names not a list of natural wonders';
+  }
+
+  // A game's plugin's natural wonder by the engine's name for its feature, letters only, and none the map draws already
+  //  (`BUILT_IN_FEATURES`: a special or a river), nor one every object has; drawn by a model the set has, laid as big
+  //  as its site, as a Wonder's is, so by none that draws anything else.
+  const improved = new Set(Object.values(names.improvement ?? {})),
+    unnatural = Object.entries(names.naturalWonder ?? {}).find(
+      ([naturalWonder, id]) =>
+        !/^[A-Za-z]+$/.test(naturalWonder) ||
+        naturalWonder in Object.prototype ||
+        BUILT_IN_FEATURES.includes(naturalWonder) ||
+        !isText(id) ||
+        !Object.prototype.hasOwnProperty.call(models, id) ||
+        planted.has(id) ||
+        special.has(id) ||
+        wondered.has(id) ||
+        ponded.has(id) ||
+        improved.has(id) ||
+        Object.values(names.unit as Record<string, unknown>).includes(id)
+    );
+
+  if (unnatural !== undefined) {
+    return `natural wonder ${unnatural[0]}: not a plugin's natural wonder, or drawn by a model the set hasn't, or that draws anything else`;
+  }
+
   // Each model with its rigged copy as far as the map can play it, or none.
   return {
     ...json,
@@ -508,6 +539,20 @@ export const improvementsOf = (
   );
 
   return improvements;
+};
+
+/** The plugins' natural wonders each of `manifest`'s models draws, by the model: none, for a set that names none. */
+export const naturalWondersOf = (
+  manifest: ModelManifest
+): Map<string, string[]> => {
+  const naturalWonders = new Map<string, string[]>();
+
+  Object.entries(manifest.names.naturalWonder ?? {}).forEach(
+    ([naturalWonder, id]) =>
+      naturalWonders.set(id, [...(naturalWonders.get(id) ?? []), naturalWonder])
+  );
+
+  return naturalWonders;
 };
 
 /** The Wonders each of `manifest`'s models draws, by the model: none, for a set that names none. */

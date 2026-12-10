@@ -44,7 +44,13 @@ import {
   growthOf,
 } from '@civ-clone/ui-models-builtin/vegetation';
 import { BeastKind, beastParts, beastReach } from './beasts';
-import { AqueductOn, Route, RubblePlan, SquareOverlay } from './overlayFor';
+import {
+  AqueductOn,
+  Route,
+  RubblePlan,
+  SEA,
+  SquareOverlay,
+} from './overlayFor';
 import { aqueductCourse } from './aqueducts';
 import {
   CityLayout,
@@ -125,9 +131,11 @@ import {
 } from './walls';
 import {
   WONDER_LOOK_FOOTING,
+  WonderPart,
   WonderShape,
   wonderLookOf,
 } from '@civ-clone/ui-models-builtin/wonderLooks';
+import { NATURAL_WONDER_PARTS } from '@civ-clone/ui-models-builtin/naturalWonders';
 import { RiverPath } from '../terrain/relief';
 import {
   halfwayTo as halfway,
@@ -222,6 +230,9 @@ export type OverlayPlace = {
   // The model a set of models draws a game's plugin's tile improvement with (a `WonderModel`, laid by its box), by the
   //  engine's name for it, or nothing, where it's drawn as the look the plugin gives it.
   improvementModel?(improvement: string): WonderModel | null;
+  // The model a set of models draws a game's plugin's natural wonder with (a `WonderModel`, laid by its box), by the
+  //  engine's name for its feature, or nothing, where it's drawn as the look the plugin gives it.
+  naturalWonderModel?(naturalWonder: string): WonderModel | null;
   // How far the model a set draws a kind of plant with reaches round its origin, for each of its height, where it's
   //  known: the room a plant of that kind takes, in place of the built-in set's shape's (`ROOM`).
   plantReach?(kind: PlantKind): number | null;
@@ -5691,16 +5702,10 @@ const wonderPlaceholder = (
   afloat = false
 ): void => {
   const {
-      at: [wu, wv],
-      facing,
-      width,
-      depth,
-    } = site,
-    { low, base } = afloat ? { low: 0, base: 0 } : siteGround(layer, site),
-    floor = base,
-    scale = width / WONDER_LOOK_FOOTING[0],
-    cos = Math.cos(facing),
-    sin = Math.sin(facing);
+    at: [wu, wv],
+    width,
+    depth,
+  } = site;
 
   const model = layer.place.wonderModel?.(name) ?? null;
 
@@ -5712,86 +5717,143 @@ const wonderPlaceholder = (
     return;
   }
 
-  wonderLookOf(name).forEach(
-    ({ shape, at: [x, y, z], size, colour, turn = 0, tip = 0 }) => {
-      const [w, h, d] = size.map((each) => each * scale) as [
-          number,
-          number,
-          number
-        ],
-        u = wu + (x * cos + z * sin) * scale,
-        v = wv + (z * cos - x * sin) * scale,
-        foot = floor + y * scale,
-        way = facing + turn;
-
-      switch (shape) {
-        // Square at its foot, its corners on its axes: turned an eighth, so its sides are along the site's.
-        case 'pyramid':
-        case 'obelisk':
-          layer.solid(
-            WONDER_SHAPES[shape],
-            [u, foot + h / 2, v],
-            [w * Math.SQRT2, h, d * Math.SQRT2],
-            colour,
-            [tip, way + Math.PI / 4, 0],
-            'YXZ'
-          );
-          break;
-        // From its middle up: twice as tall as the half drawn.
-        case 'dome':
-          layer.solid(
-            dome,
-            [u, foot, v],
-            [w, h * 2, d],
-            colour,
-            [tip, way, 0],
-            'YXZ'
-          );
-          break;
-        // Lying along its depth, as a building's roof (`roofs`).
-        case 'gable':
-          layer.solid(
-            prism,
-            [u, foot + h / 3, v],
-            [w / (Math.sqrt(3) / 2), d, h / 0.75],
-            colour,
-            [-Math.PI / 2, way, 0],
-            'YXZ'
-          );
-          break;
-        default:
-          layer.solid(
-            WONDER_SHAPES[shape],
-            [u, foot + h / 2, v],
-            [w, h, d],
-            colour,
-            [tip, way, 0],
-            'YXZ'
-          );
-      }
-
-      // Its skirt, where it stands on sloping ground (but a ball, which only touches it, or a part tipped over): from
-      //  its foot down to the lowest of the ground under the site, as wide and deep as it is, round under a round part.
-      if (
-        !afloat &&
-        y <= 0 &&
-        shape !== 'sphere' &&
-        tip === 0 &&
-        floor - low > SITE_SINK + 1e-6
-      ) {
-        layer.solid(
-          ['cylinder', 'cone', 'dome'].includes(shape) ? cylinder : box,
-          [u, (low + floor) / 2, v],
-          [w, floor - low, d],
-          colour,
-          [0, way, 0]
-        );
-      }
-    }
-  );
+  layParts(layer, site, wonderLookOf(name), afloat);
 
   // Round its corners, so what's round it keeps clear of every one.
   layer.taken.push([wu, wv, Math.hypot(width, depth) / 2]);
+};
+
+/**
+ * A Wonder's parts (`WonderPart`), or a natural wonder's, on `site`: standing on the land, measured up from the highest
+ *  of it, as a house's storeys are, so none is sunk into a slope, and each part on the ground carried down to the
+ *  lowest of it, a skirt in its own colour, as a house's walls are, so none has a gap under it; or `afloat`, at the
+ *  water's surface. Each part scaled with the site from the largest footing (`WONDER_LOOK_FOOTING`), turned with it to
+ *  face the square's middle. Or, `sloping` (a natural wonder's), a cone on the ground carried down to the lowest of
+ *  it as its own slope, wider, rather than on a skirt, so a peak rises out of the land as a hill does rather than
+ *  standing on a plinth: no wider than its site, so steeper where the land falls further than that.
+ */
+const layParts = (
+  layer: Layer,
+  site: Site,
+  parts: readonly WonderPart[],
+  afloat: boolean,
+  sloping = false
+): void => {
+  const {
+      at: [wu, wv],
+      facing,
+      width,
+    } = site,
+    { low, base } = afloat ? { low: 0, base: 0 } : siteGround(layer, site),
+    floor = base,
+    scale = width / WONDER_LOOK_FOOTING[0],
+    cos = Math.cos(facing),
+    sin = Math.sin(facing);
+
+  parts.forEach(({ shape, at: [x, y, z], size, colour, turn = 0, tip = 0 }) => {
+    const [w, h, d] = size.map((each) => each * scale) as [
+        number,
+        number,
+        number
+      ],
+      u = wu + (x * cos + z * sin) * scale,
+      v = wv + (z * cos - x * sin) * scale,
+      foot = floor + y * scale,
+      way = facing + turn,
+      // How far its slope's carried down below its foot, for a cone on sloping ground.
+      drop =
+        sloping && !afloat && shape === 'cone' && y <= 0 && tip === 0 && h > 0
+          ? floor - low
+          : 0;
+
+    if (drop > 0) {
+      // As much wider as its slope reaches down, but no wider than keeps it on its site, so it's clear of the unit at
+      //  the square's middle and of what's laid after: steeper, where the land falls further than that.
+      const wider = Math.max(
+        1,
+        Math.min(
+          (h + drop) / h,
+          (site.width - 2 * Math.abs(x * scale)) / w,
+          (site.depth - 2 * Math.abs(z * scale)) / d
+        )
+      );
+
+      layer.solid(
+        cone,
+        [u, foot - drop + (h + drop) / 2, v],
+        [w * wider, h + drop, d * wider],
+        colour,
+        [0, way, 0],
+        'YXZ'
+      );
+
+      return;
+    }
+
+    switch (shape) {
+      // Square at its foot, its corners on its axes: turned an eighth, so its sides are along the site's.
+      case 'pyramid':
+      case 'obelisk':
+        layer.solid(
+          WONDER_SHAPES[shape],
+          [u, foot + h / 2, v],
+          [w * Math.SQRT2, h, d * Math.SQRT2],
+          colour,
+          [tip, way + Math.PI / 4, 0],
+          'YXZ'
+        );
+        break;
+      // From its middle up: twice as tall as the half drawn.
+      case 'dome':
+        layer.solid(
+          dome,
+          [u, foot, v],
+          [w, h * 2, d],
+          colour,
+          [tip, way, 0],
+          'YXZ'
+        );
+        break;
+      // Lying along its depth, as a building's roof (`roofs`).
+      case 'gable':
+        layer.solid(
+          prism,
+          [u, foot + h / 3, v],
+          [w / (Math.sqrt(3) / 2), d, h / 0.75],
+          colour,
+          [-Math.PI / 2, way, 0],
+          'YXZ'
+        );
+        break;
+      default:
+        layer.solid(
+          WONDER_SHAPES[shape],
+          [u, foot + h / 2, v],
+          [w, h, d],
+          colour,
+          [tip, way, 0],
+          'YXZ'
+        );
+    }
+
+    // Its skirt, where it stands on sloping ground (but a ball, which only touches it, or a part tipped over): from
+    //  its foot down to the lowest of the ground under the site, as wide and deep as it is, round under a round part.
+    if (
+      !afloat &&
+      y <= 0 &&
+      shape !== 'sphere' &&
+      tip === 0 &&
+      floor - low > SITE_SINK + 1e-6
+    ) {
+      layer.solid(
+        ['cylinder', 'cone', 'dome'].includes(shape) ? cylinder : box,
+        [u, (low + floor) / 2, v],
+        [w, floor - low, d],
+        colour,
+        [0, way, 0]
+      );
+    }
+  });
 };
 
 // How far either side of a unit's walk off a Wonder's square to the land beside it, where no road takes it nor a city
@@ -5842,6 +5904,155 @@ const walksIn = (layer: Layer, overlay: SquareOverlay): Walks => {
         [...place.toward(offset)] as [number, number],
       ]),
   };
+};
+
+/**
+ * The sizes a natural wonder's site is tried at, across and deep, the largest with room first, at its shape's own size:
+ *  as a Wonder's footings (`WONDER_FOOTINGS`), each as deep as a Wonder's look of its width, but larger, as it fills
+ *  its square.
+ */
+export const NATURAL_WONDER_FOOTINGS: readonly (readonly [number, number])[] = [
+  0.36, 0.33, 0.3, 0.26, 0.2, 0.15,
+].map(
+  (width) =>
+    [width, (width * WONDER_LOOK_FOOTING[1]) / WONDER_LOOK_FOOTING[0]] as const
+);
+
+/**
+ * The sizes a natural wonder drawn `scale` its shape's own size is tried at (`NATURAL_WONDER_FOOTINGS`, scaled); and,
+ *  for one larger than its own, those at its own size among them, the largest first, so it's never drawn smaller than
+ *  one at its own size would be.
+ */
+export const naturalWonderFootings = (
+  scale: number
+): (readonly [number, number])[] => {
+  const scaled = NATURAL_WONDER_FOOTINGS.map(
+      ([width, depth]) => [width * scale, depth * scale] as const
+    ),
+    own = scale > 1 ? NATURAL_WONDER_FOOTINGS : [];
+
+  return [...scaled, ...own]
+    .sort(([a], [b]) => b - a)
+    .filter(
+      ([width], index, all) =>
+        index === 0 || Math.abs(width - all[index - 1]![0]) > 1e-9
+    );
+};
+
+/**
+ * Where a game's plugin's natural wonder stands on its square (`naturalWonder`) where there's no room for even
+ *  its smallest footing clear of what's there: that, north of a unit at its middle, beyond its `stand` (a ship's, at
+ *  sea), as it's drawn wherever the engine put it.
+ */
+const crowdedNaturalWonder = (
+  place: OverlayPlace,
+  footings: readonly (readonly [number, number])[],
+  stand: number
+): Site => {
+  const [width, depth] = footings[footings.length - 1]!,
+    [u, v] = place.centre;
+
+  return {
+    at: [u, v - (stand + GAP + depth / 2)],
+    facing: 0,
+    width,
+    depth,
+  };
+};
+
+/** How big a set's model of a natural wonder is drawn: 100 of its units, metres, to a square, whatever the set's scale. */
+export const NATURAL_WONDER_MODEL_SCALE = 1 / 100;
+
+/**
+ * A set's model of a natural wonder (`naturalWonder`), drawn `NATURAL_WONDER_MODEL_SCALE` as big, as its set makes it
+ *  to fill its square: its box's middle on the square's, facing north (its front, +z, south), its foot, its height 0,
+ *  on the lowest of the land under it (but no lower than the water's surface), the rest of the land rising into it; or `afloat`, its origin, its waterline, at
+ *  the water's surface. It claims no room: what's on its square is drawn where it would be, but its fields give way to
+ *  it. Its site, what it covers.
+ */
+const layNaturalWonderModel = (
+  layer: Layer,
+  model: WonderModel,
+  afloat: boolean
+): Site => {
+  const [u, v] = layer.place.centre,
+    grown = NATURAL_WONDER_MODEL_SCALE,
+    [ax, , az] = model.min,
+    [bx, , bz] = model.max,
+    mx = ((ax + bx) / 2) * grown,
+    mz = ((az + bz) / 2) * grown,
+    site: Site = {
+      at: [u, v],
+      facing: 0,
+      width: (bx - ax) * grown,
+      depth: (bz - az) * grown,
+    },
+    // On land, never below the water's surface, where its square's beside the sea and its edges reach the shore.
+    low = afloat ? 0 : Math.max(0, siteGround(layer, site).low),
+    laid = layer.soup.plants.get(model.id) ?? [];
+
+  laid.push(u - mx, low, v - mz, grown, 0, 0, 0);
+  layer.soup.plants.set(model.id, laid);
+
+  return site;
+};
+
+/**
+ * A game's plugin's natural wonder on its square (`SquareOverlay#naturalWonder`). A set's model of it fills its square
+ *  (`layNaturalWonderModel`). Its look, its shape's parts (`NATURAL_WONDER_PARTS`), fills as much of it as there's room
+ *  for: on the largest site that's clear of what's there, of the ways units walk off it and into the cities beside it,
+ *  and of a unit at its middle, as a Wonder's is (`wonderSiteOn`), but larger (`naturalWonderFootings`); or, where
+ *  there's none, its smallest beyond the unit, north of the middle (`crowdedNaturalWonder`); its cones' slopes carried
+ *  down towards the lowest of the land under it (`layParts`); and what's laid after keeps clear of it. At sea, it
+ *  stands in the water. Its site, or none where there's no natural wonder.
+ */
+const naturalWonder = (layer: Layer, overlay: SquareOverlay): Site | null => {
+  const natural = overlay.naturalWonder;
+
+  if (natural === undefined) {
+    return null;
+  }
+
+  const { place } = layer,
+    afloat = SEA.includes(overlay.terrain),
+    model = place.naturalWonderModel?.(natural.name) ?? null;
+
+  if (model !== null) {
+    return layNaturalWonderModel(layer, model, afloat);
+  }
+
+  const walks = walksIn(layer, overlay),
+    footings = naturalWonderFootings(natural.scale),
+    stand = afloat ? DOCKS.stand : UNIT_ROOM,
+    site =
+      wonderSiteOn(place, {
+        lines: layer.lines,
+        line: LINE_CLEAR,
+        lanes: walks.lanes,
+        lane: WALKWAY,
+        paths: walks.paths,
+        path: WALK_ROOM,
+        channels: layer.channels,
+        taken: [
+          ...layer.taken,
+          ...walks.stands.map(([u, v]): [number, number, number] => [
+            u,
+            v,
+            UNIT_ROOM,
+          ]),
+        ],
+        stand,
+        ground: (u, v) => place.heightAt(u, v),
+        footings,
+        ...(afloat ? { afloat } : {}),
+      }) ?? crowdedNaturalWonder(place, footings, stand);
+
+  layParts(layer, site, NATURAL_WONDER_PARTS[natural.shape], afloat, true);
+
+  // Round its corners, so what's laid after keeps clear of every one.
+  layer.taken.push([...site.at, Math.hypot(site.width, site.depth) / 2]);
+
+  return site;
 };
 
 // A point on the map, across and down.
@@ -10591,6 +10802,7 @@ export const layOverlay = (
   grown: readonly (readonly [number, number, PlantKind])[];
   farm: readonly (readonly (readonly [number, number])[])[];
   wonder?: Site;
+  naturalWonder?: Site;
 } => {
   const layer = new Layer(soup, place),
     { centre, radius } = place;
@@ -10718,6 +10930,16 @@ export const layOverlay = (
   //  specials, its hut and what grows there.
   pluginImprovements(layer, overlay);
 
+  // A game's plugin's natural wonder, filling as much of its square as there's room for, clear of its roads, the roads
+  //  past its corners (laid first here, so), its mine, its piers and a unit at its middle: what's laid after, its
+  //  specials and its hut, keeps clear of it.
+  let naturalSite: Site | null = null;
+
+  if (overlay.naturalWonder !== undefined) {
+    pathsPast(layer, overlay);
+    naturalSite = naturalWonder(layer, overlay);
+  }
+
   overlay.specials.forEach(([terrain, feature], index) => {
     const look = specialLook(terrain, feature),
       models = layer.place.specialModel?.(terrain, feature) ?? null,
@@ -10773,8 +10995,11 @@ export const layOverlay = (
   }
 
   // The roads past its corners, then the houses of the cities beside it clear of them and of what's claimed its place,
-  //  so a city reaching it moves nothing that was there; then fields round the houses, and plants clear of them.
-  pathsPast(layer, overlay);
+  //  so a city reaching it moves nothing that was there; then fields round the houses, and plants clear of them. Laid
+  //  already where there's a natural wonder.
+  if (overlay.naturalWonder === undefined) {
+    pathsPast(layer, overlay);
+  }
 
   // One of your cities' Wonders on its land (`wonders.ts`), clear of what's there, of the ways units walk from its
   //  middle into the cities beside it and where they stand there, and of a unit standing at its middle, its ring and a
@@ -10824,7 +11049,9 @@ export const layOverlay = (
               : {}),
           })
         : null,
-    standing = wonder === null ? [] : [siteFootprint(wonder)];
+    standing = [wonder, naturalSite].flatMap((site) =>
+      site === null ? [] : [siteFootprint(site)]
+    );
 
   if (wonder !== null) {
     wonderPlaceholder(layer, wonder, overlay.wonder!.name, afloat);
@@ -10848,7 +11075,9 @@ export const layOverlay = (
     //  clear of the farm's own buildings.
     const claims = [...layer.taken],
       claimed =
-        houses.length === 0 && overlay.wonder === undefined
+        houses.length === 0 &&
+        overlay.wonder === undefined &&
+        overlay.naturalWonder === undefined
           ? layer.claimMost(...SPOTS.farm, FARM_ROOMS, (u, v, room) =>
               ROUND.every(
                 ([du, dv]) => layer.ground(u + du * room, v + dv * room) >= 0
@@ -10869,8 +11098,8 @@ export const layOverlay = (
       [...houses, ...farm, ...standing],
       overlay.terrain,
       claims,
-      // Where a Wonder stands, the ways units walk off its square, which it keeps clear of too.
-      overlay.wonder === undefined
+      // Where a Wonder or a natural wonder stands, the ways units walk off its square, which it keeps clear of too.
+      overlay.wonder === undefined && overlay.naturalWonder === undefined
         ? { lanes: [], stands: [], paths: [] }
         : walks,
       overlay.fields ?? [],
@@ -10915,6 +11144,7 @@ export const layOverlay = (
     grown: layer.grown,
     farm,
     ...(wonder === null ? {} : { wonder }),
+    ...(naturalSite === null ? {} : { naturalWonder: naturalSite }),
   };
 };
 

@@ -27,6 +27,7 @@ import World from '@civ-clone/ui-map/components/World';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { seaFloor } from '@civ-clone/ui-models-builtin/terrain';
 import { PLANT_BASE, PlantKind } from '@civ-clone/ui-models-builtin/vegetation';
+import { naturalWonderLookOf } from '@civ-clone/ui-models-builtin/naturalWonders';
 import overlayFor, {
   CLEARED,
   NOT_SPECIALS,
@@ -39,6 +40,7 @@ import overlayFor, {
   AqueductOn,
   has,
   pluginImprovementsOf,
+  naturalWonderOf,
   takenBy,
   takersOf,
   townSeedOf,
@@ -246,6 +248,8 @@ class Land {
   #pondModels: ReadonlyMap<string, PondModel> = new Map();
   // The models the sets draw a game's plugin's tile improvements with, by the engine's name for each.
   #improvementModels: ReadonlyMap<string, WonderModel> = new Map();
+  // The models the sets draw a game's plugin's natural wonders with, by the engine's name for each one's feature.
+  #naturalWonderModels: ReadonlyMap<string, WonderModel> = new Map();
   // How far a square reaches from its middle every way, its outline's nearest edge; and half the biggest square, with
   //  sides along the ground's axes, that fits inside it.
   #radius: number;
@@ -293,8 +297,8 @@ class Land {
             .map((direction) => topology.neighbour(x, y, direction))
             .filter((square): square is [number, number] => square !== null),
         // A city on it, or its rubble, hidden with the towns or not, as the land's the same either way; ground it's
-        //  cleared or holds (fields, a fort, a mine: `CLEARED`, `UNBUILT`, or a game's plugin's); a goody hut: a river on its own there's a
-        //  pool, not a pond, so none of them stands in its water. A special stays beside a pond, if smaller: Civ1 puts
+        //  cleared or holds (fields, a fort, a mine: `CLEARED`, `UNBUILT`, or a game's plugin's); a game's plugin's natural
+        //  wonder; a goody hut: a river on its own there's a pool, not a pond, so none of them stands in its water. A special stays beside a pond, if smaller: Civ1 puts
         //  a shield on half its rivers. Its city as it's kept from before a battle (`keepCities`), as it's laid, so the
         //  land under one the world's dropped already stays as it was till its blow falls (#1522).
         builtAt: (x, y) => {
@@ -306,7 +310,9 @@ class Land {
             Boolean(tile.goodyHut) ||
             [...CLEARED, ...UNBUILT].some((name) => has(tile, name)) ||
             // A game's plugin's improvement the map draws, which stands there as a mine does.
-            pluginImprovementsOf(tile).length > 0
+            pluginImprovementsOf(tile).length > 0 ||
+            // A game's plugin's natural wonder, which fills its square.
+            naturalWonderOf(tile) !== null
           );
         },
         // Where a city's quay is, as its docks find it (`quayOf`, from the sea squares beside it), where its harbour's
@@ -732,8 +738,9 @@ class Land {
    *  the specials they draw, likewise, with which models (`specials`, by the special as a set names it, as `Horse` or
    *  `Tundra:Game`): a feature on a terrain of its own with its own models before the feature's; the Wonders they draw
    *  (`wonders`, by the engine's name for each, as `Pyramids`); and what lives on a pond (`ponds`, by its kind, as
-   *  `duck`); and a game's plugin's tile improvements (`improvements`, by the engine's name for each, as `HolySite`).
-   *  Those they drew before, where none's given.
+   *  `duck`); a game's plugin's tile improvements (`improvements`, by the engine's name for each, as `HolySite`); and
+   *  its natural wonders (`naturalWonders`, by the engine's name for each one's feature, as `MountFuji`). Those they
+   *  drew before, where none's given.
    */
   growWith(
     models: ReadonlyMap<string, string>,
@@ -743,7 +750,8 @@ class Land {
     specials: ReadonlyMap<string, SpecialModels> = this.#specialModels,
     wonders: ReadonlyMap<string, WonderModel> = this.#wonderModels,
     ponds: ReadonlyMap<string, PondModel> = this.#pondModels,
-    improvements: ReadonlyMap<string, WonderModel> = this.#improvementModels
+    improvements: ReadonlyMap<string, WonderModel> = this.#improvementModels,
+    naturalWonders: ReadonlyMap<string, WonderModel> = this.#naturalWonderModels
   ): void {
     this.#plantModels = new Map(models);
     this.#plantReaches = new Map(reaches);
@@ -751,6 +759,7 @@ class Land {
     this.#wonderModels = new Map(wonders);
     this.#pondModels = new Map(ponds);
     this.#improvementModels = new Map(improvements);
+    this.#naturalWonderModels = new Map(naturalWonders);
     this.#focus = [u, v];
     // What was laid before, with the plants as they were drawn then, is let go.
     this.#landChanged();
@@ -2010,10 +2019,11 @@ class Land {
           land,
           sea,
           steep: STEEP.includes(terrain),
-          // A pond's water, too (`#pondAt`), where there's no room for one.
+          // A pond's water, too (`#pondAt`), where there's no room for one; and a natural wonder, which fills it.
           taken:
             Boolean(this.#cityAt(sx, sy)) ||
             takenBy(tile) ||
+            naturalWonderOf(tile) !== null ||
             (tile.goodyHut !== null && tile.goodyHut !== undefined) ||
             this.#pondAt(sx, sy),
           shore: land
@@ -2024,7 +2034,12 @@ class Land {
           quay: quays.has(key),
           hill: terrain === 'Hills',
           river: terrain === 'River' || features.includes('River'),
-          special: features.some((feature) => !NOT_SPECIALS.includes(feature)),
+          // Not a natural wonder, which isn't drawn as a special: it takes the square.
+          special: features.some(
+            (feature) =>
+              !NOT_SPECIALS.includes(feature) &&
+              naturalWonderLookOf(feature) === undefined
+          ),
         };
       });
   }
@@ -2467,6 +2482,8 @@ class Land {
         pondModel: (kind) => this.#pondModels.get(kind) ?? null,
         improvementModel: (improvement) =>
           this.#improvementModels.get(improvement) ?? null,
+        naturalWonderModel: (naturalWonder) =>
+          this.#naturalWonderModels.get(naturalWonder) ?? null,
         around: topology
           .directions()
           .filter((direction) => topology.neighbour(x, y, direction) !== null)

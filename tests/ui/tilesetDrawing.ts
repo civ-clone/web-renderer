@@ -29,6 +29,7 @@ import renderUnit from '@civ-clone/ui-assets/lib/renderUnit';
 import replaceColours from '@civ-clone/ui-assets/lib/replaceColours';
 import { setSprites } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import { spriteKey } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
+import naturalWonderLooks from '@civ-clone/ui-map/lib/naturalWonderLooks';
 import { createTopology } from '@civ-clone/core-world/topologies';
 import currentTileset from '@civ-clone/ui-assets/lib/tilesets';
 import ActiveUnit from '@civ-clone/ui-map/components/Map/ActiveUnit';
@@ -3217,6 +3218,62 @@ finished = true;
   );
 
   setSprites(new Map());
+}
+
+// A game's plugin's natural wonder (`naturalWonderLooks`): drawn as a special is, from its pack's sprite by the special
+//  family's name for it (`spec/fixturepeak` on the stub), where the pack has it; nothing, and nothing said, where it
+//  hasn't. A feature with no look is still drawn as a special, and its missing sprite said, as before.
+{
+  const scope = new GameScope(),
+    said: string[] = [],
+    quiet = console.error;
+
+  scope.register(naturalWonderLooks, 'FixturePeak', { shape: 'peak' });
+  scope.register(naturalWonderLooks, 'FixtureReef', { shape: 'reef' });
+  setSprites(
+    new Map([
+      [
+        spriteKey(stub, 'spec/fixturepeak'),
+        new FakeImage('spec/fixturepeak', 1, 1) as unknown as CanvasImageSource,
+      ],
+    ])
+  );
+  console.error = (message: unknown) => {
+    said.push(String(message));
+  };
+
+  try {
+    const specials = (features: string[], terrain = 'Grassland') =>
+      drawn(
+        Landscape,
+        stub,
+        makeWorld(5, 5, { '2,2': { terrain, features } }),
+        2,
+        2
+      ).filter((call) => call.startsWith('spec/'));
+
+    expect(
+      'a plugin’s natural wonder is drawn from its pack’s sprite as a special is where the pack has it, and not at all, nor said missing, where it hasn’t; a feature with no look is drawn as a special still, and said missing',
+      [
+        specials(['FixturePeak']),
+        specials(['FixtureReef'], 'Ocean'),
+        said.filter((message) => message.includes('fixturereef')),
+        specials(['FixtureUnlooked']),
+        said.filter((message) => message.includes('fixtureunlooked')),
+      ],
+      [
+        ['spec/fixturepeak@0,0'],
+        [],
+        [],
+        ['spec/fixtureunlooked@0,0'],
+        ['Missing image: spec/fixtureunlooked.'],
+      ]
+    );
+  } finally {
+    console.error = quiet;
+    scope.dispose();
+    setSprites(new Map());
+  }
 }
 
 if (failures.length > 0) {

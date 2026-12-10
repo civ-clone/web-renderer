@@ -18,6 +18,10 @@ import type {
   Tile,
 } from '@civ-clone/ui-protocol/types';
 import { improvementLookOf } from '@civ-clone/ui-models-builtin/improvements';
+import {
+  NaturalWonderShape,
+  naturalWonderLookOf,
+} from '@civ-clone/ui-models-builtin/naturalWonders';
 import type { Landmark } from '@civ-clone/ui-models-builtin/landmarks';
 import { STYLES } from './eras';
 import { growthOf } from '@civ-clone/ui-models-builtin/vegetation';
@@ -195,6 +199,39 @@ export type SquareOverlay = {
   pond?: true;
   // A game's plugin's tile improvements on it that the map draws (`PluginImprovements`): none where there are none.
   pluginImprovements?: PluginImprovements;
+  // A game's plugin's natural wonder on it (`NaturalWonderOn`): it fills its square, so it's not a special, no city's
+  //  houses spread onto it, nothing grows there and fields give way to it, as for a Wonder. None where there's none.
+  naturalWonder?: NaturalWonderOn;
+};
+
+/**
+ * A game's plugin's natural wonder on a square, as the page's `naturalWonderLooks` say: its feature's type name, the
+ *  shape it's drawn as, and how much larger or smaller than that shape's own size.
+ */
+export type NaturalWonderOn = {
+  name: string;
+  shape: NaturalWonderShape;
+  scale: number;
+};
+
+/**
+ * The natural wonder on `tile` (`naturalWonderLooks` on the page): the first of its features given a look, in their
+ *  names' order (by code point, the same whatever the player's language), or none.
+ */
+export const naturalWonderOf = (
+  tile: Partial<Pick<Tile, 'terrain'>>
+): NaturalWonderOn | null => {
+  for (const name of (tile.terrain?.features ?? [])
+    .map(({ _ }) => _)
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const look = naturalWonderLookOf(name);
+
+    if (look !== undefined) {
+      return { name, shape: look.shape, scale: look.scale ?? 1 };
+    }
+  }
+
+  return null;
 };
 
 /**
@@ -314,12 +351,15 @@ export const clearedBy = (tile: Pick<Tile, 'improvements'>): boolean =>
 /** Ground cleared of what grows there: fields, a fortress, an airbase. A pond's not on it either (`Land`). */
 export const CLEARED = ['Irrigation', 'Farmland', 'Fortress', 'Airbase'];
 
-/** The woods `tile` grows (`Growth#canopy`), or none: none on a city's lot or its rubble, or on cleared ground. */
+/**
+ * The woods `tile` grows (`Growth#canopy`), or none: none on a city's lot or its rubble, on cleared ground, or where a
+ *  natural wonder fills it.
+ */
 export const woodsOf = (
   tile: Pick<Tile, 'improvements'> &
     Partial<Pick<Tile, 'city' | 'rubble' | 'terrain'>>
 ): string | null =>
-  tile.city || tile.rubble || clearedBy(tile)
+  tile.city || tile.rubble || clearedBy(tile) || naturalWonderOf(tile) !== null
     ? null
     : growthOf(tile.terrain?._ ?? 'Unknown')?.canopy ?? null;
 
@@ -429,6 +469,10 @@ export const overlayFor = (
 
   const road = has(tile, 'Road'),
     railroad = has(tile, 'Railroad'),
+    // A game's plugin's natural wonder there, which fills its square: as a Wonder does, but wherever the engine put it.
+    natural = naturalWonderOf(tile),
+    // What stands on it that fills it, a Wonder or a natural wonder: no city's houses, no fields from its neighbours.
+    fills = wonder !== null || natural !== null,
     roadNeighbours = road
       ? neighbours
           .filter((neighbour) => has(neighbour.tile, 'Road'))
@@ -471,21 +515,29 @@ export const overlayFor = (
       fortress: has(tile, 'Fortress'),
       airbase: has(tile, 'Airbase'),
       pollution: has(tile, 'Pollution'),
+      // Not a natural wonder, which fills its square (`naturalWonder`), nor another feature given a look.
       specials: (tile.terrain?.features ?? [])
         .map(({ _ }) => _)
-        .filter((feature) => !NOT_SPECIALS.includes(feature))
+        .filter(
+          (feature) =>
+            !NOT_SPECIALS.includes(feature) &&
+            naturalWonderLookOf(feature) === undefined
+        )
         .map((feature): [string, string] => [tile.terrain._, feature]),
       hut: tile.goodyHut !== null && tile.goodyHut !== undefined,
       terrain: tile.terrain?._ ?? 'Unknown',
-      // Nothing grows where a Wonder stands.
+      // Nothing grows where a Wonder stands, or a natural wonder.
       vegetation:
-        wonder === null && growthOf(tile.terrain?._ ?? 'Unknown') !== null,
+        wonder === null &&
+        natural === null &&
+        growthOf(tile.terrain?._ ?? 'Unknown') !== null,
       woods: [],
       paths: [],
       city: null,
       suburbs: [],
       beside: [],
       ...(wonder === null ? {} : { wonder }),
+      ...(natural === null ? {} : { naturalWonder: natural }),
       ...(wall === null ? {} : { wall }),
       ...(aqueduct === null ? {} : { aqueduct }),
     },
@@ -534,9 +586,9 @@ export const overlayFor = (
   }
 
   // Each city beside it that's spread this far, on land a city builds on, in an order of their own, whichever way
-  //  round they are: none where a Wonder stands, or rubble.
+  //  round they are: none where a Wonder or a natural wonder stands, or rubble.
   if (
-    wonder === null &&
+    !fills &&
     overlay.rubble === undefined &&
     tile.isWater !== true &&
     !SEA.includes(terrain) &&
@@ -604,15 +656,15 @@ export const overlayFor = (
     }
   }
 
-  // And where a Wonder stands, or a wall's or an aqueduct's run crosses, which keep clear of the ways units walk into
-  //  them.
-  if (overlay.suburbs.length > 0 || wonder !== null || runs) {
+  // And where a Wonder or a natural wonder stands, or a wall's or an aqueduct's run crosses, which keep clear of the
+  //  ways units walk into them.
+  if (overlay.suburbs.length > 0 || fills || runs) {
     overlay.beside = neighbours
       .filter(({ tile: { city } }) => Boolean(city))
       .map(({ offset }) => offset);
   }
 
-  if (wonder !== null || runs) {
+  if (fills || runs) {
     const atSea = SEA.includes(terrain),
       // Seen, and of the sea or not.
       ofSea = (sea: boolean) =>
@@ -646,13 +698,14 @@ export const overlayFor = (
       .map(({ offset }) => offset);
   }
 
-  // Its fields reach to its neighbours' where both are irrigated, but not from a Wonder's square, as its neighbours'
-  //  don't reach to it.
-  if (overlay.irrigation !== null && wonder === null) {
+  // Its fields reach to its neighbours' where both are irrigated, but not from a Wonder's square, or a natural
+  //  wonder's, as its neighbours' don't reach to it.
+  if (overlay.irrigation !== null && !fills) {
     overlay.fields = neighbours
       .filter(
         ({ tile: neighbour, wonder: there }) =>
           there !== true &&
+          naturalWonderOf(neighbour) === null &&
           !neighbour.city &&
           !neighbour.rubble &&
           (has(neighbour, 'Irrigation') || has(neighbour, 'Farmland'))
@@ -662,6 +715,7 @@ export const overlayFor = (
       .filter(
         ({ tile: neighbour, wonder: there }) =>
           there !== true &&
+          naturalWonderOf(neighbour) === null &&
           !neighbour.city &&
           !neighbour.rubble &&
           (has(neighbour, 'Farmland')
@@ -682,8 +736,8 @@ export const overlayFor = (
       .map(({ offset }) => offset);
   }
 
-  // And where a Wonder stands, which keeps clear of them too.
-  if (own !== null || overlay.suburbs.length > 0 || wonder !== null) {
+  // And where a Wonder or a natural wonder stands, which keeps clear of them too.
+  if (own !== null || overlay.suburbs.length > 0 || fills) {
     overlay.paths = neighbours
       .filter(
         (neighbour) =>
@@ -713,6 +767,7 @@ export const overlayFor = (
     overlay.suburbs.length === 0 &&
     overlay.rubble === undefined &&
     wonder === null &&
+    natural === null &&
     !runs &&
     !pond;
 

@@ -2860,6 +2860,62 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
       keep one, or the page to remember them, which a save loaded afresh wouldn't;
     - rivals' Wonders (D9).
 
+### 7.7 Natural wonders
+
+A game's plugin's natural wonder (Mount Fuji, Uluru, the Great Barrier Reef) is a terrain feature in the engine, as a
+special is, named by its class name (`MountFuji`). The plugin gives it a look through `naturalWonderLooks`
+(docs/plugin-design.md section 7), and a feature with a look is a natural wonder; one without is a special the map
+doesn't know, a cairn.
+
+- **Its look** (`NaturalWonderLook`, `packages/models-builtin/naturalWonders.ts`): a `shape` of the land, made by code
+  as a Wonder's look is (`NATURAL_WONDER_PARTS`, in the same units, `WonderPart`), and a `scale` from 0.5 to 1.5, 1 where
+  it's left out:
+
+  - `peak`: a broad cone of rock with a shoulder and a snow cap (Mount Fuji, Kilimanjaro, Mount Sinai);
+  - `volcano`: a dark cone glowing at its top, smoke rising (Krakatoa);
+  - `rock`: a long red monolith, steep-sided, rounded on top (Uluru);
+  - `geyser`: a pale terrace, its pool, and a plume of water spraying at its top (Old Faithful);
+  - `reef`: sand under the shallows and coral mounds and branches, their tops at the surface (on an Ocean square).
+
+  A feature the map draws already (each special the built-in set knows, and River: `BUILT_IN_FEATURES`) can't be given
+  one, nor a name that isn't letters only or that every object has.
+
+- **Its square** (`overlayFor`, `SquareOverlay#naturalWonder`, `naturalWonderOf`): the first of its features with a
+  look, by their names' order. It fills its square, as a Wonder does: it isn't among the square's specials, nothing
+  grows there, no woods run onto it from beside it (`woodsOf`), no city's houses spread onto it and fields give way to
+  it; a city's Wonder never stands there and a lone river there is a pool, not a pond (`Land`'s `taken` and
+  `builtAt`). Its roads, railroad, mine, pollution, a plugin's improvement, its other specials and a hut are still
+  drawn, as the engine says they're there.
+- **Where it stands** (`naturalWonder` in `overlayMesh.ts`): laid after the roads, the roads past its corners, its mine,
+  its piers and a plugin's improvements, before its specials and its hut, which keep clear of it. On the largest site
+  there's room for, as a Wonder's (`wonderSiteOn`), clear of a unit at its middle and the ways units walk off it, but of
+  larger footings (`naturalWonderFootings`: 0.36 across down to 0.15, each as deep as a Wonder's of its width, times its
+  `scale`, and those of its own size after, where that's larger); on an Ocean square, in the water, as a `harbour`
+  Wonder is. Where no site has room (it's wherever the engine put it, not where it suits), its smallest north of the
+  square's middle, beyond a unit's stand (a ship's at sea: `crowdedNaturalWonder`). Its parts stand as a Wonder's do
+  (`layParts`), but on sloping ground a cone's slope is carried down to the lowest of the land under it, wider, rather
+  than standing on a skirt, so a peak rises out of the land: no wider than its site, so steeper where the land falls
+  further (its snow cap and a volcano's glowing top keep their size, so they overhang a steeper cone a little). It's about a Wonder's size, behind a unit at its middle: the land round a unit's stand leaves no more room on
+  any grid, as the stand isn't moved for it (as for a Wonder).
+- **A set's model of it** (`names.naturalWonder`, §10): the earliest set's, in place of its shape. Its set makes it to
+  fill the square, 100 metres to a square (`NATURAL_WONDER_MODEL_SCALE`), whatever the set's `scale`: so it's drawn
+  that size, not fitted to a site, its box's middle on the square's, facing north (its front, +z, south), its foot (its
+  height 0) on the lowest of the land under it (no lower than the water's surface, beside the sea), the rest of the
+  land rising into it; at sea its origin, its waterline,
+  at the water's surface (`layNaturalWonderModel`). It claims no room, so a unit at the middle stands in it, and the
+  square's roads, specials and hut are drawn where they would be, under or on it; its fields give way to it. On Mountains the land's relief is
+  higher than the model, and hides most of it. The look is still needed, as it's what says the feature's a natural
+  wonder. Each set's laid again once it's loaded, as its Wonders are (`Land#growWith`).
+- **On the debug page** (`map3d-debug.html?naturalWonders=1`), each shape is laid out about the middle, as the specials
+  are, with a unit on each: the volcano on land and at sea, and the peak smallest and largest too, each by the name the
+  realistic set made for civ.one gives its model (`MountFuji`), so with that set loaded (`models=`, its manifest's
+  address) its models are drawn instead.
+- **Read as each square is laid,** as `improvementLooks` are: a plugin registers its looks as its page part starts,
+  before the map is made, and the map isn't laid again when one is registered later.
+- **On the 2D map,** it's drawn as a special is (`Landscape#renderFeatures`), from its pack's sprite by the special
+  family's name for it, `terrain/<name in lower case>` on Civ1's and Civ2's packs, which the plugin brings
+  (`pluginArt`); nothing, and no missing sprite said, on a pack without one.
+
 ---
 
 ## 8. Map events and pacing
@@ -3364,13 +3420,13 @@ mapEvent:
 
 ### 9.4 Quality presets
 
-|                           | Low          | Medium           | High                      |
-| ------------------------- | ------------ | ---------------- | ------------------------- |
-| Render scale              | 0.75         | 1                | 1 (device pixels up to 2) |
-| Shadows                   | none         | one map, 1024    | one map, 2048             |
-| Vegetation                | 25%, no wind | 60%              | 100%                      |
-| Terrain points per square | 4            | 8                | 8, finer up close         |
-| Post                      | MSAA         | MSAA             | MSAA                      |
+|                           | Low          | Medium        | High                      |
+| ------------------------- | ------------ | ------------- | ------------------------- |
+| Render scale              | 0.75         | 1             | 1 (device pixels up to 2) |
+| Shadows                   | none         | one map, 1024 | one map, 2048             |
+| Vegetation                | 25%, no wind | 60%           | 100%                      |
+| Terrain points per square | 4            | 8             | 8, finer up close         |
+| Post                      | MSAA         | MSAA          | MSAA                      |
 
 - **The first game** times how fast the map draws, and draws less where that's slow (`MapView3D#measured`, decided by
   `nextTrial` in `quality.ts`). High, which is all the map drew before there were any, is what it comes with.
@@ -3583,13 +3639,20 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
     Irrigation, Farmland, Mine, Fortress, Airbase, Pollution), drawn by one of its models, never one that draws
     anything else. Static: its front +z, laid by its box as a Wonder's is. It's drawn only where the plugin gives the
     improvement a look (`improvementLooks`), which says how much room it takes and whether it clears and takes its
-    ground; the model takes the look's place. So `"names": { "improvement": { "HolySite": "holy-site" } }`.
+    ground; the model takes the look's place. So `"names": { "improvement": { "HolySite": "holy-site" } }`;
+  - each of a game's plugin's natural wonders it draws, where it draws any (`names.naturalWonder`, §7.7): by the
+    engine's name for its feature (`MountFuji`), letters only, never a feature the map draws already (a special the
+    built-in set knows, or River), drawn by one of its models, never one that draws anything else. Static: its front
+    +z, made 100 metres (100 of its units) to a square, whatever the set's `scale`, centred on its box, its foot at
+    height 0, with no base under it, on an Ocean square its origin at the water's surface, its waterline. It's
+    drawn only where the plugin gives the feature a look (`naturalWonderLooks`), which says it's a natural wonder; the
+    model takes the look's place. So `"names": { "naturalWonder": { "MountFuji": "mount-fuji" } }`.
 
   A manifest that isn't one is refused, saying why, and the map draws the built-in set's figures.
 
 - **Loading** (`loadModels.ts`): the stage fetches the manifest, then each model that draws a unit type, a plant, a
-  special, a Wonder, pond life or a plugin's tile improvement, glTF binaries read with three.js's `GLTFLoader`. Only
-  from this site:
+  special, a Wonder, pond life, a plugin's tile improvement or a plugin's natural wonder, glTF binaries read with
+  three.js's `GLTFLoader`. Only from this site:
 
   - each address is checked before it's fetched (`onSite`), a redirect is refused, and each model must be beside the
     manifest;
@@ -3913,22 +3976,22 @@ each kind goes as it would (`SHOT_LOOKS` in `shots.ts`):
 
 The 3D view must show all of this before it stops being experimental:
 
-| 2D today                                                   | In 3D                                                                                                                                                                         |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Terrain, coast, rivers, specials, huts                     | §4, §5                                                                                                                                                                        |
-| Never-seen squares and the edge of what's been seen        | §4.5                                                                                                                                                                          |
-| Roads, railroads, irrigation, mines, fortresses, pollution | §5.4                                                                                                                                                                          |
-| Units, stacks, statuses, the owner's colours               | §6                                                                                                                                                                            |
-| The active unit's marker and blink                         | §6.3                                                                                                                                                                          |
-| Cities, sizes, disorder, the owner's colours               | §7                                                                                                                                                                            |
-| City names and banners, with their tooltips                | §7.5, §9.2                                                                                                                                                                    |
+| 2D today                                                   | In 3D                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Terrain, coast, rivers, specials, huts                     | §4, §5                                                                                                                                                                                                                                                                                                                                 |
+| Never-seen squares and the edge of what's been seen        | §4.5                                                                                                                                                                                                                                                                                                                                   |
+| Roads, railroads, irrigation, mines, fortresses, pollution | §5.4                                                                                                                                                                                                                                                                                                                                   |
+| Units, stacks, statuses, the owner's colours               | §6                                                                                                                                                                                                                                                                                                                                     |
+| The active unit's marker and blink                         | §6.3                                                                                                                                                                                                                                                                                                                                   |
+| Cities, sizes, disorder, the owner's colours               | §7                                                                                                                                                                                                                                                                                                                                     |
+| City names and banners, with their tooltips                | §7.5, §9.2                                                                                                                                                                                                                                                                                                                             |
 | Yields (`y`)                                               | a token for each kind a square yields, with how many where there's more than one, standing in the world over each square, facing the camera, shrinking with distance (as strategy maps show them): the map's own drawings for food, production and trade, and for others the 2D map's icons (the map's pack's own, or the interface's) |
-| Hiding units and cities (`t`)                              | §6.3                                                                                                                                                                          |
-| Target picking and long press                              | §9.2                                                                                                                                                                          |
-| The unit menu on right-click (modern interface, #808)      | the same menu, for the unit or square picked (§9.2)                                                                                                                           |
-| Zoom, and its option                                       | the camera's distance, kept per view                                                                                                                                          |
-| Changing the art mid-game                                  | changing the model set hands the game over to a new page with it, as an art change that can't be made in place does (#1118)                                                   |
-| Waiting for the next turn (`setWaiting`)                   | tooltips stay shut, as on the 2D map, which has no cursor or dimming of its own for it; the page's banner shows over either map                                               |
+| Hiding units and cities (`t`)                              | §6.3                                                                                                                                                                                                                                                                                                                                   |
+| Target picking and long press                              | §9.2                                                                                                                                                                                                                                                                                                                                   |
+| The unit menu on right-click (modern interface, #808)      | the same menu, for the unit or square picked (§9.2)                                                                                                                                                                                                                                                                                    |
+| Zoom, and its option                                       | the camera's distance, kept per view                                                                                                                                                                                                                                                                                                   |
+| Changing the art mid-game                                  | changing the model set hands the game over to a new page with it, as an art change that can't be made in place does (#1118)                                                                                                                                                                                                            |
+| Waiting for the next turn (`setWaiting`)                   | tooltips stay shut, as on the 2D map, which has no cursor or dimming of its own for it; the page's banner shows over either map                                                                                                                                                                                                        |
 
 ---
 

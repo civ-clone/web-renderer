@@ -13,6 +13,7 @@ import {
 } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import TerrainAbstract from './TerrainAbstract';
 import squareHash from '../../lib/squareHash';
+import naturalWonderLooks from '../../lib/naturalWonderLooks';
 import { isDrawable } from '@civ-clone/ui-assets/lib/imageSize';
 import {
   hasPreloadedImage,
@@ -682,16 +683,27 @@ export class Landscape extends TerrainAbstract {
 
       // Civ1 gives Forest and Tundra the same special, Game, but draws it as a doe on Forest and an antlered beast on
       //  Tundra (#69): the tileset names the ones not named after the feature, by `Terrain:Feature`.
-      const anchor = special.anchors?.[feature._];
+      const anchor = special.anchors?.[feature._],
+        values = {
+          special:
+            names.special[`${tile.terrain._}:${feature._}`] ??
+            feature._.toLowerCase(),
+        };
+
+      // A game's plugin's natural wonder (`naturalWonderLooks`) is drawn as a special is, from its pack's sprite by the
+      //  same name (`terrain/mountfuji` on Civ1's and Civ2's), which the plugin brings for the packs it suits
+      //  (`pluginArt`): nothing, and nothing said, on a pack without one.
+      if (
+        naturalWonderLooks.has(feature._) &&
+        !hasPreloadedImage(expandName(special.sprite, values), this.tileset())
+      ) {
+        return;
+      }
 
       this.drawFamily(
         special,
         [],
-        {
-          special:
-            names.special[`${tile.terrain._}:${feature._}`] ??
-            feature._.toLowerCase(),
-        },
+        values,
         offsetX + (anchor?.x ?? 0) * this.scale(),
         offsetY + (anchor?.y ?? 0) * this.scale()
       );
