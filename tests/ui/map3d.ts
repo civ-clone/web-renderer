@@ -12450,6 +12450,121 @@ chooseMapTileset('square', '');
       );
     }
 
+    // A game's plugin's tile improvements: each set's laid again once it's loaded; an earlier set's model drawn over a
+    //  later's, with its box.
+    {
+      const improvers = new Map<
+          string,
+          {
+            improved: (
+              id: string,
+              improvements: readonly string[],
+              box: {
+                min: readonly [number, number, number];
+                max: readonly [number, number, number];
+              }
+            ) => void;
+            done: () => void;
+          }
+        >(),
+        improving = new MapView3D(
+          {
+            ...given!,
+            models: [
+              { url: '/sets/first.json' },
+              { url: '/sets/second.json' },
+              { url: '/sets/third.json' },
+            ],
+          },
+          () => ({
+            ...fakeStage(),
+            loadModels: (
+              url,
+              _loaded,
+              _grown,
+              _specialised,
+              _wondered,
+              _ponded,
+              improved
+            ) =>
+              new Promise<void>((done) =>
+                improvers.set(url, { improved: improved!, done })
+              ),
+          })
+        ),
+        improvedWith: [string, string, number][][] = [],
+        landImproving = improving.land(),
+        growImprovements = landImproving.growWith.bind(landImproving),
+        box = (high: number) => ({
+          min: [-1, 0, -1] as const,
+          max: [1, high, 1] as const,
+        });
+
+      landImproving.growWith = (
+        models,
+        u,
+        v,
+        reaches,
+        specials,
+        wonders,
+        ponds,
+        improvements
+      ) => {
+        improvedWith.push(
+          [...(improvements ?? new Map())]
+            .map(([improvement, { id, max }]): [string, string, number] => [
+              improvement,
+              id,
+              max[1],
+            ])
+            .sort()
+        );
+        growImprovements(
+          models,
+          u,
+          v,
+          reaches,
+          specials,
+          wonders,
+          ponds,
+          improvements
+        );
+      };
+
+      improvers
+        .get('/sets/second.json')!
+        .improved('holy-b', ['HolySite', 'Shrine'], box(3));
+      improvers.get('/sets/second.json')!.done();
+      await settled();
+      improvers
+        .get('/sets/first.json')!
+        .improved('holy-a', ['HolySite'], box(5));
+      improvers.get('/sets/first.json')!.done();
+      await settled();
+      // A later set's, arriving after: the earlier set's left as it is, and the land not laid again for it.
+      improvers
+        .get('/sets/third.json')!
+        .improved('holy-c', ['HolySite'], box(7));
+      improvers.get('/sets/third.json')!.done();
+      await settled();
+      improving.dispose();
+
+      expect(
+        'a set’s models of a plugin’s tile improvements laid once it’s loaded, with their boxes; an earlier set’s drawn over a later’s',
+        improvedWith,
+        [
+          [
+            ['HolySite', 'holy-b', 3],
+            ['Shrine', 'holy-b', 3],
+          ],
+          [
+            ['HolySite', 'holy-a', 5],
+            ['Shrine', 'holy-b', 3],
+          ],
+        ]
+      );
+    }
+
     // A set the page asks to try out: drawn with instead of the ones that ship, not beside them.
     fresh();
     await prepareMap3D({

@@ -2305,7 +2305,14 @@ Landmark buildings replace ordinary lots near the middle:
     Each claims a spot as a mine does (`IMPROVEMENT_SPOT`, after the mine, a fortress, an airbase, pollution and the
     piers, before the specials and the hut), room for its scaled footing's corners, or 0.85 or 0.7 of it where there's
     no more and that keeps its scale 0.5 or more, as a temple's fixed steps would leave a smaller one inside out, and is built by the kit's code on a site there facing the square's middle. A square with none has the
-    overlay it always had. A hosted model could take a look's place later, by the improvement's name.
+    overlay it always had.
+  - A set of models may draw one with a model of its own (`names.improvement`, §10), the earliest such set's, in place
+    of its look: on the same spot, facing the square's middle, fitted to the site its look would stand on as a Wonder's
+    model is to its own (`layBoxModel`: as big as fits it across and deep, no taller than `WONDER_TALL` of its width,
+    its box's foot halfway between the lowest of the ground under it and the highest). The look is still needed, for
+    its room and whether it clears and takes its ground: an improvement with a model and no look isn't drawn, as the
+    square's overlay is made without knowing the sets' models. Each set's laid again once it's loaded, as its Wonders
+    are (`Land#growWith`).
   - The city's lots are laid as they'd be with none, and those in the way of the ones it has go, with no others in their
     place, the next lots out making up its size. With all four (measured before the Library, the Colosseum and the
     Cathedral), a city of size 14 or more has about 11 fewer houses on its square, and up to 18 fewer. Where its streets
@@ -3570,12 +3577,19 @@ A model set is a set in the #1063 library, like a tileset [verified: `docs/asset
   - what lives on a pond, where it draws any (`names.pond`, §5.3): by its kind (`POND_KINDS`, a `duck`), drawn by one of
     its models, never one that draws anything else. Static: its front +z, its origin on its waterline at the middle of
     its length, as it's laid as long as the built-in set's by the further of its ends (an origin off the middle would
-    lay it shorter, and off its place).
+    lay it shorter, and off its place);
+  - each of a game's plugin's tile improvements it draws, where it draws any (`names.improvement`, §7.3): by the
+    engine's name for it (`HolySite`), letters only, never one the map draws by code of its own (Road, Railroad,
+    Irrigation, Farmland, Mine, Fortress, Airbase, Pollution), drawn by one of its models, never one that draws
+    anything else. Static: its front +z, laid by its box as a Wonder's is. It's drawn only where the plugin gives the
+    improvement a look (`improvementLooks`), which says how much room it takes and whether it clears and takes its
+    ground; the model takes the look's place. So `"names": { "improvement": { "HolySite": "holy-site" } }`.
 
   A manifest that isn't one is refused, saying why, and the map draws the built-in set's figures.
 
 - **Loading** (`loadModels.ts`): the stage fetches the manifest, then each model that draws a unit type, a plant, a
-  special, a Wonder or pond life, glTF binaries read with three.js's `GLTFLoader`. Only from this site:
+  special, a Wonder, pond life or a plugin's tile improvement, glTF binaries read with three.js's `GLTFLoader`. Only
+  from this site:
 
   - each address is checked before it's fetched (`onSite`), a redirect is refused, and each model must be beside the
     manifest;

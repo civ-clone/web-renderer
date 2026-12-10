@@ -415,7 +415,10 @@ Built so far:
   square whose owner's age is known, or else ancient, as the map isn't told whose land a square is. An improvement the
   map draws already (Road, Railroad, Irrigation, Farmland, Mine, Fortress, Airbase, Pollution) can't be given a look.
   The page hands the registry over as it does `landmarkLooks`, read as each square is laid. On the 2D map the same
-  improvement is drawn from its pack's sprite (`improvements/<name>`, #1884).
+  improvement is drawn from its pack's sprite (`improvements/<name>`, #1884). A hosted set of models can draw it with
+  a model of its own (`names.improvement: { HolySite: '<model id>' }`, docs/3d-renderer.md §10), in place of the look
+  on the same spot; the look is still needed, as it says the room it takes and whether it clears and takes its
+  ground.
 - **City screen sections.** A plugin adds a section to the city screen through `citySections` in
   `@civ-clone/ui-city/components/lib/citySections`: a `column` (`yields` or `production`), an `order`, a `title(city)`
   and a `render(city, context)` that draws what goes under it, or nothing. The modern screen puts it at the foot of

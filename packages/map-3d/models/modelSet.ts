@@ -2,6 +2,7 @@
 //  and checked here, and which model draws each unit type. Pure: loading the models is `loadModels.ts`'s.
 
 import { PLANT_KINDS } from '@civ-clone/ui-models-builtin/vegetation';
+import { IMPROVEMENTS } from '@civ-clone/ui-models-builtin/improvements';
 
 /**
  * A licence, or a credit's, by name and link; and, where it asks for one (CC BY, CC BY-SA), the credit shown wherever
@@ -87,13 +88,16 @@ export type ModelManifest = {
   //  and each special, where it draws any, by the engine's name for the feature (`Horse`), or for the feature on a
   //  terrain of its own (`Tundra:Game`), as the tilesets key them: by a model, or by models a herd's beasts take in
   //  turn; each Wonder, where it draws any, by the engine's name for it (`Pyramids`), by a model; and what lives on a
-  //  pond (`terrain/rivers.ts`), where it draws any, by its kind (`POND_KINDS`), by a model.
+  //  pond (`terrain/rivers.ts`), where it draws any, by its kind (`POND_KINDS`), by a model; and each of a game's
+  //  plugin's tile improvements, where it draws any, by the engine's name for it (`HolySite`), by a model, in place of
+  //  the look the plugin gives it (`improvementLooks` on the page), which it still needs.
   names: {
     unit: { [type: string]: string };
     plant?: { [plant: string]: string };
     special?: { [special: string]: string | string[] };
     wonder?: { [wonder: string]: string };
     pond?: { [kind: string]: string };
+    improvement?: { [improvement: string]: string };
   };
 };
 
@@ -400,6 +404,32 @@ export const readModelManifest = (json: unknown): ModelManifest | string => {
     return `pond ${unponded[0]}: not a kind of pond life, or drawn by a model the set hasn't, or that draws anything else`;
   }
 
+  if (names.improvement !== undefined && !isObject(names.improvement)) {
+    return 'improvement names not a list of tile improvements';
+  }
+
+  // A game's plugin's tile improvement by the engine's name for it, letters only, and none the map draws by code of its
+  //  own (`IMPROVEMENTS`: a road, a mine and the rest), nor one every object has; drawn by a model the set has, laid as
+  //  big as its spot, as a Wonder's is by its site, so by none that draws anything else.
+  const ponded = new Set(Object.values(names.pond ?? {})),
+    unimproved = Object.entries(names.improvement ?? {}).find(
+      ([improvement, id]) =>
+        !/^[A-Za-z]+$/.test(improvement) ||
+        improvement in Object.prototype ||
+        (IMPROVEMENTS as readonly string[]).includes(improvement) ||
+        !isText(id) ||
+        !Object.prototype.hasOwnProperty.call(models, id) ||
+        planted.has(id) ||
+        special.has(id) ||
+        wondered.has(id) ||
+        ponded.has(id) ||
+        Object.values(names.unit as Record<string, unknown>).includes(id)
+    );
+
+  if (unimproved !== undefined) {
+    return `improvement ${unimproved[0]}: not a plugin's tile improvement, or drawn by a model the set hasn't, or that draws anything else`;
+  }
+
   // Each model with its rigged copy as far as the map can play it, or none.
   return {
     ...json,
@@ -464,6 +494,20 @@ export const pondsOf = (manifest: ModelManifest): Map<string, string[]> => {
   );
 
   return ponds;
+};
+
+/** The plugins' tile improvements each of `manifest`'s models draws, by the model: none, for a set that names none. */
+export const improvementsOf = (
+  manifest: ModelManifest
+): Map<string, string[]> => {
+  const improvements = new Map<string, string[]>();
+
+  Object.entries(manifest.names.improvement ?? {}).forEach(
+    ([improvement, id]) =>
+      improvements.set(id, [...(improvements.get(id) ?? []), improvement])
+  );
+
+  return improvements;
 };
 
 /** The Wonders each of `manifest`'s models draws, by the model: none, for a set that names none. */

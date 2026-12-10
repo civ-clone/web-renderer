@@ -435,7 +435,8 @@ export interface Stage {
    *  herd's beasts, a whale) is drawn likewise, each copy as big as it's laid, and never fewer far off, and
    *  `specialised` is told of it as it's ready, with the specials it draws, how far it reaches round its origin, and
    *  for each special the models its herd's beasts take in turn (by their ids among every set's). Each that draws a
-   *  Wonder is drawn likewise, and `wondered` is told of it as it's ready, with the Wonders it draws and its box.
+   *  Wonder is drawn likewise, and `wondered` is told of it as it's ready, with the Wonders it draws and its box; and
+   *  each that draws a game's plugin's tile improvement, `improved`, likewise, with the improvements it draws.
    *  Resolves once all have been tried, or rejects saying why there's none. A stage that draws no models has none.
    */
   loadModels?(
@@ -453,7 +454,12 @@ export interface Stage {
       wonders: readonly string[],
       box: Pick<WonderModel, 'min' | 'max'>
     ) => void,
-    ponded?: (id: string, kinds: readonly string[], size: SpecialSize) => void
+    ponded?: (id: string, kinds: readonly string[], size: SpecialSize) => void,
+    improved?: (
+      id: string,
+      improvements: readonly string[],
+      box: Pick<WonderModel, 'min' | 'max'>
+    ) => void
   ): Promise<void>;
   dispose(): void;
 }
@@ -3615,8 +3621,40 @@ export const createStage: StageFactory = (
       grown,
       specialised,
       wondered,
-      ponded
+      ponded,
+      improved
     ): Promise<void> => {
+      // A model laid by its box, a Wonder's or a plugin's tile improvement's: drawn where an overlay lays it, as a
+      //  special's model is, however small it is on the screen, as a city's buildings are; told of with its box.
+      const boxed = (
+        id: string,
+        model: LoadedModel,
+        told: (key: string, box: Pick<WonderModel, 'min' | 'max'>) => void
+      ): void => {
+        if (disposed) {
+          model.parts.forEach(({ geometry, map }) => {
+            geometry.dispose();
+            map?.dispose();
+          });
+
+          return;
+        }
+
+        const key = modelKey(url, id),
+          made = { ...specialModelOf(model).made, stays: true },
+          box = new Box3();
+
+        model.parts.forEach(({ geometry }) => {
+          geometry.computeBoundingBox();
+          box.union(geometry.boundingBox!);
+        });
+        plantModels.set(key, made);
+        told(key, {
+          min: [box.min.x, box.min.y, box.min.z],
+          max: [box.max.x, box.max.y, box.max.z],
+        });
+      };
+
       await loadModels(
         url,
         (id, model, types) => {
@@ -3736,30 +3774,8 @@ export const createStage: StageFactory = (
           );
         },
         // A model drawing a Wonder: drawn where an overlay lays it, as a special's model is, with its box.
-        (id, model, wonders) => {
-          if (disposed) {
-            model.parts.forEach(({ geometry, map }) => {
-              geometry.dispose();
-              map?.dispose();
-            });
-
-            return;
-          }
-
-          const key = modelKey(url, id),
-            made = { ...specialModelOf(model).made, stays: true },
-            box = new Box3();
-
-          model.parts.forEach(({ geometry }) => {
-            geometry.computeBoundingBox();
-            box.union(geometry.boundingBox!);
-          });
-          plantModels.set(key, made);
-          wondered?.(key, wonders, {
-            min: [box.min.x, box.min.y, box.min.z],
-            max: [box.max.x, box.max.y, box.max.z],
-          });
-        },
+        (id, model, wonders) =>
+          boxed(id, model, (key, box) => wondered?.(key, wonders, box)),
         // A model drawing what lives on a pond (a duck): drawn where an overlay lays it, as a special's model is.
         (id, model, kinds) => {
           if (disposed) {
@@ -3776,7 +3792,10 @@ export const createStage: StageFactory = (
 
           plantModels.set(key, made);
           ponded?.(key, kinds, size);
-        }
+        },
+        // A model drawing a game's plugin's tile improvement: as a Wonder's.
+        (id, model, improvements) =>
+          boxed(id, model, (key, box) => improved?.(key, improvements, box))
       );
     },
     stats: (): StageStats => {

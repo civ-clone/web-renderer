@@ -127,6 +127,7 @@ import { STAND_REACH } from '@civ-clone/ui-map-3d/markers/standHeight';
 import {
   ModelManifest,
   pondsOf,
+  improvementsOf,
   readModelManifest,
 } from '@civ-clone/ui-map-3d/models/modelSet';
 import { RiverPath } from '@civ-clone/ui-map-3d/terrain/relief';
@@ -636,6 +637,61 @@ if (share(3)) {
         true,
         true,
       ]
+    );
+
+    // A set's model of it (`names.improvement`), in place of its look, on the same spot, facing the middle, fitted as
+    //  a Wonder's is to its site; and its look where the set has none.
+    // Its origin off its box's middle and under its foot, as a model's may be.
+    const holyModel = {
+        id: 'holy',
+        min: [-1, 0.5, -3] as const,
+        max: [3, 3.5, -1] as const,
+      },
+      modelled = soup(),
+      unmodelled = soup(),
+      takenModelled = layOverlay(
+        withIt,
+        {
+          ...at,
+          improvementModel: (name) => (name === 'HolySite' ? holyModel : null),
+        },
+        modelled
+      ).taken;
+
+    layOverlay(withIt, { ...at, improvementModel: () => null }, unmodelled);
+
+    const [mu2, my2, mv2, grown, facing] = (modelled.plants.get('holy') ??
+        []) as number[],
+      // The middle of its box as it's laid, turned its way and scaled from its origin; and its foot.
+      boxMiddle = [
+        mu2! + (1 * Math.cos(facing!) + -2 * Math.sin(facing!)) * grown!,
+        mv2! + (-2 * Math.cos(facing!) - 1 * Math.sin(facing!)) * grown!,
+      ],
+      foot = my2! + 0.5 * grown!,
+      groundUnder = [-1, 0, 1].flatMap((du) =>
+        [-1, 0, 1].map((dv) =>
+          at.heightAt(iu + du * room * 0.7, iv + dv * room * 0.7)
+        )
+      );
+
+    expect(
+      "a set's model of a plugin's tile improvement drawn in place of its look, on the same spot facing the middle, as wide as its site; its look where the set has none",
+      [
+        JSON.stringify(takenModelled) === JSON.stringify(laidWith.taken),
+        modelled.plants.get('holy')?.length,
+        Math.hypot(boxMiddle[0]! - iu, boxMiddle[1]! - iv) < 1e-9,
+        foot >= Math.min(...groundUnder) - 0.01 &&
+          foot <= Math.max(...groundUnder),
+        Math.abs(facing! - Math.atan2(at.centre[0] - iu, at.centre[1] - iv)) <
+          1e-9,
+        // As wide as its site: a temple's footing at the room it's claimed, its box 4 across.
+        Math.abs(grown! * 4 - (0.1 * room) / (Math.hypot(0.1, 0.08) / 2)) <
+          1e-9,
+        near(modelled) <= near(soupWithout),
+        unmodelled.plants.has('holy'),
+        unmodelled.positions.length === soupWith.positions.length,
+      ],
+      [true, 7, true, true, true, true, true, false, true]
     );
 
     expect(
@@ -1394,6 +1450,74 @@ if (share(1)) {
       ].map((said) => said !== 'ok'),
     ],
     ['ok', 'ok', 'ok', [['b', ['duck']]], Array(8).fill(true)]
+  );
+}
+
+// `names.improvement` as a set of models' manifest names it (`modelSet.ts`): a game's plugin's tile improvement by the
+//  engine's name for it, never one the map draws itself, drawn by a model the set has, and by none that draws anything
+//  else.
+if (share(1)) {
+  const manifestOf = (
+      improvement: unknown,
+      extra: Record<string, unknown> = {}
+    ) => ({
+      schema: 1,
+      kind: 'models',
+      id: 'example',
+      name: 'Example',
+      source: 'hosted',
+      licence: { name: 'CC0', url: 'https://example.com' },
+      credits: [
+        {
+          work: 'A work',
+          author: 'Someone',
+          url: 'https://example.com',
+          licence: { name: 'CC0', url: 'https://example.com' },
+        },
+      ],
+      scale: 0.1,
+      models: {
+        a: { file: 'a.glb' },
+        b: { file: 'b.glb' },
+        c: { file: 'c.glb' },
+      },
+      names: { unit: { Warrior: 'a' }, improvement, ...extra },
+    }),
+    read = (improvement: unknown, extra?: Record<string, unknown>) => {
+      const manifest = readModelManifest(manifestOf(improvement, extra));
+
+      return typeof manifest === 'string' ? manifest : 'ok';
+    };
+
+  expect(
+    'a set’s plugins’ tile improvements read by name, each model with those it draws; one the map draws itself, a name that’s no class’s, a model it hasn’t, one drawing anything else, or not a list: refused',
+    [
+      read({ HolySite: 'b' }),
+      read(undefined),
+      read({ HolySite: 'b', Shrine: 'b' }, { special: { Horse: 'c' } }),
+      [
+        ...improvementsOf(
+          readModelManifest(
+            manifestOf({ HolySite: 'b', Shrine: 'b' })
+          ) as ModelManifest
+        ),
+      ],
+      [
+        read({ Mine: 'b' }),
+        read({ Fortress: 'b' }),
+        read({ 'Holy Site': 'b' }),
+        read({ toString: 'b' }),
+        read({ HolySite: 'z' }),
+        read({ HolySite: '' }),
+        read({ HolySite: 'a' }),
+        read({ HolySite: 'b' }, { plant: { conifer: 'b' } }),
+        read({ HolySite: 'b' }, { wonder: { Pyramids: 'b' } }),
+        read({ HolySite: 'b' }, { pond: { duck: 'b' } }),
+        read({ HolySite: 'b' }, { special: { Horse: ['c', 'b'] } }),
+        read(['b']),
+      ].map((said) => said !== 'ok'),
+    ],
+    ['ok', 'ok', 'ok', [['b', ['HolySite', 'Shrine']]], Array(12).fill(true)]
   );
 }
 
