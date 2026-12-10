@@ -2,7 +2,8 @@
 //  rules hand in (`setWorkerRules`): its own player actions and what acts on each, its own notices, what another
 //  player's city shows of it, and what of a city only its own player is sent. A UI package's worker entry
 //  (`civ-clone.ui.worker` in its `package.json`) calls `contribute` as it is imported, which the worker does for each
-//  UI package the game's plugins let in, after the set's worker rules. The single-answer questions (civil disorder, citizens' moods, the rating) stay the set's.
+//  UI package the game's plugins let in, after the set's worker rules. The single-answer questions (civil disorder,
+//  citizens' moods, the rating) stay the set's.
 
 import type City from '@civ-clone/core-city/City';
 import type Game from '@civ-clone/core-game/Game';
@@ -152,8 +153,8 @@ const told = (result: unknown): boolean =>
  *  everything as it was: a name that has contributed already, whether a second call of the same package's or another
  *  package's using its name; what isn't a player's action, or one the client acts on by name; an action something
  *  else acts on (the client, the set's worker rules, which are loaded first, or another plugin), or that one of those
- *  would be found for first; a field another player's city has already, or that another plugin shows; and keeping
- *  from another player what every city has.
+ *  would be found for first; a field another player's city has already, or that another plugin shows; and an
+ *  owner-only key that every city has already.
  */
 export const contribute = (name: string, given: Contribution): void => {
   if (contributed.has(name)) {
@@ -201,7 +202,8 @@ export const contribute = (name: string, given: Contribution): void => {
       }
     ),
     fields = Object.entries({ ...(given.foreign?.City ?? {}) }),
-    ownerOnly = given.ownerOnly?.City ?? [],
+    ownerOnly: unknown = given.ownerOnly?.City ?? [],
+    ownerOnlyKeys = Array.isArray(ownerOnly) ? Array.from(ownerOnly) : [],
     civilopedia = given.civilopedia,
     contribution: Contribution = {
       actionHandlers,
@@ -209,7 +211,7 @@ export const contribute = (name: string, given: Contribution): void => {
       ...(civilopedia === undefined ? {} : { civilopedia }),
       foreign: { City: Object.fromEntries(fields) },
       ownerOnly: {
-        City: Object.freeze(Array.isArray(ownerOnly) ? [...ownerOnly] : []),
+        City: Object.freeze(ownerOnlyKeys),
       },
     },
     others = [...contributed.entries()],
@@ -264,14 +266,14 @@ export const contribute = (name: string, given: Contribution): void => {
 
   if (
     !Array.isArray(ownerOnly) ||
-    ownerOnly.some((key) => typeof key !== 'string' || key === '')
+    ownerOnlyKeys.some((key) => typeof key !== 'string' || key === '')
   ) {
     throw new TypeError(
       `${name} must name what only a city's own player is sent of it.`
     );
   }
 
-  ownerOnly.forEach((key) => {
+  ownerOnlyKeys.forEach((key: string) => {
     // A name a field of the city could have, that it has: what isn't one can't be among them.
     if (/^[a-z][A-Za-z0-9]*$/.test(key) && reservedCityKey(key)) {
       throw new TypeError(

@@ -292,9 +292,10 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   have: the shared handlers, then the set's, then the plugins'. `contribute` refuses, changing nothing, an action
   something already acts on, or a subclass or namesake of one, as the first handler an action is an instance of wins
   and the page names an action by its class's name; a foreign field the city already has or another plugin
-  shows, or that isn't a plain name; and keeping from other players what every city has. An owner-only key is one of
+  shows, or that isn't a plain name; and an owner-only key that every city has already. An owner-only key is one of
   the city's own data (an `AdditionalData`), never read for a city sent in full to another player, as a Diplomat's
-  investigation or a watcher opens it (#166). It keeps a checked copy of what it is given. A foreign field is plain data
+  investigation or a watcher opens it (#166). Owner-only keys are shared by name: one hides any plugin's city data
+  of that name. It keeps a checked copy of what it is given. A foreign field is plain data
   (text, finite numbers, booleans, null, and lists and plain objects of them), read when the city's size is (when it's seen, and
   when rules that draw style or walls redraw a rival's city) and copied, never as it is sent. A plugin's field that throws or isn't plain data, or notice handler that throws or hands back
   no notice, fails alone: the field shows what it last did, the notice isn't told, and the error is logged.
