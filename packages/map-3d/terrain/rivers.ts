@@ -22,8 +22,9 @@
 //   mesh under the water is the flat bed, wherever its points fall. Past that, the bank rises back to
 //   the land over `BANK`. Its level and width are taken by where a point falls along the course's line
 //   (`chordAlong`), so the land has no step anywhere.
-// - **The sea:** where a river's level is at the sea's or under, its bed's under the sea's surface, which shows in its
-//   channel: there, the sea is its water. Elsewhere its bed stays above the sea's, so the sea never shows inland.
+// - **The sea:** a river's level is never under `OVER_SEA`, but along a mouth, where it comes down to the sea's at the
+//   coast: there, its bed's under the sea's surface, which shows in its channel, and the sea is its water. Elsewhere
+//   its bed stays above the sea's, so the sea never shows inland, even between two squares by the coast.
 
 /** How many lines each course's curve is sampled into. */
 export const STEPS = 8;
@@ -239,6 +240,14 @@ export const MARGIN = 0.003;
 
 /** How far the bed lies under a river's level, where there's room above the sea. */
 export const DEPTH = 0.004;
+
+/**
+ * The lowest a river's level is, but where a mouth comes down to the sea: over the sea's, so its bed is too (`bedOf`),
+ *  and the sea never shows in its channel. Without it, a river between two squares by the coast took its level from
+ *  the land falling away under the sea at their shores, so the sea ran up its whole channel, inland: a ring of sea
+ *  round a sliver of land where three river squares meet on the hex grid, or a strait across a neck of land.
+ */
+export const OVER_SEA = 0.002;
 
 /**
  * A course: its points, from the middle of the square that makes it, (`u`, `v`) by turns, from one end to the other;

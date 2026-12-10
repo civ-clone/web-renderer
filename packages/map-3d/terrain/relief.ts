@@ -33,6 +33,7 @@ import {
   DEPTH,
   FLOOR,
   MOUTH,
+  OVER_SEA,
   POND,
   POOL_WIDTH,
   PlacedCourse,
@@ -2146,12 +2147,13 @@ export const createRelief = ({
     const levelAt = (end: number): number => {
         const low = ends.get(end) ?? Infinity;
 
-        return Number.isFinite(low) ? underLand(low) : 0;
+        return Number.isFinite(low) ? Math.max(OVER_SEA, underLand(low)) : 0;
       },
       corner = Math.max(cornerOf(0), cornerOf(1));
 
-    // Between its ends, from one's level to the other's, but never over the land round each point: a mouth's from its
-    //  end's down to the sea's at the coast, and on down under it, so its bed's under the sea past the coast.
+    // Between its ends, from one's level to the other's, but never over the land round each point, nor under `OVER_SEA`:
+    //  a mouth's from its end's down to the sea's at the coast, and on down under it, so its bed's under the sea past the
+    //  coast.
     made.forEach(({ course, x, y, key, from, to, water: mouthOf }, which) => {
       const a = levelAt(from),
         b = to === null ? (course.mouth ? Math.min(0, a) : a) : levelAt(to),
@@ -2166,9 +2168,15 @@ export const createRelief = ({
             ? a * (1 - t * 2) + b * t * 2
             : b - (t - 0.5) * 2 * DEPTH;
 
+        // Never under `OVER_SEA` but along a mouth, so the sea shows in no river's channel but where it meets the sea.
         return step === 0 || (step === STEPS && !course.mouth)
           ? between
-          : Math.min(between, underLand(low[step] ?? Infinity));
+          : course.mouth
+          ? Math.min(between, underLand(low[step] ?? Infinity))
+          : Math.max(
+              OVER_SEA,
+              Math.min(between, underLand(low[step] ?? Infinity))
+            );
       });
 
       const candidates = reachOfRivers[y & 1] ?? [],
