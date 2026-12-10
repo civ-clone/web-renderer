@@ -2130,6 +2130,57 @@ if (share(3)) {
     ]
   );
 
+  // Its land levelled (`ReliefSource#levelledAt`), so a mountain's peak doesn't bury it: the middle of a Mountains
+  //  square with a natural wonder on it is low, and one without is its peak.
+  const mountainMiddle = (features: { _: string }[]) => {
+    const tiles = Array.from({ length: width * height }, (_, at) => {
+        const x = at % width,
+          y = Math.floor(at / width),
+          terrain =
+            x === pondAt[0] && y === pondAt[1] ? 'Mountains' : 'Grassland';
+
+        return {
+          x,
+          y,
+          isWater: false,
+          isLand: true,
+          goodyHut: null,
+          city: null,
+          units: [],
+          improvements: [],
+          terrain: {
+            _: terrain,
+            __: [terrain],
+            features: terrain === 'Mountains' ? features : [],
+          },
+        };
+      }),
+      land = new Land(
+        new World({
+          _: 'World',
+          __: ['World', 'DataObject'],
+          id: 'world',
+          width,
+          height,
+          topologyId: 'square',
+          tiles: tiles as never,
+        })
+      );
+
+    return land.heightAt(...land.layout.centre(...pondAt));
+  };
+
+  expect(
+    "a natural wonder's land is levelled: no mountain's peak at its middle",
+    [
+      mountainMiddle([]) > 0.4,
+      mountainMiddle([{ _: 'FixturePeak' }]) < 0.1,
+      // A feature with no look is a special, its land as it was.
+      mountainMiddle([{ _: 'FixtureUnlooked' }]) > 0.4,
+    ],
+    [true, true, true]
+  );
+
   lookUpPluginNaturalWonders(() => undefined);
 }
 

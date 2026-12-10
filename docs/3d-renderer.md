@@ -2886,6 +2886,13 @@ doesn't know, a cairn.
   it; a city's Wonder never stands there and a lone river there is a pool, not a pond (`Land`'s `taken` and
   `builtAt`). Its roads, railroad, mine, pollution, a plugin's improvement, its other specials and a hut are still
   drawn, as the engine says they're there.
+- **Its land** is levelled (`ReliefSource#levelledAt`, `levelled` in `terrain/relief.ts`): its terrain's relief made
+  gentle swells no higher nor rougher than a plain's (`LEVELLED`), so no mountain's peak, hill's knolls, dunes or pools
+  rise through what stands there, and no range's ridge joins it to the mountains beside it. It's blended into its
+  neighbours' land as any square's is, so it rises smoothly to their peaks at its edges, with no step, on every grid.
+  An ice sheet's levelled too, so a natural wonder on Arctic or Glacier stands in a hollow in the ice. Only on land:
+  at sea it's as it was. Its colour and surface are its terrain's; so is what's drawn there that's chosen by its
+  terrain's name, as a mine on Mountains is (none's built there, as no unit can enter it).
 - **Where it stands** (`naturalWonder` in `overlayMesh.ts`): laid after the roads, the roads past its corners, its mine,
   its piers and a plugin's improvements, before its specials and its hut, which keep clear of it. On the largest site
   there's room for, as a Wonder's (`wonderSiteOn`), clear of a unit at its middle and the ways units walk off it, but of
@@ -2895,17 +2902,18 @@ doesn't know, a cairn.
   square's middle, beyond a unit's stand (a ship's at sea: `crowdedNaturalWonder`). Its parts stand as a Wonder's do
   (`layParts`), but on sloping ground a cone's slope is carried down to the lowest of the land under it, wider, rather
   than standing on a skirt, so a peak rises out of the land: no wider than its site, so steeper where the land falls
-  further (its snow cap and a volcano's glowing top keep their size, so they overhang a steeper cone a little). It's about a Wonder's size, behind a unit at its middle: the land round a unit's stand leaves no more room on
-  any grid, as the stand isn't moved for it (as for a Wonder).
+  further (its snow cap and a volcano's glowing top keep their size, so they overhang a steeper cone a little). It's
+  about a Wonder's size, behind a unit at its middle: the land round a unit's stand leaves no more room on any grid,
+  as the stand isn't moved for it (as for a Wonder).
 - **A set's model of it** (`names.naturalWonder`, §10): the earliest set's, in place of its shape. Its set makes it to
-  fill the square, 100 metres to a square (`NATURAL_WONDER_MODEL_SCALE`), whatever the set's `scale`: so it's drawn
-  that size, not fitted to a site, its box's middle on the square's, facing north (its front, +z, south), its foot (its
-  height 0) on the lowest of the land under it (no lower than the water's surface, beside the sea), the rest of the
-  land rising into it; at sea its origin, its waterline,
-  at the water's surface (`layNaturalWonderModel`). It claims no room, so a unit at the middle stands in it, and the
-  square's roads, specials and hut are drawn where they would be, under or on it; its fields give way to it. On Mountains the land's relief is
-  higher than the model, and hides most of it. The look is still needed, as it's what says the feature's a natural
-  wonder. Each set's laid again once it's loaded, as its Wonders are (`Land#growWith`).
+  fill the square, 100 metres to a square (`NATURAL_WONDER_MODEL_SCALE`), whatever the set's `scale`: so it's drawn that
+  size, not fitted to a site, its box's middle on the square's, facing north (its front, +z, south), its foot (its
+  height 0) on the lowest of the land under it (no lower than the water's surface, beside the sea), the rest of the land
+  rising into it; at sea its origin, its waterline, at the water's surface (`layNaturalWonderModel`). It claims no room,
+  so a unit at the middle stands in it, and the square's roads, specials and hut are drawn where they would be, under or
+  on it; its fields give way to it. The land under it is levelled (above), so it's buried only at its rim, where the
+  land rises to the peaks beside it. The look is still needed, as it's what says the feature's a natural wonder. Each
+  set's laid again once it's loaded, as its Wonders are (`Land#growWith`).
 - **On the debug page** (`map3d-debug.html?naturalWonders=1`), each shape is laid out about the middle, as the specials
   are, with a unit on each: the volcano on land and at sea, and the peak smallest and largest too, each by the name the
   realistic set made for civ.one gives its model (`MountFuji`), so with that set loaded (`models=`, its manifest's
