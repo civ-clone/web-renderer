@@ -28,6 +28,7 @@ import { drawUnitActionIcon } from '@civ-clone/ui-assets/lib/unitActionIcon';
 import renderUnit from '@civ-clone/ui-assets/lib/renderUnit';
 import replaceColours from '@civ-clone/ui-assets/lib/replaceColours';
 import { setSprites } from '@civ-clone/ui-assets/lib/getPreloadedImage';
+import { spriteKey } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import { createTopology } from '@civ-clone/core-world/topologies';
 import currentTileset from '@civ-clone/ui-assets/lib/tilesets';
 import ActiveUnit from '@civ-clone/ui-map/components/Map/ActiveUnit';
@@ -3175,6 +3176,48 @@ expect(
 }
 
 finished = true;
+
+// A game's plugin's improvement (#1822): drawn from its pack's `improvements/<name>` sprite where the pack has it loaded,
+//  over the square; nothing where it hasn't, nor for one the map draws itself.
+{
+  setSprites(
+    new Map([
+      [
+        spriteKey(stub, 'improvements/mine'),
+        new FakeImage(
+          'improvements/mine',
+          1,
+          1
+        ) as unknown as CanvasImageSource,
+      ],
+      [
+        spriteKey(stub, 'improvements/fixtureholysite'),
+        new FakeImage(
+          'improvements/fixtureholysite',
+          1,
+          1
+        ) as unknown as CanvasImageSource,
+      ],
+    ])
+  );
+
+  const world = makeWorld(5, 5, {
+    '2,2': {
+      terrain: 'Grassland',
+      improvements: ['FixtureHolySite', 'FixtureUndrawn', 'Mine'],
+    },
+  });
+
+  expect(
+    'a plugin’s improvement is drawn from its pack’s sprite where it has one, after what the map draws itself, and not at all where it hasn’t, nor again for one the map draws itself',
+    drawn(Landscape, stub, world, 2, 2).filter((call) =>
+      call.startsWith('improvements/')
+    ),
+    ['improvements/fixtureholysite@0,0']
+  );
+
+  setSprites(new Map());
+}
 
 if (failures.length > 0) {
   process.stderr.write(

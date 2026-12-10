@@ -393,7 +393,9 @@ Built so far:
   the pack's own, and drops them when the game is left; one that can't be loaded is logged. A unit a pack has no
   picture of, a plugin's or a missing import's, is drawn as a disc in its player's colours with its initial, a tile's
   size, never as nothing. `Registry.onChange` is what tells the store. On the 3D map, a plugin's unit is drawn from
-  the built-in figures' parts it names through `unitLooks` (`packages/map/lib/unitLooks.ts`), which the page hands the 3D map's script, or by its kind.
+  the built-in figures' parts it names through `unitLooks` (`packages/map/lib/unitLooks.ts`), which the page hands the 3D map's script, or by its kind. A plugin's tile improvement, one the 2D map doesn't draw by its tileset's own families, is drawn from the pack's sprite
+  `improvements/<name>` (its class name in lower case, such as `improvements/holysite`), which the plugin brings the
+  same way, a tile's size, as a mine's is: it's drawn at the square, with no anchor. Nothing is drawn on a pack without one.
 - **City screen sections.** A plugin adds a section to the city screen through `citySections` in
   `@civ-clone/ui-city/components/lib/citySections`: a `column` (`yields` or `production`), an `order`, a `title(city)`
   and a `render(city, context)` that draws what goes under it, or nothing. The modern screen puts it at the foot of
