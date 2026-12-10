@@ -42,6 +42,13 @@ export const pageOptions = (search: string) => {
     specials: query.get('specials') === '1',
     // A square's improvements laid out about the middle: fortresses, airbases, mines and farms, some with roads.
     improvements: query.get('improvements') === '1',
+    // Each shape a game's plugin's natural wonder is drawn as laid out about the middle, as the specials are.
+    naturalWonders: query.get('naturalWonders') === '1',
+    // The sets of models loaded, by their manifests' addresses, comma separated, as a game's are.
+    models: (query.get('models') ?? '')
+      .split(',')
+      .map((url) => url.trim())
+      .filter((url) => url !== ''),
     // The grid's lines drawn, as the option draws them in a game.
     lines: query.get('lines') === '1',
     // What each square yields shown, as `y` shows it in a game.

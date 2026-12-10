@@ -77,6 +77,7 @@ import { unitMarkerMode } from '@civ-clone/ui-map/components/Map/UnitMarker';
 import unitLooks from '@civ-clone/ui-map/lib/unitLooks';
 import landmarkLooks from '@civ-clone/ui-map/lib/landmarkLooks';
 import improvementLooks from '@civ-clone/ui-map/lib/improvementLooks';
+import naturalWonderLooks from '@civ-clone/ui-map/lib/naturalWonderLooks';
 
 /** The option the 3D camera's distance is kept in, as each set's zoom is kept in its own (`zoomOption`). */
 export const MAP3D_DISTANCE_OPTION = 'map3dDistance';
@@ -434,6 +435,7 @@ export const makeMapView = (
       unitLooks: (type: string) => unitLooks.get(type),
       landmarkLooks: (type: string) => landmarkLooks.get(type),
       improvementLooks: (type: string) => improvementLooks.get(type),
+      naturalWonderLooks: (type: string) => naturalWonderLooks.get(type),
       art: {
         id: () => tileset().id,
         nativeTileSize: () => nativeTileSize(tileset()),

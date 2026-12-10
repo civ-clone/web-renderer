@@ -419,6 +419,21 @@ Built so far:
   a model of its own (`names.improvement: { HolySite: '<model id>' }`, docs/3d-renderer.md §10), in place of the look
   on the same spot; the look is still needed, as it says the room it takes and whether it clears and takes its
   ground.
+- **Natural wonders.** A plugin's natural wonder is a terrain feature in the engine, as a special is, and it's drawn as
+  one through `naturalWonderLooks` (`packages/map/lib/naturalWonderLooks.ts`), by the engine's class name of the
+  feature: a `shape` of the land, `peak` (a snow-capped cone: Mount Fuji, Kilimanjaro, Mount Sinai), `volcano` (a
+  smoking cone: Krakatoa), `rock` (a red monolith: Uluru), `geyser` (a pool with its plume: Old Faithful) or `reef`
+  (coral in the shallows, on an Ocean square: the Great Barrier Reef), and a `scale` (0.5 to 1.5, 1 where it's left
+  out), so `{ shape: 'peak' }` for Mount Fuji. A feature with a look is a natural wonder: on the 3D map it fills its
+  square, as large as there's room for behind a unit at its middle, rather than being drawn as a small special;
+  nothing grows there, no city's houses spread onto it and no Wonder stands there (docs/3d-renderer.md §7.7). A
+  feature the map draws already (a special such as Horse or Oil, or River) can't be given a look. The page hands the
+  registry over as it does `improvementLooks`, read as each square is laid. A hosted set of models can draw it with a
+  model of its own (`names.naturalWonder: { MountFuji: '<model id>' }`, docs/3d-renderer.md §10), in place of its shape:
+  made 100 metres to a square, it fills the square about its middle; the look is still needed, as it's what says the feature is a natural wonder. On the 2D map it's
+  drawn as a special is, from its pack's sprite by the special family's name for it, `terrain/<name>` on Civ1's and
+  Civ2's packs (its class name in lower case, such as `terrain/mountfuji`), which the plugin brings through
+  `pluginArt`, a tile's size, as a special's is; nothing is drawn, and nothing said missing, on a pack without one.
 - **City screen sections.** A plugin adds a section to the city screen through `citySections` in
   `@civ-clone/ui-city/components/lib/citySections`: a `column` (`yields` or `production`), an `order`, a `title(city)`
   and a `render(city, context)` that draws what goes under it, or nothing. The modern screen puts it at the foot of

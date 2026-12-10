@@ -4,11 +4,12 @@
 //
 // What it draws comes from its address, which the form on the page sets: `grid` (`square`, `staggered-iso` or
 //  `hex-odd-r`), `width`, `height`, `seed`, `seen` (how much has been seen, 0 to 1), and `x` and `y`, the square the map
-//  is centred on; `gallery=1` lays out every unit type about it, `specials=1` every special, and `improvements=1`
-//  fortresses, airbases, mines and farms; `lines=1` draws the grid's lines, and `yields=1` what each square yields
-//  (made up, by its terrain and where it is). The arrow keys move the map two squares' width at a time, as the screen
-//  shows it; `[` and `]` turn it, `\` turns it back to north, `z` and `x` zoom in and out, and `y` shows and hides the
-//  yields, as in a game.
+//  is centred on; `gallery=1` lays out every unit type about it, `specials=1` every special, `improvements=1`
+//  fortresses, airbases, mines and farms, and `naturalWonders=1` each shape a game's plugin's natural wonder is drawn
+//  as, with a unit on each; `models=` loads sets of models by their manifests' addresses, comma separated, as a game's
+//  are; `lines=1` draws the grid's lines, and `yields=1` what each square yields (made up, by its terrain and where it
+//  is). The arrow keys move the map two squares' width at a time, as the screen shows it; `[` and `]` turn it, `\`
+//  turns it back to north, `z` and `x` zoom in and out, and `y` shows and hides the yields, as in a game.
 
 import { MAP3D_GLOBAL, Map3DScript } from '@civ-clone/ui-map/MapView3DFactory';
 import { PlayerTile, Tile } from '@civ-clone/ui-protocol/types';
@@ -17,8 +18,10 @@ import World from '@civ-clone/ui-map/components/World';
 import generateWorld from './generateWorld';
 import pageOptions from './pageOptions';
 import populate, {
+  DEBUG_NATURAL_WONDERS,
   gallery,
   improvementsGallery,
+  naturalWondersGallery,
   specialsGallery,
   specialsRows,
 } from './populate';
@@ -31,6 +34,7 @@ const populated = (
     gallery: laidOut,
     specials: allSpecials,
     improvements: allImprovements,
+    naturalWonders,
     topologyId,
     x,
     y,
@@ -38,6 +42,8 @@ const populated = (
 ): PlayerTile[] => {
   if (allSpecials) {
     specialsGallery(tiles, x, y, specialsRows(topologyId));
+  } else if (naturalWonders) {
+    naturalWondersGallery(tiles, x, y, specialsRows(topologyId));
   } else if (allImprovements) {
     improvementsGallery(tiles, x, y, topologyId);
   } else if (laidOut) {
@@ -162,6 +168,11 @@ const start = (script: Map3DScript): void => {
     }),
     view = script.createMapView3D({
       activateUnit: () => {},
+      // The page's natural wonders' looks (`naturalWonders=1`), as a game's plugin would give them.
+      naturalWonderLooks: (type) =>
+        Object.prototype.hasOwnProperty.call(DEBUG_NATURAL_WONDERS, type)
+          ? DEBUG_NATURAL_WONDERS[type]!.look
+          : undefined,
       art: {
         id: () => 'debug',
         nativeTileSize: () => ({ width: 16, height: 16 }),
@@ -174,6 +185,9 @@ const start = (script: Map3DScript): void => {
         set: (distance) => keep({ distance: distance.toFixed(2) }),
       },
       cityOpener: { opens: () => false, open: () => {} },
+      // The sets of models the address names (`models=`, a manifest's address, more than one comma separated), as a
+      //  game's are.
+      models: options.models.map((url) => ({ url })),
       coveredBy: [],
       debug: true,
       // The grid's lines, where the address asks for them (`lines=1`, as `grid` is the page's grid).

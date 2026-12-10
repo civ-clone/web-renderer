@@ -90,6 +90,8 @@ import landmarkLooks from '@civ-clone/ui-map/lib/landmarkLooks';
 import { landmarkLookOf } from '@civ-clone/ui-models-builtin/landmarks';
 import improvementLooks from '@civ-clone/ui-map/lib/improvementLooks';
 import { improvementLookOf } from '@civ-clone/ui-models-builtin/improvements';
+import naturalWonderLooks from '@civ-clone/ui-map/lib/naturalWonderLooks';
+import { naturalWonderLookOf } from '@civ-clone/ui-models-builtin/naturalWonders';
 import { FLASH_SIZE, Stage } from '@civ-clone/ui-map-3d/stage';
 import { movingKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 import {
@@ -920,6 +922,32 @@ chooseMapTileset('square', '');
         ...registered,
         handed?.('FixtureHolySite'),
         improvementLookOf('FixtureHolySite'),
+      ],
+      [true, true, undefined, undefined]
+    );
+  }
+
+  // A game's plugin's natural wonders (`naturalWonderLooks`): the same, read as each square is laid.
+  {
+    const scope = new GameScope(),
+      peak = { shape: 'peak' } as const;
+
+    scope.register(naturalWonderLooks, 'FixturePeak', peak);
+
+    const handed = (given as MapView3DDeps | null)?.naturalWonderLooks,
+      registered = [
+        handed?.('FixturePeak') === peak,
+        naturalWonderLookOf('FixturePeak') === peak,
+      ];
+
+    scope.dispose();
+
+    expect(
+      "it is handed the page's looks for a game's plugin's natural wonders, read as they're asked for, and none once the game is left",
+      [
+        ...registered,
+        handed?.('FixturePeak'),
+        naturalWonderLookOf('FixturePeak'),
       ],
       [true, true, undefined, undefined]
     );
@@ -12560,6 +12588,123 @@ chooseMapTileset('square', '');
           [
             ['HolySite', 'holy-a', 5],
             ['Shrine', 'holy-b', 3],
+          ],
+        ]
+      );
+    }
+
+    // A game's plugin's natural wonders: as its tile improvements are, by the engine's name for each one's feature.
+    {
+      const naturalisers = new Map<
+          string,
+          {
+            naturalised: (
+              id: string,
+              naturalWonders: readonly string[],
+              box: {
+                min: readonly [number, number, number];
+                max: readonly [number, number, number];
+              }
+            ) => void;
+            done: () => void;
+          }
+        >(),
+        naturalising = new MapView3D(
+          {
+            ...given!,
+            models: [
+              { url: '/sets/first.json' },
+              { url: '/sets/second.json' },
+              { url: '/sets/third.json' },
+            ],
+          },
+          () => ({
+            ...fakeStage(),
+            loadModels: (
+              url,
+              _loaded,
+              _grown,
+              _specialised,
+              _wondered,
+              _ponded,
+              _improved,
+              naturalised
+            ) =>
+              new Promise<void>((done) =>
+                naturalisers.set(url, { naturalised: naturalised!, done })
+              ),
+          })
+        ),
+        naturalisedWith: [string, string, number][][] = [],
+        landNaturalising = naturalising.land(),
+        growNatural = landNaturalising.growWith.bind(landNaturalising),
+        box = (high: number) => ({
+          min: [-1, 0, -1] as const,
+          max: [1, high, 1] as const,
+        });
+
+      landNaturalising.growWith = (
+        models,
+        u,
+        v,
+        reaches,
+        specials,
+        wonders,
+        ponds,
+        improvements,
+        naturalWonders
+      ) => {
+        naturalisedWith.push(
+          [...(naturalWonders ?? new Map())]
+            .map(([naturalWonder, { id, max }]): [string, string, number] => [
+              naturalWonder,
+              id,
+              max[1],
+            ])
+            .sort()
+        );
+        growNatural(
+          models,
+          u,
+          v,
+          reaches,
+          specials,
+          wonders,
+          ponds,
+          improvements,
+          naturalWonders
+        );
+      };
+
+      naturalisers
+        .get('/sets/second.json')!
+        .naturalised('fuji-b', ['MountFuji', 'Uluru'], box(3));
+      naturalisers.get('/sets/second.json')!.done();
+      await settled();
+      naturalisers
+        .get('/sets/first.json')!
+        .naturalised('fuji-a', ['MountFuji'], box(5));
+      naturalisers.get('/sets/first.json')!.done();
+      await settled();
+      // A later set's, arriving after: the earlier set's left as it is, and the land not laid again for it.
+      naturalisers
+        .get('/sets/third.json')!
+        .naturalised('fuji-c', ['MountFuji'], box(7));
+      naturalisers.get('/sets/third.json')!.done();
+      await settled();
+      naturalising.dispose();
+
+      expect(
+        'a set’s models of a plugin’s natural wonders laid once it’s loaded, with their boxes; an earlier set’s drawn over a later’s',
+        naturalisedWith,
+        [
+          [
+            ['MountFuji', 'fuji-b', 3],
+            ['Uluru', 'fuji-b', 3],
+          ],
+          [
+            ['MountFuji', 'fuji-a', 5],
+            ['Uluru', 'fuji-b', 3],
           ],
         ]
       );

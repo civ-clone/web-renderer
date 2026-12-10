@@ -307,6 +307,9 @@ export type WonderClear = {
   afloat?: boolean;
   // The way it's looked for from, round the square's middle, as an angle from +u towards +v: north (-v) where none.
   from?: number;
+  // The sizes tried, across and deep, the largest with room first: `WONDER_FOOTINGS` where none's given (a natural
+  //  wonder's are its own).
+  footings?: readonly (readonly [number, number])[];
 };
 
 // How many points across and along a Wonder's site its ground's looked at (`siteGrid`): 0.065 apart at the most, on
@@ -344,9 +347,10 @@ export const siteGrid = (
 };
 
 /**
- * Where a Wonder's placeholder stands on its square at `place`: the largest of `WONDER_FOOTINGS` with room, facing the
- *  square's middle, where a unit stands: as near it as there's room, and at that distance as near north of it as
- *  there's room (or the way `clear` says to look from), so behind it where the largest fits there; on the square,
+ * Where a Wonder's placeholder stands on its square at `place`: the largest of `WONDER_FOOTINGS` (or `clear`'s own) with
+ *  room, facing the square's middle, where a unit stands: as near it as there's room, and at that distance as near
+ *  north of it as there's room (or the way `clear` says to look from), so behind it where the largest fits there; on
+ *  the square,
  *  with room to its edge, out of the water (or, `afloat`, in it) across it (`siteGrid`), and clear of what `clear`
  *  says. None where nothing has room. It's tried no further out than a little past where a square reaches on any grid
  *  (a diamond's corners are 0.71 from its middle).
@@ -388,7 +392,7 @@ export const wonderSiteOn = (
   for (const paths of walking.filter(
     (each, index) => index === 0 || walking[0]!.length > 0
   )) {
-    for (const [width, depth] of WONDER_FOOTINGS) {
+    for (const [width, depth] of clear.footings ?? WONDER_FOOTINGS) {
       for (
         let out = clear.stand + GAP + depth / 2;
         out - depth / 2 <= 0.75;
