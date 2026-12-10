@@ -86,7 +86,6 @@ import {
   yieldIconFrom,
   prepareMap3D,
 } from '@civ-clone/ui-game/lib/map3d';
-import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import landmarkLooks from '@civ-clone/ui-map/lib/landmarkLooks';
 import { landmarkLookOf } from '@civ-clone/ui-models-builtin/landmarks';
 import { FLASH_SIZE, Stage } from '@civ-clone/ui-map-3d/stage';

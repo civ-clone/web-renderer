@@ -3303,7 +3303,10 @@ const city = (layer: Layer, plan: CityPlan): void => {
       return site === undefined ? [] : BUILT[landmark](layer, site, look, plan);
     }),
     ...(plan.pluginLandmarks ?? []).flatMap(({ name, like, scale }) => {
-      const site = pluginSites[name];
+      // Its own, never one `Object`'s (a building named `toString` that found no room).
+      const site = Object.prototype.hasOwnProperty.call(pluginSites, name)
+        ? pluginSites[name]
+        : undefined;
 
       return site === undefined
         ? []

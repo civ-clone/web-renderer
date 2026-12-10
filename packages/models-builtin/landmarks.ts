@@ -57,7 +57,8 @@ export const checkLandmarkLook = (look: unknown, type: string): void => {
     throw new TypeError(`${type} is drawn as a landmark already.`);
   }
 
-  if (!/^[A-Za-z]+$/.test(type)) {
+  // A class's name, and none an object has of its own (`toString`), which the sites it's laid on are kept by.
+  if (!/^[A-Za-z]+$/.test(type) || type in Object.prototype) {
     throw new TypeError(
       `A landmark's look is given by its building's class name, not '${type}'.`
     );

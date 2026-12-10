@@ -174,6 +174,8 @@ const run = async (): Promise<void> => {
         // Not an engine's class name.
         ['Fixture Shrine', shrine],
         ['', shrine],
+        ['toString', shrine],
+        ['constructor', shrine],
         // Like nothing the map draws.
         ['FixtureOdd', { like: 'Pyramid', scale: 1 }],
         ['FixtureOwn', { like: 'hasOwnProperty', scale: 1 }],
@@ -200,7 +202,7 @@ const run = async (): Promise<void> => {
 
     check(
       "a landmark look for a building the map draws, a name that's no class's, or one the map can't draw, is refused",
-      landmarkRefused === 14
+      landmarkRefused === 16
     );
     check(
       'and the smallest and largest scales are taken',
