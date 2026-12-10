@@ -40,14 +40,17 @@ export const cityInFull = (city: City, ctx: CityInFullContext): ObjectMap => {
   // Not what only its own player is sent (#166), of the plugins': what it can buy with its player's faith, say. Never
   //  read, so nothing it holds goes with it either.
   const ownerOnly = new Set(contributedOwnerOnlyCityKeys()),
-    // What would be read of this city, by its own class: a subclass's entries too.
-    forCity = additionalDataRegistryInstance.getByType(city.sourceClass()),
     additionalData =
       ownerOnly.size === 0
         ? additionalDataRegistryInstance
         : new AdditionalDataRegistry();
 
   if (additionalData !== additionalDataRegistryInstance) {
+    // What would be read of this city, by its own class: a subclass's entries too.
+    const forCity = additionalDataRegistryInstance.getByType(
+      city.sourceClass()
+    );
+
     additionalDataRegistryInstance
       .entries()
       .filter((data) => !(ownerOnly.has(data.key()) && forCity.includes(data)))

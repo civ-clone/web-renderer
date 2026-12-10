@@ -467,6 +467,8 @@ const run = async (): Promise<void> => {
       () => contribute(other, { foreign: { City: { _keys: () => [] } } }),
       () => contribute(other, { foreign: { City: { toString: () => '' } } }),
       () => contribute(other, { ownerOnly: { City: ['name'] } }),
+      () => contribute(other, { ownerOnly: { City: ['yields'] } }),
+      () => contribute(other, { ownerOnly: { City: ['tilesWorked'] } }),
       () => contribute(other, { ownerOnly: { City: 'fixtureOffer' as any } }),
       () => contribute(other, { ownerOnly: { City: [''] } }),
     ].map(refusal);
@@ -489,6 +491,8 @@ const run = async (): Promise<void> => {
       "@civ-clone/ui-other can't show '_keys' on another player's city: the city already has it.",
       "@civ-clone/ui-other can't show 'toString' on another player's city: the city already has it.",
       "@civ-clone/ui-other can't keep 'name' from another player: every city has it.",
+      "@civ-clone/ui-other can't keep 'yields' from another player: every city has it.",
+      "@civ-clone/ui-other can't keep 'tilesWorked' from another player: every city has it.",
       "@civ-clone/ui-other must name what only a city's own player is sent of it.",
       "@civ-clone/ui-other must name what only a city's own player is sent of it.",
     ]

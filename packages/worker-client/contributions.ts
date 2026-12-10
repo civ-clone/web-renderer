@@ -5,7 +5,7 @@
 //  UI package the game's plugins let in, after the set's worker rules. The single-answer questions (civil disorder,
 //  citizens' moods, the rating) stay the set's.
 
-import type City from '@civ-clone/core-city/City';
+import City from '@civ-clone/core-city/City';
 import type Game from '@civ-clone/core-game/Game';
 import type { ActionHandler } from './Client/actions/ActionContext';
 // Read when a plugin contributes, never as this is imported: each of these imports this.
@@ -274,8 +274,12 @@ export const contribute = (name: string, given: Contribution): void => {
   }
 
   ownerOnlyKeys.forEach((key: string) => {
-    // A name a field of the city could have, that it has: what isn't one can't be among them.
-    if (/^[a-z][A-Za-z0-9]*$/.test(key) && reservedCityKey(key)) {
+    // A name a field of the city could have, that it has, as another player's city is sent or in full (its yields, its
+    //  tiles): what isn't one can't be among them.
+    if (
+      /^[a-z][A-Za-z0-9]*$/.test(key) &&
+      (reservedCityKey(key) || key in City.prototype)
+    ) {
       throw new TypeError(
         `${name} can't keep '${key}' from another player: every city has it.`
       );
