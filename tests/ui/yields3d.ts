@@ -577,9 +577,9 @@ grids.forEach((topologyId) => {
   }
 
   expect(
-    'a plugin’s drawing of a yield is drawn in the atlas where the map has none of its own, again only for another version; one that fails is said, not thrown',
+    'a plugin’s drawing of a yield is drawn on a canvas of its own and into the atlas where the map has none of its own, again only for another version; one that fails is said, not thrown',
     [drawn, canvases, threw, said],
-    [['Faith 1', 'Faith 2'], 3, false, 1]
+    [['Faith 1', 'Faith 2'], 6, false, 1]
   );
 
   delete (globalThis as { document?: unknown }).document;

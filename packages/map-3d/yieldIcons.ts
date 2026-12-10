@@ -320,18 +320,25 @@ export class YieldIcons {
         const drawing = this.#pluginDrawing(_);
 
         if (drawing !== null) {
-          context.save();
-          context.translate(x, y);
-          context.scale(width, width);
+          // On a canvas of its own, its cell's size: what it does to its canvas, or draws outside its box, can't reach
+          //  the other cells. One that fails leaves its cell empty, not the map.
+          const size = Math.max(1, Math.round(width)),
+            own = document.createElement('canvas'),
+            drawOn = own.getContext('2d');
 
-          // A plugin's drawing that fails leaves its cell empty, not the map.
-          try {
-            drawing.draw(context);
-          } catch (error) {
-            console.error(error);
+          own.width = size;
+          own.height = size;
+
+          if (drawOn !== null) {
+            drawOn.scale(size, size);
+
+            try {
+              drawing.draw(drawOn);
+              context.drawImage(own, x, y, size, size);
+            } catch (error) {
+              console.error(error);
+            }
           }
-
-          context.restore();
 
           return;
         }
