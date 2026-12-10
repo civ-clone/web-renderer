@@ -433,7 +433,12 @@ export const spriteIcon = (
 
     shown = key;
 
-    (initial === undefined ? Promise.resolve(true) : assetStore.has(key))
+    // A plugin's sprite is asked for once the plugins' art registered so far has loaded, so one still loading isn't
+    //  taken for one the art hasn't.
+    (initial === undefined
+      ? Promise.resolve(true)
+      : assetStore.pluginArtReady.then(() => assetStore.has(key))
+    )
       .then(async (has) => {
         if (shown !== key) {
           return;
