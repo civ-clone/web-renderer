@@ -50,6 +50,7 @@ import {
 } from '@civ-clone/ui-assets/lib/tilesets';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { unitStatus } from '@civ-clone/ui-assets/lib/renderUnit';
+import { yieldDrawing, yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
 import {
   getPreloadedImage,
   hasPreloadedImage,
@@ -543,7 +544,17 @@ export const makeMapView = (
       },
       world,
       yieldIcon: yieldIconFrom(tileset),
-      artChanged: onPreloadedImagesChanged,
+      // A plugin's yield drawn in code (#1463), drawn again as one's registered or its game is left.
+      yieldDrawing,
+      artChanged: (changed: () => void): (() => void) => {
+        const stopImages = onPreloadedImagesChanged(changed),
+          stopYields = yieldKinds.onChange(changed);
+
+        return (): void => {
+          stopImages();
+          stopYields();
+        };
+      },
     });
   } catch (error) {
     console.error(error);

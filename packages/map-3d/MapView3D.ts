@@ -800,6 +800,7 @@ export class MapView3D implements MapRenderer {
       ground: this.#land.ground(),
       grid: this.#land.layout.topologyId,
       yieldIcon: deps.yieldIcon,
+      yieldDrawing: deps.yieldDrawing,
     });
 
     // After the stage: one that can't be made leaves no minimap behind it.

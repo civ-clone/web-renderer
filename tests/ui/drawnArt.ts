@@ -29,6 +29,8 @@ import {
   drawnIconNames,
 } from '@civ-clone/ui-client/lib/drawnIcons';
 import { imageSize } from '@civ-clone/ui-assets/lib/imageSize';
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
 
 const failures: string[] = [];
 let checks = 0,
@@ -202,6 +204,96 @@ const canvases: { width: number; height: number; strokes: number }[] = [],
       await assetStore.has(drawnKey('Food')),
     ],
     [2, true, null, null, false]
+  );
+
+  // A plugin's yield drawn in code (#1463): its sprite is its drawing while the 3D map is in use, from when it's
+  //  registered to when its game is left, kept by a key with its version; a drawing that isn't one is refused.
+  const scope = new GameScope(),
+    drew: number[] = [],
+    faith = {
+      icon: 'city/faith',
+      order: 90,
+      row: false,
+      drawn: {
+        version: '1',
+        draw: (context: CanvasRenderingContext2D): void => {
+          drew.push(1);
+          context.stroke();
+        },
+      },
+    };
+
+  scope.register(yieldKinds, 'Faith', faith);
+
+  const offMap = drawnSpriteKey('city/faith');
+
+  useDrawnArt(true);
+
+  const onMap = [
+    drawnSpriteKey('city/faith'),
+    await assetStore.has('drawn/plugin/Faith/1'),
+    drawnSpriteImage('city/faith') === null ? null : drew.length > 0,
+    drawnSpriteKey('city/food'),
+  ];
+
+  scope.dispose();
+
+  const left = [
+    drawnSpriteKey('city/faith'),
+    await assetStore.has('drawn/plugin/Faith/1'),
+    drawnSpriteKey('city/food'),
+  ];
+
+  // Registered during a game on the 3D map, it's drawn at once.
+  const later = new GameScope();
+
+  later.register(yieldKinds, 'Faith', {
+    ...faith,
+    drawn: { ...faith.drawn, version: '2' },
+  });
+
+  const registered = drawnSpriteKey('city/faith');
+
+  later.dispose();
+  useDrawnArt(false);
+
+  // One naming a built-in drawing's sprite as its icon doesn't take it over.
+  const taker = new GameScope();
+
+  useDrawnArt(true);
+  taker.register(yieldKinds, 'FixtureGold', {
+    ...faith,
+    icon: 'city/gold',
+  });
+
+  const gold = drawnSpriteKey('city/gold');
+
+  taker.dispose();
+  useDrawnArt(false);
+
+  let refused = '';
+
+  try {
+    yieldKinds.register('Faith', {
+      ...faith,
+      drawn: { version: 'one two', draw: faith.drawn.draw },
+    });
+  } catch (error) {
+    refused = (error as Error).message;
+  }
+
+  expect(
+    'a plugin’s yield drawn in code: its sprite is its drawing on the 3D map only, kept by a key with its version, there as it’s registered and gone as its game is left; one naming a built-in drawing’s sprite doesn’t take it over; one with a version that isn’t a word is refused',
+    [offMap, onMap, left, registered, gold, refused, yieldKinds.has('Faith')],
+    [
+      null,
+      ['drawn/plugin/Faith/1', true, true, drawnKey('Food')],
+      [null, false, drawnKey('Food')],
+      'drawn/plugin/Faith/2',
+      drawnKey('Gold'),
+      "Faith's drawing must have a draw function and a version of letters, digits, dots, dashes or underscores.",
+      false,
+    ]
   );
 
   finished = true;

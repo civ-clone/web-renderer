@@ -375,7 +375,11 @@ Built so far:
   others, with its bar; one with no icon shows its initial, in the page and on the map's yield overlay. A yield with no
   entry is still listed by name under the rows. `yieldStatPill(name)` in `@civ-clone/ui-hud/components/PlayerDetails`
   draws a top-bar stat of what the empire's cities make of a yield each turn, for `playerStats`. Its own art comes with
-  #1822.
+  #1822. On the 3D map, where the built-in yields are drawn in code (#1463), an entry's `drawn` is the plugin's own
+  drawing: `{ version, draw(context) }`, drawing in a box one unit across from its top left. It stands in for the
+  yield's token on the land and for its `icon` in every screen while that map is in use, kept by a key with its
+  `version`, so change the version with the drawing. `EDGE`, `EDGE_WIDTH`, `solid` and `line` in
+  `@civ-clone/ui-client/lib/drawnIcons` draw in the built-in tokens' style. A built-in yield keeps its own drawing.
 - **Civilopedia (#1821).** A plugin's worker part lists its own entries with `contribute(name, { civilopedia })`, a
   function of the game giving each class, the kind it's listed under and the classes its page links to. A class with an
   entry already (a unit its rules make available) keeps it, with the links added. There is a new built-in kind,

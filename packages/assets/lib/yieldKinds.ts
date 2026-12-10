@@ -6,17 +6,29 @@ import { groupIcons } from './groupIcons';
  *  `Faith`): `icon`, the interface's sprite for it (`city/food`), if it has one; `row`, whether the city screen gives
  *  it a row of its own with a bar, as Food and Trade have; and `order`, where among those rows, lowest first. A yield
  *  with no entry, or no icon, is still shown: by name in the city screen, with its initial in place of an icon.
+ *
+ * `drawn`, a plugin's drawing of it in code for the 3D map (#1463), as the built-in yields have theirs
+ *  (`@civ-clone/ui-client/lib/drawnIcons`): `draw` draws it in a box one unit across, from its top left, `y` down the
+ *  page, and `version` says which drawing it is, so a picture of an older one isn't used. On that map it stands in
+ *  for the pack's icon on the land, and for `icon` in every screen. A built-in yield keeps its own.
  */
 export type YieldKind = {
   icon?: string;
   order: number;
   row: boolean;
+  drawn?: YieldDrawing;
+};
+
+/** A yield's drawing in code (`YieldKind.drawn`). */
+export type YieldDrawing = {
+  version: string;
+  draw: (context: CanvasRenderingContext2D) => void;
 };
 
 export const yieldKinds = new Registry<YieldKind>(
   'yield kind',
   (kind, id): void => {
-    const { icon, order, row } = (kind ?? {}) as Partial<YieldKind>;
+    const { icon, order, row, drawn } = (kind ?? {}) as Partial<YieldKind>;
 
     // The engine's name for the yield's class, as it's sent: a word, which the page puts in attributes as it is.
     if (!/^[A-Za-z][A-Za-z0-9]*$/.test(id)) {
@@ -33,6 +45,19 @@ export const yieldKinds = new Registry<YieldKind>(
 
     if (typeof row !== 'boolean') {
       throw new TypeError(`${id}'s row must be true or false.`);
+    }
+
+    if (
+      drawn !== undefined &&
+      (typeof drawn !== 'object' ||
+        drawn === null ||
+        typeof drawn.draw !== 'function' ||
+        typeof drawn.version !== 'string' ||
+        !/^[A-Za-z0-9._-]+$/.test(drawn.version))
+    ) {
+      throw new TypeError(
+        `${id}'s drawing must have a draw function and a version of letters, digits, dots, dashes or underscores.`
+      );
     }
   }
 );
@@ -56,6 +81,10 @@ export const yieldKinds = new Registry<YieldKind>(
 /** The interface's sprite for a yield, by its group's name, or undefined for one with none. */
 export const yieldIconPath = (name: string): string | undefined =>
   yieldKinds.get(name)?.icon;
+
+/** A plugin's drawing of a yield in code, by its group's name (`YieldKind.drawn`), or null for one with none. */
+export const yieldDrawing = (name: string): YieldDrawing | null =>
+  yieldKinds.get(name)?.drawn ?? null;
 
 /** The yields the city screen gives a row of its own, in order. */
 export const yieldRowNames = (): string[] =>

@@ -17,7 +17,10 @@ import {
   yieldMesh,
   yieldSlots,
 } from '@civ-clone/ui-map-3d/yields';
-import { atlasCells, atlasPlaces } from '@civ-clone/ui-map-3d/yieldIcons';
+import YieldIcons, {
+  atlasCells,
+  atlasPlaces,
+} from '@civ-clone/ui-map-3d/yieldIcons';
 import { drawYield, drawsYield } from '@civ-clone/ui-map-3d/yieldArt';
 import { drawnIconNames } from '@civ-clone/ui-client/lib/drawnIcons';
 
@@ -496,6 +499,97 @@ grids.forEach((topologyId) => {
       ],
     ]
   );
+}
+
+// A plugin's drawing of a yield (#1463): drawn in its cell where the map has none of its own, which wins; its version
+//  in the atlas's key, so another version is drawn again and the same one isn't; and one that fails leaves its cell
+//  empty, not the map.
+{
+  const drawn: string[] = [];
+  let canvases = 0,
+    copied = 0,
+    version = '1';
+
+  // A canvas whose drawing does nothing: the node tests have no DOM.
+  (globalThis as { document?: unknown }).document = {
+    createElement: () => {
+      canvases++;
+
+      return {
+        width: 0,
+        height: 0,
+        getContext: () =>
+          new Proxy(
+            {
+              createLinearGradient: () => ({ addColorStop: () => {} }),
+              drawImage: () => {
+                copied++;
+              },
+            } as { [name: string]: unknown },
+            {
+              get: (target, property: string) => target[property] ?? (() => {}),
+              set: () => true,
+            }
+          ),
+      };
+    },
+  };
+
+  const mesh = (names: string[]) => ({
+      count: 1,
+      anchors: new Float32Array(3),
+      slots: new Float32Array(2),
+      sizes: new Float32Array(1),
+      cells: new Float32Array(1),
+      names,
+    }),
+    icons = new YieldIcons(
+      () => null,
+      (name) =>
+        name === 'Faith' || name === 'Food'
+          ? { version, draw: () => drawn.push(`${name} ${version}`) }
+          : null
+    );
+
+  icons.set(mesh(['Food', 'Faith']));
+  icons.set(mesh(['Food', 'Faith']));
+  version = '2';
+  icons.set(mesh(['Food', 'Faith']));
+
+  const logged = console.error;
+  let threw = false,
+    said = 0;
+
+  console.error = () => {
+    said++;
+  };
+
+  try {
+    new YieldIcons(
+      () => null,
+      () => ({
+        version: '1',
+        // It draws, keeps its canvas's state and fails: none of it reaches the atlas.
+        draw: (context) => {
+          context.fillRect(0, 0, 1, 1);
+          context.save();
+          throw new Error('A drawing that fails.');
+        },
+      })
+    ).set(mesh(['Faith']));
+  } catch {
+    threw = true;
+  } finally {
+    console.error = logged;
+  }
+
+  expect(
+    'a plugin’s drawing of a yield is drawn on a canvas of its own and into the atlas where the map has none of its own, again only for another version; one that fails is said, not thrown, and nothing of it is copied into the atlas',
+    [drawn, canvases, copied, threw, said],
+    [['Faith 1', 'Faith 2'], 6, 2, false, 1]
+  );
+
+  delete (globalThis as { document?: unknown }).document;
 }
 
 if (failures.length > 0) {

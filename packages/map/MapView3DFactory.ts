@@ -177,7 +177,17 @@ export type MapView3DDeps = {
   //  pack's own, or the interface's, or nothing where the art hasn't one. And what tells of the page's art changing
   //  (an import, or other art chosen), returning what stops it.
   yieldIcon?: (name: string) => CanvasImageSource | null;
+  // A plugin's drawing of a yield in code (#1463), which stands in for its icon: `draw` draws it in a box one unit
+  //  across, from its top left, and `version` says which drawing it is. Nothing for a yield with none. `artChanged`
+  //  tells of these changing too.
+  yieldDrawing?: (name: string) => YieldDrawing | null;
   artChanged?: (changed: () => void) => () => void;
+};
+
+/** A plugin's drawing of a yield in code (`MapView3DDeps.yieldDrawing`). */
+export type YieldDrawing = {
+  version: string;
+  draw: (context: CanvasRenderingContext2D) => void;
 };
 
 export type CreateMapView3D = (deps: MapView3DDeps) => MapRenderer;

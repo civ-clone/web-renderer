@@ -25,6 +25,7 @@ import {
   UniformsUtils,
 } from 'three';
 import { YIELD_ART, drawYield, drawsYield } from './yieldArt';
+import type { YieldDrawing } from '@civ-clone/ui-map/MapView3DFactory';
 import { YieldMesh } from './yields';
 
 /** How far nearer the camera the icons are, for what's in front of them, in the world's units: a square's things. */
@@ -164,9 +165,18 @@ export class YieldIcons {
   // What the atlas was drawn of: each icon's name and art, in their cells.
   #atlasKey = '';
   #iconFor: (name: string) => CanvasImageSource | null;
+  #drawingFor: (name: string) => YieldDrawing | null;
 
-  constructor(iconFor: (name: string) => CanvasImageSource | null) {
+  /**
+   * `iconFor` gives the art's icon for a yield, and `drawingFor` a plugin's drawing of it in code, which stands in for
+   *  that icon. The map's own drawings come first (`yieldArt.ts`).
+   */
+  constructor(
+    iconFor: (name: string) => CanvasImageSource | null,
+    drawingFor: (name: string) => YieldDrawing | null = (): null => null
+  ) {
     this.#iconFor = iconFor;
+    this.#drawingFor = drawingFor;
     this.material = new ShaderMaterial({
       uniforms: UniformsUtils.merge([
         UniformsLib.fog,
@@ -255,18 +265,26 @@ export class YieldIcons {
     return id;
   }
 
+  // A plugin's drawing of `name`, where the map has none of its own.
+  #pluginDrawing(name: string): YieldDrawing | null {
+    return drawsYield(name) ? null : this.#drawingFor(name);
+  }
+
   // The yields' icons, each in its cell, drawn again only when the icons in it, or their art, change.
   #drawAtlas(mesh: YieldMesh): void {
-    // Drawn again for an icon whose art has arrived, or been replaced, since.
+    // Drawn again for an icon whose art has arrived, or been replaced, since, or a plugin's drawing of another version.
     const key = mesh.names
-      .map(
-        (name) =>
-          `${name}:${
-            drawsYield(name)
-              ? `drawn ${YIELD_ART}`
-              : this.#imageId(this.#iconFor(name))
-          }`
-      )
+      .map((name) => {
+        const drawing = this.#pluginDrawing(name);
+
+        return `${name}:${
+          drawsYield(name)
+            ? `drawn ${YIELD_ART}`
+            : drawing !== null
+            ? `plugin ${drawing.version}`
+            : this.#imageId(this.#iconFor(name))
+        }`;
+      })
       .join(',');
 
     if (key === this.#atlasKey && this.#atlas !== null) {
@@ -284,8 +302,8 @@ export class YieldIcons {
       // A pack's pixel art, as the 2D map draws it: each pixel a block, not blurred.
       context.imageSmoothingEnabled = false;
       atlasPlaces(mesh.names, (name) => {
-        // The map's own drawings fill their cell's room.
-        if (drawsYield(name)) {
+        // The map's own drawings, and plugins', fill their cell's room.
+        if (drawsYield(name) || this.#pluginDrawing(name) !== null) {
           return [1, 1];
         }
 
@@ -295,6 +313,32 @@ export class YieldIcons {
       }).forEach(({ _, x, y, width, height }) => {
         if (drawsYield(_)) {
           drawYield(context, _, x, y, width);
+
+          return;
+        }
+
+        const drawing = this.#pluginDrawing(_);
+
+        if (drawing !== null) {
+          // On a canvas of its own, its cell's size: what it does to its canvas, or draws outside its box, can't reach
+          //  the other cells. One that fails leaves its cell empty, not the map.
+          const size = Math.max(1, Math.round(width)),
+            own = document.createElement('canvas'),
+            drawOn = own.getContext('2d');
+
+          own.width = size;
+          own.height = size;
+
+          if (drawOn !== null) {
+            drawOn.scale(size, size);
+
+            try {
+              drawing.draw(drawOn);
+              context.drawImage(own, x, y, size, size);
+            } catch (error) {
+              console.error(error);
+            }
+          }
 
           return;
         }

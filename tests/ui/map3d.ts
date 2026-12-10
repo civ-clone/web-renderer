@@ -15,6 +15,8 @@ import './lib/interfaces';
 import './lib/grids';
 import './lib/artPacks';
 
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
 import {
   City,
   Tile,
@@ -97,10 +99,7 @@ import { mergedBands } from '@civ-clone/ui-map-3d/workedSquares';
 import { BATTLE_LIGHT } from '@civ-clone/ui-map-3d/battleLights';
 import { FLY_OVER } from '@civ-clone/ui-map-3d/flyOver';
 import { CRUISE } from '@civ-clone/ui-map-3d/walks';
-import {
-  onPreloadedImagesChanged,
-  setSprites,
-} from '@civ-clone/ui-assets/lib/getPreloadedImage';
+import { setSprites } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import {
   interfaceArt,
   interfaceSpriteName,
@@ -2403,16 +2402,43 @@ chooseMapTileset('square', '');
         ])
       );
 
-      expect(
-        "the page gives the map yields' icons as the 2D map picks them, and tells it when its art changes",
-        [
-          given!.yieldIcon?.('Food') === food,
-          given!.artChanged === onPreloadedImagesChanged,
-        ],
-        [true, true]
-      );
+      // Told when the art changes, and when a plugin's yield drawn in code comes or goes (#1463), until it's stopped.
+      let told = 0;
+
+      const icon = given!.yieldIcon?.('Food') === food,
+        stop = given!.artChanged!(() => {
+          told++;
+        }),
+        scope = new GameScope(),
+        drawing = { version: '1', draw: (): void => {} };
 
       setSprites(new Map());
+
+      const afterArt = told;
+
+      scope.register(yieldKinds, 'Faith', {
+        icon: 'city/faith',
+        order: 90,
+        row: false,
+        drawn: drawing,
+      });
+
+      const drawn = given!.yieldDrawing?.('Faith') === drawing,
+        none = given!.yieldDrawing?.('Food');
+
+      scope.dispose();
+
+      const afterPlugin = told;
+
+      stop();
+      setSprites(new Map());
+      scope.dispose();
+
+      expect(
+        "the page gives the map yields' icons as the 2D map picks them, and a plugin's drawing of one, and tells it when its art or those drawings change, until it's stopped",
+        [icon, drawn, none, afterArt, afterPlugin, told],
+        [true, true, null, 1, 3, 3]
+      );
     }
 
     // Other art chosen for the map mid-game (#1118): the yields' icons are its pack's own, where it has them, so they're
