@@ -3,6 +3,7 @@
     "baseUrl": ".",
     "paths": { "@civ-clone/ui-*": ["packages/*"] },
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "esModuleInterop": true,
     "lib": ["dom", "dom.iterable", "es2022"],
     "module": "commonjs",

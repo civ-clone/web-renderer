@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "esModuleInterop": true,
     "lib": ["dom", "es2019", "es2021.intl"],
     "moduleResolution": "node",

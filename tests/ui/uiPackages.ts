@@ -178,24 +178,76 @@ const run = async (): Promise<void> => {
     "the stylesheet the build writes takes in each package's, both called styles.scss",
     css.includes('.fixture-ui-package') && css.includes('.second-ui-package')
   );
+  const fixture = join(process.cwd(), 'tests/engine/fixtures/uiPackage');
+
   check(
-    'and the page list names only the package with a page part, imported without a .ts TypeScript would refuse',
+    'and the page list names only the package with a page part, imported by the very file it names',
     files.pageParts.includes(JSON.stringify(NAME)) &&
       !files.pageParts.includes('ui-second-test-plugin') &&
       (files.pageParts.match(/^import page\d+ from/gm) ?? []).length === 1 &&
-      !/^import page\d+ from '[^']*\.tsx?';$/m.test(files.pageParts)
+      files.pageParts.includes(
+        `import page0 from '${join(fixture, 'page.ts')}';`
+      )
   );
-  // A worker part written in TypeScript, as the fixture's is: its `import()` in `pluginSets.ts` failed the build's
-  //  type check with its `.ts` (#1824).
   check(
-    'a worker part is loaded by a path without a .ts, and only for the package that has one',
+    'a worker part is loaded by the very file it names, and only for the package that has one',
     JSON.stringify(workerLoaders(packages)) ===
-      JSON.stringify([
+      JSON.stringify([[`${NAME}#worker`, join(fixture, 'worker.ts')]])
+  );
+
+  // What the build writes for them type-checks as the build's own check does: a `.ts` path in an `import()` once failed
+  //  it (#1824).
+  const typed = join(scratch, 'typed');
+
+  mkdirSync(typed);
+  writeFileSync(join(typed, 'uiPackages.ts'), files.pageParts);
+  writeFileSync(
+    join(typed, 'loaders.ts'),
+    `export const loaders = {${workerLoaders(packages)
+      .map(
+        ([key, file]: [string, string]) =>
+          `\n  ${JSON.stringify(key)}: () => import('${file}'),`
+      )
+      .join('')}\n};\n`
+  );
+  writeFileSync(
+    join(typed, 'tsconfig.json'),
+    JSON.stringify({
+      extends: join(process.cwd(), 'tsconfig.json'),
+      include: [],
+      // With the channels' declarations, which the whole project's check has from among its files.
+      files: [
+        join(typed, 'uiPackages.ts'),
+        join(typed, 'loaders.ts'),
+        join(process.cwd(), 'packages/protocol/Transport.ts'),
+      ],
+    })
+  );
+
+  // Its errors, if it has any, said with the failure.
+  const typeErrors = ((): string | null => {
+    try {
+      execFileSync(
+        process.execPath,
         [
-          `${NAME}#worker`,
-          join(process.cwd(), 'tests/engine/fixtures/uiPackage/worker'),
+          join(process.cwd(), 'node_modules/typescript/bin/tsc'),
+          '-p',
+          join(typed, 'tsconfig.json'),
         ],
-      ])
+        { encoding: 'utf8' }
+      );
+
+      return null;
+    } catch (error: any) {
+      return `${error.stdout ?? ''}${error.stderr ?? ''}`.trim();
+    }
+  })();
+
+  check(
+    `which the build’s type check takes${
+      typeErrors === null ? '' : `: ${typeErrors}`
+    }`,
+    typeErrors === null
   );
 
   // Built into the page beside its own code, the package's imports are the page's own modules, not copies: a copy of a
@@ -223,6 +275,55 @@ const run = async (): Promise<void> => {
       external: ['*.woff2', '*.png'],
     }),
     inputs = Object.keys(metafile.inputs);
+
+  // A published package ships its compiled `page.js` beside `page.ts`: the page part bundled is the file it names.
+  // Installed, as esbuild takes a `.js` before a `.ts` only inside `node_modules`.
+  const both = join(
+    scratch,
+    'node_modules',
+    '@civ-clone',
+    'ui-compiled-test-plugin'
+  );
+
+  mkdirSync(both, { recursive: true });
+  writeFileSync(
+    join(both, 'package.json'),
+    JSON.stringify({
+      name: '@civ-clone/ui-compiled-test-plugin',
+      'civ-clone': {
+        when: ['@civ-clone/core-city'],
+        ui: { page: './page.ts' },
+      },
+    })
+  );
+  writeFileSync(
+    join(both, 'page.ts'),
+    "export default (): string => 'the-typescript-page-part';\n"
+  );
+  writeFileSync(
+    join(both, 'page.js'),
+    "exports.default = () => 'the-compiled-page-part';\n"
+  );
+  writeFileSync(
+    join(both, 'uiPackages.ts'),
+    uiPackageFiles(uiPackagesIn([both], () => true).packages, scratch).pageParts
+  );
+
+  const { outputFiles } = await build({
+      entryPoints: [join(both, 'uiPackages.ts')],
+      bundle: true,
+      write: false,
+      logLevel: 'silent',
+      platform: 'browser',
+      external: ['@civ-clone/*'],
+    }),
+    bundled = outputFiles[0]!.text;
+
+  check(
+    'a page part with its compiled copy beside it is bundled from the file it names',
+    bundled.includes('the-typescript-page-part') &&
+      !bundled.includes('the-compiled-page-part')
+  );
 
   check(
     "the package's imports are the page's own modules, one copy of each",
