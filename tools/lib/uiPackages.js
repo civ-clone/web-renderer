@@ -134,6 +134,10 @@ const uiPackagesIn = (directories, installed, fs = fsModule) => {
   };
 };
 
+// A part's path as an import names it: without a TypeScript extension (`.ts`, `.tsx`, `.mts`, `.cts`), which
+//  TypeScript won't take in an import; the bundler finds the file either way.
+const importPath = (file) => file.replace(/\.[cm]?tsx?$/, '');
+
 /**
  * What `buildPluginList.js` writes for `packages` (#1823): `pageParts`, the page's list of their page parts (written to
  *  `src/js/uiPackages.ts`), and `styles`, the stylesheet that takes in theirs (`src/css/_plugins.scss`), with each
@@ -148,10 +152,8 @@ const uiPackageFiles = (packages, cssDir) => {
     pageParts: `// Written by \`buildPluginList.js\` (#1823): the UI packages' page parts, which \`frontend.ts\` hands the game.
 ${[
   "import { UiPagePart } from '@civ-clone/ui-game/lib/uiPackages';",
-  // Without a `.ts` extension, which TypeScript won't take in an import; the bundler finds the file either way.
   ...withPage.map(
-    ({ page }, index) =>
-      `import page${index} from '${page.replace(/\.tsx?$/, '')}';`
+    ({ page }, index) => `import page${index} from '${importPath(page)}';`
   ),
 ].join('\n')}
 
@@ -177,4 +179,13 @@ export default uiPageParts;
 /** The loader key of a UI package's worker part, beside its engine packages' in `pluginSets.ts`. */
 const workerKey = (name) => `${name}#worker`;
 
-module.exports = { uiPackageFiles, uiPackagesIn, workerKey };
+/**
+ * The loaders of the UI packages' worker parts, for `pluginSets.ts`: each package that has one, by its `workerKey`,
+ *  with the path its `import()` names.
+ */
+const workerLoaders = (packages) =>
+  packages
+    .filter(({ entrypoint }) => entrypoint !== null)
+    .map(({ name, entrypoint }) => [workerKey(name), importPath(entrypoint)]);
+
+module.exports = { uiPackageFiles, uiPackagesIn, workerKey, workerLoaders };
