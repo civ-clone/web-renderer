@@ -1,0 +1,1 @@
+{"version":"0.1.0@cfc2afda","date":"2026-12-10T18:53:09.000Z","localChanges":["On the 3D map, rivers that meet beside the coast now keep their own water, rather than letting the sea run up their channels inland, round a sliver of land or across a neck of land between two coasts (closes #1902)."],"externalChanges":{}}

@@ -2,12 +2,13 @@
 //  for `relief.ts`, which lays them out on the world and gives them their levels.
 //
 // - **Course:** a river runs from each river square's middle to each neighbour across an edge with a river, as the 2D
-//   map joins them (both tilesets' `River` joins `River` and water, by edges). Its ends stay at the squares' middles,
+//   map joins them (both tilesets' `River` joins `River` and water, by edges), of those its network keeps: joined as a
+//   tree, with one mouth (`joins.ts`, #1903). Its ends stay at the squares' middles,
 //   so where several meet they join, and it leaves each the way that square's river goes through it (`leavingWay`, as
 //   roads' halves do), so a river through a square is one curve, not two meeting at an angle, and one joining it
 //   merges in like a fork. Between, it bends a little more its own way (`MEANDER`), so a river isn't a row of straight
 //   lines. It's a curve, sampled at `STEPS` points.
-// - **Into the sea:** to a neighbour across an edge that's water, it runs on into the sea, opening out as it comes to
+// - **Into the sea:** to a neighbour across an edge that's water, where its network's mouth is, it runs on into the sea, opening out as it comes to
 //   the coast (`FLARE`).
 // - **Alone:** a river square with neither is a pool.
 // - **Where it rises:** the end of a river that nothing runs into is a spring, a small pool (`SPRING`), where relief

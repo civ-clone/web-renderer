@@ -56,6 +56,7 @@ import {
 import { leavingWay } from '../ways';
 import { Link, drainageOf, flowsOf } from './flow';
 import { LAKE_FLOOR, lakesOf } from './lakes';
+import { joinsOf } from './joins';
 import {
   Relief,
   ReliefShape,
@@ -1810,6 +1811,64 @@ export const createRelief = ({
 
       stepsOf.set(at, steps);
     });
+
+    // Of those, the ones each network keeps, as a river is (`joinsOf`, #1903): a tree with one mouth, rather than a ring
+    //  wherever three squares each touch the other two and a mouth into every square of sea beside the coast. Each lake
+    //  by its body, its squares joined as the topology's neighbours join them, so a network joins it once.
+    const lakeBody = new Map<number, number>();
+
+    lakes.forEach((isLake, start) => {
+      if (!isLake || lakeBody.has(start)) {
+        return;
+      }
+
+      const body = [start];
+
+      lakeBody.set(start, start);
+
+      for (let next = 0; next < body.length; next++) {
+        const at = body[next]!;
+
+        source
+          .neighbours(at % width, Math.floor(at / width))
+          .forEach(([nx, ny]) => {
+            const there = index(nx, ny);
+
+            if (
+              there !== null &&
+              lakes[there] === true &&
+              !lakeBody.has(there)
+            ) {
+              lakeBody.set(there, start);
+              body.push(there);
+            }
+          });
+      }
+    });
+
+    joinsOf(
+      stepsOf,
+      (there) =>
+        rivered[there] === true
+          ? { river: true }
+          : { river: false, lake: lakeBody.get(there) ?? null },
+      (at) =>
+        source
+          .neighbours(at % width, Math.floor(at / width))
+          .some(([nx, ny]) => {
+            const there = index(nx, ny);
+
+            return there !== null && squares[there]?.unknown === true;
+          }),
+      (at, [dx, dy]) => {
+        const x = at % width,
+          y = Math.floor(at / width),
+          [cu, cv] = layout.centre(x, y),
+          [tu, tv] = layout.centre(x + dx, y + dy);
+
+        return [tu - cu, tv - cv];
+      }
+    ).forEach((steps, at) => stepsOf.set(at, steps));
 
     // Each course to be made, by its ends, as `made` has them: once each between two rivers, by the end that comes first
     //  down the world (or along it, on the same row); to water, a mouth; with neither, a pool.
