@@ -30,6 +30,10 @@ import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import { Promoted } from '@civ-clone/base-unit-veteran-promotion/lib/Rules';
 import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
+import CanEnter from '@civ-clone/core-unit/Rules/CanEnter';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import Effect from '@civ-clone/core-rule/Effect';
+import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegistry';
 import World from '@civ-clone/core-world/World';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
@@ -231,6 +235,32 @@ const run = async (): Promise<void> => {
     [false, true]
   );
 
+  {
+    // A discovered square out of sight that a rule says no unit may enter (a plugin's impassable square) isn't offered.
+    const vetoed = rivalOutOfSight.tile(),
+      veto = new CanEnter(
+        new Criterion((unit: Unit, to: Tile): boolean => to === vetoed),
+        new Effect((): boolean => false)
+      );
+
+    ruleRegistryInstance.register(veto);
+
+    const vetoedTargets = additional(
+      fullMoves(new Paratrooper(null, us, home.tile(), defaultGame.rules)),
+      'actionTargets'
+    ) as { [action: string]: Tile[] };
+
+    ruleRegistryInstance.unregister(veto);
+
+    expect(
+      'a square out of sight that CanEnter refuses is not offered, though another discovered square still is',
+      [
+        vetoedTargets.Paradrop!.includes(vetoed),
+        vetoedTargets.Paradrop!.includes(world.get(10, 20)),
+      ],
+      [false, true]
+    );
+  }
   {
     // A drop onto it is refused when it's made, and answered like any action the engine doesn't offer: nothing done.
     const dropper = fullMoves(
