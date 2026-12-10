@@ -134,16 +134,16 @@ const uiPackagesIn = (directories, installed, fs = fsModule) => {
   };
 };
 
+// A part's path as an import names it: without a TypeScript extension (`.ts`, `.tsx`, `.mts`, `.cts`), which
+//  TypeScript won't take in an import; the bundler finds the file either way.
+const importPath = (file) => file.replace(/\.[cm]?tsx?$/, '');
+
 /**
  * What `buildPluginList.js` writes for `packages` (#1823): `pageParts`, the page's list of their page parts (written to
  *  `src/js/uiPackages.ts`), and `styles`, the stylesheet that takes in theirs (`src/css/_plugins.scss`), with each
  *  path relative to `cssDir`, where it's written. Each stylesheet is used under a namespace of its own, so two packages
  *  can both have a `styles.scss`.
  */
-// A part's path as an import names it: without a `.ts` extension, which TypeScript won't take in an import; the
-//  bundler finds the file either way.
-const importPath = (file) => file.replace(/\.tsx?$/, '');
-
 const uiPackageFiles = (packages, cssDir) => {
   const withPage = packages.filter(({ page }) => page !== null),
     withStyles = packages.filter(({ styles }) => styles !== null);
