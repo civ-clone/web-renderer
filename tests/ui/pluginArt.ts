@@ -19,6 +19,11 @@ import {
   unitLook,
 } from '@civ-clone/ui-models-builtin/units';
 import unitLooks from '@civ-clone/ui-map/lib/unitLooks';
+import landmarkLooks from '@civ-clone/ui-map/lib/landmarkLooks';
+import {
+  landmarkLookOf,
+  lookUpPluginLandmarks,
+} from '@civ-clone/ui-models-builtin/landmarks';
 import { spriteKey } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 
 const failures: string[] = [];
@@ -150,6 +155,78 @@ const run = async (): Promise<void> => {
       lookRefused === 3
     );
 
+    // A plugin's city building drawn on the 3D map as a built-in landmark, scaled (`landmarkLooks`).
+    const shrine = { like: 'Temple', scale: 0.6 } as const;
+
+    scope.register(landmarkLooks, 'FixtureShrine', shrine);
+    // As the 3D map is handed them.
+    lookUpPluginLandmarks((type) => landmarkLooks.get(type));
+
+    check(
+      "a plugin's building is drawn as a landmark on the 3D map as it says",
+      landmarkLookOf('FixtureShrine') === shrine
+    );
+
+    const landmarkRefused = (
+      [
+        // A building the map draws already, which a plugin can't draw as something else.
+        ['Temple', shrine],
+        // Not an engine's class name.
+        ['Fixture Shrine', shrine],
+        ['', shrine],
+        ['toString', shrine],
+        ['constructor', shrine],
+        // Like nothing the map draws.
+        ['FixtureOdd', { like: 'Pyramid', scale: 1 }],
+        ['FixtureOwn', { like: 'hasOwnProperty', scale: 1 }],
+        ['FixtureNoLike', { scale: 1 }],
+        // Out of its scale's range.
+        ['FixtureNone', { like: 'Temple', scale: 0 }],
+        ['FixtureTiny', { like: 'Temple', scale: 0.49 }],
+        ['FixtureBack', { like: 'Temple', scale: -1 }],
+        ['FixtureHuge', { like: 'Temple', scale: 1.6 }],
+        ['FixtureEndless', { like: 'Temple', scale: Infinity }],
+        ['FixtureNaN', { like: 'Temple', scale: NaN }],
+        ['FixtureWords', { like: 'Temple', scale: '1' }],
+        ['FixtureEmpty', null],
+      ] as const
+    ).filter(([type, look]) => {
+      try {
+        scope.register(landmarkLooks, type, look as unknown as typeof shrine);
+
+        return false;
+      } catch {
+        return true;
+      }
+    }).length;
+
+    check(
+      "a landmark look for a building the map draws, a name that's no class's, or one the map can't draw, is refused",
+      landmarkRefused === 16
+    );
+    check(
+      'and the smallest and largest scales are taken',
+      (() => {
+        try {
+          scope.register(landmarkLooks, 'FixtureSmallest', {
+            like: 'Temple',
+            scale: 0.5,
+          });
+          scope.register(landmarkLooks, 'FixtureLargest', {
+            like: 'Palace',
+            scale: 1.5,
+          });
+
+          return (
+            landmarkLookOf('FixtureSmallest')?.scale === 0.5 &&
+            landmarkLookOf('FixtureLargest')?.scale === 1.5
+          );
+        } catch {
+          return false;
+        }
+      })()
+    );
+
     // A pack that's only there after the plugin's art is: it has the plugin's sprite once it's drawn from.
     scope.register(pluginArt, 'fixtureLatePackArt', {
       packs: ['fixture-late-pack'],
@@ -209,6 +286,13 @@ const run = async (): Promise<void> => {
       unitLook('FixtureMissionary').gear !== 'case'
     );
     check(
+      "and its landmarks' looks",
+      landmarkLookOf('FixtureShrine') === undefined &&
+        landmarkLookOf('FixtureLargest') === undefined &&
+        landmarkLookOf('FixtureSmallest') === undefined &&
+        landmarkLooks.entries().length === 0
+    );
+    check(
       "and stays when the plugin's game is left",
       getPreloadedImage(later, withArt) === laterOwn
     );
@@ -218,6 +302,7 @@ const run = async (): Promise<void> => {
     );
   } finally {
     console.error = error;
+    lookUpPluginLandmarks(() => undefined);
   }
 
   finished = true;

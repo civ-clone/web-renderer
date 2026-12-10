@@ -24,7 +24,14 @@ import type {
   Era,
   EraShares,
 } from '@civ-clone/ui-protocol/types';
-import { FOOTINGS, Footing, LANDMARKS, Landmark } from './landmarks';
+import {
+  FOOTINGS,
+  Footing,
+  LANDMARKS,
+  Landmark,
+  PluginLandmark,
+  footingOf,
+} from './landmarks';
 import type { PierBeside } from './docks';
 
 /** A square a city stands on, as the overlay knows it (`OverlayPlace`). */
@@ -74,6 +81,9 @@ export type CityLayout = {
   lanes: (readonly [number, number])[][];
   lots: Lot[];
   sites?: { [landmark in Landmark]?: Site };
+  // Where each of a game's plugin's buildings it has that the map draws as a landmark stands (`PluginLandmark`), by
+  //  type name, where there's room: missing with none.
+  pluginSites?: { [name: string]: Site };
 };
 
 /**
@@ -85,6 +95,8 @@ export type CityLayout = {
  *  laid as it always has been. Its lots are the same in every era. Whether it has walls (`walled`, a rival's as its
  *  stand-in says), standing on the ring `WALLS` keeps for them: missing where it hasn't. The buildings of its own the
  *  map draws as landmarks (`landmarks.ts`), your own city's, by type name, in their order there: missing with none.
+ *  And those of a game's plugin's buildings it has that the map draws as landmarks, each drawn as a built-in one
+ *  (`pluginLandmarksOf`), in their names' order: missing with none.
  */
 export type CityPlan = {
   seed: number;
@@ -103,6 +115,7 @@ export type CityPlan = {
   style?: BuildingStyle;
   walled?: true;
   landmarks?: Landmark[];
+  pluginLandmarks?: PluginLandmark[];
   // Docks out from its quay (`docks.ts`), where it has a Harbour and the sea's beside it.
   docks?: true;
   // The piers of the cities beside it laid before its own, which its own keeps clear of (`pierOf`, #1468): missing
@@ -185,7 +198,8 @@ export const citySeed = (id: string): number => {
  *  in civil disorder, its fires' columns (`disorder`, from `disorder.ts`'s `disorderColumns`), none when it isn't;
  *  celebrating, its flags (`celebration`); the era it's built in, none with no era; whether it's `walled`; its
  *  `landmarks`, those of its buildings the map draws so; whether it has `docks`, a Harbour's, where it's beside
- *  the sea; and how much of its era and those before its owner knows, where the rules say.
+ *  the sea; how much of its era and those before its owner knows, where the rules say; and its `pluginLandmarks`,
+ *  those of a game's plugin's buildings the map draws so.
  */
 export const planFor = (
   seed: number,
@@ -199,7 +213,8 @@ export const planFor = (
   landmarks: readonly Landmark[] = [],
   docks = false,
   eraShares: EraShares | null = null,
-  style: BuildingStyle | null = null
+  style: BuildingStyle | null = null,
+  pluginLandmarks: readonly PluginLandmark[] = []
 ): CityPlan => ({
   seed,
   lots: lotsFor(size),
@@ -214,6 +229,9 @@ export const planFor = (
   ...(walled ? { walled: true as const } : {}),
   ...(landmarks.length > 0 ? { landmarks: [...landmarks] } : {}),
   ...(docks && sea.length > 0 ? { docks: true as const } : {}),
+  ...(pluginLandmarks.length > 0
+    ? { pluginLandmarks: pluginLandmarks.map((landmark) => ({ ...landmark })) }
+    : {}),
 });
 
 /**
@@ -588,7 +606,15 @@ export const segmentsOf = (run: readonly Point[]): [Point, Point][] =>
  */
 export const sprawl = (
   place: SprawlPlace,
-  { seed, lots: built, tier, ways, sea, landmarks = [] }: CityPlan,
+  {
+    seed,
+    lots: built,
+    tier,
+    ways,
+    sea,
+    landmarks = [],
+    pluginLandmarks = [],
+  }: CityPlan,
   inFront: Point
 ): CityLayout => {
   const [u, v] = place.centre,
@@ -629,7 +655,18 @@ export const sprawl = (
 
       return site === undefined ? [] : [[landmark, site]];
     }),
-    landmarkCorners = present.map(([, site]) => siteFootprint(site)),
+    // A game's plugin's, found room for after every one built in, so none of those moves for one.
+    pluginSites = pluginSitesFor(
+      place,
+      strips,
+      inFront,
+      landmarks,
+      pluginLandmarks
+    ),
+    landmarkCorners = [
+      ...present.map(([, site]) => site),
+      ...Object.values(pluginSites),
+    ].map(siteFootprint),
     // Its streets and lanes, each segment with how wide it is.
     fronts = [
       ...streets.map((segment) => ({ segment, wide: STREET })),
@@ -805,6 +842,7 @@ export const sprawl = (
       )
       .slice(0, built),
     ...(present.length === 0 ? {} : { sites: Object.fromEntries(present) }),
+    ...(Object.keys(pluginSites).length === 0 ? {} : { pluginSites }),
   };
 };
 
@@ -827,6 +865,8 @@ type Sited = {
   clear: (Point[] | null)[];
   taken: Point[][];
   found: (Site | undefined)[];
+  // Where a game's plugin's landmarks stand (`pluginSitesFor`), by which they are and which built-in ones the city has.
+  plugins: Map<string, (Site | undefined)[]>;
 };
 
 const sited = new WeakMap<SprawlPlace, Map<string, Sited>>();
@@ -847,14 +887,108 @@ const sitesFor = (
   inFront: Point,
   has: readonly Landmark[]
 ): { [landmark in Landmark]?: Site } => {
-  const [u, v] = place.centre,
-    last = Math.max(...has.map((landmark) => LANDMARKS.indexOf(landmark)), -1);
+  const last = Math.max(
+    ...has.map((landmark) => LANDMARKS.indexOf(landmark)),
+    -1
+  );
 
   if (last < 0) {
     return {};
   }
 
-  const key = JSON.stringify([inFront, strips]),
+  const { found } = sitedTo(place, strips, inFront, last);
+
+  return Object.fromEntries(
+    LANDMARKS.slice(0, last + 1).flatMap(
+      (landmark, index): [Landmark, Site][] => {
+        const site = found[index];
+
+        // Its own copy, as a caller may keep it.
+        return site === undefined
+          ? []
+          : [[landmark, { ...site, at: [...site.at] }]];
+      }
+    )
+  );
+};
+
+/**
+ * Where each of a game's plugin's landmarks a city on the square at `place` has stands (`PluginLandmark`), in their
+ *  order, with its streets' `strips` and its units at `inFront`, if there's room for it. After every landmark the map
+ *  draws (`LANDMARKS`) is found room for, as `sitesFor` finds it, so none of those ever moves for one: each as near the
+ *  middle and its heading as there's room, clear of all of those, whether the city has them or not, and of those of its
+ *  plugin's before it; or, where there's no room for it so, clear only of the built-in ones the city `has`. So one
+ *  stays where it is as the built-in ones are built or sold while there's room for it clear of them all, but may move
+ *  as another of a plugin's that comes before it is built or sold.
+ */
+const pluginSitesFor = (
+  place: SprawlPlace,
+  strips: Point[][],
+  inFront: Point,
+  has: readonly Landmark[],
+  plugins: readonly PluginLandmark[]
+): { [name: string]: Site } => {
+  if (plugins.length === 0) {
+    return {};
+  }
+
+  const sited = sitedTo(place, strips, inFront, LANDMARKS.length - 1),
+    key = JSON.stringify([plugins, [...has].sort()]);
+
+  if (!sited.plugins.has(key)) {
+    const { found, taken } = sited,
+      // The footprints of the built-in ones it has, the least its plugin's must be clear of.
+      own = LANDMARKS.flatMap((landmark, index) => {
+        const site = found[index];
+
+        return site !== undefined && has.includes(landmark)
+          ? [siteFootprint(site)]
+          : [];
+      }),
+      // Its plugin's found room for so far: never in `taken`, which every city on the square shares.
+      theirs: Point[][] = [];
+
+    sited.plugins.set(
+      key,
+      plugins.map((landmark) => {
+        const footing = footingOf(landmark),
+          site =
+            siteFor(place, strips, inFront, [...taken, ...theirs], footing) ??
+            siteFor(place, strips, inFront, [...own, ...theirs], footing);
+
+        if (site !== undefined) {
+          theirs.push(siteFootprint(site));
+        }
+
+        return site;
+      })
+    );
+  }
+
+  const found = sited.plugins.get(key)!;
+
+  return Object.fromEntries(
+    plugins.flatMap(({ name }, index): [string, Site][] => {
+      const site = found[index];
+
+      // Its own copy, as a caller may keep it.
+      return site === undefined ? [] : [[name, { ...site, at: [...site.at] }]];
+    })
+  );
+};
+
+/**
+ * What's been found for the landmarks of a city on the square at `place`, with its streets' `strips` and its units at
+ *  `inFront`, as far down their order as `last` at least (`sitesFor`).
+ */
+const sitedTo = (
+  place: SprawlPlace,
+  strips: Point[][],
+  inFront: Point,
+  last: number
+): Sited => {
+  const [u, v] = place.centre,
+    key = JSON.stringify([inFront, strips]),
     places = sited.get(place) ?? new Map<string, Sited>();
 
   if (!sited.has(place)) {
@@ -886,10 +1020,12 @@ const sitesFor = (
       }),
       taken: [],
       found: [],
+      plugins: new Map(),
     });
   }
 
-  const { unstreeted, clear, taken, found } = places.get(key)!;
+  const entry = places.get(key)!,
+    { unstreeted, clear, taken, found } = entry;
 
   // Each in its order, from where the last call for these streets left off.
   for (let index = found.length; index <= last; index++) {
@@ -928,18 +1064,7 @@ const sitesFor = (
     found.push(site);
   }
 
-  return Object.fromEntries(
-    LANDMARKS.slice(0, last + 1).flatMap(
-      (landmark, index): [Landmark, Site][] => {
-        const site = found[index];
-
-        // Its own copy, as a caller may keep it.
-        return site === undefined
-          ? []
-          : [[landmark, { ...site, at: [...site.at] }]];
-      }
-    )
-  );
+  return entry;
 };
 
 /** From what size a city's houses spill onto its neighbours' squares. */

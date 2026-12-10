@@ -10,7 +10,7 @@
 import type { AqueductSource } from './aqueducts';
 import type { PierBeside, PierSide } from './docks';
 import type { WonderSiteKind } from '@civ-clone/ui-models-builtin/wonders';
-import landmarksOf from './landmarks';
+import landmarksOf, { pluginLandmarksOf } from './landmarks';
 import type { BuildingStyle, Player, Tile } from '@civ-clone/ui-protocol/types';
 import { STYLES } from './eras';
 import { growthOf } from '@civ-clone/ui-models-builtin/vegetation';
@@ -301,8 +301,8 @@ export const overlayFor = (
       //  and towards the sea. In civil disorder, fires on its roofs (`disorder.ts`); celebrating, flags on them
       //  (`celebration.ts`), as the city's shown. Built in its owner's age (`eras.ts`, D9), a rival's as its stand-in
       //  carries it, and walled where it has walls, a rival's as its stand-in says (#1170). Its landmarks
-      //  (`landmarks.ts`), those of its buildings the map draws so: your own city's, as a rival's aren't sent. Its
-      //  owner's colours, for its barracks' flag.
+      //  (`landmarks.ts`), those of its buildings the map draws so, a game's plugin's among them: your own city's, as a
+      //  rival's aren't sent. Its owner's colours, for its barracks' flag.
       city: {
         ...planFor(
           townSeedOf(tile, city),
@@ -333,7 +333,9 @@ export const overlayFor = (
           // A Harbour's docks (`docks.ts`): your own city's, as a rival's buildings aren't sent.
           has(city, 'Harbour'),
           city.player?.eraShares ?? null,
-          styleOf(city.player)
+          styleOf(city.player),
+          // A game's plugin's buildings drawn as landmarks, as the page's `landmarkLooks` say.
+          pluginLandmarksOf((city.improvements ?? []).map(({ _ }) => _))
         ),
         ...(city.player && hasColours(city.player)
           ? { colours: coloursOf(city.player) }

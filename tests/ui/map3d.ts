@@ -86,6 +86,8 @@ import {
   yieldIconFrom,
   prepareMap3D,
 } from '@civ-clone/ui-game/lib/map3d';
+import landmarkLooks from '@civ-clone/ui-map/lib/landmarkLooks';
+import { landmarkLookOf } from '@civ-clone/ui-models-builtin/landmarks';
 import { FLASH_SIZE, Stage } from '@civ-clone/ui-map-3d/stage';
 import { movingKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 import {
@@ -867,6 +869,33 @@ chooseMapTileset('square', '');
     true
   );
   expect('at the zoom kept', sizes(view.portal)[0], 2.6);
+
+  // A game's plugin's landmarks (`landmarkLooks`): the page's registry, handed over as a lookup, read as each city is
+  //  laid, and gone with the game that registered them.
+  {
+    const scope = new GameScope(),
+      shrine = { like: 'Temple', scale: 0.6 } as const;
+
+    scope.register(landmarkLooks, 'FixtureShrine', shrine);
+
+    const handed = (given as MapView3DDeps | null)?.landmarkLooks,
+      registered = [
+        handed?.('FixtureShrine') === shrine,
+        landmarkLookOf('FixtureShrine') === shrine,
+      ];
+
+    scope.dispose();
+
+    expect(
+      "it is handed the page's looks for a game's plugin's landmarks, read as they're asked for, and none once the game is left",
+      [
+        ...registered,
+        handed?.('FixtureShrine'),
+        landmarkLookOf('FixtureShrine'),
+      ],
+      [true, true, undefined, undefined]
+    );
+  }
 
   // Options keeps the zoom, then tells the portal: read when asked, the new zoom is the city screen's.
   kept[zoomOption(mapTileset('square'))] = 1.4;

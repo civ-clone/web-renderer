@@ -13,6 +13,7 @@ import { Size } from './lib/projection';
 import Transport from '@civ-clone/ui-client/Transport';
 import World from './components/World';
 import { UnitMarkerMode } from './components/Map/UnitMarker';
+import type { PluginLandmarkLooks } from '@civ-clone/ui-models-builtin/landmarks';
 import type { PluginUnitLooks } from '@civ-clone/ui-models-builtin/units';
 
 /** Where the 3D script puts what it makes: `window.civMap3D`. */
@@ -66,6 +67,9 @@ export type MapView3DDeps = {
   // What the game's plugins' units look like (#1822): the page's `unitLooks`, read as each unit is drawn. Left out,
   //  every unit the built-in table doesn't know is drawn by its kind.
   unitLooks?: PluginUnitLooks;
+  // What the game's plugins' city buildings are drawn as among a city's houses: the page's `landmarkLooks`, read as
+  //  each city is laid. Left out, only the built-in landmarks are drawn.
+  landmarkLooks?: PluginLandmarkLooks;
   // A unit picked on the map, or in a city screen's units (the portal's `activate-unit`).
   activateUnit: (unit: Unit) => void;
   // The 2D map art, read when asked, which the city screen still draws its map with (§2.1): which set it is, which
