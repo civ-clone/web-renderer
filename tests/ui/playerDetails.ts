@@ -9,6 +9,7 @@ import './lib/artPacks';
 
 import { Player, PlayerAction } from '@civ-clone/ui-protocol/types';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
 import statPill from '@civ-clone/ui-component-stat-pill/StatPill';
 import PlayerDetails, {
   PlayerDetailsReports,
@@ -768,6 +769,42 @@ const run = async (): Promise<void> => {
         pill?.querySelector('.value')?.textContent,
       ],
       ['F', '5 / turn']
+    );
+
+    scope.dispose();
+  }
+
+  // A plugin's yield with an icon the interface's art has no picture of (#1822): still its initial, not an empty
+  //  picture, once the store has said it's not there.
+  {
+    const scope = new GameScope(),
+      faithCity = (value: number) => ({
+        yields: [{ _: 'FixtureFaith', __: ['FixtureFaith', 'Yield'], value }],
+      });
+
+    scope.register(yieldKinds, 'FixtureFaith', {
+      icon: 'city/fixture-faith',
+      order: 95,
+      row: false,
+    });
+    scope.register(playerStats, 'fixtureFaithStat', {
+      order: 45,
+      pill: yieldStatPill('FixtureFaith'),
+    });
+
+    const element = build(player({ cities: [faithCity(2)] })),
+      pill = element.querySelector('.yield-stat');
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(
+      "a plugin's yield whose icon the art hasn't: its initial, hidden from a screen reader, and no picture",
+      [
+        pill?.querySelector('.yield-initial')?.textContent,
+        pill?.querySelector('.yield-initial')?.getAttribute('aria-hidden'),
+        pill?.querySelector('.yield-icon img') ?? null,
+      ],
+      ['F', 'true', null]
     );
 
     scope.dispose();
