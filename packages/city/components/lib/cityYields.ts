@@ -9,6 +9,7 @@ import {
   Specialist,
   Yield,
 } from '@civ-clone/ui-protocol/types';
+import { groupIcons } from '@civ-clone/ui-assets/lib/groupIcons';
 import { yieldIconPath } from '@civ-clone/ui-assets/lib/yieldKinds';
 import {
   reduceKnownYield,
@@ -372,29 +373,47 @@ export const yieldIcon = (group: string): HTMLElement => {
   const path = yieldIconPath(group);
 
   if (path !== undefined) {
-    return spriteIcon(path);
+    // A plugin's yield keeps its initial where the art it's drawn with has no picture of it: its sprite is the pack's
+    //  it brought art for, not every pack's.
+    return spriteIcon(
+      path,
+      Object.prototype.hasOwnProperty.call(groupIcons, group)
+        ? undefined
+        : yieldInitial(group)
+    );
   }
 
   // A yield with no picture (a game's plugin's, #1820): its initial, so there's something to see where the others
   //  have an icon.
-  // Decorative, as an icon is: the name is said beside it.
-  const icon = s(
-    '<span class="yield-icon yield-initial" aria-hidden="true"></span>'
-  );
+  const icon = s('<span class="yield-icon"></span>');
 
-  icon.textContent =
-    Array.from(
-      t(`${group}.name`, { defaultValue: group, ns: 'yield' })
-    )[0]?.toLocaleUpperCase() ?? '?';
+  showInitial(icon, yieldInitial(group));
 
   return icon;
 };
 
+// A yield's initial, in the player's language.
+const yieldInitial = (group: string): string =>
+  Array.from(
+    t(`${group}.name`, { defaultValue: group, ns: 'yield' })
+  )[0]?.toLocaleUpperCase() ?? '?';
+
+// Shows `initial` in `icon` in place of a picture. Decorative, as an icon is: the name is said beside it.
+const showInitial = (icon: HTMLElement, initial: string): void => {
+  icon.classList.add('yield-initial');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.textContent = initial;
+};
+
 /**
  * One icon of the interface's (`status/pollution_0`, say), as `yieldIcon` draws a group's, from whichever art the
- *  interface is drawn with. Decorative: what it stands for is said in words beside it. Empty with no `path`.
+ *  interface is drawn with. Decorative: what it stands for is said in words beside it. Empty with no `path`; and
+ *  `initial`, where it's given, while the art has no picture for it.
  */
-export const spriteIcon = (path: string | undefined): HTMLElement => {
+export const spriteIcon = (
+  path: string | undefined,
+  initial?: string
+): HTMLElement => {
   const icon = s('<span class="yield-icon"></span>');
 
   // Nothing to draw: the words beside it say it all, as below.
@@ -414,10 +433,23 @@ export const spriteIcon = (path: string | undefined): HTMLElement => {
 
     shown = key;
 
-    assetStore
-      .shownAtURL(key, interfaceArt().ui.icon)
-      .then((url) => {
+    (initial === undefined ? Promise.resolve(true) : assetStore.has(key))
+      .then(async (has) => {
+        if (shown !== key) {
+          return;
+        }
+
+        if (!has) {
+          showInitial(icon, initial!);
+
+          return;
+        }
+
+        const url = await assetStore.shownAtURL(key, interfaceArt().ui.icon);
+
         if (shown === key) {
+          icon.classList.remove('yield-initial');
+          icon.removeAttribute('aria-hidden');
           icon.replaceChildren(s(`<img src="${url}" alt="">`));
         }
       })
