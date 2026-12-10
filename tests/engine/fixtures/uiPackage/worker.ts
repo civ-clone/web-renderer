@@ -1,7 +1,9 @@
 // A test-only UI package's worker part (#1819), for `tests/engine/workerContributions.ts`: as a plugin's UI package
 //  does, it hands the worker client an action of its own and what acts on it, a notice, a field another player's city
-//  shows, and Civilopedia entries, as it is imported.
+//  shows, one only the city's own player is sent, and Civilopedia entries, as it is imported.
+import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
 import City from '@civ-clone/core-city/City';
+import { instance as additionalDataRegistry } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import Unit from '@civ-clone/core-unit/Unit';
@@ -23,6 +25,17 @@ export class FixtureMissionary extends Unit {}
 export class FixtureFaithConcept {}
 
 export const NAME = '@civ-clone/ui-test-plugin';
+
+/** What each city could buy with its player's faith, sent with the city to its own player alone. */
+export const offers = new Map<City, number>();
+
+additionalDataRegistry.register(
+  new AdditionalData(
+    City,
+    'fixtureOffer',
+    (city: City) => offers.get(city) ?? 0
+  )
+);
 
 contribute(NAME, {
   actionHandlers: [
@@ -52,4 +65,5 @@ contribute(NAME, {
       fixtureSaints: (city: City) => saints.get(city) ?? [],
     },
   },
+  ownerOnly: { City: ['fixtureOffer'] },
 });

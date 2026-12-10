@@ -49,6 +49,14 @@ export type Contribution = {
   foreign?: {
     City?: ForeignCityFields;
   };
+  /**
+   * What only a city's own player is sent of it: keys of the city's own data (an `AdditionalData` of the plugin's), left
+   *  out when the city is sent in full to another player, as a Diplomat's investigation opens it. What the city can buy
+   *  with its player's treasure, say.
+   */
+  ownerOnly?: {
+    City?: string[];
+  };
 };
 
 /** One of a plugin's Civilopedia entries. */
@@ -144,7 +152,8 @@ const told = (result: unknown): boolean =>
  *  everything as it was: a name that has contributed already, whether a second call of the same package's or another
  *  package's using its name; what isn't a player's action, or one the client acts on by name; an action something
  *  else acts on (the client, the set's worker rules, which are loaded first, or another plugin), or that one of those
- *  would be found for first; and a field another player's city has already, or that another plugin shows.
+ *  would be found for first; a field another player's city has already, or that another plugin shows; and keeping
+ *  from another player what every city has.
  */
 export const contribute = (name: string, given: Contribution): void => {
   if (contributed.has(name)) {
@@ -192,12 +201,14 @@ export const contribute = (name: string, given: Contribution): void => {
       }
     ),
     fields = Object.entries({ ...(given.foreign?.City ?? {}) }),
+    ownerOnly = given.ownerOnly?.City ?? [],
     civilopedia = given.civilopedia,
     contribution: Contribution = {
       actionHandlers,
       notifications,
       ...(civilopedia === undefined ? {} : { civilopedia }),
       foreign: { City: Object.fromEntries(fields) },
+      ownerOnly: { City: Array.isArray(ownerOnly) ? [...ownerOnly] : [] },
     },
     others = [...contributed.entries()],
     actions = actionHandlers.map(([action]) => action),
@@ -245,6 +256,23 @@ export const contribute = (name: string, given: Contribution): void => {
     if (owner !== undefined) {
       throw new TypeError(
         `${name} can't show '${key}' on another player's city: ${owner[0]} already does.`
+      );
+    }
+  });
+
+  if (
+    !Array.isArray(ownerOnly) ||
+    ownerOnly.some((key) => typeof key !== 'string')
+  ) {
+    throw new TypeError(
+      `${name} must name what only a city's own player is sent of it.`
+    );
+  }
+
+  ownerOnly.forEach((key) => {
+    if (reservedCityKey(key)) {
+      throw new TypeError(
+        `${name} can't keep '${key}' from another player: every city has it.`
       );
     }
   });
@@ -348,5 +376,10 @@ export const contributedForeignCityFields = (): ForeignCityFields =>
     {},
     ...contributions().map(({ foreign }) => foreign?.City ?? {})
   );
+
+/** What only a city's own player is sent of it, of every plugin's. */
+export const contributedOwnerOnlyCityKeys = (): string[] => [
+  ...new Set(contributions().flatMap(({ ownerOnly }) => ownerOnly?.City ?? [])),
+];
 
 export default contribute;
