@@ -70,6 +70,35 @@ const drawnUnit = (value: PlainObject | undefined): string | null =>
 //  has none. `null` for anything that is not a city. A city that changes hands
 //  to or from you changes id (your city or a rival's stand-in), so that, and a
 //  city destroyed, still rely on the worker sending the tile with it.
+// What a rival's city, the stand-in you are sent, is sent as of its own; anything else on it is a field a game's
+//  plugin shows on another player's city (#1819), such as its religion, which a layer of the plugin's may draw.
+const standInsOwn = new Set([
+  '_',
+  '__',
+  'id',
+  'civilDisorderDeclared',
+  'growth',
+  'name',
+  'originalPlayer',
+  'player',
+  'style',
+  'tile',
+  'walled',
+]);
+
+// A rival's city's plugin fields, by name, or none for your own city: a plugin's field on your own city is sent with
+//  it, and the banners' rule below queues our city's square whenever it's sent.
+const pluginFields = (
+  value: PlainObject,
+  growth: PlainObject | undefined
+): [string, unknown][] =>
+  growth !== undefined
+    ? []
+    : Object.keys(value)
+        .filter((key) => !standInsOwn.has(key))
+        .sort()
+        .map((key) => [key, value[key]]);
+
 const drawnCity = (
   value: PlainObject | undefined,
   growth: PlainObject | undefined
@@ -90,6 +119,8 @@ const drawnCity = (
         // Your own city's buildings, for its landmarks: the banners' rule queues our city's square whenever it's sent
         //  anyway, but this says what the map draws from it.
         value.improvements,
+        // A rival's city's plugin fields, for a plugin's layer that draws them (#1819): its religion, say.
+        pluginFields(value, growth),
       ])
     : null;
 
