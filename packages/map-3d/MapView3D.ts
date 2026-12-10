@@ -100,6 +100,7 @@ import {
   unitLook,
 } from '@civ-clone/ui-models-builtin/units';
 import { lookUpPluginLandmarks } from '@civ-clone/ui-models-builtin/landmarks';
+import { lookUpPluginImprovements } from '@civ-clone/ui-models-builtin/improvements';
 import Walks, {
   CRUISE,
   OWN_PACE,
@@ -752,6 +753,9 @@ export class MapView3D implements MapRenderer {
     this.#artId = deps.art.id();
     lookUpPluginUnits(deps.unitLooks ?? ((): undefined => undefined));
     lookUpPluginLandmarks(deps.landmarkLooks ?? ((): undefined => undefined));
+    lookUpPluginImprovements(
+      deps.improvementLooks ?? ((): undefined => undefined)
+    );
     this.world = deps.world;
     this.#land = new Land(deps.world);
     // A city attacked is laid as it was till the blow, as its marker shows it (`#before`): the first battle there's.

@@ -43,7 +43,9 @@ import overlayFor, {
   RUBBLE_SIZE,
   SquareOverlay,
   townSeedOf,
+  woodsOf,
 } from '@civ-clone/ui-map-3d/overlay/overlayFor';
+import { lookUpPluginImprovements } from '@civ-clone/ui-models-builtin/improvements';
 import overlayMesh, {
   RUBBLE_COLOURS,
   POND_LIFE,
@@ -51,6 +53,9 @@ import overlayMesh, {
   SHOAL_SPLASH,
   AIRBASE_COLOURS,
   BRIDGE,
+  LINE_CLEAR,
+  STAND_CLEAR,
+  improvementFits,
   BRIDGE_COLOURS,
   CAUSEWAY,
   CITY_WALLS,
@@ -469,6 +474,179 @@ const pointsColoured = (mesh: OverlayMesh, css: string) => {
       Math.abs(c[at * 3 + 2]! - b) < 1e-4
   );
 };
+
+// A game's plugin's tile improvement (`improvementLooks` on the page, `pluginImprovementsOf`): with no look, a square has
+//  the overlay it always had; with one, its overlay has it, in its names' order, in the era of a city beside it or else
+//  ancient, and isn't nothing; one that clears its ground has no woods, and one that takes it no city's houses; and it's
+//  laid as the landmark it's like, on a spot of its own, clear of the square's mine, its road and a unit at its middle.
+if (share(3)) {
+  const holySite = {
+      like: 'Temple',
+      scale: 1,
+      clears: true,
+      takes: true,
+    } as const,
+    shrine = { like: 'Library', scale: 0.8 } as const,
+    eastRoad = [neighbour([1, 0], ['Road'])],
+    // A city of size 12 to the west, its owner in `era`, whose houses spread onto the square.
+    cityWest = (era?: string): OverlayNeighbour => ({
+      offset: [-1, 0],
+      tile: {
+        improvements: [],
+        city: {
+          id: 'City-West',
+          name: 'West',
+          growth: { size: 12 },
+          player: era === undefined ? {} : { era },
+        },
+      } as unknown as OverlayNeighbour['tile'],
+    }),
+    mined = square(['Road', 'Mine', 'HolySite'], { terrain: 'Hills' }),
+    unlooked = [
+      overlayFor(square(['HolySite']), []),
+      JSON.stringify(overlayFor(mined, eastRoad)) ===
+        JSON.stringify(
+          overlayFor(square(['Road', 'Mine'], { terrain: 'Hills' }), eastRoad)
+        ),
+      woodsOf(square(['HolySite'], { terrain: 'Forest' })) !== null,
+    ];
+
+  lookUpPluginImprovements((type) =>
+    type === 'HolySite' ? holySite : type === 'Shrine' ? shrine : undefined
+  );
+
+  try {
+    const plain = overlayFor(square(['Shrine', 'HolySite']), []),
+      onPlains = (improvements: string[]) =>
+        overlayFor(square(['Road', ...improvements], { terrain: 'Plains' }), [
+          cityWest('medieval'),
+          ...eastRoad,
+        ])!,
+      // What's taken on the mined square, with its plugin's improvement and without: the first that differs is the
+      //  improvement's, as everything before it is laid the same.
+      withIt = overlayFor(mined, eastRoad)!,
+      at = place(17, 3),
+      laidWith = layOverlay(withIt, at, soup()),
+      laidWithout = layOverlay(
+        { ...withIt, pluginImprovements: undefined },
+        at,
+        soup()
+      ),
+      index = laidWith.taken.findIndex(
+        (entry, at) =>
+          JSON.stringify(entry) !== JSON.stringify(laidWithout.taken[at])
+      ),
+      [iu, iv, room] = laidWith.taken[index] ?? [NaN, NaN, NaN],
+      [mu, mv, mineRoom] = laidWith.taken[0]!,
+      // How far (`u`, `v`) is from the segment from `a` to `b`.
+      fromLine = (
+        [au, av]: readonly [number, number],
+        [bu, bv]: readonly [number, number]
+      ) => {
+        const du = bu - au,
+          dv = bv - av,
+          t =
+            du === 0 && dv === 0
+              ? 0
+              : Math.max(
+                  0,
+                  Math.min(
+                    1,
+                    ((iu - au) * du + (iv - av) * dv) / (du * du + dv * dv)
+                  )
+                );
+
+        return Math.hypot(iu - au - du * t, iv - av - dv * t);
+      },
+      // Points laid within its room of where it stands.
+      near = (laid: OverlayMesh | ReturnType<typeof soup>) => {
+        let count = 0;
+
+        for (let point = 0; point < laid.positions.length; point += 3) {
+          if (
+            Math.hypot(
+              laid.positions[point]! - iu,
+              laid.positions[point + 2]! - iv
+            ) < room
+          ) {
+            count++;
+          }
+        }
+
+        return count;
+      },
+      soupWith = soup(),
+      soupWithout = soup();
+
+    layOverlay(withIt, at, soupWith);
+    layOverlay({ ...withIt, pluginImprovements: undefined }, at, soupWithout);
+
+    expect(
+      "a plugin's tile improvement: as before with no look; with one, in its overlay in its names' order, ancient or the era of the city beside it, not nothing; clearing woods and taking ground as its look says; laid on a spot of its own clear of the mine, the road and the middle",
+      [
+        ...unlooked,
+        plain?.pluginImprovements,
+        onPlains(['HolySite']).pluginImprovements?.era,
+        woodsOf(square(['HolySite'], { terrain: 'Forest' })),
+        woodsOf(square(['Shrine'], { terrain: 'Forest' })) !== null,
+        onPlains([]).suburbs.length > 0,
+        onPlains(['Shrine']).suburbs.length > 0,
+        onPlains(['HolySite']).suburbs.length,
+        index > 0,
+        Math.hypot(iu - mu, iv - mv) >= room + mineRoom - 1e-9,
+        laidWith.lines.every(
+          ([a, b]) => fromLine(a, b) >= room + LINE_CLEAR - 1e-9
+        ),
+        Math.hypot(iu - at.centre[0], iv - at.centre[1]) >=
+          room + STAND_CLEAR - 1e-9,
+        near(soupWith) > near(soupWithout) + 50,
+      ],
+      [
+        null,
+        true,
+        true,
+        {
+          looks: [
+            {
+              name: 'HolySite',
+              like: 'Temple',
+              scale: 1,
+              clears: true,
+              takes: true,
+            },
+            {
+              name: 'Shrine',
+              like: 'Library',
+              scale: 0.8,
+              clears: false,
+              takes: false,
+            },
+          ],
+          era: 'ancient',
+        },
+        'medieval',
+        null,
+        true,
+        true,
+        true,
+        0,
+        true,
+        true,
+        true,
+        true,
+        true,
+      ]
+    );
+
+    expect(
+      "a plugin's tile improvement is drawn smaller where its square's crowded, but never below the smallest look's scale",
+      [improvementFits(1), improvementFits(0.65), improvementFits(0.5)],
+      [[1, 0.85, 0.7], [1, 0.85], [1]]
+    );
+  } finally {
+    lookUpPluginImprovements(() => undefined);
+  }
+}
 
 expect(
   'triangles, a normal of length one and a colour at every point, relative to the chunk’s corner',

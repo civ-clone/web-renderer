@@ -88,6 +88,8 @@ import {
 } from '@civ-clone/ui-game/lib/map3d';
 import landmarkLooks from '@civ-clone/ui-map/lib/landmarkLooks';
 import { landmarkLookOf } from '@civ-clone/ui-models-builtin/landmarks';
+import improvementLooks from '@civ-clone/ui-map/lib/improvementLooks';
+import { improvementLookOf } from '@civ-clone/ui-models-builtin/improvements';
 import { FLASH_SIZE, Stage } from '@civ-clone/ui-map-3d/stage';
 import { movingKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
 import {
@@ -892,6 +894,32 @@ chooseMapTileset('square', '');
         ...registered,
         handed?.('FixtureShrine'),
         landmarkLookOf('FixtureShrine'),
+      ],
+      [true, true, undefined, undefined]
+    );
+  }
+
+  // A game's plugin's tile improvements (`improvementLooks`): the same, read as each square is laid.
+  {
+    const scope = new GameScope(),
+      holySite = { like: 'Temple', scale: 1, clears: true } as const;
+
+    scope.register(improvementLooks, 'FixtureHolySite', holySite);
+
+    const handed = (given as MapView3DDeps | null)?.improvementLooks,
+      registered = [
+        handed?.('FixtureHolySite') === holySite,
+        improvementLookOf('FixtureHolySite') === holySite,
+      ];
+
+    scope.dispose();
+
+    expect(
+      "it is handed the page's looks for a game's plugin's tile improvements, read as they're asked for, and none once the game is left",
+      [
+        ...registered,
+        handed?.('FixtureHolySite'),
+        improvementLookOf('FixtureHolySite'),
       ],
       [true, true, undefined, undefined]
     );

@@ -59,6 +59,7 @@ import {
   WALKWAY,
   WALLS,
   footprintOf,
+  planFor,
   quayOf,
   share,
   siteFootprint,
@@ -75,7 +76,8 @@ import {
   pierOf,
 } from './docks';
 import { IN_FRONT_OF_CITY } from '../markers/drawMarker';
-import { LANDMARKS, Landmark } from './landmarks';
+import { FOOTINGS, LANDMARKS, Landmark } from './landmarks';
+import { LANDMARK_LOOK_SMALLEST } from '@civ-clone/ui-models-builtin/landmarks';
 import disorderPieces, { Roof } from './disorder';
 import celebrationPieces from './celebration';
 import {
@@ -5487,6 +5489,65 @@ const bank = (layer: Layer, site: Site, look: EraLook): Roof[] => {
   ];
 };
 
+// Where on a square a game's plugin's improvements stand, by seeded angle and how far out, as `SPOTS`' do; and how much
+//  smaller than its look says each may be drawn, where its square hasn't the room, the most there's room for.
+const IMPROVEMENT_SPOT = (index: number): [number, number] => [17 + index, 0.6],
+  IMPROVEMENT_FITS = [1, 0.85, 0.7] as const;
+
+/**
+ * How much smaller than its look a game's plugin's improvement drawn at `scale` may be, largest first, where its square
+ *  hasn't the room: never smaller than the smallest a look may be (`LANDMARK_LOOK_SMALLEST`), as a temple's steps, a
+ *  fixed size each, would leave its walls inside out.
+ */
+export const improvementFits = (scale: number): number[] =>
+  IMPROVEMENT_FITS.filter(
+    (fit) => fit === 1 || scale * fit >= LANDMARK_LOOK_SMALLEST - 1e-9
+  );
+
+/**
+ * A game's plugin's improvements on a square (`PluginImprovements`), each built as the landmark it's like, scaled, in
+ *  the era its square's given: on the most room there is for it out of the water, as a hut's ruins are, or else where
+ *  there's the most, facing the square's middle, a little smaller where there's not room for all of it.
+ */
+const pluginImprovements = (layer: Layer, overlay: SquareOverlay): void => {
+  const built = overlay.pluginImprovements;
+
+  if (built === undefined) {
+    return;
+  }
+
+  const { centre, seed } = layer.place,
+    look = lookOf(built.era),
+    plan = planFor(seed, 1, [], [], 0, 0, built.era);
+
+  built.looks.forEach(({ like, scale }, index) => {
+    const footing = FOOTINGS[like],
+      width = footing.width * scale,
+      depth = footing.depth * scale,
+      full = Math.hypot(width, depth) / 2,
+      rooms = improvementFits(scale).map((fit) => full * fit),
+      [u, v, room] =
+        layer.claimMost(...IMPROVEMENT_SPOT(index), rooms, (u, v, room) =>
+          ROUND.every(
+            ([du, dv]) => layer.ground(u + du * room, v + dv * room) >= 0
+          )
+        ) ?? layer.claimMost(...IMPROVEMENT_SPOT(index), rooms),
+      fit = room / full;
+
+    BUILT[like](
+      layer,
+      {
+        at: [u, v],
+        facing: Math.atan2(centre[0] - u, centre[1] - v),
+        width: width * fit,
+        depth: depth * fit,
+      },
+      scaledLook(look, scale * fit),
+      plan
+    );
+  });
+};
+
 /** An era's look with its storeys `scale` as tall, for a game's plugin's landmark drawn like a built-in one, scaled. */
 const scaledLook = (look: EraLook, scale: number): EraLook =>
   scale === 1 ? look : { ...look, storey: look.storey * scale };
@@ -10594,6 +10655,11 @@ export const layOverlay = (
     }
   });
 
+  // A game's plugin's improvements (`PluginImprovements`), each the landmark it's drawn like, on a spot of its own
+  //  claimed as a mine's is, clear of its roads, its mine, its piers and a unit at its middle, and kept clear of by its
+  //  specials, its hut and what grows there.
+  pluginImprovements(layer, overlay);
+
   overlay.specials.forEach(([terrain, feature], index) => {
     const look = specialLook(terrain, feature),
       models = layer.place.specialModel?.(terrain, feature) ?? null,
@@ -10767,7 +10833,8 @@ export const layOverlay = (
     overlay.vegetation &&
     overlay.irrigation === null &&
     !overlay.fortress &&
-    !overlay.airbase
+    !overlay.airbase &&
+    !(overlay.pluginImprovements?.looks ?? []).some(({ clears }) => clears)
   ) {
     // What floats on its water first, so what grows in the shallows keeps clear of it.
     if (growth.floating !== undefined) {

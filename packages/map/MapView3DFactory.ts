@@ -14,6 +14,7 @@ import Transport from '@civ-clone/ui-client/Transport';
 import World from './components/World';
 import { UnitMarkerMode } from './components/Map/UnitMarker';
 import type { PluginLandmarkLooks } from '@civ-clone/ui-models-builtin/landmarks';
+import type { PluginImprovementLooks } from '@civ-clone/ui-models-builtin/improvements';
 import type { PluginUnitLooks } from '@civ-clone/ui-models-builtin/units';
 
 /** Where the 3D script puts what it makes: `window.civMap3D`. */
@@ -70,6 +71,9 @@ export type MapView3DDeps = {
   // What the game's plugins' city buildings are drawn as among a city's houses: the page's `landmarkLooks`, read as
   //  each city is laid. Left out, only the built-in landmarks are drawn.
   landmarkLooks?: PluginLandmarkLooks;
+  // What the game's plugins' tile improvements are drawn as on their squares: the page's `improvementLooks`, read as
+  //  each square is laid. Left out, a plugin's improvement isn't drawn.
+  improvementLooks?: PluginImprovementLooks;
   // A unit picked on the map, or in a city screen's units (the portal's `activate-unit`).
   activateUnit: (unit: Unit) => void;
   // The 2D map art, read when asked, which the city screen still draws its map with (§2.1): which set it is, which

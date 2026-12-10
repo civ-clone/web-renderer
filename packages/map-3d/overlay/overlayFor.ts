@@ -11,7 +11,14 @@ import type { AqueductSource } from './aqueducts';
 import type { PierBeside, PierSide } from './docks';
 import type { WonderSiteKind } from '@civ-clone/ui-models-builtin/wonders';
 import landmarksOf, { pluginLandmarksOf } from './landmarks';
-import type { BuildingStyle, Player, Tile } from '@civ-clone/ui-protocol/types';
+import type {
+  BuildingStyle,
+  Era,
+  Player,
+  Tile,
+} from '@civ-clone/ui-protocol/types';
+import { improvementLookOf } from '@civ-clone/ui-models-builtin/improvements';
+import type { Landmark } from '@civ-clone/ui-models-builtin/landmarks';
 import { STYLES } from './eras';
 import { growthOf } from '@civ-clone/ui-models-builtin/vegetation';
 import { disorderColumns } from './disorder';
@@ -186,7 +193,35 @@ export type SquareOverlay = {
   // A pond on it (#1509, `terrain/rivers.ts`), its river on its own: its reeds, bulrushes and ducks are laid round it
   //  (`pondLife`), on a square with nothing else on it too.
   pond?: true;
+  // A game's plugin's tile improvements on it that the map draws (`PluginImprovements`): none where there are none.
+  pluginImprovements?: PluginImprovements;
 };
+
+/**
+ * A game's plugin's tile improvement the map draws, as the page's `improvementLooks` say: its type name, the built-in
+ *  landmark it's drawn as and how much larger, and whether it clears its ground of woods and takes it from a city's
+ *  houses and a Wonder.
+ */
+export type PluginImprovement = {
+  name: string;
+  like: Landmark;
+  scale: number;
+  clears: boolean;
+  takes: boolean;
+};
+
+/**
+ * A square's plugin's tile improvements the map draws, in their names' order, and the era they're built in: that of
+ *  the first city beside it, by its neighbours' order, whose owner's age is known, as the square's likely its; or else
+ *  ancient (`IMPROVEMENT_ERA`), as the map isn't told whose land it is. In no tradition, as a city's landmarks are.
+ */
+export type PluginImprovements = {
+  looks: PluginImprovement[];
+  era: Era;
+};
+
+/** The era a plugin's improvement is built in where no city beside its square says (`PluginImprovements`). */
+export const IMPROVEMENT_ERA: Era = 'ancient';
 
 /** Terrain a city's quay runs down to. */
 export const SEA = ['Ocean'];
@@ -231,6 +266,51 @@ const hasColours = (player: Pick<Player, 'civilization'>): boolean => {
 export const has = (tile: Pick<Tile, 'improvements'>, name: string): boolean =>
   (tile.improvements ?? []).some(({ _ }) => _ === name);
 
+/**
+ * The improvements of a game's plugin on `tile` that the map draws (`improvementLooks` on the page), in their names'
+ *  order (by code point, the same whatever the player's language), each once.
+ */
+export const pluginImprovementsOf = (
+  tile: Pick<Tile, 'improvements'>
+): PluginImprovement[] =>
+  [...new Set((tile.improvements ?? []).map(({ _ }) => _))]
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    .flatMap((name): PluginImprovement[] => {
+      const look = improvementLookOf(name);
+
+      return look === undefined
+        ? []
+        : [
+            {
+              name,
+              like: look.like,
+              scale: look.scale,
+              clears: look.clears === true,
+              takes: look.takes === true,
+            },
+          ];
+    });
+
+/**
+ * The improvements on `tile` that take its ground, so a city's houses don't spill onto it, nor a Wonder stand on it:
+ *  those of `UNBUILT`, and a game's plugin's that say they do (`ImprovementLook#takes`).
+ */
+export const takersOf = (tile: Pick<Tile, 'improvements'>): string[] => [
+  ...UNBUILT.filter((name) => has(tile, name)),
+  ...pluginImprovementsOf(tile)
+    .filter(({ takes }) => takes)
+    .map(({ name }) => name),
+];
+
+/** Whether `tile`'s ground is taken (`takersOf`). */
+export const takenBy = (tile: Pick<Tile, 'improvements'>): boolean =>
+  takersOf(tile).length > 0;
+
+/** Whether `tile`'s ground is cleared of woods: by `CLEARED`, or a game's plugin's that says so (`#clears`). */
+export const clearedBy = (tile: Pick<Tile, 'improvements'>): boolean =>
+  CLEARED.some((name) => has(tile, name)) ||
+  pluginImprovementsOf(tile).some(({ clears }) => clears);
+
 /** Ground cleared of what grows there: fields, a fortress, an airbase. A pond's not on it either (`Land`). */
 export const CLEARED = ['Irrigation', 'Farmland', 'Fortress', 'Airbase'];
 
@@ -239,7 +319,7 @@ export const woodsOf = (
   tile: Pick<Tile, 'improvements'> &
     Partial<Pick<Tile, 'city' | 'rubble' | 'terrain'>>
 ): string | null =>
-  tile.city || tile.rubble || CLEARED.some((name) => has(tile, name))
+  tile.city || tile.rubble || clearedBy(tile)
     ? null
     : growthOf(tile.terrain?._ ?? 'Unknown')?.canopy ?? null;
 
@@ -410,6 +490,11 @@ export const overlayFor = (
       ...(aqueduct === null ? {} : { aqueduct }),
     },
     own = wonder === null ? woodsOf(tile) : null,
+    // A game's plugin's improvements on it, built in the era of the city beside it, if one says.
+    plugins = pluginImprovementsOf(tile),
+    besideCity = neighbours.find(
+      ({ tile: neighbour }) => typeof neighbour.city?.player?.era === 'string'
+    )?.tile.city,
     terrain = tile.terrain?._ ?? 'Unknown';
 
   // The rubble of a city destroyed there, on land, where no Wonder's taken its place: its streets out to the roads
@@ -457,7 +542,7 @@ export const overlayFor = (
     !SEA.includes(terrain) &&
     terrain !== 'Unknown' &&
     !STEEP.includes(terrain) &&
-    !UNBUILT.some((name) => has(tile, name))
+    !takenBy(tile)
   ) {
     const plansOf = (
       cities: readonly OverlayNeighbour[],
@@ -607,7 +692,15 @@ export const overlayFor = (
       .map(({ offset }) => offset);
   }
 
+  if (plugins.length > 0) {
+    overlay.pluginImprovements = {
+      looks: plugins,
+      era: besideCity?.player?.era ?? IMPROVEMENT_ERA,
+    };
+  }
+
   const empty =
+    overlay.pluginImprovements === undefined &&
     overlay.road === null &&
     overlay.irrigation === null &&
     !overlay.mine &&
