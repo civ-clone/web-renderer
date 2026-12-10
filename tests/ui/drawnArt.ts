@@ -257,6 +257,20 @@ const canvases: { width: number; height: number; strokes: number }[] = [],
   later.dispose();
   useDrawnArt(false);
 
+  // One naming a built-in drawing's sprite as its icon doesn't take it over.
+  const taker = new GameScope();
+
+  useDrawnArt(true);
+  taker.register(yieldKinds, 'FixtureGold', {
+    ...faith,
+    icon: 'city/gold',
+  });
+
+  const gold = drawnSpriteKey('city/gold');
+
+  taker.dispose();
+  useDrawnArt(false);
+
   let refused = '';
 
   try {
@@ -269,13 +283,14 @@ const canvases: { width: number; height: number; strokes: number }[] = [],
   }
 
   expect(
-    'a plugin’s yield drawn in code: its sprite is its drawing on the 3D map only, kept by a key with its version, there as it’s registered and gone as its game is left; one with a version that isn’t a word is refused',
-    [offMap, onMap, left, registered, refused, yieldKinds.has('Faith')],
+    'a plugin’s yield drawn in code: its sprite is its drawing on the 3D map only, kept by a key with its version, there as it’s registered and gone as its game is left; one naming a built-in drawing’s sprite doesn’t take it over; one with a version that isn’t a word is refused',
+    [offMap, onMap, left, registered, gold, refused, yieldKinds.has('Faith')],
     [
       null,
       ['drawn/plugin/Faith/1', true, true, drawnKey('Food')],
       [null, false, drawnKey('Food')],
       'drawn/plugin/Faith/2',
+      drawnKey('Gold'),
       "Faith's drawing must have a draw function and a version of letters, digits, dots, dashes or underscores.",
       false,
     ]

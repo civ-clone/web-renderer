@@ -507,6 +507,7 @@ grids.forEach((topologyId) => {
 {
   const drawn: string[] = [];
   let canvases = 0,
+    copied = 0,
     version = '1';
 
   // A canvas whose drawing does nothing: the node tests have no DOM.
@@ -521,6 +522,9 @@ grids.forEach((topologyId) => {
           new Proxy(
             {
               createLinearGradient: () => ({ addColorStop: () => {} }),
+              drawImage: () => {
+                copied++;
+              },
             } as { [name: string]: unknown },
             {
               get: (target, property: string) => target[property] ?? (() => {}),
@@ -565,7 +569,10 @@ grids.forEach((topologyId) => {
       () => null,
       () => ({
         version: '1',
-        draw: () => {
+        // It draws, keeps its canvas's state and fails: none of it reaches the atlas.
+        draw: (context) => {
+          context.fillRect(0, 0, 1, 1);
+          context.save();
           throw new Error('A drawing that fails.');
         },
       })
@@ -577,9 +584,9 @@ grids.forEach((topologyId) => {
   }
 
   expect(
-    'a plugin’s drawing of a yield is drawn on a canvas of its own and into the atlas where the map has none of its own, again only for another version; one that fails is said, not thrown',
-    [drawn, canvases, threw, said],
-    [['Faith 1', 'Faith 2'], 6, false, 1]
+    'a plugin’s drawing of a yield is drawn on a canvas of its own and into the atlas where the map has none of its own, again only for another version; one that fails is said, not thrown, and nothing of it is copied into the atlas',
+    [drawn, canvases, copied, threw, said],
+    [['Faith 1', 'Faith 2'], 6, 2, false, 1]
   );
 
   delete (globalThis as { document?: unknown }).document;

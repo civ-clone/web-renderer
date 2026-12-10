@@ -40,7 +40,8 @@ export const drawnKey = (drawing: string): string =>
 /**
  * The interface's name for each plugin's yield drawn in code (`YieldKind.drawn`), the key it's kept by, with its
  *  version, so a picture of an older drawing isn't used, and what draws it in a box one unit across. Not a yield drawn
- *  here already, or one with no sprite to stand in for.
+ *  here already, or one with no sprite to stand in for, or one whose sprite a built-in drawing is (`city/gold`): those
+ *  keep theirs.
  */
 export const drawnPluginSprites = (): [
   sprite: string,
@@ -51,7 +52,10 @@ export const drawnPluginSprites = (): [
     .entries()
     .filter(
       ([name, { icon, drawn }]) =>
-        icon !== undefined && drawn !== undefined && !drawsIcon(name)
+        icon !== undefined &&
+        drawn !== undefined &&
+        !drawsIcon(name) &&
+        !drawnInterfaceSprites().some(([sprite]) => sprite === icon)
     )
     .map(([name, { icon, drawn }]) => [
       icon!,
@@ -76,11 +80,12 @@ const sprite =
       // A plugin's drawing that fails leaves its picture empty, not the screen.
       try {
         draw(context);
+        context.restore();
       } catch (error) {
         console.error(error);
+        // What it drew before it failed, and what it did to the canvas, gone with it.
+        canvas.width = size;
       }
-
-      context.restore();
     }
 
     return canvas;
