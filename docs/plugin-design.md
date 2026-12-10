@@ -396,6 +396,15 @@ Built so far:
   the built-in figures' parts it names through `unitLooks` (`packages/map/lib/unitLooks.ts`), which the page hands the 3D map's script, or by its kind. A plugin's tile improvement, one the 2D map doesn't draw by its tileset's own families, is drawn from the pack's sprite
   `improvements/<name>` (its class name in lower case, such as `improvements/holysite`), which the plugin brings the
   same way, a tile's size, as a mine's is: it's drawn at the square, with no anchor. Nothing is drawn on a pack without one.
+- **Landmarks.** A plugin's city building can stand among a city's houses on the 3D map, as the built-in landmarks do
+  (the Temple, the Marketplace and the rest, docs/3d-renderer.md §7.3), through `landmarkLooks`
+  (`packages/map/lib/landmarkLooks.ts`): by the engine's class name of the building, the built-in landmark it's drawn
+  `like` and a `scale` (0.5 to 1.5: smaller, a temple's steps would leave it no floor), so `{ like: 'Temple', scale: 0.6 }` for a Shrine. It's drawn as that
+  landmark is, its footprint and storeys scaled, facing the way that one faces. A building the map draws already can't
+  be given another look. The page hands the registry to the 3D map's script as it does `unitLooks`, and the map reads
+  it as each city is laid, so a plugin registers its looks as its page part starts, before the map is made. A plugin's
+  landmarks are found room for after every built-in one, so none of those moves for one; among themselves they go in
+  their names' order, so one can move when the city builds another whose name comes before it.
 - **City screen sections.** A plugin adds a section to the city screen through `citySections` in
   `@civ-clone/ui-city/components/lib/citySections`: a `column` (`yields` or `production`), an `order`, a `title(city)`
   and a `render(city, context)` that draws what goes under it, or nothing. The modern screen puts it at the foot of

@@ -1,35 +1,49 @@
 // A city's landmarks on the 3D map (docs/3d-renderer.md §7.3, plan 4.0 and 4.2): those of its buildings the map draws
 //  among its houses, by their type names, as the rules name them, each where its sprawl finds room for it
 //  (`sprawl.ts`), built by code in its owner's era (`overlayMesh.ts`): a capital's palace, a temple, a marketplace, a
-//  factory, a library, a colosseum, a cathedral, a granary, a university, barracks, a courthouse and a bank. A rival's
-//  buildings aren't sent, so only your own cities have landmarks.
+//  factory, a library, a colosseum, a cathedral, a granary, a university, barracks, a courthouse and a bank; and a game's
+//  plugin's buildings drawn as one of those, smaller or larger (`pluginLandmarksOf`). A rival's buildings aren't sent,
+//  so only your own cities have landmarks.
 
-/**
- * The buildings the map draws as landmarks, by type name, in the order they're found room for: each clear of those
- *  before it, whether the city has them or not, so a building's place never moves as others are built or sold. One
- *  added goes at the end, so those before it keep theirs, but one a street's moved (`sprawl.ts`'s `sitesFor`).
- */
-export const LANDMARKS = [
-  'Palace',
-  'Temple',
-  'Marketplace',
-  'Factory',
-  'Library',
-  'Colosseum',
-  'Cathedral',
-  'Granary',
-  'University',
-  'Barracks',
-  'Courthouse',
-  'Bank',
-] as const;
+import {
+  LANDMARKS,
+  landmarkLookOf,
+} from '@civ-clone/ui-models-builtin/landmarks';
+import type { Landmark } from '@civ-clone/ui-models-builtin/landmarks';
 
-/** A building the map draws as a landmark. */
-export type Landmark = (typeof LANDMARKS)[number];
+// The kit's names live with the built-in models, where the page's registry of plugins' landmarks checks against them.
+export { LANDMARKS };
+export type { Landmark };
 
 /** Which of the buildings named `names` the map draws as landmarks, in `LANDMARKS`' order, whatever theirs is. */
 export const landmarksOf = (names: readonly string[]): Landmark[] =>
   LANDMARKS.filter((name) => names.includes(name));
+
+/**
+ * A game's plugin's building a city has that the map draws as a landmark (`LandmarkLook` in
+ *  `@civ-clone/ui-models-builtin/landmarks`): its type name, the built-in landmark it's drawn as, and how much larger.
+ */
+export type PluginLandmark = {
+  name: string;
+  like: Landmark;
+  scale: number;
+};
+
+/**
+ * Which of the buildings named `names` are a game's plugin's that the map draws as landmarks, as the page's
+ *  `landmarkLooks` say, in their names' order (by code point, so the same whatever the player's language). Found room
+ *  for after every built-in landmark (`sprawl.ts`'s `pluginSitesFor`), so none of those moves for one.
+ */
+export const pluginLandmarksOf = (names: readonly string[]): PluginLandmark[] =>
+  [...new Set(names)]
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    .flatMap((name): PluginLandmark[] => {
+      const look = landmarkLookOf(name);
+
+      return look === undefined
+        ? []
+        : [{ name, like: look.like, scale: look.scale }];
+    });
 
 /**
  * How a landmark's place is found (`sprawl.ts`): how wide it is across its front, and how deep; the way round from
@@ -77,6 +91,13 @@ export const FOOTINGS: { readonly [landmark in Landmark]: Footing } = {
   Barracks: { width: 0.07, depth: 0.045, heading: -Math.PI / 2, round: 16 },
   Courthouse: { width: 0.05, depth: 0.05, heading: Math.PI / 4, round: 16 },
   Bank: { width: 0.045, depth: 0.045, heading: (Math.PI * 3) / 4, round: 16 },
+};
+
+/** A plugin's landmark's footing: that of the landmark it's drawn like, `scale` its size each way, facing as it does. */
+export const footingOf = ({ like, scale }: PluginLandmark): Footing => {
+  const { width, depth, heading, round } = FOOTINGS[like];
+
+  return { width: width * scale, depth: depth * scale, heading, round };
 };
 
 /** How wide a palace is across its front, and how deep. */

@@ -3262,6 +3262,7 @@ const city = (layer: Layer, plan: CityPlan): void => {
       lanes,
       lots,
       sites = {},
+      pluginSites = {},
     } = sprawl(
       banked(place)
         ? { ...place, edge: (offset) => bankEnd(place, offset)?.point ?? null }
@@ -3294,11 +3295,21 @@ const city = (layer: Layer, plan: CityPlan): void => {
   // Its landmarks (`landmarks.ts`), those it has where there's room for them: its palace, if it's the capital, its
   //  temple, its marketplace, its factory, its library, its colosseum, its cathedral, its granary and its university;
   //  and what stands there, for its smoke and flags to keep clear of.
-  const landmarks = LANDMARKS.flatMap((landmark) => {
-    const site = sites[landmark];
+  //  And a game's plugin's, each built as the landmark it's like, its storeys scaled as its site is (`footingOf`).
+  const landmarks = [
+    ...LANDMARKS.flatMap((landmark) => {
+      const site = sites[landmark];
 
-    return site === undefined ? [] : BUILT[landmark](layer, site, look, plan);
-  });
+      return site === undefined ? [] : BUILT[landmark](layer, site, look, plan);
+    }),
+    ...(plan.pluginLandmarks ?? []).flatMap(({ name, like, scale }) => {
+      const site = pluginSites[name];
+
+      return site === undefined
+        ? []
+        : BUILT[like](layer, site, scaledLook(look, scale), plan);
+    }),
+  ];
 
   // Its walls, if it has them, round its buildings, with gates where its streets leave.
   if (plan.walled === true) {
@@ -5472,6 +5483,10 @@ const bank = (layer: Layer, site: Site, look: EraLook): Roof[] => {
     },
   ];
 };
+
+/** An era's look with its storeys `scale` as tall, for a game's plugin's landmark drawn like a built-in one, scaled. */
+const scaledLook = (look: EraLook, scale: number): EraLook =>
+  scale === 1 ? look : { ...look, storey: look.storey * scale };
 
 /** How each landmark the map draws (`landmarks.ts`) is built on its site, in its city's era, for the city's plan. */
 const BUILT: {

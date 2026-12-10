@@ -151,6 +151,7 @@ import {
   Landmark,
   PALACE,
 } from '@civ-clone/ui-map-3d/overlay/landmarks';
+import { lookUpPluginLandmarks } from '@civ-clone/ui-models-builtin/landmarks';
 import disorderPieces, {
   DISORDER,
   DISORDER_ROOM,
@@ -5644,6 +5645,114 @@ if (share(2)) {
       [false, false],
     ]
   );
+
+  // A game's plugin's building drawn as a landmark (`landmarkLooks` on the page, `pluginLandmarksOf`): a Shrine like a
+  //  temple at 0.6 its size. Its city's plan has it, apart from the built-in ones, and a city with no plugin's
+  //  building, or one with no look, has the plan it always had; it's laid on its own site, a temple's footing scaled,
+  //  clear of the temple's; and it stands 0.6 as tall over its ground as the city's temple does, in each era.
+  {
+    const withBuildings = (era: Era | undefined, buildings: string[]) => {
+        const tile = eraCity(era) as unknown as { city: object };
+
+        return {
+          ...tile,
+          city: { ...tile.city, improvements: buildings.map((_) => ({ _ })) },
+        } as unknown as Parameters<typeof overlayFor>[0];
+      },
+      // How high what's laid on `site` stands over the highest of the ground under it.
+      tallOn = (overlay: SquareOverlay, site: Site) => {
+        const laid = soup(),
+          corners = siteFootprint(site);
+        let top = -Infinity;
+
+        layOverlay(overlay, at, laid);
+
+        for (let point = 0; point < laid.positions.length; point += 3) {
+          if (
+            fromSite(
+              [laid.positions[point]!, laid.positions[point + 2]!],
+              site
+            ) < 1e-6
+          ) {
+            top = Math.max(top, laid.positions[point + 1]!);
+          }
+        }
+
+        return (
+          top -
+          Math.max(
+            ...[site.at, ...corners].map(([gu, gv]) => at.heightAt(gu, gv))
+          )
+        );
+      },
+      before = JSON.stringify(
+        overlayFor(withBuildings(undefined, ['Temple', 'Shrine']), [])
+      );
+
+    lookUpPluginLandmarks((type) =>
+      type === 'Shrine' ? { like: 'Temple', scale: 0.6 } : undefined
+    );
+
+    try {
+      const plain = overlayFor(withBuildings(undefined, ['Temple']), [])!,
+        shrined = overlayFor(
+          withBuildings(undefined, ['Temple', 'Shrine', 'Granary']),
+          []
+        )!,
+        { sites = {}, pluginSites = {} } = sprawl(at, shrined.city!, units),
+        shrine = pluginSites.Shrine,
+        heights = [undefined, ...eras].map((era) => {
+          const overlay = overlayFor(
+              withBuildings(era, ['Temple', 'Shrine']),
+              []
+            )!,
+            layout = sprawl(at, overlay.city!, units);
+
+          return (
+            tallOn(overlay, layout.pluginSites!.Shrine!) /
+            tallOn(overlay, layout.sites!.Temple!)
+          );
+        });
+
+      expect(
+        "a plugin's building drawn as a temple, scaled: in its plan apart from the built-in ones, a city with no look for it laid as before, on a temple's footing scaled, clear of the temple, 0.6 as tall in each era",
+        [
+          shrined.city!.landmarks,
+          shrined.city!.pluginLandmarks,
+          JSON.stringify(plain.city).includes('pluginLandmarks'),
+          before ===
+            JSON.stringify(
+              overlayFor(withBuildings(undefined, ['Temple']), [])
+            ),
+          shrine === undefined
+            ? null
+            : [
+                Number(shrine.width.toFixed(4)),
+                Number(shrine.depth.toFixed(4)),
+              ],
+          shrine !== undefined &&
+            siteFootprint(shrine).every(
+              (corner) => fromSite(corner, sites.Temple!) > 0
+            ) &&
+            siteFootprint(sites.Temple!).every(
+              (corner) => fromSite(corner, shrine) > 0
+            ),
+          heights.every((ratio) => Math.abs(ratio - 0.6) < 0.05),
+        ],
+        [
+          ['Temple', 'Granary'],
+          [{ name: 'Shrine', like: 'Temple', scale: 0.6 }],
+          false,
+          true,
+          [0.06, 0.048],
+          true,
+          true,
+        ]
+      );
+    } finally {
+      lookUpPluginLandmarks(() => undefined);
+    }
+  }
 
   // A capital, in each era (`landmarks.ts`): its plan has its palace, from its buildings, and a city with other
   //  buildings, or none, has the plan it always had; its palace laid on its site as its sprawl finds it, all of it

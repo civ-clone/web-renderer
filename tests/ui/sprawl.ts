@@ -40,6 +40,7 @@ import sprawl, {
   PLAZA,
   ROADSIDE,
   SPRAWL_REACH,
+  Site,
   SprawlPlace,
   STREET,
   UNIT_ROOM,
@@ -64,7 +65,10 @@ import {
   FOOTINGS,
   LANDMARKS,
   Landmark,
+  landmarksOf,
+  pluginLandmarksOf,
 } from '@civ-clone/ui-map-3d/overlay/landmarks';
+import { lookUpPluginLandmarks } from '@civ-clone/ui-models-builtin/landmarks';
 import {
   CHIMNEY_BACK,
   CHIMNEY_OUT,
@@ -3003,6 +3007,121 @@ const middle = (piece: DisorderPiece): boolean =>
       ['University', 'Barracks', 'Bank'],
       [],
       true,
+    ]
+  );
+}
+
+// A game's plugin's buildings drawn as landmarks (`pluginLandmarksOf`, `landmarkLooks` on the page): found room for
+//  after every built-in one, so none of those moves for them, whichever the city has; each on the footing of the one
+//  it's like, scaled, clear of every built-in one's site, whether the city has it or not, and of those of its plugin's
+//  before it, in their names' order; the same where the city has only some of the built-in ones, or none; and asking
+//  for them leaves what's found for the built-in ones, which every city on the square shares, as it was.
+{
+  const place = squareAt(5, 5),
+    [, v] = place.centre,
+    inFront: Point = [place.centre[0], v + IN_FRONT_OF_CITY],
+    shrine = { name: 'Shrine', like: 'Temple', scale: 0.6 } as const,
+    altar = { name: 'Altar', like: 'Library', scale: 0.5 } as const,
+    plugins = [altar, shrine],
+    layoutOf = (
+      on: SprawlPlace,
+      has: readonly Landmark[],
+      theirs: readonly (typeof shrine | typeof altar)[]
+    ) =>
+      sprawl(
+        on,
+        planFor(
+          7,
+          8,
+          [[0, -1]],
+          [],
+          0,
+          0,
+          null,
+          false,
+          has,
+          false,
+          null,
+          null,
+          theirs
+        ),
+        inFront
+      ),
+    fresh = layoutOf(squareAt(5, 5), LANDMARKS, []),
+    // Asked first, on a square nothing's been found for yet, with only some of the built-in ones.
+    first = layoutOf(squareAt(5, 5), ['Temple', 'Granary'], plugins),
+    every = layoutOf(place, LANDMARKS, plugins),
+    some = layoutOf(place, ['Temple', 'Granary'], plugins),
+    none = layoutOf(place, [], plugins),
+    sites = every.sites ?? {},
+    theirs = every.pluginSites ?? {},
+    clear = (a: { [name: string]: Site }, b: { [name: string]: Site }) =>
+      Object.values(a).every((site) =>
+        Object.values(b).every(
+          (other) =>
+            site === other ||
+            apart(siteFootprint(site), siteFootprint(other), 0)
+        )
+      );
+
+  lookUpPluginLandmarks((type) =>
+    type === 'Shrine'
+      ? { like: 'Temple', scale: 0.6 }
+      : type === 'Altar'
+      ? { like: 'Library', scale: 0.5 }
+      : undefined
+  );
+
+  const named = pluginLandmarksOf([
+    'Temple',
+    'Shrine',
+    'Granary',
+    'Altar',
+    'Shrine',
+  ]).map(({ name }) => name);
+
+  lookUpPluginLandmarks(() => undefined);
+
+  expect(
+    "a plugin's landmarks found room for after every built-in one, which stay where they were; on their footings scaled; clear of every built-in one and each other; the same with some built-in ones or none; in their names' order",
+    [
+      JSON.stringify(every.sites) === JSON.stringify(fresh.sites),
+      JSON.stringify(some.sites) ===
+        JSON.stringify({ Temple: sites.Temple, Granary: sites.Granary }),
+      Object.keys(theirs),
+      Object.values(theirs).map(({ width, depth }) => [
+        Number(width.toFixed(4)),
+        Number(depth.toFixed(4)),
+      ]),
+      clear(theirs, sites as { [name: string]: Site }) && clear(theirs, theirs),
+      JSON.stringify(first) === JSON.stringify(some) &&
+        JSON.stringify(some.pluginSites) === JSON.stringify(theirs) &&
+        JSON.stringify(none.pluginSites) === JSON.stringify(theirs),
+      JSON.stringify(layoutOf(place, LANDMARKS, []).sites) ===
+        JSON.stringify(fresh.sites) &&
+        layoutOf(place, LANDMARKS, []).pluginSites === undefined,
+      named,
+      landmarksOf(['Temple', 'Shrine', 'Granary']),
+    ],
+    [
+      true,
+      true,
+      ['Altar', 'Shrine'],
+      [
+        [
+          Number((FOOTINGS.Library.width * 0.5).toFixed(4)),
+          Number((FOOTINGS.Library.depth * 0.5).toFixed(4)),
+        ],
+        [
+          Number((FOOTINGS.Temple.width * 0.6).toFixed(4)),
+          Number((FOOTINGS.Temple.depth * 0.6).toFixed(4)),
+        ],
+      ],
+      true,
+      true,
+      true,
+      ['Altar', 'Shrine'],
+      ['Temple', 'Granary'],
     ]
   );
 }
