@@ -134,9 +134,10 @@ const uiPackagesIn = (directories, installed, fs = fsModule) => {
   };
 };
 
-// A part's path as an import names it: without a TypeScript extension (`.ts`, `.tsx`, `.mts`, `.cts`), which
-//  TypeScript won't take in an import; the bundler finds the file either way.
-const importPath = (file) => file.replace(/\.[cm]?tsx?$/, '');
+// A part's path as an import names it: the very file the package names, extension and all, which TypeScript takes as
+//  `allowImportingTsExtensions` is set. Without its extension, the page's build takes a compiled `page.js` beside a
+//  `page.ts` before it, and a published package ships both.
+const importPath = (file) => file;
 
 /**
  * What `buildPluginList.js` writes for `packages` (#1823): `pageParts`, the page's list of their page parts (written to
