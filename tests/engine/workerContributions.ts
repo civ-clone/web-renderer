@@ -16,6 +16,7 @@ import {
   NAME,
   blessed,
   faith,
+  offers,
   saints,
 } from './fixtures/uiPackage/worker';
 import {
@@ -48,6 +49,7 @@ import Notification from '@civ-clone/ui-protocol/Notification';
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import UnknownCity from '@civ-clone/ui-worker-client/UnknownObjects/City';
+import { cityInFull } from '@civ-clone/ui-worker-client/Client/cityInFull';
 import World from '@civ-clone/core-world/World';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import registerNotifications from '@civ-clone/ui-worker-client/Client/notifications/registerNotifications';
@@ -384,6 +386,34 @@ const run = async (): Promise<void> => {
 
   expect('and as they are once seen again', asSent(), [5, ['Aidan', 'Brigid']]);
 
+  // What only the city's own player is sent: with the city, to them, and not with the city sent in full to another
+  //  player, as a Diplomat's investigation opens it.
+
+  offers.set(theirs, 60);
+
+  const inFull = cityInFull(theirs, {
+      view: { world: () => theirs.tile().map() } as any,
+      dataFilter: () => (object: unknown) => object,
+    }),
+    asOwned = theirs.toPlainObject();
+
+  expect(
+    "a field only the city's own player is sent goes with the city to them, and not with it in full to another",
+    [
+      (asOwned.objects[theirs.id()] as { fixtureOffer?: unknown }).fixtureOffer,
+      'fixtureOffer' in (inFull.objects[theirs.id()] as object),
+      (inFull.objects[theirs.id()] as { name?: unknown }).name,
+      // Nor what it holds: never read, so never sent.
+      Object.values(asOwned.objects).some(
+        (object) => (object as { _?: string })._ === 'FixtureOfferItem'
+      ),
+      Object.values(inFull.objects).some(
+        (object) => (object as { _?: string })._ === 'FixtureOfferItem'
+      ),
+    ],
+    [60, false, theirs.name(), true, false]
+  );
+
   // What something else already acts on, or would be found for first, and a field the city has or another plugin
   //  shows, are refused as the plugin contributes, leaving what there was.
 
@@ -436,10 +466,15 @@ const run = async (): Promise<void> => {
       () => contribute(other, { foreign: { City: { walled: () => true } } }),
       () => contribute(other, { foreign: { City: { _keys: () => [] } } }),
       () => contribute(other, { foreign: { City: { toString: () => '' } } }),
+      () => contribute(other, { ownerOnly: { City: ['name'] } }),
+      () => contribute(other, { ownerOnly: { City: ['yields'] } }),
+      () => contribute(other, { ownerOnly: { City: ['tilesWorked'] } }),
+      () => contribute(other, { ownerOnly: { City: 'fixtureOffer' as any } }),
+      () => contribute(other, { ownerOnly: { City: [''] } }),
     ].map(refusal);
 
   expect(
-    "an action a plugin, the client or the set's rules act on, a subclass or namesake of one, one acted on by name, what isn't an action, and a field the city has, a data object's, an object's or another plugin's are refused",
+    "an action a plugin, the client or the set's rules act on, a subclass or namesake of one, one acted on by name, what isn't an action, and a field the city has, a data object's, an object's or another plugin's, and keeping from another player what every city has, or what isn't a list of names, are refused",
     refusals,
     [
       "@civ-clone/ui-other can't act on FixtureBlessCity: something else already does.",
@@ -455,6 +490,11 @@ const run = async (): Promise<void> => {
       "@civ-clone/ui-other can't show 'walled' on another player's city: the city already has it.",
       "@civ-clone/ui-other can't show '_keys' on another player's city: the city already has it.",
       "@civ-clone/ui-other can't show 'toString' on another player's city: the city already has it.",
+      "@civ-clone/ui-other can't keep 'name' from another player: every city has it.",
+      "@civ-clone/ui-other can't keep 'yields' from another player: every city has it.",
+      "@civ-clone/ui-other can't keep 'tilesWorked' from another player: every city has it.",
+      "@civ-clone/ui-other must name what only a city's own player is sent of it.",
+      "@civ-clone/ui-other must name what only a city's own player is sent of it.",
     ]
   );
 

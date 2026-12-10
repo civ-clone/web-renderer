@@ -1,10 +1,11 @@
 // What a plugin adds to the worker client (#1819), beside what every rule set shares and what the set's own worker
-//  rules hand in (`setWorkerRules`): its own player actions and what acts on each, its own notices, and what another
-//  player's city shows of it. A UI package's worker entry (`civ-clone.ui.worker` in its `package.json`) calls
-//  `contribute` as it is imported, which the worker does for each UI package the game's plugins let in, after the set's
-//  worker rules. The single-answer questions (civil disorder, citizens' moods, the rating) stay the set's.
+//  rules hand in (`setWorkerRules`): its own player actions and what acts on each, its own notices, what another
+//  player's city shows of it, and what of a city only its own player is sent. A UI package's worker entry
+//  (`civ-clone.ui.worker` in its `package.json`) calls `contribute` as it is imported, which the worker does for each
+//  UI package the game's plugins let in, after the set's worker rules. The single-answer questions (civil disorder,
+//  citizens' moods, the rating) stay the set's.
 
-import type City from '@civ-clone/core-city/City';
+import City from '@civ-clone/core-city/City';
 import type Game from '@civ-clone/core-game/Game';
 import type { ActionHandler } from './Client/actions/ActionContext';
 // Read when a plugin contributes, never as this is imported: each of these imports this.
@@ -48,6 +49,14 @@ export type Contribution = {
   /** What another player's city shows of it: as last seen, as its size is. */
   foreign?: {
     City?: ForeignCityFields;
+  };
+  /**
+   * What only a city's own player is sent of it: keys of the city's own data (an `AdditionalData` of the plugin's), left
+   *  out when the city is sent in full to another player, as a Diplomat's investigation opens it. What the city can buy
+   *  with its player's treasure, say.
+   */
+  ownerOnly?: {
+    City?: readonly string[];
   };
 };
 
@@ -144,7 +153,8 @@ const told = (result: unknown): boolean =>
  *  everything as it was: a name that has contributed already, whether a second call of the same package's or another
  *  package's using its name; what isn't a player's action, or one the client acts on by name; an action something
  *  else acts on (the client, the set's worker rules, which are loaded first, or another plugin), or that one of those
- *  would be found for first; and a field another player's city has already, or that another plugin shows.
+ *  would be found for first; a field another player's city has already, or that another plugin shows; and an
+ *  owner-only key that every city has already.
  */
 export const contribute = (name: string, given: Contribution): void => {
   if (contributed.has(name)) {
@@ -192,12 +202,17 @@ export const contribute = (name: string, given: Contribution): void => {
       }
     ),
     fields = Object.entries({ ...(given.foreign?.City ?? {}) }),
+    ownerOnly: unknown = given.ownerOnly?.City ?? [],
+    ownerOnlyKeys = Array.isArray(ownerOnly) ? Array.from(ownerOnly) : [],
     civilopedia = given.civilopedia,
     contribution: Contribution = {
       actionHandlers,
       notifications,
       ...(civilopedia === undefined ? {} : { civilopedia }),
       foreign: { City: Object.fromEntries(fields) },
+      ownerOnly: {
+        City: Object.freeze(ownerOnlyKeys),
+      },
     },
     others = [...contributed.entries()],
     actions = actionHandlers.map(([action]) => action),
@@ -245,6 +260,28 @@ export const contribute = (name: string, given: Contribution): void => {
     if (owner !== undefined) {
       throw new TypeError(
         `${name} can't show '${key}' on another player's city: ${owner[0]} already does.`
+      );
+    }
+  });
+
+  if (
+    !Array.isArray(ownerOnly) ||
+    ownerOnlyKeys.some((key) => typeof key !== 'string' || key === '')
+  ) {
+    throw new TypeError(
+      `${name} must name what only a city's own player is sent of it.`
+    );
+  }
+
+  ownerOnlyKeys.forEach((key: string) => {
+    // A name a field of the city could have, that it has, as another player's city is sent or in full (its yields, its
+    //  tiles): what isn't one can't be among them.
+    if (
+      /^[a-z][A-Za-z0-9]*$/.test(key) &&
+      (reservedCityKey(key) || key in City.prototype)
+    ) {
+      throw new TypeError(
+        `${name} can't keep '${key}' from another player: every city has it.`
       );
     }
   });
@@ -348,5 +385,10 @@ export const contributedForeignCityFields = (): ForeignCityFields =>
     {},
     ...contributions().map(({ foreign }) => foreign?.City ?? {})
   );
+
+/** What only a city's own player is sent of it, of every plugin's. */
+export const contributedOwnerOnlyCityKeys = (): string[] => [
+  ...new Set(contributions().flatMap(({ ownerOnly }) => ownerOnly?.City ?? [])),
+];
 
 export default contribute;
