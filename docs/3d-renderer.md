@@ -1321,8 +1321,8 @@ How plants are placed:
     been seen and nothing's built on it (`ReliefSource#builtAt`: a city, hidden or not, its fields, a fort, a mine, a
     goody hut); or a pool, where one hasn't, as the river may go on into it, so a pond doesn't turn into a river as the
     world's found, or where something's built, which would otherwise stand in the water. A special stays beside a
-    pond, if smaller, as Civ1 puts a shield on half its rivers. Built on or cleared, a lone river's square is read again
-    as changed; any other's isn't, as no land changes. No Wonder stands in a pond: its square's taken, so one that
+    pond, if smaller, as Civ1 puts a shield on half its rivers. Built on or cleared, any river square is read again
+    as changed, as joined as a tree a square with rivers either side can be where one rises (a spring, #1590). No Wonder stands in a pond: its square's taken, so one that
     prefers a river finds another; the land's read again before Wonders are, and a pond's in what they're worked out
     again for (`Land#printOf`). A square never seen joins nothing.
   - **Ponds** (#1509): a river on its own is a pond round its square's middle (`POND`, `pondShore`): its shore about

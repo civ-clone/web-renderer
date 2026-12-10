@@ -890,6 +890,64 @@ const foldArea = (laid: RibbonMesh, carry: number): [number, number] => {
   river.dispose();
 }
 
+// Built on where a river rises, though rivers are either side of it (#1903): three squares each beside the other two,
+//  joined as a tree, so one of them is a river's end, with a spring. Built on, there's none there, as on a relief made
+//  with it built on to begin with.
+{
+  const topologyId: TopologyId = 'hex-odd-r',
+    topology = topologyFor({ width, height, topologyId }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    built = new Set<string>(),
+    sourceOf = () => ({
+      ...sourceFor(
+        topology,
+        (x, y) => (x < 1 || (x === 1 && y === 5) ? 'Ocean' : 'Grassland'),
+        (x, y) => (y === 5 && x >= 2 && x <= 5) || (x === 5 && y === 4)
+      ),
+      builtAt: (x: number, y: number) => built.has(`${x},${y}`),
+    }),
+    springsOf = (relief: ReturnType<typeof createRelief>): string[] =>
+      relief
+        .courses()
+        .filter(({ course }) => course.spring !== null)
+        .map(({ course, u, v }) => {
+          const [pu, pv] = pointAlong(course, course.spring!);
+
+          return layout.tileAt(u + pu, v + pv).join(',');
+        })
+        .sort(),
+    relief = createRelief({ layout, source: sourceOf() });
+
+  relief.refresh();
+
+  const before = springsOf(relief),
+    rising = before.find((square) => square === '5,4' || square === '5,5');
+
+  if (rising !== undefined) {
+    built.add(rising);
+    relief.refresh([rising.split(',').map(Number) as [number, number]]);
+  }
+
+  const fresh = createRelief({ layout, source: sourceOf() });
+
+  fresh.refresh();
+
+  expect(
+    `${topologyId}: built on where a river rises beside two others, there's no spring there, as on a relief made with it built on`,
+    [
+      rising !== undefined,
+      springsOf(relief).includes(rising ?? ''),
+      springsOf(relief),
+    ],
+    [true, false, springsOf(fresh)]
+  );
+}
+
 if (failures.length > 0) {
   process.stderr.write(
     `FAIL flow: ${

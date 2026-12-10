@@ -919,12 +919,6 @@ export const createRelief = ({
   };
 
   // What the square at (`x`, `y`) is read as: its terrain's name, whether it's water, and whether it has a river.
-  // Whether the river square at (`x`, `y`) is a river's end, or on its own: a river or water across one edge at most.
-  const riverEnd = (x: number, y: number): boolean =>
-    (source.edgeNeighbours?.(x, y) ?? []).filter(
-      ([nx, ny]) => source.riverAt?.(nx, ny) === true || source.waterAt(nx, ny)
-    ).length <= 1;
-
   // Whether the square at (`x`, `y`), named `name`, is a `pools` terrain built on, which has none (`POOLS`).
   const builtPools = (x: number, y: number, name: string): boolean =>
     terrainEntry(name).relief.shape === 'pools' &&
@@ -952,9 +946,9 @@ export const createRelief = ({
           })()
         }${
           source.riverAt?.(x, y) === true
-            ? // Built on, or not, where it's a river on its own, or a river's end: a pond, or a spring, only where
-              //  it's not. Only there, as building anywhere else changes no land nor water.
-              riverEnd(x, y) && source.builtAt?.(x, y) === true
+            ? // Built on, or not: a pond, or a spring, only where it's not. Anywhere on a river, as where its
+              //  network's joined as a tree (`joins.ts`), a square with rivers either side can be one's end.
+              source.builtAt?.(x, y) === true
               ? ' river built'
               : ' river'
             : ''

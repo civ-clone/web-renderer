@@ -72,10 +72,18 @@ export const joinsOf = (
 
       return most;
     },
-    // Of `candidates`, the one that makes the longest river, and the first by place where two make one as long.
+    // Of `candidates`, the one that makes the longest river, and the first by place where two make one as long. Past
+    //  `MOST_LOOKED_AT`, that many spread evenly through them, by place, so a big network's not only looked at along its
+    //  top.
     longest = (candidates: number[], network: ReadonlySet<number>): number =>
-      candidates
-        .slice(0, MOST_LOOKED_AT)
+      (candidates.length <= MOST_LOOKED_AT
+        ? candidates
+        : Array.from(
+            { length: MOST_LOOKED_AT },
+            (_, n) =>
+              candidates[Math.floor((n * candidates.length) / MOST_LOOKED_AT)]!
+          )
+      )
         .map((at): [number, number] => [at, reach(at, network)])
         .reduce((best, each) => (each[1] > best[1] ? each : best))[0],
     dot = (a: readonly [number, number], b: readonly [number, number]) =>
@@ -83,7 +91,8 @@ export const joinsOf = (
     unit = ([u, v]: readonly [number, number]): [number, number] => {
       const length = Math.hypot(u, v);
 
-      return length === 0 ? [0, 0] : [u / length, v / length];
+      // Ways that cancel out, as a neck of land's two coasts' do, to within rounding: none.
+      return length < 1e-9 ? [0, 0] : [u / length, v / length];
     };
 
   [...stepsOf.keys()]
@@ -110,11 +119,15 @@ export const joinsOf = (
 
       const squares = [...network].sort((a, b) => a - b),
         waterOf = (at: number, lake: boolean): Step[] =>
-          [...(stepsOf.get(at)?.values() ?? [])].filter((step) => {
-            const there = across(step[2]);
+          [...(stepsOf.get(at)?.values() ?? [])]
+            .filter((step) => {
+              const there = across(step[2]);
 
-            return !there.river && (there.lake !== null) === lake;
-          }),
+              return !there.river && (there.lake !== null) === lake;
+            })
+            // By place, then by way, so which is first where two would do as well hangs on neither the order the
+            //  topology lists its directions in nor the order they're found.
+            .sort((a, b) => a[2] - b[2] || a[1] - b[1] || a[0] - b[0]),
         bySea = squares.filter((at) => waterOf(at, false).length > 0),
         byLake = squares.filter((at) => waterOf(at, true).length > 0),
         intoLake = bySea.length === 0 && byLake.length > 0,
@@ -172,17 +185,15 @@ export const joinsOf = (
         }
 
         joined.add(there);
-        // Both ends keep it, as each leaves its square the way its river goes through it.
-        stepsOf.get(at)!.forEach((each, key) => {
-          if (each[2] === there) {
-            keep(at, key, each);
-          }
-        });
-        stepsOf.get(there)!.forEach((each, key) => {
-          if (each[2] === at) {
-            keep(there, key, each);
-          }
-        });
+        // Both ends keep it, as each leaves its square the way its river goes through it: this step, and the one back
+        //  (on a world so small it wraps to the same square either way, only that way, not round the world too).
+        keep(at, keyOf(step), step);
+
+        const back =
+          stepsOf.get(there)!.get(`${-step[0]},${-step[1]}`) ??
+          [...stepsOf.get(there)!.values()].find((each) => each[2] === at)!;
+
+        keep(there, keyOf(back), back);
         stack.push([there, on]);
       }
 
@@ -195,7 +206,10 @@ export const joinsOf = (
               step,
               dot(unit(way(start, step)), comes),
             ])
-            .reduce((best, each) => (each[1] > best[1] ? each : best))[0];
+            // The first by place, and by way, where two are as straight on (`waterOf`).
+            .reduce((best, each) =>
+              each[1] > best[1] + 1e-9 ? each : best
+            )[0];
 
         keep(start, keyOf(mouth), mouth);
 
