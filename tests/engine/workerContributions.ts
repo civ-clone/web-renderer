@@ -403,8 +403,15 @@ const run = async (): Promise<void> => {
       (asOwned.objects[theirs.id()] as { fixtureOffer?: unknown }).fixtureOffer,
       'fixtureOffer' in (inFull.objects[theirs.id()] as object),
       (inFull.objects[theirs.id()] as { name?: unknown }).name,
+      // Nor what it holds: never read, so never sent.
+      Object.values(asOwned.objects).some(
+        (object) => (object as { _?: string })._ === 'FixtureOfferItem'
+      ),
+      Object.values(inFull.objects).some(
+        (object) => (object as { _?: string })._ === 'FixtureOfferItem'
+      ),
     ],
-    [60, false, theirs.name()]
+    [60, false, theirs.name(), true, false]
   );
 
   // What something else already acts on, or would be found for first, and a field the city has or another plugin
@@ -461,6 +468,7 @@ const run = async (): Promise<void> => {
       () => contribute(other, { foreign: { City: { toString: () => '' } } }),
       () => contribute(other, { ownerOnly: { City: ['name'] } }),
       () => contribute(other, { ownerOnly: { City: 'fixtureOffer' as any } }),
+      () => contribute(other, { ownerOnly: { City: [''] } }),
     ].map(refusal);
 
   expect(
@@ -481,6 +489,7 @@ const run = async (): Promise<void> => {
       "@civ-clone/ui-other can't show '_keys' on another player's city: the city already has it.",
       "@civ-clone/ui-other can't show 'toString' on another player's city: the city already has it.",
       "@civ-clone/ui-other can't keep 'name' from another player: every city has it.",
+      "@civ-clone/ui-other must name what only a city's own player is sent of it.",
       "@civ-clone/ui-other must name what only a city's own player is sent of it.",
     ]
   );

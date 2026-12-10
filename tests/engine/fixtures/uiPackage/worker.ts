@@ -2,6 +2,7 @@
 //  does, it hands the worker client an action of its own and what acts on it, a notice, a field another player's city
 //  shows, one only the city's own player is sent, and Civilopedia entries, as it is imported.
 import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
+import { DataObject } from '@civ-clone/core-data-object/DataObject';
 import City from '@civ-clone/core-city/City';
 import { instance as additionalDataRegistry } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import Notification from '@civ-clone/ui-protocol/Notification';
@@ -29,12 +30,16 @@ export const NAME = '@civ-clone/ui-test-plugin';
 /** What each city could buy with its player's faith, sent with the city to its own player alone. */
 export const offers = new Map<City, number>();
 
+/** An offer as an object of its own, which goes with the city as it is sent. */
+export class FixtureOfferItem extends DataObject {}
+
 additionalDataRegistry.register(
   new AdditionalData(
     City,
     'fixtureOffer',
     (city: City) => offers.get(city) ?? 0
-  )
+  ),
+  new AdditionalData(City, 'fixtureOfferItem', () => new FixtureOfferItem())
 );
 
 contribute(NAME, {
@@ -65,5 +70,5 @@ contribute(NAME, {
       fixtureSaints: (city: City) => saints.get(city) ?? [],
     },
   },
-  ownerOnly: { City: ['fixtureOffer'] },
+  ownerOnly: { City: ['fixtureOffer', 'fixtureOfferItem'] },
 });

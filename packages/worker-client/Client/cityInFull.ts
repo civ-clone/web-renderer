@@ -3,6 +3,9 @@
 //  sent as their civilization, and other cities and every unit as the wrappers the map has for them; and nothing the
 //  plugins keep for its owner alone.
 
+import AdditionalDataRegistry, {
+  instance as additionalDataRegistryInstance,
+} from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import City from '@civ-clone/core-city/City';
 import Player from '@civ-clone/core-player/Player';
 import Unit from '@civ-clone/core-unit/Unit';
@@ -34,6 +37,22 @@ export const cityInFull = (city: City, ctx: CityInFullContext): ObjectMap => {
       return wrappers.get(object)!;
     };
 
+  // Not what only its own player is sent (#166), of the plugins': what it can buy with its player's faith, say. Never
+  //  read, so nothing it holds goes with it either.
+  const ownerOnly = new Set(contributedOwnerOnlyCityKeys()),
+    additionalData = new AdditionalDataRegistry();
+
+  additionalDataRegistryInstance
+    .entries()
+    .filter(
+      (data) =>
+        !(
+          ownerOnly.has(data.key()) &&
+          additionalDataRegistryInstance.getByType(City).includes(data)
+        )
+    )
+    .forEach((data) => additionalData.register(data));
+
   const map = city.toPlainObject((object: any) => {
     if (object === city) {
       return object;
@@ -62,14 +81,7 @@ export const cityInFull = (city: City, ctx: CityInFullContext): ObjectMap => {
     }
 
     return otherwise(object);
-  });
-
-  // Not what only its own player is sent (#166), of the plugins': what it can buy with its player's faith, say.
-  const own = map.objects[city.id()] as Record<string, unknown> | undefined;
-
-  contributedOwnerOnlyCityKeys().forEach((key) => {
-    delete own?.[key];
-  });
+  }, additionalData);
 
   return map;
 };
