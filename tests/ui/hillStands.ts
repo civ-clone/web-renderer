@@ -365,7 +365,9 @@ const synthetic = (topologyId: Id, shift: number) => {
       // On main, as one ridged hill, a stand stood up to 0.07 to 0.09 over it; with the knolls up to it, about 0.17.
       Math.max(...gaps) < 0.07,
       riverTops.length >= 1,
-      Math.min(...riverTops) > 0.12,
+      // 0.123 at the least, on the hex grid, until rivers widened round bends (#1906) and cut a little more of the hill
+      //  away: 0.118.
+      Math.min(...riverTops) > 0.115,
       samples >= 100,
       // Over 0.3, but on the staggered grid since rivers joined as trees (#1903): there, these rivers wander into each
       //  other, so they're one network, and the pieces that joined them off the hills, which had the most rapids,

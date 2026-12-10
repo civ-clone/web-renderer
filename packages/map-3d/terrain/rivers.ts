@@ -260,6 +260,9 @@ export const OVER_SEA = 0.002;
 export type Course = {
   points: number[];
   widths: number[];
+  // How sharply it bends at each point (`bendsOf`): one over the radius it turns on, to its left as it runs along its
+  //  points over 0, to its right under; 0 along a pool or a pond.
+  bends: number[];
   levels: readonly number[];
   mouth: boolean;
   cu: number;
@@ -336,6 +339,52 @@ export const pondAt = (shore: readonly number[], angle: number): number => {
 /** A number of the river square at (`x`, `y`)'s own, for `seed`: what its way through sways by (`WayPlace#seed`). */
 export const riverSeed = (x: number, y: number, seed: number): number =>
   Math.floor(chance(x, y, seed, 0x5ee) * 4294967296) | 0;
+
+/**
+ * How a river's width varies along a course, so it's not one width all the way (#1906): wider round a bend, as a river
+ *  scours the outside of one, by up to `bend` of its width where it bends as sharply as `RIVER_RADIUS`, and more or less
+ *  as its own, by up to `wobble` of it either way, once along it. Neither at its ends, the squares' middles, so courses
+ *  meeting there are as wide as each other; most halfway. Not a mouth's, which opens out (`FLARE`), nor a pool's.
+ */
+export const WIDEN = { bend: 0.22, wobble: 0.08 } as const;
+
+/** The most a river's widened by (`WIDEN`), of its width (`RIVER_WIDTHS`). */
+export const MOST_WIDENED = 1 + WIDEN.bend + WIDEN.wobble;
+
+/**
+ * How sharply a course along `points` (`u`, `v` by turns) bends at each of them: one over the radius of the circle
+ *  through it and the points either side, to the left over 0; at its ends, as at the points next to them, as a river
+ *  runs on through a square's middle the way it came.
+ */
+export const bendsOf = (points: readonly number[]): number[] => {
+  const count = points.length / 2,
+    inside = Array.from({ length: count }, (_, at) => {
+      if (at === 0 || at === count - 1) {
+        return 0;
+      }
+
+      const au = points[at * 2 - 2]!,
+        av = points[at * 2 - 1]!,
+        bu = points[at * 2]!,
+        bv = points[at * 2 + 1]!,
+        cu = points[at * 2 + 2]!,
+        cv = points[at * 2 + 3]!,
+        cross = (bu - au) * (cv - bv) - (bv - av) * (cu - bu),
+        sides =
+          Math.hypot(bu - au, bv - av) *
+          Math.hypot(cu - bu, cv - bv) *
+          Math.hypot(cu - au, cv - av);
+
+      return sides === 0 ? 0 : (2 * cross) / sides;
+    });
+
+  if (count > 2) {
+    inside[0] = inside[1]!;
+    inside[count - 1] = inside[count - 2]!;
+  }
+
+  return inside;
+};
 
 /**
  * The course from the middle of the square at (`x`, `y`), to (`tu`, `tv`) from it: a neighbour's middle. It leaves
@@ -423,6 +472,24 @@ export const courseFrom = (
     );
   }
 
+  const bends = pool ? widths.map(() => 0) : bendsOf(points);
+
+  // Wider round its bends, and more or less as its own (`WIDEN`), but at its ends.
+  if (!pool && !mouth) {
+    const phase = chance(x, y, seed, salt + 0x3d) * Math.PI * 2;
+
+    widths.forEach((width, step) => {
+      const t = step / STEPS;
+
+      widths[step] =
+        width *
+        (1 +
+          Math.sin(Math.PI * t) *
+            (WIDEN.bend * Math.min(1, Math.abs(bends[step]!) * RIVER_RADIUS) +
+              WIDEN.wobble * Math.sin(Math.PI * 2 * t + phase)));
+    });
+  }
+
   // As far as any of it reaches, as wide as a river's always been where it's narrower (`RIVER_WIDTHS`), so what keeps
   //  off a river beside it (a route along its bank, `overlay/banks.ts`) is told of it as far off as ever.
   const cu = tu / 2,
@@ -441,6 +508,7 @@ export const courseFrom = (
   return {
     points,
     widths,
+    bends,
     levels: widths.map(() => 0),
     mouth,
     cu,
@@ -582,18 +650,34 @@ export const chordAlong = (course: Course, pu: number, pv: number): number => {
 };
 
 /**
+ * Sand on the inside of a river's bends (#1906), where it slows and drops what it carries, as the outside's scoured
+ *  (`WIDEN`): none where it bends no more sharply than `from` of as sharply as `RIVER_RADIUS`, all of `share` from
+ *  `full` of it; across its water and out from its edge as far as `out`, times how much there is, so a sharp bend's is
+ *  a wide bar of it and a gentle one's a strip; across its water from none at its middle line, and none at its ends,
+ *  coming in over `ends` of its points.
+ */
+export const SAND = {
+  from: 0.3,
+  full: 0.8,
+  share: 0.85,
+  out: 0.16,
+  ends: 1.5,
+} as const;
+
+/**
  * The land at (`pu`, `pv`), `height` high, as `course` cuts it, from the middle of the square that made it: down to
  *  its bed across its water and `FLOOR` past, then rising back over `BANK`. And how wet it is there, from 1 at the
- *  water's edge to 0 as the bank's halfway up. Never higher than it was.
+ *  water's edge to 0 as the bank's halfway up; and how sandy, on the inside of a bend (`SAND`). Never higher than it
+ *  was.
  */
 export const cutBy = (
   course: Course,
   pu: number,
   pv: number,
   height: number
-): [height: number, wet: number] => {
+): [height: number, wet: number, sand: number] => {
   if ((pu - course.cu) ** 2 + (pv - course.cv) ** 2 >= course.reach) {
-    return [height, 0];
+    return [height, 0, 0];
   }
 
   const [distance] = nearestOn(course, pu, pv),
@@ -604,10 +688,46 @@ export const cutBy = (
         ? alongOf(course.widths, along)
         : pondAt(course.pond, Math.atan2(pv, pu)),
     floor = bedWidthOf(width),
-    wet = 1 - smooth((distance - width) / (FLOOR + BANK / 2));
+    wet = 1 - smooth((distance - width) / (FLOOR + BANK / 2)),
+    sand = (() => {
+      const bend = course.pond === null ? alongOf(course.bends, along) : 0,
+        sharp = smooth(
+          (Math.abs(bend) * RIVER_RADIUS - SAND.from) / (SAND.full - SAND.from)
+        );
+
+      if (sharp === 0) {
+        return 0;
+      }
+
+      // Which way it runs there, from half a point before to half a point after, which turns smoothly round a bend, as
+      //  the way each piece between two points runs doesn't.
+      const [nu, nv] = pointAlong(course, along),
+        [au, av] = pointAlong(course, Math.min(STEPS, along + 0.5)),
+        [bu, bv] = pointAlong(course, Math.max(0, along - 0.5)),
+        du = au - bu,
+        dv = av - bv,
+        length = Math.hypot(du, dv),
+        // How far to the inside of the bend the point is from its middle line, across it, by how far along it is
+        //  (`chordAlong`), which, unlike the nearest point, doesn't jump from one side of a bend to the other: to its left over 0, as a
+        //  bend is, and the other way round where it bends right.
+        inside =
+          length === 0
+            ? 0
+            : ((du * (pv - nv) - dv * (pu - nu)) / length) * Math.sign(bend);
+
+      // From none at its middle line to all at its water's edge, so there's no edge to it under the water; and none at
+      //  its ends, a square's middle, past which which side's the inside's not told by the way it runs.
+      return (
+        SAND.share *
+        sharp *
+        smooth(inside / width) *
+        smooth(Math.min(along, STEPS - along) / SAND.ends) *
+        (1 - smooth((distance - width) / (SAND.out * sharp)))
+      );
+    })();
 
   if (distance >= floor + BANK) {
-    return [height, 0];
+    return [height, 0, 0];
   }
 
   // A mouth's bed in a dip under the sea's level before it last comes down to it, at the sea's level, so the sea's
@@ -618,7 +738,7 @@ export const cutBy = (
     );
 
   if (bed >= height) {
-    return [height, wet];
+    return [height, wet, sand];
   }
 
   return [
@@ -626,6 +746,7 @@ export const cutBy = (
       ? bed
       : bed + (height - bed) * smooth((distance - floor) / BANK),
     wet,
+    sand,
   ];
 };
 

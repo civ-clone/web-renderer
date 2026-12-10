@@ -38,6 +38,7 @@ import {
   bankJunction,
   bankOf,
   linkOf,
+  offTheWater,
   onBank,
 } from '@civ-clone/ui-map-3d/overlay/banks';
 import { RIVER_WIDTH, RIVER_WIDTHS } from '@civ-clone/ui-map-3d/terrain/rivers';
@@ -65,7 +66,8 @@ const round = (values: readonly number[]): number[] =>
 //  bridge's deck reaches over the land beside it with its ballast's edge.
 const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
   // How far off a river is, less how much wider than `RIVER_WIDTH` it is where it's nearest (#1572). A mouth's flare
-  //  past the widest river is checked as before, as it's no wider than it was.
+  //  past the widest river is checked as before, as it's no wider than it was; not a river widened round a bend past
+  //  it (#1906), which isn't a mouth.
   offTheDeck = (
     course: Parameters<typeof riverNear>[0],
     u: number,
@@ -73,7 +75,7 @@ const OFF_THE_DECK = RIVER_WIDTH + BRIDGE.past + 0.05,
   ) => {
     const [distance, width] = riverNear(course, u, v);
 
-    return width > RIVER_WIDTHS.widths.at(-1)! + 1e-9
+    return course.mouth !== false && width > RIVER_WIDTHS.widths.at(-1)! + 1e-9
       ? distance
       : distance - (Math.max(width, RIVER_WIDTH) - RIVER_WIDTH);
   };
@@ -1147,6 +1149,30 @@ const jump = (path: [number, number][]) =>
       nearest > LINE_CLEAR + 0.02,
     ],
     ['River', 'River', true, true, true]
+  );
+}
+
+// A river widened round a bend (#1906) past the widest a river is, kept off by all its width, as a mouth's flare that
+//  wide isn't, by its middle line; and where it's not said which it is, as a mouth's.
+{
+  const path = (mouth?: boolean): RiverPath => ({
+    points: [
+      [0, 0],
+      [1, 0],
+    ],
+    widths: [0.14, 0.14],
+    levels: [0.05, 0.05],
+    ...(mouth === undefined ? {} : { mouth }),
+  });
+
+  expect(
+    'a river widened round a bend past the widest is kept off by all its width; a mouth that wide by its middle line, as one not said to be either',
+    round([
+      offTheWater(path(false), 0.5, 0.3),
+      offTheWater(path(true), 0.5, 0.3),
+      offTheWater(path(), 0.5, 0.3),
+    ]),
+    round([0.3 - (0.14 - RIVER_WIDTH), 0.3, 0.3])
   );
 }
 

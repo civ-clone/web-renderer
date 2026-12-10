@@ -25,6 +25,7 @@ import {
   FLOOR,
   MARGIN,
   MEANDER,
+  MOST_WIDENED,
   MOUTH,
   POND,
   POOL_WIDTH,
@@ -32,7 +33,10 @@ import {
   RIVER_TURN,
   RIVER_WIDTH,
   RIVER_WIDTHS,
+  RIVER_RADIUS,
+  SAND,
   STEPS,
+  WIDEN,
   alongOf,
   bedOf,
   bedWidthOf,
@@ -117,10 +121,27 @@ const near = (a: number, b: number, within = 1e-9): boolean =>
       Math.abs(middleV) <= MEANDER + 1e-9,
       JSON.stringify(again) === JSON.stringify(course),
       new Set(others.map((v) => v!.toFixed(6))).size > 3,
-      course.widths.every((width) => width === RIVER_WIDTH),
+      // As wide as a river at its ends, and between, wider or narrower as it bends and as its own (`WIDEN`).
+      [course.widths[0], course.widths[STEPS]],
+      course.widths.every(
+        (width) =>
+          width >= RIVER_WIDTH * (1 - WIDEN.wobble) - 1e-12 &&
+          width <= RIVER_WIDTH * MOST_WIDENED + 1e-12
+      ),
       course.mouth,
     ],
-    [[0, 0], [1, 0], (STEPS + 1) * 2, true, true, true, true, true, false]
+    [
+      [0, 0],
+      [1, 0],
+      (STEPS + 1) * 2,
+      true,
+      true,
+      true,
+      true,
+      [RIVER_WIDTH, RIVER_WIDTH],
+      true,
+      false,
+    ]
   );
 
   const mouth = courseFrom(3, 4, 0, 1, { mouth: true }),
@@ -388,7 +409,7 @@ const near = (a: number, b: number, within = 1e-9): boolean =>
       pastBank,
       cutBy(course, pu, pv, 0.001),
     ],
-    [true, 1, true, true, [0.05, 0], [0.001, 1]]
+    [true, 1, true, true, [0.05, 0, 0], [0.001, 1, 0]]
   );
 
   expect(
@@ -557,8 +578,8 @@ const flatArea = (mesh: {
         [bu, bv] = pointAlong(course, Math.max(0, row - 0.5)),
         [au, av] = pointAlong(course, Math.min(STEPS, row + 0.5)),
         length = Math.hypot(au - bu, av - bv),
-        lu = ((av - bv) / length) * RIVER_WIDTH,
-        lv = (-(au - bu) / length) * RIVER_WIDTH;
+        lu = ((av - bv) / length) * course.widths[row]!,
+        lv = (-(au - bu) / length) * course.widths[row]!;
 
       return [
         pointOf(strip, 3 + pu + lu, 4 + pv + lv),
@@ -1679,8 +1700,12 @@ ids.forEach((topologyId) =>
     );
 
     // Its banks wet: darker than the land without it, by the water, and as it was past its bank.
+    //  Where it bends too gently for sand (`SAND`).
     const [middle] = courses.filter(
-        ({ course }) => !course.mouth && course.points.some((n) => n !== 0)
+        ({ course }) =>
+          !course.mouth &&
+          course.points.some((n) => n !== 0) &&
+          Math.abs(course.bends[STEPS / 2]!) * RIVER_RADIUS < SAND.from
       ),
       [mu, mv] = middle === undefined ? [0, 0] : pointOf(middle, STEPS / 2),
       shade = (sample: { colour: number[] }) =>
@@ -1688,10 +1713,30 @@ ids.forEach((topologyId) =>
       wetShade = shade(relief.sample(mu, mv)),
       dryShade = shade(dry.sample(mu, mv));
 
+    // Sand on its bends (#1906) no more of the ground in all than without the river, which fades under the cloud
+    //  beside a square never seen: all round every course's middle, a little past its water.
+    const totals = courses.flatMap((placed) => {
+      const [cu, cv] = pointOf(placed, STEPS / 2);
+
+      return [0, 1, 2, 3, 4, 5, 6, 7].map((side) => {
+        const angle = (side * Math.PI) / 4,
+          [pu, pv] = [cu + Math.cos(angle) * 0.12, cv + Math.sin(angle) * 0.12],
+          sum = (each: number[]) => each.reduce((all, n) => all + n, 0);
+
+        return Math.abs(
+          sum(relief.sample(pu, pv).surfaces) - sum(dry.sample(pu, pv).surfaces)
+        );
+      });
+    });
+
     expect(
-      `${label}: a river’s banks are wet, darker than the land without it`,
-      [middle !== undefined, wetShade < dryShade * 0.9],
-      [true, true]
+      `${label}: a river’s banks are wet, darker than the land without it; and where they're sandy, no more of the ground in all`,
+      [
+        middle !== undefined,
+        wetShade < dryShade * 0.9,
+        Math.max(...totals) < 1e-9,
+      ],
+      [true, true, true]
     );
 
     // A Civ1 mouth, from low River terrain, whose channel comes down to the sea's level short of the coast: wherever the
@@ -1713,7 +1758,10 @@ ids.forEach((topologyId) =>
       lowMiddle = low
         .courses()
         .find(
-          ({ course }) => !course.mouth && course.points.some((n) => n !== 0)
+          ({ course }) =>
+            !course.mouth &&
+            course.points.some((n) => n !== 0) &&
+            Math.abs(course.bends[STEPS / 2]!) * RIVER_RADIUS < SAND.from
         );
     let underSea = 0,
       stained = 0;
@@ -3425,6 +3473,104 @@ ids.forEach((topologyId) => {
   );
 }
 
+// A river's width and banks round its bends (#1906): wider round a sharp bend than along a straight run, but as wide at
+//  its ends, a square's middle, either way; a mouth's and a pool's as they were. Sand on the inside of a sharp bend,
+//  just past the water, none on the outside nor beside a straight run.
+{
+  const way = (angle: number): [number, number] => [
+      Math.cos(angle),
+      Math.sin(angle),
+    ],
+    // Leaving to one side and coming back from it: a sharp bend between, which way it bends at its middle.
+    bent = courseFrom(0, 0, 1, 0, {
+      seed: 3,
+      start: way(RIVER_TURN),
+      end: way(-RIVER_TURN),
+    }),
+    straight = courseFrom(0, 0, 1, 0, { seed: 3, start: [1, 0], end: [1, 0] }),
+    // Either side of its middle, a little past its water: on the inside of the bend, and on the outside.
+    besideMiddle = (course: typeof bent, side: number): [number, number] => {
+      const [mu, mv, du, dv] = pointAlong(course, STEPS / 2),
+        length = Math.hypot(du, dv),
+        out = course.widths[STEPS / 2]! + 0.03;
+
+      return [mu - (dv / length) * out * side, mv + (du / length) * out * side];
+    },
+    inward = Math.sign(bent.bends[STEPS / 2]!),
+    sandAt = (course: typeof bent, side: number) =>
+      cutBy(course, ...besideMiddle(course, side), 0.1)[2];
+
+  [bent, straight].forEach((course) => {
+    course.levels = course.widths.map(() => 0.05);
+  });
+
+  // No step in its sand anywhere round it, across its water, by its ends or behind them: from point to point a little
+  //  apart, on courses bent as sharply as they come, one leaving the way it's going (a spring's), one wide.
+  const spacing = 0.0025,
+    stepIn = (course: typeof bent): number => {
+      let most = 0;
+
+      for (let pu = -0.35; pu <= 1.35; pu += spacing) {
+        let last: number | null = null;
+
+        for (let pv = -0.45; pv <= 0.45; pv += spacing) {
+          const sand = cutBy(course, pu, pv, 0.1)[2],
+            left = cutBy(course, pu - spacing, pv, 0.1)[2];
+
+          most = Math.max(
+            most,
+            Math.abs(sand - left),
+            last === null ? 0 : Math.abs(sand - last)
+          );
+          last = sand;
+        }
+      }
+
+      return most;
+    },
+    seams = [
+      bent,
+      courseFrom(1, 1, 1, 0, {
+        seed: 1,
+        start: way(RIVER_TURN),
+        end: way(RIVER_TURN),
+        widths: [0.11, 0.11],
+      }),
+      courseFrom(2, 1, 1, 0, { seed: 4, end: way(RIVER_TURN) }),
+    ].map((course) => {
+      course.levels = course.widths.map(() => 0.05);
+
+      return stepIn(course);
+    });
+
+  expect(
+    'a river’s wider round a sharp bend than along a straight run, as wide at its ends either way; a mouth’s and a pool’s as they were; sand on the inside of a sharp bend by the water, not the outside, nor by a straight run, with no step in it anywhere',
+    [
+      Math.abs(bent.bends[STEPS / 2]!) * RIVER_RADIUS > SAND.full,
+      bent.widths[STEPS / 2]! > straight.widths[STEPS / 2]! + RIVER_WIDTH * 0.1,
+      [bent.widths[0], bent.widths[STEPS], straight.widths[0]],
+      courseFrom(0, 0, 1, 0, { mouth: true, start: way(RIVER_TURN) }).widths,
+      courseFrom(0, 0, 0, 0).widths.every((width) => width === POOL_WIDTH),
+      sandAt(bent, inward) > SAND.share * 0.5,
+      sandAt(bent, -inward),
+      sandAt(straight, 1) + sandAt(straight, -1),
+      // A ramp at its steepest changes by about 0.045 this far apart, and a step by 0.14 to 0.7.
+      seams.every((most) => most < 0.07),
+    ],
+    [
+      true,
+      true,
+      [RIVER_WIDTH, RIVER_WIDTH, RIVER_WIDTH],
+      courseFrom(0, 0, 1, 0, { mouth: true }).widths,
+      true,
+      true,
+      0,
+      0,
+      true,
+    ]
+  );
+}
+
 // How wide a river is (`RIVER_WIDTHS`, #1572): by how many squares drain through its square, in steps; a course from
 //  one width at its first end to another at its last; and a mouth opening to the same width at the coast, however wide
 //  the river coming to it.
@@ -3437,7 +3583,10 @@ ids.forEach((topologyId) => {
     'a river’s as wide as the squares draining through it say, in steps; a course runs from the one width to the other; a mouth opens to the same width at the coast from any river',
     [
       [1, 2, 3, 4, 6, 7, 12, 40].map(riverWidthOf),
-      [course.widths[0], course.widths[STEPS / 2], course.widths[STEPS]],
+      [course.widths[0], course.widths[STEPS]],
+      // Halfway, between the two, but for how it's widened (`WIDEN`).
+      course.widths[STEPS / 2]! / 0.065 >= 1 - WIDEN.wobble - 1e-12 &&
+        course.widths[STEPS / 2]! / 0.065 <= MOST_WIDENED + 1e-12,
       Math.abs(narrow.widths[STEPS / 2]! - wide.widths[STEPS / 2]!) < 1e-9,
       Math.abs(wide.widths[STEPS / 2]! - RIVER_WIDTH * MOUTH) < 1e-9,
       narrow.widths[0],
@@ -3447,7 +3596,8 @@ ids.forEach((topologyId) => {
     ],
     [
       [0.055, 0.068, 0.068, 0.08, 0.08, 0.095, 0.11, 0.11],
-      [0.05, 0.065, 0.08],
+      [0.05, 0.08],
+      true,
       true,
       true,
       0.05,
