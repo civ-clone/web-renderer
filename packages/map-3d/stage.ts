@@ -117,6 +117,7 @@ import Water, {
 } from './water';
 import { AfloatLakes, afloatMaterial, afloatSpecials } from './afloat';
 import YieldIcons from './yieldIcons';
+import type { YieldDrawing } from '@civ-clone/ui-map/MapView3DFactory';
 import shadowSides, {
   heightsOf,
   shadeReach,
@@ -490,6 +491,8 @@ export type StageOptions = {
   // The icon for a yield (`Food`, `Production`, `Trade`), the map's pack's own or the interface's, or nothing where the
   //  art has none.
   yieldIcon?: (name: string) => CanvasImageSource | null;
+  // A plugin's drawing of a yield in code, which stands in for its icon, or nothing.
+  yieldDrawing?: (name: string) => YieldDrawing | null;
 };
 
 /** Something drawn at every copy of the world in sight: where it lies, how to make another of it, and those drawn now. */
@@ -961,7 +964,7 @@ export const aimCameras = (
 
 export const createStage: StageFactory = (
   canvas,
-  { period, ground, grid = 'square', yieldIcon }
+  { period, ground, grid = 'square', yieldIcon, yieldDrawing }
 ) => {
   // How tall the canvas is in the page's pixels, as it was last sized: how big things look on it (`thinPlants`).
   let viewHeight = canvas.clientHeight || 1;
@@ -1273,7 +1276,10 @@ export const createStage: StageFactory = (
       polygonOffsetFactor: HIGHLIGHT_OFFSET.factor,
       polygonOffsetUnits: HIGHLIGHT_OFFSET.units,
     }),
-    yields = new YieldIcons(yieldIcon ?? ((): null => null)),
+    yields = new YieldIcons(
+      yieldIcon ?? ((): null => null),
+      yieldDrawing ?? ((): null => null)
+    ),
     water = new Water(ground, new Color(SKY)),
     // The rivers' water (`terrain/ribbons.ts`), white where it breaks (`riverMaterial.ts`), and a lake's where it meets
     //  one, as the sea's surface reads it.

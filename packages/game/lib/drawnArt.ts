@@ -1,7 +1,9 @@
 // The interface's icons while a game is on the 3D map (#1463): every yield's, in every screen, is the one drawn in
 //  code for that map (`drawnIcons.ts`), not the theme's or the game's pixel art, so the map and the screens round it
 //  are of a piece. On the 2D map they're the art's own, as before. Chosen as a game starts, before anything of it is
-//  drawn: what's drawn keeps its picture, so the other map takes a new page, as it does anyway (`map3dHere`).
+//  drawn: what's drawn keeps its picture, so the other map takes a new page, as it does anyway (`map3dHere`). A
+//  plugin's yield with a drawing of its own (`yieldKinds`) is drawn so too, from when it's registered to when its game
+//  is left.
 
 import {
   DRAWN_ICONS,
@@ -12,6 +14,7 @@ import { DrawnSprite, assetStore } from '@civ-clone/ui-assets/AssetStore';
 import { CORRUPTION_SPRITE } from '@civ-clone/ui-assets/components/lib/corruptionIcon';
 import { groupIcons } from '@civ-clone/ui-assets/lib/groupIcons';
 import { useDrawnSprites } from '@civ-clone/ui-assets/lib/interfaceArt';
+import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
 
 /**
  * The interface's name for each sprite drawn in code, and the drawing it is: each group of yields', corruption's, and
@@ -34,8 +37,30 @@ export const drawnInterfaceSprites = (): [sprite: string, drawing: string][] =>
 export const drawnKey = (drawing: string): string =>
   `drawn/${DRAWN_ICONS}/${drawing}`;
 
+/**
+ * The interface's name for each plugin's yield drawn in code (`YieldKind.drawn`), the key it's kept by, with its
+ *  version, so a picture of an older drawing isn't used, and what draws it in a box one unit across. Not a yield drawn
+ *  here already, or one with no sprite to stand in for.
+ */
+export const drawnPluginSprites = (): [
+  sprite: string,
+  key: string,
+  draw: (context: CanvasRenderingContext2D) => void
+][] =>
+  yieldKinds
+    .entries()
+    .filter(
+      ([name, { icon, drawn }]) =>
+        icon !== undefined && drawn !== undefined && !drawsIcon(name)
+    )
+    .map(([name, { icon, drawn }]) => [
+      icon!,
+      `drawn/plugin/${name}/${drawn!.version}`,
+      drawn!.draw,
+    ]);
+
 const sprite =
-  (drawing: string): DrawnSprite =>
+  (draw: (context: CanvasRenderingContext2D) => void): DrawnSprite =>
   (size) => {
     const canvas = document.createElement('canvas');
 
@@ -45,13 +70,58 @@ const sprite =
     const context = canvas.getContext('2d');
 
     if (context !== null) {
-      drawIcon(context, drawing, 0, 0, size);
+      context.save();
+      context.scale(size, size);
+
+      // A plugin's drawing that fails leaves its picture empty, not the screen.
+      try {
+        draw(context);
+      } catch (error) {
+        console.error(error);
+      }
+
+      context.restore();
     }
 
     return canvas;
   };
 
 let drawing = false;
+
+// What's drawn in code now, and where each is kept: the built-in icons', and the plugins' yields'.
+const apply = (): void => {
+  const sprites: [as: string, key: string, sprite: DrawnSprite][] = drawing
+    ? [
+        ...drawnInterfaceSprites().map(
+          ([as, name]): [string, string, DrawnSprite] => [
+            as,
+            drawnKey(name),
+            sprite((context) => drawIcon(context, name, 0, 0, 1)),
+          ]
+        ),
+        ...drawnPluginSprites().map(
+          ([as, key, draw]): [string, string, DrawnSprite] => [
+            as,
+            key,
+            sprite(draw),
+          ]
+        ),
+      ]
+    : [];
+
+  // The names first: the store tells what's drawn already that the sprites have changed, which asks by name.
+  useDrawnSprites(
+    drawing ? new Map(sprites.map(([as, key]) => [as, key])) : null
+  );
+  assetStore.setDrawn(new Map(sprites.map(([, key, made]) => [key, made])));
+};
+
+// A plugin's yield drawn as it's registered, and its picture gone again as its game is left.
+yieldKinds.onChange((): void => {
+  if (drawing) {
+    apply();
+  }
+});
 
 /**
  * Has every screen draw the icons made for the 3D map (`drawn`), or the art's own again. Nothing where it's as asked
@@ -63,16 +133,7 @@ export const useDrawnArt = (drawn: boolean): void => {
   }
 
   drawing = drawn;
-
-  const sprites = drawn ? drawnInterfaceSprites() : [];
-
-  // The names first: the store tells what's drawn already that the sprites have changed, which asks by name.
-  useDrawnSprites(
-    drawn ? new Map(sprites.map(([as, name]) => [as, drawnKey(name)])) : null
-  );
-  assetStore.setDrawn(
-    new Map(sprites.map(([, name]) => [drawnKey(name), sprite(name)]))
-  );
+  apply();
 };
 
 export default useDrawnArt;

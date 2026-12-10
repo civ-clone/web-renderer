@@ -15,13 +15,15 @@ export const DRAWN_ICONS = '3';
 
 type Context = CanvasRenderingContext2D;
 
-// The dark edge round every token, and how wide it is.
-const EDGE = '#1b222c',
+/** The dark edge round every token, and how wide it is: for a plugin's drawing of its yield to match (`yieldKinds`). */
+export const EDGE = '#1b222c',
   EDGE_WIDTH = 0.085;
 
-// A shape filled from light at its top left to dark at its bottom right, as the sun lights the land, with the dark
-//  edge round it.
-const solid = (
+/**
+ * A shape filled from light at its top left to dark at its bottom right, as the sun lights the land, with the dark
+ *  edge round it.
+ */
+export const solid = (
   context: Context,
   trace: () => void,
   light: string,
@@ -43,8 +45,8 @@ const solid = (
   context.fill();
 };
 
-// A line inside a shape, for what's on it.
-const line = (
+/** A line inside a shape, for what's on it. */
+export const line = (
   context: Context,
   trace: () => void,
   colour: string,
