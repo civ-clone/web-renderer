@@ -13,7 +13,8 @@
 // - **Where it rises:** the end of a river that nothing runs into is a spring, a small pool (`SPRING`), where relief
 //   says it is (`Course#spring`).
 // - **Level:** what its channel's cut under, at each point along it: under the land round it as it would be with no
-//   rivers (`underLand`), so the channel's always a channel. Where courses meet, they're at one level at the square's
+//   rivers (`underLand`), so the channel's always a channel; but never under `OVER_SEA` (**The sea**, below), which
+//   wins where the land's lower than that, by the coast, where there's no cut. Where courses meet, they're at one level at the square's
 //   middle; away from it, each at its own. So near where they meet, one falling faster than another (a mouth to the
 //   sea, say) can cut the land beside the other's channel lower than the other's level: the water (the next part)
 //   lies on the land as it's drawn, not at the level, so that's never water standing over the ground.

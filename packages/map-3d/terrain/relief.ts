@@ -2151,9 +2151,9 @@ export const createRelief = ({
       },
       corner = Math.max(cornerOf(0), cornerOf(1));
 
-    // Between its ends, from one's level to the other's, but never over the land round each point, nor under `OVER_SEA`:
-    //  a mouth's from its end's down to the sea's at the coast, and on down under it, so its bed's under the sea past the
-    //  coast.
+    // Between its ends, from one's level to the other's, but never over the land round each point, nor under `OVER_SEA`,
+    //  which wins where the land's lower than that: a mouth's from its end's down to the sea's at the coast, and on down
+    //  under it, so its bed's under the sea past the coast.
     made.forEach(({ course, x, y, key, from, to, water: mouthOf }, which) => {
       const a = levelAt(from),
         b = to === null ? (course.mouth ? Math.min(0, a) : a) : levelAt(to),

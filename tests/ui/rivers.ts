@@ -3554,7 +3554,7 @@ ids.forEach((topologyId) => {
 //  sea either side, as Civ1's River terrain often lies on a hex map: they're land, so the sea runs into none of their
 //  channels but at their mouths, as it once did up every course between them, inland, a ring of sea round a sliver of
 //  land and a strait across the neck. The land at each one's middle, and halfway to each of the others, is over the
-//  sea's level (`OVER_SEA`), however their courses bend.
+//  sea's level, as their rivers' levels are never under `OVER_SEA`, however their courses bend.
 [1, 6, 8, 9].forEach((seed) => {
   const topologyId = 'hex-odd-r',
     topology = topologyFor({ width, height, topologyId }),
@@ -3592,7 +3592,7 @@ ids.forEach((topologyId) => {
     );
 
   expect(
-    `hex-odd-r, relief seed ${seed}: three river squares each beside the other two and the sea are land, over the sea’s level at their middles and halfway between them, the sea in none of their channels but their mouths`,
+    `hex-odd-r, relief seed ${seed}: three river squares each beside the other two and the sea are land, over the sea’s level at their middles and halfway between them, where the sea once ran up their channels`,
     [...middles, ...between].map(([u, v]) => relief.height(u, v) > 0),
     [true, true, true, true, true, true]
   );
