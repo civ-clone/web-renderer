@@ -245,7 +245,10 @@ export const unitNotifications: NotificationTable = [
             `GoodyHut.action-performed.${action.constructor.name}`,
             {
               goodyHut,
-              action,
+              // The outcome's name, not the outcome: it's a plain object, sent field by field, and holds its game's
+              //  registries, so it carried every rule in the game to the page (#1044). The page reads only the key,
+              //  and the amount.
+              action: action.constructor.name,
               ...amountOf(action),
             }
           )
