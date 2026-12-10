@@ -155,6 +155,19 @@ const buildCornersTile = (
  * canvas in the same order is the same picture for a sixth of the memory and a
  * sixth of the compositing.
  */
+// The improvements the map draws by its tileset's own families: any other is drawn from its pack's sprite, where it has
+//  one (`renderStructures`).
+const MAP_IMPROVEMENTS: ReadonlySet<string> = new Set([
+  'Airbase',
+  'Farmland',
+  'Fortress',
+  'Irrigation',
+  'Mine',
+  'Pollution',
+  'Railroad',
+  'Road',
+]);
+
 export class Landscape extends TerrainAbstract {
   protected override drawTile(
     tile: Tile,
@@ -391,6 +404,21 @@ export class Landscape extends TerrainAbstract {
     ).forEach(([family, name]): void => {
       if (family !== undefined && this.hasImprovement(tile, name)) {
         this.drawOptionalFamily(family, name, offsetX, offsetY);
+      }
+    });
+
+    // An improvement the map doesn't draw itself, a game's plugin's (#1822) such as Religion's Holy Site: the pack's
+    //  sprite `improvements/<name>`, which the plugin brings for the packs it suits (`pluginArt`), over the square as a
+    //  mine is. Nothing on a pack without one.
+    tile.improvements.forEach(({ _: name }): void => {
+      if (MAP_IMPROVEMENTS.has(name)) {
+        return;
+      }
+
+      const path = `improvements/${name.toLowerCase()}`;
+
+      if (hasPreloadedImage(path, this.tileset())) {
+        this.drawImage(path, offsetX, offsetY);
       }
     });
   }
