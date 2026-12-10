@@ -3550,6 +3550,54 @@ ids.forEach((topologyId) => {
     })
 );
 
+// Three river squares each beside the other two, as only the hex grid has, across a neck of land two rows wide with the
+//  sea either side, as Civ1's River terrain often lies on a hex map: they're land, so the sea runs into none of their
+//  channels but at their mouths, as it once did up every course between them, inland, a ring of sea round a sliver of
+//  land and a strait across the neck. The land at each one's middle, and halfway to each of the others, is over the
+//  sea's level, as their rivers' levels are never under `OVER_SEA`, however their courses bend.
+[1, 6, 8, 9].forEach((seed) => {
+  const topologyId = 'hex-odd-r',
+    topology = topologyFor({ width, height, topologyId }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    // Each beside the other two: (5, 5) and (4, 5) are (5, 4)'s neighbours down the world, and each other's across it.
+    rivers: [number, number][] = [
+      [5, 4],
+      [4, 5],
+      [5, 5],
+    ],
+    relief = createRelief({
+      seed,
+      layout,
+      source: sourceFor(
+        topology,
+        (x, y) =>
+          y < 4 || y > 5
+            ? 'Ocean'
+            : rivers.some(([rx, ry]) => rx === x && ry === y)
+            ? 'River'
+            : 'Grassland',
+        (x, y) => rivers.some(([rx, ry]) => rx === x && ry === y)
+      ),
+    }),
+    middles = rivers.map(([x, y]) => layout.centre(x, y)),
+    between = middles.flatMap(([au, av], at) =>
+      middles
+        .slice(at + 1)
+        .map(([bu, bv]): [number, number] => [(au + bu) / 2, (av + bv) / 2])
+    );
+
+  expect(
+    `hex-odd-r, relief seed ${seed}: three river squares each beside the other two and the sea are land, over the sea’s level at their middles and halfway between them, where the sea once ran up their channels`,
+    [...middles, ...between].map(([u, v]) => relief.height(u, v) > 0),
+    [true, true, true, true, true, true]
+  );
+});
+
 if (failures.length > 0) {
   process.stderr.write(
     `FAIL rivers: ${

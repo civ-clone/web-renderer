@@ -13,7 +13,8 @@
 // - **Where it rises:** the end of a river that nothing runs into is a spring, a small pool (`SPRING`), where relief
 //   says it is (`Course#spring`).
 // - **Level:** what its channel's cut under, at each point along it: under the land round it as it would be with no
-//   rivers (`underLand`), so the channel's always a channel. Where courses meet, they're at one level at the square's
+//   rivers (`underLand`), so the channel's always a channel; but never under `OVER_SEA` (**The sea**, below), which
+//   wins where the land's lower than that, by the coast, where there's no cut. Where courses meet, they're at one level at the square's
 //   middle; away from it, each at its own. So near where they meet, one falling faster than another (a mouth to the
 //   sea, say) can cut the land beside the other's channel lower than the other's level: the water (the next part)
 //   lies on the land as it's drawn, not at the level, so that's never water standing over the ground.
@@ -22,8 +23,9 @@
 //   mesh under the water is the flat bed, wherever its points fall. Past that, the bank rises back to
 //   the land over `BANK`. Its level and width are taken by where a point falls along the course's line
 //   (`chordAlong`), so the land has no step anywhere.
-// - **The sea:** where a river's level is at the sea's or under, its bed's under the sea's surface, which shows in its
-//   channel: there, the sea is its water. Elsewhere its bed stays above the sea's, so the sea never shows inland.
+// - **The sea:** a river's level is never under `OVER_SEA`, but along a mouth, where it comes down to the sea's at the
+//   coast: there, its bed's under the sea's surface, which shows in its channel, and the sea is its water. Elsewhere
+//   its bed stays above the sea's, so the sea never shows inland, even between two squares by the coast.
 
 /** How many lines each course's curve is sampled into. */
 export const STEPS = 8;
@@ -239,6 +241,14 @@ export const MARGIN = 0.003;
 
 /** How far the bed lies under a river's level, where there's room above the sea. */
 export const DEPTH = 0.004;
+
+/**
+ * The lowest a river's level is, but where a mouth comes down to the sea: over the sea's, so its bed is too (`bedOf`),
+ *  and the sea never shows in its channel. Without it, a river between two squares by the coast took its level from
+ *  the land falling away under the sea at their shores, so the sea ran up its whole channel, inland: a ring of sea
+ *  round a sliver of land where three river squares meet on the hex grid, or a strait across a neck of land.
+ */
+export const OVER_SEA = 0.002;
 
 /**
  * A course: its points, from the middle of the square that makes it, (`u`, `v`) by turns, from one end to the other;
