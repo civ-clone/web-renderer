@@ -244,6 +244,8 @@ class Land {
   #wonderModels: ReadonlyMap<string, WonderModel> = new Map();
   // The models sets draw what lives on a pond with (`duck`), by its kind.
   #pondModels: ReadonlyMap<string, PondModel> = new Map();
+  // The models the sets draw a game's plugin's tile improvements with, by the engine's name for each.
+  #improvementModels: ReadonlyMap<string, WonderModel> = new Map();
   // How far a square reaches from its middle every way, its outline's nearest edge; and half the biggest square, with
   //  sides along the ground's axes, that fits inside it.
   #radius: number;
@@ -730,7 +732,8 @@ class Land {
    *  the specials they draw, likewise, with which models (`specials`, by the special as a set names it, as `Horse` or
    *  `Tundra:Game`): a feature on a terrain of its own with its own models before the feature's; the Wonders they draw
    *  (`wonders`, by the engine's name for each, as `Pyramids`); and what lives on a pond (`ponds`, by its kind, as
-   *  `duck`). Those they drew before, where none's given.
+   *  `duck`); and a game's plugin's tile improvements (`improvements`, by the engine's name for each, as `HolySite`).
+   *  Those they drew before, where none's given.
    */
   growWith(
     models: ReadonlyMap<string, string>,
@@ -739,13 +742,15 @@ class Land {
     reaches: ReadonlyMap<string, number> = new Map(),
     specials: ReadonlyMap<string, SpecialModels> = this.#specialModels,
     wonders: ReadonlyMap<string, WonderModel> = this.#wonderModels,
-    ponds: ReadonlyMap<string, PondModel> = this.#pondModels
+    ponds: ReadonlyMap<string, PondModel> = this.#pondModels,
+    improvements: ReadonlyMap<string, WonderModel> = this.#improvementModels
   ): void {
     this.#plantModels = new Map(models);
     this.#plantReaches = new Map(reaches);
     this.#specialModels = new Map(specials);
     this.#wonderModels = new Map(wonders);
     this.#pondModels = new Map(ponds);
+    this.#improvementModels = new Map(improvements);
     this.#focus = [u, v];
     // What was laid before, with the plants as they were drawn then, is let go.
     this.#landChanged();
@@ -2460,6 +2465,8 @@ class Land {
           null,
         wonderModel: (wonder) => this.#wonderModels.get(wonder) ?? null,
         pondModel: (kind) => this.#pondModels.get(kind) ?? null,
+        improvementModel: (improvement) =>
+          this.#improvementModels.get(improvement) ?? null,
         around: topology
           .directions()
           .filter((direction) => topology.neighbour(x, y, direction) !== null)

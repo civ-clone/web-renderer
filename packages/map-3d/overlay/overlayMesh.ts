@@ -219,6 +219,9 @@ export type OverlayPlace = {
   // The model a set of models draws what lives on a pond with (`PondModel`), by its kind (`duck`), or nothing, where
   //  it's drawn as the built-in set's look.
   pondModel?(kind: string): PondModel | null;
+  // The model a set of models draws a game's plugin's tile improvement with (a `WonderModel`, laid by its box), by the
+  //  engine's name for it, or nothing, where it's drawn as the look the plugin gives it.
+  improvementModel?(improvement: string): WonderModel | null;
   // How far the model a set draws a kind of plant with reaches round its origin, for each of its height, where it's
   //  known: the room a plant of that kind takes, in place of the built-in set's shape's (`ROOM`).
   plantReach?(kind: PlantKind): number | null;
@@ -5525,8 +5528,9 @@ export const improvementFits = (scale: number): number[] =>
 
 /**
  * A game's plugin's improvements on a square (`PluginImprovements`), each built as the landmark it's like, scaled, in
- *  the era its square's given: on the most room there is for it out of the water, as a hut's ruins are, or else where
- *  there's the most, facing the square's middle, a little smaller where there's not room for all of it.
+ *  the era its square's given, or drawn by a set's model of it where one has one, fitted to the same site: on the
+ *  most room there is for it out of the water, as a hut's ruins are, or else where there's the most, facing the
+ *  square's middle, a little smaller where there's not room for all of it.
  */
 const pluginImprovements = (layer: Layer, overlay: SquareOverlay): void => {
   const built = overlay.pluginImprovements;
@@ -5539,7 +5543,7 @@ const pluginImprovements = (layer: Layer, overlay: SquareOverlay): void => {
     look = lookOf(built.era),
     plan = planFor(seed, 1, [], [], 0, 0, built.era);
 
-  built.looks.forEach(({ like, scale }, index) => {
+  built.looks.forEach(({ name, like, scale }, index) => {
     const footing = FOOTINGS[like],
       width = footing.width * scale,
       depth = footing.depth * scale,
@@ -5560,20 +5564,70 @@ const pluginImprovements = (layer: Layer, overlay: SquareOverlay): void => {
           improvementOut(layer.place.radius),
           rooms
         ),
-      fit = room / full;
-
-    BUILT[like](
-      layer,
-      {
+      fit = room / full,
+      site: Site = {
         at: [u, v],
         facing: Math.atan2(centre[0] - u, centre[1] - v),
         width: width * fit,
         depth: depth * fit,
       },
-      scaledLook(look, scale * fit),
-      plan
-    );
+      model = layer.place.improvementModel?.(name) ?? null;
+
+    // A set's model of it, in place of its look, on the same site, as a Wonder's is on its own (`layBoxModel`).
+    if (model !== null) {
+      layBoxModel(layer, site, model);
+
+      return;
+    }
+
+    BUILT[like](layer, site, scaledLook(look, scale * fit), plan);
   });
+};
+
+/**
+ * A set's model laid by its box on `site` (a Wonder's, or a game's plugin's tile improvement's): as big as fits the
+ *  site across and deep, and no taller than `WONDER_TALL` of its width, its box's middle on the site's, turned with
+ *  it; standing on the land from halfway between the lowest of it and the highest, so on a slope it's sunk no more into
+ *  the high side than it stands over the low; or `afloat`, its origin at the water's surface, its waterline. Drawn as
+ *  a set's specials are, never thinned.
+ */
+const layBoxModel = (
+  layer: Layer,
+  site: Site,
+  model: WonderModel,
+  afloat = false
+): void => {
+  const {
+      at: [wu, wv],
+      facing,
+      width,
+      depth,
+    } = site,
+    { low, base } = afloat ? { low: 0, base: 0 } : siteGround(layer, site),
+    cos = Math.cos(facing),
+    sin = Math.sin(facing),
+    [ax, ay, az] = model.min,
+    [bx, by, bz] = model.max,
+    grown = Math.min(
+      width / Math.max(bx - ax, 1e-6),
+      depth / Math.max(bz - az, 1e-6),
+      (width * WONDER_TALL) / Math.max(by - ay, 1e-6)
+    ),
+    // Its box's middle, from its origin, turned with it.
+    mx = ((ax + bx) / 2) * grown,
+    mz = ((az + bz) / 2) * grown,
+    laid = layer.soup.plants.get(model.id) ?? [];
+
+  laid.push(
+    wu - (mx * cos + mz * sin),
+    afloat ? 0 : (low + base) / 2 - ay * grown,
+    wv - (mz * cos - mx * sin),
+    grown,
+    facing,
+    0,
+    0
+  );
+  layer.soup.plants.set(model.id, laid);
 };
 
 /** An era's look with its storeys `scale` as tall, for a game's plugin's landmark drawn like a built-in one, scaled. */
@@ -5650,33 +5704,9 @@ const wonderPlaceholder = (
 
   const model = layer.place.wonderModel?.(name) ?? null;
 
-  // A set's model of it, in place of its look: as big as fits its site across and deep, and no taller than
-  //  `WONDER_TALL` of its width, its box's middle on the site's, turned with it; standing on the land from halfway
-  //  between the lowest of it and the highest, so on a slope it's sunk no more into the high side than it stands over
-  //  the low; or at sea, its origin at the water's surface, its waterline. Drawn as a set's specials are, never thinned.
+  // A set's model of it, in place of its look (`layBoxModel`).
   if (model !== null) {
-    const [ax, ay, az] = model.min,
-      [bx, by, bz] = model.max,
-      grown = Math.min(
-        width / Math.max(bx - ax, 1e-6),
-        depth / Math.max(bz - az, 1e-6),
-        (width * WONDER_TALL) / Math.max(by - ay, 1e-6)
-      ),
-      // Its box's middle, from its origin, turned with it.
-      mx = ((ax + bx) / 2) * grown,
-      mz = ((az + bz) / 2) * grown,
-      laid = layer.soup.plants.get(model.id) ?? [];
-
-    laid.push(
-      wu - (mx * cos + mz * sin),
-      afloat ? 0 : (low + base) / 2 - ay * grown,
-      wv - (mz * cos - mx * sin),
-      grown,
-      facing,
-      0,
-      0
-    );
-    layer.soup.plants.set(model.id, laid);
+    layBoxModel(layer, site, model, afloat);
     layer.taken.push([wu, wv, Math.hypot(width, depth) / 2]);
 
     return;
