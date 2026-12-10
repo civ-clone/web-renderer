@@ -1313,12 +1313,16 @@ How plants are placed:
 - **As built** (first part, `terrain/rivers.ts`, `terrain/relief.ts`):
   - **Where:** a square has a river if its terrain is `River` (Civ1) or it has the `River` feature (Civ2), and it's
     been seen (`ReliefSource#riverAt`). It joins each neighbour seen across an edge (`ReliefSource#edgeNeighbours`)
-    with a river, and each that's water with a mouth. With neither, it's a pond (below), where every square beside it's
+    with a river, and each that's water with a mouth, of those it keeps (`terrain/joins.ts`, #1903): each network of
+    river squares is joined as a tree, from one mouth, into the sea where it meets it, or else into a lake, at the
+    square by it that makes the longest river, and on from there, each square to the neighbour most straight on from
+    the way the river came, so a clump is a few long rivers, not a ring round each sliver of land with a mouth into
+    every square of sea beside it; and joined once to each other lake it meets. With neither, it's a pond (below), where every square beside it's
     been seen and nothing's built on it (`ReliefSource#builtAt`: a city, hidden or not, its fields, a fort, a mine, a
     goody hut); or a pool, where one hasn't, as the river may go on into it, so a pond doesn't turn into a river as the
     world's found, or where something's built, which would otherwise stand in the water. A special stays beside a
-    pond, if smaller, as Civ1 puts a shield on half its rivers. Built on or cleared, a lone river's square is read again
-    as changed; any other's isn't, as no land changes. No Wonder stands in a pond: its square's taken, so one that
+    pond, if smaller, as Civ1 puts a shield on half its rivers. Built on or cleared, any river square is read again
+    as changed, as joined as a tree a square with rivers either side can be where one rises (a spring, #1590). No Wonder stands in a pond: its square's taken, so one that
     prefers a river finds another; the land's read again before Wonders are, and a pond's in what they're worked out
     again for (`Land#printOf`). A square never seen joins nothing.
   - **Ponds** (#1509): a river on its own is a pond round its square's middle (`POND`, `pondShore`): its shore about

@@ -56,6 +56,7 @@ import {
 import { leavingWay } from '../ways';
 import { Link, drainageOf, flowsOf } from './flow';
 import { LAKE_FLOOR, lakesOf } from './lakes';
+import { joinsOf } from './joins';
 import {
   Relief,
   ReliefShape,
@@ -918,12 +919,6 @@ export const createRelief = ({
   };
 
   // What the square at (`x`, `y`) is read as: its terrain's name, whether it's water, and whether it has a river.
-  // Whether the river square at (`x`, `y`) is a river's end, or on its own: a river or water across one edge at most.
-  const riverEnd = (x: number, y: number): boolean =>
-    (source.edgeNeighbours?.(x, y) ?? []).filter(
-      ([nx, ny]) => source.riverAt?.(nx, ny) === true || source.waterAt(nx, ny)
-    ).length <= 1;
-
   // Whether the square at (`x`, `y`), named `name`, is a `pools` terrain built on, which has none (`POOLS`).
   const builtPools = (x: number, y: number, name: string): boolean =>
     terrainEntry(name).relief.shape === 'pools' &&
@@ -951,9 +946,9 @@ export const createRelief = ({
           })()
         }${
           source.riverAt?.(x, y) === true
-            ? // Built on, or not, where it's a river on its own, or a river's end: a pond, or a spring, only where
-              //  it's not. Only there, as building anywhere else changes no land nor water.
-              riverEnd(x, y) && source.builtAt?.(x, y) === true
+            ? // Built on, or not: a pond, or a spring, only where it's not. Anywhere on a river, as where its
+              //  network's joined as a tree (`joins.ts`), a square with rivers either side can be one's end.
+              source.builtAt?.(x, y) === true
               ? ' river built'
               : ' river'
             : ''
@@ -1810,6 +1805,64 @@ export const createRelief = ({
 
       stepsOf.set(at, steps);
     });
+
+    // Of those, the ones each network keeps, as a river is (`joinsOf`, #1903): a tree with one mouth, rather than a ring
+    //  wherever three squares each touch the other two and a mouth into every square of sea beside the coast. Each lake
+    //  by its body, its squares joined as the topology's neighbours join them, so a network joins it once.
+    const lakeBody = new Map<number, number>();
+
+    lakes.forEach((isLake, start) => {
+      if (!isLake || lakeBody.has(start)) {
+        return;
+      }
+
+      const body = [start];
+
+      lakeBody.set(start, start);
+
+      for (let next = 0; next < body.length; next++) {
+        const at = body[next]!;
+
+        source
+          .neighbours(at % width, Math.floor(at / width))
+          .forEach(([nx, ny]) => {
+            const there = index(nx, ny);
+
+            if (
+              there !== null &&
+              lakes[there] === true &&
+              !lakeBody.has(there)
+            ) {
+              lakeBody.set(there, start);
+              body.push(there);
+            }
+          });
+      }
+    });
+
+    joinsOf(
+      stepsOf,
+      (there) =>
+        rivered[there] === true
+          ? { river: true }
+          : { river: false, lake: lakeBody.get(there) ?? null },
+      (at) =>
+        source
+          .neighbours(at % width, Math.floor(at / width))
+          .some(([nx, ny]) => {
+            const there = index(nx, ny);
+
+            return there !== null && squares[there]?.unknown === true;
+          }),
+      (at, [dx, dy]) => {
+        const x = at % width,
+          y = Math.floor(at / width),
+          [cu, cv] = layout.centre(x, y),
+          [tu, tv] = layout.centre(x + dx, y + dy);
+
+        return [tu - cu, tv - cv];
+      }
+    ).forEach((steps, at) => stepsOf.set(at, steps));
 
     // Each course to be made, by its ends, as `made` has them: once each between two rivers, by the end that comes first
     //  down the world (or along it, on the same row); to water, a mouth; with neither, a pool.

@@ -367,7 +367,10 @@ const synthetic = (topologyId: Id, shift: number) => {
       riverTops.length >= 1,
       Math.min(...riverTops) > 0.12,
       samples >= 100,
-      white / samples > 0.3,
+      // Over 0.3, but on the staggered grid since rivers joined as trees (#1903): there, these rivers wander into each
+      //  other, so they're one network, and the pieces that joined them off the hills, which had the most rapids,
+      //  aren't made (0.317 to 0.290 of the way); on the others, it's as it was.
+      white / samples > (topologyId === 'staggered-iso' ? 0.28 : 0.3),
     ],
     [true, true, true, true, true, true, true]
   );

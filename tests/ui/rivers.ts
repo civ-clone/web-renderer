@@ -1501,7 +1501,8 @@ ids.forEach((topologyId) =>
 
       const clearing = laid.refresh([lone]);
 
-      // Built on where the river isn't on its own: nothing read again, as no land changes.
+      // Built on where the river isn't on its own: only that square read again, as joined as a tree (#1903), a square
+      //  with rivers either side can be where one rises, and nothing else, as no land changes.
       built.add(key(chain[1]!));
 
       const joined = laid.refresh([chain[1]!]);
@@ -1510,16 +1511,16 @@ ids.forEach((topologyId) =>
       laid.refresh([chain[1]!]);
 
       expect(
-        `${label}: a lone river built on is a pool, read again as changed, and a pond again once cleared; built on in a river that isn't on its own, nothing's read again`,
+        `${label}: a lone river built on is a pool, read again as changed, and a pond again once cleared; built on in a river that isn't on its own, only that square's read again`,
         [
           before,
           building.some(([x, y]) => x === lone[0] && y === lone[1]),
           under,
           clearing.some(([x, y]) => x === lone[0] && y === lone[1]),
           pondOf() !== null,
-          joined,
+          joined.map((square) => key(square)),
         ],
-        [true, true, null, true, true, []]
+        [true, true, null, true, true, [key(chain[1]!)]]
       );
     }
 
@@ -3595,6 +3596,103 @@ ids.forEach((topologyId) => {
     `hex-odd-r, relief seed ${seed}: three river squares each beside the other two and the sea are land, over the sea’s level at their middles and halfway between them, where the sea once ran up their channels`,
     [...middles, ...between].map(([u, v]) => relief.height(u, v) > 0),
     [true, true, true, true, true, true]
+  );
+});
+
+// Rivers join as a river does (#1903): each network of river squares as a tree, with one mouth, into the sea where it
+//  meets it, and joined once to a lake it meets, rather than every square to every one beside it and into every square
+//  of water beside it. Each case on a world of grassland, by how many courses run between two river squares, and how
+//  many run into the sea, or into a lake, by the square each ends in.
+(
+  [
+    // Three squares each beside the other two across a neck of land, the sea either side: a ring, and five mouths.
+    {
+      topologyId: 'hex-odd-r',
+      rivers: [
+        [5, 4],
+        [4, 5],
+        [5, 5],
+      ],
+      sea: (x: number, y: number) => y < 4 || y > 5,
+      lake: () => false,
+      joined: [2, 1, 0],
+    },
+    // A block of four by the coast: a ring, and two mouths.
+    {
+      topologyId: 'square',
+      rivers: [
+        [4, 3],
+        [5, 3],
+        [4, 4],
+        [5, 4],
+      ],
+      sea: (x: number, y: number) => y < 3,
+      lake: () => false,
+      joined: [3, 1, 0],
+    },
+    // A river from the coast inland, past a lake of two squares that two of it are beside.
+    {
+      topologyId: 'square',
+      rivers: [
+        [4, 2],
+        [4, 3],
+        [4, 4],
+        [4, 5],
+        [4, 6],
+      ],
+      sea: (x: number, y: number) => y < 2,
+      lake: (x: number, y: number) => x === 5 && (y === 5 || y === 6),
+      joined: [4, 1, 1],
+    },
+  ] as const
+).forEach(({ topologyId, rivers, sea, lake, joined }) => {
+  const topology = topologyFor({ width, height, topologyId }),
+    layout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    river = (x: number, y: number) =>
+      rivers.some(([rx, ry]) => rx === x && ry === y),
+    relief = createRelief({
+      layout,
+      source: sourceFor(
+        topology,
+        (x, y) =>
+          sea(x, y) || lake(x, y)
+            ? 'Ocean'
+            : river(x, y)
+            ? 'River'
+            : 'Grassland',
+        river
+      ),
+    }),
+    // The square each course ends in.
+    endOf = ({
+      course,
+      u,
+      v,
+    }: {
+      course: { points: number[] };
+      u: number;
+      v: number;
+    }) =>
+      layout.tileAt(
+        u + course.points[STEPS * 2]!,
+        v + course.points[STEPS * 2 + 1]!
+      ),
+    courses = relief
+      .courses()
+      .filter(({ course }) => course.points.some((n) => n !== 0)),
+    between = courses.filter((course) => river(...endOf(course))).length,
+    intoSea = courses.filter((course) => sea(...endOf(course))).length,
+    intoLake = courses.filter((course) => lake(...endOf(course))).length;
+
+  expect(
+    `${topologyId}: ${rivers.length} river squares join as a tree, with one mouth into the sea, and one into a lake they meet: ${joined[0]} courses between them, ${joined[1]} into the sea, ${joined[2]} into a lake`,
+    [between, intoSea, intoLake],
+    joined
   );
 });
 

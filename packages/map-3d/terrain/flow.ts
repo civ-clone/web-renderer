@@ -41,7 +41,8 @@ export const DRAINAGE_CAP = 64;
  * How the rivers of `links` drain (#1572): which way each course flows (`flows`, as `flowsOf` says), and how many river
  *  squares drain through each (`through`), itself and every one upstream of it, each counted once. A square's water
  *  flows into every neighbour a step nearer to where its network drains, so it's counted in each of them, and through a
- *  block of rivers, every square joined to every one beside it, no river's narrower downstream and none counts more
+ *  block of rivers, every square joined to every one beside it (as none is now, its network a tree, `joins.ts`, but
+ *  links passed in still may be), no river's narrower downstream and none counts more
  *  than its network. A network meeting neither the sea nor a lake, which drains to its lowest square by the levels its
  *  courses give their ends, has 1 through each: where it goes is unknown, most likely through squares not yet seen, so
  *  it's no bigger anywhere, and how much drains through each square never hangs on the levels. With `counted` false (as
