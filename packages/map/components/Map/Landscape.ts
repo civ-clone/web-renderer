@@ -145,16 +145,6 @@ const buildCornersTile = (
   return image;
 };
 
-/**
- * The tile's own scenery: land/ocean, irrigation, terrain, improvements,
- * terrain features and goody huts.
- *
- * These were six separate world-sized canvases that the portal composited in
- * this order on every render, even though none of them is ever toggled
- * independently and they only change when a tile changes. Drawing them onto one
- * canvas in the same order is the same picture for a sixth of the memory and a
- * sixth of the compositing.
- */
 // The improvements the map draws by its tileset's own families: any other is drawn from its pack's sprite, where it has
 //  one (`renderStructures`).
 const MAP_IMPROVEMENTS: ReadonlySet<string> = new Set([
@@ -168,6 +158,16 @@ const MAP_IMPROVEMENTS: ReadonlySet<string> = new Set([
   'Road',
 ]);
 
+/**
+ * The tile's own scenery: land/ocean, irrigation, terrain, improvements,
+ * terrain features and goody huts.
+ *
+ * These were six separate world-sized canvases that the portal composited in
+ * this order on every render, even though none of them is ever toggled
+ * independently and they only change when a tile changes. Drawing them onto one
+ * canvas in the same order is the same picture for a sixth of the memory and a
+ * sixth of the compositing.
+ */
 export class Landscape extends TerrainAbstract {
   protected override drawTile(
     tile: Tile,
