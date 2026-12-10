@@ -1713,10 +1713,30 @@ ids.forEach((topologyId) =>
       wetShade = shade(relief.sample(mu, mv)),
       dryShade = shade(dry.sample(mu, mv));
 
+    // Sand on its bends (#1906) no more of the ground in all than without the river, which fades under the cloud
+    //  beside a square never seen: all round every course's middle, a little past its water.
+    const totals = courses.flatMap((placed) => {
+      const [cu, cv] = pointOf(placed, STEPS / 2);
+
+      return [0, 1, 2, 3, 4, 5, 6, 7].map((side) => {
+        const angle = (side * Math.PI) / 4,
+          [pu, pv] = [cu + Math.cos(angle) * 0.12, cv + Math.sin(angle) * 0.12],
+          sum = (each: number[]) => each.reduce((all, n) => all + n, 0);
+
+        return Math.abs(
+          sum(relief.sample(pu, pv).surfaces) - sum(dry.sample(pu, pv).surfaces)
+        );
+      });
+    });
+
     expect(
-      `${label}: a river’s banks are wet, darker than the land without it`,
-      [middle !== undefined, wetShade < dryShade * 0.9],
-      [true, true]
+      `${label}: a river’s banks are wet, darker than the land without it; and where they're sandy, no more of the ground in all`,
+      [
+        middle !== undefined,
+        wetShade < dryShade * 0.9,
+        Math.max(...totals) < 1e-9,
+      ],
+      [true, true, true]
     );
 
     // A Civ1 mouth, from low River terrain, whose channel comes down to the sea's level short of the coast: wherever the

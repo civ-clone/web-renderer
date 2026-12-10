@@ -2954,13 +2954,18 @@ export const createRelief = ({
         wg + (SAND_BANK[1] - wg) * sandy,
         wb + (SAND_BANK[2] - wb) * sandy,
       ],
+      // As much in all as before, which fades under the cloud beside a square never seen.
       surfaces:
         sandy === 0 || land.surfaces.length === 0
           ? land.surfaces
-          : land.surfaces.map(
-              (each, at) =>
-                each * (1 - sandy) + (at === SAND_SURFACE ? sandy : 0)
-            ),
+          : (() => {
+              const total = land.surfaces.reduce((sum, each) => sum + each, 0);
+
+              return land.surfaces.map(
+                (each, at) =>
+                  each * (1 - sandy) + (at === SAND_SURFACE ? sandy * total : 0)
+              );
+            })(),
     };
   };
 
