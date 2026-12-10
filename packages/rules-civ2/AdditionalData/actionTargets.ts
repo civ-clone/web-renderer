@@ -11,6 +11,7 @@ import Pillage from '@civ-clone/base-unit-action-pillage/Pillage';
 import Tile from '@civ-clone/core-world/Tile';
 import TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
 import Unit from '@civ-clone/core-unit/Unit';
+import { canEnter } from '@civ-clone/core-unit/Rules/CanEnter';
 import { cosmic } from '@civ-clone/civ2-rules/data/cosmic';
 import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
 import distance from '@civ-clone/civ2-unit/lib/distance';
@@ -90,7 +91,9 @@ const inSight = (player: Player): Set<Tile> =>
  *
  * Only squares its player has discovered, and the engine's answer only for those it sees now: the engine refuses a drop
  *  onto another player's unit, so asking about a square out of sight would tell the player what is hidden there. A
- *  discovered square out of sight is offered as if empty, and a drop onto a unit there is refused when it's made.
+ *  discovered square out of sight is offered as if empty, and a drop onto a unit there is refused when it's made. A
+ *  square out of sight that no unit may enter at all (`CanEnter`, as a plugin's impassable square) isn't offered: that
+ *  is about the square, not about what stands on it.
  */
 const paradropTargets = (unit: Unit): Tile[] => {
   const from = unit.tile();
@@ -133,8 +136,10 @@ const paradropTargets = (unit: Unit): Tile[] => {
       )
     );
 
-  return candidates.filter(
-    (tile: Tile): boolean => !seen.has(tile) || asked.has(tile)
+  return candidates.filter((tile: Tile): boolean =>
+    seen.has(tile)
+      ? asked.has(tile)
+      : canEnter(unit, tile, from, ruleRegistryInstance)
   );
 };
 
