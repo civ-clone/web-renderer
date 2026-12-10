@@ -653,9 +653,16 @@ export const chordAlong = (course: Course, pu: number, pv: number): number => {
  * Sand on the inside of a river's bends (#1906), where it slows and drops what it carries, as the outside's scoured
  *  (`WIDEN`): none where it bends no more sharply than `from` of as sharply as `RIVER_RADIUS`, all of `share` from
  *  `full` of it; across its water and out from its edge as far as `out`, times how much there is, so a sharp bend's is
- *  a wide bar of it and a gentle one's a strip.
+ *  a wide bar of it and a gentle one's a strip; across its water from none at its middle line, and none at its ends,
+ *  coming in over `ends` of its points.
  */
-export const SAND = { from: 0.3, full: 0.8, share: 0.85, out: 0.16 } as const;
+export const SAND = {
+  from: 0.3,
+  full: 0.8,
+  share: 0.85,
+  out: 0.16,
+  ends: 1.5,
+} as const;
 
 /**
  * The land at (`pu`, `pv`), `height` high, as `course` cuts it, from the middle of the square that made it: down to
@@ -673,7 +680,7 @@ export const cutBy = (
     return [height, 0, 0];
   }
 
-  const [distance, nearest] = nearestOn(course, pu, pv),
+  const [distance] = nearestOn(course, pu, pv),
     along = chordAlong(course, pu, pv),
     // A pond's as far out as its shore is that way round.
     width =
@@ -683,7 +690,7 @@ export const cutBy = (
     floor = bedWidthOf(width),
     wet = 1 - smooth((distance - width) / (FLOOR + BANK / 2)),
     sand = (() => {
-      const bend = course.pond === null ? alongOf(course.bends, nearest) : 0,
+      const bend = course.pond === null ? alongOf(course.bends, along) : 0,
         sharp = smooth(
           (Math.abs(bend) * RIVER_RADIUS - SAND.from) / (SAND.full - SAND.from)
         );
@@ -692,15 +699,31 @@ export const cutBy = (
         return 0;
       }
 
-      const [nu, nv, du, dv] = pointAlong(course, nearest),
-        // Which side of it the point's on: to its left over 0, as a bend is.
-        side = du * (pv - nv) - dv * (pu - nu);
+      // Which way it runs there, from half a point before to half a point after, which turns smoothly round a bend, as
+      //  the way each piece between two points runs doesn't.
+      const [nu, nv] = pointAlong(course, along),
+        [au, av] = pointAlong(course, Math.min(STEPS, along + 0.5)),
+        [bu, bv] = pointAlong(course, Math.max(0, along - 0.5)),
+        du = au - bu,
+        dv = av - bv,
+        length = Math.hypot(du, dv),
+        // How far to the inside of the bend the point is from its middle line, across it, by how far along it is
+        //  (`chordAlong`), which, unlike the nearest point, doesn't jump from one side of a bend to the other: to its left over 0, as a
+        //  bend is, and the other way round where it bends right.
+        inside =
+          length === 0
+            ? 0
+            : ((du * (pv - nv) - dv * (pu - nu)) / length) * Math.sign(bend);
 
-      return side * bend > 0
-        ? SAND.share *
-            sharp *
-            (1 - smooth((distance - width) / (SAND.out * sharp)))
-        : 0;
+      // From none at its middle line to all at its water's edge, so there's no edge to it under the water; and none at
+      //  its ends, a square's middle, past which which side's the inside's not told by the way it runs.
+      return (
+        SAND.share *
+        sharp *
+        smooth(inside / width) *
+        smooth(Math.min(along, STEPS - along) / SAND.ends) *
+        (1 - smooth((distance - width) / (SAND.out * sharp)))
+      );
     })();
 
   if (distance >= floor + BANK) {

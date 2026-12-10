@@ -3484,8 +3484,47 @@ ids.forEach((topologyId) => {
     course.levels = course.widths.map(() => 0.05);
   });
 
+  // No step in its sand anywhere round it, across its water, by its ends or behind them: from point to point a little
+  //  apart, on courses bent as sharply as they come, one leaving the way it's going (a spring's), one wide.
+  const spacing = 0.0025,
+    stepIn = (course: typeof bent): number => {
+      let most = 0;
+
+      for (let pu = -0.35; pu <= 1.35; pu += spacing) {
+        let last: number | null = null;
+
+        for (let pv = -0.45; pv <= 0.45; pv += spacing) {
+          const sand = cutBy(course, pu, pv, 0.1)[2],
+            left = cutBy(course, pu - spacing, pv, 0.1)[2];
+
+          most = Math.max(
+            most,
+            Math.abs(sand - left),
+            last === null ? 0 : Math.abs(sand - last)
+          );
+          last = sand;
+        }
+      }
+
+      return most;
+    },
+    seams = [
+      bent,
+      courseFrom(1, 1, 1, 0, {
+        seed: 1,
+        start: way(RIVER_TURN),
+        end: way(RIVER_TURN),
+        widths: [0.11, 0.11],
+      }),
+      courseFrom(2, 1, 1, 0, { seed: 4, end: way(RIVER_TURN) }),
+    ].map((course) => {
+      course.levels = course.widths.map(() => 0.05);
+
+      return stepIn(course);
+    });
+
   expect(
-    'a river’s wider round a sharp bend than along a straight run, as wide at its ends either way; a mouth’s and a pool’s as they were; sand on the inside of a sharp bend by the water, not the outside, nor by a straight run',
+    'a river’s wider round a sharp bend than along a straight run, as wide at its ends either way; a mouth’s and a pool’s as they were; sand on the inside of a sharp bend by the water, not the outside, nor by a straight run, with no step in it anywhere',
     [
       Math.abs(bent.bends[STEPS / 2]!) * RIVER_RADIUS > SAND.full,
       bent.widths[STEPS / 2]! > straight.widths[STEPS / 2]! + RIVER_WIDTH * 0.1,
@@ -3495,6 +3534,8 @@ ids.forEach((topologyId) => {
       sandAt(bent, inward) > SAND.share * 0.5,
       sandAt(bent, -inward),
       sandAt(straight, 1) + sandAt(straight, -1),
+      // A ramp at its steepest changes by about 0.045 this far apart, and a step by 0.14 to 0.7.
+      seams.every((most) => most < 0.07),
     ],
     [
       true,
@@ -3505,6 +3546,7 @@ ids.forEach((topologyId) => {
       true,
       0,
       0,
+      true,
     ]
   );
 }

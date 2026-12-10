@@ -6,7 +6,7 @@
 
 import { RiverPath } from '../terrain/relief';
 import { BRIDGE, riverNear } from './overlayMesh';
-import { MOST_WIDENED, RIVER_WIDTH, RIVER_WIDTHS } from '../terrain/rivers';
+import { RIVER_WIDTH, RIVER_WIDTHS } from '../terrain/rivers';
 
 /**
  * How far a route's middle keeps from a river's, across it, where there's room: past where a bridge's deck still
@@ -62,13 +62,13 @@ const CLEAR_PIECES = 24;
 
 /**
  * How far (`u`, `v`) is off `river`'s water, as though it were `RIVER_WIDTH` wide there: less where it's wider. A
- *  mouth's flare past the widest river, widened as much as one is round a bend (`MOST_WIDENED`), by its middle line,
- *  as it's no wider than it was.
+ *  mouth's flare past the widest river, by its middle line, as it's no wider than it was; not a river's, widened round
+ *  a bend (`WIDEN`), which a mouth's told from by `RiverPath#mouth`, where it's said.
  */
 export const offTheWater = (river: RiverPath, u: number, v: number): number => {
   const [distance, width] = riverNear(river, u, v);
 
-  return width > RIVER_WIDTHS.widths.at(-1)! * MOST_WIDENED + 1e-9
+  return river.mouth !== false && width > RIVER_WIDTHS.widths.at(-1)! + 1e-9
     ? distance
     : distance - (Math.max(width, RIVER_WIDTH) - RIVER_WIDTH);
 };

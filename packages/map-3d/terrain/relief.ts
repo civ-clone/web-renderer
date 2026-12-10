@@ -166,6 +166,8 @@ export type RiverPath = {
   levels: readonly number[];
   // A pond's shore round its point (`pondShore`), how far out each way round; none for the rest.
   pond?: readonly number[] | null;
+  // Whether it's a mouth, its far end in the sea, opening out as it comes to the coast (`FLARE`).
+  mouth?: boolean;
   // Which way it flows (`terrain/flow.ts`): 1 along its points, -1 back along them, 0 (or none given) still.
   flow?: number;
 };
@@ -3026,6 +3028,7 @@ export const createRelief = ({
           widths: course.widths,
           levels: course.levels,
           pond: course.pond,
+          mouth: course.mouth,
           flow: flowOf.get(course) ?? 0,
         };
       });
