@@ -625,6 +625,28 @@ const unitMoves = (state: GameState, id: string): number | undefined =>
     queuedIds() === 'Tile-2'
   );
 
+  // #1819: a plugin's field on a rival's city, such as its religion, that a plugin's map layer draws.
+  state.applyPatches([
+    sent('City-2', { ...rivalCity('City-2'), religion: { follows: 'Islam' } }),
+  ]);
+
+  check(
+    "a rival's city with a plugin's field changed queues its square",
+    queuedIds() === 'Tile-2'
+  );
+
+  state.applyPatches([
+    sent('City-2', { ...rivalCity('City-2'), religion: { follows: 'Islam' } }),
+  ]);
+
+  check(
+    "a rival's city sent again unchanged, plugin's field and all, queues nothing",
+    queuedIds() === ''
+  );
+
+  state.applyPatches([sent('City-2', rivalCity('City-2'))]);
+  queuedIds();
+
   // M2c: what your city's squares yield it (Civ2's `squareYields`) changes, a Harbour say: the squares it works are
   //  drawn again, as their yield icons show it; sent again the same, only its own square, for its banner.
   const yielding = (food: number): PlainObject => ({
