@@ -643,6 +643,25 @@ if (share(3)) {
       [improvementFits(1), improvementFits(0.65), improvementFits(0.5)],
       [[1, 0.85, 0.7], [1, 0.85], [1]]
     );
+
+    // The largest look there is, a palace half as large again, on an empty, flat square: drawn at its full size, as
+    //  there's room for it further out than a smaller one's tried.
+    lookUpPluginImprovements((type) =>
+      type === 'HolySite' ? { like: 'Palace', scale: 1.5 } : undefined
+    );
+
+    const flat = place(17, 3, { height: () => 0.1 }),
+      [, , largest] = layOverlay(
+        overlayFor(square(['HolySite'], { terrain: 'Plains' }), [])!,
+        flat,
+        soup()
+      ).taken[0] ?? [NaN, NaN, NaN];
+
+    expect(
+      "the largest look a plugin's tile improvement may have is drawn at its full size on an empty, flat square",
+      largest,
+      Math.hypot(0.16 * 1.5, 0.1 * 1.5) / 2
+    );
   } finally {
     lookUpPluginImprovements(() => undefined);
   }
