@@ -1325,6 +1325,12 @@ How plants are placed:
     as changed, as joined as a tree a square with rivers either side can be where one rises (a spring, #1590). No Wonder stands in a pond: its square's taken, so one that
     prefers a river finds another; the land's read again before Wonders are, and a pond's in what they're worked out
     again for (`Land#printOf`). A square never seen joins nothing.
+  - **Bends** (#1906): each course knows how sharply it bends at each point (`Course#bends`, `bendsOf`). It's wider
+    round a sharp bend, by up to `WIDEN.bend` of its width, and wider or narrower as its own, by up to `WIDEN.wobble`,
+    most halfway and not at all at its ends, so courses meeting at a square's middle are as wide as each other; a
+    mouth and a pool aren't. Routes beside it keep off it as far as `MOST_WIDENED` wide (`overlay/banks.ts`). On the
+    inside of a sharp bend, its bank's sand rather than wet mud (`SAND`, `cutBy`'s third value): pale, and the ground's
+    sand surface, from its water out as far as `SAND.out` the sharper it bends.
   - **Ponds** (#1509): a river on its own is a pond round its square's middle (`POND`, `pondShore`): its shore about
     0.3 out, lobed two, three and four times round its own way, as much as 0.22 of that either way, never nearer than
     a pool's. Its land's cut to its bed as far out as its shore is each way round, and its bed and bank past that, as a

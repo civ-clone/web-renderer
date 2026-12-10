@@ -221,6 +221,9 @@ export const SEA_FLOOR_FADE = 0.01;
 // A river's banks, wet: darker, muddy, and how much of it they take at the water's edge; and over how far they fade out
 //  as the land comes down to the sea's level, where the sea's drawn.
 const WET_BANK = linear('#3e4630'),
+  // And on the inside of a bend, sand (`SAND`): pale, as a desert's, a little greyer for the water it's under.
+  SAND_BANK = linear('#b5a47a'),
+  SAND_SURFACE = SURFACES.indexOf('sand'),
   WET_SHARE = 0.55,
   WET_FADE = 0.0002;
 
@@ -2906,10 +2909,11 @@ export const createRelief = ({
 
     const [ou, ov] = layout.centre(x0, y0);
     let cut = land.height,
-      wet = 0;
+      wet = 0,
+      sand = 0;
 
     through.forEach((course, which) => {
-      const [height, wetness] = cutBy(
+      const [height, wetness, sandiness] = cutBy(
         course,
         u - ou + (makers[which * 2] ?? 0),
         v - ov + (makers[which * 2 + 1] ?? 0),
@@ -2918,9 +2922,10 @@ export const createRelief = ({
 
       cut = Math.min(cut, land.unseen ? Math.max(0, height) : height);
       wet = Math.max(wet, wetness);
+      sand = Math.max(sand, sandiness);
     });
 
-    if (wet === 0 && cut === land.height) {
+    if (wet === 0 && sand === 0 && cut === land.height) {
       return land;
     }
 
@@ -2928,17 +2933,32 @@ export const createRelief = ({
     //  comes down the last `WET_FADE` to the sea's level, which a river's bed only comes down to within a thousandth or
     //  so of the sea's.
     const dry = Math.max(0, Math.min(1, cut / WET_FADE)),
-      share = wet * WET_SHARE * dry * dry * (3 - 2 * dry),
-      [red, green, blue] = land.colour;
+      fade = dry * dry * (3 - 2 * dry),
+      // Sand where it's sandy, and wet mud on what's left of the bank.
+      sandy = sand * fade,
+      share = wet * WET_SHARE * fade * (1 - sandy),
+      [red, green, blue] = land.colour,
+      [wr, wg, wb] = [
+        red + (WET_BANK[0] - red) * share,
+        green + (WET_BANK[1] - green) * share,
+        blue + (WET_BANK[2] - blue) * share,
+      ];
 
     return {
       ...land,
       height: cut,
       colour: [
-        red + (WET_BANK[0] - red) * share,
-        green + (WET_BANK[1] - green) * share,
-        blue + (WET_BANK[2] - blue) * share,
+        wr + (SAND_BANK[0] - wr) * sandy,
+        wg + (SAND_BANK[1] - wg) * sandy,
+        wb + (SAND_BANK[2] - wb) * sandy,
       ],
+      surfaces:
+        sandy === 0 || land.surfaces.length === 0
+          ? land.surfaces
+          : land.surfaces.map(
+              (each, at) =>
+                each * (1 - sandy) + (at === SAND_SURFACE ? sandy : 0)
+            ),
     };
   };
 
