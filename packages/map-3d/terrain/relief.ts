@@ -91,6 +91,9 @@ export type ReliefSource = {
   // Whether the square at (`x`, `y`) has what a pond would be under built on it: a city, its fields, a fort, a mine, a
   //  goody hut. A river on its own there is a pool, not a pond (`POND`). None where it's not given.
   builtAt?(x: number, y: number): boolean;
+  // Whether the land of the square at (`x`, `y`) is levelled (`levelled`): a game's plugin's natural wonder stands on
+  //  it, filling it, which its relief would bury. None where it's not given.
+  levelledAt?(x: number, y: number): boolean;
   // Where a city on the square at (`x`, `y`) has its quay (`quayOf`): the neighbour across an edge, by offset, its
   //  street runs down to the sea at, where its harbour's cut into the land (`HARBOUR_CUT`, #1467). None where there's
   //  no city, no sea beside it, or its quay's on a corner, which has room for its docks as it is; or it's not given.
@@ -168,6 +171,19 @@ export type RiverPath = {
 // How much of a peak's height is its own, weighted by the square of its weight: the rest is in the blend with its
 //  neighbours.
 const PEAK_SHARE = 0.65;
+
+/**
+ * The relief of land levelled for what fills its square (`ReliefSource#levelledAt`), from its terrain's: gentle swells,
+ *  no higher nor rougher than a plain's, so no peak, knoll, dune or pool rises through what stands there, and it joins
+ *  no range; blended into its neighbours' at its edges as any square's is.
+ */
+export const LEVELLED = { base: 0.03, roughness: 0.015 } as const;
+
+export const levelled = (relief: Relief): Relief => ({
+  base: Math.min(relief.base, LEVELLED.base),
+  roughness: Math.min(relief.roughness, LEVELLED.roughness),
+  shape: 'rolling',
+});
 
 // A CSS hex colour as linear red, green and blue, for the renderer's lighting.
 const linear = (hex: string): [number, number, number] => {
@@ -921,6 +937,11 @@ export const createRelief = ({
           // Built on, or not, where it's a swamp's: only there, as its pools are drawn in.
           builtPools(x, y, name) ? ' built' : ''
         }${
+          // Levelled, or not, for what fills it, on land.
+          !source.waterAt(x, y) && source.levelledAt?.(x, y) === true
+            ? ' levelled'
+            : ''
+        }${
           // A city's quay, where its harbour's cut.
           (() => {
             const quay = source.quayAt?.(x, y) ?? null;
@@ -1020,8 +1041,11 @@ export const createRelief = ({
         peak = peakOf(x, y, seed);
 
       if (!water[at]) {
+        const flat = !unknown && source.levelledAt?.(x, y) === true,
+          relief = flat ? levelled(entry.relief) : entry.relief;
+
         return {
-          relief: entry.relief,
+          relief,
           colour: linear(entry.colour),
           surface: SURFACES.indexOf(entry.surface),
           water: false,
@@ -1029,10 +1053,10 @@ export const createRelief = ({
           unknown,
           peak,
           knolls:
-            entry.relief.shape === 'knolls'
+            relief.shape === 'knolls'
               ? knollsOf(x, y, seed, insides[y & 1] ?? 0)
               : [],
-          built: !unknown && builtPools(x, y, names[at] ?? ''),
+          built: !unknown && !flat && builtPools(x, y, names[at] ?? ''),
           quay: unknown ? null : source.quayAt?.(x, y) ?? null,
         };
       }

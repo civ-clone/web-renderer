@@ -5,7 +5,8 @@
 //    and to sea level further from it, and is flat at sea level with nothing seen beside it;
 //  - a mountain's peak stays in its own square;
 //  - the sea is shallow at the shore and deep further out;
-//  - a square changed changes the land near it, and nowhere else.
+//  - a square changed changes the land near it, and nowhere else;
+//  - land levelled for a natural wonder (`levelledAt`) has no peak, knoll or range through it, and no step at its edge.
 
 import topologyFor, { Topology } from '@civ-clone/ui-client/lib/topologyFor';
 import groundLayoutFor, { GroundLayout } from '@civ-clone/ui-map-3d/layouts';
@@ -27,6 +28,7 @@ import createRelief, {
   dunesOf,
   POOLS,
   ICE,
+  LEVELLED,
 } from '@civ-clone/ui-map-3d/terrain/relief';
 import { WIND } from '@civ-clone/ui-map-3d/wind';
 import { CLOUD_HEIGHT } from '@civ-clone/ui-map-3d/water';
@@ -2513,6 +2515,174 @@ ids.forEach((topologyId) => {
       ),
     ],
     [true, true, true, true, true, true, []]
+  );
+});
+
+// Land levelled for a game's plugin's natural wonder (`ReliefSource#levelledAt`, `levelled`): in a block of mountains,
+//  its middle levelled is no peak, and no range's ridge reaches into it; a hill's levelled has no knolls; and it's
+//  blended into the peaks round it with no step at its edges, on every grid. Levelled at sea, it's as it was. Levelled
+//  later, the square's read again, and the land's as one levelled from the first.
+ids.forEach((topologyId) => {
+  const topology = topologyFor({ width, height, topologyId }),
+    layout: GroundLayout = groundLayoutFor({
+      width,
+      height,
+      topologyId,
+      wrapsY: topology.wrapsY(),
+    }),
+    // Mountains round (5, 5), Hills round (9, 5), sea at the left.
+    terrainAt = (x: number, y: number): string =>
+      x <= 1
+        ? 'Ocean'
+        : Math.abs(x - 5) <= 1 && Math.abs(y - 5) <= 1
+        ? 'Mountains'
+        : Math.abs(x - 9) <= 1 && Math.abs(y - 5) <= 1
+        ? 'Hills'
+        : 'Grassland',
+    flattened = new Set(['5,5', '9,5', '0,5']),
+    // With the edges hills' ridges cross (`HILL_RIDGES`), as a game's has them.
+    withEdges = (
+      levelledAt: (x: number, y: number) => boolean
+    ): ReliefSource => ({
+      ...sourceFor(topology, terrainAt),
+      edgeNeighbours: (x, y) =>
+        topology
+          .edgeDirections()
+          .map((direction) => topology.neighbour(x, y, direction))
+          .filter((square): square is [number, number] => square !== null),
+      levelledAt,
+    }),
+    made = (levelled: boolean) =>
+      createRelief({
+        layout,
+        source: withEdges((x, y) => levelled && flattened.has(`${x},${y}`)),
+      }),
+    plain = made(false),
+    flat = made(true),
+    // The same land with grassland where it's levelled, whose relief is a levelled one's (`LEVELLED`): no range nor
+    //  hills' ridge joins it.
+    grassed = createRelief({
+      layout,
+      source: {
+        ...withEdges(() => false),
+        terrainAt: (x, y) =>
+          flattened.has(`${x},${y}`) && x > 1 ? 'Grassland' : terrainAt(x, y),
+      },
+    }),
+    // Points within `reach` of the square's middle, on a lattice.
+    near = ([x, y]: [number, number], reach: number) => {
+      const [cu, cv] = layout.centre(x, y),
+        points: [number, number][] = [];
+
+      for (let du = -reach; du <= reach + 1e-9; du += reach / 6) {
+        for (let dv = -reach; dv <= reach + 1e-9; dv += reach / 6) {
+          points.push([cu + du, cv + dv]);
+        }
+      }
+
+      return points;
+    },
+    highest = (relief: ReliefMap, square: [number, number], reach = 0.3) =>
+      Math.max(...near(square, reach).map(([u, v]) => relief.height(u, v))),
+    squares: [number, number][] = [];
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      squares.push([x, y]);
+    }
+  }
+
+  // Levelled only once it's said to be: the same land, read again, as one levelled from the first.
+  let now = false;
+
+  const later = createRelief({
+      layout,
+      source: withEdges((x, y) => now && flattened.has(`${x},${y}`)),
+    }),
+    unchanged = later.refresh([[5, 5]]);
+
+  now = true;
+
+  const reread = later.refresh([
+      [5, 5],
+      [9, 5],
+    ]),
+    levelledLand = squares.every(([x, y]) =>
+      near([x, y], 0.45).every(
+        ([u, v]) => later.height(u, v) === flat.height(u, v)
+      )
+    ),
+    // The mountains beside the levelled mountain, whose ranges join it, or did, and the hills across the levelled
+    //  hill's edges, whose ridges cross them, or did: read again with them.
+    besides = (reported: [number, number][]) =>
+      [
+        ...source
+          .neighbours(5, 5)
+          .filter(([nx, ny]) => terrainAt(nx, ny) === 'Mountains'),
+        ...source.edgeNeighbours!(9, 5).filter(
+          ([nx, ny]) => terrainAt(nx, ny) === 'Hills'
+        ),
+      ].every(([nx, ny]) =>
+        reported.some(([rx, ry]) => rx === nx && ry === ny)
+      ),
+    source = withEdges(() => false);
+
+  // And unlevelled again: as it was, and its neighbours read again too.
+  now = false;
+
+  const unlevelled = later.refresh([
+    [5, 5],
+    [9, 5],
+  ]);
+
+  expect(
+    `${topologyId}: land levelled for a natural wonder: no peak nor range in a mountain's, no knolls in a hill's, no step at its edges, as it was at sea, and read again, with the mountains and hills beside it, once it's levelled and once it's not`,
+    [
+      highest(plain, [5, 5]) > 0.4,
+      // Low at its middle, rising only towards its edges into the peaks round it.
+      flat.height(...layout.centre(5, 5)) < LEVELLED.base + 0.06 &&
+        highest(flat, [5, 5], 0.15) < 0.2,
+      highest(flat, [9, 5], 0.4) < terrainEntry('Hills').relief.base,
+      // Its land, and all round it, as if it were grassland: no range's ridge nor hills' ridge reaches into it.
+      squares.every(([x, y]) =>
+        near([x, y], 0.45).every(
+          ([u, v]) => flat.height(u, v) === grassed.height(u, v)
+        )
+      ),
+      // The mountains beside it keep their peaks.
+      highest(flat, [4, 4]) > 0.4,
+      stepsIn(flat, layout, squares, () => false).slice(0, 3),
+      seamsIn(flat, layout).slice(0, 3),
+      near([0, 5], 0.4).every(
+        ([u, v]) => flat.height(u, v) === plain.height(u, v)
+      ),
+      unchanged,
+      reread.some(([x, y]) => x === 5 && y === 5),
+      levelledLand,
+      besides(reread),
+      besides(unlevelled),
+      squares.every(([x, y]) =>
+        near([x, y], 0.45).every(
+          ([u, v]) => later.height(u, v) === plain.height(u, v)
+        )
+      ),
+    ],
+    [
+      true,
+      true,
+      true,
+      true,
+      true,
+      [],
+      [],
+      true,
+      [],
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]
   );
 });
 

@@ -315,6 +315,9 @@ class Land {
             naturalWonderOf(tile) !== null
           );
         },
+        // A game's plugin's natural wonder's land, levelled, so what fills it, its look or a set's model of it, isn't
+        //  buried in a mountain's peak or a hill's knolls.
+        levelledAt: (x, y) => naturalWonderOf(world.get(x, y)) !== null,
         // Where a city's quay is, as its docks find it (`quayOf`, from the sea squares beside it), where its harbour's
         //  cut into the land (#1467), across an edge: any coastal city's, with a Harbour or not, hidden with the towns
         //  or not, as the land's the same either way and gives none of that away; kept from before a battle or the
