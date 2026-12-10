@@ -637,7 +637,7 @@ const check = async (): Promise<void> => {
     [['set', 'mixed', true, drawn(asPlayed)], [], []]
   );
   expect(
-    "and so the original's defender for a new city runs, and each other enhanced rule in place of the original's",
+    "and so the best defender for a new city runs, and each other enhanced rule in place of the original's",
     running(),
     inForce(asPlayed)
   );
