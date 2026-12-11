@@ -20,11 +20,13 @@ import Build from '@civ-clone/core-city-build/Rules/Build';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import civilopediaData, {
   effectsOf,
+  yieldGroupOf,
   onSquaresTogether,
   unavailableBuildItems,
 } from '@civ-clone/ui-worker-client/lib/civilopedia';
 import { Desert, Grassland } from '@civ-clone/civ1-world/Terrains';
 import { Food, Production } from '@civ-clone/civ1-world/Yields';
+import Yield from '@civ-clone/core-yield/Yield';
 import { Road } from '@civ-clone/civ1-world/TileImprovements';
 import { CivilopediaEntry } from '@civ-clone/ui-protocol/civilopedia';
 import requirementsData from '@civ-clone/ui-worker-client/lib/requirements';
@@ -442,16 +444,40 @@ const check = async (): Promise<void> => {
           class: 'CityImprovementMaintenanceGold',
           name: 'CityImprovementMaintenanceGold',
           entry: false,
+          // Its group, by which the page shows Gold's icon by it (#1936).
+          yield: 'Gold',
         },
         value: 1,
       },
       {
         type: 'yield_percent',
-        yield: { class: 'Research', name: 'Research', entry: false },
+        yield: {
+          class: 'Research',
+          name: 'Research',
+          entry: false,
+          yield: 'Research',
+        },
         value: 0.5,
         of: 'base',
       },
     ]
+  );
+  // A class's group of yields (#1936): itself for a yield straight from `Yield`, its ancestor that is for one further
+  //  down, and none for anything else, a class made an instance of `Yield` by hand included.
+  const handMade = function HandMade() {};
+
+  handMade.prototype = Object.create(Yield.prototype);
+
+  expect(
+    'a yield’s group is the yield of its own it extends; nothing else has one',
+    [
+      yieldGroupOf(Food),
+      yieldGroupOf(Yield),
+      yieldGroupOf(Musketman),
+      yieldGroupOf(() => null),
+      yieldGroupOf(handMade),
+    ],
+    ['Food', null, null, null, null]
   );
   expect(
     'a Temple makes one more content with Mysticism',

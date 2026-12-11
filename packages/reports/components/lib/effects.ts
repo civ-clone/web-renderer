@@ -6,6 +6,7 @@
 //  a positive one, and an effect with no wording for its context is left out, and logged once. The fields that
 //  qualify an effect (`needs`, `replaces`, `from`…) each add a clause of their own.
 import {
+  CivilopediaClass,
   CivilopediaEffect,
   CivilopediaEffectValue,
   CivilopediaKind,
@@ -32,9 +33,7 @@ export const clauses: string[] = [
   'atLeast',
 ];
 
-const isClass = (
-  value: CivilopediaEffectValue
-): value is { class: string; name: string; entry?: boolean } =>
+const isClass = (value: CivilopediaEffectValue): value is CivilopediaClass =>
   value !== null &&
   typeof value === 'object' &&
   !Array.isArray(value) &&
@@ -48,6 +47,41 @@ const list = (items: string[], key: string): string =>
         last: items[items.length - 1],
         interpolation: { escapeValue: false },
       });
+
+// A class with no entry (a yield, a trait) by its own wording, under its save key or its class name, which differ for
+//  some (`GoldYield`, `Gold`), and otherwise by its class name; a class with one, as a link to it.
+const saidClass = (
+  value: CivilopediaClass,
+  entries: EntriesByKey,
+  wording: string | null
+): string =>
+  value.entry !== false && entries.has(value.class)
+    ? classLink(value.class, entries)
+    : escape(
+        t(
+          [
+            ...(wording === null
+              ? []
+              : [`${wording}.${value.class}`, `${wording}.${value.name}`]),
+            `Civilopedia.class.${value.class}`,
+            `Civilopedia.class.${value.name}`,
+          ],
+          {
+            defaultValue: value.name,
+          }
+        )
+      );
+
+/**
+ * A yield as words with its icon before them (#1936), as the city screen shows it: marked for the page to draw the
+ *  icon of its group in (`drawYieldIcons`), as a plugin's text can mark a yield it names the same way.
+ */
+export const yieldNamed = (value: CivilopediaClass, html: string): string =>
+  value.yield === undefined
+    ? html
+    : `<span class="civilopedia-yield" data-yield-icon="${escape(
+        value.yield
+      )}">${html}</span>`;
 
 // A field as words: a class as a link to its entry, a list of them as "a, b and c" (or "a or b", for what it needs
 //  one of), a number or word as it is.
@@ -63,25 +97,8 @@ const said = (
     return null;
   }
 
-  // A class with no entry (a yield, a trait) by its own wording, under its save key or its class name, which
-  //  differ for some (`GoldYield`, `Gold`), and otherwise by its class name.
   if (isClass(value)) {
-    return value.entry !== false && entries.has(value.class)
-      ? classLink(value.class, entries)
-      : escape(
-          t(
-            [
-              ...(wording === null
-                ? []
-                : [`${wording}.${value.class}`, `${wording}.${value.name}`]),
-              `Civilopedia.class.${value.class}`,
-              `Civilopedia.class.${value.name}`,
-            ],
-            {
-              defaultValue: value.name,
-            }
-          )
-        );
+    return yieldNamed(value, saidClass(value, entries, wording));
   }
 
   if (Array.isArray(value)) {

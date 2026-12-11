@@ -54,6 +54,11 @@ export interface CivilopediaClass {
   name: string;
   /** Whether the class is the one an entry is about: another kind's class can share its key (the Trade yield, Trade). */
   entry?: boolean;
+  /**
+   * For a yield, the group of yields it's one of (#1936), by which the page shows its icon: `Gold` for a city
+   *  improvement's upkeep in gold, as for Gold itself.
+   */
+  yield?: string;
 }
 
 export type CivilopediaEffectValue =

@@ -1,6 +1,7 @@
 import Civilopedia, {
   entryHtml,
   loadCivilopedia,
+  drawYieldIcons,
 } from '@civ-clone/ui-reports/components/Civilopedia';
 import { CivilopediaKind } from '@civ-clone/ui-protocol/civilopedia';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -39,6 +40,9 @@ export const entryDetails = (
     )}<p class="ui-choice-entry-more"><a href="#" class="civilopedia-link" data-key="${escape(
       entry.key
     )}">${t('ChoiceWindow.civilopedia')}</a></p>`;
+
+    // Each yield it names with its icon (#1936), as in the Civilopedia.
+    drawYieldIcons(details);
 
     return h(details, {
       click: (event: Event) => {
