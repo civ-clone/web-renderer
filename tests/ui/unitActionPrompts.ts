@@ -817,19 +817,40 @@ const latest = () => {
 
     expect('and nothing for now sends nothing', orderSent.length, 1);
 
-    chooseUnitAction(
-      missionary({}),
-      [action('Move', {}, otherCityTile), spread],
-      record
-    );
+    // Its own city, which it can move into.
+    const ownCityTile = {
+        id: 'tile-own',
+        city: { name: 'Rome', originalPlayer: roman(0).player },
+        units: [],
+      },
+      intoOwn = [
+        action('Move', {}, ownCityTile),
+        action('SpreadReligion', {}, ownCityTile),
+      ],
+      before = document.querySelectorAll('dialog').length;
+
+    chooseUnitAction(missionary({}), intoOwn, record);
 
     expect(
       'where moving that way moves first, as into its own city, it moves, without asking',
-      orderSent.slice(-1),
-      ['Move tile-other']
+      [document.querySelectorAll('dialog').length, orderSent.slice(-1)],
+      [before, ['Move tile-own']]
     );
 
     orderSent.pop();
+
+    openArrivalWindow(missionary({}), intoOwn, record, { halted: true });
+
+    expect(
+      'but a GoTo the engine stopped beside it is asked',
+      [shown().title, shown().options],
+      [
+        'What will your Missionary do at Rome?',
+        ['Move', 'Spread religion', 'Nothing for now'],
+      ]
+    );
+
+    choose('nothing');
 
     chooseUnitAction(missionary({}), [spread], record);
 

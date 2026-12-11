@@ -523,7 +523,10 @@ export const performWithPrompts = (
 export const openArrivalWindow = (
   unit: UnitData,
   actionsOnTile: UnitAction[],
-  perform: Perform
+  perform: Perform,
+  // Whether it's the end of a GoTo the engine stopped short of the square, beside the choice there, rather than a move
+  //  the player is making: a neighbour order is offered there whatever moving that way would do first.
+  { halted = false }: { halted?: boolean } = {}
 ): Window | ChoiceList | null => {
   const treaty = actionsOnTile.find((action) => nameOf(action) === 'SneakMove');
 
@@ -624,13 +627,17 @@ export const openArrivalWindow = (
   // An order for the square, not a move into it (`neighbourOrders`), where it's what moving that way would do: a choice,
   //  so it isn't done without a word, alongside whatever else is offered there, or nothing, which leaves the unit where
   //  it is. Where moving that way does something else first, such as moving into one of the player's own cities, it does
-  //  that, and the order is its button's and key's.
+  //  that, and the order is its button's and key's; but a GoTo the engine stopped beside it (`halted`) is offered the
+  //  choice, as it would otherwise stop there with nothing said.
   const orders = actionsOnTile.filter((action) =>
       neighbourOrders.has(nameOf(action))
     ),
     first = actionsOnTile.find((action) => action._ !== 'AbortMove');
 
-  if (orders.length > 0 && first !== undefined && orders.includes(first)) {
+  if (
+    orders.length > 0 &&
+    (halted || (first !== undefined && orders.includes(first)))
+  ) {
     const offered = actionsOnTile.filter((action) => action._ !== 'AbortMove'),
       { city } = orders[0]!.to,
       label = (action: UnitAction): string =>
