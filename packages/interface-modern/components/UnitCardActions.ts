@@ -197,7 +197,7 @@ export class UnitCardActions extends Element {
         //  beside the unit is asked for by name, and its windows are opened once its square is known (`orderNeighbour`).
         actionButton.addEventListener('click', () =>
           isNeighbourOrder(unit, action)
-            ? this.#act(unit.id, action._)
+            ? this.#act(unit.id, nameOf(action))
             : performWithPrompts(unit, action, actions, (chosen) =>
                 this.#act(unit.id, chosen._, chosen.choice)
               )

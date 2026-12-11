@@ -26,7 +26,12 @@ import unitMenuActions from '@civ-clone/ui-hud/lib/unitMenuActions';
 import chooseNeighbourTarget from '@civ-clone/ui-hud/lib/neighbourOrders';
 import ActiveUnitController from '@civ-clone/ui-game/ActiveUnitController';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
-import { neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
+import {
+  buttonActions,
+  isNeighbourOrder,
+  nameOf,
+  neighbourOrders,
+} from '@civ-clone/ui-client/lib/unitActions';
 import i18next from 'i18next';
 
 const failures: string[] = [];
@@ -924,53 +929,189 @@ const latest = () => {
     // The active unit's controller: its button sends it to the one square, or to the one chosen, while the unit is still
     //  active and still offered it there.
     {
-      const controllerSent: unknown[] = [],
+      const controllerFor = (active: UnitData) => {
+          const sent: string[] = [],
+            controller = new ActiveUnitController({
+              arrivalClosed: () => {},
+              data: () => ({ player: { units: [active] } } as any),
+              haltedUnits: new HaltedUnits(),
+              map: { setActiveUnit() {}, showActiveUnit() {} },
+              options: {
+                get: (key: string, defaultValue: any = null) => defaultValue,
+              },
+              portal: {
+                isVisible: () => true,
+                render: () => {},
+                setCenter: () => {},
+              },
+              scheduleRender: () => {},
+              showUnitDetails: () => {},
+              transport: {
+                send: ((name: string, message: any) => {
+                  if (name === 'action') {
+                    sent.push(`${message.unitAction} ${message.target}`);
+                  }
+                }) as any,
+              },
+              world: {
+                get: () => null,
+                tiles: () => [],
+                topology: () => topologyFor({ width: 21, height: 1 }),
+              },
+            } as any);
+
+          controller.next([{ _: 'ActiveUnit', value: active } as any], false);
+
+          return { controller, sent };
+        },
         both = missionary({
           e: [spread],
           w: [action('SpreadReligion', {}, otherCityTile)],
-        }),
-        controller = new ActiveUnitController({
-          arrivalClosed: () => {},
-          data: () => ({ player: { units: [both] } } as any),
-          haltedUnits: new HaltedUnits(),
-          map: { setActiveUnit() {}, showActiveUnit() {} },
-          options: {
-            get: (key: string, defaultValue: any = null) => defaultValue,
-          },
-          portal: {
-            isVisible: () => true,
-            render: () => {},
-            setCenter: () => {},
-          },
-          scheduleRender: () => {},
-          showUnitDetails: () => {},
-          transport: {
-            send: ((name: string, message: any) => {
-              if (name === 'action') {
-                controllerSent.push(`${message.unitAction} ${message.target}`);
-              }
-            }) as any,
-          },
-          world: {
-            get: () => null,
-            tiles: () => [],
-            topology: () => topologyFor({ width: 21, height: 1 }),
-          },
-        } as any);
+        });
 
-      controller.next([{ _: 'ActiveUnit', value: both } as any], false);
+      {
+        const { controller, sent } = controllerFor(both);
 
-      expect(
-        'the button asks which square, and sends nothing yet',
-        [controller.act(both.id, 'SpreadReligion'), controllerSent],
-        [true, []]
-      );
+        expect(
+          'the button asks which square, and sends nothing yet',
+          [controller.act(both.id, 'SpreadReligion'), sent],
+          [true, []]
+        );
 
-      choose('tile-other');
+        choose('tile-other');
 
-      expect('then sends it there', controllerSent, [
-        'SpreadReligion tile-other',
-      ]);
+        expect('then sends it there', sent, ['SpreadReligion tile-other']);
+      }
+
+      {
+        const { controller, sent } = controllerFor(both);
+
+        controller.act(both.id, 'SpreadReligion');
+        expect('(the list is open)', shown().title, 'Spread religion: where?');
+        // Another unit made active gives up the list as a whole (`apply` ends the choosing): it's the change of unit
+        //  that's checked here, not the active unit's id alone.
+        controller.set({ ...both, id: 'Missionary-2' } as UnitData);
+        choose('tile-other');
+
+        expect('chosen once another unit is active, nothing is sent', sent, []);
+      }
+
+      {
+        const fortify = action('Fortify', {}, { id: 'tile-here' }),
+          fortifying = { ...both, actions: [fortify] } as UnitData,
+          { controller, sent } = controllerFor(fortifying);
+
+        controller.act(both.id, 'SpreadReligion');
+        expect('(the list is open)', shown().title, 'Spread religion: where?');
+        controller.act(both.id, 'Fortify');
+        choose('tile-other');
+
+        expect(
+          'chosen while another order is answered, only that order is sent',
+          sent,
+          ['Fortify tile-here']
+        );
+      }
+
+      {
+        const { controller, sent } = controllerFor(both);
+
+        controller.act(both.id, 'SpreadReligion');
+        expect('(the list is open)', shown().title, 'Spread religion: where?');
+        // The same unit, as new data has it: offered it only to the east now.
+        controller.set(missionary({ e: [spread], w: [] }));
+        choose('tile-other');
+
+        expect(
+          'chosen for a square it is no longer offered for, nothing is sent',
+          sent,
+          []
+        );
+      }
+
+      {
+        const { controller, sent } = controllerFor(both);
+
+        controller.act(both.id, 'SpreadReligion');
+        expect('(the list is open)', shown().title, 'Spread religion: where?');
+        // The same unit, as new data has it: a Senate overrules it there now, which is another action to send.
+        controller.set(
+          missionary({
+            e: [spread],
+            w: [
+              action(
+                'Overruled',
+                {
+                  action: {
+                    ...action('SpreadReligion', {}, otherCityTile),
+                    enemy: babylonian,
+                  },
+                },
+                otherCityTile
+              ),
+            ],
+          })
+        );
+        choose('tile-other');
+
+        expect(
+          'chosen once it is offered there as another action, nothing is sent',
+          sent,
+          []
+        );
+      }
+
+      {
+        const one = missionary({ e: [spread] }),
+          { controller, sent } = controllerFor(one);
+
+        expect(
+          'its key, through the controller, sends it to the one square',
+          [controller.pressKey('R'), sent],
+          [true, ['SpreadReligion tile-city']]
+        );
+      }
+
+      {
+        const { controller, sent } = controllerFor(both);
+
+        expect(
+          'or asks which, and sends nothing yet',
+          [controller.pressKey('R'), sent],
+          [true, []]
+        );
+
+        choose('tile-other');
+
+        expect('then sends it there', sent, ['SpreadReligion tile-other']);
+      }
+
+      // One a Senate overrules goes by what was asked for, as the arrival window has it (#133): it keeps its button and
+      //  its key, and sends what it was offered as, for the moves it spends.
+      {
+        const overruled = action(
+            'Overruled',
+            { action: { ...spread, enemy: babylonian } },
+            cityTile
+          ),
+          underSenate = missionary({ e: [overruled] }),
+          { controller, sent } = controllerFor(underSenate);
+
+        expect(
+          'overruled, it is still a button for the square beside the unit',
+          [
+            buttonActions(underSenate).map(nameOf),
+            isNeighbourOrder(underSenate, overruled),
+          ],
+          [['SpreadReligion'], true]
+        );
+
+        expect(
+          'and its key sends it',
+          [controller.pressKey('R'), sent],
+          [true, ['Overruled tile-city']]
+        );
+      }
     }
 
     removeOrder();
