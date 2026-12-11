@@ -17,9 +17,16 @@ import {
 } from '@civ-clone/ui-hud/lib/unitActionPrompts';
 import { Unit as UnitData, UnitAction } from '@civ-clone/ui-protocol/types';
 import playUnitKey from '@civ-clone/ui-game/lib/playUnitKey';
-import { directionKeys } from '@civ-clone/ui-client/lib/unitActionKeys';
+import {
+  directionKeys,
+  unitActionKeys,
+} from '@civ-clone/ui-client/lib/unitActionKeys';
 import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
 import unitMenuActions from '@civ-clone/ui-hud/lib/unitMenuActions';
+import chooseNeighbourTarget from '@civ-clone/ui-hud/lib/neighbourOrders';
+import ActiveUnitController from '@civ-clone/ui-game/ActiveUnitController';
+import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
+import { neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
 import i18next from 'i18next';
 
 const failures: string[] = [];
@@ -750,6 +757,198 @@ const latest = () => {
   press('Attack');
 
   expect('and Attack sends it', menuSent, ['Attack']);
+
+  // A plugin's order for a square beside the unit (`neighbourOrders`, #166): moving that way asks what to do, rather than
+  //  doing it without a word; its button or key sends it to the one square it's offered for, or asks which.
+  {
+    // As the plugin gives it its name and key.
+    i18next.addResource(
+      'en',
+      'unit',
+      'Action.SpreadReligion.name',
+      'Spread religion'
+    );
+
+    const removeKey = unitActionKeys.register('SpreadReligion', { key: 'R' }),
+      removeOrder = neighbourOrders.register('SpreadReligion', true),
+      orderSent: string[] = [],
+      record = (chosen: UnitAction) =>
+        orderSent.push(`${chosen._} ${chosen.to.id}`),
+      otherCityTile = {
+        id: 'tile-other',
+        city: { name: 'Babylon', originalPlayer: babylonian },
+        units: [],
+      },
+      spread = action('SpreadReligion'),
+      missionary = (neighbours: { [direction: string]: UnitAction[] }) =>
+        ({
+          ...roman(0),
+          _: 'Missionary',
+          tile: { id: 'tile-here', x: 5, y: 0, city: null, units: [] },
+          actions: [],
+          actionsForNeighbours: neighbours,
+        } as unknown as UnitData);
+
+    chooseUnitAction(missionary({}), [spread], record);
+
+    expect(
+      'moving into a city asks first, naming the unit and the city',
+      [shown().title, shown().options, orderSent],
+      [
+        'What will your Missionary do at Ur?',
+        ['Spread religion', 'Nothing for now'],
+        [],
+      ]
+    );
+
+    choose('0');
+
+    expect('and choosing it sends it', orderSent, ['SpreadReligion tile-city']);
+
+    chooseUnitAction(missionary({}), [action('Move'), spread], record);
+
+    expect('alongside whatever else moving that way does', shown().options, [
+      'Move',
+      'Spread religion',
+      'Nothing for now',
+    ]);
+
+    choose('nothing');
+
+    expect('and nothing for now sends nothing', orderSent.length, 1);
+
+    chooseUnitAction(missionary({}), [spread], record);
+
+    (latest().querySelector('header button') as HTMLElement).dispatchEvent(
+      new Event('click', { bubbles: true })
+    );
+
+    expect('and closing it sends nothing', orderSent.length, 1);
+
+    expect(
+      'its button or key sends it to the one square it’s offered for, with no window',
+      [
+        chooseNeighbourTarget(
+          missionary({ e: [spread], n: [action('Move', {}, unitTile)] }),
+          'SpreadReligion',
+          record
+        ),
+        orderSent.slice(-1),
+      ],
+      [null, ['SpreadReligion tile-city']]
+    );
+
+    chooseNeighbourTarget(
+      missionary({
+        e: [spread],
+        w: [action('SpreadReligion', {}, otherCityTile)],
+      }),
+      'SpreadReligion',
+      record
+    );
+
+    expect(
+      'or asks which, where it’s offered for more than one',
+      [shown().title, shown().options],
+      ['Spread religion: where?', ['Babylon', 'Ur']]
+    );
+
+    choose('tile-other');
+
+    expect('and sends it there', orderSent.slice(-1), [
+      'SpreadReligion tile-other',
+    ]);
+
+    expect(
+      'not offered, it does nothing',
+      [
+        chooseNeighbourTarget(missionary({}), 'SpreadReligion', record),
+        orderSent.length,
+      ],
+      [null, 3]
+    );
+
+    const asked: string[] = [];
+
+    expect(
+      'the key gives it for the square beside the unit',
+      [
+        playUnitKey('R', missionary({ e: [spread] }), {
+          ...keyContext,
+          orderNeighbour: (unit: UnitData, name: string) => {
+            asked.push(`${unit._} ${name}`);
+
+            return 'sent';
+          },
+        } as any),
+        asked,
+      ],
+      ['sent', ['Missionary SpreadReligion']]
+    );
+
+    // The active unit's controller: its button sends it to the one square, or to the one chosen, while the unit is still
+    //  active and still offered it there.
+    {
+      const controllerSent: unknown[] = [],
+        both = missionary({
+          e: [spread],
+          w: [action('SpreadReligion', {}, otherCityTile)],
+        }),
+        controller = new ActiveUnitController({
+          arrivalClosed: () => {},
+          data: () => ({ player: { units: [both] } } as any),
+          haltedUnits: new HaltedUnits(),
+          map: { setActiveUnit() {}, showActiveUnit() {} },
+          options: {
+            get: (key: string, defaultValue: any = null) => defaultValue,
+          },
+          portal: {
+            isVisible: () => true,
+            render: () => {},
+            setCenter: () => {},
+          },
+          scheduleRender: () => {},
+          showUnitDetails: () => {},
+          transport: {
+            send: ((name: string, message: any) => {
+              if (name === 'action') {
+                controllerSent.push(`${message.unitAction} ${message.target}`);
+              }
+            }) as any,
+          },
+          world: {
+            get: () => null,
+            tiles: () => [],
+            topology: () => topologyFor({ width: 21, height: 1 }),
+          },
+        } as any);
+
+      controller.next([{ _: 'ActiveUnit', value: both } as any], false);
+
+      expect(
+        'the button asks which square, and sends nothing yet',
+        [controller.act(both.id, 'SpreadReligion'), controllerSent],
+        [true, []]
+      );
+
+      choose('tile-other');
+
+      expect('then sends it there', controllerSent, [
+        'SpreadReligion tile-other',
+      ]);
+    }
+
+    removeOrder();
+    removeKey();
+
+    chooseUnitAction(missionary({}), [spread], record);
+
+    expect(
+      'unregistered, moving that way sends it, as before',
+      orderSent.slice(-1),
+      ['SpreadReligion tile-city']
+    );
+  }
 
   if (failures.length > 0) {
     process.stderr.write(

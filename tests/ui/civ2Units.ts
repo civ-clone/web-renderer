@@ -421,6 +421,7 @@ const run = async (): Promise<void> => {
       played = playUnitKey('p', paratrooper, {
         apply: () => {},
         chooseTarget: (chosen, name) => asked.push(`${chosen.id} ${name}`),
+        orderNeighbour: () => null,
         pendingMove: { start: () => {} },
         scheduleRender: () => {},
         send: () => asked.push('sent'),

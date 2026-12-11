@@ -122,6 +122,28 @@
     font-size: var(--type-detail-size);
   }
 
+  // A game's plugins' lines (`unitDetailRows`): each label, then its figure at the end of the line.
+  .ui-unit-card-details {
+    font-size: var(--type-detail-size);
+    margin: 0;
+  }
+
+  .ui-unit-card-details-row {
+    display: flex;
+    gap: 0.5em;
+    justify-content: space-between;
+
+    dt {
+      color: var(--ui-fg-muted);
+    }
+
+    dd {
+      font-variant-numeric: tabular-nums;
+      font-weight: var(--type-strong-weight);
+      margin: 0;
+    }
+  }
+
   // At the end of the square's first line, the name wrapping round it.
   .ui-unit-card-coordinates {
     align-items: center;

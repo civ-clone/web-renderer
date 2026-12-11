@@ -12,6 +12,7 @@ import './lib/artPacks';
 import { City, Unit } from '@civ-clone/ui-protocol/types';
 import Transport from '@civ-clone/ui-client/Transport';
 import UnitDetails from '@civ-clone/ui-interface-classic/components/UnitDetails';
+import { unitDetailRows } from '@civ-clone/ui-client/lib/unitDetailRows';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 
@@ -281,6 +282,37 @@ const run = async (): Promise<void> => {
     );
     expect('and no brackets with no state', text(element, '.label'), 'Warrior');
     expect('no moves left: no pip lit', pips(element), ['0%']);
+  }
+
+  // A game's plugins' lines (`unitDetailRows`), under the square, redrawn as they change.
+  {
+    const { element, details } = card(),
+      spreads = { left: 2 },
+      unregister = unitDetailRows.register('test-spreads', {
+        order: 10,
+        row: () => ({ label: 'Spreads', value: `${spreads.left} of 2` }),
+      }),
+      lines = () =>
+        Array.from(element.querySelectorAll('.unit-details-row')).map((row) => [
+          row.querySelector('dt')?.textContent,
+          row.querySelector('dd')?.textContent,
+        ]),
+      missionary = unit('Unit-5', { _: 'Missionary', improvements: [] });
+
+    details.update(missionary);
+
+    expect(
+      'a plugin’s line, after the square',
+      [lines(), element.querySelector('.tile + .unit-details') !== null],
+      [[['Spreads', '2 of 2']], true]
+    );
+
+    spreads.left = 1;
+    details.update({ ...missionary } as Unit);
+
+    expect('redrawn as it changes', lines(), [['Spreads', '1 of 2']]);
+
+    unregister();
   }
 
   finished = true;

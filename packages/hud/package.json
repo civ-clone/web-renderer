@@ -44,6 +44,8 @@
     "./components/unitPanel": "./components/unitPanel.ts",
     "./lib/cityOpeners": "./lib/cityOpeners.ts",
     "./lib/distantOrders": "./lib/distantOrders.ts",
+    "./lib/neighbourOrders": "./lib/neighbourOrders.ts",
+    "./lib/unitDetailsList": "./lib/unitDetailsList.ts",
     "./lib/unitActionPrompts": "./lib/unitActionPrompts.ts",
     "./lib/unitLabel": "./lib/unitLabel.ts",
     "./lib/unitMenuActions": "./lib/unitMenuActions.ts"

@@ -12,6 +12,8 @@ import statPill from '@civ-clone/ui-component-stat-pill/StatPill';
 import tooltip, {
   hideTooltipWithin,
 } from '@civ-clone/ui-component-tooltip/Tooltip';
+import { unitDetailsFor } from '@civ-clone/ui-client/lib/unitDetailRows';
+import unitDetailsList from '@civ-clone/ui-hud/lib/unitDetailsList';
 
 // Every string here is set as text, not markup, so i18next's HTML escaping would show a name with `&` or `'` in it as
 //  `&amp;` or `&#39;` (#704).
@@ -266,6 +268,7 @@ const shown = (unit: UnitData | null): string =>
         unit.tile.terrain._,
         unit.tile.terrain.features.map(({ _ }) => _),
         unit.tile.improvements.map(({ _ }) => _),
+        unitDetailsFor(unit),
         unit.tile.units.map(({ id, _, busy, improvements }) => [
           id,
           _,
@@ -455,6 +458,16 @@ export class UnitCard extends Element {
       element.insertBefore(movePips(unit), this.#actions);
     }
     element.insertBefore(tile(unit), this.#actions);
+
+    // A game's plugins' lines (`unitDetailRows`), under the square.
+    const details = unitDetailsList(
+      unitDetailsFor(unit),
+      'ui-unit-card-details'
+    );
+
+    if (details) {
+      element.insertBefore(details, this.#actions);
+    }
 
     const others = othersOf(unit);
 

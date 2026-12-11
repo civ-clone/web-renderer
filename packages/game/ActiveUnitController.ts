@@ -20,12 +20,14 @@ import {
   UnitActionsRequest,
   distantOrders,
   hasUnitActions,
+  neighbourOrderActions,
   targetedActions,
   unitActions,
 } from '@civ-clone/ui-client/lib/unitActions';
 import chooseDistantTarget, {
   PickTile,
 } from '@civ-clone/ui-hud/lib/distantOrders';
+import chooseNeighbourTarget from '@civ-clone/ui-hud/lib/neighbourOrders';
 import ActiveUnitTiles from '@civ-clone/ui-map/lib/ActiveUnitTiles';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
@@ -149,6 +151,13 @@ export class ActiveUnitController {
         return true;
       }
 
+      // An order for a square beside the unit (a plugin's): sent there, or asked which first.
+      if (neighbourOrderActions(unit).some(({ _ }) => _ === actionName)) {
+        this.orderNeighbour(unit, actionName);
+
+        return true;
+      }
+
       return false;
     }
 
@@ -190,6 +199,54 @@ export class ActiveUnitController {
         this.#send(unit.id, action, true);
       }
     );
+  }
+
+  /**
+   * Gives `unit`'s order `actionName` for a square beside it (`neighbourOrders`): sends it to the one square it's
+   *  offered for, through any window it needs first, or asks which square where there are more, then sends it there if
+   *  `unit` is still the active unit, nothing is being answered, and it's still offered there. 'sent' when it was sent
+   *  at once, 'prompted' when a window asks first, and `null` when it isn't offered.
+   */
+  orderNeighbour(unit: Unit, actionName: string): PlayedKey {
+    if (!neighbourOrderActions(unit).some(({ _ }) => _ === actionName)) {
+      return null;
+    }
+
+    // A square being chosen on the map for another order is given up.
+    this.endChoosingTarget();
+
+    const picking = ++this.#picking;
+
+    let answering = true,
+      sent = false;
+
+    chooseNeighbourTarget(unit, actionName, (action) => {
+      const pendingMove = this.#pendingMove,
+        activeUnit = this.#activeUnit;
+
+      // Answered later, from a window: only for the unit it was asked for, this turn, still offered it there.
+      if (
+        !answering &&
+        (picking !== this.#picking ||
+          this.#waiting ||
+          activeUnit?.id !== unit.id ||
+          !neighbourOrderActions(activeUnit).some(
+            ({ _, to }) => _ === actionName && to.id === action.to.id
+          ) ||
+          pendingMove.pending() ||
+          pendingMove.queued())
+      ) {
+        return;
+      }
+
+      sent = true;
+
+      this.#send(unit.id, action, true);
+    });
+
+    answering = false;
+
+    return sent ? 'sent' : 'prompted';
   }
 
   /** Gives up choosing a square for a long-range order, if one is being chosen. */
@@ -538,6 +595,8 @@ export class ActiveUnitController {
     return playUnitKey(key, this.#activeUnit, {
       apply: (unit) => this.apply(unit),
       chooseTarget: (unit, actionName) => this.chooseTarget(unit, actionName),
+      orderNeighbour: (unit, actionName) =>
+        this.orderNeighbour(unit, actionName),
       pendingMove: this.#pendingMove,
       scheduleRender,
       send: (unitId, action, towardsTile) =>
