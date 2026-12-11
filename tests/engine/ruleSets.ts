@@ -18,6 +18,7 @@ import { STARTING_ADVANCES_RULE } from '@civ-clone/civ1-science/RuleIds';
 import { START_HANDICAP_RULE } from '@civ-clone/civ1-player/RuleIds';
 import {
   DIPLOMAT_AUDIENCE_RULE,
+  CONTACT_ON_LAND_RULE,
   RESTARTS_CLOCK_RULE as CIV1_RESTARTS_CLOCK_RULE,
 } from '@civ-clone/civ1-diplomacy/RuleIds';
 import { Musketman, Warrior } from '@civ-clone/civ1-unit/Units';
@@ -60,6 +61,7 @@ import {
   RANDOM_STARTING_ADVANCES,
   DIPLOMATS_MEET_AS_AT_BORDERS,
   TALKS_BEFORE_AN_EMPTY_CITY,
+  CONTACT_BY_ANY_UNIT,
   AUDIENCES_RESTART_CLOCK,
   NEW_CITIES_BUILD_NOTHING,
   BEST_DEFENDER_FIRST,
@@ -102,6 +104,7 @@ import {
   EVERYONE_PAYS_UPKEEP_RULE,
   DIPLOMAT_MEETING_RULE,
   TALKS_BEFORE_AN_EMPTY_CITY_RULE,
+  CONTACT_BY_ANY_UNIT_RULE,
   AUDIENCE_RESTARTS_CLOCK_RULE,
   NO_FIRST_BUILD_RULE,
   BEST_DEFENDER_FIRST_RULE,
@@ -553,6 +556,9 @@ const check = async (): Promise<void> => {
       // #733: ours, on to start with: a land unit beside an empty city meets its owner. Nothing of v474.05's is
       //  replaced, as it has no meeting there at all.
       [TALKS_BEFORE_AN_EMPTY_CITY, TALKS_BEFORE_AN_EMPTY_CITY_RULE, null],
+      // #1811: any unit makes contact, ships, aircraft and beside an empty city too, on to start with, in place of
+      //  v474.05's, where only a land unit on land does.
+      [CONTACT_BY_ANY_UNIT, CONTACT_BY_ANY_UNIT_RULE, CONTACT_ON_LAND_RULE],
       // #1797: every meeting restarts the meeting clock, a Diplomat's audience too, on to start with, in place of
       //  v474.05's, where an audience leaves it as it was.
       [
@@ -867,6 +873,7 @@ const check = async (): Promise<void> => {
       { id: RANDOM_STARTING_ADVANCES, value: false },
       { id: DIPLOMATS_MEET_AS_AT_BORDERS, value: false },
       { id: TALKS_BEFORE_AN_EMPTY_CITY, value: false },
+      { id: CONTACT_BY_ANY_UNIT, value: false },
       { id: AUDIENCES_RESTART_CLOCK, value: false },
       { id: BEST_DEFENDER_FIRST, value: false },
       { id: UNITS_DONT_REPEAT, value: false },
