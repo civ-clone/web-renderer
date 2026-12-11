@@ -95,9 +95,8 @@ const yieldEntryOf = (
     ? undefined
     : [
         yieldEntryKey(value.name),
-        yieldEntryKey(value.yield),
         // A plugin's yield with an entry of another kind (Faith, as a concept), for those within it.
-        value.yield,
+        value.yieldEntry ?? yieldEntryKey(value.yield),
       ].find((key) => entries.has(key));
 
 // A field as words: a class as a link to its entry, a list of them as "a, b and c" (or "a or b", for what it needs

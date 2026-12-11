@@ -35,6 +35,11 @@ import {
   contributions,
 } from '@civ-clone/ui-worker-client/contributions';
 import civilopediaData from '@civ-clone/ui-worker-client/lib/civilopedia';
+import { CivilopediaEntry } from '@civ-clone/ui-protocol/civilopedia';
+import Description from '@civ-clone/core-rule/Description';
+import Effect from '@civ-clone/core-rule/Effect';
+import Rule from '@civ-clone/core-rule/Rule';
+import Yield from '@civ-clone/core-yield/Yield';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'fs';
 import { Grassland } from '@civ-clone/civ1-world/Terrains';
 import { Greek, Roman } from '@civ-clone/civ1-civilization/Civilizations';
@@ -770,6 +775,53 @@ const run = async (): Promise<void> => {
       [count >= entries.length, errors.length >= 2],
       [true, true]
     );
+
+    // A plugin's yield it lists as an entry of its own (#1276): a yield within it is said by that entry, by its key (its
+    //  class's type tag), and gets no yield entry of the group's alongside it.
+    {
+      class FixtureDevotion extends Yield {
+        static readonly type: string = 'FixtureDevotionYield';
+      }
+      class FixturePiety extends FixtureDevotion {}
+
+      const rule = new Rule('fixture:piety-upkeep', new Effect(() => 0), {
+          effects: () => [
+            {
+              type: 'upkeep',
+              subject: FixtureMissionary,
+              yield: FixturePiety,
+              value: 1,
+            },
+          ],
+        } as unknown as Description),
+        named = (data: CivilopediaEntry[]) =>
+          JSON.stringify(
+            data.find(({ name }) => name === 'FixtureMissionary')?.effects
+          );
+
+      contribute('@civ-clone/ui-yield-plugin', {
+        civilopedia: () => [{ Item: FixtureDevotion, kind: 'concept' }],
+      });
+      defaultGame.rules.register(rule);
+
+      try {
+        const data = civilopediaData(defaultGame);
+
+        expect(
+          'a yield within a plugin’s yield with an entry is said by that entry, which has no yield entry beside it',
+          [
+            named(data).includes('"yieldEntry":"FixtureDevotionYield"'),
+            data
+              .filter(({ kind }) => kind === 'yield')
+              .map(({ key }) => key)
+              .filter((key) => key.includes('Fixture')),
+          ],
+          [true, ['Yield-FixturePiety']]
+        );
+      } finally {
+        defaultGame.rules.unregister(rule);
+      }
+    }
 
     let refused = false;
 

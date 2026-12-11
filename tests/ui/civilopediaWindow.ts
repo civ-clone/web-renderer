@@ -695,7 +695,12 @@ const run = async (): Promise<void> => {
       refocused = true;
     };
 
-    document.body.append(after);
+    // In the window it's drawn in: the city screen.
+    const screen = document.createElement('dialog');
+
+    screen.className = 'window';
+    screen.append(after);
+    document.body.append(screen);
     link.click();
     await wait();
     await wait();
@@ -708,12 +713,28 @@ const run = async (): Promise<void> => {
     openedWindow.close();
     await wait();
 
-    after.remove();
+    const refocusedAlone = refocused;
+
+    // Not where a window has opened over its own since (a production choice).
+    refocused = false;
+    link.click();
+    await wait();
+    await wait();
+
+    const over = document.createElement('dialog');
+
+    over.className = 'window';
+    document.body.append(over);
+    Civilopedia.open(linkTransport).close();
+    await wait();
+    over.remove();
+
+    screen.remove();
 
     expect(
       'a name links to its entry where there is one, and is plain text where there isn’t, without asking for it to draw',
-      [unasked, clicked, tags(after), openedKey, refocused],
-      [[], ['SPAN'], ['BUTTON', 'SPAN'], 'Musketman', true]
+      [unasked, clicked, tags(after), openedKey, refocusedAlone, refocused],
+      [[], ['SPAN'], ['BUTTON', 'SPAN'], 'Musketman', true, false]
     );
   }
 
@@ -1215,6 +1236,7 @@ const run = async (): Promise<void> => {
                 name: 'Devotion',
                 entry: false,
                 yield: 'Faith',
+                yieldEntry: 'FaithConcept',
               },
               value: 1,
               of: 'base',
@@ -1249,7 +1271,7 @@ const run = async (): Promise<void> => {
       [links(page('Temple')), links(page('Colossus'))],
       [
         ['Yield-Corruption', 'Yield-Gold'],
-        ['Yield-Trade', 'Faith', 'Faith'],
+        ['Yield-Trade', 'Faith', 'FaithConcept'],
       ]
     );
     expect(

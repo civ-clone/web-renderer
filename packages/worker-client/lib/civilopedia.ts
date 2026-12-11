@@ -187,13 +187,16 @@ const effectValue = (
   entryClasses: Set<Function> = new Set()
 ): CivilopediaEffectValue => {
   if (typeof value === 'function') {
-    const group = yieldGroupOf(value);
+    const group = yieldGroupClassOf(value);
 
     return {
       class: typeNameOf(value as Class),
       name: (value as Class).name,
       entry: entryClasses.has(value),
-      ...(group === null ? {} : { yield: group }),
+      ...(group === null ? {} : { yield: group.name }),
+      ...(group !== null && entryClasses.has(group)
+        ? { yieldEntry: typeNameOf(group as Class) }
+        : {}),
     } as CivilopediaClass;
   }
 
@@ -580,9 +583,19 @@ export const civilopediaData = (
         return;
       }
 
-      const { name, entry, yield: group } = value as Partial<CivilopediaClass>;
+      const {
+        name,
+        entry,
+        yield: group,
+        yieldEntry,
+      } = value as Partial<CivilopediaClass>;
 
       if (typeof name === 'string' && typeof group === 'string') {
+        // A group that's a class with an entry of its own is said by that entry.
+        if (yieldEntry !== undefined) {
+          withEntries.add(group);
+        }
+
         if (entry === true) {
           withEntries.add(name);
         } else {
@@ -598,6 +611,8 @@ export const civilopediaData = (
   all.forEach(({ effects }) => named(effects));
 
   // A yield of its own, too, where only yields within it are named.
+  withEntries.forEach((name) => yields.delete(name));
+
   [...yields.values()].forEach((group) => {
     if (!yields.has(group) && !withEntries.has(group)) {
       yields.set(group, group);

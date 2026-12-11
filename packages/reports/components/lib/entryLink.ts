@@ -27,6 +27,9 @@ export const entryLink = (
     return plain();
   }
 
+  // The windows this name has asked to hear the closing of.
+  const listening = new WeakSet<Civilopedia>();
+
   const link = h(
     s(
       `<button type="button" class="entry-link btn-bare ${escape(
@@ -48,9 +51,25 @@ export const entryLink = (
               return;
             }
 
+            // Once for each window: it's reused, from here and elsewhere.
+            if (listening.has(opened)) {
+              return;
+            }
+
+            listening.add(opened);
+
             opened.on('close', () =>
               queueMicrotask(() => {
-                if (link.isConnected) {
+                listening.delete(opened);
+
+                const windows = document.querySelectorAll('dialog.window');
+
+                // Only where its own window is the one on top: not under a window opened since (a production choice).
+                if (
+                  link.isConnected &&
+                  windows.length > 0 &&
+                  windows[windows.length - 1].contains(link)
+                ) {
                   link.focus();
                 }
               })

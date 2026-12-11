@@ -63,6 +63,11 @@ export interface CivilopediaClass {
    *  improvement's upkeep in gold, as for Gold itself.
    */
   yield?: string;
+  /**
+   * For a yield whose group is a class with an entry of its own (a plugin's Faith, as a concept, #1821), that entry's
+   *  key: the entry the yield's said by (#1276), in place of a yield entry of the group's.
+   */
+  yieldEntry?: string;
 }
 
 export type CivilopediaEffectValue =
