@@ -445,6 +445,15 @@ Built so far:
   `activeUnit`), and an `order` among plugins' layers above the same one. The map reads the registry when it is made, at
   the start of a game. A layer that can't be made is logged and left out, as one that fails to draw already was (#32).
   The 3D map doesn't draw them yet.
+- **City plate badges.** A plugin shows a city's status on its plate on the map, beside its size, through
+  `cityPlateBadges` in `@civ-clone/ui-map/lib/cityPlateBadges`: an `order`, a `title()` naming it in the city's tooltips,
+  and a `badge(city)` that gives, from what the city's data carries, a disc's `colour` (a hex colour), the interface's
+  `icon` or else a `glyph` (a character or two) drawn on it, a `ring` for a city that stands out (a holy city), and the
+  `tooltip` it says, or nothing for a city it has nothing to show for. The modern banner draws them after the size, even
+  when it's too small for more than the size and the name, and so does the 3D map, which hangs that banner below its
+  cities; the classic label draws them after the name, on the 2D map only, as the 3D map has no classic label. Where the
+  interface has tooltips on the map (the modern one), your own city's banner tooltip and the city row of a square's
+  tooltip have a row for each. What a label's update clears grows with how many there are. One that fails is logged once and left out.
 - **Typing.** `GameScope.register` types an entry by its registry (`NoInfer`), so a literal such as `above: 'yields'`
   is checked against the registry's type instead of widened to `string`.
 

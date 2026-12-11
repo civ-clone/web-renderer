@@ -12,6 +12,12 @@ import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvide
 import { playerColours } from '@civ-clone/ui-assets/lib/renderUnit';
 import { readableOn } from '@civ-clone/ui-widgets/lib/contrast';
 import { drawHoldGlyph } from '@civ-clone/ui-platform/lib/glyphs';
+import {
+  DrawnPlateBadge,
+  drawPlateBadge,
+  plateBadgesFor,
+  plateBadgesKey,
+} from '@civ-clone/ui-map/lib/cityPlateBadges';
 
 // The cities on the map under the new interface (#747): a banner below each city's square, as Civ V draws them, so the
 //  empire reads without opening anything. The theme says which, through `--ui-city-banner`: `full` draws the banner,
@@ -72,6 +78,8 @@ type BannerLayout = {
   badge: Rect;
   size: string;
   fontSize: number;
+  // The plugins' badges (`cityPlateBadges`), after the size: each its own square.
+  plateBadges: { badge: DrawnPlateBadge; rect: Rect }[];
   // Nothing past the badge when the map is drawn too small for words.
   name: { text: string; x: number } | null;
   // `hold` where a rule holds the build once paid for (#970): the hold glyph's square, in place of the turns.
@@ -84,6 +92,7 @@ type BannerLayout = {
 // What one city's banner says, which is all it changes with (`#content`), but for the theme, the fonts and the art.
 type BannerContent = {
   size: string;
+  plateBadges: DrawnPlateBadge[];
   name: string;
   production: { text: string; held: boolean } | null;
   flags: string[];
@@ -164,7 +173,14 @@ export class CityBanners extends CityNames {
   override bannerKey(tile: Tile): string | null {
     return !tile.city || !this.#full()
       ? null
-      : JSON.stringify(this.#content(tile.city));
+      : this.#key(this.#content(tile.city));
+  }
+
+  #key(content: BannerContent): string {
+    return JSON.stringify({
+      ...content,
+      plateBadges: plateBadgesKey(content.plateBadges),
+    });
   }
 
   protected override drawTile(
@@ -271,6 +287,8 @@ export class CityBanners extends CityNames {
 
     return {
       size: localeProvider.number(city.growth.size),
+      // Even too small for more than the size and the name: a city's status at a glance, as its size is.
+      plateBadges: plateBadgesFor(city),
       name: cityName(city),
       production:
         building === null
@@ -306,7 +324,8 @@ export class CityBanners extends CityNames {
       padding = this.#padding(),
       height = this.#pillHeight(),
       top = this.#top(offsetY),
-      { size, name } = content;
+      { size, name } = content,
+      plateBadgeWidth = content.plateBadges.length * (fontSize + scale);
 
     // Measured in the banner's font, which the label's drawing sets again for itself.
     this.context().save();
@@ -327,6 +346,7 @@ export class CityBanners extends CityNames {
       contentWidth =
         badgeWidth +
         padding +
+        plateBadgeWidth +
         nameWidth +
         padding +
         (productionWidth > 0 ? productionWidth + padding : 0) +
@@ -338,6 +358,18 @@ export class CityBanners extends CityNames {
     this.context().restore();
 
     let cursor = left + badgeWidth + padding;
+
+    const plateBadges = content.plateBadges.map((badge, index) => ({
+      badge,
+      rect: {
+        x: cursor + index * (iconSize + scale),
+        y: iconTop,
+        width: iconSize,
+        height: iconSize,
+      },
+    }));
+
+    cursor += plateBadgeWidth;
 
     const nameLayout = { text: name, x: cursor };
 
@@ -383,6 +415,7 @@ export class CityBanners extends CityNames {
       badge: { x: left, y: top, width: badgeWidth, height },
       size,
       fontSize,
+      plateBadges,
       name: nameLayout,
       production,
       flags,
@@ -455,6 +488,27 @@ export class CityBanners extends CityNames {
     context.textAlign = 'center';
     context.fillText(layout.size, badge.x + badge.width / 2, layout.baseline);
     context.textAlign = 'left';
+
+    layout.plateBadges.forEach(({ badge, rect }) => {
+      // As the banner's own icons are: the one drawn in code, where there is one, or else the interface's.
+      const drawn =
+          badge.icon === undefined ? null : drawnSpriteImage(badge.icon),
+        image =
+          badge.icon === undefined
+            ? null
+            : drawn ?? this.getInterfaceImage(badge.icon),
+        [width = 0, height = 0] = image === null ? [] : imageSize(image);
+
+      drawPlateBadge(context, badge, rect, {
+        edge: style.background,
+        family: style.family,
+        image:
+          image === null
+            ? null
+            : { source: image, width, height, smooth: drawn !== null },
+        weight: style.weight,
+      });
+    });
 
     context.fillStyle = style.foreground;
 
