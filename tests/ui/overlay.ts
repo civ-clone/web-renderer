@@ -38,6 +38,13 @@ import {
   specialLook,
   specialTable,
 } from '@civ-clone/ui-models-builtin/specials';
+import {
+  FLAME,
+  FLAME_TONGUES,
+  plumeEmbers,
+  plumeEnvelope,
+  plumePuffs,
+} from '@civ-clone/ui-map-3d/plume';
 import overlayFor, {
   OverlayNeighbour,
   RUBBLE_SIZE,
@@ -67,6 +74,7 @@ import overlayMesh, {
   PALACE_TOWER_WIDE,
   AWNINGS,
   CHIMNEY_TOP,
+  FACTORY_SMOKE,
   COUNTER,
   FACTORY_BRICK,
   FACTORY_ROOF,
@@ -84,8 +92,6 @@ import overlayMesh, {
   FARMSTEAD_COLOURS,
   FORTRESS,
   FORTRESS_COLOURS,
-  SMOKE_SHADE,
-  SUN_FROM,
   MINE_COLOURS,
   RUNWAY,
   OverlayMesh,
@@ -966,7 +972,11 @@ if (share(2)) {
         reefSite?.at,
         (reefSoup.plants.get('reef') ?? [])[1],
         volcanoSite !== undefined && volcanoSite.width >= 0.26,
-        Math.max(...volcanoHeights) > 0.2,
+        // Its cone tall, and a plume of smoke rising from its top, embers with it (`plume.ts`).
+        Math.max(...volcanoHeights) > 0.17 &&
+          volcano.smoke.positions.length > 0 &&
+          volcano.fire.positions.length > 0 &&
+          volcano.smoke.positions[1]! >= Math.max(...volcanoHeights) - 0.03,
         Math.min(...volcanoHeights) >= -1e-9,
         crowded?.width,
         crowded !== undefined &&
@@ -5973,16 +5983,15 @@ if (share(2)) {
         }
       }
 
-      // And those of its flames, laid apart from what's solid (`Soup#fire`), four numbers a colour.
-      for (let point = 0; point * 3 < laid.fire.positions.length; point++) {
-        if (
-          wanted.some(
-            ({ r, g, b }) =>
-              Math.abs(laid.fire.colours[point * 4]! - r) < 1e-4 &&
-              Math.abs(laid.fire.colours[point * 4 + 1]! - g) < 1e-4 &&
-              Math.abs(laid.fire.colours[point * 4 + 2]! - b) < 1e-4
-          )
-        ) {
+      // And, where the flames' colours are asked for, where its flames stand, laid apart from what's solid
+      //  (`Soup#fire`, `plume.ts`): each tongue's foot, its fourth number 0 (an ember's is 1).
+      for (
+        let point = 0;
+        colours.some((css) => (FLAMES as readonly string[]).includes(css)) &&
+        point * 3 < laid.fire.positions.length;
+        point++
+      ) {
+        if (laid.fire.colours[point * 4 + 3] === 0) {
           found.push([
             laid.fire.positions[point * 3]!,
             laid.fire.positions[point * 3 + 1]!,
@@ -7417,10 +7426,8 @@ if (share(2)) {
             [-1, -1],
           ].map((offset) => neighbour(offset as [number, number], ['Road'])),
           counted = { smoke: 0, pennants: 0 },
-          // How many points a puff of smoke has, a ball's.
-          puffPoints = new SphereGeometry(0.5, 8, 6)
-            .toNonIndexed()
-            .getAttribute('position').count;
+          // How many points a puff of smoke has: a quad's six.
+          puffPoints = 6;
         // Whether City-66's smoke would reach into a chimney if it weren't told what stands among its roofs.
         let unwarned = false;
 
@@ -7515,29 +7522,38 @@ if (share(2)) {
           }
 
           if (rioting) {
-            // Each puff, from its points, a ball's in turn: its middle, how far out it reaches, and its foot; in one
-            //  of them lower than its top, or reaching a chimney lower than its top.
+            // Each plume, from its first puff's points, its foot and its scale and lean (`plume.ts`), and the balls up
+            //  it that all of it is within whatever its phase (`plumeEnvelope`): each its middle, how far out it
+            //  reaches, and its foot; in one of them lower than its top, or reaching a chimney lower than its top.
+            const balls = new Map<
+              string,
+              { middle: [number, number]; reach: number; foot: number }[]
+            >();
+
             for (
               let first = 0;
               first < laid.smoke.positions.length;
               first += puffPoints * 3
             ) {
-              const ball = laid.smoke.positions.slice(
-                  first,
-                  first + puffPoints * 3
-                ),
-                span = (axis: number) => {
-                  const along = ball.filter((_, index) => index % 3 === axis);
+              const [fu, fy, fv] = laid.smoke.positions.slice(first, first + 3),
+                [scale, lu, lv] = laid.smoke.colours.slice(
+                  (first / 3) * 4,
+                  (first / 3) * 4 + 3
+                );
 
-                  return [Math.min(...along), Math.max(...along)] as const;
-                },
-                [[lowU, highU], [foot], [lowV, highV]] = [0, 1, 2].map(span),
-                middle: [number, number] = [
-                  (lowU! + highU!) / 2,
-                  (lowV! + highV!) / 2,
-                ],
-                reach = (highU! - lowU!) / 2;
+              balls.set(
+                `${fu},${fy},${fv}`,
+                plumeEnvelope(scale!, [lu!, lv!], DISORDER.puffs).map(
+                  ({ at: [bu, by, bv], reach }) => ({
+                    middle: [fu! + bu, fv! + bv],
+                    reach,
+                    foot: fy! + by - reach,
+                  })
+                )
+              );
+            }
 
+            [...balls.values()].flat().forEach(({ middle, reach, foot }) => {
               counted.smoke +=
                 (Object.keys(tops) as (keyof typeof tops)[]).some(
                   (landmark) =>
@@ -7551,7 +7567,7 @@ if (share(2)) {
                   ))
                   ? 1
                   : 0;
-            }
+            });
           } else {
             points.forEach(({ at: [pu, pv], y, colour }) => {
               counted.pennants +=
@@ -7609,6 +7625,119 @@ if (share(2)) {
         { smoke: 0, pennants: 0, unwarned: true },
       ]
     );
+
+    // A factory's chimneys each smoke (`plume.ts`), a plume rising from just over its top: none from a city with no
+    //  factory.
+    {
+      const smoking = (improvements: string[]) => {
+          const laid = soup();
+
+          layOverlay(
+            overlayFor(cityWith(undefined, improvements), [])!,
+            place(17, 3),
+            laid
+          );
+
+          return laid;
+        },
+        factory = smoking(['Factory']),
+        feet = new Map<string, [number, number, number, number]>();
+
+      for (let at = 0; at < factory.smoke.positions.length; at += 6 * 3) {
+        const [u, y, v] = factory.smoke.positions.slice(at, at + 3);
+
+        feet.set(`${u},${y},${v}`, [
+          u!,
+          y!,
+          v!,
+          factory.smoke.colours[(at / 3) * 4]!,
+        ]);
+      }
+
+      // The highest of what's drawn within a chimney's reach of each foot: its chimney's top.
+      const under = [...feet.values()].map(([u, y, v]) => {
+        let top = -Infinity;
+
+        for (let at = 0; at < factory.positions.length; at += 3) {
+          if (
+            Math.hypot(
+              factory.positions[at]! - u,
+              factory.positions[at + 2]! - v
+            ) < 0.01
+          ) {
+            top = Math.max(top, factory.positions[at + 1]!);
+          }
+        }
+
+        return y - top;
+      });
+
+      expect(
+        'a factory’s chimneys each smoke, a plume of their own rising from just over its top, drifting with the wind; a city with no factory, none',
+        [
+          feet.size,
+          factory.smoke.positions.length / 3,
+          [...feet.values()].every(
+            ([, , , scale]) => Math.abs(scale - FACTORY_SMOKE) < 1e-6
+          ),
+          under.every((over) => over > 0 && over < 0.03),
+          smoking(['Temple']).smoke.positions.length,
+        ],
+        [2, 2 * plumePuffs(FACTORY_SMOKE) * 6, true, true, 0]
+      );
+
+      // Among every landmark, in every era: none of what's drawn solid within any of its smoke, a cathedral's spire,
+      //  say, in the way the wind takes it, whatever its phase (`plumeEnvelope`); a chimney whose smoke would be,
+      //  smokeless.
+      const through = [undefined, ...eras].flatMap((era) => {
+        const laid = soup();
+
+        layOverlay(
+          overlayFor(cityWith(era, [...LANDMARKS]), [])!,
+          place(17, 3),
+          laid
+        );
+
+        const balls: { at: number[]; reach: number }[] = [];
+
+        for (let at = 0; at < laid.smoke.positions.length; at += 6 * 3) {
+          const [u, y, v] = laid.smoke.positions.slice(at, at + 3),
+            [scale, lu, lv] = laid.smoke.colours.slice(
+              (at / 3) * 4,
+              (at / 3) * 4 + 3
+            );
+
+          plumeEnvelope(scale!, [lu!, lv!], 16).forEach(
+            ({ at: [bu, by, bv], reach }) =>
+              balls.push({ at: [u! + bu, y! + by, v! + bv], reach })
+          );
+        }
+
+        const inside = balls.filter(({ at: [bu, by, bv], reach }) => {
+          for (let at = 0; at < laid.positions.length; at += 3) {
+            if (
+              Math.hypot(
+                laid.positions[at]! - bu!,
+                laid.positions[at + 1]! - by!,
+                laid.positions[at + 2]! - bv!
+              ) < reach
+            ) {
+              return true;
+            }
+          }
+
+          return false;
+        });
+
+        return inside.length > 0 ? [`${era}: ${inside.length} balls`] : [];
+      });
+
+      expect(
+        'a factory’s smoke, among all of a city’s landmarks in every era, never through any of them',
+        through,
+        []
+      );
+    }
 
     // A city's library, colosseum and cathedral, in each era. Each on its site, standing on the ground there, with
     //  detail on all of it but a colosseum's sand. A library: four columns along its porch, from its floor a quarter
@@ -8100,10 +8229,10 @@ if (share(2)) {
 
 // A city in civil disorder (spec §7.4, `disorder.ts`), as it's shown, on sloping land: its plan says how many columns
 //  its size has, so its square's laid again as it goes into disorder and out of it. Laid, at each size, as many fires
-//  as that on roofs behind its middle, each flame rising from the eaves of the roof laid there, and smoke over each
-//  fire's flames, none in them, and over every roof it passes, every point of them keeping the room its buildings leave
-//  its units; the smoke see-through, a mesh of its own, shaded by the sun and thinning as it rises; none out of
-//  disorder.
+//  as that on roofs behind its middle, each tongue of flame standing on the eaves of the roof laid there, and a plume of
+//  smoke over each fire's flames (`plume.ts`), over the roof's peak, leaning away from its units, with embers rising
+//  from it; every point of them keeping the room its buildings leave its units; the smoke see-through, a mesh of its
+//  own, none of it laid solid or in the haze; none out of disorder.
 if (share(1)) {
   const tileOf = (size: number, disorder: boolean) =>
       ({
@@ -8120,15 +8249,12 @@ if (share(1)) {
       height: (u, v) => 0.05 + 0.12 * (u - 17) + 0.08 * (v - 3),
     }),
     units: [number, number] = [at.centre[0], at.centre[1] + IN_FRONT_OF_CITY],
-    // Each point of one of `colours`, back on the ground and its height, laid on its own in a chunk whose corner's at
-    //  (16, 2), so its points are moved back each way.
-    pointsOf = (
-      overlay: SquareOverlay,
-      colours: readonly string[],
-      // Only what's solid, which is lit and shadowed, and so not its flames.
-      solidOnly = false
-    ) => {
-      const laid = overlayMesh(16, 2, [{ overlay, place: at }]),
+    laidOf = (overlay: SquareOverlay) =>
+      overlayMesh(16, 2, [{ overlay, place: at }]),
+    // Each point of what's solid in one of `colours`, back on the ground and its height, laid on its own in a chunk
+    //  whose corner's at (16, 2), so its points are moved back each way.
+    pointsOf = (overlay: SquareOverlay, colours: readonly string[]) => {
+      const laid = laidOf(overlay),
         wanted = colours.map((css) => new Color(css)),
         found: [number, number, number][] = [];
 
@@ -8149,120 +8275,36 @@ if (share(1)) {
         }
       }
 
-      // And those of its flames, laid apart from what's solid (`OverlayMesh#fire`), four numbers a colour.
-      for (
-        let point = 0;
-        !solidOnly && point * 3 < laid.fire.positions.length;
-        point++
-      ) {
-        if (
-          wanted.some(
-            ({ r, g, b }) =>
-              Math.abs(laid.fire.colours[point * 4]! - r) < 1e-4 &&
-              Math.abs(laid.fire.colours[point * 4 + 1]! - g) < 1e-4 &&
-              Math.abs(laid.fire.colours[point * 4 + 2]! - b) < 1e-4
-          )
-        ) {
-          found.push([
-            laid.fire.positions[point * 3]! + 16,
-            laid.fire.positions[point * 3 + 1]!,
-            laid.fire.positions[point * 3 + 2]! + 2,
-          ]);
-        }
-      }
-
       return found;
     },
-    // Each point of the smoke, back on the ground and its height, with its colour and how solid it is.
-    smokeOf = (overlay: SquareOverlay) => {
-      const { smoke } = overlayMesh(16, 2, [{ overlay, place: at }]),
-        found: { at: [number, number, number]; rgba: number[] }[] = [];
-
-      for (let point = 0; point * 3 < smoke.positions.length; point++) {
-        found.push({
-          at: [
-            smoke.positions[point * 3]! + 16,
-            smoke.positions[point * 3 + 1]!,
-            smoke.positions[point * 3 + 2]! + 2,
-          ],
-          rgba: [...smoke.colours.slice(point * 4, point * 4 + 4)],
-        });
-      }
-
-      return found;
-    },
-    hazeOf = (overlay: SquareOverlay) =>
-      overlayMesh(16, 2, [{ overlay, place: at }]).haze.positions.length,
-    // Whether each point of the flames says how high over its tongue's foot it is, for its flicker (`fire.ts`): a
-    //  tip, the tip's colour, how high it is over the lowest point of the flames that's under it; a foot, none.
-    tipsSayHowHigh = (overlay: SquareOverlay) => {
-      const { fire } = overlayMesh(16, 2, [{ overlay, place: at }]),
-        red = new Color(FLAMES[FLAMES.length - 1]!),
-        points = Array.from(
-          { length: fire.positions.length / 3 },
-          (_, point) => ({
-            y: fire.positions[point * 3 + 1]!,
-            tip:
-              Math.abs(fire.colours[point * 4]! - red.r) < 1e-4 &&
-              Math.abs(fire.colours[point * 4 + 1]! - red.g) < 1e-4 &&
-              Math.abs(fire.colours[point * 4 + 2]! - red.b) < 1e-4,
-            over: fire.colours[point * 4 + 3]!,
-          })
-        );
-
-      return (
-        points.some(({ tip }) => tip) &&
-        points.some(({ tip }) => !tip) &&
-        points.every(({ tip, over }) => (tip ? over > 0.03 : over === 0)) &&
-        // A tongue's a cone of triangles, each a tip and two points of its foot, one after another.
-        points.every(
-          ({ tip, over, y }, point) =>
-            !tip ||
-            points
-              .slice(point - (point % 3), point - (point % 3) + 3)
-              .some(
-                (other) => !other.tip && Math.abs(y - other.y - over) < 1e-5
-              )
-        )
-      );
-    },
-    // How solid a puff of smoke can be, from the lowest to the highest.
-    alphas = SMOKE.map(
-      (colour, puff) => DISORDER.firstAlpha - puff * DISORDER.alphaFalls
-    ),
-    // How light a point of the smoke is, as a share of one of its colours, the same for each part of it: none if
-    //  it's no smoke's colour.
-    shadeOf = ([r, g, b]: number[]) =>
-      SMOKE.map((css) => new Color(css))
-        .map((colour) => r! / colour.r)
-        .find(
-          (shade, puff) =>
-            Math.abs(g! / new Color(SMOKE[puff]).g - shade) < 1e-4 &&
-            Math.abs(b! / new Color(SMOKE[puff]).b - shade) < 1e-4
-        ),
-    // At `size`, rioting: its plan's columns, how many roofs burn, whether each flame rises from the eaves of the roof
-    //  laid under it, behind the middle, whether there's smoke over each fire's flames and none in them, and over every
-    //  roof it passes, whether all of it keeps its units' room, and whether the smoke's all in a mesh of its own, none
-    //  of it laid solid or in the haze, every puff's solidness there, thinner the higher, and shaded: no lighter than
-    //  its colour and no darker than the shade away from the sun, some of it nearly as light as its colour, some as
-    //  dark, and its light side toward the sun.
+    // Each point of `laid` (its positions and its colours, four numbers a point), back on the ground, and its four.
+    quadsOf = ({
+      positions,
+      colours,
+    }: {
+      positions: ArrayLike<number>;
+      colours: ArrayLike<number>;
+    }) =>
+      Array.from({ length: positions.length / 3 }, (_, point) => ({
+        at: [
+          positions[point * 3]! + 16,
+          positions[point * 3 + 1]!,
+          positions[point * 3 + 2]! + 2,
+        ] as [number, number, number],
+        four: Array.from({ length: 4 }, (_, n) => colours[point * 4 + n]!),
+      })),
+    // At `size`, rioting: its plan's columns, how many roofs burn, whether each flame stands on the eaves of the roof
+    //  laid under it, behind the middle; whether there's a plume over each fire, over its roof's peak and its flames'
+    //  tips, leaning away from its units, with embers; whether all of it keeps its units' room; and whether the smoke's
+    //  all in a mesh of its own, six points to a puff, as many as its plume has, none of it laid solid or in the haze.
     laidAt = (size: number) => {
       const rioting = overlayFor(tileOf(size, true), [])!,
+        laid = laidOf(rioting),
         { lots } = sprawl(at, rioting.city!, units),
-        flames = pointsOf(rioting, FLAMES),
-        laidSmoke = smokeOf(rioting),
-        smoke = laidSmoke.map(({ at: point }) => point),
-        shades = laidSmoke.map(({ rgba }) => shadeOf(rgba)),
-        // How high its points are on average at each of the puffs' solidness, from the most solid.
-        heights = alphas.map((solid) => {
-          const points = laidSmoke.filter(
-            ({ rgba: [, , , alpha] }) => Math.abs(alpha! - solid) < 1e-6
-          );
-
-          return (
-            points.reduce((sum, { at: [, y] }) => sum + y, 0) / points.length
-          );
-        }),
+        fire = quadsOf(laid.fire),
+        flames = fire.filter(({ four }) => four[3] === 0),
+        embers = fire.filter(({ four }) => four[3] === 1),
+        smoke = quadsOf(laid.smoke),
         roofs = pointsOf(rioting, ROOFS),
         // The lot a point's over: within its roof's eaves, its square, turned as it faces.
         lotOver = ([u, , v]: [number, number, number]) =>
@@ -8284,109 +8326,98 @@ if (share(1)) {
             Math.max(...over.map(([, y]) => y)),
           ];
         },
-        // Each fire's flames' lowest point and highest, by the lot they're over.
-        burning = new Map<Lot, [number, number]>();
+        // Each fire's flames' foot and their tallest tip, by the lot they're over.
+        burning = new Map<Lot, [number, number]>(),
+        // Each plume, by its foot.
+        plumes = new Map<string, (typeof smoke)[number]>();
 
-      flames.forEach((point) => {
+      flames.forEach(({ at: point, four: [, height] }) => {
         const lot = lotOver(point);
 
         if (lot !== undefined) {
-          const [lowest, highest] = burning.get(lot) ?? [Infinity, -Infinity];
+          const [foot, tip] = burning.get(lot) ?? [Infinity, -Infinity];
 
           burning.set(lot, [
-            Math.min(lowest, point[1]),
-            Math.max(highest, point[1]),
+            Math.min(foot, point[1]),
+            Math.max(tip, point[1] + height! * FLAME.tallest),
           ]);
         }
       });
+      smoke.forEach((puff) => plumes.set(puff.at.join(), puff));
 
       return [
         rioting.city?.disorder,
         burning.size,
-        flames.every((point) => lotOver(point) !== undefined) &&
-          [...burning].every(
-            ([lot, [lowest]]) =>
-              lot.at[1] < at.centre[1] &&
-              Math.abs(lowest - roofOver(lot)[0]) < 1e-4
-          ),
-        // Over each fire, smoke as far out as its flames reach, none of it as low as their tips, and every point of it
-        //  over a roof over that roof's peak.
-        [...burning].every(([lot, [, highest]]) => {
-          const over = smoke.filter(
-            ([u, , v]) =>
-              Math.hypot(u - lot.at[0], v - lot.at[1]) <= lot.width / 2
-          );
-
-          return over.length > 0 && over.every(([, y]) => y > highest);
-        }) &&
-          smoke.every((point) => {
+        // One fire to a roof, its tongues each laid once, all of each as it's drawn, licking and bending, within its roof.
+        flames.length ===
+          burning.size * FLAME_TONGUES.length * FLAME.rungs * 6 &&
+          flames.every(({ at: point, four: [width] }) => {
             const lot = lotOver(point);
 
-            return lot === undefined || point[1] >= roofOver(lot)[1] - 1e-4;
-          }),
-        [...flames, ...smoke].every(
-          ([u, , v]) =>
-            Math.hypot(u - units[0], v - units[1]) >= DISORDER_ROOM - 1e-6
-        ),
-        pointsOf(rioting, SMOKE).length === 0 &&
-          pointsOf(rioting, FLAMES, true).length === 0 &&
-          tipsSayHowHigh(rioting) &&
-          flames.length > 0 &&
-          hazeOf(rioting) === 0 &&
-          laidSmoke.every(({ rgba: [, , , alpha] }) =>
-            alphas.some((solid) => Math.abs(alpha! - solid) < 1e-6)
-          ) &&
-          heights.every(
-            (height, puff) => puff === 0 || height > heights[puff - 1]!
-          ) &&
-          shades.every(
-            (shade) =>
-              shade !== undefined &&
-              shade >= SMOKE_SHADE - 1e-4 &&
-              shade <= 1 + 1e-4
-          ) &&
-          shades.some((shade) => shade! > 0.95) &&
-          shades.some((shade) => shade! < SMOKE_SHADE + 1e-4) &&
-          // Its light side toward the sun: the way from the middle of its darkest points to the middle of its
-          //  lightest, each puff the same shape, so as many of each from every one, within a few degrees of the sun's.
-          (() => {
-            const toward = [0, 1, 2].map((axis) => {
-                const middle = (lit: boolean) => {
-                  const points = smoke.filter((point, index) =>
-                    lit
-                      ? shades[index]! > 0.9
-                      : shades[index]! < SMOKE_SHADE + 1e-4
-                  );
+            return (
+              lot !== undefined &&
+              Math.hypot(point[0] - lot.at[0], point[2] - lot.at[1]) +
+                width! * (0.5 + FLAME.bend) <=
+                lot.width / 2 + 1e-6
+            );
+          }) &&
+          [...burning].every(
+            ([lot, [foot]]) =>
+              lot.at[1] < at.centre[1] &&
+              Math.abs(foot - roofOver(lot)[0]) < 1e-4
+          ),
+        // A plume over each fire, over its roof's peak and its flames' tips, leaning away from its units, as big as a
+        //  city's are, with as many puffs as that, and embers from the same foot.
+        plumes.size === burning.size &&
+          [...plumes.values()].every(({ at: foot, four: [scale, u, v] }) => {
+            const lot = lotOver(foot),
+              fire = lot === undefined ? undefined : burning.get(lot);
 
-                  return (
-                    points.reduce((sum, point) => sum + point[axis]!, 0) /
-                    points.length
-                  );
-                };
-
-                return middle(true) - middle(false);
-              }),
-              along = toward.reduce(
-                (sum, part, axis) => sum + part * SUN_FROM[axis]!,
-                0
-              );
-
-            return along / Math.hypot(...toward) / Math.hypot(...SUN_FROM);
-          })() > 0.95,
+            return (
+              lot !== undefined &&
+              fire !== undefined &&
+              foot[1] > fire[1] &&
+              foot[1] > roofOver(lot)[1] &&
+              Math.abs(scale! - DISORDER.plume) < 1e-6 &&
+              Math.abs(Math.hypot(u!, v!) - 1) < 1e-6 &&
+              u! * (foot[0] - units[0]) + v! * (foot[2] - units[1]) > 0
+            );
+          }) &&
+          smoke.length === plumes.size * plumePuffs(DISORDER.plume) * 6 &&
+          embers.length === plumes.size * plumeEmbers(DISORDER.plume) * 6 &&
+          embers.every(({ at: foot }) => plumes.has(foot.join())),
+        // All of it, as it's drawn: each flame as wide as it bends to, and each plume all the balls up it that all of it
+        //  is within whatever its phase (`plumeEnvelope`).
+        flames.every(
+          ({ at: [u, , v], four: [width] }) =>
+            Math.hypot(u - units[0], v - units[1]) -
+              width! * (0.5 + FLAME.bend) >=
+            DISORDER_ROOM - 1e-6
+        ) &&
+          [...plumes.values()].every(
+            ({ at: [u, , v], four: [scale, lu, lv] }) =>
+              plumeEnvelope(scale!, [lu!, lv!], DISORDER.puffs).every(
+                ({ at: [bu, , bv], reach }) =>
+                  Math.hypot(u + bu - units[0], v + bv - units[1]) - reach >=
+                  DISORDER_ROOM - 1e-6
+              )
+          ),
+        pointsOf(rioting, [...SMOKE, ...FLAMES]).length === 0 &&
+          laid.haze.positions.length === 0,
       ];
     },
     calm = overlayFor(tileOf(9, false), [])!,
     rioting = overlayFor(tileOf(9, true), [])!;
 
   expect(
-    'a city in civil disorder, on sloping land: its plan says how many columns its size has, and none when it’s calm, so its square’s laid again; laid at sizes 3, 4 and 9, as many roofs burning behind its middle, each flame rising from the eaves of the roof laid there, its smoke over its flames and every roof it passes, all of it keeping its units’ room, the smoke see-through, shaded and thinning; none laid when it’s calm',
+    'a city in civil disorder, on sloping land: its plan says how many columns its size has, and none when it’s calm, so its square’s laid again; laid at sizes 3, 4 and 9, as many roofs burning behind its middle, each flame standing on the eaves of the roof laid there, a plume of smoke over its flames and its roof, leaning away from its units, with embers, all of it keeping its units’ room, the smoke see-through; none laid when it’s calm',
     [
       laidAt(3),
       laidAt(4),
       laidAt(9),
       calm.city?.disorder,
       JSON.stringify(calm) !== JSON.stringify(rioting),
-      pointsOf(calm, FLAMES).length + smokeOf(calm).length,
+      laidOf(calm).fire.positions.length + laidOf(calm).smoke.positions.length,
     ],
     [
       [1, 1, true, true, true, true],

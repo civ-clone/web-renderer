@@ -68,8 +68,9 @@ export type Ground = {
  *  under others as the camera moves. They can be over the cloud on high land, but the cloud's after them, as it's
  *  under them on low land, which is more often; and the light's never on a square never seen, nor the lines but a step
  *  past the edge of what has been. Smoke rises well over the cloud's plane, so where they meet on the screen the
- *  smoke's nearer: drawn before it, the cloud would paint over its tops. It's drawn in two passes, its depth then its
- *  colour (`smoke.ts`).
+ *  smoke's nearer: drawn before it, the cloud would paint over its tops. A fire's flames are drawn before the cloud,
+ *  then their solid cores' depth (`FIRE_DEPTH_ORDER`), so the cloud and smoke behind a fire are hidden by it and what's
+ *  in front of it still veils it (`plume.ts`).
  */
 export const SEA_ORDER = 1,
   // What swims in the sea (`afloat.ts`), after it, so it isn't hidden under it, and before the grid's lines, which are
@@ -78,8 +79,9 @@ export const SEA_ORDER = 1,
   GRID_ORDER = 1.2,
   HIGHLIGHT_ORDER = 1.25,
   SMOG_ORDER = 1.5,
+  FIRE_ORDER = 1.9,
+  FIRE_DEPTH_ORDER = 1.95,
   CLOUD_ORDER = 2,
-  SMOKE_DEPTH_ORDER = 2.5,
   SMOKE_ORDER = 2.6;
 
 /**

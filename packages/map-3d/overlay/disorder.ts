@@ -3,17 +3,21 @@
 //  column for a small city, two from size 4 and three from size 8. Laid with the land, as its buildings are
 //  (`overlay/overlayMesh.ts`), so a fire stays on its roof however the city's lots are laid out, its smoke see-through,
 //  so a unit behind it shows. With no roof behind its middle it can burn on, a fire on the ground behind its plaza
-//  instead. Still, as smog is: it doesn't drift.
+//  instead. Its smoke rises, billows and drifts with the wind (`plume.ts`), away from its units, and its flames lick.
 //
 // Pure: what's laid and where, on the ground (`u` east, `v` south), from a city's roofs and where its units stand.
 
 import { GAP, UNIT_ROOM } from './sprawl';
+import type { Plume } from '../plume';
+import { FLAME, plumeEnvelope } from '../plume';
+import { WIND } from '../wind';
 
 /**
- * One piece of a city's disorder: a tongue of flame or a puff of smoke, its middle (`u`, height, `v`), its size each
- *  way, its colour, and how solid it is: a flame wholly, a puff of smoke less so the higher it is, as it thins. A
- *  flame is a cone, its foot `size` across about `at`, and has its tip's colour too, and how far its tip leans from
- *  over its foot's middle, along the ground (east, south): never past its foot's edge, so it's all within `size`.
+ * One piece of a city's disorder: a fire or a puff of smoke, its middle (`u`, height, `v`), its size each way, its
+ *  colour, and how solid it is: a fire wholly, a puff of smoke less so the higher it is, as it thins. A fire's tongues
+ *  of flame (`plume.ts`) are all within its `size`, about `at`, however they lick and flicker, from its foot. A column's
+ *  puffs are where its plume of smoke reaches as it rises, billows and drifts (`plumeEnvelope`), each a ball that
+ *  every puff of it is within there, whatever its phase; its first has the plume itself, which is what's laid.
  */
 export type DisorderPiece = {
   kind: 'fire' | 'smoke';
@@ -21,13 +25,13 @@ export type DisorderPiece = {
   size: [number, number, number];
   colour: string;
   alpha: number;
-  tip?: string;
-  lean?: [number, number];
+  plume?: Plume;
 };
 
 /**
  * A roof a fire can burn on: where its building stands, how wide it is, and how high its eaves and its peak are; and
- *  how high what stands on it reaches, its chimneys' pots or a modern block's plant, where it's over its peak.
+ *  how high what stands on it reaches, its chimneys' pots or a modern block's plant, where it's over its peak; and,
+ *  a chimney's, the smoke rising from it.
  */
 export type Roof = {
   at: readonly [number, number];
@@ -35,10 +39,29 @@ export type Roof = {
   eaves: number;
   peak: number;
   crown?: number;
+  // Smoke rising from it, a factory's chimney's, where all of it keeps clear of what else stands round it.
+  smoke?: Plume;
 };
 
 /** How high a roof reaches, what stands on it included: what smoke and flags keep over. */
 export const crownOf = (roof: Roof): number => roof.crown ?? roof.peak;
+
+/**
+ * Whether all of a plume (`plumeEnvelope`, `count` balls up it) keeps clear of `roofs`: each ball wholly over each
+ *  roof's crown, or far enough from it, along the ground, to miss all of it.
+ */
+export const plumeClearOf = (
+  { foot: [u, y, v], scale, lean }: Plume,
+  count: number,
+  roofs: readonly Roof[]
+): boolean =>
+  plumeEnvelope(scale, lean, count).every(({ at: [bu, by, bv], reach }) =>
+    roofs.every(
+      (roof) =>
+        Math.hypot(u + bu - roof.at[0], v + bv - roof.at[1]) >=
+          reach + roof.width * Math.SQRT1_2 || y + by - reach >= crownOf(roof)
+    )
+  );
 
 /** The numbers a city's disorder is laid by. */
 export const DISORDER = {
@@ -46,17 +69,12 @@ export const DISORDER = {
   //  there's no roof to fit: on a roof, as wide as the roof, so its flames stay within it.
   fireHeight: 0.1,
   fireWidth: 0.05,
-  // A column's puffs: how many, how far over its flames the first is and how far apart they are up, how big across the
-  //  first is and how much bigger each is, and how far each leans away from where the city's units stand, further the
-  //  higher it is. Big enough to tell close in.
-  puffs: 6,
-  firstPuff: 0.06,
-  puffRise: 0.09,
-  firstSize: 0.076,
-  puffGrowth: 0.04,
-  lean: 0.03,
-  // How far each puff's thrown either side of the way it leans, at most, so it billows rather than stacks.
-  billow: 0.018,
+  // A column's plume of smoke (`plume.ts`): how high it rises over its flames; and how much it leans with the wind as
+  //  well as away from where the city's units stand, as a share. Big enough to tell close in.
+  plume: 0.45,
+  wind: 0.9,
+  // How many balls up its plume it's kept clear of what's round it by (`plumeEnvelope`).
+  puffs: 16,
   // How solid the first puff is, and how much less each over it is, so the smoke thins as it rises and a unit behind
   //  it shows through.
   firstAlpha: 0.9,
@@ -82,21 +100,6 @@ export const SMOKE = [
   ] as const,
   // Its flames': hot at the foot, each tongue's own, and red at every tip.
   FLAMES = ['#ffe066', '#ffb326', '#ff8a1c', '#f0421a'] as const;
-
-/**
- * A fire's tongues of flame (#1546), so it reads as flames rather than a cone: where each one's foot is, across the
- *  fire (the way its smoke doesn't lean) and along it, how wide its foot is, each a share of half the fire's width,
- *  how tall it is, a share of the fire's height, which of its colours its foot is, and which way its tip leans, across
- *  the fire. The tallest first, in the fire's middle, hottest at its foot and the only one that colour, a shorter one
- *  either side leaning out, and a small one in front, on the side the smoke leans from, which is the side the city is
- *  seen from. Each one's foot within the fire's width, its tip over its own foot.
- */
-export const TONGUES = [
-  { across: 0, along: 0, width: 1.1, height: 1, foot: 0, out: 0 },
-  { across: -0.5, along: 0.1, width: 0.95, height: 0.74, foot: 1, out: -1 },
-  { across: 0.5, along: 0.15, width: 0.95, height: 0.62, foot: 1, out: 1 },
-  { across: 0.08, along: -0.38, width: 0.6, height: 0.45, foot: 2, out: 0 },
-] as const;
 
 // A share, 0 to 1, from a city's seed and which of its numbers it is: the same each time.
 const share = (seed: number, which: number): number => {
@@ -143,65 +146,49 @@ const column = (
     leanV = (v - from[1]) / away,
     pieces: DisorderPiece[] = [];
 
-  // Its tongues of flame (`TONGUES`), across the way the smoke leans and along it: each a little taller or shorter
-  //  and leaning its own way, by the fire's place in its city, the way the smoke goes and, at the sides, outward, but
-  //  never past its own foot's edge.
-  TONGUES.forEach((tongue, index) => {
-    const across = tongue.across * width,
-      along = tongue.along * width,
-      wide = tongue.width * width,
-      height =
-        DISORDER.fireHeight *
-        tongue.height *
-        (0.9 + 0.3 * share(seed + 101 + index, spot)),
-      reach = wide * 0.45,
-      sideways =
-        (tongue.out * 0.6 + (share(seed + 201 + index, spot) - 0.5) * 0.8) *
-        reach,
-      forward = (0.2 + 0.5 * share(seed + 301 + index, spot)) * reach,
-      far = Math.hypot(sideways, forward),
-      kept = far > reach ? reach / far : 1;
+  // Its fire (`plume.ts`): its tongues of flame (`FLAME_TONGUES`) reaching as far as `width` from its middle, as tall
+  //  as they flicker to, a little taller or shorter by its place in its city.
+  const height =
+    DISORDER.fireHeight * (0.9 + 0.3 * share(seed + 101, spot)) * FLAME.tallest;
 
-    pieces.push({
-      kind: 'fire',
-      at: [
-        u - leanV * across + leanU * along,
-        base + height / 2,
-        v + leanU * across + leanV * along,
-      ],
-      size: [wide, height, wide],
-      colour: FLAMES[tongue.foot]!,
-      alpha: 1,
-      tip: FLAMES[FLAMES.length - 1]!,
-      lean: [
-        (-leanV * sideways + leanU * forward) * kept,
-        (leanU * sideways + leanV * forward) * kept,
-      ],
-    });
+  pieces.push({
+    kind: 'fire',
+    at: [u, base + height / 2, v],
+    size: [width * 2, height, width * 2],
+    colour: FLAMES[0]!,
+    alpha: 1,
   });
 
-  // Its smoke over them, rising and growing, leaning further away the higher it is, each puff thrown a little to one
-  //  side of the way it leans or the other, and a little flatter than round, so it billows.
-  for (let puff = 0; puff < DISORDER.puffs; puff++) {
-    const width = DISORDER.firstSize + puff * DISORDER.puffGrowth,
-      lean = DISORDER.lean * puff ** 1.4,
-      thrown = (share(seed + 1 + puff, spot) - 0.5) * 2 * DISORDER.billow;
+  // Its plume of smoke over them, leaning with the wind and away from where its units stand (always some way away),
+  //  rising from a little over its flames' tips: as far over them as its first ball reaches under its middle, and a
+  //  little more, so none of it comes down into them, nor into a chimney beside them. Its puffs, the balls up it that
+  //  all of it is within whatever its phase.
+  const windU = Math.cos(WIND.towards),
+    windV = Math.sin(WIND.towards),
+    wayU = leanU + DISORDER.wind * windU,
+    wayV = leanV + DISORDER.wind * windV,
+    way = Math.hypot(wayU, wayV) || 1,
+    lean: [number, number] = [wayU / way, wayV / way],
+    balls = plumeEnvelope(DISORDER.plume, lean, DISORDER.puffs),
+    first = balls[0]!,
+    foot: [number, number, number] = [
+      u,
+      base + height + first.reach - first.at[1] + 0.02,
+      v,
+    ];
 
+  balls.forEach(({ at, reach }, puff) =>
     pieces.push({
       kind: 'smoke',
-      at: [
-        u + leanU * lean - leanV * thrown,
-        base +
-          DISORDER.fireHeight +
-          DISORDER.firstPuff +
-          puff * DISORDER.puffRise,
-        v + leanV * lean + leanU * thrown,
-      ],
-      size: [width, width * 0.85, width],
-      colour: SMOKE[puff] ?? SMOKE[SMOKE.length - 1]!,
+      at: [foot[0] + at[0], foot[1] + at[1], foot[2] + at[2]],
+      size: [reach * 2, reach * 2, reach * 2],
+      colour:
+        SMOKE[Math.floor((puff * SMOKE.length) / DISORDER.puffs)] ??
+        SMOKE[SMOKE.length - 1]!,
       alpha: DISORDER.firstAlpha - puff * DISORDER.alphaFalls,
-    });
-  }
+      ...(puff === 0 ? { plume: { foot, scale: DISORDER.plume, lean } } : {}),
+    })
+  );
 
   return pieces;
 };

@@ -95,10 +95,10 @@ import disorderPieces, {
   DisorderPiece,
   FLAMES,
   Roof,
-  TONGUES,
   disorderColumns,
   nearestTo,
 } from '@civ-clone/ui-map-3d/overlay/disorder';
+import { FLAME } from '@civ-clone/ui-map-3d/plume';
 import celebrationPieces, {
   CELEBRATION,
   CelebrationPiece,
@@ -2031,7 +2031,7 @@ const middle = (piece: DisorderPiece): boolean =>
       [east, north, west, south],
     ],
     seas: (readonly (readonly [number, number])[])[] = [[], [north], [west]],
-    perColumn = TONGUES.length + DISORDER.puffs,
+    perColumn = 1 + DISORDER.puffs,
     ground = 0.02,
     // A roof as the overlay lays it, on flat land 0.02 up, in the era being swept (`eras.ts`): its eaves over its
     //  storeys, and its peak over them.
@@ -2095,8 +2095,7 @@ const middle = (piece: DisorderPiece): boolean =>
               wrong.push(`${name}: ${pieces.length} pieces`);
             }
 
-            // Each tongue of flame on a roof behind the middle, rising from its eaves, within it, and no wider than a
-            //  little over half of it.
+            // Each fire on a roof behind the middle, rising from its eaves, all of its flames within it.
             fires.forEach(({ at: [u, y, v], size: [width, height] }) => {
               const base = y - height / 2;
 
@@ -2107,7 +2106,6 @@ const middle = (piece: DisorderPiece): boolean =>
                     lot.at[1] < centre[1] &&
                     Math.hypot(u - lot.at[0], v - lot.at[1]) + width / 2 <=
                       lot.width / 2 + 1e-9 &&
-                    width <= lot.width * 0.55 + 1e-9 &&
                     Math.abs(base - roofOf(lot).eaves) < 1e-9
                 )
               ) {
@@ -2229,10 +2227,10 @@ const middle = (piece: DisorderPiece): boolean =>
     ]
   );
 
-  // A fire's flames (#1546): tongues of them, the middle one first and the tallest, each red at its tip, hotter at
-  //  its foot, and leaning no further than its own foot's edge, so a piece's place and size say where all of it is.
+  // A fire's flames (#1546, `plume.ts`): one fire for its column, its tongues all within its size however they lick
+  //  and flicker, so a piece's place and size say where all of it is.
   {
-    const tongues = disorderPieces({
+    const fires = disorderPieces({
       centre,
       units,
       roofs: [],
@@ -2242,25 +2240,21 @@ const middle = (piece: DisorderPiece): boolean =>
     }).filter((piece) => piece.kind === 'fire');
 
     expect(
-      'a fire’s flames: a tongue for each of its shapes, the middle one first, the tallest and the only one hottest at its foot; each red at its tip and another colour at its foot; none leaning past its own foot; and no two leaning alike',
+      'a fire: one for its column, as tall as its flames flicker to, its middle half its height over its foot',
       [
-        tongues.length,
-        tongues.findIndex(middle),
-        tongues.filter(middle).length,
-        tongues.every(({ size }) => size[1] <= tongues[0]!.size[1]),
-        tongues.every(
-          ({ colour, tip }) =>
-            tip === FLAMES[FLAMES.length - 1] &&
-            colour !== tip &&
-            (FLAMES as readonly string[]).includes(colour)
+        fires.length,
+        fires.every(
+          ({ size: [wide, tall, deep] }) =>
+            wide === deep &&
+            tall >= DISORDER.fireHeight * 0.9 * FLAME.tallest - 1e-9 &&
+            tall <= DISORDER.fireHeight * 1.2 * FLAME.tallest + 1e-9
         ),
-        tongues.every(
-          ({ lean, size }) =>
-            lean !== undefined && Math.hypot(...lean) <= size[0] / 2
+        fires.every(
+          ({ at: [, y], size: [, tall] }) =>
+            Math.abs(y - tall / 2 - ground) < 0.2
         ),
-        new Set(tongues.map(({ lean }) => lean!.join())).size,
       ],
-      [TONGUES.length, 0, 1, true, true, true, TONGUES.length]
+      [1, true, true]
     );
   }
 
@@ -2730,8 +2724,9 @@ const middle = (piece: DisorderPiece): boolean =>
 }
 
 // With no roof to burn on, a city in disorder burns on the ground behind its plaza, 0.2 behind its middle; or further
-//  back, 0.28 or 0.36, where what stands among its roofs (a palace, which doesn't burn) is there; or to one side of
-//  that line, east first, where they take all of it; or not at all where there's nowhere.
+//  back, 0.28 or 0.36, where what stands among its roofs (a palace, which doesn't burn) is there or its smoke, leaning
+//  with the wind, would reach into it; or to one side of that line, east first, where they take all of it; or not at
+//  all where there's nowhere.
 {
   const behind = (among: { at: [number, number]; width: number }[]) =>
     disorderPieces({
@@ -2765,7 +2760,7 @@ const middle = (piece: DisorderPiece): boolean =>
       behind([{ at: [0.5, 0.31], width: 0.06 }]),
       behind([{ at: [0.5, 0.2], width: 0.4 }]),
       // A palace and a factory behind it, taking all of the line due north between them: to the east of it (#1445);
-      //  and with a temple there, to the west.
+      //  and with a temple there, further back to the east, clear of the temple.
       behind([
         { at: [0.5, 0.31], width: 0.06 },
         { at: [0.5, 0.18], width: 0.12 },
@@ -2778,10 +2773,10 @@ const middle = (piece: DisorderPiece): boolean =>
     ],
     [
       [DISORDER.behindPlaza],
-      [0.28],
+      [0.36],
       [],
       ['0.2 back, 0.16 east'],
-      ['0.2 back, -0.16 east'],
+      ['0.28 back, 0.16 east'],
     ]
   );
 }

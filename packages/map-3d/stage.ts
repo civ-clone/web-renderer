@@ -52,7 +52,6 @@ import { Memory, memoryOf } from './memory';
 import { ChunkMesh, coarseSeen } from './terrain/chunks';
 import { puffAt } from './markers/puff';
 import landMaterial from './landMaterial';
-import { fireMaterial, flickerReach } from './fire';
 import { glowMaterial } from './glow';
 import makeOverlayMaterial from './overlayMaterial';
 import { packed, swaying } from './overlay/packed';
@@ -114,7 +113,10 @@ import Water, {
   Ground,
   HIGHLIGHT_ORDER,
   SHALLOW,
+  FIRE_ORDER,
+  FIRE_DEPTH_ORDER,
   SMOG_ORDER,
+  SMOKE_ORDER,
 } from './water';
 import { AfloatLakes, afloatMaterial, afloatSpecials } from './afloat';
 import YieldIcons from './yieldIcons';
@@ -129,7 +131,13 @@ import shadowSides, {
 } from './shadowFit';
 import Badges from './markers/badges';
 import MarkerInstances, { gatherCopies } from './markers/instances';
-import { smokeMaterials, smokeMeshes } from './smoke';
+import {
+  fireMaterial,
+  fireReach,
+  plumeNoise,
+  plumeReach,
+  smokeMaterial,
+} from './plume';
 import { YieldMesh } from './yields';
 import {
   LoadedModel,
@@ -1155,12 +1163,16 @@ export const createStage: StageFactory = (
     }),
     // The glow round a ruin yet to be found (`glow.ts`), slowly brightening and fading as the wind's uniforms say.
     glowing = glowMaterial(wind),
-    // Smoke rising from a city in civil disorder, drawn in two passes (`smoke.ts`). Clipped as what's laid on the land
-    //  is.
-    smokeMaterial = smokeMaterials(),
-    // The flames of a city in civil disorder, in their own colours whatever the light (`fire.ts`). Clipped as what's
-    //  laid on the land is.
-    burning = fireMaterial(wind),
+    // The noise smoke billows and flames lick by (`plume.ts`), shared by both.
+    noise = plumeNoise(),
+    // Smoke rising from a city in civil disorder and from Krakatoa, its puffs billowing and drifting as it's drawn
+    //  (`plume.ts`). Clipped as what's laid on the land is.
+    smoking = smokeMaterial(wind, noise),
+    // The flames of a city in civil disorder, licking, and embers rising from them and from Krakatoa (`plume.ts`).
+    //  Clipped as what's laid on the land is.
+    burning = fireMaterial(wind, noise),
+    // Its flames' solid cores' depth, so the cloud and smoke behind them are hidden by them.
+    burningDepth = fireMaterial(wind, noise, true),
     // What's laid on the land stops where the land does past a pole the view's stopped at: the last row's fields and
     //  roads on a staggered or hex world reach a little past it, where the land, the sea and the cloud stop (and are
     //  drawn a period round too, where the land is theirs: `overlayCopies`).
@@ -2020,9 +2032,9 @@ export const createStage: StageFactory = (
     overlayMaterial.clippingPlanes = seen.v === null ? poles : null;
     hazeMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
     glowing.clippingPlanes = overlayMaterial.clippingPlanes;
-    smokeMaterial.depth.clippingPlanes = overlayMaterial.clippingPlanes;
-    smokeMaterial.colour.clippingPlanes = overlayMaterial.clippingPlanes;
+    smoking.clippingPlanes = overlayMaterial.clippingPlanes;
     burning.clippingPlanes = overlayMaterial.clippingPlanes;
+    burningDepth.clippingPlanes = overlayMaterial.clippingPlanes;
     // Rivers' water too, so a course across the poles' water stops at them.
     riverWater.clippingPlanes = overlayMaterial.clippingPlanes;
     highlightMaterial.clippingPlanes = overlayMaterial.clippingPlanes;
@@ -2234,7 +2246,8 @@ export const createStage: StageFactory = (
           .filter(
             (child) =>
               (child as Mesh).material === glowing ||
-              (child as Mesh).material === burning
+              (child as Mesh).material === burning ||
+              (child as Mesh).material === smoking
           )
           .map((child) => (child as Mesh).geometry.boundingSphere),
       ];
@@ -2638,12 +2651,13 @@ export const createStage: StageFactory = (
 
       geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
 
-      // Whether any of its plants sway, laid in it or drawn by a set's models, or it has a ruin's glow (`glow.ts`) or a
-      //  rioting city's flames (`fire.ts`), which are still where they are: either way, it's drawn again while it's in
+      // Whether any of its plants sway, laid in it or drawn by a set's models, or it has a ruin's glow (`glow.ts`) or
+      //  smoke or flames (`plume.ts`), which are still where they are: either way, it's drawn again while it's in
       //  sight (but for its plants alone with no wind, `swaysInSight`).
       const sways =
         mesh.glow.positions.length > 0 ||
         mesh.fire.positions.length > 0 ||
+        mesh.smoke.positions.length > 0 ||
         swaying(given);
 
       geometry.computeBoundingSphere();
@@ -2673,14 +2687,19 @@ export const createStage: StageFactory = (
         rising = seeThrough(mesh.smoke),
         flames = seeThrough(mesh.fire);
 
-      // The flames reach as far as they flicker past where they're laid (`flickerReach`), so a tip at the edge of the
-      //  view isn't dropped as out of sight.
-      if (flames !== null) {
-        const reach = flickerReach(mesh.fire.colours);
-
-        flames.boundingSphere!.radius += reach;
-        flames.boundingBox!.expandByScalar(reach);
-      }
+      // The flames and the smoke reach as far as they rise past where they're laid, their feet (`plume.ts`), so a
+      //  plume at the edge of the view isn't dropped as out of sight.
+      (
+        [
+          [flames, fireReach(mesh.fire.colours)],
+          [rising, plumeReach(mesh.smoke.colours)],
+        ] as const
+      ).forEach(([made, reach]) => {
+        if (made !== null) {
+          made.boundingSphere!.radius += reach;
+          made.boundingBox!.expandByScalar(reach);
+        }
+      });
 
       // Its plants, as a set's models draw them: each model's, where it's had, every plant's matrix in one buffer every
       //  copy of the world shares, standing on the land as tall as it's laid and turned its way.
@@ -2937,16 +2956,24 @@ export const createStage: StageFactory = (
             drawn.add(light);
           }
 
-          // A rioting city's flames, with what's solid: they cast no shadow and take none.
+          // A rioting city's flames: they cast no shadow and take none. Drawn before the cloud, then their solid
+          //  cores' depth, so the cloud and smoke behind them are hidden by them, as what's in front still veils them;
+          //  their own tongues each other's, brightening, as nothing of them is in the depth yet.
           if (flames !== null) {
-            drawn.add(new Mesh(flames, burning));
+            const burnt = new Mesh(flames, burning),
+              cores = new Mesh(flames, burningDepth);
+
+            burnt.renderOrder = FIRE_ORDER;
+            cores.renderOrder = FIRE_DEPTH_ORDER;
+            drawn.add(burnt, cores);
           }
 
           // After the cloud, which would paint over its tops, and before what stands over units.
           if (rising !== null) {
-            smokeMeshes(rising, smokeMaterial).forEach((each) =>
-              drawn.add(each)
-            );
+            const smoke = new Mesh(rising, smoking);
+
+            smoke.renderOrder = SMOKE_ORDER;
+            drawn.add(smoke);
           }
 
           // Its plants, each model's part drawn once for all of them, casting shadows cut out as its leaves are.
@@ -3872,9 +3899,10 @@ export const createStage: StageFactory = (
       fieldGrain.dispose();
       hazeMaterial.dispose();
       glowing.dispose();
-      smokeMaterial.depth.dispose();
-      smokeMaterial.colour.dispose();
+      smoking.dispose();
       burning.dispose();
+      burningDepth.dispose();
+      noise.dispose();
       plantModels.forEach(({ parts }) =>
         parts.forEach(({ geometry, material }) => {
           geometry.dispose();

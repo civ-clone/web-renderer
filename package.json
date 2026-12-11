@@ -170,6 +170,7 @@
     "test:townsHidden": "node tools/run-suite.js ui townsHidden",
     "test:woods": "node tools/run-suite.js ui woods",
     "test:banks": "node tools/run-suite.js ui banks",
+    "test:plume": "node tools/run-suite.js ui plume",
     "test:wind": "node tools/run-suite.js ui wind",
     "test:ground-layouts": "node tools/run-suite.js ui groundLayouts",
     "test:relief": "node tools/run-suite.js ui relief",

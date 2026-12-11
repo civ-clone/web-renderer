@@ -23,6 +23,7 @@ import overlayMaterial from '@civ-clone/ui-map-3d/overlayMaterial';
 import {
   STILL_PLANTS,
   WIND,
+  PLUME_CYCLE,
   WIND_GLSL,
   blow,
   isStill,
@@ -30,12 +31,6 @@ import {
   replaced,
   windUniforms,
 } from '@civ-clone/ui-map-3d/wind';
-import {
-  FLICKER,
-  fireMaterial,
-  flickerAt,
-  flickerReach,
-} from '@civ-clone/ui-map-3d/fire';
 import { GLOW, glowAt, glowMaterial } from '@civ-clone/ui-map-3d/glow';
 import { AdditiveBlending } from 'three';
 
@@ -108,15 +103,15 @@ const offWhole = (value: number, whole: number): number =>
     [0, true, true, true, 0]
   );
 
-  // With no wind (Low, docs/3d-renderer.md §9.4): the plants alone are still, what glows and flickers as ever.
+  // With no wind (Low, docs/3d-renderer.md §9.4): the plants alone are still, what glows, smokes and burns as ever.
   blow(wind, WIND.cycle / 4, true, false);
 
   expect(
-    'with no wind the plants are still, and a ruin’s glow and a rioting city’s flames go on by the clock',
+    'with no wind the plants are still, and a ruin’s glow and the smoke and flames go on by the clock',
     [
       wind.windPhase.value,
       wind.glowPhase.value >= 0,
-      wind.flickerPhase.value >= 0,
+      wind.plumePhase.value > 0,
     ],
     [0, true, true]
   );
@@ -143,55 +138,22 @@ const offWhole = (value: number, whole: number): number =>
     [0, true, true, -1, -1, true, true, true, true]
   );
 
-  const flicker = (seconds: number, moving: boolean) => {
-      blow(wind, seconds, moving);
-
-      return wind.flickerPhase.value;
-    },
-    // A tip 0.1 over its foot, at a few times round its cycle.
-    tips = Array.from({ length: 48 }, (_, step) =>
-      flickerAt(step / 48, 3.2, 7.9, 0.1)
-    ),
-    furthest = (axis: 0 | 1 | 2) =>
-      Math.max(...tips.map((moved) => Math.abs(moved[axis])));
-
   expect(
-    'a rioting city’s flames flicker by the clock, round their own cycle; still where less motion’s asked for, and before any’s blown',
+    'smoke and fire move by the clock, round their own cycle; at the start of it, a whole plume, where less motion’s asked for and before any’s blown (`plume.ts`)',
     [
-      flicker(0, true),
-      Math.abs(flicker(FLICKER.cycle / 4, true) - 0.25) < 1e-9,
-      Math.abs(flicker(FLICKER.cycle * 1000.5, true) - 0.5) < 1e-6,
-      flicker(1234.5, false),
-      windUniforms({ u: 80, v: null }).flickerPhase.value,
+      ((seconds: number, moving: boolean) => {
+        blow(wind, seconds, moving);
+
+        return wind.plumePhase.value;
+      })(PLUME_CYCLE / 4, true),
+      ((seconds: number, moving: boolean) => {
+        blow(wind, seconds, moving);
+
+        return wind.plumePhase.value;
+      })(1234.5, false),
+      windUniforms({ u: 80, v: null }).plumePhase.value,
     ],
-    [0, true, true, -1, -1]
-  );
-  expect(
-    'a tongue’s tip moves no further than its share of its height, side to side and up and down, comes back to where it began as its cycle ends, each out of step with another by where it’s laid; a foot not at all, and none where it’s still',
-    [
-      furthest(0) <= 0.1 * FLICKER.sway + 1e-12 && furthest(0) > 0,
-      furthest(1) <= 0.1 * FLICKER.leap + 1e-12 && furthest(1) > 0,
-      furthest(2) <= 0.1 * FLICKER.sway + 1e-12 && furthest(2) > 0,
-      flickerAt(0, 3.2, 7.9, 0.1).every(
-        (moved, axis) =>
-          Math.abs(moved - flickerAt(1, 3.2, 7.9, 0.1)[axis]!) < 1e-9
-      ),
-      flickerAt(0.3, 3.2, 7.9, 0.1).join() !==
-        flickerAt(0.3, 3.3, 7.9, 0.1).join(),
-      flickerAt(0.3, 3.2, 7.9, 0).join(),
-      flickerAt(-1, 3.2, 7.9, 0.1).join(),
-      [FLICKER.across, FLICKER.along, FLICKER.up].every(Number.isInteger),
-      // As far as the tallest tip of them goes, every way at once: no tip's ever further from where it's laid.
-      Math.abs(
-        flickerReach([1, 1, 1, 0, 1, 0, 0, 0.1, 1, 0, 0, 0.04]) -
-          0.1 * Math.hypot(FLICKER.sway, FLICKER.leap, FLICKER.sway)
-      ) < 1e-12,
-      tips.every(
-        (moved) => Math.hypot(...moved) <= flickerReach([0, 0, 0, 0.1]) + 1e-12
-      ),
-      flickerReach([]),
-    ],
-    [true, true, true, true, true, '0,0,0', '0,0,0', true, true, true, 0]
+    [0.25, 0, 0]
   );
 }
 
@@ -457,41 +419,6 @@ expect(
       glowing.customProgramCacheKey() !== material.customProgramCacheKey(),
     ],
     [true, true, true, true, true, false, true, true]
-  );
-
-  const burning = fireMaterial(wind),
-    fireShader = {
-      uniforms: {} as Record<string, unknown>,
-      vertexShader: ShaderLib.basic.vertexShader,
-      fragmentShader: ShaderLib.basic.fragmentShader,
-    };
-
-  burning.onBeforeCompile(
-    fireShader as unknown as Parameters<typeof burning.onBeforeCompile>[0],
-    undefined as unknown as Parameters<typeof burning.onBeforeCompile>[1]
-  );
-
-  expect(
-    'a rioting city’s flames are solid, in each point’s own colour, and flicker by the phase the stage blows: only a point over its tongue’s foot, after it’s placed, and not where it’s still',
-    [
-      !burning.transparent && burning.depthWrite && burning.vertexColors,
-      fireShader.uniforms['flickerPhase'] === wind.flickerPhase,
-      fireShader.vertexShader.indexOf(
-        'if (flickerPhase >= 0.0 && color.a > 0.0) {'
-      ) > fireShader.vertexShader.indexOf('#include <begin_vertex>'),
-      fireShader.vertexShader.includes('#include <begin_vertex>'),
-      // As `flickerAt` has it: each way's share of its height, how many times in a cycle, and its own step.
-      [
-        `transformed += color.a * vec3(`,
-        `${FLICKER.sway} * sin(6.2831853 * (${FLICKER.across}.0 * flickerPhase + flickerOwn)),`,
-        `${FLICKER.leap} * sin(6.2831853 * (${FLICKER.up}.0 * flickerPhase + flickerOwn * 3.0)),`,
-        `${FLICKER.sway} * sin(6.2831853 * (${FLICKER.along}.0 * flickerPhase + flickerOwn * 2.0))`,
-        'fract(sin(dot(position.xz, vec2(12.9898, 78.233))) * 43758.5453)',
-      ].every((line) => fireShader.vertexShader.includes(line)),
-      fireShader.fragmentShader === ShaderLib.basic.fragmentShader,
-      burning.customProgramCacheKey() !== glowing.customProgramCacheKey(),
-    ],
-    [true, true, true, true, true, true, true]
   );
 
   // A set's plants', two models of different heights.
