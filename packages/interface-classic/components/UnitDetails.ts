@@ -1,6 +1,7 @@
 import { Element, s } from '@dom111/element';
 import { TOptions, t } from 'i18next';
 import { Unit as UnitData } from '@civ-clone/ui-protocol/types';
+import { spritesGeneration } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import { UnitPanelDeps } from '@civ-clone/ui-hud/components/unitPanel';
 import Unit from '@civ-clone/ui-hud/components/Unit';
 import { mapTileset } from '@civ-clone/ui-assets/lib/tilesets';
@@ -156,6 +157,8 @@ const shown = (unit: UnitData | null): string =>
     ? ''
     : JSON.stringify([
         mapTileset().id,
+        // And the sprites it's drawn from, which a game's plugins' art changes once it loads (#1924).
+        spritesGeneration(),
         unit.id,
         unit._,
         unit.busy?._,

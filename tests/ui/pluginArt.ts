@@ -12,7 +12,9 @@ import {
   bundledTilesets,
   registerTileset,
 } from '@civ-clone/ui-assets/lib/tilesets';
-import getPreloadedImage from '@civ-clone/ui-assets/lib/getPreloadedImage';
+import getPreloadedImage, {
+  onPreloadedImagesChanged,
+} from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import pluginArt from '@civ-clone/ui-assets/lib/pluginArt';
 import {
   lookUpPluginUnits,
@@ -486,6 +488,111 @@ const run = async (): Promise<void> => {
       "leaving the game takes the plugin's sprites out",
       getPreloadedImage('units/fixturemissionary', withArt) !== sprite
     );
+
+    // A sprite whose loader never settles is given up on in time (#1926): the rest are drawn, and it's said to be
+    //  missing, rather than its lookups going unsaid for as long as the game lasts.
+    {
+      const timeout = assetStore.pluginArtTimeout,
+        hangingScope = new GameScope();
+
+      assetStore.pluginArtTimeout = 20;
+      errors.length = 0;
+
+      try {
+        hangingScope.register(pluginArt, 'fixtureHangingArt', {
+          packs: [withArt!.id],
+          sprites: {
+            'units/fixturehanging': () => new Promise(() => {}),
+            'units/fixturequick': async () => sprite,
+          },
+        });
+
+        getPreloadedImage('units/fixturehanging', withArt);
+
+        const quiet = !errors.some((line) =>
+            line.includes('Missing image: units/fixturehanging')
+          ),
+          settled = await Promise.race([
+            assetStore.pluginArtReady.then(() => true),
+            new Promise<false>((resolve) => setTimeout(resolve, 2000, false)),
+          ]);
+
+        check(
+          "a sprite whose loader never settles isn't said to be missing while it's awaited",
+          quiet
+        );
+        check(
+          "but it's given up on, and the rest are drawn",
+          settled &&
+            errors.some(
+              (line) =>
+                line.includes('units/fixturehanging') &&
+                line.includes("didn't come within 20 ms")
+            ) &&
+            getPreloadedImage('units/fixturequick', withArt) === sprite
+        );
+        check(
+          'and is said to be missing from then on',
+          (getPreloadedImage('units/fixturehanging', withArt),
+          errors.some((line) =>
+            line.includes('Missing image: units/fixturehanging')
+          ))
+        );
+      } finally {
+        assetStore.pluginArtTimeout = timeout;
+        hangingScope.dispose();
+        await assetStore.pluginArtReady;
+      }
+    }
+
+    // A load that fails as it's drawn from, superseded by another that fails too, is said, not left unhandled (#1926).
+    {
+      const unhandled: unknown[] = [],
+        onUnhandled = (reason: unknown): void => {
+          unhandled.push(reason);
+        },
+        stopThrowing = onPreloadedImagesChanged(() => {
+          throw new Error('fixture handler broken');
+        }),
+        failingScope = new GameScope();
+
+      process.on('unhandledRejection', onUnhandled);
+      errors.length = 0;
+
+      try {
+        failingScope.register(pluginArt, 'fixtureFirstArt', {
+          packs: [withArt!.id],
+          sprites: { 'units/fixturefirst': async () => sprite },
+        });
+
+        const superseded = assetStore.pluginArtReady;
+
+        failingScope.register(pluginArt, 'fixtureSecondArt', {
+          packs: [withArt!.id],
+          sprites: { 'units/fixturesecond': async () => sprite },
+        });
+
+        const outcomes = await Promise.allSettled([
+          superseded,
+          assetStore.pluginArtReady,
+        ]);
+
+        // Unhandled rejections are told after the microtasks run out.
+        await new Promise((resolve) => setTimeout(resolve, 10));
+
+        check(
+          'a load that fails as it is drawn from resolves, superseded or not, and is said',
+          outcomes.every(({ status }) => status === 'fulfilled') &&
+            unhandled.length === 0 &&
+            errors.some((line) => line.includes('fixture handler broken'))
+        );
+      } finally {
+        process.off('unhandledRejection', onUnhandled);
+        stopThrowing();
+        failingScope.dispose();
+        await assetStore.pluginArtReady;
+      }
+    }
   } finally {
     console.error = error;
     lookUpPluginLandmarks(() => undefined);

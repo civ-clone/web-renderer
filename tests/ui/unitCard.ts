@@ -20,6 +20,7 @@ import {
   unitDetailsFor,
 } from '@civ-clone/ui-client/lib/unitDetailRows';
 import { neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
+import { setSprites } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 
@@ -434,6 +435,26 @@ const run = async (): Promise<void> => {
       true
     );
 
+    // A game's plugins' art loads after the card is first drawn (#1924): drawn again with it, the same unit and all.
+    setSprites(new Map());
+    details.update({ ...active } as Unit);
+
+    const redrawnHeader = element.querySelector('.ui-unit-card-header');
+
+    expect(
+      'new sprites redraw the card for the same unit',
+      redrawnHeader !== header && redrawnHeader !== null,
+      true
+    );
+
+    details.update({ ...active } as Unit);
+
+    expect(
+      'and only once',
+      element.querySelector('.ui-unit-card-header') === redrawnHeader,
+      true
+    );
+
     details.update({ ...active, moves: value(1) } as Unit);
 
     expect(
@@ -455,6 +476,31 @@ const run = async (): Promise<void> => {
     expect('a group with nothing in it is not shown', groups(), [
       ['Orders', ['Sleep', 'Disband']],
     ]);
+
+    // Their pictures are drawn from the sprites too: drawn again once a game's plugins' art loads (#1926).
+    const sleep = element.querySelector('.ui-unit-card-action.Sleep');
+
+    actions.build(
+      unit('Unit-1', { actions: [action('Sleep'), action('Disband')] }),
+      null
+    );
+
+    const unchanged = element.querySelector('.ui-unit-card-action.Sleep');
+
+    setSprites(new Map());
+    actions.build(
+      unit('Unit-1', { actions: [action('Sleep'), action('Disband')] }),
+      null
+    );
+
+    expect(
+      'the actions, left alone as they are, are drawn again with new sprites',
+      [
+        unchanged === sleep,
+        element.querySelector('.ui-unit-card-action.Sleep') !== sleep,
+      ],
+      [true, true]
+    );
     expect(
       'a capital key is typed with Shift',
       element

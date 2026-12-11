@@ -12,6 +12,12 @@ let missingImagePlaceholder: HTMLCanvasElement | null = null;
 //  one before it's there isn't reported, as it's looked up again when what drew it is drawn again with it. One still
 //  missing then is reported as any other.
 let awaited: ReadonlySet<string> = new Set();
+// How many times the sprites have been replaced (`setSprites`), for what is drawn once from them and kept, such as the
+//  active unit's panel, to tell that it's to be drawn again: a game's plugins' art arrives after it's first drawn.
+let generation = 0;
+
+/** Which sprites lookups draw from: a number that changes each time they're replaced (`setSprites`). */
+export const spritesGeneration = (): number => generation;
 
 /** Says which keys a load under way will bring (`awaited`), or, given null, that it has finished. */
 export const awaitSprites = (keys: Iterable<string> | null): void => {
@@ -35,6 +41,7 @@ export const onPreloadedImagesChanged = (handler: () => void): (() => void) => {
 /** Replaces the sprites lookups draw from with `loaded`, and drops everything derived from the ones before. */
 export const setSprites = (loaded: Map<string, CanvasImageSource>): void => {
   sprites = loaded;
+  generation++;
   reportedMissing.clear();
   invalidationHandlers.forEach((handler) => handler());
 };

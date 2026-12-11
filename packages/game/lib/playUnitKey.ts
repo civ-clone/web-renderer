@@ -103,7 +103,9 @@ export const playUnitKey = (
       // An order for a square beside the unit (a plugin's): sent there, or asked which first.
       if (
         actionName !== undefined &&
-        neighbourOrderActions(unit).some(({ _ }) => _ === actionName)
+        neighbourOrderActions(unit).some(
+          (action) => nameOf(action) === actionName
+        )
       ) {
         return orderNeighbour(unit, actionName);
       }

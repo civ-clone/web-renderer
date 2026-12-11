@@ -8,7 +8,7 @@ import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindo
 import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
 import { ChoiceList, openChoice } from '../components/choiceList';
 import Window from '@civ-clone/ui-component-window/Window';
-import { neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
+import { nameOf, neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
 import { t } from 'i18next';
 
 // The windows a unit action can need before it's sent: a sneak attack's confirmation, an attack with part of a move
@@ -101,7 +101,8 @@ const cityName = (action: UnitAction): string => {
 const asked = (action: UnitAction): UnitAction =>
   action._ === 'Overruled' ? (action as OverruledAction).action : action;
 
-export const nameOf = (action: UnitAction): string => asked(action)._;
+// The name of what was asked for (`nameOf`), kept here for those that read it with the prompts.
+export { nameOf };
 
 // Sends `action` once the treaty is to be broken: an overruled one says so first, and is sent for the moves it spends.
 const breakTreaty = (action: UnitAction, perform: Perform): void => {

@@ -1,4 +1,5 @@
 import { IconLayer } from '@civ-clone/ui-assets/lib/unitActionIcon';
+import { spritesGeneration } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import { currentOrderIcons } from '@civ-clone/ui-assets/lib/orderIcons';
 import { TOptions, t } from 'i18next';
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
@@ -114,6 +115,8 @@ export class UnitCardActions extends Element {
       // Rebuilt only when something it shows changed: this runs with every render.
       signature = JSON.stringify([
         unit?.id,
+        // The sprites the pictures are drawn from, which a game's plugins' art changes once it loads (#1926).
+        spritesGeneration(),
         unit?.player?.civilization?._,
         // The target too: a unit that moved keeps the same actions, aimed at its new tile.
         // And what each offers to choose from (M2b): a pillage's improvements change with the square.
@@ -197,7 +200,7 @@ export class UnitCardActions extends Element {
         //  beside the unit is asked for by name, and its windows are opened once its square is known (`orderNeighbour`).
         actionButton.addEventListener('click', () =>
           isNeighbourOrder(unit, action)
-            ? this.#act(unit.id, action._)
+            ? this.#act(unit.id, nameOf(action))
             : performWithPrompts(unit, action, actions, (chosen) =>
                 this.#act(unit.id, chosen._, chosen.choice)
               )

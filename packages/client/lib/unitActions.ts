@@ -7,6 +7,15 @@ import { Registry } from '@civ-clone/ui-platform/lib/registry';
 export const unitActions = (unit: Unit): UnitAction[] => unit.actions ?? [];
 
 /**
+ * The name of what `action` asks for: for one a Senate overrules (`Overruled`, #133), the action it stands in for, as
+ *  its `action` carries it; otherwise its own.
+ */
+export const nameOf = (action: UnitAction): string =>
+  action._ === 'Overruled'
+    ? (action as UnitAction & { action: UnitAction }).action._
+    : action._;
+
+/**
  * The long-range orders the rules give the unit now (`actionTargets`: Civ2's Paradrop and Airlift, M2b), by name. The
  *  engine offers them for the squares next to the unit as well as for distant ones, so they are left out of its
  *  neighbours' actions (an arrow key moves, it doesn't paradrop one square) and offered for the squares they reach.
@@ -46,18 +55,21 @@ export const neighbourOrders = new Registry<true>(
   }
 );
 
-/** The registered neighbour orders `unit` is offered, each aimed at the square beside it it's offered for. */
+/**
+ * The registered neighbour orders `unit` is offered, each aimed at the square beside it it's offered for, matched by
+ *  what was asked for (`nameOf`), so one a Senate overrules is still among them, as the arrival window has it.
+ */
 export const neighbourOrderActions = (unit: Unit): UnitAction[] =>
   Object.keys(unit.actionsForNeighbours ?? {}).flatMap((direction) =>
     neighbourActions(unit, direction).filter((action) =>
-      neighbourOrders.has(action._)
+      neighbourOrders.has(nameOf(action))
     )
   );
 
 /** Whether `action`, among `unit`'s buttons, is a neighbour order: not one of its own for its square. */
 export const isNeighbourOrder = (unit: Unit, action: UnitAction): boolean =>
-  neighbourOrders.has(action._) &&
-  !unitActions(unit).some(({ _ }) => _ === action._);
+  neighbourOrders.has(nameOf(action)) &&
+  !unitActions(unit).some((own) => nameOf(own) === nameOf(action));
 
 /**
  * The orders a unit's buttons give (#348): its own, then one for each long-range order (M2b), which asks where when
@@ -66,13 +78,15 @@ export const isNeighbourOrder = (unit: Unit, action: UnitAction): boolean =>
  */
 export const buttonActions = (unit: Unit): UnitAction[] => {
   const own = unitActions(unit),
-    named = new Set(own.map(({ _ }) => _)),
-    neighbours = neighbourOrderActions(unit).filter(({ _ }) => {
-      if (named.has(_)) {
+    named = new Set(own.map(nameOf)),
+    neighbours = neighbourOrderActions(unit).filter((action) => {
+      const name = nameOf(action);
+
+      if (named.has(name)) {
         return false;
       }
 
-      named.add(_);
+      named.add(name);
 
       return true;
     });

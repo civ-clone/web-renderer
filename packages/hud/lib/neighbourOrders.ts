@@ -1,7 +1,10 @@
 import { ChoiceList, openChoice } from '../components/choiceList';
 import { Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
-import { neighbourOrderActions } from '@civ-clone/ui-client/lib/unitActions';
+import {
+  nameOf,
+  neighbourOrderActions,
+} from '@civ-clone/ui-client/lib/unitActions';
 import { performWithPrompts } from './unitActionPrompts';
 import { t } from 'i18next';
 
@@ -33,7 +36,7 @@ export const chooseNeighbourTarget = (
   perform: (action: UnitAction) => void
 ): ChoiceList | null => {
   const aimed = neighbourOrderActions(unit).filter(
-    (action) => action._ === name
+    (action) => nameOf(action) === name
   );
 
   if (aimed.length === 0) {

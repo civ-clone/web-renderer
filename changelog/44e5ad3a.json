@@ -1,0 +1,1 @@
+{"version":"0.1.0@44e5ad3a","date":"2026-12-11T16:59:52.000Z","localChanges":["chore: a plugin's order for the square beside a unit asks first only where moving that way would give it, not on moving into your own city","chore: a GoTo stopped beside a plugin's order for the square is still asked what to do there","chore: release notes for 3cd9f1c2"],"externalChanges":{}}

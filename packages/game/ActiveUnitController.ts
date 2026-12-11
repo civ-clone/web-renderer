@@ -20,6 +20,7 @@ import {
   UnitActionsRequest,
   distantOrders,
   hasUnitActions,
+  nameOf,
   neighbourOrderActions,
   targetedActions,
   unitActions,
@@ -152,7 +153,11 @@ export class ActiveUnitController {
       }
 
       // An order for a square beside the unit (a plugin's): sent there, or asked which first.
-      if (neighbourOrderActions(unit).some(({ _ }) => _ === actionName)) {
+      if (
+        neighbourOrderActions(unit).some(
+          (action) => nameOf(action) === actionName
+        )
+      ) {
         this.orderNeighbour(unit, actionName);
 
         return true;
@@ -208,7 +213,11 @@ export class ActiveUnitController {
    *  at once, 'prompted' when a window asks first, and `null` when it isn't offered.
    */
   orderNeighbour(unit: Unit, actionName: string): PlayedKey {
-    if (!neighbourOrderActions(unit).some(({ _ }) => _ === actionName)) {
+    if (
+      !neighbourOrderActions(unit).some(
+        (action) => nameOf(action) === actionName
+      )
+    ) {
       return null;
     }
 
@@ -224,14 +233,24 @@ export class ActiveUnitController {
       const pendingMove = this.#pendingMove,
         activeUnit = this.#activeUnit;
 
-      // Answered later, from a window: only for the unit it was asked for, this turn, still offered it there.
+      // Answered later, from a window: only for the unit it was asked for, this turn, still offered it there, and still
+      //  offered what's sent, as it was: one a Senate has overruled since, or no longer overrules, is offered as
+      //  another action, which the engine would refuse. What a window offers in its place is among what's offered
+      //  for the square, and is checked the same way.
       if (
         !answering &&
         (picking !== this.#picking ||
           this.#waiting ||
           activeUnit?.id !== unit.id ||
           !neighbourOrderActions(activeUnit).some(
-            ({ _, to }) => _ === actionName && to.id === action.to.id
+            (offered) =>
+              nameOf(offered) === actionName && offered.to.id === action.to.id
+          ) ||
+          !Object.values(activeUnit.actionsForNeighbours ?? {}).some(
+            (offered) =>
+              offered.some(
+                ({ _, to }) => _ === action._ && to.id === action.to.id
+              )
           ) ||
           pendingMove.pending() ||
           pendingMove.queued())
