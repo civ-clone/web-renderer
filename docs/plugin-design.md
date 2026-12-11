@@ -468,6 +468,14 @@ Built so far:
   only, as the 3D map has no classic label. Where the interface has tooltips on the map (the modern one), your own
   city's banner tooltip and the city row of a square's tooltip have a row for each. What a label's update clears grows
   with how many there are. One that fails is logged once and left out.
+- **Happiness reasons.** The Happiness reports, in both interfaces, list each Happiness or Unhappiness yield the
+  engine sends with a city's citizens (`citizens.causes`) by what made it: the building, the unit, the luxuries. A
+  plugin's yield, made content by its own rules with nothing to draw, is named by a translation, with no registry:
+  `City.Happiness.reason.<the yield's class name>` in the plugin's `translations/en.ts`, in the `default` namespace,
+  with the yield as `reason` to say more from, so `'City.Happiness.reason.PeacefulTeachingsContent': 'Peaceful
+  Teachings'`, or `'… ({{reason.value}})'`. With no key of its own it's the yield's name (`<class name>.name` in
+  `yield`), and with neither, its class name as words ("Population unhappiness"), never the class name as it is.
+  `happinessReasonLabel` in `@civ-clone/ui-city/components/lib/cityYields` is what both reports call.
 - **Typing.** `GameScope.register` types an entry by its registry (`NoInfer`), so a literal such as `above: 'yields'`
   is checked against the registry's type instead of widened to `string`.
 
