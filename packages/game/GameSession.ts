@@ -494,11 +494,15 @@ export class GameSession {
     this.#mapView = mapView;
 
     // A game's plugins' art (#1822), loaded once the map is drawn, or changed while it's played: drawn again with it,
-    //  so a unit drawn as a marker meanwhile is drawn with its sprite.
+    //  so a unit drawn as a marker meanwhile is drawn with its sprite, on the map, in the active unit's panel (#1924)
+    //  and in the windows still open (#1926), as a change of art is (`#artChanged`).
     const redrawPluginArt = (): void =>
       void assetStore.pluginArtReady.then((): void => {
         if (!this.#disposed) {
           this.#mapView.redrawSprites();
+          this.#unitDetails.update(this.#unitController!.active());
+          redrawWindowUnits();
+          this.#scheduleRender();
         }
       });
 

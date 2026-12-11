@@ -12,6 +12,7 @@ import './lib/artPacks';
 import { City, Unit } from '@civ-clone/ui-protocol/types';
 import Transport from '@civ-clone/ui-client/Transport';
 import UnitDetails from '@civ-clone/ui-interface-classic/components/UnitDetails';
+import { setSprites } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import { unitDetailRows } from '@civ-clone/ui-client/lib/unitDetailRows';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
@@ -239,6 +240,26 @@ const run = async (): Promise<void> => {
     expect(
       'a render that changes nothing on the card leaves it alone',
       element.querySelector('.unit-header') === header,
+      true
+    );
+
+    // A game's plugins' art loads after the card is first drawn (#1924): drawn again with it, the same unit and all.
+    setSprites(new Map());
+    details.update({ ...active } as Unit);
+
+    const redrawnHeader = element.querySelector('.unit-header');
+
+    expect(
+      'new sprites redraw it for the same unit',
+      redrawnHeader !== header && redrawnHeader !== null,
+      true
+    );
+
+    details.update({ ...active } as Unit);
+
+    expect(
+      'and only once',
+      element.querySelector('.unit-header') === redrawnHeader,
       true
     );
 

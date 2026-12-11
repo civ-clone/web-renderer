@@ -18,6 +18,7 @@ import ClearSwamp from '@civ-clone/base-unit-action-clear-swamp/ClearSwamp';
 import Move from '@civ-clone/base-unit-action-move/Move';
 import PlantForest from '@civ-clone/base-unit-action-plant-forest/PlantForest';
 import UnitActions from '@civ-clone/ui-interface-classic/components/UnitActions';
+import { setSprites } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import actionResult from '@civ-clone/ui-worker-client/AdditionalData/actionResult';
 import distantActions from '@civ-clone/ui-client/lib/distantActions';
 import {
@@ -258,6 +259,17 @@ expect(
   'nothing changing leaves the buttons alone',
   container.firstElementChild,
   before
+);
+
+// Their pictures are drawn from the sprites: drawn again once a game's plugins' art loads (#1926).
+setSprites(new Map());
+buttons.build(settlers, null);
+
+expect(
+  'new sprites draw the buttons again',
+  container.firstElementChild !== before &&
+    container.firstElementChild !== null,
+  true
 );
 
 const moved = unitOf('Settlers', [
