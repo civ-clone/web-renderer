@@ -14,6 +14,8 @@ import {
 import CivilopediaInForce from '@civ-clone/ui-protocol/Requests/CivilopediaInForce';
 import CivilopediaRequest from '@civ-clone/ui-protocol/Requests/Civilopedia';
 import { effectLines } from './lib/effects';
+import { yieldIcon } from '@civ-clone/ui-city/components/lib/cityYields';
+import yieldKinds from '@civ-clone/ui-assets/lib/yieldKinds';
 import { RequirementData } from '@civ-clone/ui-protocol/requirements';
 import Requirements from '@civ-clone/ui-protocol/Requests/Requirements';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -233,6 +235,22 @@ export const indexHtml = ({ entries }: CivilopediaData): string =>
 // The one open, which the menu, the `?` key and a Can't build window's links reuse rather than piling up another.
 let open: Civilopedia | null = null;
 
+/**
+ * Each yield an entry names, given its icon before it (#1936), as the city screen shows them: in its effects, and in
+ *  its own text, where a plugin marks a yield it names as `<span class="civilopedia-yield" data-yield-icon="Faith">`.
+ *  By the yield's group, so a plugin's yield has the icon it registers, or its initial where it registers none.
+ */
+export const drawYieldIcons = (root: HTMLElement): void =>
+  root
+    .querySelectorAll<HTMLElement>('[data-yield-icon]')
+    // Only a yield the page knows as one a city has (`yieldKinds`), not a unit's Attack or a trade rate's share,
+    //  which are yields to the engine too.
+    .forEach(
+      (named) =>
+        yieldKinds.get(named.dataset.yieldIcon!) !== undefined &&
+        named.prepend(yieldIcon(named.dataset.yieldIcon!))
+    );
+
 export class Civilopedia extends FilterableWindow {
   #data: CivilopediaData | null = null;
   // In a game, each entry says only what applies to the player now (#1310), unless they ask to see every case.
@@ -397,6 +415,8 @@ export class Civilopedia extends FilterableWindow {
           )}</button>`
         : ''
     }`;
+
+    drawYieldIcons(this.#entry);
   }
 
   /** The entry shown before this one, or the index when there is none. */

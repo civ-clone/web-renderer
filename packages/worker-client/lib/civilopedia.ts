@@ -154,6 +154,26 @@ export const advanceAges = (
   return { ages, ageOf: of };
 };
 
+/**
+ * The group of yields a class is one of (#1936), as the page names a yield's icon (`Gold`, a plugin's `Faith`): the
+ *  class's ancestor that's a yield of its own, straight from `Yield`, so a city improvement's upkeep in gold is `Gold`
+ *  and Corruption is `Trade`. `null` for what isn't a yield.
+ */
+export const yieldGroupOf = (value: Function): string | null => {
+  if (!(value.prototype instanceof Yield)) {
+    return null;
+  }
+
+  let group = value;
+
+  // A class whose prototype was set by hand can be an instance of `Yield` without extending it.
+  while (group !== null && Object.getPrototypeOf(group) !== Yield) {
+    group = Object.getPrototypeOf(group);
+  }
+
+  return group?.name ?? null;
+};
+
 // A described value as the page is sent it: a class by its key and name, and whether it is the class an entry is about
 //  (`entry`): keys can be shared across kinds (the Trade yield and the Trade advance are both `Trade`), so a key alone
 //  can't say that. Lists and records the same all the way down.
@@ -162,10 +182,13 @@ const effectValue = (
   entryClasses: Set<Function> = new Set()
 ): CivilopediaEffectValue => {
   if (typeof value === 'function') {
+    const group = yieldGroupOf(value);
+
     return {
       class: typeNameOf(value as Class),
       name: (value as Class).name,
       entry: entryClasses.has(value),
+      ...(group === null ? {} : { yield: group }),
     } as CivilopediaClass;
   }
 

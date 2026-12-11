@@ -11,10 +11,12 @@ img[src$='#drawn'] {
   width: var(--tileset-icon, 14px);
 }
 
-// A yield's icon beside an amount outside the city screen (#683): the size the city screen draws them.
+// A yield's icon beside an amount outside the city screen (#683), or before a yield the Civilopedia names (#1936): the
+//  size the city screen draws them.
 .yield-amount .yield-icon,
 .trade-rates .yield-icon,
-.intelligence-report .yield-icon {
+.intelligence-report .yield-icon,
+.civilopedia-yield .yield-icon {
   display: inline-block;
   vertical-align: middle;
 
@@ -36,4 +38,14 @@ img[src$='#drawn'] {
   justify-content: center;
   line-height: 1;
   width: 1.4em;
+}
+
+// A yield a Civilopedia entry names, with its icon before it (#1936), kept on one line with it: in the Civilopedia, and
+//  wherever an entry is shown (a choice's details).
+.civilopedia-yield {
+  white-space: nowrap;
+
+  .yield-icon {
+    margin-inline-end: 0.2em;
+  }
 }

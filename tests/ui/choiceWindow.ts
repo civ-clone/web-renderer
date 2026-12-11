@@ -557,7 +557,18 @@ const run = async (): Promise<void> => {
         key: 'TempleImprovement',
         name: 'Temple',
         kind: 'improvement',
-        effects: [],
+        effects: [
+          {
+            type: 'upkeep',
+            yield: {
+              class: 'CityImprovementMaintenanceGold',
+              name: 'Gold',
+              entry: false,
+              yield: 'Gold',
+            },
+            value: 1,
+          },
+        ],
         requires: [],
         leadsTo: [],
         cost: 40,
@@ -714,6 +725,15 @@ const run = async (): Promise<void> => {
       )?.dataset.key,
     ],
     ['Temple', 'TempleImprovement']
+  );
+  expect(
+    'a yield its entry names has its icon in the pane too (#1936)',
+    build
+      .element()
+      .querySelectorAll(
+        '.ui-choice-details .civilopedia-yield[data-yield-icon="Gold"] .yield-icon'
+      ).length,
+    1
   );
 
   key(build.element().querySelector('.ui-choice-list')!, 'Home');

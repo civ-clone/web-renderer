@@ -8,9 +8,11 @@
 // Must stay first: `Window.ts` reads `document.body` as it loads.
 import { document } from './lib/dom';
 import './lib/interfaces';
+import './lib/artPacks';
 
 import Civilopedia, {
   CivilopediaData,
+  drawYieldIcons,
   entryHtml,
   forgetCivilopedia,
   indexHtml,
@@ -34,6 +36,7 @@ import { RequirementData } from '@civ-clone/ui-protocol/requirements';
 import i18next from 'i18next';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import civilopediaKinds from '@civ-clone/ui-reports/components/lib/civilopediaKinds';
+import yieldKinds from '@civ-clone/ui-assets/lib/yieldKinds';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 
 const failures: string[] = [];
@@ -564,6 +567,85 @@ const run = async (): Promise<void> => {
       '−50% Corruption' +
       'Upkeep: 1 gold a turn' +
       'No upkeep'
+  );
+
+  // Each yield an entry names has its group's icon before it (#1936): a city improvement's upkeep in gold, Gold's; a
+  //  plugin's yield with no picture, its initial; and one its own text marks. What isn't a yield has none.
+  i18next.addResourceBundle(
+    'en',
+    'default',
+    {
+      'Civilopedia.text.FixtureShrine':
+        'Gives <span class="civilopedia-yield" data-yield-icon="FixtureFaith">faith</span>.',
+    },
+    true,
+    true
+  );
+
+  // A plugin's yield, registered with no picture (#1820).
+  yieldKinds.register('FixtureFaith', { order: 90, row: false });
+
+  const iconned = document.createElement('div');
+
+  iconned.innerHTML = entryHtml(
+    entry('FixtureShrine', 'improvement', {
+      effects: [
+        { type: 'upkeep', yield: { ...gold, yield: 'Gold' }, value: 1 },
+        {
+          type: 'yield_percent',
+          yield: {
+            class: 'FixtureFaith',
+            name: 'Faith',
+            yield: 'FixtureFaith',
+          },
+          value: 0.5,
+          of: 'total',
+        },
+        {
+          type: 'content',
+          value: 1,
+          with: [{ class: 'Mysticism', name: 'Mysticism' }],
+          step: 'more',
+        },
+        // A unit's yield, a yield to the engine but none a city has: no icon.
+        {
+          type: 'yield_percent',
+          yield: { class: 'Attack', name: 'Attack', yield: 'Attack' },
+          value: 0.5,
+          of: 'total',
+        },
+      ],
+    }),
+    data
+  );
+  drawYieldIcons(iconned);
+
+  const named = Array.from(
+    iconned.querySelectorAll<HTMLElement>('.civilopedia-yield')
+  );
+
+  expect(
+    'each yield an entry names has its group’s icon before it, a plugin’s with no picture its initial',
+    named.map((yieldNamed) => [
+      yieldNamed.dataset.yieldIcon,
+      yieldNamed.firstElementChild?.classList.contains('yield-icon'),
+      yieldNamed.firstElementChild?.classList.contains('yield-initial'),
+      yieldNamed.textContent,
+    ]),
+    [
+      ['FixtureFaith', true, true, 'Ffaith'],
+      ['FixtureFaith', true, true, 'FFaith'],
+      ['Attack', null, null, 'Attack'],
+      ['Gold', true, false, 'gold'],
+    ]
+  );
+  expect(
+    'nothing that isn’t a yield a city has is given an icon: an advance, a unit’s Attack',
+    [
+      iconned.querySelectorAll('.yield-icon').length,
+      iconned.querySelector('[data-yield-icon="Attack"] .yield-icon'),
+    ],
+    [3, null]
   );
 
   // In a game, an entry says only what applies to the player now (#1310), asked each time it's shown, with a button for
