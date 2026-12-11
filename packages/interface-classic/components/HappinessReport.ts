@@ -22,6 +22,7 @@ import { getLabelForBuildableEntity } from '@civ-clone/ui-client/components/lib/
 import { escape, h } from '@civ-clone/ui-widgets/lib/html';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import {
+  happinessReasonLabel,
   renderHappinessStages,
   renderPopulation,
 } from '@civ-clone/ui-city/components/lib/cityYields';
@@ -70,9 +71,9 @@ export const buildCityRow = async (
       renderPopulation(city, cause.moods),
       s(
         `<div class="detail"></div>`,
-        happinessReasons[cause.yield._]
+        Object.prototype.hasOwnProperty.call(happinessReasons, cause.yield._)
           ? happinessReasons[cause.yield._]!(cause.yield)
-          : cause.yield._
+          : happinessReasonLabel(cause.yield)
       )
     )
   );

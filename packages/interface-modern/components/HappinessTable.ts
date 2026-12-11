@@ -9,6 +9,7 @@ import {
 } from '@civ-clone/ui-protocol/types';
 import {
   citizenFace,
+  happinessReasonLabel,
   renderHappinessStages,
   renderPopulation,
 } from '@civ-clone/ui-city/components/lib/cityYields';
@@ -45,7 +46,7 @@ const moodCount = (city: CityData, mood: CitizenMood): number =>
   citizenMoods(city).filter((cityMood) => cityMood === mood).length;
 
 // What made each change to a city's citizens, as the classic report draws it: the improvement, the unit keeping order
-//  or causing unrest, or the luxuries.
+//  or causing unrest, the luxuries, or else its name.
 const reasonLabel = (
   city: CityData,
   cityYield: { _: string }
@@ -78,8 +79,9 @@ const reasonLabel = (
 
       return luxuries;
     }
+    // A plugin's, or one with nothing to draw: its name, from the translations.
     default:
-      return cityYield._;
+      return happinessReasonLabel(cityYield);
   }
 };
 
@@ -132,6 +134,8 @@ const reasonsShown = (city: CityData): string =>
       cause._,
       (cause as { cityImprovement?: { _: string } }).cityImprovement?._,
       unitShown((cause as { unit?: UnitData }).unit),
+      // A plugin's reason's words can say more of the yield than its name.
+      happinessReasonLabel(cause),
       moods,
     ]),
   ]);

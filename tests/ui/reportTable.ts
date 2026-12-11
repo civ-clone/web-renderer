@@ -1317,6 +1317,33 @@ const run = async (): Promise<void> => {
   (happyCities[1] as any).specialists = [];
   happiness.update();
 
+  // A plugin's reason's words can say more of the yield than the moods do, so a change to them alone redraws it too.
+  i18next.addResources('en', 'default', {
+    'City.Happiness.reason.PeacefulTeachingsContent':
+      'Peaceful Teachings ({{reason.value}})',
+  });
+  (happyCities[1] as any).citizens.causes = [
+    {
+      yield: { _: 'PeacefulTeachingsContent', value: 2 },
+      moods: ['content'],
+    },
+  ];
+  happiness.update();
+  (happyCities[1] as any).citizens.causes = [
+    {
+      yield: { _: 'PeacefulTeachingsContent', value: 3 },
+      moods: ['content'],
+    },
+  ];
+  happiness.update();
+
+  expect(
+    "Happiness: a plugin's reason is redrawn when its words change, though the citizens don't",
+    happiness.element().querySelector('.ui-report-cause .ui-report-detail')
+      ?.textContent,
+    'Peaceful Teachings (3)'
+  );
+
   const chosenCities = happyPlayer.cities;
 
   happyPlayer.cities = chosenCities.filter(

@@ -314,6 +314,40 @@ export const renderHappinessStages = (city: CityData): HTMLElement | null => {
   );
 };
 
+// A class name as words, for a reason nobody has named: `PopulationUnhappiness` as "Population unhappiness".
+const classNameAsWords = (name: string): string => {
+  // No lookbehind, which older browsers can't parse.
+  const words = name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
+    .split(' ');
+
+  return [
+    words[0],
+    ...words
+      .slice(1)
+      // An acronym keeps its capitals.
+      .map((word) => (/^[A-Z0-9]+$/.test(word) ? word : word.toLowerCase())),
+  ].join(' ');
+};
+
+/**
+ * What a Happiness or Unhappiness yield the Happiness reports list as a cause is called, when the report has nothing
+ *  better to draw for it (a building, a unit, the luxuries): `City.Happiness.reason.<class name>` from the
+ *  translations, which a plugin adds for its own reasons, given the yield as `reason` to say more from; else the
+ *  yield's own name (`<class name>.name` in `yield`); else its class name as words, never the class name as it is.
+ */
+export const happinessReasonLabel = (cityYield: { _: string }): string =>
+  t(`City.Happiness.reason.${cityYield._}`, {
+    defaultValue: t(`${cityYield._}.name`, {
+      defaultValue: classNameAsWords(cityYield._),
+      ns: 'yield',
+    }),
+    // Drawn as text, so nothing in it is escaped.
+    interpolation: { escapeValue: false },
+    reason: cityYield,
+  });
+
 /**
  * Citizens from counts rather than a city's yields, for a report that is sent the counts (the Top Cities report, #124):
  * the happy, content and unhappy workers, then the specialists.
