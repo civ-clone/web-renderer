@@ -15,6 +15,7 @@ import {
 import {
   distantOrders,
   neighbourActions,
+  neighbourOrderActions,
   unitActions,
 } from '@civ-clone/ui-client/lib/unitActions';
 import PendingMove, { plainMove } from '@civ-clone/ui-client/lib/PendingMove';
@@ -32,6 +33,8 @@ export type PlayUnitKeyContext = {
   apply: (unit: Unit) => void;
   // Asks where a long-range order goes, then sends it there (M2b, `chooseDistantTarget`).
   chooseTarget: (unit: Unit, actionName: string) => void;
+  // Gives an order for a square beside the unit (`neighbourOrders`): sent where it's offered for one, or asked which.
+  orderNeighbour: (unit: Unit, actionName: string) => PlayedKey;
   pendingMove: Pick<PendingMove<Tile>, 'start'>;
   scheduleRender: () => void;
   // Sends an order and waits for its answer (#543); `towardsTile` for one behind a direction key.
@@ -49,6 +52,7 @@ export const playUnitKey = (
   {
     apply,
     chooseTarget,
+    orderNeighbour,
     pendingMove,
     scheduleRender,
     send,
@@ -94,6 +98,14 @@ export const playUnitKey = (
         chooseTarget(unit, actionName);
 
         return 'prompted';
+      }
+
+      // An order for a square beside the unit (a plugin's): sent there, or asked which first.
+      if (
+        actionName !== undefined &&
+        neighbourOrderActions(unit).some(({ _ }) => _ === actionName)
+      ) {
+        return orderNeighbour(unit, actionName);
       }
     }
   }

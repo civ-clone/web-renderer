@@ -185,6 +185,13 @@ i18next.addResources('en', 'default', {
   'DistantOrder.city.title': '{{action}} to which city?',
   'DistantOrder.square.prompt':
     '{{action}}: click the square to go to. Squares out of reach are ignored.',
+  // An order for a square beside the unit (#166), as a plugin's Spread religion: what moving that way would do, and,
+  //  given from its button or key where it's offered for more than one, which square.
+  'NeighbourOrder.arrives-city': 'What will your {{- unit}} do at {{- city}}?',
+  'NeighbourOrder.arrives': 'What will your {{- unit}} do here?',
+  'NeighbourOrder.nothing': 'Nothing for now',
+  'NeighbourOrder.where': '{{- action}}: where?',
+  'NeighbourOrder.square': 'The square at {{x}}, {{y}}',
   // The sidebar's Power list (#701, #708).
   'PowerList.empty': 'No rankings yet.',
   'PowerList.power': '{{power, number}}',

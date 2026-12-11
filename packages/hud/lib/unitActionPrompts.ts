@@ -8,6 +8,7 @@ import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindo
 import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
 import { ChoiceList, openChoice } from '../components/choiceList';
 import Window from '@civ-clone/ui-component-window/Window';
+import { neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
 import { t } from 'i18next';
 
 // The windows a unit action can need before it's sent: a sneak attack's confirmation, an attack with part of a move
@@ -617,6 +618,55 @@ export const openArrivalWindow = (
       }),
       (choice) =>
         perform([move, ...caravan].find((action) => action._ === choice)!)
+    );
+  }
+
+  // An order for the square, not a move into it (`neighbourOrders`): what moving that way would do, as a choice, so it
+  //  isn't done without a word, alongside whatever else is offered there, or nothing, which leaves the unit where it is.
+  const orders = actionsOnTile.filter((action) =>
+    neighbourOrders.has(nameOf(action))
+  );
+
+  if (orders.length > 0) {
+    const offered = actionsOnTile.filter((action) => action._ !== 'AbortMove'),
+      { city } = orders[0]!.to,
+      label = (action: UnitAction): string =>
+        t(`Action.${nameOf(action)}.name`, {
+          defaultValue: nameOf(action),
+          ns: 'unit',
+          interpolation: { escapeValue: false },
+        }),
+      unitName = t(`${unit._}.name`, { defaultValue: unit._, ns: 'unit' });
+
+    return openChoice(
+      city
+        ? t('NeighbourOrder.arrives-city', {
+            unit: unitName,
+            city: cityName(orders[0]!),
+          })
+        : t('NeighbourOrder.arrives', { unit: unitName }),
+      [
+        ...offered.map((action, index) => ({
+          label: label(action),
+          value: String(index),
+          // The button says what the unit will do.
+          primary: label(action),
+        })),
+        // And doing nothing, as a row, so that a lone order isn't answered as the list opens.
+        {
+          label: t('NeighbourOrder.nothing'),
+          value: 'nothing',
+          primary: t('NeighbourOrder.nothing'),
+        },
+      ],
+      (choice) => {
+        const action = offered[Number(choice)];
+
+        if (action) {
+          performWithPrompts(unit, action, actionsOnTile, perform);
+        }
+      },
+      { canClose: true }
     );
   }
 

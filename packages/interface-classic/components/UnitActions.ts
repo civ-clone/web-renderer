@@ -10,23 +10,9 @@ import {
 } from '@civ-clone/ui-hud/lib/unitActionPrompts';
 import { t } from 'i18next';
 import {
-  distantOrders,
-  unitActions,
+  buttonActions,
+  isNeighbourOrder,
 } from '@civ-clone/ui-client/lib/unitActions';
-
-// The unit's own actions, then a button each for its long-range orders (M2b), which ask where when pressed.
-const buttonActions = (unit: Unit): UnitAction[] => [
-  ...unitActions(unit),
-  ...distantOrders(unit).map(
-    (name): UnitAction => ({
-      _: name,
-      __: [],
-      id: '',
-      from: unit.tile,
-      to: unit.tile,
-    })
-  ),
-];
 
 const keyName = (key: string): string => (key === ' ' ? 'Space' : key);
 
@@ -117,11 +103,14 @@ export class UnitActions extends Element {
       button.title = label;
       button.setAttribute('aria-label', label);
 
-      // Through the same windows as the keys: pillaging a treaty partner's land asks first (#287).
+      // Through the same windows as the keys: pillaging a treaty partner's land asks first (#287). An order for a square
+      //  beside the unit is asked for by name, and its windows are opened once its square is known (`orderNeighbour`).
       button.addEventListener('click', () =>
-        performWithPrompts(unit, action, actions, (chosen) =>
-          this.#act(unit.id, chosen._, chosen.choice)
-        )
+        isNeighbourOrder(unit, action)
+          ? this.#act(unit.id, action._)
+          : performWithPrompts(unit, action, actions, (chosen) =>
+              this.#act(unit.id, chosen._, chosen.choice)
+            )
       );
 
       this.element().append(button);

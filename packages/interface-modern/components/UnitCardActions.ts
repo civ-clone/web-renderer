@@ -14,23 +14,9 @@ import {
   performWithPrompts,
 } from '@civ-clone/ui-hud/lib/unitActionPrompts';
 import {
-  distantOrders,
-  unitActions,
+  buttonActions,
+  isNeighbourOrder,
 } from '@civ-clone/ui-client/lib/unitActions';
-
-// The unit's own actions, then a button each for its long-range orders (M2b), which ask where when pressed.
-const buttonActions = (unit: Unit): UnitAction[] => [
-  ...unitActions(unit),
-  ...distantOrders(unit).map(
-    (name): UnitAction => ({
-      _: name,
-      __: [],
-      id: '',
-      from: unit.tile,
-      to: unit.tile,
-    })
-  ),
-];
 
 // Every string here is set as text, not markup, so i18next's HTML escaping would show a name with `&` or `'` in it as
 //  `&amp;` or `&#39;` (#704).
@@ -207,11 +193,14 @@ export class UnitCardActions extends Element {
           rows: key ? [[text('UnitCard.key'), key]] : [],
         }));
 
-        // Through the same windows as the keys: pillaging a treaty partner's land asks first (#287).
+        // Through the same windows as the keys: pillaging a treaty partner's land asks first (#287). An order for a square
+        //  beside the unit is asked for by name, and its windows are opened once its square is known (`orderNeighbour`).
         actionButton.addEventListener('click', () =>
-          performWithPrompts(unit, action, actions, (chosen) =>
-            this.#act(unit.id, chosen._, chosen.choice)
-          )
+          isNeighbourOrder(unit, action)
+            ? this.#act(unit.id, action._)
+            : performWithPrompts(unit, action, actions, (chosen) =>
+                this.#act(unit.id, chosen._, chosen.choice)
+              )
         );
 
         buttons.append(actionButton);

@@ -357,6 +357,15 @@ Built so far:
   gives no list of layers, is drawn as the unit and logged. The two are separate, as some orders have a picture and no
   key (Road to, Establish trade route). An order's name on its button is still its translation, `Action.<name>.name`,
   until a plugin can register translations.
+  An order the engine offers only towards a square beside the unit (Religion's Spread religion, from beside a city) is
+  registered in `neighbourOrders` in `@civ-clone/ui-client/lib/unitActions`, by its name, as `true`. It then has a button among the unit's own orders, and its key gives it, for the one square beside the unit
+  it's offered for, or the square the player chooses from a list (`chooseNeighbourTarget` in
+  `@civ-clone/ui-hud/lib/neighbourOrders`); and moving the unit that way asks what it will do, rather than doing it
+  without a word (`openArrivalWindow`).
+- **Unit details.** A line a plugin adds to the active unit's details, under its square, in both interfaces (how many
+  times a Missionary can still spread its religion), is `unitDetailRows` in `@civ-clone/ui-client/lib/unitDetailRows`:
+  `{order, row}`, where `row` gives `{label, value}` for a unit from what its data carries, or `null`. One that throws,
+  or gives something else, is logged once and left out. The details are redrawn when a line changes.
 - **Reports.** Each report's Game menu label, group (`reports` or `reference`) and key is `reportEntries` in
   `@civ-clone/ui-client/lib/reportEntries`; what opens it is `reportOpeners` in `@civ-clone/ui-reports/components/reports`,
   the built-in ones through the interface's `reports` slot. `registerReport(scope, id, {label, group, key, open})` adds

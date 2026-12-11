@@ -15,6 +15,11 @@ import UnitCard from '@civ-clone/ui-interface-modern/components/UnitCard';
 import UnitCardActions, {
   actionGroup,
 } from '@civ-clone/ui-interface-modern/components/UnitCardActions';
+import {
+  unitDetailRows,
+  unitDetailsFor,
+} from '@civ-clone/ui-client/lib/unitDetailRows';
+import { neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 
@@ -759,6 +764,189 @@ const run = async (): Promise<void> => {
 
     HTMLElement.prototype.focus = focus;
     delete (document as any).activeElement;
+  }
+
+  // A plugin's lines under the square (`unitDetailRows`), in order, redrawn as they change, and one that fails left out.
+  {
+    const { element, details } = card(),
+      errors: unknown[] = [],
+      logged = console.error,
+      spreads = { left: 2 };
+
+    // Only the failing line's: the unit's sprite, not loaded here, is logged too.
+    console.error = (error: unknown) => {
+      if ((error as Error)?.message === 'broken') {
+        errors.push(error);
+      }
+    };
+
+    const unregister = [
+      unitDetailRows.register('test-spreads', {
+        order: 20,
+        row: (shown) =>
+          shown._ === 'Missionary'
+            ? { label: 'Spreads', value: `${spreads.left} of 2` }
+            : null,
+      }),
+      unitDetailRows.register('test-first', {
+        order: 10,
+        row: () => ({ label: 'First', value: 'one' }),
+      }),
+      unitDetailRows.register('test-broken', {
+        order: 15,
+        row: () => {
+          throw new Error('broken');
+        },
+      }),
+    ];
+
+    const missionary = unit('Unit-9', { _: 'Missionary', improvements: [] }),
+      lines = () =>
+        Array.from(
+          element.querySelectorAll(
+            '.ui-unit-card-details .ui-unit-card-details-row'
+          )
+        ).map((row) => [
+          row.getAttribute('data-detail'),
+          row.querySelector('dt')?.textContent,
+          row.querySelector('dd')?.textContent,
+        ]);
+
+    details.update(missionary);
+
+    expect('a plugin’s lines, in order, one that fails left out', lines(), [
+      ['test-first', 'First', 'one'],
+      ['test-spreads', 'Spreads', '2 of 2'],
+    ]);
+    expect('and the failure logged once', errors.length, 1);
+
+    spreads.left = 1;
+    details.update({ ...missionary } as Unit);
+
+    expect(
+      'a line that changes redraws the card',
+      lines().map(([, , figure]) => figure),
+      ['one', '1 of 2']
+    );
+
+    details.update(unit('Unit-10'));
+
+    expect(
+      'a line with nothing to say for a unit is left out',
+      lines().map(([id]) => id),
+      ['test-first']
+    );
+    expect('and the failure is still logged once', errors.length, 1);
+
+    unregister.forEach((remove) => remove());
+    details.update(unit('Unit-11'));
+
+    expect(
+      'with none registered, no list',
+      element.querySelector('.ui-unit-card-details'),
+      null
+    );
+    expect('or lines', unitDetailsFor(unit('Unit-12')), []);
+
+    expect(
+      'a line must have an order and a row',
+      [
+        () => unitDetailRows.register('bad-order', { row: () => null } as any),
+        () => unitDetailRows.register('bad-row', { order: 1 } as any),
+      ].map((register) => {
+        try {
+          register();
+
+          return 'accepted';
+        } catch (error) {
+          return 'refused';
+        }
+      }),
+      ['refused', 'refused']
+    );
+
+    console.error = logged;
+  }
+
+  // A plugin's order for a square beside the unit (`neighbourOrders`): a button among the unit's own, once however many
+  //  squares it's offered for, which asks for it by name.
+  {
+    const { element, actions } = card(),
+      cityTile = { ...tile, id: 'Tile-2', x: 13, city: rome },
+      otherTile = { ...tile, id: 'Tile-3', x: 11, city: rome },
+      aimed = (to: object): UnitAction =>
+        ({ ...action('SpreadReligion'), to } as unknown as UnitAction),
+      missionary = unit('Unit-1', {
+        _: 'Missionary',
+        actions: [action('Sleep')],
+        actionsForNeighbours: {
+          e: [aimed(cityTile)],
+          w: [aimed(otherTile)],
+          n: [{ ...action('Move'), to: tile }],
+        },
+      }),
+      buttons = () =>
+        Array.from(element.querySelectorAll('.ui-unit-card-action')).map(
+          (button) => button.getAttribute('data-action')
+        );
+
+    actions.build(missionary, tile as unknown as Tile);
+
+    expect(
+      'unregistered, an order for a square beside the unit has no button',
+      buttons(),
+      ['Sleep']
+    );
+
+    const unregister = neighbourOrders.register('SpreadReligion', true);
+
+    actions.build({ ...missionary } as Unit, tile as unknown as Tile);
+
+    expect('registered, it has one, once, after the unit’s own', buttons(), [
+      'Sleep',
+      'SpreadReligion',
+    ]);
+
+    acted.length = 0;
+    (
+      element.querySelector(
+        '.ui-unit-card-action.SpreadReligion'
+      ) as HTMLElement
+    ).click();
+
+    expect('a click asks for it by name', acted, [
+      ['Unit-1', 'SpreadReligion'],
+    ]);
+
+    actions.build(
+      {
+        ...missionary,
+        actions: [action('Sleep'), action('SpreadReligion')],
+      } as Unit,
+      tile as unknown as Tile
+    );
+
+    expect(
+      'one the unit has for its own square isn’t listed twice',
+      buttons(),
+      ['Sleep', 'SpreadReligion']
+    );
+
+    expect(
+      'an order must be registered as true',
+      (() => {
+        try {
+          neighbourOrders.register('Other', {} as any);
+
+          return 'accepted';
+        } catch (error) {
+          return 'refused';
+        }
+      })(),
+      'refused'
+    );
+
+    unregister();
   }
 
   expect(

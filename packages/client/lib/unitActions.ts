@@ -1,4 +1,5 @@
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
+import { Registry } from '@civ-clone/ui-platform/lib/registry';
 
 // A unit's actions arrive only for the unit the UI has made active (#323): the worker leaves them out of every other
 //  unit, as working them out for all of a late game's units made each move's patch megabytes. These read them for the
@@ -27,6 +28,69 @@ export const withoutDistantOrders = (
 
 export const neighbourActions = (unit: Unit, direction: string): UnitAction[] =>
   withoutDistantOrders(unit, unit.actionsForNeighbours?.[direction] ?? []);
+
+/**
+ * The orders a unit gives to a square beside it without going there, by action name (#166): a plugin's, such as
+ *  Religion's Spread religion, registered by name (`scope.register(neighbourOrders, name, true)`). The engine offers
+ *  them among the unit's actions towards its neighbours, where only a move into the square would reach them, done
+ *  without a word. Registered, each is a button among the unit's own orders and sent by its key, for the square beside
+ *  it that it's offered for, or the one the player chooses (`chooseNeighbourTarget`); and moving the unit that way asks
+ *  first (`openArrivalWindow`).
+ */
+export const neighbourOrders = new Registry<true>(
+  'neighbour order',
+  (entry, name): void => {
+    if (entry !== true) {
+      throw new TypeError(`${name} must be registered as true.`);
+    }
+  }
+);
+
+/** The registered neighbour orders `unit` is offered, each aimed at the square beside it it's offered for. */
+export const neighbourOrderActions = (unit: Unit): UnitAction[] =>
+  Object.keys(unit.actionsForNeighbours ?? {}).flatMap((direction) =>
+    neighbourActions(unit, direction).filter((action) =>
+      neighbourOrders.has(action._)
+    )
+  );
+
+/** Whether `action`, among `unit`'s buttons, is a neighbour order: not one of its own for its square. */
+export const isNeighbourOrder = (unit: Unit, action: UnitAction): boolean =>
+  neighbourOrders.has(action._) &&
+  !unitActions(unit).some(({ _ }) => _ === action._);
+
+/**
+ * The orders a unit's buttons give (#348): its own, then one for each long-range order (M2b), which asks where when
+ *  pressed, and one for each neighbour order it doesn't have for its own square, aimed at the first square it's
+ *  offered for, which asks which where there are more.
+ */
+export const buttonActions = (unit: Unit): UnitAction[] => {
+  const own = unitActions(unit),
+    named = new Set(own.map(({ _ }) => _)),
+    neighbours = neighbourOrderActions(unit).filter(({ _ }) => {
+      if (named.has(_)) {
+        return false;
+      }
+
+      named.add(_);
+
+      return true;
+    });
+
+  return [
+    ...own,
+    ...distantOrders(unit).map(
+      (name): UnitAction => ({
+        _: name,
+        __: [],
+        id: '',
+        from: unit.tile,
+        to: unit.tile,
+      })
+    ),
+    ...neighbours,
+  ];
+};
 
 /** The long-range orders that reach `tile`, as actions aimed at it, as the engine would offer them. */
 export const targetedActions = (unit: Unit, tile: Tile): UnitAction[] =>
