@@ -1010,12 +1010,14 @@ expect(
 // A badge's icon (`drawPlateBadge`): across the disc within its edge; pixel art at the largest whole multiple of its
 //  size that fits, kept sharp, or smoothed down where it doesn't fit once; one drawn in code smoothed to fit.
 {
-  const iconOn = (
+  const badgeOn = (
     size: number,
     ring: string | null,
-    image: { width: number; height: number; smooth?: boolean }
+    image: { width: number; height: number; smooth?: boolean } | null,
+    glyph?: string
   ) => {
     const drawn: { rect: number[]; smooth: boolean }[] = [],
+      written: { text: string; x: number; y: number }[] = [],
       context = {
         imageSmoothingEnabled: true,
         imageSmoothingQuality: 'low',
@@ -1025,7 +1027,9 @@ expect(
         arc: () => {},
         fill: () => {},
         stroke: () => {},
-        fillText: () => {},
+        fillText: (text: string, x: number, y: number) => {
+          written.push({ text, x, y });
+        },
         drawImage(_: unknown, ...rect: number[]) {
           drawn.push({ rect, smooth: this.imageSmoothingEnabled });
         },
@@ -1033,13 +1037,28 @@ expect(
 
     drawPlateBadge(
       context as unknown as CanvasRenderingContext2D,
-      { colour: '#e0a030', icon: 'icon', ring, tooltip: '' },
+      {
+        colour: '#e0a030',
+        ...(glyph === undefined ? {} : { glyph }),
+        icon: 'icon',
+        ring,
+        tooltip: '',
+      },
       { x: 0, y: 0, width: size, height: size },
-      { edge: 'slate', image: { source: {} as CanvasImageSource, ...image } }
+      {
+        edge: 'slate',
+        image:
+          image === null ? null : { source: {} as CanvasImageSource, ...image },
+      }
     );
 
-    return drawn;
+    return { drawn, written };
   };
+  const iconOn = (
+    size: number,
+    ring: string | null,
+    image: { width: number; height: number; smooth?: boolean }
+  ) => badgeOn(size, ring, image).drawn;
 
   expect(
     'an 11-pixel icon at its own size on the smallest disc, across it within its edge, kept sharp',
@@ -1087,6 +1106,51 @@ expect(
       [{ rect: [1, 1, 7, 7], smooth: true }],
       [{ rect: [3, 3, 11, 11], smooth: false }],
     ]
+  );
+
+  // An odd-sized icon on an even-sized disc can't sit on its centre: it lies half a pixel off, towards the bottom
+  //  right, rather than being drawn between pixels. An even one on the same disc, or an odd one on an odd disc, doesn't.
+  expect(
+    'an odd icon on an even disc half a pixel off its centre; an even one, or an odd one on an odd disc, on it',
+    [
+      iconOn(14, null, { width: 11, height: 11 }),
+      iconOn(14, null, { width: 10, height: 10 }),
+      iconOn(15, null, { width: 11, height: 11 }),
+    ],
+    [
+      // Centre 7, spanning 2 to 13: its middle at 7.5.
+      [{ rect: [2, 2, 11, 11], smooth: false }],
+      [{ rect: [2, 2, 10, 10], smooth: false }],
+      [{ rect: [2, 2, 11, 11], smooth: false }],
+    ]
+  );
+
+  // The glyph stands in where there's no icon to draw: none in the art, or one still loading (0 by 0); not beside one.
+  expect(
+    'its glyph, where the icon is absent or 0 by 0, and no image drawn',
+    [
+      badgeOn(14, null, null, 'B'),
+      badgeOn(14, null, { width: 0, height: 0 }, 'B'),
+      badgeOn(14, null, { width: 11, height: 0 }, 'B'),
+    ].map(({ drawn, written }) => ({
+      drawn: drawn.length,
+      written: written.map(({ text }) => text),
+    })),
+    [
+      { drawn: 0, written: ['B'] },
+      { drawn: 0, written: ['B'] },
+      { drawn: 0, written: ['B'] },
+    ]
+  );
+  expect(
+    'no glyph where the icon is drawn',
+    badgeOn(14, null, { width: 11, height: 11 }, 'B'),
+    { drawn: [{ rect: [2, 2, 11, 11], smooth: false }], written: [] }
+  );
+  expect(
+    'nothing in the middle where there is neither an icon nor a glyph',
+    badgeOn(14, null, { width: 0, height: 0 }),
+    { drawn: [], written: [] }
   );
 }
 
