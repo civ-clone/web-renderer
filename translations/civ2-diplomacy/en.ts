@@ -10,7 +10,9 @@ const advance = (path: string): string =>
   unit = (path: string): string =>
     `$t({{${path}._}}.name, { "defaultValue": "{{${path}._}}", "ns": "unit" })`,
   plural = (path: string): string =>
-    `$t(Generic.civilization-name.plural, { "civilization": "{{${path}.civilization._}}", "ns": "default" })`;
+    `$t(Generic.civilization-name.plural, { "civilization": "{{${path}.civilization._}}", "ns": "default" })`,
+  leader =
+    '$t(Generic.leader-name, { "leader": "{{interaction.by.civilization.leader._}}", "ns": "default" })';
 
 i18next.addResources('en', 'diplomacy', {
   // Our emissary, in talks we open from the Foreign Advisor.
@@ -107,6 +109,54 @@ i18next.addResources('en', 'diplomacy', {
   'Resolution.SellAdvance.Decline_own': 'The price is too high.',
 
   // What a computer player says that isn't a proposal.
+  // Its emissary received, at talks either side opens, the computer player greets the person: one of four, or one of
+  //  four if it holds a vendetta against them (#1938).
+  'Dialogue.civ2.greeting.0': `The ${plural(
+    'interaction.by'
+  )} greet the ${plural('interaction.for.0')}.`,
+  'Dialogue.civ2.greeting.1': `Welcome. ${leader} of the ${plural(
+    'interaction.by'
+  )} receives you.`,
+  'Dialogue.civ2.greeting.2': `Greetings to the ${plural(
+    'interaction.for.0'
+  )}, from ${leader} of the ${plural('interaction.by')}.`,
+  'Dialogue.civ2.greeting.3': `The ${plural(
+    'interaction.by'
+  )} are pleased to see you. Let us talk.`,
+  'Dialogue.civ2.greeting-vendetta.0': `So, the ${plural(
+    'interaction.for.0'
+  )} come to us. We have not forgotten your treachery.`,
+  'Dialogue.civ2.greeting-vendetta.1': `${leader} receives you, though the ${plural(
+    'interaction.by'
+  )} trust you no more than before.`,
+  'Dialogue.civ2.greeting-vendetta.2': `We remember what the ${plural(
+    'interaction.for.0'
+  )} did. Be quick about this.`,
+  'Dialogue.civ2.greeting-vendetta.3': `You will find no friends here. Say what you must.`,
+  // Its welcome once its business is done and no treaty was made: at its own audience by treaty, at talks the person
+  //  opens by treaty or, its patience spent, impatient; after a demand of tribute not paid, displeased but keeping any
+  //  treaty (#1938).
+  'Dialogue.civ2.welcome': `${leader} values the calm between our two nations.`,
+  'Dialogue.civ2.welcome-peace': `${leader} values the peace between the ${plural(
+    'interaction.by'
+  )} and the ${plural('interaction.for.0')}.`,
+  'Dialogue.civ2.welcome-ally': `${leader} celebrates the alliance between our peoples.`,
+  'Dialogue.civ2.howdy': `We are glad to talk with the ${plural(
+    'interaction.for.0'
+  )}.`,
+  'Dialogue.civ2.howdy-peace': `Friends of the ${plural(
+    'interaction.by'
+  )} are always welcome. What brings you to us?`,
+  'Dialogue.civ2.howdy-ally': `Our allies are always welcome. What can the ${plural(
+    'interaction.by'
+  )} do for you?`,
+  'Dialogue.civ2.impatient': `${leader} will hear you, but do not waste our time.`,
+  'Dialogue.civ2.impatient-ally': `Our allies call on us often. What is it now?`,
+  'Dialogue.civ2.attitude': `${leader} will remember that the ${plural(
+    'interaction.for.0'
+  )} refused us.`,
+  'Dialogue.civ2.attitude-peace': `Your manner is hard to bear, but ${leader} will keep to our treaty. For now.`,
+  'Dialogue.civ2.attitude-ally': `${leader} expected better of our allies.`,
   'Dialogue.civ2.ally-dismissed':
     'You did not pay what an ally owes. Our alliance is at an end.',
   'Dialogue.civ2.war': 'Enough! Our armies march against you. This means war.',

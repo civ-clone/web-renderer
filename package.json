@@ -554,7 +554,7 @@
     "@civ-clone/base-city-happiness": "^0.1.3",
     "@civ-clone/base-city-improvement-capitalization": "^0.1.0",
     "@civ-clone/base-civilization-barbarian": "^0.1.1",
-    "@civ-clone/base-diplomacy": "^0.1.8",
+    "@civ-clone/base-diplomacy": "^0.1.9",
     "@civ-clone/base-global-warming": "^0.1.0",
     "@civ-clone/base-government-change": "^0.1.2",
     "@civ-clone/base-government-fundamentalism": "^0.1.1",

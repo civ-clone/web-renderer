@@ -74,6 +74,7 @@ import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { stubView } from './lib/view';
 import { talksGroup } from '@civ-clone/ui-client/lib/talksMenu';
+import Dialogue from '@civ-clone/core-diplomacy/Negotiation/Dialogue';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { interactionLabel } from '@civ-clone/ui-client/lib/interactionLabels';
@@ -422,6 +423,7 @@ const run = async (): Promise<void> => {
       }:${step.by() === us ? 'P' : 'C'}`;
 
   let warSteps: string[] = [];
+  let warGreeting = '';
   const // Neither warm nor cold, so the computer player has nothing of its own to raise but at war.
     feeling = 50;
 
@@ -439,6 +441,10 @@ const run = async (): Promise<void> => {
 
     if (level === 'war') {
       warSteps = negotiation.interactions().map(stepName);
+      warGreeting =
+        (
+          negotiation.interactions()[2] as Partial<Dialogue> | undefined
+        )?.key?.() ?? '';
     }
 
     expect(
@@ -483,11 +489,19 @@ const run = async (): Promise<void> => {
     ]
   );
   expect(
-    'at war, the person is asked to answer the ceasefire offered, then hears the war go on',
+    'at war, the greeting is one of the four greetings',
+    /^civ2\.greeting(-vendetta)?\.[0-3]$/.test(warGreeting),
+    true
+  );
+  expect(
+    'at war, the person is greeted, asked to answer the ceasefire offered, then hears the war go on',
     warSteps,
     [
       'Initiate:P',
       'Accept(Initiate):C',
+      // Its greeting (#1938).
+      'Dialogue:C',
+      'Acknowledge(Dialogue):P',
       'OfferCeasefire:C',
       'Decline(OfferCeasefire):P',
       'Dialogue:C',
@@ -800,8 +814,28 @@ const run = async (): Promise<void> => {
     }),
     unworded = [
       ...new Set(
-        negotiations
-          .flatMap((negotiation) => negotiation.interactions())
+        [
+          ...negotiations.flatMap((negotiation) => negotiation.interactions()),
+          // Each of the emissary's greetings and welcomes, said or not above (#1938).
+          ...[
+            ...['greeting', 'greeting-vendetta'].flatMap((kind) =>
+              [0, 1, 2, 3].map((n) => `${kind}.${n}`)
+            ),
+            ...['welcome', 'howdy', 'attitude'].flatMap((kind) =>
+              ['', '-peace', '-ally'].map((treaty) => `${kind}${treaty}`)
+            ),
+            'impatient',
+            'impatient-ally',
+          ].map(
+            (key) =>
+              new Dialogue(
+                them,
+                `civ2.${key}`,
+                negotiations[0],
+                defaultGame.rules
+              )
+          ),
+        ]
           .map((step: any) => {
             const value = plain(step),
               own = value.by?.id === us.id(),
