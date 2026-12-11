@@ -18,6 +18,7 @@ import {
   PLANT_NUMBERS,
   SPECIAL_MODEL_COUNT,
   SWIMMER_NUMBERS,
+  swimmerFrom,
   SPECIAL_MODEL_TALL,
   SpecialModels,
   layOverlay,
@@ -28,7 +29,11 @@ import { plantMatrices } from '@civ-clone/ui-map-3d/overlay/thinning';
 import { beastsLaid } from '@civ-clone/ui-map-3d/idling';
 import { beastReach } from '@civ-clone/ui-map-3d/overlay/beasts';
 import Land from '@civ-clone/ui-map-3d/Land';
-import { SWIM, leapLaid } from '@civ-clone/ui-map-3d/swimming';
+import { SWIM, leapLaid, swimPose } from '@civ-clone/ui-map-3d/swimming';
+import type { Swimmer } from '@civ-clone/ui-map-3d/swimming';
+import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
+import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';
+import createRelief from '@civ-clone/ui-map-3d/terrain/relief';
 import { Stage } from '@civ-clone/ui-map-3d/stage';
 import World from '@civ-clone/ui-map/components/World';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
@@ -802,29 +807,233 @@ const manifestOf = (special: unknown): unknown => ({
         }
       }
 
-      // A shoal laid together, where there's no sea round the square to lay them apart: each swims round its middle,
-      //  as far out as it's laid, as far as the others.
+      // Tuna by a shore, the land along one side of their square at sea, near or far: each at sea, and all of the loop
+      //  it swims round at sea, so none swims over the land (#1935).
       {
         const tuna: SpecialModels = { ids: ['tuna'], across: 0.12, along: 0.5 },
-          laid = lay('Ocean', 'Fish', tuna, 0.1).swimmers.get('tuna') ?? [],
-          together = Array.from(
-            { length: laid.length / SWIMMER_NUMBERS },
-            (_, n) => laid.slice(n * SWIMMER_NUMBERS, (n + 1) * SWIMMER_NUMBERS)
-          ),
-          [, , , , cu, cv] = together[0] ?? [],
-          out = together.map(([u, , v]) => Math.hypot(u! - cu!, v! - cv!));
+          [cu, cv] = layout.centre(x, y);
 
+        // In a bay, land on three sides of it, open to the west.
+        [0.3, 0.4].forEach((coast) => {
+          const heightAt = (u: number, v: number): number =>
+              u - cu > coast || Math.abs(v - cv) > coast ? 0.2 : -0.6,
+            laid =
+              lay('Ocean', 'Fish', tuna, -0.6, { heightAt }).swimmers.get(
+                'tuna'
+              ) ?? [],
+            fish = Array.from(
+              { length: laid.length / SWIMMER_NUMBERS },
+              (_, n) =>
+                laid.slice(n * SWIMMER_NUMBERS, (n + 1) * SWIMMER_NUMBERS)
+            ),
+            ashore = fish.filter(([u, , v, , mu, mv]) => {
+              const out =
+                Math.hypot(u! - mu!, v! - mv!) +
+                0.0325 +
+                (Math.hypot(u! - mu!, v! - mv!) < 1e-9 ? SWIM.drift : 0);
+
+              return (
+                heightAt(u!, v!) >= 0 ||
+                Array.from(
+                  { length: 24 },
+                  (_, k) => (k / 24) * Math.PI * 2
+                ).some(
+                  (angle) =>
+                    heightAt(
+                      mu! + Math.cos(angle) * out,
+                      mv! + Math.sin(angle) * out
+                    ) >= 0
+                )
+              );
+            });
+
+          if (fish.length === 0 || ashore.length > 0) {
+            faults.push(
+              `${way}: tuna in a bay ${coast} across: ${fish.length} laid, ${
+                ashore.length
+              } swimming ashore ${JSON.stringify(
+                ashore.map((f) =>
+                  [f[0]! - cu, f[2]! - cv, f[4]! - cu, f[5]! - cv].map(
+                    (n) => +n.toFixed(3)
+                  )
+                )
+              )}`
+            );
+          }
+        });
+
+        [0.05, 0.12, 0.2, 0.3].forEach((coast) =>
+          (
+            [
+              [1, 0],
+              [0, 1],
+              [-1, 0],
+              [0.7, -0.7],
+            ] as const
+          ).forEach(([du, dv]) => {
+            const heightAt = (u: number, v: number): number =>
+                (u - cu) * du + (v - cv) * dv > coast ? 0.2 : -0.6,
+              laid =
+                lay('Ocean', 'Fish', tuna, -0.6, { heightAt }).swimmers.get(
+                  'tuna'
+                ) ?? [],
+              fish = Array.from(
+                { length: laid.length / SWIMMER_NUMBERS },
+                (_, n) =>
+                  laid.slice(n * SWIMMER_NUMBERS, (n + 1) * SWIMMER_NUMBERS)
+              ),
+              ashore = fish.filter(([u, , v, , mu, mv]) => {
+                // Its fish's half length, and how far one with no loop drifts where it is.
+                const out =
+                  Math.hypot(u! - mu!, v! - mv!) +
+                  0.0325 +
+                  (Math.hypot(u! - mu!, v! - mv!) < 1e-9 ? SWIM.drift : 0);
+
+                return (
+                  heightAt(u!, v!) >= 0 ||
+                  Array.from(
+                    { length: 24 },
+                    (_, k) => (k / 24) * Math.PI * 2
+                  ).some(
+                    (angle) =>
+                      heightAt(
+                        mu! + Math.cos(angle) * out,
+                        mv! + Math.sin(angle) * out
+                      ) >= 0
+                  )
+                );
+              });
+
+            if (fish.length === 0 || ashore.length > 0) {
+              faults.push(
+                `${way}: tuna by a shore ${coast} away towards ${du},${dv}: ${
+                  fish.length
+                } laid, ${ashore.length} swimming ashore ${JSON.stringify(
+                  ashore.map((f) =>
+                    [f[0]! - cu, f[2]! - cv, f[4]! - cu, f[5]! - cv].map(
+                      (n) => +n.toFixed(3)
+                    )
+                  )
+                )}`
+              );
+            }
+          })
+        );
+      }
+
+      // A strait too narrow for all of its fish apart: as many as fit, never fewer than one where any does, each with
+      //  its own loop or none (never round a middle another swims round too), and all of each loop at sea (#1935).
+      {
+        const tuna: SpecialModels = { ids: ['tuna'], across: 0.12, along: 0.5 },
+          [cu, cv] = layout.centre(x, y),
+          counts: number[] = [],
+          // How tall a tuna's drawn in open sea, at its own size: one in less room is drawn smaller (`specialModels`).
+          full = lay('Ocean', 'Fish', tuna, -0.6).plants.get('tuna')![3]!;
+
+        [0.06, 0.08, 0.09, 0.1, 0.12, 0.16, 0.24, 0.4].forEach((wide) =>
+          (
+            [
+              [1, 0],
+              [0, 1],
+              [0.7, -0.7],
+            ] as const
+          ).forEach(([du, dv]) => {
+            const heightAt = (u: number, v: number): number =>
+                Math.abs((u - cu) * du + (v - cv) * dv) > wide / 2 ? 0.2 : -0.6,
+              into = lay('Ocean', 'Fish', tuna, -0.6, { heightAt }),
+              laid = into.swimmers.get('tuna') ?? [],
+              plants = into.plants.get('tuna') ?? [],
+              // Each one's half length, as it's drawn.
+              halfOf = (u: number, v: number): number => {
+                for (let n = 0; n < plants.length; n += PLANT_NUMBERS) {
+                  if (Math.hypot(plants[n]! - u, plants[n + 2]! - v) < 1e-6) {
+                    return (0.0325 * plants[n + 3]!) / full;
+                  }
+                }
+
+                return 0.0325;
+              },
+              fish = Array.from(
+                { length: laid.length / SWIMMER_NUMBERS },
+                (_, n) => swimmerFrom(laid, n, [0, 0]).swimmer
+              ),
+              shared = fish.filter(
+                ({ home, centre }, n) =>
+                  Math.hypot(home[0] - centre[0], home[2] - centre[1]) > 1e-9 &&
+                  fish.some(
+                    (other, m) =>
+                      m !== n &&
+                      Math.hypot(
+                        other.centre[0] - centre[0],
+                        other.centre[1] - centre[1]
+                      ) < 1e-9
+                  )
+              ),
+              ashore = fish.filter(({ home, centre }) => {
+                const out =
+                  Math.hypot(home[0] - centre[0], home[2] - centre[1]) +
+                  halfOf(home[0], home[2]) +
+                  (Math.hypot(home[0] - centre[0], home[2] - centre[1]) < 1e-9
+                    ? SWIM.drift
+                    : 0);
+
+                return (
+                  heightAt(home[0], home[2]) >= 0 ||
+                  Array.from(
+                    { length: 24 },
+                    (_, k) => (k / 24) * Math.PI * 2
+                  ).some(
+                    (angle) =>
+                      heightAt(
+                        centre[0] + Math.cos(angle) * out,
+                        centre[1] + Math.sin(angle) * out
+                      ) >= 0
+                  )
+                );
+              });
+
+            counts.push(fish.length);
+
+            if (shared.length > 0 || ashore.length > 0) {
+              faults.push(
+                `${way}: tuna in a strait ${wide} wide towards ${du},${dv}: ${
+                  fish.length
+                } laid, ${shared.length} sharing a middle, ${
+                  ashore.length
+                } swimming ashore ${JSON.stringify(
+                  ashore.map(({ home, centre }) =>
+                    [
+                      home[0] - cu,
+                      home[2] - cv,
+                      centre[0] - cu,
+                      centre[1] - cv,
+                    ].map((n) => +n.toFixed(4))
+                  )
+                )}`
+              );
+            }
+          })
+        );
+
+        // Some strait narrow enough for fewer than all of them, and wide enough for one, as the shoal's laid apart.
         if (
-          together.length !== specialTable.Fish!.count ||
-          together.some(
-            ([, , , , u, v]) =>
-              Math.abs(u! - cu!) > 1e-9 || Math.abs(v! - cv!) > 1e-9
+          !counts.some(
+            (count) => count > 0 && count < specialTable.Fish!.count
           ) ||
-          Math.min(...out) < 0.02 ||
-          Math.max(...out) - Math.min(...out) > 1e-9
+          counts[counts.length - 1] !== specialTable.Fish!.count
         ) {
+          faults.push(`${way}: tuna in straits laid ${counts.join(', ')}`);
+        }
+      }
+
+      // An Ocean square that's all land, as none is: no fish laid over it (#1935).
+      {
+        const tuna: SpecialModels = { ids: ['tuna'], across: 0.12, along: 0.5 },
+          laid = lay('Ocean', 'Fish', tuna, 0.1).swimmers.get('tuna') ?? [];
+
+        if (laid.length > 0) {
           faults.push(
-            `${way}: tuna together ${together.map((each) => each.slice(0, 6))}`
+            `${way}: ${laid.length / SWIMMER_NUMBERS} tuna laid over the land`
           );
         }
       }
@@ -832,7 +1041,7 @@ const manifestOf = (special: unknown): unknown => ({
   );
 
   expect(
-    'on every grid, a herd’s beasts as many as the built-in set’s, each the next model, on the square, no bigger than the built-in beast, apart round the square, each turned its own way, no bigger than in its herd, together where there’s no room apart (the rooms they took given back), on the land on a shore, none of the built-in set’s with them; a whale and tuna at the surface, as long as the built-in set’s, the tuna apart, each in a room its own length, two leaping, as the built-in set’s; a set’s log piles two, an oasis’s palms as many as the built-in set’s, round the map’s pool, none taller than 1.5 of its length; the built-in set’s without models, its peat in turves dark and light',
+    'on every grid, a herd’s beasts as many as the built-in set’s, each the next model, on the square, no bigger than the built-in beast, apart round the square, each turned its own way, no bigger than in its herd, together where there’s no room apart (the rooms they took given back), on the land on a shore, none of the built-in set’s with them; a whale and tuna at the surface, as long as the built-in set’s, tuna by a shore all swimming at sea, the tuna apart, each in a room its own length, two leaping, as the built-in set’s; a set’s log piles two, an oasis’s palms as many as the built-in set’s, round the map’s pool, none taller than 1.5 of its length; the built-in set’s without models, its peat in turves dark and light',
     faults.slice(0, 6),
     []
   );
@@ -976,6 +1185,180 @@ const manifestOf = (special: unknown): unknown => ({
   expect(
     'on every grid, the land laid as a fresh map lays it once the specials’ models arrive, the towns shown and hidden, whales laid at sea, caribou on the tundra and elk in the forest',
     faults.slice(0, 6),
+    []
+  );
+}
+
+// Fish off a real coast (#1935): the land laid as a map's relief lays it, its sea floor rising to the shore across an
+//  Ocean square beside the land, its coast winding round bays and points, on a square grid and a hex one. A Fish special by the land
+//  lays all of its fish, and none of them, all of its body, ever swims over the land.
+{
+  const faults: string[] = [];
+
+  (['square', 'hex-odd-r'] as const).forEach((topologyId) => {
+    const width = 24,
+      height = 20,
+      topology = topologyFor({ width, height, topologyId } as never),
+      layout = groundLayoutFor({
+        width,
+        height,
+        topologyId,
+        wrapsY: topology.wrapsY(),
+      } as never),
+      // A share, 0 to 1, for a square, the same each time; and land in blobs where a square and its neighbours' are
+      //  high, so the coast winds, with bays and points.
+      shareAt = (x: number, y: number): number => {
+        let hash = Math.imul(
+          (((x + width) % width) * 31 + ((y + height) % height) * 977 + 1000) ^
+            0x9e3779b1,
+          0x85ebca6b
+        );
+
+        hash ^= hash >>> 13;
+        hash = Math.imul(hash, 0xc2b2ae35);
+        hash ^= hash >>> 16;
+
+        return (hash >>> 0) / 4294967296;
+      },
+      isLand = (x: number, y: number): boolean => {
+        let total = 0;
+
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            total += shareAt(x + dx, y + dy);
+          }
+        }
+
+        return total / 9 > 0.52;
+      },
+      relief = createRelief({
+        layout,
+        source: {
+          width,
+          height,
+          wrapsY: topology.wrapsY(),
+          terrainAt: (x: number, y: number) =>
+            isLand(x, y) ? 'Grassland' : 'Ocean',
+          waterAt: (x: number, y: number) => !isLand(x, y),
+          neighbours: (x: number, y: number) =>
+            topology
+              .directions()
+              .map((way) => topology.neighbour(x, y, way))
+              .filter((square: unknown) => square !== null),
+        } as never,
+      });
+
+    // Every square at sea beside the land, but at the grid's top and bottom.
+    Array.from({ length: (height - 4) * width }, (_, at): [number, number] => [
+      at % width,
+      2 + Math.floor(at / width),
+    ])
+      .filter(
+        ([x, y]) =>
+          !isLand(x, y) &&
+          topology.directions().some((way) => {
+            const beside = topology.neighbour(x, y, way) as
+              | [number, number]
+              | null;
+
+            return beside !== null && isLand(...beside);
+          })
+      )
+      .forEach(([x, y]) => {
+        const into = soup(),
+          place = {
+            centre: layout.centre(x!, y!),
+            toward: ([dx, dy]: [number, number]) =>
+              layout.centre(x! + dx, y! + dy),
+            radius: 0.5,
+            inner: 0.35,
+            heightAt: (u: number, v: number) => relief.height(u, v),
+            seed: Math.imul(x!, 73856093) ^ Math.imul(y!, 19349663),
+            latitude: 0.5,
+            outline: layout.outline(x!, y!),
+            owns: (u: number, v: number) =>
+              layout.tileAt(u, v).join() === [x, y].join(),
+            around: topology
+              .directions()
+              .map((way) => topology.offset(way, x!, y!)),
+            period: layout.period(),
+            specialModel: () => ({ ids: ['tuna'], across: 0.12, along: 0.5 }),
+          };
+
+        layOverlay(
+          overlayFor(
+            {
+              terrain: { _: 'Ocean', __: ['Ocean'], features: [{ _: 'Fish' }] },
+              improvements: [],
+              goodyHut: null,
+              isWater: true,
+            } as never,
+            []
+          )!,
+          place as never,
+          into
+        );
+
+        const laid = into.swimmers.get('tuna') ?? [],
+          count = laid.length / SWIMMER_NUMBERS;
+        let highest = -Infinity,
+          intoFloor = -Infinity;
+
+        for (let n = 0; n < count; n++) {
+          const { swimmer } = swimmerFrom(laid, n, [0, 0]);
+
+          for (let seconds = 0; seconds < 60; seconds += 0.1) {
+            const {
+              at: [u, y, v],
+              facing,
+              raised,
+            } = swimPose(swimmer, seconds);
+
+            // All of it over the sea floor as it dips and leaps, never in it: its belly, and its nose and its tail
+            //  as it's tipped, round its middle.
+            [-1, 0, 1].forEach((end) => {
+              const along = Math.cos(raised) * 0.0325 * end;
+
+              intoFloor = Math.max(
+                intoFloor,
+                relief.height(
+                  u + Math.sin(facing) * along,
+                  v + Math.cos(facing) * along
+                ) -
+                  (y + Math.sin(raised) * 0.0325 * end)
+              );
+            });
+
+            // Its nose, its middle and its tail.
+            [-1, 0, 1].forEach((end) => {
+              highest = Math.max(
+                highest,
+                relief.height(
+                  u + Math.sin(facing) * 0.0325 * end,
+                  v + Math.cos(facing) * 0.0325 * end
+                )
+              );
+            });
+          }
+        }
+
+        if (
+          count !== specialTable.Fish!.count ||
+          highest >= 0 ||
+          intoFloor > -0.003
+        ) {
+          faults.push(
+            `${topologyId} ${x},${y}: ${count} tuna, the highest ground under one ${highest.toFixed(
+              4
+            )}, dipping ${intoFloor.toFixed(4)} from the floor`
+          );
+        }
+      });
+  });
+
+  expect(
+    'fish off a real, winding coast, on a square grid and a hex one: every fish laid, none ever swimming over the land, and none dipping into the sea floor',
+    faults,
     []
   );
 }

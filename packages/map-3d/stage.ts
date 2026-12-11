@@ -87,6 +87,7 @@ import {
   PLANT_NUMBERS,
   SUN_FROM,
   SWIMMER_NUMBERS,
+  swimmerFrom,
   WonderModel,
 } from './overlay/overlayMesh';
 import {
@@ -2798,23 +2799,15 @@ export const createStage: StageFactory = (
 
       Object.entries(mesh.swimmers).forEach(([id, laid]) => {
         for (let n = 0; n < laid.length / SWIMMER_NUMBERS; n++) {
-          const at = (k: number) => laid[n * SWIMMER_NUMBERS + k]!,
-            u = mesh.u + at(0),
-            v = mesh.v + at(2),
+          const { swimmer, splash } = swimmerFrom(laid, n, [mesh.u, mesh.v]),
+            [u, , v] = swimmer.home,
             fish = `${id} ${u.toFixed(3)},${v.toFixed(3)}`,
             beast = beasts.get(fish);
 
           if (beast !== undefined) {
             swimmers.set(fish, {
-              swimmer: {
-                home: [u, at(1), v],
-                facing: at(3),
-                centre: [mesh.u + at(4), mesh.v + at(5)],
-                leaping: at(6) === 1,
-                seed: at(9),
-                shoal: at(10),
-              },
-              splash: [at(7), at(8)],
+              swimmer,
+              splash,
               scale: Math.hypot(
                 beast.matrix[0]!,
                 beast.matrix[1]!,

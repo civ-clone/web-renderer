@@ -1,5 +1,4 @@
-// How a set's fish swim near the camera (#1510): a shoal laid together mills round its middle, a fish apart swims a
-//  loop through where it's laid, each dipping under the surface now and then and leaping clear of it. Pure, and by the
+// How a set's fish swim near the camera (#1510): each swims a loop through where it's laid, or where it is, each dipping under the surface now and then and leaping clear of it. Pure, and by the
 //  clock, as walks are (`walks.ts`): where each is, `seconds` after it began swimming, from where it's laid. Where it
 //  begins, it's exactly as it's laid, so the swap from the still model to the swimming one doesn't show.
 
@@ -106,7 +105,7 @@ export const leapLaid = (): { above: number; raised: number } => ({
 
 /**
  * A fish swimming: where it's laid (`u`, its surface's height, `v`), how it faces there (as the overlay lays it, its
- *  front along (sin, cos) of it), what it swims round (its shoal's middle, or the middle of its own loop), whether it's
+ *  front along (sin, cos) of it), what it swims round (the middle of its own loop, or where it's laid), whether it's
  *  laid leaping, a number of its own and its shoal's: a shoal's fish leap as often as one another, so none gains on
  *  another by more than a leap takes it.
  */
@@ -117,6 +116,11 @@ export type Swimmer = {
   leaping: boolean;
   seed: number;
   shoal: number;
+  // How far under the surface it may dip, where the water's too shallow for `SWIM.dip`.
+  dip?: number;
+  // How much of its pitch it turns through, as it dips and as it leaps (1, all of it), where the water's too shallow
+  //  for its nose or its tail to tip all the way without touching the bottom.
+  pitch?: number;
 };
 
 /** Where a fish is, how it faces and how far its front's raised, as the overlay lays it. */
@@ -161,7 +165,7 @@ const dipAt = (swimmer: Swimmer, t: number): number => {
     apart = u < 0 ? -u * LEAP.time : Math.max(0, (u - 1) * LEAP.time);
 
   return (
-    (-SWIM.dip *
+    (-(swimmer.dip ?? SWIM.dip) *
       smooth((apart - LEAP.turn) / SWIM.calm) *
       (1 -
         Math.cos(
@@ -287,12 +291,20 @@ export const SWIM_REACH = Math.max(...SWIM.loops) * 2 + LEAP.height;
 export const swimPose = (swimmer: Swimmer, seconds: number): SwimPose => {
   const [facing, dip] = headingAt(swimmer, seconds),
     start = startOf(swimmer),
-    laid = swimmer.leaping ? leapLaid() : { above: 0, raised: 0 };
+    laid = swimmer.leaping ? leapLaid() : { above: 0, raised: 0 },
+    pitch = swimmer.pitch ?? 1,
+    // As it's laid at 0; a leaper's laid pitch, beyond as much of it as it turns through, eased away as its first leap
+    //  ends, so it's never left tipped.
+    offset =
+      (laid.raised - pitch * start.raised) *
+      (swimmer.leaping
+        ? 1 - smooth(seconds / ((1 - LEAP.laid) * LEAP.time))
+        : 1);
 
   return {
     at: swimAt(swimmer, seconds),
     facing: swimmer.facing + facing - start.facing,
-    raised: laid.raised + raiseAt(swimmer, seconds, dip) - start.raised,
+    raised: pitch * raiseAt(swimmer, seconds, dip) + offset,
   };
 };
 

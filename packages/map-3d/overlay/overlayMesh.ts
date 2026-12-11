@@ -145,7 +145,7 @@ import {
 } from '../ways';
 import { FLOOR, bedOf, bedWidthOf, pondAt } from '../terrain/rivers';
 import { STAND_REACH } from '../markers/standHeight';
-import { SWIM, leapLaid, loopCentre } from '../swimming';
+import { LEAP, SWIM, Swimmer, leapLaid, loopCentre } from '../swimming';
 import { RIVER_LIFT, RibbonMesh, cutAlong, lay } from '../terrain/ribbons';
 import { isStill } from '../wind';
 import { BankPlace, bankEnd, bankHalf, offTheRivers } from './banks';
@@ -310,9 +310,10 @@ export type OverlayMesh = {
  * How many numbers each fish that swims has in an overlay (`OverlayMesh#swimmers`): where it's laid at the water's
  *  surface (u, y, v, relative to the corner, as its plant is), which way it faces, what it swims round (u, v, relative
  *  too), whether it's laid leaping (1 or 0), the first of its splash's points in the overlay's and how many (none for
- *  one that doesn't leap), and a number of its own and its shoal's (`Swimmer`).
+ *  one that doesn't leap), a number of its own and its shoal's, how far it may dip under the surface and
+ *  how much of its pitch it turns through (`Swimmer`, `swimmerFrom`).
  */
-export const SWIMMER_NUMBERS = 11;
+export const SWIMMER_NUMBERS = 13;
 
 /**
  * How many numbers each plant a set draws has in an overlay: where it stands (u, y, v), how tall, its turn, its rank
@@ -8197,67 +8198,38 @@ const FISH_LEAP = leapLaid(),
     (index + member) % 3 === 1;
 
 /**
- * Where a fish leaps from the water (#1510): a splash on the sea's surface under it, flat and white, and a drop or two
- *  beside it, so a shoal's seen from afar, white on the water, as its fish under the surface aren't. Only under one
- *  that leaps: still fish swimming with a ripple over each read as a mistake. Each `SHOAL_SPLASH`
- *  of the shoal's size across, `above` over the surface: over it, so the sea, drawn after, doesn't hide it.
+ * Where a fish leaps from the water (#1510): a splash on the sea's surface under it, flat and white, so a shoal's seen
+ *  from afar, white on the water, as its fish under the surface aren't. Only under one that leaps: still fish swimming
+ *  with a ripple over each read as a mistake. `SHOAL_SPLASH.splash` of the shoal's size across, `above` over the
+ *  surface: over it, so the sea, drawn after, doesn't hide it.
  */
 export const SHOAL_SPLASH = {
   // As long as the built-in set's fish, so a shoal reaches no further than its fish do.
   splash: 0.065,
-  drop: 0.025,
-  apart: 0.05,
   above: 0.002,
 };
 
 const shoalSplash = (
   layer: Layer,
   [u, v]: readonly [number, number],
-  [cu, cv]: readonly [number, number],
   // The water's surface under it (or the land, where it's over the water).
   surface: number,
   f: number
-): void => {
-  const flat = 0.002,
-    y = surface + SHOAL_SPLASH.above;
-
+): void =>
   layer.solid(
     sphere,
-    [u, y, v],
-    [SHOAL_SPLASH.splash * f, flat, SHOAL_SPLASH.splash * f],
+    [u, surface + SHOAL_SPLASH.above, v],
+    [SHOAL_SPLASH.splash * f, 0.002, SHOAL_SPLASH.splash * f],
     SPOUT
   );
 
-  // Its drops on the shoal's side of it, towards its middle, so the shoal reaches no further than its fish do; none
-  //  for a fish on its own, apart (`spreadBeasts`) or a shoal of one, which has no shoal's side.
-  if (Math.hypot(cu - u, cv - v) < 1e-9) {
-    return;
-  }
-
-  const toward = Math.atan2(cv - v, cu - u);
-
-  [-0.6, 0.6].forEach((side) =>
-    layer.solid(
-      sphere,
-      [
-        u + Math.cos(toward + side) * SHOAL_SPLASH.apart * f,
-        y,
-        v + Math.sin(toward + side) * SHOAL_SPLASH.apart * f,
-      ],
-      [SHOAL_SPLASH.drop * f, flat, SHOAL_SPLASH.drop * f],
-      SPOUT
-    )
-  );
-};
-
 // A fish a set's model draws, as it's laid (`Layer#fish`): the model's id, where at the water's surface, which way it
-//  faces, its shoal's middle (none for one apart), whether it leaps, its splash's points, how long it is, and a number
-//  of its own and its shoal's.
+//  faces, whether it leaps, its splash's points, how long it is, and a number of its own and its shoal's. Each is laid
+//  apart from the rest of its shoal (`spreadBeasts`), and swims a loop of its own (`loopOf`) or where it is.
 type FishLaid = {
   id: string;
   home: readonly [number, number, number];
   facing: number;
-  around: readonly [number, number] | null;
   leaping: boolean;
   splash: readonly [number, number];
   length: number;
@@ -8265,8 +8237,13 @@ type FishLaid = {
   shoal: number;
 };
 
+// Whether a fish there swims in water (#1935): below the waterline, a little, rather than as deep as the sea floor goes
+//  off a coast (`inTheSea`), which an Ocean square beside the land reaches only in places.
+const FISH_WATERLINE = -0.005;
+const fishSea = (y: number): boolean => y < FISH_WATERLINE;
+
 /**
- * Where a fish apart swims (`SWIM.loops`): round the middle of the widest loop through where it's laid, along the way it
+ * Where a fish swims (`SWIM.loops`): round the middle of the widest loop through where it's laid, along the way it
  *  faces, on its left or its right, that's all sea, clear of all else that's taken room on its square (but its own) and
  *  of the loops its mates swim (`loops`),
  *  of its lines and of the unit's stand; out past the square's edge, at sea, where it must; or none, with room for none,
@@ -8286,12 +8263,13 @@ const loopOf = (
   for (const radius of SWIM.loops) {
     for (const side of [left, !left]) {
       const [cu, cv] = loopCentre([u, v], facing, radius, side),
-        reach = radius + length / 2,
+        // Its fish's whole length, and a little more, all the way round (#1935).
+        reach = radius + length / 2 + 0.005,
         sea = Array.from(
-          { length: 12 },
-          (_, k) => (k / 12) * Math.PI * 2
+          { length: 24 },
+          (_, k) => (k / 24) * Math.PI * 2
         ).every((angle) =>
-          inTheSea(
+          fishSea(
             layer.ground(
               cu + Math.cos(angle) * reach,
               cv + Math.sin(angle) * reach
@@ -8311,17 +8289,100 @@ const loopOf = (
   return null;
 };
 
-// Each fish laid, by its model, as `SWIMMER_NUMBERS` numbers, to swim: a shoal's round its middle, one apart round its
-//  own loop (`loopOf`), where it has room for one, or where it is.
+// Whether all of a round `reach` across about `at` is in water (`fishSea`), its middle and 24 points round its edge, so
+//  a shore between two of them is narrower than a fish.
+const roundAtSea = (
+  layer: Layer,
+  [u, v]: readonly [number, number],
+  reach: number
+): boolean =>
+  fishSea(layer.ground(u, v)) &&
+  Array.from({ length: 24 }, (_, k) => (k / 24) * Math.PI * 2).every((way) =>
+    fishSea(layer.ground(u + Math.cos(way) * reach, v + Math.sin(way) * reach))
+  );
+
+// How far a fish may dip under the surface as it swims (`SWIM.dip`, at most), and how much of its pitch it turns
+//  through (`Swimmer`), so neither its belly nor its nose nor its tail ever touches the sea floor where the water's
+//  shallow: by the shallowest of the floor under all of its body on its way, round `centre` from as far in as it
+//  breathes (`SWIM.breathe`) to as far out as it's laid, or, swimming where it is, as far as it drifts. Tipped up to
+//  leap it's at the surface, so its tail's as deep as its pitch tips it; dipping, its nose is as deep as its dip and
+//  its pitch together, its pitch no steeper than `DIP_SLOPE` times its dip over its speed.
+const swimDepth = (
+  layer: Layer,
+  { home: [hu, , hv], length }: { home: readonly number[]; length: number },
+  [cu, cv]: readonly [number, number]
+): [number, number] => {
+  const out = Math.hypot(hu! - cu, hv! - cv),
+    inner = Math.max(0, out * (1 - SWIM.breathe) - length / 2),
+    outer = out < 1e-9 ? SWIM.drift + length / 2 : out + length / 2,
+    rings = Math.max(2, Math.ceil((outer - inner) / 0.004) + 1),
+    shallowest = Math.max(
+      ...Array.from({ length: rings }, (_, ring) => {
+        const radius = inner + ((outer - inner) * ring) / (rings - 1);
+
+        return Array.from({ length: 24 }, (_, k) => {
+          const way = (k / 24) * Math.PI * 2;
+
+          return layer.ground(
+            cu + Math.cos(way) * radius,
+            cv + Math.sin(way) * radius
+          );
+        });
+      }).flat()
+    ),
+    depth = Math.max(0, -shallowest - DIP_CLEAR),
+    pitch = Math.min(1, depth / (LEAP.pitch * (length / 2))),
+    dip = Math.min(
+      SWIM.dip,
+      depth / (1 + (pitch * DIP_SLOPE * length) / (2 * SWIM.speed))
+    );
+
+  return [dip, pitch];
+};
+
+// How far over the sea floor a fish keeps, all of it, as it dips and leaps.
+const DIP_CLEAR = 0.006;
+
+// How steeply a fish's dip changes, at most, for each of its depth, each second (`swimming.ts`'s `dipAt`).
+const DIP_SLOPE = 2;
+
+/**
+ * A fish to swim from what an overlay lays for it (`SWIMMER_NUMBERS` numbers, the `n`th of `laid`), its chunk's
+ *  corner at (`u`, `v`): where it is, as `Swimmer` has it, and its splash's first point and how many.
+ */
+export const swimmerFrom = (
+  laid: ArrayLike<number>,
+  n: number,
+  [u, v]: readonly [number, number]
+): { swimmer: Swimmer; splash: [number, number] } => {
+  const at = (k: number) => laid[n * SWIMMER_NUMBERS + k]!;
+
+  return {
+    swimmer: {
+      home: [u + at(0), at(1), v + at(2)],
+      facing: at(3),
+      centre: [u + at(4), v + at(5)],
+      leaping: at(6) === 1,
+      seed: at(9),
+      shoal: at(10),
+      dip: at(11),
+      pitch: at(12),
+    },
+    splash: [at(7), at(8)],
+  };
+};
+
+// Each fish laid, by its model, as `SWIMMER_NUMBERS` numbers, to swim: round its own loop (`loopOf`), where it has
+//  room for one, or where it is.
 const settleSwimmers = (layer: Layer): void => {
   // The loops taken so far, each as far round its middle as it reaches, so no two cross and their fish swim through
   //  one another.
   const loops: [number, number, number][] = [];
 
   layer.fish.forEach((fish) => {
-    const loop = fish.around === null ? loopOf(layer, fish, loops) : null,
+    const loop = loopOf(layer, fish, loops),
       // With room for no loop, where it's laid: it swims where it is (`SWIM.wander`).
-      centre = fish.around ?? loop ?? [fish.home[0], fish.home[2]];
+      centre = loop ?? [fish.home[0], fish.home[2]];
 
     if (loop !== null) {
       loops.push([
@@ -8340,7 +8401,8 @@ const settleSwimmers = (layer: Layer): void => {
       fish.leaping ? 1 : 0,
       ...fish.splash,
       fish.seed,
-      fish.shoal
+      fish.shoal,
+      ...swimDepth(layer, fish, centre)
     );
     layer.soup.swimmers.set(fish.id, laid);
   });
@@ -8451,14 +8513,7 @@ const specialModels = (
     count = Math.min(look.count, SPECIAL_MODEL_COUNT[look.shape] ?? Infinity),
     f = Math.min(1, room / (specialReach(look) ?? room)),
     // An oasis's palms round its pool's edge, as the built-in set's are.
-    out =
-      count === 1
-        ? 0
-        : (look.shape === 'fish'
-            ? 0.08
-            : look.shape === 'oasis'
-            ? 0.09
-            : 0.075) * f,
+    out = count === 1 ? 0 : (look.shape === 'oasis' ? 0.09 : 0.075) * f,
     length = (SPECIAL_MODEL_LENGTH[look.shape] ?? 0.15) * f,
     // As long as its piece, never reaching past its room from the ring, whatever its own width, and no taller than
     //  `SPECIAL_MODEL_TALL` of its length.
@@ -8473,7 +8528,9 @@ const specialModels = (
     layer.disc(at, 0.1 * f, look.detail ?? look.colour, LIFT.detail);
   }
 
-  ring(layer, count, at, out, n).forEach(([u, v, angle], index) => {
+  const middle: [number, number] = [at[0], at[1]];
+
+  ring(layer, count, middle, out, n).forEach(([u, v, angle], index) => {
     const y = layer.ground(u, v, afloat),
       // Every third fish leaping clear of the water, as the built-in set's do.
       leaps = look.shape === 'fish' && fishLeaps(index, member);
@@ -8482,20 +8539,24 @@ const specialModels = (
       return;
     }
 
+    // Afloat, it's in the water: never laid on the land (#1935).
+    if (afloat && !fishSea(layer.ground(u, v))) {
+      return;
+    }
+
     // A fish leaping, a splash under it: its points, to take away while it swims.
     const splash = layer.soup.positions.length / 3;
 
     if (leaps) {
-      shoalSplash(layer, [u, v], at, y, f);
+      shoalSplash(layer, [u, v], y, f);
     }
 
-    // To swim, near the camera: round its shoal's middle, or, apart, a loop of its own, once there's room for it.
+    // To swim, near the camera: a loop of its own, once there's room for it, or where it is.
     if (look.shape === 'fish') {
       layer.fish.push({
         id: ids[(index + member) % ids.length]!,
         home: [u, y, v],
         facing: -angle,
-        around: count === 1 ? null : at,
         leaping: leaps,
         splash: [splash, layer.soup.positions.length / 3 - splash],
         length,
@@ -8537,7 +8598,8 @@ const SPREAD_OUT = 0.72;
  *  for them: from a seeded angle, each the next of as many ways round, as far out as `SPREAD_OUT`, or as near as
  *  there's room, each as big as it'd be in the herd, or a little smaller where there's less room; or none, where it's
  *  one beast, or not beasts or fish, or where there's no room for them all apart, and nothing's taken, so they're
- *  laid together.
+ *  laid together. Fish are never laid together, as a shoal round one middle would swim over the land wherever there
+ *  isn't room apart (#1935): as many as there's room for apart, none with room for none.
  */
 const spreadBeasts = (
   layer: Layer,
@@ -8574,12 +8636,21 @@ const spreadBeasts = (
           2,
       SPREAD_OUT,
       rooms,
-      // A fish in the sea, a beast on the land.
-      (u, v) => inTheSea(layer.ground(u, v)) === (look.shape === 'fish')
+      // A fish in the sea, all of its room, so it never swims over the land beside it (#1935); a beast on the land.
+      (u, v, room) =>
+        look.shape === 'fish'
+          ? roundAtSea(layer, [u, v], room + SWIM.drift + 0.005)
+          : !inTheSea(layer.ground(u, v))
     );
 
     if (at === null) {
-      // Not all of them: none taken, so they're laid together.
+      // Not all of them. Fish as many as there's room for, each apart, never together, as a shoal round one middle
+      //  would swim over the land wherever there isn't room apart (#1935); none, with room for none. Beasts none
+      //  taken, so they're laid together.
+      if (look.shape === 'fish') {
+        return apart;
+      }
+
       layer.taken.length = taken;
 
       return null;
@@ -8708,7 +8779,7 @@ const special = (
         const leaps = fishLeaps(index, member);
 
         if (leaps) {
-          shoalSplash(layer, [u, v], at, y, f);
+          shoalSplash(layer, [u, v], y, f);
         }
 
         layer.solid(
@@ -10945,7 +11016,8 @@ export const layOverlay = (
       models = layer.place.specialModel?.(terrain, feature) ?? null,
       apart = spreadBeasts(layer, look, index);
 
-    // A herd's beasts, or a shoal's fish, each on its own round the square, where there's room for them all.
+    // A herd's beasts, or a shoal's fish, each on its own round the square, where there's room for them all; fish as
+    //  many as there's room for (`spreadBeasts`).
     if (apart !== null) {
       apart.forEach(([u, v, room], member) =>
         special(
