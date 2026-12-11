@@ -142,6 +142,9 @@ i18next.addResources('en', 'ruleset', {
   'civ1-enhanced.contact-by-any-unit.name': 'Any unit makes contact',
   'civ1-enhanced.contact-by-any-unit.description':
     'You make contact with another civilization when any of your units is next to one of its units or cities, an empty city included, ships and aircraft too. In the original, only a land unit on land makes contact, and only with a unit on land that isn’t an aircraft.',
+  'civ1-enhanced.talks-by-any-unit.name': 'Any unit meets other leaders',
+  'civ1-enhanced.talks-by-any-unit.description':
+    'Any of your units next to another civilization’s unit meets its leader, and the two of you may talk, as often as the rules allow: ships and aircraft too, and whoever is next to them, at sea or in the air. In the original, only a land unit on land meets anyone, and only a unit on land that isn’t an aircraft.',
   // #1797, #1788
   'civ1-enhanced.audiences-restart-clock.name':
     'A Diplomat’s meeting, or a call to war, counts as a meeting',
