@@ -1123,6 +1123,104 @@ const run = async (): Promise<void> => {
     scope.dispose();
   }
 
+  // The yields' entries (#1276): a yield of its own, and one within it with words of its own (Corruption), each linked
+  //  from the effects that name it under its own key, never the advance its class name is also (Trade); one within it
+  //  with no words (a building's upkeep in gold) is left to its group's, which lists what changes it.
+  {
+    const upkeep = {
+        class: 'CityImprovementMaintenanceGold',
+        name: 'CityImprovementMaintenanceGold',
+        entry: false,
+        yield: 'Gold',
+      },
+      faith = { class: 'Faith', name: 'Faith', entry: true, yield: 'Faith' },
+      yieldEntries = [
+        entry('Trade', 'advance'),
+        entry('FaithConcept', 'concept', { name: 'Faith' }),
+        entry('Faith', 'concept'),
+        entry('Temple', 'improvement', {
+          effects: [
+            { type: 'upkeep', yield: upkeep, value: 1 },
+            {
+              type: 'yield_percent',
+              yield: {
+                class: 'Corruption',
+                name: 'Corruption',
+                entry: false,
+                yield: 'Trade',
+              },
+              value: -0.5,
+              of: 'total',
+            },
+          ],
+        }),
+        entry('Colossus', 'wonder', {
+          effects: [
+            {
+              type: 'yield_percent',
+              yield: {
+                class: 'Trade',
+                name: 'Trade',
+                entry: false,
+                yield: 'Trade',
+              },
+              value: 0.5,
+              of: 'base',
+            },
+            { type: 'yield_percent', yield: faith, value: 1, of: 'base' },
+          ],
+        }),
+        ...[
+          ['Gold', 'Gold'],
+          ['CityImprovementMaintenanceGold', 'Gold'],
+          ['Corruption', 'Trade'],
+          ['Trade', 'Trade'],
+        ].map(([name, group]) =>
+          entry(`Yield-${name}`, 'yield', { name, yield: group })
+        ),
+      ],
+      loaded = await loadCivilopedia({
+        request: async (request: { channel(): string }) =>
+          request.channel() === 'getCivilopedia' ? yieldEntries : [],
+      } as any),
+      page = (key: string): string =>
+        entryHtml(loaded.entries.get(key)!, loaded);
+
+    expect(
+      'the yields with words of their own have entries, the rest are left to their group’s',
+      Array.from(loaded.entries.values())
+        .filter(({ kind }) => kind === 'yield')
+        .map(({ key }) => key),
+      ['Yield-Gold', 'Yield-Corruption', 'Yield-Trade']
+    );
+    expect(
+      'an effect links each yield to its entry, or its group’s, and Trade to the yield, not the advance',
+      [links(page('Temple')), links(page('Colossus'))],
+      [
+        ['Yield-Corruption', 'Yield-Gold'],
+        ['Yield-Trade', 'Faith'],
+      ]
+    );
+    expect(
+      'and a plugin’s yield with an entry of its own is linked to that once',
+      page('Colossus').match(/<a /g)?.length,
+      2
+    );
+    expect(
+      'a yield’s page says what it is, and what changes it, a yield within it with no entry of its own included',
+      [
+        text(page('Yield-Gold')),
+        text(page('Yield-Trade')),
+        links(page('Yield-Corruption')),
+      ],
+      [
+        'GoldYieldWhat fills your treasury. It pays your buildings’ upkeep, and can hurry a build.Changed byTemple',
+        'TradeYieldWhat a city’s squares and trade routes bring in. After Corruption takes its share, your rates split it into Gold, Luxuries and Science.Changed byColossus',
+        ['Temple'],
+      ]
+    );
+  }
+
   finished = true;
 
   if (failures.length > 0) {

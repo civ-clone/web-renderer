@@ -2,6 +2,7 @@ import {
   CivilopediaEffect,
   CivilopediaEntry,
   CivilopediaKind,
+  yieldEntryKey,
 } from '@civ-clone/ui-protocol/civilopedia';
 import {
   EntriesByKey,
@@ -54,7 +55,18 @@ export const loadCivilopedia = (
       transport.request(new Requirements()),
     ]).then(
       ([entries, requirements]: [CivilopediaEntry[], RequirementData[]]) => ({
-        entries: new Map(entries.map((entry) => [entry.key, entry])),
+        // A yield within another with no words of its own (an improvement's upkeep in gold) is left to its group's
+        //  entry (#1276), which its effects then link to instead.
+        entries: new Map(
+          entries
+            .filter(
+              (entry) =>
+                entry.kind !== 'yield' ||
+                entry.name === entry.yield ||
+                i18next.exists(`Civilopedia.text.${entry.key}`)
+            )
+            .map((entry) => [entry.key, entry])
+        ),
         requirements: new Map(
           requirements.map((requirement) => [requirement.id, requirement])
         ),
@@ -112,6 +124,35 @@ const section = (heading: string, lines: string[]): string =>
 
 const unique = (lines: string[]): string[] => Array.from(new Set(lines));
 
+// Whether `value`, an entry's effects or a field of one, names the yield `entry` is about (#1276): by its class name,
+//  or, for a yield of its own, a yield within it that has no entry.
+const namesYield = (
+  value: unknown,
+  entry: CivilopediaEntry,
+  entries: Map<string, CivilopediaEntry>
+): boolean => {
+  if (Array.isArray(value)) {
+    return value.some((item) => namesYield(item, entry, entries));
+  }
+
+  if (value === null || typeof value !== 'object') {
+    return false;
+  }
+
+  const { name, yield: group } = value as { name?: unknown; yield?: unknown };
+
+  if (typeof group === 'string' && typeof name === 'string') {
+    return (
+      name === entry.name ||
+      (entry.name === entry.yield &&
+        group === entry.name &&
+        !entries.has(yieldEntryKey(name)))
+    );
+  }
+
+  return Object.values(value).some((item) => namesYield(item, entry, entries));
+};
+
 /** An entry's page, as HTML. */
 export const entryHtml = (
   entry: CivilopediaEntry,
@@ -168,6 +209,21 @@ export const entryHtml = (
       t('Civilopedia.heading.effects'),
       effectLines(entry.effects ?? [], entries, entry.kind)
     ),
+    // A yield's: what changes it (#1276), each entry whose effects name it, or a yield within it with no entry of its
+    //  own (a building's upkeep in gold, for Gold).
+    section(
+      t('Civilopedia.heading.changed-by'),
+      entry.kind === 'yield'
+        ? Array.from(entries.values())
+            .filter(
+              (other) =>
+                other.kind !== 'yield' &&
+                namesYield(other.effects, entry, entries)
+            )
+            .sort(byName)
+            .map((other) => classLink(other.key, entries))
+        : []
+    ),
     section(
       t('Civilopedia.heading.subject'),
       unique(
@@ -199,7 +255,14 @@ export const entryHtml = (
   ].join('');
 
   return [
-    `<h3 class="entry-name">${escape(entryName(entry))}</h3>`,
+    // A yield's name has its icon before it (#1276), as where the effects name it.
+    `<h3 class="entry-name">${
+      entry.kind === 'yield' && entry.yield !== undefined
+        ? `<span class="civilopedia-yield" data-yield-icon="${escape(
+            entry.yield
+          )}">${escape(entryName(entry))}</span>`
+        : escape(entryName(entry))
+    }</h3>`,
     `<p class="entry-kind">${t(`Civilopedia.kind.${entry.kind}`, {
       defaultValue: escape(entry.kind),
     })}</p>`,

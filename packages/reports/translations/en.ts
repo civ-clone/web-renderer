@@ -17,6 +17,7 @@ i18next.addResources('en', 'default', {
   'Civilopedia.failed': 'The Civilopedia couldn’t be loaded.',
   'Civilopedia.heading.advances': 'Advances of this age',
   'Civilopedia.heading.age': 'Age',
+  'Civilopedia.heading.changed-by': 'Changed by',
   'Civilopedia.heading.effects': 'What it does',
   'Civilopedia.heading.goes-here': 'Can be built here',
   'Civilopedia.heading.links': 'See also',
@@ -351,6 +352,21 @@ i18next.addResources('en', 'default', {
   'Civilopedia.section.spaceship': 'Spaceship Parts',
   'Civilopedia.section.tileImprovement': 'Tile Improvements',
   'Civilopedia.section.terrain': 'Terrain Types',
+  'Civilopedia.section.yield': 'Yields',
+  // What each yield is (#1276), by its entry's key.
+  'Civilopedia.text.Yield-Food':
+    'What a city’s people eat. What they don’t eat is stored, and the city grows once its store is full.',
+  'Civilopedia.text.Yield-Production':
+    'What a city builds its units, improvements and Wonders with, and supports its units with.',
+  'Civilopedia.text.Yield-Trade':
+    'What a city’s squares and trade routes bring in. After Corruption takes its share, your rates split it into Gold, Luxuries and Science.',
+  'Civilopedia.text.Yield-Corruption':
+    'The share of a city’s trade that’s lost before your rates split it. It grows with the city’s distance from your capital, and your government sets how much.',
+  'Civilopedia.text.Yield-Gold':
+    'What fills your treasury. It pays your buildings’ upkeep, and can hurry a build.',
+  'Civilopedia.text.Yield-Luxuries':
+    'What makes a city’s people content, and then happy.',
+  'Civilopedia.text.Yield-Research': 'What goes towards your next advance.',
   'Civilopedia.section.concept': 'Concepts',
   'Civilopedia.kind.advance': 'Civilization Advance',
   'Civilopedia.kind.age': 'Age',
@@ -361,6 +377,7 @@ i18next.addResources('en', 'default', {
   'Civilopedia.kind.spaceship': 'Spaceship Part',
   'Civilopedia.kind.tileImprovement': 'Tile Improvement',
   'Civilopedia.kind.terrain': 'Terrain Type',
+  'Civilopedia.kind.yield': 'Yield',
   'Civilopedia.kind.concept': 'Concept',
   'Civilopedia.subject.requires': 'Needs {{targets}}',
   'Civilopedia.subject.requires_any': 'Needs one of {{targets}}',

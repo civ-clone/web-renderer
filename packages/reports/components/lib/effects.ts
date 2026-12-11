@@ -10,6 +10,7 @@ import {
   CivilopediaEffect,
   CivilopediaEffectValue,
   CivilopediaKind,
+  yieldEntryKey,
 } from '@civ-clone/ui-protocol/civilopedia';
 import { EntriesByKey, classLink } from './requirements';
 import i18next, { t } from 'i18next';
@@ -83,6 +84,18 @@ export const yieldNamed = (value: CivilopediaClass, html: string): string =>
         value.yield
       )}">${html}</span>`;
 
+// A yield's entry (#1276): its own (Corruption's), or else its group's (Gold's, for an improvement's upkeep in gold), by
+//  key, where the page has one; none for a plugin's yield with an entry of another kind, which links to that already.
+const yieldEntryOf = (
+  value: CivilopediaClass,
+  entries: EntriesByKey
+): string | undefined =>
+  value.yield === undefined || value.entry === true
+    ? undefined
+    : [yieldEntryKey(value.name), yieldEntryKey(value.yield)].find((key) =>
+        entries.has(key)
+      );
+
 // A field as words: a class as a link to its entry, a list of them as "a, b and c" (or "a or b", for what it needs
 //  one of), a number or word as it is.
 const said = (
@@ -98,7 +111,18 @@ const said = (
   }
 
   if (isClass(value)) {
-    return yieldNamed(value, saidClass(value, entries, wording));
+    const words = saidClass(value, entries, wording),
+      yieldEntry = yieldEntryOf(value, entries);
+
+    // A yield links to its own entry, or its group's (#1276), in the words it's said in here ("gold a turn").
+    return yieldNamed(
+      value,
+      yieldEntry === undefined
+        ? words
+        : `<a href="#" class="civilopedia-link" data-key="${escape(
+            yieldEntry
+          )}">${words}</a>`
+    );
   }
 
   if (Array.isArray(value)) {
