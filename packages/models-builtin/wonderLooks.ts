@@ -19,7 +19,10 @@ export type WonderShape =
   //  never tipped.
   | 'gable'
   // Upright at its front (+z), sloping back from its top to its foot behind.
-  | 'wedge';
+  | 'wedge'
+  // A plume of smoke rising from its foot, as high as `size`'s y, drifting with the wind, embers rising into it: moving
+  //  as it's drawn, so its x and z, its turn and its tip go by nothing.
+  | 'plume';
 
 /**
  * One part of a Wonder: its shape; where its foot's middle is, across (x), up from the ground (y) and towards its

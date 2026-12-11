@@ -10,7 +10,7 @@
 //    the square, so they don't line up from square to square.
 //
 // A chunk's squares are one mesh, their colours in its vertices: one draw call a chunk at each copy of the world, like
-//  the land's (#1204), one more for its smog, and two for its smoke, its depth then its colour, where it has any. Its
+//  the land's (#1204), one more for its smog, one for its smoke, and two for its fire, its colour then its cores' depth, where it has any. Its
 //  points are relative to the chunk's corner, as the land's are.
 
 import {
@@ -84,7 +84,7 @@ import {
 import { IN_FRONT_OF_CITY } from '../markers/drawMarker';
 import { FOOTINGS, LANDMARKS, Landmark } from './landmarks';
 import { LANDMARK_LOOK_SMALLEST } from '@civ-clone/ui-models-builtin/landmarks';
-import disorderPieces, { Roof } from './disorder';
+import disorderPieces, { Roof, plumeClearOf } from './disorder';
 import celebrationPieces from './celebration';
 import {
   EraLook,
@@ -147,7 +147,17 @@ import { FLOOR, bedOf, bedWidthOf, pondAt } from '../terrain/rivers';
 import { STAND_REACH } from '../markers/standHeight';
 import { LEAP, SWIM, Swimmer, leapLaid, loopCentre } from '../swimming';
 import { RIVER_LIFT, RibbonMesh, cutAlong, lay } from '../terrain/ribbons';
-import { isStill } from '../wind';
+import { WIND, isStill } from '../wind';
+import type { Plume } from '../plume';
+import {
+  FLAME,
+  FLAME_TONGUES,
+  flameExtent,
+  plumeEmbers,
+  plumeEnvelope,
+  plumePuffs,
+  plumeRate,
+} from '../plume';
 import { BankPlace, bankEnd, bankHalf, offTheRivers } from './banks';
 import { FIELD_TILE } from '../terrain/surfaces';
 
@@ -297,9 +307,12 @@ export type OverlayMesh = {
   haze: { positions: Float32Array; colours: Float32Array };
   // The glow round a ruin yet to be found (`glow.ts`), laid as the haze is, drawn adding its light to what's under it.
   glow: { positions: Float32Array; colours: Float32Array };
+  // Smoke rising from a city in civil disorder, a factory's chimneys and a volcano, each point its plume's foot
+  //  (`plume.ts`), drawn see-through.
   smoke: { positions: Float32Array; colours: Float32Array };
-  // The flames of a city in civil disorder (`disorder.ts`), laid as the haze is, drawn solid and in their own colours
-  //  whatever the light (`fire.ts`), so they glow in a shadow and on their side away from the sun.
+  // The flames of a city in civil disorder (`disorder.ts`) and the embers rising from them and from a volcano, each
+  //  point its tongue's or its plume's foot (`plume.ts`), drawn in their own colours whatever the light, so they glow
+  //  in a shadow and on their side away from the sun.
   fire: { positions: Float32Array; colours: Float32Array };
   plants: { [model: string]: Float32Array };
   // The fish a set's models draw that swim near the camera (`swimming.ts`), by the model, `SWIMMER_NUMBERS` each.
@@ -713,16 +726,8 @@ const trianglesOf = (
   return made;
 };
 
-/**
- * Where the sun is, from what it lights: the stage puts its light there (`stage.ts`), and smoke, which takes no light,
- *  is shaded as it would light it.
- */
+/** Where the sun is, from what it lights: the stage puts its light there (`stage.ts`). */
 export const SUN_FROM = [30, 40, 20] as const;
-
-const SUN_TOWARD = new Vector3(...SUN_FROM).normalize();
-
-/** How light smoke is on its side away from the sun, and edge on to it, as a share of its colour. */
-export const SMOKE_SHADE = 0.55;
 
 // Worked in, a solid at a time.
 const MATRIX = new Matrix4(),
@@ -1579,89 +1584,50 @@ class Layer {
   }
 
   /**
-   * A `shape` laid as smoke, see-through, as `solid` lays one, as solid as `alpha`: its front faces drawn after what's
-   *  solid and the cloud, the nearest smoke only (`smoke.ts`), so what's behind it shows through it. Smoke takes no
-   *  light, so it's shaded here as the sun lights the land: fully on its side facing it, darker away from it, so it
-   *  keeps its shape.
+   * A fire's flames (`plume.ts`): its tongues, overlapping (`FLAME_TONGUES`), each standing upright round its foot
+   *  (`u`, `y`, `v`) as much of `width` across and `height` tall as it is, and cut into rungs up it so it bends (each
+   *  a quad turned about the upright to face the camera as it's drawn), its flame licking up it. Each of its points is
+   *  its tongue's foot, its width and height and its rung's bottom, of its height, in its colour; which corner it is
+   *  told by its place.
    */
-  smoke(
-    shape: BufferGeometry,
-    at: readonly [number, number, number],
-    size: readonly [number, number, number],
-    css: string,
-    alpha: number
+  flame(
+    [u, y, v]: readonly [number, number, number],
+    width: number,
+    height: number
   ): void {
-    const { positions, normals } = trianglesOf(shape),
-      matrix = MATRIX.compose(
-        POSITION.set(...at),
-        ROTATION.identity(),
-        SCALE.set(...size)
-      ),
-      e = matrix.elements,
-      n = NORMALS.getNormalMatrix(matrix).elements,
-      [r, g, b] = colourOf(css),
-      smoke = this.soup.smoke;
+    const fire = this.soup.fire;
 
-    for (let at = 0; at < positions.length; at += 3) {
-      const x = positions[at]!,
-        y = positions[at + 1]!,
-        z = positions[at + 2]!,
-        nx = normals[at]!,
-        ny = normals[at + 1]!,
-        nz = normals[at + 2]!,
-        tx = n[0]! * nx + n[3]! * ny + n[6]! * nz,
-        ty = n[1]! * nx + n[4]! * ny + n[7]! * nz,
-        tz = n[2]! * nx + n[5]! * ny + n[8]! * nz,
-        facing =
-          (tx * SUN_TOWARD.x + ty * SUN_TOWARD.y + tz * SUN_TOWARD.z) /
-          (Math.hypot(tx, ty, tz) || 1),
-        lit = SMOKE_SHADE + (1 - SMOKE_SHADE) * Math.max(0, facing);
-
-      smoke.positions.push(
-        e[0]! * x + e[4]! * y + e[8]! * z + e[12]!,
-        e[1]! * x + e[5]! * y + e[9]! * z + e[13]!,
-        e[2]! * x + e[6]! * y + e[10]! * z + e[14]!
-      );
-      smoke.colours.push(r * lit, g * lit, b * lit, alpha);
-    }
+    FLAME_TONGUES.forEach(([across, along, wide, tall]) => {
+      for (let rung = 0; rung < FLAME.rungs; rung++) {
+        for (let corner = 0; corner < 6; corner++) {
+          fire.positions.push(u + across * width, y, v + along * width);
+          fire.colours.push(width * wide, height * tall, rung / FLAME.rungs, 0);
+        }
+      }
+    });
   }
 
   /**
-   * A tongue of flame (`fire.ts`): a cone, its foot `size` across with its middle under (`u`, `y`, `v`) and `foot`'s
-   *  colour, its tip `size` high over it, leaning `lean` along the ground (east, south) and `tip`'s colour. It takes
-   *  no light and isn't shaded, so it glows the same from every side. Each point's colour's fourth number is how
-   *  high over the foot it is, none at the foot, which its flicker goes by.
+   * A plume of smoke (`plume.ts`): its puffs, each a quad drawn at its foot as it rises, billows and drifts its way;
+   *  and, where it rises from a fire, its embers too (in the fire's geometry). Each of their points is the plume's
+   *  foot, its scale, its lean and how fast its puffs rise in its colour (an ember's 1), which corner it is told by its
+   *  place.
    */
-  flame(
-    at: readonly [number, number, number],
-    size: readonly [number, number, number],
-    foot: string,
-    tip: string,
-    lean: readonly [number, number]
-  ): void {
-    const { positions } = trianglesOf(cone),
-      low = colourOf(foot),
-      high = colourOf(tip),
-      fire = this.soup.fire;
+  plume({ foot, scale, lean }: Plume, embers: boolean): void {
+    const smoke = this.soup.smoke,
+      fire = this.soup.fire,
+      rate = plumeRate(scale);
 
-    // The cone's points are at its foot (-0.5) and its tip (0.5) only: each takes its end's colour, and the tip its
-    //  lean.
-    for (let point = 0; point < positions.length; point += 3) {
-      const up = positions[point + 1]! + 0.5,
-        colour = up > 0.5 ? high : low;
+    for (let point = plumePuffs(scale) * 6; point > 0; point--) {
+      smoke.positions.push(...foot);
+      smoke.colours.push(scale, lean[0], lean[1], rate);
+    }
 
-      fire.positions.push(
-        at[0] + positions[point]! * size[0] + lean[0] * up,
-        at[1] + positions[point + 1]! * size[1],
-        at[2] + positions[point + 2]! * size[2] + lean[1] * up
-      );
-      // How high over its foot, for its flicker (`fire.ts`): its tip alone moves.
-      fire.colours.push(
-        colour[0],
-        colour[1],
-        colour[2],
-        up > 0.5 ? size[1] : 0
-      );
+    if (embers) {
+      for (let point = plumeEmbers(scale) * 6; point > 0; point--) {
+        fire.positions.push(...foot);
+        fire.colours.push(scale, lean[0], lean[1], 1);
+      }
     }
   }
 
@@ -3334,6 +3300,15 @@ const city = (layer: Layer, plan: CityPlan): void => {
     }),
   ];
 
+  // Its factories' smoke, from each chimney, where all of it keeps clear of every landmark's roof, a cathedral's
+  //  spire, say, in the way the wind takes it (`plumeClearOf`).
+  landmarks.forEach(
+    ({ smoke }) =>
+      smoke !== undefined &&
+      plumeClearOf(smoke, FACTORY_SMOKE_BALLS, landmarks) &&
+      layer.plume(smoke, false)
+  );
+
   // Its walls, if it has them, round its buildings, with gates where its streets leave.
   if (plan.walled === true) {
     cityWalls(layer, streets, units);
@@ -3360,8 +3335,8 @@ const city = (layer: Layer, plan: CityPlan): void => {
     });
 
   // In civil disorder: fires on some of its roofs behind its middle, and smoke rising from them, leaning away from its
-  //  units (`disorder.ts`), each on the house that's laid there; the smoke see-through, so a unit behind it shows,
-  //  whichever way the camera looks.
+  //  units and with the wind (`disorder.ts`), each on the house that's laid there; the smoke see-through, so a unit
+  //  behind it shows, whichever way the camera looks.
   if ((plan.disorder ?? 0) > 0) {
     disorderPieces({
       centre: [u, v],
@@ -3371,11 +3346,18 @@ const city = (layer: Layer, plan: CityPlan): void => {
       seed: plan.seed,
       columns: plan.disorder ?? 0,
       ground: (gu, gv) => layer.ground(gu, gv),
-    }).forEach(({ kind, at, size, colour, alpha, tip, lean }) =>
-      kind === 'fire'
-        ? layer.flame(at, size, colour, tip ?? colour, lean ?? [0, 0])
-        : layer.smoke(sphere, at, size, colour, alpha)
-    );
+    }).forEach(({ kind, at, size, plume }) => {
+      if (kind === 'fire') {
+        // Its tongues within its size, however they lick and flicker (`flameExtent`, `FLAME.tallest`).
+        layer.flame(
+          [at[0], at[1] - size[1] / 2, at[2]],
+          size[0] / 2 / flameExtent(),
+          size[1] / FLAME.tallest
+        );
+      } else if (plume !== undefined) {
+        layer.plume(plume, true);
+      }
+    });
   }
 
   // Celebrating: flags on some of its roofs (`celebration.ts`), each on the house that's laid there.
@@ -4716,18 +4698,38 @@ const factory = (
     );
   });
 
+  // Smoke rising from each, drifting with the wind (`plume.ts`): from just over its top, so none of it comes down into
+  //  the chimney, whatever its phase. Laid with the city's other landmarks, where all of it keeps clear of them.
+  const lean: [number, number] = [
+      Math.cos(WIND.towards),
+      Math.sin(WIND.towards),
+    ],
+    [first] = plumeEnvelope(FACTORY_SMOKE, lean, FACTORY_SMOKE_BALLS);
+
   return [
     siteRoof(site, eaves, eaves + rise),
     ...chimneys.map(
-      (at): Roof => ({
-        at,
+      ([cu, cv]): Roof => ({
+        at: [cu, cv],
         width: CHIMNEY * 1.3,
         eaves: crown,
         peak: crown,
+        smoke: {
+          foot: [cu, crown + first!.reach - first!.at[1] + 0.002, cv],
+          scale: FACTORY_SMOKE,
+          lean,
+        },
       })
     ),
   ];
 };
+
+/**
+ * How high a factory's chimneys' smoke rises over them (`plume.ts`), and how many balls up it it's kept clear of the
+ *  city's other landmarks by (`plumeEnvelope`).
+ */
+export const FACTORY_SMOKE = 0.3,
+  FACTORY_SMOKE_BALLS = 16;
 
 // A library's hall: how many of its era's storeys tall it is, how deep its porch is, of its depth, and how many columns
 //  stand along it; its dome's copper, and how wide its dome is, of the hall's depth.
@@ -5677,7 +5679,9 @@ const BUILT: {
 export const WONDER_TALL = 1.75;
 
 // Each shape a Wonder's parts are made of (`WonderShape`), as the overlay's.
-const WONDER_SHAPES: { readonly [shape in WonderShape]: BufferGeometry } = {
+const WONDER_SHAPES: {
+  readonly [shape in Exclude<WonderShape, 'plume'>]: BufferGeometry;
+} = {
   box,
   cylinder,
   cone,
@@ -5826,6 +5830,18 @@ const layParts = (
           'YXZ'
         );
         break;
+      // A plume of smoke rising from its foot (`plume.ts`), as high as it's tall, drifting with the wind, embers
+      //  rising into it.
+      case 'plume':
+        layer.plume(
+          {
+            foot: [u, foot, v],
+            scale: h,
+            lean: [Math.cos(WIND.towards), Math.sin(WIND.towards)],
+          },
+          true
+        );
+        break;
       default:
         layer.solid(
           WONDER_SHAPES[shape],
@@ -5843,6 +5859,7 @@ const layParts = (
       !afloat &&
       y <= 0 &&
       shape !== 'sphere' &&
+      shape !== 'plume' &&
       tip === 0 &&
       floor - low > SITE_SINK + 1e-6
     ) {
@@ -6019,7 +6036,35 @@ const naturalWonder = (layer: Layer, overlay: SquareOverlay): Site | null => {
     model = place.naturalWonderModel?.(natural.name) ?? null;
 
   if (model !== null) {
-    return layNaturalWonderModel(layer, model, afloat);
+    const site = layNaturalWonderModel(layer, model, afloat);
+
+    // A volcano's smoke rising from the top of its model, as from the built-in set's (`naturalWonders.ts`), as high
+    //  again as its model's as wide as the square's own look of it is.
+    if (natural.shape === 'volcano') {
+      const plume = NATURAL_WONDER_PARTS.volcano.find(
+          ({ shape }) => shape === 'plume'
+        ),
+        [, top] = model.max,
+        low = afloat ? 0 : Math.max(0, siteGround(layer, site).low);
+
+      if (plume !== undefined) {
+        layer.plume(
+          {
+            foot: [
+              site.at[0],
+              low + top * NATURAL_WONDER_MODEL_SCALE,
+              site.at[1],
+            ],
+            scale:
+              plume.size[1] * Math.min(1, site.width / WONDER_LOOK_FOOTING[0]),
+            lean: [Math.cos(WIND.towards), Math.sin(WIND.towards)],
+          },
+          true
+        );
+      }
+    }
+
+    return site;
   }
 
   const walks = walksIn(layer, overlay),

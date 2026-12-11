@@ -157,9 +157,7 @@ export const NATURAL_WONDER_PARTS: {
   volcano: [
     part('cone', [0, 0, 0], [0.25, 0.18, 0.2], ASH),
     part('cone', [0, 0.135, 0], [0.065, 0.047, 0.052], EMBER),
-    part('sphere', [0.004, 0.19, 0], [0.045, 0.04, 0.045], SMOKE),
-    part('sphere', [0.018, 0.225, -0.008], [0.06, 0.05, 0.06], SMOKE),
-    part('sphere', [0.04, 0.265, -0.018], [0.075, 0.06, 0.07], SMOKE),
+    part('plume', [0, 0.17, 0], [0.6, 0.6, 0.6], SMOKE),
   ],
   // A long red monolith, steep-sided, its top rounded.
   rock: [

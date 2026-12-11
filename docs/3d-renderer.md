@@ -2584,37 +2584,32 @@ Landmark buildings replace ordinary lots near the middle:
     When a road's built and its street clears some lots, a house left standing keeps its fire and its smoke just as
     they were, unless a lot taken further out in place of those cleared ranks ahead of it: about one in twelve did, in
     the suites.
-  - **Each column:** four tongues of flame (#1546, `TONGUES`), together as wide as the roof, so they're within its
-    eaves, rising from them: the tallest in the middle, about 0.1 tall, a shorter one either side leaning out, and a
-    small one in front, nearer the units. Each is a cone, hot yellow or orange at its foot and red at its tip, a little
-    taller or shorter and leaning its own way by where the fire is in its city, with the smoke and, as it's laid, never
-    past its own foot. Over them, six puffs of smoke, from 0.06 over the flames, 0.09 apart, dark at the bottom and
-    lighter as they rise, from 0.076 to 0.276 across and a little flatter than round. Each leans further from where the
-    units stand the higher it is, as far as about 0.3, and is thrown a little to one side or the other, so the smoke
-    billows rather than stacks. Big enough to tell close in; at the default zoom it's small.
-  - **Drawn:**
-    - **its flames** in their own colours whatever the light (`fire.ts`, `OverlayMesh#fire`): a mesh of its own in
-      each chunk that has any, drawn with what's solid and lit by nothing, so a fire glows the same in a taller
-      building's shadow and on its side away from the sun. They cast no shadow. Each tongue's tip flickers
-      (`FLICKER`, `flickerAt`): a tenth of its height side to side each way and a seventh up and down, three, five and
-      seven times in 2.4 s, each tip out of step with the rest by where it's laid, its foot where it is. As it's by
-      the tongue's height, a tall tongue's tip can go a little past its own foot's edge, and the tallest's a little into
-      the lowest puff of smoke, which what's laid never does. It's moved in
-      the material's vertex shader by a phase the wind's uniforms carry (`blow`), so it's still, as laid, where less
-      motion's asked for or the camera's drawn back past where plants sway, and a chunk with flames is drawn again
-      each frame while any of it is in sight, as one with swaying plants is;
-    - **its smoke** see-through, so a unit behind it shows through it whichever way the camera looks (#1420): a mesh
-      of its own in each chunk, lit by nothing, as smog is (§5.4), but drawn after the cloud, as it rises well over
-      the cloud's plane, which would otherwise paint over its tops, and before what stands over units (`smoke.ts`).
-      It's drawn twice: first only into the depth buffer (`SMOKE_DEPTH_ORDER`, 2.5), then its colour where it's the
-      nearest smoke (`SMOKE_ORDER`, 2.6). So each point on the screen takes one puff's surface, the nearest, however
-      many puffs a column stacks up there when it's seen end on, and the order they're laid in doesn't show. Its puffs
-      are closed, so only their faces toward the camera are drawn. Each is as solid as 0.9 at the bottom, 0.05 less
-      each puff up, to 0.65 at the top, as it thins. It takes no light, so each is shaded as the sun would light it
-      (`SUN_FROM`, where the stage puts it): its colour facing the sun, down to 0.55 of it away from it and edge on, so
-      it keeps its shape. It casts no shadow.
-  - **Still:** it doesn't drift or flicker, as smog doesn't (§5.4): that would need frames drawn all the time, as
-    idling does.
+  - **Each column:** one fire (#1546, #1934, `plume.ts`), as wide as the roof and within its eaves, rising from them
+    about 0.1 tall, a little taller or shorter by where the fire is in its city. Over it, a plume of smoke (#1933): its
+    foot a little over the flames' tips, leaning away from where the units stand and with the wind, as big as
+    `DISORDER.plume` (0.45). Embers rise into it from the fire. All of the plume, at every phase, is within the balls
+    `plumeEnvelope` gives, so it's kept clear of the units' room, the city's houses and its landmarks by those.
+  - **Drawn** (`plume.ts`): both as billboards moved wholly in their materials' vertex shaders, by a phase the wind's
+    uniforms carry (`plumePhase`, a 12 s cycle, `PLUME_CYCLE`), so nothing's updated on the CPU each frame. Each point
+    carries its plume's or its fire's foot, and its colour what the shader needs; its corner and its own seed are told
+    by its place (`gl_VertexID`).
+    - **its flames:** seven overlapping tongues (`FLAME_TONGUES`), each cut into five rungs so it can bend, licking
+      side to side and flickering in height by waves a whole number of times round the cycle. Noise rising through
+      each, warped by coarser noise, tears its top into wisps, and its colour runs, roughly as a blackbody's, from
+      white-yellow at its core through orange to deep red, fading out at its edges rather than rimmed. It adds its light
+      over what's behind it, so where tongues cross its core's brightest. Drawn before the cloud (`FIRE_ORDER`), then
+      its solid cores into the depth alone (`FIRE_DEPTH_ORDER`), so the cloud and smoke behind a fire are hidden by
+      it, and what's in front of it still veils it. It casts no shadow and takes no light.
+    - **its smoke:** puffs rising up the plume's path, quickly at first and slowing, drifting further the higher they
+      are, swelling, billowing by the same noise, and thinning as they rise; see-through, so a unit behind it shows
+      (#1420). Drawn after the cloud (`SMOKE_ORDER`), as it rises well over the cloud's plane.
+    - **its embers:** small sparks rising up the plume's lower half, five times round the cycle.
+  - **Still:** where less motion's asked for, or the camera's drawn back past where plants sway, the phase stands at
+    0, which is a whole plume, its puffs spread up all of it. A chunk with fire or smoke is drawn again each frame
+    while any of it is in sight, as one with swaying plants is.
+  - **Factories** (#1932's follow-up): each of a factory's chimneys smokes, a smaller plume (`FACTORY_SMOKE`, 0.3)
+    from just over its top, without embers, laid only where all of it keeps clear of the city's landmarks
+    (`plumeClearOf`). **Krakatoa**'s smoke is a plume too (a `plume` part of its look, or over a set's model's top).
 - **We Love the King Day:** banners.
   - **As built** (`packages/map-3d/overlay/celebration.ts`): flags on some of the city's roofs, laid with the land as
     its buildings are (`overlayMesh.ts`'s `city`), so each stays on its roof however the lots are laid out, and goes
