@@ -85,16 +85,20 @@ export const yieldNamed = (value: CivilopediaClass, html: string): string =>
       )}">${html}</span>`;
 
 // A yield's entry (#1276): its own (Corruption's), or else its group's (Gold's, for an improvement's upkeep in gold), by
-//  key, where the page has one; none for a plugin's yield with an entry of another kind, which links to that already.
+//  key, where the page has one; none for a plugin's yield with an entry of another kind, which links to that already,
+//  and is the entry of the yields within it.
 const yieldEntryOf = (
   value: CivilopediaClass,
   entries: EntriesByKey
 ): string | undefined =>
   value.yield === undefined || value.entry === true
     ? undefined
-    : [yieldEntryKey(value.name), yieldEntryKey(value.yield)].find((key) =>
-        entries.has(key)
-      );
+    : [
+        yieldEntryKey(value.name),
+        yieldEntryKey(value.yield),
+        // A plugin's yield with an entry of another kind (Faith, as a concept), for those within it.
+        value.yield,
+      ].find((key) => entries.has(key));
 
 // A field as words: a class as a link to its entry, a list of them as "a, b and c" (or "a or b", for what it needs
 //  one of), a number or word as it is.

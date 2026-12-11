@@ -568,6 +568,7 @@ export const civilopediaData = (
   //  its yield as one, #1821), under a key kept apart from every other kind's, with the yield of its own it's one of.
   //  The page shows those it has words for.
   const yields = new Map<string, string>(),
+    withEntries = new Set<string>(),
     named = (value: unknown): void => {
       if (Array.isArray(value)) {
         value.forEach(named);
@@ -582,7 +583,9 @@ export const civilopediaData = (
       const { name, entry, yield: group } = value as Partial<CivilopediaClass>;
 
       if (typeof name === 'string' && typeof group === 'string') {
-        if (entry !== true) {
+        if (entry === true) {
+          withEntries.add(name);
+        } else {
           yields.set(name, group);
         }
 
@@ -596,10 +599,7 @@ export const civilopediaData = (
 
   // A yield of its own, too, where only yields within it are named.
   [...yields.values()].forEach((group) => {
-    if (
-      !yields.has(group) &&
-      !all.some(({ name, kind }) => name === group && kind !== 'advance')
-    ) {
+    if (!yields.has(group) && !withEntries.has(group)) {
       yields.set(group, group);
     }
   });

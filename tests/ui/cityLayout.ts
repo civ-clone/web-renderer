@@ -257,7 +257,7 @@ const run = async (): Promise<void> => {
     Civilopedia.openNamed = (_, name) => {
       openedClassic.push(name);
 
-      return Promise.resolve(true);
+      return Promise.resolve({ on: () => {} } as any);
     };
 
     classic
@@ -417,14 +417,14 @@ const run = async (): Promise<void> => {
   clearConfirmations();
 
   // Each name opens its Civilopedia entry (#1232), found by its class name among the improvements and Wonders, from a
-  //  button of its own, so Tab reaches it and Enter or Space opens it; Sell doesn't.
+  //  button of its own (one Tab reaches, as a button is); Sell doesn't.
   const openedEntries: [string, string[]][] = [],
     openNamed = Civilopedia.openNamed;
 
   Civilopedia.openNamed = (_, name, kinds) => {
     openedEntries.push([name, [...kinds]]);
 
-    return Promise.resolve(true);
+    return Promise.resolve({ on: () => {} } as any);
   };
 
   click(rows[0].querySelector('.name'));

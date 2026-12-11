@@ -40,10 +40,19 @@ export interface CivilopediaData {
 //  plugins, and so the ruleset, are loaded once for each, and the costs are those before any city or difficulty changes
 //  them.
 const loaded = new WeakMap<Transport, Promise<CivilopediaData>>();
+// Each transport's entries once they've come, for what shouldn't ask for them itself (`entryLink`).
+const settled = new WeakMap<Transport, CivilopediaData>();
+
+/** `transport`'s entries if they've been loaded already, without asking for them. */
+export const loadedCivilopedia = (
+  transport: Transport
+): CivilopediaData | undefined => settled.get(transport);
 
 /** Forgets `transport`'s entries: its game has gone (#673), and the next may be played by other rules. */
-export const forgetCivilopedia = (transport: Transport): void =>
-  void loaded.delete(transport);
+export const forgetCivilopedia = (transport: Transport): void => {
+  loaded.delete(transport);
+  settled.delete(transport);
+};
 
 export const loadCivilopedia = (
   transport: Transport
@@ -71,6 +80,15 @@ export const loadCivilopedia = (
           requirements.map((requirement) => [requirement.id, requirement])
         ),
       })
+    );
+
+    request.then(
+      (data) => {
+        if (loaded.get(transport) === request) {
+          settled.set(transport, data);
+        }
+      },
+      () => {}
     );
 
     // A failure is asked again next time, not kept: unless another game's have been asked for since.
@@ -419,17 +437,13 @@ export class Civilopedia extends FilterableWindow {
     transport: Transport,
     name: string,
     kinds: CivilopediaKind[]
-  ): Promise<boolean> {
+  ): Promise<Civilopedia | null> {
     return loadCivilopedia(transport).then((data) => {
       const entry = entryNamed(data, name, kinds);
 
-      if (entry === undefined) {
-        return false;
-      }
-
-      Civilopedia.open(transport, entry.key);
-
-      return true;
+      return entry === undefined
+        ? null
+        : Civilopedia.open(transport, entry.key);
     });
   }
 

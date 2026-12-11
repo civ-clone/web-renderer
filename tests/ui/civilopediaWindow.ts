@@ -649,31 +649,71 @@ const run = async (): Promise<void> => {
     [3, null]
   );
 
-  // A name that opens its entry (#1232): a button while the Civilopedia's loading, and once it has, still one where
-  //  there's an entry for it among the kinds asked for (found by class name), or its name alone where there's none.
+  // A name that opens its entry (#1232): a button, without asking for the Civilopedia (a city screen mustn't have the
+  //  worker build it); once it's loaded, a button only where there's an entry among the kinds asked for (found by class
+  //  name), and the name alone where there's none; and a button clicked that finds none becomes the name alone.
   {
-    const linkTransport = {
-        request: async (request: { channel(): string }) =>
-          request.channel() === 'getCivilopedia' ? entries : requirements,
+    const asked: string[] = [],
+      linkTransport = {
+        request: async (request: { channel(): string }) => {
+          asked.push(request.channel());
+
+          return request.channel() === 'getCivilopedia'
+            ? entries
+            : requirements;
+        },
       } as any,
-      found = entryLink(linkTransport, 'Musketman', ['unit'], 'Musketman'),
-      missing = entryLink(linkTransport, 'Shrine', ['improvement'], 'Shrine'),
-      holder = document.createElement('div');
+      tags = (holder: HTMLElement): string[] =>
+        Array.from(holder.children).map((child) => child.tagName),
+      before = document.createElement('div');
 
-    holder.append(found, missing);
+    before.append(
+      entryLink(linkTransport, 'Shrine', ['improvement'], 'Shrine')
+    );
+    await wait();
 
-    const before = Array.from(holder.children).map((child) => child.tagName);
+    const unasked = [...asked];
 
+    (before.firstElementChild as HTMLElement).click();
     await wait();
     await wait();
+
+    const clicked = tags(before),
+      after = document.createElement('div');
+
+    after.append(
+      entryLink(linkTransport, 'Musketman', ['unit'], 'Musketman'),
+      entryLink(linkTransport, 'Shrine', ['improvement'], 'Shrine')
+    );
+
+    // Closing the entry it opened puts focus back on it (#1232).
+    const link = after.firstElementChild as HTMLButtonElement;
+    let refocused = false;
+
+    // linkedom keeps no focus: what's asked is that it's given back.
+    link.focus = () => {
+      refocused = true;
+    };
+
+    document.body.append(after);
+    link.click();
+    await wait();
+    await wait();
+
+    const openedWindow = Civilopedia.open(linkTransport),
+      openedKey = openedWindow
+        .element()
+        .querySelector('.entry-name')?.textContent;
+
+    openedWindow.close();
+    await wait();
+
+    after.remove();
 
     expect(
-      'a name links to its entry where there is one, and is plain text where there isn’t',
-      [before, Array.from(holder.children).map((child) => child.tagName)],
-      [
-        ['BUTTON', 'BUTTON'],
-        ['BUTTON', 'SPAN'],
-      ]
+      'a name links to its entry where there is one, and is plain text where there isn’t, without asking for it to draw',
+      [unasked, clicked, tags(after), openedKey, refocused],
+      [[], ['SPAN'], ['BUTTON', 'SPAN'], 'Musketman', true]
     );
   }
 
@@ -1168,6 +1208,17 @@ const run = async (): Promise<void> => {
               of: 'base',
             },
             { type: 'yield_percent', yield: faith, value: 1, of: 'base' },
+            {
+              type: 'yield_percent',
+              yield: {
+                class: 'Devotion',
+                name: 'Devotion',
+                entry: false,
+                yield: 'Faith',
+              },
+              value: 1,
+              of: 'base',
+            },
           ],
         }),
         ...[
@@ -1198,13 +1249,13 @@ const run = async (): Promise<void> => {
       [links(page('Temple')), links(page('Colossus'))],
       [
         ['Yield-Corruption', 'Yield-Gold'],
-        ['Yield-Trade', 'Faith'],
+        ['Yield-Trade', 'Faith', 'Faith'],
       ]
     );
     expect(
-      'and a plugin’s yield with an entry of its own is linked to that once',
+      'and a plugin’s yield with an entry of its own is linked to that once, as a yield within it is',
       page('Colossus').match(/<a /g)?.length,
-      2
+      3
     );
     expect(
       'a yield’s page says what it is, and what changes it, a yield within it with no entry of its own included',
@@ -1214,8 +1265,8 @@ const run = async (): Promise<void> => {
         links(page('Yield-Corruption')),
       ],
       [
-        'GoldYieldWhat fills your treasury. It pays your buildings’ upkeep, and can hurry a build.Changed byTemple',
-        'TradeYieldWhat a city’s squares and trade routes bring in. After Corruption takes its share, your rates split it into Gold, Luxuries and Science.Changed byColossus',
+        'GoldYieldWhat fills your treasury.Changed byTemple',
+        'TradeYieldWhat a city’s squares bring in, for your rates to split into Gold, Luxuries and Science.Changed byColossus',
         ['Temple'],
       ]
     );

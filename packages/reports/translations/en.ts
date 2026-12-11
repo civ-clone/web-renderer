@@ -353,17 +353,19 @@ i18next.addResources('en', 'default', {
   'Civilopedia.section.tileImprovement': 'Tile Improvements',
   'Civilopedia.section.terrain': 'Terrain Types',
   'Civilopedia.section.yield': 'Yields',
-  // What each yield is (#1276), by its entry's key.
+  // What each yield is (#1276), by its entry's key: no more than every rule set agrees on. Its Changed by list says the
+  //  rest.
   'Civilopedia.text.Yield-Food':
-    'What a city’s people eat. What they don’t eat is stored, and the city grows once its store is full.',
+    'What feeds a city’s people, and lets the city grow.',
   'Civilopedia.text.Yield-Production':
-    'What a city builds its units, improvements and Wonders with, and supports its units with.',
+    'What a city builds its units, improvements and Wonders with.',
   'Civilopedia.text.Yield-Trade':
-    'What a city’s squares and trade routes bring in. After Corruption takes its share, your rates split it into Gold, Luxuries and Science.',
+    'What a city’s squares bring in, for your rates to split into Gold, Luxuries and Science.',
   'Civilopedia.text.Yield-Corruption':
-    'The share of a city’s trade that’s lost before your rates split it. It grows with the city’s distance from your capital, and your government sets how much.',
-  'Civilopedia.text.Yield-Gold':
-    'What fills your treasury. It pays your buildings’ upkeep, and can hurry a build.',
+    'The share of a city’s trade that’s lost before your rates split it.',
+  'Civilopedia.text.Yield-Waste':
+    'The share of a city’s production that’s lost before it builds with it.',
+  'Civilopedia.text.Yield-Gold': 'What fills your treasury.',
   'Civilopedia.text.Yield-Luxuries':
     'What makes a city’s people content, and then happy.',
   'Civilopedia.text.Yield-Research': 'What goes towards your next advance.',
