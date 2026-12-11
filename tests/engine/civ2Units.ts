@@ -43,6 +43,7 @@ import * as Units from '@civ-clone/civ2-unit/Units';
 import { handleActiveUnit } from '@civ-clone/ui-worker-client/Client/actions/unit';
 import { makeDataFilter } from '@civ-clone/ui-worker-client/Client/visibilityFilter';
 import { playerView } from '@civ-clone/ui-worker-client/Client/View';
+import { instance as engineInstance } from '@civ-clone/core-engine/Engine';
 import { registerPatchEvents } from '@civ-clone/ui-worker-client/Client/events/patchEvents';
 import { unknownUnitOf } from '@civ-clone/ui-worker-client/Client/standIns';
 import pluginSets from '../../src/js/pluginSets';
@@ -530,6 +531,105 @@ const run = async (): Promise<void> => {
     [null]
   );
   expect('as is none', await pillagedWith(undefined), [null]);
+
+  // Engineers' one-turn work finishes on the order's turn, as in Civilization II (#1892): a road on Grassland is there
+  //  as soon as it's ordered through the client, its work is discharged rather than left pending, the unit is left
+  //  free with no moves, and the unit and its square are patched. Settlers' road (2 turns at their rate) is still
+  //  under way, its work pending.
+
+  const roadWith = async (UnitType: typeof Unit, tile: Tile) => {
+    const unit = fullMoves(new UnitType(null, us, tile, defaultGame.rules)),
+      patched: string[] = [],
+      // The real engine's events, as the client hears them: the square goes to the client once its road is built.
+      view = playerView(() => us, {
+        cities: defaultGame.cities,
+        interactions: defaultGame.interactions,
+        playerWorlds: defaultGame.playerWorlds,
+      } as any),
+      tilesSent: string[] = [],
+      dispose = registerPatchEvents(engineInstance, {
+        view,
+        players: defaultGame.players,
+        cities: defaultGame.cities,
+        units: defaultGame.units,
+        automation: { automatedTurn: () => false },
+        patches: {
+          // Sent with the road there, so the client draws it.
+          tile: (playerTile: any) =>
+            playerTile &&
+            playerTile.id() === tile.id() &&
+            defaultGame.tileImprovements
+              .getByTile(tile)
+              .some((improvement) => improvement instanceof Road) &&
+            tilesSent.push(playerTile.id()),
+          unit: () => {},
+          city: () => {},
+          onTiles: () => {},
+          playerKey: () => {},
+          flush: () => {},
+        },
+      } as any);
+
+    await handleActiveUnit(
+      {
+        view: {
+          world: () => [{ id: () => tile.id(), tile: () => tile }],
+        },
+        actions: new ActionsState(),
+        patches: {
+          unit: () => patched.push('unit'),
+          city: () => patched.push('city'),
+          onTiles: () => patched.push('tiles'),
+        },
+        talks: {
+          pending: Promise.resolve(),
+          talkAfterAction: async () => {},
+        },
+      } as any,
+      { unitAction: 'BuildRoad', target: tile.id() },
+      { value: () => unit } as any
+    );
+
+    dispose();
+
+    return {
+      road: defaultGame.tileImprovements
+        .getByTile(tile)
+        .some((improvement) => improvement instanceof Road),
+      busy: unit.busy()?.constructor.name ?? null,
+      moves: unit.moves().value(),
+      squareSentWithRoad: tilesSent.length > 0,
+      pending: defaultGame.pendingEffects
+        .entries()
+        .filter((effect) => effect.target?.() === unit).length,
+      patched: [...new Set(patched)].sort(),
+    };
+  };
+
+  expect(
+    "an Engineer's road on Grassland: there on the order's turn, the unit free with no moves, both patched",
+    await roadWith(Units.Engineer, world.get(34, 30)),
+    {
+      road: true,
+      busy: null,
+      moves: 0,
+      squareSentWithRoad: true,
+      pending: 0,
+      patched: ['city', 'tiles', 'unit'],
+    }
+  );
+  expect(
+    "Settlers' road on Grassland: still at work",
+    await roadWith(Units.Settlers, world.get(32, 30)),
+    {
+      road: false,
+      busy: 'BuildingRoad',
+      moves: 0,
+      squareSentWithRoad: false,
+      pending: 1,
+      patched: ['city', 'tiles', 'unit'],
+    }
+  );
 
   // Battle sounds: Civ1's three, by Civ1's test on Civ2's table, as the battle events read them.
 

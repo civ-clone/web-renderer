@@ -71,11 +71,11 @@ importers:
         specifier: ^0.1.0
         version: 0.1.0
       '@civ-clone/base-unit-action-automate':
-        specifier: ^0.1.0
-        version: 0.1.0
-      '@civ-clone/base-unit-action-build-route':
-        specifier: ^0.1.0
+        specifier: ^0.1.1
         version: 0.1.1
+      '@civ-clone/base-unit-action-build-route':
+        specifier: ^0.1.2
+        version: 0.1.2
       '@civ-clone/base-unit-action-clean-pollution':
         specifier: ^0.1.0
         version: 0.1.1
@@ -237,7 +237,7 @@ importers:
         version: https://codeload.github.com/civ-clone/civ2-difficulty/tar.gz/bc06afba6cb47cbff63bac2feddecf1436ac22c0
       '@civ-clone/civ2-diplomacy':
         specifier: github:civ-clone/civ2-diplomacy
-        version: https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/1d422c40cd82cb35c8ac90769b11205db1a84914
+        version: https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/15e8d7a319efab064143802996b738ffd01f5aa3
       '@civ-clone/civ2-enhanced':
         specifier: github:civ-clone/civ2-enhanced
         version: https://codeload.github.com/civ-clone/civ2-enhanced/tar.gz/761d5dcafa4b666e1a69b41c04e547f65ba95056
@@ -386,8 +386,8 @@ importers:
         specifier: ^0.1.10
         version: 0.1.10
       '@civ-clone/core-unit':
-        specifier: ^0.1.34
-        version: 0.1.34
+        specifier: ^0.1.35
+        version: 0.1.35
       '@civ-clone/core-unit-improvement':
         specifier: ^0.1.3
         version: 0.1.3
@@ -2095,8 +2095,8 @@ packages:
   '@civ-clone/base-unit-action-attack@0.1.11':
     resolution: {integrity: sha512-FTJPTConJdC23HMJjkhPYxY/5gCNTXdFQ4M+ZJSsnMHgEwepmWujeMoGWPpTMY+aNabYQ72RfwsvxUthzbxdRg==}
 
-  '@civ-clone/base-unit-action-automate@0.1.0':
-    resolution: {integrity: sha512-fKk4hPB5eLlBvGwvUrTl2qM1IPLCk/YFMpofthMufawfYyIZQNGc0thRJV62SEBL2bDzYxrGjH2SQqp2nBNR4w==}
+  '@civ-clone/base-unit-action-automate@0.1.1':
+    resolution: {integrity: sha512-I/Lr9shW/HXwlVq6c7JqQcHtoEO0GymSc8iUbFq6f54zb8mPDC0AB1H4cZ6TR9Z4F+SiWsb82csFEATJ9oOOPQ==}
 
   '@civ-clone/base-unit-action-bribe-unit@0.1.0':
     resolution: {integrity: sha512-pOoujkyn9xy4BDWZLl4oNE8UBicORAmXSukv+99jqdveWWj8X7qENCtS25l85opgvF8Tlay0Xp101hONziR6/g==}
@@ -2122,8 +2122,8 @@ packages:
   '@civ-clone/base-unit-action-build-road@0.1.5':
     resolution: {integrity: sha512-xzbxpI2qO7WP2KiXmIQH3ZYW7QBgVUQvzj9Qz+J26UApe9ini43T0t4joSLk7LEZcg5tgSy6RtdTQ6BI70N+vw==}
 
-  '@civ-clone/base-unit-action-build-route@0.1.1':
-    resolution: {integrity: sha512-HeBOYGNNinPHKh9LYeUYDusT2U5elEAVTrL4GFKBRk6dp/d+fxU4PCSAapjEz3HdFtVhwzIz/ZaeF84Qrfmd2Q==}
+  '@civ-clone/base-unit-action-build-route@0.1.2':
+    resolution: {integrity: sha512-rZCYTaedRNZdXWLD9VEEgL+HI4tmM2Q/Mk7RkUM1WCy4p+SwpTEzHqgwCWoGkJ1iqI9IuF4uw/kZ+8kCWtnAqA==}
 
   '@civ-clone/base-unit-action-capture-city@0.1.2':
     resolution: {integrity: sha512-i3nAWHP171e5sfg3BC3O1qrcCfM/tZpJwu72HmcseDoKBpXYc/Tv36W0ErNpZNbBYjUI5U7MVRafYljksK/arQ==}
@@ -2747,9 +2747,9 @@ packages:
     resolution: {gitHosted: true, tarball: https://codeload.github.com/civ-clone/civ2-difficulty/tar.gz/bc06afba6cb47cbff63bac2feddecf1436ac22c0}
     version: 0.1.2
 
-  '@civ-clone/civ2-diplomacy@https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/1d422c40cd82cb35c8ac90769b11205db1a84914':
-    resolution: {gitHosted: true, integrity: sha512-yhfW98tI2apPjVl5kpI0XTudj1r3tOmd3aNfJwYv2TVcF6+iuLCccXseFRmReLYLzFntT7CQuXA9AjDMe7wRSQ==, tarball: https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/1d422c40cd82cb35c8ac90769b11205db1a84914}
-    version: 0.1.6
+  '@civ-clone/civ2-diplomacy@https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/15e8d7a319efab064143802996b738ffd01f5aa3':
+    resolution: {gitHosted: true, integrity: sha512-6FgRFyM5FOMjvoWtzDApTtZe2AdzpgVAL4x8sZN5FK03VJbXapamqtAft9p3529dTF7G0vq2gyIBCeHYVHu6Cw==, tarball: https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/15e8d7a319efab064143802996b738ffd01f5aa3}
+    version: 0.1.7
 
   '@civ-clone/civ2-earth-generator@https://codeload.github.com/civ-clone/civ2-earth-generator/tar.gz/ac09a348d9e8ee8bfcd3989a4007b531740f582d':
     resolution: {gitHosted: true, integrity: sha512-qujYHkuEhag5XD+5LoN+YlgnErthtW5GhS6JUGqKCrSBvpo/8j+pUEuA+JY/kkNx4POJNpuXhx2cc6zBt02mVA==, tarball: https://codeload.github.com/civ-clone/civ2-earth-generator/tar.gz/ac09a348d9e8ee8bfcd3989a4007b531740f582d}
@@ -2942,8 +2942,8 @@ packages:
   '@civ-clone/core-unit-transport@0.1.10':
     resolution: {integrity: sha512-knmowx6tVhz6TEWGpoy+wXLQ1W7tOu4kZxA9DIxPnRjHgY8suwtbdjsjYXojBYG+xzebHVZUmWknUsWXq9COTw==}
 
-  '@civ-clone/core-unit@0.1.34':
-    resolution: {integrity: sha512-vAlTgSygJVK7W1g9u3lq9RM5APMzJuClyuIdahll1QR0Hs1fBIJ5lzGMdYVrN2PM897szQlJfdP/UfzMpoOfCg==}
+  '@civ-clone/core-unit@0.1.35':
+    resolution: {integrity: sha512-IbvWgt5bwt5nRy4FaZJz36OwPRG9whNfgRsUXqTAUaPkFNYAquqEni/ZEeaWhNVz1TV2v/BJL7DRPNk6h2FJ5Q==}
 
   '@civ-clone/core-wonder@0.1.5':
     resolution: {integrity: sha512-fr7O1W4OruCHOI3wmd4sn0yEL7Eb3Xfg2xDDSlR8DYAUq+Xscxq1FTicgy6ENBCDSkgi0WSO2VjFgy7EhEoNjQ==}
@@ -3896,7 +3896,7 @@ snapshots:
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-treasury': 0.1.10
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-city-auto-build@0.1.0':
@@ -3906,7 +3906,7 @@ snapshots:
       '@civ-clone/core-city-improvement': 0.1.9
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-city-celebration-yields@0.1.0':
     dependencies:
@@ -4063,7 +4063,7 @@ snapshots:
       '@civ-clone/core-requirement': 0.1.3
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-yield': 0.1.6
 
@@ -4116,7 +4116,7 @@ snapshots:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-player-world': 0.1.14
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-yield': 0.1.6
 
@@ -4206,13 +4206,13 @@ snapshots:
   '@civ-clone/base-city-yield-martial-law-content@0.1.2':
     dependencies:
       '@civ-clone/base-city-yield-unhappiness': 0.1.1
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-yield': 0.1.6
 
   '@civ-clone/base-city-yield-military-unhappiness@0.1.2':
     dependencies:
       '@civ-clone/base-city-yield-unhappiness': 0.1.1
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-yield': 0.1.6
 
   '@civ-clone/base-city-yield-population-support-food@0.1.1':
@@ -4236,13 +4236,13 @@ snapshots:
   '@civ-clone/base-city-yield-unit-support-food@0.1.2':
     dependencies:
       '@civ-clone/base-terrain-yield-food': 0.1.0
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-yield': 0.1.6
 
   '@civ-clone/base-city-yield-unit-support-production@0.1.2':
     dependencies:
       '@civ-clone/base-terrain-yield-production': 0.1.0
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-yield': 0.1.6
 
   '@civ-clone/base-civil-war@0.1.0':
@@ -4255,7 +4255,7 @@ snapshots:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-civilization-american@0.1.3':
@@ -4385,7 +4385,7 @@ snapshots:
   '@civ-clone/base-combat-rounds@0.1.1':
     dependencies:
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-difficulty-chieftain@0.1.0':
     dependencies:
@@ -4443,7 +4443,7 @@ snapshots:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-diplomacy@0.1.8':
     dependencies:
@@ -4470,7 +4470,7 @@ snapshots:
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-treasury': 0.1.10
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/library-diplomacy': 0.1.8
 
@@ -4504,13 +4504,13 @@ snapshots:
       '@civ-clone/core-random': 0.1.2
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-goody-hut-barbarians@0.1.0':
     dependencies:
       '@civ-clone/core-goody-hut': 0.1.7
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-goody-hut-city@0.1.2':
     dependencies:
@@ -4518,7 +4518,7 @@ snapshots:
       '@civ-clone/core-data-object': 0.1.20
       '@civ-clone/core-goody-hut': 0.1.7
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-goody-hut-gold@0.1.5':
     dependencies:
@@ -4527,13 +4527,13 @@ snapshots:
       '@civ-clone/core-goody-hut': 0.1.7
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-treasury': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-goody-hut-nomads@0.1.0':
     dependencies:
       '@civ-clone/core-goody-hut': 0.1.7
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-goody-hut-unit@0.1.8':
     dependencies:
@@ -4541,7 +4541,7 @@ snapshots:
       '@civ-clone/core-goody-hut': 0.1.7
       '@civ-clone/core-random': 0.1.2
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-goody-hut@0.1.1':
     dependencies:
@@ -4551,7 +4551,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-terrain': 0.1.4
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-government-anarchy@0.1.0':
@@ -4593,14 +4593,14 @@ snapshots:
       '@civ-clone/base-city-yield-martial-law-content': 0.1.2
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-government': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-government-military-unhappiness@0.1.0':
     dependencies:
       '@civ-clone/base-city-yield-military-unhappiness': 0.1.2
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-government': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-government-monarchy@0.1.0':
     dependencies:
@@ -4638,7 +4638,7 @@ snapshots:
       '@civ-clone/base-city-yield-unit-support-production': 0.1.2
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-government': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-yield': 0.1.6
 
   '@civ-clone/base-leader-personality@0.1.2':
@@ -4667,7 +4667,7 @@ snapshots:
   '@civ-clone/base-player-action-active-unit@0.1.1':
     dependencies:
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-player-action-adjust-trade-rates@0.1.1':
     dependencies:
@@ -4690,7 +4690,7 @@ snapshots:
   '@civ-clone/base-player-action-inactive-unit@0.1.1':
     dependencies:
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-player-action-launch-spaceship@0.1.0':
     dependencies:
@@ -4718,7 +4718,7 @@ snapshots:
       '@civ-clone/core-player-world': 0.1.14
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-terrain': 0.1.4
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-world-generator': 0.1.11
       '@civ-clone/core-yield': 0.1.6
@@ -4733,7 +4733,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-treasury': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-yield': 0.1.6
 
   '@civ-clone/base-route-link@0.1.0':
@@ -5232,7 +5232,7 @@ snapshots:
       '@civ-clone/core-trade-rate': 0.1.7
       '@civ-clone/core-treasury': 0.1.10
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-world-path': 0.1.3
@@ -5245,7 +5245,7 @@ snapshots:
       '@civ-clone/base-unit-type-land': 0.1.0
       '@civ-clone/base-unit-type-naval': 0.1.0
       '@civ-clone/core-player': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-strategy-terrain-work@0.1.4':
@@ -5255,7 +5255,7 @@ snapshots:
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-science': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-world-path': 0.1.3
 
@@ -5272,7 +5272,7 @@ snapshots:
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-spaceship': 0.1.11
       '@civ-clone/core-strategy-ai-client': 0.1.3
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-world-path': 0.1.3
 
@@ -5530,7 +5530,7 @@ snapshots:
 
   '@civ-clone/base-unit-action-activate@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-action-airlift@0.1.0':
     dependencies:
@@ -5539,7 +5539,7 @@ snapshots:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-attack@0.1.11':
@@ -5547,10 +5547,10 @@ snapshots:
       '@civ-clone/core-data-object': 0.1.20
       '@civ-clone/core-random': 0.1.2
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
-  '@civ-clone/base-unit-action-automate@0.1.0':
+  '@civ-clone/base-unit-action-automate@0.1.1':
     dependencies:
       '@civ-clone/base-strategy-ai': 0.1.5
       '@civ-clone/base-strategy-terrain-work': 0.1.4
@@ -5560,20 +5560,20 @@ snapshots:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-strategy': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-world-path': 0.1.3
 
   '@civ-clone/base-unit-action-bribe-unit@0.1.0':
     dependencies:
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-build-airbase@0.1.1':
     dependencies:
       '@civ-clone/base-tile-improvement-airbase': 0.1.0
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-action-build-farmland@0.1.1':
     dependencies:
@@ -5583,39 +5583,39 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-build-fortress@0.1.1':
     dependencies:
       '@civ-clone/base-tile-improvement-fortress': 0.1.0
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-action-build-irrigation@0.1.5':
     dependencies:
       '@civ-clone/base-tile-improvement-irrigation': 0.1.0
       '@civ-clone/core-tile-improvement': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-action-build-mine@0.1.5':
     dependencies:
       '@civ-clone/base-tile-improvement-mine': 0.1.0
       '@civ-clone/core-tile-improvement': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-action-build-railroad@0.1.5':
     dependencies:
       '@civ-clone/base-tile-improvement-railroad': 0.1.0
       '@civ-clone/core-tile-improvement': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-action-build-road@0.1.5':
     dependencies:
       '@civ-clone/base-tile-improvement-road': 0.1.0
       '@civ-clone/core-tile-improvement': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
-  '@civ-clone/base-unit-action-build-route@0.1.1':
+  '@civ-clone/base-unit-action-build-route@0.1.2':
     dependencies:
       '@civ-clone/base-unit-action-build-railroad': 0.1.5
       '@civ-clone/base-unit-action-build-road': 0.1.5
@@ -5628,7 +5628,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-strategy': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-world-path': 0.1.3
 
@@ -5637,7 +5637,7 @@ snapshots:
       '@civ-clone/base-unit-action-move': 0.1.2
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-clean-pollution@0.1.1':
@@ -5646,7 +5646,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-clear-forest@0.1.9':
@@ -5655,7 +5655,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-terrain-feature': 0.1.5
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-clear-jungle@0.1.9':
@@ -5665,7 +5665,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-terrain-feature': 0.1.5
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-clear-swamp@0.1.9':
@@ -5675,18 +5675,18 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-terrain-feature': 0.1.5
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-disband@0.1.2':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-action-disembark@0.1.2':
     dependencies:
       '@civ-clone/base-unit-action-move': 0.1.2
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-transport': 0.1.10
       '@civ-clone/core-world': 0.1.27
 
@@ -5694,7 +5694,7 @@ snapshots:
     dependencies:
       '@civ-clone/base-unit-action-move': 0.1.2
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-transport': 0.1.10
       '@civ-clone/core-world': 0.1.27
 
@@ -5706,14 +5706,14 @@ snapshots:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-establish-trade-route@0.1.0':
     dependencies:
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-explore@0.1.0':
@@ -5724,7 +5724,7 @@ snapshots:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-strategy': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-world-path': 0.1.3
 
@@ -5733,7 +5733,7 @@ snapshots:
       '@civ-clone/base-unit-improvement-fortified': 0.1.0
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-world': 0.1.27
 
@@ -5742,7 +5742,7 @@ snapshots:
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-civilization': 0.1.9
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-goto@0.1.11':
@@ -5754,7 +5754,7 @@ snapshots:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-strategy': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-world-path': 0.1.3
 
@@ -5762,7 +5762,7 @@ snapshots:
     dependencies:
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-incite-revolt@0.1.1':
@@ -5771,7 +5771,7 @@ snapshots:
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-industrial-sabotage@0.1.1':
@@ -5779,7 +5779,7 @@ snapshots:
       '@civ-clone/base-unit-agent': 0.1.2
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-investigate-city@0.1.1':
@@ -5787,7 +5787,7 @@ snapshots:
       '@civ-clone/base-unit-agent': 0.1.2
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-join-city@0.1.1':
@@ -5795,7 +5795,7 @@ snapshots:
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-city-growth': 0.1.6
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-land-aircraft@0.1.0':
@@ -5803,7 +5803,7 @@ snapshots:
       '@civ-clone/base-unit-action-embark': 0.1.6
       '@civ-clone/base-unit-action-move': 0.1.2
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-transport': 0.1.10
       '@civ-clone/core-world': 0.1.27
 
@@ -5812,22 +5812,22 @@ snapshots:
       '@civ-clone/core-data-object': 0.1.20
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-move@0.1.2':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-action-no-orders@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-action-nuclear-attack@0.1.0':
     dependencies:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-paradrop@0.1.0':
@@ -5835,7 +5835,7 @@ snapshots:
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-world': 0.1.27
 
@@ -5846,7 +5846,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-plant-forest@0.1.10':
@@ -5855,7 +5855,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-terrain-feature': 0.1.5
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-plant-nuclear-device@0.1.0':
@@ -5864,7 +5864,7 @@ snapshots:
       '@civ-clone/base-unit-agent': 0.1.2
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-poison-water@0.1.0':
@@ -5872,7 +5872,7 @@ snapshots:
       '@civ-clone/base-unit-agent': 0.1.2
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-rules@0.1.7':
@@ -5899,7 +5899,7 @@ snapshots:
       '@civ-clone/core-strategy': 0.1.6
       '@civ-clone/core-terrain': 0.1.4
       '@civ-clone/core-tile-improvement': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-unit-transport': 0.1.10
       '@civ-clone/core-world': 0.1.27
@@ -5913,14 +5913,14 @@ snapshots:
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-random': 0.1.2
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-sleep@0.1.6':
     dependencies:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-steal-technology@0.1.1':
@@ -5933,19 +5933,19 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-transform-terrain@0.1.1':
     dependencies:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-terrain': 0.1.4
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-action-unload@0.1.2':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-transport': 0.1.10
 
   '@civ-clone/base-unit-agent@0.1.2':
@@ -5957,7 +5957,7 @@ snapshots:
       '@civ-clone/core-random': 0.1.2
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-treasury': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-transport': 0.1.10
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-yield': 0.1.6
@@ -5998,7 +5998,7 @@ snapshots:
       '@civ-clone/core-requirement': 0.1.3
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-world': 0.1.27
 
@@ -6014,7 +6014,7 @@ snapshots:
     dependencies:
       '@civ-clone/base-unit-type-air': 0.1.0
       '@civ-clone/base-unit-type-naval-transport': 0.1.3
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-catapult@0.1.0':
     dependencies:
@@ -6087,7 +6087,7 @@ snapshots:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-tile-improvement': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-unit-transport': 0.1.10
       '@civ-clone/core-world': 0.1.27
@@ -6102,7 +6102,7 @@ snapshots:
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-yield': 0.1.6
@@ -6121,13 +6121,13 @@ snapshots:
 
   '@civ-clone/base-unit-improvement-fortified@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-yield': 0.1.6
 
   '@civ-clone/base-unit-improvement-veteran@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-yield': 0.1.6
 
@@ -6166,7 +6166,7 @@ snapshots:
       '@civ-clone/core-terrain': 0.1.4
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-unit-transport': 0.1.10
       '@civ-clone/core-world': 0.1.27
@@ -6195,7 +6195,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-terrain': 0.1.4
       '@civ-clone/core-tile-improvement': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-transport': 0.1.10
 
   '@civ-clone/base-unit-musketman@0.1.0':
@@ -6225,7 +6225,7 @@ snapshots:
   '@civ-clone/base-unit-role@0.1.1':
     dependencies:
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-sail@0.1.1':
     dependencies:
@@ -6265,97 +6265,97 @@ snapshots:
 
   '@civ-clone/base-unit-trait-amphibious@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-attack-ends-turn@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-carries@0.1.0':
     dependencies:
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-coast-bound@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-covert@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-defence-bonus-vs-air@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-defence-bonus-vs-mounted@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-detects-submerged@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-detonates@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-diplomatic-missions@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-fortifies@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-founds-cities@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-ignores-fortifications@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-ignores-zone-of-control@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-interceptor@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-non-combatant@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-paradrop@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-single-use@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-submerged@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-support-exempt-under@0.1.0':
     dependencies:
       '@civ-clone/core-registry': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-terraforms@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-terrain-as-road@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-trait-trade-missions@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-transport@0.1.2':
     dependencies:
@@ -6367,7 +6367,7 @@ snapshots:
 
   '@civ-clone/base-unit-type-air@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-type-diplomatic@0.1.0':
     dependencies:
@@ -6379,7 +6379,7 @@ snapshots:
 
   '@civ-clone/base-unit-type-land@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-type-naval-transport@0.1.3':
     dependencies:
@@ -6387,13 +6387,13 @@ snapshots:
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-transport': 0.1.10
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/base-unit-type-naval@0.1.0':
     dependencies:
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/base-unit-type-worker@0.1.0':
     dependencies:
@@ -6406,7 +6406,7 @@ snapshots:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-unit-transport': 0.1.10
 
@@ -6416,7 +6416,7 @@ snapshots:
       '@civ-clone/base-unit-trait-single-use': 0.1.0
       '@civ-clone/core-random': 0.1.2
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
 
   '@civ-clone/base-unit-warrior@0.1.0':
@@ -6431,7 +6431,7 @@ snapshots:
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-city-improvement': 0.1.9
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-unit-transport': 0.1.10
       '@civ-clone/core-world': 0.1.27
@@ -6564,7 +6564,7 @@ snapshots:
       '@civ-clone/core-requirement': 0.1.3
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-wonder': 0.1.5
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-yield': 0.1.6
@@ -6581,7 +6581,7 @@ snapshots:
   '@civ-clone/base-zone-of-control@0.1.0':
     dependencies:
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/civ1-asset-extractor@https://codeload.github.com/civ-clone/civ1-asset-extractor/tar.gz/1b28963c249091c4fa0bd1bb2e68de5577bfb7a2':
@@ -6617,7 +6617,7 @@ snapshots:
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/library-city': 0.1.5
     transitivePeerDependencies:
@@ -6687,7 +6687,7 @@ snapshots:
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-yield': 0.1.6
     transitivePeerDependencies:
       - encoding
@@ -6721,7 +6721,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-tile-improvement': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-yield': 0.1.6
@@ -6759,7 +6759,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-treasury': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-wonder': 0.1.5
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-yield': 0.1.6
@@ -6782,7 +6782,7 @@ snapshots:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-wonder': 0.1.5
       '@civ-clone/library-civilization': 0.1.0
 
@@ -6841,7 +6841,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-tile-improvement': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/library-city': 0.1.5
       '@civ-clone/library-diplomacy': 0.1.8
@@ -6916,7 +6916,7 @@ snapshots:
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-treasury': 0.1.10
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-wonder': 0.1.5
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-yield': 0.1.6
@@ -6955,7 +6955,7 @@ snapshots:
       '@civ-clone/core-spaceship': 0.1.11
       '@civ-clone/core-terrain-feature': 0.1.5
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/library-city': 0.1.5
       '@civ-clone/library-diplomacy': 0.1.8
@@ -7003,7 +7003,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
     transitivePeerDependencies:
       - encoding
@@ -7055,7 +7055,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-tile-improvement': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
     transitivePeerDependencies:
       - encoding
@@ -7073,7 +7073,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-treasury': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/civ1-science@https://codeload.github.com/civ-clone/civ1-science/tar.gz/2321d3b7bb25e330311c6b4ef0e044fb94ff0361':
     dependencies:
@@ -7122,7 +7122,7 @@ snapshots:
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-trade-rate': 0.1.7
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-wonder': 0.1.5
     transitivePeerDependencies:
       - encoding
@@ -7209,7 +7209,7 @@ snapshots:
       '@civ-clone/core-spaceship': 0.1.11
       '@civ-clone/core-treasury': 0.1.10
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-wonder': 0.1.5
       '@civ-clone/core-yield': 0.1.6
     transitivePeerDependencies:
@@ -7250,14 +7250,14 @@ snapshots:
       '@civ-clone/base-science-advance-writing': 0.1.0
       '@civ-clone/base-terrain-properties': 0.1.0
       '@civ-clone/base-unit-action-attack': 0.1.11
-      '@civ-clone/base-unit-action-automate': 0.1.0
+      '@civ-clone/base-unit-action-automate': 0.1.1
       '@civ-clone/base-unit-action-bribe-unit': 0.1.0
       '@civ-clone/base-unit-action-build-fortress': 0.1.1
       '@civ-clone/base-unit-action-build-irrigation': 0.1.5
       '@civ-clone/base-unit-action-build-mine': 0.1.5
       '@civ-clone/base-unit-action-build-railroad': 0.1.5
       '@civ-clone/base-unit-action-build-road': 0.1.5
-      '@civ-clone/base-unit-action-build-route': 0.1.1
+      '@civ-clone/base-unit-action-build-route': 0.1.2
       '@civ-clone/base-unit-action-embark': 0.1.6
       '@civ-clone/base-unit-action-establish-embassy': 0.1.1
       '@civ-clone/base-unit-action-establish-trade-route': 0.1.0
@@ -7318,7 +7318,7 @@ snapshots:
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-treasury': 0.1.10
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-unit-transport': 0.1.10
       '@civ-clone/core-wonder': 0.1.5
@@ -7392,7 +7392,7 @@ snapshots:
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-treasury': 0.1.10
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-wonder': 0.1.5
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-yield': 0.1.6
@@ -7496,7 +7496,7 @@ snapshots:
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-terrain': 0.1.4
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-transport': 0.1.10
       '@civ-clone/core-wonder': 0.1.5
       '@civ-clone/core-world': 0.1.27
@@ -7553,7 +7553,7 @@ snapshots:
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-wonder': 0.1.5
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-yield': 0.1.6
@@ -7664,7 +7664,7 @@ snapshots:
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-treasury': 0.1.10
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-wonder': 0.1.5
       '@civ-clone/core-world': 0.1.27
@@ -7788,7 +7788,7 @@ snapshots:
       '@civ-clone/base-wonder-suntzuswaracademy': 0.1.0
       '@civ-clone/base-wonder-womenssuffrage': 0.1.1
       '@civ-clone/civ2-difficulty': https://codeload.github.com/civ-clone/civ2-difficulty/tar.gz/bc06afba6cb47cbff63bac2feddecf1436ac22c0
-      '@civ-clone/civ2-diplomacy': https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/1d422c40cd82cb35c8ac90769b11205db1a84914
+      '@civ-clone/civ2-diplomacy': https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/15e8d7a319efab064143802996b738ffd01f5aa3
       '@civ-clone/civ2-government': https://codeload.github.com/civ-clone/civ2-government/tar.gz/5f094d4ee74f999a829a314add04972910062139
       '@civ-clone/civ2-rules': https://codeload.github.com/civ-clone/civ2-rules/tar.gz/3ed07aaa74788140306d7f8a5c31f9d0960ef267
       '@civ-clone/civ2-world': https://codeload.github.com/civ-clone/civ2-world/tar.gz/1a03707d8463e742873aa16d22f51264f0fa9050
@@ -7814,7 +7814,7 @@ snapshots:
       '@civ-clone/core-trade-rate': 0.1.7
       '@civ-clone/core-treasury': 0.1.10
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-wonder': 0.1.5
       '@civ-clone/core-world': 0.1.27
@@ -7862,7 +7862,7 @@ snapshots:
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-wonder': 0.1.5
 
   '@civ-clone/civ2-difficulty@https://codeload.github.com/civ-clone/civ2-difficulty/tar.gz/bc06afba6cb47cbff63bac2feddecf1436ac22c0':
@@ -7893,10 +7893,10 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-wonder': 0.1.5
 
-  '@civ-clone/civ2-diplomacy@https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/1d422c40cd82cb35c8ac90769b11205db1a84914':
+  '@civ-clone/civ2-diplomacy@https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/15e8d7a319efab064143802996b738ffd01f5aa3':
     dependencies:
       '@civ-clone/base-city-yield-gold': 0.1.1
       '@civ-clone/base-civilization-barbarian': 0.1.1
@@ -7957,7 +7957,7 @@ snapshots:
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-treasury': 0.1.10
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-wonder': 0.1.5
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/library-diplomacy': 0.1.8
@@ -8013,7 +8013,7 @@ snapshots:
       '@civ-clone/base-tile-improvement-pollution': 0.1.0
       '@civ-clone/civ2-barbarians': https://codeload.github.com/civ-clone/civ2-barbarians/tar.gz/72253f95f9d4fa567a11e3df4f4f16b6dd2d5a8b
       '@civ-clone/civ2-difficulty': https://codeload.github.com/civ-clone/civ2-difficulty/tar.gz/bc06afba6cb47cbff63bac2feddecf1436ac22c0
-      '@civ-clone/civ2-diplomacy': https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/1d422c40cd82cb35c8ac90769b11205db1a84914
+      '@civ-clone/civ2-diplomacy': https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/15e8d7a319efab064143802996b738ffd01f5aa3
       '@civ-clone/civ2-science': https://codeload.github.com/civ-clone/civ2-science/tar.gz/112484d062571fbe3fcff1d424e2fb9418c2c072
       '@civ-clone/civ2-score': https://codeload.github.com/civ-clone/civ2-score/tar.gz/a4d12004c73f242e5796c31064c9c1372672bf8c
       '@civ-clone/civ2-spaceship': https://codeload.github.com/civ-clone/civ2-spaceship/tar.gz/a039052e315f0ffb0d6ede487e08876d4343a40d
@@ -8028,7 +8028,7 @@ snapshots:
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-score': 0.1.0
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/library-diplomacy': 0.1.8
 
@@ -8057,7 +8057,7 @@ snapshots:
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-spaceship': 0.1.11
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-world-generator': 0.1.11
 
@@ -8104,7 +8104,7 @@ snapshots:
       '@civ-clone/core-terrain-feature': 0.1.5
       '@civ-clone/core-treasury': 0.1.10
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/civ2-government@https://codeload.github.com/civ-clone/civ2-government/tar.gz/5f094d4ee74f999a829a314add04972910062139':
@@ -8130,7 +8130,7 @@ snapshots:
       '@civ-clone/base-science-advance-therepublic': 0.1.0
       '@civ-clone/base-unit-fanatic': 0.1.1
       '@civ-clone/base-unit-rifleman': 0.1.0
-      '@civ-clone/civ2-diplomacy': https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/1d422c40cd82cb35c8ac90769b11205db1a84914
+      '@civ-clone/civ2-diplomacy': https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/15e8d7a319efab064143802996b738ffd01f5aa3
       '@civ-clone/civ2-rules': https://codeload.github.com/civ-clone/civ2-rules/tar.gz/3ed07aaa74788140306d7f8a5c31f9d0960ef267
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-city-build': 0.1.26
@@ -8146,7 +8146,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/civ2-player@https://codeload.github.com/civ-clone/civ2-player/tar.gz/a01d49455a5e966f033b12ba302adc53c18e4b67':
     dependencies:
@@ -8172,7 +8172,7 @@ snapshots:
       '@civ-clone/civ2-city': https://codeload.github.com/civ-clone/civ2-city/tar.gz/3a11a7cc4bf37d6c215925cc3be7d2de06c36524
       '@civ-clone/civ2-city-improvement': https://codeload.github.com/civ-clone/civ2-city-improvement/tar.gz/eac854bc83ceb840ac4a45e958bcfb7218471113
       '@civ-clone/civ2-difficulty': https://codeload.github.com/civ-clone/civ2-difficulty/tar.gz/bc06afba6cb47cbff63bac2feddecf1436ac22c0
-      '@civ-clone/civ2-diplomacy': https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/1d422c40cd82cb35c8ac90769b11205db1a84914
+      '@civ-clone/civ2-diplomacy': https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/15e8d7a319efab064143802996b738ffd01f5aa3
       '@civ-clone/civ2-science': https://codeload.github.com/civ-clone/civ2-science/tar.gz/112484d062571fbe3fcff1d424e2fb9418c2c072
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-civilization': 0.1.9
@@ -8189,7 +8189,7 @@ snapshots:
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-terrain-feature': 0.1.5
       '@civ-clone/core-tile-improvement': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/civ2-power@https://codeload.github.com/civ-clone/civ2-power/tar.gz/606ed5d9d458602a33a5c770ab8dcd23d50ba59b':
@@ -8205,7 +8205,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-treasury': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/civ2-rules@https://codeload.github.com/civ-clone/civ2-rules/tar.gz/3ed07aaa74788140306d7f8a5c31f9d0960ef267': {}
 
@@ -8352,7 +8352,7 @@ snapshots:
       '@civ-clone/core-spaceship': 0.1.11
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-wonder': 0.1.5
       '@civ-clone/core-world': 0.1.27
 
@@ -8447,7 +8447,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-treasury': 0.1.10
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-wonder': 0.1.5
       '@civ-clone/core-yield': 0.1.6
 
@@ -8527,7 +8527,7 @@ snapshots:
       '@civ-clone/base-unit-action-activate': 0.1.0
       '@civ-clone/base-unit-action-airlift': 0.1.0
       '@civ-clone/base-unit-action-attack': 0.1.11
-      '@civ-clone/base-unit-action-automate': 0.1.0
+      '@civ-clone/base-unit-action-automate': 0.1.1
       '@civ-clone/base-unit-action-bribe-unit': 0.1.0
       '@civ-clone/base-unit-action-build-airbase': 0.1.1
       '@civ-clone/base-unit-action-build-farmland': 0.1.1
@@ -8536,7 +8536,7 @@ snapshots:
       '@civ-clone/base-unit-action-build-mine': 0.1.5
       '@civ-clone/base-unit-action-build-railroad': 0.1.5
       '@civ-clone/base-unit-action-build-road': 0.1.5
-      '@civ-clone/base-unit-action-build-route': 0.1.1
+      '@civ-clone/base-unit-action-build-route': 0.1.2
       '@civ-clone/base-unit-action-capture-city': 0.1.2
       '@civ-clone/base-unit-action-clean-pollution': 0.1.1
       '@civ-clone/base-unit-action-clear-forest': 0.1.9
@@ -8669,7 +8669,7 @@ snapshots:
       '@civ-clone/civ2-city': https://codeload.github.com/civ-clone/civ2-city/tar.gz/3a11a7cc4bf37d6c215925cc3be7d2de06c36524
       '@civ-clone/civ2-city-improvement': https://codeload.github.com/civ-clone/civ2-city-improvement/tar.gz/eac854bc83ceb840ac4a45e958bcfb7218471113
       '@civ-clone/civ2-difficulty': https://codeload.github.com/civ-clone/civ2-difficulty/tar.gz/bc06afba6cb47cbff63bac2feddecf1436ac22c0
-      '@civ-clone/civ2-diplomacy': https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/1d422c40cd82cb35c8ac90769b11205db1a84914
+      '@civ-clone/civ2-diplomacy': https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/15e8d7a319efab064143802996b738ffd01f5aa3
       '@civ-clone/civ2-rules': https://codeload.github.com/civ-clone/civ2-rules/tar.gz/3ed07aaa74788140306d7f8a5c31f9d0960ef267
       '@civ-clone/civ2-science': https://codeload.github.com/civ-clone/civ2-science/tar.gz/112484d062571fbe3fcff1d424e2fb9418c2c072
       '@civ-clone/civ2-world': https://codeload.github.com/civ-clone/civ2-world/tar.gz/1a03707d8463e742873aa16d22f51264f0fa9050
@@ -8697,7 +8697,7 @@ snapshots:
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-treasury': 0.1.10
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-unit-transport': 0.1.10
       '@civ-clone/core-wonder': 0.1.5
@@ -8759,7 +8759,7 @@ snapshots:
       '@civ-clone/base-wonder-womenssuffrage': 0.1.1
       '@civ-clone/civ2-city': https://codeload.github.com/civ-clone/civ2-city/tar.gz/3a11a7cc4bf37d6c215925cc3be7d2de06c36524
       '@civ-clone/civ2-city-happiness': https://codeload.github.com/civ-clone/civ2-city-happiness/tar.gz/6e692391f1720a344309286c04717aee53f65354
-      '@civ-clone/civ2-diplomacy': https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/1d422c40cd82cb35c8ac90769b11205db1a84914
+      '@civ-clone/civ2-diplomacy': https://codeload.github.com/civ-clone/civ2-diplomacy/tar.gz/15e8d7a319efab064143802996b738ffd01f5aa3
       '@civ-clone/civ2-government': https://codeload.github.com/civ-clone/civ2-government/tar.gz/5f094d4ee74f999a829a314add04972910062139
       '@civ-clone/civ2-rules': https://codeload.github.com/civ-clone/civ2-rules/tar.gz/3ed07aaa74788140306d7f8a5c31f9d0960ef267
       '@civ-clone/civ2-science': https://codeload.github.com/civ-clone/civ2-science/tar.gz/112484d062571fbe3fcff1d424e2fb9418c2c072
@@ -8782,7 +8782,7 @@ snapshots:
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-unit-transport': 0.1.10
       '@civ-clone/core-wonder': 0.1.5
@@ -9009,7 +9009,7 @@ snapshots:
       '@civ-clone/core-trade-rate': 0.1.7
       '@civ-clone/core-treasury': 0.1.10
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-unit-transport': 0.1.10
       '@civ-clone/core-wonder': 0.1.5
@@ -9023,7 +9023,7 @@ snapshots:
       '@civ-clone/core-data-object': 0.1.20
       '@civ-clone/core-registry': 0.1.6
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
   '@civ-clone/core-government@0.1.6':
@@ -9060,7 +9060,7 @@ snapshots:
     dependencies:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/core-random@0.1.2': {}
 
@@ -9100,7 +9100,7 @@ snapshots:
       '@civ-clone/core-trade-rate': 0.1.7
       '@civ-clone/core-treasury': 0.1.10
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-transport': 0.1.10
       '@civ-clone/core-world': 0.1.27
 
@@ -9209,18 +9209,18 @@ snapshots:
     dependencies:
       '@civ-clone/core-data-object': 0.1.20
       '@civ-clone/core-registry': 0.1.6
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/core-unit-transport@0.1.10':
     dependencies:
       '@civ-clone/core-data-object': 0.1.20
       '@civ-clone/core-registry': 0.1.6
       '@civ-clone/core-rule': 0.1.11
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-yield': 0.1.6
 
-  '@civ-clone/core-unit@0.1.34':
+  '@civ-clone/core-unit@0.1.35':
     dependencies:
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-city-build': 0.1.26
@@ -9254,7 +9254,7 @@ snapshots:
       '@civ-clone/core-registry': 0.1.6
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-terrain': 0.1.4
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-yield': 0.1.6
 
@@ -9356,7 +9356,7 @@ snapshots:
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-treasury': 0.1.10
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
 
   '@civ-clone/library-government@0.1.2':
     dependencies:
@@ -9447,13 +9447,13 @@ snapshots:
       '@civ-clone/base-player-action-inactive-unit': 0.1.1
       '@civ-clone/base-unit-action-activate': 0.1.0
       '@civ-clone/base-unit-action-attack': 0.1.11
-      '@civ-clone/base-unit-action-automate': 0.1.0
+      '@civ-clone/base-unit-action-automate': 0.1.1
       '@civ-clone/base-unit-action-bribe-unit': 0.1.0
       '@civ-clone/base-unit-action-build-irrigation': 0.1.5
       '@civ-clone/base-unit-action-build-mine': 0.1.5
       '@civ-clone/base-unit-action-build-railroad': 0.1.5
       '@civ-clone/base-unit-action-build-road': 0.1.5
-      '@civ-clone/base-unit-action-build-route': 0.1.1
+      '@civ-clone/base-unit-action-build-route': 0.1.2
       '@civ-clone/base-unit-action-capture-city': 0.1.2
       '@civ-clone/base-unit-action-clean-pollution': 0.1.1
       '@civ-clone/base-unit-action-clear-forest': 0.1.9
@@ -9524,7 +9524,7 @@ snapshots:
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-tile-improvement': 0.1.6
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-transport': 0.1.10
       '@civ-clone/core-world': 0.1.27
 
@@ -9674,7 +9674,7 @@ snapshots:
       '@civ-clone/core-trade-rate': 0.1.7
       '@civ-clone/core-treasury': 0.1.10
       '@civ-clone/core-turn-based-game': 0.1.10
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-unit-improvement': 0.1.3
       '@civ-clone/core-wonder': 0.1.5
       '@civ-clone/core-world': 0.1.27
@@ -9700,7 +9700,7 @@ snapshots:
       '@civ-clone/core-city': 0.1.27
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-terrain': 0.1.4
-      '@civ-clone/core-unit': 0.1.34
+      '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-world-path': 0.1.3
       '@civ-clone/library-unit': 0.1.15
