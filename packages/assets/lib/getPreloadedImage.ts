@@ -8,6 +8,15 @@ let sprites: Map<string, CanvasImageSource> = new Map();
 // The keys a lookup has missed and said so: a sprite that is not there is reported once, not on every draw of it.
 const reportedMissing = new Set<string>();
 let missingImagePlaceholder: HTMLCanvasElement | null = null;
+// The keys a load under way will bring (a game's plugins' art, #1822, loaded once the map is first drawn): a lookup of
+//  one before it's there isn't reported, as it's looked up again when what drew it is drawn again with it. One still
+//  missing then is reported as any other.
+let awaited: ReadonlySet<string> = new Set();
+
+/** Says which keys a load under way will bring (`awaited`), or, given null, that it has finished. */
+export const awaitSprites = (keys: Iterable<string> | null): void => {
+  awaited = new Set(keys ?? []);
+};
 
 // Anything caching a canvas *derived* from a sprite has to drop it when the sprites change, or it would keep serving
 //  the previous tileset's. Registered here rather than exported as a list of caches so the derived modules stay leaves
@@ -48,7 +57,7 @@ export const getPreloadedImage = (
     return image;
   }
 
-  if (!reportedMissing.has(key)) {
+  if (!reportedMissing.has(key) && !awaited.has(key)) {
     reportedMissing.add(key);
 
     console.error(`Missing image: ${path}.`);

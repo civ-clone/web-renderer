@@ -21,7 +21,7 @@ import {
 import pluginArt, { PluginSprite } from './lib/pluginArt';
 import { imageSize } from './lib/imageSize';
 import scaleImage from './lib/scaleImage';
-import { setSprites } from './lib/getPreloadedImage';
+import { awaitSprites, setSprites } from './lib/getPreloadedImage';
 
 /** How many times a sprite `spriteWidth` px wide is enlarged to be shown `width` px wide: 1 for one that isn't loaded. */
 export const shownAtScale = (spriteWidth: number, width: number): number =>
@@ -619,39 +619,52 @@ export class AssetStore extends Store<{
    *  is said, and drawn as missing (a marker, an initial). Called whenever the registry changes.
    */
   loadPluginArt(): Promise<void> {
-    const load = ++this.#pluginLoads;
+    const load = ++this.#pluginLoads,
+      packs = new Map(
+        [...bundledTilesets(), ...installedTilesets()].map((pack) => [
+          pack.id,
+          pack,
+        ])
+      ),
+      registered = pluginArt.entries();
+
+    // What's drawn before they're here, as the map is as a game starts, isn't missing them: it's drawn again with them.
+    awaitSprites(
+      registered.flatMap(([, art]) =>
+        art.packs.flatMap((packId) => {
+          const pack = packs.get(packId);
+
+          return pack === undefined
+            ? []
+            : Object.keys(art.sprites).map((name) => spriteKey(pack, name));
+        })
+      )
+    );
 
     this.#pluginArtReady = (async (): Promise<void> => {
-      const packs = new Map(
-          [...bundledTilesets(), ...installedTilesets()].map((pack) => [
-            pack.id,
-            pack,
-          ])
-        ),
-        registered = pluginArt.entries(),
-        // Each sprite loaded at once, a failure said and left out.
-        loadedSprites = await Promise.all(
-          registered.flatMap(([id, art]) =>
-            Object.entries(art.sprites).map(([name, sprite]) =>
-              this.#pluginImage(sprite).then(
-                (image): [string, string[], CanvasImageSource] | null => [
-                  name,
-                  art.packs,
-                  image,
-                ],
-                (error): null => {
-                  this.#pluginImages.delete(sprite);
-                  console.error(
-                    `${id}'s sprite ${name} couldn't be loaded:`,
-                    error
-                  );
+      // Each sprite loaded at once, a failure said and left out.
+      const loadedSprites = await Promise.all(
+        registered.flatMap(([id, art]) =>
+          Object.entries(art.sprites).map(([name, sprite]) =>
+            this.#pluginImage(sprite).then(
+              (image): [string, string[], CanvasImageSource] | null => [
+                name,
+                art.packs,
+                image,
+              ],
+              (error): null => {
+                this.#pluginImages.delete(sprite);
+                console.error(
+                  `${id}'s sprite ${name} couldn't be loaded:`,
+                  error
+                );
 
-                  return null;
-                }
-              )
+                return null;
+              }
             )
           )
-        );
+        )
+      );
 
       // Registered again since: that load's are the ones to draw, and this one settles with it.
       if (load !== this.#pluginLoads) {
@@ -698,8 +711,15 @@ export class AssetStore extends Store<{
 
       this.#cachedScaledImages.clear();
       this.#cachedURLs.clear();
+      // Here now, or missing for good: what's drawn from them from here on says so where one is missing.
+      awaitSprites(null);
       this.#show(loaded);
-    })();
+    })().finally((): void => {
+      // As above, should loading them fail, unless a later load is under way.
+      if (load === this.#pluginLoads) {
+        awaitSprites(null);
+      }
+    });
 
     return this.#pluginArtReady;
   }
