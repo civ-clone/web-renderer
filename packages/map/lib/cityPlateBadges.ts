@@ -6,7 +6,9 @@ import { Registry } from '@civ-clone/ui-platform/lib/registry';
  * What a badge on a city's plate shows for one city: the interface's icon at `icon` where it has one, or else `glyph`
  *  (a character or two), on a disc of `colour` (a hex colour), ringed in `ring` where it's given, for a city that stands
  *  out among those with the same badge (a religion's holy city). `tooltip` says what it means, in the city's tooltips
- *  where the interface has them. It needs a glyph or an icon.
+ *  where the interface has them. It needs a glyph or an icon. A pixel-art icon is drawn across the disc to the middle
+ *  of its edge, so it's drawn as round as the disc is, with its corners clear, at the largest whole multiple of its
+ *  size that fits, or smoothed down where it doesn't fit once; one drawn in code is fitted to the square within it.
  */
 export type PlateBadge = {
   colour: string;
@@ -154,7 +156,7 @@ export const drawPlateBadge = (
   }: {
     edge: string;
     family?: string;
-    // `smooth` for an icon drawn in code, far larger than it's shown; a pixel-art one is kept sharp.
+    // `smooth` for an icon drawn in code, far larger than it's shown; a pixel-art one is kept sharp where it fits.
     image?: {
       source: CanvasImageSource;
       width: number;
@@ -181,17 +183,29 @@ export const drawPlateBadge = (
   context.stroke();
 
   if (image !== null && image.width > 0 && image.height > 0) {
-    const inner = (radius - line) * Math.SQRT2,
-      fit = Math.min(inner / image.width, inner / image.height);
+    // Pixel art across the disc to the middle of its edge, as round as the disc, its corners clear, at the largest whole
+    //  multiple of its size that fits, so each of its pixels is as big as the next; or smoothed down where it doesn't fit
+    //  once, which keeps its shape where the nearest pixels would drop its lines. Its outermost pixels may lie on the
+    //  inside of the edge, which keeps an 11-pixel icon sharp on a 12-pixel disc. One drawn in code, far larger than
+    //  it's shown and filling its square, is smoothed to fit the square within the disc.
+    const drawnInCode = image.smooth === true,
+      inner = drawnInCode
+        ? (radius - line) * Math.SQRT2
+        : (radius - line / 2) * 2,
+      fit = Math.min(inner / image.width, inner / image.height),
+      smooth = drawnInCode || fit < 1,
+      times = smooth ? fit : Math.floor(fit),
+      width = Math.round(image.width * times),
+      height = Math.round(image.height * times);
 
-    context.imageSmoothingEnabled = image.smooth ?? false;
+    context.imageSmoothingEnabled = smooth;
     context.imageSmoothingQuality = 'high';
     context.drawImage(
       image.source,
-      Math.round(x - (image.width * fit) / 2),
-      Math.round(y - (image.height * fit) / 2),
-      Math.round(image.width * fit),
-      Math.round(image.height * fit)
+      Math.round(x - width / 2),
+      Math.round(y - height / 2),
+      width,
+      height
     );
   } else if (badge.glyph !== undefined && badge.glyph !== '') {
     context.fillStyle = inkOn(badge.colour);

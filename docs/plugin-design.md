@@ -449,11 +449,15 @@ Built so far:
   `cityPlateBadges` in `@civ-clone/ui-map/lib/cityPlateBadges`: an `order`, a `title()` naming it in the city's tooltips,
   and a `badge(city)` that gives, from what the city's data carries, a disc's `colour` (a hex colour), the interface's
   `icon` or else a `glyph` (a character or two) drawn on it, a `ring` for a city that stands out (a holy city), and the
-  `tooltip` it says, or nothing for a city it has nothing to show for. The modern banner draws them after the size, even
-  when it's too small for more than the size and the name, and so does the 3D map, which hangs that banner below its
-  cities; the classic label draws them after the name, on the 2D map only, as the 3D map has no classic label. Where the
-  interface has tooltips on the map (the modern one), your own city's banner tooltip and the city row of a square's
-  tooltip have a row for each. What a label's update clears grows with how many there are. One that fails is logged once and left out.
+  `tooltip` it says, or nothing for a city it has nothing to show for. A pixel-art icon is drawn across the disc to the
+  middle of its edge, so draw it as round as the disc, with its corners clear; it's drawn at the largest whole multiple
+  of its size that fits, and smoothed down where it doesn't fit once. The disc is the size of the labels' text, so how
+  big that is depends on the map's art and its scale. An icon drawn in code is fitted to the square within the disc.
+  The modern banner draws them after the size, even when it's too small for more than the size and the name, and so
+  does the 3D map, which hangs that banner below its cities; the classic label draws them after the name, on the 2D map
+  only, as the 3D map has no classic label. Where the interface has tooltips on the map (the modern one), your own
+  city's banner tooltip and the city row of a square's tooltip have a row for each. What a label's update clears grows
+  with how many there are. One that fails is logged once and left out.
 - **Typing.** `GameScope.register` types an entry by its registry (`NoInfer`), so a literal such as `above: 'yields'`
   is checked against the registry's type instead of widened to `string`.
 

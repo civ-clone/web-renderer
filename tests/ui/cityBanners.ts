@@ -17,6 +17,7 @@ import CityBanners, {
 import { Tile } from '@civ-clone/ui-protocol/types';
 import World from '@civ-clone/ui-map/components/World';
 import cityPlateBadges, {
+  drawPlateBadge,
   plateBadgesFor,
 } from '@civ-clone/ui-map/lib/cityPlateBadges';
 import {
@@ -1003,6 +1004,89 @@ expect(
     'gone with its game: the banner as it was',
     draw({ '2,2': ownCity(followers('Buddhism')) }).texts,
     own.texts
+  );
+}
+
+// A badge's icon (`drawPlateBadge`): across the disc within its edge; pixel art at the largest whole multiple of its
+//  size that fits, kept sharp, or smoothed down where it doesn't fit once; one drawn in code smoothed to fit.
+{
+  const iconOn = (
+    size: number,
+    ring: string | null,
+    image: { width: number; height: number; smooth?: boolean }
+  ) => {
+    const drawn: { rect: number[]; smooth: boolean }[] = [],
+      context = {
+        imageSmoothingEnabled: true,
+        imageSmoothingQuality: 'low',
+        save: () => {},
+        restore: () => {},
+        beginPath: () => {},
+        arc: () => {},
+        fill: () => {},
+        stroke: () => {},
+        fillText: () => {},
+        drawImage(_: unknown, ...rect: number[]) {
+          drawn.push({ rect, smooth: this.imageSmoothingEnabled });
+        },
+      };
+
+    drawPlateBadge(
+      context as unknown as CanvasRenderingContext2D,
+      { colour: '#e0a030', icon: 'icon', ring, tooltip: '' },
+      { x: 0, y: 0, width: size, height: size },
+      { edge: 'slate', image: { source: {} as CanvasImageSource, ...image } }
+    );
+
+    return drawn;
+  };
+
+  expect(
+    'an 11-pixel icon at its own size on the smallest disc, across it within its edge, kept sharp',
+    iconOn(14, null, { width: 11, height: 11 }),
+    [{ rect: [2, 2, 11, 11], smooth: false }]
+  );
+  expect(
+    "at its own size, kept sharp, on the isometric pack's 12-pixel disc, to the middle of its edge",
+    iconOn(12, '#ffffff', { width: 11, height: 11, smooth: false }),
+    [{ rect: [1, 1, 11, 11], smooth: false }]
+  );
+  expect(
+    'twice its size on a disc twice as big, ringed or not',
+    [
+      iconOn(28, null, { width: 11, height: 11 }),
+      iconOn(28, '#ffffff', { width: 11, height: 11 }),
+    ],
+    [
+      [{ rect: [3, 3, 22, 22], smooth: false }],
+      [{ rect: [3, 3, 22, 22], smooth: false }],
+    ]
+  );
+  expect(
+    'three times on a disc three times as big, not stretched part of the way to the edge',
+    iconOn(42, '#ffffff', { width: 11, height: 11 }),
+    [{ rect: [5, 5, 33, 33], smooth: false }]
+  );
+  expect(
+    'smoothed down where it does not fit once',
+    iconOn(10, null, { width: 11, height: 11 }),
+    [{ rect: [1, 1, 9, 9], smooth: true }]
+  );
+  expect(
+    'one drawn in code smoothed to fit the square within the disc, as it fills its own',
+    iconOn(28, null, { width: 256, height: 256, smooth: true }),
+    [{ rect: [6, 6, 17, 17], smooth: true }]
+  );
+  expect(
+    "as the banner gives pixel art (`smooth: false`): on Civilization's 8-pixel labels, smoothed down, not lost",
+    [
+      iconOn(8, null, { width: 11, height: 11, smooth: false }),
+      iconOn(16, '#ffffff', { width: 11, height: 11, smooth: false }),
+    ],
+    [
+      [{ rect: [1, 1, 7, 7], smooth: true }],
+      [{ rect: [3, 3, 11, 11], smooth: false }],
+    ]
   );
 }
 
