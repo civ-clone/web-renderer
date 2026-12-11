@@ -179,11 +179,12 @@ const shown = (unit: UnitData | null): string =>
         unit.tile.terrain.features.map(({ _ }) => _),
         unit.tile.improvements.map(({ _ }) => _),
         unitDetailsFor(unit),
+        // Another player's unit has no `busy` or `improvements` (#1233): it's a stand-in.
         unit.tile.units.map(({ id, _, busy, improvements }) => [
           id,
           _,
           busy?._,
-          improvements.map(({ _ }) => _),
+          (improvements ?? []).map(({ _ }) => _),
         ]),
       ]);
 

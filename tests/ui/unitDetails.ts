@@ -336,6 +336,34 @@ const run = async (): Promise<void> => {
     unregister();
   }
 
+  // Another player's unit on the square reaches the page as a stand-in, with no `busy` or `improvements` (#1233): the
+  //  card still draws.
+  {
+    tile.units = [
+      active,
+      { _: 'Catapult', id: 'Unit-9', tile, player: { id: 'Player-9' } } as any,
+    ];
+
+    const { element, details } = card();
+
+    let threw: string | null = null;
+
+    try {
+      details.update(active);
+    } catch (error) {
+      threw = String(error);
+    }
+
+    expect(
+      'the card draws with another player’s unit on the square',
+      [
+        threw,
+        element.querySelector('.unit-header, .ui-unit-card-name') !== null,
+      ],
+      [null, true]
+    );
+  }
+
   finished = true;
 
   if (failures.length) {

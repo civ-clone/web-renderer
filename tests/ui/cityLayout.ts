@@ -295,7 +295,11 @@ const run = async (): Promise<void> => {
         tile: {
           x: 2,
           y: 2,
-          units: [unit('Unit-1', owner as any), unit('Unit-2', rival as any)],
+          // Another player's unit reaches the page as a stand-in, with no `busy` or `improvements` (#1234).
+          units: [
+            unit('Unit-1', owner as any),
+            { _: 'Catapult', id: 'Unit-2', player: rival } as any,
+          ],
         },
       }),
       cityData('City-B', 'Ur', { player: owner }),
@@ -418,14 +422,14 @@ const run = async (): Promise<void> => {
   );
 
   expect(
-    'the units in the city, named, the player’s own a button',
+    'the units in the city, named, the player’s own a button, another player’s by its name alone (#1234)',
     Array.from(portraits).map((portrait) => [
       portrait.tagName.toLowerCase(),
       portrait.getAttribute('title'),
     ]),
     [
       ['button', 'Warrior (Fortified)'],
-      ['span', 'Warrior (Fortified)'],
+      ['span', 'Catapult'],
     ]
   );
 
