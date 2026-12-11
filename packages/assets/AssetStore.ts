@@ -119,6 +119,12 @@ export const decodeSprite = async (
 export const HOSTED_TIMEOUT = 15000;
 
 /**
+ * How long a game's plugin's sprite is waited for, in ms, fetched and decoded or made by its loader, before it's given
+ *  up on and said, as one that fails is (#1926): one that never comes would otherwise never be said to be missing.
+ */
+export const PLUGIN_ART_TIMEOUT = 15000;
+
+/**
  * What `work` makes, given a signal that aborts once `timeout` ms have gone: rejects, naming `what`, if it hasn't
  *  finished by then, so a request that hangs, or a decode that does, doesn't hold up whatever waits on it. `doing`
  *  says what it was still doing then, where it has more than one step (#1114).
@@ -608,7 +614,13 @@ export class AssetStore extends Store<{
   // Each plugin sprite's image, by its URL or loader, so one already loaded isn't loaded again when another changes.
   #pluginImages = new Map<PluginSprite, Promise<CanvasImageSource>>();
 
-  /** Settles once the plugins' sprites registered so far are drawn from (`loadPluginArt`). */
+  /** How long each plugin sprite is waited for, in ms, from when it's first loaded (`PLUGIN_ART_TIMEOUT`). */
+  pluginArtTimeout = PLUGIN_ART_TIMEOUT;
+
+  /**
+   * Settles once the plugins' sprites registered so far are drawn from (`loadPluginArt`), or given up on. Never rejects:
+   *  what goes wrong is said.
+   */
   get pluginArtReady(): Promise<void> {
     return this.#pluginArtReady;
   }
@@ -714,12 +726,17 @@ export class AssetStore extends Store<{
       // Here now, or missing for good: what's drawn from them from here on says so where one is missing.
       awaitSprites(null);
       this.#show(loaded);
-    })().finally((): void => {
-      // As above, should loading them fail, unless a later load is under way.
-      if (load === this.#pluginLoads) {
-        awaitSprites(null);
-      }
-    });
+    })()
+      .finally((): void => {
+        // As above, should loading them fail, unless a later load is under way.
+        if (load === this.#pluginLoads) {
+          awaitSprites(null);
+        }
+      })
+      // Said rather than rejected: whoever waits for it, a superseded load among them, redraws all the same.
+      .catch((error): void => {
+        console.error("The game's plugins' art couldn't be drawn from:", error);
+      });
 
     return this.#pluginArtReady;
   }
@@ -728,18 +745,24 @@ export class AssetStore extends Store<{
     if (!this.#pluginImages.has(sprite)) {
       this.#pluginImages.set(
         sprite,
-        typeof sprite === 'function'
-          ? // Inside a promise, so a loader that throws at once fails as one that rejects does.
-            Promise.resolve().then(sprite)
-          : fetch(sprite)
-              .then((response) => {
-                if (!response.ok) {
-                  throw new Error(`${sprite} answered ${response.status}.`);
-                }
+        // Given up on in time, as a hosted set's sheet is (`loadHosted`), so one that never comes is said.
+        withinTime(
+          typeof sprite === 'function' ? 'Its loader' : sprite,
+          this.pluginArtTimeout,
+          (signal) =>
+            typeof sprite === 'function'
+              ? // Inside a promise, so a loader that throws at once fails as one that rejects does.
+                Promise.resolve().then(sprite)
+              : fetch(sprite, { signal })
+                  .then((response) => {
+                    if (!response.ok) {
+                      throw new Error(`${sprite} answered ${response.status}.`);
+                    }
 
-                return response.blob();
-              })
-              .then((blob) => decodeSprite(blob))
+                    return response.blob();
+                  })
+                  .then((blob) => decodeSprite(blob))
+        )
       );
     }
 
