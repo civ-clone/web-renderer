@@ -87,8 +87,30 @@ const run = async (): Promise<void> => {
       },
     });
 
+    // Drawn before it's loaded, as the map is as a game starts: not yet there, and not said to be missing.
+    const early = getPreloadedImage('units/fixturemissionary', withArt);
+
     await assetStore.pluginArtReady;
 
+    check(
+      "a plugin's sprite drawn before it's loaded isn't said to be missing",
+      early !== sprite &&
+        !errors.some((line) =>
+          line.includes('Missing image: units/fixturemissionary')
+        )
+    );
+    check(
+      'but one that never loads is, once the rest are there',
+      (getPreloadedImage('units/fixturebroken', withArt),
+      errors.some((line) =>
+        line.includes('Missing image: units/fixturebroken')
+      ))
+    );
+    check(
+      "and another pack's lookup is said as before",
+      (getPreloadedImage('units/fixturenone', withArt),
+      errors.some((line) => line.includes('Missing image: units/fixturenone')))
+    );
     check(
       "a plugin's sprite is drawn as its pack's own",
       getPreloadedImage('units/fixturemissionary', withArt) === sprite
