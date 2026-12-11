@@ -19,6 +19,7 @@ import Civilopedia, {
   loadCivilopedia,
 } from '@civ-clone/ui-reports/components/Civilopedia';
 import Transport from '@civ-clone/ui-client/Transport';
+import entryLink from '@civ-clone/ui-reports/components/lib/entryLink';
 import CityBuildUnavailableWindow, {
   reasons,
 } from '@civ-clone/ui-reports/components/CityBuildUnavailableWindow';
@@ -647,6 +648,34 @@ const run = async (): Promise<void> => {
     ],
     [3, null]
   );
+
+  // A name that opens its entry (#1232): a button while the Civilopedia's loading, and once it has, still one where
+  //  there's an entry for it among the kinds asked for (found by class name), or its name alone where there's none.
+  {
+    const linkTransport = {
+        request: async (request: { channel(): string }) =>
+          request.channel() === 'getCivilopedia' ? entries : requirements,
+      } as any,
+      found = entryLink(linkTransport, 'Musketman', ['unit'], 'Musketman'),
+      missing = entryLink(linkTransport, 'Shrine', ['improvement'], 'Shrine'),
+      holder = document.createElement('div');
+
+    holder.append(found, missing);
+
+    const before = Array.from(holder.children).map((child) => child.tagName);
+
+    await wait();
+    await wait();
+
+    expect(
+      'a name links to its entry where there is one, and is plain text where there isn’t',
+      [before, Array.from(holder.children).map((child) => child.tagName)],
+      [
+        ['BUTTON', 'BUTTON'],
+        ['BUTTON', 'SPAN'],
+      ]
+    );
+  }
 
   // In a game, an entry says only what applies to the player now (#1310), asked each time it's shown, with a button for
   //  every case; with no answer (no one playing, or a transport that doesn't know the request) it says every case.

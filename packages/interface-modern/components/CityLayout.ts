@@ -40,6 +40,7 @@ import buildingIcon from '@civ-clone/ui-assets/components/lib/buildingIcon';
 import SupportedUnit from '@civ-clone/ui-hud/components/SupportedUnit';
 import Unit from '@civ-clone/ui-hud/components/Unit';
 import button from '@civ-clone/ui-component-button/button';
+import entryLink from '@civ-clone/ui-reports/components/lib/entryLink';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
 import {
   BuildHold,
@@ -148,11 +149,12 @@ const renderHeader = (
 const isWonder = (improvement: CityImprovement): boolean =>
   instanceOf(improvement, 'Wonder');
 
-// A list of improvements, each with its upkeep, and Sell where it can be sold (#31, #684).
+// A list of improvements, each with its upkeep, and Sell where it can be sold (#31, #684), its name a link to its
+//  Civilopedia entry (#1232).
 const renderImprovementList = (
   city: CityData,
   improvements: CityImprovement[],
-  { readOnly, sellImprovement }: CityScreenContext
+  { readOnly, sellImprovement, transport }: CityScreenContext
 ): HTMLElement =>
   s(
     '<ul class="ui-city-improvements"></ul>',
@@ -167,8 +169,13 @@ const renderImprovementList = (
       return s(
         '<li class="ui-city-improvement"></li>',
         buildingIcon(improvement._, isWonder(improvement)),
-        s(
-          `<span class="name">${getLabelForBuildableEntity(improvement)}</span>`
+        // Its name opens its Civilopedia entry (#1232).
+        entryLink(
+          transport,
+          improvement._,
+          ['improvement', 'wonder'],
+          getLabelForBuildableEntity(improvement),
+          'name'
         ),
         upkeep > 0
           ? gold(upkeep, t('CityWindow.upkeep', { count: upkeep }))

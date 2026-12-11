@@ -251,6 +251,25 @@ export const drawYieldIcons = (root: HTMLElement): void =>
         named.prepend(yieldIcon(named.dataset.yieldIcon!))
     );
 
+/**
+ * The entry with save key `name` among `kinds`, or else the one of those kinds with that class name: how a build list
+ *  or a city's improvement names what it is, by its class name, where an entry's key is its save key
+ *  (`TempleImprovement`).
+ */
+export const entryNamed = (
+  data: CivilopediaData,
+  name: string,
+  kinds: CivilopediaKind[]
+): CivilopediaEntry | undefined => {
+  const keyed = data.entries.get(name);
+
+  return keyed !== undefined && kinds.includes(keyed.kind)
+    ? keyed
+    : Array.from(data.entries.values()).find(
+        (entry) => entry.name === name && kinds.includes(entry.kind)
+      );
+};
+
 export class Civilopedia extends FilterableWindow {
   #data: CivilopediaData | null = null;
   // In a game, each entry says only what applies to the player now (#1310), unless they ask to see every case.
@@ -327,6 +346,28 @@ export class Civilopedia extends FilterableWindow {
       },
       () => super.update(s(`<p>${t('Civilopedia.failed')}</p>`))
     );
+  }
+
+  /**
+   * The Civilopedia opened at the entry `name` names among `kinds` (`entryNamed`), as a city's improvement opens its own
+   *  (#1232); `false`, with nothing opened, where there's none.
+   */
+  static openNamed(
+    transport: Transport,
+    name: string,
+    kinds: CivilopediaKind[]
+  ): Promise<boolean> {
+    return loadCivilopedia(transport).then((data) => {
+      const entry = entryNamed(data, name, kinds);
+
+      if (entry === undefined) {
+        return false;
+      }
+
+      Civilopedia.open(transport, entry.key);
+
+      return true;
+    });
   }
 
   /** The open Civilopedia, at the entry with save key `key` when there is one, or a new one. */
