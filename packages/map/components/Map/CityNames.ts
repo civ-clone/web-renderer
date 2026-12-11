@@ -7,6 +7,11 @@ import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { imageSize } from '@civ-clone/ui-assets/lib/imageSize';
 import citySprite from '@civ-clone/ui-assets/lib/citySprite';
 import { resolveAnchor } from '@civ-clone/ui-assets/lib/spriteAnchors';
+import {
+  drawPlateBadge,
+  plateBadgeCount,
+  plateBadgesFor,
+} from '../../lib/cityPlateBadges';
 
 const disorderIconPath = 'city/people_unhappy_m';
 
@@ -85,9 +90,20 @@ export class CityNames extends Map {
   //  name reach on to it, and the region an update clears has to be as wide as the widest name. The widest in the city
   //  lists, "Augusta Praetoria Salassorum" and "Raurkela Industrial Township" (28 characters), reach about three
   //  and a quarter tiles past their tile in a bold sans-serif at the tileset's size; four leaves room for a wider
-  //  system font. Tiles across, as names run across.
+  //  system font. Tiles across, as names run across. Past that, room for each badge a game's plugins put on the plate
+  //  (`cityPlateBadges`), as wide as it's drawn with the gap before it, and the gap after the name: the whole row, as
+  //  the classic label puts it all after the name, where the banner puts half of it either side of its middle.
   protected override overhang(): number {
-    return this.tileSize().width * 4;
+    const badges = plateBadgeCount();
+
+    return (
+      this.tileSize().width * 4 +
+      (badges === 0
+        ? 0
+        : Math.ceil(
+            badges * (this.#fontSize() + this.scale()) + this.scale() * 2
+          ))
+    );
   }
 
   // As far as a label can reach past its tile: the overhang either side, and from the top of the size to the bottom of
@@ -176,6 +192,8 @@ export class CityNames extends Map {
       this.context().fillText(text, centreX, baseline - scale)
     );
 
+    this.#drawPlateBadges(city, centreX, nameBaseline, name);
+
     if (sizeLine !== null) {
       const [text, x, baseline] = sizeLine;
 
@@ -185,6 +203,49 @@ export class CityNames extends Map {
       this.context().fillStyle = 'white';
       this.context().fillText(text, x, baseline - scale);
     }
+  }
+
+  // The plugins' badges (`cityPlateBadges`) in a row after the name, each a disc as tall as the label's text: the label
+  //  is the size and the name alone, so they go where they're read with the name.
+  #drawPlateBadges(
+    city: NonNullable<Tile['city']>,
+    centreX: number,
+    nameBaseline: number,
+    name: string
+  ): void {
+    const badges = plateBadgesFor(city);
+
+    if (badges.length === 0) {
+      return;
+    }
+
+    const context = this.context(),
+      scale = this.scale(),
+      size = this.#fontSize(),
+      start =
+        centreX + Math.ceil(context.measureText(name).width / 2) + scale * 2,
+      top = nameBaseline - scale - Math.round(size * 0.85);
+
+    badges.forEach((badge, index) => {
+      const image =
+          badge.icon === undefined ? null : this.getInterfaceImage(badge.icon),
+        [width = 0, height = 0] = image === null ? [] : imageSize(image);
+
+      drawPlateBadge(
+        context,
+        badge,
+        {
+          x: start + index * (size + scale),
+          y: top,
+          width: size,
+          height: size,
+        },
+        {
+          edge: '#000000',
+          image: image === null ? null : { source: image, width, height },
+        }
+      );
+    });
   }
 
   // Where a city's size starts, top left, for a tileset whose city sprites each say where theirs goes (`labels.size`,

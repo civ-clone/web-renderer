@@ -10,11 +10,20 @@ import { fakeCanvas, preloadImage } from './lib/fakeCanvas';
 import './lib/grids';
 import './lib/artPacks';
 
+import { CityNames } from '@civ-clone/ui-map/components/Map/CityNames';
 import CityBanners, {
   BannerStyle,
 } from '@civ-clone/ui-interface-modern/components/CityBanners';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import World from '@civ-clone/ui-map/components/World';
+import cityPlateBadges, {
+  plateBadgesFor,
+} from '@civ-clone/ui-map/lib/cityPlateBadges';
+import {
+  cityBannerTooltip,
+  hasBannerTooltip,
+} from '@civ-clone/ui-hud/components/Map/cityBannerTooltip';
+import squareTooltip from '@civ-clone/ui-hud/components/Map/squareTooltip';
 import i18next from 'i18next';
 
 const failures: string[] = [];
@@ -690,6 +699,311 @@ expect(
     false
   );
   expect('none for the classic label', keyOf(shaped(), 'label'), null);
+}
+
+// A plugin's badges on the plate (`cityPlateBadges`): a disc after the size, with its glyph, on the banner and on the
+//  banner alone for the 3D map, even too small for more than the size and the name; after the name on the classic
+//  label; ringed for a city that stands out; in the key, so the 3D map paints it again; in your city's tooltip; and
+//  nothing for a city it has nothing to show for, or an entry that fails.
+{
+  const followers = (religion: string | null, holy = false) => ({
+      religion: { follows: religion, holyCityOf: holy ? religion : null },
+    }),
+    unregister = cityPlateBadges.register('religion', {
+      order: 1,
+      title: () => 'Religion',
+      badge: (city) => {
+        const { follows, holyCityOf } = (
+          city as {
+            religion?: { follows: string | null; holyCityOf: string | null };
+          }
+        ).religion ?? { follows: null, holyCityOf: null };
+
+        return follows === null
+          ? null
+          : {
+              colour: '#e0a030',
+              glyph: follows.charAt(0),
+              ring: holyCityOf === null ? null : '#ffd700',
+              tooltip: `Follows ${follows}`,
+            };
+      },
+    });
+
+  const plain = draw({ '2,2': ownCity() }),
+    badged = draw({ '2,2': ownCity(followers('Buddhism')) }),
+    holy = draw({ '2,2': ownCity(followers('Buddhism', true)) });
+
+  expect(
+    'a city with nothing to show has no badge: its banner as it was',
+    [plain.texts, plain.pills],
+    [own.texts, own.pills]
+  );
+  expect('a badge: its glyph after the size, before the name', badged.texts, [
+    '3',
+    'B',
+    'Babylon',
+    '5',
+  ]);
+
+  const [plainPill] = plain.pills,
+    [badgedPill, badge] = badged.pills;
+
+  expect(
+    'the banner wider by the badge, and centred on its square as before',
+    [
+      badgedPill!.width > plainPill!.width,
+      Math.abs(
+        badgedPill!.x +
+          badgedPill!.width / 2 -
+          (plainPill!.x + plainPill!.width / 2)
+      ) <= 1,
+    ],
+    [true, true]
+  );
+  expect(
+    'the size badge as wide as before',
+    badge!.width,
+    plain.pills[1]!.width
+  );
+
+  const strokes = (drawn: ReturnType<typeof draw>) =>
+    drawn.holds.map(([, stroke]) => stroke);
+
+  expect(
+    'a disc for it, edged in the banner, and ringed in its ring for a city that stands out',
+    [strokes(badged), strokes(holy)],
+    [['slate'], ['#ffd700']]
+  );
+  expect(
+    'a click on the badge is for its city, past where the banner without it ends',
+    [
+      badgedPill!.x + badgedPill!.width - 2 > plainPill!.x + plainPill!.width,
+      badged.layer.cityAt(
+        badgedPill!.x + badgedPill!.width - 2,
+        badgedPill!.y + 4
+      )?.name,
+    ],
+    [true, 'Babylon']
+  );
+  expect(
+    'kept when too small for more than the size and the name',
+    draw({ '2,2': ownCity(followers('Buddhism')) }, { scale: 1 }).texts,
+    ['3', 'B', 'Babylon']
+  );
+  expect(
+    "on a rival's city too",
+    draw({ '6,6': { ...rivalCity, ...followers('Islam') } }).texts,
+    ['7', 'I', 'Ur']
+  );
+  expect(
+    'on the classic label, after the name',
+    draw({ '2,2': ownCity(followers('Buddhism')) }, { form: 'label' }).texts,
+    ['3', 'Babylon', '3', 'Babylon', 'B']
+  );
+  expect(
+    'on the banner alone, for the 3D map',
+    alone(ownCity(followers('Buddhism'))).texts,
+    ['3', 'B', 'Babylon', '5']
+  );
+
+  const keyOf = (city: object) => {
+    TestCityBanners.form = 'full';
+
+    const placed = world({ '2,2': city });
+
+    return new TestCityBanners(
+      placed,
+      2,
+      { width: 16, height: 16 },
+      fakeCanvas(320, 320).canvas
+    ).bannerKey(placed.get(2, 2));
+  };
+
+  expect(
+    'its key changed by what the badge shows, so the 3D map paints it again',
+    [
+      keyOf(ownCity(followers('Buddhism'))) === keyOf(ownCity()),
+      keyOf(ownCity(followers('Buddhism'))) ===
+        keyOf(ownCity(followers('Islam'))),
+      keyOf(ownCity(followers('Buddhism'))) ===
+        keyOf(ownCity(followers('Buddhism', true))),
+      keyOf(ownCity(followers('Buddhism'))) ===
+        keyOf(ownCity(followers('Buddhism'))),
+    ],
+    [false, false, false, true]
+  );
+
+  const tooltip = cityBannerTooltip(ownCity(followers('Buddhism')) as any);
+
+  expect(
+    "your city's banner tooltip has a row for it, last",
+    tooltip.rows[tooltip.rows.length - 1],
+    ['Religion', 'Follows Buddhism']
+  );
+  const squareRows = squareTooltip(
+    {
+      x: 6,
+      y: 6,
+      terrain: { _: 'Grassland', features: [] },
+      improvements: [],
+      yields: [],
+      city: { ...rivalCity, ...followers('Islam') },
+    } as any,
+    'Player-1'
+  ).rows;
+
+  expect(
+    "a rival's banner still has no tooltip: its square's has a row for it, after the city",
+    [
+      hasBannerTooltip({ ...rivalCity, ...followers('Islam') } as any),
+      squareRows
+        .slice(-2)
+        .map(([label, value]) => [
+          label,
+          typeof value === 'string' ? value : (value as Node).textContent,
+        ]),
+    ],
+    [
+      false,
+      [
+        ['SquareTooltip.city', 'Generic.city-name'],
+        ['Religion', 'Follows Islam'],
+      ],
+    ]
+  );
+
+  // The widest banner, with two badges: still within what an update clears.
+  const second = cityPlateBadges.register('second', {
+      order: 3,
+      title: () => 'Second',
+      badge: () => ({ colour: '#000000', glyph: 'S', tooltip: 'Second' }),
+    }),
+    widestBadged = draw({
+      '6,6': ownCity({
+        name: 'Augusta Praetoria Salassorum',
+        civilDisorderDeclared: true,
+        celebrateLeader: true,
+        ...followers('Buddhism'),
+      }),
+    }),
+    [widestBadgedPill] = widestBadged.pills,
+    reach = widestBadged.layer.extent().overhang;
+
+  expect(
+    'the widest banner with two badges is drawn within the reach an update clears',
+    [
+      widestBadgedPill!.x >= 6 * 32 - reach,
+      widestBadgedPill!.x + widestBadgedPill!.width <= 7 * 32 + reach,
+    ],
+    [true, true]
+  );
+
+  second();
+
+  // The classic label puts its whole row of badges after the name: with three, and the widest name, still within what
+  //  an update clears.
+  const third = cityPlateBadges.register('third', {
+      order: 4,
+      title: () => 'Third',
+      badge: () => ({ colour: '#ffffff', glyph: 'T', tooltip: 'Third' }),
+    }),
+    fourth = cityPlateBadges.register('fourth', {
+      order: 5,
+      title: () => 'Fourth',
+      badge: () => ({ colour: '#00ff00', glyph: 'F', tooltip: 'Fourth' }),
+    }),
+    labelCanvas = fakeCanvas(320, 320),
+    labelContext = labelCanvas.canvas.getContext('2d') as any,
+    discs: number[] = [];
+
+  labelContext.arc = (x: number, y: number, radius: number) =>
+    discs.push(x + radius);
+  labelContext.fill = () => {};
+  labelContext.stroke = () => {};
+
+  class TestCityNames extends CityNames {
+    reachAcross(): number {
+      return this.overhang();
+    }
+  }
+
+  const names = new TestCityNames(
+    world({
+      '2,2': ownCity({
+        name: 'Augusta Praetoria Salassorum',
+        ...followers('Buddhism'),
+      }),
+    }),
+    2,
+    { width: 16, height: 16 },
+    labelCanvas.canvas
+  );
+
+  names.setViewport(0, 0, 320, 320);
+  names.render();
+
+  expect(
+    'the classic label with three badges is drawn within the reach an update clears',
+    [discs.length, Math.max(...discs) <= 3 * 32 + names.reachAcross()],
+    [3, true]
+  );
+
+  third();
+  fourth();
+
+  // An entry that fails, or gives something that isn't a badge, is logged and left out; the rest are drawn.
+  const logged: unknown[] = [],
+    error = console.error;
+
+  console.error = (...args: unknown[]) => logged.push(args[0]);
+
+  const failing = cityPlateBadges.register('failing', {
+      order: 0,
+      title: () => 'Failing',
+      badge: () => {
+        throw new Error('no');
+      },
+    }),
+    shapeless = cityPlateBadges.register('shapeless', {
+      order: 2,
+      title: () => 'Shapeless',
+      badge: () => ({ glyph: 'X' } as any),
+    });
+
+  expect(
+    'an entry that fails, or gives no colour, is logged and left out',
+    [
+      plateBadgesFor(ownCity(followers('Buddhism')) as any).map(({ id }) => id),
+      logged.length,
+    ],
+    [['religion'], 2]
+  );
+
+  failing();
+  shapeless();
+  console.error = error;
+
+  let refused = false;
+
+  try {
+    cityPlateBadges.register('orderless', {
+      title: () => 'Orderless',
+      badge: () => null,
+    } as any);
+  } catch {
+    refused = true;
+  }
+
+  expect('an entry with no order is refused', refused, true);
+
+  unregister();
+
+  expect(
+    'gone with its game: the banner as it was',
+    draw({ '2,2': ownCity(followers('Buddhism')) }).texts,
+    own.texts
+  );
 }
 
 finished = true;

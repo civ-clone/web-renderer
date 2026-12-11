@@ -10,10 +10,15 @@ import {
   heldText,
 } from '@civ-clone/ui-client/components/lib/cityBuild';
 import { reduceKnownYield } from '@civ-clone/ui-client/lib/yieldMap';
+import {
+  cityPlateBadges,
+  plateBadgesFor,
+} from '@civ-clone/ui-map/lib/cityPlateBadges';
 import { t } from 'i18next';
 
-// What a city's banner sums up, in full (#747): what it's building, how far along and in how many turns, and how it
-//  grows. Only for a city seen in full, which is your own: a rival's banner has nothing more to say (#274).
+// What a city's banner sums up, in full (#747): what it's building, how far along and in how many turns, how it
+//  grows, and what each of the plugins' badges on it says (`cityPlateBadges`). Only for a city seen in full, which is
+//  your own: a rival's banner has nothing more to say (#274), and its square's tooltip has its badges.
 
 /** Whether a banner for `city` has a tooltip at all. */
 export const hasBannerTooltip = (city: City): boolean => !!city.build;
@@ -34,6 +39,14 @@ const buildProgress = (city: City, build: City['build']): string => {
     held: heldText(hold),
   });
 };
+
+/** A row for each of the plugins' badges on `city`'s plate: what it is, and what it says for this city. */
+export const plateBadgeRows = (city: City): TooltipContent['rows'] =>
+  plateBadgesFor(city).flatMap(({ id, tooltip }): [string, string][] => {
+    const entry = cityPlateBadges.get(id);
+
+    return entry === undefined ? [] : [[entry.title(), tooltip]];
+  });
 
 export const cityBannerTooltip = (city: City): TooltipContent => {
   const { build, growth } = city,
@@ -63,6 +76,8 @@ export const cityBannerTooltip = (city: City): TooltipContent => {
           }),
     ]);
   }
+
+  rows.push(...plateBadgeRows(city));
 
   return { title: cityName(city), rows };
 };

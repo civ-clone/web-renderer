@@ -11,6 +11,7 @@ import {
   squareCity,
   squareYields,
 } from '@civ-clone/ui-client/lib/yieldMap';
+import { plateBadgeRows } from './cityBannerTooltip';
 import { s } from '@dom111/element';
 import { yieldIcon } from '@civ-clone/ui-city/components/lib/cityYields';
 
@@ -116,7 +117,10 @@ export const squareTooltip = (
   }
 
   if (tile.city) {
-    rows.push([text('SquareTooltip.city'), cityNameText(tile.city)]);
+    rows.push(
+      [text('SquareTooltip.city'), cityNameText(tile.city)],
+      ...plateBadgeRows(tile.city)
+    );
   } else if (tile.workedBy && tile.workedBy.player.id === playerId) {
     rows.push([text('SquareTooltip.worked-by'), cityNameText(tile.workedBy)]);
   }
