@@ -19,6 +19,8 @@ i18next.addResources('en-GB', 'ruleset', {
     'A civilisation enters a new age, from the Ancient Age to the Space Age, with the first advance it learns from a later research tier, and you are told when yours does. The original has no ages.',
   'civ1-enhanced.contact-by-any-unit.description':
     'You make contact with another civilisation when any of your units is next to one of its units or cities, an empty city included, ships and aircraft too. In the original, only a land unit on land makes contact, and only with a unit on land that isn’t an aircraft.',
+  'civ1-enhanced.talks-by-any-unit.description':
+    'Any of your units next to another civilisation’s unit meets its leader, and the two of you may talk, as often as the rules allow: ships and aircraft too, and whoever is next to them, at sea or in the air. In the original, only a land unit on land meets anyone, and only a unit on land that isn’t an aircraft.',
   'civ1-enhanced.research-cost-by-age.description':
     'Research costs half as much in the Ancient Age, rising with each age to three times in the Space Age, and a civilisation’s costs rise once it is in the Renaissance if the leader is ahead of schedule. Rushing ahead makes research dearer from then on, even for the advances you skipped. In the original, research costs double from 1 AD, and rise for everyone from then on if the leader is ahead of schedule.',
   'civ1-enhanced.starting-advances-count.name':

@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1295,
+        "total": 1296,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -194,7 +194,7 @@
           "LostAtSea": 3,
           "MakesContact": 2,
           "MayNegotiate": 3,
-          "Meets": 2,
+          "Meets": 3,
           "MeetsBeside": 1,
           "MilitaryStrength": 1,
           "MilitaryUnhappinessTolerance": 2,
@@ -409,7 +409,7 @@
       "randomCalls": 8630,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1295,
+        "total": 1296,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -489,7 +489,7 @@
           "LostAtSea": 3,
           "MakesContact": 2,
           "MayNegotiate": 3,
-          "Meets": 2,
+          "Meets": 3,
           "MeetsBeside": 1,
           "MilitaryStrength": 1,
           "MilitaryUnhappinessTolerance": 2,
@@ -924,7 +924,7 @@
       "randomCalls": 8836,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1295,
+        "total": 1296,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -1004,7 +1004,7 @@
           "LostAtSea": 3,
           "MakesContact": 2,
           "MayNegotiate": 3,
-          "Meets": 2,
+          "Meets": 3,
           "MeetsBeside": 1,
           "MilitaryStrength": 1,
           "MilitaryUnhappinessTolerance": 2,
