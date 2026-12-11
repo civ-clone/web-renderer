@@ -805,17 +805,31 @@ const latest = () => {
 
     expect('and choosing it sends it', orderSent, ['SpreadReligion tile-city']);
 
-    chooseUnitAction(missionary({}), [action('Move'), spread], record);
+    chooseUnitAction(missionary({}), [spread, action('Move')], record);
 
-    expect('alongside whatever else moving that way does', shown().options, [
-      'Move',
+    expect('alongside whatever else is offered there', shown().options, [
       'Spread religion',
+      'Move',
       'Nothing for now',
     ]);
 
     choose('nothing');
 
     expect('and nothing for now sends nothing', orderSent.length, 1);
+
+    chooseUnitAction(
+      missionary({}),
+      [action('Move', {}, otherCityTile), spread],
+      record
+    );
+
+    expect(
+      'where moving that way moves first, as into its own city, it moves, without asking',
+      orderSent.slice(-1),
+      ['Move tile-other']
+    );
+
+    orderSent.pop();
 
     chooseUnitAction(missionary({}), [spread], record);
 

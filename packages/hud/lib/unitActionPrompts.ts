@@ -621,13 +621,16 @@ export const openArrivalWindow = (
     );
   }
 
-  // An order for the square, not a move into it (`neighbourOrders`): what moving that way would do, as a choice, so it
-  //  isn't done without a word, alongside whatever else is offered there, or nothing, which leaves the unit where it is.
+  // An order for the square, not a move into it (`neighbourOrders`), where it's what moving that way would do: a choice,
+  //  so it isn't done without a word, alongside whatever else is offered there, or nothing, which leaves the unit where
+  //  it is. Where moving that way does something else first, such as moving into one of the player's own cities, it does
+  //  that, and the order is its button's and key's.
   const orders = actionsOnTile.filter((action) =>
-    neighbourOrders.has(nameOf(action))
-  );
+      neighbourOrders.has(nameOf(action))
+    ),
+    first = actionsOnTile.find((action) => action._ !== 'AbortMove');
 
-  if (orders.length > 0) {
+  if (orders.length > 0 && first !== undefined && orders.includes(first)) {
     const offered = actionsOnTile.filter((action) => action._ !== 'AbortMove'),
       { city } = orders[0]!.to,
       label = (action: UnitAction): string =>

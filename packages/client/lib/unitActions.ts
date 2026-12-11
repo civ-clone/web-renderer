@@ -34,8 +34,8 @@ export const neighbourActions = (unit: Unit, direction: string): UnitAction[] =>
  *  Religion's Spread religion, registered by name (`scope.register(neighbourOrders, name, true)`). The engine offers
  *  them among the unit's actions towards its neighbours, where only a move into the square would reach them, done
  *  without a word. Registered, each is a button among the unit's own orders and sent by its key, for the square beside
- *  it that it's offered for, or the one the player chooses (`chooseNeighbourTarget`); and moving the unit that way asks
- *  first (`openArrivalWindow`).
+ *  it that it's offered for, or the one the player chooses (`chooseNeighbourTarget`); and where it's what moving the
+ *  unit that way would do, moving asks first (`openArrivalWindow`).
  */
 export const neighbourOrders = new Registry<true>(
   'neighbour order',
