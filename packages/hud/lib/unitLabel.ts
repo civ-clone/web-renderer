@@ -25,10 +25,11 @@ export const hiddenMarks: readonly string[] = [
 /**
  * What the unit is doing and what it has earned, each once (#694): its activity (`Sleeping`, `Building road`), then
  *  its improvements (`Fortified`, `Veteran`), in the order the engine sends them, less the rules' marks
- *  (`hiddenMarks`).
+ *  (`hiddenMarks`). Another player's unit has neither (#1233, #1234): it reaches the page as a stand-in, with what it
+ *  is, where and whose alone (`UnknownObjects/Unit`), so it has no state to say.
  */
 export const unitStates = (
-  unit: Pick<Unit, 'busy' | 'improvements'>
+  unit: Partial<Pick<Unit, 'busy' | 'improvements'>>
 ): string[] => {
   const states = [
     ...(unit.busy
@@ -39,7 +40,7 @@ export const unitStates = (
           }),
         ]
       : []),
-    ...unit.improvements
+    ...(unit.improvements ?? [])
       .filter((improvement) => !hiddenMarks.includes(improvement._))
       .map((improvement) =>
         text(`Improvement.${improvement._}.name`, {
@@ -57,7 +58,7 @@ export const unitStates = (
  *  unit's card both say it this way (#699). As text, for `textContent`.
  */
 export const unitLabel = (
-  unit: Pick<Unit, '_' | 'busy' | 'improvements'>
+  unit: Pick<Unit, '_'> & Partial<Pick<Unit, 'busy' | 'improvements'>>
 ): string => {
   const states = unitStates(unit);
 
