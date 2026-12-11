@@ -83,6 +83,7 @@ const run = async (): Promise<void> => {
   i18next.addResources('en', 'default', {
     'City.Happiness.reason.PeacefulTeachingsContent':
       'Peaceful Teachings ({{reason.value}})',
+    'City.Happiness.reason.SaintContent': 'By {{reason.by}}',
   });
   i18next.addResources('en', 'yield', {
     'PilgrimContent.name': 'Pilgrims',
@@ -106,8 +107,16 @@ const run = async (): Promise<void> => {
       happinessReasonLabel({ _: 'PopulationUnhappiness' }),
       happinessReasonLabel({ _: 'UNContent' }),
       happinessReasonLabel({ _: 'Happiness' }),
+      happinessReasonLabel({ _: 'Civ2Content' }),
     ],
-    ['Population unhappiness', 'UN content', 'Happiness']
+    ['Population unhappiness', 'UN content', 'Happiness', 'Civ2 content']
+  );
+  expect(
+    "what a plugin's words take from the yield is drawn as it is, not escaped",
+    happinessReasonLabel({ _: 'SaintContent', by: "Bob's & <Co>" } as {
+      _: string;
+    }),
+    "By Bob's & <Co>"
   );
 
   const causes = [

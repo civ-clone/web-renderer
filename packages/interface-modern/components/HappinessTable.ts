@@ -134,6 +134,8 @@ const reasonsShown = (city: CityData): string =>
       cause._,
       (cause as { cityImprovement?: { _: string } }).cityImprovement?._,
       unitShown((cause as { unit?: UnitData }).unit),
+      // A plugin's reason's words can say more of the yield than its name.
+      happinessReasonLabel(cause),
       moods,
     ]),
   ]);

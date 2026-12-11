@@ -316,7 +316,11 @@ export const renderHappinessStages = (city: CityData): HTMLElement | null => {
 
 // A class name as words, for a reason nobody has named: `PopulationUnhappiness` as "Population unhappiness".
 const classNameAsWords = (name: string): string => {
-  const words = name.split(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/);
+  // No lookbehind, which older browsers can't parse.
+  const words = name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
+    .split(' ');
 
   return [
     words[0],
@@ -339,6 +343,8 @@ export const happinessReasonLabel = (cityYield: { _: string }): string =>
       defaultValue: classNameAsWords(cityYield._),
       ns: 'yield',
     }),
+    // Drawn as text, so nothing in it is escaped.
+    interpolation: { escapeValue: false },
     reason: cityYield,
   });
 
