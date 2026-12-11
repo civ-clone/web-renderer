@@ -135,9 +135,9 @@ i18next.addResources('en', 'ruleset', {
     'When your Diplomat meets a leader, the talks go as they do when your units meet theirs. In the original, a hostile leader throws your Diplomat out and declares war, and a leader you are at peace with offers the peace again: refuse it, and unless your Senate overrules you, the treaty is over.',
   // #733
   'civ1-enhanced.talks-before-an-empty-city.name':
-    'Talks before an empty city is entered',
+    'Talks before an empty city can be taken',
   'civ1-enhanced.talks-before-an-empty-city.description':
-    'A land unit next to another player’s city with no units in it meets the city’s owner, so the two of you can talk before the city is walked into. This applies only when one of you is a person, you are not at peace, and you have not talked in the last 16 turns (32 after a treaty). In the original, an empty city is taken without a word.',
+    'Any unit next to another player’s city with no units in it, ships and aircraft too, meets the city’s owner, so the two of you can talk before the city can be taken. This applies only when one of you is a person, you are not at peace, and you have not talked in the last 16 turns (32 after a treaty). In the original, an empty city is taken without a word.',
   // #1811
   'civ1-enhanced.contact-by-any-unit.name': 'Any unit makes contact',
   'civ1-enhanced.contact-by-any-unit.description':
