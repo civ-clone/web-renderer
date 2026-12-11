@@ -1349,9 +1349,8 @@ if (share(1)) {
     true
   );
 
-  // Each leaping fish's splash, and its drops beside it on its shoal's side where they're laid together, as they are
-  //  where there's no sea round the square to lay them apart: white solids laid one after another, each a sphere's
-  //  points, by how far across it is and where its middle is. A fish apart has none.
+  // Each leaping fish's splash: white solids laid one after another, each a sphere's points, by how far across it is
+  //  and where its middle is.
   const solidsOf = (mesh: typeof fishMesh) => {
       const each = new SphereGeometry(0.5, 8, 6).index!.count,
         points = pointsOf(mesh),
@@ -1390,10 +1389,9 @@ if (share(1)) {
     close = (a: number, b: number) => Math.abs(a - b) < 1e-4,
     splashes = (solids: ReturnType<typeof solidsOf>) =>
       solids.filter(({ across }) => close(across, SHOAL_SPLASH.splash)),
-    drops = (solids: ReturnType<typeof solidsOf>) =>
-      solids.filter(({ across }) => close(across, SHOAL_SPLASH.drop)),
     apart = solidsOf(fishMesh),
-    together = solidsOf(
+    // An Ocean square that's all land, as none is: no fish laid, so no splash (#1935).
+    ashore = solidsOf(
       overlayMesh(16, 0, [
         {
           overlay: overlayFor(
@@ -1406,23 +1404,13 @@ if (share(1)) {
     );
 
   expect(
-    'a shoal laid together has two drops beside each leaping fish’s splash, near it; a fish apart has its splash alone',
+    'each leaping fish has a splash alone, laid apart from the rest of its shoal; none over land',
     [
       splashes(apart).length > 0,
-      drops(apart).length,
       apart.length === splashes(apart).length,
-      splashes(together).length > 0,
-      drops(together).length === splashes(together).length * 2,
-      together.length === splashes(together).length * 3,
-      splashes(together).every((splash, at) =>
-        together
-          .slice(at * 3 + 1, at * 3 + 3)
-          .every(({ u, v }) =>
-            close(Math.hypot(u - splash.u, v - splash.v), SHOAL_SPLASH.apart)
-          )
-      ),
+      ashore.length,
     ],
-    [true, 0, true, true, true, true, true]
+    [true, true, 0]
   );
 }
 
