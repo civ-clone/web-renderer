@@ -360,8 +360,9 @@ Built so far:
   An order the engine offers only towards a square beside the unit (Religion's Spread religion, from beside a city) is
   registered in `neighbourOrders` in `@civ-clone/ui-client/lib/unitActions`, by its name, as `true`. It then has a button among the unit's own orders, and its key gives it, for the one square beside the unit
   it's offered for, or the square the player chooses from a list (`chooseNeighbourTarget` in
-  `@civ-clone/ui-hud/lib/neighbourOrders`); and moving the unit that way asks what it will do, rather than doing it
-  without a word (`openArrivalWindow`).
+  `@civ-clone/ui-hud/lib/neighbourOrders`); and where it's what moving the unit that way would do, moving asks what it
+  will do, rather than doing it without a word (`openArrivalWindow`). Where moving that way moves first, as into the
+  player's own city, it just moves.
 - **Unit details.** A line a plugin adds to the active unit's details, under its square, in both interfaces (how many
   times a Missionary can still spread its religion), is `unitDetailRows` in `@civ-clone/ui-client/lib/unitDetailRows`:
   `{order, row}`, where `row` gives `{label, value}` for a unit from what its data carries, or `null`. One that throws,

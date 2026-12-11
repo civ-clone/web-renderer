@@ -455,7 +455,8 @@ export class ActiveUnitController {
         arrival = openArrivalWindow(
           halted.unit,
           halted.actions,
-          (chosen: UnitAction) => this.#send(unitId, chosen, true)
+          (chosen: UnitAction) => this.#send(unitId, chosen, true),
+          { halted: true }
         );
 
       // Chosen or dismissed, the next halted unit is up once it closes.
