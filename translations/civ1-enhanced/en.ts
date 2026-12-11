@@ -138,6 +138,10 @@ i18next.addResources('en', 'ruleset', {
     'Talks before an empty city is entered',
   'civ1-enhanced.talks-before-an-empty-city.description':
     'A land unit next to another player’s city with no units in it meets the city’s owner, so the two of you can talk before the city is walked into. This applies only when one of you is a person, you are not at peace, and you have not talked in the last 16 turns (32 after a treaty). In the original, an empty city is taken without a word.',
+  // #1811
+  'civ1-enhanced.contact-by-any-unit.name': 'Any unit makes contact',
+  'civ1-enhanced.contact-by-any-unit.description':
+    'You make contact with another civilization when any of your units is next to one of its units or cities, an empty city included, ships and aircraft too. In the original, only a land unit on land makes contact, and only with a unit on land that isn’t an aircraft.',
   // #1797, #1788
   'civ1-enhanced.audiences-restart-clock.name':
     'A Diplomat’s meeting, or a call to war, counts as a meeting',
