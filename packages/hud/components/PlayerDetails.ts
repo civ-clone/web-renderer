@@ -124,16 +124,31 @@ export const playerStats = new Registry<PlayerStat>(
  * A stat's pill for a yield the empire makes (a game's plugin's `Faith`, say, #1820): its icon, its name, and what the
  *  empire's cities make of it a turn, for `playerStats`' `pill`:
  *  `scope.register(playerStats, 'faith', { order: 45, pill: yieldStatPill('Faith') })`.
+ *
+ * Given `stored`, what the player has of it (a store the plugin sends with the player, say), the pill shows that as the
+ *  treasury's shows its gold, formatted for the player's language, with what's made a turn, signed, as its detail
+ *  (#1981): `yieldStatPill('Faith', (player) => player.faith)`. A player `stored` gives no number for has the pill
+ *  without it.
  */
 export const yieldStatPill =
-  (yieldName: string): PlayerStat['pill'] =>
+  (
+    yieldName: string,
+    stored?: (player: Player) => unknown
+  ): PlayerStat['pill'] =>
   ({ player }) => {
-    const perTurn = empireYield(player, yieldName);
+    const perTurn = empireYield(player, yieldName),
+      store = stored?.(player),
+      hasStore = typeof store === 'number' && Number.isFinite(store);
 
     return statPill({
       className: 'yield-stat',
       label: t(`${yieldName}.name`, { defaultValue: yieldName, ns: 'yield' }),
-      value: text('Progress.per-turn', { count: perTurn }),
+      ...(hasStore
+        ? {
+            value: text('PlayerDetails.Yield.value', { value: store }),
+            detail: text('PlayerDetails.Yield.detail', { perTurn }),
+          }
+        : { value: text('Progress.per-turn', { count: perTurn }) }),
       tone: perTurn < 0 ? 'negative' : perTurn > 0 ? 'positive' : null,
       before: [yieldIcon(yieldName)],
     });

@@ -188,6 +188,21 @@ const expect = (description: string, actual: string, expected: string) => {
     t('PlayerDetails.Treasury.value', { value: 1234, lng: 'en-US' }),
     '1,234'
   );
+  // A yield's store in the top bar, such as a plugin's Faith (#1981), is formatted as the treasury is.
+  expect(
+    'PlayerDetails.Yield.value formats large totals',
+    t('PlayerDetails.Yield.value', { value: 6689, lng: 'en-US' }),
+    '6,689'
+  );
+  expect(
+    'PlayerDetails.Yield.detail signs a gain, a loss and nothing',
+    [1234, -5, 0]
+      .map((perTurn) =>
+        t('PlayerDetails.Yield.detail', { perTurn, lng: 'en-US' })
+      )
+      .join(' | '),
+    '+1,234 / turn | -5 / turn | 0 / turn'
+  );
   expect(
     'PlayerDetails.Treasury.detail signs a gain',
     t('PlayerDetails.Treasury.detail', { perTurn: 1234, lng: 'en-US' }),
