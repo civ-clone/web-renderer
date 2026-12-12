@@ -23,6 +23,7 @@ import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import nextTurnQueue from '@civ-clone/ui-client/lib/nextTurnQueue';
 import playerActions from '@civ-clone/ui-client/lib/playerActions';
 import { registerPlayerAction } from '@civ-clone/ui-hud/components/Actions';
+import Action from '@civ-clone/ui-hud/components/Actions/Action';
 
 const failures: string[] = [];
 let checks = 0,
@@ -691,6 +692,117 @@ const run = async (): Promise<void> => {
 
     scope.dispose();
     pluginArea.remove();
+  }
+
+  // A question raised part-way through the turn, by the player's own order, opens at once when its placement says so,
+  //  the button moved to it: not one there when the turn's queue was first built, nor while waiting or over talks.
+  {
+    const scope = new GameScope(),
+      raisedArea = document.createElement('div'),
+      opened: string[] = [];
+
+    class Opens extends Action {
+      #id: string;
+
+      constructor(playerAction: PlayerAction, transport: Transport) {
+        super(playerAction, transport);
+
+        this.#id = playerAction.id;
+      }
+
+      activate(): void {
+        opened.push(this.#id);
+      }
+    }
+
+    registerPlayerAction(scope, 'FixtureRaised', {
+      panel: 'primary',
+      priority: 3,
+      queue: 26,
+      opensWhenRaised: true,
+      component: (playerAction, { transport }) =>
+        new Opens(playerAction, transport),
+    });
+    registerPlayerAction(scope, 'FixtureQuiet', {
+      panel: 'primary',
+      priority: 4,
+      queue: 27,
+      component: (playerAction, { transport }) =>
+        new Opens(playerAction, transport),
+    });
+
+    document.body.append(raisedArea);
+
+    const raised = new NextTurn(raisedArea, {
+        centreActiveUnit: () => {},
+        portal,
+        transport,
+      }),
+      label = () =>
+        raisedArea.querySelector('.ui-next-turn-label')?.textContent,
+      unit = [action('ActiveUnit', 'u1')],
+      question = (id: string) => action('FixtureRaised', id, { id }),
+      build = (primary: PlayerAction[], waiting = false, turn = 1) =>
+        raised.build(
+          nextTurnQueue(primary, unit, waiting),
+          waiting,
+          player,
+          turn
+        );
+
+    build([question('at-start')]);
+
+    expect('one there when the turn starts does not open', opened, []);
+
+    raised.skip();
+    build([question('at-start')]);
+
+    expect('nor on the next rebuild', opened, []);
+    expect('the button stays where it was', label(), '1 unit needs orders');
+
+    build([question('at-start'), question('raised')]);
+
+    expect('one raised part-way through opens', opened, ['raised']);
+    expect('the button is on it', label(), 'Actions.FixtureRaised.title');
+
+    build([question('at-start'), question('raised')]);
+
+    expect('only once: closed unanswered, it waits in the queue', opened, [
+      'raised',
+    ]);
+
+    build([action('FixtureQuiet', 'quiet', { id: 'quiet' })]);
+
+    expect('one whose placement does not say so stays put', opened, ['raised']);
+
+    build([], true);
+    build([question('next-turn')], false, 2);
+
+    expect("one there at the next turn's start does not open", opened, [
+      'raised',
+    ]);
+
+    raised.turnStarted();
+    build([question('next-turn'), question('resent')], false, 2);
+
+    expect(
+      'nor one first seen as the turn is said again part-way through (#162)',
+      opened,
+      ['raised']
+    );
+
+    raised.meeting({ leader: 'Hammurabi', show: () => {} } as never);
+    build(
+      [question('next-turn'), question('resent'), question('talks')],
+      false,
+      2
+    );
+
+    expect('nor over talks waiting on an answer', opened, ['raised']);
+
+    raised.meeting(null);
+    scope.dispose();
+    raisedArea.remove();
   }
 
   finished = true;
