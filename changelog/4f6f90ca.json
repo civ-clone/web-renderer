@@ -1,0 +1,1 @@
+{"version":"0.1.0@4f6f90ca","date":"2026-12-12T12:20:11.000Z","localChanges":["On both maps, a ship at sea is now shown rather than the strongest unit it carries, and where several ships share a square the strongest ship is shown (closes #1962)."],"externalChanges":{}}
