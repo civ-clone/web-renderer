@@ -306,6 +306,9 @@ export interface PlayerTradeRates extends EntityInstance {
 }
 
 export interface Unit extends EntityInstance {
+  // The id of the ship (or other transport) the unit is aboard, `null` where it's aboard nothing (#1962). Another
+  //  player's unit says only `true`, as its ship's stand-in has an id of its own.
+  aboard?: string | true | null;
   // Only for the unit the UI has asked about, usually the active one (#323): read them through `lib/unitActions`.
   actions?: UnitAction[];
   actionsForNeighbours?: {

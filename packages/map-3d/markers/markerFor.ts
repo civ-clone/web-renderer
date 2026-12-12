@@ -6,6 +6,7 @@
 //  #1375), so the land under it can be seen.
 
 import { City, Player, Tile, Unit } from '@civ-clone/ui-protocol/types';
+import unitShown from '@civ-clone/ui-map/lib/unitShown';
 
 /** Two colours, a civilization's first and second, as CSS colours. */
 export type MarkerColours = readonly [string, string];
@@ -80,16 +81,15 @@ export const coloursOf = (
   return [colours[0], typeof colours[1] === 'string' ? colours[1] : colours[0]];
 };
 
-/** The unit the 2D map draws on top of `units`: the active one, if it's there, or else the best defender. */
+/**
+ * The unit the 2D map draws on top of `units` (`unitShown`): the active one, or the best defender, `atSea` of those
+ *  aboard nothing.
+ */
 export const unitOnTop = (
   units: readonly Unit[],
-  activeUnitId: string | null
-): Unit | null =>
-  units.find((unit) => unit.id === activeUnitId) ??
-  [...units].sort(
-    (a, b) => (b.defence?.value ?? 0) - (a.defence?.value ?? 0)
-  )[0] ??
-  null;
+  activeUnitId: string | null,
+  atSea: boolean = false
+): Unit | null => unitShown(units, activeUnitId, atSea);
 
 /**
  * How the page words what markers show, as its other maps and windows do: a city's name, and the letter for what a
@@ -113,7 +113,7 @@ const healthOf = (unit: Unit): number | null => {
  *  model `modelOf` says for its type, where it says one.
  */
 export const markerFor = (
-  tile: Pick<Tile, 'city' | 'units'>,
+  tile: Pick<Tile, 'city' | 'units'> & Partial<Pick<Tile, 'isWater'>>,
   activeUnitId: string | null,
   shown: boolean,
   words: MarkerWords = {},
@@ -122,7 +122,7 @@ export const markerFor = (
   modelOf: (type: string) => string | null = () => null
 ): TileMarker | null => {
   const units = tile.units ?? [],
-    top = unitOnTop(units, activeUnitId),
+    top = unitOnTop(units, activeUnitId, tile.isWater === true && !tile.city),
     active = top !== null && top.id === activeUnitId,
     model = top === null ? null : modelOf(top._),
     city: CityMarker | null =

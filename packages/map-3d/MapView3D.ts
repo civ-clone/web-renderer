@@ -2103,7 +2103,8 @@ export class MapView3D implements MapRenderer {
   ): TileMarker | null {
     return this.#ringedAsChosen(
       markerFor(
-        { city: null, units },
+        // At sea where they're going, so a ship's drawn rather than what it carries (#1962).
+        { city: null, units, isWater: units[0]?.tile?.isWater === true },
         ringed,
         this.#unitsShown,
         this.#words,
@@ -4538,7 +4539,7 @@ export class MapView3D implements MapRenderer {
         markerFor(
           shownBefore === undefined && drawn.length === tile.units.length
             ? tile
-            : { city, units: drawn },
+            : { city, units: drawn, isWater: tile.isWater },
           this.#ringed,
           this.#unitsShown,
           this.#words,
