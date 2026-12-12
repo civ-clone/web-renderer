@@ -13,6 +13,7 @@ import {
   playerActionComponents,
 } from '@civ-clone/ui-hud/components/Actions';
 import endTurn from '@civ-clone/ui-client/lib/endTurn';
+import playerActions from '@civ-clone/ui-client/lib/playerActions';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
 import { setNoticeCategory } from './lib/noticeCategory';
 import { t } from 'i18next';
@@ -46,6 +47,9 @@ export class NextTurn extends Element {
   //  as they may have started them, and nothing goes on until they're answered.
   #meeting: PendingMeeting | null = null;
   #player: Player | null = null;
+  // The turn's queue has been built once, not waiting, since the turn started or was said again: an item new after
+  //  that was raised part-way through it, by the player's own order, rather than waiting at its start.
+  #primed = false;
   // Standing notices opened this turn, which leave the queue until the next: civil disorder stays until it's put
   //  right, and doesn't hold up the turn (a notice of its own dismisses itself when opened).
   #seen = new Set<string>();
@@ -76,9 +80,12 @@ export class NextTurn extends Element {
     if (turn !== this.#turn) {
       this.#index = 0;
       this.#items = [];
+      this.#primed = false;
       this.#sent = false;
       this.#turn = turn;
     }
+
+    const before = new Set(this.#items.map((item) => item.id));
 
     // Only what can be drawn: a plugin's action with nothing to draw it would hold the button on an item it can't
     //  press (#166).
@@ -111,7 +118,30 @@ export class NextTurn extends Element {
       )
       .forEach((id) => this.#actions.delete(id));
 
+    // A question raised part-way through the turn whose placement says so opens at once, the button on it: asked by
+    //  the player's own order (a Great Prophet setting out to enhance a religion), it would otherwise wait unseen behind
+    //  the unit that asked it. Not while waiting, nor over talks waiting on an answer.
+    const raised =
+      this.#primed && !waiting && this.#meeting === null
+        ? items.findIndex(
+            (item) =>
+              item.kind === 'action' &&
+              !before.has(item.id) &&
+              playerActions.get(item.action._)?.opensWhenRaised === true
+          )
+        : -1;
+
+    this.#primed = !waiting;
+
+    if (raised !== -1) {
+      this.#index = raised;
+    }
+
     this.#draw();
+
+    if (raised !== -1) {
+      this.press();
+    }
   }
 
   /** Whether talks are waiting on the player's answer: Enter presses the button for them even while waiting. */
@@ -198,6 +228,7 @@ export class NextTurn extends Element {
    *  offered again, and so is whatever was opened and still waits. Nothing is drawn: the game's data follows. */
   turnStarted(): void {
     this.#seen.clear();
+    this.#primed = false;
     this.#sent = false;
   }
 

@@ -15,6 +15,12 @@ export type PlayerActionPlacement = {
   priority?: number;
   /** Its place in the Next Turn button's queue, lowest first: every one of the primary panel's has one, and no other. */
   queue?: number;
+  /**
+   * Whether its window opens, and the Next Turn button moves to it, when it's raised part-way through the player's
+   *  turn: a question their own order asks, as a Great Prophet's enhancing does, rather than one waiting at the start
+   *  of the turn. Only a queued action's.
+   */
+  opensWhenRaised?: boolean;
 };
 
 /** Where the units awaiting orders come in the Next Turn button's queue: before the cities in disorder. */
@@ -24,7 +30,7 @@ const panels = ['primary', 'secondary', 'elsewhere'];
 
 export const playerActions = new Registry<PlayerActionPlacement>(
   'player action',
-  ({ panel, priority, queue }, name): void => {
+  ({ panel, priority, queue, opensWhenRaised }, name): void => {
     if (!panels.includes(panel)) {
       throw new TypeError(
         `${name}'s panel must be one of ${panels.join(', ')}, not ${String(
@@ -40,6 +46,22 @@ export const playerActions = new Registry<PlayerActionPlacement>(
         );
       }
     });
+
+    if (opensWhenRaised !== undefined) {
+      if (typeof opensWhenRaised !== 'boolean') {
+        throw new TypeError(
+          `${name}'s opensWhenRaised must be true or false, not ${String(
+            opensWhenRaised
+          )}.`
+        );
+      }
+
+      if (panel !== 'primary') {
+        throw new TypeError(
+          `${name} can't open when it's raised: only the primary panel's actions are queued.`
+        );
+      }
+    }
 
     // The primary panel's actions are reached under the new interface only through the Next Turn button's queue.
     if ((queue !== undefined) !== (panel === 'primary')) {

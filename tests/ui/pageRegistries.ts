@@ -292,6 +292,14 @@ for (const [description, entry] of [
   ['a priority that is no number', { panel: 'primary', priority: 'high' }],
   ['a queued action off the primary panel', { panel: 'secondary', queue: 5 }],
   ['a primary action with no place in the queue', { panel: 'primary' }],
+  [
+    'opening when raised that is no true or false',
+    { panel: 'primary', queue: 5, opensWhenRaised: 'yes' },
+  ],
+  [
+    'opening when raised off the primary panel',
+    { panel: 'secondary', opensWhenRaised: true },
+  ],
   ['a component that is no function', { panel: 'secondary', component: 1 }],
 ] as [string, object][]) {
   check(

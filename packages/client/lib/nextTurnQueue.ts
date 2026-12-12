@@ -14,12 +14,24 @@ const placeOf = (action: PlayerAction): number | undefined =>
   playerActions.get(action._)?.queue;
 
 // What an item is, across a turn's rebuilds: an action's own id is new each time the engine sends the list again, so
-//  it's the kind and what it's about (the city, the research) instead. A notice's id is its own, and kept. Shared with
-//  the notification rows and their dismissals (#416).
-export const actionKey = (action: PlayerAction): string =>
-  action._ === 'Notice'
-    ? action.id
-    : `${action._}:${(action.value as { id?: string } | null)?.id ?? ''}`;
+//  it's the kind and what it's about (the city, the research) instead. A question whose value is the id of an offer
+//  (`{ offer }`, as a plugin's may be) is that offer, so a new offer is a new item, not one answered earlier in the
+//  turn. A notice's id is its own, and kept. Shared with the notification rows and their dismissals (#416).
+export const actionKey = (action: PlayerAction): string => {
+  if (action._ === 'Notice') {
+    return action.id;
+  }
+
+  const value = action.value as { id?: unknown; offer?: unknown } | null;
+
+  return `${action._}:${
+    typeof value?.id === 'string'
+      ? value.id
+      : typeof value?.offer === 'string'
+      ? value.offer
+      : ''
+  }`;
+};
 
 /**
  * The queue from the primary panel's actions (`partitionActions`'s `primary`) and the player's own, whose
