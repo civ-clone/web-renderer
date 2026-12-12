@@ -129,6 +129,9 @@ i18next.addResources('en', 'default', {
   'PlayerDetails.Treasury.detail_anarchy': 'no taxes during Anarchy',
   'PlayerDetails.Treasury.title': 'Treasury',
   'PlayerDetails.Treasury.value': '{{value, number}}',
+  'PlayerDetails.Yield.detail':
+    '{{perTurn, number(signDisplay: exceptZero)}} / turn',
+  'PlayerDetails.Yield.value': '{{value, number}}',
   'PlayerDetails.Warming.title': 'Global warming',
   'PlayerDetails.Warming.value_0': 'Slight',
   'PlayerDetails.Warming.value_1': 'Rising',

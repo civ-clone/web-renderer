@@ -774,6 +774,63 @@ const run = async (): Promise<void> => {
     scope.dispose();
   }
 
+  // A plugin's yield with a store the player has (#1981): the store as the treasury's gold is, formatted for the
+  //  language, and what the empire makes a turn, signed, as its detail.
+  {
+    const scope = new GameScope(),
+      faithCity = (value: number) => ({
+        yields: [{ _: 'FixtureFaith', __: ['FixtureFaith', 'Yield'], value }],
+      });
+
+    scope.register(playerStats, 'fixtureFaithStat', {
+      order: 45,
+      pill: yieldStatPill(
+        'FixtureFaith',
+        (shown) => (shown as { fixtureFaith?: unknown }).fixtureFaith
+      ),
+    });
+
+    const pillOf = (stored: unknown, cities = [faithCity(30), faithCity(20)]) =>
+        build({
+          ...player({ cities }),
+          fixtureFaith: stored,
+        } as Player).querySelector('.yield-stat'),
+      withStore = pillOf(6689),
+      withoutStore = pillOf(undefined),
+      notANumber = pillOf(NaN),
+      losing = pillOf(12, [faithCity(-3)]);
+
+    expect(
+      "a plugin's yield with a store: the store, formatted, and what the empire makes a turn as its detail",
+      [
+        withStore?.querySelector('.value')?.textContent,
+        withStore?.querySelector('.detail')?.textContent,
+      ],
+      ['6,689', '+50 / turn']
+    );
+    expect(
+      'and a player it has no number for: what the empire makes a turn, as before',
+      withoutStore?.querySelector('.value')?.textContent,
+      '50 / turn'
+    );
+    expect(
+      'and a store that is not a number: what the empire makes a turn, as before',
+      notANumber?.querySelector('.value')?.textContent,
+      '50 / turn'
+    );
+    expect(
+      'a store with a loss a turn: the loss, signed, in the negative tone',
+      [
+        losing?.querySelector('.value')?.textContent,
+        losing?.querySelector('.detail')?.textContent,
+        losing?.classList.contains('negative'),
+      ],
+      ['12', '-3 / turn', true]
+    );
+
+    scope.dispose();
+  }
+
   // A plugin's yield with an icon the interface's art has no picture of (#1822): still its initial, not an empty
   //  picture, once the store has said it's not there.
   {
