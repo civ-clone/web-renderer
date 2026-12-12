@@ -102,6 +102,7 @@ import {
 } from '@civ-clone/ui-map-3d/yields';
 import highlightOf, { HighlightMesh } from '@civ-clone/ui-map-3d/highlight';
 import type { BorderMesh } from '@civ-clone/ui-map-3d/borders';
+import { TERRITORY_FILL_OPACITY } from '@civ-clone/ui-map/lib/territory';
 import { mergedBands } from '@civ-clone/ui-map-3d/workedSquares';
 import { BATTLE_LIGHT } from '@civ-clone/ui-map-3d/battleLights';
 import { FLY_OVER } from '@civ-clone/ui-map-3d/flyOver';
@@ -7000,6 +7001,12 @@ chooseMapTileset('square', '');
           Array.from({ length: points }).every(
             (_, point) => mesh.colours[point * 4] === 1
           ),
+          // Its tint, as solid as it says.
+          Array.from({ length: points }).some(
+            (_, point) =>
+              mesh.colours[point * 4 + 3] ===
+              Math.fround(TERRITORY_FILL_OPACITY)
+          ),
         ];
       };
 
@@ -7026,17 +7033,18 @@ chooseMapTileset('square', '');
     bordersSet.splice(0);
 
     expect(
-      'no borders given to the stage without territory; a city claiming land has its border drawn in its player’s colour, moved as its claim grows, and none once it’s gone',
+      'no borders given to the stage without territory; a city claiming land has its land tinted and its border drawn in its player’s colour, moved as its claim grows, and none once it’s gone',
       [
         noneBefore,
         quiet,
         (drawn as [number, boolean] | null)?.[1],
+        (drawn as [number, boolean, boolean] | null)?.[2],
         ((grown as [number, boolean])?.[0] ?? 0) >
           ((drawn as [number, boolean])?.[0] ?? 0),
         (grown as [number, boolean] | null)?.[1],
         gone,
       ],
-      [0, 0, true, true, true, null]
+      [0, 0, true, true, true, true, null]
     );
   }
 

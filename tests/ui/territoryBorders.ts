@@ -8,9 +8,20 @@ import { Call, fakeCanvas } from './lib/fakeCanvas';
 import './lib/grids';
 import './lib/artPacks';
 
-import Borders from '@civ-clone/ui-map/components/Map/Borders';
+import Borders, {
+  borderShapes,
+  fadeSteps,
+} from '@civ-clone/ui-map/components/Map/Borders';
 import { Ground } from '@civ-clone/ui-map-3d/terrain/ribbons';
-import { Territories, sideFacing } from '@civ-clone/ui-map/lib/territory';
+import {
+  CORNER_RADIUS,
+  CORNER_STEPS,
+  TERRITORY_FADE,
+  TERRITORY_FILL_OPACITY,
+  fadeAt,
+  Territories,
+  sideFacing,
+} from '@civ-clone/ui-map/lib/territory';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import World from '@civ-clone/ui-map/components/World';
 import { BORDER, borderOf, mergedBorders } from '@civ-clone/ui-map-3d/borders';
@@ -380,10 +391,8 @@ grids.forEach((grid) => {
       ),
     ],
     shapes =
-      grid === 'square'
-        ? painted().some(([name]) => name === 'fillRect')
-        : painted().some(([name]) => name === 'moveTo') &&
-          painted().some(([name]) => name === 'fill');
+      painted().some(([name]) => name === 'moveTo') &&
+      painted().some(([name]) => name === 'fill');
 
   (at(2, 2).city as any).territory.push({ x: 2, y: 4 });
   drawn.splice(0);
@@ -407,9 +416,29 @@ grids.forEach((grid) => {
         : [...expected].sort().filter((key) => redrawn.includes(key));
 
   expect(
-    `${grid}: the layer hidden and drawing nothing without territory; shown, drawn in the owner's colour, with territory; and a claim grown redraws the square claimed, those beside it and the city's, and on the square grid no others`,
-    [without, shown, colours, shapes, redrew],
-    [[false, 0, 0], true, ['#ff0000'], true, [...expected].sort()]
+    `${grid}: the layer hidden and drawing nothing without territory; shown, tinted, faded and bordered in the owner's colour, with territory; and a claim grown redraws the square claimed, those beside it and the city's, and on the square grid no others`,
+    [
+      without,
+      shown,
+      colours[0],
+      colours.length,
+      colours
+        .slice(1, -1)
+        .every((colour) => /^rgba\(255, 0, 0, 0\.\d+\)$/.test(colour)),
+      colours.at(-1),
+      shapes,
+      redrew,
+    ],
+    [
+      [false, 0, 0],
+      true,
+      'rgba(255, 0, 0, 0.2)',
+      2 + fadeSteps(1).length,
+      true,
+      '#ff0000',
+      true,
+      [...expected].sort(),
+    ]
   );
 });
 
@@ -442,17 +471,359 @@ grids.forEach((grid) => {
       (_, at) => merged.colours[at * 4 + 2]
     );
 
+  const tinted = band.fill.brightness.length,
+    faded = band.fade?.brightness.length ?? 0,
+    banded = band.band?.brightness.length ?? 0,
+    fade = band.fade?.brightness ?? new Float32Array();
+
+  // Held all round by blue too: tinted, with no band.
+  found(3, 3, blue, [
+    [3, 3] as [number, number],
+    ...world
+      .topology()
+      .directions()
+      .map((way) => world.topology().neighbour(3, 3, way) as [number, number]),
+  ]);
+  territories.update([{ x: 3, y: 3 }]);
+
+  const inland = borderOf(layout, ground, world.topology(), territories, 3, 3);
+
+  // Away from the corners, the fade's as solid, over the tint, as \`fadeAt\` says for how far it is in from the square's
+  //  nearest side: wholly within the line's width, and evenly less over the fade's.
+  const outline = layout.outline(3, 3),
+    positions = band.fade!.positions,
+    offBy = Array.from({ length: positions.length / 3 }, (_, at) => {
+      const point: [number, number] = [
+          positions[at * 3]!,
+          positions[at * 3 + 2]!,
+        ],
+        nearCorner = outline.some(
+          ([u, v]) =>
+            Math.hypot(point[0] - u, point[1] - v) <
+            BORDER.width * (CORNER_RADIUS + TERRITORY_FADE)
+        );
+
+      if (nearCorner) {
+        return null;
+      }
+
+      const depth = Math.min(
+          ...outline.map(([au, av], side) => {
+            const [bu, bv] = outline[(side + 1) % outline.length]!,
+              length = Math.hypot(bu - au, bv - av);
+
+            return Math.abs(
+              ((bu - au) * (point[1] - av) - (bv - av) * (point[0] - au)) /
+                length
+            );
+          })
+        ),
+        expected = fadeAt(
+          (depth - BORDER.width) / (BORDER.width * TERRITORY_FADE)
+        ),
+        over =
+          1 - (1 - TERRITORY_FILL_OPACITY) * (1 - band.fade!.brightness[at]!);
+
+      return Math.abs(over - expected);
+    });
+
   expect(
-    `${grid}: no band where no one holds the square; a band all round a square held alone, blue, as solid as it's bright`,
+    `${grid}: nothing where no one holds the square; a square held alone tinted, its colour fading in from its border over the tint, under a band all round, blue, the tint as solid as \`TERRITORY_FILL_OPACITY\`, the fade wholly solid at the border and none at its inner edge, the band as it's bright; one held all round tinted alone`,
     [
       none,
       band.colour,
-      points === band.brightness.length && points > 0,
-      alphas.every((alpha, at) => alpha === band.brightness[at]),
+      points === tinted + faded + banded &&
+        tinted > 0 &&
+        faded > 0 &&
+        banded > 0,
+      alphas
+        .slice(0, tinted)
+        .every((alpha) => alpha === Math.fround(TERRITORY_FILL_OPACITY)),
+      alphas
+        .slice(tinted, tinted + faded)
+        .every((alpha, at) => alpha === fade[at]),
+      Math.max(...fade),
+      Math.min(...fade),
+      offBy.filter((off) => off !== null).length > 8 &&
+        offBy.every((off) => off === null || off < 1e-3),
+      alphas
+        .slice(tinted + faded)
+        .every((alpha, at) => alpha === band.band!.brightness[at]),
       blues.every((value) => value === 1),
-      Math.max(...alphas) > 0,
+      inland?.fade ?? null,
+      inland?.band ?? null,
+      (inland?.fill.brightness.length ?? 0) > 0,
     ],
-    [null, [0, 0, 1], true, true, true, true]
+    [
+      null,
+      [0, 0, 1],
+      true,
+      true,
+      true,
+      1,
+      0,
+      true,
+      true,
+      true,
+      null,
+      null,
+      true,
+    ]
+  );
+});
+
+// An inward corner: 3,3 held with the squares round it, but not the one north-east, on the square grid. On
+//  both maps, 3,3 has no strip, but a rounded piece in its north-east corner joining the strips of the squares either
+//  side of it, no further from the corner than a strip is wide.
+{
+  const { world, found } = worldOf('square'),
+    territories = new Territories(world),
+    layout = groundLayoutFor({
+      width: world.width(),
+      height: world.height(),
+      topologyId: 'square',
+      wrapsY: false,
+    }),
+    ground: Ground = { at: () => 0.2, spacingU: 0.125, spacingV: 0.125 };
+
+  // Its own square and every one round it but the north-east.
+  found(3, 3, red, [
+    [2, 2],
+    [3, 2],
+    [2, 3],
+    [3, 3],
+    [4, 3],
+    [2, 4],
+    [3, 4],
+    [4, 4],
+  ]);
+  territories.update([]);
+
+  const corner = layout.outline(3, 3)[1]!,
+    piece = borderOf(layout, ground, world.topology(), territories, 3, 3)!
+      .band!,
+    farthest = Math.max(
+      ...Array.from({ length: piece.positions.length / 3 }, (_, at) =>
+        Math.hypot(
+          piece.positions[at * 3]! - corner[0],
+          piece.positions[at * 3 + 2]! - corner[1]
+        )
+      )
+    ),
+    shapes = borderShapes(
+      [
+        [0, 0],
+        [32, 0],
+        [32, 32],
+        [0, 32],
+      ],
+      new Set<number>(),
+      [1],
+      3,
+      6
+    ),
+    within = shapes
+      .flat()
+      .every(
+        ([x, y]) =>
+          Math.hypot(x - 32, y) <= 3 + 1e-9 &&
+          x >= -1e-9 &&
+          x <= 32 + 1e-9 &&
+          y >= -1e-9 &&
+          y <= 32 + 1e-9
+      );
+
+  expect(
+    'an inward corner: no strip, a rounded piece in the corner, no further from it than a strip is wide, on both maps',
+    [
+      territories.borders(3, 3),
+      territories.corners(3, 3),
+      farthest <= BORDER.width + 1e-5,
+      shapes.length,
+      within,
+    ],
+    [[], ['ne'], true, 1, true]
+  );
+}
+
+// A strip's corners rounded where two meet, inside the square: on the square grid's box, the strips along the north
+//  and east sides stop short of the corner they share, and the rounded pieces there run round a middle twice the
+//  strip's width in from both sides, so its outer edge is a quarter circle of that radius and its inner one of the
+//  radius less the strip's width, and the corner itself is left bare.
+{
+  const shapes = borderShapes(
+      [
+        [0, 0],
+        [32, 0],
+        [32, 32],
+        [0, 32],
+      ],
+      new Set([0, 1]),
+      [],
+      3,
+      6
+    ),
+    points = shapes.flat(),
+    from = ([x, y]: readonly [number, number]): number =>
+      Math.hypot(x - 26, y - 6),
+    pieces = shapes.slice(2);
+
+  expect(
+    'two strips meeting, their corner rounded inside the square, twice as round as a strip is wide, a strip wide all round it, the corner bare',
+    [
+      shapes.length,
+      points.every(
+        ([x, y]) => x >= -1e-9 && x <= 32 + 1e-9 && y >= -1e-9 && y <= 32 + 1e-9
+      ),
+      pieces.every(
+        ([a, b, c, d]) =>
+          Math.abs(from(a!) - 6) < 1e-9 &&
+          Math.abs(from(b!) - 6) < 1e-9 &&
+          Math.abs(from(c!) - 3) < 1e-9 &&
+          Math.abs(from(d!) - 3) < 1e-9
+      ),
+      points.some(([x, y]) => x === 32 && y === 0),
+    ],
+    [2 + CORNER_STEPS, true, true, false]
+  );
+}
+
+// The fade, on every grid's 2D shape: over the tint, the fade's steps and the line make every point inside the square
+//  as solid as the line, as one of the fade's steps, or as the tint, and nothing between or beyond, so no two pieces
+//  of it double up where they meet, round a rounded corner or an inward one; from the middle out toward each corner
+//  and each side's middle, never less solid the further out, but for the rounded corner's tip, left tinted alone.
+grids.forEach((grid) => {
+  const { world } = worldOf(grid),
+    tileset = mapTileset(grid),
+    projection = projectionFor(
+      tileset,
+      world,
+      { width: tileset.tile.width * 4, height: tileset.tile.height * 4 },
+      true
+    ),
+    { width, height } = projection.footprint(),
+    corners = (
+      projection.outline?.() ?? [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+      ]
+    ).map(([x, y]): [number, number] => [x * width, y * height]),
+    count = corners.length,
+    thickness = 3,
+    steps = fadeSteps(thickness),
+    // How many times `shape` winds round the point, signed, as a canvas fills a path (non-zero).
+    winding = (
+      [x, y]: readonly [number, number],
+      shape: readonly (readonly [number, number])[]
+    ): number =>
+      shape.reduce((turns, [ax, ay], at) => {
+        const [bx, by] = shape[(at + 1) % shape.length]!,
+          crosses =
+            ay > y !== by > y && x < ax + ((bx - ax) * (y - ay)) / (by - ay);
+
+        return crosses ? turns + (by > ay ? 1 : -1) : turns;
+      }, 0),
+    // Points two pieces of one path both cover: where they'd double up, or, wound opposite ways, cancel to a hole.
+    doubled: [number, number][] = [],
+    // Whether one path of `shapes` fills the point, as the canvas fills it: wound round it at all.
+    filled = (
+      point: readonly [number, number],
+      shapes: readonly (readonly (readonly [number, number])[])[]
+    ): boolean => {
+      const each = shapes.map((shape) => winding(point, shape));
+
+      if (each.filter((turns) => turns !== 0).length > 1) {
+        doubled.push([point[0], point[1]]);
+      }
+
+      return each.reduce((sum, turns) => sum + turns, 0) !== 0;
+    },
+    // Two sides bordered, meeting at corner 1, and an inward corner opposite, where the sides either side aren't.
+    bordered = new Set([0, 1]),
+    caps = [Math.floor(count / 2) + 1],
+    line = borderShapes(
+      corners,
+      bordered,
+      caps,
+      thickness,
+      thickness * CORNER_RADIUS
+    ),
+    layers = steps.map(({ depth, opacity }) => ({
+      opacity,
+      shapes: borderShapes(
+        corners,
+        bordered,
+        caps,
+        depth,
+        thickness * CORNER_RADIUS
+      ),
+    })),
+    solidity = (point: readonly [number, number]): number =>
+      filled(point, line)
+        ? 1
+        : 1 -
+          (1 - TERRITORY_FILL_OPACITY) *
+            layers.reduce(
+              (clear, { opacity, shapes }) =>
+                filled(point, shapes) ? clear * (1 - opacity) : clear,
+              1
+            ),
+    allowed = [
+      1,
+      TERRITORY_FILL_OPACITY,
+      ...steps.map((_, at) => fadeAt((steps.length - at - 0.5) / steps.length)),
+    ],
+    [cx, cy] = [width / 2, height / 2],
+    // From just off the middle to just inside each corner and each side's middle.
+    targets = corners.flatMap(([x, y], at): [number, number][] => {
+      const [nx, ny] = corners[(at + 1) % count]!;
+
+      return [
+        [x, y],
+        [(x + nx) / 2, (y + ny) / 2],
+      ];
+    }),
+    rays = targets.map(([tx, ty]) =>
+      Array.from({ length: 200 }, (_, at): [number, number] => {
+        const share = (at + 0.5) / 200;
+
+        return [cx + (tx - cx) * share * 0.999, cy + (ty - cy) * share * 0.999];
+      }).map(solidity)
+    ),
+    // And every pixel centre over the square.
+    sampled = [
+      ...rays.flat(),
+      ...Array.from({ length: Math.ceil(height) }, (_, y) =>
+        Array.from({ length: Math.ceil(width) }, (_, x) =>
+          solidity([x + 0.5, y + 0.5])
+        )
+      ).flat(),
+    ];
+
+  expect(
+    `${grid}: the fade's steps and the line make each point as solid as the line, a step or the tint, never doubled up or cancelled, and no less solid further out`,
+    [
+      sampled.every((value) =>
+        allowed.some((step) => Math.abs(step - value) < 1e-9)
+      ),
+      rays.every(
+        (ray, at) =>
+          // Toward the rounded corner, out to where it's rounded.
+          at === 2 ||
+          ray.every(
+            (value, step) => step === 0 || value >= ray[step - 1]! - 1e-9
+          )
+      ),
+      Math.abs(rays[2]!.at(-1)! - TERRITORY_FILL_OPACITY) < 1e-9,
+      allowed.every((step) =>
+        sampled.some((value) => Math.abs(step - value) < 1e-9)
+      ),
+      steps.every(({ depth }, at) => at === 0 || depth < steps[at - 1]!.depth),
+      doubled.length,
+    ],
+    [true, true, true, true, true, 0]
   );
 });
 
@@ -508,7 +879,12 @@ grids.forEach((grid) => {
     const { world: pair, found: settle } = worldOf(grid),
       { calls: drawnCalls, canvas: pairCanvas } = fakeCanvas(0, 0),
       pairLayer = new Borders(pair, 2, mapTileset(grid).tile, pairCanvas),
+      pairContext = pairCanvas.getContext('2d') as any,
       topology = pair.topology();
+
+    Object.defineProperty(pairContext, 'fillStyle', {
+      set: (value: string) => void drawnCalls.push(['fillStyle', value]),
+    });
 
     // Every square held, but 3,3's neighbour one way: so 3,3 is bordered on that side alone.
     const away = topology.edgeDirections()[0]!,
@@ -527,9 +903,29 @@ grids.forEach((grid) => {
     drawnCalls.splice(0);
     pairLayer.renderTile(pair.get(3, 3));
 
-    const points = drawnCalls
-        .filter(([name]) => name === 'moveTo' || name === 'lineTo')
-        .map(([, x, y]) => [x, y] as number[]),
+    // The strips: four-cornered shapes drawn in the owner's own colour, not its tint or a rounded piece.
+    const strips: number[][][] = [];
+    let style = '';
+
+    drawnCalls.forEach(([name, ...args]) => {
+      if (name === 'fillStyle') {
+        style = args[0];
+      }
+
+      if (style !== '#ff0000') {
+        return;
+      }
+
+      if (name === 'moveTo') {
+        strips.push([args]);
+      }
+
+      if (name === 'lineTo') {
+        strips.at(-1)!.push(args);
+      }
+    });
+
+    const points = strips.filter((strip) => strip.length === 4).flat(),
       tileset = mapTileset(grid),
       shape = projectionFor(
         tileset,
