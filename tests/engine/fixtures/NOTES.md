@@ -886,3 +886,11 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
 - **Nothing else moves:** every checksum, state hash, DTO hash, count and random-call count is as it was. Each
   player's first Palace now raises `palace:changed`, which only sends cities, and the patches aren't in the
   checksums. `client-transcript.json` passes unchanged and isn't re-recorded.
+
+## Accepted change: a person's routes go only by what they have discovered (#396)
+
+- **Rules (1296 → 1297 at every checkpoint):** simple-world-path 0.1.5 adds `RouteKnowledge`, with one rule,
+  `simple-world-path:route-knowledge/discovered`, for players with a person's client.
+- **Nothing else moves:** every checksum, state hash, DTO hash, count and random-call count is as it was. Every seat
+  here is a computer player, whose routes still know the whole map, and a search asks the rule once, so their play is
+  unchanged.

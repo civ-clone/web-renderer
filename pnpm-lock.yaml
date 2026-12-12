@@ -438,7 +438,7 @@ importers:
         version: https://codeload.github.com/civ-clone/simple-world-generator/tar.gz/15a7fdc268702f605c7fd38c21dda6e438658790
       '@civ-clone/simple-world-path':
         specifier: github:civ-clone/simple-world-path
-        version: https://codeload.github.com/civ-clone/simple-world-path/tar.gz/7b90e1b99728685dd5618aba3da69ea63d162ed9
+        version: https://codeload.github.com/civ-clone/simple-world-path/tar.gz/4f444d744bfe0f703a9cc5096cc4870cffcef2ef
       '@civ-clone/ui-assets':
         specifier: workspace:*
         version: link:packages/assets
@@ -3001,9 +3001,9 @@ packages:
     resolution: {gitHosted: true, tarball: https://codeload.github.com/civ-clone/simple-world-generator/tar.gz/15a7fdc268702f605c7fd38c21dda6e438658790}
     version: 0.1.6
 
-  '@civ-clone/simple-world-path@https://codeload.github.com/civ-clone/simple-world-path/tar.gz/7b90e1b99728685dd5618aba3da69ea63d162ed9':
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/civ-clone/simple-world-path/tar.gz/7b90e1b99728685dd5618aba3da69ea63d162ed9}
-    version: 0.1.4
+  '@civ-clone/simple-world-path@https://codeload.github.com/civ-clone/simple-world-path/tar.gz/4f444d744bfe0f703a9cc5096cc4870cffcef2ef':
+    resolution: {gitHosted: true, tarball: https://codeload.github.com/civ-clone/simple-world-path/tar.gz/4f444d744bfe0f703a9cc5096cc4870cffcef2ef}
+    version: 0.1.5
 
   '@civ-clone/worker-transport@0.1.2':
     resolution: {integrity: sha512-FM5Em9cRRIQh20rbaaLAjFKekcvrnae8ettVQgSr9HItyKPFfKHmWpeNgaSuADowHjrSNnngKylSaBKQ8X4tVQ==}
@@ -7330,7 +7330,7 @@ snapshots:
       '@civ-clone/library-government': 0.1.2
       '@civ-clone/library-science': 0.1.1
       '@civ-clone/library-unit': 0.1.15
-      '@civ-clone/simple-world-path': https://codeload.github.com/civ-clone/simple-world-path/tar.gz/7b90e1b99728685dd5618aba3da69ea63d162ed9
+      '@civ-clone/simple-world-path': https://codeload.github.com/civ-clone/simple-world-path/tar.gz/4f444d744bfe0f703a9cc5096cc4870cffcef2ef
     transitivePeerDependencies:
       - encoding
       - supports-color
@@ -9695,9 +9695,13 @@ snapshots:
       '@civ-clone/core-world-generator': 0.1.11
       '@civ-clone/library-world': 0.1.0
 
-  '@civ-clone/simple-world-path@https://codeload.github.com/civ-clone/simple-world-path/tar.gz/7b90e1b99728685dd5618aba3da69ea63d162ed9':
+  '@civ-clone/simple-world-path@https://codeload.github.com/civ-clone/simple-world-path/tar.gz/4f444d744bfe0f703a9cc5096cc4870cffcef2ef':
     dependencies:
+      '@civ-clone/core-ai-client': 0.1.3
       '@civ-clone/core-city': 0.1.27
+      '@civ-clone/core-client': 0.1.4
+      '@civ-clone/core-game': 0.1.20
+      '@civ-clone/core-player-world': 0.1.14
       '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-terrain': 0.1.4
       '@civ-clone/core-unit': 0.1.35
