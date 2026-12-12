@@ -29,7 +29,11 @@ import {
   clearBoth,
 } from '@civ-clone/civ2-diplomacy/lib/flags';
 import Civilization from '@civ-clone/core-civilization/Civilization';
-import { JuliusCaesar } from '@civ-clone/civ2-civilization/Leaders';
+import {
+  AlexanderTheGreat,
+  JuliusCaesar,
+  Shaka,
+} from '@civ-clone/civ2-civilization/Leaders';
 import { Fundamentalism } from '@civ-clone/civ2-government/Governments';
 import PlayerTradeRates from '@civ-clone/core-trade-rate/PlayerTradeRates';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
@@ -74,7 +78,11 @@ import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { stubView } from './lib/view';
 import { talksGroup } from '@civ-clone/ui-client/lib/talksMenu';
+import { DIALOGUE } from '@civ-clone/civ2-diplomacy/lib/talks';
+import Denunciation from '@civ-clone/civ2-diplomacy/Dialogues/Denunciation';
 import Dialogue from '@civ-clone/core-diplomacy/Negotiation/Dialogue';
+import { reconstituteData } from '@civ-clone/core-data-client/reconstituteData';
+import { standalone } from '@civ-clone/ui-worker-client/Client/refs';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { interactionLabel } from '@civ-clone/ui-client/lib/interactionLabels';
@@ -253,9 +261,15 @@ const run = async (): Promise<void> => {
 
   // Another computer player to talk to, in contact with the person.
   const computerPlayer = (CivilizationType: new () => Civilization): Player => {
-    const player = add();
+    const player = add(),
+      [LeaderType] = defaultGame.leaders.getByCivilization(CivilizationType);
 
     player.setCivilization(new CivilizationType());
+
+    // Led, as every player in a game is, so the talks can name the leader (#1948).
+    if (LeaderType !== undefined) {
+      player.civilization().setLeader(new LeaderType());
+    }
 
     // Added once the rules are in, as a player joining a game is.
     if (defaultGame.playerResearch.getBy('player', player).length === 0) {
@@ -798,21 +812,29 @@ const run = async (): Promise<void> => {
   // Every step of every meeting above is worded: none falls back to its class name.
   await i18next.init({ ...i18nOptions, lng: 'en' });
   await import('../ui/lib/strings');
+  // The civilizations' and leaders' names: Civilization's, then Civilization II's own, as a Civ2 game loads them. The
+  //  computer players are led, as in a game, so their leaders' names render.
+  them.civilization().setLeader(new AlexanderTheGreat());
+  third.civilization().setLeader(new Shaka());
+  await import('../../translations/civ1-civilization/en');
+  await import('../../translations/civ2-civilization/en');
   await import('../../translations/civ1-diplomacy/en');
   await import('../../translations/civ2-diplomacy/en');
 
-  const plain = (step: any): any => ({
-      _: step.constructor.name,
-      __: inheritance(step),
-      kind: typeof step.kind === 'function' ? step.kind() : undefined,
-      key: typeof step.key === 'function' ? step.key() : undefined,
-      by: typeof step.by === 'function' ? { id: step.by()?.id() } : undefined,
-      proposal:
-        typeof step.proposal === 'function'
-          ? plain(step.proposal())
-          : undefined,
-    }),
-    unworded = [
+  // Each step as the page is sent it (`ChoicePrompt`'s `standalone`), so its players carry their civilization and
+  //  leader and every interpolation renders (#1948).
+  const plain = (step: any): any =>
+      reconstituteData(step.toPlainObject(standalone)),
+    // A label that fell back to its class name or to nothing, or with a placeholder left in it or one that rendered
+    //  empty (a doubled space, or a space before a full stop).
+    unworded = (label: string, value: any): boolean =>
+      label === value._ ||
+      label === '' ||
+      label.includes('{{') ||
+      label.includes('  ') ||
+      label.includes(' .') ||
+      /\$t\(/.test(label),
+    words = [
       ...new Set(
         [
           ...negotiations.flatMap((negotiation) => negotiation.interactions()),
@@ -835,6 +857,27 @@ const run = async (): Promise<void> => {
                 defaultGame.rules
               )
           ),
+          // Out of patience (#1943), and nuclear weapons after the greeting (#1945), by civ2-diplomacy's own keys.
+          ...[
+            DIALOGUE.patience,
+            DIALOGUE.patienceAlly,
+            DIALOGUE.nuclearWeapons,
+            `${DIALOGUE.yourNukes}.1`,
+            `${DIALOGUE.yourNukes}.2`,
+          ].map(
+            (key) => new Dialogue(them, key, negotiations[0], defaultGame.rules)
+          ),
+          // A betrayal held against us (#1944).
+          ...[DIALOGUE.notoriousBig, DIALOGUE.notoriousSmall].map(
+            (key) =>
+              new Denunciation(
+                them,
+                key,
+                third,
+                negotiations[0],
+                defaultGame.rules
+              )
+          ),
         ]
           .map((step: any) => {
             const value = plain(step),
@@ -845,15 +888,15 @@ const run = async (): Promise<void> => {
                 value.proposal?.by?.id === us.id(),
               label = interactionLabel(value, own, answer);
 
-            return label === value._ || label === ''
-              ? `${stepName(step)}${value.key ? ` ${value.key}` : ''}`
+            return unworded(label, value)
+              ? `${stepName(step)}${value.key ? ` ${value.key}` : ''}: ${label}`
               : null;
           })
           .filter((name): name is string => name !== null)
       ),
     ];
 
-  expect('every step of the talks is worded', unworded, []);
+  expect('every step of the talks is worded', words, []);
 
   finished = true;
 };
