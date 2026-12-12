@@ -17,7 +17,7 @@ export type TerritoryWorld = {
   ): { city: Pick<City, 'player' | 'territory'> | null };
   height(): number;
   tiles(): readonly Coordinate[];
-  topology(): Pick<Topology, 'edgeDirections' | 'neighbour'>;
+  topology(): Pick<Topology, 'directions' | 'edgeDirections' | 'neighbour'>;
   width(): number;
 };
 
@@ -32,6 +32,59 @@ export type Point = readonly [number, number];
  *  whose middle is most nearly that way. How a grid's direction to a neighbour is matched to the side of a square's
  *  outline it shares with it, whatever the grid, as each map lays its squares out.
  */
+/**
+ * How solid the tint over each square a player holds is, in their colour, on both maps: a fifth, so the land shows
+ *  through it.
+ */
+export const TERRITORY_FILL_OPACITY = 0.2;
+
+/** How many straight steps a border's rounded corner is drawn in, on both maps. */
+export const CORNER_STEPS = 4;
+
+/**
+ * Which corner of the polygon `corners` points the way from `centre` to `toward`: the one most nearly that way. How a
+ *  grid's direction to a square that meets this one only at a corner is matched to that corner.
+ */
+export const cornerFacing = (
+  corners: readonly Point[],
+  [cx, cy]: Point,
+  [tx, ty]: Point
+): number => {
+  const toward = Math.hypot(tx - cx, ty - cy) || 1;
+  let best = 0,
+    bestCosine = -Infinity;
+
+  corners.forEach(([x, y], at) => {
+    const cosine =
+      ((x - cx) * (tx - cx) + (y - cy) * (ty - cy)) /
+      ((Math.hypot(x - cx, y - cy) || 1) * toward);
+
+    if (cosine > bestCosine + 1e-9) {
+      best = at;
+      bestCosine = cosine;
+    }
+  });
+
+  return best;
+};
+
+/**
+ * `colour` (`#rgb` or `#rrggbb`, as a civilization's colours are) as solid as `opacity` says, for a canvas: grey, so
+ *  something's seen, for a colour written any other way.
+ */
+export const withOpacity = (colour: string, opacity: number): string => {
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colour.trim())?.[1],
+    full =
+      hex === undefined
+        ? '808080'
+        : hex.length === 3
+        ? [...hex].map((digit) => digit + digit).join('')
+        : hex,
+    [r, g, b] = [0, 2, 4].map((at) => parseInt(full.slice(at, at + 2), 16));
+
+  return `rgba(${r}, ${g}, ${b}, ${opacity})`;
+};
+
 export const sideFacing = (
   corners: readonly Point[],
   [cx, cy]: Point,
@@ -125,6 +178,35 @@ export class Territories {
   }
 
   /**
+   * The ways from the square at `x`, `y` to the squares that meet it only at a corner (none on the hexagonal grid) that
+   *  another player holds, or no one does: where, if the squares either side of that corner are its holder's too, its
+   *  border turns an inward corner. None for a square no one holds.
+   */
+  corners(x: number, y: number): Direction[] {
+    const owner = this.ownerOf(x, y);
+
+    if (owner === null) {
+      return [];
+    }
+
+    const topology = this.#world.topology(),
+      edges = topology.edgeDirections();
+
+    return topology.directions().filter((direction) => {
+      if (edges.includes(direction)) {
+        return false;
+      }
+
+      const neighbour = topology.neighbour(x, y, direction);
+
+      return (
+        neighbour === null ||
+        this.ownerOf(neighbour[0], neighbour[1])?.id !== owner.id
+      );
+    });
+  }
+
+  /**
    * Reads the cities on `squares` again: the squares whose owner changed, among what each changed city claimed before
    *  and claims now. The first time, every city in the world is read, wherever it is.
    */
@@ -188,7 +270,10 @@ export class Territories {
       });
   }
 
-  /** `squares` and those across an edge from each, each once: those whose borders a change of owner on them moves. */
+  /**
+   * `squares` and those beside each, across an edge or meeting it at a corner, each once: those whose borders, and the
+   *  inward corners they turn, a change of owner on them moves.
+   */
   around(squares: readonly Coordinate[]): Coordinate[] {
     const topology = this.#world.topology(),
       found = new Map<string, Coordinate>(),
@@ -204,7 +289,7 @@ export class Territories {
 
     squares.forEach(({ x, y }) => {
       add(x, y);
-      topology.edgeDirections().forEach((direction) => {
+      topology.directions().forEach((direction) => {
         const neighbour = topology.neighbour(x, y, direction);
 
         if (neighbour !== null) {

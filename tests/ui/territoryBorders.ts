@@ -8,9 +8,15 @@ import { Call, fakeCanvas } from './lib/fakeCanvas';
 import './lib/grids';
 import './lib/artPacks';
 
-import Borders from '@civ-clone/ui-map/components/Map/Borders';
+import Borders, {
+  borderShapes,
+} from '@civ-clone/ui-map/components/Map/Borders';
 import { Ground } from '@civ-clone/ui-map-3d/terrain/ribbons';
-import { Territories, sideFacing } from '@civ-clone/ui-map/lib/territory';
+import {
+  TERRITORY_FILL_OPACITY,
+  Territories,
+  sideFacing,
+} from '@civ-clone/ui-map/lib/territory';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import World from '@civ-clone/ui-map/components/World';
 import { BORDER, borderOf, mergedBorders } from '@civ-clone/ui-map-3d/borders';
@@ -380,10 +386,8 @@ grids.forEach((grid) => {
       ),
     ],
     shapes =
-      grid === 'square'
-        ? painted().some(([name]) => name === 'fillRect')
-        : painted().some(([name]) => name === 'moveTo') &&
-          painted().some(([name]) => name === 'fill');
+      painted().some(([name]) => name === 'moveTo') &&
+      painted().some(([name]) => name === 'fill');
 
   (at(2, 2).city as any).territory.push({ x: 2, y: 4 });
   drawn.splice(0);
@@ -407,9 +411,15 @@ grids.forEach((grid) => {
         : [...expected].sort().filter((key) => redrawn.includes(key));
 
   expect(
-    `${grid}: the layer hidden and drawing nothing without territory; shown, drawn in the owner's colour, with territory; and a claim grown redraws the square claimed, those beside it and the city's, and on the square grid no others`,
+    `${grid}: the layer hidden and drawing nothing without territory; shown, tinted and bordered in the owner's colour, with territory; and a claim grown redraws the square claimed, those beside it and the city's, and on the square grid no others`,
     [without, shown, colours, shapes, redrew],
-    [[false, 0, 0], true, ['#ff0000'], true, [...expected].sort()]
+    [
+      [false, 0, 0],
+      true,
+      ['rgba(255, 0, 0, 0.2)', '#ff0000'],
+      true,
+      [...expected].sort(),
+    ]
   );
 });
 
@@ -442,19 +452,150 @@ grids.forEach((grid) => {
       (_, at) => merged.colours[at * 4 + 2]
     );
 
+  const tinted = band.fill.brightness.length,
+    banded = band.band?.brightness.length ?? 0;
+
+  // Held all round by blue too: tinted, with no band.
+  found(3, 3, blue, [
+    [3, 3] as [number, number],
+    ...world
+      .topology()
+      .directions()
+      .map((way) => world.topology().neighbour(3, 3, way) as [number, number]),
+  ]);
+  territories.update([{ x: 3, y: 3 }]);
+
+  const inland = borderOf(layout, ground, world.topology(), territories, 3, 3);
+
   expect(
-    `${grid}: no band where no one holds the square; a band all round a square held alone, blue, as solid as it's bright`,
+    `${grid}: nothing where no one holds the square; a square held alone tinted, under a band all round, blue, the tint as solid as \`TERRITORY_FILL_OPACITY\`, the band as it's bright; one held all round tinted alone`,
     [
       none,
       band.colour,
-      points === band.brightness.length && points > 0,
-      alphas.every((alpha, at) => alpha === band.brightness[at]),
+      points === tinted + banded && tinted > 0 && banded > 0,
+      alphas
+        .slice(0, tinted)
+        .every((alpha) => alpha === Math.fround(TERRITORY_FILL_OPACITY)),
+      alphas
+        .slice(tinted)
+        .every((alpha, at) => alpha === band.band!.brightness[at]),
       blues.every((value) => value === 1),
-      Math.max(...alphas) > 0,
+      inland?.band ?? null,
+      (inland?.fill.brightness.length ?? 0) > 0,
     ],
-    [null, [0, 0, 1], true, true, true, true]
+    [null, [0, 0, 1], true, true, true, true, null, true]
   );
 });
+
+// An inward corner: 3,3 held with the squares round it, but not the one north-east, on the square grid. On
+//  both maps, 3,3 has no strip, but a rounded piece in its north-east corner joining the strips of the squares either
+//  side of it, no further from the corner than a strip is wide.
+{
+  const { world, found } = worldOf('square'),
+    territories = new Territories(world),
+    layout = groundLayoutFor({
+      width: world.width(),
+      height: world.height(),
+      topologyId: 'square',
+      wrapsY: false,
+    }),
+    ground: Ground = { at: () => 0.2, spacingU: 0.125, spacingV: 0.125 };
+
+  // Its own square and every one round it but the north-east.
+  found(3, 3, red, [
+    [2, 2],
+    [3, 2],
+    [2, 3],
+    [3, 3],
+    [4, 3],
+    [2, 4],
+    [3, 4],
+    [4, 4],
+  ]);
+  territories.update([]);
+
+  const corner = layout.outline(3, 3)[1]!,
+    piece = borderOf(layout, ground, world.topology(), territories, 3, 3)!
+      .band!,
+    farthest = Math.max(
+      ...Array.from({ length: piece.positions.length / 3 }, (_, at) =>
+        Math.hypot(
+          piece.positions[at * 3]! - corner[0],
+          piece.positions[at * 3 + 2]! - corner[1]
+        )
+      )
+    ),
+    shapes = borderShapes(
+      [
+        [0, 0],
+        [32, 0],
+        [32, 32],
+        [0, 32],
+      ],
+      new Set<number>(),
+      [1],
+      3
+    ),
+    within = shapes
+      .flat()
+      .every(
+        ([x, y]) =>
+          Math.hypot(x - 32, y) <= 3 + 1e-9 &&
+          x >= -1e-9 &&
+          x <= 32 + 1e-9 &&
+          y >= -1e-9 &&
+          y <= 32 + 1e-9
+      );
+
+  expect(
+    'an inward corner: no strip, a rounded piece in the corner, no further from it than a strip is wide, on both maps',
+    [
+      territories.borders(3, 3),
+      territories.corners(3, 3),
+      farthest <= BORDER.width + 1e-5,
+      shapes.length,
+      within,
+    ],
+    [[], ['ne'], true, 1, true]
+  );
+}
+
+// A strip's corners rounded where two meet, inside the square: on the square grid's box, the strips along the north
+//  and east sides stop short of the corner they share, and the rounded piece there keeps a strip's width from where
+//  they meet, so its outer edge is a quarter circle of that width, and the corner itself is left bare.
+{
+  const shapes = borderShapes(
+      [
+        [0, 0],
+        [32, 0],
+        [32, 32],
+        [0, 32],
+      ],
+      new Set([0, 1]),
+      [],
+      3
+    ),
+    points = shapes.flat(),
+    middle: [number, number] = [29, 3];
+
+  expect(
+    'two strips meeting, their corner rounded inside the square, a strip wide all round it, the corner bare',
+    [
+      shapes.length,
+      points.every(
+        ([x, y]) => x >= -1e-9 && x <= 32 + 1e-9 && y >= -1e-9 && y <= 32 + 1e-9
+      ),
+      shapes[2]!
+        .slice(1)
+        .every(
+          ([x, y]) =>
+            Math.abs(Math.hypot(x - middle[0], y - middle[1]) - 3) < 1e-9
+        ),
+      points.some(([x, y]) => x === 32 && y === 0),
+    ],
+    [3, true, true, false]
+  );
+}
 
 // A band along one side alone is as wide all along it, its inner edge ending on the square's sides either side of it,
 //  so it stays inside the square and the bands of two squares along a straight border meet along their shared side
@@ -508,7 +649,12 @@ grids.forEach((grid) => {
     const { world: pair, found: settle } = worldOf(grid),
       { calls: drawnCalls, canvas: pairCanvas } = fakeCanvas(0, 0),
       pairLayer = new Borders(pair, 2, mapTileset(grid).tile, pairCanvas),
+      pairContext = pairCanvas.getContext('2d') as any,
       topology = pair.topology();
+
+    Object.defineProperty(pairContext, 'fillStyle', {
+      set: (value: string) => void drawnCalls.push(['fillStyle', value]),
+    });
 
     // Every square held, but 3,3's neighbour one way: so 3,3 is bordered on that side alone.
     const away = topology.edgeDirections()[0]!,
@@ -527,9 +673,29 @@ grids.forEach((grid) => {
     drawnCalls.splice(0);
     pairLayer.renderTile(pair.get(3, 3));
 
-    const points = drawnCalls
-        .filter(([name]) => name === 'moveTo' || name === 'lineTo')
-        .map(([, x, y]) => [x, y] as number[]),
+    // The strips: four-cornered shapes drawn in the owner's own colour, not its tint or a rounded piece.
+    const strips: number[][][] = [];
+    let style = '';
+
+    drawnCalls.forEach(([name, ...args]) => {
+      if (name === 'fillStyle') {
+        style = args[0];
+      }
+
+      if (style !== '#ff0000') {
+        return;
+      }
+
+      if (name === 'moveTo') {
+        strips.push([args]);
+      }
+
+      if (name === 'lineTo') {
+        strips.at(-1)!.push(args);
+      }
+    });
+
+    const points = strips.filter((strip) => strip.length === 4).flat(),
       tileset = mapTileset(grid),
       shape = projectionFor(
         tileset,
