@@ -16,6 +16,7 @@ import { Ground } from '@civ-clone/ui-map-3d/terrain/ribbons';
 import {
   CORNER_RADIUS,
   CORNER_STEPS,
+  TERRITORY_FADE,
   TERRITORY_FILL_OPACITY,
   fadeAt,
   Territories,
@@ -487,6 +488,45 @@ grids.forEach((grid) => {
 
   const inland = borderOf(layout, ground, world.topology(), territories, 3, 3);
 
+  // Away from the corners, the fade's as solid, over the tint, as \`fadeAt\` says for how far it is in from the square's
+  //  nearest side: wholly within the line's width, and evenly less over the fade's.
+  const outline = layout.outline(3, 3),
+    positions = band.fade!.positions,
+    offBy = Array.from({ length: positions.length / 3 }, (_, at) => {
+      const point: [number, number] = [
+          positions[at * 3]!,
+          positions[at * 3 + 2]!,
+        ],
+        nearCorner = outline.some(
+          ([u, v]) =>
+            Math.hypot(point[0] - u, point[1] - v) <
+            BORDER.width * (CORNER_RADIUS + TERRITORY_FADE)
+        );
+
+      if (nearCorner) {
+        return null;
+      }
+
+      const depth = Math.min(
+          ...outline.map(([au, av], side) => {
+            const [bu, bv] = outline[(side + 1) % outline.length]!,
+              length = Math.hypot(bu - au, bv - av);
+
+            return Math.abs(
+              ((bu - au) * (point[1] - av) - (bv - av) * (point[0] - au)) /
+                length
+            );
+          })
+        ),
+        expected = fadeAt(
+          (depth - BORDER.width) / (BORDER.width * TERRITORY_FADE)
+        ),
+        over =
+          1 - (1 - TERRITORY_FILL_OPACITY) * (1 - band.fade!.brightness[at]!);
+
+      return Math.abs(over - expected);
+    });
+
   expect(
     `${grid}: nothing where no one holds the square; a square held alone tinted, its colour fading in from its border over the tint, under a band all round, blue, the tint as solid as \`TERRITORY_FILL_OPACITY\`, the fade wholly solid at the border and none at its inner edge, the band as it's bright; one held all round tinted alone`,
     [
@@ -504,6 +544,8 @@ grids.forEach((grid) => {
         .every((alpha, at) => alpha === fade[at]),
       Math.max(...fade),
       Math.min(...fade),
+      offBy.filter((off) => off !== null).length > 8 &&
+        offBy.every((off) => off === null || off < 1e-3),
       alphas
         .slice(tinted + faded)
         .every((alpha, at) => alpha === band.band!.brightness[at]),
@@ -512,7 +554,21 @@ grids.forEach((grid) => {
       inland?.band ?? null,
       (inland?.fill.brightness.length ?? 0) > 0,
     ],
-    [null, [0, 0, 1], true, true, true, 1, 0, true, true, null, null, true]
+    [
+      null,
+      [0, 0, 1],
+      true,
+      true,
+      true,
+      1,
+      0,
+      true,
+      true,
+      true,
+      null,
+      null,
+      true,
+    ]
   );
 });
 
@@ -657,17 +713,33 @@ grids.forEach((grid) => {
     count = corners.length,
     thickness = 3,
     steps = fadeSteps(thickness),
-    inside = (
+    // How many times `shape` winds round the point, signed, as a canvas fills a path (non-zero).
+    winding = (
       [x, y]: readonly [number, number],
       shape: readonly (readonly [number, number])[]
-    ): boolean =>
-      shape.reduce((odd, [ax, ay], at) => {
-        const [bx, by] = shape[(at + 1) % shape.length]!;
+    ): number =>
+      shape.reduce((turns, [ax, ay], at) => {
+        const [bx, by] = shape[(at + 1) % shape.length]!,
+          crosses =
+            ay > y !== by > y && x < ax + ((bx - ax) * (y - ay)) / (by - ay);
 
-        return ay > y !== by > y && x < ax + ((bx - ax) * (y - ay)) / (by - ay)
-          ? !odd
-          : odd;
-      }, false),
+        return crosses ? turns + (by > ay ? 1 : -1) : turns;
+      }, 0),
+    // Points two pieces of one path both cover: where they'd double up, or, wound opposite ways, cancel to a hole.
+    doubled: [number, number][] = [],
+    // Whether one path of `shapes` fills the point, as the canvas fills it: wound round it at all.
+    filled = (
+      point: readonly [number, number],
+      shapes: readonly (readonly (readonly [number, number])[])[]
+    ): boolean => {
+      const each = shapes.map((shape) => winding(point, shape));
+
+      if (each.filter((turns) => turns !== 0).length > 1) {
+        doubled.push([point[0], point[1]]);
+      }
+
+      return each.reduce((sum, turns) => sum + turns, 0) !== 0;
+    },
     // Two sides bordered, meeting at corner 1, and an inward corner opposite, where the sides either side aren't.
     bordered = new Set([0, 1]),
     caps = [Math.floor(count / 2) + 1],
@@ -689,15 +761,13 @@ grids.forEach((grid) => {
       ),
     })),
     solidity = (point: readonly [number, number]): number =>
-      line.some((shape) => inside(point, shape))
+      filled(point, line)
         ? 1
         : 1 -
           (1 - TERRITORY_FILL_OPACITY) *
             layers.reduce(
               (clear, { opacity, shapes }) =>
-                shapes.some((shape) => inside(point, shape))
-                  ? clear * (1 - opacity)
-                  : clear,
+                filled(point, shapes) ? clear * (1 - opacity) : clear,
               1
             ),
     allowed = [
@@ -722,10 +792,18 @@ grids.forEach((grid) => {
         return [cx + (tx - cx) * share * 0.999, cy + (ty - cy) * share * 0.999];
       }).map(solidity)
     ),
-    sampled = rays.flat();
+    // And every pixel centre over the square.
+    sampled = [
+      ...rays.flat(),
+      ...Array.from({ length: Math.ceil(height) }, (_, y) =>
+        Array.from({ length: Math.ceil(width) }, (_, x) =>
+          solidity([x + 0.5, y + 0.5])
+        )
+      ).flat(),
+    ];
 
   expect(
-    `${grid}: the fade's steps and the line make each point as solid as the line, a step or the tint, never doubled up, and no less solid further out`,
+    `${grid}: the fade's steps and the line make each point as solid as the line, a step or the tint, never doubled up or cancelled, and no less solid further out`,
     [
       sampled.every((value) =>
         allowed.some((step) => Math.abs(step - value) < 1e-9)
@@ -743,8 +821,9 @@ grids.forEach((grid) => {
         sampled.some((value) => Math.abs(step - value) < 1e-9)
       ),
       steps.every(({ depth }, at) => at === 0 || depth < steps[at - 1]!.depth),
+      doubled.length,
     ],
-    [true, true, true, true, true]
+    [true, true, true, true, true, 0]
   );
 });
 

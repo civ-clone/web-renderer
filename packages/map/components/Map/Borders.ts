@@ -401,7 +401,16 @@ export const borderShapes = (
       ),
     ]);
 
-  return [...strips, ...rounded, ...inward];
+  // All wound the same way round, so where any two meet in the one path they fill (non-zero) rather than cancel.
+  return [...strips, ...rounded, ...inward].map((shape) =>
+    shape.reduce((area, [x, y], at) => {
+      const [nx, ny] = shape[(at + 1) % shape.length]!;
+
+      return area + x * ny - nx * y;
+    }, 0) < 0
+      ? shape.reverse()
+      : shape
+  );
 };
 
 export default Borders;
