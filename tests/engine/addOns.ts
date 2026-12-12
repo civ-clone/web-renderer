@@ -904,9 +904,31 @@ if (scenario === 'classes') {
     // --- civ.one's own build -----------------------------------------------------------------------------------------
 
     expect(
-      'civ.one has no add-on yet, and nothing waiting',
-      [pluginSets.addOns, pluginSets.also],
-      [[], []]
+      'civ.one has Natural Wonders and Religion, each offered for every set, with the glue that waits on each',
+      [
+        pluginSets.addOns.map(({ id, sets }) => [id, sets]),
+        pluginSets.also.map(({ name, when }) => [name, when]),
+      ],
+      [
+        ['natural-wonders', 'religion'].map((id) => [
+          id,
+          ['civ1', 'civ1-enhanced', 'civ2', 'civ2-enhanced'],
+        ]),
+        [
+          [
+            '@civ-clone/natural-wonders-civ1-earth',
+            ['@civ-clone/natural-wonders', '@civ-clone/civ1-earth-generator'],
+          ],
+          [
+            '@civ-clone/natural-wonders-civ2-earth',
+            ['@civ-clone/natural-wonders', '@civ-clone/civ2-earth-generator'],
+          ],
+          [
+            '@civ-clone/natural-wonders-religion',
+            ['@civ-clone/natural-wonders', '@civ-clone/religion'],
+          ],
+        ],
+      ]
     );
     expect(
       'so each of its sets is played as itself',
