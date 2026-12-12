@@ -113,6 +113,8 @@ import overlayMesh, {
   roomOf,
   rowAround,
   soup,
+  NATURAL_WONDER_MODEL_SCALE,
+  VOLCANO_MODEL_CRATER,
 } from '@civ-clone/ui-map-3d/overlay/overlayMesh';
 import {
   CROPS,
@@ -965,6 +967,89 @@ if (share(2)) {
         { length: volcano.positions.length / 3 },
         (_, at) => volcano.positions[at * 3 + 1]!
       );
+
+    // A set's model of a volcano, as the realistic set's Krakatoa is: its origin at its waterline, its crater at its
+    //  middle, its rim its highest point (`VOLCANO_MODEL_CRATER`). Its fire in the crater, its tongues within the rim,
+    //  their feet on the crater's floor, and its smoke rising from the rim, embers with it.
+    {
+      const krakatoaModel = {
+          id: 'krakatoa',
+          min: [-46, -3, -43] as const,
+          max: [46, 20, 43] as const,
+        },
+        laid = soup();
+
+      laidOn(
+        overlayFor(onLand(['FixtureVolcano'], 'Ocean'), [])!,
+        { ...sea, naturalWonderModel: () => krakatoaModel },
+        laid
+      );
+
+      const points = (
+          { positions, colours }: { positions: number[]; colours: number[] },
+          ember: boolean
+        ) =>
+          Array.from({ length: positions.length / 3 }, (_, at) => ({
+            at: positions.slice(at * 3, at * 3 + 3),
+            colour: colours.slice(at * 4, at * 4 + 4),
+          })).filter(({ colour }) => (colour[3] === 1) === ember),
+        flames = points(laid.fire, false),
+        embers = points(laid.fire, true),
+        [cu, cv] = sea.centre,
+        { across, deep } = VOLCANO_MODEL_CRATER,
+        rim = (across / 2) * NATURAL_WONDER_MODEL_SCALE,
+        // How far each tongue reaches from the crater's middle: its foot's, and half its width and its bend past that.
+        reach = flames.map(
+          ({ at: [u, , v], colour: [wide] }) =>
+            Math.hypot(u! - cu, v! - cv) + wide! * (0.5 + FLAME.bend)
+        );
+
+      expect(
+        "a set's model of a volcano: its fire in its crater, at its middle, within its rim, on its floor; its smoke rising from its rim, embers with it",
+        [
+          flames.length > 0,
+          Math.max(...reach) <= rim + 1e-9,
+          flames.every(
+            ({ at: [, y] }) =>
+              Math.abs(y! - (20 - deep) * NATURAL_WONDER_MODEL_SCALE) < 1e-9
+          ),
+          laid.smoke.positions.length > 0 &&
+            Math.abs(laid.smoke.positions[1]! - 0.2) < 1e-9 &&
+            Math.hypot(
+              laid.smoke.positions[0]! - cu,
+              laid.smoke.positions[2]! - cv
+            ) < 1e-9,
+          embers.length > 0,
+        ],
+        [true, true, true, true, true]
+      );
+
+      // On land, its foot on the land under it: its fire as far under its smoke's foot as the crater's deep.
+      const onLandLaid = soup();
+
+      laidOn(
+        overlayFor(onLand(['FixtureVolcano']), [])!,
+        { ...flat, naturalWonderModel: () => krakatoaModel },
+        onLandLaid
+      );
+
+      const landFlames = points(onLandLaid.fire, false),
+        smokeFoot = onLandLaid.smoke.positions[1]!;
+
+      expect(
+        "a set's model of a volcano on land: its fire on its crater's floor, under its smoke's foot on its rim",
+        [
+          landFlames.length > 0,
+          smokeFoot > 0.2,
+          landFlames.every(
+            ({ at: [, y] }) =>
+              Math.abs(y! - (smokeFoot - deep * NATURAL_WONDER_MODEL_SCALE)) <
+              1e-9
+          ),
+        ],
+        [true, true, true]
+      );
+    }
 
     expect(
       "a plugin's natural wonder at sea stands in the water, a set's model of it at the surface; with no room, its smallest north of the middle; a smaller look on a smaller site",

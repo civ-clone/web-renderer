@@ -2609,7 +2609,8 @@ Landmark buildings replace ordinary lots near the middle:
     while any of it is in sight, as one with swaying plants is.
   - **Factories** (#1932's follow-up): each of a factory's chimneys smokes, a smaller plume (`FACTORY_SMOKE`, 0.3)
     from just over its top, without embers, laid only where all of it keeps clear of the city's landmarks
-    (`plumeClearOf`). **Krakatoa**'s smoke is a plume too (a `plume` part of its look, or over a set's model's top).
+    (`plumeClearOf`). **Krakatoa**'s smoke is a plume too (a `plume` part of its look, or from a set's model's
+    crater, where its fire burns: `VOLCANO_MODEL_CRATER`).
 - **We Love the King Day:** banners.
   - **As built** (`packages/map-3d/overlay/celebration.ts`): flags on some of the city's roofs, laid with the land as
     its buildings are (`overlayMesh.ts`'s `city`), so each stays on its roof however the lots are laid out, and goes
@@ -2918,7 +2919,10 @@ doesn't know, a cairn.
   so a unit at the middle stands in it, and the square's roads, specials and hut are drawn where they would be, under or
   on it; its fields give way to it. The land under it is levelled (above), so it's buried only at its rim, where the
   land rises to the peaks beside it. The look is still needed, as it's what says the feature's a natural wonder. Each
-  set's laid again once it's loaded, as its Wonders are (`Land#growWith`).
+  set's laid again once it's loaded, as its Wonders are (`Land#growWith`). A volcano's model has a crater at its middle,
+  its rim its highest point (`VOLCANO_MODEL_CRATER`: 11 m across and 3.5 m deep, as the realistic set makes Krakatoa's):
+  the map lays a fire in it, its flames filling it and rising a little over its rim, and the volcano's smoke from it,
+  so the model has neither.
 - **On the debug page** (`map3d-debug.html?naturalWonders=1`), each shape is laid out about the middle, as the specials
   are, with a unit on each: the volcano on land and at sea, and the peak smallest and largest too, each by the name the
   realistic set made for civ.one gives its model (`MountFuji`), so with that set loaded (`models=`, its manifest's

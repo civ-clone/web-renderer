@@ -5982,6 +5982,13 @@ const crowdedNaturalWonder = (
 export const NATURAL_WONDER_MODEL_SCALE = 1 / 100;
 
 /**
+ * A set's model of a volcano's crater, as models-realistic-cc0 makes Krakatoa's, in metres as the model is: at its
+ *  middle, its rim the model's highest point, `across` wide and `deep`. The map lays its fire in it, its flames
+ *  rising `above` its rim, and its smoke from it, so the model has neither.
+ */
+export const VOLCANO_MODEL_CRATER = { across: 11, deep: 3.5, above: 2.5 };
+
+/**
  * A set's model of a natural wonder (`naturalWonder`), drawn `NATURAL_WONDER_MODEL_SCALE` as big, as its set makes it
  *  to fill its square: its box's middle on the square's, facing north (its front, +z, south), its foot, its height 0,
  *  on the lowest of the land under it (but no lower than the water's surface), the rest of the land rising into it; or `afloat`, its origin, its waterline, at
@@ -6038,14 +6045,25 @@ const naturalWonder = (layer: Layer, overlay: SquareOverlay): Site | null => {
   if (model !== null) {
     const site = layNaturalWonderModel(layer, model, afloat);
 
-    // A volcano's smoke rising from the top of its model, as from the built-in set's (`naturalWonders.ts`), as high
-    //  again as its model's as wide as the square's own look of it is.
+    // A volcano's fire in its model's crater, at its middle, its rim its highest point (`VOLCANO_MODEL_CRATER`), and
+    //  its smoke rising from it, as from the built-in set's (`naturalWonders.ts`), as high again as its model's as wide
+    //  as the square's own look of it is.
     if (natural.shape === 'volcano') {
       const plume = NATURAL_WONDER_PARTS.volcano.find(
           ({ shape }) => shape === 'plume'
         ),
         [, top] = model.max,
-        low = afloat ? 0 : Math.max(0, siteGround(layer, site).low);
+        low = afloat ? 0 : Math.max(0, siteGround(layer, site).low),
+        { across, deep, above } = VOLCANO_MODEL_CRATER,
+        scale = NATURAL_WONDER_MODEL_SCALE;
+
+      // Its tongues within the crater's rim, however they lick and flicker (`flameExtent`), and over it as high as
+      //  `above` (`FLAME.tallest`).
+      layer.flame(
+        [site.at[0], low + (top - deep) * scale, site.at[1]],
+        ((across / 2) * scale) / flameExtent(),
+        ((deep + above) * scale) / FLAME.tallest
+      );
 
       if (plume !== undefined) {
         layer.plume(
