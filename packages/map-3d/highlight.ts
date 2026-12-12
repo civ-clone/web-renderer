@@ -264,15 +264,18 @@ export const bandOf = (
               ? offSegment([u, v], corner, corners[(at + 1) % count]!)
               : Infinity
           ),
-          // In a rounded corner, as far in as from its outer curve.
+          // In a rounded corner, between the ways out from its middle to where its curve meets each side, as far in as
+          //  from its outer curve.
           ...middles.map(({ at, middle: [mu, mv] }) => {
             const [pu, pv] = inwards[previous(at)]!,
               [nu, nv] = inwards[at]!,
-              [du, dv] = [u - mu, v - mv];
+              [du, dv] = [u - mu, v - mv],
+              turn = pu * nv - pv * nu,
+              within =
+                (-pu * dv + pv * du) * turn >= 0 &&
+                (du * -nv + dv * nu) * turn >= 0;
 
-            return du * -pu + dv * -pv >= 0 && du * -nu + dv * -nv >= 0
-              ? Math.max(0, width - Math.hypot(du, dv))
-              : Infinity;
+            return within ? Math.max(0, width - Math.hypot(du, dv)) : Infinity;
           }),
           // In an inward piece, as far from its corner.
           ...caps.map((at) => {

@@ -28,11 +28,6 @@ type Claim = { player: Player; squares: string[]; signature: string };
 export type Point = readonly [number, number];
 
 /**
- * Which side of the polygon `corners` (from corner `i` to the next) faces the way from `centre` to `toward`: the one
- *  whose middle is most nearly that way. How a grid's direction to a neighbour is matched to the side of a square's
- *  outline it shares with it, whatever the grid, as each map lays its squares out.
- */
-/**
  * How solid the tint over each square a player holds is, in their colour, on both maps: a fifth, so the land shows
  *  through it.
  */
@@ -85,6 +80,11 @@ export const withOpacity = (colour: string, opacity: number): string => {
   return `rgba(${r}, ${g}, ${b}, ${opacity})`;
 };
 
+/**
+ * Which side of the polygon `corners` (from corner `i` to the next) faces the way from `centre` to `toward`: the one
+ *  whose middle is most nearly that way. How a grid's direction to a neighbour is matched to the side of a square's
+ *  outline it shares with it, whatever the grid, as each map lays its squares out.
+ */
 export const sideFacing = (
   corners: readonly Point[],
   [cx, cy]: Point,

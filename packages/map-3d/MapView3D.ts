@@ -2806,8 +2806,8 @@ export class MapView3D implements MapRenderer {
   }
 
   // The borders (`borders.ts`, #1975) laid again where they may have moved: on the squares whose owner changed and those
-  //  across an edge from them, those taken that may have been seen or lost to sight since (one with no band, or one no
-  //  longer seen), and those whose land changed;
+  //  beside them, across an edge or a corner, those taken that may have been seen or lost to sight since (one with no
+  //  band, or one no longer seen), and those whose land changed;
   //  everywhere, for a world replaced. Then drawn, all as one. A game without territory goes no further than reading
   //  the cities on the squares taken.
   #bordersChanged(

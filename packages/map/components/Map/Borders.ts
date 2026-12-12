@@ -341,11 +341,17 @@ export const borderShapes = (
           ...arc(mitre(at), thickness, [-px, -py], [-nx, -ny]),
         ];
       }),
+    // An inward piece reaches as far along each side as the strips it joins do: they're cut along those sides, so on
+    //  a corner that isn't square, further than they're wide.
     inward = caps.map((at): Point[] => [
       corners[at]!,
       ...arc(
         corners[at]!,
-        thickness,
+        thickness /
+          (Math.abs(
+            alongs[previous(at)]![0] * alongs[at]![1] -
+              alongs[previous(at)]![1] * alongs[at]![0]
+          ) || 1),
         [-alongs[previous(at)]![0], -alongs[previous(at)]![1]],
         alongs[at]!
       ),
