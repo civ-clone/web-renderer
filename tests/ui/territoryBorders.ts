@@ -456,8 +456,9 @@ grids.forEach((grid) => {
   );
 });
 
-// A band along one side alone runs that side's whole length, its inner edge straight in from both ends, so the bands of
-//  two squares along a straight border meet without a notch between them, on both maps.
+// A band along one side alone is as wide all along it, its inner edge ending on the square's sides either side of it,
+//  so it stays inside the square and the bands of two squares along a straight border meet along their shared side
+//  without a notch between them, on both maps.
 grids.forEach((grid) => {
   const layout = groundLayoutFor({
       width: 8,
@@ -478,6 +479,16 @@ grids.forEach((grid) => {
         : [-u, -v];
     })(),
     mesh = bandOf(layout, ground, 3, 3, [0], BORDER),
+    // Where the band's inner edge ends at the corner `at`: along the outline toward `towards`, `BORDER.width` in.
+    endsAt = (at: number, towards: number): [number, number] => {
+      const [pu, pv] = corners[at]!,
+        [qu, qv] = corners[towards]!,
+        span = Math.hypot(qu - pu, qv - pv),
+        [du, dv] = [(qu - pu) / span, (qv - pv) / span],
+        reach = BORDER.width / (du * nu + dv * nv);
+
+      return [pu + du * reach, pv + dv * reach];
+    },
     has = (u: number, v: number) =>
       Array.from({ length: mesh.positions.length / 3 }).some(
         (_, at) =>
@@ -486,16 +497,13 @@ grids.forEach((grid) => {
       );
 
   expect(
-    `${grid}: a 3D band along one side runs its whole length, straight in from each end`,
-    [
-      has(au + nu * BORDER.width, av + nv * BORDER.width),
-      has(bu + nu * BORDER.width, bv + nv * BORDER.width),
-    ],
+    `${grid}: a 3D band along one side ends on the sides either side of it`,
+    [has(...endsAt(0, corners.length - 1)), has(...endsAt(1, 2))],
     [true, true]
   );
 
-  // On the 2D map, a shape (not the square grid's box, drawn as rectangles) bordered on one side alone: its strip as
-  //  long inside as along the side.
+  // On the 2D map, a shape (not the square grid's box, drawn as rectangles) bordered on one side alone: its strip
+  //  `thickness` (a scale step and a half) wide, its inner corners along the shape's sides from the side's.
   if (grid !== 'square') {
     const { world: pair, found: settle } = worldOf(grid),
       { calls: drawnCalls, canvas: pairCanvas } = fakeCanvas(0, 0),
@@ -520,20 +528,47 @@ grids.forEach((grid) => {
     pairLayer.renderTile(pair.get(3, 3));
 
     const points = drawnCalls
-      .filter(([name]) => name === 'moveTo' || name === 'lineTo')
-      .map(([, x, y]) => [x, y] as number[]);
+        .filter(([name]) => name === 'moveTo' || name === 'lineTo')
+        .map(([, x, y]) => [x, y] as number[]),
+      tileset = mapTileset(grid),
+      shape = projectionFor(
+        tileset,
+        pair,
+        { width: tileset.tile.width * 2, height: tileset.tile.height * 2 },
+        true
+      ),
+      { width: across, height: down } = shape.footprint(),
+      outlined = shape.outline!().map(([x, y]) => [x * across, y * down]),
+      // The ways the shape's sides run, each a unit long.
+      sideWays = outlined.map(([ax, ay], at) => {
+        const [bx, by] = outlined[(at + 1) % outlined.length]!,
+          span = Math.hypot(bx! - ax!, by! - ay!);
+
+        return [(bx! - ax!) / span, (by! - ay!) / span];
+      }),
+      // Whether `to` is within a pixel of a line through `from` along one of the shape's sides: drawn at whole pixels.
+      alongASide = (from: number[], to: number[]) =>
+        sideWays.some(
+          ([wx, wy]) => offLine(to, from, [from[0]! + wx!, from[1]! + wy!]) <= 1
+        ),
+      // How far `point` is from the line through `a` and `b`.
+      offLine = (point: number[], a: number[], b: number[]) =>
+        Math.abs(
+          (b[0]! - a[0]!) * (a[1]! - point[1]!) -
+            (a[0]! - point[0]!) * (b[1]! - a[1]!)
+        ) / Math.hypot(b[0]! - a[0]!, b[1]! - a[1]!);
 
     expect(
-      `${grid}: a strip on one side alone is as long inside as along the side`,
+      `${grid}: a strip on one side alone is as wide all along it, its inner corners along the shape's sides, to the pixel`,
       points.length >= 4 &&
         Array.from({ length: points.length / 4 }).every((_, at) => {
           const [a, b, c, d] = points.slice(at * 4, at * 4 + 4);
 
           return (
-            Math.abs(
-              Math.hypot(b![0]! - a![0]!, b![1]! - a![1]!) -
-                Math.hypot(c![0]! - d![0]!, c![1]! - d![1]!)
-            ) < 1e-6
+            Math.abs(offLine(c!, a!, b!) - 3) <= 1 &&
+            Math.abs(offLine(d!, a!, b!) - 3) <= 1 &&
+            alongASide(b!, c!) &&
+            alongASide(a!, d!)
           );
         }),
       true

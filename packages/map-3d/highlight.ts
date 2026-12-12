@@ -103,7 +103,8 @@ export const bandOf = (
     }),
     // A ring of corners `depth` in from the outline, each where the bands along its two sides meet, so it's `depth` in
     //  from each: the outline itself, `RINGS` between, and the band's inner edge. Where only one of a corner's sides has
-    //  a band, straight in from that side, so the band runs the side's whole length and meets its neighbour's square on.
+    //  a band, along the side that has none, as far as puts it `depth` in from the side that has, so the band stays
+    //  inside the square and meets its neighbour's along their shared side.
     ring = (depth: number): Point[] =>
       corners.map(([u, v], at): Point => {
         const before = (at + corners.length - 1) % corners.length,
@@ -112,9 +113,15 @@ export const bandOf = (
           mitre = 1 + pu * nu + pv * nv;
 
         if (!along(before) || !along(at)) {
-          const [wu, wv] = along(at) ? [nu, nv] : [pu, pv];
+          const [ou, ov] = along(at)
+              ? corners[before]!
+              : corners[(at + 1) % corners.length]!,
+            length = Math.hypot(ou - u, ov - v) || 1,
+            [du, dv] = [(ou - u) / length, (ov - v) / length],
+            [wu, wv] = along(at) ? [nu, nv] : [pu, pv],
+            reach = depth / (du * wu + dv * wv || 1);
 
-          return [u + wu * depth, v + wv * depth];
+          return [u + du * reach, v + dv * reach];
         }
 
         return [

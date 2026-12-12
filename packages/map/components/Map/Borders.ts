@@ -156,17 +156,24 @@ export class Borders extends Map {
           ? [nx, ny]
           : [-nx, -ny];
       }),
-      // Each corner `thickness` in: where the strips along its two sides meet, where both have one; otherwise straight
-      //  in from the side that has, so the strip runs its whole length and meets the next square's square on.
+      // Each corner `thickness` in: where the strips along its two sides meet, where both have one; otherwise along the
+      //  side that has none, as far as puts it `thickness` in from the side that has, so the strip stays inside the
+      //  square and meets the next square's strip along their shared edge.
       inner = corners.map(([x, y], at): Point => {
         const before = (at + corners.length - 1) % corners.length,
           [px, py] = inwards[before]!,
           [nx, ny] = inwards[at]!;
 
         if (!bordered.has(before) || !bordered.has(at)) {
-          const [wx, wy] = bordered.has(at) ? [nx, ny] : [px, py];
+          const [ox, oy] = bordered.has(at)
+              ? corners[before]!
+              : corners[(at + 1) % corners.length]!,
+            length = Math.hypot(ox - x, oy - y) || 1,
+            [ux, uy] = [(ox - x) / length, (oy - y) / length],
+            [wx, wy] = bordered.has(at) ? [nx, ny] : [px, py],
+            along = thickness / (ux * wx + uy * wy || 1);
 
-          return [x + wx * thickness, y + wy * thickness];
+          return [x + ux * along, y + uy * along];
         }
 
         const mitre = 1 + px * nx + py * ny;
@@ -177,6 +184,9 @@ export class Borders extends Map {
         ];
       });
 
+    // Each point at a whole pixel of the square's own, so a square is drawn the same pixels wherever it lands on the
+    //  canvas, as a scroll or a region redrawn needs: a point on a diamond's edge falls exactly on pixel centres, which
+    //  rounding error would otherwise put one side or the other of by where the square is.
     context.beginPath();
     sides.forEach((side) => {
       const next = (side + 1) % corners.length;
@@ -184,8 +194,8 @@ export class Borders extends Map {
       [corners[side]!, corners[next]!, inner[next]!, inner[side]!].forEach(
         ([x, y], index) =>
           index === 0
-            ? context.moveTo(offsetX + x, offsetY + y)
-            : context.lineTo(offsetX + x, offsetY + y)
+            ? context.moveTo(offsetX + Math.round(x), offsetY + Math.round(y))
+            : context.lineTo(offsetX + Math.round(x), offsetY + Math.round(y))
       );
       context.closePath();
     });
