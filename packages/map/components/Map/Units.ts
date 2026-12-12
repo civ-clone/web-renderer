@@ -5,6 +5,7 @@ import renderUnit, {
   drawUnitStatus,
 } from '@civ-clone/ui-assets/lib/renderUnit';
 import { Reach } from '../../lib/projection';
+import unitShown from '../../lib/unitShown';
 
 export class Units extends Map implements IMap {
   #activeUnit: Unit | null = null;
@@ -40,9 +41,7 @@ export class Units extends Map implements IMap {
       return;
     }
 
-    const unit = [...units].sort(
-        (a: Unit, b: Unit): number => b.defence?.value - a.defence?.value
-      )[0]!,
+    const unit = unitShown(units, null, tile.isWater && !tile.city)!,
       stacked = units.length > 1,
       image = this.renderUnit(unit, stacked),
       [anchorX, anchorY] = this.anchor();

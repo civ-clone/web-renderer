@@ -384,10 +384,10 @@ const run = async (): Promise<void> => {
       plainEnemy = enemyObjects[enemyRef['#ref']];
 
     expect(
-      "another player's unit goes as what it is, where, whose, and its hit points, for its bar",
+      "another player's unit goes as what it is, where, whose, whether it's aboard a ship at sea (#1962), and its hit points, for its bar",
       [Object.keys(plainEnemy).sort(), plainEnemy.hitPoints],
       [
-        ['_', '__', 'hitPoints', 'id', 'player', 'tile'],
+        ['_', '__', 'aboard', 'hitPoints', 'id', 'player', 'tile'],
         { current: 7, max: 10 },
       ]
     );

@@ -37,6 +37,7 @@
     "./lib/overview": "./lib/overview.ts",
     "./lib/reducedMotion": "./lib/reducedMotion.ts",
     "./lib/supportedTopologies": "./lib/supportedTopologies.ts",
+    "./lib/unitShown": "./lib/unitShown.ts",
     "./lib/viewport": "./lib/viewport.ts",
     "./MapPortal": "./MapPortal.ts",
     "./MapRenderer": "./MapRenderer.ts",

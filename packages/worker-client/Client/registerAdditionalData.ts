@@ -2,6 +2,7 @@
 //  its worker rules (#865). Imported by `DataTransferClient` for its side effect, as registering them used to be part
 //  of evaluating that file; `register` does it once however often it is called.
 
+import aboard from '../AdditionalData/aboard';
 import actionResult from '../AdditionalData/actionResult';
 import age from '../AdditionalData/age';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
@@ -20,6 +21,7 @@ export const register = (): void => {
   registered = true;
 
   additionalDataRegistryInstance.register(
+    aboard(),
     actionResult(),
     age(),
     queueHeld(),

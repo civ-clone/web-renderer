@@ -156,7 +156,7 @@ export class Minimap3D {
         if (tile.city) {
           dots.push([u, v, coloursOf(tile.city.player)[0], 2.2]);
         } else if ((tile.units ?? []).length > 0) {
-          const top = unitOnTop(tile.units, null);
+          const top = unitOnTop(tile.units, null, tile.isWater);
 
           if (top !== null) {
             dots.push([u, v, coloursOf(top.player)[0], 1.4]);
