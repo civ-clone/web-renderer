@@ -80,6 +80,12 @@ export const civilopediaKinds = new Registry<CivilopediaKindEntry>(
       90,
       (name) => t(`${name}.name`, { defaultValue: name, ns: 'world' }),
     ],
+    // The yields (#1276), by the words the effects say them in.
+    [
+      'yield',
+      95,
+      (name) => t(`Civilopedia.class.${name}`, { defaultValue: name }),
+    ],
     ['concept', 100, undefined],
   ] as [string, number, ((name: string) => string) | undefined][]
 ).forEach(([id, order, name]) =>

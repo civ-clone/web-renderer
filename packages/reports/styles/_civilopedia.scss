@@ -96,3 +96,21 @@
     padding-left: 1.25rem;
   }
 }
+
+// A name that opens its entry (#1232), as a city's improvement does on the city screen: read as the name it is, in
+//  its row's own type, and as a link once the pointer or the keyboard is on it.
+button.entry-link {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  margin: 0;
+  padding: 0;
+  text-align: start;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}

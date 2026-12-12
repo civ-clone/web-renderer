@@ -19,6 +19,7 @@ import Civilopedia, {
   loadCivilopedia,
 } from '@civ-clone/ui-reports/components/Civilopedia';
 import Transport from '@civ-clone/ui-client/Transport';
+import entryLink from '@civ-clone/ui-reports/components/lib/entryLink';
 import CityBuildUnavailableWindow, {
   reasons,
 } from '@civ-clone/ui-reports/components/CityBuildUnavailableWindow';
@@ -648,6 +649,95 @@ const run = async (): Promise<void> => {
     [3, null]
   );
 
+  // A name that opens its entry (#1232): a button, without asking for the Civilopedia (a city screen mustn't have the
+  //  worker build it); once it's loaded, a button only where there's an entry among the kinds asked for (found by class
+  //  name), and the name alone where there's none; and a button clicked that finds none becomes the name alone.
+  {
+    const asked: string[] = [],
+      linkTransport = {
+        request: async (request: { channel(): string }) => {
+          asked.push(request.channel());
+
+          return request.channel() === 'getCivilopedia'
+            ? entries
+            : requirements;
+        },
+      } as any,
+      tags = (holder: HTMLElement): string[] =>
+        Array.from(holder.children).map((child) => child.tagName),
+      before = document.createElement('div');
+
+    before.append(
+      entryLink(linkTransport, 'Shrine', ['improvement'], 'Shrine')
+    );
+    await wait();
+
+    const unasked = [...asked];
+
+    (before.firstElementChild as HTMLElement).click();
+    await wait();
+    await wait();
+
+    const clicked = tags(before),
+      after = document.createElement('div');
+
+    after.append(
+      entryLink(linkTransport, 'Musketman', ['unit'], 'Musketman'),
+      entryLink(linkTransport, 'Shrine', ['improvement'], 'Shrine')
+    );
+
+    // Closing the entry it opened puts focus back on it (#1232).
+    const link = after.firstElementChild as HTMLButtonElement;
+    let refocused = false;
+
+    // linkedom keeps no focus: what's asked is that it's given back.
+    link.focus = () => {
+      refocused = true;
+    };
+
+    // In the window it's drawn in: the city screen.
+    const screen = document.createElement('dialog');
+
+    screen.className = 'window';
+    screen.append(after);
+    document.body.append(screen);
+    link.click();
+    await wait();
+    await wait();
+
+    const openedWindow = Civilopedia.open(linkTransport),
+      openedKey = openedWindow
+        .element()
+        .querySelector('.entry-name')?.textContent;
+
+    openedWindow.close();
+    await wait();
+
+    const refocusedAlone = refocused;
+
+    // Not where a window has opened over its own since (a production choice).
+    refocused = false;
+    link.click();
+    await wait();
+    await wait();
+
+    const over = document.createElement('dialog');
+
+    over.className = 'window';
+    document.body.append(over);
+    Civilopedia.open(linkTransport).close();
+    await wait();
+    over.remove();
+
+    screen.remove();
+
+    expect(
+      'a name links to its entry where there is one, and is plain text where there isn’t, without asking for it to draw',
+      [unasked, clicked, tags(after), openedKey, refocusedAlone, refocused],
+      [[], ['SPAN'], ['BUTTON', 'SPAN'], 'Musketman', true, false]
+    );
+  }
+
   // In a game, an entry says only what applies to the player now (#1310), asked each time it's shown, with a button for
   //  every case; with no answer (no one playing, or a transport that doesn't know the request) it says every case.
   const asked: string[] = [],
@@ -1092,6 +1182,116 @@ const run = async (): Promise<void> => {
     expect("a kind that can't name a translation is refused", refused, true);
 
     scope.dispose();
+  }
+
+  // The yields' entries (#1276): a yield of its own, and one within it with words of its own (Corruption), each linked
+  //  from the effects that name it under its own key, never the advance its class name is also (Trade); one within it
+  //  with no words (a building's upkeep in gold) is left to its group's, which lists what changes it.
+  {
+    const upkeep = {
+        class: 'CityImprovementMaintenanceGold',
+        name: 'CityImprovementMaintenanceGold',
+        entry: false,
+        yield: 'Gold',
+      },
+      faith = { class: 'Faith', name: 'Faith', entry: true, yield: 'Faith' },
+      yieldEntries = [
+        entry('Trade', 'advance'),
+        entry('FaithConcept', 'concept', { name: 'Faith' }),
+        entry('Faith', 'concept'),
+        entry('Temple', 'improvement', {
+          effects: [
+            { type: 'upkeep', yield: upkeep, value: 1 },
+            {
+              type: 'yield_percent',
+              yield: {
+                class: 'Corruption',
+                name: 'Corruption',
+                entry: false,
+                yield: 'Trade',
+              },
+              value: -0.5,
+              of: 'total',
+            },
+          ],
+        }),
+        entry('Colossus', 'wonder', {
+          effects: [
+            {
+              type: 'yield_percent',
+              yield: {
+                class: 'Trade',
+                name: 'Trade',
+                entry: false,
+                yield: 'Trade',
+              },
+              value: 0.5,
+              of: 'base',
+            },
+            { type: 'yield_percent', yield: faith, value: 1, of: 'base' },
+            {
+              type: 'yield_percent',
+              yield: {
+                class: 'Devotion',
+                name: 'Devotion',
+                entry: false,
+                yield: 'Faith',
+                yieldEntry: 'FaithConcept',
+              },
+              value: 1,
+              of: 'base',
+            },
+          ],
+        }),
+        ...[
+          ['Gold', 'Gold'],
+          ['CityImprovementMaintenanceGold', 'Gold'],
+          ['Corruption', 'Trade'],
+          ['Trade', 'Trade'],
+        ].map(([name, group]) =>
+          entry(`Yield-${name}`, 'yield', { name, yield: group })
+        ),
+      ],
+      loaded = await loadCivilopedia({
+        request: async (request: { channel(): string }) =>
+          request.channel() === 'getCivilopedia' ? yieldEntries : [],
+      } as any),
+      page = (key: string): string =>
+        entryHtml(loaded.entries.get(key)!, loaded);
+
+    expect(
+      'the yields with words of their own have entries, the rest are left to their group’s',
+      Array.from(loaded.entries.values())
+        .filter(({ kind }) => kind === 'yield')
+        .map(({ key }) => key),
+      ['Yield-Gold', 'Yield-Corruption', 'Yield-Trade']
+    );
+    expect(
+      'an effect links each yield to its entry, or its group’s, and Trade to the yield, not the advance',
+      [links(page('Temple')), links(page('Colossus'))],
+      [
+        ['Yield-Corruption', 'Yield-Gold'],
+        ['Yield-Trade', 'Faith', 'FaithConcept'],
+      ]
+    );
+    expect(
+      'and a plugin’s yield with an entry of its own is linked to that once, as a yield within it is',
+      page('Colossus').match(/<a /g)?.length,
+      3
+    );
+    expect(
+      'a yield’s page says what it is, and what changes it, a yield within it with no entry of its own included',
+      [
+        text(page('Yield-Gold')),
+        text(page('Yield-Trade')),
+        links(page('Yield-Corruption')),
+      ],
+      [
+        'GoldYieldWhat fills your treasury.Changed byTemple',
+        'TradeYieldWhat a city’s squares bring in, for your rates to split into Gold, Luxuries and Science.Changed byColossus',
+        ['Temple'],
+      ]
+    );
   }
 
   finished = true;

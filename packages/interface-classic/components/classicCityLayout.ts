@@ -40,6 +40,7 @@ import Transport from '@civ-clone/ui-client/Transport';
 import Unit from '@civ-clone/ui-hud/components/Unit';
 import UnitSelectionWindow from './UnitSelectionWindow';
 import { h } from '@civ-clone/ui-widgets/lib/html';
+import entryLink from '@civ-clone/ui-reports/components/lib/entryLink';
 import { drawCitySections } from '@civ-clone/ui-city/components/lib/citySections';
 import instanceOf from '@civ-clone/ui-client/lib/instanceOf';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
@@ -158,6 +159,7 @@ const renderBuild = (
   },
   renderImprovements = (
     city: CityData,
+    transport: Transport,
     sellImprovement: (
       improvement: CityImprovement,
       saleValue: SpendCost
@@ -179,7 +181,13 @@ const renderBuild = (
             '<div class="improvement"></div>',
             s(
               '<span class="name"></span>',
-              s(`<span>${getLabelForBuildableEntity(improvement)}</span>`),
+              // Its name opens its Civilopedia entry (#1232).
+              entryLink(
+                transport,
+                improvement._,
+                ['improvement', 'wonder'],
+                getLabelForBuildableEntity(improvement)
+              ),
               ...city.yields
                 .filter(
                   (
@@ -287,7 +295,7 @@ const renderBuild = (
           renderSupportedUnits(city)
         ),
         renderMap(portal, city, transport, readOnly),
-        renderImprovements(city, sellImprovement, readOnly)
+        renderImprovements(city, transport, sellImprovement, readOnly)
       ),
       s(
         '<div class="bottom-row"></div>',

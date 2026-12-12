@@ -1,5 +1,6 @@
 import Civilopedia, {
   entryHtml,
+  entryNamed,
   loadCivilopedia,
   drawYieldIcons,
 } from '@civ-clone/ui-reports/components/Civilopedia';
@@ -20,13 +21,7 @@ export const entryDetails = (
   kinds: CivilopediaKind[]
 ): Promise<HTMLElement | null> =>
   loadCivilopedia(transport).then((data) => {
-    const keyed = data.entries.get(name),
-      entry =
-        keyed !== undefined && kinds.includes(keyed.kind)
-          ? keyed
-          : Array.from(data.entries.values()).find(
-              (entry) => entry.name === name && kinds.includes(entry.kind)
-            );
+    const entry = entryNamed(data, name, kinds);
 
     if (entry === undefined) {
       return null;

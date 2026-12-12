@@ -88,10 +88,11 @@ const check = async (): Promise<void> => {
   //  to it (#621). Ocean says what it gives and costs (#620), and Pollution what it does, what causes it and what
   //  cleans it up. An age (#1076, on to start with since #1597) lists its advances.
   expect(
-    'and every entry says something: a requirement, something it leads to, numbers, a cost, what it does, the advances of an age, or tile improvements that go on it',
+    'and every entry says something: a requirement, something it leads to, numbers, a cost, what it does, the advances of an age, or tile improvements that go on it; a yield, what changes it, on the page (#1276)',
     entries
       .filter(
         (entry) =>
+          entry.kind !== 'yield' &&
           entry.requires.length === 0 &&
           entry.leadsTo.length === 0 &&
           entry.stats === null &&
@@ -105,6 +106,30 @@ const check = async (): Promise<void> => {
       .map((entry) => entry.key),
     []
   );
+  // The yields (#1276): each the rules' effects name, under a key of its own, with the yield of its own it's one of;
+  //  none a class with an entry, so the Trade yield doesn't link to the Trade advance.
+  expect(
+    'an entry for each yield the effects name, under its own key, with its group',
+    entries
+      .filter(({ kind }) => kind === 'yield')
+      .map(({ key, yield: group }) => [key, group])
+      .sort(),
+    [
+      ['Yield-CityImprovementMaintenanceGold', 'Gold'],
+      ['Yield-Corruption', 'Trade'],
+      ['Yield-Food', 'Food'],
+      ['Yield-Gold', 'Gold'],
+      ['Yield-Luxuries', 'Luxuries'],
+      ['Yield-Production', 'Production'],
+      ['Yield-Research', 'Research'],
+      ['Yield-Trade', 'Trade'],
+    ]
+  );
+  expect(
+    'and a yield an effect names is still no class with an entry',
+    entry('Library')?.effects.map(({ yield: named }) => (named as any)?.entry),
+    [false, false]
+  );
   expect(
     'each section has entries',
     [
@@ -116,6 +141,7 @@ const check = async (): Promise<void> => {
       'spaceship',
       'tileImprovement',
       'terrain',
+      'yield',
     ].filter((kind) => !entries.some((entry) => entry.kind === kind)),
     []
   );

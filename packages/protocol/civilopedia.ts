@@ -10,6 +10,8 @@ export type BuiltInCivilopediaKind =
   | 'spaceship'
   | 'tileImprovement'
   | 'terrain'
+  // A yield (#1276), keyed apart from every other kind (`Yield-Food`).
+  | 'yield'
   // How something works, or what something is, rather than a thing in the game (#1821): a religion, say.
   | 'concept';
 
@@ -41,6 +43,8 @@ export interface CivilopediaEntry {
    *  classes, in the rules' order. The page says each in words by its `type`.
    */
   effects: CivilopediaEffect[];
+  /** A yield's group of yields (#1276): its own name for one straight from `Yield`, `Trade` for Corruption. */
+  yield?: string;
   /** Other entries it points to, by their keys, as a game's plugin lists them for its own entries (#1821). */
   links?: string[];
 }
@@ -59,6 +63,11 @@ export interface CivilopediaClass {
    *  improvement's upkeep in gold, as for Gold itself.
    */
   yield?: string;
+  /**
+   * For a yield whose group is a class with an entry of its own (a plugin's Faith, as a concept, #1821), that entry's
+   *  key: the entry the yield's said by (#1276), in place of a yield entry of the group's.
+   */
+  yieldEntry?: string;
 }
 
 export type CivilopediaEffectValue =
@@ -93,3 +102,9 @@ export interface UnavailableBuildItem {
   name: string;
   refusedBy: string[];
 }
+
+/**
+ * A yield's Civilopedia entry's key (#1276), by its class name: kept apart from every other kind's, as a yield's class
+ *  name can be another's too (the Trade yield, the Trade advance).
+ */
+export const yieldEntryKey = (name: string): string => `Yield-${name}`;

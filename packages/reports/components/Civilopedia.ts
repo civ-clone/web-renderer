@@ -2,6 +2,7 @@ import {
   CivilopediaEffect,
   CivilopediaEntry,
   CivilopediaKind,
+  yieldEntryKey,
 } from '@civ-clone/ui-protocol/civilopedia';
 import {
   EntriesByKey,
@@ -39,10 +40,19 @@ export interface CivilopediaData {
 //  plugins, and so the ruleset, are loaded once for each, and the costs are those before any city or difficulty changes
 //  them.
 const loaded = new WeakMap<Transport, Promise<CivilopediaData>>();
+// Each transport's entries once they've come, for what shouldn't ask for them itself (`entryLink`).
+const settled = new WeakMap<Transport, CivilopediaData>();
+
+/** `transport`'s entries if they've been loaded already, without asking for them. */
+export const loadedCivilopedia = (
+  transport: Transport
+): CivilopediaData | undefined => settled.get(transport);
 
 /** Forgets `transport`'s entries: its game has gone (#673), and the next may be played by other rules. */
-export const forgetCivilopedia = (transport: Transport): void =>
-  void loaded.delete(transport);
+export const forgetCivilopedia = (transport: Transport): void => {
+  loaded.delete(transport);
+  settled.delete(transport);
+};
 
 export const loadCivilopedia = (
   transport: Transport
@@ -54,11 +64,31 @@ export const loadCivilopedia = (
       transport.request(new Requirements()),
     ]).then(
       ([entries, requirements]: [CivilopediaEntry[], RequirementData[]]) => ({
-        entries: new Map(entries.map((entry) => [entry.key, entry])),
+        // A yield within another with no words of its own (an improvement's upkeep in gold) is left to its group's
+        //  entry (#1276), which its effects then link to instead.
+        entries: new Map(
+          entries
+            .filter(
+              (entry) =>
+                entry.kind !== 'yield' ||
+                entry.name === entry.yield ||
+                i18next.exists(`Civilopedia.text.${entry.key}`)
+            )
+            .map((entry) => [entry.key, entry])
+        ),
         requirements: new Map(
           requirements.map((requirement) => [requirement.id, requirement])
         ),
       })
+    );
+
+    request.then(
+      (data) => {
+        if (loaded.get(transport) === request) {
+          settled.set(transport, data);
+        }
+      },
+      () => {}
     );
 
     // A failure is asked again next time, not kept: unless another game's have been asked for since.
@@ -111,6 +141,35 @@ const section = (heading: string, lines: string[]): string =>
         .join('')}</ul></section>`;
 
 const unique = (lines: string[]): string[] => Array.from(new Set(lines));
+
+// Whether `value`, an entry's effects or a field of one, names the yield `entry` is about (#1276): by its class name,
+//  or, for a yield of its own, a yield within it that has no entry.
+const namesYield = (
+  value: unknown,
+  entry: CivilopediaEntry,
+  entries: Map<string, CivilopediaEntry>
+): boolean => {
+  if (Array.isArray(value)) {
+    return value.some((item) => namesYield(item, entry, entries));
+  }
+
+  if (value === null || typeof value !== 'object') {
+    return false;
+  }
+
+  const { name, yield: group } = value as { name?: unknown; yield?: unknown };
+
+  if (typeof group === 'string' && typeof name === 'string') {
+    return (
+      name === entry.name ||
+      (entry.name === entry.yield &&
+        group === entry.name &&
+        !entries.has(yieldEntryKey(name)))
+    );
+  }
+
+  return Object.values(value).some((item) => namesYield(item, entry, entries));
+};
 
 /** An entry's page, as HTML. */
 export const entryHtml = (
@@ -168,6 +227,21 @@ export const entryHtml = (
       t('Civilopedia.heading.effects'),
       effectLines(entry.effects ?? [], entries, entry.kind)
     ),
+    // A yield's: what changes it (#1276), each entry whose effects name it, or a yield within it with no entry of its
+    //  own (a building's upkeep in gold, for Gold).
+    section(
+      t('Civilopedia.heading.changed-by'),
+      entry.kind === 'yield'
+        ? Array.from(entries.values())
+            .filter(
+              (other) =>
+                other.kind !== 'yield' &&
+                namesYield(other.effects, entry, entries)
+            )
+            .sort(byName)
+            .map((other) => classLink(other.key, entries))
+        : []
+    ),
     section(
       t('Civilopedia.heading.subject'),
       unique(
@@ -199,7 +273,14 @@ export const entryHtml = (
   ].join('');
 
   return [
-    `<h3 class="entry-name">${escape(entryName(entry))}</h3>`,
+    // A yield's name has its icon before it (#1276), as where the effects name it.
+    `<h3 class="entry-name">${
+      entry.kind === 'yield' && entry.yield !== undefined
+        ? `<span class="civilopedia-yield" data-yield-icon="${escape(
+            entry.yield
+          )}">${escape(entryName(entry))}</span>`
+        : escape(entryName(entry))
+    }</h3>`,
     `<p class="entry-kind">${t(`Civilopedia.kind.${entry.kind}`, {
       defaultValue: escape(entry.kind),
     })}</p>`,
@@ -250,6 +331,25 @@ export const drawYieldIcons = (root: HTMLElement): void =>
         yieldKinds.get(named.dataset.yieldIcon!) !== undefined &&
         named.prepend(yieldIcon(named.dataset.yieldIcon!))
     );
+
+/**
+ * The entry with save key `name` among `kinds`, or else the one of those kinds with that class name: how a build list
+ *  or a city's improvement names what it is, by its class name, where an entry's key is its save key
+ *  (`TempleImprovement`).
+ */
+export const entryNamed = (
+  data: CivilopediaData,
+  name: string,
+  kinds: CivilopediaKind[]
+): CivilopediaEntry | undefined => {
+  const keyed = data.entries.get(name);
+
+  return keyed !== undefined && kinds.includes(keyed.kind)
+    ? keyed
+    : Array.from(data.entries.values()).find(
+        (entry) => entry.name === name && kinds.includes(entry.kind)
+      );
+};
 
 export class Civilopedia extends FilterableWindow {
   #data: CivilopediaData | null = null;
@@ -327,6 +427,24 @@ export class Civilopedia extends FilterableWindow {
       },
       () => super.update(s(`<p>${t('Civilopedia.failed')}</p>`))
     );
+  }
+
+  /**
+   * The Civilopedia opened at the entry `name` names among `kinds` (`entryNamed`), as a city's improvement opens its own
+   *  (#1232); `false`, with nothing opened, where there's none.
+   */
+  static openNamed(
+    transport: Transport,
+    name: string,
+    kinds: CivilopediaKind[]
+  ): Promise<Civilopedia | null> {
+    return loadCivilopedia(transport).then((data) => {
+      const entry = entryNamed(data, name, kinds);
+
+      return entry === undefined
+        ? null
+        : Civilopedia.open(transport, entry.key);
+    });
   }
 
   /** The open Civilopedia, at the entry with save key `key` when there is one, or a new one. */

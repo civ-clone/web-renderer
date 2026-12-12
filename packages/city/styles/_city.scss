@@ -356,6 +356,13 @@
       min-height: 0;
       padding-block: 0;
     }
+
+    // A name that opens its Civilopedia entry (#1232) is laid out as the text it is.
+    button.entry-link {
+      margin: 0;
+      min-height: 0;
+      padding: 0;
+    }
   }
 
   // The previous and next city, and renaming this one (#676, #678).

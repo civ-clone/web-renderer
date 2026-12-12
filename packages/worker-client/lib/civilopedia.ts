@@ -42,6 +42,7 @@ import {
   CivilopediaEntry,
   UnitStats,
   UnavailableBuildItem,
+  yieldEntryKey,
 } from '@civ-clone/ui-protocol/civilopedia';
 
 type Class = Function & { name: string; type?: string };
@@ -159,19 +160,23 @@ export const advanceAges = (
  *  class's ancestor that's a yield of its own, straight from `Yield`, so a city improvement's upkeep in gold is `Gold`
  *  and Corruption is `Trade`. `null` for what isn't a yield.
  */
-export const yieldGroupOf = (value: Function): string | null => {
-  if (!(value.prototype instanceof Yield)) {
+export const yieldGroupOf = (value: Function): string | null =>
+  yieldGroupClassOf(value)?.name ?? null;
+
+// The class `yieldGroupOf` names.
+const yieldGroupClassOf = (value: Function): Function | null => {
+  if (!(value?.prototype instanceof Yield)) {
     return null;
   }
 
-  let group = value;
+  let group: Function | null = value;
 
   // A class whose prototype was set by hand can be an instance of `Yield` without extending it.
   while (group !== null && Object.getPrototypeOf(group) !== Yield) {
     group = Object.getPrototypeOf(group);
   }
 
-  return group?.name ?? null;
+  return group;
 };
 
 // A described value as the page is sent it: a class by its key and name, and whether it is the class an entry is about
@@ -182,13 +187,16 @@ const effectValue = (
   entryClasses: Set<Function> = new Set()
 ): CivilopediaEffectValue => {
   if (typeof value === 'function') {
-    const group = yieldGroupOf(value);
+    const group = yieldGroupClassOf(value);
 
     return {
       class: typeNameOf(value as Class),
       name: (value as Class).name,
       entry: entryClasses.has(value),
-      ...(group === null ? {} : { yield: group }),
+      ...(group === null ? {} : { yield: group.name }),
+      ...(group !== null && entryClasses.has(group)
+        ? { yieldEntry: typeNameOf(group as Class) }
+        : {}),
     } as CivilopediaClass;
   }
 
@@ -558,6 +566,72 @@ export const civilopediaData = (
       console.error(`${made.name}'s effects couldn't be read:`, error);
     }
   });
+
+  // The yields (#1276), from the effects as sent: each yield they name that has no entry of its own (a plugin can list
+  //  its yield as one, #1821), under a key kept apart from every other kind's, with the yield of its own it's one of.
+  //  The page shows those it has words for.
+  const yields = new Map<string, string>(),
+    withEntries = new Set<string>(),
+    named = (value: unknown): void => {
+      if (Array.isArray(value)) {
+        value.forEach(named);
+
+        return;
+      }
+
+      if (value === null || typeof value !== 'object') {
+        return;
+      }
+
+      const {
+        name,
+        entry,
+        yield: group,
+        yieldEntry,
+      } = value as Partial<CivilopediaClass>;
+
+      if (typeof name === 'string' && typeof group === 'string') {
+        // A group that's a class with an entry of its own is said by that entry.
+        if (yieldEntry !== undefined) {
+          withEntries.add(group);
+        }
+
+        if (entry === true) {
+          withEntries.add(name);
+        } else {
+          yields.set(name, group);
+        }
+
+        return;
+      }
+
+      Object.values(value).forEach(named);
+    };
+
+  all.forEach(({ effects }) => named(effects));
+
+  // A yield of its own, too, where only yields within it are named.
+  withEntries.forEach((name) => yields.delete(name));
+
+  [...yields.values()].forEach((group) => {
+    if (!yields.has(group) && !withEntries.has(group)) {
+      yields.set(group, group);
+    }
+  });
+
+  yields.forEach((group, name) =>
+    all.push({
+      key: yieldEntryKey(name),
+      name,
+      kind: 'yield',
+      requires: [],
+      leadsTo: [],
+      cost: null,
+      stats: null,
+      effects: [],
+      yield: group,
+    })
+  );
 
   return all;
 };

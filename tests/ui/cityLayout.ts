@@ -27,6 +27,7 @@ import modernCityLayout from '@civ-clone/ui-interface-modern/components/CityLayo
 import { City as CityData, GameData } from '@civ-clone/ui-protocol/types';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Portal from '@civ-clone/ui-map/components/Portal';
+import Civilopedia from '@civ-clone/ui-reports/components/Civilopedia';
 import Transport from '@civ-clone/ui-client/Transport';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
@@ -248,6 +249,31 @@ const run = async (): Promise<void> => {
     [true, 1]
   );
 
+  // Its improvements' names open their Civilopedia entries too (#1232).
+  {
+    const openedClassic: string[] = [],
+      openNamed = Civilopedia.openNamed;
+
+    Civilopedia.openNamed = (_, name) => {
+      openedClassic.push(name);
+
+      return Promise.resolve({ on: () => {} } as any);
+    };
+
+    classic
+      .element()
+      .querySelectorAll<HTMLElement>('.improvement button.entry-link')
+      .forEach((link) => link.click());
+
+    Civilopedia.openNamed = openNamed;
+
+    expect(
+      'the classic screen’s improvements’ names open their entries',
+      openedClassic,
+      ['Barracks', 'Palace']
+    );
+  }
+
   classic.close();
 
   // A city under rules that work happiness out in stages (Civ2's): the stages are the Happiness report's, as Civ1's
@@ -389,6 +415,39 @@ const run = async (): Promise<void> => {
   );
 
   clearConfirmations();
+
+  // Each name opens its Civilopedia entry (#1232), found by its class name among the improvements and Wonders, from a
+  //  button of its own (one Tab reaches, as a button is); Sell doesn't.
+  const openedEntries: [string, string[]][] = [],
+    openNamed = Civilopedia.openNamed;
+
+  Civilopedia.openNamed = (_, name, kinds) => {
+    openedEntries.push([name, [...kinds]]);
+
+    return Promise.resolve({ on: () => {} } as any);
+  };
+
+  click(rows[0].querySelector('.name'));
+  click(rows[2].querySelector('.name'));
+  click(rows[0].querySelector('button.sell'));
+  clearConfirmations();
+
+  Civilopedia.openNamed = openNamed;
+
+  expect(
+    'each improvement’s and Wonder’s name opens its Civilopedia entry, from a button; Sell doesn’t',
+    [
+      Array.from(rows).map((row) => row.querySelector('.name')?.tagName),
+      openedEntries,
+    ],
+    [
+      ['BUTTON', 'BUTTON', 'BUTTON'],
+      [
+        ['Barracks', ['improvement', 'wonder']],
+        ['Colossus', ['improvement', 'wonder']],
+      ],
+    ]
+  );
 
   // The production card, with nothing chosen.
   expect(

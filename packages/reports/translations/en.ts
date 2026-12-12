@@ -7,6 +7,8 @@ i18next.addResources('en', 'default', {
   'CityBuildUnavailable.other': 'Not available in this city',
   'Civilopedia.title': 'Civilopedia',
   'Civilopedia.back': 'Back',
+  // The title of a name that opens its entry, as a city's improvement does on the city screen (#1232).
+  'Civilopedia.open-entry': 'Open its Civilopedia entry',
   'Civilopedia.choose': 'Choose an entry from the list.',
   // In a game, an entry says what applies to you now; this shows every case, then back again (#1310).
   'Civilopedia.every-case': 'Show every case',
@@ -15,6 +17,7 @@ i18next.addResources('en', 'default', {
   'Civilopedia.failed': 'The Civilopedia couldn’t be loaded.',
   'Civilopedia.heading.advances': 'Advances of this age',
   'Civilopedia.heading.age': 'Age',
+  'Civilopedia.heading.changed-by': 'Changed by',
   'Civilopedia.heading.effects': 'What it does',
   'Civilopedia.heading.goes-here': 'Can be built here',
   'Civilopedia.heading.links': 'See also',
@@ -349,6 +352,23 @@ i18next.addResources('en', 'default', {
   'Civilopedia.section.spaceship': 'Spaceship Parts',
   'Civilopedia.section.tileImprovement': 'Tile Improvements',
   'Civilopedia.section.terrain': 'Terrain Types',
+  'Civilopedia.section.yield': 'Yields',
+  // What each yield is (#1276), by its entry's key: no more than every rule set agrees on. Its Changed by list says the
+  //  rest.
+  'Civilopedia.text.Yield-Food':
+    'What feeds a city’s people, and lets the city grow.',
+  'Civilopedia.text.Yield-Production':
+    'What a city builds its units, improvements and Wonders with.',
+  'Civilopedia.text.Yield-Trade':
+    'What a city’s squares bring in, for your rates to split into Gold, Luxuries and Science.',
+  'Civilopedia.text.Yield-Corruption':
+    'The share of a city’s trade that’s lost before your rates split it.',
+  'Civilopedia.text.Yield-Waste':
+    'The share of a city’s production that’s lost before it builds with it.',
+  'Civilopedia.text.Yield-Gold': 'What fills your treasury.',
+  'Civilopedia.text.Yield-Luxuries':
+    'What makes a city’s people content, and then happy.',
+  'Civilopedia.text.Yield-Research': 'What goes towards your next advance.',
   'Civilopedia.section.concept': 'Concepts',
   'Civilopedia.kind.advance': 'Civilization Advance',
   'Civilopedia.kind.age': 'Age',
@@ -359,6 +379,7 @@ i18next.addResources('en', 'default', {
   'Civilopedia.kind.spaceship': 'Spaceship Part',
   'Civilopedia.kind.tileImprovement': 'Tile Improvement',
   'Civilopedia.kind.terrain': 'Terrain Type',
+  'Civilopedia.kind.yield': 'Yield',
   'Civilopedia.kind.concept': 'Concept',
   'Civilopedia.subject.requires': 'Needs {{targets}}',
   'Civilopedia.subject.requires_any': 'Needs one of {{targets}}',
