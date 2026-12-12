@@ -1,0 +1,268 @@
+import { City, Coordinate, Player } from '@civ-clone/ui-protocol/types';
+import type { Direction, Topology } from '@civ-clone/ui-client/lib/topologyFor';
+
+// Who holds each square, from the cities that claim land (`City.territory`, #1975), for the borders the 2D and 3D maps
+//  draw where one player's land meets another's or no one's. The map draws what it's given: a square is its player's
+//  whose city lists it, and nothing else decides it. A game without territory has no owners, so nothing is drawn.
+//
+// Read from the cities on the squares the map is told have changed, as the layers redraw them: a city's square is sent
+//  whenever the city is (`GameState`), captured, destroyed, or a rival's seen again, so what it claimed before and what
+//  it claims now are both known here.
+
+/** What the owners are read from: the map's world (`World`). */
+export type TerritoryWorld = {
+  get(
+    x: number,
+    y: number
+  ): { city: Pick<City, 'player' | 'territory'> | null };
+  height(): number;
+  tiles(): readonly Coordinate[];
+  topology(): Pick<Topology, 'edgeDirections' | 'neighbour'>;
+  width(): number;
+};
+
+// What one city claims: its player, and the squares, by key, each once.
+type Claim = { player: Player; squares: string[]; signature: string };
+
+/** A point, across and down. */
+export type Point = readonly [number, number];
+
+/**
+ * Which side of the polygon `corners` (from corner `i` to the next) faces the way from `centre` to `toward`: the one
+ *  whose middle is most nearly that way. How a grid's direction to a neighbour is matched to the side of a square's
+ *  outline it shares with it, whatever the grid, as each map lays its squares out.
+ */
+export const sideFacing = (
+  corners: readonly Point[],
+  [cx, cy]: Point,
+  [tx, ty]: Point
+): number => {
+  const toward = Math.hypot(tx - cx, ty - cy) || 1;
+  let best = 0,
+    bestCosine = -Infinity;
+
+  corners.forEach(([ax, ay], at) => {
+    const [bx, by] = corners[(at + 1) % corners.length]!,
+      mx = (ax + bx) / 2 - cx,
+      my = (ay + by) / 2 - cy,
+      cosine =
+        (mx * (tx - cx) + my * (ty - cy)) /
+        ((Math.hypot(mx, my) || 1) * toward);
+
+    if (cosine > bestCosine + 1e-9) {
+      best = at;
+      bestCosine = cosine;
+    }
+  });
+
+  return best;
+};
+
+export class Territories {
+  // By the square of the city claiming them.
+  #claims = new Map<string, Claim>();
+  // By square: the squares of the cities claiming it, in order, the first of them its holder's. More than one only
+  //  where a rival's city, as last seen, claims what another city does now: which is the holder is the game's to put
+  //  right, and here only the same whatever order the claims came in, so a square redrawn is drawn as the whole map
+  //  would be.
+  #claimants = new Map<string, string[]>();
+  #seeded = false;
+  #world: TerritoryWorld;
+
+  constructor(world: TerritoryWorld) {
+    this.#world = world;
+  }
+
+  /** Whether any square has an owner. */
+  any(): boolean {
+    return this.#claimants.size > 0;
+  }
+
+  /** Every square someone holds. */
+  owned(): Coordinate[] {
+    return [...this.#claimants.keys()].map((key) => {
+      const [x, y] = key.split(',').map(Number) as [number, number];
+
+      return { x, y };
+    });
+  }
+
+  /** The player holding the square at `x`, `y`, or none. */
+  ownerOf(x: number, y: number): Player | null {
+    return this.#ownerAt(this.#key(x, y));
+  }
+
+  // The player holding the square by its key, or none.
+  #ownerAt(key: string): Player | null {
+    const claimants = this.#claimants.get(key);
+
+    return claimants === undefined
+      ? null
+      : this.#claims.get(claimants[0]!)!.player;
+  }
+
+  /**
+   * The ways from the square at `x`, `y` across an edge to a square another player holds, or no one does (off the edge
+   *  of a world that doesn't wrap too), in the topology's order: where its border runs. None for a square no one holds.
+   */
+  borders(x: number, y: number): Direction[] {
+    const owner = this.ownerOf(x, y);
+
+    if (owner === null) {
+      return [];
+    }
+
+    const topology = this.#world.topology();
+
+    return topology.edgeDirections().filter((direction) => {
+      const neighbour = topology.neighbour(x, y, direction);
+
+      return (
+        neighbour === null ||
+        this.ownerOf(neighbour[0], neighbour[1])?.id !== owner.id
+      );
+    });
+  }
+
+  /**
+   * Reads the cities on `squares` again: the squares whose owner changed, among what each changed city claimed before
+   *  and claims now. The first time, every city in the world is read, wherever it is.
+   */
+  update(squares: readonly Coordinate[]): Coordinate[] {
+    if (!this.#seeded) {
+      this.#seeded = true;
+      squares = [...this.#world.tiles(), ...squares];
+    }
+
+    // Who held each square a changed city claims, before any of the changes: by player, or none.
+    const before = new Map<string, string | null>(),
+      noting = (squares: readonly string[]): void =>
+        squares.forEach((square) => {
+          if (!before.has(square)) {
+            before.set(square, this.#ownerAt(square)?.id ?? null);
+          }
+        });
+
+    squares.forEach(({ x, y }) => {
+      const key = this.#key(x, y),
+        was = this.#claims.get(key),
+        city = this.#world.get(x, y).city,
+        territory = city?.territory;
+
+      // Nothing claimed here, before or now: a game without territory goes no further.
+      if (
+        was === undefined &&
+        (territory === undefined || territory.length === 0)
+      ) {
+        return;
+      }
+
+      const claim =
+        city && territory && territory.length > 0
+          ? this.#claim(city.player, territory)
+          : null;
+
+      if (was !== undefined && was.signature === claim?.signature) {
+        return;
+      }
+
+      if (was !== undefined) {
+        noting(was.squares);
+        this.#unstake(key, was);
+      }
+
+      if (claim !== null) {
+        noting(claim.squares);
+        this.#stake(key, claim);
+      }
+    });
+
+    return [...before]
+      .filter(
+        ([square, owner]) => (this.#ownerAt(square)?.id ?? null) !== owner
+      )
+      .map(([key]) => {
+        const [x, y] = key.split(',').map(Number) as [number, number];
+
+        return { x, y };
+      });
+  }
+
+  /** `squares` and those across an edge from each, each once: those whose borders a change of owner on them moves. */
+  around(squares: readonly Coordinate[]): Coordinate[] {
+    const topology = this.#world.topology(),
+      found = new Map<string, Coordinate>(),
+      add = (x: number, y: number): void => {
+        const key = this.#key(x, y);
+
+        if (!found.has(key)) {
+          const [wx, wy] = key.split(',').map(Number) as [number, number];
+
+          found.set(key, { x: wx, y: wy });
+        }
+      };
+
+    squares.forEach(({ x, y }) => {
+      add(x, y);
+      topology.edgeDirections().forEach((direction) => {
+        const neighbour = topology.neighbour(x, y, direction);
+
+        if (neighbour !== null) {
+          add(neighbour[0], neighbour[1]);
+        }
+      });
+    });
+
+    return [...found.values()];
+  }
+
+  #claim(player: Player, territory: readonly Coordinate[]): Claim {
+    const squares = [...new Set(territory.map(({ x, y }) => this.#key(x, y)))];
+
+    return {
+      player,
+      squares,
+      signature: `${player.id}|${squares.join(' ')}`,
+    };
+  }
+
+  #stake(city: string, claim: Claim): void {
+    this.#claims.set(city, claim);
+    claim.squares.forEach((square) => {
+      const claimants = this.#claimants.get(square) ?? [];
+
+      claimants.push(city);
+      claimants.sort();
+      this.#claimants.set(square, claimants);
+    });
+  }
+
+  #unstake(city: string, claim: Claim): void {
+    this.#claims.delete(city);
+    claim.squares.forEach((square) => {
+      const claimants = (this.#claimants.get(square) ?? []).filter(
+        (claimant) => claimant !== city
+      );
+
+      if (claimants.length === 0) {
+        this.#claimants.delete(square);
+
+        return;
+      }
+
+      this.#claimants.set(square, claimants);
+    });
+  }
+
+  // The square's key, wrapped into the world.
+  #key(x: number, y: number): string {
+    const width = this.#world.width(),
+      height = this.#world.height();
+
+    return `${((x % width) + width) % width},${
+      ((y % height) + height) % height
+    }`;
+  }
+}
+
+export default Territories;

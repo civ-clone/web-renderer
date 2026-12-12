@@ -65,6 +65,9 @@ export const fakeCanvas = (width: number, height: number) => {
     'arc',
     'fill',
     'stroke',
+    'moveTo',
+    'lineTo',
+    'closePath',
   ].forEach((name) => {
     context[name] = (...args: any[]) => calls.push([name, ...args]);
   });

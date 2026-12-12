@@ -77,6 +77,8 @@ export const SEA_ORDER = 1,
   //  drawn over it as over the sea.
   AFLOAT_ORDER = 1.1,
   GRID_ORDER = 1.2,
+  // Borders (`borders.ts`, #1975): over the grid's lines and under the square lit, which says more of the moment.
+  BORDER_ORDER = 1.22,
   HIGHLIGHT_ORDER = 1.25,
   SMOG_ORDER = 1.5,
   FIRE_ORDER = 1.9,

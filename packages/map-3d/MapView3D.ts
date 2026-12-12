@@ -126,6 +126,8 @@ import pickGround from './camera/pick';
 import { WheelTurn } from '@civ-clone/ui-widgets/lib/mapGestures';
 import highlightOf, { HighlightMesh } from './highlight';
 import { citySquares, mergedBands, workedSquares } from './workedSquares';
+import { BorderBand, borderOf, mergedBorders } from './borders';
+import { Territories } from '@civ-clone/ui-map/lib/territory';
 import { BattleLight, battleLight, lightAt, litAgain } from './battleLights';
 import Minimap3D from './minimap/Minimap3D';
 import { LaidYields, innerOf, laidYields, yieldMesh } from './yields';
@@ -386,6 +388,10 @@ export class MapView3D implements MapRenderer {
   #worked: ReadonlySet<string> = new Set();
   #workedYields: ReadonlySet<string> = new Set();
   #workedDrawn = '';
+  // Who holds each square (#1975), read from the cities on the squares taken (`#takeTiles`), and the border band laid
+  //  on each square that has one (`borders.ts`), by its key: none in a game without territory.
+  #territories: Territories | null = null;
+  #borderBands = new Map<string, BorderBand>();
   #workedStale = false;
   // A city's screen opened onto the map (`CityOnMap`, #1444), while one is: whose it is; the city's square (`x,y`) and
   //  all its own; the opening in the screen, and the buttons for its squares, as last drawn; where the camera goes
@@ -2799,6 +2805,90 @@ export class MapView3D implements MapRenderer {
     );
   }
 
+  // The borders (`borders.ts`, #1975) laid again where they may have moved: on the squares whose owner changed and those
+  //  across an edge from them, those taken that may have been seen or lost to sight since (one with no band, or one no
+  //  longer seen), and those whose land changed;
+  //  everywhere, for a world replaced. Then drawn, all as one. A game without territory goes no further than reading
+  //  the cities on the squares taken.
+  #bordersChanged(
+    squares: readonly (readonly [number, number])[],
+    reshaped: readonly (readonly [number, number])[],
+    replaced: boolean
+  ): void {
+    this.#territories ??= new Territories(this.world);
+
+    const territories = this.#territories,
+      changed = territories.update(squares.map(([x, y]) => ({ x, y })));
+
+    if (!territories.any() && this.#borderBands.size === 0) {
+      return;
+    }
+
+    const again = replaced
+      ? [
+          ...territories.owned(),
+          ...[...this.#borderBands.keys()].map((key) => {
+            const [x, y] = key.split(',').map(Number) as [number, number];
+
+            return { x, y };
+          }),
+        ]
+      : [
+          ...territories.around(changed),
+          ...squares
+            .filter(
+              ([x, y]) =>
+                !this.#borderBands.has(`${x},${y}`) ||
+                this.world.get(x, y).terrain._ === 'Unknown'
+            )
+            .map(([x, y]) => ({ x, y })),
+          ...reshaped.map(([x, y]) => ({ x, y })),
+        ];
+
+    if (again.length === 0) {
+      return;
+    }
+
+    const layout = this.#land.layout,
+      ground = this.#land.surface(),
+      topology = this.world.topology();
+
+    let touched = false;
+
+    // By the square as the world has it, wrapped into it, each once.
+    new Map(
+      again.map(({ x, y }) => {
+        const tile = this.world.get(x, y);
+
+        return [`${tile.x},${tile.y}`, tile] as const;
+      })
+    ).forEach((tile, key) => {
+      const band =
+        tile.terrain._ === 'Unknown'
+          ? null
+          : borderOf(layout, ground, topology, territories, tile.x, tile.y);
+
+      if (band === null) {
+        touched = this.#borderBands.delete(key) || touched;
+
+        return;
+      }
+
+      this.#borderBands.set(key, band);
+      touched = true;
+    });
+
+    if (!touched) {
+      return;
+    }
+
+    this.#stage.setBorders?.(
+      this.#borderBands.size === 0
+        ? null
+        : mergedBorders([...this.#borderBands.values()])
+    );
+  }
+
   // The fades under way at `now`: those fading out drawn where they stood, as solid as they are; those fading in, as
   //  solid as they are, while they're still the unit on top of their square; those over, solid or taken away. With
   //  less motion asked for, units to move at once, or units hidden, all are over at once.
@@ -4424,6 +4514,7 @@ export class MapView3D implements MapRenderer {
       }
     });
     this.#yieldsChanged(squares, reshaped);
+    this.#bordersChanged(squares, reshaped, replaced);
 
     // Where the cities stand, worked out again where the land under them may have changed: a world sent again with a
     //  square newly seen says which, as for the yields.
@@ -4830,6 +4921,7 @@ export class MapView3D implements MapRenderer {
 
     this.#yieldsChanged([], reshaped);
     this.#bannersReshaped(reshaped);
+    this.#bordersChanged([], reshaped, false);
   }
 
   // Where the cities' banners stand, and the land they're hidden behind (`#bannerGround`), read again where the land's

@@ -14,6 +14,7 @@
   "exports": {
     "./components/Map": "./components/Map.ts",
     "./components/Map/ActiveUnit": "./components/Map/ActiveUnit.ts",
+    "./components/Map/Borders": "./components/Map/Borders.ts",
     "./components/Map/Cities": "./components/Map/Cities.ts",
     "./components/Map/CityNames": "./components/Map/CityNames.ts",
     "./components/Map/Fog": "./components/Map/Fog.ts",
@@ -37,6 +38,7 @@
     "./lib/overview": "./lib/overview.ts",
     "./lib/reducedMotion": "./lib/reducedMotion.ts",
     "./lib/supportedTopologies": "./lib/supportedTopologies.ts",
+    "./lib/territory": "./lib/territory.ts",
     "./lib/unitShown": "./lib/unitShown.ts",
     "./lib/viewport": "./lib/viewport.ts",
     "./MapPortal": "./MapPortal.ts",
