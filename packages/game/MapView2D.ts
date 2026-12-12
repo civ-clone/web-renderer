@@ -10,6 +10,7 @@ import { off, on } from '@dom111/element';
 import ActiveUnit, {
   RingColours,
 } from '@civ-clone/ui-map/components/Map/ActiveUnit';
+import Borders from '@civ-clone/ui-map/components/Map/Borders';
 import Cities from '@civ-clone/ui-map/components/Map/Cities';
 import cityLabels, {
   CityLabels,
@@ -198,6 +199,8 @@ export class MapView2D implements MapRenderer {
           // `portal.build()` feeds it tile updates like any other layer.
           [null, overview.layer],
           ['fog', Fog],
+          // Where one player's land meets another's (#1975): drawn only in a game whose cities claim land.
+          [null, Borders],
           ['yields', Yields],
           // A pack whose cities are taller than their tile (Civ2's 64 × 48, #97) has its units drawn over them, so a
           //  unit in a city stands in front of it, as in Civ2; Civ1's box cities are drawn over their units.

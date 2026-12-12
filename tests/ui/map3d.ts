@@ -101,6 +101,7 @@ import {
   yieldSlots,
 } from '@civ-clone/ui-map-3d/yields';
 import highlightOf, { HighlightMesh } from '@civ-clone/ui-map-3d/highlight';
+import type { BorderMesh } from '@civ-clone/ui-map-3d/borders';
 import { mergedBands } from '@civ-clone/ui-map-3d/workedSquares';
 import { BATTLE_LIGHT } from '@civ-clone/ui-map-3d/battleLights';
 import { FLY_OVER } from '@civ-clone/ui-map-3d/flyOver';
@@ -308,6 +309,8 @@ const staged: string[] = [],
   battlesLit: [string, HighlightMesh | null, number][] = [],
   // The squares a city works lit, as one band, each time the stage was given them, or none.
   workedSet: (HighlightMesh | null)[] = [],
+  // Borders (#1975), as one, each time the stage was given them, or none.
+  bordersSet: (BorderMesh | null)[] = [],
   // Whether the grid's lines are shown, each time the stage was told.
   gridsShown: boolean[] = [],
   qualitiesSet: { shadowMap: number; plants: number; wind: boolean }[] = [],
@@ -538,6 +541,7 @@ const staged: string[] = [],
     lightBattle: (key, mesh, strength) =>
       void battlesLit.push([key, mesh, strength]),
     setWorked: (mesh) => void workedSet.push(mesh),
+    setBorders: (mesh) => void bordersSet.push(mesh),
     showGrid: (shown) => void gridsShown.push(shown),
     quality: (quality) => void qualitiesSet.push(quality),
     colours: (colours) => {
@@ -6922,6 +6926,120 @@ chooseMapTileset('square', '');
     );
   }
 
+  // Borders (#1975): nothing given to the stage in a game without territory, as nothing above has had any; a city
+  //  claiming land has its border drawn, in its player's colour; a claim that grows moves it; and the city gone, none.
+  {
+    const noneBefore = bordersSet.length,
+      bordered = new MapView3D(
+        {
+          activateUnit: () => {},
+          art: {
+            id: () => 'art',
+            nativeTileSize: () => ({ width: 16, height: 16 }),
+            scale: () => 1,
+            zoom: () => 1,
+          },
+          cameraDistance: { get: () => null, set: () => {} },
+          cityOpener: { opens: () => false, open: () => {} },
+          coveredBy: [],
+          lockVerticalEdges: false,
+          mapCanvas: ownCanvas,
+          minimapCanvas: null,
+          playerId: 'Player-1',
+          squares: {
+            click: () => {},
+            prompt: () => ({ close: () => {} }),
+            menu: () => {},
+            menuOnRightClick: () => false,
+            menuOpen: () => false,
+            tooltip: () => false,
+            endTooltip: () => {},
+          },
+          transport,
+          world: new World(worldData),
+        },
+        fakeStage
+      ),
+      at = (x: number, y: number) => tiles[y * 4 + x] as Tile,
+      told = (x: number, y: number) => {
+        bordered.queueTile(at(x, y));
+        bordered.releaseTiles();
+        runFrames();
+      },
+      lagash = {
+        id: 'City-20',
+        name: 'Lagash',
+        growth: { size: 1 },
+        player: {
+          id: 'Player-1',
+          civilization: {
+            attributes: [{ name: 'colors', value: ['#ff0000', '#000000'] }],
+          },
+        },
+        originalPlayer: { civilization: { _: 'Sumerians', attributes: [] } },
+        walled: false,
+        civilDisorderDeclared: false,
+        tiles: [] as { x: number; y: number }[],
+        territory: [
+          { x: 1, y: 1 },
+          { x: 2, y: 1 },
+        ],
+      },
+      // How many points the borders last given have, and whether every one is wholly red, as Lagash's player is.
+      lastBorders = () => {
+        const mesh = bordersSet.at(-1);
+
+        if (mesh === null || mesh === undefined) {
+          return mesh;
+        }
+
+        const points = mesh.colours.length / 4;
+
+        return [
+          points,
+          Array.from({ length: points }).every(
+            (_, point) => mesh.colours[point * 4] === 1
+          ),
+        ];
+      };
+
+    told(0, 0);
+
+    const quiet = bordersSet.length;
+
+    Object.assign(at(1, 1), { city: lagash });
+    told(1, 1);
+
+    const drawn = lastBorders();
+
+    lagash.territory = [...lagash.territory, { x: 1, y: 2 }];
+    told(1, 1);
+
+    const grown = lastBorders();
+
+    Object.assign(at(1, 1), { city: null });
+    told(1, 1);
+
+    const gone = lastBorders();
+
+    bordered.dispose();
+    bordersSet.splice(0);
+
+    expect(
+      'no borders given to the stage without territory; a city claiming land has its border drawn in its player’s colour, moved as its claim grows, and none once it’s gone',
+      [
+        noneBefore,
+        quiet,
+        (drawn as [number, boolean] | null)?.[1],
+        ((grown as [number, boolean])?.[0] ?? 0) >
+          ((drawn as [number, boolean])?.[0] ?? 0),
+        (grown as [number, boolean] | null)?.[1],
+        gone,
+      ],
+      [0, 0, true, true, true, null]
+    );
+  }
+
   // With less motion, a battle on a square the player hasn't seen, and one whose defender the page doesn't have there:
   //  neither lit, as neither would be fought.
   {
@@ -10869,7 +10987,7 @@ chooseMapTileset('square', '');
     );
 
   expect(
-    'map3d.js bundles three.js, its own code, the built-in model set, the emitter, and from the rest only the factory’s name, reduced motion, which unit a square shows, the shared gestures, the yields’ layout and the icons drawn in code, none with state of its own',
+    'map3d.js bundles three.js, its own code, the built-in model set, the emitter, and from the rest only the factory’s name, reduced motion, which unit a square shows, the shared gestures, the yields’ layout, the icons drawn in code and who holds each square (#1975), none with state of its own',
     others.sort(),
     [
       'packages/client/lib/drawnIcons.ts',
@@ -10877,6 +10995,7 @@ chooseMapTileset('square', '');
       'packages/client/lib/yieldMap.ts',
       'packages/map/MapView3DFactory.ts',
       'packages/map/lib/reducedMotion.ts',
+      'packages/map/lib/territory.ts',
       'packages/map/lib/unitShown.ts',
       'packages/widgets/lib/drag.ts',
       'packages/widgets/lib/mapGestures.ts',

@@ -53,6 +53,7 @@ import {
   useSoftwareCanvases,
 } from './lib/softwareCanvas';
 import ActiveUnit from '@civ-clone/ui-map/components/Map/ActiveUnit';
+import Borders from '@civ-clone/ui-map/components/Map/Borders';
 import Cities from '@civ-clone/ui-map/components/Map/Cities';
 import CityNames from '@civ-clone/ui-map/components/Map/CityNames';
 import Fog from '@civ-clone/ui-map/components/Map/Fog';
@@ -340,6 +341,13 @@ const player = {
       attributes: [{ name: 'colors', value: ['#ff0000', '#00ff00'] }],
     },
   },
+  rival = {
+    id: 'Player-2',
+    civilization: {
+      _: 'Egyptian',
+      attributes: [{ name: 'colors', value: ['#0000ff', '#ffff00'] }],
+    },
+  },
   ownCity = { id: 'City-A' },
   otherCity = { id: 'City-B' };
 
@@ -410,7 +418,15 @@ const makeWorld = (width: number, height: number): World => {
         variant: n % 5 === 0 ? 0 : 1 + (n % 2),
         city:
           isLand && !unknown && x % 4 === 1 && y % 3 === 1
-            ? makeCity(x, y)
+            ? {
+                ...makeCity(x, y),
+                // Land it claims (#1975), for the borders: its own square and those east and south of it.
+                territory: [
+                  { x, y },
+                  { x: x + 1, y },
+                  { x, y: y + 1 },
+                ],
+              }
             : null,
         goodyHut: isLand && n % 13 === 4 ? {} : null,
         improvements: [
@@ -803,6 +819,31 @@ const layerSpecs: LayerSpec[] = [
         name: 'worked by another city',
         apply: swap('workedBy', (tile) =>
           tile.workedBy === otherCity ? null : otherCity
+        ),
+      },
+    ],
+    squareStrip: () => noReach,
+  },
+  {
+    name: 'Borders',
+    Type: Borders,
+    mutations: [
+      // A rival's city claiming its own square and those west and north of it, against the cities' land; or a city, and
+      //  its claim, gone.
+      {
+        name: 'a claim made or given up',
+        apply: swap('city', (tile) =>
+          tile.city
+            ? null
+            : {
+                ...makeCity(tile.x, tile.y),
+                player: rival,
+                territory: [
+                  { x: tile.x, y: tile.y },
+                  { x: tile.x - 1, y: tile.y },
+                  { x: tile.x, y: tile.y - 1 },
+                ],
+              }
         ),
       },
     ],

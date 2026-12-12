@@ -647,6 +647,27 @@ const unitMoves = (state: GameState, id: string): number | undefined =>
   state.applyPatches([sent('City-2', rivalCity('City-2'))]);
   queuedIds();
 
+  // #1975: the land a city claims (`territory`), which the maps draw borders round: a rival's or your own changed
+  //  queues the city's square, from which the maps read it again.
+  state.applyPatches([
+    sent('City-2', { ...rivalCity('City-2'), territory: [{ x: 1, y: 0 }] }),
+  ]);
+
+  const rivalClaimed = queuedIds();
+
+  state.applyPatches([
+    sent('City-1', { ...city('City-1'), territory: [{ x: 0, y: 0 }] }),
+  ]);
+
+  check(
+    "a rival's city's or your own city's land claimed queues its square",
+    rivalClaimed === 'Tile-2' && queuedIds() === 'Tile-1'
+  );
+
+  state.applyPatches([sent('City-2', rivalCity('City-2'))]);
+  state.applyPatches([sent('City-1', city('City-1'))]);
+  queuedIds();
+
   // M2c: what your city's squares yield it (Civ2's `squareYields`) changes, a Harbour say: the squares it works are
   //  drawn again, as their yield icons show it; sent again the same, only its own square, for its banner.
   const yielding = (food: number): PlainObject => ({

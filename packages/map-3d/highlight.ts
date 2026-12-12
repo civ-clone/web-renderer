@@ -72,10 +72,26 @@ export const highlightOf = (
   ground: Ground,
   x: number,
   y: number
+): HighlightMesh => bandOf(layout, ground, x, y, null, HIGHLIGHT);
+
+/**
+ * A band as `highlightOf` lays one, inside the outline of the square at (`x`, `y`), along only the `sides` given (each
+ *  the side from that corner of `layout.outline` to the next), or every side for `null`; `band` wide, `lift` over the
+ *  land, and as bright as `edge` at those sides, smoothly less the further from the nearest of them. A border's
+ *  (`borders.ts`): along the sides where its player's land meets another's.
+ */
+export const bandOf = (
+  layout: GroundLayout,
+  ground: Ground,
+  x: number,
+  y: number,
+  sides: readonly number[] | null,
+  band: { readonly width: number; readonly lift: number; readonly edge: number }
 ): HighlightMesh => {
   const corners = layout.outline(x, y),
     [cu, cv] = layout.centre(x, y),
-    { width, lift, edge } = HIGHLIGHT,
+    { width, lift, edge } = band,
+    along = (at: number): boolean => sides === null || sides.includes(at),
     // Each side's way in, a unit long: across it, towards the middle.
     inwards = corners.map(([au, av], at): Point => {
       const [bu, bv] = corners[(at + 1) % corners.length]!,
@@ -106,10 +122,12 @@ export const highlightOf = (
     shapes = rings.slice(1).flatMap((within, step) => {
       const without = rings[step]!;
 
-      return corners.map((_, at) => {
+      return corners.flatMap((_, at) => {
         const next = (at + 1) % corners.length;
 
-        return [without[at]!, without[next]!, within[next]!, within[at]!];
+        return along(at)
+          ? [[without[at]!, without[next]!, within[next]!, within[at]!]]
+          : [];
       });
     }),
     into: RibbonMesh = {
@@ -130,7 +148,9 @@ export const highlightOf = (
       shareAt(
         Math.min(
           ...corners.map((corner, at) =>
-            offSegment([u, v], corner, corners[(at + 1) % corners.length]!)
+            along(at)
+              ? offSegment([u, v], corner, corners[(at + 1) % corners.length]!)
+              : Infinity
           )
         ) / width
       ),

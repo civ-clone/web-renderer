@@ -57,6 +57,7 @@ import makeOverlayMaterial from './overlayMaterial';
 import { packed, swaying } from './overlay/packed';
 import { blow, isStill, leanInstances, windUniforms } from './wind';
 import { HighlightMesh } from './highlight';
+import type { BorderMesh } from './borders';
 import { Tone, litColours } from './battleLights';
 import { WORKED_LIGHT } from './workedSquares';
 import gridMaterial from './grid';
@@ -109,6 +110,7 @@ import { FIELD_OF_VIEW, Orbit, eye, sightFor } from './camera/orbit';
 import Water, {
   AFLOAT_ORDER,
   Clouds,
+  BORDER_ORDER,
   GRID_ORDER,
   Ground,
   HIGHLIGHT_ORDER,
@@ -419,6 +421,11 @@ export interface Stage {
    *  sight; or none: what was lit before goes.
    */
   setWorked?(mesh: HighlightMesh | null): void;
+  /**
+   * Borders (`borders.ts`, #1975), their bands as one, each point in its player's colour, at every copy of the world in
+   *  sight; or none: what was drawn before goes. Never asked for in a game without territory.
+   */
+  setBorders?(mesh: BorderMesh | null): void;
   /**
    * A battle's square lit with motion reduced (`battleLights.ts`), by its key (`x,y`): its band (`highlight.ts`), as
    *  bright as `strength` says, a share of its band's own brightness (from 0, and above 1 more solid than the
@@ -1343,7 +1350,9 @@ export const createStage: StageFactory = (
     // The square lit now, at every copy of the world in sight, and its shape; or none.
     highlightPlaced: (Placed & { geometry: BufferGeometry }) | null = null,
     // The squares a city works lit now, likewise, as one; or none.
-    workedPlaced: (Placed & { geometry: BufferGeometry }) | null = null;
+    workedPlaced: (Placed & { geometry: BufferGeometry }) | null = null,
+    // The borders drawn now, likewise, as one; or none.
+    bordersPlaced: (Placed & { geometry: BufferGeometry }) | null = null;
 
   // Battles' squares lit with motion reduced, by their keys, at every copy of the world in sight: each's shape, how
   //  bright its band is at each point, and how bright it's lit (`Stage#lightBattle`).
@@ -2090,7 +2099,7 @@ export const createStage: StageFactory = (
         );
       }
 
-      [highlightPlaced, workedPlaced].forEach((placed) => {
+      [highlightPlaced, workedPlaced, bordersPlaced].forEach((placed) => {
         if (placed !== null) {
           placed.drawn = copiesKept(placed, highlightGroup, placed.drawn);
         }
@@ -3574,6 +3583,37 @@ export const createStage: StageFactory = (
       };
       workedPlaced.drawn = copiesOf(workedPlaced, highlightGroup);
     },
+    setBorders: (mesh): void => {
+      bordersPlaced?.drawn.forEach((drawn) => highlightGroup.remove(drawn));
+      bordersPlaced?.geometry.dispose();
+      bordersPlaced = null;
+
+      if (mesh === null || mesh.indices.length === 0) {
+        return;
+      }
+
+      const geometry = new BufferGeometry();
+
+      geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
+      geometry.setAttribute('color', new BufferAttribute(mesh.colours, 4));
+      geometry.setIndex(new BufferAttribute(mesh.indices, 1));
+      geometry.computeBoundingSphere();
+
+      // From the world's origin, as its points are, with the pointer's material, under its light (`BORDER_ORDER`).
+      bordersPlaced = {
+        geometry,
+        at: [0, 0, 0],
+        make: () => {
+          const band = new Mesh(geometry, highlightMaterial);
+
+          band.renderOrder = BORDER_ORDER;
+
+          return band;
+        },
+        drawn: [],
+      };
+      bordersPlaced.drawn = copiesOf(bordersPlaced, highlightGroup);
+    },
     lightBattle: (key, mesh, strength): void => {
       const placed = battleLightsPlaced.get(key);
 
@@ -3962,6 +4002,7 @@ export const createStage: StageFactory = (
       riverWater.dispose();
       highlightPlaced?.geometry.dispose();
       workedPlaced?.geometry.dispose();
+      bordersPlaced?.geometry.dispose();
       battleLightsPlaced.forEach(({ geometry }) => geometry.dispose());
       highlightMaterial.dispose();
       battleThroughMaterial.dispose();
