@@ -4,11 +4,13 @@ import {
   Size,
   TilesetDescriptor,
   expandName,
+  spriteKey,
 } from '../tilesets/TilesetDescriptor';
 import { onSpriteAnchorsChanged, resolveAnchor } from './spriteAnchors';
 import { mapTileset, nativeTileSize } from './tilesets';
 import getPreloadedImage, {
   onPreloadedImagesChanged,
+  spriteAt,
 } from './getPreloadedImage';
 import { Unit as UnitData } from '@civ-clone/ui-protocol/types';
 import { entityName } from '@civ-clone/ui-platform/lib/entity';
@@ -216,19 +218,23 @@ export const renderUnit = (
   const spriteName = expandName(units.sprite, {
       unit: names.unit[unit._] ?? unit._.toLowerCase(),
     }),
-    source = getPreloadedImage(spriteName, tileset),
+    // A unit the pack has no picture of (a game's plugin's, #1822, or an import without it) is drawn as a marker the
+    //  size of a tile, so it's never drawn as nothing. That's how it's meant to be drawn, so its sprite is looked up
+    //  without being reported missing (#1877).
+    source = spriteAt(spriteKey(tileset, spriteName)),
+    missing = source === null || !isDrawable(source),
     replacements = replacementColours(colouring, colours),
     // Civ1's sprite recoloured, or Civ2's as it is, under its overlay.
     recoloured =
-      colouring.mode === 'replaceColours'
+      source === null
+        ? null
+        : colouring.mode === 'replaceColours'
         ? replaceColours(source, colouring.keys, replacements)
         : source,
-    missing = !isDrawable(source),
-    // A unit the pack has no picture of (a game's plugin's, #1822, or an import without it): a marker the size of a
-    //  tile, so it's never drawn as nothing.
-    [width, height] = missing
-      ? [tileset.tile.width, tileset.tile.height]
-      : imageSize(recoloured),
+    [width, height] =
+      missing || recoloured === null
+        ? [tileset.tile.width, tileset.tile.height]
+        : imageSize(recoloured),
     // `replaceColours` may hand back a shared cache entry, so the overlays below
     // go onto a canvas of our own rather than drawing onto it.
     unitCanvas = s<HTMLCanvasElement>('<canvas></canvas>'),
@@ -242,7 +248,7 @@ export const renderUnit = (
 
   context.imageSmoothingEnabled = false;
 
-  if (missing) {
+  if (missing || recoloured === null) {
     drawMarker(context, width, height, colours, unit._);
   } else {
     context.drawImage(recoloured, 0, 0);

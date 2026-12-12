@@ -2824,30 +2824,41 @@ expect(
   );
 
   expect(
-    // A marker with its initial, a tile's size, never nothing (#1822).
-    "a window's unit whose sprite isn't there is drawn as a marker rather than throwing",
+    // A marker with its initial, a tile's size, never nothing (#1822), and as that's how it's meant to be drawn, its
+    //  sprite isn't reported missing (#1877).
+    "a window's unit whose sprite isn't there is drawn as a marker rather than throwing, and isn't reported missing",
     (() => {
       madeCanvases.length = 0;
 
-      new HudUnit(
-        {
-          _: 'Musketeers',
-          player: isoPlayer(['#ff00ff']),
-          improvements: [],
-          busy: null,
-        } as any,
-        2,
-        isoTileset
-      );
+      const { error } = console,
+        logged: string[] = [];
+
+      console.error = (...args: unknown[]) => logged.push(args.join(' '));
+
+      try {
+        new HudUnit(
+          {
+            _: 'Musketeers',
+            player: isoPlayer(['#ff00ff']),
+            improvements: [],
+            busy: null,
+          } as any,
+          2,
+          isoTileset
+        );
+      } finally {
+        console.error = error;
+      }
 
       return [
         madeCanvases[0]!.filter((call) => call.startsWith('drawImage')),
         madeCanvases.some((calls) =>
           calls.some((call) => call.startsWith('fillText(string,'))
         ),
+        logged.filter((line) => line.startsWith('Missing image')),
       ];
     })(),
-    [['drawImage(object,0,8,64,32)'], true]
+    [['drawImage(object,0,8,64,32)'], true, []]
   );
 
   expect(

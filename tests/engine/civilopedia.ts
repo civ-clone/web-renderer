@@ -447,7 +447,8 @@ const check = async (): Promise<void> => {
     entries
       .filter((item) => item.kind === 'wonder')
       .filter((item) => item.effects.length === 0)
-      .map((item) => item.key),
+      .map((item) => item.key)
+      .sort(),
     ['ApolloProgram', 'ManhattanProject']
   );
   expect(
