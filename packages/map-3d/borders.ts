@@ -12,7 +12,10 @@ import { Ground, RibbonMesh, lay } from './terrain/ribbons';
 import { HIGHLIGHT, HighlightMesh, bandOf } from './highlight';
 import { mergedBands } from './workedSquares';
 import {
+  CORNER_RADIUS,
+  TERRITORY_FADE,
   TERRITORY_FILL_OPACITY,
+  fadeAt,
   Territories,
   cornerFacing,
   sideFacing,
@@ -32,12 +35,14 @@ export const BORDER = {
 } as const;
 
 /**
- * What's laid on a square a player holds: its tint (`fill`), as solid as `TERRITORY_FILL_OPACITY` at every point, its
- *  band (`bandOf`), or none where it's held all round by the same player, and its player's colour, in three.js's working
+ * What's laid on a square a player holds: its tint (`fill`), as solid as `TERRITORY_FILL_OPACITY` at every point; over
+ *  it, by its border, its colour as solid as the line under its band and fading to the tint further in (`fade`); and its
+ *  band (`bandOf`); those two none where it's held all round by the same player; and its player's colour, in three.js's working
  *  colour space.
  */
 export type BorderBand = {
   fill: HighlightMesh;
+  fade: HighlightMesh | null;
   band: HighlightMesh | null;
   colour: readonly [number, number, number];
 };
@@ -156,18 +161,49 @@ export const borderOf = (
           !sides.includes((corner + outline.length - 1) % outline.length)
       );
 
+  const bordered = sides.length > 0 || caps.length > 0,
+    radius = BORDER.width * CORNER_RADIUS,
+    deepest = BORDER.width * (1 + TERRITORY_FADE);
+
   return {
     fill: tintOf(layout, ground, x, y),
-    band:
-      sides.length === 0 && caps.length === 0
-        ? null
-        : bandOf(layout, ground, x, y, sides, BORDER, { rounded: true, caps }),
+    // Over the tint, so the two are as solid together as `fadeAt` says: wholly under the band, then evenly less.
+    fade: bordered
+      ? bandOf(
+          layout,
+          ground,
+          x,
+          y,
+          sides,
+          { ...BORDER, width: deepest },
+          {
+            radius,
+            caps,
+            depths: [
+              0,
+              BORDER.width,
+              BORDER.width * (1 + TERRITORY_FADE / 2),
+              deepest,
+            ],
+            shade: (depth) =>
+              1 -
+              (1 -
+                fadeAt(
+                  (depth - BORDER.width) / (BORDER.width * TERRITORY_FADE)
+                )) /
+                (1 - TERRITORY_FILL_OPACITY),
+          }
+        )
+      : null,
+    band: bordered
+      ? bandOf(layout, ground, x, y, sides, BORDER, { radius, caps })
+      : null,
     colour: colourOf(coloursOf(owner)[0]),
   };
 };
 
 /**
- * `squares` as one (`mergedBands`): every tint, then every band over them, each point in its square's colour; a band's
+ * `squares` as one (`mergedBands`): every tint, then every fade over them, then every band over those, each point in its square's colour; a band's
  *  lifted toward white as far as `BORDER.glow` says at the side and less further in, and as solid as it's bright there;
  *  a tint as solid as it says.
  */
@@ -178,6 +214,9 @@ export const mergedBorders = (squares: readonly BorderBand[]): BorderMesh => {
         colour,
         glows: false,
       })),
+      ...squares.flatMap(({ fade, colour }) =>
+        fade === null ? [] : [{ mesh: fade, colour, glows: false }]
+      ),
       ...squares.flatMap(({ band, colour }) =>
         band === null ? [] : [{ mesh: band, colour, glows: true }]
       ),

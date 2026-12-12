@@ -1,17 +1,23 @@
 import { Direction } from '@civ-clone/ui-client/lib/topologyFor';
 import { Map } from '../Map';
 import {
+  CORNER_RADIUS,
   CORNER_STEPS,
   Point,
+  TERRITORY_FADE,
   TERRITORY_FILL_OPACITY,
   Territories,
   cornerFacing,
+  fadeAt,
   sideFacing,
   withOpacity,
 } from '../../lib/territory';
 import { Projection } from '../../lib/projection';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { playerColours } from '@civ-clone/ui-assets/lib/renderUnit';
+
+// How many steps a border's fade is drawn in, from the line to the tint.
+const FADE_STEPS = 3;
 
 // A square's own corners, as parts of its box across and down, where its projection gives it no shape of its own: the
 //  square grid's, from the north-west corner, clockwise.
@@ -171,16 +177,18 @@ export class Borders extends Map {
       return;
     }
 
+    const thickness = Math.max(1, Math.round(this.scale() * 1.5)),
+      radius = thickness * CORNER_RADIUS;
+
+    // The fade, from the line in to the tint, in steps.
+    fadeSteps(thickness).forEach(({ depth, opacity }) => {
+      context.fillStyle = withOpacity(colour, opacity);
+      fill(borderShapes(corners, bordered, caps, depth, radius));
+    });
+
     context.fillStyle = colour;
-    // Whole pixels, a scale step and a half wide, so a line stays crisp.
-    fill(
-      borderShapes(
-        corners,
-        bordered,
-        caps,
-        Math.max(1, Math.round(this.scale() * 1.5))
-      )
-    );
+    // The line: whole pixels, a scale step and a half wide, so it stays crisp.
+    fill(borderShapes(corners, bordered, caps, thickness, radius));
   }
 
   // The square's owners, made the first time they're asked for.
@@ -233,17 +241,42 @@ export class Borders extends Map {
 }
 
 /**
- * The shapes a square's border is drawn in, inside its shape `corners` (each side from that corner to the next): a
- *  strip `thickness` wide along each side in `bordered`, the corners where two of them meet rounded, as far round as
- *  the strip's wide; and at each corner in `caps`, where the square's border turns inward round a square of another's
- *  meeting it there, a rounded piece joining the strips of the squares either side. A strip whose next side has none
- *  ends along that side, so it meets the next square's strip along their shared edge.
+ * The steps a border `thickness` wide fades in, from its line to the tint (`TERRITORY_FADE`), deepest first, as they're
+ *  drawn: how deep each step's shape reaches (`borderShapes`), covering it and every step nearer the line, so they meet
+ *  with no seam; and how solid it is, so that over the tint and the steps deeper it makes its own as solid as the fade
+ *  is halfway across it (`fadeAt`).
+ */
+export const fadeSteps = (
+  thickness: number
+): { depth: number; opacity: number }[] => {
+  const clear = (step: number): number =>
+    step > FADE_STEPS
+      ? 1 - TERRITORY_FILL_OPACITY
+      : 1 - fadeAt((step - 0.5) / FADE_STEPS);
+
+  return Array.from({ length: FADE_STEPS }, (_, at) => FADE_STEPS - at).map(
+    (step) => ({
+      depth: thickness * (1 + (TERRITORY_FADE * step) / FADE_STEPS),
+      opacity: 1 - clear(step) / clear(step + 1),
+    })
+  );
+};
+
+/**
+ * The shapes covering what's within `depth` of a square's border, inside its shape `corners` (each side from that
+ *  corner to the next): along each side in `bordered`, `depth` in, its corners rounded where two of them meet, the
+ *  outer curve `radius` round and those further in round the same middle (sharp, once deeper than `radius`); and at
+ *  each corner in `caps`, where the square's border turns inward round a square of another's meeting it there, a
+ *  rounded piece joining what's drawn of the squares either side. Where its next side has none, what's along a side
+ *  ends along that side, so it meets the next square's along their shared edge. As deep as the line's wide, the line;
+ *  deeper, its fade.
  */
 export const borderShapes = (
   corners: readonly Point[],
   bordered: ReadonlySet<number>,
   caps: readonly number[],
-  thickness: number
+  depth: number,
+  radius: number
 ): Point[][] => {
   const count = corners.length,
     [cx, cy] = corners
@@ -267,41 +300,20 @@ export const borderShapes = (
         ? [nx, ny]
         : [-nx, -ny];
     }),
-    // Whether both a corner's sides have strips, so it's rounded.
+    // Whether both a corner's sides are bordered, so it's rounded.
     turns = (at: number): boolean =>
       bordered.has(previous(at)) && bordered.has(at),
-    // Where the strips along a corner's two sides meet, `thickness` in from each: a rounded corner's middle.
-    mitre = (at: number): Point => {
+    // `deep` in from both a corner's sides.
+    mitre = (at: number, deep: number): Point => {
       const [x, y] = corners[at]!,
         [px, py] = inwards[previous(at)]!,
         [nx, ny] = inwards[at]!,
         mitred = 1 + px * nx + py * ny || 1;
 
-      return [
-        x + ((px + nx) / mitred) * thickness,
-        y + ((py + ny) / mitred) * thickness,
-      ];
+      return [x + ((px + nx) / mitred) * deep, y + ((py + ny) / mitred) * deep];
     },
-    // Where a rounded corner's curve meets side `side`: straight out from its middle.
-    touches = (at: number, side: number): Point => {
-      const [mx, my] = mitre(at),
-        [nx, ny] = inwards[side]!;
-
-      return [mx - nx * thickness, my - ny * thickness];
-    },
-    // A strip's inner corner where its next side has none: along that side, `thickness` in from the strip's.
-    slid = (at: number, side: number): Point => {
-      const [x, y] = corners[at]!,
-        [ox, oy] = corners[side === at ? previous(at) : following(at)]!,
-        length = Math.hypot(ox - x, oy - y) || 1,
-        [ux, uy] = [(ox - x) / length, (oy - y) / length],
-        [wx, wy] = inwards[side]!,
-        reach = thickness / (ux * wx + uy * wy || 1);
-
-      return [x + ux * reach, y + uy * reach];
-    },
-    // `steps` + 1 points round `[x, y]`, `radius` out, from the way `from` to the way `to`, the shorter way round.
-    arc = ([x, y]: Point, radius: number, from: Point, to: Point): Point[] => {
+    // `CORNER_STEPS` + 1 points round `[x, y]`, `round` out, from the way `from` to the way `to`, the shorter way.
+    arc = ([x, y]: Point, round: number, from: Point, to: Point): Point[] => {
       const start = Math.atan2(from[1], from[0]);
       let sweep = Math.atan2(to[1], to[0]) - start;
 
@@ -316,38 +328,70 @@ export const borderShapes = (
       return Array.from({ length: CORNER_STEPS + 1 }, (_, step): Point => {
         const angle = start + (sweep * step) / CORNER_STEPS;
 
-        return [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius];
+        return [x + Math.cos(angle) * round, y + Math.sin(angle) * round];
       });
     },
+    // Where what's `deep` in meets the corner `at`, from the side before it to the side after: a curve round the
+    //  rounded corner's middle where both sides are bordered; else along the side that isn't, as far as puts it `deep`
+    //  in from the side that is; or the corner itself, at the outline.
+    contour = (at: number, deep: number): Point[] => {
+      if (turns(at)) {
+        const [px, py] = inwards[previous(at)]!,
+          [nx, ny] = inwards[at]!;
+
+        return arc(
+          mitre(at, Math.max(radius, deep)),
+          Math.max(0, radius - deep),
+          [-px, -py],
+          [-nx, -ny]
+        );
+      }
+
+      const [x, y] = corners[at]!;
+
+      if (deep === 0) {
+        return [[x, y]];
+      }
+
+      const side = bordered.has(at) ? at : previous(at),
+        [ox, oy] = corners[side === at ? previous(at) : following(at)]!,
+        length = Math.hypot(ox - x, oy - y) || 1,
+        [ux, uy] = [(ox - x) / length, (oy - y) / length],
+        [wx, wy] = inwards[side]!,
+        reach = deep / (ux * wx + uy * wy || 1);
+
+      return [[x + ux * reach, y + uy * reach]];
+    },
+    outer = corners.map((_, at) => contour(at, 0)),
+    inner = corners.map((_, at) => contour(at, depth)),
     strips = [...bordered].map((side): Point[] => {
       const next = following(side);
 
       return [
-        turns(side) ? touches(side, side) : corners[side]!,
-        turns(next) ? touches(next, side) : corners[next]!,
-        turns(next) ? mitre(next) : slid(next, side),
-        turns(side) ? mitre(side) : slid(side, side),
+        outer[side]!.at(-1)!,
+        outer[next]![0]!,
+        inner[next]![0]!,
+        inner[side]!.at(-1)!,
       ];
     }),
     rounded = corners
       .map((_, at) => at)
       .filter(turns)
-      .map((at): Point[] => {
-        const [px, py] = inwards[previous(at)]!,
-          [nx, ny] = inwards[at]!;
-
-        return [
-          mitre(at),
-          ...arc(mitre(at), thickness, [-px, -py], [-nx, -ny]),
-        ];
-      }),
-    // An inward piece reaches as far along each side as the strips it joins do: they're cut along those sides, so on
-    //  a corner that isn't square, further than they're wide.
+      .flatMap((at) =>
+        outer[at]!.slice(1).map((point, step): Point[] => [
+          outer[at]![step]!,
+          point,
+          inner[at]![step + 1]!,
+          inner[at]![step]!,
+        ])
+      ),
+    // An inward piece reaches as far along each side as what it joins does: that's cut along those sides, so on a
+    //  corner that isn't square, further than it's deep.
     inward = caps.map((at): Point[] => [
       corners[at]!,
       ...arc(
         corners[at]!,
-        thickness /
+        depth /
           (Math.abs(
             alongs[previous(at)]![0] * alongs[at]![1] -
               alongs[previous(at)]![1] * alongs[at]![0]

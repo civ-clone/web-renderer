@@ -79,9 +79,11 @@ export const highlightOf = (
  * A band as `highlightOf` lays one, inside the outline of the square at (`x`, `y`), along only the `sides` given (each
  *  the side from that corner of `layout.outline` to the next), or every side for `null`; `band` wide, `lift` over the
  *  land, and as bright as `edge` at those sides, smoothly less the further from the nearest of them. A border's
- *  (`borders.ts`): along the sides where its player's land meets another's, `rounded` where two of them meet, as far
- *  round as the band's wide; and at each corner in `caps`, where the border turns inward round a square of another's
- *  meeting this one there, a rounded piece joining the bands of the squares either side, brightest at the corner.
+ *  (`borders.ts`): along the sides where its player's land meets another's, rounded `radius` round where two of them
+ *  meet (and what's further in round the same middle, sharp once deeper than `radius`); and at each corner in `caps`,
+ *  where the border turns inward round a square of another's meeting this one there, a rounded piece joining the bands
+ *  of the squares either side, brightest at the corner. Its rings of points `depths` in, and each point as bright as
+ *  `shade` says for how far it is in from the border, if given.
  */
 export const bandOf = (
   layout: GroundLayout,
@@ -95,9 +97,16 @@ export const bandOf = (
     readonly edge: number;
   },
   {
-    rounded = false,
+    radius = null,
     caps = [],
-  }: { rounded?: boolean; caps?: readonly number[] } = {}
+    depths = null,
+    shade = null,
+  }: {
+    radius?: number | null;
+    caps?: readonly number[];
+    depths?: readonly number[] | null;
+    shade?: ((depth: number) => number) | null;
+  } = {}
 ): HighlightMesh => {
   const corners = layout.outline(x, y),
     count = corners.length,
@@ -116,7 +125,8 @@ export const bandOf = (
     }),
     // Whether a corner's rounded: both its sides have the band.
     turns = (at: number): boolean =>
-      rounded && along(previous(at)) && along(at),
+      radius !== null && along(previous(at)) && along(at),
+    round = radius ?? 0,
     // `depth` in from both a corner's sides, where the bands along them meet.
     mitre = (at: number, depth: number): Point => {
       const [u, v] = corners[at]!,
@@ -151,8 +161,9 @@ export const bandOf = (
     // A ring of corners `depth` in from the outline, each where the bands along its two sides meet, so it's `depth` in
     //  from each: the outline itself, `RINGS` between, and the band's inner edge. Where only one of a corner's sides has
     //  a band, along the side that has none, as far as puts it `depth` in from the side that has, so the band stays
-    //  inside the square and meets its neighbour's along their shared side. A rounded corner is a curve round where
-    //  the band's inner edge meets, from the side before to the side after, smaller the further in.
+    //  inside the square and meets its neighbour's along their shared side. A rounded corner is a curve round its middle
+    //  (`radius` in from both sides), from the side before to the side after, smaller the further in, to a point once
+    //  deeper than `radius`.
     ring = (depth: number): Point[][] =>
       corners.map(([u, v], at): Point[] => {
         const before = previous(at),
@@ -160,7 +171,12 @@ export const bandOf = (
           [nu, nv] = inwards[at]!;
 
         if (turns(at)) {
-          return arc(mitre(at, width), width - depth, [-pu, -pv], [-nu, -nv]);
+          return arc(
+            mitre(at, Math.max(round, depth)),
+            Math.max(0, round - depth),
+            [-pu, -pv],
+            [-nu, -nv]
+          );
         }
 
         if (!along(before) || !along(at)) {
@@ -177,22 +193,26 @@ export const bandOf = (
 
         return [mitre(at, depth)];
       }),
-    rings = Array.from({ length: RINGS + 2 }, (_, at) =>
-      ring((width * at) / (RINGS + 1))
-    ),
+    ringDepths =
+      depths ??
+      Array.from({ length: RINGS + 2 }, (_, at) => (width * at) / (RINGS + 1)),
+    rings = ringDepths.map(ring),
+    // How much further an inward piece reaches along each of its corner's sides than it's deep: as far as the bands it
+    //  joins, cut along those sides, do.
+    reachOf = (at: number): number => {
+      const [pu, pv] = inwards[previous(at)]!,
+        [nu, nv] = inwards[at]!;
+
+      return 1 / (Math.abs(pu * nv - pv * nu) || 1);
+    },
     // A rounded piece at each corner in `caps`, out from the corner, in rings as the band's.
     capRings = caps.map((at) => {
       const [u, v] = corners[at]!,
         [pu, pv] = corners[previous(at)]!,
         [nu, nv] = corners[(at + 1) % count]!;
 
-      return Array.from({ length: RINGS + 2 }, (_, ring) =>
-        arc(
-          [u, v],
-          (width * ring) / (RINGS + 1),
-          [pu - u, pv - v],
-          [nu - u, nv - v]
-        )
+      return ringDepths.map((depth) =>
+        arc([u, v], depth * reachOf(at), [pu - u, pv - v], [nu - u, nv - v])
       );
     }),
     // Between two runs of points, one quad for each step along them.
@@ -250,41 +270,41 @@ export const bandOf = (
     middles = corners
       .map((_, at) => at)
       .filter(turns)
-      .map((at) => ({ at, middle: mitre(at, width) }));
+      .map((at) => ({ at, middle: mitre(at, round) }));
 
   lay(into, shapes, ground, {
     lift,
     sea: lift,
-    shade: (u, v) =>
-      edge *
-      shareAt(
-        Math.min(
-          ...corners.map((corner, at) =>
-            along(at)
-              ? offSegment([u, v], corner, corners[(at + 1) % count]!)
-              : Infinity
-          ),
-          // In a rounded corner, between the ways out from its middle to where its curve meets each side, as far in as
-          //  from its outer curve.
-          ...middles.map(({ at, middle: [mu, mv] }) => {
-            const [pu, pv] = inwards[previous(at)]!,
-              [nu, nv] = inwards[at]!,
-              [du, dv] = [u - mu, v - mv],
-              turn = pu * nv - pv * nu,
-              within =
-                (-pu * dv + pv * du) * turn >= 0 &&
-                (du * -nv + dv * nu) * turn >= 0;
+    shade: (u, v) => {
+      const depth = Math.min(
+        ...corners.map((corner, at) =>
+          along(at)
+            ? offSegment([u, v], corner, corners[(at + 1) % count]!)
+            : Infinity
+        ),
+        // In a rounded corner, between the ways out from its middle to where its curve meets each side, as far in as
+        //  from its outer curve.
+        ...middles.map(({ at, middle: [mu, mv] }) => {
+          const [pu, pv] = inwards[previous(at)]!,
+            [nu, nv] = inwards[at]!,
+            [du, dv] = [u - mu, v - mv],
+            turn = pu * nv - pv * nu,
+            within =
+              (-pu * dv + pv * du) * turn >= 0 &&
+              (du * -nv + dv * nu) * turn >= 0;
 
-            return within ? Math.max(0, width - Math.hypot(du, dv)) : Infinity;
-          }),
-          // In an inward piece, as far from its corner.
-          ...caps.map((at) => {
-            const [pu, pv] = corners[at]!;
+          return within ? Math.max(0, round - Math.hypot(du, dv)) : Infinity;
+        }),
+        // In an inward piece, as far from its corner, as deep as that puts it.
+        ...caps.map((at) => {
+          const [pu, pv] = corners[at]!;
 
-            return Math.hypot(u - pu, v - pv);
-          })
-        ) / width
-      ),
+          return Math.hypot(u - pu, v - pv) / reachOf(at);
+        })
+      );
+
+      return shade === null ? edge * shareAt(depth / width) : shade(depth);
+    },
   });
 
   return {

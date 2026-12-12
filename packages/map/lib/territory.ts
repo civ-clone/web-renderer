@@ -33,8 +33,24 @@ export type Point = readonly [number, number];
  */
 export const TERRITORY_FILL_OPACITY = 0.2;
 
+/**
+ * How far in from a border's line its colour fades to the tint (`TERRITORY_FILL_OPACITY`), on both maps, as many times
+ *  the line's width: from as solid as the line where they meet, evenly to the tint.
+ */
+export const TERRITORY_FADE = 1.5;
+
+/** How round a border's corners are, on both maps: the curve's radius, as many times the line's width. */
+export const CORNER_RADIUS = 2;
+
 /** How many straight steps a border's rounded corner is drawn in, on both maps. */
-export const CORNER_STEPS = 4;
+export const CORNER_STEPS = 6;
+
+/**
+ * How solid a square's colour is `across` its border's fade (`TERRITORY_FADE`), from 0 where it meets the line to 1
+ *  where it's the tint: from wholly to `TERRITORY_FILL_OPACITY`, evenly.
+ */
+export const fadeAt = (across: number): number =>
+  1 - (1 - TERRITORY_FILL_OPACITY) * Math.max(0, Math.min(1, across));
 
 /**
  * Which corner of the polygon `corners` points the way from `centre` to `toward`: the one most nearly that way. How a
