@@ -206,7 +206,8 @@ const EXTRA_CIVILIZATIONS = [
   scenario = scenarioIndex === -1 ? null : process.argv[scenarioIndex + 1],
   file = scenarioIndex === -1 ? null : process.argv[scenarioIndex + 2];
 
-// Registers one of each of `CIV2_DIPLOMACY_TYPES` between the first two players, in a negotiation where it's a proposal.
+// Registers one of each of `CIV2_DIPLOMACY_TYPES`, between the first two players unless a record names the third, in a
+//  negotiation where it's a proposal.
 const civ2DiplomacyRecords = (): void => {
   const [player, other, third] = playerRegistryInstance
       .entries()
@@ -249,7 +250,11 @@ const civ2DiplomacyRecords = (): void => {
     new CallForHelpRecord(player, other, third, rules) as IInteraction,
     new BorderRecord(player, other, ['a'], rules) as IInteraction,
     new WarnedUnitsRecord(player, [unit.id()], rules) as IInteraction,
-    new NuclearDeviceRecord(third, player, rules) as IInteraction
+    // Planted by a computer player: the record goes when the two first meet, and a person's automated units, whose
+    //  routes go only by what they've discovered (#396), may meet `third` in the turn that follows the load. If `other`
+    //  and `third` come to meet in that turn, after a change to the computer players or the map, the record goes and
+    //  this check fails for a reason it isn't about: plant it between another pair that hasn't met.
+    new NuclearDeviceRecord(third, other, rules) as IInteraction
   );
 };
 

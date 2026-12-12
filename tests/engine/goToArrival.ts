@@ -3,7 +3,9 @@
 //  2. a journey blocked part way hands the unit back awake, no longer on GoTo, with its moves;
 //  3. a Caravan sent to its city building a Wonder stops next to it, and the UI is told to offer the choice (on the
 //     turn it is sent, and when the journey carries on at the start of a turn);
-//  4. a land unit on GoTo that passes another civilization's unit meets it, as a unit moved there by hand does.
+//  4. a land unit on GoTo that passes another civilization's unit meets it, as a unit moved there by hand does;
+//  5. a route goes only by what the player has discovered: straight through a square they haven't, whoever is on it,
+//     and round another civilization's unit on one they have (#396).
 //
 // Drives a seeded game with a human `DataTransferClient`, as `tradeRoutes` does. On the human's first turn the starting
 // Settlers found a city, and the test places everything each scenario needs on chosen tiles (rival cities and units
@@ -29,6 +31,7 @@ import City from '@civ-clone/core-city/City';
 import { Colossus } from '@civ-clone/civ1-wonder/Wonders';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
+import Path from '@civ-clone/core-world-path/Path';
 import Player from '@civ-clone/core-player/Player';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
 import Tile from '@civ-clone/core-world/Tile';
@@ -42,6 +45,7 @@ import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as interactionRegistryInstance } from '@civ-clone/core-diplomacy/InteractionRegistry';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
+import { instance as pathFinderRegistryInstance } from '@civ-clone/core-world-path/PathFinderRegistry';
 import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import { instance as strategyNoteRegistryInstance } from '@civ-clone/core-strategy/StrategyNoteRegistry';
 import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
@@ -341,6 +345,12 @@ const order = async (): Promise<void> => {
   playerTileOf(contactStart);
   playerTileOf(manualStart);
 
+  // The player has seen the stretch the GoTo crosses, the rival's Warriors included, so its route goes between them: a
+  //  route goes only by what the player knows (#396), and would otherwise be as likely to step onto one.
+  [-1, 0, 1].forEach((dy) =>
+    [0, 1, 2, 3, 4].forEach((dx) => playerTileOf(offset(contactStart, dx, dy)))
+  );
+
   await settle();
   humanClient!.flush();
 
@@ -445,6 +455,82 @@ const order = async (): Promise<void> => {
   // Out of the way.
   goToDiplomat.destroy();
   manualDiplomat.destroy();
+
+  // 5. Two stretches of Grassland far from everything, each with a rival's Warrior half way along: one on a square the
+  //  player hasn't discovered, the other on one they have. Along the first the route is the one with nobody there, as
+  //  the player can't know otherwise; along the second it goes round.
+  const knowledgeRival = rivals[2],
+    playerWorld = playerWorldRegistryInstance.getByPlayer(humanPlayer!),
+    routeFor = (start: Tile): Tile[] => {
+      const walker = new Warrior(null, humanPlayer!, start),
+        path = Path.for(
+          walker,
+          start,
+          offset(start, 6, 0),
+          pathFinderRegistryInstance
+        );
+
+      walker.destroy();
+
+      return path ? path.entries() : [];
+    },
+    stretch = (start: Tile): Tile => {
+      [-1, 0, 1].forEach((dy) =>
+        [0, 1, 2, 3, 4, 5, 6].forEach((dx) =>
+          offset(start, dx, dy).setTerrain(new Grassland())
+        )
+      );
+
+      return offset(start, 3, 0);
+    },
+    hiddenStart = offset(homeTile, 40, 4),
+    seenStart = offset(homeTile, 40, -4),
+    hiddenSquare = stretch(hiddenStart),
+    seenSquare = stretch(seenStart);
+
+  if (playerWorld.includes(hiddenSquare)) {
+    fail(`the player has already discovered ${describeTile(hiddenSquare)}`);
+  }
+
+  // `offset` flips a row that would leave the map, so the stretches could meet near an edge: discovering the second
+  //  must leave the first unknown.
+  if (Math.abs(hiddenStart.y() - seenStart.y()) < 3) {
+    fail('the two stretches overlap on this map');
+  }
+
+  playerTileOf(seenSquare);
+
+  if (playerWorld.includes(hiddenSquare)) {
+    fail(
+      `discovering ${describeTile(seenSquare)} discovered ${describeTile(
+        hiddenSquare
+      )} too`
+    );
+  }
+
+  const nobodyThere = routeFor(hiddenStart),
+    hiddenRival = new Warrior(null, knowledgeRival, hiddenSquare),
+    hiddenRoute = routeFor(hiddenStart),
+    seenRival = new Warrior(null, knowledgeRival, seenSquare),
+    seenRoute = routeFor(seenStart),
+    describeRoute = (route: Tile[]) => route.map(describeTile).join(' ');
+
+  check(
+    '5. A route past a rival on an undiscovered square is the one with nobody there',
+    hiddenRoute.length === 6 &&
+      hiddenRoute.includes(hiddenSquare) &&
+      describeRoute(hiddenRoute) === describeRoute(nobodyThere),
+    `${describeRoute(hiddenRoute)}, against ${describeRoute(nobodyThere)}`
+  );
+  check(
+    '5. A route goes round a rival on a discovered square (control)',
+    seenRoute.length === 6 && !seenRoute.includes(seenSquare),
+    describeRoute(seenRoute)
+  );
+
+  // Out of the way.
+  hiddenRival.destroy();
+  seenRival.destroy();
 
   scenarios = {
     home,
