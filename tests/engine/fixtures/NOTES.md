@@ -894,3 +894,16 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
 - **Nothing else moves:** every checksum, state hash, DTO hash, count and random-call count is as it was. Every seat
   here is a computer player, whose routes still know the whole map, and a search asks the rule once, so their play is
   unchanged.
+
+## Accepted change: Civ1's build items in the original game's order (#1968)
+
+- **What moves:** the turn-10 and turn-50 checksums, and the state and DTO hashes at both. civ1-unit 0.1.62,
+  civ1-city-improvement 0.1.22, civ1-wonder 0.1.20 and civ1-spaceship 0.1.8 register their build items in the
+  original's order rather than alphabetically, so each city's `BuildItem`s and `BuildCost`s are made in another order
+  and take other ids.
+- **The game is the same:** simple-ai-client 0.1.54 breaks a tie between build items by name, as the old order did. I
+  compared turn-50 dumps of the two: every object other than the build items is identical, each city has the same
+  items to choose from, and each is building the same item at the same cost. The counts, rules and random calls are as
+  they were, and so is the DTO's size.
+- `client-transcript.json` is re-recorded: the build lists it records (`cityBuildAvailable`) come in the new order,
+  and three of its game data patches carry the new ids.
