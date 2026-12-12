@@ -13,7 +13,8 @@ import { Ground } from '@civ-clone/ui-map-3d/terrain/ribbons';
 import { Territories, sideFacing } from '@civ-clone/ui-map/lib/territory';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import World from '@civ-clone/ui-map/components/World';
-import { borderOf, mergedBorders } from '@civ-clone/ui-map-3d/borders';
+import { BORDER, borderOf, mergedBorders } from '@civ-clone/ui-map-3d/borders';
+import { bandOf } from '@civ-clone/ui-map-3d/highlight';
 import groundLayoutFor from '@civ-clone/ui-map-3d/layouts';
 import { mapTileset } from '@civ-clone/ui-assets/lib/tilesets';
 import projectionFor from '@civ-clone/ui-map/lib/projectionFor';
@@ -453,6 +454,91 @@ grids.forEach((grid) => {
     ],
     [null, [0, 0, 1], true, true, true, true]
   );
+});
+
+// A band along one side alone runs that side's whole length, its inner edge straight in from both ends, so the bands of
+//  two squares along a straight border meet without a notch between them, on both maps.
+grids.forEach((grid) => {
+  const layout = groundLayoutFor({
+      width: 8,
+      height: 8,
+      topologyId: grid,
+      wrapsY: false,
+    }),
+    ground: Ground = { at: () => 0.2, spacingU: 0.125, spacingV: 0.125 },
+    corners = layout.outline(3, 3),
+    [cu, cv] = layout.centre(3, 3),
+    [[au, av], [bu, bv]] = [corners[0]!, corners[1]!],
+    length = Math.hypot(bu - au, bv - av),
+    [nu, nv] = ((): [number, number] => {
+      const [u, v] = [-(bv - av) / length, (bu - au) / length];
+
+      return u * (cu - (au + bu) / 2) + v * (cv - (av + bv) / 2) >= 0
+        ? [u, v]
+        : [-u, -v];
+    })(),
+    mesh = bandOf(layout, ground, 3, 3, [0], BORDER),
+    has = (u: number, v: number) =>
+      Array.from({ length: mesh.positions.length / 3 }).some(
+        (_, at) =>
+          Math.abs(mesh.positions[at * 3]! - u) < 1e-5 &&
+          Math.abs(mesh.positions[at * 3 + 2]! - v) < 1e-5
+      );
+
+  expect(
+    `${grid}: a 3D band along one side runs its whole length, straight in from each end`,
+    [
+      has(au + nu * BORDER.width, av + nv * BORDER.width),
+      has(bu + nu * BORDER.width, bv + nv * BORDER.width),
+    ],
+    [true, true]
+  );
+
+  // On the 2D map, a shape (not the square grid's box, drawn as rectangles) bordered on one side alone: its strip as
+  //  long inside as along the side.
+  if (grid !== 'square') {
+    const { world: pair, found: settle } = worldOf(grid),
+      { calls: drawnCalls, canvas: pairCanvas } = fakeCanvas(0, 0),
+      pairLayer = new Borders(pair, 2, mapTileset(grid).tile, pairCanvas),
+      topology = pair.topology();
+
+    // Every square held, but 3,3's neighbour one way: so 3,3 is bordered on that side alone.
+    const away = topology.edgeDirections()[0]!,
+      [ox, oy] = topology.neighbour(3, 3, away)!;
+
+    settle(
+      0,
+      0,
+      red,
+      pair
+        .tiles()
+        .filter(({ x, y }) => x !== ox || y !== oy)
+        .map(({ x, y }) => [x, y] as [number, number])
+    );
+    pairLayer.setViewport(0, 0, 640, 640);
+    drawnCalls.splice(0);
+    pairLayer.renderTile(pair.get(3, 3));
+
+    const points = drawnCalls
+      .filter(([name]) => name === 'moveTo' || name === 'lineTo')
+      .map(([, x, y]) => [x, y] as number[]);
+
+    expect(
+      `${grid}: a strip on one side alone is as long inside as along the side`,
+      points.length >= 4 &&
+        Array.from({ length: points.length / 4 }).every((_, at) => {
+          const [a, b, c, d] = points.slice(at * 4, at * 4 + 4);
+
+          return (
+            Math.abs(
+              Math.hypot(b![0]! - a![0]!, b![1]! - a![1]!) -
+                Math.hypot(c![0]! - d![0]!, c![1]! - d![1]!)
+            ) < 1e-6
+          );
+        }),
+      true
+    );
+  }
 });
 
 if (errors.length > 0) {

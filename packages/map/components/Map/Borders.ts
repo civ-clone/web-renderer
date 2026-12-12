@@ -142,24 +142,40 @@ export class Borders extends Map {
       return;
     }
 
-    // A shape of its own (a diamond, a hexagon): a strip along each side, from the side to the same shape drawn smaller
-    //  about its middle, as far in as `thickness` is at the nearest side, so the strips meet at each corner.
+    // A shape of its own (a diamond, a hexagon): a strip `thickness` wide inside each side.
     const corners = outline.map(([x, y]): Point => [x * width, y * height]),
       [cx, cy] = [width / 2, height / 2],
-      nearest = Math.min(
-        ...corners.map(([ax, ay], at) => {
-          const [bx, by] = corners[(at + 1) % corners.length]!,
-            length = Math.hypot(bx - ax, by - ay) || 1;
+      bordered = new Set(sides),
+      // Each side's way in, a pixel long: across it, towards the middle.
+      inwards = corners.map(([ax, ay], at): Point => {
+        const [bx, by] = corners[(at + 1) % corners.length]!,
+          length = Math.hypot(bx - ax, by - ay) || 1,
+          [nx, ny] = [-(by - ay) / length, (bx - ax) / length];
 
-          return (
-            Math.abs((bx - ax) * (ay - cy) - (ax - cx) * (by - ay)) / length
-          );
-        })
-      ),
-      inwards = Math.min(0.5, thickness / (nearest || 1)),
-      inner = corners.map(
-        ([x, y]): Point => [x + (cx - x) * inwards, y + (cy - y) * inwards]
-      );
+        return nx * (cx - (ax + bx) / 2) + ny * (cy - (ay + by) / 2) >= 0
+          ? [nx, ny]
+          : [-nx, -ny];
+      }),
+      // Each corner `thickness` in: where the strips along its two sides meet, where both have one; otherwise straight
+      //  in from the side that has, so the strip runs its whole length and meets the next square's square on.
+      inner = corners.map(([x, y], at): Point => {
+        const before = (at + corners.length - 1) % corners.length,
+          [px, py] = inwards[before]!,
+          [nx, ny] = inwards[at]!;
+
+        if (!bordered.has(before) || !bordered.has(at)) {
+          const [wx, wy] = bordered.has(at) ? [nx, ny] : [px, py];
+
+          return [x + wx * thickness, y + wy * thickness];
+        }
+
+        const mitre = 1 + px * nx + py * ny;
+
+        return [
+          x + ((px + nx) / mitre) * thickness,
+          y + ((py + ny) / mitre) * thickness,
+        ];
+      });
 
     context.beginPath();
     sides.forEach((side) => {

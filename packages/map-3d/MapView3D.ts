@@ -2806,7 +2806,8 @@ export class MapView3D implements MapRenderer {
   }
 
   // The borders (`borders.ts`, #1975) laid again where they may have moved: on the squares whose owner changed and those
-  //  across an edge from them, those taken (a square newly seen has its border drawn), and those whose land changed;
+  //  across an edge from them, those taken that may have been seen or lost to sight since (one with no band, or one no
+  //  longer seen), and those whose land changed;
   //  everywhere, for a world replaced. Then drawn, all as one. A game without territory goes no further than reading
   //  the cities on the squares taken.
   #bordersChanged(
@@ -2834,7 +2835,13 @@ export class MapView3D implements MapRenderer {
         ]
       : [
           ...territories.around(changed),
-          ...squares.map(([x, y]) => ({ x, y })),
+          ...squares
+            .filter(
+              ([x, y]) =>
+                !this.#borderBands.has(`${x},${y}`) ||
+                this.world.get(x, y).terrain._ === 'Unknown'
+            )
+            .map(([x, y]) => ({ x, y })),
           ...reshaped.map(([x, y]) => ({ x, y })),
         ];
 
@@ -4914,6 +4921,7 @@ export class MapView3D implements MapRenderer {
 
     this.#yieldsChanged([], reshaped);
     this.#bannersReshaped(reshaped);
+    this.#bordersChanged([], reshaped, false);
   }
 
   // Where the cities' banners stand, and the land they're hidden behind (`#bannerGround`), read again where the land's
