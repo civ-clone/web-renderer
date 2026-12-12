@@ -42,6 +42,7 @@ import {
   unitHitPoints,
 } from './AdditionalData/unitCombat';
 import AdvanceTaken from '@civ-clone/base-diplomacy/Dialogues/AdvanceTaken';
+import Denunciation from '@civ-clone/civ2-diplomacy/Dialogues/Denunciation';
 import BorderRecord from '@civ-clone/civ2-diplomacy/Records/BorderRecord';
 import CallForHelpRecord from '@civ-clone/civ2-diplomacy/Records/CallForHelpRecord';
 import NuclearDeviceRecord from '@civ-clone/civ2-diplomacy/Records/NuclearDeviceRecord';
@@ -119,9 +120,11 @@ export const civ2Rules: WorkerRules = {
   ],
   // What a computer player took in an exchange of knowledge, and civ2-diplomacy's own records: the treaty flags, the
   //  Senate's roll, a call for help, the border incidents, the units warned and a nuclear device found out by a
-  //  civilization not yet met (M2d part 2).
+  //  civilization not yet met (M2d part 2). A betrayal held against the person in talks is said as a `Denunciation`
+  //  (#1944).
   saveableClasses: [
     AdvanceTaken,
+    Denunciation,
     BorderRecord,
     CallForHelpRecord,
     NuclearDeviceRecord,

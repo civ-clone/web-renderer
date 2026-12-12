@@ -171,6 +171,24 @@ i18next.addResources('en', 'diplomacy', {
     'You refuse to help your ally? Then you are no ally of ours.',
   'Dialogue.civ2.violators-refused':
     'Our units will stay where they are. If you want them gone, come and move them.',
+  // Its patience spent, once we've had the chance to propose something, it ends the talks (#1943).
+  'Dialogue.civ2.patience': `${leader} can spare you no more time today. We will speak again.`,
+  'Dialogue.civ2.patience-ally':
+    'That is all we can do for you today, friend. Come back when there is more to say.',
+  // After its greeting: its own nuclear weapons, then ours, `.1` when it has none and `.2` when it has some (#1945).
+  'Dialogue.civ2.nuclear-weapons':
+    'And know that our words carry the weight of nuclear weapons.',
+  'Dialogue.civ2.your-nukes.1':
+    'We have watched your nuclear arsenal grow with dread. Be rid of those weapons, before they bring ruin on every nation.',
+  'Dialogue.civ2.your-nukes.2': `So we both hold the power to destroy. ${leader} will not threaten you with it. Do not threaten us.`,
+  // Once a treaty is made, our worst betrayal of another civilization, `interaction.about`: when we are weaker than
+  //  them (`-big`) or not (`-small`) (#1944).
+  'Denunciation.civ2.notorious-big': `The ${plural(
+    'interaction.about'
+  )} have not forgotten what you did to them, and nor have we. Remember that ${leader} is no easy prey.`,
+  'Denunciation.civ2.notorious-small': `We have heard how you dealt with the ${plural(
+    'interaction.about'
+  )}. We may be weaker than you, but we would make you pay dearly for the same.`,
 });
 
 // What a person is told of their diplomacy under Civilization II's rules (M2d), by `ui-rules-civ2`'s notices. A
