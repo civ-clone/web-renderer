@@ -28,16 +28,29 @@ export type Snapshot = {
 };
 
 // FNV-1a, 32-bit. Only needs to be stable and dependency-free — this runs
-// inside the esbuild bundle, so it cannot reach for node's crypto.
-const hash = (input: string): string => {
+// inside the esbuild bundle, so it cannot reach for node's crypto. Fed piece by
+// piece, so a long input never has to be held as one string: V8 can't make a
+// string longer than about 2^29 characters (#218).
+const hasher = () => {
   let value = 0x811c9dc5;
 
-  for (let i = 0; i < input.length; i += 1) {
-    value ^= input.charCodeAt(i);
-    value = Math.imul(value, 0x01000193) >>> 0;
-  }
+  return {
+    update(input: string): void {
+      for (let i = 0; i < input.length; i += 1) {
+        value ^= input.charCodeAt(i);
+        value = Math.imul(value, 0x01000193) >>> 0;
+      }
+    },
+    digest: (): string => value.toString(16).padStart(8, '0'),
+  };
+};
 
-  return value.toString(16).padStart(8, '0');
+const hash = (input: string): string => {
+  const digest = hasher();
+
+  digest.update(input);
+
+  return digest.digest();
 };
 
 // `DataObject.toPlainObject()` is what the renderer transports. Converting
@@ -46,20 +59,32 @@ const hash = (input: string): string => {
 // dragging its registries into the payload. Nothing in the narrow checksum below
 // would notice; this does, because a leak moves both the object count and the
 // byte size sharply.
+//
+// Each entity is serialised and fed to the hash in turn, with the same
+// separators as joining them would give, so the digest is the one a join made
+// but nothing holds every entity's text at once. By turn 150 to 250 that join
+// was longer than a string can be (#218).
 const dtoDigest = (
   entities: { toPlainObject(): { objects: object } }[]
 ): { objects: number; bytes: number; hash: string } => {
-  const plain = entities.map((entity) => entity.toPlainObject());
-  const parts = plain.map((value) => JSON.stringify(value));
+  const digest = hasher();
+  let objects = 0,
+    bytes = 0;
 
-  return {
-    objects: plain.reduce(
-      (total, value) => total + Object.keys(value.objects).length,
-      0
-    ),
-    bytes: parts.reduce((total, part) => total + part.length, 0),
-    hash: hash(parts.join('\u0000')),
-  };
+  entities.forEach((entity, index) => {
+    const value = entity.toPlainObject(),
+      part = JSON.stringify(value);
+
+    if (index > 0) {
+      digest.update('\u0000');
+    }
+
+    digest.update(part);
+    objects += Object.keys(value.objects).length;
+    bytes += part.length;
+  });
+
+  return { objects, bytes, hash: digest.digest() };
 };
 
 // Every non-transient field of every saveable entity — the Stage 4 widening.
@@ -168,10 +193,21 @@ const stateDigest = (
     })
     .sort();
 
+  // Fed in turn rather than joined, as the DTO digest is (#218).
+  const digest = hasher();
+
+  parts.forEach((part, index) => {
+    if (index > 0) {
+      digest.update('\n');
+    }
+
+    digest.update(part);
+  });
+
   return {
     entities: entities.length,
     fields,
-    hash: hash(parts.join('\n')),
+    hash: digest.digest(),
   };
 };
 
