@@ -1184,6 +1184,14 @@ if (scenario !== null) {
       name.startsWith('@civ-clone/civ2-')
     ),
     civ2Only = [...civ2Packages, ...CIV2_ONLY_TRAITS].sort(byPackageName),
+    // What only the installed add-ons bring (#1817): their own packages, the glue their `when` names, and their UI
+    //  packages' worker parts, less what civ1 loads anyway. One leaking into civ1-enhanced alone fails below; one
+    //  leaking into every set fails the check on the plugins' repositories.
+    addOnOnly = [
+      ...pluginSets.addOns.flatMap(({ plugins }) => plugins),
+      ...pluginSets.also.map(({ name }) => name),
+      ...pluginSets.ui.flatMap(({ worker }) => (worker ? [worker] : [])),
+    ].filter((name) => !civ1.plugins.includes(name)),
     // civ2-enhanced is the civ2-enhanced set's own, as civ1-enhanced is civ1-enhanced's.
     civ2SetOnly = civ2Only.filter(
       (name) => name !== '@civ-clone/civ2-enhanced'
@@ -1256,10 +1264,40 @@ if (scenario !== null) {
       ]),
     ]
   );
+  // Every package installed from a plugin's own repository (#1825), read from the root's specs rather than from the
+  //  sets, so one that leaks into every set at once still fails.
+  const fromPluginRepositories = Object.entries(
+    require('../../package.json').dependencies as { [name: string]: string }
+  )
+    .filter(([, spec]) => spec.startsWith('github:civ-clone/plugin-'))
+    .map(([name]) => name);
+
   expect(
-    'civ1-enhanced is every plugin installed but the civ2 packages and the traits only Civ2 uses, as every game was played with before there were sets',
+    'civ.one installs the 19 packages of Religion and Natural Wonders from their own repositories',
+    fromPluginRepositories.length,
+    19
+  );
+  expect(
+    "no set loads a package from a plugin's repository, an add-on's glue or its UI worker",
+    pluginSets.sets.flatMap(({ id, plugins }) =>
+      plugins
+        .filter(
+          (name) =>
+            fromPluginRepositories.includes(name) ||
+            pluginSets.addOns.some(({ package: own }) => own === name) ||
+            pluginSets.also.some(({ name: glue }) => glue === name) ||
+            pluginSets.ui.some(({ worker }) => worker === name)
+        )
+        .map((name) => `${id}: ${name}`)
+    ),
+    []
+  );
+  expect(
+    'civ1-enhanced is every plugin installed but the civ2 packages, the traits only Civ2 uses and what only add-ons bring, as every game was played with before there were sets',
     enhanced.plugins,
-    installed.filter((name) => !civ2Only.includes(name)).sort(byPackageName)
+    installed
+      .filter((name) => !civ2Only.includes(name) && !addOnOnly.includes(name))
+      .sort(byPackageName)
   );
   expect(
     'civ1 is the same but civ1-enhanced, the world civilizations, and their twelve civilizations',
