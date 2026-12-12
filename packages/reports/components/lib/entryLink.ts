@@ -67,8 +67,7 @@ export const entryLink = (
                 // Only where its own window is the one on top: not under a window opened since (a production choice).
                 if (
                   link.isConnected &&
-                  windows.length > 0 &&
-                  windows[windows.length - 1].contains(link)
+                  (windows[windows.length - 1]?.contains(link) ?? false)
                 ) {
                   link.focus();
                 }
