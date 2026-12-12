@@ -801,6 +801,21 @@ const run = async (): Promise<void> => {
     expect('nor over talks waiting on an answer', opened, ['raised']);
 
     raised.meeting(null);
+
+    // A question whose value is an offer's id is that offer: answered ("Not now") and asked again in the same turn,
+    //  the new offer is a new item, and opens, rather than being taken for the one answered.
+    const offered = (offer: string) =>
+      action('FixtureRaised', `action-${offer}`, { offer });
+
+    build([offered('Offer-1')], false, 3);
+    build([offered('Offer-1')], false, 3);
+    build([offered('Offer-1'), offered('Offer-2')], false, 3);
+
+    expect('a new offer is a new item, and opens', opened, [
+      'raised',
+      'action-Offer-2',
+    ]);
+
     scope.dispose();
     raisedArea.remove();
   }
