@@ -4,6 +4,7 @@ import {
   PlainObject,
   PlayerTile,
 } from '@civ-clone/ui-protocol/types';
+import { withoutYieldMarks } from '@civ-clone/ui-protocol/yieldMark';
 import MapPortal, { CitySquare } from '@civ-clone/ui-map/MapPortal';
 import { Topology } from '@civ-clone/ui-client/lib/topologyFor';
 import { TOptions, t } from 'i18next';
@@ -352,11 +353,14 @@ const yieldWords = (tile: PlayerTile, city: CityData): string => {
 };
 
 // An action a plugin offers for a tile (#1976), in words, for its tooltip and label: what it does and costs, and why
-//  it can't be done now where it can't.
+//  it can't be done now where it can't. Without the yields its words mark (`yieldMark`), which an attribute can't
+//  draw as icons, so a screen reader isn't given their tag characters.
 const actionWords = ({ enabled, label, reason }: CityTileAction): string =>
-  enabled || reason === undefined
-    ? label
-    : plain('CitySquares.action-disabled', { label, reason });
+  withoutYieldMarks(
+    enabled || reason === undefined
+      ? label
+      : plain('CitySquares.action-disabled', { label, reason })
+  );
 
 // A square in words, for the button over it: what it is, whether the city works it, and what it yields.
 const squareLabel = (
@@ -608,10 +612,12 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
     const offered = (): CityTileAction | null =>
         offeredAction(tile, city, context),
       action = offered(),
-      label =
+      // Without the yields a plugin's reason for one it can't work may mark, as `actionWords`.
+      label = withoutYieldMarks(
         outside === null
           ? squareLabel(tile, city, unusable)
-          : beyondLabel(tile, outside.holder, city),
+          : beyondLabel(tile, outside.holder, city)
+      ),
       // One of its own a plugin says it can't work (#1976): a click doesn't work it.
       workable = button.dataset.state !== 'unusable';
 

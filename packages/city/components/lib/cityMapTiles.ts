@@ -37,7 +37,8 @@ export type CityTileActionContext = {
  *  spends anything: the renderer knows nothing of what it is.
  * `mark`, where it's given, is drawn on the tile itself, a few characters such as its price (a marked yield,
  *  `yieldMark`, drawn as its icon), and the tile is ringed: so the player sees which tiles a click does something on
- *  without pointing at each. Its label says it in words, for the keyboard and a screen reader.
+ *  without pointing at each. Its label says it in words, for the keyboard and a screen reader: it may mark yields
+ *  too, as the city screen's text does, and the tile's tooltip and label say it without them.
  */
 export type CityTileAction = {
   enabled: boolean;
