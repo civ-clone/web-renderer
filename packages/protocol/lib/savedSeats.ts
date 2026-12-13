@@ -46,6 +46,9 @@ export type SavedSeat = {
   seat: Seat;
   civilization: string | null;
   leader: string | null;
+  // Whether the page may name it (#955): a person's seat, or one every person's seat in the file has met, so that
+  //  loading a game spoils no one else in it. With no person's seat, every seat is known.
+  known: boolean;
 };
 
 type Entity = {
@@ -62,7 +65,7 @@ type Entity = {
 export const savedSeats = (
   file: Pick<SaveGame, 'clients'> & {
     entities: Entity[];
-    registries?: { players?: string[] };
+    registries?: { players?: string[]; interactions?: unknown };
   }
 ): SavedSeat[] => {
   // A file hand-edited, or not a save at all: nothing listed rather than a throw, and the worker says what it makes
@@ -88,27 +91,93 @@ export const savedSeats = (
         ? entities.get((value as { $ref: string }).$ref) ?? null
         : null;
 
-  return clients
-    .filter(
+  const seated = clients.filter(
       (descriptor) =>
         typeof descriptor === 'object' &&
         descriptor !== null &&
         typeof descriptor.playerId === 'string' &&
         descriptor.module !== BARBARIAN_CLIENT &&
         (players.size === 0 || players.has(descriptor.playerId))
-    )
-    .map((descriptor): SavedSeat => {
-      const player = entities.get(descriptor.playerId),
-        civilization = referenced(player?.state?._civilization),
-        leader = referenced(civilization?.state?._leader);
+    ),
+    people = seated
+      .filter((descriptor) => isHumanDescriptor(descriptor))
+      .map(({ playerId }) => playerId),
+    met = metInFile(file, entities);
 
-      return {
-        playerId: descriptor.playerId,
-        seat: seatFromDescriptor(descriptor),
-        civilization: civilization?.type ?? null,
-        leader: leader?.type ?? null,
-      };
-    });
+  return seated.map((descriptor): SavedSeat => {
+    const player = entities.get(descriptor.playerId),
+      civilization = referenced(player?.state?._civilization),
+      leader = referenced(civilization?.state?._leader);
+
+    return {
+      playerId: descriptor.playerId,
+      seat: seatFromDescriptor(descriptor),
+      civilization: civilization?.type ?? null,
+      leader: leader?.type ?? null,
+      known:
+        people.includes(descriptor.playerId) ||
+        people.every((person) => met.has(pairOf(person, descriptor.playerId))),
+    };
+  });
+};
+
+const pairOf = (a: string, b: string): string =>
+  JSON.stringify(a < b ? [a, b] : [b, a]);
+
+/**
+ * Whether a saved interaction is one of the records the rules keep about a pair (`RelationRecord`s), which `hasMet`
+ *  doesn't count as meeting: every one named `…Record`, and civ1-diplomacy's `WarCall`.
+ */
+const isRelationRecord = (type: unknown): boolean =>
+  typeof type !== 'string' || type.endsWith('Record') || type === 'WarCall';
+
+/**
+ * The pairs of players the file shows have met (#955), as `hasMet` counts dealings between them: any interaction they
+ *  are both party to (a contact, a negotiation, a declaration, an embassy) but the records the rules keep about a pair
+ *  (`RelationRecord`s, `isRelationRecord`), which can be kept before they've met. Read from the file alone, so
+ *  it can't see the rest of what `hasMet` counts (a city seen under Civ1's rules, an embassy a rule gives): a seat met
+ *  only that way stays unnamed, which hides too much rather than too little.
+ */
+const metInFile = (
+  file: { registries?: { interactions?: unknown } },
+  entities: Map<string, Entity>
+): Set<string> => {
+  const met = new Set<string>(),
+    interactions = file.registries?.interactions;
+
+  (Array.isArray(interactions) ? interactions : []).forEach((id) => {
+    const interaction = typeof id === 'string' ? entities.get(id) : undefined;
+
+    if (!interaction || isRelationRecord(interaction.type)) {
+      return;
+    }
+
+    const players = interaction.state?._players,
+      list = Array.isArray(players)
+        ? players
+        : Array.isArray((players as { $set?: unknown } | undefined)?.$set)
+        ? (players as { $set: unknown[] }).$set
+        : [],
+      ids = list
+        .map((player) =>
+          typeof player === 'object' &&
+          player !== null &&
+          typeof (player as { $ref?: unknown }).$ref === 'string'
+            ? (player as { $ref: string }).$ref
+            : null
+        )
+        .filter((player): player is string => player !== null);
+
+    ids.forEach((a) =>
+      ids.forEach((b) => {
+        if (a !== b) {
+          met.add(pairOf(a, b));
+        }
+      })
+    );
+  });
+
+  return met;
 };
 
 /** Seats reassigned on Load, by player id: only `kind`, `name` and `ai` count, as every player has its civilization. */

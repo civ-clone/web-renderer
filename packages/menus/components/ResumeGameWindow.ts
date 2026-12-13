@@ -160,7 +160,8 @@ export class ResumeGameWindow extends Window {
   }
 
   #renderSeats(showAI: boolean): void {
-    const humanSeated = this.#seats.some((seat) => seat.kind === 'human');
+    const humanSeated = this.#seats.some((seat) => seat.kind === 'human'),
+      unmet = this.#seats.filter((seat) => !seat.saved.known);
 
     this.#seatsBody.replaceChildren(
       ...this.#seats.map((seat, index) => {
@@ -193,12 +194,20 @@ export class ResumeGameWindow extends Window {
         nameInput.value = seat.name;
         aiSelect.hidden = seat.kind !== 'computer';
         number.textContent = String(index + 1);
-        civilization.textContent =
-          seat.saved.civilization === null
-            ? ''
-            : civilizationName(seat.saved.civilization);
-        leader.textContent =
-          seat.saved.leader === null ? '' : leaderName(seat.saved.leader);
+        // A civilization no person's seat has met goes unnamed (#955), numbered among the unmet ones so each can still be
+        //  told apart and taken over, whoever plays it now: the seats as saved decide it, not this window's choices.
+        civilization.textContent = !seat.saved.known
+          ? t('ResumeGame.unmet-player', {
+              number: unmet.indexOf(seat) + 1,
+            })
+          : seat.saved.civilization === null
+          ? ''
+          : civilizationName(seat.saved.civilization);
+        leader.textContent = !seat.saved.known
+          ? t('ResumeGame.unknown-leader')
+          : seat.saved.leader === null
+          ? ''
+          : leaderName(seat.saved.leader);
 
         (
           [
