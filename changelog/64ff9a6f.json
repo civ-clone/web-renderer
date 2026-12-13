@@ -1,0 +1,1 @@
+{"version":"0.1.0@64ff9a6f","date":"2026-12-13T21:13:04.000Z","localChanges":["In the reports, clicking a sorted column's heading a third time now puts the rows back in the order the report opened in, such as Civ1's order in Wonders of the World, rather than having to reopen it (#998)."],"externalChanges":{}}
