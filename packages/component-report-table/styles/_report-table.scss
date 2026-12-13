@@ -93,9 +93,14 @@
     z-index: 1;
   }
 
-  // The chosen row's mark, on the name cell that covers the row's own.
+  // The chosen row's mark, and the focus ring's left, top and bottom, on the name cell that covers the row's own.
   .ui-report-row-chosen .ui-report-table-name {
     box-shadow: inset 3px 0 0 var(--ui-accent);
+  }
+
+  .ui-report-table-opens:focus-visible .ui-report-table-name {
+    box-shadow: inset 2px 0 0 var(--ui-focus), inset 0 2px 0 var(--ui-focus),
+      inset 0 -2px 0 var(--ui-focus);
   }
 
   tfoot {
@@ -286,8 +291,10 @@
   }
 
   // A row of your own among everyone's, as the sidebar's Power list marks yours.
+  //  As the row's tint, so the name cell has it too, and the pointer's still shows over it.
   tbody tr[aria-current='true'] {
-    background: var(--ui-sunken);
+    --ui-report-row-tint: var(--ui-sunken);
+
     font-weight: var(--type-strong-weight);
   }
 
