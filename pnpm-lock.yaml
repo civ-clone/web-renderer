@@ -489,7 +489,7 @@ importers:
         version: https://codeload.github.com/civ-clone/plugin-religion/tar.gz/44c7823dd7fdad8a991072b877bf2efe9b63ae87#path:/packages/religion(9d80d0e8331308b86c20efefbdbc1730)
       '@civ-clone/simple-ai-client':
         specifier: github:civ-clone/simple-ai-client
-        version: https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/586117dfdcf13a4927d3111c4e7538653c790933
+        version: https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/3d1a96c658fa788e12dede99463db6eaad4f0a54
       '@civ-clone/simple-world-generator':
         specifier: github:civ-clone/simple-world-generator
         version: https://codeload.github.com/civ-clone/simple-world-generator/tar.gz/15a7fdc268702f605c7fd38c21dda6e438658790
@@ -2076,8 +2076,8 @@ packages:
   '@civ-clone/base-strategy-explore@0.1.2':
     resolution: {integrity: sha512-XTcydkxHicHND1M+utR6nR+PBVm3fmH7o+Eoo67PeF/j193ezFIaxQm7RvofWjy6BBRbwP+6gk2L/dNSy7H9Qg==}
 
-  '@civ-clone/base-strategy-terrain-work@0.1.4':
-    resolution: {integrity: sha512-xZWdeaD2fs9+WbIAm0vWe7LWgBGcv52hVVgS5k59J8aXpwWBlyPHOxGmiU8JfFG7W5aCkTS5tBRUyyVlLgNNYg==}
+  '@civ-clone/base-strategy-terrain-work@0.1.5':
+    resolution: {integrity: sha512-C6Z2qfaGleFBueGzpzu0hr5GVwtmJDmlC203gfTZmTmVJl+TPw8nwzvtwT+wy4Gkm+SfuV8ynwKTaHR0EQPr0Q==}
 
   '@civ-clone/base-strategy-victory@0.1.1':
     resolution: {integrity: sha512-RJzgDwsIU2dUg839X7TJii2GPQt8HOTXCa858rvSDS64GP4umIhW2SlAuGrphlVNxLHv8Vwey2OBJKhOC+SG6A==}
@@ -3319,9 +3319,9 @@ packages:
       '@civ-clone/core-world-path': ^0.1.3
       '@civ-clone/core-yield': ^0.1.6
 
-  '@civ-clone/simple-ai-client@https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/586117dfdcf13a4927d3111c4e7538653c790933':
-    resolution: {gitHosted: true, integrity: sha512-3jjuwVyGHujdZE3p/o75PnYyjiN0ouJG1d5cQUayfRdLyPxbXtd6RuctORab90Q/Hn/2f/IJq1jJ/B796wk7sw==, tarball: https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/586117dfdcf13a4927d3111c4e7538653c790933}
-    version: 0.1.55
+  '@civ-clone/simple-ai-client@https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/3d1a96c658fa788e12dede99463db6eaad4f0a54':
+    resolution: {gitHosted: true, integrity: sha512-w0DUkynuBlhvq+49LkwHxlqp4UvgfDbMS/rWaJfiQdiiT2NoqwNlaaga5A5bcP65JpU7lIUmSzGHYF9XzzOikg==, tarball: https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/3d1a96c658fa788e12dede99463db6eaad4f0a54}
+    version: 0.1.56
 
   '@civ-clone/simple-world-generator@https://codeload.github.com/civ-clone/simple-world-generator/tar.gz/15a7fdc268702f605c7fd38c21dda6e438658790':
     resolution: {gitHosted: true, tarball: https://codeload.github.com/civ-clone/simple-world-generator/tar.gz/15a7fdc268702f605c7fd38c21dda6e438658790}
@@ -5681,12 +5681,13 @@ snapshots:
       '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
 
-  '@civ-clone/base-strategy-terrain-work@0.1.4':
+  '@civ-clone/base-strategy-terrain-work@0.1.5':
     dependencies:
       '@civ-clone/base-strategy-ai': 0.1.5
       '@civ-clone/base-unit-trait-terraforms': 0.1.0
       '@civ-clone/core-city': 0.1.28
       '@civ-clone/core-player': 0.1.10
+      '@civ-clone/core-rule': 0.1.11
       '@civ-clone/core-science': 0.1.11
       '@civ-clone/core-unit': 0.1.35
       '@civ-clone/core-world': 0.1.27
@@ -5986,7 +5987,7 @@ snapshots:
   '@civ-clone/base-unit-action-automate@0.1.1':
     dependencies:
       '@civ-clone/base-strategy-ai': 0.1.5
-      '@civ-clone/base-strategy-terrain-work': 0.1.4
+      '@civ-clone/base-strategy-terrain-work': 0.1.5
       '@civ-clone/core-data-object': 0.1.20
       '@civ-clone/core-game': 0.1.20
       '@civ-clone/core-pending-effect': 0.1.2
@@ -7368,7 +7369,7 @@ snapshots:
       '@civ-clone/core-world': 0.1.27
       '@civ-clone/core-yield': 0.1.6
       '@civ-clone/library-diplomacy': 0.1.9
-      '@civ-clone/simple-ai-client': https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/586117dfdcf13a4927d3111c4e7538653c790933
+      '@civ-clone/simple-ai-client': https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/3d1a96c658fa788e12dede99463db6eaad4f0a54
     transitivePeerDependencies:
       - encoding
       - supports-color
@@ -10161,7 +10162,7 @@ snapshots:
       '@civ-clone/core-world-path': 0.1.3
       '@civ-clone/core-yield': 0.1.6
 
-  '@civ-clone/simple-ai-client@https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/586117dfdcf13a4927d3111c4e7538653c790933':
+  '@civ-clone/simple-ai-client@https://codeload.github.com/civ-clone/simple-ai-client/tar.gz/3d1a96c658fa788e12dede99463db6eaad4f0a54':
     dependencies:
       '@civ-clone/base-barbarians': 0.1.1
       '@civ-clone/base-city-happiness': 0.1.3
@@ -10185,7 +10186,7 @@ snapshots:
       '@civ-clone/base-spaceship': 0.1.1
       '@civ-clone/base-strategy-ai': 0.1.5
       '@civ-clone/base-strategy-explore': 0.1.2
-      '@civ-clone/base-strategy-terrain-work': 0.1.4
+      '@civ-clone/base-strategy-terrain-work': 0.1.5
       '@civ-clone/base-strategy-victory': 0.1.1
       '@civ-clone/base-terrain-feature-river': 0.1.0
       '@civ-clone/base-tile-improvement-airbase': 0.1.0
