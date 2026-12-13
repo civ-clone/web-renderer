@@ -207,6 +207,61 @@ const run = async () => {
     expect('but not one about something else', shown(), null);
   }
 
+  // The city screen draws its new content before swapping it in: the anchor the tooltip's open over is still there as
+  //  the new one is made, and goes without a `mouseleave` or `blur` once it's swapped.
+  {
+    const section = anchor(),
+      before = document.createElement('button');
+
+    section.append(before);
+    tooltip(before, () => ({ title: 'Alms Bowls', rows: [] }), {
+      key: 'belief:Alms',
+    });
+    before.dispatchEvent(new Event('focus'));
+
+    const drawn = document.createElement('div'),
+      after = document.createElement('button'),
+      other = document.createElement('button');
+
+    drawn.append(other, after);
+    tooltip(other, () => ({ title: 'Field Blessings', rows: [] }), {
+      key: 'belief:Field',
+    });
+    tooltip(after, () => ({ title: 'Alms Bowls, redrawn', rows: [] }), {
+      key: 'belief:Alms',
+    });
+    section.replaceChildren(drawn);
+    await wait(10);
+
+    expect(
+      'drawn before the old one goes, a rebuilt anchor takes over the open tooltip',
+      [shown(), after.getAttribute('aria-describedby')],
+      ['Alms Bowls, redrawn', 'tooltip']
+    );
+
+    hideTooltip();
+
+    const gone = document.createElement('button');
+
+    section.replaceChildren(gone);
+    tooltip(gone, () => ({ title: 'Shrine', rows: [] }), { key: 'shrine' });
+    gone.dispatchEvent(new Event('focus'));
+
+    const replacement = document.createElement('div');
+
+    tooltip(replacement, () => ({ title: 'Temple', rows: [] }), {
+      key: 'temple',
+    });
+    section.replaceChildren(replacement);
+    await wait(10);
+
+    expect(
+      'and one whose anchor goes after the redraw, with nothing in its place, closes',
+      shown(),
+      null
+    );
+  }
+
   // The review of #759: nothing left open over an anchor that's gone, and Escape elsewhere left to do its own thing.
   {
     const element = anchor();
