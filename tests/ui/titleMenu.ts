@@ -282,6 +282,29 @@ const save = (
       false
     );
 
+    // One window at a time (#1050): a second click while Options is open opens nothing more, and once it's closed the
+    //  next click opens it at once.
+    const optionsItem = document.querySelector(
+      '[data-item="options"]'
+    ) as HTMLButtonElement;
+
+    optionsItem.click();
+    optionsItem.click();
+    await settle();
+
+    const twice = document.querySelectorAll('dialog').length;
+
+    closeWindows();
+    optionsItem.click();
+    await settle();
+
+    expect(
+      'a second click opens no second window, and once it is closed a click opens it again',
+      [twice, document.querySelectorAll('dialog').length],
+      [1, 1]
+    );
+    closeWindows();
+
     menu.remove();
     key('o');
 

@@ -413,6 +413,8 @@ export class LibraryWindow extends Window {
   #storageBlocked: HTMLDivElement;
   // Over Options, which is modal before a game: the import it opens must be too, or it would open behind it.
   #modal: boolean;
+  // Each set's import while it's open (#1050).
+  #importing: Map<string, ImportAssetsWindow> = new Map();
   // During a game (#1118): nothing is imported, and a theme with other art carries the game over to a new page.
   #inGame: boolean;
   // Said when a theme's art waits for the next load: it couldn't be carried over now (waiting for the turn, say).
@@ -748,7 +750,24 @@ export class LibraryWindow extends Window {
 
   /** `pack`'s own import, over this window if it's modal, and the statuses said again once it's closed. */
   #openImport(pack: PackImport): void {
-    new ImportAssetsWindow(pack, { modal: this.#modal }).on('close', () => {
+    // One import of each set at a time (#1050): a second click on its Import, a double-click's say, goes to the one
+    //  already open. Non-modal from the title menu, a second window would open beside the first and be left behind once
+    //  it was closed.
+    const open = this.#importing.get(pack.id);
+
+    if (open) {
+      open.element().focus();
+
+      return;
+    }
+
+    const importing = new ImportAssetsWindow(pack, { modal: this.#modal });
+
+    this.#importing.set(pack.id, importing);
+
+    importing.on('close', () => {
+      this.#importing.delete(pack.id);
+
       void this.refresh().catch((error) => console.error(error));
     });
   }

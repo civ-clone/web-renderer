@@ -63,6 +63,12 @@ const defaultOptions: WindowSettings = {
 // Each window by its dialog, for `closeAllWindows`: held only as long as the dialog is.
 const windows = new WeakMap<Element, Window>();
 
+// How many windows have been shown, for a menu waiting on the one it asked for (#1050).
+let shown = 0;
+
+/** How many windows have been shown since the page opened: a menu waits on the window it asked for until it grows. */
+export const windowsShown = (): number => shown;
+
 /**
  * Closes every window open, the last shown first, each as its own `close()` does: for a game that is leaving while the
  *  page stays (#673), whose windows would otherwise stand over the menu. One that opens as another closes is closed
@@ -411,6 +417,8 @@ export class Window
   }
 
   private showDialog(): void {
+    shown++;
+
     if (this.options.modal) {
       this.element().showModal();
 

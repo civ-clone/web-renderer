@@ -20,6 +20,7 @@ import {
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
 import { askEarth, askNewGame } from '@civ-clone/ui-menus/components/newGame';
 import { canLoad, cantPlayReason } from '@civ-clone/ui-menus/lib/playable';
+import oneWindowAtATime from '@civ-clone/ui-menus/lib/oneWindowAtATime';
 
 export class MainMenu extends Element {
   #transport: Transport;
@@ -43,6 +44,8 @@ export class MainMenu extends Element {
     const reason = cantPlayReason(),
       playable = reason === null,
       loadable = canLoad(),
+      // One window at a time (#1050): a double-click opened two.
+      once = oneWindowAtATime(),
       why = s<HTMLParagraphElement>('<p class="no-art" role="alert"></p>'),
       // Each game, or Customise… for the game setup (#1247).
       newGame = (): void =>
@@ -77,7 +80,7 @@ export class MainMenu extends Element {
                 }>${t('MainMenu.new-game')}</button>`
               ),
               {
-                click: newGame,
+                click: once(newGame),
               }
             ),
             h(
@@ -88,10 +91,11 @@ export class MainMenu extends Element {
               ),
               {
                 // Not answered: the player has been told, and the menu is still here (#580).
-                click: () =>
+                click: once(() =>
                   GameSetupWindow.ask(this.#transport, () =>
                     this.remove()
-                  ).catch(unlessRequestFailed),
+                  ).catch(unlessRequestFailed)
+                ),
               }
             )
           ),
@@ -102,7 +106,7 @@ export class MainMenu extends Element {
               )}</button>`
             ),
             {
-              click: () => askEarth(this.#transport, () => this.remove()),
+              click: once(() => askEarth(this.#transport, () => this.remove())),
             }
           ),
           // What something else has the menu offer beside a new game (`addMainMenuExtra`).
@@ -111,7 +115,7 @@ export class MainMenu extends Element {
 
             extra.textContent = label();
 
-            return h(extra, { click: action });
+            return h(extra, { click: once(action) });
           }),
           h(
             s(
@@ -121,10 +125,11 @@ export class MainMenu extends Element {
             ),
             {
               // The same setup, with the world's exact size and land to hand (#605).
-              click: () =>
+              click: once(() =>
                 GameSetupWindow.ask(this.#transport, () => this.remove(), {
                   advanced: true,
-                }).catch(unlessRequestFailed),
+                }).catch(unlessRequestFailed)
+              ),
             }
           ),
           h(
@@ -135,7 +140,7 @@ export class MainMenu extends Element {
             ),
             {
               // An autosave (#653) or a file, its seats shown first, to reassign (#608).
-              click: () => void chooseSave(this.#transport),
+              click: once(() => void chooseSave(this.#transport)),
             }
           ),
           h(
@@ -143,16 +148,16 @@ export class MainMenu extends Element {
               `<button class="btn-bare">${t('MainMenu.hall-of-fame')}</button>`
             ),
             {
-              click: () => new HallOfFameWindow(),
+              click: once(() => new HallOfFameWindow()),
             }
           ),
           h(s(`<button class="btn-bare">${t('MainMenu.library')}</button>`), {
             // The library of art and sound (#1063), where each set is imported.
-            click: () => new LibraryWindow(),
+            click: once(() => new LibraryWindow()),
           }),
           // How to play (#1270).
           h(s(`<button class="btn-bare">${t('HowToPlay.title')}</button>`), {
-            click: () => HowToPlay.open(),
+            click: once(() => HowToPlay.open()),
           }),
           // Offered to a newcomer until answered (#1270).
           ...[howToPlayPrompt()].filter(
@@ -198,7 +203,9 @@ export class MainMenu extends Element {
             click(event) {
               event.preventDefault();
 
-              new ReleaseWindow(() => fetchReleases(build.version));
+              once(() => new ReleaseWindow(() => fetchReleases(build.version)))(
+                event
+              );
             },
           }
         )
