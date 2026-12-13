@@ -25,6 +25,12 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
 };
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
+  // Until the tooltip's looked again after a redraw: it looks in a timer it sets then, and closes in one that sets.
+  //  Each wait here is set after the timer before it has run, so it runs after the tooltip's, however late they run.
+  settled = async () => {
+    await wait(0);
+    await wait(0);
+  },
   panel = () => document.getElementById('tooltip'),
   shown = () =>
     panel() && !panel()!.hidden
@@ -237,7 +243,7 @@ const run = async () => {
       key: 'belief:Alms',
     });
     section.replaceChildren(drawn);
-    await wait(10);
+    await settled();
 
     expect(
       'drawn before the old one goes, a rebuilt anchor takes over the open tooltip, and the focus with it',
@@ -247,8 +253,8 @@ const run = async () => {
 
     hideTooltip();
 
-    // The same, opened by the pointer: it moves to the new anchor, and stays there only if the pointer is over that,
-    //  which the browser says 50ms on (the test DOM says it isn't).
+    // The same, opened by the pointer: it moves to the new anchor, and stays there while the pointer is over that,
+    //  which the browser is asked 50ms on.
     const hovered = document.createElement('button');
 
     section.replaceChildren(hovered);
@@ -257,24 +263,28 @@ const run = async () => {
       delay: 0,
     });
     hovered.dispatchEvent(new Event('mouseenter'));
-    await wait(10);
+    await settled();
 
     const redrawn = document.createElement('button');
 
+    // The test DOM knows no pointer: this one's under it.
+    redrawn.matches = (selector: string) =>
+      selector === ':hover' ||
+      Element.prototype.matches.call(redrawn, selector);
     tooltip(redrawn, () => ({ title: 'Devotion, redrawn', rows: [] }), {
       key: 'belief:Devotion',
     });
     section.replaceChildren(redrawn);
-    await wait(20);
+    await settled();
 
     const movedOver = [shown(), redrawn.getAttribute('aria-describedby')];
 
-    await wait(60);
+    await wait(80);
 
     expect(
-      'opened by the pointer, a rebuilt anchor drawn before the old one goes takes it over too, until the pointer is found elsewhere',
+      'opened by the pointer, a rebuilt anchor drawn before the old one goes takes it over too, and keeps it while pointed at',
       [movedOver, shown()],
-      [['Devotion, redrawn', 'tooltip'], null]
+      [['Devotion, redrawn', 'tooltip'], 'Devotion, redrawn']
     );
 
     hideTooltip();
@@ -291,7 +301,7 @@ const run = async () => {
       key: 'temple',
     });
     section.replaceChildren(replacement);
-    await wait(10);
+    await settled();
 
     expect(
       'and one whose anchor goes after the redraw, with nothing in its place, closes',
@@ -316,7 +326,7 @@ const run = async () => {
     const opened = shown();
 
     window.update(document.createElement('div'));
-    await wait(10);
+    await settled();
 
     expect(
       'a window updated without the anchor its tooltip is open over closes it',
@@ -330,7 +340,7 @@ const run = async () => {
     tooltip(kept, () => ({ title: 'Fervour', rows: [] }));
     kept.dispatchEvent(new Event('focus'));
     window.update(kept);
-    await wait(10);
+    await settled();
 
     expect(
       'but one updated with the anchor still in it keeps it',
