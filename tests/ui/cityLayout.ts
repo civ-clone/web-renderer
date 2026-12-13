@@ -26,7 +26,7 @@ import { s } from '@dom111/element';
 import classicCityLayout from '@civ-clone/ui-interface-classic/components/classicCityLayout';
 import modernCityLayout from '@civ-clone/ui-interface-modern/components/CityLayout';
 import { City as CityData, GameData } from '@civ-clone/ui-protocol/types';
-import MapPortal from '@civ-clone/ui-map/MapPortal';
+import MapPortal, { CitySquare } from '@civ-clone/ui-map/MapPortal';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import Civilopedia from '@civ-clone/ui-reports/components/Civilopedia';
 import {
@@ -56,6 +56,7 @@ import {
 } from '@civ-clone/ui-city/components/lib/cityParts';
 import {
   cityMapExtents,
+  cityMapUnusable,
   cityTileActions,
 } from '@civ-clone/ui-city/components/lib/cityMapTiles';
 import CityMapShade from '@civ-clone/ui-map/components/Map/CityMapShade';
@@ -2824,6 +2825,243 @@ const run = async (): Promise<void> => {
       );
 
       ownScope.dispose();
+
+      // Tiles of the city's own a plugin says it can't work (#1976), one with why and one without: said so, shaded as
+      //  those beyond are, and a click on one works nothing; one that isn't the city's own, and a reason that isn't
+      //  words, are left out, the second logged.
+      const unusableScope = new GameScope(),
+        [, heldElsewhere, unreached] = held.tiles.filter(
+          ({ id }) =>
+            id !== held.tile.id &&
+            !held.tilesWorked.some((worked) => worked.id === id)
+        ),
+        unusableLogged: string[] = [],
+        unusableError = console.error;
+
+      unusableScope.register(cityMapExtents, 'fixtureUnusable', {
+        order: 1,
+        tiles: () => [],
+        unusable: () => [
+          { x: heldElsewhere!.x, y: heldElsewhere!.y, reason: 'held by Kish' },
+          { x: unreached!.x, y: unreached!.y },
+          // Not one of the city's own.
+          { x: ring[0]!.x, y: ring[0]!.y, reason: 'far away' },
+        ],
+      });
+      unusableScope.register(cityMapExtents, 'fixtureBadUnusable', {
+        order: 2,
+        tiles: () => [],
+        unusable: () => [{ x: 0, y: 0, reason: 5 }] as never,
+      });
+
+      console.error = (...args: unknown[]) =>
+        unusableLogged.push(String(args[0]));
+
+      let unusableMap: ReturnType<typeof drawn>,
+        unusableZones: Map<string, number>,
+        unusableSquares: CitySquare[];
+
+      try {
+        unusableMap = drawn(held);
+        unusableZones = cityMapZones(held, [], { transport });
+        unusableSquares = renderMapSquares(held, transport).squares;
+      } finally {
+        console.error = unusableError;
+      }
+
+      const unusableButton = (tile: { x: number; y: number }) =>
+          unusableMap.buttons.find(
+            ({ dataset }) =>
+              dataset.worldX === String(tile.x) &&
+              dataset.worldY === String(tile.y)
+          )!,
+        unusableSquare = (tile: { x: number; y: number }) =>
+          unusableSquares.find(({ x, y }) => x === tile.x && y === tile.y)!;
+
+      sent = [];
+      click(unusableButton(heldElsewhere!));
+      click(unusableButton(unreached!));
+
+      expect(
+        "a tile of the city's own a plugin says it can't work is said so, with why, shaded as beyond, and a click works nothing",
+        [
+          [heldElsewhere!, unreached!].map(
+            (tile) => unusableButton(tile).dataset.state
+          ),
+          unusableButton(heldElsewhere!)
+            .getAttribute('aria-label')!
+            .split('. ')[0]!
+            .split(', ')
+            .slice(-1)[0],
+          unusableButton(unreached!)
+            .getAttribute('aria-label')!
+            .includes("can't be worked."),
+          unusableButton(heldElsewhere!).title ===
+            unusableButton(heldElsewhere!).getAttribute('aria-label'),
+          unusableButton(heldElsewhere!).getAttribute('aria-disabled'),
+          sent.map(({ name }) => name),
+          [heldElsewhere!, unreached!].map(({ id }) => unusableZones.get(id)),
+          held.tiles
+            .filter(
+              ({ id }) => id !== heldElsewhere!.id && id !== unreached!.id
+            )
+            .every(({ id }) => unusableZones.get(id) === 0),
+          unusableMap.shaded,
+          [heldElsewhere!, unreached!].map((tile) => [
+            unusableSquare(tile).button.dataset.state,
+            unusableSquare(tile).shade,
+          ]),
+          unusableMap.buttons.filter(
+            ({ dataset }) => dataset.state === 'unusable'
+          ).length,
+          unusableLogged.some((line) => line.includes('fixtureBadUnusable')),
+        ],
+        [
+          ['unusable', 'unusable'],
+          "can't be worked: held by Kish",
+          true,
+          true,
+          'true',
+          [],
+          [0.5, 0.5],
+          true,
+          true,
+          [
+            ['unusable', 0.5],
+            ['unusable', 0.5],
+          ],
+          2,
+          true,
+        ]
+      );
+
+      unusableScope.dispose();
+
+      // As plugins give them: only the city's own tiles, the first entry's word for a tile kept, a reason trimmed, and
+      //  one that's only spaces no reason. One the city works stays worked, shaded as its own. One with an action that
+      //  can be done now, such as buying it, takes a click for that, and one that can't be done now says its price and
+      //  why, and takes none.
+      const givenScope = new GameScope(),
+        [, buyable, unaffordable, worked] = held.tiles.filter(
+          ({ id }) =>
+            id !== held.tile.id &&
+            !held.tilesWorked.some((tile) => tile.id === id)
+        ) as [unknown, PlayerTile, PlayerTile, PlayerTile],
+        // The city, working one more tile.
+        working = {
+          ...held,
+          tilesWorked: [...held.tilesWorked, worked],
+        } as CityData,
+        givenRan: string[] = [];
+
+      givenScope.register(cityMapExtents, 'fixtureFirst', {
+        order: 1,
+        tiles: () => [],
+        unusable: () => [
+          { x: buyable!.x, y: buyable!.y, reason: '  held by Kish  ' },
+          { x: ring[0]!.x, y: ring[0]!.y, reason: 'far away' },
+          { x: worked.x, y: worked.y },
+        ],
+      });
+      givenScope.register(cityMapExtents, 'fixtureSecond', {
+        order: 2,
+        tiles: () => [],
+        unusable: () => [
+          { x: buyable!.x, y: buyable!.y, reason: 'later' },
+          { x: unaffordable!.x, y: unaffordable!.y, reason: '   ' },
+        ],
+      });
+      givenScope.register(cityTileActions, 'fixtureBuyOwn', {
+        order: 0,
+        action: (tile) =>
+          tile.id === buyable!.id
+            ? {
+                enabled: true,
+                label: 'Buy for 50 Gold',
+                run: () => givenRan.push('buyable'),
+              }
+            : tile.id === unaffordable!.id
+            ? {
+                enabled: false,
+                label: 'Buy for 60 Gold',
+                reason: 'you have 10 Gold',
+                mark: '60',
+                run: () => givenRan.push('unaffordable'),
+              }
+            : null,
+      });
+
+      const givenMap = drawn(working),
+        givenZones = cityMapZones(working, [], { transport }),
+        givenButton = (tile: { x: number; y: number }) =>
+          givenMap.buttons.find(
+            ({ dataset }) =>
+              dataset.worldX === String(tile.x) &&
+              dataset.worldY === String(tile.y)
+          )!;
+
+      sent = [];
+      click(givenButton(buyable!));
+      click(givenButton(unaffordable!));
+
+      expect(
+        "plugins' unusable tiles: only the city's own, the first word kept and trimmed, a worked one left worked, and one with an action done by a click where it can be",
+        [
+          [...cityMapUnusable(working)],
+          [buyable!, unaffordable!, worked].map(
+            (tile) => givenButton(tile).dataset.state
+          ),
+          [buyable!, unaffordable!, worked].map((tile) =>
+            givenButton(tile).getAttribute('aria-disabled')
+          ),
+          givenButton(unaffordable!)
+            .getAttribute('aria-label')!
+            .split('. ')[0]!
+            .endsWith(", can't be worked"),
+          givenButton(unaffordable!)
+            .getAttribute('aria-label')!
+            .endsWith('. Buy for 60 Gold: you have 10 Gold'),
+          givenButton(unaffordable!).title,
+          givenRan,
+          sent.map(({ name }) => name),
+          [buyable!, unaffordable!, worked].map(({ id }) => givenZones.get(id)),
+        ],
+        [
+          [
+            [`${buyable!.x},${buyable!.y}`, 'held by Kish'],
+            [`${worked.x},${worked.y}`, null],
+            [`${unaffordable!.x},${unaffordable!.y}`, null],
+          ],
+          ['unusable', 'unusable', 'worked'],
+          [null, 'true', null],
+          true,
+          true,
+          'Buy for 60 Gold: you have 10 Gold',
+          ['buyable'],
+          [],
+          [0.5, 0.3, 0],
+        ]
+      );
+
+      givenScope.dispose();
+
+      let refused = false;
+
+      try {
+        new GameScope().register(cityMapExtents, 'fixtureNotAFunction', {
+          order: 1,
+          tiles: () => [],
+          unusable: 5,
+        } as never);
+      } catch {
+        refused = true;
+      }
+
+      expect(
+        "a city map extent whose unusable tiles aren't a function is refused",
+        refused,
+        true
+      );
     }
   }
 

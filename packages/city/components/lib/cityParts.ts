@@ -26,6 +26,7 @@ import {
   type CityTileAction,
   type CityTileActionContext,
   cityMapExtra,
+  cityMapUnusable,
   cityTileActionsFor,
 } from './cityMapTiles';
 import CityMapShade from '@civ-clone/ui-map/components/Map/CityMapShade';
@@ -249,17 +250,21 @@ export const renderYields = (
 const plain = (key: string, options: TOptions = {}): string =>
   t(key, { ...options, interpolation: { escapeValue: false } });
 
-// What a square is to the city: its own, one another city works (`taken`), one it works, or one free to work.
+// What a square is to the city: its own, one another city works (`taken`), one it works, one a plugin says it can't
+//  work (`unusable`, by where it is, #1976), or one free to work.
 const squareState = (
   tile: PlayerTile,
-  city: CityData
-): 'city' | 'taken' | 'worked' | 'free' =>
+  city: CityData,
+  unusable: Map<string, string | null> = new Map()
+): 'city' | 'taken' | 'worked' | 'unusable' | 'free' =>
   tile.id === city.tile.id
     ? 'city'
     : tile.workedBy !== null && tile.workedBy.id !== city.id
     ? 'taken'
     : city.tilesWorked.some(({ id }) => id === tile.id)
     ? 'worked'
+    : unusable.has(`${tile.x},${tile.y}`)
+    ? 'unusable'
     : 'free';
 
 /**
@@ -354,7 +359,11 @@ const actionWords = ({ enabled, label, reason }: CityTileAction): string =>
     : plain('CitySquares.action-disabled', { label, reason });
 
 // A square in words, for the button over it: what it is, whether the city works it, and what it yields.
-const squareLabel = (tile: PlayerTile, city: CityData): string => {
+const squareLabel = (
+  tile: PlayerTile,
+  city: CityData,
+  unusable: Map<string, string | null> = new Map()
+): string => {
   const { terrain } = tile,
     square = plain('SquareTooltip.list', {
       items: [
@@ -374,9 +383,13 @@ const squareLabel = (tile: PlayerTile, city: CityData): string => {
           value,
         })
       ),
-    state = squareState(tile, city);
+    state = squareState(tile, city, unusable),
+    // Why a plugin says the city can't work it, where it says.
+    reason =
+      state === 'unusable' ? unusable.get(`${tile.x},${tile.y}`) ?? null : null;
 
-  return plain(`CitySquares.${state}`, {
+  return plain(`CitySquares.${state}${reason === null ? '' : '-because'}`, {
+    reason,
     square,
     yields: yields.length
       ? plain('SquareTooltip.list', { items: yields })
@@ -510,21 +523,26 @@ const markOf = (action: CityTileAction | null): HTMLElement | null => {
 /**
  * How dark each tile of the city's map is drawn (#1976), by its id (`zoneShadeOf`): one a plugin marks an action on
  *  (`markOf`, as its button is marked) lightly, wherever it is, one of the city's own tiles, or of `outside` beyond
- *  them; any other of its own not at all; and any other of `outside` darker. With no `context`, on a screen that only
- *  shows the city, none is marked.
+ *  them; any other of its own not at all, but for one a plugin says it can't work (`cityMapUnusable`); and any other,
+ *  that one or one of `outside`, darker. With no `context`, on a screen that only shows the city, none is marked.
  */
 export const cityMapZones = (
   city: CityData,
   outside: PlayerTile[],
   context: CityTileActionContext | null
 ): Map<string, number> => {
-  const zoneOf = (tile: PlayerTile, own: boolean): [string, number] => [
-    tile.id,
-    zoneShadeOf(own, markOf(offeredAction(tile, city, context)) !== null),
-  ];
+  const unusable = cityMapUnusable(city),
+    zoneOf = (tile: PlayerTile, own: boolean): [string, number] => [
+      tile.id,
+      zoneShadeOf(own, markOf(offeredAction(tile, city, context)) !== null),
+    ];
 
   return new Map([
-    ...city.tiles.map((tile) => zoneOf(tile, true)),
+    // One a plugin says the city can't work is shaded as those beyond are, as its button says it can't be worked:
+    //  not one it works, or another city does.
+    ...city.tiles.map((tile) =>
+      zoneOf(tile, squareState(tile, city, unusable) !== 'unusable')
+    ),
     ...outside.map((tile) => zoneOf(tile, false)),
   ]);
 };
@@ -548,6 +566,8 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
   context: CityTileActionContext | null = null
 ): HTMLElement => {
   const squares = s('<div class="city-squares" role="group"></div>'),
+    // The city's own tiles a plugin says it can't work (#1976).
+    unusable = cityMapUnusable(city),
     buttons = new Map<string, HTMLButtonElement>(),
     at = ({ x, y }: { x: number; y: number }): string => `${x},${y}`;
 
@@ -580,7 +600,7 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
     // What the square is to the city, as its label says in words: for a stylesheet to mark one it can't work where
     //  the map under the buttons doesn't (the 3D map, #1692).
     button.dataset.state =
-      outside === null ? squareState(tile, city) : 'beyond';
+      outside === null ? squareState(tile, city, unusable) : 'beyond';
 
     // What a plugin offers to do with the tile (#1976), said in its tooltip, and done by a click in place of working
     //  the tile. Asked again on the click, so a plugin added or taken away since the map was drawn is the one that
@@ -590,20 +610,28 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
       action = offered(),
       label =
         outside === null
-          ? squareLabel(tile, city)
-          : beyondLabel(tile, outside.holder, city);
+          ? squareLabel(tile, city, unusable)
+          : beyondLabel(tile, outside.holder, city),
+      // One of its own a plugin says it can't work (#1976): a click doesn't work it.
+      workable = button.dataset.state !== 'unusable';
 
     if (outside !== null) {
       button.dataset.holder = holderOf(outside.holder, city);
     }
 
-    // A tile beyond the city's own that a click does nothing for, now: still reached by the keyboard, to be read out.
-    if (outside !== null && action?.enabled !== true) {
+    // A tile beyond the city's own, or one it can't work, that a click does nothing for, now: still reached by the
+    //  keyboard, to be read out.
+    if ((outside !== null || !workable) && action?.enabled !== true) {
       button.setAttribute('aria-disabled', 'true');
     }
 
     if (action === null) {
       button.setAttribute('aria-label', label);
+
+      // Why it can't be worked, under the pointer too.
+      if (!workable) {
+        button.title = label;
+      }
     } else {
       const words = actionWords(action);
 
@@ -635,7 +663,7 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
         return;
       }
 
-      if (outside === null) {
+      if (outside === null && workable) {
         toggle(tile);
       }
     });

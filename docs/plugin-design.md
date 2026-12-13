@@ -460,23 +460,32 @@ Built so far:
 - **The city map's tiles (#1976).** A plugin has the city screen's map show tiles beyond the city's own, such as
   the ring its borders could still grow into, through `cityMapExtents` in
   `@civ-clone/ui-city/components/lib/cityMapTiles`: an `order`, and `tiles(city)` giving them by where they are in
-  the world. Those the player has seen are drawn round the city's own, dimmed, each someone holds tinted in its
-  holder's colour (this city's and a rival's plainly, another of the player's cities' lightly), with a button saying
-  in words who holds it. They work nothing. With no entry giving any, the map is drawn as it always was. A plugin
-  offers to do something with a tile, beyond the city's own or one of them, through `cityTileActions` in the same
-  module: an `order`, and `action(tile, city, {transport})` giving `{label, enabled, reason, mark, run}`, or
+  the world. Those the player has seen are drawn round the city's own, each someone holds tinted in its holder's
+  colour (this city's and a rival's plainly, another of the player's cities' lightly), with a button saying in words
+  who holds it. They work nothing. An entry's optional `unusable(city)` names tiles of the city's own that it can't
+  work though nothing else on the map says so, such as one another city's borders hold, each `{x, y, reason}`, the
+  reason in words where the plugin knows it ("held by Kish"), the first entry's word for a tile kept. Their buttons
+  say they can't be worked, with the reason, in their label and tooltip; a click on one works nothing, though it does
+  a plugin's action on it that can be done now, such as buying it; and with the system's colours forced they're
+  dotted in its grey. List every one the city can't work, those it could buy too: one with an action is marked as any
+  other is, and one whose action can't be done now says why. A tile the city works, or another city does, is still
+  shown as it was. With no entry giving any, the map is drawn as it always
+  was. A plugin offers to do something with a tile, beyond the city's own or one of them, through `cityTileActions` in
+  the same module: an `order`, and `action(tile, city, {transport})` giving `{label, enabled, reason, mark, run}`, or
   nothing. It's asked only on a city the player can change. The label says what it does and costs, in plain text;
   it's the tile's tooltip, with the reason where it can't be done now, and is read out with the tile. A `mark`, a few
-  characters such as the price (a `yieldMark` drawn as its icon), is drawn on the tile in a chip and the tile ringed
-  in the accent, muted where the action can't be done now, so the player sees which tiles do something without
-  pointing at each; it's hidden from screen readers, as the label says it. A click on the tile calls
-  `run`, in place of working the tile, so offer one only for a tile the city can't work, and ask the player in `run`
-  before spending anything: the renderer knows nothing of what it does. The first that can be done now is offered,
-  else the first, asked again on the click; one that can't be done now leaves the city's own tile to be worked or
-  freed. On the 3D map's opening onto the city the tiles beyond are dimmed by their buttons. One that fails to be
-  read, or when it's run (a promise that rejects too), is logged with its id and left out. Where any tile has an
-  action, the map's label says a tile does what it offers; with none, it reads as it always has. On the 3D map the
-  opening keeps every tile with a button in view, the tiles beyond the city's own too.
+  characters such as the price (a `yieldMark` drawn as its icon), is drawn on the tile, light on a dark halo, greyed
+  where the action can't be done now, so the player sees which tiles do something without pointing at each; it's
+  hidden from screen readers, as the label says it. A click on the tile calls `run`, in place of working the tile, so
+  offer one only for a tile the city can't work, and ask the player in `run` before spending anything: the renderer
+  knows nothing of what it does. The first that can be done now is offered, else the first, asked again on the click;
+  one that can't be done now leaves the city's own tile to be worked or freed. One that fails to be read, or when it's
+  run (a promise that rejects too), is logged with its id and left out. Where any tile has an action, the map's label
+  says a tile does what it offers; with none, it reads as it always has. The map is shaded in zones, on the 2D map and
+  the 3D map's opening alike, fading into each other where they meet: a marked tile, wherever it is, at 0.3; the
+  city's own others unshaded, but for one it can't work; and every other tile at 0.5, the world round the opening on
+  the 3D map too. On the 3D map the opening keeps every tile with a button in view, the tiles beyond the city's own
+  too.
 - **Map layers.** A plugin adds a layer to the 2D map through `mapLayers` in `@civ-clone/ui-map/lib/mapLayers`: a
   `layer` (a `Map` subclass, made with the map's world, scale and tile size, drawing its tiles as the map's own layers
   do), the map's own layer it goes `above` (`landscape`, `fog`, `yields`, `units`, `cities`, `cityNames` or
