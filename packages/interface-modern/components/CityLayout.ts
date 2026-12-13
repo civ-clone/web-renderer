@@ -415,7 +415,9 @@ const renderProduction = (
               transport,
               building.item._,
               ['unit', 'improvement', 'wonder'],
-              name
+              name,
+              '',
+              getLabelForBuildable(building)
             )
           )
         : s(`<h3>${name}</h3>`),

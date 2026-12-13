@@ -8,8 +8,8 @@ i18next.addResources('en', 'default', {
   'CityBuildUnavailable.other': 'Not available in this city',
   'Civilopedia.title': 'Civilopedia',
   'Civilopedia.back': 'Back',
-  // The title of a name that opens its entry, as a city's improvement does on the city screen (#1232).
-  'Civilopedia.open-entry': 'Open its Civilopedia entry',
+  // The title of a name that opens its entry, as a city's improvement does on the city screen (#1232), naming it (#1957).
+  'Civilopedia.open-entry': 'Open the Civilopedia entry for {{- name}}',
   'Civilopedia.choose': 'Choose an entry from the list.',
   // In a game, an entry says what applies to you now; this shows every case, then back again (#1310).
   'Civilopedia.every-case': 'Show every case',

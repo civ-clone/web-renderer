@@ -374,8 +374,10 @@
     padding: 0;
   }
 
-  // A supported unit, a button that shows it on the map (#2003), drawn as the unit alone, not as a push button.
-  .supported-units .units > button {
+  // A supported unit, a button that shows it on the map (#2003), and one of the city's own in classic's garrison
+  //  (#2007), drawn as the unit alone, not as a push button.
+  .supported-units .units > button,
+  .garrisoned-units .units > button {
     background: none;
     border: 0;
     box-shadow: none;

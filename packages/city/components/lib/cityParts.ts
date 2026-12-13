@@ -117,10 +117,7 @@ const renderYieldRow = (
   // Its icon and name are a link to its Civilopedia entry where the layout gives one (#2003): named for a screen reader,
   //  as what it holds is hidden from one.
   if (link !== null) {
-    const linked = link(group, label);
-
-    linked.setAttribute('aria-label', yieldName(group));
-    row.append(linked);
+    row.append(link(group, label, yieldName(group)));
   } else {
     row.append(...label);
   }
@@ -150,7 +147,12 @@ const renderYieldRow = (
  * What makes a yield's icon and name a link to its Civilopedia entry (#2003), from a layout, which can reach the
  *  Civilopedia: `group` is the yield's group, as `yieldRowNames` names it, and `content` the icon and name to link.
  */
-export type YieldLink = (group: string, content: HTMLElement[]) => HTMLElement;
+export type YieldLink = (
+  group: string,
+  content: HTMLElement[],
+  // The yield's name, for a screen reader, as `content` is hidden from one.
+  label: string
+) => HTMLElement;
 
 /**
  * The city's yields as bars, one row a yield, then its pollution, and any yields the screen has no row for. With
