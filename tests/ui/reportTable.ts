@@ -250,6 +250,76 @@ const run = async (): Promise<void> => {
     'Zürich',
   ]);
 
+  goldHeading.click();
+
+  expect(
+    'a third click goes back to the order it opened in, and no heading is marked (#998)',
+    [
+      names(),
+      Array.from(table.element().querySelectorAll('thead th')).map((cell) =>
+        cell.getAttribute('aria-sort')
+      ),
+    ],
+    [
+      ['Zürich', 'Athens', 'Memphis'],
+      [null, null, null],
+    ]
+  );
+
+  // Opened sorted by a column, its clicks just turn it round: a third click has nowhere else to go back to.
+  {
+    const opened = new ReportTable<{ id: string; name: string; gold: number }>({
+      columns: [
+        {
+          key: 'name',
+          heading: 'Name',
+          cell: (row) => row.name,
+          sortValue: (row) => row.name,
+        },
+        {
+          key: 'gold',
+          heading: 'Gold',
+          kind: 'number',
+          cell: (row) => row.gold,
+          sortValue: (row) => row.gold,
+        },
+      ],
+      rowKey: (row) => row.id,
+      sort: { key: 'gold', direction: 'descending' },
+    });
+
+    opened.update([
+      { id: 'a', name: 'Zürich', gold: 1 },
+      { id: 'b', name: 'Athens', gold: 500 },
+    ]);
+
+    const directions = [1, 2, 3].map(() => {
+      opened.sortBy('gold');
+
+      return opened.sort()?.direction;
+    });
+
+    expect(
+      'a table opened sorted by a column turns it round on every click (#998)',
+      directions,
+      ['ascending', 'descending', 'ascending']
+    );
+
+    opened.sortBy('gold', 'descending');
+    [1, 2, 3].forEach(() => opened.sortBy('name'));
+
+    expect(
+      'three clicks on another column go back to the sort it opened with, and mark that heading (#998)',
+      [
+        opened.sort(),
+        Array.from(opened.element().querySelectorAll('thead th')).map((cell) =>
+          cell.getAttribute('aria-sort')
+        ),
+      ],
+      [{ key: 'gold', direction: 'descending' }, [null, 'descending']]
+    );
+  }
+
   table
     .element()
     .querySelector<HTMLButtonElement>('thead th:nth-child(1) button')!
