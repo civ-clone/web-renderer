@@ -776,8 +776,8 @@ const run = async (): Promise<void> => {
       [true, true]
     );
 
-    // A plugin's yield it lists as an entry of its own (#1276): a yield within it is said by that entry, by its key (its
-    //  class's type tag), and gets no yield entry of the group's alongside it.
+    // A plugin's yield it lists as an entry of another kind (#1276), as Religion lists Faith as a concept: it has a yield
+    //  entry all the same, as Food has, and the two link to each other; a yield within it has its own.
     {
       class FixtureDevotion extends Yield {
         static readonly type: string = 'FixtureDevotionYield';
@@ -807,16 +807,26 @@ const run = async (): Promise<void> => {
       try {
         const data = civilopediaData(defaultGame);
 
+        const byKey = (key: string) => data.find((made) => made.key === key);
+
         expect(
-          'a yield within a plugin’s yield with an entry is said by that entry, which has no yield entry beside it',
+          'a plugin’s yield with an entry of another kind has a yield entry too, and each links to the other',
           [
-            named(data).includes('"yieldEntry":"FixtureDevotionYield"'),
             data
               .filter(({ kind }) => kind === 'yield')
               .map(({ key }) => key)
-              .filter((key) => key.includes('Fixture')),
+              .filter((key) => key.includes('Fixture'))
+              .sort(),
+            byKey('Yield-FixtureDevotion')?.links,
+            byKey('FixtureDevotionYield')?.links,
+            named(data).includes('yieldEntry'),
           ],
-          [true, ['Yield-FixturePiety']]
+          [
+            ['Yield-FixtureDevotion', 'Yield-FixturePiety'],
+            ['FixtureDevotionYield'],
+            ['Yield-FixtureDevotion'],
+            false,
+          ]
         );
       } finally {
         defaultGame.rules.unregister(rule);
