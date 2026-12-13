@@ -362,6 +362,7 @@
   },
   "civ-clone": {
     "excludes": [
+      "core-territory",
       "civ1-asset-extractor",
       "civ1-tileset-pixelart",
       "civ2-asset-extractor",
