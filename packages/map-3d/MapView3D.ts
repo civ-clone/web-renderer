@@ -12,6 +12,12 @@
 //  parent, which size the canvas to it, and the minimap's canvas, which it draws its overview on.
 
 import {
+  ShadedTile,
+  ZONE_SHADE,
+  drawZoneShade,
+  featherOf,
+} from '@civ-clone/ui-map/lib/zoneShade';
+import {
   City as CityData,
   Coordinate,
   Tile,
@@ -291,6 +297,29 @@ type OpeningPlace = {
   height: number;
 };
 
+// `canvas` cleared, `width` by `height` (whole pixels, one at least): sized again only where it isn't already, which
+//  would make it again.
+const sized = (
+  canvas: HTMLCanvasElement,
+  width: number,
+  height: number
+): HTMLCanvasElement => {
+  const across = Math.max(1, Math.round(width)),
+    down = Math.max(1, Math.round(height));
+
+  if (canvas.width !== across || canvas.height !== down) {
+    canvas.width = across;
+    canvas.height = down;
+  } else {
+    const context = canvas.getContext('2d');
+
+    context?.setTransform(1, 0, 0, 1, 0, 0);
+    context?.clearRect(0, 0, across, down);
+  }
+
+  return canvas;
+};
+
 export class MapView3D implements MapRenderer {
   readonly portal: MapPortal3D;
   readonly world: World;
@@ -419,6 +448,9 @@ export class MapView3D implements MapRenderer {
     placed: string;
     attached: boolean;
   } | null = null;
+  // The canvas the opening's zones are drawn on before they're softened (`#shadeHeld`), kept from one drawing to the
+  //  next.
+  #zoneScratch: HTMLCanvasElement | null = null;
   // The frame the opening's place is next looked at on, while a screen's opened onto the map.
   #heldWatch: number | null = null;
   // The wheel over the opening (#1692), where it lands on the squares' buttons and not the map: the opening listened
@@ -4250,6 +4282,8 @@ export class MapView3D implements MapRenderer {
         rect.top,
         width,
         height,
+        // Its shading's drawn once a glide's over (`#shadeHeld`): placed again then, the camera still.
+        this.#glide !== null,
       ].join(',');
 
     if (placed === held.placed) {
@@ -4273,7 +4307,12 @@ export class MapView3D implements MapRenderer {
           width / height
         ) ?? focus;
 
-    held.squares.forEach(({ x, y, button }) => {
+    // The opening's tiles in zones (#1976), as the city's own map shades them, where the screen shows any beyond the
+    //  city's own: each tile's outline where the camera shows it, in the opening's pixels.
+    const zoned: ShadedTile[] = [],
+      widths: number[] = [];
+
+    held.squares.forEach(({ x, y, button, shade }) => {
       const corners = this.#cornersNear(x, y, cityX, cityY, under).map(
         (corner) => toScreen(this.#orbit, look, corner, width / height)
       );
@@ -4317,6 +4356,12 @@ export class MapView3D implements MapRenderer {
         );
 
       button.hidden = false;
+
+      if (shade !== undefined) {
+        zoned.push({ outline: points, shade });
+        widths.push(wide);
+      }
+
       Object.assign(button.style, {
         left: `${left}px`,
         top: `${top}px`,
@@ -4333,6 +4378,64 @@ export class MapView3D implements MapRenderer {
       );
       button.classList.add('outlined');
     });
+
+    this.#shadeHeld(held.opening, rect, zoned, widths);
+  }
+
+  // The zones of the city's tiles (`drawZoneShade`), and the world round them as dark as those beyond the city's own,
+  //  drawn on a canvas at the back of the opening, under its buttons, a pixel of it to each of the page's, as it's
+  //  blurred anyway, whatever the screen's own. The canvas, and the one the zones are drawn on first, are kept and only
+  //  sized again when the opening is. Hidden while the camera glides, rather than drawn again on each frame of it, and
+  //  drawn once it's still. None where the screen shows no tiles beyond the city's own.
+  #shadeHeld(
+    opening: HTMLElement,
+    { width, height }: { width: number; height: number },
+    zoned: ShadedTile[],
+    widths: number[]
+  ): void {
+    let canvas = opening.querySelector<HTMLCanvasElement>(
+      ':scope > canvas.city-map-zones'
+    );
+
+    if (zoned.length === 0) {
+      canvas?.remove();
+
+      return;
+    }
+
+    if (canvas === null) {
+      canvas = document.createElement('canvas');
+      canvas.className = 'city-map-zones';
+      canvas.setAttribute('aria-hidden', 'true');
+      opening.prepend(canvas);
+    }
+
+    canvas.hidden = this.#glide !== null;
+
+    if (canvas.hidden) {
+      return;
+    }
+
+    const context = canvas.getContext('2d');
+
+    if (context === null) {
+      return;
+    }
+
+    sized(canvas, width, height);
+    // The world round the tiles, which the opening shows too, as dark as the tiles beyond the city's own.
+    drawZoneShade(
+      context,
+      zoned,
+      featherOf(widths.reduce((sum, wide) => sum + wide, 0) / widths.length),
+      (scratchWidth, scratchHeight) =>
+        sized(
+          (this.#zoneScratch ??= document.createElement('canvas')),
+          scratchWidth,
+          scratchHeight
+        ),
+      ZONE_SHADE.beyond
+    );
   }
 
   // The camera kept on the world, round its period, or within its rows where it doesn't wrap over the poles or the

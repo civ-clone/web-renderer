@@ -38,6 +38,7 @@ import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvide
 import { s } from '@dom111/element';
 import { tileBounds } from '@civ-clone/ui-map/lib/projection';
 import { setYieldText } from './yieldText';
+import { zoneShadeOf } from '@civ-clone/ui-map/lib/zoneShade';
 import { yieldIcon } from './cityYields';
 
 // The parts of the city screen both its layouts draw (#746): the yields as bars, and the city's map.
@@ -474,6 +475,62 @@ const renderSquares = (
   );
 };
 
+// What a plugin offers to do with `tile` (#1976): the first that can be done now, else the first. None with no
+//  `context`, as on a screen that only shows the city.
+const offeredAction = (
+  tile: PlayerTile,
+  city: CityData,
+  context: CityTileActionContext | null
+): CityTileAction | null => {
+  const actions =
+    context === null ? [] : cityTileActionsFor(tile, city, context);
+
+  return actions.find(({ enabled }) => enabled) ?? actions[0] ?? null;
+};
+
+// `action`'s mark, to put on its tile, where it has one that shows anything: as text, its marked yields drawn as
+//  icons. One that's only spaces, or the invisible characters of a mark for a yield the page doesn't know, is none.
+const markOf = (action: CityTileAction | null): HTMLElement | null => {
+  if (action?.mark === undefined) {
+    return null;
+  }
+
+  const mark = s('<span class="city-square-mark" aria-hidden="true"></span>');
+
+  setYieldText(mark, action.mark);
+
+  return mark.querySelector('.yield-in-text') !== null ||
+    (mark.textContent ?? '')
+      .replace(/[\u{E0000}-\u{E007F}\u2060]/gu, '')
+      .trim() !== ''
+    ? mark
+    : null;
+};
+
+/**
+ * How dark each tile of the city's map is drawn (#1976), by its id: its own tiles not at all, and each of `outside`,
+ *  beyond them, lighter where a plugin marks an action on it (`markOf`, as its button is marked) than where none does
+ *  (`zoneShadeOf`). With no `context`, on a screen that only shows the city, none is marked.
+ */
+export const cityMapZones = (
+  city: CityData,
+  outside: PlayerTile[],
+  context: CityTileActionContext | null
+): Map<string, number> =>
+  new Map([
+    ...city.tiles.map(({ id }): [string, number] => [
+      id,
+      zoneShadeOf(true, false),
+    ]),
+    ...outside.map(({ id }, index): [string, number] => [
+      id,
+      zoneShadeOf(
+        false,
+        markOf(offeredAction(outside[index]!, city, context)) !== null
+      ),
+    ]),
+  ]);
+
 // The buttons themselves, one for each of `placed` that's one of the city's squares, which `place` puts where its
 //  square is drawn. The arrow keys move over `topology`'s grid, each button where `placed` has it there (the city
 //  map's small world); or, with no grid given, to the nearest button that way on the screen, wherever each has been
@@ -527,15 +584,11 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
     button.dataset.state =
       outside === null ? squareState(tile, city) : 'beyond';
 
-    // What a plugin offers to do with the tile (#1976): the first that can be done now, else the first, said in its
-    //  tooltip, and done by a click in place of working the tile. Asked again on the click, so a plugin added or
-    //  taken away since the map was drawn is the one that answers. One beyond the city's own with none does nothing.
-    const offered = (): CityTileAction | null => {
-        const actions =
-          context === null ? [] : cityTileActionsFor(tile, city, context);
-
-        return actions.find(({ enabled }) => enabled) ?? actions[0] ?? null;
-      },
+    // What a plugin offers to do with the tile (#1976), said in its tooltip, and done by a click in place of working
+    //  the tile. Asked again on the click, so a plugin added or taken away since the map was drawn is the one that
+    //  answers. One beyond the city's own with none does nothing.
+    const offered = (): CityTileAction | null =>
+        offeredAction(tile, city, context),
       action = offered(),
       label =
         outside === null
@@ -559,26 +612,14 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
       button.dataset.action = action.enabled ? 'enabled' : 'disabled';
       button.title = words;
 
-      // Its mark on the tile, where it has one that shows anything: what the label says, seen without pointing at it.
-      //  As text, its marked yields drawn as icons; one that's only spaces, or the invisible characters of a mark for
-      //  a yield the page doesn't know, draws no chip.
-      if (action.mark !== undefined) {
-        const mark = s(
-          '<span class="city-square-mark" aria-hidden="true"></span>'
-        );
+      // Its mark on the tile, where it has one: what the label says, seen without pointing at it.
+      const mark = markOf(action);
 
-        setYieldText(mark, action.mark);
-
-        if (
-          mark.querySelector('.yield-in-text') !== null ||
-          (mark.textContent ?? '')
-            .replace(/[\u{E0000}-\u{E007F}\u2060]/gu, '')
-            .trim() !== ''
-        ) {
-          button.dataset.marked = '';
-          button.append(mark);
-        }
+      if (mark !== null) {
+        button.dataset.marked = '';
+        button.append(mark);
       }
+
       button.setAttribute(
         'aria-label',
         plain('CitySquares.with-action', { tile: label, action: words })
@@ -797,7 +838,9 @@ export const renderMapSquares = (
       const tile = known.get(`${x},${y}`);
 
       return tile === undefined || tile.terrain._ === 'Unknown' ? [] : [tile];
-    });
+    }),
+    zones =
+      outside.length === 0 ? null : cityMapZones(city, outside, { transport });
 
   return {
     element: squareButtons(
@@ -805,7 +848,14 @@ export const renderMapSquares = (
       [...city.tiles, ...outside],
       null,
       workSquare(city, transport),
-      (button, { x, y }) => squares.push({ x, y, button }),
+      (button, { id, x, y }) =>
+        squares.push({
+          x,
+          y,
+          button,
+          // Shaded in zones as on the city's own map, only where it shows tiles beyond the city's own.
+          ...(zones === null ? {} : { shade: zones.get(id) ?? 0 }),
+        }),
       'map-square',
       beyondOf(city, outside),
       { transport }
@@ -920,18 +970,18 @@ export const renderMap = (
   unworkable?.setCity(city);
   unworkable?.render(localTiles);
 
-  // The tiles beyond the city's own, dimmed, each someone holds tinted as its holder's (#1976).
+  // The tiles beyond the city's own (#1976), each someone holds tinted as its holder's, and the map shaded in zones:
+  //  the city's own tiles, those beyond that a plugin marks, and the rest.
   let beyond: Beyond = new Map();
 
   if (shaded) {
     const byId = new Map(
-      city.player.world.tiles.map((tile) => [tile.id, tile])
-    );
+        city.player.world.tiles.map((tile) => [tile.id, tile])
+      ),
+      outside = localBeyond.map(({ id }) => byId.get(id)!),
+      zones = cityMapZones(city, outside, readOnly ? null : { transport });
 
-    beyond = beyondOf(
-      city,
-      localBeyond.map(({ id }) => byId.get(id)!)
-    );
+    beyond = beyondOf(city, outside);
 
     const shade = layer(cityPortal.getLayer(CityMapShade), 'CityMapShade'),
       tints = new Map<string, string>();
@@ -950,8 +1000,15 @@ export const renderMap = (
       }
     });
 
-    shade?.setShade(new Set(localBeyond.map(({ x, y }) => `${x},${y}`)), tints);
-    shade?.render(localBeyond);
+    shade?.setShade(
+      new Map(
+        drawn.flatMap(({ id, x, y }): [string, number][] =>
+          zones.has(id) ? [[`${x},${y}`, zones.get(id)!]] : []
+        )
+      ),
+      tints
+    );
+    shade?.render(drawn);
   }
 
   cityPortal.render();

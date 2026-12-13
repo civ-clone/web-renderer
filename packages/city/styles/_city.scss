@@ -463,31 +463,25 @@
     outline-offset: -2px;
   }
 
-  // A tile a plugin's action marks (`CityTileAction#mark`, #1976), such as one to buy with its price: ringed in the
-  //  accent, its mark in a chip in its middle, so the player sees what a click on it does without pointing at it. Both
-  //  sit inside the button, clipped to its tile, so nothing is laid over another tile. An action that can't be done
-  //  now is ringed and marked in the muted colour, its tooltip saying why.
+  // A tile a plugin's action marks (`CityTileAction#mark`, #1976), such as one to buy with its price: its mark in its
+  //  middle, light, with a dark halo that keeps it read over any terrain, so the player sees what a click on it does
+  //  without pointing at it. The map's shading tells the tiles apart (`CityMapShade`). Kept inside the button, clipped
+  //  to its tile, so nothing is laid over another tile.
   &[data-marked] {
-    --mark: var(--ui-accent, LinkText);
-    --mark-ink: var(--ui-accent-ink, Canvas);
-
-    box-shadow: inset 0 0 0 2px var(--mark);
-    // The chip's size follows the tile's, down to where its words can still be read.
+    // The mark's size follows the tile's, down to where its words can still be read.
     container-type: size;
-    // A tile on the square grid isn't clipped to its outline: the chip kept to it.
+    // A tile on the square grid isn't clipped to its outline: the mark kept to it.
     overflow: hidden;
-  }
-
-  &[data-marked][data-action='disabled'] {
-    --mark: var(--ui-fg-muted, GrayText);
   }
 
   > .city-square-mark {
     align-items: center;
-    background: var(--mark);
     border-radius: 0.1875rem;
-    color: var(--mark-ink);
+    color: var(--ui-light, CanvasText);
     display: flex;
+    // A halo round the words and the icon alike, as a shadow of the words alone would leave the icon without one.
+    filter: drop-shadow(0 0 0.0625rem var(--ui-shade, Canvas))
+      drop-shadow(0 0 0.0625rem var(--ui-shade, Canvas));
     // The caption's size, down to a quarter of the tile, where its tile is drawn small.
     font-size: min(var(--type-caption-size), max(0.5625rem, 24cqmin));
     font-weight: var(--type-strong-weight);
@@ -503,7 +497,7 @@
     transform: translate(-50%, -50%);
     white-space: nowrap;
 
-    // A marked yield's icon as tall as the words beside it, so the chip fits a tile drawn small.
+    // A marked yield's icon as tall as the words beside it, so the mark fits a tile drawn small.
     > .yield-in-text {
       margin: 0;
 
@@ -513,19 +507,43 @@
     }
   }
 
+  // An action that can't be done now, its tooltip saying why: its mark muted, the words greyed and the icon without
+  //  its colour, still light enough on its halo to be read.
   &[data-marked][data-action='disabled'] > .city-square-mark {
-    opacity: 0.85;
+    color: color-mix(
+      in srgb,
+      var(--ui-light, CanvasText) 72%,
+      var(--ui-shade, Canvas)
+    );
+
+    img {
+      filter: grayscale(1);
+    }
   }
 
-  // Under the pointer, the tile is washed in its ring's colour, so the player sees which one a click would buy.
+  // Under the pointer, the tile is lit and edged in light, so the player sees which one a click would do something on:
+  //  the edge inside its outline where it's clipped to one, as the focus's ring is (below).
   &[data-marked]:hover {
-    background: color-mix(in srgb, var(--mark) 45%, transparent);
+    background: color-mix(in srgb, var(--ui-light, Canvas) 30%, transparent);
+    box-shadow: inset 0 0 0 2px
+      color-mix(in srgb, var(--ui-light, Canvas) 80%, transparent);
   }
 
-  // With the keyboard on it: what the mark alone hasn't, as the focus's ring can be the accent's own colour. The tile
-  //  is shaded and its chip turned over, light words on the shade edged in the mark's colour, readable whether or not
-  //  the action can be done now; and on the square grid a dark band is drawn inside the focus's ring, so the ring is
-  //  told from the mark's.
+  &.outlined[data-marked]:hover {
+    box-shadow: none;
+  }
+
+  &.outlined[data-marked]:hover:not(:focus-visible)::before {
+    background: color-mix(in srgb, var(--ui-light, Canvas) 80%, transparent);
+    clip-path: var(--focus-ring);
+    content: '';
+    inset: 0;
+    position: absolute;
+  }
+
+  // With the keyboard on it, over the focus's ring: the tile is shaded and its mark turned over, light words on the
+  //  shade, edged in light, whether or not the action can be done now; and on the square grid a dark band is drawn
+  //  inside the ring, so the ring is seen on any terrain.
   &[data-marked]:focus-visible {
     background: color-mix(in srgb, var(--ui-shade, Canvas) 55%, transparent);
     box-shadow: inset 0 0 0 4px var(--ui-shade, Canvas);
@@ -533,28 +551,20 @@
     > .city-square-mark {
       background: var(--ui-shade, Canvas);
       color: var(--ui-light, CanvasText);
-      opacity: 1;
-      outline: 1px solid var(--mark);
+      filter: none;
+      outline: 1px solid var(--ui-light, CanvasText);
     }
   }
 
-  // Ringed inside its outline where it's clipped to one, as the focus is (below), which takes the ring's place while
-  //  the keyboard is on it.
-  &.outlined[data-marked] {
+  // Clipped to its outline, the ring's inside it already (below): no band.
+  &.outlined[data-marked]:focus-visible {
     box-shadow: none;
   }
 
-  &.outlined[data-marked]:not(:focus-visible)::before {
-    background: var(--mark);
-    clip-path: var(--focus-ring);
-    content: '';
-    inset: 0;
-    position: absolute;
-  }
-
-  // With the system's colours forced: the ring and the chip's edge in the colour of a link, as a thing to click, or
-  //  the system's grey where the action can't be done now; the chip on the system's own background. Its colours kept,
-  //  so the focus's are given here: the system's highlight, its chip turned over in it.
+  // With the system's colours forced: the mark on the system's own background, edged in the colour of a link, as a
+  //  thing to click, or the system's grey where the action can't be done now. Its colours kept, so the pointer's and
+  //  the focus's are given here: the tile edged in the link's colour under the pointer, and the mark turned over in
+  //  the system's highlight with the keyboard on it.
   @media (forced-colors: active) {
     &[data-marked] {
       --mark: LinkText;
@@ -566,10 +576,25 @@
       --mark: GrayText;
     }
 
-    > .city-square-mark {
+    > .city-square-mark,
+    &[data-marked][data-action='disabled'] > .city-square-mark {
       background: Canvas;
       border: 1px solid var(--mark);
       color: CanvasText;
+      filter: none;
+    }
+
+    &[data-marked]:hover {
+      background: none;
+      box-shadow: inset 0 0 0 2px var(--mark);
+    }
+
+    &.outlined[data-marked]:hover {
+      box-shadow: none;
+    }
+
+    &.outlined[data-marked]:hover:not(:focus-visible)::before {
+      background: var(--mark);
     }
 
     &[data-marked]:focus-visible {
@@ -577,7 +602,6 @@
       box-shadow: inset 0 0 0 4px Canvas;
       outline-color: Highlight;
 
-      // Clipped to its outline, the ring's inside it already: no band.
       &.outlined {
         box-shadow: none;
       }
