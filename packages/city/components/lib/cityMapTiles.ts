@@ -28,10 +28,14 @@ export type CityTileActionContext = {
  * What a plugin offers to do with a tile on the city screen's map, as a click on it: what it's called (its cost said
  *  in it), whether it can be done now, and why not where it can't. `run` does it, asking the player first where it
  *  spends anything: the renderer knows nothing of what it is.
+ * `mark`, where it's given, is drawn on the tile itself, a few characters such as its price (a marked yield,
+ *  `yieldMark`, drawn as its icon), and the tile is ringed: so the player sees which tiles a click does something on
+ *  without pointing at each. Its label says it in words, for the keyboard and a screen reader.
  */
 export type CityTileAction = {
   enabled: boolean;
   label: string;
+  mark?: string;
   reason?: string;
   // What it gives back is ignored, but for a promise, whose failure is logged.
   run: () => unknown;
@@ -167,7 +171,8 @@ export const cityTileActionsFor = (
         typeof action !== 'object' ||
         typeof action.label !== 'string' ||
         typeof action.enabled !== 'boolean' ||
-        typeof action.run !== 'function'
+        typeof action.run !== 'function' ||
+        (action.mark !== undefined && typeof action.mark !== 'string')
       ) {
         throw new TypeError(`${String(action)} is no action.`);
       }
@@ -198,33 +203,3 @@ export const cityTileActionsFor = (
       return [];
     }
   });
-
-// The tile pointed out (`highlightCityTile`), by where it is in the world, for a city map drawn again while it is.
-let highlighted: Coordinate | null = null;
-
-/** Whether the tile at `x`, `y` in the world is the one pointed out, for a city map's button drawn for it. */
-export const isHighlighted = (x: number, y: number): boolean =>
-  highlighted !== null && highlighted.x === x && highlighted.y === y;
-
-/**
- * Points out the tile at `tile` (where it is in the world) on any city map open, and on one drawn again while it is,
- *  or none: for a plugin's list of tiles to show which one each of its rows is, as the pointer or the keyboard is on
- *  it.
- */
-export const highlightCityTile = (tile: Coordinate | null): void => {
-  highlighted = tile === null ? null : { x: tile.x, y: tile.y };
-
-  document
-    .querySelectorAll('.city-square.highlighted')
-    .forEach((button) => button.classList.remove('highlighted'));
-
-  if (tile === null) {
-    return;
-  }
-
-  document
-    .querySelectorAll(
-      `.city-square[data-world-x="${tile.x}"][data-world-y="${tile.y}"]`
-    )
-    .forEach((button) => button.classList.add('highlighted'));
-};

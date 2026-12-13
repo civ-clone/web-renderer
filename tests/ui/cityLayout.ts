@@ -52,9 +52,9 @@ import {
 import {
   cityMapExtents,
   cityTileActions,
-  highlightCityTile,
 } from '@civ-clone/ui-city/components/lib/cityMapTiles';
 import CityMapShade from '@civ-clone/ui-map/components/Map/CityMapShade';
+import yieldMark, { withoutYieldMarks } from '@civ-clone/ui-protocol/yieldMark';
 import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
 
 const failures: string[] = [];
@@ -2219,12 +2219,14 @@ const run = async (): Promise<void> => {
             ? {
                 enabled: false,
                 label: 'Buy for 60 Gold',
+                mark: `${yieldMark('Gold')}60`,
                 reason: "it's a rival's",
                 run: () => ran.push('rival'),
               }
             : {
                 enabled: true,
                 label: 'Buy for 50 Gold',
+                mark: `${yieldMark('Gold')}50`,
                 run: () => ran.push(`${tile.x},${tile.y}`),
               },
       });
@@ -2289,6 +2291,35 @@ const run = async (): Promise<void> => {
         ]
       );
 
+      // Each tile with an action is marked on the map with what the plugin gives (its price, its gold drawn as the
+      //  yield's icon), so it's seen without pointing at it; the label already says it, so the mark is hidden from a
+      //  screen reader. A tile with no action has no mark.
+      const markOf = (button: HTMLButtonElement) =>
+          button.querySelector('.city-square-mark'),
+        workedOwn = buttons.find(({ dataset }) => dataset.own === 'true')!;
+
+      expect(
+        "a tile with a plugin's action is marked on the map with its mark, its yield drawn as an icon",
+        [
+          other.dataset.marked,
+          withoutYieldMarks(markOf(other)?.textContent ?? '').replace(
+            /\u2060/g,
+            ''
+          ),
+          markOf(other)?.querySelectorAll('.yield-in-text').length,
+          markOf(other)?.getAttribute('aria-hidden'),
+          rivalButton.dataset.marked,
+          [
+            rivalButton.dataset.action,
+            markOf(rivalButton)?.textContent?.replace(/\D/g, ''),
+          ],
+          workedOwn.dataset.marked,
+          markOf(workedOwn),
+          plainMap.buttons.some((button) => markOf(button) !== null),
+        ],
+        ['', '50', 1, 'true', '', ['disabled', '60'], undefined, null, false]
+      );
+
       click(other);
       click(rivalButton);
 
@@ -2297,48 +2328,6 @@ const run = async (): Promise<void> => {
         [ran, sent],
         [[worldOf(other)], []]
       );
-
-      // A plugin's list of tiles points one out on the map (`highlightCityTile`), by where it is in the world.
-      document.body.append(ringMap);
-
-      const [otherX, otherY] = worldOf(other).split(',').map(Number) as [
-        number,
-        number
-      ];
-
-      highlightCityTile({ x: otherX, y: otherY });
-
-      const highlighted = buttons.filter((button) =>
-          button.classList.contains('highlighted')
-        ),
-        // Drawn again while it's pointed out, as an update draws the city.
-        redrawn = drawn(held).buttons.filter((button) =>
-          button.classList.contains('highlighted')
-        );
-
-      highlightCityTile(null);
-
-      expect(
-        'a tile is pointed out on the city map by where it is in the world, and the pointing taken away',
-        [
-          highlighted.length === 1 && highlighted[0] === other,
-          redrawn.map(({ dataset }) => `${dataset.worldX},${dataset.worldY}`),
-          drawn(held).buttons.some((button) =>
-            button.classList.contains('highlighted')
-          ),
-          [other.dataset.worldX, other.dataset.worldY],
-          buttons.some((button) => button.classList.contains('highlighted')),
-        ],
-        [
-          true,
-          [`${otherX},${otherY}`],
-          false,
-          [String(otherX), String(otherY)],
-          false,
-        ]
-      );
-
-      ringMap.remove();
 
       expect(
         "with a plugin's actions on the map, its label says a tile does what it offers; with none, it reads as it did",
@@ -2485,6 +2474,60 @@ const run = async (): Promise<void> => {
         ]
       );
 
+      // A mark is drawn as text, its markup none; one that shows nothing draws no chip; one that's no text at all makes
+      //  the action unreadable, logged and left out for the next.
+      const at = (button: HTMLButtonElement) =>
+          `${button.dataset.worldX},${button.dataset.worldY}`,
+        marks = new Map<string, unknown>([
+          [worldOf(other), '<b>5</b>'],
+          [worldOf(rivalButton), ` \u2060${yieldMark('Unknown')} `],
+          [worldOf(siblingButton), 5],
+        ]),
+        marking = scope.register(cityTileActions, 'fixtureMarks', {
+          order: -2,
+          action: (tile) =>
+            marks.has(`${tile.x},${tile.y}`)
+              ? ({
+                  enabled: true,
+                  label: 'Mark',
+                  mark: marks.get(`${tile.x},${tile.y}`),
+                  run: () => {},
+                } as never)
+              : null,
+        }),
+        markLogged: string[] = [],
+        markError = console.error;
+
+      console.error = (...args: unknown[]) => markLogged.push(String(args[0]));
+
+      let marked: HTMLButtonElement[];
+
+      try {
+        marked = drawn(held).buttons;
+      } finally {
+        console.error = markError;
+        marking();
+      }
+
+      const markedAt = (button: HTMLButtonElement) =>
+        marked.find((candidate) => at(candidate) === worldOf(button))!;
+
+      expect(
+        "a tile's mark is drawn as text; one that shows nothing draws no chip; one that isn't text is left out, logged",
+        [
+          markedAt(other).querySelector('.city-square-mark')?.textContent,
+          markedAt(other).querySelector('.city-square-mark b'),
+          markedAt(rivalButton).dataset.marked,
+          markedAt(rivalButton).querySelector('.city-square-mark'),
+          markedAt(rivalButton).title,
+          // The next action's, its mark with it.
+          markedAt(siblingButton).title,
+          markedAt(siblingButton).dataset.marked,
+          markLogged.filter((line) => line.includes('fixtureMarks')).length > 0,
+        ],
+        ['<b>5</b>', null, undefined, null, 'Mark', 'Buy for 50 Gold', '', true]
+      );
+
       // The city on the map itself (#1444): the tiles beyond have buttons too, marked as beyond.
       const { element: onMap, squares: onMapSquares } = renderMapSquares(
         held,
@@ -2496,8 +2539,12 @@ const run = async (): Promise<void> => {
         [
           onMapSquares.length,
           onMap.querySelectorAll('.city-square[data-state="beyond"]').length,
+          // Each marked with what's offered, as on the city's own map.
+          onMap.querySelectorAll(
+            '.city-square[data-state="beyond"][data-marked] > .city-square-mark'
+          ).length,
         ],
-        [21 + ring.length, ring.length]
+        [21 + ring.length, ring.length, ring.length]
       );
 
       scope.dispose();

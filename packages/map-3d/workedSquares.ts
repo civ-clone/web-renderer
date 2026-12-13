@@ -44,6 +44,18 @@ export const citySquares = (city: {
   readonly tiles?: readonly Square[];
 }): string[] => [...new Set((city.tiles ?? []).map(({ x, y }) => `${x},${y}`))];
 
+/**
+ * The squares the camera keeps in view while `city`'s screen is opened onto the map (#1444): its own, and any other
+ *  that has a button in the opening (`shown`), as the tiles a plugin has the city's map show beyond its own (#1976),
+ *  so each can be seen and clicked. Each once, by key (`x,y`).
+ */
+export const framedSquares = (
+  city: { readonly tiles?: readonly Square[] },
+  shown: readonly Square[]
+): string[] => [
+  ...new Set([...citySquares(city), ...shown.map(({ x, y }) => `${x},${y}`)]),
+];
+
 /** `meshes` as one band (`HighlightMesh`), each one's points and triangles after the last's, to be drawn at once. */
 export const mergedBands = (
   meshes: readonly HighlightMesh[]

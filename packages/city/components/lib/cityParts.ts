@@ -27,7 +27,6 @@ import {
   type CityTileActionContext,
   cityMapExtra,
   cityTileActionsFor,
-  isHighlighted,
 } from './cityMapTiles';
 import CityMapShade from '@civ-clone/ui-map/components/Map/CityMapShade';
 import cityMapLayout from '@civ-clone/ui-map/lib/cityMapLayout';
@@ -38,6 +37,7 @@ import isAnarchy from '@civ-clone/ui-client/lib/government';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import { s } from '@dom111/element';
 import { tileBounds } from '@civ-clone/ui-map/lib/projection';
+import { setYieldText } from './yieldText';
 import { yieldIcon } from './cityYields';
 
 // The parts of the city screen both its layouts draw (#746): the yields as bars, and the city's map.
@@ -510,13 +510,9 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
 
     button.dataset.x = String(localTile.x);
     button.dataset.y = String(localTile.y);
-    // Where the tile is in the world, for a plugin to point it out from elsewhere on the screen (`highlightCityTile`).
+    // Where the tile is in the world, as the small world's places move when the map grows on one side.
     button.dataset.worldX = String(tile.x);
     button.dataset.worldY = String(tile.y);
-
-    if (isHighlighted(tile.x, tile.y)) {
-      button.classList.add('highlighted');
-    }
     // Which square it is, for the keyboard to be put back on once the city is drawn again: its label says what the
     //  square is doing, and two squares can read alike. By where it is in the world, as the small world's places move
     //  when the map grows on one side (a tile bought there, #1976).
@@ -560,6 +556,27 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
 
       button.dataset.action = action.enabled ? 'enabled' : 'disabled';
       button.title = words;
+
+      // Its mark on the tile, where it has one that shows anything: what the label says, seen without pointing at it.
+      //  As text, its marked yields drawn as icons; one that's only spaces, or the invisible characters of a mark for
+      //  a yield the page doesn't know, draws no chip.
+      if (action.mark !== undefined) {
+        const mark = s(
+          '<span class="city-square-mark" aria-hidden="true"></span>'
+        );
+
+        setYieldText(mark, action.mark);
+
+        if (
+          mark.querySelector('.yield-in-text') !== null ||
+          (mark.textContent ?? '')
+            .replace(/[\u{E0000}-\u{E007F}\u2060]/gu, '')
+            .trim() !== ''
+        ) {
+          button.dataset.marked = '';
+          button.append(mark);
+        }
+      }
       button.setAttribute(
         'aria-label',
         plain('CitySquares.with-action', { tile: label, action: words })
