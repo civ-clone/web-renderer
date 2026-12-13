@@ -479,7 +479,9 @@ const renderProduction = (
 const portrait = (
   content: Node,
   unit: UnitData,
-  activate: ((unit: UnitData) => void) | null
+  activate: ((unit: UnitData) => void) | null,
+  // Which list it's in: a unit at home is in both, as two controls that do different things.
+  list: 'present' | 'supported'
 ): HTMLElement => {
   const label = unitLabel(unit),
     element =
@@ -495,7 +497,12 @@ const portrait = (
 
   element.setAttribute('aria-label', label);
 
-  // Keyed, so one open over a unit moves to it when the screen is drawn again (#2002).
+  // A picture, named, where it isn't a button: the tooltip makes it one the keyboard reaches.
+  if (activate === null) {
+    element.setAttribute('role', 'img');
+  }
+
+  // Keyed, so one open over a unit moves to the same unit in the same list when the screen is drawn again (#2002).
   return tooltip(
     element,
     () => ({
@@ -503,7 +510,7 @@ const portrait = (
       body: unitSummary(unit),
       rows: [],
     }),
-    { key: `city-unit ${unit.id}` }
+    { key: `city-unit ${list} ${unit.id}` }
   );
 };
 
@@ -527,7 +534,8 @@ const renderUnits = (
           portrait(
             new Unit(unit).element(),
             unit,
-            readOnly || unit.player.id !== city.player.id ? null : activate
+            readOnly || unit.player.id !== city.player.id ? null : activate,
+            'present'
           )
         )
       )
@@ -540,7 +548,8 @@ const renderUnits = (
           portrait(
             new SupportedUnit(city, unit).element(),
             unit,
-            readOnly ? null : showUnit
+            readOnly ? null : showUnit,
+            'supported'
           )
         )
       )

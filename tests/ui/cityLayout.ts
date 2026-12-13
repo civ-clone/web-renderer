@@ -137,6 +137,7 @@ const babylonian = {
     movement: { value: 1 },
     moves: { value: 1 },
     visibility: { value: 1 },
+    tile: { x: 3, y: 4 },
   }),
   // A size-4 city with two entertainers, a Barracks it pays 1 gold a turn for and could sell, and a Palace.
   cityData = (id: string, name: string, extra: object = {}): CityData => {
@@ -200,8 +201,10 @@ const babylonian = {
   };
 
 const emitted: [string, unknown][] = [],
+  centred: [number, number][] = [],
   portal = {
     emit: (event: string, value: unknown) => emitted.push([event, value]),
+    setCenter: (x: number, y: number) => centred.push([x, y]),
     scale: () => 1,
     zoom: () => 1,
     tileSize: () => ({ width: 16, height: 16 }),
@@ -771,6 +774,7 @@ const run = async (): Promise<void> => {
 
   sent = [];
   emitted.length = 0;
+  centred.length = 0;
   click(supportedButton);
   // A list of one chooses itself once it's built.
   await settle();
@@ -787,6 +791,34 @@ const run = async (): Promise<void> => {
       [{ name: 'InactiveUnit', id: 'Unit-4' }],
       [['activate-unit', 'Unit-4']],
     ]
+  );
+
+  expect('and brings it into view', centred, [[3, 4]]);
+
+  // One with no moves left this turn is only looked at: brought into view, neither woken nor made active.
+  const spent = { ...unit('Unit-6', player), moves: { value: 0 } },
+    spentCity = openCity(
+      cityData('City-T', 'Larsa', { units: [spent] }),
+      portal,
+      transport
+    );
+
+  await settle();
+
+  sent = [];
+  emitted.length = 0;
+  centred.length = 0;
+  click(
+    spentCity
+      .element()
+      .querySelector('.ui-city-units-strip section:last-child .ui-city-unit')
+  );
+  await settle();
+
+  expect(
+    'a supported unit with no moves left is brought into view, but not woken or made active (#2003)',
+    [spentCity.element().isConnected, sent, emitted, centred],
+    [false, [], [], [[3, 4]]]
   );
 
   supporting.close();

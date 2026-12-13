@@ -93,8 +93,18 @@ const buildEntry = (city: CityData, transport: Transport): Node | string => {
   },
   // A unit's picture, with the top of its card in its tooltip (#2003), named for a screen reader, as the tooltip makes it
   //  one the keyboard reaches. Keyed, so one open over a unit moves to it when the screen is drawn again (#2002).
-  unitWithSummary = (element: HTMLElement, unit: UnitData): HTMLElement => {
+  unitWithSummary = (
+    element: HTMLElement,
+    unit: UnitData,
+    // Which list it's in: a unit at home is in both, as two controls that do different things.
+    list: 'present' | 'supported'
+  ): HTMLElement => {
     element.setAttribute('aria-label', unitLabel(unit));
+
+    // A picture, named, where it isn't a button.
+    if (element.tagName !== 'BUTTON') {
+      element.setAttribute('role', 'img');
+    }
 
     return tooltip(
       element,
@@ -103,7 +113,7 @@ const buildEntry = (city: CityData, transport: Transport): Node | string => {
         body: unitSummary(unit),
         rows: [],
       }),
-      { key: `city-unit ${unit.id}` }
+      { key: `city-unit ${list} ${unit.id}` }
     );
   },
   renderBuild = (
@@ -281,7 +291,7 @@ const buildEntry = (city: CityData, transport: Transport): Node | string => {
         s(
           '<div class="units"></div>',
           ...city.tile.units.map((unit) =>
-            unitWithSummary(new Unit(unit).element(), unit)
+            unitWithSummary(new Unit(unit).element(), unit, 'present')
           )
         )
       ),
@@ -318,7 +328,7 @@ const buildEntry = (city: CityData, transport: Transport): Node | string => {
           const drawn = new SupportedUnit(city, unit).element();
 
           if (showUnit === null) {
-            return unitWithSummary(drawn, unit);
+            return unitWithSummary(drawn, unit, 'supported');
           }
 
           const shown = h(
@@ -326,7 +336,7 @@ const buildEntry = (city: CityData, transport: Transport): Node | string => {
             { click: () => showUnit(unit) }
           );
 
-          return unitWithSummary(shown, unit);
+          return unitWithSummary(shown, unit, 'supported');
         })
       )
     );

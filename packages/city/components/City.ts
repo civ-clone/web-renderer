@@ -235,8 +235,8 @@ export interface CityScreenContext {
   rename(): void;
   // The screen closed, as Escape closes it (#2003).
   close(): void;
-  // The screen closed and `unit`, one the city supports, made the active unit on the map, as a click on it there does,
-  //  which brings it into view (#2003). Nothing on a rival's city.
+  // The screen closed and `unit`, one the city supports, brought into view on the map, and made the active unit there,
+  //  as a click on it there does, if it can still move this turn (#2003). Nothing on a rival's city.
   showUnit(unit: UnitData): void;
 }
 
@@ -300,10 +300,15 @@ export class City extends Window {
 
         this.close();
 
-        // As a click on it on the map makes it the active unit: woken first if it's sleeping or fortified (#482).
-        openUnitSelection([unit], transport, (chosen) =>
-          portal.emit('activate-unit', chosen)
-        );
+        // Brought into view, and made the active unit only where it can still move this turn: woken first, as a click
+        //  on it on the map does, if it's sleeping or fortified (#482). One with no moves left is only looked at.
+        portal.setCenter(unit.tile.x, unit.tile.y);
+
+        if (unit.moves.value > 0) {
+          openUnitSelection([unit], transport, (chosen) =>
+            portal.emit('activate-unit', chosen)
+          );
+        }
       },
     };
 
