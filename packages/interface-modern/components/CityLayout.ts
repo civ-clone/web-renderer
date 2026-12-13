@@ -495,11 +495,16 @@ const portrait = (
 
   element.setAttribute('aria-label', label);
 
-  return tooltip(element, () => ({
-    title: '',
-    body: unitSummary(unit),
-    rows: [],
-  }));
+  // Keyed, so one open over a unit moves to it when the screen is drawn again (#2002).
+  return tooltip(
+    element,
+    () => ({
+      title: '',
+      body: unitSummary(unit),
+      rows: [],
+    }),
+    { key: `city-unit ${unit.id}` }
+  );
 };
 
 // The units in the city and those it supports.

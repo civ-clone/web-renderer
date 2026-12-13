@@ -91,13 +91,21 @@ const buildEntry = (city: CityData, transport: Transport): Node | string => {
 
     return link;
   },
-  // A unit's picture, with the top of its card in its tooltip (#2003).
-  unitWithSummary = (element: HTMLElement, unit: UnitData): HTMLElement =>
-    tooltip(element, () => ({
-      title: '',
-      body: unitSummary(unit),
-      rows: [],
-    })),
+  // A unit's picture, with the top of its card in its tooltip (#2003), named for a screen reader, as the tooltip makes it
+  //  one the keyboard reaches. Keyed, so one open over a unit moves to it when the screen is drawn again (#2002).
+  unitWithSummary = (element: HTMLElement, unit: UnitData): HTMLElement => {
+    element.setAttribute('aria-label', unitLabel(unit));
+
+    return tooltip(
+      element,
+      () => ({
+        title: '',
+        body: unitSummary(unit),
+        rows: [],
+      }),
+      { key: `city-unit ${unit.id}` }
+    );
+  },
   renderBuild = (
     city: CityData,
     transport: Transport,
@@ -317,8 +325,6 @@ const buildEntry = (city: CityData, transport: Transport): Node | string => {
             s('<button type="button" class="btn-bare"></button>', drawn),
             { click: () => showUnit(unit) }
           );
-
-          shown.setAttribute('aria-label', unitLabel(unit));
 
           return unitWithSummary(shown, unit);
         })

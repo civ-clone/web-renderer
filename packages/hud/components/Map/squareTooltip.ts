@@ -128,6 +128,8 @@ export const squareTooltip = (
         text('SquareTooltip.owner'),
         text('Generic.civilization-name.plural', {
           civilization: tile.city.player.civilization._,
+          // Named by its class where it has no plural of its own, as everywhere else that names one.
+          player: tile.city.player,
           ns: 'default',
         }),
       ]);
