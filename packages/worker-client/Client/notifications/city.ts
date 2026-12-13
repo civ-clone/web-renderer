@@ -320,6 +320,22 @@ export const cityNotifications: NotificationTable = [
     },
   ],
 
+  // What our queue dropped when a city on Auto could no longer build what it was building (#787), say as a rival
+  //  finished the Wonder: it goes on to its queue, past anything it can't build either. Only then: a build cancelled
+  //  any other way leaves the queue alone, and `queueDropped` still holds what the last completion dropped, told then.
+  [
+    'city:building-cancelled',
+    (
+      ctx: NotificationContext,
+      cityBuild: CityBuildItem,
+      _item: unknown,
+      reason: unknown
+    ) =>
+      reason === 'unavailable' && cityBuild.auto()
+        ? queueDropped(ctx, cityBuild)
+        : null,
+  ],
+
   // Told once while it waits (#970).
   ['city:building-held', buildingHeld],
 

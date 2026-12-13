@@ -84,8 +84,9 @@ export const handleRenameCity = async (
 };
 
 // Applies an edit to what the city builds after its current item (#774). An item added while the city builds nothing
-//  is started instead, taking it off Auto as choosing does. One the city can't build, a position that isn't a whole
-//  number, or a `queued` that isn't the queue as it is now (even on one of two of the same item) changes nothing.
+//  is started instead, taking it off Auto as choosing does. One the city can't build, one it can't queue (an
+//  improvement or a Wonder already built or queued, #949), a position that isn't a whole number, or a `queued` that
+//  isn't the queue as it is now (even on one of two of the same item) changes nothing.
 export const editQueue = (cityBuild: CityBuildItem, edit: QueueEdit): void => {
   const isIndex = (value: unknown): value is number =>
       Number.isInteger(value) && (value as number) >= 0,
@@ -117,6 +118,10 @@ export const editQueue = (cityBuild: CityBuildItem, edit: QueueEdit): void => {
       // A choice by hand, as below: off any lock too (#1833).
       cityBuild.setLocked(false);
 
+      return;
+    }
+
+    if (!cityBuild.canEnqueue(buildItem.item())) {
       return;
     }
 

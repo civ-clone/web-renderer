@@ -356,17 +356,48 @@ const run = async (): Promise<void> => {
     fail(`clearing the queue left ${queuedNames()}`);
   }
 
-  // Two of the same item: a second Remove sent before the first's update leaves the other one.
-  await send(cityBuild, { queue: { op: 'add', chosen: first.item().name } });
-  await send(cityBuild, { queue: { op: 'add', chosen: first.item().name } });
+  // Two of the same unit: a second Remove sent before the first's update leaves the other one.
+  const twin = cityBuild
+    .available()
+    .find((buildItem) => buildItem.item().name === 'Warrior')!;
+
+  await send(cityBuild, { queue: { op: 'add', chosen: twin.item().name } });
+  await send(cityBuild, { queue: { op: 'add', chosen: twin.item().name } });
 
   const twins = queuedNames();
 
   await send(cityBuild, { queue: { op: 'remove', index: 0, queued: twins } });
   await send(cityBuild, { queue: { op: 'remove', index: 0, queued: twins } });
 
-  if (JSON.stringify(queuedNames()) !== JSON.stringify([first.item().name])) {
+  if (JSON.stringify(queuedNames()) !== JSON.stringify([twin.item().name])) {
     fail(`a second Remove on one of two of the same left ${queuedNames()}`);
+  }
+
+  cityBuild.clearQueue();
+
+  // An improvement goes in the build line once (#949): a second Add to queue, or one for the improvement being built,
+  //  adds nothing.
+  const granary = cityBuild
+    .available()
+    .find((buildItem) => buildItem.item().name === 'Granary')!;
+
+  if (cityBuild.building()?.item().name !== 'Barracks') {
+    fail(
+      `expected the city to be building Barracks, not ${
+        cityBuild.building()?.item().name
+      }`
+    );
+  }
+
+  await send(cityBuild, { queue: { op: 'add', chosen: granary.item().name } });
+  await send(cityBuild, { queue: { op: 'add', chosen: granary.item().name } });
+  await send(cityBuild, { queue: { op: 'add', chosen: 'Barracks' } });
+
+  if (
+    JSON.stringify(queuedNames()) !== JSON.stringify(['Granary']) ||
+    cityBuild.canEnqueue(granary.item())
+  ) {
+    fail(`queueing an improvement twice gave ${queuedNames()}`);
   }
 
   cityBuild.clearQueue();

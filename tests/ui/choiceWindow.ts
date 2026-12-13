@@ -788,6 +788,40 @@ const run = async (): Promise<void> => {
     );
   }
 
+  // An improvement that's built or queued already (#949): Add to queue is disabled while it's chosen, and back for a
+  //  row that can be queued.
+  {
+    const once = new CityBuildChoice(
+        cityBuild,
+        available.map((buildItem) =>
+          buildItem.item._ === 'Temple'
+            ? { ...buildItem, queueable: false }
+            : { ...buildItem, queueable: true }
+        ),
+        transport
+      ),
+      add = Array.from(
+        once.element().querySelectorAll('.ui-window-footer button')
+      ).find(
+        (button) => button.textContent === 'Add to queue'
+      ) as HTMLButtonElement,
+      list = once.element().querySelector('.ui-choice-list')!,
+      states: boolean[] = [];
+
+    key(list, 'End');
+    states.push(add.disabled);
+    key(list, 'Home');
+    states.push(add.disabled);
+
+    expect(
+      'Add to queue is disabled for an improvement already queued, and not for a unit',
+      states,
+      [true, false]
+    );
+
+    once.close();
+  }
+
   const empty = {
       ...cityBuild,
       building: null,
