@@ -20,8 +20,16 @@ export type CityOpener = {
   open(city: CityData, portal: MapPortal): void;
 };
 
-/** One of a city's squares on its screen: where it is on the world, and the button that works it there. */
-export type CitySquare = { x: number; y: number; button: HTMLElement };
+/**
+ * One of a city's tiles on its screen: where it is on the world, and the button that works it there; and, where the
+ *  screen shows tiles beyond the city's own (#1976), how dark the map's to shade it (`zoneShadeOf`).
+ */
+export type CitySquare = {
+  x: number;
+  y: number;
+  button: HTMLElement;
+  shade?: number;
+};
 
 /**
  * A city's screen opened onto the map (#1444): the map shows the screen's city through an opening in it, rather than

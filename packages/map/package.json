@@ -43,6 +43,7 @@
     "./lib/tileHolders": "./lib/tileHolders.ts",
     "./lib/unitShown": "./lib/unitShown.ts",
     "./lib/viewport": "./lib/viewport.ts",
+    "./lib/zoneShade": "./lib/zoneShade.ts",
     "./MapPortal": "./MapPortal.ts",
     "./MapRenderer": "./MapRenderer.ts",
     "./MapView3DFactory": "./MapView3DFactory.ts",

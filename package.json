@@ -192,6 +192,7 @@
     "test:fly-over": "node tools/run-suite.js ui flyOver",
     "test:battle-lights": "node tools/run-suite.js ui battleLights",
     "test:worked-squares": "node tools/run-suite.js ui workedSquares",
+    "test:zone-shade": "node tools/run-suite.js ui zoneShade",
     "test:territory-borders": "node tools/run-suite.js ui territoryBorders",
     "test:fades": "node tools/run-suite.js ui fades",
     "test:wakes": "node tools/run-suite.js ui wakes",

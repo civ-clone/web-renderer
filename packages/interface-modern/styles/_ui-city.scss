@@ -472,25 +472,14 @@ button.ui-city-unit {
         );
       }
 
-      // A tile beyond the city's own that a plugin has the map show (#1976): dimmed, as the 2D city map dims it, which
-      //  the 3D map doesn't draw.
-      > .city-squares > button.city-square[data-state='beyond'] {
-        background: color-mix(in srgb, var(--ui-shade) 45%, transparent);
-      }
-
-      // A marked tile beyond, under the pointer or with the keyboard on it: shaded as on the 2D city map, over its
-      //  dimming. Not with the system's colours forced, where the city map's own rules for it stand.
-      @media (forced-colors: none) {
-        > .city-squares
-          > button.city-square[data-state='beyond'][data-marked]:hover {
-          background: color-mix(in srgb, var(--mark) 45%, transparent);
-        }
-
-        > .city-squares
-          > button.city-square[data-state='beyond'][data-marked]:focus-visible {
-          // Darker than its dimming, so it's told from it.
-          background: color-mix(in srgb, var(--ui-shade) 70%, transparent);
-        }
+      // The city's tiles shaded in zones as its own map shades them (#1976), drawn by the map on a canvas at the back
+      //  of the opening (`MapView3D`), under the buttons, which take the clicks.
+      > canvas.city-map-zones {
+        height: 100%;
+        inset: 0;
+        pointer-events: none;
+        position: absolute;
+        width: 100%;
       }
 
       // With the system's colours forced, a gradient is taken away: the stripes in the system's own colours, kept.

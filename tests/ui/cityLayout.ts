@@ -50,6 +50,7 @@ import isoJson from './fixtures/iso-tileset.json';
 import projectionFor from '@civ-clone/ui-map/lib/projectionFor';
 import { readDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import {
+  cityMapZones,
   renderMap,
   renderMapSquares,
 } from '@civ-clone/ui-city/components/lib/cityParts';
@@ -2366,13 +2367,16 @@ const run = async (): Promise<void> => {
         plainMap = drawn(held);
 
       expect(
-        'with no plugin asking, the city map has no tiles beyond its own and no shading',
+        'with no plugin asking, the city map has no tiles beyond its own and no shading, on the map none either',
         [
           cityMapLayout(held).beyond.length,
           plainMap.buttons.length,
           plainMap.shaded,
+          renderMapSquares(held, transport).squares.some(
+            (square) => 'shade' in square
+          ),
         ],
-        [0, 21, false]
+        [0, 21, false, false]
       );
 
       const scope = new GameScope(),
@@ -2672,10 +2676,19 @@ const run = async (): Promise<void> => {
 
       console.error = (...args: unknown[]) => markLogged.push(String(args[0]));
 
-      let marked: HTMLButtonElement[];
+      let marked: HTMLButtonElement[],
+        zones: Map<string, number>,
+        unmarkedZones: Map<string, number>;
+
+      // The map's zones, by the tiles beyond the city's own as the player's world has them.
+      const ringTiles = held.player.world.tiles.filter(({ x, y }) =>
+        ring.some((tile) => tile.x === x && tile.y === y)
+      );
 
       try {
         marked = drawn(held).buttons;
+        zones = cityMapZones(held, ringTiles, { transport });
+        unmarkedZones = cityMapZones(held, ringTiles, null);
       } finally {
         console.error = markError;
         marking();
@@ -2700,6 +2713,32 @@ const run = async (): Promise<void> => {
         ['<b>5</b>', null, undefined, null, 'Mark', 'Buy for 50 Gold', '', true]
       );
 
+      // Shaded in zones (#1976): the city's own tiles not at all; beyond them, a tile marked as its button is lighter
+      //  than one that isn't, the one whose mark shows nothing with them; on a screen that only shows the city, none.
+      const zoneOf = (button: HTMLButtonElement) =>
+        zones.get(
+          ringTiles.find((tile) => `${tile.x},${tile.y}` === worldOf(button))!
+            .id
+        );
+
+      expect(
+        "the city's map shaded in zones: its own tiles none, beyond them 0.3 where marked, 0.5 where not, as the buttons are marked",
+        [
+          zones.size,
+          held.tiles.every(({ id }) => zones.get(id) === 0),
+          [other, rivalButton, siblingButton].map(zoneOf),
+          marked!
+            .filter(({ dataset }) => dataset.state === 'beyond')
+            .every(
+              (button) =>
+                zoneOf(button) ===
+                (markedAt(button).dataset.marked === '' ? 0.3 : 0.5)
+            ),
+          ringTiles.every(({ id }) => unmarkedZones.get(id) === 0.5),
+        ],
+        [21 + ring.length, true, [0.3, 0.5, 0.3], true, true]
+      );
+
       // The city on the map itself (#1444): the tiles beyond have buttons too, marked as beyond.
       const { element: onMap, squares: onMapSquares } = renderMapSquares(
         held,
@@ -2717,6 +2756,21 @@ const run = async (): Promise<void> => {
           ).length,
         ],
         [21 + ring.length, ring.length, ring.length]
+      );
+
+      expect(
+        "opened on the map, each tile tells the map how dark to shade it, as the city's own map is shaded",
+        [
+          onMapSquares
+            .filter(({ button }) => button.dataset.state !== 'beyond')
+            .map(({ shade }) => shade)
+            .every((shade) => shade === 0),
+          onMapSquares
+            .filter(({ button }) => button.dataset.state === 'beyond')
+            .map(({ shade }) => shade)
+            .every((shade) => shade === 0.3),
+        ],
+        [true, true]
       );
 
       scope.dispose();
