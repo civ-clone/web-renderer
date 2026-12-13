@@ -2,7 +2,11 @@
 //  figures on the right, zebra rows that light up under the pointer, warnings as a colour on the cell, and a totals row
 //  under a rule. Everything from the theme's tokens.
 .ui-report-table {
+  --ui-report-row-tint: transparent;
+
   border-collapse: collapse;
+  // Keeps the name column's z-index to the table.
+  isolation: isolate;
   width: 100%;
 
   & + & {
@@ -41,16 +45,19 @@
     font-weight: inherit;
   }
 
+  // A row's tint, as a variable as well, for its name cell to lay over the window's colour (`.ui-report-table-name`).
   tbody tr {
+    background: var(--ui-report-row-tint);
     height: var(--ui-table-row-height);
 
     &:nth-child(even) {
-      background: var(--ui-table-stripe);
+      --ui-report-row-tint: var(--ui-table-stripe);
     }
 
     // The row a panel below is about (#793).
     &.ui-report-row-chosen {
-      background: var(--ui-table-hover);
+      --ui-report-row-tint: var(--ui-table-hover);
+
       box-shadow: inset 3px 0 0 var(--ui-accent);
     }
   }
@@ -59,13 +66,36 @@
     cursor: pointer;
 
     &:hover {
-      background: var(--ui-table-hover);
+      --ui-report-row-tint: var(--ui-table-hover);
     }
 
     &:focus-visible {
       outline: var(--ui-focus-outline);
       outline-offset: -2px;
     }
+  }
+
+  // The name column, kept at the left edge as a wide table scrolls sideways on a phone (#2014). Opaque, so the figures
+  //  pass under it: the window's colour, with its row's tint over it.
+  //
+  //  Its z-index: a sticky cell paints over the unpositioned cells after it, but not over a positioned one, and a
+  //  progress bar is positioned (its ticks are an overlay drawn over the fill). The column has to come first, and every
+  //  bar in the game is drawn that way, so neither order nor the bar can change. The table's `isolation` keeps it to
+  //  the table, so it's never over anything else in the window (the Happiness report's panel, #793).
+  .ui-report-table-name {
+    background: linear-gradient(
+        var(--ui-report-row-tint),
+        var(--ui-report-row-tint)
+      ),
+      var(--ui-bg-2);
+    left: 0;
+    position: sticky;
+    z-index: 1;
+  }
+
+  // The chosen row's mark, on the name cell that covers the row's own.
+  .ui-report-row-chosen .ui-report-table-name {
+    box-shadow: inset 3px 0 0 var(--ui-accent);
   }
 
   tfoot {

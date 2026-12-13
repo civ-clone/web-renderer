@@ -188,6 +188,20 @@ const run = async (): Promise<void> => {
     'Memphis',
   ]);
   expect(
+    'the name column, in the heading, each row and the totals, stays in view as the table scrolls sideways (#2014)',
+    Array.from(table.element().querySelectorAll('.ui-report-table-name')).map(
+      (cell) =>
+        `${cell.parentElement!.parentElement!.tagName}:${cell.textContent}`
+    ),
+    [
+      'THEAD:Name',
+      'TBODY:Zürich',
+      'TBODY:Athens',
+      'TBODY:Memphis',
+      'TFOOT:Total',
+    ]
+  );
+  expect(
     'numbers in the locale format',
     texts(table.element(), 'tbody td[data-column="gold"]'),
     ['1,200', '-3', '40']
