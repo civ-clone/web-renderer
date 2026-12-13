@@ -2971,6 +2971,50 @@ const run = async (): Promise<void> => {
       modal.close();
     }
 
+    // One import at a time (#1050): a second click on a set's Import, a double-click's say, opens no second window, and
+    //  once it is closed the next click opens one again.
+    {
+      const once = new LibraryWindow();
+
+      await settle();
+
+      const importButton = entryOf(once, 'civ2').entry.querySelector(
+          '.actions button'
+        ) as HTMLButtonElement,
+        imports = () => document.querySelectorAll('dialog.import-set').length,
+        before = imports();
+
+      importButton.click();
+      importButton.click();
+
+      const twice = imports() - before;
+
+      (
+        Array.from(document.querySelectorAll('dialog.import-set'))
+          .pop()!
+          .querySelector('button.close') as HTMLButtonElement
+      ).click();
+
+      const closed = imports() - before;
+
+      importButton.click();
+
+      const again = imports() - before;
+
+      expect(
+        'a second click on Import opens no second window, and once it is closed a click opens one again (#1050)',
+        [twice, closed, again],
+        [1, 0, 1]
+      );
+
+      (
+        Array.from(document.querySelectorAll('dialog.import-set'))
+          .pop()!
+          .querySelector('button.close') as HTMLButtonElement
+      ).click();
+      once.close();
+    }
+
     holds({ civ1: 'all', canStore: false });
     library = await opened();
 

@@ -23,6 +23,7 @@ import { chooseSave } from '@civ-clone/ui-menus/components/LoadGameWindow';
 import { h } from '@civ-clone/ui-widgets/lib/html';
 import { loadSaveFromFile } from '@civ-clone/ui-menus/lib/savedGame';
 import { mappedKeyFromEvent } from '@civ-clone/ui-platform/lib/mappedKey';
+import oneWindowAtATime from '@civ-clone/ui-menus/lib/oneWindowAtATime';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import build from '@civ-clone/ui-client/lib/build';
 import { t } from 'i18next';
@@ -79,6 +80,8 @@ export class TitleMenu extends Element {
   #transport: Transport;
   // Takes back this menu's way to a new game (`provideNewGame`).
   #withdrawNewGame: () => void = (): void => {};
+  // Each item's action, one window at a time (#1050), by a click or its key.
+  #once = oneWindowAtATime();
 
   constructor(element: HTMLElement, transport: Transport) {
     super(element);
@@ -254,8 +257,9 @@ export class TitleMenu extends Element {
               )}</button>`
             ),
             {
-              click: (): void =>
-                void new ReleaseWindow(() => fetchReleases(build.version)),
+              click: this.#once(
+                () => new ReleaseWindow(() => fetchReleases(build.version))
+              ),
             }
           )
         )
@@ -297,7 +301,8 @@ export class TitleMenu extends Element {
     element.setAttribute('aria-keyshortcuts', hotkey);
 
     return h(element, {
-      click: action,
+      // One window at a time (#1050): a double-click opened two.
+      click: this.#once(action),
     });
   }
 
@@ -348,7 +353,7 @@ export class TitleMenu extends Element {
     }
 
     event.preventDefault();
-    item.action();
+    this.#once(item.action)();
   }
 
   override remove(): void {

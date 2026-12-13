@@ -1,6 +1,9 @@
 // The top bar across the whole width, and the map beneath it with the sidebar's sections floating over its top left
 //  (#697). Placed by grid area, so the menu sits in the bar's flow and nothing overlaps it.
 #game {
+  // The sidebar's width, which what floats over the map beside it keeps clear of (#1043).
+  --sidebar-width: 12em;
+
   display: grid;
   grid-template:
     'top' auto

@@ -45,13 +45,19 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1rem;
-  left: 1rem;
+  // Clear of the sidebar, whose sections float over the map's left (#1043): past its width and its margin either side.
+  left: calc(var(--sidebar-width, 12em) + 1.5em);
   padding: 0.5rem 1rem;
   // The map beneath still takes the pointer; only the controls take it here.
   pointer-events: none;
   position: absolute;
   right: 1rem;
   top: 4rem;
+
+  // The sidebar is a row of its own above the map here, so the bar has the whole width.
+  @media (max-width: 48em) {
+    left: 1rem;
+  }
 
   button,
   input,
