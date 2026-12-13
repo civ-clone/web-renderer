@@ -538,9 +538,10 @@ export const cityMapZones = (
     ];
 
   return new Map([
-    // One a plugin says the city can't work is shaded as those beyond are.
+    // One a plugin says the city can't work is shaded as those beyond are, as its button says it can't be worked:
+    //  not one it works, or another city does.
     ...city.tiles.map((tile) =>
-      zoneOf(tile, !unusable.has(`${tile.x},${tile.y}`))
+      zoneOf(tile, squareState(tile, city, unusable) !== 'unusable')
     ),
     ...outside.map((tile) => zoneOf(tile, false)),
   ]);

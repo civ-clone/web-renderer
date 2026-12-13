@@ -458,6 +458,11 @@
   padding: 0;
   position: absolute;
 
+  // One a click does nothing for now (#1976), beyond the city's own or one it can't work: no hand over it.
+  &[aria-disabled='true'] {
+    cursor: default;
+  }
+
   &:focus-visible {
     outline: var(--ui-focus-outline);
     outline-offset: -2px;
@@ -616,9 +621,11 @@
   }
 
   // One of the city's own tiles a plugin says it can't work (#1976): the map shades it as it does those beyond, in the
-  //  page's colours; with the system's colours forced, marked in them too, with sparse dots of its grey text.
+  //  page's colours; with the system's colours forced, marked in them too, with sparse dots of its grey text, kept
+  //  under the pointer and the keyboard on one that's marked too, where those above would clear them.
   @media (forced-colors: active) {
-    &[data-state='unusable'] {
+    &[data-state='unusable'],
+    &[data-state='unusable']:is(:hover, :focus-visible) {
       background: radial-gradient(GrayText 0.0625rem, transparent 0.09rem) 0 0 /
         0.375rem 0.375rem;
       forced-color-adjust: none;

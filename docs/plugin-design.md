@@ -464,9 +464,12 @@ Built so far:
   colour (this city's and a rival's plainly, another of the player's cities' lightly), with a button saying in words
   who holds it. They work nothing. An entry's optional `unusable(city)` names tiles of the city's own that it can't
   work though nothing else on the map says so, such as one another city's borders hold, each `{x, y, reason}`, the
-  reason in words where the plugin knows it ("held by Kish"). Their buttons say they can't be worked, with the reason,
-  in their label and tooltip; a click on one works nothing; and with the system's colours forced they're dotted in its
-  grey. A tile another city works is still shown as it was. With no entry giving any, the map is drawn as it always
+  reason in words where the plugin knows it ("held by Kish"), the first entry's word for a tile kept. Their buttons
+  say they can't be worked, with the reason, in their label and tooltip; a click on one works nothing, though it does
+  a plugin's action on it that can be done now, such as buying it; and with the system's colours forced they're
+  dotted in its grey. List every one the city can't work, those it could buy too: one with an action is marked as any
+  other is, and one whose action can't be done now says why. A tile the city works, or another city does, is still
+  shown as it was. With no entry giving any, the map is drawn as it always
   was. A plugin offers to do something with a tile, beyond the city's own or one of them, through `cityTileActions` in
   the same module: an `order`, and `action(tile, city, {transport})` giving `{label, enabled, reason, mark, run}`, or
   nothing. It's asked only on a city the player can change. The label says what it does and costs, in plain text;
