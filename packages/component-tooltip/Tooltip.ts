@@ -195,6 +195,27 @@ export const showTooltipOver = (
   content: () => TooltipContent
 ): void => show({ anchor, content, key: null, via: 'hover', box });
 
+/**
+ * Closes the tooltip that's open if its anchor has gone and nothing has taken its place: for whatever replaces what an
+ *  anchor was in (a window's body, as it's updated), which fires no `mouseleave` or `blur` as it goes. Looked at once
+ *  every anchor drawn in its place has had its chance to take it over (`tooltip`'s `key`).
+ */
+export const settleTooltip = (): void => {
+  const was = open;
+
+  if (was === null) {
+    return;
+  }
+
+  setTimeout(() =>
+    setTimeout(() => {
+      if (open === was && !was.anchor.isConnected) {
+        hideTooltip();
+      }
+    })
+  );
+};
+
 /** Whether a tooltip is open over `anchor`. */
 export const tooltipOpenOver = (anchor: HTMLElement): boolean =>
   open?.anchor === anchor;

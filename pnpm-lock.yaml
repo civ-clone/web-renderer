@@ -799,6 +799,9 @@ importers:
       '@civ-clone/ui-component-button':
         specifier: workspace:*
         version: link:../component-button
+      '@civ-clone/ui-component-tooltip':
+        specifier: workspace:*
+        version: link:../component-tooltip
       '@civ-clone/ui-platform':
         specifier: workspace:*
         version: link:../platform

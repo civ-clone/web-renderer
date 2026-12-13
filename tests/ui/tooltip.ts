@@ -7,6 +7,7 @@ import './lib/dom';
 import './lib/interfaces';
 
 import tooltip, { hideTooltip } from '@civ-clone/ui-component-tooltip/Tooltip';
+import Window from '@civ-clone/ui-component-window/Window';
 
 const failures: string[] = [];
 let checks = 0;
@@ -222,7 +223,12 @@ const run = async () => {
     const drawn = document.createElement('div'),
       after = document.createElement('button'),
       other = document.createElement('button');
+    let focused = false;
 
+    // linkedom keeps no focus: what's asked is that it's given to the new anchor.
+    after.focus = () => {
+      focused = true;
+    };
     drawn.append(other, after);
     tooltip(other, () => ({ title: 'Field Blessings', rows: [] }), {
       key: 'belief:Field',
@@ -234,9 +240,41 @@ const run = async () => {
     await wait(10);
 
     expect(
-      'drawn before the old one goes, a rebuilt anchor takes over the open tooltip',
-      [shown(), after.getAttribute('aria-describedby')],
-      ['Alms Bowls, redrawn', 'tooltip']
+      'drawn before the old one goes, a rebuilt anchor takes over the open tooltip, and the focus with it',
+      [shown(), after.getAttribute('aria-describedby'), focused],
+      ['Alms Bowls, redrawn', 'tooltip', true]
+    );
+
+    hideTooltip();
+
+    // The same, opened by the pointer: it moves to the new anchor, and stays there only if the pointer is over that,
+    //  which the browser says 50ms on (the test DOM says it isn't).
+    const hovered = document.createElement('button');
+
+    section.replaceChildren(hovered);
+    tooltip(hovered, () => ({ title: 'Devotion', rows: [] }), {
+      key: 'belief:Devotion',
+      delay: 0,
+    });
+    hovered.dispatchEvent(new Event('mouseenter'));
+    await wait(10);
+
+    const redrawn = document.createElement('button');
+
+    tooltip(redrawn, () => ({ title: 'Devotion, redrawn', rows: [] }), {
+      key: 'belief:Devotion',
+    });
+    section.replaceChildren(redrawn);
+    await wait(20);
+
+    const movedOver = [shown(), redrawn.getAttribute('aria-describedby')];
+
+    await wait(60);
+
+    expect(
+      'opened by the pointer, a rebuilt anchor drawn before the old one goes takes it over too, until the pointer is found elsewhere',
+      [movedOver, shown()],
+      [['Devotion, redrawn', 'tooltip'], null]
     );
 
     hideTooltip();
@@ -260,6 +298,49 @@ const run = async () => {
       shown(),
       null
     );
+  }
+
+  // A window updated with nothing in the place of the anchor its tooltip is open over, and so no `tooltip()` call to
+  //  look again: it closes. And one closed takes its tooltip with it.
+  {
+    const body = document.createElement('div'),
+      button = document.createElement('button');
+
+    body.append(button);
+
+    const window = new Window('Religion', body);
+
+    tooltip(button, () => ({ title: 'Shrine Keepers', rows: [] }));
+    button.dispatchEvent(new Event('focus'));
+
+    const opened = shown();
+
+    window.update(document.createElement('div'));
+    await wait(10);
+
+    expect(
+      'a window updated without the anchor its tooltip is open over closes it',
+      [opened, shown()],
+      ['Shrine Keepers', null]
+    );
+
+    const kept = document.createElement('button');
+
+    window.update(kept);
+    tooltip(kept, () => ({ title: 'Fervour', rows: [] }));
+    kept.dispatchEvent(new Event('focus'));
+    window.update(kept);
+    await wait(10);
+
+    expect(
+      'but one updated with the anchor still in it keeps it',
+      shown(),
+      'Fervour'
+    );
+
+    window.close();
+
+    expect('and closing the window closes it', shown(), null);
   }
 
   // The review of #759: nothing left open over an anchor that's gone, and Escape elsewhere left to do its own thing.
