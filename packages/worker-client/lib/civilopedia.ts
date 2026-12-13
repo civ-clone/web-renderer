@@ -194,9 +194,6 @@ const effectValue = (
       name: (value as Class).name,
       entry: entryClasses.has(value),
       ...(group === null ? {} : { yield: group.name }),
-      ...(group !== null && entryClasses.has(group)
-        ? { yieldEntry: typeNameOf(group as Class) }
-        : {}),
     } as CivilopediaClass;
   }
 
@@ -567,11 +564,10 @@ export const civilopediaData = (
     }
   });
 
-  // The yields (#1276), from the effects as sent: each yield they name that has no entry of its own (a plugin can list
-  //  its yield as one, #1821), under a key kept apart from every other kind's, with the yield of its own it's one of.
-  //  The page shows those it has words for.
+  // The yields (#1276), from the effects as sent: each yield they name, under a key kept apart from every other kind's,
+  //  with the yield of its own it's one of. The page shows those it has words for. A plugin's yield that has an entry
+  //  of another kind too (Faith, as a concept, #1821) has one all the same, as Food has, and each links to the other.
   const yields = new Map<string, string>(),
-    withEntries = new Set<string>(),
     named = (value: unknown): void => {
       if (Array.isArray(value)) {
         value.forEach(named);
@@ -583,24 +579,10 @@ export const civilopediaData = (
         return;
       }
 
-      const {
-        name,
-        entry,
-        yield: group,
-        yieldEntry,
-      } = value as Partial<CivilopediaClass>;
+      const { name, yield: group } = value as Partial<CivilopediaClass>;
 
       if (typeof name === 'string' && typeof group === 'string') {
-        // A group that's a class with an entry of its own is said by that entry.
-        if (yieldEntry !== undefined) {
-          withEntries.add(group);
-        }
-
-        if (entry === true) {
-          withEntries.add(name);
-        } else {
-          yields.set(name, group);
-        }
+        yields.set(name, group);
 
         return;
       }
@@ -611,17 +593,32 @@ export const civilopediaData = (
   all.forEach(({ effects }) => named(effects));
 
   // A yield of its own, too, where only yields within it are named.
-  withEntries.forEach((name) => yields.delete(name));
-
   [...yields.values()].forEach((group) => {
-    if (!yields.has(group) && !withEntries.has(group)) {
+    if (!yields.has(group)) {
       yields.set(group, group);
     }
   });
 
-  yields.forEach((group, name) =>
+  yields.forEach((group, name) => {
+    const key = yieldEntryKey(name),
+      // The entries of another kind about the yield's own class.
+      about = all.filter((made) => {
+        const Item = itemOf.get(made.key);
+
+        return (
+          made.kind !== 'yield' &&
+          Item !== undefined &&
+          Item.name === name &&
+          yieldGroupClassOf(Item) !== null
+        );
+      });
+
+    about.forEach((made) => {
+      made.links = [...new Set([...(made.links ?? []), key])];
+    });
+
     all.push({
-      key: yieldEntryKey(name),
+      key,
       name,
       kind: 'yield',
       requires: [],
@@ -630,8 +627,9 @@ export const civilopediaData = (
       stats: null,
       effects: [],
       yield: group,
-    })
-  );
+      ...(about.length === 0 ? {} : { links: about.map(({ key }) => key) }),
+    });
+  });
 
   return all;
 };

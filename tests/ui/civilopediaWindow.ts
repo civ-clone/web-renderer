@@ -15,6 +15,7 @@ import Civilopedia, {
   CivilopediaData,
   drawYieldIcons,
   entryHtml,
+  entryNamed,
   forgetCivilopedia,
   indexHtml,
   loadCivilopedia,
@@ -1198,8 +1199,7 @@ const run = async (): Promise<void> => {
       faith = { class: 'Faith', name: 'Faith', entry: true, yield: 'Faith' },
       yieldEntries = [
         entry('Trade', 'advance'),
-        entry('FaithConcept', 'concept', { name: 'Faith' }),
-        entry('Faith', 'concept'),
+        entry('Faith', 'concept', { links: ['Yield-Faith'] }),
         entry('Temple', 'improvement', {
           effects: [
             { type: 'upkeep', yield: upkeep, value: 1 },
@@ -1237,7 +1237,6 @@ const run = async (): Promise<void> => {
                 name: 'Devotion',
                 entry: false,
                 yield: 'Faith',
-                yieldEntry: 'FaithConcept',
               },
               value: 1,
               of: 'base',
@@ -1249,8 +1248,13 @@ const run = async (): Promise<void> => {
           ['CityImprovementMaintenanceGold', 'Gold'],
           ['Corruption', 'Trade'],
           ['Trade', 'Trade'],
+          ['Faith', 'Faith'],
         ].map(([name, group]) =>
-          entry(`Yield-${name}`, 'yield', { name, yield: group })
+          entry(`Yield-${name}`, 'yield', {
+            name,
+            yield: group,
+            ...(name === 'Faith' ? { links: ['Faith'] } : {}),
+          })
         ),
       ],
       loaded = await loadCivilopedia({
@@ -1265,20 +1269,37 @@ const run = async (): Promise<void> => {
       Array.from(loaded.entries.values())
         .filter(({ kind }) => kind === 'yield')
         .map(({ key }) => key),
-      ['Yield-Gold', 'Yield-Corruption', 'Yield-Trade']
+      ['Yield-Gold', 'Yield-Corruption', 'Yield-Trade', 'Yield-Faith']
     );
     expect(
       'an effect links each yield to its entry, or its group’s, and Trade to the yield, not the advance',
       [links(page('Temple')), links(page('Colossus'))],
       [
         ['Yield-Corruption', 'Yield-Gold'],
-        ['Yield-Trade', 'Faith', 'FaithConcept'],
+        ['Yield-Trade', 'Yield-Faith', 'Yield-Faith'],
       ]
     );
     expect(
-      'and a plugin’s yield with an entry of its own is linked to that once, as a yield within it is',
+      'and a plugin’s yield with an entry of another kind too is linked to its yield entry once, as a yield within it is',
       page('Colossus').match(/<a /g)?.length,
       3
+    );
+    expect(
+      'that yield’s page lists what changes it and links to its other entry, which links back',
+      [
+        links(page('Yield-Faith')),
+        links(page('Faith')),
+        loaded.entries.get('Yield-Faith')?.kind,
+      ],
+      [['Colossus', 'Faith'], ['Yield-Faith'], 'yield']
+    );
+    expect(
+      'a link to the yield by its name (the city screen’s) finds its yield entry, and one to the concept the concept',
+      [
+        entryNamed(loaded, 'Faith', ['yield'])?.key,
+        entryNamed(loaded, 'Faith', ['concept'])?.key,
+      ],
+      ['Yield-Faith', 'Faith']
     );
     expect(
       'a yield’s page says what it is, and what changes it, a yield within it with no entry of its own included',
