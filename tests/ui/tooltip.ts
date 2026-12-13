@@ -287,6 +287,25 @@ const run = async () => {
       [['Devotion, redrawn', 'tooltip'], 'Devotion, redrawn']
     );
 
+    // And drawn again where the pointer isn't (the test DOM's own answer): it moves, and closes once that's found.
+    const elsewhere = document.createElement('button');
+
+    tooltip(elsewhere, () => ({ title: 'Devotion, moved', rows: [] }), {
+      key: 'belief:Devotion',
+    });
+    section.replaceChildren(elsewhere);
+    await settled();
+
+    const movedAway = shown();
+
+    await wait(80);
+
+    expect(
+      'and one drawn where the pointer isn’t takes it over, then closes it',
+      [movedAway, shown()],
+      ['Devotion, moved', null]
+    );
+
     hideTooltip();
 
     const gone = document.createElement('button');
