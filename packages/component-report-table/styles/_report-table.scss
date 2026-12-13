@@ -2,7 +2,7 @@
 //  figures on the right, zebra rows that light up under the pointer, warnings as a colour on the cell, and a totals row
 //  under a rule. Everything from the theme's tokens.
 .ui-report-table {
-  --ui-report-row-tint: transparent;
+  --report-row-tint: transparent;
 
   border-collapse: collapse;
   // Keeps the name column's z-index to the table.
@@ -47,16 +47,16 @@
 
   // A row's tint, as a variable as well, for its name cell to lay over the window's colour (`.ui-report-table-name`).
   tbody tr {
-    background: var(--ui-report-row-tint);
+    background: var(--report-row-tint);
     height: var(--ui-table-row-height);
 
     &:nth-child(even) {
-      --ui-report-row-tint: var(--ui-table-stripe);
+      --report-row-tint: var(--ui-table-stripe);
     }
 
     // The row a panel below is about (#793).
     &.ui-report-row-chosen {
-      --ui-report-row-tint: var(--ui-table-hover);
+      --report-row-tint: var(--ui-table-hover);
 
       box-shadow: inset 3px 0 0 var(--ui-accent);
     }
@@ -66,7 +66,7 @@
     cursor: pointer;
 
     &:hover {
-      --ui-report-row-tint: var(--ui-table-hover);
+      --report-row-tint: var(--ui-table-hover);
     }
 
     &:focus-visible {
@@ -83,10 +83,7 @@
   //  bar in the game is drawn that way, so neither order nor the bar can change. The table's `isolation` keeps it to
   //  the table, so it's never over anything else in the window (the Happiness report's panel, #793).
   .ui-report-table-name {
-    background: linear-gradient(
-        var(--ui-report-row-tint),
-        var(--ui-report-row-tint)
-      ),
+    background: linear-gradient(var(--report-row-tint), var(--report-row-tint)),
       var(--ui-bg-2);
     left: 0;
     position: sticky;
@@ -99,24 +96,24 @@
   }
 
   .ui-report-table-opens:focus-visible .ui-report-table-name {
-    --ui-report-ring: var(--ui-focus);
+    --report-ring: var(--ui-focus);
 
-    box-shadow: inset 2px 0 0 var(--ui-report-ring),
-      inset 0 2px 0 var(--ui-report-ring), inset 0 -2px 0 var(--ui-report-ring);
+    box-shadow: inset 2px 0 0 var(--report-ring),
+      inset 0 2px 0 var(--report-ring), inset 0 -2px 0 var(--report-ring);
   }
 
   // The chosen row's mark inside the ring, as it is without the focus.
   .ui-report-row-chosen.ui-report-table-opens:focus-visible
     .ui-report-table-name {
-    box-shadow: inset 2px 0 0 var(--ui-report-ring),
-      inset 0 2px 0 var(--ui-report-ring), inset 0 -2px 0 var(--ui-report-ring),
+    box-shadow: inset 2px 0 0 var(--report-ring),
+      inset 0 2px 0 var(--report-ring), inset 0 -2px 0 var(--report-ring),
       inset 5px 0 0 var(--ui-accent);
   }
 
   // The classic set's ring is the browser's own focus colour, as its outline is (`_controls.scss`).
   @supports (outline-color: -webkit-focus-ring-color) {
     .ui-report-table-opens:focus-visible .ui-report-table-name {
-      --ui-report-ring: var(--ui-focus-colour);
+      --report-ring: var(--ui-focus-colour);
     }
   }
 
@@ -310,7 +307,7 @@
   // A row of your own among everyone's, as the sidebar's Power list marks yours.
   //  As the row's tint, so the name cell has it too, and the pointer's still shows over it.
   tbody tr[aria-current='true'] {
-    --ui-report-row-tint: var(--ui-sunken);
+    --report-row-tint: var(--ui-sunken);
 
     font-weight: var(--type-strong-weight);
   }
