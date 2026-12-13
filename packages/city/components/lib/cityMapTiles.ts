@@ -10,11 +10,18 @@ import Transport from '@civ-clone/ui-client/Transport';
  * Tiles a game's plugin has the city screen's map show beyond the city's own (#1976), such as the ring a city's
  *  borders can still grow into. `tiles` gives them for a city, by where they are in the world, or none. They're drawn
  *  dimmed, as tiles the city doesn't work, round its own; with no entry, or none giving any, the map is as it was.
+ * `unusable`, where it's given, names tiles of the city's own that it can't work, though nothing else on the map says
+ *  so, such as one another city's borders hold, each with why, in words, where the plugin can say: they're dimmed as
+ *  those beyond are, said not to be workable, and a click on one doesn't work it.
  */
 export type CityMapExtent = {
   order: number;
   tiles: (city: CityData) => Coordinate[];
+  unusable?: (city: CityData) => CityMapUnusable[];
 };
+
+/** A tile of the city's own it can't work (`CityMapExtent#unusable`): where it is, and why, where that's known. */
+export type CityMapUnusable = Coordinate & { reason?: string };
 
 /**
  * What a tile's action can use: how to reach the game. Only asked for on a city the player can change: a screen that
@@ -64,12 +71,16 @@ const ordered = (id: string, order: unknown): void => {
 export const cityMapExtents = new Registry<CityMapExtent>(
   'city map extent',
   (extent, id): void => {
-    const { order, tiles } = (extent ?? {}) as Partial<CityMapExtent>;
+    const { order, tiles, unusable } = (extent ?? {}) as Partial<CityMapExtent>;
 
     ordered(id, order);
 
     if (typeof tiles !== 'function') {
       throw new TypeError(`${id} must have a tiles function.`);
+    }
+
+    if (unusable !== undefined && typeof unusable !== 'function') {
+      throw new TypeError(`${id}'s unusable must be a function.`);
     }
   }
 );
@@ -148,6 +159,53 @@ export const cityMapExtra = (city: CityData): Coordinate[] => {
   });
 
   return [...found.values()];
+};
+
+/**
+ * The tiles of the city's own the plugins say it can't work (`CityMapExtent#unusable`), by where they are in the
+ *  world (`x,y`), each with why, or `null` where none says. The first to name a tile says why. One that fails, or
+ *  gives something else, is logged and left out; a tile that isn't one of the city's own is left out.
+ */
+export const cityMapUnusable = (city: CityData): Map<string, string | null> => {
+  const own = new Set(city.tiles.map(({ x, y }) => `${x},${y}`)),
+    found = new Map<string, string | null>();
+
+  byOrder(cityMapExtents).forEach(([id, extent]) => {
+    if (extent.unusable === undefined) {
+      return;
+    }
+
+    try {
+      const tiles = extent.unusable(city);
+
+      if (
+        !Array.isArray(tiles) ||
+        !tiles.every(
+          (tile) =>
+            isCoordinate(tile) &&
+            ((tile as CityMapUnusable).reason === undefined ||
+              typeof (tile as CityMapUnusable).reason === 'string')
+        )
+      ) {
+        throw new TypeError(`${String(tiles)} are no tiles.`);
+      }
+
+      tiles.forEach(({ x, y, reason }) => {
+        const key = `${x},${y}`;
+
+        if (own.has(key) && !found.has(key)) {
+          found.set(key, reason?.trim() || null);
+        }
+      });
+    } catch (error) {
+      console.error(
+        `The ${id} city map extent's unusable tiles couldn't be read:`,
+        error
+      );
+    }
+  });
+
+  return found;
 };
 
 /**

@@ -20,6 +20,9 @@ i18next.addResources('en', 'default', {
     "The city's tiles: arrow keys move, Enter works or frees a tile, or does what it says it does",
   'CitySquares.no-yields': 'Yields nothing',
   'CitySquares.taken': '{{- square}}, worked by another city',
+  'CitySquares.unusable': "{{- square}}, can't be worked. {{- yields}}",
+  'CitySquares.unusable-because':
+    "{{- square}}, can't be worked: {{- reason}}. {{- yields}}",
   'CitySquares.worked': '{{- square}}, worked. {{- yields}}',
   // A tile a plugin offers an action for (#1976), as a click on it does: what the tile is, then the action.
   'CitySquares.with-action': '{{- tile}}. {{- action}}',

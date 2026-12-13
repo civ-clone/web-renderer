@@ -26,7 +26,7 @@ import { s } from '@dom111/element';
 import classicCityLayout from '@civ-clone/ui-interface-classic/components/classicCityLayout';
 import modernCityLayout from '@civ-clone/ui-interface-modern/components/CityLayout';
 import { City as CityData, GameData } from '@civ-clone/ui-protocol/types';
-import MapPortal from '@civ-clone/ui-map/MapPortal';
+import MapPortal, { CitySquare } from '@civ-clone/ui-map/MapPortal';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import Civilopedia from '@civ-clone/ui-reports/components/Civilopedia';
 import {
@@ -2824,6 +2824,135 @@ const run = async (): Promise<void> => {
       );
 
       ownScope.dispose();
+
+      // Tiles of the city's own a plugin says it can't work (#1976), one with why and one without: said so, shaded as
+      //  those beyond are, and a click on one works nothing; one that isn't the city's own, and a reason that isn't
+      //  words, are left out, the second logged.
+      const unusableScope = new GameScope(),
+        [, heldElsewhere, unreached] = held.tiles.filter(
+          ({ id }) =>
+            id !== held.tile.id &&
+            !held.tilesWorked.some((worked) => worked.id === id)
+        ),
+        unusableLogged: string[] = [],
+        unusableError = console.error;
+
+      unusableScope.register(cityMapExtents, 'fixtureUnusable', {
+        order: 1,
+        tiles: () => [],
+        unusable: () => [
+          { x: heldElsewhere!.x, y: heldElsewhere!.y, reason: 'held by Kish' },
+          { x: unreached!.x, y: unreached!.y },
+          // Not one of the city's own.
+          { x: ring[0]!.x, y: ring[0]!.y, reason: 'far away' },
+        ],
+      });
+      unusableScope.register(cityMapExtents, 'fixtureBadUnusable', {
+        order: 2,
+        tiles: () => [],
+        unusable: () => [{ x: 0, y: 0, reason: 5 }] as never,
+      });
+
+      console.error = (...args: unknown[]) =>
+        unusableLogged.push(String(args[0]));
+
+      let unusableMap: ReturnType<typeof drawn>,
+        unusableZones: Map<string, number>,
+        unusableSquares: CitySquare[];
+
+      try {
+        unusableMap = drawn(held);
+        unusableZones = cityMapZones(held, [], { transport });
+        unusableSquares = renderMapSquares(held, transport).squares;
+      } finally {
+        console.error = unusableError;
+      }
+
+      const unusableButton = (tile: { x: number; y: number }) =>
+          unusableMap.buttons.find(
+            ({ dataset }) =>
+              dataset.worldX === String(tile.x) &&
+              dataset.worldY === String(tile.y)
+          )!,
+        unusableSquare = (tile: { x: number; y: number }) =>
+          unusableSquares.find(({ x, y }) => x === tile.x && y === tile.y)!;
+
+      sent = [];
+      click(unusableButton(heldElsewhere!));
+      click(unusableButton(unreached!));
+
+      expect(
+        "a tile of the city's own a plugin says it can't work is said so, with why, shaded as beyond, and a click works nothing",
+        [
+          [heldElsewhere!, unreached!].map(
+            (tile) => unusableButton(tile).dataset.state
+          ),
+          unusableButton(heldElsewhere!)
+            .getAttribute('aria-label')!
+            .split('. ')[0]!
+            .split(', ')
+            .slice(-1)[0],
+          unusableButton(unreached!)
+            .getAttribute('aria-label')!
+            .includes("can't be worked."),
+          unusableButton(heldElsewhere!).title ===
+            unusableButton(heldElsewhere!).getAttribute('aria-label'),
+          unusableButton(heldElsewhere!).getAttribute('aria-disabled'),
+          sent.map(({ name }) => name),
+          [heldElsewhere!, unreached!].map(({ id }) => unusableZones.get(id)),
+          held.tiles
+            .filter(
+              ({ id }) => id !== heldElsewhere!.id && id !== unreached!.id
+            )
+            .every(({ id }) => unusableZones.get(id) === 0),
+          unusableMap.shaded,
+          [heldElsewhere!, unreached!].map((tile) => [
+            unusableSquare(tile).button.dataset.state,
+            unusableSquare(tile).shade,
+          ]),
+          unusableMap.buttons.filter(
+            ({ dataset }) => dataset.state === 'unusable'
+          ).length,
+          unusableLogged.some((line) => line.includes('fixtureBadUnusable')),
+        ],
+        [
+          ['unusable', 'unusable'],
+          "can't be worked: held by Kish",
+          true,
+          true,
+          'true',
+          [],
+          [0.5, 0.5],
+          true,
+          true,
+          [
+            ['unusable', 0.5],
+            ['unusable', 0.5],
+          ],
+          2,
+          true,
+        ]
+      );
+
+      unusableScope.dispose();
+
+      let refused = false;
+
+      try {
+        new GameScope().register(cityMapExtents, 'fixtureNotAFunction', {
+          order: 1,
+          tiles: () => [],
+          unusable: 5,
+        } as never);
+      } catch {
+        refused = true;
+      }
+
+      expect(
+        "a city map extent whose unusable tiles aren't a function is refused",
+        refused,
+        true
+      );
     }
   }
 
