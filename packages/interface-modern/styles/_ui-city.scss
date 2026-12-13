@@ -478,6 +478,21 @@ button.ui-city-unit {
         background: color-mix(in srgb, var(--ui-shade) 45%, transparent);
       }
 
+      // A marked tile beyond, under the pointer or with the keyboard on it: shaded as on the 2D city map, over its
+      //  dimming. Not with the system's colours forced, where the city map's own rules for it stand.
+      @media (forced-colors: none) {
+        > .city-squares
+          > button.city-square[data-state='beyond'][data-marked]:hover {
+          background: color-mix(in srgb, var(--mark) 45%, transparent);
+        }
+
+        > .city-squares
+          > button.city-square[data-state='beyond'][data-marked]:focus-visible {
+          // Darker than its dimming, so it's told from it.
+          background: color-mix(in srgb, var(--ui-shade) 70%, transparent);
+        }
+      }
+
       // With the system's colours forced, a gradient is taken away: the stripes in the system's own colours, kept.
       @media (forced-colors: active) {
         > .city-squares > button.city-square[data-state='taken'] {

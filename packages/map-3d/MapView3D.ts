@@ -125,7 +125,7 @@ import Battles, {
 import pickGround from './camera/pick';
 import { WheelTurn } from '@civ-clone/ui-widgets/lib/mapGestures';
 import highlightOf, { HighlightMesh } from './highlight';
-import { citySquares, mergedBands, workedSquares } from './workedSquares';
+import { framedSquares, mergedBands, workedSquares } from './workedSquares';
 import { BorderBand, borderOf, mergedBorders } from './borders';
 import { Territories } from '@civ-clone/ui-map/lib/territory';
 import { BattleLight, battleLight, lightAt, litAgain } from './battleLights';
@@ -3931,7 +3931,7 @@ export class MapView3D implements MapRenderer {
           ...held,
           hold,
           key: `${city.tile.x},${city.tile.y}`,
-          own: citySquares(city),
+          own: framedSquares(city, squares),
           opening,
           squares,
           placed: '',

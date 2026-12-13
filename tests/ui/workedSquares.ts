@@ -4,6 +4,7 @@
 
 import {
   citySquares,
+  framedSquares,
   mergedBands,
   workedSquares,
 } from '@civ-clone/ui-map-3d/workedSquares';
@@ -59,6 +60,24 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
     'a city’s own squares, worked or not, each once; none for a city whose squares aren’t sent',
     [citySquares({ tiles }), citySquares({})],
     [['5,5', '6,5', '5,6', '4,5', '9,9'], []]
+  );
+
+  // The opening onto the map keeps in view the city's own squares and those beyond them with buttons (#1976), as a
+  //  plugin's ring is: so the farthest of them, three away, can be seen and clicked.
+  expect(
+    "the squares the opening frames: the city's own, then each other with a button, each once",
+    [
+      framedSquares({ tiles }, [
+        { x: 5, y: 5 },
+        { x: 8, y: 5 },
+        { x: 5, y: 2 },
+      ]),
+      framedSquares({ tiles }, []),
+    ],
+    [
+      ['5,5', '6,5', '5,6', '4,5', '9,9', '8,5', '5,2'],
+      ['5,5', '6,5', '5,6', '4,5', '9,9'],
+    ]
   );
 }
 
