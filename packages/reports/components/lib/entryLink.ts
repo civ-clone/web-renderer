@@ -45,6 +45,9 @@ export const entryLink = (
         // Not the row's own click, where it has one.
         event.stopPropagation();
 
+        // The window it's in, where the link drawn in its place is looked for: not another city's screen.
+        const home = link.closest('dialog.window');
+
         // One with no entry is its name alone from then on. Closing the entry comes back here (#1232), on the city
         //  screen in either interface: after the window has put focus on the window under it, as a plain one does.
         Civilopedia.openNamed(transport, name, kinds).then(
@@ -90,10 +93,12 @@ export const entryLink = (
 
                 const target = link.isConnected
                   ? link
-                  : (Array.from(top.querySelectorAll('.entry-link')).find(
+                  : home === top
+                  ? (Array.from(top.querySelectorAll('.entry-link')).find(
                       (candidate) =>
                         (candidate as HTMLElement).dataset.entry === key
-                    ) as HTMLElement | undefined);
+                    ) as HTMLElement | undefined)
+                  : undefined;
 
                 if (target !== undefined && top.contains(target)) {
                   target.focus();
@@ -119,7 +124,7 @@ export const entryLink = (
 };
 
 // One with no entry, named for a screen reader where what it shows is hidden from one: as a picture, as a unit's is.
-const unlinked = (element: HTMLElement, label: string | null): void => {
+export const unlinked = (element: HTMLElement, label: string | null): void => {
   if (label === null) {
     return;
   }

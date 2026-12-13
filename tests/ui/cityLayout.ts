@@ -418,7 +418,10 @@ const run = async (): Promise<void> => {
 
     redraw();
     await settle();
-    click(qa('.improvement button.entry-link')[1]!);
+
+    const palace = qa('.improvement button.entry-link')[1]!;
+
+    click(palace);
     await settle();
     redraw();
     await settle();
@@ -429,10 +432,11 @@ const run = async (): Promise<void> => {
     expect(
       'drawn again while its entry was open, closing the entry goes back to the new link for the same thing (#1957)',
       [
+        palace.isConnected,
         focusedHere === qa('.improvement button.entry-link')[1],
         (focusedHere as Element | null)?.textContent,
       ],
-      [true, 'Palace']
+      [false, true, 'Palace']
     );
 
     Civilopedia.openNamed = openNamed;

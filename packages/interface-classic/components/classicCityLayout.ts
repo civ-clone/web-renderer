@@ -41,6 +41,7 @@ import Unit from '@civ-clone/ui-hud/components/Unit';
 import UnitSelectionWindow from './UnitSelectionWindow';
 import { h } from '@civ-clone/ui-widgets/lib/html';
 import entryLink, {
+  unlinked,
   yieldEntryLink,
 } from '@civ-clone/ui-reports/components/lib/entryLink';
 import tooltip from '@civ-clone/ui-component-tooltip/Tooltip';
@@ -88,7 +89,12 @@ const buildEntry = (city: CityData, transport: Transport): Node | string => {
           busy: null,
         }).element()
       );
-      link.setAttribute('aria-label', getLabelForBuildable(building));
+      // A picture, named, where there's no entry to link to.
+      if (link.tagName === 'BUTTON') {
+        link.setAttribute('aria-label', getLabelForBuildable(building));
+      } else {
+        unlinked(link, getLabelForBuildable(building));
+      }
     }
 
     return link;
