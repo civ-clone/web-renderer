@@ -84,8 +84,8 @@ const unitsColumns = (): ReportColumn<UnitData>[] => [
   {
     key: 'in',
     heading: t('ReportTable.Military.in'),
-    cell: ({ tile }) => (tile?.city ? cityNameText(tile.city) : null),
-    sortValue: ({ tile }) => (tile?.city ? cityNameText(tile.city) : ''),
+    cell: ({ tile }) => (tile.city ? cityNameText(tile.city) : null),
+    sortValue: ({ tile }) => (tile.city ? cityNameText(tile.city) : ''),
   },
   {
     key: 'state',
@@ -123,6 +123,7 @@ export class MilitaryTable extends FilterableWindow {
   );
   #status: ReportTable<MilitaryStatusRow>;
   #transport: Transport;
+  #shown: UnitData[] = [];
   #units: ReportTable<UnitData>;
   #unwatch: () => void;
 
@@ -167,7 +168,12 @@ export class MilitaryTable extends FilterableWindow {
       className: 'ui-military-units',
       columns: unitsColumns(),
       rowKey: ({ id }) => id,
+      // Not one lost since the table was last drawn, which the engine no longer has.
       open: (unit) => {
+        if (!this.#shown.some(({ id }) => id === unit.id)) {
+          return;
+        }
+
         this.close();
         showUnit(unit, portal, transport);
       },
@@ -193,9 +199,15 @@ export class MilitaryTable extends FilterableWindow {
     );
 
     // The units follow the game, as they move and are lost or built; the rest is asked for when the report opens.
+    // Each unit, its moves and its home, as each can change without the others.
     this.#unwatch = watchPlayer(
       player,
-      (player) => player.units.map(({ id }) => id),
+      (player) =>
+        player.units.flatMap(({ id, moves, city }) => [
+          id,
+          moves.id,
+          ...(city ? [city.id] : []),
+        ]),
       (player) => this.showUnits(player.units)
     );
     this.showUnits(player.units);
@@ -209,6 +221,7 @@ export class MilitaryTable extends FilterableWindow {
 
   /** Draws `units`: the player's, as the page has them. */
   showUnits(units: UnitData[]): void {
+    this.#shown = units;
     this.#units.update(units);
     this.#units.element().hidden = units.length === 0;
 

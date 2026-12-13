@@ -8,7 +8,8 @@ import plainJson from './lib/plainJson';
 import './lib/interfaces';
 import './lib/artPacks';
 
-import { City, Player } from '@civ-clone/ui-protocol/types';
+import { City, GameData, Player } from '@civ-clone/ui-protocol/types';
+import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import CityStatusTable from '@civ-clone/ui-interface-modern/components/CityStatusTable';
 import Portal from '@civ-clone/ui-map/components/Portal';
@@ -850,7 +851,7 @@ const run = async (): Promise<void> => {
         attack: { value: 1 },
         defence: { value: 1 },
         visibility: { value: 1 },
-        moves: { value: 1 },
+        moves: { id: `${id}-Moves`, value: 1 },
         movement: { value: 1 },
         tile: { x: 0, y: 0, city: null },
         ...extra,
@@ -862,7 +863,7 @@ const run = async (): Promise<void> => {
         tile: { x: 1, y: 2, city: karakorum },
       }),
       spent = unit('Unit-2', 'Horseman', {
-        moves: { value: 0 },
+        moves: { id: 'Unit-2-Moves', value: 0 },
         movement: { value: 2 },
         tile: { x: 5, y: 6, city: null },
       }),
@@ -955,6 +956,81 @@ const run = async (): Promise<void> => {
       'Military: a unit with no moves left is only brought into view (#1074)',
       [again.element().isConnected, centred, sent, emitted],
       [false, [[5, 6]], [], []]
+    );
+
+    // The table follows the game: a unit built, a unit's moves spent, a rebuild of everything; not once it's closed.
+    const following = open(),
+      movesLeft = () =>
+        rows(following).map((row) => [
+          row.children[0]!.textContent,
+          row.children[4]!.textContent,
+        ]),
+      built = unit('Unit-3', 'Settlers', {}),
+      notify = (ids: string[], units: unknown[]) => {
+        dataChanges.collect(ids);
+        dataChanges.notify({
+          player: { ...owner, units },
+        } as unknown as GameData);
+      };
+
+    notify([owner.id], [veteran, spent, built]);
+
+    const afterBuild = movesLeft();
+
+    notify(
+      ['Unit-1-Moves'],
+      [
+        { ...(veteran as object), moves: { id: 'Unit-1-Moves', value: 0 } },
+        spent,
+        built,
+      ]
+    );
+
+    const afterMove = movesLeft();
+
+    notify([], [spent]);
+    // A rebuild of everything: `null` collected.
+    const rebuilt = [spent];
+
+    dataChanges.collect(null);
+    dataChanges.notify({
+      player: { ...owner, units: rebuilt },
+    } as unknown as GameData);
+
+    const afterRebuild = movesLeft();
+
+    // A unit lost, its row not yet drawn again: a press on it does nothing.
+    const [lost] = rows(following);
+
+    // Taken out of the list in place, as a patch does, before the next render tells the report.
+    rebuilt.splice(0, rebuilt.length);
+    centred.length = 0;
+    lost!.click();
+    await settle();
+
+    const pressedLost = [following.element().isConnected, centred];
+
+    following.close();
+    notify([owner.id], [veteran, spent, built]);
+
+    expect(
+      'Military: the Units table follows the game, not a lost unit, and stops once closed (#1074)',
+      [afterBuild, afterMove, afterRebuild, pressedLost, movesLeft()],
+      [
+        [
+          ['Horseman', '0/2'],
+          ['Settlers', '1/1'],
+          ['Warrior', '1/1'],
+        ],
+        [
+          ['Horseman', '0/2'],
+          ['Settlers', '1/1'],
+          ['Warrior', '0/1'],
+        ],
+        [['Horseman', '0/2']],
+        [true, []],
+        [['Horseman', '0/2']],
+      ]
     );
 
     // A player with no units: no Units table.
