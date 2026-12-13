@@ -30,6 +30,7 @@
     "./components/GameDetails": "./components/GameDetails.ts",
     "./components/Map/cityBannerTooltip": "./components/Map/cityBannerTooltip.ts",
     "./components/Map/squareTooltip": "./components/Map/squareTooltip.ts",
+    "./components/Map/squareTooltipRows": "./components/Map/squareTooltipRows.ts",
     "./components/Notices": "./components/Notices.ts",
     "./components/Notifications": "./components/Notifications.ts",
     "./components/ObserverBar": "./components/ObserverBar.ts",

@@ -4,6 +4,7 @@
 
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { registerReport } from '@civ-clone/ui-reports/components/reports';
+import { squareTooltipRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
 
 /** What the fixture's report window was opened with, each time: for the tests. */
 export const opened: unknown[] = [];
@@ -16,5 +17,11 @@ export default (scope: GameScope): void => {
     open: (context) => {
       opened.push(context);
     },
+  });
+  // A row in the tooltip over a square (#1992): who holds it, say.
+  scope.register(squareTooltipRows, 'fixtureHolder', {
+    order: 1,
+    rows: (tile) =>
+      tile.x === 0 && tile.y === 0 ? [['Held by', 'Fixture']] : [],
   });
 };

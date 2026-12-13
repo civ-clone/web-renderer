@@ -12,6 +12,7 @@ import {
   squareYields,
 } from '@civ-clone/ui-client/lib/yieldMap';
 import { plateBadgeRows } from './cityBannerTooltip';
+import { SquareTooltipContext, pluginSquareRows } from './squareTooltipRows';
 import { s } from '@dom111/element';
 import { yieldIcon } from '@civ-clone/ui-city/components/lib/cityYields';
 
@@ -56,7 +57,9 @@ export const hasSquareTooltip = (tile: Tile): boolean =>
 
 export const squareTooltip = (
   tile: Tile,
-  playerId: string | null
+  playerId: string | null,
+  // What a game's plugins can ask about the square (#1992).
+  context?: SquareTooltipContext
 ): TooltipContent => {
   const { terrain } = tile,
     // What the square yields the city on it or working it, where the rules say that differs (M2c, Civ2).
@@ -124,6 +127,9 @@ export const squareTooltip = (
   } else if (tile.workedBy && tile.workedBy.player.id === playerId) {
     rows.push([text('SquareTooltip.worked-by'), cityNameText(tile.workedBy)]);
   }
+
+  // A game's plugins' rows, such as who holds the square (#1992).
+  rows.push(...pluginSquareRows(tile, playerId, context));
 
   return {
     title: text('SquareTooltip.list', {

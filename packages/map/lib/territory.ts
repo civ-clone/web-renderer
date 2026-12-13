@@ -161,6 +161,22 @@ export class Territories {
     return this.#ownerAt(this.#key(x, y));
   }
 
+  /** The square of the city holding the square at `x`, `y`, or none. */
+  holderOf(x: number, y: number): Coordinate | null {
+    const claimants = this.#claimants.get(this.#key(x, y));
+
+    if (claimants === undefined) {
+      return null;
+    }
+
+    const [cityX, cityY] = claimants[0]!.split(',').map(Number) as [
+      number,
+      number
+    ];
+
+    return { x: cityX, y: cityY };
+  }
+
   // The player holding the square by its key, or none.
   #ownerAt(key: string): Player | null {
     const claimants = this.#claimants.get(key);
@@ -367,3 +383,23 @@ export class Territories {
 }
 
 export default Territories;
+
+/**
+ * The city holding the square at `x`, `y` in `world`, or none: the one whose territory the borders are drawn from, read
+ *  afresh from every city in the world, for what asks now and then (a square's tooltip, #1992), not for drawing.
+ */
+export const squareHolder = <Holder extends Pick<City, 'player' | 'territory'>>(
+  world: Omit<TerritoryWorld, 'get'> & {
+    get(x: number, y: number): { city: Holder | null };
+  },
+  x: number,
+  y: number
+): Holder | null => {
+  const territories = new Territories(world);
+
+  territories.update([]);
+
+  const square = territories.holderOf(x, y);
+
+  return square === null ? null : world.get(square.x, square.y).city;
+};

@@ -3784,7 +3784,8 @@ export class MapView3D implements MapRenderer {
               left: canvas.left + under.box.left,
               top: canvas.top + under.box.top,
               bottom: canvas.top + under.box.bottom,
-            }
+            },
+        this.world
       );
 
     // Open before, with nothing to say now: it goes.

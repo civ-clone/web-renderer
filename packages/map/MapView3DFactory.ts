@@ -45,12 +45,13 @@ export type MapSquares = {
   menuOnRightClick(): boolean;
   menuOpen(): boolean;
   // The tooltip for `tile`, or its city, over `box` on the page (the mouse's, or its city's banner's), where the
-  //  interface shows one: whether it opened.
+  //  interface shows one: whether it opened. `world` is the map's, for what a plugin asks of the square (#1992).
   tooltip(
     over: HTMLElement,
     tile: Tile,
     playerId: string,
-    box: { left: number; top: number; bottom: number }
+    box: { left: number; top: number; bottom: number },
+    world: World
   ): boolean;
   // Closes the tooltip open over `over`, if one is.
   endTooltip(over: HTMLElement): void;
