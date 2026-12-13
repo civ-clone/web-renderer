@@ -86,6 +86,7 @@ i18next.addResources('en', 'default', {
   'City.Build.title': '{{- item}}',
   'City.SellImprovement.sell': 'Sell',
   'City.Growth.size': 'Size {{size, number}}',
+  'City.exit': 'Exit',
   'City.next': 'Next city',
   'City.previous': 'Previous city',
   'City.rename': 'Rename',

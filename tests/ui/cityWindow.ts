@@ -774,9 +774,11 @@ const run = async (): Promise<void> => {
     const rival = openCity(first, portal, transport, { readOnly: true });
 
     expect(
-      'a read-only screen has no city buttons',
-      rival.element().querySelectorAll('.city-actions').length,
-      0
+      'a read-only screen has no city buttons but Exit (#2003)',
+      Array.from(rival.element().querySelectorAll('.city-actions button')).map(
+        (button) => button.className
+      ),
+      ['btn-secondary exit']
     );
 
     rival.close();

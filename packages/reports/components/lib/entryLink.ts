@@ -46,7 +46,11 @@ export const entryLink = (
         Civilopedia.openNamed(transport, name, kinds).then(
           (opened) => {
             if (opened === null) {
-              link.replaceWith(plain());
+              const named = plain();
+
+              // What it shows, as it is: an icon and name appended to it (`yieldEntryLink`) as well as its label.
+              named.replaceChildren(...Array.from(link.childNodes));
+              link.replaceWith(named);
 
               return;
             }
@@ -82,5 +86,19 @@ export const entryLink = (
 
   return link;
 };
+
+/**
+ * A yield's icon and name, `content`, as a link to its entry (#2003), for the city screen's yield rows
+ *  (`renderYields`'s `link`): by the yield's group, as its entry is named.
+ */
+export const yieldEntryLink =
+  (transport: Transport) =>
+  (group: string, content: HTMLElement[]): HTMLElement => {
+    const link = entryLink(transport, group, ['yield'], '', 'yield-link');
+
+    link.append(...content);
+
+    return link;
+  };
 
 export default entryLink;

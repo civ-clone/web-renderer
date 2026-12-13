@@ -115,6 +115,11 @@
   .name {
     font-size: var(--type-detail-size);
   }
+
+  // Its icon and name, the link to its entry (#2003).
+  .yield-link {
+    grid-column: span 2;
+  }
 }
 
 // The map's column as wide as the map, up to what the other two leave at their narrowest (#1224).

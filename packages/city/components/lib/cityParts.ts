@@ -75,7 +75,8 @@ const renderYieldRow = (
   { used, deficit, free }: { used: number; deficit: number; free: number },
   scale: number,
   summary: string,
-  labelled: boolean
+  labelled: boolean,
+  link: YieldLink | null
 ): HTMLElement => {
   const row = s(
       `<div class="yield-row" data-yield="${group}"><span class="visually-hidden"></span></div>`
@@ -103,14 +104,25 @@ const renderYieldRow = (
 
   icon.setAttribute('aria-hidden', 'true');
 
-  row.append(icon);
+  const label: HTMLElement[] = [icon];
 
   if (labelled) {
     const name = s('<span class="name" aria-hidden="true"></span>');
 
     name.textContent = yieldName(group);
 
-    row.append(name);
+    label.push(name);
+  }
+
+  // Its icon and name are a link to its Civilopedia entry where the layout gives one (#2003): named for a screen reader,
+  //  as what it holds is hidden from one.
+  if (link !== null) {
+    const linked = link(group, label);
+
+    linked.setAttribute('aria-label', yieldName(group));
+    row.append(linked);
+  } else {
+    row.append(...label);
   }
 
   row.append(
@@ -134,10 +146,22 @@ const renderYieldRow = (
   return row;
 };
 
-/** The city's yields as bars, one row a yield, then its pollution, and any yields the screen has no row for. */
+/**
+ * What makes a yield's icon and name a link to its Civilopedia entry (#2003), from a layout, which can reach the
+ *  Civilopedia: `group` is the yield's group, as `yieldRowNames` names it, and `content` the icon and name to link.
+ */
+export type YieldLink = (group: string, content: HTMLElement[]) => HTMLElement;
+
+/**
+ * The city's yields as bars, one row a yield, then its pollution, and any yields the screen has no row for. With
+ *  `link`, each row's yield links to its Civilopedia entry (#2003).
+ */
 export const renderYields = (
   city: CityData,
-  { labelled = false }: { labelled?: boolean } = {}
+  {
+    labelled = false,
+    link = null,
+  }: { labelled?: boolean; link?: YieldLink | null } = {}
 ): Node => {
   const drawn = drawnYieldGroups(),
     rows = yieldRows().map(
@@ -169,7 +193,8 @@ export const renderYields = (
           spare: split.free,
           short: split.deficit,
         }),
-        labelled
+        labelled,
+        link
       )
     ),
     // How much the city pollutes, from the engine's `pollution` data (#402), below the yields as one more row. Civ1
@@ -181,7 +206,8 @@ export const renderYields = (
             { used: 0, deficit: 0, free: pollution },
             scale,
             t('City.pollution', { count: pollution }),
-            labelled
+            labelled,
+            link
           ),
         ]
       : []),

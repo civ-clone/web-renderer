@@ -2,7 +2,7 @@ import { Element, s } from '@dom111/element';
 import { TOptions, t } from 'i18next';
 import { Unit as UnitData } from '@civ-clone/ui-protocol/types';
 import { spritesGeneration } from '@civ-clone/ui-assets/lib/getPreloadedImage';
-import { unitName, unitStates } from '@civ-clone/ui-hud/lib/unitLabel';
+import { unitHeader, unitStats } from '@civ-clone/ui-hud/lib/unitSummary';
 import { mapTileset, shownScale } from '@civ-clone/ui-assets/lib/tilesets';
 import Unit, { unitBox } from '@civ-clone/ui-hud/components/Unit';
 import { UnitPanelDeps } from '@civ-clone/ui-hud/components/unitPanel';
@@ -65,34 +65,6 @@ const movePips = (unit: UnitData): HTMLElement => {
 
 const yieldName = (name: string): string =>
   text(`Yield.${name}.name`, { defaultValue: name, ns: 'unit' });
-
-// Attack, defence, moves and visibility as pills, each with its glyph.
-const stats = (unit: UnitData): HTMLElement =>
-  s(
-    '<div class="ui-unit-card-stats"></div>',
-    ...(
-      [
-        ['attack', 'Attack', unit.attack.value],
-        ['defence', 'Defence', unit.defence.value],
-        ['moves', 'Moves', null],
-        ['visibility', 'Visibility', unit.visibility.value],
-      ] as [string, string, number | null][]
-    ).map(([className, name, value]) =>
-      statPill({
-        // Not `moves`: the classic card's `#unitInfo .moves` rule would reach it, on the same element.
-        className: `ui-unit-card-stat ui-unit-card-stat-${className}`,
-        label: yieldName(name),
-        value:
-          value === null
-            ? text('UnitCard.moves', {
-                remaining: Math.max(unit.moves.value, 0),
-                total: unit.movement.value,
-              })
-            : text('UnitCard.value', { value }),
-        before: [s(glyph(`stat-${className}` as GlyphName))],
-      })
-    )
-  );
 
 // Hit points left of the most, firepower and fuel left of the range (M2b), as pills on a line of their own, for the rules
 //  that send them: Civ1's send none, and its card has no such line.
@@ -238,9 +210,6 @@ const othersOf = (unit: UnitData): UnitData[] =>
   unit.tile.units.filter(
     (other) => other.id !== unit.id && other.player?.id === unit.player?.id
   );
-
-const isVeteran = (unit: UnitData): boolean =>
-  unit.improvements.some(({ _ }) => _ === 'Veteran');
 
 // What the card shows, so a render that changes none of it leaves the card (and the focus in it) alone: the map's art
 //  too, which the unit is drawn with, and which can be chosen again during a game (#1118).
@@ -401,35 +370,7 @@ export class UnitCard extends Element {
       return;
     }
 
-    const portrait = s(
-        '<span class="ui-unit-card-portrait"></span>',
-        new Unit(unit).element()
-      ),
-      status = s('<p class="ui-unit-card-status"></p>'),
-      header = s(
-        '<div class="ui-unit-card-header"><div class="ui-unit-card-heading"><p class="ui-unit-card-name"></p></div></div>'
-      ),
-      states = unitStates(unit);
-
-    if (isVeteran(unit)) {
-      portrait.append(
-        s(
-          `<span class="ui-unit-card-veteran" aria-hidden="true">${glyph(
-            'veteran'
-          )}</span>`
-        )
-      );
-    }
-
-    header.prepend(portrait);
-    header.querySelector('.ui-unit-card-name')!.textContent = unitName(unit);
-
-    if (states.length) {
-      const stateText = s('<span class="ui-unit-card-states"></span>');
-
-      stateText.textContent = text('UnitCard.states', { states });
-      status.append(stateText);
-    }
+    const status: Node[] = [];
 
     // A free unit has no home city, so no link to one.
     if (unit.city) {
@@ -442,15 +383,14 @@ export class UnitCard extends Element {
       home.title = text('UnitDetails.home-city', { city: cityName(city) });
       home.addEventListener('click', () => this.#deps.portal.openCity(city));
 
-      status.append(home);
+      status.push(home);
     }
 
-    if (status.childNodes.length) {
-      header.querySelector('.ui-unit-card-heading')!.append(status);
-    }
+    // The top of the card, as the City screen's units show it too (#2003).
+    const header = unitHeader(unit, status);
 
     element.insertBefore(header, this.#actions);
-    element.insertBefore(stats(unit), this.#actions);
+    element.insertBefore(unitStats(unit), this.#actions);
 
     const combat = combatStats(unit);
 

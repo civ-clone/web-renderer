@@ -9,7 +9,10 @@ import cannotHover from '@civ-clone/ui-widgets/lib/cannotHover';
 export type TooltipText = string | Node;
 
 export interface TooltipContent {
+  // None where `body` names what it is about itself.
   title: string;
+  // Drawn under the title and over the rows, as it is: a unit as its card shows it (#2003).
+  body?: Node | null;
   rows: [label: TooltipText, value: TooltipText][];
   total?: [label: TooltipText, value: TooltipText] | null;
 }
@@ -69,7 +72,10 @@ const matches = (
 };
 
 // Set as text, not markup: the figures come with names in them. An element is added as it is.
-const fill = (element: HTMLElement, { title, rows, total }: TooltipContent) => {
+const fill = (
+  element: HTMLElement,
+  { title, body, rows, total }: TooltipContent
+) => {
   const heading = document.createElement('h4'),
     list = document.createElement('dl');
 
@@ -89,7 +95,19 @@ const fill = (element: HTMLElement, { title, rows, total }: TooltipContent) => {
     list.append(term, definition);
   });
 
-  element.replaceChildren(heading, list);
+  const content = document.createElement('div');
+
+  content.className = 'tooltip-body';
+
+  if (body) {
+    content.append(body);
+  }
+
+  element.replaceChildren(
+    ...(title ? [heading] : []),
+    ...(body ? [content] : []),
+    list
+  );
 };
 
 // Below the anchor, or above it where there's no room below, and kept inside the window. Measured from the corner,

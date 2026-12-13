@@ -925,6 +925,9 @@ importers:
       '@civ-clone/ui-component-selection-window':
         specifier: workspace:*
         version: link:../component-selection-window
+      '@civ-clone/ui-component-tooltip':
+        specifier: workspace:*
+        version: link:../component-tooltip
       '@civ-clone/ui-component-window':
         specifier: workspace:*
         version: link:../component-window
