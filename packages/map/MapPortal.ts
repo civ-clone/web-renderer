@@ -22,7 +22,8 @@ export type CityOpener = {
 
 /**
  * One of a city's tiles on its screen: where it is on the world, and the button that works it there; and, where the
- *  screen shows tiles beyond the city's own (#1976), how dark the map's to shade it (`zoneShadeOf`).
+ *  screen shows tiles beyond the city's own or a plugin marks one (#1976), how dark the map's to shade it
+ *  (`zoneShadeOf`).
  */
 export type CitySquare = {
   x: number;
