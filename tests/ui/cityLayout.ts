@@ -29,6 +29,10 @@ import { City as CityData, GameData } from '@civ-clone/ui-protocol/types';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import Civilopedia from '@civ-clone/ui-reports/components/Civilopedia';
+import {
+  hideTooltip,
+  tooltipOpenOver,
+} from '@civ-clone/ui-component-tooltip/Tooltip';
 import Transport from '@civ-clone/ui-client/Transport';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
@@ -289,6 +293,170 @@ const run = async (): Promise<void> => {
   }
 
   classic.close();
+
+  // Classic's units (#2007), its Civilopedia links' names and where the keyboard goes (#1957). linkedom has no focus,
+  //  so it's tracked by hand here, as it is for the queue below.
+  {
+    let focusedHere: Element | null = null;
+
+    const activeElement = Object.getOwnPropertyDescriptor(
+        document,
+        'activeElement'
+      ),
+      focus = HTMLElement.prototype.focus;
+
+    Object.defineProperty(document, 'activeElement', {
+      configurable: true,
+      get: () => focusedHere,
+    });
+    HTMLElement.prototype.focus = function (this: HTMLElement) {
+      focusedHere = this;
+    };
+
+    // A unit at home is in both lists; a rival's in the city is only looked at.
+    const home = unit('Unit-H', player),
+      visitor = unit('Unit-V', rival),
+      unitsCity = () =>
+        cityData('City-U', 'Ur', {
+          tile: { x: 2, y: 2, units: [home, visitor] },
+          units: [home],
+        }),
+      units = openCity(unitsCity(), portal, transport),
+      q = (selector: string) =>
+        units.element().querySelector<HTMLElement>(selector),
+      qa = (selector: string) =>
+        Array.from(units.element().querySelectorAll<HTMLElement>(selector)),
+      redraw = () => {
+        dataChanges.collect(['City-U']);
+        dataChanges.notify({
+          player: { cities: [unitsCity()] },
+        } as unknown as GameData);
+      };
+
+    expect(
+      'classic’s garrison: the city’s own unit is a button, a rival’s a picture, each named (#2007)',
+      qa('.garrisoned-units .units > *').map((element) => [
+        element.tagName.toLowerCase(),
+        element.getAttribute('role'),
+        element.getAttribute('aria-label') !== null,
+      ]),
+      [
+        ['button', null, true],
+        ['canvas', 'img', true],
+      ]
+    );
+
+    expect(
+      'each Civilopedia link’s title names what it opens (#1957)',
+      [
+        qa('.improvement button.entry-link').map((link) =>
+          link.getAttribute('title')
+        ),
+        q('.yield-row[data-yield="Food"] .yield-link')?.getAttribute('title'),
+      ],
+      [
+        [
+          'Open the Civilopedia entry for Barracks',
+          'Open the Civilopedia entry for Palace',
+        ],
+        'Open the Civilopedia entry for Food',
+      ]
+    );
+
+    // The tooltip of a unit in both lists stays on the copy it was open over when the screen's drawn again (#2007).
+    q('.supported-units .units > button')!.dispatchEvent(new Event('focus'));
+    redraw();
+    // The new anchor takes the tooltip over on a timer, once it's in place.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(
+      'drawn again, a supported unit’s tooltip stays on the supported copy, not the garrison’s (#2007)',
+      [
+        tooltipOpenOver(q('.supported-units .units > button')!),
+        tooltipOpenOver(q('.garrisoned-units .units > button')!),
+      ],
+      [true, false]
+    );
+
+    hideTooltip();
+
+    const openNamed = Civilopedia.openNamed;
+
+    // A name with no entry, found out on a click, is plain text from then on, and the keyboard stays where it was.
+    Civilopedia.openNamed = () => Promise.resolve(null);
+
+    const barracks = qa('.improvement button.entry-link')[0]!,
+      food = q('.yield-row[data-yield="Food"] .yield-link')!;
+
+    focusedHere = barracks;
+    click(barracks);
+    click(food);
+    await settle();
+
+    const unlinkedFood = q('.yield-row[data-yield="Food"] .yield-link')!;
+
+    expect(
+      'a name with no entry: plain text, the keyboard on it rather than lost, and a yield keeps its name (#1957, #2007)',
+      [
+        barracks.isConnected,
+        (focusedHere as Element | null)?.tagName.toLowerCase(),
+        (focusedHere as Element | null)?.textContent,
+        unlinkedFood.tagName.toLowerCase(),
+        unlinkedFood.getAttribute('aria-label'),
+        unlinkedFood.getAttribute('role'),
+      ],
+      [false, 'span', 'Barracks', 'span', 'Food', 'img']
+    );
+
+    // The screen drawn again while an entry's open: closing it goes back to the link drawn in its place (#1957).
+    let closed: (() => void) | null = null;
+
+    Civilopedia.openNamed = () =>
+      Promise.resolve({
+        on: (_: string, handler: () => void) => (closed = handler),
+      } as any);
+
+    redraw();
+    await settle();
+    click(qa('.improvement button.entry-link')[1]!);
+    await settle();
+    redraw();
+    await settle();
+    focusedHere = null;
+    closed!();
+    await settle();
+
+    expect(
+      'drawn again while its entry was open, closing the entry goes back to the new link for the same thing (#1957)',
+      [
+        focusedHere === qa('.improvement button.entry-link')[1],
+        (focusedHere as Element | null)?.textContent,
+      ],
+      [true, 'Palace']
+    );
+
+    Civilopedia.openNamed = openNamed;
+
+    // A supported unit in classic is a button that closes the screen and brings it into view (#2007).
+    centred.length = 0;
+    click(q('.supported-units .units > button'));
+    await settle();
+
+    expect(
+      'classic’s supported unit: a press closes the screen and brings the unit into view (#2007)',
+      [units.element().isConnected, centred],
+      [false, [[3, 4]]]
+    );
+
+    units.close();
+    HTMLElement.prototype.focus = focus;
+
+    if (activeElement === undefined) {
+      delete (document as any).activeElement;
+    } else {
+      Object.defineProperty(document, 'activeElement', activeElement);
+    }
+  }
 
   // A city under rules that work happiness out in stages (Civ2's): the stages are the Happiness report's, as Civ1's
   //  happiness is, so neither screen shows them (#1166).

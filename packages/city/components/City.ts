@@ -301,7 +301,9 @@ export class City extends Window {
         this.close();
 
         // Brought into view, and made the active unit only where it can still move this turn: woken first, as a click
-        //  on it on the map does, if it's sleeping or fortified (#482). One with no moves left is only looked at.
+        //  on it on the map does, if it's sleeping or fortified (#482). One with no moves left is only looked at. Moves
+        //  left is the worker client's own test of a unit that can still act (`ActionsState`), as the engine's list of
+        //  them (the player's `ActiveUnit`/`InactiveUnit` actions) doesn't reach the city screen.
         portal.setCenter(unit.tile.x, unit.tile.y);
 
         if (unit.moves.value > 0) {

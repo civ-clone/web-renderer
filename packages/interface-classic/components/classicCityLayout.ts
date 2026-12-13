@@ -74,7 +74,9 @@ const buildEntry = (city: CityData, transport: Transport): Node | string => {
           ? ''
           : (t('City.Build.title', {
               item: getLabelForBuildable(building),
-            }) as string)
+            }) as string),
+        '',
+        getLabelForBuildable(building)
       );
 
     if (isUnit) {
@@ -290,8 +292,18 @@ const buildEntry = (city: CityData, transport: Transport): Node | string => {
         )}</header></div>`,
         s(
           '<div class="units"></div>',
+          // The city's own each a button, as the keyboard reaches each for its tooltip (#2007): its click is the box's.
           ...city.tile.units.map((unit) =>
-            unitWithSummary(new Unit(unit).element(), unit, 'present')
+            unitWithSummary(
+              readOnly || unit.player.id !== city.player.id
+                ? new Unit(unit).element()
+                : s(
+                    '<button type="button" class="btn-bare"></button>',
+                    new Unit(unit).element()
+                  ),
+              unit,
+              'present'
+            )
           )
         )
       ),
