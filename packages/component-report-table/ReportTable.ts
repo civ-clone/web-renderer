@@ -118,6 +118,8 @@ export class ReportTable<Row> {
   #rowKey: (row: Row) => string;
   #rows: RowEntry<Row>[] = [];
   #sort: ReportSort | null;
+  // The order it opened in, which a third click on a sorted heading goes back to (#998).
+  #opening: ReportSort | null;
   #table: HTMLTableElement = document.createElement('table');
   #totals: NonNullable<ReportTableOptions<Row>['totals']> | null;
 
@@ -137,6 +139,7 @@ export class ReportTable<Row> {
     this.#current = current ?? null;
     this.#rowKey = rowKey;
     this.#sort = sort;
+    this.#opening = sort;
     this.#totals = totals ?? null;
 
     this.#table.className = 'ui-report-table';
@@ -178,7 +181,11 @@ export class ReportTable<Row> {
     return this.#sort;
   }
 
-  /** Sorts by `key`, the column's first way (see `sortFirst`), or the other way on a second click. */
+  /**
+   * Sorts by `key`, the column's first way (see `sortFirst`), or the other way on a second click. A third click goes
+   *  back to the order the table opened in (#998), such as Civ1's order for the Wonders, unless that order is this
+   *  column's, when the clicks just turn it round.
+   */
   sortBy(key: string, direction?: ReportSort['direction']): void {
     const column = this.#columns.find((column) => column.key === key);
 
@@ -186,19 +193,31 @@ export class ReportTable<Row> {
       return;
     }
 
-    this.#sort = {
-      key,
-      direction:
-        direction ??
-        (this.#sort?.key === key
-          ? this.#sort.direction === 'ascending'
-            ? 'descending'
-            : 'ascending'
-          : column.sortFirst ??
-            (column.kind === undefined || column.kind === 'text'
-              ? 'ascending'
-              : 'descending')),
-    };
+    const first =
+      column.sortFirst ??
+      (column.kind === undefined || column.kind === 'text'
+        ? 'ascending'
+        : 'descending');
+
+    if (
+      direction === undefined &&
+      this.#sort?.key === key &&
+      this.#sort.direction !== first &&
+      this.#opening?.key !== key
+    ) {
+      this.#sort = this.#opening;
+    } else {
+      this.#sort = {
+        key,
+        direction:
+          direction ??
+          (this.#sort?.key === key
+            ? this.#sort.direction === 'ascending'
+              ? 'descending'
+              : 'ascending'
+            : first),
+      };
+    }
 
     this.#markSort();
     this.#order();
