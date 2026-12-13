@@ -2688,6 +2688,9 @@ chooseMapTileset('square', '');
   let whose = 'Player-1';
   const tooltips: string[] = [],
     tippedFor: string[] = [],
+    // The world each tooltip is asked with, for what a plugin asks of the square (#1992): the map's own.
+    tippedWorlds: unknown[] = [],
+    tipWorld = new World(worldData),
     tipper = new MapView3D(
       {
         activateUnit: () => {},
@@ -2710,16 +2713,17 @@ chooseMapTileset('square', '');
           menu: () => {},
           menuOnRightClick: () => false,
           menuOpen: () => false,
-          tooltip: (over, tile, playerId) => {
+          tooltip: (over, tile, playerId, box, world) => {
             tooltips.push(`open ${tile.x},${tile.y}`);
             tippedFor.push(playerId);
+            tippedWorlds.push(world);
 
             return true;
           },
           endTooltip: () => void tooltips.push('closed'),
         },
         transport,
-        world: new World(worldData),
+        world: tipWorld,
       },
       fakeStage
     ),
@@ -2779,6 +2783,15 @@ chooseMapTileset('square', '');
     tippedFor.at(-1),
     tipper.portal.playerId(),
   ];
+
+  expect(
+    "each tooltip is asked with the map's own world (#1992)",
+    [
+      tippedWorlds.length > 0,
+      tippedWorlds.every((world) => world === tipWorld),
+    ],
+    [true, true]
+  );
 
   tipper.dispose();
 

@@ -634,6 +634,54 @@ const run = async (): Promise<void> => {
 
   await wait(0);
 
+  // A plugin's rows over the square, asked with the portal's own world: the city whose territory takes the square in
+  //  (#1992).
+  {
+    const holderTile = tiles.find((tile) => tile.x === 7 && tile.y === 7),
+      { city: wasCity } = holderTile,
+      under = squareUnder(40, 45),
+      removeHolder = squareTooltipRows.register('holder', {
+        order: 0,
+        rows: (tile, playerId, context) => [
+          ['Held by', context.holder()?.name ?? 'no one'],
+        ],
+      });
+
+    holderTile.city = {
+      ...babylon,
+      tile: { x: 7, y: 7 },
+      territory: [
+        { x: 7, y: 7 },
+        { x: under.x, y: under.y },
+      ],
+    };
+
+    canvas.dispatchEvent(new Event('pointerleave'));
+    await rest(40, 45);
+
+    const heldRow = says().rows.slice(-2);
+
+    holderTile.city = null;
+    canvas.dispatchEvent(new Event('pointerleave'));
+    await rest(40, 45);
+
+    const unheldRow = says().rows.slice(-2);
+
+    removeHolder();
+    holderTile.city = wasCity;
+    canvas.dispatchEvent(new Event('pointerleave'));
+    await rest(40, 45);
+
+    expect(
+      "a plugin's row over a square names the city holding it, from the map's own world, or no one",
+      [heldRow, unheldRow],
+      [
+        ['Held by', 'Babylon'],
+        ['Held by', 'no one'],
+      ]
+    );
+  }
+
   expect(
     "the yields' pictures, by the tileset's keys for them",
     [...(panel()?.querySelectorAll('dd .yield-icon img') ?? [])].map(

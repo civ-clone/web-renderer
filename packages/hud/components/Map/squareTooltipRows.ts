@@ -78,7 +78,19 @@ export const pluginSquareRows = (
   let holder: { city: City | null } | null = null;
 
   const once: SquareTooltipContext = {
-    holder: () => (holder ??= { city: context.holder() }).city,
+    holder: (): City | null => {
+      if (holder === null) {
+        try {
+          holder = { city: context.holder() };
+        } catch (error) {
+          // Said once, as its own failure rather than each asking provider's, and no one's after it.
+          console.error("The square's holder couldn't be worked out:", error);
+          holder = { city: null };
+        }
+      }
+
+      return holder.city;
+    },
   };
 
   return sorted.flatMap(([id, entry]): SquareTooltipRow[] => {
