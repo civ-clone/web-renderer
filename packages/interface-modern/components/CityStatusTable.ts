@@ -194,6 +194,24 @@ export const cityStatusColumns = (
     cell: (city) => yieldData(city, 'Trade')[0],
     sortValue: (city) => yieldData(city, 'Trade')[0],
   },
+  // What its trade makes, as the classic report shows (#821): what the city makes, before any upkeep (the Trade
+  //  report's).
+  ...(
+    [
+      ['research', 'Research'],
+      ['gold', 'Gold'],
+      ['luxuries', 'Luxuries'],
+    ] as const
+  ).map(
+    ([key, group]): ReportColumn<CityData> => ({
+      key,
+      heading: t(`ReportTable.CityStatus.${key}`),
+      icon: () => yieldIcon(group),
+      kind: 'number',
+      cell: (city) => yieldData(city, group)[0],
+      sortValue: (city) => yieldData(city, group)[0],
+    })
+  ),
   {
     key: 'corruption',
     heading: t('ReportTable.CityStatus.corruption'),
@@ -227,7 +245,7 @@ export const cityStatusColumns = (
 
 /**
  * City Status (F1) under the new interface (#744): a row for each city, with its size and growth, what it's building,
- *  its food, shields, trade and corruption, and its happy, content and unhappy citizens, sortable by any of them.
+ *  its food, shields, trade, research, gold, luxuries and corruption, and its happy, content and unhappy citizens, sortable by any of them.
  */
 export class CityStatusTable extends FilterableWindow {
   #cities: CityData[];
