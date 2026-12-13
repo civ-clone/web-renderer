@@ -15,6 +15,10 @@ import { currentWorkerRules } from './workerRules';
 import type { NotificationTable } from './Client/notifications/NotificationContext';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
+import {
+  CivilopediaValues,
+  isCivilopediaValues,
+} from '@civ-clone/ui-protocol/civilopedia';
 
 type PlayerActionType = new (...args: any[]) => PlayerAction;
 
@@ -65,6 +69,11 @@ export type CivilopediaItem = {
   Item: Function & { name: string };
   kind: string;
   links?: (Function & { name: string })[];
+  /**
+   * Numbers and words its text (`Civilopedia.text.<key>`) is given to interpolate, by name, so text that says what the
+   *  plugin's rules do says their numbers as they are: `{{cost, number}}`, which must be given a number, not a word.
+   */
+  values?: CivilopediaValues;
 };
 
 const contributed = new Map<string, Contribution>();
@@ -361,7 +370,8 @@ export const contributedCivilopedia = (game: Game): CivilopediaItem[] =>
           item.kind !== '' &&
           (item.links === undefined ||
             (Array.isArray(item.links) &&
-              item.links.every((link) => typeof link === 'function')));
+              item.links.every((link) => typeof link === 'function'))) &&
+          (item.values === undefined || isCivilopediaValues(item.values));
 
         if (!fine) {
           console.error(

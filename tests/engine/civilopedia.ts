@@ -845,6 +845,79 @@ const check = async (): Promise<void> => {
     [[1, ['Desert']]]
   );
 
+  // An effect of every Wonder but those that have their own (plugin-culture#3): one about a base class isn't said on
+  //  the entries its `notOn` names, nor their kinds, and isn't sent its `notOn`; nor is one a square has with a tile
+  //  improvement said on the improvement's entry where `notOn` names it. An effect's `except` is something else, what
+  //  it doesn't apply against (City Walls, `except: IgnoresFortifications`), and goes as it is.
+  {
+    class FixtureWonder {}
+    class FixturePlainWonder extends FixtureWonder {}
+    class FixtureOwnWonder extends FixtureWonder {}
+    class FixtureOwnerWonder extends FixtureWonder {}
+    class FixtureOwnerKindWonder extends FixtureOwnWonder {}
+    class FixtureTollRoad extends Road {}
+
+    const described = [
+        {
+          type: 'city_yield',
+          subject: FixtureWonder,
+          value: 1,
+          notOn: [FixtureOwnWonder, () => FixtureWonder],
+        },
+        {
+          type: 'defence_multiplier',
+          subject: FixtureOwnerWonder,
+          value: 2,
+          except: FixturePlainWonder,
+        },
+        {
+          type: 'improvement_yield',
+          subject: Desert,
+          improvement: Road,
+          yield: Food,
+          value: 1,
+          notOn: [FixtureTollRoad],
+        },
+      ],
+      of = (Item: Function & { name: string }) =>
+        effectsOf(Item, described).map((effect) => Object.keys(effect));
+
+    expect(
+      "an effect isn't said on what its `notOn` names, nor their kinds, nor sent its `notOn`; an `except` goes as it is",
+      [
+        of(FixtureWonder),
+        of(FixturePlainWonder),
+        of(FixtureOwnWonder),
+        of(FixtureOwnerKindWonder),
+        of(FixtureOwnerWonder),
+        of(Road),
+        of(FixtureTollRoad),
+      ],
+      [
+        [['type', 'value']],
+        [['type', 'value']],
+        [],
+        [],
+        [
+          ['type', 'value'],
+          ['type', 'value', 'except'],
+        ],
+        [['type', 'yield', 'value', 'squares']],
+        [],
+      ]
+    );
+  }
+
+  // City Walls say what they don't apply against, in the game's own rules (#1196): `except`, which no plugin's field
+  //  takes the place of.
+  expect(
+    "City Walls' entry keeps its `except`",
+    (entry('CityWalls')?.effects ?? [])
+      .filter(({ type }) => type === 'defence_multiplier')
+      .map(({ except }) => (except as { name?: string } | undefined)?.name),
+    ['IgnoresFortifications']
+  );
+
   // In a game, Barracks say what applies now (#1310): with Gunpowder, 1 gold until Combustion, then 2. From Prince
   //  your Barracks cost 1 more (#174), so on King it's 2, then 3.
   (

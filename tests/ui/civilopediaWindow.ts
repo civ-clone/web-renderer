@@ -1183,6 +1183,37 @@ const run = async (): Promise<void> => {
 
     expect("a kind that can't name a translation is refused", refused, true);
 
+    // Its text says the numbers its plugin gives it, as its rules have them, escaped as any text put in a page is.
+    i18next.addResourceBundle(
+      'en',
+      'default',
+      {
+        'Civilopedia.text.FixtureTithe':
+          'A tithe of {{share, number}} from <b>{{who}}</b>, in {{ns}} by {{context}}.',
+      },
+      true,
+      true
+    );
+
+    expect(
+      "a plugin's page says the values it's given in its text",
+      text(
+        entryHtml(
+          entry('FixtureTithe', 'concept', {
+            // Named as i18next's own options are: only ever words to say.
+            values: {
+              share: 1500,
+              who: '<i>each</i>',
+              ns: 'Rome',
+              context: 'custom',
+            },
+          }),
+          plugin
+        )
+      ),
+      'FixtureTitheConceptA tithe of 1,500 from <i>each</i>, in Rome by custom.'
+    );
+
     scope.dispose();
   }
 

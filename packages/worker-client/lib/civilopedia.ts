@@ -389,9 +389,24 @@ export const onSquaresTogether = (effects: Described[]): Described[] => {
   );
 };
 
+// Whether `Item` is `Other`, or a kind of it.
+const isOrKindOf = (Item: Class, Other: unknown): boolean =>
+  typeof Other === 'function' &&
+  (Other === Item ||
+    // A function with no prototype (an arrow) can't be a class to be an instance of.
+    (typeof Other.prototype === 'object' &&
+      Item.prototype instanceof (Other as Class)));
+
+// Whether `notOn`, an effect's list of the entries it isn't said on, names `Item`, or a class it's a kind of. Not
+//  `except`, which effects use already for what they don't apply against (City Walls, `except: IgnoresFortifications`).
+const notSaidOn = (Item: Class, notOn: unknown): boolean =>
+  Array.isArray(notOn) &&
+  notOn.some((Other: unknown) => isOrKindOf(Item, Other));
+
 /**
- * `Item`'s effects among `described`, as they stand in `situation`: those about it, or about one of its base classes,
- *  then those about a square it's the `improvement` on (#1272), as the improvement's own, on those `squares`. A
+ * `Item`'s effects among `described`, as they stand in `situation`: those about it, or about one of its base classes
+ *  but for one whose `notOn` names it, or a class it's a kind of (an effect of every Wonder but those that have their
+ *  own, say), then those about a square it's the `improvement` on (#1272), as the improvement's own, on those `squares`. A
  *  terrain's yield with a Road says it on the terrain's entry, and on the Road's as the trade it adds there.
  */
 export const effectsOf = (
@@ -404,18 +419,20 @@ export const effectsOf = (
       situation === null ? effects : effectsInForce(effects, situation),
     about = described
       .filter(
-        ({ subject }) =>
+        ({ subject, notOn }) =>
           typeof subject === 'function' &&
-          (subject === Item || Item.prototype instanceof subject)
+          (subject === Item || Item.prototype instanceof subject) &&
+          !notSaidOn(Item, notOn)
       )
-      .map(({ subject, ...fields }) => fields as Described),
+      .map(({ subject, notOn, ...fields }) => fields as Described),
     // Only for a tile improvement: a Wonder that `acts_as` City Walls names them as its `improvement` too, but isn't a
     //  square they're on. And an effect's `improvement` can be a job with no entry (clearing a forest), which names
     //  no improvement here.
     improving = !(Item.prototype instanceof TileImprovement)
       ? []
       : described.filter(
-          ({ subject, improvement }) =>
+          ({ subject, improvement, notOn }) =>
+            !notSaidOn(Item, notOn) &&
             // The improvement, or one it's a kind of (#1339): a rule set's own Road is still a Road.
             typeof improvement === 'function' &&
             (improvement === Item ||
@@ -434,7 +451,9 @@ export const effectsOf = (
       inForce(
         improving
           .filter(({ subject }) => subject === Square)
-          .map(({ subject, improvement, ...fields }) => fields as Described)
+          .map(
+            ({ subject, improvement, notOn, ...fields }) => fields as Described
+          )
       ).map((fields) => ({ ...fields, squares: Square } as Described))
     );
 
@@ -516,7 +535,7 @@ export const civilopediaData = (
 
   // A game's plugins' own entries (#1821): a class with an entry already keeps it, with the plugin's links added.
   //  One that can't be made (a plain class listed as a unit, say) is logged and left out, so the rest are sent.
-  contributedCivilopedia(game).forEach(({ Item, kind, links = [] }) => {
+  contributedCivilopedia(game).forEach(({ Item, kind, links = [], values }) => {
     try {
       const key = typeNameOf(Item as Class),
         linked = links.map((Link) => typeNameOf(Link as Class)),
@@ -531,6 +550,10 @@ export const civilopediaData = (
 
         found.links = [...new Set([...(found.links ?? []), ...linked])];
 
+        if (values !== undefined) {
+          found.values = { ...(found.values ?? {}), ...values };
+        }
+
         return;
       }
 
@@ -540,7 +563,11 @@ export const civilopediaData = (
         throw new TypeError(`${Item.name} can't be listed under ${kind}.`);
       }
 
-      all.push({ ...entry(Item as Class, kind), links: linked });
+      all.push({
+        ...entry(Item as Class, kind),
+        links: linked,
+        ...(values === undefined ? {} : { values: { ...values } }),
+      });
     } catch (error) {
       console.error(
         `${Item.name}'s Civilopedia entry couldn't be made:`,

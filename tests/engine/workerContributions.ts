@@ -744,6 +744,17 @@ const run = async (): Promise<void> => {
             links: FixtureMissionary,
           } as unknown as CivilopediaItem,
           { Item: class FixtureGoodConcept {}, kind: 'concept' },
+          // Values that aren't numbers and words by name: only this one is left out.
+          {
+            Item: class FixtureBadValues {},
+            kind: 'concept',
+            values: { cost: () => 1 },
+          } as unknown as CivilopediaItem,
+          {
+            Item: class FixtureValued {},
+            kind: 'concept',
+            values: { cost: 15, reach: 'three' },
+          },
         ],
       });
 
@@ -762,6 +773,18 @@ const run = async (): Promise<void> => {
         ].includes(name)
       ),
       false
+    );
+    expect(
+      "an entry's values are sent for its text to say, and one whose values aren't numbers and words is left out",
+      [
+        civilopediaData(defaultGame).find(
+          ({ name }) => name === 'FixtureValued'
+        )?.values,
+        civilopediaData(defaultGame).some(
+          ({ name }) => name === 'FixtureBadValues'
+        ),
+      ],
+      [{ cost: 15, reach: 'three' }, false]
     );
     expect(
       "one entry that isn't one leaves its plugin's others sent",
