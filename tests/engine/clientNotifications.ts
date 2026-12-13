@@ -306,9 +306,11 @@ const contextOf = ({
   const buildOf = (
       buildCity: unknown,
       building: unknown = null,
-      dropped: unknown[] = []
+      dropped: unknown[] = [],
+      auto: boolean = false
     ) =>
       named('build', {
+        auto: () => auto,
         city: () => buildCity,
         building: () => building,
         queueDropped: () => dropped,
@@ -564,6 +566,58 @@ const contextOf = ({
       `City.queue-dropped.${kind}`
     )
   );
+  // A city on Auto that can no longer build its item goes on to its queue (#787), and is told what that dropped. Not a
+  //  build cancelled any other way, or one not on Auto, whose `queueDropped` is still what the last completion dropped.
+  expect(
+    'our city on Auto lost its build, and its queue dropped a Wonder',
+    city('city:building-cancelled', [
+      buildOf(ourCity, null, [Pyramids], true),
+      pyramids,
+      'unavailable',
+    ]),
+    [
+      'City.queue-dropped.wonder',
+      false,
+      { city: 'Rome', item: { _: 'Pyramids' }, more: 0 },
+    ]
+  );
+  expect(
+    'our city on Auto lost its build, and its queue dropped nothing',
+    city('city:building-cancelled', [
+      buildOf(ourCity, null, [], true),
+      pyramids,
+      'unavailable',
+    ]),
+    null
+  );
+  expect(
+    'a build cancelled by its player: an old drop is not told again',
+    city('city:building-cancelled', [
+      buildOf(ourCity, null, [Pyramids], true),
+      pyramids,
+      'cancelled',
+    ]),
+    null
+  );
+  expect(
+    'a city not on Auto lost its build: its queue is left alone',
+    city('city:building-cancelled', [
+      buildOf(ourCity, null, [Pyramids]),
+      pyramids,
+      'unavailable',
+    ]),
+    null
+  );
+  expect(
+    "a rival's city on Auto lost its build",
+    city('city:building-cancelled', [
+      buildOf(rivalCity, null, [Barracks], true),
+      pyramids,
+      'unavailable',
+    ]),
+    null
+  );
+
   expect(
     "a rival's queue",
     city('city:building-complete', [
@@ -1786,6 +1840,7 @@ const contextOf = ({
       'city:incited',
       'unit:bribed',
       'city:building-complete',
+      'city:building-cancelled',
       'city:building-held',
       'player:research-complete',
       'player:age-reached',

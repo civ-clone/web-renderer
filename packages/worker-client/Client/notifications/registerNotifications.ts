@@ -51,6 +51,8 @@ export const registrationOrder: string[] = [
   'city:incited',
   'unit:bribed',
   'city:building-complete',
+  // #787
+  'city:building-cancelled',
   'city:building-held',
   'player:research-complete',
   // #1076
