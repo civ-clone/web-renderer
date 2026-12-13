@@ -493,6 +493,31 @@ Built so far:
 screen's rows, the map's overlay and the icon lookup read it. An unknown yield gets a neutral icon and its name, not
 an empty space. A per-player total is a HUD player stat (section 7).
 
+**A yield named in text (#1995).** Wherever a translation names a yield, as the yield (an amount of gold, not a Gold
+Rush), it marks it with `yieldMark` from `@civ-clone/ui-protocol/yieldMark`, right before the word, so the page draws
+the yield's icon there:
+
+```ts
+import yieldMark from '@civ-clone/ui-protocol/yieldMark';
+
+i18next.addResources('en', 'default', {
+  'Belief.text.TempleChantsBelief': `A Temple makes 2 ${yieldMark('Culture')}culture a turn.`,
+});
+```
+
+- The mark names the yield by its group, as `yieldKinds` registers it (`Food`, `Production`, `Trade`, `Gold`,
+  `Luxuries`, `Research`, a plugin's own), and each language marks the word it uses.
+- It's invisible (Unicode tag characters), so the text reads as the words alone wherever its icons aren't drawn: an
+  option in a list, a window's title, a test's comparison (`withoutYieldMarks` strips it where only plain text will
+  do).
+- The page draws every mark that reaches it as the yield's icon, however the text got there (`textContent`, HTML, now
+  or later), with `watchYieldMarks` on the page's body. Nothing to call where the text is put; `setYieldText` and
+  `drawYieldMarks` (`@civ-clone/ui-city/components/lib/yieldText`) do it at once, for a test.
+- A mark for a yield the page doesn't know as one a city has is dropped, leaving the word. Somewhere that already
+  draws the yield's icon beside a label (a report's column, a choice's facts) doesn't mark the label as well.
+- The Civilopedia's own markup, `<span class="civilopedia-yield" data-yield-icon="Faith">`, still works in a
+  Civilopedia text.
+
 **Civilopedia.**
 
 - A concept is structure only: a class with links to other entries and the effects it has. Its words are

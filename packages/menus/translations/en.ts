@@ -1,5 +1,6 @@
 // The menus package's own text (#825).
 import i18next from 'i18next';
+import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 i18next.addResources('en', 'default', {
   'ChoiceWindow.ChooseFromList.choose-difficulty.primary':
@@ -385,7 +386,9 @@ i18next.addResources('en', 'default', {
   'HowToPlay.key.toggleUnits': 'Show or hide the units',
   'HowToPlay.key.toggleYields': 'Show or hide what each square yields',
   'HowToPlay.key.firstAction': 'Go to the turn’s buttons',
-  'HowToPlay.key.tradeRates': 'Change your tax, luxuries and science rates',
+  'HowToPlay.key.tradeRates': `Change your ${yieldMark('Gold')}tax, ${yieldMark(
+    'Luxuries'
+  )}luxuries and ${yieldMark('Research')}science rates`,
   'HowToPlay.key.civilopedia': 'The Civilopedia',
   'HowToPlay.key.cityStatus': '$t(GameMenu.city-status)',
   'HowToPlay.key.militaryReport': '$t(GameMenu.military-report)',
@@ -435,8 +438,11 @@ i18next.addResources('en', 'default', {
     'More cities mean more of everything. Build Settlers to found them, and to farm, mine and build roads on the land between.',
   'GameTip.disorder':
     'A city in disorder builds nothing. Open it and make some of its people entertainers, or build a Temple there.',
-  'GameTip.starving':
-    'A city with no food left shrinks. Open it and have its people work squares with more food, or irrigate the land around it.',
+  'GameTip.starving': `A city with no ${yieldMark(
+    'Food'
+  )}food left shrinks. Open it and have its people work squares with more ${yieldMark(
+    'Food'
+  )}food, or irrigate the land around it.`,
   'GameTip.barbarians':
     'Barbarians attack the cities nearest them. Keep a defender fortified in each city.',
 });

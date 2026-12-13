@@ -1,5 +1,6 @@
 // The interface-modern package's own text (#825).
 import i18next from 'i18next';
+import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 i18next.addResources('en', 'default', {
   'ChoiceWindow.Build.attack': 'Attack',
@@ -7,10 +8,12 @@ i18next.addResources('en', 'default', {
   'ChoiceWindow.Build.cost': 'Cost in shields',
   // M2c: what a change to an item would lose (Civ2's change penalty), and the gold an item that never completes makes
   //  each turn in place of a cost (Capitalization).
-  'ChoiceWindow.Build.change-loses_one':
-    'Changing loses {{count, number}} shield',
-  'ChoiceWindow.Build.change-loses_other':
-    'Changing loses {{count, number}} shields',
+  'ChoiceWindow.Build.change-loses_one': `Changing loses {{count, number}} ${yieldMark(
+    'Production'
+  )}shield`,
+  'ChoiceWindow.Build.change-loses_other': `Changing loses {{count, number}} ${yieldMark(
+    'Production'
+  )}shields`,
   'ChoiceWindow.Build.gold-per-turn': 'Gold per turn',
   'ChoiceWindow.Build.defence': 'Defense',
   'ChoiceWindow.Build.group.improvement': 'City Improvements',
@@ -144,8 +147,8 @@ i18next.addResources('en', 'default', {
   'Meeting.cities': 'Cities',
   'Meeting.count': '{{count, number}}',
   'Meeting.first-met': 'First met',
-  'Meeting.gold_one': '{{count, number}} gold',
-  'Meeting.gold_other': '{{count, number}} gold',
+  'Meeting.gold_one': `{{count, number}} ${yieldMark('Gold')}gold`,
+  'Meeting.gold_other': `{{count, number}} ${yieldMark('Gold')}gold`,
   'Meeting.government': 'Government',
   'Meeting.relations': 'Relations',
   'Meeting.replies': 'Your reply',

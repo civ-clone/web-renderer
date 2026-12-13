@@ -28,6 +28,12 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
   expect('secondary unless said', plain.className, 'btn-secondary');
   expect('a plain button, not a submit', plain.type, 'button');
   expect('the label', plain.textContent, 'Change');
+  // One flex item, so a yield's icon drawn in it (#1995) stays with its words.
+  expect(
+    'words alone are one item',
+    Array.from(plain.childNodes).map((node) => (node as Element).className),
+    ['btn-label']
+  );
   expect('no shortcut', plain.hasAttribute('aria-keyshortcuts'), false);
   expect('enabled', plain.disabled, false);
   expect('no title', plain.hasAttribute('title'), false);

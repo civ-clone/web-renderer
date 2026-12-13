@@ -1,5 +1,6 @@
 // The protocol package's own text (#825).
 import i18next from 'i18next';
+import yieldMark from '../yieldMark';
 
 i18next.addResources('en', 'default', {
   'Generic.height': 'Height',
@@ -124,9 +125,13 @@ i18next.addResources('en', 'notification', {
   //  Nuclear Plant's meltdown.
   'City.celebration-growth.body': `{{- city, cityName}} celebrates, and grows!`,
   'City.celebration-growth.title': 'City grows',
-  'City.plundered.body': `{{amount, number}} gold was plundered from our treasury when {{- city, cityName}} was captured.`,
+  'City.plundered.body': `{{amount, number}} ${yieldMark(
+    'Gold'
+  )}gold was plundered from our treasury when {{- city, cityName}} was captured.`,
   'City.plundered.title': 'Treasury plundered',
-  'City.plundered-by-us.body': `We plundered {{amount, number}} gold when we captured {{- city, cityName}}.`,
+  'City.plundered-by-us.body': `We plundered {{amount, number}} ${yieldMark(
+    'Gold'
+  )}gold when we captured {{- city, cityName}}.`,
   'City.plundered-by-us.title': 'Gold plundered',
   'City.partisans.body': `Partisans rise up around {{- city, cityName}} to resist its capture!`,
   'City.partisans.title': 'Partisans',
@@ -143,23 +148,53 @@ i18next.addResources('en', 'notification', {
   'City.disaster.Flood.title': 'Flood!',
   'City.disaster.Volcano.body': `A volcano has erupted near {{- city, cityName}}, and its population falls by {{lost, number}}. The citizens want a Temple to appease the gods.`,
   'City.disaster.Volcano.title': 'Volcano erupts!',
-  'City.disaster.Famine.body': `Famine in {{- city, cityName}}! The food store is gone, and its population falls by {{lost, number}}. The citizens demand a Granary.`,
+  'City.disaster.Famine.body': `Famine in {{- city, cityName}}! The ${yieldMark(
+    'Food'
+  )}food store is gone, and its population falls by {{lost, number}}. The citizens demand a Granary.`,
   'City.disaster.Famine.title': 'Famine!',
   'City.disaster.Fire.body': `Fire has swept through {{- city, cityName}}, destroying the $t(Improvement.{{cityImprovement._}}.name, { "defaultValue": "{{cityImprovement._}}", "ns": "city" })! An Aqueduct would have put it out.`,
   'City.disaster.Fire.title': 'Fire!',
-  'City.disaster.Pirates.body': `Pirates have raided {{- city, cityName}}, carrying off its food and its production. Barracks would keep them away.`,
+  'City.disaster.Pirates.body': `Pirates have raided {{- city, cityName}}, carrying off its ${yieldMark(
+    'Food'
+  )}food and its ${yieldMark(
+    'Production'
+  )}production. Barracks would keep them away.`,
   'City.disaster.Pirates.title': 'Pirates!',
-  'City.disaster.Discontent.riot.body': `Rioting in {{- city, cityName}}! The food store and production are lost. The citizens demand a $t(Improvement.{{demand._}}.name, { "defaultValue": "{{demand._}}", "ns": "city" }).`,
+  'City.disaster.Discontent.riot.body': `Rioting in {{- city, cityName}}! The ${yieldMark(
+    'Food'
+  )}food store and ${yieldMark(
+    'Production'
+  )}production are lost. The citizens demand a $t(Improvement.{{demand._}}.name, { "defaultValue": "{{demand._}}", "ns": "city" }).`,
   'City.disaster.Discontent.riot.title': 'Riots!',
-  'City.disaster.Discontent.riot.taxes.body': `Rioting in {{- city, cityName}}! The food store and production are lost. The citizens demand lower taxes.`,
+  'City.disaster.Discontent.riot.taxes.body': `Rioting in {{- city, cityName}}! The ${yieldMark(
+    'Food'
+  )}food store and ${yieldMark(
+    'Production'
+  )}production are lost. The citizens demand lower taxes.`,
   'City.disaster.Discontent.riot.taxes.title': 'Riots!',
-  'City.disaster.Discontent.corruption.body': `Corruption in {{- city, cityName}}! The food store and production are lost. The citizens demand a $t(Improvement.{{demand._}}.name, { "defaultValue": "{{demand._}}", "ns": "city" }).`,
+  'City.disaster.Discontent.corruption.body': `Corruption in {{- city, cityName}}! The ${yieldMark(
+    'Food'
+  )}food store and ${yieldMark(
+    'Production'
+  )}production are lost. The citizens demand a $t(Improvement.{{demand._}}.name, { "defaultValue": "{{demand._}}", "ns": "city" }).`,
   'City.disaster.Discontent.corruption.title': 'Corruption!',
-  'City.disaster.Discontent.corruption.taxes.body': `Corruption in {{- city, cityName}}! The food store and production are lost. The citizens demand lower taxes.`,
+  'City.disaster.Discontent.corruption.taxes.body': `Corruption in {{- city, cityName}}! The ${yieldMark(
+    'Food'
+  )}food store and ${yieldMark(
+    'Production'
+  )}production are lost. The citizens demand lower taxes.`,
   'City.disaster.Discontent.corruption.taxes.title': 'Corruption!',
-  'City.disaster.Discontent.scandal.body': `Scandal in {{- city, cityName}}! The food store and production are lost. The citizens demand a $t(Improvement.{{demand._}}.name, { "defaultValue": "{{demand._}}", "ns": "city" }).`,
+  'City.disaster.Discontent.scandal.body': `Scandal in {{- city, cityName}}! The ${yieldMark(
+    'Food'
+  )}food store and ${yieldMark(
+    'Production'
+  )}production are lost. The citizens demand a $t(Improvement.{{demand._}}.name, { "defaultValue": "{{demand._}}", "ns": "city" }).`,
   'City.disaster.Discontent.scandal.title': 'Scandal!',
-  'City.disaster.Discontent.scandal.taxes.body': `Scandal in {{- city, cityName}}! The food store and production are lost. The citizens demand lower taxes.`,
+  'City.disaster.Discontent.scandal.taxes.body': `Scandal in {{- city, cityName}}! The ${yieldMark(
+    'Food'
+  )}food store and ${yieldMark(
+    'Production'
+  )}production are lost. The citizens demand lower taxes.`,
   'City.disaster.Discontent.scandal.taxes.title': 'Scandal!',
   'City.disaster.Defection.body': `Residents of {{- city, cityName}} admire the prosperity of {{- admired, cityName}}.`,
   'City.disaster.Defection.title': 'Unrest!',
@@ -206,9 +241,13 @@ i18next.addResources('en', 'notification', {
   // A city that lost a citizen as its defender lost (M2b).
   'City.shrink-defender-lost.body': `{{- city, cityName}} lost population when its defender was defeated.`,
   'City.shrink-defender-lost.title': 'Population lost',
-  'City.food-storage-exhausted.body': `Food storage exhausted in {{- city, cityName}}! Famine feared.`,
+  'City.food-storage-exhausted.body': `${yieldMark(
+    'Food'
+  )}Food storage exhausted in {{- city, cityName}}! Famine feared.`,
   'City.food-storage-exhausted.title': 'Food storage exhausted!',
-  'City.food-storage-exhausted.unit-lost.body': `Food storage exhausted in {{- city, cityName}}! $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }) lost.`,
+  'City.food-storage-exhausted.unit-lost.body': `${yieldMark(
+    'Food'
+  )}Food storage exhausted in {{- city, cityName}}! $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }) lost.`,
   'City.food-storage-exhausted.unit-lost.title': 'Food storage exhausted!',
   'CityImprovement.obsolete.body':
     'Development of $t({{advance._}}.name, { "defaultValue": "{{advance._}}", "ns": "science" }) makes existing $t(Improvement.{{improvement}}.name, { "defaultValue": "{{improvement}}", "ns": "city" }) obsolete.',
@@ -223,8 +262,9 @@ i18next.addResources('en', 'notification', {
     'You have discovered an advanced tribe...',
   'GoodyHut.action-performed.City.title': 'Exploration',
   // `amount` is the hut's gold: always 50 in Civilization, 25, 50 or 100, and later twice that, in Civilization II.
-  'GoodyHut.action-performed.Gold.body':
-    'You have discovered valuable treasure worth {{amount, number}} Gold.',
+  'GoodyHut.action-performed.Gold.body': `You have discovered valuable treasure worth {{amount, number}} ${yieldMark(
+    'Gold'
+  )}Gold.`,
   'GoodyHut.action-performed.Gold.title': 'Exploration',
   // Civilization II's: a tribe that can't found a city joins you as a unit.
   'GoodyHut.action-performed.Nomads.body':
@@ -259,8 +299,9 @@ i18next.addResources('en', 'notification', {
   'Barbarians.landing.body':
     'Barbarian raiding party lands near {{- city, cityName}}! Citizens are alarmed.',
   'Barbarians.landing.title': 'Barbarians!',
-  'Barbarians.ransom.body':
-    'Barbarian leader captured! {{amount, number}} Gold ransom paid.',
+  'Barbarians.ransom.body': `Barbarian leader captured! {{amount, number}} ${yieldMark(
+    'Gold'
+  )}Gold ransom paid.`,
   'Barbarians.ransom.title': 'Ransom',
   'Barbarians.uprising.body':
     'Travelers report: Barbarian uprising near {{- city, cityName}}!',
@@ -309,16 +350,26 @@ i18next.addResources('en', 'notification', {
   'Diplomat.incited.title': 'Civil war!',
   'Diplomat.sabotaged.improvement.body': `$t(Improvement.{{improvement}}.name, { "defaultValue": "{{improvement}}", "ns": "city" }) destroyed in {{- city, cityName}}.`,
   'Diplomat.sabotaged.improvement.title': 'Industrial sabotage!',
-  'Diplomat.sabotaged.production.body': `Production sabotaged in {{- city, cityName}}.`,
+  'Diplomat.sabotaged.production.body': `${yieldMark(
+    'Production'
+  )}Production sabotaged in {{- city, cityName}}.`,
   'Diplomat.sabotaged.production.title': 'Industrial sabotage!',
-  'Diplomat.sabotaged.production.unit.body': `$t({{build._}}.name, { "defaultValue": "{{build._}}", "ns": "unit" }) production sabotaged in {{- city, cityName}}.`,
+  'Diplomat.sabotaged.production.unit.body': `$t({{build._}}.name, { "defaultValue": "{{build._}}", "ns": "unit" }) ${yieldMark(
+    'Production'
+  )}production sabotaged in {{- city, cityName}}.`,
   'Diplomat.sabotaged.production.unit.title': 'Industrial sabotage!',
-  'Diplomat.sabotaged.production.city-improvement.body': `$t(Improvement.{{build._}}.name, { "defaultValue": "{{build._}}", "ns": "city" }) production sabotaged in {{- city, cityName}}.`,
+  'Diplomat.sabotaged.production.city-improvement.body': `$t(Improvement.{{build._}}.name, { "defaultValue": "{{build._}}", "ns": "city" }) ${yieldMark(
+    'Production'
+  )}production sabotaged in {{- city, cityName}}.`,
   'Diplomat.sabotaged.production.city-improvement.title':
     'Industrial sabotage!',
-  'Diplomat.sabotaged.production.wonder.body': `$t({{build._}}.name, { "defaultValue": "{{build._}}", "ns": "wonder" }) production sabotaged in {{- city, cityName}}.`,
+  'Diplomat.sabotaged.production.wonder.body': `$t({{build._}}.name, { "defaultValue": "{{build._}}", "ns": "wonder" }) ${yieldMark(
+    'Production'
+  )}production sabotaged in {{- city, cityName}}.`,
   'Diplomat.sabotaged.production.wonder.title': 'Industrial sabotage!',
-  'Diplomat.sabotaged.production.spaceship-part.body': `$t({{build._}}.name, { "defaultValue": "{{build._}}", "ns": "spaceship" }) production sabotaged in {{- city, cityName}}.`,
+  'Diplomat.sabotaged.production.spaceship-part.body': `$t({{build._}}.name, { "defaultValue": "{{build._}}", "ns": "spaceship" }) ${yieldMark(
+    'Production'
+  )}production sabotaged in {{- city, cityName}}.`,
   'Diplomat.sabotaged.production.spaceship-part.title': 'Industrial sabotage!',
   'Diplomat.unit-bribed.body': `$t({{previousOwner.civilization._}}.name, { "defaultValue": "{{previousOwner.civilization._}}", "ns": "civilization" }) $t({{unit}}.name, { "defaultValue": "{{unit}}", "ns": "unit" }) unit bribed by $t({{briber.civilization._}}.plural, { "defaultValue": "{{briber.civilization._}}", "ns": "civilization" })!`,
   'Diplomat.unit-bribed.title': 'Unit bribed!',
@@ -337,7 +388,9 @@ i18next.addResources('en', 'notification', {
   'Unit.promoted.title': 'Promoted to veteran',
   'Unit.lost-at-sea.body': `Our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }) was lost at sea.`,
   'Unit.lost-at-sea.title': 'Unit lost at sea!',
-  'Unit.trade-route-established.body': `$t(TradeRoute.goods.{{goods}}, { "defaultValue": "{{goods}}", "ns": "default" }) caravan from {{- home, cityName}} arrives in {{- city, cityName}}. The goods sold for {{bonus, number}} coins.`,
+  'Unit.trade-route-established.body': `$t(TradeRoute.goods.{{goods}}, { "defaultValue": "{{goods}}", "ns": "default" }) caravan from {{- home, cityName}} arrives in {{- city, cityName}}. The goods sold for {{bonus, number}} ${yieldMark(
+    'Gold'
+  )}coins.`,
   'Unit.trade-route-established.title': 'Trade route established',
   'Unit.nuclear-attack.body':
     'Nuclear weapons have been used by $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" })!',

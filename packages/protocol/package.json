@@ -41,7 +41,8 @@
     "./reports": "./reports.ts",
     "./requirements": "./requirements.ts",
     "./topology": "./topology.ts",
-    "./types": "./types.d.ts"
+    "./types": "./types.d.ts",
+    "./yieldMark": "./yieldMark.ts"
   },
   "peerDependencies": {
     "@civ-clone/core-client": "^0.1.4",

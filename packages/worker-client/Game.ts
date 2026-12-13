@@ -49,7 +49,11 @@ import civilopediaData, {
 } from './lib/civilopedia';
 import worldSizesData from './lib/worldSizes';
 import { instance as aiClientRegistryInstance } from '@civ-clone/core-ai-client/AIClientRegistry';
-import { Seat, seatsFromOptions } from '@civ-clone/ui-protocol/lib/seats';
+import {
+  Seat,
+  cleanSeat,
+  seatsFromOptions,
+} from '@civ-clone/ui-protocol/lib/seats';
 import {
   SeatChoice,
   TakenCivilizations,
@@ -469,7 +473,16 @@ export class Game implements IGame {
       return;
     }
 
-    this.load(file, seats ?? {});
+    // As typed on the page: its names never hold a yield's mark (#1995).
+    this.load(
+      file,
+      Object.fromEntries(
+        Object.entries(seats ?? {}).map(([playerId, seat]) => [
+          playerId,
+          cleanSeat(seat),
+        ])
+      )
+    );
   }
 
   // What the game setup asks of the rules before a game starts: which set of plugins, the levels, the civilizations, the

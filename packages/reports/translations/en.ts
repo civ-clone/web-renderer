@@ -1,5 +1,6 @@
 // The reports package's own text (#825).
 import i18next from 'i18next';
+import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 i18next.addResources('en', 'default', {
   'CityBuildUnavailable.title': 'What {{- city, cityName}} can’t build',
@@ -44,10 +45,12 @@ i18next.addResources('en', 'default', {
   'Civilopedia.effect.unit_improvement': 'Units built here are {{improvement}}',
   'Civilopedia.effect.size_limit':
     'The city can grow past size {{value, number}}',
-  'Civilopedia.effect.growth_store':
-    'Keeps {{percent}}% of the food when the city grows',
-  'Civilopedia.effect.pollution_divisor':
-    'Pollution from shields ÷{{value}} (only the city’s best divisor counts)',
+  'Civilopedia.effect.growth_store': `Keeps {{percent}}% of the ${yieldMark(
+    'Food'
+  )}food when the city grows`,
+  'Civilopedia.effect.pollution_divisor': `Pollution from ${yieldMark(
+    'Production'
+  )}shields ÷{{value}} (only the city’s best divisor counts)`,
   'Civilopedia.effect.pollution_source_removed_population':
     'The city’s people no longer cause pollution',
   'Civilopedia.effect.protects_from_nuclear_attack_units':
@@ -96,8 +99,9 @@ i18next.addResources('en', 'default', {
     'The city loses no people when a defender is beaten',
   'Civilopedia.effect.protects_from_nuclear_attack_area':
     'Stops nuclear attacks within {{radius}} squares',
-  'Civilopedia.effect.pollution_source_removed_production':
-    'The city’s shields no longer cause pollution',
+  'Civilopedia.effect.pollution_source_removed_production': `The city’s ${yieldMark(
+    'Production'
+  )}shields no longer cause pollution`,
   'Civilopedia.effect.tile_yield_land_producing':
     '+{{value}} {{yield}} on each worked land square that already has {{yield}}',
   'Civilopedia.effect.tile_yield_ocean':
@@ -118,14 +122,17 @@ i18next.addResources('en', 'default', {
   'Civilopedia.effect.content_multiplier': 'Content citizens ×{{value}}',
   'Civilopedia.effect.clause.inCitiesWith_content_multiplier':
     'from each {{targets}}',
-  'Civilopedia.effect.tithe':
-    'Each citizen it makes content pays a tithe of gold',
+  'Civilopedia.effect.tithe': `Each citizen it makes content pays a tithe of ${yieldMark(
+    'Gold'
+  )}gold`,
   'Civilopedia.effect.converts': 'Turns the city’s {{yield}} into {{into}}',
   'Civilopedia.effect.meltdown': 'Can melt down while the city is in disorder',
-  'Civilopedia.effect.pays_upkeep_one':
-    'Pays the upkeep of every building that costs {{count}} gold',
-  'Civilopedia.effect.pays_upkeep_other':
-    'Pays the upkeep of every building that costs {{count}} gold',
+  'Civilopedia.effect.pays_upkeep_one': `Pays the upkeep of every building that costs {{count}} ${yieldMark(
+    'Gold'
+  )}gold`,
+  'Civilopedia.effect.pays_upkeep_other': `Pays the upkeep of every building that costs {{count}} ${yieldMark(
+    'Gold'
+  )}gold`,
   'Civilopedia.effect.promotion_chance':
     'Every unit that wins a battle becomes a veteran',
   'Civilopedia.effect.unit_upgrade':
@@ -199,8 +206,9 @@ i18next.addResources('en', 'default', {
     'Trade routes to a city that also has one earn at least as much as by road',
   'Civilopedia.effect.trade_route_link_own':
     'The city’s trade routes earn as though their road link were {{value}} step better',
-  'Civilopedia.effect.sold_on':
-    'Every one you have is sold, for its cost in gold',
+  'Civilopedia.effect.sold_on': `Every one you have is sold, for its cost in ${yieldMark(
+    'Gold'
+  )}gold`,
   'Civilopedia.effect.clause.with_sold_on': 'when you discover {{targets}}',
   'Civilopedia.effect.clause.below': 'below {{targets}} difficulty',
   'Civilopedia.effect.clause.atLeast': 'at {{targets}} difficulty and above',
@@ -307,8 +315,9 @@ i18next.addResources('en', 'default', {
   'Civilopedia.effect.anarchy_follows_civil-disorder':
     'Follows civil disorder that brings down a Democracy, for {{min}} to {{max}} turns',
   // Only a city's pollution above this risks it (#1339).
-  'Civilopedia.effect.pollution_tolerance':
-    'A city risks it only when its shields and people together cause more than {{value}} pollution: the city screen shows only what’s beyond that',
+  'Civilopedia.effect.pollution_tolerance': `A city risks it only when its ${yieldMark(
+    'Production'
+  )}shields and people together cause more than {{value}} pollution: the city screen shows only what’s beyond that`,
   // Civilization II's Solar Plant takes that allowance away with the pollution from shields.
   'Civilopedia.effect.pollution_tolerance_removed':
     'In its city there’s no allowance of {{value}}: any pollution from the city’s people risks Pollution',
@@ -331,8 +340,9 @@ i18next.addResources('en', 'default', {
   'Civilopedia.effect.refuels': 'Refuels {{unit}} here',
   'Civilopedia.effect.build_turns_one': '{{count}} turn of {{unit}} work',
   'Civilopedia.effect.build_turns_other': '{{count}} turns of {{unit}} work',
-  'Civilopedia.effect.caused_by_production':
-    'Cities cause it from their shields',
+  'Civilopedia.effect.caused_by_production': `Cities cause it from their ${yieldMark(
+    'Production'
+  )}shields`,
   'Civilopedia.effect.caused_by_population':
     'Cities cause it from their citizens',
   // Citizens pollute only with these advances, each adding to it (civ1-city-improvement's `pollutingAdvances`).
@@ -359,12 +369,17 @@ i18next.addResources('en', 'default', {
     'What feeds a city’s people, and lets the city grow.',
   'Civilopedia.text.Yield-Production':
     'What a city builds its units, improvements and Wonders with.',
-  'Civilopedia.text.Yield-Trade':
-    'What a city’s squares bring in, for your rates to split into Gold, Luxuries and Science.',
-  'Civilopedia.text.Yield-Corruption':
-    'The share of a city’s trade that’s lost before your rates split it.',
-  'Civilopedia.text.Yield-Waste':
-    'The share of a city’s production that’s lost before it builds with it.',
+  'Civilopedia.text.Yield-Trade': `What a city’s squares bring in, for your rates to split into ${yieldMark(
+    'Gold'
+  )}Gold, ${yieldMark('Luxuries')}Luxuries and ${yieldMark(
+    'Research'
+  )}Science.`,
+  'Civilopedia.text.Yield-Corruption': `The share of a city’s ${yieldMark(
+    'Trade'
+  )}trade that’s lost before your rates split it.`,
+  'Civilopedia.text.Yield-Waste': `The share of a city’s ${yieldMark(
+    'Production'
+  )}production that’s lost before it builds with it.`,
   'Civilopedia.text.Yield-Gold': 'What fills your treasury.',
   'Civilopedia.text.Yield-Luxuries':
     'What makes a city’s people content, and then happy.',
@@ -457,8 +472,9 @@ i18next.addResources('en', 'default', {
   'ScienceReport.researching_researching': 'Researching {{researching}}',
   'ScienceReport.title': 'Player research',
   'CivilizationScoreReport.term.citizens': 'Citizens',
-  'CivilizationScoreReport.term.citizens.detail':
-    '2 for each happy citizen, 1 for each content one, counted at 40% luxuries',
+  'CivilizationScoreReport.term.citizens.detail': `2 for each happy citizen, 1 for each content one, counted at 40% ${yieldMark(
+    'Luxuries'
+  )}luxuries`,
   'CivilizationScoreReport.term.future-technology': 'Future Technology',
   'CivilizationScoreReport.term.future-technology.detail':
     '5 for each Future Technology',

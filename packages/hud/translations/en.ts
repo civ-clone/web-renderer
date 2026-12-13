@@ -1,13 +1,15 @@
 // The HUD package's own text (#825).
 import i18next from 'i18next';
+import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 i18next.addResources('en', 'default', {
   'Generic.no': 'No',
   'Generic.yes': 'Yes',
   'Actions.AdjustTradeRates.title': 'Adjust trade rates',
   // Civ2's Fundamentalism: research takes no more than half of each city's trade, whatever its rate (M2d).
-  'Actions.AdjustTradeRates.limited':
-    'Under this government, {{rate}} gets no more than {{limit}}% of each city’s trade, however high its rate. The rest goes to taxes.',
+  'Actions.AdjustTradeRates.limited': `Under this government, {{rate}} gets no more than {{limit}}% of each city’s ${yieldMark(
+    'Trade'
+  )}trade, however high its rate. The rest goes to taxes.`,
   // What the rates give, as the trade rates window shows it while they're moved (#1058).
   'Actions.AdjustTradeRates.Effect.cities_zero': 'None',
   'Actions.AdjustTradeRates.Effect.cities_one': '{{count, number}} city',
@@ -144,11 +146,14 @@ i18next.addResources('en', 'default', {
   'Diplomat.break-treaty': 'Break treaty',
   'Diplomat.cancel-action': 'Cancel action',
   'Diplomat.incite.title': 'Incite a Revolt',
-  'Diplomat.incite.body':
-    'Dissidents in {{- city}} will revolt for {{cost, number}} coins.',
+  'Diplomat.incite.body': `Dissidents in {{- city}} will revolt for {{cost, number}} ${yieldMark(
+    'Gold'
+  )}coins.`,
   'Diplomat.incite.forget': 'Forget it',
   'Diplomat.incite.incite': 'Incite revolt',
-  'Diplomat.incite.subvert': 'Subvert city for {{cost, number}} coins',
+  'Diplomat.incite.subvert': `Subvert city for {{cost, number}} ${yieldMark(
+    'Gold'
+  )}coins`,
   // What inciting at each price does to a treaty, under rules that say (Civ2's, M2d part 2).
   'Diplomat.incite.treaty-ends':
     'At this price the revolt will be traced to us: there will be an incident, and war.',
@@ -171,8 +176,11 @@ i18next.addResources('en', 'default', {
     'If the world finds out who planted it, every civilization in contact with us will declare war on us.',
   'Diplomat.plant-device.go-ahead': 'Set it off',
   'Diplomat.bribe.title': 'Bribe',
-  'Diplomat.bribe.body':
-    '{{nation}} {{unit}} will desert for {{cost, number}} coins. Our treasury currently contains {{gold, number}} coins.',
+  'Diplomat.bribe.body': `{{nation}} {{unit}} will desert for {{cost, number}} ${yieldMark(
+    'Gold'
+  )}coins. Our treasury currently contains {{gold, number}} ${yieldMark(
+    'Gold'
+  )}coins.`,
   'Diplomat.bribe.bribe': 'Bribe unit',
   // A Spy's arrival beside another player's unit (M2b).
   'Spy.arrives-unit':

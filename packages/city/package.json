@@ -23,6 +23,7 @@
     "./components/lib/cityParts": "./components/lib/cityParts.ts",
     "./components/lib/citySections": "./components/lib/citySections.ts",
     "./components/lib/cityYields": "./components/lib/cityYields.ts",
+    "./components/lib/yieldText": "./components/lib/yieldText.ts",
     "./components/openCity": "./components/openCity.ts"
   },
   "peerDependencies": {

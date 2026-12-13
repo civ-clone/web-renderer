@@ -14,6 +14,8 @@
 
 // Must stay first: the components read `document` as they load.
 import { document } from './lib/dom';
+import plainJson from './lib/plainJson';
+import { withoutYieldMarks } from '@civ-clone/ui-protocol/yieldMark';
 import './lib/interfaces';
 import './lib/classicInterface';
 import './lib/artPacks';
@@ -34,11 +36,11 @@ let checks = 0,
 const expect = (description: string, actual: unknown, expected: unknown) => {
   checks++;
 
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+  if (plainJson(actual) !== plainJson(expected)) {
     failures.push(
       `${description}\n    expected: ${JSON.stringify(
         expected
-      )}\n    actual:   ${JSON.stringify(actual)}`
+      )}\n    actual:   ${plainJson(actual)}`
     );
   }
 };
@@ -115,7 +117,7 @@ const latest = () => {
   press = (label: string) =>
     (
       Array.from(latest().querySelectorAll('footer button')).find(
-        (button) => text(button) === label
+        (button) => withoutYieldMarks(text(button)) === label
       ) as HTMLElement
     ).dispatchEvent(new Event('click', { bubbles: true }));
 
