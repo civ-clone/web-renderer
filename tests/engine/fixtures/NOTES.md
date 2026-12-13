@@ -116,7 +116,7 @@ DTO bytes and hash moved:
 ## Accepted change: start positions (#191, #232)
 
 civ1-world's `pick-start-tile` no longer skips candidates while filtering out
-those within 4 of a used start square (measured with `civ1Distance`), and,
+those within 4 of a used start tile (measured with `civ1Distance`), and,
 as in v474.05, only starts a civilization on a landmass with at least 32
 Grassland, Plains or River tiles. The world is identical. At turn 1 the only
 differences are the four Settlers' positions (and the hashes and DTO sizes that
@@ -490,14 +490,14 @@ a12b897c`), the random-call counts and the DTO hashes are unchanged, so the
 conformance game's 50 turns play as before. `client-transcript.json` passes
 unchanged and is not re-recorded.
 
-## Accepted change: rule counts, a converted square's special and yields (#1038)
+## Accepted change: rule counts, a converted tile's special and yields (#1038)
 
-civ1-world 0.1.11 fixes what follows a square when Settlers clear Forest, Jungle
+civ1-world 0.1.11 fixes what follows a tile when Settlers clear Forest, Jungle
 or Swamp or plant Forest: the features the new terrain rolled as it was made are
-taken off before the old terrain's special is carried over, so a square without
-a special stays without one and a square with one keeps exactly one, and
+taken off before the old terrain's special is carried over, so a tile without
+a special stays without one and a tile with one keeps exactly one, and
 Grassland made from Jungle or Swamp rolls its Shield once, at 50%. The new
-`civ1-world:terrain-changed/clear-yield-cache` rule makes the square work out
+`civ1-world:terrain-changed/clear-yield-cache` rule makes the tile work out
 its yields again after any terrain change. The rule totals at turns 1, 10 and 50
 rise from 1165 to 1166 (`TerrainChanged` 3 → 4) and nothing else moves: the
 engine-state checksums (`a7518c6d / d3c8debf / a12b897c`), the random-call
@@ -586,8 +586,8 @@ turns, with the set off and with it switched on at Active, v474.05's numbers.
 
 ## Accepted change: rule counts, railroads and cities (#1029)
 
-civ1-unit 0.1.47 follows v474.05: Settlers build no Railroad on a city's square,
-and a land unit moves for nothing from a square with a Railroad and a Road to
+civ1-unit 0.1.47 follows v474.05: Settlers build no Railroad on a city's tile,
+and a land unit moves for nothing from a tile with a Railroad and a Road to
 one with a Road. The refusal is a new `BuildOnCitySquare` rule. civ1-enhanced
 0.1.13's `railroads-in-cities` set, on to start with, supersedes both of
 civ1-unit's rules with today's: a city may have a Railroad, and a unit moves
@@ -599,9 +599,9 @@ The checksums (`99a58e61 / e7ec61bb / 781cb858`), state counts, DTO hashes and
 random-call counts are unchanged, as the set is on. No one knows Railroad by
 turn 50, so these turns can't show the railroad's movement: the set's movement
 rule has the criteria of civ1-unit 0.1.46's exactly (a land unit's move, a
-Railroad on both squares, no cost). With the set off (`--set civ1`), 8 seeds
+Railroad on both tiles, no cost). With the set off (`--set civ1`), 8 seeds
 played to turn 500 end clean, with up to 348 Railroads a game and none built on
-a city's square.
+a city's tile.
 
 ## Accepted change: DTO bytes, walled cities (#688)
 
@@ -638,7 +638,7 @@ serialises carries the new field: its bytes at turn 1 rise from 140771 to
 10971459, and its hashes change with them. The client transcript's messages
 change the same way, with as many messages as before: with the 63 `era` values
 taken out, it is the same as before. Nobody gains an advance in its 20 turns,
-so no square is sent again for one.
+so no tile is sent again for one.
 
 The checksums (`3fa76a42 / 5c342a72 / e8cd02b7`), state counts, rule totals and
 random-call counts are unchanged: nothing in the engine changes.
@@ -681,7 +681,7 @@ random calls (8902 → 8771).
 
 The client transcript (`client-transcript.json`) changes too, with 305 messages
 as before. The game data and many of the per-turn patches (turn, year, players,
-their research and some of their squares) carry the new costs and ages. Near
+their research and some of their tiles) carry the new costs and ages. Near
 the end of its 20 turns Diplomat-3's moves come in another order: one of its
 map events drops out, and one more patch is sent (121 rather than 120).
 
@@ -705,10 +705,10 @@ Three rules join the game, at every checkpoint (rule totals 1203 → 1206):
 - civ1-city's plunder (`Captured` 20 → 21): a captured city's loser gives up the
   city's share of its gold (#1004);
 - civ1-world's terrain-change rule (`TerrainChanged` 4 → 5): Settlers changing a
-  square's terrain take off its Irrigation and Mine (#1112).
+  tile's terrain take off its Irrigation and Mine (#1112).
 
 civ1-city-improvement's capture rule now loses what v474.05 loses (#1004), and
-civ1-unit refuses Pillage on a city's square (#1113) and wakes a unit asleep
+civ1-unit refuses Pillage on a city's tile (#1113) and wakes a unit asleep
 aboard when it disembarks (#1109). These change no rule count.
 
 The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state counts and random-call
@@ -728,23 +728,23 @@ civ1-city-improvement's Courthouse moves from a `YieldModifier` to a `Yield` rul
 `YieldModifier` 25 → 24, at every checkpoint; the rule total is unchanged): it halves corruption before
 civ1-trade-rate splits the trade, as v474.05, so the trade it saves goes into luxuries, taxes and science (#1278).
 
-civ1-city's rule that took a Fortress off a new city's square takes a Mine too (#1350), and civ1-unit refuses an
+civ1-city's rule that took a Fortress off a new city's tile takes a Mine too (#1350), and civ1-unit refuses an
 attack by a land unit aboard a ship (#1606). These change no rule count.
 
 The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call counts are unchanged: no city in the
 50 turns has a Courthouse, is founded on a Mine, or is attacked from a ship.
 
-## Accepted change: corruption, ships and treaty partners, railroads by hand, a new city's square, and Diplomats (#1617, #1619, #1134, #1135, #972)
+## Accepted change: corruption, ships and treaty partners, railroads by hand, a new city's tile, and Diplomats (#1617, #1619, #1134, #1135, #972)
 
-- **New rules (1206 → 1210 at every checkpoint):** two `FreeRailroadMove`, civ1-unit's by-hand rule and civ1-enhanced's "Railroads for everyone", which supersedes it (#1134). One `Created`: civ1-unit stops work a new city's square may not have (#1135). One `TechnologyStolen`: civ1-unit reports a theft that finds nothing (#972).
-- **The game itself changes from turn 10:** corruption uses v474.05's divisors and the 32-square cap, and the trade split rounds as v474.05 (#1617). That moves every city's trade, and so the checksums (`3fa76a42 / ce1d4375 / 7e91fe4f`), the state and the DTO. The turn-1 checksum is unchanged.
+- **New rules (1206 → 1210 at every checkpoint):** two `FreeRailroadMove`, civ1-unit's by-hand rule and civ1-enhanced's "Railroads for everyone", which supersedes it (#1134). One `Created`: civ1-unit stops work a new city's tile may not have (#1135). One `TechnologyStolen`: civ1-unit reports a theft that finds nothing (#972).
+- **The game itself changes from turn 10:** corruption uses v474.05's divisors and the 32-tile cap, and the trade split rounds as v474.05 (#1617). That moves every city's trade, and so the checksums (`3fa76a42 / ce1d4375 / 7e91fe4f`), the state and the DTO. The turn-1 checksum is unchanged.
 - **Random calls by turn 50:** 8771 → 8756, as the changed trade sends the game down another path. The ship captures (#1619) and the Diplomats' changes (#972) aren't separated out here: the soak covers them.
 
 ## Accepted change: special resources by position, and the world's seed (#1307)
 
-- **New rules (1210 → 1212 at every checkpoint):** one `Built`, civ1-world laying each square's special resource and
+- **New rules (1210 → 1212 at every checkpoint):** one `Built`, civ1-world laying each tile's special resource and
   Grassland or River shield by its position, as v474.05. One `TerrainChanged`, civ1-world laying them again when a
-  square's terrain changes. civ1-enhanced's "Special resources at random" is on to start with. It supersedes both and
+  tile's terrain changes. civ1-enhanced's "Special resources at random" is on to start with. It supersedes both and
   keeps today's random rolls, which still run as each terrain is made, so play doesn't change.
 - **One field more (9739 → 9740, and likewise at turns 10 and 50):** core-world's `World` saves its seed, `null` until a
   rule asks for it, which none does with the set on. That alone moves the checksums (`35706cc2 / 2ce99f8b / 0e36833e`)
@@ -753,7 +753,7 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
 
 ## Accepted change: huts by position, and v474.05's four hut outcomes (#1630, #655)
 
-- **New rules (1212 → 1217 at every checkpoint):** one `Built`, civ1-goody-hut putting a hut on each land square that
+- **New rules (1212 → 1217 at every checkpoint):** one `Built`, civ1-goody-hut putting a hut on each land tile that
   v474.05's pattern picks from the world's seed, and four `Action`s, v474.05's four slots with their fallbacks.
   civ1-enhanced's "Huts are placed at random" and "A hut gives any of its outcomes, each as likely" are on to start with.
   They supersede those rules and keep today's placement and odds, which civ1-goody-hut no longer registers itself, so
@@ -763,10 +763,10 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   This applies with either set. No hut gave mercenaries near a city in this game, so nothing else moved: the checksums,
   state hashes, DTO and random-call counts are all as they were.
 
-## Accepted change: v474.05's start squares, and huts scattered by barbarians and aircraft (#289, #1638)
+## Accepted change: v474.05's start tiles, and huts scattered by barbarians and aircraft (#289, #1638)
 
-- **Start squares move.** civ1-world now picks each civilization's start as v474.05 does: land worth 12 or more by
-  `score_sites`, 10 squares from the others, on a continent with room, never on a hut and away from the edges of the
+- **Start tiles move.** civ1-world now picks each civilization's start as v474.05 does: land worth 12 or more by
+  `score_sites`, 10 tiles from the others, on a continent with room, never on a hut and away from the edges of the
   map, relaxing step by step. Every civilization starts somewhere else, so the cities, units, checksums and state and
   DTO hashes move from turn 1. The random-call count at turn 1 is unchanged (8600), as the picker still rolls once per
   civilization. It moves at turns 10 and 50 (8643 → 8630, 8756 → 8867), as play differs from the new starts.

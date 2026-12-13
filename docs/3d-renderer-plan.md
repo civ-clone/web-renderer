@@ -8,8 +8,8 @@ Each slice is one PR, reviewed as every PR is:
 - **Fixes:** Mediums and Highs are fixed before merging, and Lows become issues.
 - **Release notes:** every commit on `main` is a release note, subject-only commits too (`toBullets` keeps the subject
   when there's no body). So until the 3D map is offered, each slice's message says plainly that it's work towards a
-  3D map that isn't available yet, for example: 'Work towards a 3D map, not offered yet: units walk from square to
-  square.'
+  3D map that isn't available yet, for example: 'Work towards a 3D map, not offered yet: units walk from tile to
+  tile.'
 
 ---
 
@@ -42,7 +42,7 @@ This feeds the 3D view's `appearance` (spec D9): `walled` is the first piece of 
 
 - **The event:** a `mapEvent` message on the transport, `moved` and `battle` (spec §8.1). It's sent from the worker as
   the engine emits `unit:moved` and `unit:defeated`, before that move's patches flush.
-- **Who's told:** a step or a battle the player could see: the player's own always, anyone else's between squares
+- **Who's told:** a step or a battle the player could see: the player's own always, anyone else's between tiles
   the player knows, one of them in sight. A watcher gets what their view sees: a player's or several players' view,
   as those players would; the whole map, everything.
 - **On the page:** `GameSession` passes the events to the map view. The 2D view ignores them for now.
@@ -54,7 +54,7 @@ This feeds the 3D view's `appearance` (spec D9): `walled` is the first piece of 
   - a GoTo of three steps;
   - a unit that boards a ship.
 
-If a later slice finds the patches already carry enough (a unit's id on both squares), P2 shrinks to the battle half.
+If a later slice finds the patches already carry enough (a unit's id on both tiles), P2 shrinks to the battle half.
 
 ---
 
@@ -107,10 +107,10 @@ and `frontend.js` grew by 1.7 KB. `packages/models-builtin` waits for its first 
 **Done:** `packages/map-3d/layouts`, tested by `tests/ui/groundLayouts.ts`. Beyond the tests below, it checks:
 - each grid's sizes;
 - that every corner is shared by four squares, or three hexes;
-- that 20,000 seeded points out to a thousand worlds away, and points on edges and corners, are each given a square whose
+- that 20,000 seeded points out to a thousand worlds away, and points on edges and corners, are each given a tile whose
   outline holds them.
 
-A point exactly on an edge goes to either square, whichever the rounding gives.
+A point exactly on an edge goes to either tile, whichever the rounding gives.
 
 - **What:** `GroundLayout` for `square`, `staggered-iso` and `hex-odd-r` (spec §3), with no three.js import.
 - **Tests:**
@@ -132,7 +132,7 @@ and a colour per terrain. It's built a few chunks a frame, from where the map is
   table in `packages/models-builtin/terrain.ts`.
 - **Tests:** `tests/ui/relief.ts` and `tests/ui/chunks.ts`.
 - **Colour:** one per terrain, blended by the same kernel as the height.
-- **Squares never seen:** as built here, flat at sea level and dark, under 1.4's cloud. Since #1393, the land seen
+- **Tiles never seen:** as built here, flat at sea level and dark, under 1.4's cloud. Since #1393, the land seen
   beside one carries on into it under the cloud, and comes down to sea level within 0.55 of its edge.
 - **Speed:** an 80×50 world builds in 250–370 ms, 17–25 ms a chunk. A frame builds chunks until 10 ms have gone. A
   chunk was built whole then, so in practice a frame built one; since 6.3 a chunk's made over several frames.
@@ -143,7 +143,7 @@ and a colour per terrain. It's built a few chunks a frame, from where the map is
   - the height function (spec §4.1), with relief profiles from the built-in set's terrain table;
   - chunks;
   - wrapped copies;
-  - unseen squares flat, under a plain cover.
+  - unseen tiles flat, under a plain cover.
 - **Colour:** flat, one per terrain (no textures yet).
 - **The debug page:** `?3d=1&debug=1`, with fixed seeds, saved camera positions and a stats overlay (spec §12), for
   screenshots at this slice and every one after.
@@ -154,7 +154,7 @@ and a colour per terrain. It's built a few chunks a frame, from where the map is
 
 **Done:** `dist/map3d-debug.html`, served beside the scripts (open it as `/dist/map3d-debug.html`), and published with
 them. A form on the page sets `grid`, `width` and `height` (up to 160), `seed` and `seen` (0 to 1). The arrow keys move
-the square it's centred on, which the address keeps as `x` and `y`, so a reload or a link shows the same place.
+the tile it's centred on, which the address keeps as `x` and `y`, so a reload or a link shows the same place.
 Building another world from the form starts it in the middle again.
 - **Code:** `packages/map-3d/debug`: the page, its script, its options, and `generateWorld.ts`. That makes a world with
   about two fifths land, ice at the poles, hills, mountains, rivers, and terrain by latitude and wetness. It isn't the
@@ -165,7 +165,7 @@ Building another world from the form starts it in the middle again.
 - **What:** a page that builds a generated world on any grid (`square`, `staggered-iso`, `hex-odd-r`), with no game,
   from a seed and a size in its address, and draws it with the 3D map. It's for screenshots and for trying the grids a
   game can't start on yet (the isometric grid needs Civ2's art to start a game).
-- **It has:** the stats overlay, and every square seen, or as much as asked, round the world's middle.
+- **It has:** the stats overlay, and every tile seen, or as much as asked, round the world's middle.
 - **It doesn't:** start the game's worker, or load the 2D art.
 
 ### 1.2 Camera
@@ -175,7 +175,7 @@ Building another world from the form starts it in the middle again.
   (not offered yet: no key or menu chooses one), a ray from the screen to the ground, and dragging that keeps the ground
   under the pointer. Tested at every yaw and pitch by `tests/ui/orbit.ts`.
 - **What the view does:**
-  - centring on a square glides the camera there: at once the first time, as a game starts or loads, anywhere
+  - centring on a tile glides the camera there: at once the first time, as a game starts or loads, anywhere
     further than about the camera sees round its focus, and under reduced motion;
   - the camera stops at the poles when the player asks the map to (`lockVerticalEdges`);
   - it follows the land's height under the focus, eased, so it doesn't jolt over hills;
@@ -219,21 +219,21 @@ Building another world from the form starts it in the middle again.
   colours, the active unit if it's in the stack or else the best defender, with a pennant giving the stack's size, and
   a ring under the active unit. `t` hides all but the active unit. Colours are the civilization's `colors` attribute.
   The debug page puts seeded cities and units on its world.
-- **What's on the screen:** `isVisible` projects a square's middle to the screen, `margin` squares and half a square in
+- **What's on the screen:** `isVisible` projects a tile's middle to the screen, `margin` tiles and half a tile in
   from its edges, and not under what floats over the map (`measureCovered`), so the game brings the active unit into
   view as on the 2D map.
 - **Clicks, held presses and right-clicks** do what they do on the 2D map, through the page's own handling
   (`packages/game/lib/mapSquares.ts`, which `GamePortal` uses too): open a city, choose among the player's units there,
-  or centre on the square; the unit's menu; and choosing a square for a long-range order.
-- **Tooltips:** the mouse resting on a square opens its tooltip, or its city's, after a moment, as on the 2D map, through
+  or centre on the tile; the unit's menu; and choosing a tile for a long-range order.
+- **Tooltips:** the mouse resting on a tile opens its tooltip, or its city's, after a moment, as on the 2D map, through
   the page's own; a key, a press, the camera moving or the other players' turns close it.
-- **Banners:** a city's banner takes clicks and hovers of its own, as it hangs past its square on the 2D map (spec
+- **Banners:** a city's banner takes clicks and hovers of its own, as it hangs past its tile on the 2D map (spec
   §7.5, "As built, second part").
 - **Waiting for the next turn** (`setWaiting`): no tooltip opens, and an open one goes, as on the 2D map. The 2D map
   has no cursor or dimming of its own for it: the page's banner saying who it's waiting for shows over either map.
 
 - **What:**
-  - a ray to what's shown, then to a square: the land, or the water's surface where the land is below it (spec §9.2);
+  - a ray to what's shown, then to a tile: the land, or the water's surface where the land is below it (spec §9.2);
   - clicks, long presses and target picking;
   - hover tooltips with the 2D map's content;
   - `isVisible` with covered rectangles;
@@ -243,7 +243,7 @@ Building another world from the form starts it in the middle again.
     and each chunk keeps both, so pressing it again only swaps them, till what's laid on it or the land near it
     changes.
 - **Tests:** picking at every yaw and pitch over a known height function, the sea at 0 and a lake at its own height,
-  including a square under water at a low pitch.
+  including a tile under water at a low pitch.
 - **Done when:** a whole turn can be played by mouse and keyboard, with units and cities drawn as plain markers.
 
 ### 1.4 Water, light and sky
@@ -255,8 +255,8 @@ Building another world from the form starts it in the middle again.
   meets the land, the sky in it at a low angle, and the sun's glint.
 - **Shadows:** the sun casts one shadow map, fitted round what the camera sees as it moves, turns and zooms (#1424).
   The land shadows itself, and markers cast shadows on it.
-- **Cloud** over the squares never seen (§4.5): a layer just over the land, reading which points are unseen from the
-  same texture, softened over a short edge and broken up by noise. No water is drawn under it. A square seen clears its
+- **Cloud** over the tiles never seen (§4.5): a layer just over the land, reading which points are unseen from the
+  same texture, softened over a short edge and broken up by noise. No water is drawn under it. A tile seen clears its
   cloud over half a second, or at once under reduced motion (spec §4.5, "As built").
 - **Waves and surf** (#1365): the sea's normals move with the wind, swell out at sea and chop nearer the land, and
   surf rolls in to the shore, drawn again at the idle rate while any sea's near and in sight (spec §4.4).
@@ -291,9 +291,9 @@ Building another world from the form starts it in the middle again.
 ### 1.5 The minimap's view outline
 
 **Done:** `packages/map-3d/minimap/Minimap3D.ts`, the 3D map's own overview on the page's minimap canvas, drawn on the
-ground rather than the grid: each square is its outline (`GroundLayout`) in its terrain's colour, so one overview serves
+ground rather than the grid: each tile is its outline (`GroundLayout`) in its terrain's colour, so one overview serves
 every grid. Dots for cities and stacks in their owners' colours, the unit awaiting orders, and the four-sided patch of
-ground the camera sees at each copy the overview shows. A click moves the camera there. Drawn again only when squares
+ground the camera sees at each copy the overview shows. A click moves the camera there. Drawn again only when tiles
 change, and its patch each frame the camera moves. Tested by `tests/ui/minimap3d.ts`.
 
 - **What:**
@@ -364,7 +364,7 @@ Epic's UE4 skeleton or only match its bone names.
   - The debug page lays out every unit type with `?gallery=1`, every special with `?specials=1`, and fortresses,
     airbases, mines and farms with `?improvements=1` (#1335), with bridges over rivers among them, and a river
     falling from mountains, white where it's steepest.
-  - With `?yields=1` it shows what each square yields, made up by its terrain, with numbers of every size among
+  - With `?yields=1` it shows what each tile yields, made up by its terrain, with numbers of every size among
     them; `y` shows and hides them, as in a game (#1463).
 - **Facing:** a unit faces the way it last moved, or attacked, from the map's events (P2), and a defender faces its
   attacker.
@@ -388,7 +388,7 @@ and the library lists them with their licence and credit. Still to do:
 - **Textures:** KTX2.
 
 **Third part, drawing them: done.** Units are drawn twice life size, as a tabletop game's figures are, with 0 A.D.'s
-riders and chariot at three-quarters of its scale, and a click on a unit's figures picks its square, not the ground
+riders and chariot at three-quarters of its scale, and a click on a unit's figures picks its tile, not the ground
 behind them. An aircraft drawn with a model flies over its stand, as the built-in set's do. A dark owner's colour is
 lightened on a model so its shading shows, and a model's parts are drawn from both sides where its file says.
 
@@ -432,7 +432,7 @@ band along a hull, the wingtips). Still to do:
 - **Clips, seventh part: done.** The Paratroopers sway under their canopies, swing as they move, fire their SMGs from
   the hip, three bullets from half a second into their fight (only the first, attacking and losing), and go limp in
   the harness, with their own clips, made in their set (civ-clone/models-realistic-by#26). Their swing takes a second,
-  so a walk from square to square across their sides ends upright (civ-clone/models-realistic-by#27).
+  so a walk from tile to tile across their sides ends upright (civ-clone/models-realistic-by#27).
 - **Clips, eighth part: done.** The Cavalry stand, trot, slash with their sabres, the blow landing 0.55 s into their
   fight, as their clip's `strikes` say, and go over with their horses, with their own clips, made in their set
   (civ-clone/models-realistic-cc0#45). Horse and rider are one figure, which needed nothing here.
@@ -466,7 +466,7 @@ band along a hull, the wingtips). Still to do:
 
 ### 2.3 Pacing and moves (needs P2)
 
-**First part, walks: done** (spec §8.2, "As built"). Units walk from square to square over the land, a GoTo's steps as
+**First part, walks: done** (spec §8.2, "As built"). Units walk from tile to tile over the land, a GoTo's steps as
 one walk, by the clock. Other players' units walk only on the screen, twice as fast. Long walks hurry. Units stepping
 together, as a ship and its cargo, walk as one.
 
@@ -478,7 +478,7 @@ whether other players' units are shown moving.
 
 **Fourth part, paths: done.** Aircraft fly an arc, climbing off their stands and landing at the walk's end. Ships sit
 in rings of ripples out at sea, and leave a wake of foam as they sail, spreading out in a V and thinning away. Walks
-follow roads as they wind (3.4), from one square's middle along its half to the edge, and on along the next's.
+follow roads as they wind (3.4), from one tile's middle along its half to the edge, and on along the next's.
 
 - **What:**
   - the shown state and held patches (spec §8.2);
@@ -491,9 +491,9 @@ follow roads as they wind (3.4), from one square's middle along its half to the 
 
 ### 2.4 Battles
 
-**First part, the fight: done** (spec §8.2, "As built"). The attacker lunges to the edge of the square it attacks
+**First part, the fight: done** (spec §8.2, "As built"). The attacker lunges to the edge of the tile it attacks
 and goes back, or fades away there if it lost; the loser fades away where it stood, its stack with it. Till the blow,
-the square attacked shows what was on it. Battles at one square are fought together; a unit attacking again, or
+the tile attacked shows what was on it. Battles at one tile are fought together; a unit attacking again, or
 attacked as it lunges, waits for its last. Rivals' battles that come together in a burst are each shown. The ring and
 the camera wait for a battle the active unit fought with its last move.
 
@@ -522,7 +522,7 @@ archers loose their arrows. Those on horseback still charge (#1453). That's for 
 their own: the realistic sets' have theirs.
 
 **Eighth part, a battle lit with less motion: done** (spec §8.2, "Lit with less motion"). With less motion asked for,
-a battle that would have been fought lights the square attacked once, a soft warm band coming up and going over about a
+a battle that would have been fought lights the tile attacked once, a soft warm band coming up and going over about a
 second, with no blinking, rather than nothing at all. A series of battles there keeps it lit, coming up again smoothly
 rather than dimming away, and the pointer's band gives way to it (#1458). It's drawn in two tones, a dark red edge and a
 light orange line within, so it's seen by its lightness on light land and dark (#1457), and fainter through trees and
@@ -553,9 +553,9 @@ waits till it's drawn (#1403). Still to do: a submarine's torpedo, Civ2's rounds
 | 3.2 | Vegetation: scatter tables, Poisson spacing, instancing per chunk, impostors, wind; forest, jungle and swamp first. |
 | 3.3 | Rivers: splines, channels cut into the land, flowing water. |
 | 3.4 | Improvements: roads, railroads, irrigation and Farmland, mines, Fortress and Airbase, pollution and fallout; specials and huts. |
-| 3.5 | Clouds over unseen squares, which clear when a square is seen. Squares not in sight are dimmed under rules that say. Grid lines and the hover highlight. |
+| 3.5 | Clouds over unseen tiles, which clear when a tile is seen. Tiles not in sight are dimmed under rules that say. Grid lines and the hover highlight. |
 
-**3.1, first part: done.** The surfaces' detail (spec §4.3): each terrain has a surface (grass, plains, sand, rock, snow, forest floor, mud, tundra), blended across squares as its colour is, and drawn as a texture made by code over the land's colour, with its bumps and roughness, tiling with the world. Rock on steep slopes, snow on the tallest peaks, more towards the poles, and wet ground at the waterline: done too. Rock mapped from three sides: done too. Laid flat, the tenth of rock's texture stretched most was stretched 1.6 times or more, up to 2.3 on mountains' steepest sides, so its cracks ran down them as streaks; laid from three sides, that tenth is about 1.35, never more than 1.73, on a slope facing a corner, and as rugged where they blend, though gentler rock stretches a little more (spec §4.3).
+**3.1, first part: done.** The surfaces' detail (spec §4.3): each terrain has a surface (grass, plains, sand, rock, snow, forest floor, mud, tundra), blended across tiles as its colour is, and drawn as a texture made by code over the land's colour, with its bumps and roughness, tiling with the world. Rock on steep slopes, snow on the tallest peaks, more towards the poles, and wet ground at the waterline: done too. Rock mapped from three sides: done too. Laid flat, the tenth of rock's texture stretched most was stretched 1.6 times or more, up to 2.3 on mountains' steepest sides, so its cracks ran down them as streaks; laid from three sides, that tenth is about 1.35, never more than 1.73, on a slope facing a corner, and as rugged where they blend, though gentler rock stretches a little more (spec §4.3).
 
 **Ranges: done.** Mountains side by side are joined, as Civ1 joins them (spec §4.1): a ridge runs from each peak to
 its neighbour's, across an edge or a corner, dipping to a saddle between them, so a chain of mountains is a range and
@@ -565,7 +565,7 @@ a block of them a massif, not a grid of cones. Hills already run into one anothe
 top about 0.85), so Civ2's rivers rush white down them and mountains stand over the land round them (spec §4.1). The
 snowline rose with them, so about as many peaks are capped as before (spec §4.3). A unit's stand stands on the highest
 of the land under it, so it's never sunk into a peak, and a unit hidden behind a mountain isn't picked through it.
-A mountain beside a square never seen no longer stands over the cloud there as a sheer wall: the land seen carries on
+A mountain beside a tile never seen no longer stands over the cloud there as a sheer wall: the land seen carries on
 under the cloud, as it's blended (#1393, spec §4.1). Still to do: what stands on a mountain sits on its summit
 (#1397); and roads and railroads climb over its top (#1383).
 
@@ -576,10 +576,10 @@ under the cloud, as it's blended (#1393, spec §4.1). Still to do: what stands o
 
 Plants are scattered by seed, each where it has room. They stay clear of a unit's stand, roads, mines, huts and specials, and off a city's lot and cleared ground (fields, a fortress, an airbase). A tree is a handful of low-sided shapes. Since #1335, a set of models may draw them instead (`names.plant`, spec §5.1, §10): 0 A.D.'s pine, beech, teak, date palm and dead tree ship with civ-clone/models-0ad, a chunk's of each model instanced in one draw call a part at each copy of the world. Still to do in 3.2: impostors at a distance, and wind.
 
-**Woods: done.** Forest, jungle and swamp grow as one canopy across their squares, as Civ1's forests run together (spec §5.1): trees stand at the points of a lattice over the whole ground, whole across the edge to the same woods and thinning to a fringe at the edge to other ground, so a forest is a wood rather than a clump on each square. Since #1363, woods are dense: trees about 0.17 apart, about 25 to a whole square, with undergrowth under them and low cover in the clearing a unit stands in, trees growing smaller towards it; and far chunks draw fewer of a set's trees. Trees grow in stands, patches of a kind or two by latitude: firs and pines towards the poles, oaks, beeches and birches towards the equator, tall tropical trees, palms and bananas in jungles. Each kind is drawn by 0 A.D.'s own tree since civ-clone/models-0ad#9: a fir, a large oak, a holm oak, a beech as birch, a tropical tree and a banana, beside the pine, teak, date palm and dead tree.
+**Woods: done.** Forest, jungle and swamp grow as one canopy across their tiles, as Civ1's forests run together (spec §5.1): trees stand at the points of a lattice over the whole ground, whole across the edge to the same woods and thinning to a fringe at the edge to other ground, so a forest is a wood rather than a clump on each tile. Since #1363, woods are dense: trees about 0.17 apart, about 25 to a whole tile, with undergrowth under them and low cover in the clearing a unit stands in, trees growing smaller towards it; and far chunks draw fewer of a set's trees. Trees grow in stands, patches of a kind or two by latitude: firs and pines towards the poles, oaks, beeches and birches towards the equator, tall tropical trees, palms and bananas in jungles. Each kind is drawn by 0 A.D.'s own tree since civ-clone/models-0ad#9: a fir, a large oak, a holm oak, a beech as birch, a tropical tree and a banana, beside the pine, teak, date palm and dead tree.
 
 **3.3, first part: done.** Rivers' courses and their channels (#1364, spec §5.3):
-- a river runs from each river square, Civ1's River terrain or Civ2's River feature on any land, to each neighbour
+- a river runs from each river tile, Civ1's River terrain or Civ2's River feature on any land, to each neighbour
   across an edge with a river, as the 2D map joins them, and on into the sea where it meets it. One with neither is a
   pool;
 - each course bends a little, its own way, and its channel is cut into the land, with wet, darker banks;
@@ -603,26 +603,26 @@ Still to do in 3.3: falls, which need a river's levels ordered downhill first (#
 **3.4, first part: done.** What's laid on the land is made by code (`packages/map-3d/overlay/`), one vertex-coloured mesh a chunk, so it costs a draw call a chunk (and one more for its smog, where it has any, since #1335):
 - roads and railroads are draped over the land, joined to their neighbours as the 2D map joins them, along the topology's directions, and at the nearest copy across the world's seams. Roads wind like country lanes, each half bowing its own way and meeting its neighbour's at the edge; railroads are straight;
 - irrigation and farmland are rows of crops with ditches; pollution is a dark smear (smog since #1335: a low,
-  see-through, sooty brown haze over the square, drawn after the sea, spec §5.4);
+  see-through, sooty brown haze over the tile, drawn after the sea, spec §5.4);
 - mines, fortresses, airbases, specials (`packages/models-builtin/specials.ts`, every feature Civ1 and Civ2 name) and huts are small solids, standing clear of a unit's stand. Since #1335, specials are big enough to be seen at play's zoom, their beasts made of parts as units are (spec §5.2);
-- a chunk's overlay is made again with its land, or when what's laid on a square in it or next to it changes. A unit moving changes nothing laid, so it remakes nothing, and a road built rebuilds no land. Chunks are made nearest the camera first;
+- a chunk's overlay is made again with its land, or when what's laid on a tile in it or next to it changes. A unit moving changes nothing laid, so it remakes nothing, and a road built rebuilds no land. Chunks are made nearest the camera first;
 - it's draped over the land as drawn (the chunks' flat triangles), so it never sinks into a hill, and read from the chunks' points, which also makes it cheap: about 15 ms a chunk on a populated world when it was first built, about 38 ms on a late Civ1 save by #1392. Since #1392, what's laid flat is cut along the land's cells, so it lies exactly its lift over the land between its points too, and its layers stay in order on steep land (spec §5.4);
-- a unit's stand is thick enough to stand over all of it, and fields fit inside their square, whether a square, a diamond or a hex;
-- a city's lot has nothing laid on it, as the 2D map's city covers its square;
-- a square's mine, specials and hut each claim a spot clear of its roads, a fortress's walls, an airbase's runway and each other, and plants keep clear of all of them. Specials, since #1335, take the most room there is inside their square, from 0.2 down to 0.1, and are drawn to fit. Where there isn't room for that (roads all eight ways, or inside a fortress's walls), each takes the spot with the most;
-- a chunk's overlay is made a few squares a frame within the frame's budget, so no frame waits on a busy chunk. A square changed before its chunk's make reaches it is read when it gets there, without beginning again;
-- with the view stopped at the poles of a world that wraps over them, a first or last row's overlay that reaches past a pole is drawn a period round too, clipped there, where the land between the far row's squares is its own.
+- a unit's stand is thick enough to stand over all of it, and fields fit inside their tile, whether a square, a diamond or a hex;
+- a city's lot has nothing laid on it, as the 2D map's city covers its tile;
+- a tile's mine, specials and hut each claim a spot clear of its roads, a fortress's walls, an airbase's runway and each other, and plants keep clear of all of them. Specials, since #1335, take the most room there is inside their tile, from 0.2 down to 0.1, and are drawn to fit. Where there isn't room for that (roads all eight ways, or inside a fortress's walls), each takes the spot with the most;
+- a chunk's overlay is made a few tiles a frame within the frame's budget, so no frame waits on a busy chunk. A tile changed before its chunk's make reaches it is read when it gets there, without beginning again;
+- with the view stopped at the poles of a world that wraps over them, a first or last row's overlay that reaches past a pole is drawn a period round too, clipped there, where the land between the far row's tiles is its own.
 
 Since #1335, farms have their buildings, mines their headframes and tunnels, fortresses walls with merlons, towers and gates where their roads leave, and airbases a marked runway, a hangar and a control tower (spec §5.4). Still to do in 3.4: improvements as models from a hosted set.
 
-**3.5, first part, the square under the pointer: done** (spec §4.6, "As built"). The square the mouse rests on is lit at once: a soft band of warm light inside its outline, brightest at the edge, laid over the land and what lies flat on it. Still to do in 3.5: grid lines as an option, the squares a city works lit while its map shows, and squares not in sight dimmed, once a rule set tells them from those seen before (Civ1's and Civ2's don't).
+**3.5, first part, the tile under the pointer: done** (spec §4.6, "As built"). The tile the mouse rests on is lit at once: a soft band of warm light inside its outline, brightest at the edge, laid over the land and what lies flat on it. Still to do in 3.5: grid lines as an option, the tiles a city works lit while its map shows, and tiles not in sight dimmed, once a rule set tells them from those seen before (Civ1's and Civ2's don't).
 
-**3.5, second part, grid lines: done** (spec §4.6, "As built, grid lines"). An option, off as it comes: a thin dark line along every square's outline on every grid, drawn as the land's own chunks again with a shader that finds each point's nearest edge, so it costs nothing to make and follows the land exactly, faded as squares get small on the screen. Still to do in 3.5: squares not in sight dimmed, once a rule set tells them apart.
+**3.5, second part, grid lines: done** (spec §4.6, "As built, grid lines"). An option, off as it comes: a thin dark line along every tile's outline on every grid, drawn as the land's own chunks again with a shader that finds each point's nearest edge, so it costs nothing to make and follows the land exactly, faded as tiles get small on the screen. Still to do in 3.5: tiles not in sight dimmed, once a rule set tells them apart.
 
-**3.5, the squares a city works: done** (spec §4.6, "As built, the squares a city works"). Lit on the map while the
+**3.5, the tiles a city works: done** (spec §4.6, "As built, the tiles a city works"). Lit on the map while the
 city's screen is open, they'd be hidden by it: the Modern city screen covers 90% of the map, and the Classic one all of
 it. So they're lit while the mouse rests on one of the player's own cities, or its banner, as its tooltip would open: a
-band in two tones of blue on each, the city's own square among them, and what each of them yields it, with its screen
+band in two tones of blue on each, the city's own tile among them, and what each of them yields it, with its screen
 opened onto the map too. The new interface's city screen now opens onto the map, which brings its city into view there
 (#1444, spec §2.2, "As built, the city screen opened onto the map"); the classic screen still covers it.
 
@@ -655,13 +655,13 @@ model, as it does a unit's. What's left is drawing them (4.2, 5.1, 5.2).
 - **What:** the area, streets, lots, growth and modernising, as pure functions with tests (spec §7.2), drawn as plain
   blocks first.
 
-**First part, the city's own square: done** (spec §7.2, "As built"). A city is laid with the land round a paved plaza,
+**First part, the city's own tile: done** (spec §7.2, "As built"). A city is laid with the land round a paved plaza,
 with streets out to the roads that come in and to its quay, and houses lining them on lots that fill in as it grows,
 seeded from the city, so it keeps its buildings as it grows. They stand inside its walls, clear of a unit in front.
 Its marker keeps its name (and kept its walls, a ring, till 4.2's second part laid them with the land).
 
-**Second part, neighbouring squares: done** (spec §7.2, "As built"). From size 4, a city's houses spill onto the squares
-round it, further each size up to 15, lining the roads into town and thinning outward. Each square lays them itself,
+**Second part, neighbouring tiles: done** (spec §7.2, "As built"). From size 4, a city's houses spill onto the tiles
+round it, further each size up to 15, lining the roads into town and thinning outward. Each tile lays them itself,
 from the city beside it, on land that isn't the sea, mountains, a mine, a fortress or an airbase. Fields give way to
 them, and trees keep clear.
 
@@ -670,7 +670,7 @@ towards its walls between its streets, each gently bent, the same at every size.
 side of its streets and lanes, their fronts a little back from the edge, facing them, and the rest behind them face
 the plaza.
 
-Still to do: worked squares further out, lanes following the land, and modernising a few lots at a time (eras are
+Still to do: worked tiles further out, lanes following the land, and modernising a few lots at a time (eras are
 4.2's).
 
 ### 4.2 The building kit
@@ -685,7 +685,7 @@ Still to do: worked squares further out, lanes following the land, and modernisi
 
 **First part, a look for each era: done** (spec §7.3, "As built"). A city's buildings stand in its owner's age, a
 rival's too, on the same lots in every era: huts, whitewash and terracotta, timber gables, ochre stucco, brick
-terraces, concrete blocks. Its suburbs on its neighbours' squares go with it. With no age, they're as they were.
+terraces, concrete blocks. Its suburbs on its neighbours' tiles go with it. With no age, they're as they were.
 
 **Second part, walls with gates: done** (spec §7.3, "As built"). A walled city's walls stand round its buildings,
 your own and rivals' alike, laid with the land: stone lengths that step with the ground under merlons, round towers
@@ -715,10 +715,10 @@ Library and the rest, which have no outline of their own at this size yet), and 
 - **What:**
   - city banners on the overlay canvas, by depth, stacked where they overlap, as the 2D map stacks them;
   - disorder, celebration, captured and destroyed;
-  - yields over squares (`y`).
+  - yields over tiles (`y`).
 
 **Banners, first part (drawing): done** (spec §7.5, "As built"). The interface's own banners, as the 2D map draws
-them, painted by the page one city at a time and hung below each city's square on a canvas over the map, the lowest
+them, painted by the page one city at a time and hung below each city's tile on a canvas over the map, the lowest
 on the screen over the rest, at every copy of the world in sight. Hidden with the units and, where they give way to
 them, with the yields.
 
@@ -737,25 +737,25 @@ houses and apart from each other: your own cities, as only those say they're cel
 disorder. Still, as smog is.
 
 **States, third part, captured: done** (spec §7.4, #1430). A city captured keeps its buildings and the houses it's
-spread round it, and changes colours: its town is laid from its square, which a city never leaves, not its id. A
+spread round it, and changes colours: its town is laid from its tile, which a city never leaves, not its id. A
 rival's city reaches the page as a stand-in with an id of its own, so its id changes as it's taken from or by the
 player. Every city's town was laid out afresh, once, as this shipped.
 
-**Yields (`y`): done.** What each square yields stands in the world over its middle, as strategy maps show it, rather
+**Yields (`y`): done.** What each tile yields stands in the world over its middle, as strategy maps show it, rather
 than on the screen: a token for each kind, and how many (#1463).
 - **Laid out** as one token for each kind it yields, in the 2D map's order, two to a row, so three kinds are two over
   one, with a number at its foot where there's more than one of it (`YIELD_REPEATS`): the 2D map's row of the same
-  icon over and over, three or four to a square, hid the land it described over a city's 21 squares. The block fits
-  the circle inside the square, so it stays within the square from above however the camera's turned, and is fitted
-  as if it were always two kinds wide and two rows down, so tokens are one size on squares of up to four kinds whose
+  icon over and over, three or four to a tile, hid the land it described over a city's 21 tiles. The block fits
+  the circle inside the tile, so it stays within the tile from above however the camera's turned, and is fitted
+  as if it were always two kinds wide and two rows down, so tokens are one size on tiles of up to four kinds whose
   numbers have one digit, and smaller only past that (`packages/map-3d/yields.ts`). The lower the camera looks, the
-  smaller the blocks are (by the sine of its pitch), so they still fit their squares.
+  smaller the blocks are (by the sine of its pitch), so they still fit their tiles.
 - **Drawn** as one instance each, a token or a digit, of a quad that faces the camera, upright on the screen, its size
-  in the world's units, so they shrink with distance as the land does, down to dots far out, on every square in sight,
+  in the world's units, so they shrink with distance as the land does, down to dots far out, on every tile in sight,
   at every copy of the world (`packages/map-3d/yieldIcons.ts`). One draw call for each copy, faded by the haze.
 - **Hidden** by what's in front, as the land is, but drawn as if 0.6 nearer the camera than they are, so what stands on
-  their own square (its trees, its unit, its city) and its slope don't bury them. That depth is one for everything on
-  a square, taken from where its block stands, so a number is always drawn over its token.
+  their own tile (its trees, its unit, its city) and its slope don't bury them. That depth is one for everything on
+  a tile, taken from where its block stands, so a number is always drawn over its token.
 - **The art** is drawn in code for every kind the interface has an icon for (`packages/client/lib/drawnIcons.ts`:
   a pale sheaf for food, a steel shield for production, a pair of orange arrows for trade, and the rest), and for the
   digits (`packages/map-3d/yieldArt.ts`), each told apart by its outline before its colour, drawn 96 px
@@ -766,14 +766,14 @@ than on the screen: a token for each kind, and how many (#1463).
   kinds' order, so it's drawn again only when a kind or a digit comes or goes. While the 3D map is in use, every
   screen draws the same icons (docs/asset-system.md, "Icons drawn in code"). Tokens lit by the scene, from a set of
   models, are a follow-up (#1700).
-- **Cost:** each square's tokens are laid out once and kept until its land or yields change, so drawing them again after
+- **Cost:** each tile's tokens are laid out once and kept until its land or yields change, so drawing them again after
   a change costs well under 1 ms on an explored 80×50 world. The first time they're shown, laying them all out takes
   about 16 ms.
 
 **M4 is done when** every row of spec §11 is in the 3D view but one: changing the art mid-game, which comes with model
 sets in 6.4.
 
-**That's met** (#1418, civil disorder the last row). Still to do in M4: 4.0's ages, 4.1's worked squares further out,
+**That's met** (#1418, civil disorder the last row). Still to do in M4: 4.0's ages, 4.1's worked tiles further out,
 side streets, eras and modernising, 4.2's building kit, and 4.3's destroyed state and fading the banners hidden behind
 the land.
 
@@ -789,7 +789,7 @@ the land.
   - never on water unless the Wonder's site is `harbour`;
   - your own cities' Wonders; rivals' follow (D9).
 - **As built (2026-11-30):** spec §7.6's "As built (5.1)". The policy, the built-in set's site table and the ground
-  cleared, with one plain placeholder on each Wonder's square on land (`test:wonderSites`). A Wonder's square hangs only
+  cleared, with one plain placeholder on each Wonder's tile on land (`test:wonderSites`). A Wonder's tile hangs only
   on the world, not on what the page remembers, and fields give way to it. The Wonders at sea and the Great Wall's run
   are 5.2's.
 
