@@ -23,7 +23,7 @@
   // Over the map, a thin bar in the panels' light edge, with no track of its own.
   scrollbar-color: var(--ui-bevel-light) transparent;
   scrollbar-width: thin;
-  width: 12em;
+  width: var(--sidebar-width, 12em);
 
   // Where `scrollbar-color` isn't supported (Safari).
   &::-webkit-scrollbar {
