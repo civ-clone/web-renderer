@@ -6,6 +6,7 @@ import { workerRules } from '../workerRules';
 import {
   ForeignValue,
   contributedForeignCityFields,
+  foreignReader,
   plainData,
 } from '../contributions';
 import { instance as cityGrowthRegistryInstance } from '@civ-clone/core-city-growth/CityGrowthRegistry';
@@ -104,11 +105,11 @@ export class City extends DataObject {
   //  when read until it is read again. `contribute` has refused a key the city has already. A plugin's failure to say
   //  is its own: the field shows what it last did (nothing, the first time), and the city goes on being sent.
   #setContributed(city: CoreCity): void {
-    Object.entries(contributedForeignCityFields()).forEach(([key, valueOf]) => {
+    Object.entries(contributedForeignCityFields()).forEach(([key, field]) => {
       let value: ForeignValue = this.#contributed.get(key) ?? null;
 
       try {
-        value = plainData(valueOf(city));
+        value = plainData(foreignReader(field)(city));
       } catch (error) {
         console.error(
           `A plugin couldn't say what '${key}' another player's city shows:`,

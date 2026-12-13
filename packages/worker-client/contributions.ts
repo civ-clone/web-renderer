@@ -6,6 +6,7 @@
 //  citizens' moods, the rating) stay the set's.
 
 import City from '@civ-clone/core-city/City';
+import type Player from '@civ-clone/core-player/Player';
 import type Game from '@civ-clone/core-game/Game';
 import type { ActionHandler } from './Client/actions/ActionContext';
 // Read when a plugin contributes, never as this is imported: each of these imports this.
@@ -31,10 +32,49 @@ export type ForeignValue =
   | ForeignValue[]
   | { [key: string]: ForeignValue };
 
-/** What another player's city shows of the plugin: each key's value, read whenever the player is sent the city. */
-export type ForeignCityFields = {
-  [key: string]: (city: City) => ForeignValue;
+/**
+ * Who another player's city is being sent to, for a field narrowed for each player (`ForeignCityField.forViewer`):
+ *  whether they have seen the tile at `x`, `y`, and whether a player is one of theirs.
+ */
+export type ForeignViewer = {
+  seen(x: number, y: number): boolean;
+  owns(player: Player): boolean;
 };
+
+/**
+ * What another player's city shows of one key: its value, read whenever the player is sent the city, as last seen; or
+ *  that, with what each player it's sent to may know of it (`forViewer`), as the value read is shared by every player
+ *  the city is sent to. A rival's territory, say, only on the tiles the player has seen.
+ */
+export type ForeignCityField =
+  | ((city: City) => ForeignValue)
+  | {
+      read: (city: City) => ForeignValue;
+      forViewer?: (value: ForeignValue, viewer: ForeignViewer) => ForeignValue;
+      /**
+       * Whether the value, as read, says something of the tile at `x`, `y`: a player who comes to see that tile is sent
+       *  the city again, so what `forViewer` now lets them know of it reaches them without waiting for the city to
+       *  change. A rival's territory holding the tile, say.
+       */
+      onTile?: (value: ForeignValue, x: number, y: number) => boolean;
+    };
+
+/** A narrowed field's narrowing, and what says which tiles it's about. */
+export type ForeignNarrowing = {
+  forViewer: (value: ForeignValue, viewer: ForeignViewer) => ForeignValue;
+  onTile?: (value: ForeignValue, x: number, y: number) => boolean;
+};
+
+/** What another player's city shows of the plugin, by key. */
+export type ForeignCityFields = {
+  [key: string]: ForeignCityField;
+};
+
+/** How a field's value is read of a city. */
+export const foreignReader = (
+  field: ForeignCityField
+): ((city: City) => ForeignValue) =>
+  typeof field === 'function' ? field : field.read;
 
 export type Contribution = {
   /**
@@ -77,6 +117,9 @@ export type CivilopediaItem = {
 };
 
 const contributed = new Map<string, Contribution>();
+
+// The narrowed fields (`contributedForeignCityNarrowing`), made when first asked for after a change.
+let narrowing: ReadonlyMap<string, ForeignNarrowing> | null = null;
 
 // The actions the client acts on by name before any handler is asked (`dispatchAction` in `Client/handleAction.ts`).
 const byName = ['EndTurn', 'OpenTalks', 'ReassignWorkers', 'RenameCity'];
@@ -256,9 +299,29 @@ export const contribute = (name: string, given: Contribution): void => {
       );
     }
 
-    if (typeof valueOf !== 'function') {
+    const field = valueOf as unknown;
+
+    if (
+      typeof field !== 'function' &&
+      (field === null ||
+        typeof field !== 'object' ||
+        typeof (field as { read?: unknown }).read !== 'function')
+    ) {
       throw new TypeError(
         `${name} has nothing to read '${key}' of another player's city with.`
+      );
+    }
+
+    if (
+      typeof field === 'object' &&
+      ['forViewer', 'onTile'].some(
+        (option) =>
+          (field as Record<string, unknown>)[option] !== undefined &&
+          typeof (field as Record<string, unknown>)[option] !== 'function'
+      )
+    ) {
+      throw new TypeError(
+        `${name} can't narrow '${key}' of another player's city for each player with what isn't a function.`
       );
     }
 
@@ -296,13 +359,17 @@ export const contribute = (name: string, given: Contribution): void => {
   });
 
   contributed.set(name, Object.freeze(contribution));
+  narrowing = null;
 };
 
 /** What every plugin brought, in the order they were loaded. */
 export const contributions = (): Contribution[] => [...contributed.values()];
 
 /** Forgets every contribution: for a test that loads more than one game in one process. */
-export const clearContributions = (): void => contributed.clear();
+export const clearContributions = (): void => {
+  contributed.clear();
+  narrowing = null;
+};
 
 /** The plugins' own player actions and what acts on each. */
 export const contributedActionHandlers = (): [
@@ -395,6 +462,22 @@ export const contributedForeignCityFields = (): ForeignCityFields =>
     {},
     ...contributions().map(({ foreign }) => foreign?.City ?? {})
   );
+
+/**
+ * What another player's city shows of the plugins narrowed for each player it's sent to, by key: made once for what's
+ *  been contributed, the same map until a plugin contributes or the contributions are cleared.
+ */
+export const contributedForeignCityNarrowing = (): ReadonlyMap<
+  string,
+  ForeignNarrowing
+> =>
+  (narrowing ??= new Map(
+    Object.entries(contributedForeignCityFields()).flatMap(([key, field]) =>
+      typeof field === 'function' || field.forViewer === undefined
+        ? []
+        : [[key, { forViewer: field.forViewer, onTile: field.onTile }] as const]
+    )
+  ));
 
 /** What only a city's own player is sent of it, of every plugin's. */
 export const contributedOwnerOnlyCityKeys = (): string[] => [

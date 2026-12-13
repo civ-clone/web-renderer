@@ -32,6 +32,7 @@ import {
   Contribution,
   clearContributions,
   contribute,
+  contributedForeignCityNarrowing,
   contributions,
 } from '@civ-clone/ui-worker-client/contributions';
 import civilopediaData from '@civ-clone/ui-worker-client/lib/civilopedia';
@@ -54,6 +55,14 @@ import Notification from '@civ-clone/ui-protocol/Notification';
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import UnknownCity from '@civ-clone/ui-worker-client/UnknownObjects/City';
+import ActionsState from '@civ-clone/ui-worker-client/Client/ActionsState';
+import PlayerPatches from '@civ-clone/ui-worker-client/Client/PlayerPatches';
+import { makeDataFilter } from '@civ-clone/ui-worker-client/Client/visibilityFilter';
+import { stubView } from './lib/view';
+import DataObject from '@civ-clone/core-data-object/DataObject';
+import { unknownCityOf } from '@civ-clone/ui-worker-client/Client/standIns';
+import foreignForViewer from '@civ-clone/ui-worker-client/Client/foreignForViewer';
+import { registerPatchEvents } from '@civ-clone/ui-worker-client/Client/events/patchEvents';
 import { cityInFull } from '@civ-clone/ui-worker-client/Client/cityInFull';
 import World from '@civ-clone/core-world/World';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
@@ -873,7 +882,325 @@ const run = async (): Promise<void> => {
     );
   }
 
+  // A field narrowed for each player it's sent to (plugin-culture#4), as a rival's territory is to the tiles the player
+  //  has seen: the stand-in is one for every player, so two players sent the same city are each sent their own, through
+  //  the filter every client's payloads go through (a remote seat's, P2P, too), whether the city or its stand-in is
+  //  what's walked; and not kept on the stand-in, nor from one to the next. One whose narrowing fails is sent nothing.
+  {
+    const land = [
+        { x: 9, y: 10 },
+        { x: 10, y: 10 },
+        { x: 11, y: 10 },
+      ],
+      viewSeeing = (...seen: { x: number; y: number }[]) =>
+        stubView(() => us!, {
+          getByTile: (tile: any) =>
+            seen.some(({ x, y }) => tile.x() === x && tile.y() === y)
+              ? {}
+              : null,
+        }),
+      west = viewSeeing({ x: 9, y: 10 }, { x: 10, y: 10 }),
+      east = viewSeeing({ x: 10, y: 10 }, { x: 11, y: 10 });
+
+    contribute('@civ-clone/ui-land-plugin', {
+      foreign: {
+        City: {
+          fixtureLand: {
+            read: () => land,
+            forViewer: (value, viewer) =>
+              (value as { x: number; y: number }[]).filter(({ x, y }) =>
+                viewer.seen(x, y)
+              ),
+            onTile: (value, x, y) =>
+              (value as { x: number; y: number }[]).some(
+                (tile) => tile.x === x && tile.y === y
+              ),
+          },
+          fixtureBroken: {
+            read: () => land,
+            forViewer: () => {
+              throw new Error('broken');
+            },
+          },
+        },
+      },
+    });
+
+    const sentTo = (view: ReturnType<typeof stubView>, walked: unknown) => {
+        // Walked as any payload is, from something that holds it.
+        class FixtureHolder extends DataObject {
+          constructor() {
+            super();
+            this.addKey('city' as keyof this);
+          }
+
+          city(): unknown {
+            return walked;
+          }
+        }
+
+        const { objects } = new FixtureHolder().toPlainObject(
+            makeDataFilter(() => view, new ActionsState())()
+          ) as unknown as { objects: Record<string, any> },
+          city = Object.values(objects).find((object) => object._ === 'City');
+
+        return [city?.fixtureLand, city?.fixtureBroken];
+      },
+      { error } = console;
+
+    console.error = () => undefined;
+
+    try {
+      const known = unknownCityOf(theirs);
+
+      known.update(theirs);
+
+      expect(
+        'two players sent the same city are each sent its field narrowed to what they have seen, the city or its stand-in walked',
+        [
+          sentTo(west, theirs),
+          sentTo(east, theirs),
+          sentTo(west, known),
+          sentTo(east, known),
+        ],
+        [
+          [land.slice(0, 2), null],
+          [land.slice(1), null],
+          [land.slice(0, 2), null],
+          [land.slice(1), null],
+        ]
+      );
+      expect(
+        "and the stand-in itself keeps the field as read, which the next player's is narrowed from",
+        [
+          known.toPlainObject().objects[known.id()].fixtureLand,
+          sentTo(west, theirs),
+        ],
+        [land, [land.slice(0, 2), null]]
+      );
+
+      // Sent narrowed however it's walked: called on with no filter too. Its keys, `in` and descriptors are the
+      //  stand-in's, with the narrowed values.
+      const forWest = foreignForViewer(known, west),
+        ownView = stubView(() => them!);
+
+      expect(
+        "narrowed for a player, it says so walked with no filter, and as it's looked at, and a player's own isn't narrowed",
+        [
+          forWest.toPlainObject().objects[known.id()].fixtureLand,
+          'fixtureLand' in forWest,
+          Reflect.ownKeys(forWest).includes('fixtureLand'),
+          (
+            Object.getOwnPropertyDescriptor(forWest, 'fixtureLand')!
+              .value as () => unknown
+          )(),
+          makeDataFilter(() => ownView, new ActionsState())()(
+            known as unknown as DataObject
+          ) === known,
+        ],
+        [land.slice(0, 2), true, true, land.slice(0, 2), true]
+      );
+
+      // A tile of the rival's territory a player comes to see: the city's sent again, with the tile, rather than once it
+      //  next changes; once a flush however many of its tiles they see. Not to a player who doesn't know where the city
+      //  is, though another was sent it: the stand-ins are every client's in the worker, each seat's in a network game.
+      const seat = (...knownTiles: { x: number; y: number }[]) => {
+          const seeing = [...knownTiles],
+            view = viewSeeing(),
+            listeners: ((...args: any[]) => void)[] = [],
+            sent: unknown[] = [];
+
+          Object.assign(view, {
+            tile: (tile: any) =>
+              seeing.some(({ x, y }) => tile.x() === x && tile.y() === y)
+                ? ({} as any)
+                : null,
+          });
+
+          const patches = Object.assign(
+            new PlayerPatches(
+              {
+                send: (channel: string, data: unknown) =>
+                  channel === 'gameDataPatch' && sent.push(...(data as [])),
+              } as any,
+              makeDataFilter(() => view, new ActionsState()),
+              new ActionsState(),
+              () => view
+            ),
+            { seenTile: () => {} }
+          );
+
+          registerPatchEvents(
+            {
+              on: (event: string, listener: (...args: any[]) => void) =>
+                event === 'player:visibility-changed' &&
+                listeners.push(listener),
+              off: () => {},
+            } as any,
+            {
+              view,
+              cities: { entries: () => [theirs], getByTile: () => null },
+              units: { getByTile: () => [] },
+              players: { entries: () => [] },
+              automation: { automatedTurn: () => true },
+              cityNews: { of: () => null },
+              dataFilter: makeDataFilter(() => view, new ActionsState()),
+              patches,
+            } as any
+          );
+
+          // The city's territory in each patch sent of it, once the tiles are seen and the queue flushed.
+          const reveal = (...tiles: { x: number; y: number }[]) => {
+            sent.length = 0;
+            tiles.forEach(({ x, y }) => {
+              seeing.push({ x, y });
+              listeners.forEach((listener) => listener(world.get(x, y), us));
+            });
+            patches.flush();
+
+            return sent.flatMap((patch) =>
+              Object.entries(patch as Record<string, any>)
+                .filter(([id]) => id === known.id())
+                .map(([, { value }]) => value.objects[known.id()].fixtureLand)
+            );
+          };
+
+          return Object.assign(reveal, { view });
+        },
+        seesCity = seat({ x: 9, y: 10 }, { x: 10, y: 10 }),
+        seesCityOnly = seat({ x: 10, y: 10 }),
+        neverSawCity = seat({ x: 9, y: 10 });
+
+      expect(
+        "a tile of a rival's territory a player comes to see sends the city again, with it; one it doesn't hold, nothing",
+        [seesCity({ x: 11, y: 10 }), seesCity({ x: 5, y: 5 })],
+        [[land], []]
+      );
+      expect(
+        'two tiles of it seen at once send the city once',
+        seesCityOnly({ x: 9, y: 10 }, { x: 11, y: 10 }),
+        [land]
+      );
+      expect(
+        "a player who doesn't know where the city is is sent nothing of it as they see its territory, though another player was sent it",
+        neverSawCity({ x: 11, y: 10 }),
+        []
+      );
+
+      // One who was sent it without seeing where it is, as a rival unit's home, say, is sent it again all the same.
+      const heardOf = seat();
+
+      sentTo(heardOf.view, theirs);
+
+      expect(
+        "a player sent a rival's city without seeing where it is is sent it again as they see its territory",
+        heardOf({ x: 11, y: 10 }),
+        [[land[2]]]
+      );
+
+      // Two players in the one worker see a tile of it: only the one who knows the city is sent it.
+      const knowsIt = seat({ x: 10, y: 10 }),
+        doesNot = seat();
+
+      expect(
+        'of two players who see a tile of it, only the one who knows the city is sent it',
+        [knowsIt({ x: 11, y: 10 }), doesNot({ x: 11, y: 10 })],
+        [[[land[1], land[2]]], []]
+      );
+
+      // A plugin contributed once cities have been narrowed for a player: what it narrows is narrowed for them too.
+      foreignForViewer(known, west);
+      contributedForeignCityNarrowing();
+
+      contribute('@civ-clone/ui-sea-plugin', {
+        foreign: {
+          City: {
+            fixtureSea: {
+              read: () => land,
+              forViewer: (value, viewer) =>
+                (value as { x: number; y: number }[]).filter(({ x, y }) =>
+                  viewer.seen(x, y)
+                ),
+            },
+          },
+        },
+      });
+      known.update(theirs);
+
+      expect(
+        'a plugin contributed after a city was narrowed for a player narrows its own field for them as well',
+        [
+          contributedForeignCityNarrowing().has('fixtureSea'),
+          (
+            foreignForViewer(known, west) as unknown as {
+              fixtureSea: () => unknown;
+            }
+          ).fixtureSea(),
+        ],
+        [true, land.slice(0, 2)]
+      );
+    } finally {
+      console.error = error;
+    }
+
+    // Another player's city reached from a city sent in full (a neighbour on one of its tiles): narrowed as well.
+    {
+      const neighbour = new City(
+          them!,
+          world.get(11, 10),
+          'Neighbour',
+          defaultGame.rules
+        ),
+        usWorld = defaultGame.playerWorlds.getByPlayer(us!)!,
+        inFullView = stubView(() => us!, usWorld as any);
+
+      defaultGame.cities.register(neighbour);
+      usWorld.register(world.get(9, 10), world.get(11, 10));
+
+      const { objects } = cityInFull(theirs, {
+          view: inFullView,
+          dataFilter: makeDataFilter(() => inFullView, new ActionsState()),
+        }) as unknown as { objects: Record<string, any> },
+        sent = Object.values(objects).find(
+          (object) => object._ === 'City' && object.name === 'Neighbour'
+        );
+
+      expect(
+        'a rival city reached from one sent in full is narrowed for the player',
+        sent?.fixtureLand,
+        [land[0], land[2]]
+      );
+    }
+
+    const refused = (field: object): boolean => {
+      try {
+        contribute('@civ-clone/ui-odd-land-plugin', {
+          foreign: { City: { fixtureOddLand: field as any } },
+        });
+      } catch {
+        return true;
+      }
+
+      return false;
+    };
+
+    expect(
+      'a narrowing, or what says which tiles a field is about, that is no function is refused',
+      [
+        refused({ read: () => 1, forViewer: 'all' }),
+        refused({ read: () => 1, forViewer: () => 1, onTile: true }),
+      ],
+      [true, true]
+    );
+  }
+
   clearContributions();
+
+  expect(
+    'and without the plugins, no field is narrowed',
+    contributedForeignCityNarrowing().size,
+    0
+  );
 
   expect(
     'and without the plugins, the client acts on what it did',
