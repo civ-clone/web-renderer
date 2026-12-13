@@ -95,6 +95,8 @@ const city = (
     trade = 0,
     corruption = 0,
     gold = 0,
+    research = 0,
+    luxuries = 0,
     upkeep = [] as string[],
     moods = [] as string[],
     civilDisorder = false,
@@ -126,6 +128,8 @@ const city = (
       yieldOf('Trade', 'Trade', trade),
       yieldOf('Corruption', 'Trade', -corruption),
       yieldOf('Gold', 'Gold', gold),
+      yieldOf('Research', 'Research', research),
+      yieldOf('Luxuries', 'Luxuries', luxuries),
       ...upkeep.map((improvement) => ({
         ...yieldOf('CityImprovementMaintenanceGold', 'Gold', -1),
         cityImprovement: { _: improvement },
@@ -329,6 +333,10 @@ const run = async (): Promise<void> => {
           shields: 3,
           trade: 12,
           corruption: 4,
+          gold: 4,
+          research: 6,
+          luxuries: 2,
+          upkeep: ['Temple'],
           moods: ['happy', 'content', 'unhappy', 'unhappy', 'unhappy'],
           civilDisorder: true,
         }),
@@ -362,6 +370,9 @@ const run = async (): Promise<void> => {
       'Food',
       'Shields',
       'Trade',
+      'Research',
+      'Gold',
+      'Luxuries',
       'Corruption',
       'Happy',
       'Content',
@@ -369,12 +380,15 @@ const run = async (): Promise<void> => {
     ]
   );
   expect(
-    'a row for each city, with its figures',
+    'a row for each city, with its figures: what its trade makes before any upkeep (#821)',
     Array.from(statusTable.querySelectorAll('tbody tr')).map((row) =>
       [
         'food',
         'shields',
         'trade',
+        'research',
+        'gold',
+        'luxuries',
         'corruption',
         'happy',
         'content',
@@ -384,8 +398,8 @@ const run = async (): Promise<void> => {
       )
     ),
     [
-      ['-2', '3', '12', '4', '1', '1', '3'],
-      ['2', '-1', '5', '0', '0', '3', '0'],
+      ['-2', '3', '12', '6', '4', '2', '4', '1', '1', '3'],
+      ['2', '-1', '5', '0', '0', '0', '0', '0', '3', '0'],
     ]
   );
   expect(

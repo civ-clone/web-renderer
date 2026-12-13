@@ -71,6 +71,10 @@ i18next.addResources('en', 'default', {
   'ReportTable.CityStatus.shields-stored':
     'Shields $t(Progress.data, { "progress": {{progress}}, "total": {{total}} })',
   'ReportTable.CityStatus.trade': 'Trade',
+  // What a city's trade makes (#821).
+  'ReportTable.CityStatus.research': 'Research',
+  'ReportTable.CityStatus.gold': 'Gold',
+  'ReportTable.CityStatus.luxuries': 'Luxuries',
   'ReportTable.Happiness.celebrating': 'Celebrating',
   'ReportTable.Happiness.citizens': 'Citizens',
   'ReportTable.Happiness.no-causes':
