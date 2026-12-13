@@ -14,6 +14,7 @@ import UnknownCity from '../UnknownObjects/City';
 import UnknownUnit from '../UnknownObjects/Unit';
 import { ClientContext } from './ClientContext';
 import { contributedOwnerOnlyCityKeys } from '../contributions';
+import foreignForViewer from './foreignForViewer';
 
 export type CityInFullContext = Pick<
   ClientContext,
@@ -81,7 +82,12 @@ export const cityInFull = (city: City, ctx: CityInFullContext): ObjectMap => {
     }
 
     if (object instanceof City) {
-      return wrap(object, () => UnknownCity.fromCity(object));
+      // As this view may know it (plugin-culture#4), as the filter sends it.
+      return wrap(object, () =>
+        ctx.view.owns(object.player())
+          ? UnknownCity.fromCity(object)
+          : foreignForViewer(UnknownCity.fromCity(object), ctx.view)
+      );
     }
 
     return otherwise(object);

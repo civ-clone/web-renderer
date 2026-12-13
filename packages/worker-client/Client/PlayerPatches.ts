@@ -25,6 +25,7 @@ import DataQueue from '@civ-clone/core-data-client/DataQueue';
 import Transport from '@civ-clone/core-data-client/Transport';
 import ActionsState, { diffActions } from './ActionsState';
 import { View } from './View';
+import type UnknownCity from '../UnknownObjects/City';
 import {
   actionKey,
   filterToReference,
@@ -144,6 +145,25 @@ export class PlayerPatches {
 
     this.#dataQueue.update(city.id(), () =>
       serialiseCity(this.#dataFilter, city)
+    );
+  }
+
+  // A rival's city as the player last saw it, its stand-in (`unknownCityOf`), sent again for what they may now know of
+  //  it: a tile of its territory they've come to see (plugin-culture#4). Once per flush, however many such tiles they
+  //  see in it, as the patch is only built when it's sent.
+  rivalCity(unknownCity: UnknownCity): void {
+    const key = `rival ${unknownCity.id()}`;
+
+    if (this.#queued.has(key)) {
+      return;
+    }
+
+    this.#queued.add(key);
+
+    this.#dataQueue.update(unknownCity.id(), () =>
+      unknownCity.toPlainObject(
+        this.#dataFilter(filterToReference(Tile, Unit, Player))
+      )
     );
   }
 

@@ -26,6 +26,8 @@ import { CityNewsCollector } from '../cityNews';
 import { ClientContext, Disposer, Registries } from '../ClientContext';
 import { filterToReference, filterToReferenceAllExcept } from '../refs';
 import { knownUnknownCity } from '../standIns';
+import { contributedForeignCityNarrowing } from '../../contributions';
+import { narrowedOnTile, wasSentTo } from '../foreignForViewer';
 import { Rubble, instance as rubbleInstance } from '../../lib/rubble';
 import type UnknownCity from '../../UnknownObjects/City';
 import {
@@ -81,6 +83,32 @@ export const registerPatchEvents = (
     })
   );
 
+  // The rival cities' stand-ins whose narrowed fields are about `tile` (`narrowedOnTile`): none where no plugin says.
+  //  Only those the player knows of, on a tile they know or sent them (a rival unit's home, say): the stand-ins are
+  //  every client's in the worker (each seat's in a network game), so one another player was sent says nothing of
+  //  whether this one has heard of the city.
+  const rivalCitiesOn = (tile: Tile): UnknownCity[] => {
+    if (
+      ![...contributedForeignCityNarrowing().values()].some(
+        ({ onTile }) => onTile !== undefined
+      )
+    ) {
+      return [];
+    }
+
+    return ctx.cities.entries().flatMap((city: City) => {
+      const unknownCity = city.destroyed() ? undefined : knownUnknownCity(city);
+
+      return unknownCity !== undefined &&
+        !ctx.view.owns(city.player()) &&
+        (ctx.view.tile(city.tile()) !== null ||
+          wasSentTo(unknownCity, ctx.view)) &&
+        narrowedOnTile(unknownCity, tile.x(), tile.y())
+        ? [unknownCity]
+        : [];
+    });
+  };
+
   on('player:visibility-changed', (tile, player) => {
     if (!ctx.view.owns(player)) {
       return;
@@ -106,6 +134,13 @@ export const registerPatchEvents = (
     }
 
     ctx.patches.seenTile(ctx.view.world(), playerTile);
+
+    // Each rival's city the player has been sent whose plugins' fields, as last seen, are about the tile: sent again,
+    //  as what the player may know of it is narrowed to what they've seen (plugin-culture#4), so a rival's territory
+    //  on the tile shows once it's seen rather than once the city is next sent.
+    rivalCitiesOn(tile).forEach((unknownCity) =>
+      ctx.patches.rivalCity(unknownCity)
+    );
   });
 
   ['unit:created', 'unit:defeated', 'unit:lost-at-sea'].forEach((event) => {

@@ -14,6 +14,8 @@ import Tile from '@civ-clone/core-world/Tile';
 import UndiscoveredTile from '@civ-clone/core-player-world/UndiscoveredTile';
 import Unit from '@civ-clone/core-unit/Unit';
 import ActionsState from './ActionsState';
+import UnknownCity from '../UnknownObjects/City';
+import foreignForViewer, { isNarrowedForViewer } from './foreignForViewer';
 import { View } from './View';
 import {
   isUnitWithoutActions,
@@ -96,8 +98,18 @@ export const makeDataFilter =
       return localFilter(unitWithoutActions(object));
     }
 
+    // Another player's city as this view may know it (plugin-culture#4): the stand-in every view shares, the plugins'
+    //  fields narrowed for this one. A stand-in sent on its own (`patchEvents`) comes through here too.
     if (object instanceof City && !view().owns(object.player())) {
-      return unknownCityOf(object);
+      return foreignForViewer(unknownCityOf(object), view());
+    }
+
+    if (
+      object instanceof UnknownCity &&
+      !isNarrowedForViewer(object) &&
+      !view().owns(object.player())
+    ) {
+      return localFilter(foreignForViewer(object, view()));
     }
 
     if (object instanceof Tile) {
