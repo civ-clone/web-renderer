@@ -977,33 +977,31 @@ const run = async (): Promise<void> => {
 
     const afterBuild = movesLeft();
 
+    // Only the fresh player has this unit: the ids are read from it, not the one the report opened with.
     notify(
-      ['Unit-1-Moves'],
+      ['Unit-3-Moves'],
       [
-        { ...(veteran as object), moves: { id: 'Unit-1-Moves', value: 0 } },
+        veteran,
         spent,
-        built,
+        { ...(built as object), moves: { id: 'Unit-3-Moves', value: 0 } },
       ]
     );
 
     const afterMove = movesLeft();
 
-    notify([], [spent]);
     // A rebuild of everything: `null` collected.
-    const rebuilt = [spent];
+    const rebuilt = { ...owner, units: [spent] };
 
     dataChanges.collect(null);
-    dataChanges.notify({
-      player: { ...owner, units: rebuilt },
-    } as unknown as GameData);
+    dataChanges.notify({ player: rebuilt } as unknown as GameData);
 
     const afterRebuild = movesLeft();
 
     // A unit lost, its row not yet drawn again: a press on it does nothing.
     const [lost] = rows(following);
 
-    // Taken out of the list in place, as a patch does, before the next render tells the report.
-    rebuilt.splice(0, rebuilt.length);
+    // The player's list replaced, as a patch does, before the next render tells the report.
+    (rebuilt as { units: unknown[] }).units = [];
     centred.length = 0;
     lost!.click();
     await settle();
@@ -1024,8 +1022,8 @@ const run = async (): Promise<void> => {
         ],
         [
           ['Horseman', '0/2'],
-          ['Settlers', '1/1'],
-          ['Warrior', '0/1'],
+          ['Settlers', '0/1'],
+          ['Warrior', '1/1'],
         ],
         [['Horseman', '0/2']],
         [true, []],

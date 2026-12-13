@@ -123,7 +123,8 @@ export class MilitaryTable extends FilterableWindow {
   );
   #status: ReportTable<MilitaryStatusRow>;
   #transport: Transport;
-  #shown: UnitData[] = [];
+  // The player as the page has it now: refilled in place, its units list replaced, as the game changes.
+  #player: Player;
   #units: ReportTable<UnitData>;
   #unwatch: () => void;
 
@@ -163,14 +164,16 @@ export class MilitaryTable extends FilterableWindow {
       }),
     });
 
+    this.#player = player;
     this.#units = new ReportTable<UnitData>({
       caption: t('MilitaryReport.units'),
       className: 'ui-military-units',
       columns: unitsColumns(),
       rowKey: ({ id }) => id,
-      // Not one lost since the table was last drawn, which the engine no longer has.
+      // Not one lost since the table was last drawn, which the engine no longer has: the page has the player's units
+      //  before the report is told.
       open: (unit) => {
-        if (!this.#shown.some(({ id }) => id === unit.id)) {
+        if (!this.#player.units.some(({ id }) => id === unit.id)) {
           return;
         }
 
@@ -208,7 +211,10 @@ export class MilitaryTable extends FilterableWindow {
           moves.id,
           ...(city ? [city.id] : []),
         ]),
-      (player) => this.showUnits(player.units)
+      (player) => {
+        this.#player = player;
+        this.showUnits(player.units);
+      }
     );
     this.showUnits(player.units);
 
@@ -221,7 +227,6 @@ export class MilitaryTable extends FilterableWindow {
 
   /** Draws `units`: the player's, as the page has them. */
   showUnits(units: UnitData[]): void {
-    this.#shown = units;
     this.#units.update(units);
     this.#units.element().hidden = units.length === 0;
 
