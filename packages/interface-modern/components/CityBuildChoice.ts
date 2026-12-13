@@ -83,6 +83,8 @@ export const buildRow = (
     value: buildItem.item._,
     label: item,
     meta: meta.length > 0 ? meta.join(' · ') : null,
+    // An improvement or a Wonder that's built or queued already can't be queued again (#949).
+    ...(buildItem.queueable === false ? { disabledActions: ['queue'] } : {}),
     ...(buildItem.group
       ? { group: t(`ChoiceWindow.Build.group.${buildItem.group}`) as string }
       : {}),

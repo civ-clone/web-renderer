@@ -39,6 +39,9 @@ export interface ChoiceRow {
   facts?: ChoiceFact[];
   // What the primary button says while this row is chosen ("Build Settlers"); by default "Choose".
   primary?: string;
+  // The keys of the window's `actions` that don't apply to this row, disabled while it's chosen: Add to queue for an
+  //  improvement that's queued already (#949).
+  disabledActions?: string[];
 }
 
 /** What the pane beside the list shows for a row, or `null` for an empty pane. It may take a moment. */
@@ -94,6 +97,8 @@ export class ChoiceWindow extends FilterableWindow {
   #list: HTMLElement;
   #onChoose: (value: string) => void;
   #primary: HTMLButtonElement;
+  // The `actions` buttons by key, for the rows that disable some of them.
+  #actionButtons = new Map<string, HTMLButtonElement>();
   #rows = new Map<HTMLElement, ChoiceRow>();
   #typeAhead: boolean = false;
   // The rows as they were given, which a match is ranked within, for a type-ahead list that has moved them.
@@ -124,6 +129,7 @@ export class ChoiceWindow extends FilterableWindow {
         '<aside class="ui-choice-details" aria-live="polite"></aside>'
       ),
       primary = button(t('ChoiceWindow.choose'), { variant: 'primary' }),
+      actionButtons = new Map<string, HTMLButtonElement>(),
       footer = s(
         '<footer></footer>',
         ...(canClose
@@ -137,11 +143,18 @@ export class ChoiceWindow extends FilterableWindow {
               ),
             ]
           : []),
-        ...Object.values(actions).map(({ label, action, variant }) =>
-          h(button(label, { variant: variant ?? 'secondary' }), {
-            click: () => action(this),
-          })
-        ),
+        ...Object.entries(actions).map(([key, { label, action, variant }]) => {
+          const actionButton = h(
+            button(label, { variant: variant ?? 'secondary' }),
+            {
+              click: () => action(this),
+            }
+          );
+
+          actionButtons.set(key, actionButton);
+
+          return actionButton;
+        }),
         primary
       );
 
@@ -171,6 +184,7 @@ export class ChoiceWindow extends FilterableWindow {
     this.#list = list;
     this.#onChoose = onChoose;
     this.#primary = primary;
+    this.#actionButtons = actionButtons;
     this.#typeAhead = typeAhead;
 
     if (autoChoice !== null) {
@@ -568,6 +582,9 @@ export class ChoiceWindow extends FilterableWindow {
 
     this.#primary.textContent = row?.primary ?? t('ChoiceWindow.choose');
     this.#primary.disabled = row === null;
+    this.#actionButtons.forEach((actionButton, key) => {
+      actionButton.disabled = row?.disabledActions?.includes(key) ?? false;
+    });
 
     if (previous !== element || this.#describing === null) {
       this.#showDetails(row);

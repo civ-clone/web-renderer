@@ -7,6 +7,7 @@
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import CityBuildItem from '@civ-clone/core-city-build/CityBuild';
+import buildOnce from '@civ-clone/core-city-build/lib/buildOnce';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import Transport, {
   TransportDisposer,
@@ -142,6 +143,11 @@ export const cityBuildAvailable = (
   // Each item's section and a unit's numbers (#381), and the ids of the rules that would hold it in this city as it is
   //  now (#970), so the list can say an item would wait before it is chosen. Added here rather than as
   //  `AdditionalData` on `BuildItem`, which would add them to the `building` in every `CityBuild` patch too.
+  // What `canEnqueue` answers, less its check that the item is available, which every row here already is: that check
+  //  works the whole list out again, once a row.
+  const building = cityBuild.building()?.item(),
+    queued = cityBuild.queued();
+
   available.forEach((buildItem) => {
     const plainObject = objectMap.objects[buildItem.id()];
 
@@ -151,6 +157,11 @@ export const cityBuildAvailable = (
         buildListDetails(buildItem.item(), rules),
         {
           held: cityBuild.heldFor(buildItem.item()),
+          // Whether it can be added to the queue (#949): not an improvement or a Wonder already built or queued.
+          queueable:
+            !buildOnce(buildItem.item(), rules) ||
+            (building !== buildItem.item() &&
+              !queued.includes(buildItem.item())),
         },
         // The rule set's own (M2c): what a change to it would keep.
         workerRules().buildItemDetails?.(cityBuild, buildItem.item(), rules) ??

@@ -144,6 +144,10 @@ export interface BuildItem extends EntityInstance<'BuildItem'> {
   // Only in a city's build list, under rules that take part of the progress on a change of item (Civ2, M2c): the
   //  progress the build would have after changing to this item now.
   progressAfterChange?: number;
+  // Only in a city's build list: whether the item can be added to the city's queue now (#949). An improvement or a
+  //  Wonder that is being built or queued already can't. Missing from an engine before core-city-build 0.1.27, where
+  //  anything in the list could be.
+  queueable?: boolean;
   // Only in a city's build list, for an item that never completes but turns the city's shields into gold
   //  (Capitalization, Civ2, M2c): the gold it would make each turn.
   goldPerTurn?: number;
