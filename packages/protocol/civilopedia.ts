@@ -47,7 +47,29 @@ export interface CivilopediaEntry {
   yield?: string;
   /** Other entries it points to, by their keys, as a game's plugin lists them for its own entries (#1821). */
   links?: string[];
+  /** What its text is given to interpolate, as a game's plugin gives it for its own entries, so its numbers are the rules'. */
+  values?: CivilopediaValues;
 }
+
+/**
+ * Numbers and words an entry's text interpolates, by name. A word under a number's format (`{{cost, number}}`) reads
+ *  as NaN: give a number for each the text formats as one.
+ */
+export type CivilopediaValues = { [name: string]: number | string };
+
+/** Whether `values` are an entry's values: a plain record of numbers and words, named as i18next can interpolate them. */
+export const isCivilopediaValues = (
+  values: unknown
+): values is CivilopediaValues =>
+  values !== null &&
+  typeof values === 'object' &&
+  Object.getPrototypeOf(values) === Object.prototype &&
+  Object.entries(values).every(
+    ([name, value]) =>
+      /^[A-Za-z][A-Za-z0-9]*$/.test(name) &&
+      ((typeof value === 'number' && Number.isFinite(value)) ||
+        typeof value === 'string')
+  );
 
 /**
  * A class an effect names (a yield, an advance, a unit improvement), by its save key, as `requires` names classes, and
