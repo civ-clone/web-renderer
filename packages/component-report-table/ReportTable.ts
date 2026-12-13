@@ -261,6 +261,11 @@ export class ReportTable<Row> {
     cell.scope = 'col';
     cell.classList.add(`ui-report-table-${column.kind ?? 'text'}`);
 
+    // The name column stays in view as a wide table scrolls sideways (#2014).
+    if (column.header) {
+      cell.classList.add('ui-report-table-name');
+    }
+
     if (column.icon) {
       cell.title = column.heading;
     }
@@ -332,6 +337,7 @@ export class ReportTable<Row> {
 
       if (column.header) {
         cell.setAttribute('scope', 'row');
+        cell.classList.add('ui-report-table-name');
       }
 
       cell.classList.add(`ui-report-table-${column.kind ?? 'text'}`);
@@ -448,6 +454,11 @@ export class ReportTable<Row> {
 
         if (index === 0) {
           cell.setAttribute('scope', 'row');
+        }
+
+        // Under the name column, as the rows' names are.
+        if (column.header) {
+          cell.classList.add('ui-report-table-name');
         }
 
         cell.classList.add(`ui-report-table-${column.kind ?? 'text'}`);
