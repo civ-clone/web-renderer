@@ -1,6 +1,10 @@
 import { holdProgress } from '@civ-clone/ui-platform/lib/progress';
 import { TransientElement, ITransientElement } from './TransientElement';
 import { s } from '@dom111/element';
+import {
+  hideTooltipWithin,
+  settleTooltip,
+} from '@civ-clone/ui-component-tooltip/Tooltip';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
 import { h } from '@civ-clone/ui-widgets/lib/html';
 import { t } from 'i18next';
@@ -353,6 +357,8 @@ export class Window
 
     this.#letProgressBack();
 
+    // A tooltip open over something in it goes with it.
+    hideTooltipWithin(this.element());
     this.element().close();
     this.remove();
 
@@ -502,6 +508,8 @@ export class Window
       ?.replaceChildren(
         content instanceof Node ? content : s(`<p>${content}</p>`)
       );
+    // A tooltip open over something that's gone goes too, unless what took its place takes it over.
+    settleTooltip();
 
     this.#chrome.updated();
   }

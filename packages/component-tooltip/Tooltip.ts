@@ -195,6 +195,27 @@ export const showTooltipOver = (
   content: () => TooltipContent
 ): void => show({ anchor, content, key: null, via: 'hover', box });
 
+/**
+ * Closes the tooltip that's open if its anchor has gone and nothing has taken its place: for whatever replaces what an
+ *  anchor was in (a window's body, as it's updated), which fires no `mouseleave` or `blur` as it goes. Looked at once
+ *  every anchor drawn in its place has had its chance to take it over (`tooltip`'s `key`).
+ */
+export const settleTooltip = (): void => {
+  const was = open;
+
+  if (was === null) {
+    return;
+  }
+
+  setTimeout(() =>
+    setTimeout(() => {
+      if (open === was && !was.anchor.isConnected) {
+        hideTooltip();
+      }
+    })
+  );
+};
+
 /** Whether a tooltip is open over `anchor`. */
 export const tooltipOpenOver = (anchor: HTMLElement): boolean =>
   open?.anchor === anchor;
@@ -270,17 +291,19 @@ export const tooltip = (
     }
   });
 
-  if (open !== null && !open.anchor.isConnected) {
+  if (open !== null && open.anchor !== anchor) {
     const was = open;
 
-    // This anchor took the place of the one it was open over: open over this instead, with what it says now. Focus
-    //  goes back where it was; a pointer has to still be over it.
-    if (key !== null && was.key === key) {
-      queueMicrotask(() => {
-        if (open !== was || !anchor.isConnected) {
-          return;
-        }
+    // Looked at once the anchor's in place: a screen that draws its new content before swapping it in (the city
+    //  screen) still has the anchor the tooltip is open over now, which goes with no `mouseleave` or `blur`.
+    setTimeout(() => {
+      if (open !== was || was.anchor.isConnected) {
+        return;
+      }
 
+      // This anchor took the place of the one it was open over: open over this instead, with what it says now. Focus
+      //  goes back where it was; a pointer has to still be over it.
+      if (key !== null && was.key === key && anchor.isConnected) {
         if (was.via === 'focus') {
           anchor.focus();
           show(byFocus);
@@ -296,14 +319,16 @@ export const tooltip = (
             hideTooltip();
           }
         }, 50);
-      });
-    }
 
-    // Gone, with nothing in its place: after every anchor rebuilt with it has had its chance to take it over.
-    setTimeout(() => {
-      if (open === was) {
-        hideTooltip();
+        return;
       }
+
+      // Gone, with nothing in its place: after every anchor drawn with this one has had its chance to take it over.
+      setTimeout(() => {
+        if (open === was) {
+          hideTooltip();
+        }
+      });
     });
   }
 
