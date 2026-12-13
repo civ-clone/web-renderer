@@ -508,28 +508,26 @@ const markOf = (action: CityTileAction | null): HTMLElement | null => {
 };
 
 /**
- * How dark each tile of the city's map is drawn (#1976), by its id: its own tiles not at all, and each of `outside`,
- *  beyond them, lighter where a plugin marks an action on it (`markOf`, as its button is marked) than where none does
- *  (`zoneShadeOf`). With no `context`, on a screen that only shows the city, none is marked.
+ * How dark each tile of the city's map is drawn (#1976), by its id (`zoneShadeOf`): one a plugin marks an action on
+ *  (`markOf`, as its button is marked) lightly, wherever it is, one of the city's own tiles, or of `outside` beyond
+ *  them; any other of its own not at all; and any other of `outside` darker. With no `context`, on a screen that only
+ *  shows the city, none is marked.
  */
 export const cityMapZones = (
   city: CityData,
   outside: PlayerTile[],
   context: CityTileActionContext | null
-): Map<string, number> =>
-  new Map([
-    ...city.tiles.map(({ id }): [string, number] => [
-      id,
-      zoneShadeOf(true, false),
-    ]),
-    ...outside.map(({ id }, index): [string, number] => [
-      id,
-      zoneShadeOf(
-        false,
-        markOf(offeredAction(outside[index]!, city, context)) !== null
-      ),
-    ]),
+): Map<string, number> => {
+  const zoneOf = (tile: PlayerTile, own: boolean): [string, number] => [
+    tile.id,
+    zoneShadeOf(own, markOf(offeredAction(tile, city, context)) !== null),
+  ];
+
+  return new Map([
+    ...city.tiles.map((tile) => zoneOf(tile, true)),
+    ...outside.map((tile) => zoneOf(tile, false)),
   ]);
+};
 
 // The buttons themselves, one for each of `placed` that's one of the city's squares, which `place` puts where its
 //  square is drawn. The arrow keys move over `topology`'s grid, each button where `placed` has it there (the city
@@ -839,8 +837,12 @@ export const renderMapSquares = (
 
       return tile === undefined || tile.terrain._ === 'Unknown' ? [] : [tile];
     }),
+    marks = cityMapZones(city, outside, { transport }),
+    // Shaded in zones only where the screen shows tiles beyond the city's own, or a plugin marks one of its own.
     zones =
-      outside.length === 0 ? null : cityMapZones(city, outside, { transport });
+      outside.length === 0 && ![...marks.values()].some((shade) => shade > 0)
+        ? null
+        : marks;
 
   return {
     element: squareButtons(
@@ -853,7 +855,7 @@ export const renderMapSquares = (
           x,
           y,
           button,
-          // Shaded in zones as on the city's own map, only where it shows tiles beyond the city's own.
+          // Shaded in zones as on the city's own map.
           ...(zones === null ? {} : { shade: zones.get(id) ?? 0 }),
         }),
       'map-square',
@@ -905,9 +907,18 @@ export const renderMap = (
     } = cityMapLayout(city, cityMapExtra(city)),
     // Every tile drawn: the city's, and any a plugin has the map show beyond them (#1976).
     drawn = [...localTiles, ...localBeyond],
-    // Only where there are tiles beyond the city's own is there shading to draw, so a game with no plugin asking
-    //  draws the map as it always has.
-    shaded = localBeyond.length > 0,
+    // The tiles beyond, as the player's world has them, and how dark each tile drawn is shaded.
+    outside =
+      localBeyond.length === 0
+        ? []
+        : ((byId) => localBeyond.map(({ id }) => byId.get(id)!))(
+            new Map(city.player.world.tiles.map((tile) => [tile.id, tile]))
+          ),
+    zones = cityMapZones(city, outside, readOnly ? null : { transport }),
+    // Only where there are tiles beyond the city's own, or a plugin marks one of its own, is there shading to draw,
+    //  so a game with no plugin asking draws the map as it always has.
+    shaded =
+      localBeyond.length > 0 || [...zones.values()].some((shade) => shade > 0),
     portalCanvas = s<HTMLCanvasElement>('<canvas></canvas>'),
     cityPortal = makePortal(
       new World(
@@ -975,12 +986,6 @@ export const renderMap = (
   let beyond: Beyond = new Map();
 
   if (shaded) {
-    const byId = new Map(
-        city.player.world.tiles.map((tile) => [tile.id, tile])
-      ),
-      outside = localBeyond.map(({ id }) => byId.get(id)!),
-      zones = cityMapZones(city, outside, readOnly ? null : { transport });
-
     beyond = beyondOf(city, outside);
 
     const shade = layer(cityPortal.getLayer(CityMapShade), 'CityMapShade'),

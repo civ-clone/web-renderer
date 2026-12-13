@@ -95,7 +95,7 @@ const square = (x: number): [number, number][] => [
   ];
 
 expect(
-  "the zones' shades: the city's own unshaded, a marked tile beyond 0.3, any other beyond 0.5; its own marked unshaded",
+  "the zones' shades: the city's own unshaded, a marked tile beyond 0.3, any other beyond 0.5; one of its own marked 0.3 too",
   [
     zoneShadeOf(true, false),
     zoneShadeOf(false, true),
@@ -103,7 +103,7 @@ expect(
     zoneShadeOf(true, true),
     ZONE_SHADE,
   ],
-  [0, 0.3, 0.5, 0, { own: 0, marked: 0.3, beyond: 0.5 }]
+  [0, 0.3, 0.5, 0.3, { own: 0, marked: 0.3, beyond: 0.5 }]
 );
 
 expect(

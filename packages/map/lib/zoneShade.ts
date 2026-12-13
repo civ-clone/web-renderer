@@ -1,23 +1,23 @@
 /**
  * The shading of a city's map in zones (#1976), drawn the same on the 2D city map (`CityMapShade`) and over the 3D
- *  map's opening: the tiles the city has unshaded, those a plugin marks an action on lightly shaded, and every other
- *  tile shown darker, each zone fading into the next across their shared edges, and not where two tiles of one zone
+ *  map's opening: the tiles a plugin marks an action on lightly shaded, wherever they are, the city's own others
+ *  unshaded, and every other tile shown darker, each zone fading into the next across their shared edges, and not where two tiles of one zone
  *  meet, nor at the edge of the tiles drawn.
  */
 
 /** How dark each zone is drawn, as black's opacity. */
 export const ZONE_SHADE = {
-  // The city's own tiles: unshaded.
+  // The city's own tiles a plugin doesn't mark: unshaded.
   own: 0,
-  // A tile beyond them with a plugin's mark on it, such as one to buy.
+  // A tile with a plugin's mark on it, such as one to buy, the city's own or beyond them.
   marked: 0.3,
   // Any other tile beyond them.
   beyond: 0.5,
 } as const;
 
-/** A tile's zone shade: the city's own, else marked, else beyond. */
+/** A tile's zone shade: marked, else the city's own, else beyond. */
 export const zoneShadeOf = (own: boolean, marked: boolean): number =>
-  own ? ZONE_SHADE.own : marked ? ZONE_SHADE.marked : ZONE_SHADE.beyond;
+  marked ? ZONE_SHADE.marked : own ? ZONE_SHADE.own : ZONE_SHADE.beyond;
 
 /** One tile to shade: its outline, its corners in the canvas's own units, and its zone's shade. */
 export type ShadedTile = {

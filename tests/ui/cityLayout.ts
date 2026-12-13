@@ -2780,6 +2780,50 @@ const run = async (): Promise<void> => {
         drawn(held).buttons.length,
         21
       );
+
+      // A plugin that marks one of the city's own tiles, and shows nothing beyond them (#1976): that tile shaded as
+      //  any marked tile is, the rest of its own not at all, on its own map and opened on the map alike.
+      const ownScope = new GameScope(),
+        [, markedOwn] = held.tiles.filter(({ id }) => id !== held.tile.id);
+
+      ownScope.register(cityTileActions, 'fixtureOwnMark', {
+        order: 1,
+        action: (tile) =>
+          tile.id === markedOwn!.id
+            ? {
+                enabled: true,
+                label: 'Buy for 20 Gold',
+                mark: `${yieldMark('Gold')}20`,
+                run: () => {},
+              }
+            : null,
+      });
+
+      const ownZones = cityMapZones(held, [], { transport }),
+        ownMap = drawn(held),
+        ownSquares = renderMapSquares(held, transport).squares,
+        squareOf = (id: string) =>
+          ownSquares.find(
+            ({ x, y }) =>
+              held.tiles.find((tile) => tile.id === id)!.x === x &&
+              held.tiles.find((tile) => tile.id === id)!.y === y
+          )!;
+
+      expect(
+        "a marked tile of the city's own is shaded as any marked tile is, the rest of its own not, shading drawn with nothing beyond",
+        [
+          ownZones.get(markedOwn!.id),
+          held.tiles
+            .filter(({ id }) => id !== markedOwn!.id)
+            .every(({ id }) => ownZones.get(id) === 0),
+          ownMap.shaded,
+          squareOf(markedOwn!.id).shade,
+          squareOf(held.tile.id).shade,
+        ],
+        [0.3, true, true, 0.3, 0]
+      );
+
+      ownScope.dispose();
     }
   }
 
