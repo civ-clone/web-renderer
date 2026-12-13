@@ -2395,14 +2395,15 @@ const run = async (): Promise<void> => {
             : tile.x === rivalTile!.x && tile.y === rivalTile!.y
             ? {
                 enabled: false,
-                label: 'Buy for 60 Gold',
+                // Its words may mark yields, as the city screen's text does: its tooltip and label say them plainly.
+                label: `Buy for 60 ${yieldMark('Gold')}Gold`,
                 mark: `${yieldMark('Gold')}60`,
-                reason: "it's a rival's",
+                reason: `${yieldMark('Culture')}it's a rival's`,
                 run: () => ran.push('rival'),
               }
             : {
                 enabled: true,
-                label: 'Buy for 50 Gold',
+                label: `Buy for 50 ${yieldMark('Gold')}Gold`,
                 mark: `${yieldMark('Gold')}50`,
                 run: () => ran.push(`${tile.x},${tile.y}`),
               },
@@ -2842,7 +2843,12 @@ const run = async (): Promise<void> => {
         order: 1,
         tiles: () => [],
         unusable: () => [
-          { x: heldElsewhere!.x, y: heldElsewhere!.y, reason: 'held by Kish' },
+          // Its reason may mark a yield, which its label and tooltip say without.
+          {
+            x: heldElsewhere!.x,
+            y: heldElsewhere!.y,
+            reason: `held by ${yieldMark('Culture')}Kish`,
+          },
           { x: unreached!.x, y: unreached!.y },
           // Not one of the city's own.
           { x: ring[0]!.x, y: ring[0]!.y, reason: 'far away' },
