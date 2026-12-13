@@ -171,9 +171,11 @@ export class MilitaryTable extends FilterableWindow {
       columns: unitsColumns(),
       rowKey: ({ id }) => id,
       // Not one lost since the table was last drawn, which the engine no longer has: the page has the player's units
-      //  before the report is told.
-      open: (unit) => {
-        if (!this.#player.units.some(({ id }) => id === unit.id)) {
+      //  before the report is told. The unit as the page has it now, where it is now.
+      open: (row) => {
+        const unit = this.#player.units.find(({ id }) => id === row.id);
+
+        if (unit === undefined) {
           return;
         }
 
