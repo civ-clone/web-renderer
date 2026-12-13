@@ -813,6 +813,52 @@ const contextOf = ({
   );
 
   keysMade.add('Unit.upgraded');
+
+  // base-unit-upgrade 0.2 gives the cause: a Wonder's upgrade names the Wonder, grouped as before.
+  class LeonardosWorkshop {}
+
+  const wonderCause = { kind: 'wonder', Wonder: LeonardosWorkshop };
+
+  expect(
+    'our units upgraded by a Wonder: the notice names it, one for each old type and new type in a turn',
+    [
+      upgraded(unitOf(us, Settlers.prototype), Settlers, Fighter, wonderCause),
+      upgraded(unitOf(us, Settlers.prototype), Settlers, Fighter, wonderCause),
+      upgraded(
+        unitOf(rival, Settlers.prototype),
+        Settlers,
+        Fighter,
+        wonderCause
+      ),
+      upgraded(unitOf(us, Fighter.prototype), Fighter, Fighter, wonderCause),
+      upgraded(unitOf(us, Trireme.prototype), Trireme, Fighter, {
+        kind: 'paid',
+        cost: 40,
+      }),
+    ],
+    [
+      [
+        'Unit.upgraded.wonder',
+        true,
+        {
+          unit: 'Settlers of us',
+          from: { _: 'Settlers' },
+          to: { _: 'Fighter' },
+          wonder: { _: 'LeonardosWorkshop' },
+        },
+      ],
+      null,
+      null,
+      null,
+      [
+        'Unit.upgraded',
+        true,
+        { unit: 'Trireme of us', from: { _: 'Trireme' }, to: { _: 'Fighter' } },
+      ],
+    ]
+  );
+
+  keysMade.add('Unit.upgraded.wonder');
   turn = 2;
 
   expect(
@@ -1733,6 +1779,7 @@ const contextOf = ({
     'Unit.promoted',
     'Unit.trade-route-established',
     'Unit.upgraded',
+    'Unit.upgraded.wonder',
     'Wonder.apollo-revealed',
     'Wonder.apollo-revealed.ours',
     'Wonder.apollo-revealed.unmet',

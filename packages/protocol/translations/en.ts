@@ -400,6 +400,8 @@ i18next.addResources('en', 'notification', {
   // M2c's (#1007): units upgraded in place, one notice for each old type.
   'Unit.upgraded.body': `Our $t({{from._}}.name, { "defaultValue": "{{from._}}", "ns": "unit" }) units have been upgraded to $t({{to._}}.name, { "defaultValue": "{{to._}}", "ns": "unit" }).`,
   'Unit.upgraded.title': 'Units upgraded',
+  'Unit.upgraded.wonder.body': `$t({{wonder._}}.name, { "defaultValue": "{{wonder._}}", "ns": "wonder" }) has upgraded our $t({{from._}}.name, { "defaultValue": "{{from._}}", "ns": "unit" }) units to $t({{to._}}.name, { "defaultValue": "{{to._}}", "ns": "unit" }).`,
+  'Unit.upgraded.wonder.title': 'Units upgraded',
   'Wonder.building-complete.other-player.known.body':
     '{{- city, cityName}} has completed work on $t({{build._}}.name, { "defaultValue": "{{build._}}", "ns": "wonder" })!',
   'Wonder.building-complete.other-player.known.title': 'Wonder completed',
