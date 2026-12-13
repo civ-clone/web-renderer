@@ -60,14 +60,16 @@ const upgradesTold: WeakMap<
 > = new WeakMap();
 
 export const unitNotifications: NotificationTable = [
-  // A unit of ours upgraded in place (M2c: Civ2's Leonardo's Workshop, through base-unit-upgrade).
+  // A unit of ours upgraded in place (M2c: Civ2's Leonardo's Workshop, through base-unit-upgrade). A Wonder's upgrade
+  //  names the Wonder: base-unit-upgrade 0.2 gives the cause, `{ kind: 'wonder', Wonder }`.
   [
     'unit:upgraded',
     (
       ctx: NotificationContext,
       unit: Unit,
       from: typeof Unit,
-      to: typeof Unit
+      to: typeof Unit,
+      cause?: { kind?: string; Wonder?: Function }
     ) => {
       if (!ctx.view.owns(unit.player()) || from === to) {
         return null;
@@ -86,6 +88,19 @@ export const unitNotifications: NotificationTable = [
       }
 
       told.set(key, turn);
+
+      if (cause?.kind === 'wonder' && typeof cause.Wonder === 'function') {
+        return new Notification(
+          'Unit.upgraded.wonder',
+          {
+            unit,
+            from: { _: from.name },
+            to: { _: to.name },
+            wonder: { _: cause.Wonder.name },
+          },
+          true
+        );
+      }
 
       return new Notification(
         'Unit.upgraded',
