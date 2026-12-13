@@ -597,6 +597,8 @@ i18next.addResources('en', 'default', {
   'MilitaryReport.no-units': 'We have no units.',
   'MilitaryReport.status': 'Military Status',
   'MilitaryReport.title': 'Military Report',
+  // Each of our units, in the new interface's report (#1074).
+  'MilitaryReport.units': 'Units',
   'TopCitiesReport.empty': 'No cities have been founded yet.',
   'TopCitiesReport.title': 'Top Cities in the World',
   'TopCitiesReport.unknown-city': 'Unknown city',

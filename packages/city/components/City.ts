@@ -18,7 +18,8 @@ import { buildHold } from '@civ-clone/ui-client/lib/cityTurns';
 import { renderFigures, turnsLeft, yieldImages } from './lib/cityYields';
 import Window, { WindowOptions } from '@civ-clone/ui-component-window/Window';
 import CityBuildAvailable from '@civ-clone/ui-protocol/Requests/CityBuildAvailable';
-import { openCityBuild, openUnitSelection } from './choices';
+import { openCityBuild } from './choices';
+import showUnit from './showUnit';
 import CityNameWindow from './CityNameWindow';
 import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
 import MapPortal, { CityOnMap } from '@civ-clone/ui-map/MapPortal';
@@ -299,18 +300,7 @@ export class City extends Window {
         }
 
         this.close();
-
-        // Brought into view, and made the active unit only where it can still move this turn: woken first, as a click
-        //  on it on the map does, if it's sleeping or fortified (#482). One with no moves left is only looked at. Moves
-        //  left is the worker client's own test of a unit that can still act (`ActionsState`), as the engine's list of
-        //  them (the player's `ActiveUnit`/`InactiveUnit` actions) doesn't reach the city screen.
-        portal.setCenter(unit.tile.x, unit.tile.y);
-
-        if (unit.moves.value > 0) {
-          openUnitSelection([unit], transport, (chosen) =>
-            portal.emit('activate-unit', chosen)
-          );
-        }
+        showUnit(unit, portal, transport);
       },
     };
 

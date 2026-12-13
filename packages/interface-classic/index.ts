@@ -55,7 +55,8 @@ reports.provide('classic', {
     new CityStatus(player, portal, transport),
   trade: (player, portal, transport) =>
     new TradeReport(player, portal, transport),
-  military: (transport) => new MilitaryReport(transport),
+  // v474.05's Military Advisor, which lists no units of its own (#1074).
+  military: (_player, _portal, transport) => new MilitaryReport(transport),
   intelligence: (transport, civilization) =>
     new IntelligenceReport(transport, civilization),
   civilizationScore: (transport) => new CivilizationScoreReport(transport),
