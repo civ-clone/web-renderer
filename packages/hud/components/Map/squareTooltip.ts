@@ -120,10 +120,20 @@ export const squareTooltip = (
   }
 
   if (tile.city) {
-    rows.push(
-      [text('SquareTooltip.city'), cityNameText(tile.city)],
-      ...plateBadgeRows(tile.city)
-    );
+    rows.push([text('SquareTooltip.city'), cityNameText(tile.city)]);
+
+    // A rival's city says whose it is, which the map otherwise shows only in the colour around it (#2004).
+    if (tile.city.player.id !== playerId) {
+      rows.push([
+        text('SquareTooltip.owner'),
+        text('Generic.civilization-name.plural', {
+          civilization: tile.city.player.civilization._,
+          ns: 'default',
+        }),
+      ]);
+    }
+
+    rows.push(...plateBadgeRows(tile.city));
   } else if (tile.workedBy && tile.workedBy.player.id === playerId) {
     rows.push([text('SquareTooltip.worked-by'), cityNameText(tile.workedBy)]);
   }
