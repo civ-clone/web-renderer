@@ -3,6 +3,7 @@
 //  goes when the game is left.
 
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import civilopediaKinds from '@civ-clone/ui-reports/components/lib/civilopediaKinds';
 import { registerReport } from '@civ-clone/ui-reports/components/reports';
 import { squareTooltipRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
 
@@ -17,6 +18,11 @@ export default (scope: GameScope): void => {
     open: (context) => {
       opened.push(context);
     },
+  });
+  // A kind of Civilopedia entry of its own: where its section comes in the index, and how its entries are named.
+  scope.register(civilopediaKinds, 'fixtureLore', {
+    order: 110,
+    name: (name) => `Lore of ${name}`,
   });
   // A row in the tooltip over a square (#1992): who holds it, say.
   scope.register(squareTooltipRows, 'fixtureHolder', {

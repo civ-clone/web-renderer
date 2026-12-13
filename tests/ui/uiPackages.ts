@@ -30,6 +30,10 @@ import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import fixturePage, { opened } from '../engine/fixtures/uiPackage/page';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { pluginSquareRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
+import {
+  kindName,
+  kindsInOrder,
+} from '@civ-clone/ui-reports/components/lib/civilopediaKinds';
 
 // What there is before any game: importing a page part adds nothing.
 const before = JSON.stringify(reportEntries.entries());
@@ -105,6 +109,12 @@ const run = async (): Promise<void> => {
           JSON.stringify([['Held by', 'Fixture']])
       );
 
+      check(
+        `a game with it has its own kind of Civilopedia entry, after the concepts, naming its entries (game ${round})`,
+        kindsInOrder().slice(-2).join() === 'concept,fixtureLore' &&
+          kindName('fixtureLore', 'Stones') === 'Lore of Stones'
+      );
+
       scope.dispose();
 
       check(
@@ -112,7 +122,8 @@ const run = async (): Promise<void> => {
         JSON.stringify(reportEntries.entries()) === before &&
           !reportOpeners.has('fixtureFaith') &&
           reportForKey('F10') === null &&
-          pluginSquareRows({ x: 0, y: 0 } as Tile, null).length === 0
+          pluginSquareRows({ x: 0, y: 0 } as Tile, null).length === 0 &&
+          !kindsInOrder().includes('fixtureLore')
       );
     }
 
