@@ -426,6 +426,12 @@ if (scenario !== null) {
     ]
   );
 
+  expect(
+    "the person's own seat is always named, and every seat says whether it may be (#955)",
+    [listed[0].known, listed.every(({ known }) => typeof known === 'boolean')],
+    [true, true]
+  );
+
   const reassigned = run('load-reassigned', path),
     [firstPlayer, secondPlayer] = saved.clients.map(({ playerId }) => playerId);
 

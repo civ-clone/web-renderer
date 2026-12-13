@@ -59,11 +59,55 @@ Object.defineProperty(selectPrototype, 'value', {
   },
 });
 
-// A save as the page reads one: three players, the first a person's, with civilizations and leaders as entities.
-const save = (clients: any[]) => ({
+// A save as the page reads one: three players, the first a person's, with civilizations and leaders as entities, and
+//  the pairs that have met, as a contact each (#955): by default, everyone has met everyone.
+const MET_ALL: [string, string][] = [
+  ['Player-1', 'Player-2'],
+  ['Player-1', 'Player-3'],
+  ['Player-2', 'Player-3'],
+];
+
+const save = (clients: any[], met: [string, string][] = MET_ALL) => ({
   clients,
-  registries: { players: ['Player-1', 'Player-2', 'Player-3'] },
+  registries: {
+    players: ['Player-1', 'Player-2', 'Player-3'],
+    interactions: [
+      ...met.map((_, index) => `Contact-${index + 1}`),
+      // What one thinks of another is kept before they meet, so it isn't meeting, nor is civ1-diplomacy's call to war,
+      //  and a hand-edited entry with no type name doesn't stop the list.
+      'AttitudeRecord-1',
+      'WarCall-1',
+      'Odd-1',
+    ],
+  },
   entities: [
+    ...met.map(([a, b], index) => ({
+      id: `Contact-${index + 1}`,
+      type: 'Contact',
+      state: { _players: { $set: [{ $ref: a }, { $ref: b }] } },
+    })),
+    {
+      id: 'WarCall-1',
+      type: 'WarCall',
+      state: {
+        _players: { $set: [{ $ref: 'Player-1' }, { $ref: 'Player-3' }] },
+      },
+    },
+    {
+      id: 'Odd-1',
+      // A hand-edited file's: not a type name at all.
+      type: 5 as unknown as string,
+      state: {
+        _players: { $set: [{ $ref: 'Player-1' }, { $ref: 'Player-3' }] },
+      },
+    },
+    {
+      id: 'AttitudeRecord-1',
+      type: 'AttitudeRecord',
+      state: {
+        _players: { $set: [{ $ref: 'Player-1' }, { $ref: 'Player-3' }] },
+      },
+    },
     {
       id: 'Player-1',
       type: 'Player',
@@ -138,7 +182,12 @@ const settle = (): Promise<void> =>
 const open = async ({
   aiClients = ['SimpleAIClient'],
   clients = SAVED,
-}: { aiClients?: string[]; clients?: any[] } = {}) => {
+  met = MET_ALL,
+}: {
+  aiClients?: string[];
+  clients?: any[];
+  met?: [string, string][];
+} = {}) => {
   const log: Sent[] = [],
     transport = {
       request: async (request: Request): Promise<unknown> => {
@@ -150,7 +199,7 @@ const open = async ({
     settled: { result: SeatChanges | null | 'pending' } = {
       result: 'pending',
     },
-    asked = ResumeGameWindow.ask(transport, save(clients)).then(
+    asked = ResumeGameWindow.ask(transport, save(clients, met)).then(
       (result) => (settled.result = result)
     );
 
@@ -207,6 +256,8 @@ const open = async ({
             intro: 'Who plays each civilization?',
             resume: 'Resume',
             title: 'Resume game',
+            'unknown-leader': 'Unknown leader',
+            'unmet-player': 'Unmet player {{number}}',
           },
         },
         civilization: {
@@ -368,6 +419,99 @@ const open = async ({
       view.settled.result,
       {}
     );
+  }
+
+  // A civilization the person hasn't met goes unnamed (#955), numbered among the unmet, and taking it over doesn't
+  //  name it: the seats as saved decide.
+  {
+    const view = await open({ met: [['Player-2', 'Player-3']] });
+
+    expect(
+      "the person's own seat is named, and the ones they haven't met are not",
+      view.rows().map(view.text),
+      [
+        ['1', 'Romans', 'Julius Caesar'],
+        ['2', 'Unmet player 1', 'Unknown leader'],
+        ['3', 'Unmet player 2', 'Unknown leader'],
+      ]
+    );
+
+    choose(view.cell(view.rows()[0], 'kind'), 'computer');
+    choose(view.cell(view.rows()[1], 'kind'), 'human');
+
+    expect(
+      'taking over an unmet seat leaves it unnamed',
+      view.rows().map(view.text)[1],
+      ['2', 'Unmet player 1', 'Unknown leader']
+    );
+
+    click(view.closeBox());
+    await settle();
+  }
+
+  {
+    const view = await open({ met: [['Player-1', 'Player-2']] });
+
+    expect('one met and one not', view.rows().map(view.text), [
+      ['1', 'Romans', 'Julius Caesar'],
+      ['2', 'Zulus', 'Shaka'],
+      ['3', 'Unmet player 1', 'Unknown leader'],
+    ]);
+
+    click(view.closeBox());
+    await settle();
+  }
+
+  // With two people's seats, a civilization is named only if both have met it, and each person's own always is.
+  {
+    const view = await open({
+      clients: [
+        SAVED[0],
+        { playerId: 'Player-2', kind: 'human', module: 'DataTransferClient' },
+        SAVED[2],
+      ],
+      met: [['Player-1', 'Player-3']],
+    });
+
+    expect(
+      "two people's seats: each is named, and one only the first has met is not",
+      view.rows().map(view.text),
+      [
+        ['1', 'Romans', 'Julius Caesar'],
+        ['2', 'Zulus', 'Shaka'],
+        ['3', 'Unmet player 1', 'Unknown leader'],
+      ]
+    );
+
+    click(view.closeBox());
+    await settle();
+  }
+
+  // Watching a game nobody plays: there is no one to spoil it for.
+  {
+    const view = await open({
+      clients: SAVED.map((client) => ({
+        ...client,
+        kind: 'ai',
+        module:
+          client.module === 'DataTransferClient'
+            ? 'SimpleAIClient'
+            : client.module,
+      })),
+      met: [],
+    });
+
+    expect(
+      "with no person's seat, every seat is named",
+      view
+        .rows()
+        .map(view.text)
+        .map(([, civilization]) => civilization),
+      ['Romans', 'Zulus', 'Greek']
+    );
+
+    click(view.closeBox());
+    await settle();
   }
 
   finished = true;

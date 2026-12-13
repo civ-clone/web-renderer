@@ -155,6 +155,8 @@ i18next.addResources('en', 'default', {
     'Who plays each civilization? Take over a computer seat, or hand yours to the computer, before the game goes on.',
   'ResumeGame.resume': 'Resume',
   'ResumeGame.title': 'Resume game',
+  'ResumeGame.unknown-leader': 'Unknown leader',
+  'ResumeGame.unmet-player': 'Unmet player {{number}}',
   'Grid.hex-odd-r': 'Hex',
   'Grid.square': 'Square',
   'Grid.staggered-iso': 'Isometric',
