@@ -1,5 +1,6 @@
 // The game package's own text (#825).
 import i18next from 'i18next';
+import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 i18next.addResources('en', 'default', {
   // Choosing a square on the map for a long-range order, such as a paradrop (M2b).
@@ -77,10 +78,12 @@ i18next.addResources('en', 'default', {
   'GameMenu.cheat.click-map': 'Click the map to fill in the coordinates.',
   'GameMenu.cheat.create': 'Create',
   'GameMenu.cheat.create-unit': 'Create Unit',
-  'GameMenu.cheat.enter-gold-amount': 'Enter the amount of gold',
+  'GameMenu.cheat.enter-gold-amount': `Enter the amount of ${yieldMark(
+    'Gold'
+  )}gold`,
   'GameMenu.cheat.grant': 'Grant',
   'GameMenu.cheat.grant-advance': 'Grant Advance',
-  'GameMenu.cheat.grant-gold': 'Grant Gold',
+  'GameMenu.cheat.grant-gold': `Grant ${yieldMark('Gold')}Gold`,
   'GameMenu.cheat.no-advances': 'None available',
   'GameMenu.cheat.player': 'Player',
   'GameMenu.cheat.reveal-map': 'Reveal Map',

@@ -1,5 +1,6 @@
 // The city package's own text (#825).
 import i18next from 'i18next';
+import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 i18next.addResources('en', 'default', {
   'Actions.ShowOnMap.label': 'Show on map',
@@ -21,7 +22,9 @@ i18next.addResources('en', 'default', {
   'City.Progress.per-turn': '{{count, number(signDisplay: exceptZero)}} / turn',
   'City.Rename.label': 'The name of your city',
   'City.Rename.title': 'City name',
-  'City.anarchy': 'No taxes or research are collected during Anarchy.',
+  'City.anarchy': `No taxes or ${yieldMark(
+    'Research'
+  )}research are collected during Anarchy.`,
   'City.size': '{{size, number}}',
   'City.pollution':
     'Pollution {{count, number}}: this city may pollute the land around it',
@@ -31,8 +34,12 @@ i18next.addResources('en', 'default', {
   'City.trade-route_goods': '{{city}} ({{goods}}): +{{trade, number}}',
   'City.Specialist.change': 'Change {{- specialist}}',
   // A build that turns the city's shields into gold (Capitalization, M2c).
-  'City.Build.gold-per-turn_one': '{{count, number}} gold per turn',
-  'City.Build.gold-per-turn_other': '{{count, number}} gold per turn',
+  'City.Build.gold-per-turn_one': `{{count, number}} ${yieldMark(
+    'Gold'
+  )}gold per turn`,
+  'City.Build.gold-per-turn_other': `{{count, number}} ${yieldMark(
+    'Gold'
+  )}gold per turn`,
   // Civ2's stages of happiness (M2c), each a row of the city's citizens as the stage leaves them.
   'City.Happiness.stage.base': 'To begin with',
   'City.Happiness.stage.luxuries': 'Luxuries',

@@ -3,7 +3,7 @@
 //  import it.
 
 import { ClientDescriptor, SaveGame } from '@civ-clone/core-save-game/SaveGame';
-import { Seat, isSeat } from './seats';
+import { Seat, cleanSeat, isSeat } from './seats';
 
 /**
  * The class name `save` records for the human player's client.
@@ -34,10 +34,10 @@ export const seatFromDescriptor = (
   descriptor: Pick<ClientDescriptor, 'kind' | 'module' | 'name'>
 ): Seat =>
   isHumanDescriptor(descriptor)
-    ? {
+    ? cleanSeat({
         kind: 'human',
         ...(descriptor.name === undefined ? {} : { name: descriptor.name }),
-      }
+      })
     : { kind: 'computer', ai: descriptor.module };
 
 /** A seat as the file has it, with the civilization and leader its player has, by class name, for the page to show. */

@@ -774,6 +774,17 @@ const run = async (): Promise<void> => {
       await rename('city-gone', 'Akkad'),
       []
     );
+    // A yield's mark (#1995), whole or cut short, is never part of a name: tag characters are invisible.
+    expect(
+      'a name is kept free of tag characters',
+      [await rename('city-own', 'Ur\u{E0001}\u{E0047}\u{E006F}uk'), own.name()],
+      [['city'], 'Uruk']
+    );
+    expect(
+      'and one that is only tag characters is no name',
+      [await rename('city-own', '\u{E0001}\u{E007F}'), own.name()],
+      [[], 'Uruk']
+    );
   }
 
   finished = true;

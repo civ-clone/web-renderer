@@ -381,16 +381,21 @@ export const openTradeRates = (
       effect.append(dt, dd);
       terms[name] = dd;
     },
+    shownText = new WeakMap<Element, string>(),
     show = (name: string, value: string, detail: string): void => {
       const dd = terms[name]!,
         valueElement = dd.querySelector('.value')!,
         detailElement = dd.querySelector('.detail')!;
 
-      if (valueElement.textContent !== value) {
+      // Against the text last set, not what's shown: a yield it marks (#1995) is drawn as an icon, so what's shown
+      //  never reads the same, and the live region would be told again on every refresh.
+      if (shownText.get(valueElement) !== value) {
+        shownText.set(valueElement, value);
         valueElement.textContent = value;
       }
 
-      if (detailElement.textContent !== detail) {
+      if (shownText.get(detailElement) !== detail) {
+        shownText.set(detailElement, detail);
         detailElement.textContent = detail;
       }
     },

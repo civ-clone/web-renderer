@@ -69,6 +69,11 @@ const run = async (): Promise<void> => {
   // The matching.
   expect('folds case and accents', fold('Zürich ÉCOLE'), 'zurich ecole');
   expect(
+    'folds away a yield’s mark and the joiner after its icon (#1995)',
+    fold('2 \u{E0001}\u{E0047}\u{E006F}\u{E006C}\u{E0064}\u{E007F}\u2060gold'),
+    '2 gold'
+  );
+  expect(
     'a substring matches',
     matches('musk', fold('Moscow Musketmen')),
     true

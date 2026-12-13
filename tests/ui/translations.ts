@@ -62,6 +62,7 @@ import {
   researchClearedLabel,
   researchingName,
 } from '@civ-clone/ui-client/lib/advances';
+import yieldMark, { withoutYieldMarks } from '@civ-clone/ui-protocol/yieldMark';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import { PlayerResearch } from '@civ-clone/ui-protocol/types';
 import Tile from '@civ-clone/core-world/Tile';
@@ -87,7 +88,10 @@ const names = [
 
 const failures: string[] = [];
 
+// What a player reads: a yield's mark (#1995) is invisible, and becomes its icon on the page.
 const expect = (description: string, actual: string, expected: string) => {
+  actual = withoutYieldMarks(actual);
+
   if (actual !== expected) {
     failures.push(
       `${description}\n    expected: ${expected}\n    actual:   ${actual}`
@@ -233,6 +237,22 @@ const expect = (description: string, actual: string, expected: string) => {
     }),
     'Barbarian leader captured! 1,234 Gold ransom paid.'
   );
+  // …and its gold is marked as the yield, for the page to draw its icon (#1995).
+  {
+    const ransom = t('Barbarians.ransom.body', {
+      amount: 1234,
+      ns: 'notification',
+      lng: 'en-US',
+    });
+
+    if (!ransom.includes(`${yieldMark('Gold')}Gold`)) {
+      failures.push(
+        `Barbarians.ransom.body marks its gold as the Gold yield\n    actual:   ${JSON.stringify(
+          ransom
+        )}`
+      );
+    }
+  }
 
   // Asansol is an Indian city name, now held by Babylon: the name has to come
   //  from the founder, not the current owner.

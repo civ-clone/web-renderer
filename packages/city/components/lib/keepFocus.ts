@@ -1,6 +1,8 @@
 // Keeping the keyboard where it was across a redraw that replaces what had the focus (#852): the city screen is drawn
 //  afresh on each update, so the button just pressed is gone, and its like has to be found among the new ones.
 
+import { withoutYieldMarks } from '@civ-clone/ui-protocol/yieldMark';
+
 const CONTROLS =
     'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
   // What a control sits in: the queue, a list of improvements, the production panel, the citizens' strip, or the
@@ -16,11 +18,12 @@ const controls = (within: ParentNode): HTMLElement[] =>
 const kindOf = (element: Element): string =>
   `${element.tagName}|${element.getAttribute('class') ?? ''}`;
 
-// What a control is, wherever it is: "Move Temple up" is the same button after the Temple has moved.
+// What a control is, wherever it is: "Move Temple up" is the same button after the Temple has moved. Its words alone:
+//  a yield its text marks (#1995) reads the same whether its icon is drawn yet or not.
 const nameOf = (control: Element): string =>
-  `${kindOf(control)}|${
+  `${kindOf(control)}|${withoutYieldMarks(
     control.getAttribute('aria-label') ?? control.textContent ?? ''
-  }`;
+  ).replace(/\u2060/g, '')}`;
 
 // One that undoes something at a press, with no question asked (a queued item's Remove, marked `data-destructive`).
 //  The focus is never moved onto one: a second Enter, or a held one, would take something the player never chose.

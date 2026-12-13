@@ -148,6 +148,13 @@ const show = (current: Open) => {
   document.body.append(element);
   element.hidden = false;
   place(element, current.box());
+  // And again once the page has drawn any yield the text marks as its icon (#1995), which it does as the text arrives,
+  //  in the microtask queued then, so before this one: it's wider by the icons.
+  queueMicrotask(() => {
+    if (open === current) {
+      place(element, current.box());
+    }
+  });
 
   current.anchor.setAttribute('aria-describedby', panelId);
   document.addEventListener('keydown', onEscape, true);

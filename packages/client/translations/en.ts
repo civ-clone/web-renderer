@@ -1,5 +1,6 @@
 // The client package's own text (#825).
 import i18next from 'i18next';
+import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 i18next.addResources('en', 'default', {
   // How one civilization feels toward another under Civ2's rules (M2d, #1007), warmest first: nine bands, in our own
@@ -30,8 +31,9 @@ i18next.addResources('en', 'default', {
     '$t({{value._}}.name, { "defaultValue": "{{value._}}", "ns": "science" })',
   'ChooseFromList.capture-city.steal-advance.title': 'Acquire an advance',
   // Civ2's Palace escape (M2c): our capital was taken, and the Palace can be moved to another city at a price.
-  'ChooseFromList.capture-city.palace-escape.body':
-    'Our capital has been captured! Move the Palace to {{- data.city, cityName}} for {{data.cost, number}} gold?',
+  'ChooseFromList.capture-city.palace-escape.body': `Our capital has been captured! Move the Palace to {{- data.city, cityName}} for {{data.cost, number}} ${yieldMark(
+    'Gold'
+  )}gold?`,
   'ChooseFromList.capture-city.palace-escape.choice.false': 'No, let it go',
   'ChooseFromList.capture-city.palace-escape.choice.true':
     'Yes, move the Palace',
@@ -99,8 +101,12 @@ i18next.addResources('en', 'default', {
   'City.Build.Held.cannot-complete': 'Can’t be completed yet',
   'City.Build.Held.purchase': '{{- item}} can’t be completed yet.',
   'City.Build.nothing': 'Nothing',
-  'City.Build.stored_one': '{{count, number}} shield kept for the next item',
-  'City.Build.stored_other': '{{count, number}} shields kept for the next item',
+  'City.Build.stored_one': `{{count, number}} ${yieldMark(
+    'Production'
+  )}shield kept for the next item`,
+  'City.Build.stored_other': `{{count, number}} ${yieldMark(
+    'Production'
+  )}shields kept for the next item`,
   // In place of the turns to a growth the rules won't allow (#781): an improvement whose name needs an article has its
   //  own sentence.
   'City.Growth.needs': 'Needs {{improvement}}',

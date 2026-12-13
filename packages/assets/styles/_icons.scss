@@ -16,7 +16,8 @@ img[src$='#drawn'] {
 .yield-amount .yield-icon,
 .trade-rates .yield-icon,
 .intelligence-report .yield-icon,
-.civilopedia-yield .yield-icon {
+.civilopedia-yield .yield-icon,
+.yield-icon.yield-in-text {
   display: inline-block;
   vertical-align: middle;
 
@@ -48,4 +49,11 @@ img[src$='#drawn'] {
   .yield-icon {
     margin-inline-end: 0.2em;
   }
+}
+
+// A yield a translation marks (#1995), its icon before its word, wherever the text is: a word joiner keeps them on one
+//  line.
+.yield-icon.yield-in-text {
+  line-height: 1;
+  margin-inline-end: 0.15em;
 }

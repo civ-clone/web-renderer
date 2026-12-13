@@ -34,6 +34,7 @@ import DebugPanel from './debug/DebugPanel';
 import parseBooleanParam from '@civ-clone/ui-client/lib/parseBooleanParam';
 import appElements from './app/elements';
 import initI18n from './app/i18n';
+import { watchYieldMarks } from '@civ-clone/ui-city/components/lib/yieldText';
 import { setCursor, setTilesetSizes } from './app/assets';
 import installPacks from '@civ-clone/ui-assets/lib/installPacks';
 import prepareMapArt, {
@@ -186,6 +187,8 @@ export class Renderer {
     setTilesetSizes(interfaceArt());
     await setCursor();
     await initI18n();
+    // A yield a translation marks has its icon drawn before its word wherever the text is put on the page (#1995).
+    watchYieldMarks(document.body);
     // Silent without an ASOUND.CVL; with one, waits for the player's first key or click (#126).
     await music.init();
 

@@ -19,6 +19,7 @@ import City from '@civ-clone/core-city/City';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import { workerRules } from '../../workerRules';
 import type { QueueEdit } from '@civ-clone/ui-protocol/cityBuild';
+import { withoutTagCharacters } from '@civ-clone/ui-protocol/yieldMark';
 
 // Takes a city off Auto, and, under rules with Auto modes (Civ2's, M2c), forgets its mode.
 const takeOffAuto = (cityBuild: CityBuildItem): void => {
@@ -57,7 +58,11 @@ export const handleRenameCity = async (
   action: any
 ): Promise<boolean> => {
   const [city] = ctx.cities.getBy('id', action.id),
-    name = typeof action.cityName === 'string' ? action.cityName.trim() : '';
+    // Never a yield's mark (#1995), whole or in part: tag characters are invisible, and a name reaches every player.
+    name =
+      typeof action.cityName === 'string'
+        ? withoutTagCharacters(action.cityName).trim()
+        : '';
 
   if (
     !city ||

@@ -1,3 +1,5 @@
+import { withoutTagCharacters } from '../yieldMark';
+
 /** The choice that leaves a civilization or leader to be asked for, or drawn, when the world is built. */
 export const RANDOM = 'random';
 
@@ -34,6 +36,18 @@ export const isSeat = (value: unknown): value is Seat =>
   );
 
 /**
+ * `seat` with the names a person typed for it (theirs, and who is connected for it) kept free of tag characters, as
+ *  they never mark a yield (#1995), whole or in part: invisible, and seen by every player.
+ */
+export const cleanSeat = (seat: Seat): Seat => ({
+  ...seat,
+  ...(seat.name === undefined ? {} : { name: withoutTagCharacters(seat.name) }),
+  ...(seat.remote === undefined
+    ? {}
+    : { remote: withoutTagCharacters(seat.remote) }),
+});
+
+/**
  * The seats a game starts with: the `seats` option as given, or, without one, the `players` count as one human seat
  * followed by computer seats, which is how every game was set up before #604. A game can have no human seat.
  */
@@ -45,7 +59,7 @@ export const seatsFromOptions = (seats: unknown, players: unknown): Seat[] => {
       );
     }
 
-    return seats;
+    return seats.map(cleanSeat);
   }
 
   const count = parseInt(String(players), 10);

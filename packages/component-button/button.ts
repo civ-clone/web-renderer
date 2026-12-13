@@ -39,8 +39,13 @@ export const button = (
     disabled = false,
   }: ButtonOptions = {}
 ): HTMLButtonElement => {
+  // A label that's words alone is one flex item, in a span: the button spaces its items apart, and a yield's icon the
+  //  page draws in the words (#1995) would otherwise be an item of its own, and wrap apart from them. Markup (an icon
+  //  of the label's own beside the words) keeps its items.
   const element = s<HTMLButtonElement>(
-    `<button type="button" class="btn-${variant}">${label}</button>`
+    `<button type="button" class="btn-${variant}">${
+      /</.test(label) ? label : `<span class="btn-label">${label}</span>`
+    }</button>`
   );
 
   if (className !== null) {

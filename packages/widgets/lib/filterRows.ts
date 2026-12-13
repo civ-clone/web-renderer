@@ -15,10 +15,13 @@ const letters: { [letter: string]: string } = {
 
 /**
  * `text` with case and accents folded away, so `zurich` finds `Zürich` and `lodz` finds `Łódź`, and any run of spaces,
- * tabs or line breaks as one space, so `moscow musk` finds a row whose columns are "Moscow" and "Musketmen".
+ * tabs or line breaks as one space, so `moscow musk` finds a row whose columns are "Moscow" and "Musketmen". Without
+ * the invisible characters a yield's icon brings to the text (#1995), its mark and the word joiner after its icon, so
+ * `2 gold` finds "2 [icon]gold".
  */
 export const fold = (text: string): string =>
   text
+    .replace(/[\u2060\u{E0000}-\u{E007F}]/gu, '')
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     // Not `toLocaleLowerCase`: in Turkish, `I` would become `ı`, and `i` would no longer find it.

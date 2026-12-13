@@ -6,6 +6,7 @@ import Player from '@civ-clone/core-player/Player';
 import { ClientDescriptor, SaveGame } from '@civ-clone/core-save-game/SaveGame';
 import { Seat } from '@civ-clone/ui-protocol/lib/seats';
 import { seatFromDescriptor } from '@civ-clone/ui-protocol/lib/savedSeats';
+import { withoutTagCharacters } from '@civ-clone/ui-protocol/yieldMark';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { hydrate } from '@civ-clone/core-save-game/hydrate';
 import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
@@ -43,6 +44,19 @@ export const releaseTilesOfDestroyedCities = (game = defaultGame): void =>
   game.workedTiles
     .filter((workedTile) => workedTile.city().destroyed())
     .forEach((workedTile) => game.workedTiles.unregister(workedTile));
+
+/**
+ * Keep every city's name free of tag characters (#1995), as a rename does: a save made before a rename did, or
+ *  written by hand, could hold one, and a city's name reaches every player. A name of nothing else is left as it is.
+ */
+export const cleanCityNames = (game = defaultGame): void =>
+  game.cities.entries().forEach((city) => {
+    const name = withoutTagCharacters(city.name());
+
+    if (name !== '' && name !== city.name()) {
+      city.setName(name);
+    }
+  });
 
 /**
  * Give every square a player knows each piece of data the game gives a square now.
@@ -194,6 +208,7 @@ export const restoreGame = (
   hydrate(file, defaultGame);
 
   releaseTilesOfDestroyedCities(defaultGame);
+  cleanCityNames(defaultGame);
   restoreTransportRegistries(defaultGame);
   addMissingTileKeys(defaultGame);
 
