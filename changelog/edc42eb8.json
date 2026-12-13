@@ -1,0 +1,1 @@
+{"version":"0.1.0@edc42eb8","date":"2026-12-13T12:54:35.000Z","localChanges":["A tooltip open in a window no longer stays behind when the window updates: it moves to the same item, or closes if the item has gone, and it closes with its window."],"externalChanges":{}}
