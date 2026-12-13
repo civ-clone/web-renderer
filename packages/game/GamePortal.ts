@@ -14,6 +14,7 @@ import {
 import cityBannerTooltip, {
   hasBannerTooltip,
 } from '@civ-clone/ui-hud/components/Map/cityBannerTooltip';
+import { squareHolder } from '@civ-clone/ui-map/lib/territory';
 import squareTooltip, {
   hasSquareTooltip,
 } from '@civ-clone/ui-hud/components/Map/squareTooltip';
@@ -569,7 +570,10 @@ export class GamePortal extends Portal {
       key: `square ${tile.x},${tile.y}${banner === null ? '' : ' banner'}`,
       tile,
       box,
-      content: () => squareTooltip(tile, this.playerId()),
+      content: () =>
+        squareTooltip(tile, this.playerId(), {
+          holder: () => squareHolder(this.world(), tile.x, tile.y),
+        }),
     };
   }
 

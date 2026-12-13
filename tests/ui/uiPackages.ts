@@ -28,6 +28,8 @@ import { execFileSync } from 'child_process';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 // Its page part, as the generated list imports it; its text comes once i18next is set up, as the page loads it.
 import fixturePage, { opened } from '../engine/fixtures/uiPackage/page';
+import { Tile } from '@civ-clone/ui-protocol/types';
+import { pluginSquareRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
 
 // What there is before any game: importing a page part adds nothing.
 const before = JSON.stringify(reportEntries.entries());
@@ -97,6 +99,11 @@ const run = async (): Promise<void> => {
           (openReport('fixtureFaith', context),
           opened[opened.length - 1] === context)
       );
+      check(
+        `a game with it has its square tooltip rows (game ${round})`,
+        JSON.stringify(pluginSquareRows({ x: 0, y: 0 } as Tile, null)) ===
+          JSON.stringify([['Held by', 'Fixture']])
+      );
 
       scope.dispose();
 
@@ -104,7 +111,8 @@ const run = async (): Promise<void> => {
         `leaving the game takes it all out (game ${round})`,
         JSON.stringify(reportEntries.entries()) === before &&
           !reportOpeners.has('fixtureFaith') &&
-          reportForKey('F10') === null
+          reportForKey('F10') === null &&
+          pluginSquareRows({ x: 0, y: 0 } as Tile, null).length === 0
       );
     }
 

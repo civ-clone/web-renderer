@@ -449,6 +449,12 @@ Built so far:
   and a `render(city, context)` that draws what goes under it, or nothing. The modern screen puts it at the foot of
   that column, with its own section heading; the classic screen puts all of them under its details, after the trade
   routes. One that fails is logged and left out.
+- **Square tooltip rows.** A plugin adds rows to the tooltip over a map square (#1992), such as who holds it, through
+  `squareTooltipRows` in `@civ-clone/ui-hud/components/Map/squareTooltipRows`: an `order`, and `rows(tile, playerId)`
+  giving the rows, each a label and a value (text or a node), for the square as the page last saw it, or none. They
+  follow the square's own rows, on both maps, where the interface has square tooltips (the modern one) and the player
+  hasn't turned them off. A square never seen has no tooltip, so `rows` isn't asked about one. One that fails is
+  logged once and left out.
 - **Map layers.** A plugin adds a layer to the 2D map through `mapLayers` in `@civ-clone/ui-map/lib/mapLayers`: a
   `layer` (a `Map` subclass, made with the map's world, scale and tile size, drawing its tiles as the map's own layers
   do), the map's own layer it goes `above` (`landscape`, `fog`, `yields`, `units`, `cities`, `cityNames` or

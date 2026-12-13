@@ -21,6 +21,7 @@ import {
   fadeAt,
   Territories,
   sideFacing,
+  squareHolder,
 } from '@civ-clone/ui-map/lib/territory';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import World from '@civ-clone/ui-map/components/World';
@@ -131,6 +132,38 @@ const keys = (squares: { x: number; y: number }[]): string[] =>
     ],
     [[], false, null, []]
   );
+}
+
+// Who holds a square, for its tooltip (#1992): the city whose territory takes it in, across a wrapping edge too; none
+//  where no city claims it, or in a game without territory.
+{
+  const { world, found } = worldOf('square');
+
+  found(2, 2, red, [
+    [2, 2],
+    [3, 2],
+  ]);
+  found(6, 2, blue, [
+    [6, 2],
+    [7, 2],
+  ]);
+
+  expect(
+    'the holder of a square',
+    [
+      squareHolder(world, 3, 2)?.id,
+      squareHolder(world, 7, 2)?.id,
+      squareHolder(world, 7 + 8, 2)?.id,
+      squareHolder(world, 4, 2),
+    ],
+    ['City-2-2', 'City-6-2', 'City-6-2', null]
+  );
+
+  const { world: plain, found: settle } = worldOf('square');
+
+  settle(2, 2, red);
+
+  expect('no holder without territory', squareHolder(plain, 2, 2), null);
 }
 
 // Two players side by side on each grid: red's city at 2,2 holds it and the square east of it, blue's the square east

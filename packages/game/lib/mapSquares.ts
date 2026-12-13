@@ -16,6 +16,7 @@ import {
 import cityBannerTooltip, {
   hasBannerTooltip,
 } from '@civ-clone/ui-hud/components/Map/cityBannerTooltip';
+import { squareHolder } from '@civ-clone/ui-map/lib/territory';
 import squareTooltip, {
   hasSquareTooltip,
 } from '@civ-clone/ui-hud/components/Map/squareTooltip';
@@ -103,7 +104,7 @@ export const mapSquares: MapSquares = {
   menuOpen: () => mapMenus.current().isOpen(),
   // As the 2D map's (`GamePortal`): your city's banner's tooltip (#747), or the square's where the interface has them and
   //  the player hasn't turned them off (#748).
-  tooltip: (over, tile, playerId, box) => {
+  tooltip: (over, tile, playerId, box, world) => {
     const city = tile.city;
 
     if (city && hasBannerTooltip(city)) {
@@ -127,7 +128,10 @@ export const mapSquares: MapSquares = {
     showTooltipOver(
       over,
       () => box,
-      () => squareTooltip(tile, playerId)
+      () =>
+        squareTooltip(tile, playerId, {
+          holder: () => squareHolder(world, tile.x, tile.y),
+        })
     );
 
     return true;

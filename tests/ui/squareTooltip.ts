@@ -27,6 +27,7 @@ import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry'
 import squareTooltip, {
   hasSquareTooltip,
 } from '@civ-clone/ui-hud/components/Map/squareTooltip';
+import squareTooltipRows from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
 
 const failures: string[] = [];
 let checks = 0,
@@ -467,6 +468,130 @@ const run = async (): Promise<void> => {
   );
 
   await i18next.changeLanguage('en');
+
+  // A game's plugins' rows (#1992): after the square's own, in order, given the square and who's looking.
+  const asked: [number, number, string | null][] = [],
+    errors: unknown[][] = [],
+    error = console.error;
+
+  console.error = (...args: unknown[]) => void errors.push(args);
+
+  const unregister = [
+    squareTooltipRows.register('later', {
+      order: 2,
+      rows: () => [['Later', 'two']],
+    }),
+    squareTooltipRows.register('held', {
+      order: 1,
+      rows: (tile, playerId) => {
+        asked.push([tile.x, tile.y, playerId]);
+
+        return tile.x === hills.x && tile.y === hills.y
+          ? [['Held by', 'Babylon']]
+          : [];
+      },
+    }),
+    squareTooltipRows.register('broken', {
+      order: 0,
+      rows: () => {
+        throw new Error('broken');
+      },
+    }),
+    squareTooltipRows.register('wrong', {
+      order: 3,
+      rows: () => [['only a label']] as any,
+    }),
+  ];
+
+  expect(
+    "plugins' rows follow the square's own, in order, and one that fails or gives no rows is left out",
+    plain(squareTooltip(hills, 'Player-1')).rows.slice(4),
+    [
+      ['Held by', 'Babylon'],
+      ['Later', 'two'],
+    ]
+  );
+  expect('a provider is given the square and who is looking', asked, [
+    [hills.x, hills.y, 'Player-1'],
+  ]);
+  expect(
+    "a provider's rows can be none for a square",
+    plain(squareTooltip(ocean, 'Player-1')).rows.slice(-1),
+    [['Later', 'two']]
+  );
+  expect(
+    'a failing provider is said once, however often it fails',
+    errors.length,
+    2
+  );
+  expect(
+    'an entry without rows, or without an order, is refused',
+    [
+      () => squareTooltipRows.register('no-rows', { order: 1 } as any),
+      () => squareTooltipRows.register('no-order', { rows: () => [] } as any),
+    ].map((register) => {
+      try {
+        register();
+
+        return 'added';
+      } catch {
+        return 'refused';
+      }
+    }),
+    ['refused', 'refused']
+  );
+
+  // What a provider can ask (`context`): the holder, worked out once however many ask, and only if one does.
+  let holderAsked = 0;
+
+  const holding = {
+      holder: () => {
+        holderAsked++;
+
+        return babylon;
+      },
+    },
+    alsoHolder = squareTooltipRows.register('holder', {
+      order: 4,
+      rows: (tile, playerId, context) => [
+        ['Holder', context.holder()?.name ?? '–'],
+        ['Holder again', context.holder()?.name ?? '–'],
+      ],
+    });
+
+  expect(
+    "the square's holder, as the page gives it, asked once",
+    [
+      plain(squareTooltip(hills, 'Player-1', holding)).rows.slice(-2),
+      holderAsked,
+    ],
+    [
+      [
+        ['Holder', 'Babylon'],
+        ['Holder again', 'Babylon'],
+      ],
+      1,
+    ]
+  );
+  expect(
+    'with no way to ask given, there is no holder',
+    plain(squareTooltip(hills, 'Player-1')).rows.slice(-1),
+    [['Holder again', '–']]
+  );
+
+  alsoHolder();
+  squareTooltip(hills, 'Player-1', holding);
+
+  expect('the holder is never worked out unasked', holderAsked, 1);
+
+  unregister.forEach((remove) => remove());
+  console.error = error;
+
+  expect(
+    'with no plugin, the square says only its own rows',
+    plain(squareTooltip(hills, 'Player-1')).rows.length,
+    4
+  );
 
   // When it opens.
   const { terrain: hillsTerrain, yields, improvements } = hills;
