@@ -14,6 +14,12 @@ import Transport from '@civ-clone/ui-client/Transport';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
+import { Player, Unit as UnitData } from '@civ-clone/ui-protocol/types';
+import MapPortal from '@civ-clone/ui-map/MapPortal';
+import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
+import { unitStates } from '@civ-clone/ui-hud/lib/unitLabel';
+import showUnit from '@civ-clone/ui-city/components/showUnit';
+import watchPlayer from '@civ-clone/ui-reports/components/lib/watchPlayer';
 
 const unitName = (unit: string): string =>
   t(`${unit}.name`, { defaultValue: unit, ns: 'unit' });
@@ -50,9 +56,62 @@ const countColumn = <Row>(
   sortValue: count,
 });
 
+const statesText = (unit: UnitData): string =>
+  unitStates(unit).length > 0
+    ? t('UnitCard.states', {
+        states: unitStates(unit),
+        interpolation: { escapeValue: false },
+      })
+    : '';
+
+// Each of our units (#1074): its type, its home city or none, the city it's in, what it's doing and has earned, and its
+//  moves left this turn. As the page has it (`player.units`): each unit's own state, worked out by no rule here.
+const unitsColumns = (): ReportColumn<UnitData>[] => [
+  {
+    key: 'unit',
+    heading: t('ReportTable.Military.unit'),
+    header: true,
+    cell: (unit) => unitName(unit._),
+    sortValue: (unit) => unitName(unit._),
+  },
+  {
+    key: 'home',
+    heading: t('ReportTable.Military.home'),
+    cell: ({ city }) =>
+      city ? cityNameText(city) : t('ReportTable.Military.no-home'),
+    sortValue: ({ city }) => (city ? cityNameText(city) : ''),
+  },
+  {
+    key: 'in',
+    heading: t('ReportTable.Military.in'),
+    cell: ({ tile }) => (tile?.city ? cityNameText(tile.city) : null),
+    sortValue: ({ tile }) => (tile?.city ? cityNameText(tile.city) : ''),
+  },
+  {
+    key: 'state',
+    heading: t('ReportTable.Military.state'),
+    cell: (unit) => statesText(unit) || null,
+    sortValue: statesText,
+  },
+  {
+    key: 'moves-left',
+    heading: t('ReportTable.Military.moves-left'),
+    icon: () =>
+      s(`<span class="ui-report-glyph">${glyph('stat-moves')}</span>`),
+    kind: 'number',
+    cell: ({ moves, movement }) =>
+      t('UnitCard.moves', {
+        remaining: Math.max(moves.value, 0),
+        total: movement.value,
+      }),
+    sortValue: ({ moves }) => Math.max(moves.value, 0),
+  },
+];
+
 /**
  * The Military report (F2) under the new interface (#744): each type of unit we have or are building, with its
- *  figures, then each type we have lost. A row opens the unit's Civilopedia entry.
+ *  figures, then each type we have lost. A row opens the unit's Civilopedia entry. Then each of our units, following
+ *  the game (#1074): pressing one closes the report and shows it on the map, as a city's supported unit does.
  */
 export class MilitaryTable extends FilterableWindow {
   #losses: ReportTable<MilitaryLossRow>;
@@ -64,8 +123,10 @@ export class MilitaryTable extends FilterableWindow {
   );
   #status: ReportTable<MilitaryStatusRow>;
   #transport: Transport;
+  #units: ReportTable<UnitData>;
+  #unwatch: () => void;
 
-  constructor(transport: Transport) {
+  constructor(transport: Transport, player: Player, portal: MapPortal) {
     // `military-report` for the window's eyebrow, as the classic report has.
     super(t('MilitaryReport.title'), s('<div></div>'), {
       classes: ['military-report', 'ui-report'],
@@ -101,6 +162,18 @@ export class MilitaryTable extends FilterableWindow {
       }),
     });
 
+    this.#units = new ReportTable<UnitData>({
+      caption: t('MilitaryReport.units'),
+      className: 'ui-military-units',
+      columns: unitsColumns(),
+      rowKey: ({ id }) => id,
+      open: (unit) => {
+        this.close();
+        showUnit(unit, portal, transport);
+      },
+      sort: { key: 'unit', direction: 'ascending' },
+    });
+
     // Put in once, and filled when the report comes.
     super.update(
       s(
@@ -114,11 +187,38 @@ export class MilitaryTable extends FilterableWindow {
           '<div class="ui-report-section"></div>',
           this.#losses.element(),
           this.#noLosses
-        )
+        ),
+        s('<div class="ui-report-section"></div>', this.#units.element())
       )
     );
 
+    // The units follow the game, as they move and are lost or built; the rest is asked for when the report opens.
+    this.#unwatch = watchPlayer(
+      player,
+      (player) => player.units.map(({ id }) => id),
+      (player) => this.showUnits(player.units)
+    );
+    this.showUnits(player.units);
+
     this.update();
+  }
+
+  units(): ReportTable<UnitData> {
+    return this.#units;
+  }
+
+  /** Draws `units`: the player's, as the page has them. */
+  showUnits(units: UnitData[]): void {
+    this.#units.update(units);
+    this.#units.element().hidden = units.length === 0;
+
+    this.reread();
+  }
+
+  override close() {
+    this.#unwatch();
+
+    return super.close();
   }
 
   status(): ReportTable<MilitaryStatusRow> {

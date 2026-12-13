@@ -86,9 +86,17 @@ i18next.addResources('en', 'default', {
   'ReportTable.Military.active': 'Active',
   'ReportTable.Military.attack': 'Attack',
   'ReportTable.Military.defence': 'Defense',
+  // Each unit's home city, or none, as for one the civilization supports or one from a hut (#1074).
+  'ReportTable.Military.home': 'Home',
+  'ReportTable.Military.no-home': 'None',
+  // The city a unit is in now.
+  'ReportTable.Military.in': 'In',
   'ReportTable.Military.in-production': 'Building',
   'ReportTable.Military.lost': 'Lost',
   'ReportTable.Military.movement': 'Moves',
+  'ReportTable.Military.moves-left': 'Moves left',
+  // What a unit is doing and has earned: Fortified, Veteran.
+  'ReportTable.Military.state': 'State',
   'ReportTable.Military.unit': 'Unit',
   'ReportTable.Military.visibility': 'Visibility',
   'ReportTable.Score.detail': 'Counts',

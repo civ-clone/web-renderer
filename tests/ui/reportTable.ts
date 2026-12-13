@@ -340,6 +340,7 @@ const run = async (): Promise<void> => {
         }),
       ],
       government: { _: 'Despotism' },
+      units: [],
     } as unknown as Player;
 
   const status = new CityStatusTable(player, portal);
@@ -714,7 +715,7 @@ const run = async (): Promise<void> => {
   const pending = {
       request: () => new Promise(() => {}),
     } as unknown as Transport,
-    military = new MilitaryTable(pending);
+    military = new MilitaryTable(pending, player, portal);
 
   military.show({
     status: [
@@ -823,10 +824,150 @@ const run = async (): Promise<void> => {
     Array.from(military.element().querySelectorAll('.ui-report-section')).map(
       (section) => section.classList.contains('filtered-out')
     ),
-    [false, true]
+    [false, true, true]
   );
 
   military.close();
+
+  // Each of our units (#1074): its home city or none, the city it's in, its state and moves left, following the game;
+  //  a press closes the report and shows the unit on the map, as a city's supported unit does.
+  {
+    const karakorum = {
+        id: 'City-1',
+        name: 'Karakorum',
+        originalPlayer: { civilization: { _: 'Mongol' } },
+      },
+      unit = (
+        id: string,
+        type: string,
+        extra: { [key: string]: unknown }
+      ): unknown => ({
+        _: type,
+        id,
+        city: null,
+        busy: null,
+        improvements: [],
+        attack: { value: 1 },
+        defence: { value: 1 },
+        visibility: { value: 1 },
+        moves: { value: 1 },
+        movement: { value: 1 },
+        tile: { x: 0, y: 0, city: null },
+        ...extra,
+      }),
+      veteran = unit('Unit-1', 'Warrior', {
+        city: karakorum,
+        busy: { _: 'Fortified' },
+        improvements: [{ _: 'Veteran' }],
+        tile: { x: 1, y: 2, city: karakorum },
+      }),
+      spent = unit('Unit-2', 'Horseman', {
+        moves: { value: 0 },
+        movement: { value: 2 },
+        tile: { x: 5, y: 6, city: null },
+      }),
+      owner = {
+        ...player,
+        id: 'Player-M',
+        units: [veteran, spent],
+      } as unknown as Player,
+      centred: [number, number][] = [],
+      emitted: [string, string][] = [],
+      sent: { name: string; id: string }[] = [],
+      unitPortal = {
+        setCenter: (x: number, y: number) => centred.push([x, y]),
+        emit: (event: string, value: { id: string }) =>
+          emitted.push([event, value.id]),
+      } as unknown as Portal,
+      unitTransport = {
+        request: () => new Promise(() => {}),
+        send: (_: string, action: { name: string; id: string }) =>
+          sent.push(action),
+      } as unknown as Transport,
+      open = () => new MilitaryTable(unitTransport, owner, unitPortal),
+      rows = (report: MilitaryTable) =>
+        Array.from(
+          report.units().element().querySelectorAll<HTMLElement>('tbody tr')
+        );
+
+    const units = open();
+
+    expect(
+      'Military: each unit, by type, with its home or None, the city it’s in, its state and moves left (#1074)',
+      [
+        Array.from(units.units().element().querySelectorAll('thead th')).map(
+          (cell) => cell.textContent
+        ),
+        rows(units).map((row) =>
+          Array.from(row.children).map((cell) => cell.textContent)
+        ),
+      ],
+      [
+        ['Unit', 'Home', 'In', 'State', 'Moves left'],
+        [
+          ['Horseman', 'None', '', '', '0/2'],
+          ['Warrior', 'Karakorum', 'Karakorum', 'Fortified, Veteran', '1/1'],
+        ],
+      ]
+    );
+
+    ['k', 'a', 'r'].forEach((key) =>
+      units.element().dispatchEvent(
+        new (globalThis as any).KeyboardEvent('keydown', {
+          key,
+          bubbles: true,
+        })
+      )
+    );
+
+    expect(
+      'Military: the filter finds a unit by its city (#1074)',
+      rows(units)
+        .filter((row) => !row.classList.contains('filtered-out'))
+        .map((row) => row.children[0]!.textContent),
+      ['Warrior']
+    );
+
+    rows(units)[1]!.click();
+    await settle();
+
+    expect(
+      'Military: pressing a unit closes the report, wakes it and makes it the active unit, in view (#1074)',
+      [units.element().isConnected, centred, sent, emitted],
+      [
+        false,
+        [[1, 2]],
+        [{ name: 'InactiveUnit', id: 'Unit-1' }],
+        [['activate-unit', 'Unit-1']],
+      ]
+    );
+
+    centred.length = 0;
+    sent.length = 0;
+    emitted.length = 0;
+
+    const again = open();
+
+    rows(again)[0]!.click();
+    await settle();
+
+    expect(
+      'Military: a unit with no moves left is only brought into view (#1074)',
+      [again.element().isConnected, centred, sent, emitted],
+      [false, [[5, 6]], [], []]
+    );
+
+    // A player with no units: no Units table.
+    const none = new MilitaryTable(pending, player, portal);
+
+    expect(
+      'Military: no units, no Units table',
+      none.units().element().hidden,
+      true
+    );
+
+    none.close();
+  }
 
   // The Civilization Score: the engine's total, not the column's sum, with the conquest bonus.
   const score = new CivilizationScoreTable(pending);
@@ -1509,7 +1650,7 @@ const run = async (): Promise<void> => {
   const classic = [
     openCityStatus(player, portal, pending),
     openTradeReport(player, portal, pending),
-    openMilitaryReport(pending),
+    openMilitaryReport(player, portal, pending),
     openIntelligenceReport(pending),
     openCivilizationScore(pending),
     openHappinessReport(player, portal, pending),
@@ -1522,7 +1663,7 @@ const run = async (): Promise<void> => {
   const modern = [
     openCityStatus(player, portal, pending),
     openTradeReport(player, portal, pending),
-    openMilitaryReport(pending),
+    openMilitaryReport(player, portal, pending),
     openIntelligenceReport(pending),
     openCivilizationScore(pending),
     openHappinessReport(player, portal, pending),

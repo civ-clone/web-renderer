@@ -16,7 +16,7 @@ import { defineSlot } from '@civ-clone/ui-platform/lib/interfaceMode';
 export interface Reports {
   cityStatus(player: Player, portal: MapPortal, transport: Transport): Window;
   trade(player: Player, portal: MapPortal, transport: Transport): Window;
-  military(transport: Transport): Window;
+  military(player: Player, portal: MapPortal, transport: Transport): Window;
   intelligence(transport: Transport, civilization: string | null): Window;
   civilizationScore(transport: Transport): Window;
   happiness(player: Player, portal: MapPortal, transport: Transport): Window;
@@ -40,9 +40,12 @@ export const openTradeReport = (
   transport: Transport
 ): Window => reports.current().trade(player, portal, transport);
 
-/** The Military report (F2). */
-export const openMilitaryReport = (transport: Transport): Window =>
-  reports.current().military(transport);
+/** The Military report (F2): with the player's units under the new interface (#1074), each shown on the map. */
+export const openMilitaryReport = (
+  player: Player,
+  portal: MapPortal,
+  transport: Transport
+): Window => reports.current().military(player, portal, transport);
 
 /** The Intelligence Report (F3): every civilization met, or only `civilization`, as when an embassy is established. */
 export const openIntelligenceReport = (
@@ -106,7 +109,11 @@ export const reportOpeners = new Registry<ReportOpener>(
       ({ player, portal, transport }) =>
         openCityStatus(player, portal, transport),
     ],
-    ['militaryReport', ({ transport }) => openMilitaryReport(transport)],
+    [
+      'militaryReport',
+      ({ player, portal, transport }) =>
+        openMilitaryReport(player, portal, transport),
+    ],
     [
       'intelligenceReport',
       ({ transport }) => openIntelligenceReport(transport),

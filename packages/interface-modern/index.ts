@@ -56,7 +56,8 @@ cityScreen.provide('window', cityLayout);
 reports.provide('tables', {
   cityStatus: (player, portal) => new CityStatusTable(player, portal),
   trade: (player, portal) => new TradeTable(player, portal),
-  military: (transport) => new MilitaryTable(transport),
+  military: (player, portal, transport) =>
+    new MilitaryTable(transport, player, portal),
   intelligence: (transport, civilization) =>
     new IntelligenceTable(transport, civilization),
   civilizationScore: (transport) => new CivilizationScoreTable(transport),
