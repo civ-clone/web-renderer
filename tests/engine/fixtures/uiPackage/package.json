@@ -15,6 +15,7 @@
     }
   },
   "peerDependencies": {
+    "@civ-clone/ui-city": "*",
     "@civ-clone/ui-hud": "*",
     "@civ-clone/ui-platform": "*",
     "@civ-clone/ui-protocol": "*",

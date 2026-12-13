@@ -4,13 +4,25 @@ import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 i18next.addResources('en', 'default', {
   'Actions.ShowOnMap.label': 'Show on map',
+  'CitySquares.action-disabled': '{{- label}}: {{- reason}}',
+  // A tile shown beyond the city's own (#1976), which it can't work: `held` says who holds it.
+  'CitySquares.beyond': '{{- tile}}, {{- held}}. {{- yields}}',
   'CitySquares.city': '{{- square}}, the city. {{- yields}}',
+  'CitySquares.held.city': 'held by this city',
+  'CitySquares.held.none': 'held by no one',
+  'CitySquares.held.rival': "held by {{- city}}, a rival's city",
+  'CitySquares.held.sibling': 'held by {{- city}}, another of your cities',
   'CitySquares.free': '{{- square}}, not worked. {{- yields}}',
   'CitySquares.label':
     "The city's squares: arrow keys move, Enter works or frees a square",
+  // Where a plugin offers something to do with some of the city map's tiles (#1976).
+  'CitySquares.label-with-actions':
+    "The city's tiles: arrow keys move, Enter works or frees a tile, or does what it says it does",
   'CitySquares.no-yields': 'Yields nothing',
   'CitySquares.taken': '{{- square}}, worked by another city',
   'CitySquares.worked': '{{- square}}, worked. {{- yields}}',
+  // A tile a plugin offers an action for (#1976), as a click on it does: what the tile is, then the action.
+  'CitySquares.with-action': '{{- tile}}. {{- action}}',
   'CitySquares.yield': '{{- name}}: {{value, number}}',
   'City.CompleteProduction.body':
     'Do you want to rush building of {{- item}} for {{spendCost.value, number}} $t({{spendCost.resource._}}.name, { "defaultValue": "{{spendCost.resource._}}", "ns": "yield" })? You currently have {{treasury.value, number}} $t({{treasury.yield._}}.name, { "defaultValue": "{{treasury.yield._}}", "ns": "yield" }) available.',

@@ -5,6 +5,10 @@
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { registerReport } from '@civ-clone/ui-reports/components/reports';
 import { squareTooltipRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
+import {
+  cityMapExtents,
+  cityTileActions,
+} from '@civ-clone/ui-city/components/lib/cityMapTiles';
 
 /** What the fixture's report window was opened with, each time: for the tests. */
 export const opened: unknown[] = [];
@@ -23,5 +27,17 @@ export default (scope: GameScope): void => {
     order: 1,
     rows: (tile) =>
       tile.x === 0 && tile.y === 0 ? [['Held by', 'Fixture']] : [],
+  });
+  // A tile beyond a city's own on its map, and what a click on it does (#1976): buying it, say.
+  scope.register(cityMapExtents, 'fixtureRing', {
+    order: 1,
+    tiles: () => [{ x: 0, y: 0 }],
+  });
+  scope.register(cityTileActions, 'fixtureBuy', {
+    order: 1,
+    action: (tile) =>
+      tile.x === 0 && tile.y === 0
+        ? { enabled: true, label: 'Buy', run: () => {} }
+        : null,
   });
 };

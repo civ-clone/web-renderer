@@ -457,6 +457,24 @@ Built so far:
   maps, where the interface has square tooltips (the modern one) and the player hasn't turned them off. A square never
   seen has no tooltip, so `rows` isn't asked about one. One that fails is logged once, until the entries change, and
   left out.
+- **The city map's tiles (#1976).** A plugin has the city screen's map show tiles beyond the city's own, such as
+  the ring its borders could still grow into, through `cityMapExtents` in
+  `@civ-clone/ui-city/components/lib/cityMapTiles`: an `order`, and `tiles(city)` giving them by where they are in
+  the world. Those the player has seen are drawn round the city's own, dimmed, each someone holds tinted in its
+  holder's colour (this city's and a rival's plainly, another of the player's cities' lightly), with a button saying
+  in words who holds it. They work nothing. With no entry giving any, the map is drawn as it always was. A plugin
+  offers to do something with a tile, beyond the city's own or one of them, through `cityTileActions` in the same
+  module: an `order`, and `action(tile, city, {transport})` giving `{label, enabled, reason, run}`, or nothing. It's
+  asked only on a city the player can change. The label says what it does and costs, in plain text; it's the tile's
+  tooltip, with the reason where it can't be done now, and is read out with the tile. A click on the tile calls
+  `run`, in place of working the tile, so offer one only for a tile the city can't work, and ask the player in `run`
+  before spending anything: the renderer knows nothing of what it does. The first that can be done now is offered,
+  else the first, asked again on the click; one that can't be done now leaves the city's own tile to be worked or
+  freed. On the 3D map's opening onto the city the tiles beyond are dimmed by their buttons. One that fails to be
+  read, or when it's run (a promise that rejects too), is logged with its id and left out. A plugin's own list of
+  tiles points one out on any city map open, and on one drawn again while it is, with `highlightCityTile({ x, y })`,
+  and stops with `highlightCityTile(null)`. Where any tile has an action, the map's label says a tile does what it
+  offers; with none, it reads as it always has.
 - **Map layers.** A plugin adds a layer to the 2D map through `mapLayers` in `@civ-clone/ui-map/lib/mapLayers`: a
   `layer` (a `Map` subclass, made with the map's world, scale and tile size, drawing its tiles as the map's own layers
   do), the map's own layer it goes `above` (`landscape`, `fog`, `yields`, `units`, `cities`, `cityNames` or

@@ -22,7 +22,18 @@ import Units from '@civ-clone/ui-map/components/Map/Units';
 import Unworkable from '@civ-clone/ui-map/components/Map/Unworkable';
 import World from '@civ-clone/ui-map/components/World';
 import Yields from '@civ-clone/ui-map/components/Map/Yields';
+import {
+  type CityTileAction,
+  type CityTileActionContext,
+  cityMapExtra,
+  cityTileActionsFor,
+  isHighlighted,
+} from './cityMapTiles';
+import CityMapShade from '@civ-clone/ui-map/components/Map/CityMapShade';
 import cityMapLayout from '@civ-clone/ui-map/lib/cityMapLayout';
+import tileHolders from '@civ-clone/ui-map/lib/tileHolders';
+import { withOpacity } from '@civ-clone/ui-map/lib/territory';
+import { playerColours } from '@civ-clone/ui-assets/lib/renderUnit';
 import isAnarchy from '@civ-clone/ui-client/lib/government';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
 import { s } from '@dom111/element';
@@ -222,6 +233,97 @@ const squareState = (
     ? 'worked'
     : 'free';
 
+/**
+ * Who holds a tile shown beyond the city's own (#1976), by the city whose territory takes it in: this city, another
+ *  of its player's, a rival's, or no one.
+ */
+export type TileHolder = 'city' | 'sibling' | 'rival' | 'none';
+
+const holderOf = (holder: CityData | null, city: CityData): TileHolder =>
+  holder === null
+    ? 'none'
+    : holder.id === city.id
+    ? 'city'
+    : holder.player.id === city.player.id
+    ? 'sibling'
+    : 'rival';
+
+// How strongly a tile beyond the city's own is tinted in its holder's colour (#1976): the city's own and a rival's
+//  plainly, another of the player's cities' lightly, so the three can be told apart where two share a colour.
+const HOLDER_TINT: { [holder in TileHolder]: number } = {
+  city: 0.4,
+  none: 0,
+  rival: 0.4,
+  sibling: 0.15,
+};
+
+// What the tiles beyond the city's own are, by their ids: who holds each, the city holding it too where one does.
+type Beyond = Map<string, { holder: CityData | null; tile: PlayerTile }>;
+
+const beyondOf = (city: CityData, tiles: PlayerTile[]): Beyond => {
+  const holders =
+    tiles.length === 0
+      ? new Map<string, CityData>()
+      : tileHolders(city.player.world, tiles);
+
+  return new Map(
+    tiles.map((tile) => [
+      tile.id,
+      { holder: holders.get(`${tile.x},${tile.y}`) ?? null, tile },
+    ])
+  );
+};
+
+// A tile beyond the city's own in words (#1976): what it is, who holds it, and what it yields.
+const beyondLabel = (
+  tile: PlayerTile,
+  holder: CityData | null,
+  city: CityData
+): string =>
+  plain('CitySquares.beyond', {
+    tile: tileName(tile),
+    held: plain(`CitySquares.held.${holderOf(holder, city)}`, {
+      city: holder?.name ?? '',
+    }),
+    yields: yieldWords(tile, city),
+  });
+
+// What a tile is, in words: its terrain and its features.
+const tileName = ({ terrain }: PlayerTile): string =>
+  plain('SquareTooltip.list', {
+    items: [
+      plain(`${terrain._}.name`, { defaultValue: terrain._, ns: 'world' }),
+      ...(terrain.features ?? []).map(({ _ }) =>
+        plain(`Feature.${_}.name`, { defaultValue: _, ns: 'world' })
+      ),
+    ],
+  });
+
+// What a tile yields the city, in words.
+const yieldWords = (tile: PlayerTile, city: CityData): string => {
+  // What it yields this city, where the rules say that differs from the tile's own (M2c, Civ2).
+  const yields = netTileYields(squareYields(tile, city))
+    // Food, Production, Trade, as the map draws them.
+    .sort((a, b) => a._.charCodeAt(0) - b._.charCodeAt(0))
+    .map(({ _, value }) =>
+      plain('CitySquares.yield', {
+        name: plain(`${_}.name`, { defaultValue: _, ns: 'yield' }),
+        value,
+      })
+    );
+
+  return yields.length
+    ? plain('SquareTooltip.list', { items: yields })
+    : plain('CitySquares.no-yields');
+};
+
+// An action a plugin offers for a tile (#1976), in words, for its tooltip and label: what it does and costs, and why
+//  it can't be done now where it can't.
+const actionWords = ({ enabled, label, reason }: CityTileAction): string =>
+  enabled || reason === undefined
+    ? label
+    : plain('CitySquares.action-disabled', { label, reason });
+
 // A square in words, for the button over it: what it is, whether the city works it, and what it yields.
 const squareLabel = (tile: PlayerTile, city: CityData): string => {
   const { terrain } = tile,
@@ -285,7 +387,9 @@ const renderSquares = (
   cityPortal: Portal,
   localTiles: PlayerTile[],
   canvas: HTMLCanvasElement,
-  toggle: (tile: PlayerTile) => void
+  toggle: (tile: PlayerTile) => void,
+  beyond: Beyond,
+  context: CityTileActionContext
 ): HTMLElement => {
   const outline = cityPortal.projection().outline?.(),
     corners = (outline ?? []).map(([x, y]) => `${x * 100}% ${y * 100}%`),
@@ -335,7 +439,10 @@ const renderSquares = (
         button.style.setProperty('--focus-ring', ring);
         button.classList.add('outlined');
       }
-    }
+    },
+    'square',
+    beyond,
+    context
   );
 };
 
@@ -344,22 +451,26 @@ const renderSquares = (
 //  map's small world); or, with no grid given, to the nearest button that way on the screen, wherever each has been
 //  put, as on a map that can be turned (#1444), and whatever the grid, a hexagonal one too. `name` is what the
 //  keyboard's place among them is kept by, apart from another set of buttons for the same city.
+//  The tiles beyond the city's own (#1976) in `placed` have buttons too, in `beyond`, which work nothing: a click on
+//  one, or on one of the city's own, does what a plugin offers for it (`cityTileActions`), with `context`, where one
+//  does.
 const squareButtons = <Placed extends { id: string; x: number; y: number }>(
   city: CityData,
   placed: Placed[],
   topology: Topology | null,
   toggle: (tile: PlayerTile) => void,
   place: (button: HTMLButtonElement, at: Placed) => void,
-  name = 'square'
+  name = 'square',
+  beyond: Beyond = new Map(),
+  context: CityTileActionContext | null = null
 ): HTMLElement => {
   const squares = s('<div class="city-squares" role="group"></div>'),
     buttons = new Map<string, HTMLButtonElement>(),
     at = ({ x, y }: { x: number; y: number }): string => `${x},${y}`;
 
-  squares.setAttribute('aria-label', plain('CitySquares.label'));
-
   placed.forEach((localTile) => {
-    const tile = city.tiles.find(({ id }) => id === localTile.id);
+    const outside = beyond.get(localTile.id) ?? null,
+      tile = city.tiles.find(({ id }) => id === localTile.id) ?? outside?.tile;
 
     if (!tile) {
       return;
@@ -373,26 +484,97 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
 
     button.dataset.x = String(localTile.x);
     button.dataset.y = String(localTile.y);
+    // Where the tile is in the world, for a plugin to point it out from elsewhere on the screen (`highlightCityTile`).
+    button.dataset.worldX = String(tile.x);
+    button.dataset.worldY = String(tile.y);
+
+    if (isHighlighted(tile.x, tile.y)) {
+      button.classList.add('highlighted');
+    }
     // Which square it is, for the keyboard to be put back on once the city is drawn again: its label says what the
-    //  square is doing, and two squares can read alike.
-    button.dataset.focusKey = `${name}:${at(localTile)}`;
+    //  square is doing, and two squares can read alike. By where it is in the world, as the small world's places move
+    //  when the map grows on one side (a tile bought there, #1976).
+    button.dataset.focusKey = `${name}:${at(tile)}`;
     // One stop for Tab: the city's own square, until another has had the focus.
     button.setAttribute('tabindex', '-1');
     button.dataset.own = String(tile.id === city.tile.id);
     // What the square is to the city, as its label says in words: for a stylesheet to mark one it can't work where
     //  the map under the buttons doesn't (the 3D map, #1692).
-    button.dataset.state = squareState(tile, city);
-    button.setAttribute('aria-label', squareLabel(tile, city));
-    button.addEventListener('click', () => toggle(tile));
+    button.dataset.state =
+      outside === null ? squareState(tile, city) : 'beyond';
+
+    // What a plugin offers to do with the tile (#1976): the first that can be done now, else the first, said in its
+    //  tooltip, and done by a click in place of working the tile. Asked again on the click, so a plugin added or
+    //  taken away since the map was drawn is the one that answers. One beyond the city's own with none does nothing.
+    const offered = (): CityTileAction | null => {
+        const actions =
+          context === null ? [] : cityTileActionsFor(tile, city, context);
+
+        return actions.find(({ enabled }) => enabled) ?? actions[0] ?? null;
+      },
+      action = offered(),
+      label =
+        outside === null
+          ? squareLabel(tile, city)
+          : beyondLabel(tile, outside.holder, city);
+
+    if (outside !== null) {
+      button.dataset.holder = holderOf(outside.holder, city);
+    }
+
+    // A tile beyond the city's own that a click does nothing for, now: still reached by the keyboard, to be read out.
+    if (outside !== null && action?.enabled !== true) {
+      button.setAttribute('aria-disabled', 'true');
+    }
+
+    if (action === null) {
+      button.setAttribute('aria-label', label);
+    } else {
+      const words = actionWords(action);
+
+      button.dataset.action = action.enabled ? 'enabled' : 'disabled';
+      button.title = words;
+      button.setAttribute(
+        'aria-label',
+        plain('CitySquares.with-action', { tile: label, action: words })
+      );
+    }
+
+    // An action that can't be done now leaves one of the city's own tiles to be worked or freed, as it would be with
+    //  none.
+    button.addEventListener('click', () => {
+      const now = offered();
+
+      if (now?.enabled === true) {
+        now.run();
+
+        return;
+      }
+
+      if (outside === null) {
+        toggle(tile);
+      }
+    });
 
     buttons.set(at(localTile), button);
     squares.append(button);
   });
 
+  // Said of the map as a whole: what a click does, a plugin's actions too where any tile has one (#1976).
+  const all = [...buttons.values()];
+
+  squares.setAttribute(
+    'aria-label',
+    plain(
+      all.some(({ dataset }) => dataset.action !== undefined)
+        ? 'CitySquares.label-with-actions'
+        : 'CitySquares.label'
+    )
+  );
+
   // One stop for Tab: the square the keyboard was last on here, else the city's own, else (a city whose own square
   //  isn't among those the engine sent) the first.
-  const all = [...buttons.values()],
-    remembered = lastSquare.get(city.id);
+  const remembered = lastSquare.get(city.id);
 
   (
     all.find((button) => button.dataset.focusKey === remembered) ??
@@ -473,13 +655,27 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
       let next: HTMLButtonElement | null = null,
         nearest = Infinity;
 
+      // A tile beyond the city's own only where it can be seen: the opening the map shows the city through clips
+      //  those past its edges, as they often are (#1976). The city's own are reached wherever they are, as they were.
+      const { left, top, right, bottom } = squares.getBoundingClientRect();
+
       buttons.forEach((button) => {
         if (button === from || button.hidden) {
           return;
         }
 
-        const [x, y] = middle(button),
-          [dx, dy] = [x - fromX, y - fromY],
+        const [x, y] = middle(button);
+
+        if (
+          button.dataset.state === 'beyond' &&
+          right > left &&
+          bottom > top &&
+          (x < left || x > right || y < top || y > bottom)
+        ) {
+          return;
+        }
+
+        const [dx, dy] = [x - fromX, y - fromY],
           along = dx * alongX + dy * alongY,
           aside = Math.abs(dx * alongY - dy * alongX),
           far = Math.hypot(dx, dy);
@@ -539,16 +735,35 @@ export const renderMapSquares = (
   city: CityData,
   transport: Transport
 ): { element: HTMLElement; squares: CitySquare[] } => {
-  const squares: CitySquare[] = [];
+  const squares: CitySquare[] = [],
+    // The tiles a plugin has the city's map show beyond its own (#1976), as the player knows them: the map draws
+    //  them as it does any, with a button for what the plugin offers.
+    extra = cityMapExtra(city),
+    known =
+      extra.length === 0
+        ? new Map<string, PlayerTile>()
+        : new Map(
+            (city.player.world.tiles ?? []).map((tile) => [
+              `${tile.x},${tile.y}`,
+              tile,
+            ])
+          ),
+    outside = extra.flatMap(({ x, y }): PlayerTile[] => {
+      const tile = known.get(`${x},${y}`);
+
+      return tile === undefined || tile.terrain._ === 'Unknown' ? [] : [tile];
+    });
 
   return {
     element: squareButtons(
       city,
-      city.tiles,
+      [...city.tiles, ...outside],
       null,
       workSquare(city, transport),
       (button, { x, y }) => squares.push({ x, y, button }),
-      'map-square'
+      'map-square',
+      beyondOf(city, outside),
+      { transport }
     ),
     squares,
   };
@@ -585,13 +800,19 @@ export const renderMap = (
   // canvas is sized to the city's squares rather than the full world (a full
   // `World` here allocated ~10 world-sized canvases per open/update).
   const {
+      beyond: localBeyond,
       center,
       context,
       height: localHeight,
       tiles: localTiles,
       tilesWorked: localTilesWorked,
       width: localWidth,
-    } = cityMapLayout(city),
+    } = cityMapLayout(city, cityMapExtra(city)),
+    // Every tile drawn: the city's, and any a plugin has the map show beyond them (#1976).
+    drawn = [...localTiles, ...localBeyond],
+    // Only where there are tiles beyond the city's own is there shading to draw, so a game with no plugin asking
+    //  draws the map as it always has.
+    shaded = localBeyond.length > 0,
     portalCanvas = s<HTMLCanvasElement>('<canvas></canvas>'),
     cityPortal = makePortal(
       new World(
@@ -599,7 +820,7 @@ export const renderMap = (
           ...city.player.world,
           width: localWidth,
           height: localHeight,
-          tiles: localTiles,
+          tiles: drawn,
         },
         // The squares round the city's, as their neighbours only: they aren't drawn (#685).
         context
@@ -613,6 +834,7 @@ export const renderMap = (
       },
       Landscape,
       Fog,
+      ...(shaded ? [CityMapShade] : []),
       Cities,
       Units,
       Yields,
@@ -623,14 +845,14 @@ export const renderMap = (
   // pixels.
   const { width, height } = tileBounds(cityPortal.projection(), [
     center,
-    ...localTiles,
+    ...drawn,
   ]);
 
   portalCanvas.height = height;
   portalCanvas.width = width;
 
   cityPortal.setCenter(center.x, center.y);
-  cityPortal.build(localTiles);
+  cityPortal.build(drawn);
 
   // Every layer is there, but for a test's portal (`makePortal`), which can leave them out to draw none.
   const layer = <T>(found: T | null, name: string): T | null => {
@@ -642,7 +864,7 @@ export const renderMap = (
   };
 
   layer(cityPortal.getLayer(Units), 'Units')?.render(
-    localTiles.filter((tile) =>
+    drawn.filter((tile) =>
       tile.units.some((unit) => unit.player.id !== city.player.id)
     )
   );
@@ -652,6 +874,40 @@ export const renderMap = (
 
   unworkable?.setCity(city);
   unworkable?.render(localTiles);
+
+  // The tiles beyond the city's own, dimmed, each someone holds tinted as its holder's (#1976).
+  let beyond: Beyond = new Map();
+
+  if (shaded) {
+    const byId = new Map(
+      city.player.world.tiles.map((tile) => [tile.id, tile])
+    );
+
+    beyond = beyondOf(
+      city,
+      localBeyond.map(({ id }) => byId.get(id)!)
+    );
+
+    const shade = layer(cityPortal.getLayer(CityMapShade), 'CityMapShade'),
+      tints = new Map<string, string>();
+
+    localBeyond.forEach((local) => {
+      const { holder } = beyond.get(local.id)!;
+
+      if (holder !== null) {
+        tints.set(
+          `${local.x},${local.y}`,
+          withOpacity(
+            playerColours(holder.player)[0]!,
+            HOLDER_TINT[holderOf(holder, city)]
+          )
+        );
+      }
+    });
+
+    shade?.setShade(new Set(localBeyond.map(({ x, y }) => `${x},${y}`)), tints);
+    shade?.render(localBeyond);
+  }
 
   cityPortal.render();
 
@@ -666,7 +922,9 @@ export const renderMap = (
       portalCanvas,
       readOnly
         ? ''
-        : renderSquares(city, cityPortal, localTiles, portalCanvas, toggle)
+        : renderSquares(city, cityPortal, drawn, portalCanvas, toggle, beyond, {
+            transport,
+          })
     )
   );
 };

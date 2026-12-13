@@ -467,6 +467,12 @@ button.ui-city-unit {
         );
       }
 
+      // A tile beyond the city's own that a plugin has the map show (#1976): dimmed, as the 2D city map dims it, which
+      //  the 3D map doesn't draw.
+      > .city-squares > button.city-square[data-state='beyond'] {
+        background: color-mix(in srgb, var(--ui-shade) 45%, transparent);
+      }
+
       // With the system's colours forced, a gradient is taken away: the stripes in the system's own colours, kept.
       @media (forced-colors: active) {
         > .city-squares > button.city-square[data-state='taken'] {
@@ -475,6 +481,14 @@ button.ui-city-unit {
             CanvasText 0 0.125rem,
             transparent 0.125rem 0.5rem
           );
+          forced-color-adjust: none;
+        }
+
+        // A tile beyond the city's own: sparse dots of the system's grey text, told apart from the stripes of one
+        //  another city works.
+        > .city-squares > button.city-square[data-state='beyond'] {
+          background: radial-gradient(GrayText 0.0625rem, transparent 0.09rem) 0
+            0 / 0.375rem 0.375rem;
           forced-color-adjust: none;
         }
       }
