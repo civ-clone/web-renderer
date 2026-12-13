@@ -99,8 +99,25 @@
   }
 
   .ui-report-table-opens:focus-visible .ui-report-table-name {
-    box-shadow: inset 2px 0 0 var(--ui-focus), inset 0 2px 0 var(--ui-focus),
-      inset 0 -2px 0 var(--ui-focus);
+    --ui-report-ring: var(--ui-focus);
+
+    box-shadow: inset 2px 0 0 var(--ui-report-ring),
+      inset 0 2px 0 var(--ui-report-ring), inset 0 -2px 0 var(--ui-report-ring);
+  }
+
+  // The chosen row's mark inside the ring, as it is without the focus.
+  .ui-report-row-chosen.ui-report-table-opens:focus-visible
+    .ui-report-table-name {
+    box-shadow: inset 2px 0 0 var(--ui-report-ring),
+      inset 0 2px 0 var(--ui-report-ring), inset 0 -2px 0 var(--ui-report-ring),
+      inset 5px 0 0 var(--ui-accent);
+  }
+
+  // The classic set's ring is the browser's own focus colour, as its outline is (`_controls.scss`).
+  @supports (outline-color: -webkit-focus-ring-color) {
+    .ui-report-table-opens:focus-visible .ui-report-table-name {
+      --ui-report-ring: var(--ui-focus-colour);
+    }
   }
 
   tfoot {
