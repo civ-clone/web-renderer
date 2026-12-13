@@ -40,7 +40,12 @@ import Transport from '@civ-clone/ui-client/Transport';
 import Unit from '@civ-clone/ui-hud/components/Unit';
 import UnitSelectionWindow from './UnitSelectionWindow';
 import { h } from '@civ-clone/ui-widgets/lib/html';
-import entryLink from '@civ-clone/ui-reports/components/lib/entryLink';
+import entryLink, {
+  yieldEntryLink,
+} from '@civ-clone/ui-reports/components/lib/entryLink';
+import tooltip from '@civ-clone/ui-component-tooltip/Tooltip';
+import unitLabel from '@civ-clone/ui-hud/lib/unitLabel';
+import unitSummary from '@civ-clone/ui-hud/lib/unitSummary';
 import { drawCitySections } from '@civ-clone/ui-city/components/lib/citySections';
 import instanceOf from '@civ-clone/ui-client/lib/instanceOf';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
@@ -50,8 +55,70 @@ import { s } from '@dom111/element';
 import { t } from 'i18next';
 
 // The classic interface's city screen (#746, #861): the page the `cityScreen` slot is filled with.
-const renderBuild = (
+// What it's building opens its Civilopedia entry (#2003): a unit's picture, or an improvement's or Wonder's name.
+const buildEntry = (city: CityData, transport: Transport): Node | string => {
+    const building = city.build.building;
+
+    if (!building) {
+      return t('City.Build.title', {
+        item: getLabelForBuildable(building),
+      }) as string;
+    }
+
+    const isUnit = instanceOf(building.item, 'Unit'),
+      link = entryLink(
+        transport,
+        building.item._,
+        ['unit', 'improvement', 'wonder'],
+        isUnit
+          ? ''
+          : (t('City.Build.title', {
+              item: getLabelForBuildable(building),
+            }) as string)
+      );
+
+    if (isUnit) {
+      link.append(
+        new Unit({
+          ...building.item,
+          player: city.player,
+          improvements: [],
+          busy: null,
+        }).element()
+      );
+      link.setAttribute('aria-label', getLabelForBuildable(building));
+    }
+
+    return link;
+  },
+  // A unit's picture, with the top of its card in its tooltip (#2003), named for a screen reader, as the tooltip makes it
+  //  one the keyboard reaches. Keyed, so one open over a unit moves to it when the screen is drawn again (#2002).
+  unitWithSummary = (
+    element: HTMLElement,
+    unit: UnitData,
+    // Which list it's in: a unit at home is in both, as two controls that do different things.
+    list: 'present' | 'supported'
+  ): HTMLElement => {
+    element.setAttribute('aria-label', unitLabel(unit));
+
+    // A picture, named, where it isn't a button.
+    if (element.tagName !== 'BUTTON') {
+      element.setAttribute('role', 'img');
+    }
+
+    return tooltip(
+      element,
+      () => ({
+        title: '',
+        body: unitSummary(unit),
+        rows: [],
+      }),
+      { key: `city-unit ${list} ${unit.id}` }
+    );
+  },
+  renderBuild = (
     city: CityData,
+    transport: Transport,
     chooseProduction: () => void,
     completeProduction: (spendCost: SpendCost) => void,
     readOnly: boolean,
@@ -62,16 +129,7 @@ const renderBuild = (
       `<div class="build"></div>`,
       s(
         `<header></header>`,
-        city.build.building && instanceOf(city.build.building.item, 'Unit')
-          ? new Unit({
-              ...city.build.building.item,
-              player: city.player,
-              improvements: [],
-              busy: null,
-            })
-          : (t('City.Build.title', {
-              item: getLabelForBuildable(city.build.building),
-            }) as string),
+        buildEntry(city, transport),
         city.build.auto
           ? s(`<span class="auto">${t('City.Build.auto-marker')}</span>`)
           : '',
@@ -232,7 +290,9 @@ const renderBuild = (
         )}</header></div>`,
         s(
           '<div class="units"></div>',
-          ...city.tile.units.map((unit) => new Unit(unit).element())
+          ...city.tile.units.map((unit) =>
+            unitWithSummary(new Unit(unit).element(), unit, 'present')
+          )
         )
       ),
       {
@@ -253,14 +313,31 @@ const renderBuild = (
       }
     );
   },
-  renderSupportedUnits = (city: CityData): Node => {
+  // Each a button that closes the screen and makes it the active unit on the map (#2003), but on a rival's city.
+  renderSupportedUnits = (
+    city: CityData,
+    showUnit: ((unit: UnitData) => void) | null
+  ): Node => {
     return s(
       `<div class="supported-units"><header>${t(
         'City.SupportedUnits.title'
       )}</header></div>`,
       s(
         '<div class="units"></div>',
-        ...city.units.map((unit) => new SupportedUnit(city, unit))
+        ...city.units.map((unit) => {
+          const drawn = new SupportedUnit(city, unit).element();
+
+          if (showUnit === null) {
+            return unitWithSummary(drawn, unit, 'supported');
+          }
+
+          const shown = h(
+            s('<button type="button" class="btn-bare"></button>', drawn),
+            { click: () => showUnit(unit) }
+          );
+
+          return unitWithSummary(shown, unit, 'supported');
+        })
       )
     );
   },
@@ -291,8 +368,11 @@ const renderBuild = (
             undefined,
             readOnly ? undefined : changeSpecialist
           ),
-          renderYields(city),
-          renderSupportedUnits(city)
+          renderYields(city, { link: yieldEntryLink(transport) }),
+          renderSupportedUnits(
+            city,
+            readOnly || context === null ? null : context.showUnit
+          )
         ),
         renderMap(portal, city, transport, readOnly),
         renderImprovements(city, transport, sellImprovement, readOnly)
@@ -312,6 +392,7 @@ const renderBuild = (
         ),
         renderBuild(
           city,
+          transport,
           chooseProduction,
           completeProduction,
           readOnly,
@@ -338,29 +419,36 @@ const renderBuild = (
   // The player's other cities, either side of this one (#678), and renaming it (#676). With one city there is nowhere
   //  to step to, and the buttons do nothing: the list is read when one is pressed, as a city can be gained or lost
   //  while the screen is open.
-  renderCityActions = (step: (by: number) => void, rename: () => void): Node =>
+  //  A rival's city, shown as it was sent, has only Exit, which leaves the screen as Escape does (#2003).
+  renderCityActions = ({
+    readOnly,
+    step,
+    rename,
+    close,
+  }: CityScreenContext): Node =>
     s(
       '<div class="city-actions"></div>',
-      h(
-        s(
-          `<button class="btn-secondary previous">${t(
-            'City.previous'
-          )}</button>`
-        ),
-        {
-          click: () => step(-1),
-        }
-      ),
-      h(
-        s(`<button class="btn-secondary rename">${t('City.rename')}</button>`),
-        {
-          click: () => rename(),
-        }
-      ),
-      h(s(`<button class="btn-secondary next">${t('City.next')}</button>`), {
-        click: () => step(1),
+      ...(readOnly ? [] : renderSteps(step, rename)),
+      h(s(`<button class="btn-secondary exit">${t('City.exit')}</button>`), {
+        click: () => close(),
       })
-    );
+    ),
+  renderSteps = (step: (by: number) => void, rename: () => void): Node[] => [
+    h(
+      s(
+        `<button class="btn-secondary previous">${t('City.previous')}</button>`
+      ),
+      {
+        click: () => step(-1),
+      }
+    ),
+    h(s(`<button class="btn-secondary rename">${t('City.rename')}</button>`), {
+      click: () => rename(),
+    }),
+    h(s(`<button class="btn-secondary next">${t('City.next')}</button>`), {
+      click: () => step(1),
+    }),
+  ];
 
 /** The classic city screen: a page over the map, the yields and improvements beside the map, the meters below. */
 export const classicCityLayout: CityLayout = {
@@ -374,7 +462,7 @@ export const classicCityLayout: CityLayout = {
       context.sellImprovement,
       context.changeSpecialist,
       context.readOnly,
-      context.readOnly ? '' : renderCityActions(context.step, context.rename),
+      renderCityActions(context),
       context
     ),
   window: {

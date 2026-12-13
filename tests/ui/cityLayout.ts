@@ -136,6 +136,8 @@ const babylonian = {
     defence: { value: 1 },
     movement: { value: 1 },
     moves: { value: 1 },
+    visibility: { value: 1 },
+    tile: { x: 3, y: 4 },
   }),
   // A size-4 city with two entertainers, a Barracks it pays 1 gold a turn for and could sell, and a Palace.
   cityData = (id: string, name: string, extra: object = {}): CityData => {
@@ -199,8 +201,10 @@ const babylonian = {
   };
 
 const emitted: [string, unknown][] = [],
+  centred: [number, number][] = [],
   portal = {
     emit: (event: string, value: unknown) => emitted.push([event, value]),
+    setCenter: (x: number, y: number) => centred.push([x, y]),
     scale: () => 1,
     zoom: () => 1,
     tileSize: () => ({ width: 16, height: 16 }),
@@ -494,7 +498,7 @@ const run = async (): Promise<void> => {
     'the units in the city, named, the player’s own a button, another player’s by its name alone (#1234)',
     Array.from(portraits).map((portrait) => [
       portrait.tagName.toLowerCase(),
-      portrait.getAttribute('title'),
+      portrait.getAttribute('aria-label'),
     ]),
     [
       ['button', 'Warrior (Fortified)'],
@@ -518,11 +522,11 @@ const run = async (): Promise<void> => {
   const footerButtons = () =>
     texts(element.querySelectorAll(':scope > .ui-window-footer button'));
 
-  expect('Previous, Rename and Next are the window’s footer', footerButtons(), [
-    'Previous city',
-    'Rename',
-    'Next city',
-  ]);
+  expect(
+    'Previous, Rename, Next and Exit are the window’s footer',
+    footerButtons(),
+    ['Previous city', 'Rename', 'Next city', 'Exit']
+  );
 
   expect(
     'Previous and Next show the arrow keys that do the same (#814)',
@@ -545,8 +549,12 @@ const run = async (): Promise<void> => {
   expect(
     'Next shows the next city, and the footer still has its buttons',
     [text(q(':scope > header h3')), footerButtons()],
-    ['Ur', ['Previous city', 'Rename', 'Next city']]
+    ['Ur', ['Previous city', 'Rename', 'Next city', 'Exit']]
   );
+
+  click(element.querySelector(':scope > .ui-window-footer button.exit'));
+
+  expect('Exit closes the screen (#2003)', element.isConnected, false);
 
   screen.close();
 
@@ -573,6 +581,19 @@ const run = async (): Promise<void> => {
       text(buying.element().querySelector('button.buy')),
     ],
     ['Library', 'Buy for 120 Gold']
+  );
+
+  expect(
+    'what it builds opens its Civilopedia entry, and each yield its own (#2003)',
+    [
+      text(
+        buying.element().querySelector('.ui-city-production h3 .entry-link')
+      ),
+      buying.element().querySelectorAll('.yield-row .yield-link').length > 0,
+      buying.element().querySelectorAll('.yield-row').length ===
+        buying.element().querySelectorAll('.yield-row .yield-link').length,
+    ],
+    ['Library', true, true]
   );
 
   click(buying.element().querySelector('button.buy'));
@@ -690,7 +711,7 @@ const run = async (): Promise<void> => {
       shown.querySelectorAll('button.ui-city-unit').length,
       texts(shown.querySelectorAll(':scope > .ui-window-footer button')),
     ],
-    [0, 0, 0, 0, ['Close']]
+    [0, 0, 0, 0, ['Exit']]
   );
 
   investigated.close();
@@ -727,6 +748,77 @@ const run = async (): Promise<void> => {
       [['canvas', 'span'], 1],
       [['canvas', 'span'], 0],
     ]
+  );
+
+  // Its tooltip is the top of its card (#2003), and a press closes the screen and makes it the active unit on the map.
+  const supportedButton = supporting
+    .element()
+    .querySelector<HTMLElement>(
+      '.ui-city-units-strip section:last-child .ui-city-unit'
+    )!;
+
+  supportedButton.dispatchEvent(new Event('focus'));
+
+  expect(
+    'a supported unit is a button, and its tooltip is the top of its card (#2003)',
+    [
+      supportedButton.tagName.toLowerCase(),
+      document.querySelector('#tooltip .ui-unit-summary .ui-unit-card-name')
+        ?.textContent ?? null,
+      document.querySelectorAll(
+        '#tooltip .ui-unit-card-stats .ui-unit-card-stat'
+      ).length,
+    ],
+    ['button', 'Warrior', 4]
+  );
+
+  sent = [];
+  emitted.length = 0;
+  centred.length = 0;
+  click(supportedButton);
+  // A list of one chooses itself once it's built.
+  await settle();
+
+  expect(
+    'pressing a supported unit closes the screen, wakes it and makes it the active unit, as a click on the map does (#2003)',
+    [
+      supporting.element().isConnected,
+      sent,
+      emitted.map(([event, value]) => [event, (value as any).id]),
+    ],
+    [
+      false,
+      [{ name: 'InactiveUnit', id: 'Unit-4' }],
+      [['activate-unit', 'Unit-4']],
+    ]
+  );
+
+  expect('and brings it into view', centred, [[3, 4]]);
+
+  // One with no moves left this turn is only looked at: brought into view, neither woken nor made active.
+  const spent = { ...unit('Unit-6', player), moves: { value: 0 } },
+    spentCity = openCity(
+      cityData('City-T', 'Larsa', { units: [spent] }),
+      portal,
+      transport
+    );
+
+  await settle();
+
+  sent = [];
+  emitted.length = 0;
+  centred.length = 0;
+  click(
+    spentCity
+      .element()
+      .querySelector('.ui-city-units-strip section:last-child .ui-city-unit')
+  );
+  await settle();
+
+  expect(
+    'a supported unit with no moves left is brought into view, but not woken or made active (#2003)',
+    [spentCity.element().isConnected, sent, emitted, centred],
+    [false, [], [], [[3, 4]]]
   );
 
   supporting.close();

@@ -231,6 +231,7 @@ i18next.addResources('en', 'default', {
     '+{{bonus, number(style: percent; maximumFractionDigits: 0)}}',
   'SquareTooltip.improvements': 'Improvements',
   'SquareTooltip.movement-cost': 'Movement cost',
+  'SquareTooltip.owner': 'Owner',
   'SquareTooltip.named': '{{- name}}: ',
   'SquareTooltip.value': '{{value, number}}',
   'SquareTooltip.worked-by': 'Worked by',

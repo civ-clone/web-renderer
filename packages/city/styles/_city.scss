@@ -120,6 +120,14 @@
       padding: 0;
     }
 
+    // The icon (and name) as one link to the yield's Civilopedia entry (#2003), in the row's own columns.
+    .yield-link {
+      align-items: center;
+      display: grid;
+      grid-column: span 1;
+      grid-template-columns: subgrid;
+    }
+
     // Square, so a sprite of another shape (Civ1's 16px pollution, beside its 7px yields) fits the same column.
     .yield-icon img {
       height: var(--tileset-icon);
@@ -356,13 +364,26 @@
       min-height: 0;
       padding-block: 0;
     }
+  }
 
-    // A name that opens its Civilopedia entry (#1232) is laid out as the text it is.
-    button.entry-link {
-      margin: 0;
-      min-height: 0;
-      padding: 0;
-    }
+  // A name, a picture or a yield that opens its Civilopedia entry (#1232, #2003) is laid out as what it shows: not with
+  //  the space a window gives its buttons, which would push the yields' rows and the build's header apart.
+  button.entry-link {
+    margin: 0;
+    min-height: 0;
+    padding: 0;
+  }
+
+  // A supported unit, a button that shows it on the map (#2003), drawn as the unit alone, not as a push button.
+  .supported-units .units > button {
+    background: none;
+    border: 0;
+    box-shadow: none;
+    cursor: pointer;
+    line-height: 0;
+    margin: 0;
+    min-height: 0;
+    padding: 0;
   }
 
   // The previous and next city, and renaming this one (#676, #678).

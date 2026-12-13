@@ -24,6 +24,11 @@
     padding: 0.3em 0.6em;
   }
 
+  // What it shows as it is (a unit, as its card shows it, #2003), under the title, padded as the rows are.
+  .tooltip-body {
+    padding: 0.4em 0.6em;
+  }
+
   dl {
     column-gap: 1.5em;
     display: grid;

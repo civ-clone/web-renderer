@@ -4,6 +4,7 @@ import {
   Player,
   Specialist,
   SpendCost,
+  Unit as UnitData,
 } from '@civ-clone/ui-protocol/types';
 import { emit, s } from '@dom111/element';
 import {
@@ -17,7 +18,7 @@ import { buildHold } from '@civ-clone/ui-client/lib/cityTurns';
 import { renderFigures, turnsLeft, yieldImages } from './lib/cityYields';
 import Window, { WindowOptions } from '@civ-clone/ui-component-window/Window';
 import CityBuildAvailable from '@civ-clone/ui-protocol/Requests/CityBuildAvailable';
-import { openCityBuild } from './choices';
+import { openCityBuild, openUnitSelection } from './choices';
 import CityNameWindow from './CityNameWindow';
 import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
 import MapPortal, { CityOnMap } from '@civ-clone/ui-map/MapPortal';
@@ -232,6 +233,11 @@ export interface CityScreenContext {
   toggleLock(): void;
   step(by: number): void;
   rename(): void;
+  // The screen closed, as Escape closes it (#2003).
+  close(): void;
+  // The screen closed and `unit`, one the city supports, brought into view on the map, and made the active unit there,
+  //  as a click on it there does, if it can still move this turn (#2003). Nothing on a rival's city.
+  showUnit(unit: UnitData): void;
 }
 
 /**
@@ -286,6 +292,24 @@ export class City extends Window {
       toggleLock: () => toggleLock(this.#city.build, transport),
       step: (by) => this.step(by),
       rename: () => this.rename(),
+      close: () => this.close(),
+      showUnit: (unit) => {
+        if (readOnly) {
+          return;
+        }
+
+        this.close();
+
+        // Brought into view, and made the active unit only where it can still move this turn: woken first, as a click
+        //  on it on the map does, if it's sleeping or fortified (#482). One with no moves left is only looked at.
+        portal.setCenter(unit.tile.x, unit.tile.y);
+
+        if (unit.moves.value > 0) {
+          openUnitSelection([unit], transport, (chosen) =>
+            portal.emit('activate-unit', chosen)
+          );
+        }
+      },
     };
 
     super(

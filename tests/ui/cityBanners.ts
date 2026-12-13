@@ -855,11 +855,11 @@ expect(
   ).rows;
 
   expect(
-    "a rival's banner still has no tooltip: its square's has a row for it, after the city",
+    "a rival's banner still has no tooltip: its square's has a row for it, after the city and its owner (#2004)",
     [
       hasBannerTooltip({ ...rivalCity, ...followers('Islam') } as any),
       squareRows
-        .slice(-2)
+        .slice(-3)
         .map(([label, value]) => [
           label,
           typeof value === 'string' ? value : (value as Node).textContent,
@@ -869,6 +869,7 @@ expect(
       false,
       [
         ['SquareTooltip.city', 'Generic.city-name'],
+        ['SquareTooltip.owner', 'Generic.civilization-name.plural'],
         ['Religion', 'Follows Islam'],
       ],
     ]

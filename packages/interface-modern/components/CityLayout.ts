@@ -40,7 +40,9 @@ import buildingIcon from '@civ-clone/ui-assets/components/lib/buildingIcon';
 import SupportedUnit from '@civ-clone/ui-hud/components/SupportedUnit';
 import Unit from '@civ-clone/ui-hud/components/Unit';
 import button from '@civ-clone/ui-component-button/button';
-import entryLink from '@civ-clone/ui-reports/components/lib/entryLink';
+import entryLink, {
+  yieldEntryLink,
+} from '@civ-clone/ui-reports/components/lib/entryLink';
 import { glyph } from '@civ-clone/ui-platform/lib/glyphs';
 import {
   BuildHold,
@@ -59,7 +61,9 @@ import {
 } from '@civ-clone/ui-city/components/lib/citySections';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
+import tooltip from '@civ-clone/ui-component-tooltip/Tooltip';
 import unitLabel from '@civ-clone/ui-hud/lib/unitLabel';
+import unitSummary from '@civ-clone/ui-hud/lib/unitSummary';
 
 // The city screen under the new interface (#746): a window over the map, with a strip across the top for the city's
 //  size, growth and citizens, and three columns below it (what the city makes and its units, #1224, its map, what it's
@@ -375,6 +379,7 @@ const renderProduction = (
     completeProduction,
     toggleAuto,
     toggleLock,
+    transport,
   } = context;
 
   const building = city.build.building,
@@ -402,7 +407,18 @@ const renderProduction = (
             instanceOf(building.item, 'Wonder'))
         ? buildingIcon(building.item._, instanceOf(building.item, 'Wonder'))
         : '',
-      s(`<h3>${name}</h3>`),
+      // What it's building opens its Civilopedia entry (#2003).
+      building
+        ? s(
+            '<h3></h3>',
+            entryLink(
+              transport,
+              building.item._,
+              ['unit', 'improvement', 'wonder'],
+              name
+            )
+          )
+        : s(`<h3>${name}</h3>`),
       // A city on Auto chooses its own improvements (#194).
       city.build.auto
         ? s(`<span class="auto-marker">${t('City.Build.auto-marker')}</span>`)
@@ -457,12 +473,15 @@ const renderProduction = (
   );
 };
 
-// A unit's picture, named in its tooltip. One of the player's own units in the city is a button that makes it the
-//  active unit, woken if it's fortified or sentried (#482).
+// A unit's picture, with the top of its card in its tooltip (#2003). One of the player's own units in the city is a
+//  button that makes it the active unit, woken if it's fortified or sentried (#482); one the city supports, a button
+//  that closes the screen and makes it the active unit on the map (#2003).
 const portrait = (
   content: Node,
   unit: UnitData,
-  activate: ((unit: UnitData) => void) | null
+  activate: ((unit: UnitData) => void) | null,
+  // Which list it's in: a unit at home is in both, as two controls that do different things.
+  list: 'present' | 'supported'
 ): HTMLElement => {
   const label = unitLabel(unit),
     element =
@@ -476,16 +495,29 @@ const portrait = (
             { click: () => activate(unit) }
           );
 
-  element.setAttribute('title', label);
   element.setAttribute('aria-label', label);
 
-  return element;
+  // A picture, named, where it isn't a button: the tooltip makes it one the keyboard reaches.
+  if (activate === null) {
+    element.setAttribute('role', 'img');
+  }
+
+  // Keyed, so one open over a unit moves to the same unit in the same list when the screen is drawn again (#2002).
+  return tooltip(
+    element,
+    () => ({
+      title: '',
+      body: unitSummary(unit),
+      rows: [],
+    }),
+    { key: `city-unit ${list} ${unit.id}` }
+  );
 };
 
 // The units in the city and those it supports.
 const renderUnits = (
   city: CityData,
-  { portal, transport, readOnly }: CityScreenContext
+  { portal, transport, readOnly, showUnit }: CityScreenContext
 ): HTMLElement => {
   const activate = (unit: UnitData) =>
     openUnitSelection([unit], transport, (chosen) =>
@@ -502,7 +534,8 @@ const renderUnits = (
           portrait(
             new Unit(unit).element(),
             unit,
-            readOnly || unit.player.id !== city.player.id ? null : activate
+            readOnly || unit.player.id !== city.player.id ? null : activate,
+            'present'
           )
         )
       )
@@ -512,31 +545,52 @@ const renderUnits = (
       s(
         '<div class="ui-city-units"></div>',
         ...city.units.map((unit) =>
-          portrait(new SupportedUnit(city, unit).element(), unit, null)
+          portrait(
+            new SupportedUnit(city, unit).element(),
+            unit,
+            readOnly ? null : showUnit,
+            'supported'
+          )
         )
       )
     )
   );
 };
 
-// The other cities and renaming this one (#676, #678), as the window's own buttons: the chrome puts them in its footer.
-const renderCityButtons = ({ step, rename }: CityScreenContext): HTMLElement =>
+// The other cities and renaming this one (#676, #678), and Exit (#2003), as the window's own buttons: the chrome puts
+//  them in its footer. A rival's city, shown as it was sent, has only Exit.
+const renderCityButtons = ({
+  readOnly,
+  step,
+  rename,
+  close,
+}: CityScreenContext): HTMLElement =>
   s(
     '<footer></footer>',
-    h(
-      button(t('City.previous'), {
-        className: 'previous',
-        hotkey: 'ArrowLeft',
-      }),
-      {
-        click: () => step(-1),
-      }
-    ),
-    h(button(t('City.rename'), { className: 'rename' }), {
-      click: () => rename(),
-    }),
-    h(button(t('City.next'), { className: 'next', hotkey: 'ArrowRight' }), {
-      click: () => step(1),
+    ...(readOnly
+      ? []
+      : [
+          h(
+            button(t('City.previous'), {
+              className: 'previous',
+              hotkey: 'ArrowLeft',
+            }),
+            {
+              click: () => step(-1),
+            }
+          ),
+          h(button(t('City.rename'), { className: 'rename' }), {
+            click: () => rename(),
+          }),
+          h(
+            button(t('City.next'), { className: 'next', hotkey: 'ArrowRight' }),
+            {
+              click: () => step(1),
+            }
+          ),
+        ]),
+    h(button(t('City.exit'), { className: 'exit' }), {
+      click: () => close(),
     })
   );
 
@@ -610,7 +664,10 @@ export const cityLayout: CityLayout = {
           '<div class="ui-city-left"></div>',
           section(
             t('CityWindow.yields'),
-            renderYields(city, { labelled: true })
+            renderYields(city, {
+              labelled: true,
+              link: yieldEntryLink(context.transport),
+            })
           ),
           renderTradeRoutes(city),
           renderUnits(city, context),
@@ -625,7 +682,7 @@ export const cityLayout: CityLayout = {
           ...renderPluginSections(city, context, 'production')
         )
       ),
-      context.readOnly ? '' : renderCityButtons(context)
+      renderCityButtons(context)
     ),
   window: {
     canMaximise: true,

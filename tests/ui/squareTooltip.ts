@@ -102,7 +102,7 @@ const yieldOf = (_: string, value: number) =>
   thebes = {
     id: 'City-2',
     name: 'Thebes',
-    player: { id: 'Player-2' },
+    player: { id: 'Player-2', civilization: { _: 'Egyptian' } },
     originalPlayer: { civilization: { _: 'Egyptian' } },
     tile: { x: 6, y: 6 },
     growth: { size: 3 },
@@ -386,6 +386,23 @@ const run = async (): Promise<void> => {
     plain(squareTooltip({ ...grassland, city: babylon } as Tile, 'Player-1'))
       .rows[3],
     ['City', 'Babylon']
+  );
+  expect(
+    'your own city says no more about whose it is',
+    plain(
+      squareTooltip({ ...grassland, city: babylon } as Tile, 'Player-1')
+    ).rows.map(([label]) => label),
+    ['Yields', 'Movement cost', 'Improvements', 'City']
+  );
+  expect(
+    "a rival's city names its owner (#2004)",
+    plain(
+      squareTooltip({ ...grassland, city: thebes } as Tile, 'Player-1')
+    ).rows.slice(3, 5),
+    [
+      ['City', 'Thebes'],
+      ['Owner', 'Egyptians'],
+    ]
   );
   expect(
     "a rival's city working it: not said, as the map doesn't show it",
@@ -767,9 +784,9 @@ const run = async (): Promise<void> => {
   await rest(40, 45);
 
   expect(
-    "a rival's banner: what its city's square is, over the banner",
+    "a rival's banner: what its city's square is and whose, over the banner",
     [shown(), says().title, says().rows.slice(-2), panel()?.style.left],
-    [true, 'Hills', ['City', 'Thebes'], '130px']
+    [true, 'Hills', ['Owner', 'Egyptians'], '130px']
   );
 
   // The same square, pointed at: a pixel on Thebes's square, found by asking the portal.

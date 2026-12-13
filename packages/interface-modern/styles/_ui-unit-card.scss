@@ -228,3 +228,9 @@
     width: var(--portrait-size);
   }
 }
+
+// The top of the card on its own (#2003), in a tooltip over a unit on the City screen: its figures under its name.
+.ui-unit-summary {
+  display: grid;
+  gap: 0.4em;
+}
