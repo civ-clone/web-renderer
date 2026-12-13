@@ -2,7 +2,7 @@
   "turns": 21,
   "sequence": {
     "count": 337,
-    "hash": "509a9a44e9a10742a47c72ae2caaca2a12f01fd329185584a7996e39d042c0a7"
+    "hash": "69d830d66294481dc4b35ee894caad4efed88eb57aedda6abeb0a368a539a2e5"
   },
   "channels": {
     "actionHandled": {
@@ -15,7 +15,7 @@
     },
     "cityBuildAvailable": {
       "count": 2,
-      "hash": "eb98fb4643ff3d863eb8c2328fddc2ae0a92c8403b281670b6228dc83869b269"
+      "hash": "247599cc4b0c90468072c8e221d0437cc140fcf470943bf169c4cf038f71cfa1"
     },
     "civilizationScore": {
       "count": 2,
@@ -87,7 +87,7 @@
     "gameDataPatch 905ea74a60c3 add PlayerWorld-1[tiles[9]], add PlayerWorld-1[tiles[10]], add PlayerWorld-1[tiles[11]], add PlayerWorld-1[tiles[12]], add PlayerWorld-1[tiles[13]], add PlayerWorld-1[tiles[14]], and 1186 more",
     "gameDataPatch 4aa3d8781fe3 add PlayerTreasury-1",
     "gameDataPatch f02ceb77f377 update PlayerTile-5, update Warrior-1, update Player-1[units], update Player-1[actions], update Player-1[mandatoryActions]",
-    "cityBuildAvailable e8f66c4b1cb5 {\"data\":{\"hierarchy\":[{\"#ref\":\"BuildItem-1r\"},{\"#ref\":\"BuildItem-1s\"},{\"#ref\"...",
+    "cityBuildAvailable 68af3b2b8fa8 {\"data\":{\"hierarchy\":[{\"#ref\":\"BuildItem-1r\"},{\"#ref\":\"BuildItem-1s\"},{\"#ref\"...",
     "gameDataPatch 10d189347889 update CityBuild-1",
     "actionHandled cdad16fd10bf {\"name\":\"ChangeProduction\",\"id\":\"CityBuild-1\",\"unitAction\":\"[undefined]\",\"tar...",
     "gameDataPatch 087b8ddf3f09 update PlayerTradeRates-1, update City-1",
@@ -105,7 +105,7 @@
     "topCities f3eaa331e389 {\"data\":[{\"rank\":1,\"size\":1,\"citizens\":{\"happy\":0,\"content\":1,\"unhappy\":0,\"sp...",
     "civilizationScore b1f47c71a7bb {\"data\":{\"terms\":[{\"term\":\"citizens\",\"value\":1},{\"term\":\"wonders\",\"value\":0},...",
     "intelligence fce2b3b46787 {\"data\":[{\"civilization\":\"German\",\"colors\":[\"#FFCC00\",\"#000000\"],\"leader\":\"Fr...",
-    "cityBuildAvailable fb9f069b7e9c {\"data\":{\"hierarchy\":[{\"#ref\":\"BuildItem-2f\"},{\"#ref\":\"BuildItem-2g\"},{\"#ref\"...",
+    "cityBuildAvailable 835f3d0249d3 {\"data\":{\"hierarchy\":[{\"#ref\":\"BuildItem-2f\"},{\"#ref\":\"BuildItem-2g\"},{\"#ref\"...",
     "gameDataPatch 872082281e4f update Warrior-1",
     "mapEvent f476c8b15d50 {\"kind\":\"moved\",\"unit\":{\"id\":\"Warrior-1\",\"type\":\"Warrior\",\"player\":\"Player-1\"...",
     "gameDataPatch 69a1d0110b6c update PlayerTile-4, update PlayerTile-gi, update Warrior-1, update Player-1[actions], update Player-1[mandatoryActions]",

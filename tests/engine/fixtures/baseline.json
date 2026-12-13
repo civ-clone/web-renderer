@@ -114,7 +114,7 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1297,
+        "total": 1298,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -142,6 +142,7 @@
           "BuildingCancelled": 2,
           "BuildingComplete": 12,
           "BuildingHeld": 1,
+          "BuildOnce": 1,
           "BuildOnCitySquare": 2,
           "BuildOverflow": 1,
           "BuildPriority": 18,
@@ -410,7 +411,7 @@
       "randomCalls": 8630,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1297,
+        "total": 1298,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -438,6 +439,7 @@
           "BuildingCancelled": 2,
           "BuildingComplete": 12,
           "BuildingHeld": 1,
+          "BuildOnce": 1,
           "BuildOnCitySquare": 2,
           "BuildOverflow": 1,
           "BuildPriority": 18,
@@ -926,7 +928,7 @@
       "randomCalls": 8836,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1297,
+        "total": 1298,
         "byType": {
           "Action": 79,
           "ActionPerformed": 1,
@@ -954,6 +956,7 @@
           "BuildingCancelled": 2,
           "BuildingComplete": 12,
           "BuildingHeld": 1,
+          "BuildOnce": 1,
           "BuildOnCitySquare": 2,
           "BuildOverflow": 1,
           "BuildPriority": 18,
