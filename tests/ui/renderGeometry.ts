@@ -852,6 +852,94 @@ const record = (): { [key: string]: unknown } => {
     )
   );
 
+  // The tiles a plugin has the city screen's map show beyond the city's own (#1976), on each grid, for a city in the
+  //  middle of the world and one across its seams: each the world's tile it is, put where it is nearest the city,
+  //  none on top of another, and none the player has never seen.
+  (['square', 'staggered-iso', 'hex-odd-r'] as const).forEach((topologyId) =>
+    (
+      [
+        [6, 6],
+        [0, 0],
+      ] as [number, number][]
+    ).forEach(([cityX, cityY]) => {
+      const width = 12,
+        height = 12,
+        worldTiles = makeLandscapeTiles(width, height),
+        worldData = {
+          _: 'World',
+          id: 'World-1',
+          width,
+          height,
+          topologyId,
+          tiles: worldTiles,
+        },
+        topology = topologyFor(worldData),
+        key = ([x, y]: [number, number]) => `${x},${y}`,
+        byKey = new globalThis.Map(
+          worldTiles.map((tile) => [`${tile.x},${tile.y}`, tile])
+        ),
+        own = topology.area(cityX, cityY, 2).map(key),
+        ring = [
+          ...new Set(
+            topology
+              .area(cityX, cityY, 3)
+              .map(key)
+              .filter((place) => !own.includes(place))
+          ),
+        ],
+        seen = ring.filter(
+          (place) => byKey.get(place)!.terrain._ !== 'Unknown'
+        ),
+        city = {
+          id: 'City-A',
+          name: 'Home',
+          player: { ...player, world: worldData },
+          tile: byKey.get(`${cityX},${cityY}`),
+          tiles: [...new Set(own)].map((place) => byKey.get(place)),
+          tilesWorked: [],
+        } as unknown as City,
+        { beyond, center, tiles } = cityMapLayout(
+          city,
+          ring.map((place) => {
+            const [x, y] = place.split(',').map(Number) as [number, number];
+
+            return { x, y };
+          })
+        ),
+        places = [...tiles, ...beyond].map(({ x, y }) => `${x},${y}`),
+        // Where a tile is from the city, the shortest way round the world.
+        nearest = (delta: number, size: number, wraps: boolean) =>
+          !wraps
+            ? delta
+            : delta > size / 2
+            ? delta - size
+            : delta < -size / 2
+            ? delta + size
+            : delta;
+
+      if (
+        seen.length === ring.length ||
+        beyond.length !== seen.length ||
+        beyond.some(
+          ({ worldPosition }) =>
+            !seen.includes(`${worldPosition!.x},${worldPosition!.y}`)
+        ) ||
+        new Set(places).size !== places.length ||
+        beyond.some(
+          ({ worldPosition, x, y }) =>
+            x - center.x !==
+              nearest(worldPosition!.x - cityX, width, topology.wrapsX()) ||
+            y - center.y !==
+              nearest(worldPosition!.y - cityY, height, topology.wrapsY())
+        )
+      ) {
+        fail(
+          `the tiles beyond a city's own at ${cityX},${cityY} on the ${topologyId} grid aren't the seen ring, each once, where it is nearest`
+        );
+      }
+    })
+  );
+
   // The city screen's map as `City.ts`'s `renderMap` builds it, for cities in the middle of the world and across
   //  each seam: the city's squares moved next to it in a small world of their own (`cityMapLayout`), a canvas the size
   //  of those squares, and every layer the screen draws.

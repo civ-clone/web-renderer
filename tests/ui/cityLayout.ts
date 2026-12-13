@@ -45,7 +45,16 @@ import cityMapLayout from '@civ-clone/ui-map/lib/cityMapLayout';
 import isoJson from './fixtures/iso-tileset.json';
 import projectionFor from '@civ-clone/ui-map/lib/projectionFor';
 import { readDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
-import { renderMap } from '@civ-clone/ui-city/components/lib/cityParts';
+import {
+  renderMap,
+  renderMapSquares,
+} from '@civ-clone/ui-city/components/lib/cityParts';
+import {
+  cityMapExtents,
+  cityTileActions,
+  highlightCityTile,
+} from '@civ-clone/ui-city/components/lib/cityMapTiles';
+import CityMapShade from '@civ-clone/ui-map/components/Map/CityMapShade';
 import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
 
 const failures: string[] = [];
@@ -2020,6 +2029,393 @@ const run = async (): Promise<void> => {
     );
 
     isoScreen.close();
+
+    // Tiles beyond the city's own (#1976): with no plugin asking, the map is as it was; with one, the ring round the
+    //  city's tiles is drawn too, each with a button saying who holds it, and a plugin's action on a click.
+    {
+      const ringCity = cityAt(5, 4),
+        ownKeys = new Set(ringCity.tiles.map(({ x, y }) => `${x},${y}`)),
+        ring = [
+          ...new Set(
+            topology
+              .area(5, 4, 3)
+              .map(([x, y]) => `${x},${y}`)
+              .filter((tile) => !ownKeys.has(tile))
+          ),
+        ].map((tile) => {
+          const [x, y] = tile.split(',').map(Number) as [number, number];
+
+          return { x, y };
+        }),
+        // A rival's city two tiles off, whose territory takes in one tile of the ring, and one of the player's own
+        //  that takes in another.
+        [rivalTile, siblingTile] = ring,
+        rivalCity = cityData('City-Rival', 'Nineveh', {
+          player: rival,
+          territory: [rivalTile],
+        }),
+        siblingCity = cityData('City-Sibling', 'Kish', {
+          player,
+          territory: [siblingTile],
+        }),
+        heldWorld = {
+          ...worldData,
+          tiles: worldTiles.map((tile) =>
+            tile.x === 9 && tile.y === height - 1
+              ? { ...tile, city: rivalCity }
+              : tile.x === 0 && tile.y === height - 1
+              ? { ...tile, city: siblingCity }
+              : tile
+          ),
+        },
+        held = {
+          ...ringCity,
+          player: { ...ringCity.player, world: heldWorld },
+        } as unknown as CityData,
+        drawn = (city: CityData) => {
+          made.length = 0;
+
+          // The layers the map is made with: the test's portal draws none.
+          let layers: unknown[] = [];
+
+          const map = renderMap(
+            isoPortal,
+            city,
+            transport,
+            false,
+            (...args) => {
+              layers = args.slice(4);
+
+              return makeIsoPortal(...args);
+            }
+          ) as HTMLElement;
+
+          return {
+            buttons: Array.from(
+              map.querySelectorAll('.city-square')
+            ) as HTMLButtonElement[],
+            map,
+            portal: made[0]!,
+            shaded: layers.includes(CityMapShade),
+          };
+        },
+        plainMap = drawn(held);
+
+      expect(
+        'with no plugin asking, the city map has no tiles beyond its own and no shading',
+        [
+          cityMapLayout(held).beyond.length,
+          plainMap.buttons.length,
+          plainMap.shaded,
+        ],
+        [0, 21, false]
+      );
+
+      const scope = new GameScope(),
+        ran: string[] = [];
+
+      scope.register(cityMapExtents, 'fixtureRing', {
+        order: 1,
+        tiles: () => [...ring, { x: 5, y: 4 }],
+      });
+      scope.register(cityTileActions, 'fixtureBuy', {
+        order: 1,
+        action: (tile, city) =>
+          city.id !== held.id || ownKeys.has(`${tile.x},${tile.y}`)
+            ? null
+            : tile.x === rivalTile!.x && tile.y === rivalTile!.y
+            ? {
+                enabled: false,
+                label: 'Buy for 60 Gold',
+                reason: "it's a rival's",
+                run: () => ran.push('rival'),
+              }
+            : {
+                enabled: true,
+                label: 'Buy for 50 Gold',
+                run: () => ran.push(`${tile.x},${tile.y}`),
+              },
+      });
+
+      sent = [];
+
+      const { buttons, map: ringMap, portal: ringPortal, shaded } = drawn(held),
+        outside = buttons.filter(({ dataset }) => dataset.state === 'beyond'),
+        // Back to the world's tiles, from where the buttons are in the small world.
+        worldOf = (button: HTMLButtonElement) => {
+          const tile = ringPortal
+            .world()
+            .get(Number(button.dataset.x), Number(button.dataset.y));
+
+          return `${tile.worldPosition?.x ?? tile.x},${
+            tile.worldPosition?.y ?? tile.y
+          }`;
+        },
+        byWorld = new Map(outside.map((button) => [worldOf(button), button])),
+        rivalButton = byWorld.get(`${rivalTile!.x},${rivalTile!.y}`)!,
+        siblingButton = byWorld.get(`${siblingTile!.x},${siblingTile!.y}`)!,
+        other = outside.find(
+          (button) => button !== rivalButton && button !== siblingButton
+        )!;
+
+      expect(
+        "with a plugin asking, the ring is drawn beyond the city's 21 tiles, shaded, the city's own tile not twice",
+        [buttons.length, outside.length, [...byWorld.keys()].sort(), shaded],
+        [
+          21 + ring.length,
+          ring.length,
+          ring.map(({ x, y }) => `${x},${y}`).sort(),
+          true,
+        ]
+      );
+
+      expect(
+        'each tile beyond says who holds it, and what the plugin offers for it',
+        [
+          [
+            rivalButton.dataset.holder,
+            siblingButton.dataset.holder,
+            other.dataset.holder,
+          ],
+          rivalButton.title,
+          rivalButton.dataset.action,
+          other.title,
+          other.getAttribute('aria-label'),
+          siblingButton.getAttribute('aria-label'),
+        ],
+        [
+          ['rival', 'sibling', 'none'],
+          "Buy for 60 Gold: it's a rival's",
+          'disabled',
+          'Buy for 50 Gold',
+          `${
+            other.getAttribute('aria-label')!.split(',')[0]
+          }, held by no one. Yields nothing. Buy for 50 Gold`,
+          `${
+            siblingButton.getAttribute('aria-label')!.split(',')[0]
+          }, held by Kish, another of your cities. Yields nothing. Buy for 50 Gold`,
+        ]
+      );
+
+      click(other);
+      click(rivalButton);
+
+      expect(
+        "a click on a tile beyond does the plugin's action where it can be done, and works no tile",
+        [ran, sent],
+        [[worldOf(other)], []]
+      );
+
+      // A plugin's list of tiles points one out on the map (`highlightCityTile`), by where it is in the world.
+      document.body.append(ringMap);
+
+      const [otherX, otherY] = worldOf(other).split(',').map(Number) as [
+        number,
+        number
+      ];
+
+      highlightCityTile({ x: otherX, y: otherY });
+
+      const highlighted = buttons.filter((button) =>
+          button.classList.contains('highlighted')
+        ),
+        // Drawn again while it's pointed out, as an update draws the city.
+        redrawn = drawn(held).buttons.filter((button) =>
+          button.classList.contains('highlighted')
+        );
+
+      highlightCityTile(null);
+
+      expect(
+        'a tile is pointed out on the city map by where it is in the world, and the pointing taken away',
+        [
+          highlighted.length === 1 && highlighted[0] === other,
+          redrawn.map(({ dataset }) => `${dataset.worldX},${dataset.worldY}`),
+          drawn(held).buttons.some((button) =>
+            button.classList.contains('highlighted')
+          ),
+          [other.dataset.worldX, other.dataset.worldY],
+          buttons.some((button) => button.classList.contains('highlighted')),
+        ],
+        [
+          true,
+          [`${otherX},${otherY}`],
+          false,
+          [String(otherX), String(otherY)],
+          false,
+        ]
+      );
+
+      ringMap.remove();
+
+      expect(
+        "with a plugin's actions on the map, its label says a tile does what it offers; with none, it reads as it did",
+        [
+          ringMap.querySelector('.city-squares')!.getAttribute('aria-label'),
+          plainMap.map
+            .querySelector('.city-squares')!
+            .getAttribute('aria-label'),
+        ],
+        [
+          "The city's tiles: arrow keys move, Enter works or frees a tile, or does what it says it does",
+          "The city's squares: arrow keys move, Enter works or frees a square",
+        ]
+      );
+
+      // A tile beyond that a click does nothing for is said to be so, and still reached by the keyboard.
+      expect(
+        "a tile beyond whose action can't be done now is marked as doing nothing, one that can isn't",
+        [
+          rivalButton.getAttribute('aria-disabled'),
+          other.getAttribute('aria-disabled'),
+          rivalButton.getAttribute('tabindex'),
+        ],
+        ['true', null, '-1']
+      );
+
+      // The keyboard's place is kept by where the tile is in the world: the ring moves the city's tiles in the small
+      //  world, as a tile bought on its west side does, and the city's own tile is still the one Tab comes back to.
+      const ownOf = (found: HTMLButtonElement[]) =>
+        found.find(({ dataset }) => dataset.own === 'true')!;
+
+      expect(
+        "the city's own tile keeps its focus key when tiles beyond move it in the small world",
+        [
+          ownOf(plainMap.buttons).dataset.x === ownOf(buttons).dataset.x,
+          ownOf(plainMap.buttons).dataset.focusKey,
+          ownOf(buttons).dataset.focusKey,
+        ],
+        [false, 'square:5,4', 'square:5,4']
+      );
+
+      // An action on one of the city's own tiles that can't be done now leaves the tile to be worked or freed.
+      const ownTile = ringCity.tiles.find(({ id }) => id !== ringCity.tile.id)!,
+        ownAction = scope.register(cityTileActions, 'fixtureOwn', {
+          order: 0,
+          action: (tile) =>
+            tile.id === ownTile.id
+              ? {
+                  enabled: false,
+                  label: 'Sell for 10 Gold',
+                  reason: 'not now',
+                  run: () => ran.push('own'),
+                }
+              : null,
+        });
+
+      ran.length = 0;
+      sent = [];
+
+      const ownButton = drawn(held).buttons.find(
+        ({ dataset }) =>
+          dataset.worldX === String(ownTile.x) &&
+          dataset.worldY === String(ownTile.y)
+      )!;
+
+      click(ownButton);
+
+      expect(
+        "an action that can't be done now on one of the city's own tiles leaves a click to work or free it",
+        [
+          ran,
+          sent.map(({ name }) => name),
+          ownButton.title,
+          ownButton.getAttribute('aria-disabled'),
+        ],
+        [[], ['ChangeWorkedTile'], 'Sell for 10 Gold: not now', null]
+      );
+
+      ownAction();
+
+      // A plugin's action that fails when it's done is logged with whose it is, and the click goes no further; one
+      //  taken away since the map was drawn does nothing.
+      const failing = scope.register(cityTileActions, 'fixtureFails', {
+          order: 0,
+          action: (tile) =>
+            `${tile.x},${tile.y}` === worldOf(other)
+              ? {
+                  enabled: true,
+                  label: 'Break',
+                  run: () => {
+                    throw new Error('broken');
+                  },
+                }
+              : null,
+        }),
+        failingButtons = drawn(held).buttons,
+        failingOther = failingButtons.find(
+          ({ dataset }) =>
+            `${dataset.worldX},${dataset.worldY}` === worldOf(other)
+        )!,
+        logged: string[] = [],
+        error = console.error;
+
+      console.error = (...args: unknown[]) => logged.push(String(args[0]));
+
+      // One whose promise is rejected, as an action that asks first and fails after.
+      const rejecting = () =>
+        scope.register(cityTileActions, 'fixtureRejects', {
+          order: -1,
+          action: (tile) =>
+            `${tile.x},${tile.y}` === worldOf(other)
+              ? {
+                  enabled: true,
+                  label: 'Ask',
+                  run: () => Promise.reject(new Error('refused')),
+                }
+              : null,
+        });
+
+      try {
+        ran.length = 0;
+        click(failingOther);
+        failing();
+
+        const rejects = rejecting();
+
+        click(failingOther);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        rejects();
+        click(failingOther);
+      } finally {
+        console.error = error;
+      }
+
+      expect(
+        "a plugin's action that fails, or whose promise is rejected, is logged with its id; once taken away, the next is done",
+        [logged, ran],
+        [
+          [
+            'The fixtureFails city tile action failed:',
+            'The fixtureRejects city tile action failed:',
+          ],
+          [worldOf(other)],
+        ]
+      );
+
+      // The city on the map itself (#1444): the tiles beyond have buttons too, marked as beyond.
+      const { element: onMap, squares: onMapSquares } = renderMapSquares(
+        held,
+        transport
+      );
+
+      expect(
+        'opened on the map, the city has a button for each tile beyond its own too',
+        [
+          onMapSquares.length,
+          onMap.querySelectorAll('.city-square[data-state="beyond"]').length,
+        ],
+        [21 + ring.length, ring.length]
+      );
+
+      scope.dispose();
+
+      expect(
+        'once the game is left, the city map is as it was',
+        drawn(held).buttons.length,
+        21
+      );
+    }
   }
 
   // The classic layout, given to `City` as the classic interface's slot gives it (#861).

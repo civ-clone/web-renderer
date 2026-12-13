@@ -440,6 +440,24 @@
     outline-offset: -2px;
   }
 
+  // Pointed out from elsewhere on the screen (`highlightCityTile`, #1976), as a plugin's list of tiles does: washed in
+  //  the focus colour, so it isn't taken for the keyboard's place. Clipped to the tile's outline, as the button is.
+  &.highlighted {
+    background: color-mix(in srgb, var(--ui-focus, Highlight) 40%, transparent);
+  }
+
+  // With the system's colours forced, a wash is taken away: stripes in the system's highlight instead.
+  @media (forced-colors: active) {
+    &.highlighted {
+      background: repeating-linear-gradient(
+        -45deg,
+        Highlight 0 0.125rem,
+        transparent 0.125rem 0.375rem
+      );
+      forced-color-adjust: none;
+    }
+  }
+
   // Clipped to its square's outline, a diamond on an isometric map (#97), which would clip an outline away to its
   //  corners: a ring as wide as the outline is drawn inside the outline instead (`--focus-ring`, set with the clip).
   //  Nothing is stacked: each button takes clicks only inside its own square.

@@ -28,8 +28,20 @@ import { execFileSync } from 'child_process';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 // Its page part, as the generated list imports it; its text comes once i18next is set up, as the page loads it.
 import fixturePage, { opened } from '../engine/fixtures/uiPackage/page';
-import { Tile } from '@civ-clone/ui-protocol/types';
 import { pluginSquareRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
+import {
+  cityMapExtra,
+  cityTileActionsFor,
+} from '@civ-clone/ui-city/components/lib/cityMapTiles';
+import {
+  City as CityData,
+  PlayerTile,
+  Tile,
+} from '@civ-clone/ui-protocol/types';
+
+// A city, and a tile beyond its own, for the city map's entries (#1976).
+const fixtureCity = { tiles: [] } as unknown as CityData,
+  fixtureTile = { x: 0, y: 0 } as PlayerTile;
 
 // What there is before any game: importing a page part adds nothing.
 const before = JSON.stringify(reportEntries.entries());
@@ -104,6 +116,14 @@ const run = async (): Promise<void> => {
         JSON.stringify(pluginSquareRows({ x: 0, y: 0 } as Tile, null)) ===
           JSON.stringify([['Held by', 'Fixture']])
       );
+      check(
+        `a game with it has its city map tiles and tile actions (game ${round})`,
+        JSON.stringify(cityMapExtra(fixtureCity)) ===
+          JSON.stringify([{ x: 0, y: 0 }]) &&
+          cityTileActionsFor(fixtureTile, fixtureCity, {
+            transport: null as never,
+          }).map(({ label }) => label)[0] === 'Buy'
+      );
 
       scope.dispose();
 
@@ -112,7 +132,11 @@ const run = async (): Promise<void> => {
         JSON.stringify(reportEntries.entries()) === before &&
           !reportOpeners.has('fixtureFaith') &&
           reportForKey('F10') === null &&
-          pluginSquareRows({ x: 0, y: 0 } as Tile, null).length === 0
+          pluginSquareRows({ x: 0, y: 0 } as Tile, null).length === 0 &&
+          cityMapExtra(fixtureCity).length === 0 &&
+          cityTileActionsFor(fixtureTile, fixtureCity, {
+            transport: null as never,
+          }).length === 0
       );
     }
 

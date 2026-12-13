@@ -8,6 +8,11 @@ import { squareYields } from '@civ-clone/ui-client/lib/yieldMap';
 import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
 
 export type CityMapLayout = {
+  /**
+   * Tiles shown beyond the city's own (#1976), as the player knows them, at their places in the small world: drawn,
+   * dimmed, but not the city's. None unless asked for.
+   */
+  beyond: PlayerTile[];
   /** Where the city's own square is in the small world. */
   center: Coordinate;
   /**
@@ -39,7 +44,12 @@ export type CityMapLayout = {
  * city's square is on a row of the same parity as its own, so every square has the neighbours there it has in the
  * world; and the small world is an even number of rows, as such a grid has to be to wrap over the poles.
  */
-export const cityMapLayout = (city: City): CityMapLayout => {
+export const cityMapLayout = (
+  city: City,
+  // Tiles to show beyond the city's own (#1976), by where they are in the world: those the player has seen are
+  //  drawn, and the small world takes them in.
+  extra: readonly Coordinate[] = []
+): CityMapLayout => {
   const { height, width } = city.player.world,
     topology = topologyFor(city.player.world),
     // The shortest way from the city to a square along one axis: the other way round, when that is shorter and the
@@ -56,7 +66,24 @@ export const cityMapLayout = (city: City): CityMapLayout => {
       x: nearest(tile.x - city.tile.x, width, topology.wrapsX()),
       y: nearest(tile.y - city.tile.y, height, topology.wrapsY()),
     }),
-    offsets = city.tiles.map(offset),
+    known = new Map(
+      (city.player.world.tiles ?? []).map((tile) => [
+        `${tile.x},${tile.y}`,
+        tile,
+      ])
+    ),
+    own = new Set(city.tiles.map(({ x, y }) => `${x},${y}`)),
+    extraTiles = extra.flatMap(({ x, y }): PlayerTile[] => {
+      const tile = known.get(`${x},${y}`);
+
+      // A tile never seen isn't shown: there's nothing to show of it.
+      return tile === undefined ||
+        tile.terrain._ === 'Unknown' ||
+        own.has(`${x},${y}`)
+        ? []
+        : [tile];
+    }),
+    offsets = [...city.tiles, ...extraTiles].map(offset),
     left = Math.min(0, ...offsets.map(({ x }) => x)),
     right = Math.max(0, ...offsets.map(({ x }) => x)),
     top = Math.min(0, ...offsets.map(({ y }) => y)),
@@ -102,6 +129,7 @@ export const cityMapLayout = (city: City): CityMapLayout => {
     rows = center.y + bottom + borderY + 1,
     localHeight = staggered && rows % 2 !== 0 ? rows + 1 : rows,
     tiles = city.tiles.map(toLocal),
+    beyond = extraTiles.map(toLocal),
     // Where a square of the small world is in the real one: across a wrap where the axis has one, and nowhere past an
     //  edge that doesn't.
     real = (local: number, centre: number, size: number, wraps: boolean) => {
@@ -113,13 +141,7 @@ export const cityMapLayout = (city: City): CityMapLayout => {
 
       return position >= 0 && position < size ? position : null;
     },
-    known = new Map(
-      (city.player.world.tiles ?? []).map((tile) => [
-        `${tile.x},${tile.y}`,
-        tile,
-      ])
-    ),
-    taken = new Set(tiles.map(({ x, y }) => `${x},${y}`)),
+    taken = new Set([...tiles, ...beyond].map(({ x, y }) => `${x},${y}`)),
     context: PlayerTile[] = [];
 
   for (let y = 0; y < localHeight; y++) {
@@ -142,6 +164,7 @@ export const cityMapLayout = (city: City): CityMapLayout => {
   }
 
   return {
+    beyond,
     center,
     context,
     height: localHeight,
