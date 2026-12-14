@@ -556,18 +556,19 @@ export const saveRepairs = [
         '0.1.23'
       ),
   },
-  // And under Civ2's, one of each civilization a player knows of through Marco Polo's Embassy or the United Nations,
-  //  since `civ2-wonder` 0.1.10 (#2042).
+  // Under Civ2's, a `TemporaryEmbassy` with every other player for the owner of Marco Polo's Embassy or the United
+  //  Nations, only while it owns it, since `civ2-wonder` 0.1.11 (#2050), in place of the `Sighting`s 0.1.10 kept of each
+  //  (#2042), which outlived the Wonder: the rules' own `repairTemporaryEmbassies` drops those and gives the embassies.
   {
-    id: 'civ2-sightings',
-    issue: '#2042',
+    id: 'civ2-temporary-embassies',
+    issue: '#2050',
     added: '2026-12-14',
     stage: 'game',
     // Minor, and saved again, the file names the `civ2-wonder` this version has.
     quiet: true,
     quietUntil: '2027-01-25',
     needs: (file) =>
-      versionBefore(file.engine?.plugins?.['@civ-clone/civ2-wonder'], '0.1.10'),
+      versionBefore(file.engine?.plugins?.['@civ-clone/civ2-wonder'], '0.1.11'),
   },
 ] as const satisfies readonly SaveRepair[];
 

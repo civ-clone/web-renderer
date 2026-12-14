@@ -68,9 +68,11 @@ export const gameRepairImplementations: {
     );
   },
 
-  // What the rules keep now that a save made before they did lacks: Civ1's (#955) and Civ2's (#2042).
+  // What the rules keep now that a save made before they did lacks: Civ1's sightings (#955) and Civ2's temporary
+  //  embassies (#2050).
   'civ1-sightings': (game, rules) => rules?.repairSightings?.(game),
-  'civ2-sightings': (game, rules) => rules?.repairSightings?.(game),
+  'civ2-temporary-embassies': (game, rules) =>
+    rules?.repairTemporaryEmbassies?.(game),
 };
 
 /**

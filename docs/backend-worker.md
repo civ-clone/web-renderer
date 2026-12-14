@@ -44,7 +44,7 @@ On `load()`:
 - `restoreGame()` registers the classes and plugins, hydrates the save into `defaultGame`, and keeps city names free of tag characters and players' tiles with every key. It makes a `DataTransferClient` for each player the save records as a person's (`kind: 'human'`), and the AI client it names for the rest.
 - A file that isn't a save this version reads (another format, or without `entities`, `engine.plugins` or `meta`) is refused as one before any repair is looked at (`saveShapeError`), as no repair would change it.
 - A load that throws is said on `loadFailed`, with no offer to fix it, as a save no repair matches wouldn't be changed by one; one being fixed, or whose repair throws, as one that couldn't be fixed.
-- A repair can be marked `quiet`, until its `quietUntil`: made on any load without asking, with nothing kept, for one that is minor and heals on the next save (`city-names`, `civ1-sightings` and `civ2-sightings`). See `docs/engine-serialisation/03-save-format.md`, Compatibility.
+- A repair can be marked `quiet`, until its `quietUntil`: made on any load without asking, with nothing kept, for one that is minor and heals on the next save (`city-names`, `civ1-sightings` and `civ2-temporary-embassies`). See `docs/engine-serialisation/03-save-format.md`, Compatibility.
 - The refusal's `message` names the repairs, for the console only: the page offers to fix the save in its own words, and keeps the fixed copy under the name and details it handed over with the load (`PendingLoad.fixAs`).
 - `resumeGame()` hands the turn back to the player who was taking it, or emits `turn:start` if the save was taken between turns.
 

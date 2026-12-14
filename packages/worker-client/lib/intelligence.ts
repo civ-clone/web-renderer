@@ -55,6 +55,7 @@ import { Palace } from '@civ-clone/library-city/CityImprovements';
 import { Peace } from '@civ-clone/library-diplomacy/Declarations';
 import Player from '@civ-clone/core-player/Player';
 import Sighting from '@civ-clone/base-diplomacy-interaction-contact/Sighting';
+import TemporaryEmbassy from '@civ-clone/base-diplomacy/TemporaryEmbassy';
 import RelationRecord from '@civ-clone/core-diplomacy/Records/RelationRecord';
 import { hasEmbassy as hasEmbassyWith } from '@civ-clone/base-diplomacy/lib/embassy';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
@@ -98,8 +99,9 @@ const defaultDependencies: IntelligenceDependencies = {
 const civilizationOf = (player: Player): string =>
   typeNameOf(player.civilization().sourceClass());
 
-// Whether `holder` has an embassy with `host`: one a Diplomat established, or one a rule gives (base-diplomacy's
-//  `hasEmbassy`: Marco Polo's Embassy and the United Nations in Civ2). One way, as an embassy is.
+// Whether `holder` has an embassy with `host`: one a Diplomat established, one a Wonder gives while it's owned (a
+//  `TemporaryEmbassy`: Marco Polo's Embassy and the United Nations in Civ2, #2050), or one a rule gives (base-diplomacy's
+//  `hasEmbassy`). One way, as an embassy is.
 export const hasEmbassy = (
   holder: Player,
   host: Player,
@@ -109,7 +111,8 @@ export const hasEmbassy = (
   hasEmbassyWith({ interactionRegistry, ruleRegistry }, holder, host);
 
 // The dealings between the two: not the records the rules keep about a pair (how one feels toward the other, its
-//  patience), which aren't dealings and can be kept before they've met (#1067), nor a city seen (`Sighting`, #955).
+//  patience), which aren't dealings and can be kept before they've met (#1067), nor a city seen (`Sighting`, #955), nor
+//  an embassy a Wonder gives (`TemporaryEmbassy`, #2050), which is no meeting.
 const dealings = (
   player: Player,
   other: Player,
@@ -120,7 +123,8 @@ const dealings = (
     .filter(
       (interaction) =>
         !(interaction instanceof RelationRecord) &&
-        !(interaction instanceof Sighting)
+        !(interaction instanceof Sighting) &&
+        !(interaction instanceof TemporaryEmbassy)
     );
 
 // At peace while a `Peace` between the two is in force; otherwise at war, as v474.05 has it for any two who have met.

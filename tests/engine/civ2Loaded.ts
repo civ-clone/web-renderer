@@ -1,8 +1,9 @@
-// A Civ2 save made before the rules kept a `Sighting` of each civilization a player knows of through Marco Polo's
-//  Embassy or the United Nations gets them as it loads (`WorkerRules.repairSightings`, #2042): one from a Wonder's owner to
-//  every other player, one way, never for the barbarians, and only once however often it is loaded. Unlike
-//  Civ1's (#955, `civ1Loaded`), none for a city seen: in Civ2, seeing a city isn't meeting its owner (#1067), so the
-//  cities here, seen as in civ1Loaded, give none.
+// A Civ2 save made before the rules kept a `TemporaryEmbassy` with each civilization for the owner of Marco Polo's
+//  Embassy or the United Nations gets them as it loads (`WorkerRules.repairTemporaryEmbassies`, #2050): from a Wonder's
+//  owner to every other player, one way, never for the barbarians, and only once however often it is loaded. And the
+//  `Sighting`s civ2-wonder 0.1.10 kept instead (#2042), which outlived the Wonder, go. Unlike Civ1's (#955,
+//  `civ1Loaded`), nothing for a city seen: in Civ2, seeing a city isn't meeting its owner (#1067), so the cities here,
+//  seen as in civ1Loaded, give none.
 
 import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import City from '@civ-clone/core-city/City';
@@ -12,6 +13,7 @@ import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import Sighting from '@civ-clone/base-diplomacy-interaction-contact/Sighting';
+import TemporaryEmbassy from '@civ-clone/base-diplomacy/TemporaryEmbassy';
 import Tile from '@civ-clone/core-world/Tile';
 import Turn from '@civ-clone/core-turn-based-game/Turn';
 import { MarcoPolosEmbassy } from '@civ-clone/civ2-wonder/Wonders';
@@ -130,34 +132,41 @@ const tile = (): Tile => ({} as Tile),
     turn,
   } as unknown as Game;
 
-const sighted = (): string[] =>
-  interactions
-    .entries()
-    .filter(
-      (interaction): interaction is Sighting => interaction instanceof Sighting
-    )
-    .map(
-      (sighting) =>
-        `${names.get(sighting.seer())}>${names.get(sighting.seen())}`
-    )
-    .sort();
+const sightings = (): number =>
+    interactions
+      .entries()
+      .filter((interaction) => interaction instanceof Sighting).length,
+  embassies = (): string[] =>
+    interactions
+      .entries()
+      .filter(
+        (interaction): interaction is TemporaryEmbassy =>
+          interaction instanceof TemporaryEmbassy
+      )
+      .map(
+        (embassy) =>
+          `${names.get(embassy.holder())}>${names.get(
+            embassy.host()
+          )}:${embassy.provider()}`
+      )
+      .sort();
 
 expect(
-  'Civ2’s rules give a fixed game its sightings',
-  typeof civ2Rules.repairSightings,
+  'Civ2’s rules give a fixed game its temporary embassies',
+  typeof civ2Rules.repairTemporaryEmbassies,
   'function'
 );
 
-// Which saves are fixed so: those made with `civ2-wonder` before 0.1.10 (`saveRepairs.ts`).
+// Which saves are fixed so: those made with `civ2-wonder` before 0.1.11 (`saveRepairs.ts`), 0.1.10's Sightings too.
 const madeWith = (version: string) =>
   repairsNeeded({
     engine: { plugins: { '@civ-clone/civ2-wonder': version } },
-  }).includes('civ2-sightings');
+  }).includes('civ2-temporary-embassies');
 
 expect(
-  'a save made with civ2-wonder 0.1.9 needs its sightings, and one made with 0.1.10 or later doesn’t',
-  ['0.1.9', '0.1.10', '0.2.0'].map(madeWith),
-  [true, false, false]
+  'a save made with civ2-wonder 0.1.9 or 0.1.10 needs its temporary embassies, and one made with 0.1.11 or later doesn’t',
+  ['0.1.9', '0.1.10', '0.1.11', '0.2.0'].map(madeWith),
+  [true, true, false, false]
 );
 
 // Made without asking (`quiet`), as it's minor and heals: saved again, the file names the `civ2-wonder` this version has,
@@ -168,32 +177,34 @@ const installed = JSON.parse(
 
 expect(
   'it is made without asking, and a save made by this version, as one it was made on is saved again, needs no more',
-  [needsAsking(['civ2-sightings']), installed, madeWith(installed)],
+  [needsAsking(['civ2-temporary-embassies']), installed, madeWith(installed)],
   [[], installed, false]
+);
+
+// A save made with 0.1.10: the owner's Sightings of everyone.
+[reader, holder, founder, hidden].forEach((other) =>
+  interactions.register(new Sighting(owner, other, ruleRegistry, turn))
 );
 
 // As loading a save makes the repair.
 const repair = () =>
-  gameRepairImplementations['civ2-sightings'](game, civ2Rules);
+  gameRepairImplementations['civ2-temporary-embassies'](game, civ2Rules);
 
-const expected = [
-  'owner>founder',
-  'owner>hidden',
-  'owner>holder',
-  'owner>reader',
-];
-
-repair();
-
-expect(
-  'the Wonder’s owner sees everyone, one way, never the barbarians nor itself; a city seen gives none',
-  sighted(),
-  expected
+const expected = ['founder', 'hidden', 'holder', 'reader'].map(
+  (host) => `owner>${host}:civ2-wonder:marco-polos-embassy`
 );
 
 repair();
 
-expect('fixing again adds none', sighted(), expected);
+expect(
+  'the Wonder’s owner has an embassy with everyone, one way, never the barbarians nor itself; a city seen gives none; the Sightings go',
+  [embassies(), sightings()],
+  [expected, 0]
+);
+
+repair();
+
+expect('fixing again adds none', embassies(), expected);
 
 finished = true;
 

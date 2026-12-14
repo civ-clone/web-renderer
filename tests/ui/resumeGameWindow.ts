@@ -61,7 +61,8 @@ Object.defineProperty(selectPrototype, 'value', {
 
 // A save as the page reads one: three players, the first a person's, with civilizations and leaders as entities, and
 //  the pairs that have met, as a contact each (#955): by default, everyone has met everyone. And a `Sighting` for each
-//  seer and seen given, as Civ1's rules keep one of a city seen, one way.
+//  seer and seen given, as Civ1's rules keep one of a city seen, one way, and a `TemporaryEmbassy` for each holder and
+//  host given, as Civ2's rules give a Wonder's owner (#2050), one way too.
 const MET_ALL: [string, string][] = [
   ['Player-1', 'Player-2'],
   ['Player-1', 'Player-3'],
@@ -71,14 +72,18 @@ const MET_ALL: [string, string][] = [
 const save = (
   clients: any[],
   met: [string, string][] = MET_ALL,
-  sightings: [string, string][] = []
+  sightings: [string, string][] = [],
+  embassies: [string, string][] = [],
+  plugins: { [name: string]: string } = {}
 ) => ({
   clients,
+  engine: { plugins },
   registries: {
     players: ['Player-1', 'Player-2', 'Player-3'],
     interactions: [
       ...met.map((_, index) => `Contact-${index + 1}`),
       ...sightings.map((_, index) => `Sighting-${index + 1}`),
+      ...embassies.map((_, index) => `TemporaryEmbassy-${index + 1}`),
       // What one thinks of another is kept before they meet, so it isn't meeting, nor is civ1-diplomacy's call to war,
       //  and a hand-edited entry with no type name doesn't stop the list.
       'AttitudeRecord-1',
@@ -99,6 +104,16 @@ const save = (
         _players: { $set: [{ $ref: seer }, { $ref: seen }] },
         _seer: { $ref: seer },
         _seen: { $ref: seen },
+      },
+    })),
+    ...embassies.map(([holder, host], index) => ({
+      id: `TemporaryEmbassy-${index + 1}`,
+      type: 'TemporaryEmbassy',
+      state: {
+        _players: { $set: [{ $ref: holder }, { $ref: host }] },
+        _holder: { $ref: holder },
+        _host: { $ref: host },
+        _provider: 'civ2-wonder:marco-polos-embassy',
       },
     })),
     {
@@ -199,11 +214,15 @@ const open = async ({
   clients = SAVED,
   met = MET_ALL,
   sightings = [],
+  embassies = [],
+  plugins = {},
 }: {
   aiClients?: string[];
   clients?: any[];
   met?: [string, string][];
   sightings?: [string, string][];
+  embassies?: [string, string][];
+  plugins?: { [name: string]: string };
 } = {}) => {
   const log: Sent[] = [],
     transport = {
@@ -216,9 +235,10 @@ const open = async ({
     settled: { result: SeatChanges | null | 'pending' } = {
       result: 'pending',
     },
-    asked = ResumeGameWindow.ask(transport, save(clients, met, sightings)).then(
-      (result) => (settled.result = result)
-    );
+    asked = ResumeGameWindow.ask(
+      transport,
+      save(clients, met, sightings, embassies, plugins)
+    ).then((result) => (settled.result = result));
 
   await settle();
 
@@ -497,6 +517,54 @@ const open = async ({
         ['1', 'Romans', 'Julius Caesar'],
         ['2', 'Zulus', 'Shaka'],
         ['3', 'Unmet player 1', 'Unknown leader'],
+      ]
+    );
+
+    click(view.closeBox());
+    await settle();
+  }
+
+  // A Wonder's embassy with everyone is one way too (Civ2's `TemporaryEmbassy`, #2050): the person names a civilization
+  //  they hold one with, not one that holds one with them.
+  {
+    const view = await open({
+      met: [],
+      embassies: [
+        ['Player-1', 'Player-2'],
+        ['Player-3', 'Player-1'],
+      ],
+    });
+
+    expect(
+      'a civilization the person has a temporary embassy with is named, one that has one with theirs is not',
+      view.rows().map(view.text),
+      [
+        ['1', 'Romans', 'Julius Caesar'],
+        ['2', 'Zulus', 'Shaka'],
+        ['3', 'Unmet player 1', 'Unknown leader'],
+      ]
+    );
+
+    click(view.closeBox());
+    await settle();
+  }
+
+  // Civ2's rules keep no `Sighting` now (#2050): one in a game played with them is left over from civ2-wonder 0.1.10,
+  //  which kept one for a Wonder's owner that outlived the Wonder, so it names nobody.
+  {
+    const view = await open({
+      met: [],
+      sightings: [['Player-1', 'Player-2']],
+      plugins: { '@civ-clone/civ2-wonder': '0.1.10' },
+    });
+
+    expect(
+      "a Sighting left in a Civ2 game's file names nobody",
+      view.rows().map(view.text),
+      [
+        ['1', 'Romans', 'Julius Caesar'],
+        ['2', 'Unmet player 1', 'Unknown leader'],
+        ['3', 'Unmet player 2', 'Unknown leader'],
       ]
     );
 

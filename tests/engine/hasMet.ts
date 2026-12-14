@@ -17,6 +17,7 @@ import AttitudeRecord from '@civ-clone/core-diplomacy/Records/AttitudeRecord';
 import Effect from '@civ-clone/core-rule/Effect';
 import HasEmbassy from '@civ-clone/base-diplomacy/Rules/HasEmbassy';
 import Sighting from '@civ-clone/base-diplomacy-interaction-contact/Sighting';
+import TemporaryEmbassy from '@civ-clone/base-diplomacy/TemporaryEmbassy';
 
 const failures: string[] = [];
 let checks = 0,
@@ -193,6 +194,37 @@ expect(
   'their Sighting of us is not our meeting them (#955)',
   [hasMet(reader, sightedBy, dependencies), hasMet(sightedBy, reader, civ2)],
   [false, true]
+);
+
+// A `TemporaryEmbassy` (Civ2's rules give one with everyone to the owner of Marco Polo's Embassy or the United Nations,
+//  while it owns it, #2050) is one way too: its holder has met its host, and the host hasn't met the holder.
+const hosting = new Player(ruleRegistry),
+  holding = new Player(ruleRegistry);
+
+interactions.register(
+  new TemporaryEmbassy(
+    reader,
+    hosting,
+    'civ2-wonder:marco-polos-embassy',
+    ruleRegistry
+  ) as never,
+  new TemporaryEmbassy(
+    holding,
+    reader,
+    'civ2-wonder:united-nations',
+    ruleRegistry
+  ) as never
+);
+
+expect(
+  'our temporary embassy with them is meeting them, with or without the rules (#2050)',
+  [hasMet(reader, hosting, dependencies), hasMet(reader, hosting, civ2)],
+  [true, true]
+);
+expect(
+  'their temporary embassy with us is not our meeting them (#2050)',
+  [hasMet(reader, holding, dependencies), hasMet(reader, holding, civ2)],
+  [false, false]
 );
 
 finished = true;
