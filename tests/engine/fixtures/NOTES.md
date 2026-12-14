@@ -907,3 +907,11 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   they were, and so is the DTO's size.
 - `client-transcript.json` is re-recorded: the build lists it records (`cityBuildAvailable`) come in the new order,
   and three of its game data patches carry the new ids.
+
+## Accepted change: same-named rule classes are counted apart (#1111)
+
+- **What moves:** only `rules.byType`. Classes from different packages that share a name (several `Yield`s, `Created`s,
+  `Cost`s, core-city's and core-unit's `Transferred`) are each counted on their own: the first registered under its
+  name keeps it, the others are `<name> #2`, `#3`, in the order they first appear.
+- **Nothing else moves:** the counts are outside the checksum, so every checksum, state hash, DTO hash, total and
+  random-call count is as it was (`43e80fad` and `58688990` at turns 10 and 50).
