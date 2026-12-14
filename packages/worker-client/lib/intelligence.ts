@@ -54,6 +54,7 @@ import { Gold } from '@civ-clone/library-city/Yields';
 import { Palace } from '@civ-clone/library-city/CityImprovements';
 import { Peace } from '@civ-clone/library-diplomacy/Declarations';
 import Player from '@civ-clone/core-player/Player';
+import Sighting from '@civ-clone/base-diplomacy-interaction-contact/Sighting';
 import RelationRecord from '@civ-clone/core-diplomacy/Records/RelationRecord';
 import { hasEmbassy as hasEmbassyWith } from '@civ-clone/base-diplomacy/lib/embassy';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
@@ -108,7 +109,7 @@ export const hasEmbassy = (
   hasEmbassyWith({ interactionRegistry, ruleRegistry }, holder, host);
 
 // The dealings between the two: not the records the rules keep about a pair (how one feels toward the other, its
-//  patience), which aren't dealings and can be kept before they've met (#1067).
+//  patience), which aren't dealings and can be kept before they've met (#1067), nor a city seen (`Sighting`, #955).
 const dealings = (
   player: Player,
   other: Player,
@@ -116,7 +117,11 @@ const dealings = (
 ) =>
   interactionRegistry
     .getByPlayers(player, other)
-    .filter((interaction) => !(interaction instanceof RelationRecord));
+    .filter(
+      (interaction) =>
+        !(interaction instanceof RelationRecord) &&
+        !(interaction instanceof Sighting)
+    );
 
 // At peace while a `Peace` between the two is in force; otherwise at war, as v474.05 has it for any two who have met.
 const atPeace = (

@@ -22,6 +22,7 @@ import { PluginManifest } from './Plugins';
 import Tile from '@civ-clone/core-world/Tile';
 import PlayerTile from '@civ-clone/core-player-world/PlayerTile';
 import { registerBarbarianClasses } from './barbarians';
+import { currentWorkerRules } from './workerRules';
 import { registerClasses } from '@civ-clone/core-save-game/registerClasses';
 
 declare global {
@@ -296,6 +297,9 @@ export const loadGame = async (
   beforeResume: () => void = () => {}
 ): Promise<void> => {
   restoreGame(file, createClient, manifest);
+
+  // What the rules keep now that a save made before they did lacks (#955), so the next save carries it.
+  currentWorkerRules()?.loaded?.(defaultGame);
 
   await chooseDifficulty(defaultGame);
 

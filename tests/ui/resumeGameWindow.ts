@@ -60,19 +60,25 @@ Object.defineProperty(selectPrototype, 'value', {
 });
 
 // A save as the page reads one: three players, the first a person's, with civilizations and leaders as entities, and
-//  the pairs that have met, as a contact each (#955): by default, everyone has met everyone.
+//  the pairs that have met, as a contact each (#955): by default, everyone has met everyone. And a `Sighting` for each
+//  seer and seen given, as Civ1's rules keep one of a city seen, one way.
 const MET_ALL: [string, string][] = [
   ['Player-1', 'Player-2'],
   ['Player-1', 'Player-3'],
   ['Player-2', 'Player-3'],
 ];
 
-const save = (clients: any[], met: [string, string][] = MET_ALL) => ({
+const save = (
+  clients: any[],
+  met: [string, string][] = MET_ALL,
+  sightings: [string, string][] = []
+) => ({
   clients,
   registries: {
     players: ['Player-1', 'Player-2', 'Player-3'],
     interactions: [
       ...met.map((_, index) => `Contact-${index + 1}`),
+      ...sightings.map((_, index) => `Sighting-${index + 1}`),
       // What one thinks of another is kept before they meet, so it isn't meeting, nor is civ1-diplomacy's call to war,
       //  and a hand-edited entry with no type name doesn't stop the list.
       'AttitudeRecord-1',
@@ -85,6 +91,15 @@ const save = (clients: any[], met: [string, string][] = MET_ALL) => ({
       id: `Contact-${index + 1}`,
       type: 'Contact',
       state: { _players: { $set: [{ $ref: a }, { $ref: b }] } },
+    })),
+    ...sightings.map(([seer, seen], index) => ({
+      id: `Sighting-${index + 1}`,
+      type: 'Sighting',
+      state: {
+        _players: { $set: [{ $ref: seer }, { $ref: seen }] },
+        _seer: { $ref: seer },
+        _seen: { $ref: seen },
+      },
     })),
     {
       id: 'WarCall-1',
@@ -183,10 +198,12 @@ const open = async ({
   aiClients = ['SimpleAIClient'],
   clients = SAVED,
   met = MET_ALL,
+  sightings = [],
 }: {
   aiClients?: string[];
   clients?: any[];
   met?: [string, string][];
+  sightings?: [string, string][];
 } = {}) => {
   const log: Sent[] = [],
     transport = {
@@ -199,7 +216,7 @@ const open = async ({
     settled: { result: SeatChanges | null | 'pending' } = {
       result: 'pending',
     },
-    asked = ResumeGameWindow.ask(transport, save(clients, met)).then(
+    asked = ResumeGameWindow.ask(transport, save(clients, met, sightings)).then(
       (result) => (settled.result = result)
     );
 
@@ -457,6 +474,31 @@ const open = async ({
       ['2', 'Zulus', 'Shaka'],
       ['3', 'Unmet player 1', 'Unknown leader'],
     ]);
+
+    click(view.closeBox());
+    await settle();
+  }
+
+  // A city seen is a one-way meeting (Civ1's `Sighting`): the person names a civilization they've seen a city of, not
+  //  one that has only seen theirs.
+  {
+    const view = await open({
+      met: [],
+      sightings: [
+        ['Player-1', 'Player-2'],
+        ['Player-3', 'Player-1'],
+      ],
+    });
+
+    expect(
+      'a civilization the person has seen a city of is named, one that has only seen theirs is not',
+      view.rows().map(view.text),
+      [
+        ['1', 'Romans', 'Julius Caesar'],
+        ['2', 'Zulus', 'Shaka'],
+        ['3', 'Unmet player 1', 'Unknown leader'],
+      ]
+    );
 
     click(view.closeBox());
     await settle();

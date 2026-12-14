@@ -116,13 +116,16 @@ export const savedSeats = (
       leader: leader?.type ?? null,
       known:
         people.includes(descriptor.playerId) ||
-        people.every((person) => met.has(pairOf(person, descriptor.playerId))),
+        people.every((person) =>
+          met.has(meetingOf(person, descriptor.playerId))
+        ),
     };
   });
 };
 
-const pairOf = (a: string, b: string): string =>
-  JSON.stringify(a < b ? [a, b] : [b, a]);
+// That `knower` has met, or learned of, `known`.
+const meetingOf = (knower: string, known: string): string =>
+  JSON.stringify([knower, known]);
 
 /**
  * Whether a saved interaction is one of the records the rules keep about a pair (`RelationRecord`s), which `hasMet`
@@ -131,12 +134,21 @@ const pairOf = (a: string, b: string): string =>
 const isRelationRecord = (type: unknown): boolean =>
   typeof type !== 'string' || type.endsWith('Record') || type === 'WarCall';
 
+/** A `$ref` to a player, as its id. */
+const playerIdOf = (player: unknown): string | null =>
+  typeof player === 'object' &&
+  player !== null &&
+  typeof (player as { $ref?: unknown }).$ref === 'string'
+    ? (player as { $ref: string }).$ref
+    : null;
+
 /**
- * The pairs of players the file shows have met (#955), as `hasMet` counts dealings between them: any interaction they
- *  are both party to (a contact, a negotiation, a declaration, an embassy) but the records the rules keep about a pair
- *  (`RelationRecord`s, `isRelationRecord`), which can be kept before they've met. Read from the file alone, so
- *  it can't see the rest of what `hasMet` counts (a city seen under Civ1's rules, an embassy a rule gives): a seat met
- *  only that way stays unnamed, which hides too much rather than too little.
+ * Who the file shows has met, or learned of, whom (#955), as `meetingOf` pairs, as `hasMet` counts them: any
+ *  interaction two players are both party to (a contact, a negotiation, a declaration, an embassy), both ways, but the
+ *  records the rules keep about a pair (`RelationRecord`s, `isRelationRecord`), which can be kept before they've met;
+ *  and a `Sighting` (a city seen, under Civ1's rules), one way, its seer's of the seen. Read from the file alone, so it
+ *  can't see the rest of what `hasMet` counts (an embassy a rule gives, a city seen in a save from before the rules
+ *  kept a `Sighting`): a seat met only that way stays unnamed, which hides too much rather than too little.
  */
 const metInFile = (
   file: { registries?: { interactions?: unknown } },
@@ -152,6 +164,17 @@ const metInFile = (
       return;
     }
 
+    if (interaction.type === 'Sighting') {
+      const seer = playerIdOf(interaction.state?._seer),
+        seen = playerIdOf(interaction.state?._seen);
+
+      if (seer !== null && seen !== null && seer !== seen) {
+        met.add(meetingOf(seer, seen));
+      }
+
+      return;
+    }
+
     const players = interaction.state?._players,
       list = Array.isArray(players)
         ? players
@@ -159,19 +182,13 @@ const metInFile = (
         ? (players as { $set: unknown[] }).$set
         : [],
       ids = list
-        .map((player) =>
-          typeof player === 'object' &&
-          player !== null &&
-          typeof (player as { $ref?: unknown }).$ref === 'string'
-            ? (player as { $ref: string }).$ref
-            : null
-        )
+        .map(playerIdOf)
         .filter((player): player is string => player !== null);
 
     ids.forEach((a) =>
       ids.forEach((b) => {
         if (a !== b) {
-          met.add(pairOf(a, b));
+          met.add(meetingOf(a, b));
         }
       })
     );

@@ -33,6 +33,7 @@ import { Game } from '@civ-clone/core-game/Game';
 import Interaction from '@civ-clone/core-diplomacy/Interaction';
 import { SaveGame } from '@civ-clone/core-save-game/SaveGame';
 import { SaveableClass } from '@civ-clone/core-data-object/ClassRegistry';
+import Sighting from '@civ-clone/base-diplomacy-interaction-contact/Sighting';
 import { workerRules } from './workerRules';
 
 /**
@@ -82,6 +83,8 @@ export const registerDiplomacyClasses = (game: Game): void =>
       // A computer player keeping a peace it means to drop, and a grudge (#427).
       ShamPeace,
       ShareMaps,
+      // A civilization one has learned of without meeting, by seeing a city of theirs (Civ1, #955).
+      Sighting,
       Vendetta,
       War,
     ] as unknown as SaveableClass[]),

@@ -16,6 +16,7 @@ import Tile from '@civ-clone/core-world/Tile';
 import AttitudeRecord from '@civ-clone/core-diplomacy/Records/AttitudeRecord';
 import Effect from '@civ-clone/core-rule/Effect';
 import HasEmbassy from '@civ-clone/base-diplomacy/Rules/HasEmbassy';
+import Sighting from '@civ-clone/base-diplomacy-interaction-contact/Sighting';
 
 const failures: string[] = [];
 let checks = 0,
@@ -172,6 +173,26 @@ expect(
     hasMet(reader, wonderEmbassy, civ2),
   ],
   [true, false]
+);
+
+// A `Sighting` (Civ1's rules keep one of a city seen, #955) is one way: the seer has met the seen, not the other way.
+const sighted = new Player(ruleRegistry),
+  sightedBy = new Player(ruleRegistry);
+
+interactions.register(
+  new Sighting(reader, sighted, ruleRegistry) as never,
+  new Sighting(sightedBy, reader, ruleRegistry) as never
+);
+
+expect(
+  'a Sighting of them is meeting them, even under rules where seeing a city is not (#955)',
+  [hasMet(reader, sighted, dependencies), hasMet(reader, sighted, civ2)],
+  [true, true]
+);
+expect(
+  'their Sighting of us is not our meeting them (#955)',
+  [hasMet(reader, sightedBy, dependencies), hasMet(sightedBy, reader, civ2)],
+  [false, true]
 );
 
 finished = true;
