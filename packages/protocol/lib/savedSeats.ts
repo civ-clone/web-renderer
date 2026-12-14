@@ -146,9 +146,10 @@ const playerIdOf = (player: unknown): string | null =>
  * Who the file shows has met, or learned of, whom (#955), as `meetingOf` pairs, as `hasMet` counts them: any
  *  interaction two players are both party to (a contact, a negotiation, a declaration, an embassy), both ways, but the
  *  records the rules keep about a pair (`RelationRecord`s, `isRelationRecord`), which can be kept before they've met;
- *  and a `Sighting` (a city seen, under Civ1's rules), one way, its seer's of the seen. Read from the file alone, so it
- *  can't see the rest of what `hasMet` counts (an embassy a rule gives, a city seen in a save from before the rules
- *  kept a `Sighting`): a seat met only that way stays unnamed, which hides too much rather than too little.
+ *  and a `Sighting` (a city seen, under Civ1's rules; a Wonder's embassy with everyone, under Civ2's, #2042), one way,
+ *  its seer's of the seen. Read from the file alone, so it can't see the rest of what `hasMet` counts (an embassy a
+ *  rule gives, or a city seen or a Wonder held in a save from before the rules kept a `Sighting`, until it's been
+ *  played and saved again): a seat met only that way stays unnamed, which hides too much rather than too little.
  */
 const metInFile = (
   file: { registries?: { interactions?: unknown } },

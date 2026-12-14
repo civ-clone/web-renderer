@@ -123,7 +123,11 @@ export const civ1Rules: WorkerRules = {
       turn: game.turn,
     });
 
-    game.cities.entries().forEach((city) => cityAppeared(city));
+    // Not a destroyed city, which `entries()` keeps: the live rules find a city by its tile, so never sight one razed.
+    game.cities
+      .entries()
+      .filter((city) => !city.destroyed())
+      .forEach((city) => cityAppeared(city));
   },
 };
 

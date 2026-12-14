@@ -105,6 +105,16 @@ i18next.addResources('en', 'notification', {
   'Espionage.agent-lost.body': `Our ${unit} did not make it back from {{- city, cityName}}.`,
   'Espionage.agent-lost-at-unit.title': 'Agent lost',
   'Espionage.agent-lost-at-unit.body': `Our ${unit} did not make it back from its mission.`,
+  'Espionage.agent-escaped.title': 'Agent escaped',
+  'Espionage.agent-escaped.body': `Our ${unit} made it back from {{- city, cityName}} to {{- reached, cityName}}.`,
+  'Espionage.theft-stopped.title': 'Theft stopped',
+  'Espionage.theft-stopped.body': `Our guards stopped a ${unit} sent by ${the(
+    'player'
+  )} from stealing an advance in {{- city, cityName}}.`,
+  'Espionage.theft-stopped.unmet.title': 'Theft stopped',
+  'Espionage.theft-stopped.unmet.body': `Our guards stopped a ${unit} from stealing an advance in {{- city, cityName}}. Who sent it, we cannot say.`,
+  'Espionage.theft-stopped-ours.title': 'Theft stopped',
+  'Espionage.theft-stopped-ours.body': `Guards in {{- city, cityName}} stopped our ${unit} from stealing an advance.`,
   'Espionage.device-detonated.title': 'Nuclear attack!',
   'Espionage.device-detonated.body':
     'A nuclear device planted by a Spy has gone off. Who sent the Spy is not known.',

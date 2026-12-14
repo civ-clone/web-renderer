@@ -27,8 +27,8 @@ export type HasMetDependencies = {
 
 // Any dealings between us: a negotiation, a declaration, a contact or an embassy, but not one of the records the rules
 //  keep about a pair (how one feels about the other, its patience, the turn they last met: `RelationRecord`s), which
-//  can be kept before they've met (#1067). Or a `Sighting` of them, as Civ1's rules keep one of a city seen, which is
-//  one way: their having seen a city of ours is no meeting of ours (#955). An embassy either of the rules gives counts,
+//  can be kept before they've met (#1067). Or a `Sighting` of them, as Civ1's rules keep one of a city seen and Civ2's of
+//  everyone for Marco Polo's Embassy's or the United Nations' owner (#2042), which is one way: their having seen a city of ours is no meeting of ours (#955). An embassy either of the rules gives counts,
 //  as it shows them everything (`HasEmbassy`). And, under rules where it counts (Civ1's), having seen a city they
 //  hold or founded: the founder counts because a defeated player holds no cities by the time we are told. Civ2's
 //  don't: there, the Apollo Program shows every city without anyone meeting (#1067).

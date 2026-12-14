@@ -17,6 +17,7 @@
 //  imports nothing of Civ1's (the civ2 set's isolation suite checks that none of it loads).
 
 import registerBuildingStyles from './buildingStyles';
+import { embassySightings } from '@civ-clone/civ2-wonder/lib/diplomacy';
 import { citizenSummary } from '@civ-clone/base-city-happiness/lib/calculateCitizenState';
 import {
   acceptRevolution,
@@ -230,6 +231,23 @@ export const civ2Rules: WorkerRules = {
   wonderHistory: (wonders, cityImprovements) =>
     wonderHistory(wonders, cityImprovements),
   carryOnUnattendedRule: 'civ2-game-end:game-over/carry-on-unattended',
+  // A save made before the rules kept a `Sighting` of each civilization a player knows of through Marco Polo's Embassy
+  //  or the United Nations gets them now, as the rules would have kept them (#2042). Each is dated the turn of the load.
+  //  Not one for a city seen, as Civ1's rules keep (#955): in Civ2, seeing a city isn't meeting its owner, and the
+  //  Apollo Program shows every city (#1067).
+  loaded: (game) => {
+    const embassies = embassySightings({
+      interactionRegistry: game.interactions,
+      playerRegistry: game.players,
+      playerResearchRegistry: game.playerResearch,
+      requirementRegistry: game.requirements,
+      ruleRegistry: game.rules,
+      turn: game.turn,
+      wonderRegistry: game.wonders,
+    });
+
+    game.players.entries().forEach((player) => embassies(player));
+  },
 };
 
 let registered = false;
