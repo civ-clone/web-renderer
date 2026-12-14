@@ -32,6 +32,7 @@ import type {
 import type { NotificationTable } from './Client/notifications/NotificationContext';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import type Turn from '@civ-clone/core-turn-based-game/Turn';
+import type { Game } from '@civ-clone/core-game/Game';
 
 export type PlayerActionType = new (...args: any[]) => PlayerAction;
 
@@ -150,6 +151,11 @@ export type WorkerRules = {
    *  without making contact (#1067).
    */
   seenCityMeets?: boolean;
+  /**
+   * After a save is loaded, before play goes on: for what the rules keep now that a save made before they did lacks.
+   *  Civ1's keep a `Sighting` of each civilization a player has seen a city of (#955).
+   */
+  loaded?: (game: Game) => void;
   /**
    * The engine events by which a computer player asks for an audience with a person (each with the computer player and
    *  the person), which the person's client opens at the start of their turn, led by the computer player. None by

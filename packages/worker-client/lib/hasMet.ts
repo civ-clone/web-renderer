@@ -7,6 +7,7 @@ import { InteractionRegistry } from '@civ-clone/core-diplomacy/InteractionRegist
 import Player from '@civ-clone/core-player/Player';
 import { PlayerWorldRegistry } from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import RelationRecord from '@civ-clone/core-diplomacy/Records/RelationRecord';
+import Sighting from '@civ-clone/base-diplomacy-interaction-contact/Sighting';
 import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
 import { currentWorkerRules } from '../workerRules';
 import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
@@ -26,10 +27,11 @@ export type HasMetDependencies = {
 
 // Any dealings between us: a negotiation, a declaration, a contact or an embassy, but not one of the records the rules
 //  keep about a pair (how one feels about the other, its patience, the turn they last met: `RelationRecord`s), which
-//  can be kept before they've met (#1067). An embassy either of the rules gives counts, as it shows them everything
-//  (`HasEmbassy`). And, under rules where it counts (Civ1's), having seen a city they hold or founded: the founder
-//  counts because a defeated player holds no cities by the time we are told. Civ2's don't: there, the Apollo Program
-//  shows every city without anyone meeting (#1067).
+//  can be kept before they've met (#1067). Or a `Sighting` of them, as Civ1's rules keep one of a city seen, which is
+//  one way: their having seen a city of ours is no meeting of ours (#955). An embassy either of the rules gives counts,
+//  as it shows them everything (`HasEmbassy`). And, under rules where it counts (Civ1's), having seen a city they
+//  hold or founded: the founder counts because a defeated player holds no cities by the time we are told. Civ2's
+//  don't: there, the Apollo Program shows every city without anyone meeting (#1067).
 export const hasMet = (
   self: Player,
   other: Player,
@@ -53,7 +55,11 @@ export const hasMet = (
   if (
     interactions
       .getByPlayers(self, other)
-      .some((interaction) => !(interaction instanceof RelationRecord))
+      .some((interaction) =>
+        interaction instanceof Sighting
+          ? interaction.seer() === self
+          : !(interaction instanceof RelationRecord)
+      )
   ) {
     return true;
   }

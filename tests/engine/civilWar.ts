@@ -485,9 +485,9 @@ const playSave = async (): Promise<void> => {
   );
 
   expect(
-    'the two sides have met, with no treaty and a grudge, and the rebels have met nobody else',
+    'the two sides have met, with no treaty and a grudge, and each has seen the other’s cities as they changed hands (#955), and the rebels have met nobody else',
     [dealings(rebels, loyal), dealings(rebels, second)],
-    [['Contact', 'Vendetta'], []]
+    [['Sighting', 'Sighting', 'Contact', 'Vendetta'], []]
   );
 
   const { civ1Rules } = await import('@civ-clone/ui-rules-civ1');
@@ -591,9 +591,9 @@ const playLoad = (): void => {
   );
 
   expect(
-    'loaded: the two sides have met, with no treaty and a grudge, and the rebels have still met nobody else',
+    'loaded: the two sides have met, with no treaty and a grudge, each has seen the other’s cities (#955), and the rebels have still met nobody else',
     [dealings(rebels, loyal), dealings(rebels, capital.player())],
-    [['Contact', 'Vendetta'], []]
+    [['Sighting', 'Sighting', 'Contact', 'Vendetta'], []]
   );
 
   expect(

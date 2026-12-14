@@ -32,6 +32,7 @@ import Player from '@civ-clone/core-player/Player';
 import { callDue } from '@civ-clone/civ1-diplomacy/lib/warCall';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { dependenciesOf } from '@civ-clone/civ1-diplomacy/registerRules';
+import sightings from '@civ-clone/civ1-diplomacy/lib/sightings';
 import {
   DiplomatAudience,
   FoughtRecord,
@@ -110,6 +111,20 @@ export const civ1Rules: WorkerRules = {
   wonderHistory: (wonders, cityImprovements) =>
     wonderHistory(wonders, cityImprovements),
   carryOnUnattendedRule: 'civ1-game-end:game-over/carry-on-unattended',
+  // A save made before the rules kept a `Sighting` of each civilization a player has seen a city of gets them now, as
+  //  the rules would have kept them (#955). Each is dated the turn of the load, not when the city was seen, so nothing
+  //  dates a first meeting from a `Sighting`.
+  loaded: (game) => {
+    const { cityAppeared } = sightings({
+      cityRegistry: game.cities,
+      interactionRegistry: game.interactions,
+      playerWorldRegistry: game.playerWorlds,
+      ruleRegistry: game.rules,
+      turn: game.turn,
+    });
+
+    game.cities.entries().forEach((city) => cityAppeared(city));
+  },
 };
 
 let registered = false;
