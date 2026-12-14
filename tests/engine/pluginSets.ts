@@ -1183,7 +1183,22 @@ if (scenario !== null) {
     civ2Packages = installed.filter((name) =>
       name.startsWith('@civ-clone/civ2-')
     ),
-    civ2Only = [...civ2Packages, ...CIV2_ONLY_TRAITS].sort(byPackageName),
+    config = require('../../package.json')['civ-clone'],
+    // The packages from a plugin's own repository a set loads as part of its rules (#1825), each named in its
+    //  `fromPlugins`, with those of the set it extends: Civ2's Leonardo's Workshop, from Upgrades.
+    fromPluginsOf = (id: string): string[] => {
+      const set = config.sets[id];
+
+      return [
+        ...(set.extends === undefined ? [] : fromPluginsOf(set.extends)),
+        ...(set.fromPlugins ?? []),
+      ];
+    },
+    civ2Only = [
+      ...civ2Packages,
+      ...CIV2_ONLY_TRAITS,
+      ...fromPluginsOf('civ2'),
+    ].sort(byPackageName),
     // What only the installed add-ons bring (#1817): their own packages, the glue their `when` names, and their UI
     //  packages' worker parts, less what civ1 loads anyway. One leaking into civ1-enhanced alone fails below; one
     //  leaking into every set fails the check on the plugins' repositories.
@@ -1195,8 +1210,7 @@ if (scenario !== null) {
     // civ2-enhanced is the civ2-enhanced set's own, as civ1-enhanced is civ1-enhanced's.
     civ2SetOnly = civ2Only.filter(
       (name) => name !== '@civ-clone/civ2-enhanced'
-    ),
-    config = require('../../package.json')['civ-clone'];
+    );
 
   expect(
     'civ.one has civ1, civ1-enhanced, civ2 and civ2-enhanced, and plays civ1-enhanced, as are saves from before sets',
@@ -1273,17 +1287,45 @@ if (scenario !== null) {
     .map(([name]) => name);
 
   expect(
-    'civ.one installs the 19 packages of Religion and Natural Wonders from their own repositories',
+    "civ.one installs the 21 packages of Religion, Natural Wonders and Upgrades' Leonardo's Workshop from their own repositories",
     fromPluginRepositories.length,
-    19
+    21
   );
   expect(
-    "no set loads a package from a plugin's repository, an add-on's glue or its UI worker",
+    "a set loads a package from a plugin's repository only where it says so, by name: Civ2's Leonardo's Workshop, which is the Upgrades plugin's",
+    pluginSets.sets.map(({ id }) => [id, fromPluginsOf(id)]),
+    [
+      ['civ1', []],
+      ['civ1-enhanced', []],
+      ['civ2', ['@civ-clone/leonardos-workshop']],
+      ['civ2-enhanced', ['@civ-clone/leonardos-workshop']],
+    ]
+  );
+  expect(
+    "and each it names is from a plugin's repository, one of its plugins, and nothing only an add-on brings: its own package, a package it depends on, its glue or its UI worker",
+    pluginSets.sets.flatMap(({ id, plugins }) =>
+      fromPluginsOf(id)
+        .filter(
+          (name) =>
+            !fromPluginRepositories.includes(name) ||
+            !plugins.includes(name) ||
+            addOnOnly.includes(name) ||
+            pluginSets.addOns.some(({ package: own }) => own === name) ||
+            pluginSets.also.some(({ name: glue }) => glue === name) ||
+            pluginSets.ui.some(({ worker }) => worker === name)
+        )
+        .map((name) => `${id}: ${name}`)
+    ),
+    []
+  );
+  expect(
+    "no set loads any other package from a plugin's repository, nor an add-on's glue or its UI worker",
     pluginSets.sets.flatMap(({ id, plugins }) =>
       plugins
         .filter(
           (name) =>
-            fromPluginRepositories.includes(name) ||
+            (fromPluginRepositories.includes(name) &&
+              !fromPluginsOf(id).includes(name)) ||
             pluginSets.addOns.some(({ package: own }) => own === name) ||
             pluginSets.also.some(({ name: glue }) => glue === name) ||
             pluginSets.ui.some(({ worker }) => worker === name)
