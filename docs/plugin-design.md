@@ -357,13 +357,13 @@ Built so far:
   gives no list of layers, is drawn as the unit and logged. The two are separate, as some orders have a picture and no
   key (Road to, Establish trade route). An order's name on its button is still its translation, `Action.<name>.name`,
   until a plugin can register translations.
-  An order the engine offers only towards a square beside the unit (Religion's Spread religion, from beside a city) is
-  registered in `neighbourOrders` in `@civ-clone/ui-client/lib/unitActions`, by its name, as `true`. It then has a button among the unit's own orders, and its key gives it, for the one square beside the unit
-  it's offered for, or the square the player chooses from a list (`chooseNeighbourTarget` in
+  An order the engine offers only towards a tile beside the unit (Religion's Spread religion, from beside a city) is
+  registered in `neighbourOrders` in `@civ-clone/ui-client/lib/unitActions`, by its name, as `true`. It then has a button among the unit's own orders, and its key gives it, for the one tile beside the unit
+  it's offered for, or the tile the player chooses from a list (`chooseNeighbourTarget` in
   `@civ-clone/ui-hud/lib/neighbourOrders`); and where it's what moving the unit that way would do, moving asks what it
   will do, rather than doing it without a word (`openArrivalWindow`). Where moving that way moves first, as into the
   player's own city, it just moves.
-- **Unit details.** A line a plugin adds to the active unit's details, under its square, in both interfaces (how many
+- **Unit details.** A line a plugin adds to the active unit's details, under its tile, in both interfaces (how many
   times a Missionary can still spread its religion), is `unitDetailRows` in `@civ-clone/ui-client/lib/unitDetailRows`:
   `{order, row}`, where `row` gives `{label, value}` for a unit from what its data carries, or `null`. One that throws,
   or gives something else, is logged once and left out. The details are redrawn when a line changes.
@@ -405,7 +405,7 @@ Built so far:
   size, never as nothing. `Registry.onChange` is what tells the store. On the 3D map, a plugin's unit is drawn from
   the built-in figures' parts it names through `unitLooks` (`packages/map/lib/unitLooks.ts`), which the page hands the 3D map's script, or by its kind. A plugin's tile improvement, one the 2D map doesn't draw by its tileset's own families, is drawn from the pack's sprite
   `improvements/<name>` (its class name in lower case, such as `improvements/holysite`), which the plugin brings the
-  same way, a tile's size, as a mine's is: it's drawn at the square, with no anchor. Nothing is drawn on a pack without one.
+  same way, a tile's size, as a mine's is: it's drawn at the tile, with no anchor. Nothing is drawn on a pack without one.
 - **Landmarks.** A plugin's city building can stand among a city's houses on the 3D map, as the built-in landmarks do
   (the Temple, the Marketplace and the rest, docs/3d-renderer.md §7.3), through `landmarkLooks`
   (`packages/map/lib/landmarkLooks.ts`): by the engine's class name of the building, the built-in landmark it's drawn
@@ -415,16 +415,16 @@ Built so far:
   it as each city is laid, so a plugin registers its looks as its page part starts, before the map is made. A plugin's
   landmarks are found room for after every built-in one, so none of those moves for one; among themselves they go in
   their names' order, so one can move when the city builds another whose name comes before it.
-- **Tile improvements on the 3D map.** A plugin's tile improvement can stand on its square on the 3D map through
+- **Tile improvements on the 3D map.** A plugin's tile improvement can stand on its tile on the 3D map through
   `improvementLooks` (`packages/map/lib/improvementLooks.ts`), by the engine's class name: the built-in landmark it's
   drawn `like`, a `scale` (0.5 to 1.5, as a landmark's), and whether it `clears` its ground (no woods, as on fields or a
   fortress) and `takes` it (no city's houses spread onto it and no Wonder stands there, as with a mine), so
   `{ like: 'Temple', scale: 1, clears: true, takes: true }` for a Holy Site. It's drawn as that landmark is, on a spot of
-  its own claimed as a mine's is, clear of the roads and a mine, facing the square's middle, smaller where the square
+  its own claimed as a mine's is, clear of the roads and a mine, facing the tile's middle, smaller where the tile
   hasn't room for all of it (but never below a scale of 0.5); specials, a hut and what grows keep clear of it. It's built in the era of the first city beside its
-  square whose owner's age is known, or else ancient, as the map isn't told whose land a square is. An improvement the
+  tile whose owner's age is known, or else ancient, as the map isn't told whose land a tile is. An improvement the
   map draws already (Road, Railroad, Irrigation, Farmland, Mine, Fortress, Airbase, Pollution) can't be given a look.
-  The page hands the registry over as it does `landmarkLooks`, read as each square is laid. On the 2D map the same
+  The page hands the registry over as it does `landmarkLooks`, read as each tile is laid. On the 2D map the same
   improvement is drawn from its pack's sprite (`improvements/<name>`, #1884). A hosted set of models can draw it with
   a model of its own (`names.improvement: { HolySite: '<model id>' }`, docs/3d-renderer.md §10), in place of the look
   on the same spot; the look is still needed, as it says the room it takes and whether it clears and takes its
@@ -433,14 +433,14 @@ Built so far:
   one through `naturalWonderLooks` (`packages/map/lib/naturalWonderLooks.ts`), by the engine's class name of the
   feature: a `shape` of the land, `peak` (a snow-capped cone: Mount Fuji, Kilimanjaro, Mount Sinai), `volcano` (a
   smoking cone: Krakatoa), `rock` (a red monolith: Uluru), `geyser` (a pool with its plume: Old Faithful) or `reef`
-  (coral in the shallows, on an Ocean square: the Great Barrier Reef), and a `scale` (0.5 to 1.5, 1 where it's left
+  (coral in the shallows, on an Ocean tile: the Great Barrier Reef), and a `scale` (0.5 to 1.5, 1 where it's left
   out), so `{ shape: 'peak' }` for Mount Fuji. A feature with a look is a natural wonder: on the 3D map it fills its
-  square, as large as there's room for behind a unit at its middle, rather than being drawn as a small special;
+  tile, as large as there's room for behind a unit at its middle, rather than being drawn as a small special;
   nothing grows there, no city's houses spread onto it and no Wonder stands there (docs/3d-renderer.md §7.7). A
   feature the map draws already (a special such as Horse or Oil, or River) can't be given a look. The page hands the
-  registry over as it does `improvementLooks`, read as each square is laid. A hosted set of models can draw it with a
+  registry over as it does `improvementLooks`, read as each tile is laid. A hosted set of models can draw it with a
   model of its own (`names.naturalWonder: { MountFuji: '<model id>' }`, docs/3d-renderer.md §10), in place of its shape:
-  made 100 metres to a square, it fills the square about its middle; the look is still needed, as it's what says the feature is a natural wonder. On the 2D map it's
+  made 100 metres to a tile, it fills the tile about its middle; the look is still needed, as it's what says the feature is a natural wonder. On the 2D map it's
   drawn as a special is, from its pack's sprite by the special family's name for it, `terrain/<name>` on Civ1's and
   Civ2's packs (its class name in lower case, such as `terrain/mountfuji`), which the plugin brings through
   `pluginArt`, a tile's size, as a special's is; nothing is drawn, and nothing said missing, on a pack without one.
@@ -449,12 +449,12 @@ Built so far:
   and a `render(city, context)` that draws what goes under it, or nothing. The modern screen puts it at the foot of
   that column, with its own section heading; the classic screen puts all of them under its details, after the trade
   routes. One that fails is logged and left out.
-- **Square tooltip rows.** A plugin adds rows to the tooltip over a map square (#1992), such as who holds it, through
+- **Tile tooltip rows.** A plugin adds rows to the tooltip over a map tile (#1992), such as who holds it, through
   `squareTooltipRows` in `@civ-clone/ui-hud/components/Map/squareTooltipRows`: an `order`, and
-  `rows(tile, playerId, context)` giving the rows, each a label and a value (text or a node), for the square as the page
-  last saw it, or none. `context.holder()` is the city whose `territory` takes the square in, the one its borders are
-  drawn from, or none; it's worked out only if asked, once for the tooltip. The rows follow the square's own, on both
-  maps, where the interface has square tooltips (the modern one) and the player hasn't turned them off. A square never
+  `rows(tile, playerId, context)` giving the rows, each a label and a value (text or a node), for the tile as the page
+  last saw it, or none. `context.holder()` is the city whose `territory` takes the tile in, the one its borders are
+  drawn from, or none; it's worked out only if asked, once for the tooltip. The rows follow the tile's own, on both
+  maps, where the interface has tile tooltips (the modern one) and the player hasn't turned them off. A tile never
   seen has no tooltip, so `rows` isn't asked about one. One that fails is logged once, until the entries change, and
   left out.
 - **The city map's tiles (#1976).** A plugin has the city screen's map show tiles beyond the city's own, such as
@@ -499,11 +499,11 @@ Built so far:
   `tooltip` it says, or nothing for a city it has nothing to show for. A pixel-art icon is drawn across the disc to the
   middle of its edge, so draw it as round as the disc, with its corners clear; it's drawn at the largest whole multiple
   of its size that fits, and smoothed down where it doesn't fit once. The disc is the size of the labels' text, so how
-  big that is depends on the map's art and its scale. An icon drawn in code is fitted to the square within the disc.
+  big that is depends on the map's art and its scale. An icon drawn in code is fitted to the tile within the disc.
   The modern banner draws them after the size, even when it's too small for more than the size and the name, and so
   does the 3D map, which hangs that banner below its cities; the classic label draws them after the name, on the 2D map
   only, as the 3D map has no classic label. Where the interface has tooltips on the map (the modern one), your own
-  city's banner tooltip and the city row of a square's tooltip have a row for each. What a label's update clears grows
+  city's banner tooltip and the city row of a tile's tooltip have a row for each. What a label's update clears grows
   with how many there are. One that fails is logged once and left out.
 - **Happiness reasons.** The Happiness reports, in both interfaces, list each Happiness or Unhappiness yield the
   engine sends with a city's citizens (`citizens.causes`) by what made it: the building, the unit, the luxuries. A

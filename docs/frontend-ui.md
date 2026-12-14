@@ -145,7 +145,7 @@ messages, which `frontend.ts` and `backend.ts` start, telling the page's end tha
 | `map-isometric`     | The staggered isometric grid: its projection (diamond hit test, tall sprites' reach) and minimap; drawn with civ.one's pixel art, or Civ2's once imported                                   | assets, map                                                           |
 | `map-hex`           | The hexagonal grid (pointy tops, odd rows shifted): its projection (hex hit test) and minimap; offered once a hex tileset is installed                                                      | assets, map                                                           |
 | `audio`             | Civ1's music and sounds: the AdLib driver, the OPL2 synth, the worklet, and which tune each moment gets                                                                                     | protocol, client                                                      |
-| `city`              | The city screen and its parts (the squares, the yields, the citizens), renaming a city and Find City, and the `choices` slot every pick-one list opens through                              | protocol, platform, client, assets, widgets, map                      |
+| `city`              | The city screen and its parts (the tiles, the yields, the citizens), renaming a city and Find City, and the `choices` slot every pick-one list opens through                                | protocol, platform, client, assets, widgets, map                      |
 | `reports`           | The reports, the Civilopedia (and why a city can't build something), the Hall of Fame and the game's end                                                                                    | protocol, platform, client, assets, widgets, map, city                |
 | `hud`               | What's around the map in play: the actions and notices, the top bar's year and empire, the sidebar's lists, the observer's bar, the unit and its prompts, and the map's tooltips            | protocol, platform, client, assets, widgets, map, city, reports       |
 | `menus`             | The game's menus, options and saves: the Game menu, the options, a new game, loading, resuming and importing, the release notes and the title screen                                        | protocol, platform, client, assets, widgets, map, audio, reports, hud |
@@ -181,7 +181,7 @@ three are offered without an import (`installPacks`, see `asset-system.md`), and
 its own minimap: the square grid's draws the world as squares in storage order, the isometric grid's as bricks in the
 map's staggered rows, so it has the map's shape. Suites that draw the map, or ask which grids it can, import
 `tests/ui/lib/grids.ts`. The portal centres, drags and culls by asking the projection too (the tile under a pixel, and
-`tileStep` to count columns and rows), never by stepping a square, so a new grid's projection keeps to the rules
+`tileStep` to count columns and rows), never by stepping a tile, so a new grid's projection keeps to the rules
 `lib/projection.ts` sets out and `Portal` needs nothing. `tests/ui/staggeredPortal.ts` drives the portal on a staggered
 isometric stand-in, `tests/ui/lib/staggered.ts`, and with `--iso` on the real `IsoProjection`.
 
@@ -253,8 +253,8 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
   page of interface-classic's `classicCityLayout.ts`. The behaviour is `City`'s whichever layout draws
   it; the parts both draw, the yield bars and the map, are in
   `packages/city/components/lib/cityParts.ts`. The map is a small world of the
-  city's squares (`cityMapLayout`), bordered by their neighbours and, on a staggered
-  isometric grid, on a row of the city's own parity; each square's button is clipped
+  city's tiles (`cityMapLayout`), bordered by their neighbours and, on a staggered
+  isometric grid, on a row of the city's own parity; each tile's button is clipped
   to the projection's `outline()` where it has one (a diamond), and the arrow keys
   step by the grid's edge directions (#97). The new layout's production card lists the
   city's build queue (core-city-build's `CityBuild#queue`, #774), each with
@@ -270,7 +270,7 @@ What surrounds the map in play (the actions, notices, details, sidebar lists, un
   `UnitDetails` and strip, or modern's `UnitCard`. `UnitDetails` is the
   active unit's card (#699): its icon, name and state (`lib/unitLabel.ts`, as
   the stack window's rows say it, #694), its moves as pips, attack, defence and
-  visibility, its home city (a button that opens it), the square, and the other
+  visibility, its home city (a button that opens it), the tile, and the other
   units there as a strip that opens `UnitSelectionWindow`. It is kept for the
   game and redraws only when something it shows changes.
 - Sidebar lists: `CitiesList` (#700), the player's cities by build and turns
@@ -329,21 +329,21 @@ Under the modern interface, `MapView2D` mounts `CityBanners`
 layer, and whether it follows the theme and gives way to the yields overlay,
 so `MapView2D` names neither (#861). It extends `CityNames`, and the theme's
 `--ui-city-banner` token picks what it draws: `label` gives the classic size
-and name, and `full` gives a banner below the city's square (size badge, name,
+and name, and `full` gives a banner below the city's tile (size badge, name,
 production turns, food bar, disorder and celebration flags). The banner's
 colours and font come from tokens read off the page's root, and `MapView2D`
 redraws the layer when the theme or light/dark changes. A layer can claim a
-click past a city's square through `Map.cityAt()`, which `GamePortal` asks
+click past a city's tile through `Map.cityAt()`, which `GamePortal` asks
 through `Portal.cityAt()` before it looks up the tile under the pointer.
 `Map.bannerAt()` gives the banner's box as well: a mouse resting on one of
 your cities' banners opens the shared tooltip over that box
 (`showTooltipOver`), with what the city is building and how it grows
 (`Map/cityBannerTooltip`). Elsewhere under the modern interface, a mouse resting
-on a square opens it over the square's box (`Portal.squareAt()`), with what the
-square is, yields and has on it (`Map/squareTooltip`, #748), unless the
-`squareTooltips` option is off. A rival's banner is about its city's square.
+on a tile opens it over the tile's box (`Portal.squareAt()`), with what the
+tile is, yields and has on it (`Map/squareTooltip`, #748), unless the
+`squareTooltips` option is off. A rival's banner is about its city's tile.
 The terrain's defence multiplier and move cost come with it from the engine
-(`AdditionalData/terrainRules`). Leaving the banner or square, a press, a key,
+(`AdditionalData/terrainRules`). Leaving the banner or tile, a press, a key,
 the map moving or the other players' turn starting (`GamePortal.setWaiting()`)
 closes it.
 
@@ -395,11 +395,11 @@ Moving around the map:
   Fortress (after Fortify) and `e` Build Airbase (after Explore), as Civ2's
   Settlers and Engineers neither fortify nor explore, `p` Paradrop (after Clean
   Up Pollution) and `l` Airlift.
-- Long-range orders (Paradrop, Airlift) come with the squares they reach, as
+- Long-range orders (Paradrop, Airlift) come with the tiles they reach, as
   the unit's `actionTargets`. Their key or button asks where: a list of cities
-  when every square is a city's, and otherwise the next click on the map, which
-  takes only a square in the list. The long press menu offers them on those
-  squares too. The engine also offers them for the unit's neighbours, which
+  when every tile is a city's, and otherwise the next click on the map, which
+  takes only a tile in the list. The long press menu offers them on those
+  tiles too. The engine also offers them for the unit's neighbours, which
   the arrow keys leave out (`withoutDistantOrders`).
 - An action that offers a choice lists it as its `targets` (Civ2's Pillage,
   what to pillage). With more than one, the player chooses, and the choice

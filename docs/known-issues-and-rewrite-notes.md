@@ -48,7 +48,7 @@ From `README.md` known issues/TODO:
 - `Portal.isVisible` is approximate: it counts whole columns and rows from the centre tile and ignores how far the map has been dragged off it. On the square grid that only counts a tile up to half a column inside the edge as hidden, which callers tolerate (recentring uses a margin of 2, and `setCenter` drops the drag). On a staggered isometric grid a margin-0 answer can also be off by up to half a column the other way (#97).
 - Trade-rate slider behavior can be inconsistent. Not checked; no issue.
 - The isometric map with Civ2's art (#97), as first offered:
-  - The city screen's arrow keys follow the grid's axes, so Up steps to the north-east square, a quarter turn from
+  - The city screen's arrow keys follow the grid's axes, so Up steps to the north-east tile, a quarter turn from
     the screen's up.
   - A size 1 to 3 city's sprite is small enough that a unit standing in it can cover it.
   - A tall city's top 16 px reach the tile north of it, where a unit is drawn over that part of the city: units are a

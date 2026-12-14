@@ -178,7 +178,7 @@ staggered isometric grid, which `tileset-civ2` registers (`registerTileset(tiles
   river overlay; Forest, Hills and Mountains on their own `base-0` with their 16-way overlays; Glacier (Civ2's own) is
   its base alone. No `base-1`, no dither, no fog (Civ2 has none). Irrigation is drawn over the terrain.
 - Civ2's River is a terrain feature on any land, not a terrain (M2a, #1008): `families.terrain.features` has the terrain
-  family draw it over the square's own terrain, after its forest, hills or mountains and before irrigation, as Civ2
+  family draw it over the tile's own terrain, after its forest, hills or mountains and before irrigation, as Civ2
   does, joined to a river beside it of either kind and to water. It has river mouths as Civ1's River has, and is never
   drawn as a special.
 - Specials: as each terrain's Civ2 resource, by `Terrain:Feature`. Civ2's two a terrain as its rules place them (Oil is
@@ -204,10 +204,10 @@ staggered isometric grid, which `tileset-civ2` registers (`registerTileset(tiles
   (`ActiveUnit.setRing`), in the theme's ring colours over its halo, its line as wide as the map's scale makes it:
   steady with the ring alone, blinking with the unit with both. Over the map it would cut through the tall sprite. The
   square grid keeps its pulsing ring over the map.
-- A choice list fits a tall unit's icon in its square (`object-fit: contain`). A stack shows `units/shield-back` 4 px
+- A choice list fits a tall unit's icon in its tile (`object-fit: contain`). A stack shows `units/shield-back` 4 px
   up and left of the shield.
 - Yield icons (#999): `yields` names the small 10 × 10 icons, `icons/small/{yield}`, Food `food`, Production `shield`,
-  Trade `trade` (and Luxuries, Gold and Research, which no square yields yet), all under `assets.optional`, so the map
+  Trade `trade` (and Luxuries, Gold and Research, which no tile yields yet), all under `assets.optional`, so the map
   needs no `ICONS.GIF`. Its `area` is the diamond's middle half across and five eighths down (32 × 20 of the 64 × 32
   tile): a square's usual two-by-two of icons sits inside the diamond, two rows of 10 px don't overlap, and five or
   more icons reach no more than a pixel or two past its slanted edges at the corners.
@@ -285,7 +285,7 @@ the art's own, as before.
 - **Shown smoothed, at an icon's width.** A drawing's URL ends `#drawn`, and `packages/assets/styles/_icons.scss`
   shows any such image smoothed, wherever a sheet's sprite is shown as its pixels, and an icon's width
   (`--tileset-icon`) wherever a place has no width of its own for it: a sheet's sprite is made the size it's shown, so
-  some places set none. The city banners, the order buttons and a 2D map's yields (the classic city screen's squares),
+  some places set none. The city banners, the order buttons and a 2D map's yields (the classic city screen's tiles),
   drawn on a canvas, fit the drawing to the place its sprite would take and smooth it (`drawnSpriteImage`). On such
   a 2D map a drawing is used whatever icons the map's pack has of its own, at the size of the pack's.
 - **Not yet:** the people, the buildings' pictures and the status meters are the art's own (#1703, #1704).
@@ -412,16 +412,16 @@ map draws it (`tests/ui/fixtures/iso-tileset.json` is one, its sprite names in t
   in the tile and its `neighbours` in the order `{bits}` writes them, one digit each, `1` for land: Civ2's top quarter
   `n` is named for `ne`, `n` and `nw` in that order (each quarter's last neighbour clockwise first), so `n-011` has
   land to the N and NW, and `n-001` to the NW alone. A coast tile is drawn with all four, those
-  with no land beside them (`n-000`) too, as a coast quarter's water is not the open ocean's (Civ1's coast square has its
+  with no land beside them (`n-000`) too, as a coast quarter's water is not the open ocean's (Civ1's coast tile has its
   open-water quarters the same way); the open ocean is its base alone. Each tile put together is cached by tileset and
   the quarters' bits.
 - **Features drawn as terrain.** `families.terrain.features` lists terrain features the terrain family draws as a
-  terrain of their own, over the square's terrain and joined as `matches` says (Civ2's River). A square is that terrain
+  terrain of their own, over the tile's terrain and joined as `matches` says (Civ2's River). A tile is that terrain
   to its neighbours, and to the river mouths, when its terrain or one of its features has the name.
 - **Variants and flavour.** A set may give a terrain other pictures for where it's fully joined (every neighbour the
   family looks at matches): `families.terrain.variants`, more of the joined sprite, and `families.terrain.flavour`, small
-  pictures drawn over it on about `chance` of such squares. Each names its sprites with `{terrain}` and `{variant}` (1
-  to `counts[terrain]`, by engine name), and `Landscape` picks one by a stable hash of the square's position
+  pictures drawn over it on about `chance` of such tiles. Each names its sprites with `{terrain}` and `{variant}` (1
+  to `counts[terrain]`, by engine name), and `Landscape` picks one by a stable hash of the tile's position
   (`squareHash`), so a stretch of a terrain isn't one tile over and over. A set that declares neither, as Civ1's and
   Civ2's art don't, is drawn as before. civ.one's pixel art has both.
 - **River mouths by direction.** `families.riverMouth` is `edges` with `{dir}`: the Civ2 extractor names its four mouths
@@ -451,7 +451,7 @@ map draws it (`tests/ui/fixtures/iso-tileset.json` is one, its sprite names in t
   on, as the renderer knows no rules, so it is not in the format.
 - **Tall sprites.** `units.anchor` and `cities.anchor` put a sprite's top-left corner above the tile (`{ x: 0, y: -16 }`
   for a 64 × 48 sprite on a 64 × 32 tile), with `geometry.overhang.top` leaving room for it.
-- **Yield icons.** `yields` gives the pack's own icons for a worked square's yields on the map (#999): `sprite` with
+- **Yield icons.** `yields` gives the pack's own icons for a worked tile's yields on the map (#999): `sprite` with
   `{yield}` filled from `names`, by yield as the engine names it (`{ "Food": "food", "Production": "shield", … }`), and
   the `area` of the tile, as parts of its width and height, that they are laid out in. Left out, the map draws the
   interface's `city/<yield>` icons from the top-left corner of the tile's box, as Civ1's map always has.
