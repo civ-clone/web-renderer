@@ -798,6 +798,32 @@ const run = async (): Promise<void> => {
         null,
       ]
     );
+    // `theirSpy` sent by a player we haven't met (a real unit would need that player's world).
+    const strangerSpy: Spy = Object.create(theirSpy, {
+      player: { value: () => stranger },
+    });
+
+    expect(
+      'a Spy that escapes, told to its player when it reaches a city; a theft stopped, told to both sides, the thief named only once met (#1079)',
+      [
+        told('unit:escaped', ourSpy, babylon, rome),
+        told('unit:escaped', ourSpy, babylon, null),
+        told('unit:escaped', theirSpy, rome, babylon),
+        told('unit:mission-detected', ourSpy, babylon),
+        told('unit:mission-detected', theirSpy, rome),
+        told('unit:mission-detected', strangerSpy, rome),
+        told('unit:mission-detected', theirSpy, babylon),
+      ],
+      [
+        'Agent escaped: Our Spy made it back from Babylon to Rome.',
+        null,
+        null,
+        'Theft stopped: Guards in Babylon stopped our Spy from stealing an advance.',
+        'Theft stopped: Our guards stopped a Spy sent by the Babylonians from stealing an advance in Rome.',
+        'Theft stopped: Our guards stopped a Spy from stealing an advance in Rome. Who sent it, we cannot say.',
+        null,
+      ]
+    );
     expect(
       'a device found out: told to its planter; the others are told of the war (`civ2:war-on`), once',
       [

@@ -14,6 +14,7 @@ import NonCombatant from '@civ-clone/base-unit-trait-non-combatant/NonCombatant'
 import Unit from '@civ-clone/core-unit/Unit';
 import Wonder from '@civ-clone/core-wonder/Wonder';
 import CelebrateLeader from '@civ-clone/core-city-happiness/Rules/CelebrateLeader';
+import InciteRevolt from '@civ-clone/base-unit-action-incite-revolt/InciteRevolt';
 import { workerRules } from '../../workerRules';
 
 // What kind of thing a city has built, which says where its name is translated.
@@ -251,16 +252,20 @@ const celebrationGrowth = (
     : null;
 
 export const cityNotifications: NotificationTable = [
-  // Our capture of a city. Losing one is the city's news (`Client/cityNews.ts`).
+  // Our capture of a city. Losing one is the city's news (`Client/cityNews.ts`). A city incited to revolt is told as that
+  //  (`city:incited`), so not here as well (#1080).
   [
     'city:captured',
     (
       ctx: NotificationContext,
       city: City,
       capturingPlayer: Player,
-      originalPlayer: Player
+      originalPlayer: Player,
+      cause?: unknown
     ) =>
-      !ctx.view.owns(originalPlayer) && ctx.view.owns(capturingPlayer)
+      !(cause instanceof InciteRevolt) &&
+      !ctx.view.owns(originalPlayer) &&
+      ctx.view.owns(capturingPlayer)
         ? new Notification('City.captured-by-us', {
             city,
             capturingPlayer,

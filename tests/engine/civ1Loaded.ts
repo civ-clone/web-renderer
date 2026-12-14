@@ -63,11 +63,13 @@ const tile = (): Tile => ({} as Tile),
   capturedTile = tile(),
   barbarianTile = tile(),
   hiddenTile = tile(),
-  city = (owner: Player, original: Player, at: Tile): City =>
+  razedTile = tile(),
+  city = (owner: Player, original: Player, at: Tile, destroyed = false): City =>
     ({
       player: () => owner,
       originalPlayer: () => original,
       tile: () => at,
+      destroyed: () => destroyed,
     } as unknown as City),
   world = (player: Player, tiles: Tile[]): PlayerWorld =>
     ({
@@ -82,12 +84,15 @@ const tile = (): Tile => ({} as Tile),
         city(holder, founder, capturedTile),
         city(barbarians, barbarians, barbarianTile),
         city(hidden, hidden, hiddenTile),
+        // Razed, and still in the registry: seen by `reader`, but never sighted, as the live rules find a city by its
+        //  tile.
+        city(hidden, hidden, razedTile, true),
       ],
     },
     interactions,
     playerWorlds: {
       entries: () => [
-        world(reader, [seenTile, capturedTile, barbarianTile]),
+        world(reader, [seenTile, capturedTile, barbarianTile, razedTile]),
         // The holder has seen its own cities, so it sees their founder; the barbarians have seen one, and keep none.
         world(holder, [seenTile, capturedTile]),
         world(barbarians, [seenTile]),

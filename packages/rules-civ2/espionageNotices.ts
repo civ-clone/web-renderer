@@ -1,7 +1,8 @@
 // What Civ2's rules tell a person of Diplomats, Spies and Caravans (M2d part 2, #1007): water poisoned, an agent caught
 //  or lost, a nuclear device set off or found out, what an espionage incident came to, a Senate's scandal, and a
-//  Caravan's or Freight's delivery, which pays research as well as gold. A theft, a sabotage, an incited city and a
-//  bribed unit are told by the shared notices, as Civ1's are. A civilization the person hasn't met isn't named (#59).
+//  Caravan's or Freight's delivery, which pays research as well as gold, and (#1079) a Spy's escape and a theft
+//  stopped. A theft, a sabotage, an incited city and a bribed unit are told by the shared notices, as Civ1's are. A
+//  civilization the person hasn't met isn't named (#59).
 
 import {
   Notification,
@@ -87,6 +88,37 @@ export const espionageNotices = (): NotificationTable => [
           )
         : null;
     },
+  ],
+
+  // A Spy that escaped after its mission, to its player, with the city it reached (civ2-unit, #1079).
+  [
+    'unit:escaped',
+    (ctx: NotificationContext, unit: Unit, city: City, reached: City | null) =>
+      ctx.view.owns(unit.player()) && reached !== null
+        ? new Notification('Espionage.agent-escaped', {
+            city,
+            reached,
+            unit: unitName(unit),
+          })
+        : null,
+  ],
+
+  // A theft the city's defenders stopped (civ2-unit, #1079): told to the city's owner, and to the thief's player. The
+  //  agent stays where it is, its moves spent.
+  [
+    'unit:mission-detected',
+    (ctx: NotificationContext, unit: Unit, city: City) =>
+      ctx.view.owns(unit.player())
+        ? new Notification('Espionage.theft-stopped-ours', {
+            city,
+            unit: unitName(unit),
+          })
+        : ctx.view.owns(city.player())
+        ? new Notification(
+            naming(ctx, 'Espionage.theft-stopped', unit.player()),
+            { city, player: unit.player(), unit: unitName(unit) }
+          )
+        : null,
   ],
 
   // A nuclear detonation, in place of the shared notice, which names whose unit it was: a Spy's planted device goes off

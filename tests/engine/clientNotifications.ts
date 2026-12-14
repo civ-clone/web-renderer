@@ -3,6 +3,7 @@
 //  title and a body in the translations, and that the registrar listens for each event once, in the order the client
 //  used to, and sends what a handler makes and nothing for `null`.
 
+import InciteRevolt from '@civ-clone/base-unit-action-incite-revolt/InciteRevolt';
 import {
   Advance as AdvanceHut,
   City as CityHut,
@@ -251,6 +252,26 @@ const contextOf = ({
     "a rival's capture of another's city",
     city('city:captured', [rivalCity, rival, other]),
     null
+  );
+  // A city incited to revolt is told by the incite notice alone (#1080); any other cause is a capture.
+  expect(
+    'a city we incite to revolt',
+    city('city:captured', [
+      ourCity,
+      us,
+      rival,
+      Object.create(InciteRevolt.prototype),
+    ]),
+    null
+  );
+  expect(
+    'a city we capture, with a cause that is not an incitement',
+    city('city:captured', [ourCity, us, rival, {}]),
+    [
+      'City.captured-by-us',
+      false,
+      { city: 'Rome', capturingPlayer: 'us', originalPlayer: 'rival' },
+    ]
   );
   // Taken from ourselves, which only the guard on whose it was keeps quiet (#503).
   expect(

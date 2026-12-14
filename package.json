@@ -270,6 +270,7 @@
     "test:game-end": "node tools/game-end.js",
     "test:has-met": "node tools/run-suite.js engine hasMet",
     "test:civ1-loaded": "node tools/run-suite.js engine civ1Loaded",
+    "test:civ2-loaded": "node tools/run-suite.js engine civ2Loaded",
     "test:repeated-contacts": "node tools/run-suite.js engine repeatedContacts",
     "test:chieftain-peace-defeat": "node tools/run-suite.js engine chieftainPeaceDefeat",
     "test:talks-before-an-empty-city": "node tools/run-suite.js engine talksBeforeAnEmptyCity",
@@ -425,8 +426,15 @@
       "civ2": {
         "rules": "@civ-clone/ui-rules-civ2",
         "hidden": true,
-        "fromPlugins": ["@civ-clone/leonardos-workshop"],
-        "tileset": ["civ2", "iso-pixelart", "civ1-pixelart", "hex-pixelart"],
+        "fromPlugins": [
+          "@civ-clone/leonardos-workshop"
+        ],
+        "tileset": [
+          "civ2",
+          "iso-pixelart",
+          "civ1-pixelart",
+          "hex-pixelart"
+        ],
         "plugins": [
           "@civ-clone/base-civilization-barbarian",
           "@civ-clone/base-strategy-victory",
@@ -467,7 +475,12 @@
         "extends": "civ2",
         "original": "civ2",
         "hidden": true,
-        "tileset": ["civ2", "iso-pixelart", "civ1-pixelart", "hex-pixelart"],
+        "tileset": [
+          "civ2",
+          "iso-pixelart",
+          "civ1-pixelart",
+          "hex-pixelart"
+        ],
         "plugins": [
           "@civ-clone/civ2-enhanced"
         ]
@@ -566,7 +579,7 @@
     "@civ-clone/base-city-improvement-capitalization": "^0.1.0",
     "@civ-clone/base-civilization-barbarian": "^0.1.1",
     "@civ-clone/base-diplomacy": "^0.1.9",
-    "@civ-clone/base-diplomacy-interaction-contact": "^0.1.2",
+    "@civ-clone/base-diplomacy-interaction-contact": "^0.1.3",
     "@civ-clone/base-global-warming": "^0.1.0",
     "@civ-clone/base-government-change": "^0.1.2",
     "@civ-clone/base-government-fundamentalism": "^0.1.1",
@@ -692,7 +705,7 @@
     "@civ-clone/core-registry": "^0.1.6",
     "@civ-clone/core-religion": "github:civ-clone/plugin-religion#6cb4eae96172388593e1f886b0fc5349741679ad&path:/packages/core-religion",
     "@civ-clone/core-requirement": "^0.1.3",
-    "@civ-clone/core-rule": "^0.1.12",
+    "@civ-clone/core-rule": "^0.1.13",
     "@civ-clone/core-save-game": "^0.1.26",
     "@civ-clone/core-science": "^0.1.11",
     "@civ-clone/core-score": "^0.1.0",
