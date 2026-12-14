@@ -850,11 +850,8 @@ const contextOf = ({
       null,
       null,
       null,
-      [
-        'Unit.upgraded',
-        true,
-        { unit: 'Trireme of us', from: { _: 'Trireme' }, to: { _: 'Fighter' } },
-      ],
+      // One the player paid for (the Upgrades add-on's) isn't told: they asked for it.
+      null,
     ]
   );
 

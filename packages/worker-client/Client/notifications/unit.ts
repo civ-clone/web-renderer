@@ -61,7 +61,7 @@ const upgradesTold: WeakMap<
 
 export const unitNotifications: NotificationTable = [
   // A unit of ours upgraded in place (M2c: Civ2's Leonardo's Workshop, through base-unit-upgrade). A Wonder's upgrade
-  //  names the Wonder: base-unit-upgrade 0.2 gives the cause, `{ kind: 'wonder', Wonder }`.
+  //  names the Wonder: base-unit-upgrade 0.2 gives the cause, `{ kind: 'wonder', Wonder }`. A paid one isn't told.
   [
     'unit:upgraded',
     (
@@ -71,7 +71,13 @@ export const unitNotifications: NotificationTable = [
       to: typeof Unit,
       cause?: { kind?: string; Wonder?: Function }
     ) => {
-      if (!ctx.view.owns(unit.player()) || from === to) {
+      // One the player paid for (`{ kind: 'paid', cost }`, the Upgrades add-on's) isn't told: they asked for it, and
+      //  see it at once.
+      if (
+        !ctx.view.owns(unit.player()) ||
+        from === to ||
+        cause?.kind === 'paid'
+      ) {
         return null;
       }
 

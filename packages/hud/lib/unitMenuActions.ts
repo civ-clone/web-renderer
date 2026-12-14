@@ -1,14 +1,14 @@
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import {
+  actionLabel,
   hasUnitActions,
   targetedActions,
   unitActions,
   withoutDistantOrders,
 } from '@civ-clone/ui-client/lib/unitActions';
 import distantActions from '@civ-clone/ui-client/lib/distantActions';
-import { nameOf, performWithPrompts } from './unitActionPrompts';
+import { performWithPrompts } from './unitActionPrompts';
 import Transport from '@civ-clone/ui-client/Transport';
-import { t } from 'i18next';
 
 /** An order the long press menu offers, named as the player reads it, and what giving it does. */
 export interface UnitMenuAction {
@@ -60,10 +60,7 @@ export const unitMenuActions = (
       .filter((action) => action._ !== 'AbortMove')
       .map((action) => ({
         action,
-        label: t(`Action.${nameOf(action)}.name`, {
-          defaultValue: nameOf(action),
-          ns: 'unit',
-        }),
+        label: actionLabel(action),
         // Through the same windows as the arrow keys: a confirmation that would break a treaty, a Diplomat's incite
         //  and bribe windows (#58).
         run: () =>

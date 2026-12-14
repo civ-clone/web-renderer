@@ -418,6 +418,30 @@ const run = async (): Promise<void> => {
       false
     );
 
+    // An action's label (`Action.<name>.label`) names its button, with its values.
+    i18next.addResources('en', 'unit', {
+      'Action.PricedOrder.label': 'Upgrade ({{action.cost}} gold)',
+    });
+
+    actions.build(
+      unit('Unit-1', {
+        _: 'Warrior',
+        actions: [{ ...action('PricedOrder'), cost: 35 } as UnitAction],
+        actionsForNeighbours: {},
+      }),
+      tile as unknown as Tile
+    );
+
+    expect(
+      'a labelled action’s button says its values',
+      element
+        .querySelector('.ui-unit-card-action.PricedOrder')
+        ?.getAttribute('aria-label'),
+      'Upgrade (35 gold)'
+    );
+
+    actions.build(settlers, tile as unknown as Tile);
+
     (
       element.querySelector('.ui-unit-card-action.BuildRoad') as HTMLElement
     ).click();

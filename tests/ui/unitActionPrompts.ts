@@ -11,11 +11,13 @@ import plainJson from './lib/plainJson';
 import { withoutYieldMarks } from '@civ-clone/ui-protocol/yieldMark';
 import './lib/interfaces';
 import './lib/classicInterface';
+import './lib/artPacks';
 
 import {
   chooseUnitAction,
   openArrivalWindow,
   performWithPrompts,
+  unitActionPrompts,
 } from '@civ-clone/ui-hud/lib/unitActionPrompts';
 import { Unit as UnitData, UnitAction } from '@civ-clone/ui-protocol/types';
 import playUnitKey from '@civ-clone/ui-game/lib/playUnitKey';
@@ -29,12 +31,16 @@ import chooseNeighbourTarget from '@civ-clone/ui-hud/lib/neighbourOrders';
 import ActiveUnitController from '@civ-clone/ui-game/ActiveUnitController';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import {
+  actionLabel,
   buttonActions,
   isNeighbourOrder,
   nameOf,
   neighbourOrders,
 } from '@civ-clone/ui-client/lib/unitActions';
 import i18next from 'i18next';
+import PopupMenu from '@civ-clone/ui-component-popup-menu/PopupMenu';
+import UnitActions from '@civ-clone/ui-interface-classic/components/UnitActions';
+import { setSprites } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 
 const failures: string[] = [];
 let checks = 0;
@@ -510,6 +516,185 @@ const latest = () => {
   press('Bribe unit');
 
   expect('bribing sends BribeUnit', sent.slice(-1), ['BribeUnit']);
+
+  // An action's own window (#166): the bribe window is the built-in one, and a plugin's opens in its action's place,
+  //  sending nothing until it says so. One that fails sends nothing.
+  {
+    expect(
+      'the bribe window is registered',
+      unitActionPrompts.has('BribeUnit'),
+      true
+    );
+
+    const asked: string[] = [],
+      unregister = unitActionPrompts.register('PluginOrder', {
+        prompt: ({ action: asking, actionsOnTile, perform: send }) => {
+          asked.push(`${asking._} of ${actionsOnTile.length}`);
+          send(asking);
+        },
+      }),
+      unregisterBroken = unitActionPrompts.register('BrokenOrder', {
+        prompt: () => {
+          throw new Error('broken');
+        },
+      }),
+      error = console.error;
+
+    performWithPrompts(
+      roman(0),
+      action('PluginOrder'),
+      [action('PluginOrder'), action('Move')],
+      perform
+    );
+
+    expect('a plugin’s window is opened with the action', asked, [
+      'PluginOrder of 2',
+    ]);
+    expect('and sends it once it says so', sent.slice(-1), ['PluginOrder']);
+
+    const sentBefore = sent.length;
+
+    console.error = () => {};
+    performWithPrompts(roman(0), action('BrokenOrder'), [], perform);
+    console.error = error;
+
+    expect('one that fails sends nothing', sent.length, sentBefore);
+    expect(
+      'a built-in window can’t be taken over',
+      (() => {
+        try {
+          unitActionPrompts.register('BribeUnit', { prompt: () => {} });
+
+          return 'registered';
+        } catch (e) {
+          return 'refused';
+        }
+      })(),
+      'refused'
+    );
+    expect(
+      'nor can the windows built in ahead of the registry: a treaty, the Senate’s, a sneak or undeclared attack, an incitement, a nuclear device',
+      [
+        'SneakMove',
+        'SneakPillage',
+        'Overruled',
+        'SneakAttack',
+        'UndeclaredAttack',
+        'InciteRevolt',
+        'SubvertCity',
+        'PlantNuclearDevice',
+      ].filter((name) => {
+        try {
+          unitActionPrompts.register(name, { prompt: () => {} })();
+
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }),
+      []
+    );
+
+    unregister();
+    unregisterBroken();
+
+    performWithPrompts(roman(0), action('PluginOrder'), [], perform);
+
+    expect('unregistered, it is sent as it is', sent.slice(-1), [
+      'PluginOrder',
+    ]);
+    expect('without its window', asked.length, 1);
+  }
+
+  // An action's label can say its values (`Action.<name>.label`, given the action), and is its name without one.
+  {
+    i18next.addResources('en', 'unit', {
+      'Action.PricedOrder.name': 'Priced order',
+      'Action.PricedOrder.label':
+        'Upgrade to $t(unit:{{action.target._}}.name) ({{action.cost}} gold)',
+      'Pikemen.name': 'Pikemen',
+    });
+
+    expect(
+      'a label with the action’s values',
+      [
+        actionLabel(
+          action('PricedOrder', { cost: 40, target: { _: 'Pikemen' } })
+        ),
+        actionLabel(action('Move')),
+      ],
+      [
+        'Upgrade to Pikemen (40 gold)',
+        i18next.t('Action.Move.name', { ns: 'unit' }),
+      ]
+    );
+
+    const menuLabels = unitMenuActions(
+      unitTile as any,
+      {
+        ...roman(1),
+        tile: unitTile,
+        actions: [
+          action('PricedOrder', { cost: 40, target: { _: 'Pikemen' } }),
+        ],
+        actionsForNeighbours: {},
+      } as any,
+      { send: () => {} } as any
+    ).actions.map(({ label }) => label);
+
+    expect(
+      'the long press menu’s entry says it too',
+      menuLabels.includes('Upgrade to Pikemen (40 gold)'),
+      true
+    );
+
+    const buttons = document.createElement('div');
+
+    setSprites(new Map());
+
+    new UnitActions(
+      buttons,
+      () => {},
+      () => {}
+    ).build(
+      {
+        ...roman(1),
+        tile: unitTile,
+        actions: [
+          action('PricedOrder', { cost: 40, target: { _: 'Pikemen' } }),
+        ],
+        actionsForNeighbours: {},
+      } as any,
+      null
+    );
+
+    expect(
+      'and so does its button',
+      buttons.querySelector('button')?.getAttribute('aria-label'),
+      'Upgrade to Pikemen (40 gold)'
+    );
+
+    // A label is text: one carrying markup (a rival's city name, say) is shown as it is, never made into elements.
+    const launcher = {},
+      menu = new PopupMenu(
+        launcher,
+        0,
+        0,
+        [{ label: '<img src=x onerror=alert(1)>Ur', action: () => {} }],
+        { align: 'center' }
+      );
+
+    expect(
+      'a popup menu shows its labels as text',
+      [
+        menu.element().querySelector('img'),
+        menu.element().querySelector('button')?.textContent,
+      ],
+      [null, '<img src=x onerror=alert(1)>Ur']
+    );
+
+    menu.remove();
+  }
 
   // A Caravan entering one of your cities.
   chooseUnitAction(
