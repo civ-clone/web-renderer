@@ -17,6 +17,7 @@ import Difficulty from '@civ-clone/core-difficulty/Difficulty';
 import { BaseYield } from '@civ-clone/core-unit/Rules/Yield';
 import BuildItem from '@civ-clone/core-city-build/BuildItem';
 import CityBuild from '@civ-clone/core-city-build/CityBuild';
+import { orderedBuildItems } from '@civ-clone/core-city-build/Rules/BuildItemOrder';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import Game from '@civ-clone/core-game/Game';
 import Government from '@civ-clone/core-government/Government';
@@ -517,7 +518,10 @@ export const civilopediaData = (
         order,
       })
     ),
-    ...(game.availableCityBuildItems.entries() as Class[]).flatMap((Item) => {
+    // In the order a city lists them (`BuildItemOrder`): a rule set's Wonders in its own order, a plugin's among them.
+    ...(
+      orderedBuildItems(game.availableCityBuildItems, game.rules) as Class[]
+    ).flatMap((Item) => {
       const kind = kindOf(Item);
 
       return kind === null ? [] : [entry(Item, kind, true)];

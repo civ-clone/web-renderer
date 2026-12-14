@@ -194,6 +194,15 @@ than one of the set's plugins, so one package serves every set, and a game recor
   set gained a core add-on still loads without it;
 - the setup shows each ticked and disabled, saying it's part of these rules.
 
+### A set's own packages from a plugin's repository
+
+A package installed from a plugin's own repository reaches a game through an add-on's tick, so that an unticked plugin
+registers nothing (#1825). A set may still load one as part of its rules where the plugin is where that rule now lives:
+Civ2's Leonardo's Workshop is the Upgrades plugin's `@civ-clone/leonardos-workshop`. The set names each such package in
+`civ-clone.sets.<id>.fromPlugins` (with those of the set it extends), as well as in its `plugins`, and the `pluginSets`
+suite checks the list. Any other package from a plugin's repository in a set, and an add-on's own package, glue or UI
+worker in any set, still fails it.
+
 ### Tests and tools
 
 - A test-only add-on with its own tiny engine plugin lives under `tests/`. The generator takes extra package paths
