@@ -336,10 +336,9 @@ const run = async (): Promise<void> => {
     [false, 1, true]
   );
   expect(
-    'and we are told we captured it, and of the revolt, and nothing of it being destroyed',
+    'and we are told only of the revolt, not that we captured it (#1080), and nothing of it being destroyed',
     toldInciter,
     [
-      ['City.captured-by-us', false, target.name()],
       ['Diplomat.incited', false, target.name()],
     ]
   );
