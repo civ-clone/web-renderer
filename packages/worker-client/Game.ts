@@ -508,6 +508,7 @@ export class Game implements IGame {
           )
             ? set.original
             : null,
+          coreAddOns: [...set.coreAddOns],
         })),
         default: this.#plugins.default,
         chosen: this.#composition?.set.id ?? null,

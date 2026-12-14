@@ -104,9 +104,14 @@ export type GameChoice = {
   grids?: TopologyId[] | null;
   /**
    * The add-ons offered for the set chosen (#1817), each ticked or not, with those it can't be ticked with. Empty when
-   *  the game offers none.
+   *  the game offers none. A core add-on (`core`) is one the set's rules are played with: always ticked, and fixed.
    */
-  addOns: { id: string; ticked: boolean; conflictsWith: string[] }[];
+  addOns: {
+    id: string;
+    ticked: boolean;
+    core?: boolean;
+    conflictsWith: string[];
+  }[];
 };
 
 /** The game the set `id` is played as (#1248): itself, or the game whose original rules it is. */
@@ -482,7 +487,8 @@ export class GameSetup {
    * The add-ons to take to another setup (#1817), by game: this game's are those `ticked` here (the ones ticked now,
    *  unless a tick is changing them) after those the setup before had for it that these rules don't offer, and every
    *  other game's are left as they were, so a look at another game neither unticks this one's nor ticks its own. A game
-   *  no setup has ticked or cleared anything for has no entry, and opens as it was last started.
+   *  no setup has ticked or cleared anything for has no entry, and opens as it was last started. These rules' core
+   *  add-ons aren't kept, as they come with the rules.
    */
   keptAddOns(
     preset: Pick<GameSetupPreset, 'addOns'>,
@@ -493,13 +499,23 @@ export class GameSetup {
       // With nothing from a setup before, what the game was last started with: the add-ons of its other rules, which
       //  these don't offer, aren't forgotten by a setup opened on these.
       had = before ?? lastNewGame(game).addOns ?? [],
-      offered = new Set((this.data.game?.addOns ?? []).map(({ id }) => id));
+      offered = new Set((this.data.game?.addOns ?? []).map(({ id }) => id)),
+      // A core add-on comes with these rules, not from a tick, so it isn't taken to the game's other rules, unless it
+      //  was ticked there already.
+      core = new Set(
+        (this.data.game?.addOns ?? [])
+          .filter(({ core }) => core === true)
+          .map(({ id }) => id)
+      );
 
     return {
       ...preset.addOns,
       ...(offered.size > 0 || before !== undefined
         ? {
-            [game]: [...had.filter((id) => !offered.has(id)), ...ticked],
+            [game]: [
+              ...had.filter((id) => !offered.has(id)),
+              ...ticked.filter((id) => !core.has(id) || had.includes(id)),
+            ],
           }
         : {}),
     };

@@ -189,6 +189,8 @@ const fakeWorkers = () => {
       //  or a build without any does. `chosenAddOns` are those fixed with `chosen`.
       addOns: [] as { id: string; sets: string[]; conflictsWith: string[] }[],
       chosenAddOns: [] as string[],
+      // Each set's core add-ons, those its rules are played with, by set: none by default.
+      core: {} as { [set: string]: string[] },
       // Only the default set, with no original rules beside it: one game, and nothing else to choose.
       single: false,
     },
@@ -273,6 +275,9 @@ const fakeWorkers = () => {
                     (args as string[]).includes(id)
                   ),
                   original: worker.single ? null : original,
+                  ...(worker.core[id] === undefined
+                    ? {}
+                    : { coreAddOns: worker.core[id] }),
                 })),
               default: 'civ1-enhanced',
               chosen: worker.chosen,
@@ -850,6 +855,22 @@ const civ2Metadata: PackMetadata = {
         ],
         [['schism', 'fame'], ['religion'], ['senate']]
       );
+
+      const withCore = gameChoices({
+        sets: [{ id: 'civ1-enhanced', tileset: null, coreAddOns: ['schism'] }],
+        default: 'civ1-enhanced',
+        chosen: null,
+        addOns: offer,
+      });
+
+      expect(
+        "a set's core add-ons are always usable, first, and one that can't be played with them is dropped",
+        [
+          usableAddOns(withCore, 'civ1-enhanced'),
+          usableAddOns(withCore, 'civ1-enhanced', ['religion', 'fame']),
+        ],
+        [['schism'], ['schism', 'fame']]
+      );
     }
 
     // With an add-on installed, and no art: the worker is asked, one game is still something to tick on.
@@ -1107,6 +1128,62 @@ const civ2Metadata: PackMetadata = {
       closeAll();
     }
 
+    // A set's core add-ons (those its rules are played with) are ticked, can't be cleared, and say why.
+    for (const [name, ask] of [
+      ['classic', GameSetupWindow.ask.bind(GameSetupWindow)],
+      ['modern', GameSetupForm.ask.bind(GameSetupForm)],
+    ] as const) {
+      closeAll();
+      stored.clear();
+
+      const { log, transport, worker } = fakeWorkers(),
+        setup = () =>
+          openDialogs().find((dialog) =>
+            dialog.classList.contains('game-setup-window')
+          ),
+        boxes = () =>
+          Array.from(
+            setup()?.querySelectorAll<HTMLInputElement>('input[data-add-on]') ??
+              []
+          );
+
+      worker.single = true;
+      worker.addOns = offer;
+      worker.core = { 'civ1-enhanced': ['fame'] };
+
+      await ask(transport, () => {});
+
+      const fame = boxes().find(({ dataset }) => dataset.addOn === 'fame');
+
+      expect(
+        `${name}: a core add-on is chosen with the set, ticked and fixed, and says it's part of the rules`,
+        [
+          log.find(([channel]) => channel === 'choosePluginSet'),
+          boxes().map(({ dataset, checked, disabled }) => [
+            dataset.addOn,
+            checked,
+            disabled,
+          ]),
+          text(
+            setup()?.querySelector(
+              `#${fame?.getAttribute('aria-describedby')?.split(' ').pop()}`
+            ) ?? null
+          ),
+        ],
+        [
+          ['choosePluginSet', { id: 'civ1-enhanced', addOns: ['fame'] }],
+          [
+            ['religion', false, false],
+            ['fame', true, true],
+            ['schism', false, false],
+          ],
+          'Part of these rules.',
+        ]
+      );
+
+      closeAll();
+    }
+
     // Quick start and Earth play the default with the add-ons the last game had, where they are still offered.
     {
       const { log, transport, worker } = fakeWorkers();
@@ -1199,7 +1276,12 @@ const civ2Metadata: PackMetadata = {
     {
       const data = (
           id: string,
-          addOns: { id: string; ticked: boolean; conflictsWith: string[] }[]
+          addOns: {
+            id: string;
+            ticked: boolean;
+            core?: boolean;
+            conflictsWith: string[];
+          }[]
         ) =>
           ({
             aiClients: ['SimpleAIClient'],
@@ -1263,6 +1345,24 @@ const civ2Metadata: PackMetadata = {
           { 'civ1-enhanced': ['religion'], 'civ2-enhanced': ['senate'] },
           { 'civ1-enhanced': ['religion'], 'civ2-enhanced': [] },
           false,
+        ]
+      );
+
+      const core = (before: string[]) =>
+        new GameSetup(
+          data('civ1-enhanced', [
+            { id: 'religion', ticked: true, conflictsWith: [] },
+            { id: 'fame', ticked: true, core: true, conflictsWith: [] },
+          ]),
+          { addOns: { 'civ1-enhanced': before } }
+        ).keptAddOns({ addOns: { 'civ1-enhanced': before } });
+
+      expect(
+        "a core add-on comes with the rules and isn't carried to the game's other rules as a tick, unless it was ticked there",
+        [core([]), core(['fame'])],
+        [
+          { 'civ1-enhanced': ['religion'] },
+          { 'civ1-enhanced': ['religion', 'fame'] },
         ]
       );
 

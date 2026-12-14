@@ -681,6 +681,138 @@ if (scenario === 'classes') {
     ]
   );
 
+  // --- Core add-ons: those a set's rules are played with ---------------------------------------------------------------
+
+  const withCore = {
+      ...sets,
+      guilded: { extends: 'one', addOns: ['guilds'] },
+      // Its own, and those of the set it extends.
+      trading: { extends: 'guilded', addOns: ['trade', 'guilds'] },
+    },
+    core = resolvePluginSets(withCore, installed, libraries, {
+      '@c/two-city': ['@c/trade'],
+    });
+
+  expect(
+    'a set may name the add-ons its rules are played with',
+    core.problems,
+    []
+  );
+  expect(
+    "a set's core add-ons are its own and those of the set it extends, each once, in id order",
+    core.sets.map(({ id, coreAddOns }: any) => [id, coreAddOns]),
+    [
+      ['one', []],
+      ['two', []],
+      ['faithful', []],
+      ['guilded', ['guilds']],
+      ['trading', ['guilds', 'trade']],
+    ]
+  );
+  expect(
+    'and they are still offered for it, as add-ons, not built in',
+    core.addOns
+      .filter(({ id }: any) => ['guilds', 'trade'].includes(id))
+      .map(({ id, sets }: any) => [
+        id,
+        sets.includes('guilded'),
+        sets.includes('trading'),
+      ]),
+    [
+      ['guilds', true, true],
+      ['trade', true, true],
+    ]
+  );
+  expect(
+    "a core add-on that isn't one, isn't offered for the set, or can't be played with another is a problem",
+    [
+      problemsOf(installed, {
+        ...sets,
+        odd: { extends: 'one', addOns: ['none'] },
+      }),
+      problemsOf(installed, {
+        ...sets,
+        odd: { extends: 'faithful', addOns: ['faith'] },
+      }),
+      problemsOf(installed, {
+        ...sets,
+        odd: { extends: 'one', addOns: ['heresy', 'faith'] },
+      }),
+      problemsOf(installed, {
+        ...sets,
+        odd: { extends: 'one', addOns: 'guilds' },
+      }),
+      // Their conflict comes through the plugin `faith` brings with it on `one`, which is found after the rest.
+      problemsOf(installed, {
+        ...sets,
+        odd: { extends: 'one', addOns: ['faith', 'trade'] },
+      }),
+    ].map((problems) =>
+      problems.filter((problem) => problem.startsWith('set odd'))
+    ),
+    [
+      ["set odd has the core add-on none, which isn't an add-on"],
+      [
+        "set odd has the core add-on faith, which can't be added to it: it has it already, or has a plugin it conflicts with",
+      ],
+      [
+        "set odd has the core add-ons faith and heresy, which can't be played together",
+      ],
+      ['set odd has `addOns` "guilds", which isn\'t a list of add-on ids'],
+      [
+        "set odd has the core add-ons faith and trade, which can't be played together",
+      ],
+    ]
+  );
+
+  const corePlugins = pluginsFrom({
+      loaders: Object.fromEntries(
+        [...installed.map(({ name }) => name), 'rules-one', 'rules-two'].map(
+          (name) => [name, async () => {}]
+        )
+      ),
+      sets: core.sets.map((set: any) => ({
+        ...set,
+        manifest: Object.fromEntries(
+          set.plugins.map((name: string) => [name, '1'])
+        ),
+      })),
+      addOns: core.addOns.map((addOn: any) => ({
+        ...addOn,
+        manifest: Object.fromEntries(
+          addOn.plugins.map((name: string) => [name, '1'])
+        ),
+      })),
+      also: core.also.map((waiting: any) => ({ ...waiting, version: '1' })),
+      default: 'one',
+      withoutOne: 'one',
+    }),
+    trading = corePlugins.sets.find(({ id }) => id === 'trading')!;
+
+  expect('the set knows its core add-ons', trading.coreAddOns, [
+    'guilds',
+    'trade',
+  ]);
+  expect(
+    'a new game of the set has them, asked for or not, beside any ticked',
+    [
+      corePlugins.compose!('trading').addOns,
+      corePlugins.compose!('trading', ['trade']).addOns,
+      Object.keys(corePlugins.compose!('trading').manifest).includes(
+        '@c/guilds'
+      ),
+    ],
+    [['guilds', 'trade'], ['guilds', 'trade'], true]
+  );
+  expect(
+    'a save of the set has what it records, as any save does',
+    [
+      corePlugins.compose!('trading', ['guilds', 'trade'], []).addOns,
+      corePlugins.compose!('trading', [], []).addOns,
+    ],
+    [['guilds', 'trade'], []]
+  );
+
   // --- What the worker composes ---------------------------------------------------------------------------------------
 
   const order: string[] = [],

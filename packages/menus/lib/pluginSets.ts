@@ -240,18 +240,25 @@ export const gameGrids = (
   }, []);
 };
 
+/** The add-ons the set `id` is played with, which can't be cleared: none for a set there isn't, or from an older worker. */
+export const coreAddOnsOf = (
+  { sets }: Partial<Pick<GameChoices, 'sets'>>,
+  id: string
+): string[] => (sets ?? []).find((set) => set.id === id)?.coreAddOns ?? [];
+
 /**
- * The add-ons of `wanted` that a game with the set `id` can have (#1817), in the order asked for: those offered for the
- *  set, and not one that can't be ticked with another kept before it.
+ * The add-ons of `wanted` that a game with the set `id` can have (#1817): the set's core add-ons first, then the rest
+ *  in the order asked for, those offered for the set, and not one that can't be ticked with another kept before it.
  */
 export const usableAddOns = (
-  { addOns }: Pick<GameChoices, 'addOns'>,
+  choices: Pick<GameChoices, 'addOns'> & Partial<Pick<GameChoices, 'sets'>>,
   id: string,
   wanted: string[] = []
 ): string[] => {
-  const kept: AddOnOption[] = [];
+  const { addOns } = choices,
+    kept: AddOnOption[] = [];
 
-  [...new Set(wanted)].forEach((addOn) => {
+  [...new Set([...coreAddOnsOf(choices, id), ...wanted])].forEach((addOn) => {
     const offered = addOns.find(
       (option) => option.id === addOn && option.sets.includes(id)
     );
@@ -424,9 +431,12 @@ export const requestGameSetupData = async (
           originals,
           grid: gameGrid(choices.sets.find((game) => game.id === id)),
           grids: gameGrids(choices.sets.find((game) => game.id === id)),
-          addOns: offered.map(({ id, conflictsWith }) => ({
-            id,
-            ticked: addOns.includes(id),
+          addOns: offered.map(({ id: addOn, conflictsWith }) => ({
+            id: addOn,
+            ticked: addOns.includes(addOn),
+            ...(coreAddOnsOf(choices, id).includes(addOn)
+              ? { core: true }
+              : {}),
             conflictsWith,
           })),
         },

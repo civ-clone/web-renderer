@@ -352,18 +352,31 @@ const sets: {
   tilesets: string[];
   original: string | null;
   has: string[];
+  coreAddOns: string[];
   manifest: { [name: string]: string };
 }[] = ${JSON.stringify(
-    sets.map(({ id, plugins, rules, hidden, tilesets, original, has }) => ({
-      id,
-      plugins,
-      rules,
-      hidden,
-      tilesets,
-      original,
-      has: askedOf(has),
-      manifest: manifestOf(plugins),
-    })),
+    sets.map(
+      ({
+        id,
+        plugins,
+        rules,
+        hidden,
+        tilesets,
+        original,
+        has,
+        coreAddOns,
+      }) => ({
+        id,
+        plugins,
+        rules,
+        hidden,
+        tilesets,
+        original,
+        has: askedOf(has),
+        coreAddOns,
+        manifest: manifestOf(plugins),
+      })
+    ),
     null,
     2
   )};
