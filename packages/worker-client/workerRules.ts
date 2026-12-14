@@ -154,9 +154,15 @@ export type WorkerRules = {
   /**
    * Gives a game saved before the rules kept their `Sighting`s those it would have: made when a save from then is fixed
    *  (`saveRepair.ts`), never on an ordinary load. Civ1's keep one of each civilization a player has seen a city of
-   *  (#955), Civ2's of each a player knows of through Marco Polo's Embassy or the United Nations (#2042).
+   *  (#955).
    */
   repairSightings?: (game: Game) => void;
+  /**
+   * Gives a game saved before the rules kept their `TemporaryEmbassy`s those it would have, and drops what they kept
+   *  before, made as `repairSightings` is. Civ2's: one with every other player for the owner of Marco Polo's Embassy
+   *  or the United Nations, only while it owns it (#2050), in place of the `Sighting`s civ2-wonder 0.1.10 kept (#2042).
+   */
+  repairTemporaryEmbassies?: (game: Game) => void;
   /**
    * The engine events by which a computer player asks for an audience with a person (each with the computer player and
    *  the person), which the person's client opens at the start of their turn, led by the computer player. None by

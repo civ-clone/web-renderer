@@ -17,7 +17,8 @@
 //  imports nothing of Civ1's (the civ2 set's isolation suite checks that none of it loads).
 
 import registerBuildingStyles from './buildingStyles';
-import { embassySightings } from '@civ-clone/civ2-wonder/lib/diplomacy';
+import Sighting from '@civ-clone/base-diplomacy-interaction-contact/Sighting';
+import { temporaryEmbassies } from '@civ-clone/civ2-wonder/lib/diplomacy';
 import { citizenSummary } from '@civ-clone/base-city-happiness/lib/calculateCitizenState';
 import {
   acceptRevolution,
@@ -231,12 +232,18 @@ export const civ2Rules: WorkerRules = {
   wonderHistory: (wonders, cityImprovements) =>
     wonderHistory(wonders, cityImprovements),
   carryOnUnattendedRule: 'civ2-game-end:game-over/carry-on-unattended',
-  // A save made before the rules kept a `Sighting` of each civilization a player knows of through Marco Polo's Embassy
-  //  or the United Nations gets them when it's fixed, as the rules would have kept them (#2042). Each is dated the turn
-  //  of the fix. Not one for a city seen, as Civ1's rules keep (#955): in Civ2, seeing a city isn't meeting its owner,
-  //  and the Apollo Program shows every city (#1067).
-  repairSightings: (game) => {
-    const embassies = embassySightings({
+  // A save made before the rules kept a `TemporaryEmbassy` with every other player for the owner of Marco Polo's
+  //  Embassy or the United Nations gets them when it's fixed, as the rules would have kept them (#2050), each dated the
+  //  turn of the fix. And it drops the `Sighting`s civ2-wonder 0.1.10 kept of the same (#2042), which outlived the
+  //  Wonder: Civ2's rules keep no other (seeing a city isn't meeting its owner, and the Apollo Program shows every
+  //  city, #1067).
+  repairTemporaryEmbassies: (game) => {
+    game.interactions
+      .entries()
+      .filter((interaction) => interaction instanceof Sighting)
+      .forEach((sighting) => game.interactions.unregister(sighting));
+
+    const embassies = temporaryEmbassies({
       interactionRegistry: game.interactions,
       playerRegistry: game.players,
       playerResearchRegistry: game.playerResearch,

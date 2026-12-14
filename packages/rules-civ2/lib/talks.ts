@@ -17,9 +17,9 @@ import isHuman from '@civ-clone/civ2-difficulty/isHuman';
 
 /**
  * Whether `person` may send an emissary to `other`: a computer player, not the barbarians, that it is in contact with,
- *  or has an embassy with by a Wonder's rule (Marco Polo's Embassy or the United Nations: `HasEmbassy`), which is how
- *  the original sees every civilization. The original also lists everyone once anybody has built the United Nations;
- *  here only its owner does.
+ *  or has an embassy with through a Wonder (Marco Polo's Embassy or the United Nations: a `TemporaryEmbassy`, while it
+ *  owns it, #2050), which is how the original sees every civilization. The original also lists everyone once anybody
+ *  has built the United Nations; here only its owner does.
  */
 export const mayOpenTalks = (
   person: Player,

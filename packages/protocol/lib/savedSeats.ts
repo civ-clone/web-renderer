@@ -62,6 +62,7 @@ type Entity = {
  */
 export const savedSeats = (
   file: Pick<SaveGame, 'clients'> & {
+    engine?: { plugins?: { [name: string]: unknown } };
     entities: Entity[];
     registries?: { players?: string[]; interactions?: unknown };
   }
@@ -144,17 +145,25 @@ const playerIdOf = (player: unknown): string | null =>
  * Who the file shows has met, or learned of, whom (#955), as `meetingOf` pairs, as `hasMet` counts them: any
  *  interaction two players are both party to (a contact, a negotiation, a declaration, an embassy), both ways, but the
  *  records the rules keep about a pair (`RelationRecord`s, `isRelationRecord`), which can be kept before they've met;
- *  and a `Sighting` (a city seen, under Civ1's rules; a Wonder's embassy with everyone, under Civ2's, #2042), one way,
- *  its seer's of the seen. Read from the file alone, so it can't see the rest of what `hasMet` counts (an embassy a
- *  rule gives, or a city seen or a Wonder held in a save from before the rules kept a `Sighting`, until it's been
- *  played and saved again): a seat met only that way stays unnamed, which hides too much rather than too little.
+ *  and a `Sighting` (a city seen, under Civ1's rules), one way, its seer's of the seen, as is a `TemporaryEmbassy`
+ *  (a Wonder's embassy with everyone while it's owned, under Civ2's, #2050), its holder's of the host. Not a `Sighting`
+ *  in a game played with Civ2's rules (one that has `civ2-wonder`), which keep none now: one there is left over from a
+ *  version that did, and loading the game drops it (#2050). Read from the file alone, so it can't see the rest of what
+ *  `hasMet` counts (an embassy a rule gives, or a city seen or a Wonder held in a save from before the rules kept a
+ *  record of it, until it's been played and saved again): a seat met only that way stays unnamed, which hides too much
+ *  rather than too little.
  */
 const metInFile = (
-  file: { registries?: { interactions?: unknown } },
+  file: {
+    engine?: { plugins?: { [name: string]: unknown } };
+    registries?: { interactions?: unknown };
+  },
   entities: Map<string, Entity>
 ): Set<string> => {
   const met = new Set<string>(),
-    interactions = file.registries?.interactions;
+    interactions = file.registries?.interactions,
+    keepsSightings =
+      typeof file.engine?.plugins?.['@civ-clone/civ2-wonder'] !== 'string';
 
   (Array.isArray(interactions) ? interactions : []).forEach((id) => {
     const interaction = typeof id === 'string' ? entities.get(id) : undefined;
@@ -164,11 +173,26 @@ const metInFile = (
     }
 
     if (interaction.type === 'Sighting') {
+      if (!keepsSightings) {
+        return;
+      }
+
       const seer = playerIdOf(interaction.state?._seer),
         seen = playerIdOf(interaction.state?._seen);
 
       if (seer !== null && seen !== null && seer !== seen) {
         met.add(meetingOf(seer, seen));
+      }
+
+      return;
+    }
+
+    if (interaction.type === 'TemporaryEmbassy') {
+      const holder = playerIdOf(interaction.state?._holder),
+        host = playerIdOf(interaction.state?._host);
+
+      if (holder !== null && host !== null && holder !== host) {
+        met.add(meetingOf(holder, host));
       }
 
       return;
