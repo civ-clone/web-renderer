@@ -269,6 +269,7 @@
     "test:civilization-power": "node tools/run-suite.js engine civilizationPower",
     "test:game-end": "node tools/game-end.js",
     "test:has-met": "node tools/run-suite.js engine hasMet",
+    "test:civ1-loaded": "node tools/run-suite.js engine civ1Loaded",
     "test:repeated-contacts": "node tools/run-suite.js engine repeatedContacts",
     "test:chieftain-peace-defeat": "node tools/run-suite.js engine chieftainPeaceDefeat",
     "test:talks-before-an-empty-city": "node tools/run-suite.js engine talksBeforeAnEmptyCity",
