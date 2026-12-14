@@ -8,6 +8,12 @@ import { specialTable } from '@civ-clone/ui-models-builtin/specials';
 import type { NaturalWonderLook } from '@civ-clone/ui-models-builtin/naturalWonders';
 import { unitTable } from '@civ-clone/ui-models-builtin/units';
 
+// A veteran, as the engine sends it: a `Promotion` by its class chain, which is what the marker reads.
+const veteranImprovement = {
+  _: 'Veteran',
+  __: ['Veteran', 'Promotion', 'UnitImprovement', 'DataObject'],
+};
+
 // Civ1's colours for a few civilizations, as the engine sends them (`colors`), and some of their cities' names.
 const civilizations = [
   {
@@ -325,7 +331,7 @@ export const populate = (tiles: Tile[], seed: number): void => {
         busy: fortified ? { _: 'Fortified' } : null,
         improvements: [
           ...(fortified ? [{ _: 'Fortified' }] : []),
-          ...(veteran ? [{ _: 'Veteran' }] : []),
+          ...(veteran ? [veteranImprovement] : []),
         ],
         hitPoints: hurt
           ? {
@@ -396,7 +402,7 @@ export const gallery = (tiles: Tile[], x: number, y: number): void => {
           busy: fortified ? { _: 'Fortified' } : null,
           improvements: [
             ...(fortified ? [{ _: 'Fortified' }] : []),
-            ...(index % 3 === 2 ? [{ _: 'Veteran' }] : []),
+            ...(index % 3 === 2 ? [veteranImprovement] : []),
           ],
           hitPoints: index % 5 === 3 ? { current: 4, max: 10 } : null,
           tile,

@@ -243,6 +243,9 @@ i18next.addResources('en', 'default', {
   // A unit's name, then its state, in the stack window and the active unit's card (#694).
   'UnitLabel.label': '{{unit}}',
   'UnitLabel.label_state': '{{unit}} ({{states, list(type: unit)}})',
+  // More than one promotion, in place of their names.
+  'UnitLabel.promotions_one': '{{count, number}} promotion',
+  'UnitLabel.promotions_other': '{{count, number}} promotions',
   // The active unit's square and stack, as both interfaces' unit details show them, and the wait between turns.
   'Generic.coordinates': '{{x, number}}, {{y, number}}',
   'Game.waiting': 'Waiting for the other civilizations…',

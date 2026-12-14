@@ -23,6 +23,7 @@ import { neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
 import { setSprites } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
+import { promotionChain, veteranChain } from './lib/promotions';
 
 const failures: string[] = [];
 let checks = 0,
@@ -95,7 +96,7 @@ const player = {
       busy: null,
       city: rome,
       defence: value(3),
-      improvements: [{ _: 'Veteran' }],
+      improvements: [{ _: 'Veteran', __: veteranChain }],
       movement: value(1),
       moves: value(1),
       player,
@@ -227,6 +228,51 @@ const run = async (): Promise<void> => {
       'a name with & or an apostrophe is shown as it is',
       text(element, 'button.ui-unit-card-home'),
       "Smith's & Sons"
+    );
+
+    const marked = () =>
+      element.querySelectorAll('.ui-unit-card-portrait .ui-unit-card-veteran')
+        .length;
+
+    details.update({
+      ...active,
+      improvements: [
+        { _: 'Fortified', __: ['Fortified', 'UnitImprovement', 'DataObject'] },
+        { _: 'Drilled', __: promotionChain('Drilled') },
+      ],
+    } as unknown as Unit);
+
+    expect(
+      "a promotion other than Veteran is marked the same way, read from its class chain, and named while it's the only one",
+      [marked(), text(element, '.ui-unit-card-states')],
+      [1, 'Fortifying, Fortified, Drilled']
+    );
+
+    details.update({
+      ...active,
+      improvements: [
+        { _: 'Veteran', __: veteranChain },
+        { _: 'Fortified', __: ['Fortified', 'UnitImprovement', 'DataObject'] },
+        { _: 'Drilled', __: promotionChain('Drilled') },
+        { _: 'Garrison', __: promotionChain('Garrison') },
+      ],
+    } as unknown as Unit);
+
+    expect(
+      'more than one promotion is said as a count, where the first is',
+      [marked(), text(element, '.ui-unit-card-states')],
+      [1, 'Fortifying, 3 promotions, Fortified']
+    );
+
+    details.update({
+      ...active,
+      improvements: [{ _: 'Veteran', __: ['Veteran', 'UnitImprovement'] }],
+    } as unknown as Unit);
+
+    expect(
+      "an improvement named Veteran that isn't a promotion has no mark",
+      marked(),
+      0
     );
 
     details.update(active);

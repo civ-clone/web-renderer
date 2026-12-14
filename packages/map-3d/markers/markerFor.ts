@@ -7,6 +7,7 @@
 
 import { City, Player, Tile, Unit } from '@civ-clone/ui-protocol/types';
 import unitShown from '@civ-clone/ui-map/lib/unitShown';
+import { promotionsOf } from '@civ-clone/ui-client/lib/promotions';
 
 /** Two colours, a civilization's first and second, as CSS colours. */
 export type MarkerColours = readonly [string, string];
@@ -38,7 +39,8 @@ export type UnitMarker = {
   ringColour?: string;
   // Fortified, sleeping or at work: the engine's own word for what it's doing.
   busy: boolean;
-  // What the engine says of it: `Fortified` and `Veteran` among its improvements.
+  // What the engine says of it: `Fortified` among its improvements, and whether it has a promotion (`Veteran`, or an
+  //  add-on's: `Promotion` in its class chain), marked with a ★.
   fortified: boolean;
   veteran: boolean;
   // Its hit points as a fraction of its most, where the rules have them (Civ2) and it's hurt; `null` otherwise.
@@ -147,7 +149,7 @@ export const markerFor = (
             fortified: (top.improvements ?? []).some(
               ({ _ }) => _ === 'Fortified'
             ),
-            veteran: (top.improvements ?? []).some(({ _ }) => _ === 'Veteran'),
+            veteran: promotionsOf(top).length > 0,
             health: healthOf(top),
             status: (top.busy ? words.unitStatus?.(top) : null) || null,
             facing: facingOf(top),

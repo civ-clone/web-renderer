@@ -1,4 +1,5 @@
 import { TOptions, t } from 'i18next';
+import { isPromotion, promotionsOf } from '@civ-clone/ui-client/lib/promotions';
 import { Unit } from '@civ-clone/ui-protocol/types';
 
 // Every string here is set as text, not markup, so i18next's HTML escaping would show a name with `&` or `'` in it as
@@ -25,30 +26,42 @@ export const hiddenMarks: readonly string[] = [
 /**
  * What the unit is doing and what it has earned, each once (#694): its activity (`Sleeping`, `Building road`), then
  *  its improvements (`Fortified`, `Veteran`), in the order the engine sends them, less the rules' marks
- *  (`hiddenMarks`). Another player's unit has neither (#1233, #1234): it reaches the page as a stand-in, with what it
- *  is, where and whose alone (`UnknownObjects/Unit`), so it has no state to say.
+ *  (`hiddenMarks`). A lone promotion (`Promotion` in its class chain, as `Veteran`'s is) is named; more than one, as
+ *  an add-on's can be, is said as a count (`3 promotions`) where the first is. Another player's unit has neither
+ *  (#1233, #1234): it reaches the page as a stand-in, with what it is, where and whose alone (`UnknownObjects/Unit`),
+ *  so it has no state to say.
  */
 export const unitStates = (
   unit: Partial<Pick<Unit, 'busy' | 'improvements'>>
 ): string[] => {
-  const states = [
-    ...(unit.busy
-      ? [
-          text(`Busy.${unit.busy._}.name`, {
-            defaultValue: unit.busy._,
-            ns: 'unit',
-          }),
-        ]
-      : []),
-    ...(unit.improvements ?? [])
-      .filter((improvement) => !hiddenMarks.includes(improvement._))
-      .map((improvement) =>
-        text(`Improvement.${improvement._}.name`, {
-          defaultValue: improvement._,
-          ns: 'unit',
-        })
-      ),
-  ];
+  const promotions = promotionsOf(unit),
+    states = [
+      ...(unit.busy
+        ? [
+            text(`Busy.${unit.busy._}.name`, {
+              defaultValue: unit.busy._,
+              ns: 'unit',
+            }),
+          ]
+        : []),
+      ...(unit.improvements ?? [])
+        .filter((improvement) => !hiddenMarks.includes(improvement._))
+        // More than one promotion is said as a count, where the first of them is.
+        .filter(
+          (improvement) =>
+            promotions.length < 2 ||
+            !isPromotion(improvement) ||
+            improvement === promotions[0]
+        )
+        .map((improvement) =>
+          promotions.length > 1 && improvement === promotions[0]
+            ? text('UnitLabel.promotions', { count: promotions.length })
+            : text(`Improvement.${improvement._}.name`, {
+                defaultValue: improvement._,
+                ns: 'unit',
+              })
+        ),
+    ];
 
   return states.filter((state, index) => states.indexOf(state) === index);
 };

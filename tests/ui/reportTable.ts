@@ -38,6 +38,7 @@ import TopCitiesTable, {
   ownCity,
 } from '@civ-clone/ui-interface-modern/components/TopCitiesTable';
 import { TopCitiesRow } from '@civ-clone/ui-protocol/reports';
+import { veteranChain } from './lib/promotions';
 
 const failures: string[] = [];
 let checks = 0,
@@ -957,7 +958,7 @@ const run = async (): Promise<void> => {
       veteran = unit('Unit-1', 'Warrior', {
         city: karakorum,
         busy: { _: 'Fortified' },
-        improvements: [{ _: 'Veteran' }],
+        improvements: [{ _: 'Veteran', __: veteranChain }],
         tile: { x: 1, y: 2, city: karakorum },
       }),
       spent = unit('Unit-2', 'Horseman', {

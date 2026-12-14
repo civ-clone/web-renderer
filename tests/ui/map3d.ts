@@ -140,6 +140,7 @@ import { sourcesUnder, specifiersOf } from './lib/imports';
 import { createRequire } from 'module';
 import { join } from 'path';
 import { readFileSync } from 'fs';
+import { promotionChain, veteranChain } from './lib/promotions';
 
 // A view close in on the land, as the nearest the camera came when these were written: the checks that look close
 //  up look from here, not from wherever the nearest is now.
@@ -1324,7 +1325,7 @@ chooseMapTileset('square', '');
       defence: { value: 2 },
       player: owner,
       busy: { _: 'Fortified' },
-      improvements: [{ _: 'Fortified' }, { _: 'Veteran' }],
+      improvements: [{ _: 'Fortified' }, { _: 'Veteran', __: veteranChain }],
       hitPoints: { current: 6, max: 10 },
       tile: town,
     };
@@ -1389,6 +1390,35 @@ chooseMapTileset('square', '');
       },
     ]
   );
+
+  phalanx.improvements = [
+    { _: 'Fortified' },
+    { _: 'Drilled', __: promotionChain('Drilled') },
+  ];
+  view.queueTile(town);
+  view.releaseTiles();
+
+  const drilledStar = markers.get(townKey)?.unit?.veteran;
+
+  phalanx.improvements = [
+    { _: 'Fortified' },
+    { _: 'Veteran', __: ['Veteran', 'UnitImprovement'] },
+  ];
+  view.queueTile(town);
+  view.releaseTiles();
+
+  expect(
+    'the ★ is for any promotion, by its class chain, and not for an improvement merely named Veteran',
+    [drilledStar, markers.get(townKey)?.unit?.veteran],
+    [true, false]
+  );
+
+  phalanx.improvements = [
+    { _: 'Fortified' },
+    { _: 'Veteran', __: veteranChain },
+  ];
+  view.queueTile(town);
+  view.releaseTiles();
 
   view.setActiveUnit(warriors as unknown as Unit);
 
@@ -11008,11 +11038,12 @@ chooseMapTileset('square', '');
     );
 
   expect(
-    'map3d.js bundles three.js, its own code, the built-in model set, the emitter, and from the rest only the factory’s name, reduced motion, which unit a square shows, the shared gestures, the yields’ layout, the icons drawn in code, who holds each square (#1975) and the city map’s zones (#1976), none with state of its own',
+    'map3d.js bundles three.js, its own code, the built-in model set, the emitter, and from the rest only the factory’s name, reduced motion, which unit a square shows, the shared gestures, the yields’ layout, the icons drawn in code, who holds each square (#1975), the city map’s zones (#1976) and which improvements are promotions, none with state of its own',
     others.sort(),
     [
       'packages/client/lib/drawnIcons.ts',
       'packages/client/lib/instanceOf.ts',
+      'packages/client/lib/promotions.ts',
       'packages/client/lib/yieldMap.ts',
       'packages/map/MapView3DFactory.ts',
       'packages/map/lib/reducedMotion.ts',
