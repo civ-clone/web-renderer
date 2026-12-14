@@ -225,10 +225,24 @@ const ruleCounts = (): {
   total: number;
   byType: { [name: string]: number };
 } => {
-  const byType: { [name: string]: number } = {};
+  const byType: { [name: string]: number } = {},
+    // Classes from different packages can share a name (core-city's `Transferred` and core-unit's, several `Yield`s):
+    //  each is counted on its own, the first registered under its name and the others as `<name> #2`, `#3`, in the
+    //  order they first appear, so a rule moving from one to another shows (#1111).
+    labels = new Map<Function, string>(),
+    seen = new Map<string, number>();
 
   ruleRegistryInstance.entries().forEach((rule: object): void => {
-    const name = rule.constructor.name;
+    const Type = rule.constructor;
+
+    if (!labels.has(Type)) {
+      const count = (seen.get(Type.name) ?? 0) + 1;
+
+      seen.set(Type.name, count);
+      labels.set(Type, count === 1 ? Type.name : `${Type.name} #${count}`);
+    }
+
+    const name = labels.get(Type)!;
 
     byType[name] = (byType[name] || 0) + 1;
   });
