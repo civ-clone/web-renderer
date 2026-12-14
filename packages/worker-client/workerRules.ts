@@ -152,10 +152,11 @@ export type WorkerRules = {
    */
   seenCityMeets?: boolean;
   /**
-   * After a save is loaded, before play goes on: for what the rules keep now that a save made before they did lacks.
-   *  Civ1's keep a `Sighting` of each civilization a player has seen a city of (#955).
+   * Gives a game saved before the rules kept their `Sighting`s those it would have: made when a save from then is fixed
+   *  (`saveRepair.ts`), never on an ordinary load. Civ1's keep one of each civilization a player has seen a city of
+   *  (#955), Civ2's of each a player knows of through Marco Polo's Embassy or the United Nations (#2042).
    */
-  loaded?: (game: Game) => void;
+  repairSightings?: (game: Game) => void;
   /**
    * The engine events by which a computer player asks for an audience with a person (each with the computer player and
    *  the person), which the person's client opens at the start of their turn, led by the computer player. None by

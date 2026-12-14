@@ -65,7 +65,7 @@ const playSeed = (seed) => {
     stage = 'the loading run';
     loaded = run('load', seed);
     stage =
-      'the run loading it as a save with no level (#173), made before Meet with Leader (#915)';
+      'the run fixing it as a save with no level (#173), made before Meet with Leader (#915)';
     loadedOld = run('load', seed, '--old');
   } catch (error) {
     process.stdout.write((error.stdout || '') + (error.stderr || ''));
@@ -76,6 +76,12 @@ const playSeed = (seed) => {
     return true;
   }
 
+  // A save this version made is loaded as it is (`saveRepairs.ts`).
+  checks.push([
+    'a save made now needs no fixing',
+    loaded.repairsAtLoad,
+    'none',
+  ]);
   checks.push([
     'a loaded game is the game that was saved',
     loaded.atLoad,
@@ -87,7 +93,25 @@ const playSeed = (seed) => {
     `${played.difficultyAtSave} ${loaded.difficultyAtLoad}`,
     'Emperor Emperor',
   ]);
-  // A save from before there were levels: the player is asked for one, or, with nobody playing, it's Chieftain.
+  // A save from before there were levels, and before Meet with Leader, needs fixing.
+  checks.push([
+    'a save from before levels and Meet with Leader needs fixing',
+    loadedOld.repairsOld,
+    'city-names, difficulty, renamed-plugins',
+  ]);
+  // Its city names are worked out as `hydrate` worked them out for a save from before they were recorded (#120).
+  checks.push([
+    'its city names are fixed as they were worked out before',
+    loadedOld.cityNamesFixed,
+    'true true',
+  ]);
+  // Fixed, and saved again, it needs no more.
+  checks.push([
+    'and fixed, saved again, needs no more',
+    loadedOld.repairsResaved,
+    'none',
+  ]);
+  // Fixed, the player is asked for a level, or, with nobody playing, it's Chieftain.
   checks.push([
     'a save with no level asks for one, or is Chieftain',
     `${loadedOld.difficultyAtLoad} / ${loadedOld.difficultyHeadless} / ${loadedOld.difficultyAsked} / ${loadedOld.difficultyChosen}`,

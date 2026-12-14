@@ -680,7 +680,7 @@ const defaultSetProblems = (config, sets) =>
     ['defaultSet', 'the set a new game is played with'],
     [
       'setForSavesWithoutOne',
-      'the set a save made before there were sets loads with',
+      'the set a save made before there were sets is fixed to',
     ],
   ].flatMap(([key, what]) => {
     const set = sets.find(({ id }) => id === config[key]);

@@ -13,6 +13,17 @@ import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import answer, { describeError } from './answer';
 import loadGame from './loadGame';
+import { repairSave } from './saveRepair';
+import {
+  RawSave,
+  SaveRepairId,
+  SaveRepairRequest,
+  isSaveRepairRequest,
+  describeShapeProblem,
+  needsAsking,
+  repairsNeeded,
+  saveShapeError,
+} from '@civ-clone/ui-protocol/lib/saveRepairs';
 import {
   SeatChanges,
   isSeatChanges,
@@ -450,7 +461,15 @@ export class Game implements IGame {
   }
 
   // The page's `load`: a save's file, checked before it is put back.
-  #loadReceived({ data, seats }: { data: string; seats?: SeatChanges }): void {
+  #loadReceived({
+    data,
+    seats,
+    repair,
+  }: {
+    data: string;
+    seats?: SeatChanges;
+    repair?: SaveRepairRequest;
+  }): void {
     this.#transport.send('notification', 'loading saved game...');
 
     let file: SaveGame;
@@ -463,6 +482,10 @@ export class Game implements IGame {
         throw new TypeError(
           "The seats to load with must be { [playerId]: { kind: 'human' | 'computer', … } }."
         );
+      }
+
+      if (repair !== undefined && !isSaveRepairRequest(repair)) {
+        throw new TypeError('A save to fix must be named: { name: string }.');
       }
     } catch (error) {
       // As any other failed load (#470).
@@ -481,7 +504,8 @@ export class Game implements IGame {
           playerId,
           cleanSeat(seat),
         ])
-      )
+      ),
+      repair
     );
   }
 
@@ -992,7 +1016,54 @@ export class Game implements IGame {
    * `engine:start` never fires and the rules that build a world and spawn
    * settlers never run. See `loadGame`.
    */
-  load(file: SaveGame, changes: SeatChanges = {}): void {
+  load(
+    file: SaveGame,
+    changes: SeatChanges = {},
+    // A save made by an older version that the player asked to be fixed (`saveRepair.ts`), and the name the fixed copy
+    //  is kept under. Without it, a save that needs fixing isn't loaded, and the page offers to fix it.
+    repair?: SaveRepairRequest
+  ): void {
+    // A file that isn't a save this version reads is refused as one, fixed or not: no repair would change it.
+    const notASave = saveShapeError(file);
+
+    if (notASave !== null) {
+      this.#transport.send('loadFailed', {
+        message: describeShapeProblem(notASave),
+      });
+
+      return;
+    }
+
+    const asking = needsAsking(repairsNeeded(file as unknown as RawSave));
+
+    // Refused as a save the page offers to fix, in its own words: the repairs it needs named only for the console.
+    if (repair === undefined && asking.length > 0) {
+      this.#transport.send('loadFailed', {
+        message: `This save was made by an older version, and needs fixing: ${asking.join(
+          ', '
+        )}.`,
+        repairable: true,
+      });
+
+      return;
+    }
+
+    let repairs: SaveRepairId[];
+
+    // Before anything is read from it, which set of plugins it's played with being one of them: every repair it needs
+    //  when it's being fixed, and otherwise only those made without asking (`quiet`), if any.
+    try {
+      repairs = repairSave(file, {
+        setForSavesWithoutOne: this.#plugins.withoutOne,
+      });
+    } catch (error) {
+      console.error(error);
+
+      this.#transport.send('loadFailed', { message: describeError(error) });
+
+      return;
+    }
+
     // A save with no human in it is watched, as a game set up without one is (#607): the observer sees it as its
     //  first civilization once it is back, since a loaded game doesn't start. A file with no clients at all is left
     //  to the load to refuse (#470).
@@ -1016,8 +1087,7 @@ export class Game implements IGame {
     // The file says which rule sets its game is played under (#158), and they are not the page's to change.
     this.#playing = true;
 
-    // And which set of plugins (#668), read before any is loaded: one made before there were sets is loaded with the
-    //  set every plugin was in then.
+    // And which set of plugins (#668), read before any is loaded.
     //  The add-ons it was played with and the plugins that came with them (#1817) are the file's too: exactly those,
     //  and none for a file that names none.
     const { pluginSet, addOns, also } = file as SaveGame & {
@@ -1027,7 +1097,7 @@ export class Game implements IGame {
     };
 
     // A file that names no plugins that came with the rest had none, and isn't given those a new game would be.
-    this.#load(pluginSet ?? this.#plugins.withoutOne, addOns, also ?? [])
+    this.#load(pluginSet, addOns, also ?? [])
       .then(({ manifest }: Composition) => {
         // Sets that can't be used as the save chose them are said before the game is put back, and it isn't (#954).
         //  A set that names something not loaded is played without it, and said as a set the save chose that isn't
@@ -1061,7 +1131,21 @@ export class Game implements IGame {
               observed
             ),
           manifest,
-          () => this.#observer?.observeFirst()
+          (): void => {
+            this.#observer?.observeFirst();
+
+            // The fixed game, as it is now, kept beside the save it was fixed from, which is left as it was: saved
+            //  again, it needs no fixing.
+            if (repair !== undefined) {
+              this.#saveReceived({
+                name: repair.name,
+                ...(repair.details === undefined
+                  ? {}
+                  : { details: repair.details }),
+              });
+            }
+          },
+          repairs
         );
       })
       .then((): void =>
@@ -1071,6 +1155,8 @@ export class Game implements IGame {
       .catch((error: unknown): void => {
         console.error(error);
 
+        // Said as a load that failed, or, for a save being fixed, one that couldn't be: only a save one of the repairs
+        //  matches is offered for fixing, above, as no repair would change what went wrong with any other.
         this.#transport.send('loadFailed', { message: describeError(error) });
       });
   }

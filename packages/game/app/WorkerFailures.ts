@@ -7,6 +7,11 @@ export interface WorkerFailuresDeps {
   // `window.alert` and `location.reload`, which a test stands in for.
   alert: (message: string) => void;
   reload: () => void;
+  // Offers to fix a save loaded as it is that was made by an older version (`repairable`): left to it from there. What
+  //  the worker said, which names the repairs it needs, goes to the console. Without it, such a load fails as any other.
+  offerRepair: (() => void) | null;
+  // Whether the load is of a save being fixed: one that fails couldn't be fixed.
+  repairing: boolean;
 }
 
 // What went wrong in the worker (#470), which the player would otherwise never hear of: an error or a rejection nothing
@@ -22,6 +27,8 @@ export const WorkerFailures = {
     {
       alert = (message: string): void => window.alert(message),
       reload = (): void => window.location.reload(),
+      offerRepair = null,
+      repairing = false,
     }: Partial<WorkerFailuresDeps> = {}
   ): () => void {
     // What is being said now, by what it says: a long turn can go quiet more than once, and a failure can repeat.
@@ -63,14 +70,27 @@ export const WorkerFailures = {
           show(message, notAnswering)
         ),
         // The page put its menu away to load, and the save is gone from where it waited: a reload is the menu again.
-        transport.receive('loadFailed', ({ message }): void => {
+        transport.receive('loadFailed', ({ message, repairable }): void => {
           endAllProgress();
 
+          if (repairable === true && offerRepair !== null && !repairing) {
+            console.info(message);
+
+            offerRepair();
+
+            return;
+          }
+
           alert(
-            t('SavedGame.could-not-load', {
-              error: message,
-              interpolation: { escapeValue: false },
-            })
+            t(
+              repairing
+                ? 'SavedGame.repair.failed'
+                : 'SavedGame.could-not-load',
+              {
+                error: message,
+                interpolation: { escapeValue: false },
+              }
+            )
           );
 
           reload();

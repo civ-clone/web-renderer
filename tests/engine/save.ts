@@ -8,6 +8,11 @@
 // Must stay first: seeds `Math.random` before any engine module evaluates.
 import { config } from './lib/seed';
 import './lib/spawnedClients';
+import {
+  RawSave,
+  repairFile,
+  repairsNeeded,
+} from '@civ-clone/ui-protocol/lib/saveRepairs';
 
 import Advance from '@civ-clone/core-science/Advance';
 import Built from '@civ-clone/core-world/Rules/Built';
@@ -956,7 +961,7 @@ const report = (): void => {
     ['square']
   );
   push(
-    'a world saved before #89 loads as square, and tells the client so',
+    'a world saved before #89 needs fixing, and fixed, loads as square, and tells the client so',
     () => {
       const old = JSON.parse(json) as typeof first;
 
@@ -969,6 +974,14 @@ const report = (): void => {
           entity.keys = entity.keys.filter((key) => key !== 'topologyId');
         }
       });
+
+      const needed = repairsNeeded(old as unknown as RawSave);
+
+      if (!needed.includes('world-topology')) {
+        return 'not known to need fixing';
+      }
+
+      repairFile(old as unknown as RawSave, needed);
 
       const oldTarget = loadTarget();
 
@@ -1002,6 +1015,12 @@ const report = (): void => {
     edited.entities
       .filter(({ type }) => type === 'World')
       .forEach(({ state }) => edit(state));
+
+    // As a save made by an older version is fixed (`saveRepairs.ts`).
+    repairFile(
+      edited as unknown as RawSave,
+      repairsNeeded(edited as unknown as RawSave)
+    );
 
     const editedTarget = loadTarget();
 
@@ -1054,7 +1073,7 @@ const report = (): void => {
     'earth'
   );
   push(
-    'a world saved before #175 loads as made by no generator in particular',
+    'a world saved before #175 is fixed as made by no generator in particular',
     () =>
       worldAfter((state) => {
         delete state._generatorId;

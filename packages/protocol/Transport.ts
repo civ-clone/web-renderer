@@ -1,4 +1,5 @@
 import { SeatChanges } from './lib/savedSeats';
+import type { SaveRepairRequest } from './lib/saveRepairs';
 import { RemoteInbound, RemoteOutbound } from './lib/remote';
 import { CheatPlayersResult } from './Requests/CheatPlayers';
 import { CivilizationOption } from './Requests/Civilizations';
@@ -173,8 +174,13 @@ declare global {
     >;
     // The UI asks for a save and gets the file back to hand to the player;
     // `load` goes the other way, into a worker that has not started a game.
-    // A save to load, and the seats reassigned on the page before it loads (#608), by player id.
-    load: TransportData<null, { data: string; seats?: SeatChanges }>;
+    // A save to load, and the seats reassigned on the page before it loads (#608), by player id. With `repair`, a save
+    //  made by an older version that the player asked to be fixed (`lib/saveRepairs.ts`): fixed as it's loaded, and kept
+    //  as a new save under the name given.
+    load: TransportData<
+      null,
+      { data: string; seats?: SeatChanges; repair?: SaveRepairRequest }
+    >;
     // The line along the top of the page (`NotificationBar`): text, or a key for the page to translate (#588).
     notification: TransportData<string | TransportTranslatedNotice, never>;
     // A unit's GoTo stopped next to its destination, which offers more than a move (#357): the unit and the tile, to
@@ -230,8 +236,10 @@ declare global {
     // A request the worker could not answer, so the page's `request` with its id rejects, rather than waiting for good
     //  (#470).
     requestFailed: TransportData<TransportFailure, never>;
-    // A load that failed (#470): the page says so and goes back to the main menu.
-    loadFailed: TransportData<{ message: string }, never>;
+    // A load that failed (#470): the page says so and goes back to the main menu. `repairable` for a save loaded as it
+    //  is that a repair matches (`saveRepairs.ts`), made by an older version: the page offers to fix it, in its own
+    //  words, and `message`, which names the repairs, is only for the console.
+    loadFailed: TransportData<{ message: string; repairable?: boolean }, never>;
     // A save the worker could not build (#581): the page says so, as it does one it could not write.
     // `handOver` when it was the game being carried over to a new page (#1118, #1144).
     saveFailed: TransportData<{ message: string; handOver?: boolean }, never>;

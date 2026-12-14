@@ -22,6 +22,7 @@ import { canLoad, cantPlayReason } from '@civ-clone/ui-menus/lib/playable';
 import { chooseSave } from '@civ-clone/ui-menus/components/LoadGameWindow';
 import { h } from '@civ-clone/ui-widgets/lib/html';
 import { loadSaveFromFile } from '@civ-clone/ui-menus/lib/savedGame';
+import askToRepair from '@civ-clone/ui-menus/components/repairSave';
 import { mappedKeyFromEvent } from '@civ-clone/ui-platform/lib/mappedKey';
 import oneWindowAtATime from '@civ-clone/ui-menus/lib/oneWindowAtATime';
 import { instance as localeProvider } from '@civ-clone/ui-platform/LocaleProvider';
@@ -140,8 +141,16 @@ export class TitleMenu extends Element {
                       return;
                     }
 
-                    await loadSaveFromFile(save.data, (save) =>
-                      ResumeGameWindow.ask(this.#transport, save)
+                    await loadSaveFromFile(
+                      save.data,
+                      (save) => ResumeGameWindow.ask(this.#transport, save),
+                      {
+                        askRepair: () => askToRepair(),
+                        name: save.name,
+                        ...(save.details === undefined
+                          ? {}
+                          : { details: save.details }),
+                      }
                     );
                   })
                   .catch((): void => {})

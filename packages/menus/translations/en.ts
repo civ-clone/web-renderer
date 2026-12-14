@@ -322,6 +322,16 @@ i18next.addResources('en', 'default', {
   'SavedGame.no-decompression':
     'this browser cannot read compressed saves — it has no `DecompressionStream`',
   'SavedGame.not-a-save': 'the file is not a civ-clone save',
+  'SavedGame.unsupported-format':
+    'it was saved in format {{format}}, and this version only reads format {{reads}}',
+  // A save made by an older version, which isn't loaded as it is, and can be fixed: the fixed copy is kept beside it.
+  'SavedGame.repair.title': 'Saved by an older version',
+  'SavedGame.repair.body':
+    'This game was saved by an older version, and can’t be loaded as it is. Fixing it loads a copy that’s kept as a new save, and leaves this one as it was.',
+  'SavedGame.repair.could-not-fix':
+    'That save couldn’t be fixed, and the original is unchanged. What went wrong: {{- error}}',
+  'SavedGame.repair.fix': 'Try to fix this save',
+  'SavedGame.repair.name': '{{- name}} (fixed)',
   // How to play (#1270): the first turns and the controls, by device. Keys are shown from what the game binds.
   'HowToPlay.title': 'How to play',
   'HowToPlay.or': ' or ',

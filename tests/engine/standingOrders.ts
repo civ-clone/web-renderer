@@ -374,7 +374,18 @@ const checkLatecomer = (when: string): void => {
 };
 
 const saveGame = (): void => {
-  const game = save(defaultGame, { name: 'standing-orders', createdAt: 0 });
+  // The person's client said to be one, as the worker says it: a save that doesn't is one made by an older version.
+  const game = save(defaultGame, {
+    name: 'standing-orders',
+    createdAt: 0,
+    describeClient: (client: unknown) => ({
+      kind:
+        client instanceof DataTransferClient
+          ? ('human' as const)
+          : ('ai' as const),
+      module: (client as object).constructor.name,
+    }),
+  });
 
   writeFileSync(
     file,

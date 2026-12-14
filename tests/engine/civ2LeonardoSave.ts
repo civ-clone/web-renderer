@@ -338,7 +338,12 @@ const load = async (state: string): Promise<void> => {
   });
 
   receivers.get('setOption')!({ name: 'automateLocalPlayer', value: true });
-  receivers.get('load')!({ data: JSON.stringify(saved) });
+  // Made before the Upgrades plugin, and before Marco Polo's Embassy kept its sightings (#2042): a save made by an older
+  //  version, so loaded fixed (`saveRepairs.ts`).
+  receivers.get('load')!({
+    data: JSON.stringify(saved),
+    repair: { name: 'leonardo (fixed)' },
+  });
 
   await until(
     () => done || sent.some(({ channel }) => channel === 'loadFailed')

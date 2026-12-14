@@ -160,7 +160,7 @@ export const ChoiceHandler = {
       // Picked client-side, among the choices offered (#15). Not a valid choice id, so it can't collide with one.
       const randomChoice = '@random',
         offerRandom = key === 'choose-civilization' && choices.length > 1,
-        // A save from before there were levels (#173): labelled and preselected as the new game menu does it. The
+        // A save from before there were levels (#173), being fixed: labelled and preselected as the new game menu does it. The
         //  engine sends the levels easiest first.
         difficulties =
           key === 'choose-difficulty'

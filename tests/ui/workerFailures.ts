@@ -68,6 +68,7 @@ const run = async (): Promise<void> => {
             'could-not-load': 'Not loaded: {{error}}',
             'could-not-write': 'Not saved: {{error}}',
             'could-not-carry-over': 'Not carried over: {{error}}',
+            repair: { failed: 'Not fixed: {{error}}' },
           },
           WorkerFailure: {
             body: 'Something went wrong.',
@@ -202,6 +203,48 @@ const run = async (): Promise<void> => {
     [alerts, reloads],
     [['Not carried over: full'], 1]
   );
+
+  // A save loaded as it is that an older version made is offered for fixing, rather than said and left; one
+  //  that was being fixed and failed says it couldn't be fixed, and the page goes back to the menu.
+  alerts.splice(0);
+
+  const offered: string[] = [],
+    offering = WorkerFailures.listen(transport, {
+      alert: (message) => alerts.push(message),
+      reload: () => reloads++,
+      offerRepair: () => offered.push('offered'),
+    });
+
+  deliver('loadFailed', { message: 'needs fixing', repairable: true });
+  deliver('loadFailed', { message: 'needs <plugin>' });
+
+  expect(
+    'a save an older version made is offered for fixing, in the page’s words, and one only broken is said, as before',
+    [offered, alerts, reloads],
+    [['offered'], ['Not loaded: needs <plugin>'], 2]
+  );
+
+  offering();
+  alerts.splice(0);
+  offered.splice(0);
+
+  const fixing = WorkerFailures.listen(transport, {
+    alert: (message) => alerts.push(message),
+    reload: () => reloads++,
+    offerRepair: () => offered.push('offered'),
+    repairing: true,
+  });
+
+  deliver('loadFailed', { message: 'still broken', repairable: true });
+
+  expect(
+    "a save being fixed that fails says it couldn't be fixed, offers nothing, and goes back to the menu",
+    [offered, alerts, reloads],
+    [[], ['Not fixed: still broken'], 3]
+  );
+
+  fixing();
+  disposed.splice(0);
 
   // The page's side of the `Worker`: an error it raises, or a message it can't read, reaches the `workerError`
   //  listeners, as one the worker sent would.

@@ -34,6 +34,7 @@
     "./cityBuild": "./cityBuild.ts",
     "./civilopedia": "./civilopedia.ts",
     "./lib/remote": "./lib/remote.ts",
+    "./lib/saveRepairs": "./lib/saveRepairs.ts",
     "./lib/savedSeats": "./lib/savedSeats.ts",
     "./lib/seats": "./lib/seats.ts",
     "./mapEvents": "./mapEvents.ts",

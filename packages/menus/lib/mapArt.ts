@@ -66,6 +66,11 @@ export const prepareSavedMapArt = async (
 ): Promise<MapArt> => {
   const topologyId = savedTopologyId(save);
 
+  // A file with no world, which the worker refuses, saying why.
+  if (topologyId === null) {
+    throw new TypeError(t('SavedGame.not-a-save'));
+  }
+
   await followSavedRuleSet(transport, save.pluginSet, () =>
     retryHostedTilesets(topologyId)
   );

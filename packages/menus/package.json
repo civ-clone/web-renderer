@@ -32,6 +32,7 @@
     "./components/ResumeGameWindow": "./components/ResumeGameWindow.ts",
     "./components/mapMenus": "./components/mapMenus.ts",
     "./components/newGame": "./components/newGame.ts",
+    "./components/repairSave": "./components/repairSave.ts",
     "./components/titleScreen": "./components/titleScreen.ts",
     "./lib/mapArt": "./lib/mapArt.ts",
     "./lib/oneWindowAtATime": "./lib/oneWindowAtATime.ts",
