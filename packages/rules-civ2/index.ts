@@ -232,10 +232,10 @@ export const civ2Rules: WorkerRules = {
     wonderHistory(wonders, cityImprovements),
   carryOnUnattendedRule: 'civ2-game-end:game-over/carry-on-unattended',
   // A save made before the rules kept a `Sighting` of each civilization a player knows of through Marco Polo's Embassy
-  //  or the United Nations gets them now, as the rules would have kept them (#2042). Each is dated the turn of the load.
-  //  Not one for a city seen, as Civ1's rules keep (#955): in Civ2, seeing a city isn't meeting its owner, and the
-  //  Apollo Program shows every city (#1067).
-  loaded: (game) => {
+  //  or the United Nations gets them when it's fixed, as the rules would have kept them (#2042). Each is dated the turn
+  //  of the fix. Not one for a city seen, as Civ1's rules keep (#955): in Civ2, seeing a city isn't meeting its owner,
+  //  and the Apollo Program shows every city (#1067).
+  repairSightings: (game) => {
     const embassies = embassySightings({
       interactionRegistry: game.interactions,
       playerRegistry: game.players,

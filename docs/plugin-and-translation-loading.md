@@ -46,8 +46,8 @@ The project uses generated import lists rather than dynamic runtime discovery in
 - `tests/engine/civ2Isolation.ts` loads `civ2` and checks that nothing of Civ1's is registered (no `civ1-` rule, no
   Religion, no Arctic or River terrain) and that its content is what its packages have.
 - `civ-clone.defaultSet` is the set a new game is played with (`civ1-enhanced`), and `civ-clone.setForSavesWithoutOne`
-  the set a save that names none loads with (`civ1-enhanced`, as every save made before there were sets was played with
-  every plugin).
+  the set a save that names none is given when it's fixed (`civ1-enhanced`, as every save made before there were sets
+  was played with every plugin). A save that names none isn't loaded as it is: see `docs/backend-worker.md`.
 - Writes `src/js/pluginSets.ts`: a loader per plugin (`() => import(...)`), and for each set its plugins in order, its
   worker rules and its manifest (package name to installed version, sorted by name). Importing it runs nothing.
 - Writes `src/js/plugins.ts`, the default set imported: one static import per plugin, then its worker rules, and its
@@ -77,7 +77,7 @@ can't be taken out, so the first thing that needs the plugins fixes the set (`Ga
 setup's requests and a new game, the one the page chose (`choosePluginSet`), or the save's for a load. Another set
 asked for afterwards is refused, not loaded on top, and a refusal never names a set the page doesn't offer without its
 art. A save records its set as `pluginSet` at the top of the file, beside what `core-save-game` writes, and a load
-loads that set before anything else; a save without one loads with `setForSavesWithoutOne`. The manifest a game
+loads that set before anything else; a save without one is fixed to name `setForSavesWithoutOne`. The manifest a game
 registers, and so saves, is its set's, not every plugin installed, so `hydrate` refuses a save that needs a plugin the
 set lacks.
 

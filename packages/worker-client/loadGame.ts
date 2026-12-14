@@ -1,7 +1,4 @@
-import AIClient from '@civ-clone/core-ai-client/AIClient';
-import ChoiceMeta from '@civ-clone/core-client/ChoiceMeta';
 import Client from '@civ-clone/core-client/Client';
-import Difficulty from '@civ-clone/core-difficulty/Difficulty';
 import Player from '@civ-clone/core-player/Player';
 import { ClientDescriptor, SaveGame } from '@civ-clone/core-save-game/SaveGame';
 import { Seat } from '@civ-clone/ui-protocol/lib/seats';
@@ -13,38 +10,13 @@ import { instance as clientRegistryInstance } from '@civ-clone/core-client/Clien
 import { instance as currentPlayerRegistryInstance } from '@civ-clone/core-player/CurrentPlayerRegistry';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
-import {
-  dropRepeatedContacts,
-  registerDiplomacyClasses,
-  stripInteractionCollaborators,
-} from './diplomacy';
+import { registerDiplomacyClasses } from './diplomacy';
 import { PluginManifest } from './Plugins';
 import Tile from '@civ-clone/core-world/Tile';
 import PlayerTile from '@civ-clone/core-player-world/PlayerTile';
 import { registerBarbarianClasses } from './barbarians';
-import { currentWorkerRules } from './workerRules';
+import { repairGame } from './saveRepair';
 import { registerClasses } from '@civ-clone/core-save-game/registerClasses';
-
-declare global {
-  interface ChoiceMetaDataMap {
-    'choose-difficulty': typeof Difficulty;
-  }
-}
-
-/**
- * Release any tile still worked by a destroyed city.
- *
- * `civ1-city` used to leave one behind: capturing a size 1 city destroys it,
- * and `reassign-workers` then handed it its centre back; a city later founded
- * on the site took the centre and gave the dead city the best tile left
- * instead (#4). The rules no longer do either, but saves made before that
- * still hold the tile — marked as worked by another city, and unworkable by
- * the city that is actually there — so loading one puts it right.
- */
-export const releaseTilesOfDestroyedCities = (game = defaultGame): void =>
-  game.workedTiles
-    .filter((workedTile) => workedTile.city().destroyed())
-    .forEach((workedTile) => game.workedTiles.unregister(workedTile));
 
 /**
  * Keep every city's name free of tag characters (#1995), as a rename does: a save made before a rename did, or
@@ -80,80 +52,6 @@ export const addMissingTileKeys = (game = defaultGame): void => {
       }
     })
   );
-};
-
-/**
- * Give every ship the game's transport and rule registries back.
- *
- * `core-unit-transport` used to save both as state, so a ship in a save made
- * before it declared them transient arrives holding plain arrays where the
- * registries should be: nothing could board or leave it, and a computer player
- * that owned one lost every turn to the throw (#228). `Game.inject` now
- * supplies them, which repairs those saves too; this is the same repair done
- * here, so it holds whichever engine a build loads with. A ship is anything
- * with the `Transport` mixin's two setters.
- */
-export const restoreTransportRegistries = (game = defaultGame): void =>
-  game.units.entries().forEach((unit): void => {
-    const transport = unit as unknown as {
-      setRuleRegistry?: (ruleRegistry: typeof game.rules) => void;
-      setTransportRegistry?: (
-        transportRegistry: typeof game.transports
-      ) => void;
-    };
-
-    if (
-      typeof transport.setRuleRegistry === 'function' &&
-      typeof transport.setTransportRegistry === 'function'
-    ) {
-      transport.setRuleRegistry(game.rules);
-      transport.setTransportRegistry(game.transports);
-    }
-  });
-
-// Plugins replaced by another under a new name, and the classes renamed with them: a save made before records the old
-//  ones. Diplomats meet a leader, not a king (#304, #915).
-const renamedPlugins: { [plugin: string]: string } = {
-    '@civ-clone/base-unit-action-meet-with-king':
-      '@civ-clone/base-unit-action-meet-with-leader',
-  },
-  renamedClasses: { [type: string]: string } = {
-    MeetWithKing: 'MeetWithLeader',
-  };
-
-/**
- * Name the plugins and classes a save records as the ones that replaced them.
- *
- * A save lists every plugin its game was played with, and `hydrate` refuses one that names a plugin not loaded, so
- *  renaming a plugin would leave every save made before it unloadable, as #304's rename did (#915). Its id counters are
- *  by class name too: carried over, so the renamed class goes on from where the old one was.
- */
-export const renameRetiredPlugins = (file: SaveGame): void => {
-  // Neither is checked here: a file without them is `hydrate`'s to refuse, saying why.
-  const plugins = file.engine?.plugins ?? {},
-    idCounters = file.idCounters ?? {};
-
-  Object.entries(renamedPlugins).forEach(([from, to]) => {
-    if (!(from in plugins)) {
-      return;
-    }
-
-    if (!(to in plugins)) {
-      plugins[to] = plugins[from]!;
-    }
-
-    delete plugins[from];
-  });
-
-  Object.entries(renamedClasses).forEach(([from, to]) => {
-    if (!(from in idCounters)) {
-      return;
-    }
-
-    idCounters[to] = Math.max(idCounters[to] ?? 0, idCounters[from]!);
-
-    delete idCounters[from];
-  });
 };
 
 /**
@@ -202,15 +100,9 @@ export const restoreGame = (
 
   engine.registerPlugins(manifest);
 
-  renameRetiredPlugins(file);
-  stripInteractionCollaborators(file, defaultGame);
-  dropRepeatedContacts(file, defaultGame);
-
   hydrate(file, defaultGame);
 
-  releaseTilesOfDestroyedCities(defaultGame);
   cleanCityNames(defaultGame);
-  restoreTransportRegistries(defaultGame);
   addMissingTileKeys(defaultGame);
 
   const seats = new Map<string, Seat>(
@@ -261,47 +153,20 @@ export const resumeGame = (): void => {
     .finally((): void => engine.emit('player:turn-end', currentPlayer));
 };
 
-/**
- * Give a game saved before there were difficulty levels one (#173).
- *
- * The person playing is asked, with the levels the rules offer. With nobody playing (the load suites and harnesses)
- * it takes the easiest, Chieftain, whose research costs are the closest to what those games were played with. Either
- * way the level is set in the game, so the next save carries it.
- */
-export const chooseDifficulty = async (game = defaultGame): Promise<void> => {
-  if (game.difficulty.get() !== null) {
-    return;
-  }
-
-  const levels = game.availableDifficulties.sorted(),
-    human = game.clients
-      .entries()
-      .find((client: Client): boolean => !(client instanceof AIClient));
-
-  if (levels.length === 0) {
-    return;
-  }
-
-  game.difficulty.set(
-    human
-      ? await human.chooseFromList(new ChoiceMeta(levels, 'choose-difficulty'))
-      : levels[0]!
-  );
-};
-
 export const loadGame = async (
   file: SaveGame,
   createClient: (player: Player, seat: Seat) => Client,
   manifest: PluginManifest,
-  // Once the game is back and before it moves: an observer (#607) sends its first view from here.
-  beforeResume: () => void = () => {}
+  // Once the game is back and before it moves: an observer (#607) sends its first view from here, and a save that was
+  //  fixed is kept from here.
+  beforeResume: () => void = () => {},
+  // The repairs a save made by an older version was given (`saveRepair.ts`), for those made on the game once it's
+  //  hydrated: for an ordinary load, only those made without asking (`quiet`), if any.
+  repairs: readonly string[] = []
 ): Promise<void> => {
   restoreGame(file, createClient, manifest);
 
-  // What the rules keep now that a save made before they did lacks (#955), so the next save carries it.
-  currentWorkerRules()?.loaded?.(defaultGame);
-
-  await chooseDifficulty(defaultGame);
+  await repairGame(repairs, defaultGame);
 
   beforeResume();
 

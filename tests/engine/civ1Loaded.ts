@@ -1,6 +1,6 @@
-// A Civ1 save made before the rules kept a `Sighting` of each civilization a player has seen a city of gets them when
-//  it's loaded (`WorkerRules.loaded`, #955): one for each player that has discovered a city's tile, of its holder and
-//  its founder, one way, never for the barbarians, and only once however often the game is loaded.
+// A Civ1 save made before the rules kept a `Sighting` of each civilization a player has seen a city of gets them as
+//  it loads (`WorkerRules.repairSightings`, #955): one for each player that has discovered a city's tile, of its holder and
+//  its founder, one way, never for the barbarians, and only once however often it is loaded.
 
 import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import City from '@civ-clone/core-city/City';
@@ -13,6 +13,12 @@ import Sighting from '@civ-clone/base-diplomacy-interaction-contact/Sighting';
 import Tile from '@civ-clone/core-world/Tile';
 import Turn from '@civ-clone/core-turn-based-game/Turn';
 import { civ1Rules } from '@civ-clone/ui-rules-civ1';
+import { gameRepairImplementations } from '@civ-clone/ui-worker-client/saveRepair';
+import { readFileSync } from 'fs';
+import {
+  needsAsking,
+  repairsNeeded,
+} from '@civ-clone/ui-protocol/lib/saveRepairs';
 
 const failures: string[] = [];
 let checks = 0,
@@ -115,12 +121,41 @@ const sighted = (): string[] =>
     .sort();
 
 expect(
-  'Civ1’s rules give a loaded game its sightings',
-  typeof civ1Rules.loaded,
+  'Civ1’s rules give a fixed game its sightings',
+  typeof civ1Rules.repairSightings,
   'function'
 );
 
-civ1Rules.loaded!(game);
+// Which saves are fixed so: those made with `civ1-diplomacy` before 0.1.23 (`saveRepairs.ts`): 0.1.22
+//  had the rule, but didn't register it.
+const madeWith = (version: string) =>
+  repairsNeeded({
+    engine: { plugins: { '@civ-clone/civ1-diplomacy': version } },
+  }).includes('civ1-sightings');
+
+expect(
+  'a save made with civ1-diplomacy 0.1.22 needs its sightings, and one made with 0.1.23 or later doesn’t',
+  ['0.1.22', '0.1.23', '0.2.0'].map(madeWith),
+  [true, false, false]
+);
+
+// Made without asking (`quiet`), as it's minor and heals: saved again, the file names the `civ1-diplomacy` this version has,
+//  which needs no more, so the next load makes none.
+const installed = JSON.parse(
+  readFileSync('node_modules/@civ-clone/civ1-diplomacy/package.json', 'utf8')
+).version;
+
+expect(
+  'it is made without asking, and a save made by this version, as one it was made on is saved again, needs no more',
+  [needsAsking(['civ1-sightings']), installed, madeWith(installed)],
+  [[], installed, false]
+);
+
+// As loading a save makes the repair.
+const repair = () =>
+  gameRepairImplementations['civ1-sightings'](game, civ1Rules);
+
+repair();
 
 expect(
   'each player that has discovered a city’s tile sees its holder and founder, one way, never the barbarians nor itself',
@@ -128,9 +163,9 @@ expect(
   ['holder>founder', 'reader>founder', 'reader>holder']
 );
 
-civ1Rules.loaded!(game);
+repair();
 
-expect('loading again adds none', sighted(), [
+expect('fixing again adds none', sighted(), [
   'holder>founder',
   'reader>founder',
   'reader>holder',

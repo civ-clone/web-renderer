@@ -1,16 +1,13 @@
 // A save from before `civ1-diplomacy` 0.1.3 can hold a `Contact` for every move two players' units made side by side:
-//  tens of thousands, which slowed every turn to minutes (#377). Loading keeps one for each pair of players, the first
-//  in the file, and drops the rest from the entities and the registries. Other interactions, and other pairs, are left
-//  alone.
+//  tens of thousands, which slowed every turn to minutes (#377). Such a save needs fixing, and fixing it keeps one for
+//  each pair of players, the first in the file, and drops the rest from the entities and the registries. Other
+//  interactions, and other pairs, are left alone.
 
-import { Game } from '@civ-clone/core-game/Game';
-import { SaveGame } from '@civ-clone/core-save-game/SaveGame';
 import {
-  dropRepeatedContacts,
-  registerDiplomacyClasses,
-} from '@civ-clone/ui-worker-client/diplomacy';
-// Civ1's worker rules, which the client asks for once it acts (#865).
-import '@civ-clone/ui-rules-civ1';
+  RawSave,
+  repairFile,
+  repairsNeeded,
+} from '@civ-clone/ui-protocol/lib/saveRepairs';
 
 const failures: string[] = [];
 let checks = 0,
@@ -37,10 +34,6 @@ process.on('exit', (code: number): void => {
     process.exitCode = 1;
   }
 });
-
-const game = new Game();
-
-registerDiplomacyClasses(game);
 
 const contact = (id: string, ...players: string[]) => ({
     id,
@@ -76,13 +69,19 @@ const contact = (id: string, ...players: string[]) => ({
       ],
       players: ['Player-1', 'Player-2', 'Player-3'],
     },
-  } as unknown as SaveGame;
+  } as unknown as RawSave;
 
-dropRepeatedContacts(file, game);
+expect(
+  'a save with a pair met more than once needs fixing',
+  repairsNeeded(file).includes('repeated-contacts'),
+  true
+);
+
+repairFile(file, ['repeated-contacts']);
 
 expect(
   'one Contact for each pair, whichever player it names first, and every other interaction',
-  file.entities.map(({ id }) => id),
+  (file.entities ?? []).map(({ id }) => id),
   ['Contact-1', 'Contact-3', 'Peace-1']
 );
 
@@ -90,6 +89,12 @@ expect('the dropped ones go from the registries too', file.registries, {
   interactions: ['Contact-1', 'Contact-3', 'Peace-1'],
   players: ['Player-1', 'Player-2', 'Player-3'],
 });
+
+expect(
+  'and fixed, it needs no more',
+  repairsNeeded(file).includes('repeated-contacts'),
+  false
+);
 
 finished = true;
 

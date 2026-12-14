@@ -4,6 +4,16 @@ import {
   isSeatChanges,
   savedSeats,
 } from '@civ-clone/ui-protocol/lib/savedSeats';
+import {
+  RawSave,
+  SaveRepairRequest,
+  isSaveRepairRequest,
+  needsAsking,
+  repairFile,
+  repairsNeeded,
+  saveShapeError,
+} from '@civ-clone/ui-protocol/lib/saveRepairs';
+import { SaveDetails } from '@civ-clone/ui-protocol/Transport';
 import { allowLeaving } from '@civ-clone/ui-component-window/leaveGuard';
 import {
   isSupportedTopology,
@@ -27,10 +37,41 @@ import { t } from 'i18next';
  */
 const PENDING = 'civ-clone:pending-save',
   // The seats reassigned before the load (#608), small enough for `sessionStorage` beside the marker.
-  PENDING_SEATS = 'civ-clone:pending-save-seats';
+  PENDING_SEATS = 'civ-clone:pending-save-seats',
+  // A save made by an older version that the player asked to be fixed, and the name its fixed copy is kept under.
+  PENDING_REPAIR = 'civ-clone:pending-save-repair',
+  // What any save's fixed copy would be kept as, should the worker find it needs fixing after all.
+  PENDING_FIX_AS = 'civ-clone:pending-save-fix-as';
 
-/** A save handed over for loading: the file, and the seats reassigned on the way. */
-export type PendingLoad = { data: string; seats: SeatChanges };
+/**
+ * A save handed over for loading: the file, the seats reassigned on the way, and, for a save made by an older version
+ *  that the player asked to be fixed, the name its fixed copy is kept under (`saveRepairs.ts`).
+ */
+export type PendingLoad = {
+  data: string;
+  seats: SeatChanges;
+  repair?: SaveRepairRequest;
+  // For one loaded as it is, the name and details its fixed copy would be kept under, should the worker refuse it as
+  //  made by an older version and the player ask for it to be fixed then: as the page would have kept it.
+  fixAs?: SaveRepairRequest;
+};
+
+/**
+ * How a save made by an older version is offered for fixing: settles `true` to fix it, `false` to leave it. Given, as
+ *  `AskSeats` is, so that this file stays free of the page's windows.
+ */
+export type AskRepair = () => Promise<boolean>;
+
+/**
+ * What a save is, read with the repairs it needs made on the page's copy (`saveRepairs.ts`): the page reads its grid,
+ *  its set and its seats before the worker loads it, and the worker makes the same repairs, and the rest, as it does.
+ *  Throws where one can't be made.
+ */
+export const asRepaired = <T>(save: T): T => {
+  repairFile(save as RawSave, repairsNeeded(save as RawSave));
+
+  return save;
+};
 
 /**
  * How the seats of a save are offered for reassigning before it loads (#608): the resume window on the page. Settles
@@ -85,6 +126,8 @@ export const discardPendingSave = async (): Promise<void> => {
   try {
     sessionStorage.removeItem(PENDING);
     sessionStorage.removeItem(PENDING_SEATS);
+    sessionStorage.removeItem(PENDING_REPAIR);
+    sessionStorage.removeItem(PENDING_FIX_AS);
 
     await pendingSaveStore().clear();
   } catch {
@@ -180,16 +223,16 @@ const readSave = async (file: Blob): Promise<string> => {
 };
 
 /**
- * Which grid a save's world is on (#89), from the save itself: the `World`'s saved `_topologyId`. A save made before
- * the grid was recorded has none, and is square.
+ * Which grid a save's world is on (#89), from the save itself: the `World`'s saved `_topologyId`. None for a file with
+ *  no world, or one made before the grid was recorded, which is fixed to say square (`saveRepairs.ts`).
  */
 export const savedTopologyId = (save: {
   entities: { type?: string; state?: { [field: string]: unknown } }[];
-}): string => {
+}): string | null => {
   const topologyId = save.entities.find(({ type }) => type === 'World')?.state
     ?._topologyId;
 
-  return typeof topologyId === 'string' ? topologyId : 'square';
+  return typeof topologyId === 'string' ? topologyId : null;
 };
 
 /** The name of the grid `topologyId`, for telling the player about it. */
@@ -215,10 +258,19 @@ export const unsupportedGridMessage = (topologyId: string): string => {
  * Reads a save the player chose, or an autosave (#653), shows its seats for reassigning (#608), and loads it: on this
  * page where that can be (`provideSaveLoader`), or by reloading into it.
  * Closing the seats window instead loads nothing.
+ *
+ * A save made by an older version isn't loaded as it is (`saveRepairs.ts`): `askRepair` offers to fix it, which loads
+ *  it fixed, with its seats as they were, and keeps the fixed copy as a new save (named from `name`, or the file's own,
+ *  and with `details`, what it's of, for Continue), leaving this one as it was.
  */
 export const loadSaveFromFile = async (
   file: Blob,
-  askSeats: AskSeats = keepSeats
+  askSeats: AskSeats = keepSeats,
+  {
+    askRepair,
+    name,
+    details,
+  }: { askRepair: AskRepair; name?: string; details?: SaveDetails }
 ): Promise<void> => {
   let data: string, parsed: any;
 
@@ -230,6 +282,21 @@ export const loadSaveFromFile = async (
     if (typeof parsed?.format !== 'number' || !Array.isArray(parsed.entities)) {
       throw new TypeError(t('SavedGame.not-a-save'));
     }
+
+    // One in a format this version doesn't read, or without the parts every save has, is said to be, rather than
+    //  offered for fixing: no repair would change it.
+    const notASave = saveShapeError(parsed);
+
+    if (notASave !== null) {
+      throw new TypeError(
+        notASave.problem === 'format'
+          ? t('SavedGame.unsupported-format', {
+              format: String(notASave.format),
+              reads: notASave.reads,
+            })
+          : t('SavedGame.not-a-save')
+      );
+    }
   } catch (error) {
     // Before the reload, while there is still a page to say it on.
     window.alert(
@@ -239,9 +306,51 @@ export const loadSaveFromFile = async (
     throw error;
   }
 
+  // What its fixed copy is kept as, should it need fixing: named from `name`, or the file's own, with `details`.
+  const fixAs: SaveRepairRequest = {
+      name: t('SavedGame.repair.name', {
+        name:
+          name ??
+          (typeof parsed.meta?.name === 'string'
+            ? parsed.meta.name
+            : 'civ-clone'),
+      }),
+      ...(details === undefined ? {} : { details }),
+    },
+    // Before anything else is read from it: what's read could be what needs fixing.
+    repair: SaveRepairRequest | null =
+      needsAsking(repairsNeeded(parsed)).length === 0 ? null : fixAs;
+
+  if (repair !== null && !(await askRepair())) {
+    return;
+  }
+
+  // Those it's been asked to have made, or those made without asking (`quiet`), on the page's copy, as the worker will.
+  try {
+    asRepaired(parsed);
+  } catch (error) {
+    window.alert(
+      t('SavedGame.repair.could-not-fix', {
+        error: (error as Error).message,
+      })
+    );
+
+    throw error;
+  }
+
   // A world on a grid that can't be drawn here would load into a map of nonsense: say so, and stay on the menu. One
   //  whose art just hasn't been imported says which to import.
   const topologyId = savedTopologyId(parsed);
+
+  if (topologyId === null) {
+    const message = t('SavedGame.could-not-read', {
+      error: t('SavedGame.not-a-save'),
+    });
+
+    window.alert(message);
+
+    throw new Error(message);
+  }
 
   if (!isSupportedTopology(topologyId)) {
     const message = unsupportedGridMessage(topologyId);
@@ -249,6 +358,14 @@ export const loadSaveFromFile = async (
     window.alert(message);
 
     throw new Error(message);
+  }
+
+  // A save being fixed keeps its seats as they were, the person's included: they can be reassigned when the fixed copy
+  //  is loaded.
+  if (repair !== null) {
+    await loadSave({ data, seats: {}, repair });
+
+    return;
   }
 
   let seats: SeatChanges | null;
@@ -269,15 +386,26 @@ export const loadSaveFromFile = async (
     return;
   }
 
-  // On this page, where it can be (#673): nothing is handed over, and nothing reloads.
+  await loadSave({ data, seats, fixAs });
+};
+
+/**
+ * Loads `load`: on this page, where it can be (#673), where nothing is handed over and nothing reloads, or by handing
+ *  it over to the page a reload brings. Rejects, once it has said so, when it can't be handed over.
+ */
+export const loadSave = async (load: PendingLoad): Promise<void> => {
   if (loadHere !== null) {
-    loadHere({ data, seats });
+    loadHere(load);
 
     return;
   }
 
-  await handOverSave(data, seats);
+  await handOverLoad(load);
 };
+
+/** Hands `load` over to the page a reload brings, all of it: its seats, and whether it's to be fixed. */
+export const handOverLoad = (load: PendingLoad): Promise<void> =>
+  handOverSave(load.data, load.seats, undefined, load.repair, load.fixAs);
 
 /** Loads a save on the page as it is: whatever game is open is taken down, and the save's put in its place. */
 export type SaveLoader = (load: PendingLoad) => void;
@@ -300,13 +428,28 @@ export const provideSaveLoader = (loader: SaveLoader | null): void => {
 export const handOverSave = async (
   data: string,
   seats: SeatChanges = {},
-  failure: string = 'SavedGame.could-not-hand-over'
+  failure: string = 'SavedGame.could-not-hand-over',
+  // For a save made by an older version that's to be fixed as it loads.
+  repair?: SaveRepairRequest,
+  // For one loaded as it is, what its fixed copy would be kept as (`PendingLoad`).
+  fixAs?: SaveRepairRequest
 ): Promise<void> => {
   try {
     await pendingSaveStore().set(data, PENDING);
 
     sessionStorage.setItem(PENDING, 'waiting');
     sessionStorage.setItem(PENDING_SEATS, JSON.stringify(seats));
+
+    [
+      [PENDING_REPAIR, repair],
+      [PENDING_FIX_AS, fixAs],
+    ].forEach(([key, value]): void => {
+      if (value === undefined) {
+        sessionStorage.removeItem(key as string);
+      } else {
+        sessionStorage.setItem(key as string, JSON.stringify(value));
+      }
+    });
   } catch (error) {
     // The reload *is* the load: with nothing handed over there would be
     // nothing on the other side of it, so say so and stay where we are rather
@@ -336,6 +479,8 @@ export const readPendingSave = async (): Promise<PendingLoad | null> => {
     if (sessionStorage.getItem(PENDING) === null) {
       // Seats left from a load that never happened are nobody's: gone, so they never go with a later save.
       sessionStorage.removeItem(PENDING_SEATS);
+      sessionStorage.removeItem(PENDING_REPAIR);
+      sessionStorage.removeItem(PENDING_FIX_AS);
 
       return null;
     }
@@ -347,13 +492,22 @@ export const readPendingSave = async (): Promise<PendingLoad | null> => {
 
   try {
     const data = (await pendingSaveStore().get(PENDING)) ?? null,
-      seats = parseSeats(sessionStorage.getItem(PENDING_SEATS));
+      seats = parseSeats(sessionStorage.getItem(PENDING_SEATS)),
+      repair = parseRepair(sessionStorage.getItem(PENDING_REPAIR)),
+      fixAs = parseRepair(sessionStorage.getItem(PENDING_FIX_AS));
 
     if (data === null) {
       await discardPendingSave();
     }
 
-    return data === null ? null : { data, seats };
+    return data === null
+      ? null
+      : {
+          data,
+          seats,
+          ...(repair === null ? {} : { repair }),
+          ...(fixAs === null ? {} : { fixAs }),
+        };
   } catch (error) {
     await discardPendingSave();
 
@@ -387,8 +541,22 @@ const parseSeats = (stored: string | null): SeatChanges => {
   }
 };
 
+// The repair handed over, or none.
+const parseRepair = (stored: string | null): SaveRepairRequest | null => {
+  try {
+    const parsed = stored === null ? null : JSON.parse(stored);
+
+    return isSaveRepairRequest(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
 /** A file picker, for a menu item to hang off. */
-export const chooseSaveFile = (askSeats: AskSeats): void => {
+export const chooseSaveFile = (
+  askSeats: AskSeats,
+  askRepair: AskRepair
+): void => {
   const input = document.createElement('input');
 
   input.type = 'file';
@@ -399,7 +567,7 @@ export const chooseSaveFile = (askSeats: AskSeats): void => {
     if (file) {
       // The player has already been told by the time this rejects; it is
       // rethrown for callers that want it, and there is no caller here.
-      loadSaveFromFile(file, askSeats).catch((): void => {});
+      loadSaveFromFile(file, askSeats, { askRepair }).catch((): void => {});
     }
   });
 

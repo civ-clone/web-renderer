@@ -10,7 +10,11 @@ import Rule from '@civ-clone/core-rule/Rule';
 import RuleSet from '@civ-clone/core-rule/RuleSet';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { SaveGame } from '@civ-clone/core-save-game/SaveGame';
-import { renameRetiredPlugins } from '@civ-clone/ui-worker-client/loadGame';
+import {
+  RawSave,
+  repairFile,
+  repairsNeeded,
+} from '@civ-clone/ui-protocol/lib/saveRepairs';
 import civOnePlugins, { civOneManifest } from './lib/plugins';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 
@@ -76,6 +80,28 @@ engine.on = ((event: string, handler: (...args: any[]) => void): void => {
 
 new Game(transport, civOnePlugins);
 
+// A hand-made file as this version saves one, with what a save made by an older version lacks (`saveRepairs.ts`): one
+//  that lacks any isn't loaded as it is, and these are about what goes wrong past that.
+const savedNow = (file: {
+  entities: object[];
+  registries?: { [slot: string]: string[] };
+  [field: string]: unknown;
+}) => ({
+  pluginSet: civOnePlugins.default,
+  cityNames: { taken: [], counter: 1 },
+  ...file,
+  entities: [
+    ...file.entities,
+    {
+      id: 'GameDifficulty-1',
+      type: 'GameDifficulty',
+      keys: ['id', 'difficulty'],
+      state: { _difficulty: { $class: 'Chieftain' } },
+    },
+  ],
+  registries: { ...file.registries, difficulty: ['GameDifficulty-1'] },
+});
+
 engine.on = on;
 
 (async () => {
@@ -84,12 +110,14 @@ engine.on = on;
   console.error = () => {};
 
   receivers.get('load')!({
-    data: JSON.stringify({
-      format: 2,
-      entities: [],
-      meta: { name: 'needs a plugin', createdAt: 0, turn: 1 },
-      engine: { plugins: { '@civ-clone/no-such-plugin': '1.0.0' } },
-    }),
+    data: JSON.stringify(
+      savedNow({
+        format: 2,
+        entities: [],
+        meta: { name: 'needs a plugin', createdAt: 0, turn: 1 },
+        engine: { plugins: { '@civ-clone/no-such-plugin': '1.0.0' } },
+      })
+    ),
   });
 
   const failed = await until('loadFailed');
@@ -108,6 +136,49 @@ engine.on = on;
       .filter(([channel]) => channel === 'notification')
       .some(([, text]) => String(text).includes('could not load')),
     false
+  );
+
+  expect(
+    "and, as it isn't a save an older version made, there's no offer to fix it",
+    failed?.repairable,
+    undefined
+  );
+
+  // One an older version made that can't be fixed (a plugin it needs isn't here): loaded as it is, the page is told it
+  //  can be tried; fixed, it fails, with no offer, and no fixed copy is kept.
+  const oldNeedingPlugin = JSON.stringify({
+    format: 2,
+    entities: [],
+    meta: { name: 'old, needs a plugin', createdAt: 0, turn: 1 },
+    engine: { plugins: { '@civ-clone/no-such-plugin': '1.0.0' } },
+  });
+
+  console.error = () => {};
+  sent.splice(0);
+  receivers.get('load')!({ data: oldNeedingPlugin });
+
+  const asItIs = await until('loadFailed');
+
+  sent.splice(0);
+  receivers.get('load')!({
+    data: oldNeedingPlugin,
+    repair: { name: 'old, needs a plugin (fixed)' },
+  });
+
+  const notFixed = await until('loadFailed');
+
+  console.error = logged;
+
+  expect(
+    "an older version's save that can't be fixed is offered fixing, and trying fails with no offer and no copy kept",
+    [
+      asItIs?.repairable,
+      /older version/.test(asItIs?.message ?? ''),
+      notFixed?.repairable,
+      String(notFixed?.message).includes('@civ-clone/no-such-plugin'),
+      sent.some(([channel]) => channel === 'saveGame'),
+    ],
+    [true, true, undefined, true, false]
   );
 
   // A file that isn't JSON at all fails the same way, rather than as an error nothing hears.
@@ -187,8 +258,8 @@ engine.on = on;
     ]
   );
 
-  // A save from before #304 names the plugin and class it had then, which are renamed to the ones that replaced them
-  //  before it's checked (#915): the counter goes on from the higher of the two, and nothing else is touched.
+  // A save from before #304 names the plugin and class it had then (#915): it needs fixing, and fixing it renames them
+  //  to the ones that replaced them: the counter goes on from the higher of the two, and nothing else is touched.
   const renamed = (idCounters: { [type: string]: number }) => {
     const file = {
       engine: {
@@ -200,7 +271,13 @@ engine.on = on;
       idCounters: { ...idCounters, Unit: 352 },
     } as unknown as SaveGame;
 
-    renameRetiredPlugins(file);
+    if (
+      !repairsNeeded(file as unknown as RawSave).includes('renamed-plugins')
+    ) {
+      return 'not known to need fixing';
+    }
+
+    repairFile(file as unknown as RawSave, ['renamed-plugins']);
 
     return [file.engine.plugins, file.idCounters];
   };
@@ -218,7 +295,7 @@ engine.on = on;
   );
   expect(
     'keeping the higher counter where both are there',
-    renamed({ MeetWithKing: 108, MeetWithLeader: 200 })[1],
+    (renamed({ MeetWithKing: 108, MeetWithLeader: 200 }) as unknown[])[1],
     { MeetWithLeader: 200, Unit: 352 }
   );
 
@@ -251,17 +328,19 @@ engine.on = on;
       warned.splice(0);
 
       receivers.get('load')!({
-        data: JSON.stringify({
-          format: 2,
-          entities: [],
-          meta: { name: 'rule sets', createdAt: 0, turn: 1 },
-          engine: { plugins: civOneManifest },
-          rng: { seed: 1, calls: 0 },
-          idCounters: {},
-          registries: {},
-          clients: [],
-          ruleSets: { choices },
-        }),
+        data: JSON.stringify(
+          savedNow({
+            format: 2,
+            entities: [],
+            meta: { name: 'rule sets', createdAt: 0, turn: 1 },
+            engine: { plugins: civOneManifest },
+            rng: { seed: 1, calls: 0 },
+            idCounters: {},
+            registries: {},
+            clients: [],
+            ruleSets: { choices },
+          })
+        ),
       });
 
       return await until('loadFailed');

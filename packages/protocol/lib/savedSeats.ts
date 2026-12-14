@@ -11,19 +11,17 @@ import { Seat, cleanSeat, isSeat } from './seats';
  * `core-save-game` writes a descriptor per client — the player's id and the class that was serving them — because a
  * client is a live connection and cannot be saved. It cannot know which of them is a person. A save made since #608
  * says so itself (`kind: 'human'`, and the person's name); one made before has `kind: 'ai'` throughout, and this
- * class name is what tells, since only one class ever served a person.
+ * class name is what tells, since only one class ever served a person: such a save is fixed by it (`saveRepairs.ts`).
  */
 export const HUMAN_CLIENT = 'DataTransferClient';
 
 /** The barbarians' client (#169): their player is spawned by the rules, with no seat to show or reassign. */
 export const BARBARIAN_CLIENT = 'BarbarianClient';
 
-/** Whether a saved client was a person's: as the file says, or by class name for a file written before it could. */
+/** Whether a saved client was a person's, as the file says. */
 export const isHumanDescriptor = ({
   kind,
-  module,
-}: Pick<ClientDescriptor, 'kind' | 'module'>): boolean =>
-  kind === 'human' || module === HUMAN_CLIENT;
+}: Pick<ClientDescriptor, 'kind' | 'module'>): boolean => kind === 'human';
 
 /**
  * The seat a saved client was played from: a person's, with their name, or a computer's with the AI client that

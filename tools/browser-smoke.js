@@ -867,7 +867,8 @@ const main = async () => {
       }
     }
 
-    // A save from before a plugin was renamed (#915).
+    // A save from before a plugin was renamed (#915): made by an older version, so not loaded as it is. The page says
+    //  so and offers to fix it, which loads it fixed and keeps the fixed copy as a new save.
     {
       const page = await launch(chrome),
         url = `${origin}/`,
@@ -885,10 +886,60 @@ const main = async () => {
 
         await load(page, url, old);
 
+        const offered = await until(
+          page,
+          `return document.querySelector('dialog.repair-save-window[open]') !== null;`
+        );
+
         check(
-          'a save made before a plugin was renamed loads too',
+          'a save made before a plugin was renamed is not loaded as it is, and is offered for fixing',
+          offered
+        );
+
+        await page.run(
+          `document.querySelector('dialog.repair-save-window[open] .btn-primary').click();`
+        );
+
+        check(
+          'fixed, it loads',
           (await inGame(page)) && unexpected(page).length === 0,
           unexpected(page).slice(0, 3).join(' | ')
+        );
+
+        // The fixed copy, kept beside the save it was made from, which is left as it was.
+        const kept = await until(
+          page,
+          `
+            const database = await new Promise((resolve, reject) => {
+              const request = indexedDB.open('civ-clone-saves');
+
+              request.onsuccess = () => resolve(request.result);
+              request.onerror = () => reject(request.error);
+            });
+
+            if (!database.objectStoreNames.contains('saves')) {
+              database.close();
+
+              return null;
+            }
+
+            const names = await new Promise((resolve, reject) => {
+              const request = database.transaction('saves').objectStore('saves').getAll();
+
+              request.onsuccess = () => resolve(request.result.map(({ name }) => name));
+              request.onerror = () => reject(request.error);
+            });
+
+            database.close();
+
+            return names.find((name) => name.endsWith('(fixed)')) ?? null;
+          `
+        );
+
+        check(
+          'and the fixed copy is kept as a save of its own',
+          Boolean(kept),
+          String(kept)
         );
       } finally {
         page.close();
@@ -1002,7 +1053,7 @@ const main = async () => {
   }
 
   process.stdout.write(
-    `PASS ${NAME} (${checks.length} checks: both interfaces load a save, open every report and a city, and quit and load again on the same page; an older save loads; site data blocked; a worker's errors are heard)\n`
+    `PASS ${NAME} (${checks.length} checks: both interfaces load a save, open every report and a city, and quit and load again on the same page; an older save is offered for fixing, and loads fixed; site data blocked; a worker's errors are heard)\n`
   );
 };
 

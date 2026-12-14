@@ -111,10 +111,10 @@ export const civ1Rules: WorkerRules = {
   wonderHistory: (wonders, cityImprovements) =>
     wonderHistory(wonders, cityImprovements),
   carryOnUnattendedRule: 'civ1-game-end:game-over/carry-on-unattended',
-  // A save made before the rules kept a `Sighting` of each civilization a player has seen a city of gets them now, as
-  //  the rules would have kept them (#955). Each is dated the turn of the load, not when the city was seen, so nothing
-  //  dates a first meeting from a `Sighting`.
-  loaded: (game) => {
+  // A save made before the rules kept a `Sighting` of each civilization a player has seen a city of gets them when it's
+  //  fixed, as the rules would have kept them (#955). Each is dated the turn of the fix, not when the city was seen, so
+  //  nothing dates a first meeting from a `Sighting`.
+  repairSightings: (game) => {
     const { cityAppeared } = sightings({
       cityRegistry: game.cities,
       interactionRegistry: game.interactions,

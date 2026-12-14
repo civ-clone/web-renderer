@@ -43,6 +43,8 @@ i18next.addResources('en', 'default', {
     'That save could not be loaded, so you are back at the main menu: {{- error}}',
   'SavedGame.downloaded-instead':
     'The browser would not keep your save ({{- error}}), so it has been downloaded instead.',
+  'SavedGame.repair.failed':
+    'That save couldn’t be fixed, so you are back at the main menu, and the original is unchanged. What went wrong: {{- error}}',
   'SavedGame.saved': 'Saved in this browser: {{- name}}',
   // The sidebar's sections, which can be collapsed (#697).
   'Sidebar.cities': 'Cities',

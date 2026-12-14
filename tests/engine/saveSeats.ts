@@ -29,6 +29,11 @@ import {
   savedSeats,
   seatFromDescriptor,
 } from '@civ-clone/ui-protocol/lib/savedSeats';
+import {
+  RawSave,
+  repairFile,
+  repairsNeeded,
+} from '@civ-clone/ui-protocol/lib/saveRepairs';
 
 type Bound = { player: string; client: string | null }[];
 
@@ -38,6 +43,29 @@ type Report = {
   loadFailed: unknown;
   // What the page was told of an AI client the build lacks.
   told: string[];
+  // For a save that was fixed: the fixes the copy kept of it needs, and its name, or null for none kept.
+  fixedCopy: FixedCopy | null;
+};
+
+// What the fixed copy kept is, of what a save holds that the fix could lose.
+type FixedCopy = {
+  needs: string[];
+  name: string;
+  pluginSet: unknown;
+  difficulty: unknown;
+  rubble: string;
+};
+
+// The level a file was played at, and its rubble, as text to compare.
+const keptOf = (file: any): Pick<FixedCopy, 'difficulty' | 'rubble'> => {
+  const [levelId] = file.registries?.difficulty ?? [];
+
+  return {
+    difficulty:
+      file.entities.find(({ id }: { id: string }) => id === levelId)?.state
+        ?._difficulty ?? null,
+    rubble: JSON.stringify(file.rubble ?? null),
+  };
 };
 
 const SEATS = [
@@ -147,6 +175,7 @@ const play = (name: string, path: string): void => {
         bound: bound(),
         loadFailed: null,
         told: [],
+        fixedCopy: null,
       });
 
       return;
@@ -163,7 +192,12 @@ const play = (name: string, path: string): void => {
       program.module = 'NoSuchAIClient';
     }
 
+    // And, fixed, before it said which set it was played with (#668).
     if (name === 'load-old') {
+      delete read.pluginSet;
+    }
+
+    if (name === 'load-old' || name === 'load-old-as-is') {
       // As a file written before #608 holds them: a program by class name, every one.
       read.clients = read.clients.map(
         ({ playerId, module }: ClientDescriptor) => ({
@@ -193,6 +227,8 @@ const play = (name: string, path: string): void => {
     receivers.get('load')!({
       data: JSON.stringify(read),
       ...(seats === undefined ? {} : { seats }),
+      // Fixed, as the page asks for when the player chooses to: as it is, it isn't loaded.
+      ...(name === 'load-old' ? { repair: { name: 'old (fixed)' } } : {}),
     });
 
     const loaded = await until(
@@ -207,7 +243,15 @@ const play = (name: string, path: string): void => {
       3000
     );
 
-    const failure = sent.find(({ channel }) => channel === 'loadFailed');
+    const failure = sent.find(({ channel }) => channel === 'loadFailed'),
+      fixed = sent.find(({ channel }) => channel === 'saveGame')?.data as
+        | { name: string; data: string }
+        | undefined;
+
+    // The fixed copy beside the file, for a second process to load as it is.
+    if (fixed !== undefined) {
+      writeFileSync(`${path}.fixed`, fixed.data);
+    }
 
     finish({
       clients: failure || !loaded ? [] : saved().clients,
@@ -221,6 +265,15 @@ const play = (name: string, path: string): void => {
             data.includes('not available here')
         )
         .map(({ data }) => data),
+      fixedCopy:
+        fixed === undefined
+          ? null
+          : ((copy) => ({
+              needs: repairsNeeded(copy),
+              name: fixed.name,
+              pluginSet: copy.pluginSet,
+              ...keptOf(copy),
+            }))(JSON.parse(fixed.data)),
     });
   })().catch((error: any): void => {
     process.stderr.write(`${error?.stack ?? error}\n`);
@@ -234,6 +287,7 @@ if (scenario !== null) {
       'save',
       'load',
       'load-old',
+      'load-old-as-is',
       'load-unknown-ai',
       'load-reassigned',
       'load-two-humans',
@@ -314,13 +368,32 @@ if (scenario !== null) {
     }),
     { kind: 'human', name: 'Dom' }
   );
-  expect(
-    "a file from before saves could say still has the person by the client's class",
-    [
-      seatFromDescriptor({ kind: 'ai', module: 'DataTransferClient' }),
-      isHumanDescriptor({ kind: 'ai', module: 'DataTransferClient' }),
+  // A file from before saves could say (#608): it needs fixing, and fixed, it has the person by the client's class.
+  const older = {
+    clients: [
+      { playerId: 'Player-1', kind: 'ai', module: 'DataTransferClient' },
+      { playerId: 'Player-2', kind: 'ai', module: 'SimpleAIClient' },
     ],
-    [{ kind: 'human' }, true]
+  } as unknown as RawSave & { clients: ClientDescriptor[] };
+
+  expect(
+    "a file from before saves could say needs fixing, and has the person by the client's class once it is",
+    [
+      repairsNeeded(older).includes('human-seat'),
+      (repairFile(older, ['human-seat']),
+      older.clients.map(seatFromDescriptor)),
+      repairsNeeded(older).includes('human-seat'),
+    ],
+    [
+      true,
+      [{ kind: 'human' }, { kind: 'computer', ai: 'SimpleAIClient' }],
+      false,
+    ]
+  );
+  expect(
+    'as the file says, and nothing else: a computer seat is one',
+    isHumanDescriptor({ kind: 'ai', module: 'DataTransferClient' }),
+    false
   );
   expect(
     'a program is a computer seat with that AI client',
@@ -364,9 +437,43 @@ if (scenario !== null) {
     saved.clients.filter(({ module }) => module !== 'BarbarianClient')
   );
 
+  const asIs = run('load-old-as-is', path);
+
+  expect(
+    'a file from before saves could say is not loaded as it is, and is offered for fixing',
+    asIs.loadFailed,
+    {
+      message:
+        'This save was made by an older version, and needs fixing: human-seat.',
+      repairable: true,
+    }
+  );
+
   const old = run('load-old', path);
 
-  expect('a file from before saves could say loads', old.loadFailed, null);
+  expect(
+    'fixed, a file from before saves could say loads',
+    old.loadFailed,
+    null
+  );
+  expect(
+    'and the fixed copy is kept under the name the page gave, needing no fixing, with its set, level and rubble',
+    old.fixedCopy,
+    {
+      needs: [],
+      name: 'old (fixed)',
+      pluginSet: civOnePlugins.withoutOne,
+      ...keptOf(JSON.parse(readFileSync(path, 'utf8'))),
+    }
+  );
+
+  const fixedCopy = run('load', `${path}.fixed`);
+
+  expect(
+    'and the fixed copy loads as it is, with the same seats',
+    [fixedCopy.loadFailed, boundOf(fixedCopy.bound)],
+    [null, boundOf(saved.bound)]
+  );
   expect(
     'and binds the person to their client by its class, the programs to theirs',
     boundOf(old.bound),

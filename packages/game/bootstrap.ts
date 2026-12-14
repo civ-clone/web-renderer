@@ -8,7 +8,9 @@ import titleScreen from '@civ-clone/ui-menus/components/titleScreen';
 import { provideImportFinisher } from '@civ-clone/ui-menus/components/ImportAssetsWindow';
 import {
   PendingLoad,
-  handOverSave,
+  asRepaired,
+  loadSave,
+  handOverLoad,
   downloadFile,
   saveFile,
   discardPendingSave,
@@ -16,6 +18,9 @@ import {
   readPendingSave,
 } from '@civ-clone/ui-menus/lib/savedGame';
 import { keepSave } from '@civ-clone/ui-client/lib/browserSaves';
+import askToRepair, {
+  repairedName,
+} from '@civ-clone/ui-menus/components/repairSave';
 import {
   pageLeft,
   provideMainMenuReturn,
@@ -90,6 +95,17 @@ import EventSounds from '@civ-clone/ui-audio/eventSounds';
 // An error's message, for saying: anything thrown, `Error` or not.
 const describe = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+
+// The name a save handed over has, for its fixed copy's: the file's own, or none to speak of.
+const savedName = ({ data }: PendingLoad): string => {
+  try {
+    const name = JSON.parse(data)?.meta?.name;
+
+    return typeof name === 'string' ? name : 'civ-clone';
+  } catch {
+    return 'civ-clone';
+  }
+};
 
 // The page's own markup for the menu and the game, as `index.html` has it: a copy, kept from before anything is drawn
 //  into it, is what each game after the first is drawn into (#673).
@@ -238,7 +254,7 @@ export class Renderer {
       }
 
       // Said, and the page left as it is, still asking before it's left, when the save can't be handed over.
-      handOverSave(load.data, load.seats).catch((): void => {
+      handOverLoad(load).catch((): void => {
         this.#returning = false;
       });
 
@@ -519,6 +535,32 @@ export class Renderer {
       transportDisposers.push(
         WorkerFailures.listen(transport, {
           reload: (): void => returnToMainMenu(),
+          // A save that was being fixed says it couldn't be, rather than offering again.
+          repairing: pendingLoad?.repair !== undefined,
+          // One loaded as it is that was made by an older version is offered for fixing, should the page not have
+          //  offered already: in a new worker, as any other load, so nothing of this one is left in it.
+          ...(pendingLoad === null || pendingLoad.repair !== undefined
+            ? {}
+            : {
+                offerRepair: (): void =>
+                  void askToRepair().then((fix): void => {
+                    if (!fix) {
+                      returnToMainMenu();
+
+                      return;
+                    }
+
+                    // Kept as the page would have kept it, with what it's of for Continue, where the page said.
+                    const { fixAs, ...load } = pendingLoad;
+
+                    loadSave({
+                      ...load,
+                      repair: fixAs ?? {
+                        name: repairedName(savedName(pendingLoad)),
+                      },
+                    }).catch((): void => returnToMainMenu());
+                  }),
+              }),
         })
       );
 
@@ -581,7 +623,9 @@ export class Renderer {
         // Said until the game is drawn (`GameSession`), has failed, or is left (#1715).
         beginProgress('Loading.saved-game');
 
-        const save = JSON.parse(pendingLoad.data);
+        // As the worker will have it, for a save being fixed, or with the repairs made without asking: and, for one
+        //  that needs fixing that wasn't asked to be, as it would be, for its art, as the worker offers to fix it.
+        const save = asRepaired(JSON.parse(pendingLoad.data));
 
         // The art the save's map is drawn with, its rule set's when that names some (#1114), fetched first if it has
         //  to be (#1063), or another set ready for its grid, which is said, when it can't be (#1141). With none, the
@@ -610,6 +654,9 @@ export class Renderer {
         transport.send('load', {
           data: pendingLoad.data,
           seats: pendingLoad.seats,
+          ...(pendingLoad.repair === undefined
+            ? {}
+            : { repair: pendingLoad.repair }),
         });
       }
     } catch (e) {

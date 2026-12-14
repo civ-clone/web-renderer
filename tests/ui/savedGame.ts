@@ -18,14 +18,30 @@ import { failStore, resetStore, storedRecords } from './lib/FakeStore';
 import {
   fileName,
   PendingLoad,
-  loadSaveFromFile,
+  loadSaveFromFile as loadSaveAsking,
   discardPendingSave,
+  handOverLoad,
   provideSaveLoader,
   readPendingSave,
   savedTopologyId,
   takePendingSave,
+  asRepaired,
 } from '@civ-clone/ui-menus/lib/savedGame';
+import {
+  SaveRepair,
+  repairsNeeded,
+  saveRepairs,
+} from '@civ-clone/ui-protocol/lib/saveRepairs';
 import i18next, { t } from 'i18next';
+
+// `loadSaveFromFile`, as a menu calls it, offering a save that needs fixing for it (`askRepair`): left, unless a check
+//  says otherwise.
+const loadSaveFromFile = (
+  file: Blob,
+  askSeats?: Parameters<typeof loadSaveAsking>[1],
+  options: Partial<Parameters<typeof loadSaveAsking>[2]> = {}
+): Promise<void> =>
+  loadSaveAsking(file, askSeats, { askRepair: async () => false, ...options });
 
 // Everything `savedGame.ts` reaches for outside itself, it reaches for when it
 // is called rather than when it is imported, so these can be set up here.
@@ -85,6 +101,29 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
 };
 
 /**
+ * What a save this version made has that one made by an older version lacks (`saveRepairs.ts`), around `file`'s own:
+ *  without them, a save isn't loaded as it is.
+ */
+const madeNow = (file: { entities: unknown[]; [field: string]: unknown }) => ({
+  // What every save has, or it isn't one (`saveShapeError`).
+  engine: { plugins: {} },
+  meta: {},
+  ...file,
+  pluginSet: 'civ1-enhanced',
+  cityNames: { taken: [], counter: 1 },
+  entities: [
+    ...file.entities,
+    {
+      id: 'GameDifficulty-1',
+      type: 'GameDifficulty',
+      keys: ['id', 'difficulty'],
+      state: { _difficulty: { $class: 'Prince' } },
+    },
+  ],
+  registries: { difficulty: ['GameDifficulty-1'] },
+});
+
+/**
  * A save of roughly the shape `loadSaveFromFile` insists on, at a given size.
  *
  * Repetitive on purpose: a real save is mostly repeated field names and
@@ -104,7 +143,19 @@ const save = (characters: number): string => {
     entities.push(entity(index));
   }
 
-  return JSON.stringify({ format: 2, entities });
+  return JSON.stringify(
+    madeNow({
+      format: 2,
+      entities: [
+        ...entities,
+        {
+          id: 'World-1',
+          type: 'World',
+          state: { _topologyId: 'square', _generatorId: null, _seed: null },
+        },
+      ],
+    })
+  );
 };
 
 const gzipped = async (data: string): Promise<Uint8Array<ArrayBuffer>> =>
@@ -172,9 +223,13 @@ const reset = () => {
   );
 
   expect(
-    'the save comes back after the reload, with no seat changed',
+    'the save comes back after the reload, with no seat changed, and what a fixed copy of it would be kept as',
     JSON.stringify(await takePendingSave()),
-    JSON.stringify({ data: large, seats: {} })
+    JSON.stringify({
+      data: large,
+      seats: {},
+      fixAs: { name: 'civ-clone (fixed)' },
+    })
   );
   expect(
     'once, and only once — one reload, one go',
@@ -235,7 +290,13 @@ const reset = () => {
       session.size,
       alerts.length,
     ]),
-    JSON.stringify([[{ data: retried, seats: {} }], 0, null, 0, 0])
+    JSON.stringify([
+      [{ data: retried, seats: {}, fixAs: { name: 'civ-clone (fixed)' } }],
+      0,
+      null,
+      0,
+      0,
+    ])
   );
 
   await loadSaveFromFile(new File([retried], 'again.civ-clone.json'));
@@ -392,32 +453,269 @@ const reset = () => {
   expect('and the page stays where it is', reloads, 0);
 
   // A save on a grid that can't be drawn here is refused before the reload, and the player stays on the menu (#89).
-  // The grid is the `World`'s saved `_topologyId`; a save made before it was recorded has none, and is square.
+  // The grid is the `World`'s saved `_topologyId`; a save made before it was recorded has none, and is fixed as square.
   const onGrid = (topologyId?: string): string =>
-    JSON.stringify({
-      format: 2,
-      entities: [
-        { id: 'Player-1', type: 'Player', keys: [], state: {} },
-        {
-          id: 'World-1',
-          type: 'World',
-          keys: ['id', 'height', 'tiles', 'width'],
-          state: {
-            _height: 2,
-            _tiles: [],
-            ...(topologyId === undefined ? {} : { _topologyId: topologyId }),
-            _width: 2,
+    JSON.stringify(
+      madeNow({
+        format: 2,
+        entities: [
+          { id: 'Player-1', type: 'Player', keys: [], state: {} },
+          {
+            id: 'World-1',
+            type: 'World',
+            keys: ['id', 'height', 'tiles', 'width'],
+            state: {
+              _height: 2,
+              _tiles: [],
+              ...(topologyId === undefined ? {} : { _topologyId: topologyId }),
+              _generatorId: null,
+              _seed: null,
+              _width: 2,
+            },
           },
-        },
-      ],
-    });
+        ],
+      })
+    );
 
   expect(
     'the grid comes from the World',
     [undefined, 'square', 'hex-odd-r']
       .map((topologyId) => savedTopologyId(JSON.parse(onGrid(topologyId))))
       .join(),
-    'square,square,hex-odd-r'
+    ',square,hex-odd-r'
+  );
+  expect(
+    'and a save made before it was recorded is fixed as square',
+    savedTopologyId(asRepaired(JSON.parse(onGrid()))),
+    'square'
+  );
+
+  // A save made now needs no fixing; one made by an older version, without its grid recorded, does (`saveRepairs.ts`).
+  expect(
+    'a save made now needs no fixing, and one from before its grid was recorded does',
+    JSON.stringify(
+      ['square', undefined].map((topologyId) =>
+        repairsNeeded(JSON.parse(onGrid(topologyId)))
+      )
+    ),
+    JSON.stringify([[], ['world-topology']])
+  );
+
+  // Asked, and the player leaves it: nothing is loaded, or said.
+  reset();
+
+  let asked = 0;
+
+  await loadSaveFromFile(
+    new File([onGrid()], 'old.civ-clone.json'),
+    undefined,
+    {
+      askRepair: async () => {
+        asked += 1;
+
+        return false;
+      },
+    }
+  );
+
+  expect(
+    'offered for fixing and left, nothing is loaded or said',
+    JSON.stringify([asked, alerts.length, storedRecords().size, reloads]),
+    JSON.stringify([1, 0, 0, 0])
+  );
+
+  // Asked, and the player tries to fix it: it is handed over as it is, to be fixed as it loads, with its seats as they
+  //  were, and the name its fixed copy is kept under. Its seats aren't asked about.
+  reset();
+
+  let seatsAsked = 0;
+
+  await loadSaveFromFile(
+    new File([onGrid()], 'old.civ-clone.json'),
+    async () => {
+      seatsAsked += 1;
+
+      return {};
+    },
+    {
+      askRepair: async () => true,
+      name: 'The Aztec, turn 130',
+      details: { civilization: 'Aztec', turn: 130, year: -1000 },
+    }
+  );
+
+  const fixing = await takePendingSave();
+
+  expect(
+    'tried, it is handed over as it is, to be fixed, under its name marked fixed',
+    JSON.stringify([
+      seatsAsked,
+      reloads,
+      fixing?.data === onGrid(),
+      fixing?.seats,
+      fixing?.repair,
+    ]),
+    JSON.stringify([
+      0,
+      1,
+      true,
+      {},
+      {
+        name: 'The Aztec, turn 130 (fixed)',
+        details: { civilization: 'Aztec', turn: 130, year: -1000 },
+      },
+    ])
+  );
+
+  // On this page, as any other: the same, without a reload.
+  reset();
+
+  let fixedHere: PendingLoad | null = null;
+
+  provideSaveLoader((load): void => {
+    fixedHere = load;
+  });
+
+  await loadSaveFromFile(
+    new File([onGrid()], 'old.civ-clone.json'),
+    undefined,
+    {
+      askRepair: async () => true,
+    }
+  );
+
+  provideSaveLoader(null);
+
+  expect(
+    'on this page, it is loaded to be fixed there, named civ-clone when the file names itself nothing',
+    JSON.stringify([reloads, (fixedHere as PendingLoad | null)?.repair]),
+    JSON.stringify([0, { name: 'civ-clone (fixed)' }])
+  );
+
+  // A page that has to be replaced hands the save over to the next whole, its fix too.
+  reset();
+
+  await handOverLoad({
+    data: onGrid(),
+    seats: {},
+    repair: { name: 'old (fixed)', details: { civilization: 'Aztec' } },
+  } as PendingLoad);
+
+  const handedOverFixing = await takePendingSave();
+
+  expect(
+    'a save handed over to be fixed is still to be fixed on the page after, under the same name',
+    JSON.stringify([reloads, handedOverFixing?.repair]),
+    JSON.stringify([
+      1,
+      { name: 'old (fixed)', details: { civilization: 'Aztec' } },
+    ])
+  );
+
+  // A save loaded as it is takes along what its fixed copy would be kept as, should the worker refuse it after all.
+  reset();
+
+  await handOverLoad({
+    data: onGrid('square'),
+    seats: {},
+    fixAs: { name: 'Mine (fixed)', details: { civilization: 'Aztec' } },
+  } as PendingLoad);
+
+  expect(
+    'a save handed over as it is still knows what its fixed copy would be kept as',
+    JSON.stringify((await takePendingSave())?.fixAs),
+    JSON.stringify({ name: 'Mine (fixed)', details: { civilization: 'Aztec' } })
+  );
+
+  // One that only needs repairs made without asking (`quiet`), such as its city names (#120), loads as any other.
+  reset();
+
+  const withoutCityNames = JSON.parse(onGrid('square'));
+
+  delete withoutCityNames.cityNames;
+
+  let askedOfQuiet = 0;
+
+  await loadSaveFromFile(
+    new File([JSON.stringify(withoutCityNames)], 'quiet.civ-clone.json'),
+    undefined,
+    {
+      askRepair: async () => {
+        askedOfQuiet += 1;
+
+        return true;
+      },
+    }
+  );
+
+  const quietly = await takePendingSave();
+
+  expect(
+    'a save needing only repairs made without asking is not offered for fixing, and loads as it is',
+    JSON.stringify([askedOfQuiet, reloads, quietly?.repair, quietly?.data]),
+    JSON.stringify([0, 1, undefined, JSON.stringify(withoutCityNames)])
+  );
+
+  // One in a format this version doesn't read is said to be, and not offered for fixing, though it needs it too.
+  reset();
+
+  let askedOfFormat1 = 0;
+
+  await loadSaveFromFile(
+    new File(
+      [JSON.stringify({ ...JSON.parse(onGrid()), format: 1 })],
+      'format1.civ-clone.json'
+    ),
+    undefined,
+    {
+      askRepair: async () => {
+        askedOfFormat1 += 1;
+
+        return true;
+      },
+    }
+  ).catch(() => {});
+
+  expect(
+    'a save in another format is said to be, not offered for fixing, and not handed over',
+    JSON.stringify([
+      askedOfFormat1,
+      alerts.join() ===
+        t('SavedGame.could-not-read', {
+          error: t('SavedGame.unsupported-format', { format: '1', reads: 2 }),
+        }),
+      storedRecords().size,
+    ]),
+    JSON.stringify([0, true, 0])
+  );
+
+  // One whose repair can't be made, as it holds something no version wrote, is said to be one that couldn't be fixed.
+  reset();
+
+  const broken = JSON.parse(onGrid());
+
+  broken.entities.push({ id: 'CityBuild-1', type: 'CityBuild', state: 'x' });
+  broken.registries.cityBuilds = ['CityBuild-1'];
+
+  let brokenThrown: Error | null = null;
+
+  await loadSaveFromFile(
+    new File([JSON.stringify(broken)], 'broken.civ-clone.json'),
+    undefined,
+    { askRepair: async () => true }
+  ).catch((error: Error) => (brokenThrown = error));
+
+  expect(
+    'an old save whose repair throws is said to be one that couldn’t be fixed, with why, and is not handed over',
+    JSON.stringify([
+      alerts.length,
+      (alerts[0] ?? '').startsWith(
+        t('SavedGame.repair.could-not-fix', { error: '' })
+      ),
+      brokenThrown !== null,
+      storedRecords().size,
+    ]),
+    JSON.stringify([1, true, true, 0])
   );
 
   reset();
@@ -476,12 +774,7 @@ const reset = () => {
   //  (#1063), so a save on hex or isometric loads.
   installTilesets({});
 
-  for (const topologyId of [
-    'square',
-    undefined,
-    'hex-odd-r',
-    'staggered-iso',
-  ]) {
+  for (const topologyId of ['square', 'hex-odd-r', 'staggered-iso']) {
     reset();
 
     await loadSaveFromFile(
@@ -489,7 +782,7 @@ const reset = () => {
     );
 
     expect(
-      `a save on ${topologyId ?? 'no recorded'} grid loads`,
+      `a save on ${topologyId} grid loads`,
       JSON.stringify([
         alerts.length,
         reloads,
@@ -533,6 +826,20 @@ const reset = () => {
   );
 
   (globalThis as any).sessionStorage = working;
+
+  // A repair made without asking (`quiet`) is so only for a while (`saveRepairs.ts`): once its `quietUntil` has passed,
+  //  every save it was for has had six weeks to be saved again and heal, so it goes.
+  const today = new Date().toISOString().slice(0, 10);
+
+  (saveRepairs as readonly SaveRepair[]).forEach((repair): void => {
+    if (repair.quiet === true) {
+      expect(
+        `the quiet repair '${repair.id}' is past its quietUntil (${repair.quietUntil}): delete it from saveRepairs.ts, or drop \`quiet\` so it goes through the dialog`,
+        today <= repair.quietUntil,
+        true
+      );
+    }
+  });
 
   if (failures.length) {
     console.error(`FAIL savedGame\n  ${failures.join('\n  ')}`);

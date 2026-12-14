@@ -481,6 +481,14 @@ This covers the second of the three requirements raised in conversation: which
 registries to include is answered by the allow-list above; which plugins were
 loaded is answered here.
 
+Past these, web-renderer refuses a save made by an older version that one of its
+repairs (`packages/protocol/lib/saveRepairs.ts`) matches, and offers to fix it,
+keeping the fixed copy as a new save. A repair is made without asking (`quiet`)
+only if it is minor and heals on the next save, and only until its
+`quietUntil`, at most about six weeks after it was added: a suite fails once
+that has passed, and the repair is deleted or goes through the dialog.
+Everything else goes through the dialog.
+
 ## Determinism and ids
 
 `save.rng` carries the seed **and the draw count**, so loading resumes the stream

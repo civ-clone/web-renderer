@@ -761,7 +761,13 @@ const play = (name: string, path: string): void => {
     const before =
       name === 'load-civ2' ? await ask('pluginSets', ['civ1', 'civ2']) : null;
 
-    receivers.get('load')!({ data: JSON.stringify(read) });
+    // One from before sets is a save made by an older version, loaded fixed (`saveRepairs.ts`).
+    receivers.get('load')!({
+      data: JSON.stringify(read),
+      ...(name === 'load-without'
+        ? { repair: { name: 'without (fixed)' } }
+        : {}),
+    });
 
     if (!(await until(loadFinished))) {
       throw new Error('the load never finished');
@@ -939,7 +945,7 @@ if (scenario !== null) {
       [],
       [
         '`civ-clone.defaultSet`, the set a new game is played with, is "hidden", which is hidden',
-        '`civ-clone.setForSavesWithoutOne`, the set a save made before there were sets loads with, is "none", which isn\'t a set',
+        '`civ-clone.setForSavesWithoutOne`, the set a save made before there were sets is fixed to, is "none", which isn\'t a set',
       ],
     ]
   );
@@ -1059,7 +1065,7 @@ if (scenario !== null) {
     ]),
     [
       '`civ-clone.defaultSet`, the set a new game is played with, is "art", which needs the pack or hosted art',
-      '`civ-clone.setForSavesWithoutOne`, the set a save made before there were sets loads with, is "art", which needs the pack or hosted art',
+      '`civ-clone.setForSavesWithoutOne`, the set a save made before there were sets is fixed to, is "art", which needs the pack or hosted art',
     ]
   );
   expect(
@@ -1514,7 +1520,7 @@ if (scenario !== null) {
   const without = run('load-without');
 
   expect(
-    'a save that names no set loads as civ1-enhanced, as one made before sets did',
+    'a save that names no set is fixed to load as civ1-enhanced, as one made before sets did',
     [
       without.failed,
       without.set,

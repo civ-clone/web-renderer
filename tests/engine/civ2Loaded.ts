@@ -1,6 +1,6 @@
 // A Civ2 save made before the rules kept a `Sighting` of each civilization a player knows of through Marco Polo's
-//  Embassy or the United Nations gets them when it's loaded (`WorkerRules.loaded`, #2042): one from a Wonder's owner to
-//  every other player, one way, never for the barbarians, and only once however often the game is loaded. Unlike
+//  Embassy or the United Nations gets them as it loads (`WorkerRules.repairSightings`, #2042): one from a Wonder's owner to
+//  every other player, one way, never for the barbarians, and only once however often it is loaded. Unlike
 //  Civ1's (#955, `civ1Loaded`), none for a city seen: in Civ2, seeing a city isn't meeting its owner (#1067), so the
 //  cities here, seen as in civ1Loaded, give none.
 
@@ -17,6 +17,12 @@ import Turn from '@civ-clone/core-turn-based-game/Turn';
 import { MarcoPolosEmbassy } from '@civ-clone/civ2-wonder/Wonders';
 import Wonder from '@civ-clone/core-wonder/Wonder';
 import { civ2Rules } from '@civ-clone/ui-rules-civ2';
+import { gameRepairImplementations } from '@civ-clone/ui-worker-client/saveRepair';
+import { readFileSync } from 'fs';
+import {
+  needsAsking,
+  repairsNeeded,
+} from '@civ-clone/ui-protocol/lib/saveRepairs';
 
 const failures: string[] = [];
 let checks = 0,
@@ -137,10 +143,38 @@ const sighted = (): string[] =>
     .sort();
 
 expect(
-  'Civ2’s rules give a loaded game its sightings',
-  typeof civ2Rules.loaded,
+  'Civ2’s rules give a fixed game its sightings',
+  typeof civ2Rules.repairSightings,
   'function'
 );
+
+// Which saves are fixed so: those made with `civ2-wonder` before 0.1.10 (`saveRepairs.ts`).
+const madeWith = (version: string) =>
+  repairsNeeded({
+    engine: { plugins: { '@civ-clone/civ2-wonder': version } },
+  }).includes('civ2-sightings');
+
+expect(
+  'a save made with civ2-wonder 0.1.9 needs its sightings, and one made with 0.1.10 or later doesn’t',
+  ['0.1.9', '0.1.10', '0.2.0'].map(madeWith),
+  [true, false, false]
+);
+
+// Made without asking (`quiet`), as it's minor and heals: saved again, the file names the `civ2-wonder` this version has,
+//  which needs no more, so the next load makes none.
+const installed = JSON.parse(
+  readFileSync('node_modules/@civ-clone/civ2-wonder/package.json', 'utf8')
+).version;
+
+expect(
+  'it is made without asking, and a save made by this version, as one it was made on is saved again, needs no more',
+  [needsAsking(['civ2-sightings']), installed, madeWith(installed)],
+  [[], installed, false]
+);
+
+// As loading a save makes the repair.
+const repair = () =>
+  gameRepairImplementations['civ2-sightings'](game, civ2Rules);
 
 const expected = [
   'owner>founder',
@@ -149,7 +183,7 @@ const expected = [
   'owner>reader',
 ];
 
-civ2Rules.loaded!(game);
+repair();
 
 expect(
   'the Wonder’s owner sees everyone, one way, never the barbarians nor itself; a city seen gives none',
@@ -157,9 +191,9 @@ expect(
   expected
 );
 
-civ2Rules.loaded!(game);
+repair();
 
-expect('loading again adds none', sighted(), expected);
+expect('fixing again adds none', sighted(), expected);
 
 finished = true;
 

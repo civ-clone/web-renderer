@@ -11,6 +11,7 @@ import {
 } from '@civ-clone/ui-client/lib/browserSaves';
 import ConfirmationWindow from '@civ-clone/ui-component-window/ConfirmationWindow';
 import ResumeGameWindow from './ResumeGameWindow';
+import askToRepair from './repairSave';
 import Transport from '@civ-clone/ui-client/Transport';
 import FilterableWindow from '@civ-clone/ui-component-window/FilterableWindow';
 import { filteredOutClass } from '@civ-clone/ui-widgets/lib/filterRows';
@@ -89,7 +90,7 @@ export class LoadGameWindow extends FilterableWindow {
       button(t('LoadGame.from-file'), (): void => {
         this.close();
 
-        chooseSaveFile(askSeats);
+        chooseSaveFile(askSeats, () => askToRepair());
       })
     );
 
@@ -156,7 +157,11 @@ export class LoadGameWindow extends FilterableWindow {
           this.close();
 
           // The player has already been told by the time this rejects, as for a file.
-          loadSaveFromFile(save.data, this.#askSeats).catch((): void => {});
+          loadSaveFromFile(save.data, this.#askSeats, {
+            askRepair: () => askToRepair(),
+            name: save.name,
+            ...(save.details === undefined ? {} : { details: save.details }),
+          }).catch((): void => {});
         },
         t('LoadGame.load-save', { name: save.name })
       ),
@@ -246,7 +251,7 @@ const openSaves = async (transport: Transport): Promise<void> => {
     saves = await listSaves();
 
   if (saves.length === 0) {
-    chooseSaveFile(askSeats);
+    chooseSaveFile(askSeats, () => askToRepair());
 
     return;
   }

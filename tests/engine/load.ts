@@ -31,11 +31,14 @@ import { instance as randomInstance } from '@civ-clone/core-random';
 import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
 import World from '@civ-clone/core-world/World';
 import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-world/PlayerWorldRegistry';
+import { restoreGame, resumeGame } from '@civ-clone/ui-worker-client/loadGame';
 import {
-  chooseDifficulty,
-  restoreGame,
-  resumeGame,
-} from '@civ-clone/ui-worker-client/loadGame';
+  gameRepairImplementations,
+  repairGame,
+  repairSave,
+} from '@civ-clone/ui-worker-client/saveRepair';
+import { repairsNeeded } from '@civ-clone/ui-protocol/lib/saveRepairs';
+import pluginSets from '../../src/js/pluginSets';
 import ChoiceMeta from '@civ-clone/core-client/ChoiceMeta';
 import Client from '@civ-clone/core-client/Client';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
@@ -240,7 +243,13 @@ engine.on('turn:start', (turn: number): void => {
     // measurement had just killed, and the loaded game was blamed for it.
     //
     // `createdAt` fixed so two runs of this file produce identical bytes.
-    const saved = save(defaultGame, { name: 'load-suite', createdAt: 0 });
+    //
+    // And which set of plugins it's played with, as the worker records it (#668): `save` can't know, and a save that
+    //  doesn't say is one made by an older version, which isn't loaded as it is.
+    const saved = {
+      ...save(defaultGame, { name: 'load-suite', createdAt: 0 }),
+      pluginSet: pluginSets.default,
+    };
 
     writeFileSync(file, JSON.stringify(saved));
 
@@ -271,8 +280,14 @@ engine.on('turn:start', (turn: number): void => {
   }
 });
 
+// The repairs the save is given, for one made by an older version.
+let repairs: string[] = [];
+
 if (mode === 'load') {
   const file_ = JSON.parse(readFileSync(file, 'utf8')) as SaveGame;
+
+  // A save this version made needs no fixing (`saveRepairs.ts`).
+  report.repairsAtLoad = repairsNeeded(file_).join(', ') || 'none';
 
   // Every Trireme as a save from before #228 holds it: its two registries
   // written in as state, an empty array and the rules as markers. Loading has
@@ -313,6 +328,16 @@ if (mode === 'load') {
     }
 
     (research.state._complete as unknown[]).push({ $class: 'Religion' });
+
+    // And before #120: no city names recorded, which `hydrate` used to work out from the cities, and the fix now does.
+    delete (file_ as Partial<SaveGame>).cityNames;
+
+    // Which is a save made by an older version: refused as it is, and loaded fixed.
+    report.repairsOld = repairsNeeded(file_).join(', ');
+
+    repairs = repairSave(file_, {
+      setForSavesWithoutOne: pluginSets.withoutOne,
+    });
   }
 
   // No `engine.start()`: that is what generates a world. Plugins are imported
@@ -326,6 +351,45 @@ if (mode === 'load') {
       );
 
       report.difficultyAtLoad = difficulty();
+
+      if (old) {
+        // The names the fix recorded, against what `hydrate` worked out for a save without them (`reclaimCityNames`):
+        //  each city's name, against the civilization that founded it, and the next `City #n`.
+        const describe = (
+            names: { name: string; civilization: string | null }[],
+            counter: number
+          ): string =>
+            JSON.stringify([
+              names
+                .map(({ name, civilization }) => `${name}/${civilization}`)
+                .sort(),
+              counter,
+            ]),
+          cities = cityRegistryInstance.entries();
+
+        report.cityNamesFixed = `${cities.length > 0} ${
+          describe(
+            defaultGame.cityNames.taken().map((cityName) => ({
+              name: cityName.name(),
+              civilization: cityName.civilization()?.name ?? null,
+            })),
+            defaultGame.cityNames.counter()
+          ) ===
+          describe(
+            cities.map((city) => ({
+              name: city.name(),
+              civilization: (city.originalPlayer?.() ?? city.player())
+                .civilization()
+                .sourceClass().name,
+            })),
+            cities.reduce((highest, city) => {
+              const [, number] = city.name().match(/^City #(\d+)$/) ?? [];
+
+              return number ? Math.max(highest, Number(number) + 1) : highest;
+            }, 1)
+          )
+        }`;
+      }
 
       if (old) {
         // The advance it named `Religion` is known as `ReligionAdvance`, and a save made now names that.
@@ -348,9 +412,21 @@ if (mode === 'load') {
 
       if (old) {
         // Nobody is playing, so it's the easiest level, without asking.
-        await chooseDifficulty(defaultGame);
+        await repairGame(repairs, defaultGame);
 
         report.difficultyHeadless = difficulty();
+
+        // Saved again, it needs no fixing: but for its set, which only the worker records.
+        report.repairsResaved =
+          repairsNeeded(
+            JSON.parse(
+              JSON.stringify(
+                save(defaultGame, { name: 'load-suite', createdAt: 0 })
+              )
+            )
+          )
+            .filter((id) => id !== 'plugin-set')
+            .join(', ') || 'none';
 
         // With somebody playing, they're asked, with every level, easiest first.
         const human = new (class extends Client {
@@ -367,7 +443,7 @@ if (mode === 'load') {
         defaultGame.difficulty.unregister(...defaultGame.difficulty.entries());
         clientRegistryInstance.register(human);
 
-        await chooseDifficulty(defaultGame);
+        await gameRepairImplementations.difficulty(defaultGame, null);
 
         report.difficultyChosen = difficulty();
 
