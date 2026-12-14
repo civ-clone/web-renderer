@@ -3,7 +3,7 @@
 //  browser.
 //
 //   sets: { [id]: { plugins: string[], extends?: string, rules?: string, hidden?: boolean,
-//    tileset?: string | string[], original?: string } }
+//    tileset?: string | string[], original?: string, addOns?: string[] } }
 //   plugins: [{ name, dependencies: string[], conflicts: string[], importsOnly?: string[], addOn?: { id: string },
 //    when?: string[] }], every plugin installed
 //   dependenciesOf: (name) => string[] | null, any other installed package's, or null for one that isn't installed
@@ -34,6 +34,11 @@
 //  an add-on and a set, or between two add-ons. Which of those a game has depends on what is ticked, so that is worked
 //  out where the game is (`packages/worker-client/Plugins.ts`), from what is recorded here: what each waits for, and
 //  what each set and add-on brings, libraries included. Neither kind is "installed, but no set loads it".
+//
+// A set's **core add-ons** (`civ-clone.sets.<id>.addOns`, with those of the set it extends) are add-ons its rules are
+//  played with: a new game of the set has them ticked, and they can't be cleared, so a save records them as it does
+//  any add-on and loads as any other. Each must be an add-on offered for the set, and none may conflict with another.
+//  A set that has an add-on's package among its plugins has it built in instead, with nothing recorded.
 
 // Plugins are ordered and looked up by package name (#474), which today is always the package's folder name too: an
 //  aliased install whose name differs from its folder would sort differently from main's directory order.
@@ -128,28 +133,48 @@ const resolvePluginSets = (
         `set ${seen[seen.length - 1]} extends ${id}, which there isn't`
       );
 
-      return { roots: [], rules: undefined };
+      return { roots: [], rules: undefined, core: [] };
     }
 
     if (seen.includes(id)) {
       problems.push(`set ${id} extends itself`);
 
-      return { roots: [], rules: undefined };
+      return { roots: [], rules: undefined, core: [] };
     }
 
     const parent =
       set.extends === undefined
-        ? { roots: [], rules: undefined }
+        ? { roots: [], rules: undefined, core: [] }
         : named(set.extends, [...seen, id]);
+
+    if (
+      'addOns' in set &&
+      (!Array.isArray(set.addOns) ||
+        set.addOns.some((addOn) => typeof addOn !== 'string' || addOn === ''))
+    ) {
+      problems.push(
+        `set ${id} has \`addOns\` ${JSON.stringify(
+          set.addOns
+        )}, which isn't a list of add-on ids`
+      );
+    }
 
     return {
       roots: [...parent.roots, ...(set.plugins ?? [])],
       rules: set.rules ?? parent.rules,
+      core: [
+        ...parent.core,
+        ...(Array.isArray(set.addOns)
+          ? set.addOns.filter(
+              (addOn) => typeof addOn === 'string' && addOn !== ''
+            )
+          : []),
+      ],
     };
   };
 
   Object.keys(sets).forEach((id) => {
-    const { roots, rules } = named(id),
+    const { roots, rules, core } = named(id),
       { members, visited } = walk(roots);
 
     roots
@@ -250,6 +275,8 @@ const resolvePluginSets = (
         typeof sets[id].original === 'string' ? sets[id].original : null,
       // The libraries its walk passed through, which a `when` may name as it may a plugin.
       has: [...visited].filter((name) => !members.has(name)).sort(byName),
+      // Its core add-ons, by id: checked once the add-ons are known.
+      coreAddOns: [...new Set(core)].sort(),
     });
   });
 
@@ -612,6 +639,35 @@ const resolvePluginSets = (
         `${name} is installed, but no set loads it: add it to a set, or to \`excludes\``
       )
     );
+
+  // Each set's core add-ons: add-ons there are, offered for it, and that can be ticked together. Checked last, against
+  //  every conflict found above, including those that come through a plugin with a `when`.
+  resolved.forEach(({ id, coreAddOns }) => {
+    coreAddOns.forEach((core) => {
+      const addOn = addOns.find((candidate) => candidate.id === core);
+
+      if (addOn === undefined) {
+        problems.push(
+          `set ${id} has the core add-on ${core}, which isn't an add-on`
+        );
+      } else if (!addOn.sets.includes(id)) {
+        problems.push(
+          `set ${id} has the core add-on ${core}, which can't be added to it: it has it already, or has a plugin it conflicts with`
+        );
+      }
+
+      coreAddOns
+        .filter(
+          (other) =>
+            other > core && (addOn?.conflictsWith ?? []).includes(other)
+        )
+        .forEach((other) =>
+          problems.push(
+            `set ${id} has the core add-ons ${core} and ${other}, which can't be played together`
+          )
+        );
+    });
+  });
 
   return { sets: resolved, addOns, also, problems };
 };

@@ -114,6 +114,7 @@ i18next.addResources('en', 'default', {
   'GameOptions.zoom': 'Zoom',
   'GameOptions.zoom-value': '{{zoom}}×',
   'GameSetup.add-on-conflicts': 'Can’t be played with {{names, list}}.',
+  'GameSetup.add-on-core': 'Part of these rules.',
   'GameSetup.add-ons': 'Add-ons',
   'GameSetup.add-seat': 'Add a seat',
   'GameSetup.advanced': 'Advanced',

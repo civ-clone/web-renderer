@@ -577,7 +577,7 @@ const renderAddOns = ({ choice, switchTo }: SetupGame): HTMLElement[] => {
   list.className = 'rule-sets add-ons';
   list.setAttribute('aria-label', t('GameSetup.add-ons'));
   list.append(
-    ...addOns.map(({ id, ticked: on, conflictsWith }) => {
+    ...addOns.map(({ id, ticked: on, core = false, conflictsWith }) => {
       const row = document.createElement('li'),
         // The ticked add-ons it can't be played with, from either one's word.
         clashes = ticked
@@ -588,9 +588,10 @@ const renderAddOns = ({ choice, switchTo }: SetupGame): HTMLElement[] => {
                 other.conflictsWith.includes(id))
           )
           .map((other) => other.id),
+        // A core add-on is part of the rules: ticked, and not to be cleared.
         [control, wrapper] = input('checkbox', id, addOnName(id), {
-          checked: on,
-          disabled: clashes.length > 0,
+          checked: on || core,
+          disabled: core || clashes.length > 0,
         }),
         description = addOnDescription(id),
         lines: HTMLElement[] = [];
@@ -603,7 +604,19 @@ const renderAddOns = ({ choice, switchTo }: SetupGame): HTMLElement[] => {
         lines.push(identified(text('p', 'rule-set-description', description)));
       }
 
-      if (clashes.length > 0) {
+      if (core) {
+        lines.push(
+          identified(
+            text(
+              'p',
+              'rule-set-description rule-set-note',
+              t('GameSetup.add-on-core')
+            )
+          )
+        );
+      }
+
+      if (clashes.length > 0 && !core) {
         lines.push(
           identified(
             text(

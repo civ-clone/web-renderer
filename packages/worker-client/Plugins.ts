@@ -27,6 +27,11 @@ export type PluginSet = {
    *  setup offers the two as one game, with Original and Enhanced rules. Null for a set that is a game of its own.
    */
   original: string | null;
+  /**
+   * The add-ons its rules are played with (`civ-clone.sets.<id>.addOns`), by id: a new game of the set has them ticked,
+   *  and they can't be cleared. A save records them as it records any add-on.
+   */
+  coreAddOns: string[];
   /** Imports the set's plugins, which registers their rules: resolves once they are all in. Once is enough. */
   load: () => Promise<unknown>;
 };
@@ -107,6 +112,8 @@ export type PluginSetData = {
     original?: string | null;
     /** The libraries its plugins reach, which have no plugin entry of their own: a `when` may name one. */
     has?: string[];
+    /** The add-ons its rules are played with (`civ-clone.sets.<id>.addOns`), by id. */
+    coreAddOns?: string[];
     manifest: PluginManifest;
   }[];
   /** Each add-on (#1817): its package, everything that brings (in order), and the versions of those. */
@@ -179,6 +186,7 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
         original,
         manifest,
         has,
+        coreAddOns,
       }): PluginSet => {
         let loading: Promise<unknown> | null = null;
 
@@ -188,6 +196,7 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
           hidden: hidden === true,
           tilesets: Array.isArray(tilesets) ? [...tilesets] : [],
           original: typeof original === 'string' ? original : null,
+          coreAddOns: Array.isArray(coreAddOns) ? [...coreAddOns] : [],
           load: (): Promise<unknown> => {
             if (loading === null) {
               loading = importAll(id, [
@@ -219,8 +228,14 @@ export const pluginsFrom = (data: PluginSetData): Plugins => {
       throw new Error(`There are no ${JSON.stringify(setId)} rules here.`);
     }
 
+    // A new game of the set has its core add-ons, whatever else is ticked; a save has what it records.
     // A save's add-on that its set has had built in since is in the game anyway, as a plugin that came with it is.
-    const ids = [...new Set(chosen)]
+    const ids = [
+        ...new Set([
+          ...chosen,
+          ...(recorded === undefined ? details.coreAddOns ?? [] : []),
+        ]),
+      ]
         .filter(
           (id) =>
             recorded === undefined ||

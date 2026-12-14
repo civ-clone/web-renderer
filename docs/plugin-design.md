@@ -182,6 +182,18 @@ renaming an add-on's package doesn't change how the set's rules fall.
   other choices are kept where they still exist.
 - Once ticked, the add-on's own rule sets appear beneath its row, as any set's do.
 
+### Core add-ons
+
+A set can name add-ons its rules are played with (`civ-clone.sets.<id>.addOns`, with those of the set it extends):
+Civ4's or Civ5's paid unit upgrades, say, where Civ1's and Civ2's leave them to the player. Each stays an add-on rather
+than one of the set's plugins, so one package serves every set, and a game records it as it records any add-on:
+
+- the generator checks that each is an add-on offered for the set and that none conflicts with another, and records
+  them with the set (`coreAddOns`);
+- a new game of the set has them, whatever else is ticked. A save has exactly what it records, so a save made before a
+  set gained a core add-on still loads without it;
+- the setup shows each ticked and disabled, saying it's part of these rules.
+
 ### Tests and tools
 
 - A test-only add-on with its own tiny engine plugin lives under `tests/`. The generator takes extra package paths
