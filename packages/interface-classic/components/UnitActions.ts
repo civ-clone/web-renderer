@@ -11,6 +11,7 @@ import {
 } from '@civ-clone/ui-hud/lib/unitActionPrompts';
 import { t } from 'i18next';
 import {
+  actionLabel,
   buttonActions,
   isNeighbourOrder,
 } from '@civ-clone/ui-client/lib/unitActions';
@@ -69,7 +70,13 @@ export class UnitActions extends Element {
         unit?.player?.civilization?._,
         // The target too: a unit that moved keeps the same actions, aimed at its new tile.
         // And what each offers to choose from (M2b): a pillage's improvements change with the square.
-        actions.map((action) => [action._, action.to?.id, action.targets]),
+        // And its label: an action can say what it costs, or what it makes of the unit (`actionLabel`).
+        actions.map((action) => [
+          action._,
+          action.to?.id,
+          action.targets,
+          actionLabel(action),
+        ]),
         layers.map((actionLayers) =>
           actionLayers.map((layer) =>
             layer.type === 'unit'
@@ -93,10 +100,7 @@ export class UnitActions extends Element {
     }
 
     actions.forEach((action, index) => {
-      const name = t(`Action.${nameOf(action)}.name`, {
-          defaultValue: nameOf(action),
-          ns: 'unit',
-        }),
+      const name = actionLabel(action),
         key = keyForAction(nameOf(action)),
         button = s<HTMLButtonElement>(
           `<button type="button" class="btn-bare unit-action ${action._}"><canvas width="16" height="16"></canvas></button>`

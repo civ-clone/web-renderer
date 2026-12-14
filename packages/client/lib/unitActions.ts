@@ -1,5 +1,6 @@
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
+import { t } from 'i18next';
 
 // A unit's actions arrive only for the unit the UI has made active (#323): the worker leaves them out of every other
 //  unit, as working them out for all of a late game's units made each move's patch megabytes. These read them for the
@@ -14,6 +15,27 @@ export const nameOf = (action: UnitAction): string =>
   action._ === 'Overruled'
     ? (action as UnitAction & { action: UnitAction }).action._
     : action._;
+
+/**
+ * What `action`'s button, tooltip and menu entry say, as text, not markup. An action that carries values of its own (a
+ *  plugin's price, a target) can say them through `Action.<name>.label` in the `unit` namespace, given the action (what
+ *  was asked for, for one a Senate overrules) as `action`: `"Upgrade to $t(unit:{{action.target._}}.name) ({{action.cost}}
+ *  gold)"`. Without one, it's the action's name, `Action.<name>.name`, which is what lists of orders with no action in
+ *  hand (How to play, a choice of tiles) still say.
+ */
+export const actionLabel = (action: UnitAction): string => {
+  const name = nameOf(action),
+    options = { ns: 'unit', interpolation: { escapeValue: false } };
+
+  return t(`Action.${name}.label`, {
+    ...options,
+    action:
+      action._ === 'Overruled'
+        ? (action as UnitAction & { action: UnitAction }).action
+        : action,
+    defaultValue: t(`Action.${name}.name`, { ...options, defaultValue: name }),
+  });
+};
 
 /**
  * The long-range orders the rules give the unit now (`actionTargets`: Civ2's Paradrop and Airlift, M2b), by name. The

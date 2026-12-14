@@ -98,12 +98,14 @@ export class PopupMenu extends Element {
     }
 
     this.append(
-      ...actions.map(({ action, label }) =>
-        this.#item(
-          s(`<button class="btn-bare" role="menuitem">${label}</button>`),
-          () => action(this)
-        )
-      ),
+      ...actions.map(({ action, label }) => {
+        const button = s(`<button class="btn-bare" role="menuitem"></button>`);
+
+        // As text: a label can carry what a plugin or another player named, such as a city's name.
+        button.textContent = label;
+
+        return this.#item(button, () => action(this));
+      }),
       this.#item(
         s(
           `<button class="btn-bare close" role="menuitem" aria-label="${t(

@@ -9,6 +9,7 @@ import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindo
 import { ChoiceList, openChoice } from '../components/choiceList';
 import Window from '@civ-clone/ui-component-window/Window';
 import { nameOf, neighbourOrders } from '@civ-clone/ui-client/lib/unitActions';
+import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import { t } from 'i18next';
 
 // The windows a unit action can need before it's sent: a sneak attack's confirmation, an attack with part of a move
@@ -17,6 +18,42 @@ import { t } from 'i18next';
 //  action menu.
 
 type Perform = (action: UnitAction) => void;
+
+/** What a unit action's own window is given: the unit, the action, the unit's other actions there, and what sends it. */
+export type UnitActionPromptContext = {
+  unit: UnitData;
+  action: UnitAction;
+  actionsOnTile: UnitAction[];
+  /** Sends the action, or another of `actionsOnTile`, through the rest of the windows an action can need. */
+  perform: Perform;
+};
+
+/** A window a unit action opens before it's sent: a price to confirm, say. It sends the action only once agreed. */
+export type UnitActionPrompt = {
+  prompt: (context: UnitActionPromptContext) => void;
+};
+
+/**
+ * The windows unit actions open before they're sent, by the action's name (#166): `performWithPrompts` opens the
+ *  action's own, where it has one, in place of sending it. The bribe window is one; a game's plugin adds its own
+ *  (`scope.register(unitActionPrompts, name, { prompt })`). The actions with windows of their own here (an incitement,
+ *  a nuclear device, a treaty broken, a sneak or undeclared attack, and a Senate's `Overruled`) can't be given another:
+ *  registering one of their names is refused (`reservedPromptNames`).
+ */
+export const unitActionPrompts = new Registry<UnitActionPrompt>(
+  'unit action prompt',
+  (entry, name): void => {
+    if (reservedPromptNames().includes(name)) {
+      throw new Error(`${name} has its own window, which can't be replaced.`);
+    }
+
+    if (
+      typeof (entry as Partial<UnitActionPrompt> | null)?.prompt !== 'function'
+    ) {
+      throw new TypeError(`${name} must have a prompt function.`);
+    }
+  }
+);
 
 export type CostedAction = UnitAction & { cost: number };
 
@@ -78,6 +115,15 @@ const sneakActions = [
     ['incite-revolt', inciteActions],
     ['meet-with-leader', ['MeetWithLeader']],
   ];
+
+/** The names of the actions whose windows are built in here, ahead of the registry: none can be registered. */
+export const reservedPromptNames = (): string[] => [
+  ...inciteActions,
+  'PlantNuclearDevice',
+  ...treatyActions,
+  ...sneakActions,
+  'Overruled',
+];
 
 const civilization = (
   player: { civilization: { _: string } },
@@ -354,6 +400,11 @@ const bribeWindow = (
   );
 };
 
+unitActionPrompts.register('BribeUnit', {
+  prompt: ({ unit, action, perform }): void =>
+    bribeWindow(action as CostedAction, goldOf(unit.player), perform),
+});
+
 // Sends an attack with less than a full move left only once the player says so, as Civ1 and Civ2 ask: the engine
 //  scales the attack by the moves left. Anything else, and an `Overruled` sneak attack (which attacks nobody), is
 //  sent as it is. A GoTo never attacks (it stops short, #357), so only an order the player gives comes through here.
@@ -450,7 +501,8 @@ const chooseTarget =
 
 /**
  * Sends `action`, after whatever window it needs: a confirmation for anything that would break a peace treaty, the
- * incite window for inciting or subverting, the bribe window for a bribe, and a confirmation for an attack with part of
+ * incite window for inciting or subverting, an action's own window (`unitActionPrompts`: the bribe window for a bribe, and
+ * a plugin's), and a confirmation for an attack with part of
  * a move left (after the treaty's, for a sneak attack). `actionsOnTile` are all the unit's actions
  * for the same tile, which the incite window needs to offer subverting.
  */
@@ -494,8 +546,15 @@ export const performWithPrompts = (
     return;
   }
 
-  if (action._ === 'BribeUnit') {
-    bribeWindow(action as CostedAction, goldOf(unit.player), perform);
+  const own = unitActionPrompts.get(action._);
+
+  if (own !== undefined) {
+    try {
+      own.prompt({ unit, action, actionsOnTile, perform });
+    } catch (error) {
+      // Nothing is sent: an action that wanted asking about isn't done without it.
+      console.error(`${action._}'s window failed to open:`, error);
+    }
 
     return;
   }

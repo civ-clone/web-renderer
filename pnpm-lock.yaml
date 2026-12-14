@@ -2667,8 +2667,8 @@ packages:
   '@civ-clone/base-unit-type-worker@0.1.0':
     resolution: {integrity: sha512-JXbhNicdFLpDZH6CgGgiPD09r4v2uuMtWEPxZL76hSInoCH8TYuzhCGplKMICQpAoAkNIuRQg7+hrOgyW0xkfw==}
 
-  '@civ-clone/base-unit-upgrade@0.2.0':
-    resolution: {integrity: sha512-uUzrqie+JZrhq+tbXDjXUHRsISX1qBe07rC5Ys56qrxnVTk7MjeNcG4A2KcTo/pybAaJxp3iaApFG1vSx2Oj7Q==}
+  '@civ-clone/base-unit-upgrade@0.2.1':
+    resolution: {integrity: sha512-QlTp/mcF8xGHy0kXU4xyxKn52k2xIdnEiI9SnRfOma5GONn27wDyUMRTQpd2cQEyevtUUeXizWgMq3s8XKy+Cw==}
 
   '@civ-clone/base-unit-veteran-promotion@0.1.0':
     resolution: {integrity: sha512-aMnOileIO+XhxQOpstWKoTksq8p6WhZRWkft5xT8RjBf46UFA6xt6ohFQrzQrrs0ix1ifc1adM1tDgI/QM2+lA==}
@@ -6850,7 +6850,7 @@ snapshots:
     dependencies:
       '@civ-clone/base-unit-type-land': 0.1.0
 
-  '@civ-clone/base-unit-upgrade@0.2.0':
+  '@civ-clone/base-unit-upgrade@0.2.1':
     dependencies:
       '@civ-clone/base-unit-role': 0.1.1
       '@civ-clone/base-wonder': 0.1.3
@@ -9128,7 +9128,7 @@ snapshots:
       '@civ-clone/base-unit-type-land': 0.1.0
       '@civ-clone/base-unit-type-naval': 0.1.0
       '@civ-clone/base-unit-type-naval-transport': 0.1.3
-      '@civ-clone/base-unit-upgrade': 0.2.0
+      '@civ-clone/base-unit-upgrade': 0.2.1
       '@civ-clone/base-unit-veteran-promotion': 0.1.0
       '@civ-clone/base-unit-warrior': 0.1.0
       '@civ-clone/base-unit-yield': 0.1.1
@@ -9199,7 +9199,7 @@ snapshots:
       '@civ-clone/base-unit-improvement-veteran': 0.1.0
       '@civ-clone/base-unit-trait-coast-bound': 0.1.0
       '@civ-clone/base-unit-type-naval': 0.1.0
-      '@civ-clone/base-unit-upgrade': 0.2.0
+      '@civ-clone/base-unit-upgrade': 0.2.1
       '@civ-clone/base-unit-veteran-promotion': 0.1.0
       '@civ-clone/base-wonder': 0.1.3
       '@civ-clone/base-wonder-adamsmithstradingcompany': 0.1.0
