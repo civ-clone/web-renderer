@@ -13,7 +13,7 @@ import Engine from '@civ-clone/core-engine/Engine';
 import PlayerTile from '@civ-clone/core-player-world/PlayerTile';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
-import TransferObject from '../TransferObject';
+import TransferObject, { StartHelp } from '../TransferObject';
 import { TransportHandledAction } from '@civ-clone/ui-protocol/Transport';
 import { TransportDisposer } from '@civ-clone/core-data-client/Transport';
 import Unit from '@civ-clone/core-unit/Unit';
@@ -62,6 +62,7 @@ export class TurnHandover {
   // The listener of the turn under way, which acts on each `action`, for `dispose`.
   #listener: ((...args: any[]) => Promise<void>) | null = null;
   #sentInitialData: boolean = false;
+  #startHelp: StartHelp | null = null;
   // Hands what is left of a turn being played by hand to automation's computer player, while there is such a turn.
   #playOut: (() => void) | null = null;
 
@@ -140,6 +141,11 @@ export class TurnHandover {
     );
   }
 
+  // What our poor start was given as the game was set up (#1781), which goes with the game for the welcome to say.
+  startHelped(help: StartHelp): void {
+    this.#startHelp = help;
+  }
+
   sendInitialData(): void {
     // Through the visibility filter, as every patch is. Sent as it was, `toPlainObject` was called on it with no filter, so
     //  every other player went out in full, and with them their `world`: every tile each civilization knows. Reached from
@@ -156,7 +162,8 @@ export class TurnHandover {
         this.#context.turn,
         this.#context.year,
         this.#context.difficulties.entries()[0] ?? null,
-        gameUiPackages()
+        gameUiPackages(),
+        this.#startHelp
       ).toPlainObject((object: any) =>
         object === payload ? object : filter(object)
       )

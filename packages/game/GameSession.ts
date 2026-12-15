@@ -84,6 +84,7 @@ import {
 import { mapTileset } from '@civ-clone/ui-assets/lib/tilesets';
 import { setCursor, setTilesetSizes } from './app/assets';
 import { hideTooltip } from '@civ-clone/ui-component-tooltip/Tooltip';
+import startHelpKey from './lib/startHelpKey';
 import { returnToMainMenu } from '@civ-clone/ui-client/lib/mainMenu';
 
 // One game, from its first `gameData` (#344): the welcome, the map, the active unit, the panels, the menu, the debug
@@ -390,29 +391,42 @@ export class GameSession {
     // Only for a new game: "you have risen" is an introduction, and a
     // loaded game has already had one. A watched game is nobody's to be welcomed to.
     if (this.#deps.pendingSave === null && !this.#observing) {
-      const welcome = new NotificationWindow(
-        'Welcome',
-        s(
-          `<div class="welcome">
+      const advanceName = (advance: string): string =>
+          t(`${advance}.name`, {
+            defaultValue: advance,
+            ns: 'science',
+          }),
+        // What a poor start was given (#1781), said here as v474.05 says it on its opening screen ("Skills:"): a second
+        //  Settlers, advances, or both. Nothing for a start that needed no help.
+        startHelp = gameState.data().startHelp,
+        helped =
+          startHelp === undefined
+            ? ''
+            : `<p>${t(startHelpKey(startHelp), {
+                advances: startHelp.advances.map(advanceName),
+              })}</p>`,
+        welcome = new NotificationWindow(
+          'Welcome',
+          s(
+            `<div class="welcome">
 <p>${t('Welcome.you-have-risen', {
-            player: gameState.data().player,
-          })}</p>
+              player: gameState.data().player,
+            })}</p>
 <p>${t('Welcome.your-people-have-knowledge-of', {
-            advances: [
-              'Irrigation',
-              'Mining',
-              'Roads',
-              ...gameState.data().player.research.complete.map((advance) =>
-                t(`${advance._}.name`, {
-                  defaultValue: advance._,
-                  ns: 'science',
-                })
-              ),
-            ],
-          })}</p>
+              advances: [
+                'Irrigation',
+                'Mining',
+                'Roads',
+                ...gameState
+                  .data()
+                  .player.research.complete.map((advance) =>
+                    advanceName(advance._)
+                  ),
+              ],
+            })}</p>${helped}
 </div>`
-        )
-      );
+          )
+        );
 
       // The civilization's own theme, as Civ1 plays it over the welcome, faded as it closes (#126).
       sounds?.newGame();

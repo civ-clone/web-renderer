@@ -75,45 +75,6 @@ export const addFormatters = (i18nInstance: i18n): void => {
       return escapeValue ? escapeHtml(name) : name;
     }
   );
-
-  // `advanceList` names each advance in a list of type names, `{{- advances, advanceList}}`, and joins them as the
-  //  language joins a list (en-GB's "Alphabet, Bronze Working and Pottery"), for the help a poor start was given (#1781). As
-  //  `cityName` does, it reads the resources rather than calling `t()`, and a name it doesn't have is escaped.
-  i18nInstance.services.formatter?.add(
-    'advanceList',
-    (
-      value: string[],
-      lng: string | undefined,
-      options: { interpolation?: { escapeValue?: boolean } }
-    ): string => {
-      const languages: readonly string[] = lng
-          ? i18nInstance.services.languageUtils.toResolveHierarchy(lng)
-          : i18nInstance.languages,
-        escapeValue =
-          options.interpolation?.escapeValue ??
-          i18nInstance.options.interpolation?.escapeValue ??
-          true,
-        nameOf = (advance: string): string => {
-          for (const language of languages) {
-            const name = i18nInstance.getResource(
-              language,
-              'science',
-              `${advance}.name`
-            );
-
-            if (typeof name === 'string') {
-              return name;
-            }
-          }
-
-          return escapeValue ? escapeHtml(advance) : advance;
-        };
-
-      return new Intl.ListFormat(lng ?? i18nInstance.language, {
-        type: 'conjunction',
-      }).format(value.map(nameOf));
-    }
-  );
 };
 
 export default addFormatters;

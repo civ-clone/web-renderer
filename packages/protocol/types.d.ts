@@ -497,6 +497,9 @@ export interface GameData extends EntityInstance {
   turn: Yield;
   // The UI packages the game has (#1823), whose page parts the page starts: left out by a worker from before them.
   uiPackages?: string[];
+  // What the player's poor start was given as the game was set up (#1781): a second Settlers, and the advances by
+  //  class name. Left out for a start that needed no help.
+  startHelp?: { settlers: boolean; advances: string[] };
   year: Yield;
 }
 

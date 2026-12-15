@@ -363,6 +363,34 @@ const expect = (description: string, actual: string, expected: string) => {
     )
   );
 
+  // What a poor start was given, in the welcome (#1781): the advances come named, and are listed as the language
+  //  lists them.
+  (
+    [
+      [
+        'settlers',
+        [],
+        'To make up for a poor start, you have been given a second Settlers unit.',
+      ],
+      [
+        'advances',
+        ['Alphabet'],
+        'To make up for a poor start, you have been given knowledge of Alphabet.',
+      ],
+      [
+        'both',
+        ['Alphabet', 'Bronze Working', 'Pottery'],
+        'To make up for a poor start, you have been given a second Settlers unit, and knowledge of Alphabet, Bronze Working and Pottery.',
+      ],
+    ] as [string, string[], string][]
+  ).forEach(([kind, advances, expected]) =>
+    expect(
+      `Welcome.start-helped.${kind}`,
+      t(`Welcome.start-helped.${kind}`, { advances, lng: 'en-GB' }),
+      expected
+    )
+  );
+
   const aztec = gamePlayer(new Aztec()),
     sioux = gamePlayer(new WorldCivilizations.Sioux()),
     barbarians = gamePlayer(new Barbarian());

@@ -25,6 +25,7 @@ import { DataPatch } from '@civ-clone/ui-protocol/types';
 import i18next from 'i18next';
 import ActiveUnitController from '@civ-clone/ui-game/ActiveUnitController';
 import GameSession from '@civ-clone/ui-game/GameSession';
+import startHelpKey from '@civ-clone/ui-game/lib/startHelpKey';
 import {
   observerCityOpener,
   playerCityOpener,
@@ -284,6 +285,9 @@ const run = async (): Promise<void> => {
           Welcome: {
             'you-have-risen': 'You have risen',
             'your-people-have-knowledge-of': 'Knowledge of {{advances}}',
+            'start-helped': {
+              both: 'Settlers and {{advances}}',
+            },
           },
         },
       },
@@ -368,6 +372,11 @@ const run = async (): Promise<void> => {
   (firstMap.hierarchy as PlainObject).uiPackages = [
     '@civ-clone/ui-session-test',
   ];
+  // What a poor start was given (#1781), which the welcome says.
+  (firstMap.hierarchy as PlainObject).startHelp = {
+    settlers: true,
+    advances: ['Alphabet', 'Pottery'],
+  };
 
   session.start(firstMap);
 
@@ -430,8 +439,27 @@ const run = async (): Promise<void> => {
   );
   expect(
     'the welcome lists the starting advances and the ones the player has',
-    document.querySelector('.welcome p:last-child')?.textContent,
+    document.querySelector('.welcome p:nth-child(2)')?.textContent,
     'Knowledge of Irrigation,Mining,Roads,Alphabet'
+  );
+  // The line each kind of help is given (#1781).
+  expect(
+    'a second Settlers, advances, or both',
+    [
+      { settlers: true, advances: [] },
+      { settlers: false, advances: ['Alphabet'] },
+      { settlers: true, advances: ['Alphabet'] },
+    ].map(startHelpKey),
+    [
+      'Welcome.start-helped.settlers',
+      'Welcome.start-helped.advances',
+      'Welcome.start-helped.both',
+    ]
+  );
+  expect(
+    'and what a poor start was given (#1781)',
+    document.querySelector('.welcome p:nth-child(3)')?.textContent,
+    'Settlers and Alphabet,Pottery'
   );
   expect(
     'the game menu is built',

@@ -59,14 +59,17 @@ type Report = {
   rules: { startingAdvances: boolean | null; handicap: boolean | null };
   // The turn each advance was given on: 0, which is how the client knows not to tell them as discoveries.
   turns: number[];
-  // The start-helped notices sent to the person's client, by key (#1781).
-  notices: string[];
+  // What each game sent to the person's page said their start was given, for the welcome (#1781): `null` where it
+  //  said nothing.
+  welcome: ({ settlers: boolean; advances: string[] } | null)[];
   // Each civilization as the game started, in the order seated.
   players: {
     // Whether this is the person's civilization, whose client is told on this transport.
     local: boolean;
     // What the game said it was given (`player:start-helped`, #1781): `null` if it said nothing.
     helped: { settlers: boolean; advances: number } | null;
+    // The advances it was given, by class name, as the welcome is sent them.
+    helpedAdvances: string[];
     units: string[];
     advances: number;
     startingAdvances: number;
@@ -78,8 +81,9 @@ const scenarioIndex = process.argv.indexOf('--scenario'),
   scenario = scenarioIndex === -1 ? null : process.argv[scenarioIndex + 1];
 
 const play = ({ set, ruleSets }: Setup): void => {
-  const notices: string[] = [],
-    helped = new Map<Player, { settlers: boolean; advances: number }>();
+  const welcome: Report['welcome'] = [],
+    helped = new Map<Player, { settlers: boolean; advances: number }>(),
+    helpedAdvances = new Map<Player, string[]>();
 
   const receivers = new Map<string, (data: any, meta?: any) => void>(),
     transport: any = {
@@ -91,15 +95,12 @@ const play = ({ set, ruleSets }: Setup): void => {
       receiveOnce: () => () => {},
       reply: () => {},
       request: () => new Promise(() => {}),
-      // A notification goes as a plain object graph, `{ hierarchy, objects }`.
+      // The game goes as a plain object graph, `{ hierarchy, objects }`.
       send: (channel: string, data: any) => {
-        const key = data?.objects?.[data?.hierarchy?.['#ref']]?.key;
-
-        if (
-          channel === 'gameNotification' &&
-          String(key).startsWith('Player.start-helped')
-        ) {
-          notices.push(key);
+        if (channel === 'gameData') {
+          welcome.push(
+            data?.objects?.[data?.hierarchy?.['#ref']]?.startHelp ?? null
+          );
         }
       },
     },
@@ -123,6 +124,10 @@ const play = ({ set, ruleSets }: Setup): void => {
     'player:start-helped',
     (player: Player, settlers: boolean, advances: unknown[]): void => {
       helped.set(player, { settlers, advances: advances.length });
+      helpedAdvances.set(
+        player,
+        advances.map((AdvanceType: any) => AdvanceType.name)
+      );
     }
   );
 
@@ -144,7 +149,7 @@ const play = ({ set, ruleSets }: Setup): void => {
       report: Report = {
         // As they were when the game started: the report goes later.
         turns: [...turns],
-        notices,
+        welcome,
         rules: {
           startingAdvances: enabled(STARTING_ADVANCES_RULE),
           handicap: enabled(START_HANDICAP_RULE),
@@ -157,6 +162,7 @@ const play = ({ set, ruleSets }: Setup): void => {
               .getBy('player', player)
               .some((client) => client instanceof DataTransferClient),
             helped: helped.get(player) ?? null,
+            helpedAdvances: helpedAdvances.get(player) ?? [],
             units: unitRegistryInstance
               .getByPlayer(player)
               .map((unit) => unit.sourceClass().name),
@@ -167,8 +173,8 @@ const play = ({ set, ruleSets }: Setup): void => {
         }),
       };
 
-    // The notices wait for the person's first turn to be handed over (`Client/TurnHandover.ts`), so the report goes
-    //  once that turn is over, with the civilizations as they were when the game started.
+    // The game goes to the person's page as their first turn is handed over (`Client/TurnHandover.ts`), so the report
+    //  goes once that turn is over, with the civilizations as they were when the game started.
     const local = players.find((player: Player): boolean =>
       clientRegistryInstance
         .getBy('player', player)
@@ -287,8 +293,8 @@ if (scenario !== null) {
     );
     expect(
       'enhanced: nobody is told of help, as nobody is given any',
-      [report.players.map(({ helped }) => helped), report.notices],
-      [report.players.map(() => null), []]
+      [report.players.map(({ helped }) => helped), report.welcome],
+      [report.players.map(() => null), [null]]
     );
     expect(
       'enhanced: and somebody has one, in this game',
@@ -370,19 +376,19 @@ if (scenario !== null) {
       1
     );
     expect(
-      `${name}: and the person is told of their own help, once`,
-      report.notices,
-      told[local] === null
-        ? []
-        : [
-            `Player.start-helped.${
-              !told[local]!.settlers
-                ? 'advances'
-                : told[local]!.advances > 0
-                ? 'both'
-                : 'settlers'
-            }`,
-          ]
+      `${name}: and the game sent to the person's page says what their own start was given, for the welcome`,
+      report.welcome.map((help) =>
+        help === null
+          ? null
+          : {
+              settlers: help.settlers,
+              advances: help.advances.length,
+              named:
+                JSON.stringify(help.advances) ===
+                JSON.stringify(report.players[local].helpedAdvances),
+            }
+      ),
+      [told[local] === null ? null : { ...told[local], named: true }]
     );
 
     if (name === 'farBehind') {

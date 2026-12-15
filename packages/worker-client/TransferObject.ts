@@ -4,12 +4,16 @@ import Player from '@civ-clone/core-player/Player';
 import Turn from '@civ-clone/core-turn-based-game/Turn';
 import Year from '@civ-clone/core-game-year/Year';
 
+// What a poor start was given as the game was set up (#1781): a second Settlers, and the advances by class name.
+export type StartHelp = { settlers: boolean; advances: string[] };
+
 export class TransferObject extends DataObject {
   #difficulty: GameDifficulty | null;
   #player: Player;
   #turn: Turn;
   #year: Year;
   #uiPackages: string[];
+  #startHelp: StartHelp | null;
 
   constructor(
     player: Player,
@@ -17,7 +21,9 @@ export class TransferObject extends DataObject {
     year: Year,
     difficulty: GameDifficulty | null = null,
     // The UI packages the game has (#1823), whose page parts the page starts.
-    uiPackages: string[] = []
+    uiPackages: string[] = [],
+    // What the player's poor start was given (#1781), which the welcome says.
+    startHelp: StartHelp | null = null
   ) {
     super();
 
@@ -26,12 +32,18 @@ export class TransferObject extends DataObject {
     this.#turn = turn;
     this.#year = year;
     this.#uiPackages = [...uiPackages];
+    this.#startHelp = startHelp;
 
     this.addKey('difficulty', 'player', 'turn', 'year');
 
     // Sent only when there are some, so a game with none sends what it always has.
     if (this.#uiPackages.length > 0) {
       this.addKey('uiPackages');
+    }
+
+    // Likewise, only for a start that was helped.
+    if (this.#startHelp !== null) {
+      this.addKey('startHelp');
     }
   }
 
@@ -41,6 +53,10 @@ export class TransferObject extends DataObject {
 
   player() {
     return this.#player;
+  }
+
+  startHelp(): StartHelp | null {
+    return this.#startHelp;
   }
 
   turn(): Turn {
