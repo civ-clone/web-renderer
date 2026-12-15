@@ -12,6 +12,7 @@
 // Must stay first: it seeds the engine's random source before any engine module evaluates.
 import './lib/seed';
 
+import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
 import Game from '@civ-clone/ui-worker-client/Game';
 import Player from '@civ-clone/core-player/Player';
 import World from '@civ-clone/core-world/World';
@@ -20,6 +21,7 @@ import { instance as engine } from '@civ-clone/core-engine/Engine';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
+import { instance as clientRegistryInstance } from '@civ-clone/core-client/ClientRegistry';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
 import { RANDOM_STARTING_ADVANCES } from '@civ-clone/civ1-enhanced/RuleSets';
@@ -57,8 +59,14 @@ type Report = {
   rules: { startingAdvances: boolean | null; handicap: boolean | null };
   // The turn each advance was given on: 0, which is how the client knows not to tell them as discoveries.
   turns: number[];
+  // The start-helped notices sent to the person's client, by key (#1781).
+  notices: string[];
   // Each civilization as the game started, in the order seated.
   players: {
+    // Whether this is the person's civilization, whose client is told on this transport.
+    local: boolean;
+    // What the game said it was given (`player:start-helped`, #1781): `null` if it said nothing.
+    helped: { settlers: boolean; advances: number } | null;
     units: string[];
     advances: number;
     startingAdvances: number;
@@ -70,6 +78,9 @@ const scenarioIndex = process.argv.indexOf('--scenario'),
   scenario = scenarioIndex === -1 ? null : process.argv[scenarioIndex + 1];
 
 const play = ({ set, ruleSets }: Setup): void => {
+  const notices: string[] = [],
+    helped = new Map<Player, { settlers: boolean; advances: number }>();
+
   const receivers = new Map<string, (data: any, meta?: any) => void>(),
     transport: any = {
       receive: (channel: string, handler: (data: any) => void) => {
@@ -80,7 +91,17 @@ const play = ({ set, ruleSets }: Setup): void => {
       receiveOnce: () => () => {},
       reply: () => {},
       request: () => new Promise(() => {}),
-      send: () => {},
+      // A notification goes as a plain object graph, `{ hierarchy, objects }`.
+      send: (channel: string, data: any) => {
+        const key = data?.objects?.[data?.hierarchy?.['#ref']]?.key;
+
+        if (
+          channel === 'gameNotification' &&
+          String(key).startsWith('Player.start-helped')
+        ) {
+          notices.push(key);
+        }
+      },
     },
     enabled = (id: string): boolean | null =>
       ruleRegistryInstance.getById(id)?.enabled() ?? null;
@@ -98,6 +119,13 @@ const play = ({ set, ruleSets }: Setup): void => {
     turns.push(turnInstance.value());
   });
 
+  engine.on(
+    'player:start-helped',
+    (player: Player, settlers: boolean, advances: unknown[]): void => {
+      helped.set(player, { settlers, advances: advances.length });
+    }
+  );
+
   engine.on('world:built', (built: World): void => {
     world = built;
   });
@@ -114,7 +142,9 @@ const play = ({ set, ruleSets }: Setup): void => {
         world!.landMasses()
       ),
       report: Report = {
-        turns,
+        // As they were when the game started: the report goes later.
+        turns: [...turns],
+        notices,
         rules: {
           startingAdvances: enabled(STARTING_ADVANCES_RULE),
           handicap: enabled(START_HANDICAP_RULE),
@@ -123,6 +153,10 @@ const play = ({ set, ruleSets }: Setup): void => {
           const research = playerResearchRegistryInstance.getByPlayer(player);
 
           return {
+            local: clientRegistryInstance
+              .getBy('player', player)
+              .some((client) => client instanceof DataTransferClient),
+            helped: helped.get(player) ?? null,
             units: unitRegistryInstance
               .getByPlayer(player)
               .map((unit) => unit.sourceClass().name),
@@ -133,8 +167,22 @@ const play = ({ set, ruleSets }: Setup): void => {
         }),
       };
 
-    process.stdout.write(JSON.stringify(report) + '\n');
-    process.exit(0);
+    // The notices wait for the person's first turn to be handed over (`Client/TurnHandover.ts`), so the report goes
+    //  once that turn is over, with the civilizations as they were when the game started.
+    const local = players.find((player: Player): boolean =>
+      clientRegistryInstance
+        .getBy('player', player)
+        .some((client) => client instanceof DataTransferClient)
+    );
+
+    engine.on('player:turn-end', (player: Player): void => {
+      if (player !== local) {
+        return;
+      }
+
+      process.stdout.write(JSON.stringify(report) + '\n');
+      process.exit(0);
+    });
   });
 
   receivers.get('setOption')!({ name: 'automateLocalPlayer', value: true });
@@ -238,6 +286,11 @@ if (scenario !== null) {
       true
     );
     expect(
+      'enhanced: nobody is told of help, as nobody is given any',
+      [report.players.map(({ helped }) => helped), report.notices],
+      [report.players.map(() => null), []]
+    );
+    expect(
       'enhanced: and somebody has one, in this game',
       report.players.some(({ advances }) => advances > 0),
       true
@@ -296,6 +349,40 @@ if (scenario !== null) {
         report.players.some(({ advances }) => advances > 0),
       ],
       [true, true]
+    );
+
+    // What the game says it gave, and what the person is told of their own (#1781).
+    const told = owed.map(({ units, advances }) =>
+        units.length === 2 || advances > 0
+          ? { settlers: units.length === 2, advances }
+          : null
+      ),
+      local = report.players.findIndex(({ local }) => local);
+
+    expect(
+      `${name}: each civilization helped is said to be, with what it was given`,
+      report.players.map(({ helped }) => helped),
+      told
+    );
+    expect(
+      `${name}: one civilization is the person's`,
+      report.players.filter(({ local }) => local).length,
+      1
+    );
+    expect(
+      `${name}: and the person is told of their own help, once`,
+      report.notices,
+      told[local] === null
+        ? []
+        : [
+            `Player.start-helped.${
+              !told[local]!.settlers
+                ? 'advances'
+                : told[local]!.advances > 0
+                ? 'both'
+                : 'settlers'
+            }`,
+          ]
     );
 
     if (name === 'farBehind') {
