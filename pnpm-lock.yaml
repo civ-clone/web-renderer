@@ -195,7 +195,7 @@ importers:
         version: https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
       '@civ-clone/civ1-diplomacy':
         specifier: github:civ-clone/civ1-diplomacy
-        version: https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/798e09420c4cac8ec4b6174450b6b5e91b7e6d4a
+        version: https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/11a323958611f3dca2c3d459b8f8bf0f952eecee
       '@civ-clone/civ1-earth-generator':
         specifier: github:civ-clone/civ1-earth-generator#d85579c06d0779a2eb5ccae2ae0c7a7c4d76fb20
         version: https://codeload.github.com/civ-clone/civ1-earth-generator/tar.gz/d85579c06d0779a2eb5ccae2ae0c7a7c4d76fb20
@@ -2847,9 +2847,9 @@ packages:
     resolution: {gitHosted: true, tarball: https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b}
     version: 0.1.1
 
-  '@civ-clone/civ1-diplomacy@https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/798e09420c4cac8ec4b6174450b6b5e91b7e6d4a':
-    resolution: {gitHosted: true, integrity: sha512-GnBhIPmUNe/argeqZfYurdLbD3SBVzT/I4idP18Gyyou0YpbN2791oJSkpcNR1nlm42Jjsiuus7GrFuPk45NtQ==, tarball: https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/798e09420c4cac8ec4b6174450b6b5e91b7e6d4a}
-    version: 0.1.24
+  '@civ-clone/civ1-diplomacy@https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/11a323958611f3dca2c3d459b8f8bf0f952eecee':
+    resolution: {gitHosted: true, integrity: sha512-IvpqZ38kV+qWmm4nw9slVC9fM1N7VAzeLTlswe/S6FgxfozOKzNHQv/tk3I9LvUfWfQrTQXvVXsEIxeTLxBT7A==, tarball: https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/11a323958611f3dca2c3d459b8f8bf0f952eecee}
+    version: 0.1.25
 
   '@civ-clone/civ1-earth-generator@https://codeload.github.com/civ-clone/civ1-earth-generator/tar.gz/d85579c06d0779a2eb5ccae2ae0c7a7c4d76fb20':
     resolution: {gitHosted: true, integrity: sha512-iKzChqxHXl0dXZK1q7n6MdvIdyBahKqNax4OZ/Tov/+4Leot6yK4BYd0cKLJNwUf52HKs5gM+8T6qUynNWtgSw==, tarball: https://codeload.github.com/civ-clone/civ1-earth-generator/tar.gz/d85579c06d0779a2eb5ccae2ae0c7a7c4d76fb20}
@@ -7348,7 +7348,7 @@ snapshots:
       '@civ-clone/core-player': 0.1.10
       '@civ-clone/core-rule': 0.1.13
 
-  '@civ-clone/civ1-diplomacy@https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/798e09420c4cac8ec4b6174450b6b5e91b7e6d4a':
+  '@civ-clone/civ1-diplomacy@https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/11a323958611f3dca2c3d459b8f8bf0f952eecee':
     dependencies:
       '@civ-clone/base-city-yield-gold': 0.1.1
       '@civ-clone/base-civilization-barbarian': 0.1.1
@@ -7433,7 +7433,7 @@ snapshots:
       '@civ-clone/civ1-city-disaster': https://codeload.github.com/civ-clone/civ1-city-disaster/tar.gz/6814cee8f14ac8d46ebc5c221cf5ec90ff490699
       '@civ-clone/civ1-city-improvement': https://codeload.github.com/civ-clone/civ1-city-improvement/tar.gz/8ed339503294356db93c04460b77bb4d7c553be6
       '@civ-clone/civ1-difficulty': https://codeload.github.com/civ-clone/civ1-difficulty/tar.gz/c9035b7909ec2169598c905de909d8344913ee5b
-      '@civ-clone/civ1-diplomacy': https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/798e09420c4cac8ec4b6174450b6b5e91b7e6d4a
+      '@civ-clone/civ1-diplomacy': https://codeload.github.com/civ-clone/civ1-diplomacy/tar.gz/11a323958611f3dca2c3d459b8f8bf0f952eecee
       '@civ-clone/civ1-game-end': https://codeload.github.com/civ-clone/civ1-game-end/tar.gz/bec7aebd2bd846fe6d60849c93f09748ba78cbc3
       '@civ-clone/civ1-goody-hut': https://codeload.github.com/civ-clone/civ1-goody-hut/tar.gz/1514d0e566dde6ffa0a96f6b76da422b42669ce7
       '@civ-clone/civ1-player': https://codeload.github.com/civ-clone/civ1-player/tar.gz/6414c016fc12fa51f9acbd95f6b8c3b41e9e78d0
