@@ -11,9 +11,10 @@ img[src$='#drawn'] {
   width: var(--tileset-icon, 14px);
 }
 
-// A yield's icon beside an amount outside the city screen (#683), or before a yield the Civilopedia names (#1936): the
-//  size the city screen draws them.
+// A yield's icon beside an amount outside the city screen (#683), or before a yield the Civilopedia names (#1936), or an
+//  icon in a unit's details (`unitDetailRows`, a plugin's promotions): the size the city screen draws them.
 .yield-amount .yield-icon,
+.unit-detail-icon .yield-icon,
 .trade-rates .yield-icon,
 .intelligence-report .yield-icon,
 .civilopedia-yield .yield-icon,
@@ -56,4 +57,12 @@ img[src$='#drawn'] {
 .yield-icon.yield-in-text {
   line-height: 1;
   margin-inline-end: 0.15em;
+}
+
+// A unit's detail line given as a row of icons (`unitDetailRows`): in a row, wrapping where there are many.
+.unit-detail-icons {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em;
 }

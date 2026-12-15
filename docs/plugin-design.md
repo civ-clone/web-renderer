@@ -397,8 +397,13 @@ Built so far:
   player's own city, it just moves.
 - **Unit details.** A line a plugin adds to the active unit's details, under its square, in both interfaces (how many
   times a Missionary can still spread its religion), is `unitDetailRows` in `@civ-clone/ui-client/lib/unitDetailRows`:
-  `{order, row}`, where `row` gives `{label, value}` for a unit from what its data carries, or `null`. One that throws,
-  or gives something else, is logged once and left out. The details are redrawn when a line changes.
+  `{order, row}`, where `row` gives `{label, value}` for a unit from what its data carries, or `null`. The `value` is
+  words; a node of the plugin's own, a new one each time `row` is asked (a node can only be in one place); or a row of
+  icons, `{sprite, label, initial?}[]`, each a sprite of the interface's art by name drawn as the city screen draws a
+  yield's (`spriteIcon`), named by its tooltip and in words for a screen reader, with `initial` (or the label's first
+  letter) where the art has no picture. No icons is no line. `isUnitDetailValue` checks a value. One that throws, or
+  gives something else, is logged once and left out. `row` is asked whenever the unit is shown, and the details are
+  redrawn when a line changes, a node's by its markup (`unitDetailsSignature`).
 - **Reports.** Each report's Game menu label, group (`reports` or `reference`) and key is `reportEntries` in
   `@civ-clone/ui-client/lib/reportEntries`; what opens it is `reportOpeners` in `@civ-clone/ui-reports/components/reports`,
   the built-in ones through the interface's `reports` slot. `registerReport(scope, id, {label, group, key, open})` adds
