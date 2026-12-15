@@ -22,6 +22,7 @@ import Civilopedia, {
 } from '@civ-clone/ui-reports/components/Civilopedia';
 import Transport from '@civ-clone/ui-client/Transport';
 import entryLink from '@civ-clone/ui-reports/components/lib/entryLink';
+import { effectLine } from '@civ-clone/ui-reports/components/lib/effects';
 import CityBuildUnavailableWindow, {
   reasons,
 } from '@civ-clone/ui-reports/components/CityBuildUnavailableWindow';
@@ -953,6 +954,76 @@ const run = async (): Promise<void> => {
       'This unit, and your units on its tile, heal 1 more step a turn' +
       'This unit, and your units on its tile, heal 2 more steps a turn'
   );
+
+  // A kind's own wording that says its scope (`Civilopedia.effect.<kind>.<type>_scope_player`) doesn't have it said
+  //  again; and the kind's own wording without it, taken before a plain one that says it, has it said after (#2064).
+  {
+    i18next.addResourceBundle(
+      'en',
+      'default',
+      {
+        'Civilopedia.effect.fixtureKind.fixture_scoped_scope_player':
+          'Fixture, for every one of yours',
+        'Civilopedia.effect.fixture_scoped': 'Plain fixture',
+        'Civilopedia.effect.fixtureOther.fixture_said': 'Other fixture',
+        'Civilopedia.effect.fixture_said_scope_player':
+          'Plain fixture, for every one of yours',
+        'Civilopedia.effect.fixture_dropped': 'Fixture of {{yield}}',
+      },
+      true,
+      true
+    );
+
+    const warn = console.warn,
+      warned: unknown[] = [],
+      none = new Map<string, CivilopediaEntry>(),
+      gold = { class: 'Gold', name: 'Gold' },
+      dropping = {
+        type: 'fixture_dropped',
+        yield: gold,
+        unsaid: gold,
+        subject: gold,
+        value: 1,
+      };
+
+    console.warn = (...args: unknown[]) => void warned.push(args[0]);
+
+    try {
+      expect(
+        "a kind's wording says its scope once; a kind's wording without it has it said",
+        [
+          effectLine(
+            { type: 'fixture_scoped', scope: 'player' },
+            none,
+            'fixtureKind'
+          ),
+          effectLine(
+            { type: 'fixture_said', scope: 'player' },
+            none,
+            'fixtureOther'
+          ),
+        ],
+        ['Fixture, for every one of yours', 'Other fixture, in all your cities']
+      );
+
+      // A field neither the wording nor a clause says (`unsaid`, not `subject` or `value`, which needn't be), once.
+      effectLine(dropping, none);
+      effectLine(dropping, none);
+      // Another effect said with the same wording, with a field of its own: that field is warned of too.
+      effectLine({ ...dropping, other: gold }, none);
+
+      expect(
+        'a field the wording leaves out is warned of, once for each field',
+        warned,
+        [
+          "Civilopedia: the wording 'Civilopedia.effect.fixture_dropped' doesn't say 'unsaid', which no clause says either.",
+          "Civilopedia: the wording 'Civilopedia.effect.fixture_dropped' doesn't say 'other', which no clause says either.",
+        ]
+      );
+    } finally {
+      console.warn = warn;
+    }
+  }
 
   // A tile improvement says what it does on the squares it's on (#1272), its yields first: each square with an entry
   //  links to it, and a class with none is said as squares ("any land square", where the class says "land units").
