@@ -72,6 +72,31 @@ unitDetailRows.onChange((): void => {
   sorted = unitDetailRows.entries().sort(([, a], [, b]) => a.order - b.order);
 });
 
+/**
+ * Logs a failure, `prefix` before the error where given: once for each `key`, rather than each time the details are
+ *  drawn, until the lines change. For a line that throws (its id), and for an interface that couldn't show a line it
+ *  was given (a key of its own, `<id>:shown`, so each failure of a line is said once).
+ */
+export const unitDetailFailed = (
+  key: string,
+  error: unknown,
+  prefix?: string
+): void => {
+  if (failed.has(key)) {
+    return;
+  }
+
+  failed.add(key);
+
+  if (prefix === undefined) {
+    console.error(error);
+
+    return;
+  }
+
+  console.error(prefix, error);
+};
+
 const isIcon = (icon: unknown): icon is UnitDetailIcon => {
   const { sprite, label, initial } = (icon ?? {}) as Partial<UnitDetailIcon>;
 
@@ -159,10 +184,7 @@ export const unitDetailsFor = (unit: Unit): ShownUnitDetail[] =>
 
       return [{ id, label: detail.label, value: detail.value }];
     } catch (error) {
-      if (!failed.has(id)) {
-        failed.add(id);
-        console.error(error);
-      }
+      unitDetailFailed(id, error);
 
       return [];
     }
