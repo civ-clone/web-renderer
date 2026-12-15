@@ -33,8 +33,6 @@ const categories: [NoticeCategory, string[]][] = [
       'GoodyHut.action-performed.Advance',
       'Player.age-reached',
       'Player.research-complete',
-      // What a poor start was given (#1781).
-      'Player.start-helped',
       'Player.spaceship-landed',
       'Spaceship',
     ],

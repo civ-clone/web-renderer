@@ -6,6 +6,7 @@ import { Client, IClient } from '@civ-clone/core-client/Client';
 import City from '@civ-clone/core-city/City';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import registries from './Client/registries';
+import Advance from '@civ-clone/core-science/Advance';
 import Player from '@civ-clone/core-player/Player';
 import PlayerTile from '@civ-clone/core-player-world/PlayerTile';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
@@ -244,6 +245,23 @@ export class DataTransferClient extends Client implements IClient {
       news.famine = true;
       news.famineUnitLost = unit ?? null;
     });
+
+    // What our poor start was given as the game is set up, under Civ1's own rules (#1781), as v474.05's opening
+    //  "Skills:" line says (civd `NEWGAME.C`): kept for the welcome, which goes with the game. By class name, as every
+    //  advance is named on the wire.
+    on(
+      'player:start-helped',
+      (player: Player, settlers: boolean, advances: (typeof Advance)[]) => {
+        if (!view.owns(player)) {
+          return;
+        }
+
+        this.#turnHandover.startHelped({
+          settlers,
+          advances: advances.map((AdvanceType) => AdvanceType.name),
+        });
+      }
+    );
 
     this.#disposers.push(
       registerGameEnd(engineInstance, this.#context, {

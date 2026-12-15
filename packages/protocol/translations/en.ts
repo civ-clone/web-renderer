@@ -329,16 +329,6 @@ i18next.addResources('en', 'notification', {
   'Player.research-complete.body':
     'You have discovered the secrets of $t({{advance._}}.name, { "defaultValue": "{{advance._}}", "ns": "science", "context": "numbered", "number": {{number}} })!',
   'Player.research-complete.title': 'Advance discovered!',
-  // What a poor start was given as the game is set up, under Civ1's own rules (#1781).
-  'Player.start-helped.advances.body':
-    'To make up for a poor start, you begin knowing {{- advances, advanceList}}.',
-  'Player.start-helped.advances.title': 'A poor start',
-  'Player.start-helped.both.body':
-    'To make up for a poor start, you begin with a second Settlers unit, and knowing {{- advances, advanceList}}.',
-  'Player.start-helped.both.title': 'A poor start',
-  'Player.start-helped.settlers.body':
-    'To make up for a poor start, you begin with a second Settlers unit.',
-  'Player.start-helped.settlers.title': 'A poor start',
   'Player.age-reached.body':
     'We have entered $t(Age.{{age}}.name, { "defaultValue": "{{age}}", "ns": "science" })!',
   'Player.age-reached.title': 'A new age!',

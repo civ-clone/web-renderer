@@ -58,6 +58,13 @@ i18next.addResources('en', 'default', {
   'StartFailure.menu': 'Back to the menu',
   'Welcome.you-have-risen':
     '$t(Generic.leader-name, { "leader": "{{player.civilization.leader._}}", "ns": "default" }), you have risen to become leader of $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }).',
+  // What a poor start was given as the game was set up, under Civ1's own rules (#1781).
+  'Welcome.start-helped.advances':
+    'To make up for a poor start, you have been given knowledge of {{advances, list}}.',
+  'Welcome.start-helped.both':
+    'To make up for a poor start, you have been given a second Settlers unit, and knowledge of {{advances, list}}.',
+  'Welcome.start-helped.settlers':
+    'To make up for a poor start, you have been given a second Settlers unit.',
   'Welcome.your-people-have-knowledge-of':
     'Your people have knowledge of {{advances, list}}.',
   'WorkerFailure.body':
