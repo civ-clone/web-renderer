@@ -162,9 +162,11 @@
   gap: 0.35em;
 }
 
+// Each icon centred on its line. One with no picture, shown in words, may wrap within its column.
 .ui-choice-icon {
+  align-items: center;
   display: inline-flex;
-  line-height: 0;
+  line-height: 1;
 
   img,
   canvas {
@@ -175,6 +177,23 @@
   .yield-icon img {
     width: var(--tileset-icon);
   }
+}
+
+// An icon's picture, and what it's drawn with (a plugin's glyphs and a number, say), in a line: each glyph centred on the
+//  text beside it, rather than set on its baseline (`.glyph`'s `vertical-align`), which left it a pixel or so off.
+//  Kept whole on one line, never shrunk or wrapped: the words beside it in the pane wrap instead (#2085). An icon is a
+//  line of glyphs and words (`ChoiceIcon`), so what it's drawn in is laid out as a line too, one level down; one hidden
+//  stays hidden.
+.ui-choice-picture {
+  flex: none;
+  white-space: nowrap;
+}
+
+.ui-choice-picture,
+.ui-choice-picture > :not([hidden]) {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.1em;
 }
 
 // The chosen row's icons with their words, in the pane.
@@ -190,6 +209,11 @@
     align-items: center;
     display: flex;
     gap: 0.5em;
+
+    > :last-child {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
   }
 }
 

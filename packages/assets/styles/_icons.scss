@@ -28,17 +28,21 @@ img[src$='#drawn'] {
   }
 }
 
-.yield-initial {
-  // A yield with no picture (a game's plugin's, #1820): its initial, about an icon's size.
+// A yield with no picture (a game's plugin's, #1820), or a plugin's icon (a promotion's, "C1"): its initial, about an
+//  icon's size, centred in its circle by flex, one character or two. As `.yield-icon` too, so it wins over the places
+//  above that show an icon inline-block (which would set it on the circle's top edge) by coming after them.
+.yield-icon.yield-initial {
   align-items: center;
   border: 1px solid currentColor;
   border-radius: 50%;
   display: inline-flex;
+  flex: none;
   font-size: 0.7em;
   font-weight: var(--type-heading-weight);
   height: 1.4em;
   justify-content: center;
   line-height: 1;
+  vertical-align: middle;
   width: 1.4em;
 }
 
