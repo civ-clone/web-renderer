@@ -21,6 +21,13 @@ export type PlayerActionPlacement = {
    *  of the turn. Only a queued action's.
    */
   opensWhenRaised?: boolean;
+  /**
+   * Whether, once opened from the Next Turn button, it leaves the queue for the rest of the turn, whether it was put
+   *  right or not: one that doesn't hold up the turn, as civil disorder doesn't, which the player may leave for later.
+   *  Only a queued action's. One the engine offers again for something else (another city, another unit) is a new item,
+   *  and comes back.
+   */
+  leavesQueueOnceOpened?: boolean;
 };
 
 /** Where the units awaiting orders come in the Next Turn button's queue: before the cities in disorder. */
@@ -30,7 +37,10 @@ const panels = ['primary', 'secondary', 'elsewhere'];
 
 export const playerActions = new Registry<PlayerActionPlacement>(
   'player action',
-  ({ panel, priority, queue, opensWhenRaised }, name): void => {
+  (
+    { panel, priority, queue, opensWhenRaised, leavesQueueOnceOpened },
+    name
+  ): void => {
     if (!panels.includes(panel)) {
       throw new TypeError(
         `${name}'s panel must be one of ${panels.join(', ')}, not ${String(
@@ -47,21 +57,32 @@ export const playerActions = new Registry<PlayerActionPlacement>(
       }
     });
 
-    if (opensWhenRaised !== undefined) {
-      if (typeof opensWhenRaised !== 'boolean') {
+    (
+      [
+        ['opensWhenRaised', opensWhenRaised, "open when it's raised"],
+        [
+          'leavesQueueOnceOpened',
+          leavesQueueOnceOpened,
+          'leave the queue once opened',
+        ],
+      ] as [string, unknown, string][]
+    ).forEach(([key, value, does]) => {
+      if (value === undefined) {
+        return;
+      }
+
+      if (typeof value !== 'boolean') {
         throw new TypeError(
-          `${name}'s opensWhenRaised must be true or false, not ${String(
-            opensWhenRaised
-          )}.`
+          `${name}'s ${key} must be true or false, not ${String(value)}.`
         );
       }
 
       if (panel !== 'primary') {
         throw new TypeError(
-          `${name} can't open when it's raised: only the primary panel's actions are queued.`
+          `${name} can't ${does}: only the primary panel's actions are queued.`
         );
       }
-    }
+    });
 
     // The primary panel's actions are reached under the new interface only through the Next Turn button's queue.
     if ((queue !== undefined) !== (panel === 'primary')) {
@@ -81,8 +102,19 @@ export const playerActions = new Registry<PlayerActionPlacement>(
     ['ChooseGovernment', { panel: 'primary', priority: 90, queue: 10 }],
     ['ChooseResearch', { panel: 'primary', priority: 80, queue: 20 }],
     ['CityBuild', { panel: 'primary', priority: 60, queue: 30 }],
-    ['CivilDisorder', { panel: 'primary', priority: 10, queue: 50 }],
-    ['Notice', { panel: 'primary', priority: 5, queue: 60 }],
+    [
+      'CivilDisorder',
+      {
+        panel: 'primary',
+        priority: 10,
+        queue: 50,
+        leavesQueueOnceOpened: true,
+      },
+    ],
+    [
+      'Notice',
+      { panel: 'primary', priority: 5, queue: 60, leavesQueueOnceOpened: true },
+    ],
     ['EndTurn', { panel: 'primary', priority: 100, queue: 70 }],
     ['AdjustTradeRates', { panel: 'secondary' }],
     ['LaunchSpaceship', { panel: 'secondary' }],

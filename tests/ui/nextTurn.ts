@@ -816,6 +816,62 @@ const run = async (): Promise<void> => {
       'action-Offer-2',
     ]);
 
+    // One that may be left for later (a plugin's promotion to choose): opened, it leaves the queue for the turn, put
+    //  right or not, and End turn is next; offered again for something else, it's a new item and comes back.
+    registerPlayerAction(scope, 'FixtureLater', {
+      panel: 'primary',
+      priority: 2,
+      queue: 45,
+      leavesQueueOnceOpened: true,
+      component: (playerAction, { transport }) =>
+        new Opens(playerAction, transport),
+    });
+
+    const later = (id: string, about: string) =>
+        action('FixtureLater', id, { id: about }),
+      buildLater = (primary: PlayerAction[]) =>
+        raised.build(
+          nextTurnQueue([...primary, end], [end], false),
+          false,
+          player,
+          4
+        );
+
+    opened.length = 0;
+    buildLater([later('later-1', 'unit-1')]);
+
+    expect(
+      'one left for later is in the queue before End turn',
+      label(),
+      'Actions.FixtureLater.title'
+    );
+
+    raised.press();
+
+    expect(
+      'opened, it leaves the queue for the turn, leaving End turn',
+      [opened, label()],
+      [['later-1'], 'End turn']
+    );
+
+    buildLater([later('later-1-again', 'unit-1')]);
+
+    expect(
+      'and stays out of it when the actions come again, unanswered',
+      label(),
+      'End turn'
+    );
+
+    buildLater([later('later-2', 'unit-2')]);
+    // Still on End turn, where it was: back round to it.
+    raised.skip();
+
+    expect(
+      'offered for something else, it comes back',
+      label(),
+      'Actions.FixtureLater.title'
+    );
+
     scope.dispose();
     raisedArea.remove();
   }

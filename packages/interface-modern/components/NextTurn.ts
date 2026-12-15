@@ -196,9 +196,10 @@ export class NextTurn extends Element {
 
     action.activate();
 
-    // Seen, and gone from the queue for the turn: opening a notice's window dismisses it, and civil disorder stays an
-    //  action until it's put right, and doesn't hold up the turn. Now, as nothing the engine sends may follow.
-    if (['CivilDisorder', 'Notice'].includes(item.action._)) {
+    // Seen, and gone from the queue for the turn, if its placement says so: opening a notice's window dismisses it, and
+    //  civil disorder stays an action until it's put right, and doesn't hold up the turn, nor does a plugin's that may
+    //  be left for later. Now, as nothing the engine sends may follow.
+    if (playerActions.get(item.action._)?.leavesQueueOnceOpened === true) {
       this.#drop(item.id);
     }
   }
