@@ -439,8 +439,10 @@ Built so far:
   function of the game giving each class, the kind it's listed under and the classes its page links to. A class with an
   entry already (a unit its rules make available) keeps it, with the links added. There is a new built-in kind,
   `concept`, for how something works or what something is. On the page, `civilopediaKinds` in
-  `packages/reports/components/lib/civilopediaKinds.ts` orders the index's sections and names each kind's entries. A
-  plugin registers its own kinds there; one nobody registered is still listed, under its own name, after the rest. Any
+  `packages/reports/components/lib/civilopediaKinds.ts` (`@civ-clone/ui-reports/components/lib/civilopediaKinds`)
+  orders the index's sections and names each kind's entries. A plugin registers its own kinds there through its
+  `GameScope`, with an `order` that puts its section where it belongs among the built-in ones (units are 50,
+  governments 60, concepts 100); one nobody registered is still listed, under its own name, after the rest. Any
   entry shows `Civilopedia.text.<key>` from the translations when there is one, and its links under "See also".
 - **Art (#1822).** A plugin registers sprites for packs that exist through `pluginArt` in
   `packages/assets/lib/pluginArt.ts`: the ids of the packs they suit, and each image (a URL, or what loads it) by the

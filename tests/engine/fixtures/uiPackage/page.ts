@@ -4,6 +4,7 @@
 
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { registerReport } from '@civ-clone/ui-reports/components/reports';
+import civilopediaKinds from '@civ-clone/ui-reports/components/lib/civilopediaKinds';
 import { squareTooltipRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
 import {
   cityMapExtents,
@@ -21,6 +22,11 @@ export default (scope: GameScope): void => {
     open: (context) => {
       opened.push(context);
     },
+  });
+  // A kind of Civilopedia entry of its own, listed after the units, and its entries' names.
+  scope.register(civilopediaKinds, 'fixtureRelic', {
+    order: 55,
+    name: (name) => `Relic: ${name}`,
   });
   // A row in the tooltip over a square (#1992): who holds it, say.
   scope.register(squareTooltipRows, 'fixtureHolder', {
