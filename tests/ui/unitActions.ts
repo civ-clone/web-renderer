@@ -10,6 +10,8 @@ import './lib/artPacks';
 import {
   IconLayer,
   drawPixelMark,
+  drawUnitActionIcon,
+  iconPictureSize,
   orderMarks,
   unitActionIconLayers,
   unitActionIcons,
@@ -23,6 +25,14 @@ import Move from '@civ-clone/base-unit-action-move/Move';
 import PlantForest from '@civ-clone/base-unit-action-plant-forest/PlantForest';
 import UnitActions from '@civ-clone/ui-interface-classic/components/UnitActions';
 import { setSprites } from '@civ-clone/ui-assets/lib/getPreloadedImage';
+import {
+  provideInterfaceArt,
+  useDrawnSprites,
+} from '@civ-clone/ui-assets/lib/interfaceArt';
+import {
+  installTilesets,
+  installedTilesets,
+} from '@civ-clone/ui-assets/lib/tilesets';
 import actionResult from '@civ-clone/ui-worker-client/AdditionalData/actionResult';
 import distantActions from '@civ-clone/ui-client/lib/distantActions';
 import {
@@ -229,6 +239,88 @@ expect(
   );
 }
 
+// The whole picture, through `drawUnitActionIcon` (#2068): the cross's pixels over the unit, 21 on a 16 px picture and
+//  85 on a 32 px one; or, while the screens draw their icons as the 3D map does, its drawing, once, over the picture's
+//  bottom right half, smoothed, and none of its pixels.
+{
+  // Civ1's art, whose pictures are 16 px, and the pixel art, whose are 32: the interface's set and a hosted one, each
+  //  installed unless said not to be. Left installed for the rest of the suite (nothing puts the module back to none),
+  //  where, with no art preferred, Civ1's, listed first, is still the interface's.
+  installTilesets({});
+
+  const paint = (art: string, drawn: boolean) => {
+    const calls: unknown[][] = [],
+      context = new Proxy({} as { [key: string]: unknown }, {
+        get: (target, key: string) =>
+          key in target
+            ? target[key]
+            : (...args: unknown[]) => void calls.push([key, ...args]),
+        set: (target, key: string, value) => {
+          target[key] = value;
+
+          if (key === 'imageSmoothingEnabled') {
+            calls.push(['smoothing', value]);
+          }
+
+          return true;
+        },
+      }),
+      canvas = {
+        clientWidth: 0,
+        width: 0,
+        height: 0,
+        getContext: () => context,
+      } as unknown as HTMLCanvasElement,
+      picture = { width: 256, height: 256 } as unknown as CanvasImageSource;
+
+    provideInterfaceArt(() => [art]);
+    useDrawnSprites(
+      drawn ? new Map([['order/heal', 'drawn:order/heal']]) : null
+    );
+    setSprites(drawn ? new Map([['drawn:order/heal', picture]]) : new Map());
+
+    try {
+      drawUnitActionIcon(canvas, [{ type: 'mark', mark: 'heal' }]);
+    } finally {
+      provideInterfaceArt(() => []);
+      useDrawnSprites(null);
+      setSprites(new Map());
+    }
+
+    const pictureSize = iconPictureSize(
+      installedTilesets().find(({ id }) => id === art)
+    );
+
+    return [
+      pictureSize,
+      calls.filter(([call]) => call === 'fillRect').length,
+      calls
+        .filter(([call]) => call === 'drawImage')
+        .map(([, image, ...at]) => [image === picture, ...at]),
+      calls.some(
+        ([call], index) =>
+          call === 'drawImage' &&
+          (calls[index - 1]?.[0] !== 'smoothing' ||
+            calls[index - 1]?.[1] !== true)
+      ),
+    ];
+  };
+
+  expect(
+    'the cross on a 16 px picture and a 32 px one by its pixels, and as the 3D map draws it, once over the bottom right',
+    [
+      paint('civ1', false),
+      paint('civ1-pixelart', false),
+      paint('civ1-pixelart', true),
+    ],
+    [
+      [16, 21, [], false],
+      [32, 85, [], false],
+      [32, 0, [[true, 16, 16, 16, 16]], false],
+    ]
+  );
+}
+
 // A UI package's own mark (`orderMarks`, a Promote chevron say): registered, its pixels are drawn as the cross's are,
 //  and on an order's picture through its layer; gone with its scope; one not registered draws nothing; one without
 //  its pixels, or misnamed, is refused.
@@ -293,6 +385,13 @@ expect(
           small: ['K'],
           large: ['K'],
         }),
+      () =>
+        orderMarks.register('fixtureBadDrawing', {
+          colours: { K: '#000' },
+          small: ['K'],
+          large: ['K'],
+          drawn: { version: 'v 1', draw: () => {} },
+        }),
     ].map((register) => {
       try {
         register();
@@ -333,6 +432,7 @@ expect(
         'fixtureTooLarge must have its small pixels, at most 8 by 8, and its large, at most 16 by 16, a row a string.',
         'fixtureEmptyRow must have its small pixels, at most 8 by 8, and its large, at most 16 by 16, a row a string.',
         "fixtureBadColours's colours must be a colour for each pixel's character.",
+        "fixtureBadDrawing's drawing must have a draw function and a version of letters, digits, dots, dashes or underscores.",
       ],
     ]
   );
