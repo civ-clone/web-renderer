@@ -179,11 +179,11 @@
   }
 }
 
-// An icon's picture, and what it's drawn with (a plugin's glyphs and a number, say), in a line: each glyph centred on the
-//  text beside it, rather than set on its baseline (`.glyph`'s `vertical-align`), which left it a pixel or so off.
-//  Kept whole on one line, never shrunk or wrapped: the words beside it in the pane wrap instead (#2085). An icon is a
-//  line of glyphs and words (`ChoiceIcon`), so what it's drawn in is laid out as a line too, one level down; one hidden
-//  stays hidden.
+// An icon's picture, and what it's drawn with (a plugin's glyphs and a number, say), in a line on the text's baseline,
+//  which is the picture's own, so the words beside it in the pane line up with its first line (the key's rows align on
+//  it). Kept whole on one line, never shrunk or wrapped: the words beside it in the pane wrap instead (#2085). An icon
+//  is a line of glyphs and words (`ChoiceIcon`), so what it's drawn in is laid out as a line too, one level down; one
+//  hidden stays hidden.
 .ui-choice-picture {
   flex: none;
   white-space: nowrap;
@@ -191,9 +191,19 @@
 
 .ui-choice-picture,
 .ui-choice-picture > :not([hidden]) {
-  align-items: center;
+  align-items: baseline;
   display: inline-flex;
   gap: 0.1em;
+}
+
+// A glyph beside a number stands on the number's baseline and reaches its cap height, so it's centred on the digits as
+//  they're drawn rather than on the line box, where `.glyph`'s 1em square sat a pixel or two low. A glyph has no
+//  baseline of its own, so its bottom edge is the one it stands on. `0.7em` (about a cap height) where `cap` isn't known.
+.ui-choice-picture .glyph {
+  height: 0.7em;
+  height: 1cap;
+  width: 0.7em;
+  width: 1cap;
 }
 
 // The chosen row's icons with their words, in the pane.
@@ -205,8 +215,9 @@
   margin: 0 0 0.75em;
   padding: 0;
 
+  // Each icon beside the first line of its words, on their baseline, rather than centred on all of them once they wrap.
   li {
-    align-items: center;
+    align-items: baseline;
     display: flex;
     gap: 0.5em;
 
