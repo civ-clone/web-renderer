@@ -189,6 +189,11 @@ i18next.addResources('en', 'diplomacy', {
   'Denunciation.civ2.notorious-small': `We have heard how you dealt with the ${plural(
     'interaction.about'
   )}. We may be weaker than you, but we would make you pay dearly for the same.`,
+  // Its aggression held back by our Great Wall, or without it our United Nations, it curses the Wonder (#1990).
+  'Dialogue.civ2.accursed-wall':
+    'Were it not for that accursed Great Wall of yours, our armies would already be at your gates.',
+  'Dialogue.civ2.accursed-un':
+    'You hide behind your accursed United Nations. Were it not for them, our armies would already be at your gates.',
 });
 
 // What a person is told of their diplomacy under Civilization II's rules (M2d), by `ui-rules-civ2`'s notices. A
