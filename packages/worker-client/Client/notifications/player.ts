@@ -6,10 +6,12 @@ import Advance from '@civ-clone/core-science/Advance';
 import Age from '@civ-clone/base-science-age/Age';
 import City from '@civ-clone/core-city/City';
 import Declaration from '@civ-clone/core-diplomacy/Declaration';
+import Government from '@civ-clone/core-government/Government';
 import { NotificationContext, NotificationTable } from './NotificationContext';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
+import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 
 export const playerNotifications: NotificationTable = [
   [
@@ -113,6 +115,22 @@ export const playerNotifications: NotificationTable = [
               city,
             }
           ),
+  ],
+
+  // Another civilization's government changes, told only where we have an embassy with it, as v474.05 tells it (civd
+  //  `DIPLOMAC.C` `set_government`, #1840): its fall into Anarchy, and the government it comes out to. Not the
+  //  government each civilization is given as the game is set up, before the first turn.
+  [
+    'player:government:changed',
+    (ctx: NotificationContext, player: Player, government: Government) =>
+      ctx.view.owns(player) || ctx.turn.value() === 0 || !ctx.hasEmbassy(player)
+        ? null
+        : typeNameOf(government.sourceClass()) === 'Anarchy'
+        ? new Notification('Player.government-overthrown', { player })
+        : new Notification('Player.government-changed', {
+            player,
+            government,
+          }),
   ],
 
   // A destroyed civilization comes back as a new one (#178). We haven't met the new one, so it isn't named (#59); the

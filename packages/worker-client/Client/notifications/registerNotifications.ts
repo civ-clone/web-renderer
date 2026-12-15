@@ -79,6 +79,8 @@ export const registrationOrder: string[] = [
   'player:spaceship:lost',
   'player:spaceship:landed',
   'player:declaration-expired',
+  // #1840
+  'player:government:changed',
   'barbarians:landed',
   'barbarians:uprising',
   'barbarians:ransom',

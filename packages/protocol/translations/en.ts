@@ -315,10 +315,17 @@ i18next.addResources('en', 'notification', {
   'Player.respawned.unmet.body':
     'Travelers tell of a new civilization arising in a distant land.',
   'Player.respawned.unmet.title': 'A new civilization',
+  // Another civilization's government, told where we have an embassy with it (#1840).
+  'Player.government-changed.body':
+    '$t(Generic.civilization-name.name, { "civilization": "{{player.civilization._}}", "ns": "default" }) government changed to $t({{government._}}.name, { "defaultValue": "{{government._}}", "ns": "government" })!',
+  'Player.government-changed.title': 'New government',
   'Player.government-collapsed.body': `Civil disorder in {{- city, cityName}} has brought down your Democracy! Your civilization falls into Anarchy.`,
   'Player.government-collapsed.title': 'Government falls!',
   'Player.government-collapsed.pyramids.body': `Civil disorder in {{- city, cityName}} has brought down your Democracy! Thanks to the Pyramids, you can choose a new government straight away.`,
   'Player.government-collapsed.pyramids.title': 'Government falls!',
+  'Player.government-overthrown.body':
+    'The $t(Generic.civilization-name.name, { "civilization": "{{player.civilization._}}", "ns": "default" }) government has been overthrown!',
+  'Player.government-overthrown.title': 'Government overthrown!',
   'Player.research-complete.body':
     'You have discovered the secrets of $t({{advance._}}.name, { "defaultValue": "{{advance._}}", "ns": "science", "context": "numbered", "number": {{number}} })!',
   'Player.research-complete.title': 'Advance discovered!',

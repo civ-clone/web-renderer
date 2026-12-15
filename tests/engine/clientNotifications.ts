@@ -42,7 +42,7 @@ import {
   registerNotifications,
   registrationOrder,
 } from '@civ-clone/ui-worker-client/Client/notifications/registerNotifications';
-import { Anarchy } from '@civ-clone/civ1-government/Governments';
+import { Anarchy, Monarchy } from '@civ-clone/civ1-government/Governments';
 import {
   Barracks,
   Temple,
@@ -167,6 +167,8 @@ Object.defineProperty(rival, 'toString', { value: () => 'rival' });
 // The context the client gives the handlers, as plain data.
 type World = {
   met: unknown[];
+  // The players we have an embassy with (#1840).
+  embassy: unknown[];
   seen: unknown[];
   unitsOn: Record<string, unknown[]>;
   government: unknown;
@@ -181,6 +183,7 @@ let turn = 1;
 
 const contextOf = ({
     met = [],
+    embassy = [],
     seen = [],
     unitsOn = {},
     government = Anarchy,
@@ -191,6 +194,7 @@ const contextOf = ({
       player: () => us,
       view: stubView(() => us as unknown as Player),
       hasMet: (player: unknown) => met.includes(player),
+      hasEmbassy: (player: unknown) => embassy.includes(player),
       hasSeen: (tile: unknown) => seen.includes(tile),
       unitsOn: (tile: string) => unitsOn[tile] ?? [],
       government: () => ({
@@ -1602,6 +1606,57 @@ const contextOf = ({
     null
   );
 
+  // Another civilization's government, through an embassy (#1840).
+  const governmentOf = (Government: Function) => ({
+    name: Government.name,
+    sourceClass: () => Government,
+  });
+
+  expect(
+    'a rival we have an embassy with falls into Anarchy',
+    player('player:government:changed', [rival, governmentOf(Anarchy)], {
+      met: [rival],
+      embassy: [rival],
+    }),
+    ['Player.government-overthrown', false, { player: 'rival' }]
+  );
+  expect(
+    'a rival we have an embassy with comes out of Anarchy',
+    player('player:government:changed', [rival, governmentOf(Monarchy)], {
+      met: [rival],
+      embassy: [rival],
+    }),
+    [
+      'Player.government-changed',
+      false,
+      { player: 'rival', government: 'Monarchy' },
+    ]
+  );
+  expect(
+    "a rival's new government, with no embassy",
+    player('player:government:changed', [rival, governmentOf(Monarchy)], {
+      met: [rival],
+    }),
+    null
+  );
+  expect(
+    'our own new government is no news',
+    player('player:government:changed', [us, governmentOf(Monarchy)], {
+      embassy: [rival],
+    }),
+    null
+  );
+
+  turn = 0;
+  expect(
+    'the government a rival is given as the game is set up',
+    player('player:government:changed', [rival, governmentOf(Anarchy)], {
+      embassy: [rival],
+    }),
+    null
+  );
+  turn = 1;
+
   expect(
     'a civilization we met comes back',
     player('player:respawned', [other, rival], { met: [rival] }),
@@ -1777,8 +1832,10 @@ const contextOf = ({
     'Player.defeated.unknown',
     'Player.defeated.unmet',
     'Player.defeated.unmet-by',
+    'Player.government-changed',
     'Player.government-collapsed',
     'Player.government-collapsed.pyramids',
+    'Player.government-overthrown',
     'Player.research-complete',
     'Player.respawned',
     'Player.respawned.unmet',
@@ -1930,6 +1987,7 @@ const contextOf = ({
       'player:spaceship:lost',
       'player:spaceship:landed',
       'player:declaration-expired',
+      'player:government:changed',
       'barbarians:landed',
       'barbarians:uprising',
       'barbarians:ransom',
