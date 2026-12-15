@@ -41,6 +41,7 @@ import { keyForAction } from '@civ-clone/ui-client/lib/unitActionKeys';
 import playUnitKey from '@civ-clone/ui-game/lib/playUnitKey';
 import { unitStates } from '@civ-clone/ui-hud/lib/unitLabel';
 import unitMenuActions from '@civ-clone/ui-hud/lib/unitMenuActions';
+import { veteranChain } from './lib/promotions';
 
 const failures: string[] = [];
 let checks = 0,
@@ -186,7 +187,11 @@ const run = async (): Promise<void> => {
       hitPoints: { current: 12, max: 20 },
       firepower: 2,
       fuel: { range: 1, turnsLeft: 1 },
-      improvements: [{ _: 'Veteran' }, { _: 'Aloft' }, { _: 'MovedThisTurn' }],
+      improvements: [
+        { _: 'Veteran', __: veteranChain },
+        { _: 'Aloft' },
+        { _: 'MovedThisTurn' },
+      ],
     }),
     civ1 = unit({ _: 'Musketman' });
 

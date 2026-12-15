@@ -16,6 +16,7 @@ import { setSprites } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import { unitDetailRows } from '@civ-clone/ui-client/lib/unitDetailRows';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
+import { veteranChain } from './lib/promotions';
 
 const failures: string[] = [];
 let checks = 0,
@@ -87,7 +88,7 @@ const player = {
       busy: null,
       city: rome,
       defence: value(3),
-      improvements: [{ _: 'Veteran' }],
+      improvements: [{ _: 'Veteran', __: veteranChain }],
       movement: value(1),
       moves: value(1),
       player,

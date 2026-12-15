@@ -1,5 +1,6 @@
 import { TOptions, t } from 'i18next';
 import glyph, { GlyphName } from '@civ-clone/ui-platform/lib/glyphs';
+import { promotionsOf } from '@civ-clone/ui-client/lib/promotions';
 import { unitName, unitStates } from './unitLabel';
 import Unit from '../components/Unit';
 import { Unit as UnitData } from '@civ-clone/ui-protocol/types';
@@ -15,9 +16,10 @@ const text = (key: string, options: TOptions = {}): string =>
 const yieldName = (name: string): string =>
   text(`Yield.${name}.name`, { defaultValue: name, ns: 'unit' });
 
-// Another player's unit has no `improvements` (#1233): it's a stand-in.
+// Whether the unit has a promotion, `Veteran` or an add-on's (`Promotion` in its class chain), for the mark on its
+//  portrait. Another player's unit has no `improvements` (#1233): it's a stand-in.
 export const isVeteran = (unit: UnitData): boolean =>
-  (unit.improvements ?? []).some(({ _ }) => _ === 'Veteran');
+  promotionsOf(unit).length > 0;
 
 /** The unit's picture, with a mark on its corner when it's a veteran. */
 export const unitPortrait = (unit: UnitData): HTMLElement => {

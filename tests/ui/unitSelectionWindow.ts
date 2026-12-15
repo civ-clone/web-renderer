@@ -22,6 +22,7 @@ import Transport from '@civ-clone/ui-client/Transport';
 import UnitSelectionWindow from '@civ-clone/ui-interface-classic/components/UnitSelectionWindow';
 import applyDataPatches from '@civ-clone/ui-client/lib/applyDataPatches';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
+import { veteranChain } from './lib/promotions';
 
 const failures: string[] = [];
 let checks = 0,
@@ -362,7 +363,7 @@ const rowText = async (): Promise<void> => {
     rows([
       plain({
         busy: { _: 'Fortifying' },
-        improvements: [{ _: 'Fortified' }, { _: 'Veteran' }],
+        improvements: [{ _: 'Fortified' }, { _: 'Veteran', __: veteranChain }],
       }),
     ]),
     [
@@ -379,7 +380,7 @@ const rowText = async (): Promise<void> => {
     rows([
       plain({
         busy: { _: 'Fortified' },
-        improvements: [{ _: 'Fortified' }, { _: 'Veteran' }],
+        improvements: [{ _: 'Fortified' }, { _: 'Veteran', __: veteranChain }],
       }),
     ]),
     [{ label: 'Musketman (Fortified, Veteran)', city: 'Roma', icon: 1 }]
