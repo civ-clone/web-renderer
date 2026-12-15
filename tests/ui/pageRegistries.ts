@@ -300,6 +300,14 @@ for (const [description, entry] of [
     'opening when raised off the primary panel',
     { panel: 'secondary', opensWhenRaised: true },
   ],
+  [
+    'leaving the queue once opened that is no true or false',
+    { panel: 'primary', queue: 5, leavesQueueOnceOpened: 1 },
+  ],
+  [
+    'leaving the queue once opened off the primary panel',
+    { panel: 'secondary', leavesQueueOnceOpened: true },
+  ],
   ['a component that is no function', { panel: 'secondary', component: 1 }],
 ] as [string, object][]) {
   check(
