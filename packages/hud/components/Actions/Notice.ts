@@ -1,6 +1,6 @@
 import Action from './Action';
 import ActionWindow from '@civ-clone/ui-component-window/ActionWindow';
-import { Notice as NoticeData } from '../Notices';
+import { Notice as NoticeData, noticeOrder } from '../Notices';
 import { PlayerAction } from '@civ-clone/ui-protocol/types';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -52,9 +52,27 @@ export class Notice extends Action {
   }
 
   override activate(): void {
-    const { city, dismiss } = this.value() as unknown as NoticeData;
+    const notice = this.value() as unknown as NoticeData,
+      { city, dismiss, unit } = notice,
+      order = noticeOrder(notice);
 
     dismiss();
+
+    // A notice that gives its unit an order (a promotion to choose): the unit is made active and given it, rather than
+    //  a window saying so, woken first if it's sleeping or fortified, as choosing it from a stack does
+    //  (`UnitStackChoice`, #482). Only a unit that can still move this turn: the worker takes orders only for those,
+    //  and one without moves left isn't kept active. That one, and a unit that's gone since, have the window.
+    if (order !== null && unit !== null && unit.moves.value > 0) {
+      if (!unit.active) {
+        this.transport().send('action', { name: 'InactiveUnit', id: unit.id });
+      }
+
+      this.#portal.emit('activate-unit', unit, order);
+
+      this.complete();
+
+      return;
+    }
 
     new ActionWindow(this.text('title'), this.text('body'), {
       actions: city

@@ -42,6 +42,7 @@ import Units from '@civ-clone/ui-map/components/Map/Units';
 import ActiveUnit from '@civ-clone/ui-map/components/Map/ActiveUnit';
 import { Coordinate, Tile, Unit } from '@civ-clone/ui-protocol/types';
 import { TransportHandledAction } from '@civ-clone/ui-protocol/Transport';
+import { unitActionPrompts } from '@civ-clone/ui-hud/lib/unitActionPrompts';
 
 const failures: string[] = [];
 let checks = 0;
@@ -1194,6 +1195,138 @@ expect(
   current().id,
   'Legion-1'
 );
+
+// A notice's order for its unit (`order`, #2069): given once the unit's orders are in, through the order's own window as
+//  its button gives it; forgotten once another unit is made active; and nothing where the unit isn't offered it.
+const prompted: string[] = [],
+  unregisterPrompt = unitActionPrompts.register('Fortify', {
+    prompt: ({ unit, action, perform }) => {
+      prompted.push(`${unit.id} ${action._}`);
+
+      void perform(action);
+    },
+  });
+
+place('Chariot-1', 4, null);
+place('Militia-1', 3);
+place('Legion-1', 8);
+updateWith('Militia-1', 'Chariot-1');
+sentActions.splice(0);
+controller.set(find('Chariot-1'));
+controller.order('Chariot-1', 'Fortify');
+
+expect(
+  "a notice's order waits for its unit's orders",
+  `${prompted.join()} | ${sentActions.join()}`,
+  ' | '
+);
+
+place('Chariot-1', 4);
+updateWith('Militia-1', 'Chariot-1');
+controller.drain();
+
+expect(
+  "and once they're in, it's given through the order's own window",
+  `${current().id} ${prompted.join()} | ${sentActions.join()}`,
+  'Chariot-1 Chariot-1 Fortify | Chariot-1 Fortify'
+);
+
+acknowledgeOldest();
+prompted.splice(0);
+sentActions.splice(0);
+
+place('Chariot-1', 4, null);
+updateWith('Militia-1', 'Chariot-1');
+controller.set(find('Chariot-1'));
+controller.order('Chariot-1', 'Fortify');
+// It can't act after all: the next unit is up before its orders come.
+updateWith('Militia-1');
+place('Chariot-1', 4);
+updateWith('Militia-1', 'Chariot-1');
+controller.set(find('Chariot-1'));
+controller.drain();
+
+expect(
+  'an order is forgotten once another unit is made active, even if the unit is made active again',
+  `${current().id} ${prompted.join()} | ${sentActions.join()}`,
+  'Chariot-1  | '
+);
+
+controller.order('Chariot-1', 'Pillage');
+
+expect(
+  "an order the unit isn't offered leaves it active, and sends nothing",
+  `${current().id} ${prompted.join()} | ${sentActions.join()}`,
+  'Chariot-1  | '
+);
+
+// A unit woken for the order (a notice's, for a fortified unit): made active before the player's actions list it, and
+//  kept, with its order, once the wake's answer lists it with its orders.
+prompted.splice(0);
+sentActions.splice(0);
+place('Chariot-1', 4, null);
+updateWith('Militia-1');
+controller.set(find('Chariot-1'));
+controller.order('Chariot-1', 'Fortify');
+place('Chariot-1', 4);
+updateWith('Militia-1', 'Chariot-1');
+controller.drain();
+
+expect(
+  "a woken unit is given its order once the wake's answer lists it",
+  `${current().id} ${prompted.join()} | ${sentActions.join()}`,
+  'Chariot-1 Chariot-1 Fortify | Chariot-1 Fortify'
+);
+
+acknowledgeOldest();
+prompted.splice(0);
+sentActions.splice(0);
+
+// A modal window that opened meanwhile is answered first: the order waits for the next update.
+place('Chariot-1', 4, null);
+updateWith('Militia-1', 'Chariot-1');
+controller.set(find('Chariot-1'));
+controller.order('Chariot-1', 'Fortify');
+place('Chariot-1', 4);
+page.querySelector = (selector: string) =>
+  selector === 'dialog.window.modal[open]' ? {} : querySelector(selector);
+updateWith('Militia-1', 'Chariot-1');
+controller.drain();
+
+const behindModal = `${prompted.join()} | ${sentActions.join()}`;
+
+page.querySelector = querySelector;
+updateWith('Militia-1', 'Chariot-1');
+controller.drain();
+
+expect(
+  'an order waits while a modal window is open, and is given at the next update',
+  `${behindModal} / ${prompted.join()} | ${sentActions.join()}`,
+  ' |  / Chariot-1 Fortify | Chariot-1 Fortify'
+);
+
+acknowledgeOldest();
+prompted.splice(0);
+sentActions.splice(0);
+
+// The turn ends before the unit's orders come: the order goes with it.
+place('Chariot-1', 4, null);
+updateWith('Militia-1', 'Chariot-1');
+controller.set(find('Chariot-1'));
+controller.order('Chariot-1', 'Fortify');
+place('Chariot-1', 4);
+gameData = gameReconstituter.rebuild(game, null);
+controller.next([], true);
+controller.next([{ _: 'ActiveUnit', value: find('Chariot-1') } as any], false);
+controller.drain();
+
+expect(
+  'an order is forgotten when the turn ends',
+  `${prompted.join()} | ${sentActions.join()}`,
+  ' | '
+);
+
+unregisterPrompt();
 
 const limited = new PendingMove();
 

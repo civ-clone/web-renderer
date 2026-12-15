@@ -1,7 +1,10 @@
 import { City, Player, PlayerAction } from '@civ-clone/ui-protocol/types';
 import { Element, s } from '@dom111/element';
 import { noticeText } from '@civ-clone/ui-hud/components/Actions/Notice';
-import { Notice as NoticeData } from '@civ-clone/ui-hud/components/Notices';
+import {
+  Notice as NoticeData,
+  noticeOrder,
+} from '@civ-clone/ui-hud/components/Notices';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { actionKey } from '@civ-clone/ui-client/lib/nextTurnQueue';
@@ -32,6 +35,13 @@ type Group = {
 
 // Five rows, then the rest behind the "+N more" row.
 const shown = 5;
+
+// The row a notice shares with others of its kind, but its own where it gives its unit an order (a promotion to choose):
+//  opening it opens that unit's.
+const noticeGroup = (notice: NoticeData): string =>
+  noticeOrder(notice) !== null && notice.unit !== null
+    ? `Notice:${notice.notification.key}:${notice.unit.id}`
+    : `Notice:${notice.notification.key}`;
 
 // A row going, dismissed or no longer wanted, fades out where the theme moves it (#753), taking no input meanwhile, and
 //  leaves the page when it has. With no motion (the Civ1 set, reduced motion), it goes at once.
@@ -81,7 +91,7 @@ export class NotificationRows extends Element {
     entries.forEach((action) => {
       const key =
         action._ === 'Notice'
-          ? `Notice:${(action.value as unknown as NoticeData).notification.key}`
+          ? noticeGroup(action.value as unknown as NoticeData)
           : actionKey(action);
 
       if (!groups.has(key)) {

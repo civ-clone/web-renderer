@@ -928,7 +928,9 @@ export class MapView3D implements MapRenderer {
     this.#ringColour = this.#ringColourOf();
     this.#markAll();
 
-    this.portal.on('activate-unit', (unit) => deps.activateUnit(unit));
+    this.portal.on('activate-unit', (unit, order) =>
+      deps.activateUnit(unit, order)
+    );
 
     this.#squares = deps.squares;
     this.#playerId =

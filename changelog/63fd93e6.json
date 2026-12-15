@@ -1,0 +1,1 @@
+{"version":"0.1.0@63fd93e6","date":"2026-12-15T19:56:48.000Z","localChanges":["chore: a player action can say it leaves the Next Turn queue once opened, for a plugin's that doesn't hold up the turn (#2090)"],"externalChanges":{}}

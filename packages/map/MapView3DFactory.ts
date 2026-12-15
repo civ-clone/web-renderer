@@ -80,7 +80,7 @@ export type MapView3DDeps = {
   //  as each square is laid. Left out, a plugin's natural wonder is drawn as a special the map doesn't know.
   naturalWonderLooks?: PluginNaturalWonderLooks;
   // A unit picked on the map, or in a city screen's units (the portal's `activate-unit`).
-  activateUnit: (unit: Unit) => void;
+  activateUnit: (unit: Unit, order?: string) => void;
   // The 2D map art, read when asked, which the city screen still draws its map with (§2.1): which set it is, which
   //  changes when the player chooses other art mid-game (#1118), and its sizes.
   art: {

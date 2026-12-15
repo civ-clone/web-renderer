@@ -465,12 +465,17 @@ export class GameSession {
 
     const mapView: MapRenderer = makeMapView(
       {
-        activateUnit: (unit): void => {
+        activateUnit: (unit, order): void => {
           if (gameState.waiting()) {
             return;
           }
 
           unitController.set(unit);
+
+          // A notice's order for its unit (`Notice`), given once the unit's orders are in.
+          if (order !== undefined) {
+            unitController.order(unit.id, order);
+          }
         },
         activeUnit: () => unitController.active(),
         // A watcher opens any city of a civilisation watched, read-only (#613).

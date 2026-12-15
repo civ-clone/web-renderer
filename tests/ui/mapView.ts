@@ -193,7 +193,8 @@ let activeUnit: Unit | null = null,
   unitMarker = 'theme';
 
 const mapView = new MapView2D({
-  activateUnit: (unit) => activated.push(unit.id),
+  activateUnit: (unit, order) =>
+    activated.push(order === undefined ? unit.id : `${unit.id} ${order}`),
   cityOpener: playerCityOpener(),
   coveredBy: [section],
   activeUnit: () => {
@@ -416,8 +417,13 @@ expect(
 );
 
 portal.emit('activate-unit', { id: 'Unit-2' } as unknown as Unit);
+portal.emit('activate-unit', { id: 'Unit-3' } as unknown as Unit, 'Fortify');
 
-expect('a unit picked on the map is handed on', activated, ['Unit-2']);
+expect(
+  "a unit picked on the map is handed on, with a notice's order for it",
+  activated,
+  ['Unit-2', 'Unit-3 Fortify']
+);
 
 // What the game asks of the map (`MapRenderer`, docs/3d-renderer.md §2.1), done to the portal and the layers as the game
 //  did itself before. Each call is recorded in place of what it does, which `tests/ui/activeUnit.ts` and the suites of

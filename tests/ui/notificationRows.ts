@@ -233,6 +233,197 @@ const run = async (): Promise<void> => {
     document.querySelectorAll('dialog').forEach((dialog) => dialog.remove());
   }
 
+  // A notice that gives its unit an order (a promotion to choose, #2069): a row of its own for each unit, which makes the
+  //  unit active and gives it the order, rather than opening a window. One whose unit has gone opens its window.
+  {
+    const emitted: unknown[][] = [],
+      ordersArea = document.createElement('div'),
+      orderRows = new NotificationRows(ordersArea, {
+        dismiss: () => {},
+        portal: {
+          emit: (...args: unknown[]) => emitted.push(args),
+        } as unknown as Portal,
+        transport: {
+          ...transport,
+          send: (...args: unknown[]) => sent.push(args),
+        } as unknown as Transport,
+      }),
+      sent: unknown[] = [],
+      warrior = {
+        id: 'Warrior-1',
+        _: 'Warrior',
+        active: true,
+        moves: { value: 1 },
+      },
+      unitOf = (id: string, active = true, moves = 1) => ({
+        id,
+        _: 'Warrior',
+        active,
+        moves: { value: moves },
+      }),
+      ordered = (
+        id: string,
+        unit: { id: string; _: string } | null,
+        unitId = unit?.id
+      ) =>
+        ({
+          _: 'Notice',
+          id,
+          value: {
+            city: null,
+            colours: null,
+            dismiss: () => {},
+            notification: {
+              key: 'Test.ready',
+              data: { unit: { id: unitId }, order: 'PromoteUnit' },
+            },
+            unit,
+          },
+        } as unknown as PlayerAction);
+
+    document.body.append(ordersArea);
+    orderRows.build(
+      [
+        ordered('notice-o1', warrior),
+        ordered('notice-o2', unitOf('Warrior-2', false)),
+        ordered('notice-o5', unitOf('Warrior-5', true, 0)),
+        ordered('notice-o3', null, 'Warrior-3'),
+        ordered('notice-o4', null, 'Warrior-4'),
+      ],
+      player
+    );
+
+    expect(
+      'each unit given an order has a row of its own; those whose unit has gone share one',
+      ordersArea.querySelectorAll('.ui-notification-row').length,
+      4
+    );
+
+    (
+      ordersArea.querySelector('.ui-notification-open') as HTMLButtonElement
+    ).click();
+    await settle();
+
+    expect(
+      'opening one makes its unit active with the order, and opens no window',
+      [emitted, document.querySelectorAll('dialog[open]').length],
+      [[['activate-unit', warrior, 'PromoteUnit']], 0]
+    );
+
+    emitted.length = 0;
+    (
+      ordersArea.querySelectorAll(
+        '.ui-notification-open'
+      )[1] as HTMLButtonElement
+    ).click();
+    await settle();
+
+    expect(
+      'a fortified or sleeping unit is woken first, as a click on it in a list wakes it',
+      [
+        sent,
+        emitted.map(([event, unit, order]) => [
+          event,
+          (unit as { id: string }).id,
+          order,
+        ]),
+      ],
+      [
+        [['action', { name: 'InactiveUnit', id: 'Warrior-2' }]],
+        [['activate-unit', 'Warrior-2', 'PromoteUnit']],
+      ]
+    );
+
+    emitted.length = 0;
+    (
+      ordersArea.querySelectorAll(
+        '.ui-notification-open'
+      )[2] as HTMLButtonElement
+    ).click();
+    await settle();
+
+    expect(
+      "one whose unit can't move this turn (it can't be given orders) opens its window instead",
+      [emitted, document.querySelectorAll('dialog[open]').length],
+      [[], 1]
+    );
+
+    document.querySelectorAll('dialog').forEach((dialog) => dialog.remove());
+
+    (
+      ordersArea.querySelectorAll(
+        '.ui-notification-open'
+      )[3] as HTMLButtonElement
+    ).click();
+    await settle();
+
+    expect(
+      'and so does one whose unit has gone',
+      [emitted, document.querySelectorAll('dialog[open]').length],
+      [[], 1]
+    );
+
+    document.querySelectorAll('dialog').forEach((dialog) => dialog.remove());
+
+    // While waiting for the turn the game takes no orders: the notice opens its window, rather than being used up.
+    const waitingNotice = ordered('notice-o6', warrior) as any;
+
+    waitingNotice.value.ordersTaken = false;
+    sent.length = 0;
+    orderRows.build([waitingNotice], player);
+    (
+      ordersArea.querySelector('.ui-notification-open') as HTMLButtonElement
+    ).click();
+    await settle();
+
+    expect(
+      'while waiting for the turn, it opens its window and sends nothing',
+      [emitted, sent, document.querySelectorAll('dialog[open]').length],
+      [[], [], 1]
+    );
+
+    document.querySelectorAll('dialog').forEach((dialog) => dialog.remove());
+    ordersArea.remove();
+  }
+
+  // The unit is the notice's as it is now, and only one of ours.
+  {
+    const notices = new Notices(),
+      now = { id: 'Warrior-1', _: 'Warrior', moves: { value: 1 } };
+
+    notices.add({
+      key: 'Test.ready',
+      data: { unit: { id: 'Warrior-1' }, order: 'PromoteUnit' },
+    });
+    notices.add({
+      key: 'Test.ready',
+      data: { unit: { id: 'Warrior-9' }, order: 'PromoteUnit' },
+    });
+
+    expect(
+      'and gives no order while waiting for the turn',
+      notices
+        .actions(
+          { player: { cities: [], units: [now] } } as unknown as GameData,
+          true
+        )
+        .map(({ value }) => value.ordersTaken),
+      [false, false]
+    );
+
+    expect(
+      "a notice's unit is ours as it is now, or none",
+      notices
+        .actions({
+          player: { cities: [], units: [now] },
+        } as unknown as GameData)
+        .map(({ value }) => value.unit),
+      [now, null]
+    );
+
+    notices.dispose();
+  }
+
   // Overflow.
   const many = Array.from({ length: 7 }, (_, index) =>
     notice(`notice-m${index}`, `Test.kind${index}`)

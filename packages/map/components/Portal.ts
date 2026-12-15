@@ -104,7 +104,7 @@ const MAX_PARTIAL_COVERAGE = 0.5,
 
 export class Portal
   extends EventEmitter<{
-    ['activate-unit']: [Unit];
+    ['activate-unit']: [unit: Unit, order?: string];
     ['focus-changed']: [number, number];
     // Composited: what floats over the map in place of a layer (the unit's ring, #753) is placed again.
     ['rendered']: [];

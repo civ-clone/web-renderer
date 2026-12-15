@@ -118,7 +118,7 @@ export class Hud {
 
     const { primary, secondary } = partitionActions(
       data.player.actions,
-      notices.actions(data),
+      notices.actions(data, waiting),
       waiting
     );
 

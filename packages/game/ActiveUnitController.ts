@@ -14,7 +14,10 @@ import {
 } from '@civ-clone/ui-client/lib/unitActionKeys';
 import chooseActiveUnit from '@civ-clone/ui-client/lib/chooseActiveUnit';
 import UnitQueue from '@civ-clone/ui-client/lib/UnitQueue';
-import { openArrivalWindow } from '@civ-clone/ui-hud/lib/unitActionPrompts';
+import {
+  openArrivalWindow,
+  performWithPrompts,
+} from '@civ-clone/ui-hud/lib/unitActionPrompts';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import {
   UnitActionsRequest,
@@ -113,6 +116,9 @@ export class ActiveUnitController {
   #upNext: string[] = [];
   // Whether the turn has been ended and the game is waiting for the next one, as the last rebuild said.
   #waiting = false;
+  // An order for the active unit, given once its orders are in (`order`): a notice's. Forgotten as another unit is made
+  //  active.
+  #order: { unitId: string; name: string } | null = null;
 
   constructor(deps: ActiveUnitControllerDeps) {
     this.#deps = deps;
@@ -169,6 +175,65 @@ export class ActiveUnitController {
     this.#send(unit.id, choice === undefined ? action : { ...action, choice });
 
     return true;
+  }
+
+  /**
+   * Gives the active unit, `unitId`, its order `name` as the order's button would, through the order's own window (a
+   *  promotion's, say), once its orders are in: now, if they are. For a notice that a unit has something to do (#2069).
+   *  Nothing more if another unit is made active first (a unit that can't act this turn isn't kept active, and a unit
+   *  halted on its way somewhere is taken first), or if the unit isn't offered the order any more: it's left active.
+   */
+  order(unitId: string, name: string): void {
+    this.#order = { unitId, name };
+
+    this.#playOrder();
+  }
+
+  #playOrder(): void {
+    const order = this.#order,
+      unit = this.#activeUnit,
+      pendingMove = this.#pendingMove;
+
+    if (order === null) {
+      return;
+    }
+
+    if (unit === null || unit.id !== order.unitId) {
+      this.#order = null;
+
+      return;
+    }
+
+    // Its orders aren't in yet, or a move or another order is still to be answered, or keys are kept behind one; or a
+    //  window that opened meanwhile (a hut's news, an arrival) is to be answered first: tried again at the next update.
+    if (
+      !hasUnitActions(unit) ||
+      pendingMove.pending() ||
+      pendingMove.queued() ||
+      document.querySelector('dialog.window.modal[open]') !== null
+    ) {
+      return;
+    }
+
+    this.#order = null;
+
+    const ownActions = unitActions(unit),
+      [action] = ownActions.filter(
+        (action): boolean => nameOf(action) === order.name
+      );
+
+    if (action === undefined) {
+      // A long-range order, or one for a square beside the unit: as its button asks where.
+      this.act(unit.id, order.name);
+
+      return;
+    }
+
+    // Sent as the order's button sends it (`act`): not if the unit is no longer active, or something else is under way,
+    //  by the time its window is answered.
+    performWithPrompts(unit, action, ownActions, (chosen) =>
+      this.act(unit.id, chosen._, chosen.choice)
+    );
   }
 
   /**
@@ -350,6 +415,11 @@ export class ActiveUnitController {
 
     this.#activeUnit = unit;
 
+    // An order waiting for another unit's orders isn't this one's.
+    if (this.#order !== null && unit?.id !== this.#order.unitId) {
+      this.#order = null;
+    }
+
     map.setActiveUnit(unit, pendingTile);
 
     if (unit !== null) {
@@ -378,10 +448,13 @@ export class ActiveUnitController {
   }
 
   // Plays the keys kept while the last move or order was answered, each
-  // read against the unit as the answer left it, as if typed now.
+  // read against the unit as the answer left it, as if typed now. And an
+  // order waiting for the unit's orders (`order`), once they're in.
   drain(): void {
     const activeUnit = this.#activeUnit,
       pendingMove = this.#pendingMove;
+
+    this.#playOrder();
 
     if (
       activeUnit === null ||
