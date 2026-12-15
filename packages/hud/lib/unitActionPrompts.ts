@@ -19,13 +19,93 @@ import { t } from 'i18next';
 
 type Perform = (action: UnitAction) => void;
 
+/**
+ * What a unit action's own window sends with: the action, or another of `actionsOnTile`. It resolves once the worker
+ *  has answered it, with the unit's actions as they are now, so a window can open again for what is still to choose
+ *  (a promotion for a second level owed, from what is on offer now); or with `null` where they aren't known: the unit
+ *  is gone, the page doesn't hold its actions (only the active unit's are sent), or the action was never answered (it
+ *  wasn't sent, as a window after this one was closed, or the turn ended or the game was left first).
+ */
+export type PromptPerform = (
+  action: UnitAction
+) => Promise<UnitAction[] | null>;
+
 /** What a unit action's own window is given: the unit, the action, the unit's other actions there, and what sends it. */
 export type UnitActionPromptContext = {
   unit: UnitData;
   action: UnitAction;
   actionsOnTile: UnitAction[];
-  /** Sends the action, or another of `actionsOnTile`, through the rest of the windows an action can need. */
-  perform: Perform;
+  /**
+   * Sends the action, or another of `actionsOnTile`, through the rest of the windows an action can need, and resolves
+   *  with the unit's actions once the worker has answered (`PromptPerform`).
+   */
+  perform: PromptPerform;
+};
+
+// The windows waiting for the worker's answer to an action they sent, by the unit's id and the action's name, which
+//  the answer (`actionHandled`) carries.
+type AnswerWaiter = {
+  id: string;
+  unitAction: string;
+  resolve: (actions: UnitAction[] | null) => void;
+};
+
+let answerWaiters: AnswerWaiter[] = [];
+
+// Waits for the answer to `unitAction` for the unit `id`. A second wait for the same leaves the first unanswered.
+const awaitAnswer = (
+  id: string,
+  unitAction: string
+): Promise<UnitAction[] | null> =>
+  new Promise((resolve) => {
+    answerWaiters = answerWaiters.filter((waiter) => {
+      const same = waiter.id === id && waiter.unitAction === unitAction;
+
+      if (same) {
+        waiter.resolve(null);
+      }
+
+      return !same;
+    });
+
+    answerWaiters.push({ id, unitAction, resolve });
+  });
+
+/**
+ * The worker has answered a unit's action (`actionHandled`, after the patch with its result has been applied):
+ *  `unit` is that unit as the page now holds it, or `null` where it's gone. A window waiting for it is given the unit's
+ *  actions, where the page holds them (`actionsForNeighbours`, which only a unit sent with its actions has), or `null`.
+ */
+export const unitActionAnswered = (
+  { id, unitAction }: { id?: string; unitAction?: string },
+  unit: UnitData | null
+): void => {
+  const answered = answerWaiters.filter(
+    (waiter) => waiter.id === id && waiter.unitAction === unitAction
+  );
+
+  if (answered.length === 0) {
+    return;
+  }
+
+  answerWaiters = answerWaiters.filter((waiter) => !answered.includes(waiter));
+
+  const actions =
+    unit !== null && unit.actionsForNeighbours !== undefined
+      ? unit.actions ?? []
+      : null;
+
+  answered.forEach(({ resolve }) =>
+    resolve(actions === null ? null : [...actions])
+  );
+};
+
+/** Every window still waiting for an answer is told there won't be one (`null`): the turn has ended, or the game. */
+export const forgetUnitActionAnswers = (): void => {
+  const waiting = answerWaiters;
+
+  answerWaiters = [];
+  waiting.forEach(({ resolve }) => resolve(null));
 };
 
 /** A window a unit action opens before it's sent: a price to confirm, say. It sends the action only once agreed. */
@@ -549,8 +629,21 @@ export const performWithPrompts = (
   const own = unitActionPrompts.get(action._);
 
   if (own !== undefined) {
+    // Through the windows the action may still need, waiting for the answer to what is finally sent, if anything is.
+    const promptPerform: PromptPerform = (chosen) =>
+      new Promise((resolve) =>
+        confirmPartialMove(
+          unit,
+          chooseTarget((sent) => {
+            awaitAnswer(unit.id, sent._).then(resolve);
+
+            performAsIs(sent);
+          })
+        )(chosen)
+      );
+
     try {
-      own.prompt({ unit, action, actionsOnTile, perform });
+      own.prompt({ unit, action, actionsOnTile, perform: promptPerform });
     } catch (error) {
       // Nothing is sent: an action that wanted asking about isn't done without it.
       console.error(`${action._}'s window failed to open:`, error);

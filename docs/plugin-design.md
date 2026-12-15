@@ -386,8 +386,10 @@ Built so far:
   it can say the action's own values (an upgrade's price and target), or else its name, `Action.<name>.name`. It is
   text, never markup: the long press menu writes it as text. A window an order opens before it's sent (the bribe
   window, a plugin's price to confirm) is `unitActionPrompts` in `@civ-clone/ui-hud/lib/unitActionPrompts`, by the
-  order's name: `{prompt}`, given the unit, the action, the tile's other actions and what sends one. One that throws
-  sends nothing, and is logged. The orders whose windows are built in ahead of it (an incitement, a nuclear device, a
+  order's name: `{prompt}`, given the unit, the action, the tile's other actions and what sends one, `perform`. That
+  resolves once the worker has answered, with the unit's actions as they are now (or `null` where the page doesn't hold
+  them, the unit is gone, or nothing was answered before the turn ended), so a window can open again for what's still
+  to choose. One that throws sends nothing, and is logged. The orders whose windows are built in ahead of it (an incitement, a nuclear device, a
   treaty broken, a sneak or undeclared attack, the Senate's `Overruled`) are reserved: registering one is refused.
   An order the engine offers only towards a square beside the unit (Religion's Spread religion, from beside a city) is
   registered in `neighbourOrders` in `@civ-clone/ui-client/lib/unitActions`, by its name, as `true`. It then has a button among the unit's own orders, and its key gives it, for the one square beside the unit
