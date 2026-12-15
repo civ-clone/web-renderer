@@ -1,0 +1,1 @@
+{"version":"0.1.0@043d5e3b","date":"2026-12-15T11:49:28.000Z","localChanges":["When a saved game couldn't be fixed as it loaded, the game said it couldn't start and offered to try again, which failed the same way each time. It now says the save couldn't be fixed, and goes back to the menu (closes #2052)."],"externalChanges":{}}
