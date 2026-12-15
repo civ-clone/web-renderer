@@ -984,6 +984,9 @@ export class GameSession {
   }
 
   #turnStarted(): void {
+    // Nor any sent between turns, which the worker wasn't listening for.
+    forgetUnitActionAnswers();
+
     const { pendingSave } = this.#deps,
       gameState = this.#gameState,
       mapView = this.#mapView,

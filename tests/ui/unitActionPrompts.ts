@@ -640,6 +640,28 @@ const latest = () => {
         [[null, null, null], [null]]
       );
 
+      // A window after its own, closed, sends nothing: told so once the turn ends.
+      const sentBeforeTheft = sent.length;
+      let theft: string[] | null | undefined;
+
+      send!(
+        action('StealTechnology', { targets: ['Writing', 'Pottery'] })
+      ).then((actions) => {
+        theft = actions === null ? null : actions.map(({ _ }) => _);
+      });
+      await settled();
+
+      expect(
+        'a window after it, still open, has sent nothing and is waited for',
+        [sent.length - sentBeforeTheft, theft],
+        [0, undefined]
+      );
+
+      forgetUnitActionAnswers();
+      await settled();
+
+      expect('and is told there is no answer once the turn ends', theft, null);
+
       unregisterAnswered();
     }
 

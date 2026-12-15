@@ -21,10 +21,13 @@ type Perform = (action: UnitAction) => void;
 
 /**
  * What a unit action's own window sends with: the action, or another of `actionsOnTile`. It resolves once the worker
- *  has answered it, with the unit's actions as they are now, so a window can open again for what is still to choose
- *  (a promotion for a second level owed, from what is on offer now); or with `null` where they aren't known: the unit
- *  is gone, the page doesn't hold its actions (only the active unit's are sent), or the action was never answered (it
- *  wasn't sent, as a window after this one was closed, or the turn ended or the game was left first).
+ *  has answered it, with the unit's actions as the page holds them then, so a window can open again for what is still
+ *  to choose (a promotion for a second level owed, from what is on offer now); or with `null` where they aren't known:
+ *  the unit is gone, or the page doesn't hold its actions (only the active unit's are sent, while it has moves left).
+ *  An action never answered (not sent after all, as a window after this one was closed, or refused by the page while
+ *  a move is under way) resolves with `null` once the turn ends or the game is left, or once the same order is sent
+ *  for the unit again. An order the worker refuses is answered with the actions the unit had: a window opening again
+ *  offers what it offered before.
  */
 export type PromptPerform = (
   action: UnitAction
@@ -629,18 +632,16 @@ export const performWithPrompts = (
   const own = unitActionPrompts.get(action._);
 
   if (own !== undefined) {
-    // Through the windows the action may still need, waiting for the answer to what is finally sent, if anything is.
-    const promptPerform: PromptPerform = (chosen) =>
-      new Promise((resolve) =>
-        confirmPartialMove(
-          unit,
-          chooseTarget((sent) => {
-            awaitAnswer(unit.id, sent._).then(resolve);
+    // Through the windows the action may still need, waiting for its answer from the start: one of those windows
+    //  closed sends nothing, and the wait ends with the turn (`forgetUnitActionAnswers`), as it does for an order the
+    //  page doesn't send after all.
+    const promptPerform: PromptPerform = (chosen) => {
+      const answer = awaitAnswer(unit.id, chosen._);
 
-            performAsIs(sent);
-          })
-        )(chosen)
-      );
+      confirmPartialMove(unit, chooseTarget(performAsIs))(chosen);
+
+      return answer;
+    };
 
     try {
       own.prompt({ unit, action, actionsOnTile, perform: promptPerform });
