@@ -69,7 +69,6 @@ export const registrationOrder: string[] = [
   'city:leader-celebration-ended',
   // M2c's (#1007).
   'city:grow',
-  'city:plundered',
   'city:partisans',
   'city:nuclear-meltdown',
   'wonder:apollo-revealed',

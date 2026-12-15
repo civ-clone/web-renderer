@@ -893,19 +893,7 @@ const contextOf = ({
 
   turn = 1;
 
-  expect(
-    "a captured city's plunder, told to the captor and the loser, and to no one else",
-    [
-      city('city:plundered', [rivalCity, us, rival, 120]),
-      city('city:plundered', [ourCity, rival, us, 80]),
-      city('city:plundered', [rivalCity, other, rival, 50]),
-    ],
-    [
-      ['City.plundered-by-us', true, { city: 'Babylon', amount: 120 }],
-      ['City.plundered', true, { city: 'Rome', amount: 80 }],
-      null,
-    ]
-  );
+  // A captured city's plunder is its news, told after the capture (`clientCityNews`, #1612).
   expect(
     'Partisans, told to the loser and the captor',
     [
@@ -1797,8 +1785,6 @@ const contextOf = ({
     'City.order-restored',
     'City.partisans',
     'City.partisans-against-us',
-    'City.plundered',
-    'City.plundered-by-us',
     'City.polluted',
     'City.queue-dropped.city-improvement',
     'City.queue-dropped.other',
@@ -1977,7 +1963,6 @@ const contextOf = ({
       'city:leader-celebration',
       'city:leader-celebration-ended',
       'city:grow',
-      'city:plundered',
       'city:partisans',
       'city:nuclear-meltdown',
       'wonder:apollo-revealed',

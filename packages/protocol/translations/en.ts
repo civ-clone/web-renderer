@@ -133,6 +133,15 @@ i18next.addResources('en', 'notification', {
     'Gold'
   )}gold when we captured {{- city, cityName}}.`,
   'City.plundered-by-us.title': 'Gold plundered',
+  // A city incited to revolt, which isn't captured (#1612).
+  'City.plundered-in-revolt.body': `{{amount, number}} ${yieldMark(
+    'Gold'
+  )}gold was taken from our treasury when {{- city, cityName}} revolted.`,
+  'City.plundered-in-revolt.title': 'Treasury plundered',
+  'City.plundered-by-us-in-revolt.body': `We took {{amount, number}} ${yieldMark(
+    'Gold'
+  )}gold from their treasury when {{- city, cityName}} revolted.`,
+  'City.plundered-by-us-in-revolt.title': 'Gold plundered',
   'City.partisans.body': `Partisans rise up around {{- city, cityName}} to resist its capture!`,
   'City.partisans.title': 'Partisans',
   'City.partisans-against-us.body': `Partisans rise up around {{- city, cityName}} to resist our capture of it!`,

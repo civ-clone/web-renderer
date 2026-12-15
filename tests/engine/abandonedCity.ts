@@ -338,9 +338,7 @@ const run = async (): Promise<void> => {
   expect(
     'and we are told only of the revolt, not that we captured it (#1080), and nothing of it being destroyed',
     toldInciter,
-    [
-      ['Diplomat.incited', false, target.name()],
-    ]
+    [['Diplomat.incited', false, target.name()]]
   );
 
   // 5. A rival's Diplomat incites our city of size 1.
@@ -356,13 +354,13 @@ const run = async (): Promise<void> => {
     [false, 1, true]
   );
   expect(
-    'and we are told of the plunder, the revolt, and that it was captured, and nothing of it being destroyed',
+    'and we are told of the revolt, that it was captured, then of the plunder, as a revolt (#1612), and nothing of it being destroyed',
     toldVictim,
     [
-      // Our treasury's share for the city, as v474.05 takes on every capture (#1004).
-      ['City.plundered', true, victim.name()],
       ['Diplomat.incited', false, victim.name()],
       ['City.captured-from-us', true, victim.name()],
+      // Our treasury's share for the city, as v474.05 takes on every capture (#1004).
+      ['City.plundered-in-revolt', true, victim.name()],
     ]
   );
 

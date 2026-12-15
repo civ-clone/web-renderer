@@ -391,23 +391,6 @@ export const cityNotifications: NotificationTable = [
 
   ['city:grow', celebrationGrowth],
 
-  // Civ2's plunder (M2c): the gold a captured city's loser gave up to its captor, told to both.
-  [
-    'city:plundered',
-    (
-      ctx: NotificationContext,
-      city: City,
-      captor: Player,
-      loser: Player,
-      amount: number
-    ) =>
-      ctx.view.owns(captor)
-        ? new Notification('City.plundered-by-us', { city, amount }, true)
-        : ctx.view.owns(loser)
-        ? new Notification('City.plundered', { city, amount }, true)
-        : null,
-  ],
-
   // Civ2's Partisans (M2c), rising in a city its loser has just lost: told to both.
   [
     'city:partisans',

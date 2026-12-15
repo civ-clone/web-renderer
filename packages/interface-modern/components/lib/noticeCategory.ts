@@ -19,6 +19,8 @@ const categories: [NoticeCategory, string[]][] = [
       'Barbarians.ransom',
       'City.plundered',
       'City.plundered-by-us',
+      'City.plundered-by-us-in-revolt',
+      'City.plundered-in-revolt',
       'City.improvement-unsupported',
       'GoodyHut.action-performed.Gold',
       'Unit.trade-route-delivered',
