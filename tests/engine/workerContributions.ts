@@ -12,7 +12,10 @@ import './lib/seed';
 import '../../src/js/plugins';
 import {
   FixtureBlessCity,
+  FixtureHalo,
   FixtureMissionary,
+  FixtureVow,
+  HALO_GIVEN,
   NAME,
   blessed,
   faith,
@@ -56,6 +59,7 @@ import Notification from '@civ-clone/ui-protocol/Notification';
 import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import UnknownCity from '@civ-clone/ui-worker-client/UnknownObjects/City';
+import UnknownUnit from '@civ-clone/ui-worker-client/UnknownObjects/Unit';
 import ActionsState from '@civ-clone/ui-worker-client/Client/ActionsState';
 import PlayerPatches from '@civ-clone/ui-worker-client/Client/PlayerPatches';
 import { makeDataFilter } from '@civ-clone/ui-worker-client/Client/visibilityFilter';
@@ -475,6 +479,94 @@ const run = async (): Promise<void> => {
     [{ xp: 7, next: 10 }, false, false, true, ['fixtureExperience']]
   );
 
+  // Which of a unit's improvements another player sees (`foreign.Unit`, #2060): those the plugin shows, as class names
+  //  and nothing else of them, read as the unit is sent; to its own player, all of them, as before.
+  defaultGame.unitImprovements.register(
+    new FixtureHalo(theirUnit),
+    new FixtureVow(theirUnit)
+  );
+
+  const improvementsSent = (player: Player) => {
+    const sent = sentTo_(player)(theirUnit) as DataObject,
+      { objects } = sent.toPlainObject() as unknown as {
+        objects: { [id: string]: { [key: string]: unknown } };
+      },
+      refs = (objects[sent.id()]!.improvements ?? null) as
+        | { '#ref': string }[]
+        | null;
+
+    return refs === null
+      ? null
+      : refs.map((ref) => {
+          const { id, ...rest } = objects[ref['#ref']]!;
+
+          return [typeof id, rest] as [string, { [key: string]: unknown }];
+        });
+  };
+
+  expect(
+    'another player is sent the improvements a plugin shows of a unit, as class names alone; its own player, all of them',
+    [
+      improvementsSent(us!),
+      (improvementsSent(them!) ?? []).map(([, { _ }]) => _),
+    ],
+    [
+      [
+        [
+          'string',
+          {
+            _: 'FixtureHalo',
+            __: ['FixtureHalo', 'UnitImprovement', 'DataObject'],
+          },
+        ],
+      ],
+      ['FixtureHalo', 'FixtureVow'],
+    ]
+  );
+
+  // What the plugin says changes them sends the unit's tile again, to another player who knows it, and not to its own.
+  {
+    const listeners: ((...args: any[]) => void)[] = [],
+      tilesSent: unknown[] = [],
+      patchEventsFor = (player: Player) =>
+        registerPatchEvents(
+          {
+            on: (event: string, listener: (...args: any[]) => void) =>
+              event === HALO_GIVEN && listeners.push(listener),
+            off: () => {},
+          } as any,
+          {
+            view: Object.assign(
+              stubView(() => player),
+              {
+                tile: (tile: any) => ({ known: tile.x() }),
+              }
+            ),
+            cities: { entries: () => [], getByTile: () => null },
+            units: { getByTile: () => [] },
+            players: { entries: () => [] },
+            automation: { automatedTurn: () => true },
+            cityNews: { of: () => null },
+            dataFilter: makeDataFilter(
+              () => stubView(() => player),
+              new ActionsState()
+            ),
+            patches: { tile: (tile: unknown) => tilesSent.push(tile) },
+          } as any
+        );
+
+    patchEventsFor(us!);
+    patchEventsFor(them!);
+    listeners.forEach((listener) => listener(theirUnit));
+    listeners.forEach((listener) => listener('not a unit'));
+
+    expect(
+      "a change a plugin names sends the unit's tile again to another player who knows it, once",
+      tilesSent,
+      [{ known: theirUnit.tile().x() }]
+    );
+  }
+
   theirUnit.destroy();
 
   // What something else already acts on, or would be found for first, and a field the city has or another plugin
@@ -542,10 +634,17 @@ const run = async (): Promise<void> => {
       () =>
         contribute(other, { ownerOnly: { Unit: 'fixtureExperience' as any } }),
       () => contribute(other, { ownerOnly: { Unit: [''] } }),
+      () =>
+        contribute(other, {
+          foreign: { Unit: { improvements: 'promotions' as any } },
+        }),
+      () => contribute(other, { foreign: { Unit: null as any } }),
+      () => contribute(other, { foreign: { Unit: { changedBy: 'x' as any } } }),
+      () => contribute(other, { foreign: { Unit: { changedBy: [''] } } }),
     ].map(refusal);
 
   expect(
-    "an action a plugin, the client or the set's rules act on, a subclass or namesake of one, one acted on by name, what isn't an action, and a field the city has, a data object's, an object's or another plugin's, and keeping from another player what every city or unit has, or what isn't a list of names, are refused",
+    "an action a plugin, the client or the set's rules act on, a subclass or namesake of one, one acted on by name, what isn't an action, and a field the city has, a data object's, an object's or another plugin's, keeping from another player what every city or unit has, or what isn't a list of names, and showing a unit's improvements by what isn't a function, or after what isn't a list of events, are refused",
     refusals,
     [
       "@civ-clone/ui-other can't act on FixtureBlessCity: something else already does.",
@@ -573,6 +672,10 @@ const run = async (): Promise<void> => {
       "@civ-clone/ui-other can't keep 'actions' from another player: every unit has it.",
       "@civ-clone/ui-other must name what only a unit's own player is sent of it.",
       "@civ-clone/ui-other must name what only a unit's own player is sent of it.",
+      "@civ-clone/ui-other must say which of another player's unit's improvements are shown with a function of each.",
+      "@civ-clone/ui-other must say which of another player's unit's improvements are shown with a function of each.",
+      '@civ-clone/ui-other must name the events that change what another player sees of a unit.',
+      '@civ-clone/ui-other must name the events that change what another player sees of a unit.',
     ]
   );
 
@@ -1259,6 +1362,26 @@ const run = async (): Promise<void> => {
   }
 
   clearContributions();
+
+  // Without a plugin that shows any, a unit's stand-in has no `improvements`, as before (#2060).
+  {
+    const unit = new FixtureMissionary(
+      theirs,
+      them!,
+      theirs.tile(),
+      defaultGame.rules
+    );
+
+    defaultGame.unitImprovements.register(new FixtureHalo(unit));
+
+    expect(
+      'and without the plugins, the stand-in for a unit has no improvements',
+      UnknownUnit.fromUnit(unit).keys().includes('improvements'),
+      false
+    );
+
+    unit.destroy();
+  }
 
   expect(
     'and without the plugins, no field is narrowed',

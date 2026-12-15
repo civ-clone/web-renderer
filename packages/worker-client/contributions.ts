@@ -16,6 +16,7 @@ import { sharedActionHandlers } from './Client/handleAction';
 import { currentWorkerRules } from './workerRules';
 import type { NotificationTable } from './Client/notifications/NotificationContext';
 import Notification from '@civ-clone/ui-protocol/Notification';
+import type UnitImprovement from '@civ-clone/core-unit-improvement/UnitImprovement';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import {
   CivilopediaValues,
@@ -77,6 +78,23 @@ export const foreignReader = (
 ): ((city: City) => ForeignValue) =>
   typeof field === 'function' ? field : field.read;
 
+/**
+ * What another player's unit shows of a plugin (#2060):
+ *  - `improvements`: which of the unit's improvements (`UnitImprovement`s) everyone who sees it is sent, its
+ *    promotions say, as they are on the map for anyone who sees it. Each goes as one of the player's own units' do:
+ *    its id and class names (`_` and `__`), and any keys its class adds, which a promotion has none of, so show only
+ *    an improvement whose data everyone may see. Asked of each improvement as the unit is sent; the
+ *    plugins' are as one, an improvement any of them shows being shown. Where no plugin names any, the stand-in has
+ *    no `improvements` at all, as before.
+ *  - `changedBy`: engine events, each raised with a unit first, after which what another player sees of the unit may
+ *    have changed with nothing else sending it (a promotion taken where it stands): the unit's tile goes again to
+ *    every other player who knows it.
+ */
+export type ForeignUnit = {
+  improvements?: (improvement: UnitImprovement) => boolean;
+  changedBy?: readonly string[];
+};
+
 export type Contribution = {
   /**
    * The plugin's own player actions and what acts on each, tried after the shared ones and the set's. What a handler
@@ -91,9 +109,14 @@ export type Contribution = {
    *  (a unit the plugin's rules make available, say) keeps that one, with these links added.
    */
   civilopedia?: (game: Game) => CivilopediaItem[];
-  /** What another player's city shows of it: as last seen, as its size is. */
+  /**
+   * What another player's city shows of it: as last seen, as its size is. And what another player's unit shows of it
+   *  (`Unit`), which is otherwise its stand-in (`UnknownUnit`): what it is, where, whose, whether it's aboard and its
+   *  hit points.
+   */
   foreign?: {
     City?: ForeignCityFields;
+    Unit?: ForeignUnit;
   };
   /**
    * What only a city's own player is sent of it: keys of the city's own data (an `AdditionalData` of the plugin's), left
@@ -263,6 +286,15 @@ export const contribute = (name: string, given: Contribution): void => {
       }
     ),
     fields = Object.entries({ ...(given.foreign?.City ?? {}) }),
+    foreignUnit: unknown =
+      given.foreign?.Unit === undefined ? {} : given.foreign.Unit,
+    { improvements: sharedImprovements, changedBy: unitChangedBy } =
+      foreignUnit !== null && typeof foreignUnit === 'object'
+        ? (foreignUnit as { improvements?: unknown; changedBy?: unknown })
+        : { improvements: null, changedBy: null },
+    changedByEvents = Array.isArray(unitChangedBy)
+      ? Array.from(unitChangedBy as unknown[])
+      : [],
     ownerOnly: unknown = given.ownerOnly?.City ?? [],
     ownerOnlyKeys = Array.isArray(ownerOnly) ? Array.from(ownerOnly) : [],
     ownerOnlyUnit: unknown = given.ownerOnly?.Unit ?? [],
@@ -274,7 +306,17 @@ export const contribute = (name: string, given: Contribution): void => {
       actionHandlers,
       notifications,
       ...(civilopedia === undefined ? {} : { civilopedia }),
-      foreign: { City: Object.fromEntries(fields) },
+      foreign: {
+        City: Object.fromEntries(fields),
+        Unit: {
+          ...(sharedImprovements === undefined
+            ? {}
+            : {
+                improvements: sharedImprovements as ForeignUnit['improvements'],
+              }),
+          changedBy: Object.freeze(changedByEvents as string[]),
+        },
+      },
       ownerOnly: {
         City: Object.freeze(ownerOnlyKeys),
         Unit: Object.freeze(ownerOnlyUnitKeys),
@@ -349,6 +391,26 @@ export const contribute = (name: string, given: Contribution): void => {
       );
     }
   });
+
+  if (
+    foreignUnit === null ||
+    typeof foreignUnit !== 'object' ||
+    (sharedImprovements !== undefined &&
+      typeof sharedImprovements !== 'function')
+  ) {
+    throw new TypeError(
+      `${name} must say which of another player's unit's improvements are shown with a function of each.`
+    );
+  }
+
+  if (
+    (unitChangedBy !== undefined && !Array.isArray(unitChangedBy)) ||
+    changedByEvents.some((event) => typeof event !== 'string' || event === '')
+  ) {
+    throw new TypeError(
+      `${name} must name the events that change what another player sees of a unit.`
+    );
+  }
 
   if (
     !Array.isArray(ownerOnly) ||
@@ -511,6 +573,43 @@ export const contributedForeignCityNarrowing = (): ReadonlyMap<
         : [[key, { forViewer: field.forViewer, onTile: field.onTile }] as const]
     )
   ));
+
+/**
+ * Whether another player is sent `improvement` of one of their rival's units (`ForeignUnit.improvements`): when a
+ *  plugin shows it. A plugin's failure to say is its own: that improvement isn't shown, and it's logged.
+ */
+export const shownToOthers = (improvement: UnitImprovement): boolean =>
+  [...contributed.entries()].some(([name, { foreign }]) => {
+    const shown = foreign?.Unit?.improvements;
+
+    if (shown === undefined) {
+      return false;
+    }
+
+    try {
+      return shown(improvement) === true;
+    } catch (error) {
+      console.error(
+        `${name} couldn't say whether another player sees a unit's ${improvement.constructor.name}:`,
+        error
+      );
+
+      return false;
+    }
+  });
+
+/** Whether any plugin shows another player's units' improvements: without one, the stand-in sends none. */
+export const showsUnitImprovements = (): boolean =>
+  contributions().some(
+    ({ foreign }) => foreign?.Unit?.improvements !== undefined
+  );
+
+/** The engine events after which another player's unit is sent again, of every plugin's (`ForeignUnit.changedBy`). */
+export const contributedForeignUnitEvents = (): string[] => [
+  ...new Set(
+    contributions().flatMap(({ foreign }) => foreign?.Unit?.changedBy ?? [])
+  ),
+];
 
 /** What only a city's own player is sent of it, of every plugin's. */
 export const contributedOwnerOnlyCityKeys = (): string[] => [

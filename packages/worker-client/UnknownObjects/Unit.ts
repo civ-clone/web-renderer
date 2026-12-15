@@ -4,6 +4,9 @@ import DataObject from '@civ-clone/core-data-object/DataObject';
 import Player from '@civ-clone/core-player/Player';
 import Tile from '@civ-clone/core-world/Tile';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import UnitImprovement from '@civ-clone/core-unit-improvement/UnitImprovement';
+// Read when a stand-in is made, never as this is imported: contributions imports this.
+import { showsUnitImprovements, shownToOthers } from '../contributions';
 
 // What another player's unit shows of its own, besides what it is, where and whose: its hit points, where the rules
 //  give units them (Civ2, M2b), as a damaged unit's bar is on the map for anyone who sees it. Read from the unit as
@@ -43,6 +46,20 @@ export class Unit extends DataObject {
     if (unit !== null && hitPointsData(unit) !== undefined) {
       this.addKey('hitPoints');
     }
+
+    // Only where a plugin shows some (#2060): an unticked game's stand-in is as it was.
+    if (unit !== null && showsUnitImprovements()) {
+      this.addKey('improvements');
+    }
+  }
+
+  // The unit's improvements a plugin shows everyone who sees it (its promotions, say), read as each payload is made.
+  improvements(): UnitImprovement[] {
+    return this.#unit === null
+      ? []
+      : defaultGame.unitImprovements
+          .getByUnit(this.#unit)
+          .filter((improvement) => shownToOthers(improvement));
   }
 
   static fromUnit(unit: CoreUnit): Unit {

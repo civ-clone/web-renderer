@@ -26,7 +26,10 @@ import { CityNewsCollector } from '../cityNews';
 import { ClientContext, Disposer, Registries } from '../ClientContext';
 import { filterToReference, filterToReferenceAllExcept } from '../refs';
 import { knownUnknownCity } from '../standIns';
-import { contributedForeignCityNarrowing } from '../../contributions';
+import {
+  contributedForeignCityNarrowing,
+  contributedForeignUnitEvents,
+} from '../../contributions';
 import { narrowedOnTile, wasSentTo } from '../foreignForViewer';
 import { Rubble, instance as rubbleInstance } from '../../lib/rubble';
 import type UnknownCity from '../../UnknownObjects/City';
@@ -198,6 +201,22 @@ export const registerPatchEvents = (
     ctx.patches.tile(ctx.view.tile(unit.tile()));
     ctx.patches.unit(unit);
   });
+
+  // What a plugin says changes what another player sees of a unit where it stands (#2060), a promotion taken, say: its
+  //  square goes again to the other players who know it. One of ours goes as its own events send it.
+  contributedForeignUnitEvents().forEach((event) =>
+    on(event, (unit: unknown) => {
+      if (!(unit instanceof Unit) || ctx.view.owns(unit.player())) {
+        return;
+      }
+
+      const playerTile = ctx.view.tile(unit.tile());
+
+      if (playerTile) {
+        ctx.patches.tile(playerTile);
+      }
+    })
+  );
 
   // A unit upgraded in place (M2c, `unit:upgraded`): its square goes again, which a rival's unit's stand-in, as its
   //  type is read from the unit, is drawn on as its new type, where the player knows the square; and one of ours goes
