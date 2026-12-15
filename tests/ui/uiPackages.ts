@@ -30,6 +30,10 @@ import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import fixturePage, { opened } from '../engine/fixtures/uiPackage/page';
 import { pluginSquareRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
 import {
+  kindName,
+  kindsInOrder,
+} from '@civ-clone/ui-reports/components/lib/civilopediaKinds';
+import {
   cityMapExtra,
   cityTileActionsFor,
 } from '@civ-clone/ui-city/components/lib/cityMapTiles';
@@ -117,6 +121,12 @@ const run = async (): Promise<void> => {
           JSON.stringify([['Held by', 'Fixture']])
       );
       check(
+        `a game with it has its Civilopedia kind, after the units, naming its entries (game ${round})`,
+        kindsInOrder().indexOf('fixtureRelic') ===
+          kindsInOrder().indexOf('unit') + 1 &&
+          kindName('fixtureRelic', 'Grail') === 'Relic: Grail'
+      );
+      check(
         `a game with it has its city map tiles and tile actions (game ${round})`,
         JSON.stringify(cityMapExtra(fixtureCity)) ===
           JSON.stringify([{ x: 0, y: 0 }]) &&
@@ -133,6 +143,7 @@ const run = async (): Promise<void> => {
           !reportOpeners.has('fixtureFaith') &&
           reportForKey('F10') === null &&
           pluginSquareRows({ x: 0, y: 0 } as Tile, null).length === 0 &&
+          !kindsInOrder().includes('fixtureRelic') &&
           cityMapExtra(fixtureCity).length === 0 &&
           cityTileActionsFor(fixtureTile, fixtureCity, {
             transport: null as never,
