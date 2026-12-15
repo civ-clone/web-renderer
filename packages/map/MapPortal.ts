@@ -50,8 +50,9 @@ export type CityOnMap = {
 
 /** What others hear from the map, or tell it. */
 export type MapPortalEvents = {
-  // A unit chosen to act: on the map, or in a city screen's units (`activate-unit` is emitted on the game's portal).
-  ['activate-unit']: [Unit];
+  // A unit chosen to act: on the map, or in a city screen's units (`activate-unit` is emitted on the game's portal). With
+  //  `order`, the name of one of its orders, given it as its button would once its orders are in: a notice's (`Notice`).
+  ['activate-unit']: [unit: Unit, order?: string];
   // A square clicked, by its co-ordinates (the cheats listen).
   ['tile-clicked']: [number, number];
 };

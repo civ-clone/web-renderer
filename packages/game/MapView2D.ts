@@ -59,8 +59,8 @@ import { GridMinimap, overviewFor } from '@civ-clone/ui-map/lib/projectionFor';
 //  way, and nothing disposes them.
 
 export type MapView2DDeps = {
-  // The portal's `activate-unit`: a unit picked on the map.
-  activateUnit: (unit: Unit) => void;
+  // The portal's `activate-unit`: a unit picked on the map, or a notice's, with an order to give it.
+  activateUnit: (unit: Unit, order?: string) => void;
   // Read on every minimap update, so always the unit active now.
   activeUnit: () => Unit | null;
   // How a city opens from the map (`lib/cityOpeners.ts`): the player's own, or a watcher's.
@@ -260,7 +260,7 @@ export class MapView2D implements MapRenderer {
       this.#renders++;
       this.#placeMarker();
     });
-    portal.on('activate-unit', (unit) => activateUnit(unit));
+    portal.on('activate-unit', (unit, order) => activateUnit(unit, order));
     // A new zoom sized the canvas again (#1063): what floats over the map covers other pixels of it.
     portal.on('resized', () => this.measureCovered());
 

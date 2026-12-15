@@ -578,7 +578,10 @@ const kept: { [key: string]: unknown } = {},
 const activated: string[] = [],
   opened: string[] = [],
   deps2D = {
-    activateUnit: (unit: Unit) => void activated.push(unit.id),
+    activateUnit: (unit: Unit, order?: string) =>
+      void activated.push(
+        order === undefined ? unit.id : `${unit.id} ${order}`
+      ),
     activeUnit: () => null,
     cityOpener: {
       opens: (city: City) => city.player.id === 'Player-1',
@@ -3086,8 +3089,17 @@ chooseMapTileset('square', '');
 
   // A unit picked in a city screen, and a city opened from the HUD.
   view.portal.emit('activate-unit', { id: 'Unit-2' } as unknown as Unit);
+  view.portal.emit(
+    'activate-unit',
+    { id: 'Unit-3' } as unknown as Unit,
+    'Fortify'
+  );
 
-  expect('a unit picked is handed to the game', activated, ['Unit-2']);
+  expect(
+    "a unit picked is handed to the game, with a notice's order",
+    activated,
+    ['Unit-2', 'Unit-3 Fortify']
+  );
 
   const city = (id: string, player: string): City =>
     ({ id, player: { id: player } } as unknown as City);

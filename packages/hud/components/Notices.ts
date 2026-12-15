@@ -1,4 +1,9 @@
-import { City, GameData, PlayerAction } from '@civ-clone/ui-protocol/types';
+import {
+  City,
+  GameData,
+  PlayerAction,
+  Unit,
+} from '@civ-clone/ui-protocol/types';
 import { Notification } from './Notifications';
 import { judgeHeldNotice } from '@civ-clone/ui-client/components/lib/cityBuild';
 
@@ -10,7 +15,26 @@ export interface Notice {
   civilization?: string;
   dismiss: () => void;
   notification: Notification;
+  // The unit of ours the notice is about, as it is now, where it names one (its `unit`) that's still ours.
+  unit: Unit | null;
+  // Whether that unit can be given orders now: not while waiting for the turn (or watching), when the game takes none.
+  ordersTaken?: boolean;
 }
+
+/**
+ * The order a notice gives its unit when it's opened, as the order's button would (a promotion to choose, say): its
+ *  `order`, where it names one and a unit of ours, while the game takes orders. Otherwise, `null`, and the notice opens
+ *  as a window.
+ */
+export const noticeOrder = (notice: Notice): string | null => {
+  const order = notice.notification.data?.order;
+
+  return notice.unit !== null &&
+    notice.ordersTaken !== false &&
+    typeof order === 'string'
+    ? order
+    : null;
+};
 
 // `bubble` notifications, held until they are opened or the turn they were shown in ends. The primary actions are
 //  rebuilt from the game data on every update, so these are added back each time rather than appended once.
@@ -53,7 +77,8 @@ export class Notices {
     this.#notices.set(`notice-${this.#nextId++}`, notification);
   }
 
-  actions(data: GameData): PlayerAction<Notice>[] {
+  // `waiting` for the next turn (or watching), no notice gives its unit an order: the game takes none then.
+  actions(data: GameData, waiting = false): PlayerAction<Notice>[] {
     // One that no longer holds, as a build no longer waiting (#970), is withdrawn: the data it is rebuilt from says so.
     //  Whether its city has been among ours is kept, so a city lost since withdraws it.
     this.#notices.forEach((notification, id) => {
@@ -91,6 +116,14 @@ export class Notices {
           )?.value ?? null,
         dismiss: () => this.#notices.delete(id),
         notification,
+        ordersTaken: !waiting,
+        // Looked for only where the notice names one.
+        unit:
+          typeof notification.data?.unit?.id === 'string'
+            ? data.player.units.find(
+                (unit) => unit.id === notification.data.unit.id
+              ) ?? null
+            : null,
       },
     }));
   }
