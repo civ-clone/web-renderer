@@ -14,9 +14,12 @@ import './lib/classicInterface';
 import './lib/artPacks';
 
 import {
+  PromptPerform,
   chooseUnitAction,
+  forgetUnitActionAnswers,
   openArrivalWindow,
   performWithPrompts,
+  unitActionAnswered,
   unitActionPrompts,
 } from '@civ-clone/ui-hud/lib/unitActionPrompts';
 import { Unit as UnitData, UnitAction } from '@civ-clone/ui-protocol/types';
@@ -551,6 +554,116 @@ const latest = () => {
       'PluginOrder of 2',
     ]);
     expect('and sends it once it says so', sent.slice(-1), ['PluginOrder']);
+
+    // What it sends with tells it the unit's actions once the worker has answered (plugin-promotions#4), so it can
+    //  open again for what's still to choose: only from the answer to what it sent, and only where the page holds the
+    //  unit's actions; never, where the turn ends first.
+    {
+      let send: PromptPerform | null = null;
+
+      const unregisterAnswered = unitActionPrompts.register('AnsweredOrder', {
+          prompt: ({ perform: given }) => {
+            send = given;
+          },
+        }),
+        answers: (string[] | null)[] = [],
+        sendIt = (): Promise<void> => {
+          performWithPrompts(
+            roman(0),
+            action('AnsweredOrder'),
+            [action('AnsweredOrder')],
+            perform
+          );
+
+          return send!(action('AnsweredOrder')).then((actions) => {
+            answers.push(actions === null ? null : actions.map(({ _ }) => _));
+          });
+        },
+        settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
+        withActions = {
+          id: 'Diplomat-1',
+          actions: [action('AnsweredOrder'), action('Move')],
+          actionsForNeighbours: {},
+        } as unknown as UnitData;
+
+      const first = sendIt();
+
+      expect('it sends at once', sent.slice(-1), ['AnsweredOrder']);
+
+      unitActionAnswered({ id: 'Diplomat-1', unitAction: 'Move' }, withActions);
+      unitActionAnswered(
+        { id: 'Diplomat-2', unitAction: 'AnsweredOrder' },
+        withActions
+      );
+      await settled();
+
+      expect("another action's or unit's answer isn't its", answers, []);
+
+      unitActionAnswered(
+        { id: 'Diplomat-1', unitAction: 'AnsweredOrder' },
+        withActions
+      );
+      await first;
+
+      expect("its answer gives the unit's actions now", answers, [
+        ['AnsweredOrder', 'Move'],
+      ]);
+
+      const second = sendIt();
+
+      unitActionAnswered({ id: 'Diplomat-1', unitAction: 'AnsweredOrder' }, {
+        id: 'Diplomat-1',
+      } as unknown as UnitData);
+      await second;
+
+      const third = sendIt();
+
+      unitActionAnswered(
+        { id: 'Diplomat-1', unitAction: 'AnsweredOrder' },
+        null
+      );
+      await third;
+
+      const fourth = sendIt(),
+        fifth = sendIt();
+
+      await fourth;
+
+      const answeredBefore = answers.length;
+
+      forgetUnitActionAnswers();
+      await fifth;
+
+      expect(
+        "none where the page doesn't hold the unit's actions, the unit is gone, it's asked again, or the turn ends first",
+        [answers.slice(1, answeredBefore), answers.slice(answeredBefore)],
+        [[null, null, null], [null]]
+      );
+
+      // A window after its own, closed, sends nothing: told so once the turn ends.
+      const sentBeforeTheft = sent.length;
+      let theft: string[] | null | undefined;
+
+      send!(
+        action('StealTechnology', { targets: ['Writing', 'Pottery'] })
+      ).then((actions) => {
+        theft = actions === null ? null : actions.map(({ _ }) => _);
+      });
+      await settled();
+
+      expect(
+        'a window after it, still open, has sent nothing and is waited for',
+        [sent.length - sentBeforeTheft, theft],
+        [0, undefined]
+      );
+
+      forgetUnitActionAnswers();
+      await settled();
+
+      expect('and is told there is no answer once the turn ends', theft, null);
+
+      unregisterAnswered();
+    }
 
     const sentBefore = sent.length;
 

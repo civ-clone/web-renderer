@@ -68,6 +68,10 @@ import { PendingMeeting } from '@civ-clone/ui-hud/components/turnControls';
 import NotificationBar from './app/NotificationBar';
 import ObserverBar from '@civ-clone/ui-hud/components/ObserverBar';
 import {
+  forgetUnitActionAnswers,
+  unitActionAnswered,
+} from '@civ-clone/ui-hud/lib/unitActionPrompts';
+import {
   observerCityOpener,
   playerCityOpener,
 } from '@civ-clone/ui-hud/lib/cityOpeners';
@@ -228,6 +232,7 @@ export class GameSession {
 
     // What the game's plugins added to the page's registries: the next game on this page has its own.
     attempt((): void => this.#scope.dispose());
+    attempt(forgetUnitActionAnswers);
 
     // Emptied as they run: the page's own teardown runs what is left, which is then nothing.
     this.#deps.transportDisposers.splice(0).forEach(attempt);
@@ -952,10 +957,22 @@ export class GameSession {
     }
 
     this.#unitController!.actionHandled(action);
+
+    // A unit action's own window waiting for this, to open again from what the unit can do now (plugin-promotions#4).
+    if (action.id !== undefined && action.unitAction !== undefined) {
+      unitActionAnswered(
+        action,
+        this.#gameState
+          .data()
+          .player.units.find((unit) => unit.id === action.id) ?? null
+      );
+    }
   }
 
   #turnEnded(): void {
     this.#gameState.setWaiting(true);
+    // An action's window waiting for its answer has had all it will get this turn.
+    forgetUnitActionAnswers();
     // The game takes no actions until the turn comes back: an open trade rates window can't change the rates (#1058).
     setTradeRatesWaiting(true);
     this.#mapView.setWaiting(true);
@@ -967,6 +984,9 @@ export class GameSession {
   }
 
   #turnStarted(): void {
+    // Nor any sent between turns, which the worker wasn't listening for.
+    forgetUnitActionAnswers();
+
     const { pendingSave } = this.#deps,
       gameState = this.#gameState,
       mapView = this.#mapView,
