@@ -24,6 +24,19 @@ export interface ChoiceFact {
   value: string;
 }
 
+/**
+ * One of the icons under a row's name, standing for a word or two of what the row does: a decorative picture drawn by
+ *  the list (a tileset's sprite, such as `spriteIcon` or `yieldIcon`, or a plugin's own badge), and `label`, its words.
+ *  The words are its tooltip, are said for a screen reader as part of the row, and are shown beside each picture in
+ *  the pane beside the list while the row is chosen, for a keyboard or a touch. Drawn as the row is made, and again in
+ *  the pane; `null`, or a throw, shows the words instead. A picture the art may not have should still draw something,
+ *  as `spriteIcon(path, initial)` draws its initial.
+ */
+export interface ChoiceIcon {
+  icon: () => Node | null;
+  label: string;
+}
+
 /** One thing to choose (#745), filled by each list from what the engine sent with it (#274). */
 export interface ChoiceRow {
   // What `onChoose` is given: unique in the list.
@@ -36,6 +49,8 @@ export interface ChoiceRow {
   sprite?: () => Node | null;
   // A line under the name, muted.
   meta?: string | null;
+  // A line of icons under the name (and `meta`), in order: what a promotion does, say, each named by its tooltip.
+  icons?: ChoiceIcon[];
   facts?: ChoiceFact[];
   // What the primary button says while this row is chosen ("Build Settlers"); by default "Choose".
   primary?: string;
@@ -71,6 +86,37 @@ export interface ChoiceWindowOptions {
 }
 
 let lists = 0;
+
+// An icon's picture, or `null` where it can't be drawn: its words rather than nothing.
+const drawnIcon = (icon: ChoiceIcon['icon']): Node | null => {
+  try {
+    return icon();
+  } catch {
+    return null;
+  }
+};
+
+// The chosen row's icons in the pane beside the list, each picture with its words beside it: what a pointer reads from
+//  their tooltips, for a keyboard or a touch. Hidden from a screen reader, which is read them as part of the row.
+const iconLegend = (icons: ChoiceIcon[]): HTMLElement =>
+  s(
+    '<ul class="ui-choice-legend" aria-hidden="true"></ul>',
+    ...icons.map(({ icon, label }) => {
+      const item = s('<li></li>'),
+        drawn = drawnIcon(icon),
+        words = s('<span></span>');
+
+      words.textContent = label;
+
+      if (drawn !== null) {
+        item.append(s('<span class="ui-choice-icon"></span>', drawn));
+      }
+
+      item.append(words);
+
+      return item;
+    })
+  );
 
 /**
  * Every "pick one from a list" under the new interface (#745): rows with a sprite, the name and a line under it, and
@@ -498,6 +544,38 @@ export class ChoiceWindow extends FilterableWindow {
     row?.focus();
   }
 
+  // A row's icons in a line: each picture hidden from a screen reader, which is read its words, each apart from the next,
+  //  as part of the row's name; and those words as its tooltip, for a pointer resting on it.
+  #icons(icons: ChoiceIcon[]): HTMLElement {
+    const line = s('<span class="ui-choice-icons"></span>');
+
+    icons.forEach(({ icon, label }, index) => {
+      const element = s('<span class="ui-choice-icon"></span>'),
+        drawn = drawnIcon(icon);
+
+      if (drawn === null) {
+        element.classList.add('ui-choice-icon-words');
+        element.textContent = label;
+      } else {
+        const picture = s('<span aria-hidden="true"></span>'),
+          name = s('<span class="visually-hidden"></span>');
+
+        picture.append(drawn);
+        name.textContent = label;
+        element.title = label;
+        element.append(picture, name);
+      }
+
+      if (index > 0) {
+        line.append(document.createTextNode(' '));
+      }
+
+      line.append(element);
+    });
+
+    return line;
+  }
+
   #row(row: ChoiceRow, id: string): HTMLElement {
     const element = s(
         `<div class="ui-choice-row" role="option" id="${id}" tabindex="-1" aria-selected="false"></div>`
@@ -524,6 +602,10 @@ export class ChoiceWindow extends FilterableWindow {
 
       meta.textContent = row.meta;
       text.append(meta);
+    }
+
+    if (row.icons?.length) {
+      text.append(this.#icons(row.icons));
     }
 
     (row.facts ?? []).forEach((fact) => {
@@ -623,11 +705,18 @@ export class ChoiceWindow extends FilterableWindow {
     const request = ++this.#request;
 
     this.#describing = row;
+
+    // Its icons' words first, at once, then what the describer says of it.
+    const legend = row?.icons?.length ? [iconLegend(row.icons)] : [];
+
     // Never the last row's description under this one, however long this one's takes.
-    this.#details.replaceChildren();
+    this.#details.replaceChildren(...legend);
 
     if (row === null || this.#describe === null) {
-      this.#details.hidden = this.#describe === null;
+      // Shown for a list with icons, for their words, though nothing describes its rows.
+      this.#details.hidden =
+        this.#describe === null &&
+        !Array.from(this.#rows.values()).some(({ icons }) => icons?.length);
 
       return;
     }
@@ -636,13 +725,16 @@ export class ChoiceWindow extends FilterableWindow {
     new Promise<Node | null>((resolve) => resolve(this.#describe!(row))).then(
       (details) => {
         if (this.#request === request) {
-          this.#details.replaceChildren(...(details ? [details] : []));
+          this.#details.replaceChildren(
+            ...legend,
+            ...(details ? [details] : [])
+          );
         }
       },
-      // Not answered: an empty pane, not a broken one.
+      // Not answered: the icons' words alone, not a broken pane.
       () => {
         if (this.#request === request) {
-          this.#details.replaceChildren();
+          this.#details.replaceChildren(...legend);
         }
       }
     );

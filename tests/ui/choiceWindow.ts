@@ -215,6 +215,88 @@ const run = async (): Promise<void> => {
     ['Makes one citizen content', 'Cost: 40', 'Cost', true]
   );
 
+  // A row's icons under its name (plugin-promotions#4): each picture hidden from a screen reader, which is read its
+  //  words, also its tooltip; one that can't be drawn shows its words.
+  const withIcons = new ChoiceWindow(
+      'Choose a promotion',
+      [
+        {
+          value: 'Combat1',
+          label: 'Combat I',
+          icons: [
+            {
+              icon: () => document.createElement('canvas'),
+              label: '+10% strength',
+            },
+            { icon: () => null, label: 'against mounted units' },
+            {
+              icon: () => {
+                throw new Error('no art');
+              },
+              label: 'in forests',
+            },
+          ],
+        },
+        { value: 'Medic1', label: 'Medic I', icons: [] },
+      ],
+      () => {},
+      { autoChooseSingle: false, canClose: true }
+    ),
+    iconsOf = (row: HTMLElement) =>
+      Array.from(row.querySelectorAll<HTMLElement>('.ui-choice-icon')).map(
+        (icon) => [
+          icon.textContent,
+          icon.getAttribute('title'),
+          icon.querySelector('[aria-hidden="true"] canvas') !== null,
+          icon.classList.contains('ui-choice-icon-words'),
+        ]
+      );
+
+  expect(
+    "a row's icons: its words hidden beside each picture and as its tooltip, or shown where there's no picture",
+    iconsOf(withIcons.rows()[0]!),
+    [
+      ['+10% strength', '+10% strength', true, false],
+      ['against mounted units', null, false, true],
+      ['in forests', null, false, true],
+    ]
+  );
+  expect(
+    "the icons' words are part of the row's text, each apart; a row with none has no line of them",
+    [
+      withIcons.rows()[0]!.querySelector('.ui-choice-icons')?.textContent,
+      withIcons.rows()[1]!.querySelector('.ui-choice-icons'),
+    ],
+    ['+10% strength against mounted units in forests', null]
+  );
+
+  const pane = withIcons
+      .element()
+      .querySelector<HTMLElement>('.ui-choice-details')!,
+    legend = (): string[] =>
+      Array.from(pane.querySelectorAll('.ui-choice-legend li')).map(
+        (item) => item.textContent ?? ''
+      );
+
+  expect(
+    "the chosen row's icons with their words in the pane, for a keyboard or a touch, though nothing describes the rows",
+    [
+      pane.hidden,
+      legend(),
+      pane.querySelectorAll('.ui-choice-legend li canvas').length,
+      pane.querySelector('.ui-choice-legend')?.getAttribute('aria-hidden'),
+    ],
+    [false, ['+10% strength', 'against mounted units', 'in forests'], 1, 'true']
+  );
+
+  withIcons
+    .rows()[1]!
+    .dispatchEvent(new (globalThis as any).Event('click', { bubbles: true }));
+
+  expect('a row with no icons has none in the pane', legend(), []);
+
+  withIcons.close();
+
   // Clicking chooses the row; it doesn't choose it for the city.
   window
     .rows()[2]
