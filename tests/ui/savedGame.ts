@@ -33,6 +33,11 @@ import {
   saveRepairs,
 } from '@civ-clone/ui-protocol/lib/saveRepairs';
 import i18next, { t } from 'i18next';
+import {
+  offerToFix,
+  repairedSave,
+  reopening,
+} from '@civ-clone/ui-game/lib/savedLoads';
 
 // `loadSaveFromFile`, as a menu calls it, offering a save that needs fixing for it (`askRepair`): left, unless a check
 //  says otherwise.
@@ -826,6 +831,149 @@ const reset = () => {
   );
 
   (globalThis as any).sessionStorage = working;
+
+  // How the page goes on from what it has open (#673, #2052): here, unless a new page is needed, which reads a save
+  //  still waiting in storage, or is handed one chosen on this page.
+  {
+    const chosen = { data: '{}', seats: {} } as PendingLoad;
+
+    expect(
+      'the page goes on here, or reloads for the menu or a waiting save, or hands a chosen one over',
+      JSON.stringify([
+        reopening(null, false, false),
+        reopening(chosen, true, false),
+        reopening(chosen, false, false),
+        reopening(null, false, true),
+        reopening(chosen, true, true),
+        reopening(chosen, false, true),
+      ]),
+      JSON.stringify(['here', 'here', 'here', 'reload', 'reload', 'hand-over'])
+    );
+  }
+
+  // The worker's offer to fix a save loaded as it is (#2052): left, back to the menu; taken, loaded again to be fixed,
+  //  kept as the page said (`fixAs`) or, where it said nothing, by the file's own name; one that can't be loaded again,
+  //  back to the menu.
+  {
+    const offered = async (
+      load: PendingLoad,
+      answer: boolean,
+      loads: boolean = true
+    ): Promise<unknown[]> => {
+      const happened: unknown[] = [];
+
+      await offerToFix(load, {
+        ask: async (): Promise<boolean> => answer,
+        load: async (again: PendingLoad): Promise<void> => {
+          happened.push(['load', again]);
+
+          if (!loads) {
+            throw new Error('refused');
+          }
+        },
+        toMenu: (): void => void happened.push('menu'),
+      });
+
+      return happened;
+    };
+
+    const named = {
+        data: JSON.stringify({ meta: { name: 'Rome 1200' } }),
+        seats: {},
+      },
+      kept = { ...named, fixAs: { name: 'Kept as' } };
+
+    expect(
+      'left, the menu; taken, loaded to be fixed, as the page said or by its name; not loaded, the menu',
+      JSON.stringify([
+        await offered(kept, false),
+        await offered(kept, true),
+        await offered(named, true),
+        await offered(kept, true, false),
+      ]),
+      JSON.stringify([
+        ['menu'],
+        [['load', { data: kept.data, seats: {}, repair: { name: 'Kept as' } }]],
+        [
+          [
+            'load',
+            {
+              data: named.data,
+              seats: {},
+              repair: {
+                name: t('SavedGame.repair.name', { name: 'Rome 1200' }),
+              },
+            },
+          ],
+        ],
+        [
+          ['load', { data: kept.data, seats: {}, repair: { name: 'Kept as' } }],
+          'menu',
+        ],
+      ])
+    );
+  }
+
+  // A save handed over that can't be fixed is said to be, forgotten, and left for the menu, rather than a start that
+  //  stopped whose "try again" makes the same repair again (#2052); one that can is the page's copy, repaired.
+  {
+    const handled = async (
+      handedOver: boolean,
+      fails: boolean,
+      stillOpen: boolean = true,
+      data: string = JSON.stringify({ format: 2 })
+    ): Promise<unknown[]> => {
+      const happened: unknown[] = [],
+        error = console.error;
+
+      console.error = (): void => {};
+
+      try {
+        const save = await repairedSave({ data, seats: {} }, handedOver, {
+          alert: (message): void => void happened.push(['alert', message]),
+          discard: async (): Promise<void> => void happened.push('discard'),
+          toMenu: (): void => void happened.push('menu'),
+          stillOpen: (): boolean => stillOpen,
+          repair: <T>(file: T): T => {
+            if (fails) {
+              throw new Error('no world');
+            }
+
+            return { ...file, repaired: true };
+          },
+        });
+
+        return [save, ...happened];
+      } finally {
+        console.error = error;
+      }
+    };
+
+    const couldNot = t('SavedGame.repair.could-not-fix', {
+      error: 'no world',
+    });
+
+    expect(
+      'fixed, the copy; not, said, forgotten where it waited, and the menu while the page is still on it',
+      JSON.stringify([
+        await handled(true, false),
+        await handled(true, true),
+        await handled(false, true),
+        await handled(true, true, false),
+        (await handled(true, false, true, '{')).map((step) =>
+          Array.isArray(step) ? step[0] : step
+        ),
+      ]),
+      JSON.stringify([
+        [{ format: 2, repaired: true }],
+        [null, ['alert', couldNot], 'discard', 'menu'],
+        [null, ['alert', couldNot], 'menu'],
+        [null, ['alert', couldNot], 'discard'],
+        // One that no longer reads at all, too.
+        [null, 'alert', 'discard', 'menu'],
+      ])
+    );
+  }
 
   // A repair made without asking (`quiet`) is so only for a while (`saveRepairs.ts`): once its `quietUntil` has passed,
   //  every save it was for has had six weeks to be saved again and heal, so it goes.

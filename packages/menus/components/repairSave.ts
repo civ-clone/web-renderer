@@ -38,8 +38,7 @@ export const askToRepair = (): Promise<boolean> =>
     asked.on('close', (): void => resolve(false));
   });
 
-/** The name a fixed copy of the save `name` is kept under, beside it. */
-export const repairedName = (name: string): string =>
-  t('SavedGame.repair.name', { name });
+// The name a fixed copy of a save is kept under: in the saves' own file, which has no windows, and said here too.
+export { repairedName } from '../lib/savedGame';
 
 export default askToRepair;

@@ -62,6 +62,10 @@ export type PendingLoad = {
  */
 export type AskRepair = () => Promise<boolean>;
 
+/** The name a fixed copy of the save `name` is kept under, beside it. */
+export const repairedName = (name: string): string =>
+  t('SavedGame.repair.name', { name });
+
 /**
  * What a save is, read with the repairs it needs made on the page's copy (`saveRepairs.ts`): the page reads its grid,
  *  its set and its seats before the worker loads it, and the worker makes the same repairs, and the rest, as it does.
@@ -308,13 +312,12 @@ export const loadSaveFromFile = async (
 
   // What its fixed copy is kept as, should it need fixing: named from `name`, or the file's own, with `details`.
   const fixAs: SaveRepairRequest = {
-      name: t('SavedGame.repair.name', {
-        name:
-          name ??
+      name: repairedName(
+        name ??
           (typeof parsed.meta?.name === 'string'
             ? parsed.meta.name
-            : 'civ-clone'),
-      }),
+            : 'civ-clone')
+      ),
       ...(details === undefined ? {} : { details }),
     },
     // Before anything else is read from it: what's read could be what needs fixing.
