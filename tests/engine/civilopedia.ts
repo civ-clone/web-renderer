@@ -454,7 +454,14 @@ const check = async (): Promise<void> => {
   expect(
     'every effect, scope, class and square without an entry sent has wording in en',
     missingWording(entries),
-    { effects: [], scopes: [], classes: [], squares: [] }
+    {
+      effects: [],
+      scopes: [],
+      classes: [],
+      squares: [],
+      placeholders: [],
+      dropped: [],
+    }
   );
   expect(
     'every condition a requirement names has wording in en (#1317)',

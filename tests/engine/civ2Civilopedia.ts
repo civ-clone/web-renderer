@@ -66,7 +66,48 @@ const check = (): void => {
   expect(
     'every effect, scope, class and square without an entry sent has wording in en',
     missingWording(entries),
-    { effects: [], scopes: [], classes: [], squares: [] }
+    {
+      effects: [],
+      scopes: [],
+      classes: [],
+      squares: [],
+      placeholders: [],
+      dropped: [],
+    }
+  );
+
+  // The check itself (#2064): a wording the page would take that names a field the effect hasn't (a concept's moves
+  //  with no `unit`, "+1 move for your "), and a field no wording or clause says, are caught.
+  expect(
+    'the wording check catches a missing field and a field left unsaid',
+    (({ placeholders, dropped }) => ({ placeholders, dropped }))(
+      missingWording([
+        {
+          key: 'FixtureConcept',
+          kind: 'concept',
+          name: 'Fixture',
+          effects: [{ type: 'unit_movement', value: 1 }],
+        },
+        {
+          key: 'FixturePromotion',
+          kind: 'promotion',
+          name: 'Fixture',
+          effects: [
+            {
+              type: 'promotion_yield',
+              of: 'base',
+              value: 0.5,
+              yield: { class: 'Attack', name: 'Attack' },
+              fixtureUnsaid: { class: 'Attack', name: 'Attack' },
+            },
+          ],
+        },
+      ] as unknown as Parameters<typeof missingWording>[0])
+    ),
+    {
+      placeholders: ['Civilopedia.effect.unit_movement: {{unit}}'],
+      dropped: ['Civilopedia.effect.promotion_yield_base: fixtureUnsaid'],
+    }
   );
 
   expect(

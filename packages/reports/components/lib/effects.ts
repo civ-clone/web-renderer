@@ -152,6 +152,62 @@ const said = (
 
 const warned = new Set<string>();
 
+// The fields any wording may leave unsaid: whose effect it is (`subject`, the entry it's on), and its figure (`value`),
+//  which a wording may say as `value`, `count` or `percent`, or not at all.
+const unsaid = ['subject', 'value'];
+
+// Each field already checked against each wording that says an effect with it (`warnDropped`), as `wording field`.
+const checked = new Set<string>();
+
+/**
+ * Warns, once for each wording and field, of a field of `effect` that `wording` doesn't say and that no clause does
+ *  (a plugin's `describe` field the page has no words for), which would otherwise be left out without a word: by
+ *  field, as one wording says many effects (each promotion's strength), not all with the same fields. Told by saying
+ *  the wording with a marker in place of each field.
+ */
+const warnDropped = (
+  wording: string,
+  effect: CivilopediaEffect,
+  replace: { [field: string]: string },
+  count: number | undefined
+): void => {
+  // A wording for nothing (`upkeep_zero`, "No upkeep") has nothing of it to say.
+  if (wording.endsWith('_zero')) {
+    return;
+  }
+
+  const fields = Object.keys(replace).filter(
+      (field) =>
+        !unsaid.includes(field) &&
+        typeof effect[field] !== 'string' &&
+        !checked.has(`${wording} ${field}`)
+    ),
+    marker = (field: string): string => `\u0000${field}\u0000`;
+
+  if (fields.length === 0) {
+    return;
+  }
+
+  fields.forEach((field) => checked.add(`${wording} ${field}`));
+
+  const marked = t(wording, {
+      replace: Object.fromEntries(
+        fields.map((field) => [field, marker(field)])
+      ),
+      count,
+      interpolation: { escapeValue: false },
+    }),
+    dropped = fields.filter((field) => !marked.includes(marker(field)));
+
+  if (dropped.length > 0) {
+    console.warn(
+      `Civilopedia: the wording '${wording}' doesn't say ${dropped
+        .map((field) => `'${field}'`)
+        .join(', ')}, which no clause says either.`
+    );
+  }
+};
+
 /** An effect as one line of HTML, or `null` when there's no wording for its type. */
 export const effectLine = (
   effect: CivilopediaEffect,
@@ -195,8 +251,11 @@ export const effectLine = (
     ],
     count = value === null ? undefined : Math.abs(value);
 
-  // A wording may exist only with its plural (`content_one`), so it's looked for as it would be said.
-  if (!keys.some((key) => i18next.exists(key, { count }))) {
+  // A wording may exist only with its plural (`content_one`), so it's looked for as it would be said: the first there
+  //  is, as `t` takes it.
+  const wording = keys.find((key) => i18next.exists(key, { count }));
+
+  if (wording === undefined) {
     if (!warned.has(whole)) {
       warned.add(whole);
 
@@ -305,9 +364,13 @@ export const effectLine = (
     }
   }
 
+  warnDropped(wording, effect, replace, count);
+
   const scope =
     scopeSaid ||
-    (scopedKey !== undefined && i18next.exists(scopedKey, { count })) ||
+    // The wording it's said with says its scope itself (`…_scope_player`, the kind's own or the plain one).
+    (typeof effect.scope === 'string' &&
+      wording.endsWith(`_scope_${effect.scope}`)) ||
     scopeKey === undefined ||
     t(scopeKey) === ''
       ? []

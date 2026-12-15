@@ -10,6 +10,7 @@ import {
   CivilopediaEntry,
 } from '@civ-clone/ui-protocol/civilopedia';
 import { RequirementData } from '@civ-clone/ui-protocol/requirements';
+import { clauses } from '@civ-clone/ui-reports/components/lib/effects';
 
 const translations = (): string =>
   readFileSync(
@@ -54,7 +55,34 @@ const classes = (value: CivilopediaEffectValue): Named[] => {
     : Object.values(value).flatMap(classes);
 };
 
-/** What `entries`' effects need wording for and have none, in en, by the keys the page would look up. */
+// The fields a clause says, apart from the wording (`clauses` in effects.ts), and the fields every wording may leave
+//  unsaid: what the effect is (`type`), where it acts (`scope`, said by its own wording), its figure (`value`, said as
+//  `value`, `count` or `percent`, or not at all) and whose effect it is (`subject`, the entry it's on).
+const unsaid = ['type', 'scope', 'value', 'subject'];
+
+// The placeholders the page fills in a wording besides an effect's own fields.
+const filled = ['value', 'count', 'percent'];
+
+// A wording's text, or each of its plurals', from the source, however it's split across lines.
+const texts = (source: string, key: string): string[] =>
+  [key, `${key}_one`, `${key}_other`].flatMap((name) => {
+    const found = new RegExp(
+      `'${name.replace(
+        /[.*+?^${}()|[\]\\]/g,
+        '\\$&'
+      )}':\\s*(['"\`])([\\s\\S]*?)\\1`
+    ).exec(source);
+
+    return found === null ? [] : [found[2]!];
+  });
+
+/**
+ * What `entries`' effects need wording for and have none, in en, by the keys the page would look up: the entry's kind's
+ *  own wording first (`Civilopedia.effect.promotion.unit_movement`), then the plain one, each with its scope said in it
+ *  first where it has one. `placeholders` lists a wording the page would pick that names a field the effect hasn't
+ *  ("+1 move for your " where a promotion's moves have no `unit`), and `dropped` a field the effect has that neither
+ *  its wording nor a clause says, which the page would leave out.
+ */
 export const missingWording = (
   entries: CivilopediaEntry[]
 ): {
@@ -62,17 +90,59 @@ export const missingWording = (
   scopes: string[];
   classes: string[];
   squares: string[];
+  placeholders: string[];
+  dropped: string[];
 } => {
   const source = translations(),
     keys = new Set(entries.map(({ key }) => key)),
     effects = entries.flatMap(({ effects }) => effects),
-    unique = (items: string[]): string[] => Array.from(new Set(items)).sort();
+    unique = (items: string[]): string[] => Array.from(new Set(items)).sort(),
+    worded = (key: string): boolean =>
+      has(source, key) ||
+      (has(source, `${key}_one`) && has(source, `${key}_other`)),
+    // The wording the page would say each effect with, by the entry's kind, or its plain key where it has none.
+    picked = entries.flatMap(({ kind, effects }) =>
+      effects.map((effect) => {
+        // A Wonder's effect with no scope is said as the `city` scope (`effectLines`); one of 0 by its `_zero` wording
+        //  first, then without it.
+        const whole = effectKey(effect),
+          scope =
+            kind === 'wonder' && effect.scope === undefined
+              ? 'city'
+              : effect.scope,
+          said = effect.value === 0 ? `${whole}_zero` : whole,
+          plain = [
+            ...(typeof scope === 'string' ? [`${said}_scope_${scope}`] : []),
+            said,
+            ...(said === whole ? [] : [whole]),
+          ],
+          candidates = [
+            ...plain.map((key) =>
+              key.replace(
+                /^Civilopedia\.effect\./,
+                `Civilopedia.effect.${kind}.`
+              )
+            ),
+            ...plain,
+          ];
+
+        return {
+          effect,
+          whole,
+          key: candidates.find(worded) ?? null,
+        };
+      })
+    ),
+    named = (text: string): string[] =>
+      Array.from(
+        // `{{x}}`, `{{- x}}` or `{{x, format}}`.
+        text.matchAll(/{{-?\s*(\w+)\s*(?:,[^}]*)?}}/g),
+        ([, name]) => name!
+      );
 
   return {
-    effects: unique(effects.map(effectKey)).filter(
-      (key) =>
-        !has(source, key) &&
-        !(has(source, `${key}_one`) && has(source, `${key}_other`))
+    effects: unique(
+      picked.flatMap(({ whole, key }) => (key === null ? [whole] : []))
     ),
     scopes: unique(
       effects.flatMap(({ scope }) =>
@@ -106,6 +176,40 @@ export const missingWording = (
             !has(source, `Civilopedia.square.${name}`)
         )
         .map(({ class: key }) => key)
+    ),
+    placeholders: unique(
+      picked.flatMap(({ effect, key }) =>
+        key === null
+          ? []
+          : texts(source, key)
+              .flatMap(named)
+              .filter(
+                (name) =>
+                  !filled.includes(name) &&
+                  (effect as { [field: string]: unknown })[name] === undefined
+              )
+              .map((name) => `${key}: {{${name}}}`)
+      )
+    ),
+    dropped: unique(
+      picked.flatMap(({ effect, key }) => {
+        // A wording for nothing (`upkeep_zero`, "No upkeep") has nothing of it to say, as the page has it.
+        if (key === null || key.endsWith('_zero')) {
+          return [];
+        }
+
+        const used = texts(source, key).flatMap(named);
+
+        return Object.entries(effect)
+          .filter(
+            ([field, value]) =>
+              !unsaid.includes(field) &&
+              !clauses.includes(field) &&
+              typeof value !== 'string' &&
+              !used.includes(field)
+          )
+          .map(([field]) => `${key}: ${field}`);
+      })
     ),
   };
 };
