@@ -27,9 +27,9 @@ export const hiddenMarks: readonly string[] = [
  * What the unit is doing and what it has earned, each once (#694): its activity (`Sleeping`, `Building road`), then
  *  its improvements (`Fortified`, `Veteran`), in the order the engine sends them, less the rules' marks
  *  (`hiddenMarks`). A lone promotion (`Promotion` in its class chain, as `Veteran`'s is) is named; more than one, as
- *  an add-on's can be, is said as a count (`3 promotions`) where the first is. Another player's unit has neither
- *  (#1233, #1234): it reaches the page as a stand-in, with what it is, where and whose alone (`UnknownObjects/Unit`),
- *  so it has no state to say.
+ *  an add-on's can be, is said as a count (`3 promotions`) where the first is. Another player's unit has no activity
+ *  (#1233, #1234): it reaches the page as a stand-in, with what it is, where and whose (`UnknownObjects/Unit`), and
+ *  only the improvements a plugin shows everyone (its promotions, where Promotions is active, #2060).
  */
 export const unitStates = (
   unit: Partial<Pick<Unit, 'busy' | 'improvements'>>

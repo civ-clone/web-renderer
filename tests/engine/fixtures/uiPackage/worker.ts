@@ -1,7 +1,7 @@
 // A test-only UI package's worker part (#1819), for `tests/engine/workerContributions.ts`: as a plugin's UI package
 //  does, it hands the worker client an action of its own and what acts on it, a notice, a field another player's city
-//  shows, one only the city's own player is sent, one only a unit's own player is sent, and Civilopedia entries, as it
-//  is imported.
+//  shows, one only the city's own player is sent, one only a unit's own player is sent, which of a unit's improvements
+//  another player sees and what changes them, and Civilopedia entries, as it is imported.
 import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
 import { DataObject } from '@civ-clone/core-data-object/DataObject';
 import City from '@civ-clone/core-city/City';
@@ -9,6 +9,7 @@ import { instance as additionalDataRegistry } from '@civ-clone/core-data-object/
 import Notification from '@civ-clone/ui-protocol/Notification';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import Unit from '@civ-clone/core-unit/Unit';
+import UnitImprovement from '@civ-clone/core-unit-improvement/UnitImprovement';
 import contribute from '@civ-clone/ui-worker-client/contributions';
 
 export class FixtureBlessCity extends PlayerAction {}
@@ -27,6 +28,13 @@ export class FixtureMissionary extends Unit {}
 export class FixtureFaithConcept {}
 
 export const NAME = '@civ-clone/ui-test-plugin';
+
+/** A unit's mark of the plugin's, which everyone who sees the unit sees, as a promotion is; and one only its player does. */
+export class FixtureHalo extends UnitImprovement {}
+export class FixtureVow extends UnitImprovement {}
+
+/** Raised with a unit when it's given a halo where it stands. */
+export const HALO_GIVEN = 'fixture:halo-given';
 
 /** What each city could buy with its player's faith, sent with the city to its own player alone. */
 export const offers = new Map<City, number>();
@@ -71,6 +79,10 @@ contribute(NAME, {
     City: {
       fixtureFaith: (city: City) => faith.get(city) ?? 0,
       fixtureSaints: (city: City) => saints.get(city) ?? [],
+    },
+    Unit: {
+      improvements: (improvement) => improvement instanceof FixtureHalo,
+      changedBy: [HALO_GIVEN],
     },
   },
   ownerOnly: {
