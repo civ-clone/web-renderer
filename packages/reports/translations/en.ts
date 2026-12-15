@@ -163,6 +163,26 @@ i18next.addResources('en', 'default', {
     '+{{count}} moves for your {{unit}}',
   // A unit's effect is already all of its owner's units.
   'Civilopedia.effect.scope.player_unit_movement': '',
+  // A promotion's (core-unit-promotion, #2057), on its own page: a share of the unit type's own attack or defence, always
+  //  or when its clauses say (on Hills or Forest, against ships, in a city), and moves that are the unit's own.
+  'Civilopedia.effect.promotion_yield_base': '+{{percent}}% {{yield}}',
+  'Civilopedia.effect.promotion_yield_base_negative': '−{{percent}}% {{yield}}',
+  'Civilopedia.effect.promotion_strength_base': '+{{percent}}% {{yield}}',
+  'Civilopedia.effect.promotion_strength_base_negative':
+    '−{{percent}}% {{yield}}',
+  'Civilopedia.effect.promotion.unit_movement_one': '+{{count}} move',
+  'Civilopedia.effect.promotion.unit_movement_other': '+{{count}} moves',
+  'Civilopedia.effect.promotion_heal_one':
+    'This unit, and your units on its tile, heal {{count}} more step a turn',
+  'Civilopedia.effect.promotion_heal_other':
+    'This unit, and your units on its tile, heal {{count}} more steps a turn',
+  'Civilopedia.effect.clause.on': 'on {{targets}}',
+  'Civilopedia.effect.clause.attackingOnto': 'onto {{targets}}',
+  'Civilopedia.effect.clause.inCity': 'in a city',
+  'Civilopedia.effect.clause.attackingCity': 'against a city',
+  // A game's healing (base-unit-healing): said on the page of whatever it's described for.
+  'Civilopedia.effect.heals_units':
+    'Damaged units recover hit points on turns they don’t move',
   'Civilopedia.effect.any_government':
     'You can choose any government, without its advance',
   'Civilopedia.effect.no_anarchy':

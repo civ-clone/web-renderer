@@ -873,6 +873,87 @@ const run = async (): Promise<void> => {
       'Makes 2 more unhappy citizens content, in all your cities with a Temple, with Mysticism'
   );
 
+  // A promotion's page (a plugin's `promotion` kind, as ui-promotions gives Veteran and the rest) says what
+  //  core-unit-promotion's effects do (#2057): a share of the unit's own attack or defence, always or when its clauses
+  //  say, and moves that are the unit's own, not "for your" units, as a Wonder's are.
+  const attack = { class: 'Attack', name: 'Attack', yield: 'Attack' },
+    defence = { class: 'Defence', name: 'Defence', yield: 'Defence' },
+    promotion = entry('CombatIPromotion', 'promotion', {
+      effects: [
+        { type: 'promotion_yield', yield: attack, value: 0.5, of: 'base' },
+        {
+          type: 'promotion_strength',
+          yield: defence,
+          value: 0.2,
+          of: 'base',
+          on: [
+            { class: 'Hills', name: 'Hills' },
+            { class: 'Forest', name: 'Forest' },
+          ],
+        },
+        {
+          type: 'promotion_strength',
+          yield: attack,
+          value: 0.2,
+          of: 'base',
+          attackingCity: true,
+        },
+        {
+          type: 'promotion_strength',
+          yield: defence,
+          value: 0.5,
+          of: 'base',
+          against: [{ class: 'Naval', name: 'Naval' }],
+        },
+        {
+          type: 'promotion_strength',
+          yield: attack,
+          value: 0.2,
+          of: 'base',
+          attackingOnto: [
+            { class: 'Grassland', name: 'Grassland' },
+            { class: 'Plains', name: 'Plains' },
+          ],
+        },
+        {
+          type: 'promotion_strength',
+          yield: defence,
+          value: 0.25,
+          of: 'base',
+          inCity: true,
+        },
+        {
+          type: 'promotion_strength',
+          yield: defence,
+          value: -0.1,
+          of: 'base',
+          inCity: false,
+        },
+        { type: 'unit_movement', value: 1 },
+        { type: 'unit_movement', value: 2 },
+        { type: 'promotion_heal', value: 1 },
+        { type: 'promotion_heal', value: 2 },
+      ],
+    });
+
+  expect(
+    'a promotion says what it does for the unit',
+    text(entryHtml(promotion, data))
+      .split('What it does')[1]
+      ?.split('Requirements')[0],
+    '+50% Attack' +
+      '+20% Defence, on Hills or Forest' +
+      '+20% Attack, against a city' +
+      '+50% Defence, against ships' +
+      '+20% Attack, onto Grassland or Plains' +
+      '+25% Defence, in a city' +
+      '−10% Defence' +
+      '+1 move' +
+      '+2 moves' +
+      'This unit, and your units on its tile, heal 1 more step a turn' +
+      'This unit, and your units on its tile, heal 2 more steps a turn'
+  );
+
   // A tile improvement says what it does on the squares it's on (#1272), its yields first: each square with an entry
   //  links to it, and a class with none is said as squares ("any land square", where the class says "land units").
   const desert = { class: 'Desert', name: 'Desert', entry: true },
