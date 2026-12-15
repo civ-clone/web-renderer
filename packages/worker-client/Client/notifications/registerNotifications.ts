@@ -81,6 +81,8 @@ export const registrationOrder: string[] = [
   'player:declaration-expired',
   // #1840
   'player:government:changed',
+  // #1781
+  'player:start-helped',
   'barbarians:landed',
   'barbarians:uprising',
   'barbarians:ransom',

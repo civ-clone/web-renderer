@@ -41,6 +41,32 @@ export const playerNotifications: NotificationTable = [
           }),
   ],
 
+  // What our civilization's poor start was given as the game is set up, under Civ1's own rules, as v474.05's opening
+  //  "Skills:" line says (civd `NEWGAME.C`, #1781): a second Settlers, advances, or both. A start that needed no help
+  //  isn't told. The advances go by class name, as every advance is named on the wire, which the notice names
+  //  (`advanceList`).
+  [
+    'player:start-helped',
+    (
+      ctx: NotificationContext,
+      player: Player,
+      settlers: boolean,
+      advances: (typeof Advance)[]
+    ) =>
+      !ctx.view.owns(player)
+        ? null
+        : new Notification(
+            `Player.start-helped.${
+              !settlers ? 'advances' : advances.length > 0 ? 'both' : 'settlers'
+            }`,
+            {
+              advances: advances.map(
+                (AdvanceType: typeof Advance) => AdvanceType.name
+              ),
+            }
+          ),
+  ],
+
   // Our civilization entering a new age, under rules with ages (#1076): after the advance that starts it.
   [
     'player:age-reached',

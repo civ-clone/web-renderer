@@ -44,6 +44,12 @@ import {
 } from '@civ-clone/ui-worker-client/Client/notifications/registerNotifications';
 import { Anarchy, Monarchy } from '@civ-clone/civ1-government/Governments';
 import {
+  Alphabet,
+  BronzeWorking,
+  Pottery,
+} from '@civ-clone/civ1-science/Advances';
+import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
+import {
   Barracks,
   Temple,
 } from '@civ-clone/civ1-city-improvement/CityImprovements';
@@ -1657,6 +1663,32 @@ const contextOf = ({
   );
   turn = 1;
 
+  // What a poor start was given as the game is set up (#1781).
+  expect(
+    'our poor start is given a second Settlers',
+    player('player:start-helped', [us, true, []]),
+    ['Player.start-helped.settlers', false, { advances: [] }]
+  );
+  expect(
+    'our poor start is given advances',
+    player('player:start-helped', [us, false, [Alphabet, BronzeWorking]]),
+    [
+      'Player.start-helped.advances',
+      false,
+      { advances: ['Alphabet', 'BronzeWorking'] },
+    ]
+  );
+  expect(
+    'our poor start is given a second Settlers and an advance',
+    player('player:start-helped', [us, true, [Pottery]]),
+    ['Player.start-helped.both', false, { advances: ['Pottery'] }]
+  );
+  expect(
+    "a rival's poor start is no news",
+    player('player:start-helped', [rival, true, [Pottery]]),
+    null
+  );
+
   expect(
     'a civilization we met comes back',
     player('player:respawned', [other, rival], { met: [rival] }),
@@ -1840,6 +1872,9 @@ const contextOf = ({
     'Player.respawned',
     'Player.respawned.unmet',
     'Player.spaceship-landed',
+    'Player.start-helped.advances',
+    'Player.start-helped.both',
+    'Player.start-helped.settlers',
     'Spaceship.cancelled',
     'Spaceship.part-built',
     'Spaceship.part-built.unmet',
@@ -1894,6 +1929,28 @@ const contextOf = ({
         .map((part) => `${key}.${part}`)
     ),
     []
+  );
+
+  // The advances a poor start was given, named and listed as the language lists them (#1781). A name the
+  //  translations don't have is given as it is, escaped.
+  addFormatters(i18next);
+
+  expect(
+    'the advances a poor start was given are named',
+    i18next.t('Player.start-helped.both.body', {
+      ns: 'notification',
+      advances: ['Alphabet', 'BronzeWorking', 'Pottery', '<Unknown>'],
+    }),
+    'To make up for a poor start, you begin with a second Settlers unit, and knowing Alphabet, Bronze Working, Pottery, and &lt;Unknown&gt;.'
+  );
+  expect(
+    'and listed as en-GB lists them, the names falling back to en',
+    i18next.t('Player.start-helped.advances.body', {
+      ns: 'notification',
+      lng: 'en-GB',
+      advances: ['Alphabet', 'BronzeWorking'],
+    }),
+    'To make up for a poor start, you begin knowing Alphabet and Bronze Working.'
   );
 
   // registerNotifications
@@ -1988,6 +2045,7 @@ const contextOf = ({
       'player:spaceship:landed',
       'player:declaration-expired',
       'player:government:changed',
+      'player:start-helped',
       'barbarians:landed',
       'barbarians:uprising',
       'barbarians:ransom',
