@@ -7,7 +7,9 @@ import { defaultGame } from '@civ-clone/core-game/defaultGame';
 
 // What another player's unit shows of its own, besides what it is, where and whose: its hit points, where the rules
 //  give units them (Civ2, M2b), as a damaged unit's bar is on the map for anyone who sees it. Read from the unit as
-//  each payload is made. Not sent where the rules register none, so a Civ1 unit's stand-in is as it was.
+//  each payload is made. Not sent where the rules register none, so a Civ1 unit's stand-in is as it was. Nothing else
+//  of the unit's own data, a plugin's included: what a plugin names as only its own player's (`ownerOnly.Unit`, its
+//  experience, say) is never read here.
 const hitPointsData = (unit: CoreUnit) =>
   additionalDataRegistryInstance
     .getByType(unit.sourceClass())
@@ -80,5 +82,27 @@ export class Unit extends DataObject {
     return this.#tile;
   }
 }
+
+/**
+ * Whether `key` is one a plugin can't keep from another player (`ownerOnly.Unit`): what this stand-in sends of every
+ *  unit (what it is, where, whose, whether it's aboard, its hit points), and what core-unit's `Unit` has, its methods
+ *  and fields, and the worker's own data for it (its actions). A rule set's own unit data (Civ2's `firepower`) isn't
+ *  known here: it never reaches another player either, as the stand-in reads none.
+ */
+export const reservedUnitKey = (key: string): boolean =>
+  key in CoreUnit.prototype ||
+  [
+    '_',
+    '__',
+    'id',
+    'improvements',
+    'actions',
+    'actionsForNeighbours',
+    'actionTargets',
+    ...Object.getOwnPropertyNames(Unit.prototype),
+    ...Object.getOwnPropertyNames(CoreUnit.prototype),
+    ...Object.getOwnPropertyNames(DataObject.prototype),
+    ...Object.getOwnPropertyNames(Object.prototype),
+  ].includes(key);
 
 export default Unit;
