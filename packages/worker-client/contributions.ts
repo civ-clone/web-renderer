@@ -1,6 +1,6 @@
 // What a plugin adds to the worker client (#1819), beside what every rule set shares and what the set's own worker
 //  rules hand in (`setWorkerRules`): its own player actions and what acts on each, its own notices, what another
-//  player's city shows of it, and what of a city only its own player is sent. A UI package's worker entry
+//  player's city shows of it, and what of a city or a unit only its own player is sent. A UI package's worker entry
 //  (`civ-clone.ui.worker` in its `package.json`) calls `contribute` as it is imported, which the worker does for each
 //  UI package the game's plugins let in, after the set's worker rules. The single-answer questions (civil disorder,
 //  citizens' moods, the rating) stay the set's.
@@ -11,6 +11,7 @@ import type Game from '@civ-clone/core-game/Game';
 import type { ActionHandler } from './Client/actions/ActionContext';
 // Read when a plugin contributes, never as this is imported: each of these imports this.
 import { reservedCityKey } from './UnknownObjects/City';
+import { reservedUnitKey } from './UnknownObjects/Unit';
 import { sharedActionHandlers } from './Client/handleAction';
 import { currentWorkerRules } from './workerRules';
 import type { NotificationTable } from './Client/notifications/NotificationContext';
@@ -98,9 +99,17 @@ export type Contribution = {
    * What only a city's own player is sent of it: keys of the city's own data (an `AdditionalData` of the plugin's), left
    *  out when the city is sent in full to another player, as a Diplomat's investigation opens it. What the city can buy
    *  with its player's treasure, say.
+   *
+   * `Unit`: keys of a unit's own data (an `AdditionalData` of the plugin's, such as base-unit-experience's
+   *  `experience`), sent only where the unit goes in full: to its own player, and to a watcher of its civilization,
+   *  who sees it as its own player does (#613). Another player is sent the unit's stand-in (`UnknownUnit`), which
+   *  carries what it is, where, whose, whether it's aboard and its hit points, and never a plugin's data, so these
+   *  keys never reach them. Naming them makes that a promise the worker keeps, rather than how the stand-in happens
+   *  to be built: a key the stand-in sends on purpose (`hitPoints`), or core-unit's `Unit` has, is refused.
    */
   ownerOnly?: {
     City?: readonly string[];
+    Unit?: readonly string[];
   };
 };
 
@@ -206,7 +215,7 @@ const told = (result: unknown): boolean =>
  *  package's using its name; what isn't a player's action, or one the client acts on by name; an action something
  *  else acts on (the client, the set's worker rules, which are loaded first, or another plugin), or that one of those
  *  would be found for first; a field another player's city has already, or that another plugin shows; and an
- *  owner-only key that every city has already.
+ *  owner-only key that every city, or every unit, has already.
  */
 export const contribute = (name: string, given: Contribution): void => {
   if (contributed.has(name)) {
@@ -256,6 +265,10 @@ export const contribute = (name: string, given: Contribution): void => {
     fields = Object.entries({ ...(given.foreign?.City ?? {}) }),
     ownerOnly: unknown = given.ownerOnly?.City ?? [],
     ownerOnlyKeys = Array.isArray(ownerOnly) ? Array.from(ownerOnly) : [],
+    ownerOnlyUnit: unknown = given.ownerOnly?.Unit ?? [],
+    ownerOnlyUnitKeys = Array.isArray(ownerOnlyUnit)
+      ? Array.from(ownerOnlyUnit)
+      : [],
     civilopedia = given.civilopedia,
     contribution: Contribution = {
       actionHandlers,
@@ -264,6 +277,7 @@ export const contribute = (name: string, given: Contribution): void => {
       foreign: { City: Object.fromEntries(fields) },
       ownerOnly: {
         City: Object.freeze(ownerOnlyKeys),
+        Unit: Object.freeze(ownerOnlyUnitKeys),
       },
     },
     others = [...contributed.entries()],
@@ -354,6 +368,25 @@ export const contribute = (name: string, given: Contribution): void => {
     ) {
       throw new TypeError(
         `${name} can't keep '${key}' from another player: every city has it.`
+      );
+    }
+  });
+
+  if (
+    !Array.isArray(ownerOnlyUnit) ||
+    ownerOnlyUnitKeys.some((key) => typeof key !== 'string' || key === '')
+  ) {
+    throw new TypeError(
+      `${name} must name what only a unit's own player is sent of it.`
+    );
+  }
+
+  ownerOnlyUnitKeys.forEach((key: string) => {
+    // What every unit is sent with, or another player's unit is sent with on purpose (its hit points, whether it's
+    //  aboard): a plugin can't hide it.
+    if (reservedUnitKey(key)) {
+      throw new TypeError(
+        `${name} can't keep '${key}' from another player: every unit has it.`
       );
     }
   });
@@ -482,6 +515,14 @@ export const contributedForeignCityNarrowing = (): ReadonlyMap<
 /** What only a city's own player is sent of it, of every plugin's. */
 export const contributedOwnerOnlyCityKeys = (): string[] => [
   ...new Set(contributions().flatMap(({ ownerOnly }) => ownerOnly?.City ?? [])),
+];
+
+/**
+ * What only a unit's own player is sent of it, of every plugin's (`Contribution.ownerOnly.Unit`): declared, and kept
+ *  from other players because the stand-in they're sent (`UnknownUnit`) reads none of a plugin's data.
+ */
+export const contributedOwnerOnlyUnitKeys = (): string[] => [
+  ...new Set(contributions().flatMap(({ ownerOnly }) => ownerOnly?.Unit ?? [])),
 ];
 
 export default contribute;

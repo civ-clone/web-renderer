@@ -304,6 +304,7 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
     notifications: [['religion:founded', (ctx, religion) => …]], // as the set's worker rules give theirs
     foreign: { City: { religion: (city) => … } }, // what another player's city shows, by key
     ownerOnly: { City: ['faithPurchase'] }, // the city's own data only its own player is sent
+    // and a unit's: `ownerOnly: { Unit: ['experience'] }`, as ui-promotions does
   });
   ```
 
@@ -316,7 +317,11 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   shows, or that isn't a plain name; and an owner-only key that every city has already. An owner-only key is one of
   the city's own data (an `AdditionalData`), never read for a city sent in full to another player, as a Diplomat's
   investigation or a watcher opens it (#166). Owner-only keys are shared by name: one hides any plugin's city data
-  of that name. It keeps a checked copy of what it is given. A foreign field is plain data
+  of that name. A unit's owner-only keys (`ownerOnly.Unit`, base-unit-experience's `experience`) go only where the
+  unit goes in full: to its own player, and to a watcher of its civilization, who sees it as its player does (#613).
+  Anyone else is sent the unit's stand-in (`UnknownUnit`: what it is, where, whose, whether it's aboard, its hit
+  points), which never reads a plugin's data. `contribute` refuses a key that stand-in sends on purpose or core-unit's
+  `Unit` has (`hitPoints`, `moves`, `improvements`). It keeps a checked copy of what it is given. A foreign field is plain data
   (text, finite numbers, booleans, null, and lists and plain objects of them), read when the city's size is (when it's seen, and
   when rules that draw style or walls redraw a rival's city) and copied, never as it is sent. A plugin's field that throws or isn't plain data, or notice handler that throws or hands back
   no notice, fails alone: the field shows what it last did, the notice isn't told, and the error is logged.

@@ -33,6 +33,7 @@ import {
   clearContributions,
   contribute,
   contributedForeignCityNarrowing,
+  contributedOwnerOnlyUnitKeys,
   contributions,
 } from '@civ-clone/ui-worker-client/contributions';
 import civilopediaData from '@civ-clone/ui-worker-client/lib/civilopedia';
@@ -428,6 +429,54 @@ const run = async (): Promise<void> => {
     [60, false, theirs.name(), true, false]
   );
 
+  // What only a unit's own player is sent (`ownerOnly.Unit`): with the unit, to them, and not with the stand-in another
+  //  player is sent by the visibility filter, nor in a city sent in full. Gone afterwards, so the later checks of the
+  //  city have no unit of it.
+
+  const theirUnit = new FixtureMissionary(
+      theirs,
+      them!,
+      theirs.tile(),
+      defaultGame.rules
+    ),
+    // As a patch sends it: the unit's own entry among the objects that go with it.
+    sentTo = (player: Player): object => {
+      const sent = sentTo_(player)(theirUnit) as DataObject,
+        { objects } = sent.toPlainObject() as unknown as {
+          objects: { [id: string]: object };
+        };
+
+      return objects[sent.id()]!;
+    },
+    sentTo_ = (player: Player) =>
+      makeDataFilter(() => stubView(() => player), new ActionsState())(),
+    forThem = sentTo(them!),
+    forUs = sentTo(us!),
+    inFullWithUnit = cityInFull(theirs, {
+      view: { world: () => theirs.tile().map() } as any,
+      dataFilter: () => (object: unknown) => object,
+    });
+
+  expect(
+    "a unit's data only its own player is sent goes with the unit to them, and not with it to another, nor in a city sent in full",
+    [
+      (forThem as { fixtureExperience?: unknown }).fixtureExperience,
+      'fixtureExperience' in forUs,
+      Object.values(inFullWithUnit.objects).some(
+        (object) =>
+          (object as { _?: string })._ === 'FixtureMissionary' &&
+          'fixtureExperience' in (object as object)
+      ),
+      Object.values(inFullWithUnit.objects).some(
+        (object) => (object as { _?: string })._ === 'FixtureMissionary'
+      ),
+      contributedOwnerOnlyUnitKeys(),
+    ],
+    [{ xp: 7, next: 10 }, false, false, true, ['fixtureExperience']]
+  );
+
+  theirUnit.destroy();
+
   // What something else already acts on, or would be found for first, and a field the city has or another plugin
   //  shows, are refused as the plugin contributes, leaving what there was.
 
@@ -485,10 +534,18 @@ const run = async (): Promise<void> => {
       () => contribute(other, { ownerOnly: { City: ['tilesWorked'] } }),
       () => contribute(other, { ownerOnly: { City: 'fixtureOffer' as any } }),
       () => contribute(other, { ownerOnly: { City: [''] } }),
+      () => contribute(other, { ownerOnly: { Unit: ['hitPoints'] } }),
+      () => contribute(other, { ownerOnly: { Unit: ['aboard'] } }),
+      () => contribute(other, { ownerOnly: { Unit: ['moves'] } }),
+      () => contribute(other, { ownerOnly: { Unit: ['improvements'] } }),
+      () => contribute(other, { ownerOnly: { Unit: ['actions'] } }),
+      () =>
+        contribute(other, { ownerOnly: { Unit: 'fixtureExperience' as any } }),
+      () => contribute(other, { ownerOnly: { Unit: [''] } }),
     ].map(refusal);
 
   expect(
-    "an action a plugin, the client or the set's rules act on, a subclass or namesake of one, one acted on by name, what isn't an action, and a field the city has, a data object's, an object's or another plugin's, and keeping from another player what every city has, or what isn't a list of names, are refused",
+    "an action a plugin, the client or the set's rules act on, a subclass or namesake of one, one acted on by name, what isn't an action, and a field the city has, a data object's, an object's or another plugin's, and keeping from another player what every city or unit has, or what isn't a list of names, are refused",
     refusals,
     [
       "@civ-clone/ui-other can't act on FixtureBlessCity: something else already does.",
@@ -509,6 +566,13 @@ const run = async (): Promise<void> => {
       "@civ-clone/ui-other can't keep 'tilesWorked' from another player: every city has it.",
       "@civ-clone/ui-other must name what only a city's own player is sent of it.",
       "@civ-clone/ui-other must name what only a city's own player is sent of it.",
+      "@civ-clone/ui-other can't keep 'hitPoints' from another player: every unit has it.",
+      "@civ-clone/ui-other can't keep 'aboard' from another player: every unit has it.",
+      "@civ-clone/ui-other can't keep 'moves' from another player: every unit has it.",
+      "@civ-clone/ui-other can't keep 'improvements' from another player: every unit has it.",
+      "@civ-clone/ui-other can't keep 'actions' from another player: every unit has it.",
+      "@civ-clone/ui-other must name what only a unit's own player is sent of it.",
+      "@civ-clone/ui-other must name what only a unit's own player is sent of it.",
     ]
   );
 

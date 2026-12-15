@@ -1,6 +1,7 @@
 // A test-only UI package's worker part (#1819), for `tests/engine/workerContributions.ts`: as a plugin's UI package
 //  does, it hands the worker client an action of its own and what acts on it, a notice, a field another player's city
-//  shows, one only the city's own player is sent, and Civilopedia entries, as it is imported.
+//  shows, one only the city's own player is sent, one only a unit's own player is sent, and Civilopedia entries, as it
+//  is imported.
 import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
 import { DataObject } from '@civ-clone/core-data-object/DataObject';
 import City from '@civ-clone/core-city/City';
@@ -39,7 +40,9 @@ additionalDataRegistry.register(
     'fixtureOffer',
     (city: City) => offers.get(city) ?? 0
   ),
-  new AdditionalData(City, 'fixtureOfferItem', () => new FixtureOfferItem())
+  new AdditionalData(City, 'fixtureOfferItem', () => new FixtureOfferItem()),
+  // A unit's experience, as base-unit-experience's `experience` is: its own player's alone.
+  new AdditionalData(Unit, 'fixtureExperience', () => ({ xp: 7, next: 10 }))
 );
 
 contribute(NAME, {
@@ -70,5 +73,8 @@ contribute(NAME, {
       fixtureSaints: (city: City) => saints.get(city) ?? [],
     },
   },
-  ownerOnly: { City: ['fixtureOffer', 'fixtureOfferItem'] },
+  ownerOnly: {
+    City: ['fixtureOffer', 'fixtureOfferItem'],
+    Unit: ['fixtureExperience'],
+  },
 });
