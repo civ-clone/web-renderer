@@ -5,7 +5,7 @@
 //  for gold, a flask for research, a gem for luxuries, a cloud of smoke for pollution, a frowning face for
 //  unhappiness and a broken coin for corruption. Named as the yields' groups are (`groupIcons`). And the status
 //  bar's sun, for how near the world is to warming (#1806), in four steps from a pale one to a red one with its rays
-//  flaring.
+//  flaring. And the Heal order's cross, over the unit on its button.
 //
 // Each is drawn in a box one unit across, from its top left, `y` down the page. Imports nothing: the map and the
 //  interface both draw with it.
@@ -436,6 +436,34 @@ const sun =
     );
   };
 
+// A green cross, for the Heal order: green, as the red cross on white is an emblem kept for medical services.
+const cross = (context: Context): void => {
+  const near = 0.37,
+    far = 0.63,
+    from = 0.16,
+    to = 0.84;
+
+  solid(
+    context,
+    () => {
+      context.moveTo(near, from);
+      context.lineTo(far, from);
+      context.lineTo(far, near);
+      context.lineTo(to, near);
+      context.lineTo(to, far);
+      context.lineTo(far, far);
+      context.lineTo(far, to);
+      context.lineTo(near, to);
+      context.lineTo(near, far);
+      context.lineTo(from, far);
+      context.lineTo(from, near);
+      context.lineTo(near, near);
+    },
+    '#8fe6a2',
+    '#1f8a3c'
+  );
+};
+
 const drawings: { [name: string]: (context: Context) => void } = {
   Food: sheaf,
   Production: shield,
@@ -450,6 +478,8 @@ const drawings: { [name: string]: (context: Context) => void } = {
   Sun25: sun(1),
   Sun50: sun(2),
   Sun75: sun(3),
+  // Named apart from any yield a plugin might bring (`drawsYield` asks by name).
+  OrderHeal: cross,
 };
 
 /** The names of what's drawn here. */

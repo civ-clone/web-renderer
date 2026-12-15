@@ -31,6 +31,7 @@ import {
 import { imageSize } from '@civ-clone/ui-assets/lib/imageSize';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
+import { orderMarks } from '@civ-clone/ui-assets/lib/unitActionIcon';
 
 const failures: string[] = [];
 let checks = 0,
@@ -97,7 +98,7 @@ const canvases: { width: number; height: number; strokes: number }[] = [],
   ];
 
   expect(
-    'what’s drawn in code: each group of yields’ icon, corruption’s and the status bar’s suns, each kept by a key that says which drawings they are',
+    'what’s drawn in code: each group of yields’ icon, corruption’s, the status bar’s suns and the Heal order’s cross, each kept by a key that says which drawings they are',
     [
       drawnInterfaceSprites(),
       drawnInterfaceSprites().every(([, drawing]) =>
@@ -120,6 +121,7 @@ const canvases: { width: number; height: number; strokes: number }[] = [],
         ['status/pollution_25', 'Sun25'],
         ['status/pollution_50', 'Sun50'],
         ['status/pollution_75', 'Sun75'],
+        ['order/heal', 'OrderHeal'],
       ],
       true,
       `drawn/${DRAWN_ICONS}/Food`,
@@ -143,7 +145,7 @@ const canvases: { width: number; height: number; strokes: number }[] = [],
     made = canvases.length;
 
   expect(
-    'on the 3D map, every yield’s sprite is its drawing, whatever the art, and corruption and the status bar’s suns have one; a sprite with no drawing is the art’s own; each is there at once, drawn, at the size it’s kept',
+    'on the 3D map, every yield’s sprite is its drawing, whatever the art, and corruption, the status bar’s suns and the Heal order’s cross have one; a sprite with no drawing is the art’s own; each is there at once, drawn, at the size it’s kept',
     [
       interfaceSprite('city/food').key,
       interfaceSpriteKey('city/bulb'),
@@ -163,7 +165,7 @@ const canvases: { width: number; height: number; strokes: number }[] = [],
       true,
       true,
       [DRAWN_SIZE, DRAWN_SIZE],
-      13,
+      14,
       true,
     ]
   );
@@ -292,6 +294,65 @@ const canvases: { width: number; height: number; strokes: number }[] = [],
       'drawn/plugin/Faith/2',
       drawnKey('Gold'),
       "Faith's drawing must have a draw function and a version of letters, digits, dots, dashes or underscores.",
+      false,
+    ]
+  );
+
+  // A UI package's order mark drawn in code (`OrderMark.drawn`): its sprite, `order/<name>`, is its drawing while
+  //  the 3D map is in use, from when it's registered to when its game is left; the built-in `heal` keeps its own.
+  const markScope = new GameScope(),
+    marked: number[] = [],
+    promote = {
+      colours: { K: '#000000' },
+      small: ['K'],
+      large: ['K'],
+      drawn: {
+        version: '1',
+        draw: (context: CanvasRenderingContext2D): void => {
+          marked.push(1);
+          context.stroke();
+        },
+      },
+    };
+
+  markScope.register(orderMarks, 'promote', promote);
+
+  const markOffMap = drawnSpriteKey('order/promote');
+
+  useDrawnArt(true);
+
+  const markOnMap = [
+    drawnSpriteKey('order/promote'),
+    await assetStore.has('drawn/plugin-order/promote/1'),
+    drawnSpriteImage('order/promote') === null ? null : marked.length > 0,
+    drawnSpriteKey('order/heal'),
+  ];
+
+  // Registered while the 3D map is in use, it's drawn at once.
+  markScope.register(orderMarks, 'later', {
+    ...promote,
+    drawn: { ...promote.drawn, version: '2' },
+  });
+
+  const markLater = drawnSpriteKey('order/later');
+
+  markScope.dispose();
+
+  const markLeft = [
+    drawnSpriteKey('order/promote'),
+    await assetStore.has('drawn/plugin-order/promote/1'),
+  ];
+
+  useDrawnArt(false);
+
+  expect(
+    'a UI package’s order mark drawn in code: its sprite is its drawing on the 3D map only, there as it’s registered and gone as its game is left, the built-in cross kept',
+    [markOffMap, markOnMap, markLater, markLeft, orderMarks.has('promote')],
+    [
+      null,
+      ['drawn/plugin-order/promote/1', true, true, drawnKey('OrderHeal')],
+      'drawn/plugin-order/later/2',
+      [null, false],
       false,
     ]
   );

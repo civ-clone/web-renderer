@@ -13,12 +13,16 @@ import {
 import { DrawnSprite, assetStore } from '@civ-clone/ui-assets/AssetStore';
 import { CORRUPTION_SPRITE } from '@civ-clone/ui-assets/components/lib/corruptionIcon';
 import { groupIcons } from '@civ-clone/ui-assets/lib/groupIcons';
+import {
+  orderMarkSprite,
+  orderMarks,
+} from '@civ-clone/ui-assets/lib/unitActionIcon';
 import { useDrawnSprites } from '@civ-clone/ui-assets/lib/interfaceArt';
 import { yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
 
 /**
  * The interface's name for each sprite drawn in code, and the drawing it is: each group of yields', corruption's, and
- *  the status bar's suns, from calm to hot (#1806).
+ *  the status bar's suns, from calm to hot (#1806), and the Heal order's cross (`orderMarks`).
  */
 export const drawnInterfaceSprites = (): [sprite: string, drawing: string][] =>
   [
@@ -31,6 +35,7 @@ export const drawnInterfaceSprites = (): [sprite: string, drawing: string][] =>
       `status/pollution_${warming}`,
       `Sun${warming}`,
     ]),
+    [orderMarkSprite('heal'), 'OrderHeal'] as [string, string],
   ].filter(([, drawing]) => drawsIcon(drawing));
 
 /** Where the asset store keeps the drawing `drawing`: by which drawings these are, so a change of them is a new key. */
@@ -41,27 +46,53 @@ export const drawnKey = (drawing: string): string =>
  * The interface's name for each plugin's yield drawn in code (`YieldKind.drawn`), the key it's kept by, with its
  *  version, so a picture of an older drawing isn't used, and what draws it in a box one unit across. Not a yield drawn
  *  here already, or one with no sprite to stand in for, or one whose sprite a built-in drawing is (`city/gold`): those
- *  keep theirs.
+ *  keep theirs. And each order mark a plugin draws so (`OrderMark.drawn`), as `order/<name>`, but for a built-in one.
  */
 export const drawnPluginSprites = (): [
   sprite: string,
   key: string,
   draw: (context: CanvasRenderingContext2D) => void
-][] =>
-  yieldKinds
-    .entries()
-    .filter(
-      ([name, { icon, drawn }]) =>
-        icon !== undefined &&
-        drawn !== undefined &&
-        !drawsIcon(name) &&
-        !drawnInterfaceSprites().some(([sprite]) => sprite === icon)
-    )
-    .map(([name, { icon, drawn }]) => [
-      icon!,
-      `drawn/plugin/${name}/${drawn!.version}`,
-      drawn!.draw,
-    ]);
+][] => {
+  const builtIn = new Set(drawnInterfaceSprites().map(([sprite]) => sprite));
+
+  return [
+    ...yieldKinds
+      .entries()
+      .filter(
+        ([name, { icon, drawn }]) =>
+          icon !== undefined &&
+          drawn !== undefined &&
+          !drawsIcon(name) &&
+          !builtIn.has(icon) &&
+          // An order mark's sprite is the mark's.
+          !icon.startsWith('order/')
+      )
+      .map(
+        ([name, { icon, drawn }]): [
+          string,
+          string,
+          (context: CanvasRenderingContext2D) => void
+        ] => [icon!, `drawn/plugin/${name}/${drawn!.version}`, drawn!.draw]
+      ),
+    ...orderMarks
+      .entries()
+      .filter(
+        ([name, { drawn }]) =>
+          drawn !== undefined && !builtIn.has(orderMarkSprite(name))
+      )
+      .map(
+        ([name, { drawn }]): [
+          string,
+          string,
+          (context: CanvasRenderingContext2D) => void
+        ] => [
+          orderMarkSprite(name),
+          `drawn/plugin-order/${name}/${drawn!.version}`,
+          drawn!.draw,
+        ]
+      ),
+  ];
+};
 
 const sprite =
   (draw: (context: CanvasRenderingContext2D) => void): DrawnSprite =>
@@ -121,12 +152,14 @@ const apply = (): void => {
   assetStore.setDrawn(new Map(sprites.map(([, key, made]) => [key, made])));
 };
 
-// A plugin's yield drawn as it's registered, and its picture gone again as its game is left.
-yieldKinds.onChange((): void => {
-  if (drawing) {
-    apply();
-  }
-});
+// A plugin's yield or order mark drawn as it's registered, and its picture gone again as its game is left.
+[yieldKinds, orderMarks].forEach((registry) =>
+  registry.onChange((): void => {
+    if (drawing) {
+      apply();
+    }
+  })
+);
 
 /**
  * Has every screen draw the icons made for the 3D map (`drawn`), or the art's own again. Nothing where it's as asked

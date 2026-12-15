@@ -403,6 +403,7 @@ check(
         e: ['Explore', 'BuildAirbase'],
         f: ['Fortify', 'BuildFortress'],
         h: ['SetHomeCity'],
+        H: ['HealUnit'],
         i: [
           'BuildIrrigation',
           'BuildFarmland',
