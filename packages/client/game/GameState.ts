@@ -4,6 +4,7 @@ import DataChanges, { instance as sharedChanges } from '../lib/DataChanges';
 import IncrementalReconstituter from '../lib/IncrementalReconstituter';
 import PruneSchedule from '../lib/PruneSchedule';
 import applyDataPatches from '../lib/applyDataPatches';
+import { unitMarkFields } from '../lib/unitMarks';
 import pruneObjectMap from '../lib/pruneObjectMap';
 
 // The game's data on the page (#344): the object map the worker's patches are
@@ -46,7 +47,8 @@ const animationFrames: FrameScheduler = {
 };
 
 // What the map draws of a unit, as the map holds it (refs and all): its type,
-//  its owner, its square, what it is busy with and whether it is fortified.
+//  its owner, its square, what it is busy with and whether it is fortified,
+//  and the fields a game's plugins mark it from (`unitMarkFields`).
 //  `null` for anything that is not a unit.
 const drawnUnit = (value: PlainObject | undefined): string | null =>
   value?.__?.includes('Unit')
@@ -56,6 +58,7 @@ const drawnUnit = (value: PlainObject | undefined): string | null =>
         value.tile,
         value.busy,
         value.improvements,
+        ...unitMarkFields().map((field) => value[field] ?? null),
       ])
     : null;
 

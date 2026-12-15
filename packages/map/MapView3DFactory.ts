@@ -175,6 +175,9 @@ export type MapView3DDeps = {
   };
   // The letter for what a busy unit is doing, as the 2D map writes it over the unit (the locale's), or nothing.
   unitStatus?: (unit: Unit) => string | null;
+  // What a game's plugins mark a unit with (`unitMarks`): each mark's text, in order, said on its flag after the rest.
+  //  Read as each unit is marked. Left out, none.
+  unitMarks?: (unit: Unit) => readonly string[];
   // How the unit awaiting orders is marked, as the player chose it in Options or the theme says (`unitMarkerMode`): a
   //  blink, a ring, or both. Read at each blink, so a choice takes at the next; a ring where there's none.
   unitMarker?: () => UnitMarkerMode;

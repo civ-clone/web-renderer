@@ -404,6 +404,14 @@ Built so far:
   letter) where the art has no picture. No icons is no line. `isUnitDetailValue` checks a value. One that throws, or
   gives something else, is logged once and left out. `row` is asked whenever the unit is shown, and the details are
   redrawn when a line changes, a node's by its markup (`unitDetailsSignature`).
+- **Unit marks.** A mark a plugin puts on a unit on the map (a chevron for a level owed, docs/promotions-plan.md §11)
+  is `unitMarks` in `@civ-clone/ui-client/lib/unitMarks`: `{order, mark, reads?}`, where `mark` gives `{text, draw}` for
+  a unit from what its data carries, or `null`. The 2D map's units layer calls `draw(context, {x, y, size})` straight
+  after the unit and its letter, in a square at the tile's top right-hand corner clipped to it, leftwards in `order`
+  as many as fit, so the next unit drawn covers it as it covers the unit; the 3D map puts `text` on the unit's flag
+  after the rest. `reads` names the unit's fields the mark depends on (`['experience']`), carried inline, so a patch
+  changing only them draws the unit again. One that throws, or gives something else, is logged once and left out.
+  Marks are registered as the game starts: one registered later shows on a unit as its tile is next drawn.
 - **Reports.** Each report's Game menu label, group (`reports` or `reference`) and key is `reportEntries` in
   `@civ-clone/ui-client/lib/reportEntries`; what opens it is `reportOpeners` in `@civ-clone/ui-reports/components/reports`,
   the built-in ones through the interface's `reports` slot. `registerReport(scope, id, {label, group, key, open})` adds

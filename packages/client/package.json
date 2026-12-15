@@ -61,6 +61,7 @@
     "./lib/unitActionKeys": "./lib/unitActionKeys.ts",
     "./lib/unitActions": "./lib/unitActions.ts",
     "./lib/unitDetailRows": "./lib/unitDetailRows.ts",
+    "./lib/unitMarks": "./lib/unitMarks.ts",
     "./lib/unlessRequestFailed": "./lib/unlessRequestFailed.ts",
     "./lib/worldSizes": "./lib/worldSizes.ts",
     "./lib/yieldMap": "./lib/yieldMap.ts"

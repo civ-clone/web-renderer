@@ -1,6 +1,7 @@
 // A busy unit's letter is written at the size the unit is shown at, as the city
 // labels are, rather than into the sprite and enlarged with it (#352). The
-// action buttons draw their pictures at the size the screen shows them at.
+// action buttons draw their pictures at the size the screen shows them at. A
+// game's plugins' marks are drawn at the tile's corner, after the unit.
 
 // Must stay first: it gives the layer a canvas and a `document` to draw with.
 import { FakeImage, fakeCanvas, preloadImage } from './lib/fakeCanvas';
@@ -11,6 +12,7 @@ import { drawUnitActionIcon } from '@civ-clone/ui-assets/lib/unitActionIcon';
 import Units from '@civ-clone/ui-map/components/Map/Units';
 import HudUnit from '@civ-clone/ui-hud/components/Unit';
 import currentTileset from '@civ-clone/ui-assets/lib/tilesets';
+import unitMarks from '@civ-clone/ui-client/lib/unitMarks';
 import { Tile, Unit } from '@civ-clone/ui-protocol/types';
 
 const failures: string[] = [];
@@ -107,6 +109,37 @@ expect(
     ['bold 16px sans-serif', 'F', 32, 22],
   ]
 );
+
+// What a game's plugins mark a unit with (`unitMarks`), drawn by the layer straight after the unit and its letter, in
+//  a square at the tile's top right-hand corner as large as the letter's capitals.
+{
+  const boxes: unknown[] = [],
+    unregister = unitMarks.register('test-mark', {
+      order: 1,
+      mark: () => ({
+        text: '!',
+        draw: (context, box) => boxes.push(box),
+      }),
+    });
+
+  try {
+    draw(2, 'Fortified');
+    draw(2, null, { width: 32, height: 16 });
+  } finally {
+    unregister();
+  }
+
+  draw(2, null);
+
+  expect(
+    "a unit's marks are drawn at its tile's top right-hand corner, at the map's scale, and none once unregistered",
+    boxes,
+    [
+      { x: 20, y: 0, size: 12 },
+      { x: 52, y: 0, size: 12 },
+    ]
+  );
+}
 
 // A unit as a window shows it is on a canvas the tileset's tile across and down, at the window's scale: a tile wider
 //  than it is tall, put in place of Civ1's for the one check.

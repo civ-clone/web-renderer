@@ -7,18 +7,19 @@
 // update runs in the order the input handlers rely on (rebuild, tiles, then
 // `onUpdated`) and tells the world whether its tiles were refilled; that a
 // `PlayerTile` a patch carries is queued, and the square of a unit (#487) or a
-// city (#578) whose look it changes; that what changed reaches `DataChanges`,
-// the owners of refs that have just arrived included, once per update; that a
-// second `gameData` is the map later patches apply to, its size the prunes' new
-// baseline; that the map is pruned on schedule and the pruned ids forgotten;
-// and that the object count is kept as patches go, without counting the whole
-// map (#480).
+// city (#578) whose look it changes (a field a plugin's unit mark reads too);
+// that what changed reaches `DataChanges`, the owners of refs that have just
+// arrived included, once per update; that a second `gameData` is the map later
+// patches apply to, its size the prunes' new baseline; that the map is pruned
+// on schedule and the pruned ids forgotten; and that the object count is kept
+// as patches go, without counting the whole map (#480).
 
 import GameState, {
   FrameScheduler,
   GameStateTiles,
 } from '@civ-clone/ui-client/game/GameState';
 import DataChanges from '@civ-clone/ui-client/lib/DataChanges';
+import unitMarks from '@civ-clone/ui-client/lib/unitMarks';
 import IncrementalReconstituter from '@civ-clone/ui-client/lib/IncrementalReconstituter';
 import { ObjectMap, PlainObject } from '@civ-clone/core-data-object/DataObject';
 import { DataPatch, Tile } from '@civ-clone/ui-protocol/types';
@@ -446,6 +447,39 @@ const unitMoves = (state: GameState, id: string): number | undefined =>
   state.applyPatches([sent('Unit-1', warrior('Unit-1'))]);
 
   check('a unit on its own queues its square', queuedIds() === 'Tile-1');
+
+  // A field a game's plugin marks the unit from (`unitMarks`), changed alone: unwatched until a mark reads it.
+  const experienced = (owed: number): PlainObject => ({
+    ...warrior('Unit-1'),
+    experience: { xp: 5, next: 10, owed },
+  });
+
+  state.applyPatches([sent('Unit-1', experienced(1))]);
+
+  check(
+    'a field no mark reads, changed alone, queues nothing',
+    queuedIds() === ''
+  );
+
+  const unregister = unitMarks.register('test-owed', {
+    order: 1,
+    mark: () => null,
+    reads: ['experience'],
+  });
+
+  try {
+    state.applyPatches([sent('Unit-1', experienced(0))]);
+
+    check(
+      'a field a mark reads, changed alone, queues its square',
+      queuedIds() === 'Tile-1'
+    );
+  } finally {
+    unregister();
+  }
+
+  state.applyPatches([sent('Unit-1', warrior('Unit-1'))]);
+  queuedIds();
 
   // A unit moved queues where it was as well as where it is.
   state.applyPatches([sent('Unit-2', warrior('Unit-2', { tile: 'Tile-2' }))]);
