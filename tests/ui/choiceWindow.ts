@@ -247,7 +247,9 @@ const run = async (): Promise<void> => {
         (icon) => [
           icon.textContent,
           icon.getAttribute('title'),
-          icon.querySelector('[aria-hidden="true"] canvas') !== null,
+          icon.querySelector(
+            '.ui-choice-picture[aria-hidden="true"] canvas'
+          ) !== null,
           icon.classList.contains('ui-choice-icon-words'),
         ]
       );
@@ -283,7 +285,10 @@ const run = async (): Promise<void> => {
     [
       pane.hidden,
       legend(),
-      pane.querySelectorAll('.ui-choice-legend li canvas').length,
+      // In a picture of its own beside the words, which the stylesheet keeps on one line (#2085).
+      pane.querySelectorAll(
+        '.ui-choice-legend li > .ui-choice-icon > .ui-choice-picture > canvas'
+      ).length,
       pane.querySelector('.ui-choice-legend')?.getAttribute('aria-hidden'),
     ],
     [false, ['+10% strength', 'against mounted units', 'in forests'], 1, 'true']

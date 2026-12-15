@@ -109,7 +109,12 @@ const iconLegend = (icons: ChoiceIcon[]): HTMLElement =>
       words.textContent = label;
 
       if (drawn !== null) {
-        item.append(s('<span class="ui-choice-icon"></span>', drawn));
+        item.append(
+          s(
+            '<span class="ui-choice-icon"></span>',
+            s('<span class="ui-choice-picture"></span>', drawn)
+          )
+        );
       }
 
       item.append(words);
@@ -557,7 +562,9 @@ export class ChoiceWindow extends FilterableWindow {
         element.classList.add('ui-choice-icon-words');
         element.textContent = label;
       } else {
-        const picture = s('<span aria-hidden="true"></span>'),
+        const picture = s(
+            '<span class="ui-choice-picture" aria-hidden="true"></span>'
+          ),
           name = s('<span class="visually-hidden"></span>');
 
         picture.append(drawn);
