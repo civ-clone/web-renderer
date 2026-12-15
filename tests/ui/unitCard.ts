@@ -984,6 +984,142 @@ const run = async (): Promise<void> => {
     console.error = logged;
   }
 
+  // A line's figure can be a node of the plugin's own, redrawn as it changes, or a row of icons, each named (#2061); a
+  //  node the card can't put in is left out, logged once however often the card is redrawn (#2062).
+  {
+    let experience = 7;
+
+    const { element, details } = card(),
+      errors: unknown[] = [],
+      logged = console.error;
+
+    // Only the line that can't be shown: the unit's sprite, not loaded here, is logged too.
+    console.error = (...args: unknown[]) => {
+      if (String(args[0]).startsWith('test-unshowable')) {
+        errors.push(args[0]);
+      }
+    };
+
+    const unregister = [
+      unitDetailRows.register('test-experience', {
+        order: 20,
+        row: () => {
+          const meter = document.createElement('progress');
+
+          meter.value = experience;
+          meter.max = 10;
+          meter.textContent = `${experience} / 10`;
+
+          return { label: 'Experience', value: meter };
+        },
+      }),
+      unitDetailRows.register('test-promotions', {
+        order: 30,
+        row: () => ({
+          label: 'Promotions',
+          value: [
+            { sprite: 'promotions/combat', label: 'Combat I' },
+            {
+              sprite: 'promotions/garrison',
+              label: 'Garrison I',
+              initial: 'G',
+            },
+          ],
+        }),
+      }),
+      unitDetailRows.register('test-unshowable', {
+        order: 40,
+        row: () => {
+          const node = document.createElement('span');
+
+          // A node that passes as one, but that the card can't put in: linkedom sets `parentNode` as it appends, so
+          //  this throws there (and the test fails, rather than passing, if it stops doing so).
+          node.textContent = 'unshowable';
+          Object.defineProperty(node, 'parentNode', {
+            get: () => {
+              throw new Error('unshowable');
+            },
+          });
+
+          return { label: 'Unshowable', value: node };
+        },
+      }),
+    ];
+
+    const row = (id: string) =>
+        element.querySelector(
+          `.ui-unit-card-details-row[data-detail="${id}"] dd`
+        ),
+      shown = () => {
+        const icons = Array.from(
+          row('test-promotions')?.querySelectorAll('.unit-detail-icon') ?? []
+        );
+
+        return [
+          row('test-experience')?.firstElementChild?.tagName.toLowerCase(),
+          row('test-experience')?.textContent,
+          row('test-promotions')?.classList.contains('unit-detail-icons'),
+          icons.map((icon) => [
+            icon.getAttribute('title'),
+            icon.querySelector('.visually-hidden')?.textContent,
+            icon.querySelector('.yield-icon') !== null,
+          ]),
+          row('test-unshowable'),
+        ];
+      },
+      musketman = unit('Unit-13', { improvements: [] });
+
+    try {
+      details.update(musketman);
+
+      const drawn = shown();
+
+      experience = 8;
+      details.update({ ...musketman } as Unit);
+
+      const redrawn = shown();
+
+      experience = 9;
+      details.update({ ...musketman } as Unit);
+
+      expect(
+        'a node is put in as it is and redrawn as it changes, icons in a row each named by its tooltip and in words',
+        [drawn, redrawn, shown()[1]],
+        [
+          [
+            'progress',
+            '7 / 10',
+            true,
+            [
+              ['Combat I', 'Combat I', true],
+              ['Garrison I', 'Garrison I', true],
+            ],
+            null,
+          ],
+          [
+            'progress',
+            '8 / 10',
+            true,
+            [
+              ['Combat I', 'Combat I', true],
+              ['Garrison I', 'Garrison I', true],
+            ],
+            null,
+          ],
+          '9 / 10',
+        ]
+      );
+      expect(
+        'a node the card can’t put in is left out, logged once over three redraws',
+        errors.length,
+        1
+      );
+    } finally {
+      console.error = logged;
+      unregister.forEach((remove) => remove());
+    }
+  }
+
   // A plugin's order for a square beside the unit (`neighbourOrders`): a button among the unit's own, once however many
   //  squares it's offered for, which asks for it by name.
   {

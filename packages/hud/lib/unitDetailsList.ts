@@ -2,6 +2,7 @@ import {
   ShownUnitDetail,
   UnitDetailIcon,
   UnitDetailValue,
+  unitDetailFailed,
 } from '@civ-clone/ui-client/lib/unitDetailRows';
 import { spriteIcon } from '@civ-clone/ui-city/components/lib/cityYields';
 
@@ -80,11 +81,11 @@ export const unitDetailsList = (
     row.className = `${className}-row`;
     row.dataset.detail = id;
     term.textContent = label;
-    // A plugin's node that can't be put in a list fails alone, as a line that throws does.
+    // A plugin's node that can't be put in a list fails alone, as a line that throws does, and is logged once.
     try {
       showValue(figure, value);
     } catch (error) {
-      console.error(`${id}'s line couldn't be shown:`, error);
+      unitDetailFailed(`${id}:shown`, error, `${id}'s line couldn't be shown:`);
 
       return;
     }
