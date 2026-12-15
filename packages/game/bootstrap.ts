@@ -8,7 +8,6 @@ import titleScreen from '@civ-clone/ui-menus/components/titleScreen';
 import { provideImportFinisher } from '@civ-clone/ui-menus/components/ImportAssetsWindow';
 import {
   PendingLoad,
-  asRepaired,
   loadSave,
   handOverLoad,
   downloadFile,
@@ -18,9 +17,8 @@ import {
   readPendingSave,
 } from '@civ-clone/ui-menus/lib/savedGame';
 import { keepSave } from '@civ-clone/ui-client/lib/browserSaves';
-import askToRepair, {
-  repairedName,
-} from '@civ-clone/ui-menus/components/repairSave';
+import askToRepair from '@civ-clone/ui-menus/components/repairSave';
+import { offerToFix, reopening, repairedSave } from './lib/savedLoads';
 import {
   pageLeft,
   provideMainMenuReturn,
@@ -95,17 +93,6 @@ import EventSounds from '@civ-clone/ui-audio/eventSounds';
 // An error's message, for saying: anything thrown, `Error` or not.
 const describe = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
-
-// The name a save handed over has, for its fixed copy's: the file's own, or none to speak of.
-const savedName = ({ data }: PendingLoad): string => {
-  try {
-    const name = JSON.parse(data)?.meta?.name;
-
-    return typeof name === 'string' ? name : 'civ-clone';
-  } catch {
-    return 'civ-clone';
-  }
-};
 
 // The page's own markup for the menu and the game, as `index.html` has it: a copy, kept from before anything is drawn
 //  into it, is what each game after the first is drawn into (#673).
@@ -245,14 +232,17 @@ export class Renderer {
 
     // An interface, or a theme with other art, chosen during the game has been waiting for the next load, which is
     //  this one: it takes a new page, as it always has, with the save handed over to it as before.
-    if (this.#needsNewPage()) {
-      if (load === null || handedOver) {
-        allowLeaving();
-        window.location.reload();
+    const how = reopening(load, handedOver, this.#needsNewPage());
 
-        return;
-      }
+    if (how === 'reload') {
+      allowLeaving();
+      window.location.reload();
 
+      return;
+    }
+
+    // `hand-over` is only for a save (`reopening`).
+    if (how === 'hand-over' && load !== null) {
       // Said, and the page left as it is, still asking before it's left, when the save can't be handed over.
       handOverLoad(load).catch((): void => {
         this.#returning = false;
@@ -543,22 +533,10 @@ export class Renderer {
             ? {}
             : {
                 offerRepair: (): void =>
-                  void askToRepair().then((fix): void => {
-                    if (!fix) {
-                      returnToMainMenu();
-
-                      return;
-                    }
-
-                    // Kept as the page would have kept it, with what it's of for Continue, where the page said.
-                    const { fixAs, ...load } = pendingLoad;
-
-                    loadSave({
-                      ...load,
-                      repair: fixAs ?? {
-                        name: repairedName(savedName(pendingLoad)),
-                      },
-                    }).catch((): void => returnToMainMenu());
+                  void offerToFix(pendingLoad, {
+                    ask: askToRepair,
+                    load: loadSave,
+                    toMenu: (): void => returnToMainMenu(),
                   }),
               }),
         })
@@ -625,7 +603,17 @@ export class Renderer {
 
         // As the worker will have it, for a save being fixed, or with the repairs made without asking: and, for one
         //  that needs fixing that wasn't asked to be, as it would be, for its art, as the worker offers to fix it.
-        const save = asRepaired(JSON.parse(pendingLoad.data));
+        //  One that can't be fixed is said to be, and left for the menu (#2052).
+        const save = await repairedSave(pendingLoad, handedOver, {
+          alert: (message): void => window.alert(message),
+          discard: discardPendingSave,
+          toMenu: (): void => returnToMainMenu(),
+          stillOpen,
+        });
+
+        if (save === null) {
+          return;
+        }
 
         // The art the save's map is drawn with, its rule set's when that names some (#1114), fetched first if it has
         //  to be (#1063), or another set ready for its grid, which is said, when it can't be (#1141). With none, the
