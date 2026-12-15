@@ -87,6 +87,7 @@
     color: var(--ui-choice-fg);
 
     .ui-choice-meta,
+    .ui-choice-icons,
     .ui-choice-fact {
       color: inherit;
     }
@@ -149,6 +150,52 @@
 .ui-choice-meta {
   color: var(--ui-fg-muted);
   font-size: var(--type-detail-size);
+}
+
+// A row's icons under its name, each a tileset's sprite or a plugin's badge, at its own size.
+.ui-choice-icons {
+  align-items: center;
+  color: var(--ui-fg-muted);
+  display: inline-flex;
+  flex-wrap: wrap;
+  font-size: var(--type-detail-size);
+  gap: 0.35em;
+}
+
+.ui-choice-icon {
+  display: inline-flex;
+  line-height: 0;
+
+  img,
+  canvas {
+    image-rendering: pixelated;
+  }
+
+  // A tileset's sprite at the size the facts' and the unit details' are.
+  .yield-icon img {
+    width: var(--tileset-icon);
+  }
+}
+
+// The chosen row's icons with their words, in the pane.
+.ui-choice-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+  list-style: none;
+  margin: 0 0 0.75em;
+  padding: 0;
+
+  li {
+    align-items: center;
+    display: flex;
+    gap: 0.5em;
+  }
+}
+
+// One that couldn't be drawn, in its words.
+.ui-choice-icon-words {
+  line-height: inherit;
 }
 
 .ui-choice-facts {
