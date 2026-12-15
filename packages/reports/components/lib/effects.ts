@@ -4,7 +4,9 @@
 //  and a negative `value` adds `_negative`, a `value` of 0 `_zero`. Only `_zero` falls back to the wording without
 //  it ("Upkeep: 0 gold a turn"): a missing context is never read as another, so a negative value is never said as
 //  a positive one, and an effect with no wording for its context is left out, and logged once. The fields that
-//  qualify an effect (`needs`, `replaces`, `from`…) each add a clause of their own.
+//  qualify an effect (`needs`, `replaces`, `from`…) each add a clause of their own. An entry's kind may word a type its
+//  own way (`Civilopedia.effect.promotion.unit_movement`): on a promotion's page, its moves are the unit's own, where a
+//  Wonder's name the units they're for.
 import {
   CivilopediaClass,
   CivilopediaEffect,
@@ -32,6 +34,13 @@ export const clauses: string[] = [
   'until',
   'below',
   'atLeast',
+  // When a promotion's strength applies (core-unit-promotion's `promotionStrength`, its `describe`): the terrain the
+  //  unit defends on (`on`, as core-unit-promotion's own example has it), or attacks onto, and whether it's in a city,
+  //  or attacks one. Each of the last two only when `true`.
+  'on',
+  'attackingOnto',
+  'inCity',
+  'attackingCity',
 ];
 
 const isClass = (value: CivilopediaEffectValue): value is CivilopediaClass =>
@@ -146,7 +155,8 @@ const warned = new Set<string>();
 /** An effect as one line of HTML, or `null` when there's no wording for its type. */
 export const effectLine = (
   effect: CivilopediaEffect,
-  entries: EntriesByKey
+  entries: EntriesByKey,
+  kind: CivilopediaKind | null = null
 ): string | null => {
   const value = typeof effect.value === 'number' ? effect.value : null,
     words = Object.entries(effect)
@@ -169,10 +179,19 @@ export const effectLine = (
       typeof effect.scope === 'string'
         ? `${whole}_scope_${effect.scope}`
         : undefined,
-    keys = [
+    plainKeys = [
       ...(scopedKey === undefined ? [] : [scopedKey]),
       whole,
       ...(value === 0 ? [base] : []),
+    ],
+    // The entry's kind's own wording of each first, where it has one.
+    keys = [
+      ...(kind === null
+        ? []
+        : plainKeys.map((key) =>
+            key.replace(/^Civilopedia\.effect\./, `Civilopedia.effect.${kind}.`)
+          )),
+      ...plainKeys,
     ],
     count = value === null ? undefined : Math.abs(value);
 
@@ -236,10 +255,15 @@ export const effectLine = (
     ),
     qualified = clauses
       .map((field) => {
+        // A clause that's a yes or no (`inCity`) is said only for yes.
         const targets = said(
-          effect[field] ?? null,
+          effect[field] === false ? null : effect[field] ?? null,
           entries,
-          field === 'needs' || field === 'notWith' || field === 'inCitiesWith'
+          field === 'needs' ||
+            field === 'notWith' ||
+            field === 'inCitiesWith' ||
+            field === 'on' ||
+            field === 'attackingOnto'
             ? 'Civilopedia.list_or'
             : 'Civilopedia.list'
         );
@@ -334,7 +358,7 @@ export const effectLines = (
             ? { ...effect, scope: 'city' }
             : effect
         )
-        .map((effect) => effectLine(effect, entries))
+        .map((effect) => effectLine(effect, entries, kind))
         .filter((line): line is string => line !== null)
     )
   );
