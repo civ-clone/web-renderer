@@ -136,6 +136,7 @@ import {
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import standHeight from '@civ-clone/ui-map-3d/markers/standHeight';
+import unitMarks from '@civ-clone/ui-client/lib/unitMarks';
 import { sourcesUnder, specifiersOf } from './lib/imports';
 import { createRequire } from 'module';
 import { join } from 'path';
@@ -1412,6 +1413,35 @@ chooseMapTileset('square', '');
     [drilledStar, markers.get(townKey)?.unit?.veteran],
     [true, false]
   );
+
+  // What a game's plugins mark a unit with (`unitMarks`, #2066): the page hands its registry to the 3D map
+  //  (`makeMapView`), which says each mark's text on the unit's flag; none once it's gone.
+  {
+    const unregister = unitMarks.register('test-3d-mark', {
+      order: 1,
+      mark: (unit) =>
+        unit.id === 'Unit-P' ? { text: '⌃', draw: (): void => {} } : null,
+    });
+
+    let marks: unknown;
+
+    try {
+      view.queueTile(town);
+      view.releaseTiles();
+      marks = markers.get(townKey)?.unit?.marks;
+    } finally {
+      unregister();
+    }
+
+    view.queueTile(town);
+    view.releaseTiles();
+
+    expect(
+      "a plugin's mark is said on the unit's flag, through the page's registry, and gone with it",
+      [marks, markers.get(townKey)?.unit?.marks ?? null],
+      [['⌃'], null]
+    );
+  }
 
   phalanx.improvements = [
     { _: 'Fortified' },
