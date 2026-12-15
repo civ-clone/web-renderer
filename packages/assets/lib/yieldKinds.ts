@@ -25,6 +25,31 @@ export type YieldDrawing = {
   draw: (context: CanvasRenderingContext2D) => void;
 };
 
+/**
+ * Refuses `drawn`, `name`'s drawing in code (a yield's, `YieldKind.drawn`, or an order mark's, `OrderMark.drawn`),
+ *  unless it's left out or has a draw function and a version of letters, digits, dots, dashes or underscores, as the
+ *  version is part of the key its picture is kept by.
+ */
+export const checkDrawing = (drawn: unknown, name: string): void => {
+  if (drawn === undefined) {
+    return;
+  }
+
+  const { draw, version } = (drawn ?? {}) as Partial<YieldDrawing>;
+
+  if (
+    typeof drawn !== 'object' ||
+    drawn === null ||
+    typeof draw !== 'function' ||
+    typeof version !== 'string' ||
+    !/^[A-Za-z0-9._-]+$/.test(version)
+  ) {
+    throw new TypeError(
+      `${name}'s drawing must have a draw function and a version of letters, digits, dots, dashes or underscores.`
+    );
+  }
+};
+
 export const yieldKinds = new Registry<YieldKind>(
   'yield kind',
   (kind, id): void => {
@@ -47,18 +72,7 @@ export const yieldKinds = new Registry<YieldKind>(
       throw new TypeError(`${id}'s row must be true or false.`);
     }
 
-    if (
-      drawn !== undefined &&
-      (typeof drawn !== 'object' ||
-        drawn === null ||
-        typeof drawn.draw !== 'function' ||
-        typeof drawn.version !== 'string' ||
-        !/^[A-Za-z0-9._-]+$/.test(drawn.version))
-    ) {
-      throw new TypeError(
-        `${id}'s drawing must have a draw function and a version of letters, digits, dots, dashes or underscores.`
-      );
-    }
+    checkDrawing(drawn, id);
   }
 );
 

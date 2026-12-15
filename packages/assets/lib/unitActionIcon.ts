@@ -17,6 +17,7 @@ import {
 import citySprite from './citySprite';
 import replaceColours from './replaceColours';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
+import { YieldDrawing, checkDrawing } from './yieldKinds';
 import renderUnit, { replacementColours } from './renderUnit';
 
 // What a unit action's button shows (#348), as layers drawn one over another. `unitActionIconLayers` decides it from
@@ -55,10 +56,7 @@ export type OrderMark = {
   colours: { readonly [pixel: string]: string };
   small: readonly string[];
   large: readonly string[];
-  drawn?: {
-    version: string;
-    draw: (context: CanvasRenderingContext2D) => void;
-  };
+  drawn?: YieldDrawing;
 };
 
 /** The interface sprite an order mark's 3D-style drawing is kept as (`drawnSpriteImage`): `order/<name>`. */
@@ -111,18 +109,7 @@ export const orderMarks = new Registry<OrderMark>(
       );
     }
 
-    if (
-      drawn !== undefined &&
-      (typeof drawn !== 'object' ||
-        drawn === null ||
-        typeof drawn.draw !== 'function' ||
-        typeof drawn.version !== 'string' ||
-        !/^[A-Za-z0-9._-]+$/.test(drawn.version))
-    ) {
-      throw new TypeError(
-        `${name}'s drawing must have its draw function and a version.`
-      );
-    }
+    checkDrawing(drawn, name);
   }
 );
 
