@@ -22,6 +22,7 @@ import { instance as playerGovernmentRegistryInstance } from '@civ-clone/core-go
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import PlayerGovernment from '@civ-clone/core-government/PlayerGovernment';
 import { defaultTopCitiesLimit } from './lib/topCities';
+import { hasEmbassy } from './lib/intelligence';
 import {
   TopCitiesRow,
   CivilizationScore,
@@ -119,6 +120,18 @@ export class DataTransferClient extends Client implements IClient {
           (other: Player) => view.owns(other)
         ),
         hasMet: (other: Player) => view.hasMet(other),
+        // Any of the view's players' embassies: an observer's view can be of several civilizations.
+        hasEmbassy: (other: Player) =>
+          view
+            .owners()
+            .some((owner: Player) =>
+              hasEmbassy(
+                owner,
+                other,
+                registries.interactions,
+                registries.rules
+              )
+            ),
         hasSeen: (tile: Tile) => view.hasSeen(tile),
         unitsOn: (tile: Tile) => registries.units.getByTile(tile),
         government: (player: Player) =>

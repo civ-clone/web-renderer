@@ -12,6 +12,9 @@ export type NotificationContext = Pick<
   | 'view'
   // Whether we have met a player, which says whether a notice may name them (#59).
   | 'hasMet'
+  // Whether we have an embassy with a player, which says whether news from inside their civilization reaches us
+  //  (#1840).
+  | 'hasEmbassy'
   // Whether we have seen a square, which says whether a rival's wonder is told with its city (#43).
   | 'hasSeen'
   // The units on a square: a goody hut is told to the player whose unit found it.

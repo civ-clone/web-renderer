@@ -92,6 +92,9 @@ export interface ClientContext extends ClientRegistries {
   talks: Talks;
   // Whether we have met a player, which says whether a notice or a report may name them (#59).
   hasMet(player: Player): boolean;
+  // Whether we have an embassy with a player, which says whether news from inside their civilization reaches us
+  //  (#1840).
+  hasEmbassy(player: Player): boolean;
   // Whether we have seen a square, which says whether a rival's wonder is told with its city (#43).
   hasSeen(tile: Tile): boolean;
   // The units on a square: a goody hut is told to the player whose unit found it.

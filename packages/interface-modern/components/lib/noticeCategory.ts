@@ -91,6 +91,9 @@ const categories: [NoticeCategory, string[]][] = [
       'Diplomacy',
       'Player.declaration-broken',
       'Player.declaration-expired',
+      // Another civilization's government, told through an embassy (#1840).
+      'Player.government-changed',
+      'Player.government-overthrown',
     ],
   ],
 ];

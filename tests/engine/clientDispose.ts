@@ -249,9 +249,10 @@ const run = async (): Promise<void> => {
       //  walls, #688 and #1069: a
       //  Wonder built or obsolete, a city captured or lost, a civil war, a building sabotaged or lost for want of gold,
       //  and the rubble of cities destroyed breaking down each turn),
-      //  2 for a Diplomat's reports, 1 for famine, 3 for the game's end, 48 notifications, a Diplomat finding
-      //  nothing to steal and a cancelled build among them (#972, #787), and a city disaster's patch and notice (#150).
-      109,
+      //  2 for a Diplomat's reports, 1 for famine, 3 for the game's end, 49 notifications, a Diplomat finding
+      //  nothing to steal, a cancelled build and another civilization's government (#972, #787, #1840) among them, and a
+      //  city disaster's patch and notice (#150).
+      110,
       [
         'action',
         'cheat',
