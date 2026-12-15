@@ -6,6 +6,7 @@ import renderUnit, {
 } from '@civ-clone/ui-assets/lib/renderUnit';
 import { Reach } from '../../lib/projection';
 import unitShown from '../../lib/unitShown';
+import { drawUnitMarks } from '@civ-clone/ui-client/lib/unitMarks';
 
 export class Units extends Map implements IMap {
   #activeUnit: Unit | null = null;
@@ -77,7 +78,11 @@ export class Units extends Map implements IMap {
     return this.tileset().units.stackOffset !== undefined;
   }
 
-  /** Writes `unit`'s busy letter over it, drawn at `offsetX`/`offsetY`, and a damaged unit's hit points (M2b). */
+  /**
+   * Writes `unit`'s busy letter over it, drawn at `offsetX`/`offsetY`, and a damaged unit's hit points (M2b), then the
+   *  marks a game's plugins give it (`unitMarks`) at the tile's top right-hand corner: straight after the unit, so the
+   *  next unit drawn covers them as it covers the unit.
+   */
   protected drawStatus(unit: Unit, offsetX: number, offsetY: number): void {
     drawUnitHitPoints(
       this.context(),
@@ -97,6 +102,21 @@ export class Units extends Map implements IMap {
       this.scale(),
       this.nativeTileSize(),
       this.tileset()
+    );
+
+    // As large as the busy letter's capitals, a pixel of the art at the least.
+    const scale = this.scale();
+
+    drawUnitMarks(
+      this.context(),
+      unit,
+      offsetX,
+      offsetY,
+      this.nativeTileSize().width * scale,
+      Math.round(
+        Math.max(4, Math.round(this.tileset().units.status.fontSize * 0.75)) *
+          scale
+      )
     );
   }
 

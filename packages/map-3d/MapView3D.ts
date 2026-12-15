@@ -795,7 +795,11 @@ export class MapView3D implements MapRenderer {
     this.#coveredBy = deps.coveredBy;
     this.#art = deps.art;
     this.#cityBanners = deps.cityBanners ?? null;
-    this.#words = { cityName: deps.cityName, unitStatus: deps.unitStatus };
+    this.#words = {
+      cityName: deps.cityName,
+      unitStatus: deps.unitStatus,
+      unitMarks: deps.unitMarks,
+    };
     this.#unitSize = UNIT_SCALE * (deps.unitSize?.get() ?? 1);
     this.#artId = deps.art.id();
     lookUpPluginUnits(deps.unitLooks ?? ((): undefined => undefined));

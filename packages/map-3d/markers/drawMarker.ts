@@ -617,12 +617,16 @@ const place = (object: Object3D, x: number, y: number, z: number): Object3D => {
   return object;
 };
 
-// What a unit's flag says in words: the stack's size, what it's busy with, and a veteran's star.
-const flagText = (unit: UnitMarker): string =>
+/**
+ * What a unit's flag says in words: the stack's size, what it's busy with, a veteran's star, and what a game's plugins
+ *  mark it with (`unitMarks`).
+ */
+export const flagText = (unit: UnitMarker): string =>
   [
     unit.count > 1 ? String(unit.count) : '',
     unit.status ?? '',
     unit.veteran ? '\u2605' : '',
+    ...(unit.marks ?? []),
   ]
     .filter((part) => part !== '')
     .join(' ');
@@ -855,7 +859,7 @@ const drawUnit = (
     }
   }
 
-  // The owner's flag, and its label: the stack's size, what it's busy with, and a veteran's star.
+  // The owner's flag, and its label (`flagText`).
   aloft.add(
     place(
       badge(kit.plain(unit.colours[0]), FLAG_WIDTH, FLAG_HEIGHT, flagOver),

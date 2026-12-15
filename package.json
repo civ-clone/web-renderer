@@ -225,6 +225,7 @@
     "test:supported-topologies": "node tools/run-suite.js ui supportedTopologies",
     "test:player-details": "node tools/run-suite.js ui playerDetails",
     "test:unit-details": "node tools/run-suite.js ui unitDetails",
+    "test:unit-marks": "node tools/run-suite.js ui unitMarks",
     "test:scaled-canvases": "node tools/run-suite.js ui scaledCanvases",
     "test:find-city": "node tools/run-suite.js ui findCity",
     "test:interface-options": "node tools/run-suite.js ui interfaceOptions",
