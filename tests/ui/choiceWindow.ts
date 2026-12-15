@@ -302,6 +302,43 @@ const run = async (): Promise<void> => {
 
   withIcons.close();
 
+  // A picture with no text (a canvas) is marked as one alone, which the stylesheet centres; one with a number beside its
+  //  glyphs isn't, and is set on the number's baseline.
+  const numbered = new ChoiceWindow(
+    'Choose a promotion',
+    [
+      {
+        value: 'Rough1',
+        label: 'Rough ground I',
+        icons: [
+          { icon: () => document.createElement('canvas'), label: 'a badge' },
+          {
+            icon: () => {
+              const badge = document.createElement('span');
+
+              badge.textContent = '+20%';
+
+              return badge;
+            },
+            label: '+20% defence',
+          },
+        ],
+      },
+    ],
+    () => {},
+    { autoChooseSingle: false, canClose: true }
+  );
+
+  expect(
+    'a picture with no text is marked as one alone, in the row and in the pane; one with a number is not',
+    Array.from(
+      numbered.element().querySelectorAll<HTMLElement>('.ui-choice-picture')
+    ).map((picture) => picture.classList.contains('ui-choice-picture-only')),
+    [true, false, true, false]
+  );
+
+  numbered.close();
+
   // Clicking chooses the row; it doesn't choose it for the city.
   window
     .rows()[2]
