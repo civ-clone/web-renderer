@@ -87,6 +87,20 @@ export interface ChoiceWindowOptions {
 
 let lists = 0;
 
+// A drawn icon in its picture. One with no text (a sprite, a canvas, a lone glyph) is marked as a picture alone, which
+//  is centred on the line; one with a number beside its glyphs is set on the number's baseline.
+const picture = (drawn: Node, attributes = ''): HTMLElement => {
+  const element = s(`<span class="ui-choice-picture"${attributes}></span>`);
+
+  element.append(drawn);
+  element.classList.toggle(
+    'ui-choice-picture-only',
+    (drawn.textContent ?? '').trim() === ''
+  );
+
+  return element;
+};
+
 // An icon's picture, or `null` where it can't be drawn: its words rather than nothing.
 const drawnIcon = (icon: ChoiceIcon['icon']): Node | null => {
   try {
@@ -109,12 +123,7 @@ const iconLegend = (icons: ChoiceIcon[]): HTMLElement =>
       words.textContent = label;
 
       if (drawn !== null) {
-        item.append(
-          s(
-            '<span class="ui-choice-icon"></span>',
-            s('<span class="ui-choice-picture"></span>', drawn)
-          )
-        );
+        item.append(s('<span class="ui-choice-icon"></span>', picture(drawn)));
       }
 
       item.append(words);
@@ -562,15 +571,12 @@ export class ChoiceWindow extends FilterableWindow {
         element.classList.add('ui-choice-icon-words');
         element.textContent = label;
       } else {
-        const picture = s(
-            '<span class="ui-choice-picture" aria-hidden="true"></span>'
-          ),
+        const drawnPicture = picture(drawn, ' aria-hidden="true"'),
           name = s('<span class="visually-hidden"></span>');
 
-        picture.append(drawn);
         name.textContent = label;
         element.title = label;
-        element.append(picture, name);
+        element.append(drawnPicture, name);
       }
 
       if (index > 0) {
