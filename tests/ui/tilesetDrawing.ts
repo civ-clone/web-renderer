@@ -51,6 +51,7 @@ import {
   setSpriteAnchors,
 } from '@civ-clone/ui-assets/lib/spriteAnchors';
 import { validateDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
+import unitMarks from '@civ-clone/ui-client/lib/unitMarks';
 
 const failures: string[] = [];
 let checks = 0,
@@ -3285,6 +3286,36 @@ finished = true;
     scope.dispose();
     setSprites(new Map());
   }
+}
+
+// The active unit's layer draws what a game's plugins mark it with (`unitMarks`), as the units layer does, at its tile's
+//  top right-hand corner (#2066).
+{
+  const { canvas } = recordingCanvas(200, 200),
+    world = makeWorld(5, 5, { '2,2': { units: [{ _: 'Settlers' }] } }),
+    boxes: unknown[] = [],
+    unregister = unitMarks.register('test-active-mark', {
+      order: 1,
+      mark: () => ({ text: '!', draw: (_context, box) => boxes.push(box) }),
+    });
+
+  try {
+    const layer = new ActiveUnit(world, 2, { width: 16, height: 16 }, canvas);
+
+    layer.setWrapVertical(false);
+    layer.setActiveUnit(world.get(2, 2).units[0]!, { x: 2, y: 2 });
+    layer.render();
+  } finally {
+    unregister();
+  }
+
+  // Tile 2,2's box is at 64,64 at 2×, 32 across: a mark as large as the busy letter's capitals (12) at its right. Only
+  //  the tile's own copy: how many the world's wrapping draws is the layer's business.
+  expect(
+    "the active unit's marks, at its tile's top right-hand corner",
+    boxes[0],
+    { x: 84, y: 64, size: 12 }
+  );
 }
 
 if (failures.length > 0) {
