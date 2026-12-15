@@ -1,13 +1,42 @@
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import { Unit } from '@civ-clone/ui-protocol/types';
 
+/**
+ * An icon in a unit's line (a promotion's, say): a sprite of the interface's art by its name (`promotions/combat`), as
+ *  the city screen draws its yields' (`spriteIcon`), so the art the interface is drawn with gives it, a plugin's own
+ *  included (`pluginArt`). `label` names it, as its tooltip and for a screen reader: the icon stands for the word. Where
+ *  the art has no picture of it, `initial` is shown, or else the label's first letter.
+ */
+export type UnitDetailIcon = {
+  sprite: string;
+  label: string;
+  initial?: string;
+};
+
+/**
+ * What a line's figure is:
+ *  - words ("1 of 2", "Experience 7 / 10");
+ *  - a node of the plugin's own, put in as it is, which must be a new one each time `row` is asked, as a node can only
+ *    be in one place;
+ *  - a row of icons (`UnitDetailIcon`), in order: none is no line, as `null` is. One sprite each: a level shown as
+ *    pips, say, is a sprite of its own for each level (`promotions/combat_2`), or a node.
+ */
+export type UnitDetailValue =
+  | string
+  | Element
+  | Text
+  | DocumentFragment
+  | UnitDetailIcon[];
+
 /** What a line of a unit's details says: what it is, and its figure ("Spreads", "1 of 2"). */
-export type UnitDetail = { label: string; value: string };
+export type UnitDetail = { label: string; value: UnitDetailValue };
 
 /**
  * A line a game's plugin adds to the active unit's details (#166), such as how many times a Missionary can still spread
  *  its religion: `row` says what it shows for a unit, from what the unit's data carries, or nothing for a unit it has
- *  nothing to show for. Both interfaces show them under the unit's square, in `order`, lowest first.
+ *  nothing to show for. Both interfaces show them under the unit's square, in `order`, lowest first. `row` is asked
+ *  whenever the unit is shown, to see whether its details have changed (`unitDetailsSignature`) and again to draw them
+ *  when they have, so it should be cheap.
  */
 export type UnitDetailRow = {
   order: number;
@@ -43,10 +72,65 @@ unitDetailRows.onChange((): void => {
   sorted = unitDetailRows.entries().sort(([, a], [, b]) => a.order - b.order);
 });
 
+const isIcon = (icon: unknown): icon is UnitDetailIcon => {
+  const { sprite, label, initial } = (icon ?? {}) as Partial<UnitDetailIcon>;
+
+  return (
+    typeof sprite === 'string' &&
+    sprite !== '' &&
+    typeof label === 'string' &&
+    label !== '' &&
+    (initial === undefined || typeof initial === 'string')
+  );
+};
+
+// The nodes a line's figure can be: an element, text, or several in a fragment. Told by `nodeType`, which a node of
+//  any document has, rather than by class.
+const FIGURE_NODES = [1, 3, 11];
+
+const isFigureNode = (
+  value: unknown
+): value is Element | Text | DocumentFragment =>
+  value !== null &&
+  typeof value === 'object' &&
+  FIGURE_NODES.includes((value as { nodeType?: unknown }).nodeType as number) &&
+  typeof (value as { cloneNode?: unknown }).cloneNode === 'function';
+
+/** Whether `value` is a line's figure: words, a node, or a list of icons. */
+export const isUnitDetailValue = (value: unknown): value is UnitDetailValue =>
+  typeof value === 'string' ||
+  isFigureNode(value) ||
+  (Array.isArray(value) && value.every(isIcon));
+
+// A node as its markup, whatever kind it is (an element, text, a fragment of several), from a copy, so the plugin's
+//  own node stays where it is.
+const markup = (node: Node): string => {
+  const box = document.createElement('div');
+
+  box.append(node.cloneNode(true));
+
+  return box.innerHTML;
+};
+
+/**
+ * `details` as text that changes when what they show does, for a window that redraws only when what it shows has
+ *  changed: a node by its markup (or its text), which `JSON.stringify` alone would make `{}` of.
+ */
+export const unitDetailsSignature = (details: ShownUnitDetail[]): string =>
+  JSON.stringify(
+    details.map(({ id, label, value }) => [
+      id,
+      label,
+      typeof value === 'string' || Array.isArray(value)
+        ? value
+        : { node: markup(value) },
+    ])
+  );
+
 const isDetail = (detail: unknown): detail is UnitDetail => {
   const { label, value } = (detail ?? {}) as Partial<UnitDetail>;
 
-  return typeof label === 'string' && typeof value === 'string';
+  return typeof label === 'string' && isUnitDetailValue(value);
 };
 
 /**
@@ -63,7 +147,14 @@ export const unitDetailsFor = (unit: Unit): ShownUnitDetail[] =>
       }
 
       if (!isDetail(detail)) {
-        throw new TypeError(`${id} gave a line without a label and a value.`);
+        throw new TypeError(
+          `${id} gave a line without a label and a value (words, a node or a list of icons).`
+        );
+      }
+
+      // A row of no icons (a unit with no promotions) is no line, rather than a label beside nothing.
+      if (Array.isArray(detail.value) && detail.value.length === 0) {
+        return [];
       }
 
       return [{ id, label: detail.label, value: detail.value }];

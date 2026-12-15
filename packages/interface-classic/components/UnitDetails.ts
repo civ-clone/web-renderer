@@ -8,7 +8,10 @@ import { mapTileset } from '@civ-clone/ui-assets/lib/tilesets';
 import { openUnitSelection } from '@civ-clone/ui-city/components/choices';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import unitLabel from '@civ-clone/ui-hud/lib/unitLabel';
-import { unitDetailsFor } from '@civ-clone/ui-client/lib/unitDetailRows';
+import {
+  unitDetailsFor,
+  unitDetailsSignature,
+} from '@civ-clone/ui-client/lib/unitDetailRows';
 import unitDetailsList from '@civ-clone/ui-hud/lib/unitDetailsList';
 
 // Every string here is set as text, not markup, so i18next's HTML escaping would show a name with `&` or `'` in it as
@@ -178,7 +181,8 @@ const shown = (unit: UnitData | null): string =>
         unit.tile.terrain._,
         unit.tile.terrain.features.map(({ _ }) => _),
         unit.tile.improvements.map(({ _ }) => _),
-        unitDetailsFor(unit),
+        // A plugin's line can be a node, which `JSON.stringify` would make `{}` of.
+        unitDetailsSignature(unitDetailsFor(unit)),
         // Another player's unit has no `busy` or `improvements` (#1233): it's a stand-in.
         unit.tile.units.map(({ id, _, busy, improvements }) => [
           id,

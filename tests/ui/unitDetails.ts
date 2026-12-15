@@ -13,7 +13,11 @@ import { City, Unit } from '@civ-clone/ui-protocol/types';
 import Transport from '@civ-clone/ui-client/Transport';
 import UnitDetails from '@civ-clone/ui-interface-classic/components/UnitDetails';
 import { setSprites } from '@civ-clone/ui-assets/lib/getPreloadedImage';
-import { unitDetailRows } from '@civ-clone/ui-client/lib/unitDetailRows';
+import {
+  UnitDetail,
+  unitDetailRows,
+  unitDetailsSignature,
+} from '@civ-clone/ui-client/lib/unitDetailRows';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import { veteranChain } from './lib/promotions';
@@ -335,6 +339,143 @@ const run = async (): Promise<void> => {
     expect('redrawn as it changes', lines(), [['Spreads', '1 of 2']]);
 
     unregister();
+  }
+
+  // A line's figure can be a node of the plugin's own, or a row of icons, each named (a promotion's, say), and one that
+  //  gives neither is left out, the rest still drawn.
+  {
+    let experience = 7;
+
+    const { element, details } = card(),
+      error = console.error,
+      errors: unknown[] = [],
+      unregister = [
+        unitDetailRows.register('test-experience', {
+          order: 20,
+          row: () => {
+            const meter = document.createElement('progress');
+
+            meter.value = experience;
+            meter.max = 10;
+            meter.textContent = `${experience} / 10`;
+
+            return { label: 'Experience', value: meter };
+          },
+        }),
+        unitDetailRows.register('test-promotions', {
+          order: 30,
+          row: () => ({
+            label: 'Promotions',
+            value: [
+              { sprite: 'promotions/combat', label: 'Combat I' },
+              {
+                sprite: 'promotions/garrison',
+                label: 'Garrison I',
+                initial: 'G',
+              },
+            ],
+          }),
+        }),
+        unitDetailRows.register('test-none', {
+          order: 35,
+          row: () => ({ label: 'Promotions', value: [] }),
+        }),
+        unitDetailRows.register('test-broken', {
+          order: 40,
+          row: () => ({
+            label: 'Broken',
+            value: [{ label: 'No sprite' }] as unknown as UnitDetail['value'],
+          }),
+        }),
+      ];
+
+    const row = (id: string) =>
+      element.querySelector(`.unit-details-row[data-detail="${id}"] dd`);
+
+    try {
+      console.error = (...args: unknown[]) => errors.push(args[0]);
+      details.update(unit('Unit-6', { _: 'Musketman', improvements: [] }));
+
+      const drawn = row('test-experience')?.textContent;
+
+      const icons = Array.from(
+        row('test-promotions')?.querySelectorAll('.unit-detail-icon') ?? []
+      );
+
+      experience = 8;
+      details.update(unit('Unit-6', { _: 'Musketman', improvements: [] }));
+
+      const redrawn = row('test-experience')?.textContent;
+
+      expect(
+        'a node is put in as it is, and icons in a row, each named by its tooltip and in words',
+        [
+          row('test-experience')?.firstElementChild?.tagName.toLowerCase(),
+          drawn,
+          redrawn,
+          row('test-promotions')?.classList.contains('unit-detail-icons'),
+          icons.map((icon) => [
+            icon.getAttribute('title'),
+            icon.querySelector('.visually-hidden')?.textContent,
+            icon.querySelector('.yield-icon') !== null,
+          ]),
+          row('test-none'),
+          row('test-broken'),
+          errors.length,
+        ],
+        [
+          'progress',
+          '7 / 10',
+          '8 / 10',
+          true,
+          [
+            ['Combat I', 'Combat I', true],
+            ['Garrison I', 'Garrison I', true],
+          ],
+          null,
+          null,
+          1,
+        ]
+      );
+    } finally {
+      console.error = error;
+      unregister.forEach((undo) => undo());
+    }
+  }
+
+  // A browser's `JSON.stringify` makes `{}` of any node, as linkedom's doesn't: the signature the cards redraw by says a
+  //  node by its markup, so two that differ only in what they hold, or a fragment's pips, differ.
+  {
+    const asInABrowser = <T extends Node>(node: T): T =>
+        Object.defineProperty(node, 'toJSON', { value: () => ({}) }),
+      meter = (xp: number) => {
+        const element = asInABrowser(document.createElement('span'));
+
+        element.textContent = `${xp} / 10`;
+
+        return element;
+      },
+      pips = (count: number) => {
+        const fragment = asInABrowser(document.createDocumentFragment());
+
+        for (let pip = 0; pip < count; pip++) {
+          fragment.append(document.createElement('img'));
+        }
+
+        return fragment;
+      },
+      signature = (value: UnitDetail['value']) =>
+        unitDetailsSignature([{ id: 'test', label: 'Experience', value }]);
+
+    expect(
+      'a node, or a fragment, that changes changes the signature',
+      [
+        signature(meter(7)) === signature(meter(8)),
+        signature(meter(7)) === signature(meter(7)),
+        signature(pips(1)) === signature(pips(2)),
+      ],
+      [false, true, false]
+    );
   }
 
   // Another player's unit on the square reaches the page as a stand-in, with no `busy` or `improvements` (#1233): the
