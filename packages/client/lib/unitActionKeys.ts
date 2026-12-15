@@ -8,7 +8,9 @@ import { addKeyLister, keyTaken } from './gameKeys';
 // Civ2's orders (M2b) take Civ2's keys, after what those keys already did: O transforms, F builds a fortress and E an
 //  airbase (a unit that builds them neither fortifies nor explores), P paradrops (nothing that cleans up pollution
 //  can) and L airlifts. I builds Farmland (M2c) on a square already irrigated, where irrigating is no longer offered.
-//  Paradrop and Airlift then ask where (`distantOrders`). The built-in keys, each with the actions it sends in order.
+//  Paradrop and Airlift then ask where (`distantOrders`). H holds a damaged unit until it has healed (`HealUnit`, in a
+//  game with base-unit-action-heal), as Civilization IV's and V's Heal: before a plugin's order under H (a Religion
+//  game's BuildHolySite), as built-in keys come first. The built-in keys, each with the actions it sends in order.
 const builtInKeys: [string, string[]][] = Object.entries({
   ' ': ['NoOrders'],
   a: ['Automate'],
@@ -17,6 +19,7 @@ const builtInKeys: [string, string[]][] = Object.entries({
   e: ['Explore', 'BuildAirbase'],
   f: ['Fortify', 'BuildFortress'],
   h: ['SetHomeCity'],
+  H: ['HealUnit'],
   i: [
     'BuildIrrigation',
     'BuildFarmland',

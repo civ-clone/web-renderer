@@ -26,6 +26,9 @@ export type IconLayer =
   //  (`city/trade`), drawn from wherever the game's interface art takes it (`interfaceSprite`).
   | { type: 'image'; path: string; interface?: boolean }
   | { type: 'unit'; unit: Unit; fortified: boolean; status: string }
+  // A mark drawn in code over what's beneath it, at the picture's bottom right, by its name in `orderMarks` (`heal`,
+  //  a cross): nothing for one not registered.
+  | { type: 'mark'; mark: string }
   | {
       type: 'city';
       text: string | null;
@@ -35,6 +38,165 @@ export type IconLayer =
     };
 
 export const iconSize = 16;
+
+/**
+ * A mark an order's picture can carry over what's beneath it (`{ type: 'mark', mark: name }`), drawn in code rather
+ *  than cut from any art, so every pack has it:
+ *  - as pixels on the picture's own grid, so it's of a piece with the pixel art round it: `small` for a 16 px picture
+ *    (Civ1's), `large` for the rest, each of its pixels as many of the picture's as the picture has 32 (two on Civ2's
+ *    64). Each row a string, each character a pixel, coloured by `colours` (`{ K: '#1b222c', F: '#3fbf5f' }`), and
+ *    any character `colours` doesn't name left clear. Drawn at the picture's bottom right, a pixel in from its edges.
+ *  - `drawn`, while the screens draw their icons as the 3D map does (`useDrawnArt`), its drawing in that style, as a
+ *    yield's is (`YieldKind.drawn`): `draw` draws it in a box one unit across, from its top left, and `version` names
+ *    the drawing, so a picture kept of an older one isn't used. Drawn over the picture's bottom right half. Without
+ *    one, the pixels are drawn then too.
+ */
+export type OrderMark = {
+  colours: { readonly [pixel: string]: string };
+  small: readonly string[];
+  large: readonly string[];
+  drawn?: {
+    version: string;
+    draw: (context: CanvasRenderingContext2D) => void;
+  };
+};
+
+/** The interface sprite an order mark's 3D-style drawing is kept as (`drawnSpriteImage`): `order/<name>`. */
+export const orderMarkSprite = (name: string): string => `order/${name}`;
+
+// Rows of pixels, at most `most` across and down, so the mark leaves its picture room: 8 on a 16 px picture, 16 on the
+//  rest (each pixel of which may be more of the picture's).
+const isPixels = (rows: unknown, most: number): rows is string[] =>
+  Array.isArray(rows) &&
+  rows.length > 0 &&
+  rows.length <= most &&
+  rows.every(
+    (row) => typeof row === 'string' && row !== '' && [...row].length <= most
+  );
+
+/**
+ * The marks an order's picture can carry, by name (`OrderMark`). A game's UI package adds its own
+ *  (`scope.register(orderMarks, 'promote', { colours, small, large, drawn })`) and draws it on its order's button by
+ *  registering the order's picture (`unitActionIcons`) with a `{ type: 'mark', mark: 'promote' }` layer. Built in:
+ *  `heal`, the Heal order's green cross (green, as the red cross on white is an emblem kept for medical services),
+ *  whose 3D-style drawing is the built-in `OrderHeal` (`drawnIcons`).
+ */
+export const orderMarks = new Registry<OrderMark>(
+  'order mark',
+  (entry, name): void => {
+    const { colours, small, large, drawn } = (entry ??
+      {}) as Partial<OrderMark>;
+
+    // A word, as it's part of the sprite its drawing is kept as.
+    if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(name)) {
+      throw new TypeError(`${name} isn't a word an order mark can be named.`);
+    }
+
+    if (
+      typeof colours !== 'object' ||
+      colours === null ||
+      !Object.entries(colours).every(
+        ([pixel, colour]) =>
+          [...pixel].length === 1 && typeof colour === 'string' && colour !== ''
+      )
+    ) {
+      throw new TypeError(
+        `${name}'s colours must be a colour for each pixel's character.`
+      );
+    }
+
+    if (!isPixels(small, 8) || !isPixels(large, 16)) {
+      throw new TypeError(
+        `${name} must have its small pixels, at most 8 by 8, and its large, at most 16 by 16, a row a string.`
+      );
+    }
+
+    if (
+      drawn !== undefined &&
+      (typeof drawn !== 'object' ||
+        drawn === null ||
+        typeof drawn.draw !== 'function' ||
+        typeof drawn.version !== 'string' ||
+        !/^[A-Za-z0-9._-]+$/.test(drawn.version))
+    ) {
+      throw new TypeError(
+        `${name}'s drawing must have its draw function and a version.`
+      );
+    }
+  }
+);
+
+orderMarks.register('heal', {
+  colours: { K: '#1b222c', F: '#3fbf5f' },
+  small: ['.KKK.', 'KKFKK', 'KFFFK', 'KKFKK', '.KKK.'],
+  large: [
+    '...KKKKK...',
+    '...KFFFK...',
+    '...KFFFK...',
+    'KKKKFFFKKKK',
+    'KFFFFFFFFFK',
+    'KFFFFFFFFFK',
+    'KFFFFFFFFFK',
+    'KKKKFFFKKKK',
+    '...KFFFK...',
+    '...KFFFK...',
+    '...KKKKK...',
+  ],
+});
+
+// The marks asked for that aren't registered, each said once.
+const unknownMarks = new Set<string>();
+
+// How many times the marks have changed: for a button's picture to be drawn again when its mark is registered or
+//  dropped after it was drawn (`orderMarksGeneration`).
+let marksGeneration = 0;
+
+orderMarks.onChange((): void => {
+  marksGeneration++;
+  unknownMarks.clear();
+});
+
+/** A number that changes whenever `orderMarks` does: part of what an order button's picture is drawn from. */
+export const orderMarksGeneration = (): number => marksGeneration;
+
+/**
+ * `mark`'s pixels (`orderMarks`), filled one by one at the picture's bottom right, a pixel in from its edges: nothing
+ *  for a mark not registered.
+ */
+export const drawPixelMark = (
+  context: CanvasRenderingContext2D,
+  mark: string,
+  pictureSize: number
+): void => {
+  const entry = orderMarks.get(mark);
+
+  if (entry === undefined) {
+    if (!unknownMarks.has(mark)) {
+      unknownMarks.add(mark);
+      console.warn(`No order mark is registered as ${mark}.`);
+    }
+
+    return;
+  }
+
+  const { colours, small, large } = entry,
+    rows: readonly string[] = pictureSize < 32 ? small : large,
+    cell = pictureSize < 32 ? 1 : Math.max(1, Math.floor(pictureSize / 32)),
+    width = Math.max(...rows.map((row) => [...row].length)) * cell,
+    left = pictureSize - cell - width,
+    top = pictureSize - cell - rows.length * cell;
+
+  rows.forEach((row, y) =>
+    [...row].forEach((pixel, x) => {
+      const colour = colours[pixel];
+
+      if (colour !== undefined) {
+        context.fillStyle = colour;
+        context.fillRect(left + x * cell, top + y * cell, cell, cell);
+      }
+    })
+  );
+};
 
 /**
  * The art the order icons are drawn with (#1053): the game's own (`gameInterfaceArt`, Civ2's in a Civ2 game), whose
@@ -156,6 +318,11 @@ const road: UnitActionIcon = ({ tileset }) =>
       ({ unit, tile }) => [
         city(unit, String((tile?.city?.growth.size ?? 0) + 1)),
       ],
+    ],
+    // The unit, with a cross over it: held until it has healed (base-unit-action-heal).
+    [
+      'HealUnit',
+      ({ unit }) => [unitLayer(unit, ''), { type: 'mark', mark: 'heal' }],
     ],
     // The city, marked as the unit's own, so it isn't mistaken for No orders.
     ['SetHomeCity', ({ unit, status }) => [city(unit, status)]],
@@ -451,6 +618,33 @@ export const drawUnitActionIcon = (
   context.imageSmoothingEnabled = false;
 
   layers.forEach((layer, index) => {
+    if (layer.type === 'mark') {
+      // The 3D map's drawing of it, over the picture's bottom right half, smoothed, flush with the corner as the
+      //  drawing leaves its own margin; or its pixels, a pixel in from the corner (`drawPixelMark`).
+      const drawn = drawnSpriteImage(orderMarkSprite(layer.mark));
+
+      if (drawn !== null) {
+        const markSize = Math.round(pictureSize / 2);
+
+        context.imageSmoothingEnabled = true;
+        context.imageSmoothingQuality = 'high';
+        context.drawImage(
+          drawn,
+          pictureSize - markSize,
+          pictureSize - markSize,
+          markSize,
+          markSize
+        );
+        context.imageSmoothingEnabled = false;
+
+        return;
+      }
+
+      drawPixelMark(context, layer.mark, pictureSize);
+
+      return;
+    }
+
     if (layer.type === 'image') {
       // One of the interface's sprites (`city/trade`), from wherever the game takes it (`interfaceSprite`), fitted into
       //  the picture; or a sprite of the art the icons are drawn with (`terrain/land`), by its own name.

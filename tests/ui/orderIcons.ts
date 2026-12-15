@@ -94,6 +94,8 @@ const tile = { id: 'Tile-1', x: 1, y: 1 } as unknown as Tile,
         ? `${layer.interface ? 'interface:' : ''}${layer.path}`
         : layer.type === 'city'
         ? `city:${layer.civilization}`
+        : layer.type === 'mark'
+        ? `mark:${layer.mark}`
         : `unit:${layer.unit._}`
     ),
   layersFor = (name: string, result?: string) =>

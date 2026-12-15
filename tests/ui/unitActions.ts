@@ -9,8 +9,12 @@ import './lib/artPacks';
 
 import {
   IconLayer,
+  drawPixelMark,
+  orderMarks,
   unitActionIconLayers,
+  unitActionIcons,
 } from '@civ-clone/ui-assets/lib/unitActionIcon';
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import ClearForest from '@civ-clone/base-unit-action-clear-forest/ClearForest';
 import ClearJungle from '@civ-clone/base-unit-action-clear-jungle/ClearJungle';
@@ -24,6 +28,7 @@ import distantActions from '@civ-clone/ui-client/lib/distantActions';
 import {
   directionKeys,
   keyToActions,
+  unitActionKeys,
 } from '@civ-clone/ui-client/lib/unitActionKeys';
 import currentTileset from '@civ-clone/ui-assets/lib/tilesets';
 import topologyFor, {
@@ -176,6 +181,222 @@ expect(
   ['S']
 );
 
+// Heal (base-unit-action-heal): the unit, with no mark of its own, and a cross drawn in code over it.
+expect(
+  'HealUnit shows the unit with a cross over it',
+  layersFor('HealUnit').map((layer) =>
+    layer.type === 'unit'
+      ? [layer.type, layer.status]
+      : layer.type === 'mark'
+      ? [layer.type, layer.mark]
+      : layer.type
+  ),
+  [
+    ['unit', ''],
+    ['mark', 'heal'],
+  ]
+);
+
+// Its cross, drawn pixel by pixel on the picture's own grid: a 16 px picture's smaller, a 32 px one's larger, each in
+//  the picture's bottom right-hand corner, a pixel in from its edges.
+{
+  const crossAt = (pictureSize: number) => {
+    const filled: number[][] = [],
+      context = {
+        set fillStyle(_: string) {},
+        fillRect: (x: number, y: number, width: number) =>
+          filled.push([x, y, width]),
+      } as unknown as CanvasRenderingContext2D;
+
+    drawPixelMark(context, 'heal', pictureSize);
+
+    return [
+      filled.length,
+      Math.min(...filled.map(([x]) => x)),
+      Math.max(...filled.map(([x, , width]) => x! + width!)),
+      Math.max(...filled.map(([, y, width]) => y! + width!)),
+    ];
+  };
+
+  expect(
+    'the cross: 21 pixels on 16, 85 on 32, each a pixel in from the bottom right',
+    [crossAt(16), crossAt(32), crossAt(64)],
+    [
+      [21, 10, 15, 15],
+      [85, 20, 31, 31],
+      [85, 40, 62, 62],
+    ]
+  );
+}
+
+// A UI package's own mark (`orderMarks`, a Promote chevron say): registered, its pixels are drawn as the cross's are,
+//  and on an order's picture through its layer; gone with its scope; one not registered draws nothing; one without
+//  its pixels, or misnamed, is refused.
+{
+  const fills = (mark: string, pictureSize: number) => {
+      const filled: unknown[] = [],
+        context = {
+          fillStyle: '',
+          fillRect: (x: number, y: number) =>
+            filled.push([context.fillStyle, x, y]),
+        } as unknown as CanvasRenderingContext2D;
+
+      drawPixelMark(context, mark, pictureSize);
+
+      return filled;
+    },
+    scope = new GameScope();
+
+  scope.register(orderMarks, 'promote', {
+    colours: { Y: '#ffd000' },
+    small: ['Y.', '.Y'],
+    large: ['YY'],
+  });
+  scope.register(unitActionIcons, 'PromoteUnit', ({ unit }) => [
+    { type: 'unit', unit, fortified: false, status: '' },
+    { type: 'mark', mark: 'promote' },
+  ]);
+
+  const registered = [
+      fills('promote', 16),
+      fills('promote', 32),
+      layersFor('PromoteUnit').map((layer) => layer.type),
+    ],
+    refusals = [
+      () =>
+        orderMarks.register('no pixels', {
+          colours: {},
+          small: [],
+          large: [],
+        } as any),
+      () =>
+        orderMarks.register('fixtureNoPixels', {
+          colours: {},
+          small: [],
+          large: ['K'],
+        }),
+      () =>
+        orderMarks.register('fixtureTooLarge', {
+          colours: { K: '#000' },
+          small: ['KKKKKKKKK'],
+          large: ['K'],
+        }),
+      () =>
+        orderMarks.register('fixtureEmptyRow', {
+          colours: { K: '#000' },
+          small: ['K', ''],
+          large: ['K'],
+        }),
+      () =>
+        orderMarks.register('fixtureBadColours', {
+          colours: { KK: '#000' },
+          small: ['K'],
+          large: ['K'],
+        }),
+    ].map((register) => {
+      try {
+        register();
+
+        return null;
+      } catch (error) {
+        return (error as Error).message;
+      }
+    });
+
+  scope.dispose();
+
+  expect(
+    'a registered mark is drawn by its pixels, and on its order’s picture; gone with its scope, it draws nothing; a broken one is refused',
+    [
+      registered,
+      fills('promote', 16),
+      layersFor('PromoteUnit').map((layer) => layer.type),
+      refusals,
+    ],
+    [
+      [
+        [
+          ['#ffd000', 13, 13],
+          ['#ffd000', 14, 14],
+        ],
+        [
+          ['#ffd000', 29, 30],
+          ['#ffd000', 30, 30],
+        ],
+        ['unit', 'mark'],
+      ],
+      [],
+      ['unit'],
+      [
+        "no pixels isn't a word an order mark can be named.",
+        'fixtureNoPixels must have its small pixels, at most 8 by 8, and its large, at most 16 by 16, a row a string.',
+        'fixtureTooLarge must have its small pixels, at most 8 by 8, and its large, at most 16 by 16, a row a string.',
+        'fixtureEmptyRow must have its small pixels, at most 8 by 8, and its large, at most 16 by 16, a row a string.',
+        "fixtureBadColours's colours must be a colour for each pixel's character.",
+      ],
+    ]
+  );
+}
+
+// A mark registered after its order's button is drawn draws the button again, and one asked for that isn't registered
+//  is said once.
+{
+  const scope = new GameScope(),
+    warned: unknown[] = [],
+    warn = console.warn,
+    drawnWith: string[][] = [],
+    promoting = unitOf('Musketman', [action('PromoteUnit')]),
+    card = new UnitActions(
+      document.createElement('div'),
+      () => {},
+      (_canvas, layers) =>
+        drawnWith.push(
+          layers.map((layer) =>
+            layer.type === 'mark' ? `mark:${layer.mark}` : layer.type
+          )
+        )
+    );
+
+  console.warn = (...args: unknown[]) => void warned.push(args[0]);
+
+  try {
+    scope.register(unitActionIcons, 'PromoteUnit', ({ unit }) => [
+      { type: 'unit', unit, fortified: false, status: '' },
+      { type: 'mark', mark: 'rank' },
+    ]);
+    card.build(promoting, null);
+    drawPixelMark(
+      { fillRect: () => {} } as unknown as CanvasRenderingContext2D,
+      'rank',
+      16
+    );
+    drawPixelMark(
+      { fillRect: () => {} } as unknown as CanvasRenderingContext2D,
+      'rank',
+      16
+    );
+    card.build(promoting, null);
+
+    const before = drawnWith.length;
+
+    scope.register(orderMarks, 'rank', {
+      colours: { Y: '#ffd000' },
+      small: ['Y'],
+      large: ['Y'],
+    });
+    card.build(promoting, null);
+
+    expect(
+      'a mark registered after its button is drawn draws it again; one not registered is said once',
+      [before, drawnWith.length, warned],
+      [1, 2, ['No order mark is registered as rank.']]
+    );
+  } finally {
+    console.warn = warn;
+    scope.dispose();
+  }
+}
+
 // Road to and Railroad to show the improvement they build, as Build road and Build railroad do (#195).
 expect(
   'Road to and Railroad to show their improvement',
@@ -212,6 +433,22 @@ expect(
   ),
   true
 );
+expect('H heals, as Civilization IV and V have it', keyToActions()['H'], [
+  'HealUnit',
+]);
+{
+  // A Religion game's order under H (ui-religion's) comes after it: built-in keys are tried first.
+  const unregister = unitActionKeys.register('BuildHolySite', { key: 'H' });
+
+  try {
+    expect("and before a plugin's order under H", keyToActions()['H'], [
+      'HealUnit',
+      'BuildHolySite',
+    ]);
+  } finally {
+    unregister();
+  }
+}
 
 // The component.
 const sent: any[] = [],

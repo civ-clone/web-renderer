@@ -1,4 +1,7 @@
-import { IconLayer } from '@civ-clone/ui-assets/lib/unitActionIcon';
+import {
+  IconLayer,
+  orderMarksGeneration,
+} from '@civ-clone/ui-assets/lib/unitActionIcon';
 import { spritesGeneration } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import { currentOrderIcons } from '@civ-clone/ui-assets/lib/orderIcons';
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
@@ -67,6 +70,8 @@ export class UnitActions extends Element {
         unit?.id,
         // The sprites the pictures are drawn from, which a game's plugins' art changes once it loads (#1926).
         spritesGeneration(),
+        // And the marks drawn on them, which a game's UI package can register after a button is drawn.
+        orderMarksGeneration(),
         unit?.player?.civilization?._,
         // The target too: a unit that moved keeps the same actions, aimed at its new tile.
         // And what each offers to choose from (M2b): a pillage's improvements change with the square.
