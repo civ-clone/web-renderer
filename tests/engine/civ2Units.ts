@@ -6,12 +6,13 @@
 //   of every unit but the one the interface has the actions of, as `actions` are;
 // - what Pillage can take (`targets`), and the player's choice reaching `perform(target)` through the client's
 //   `ActiveUnit` handler, which passes on only a choice the action offers;
+// - whether a step is certain (`certain`, #968), against the rules' own answer, tried many times;
 // - `unit:promoted`, which rules-civ2's `Promoted` rule emits for the client's notice.
 
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Game';
 import { Airbase, Mine, Road } from '@civ-clone/civ2-world/TileImprovements';
-import { Grassland, Ocean } from '@civ-clone/civ2-world/Terrains';
+import { Grassland, Mountains, Ocean } from '@civ-clone/civ2-world/Terrains';
 import {
   Fighter,
   Musketman,
@@ -48,6 +49,7 @@ import { registerPatchEvents } from '@civ-clone/ui-worker-client/Client/events/p
 import { unknownUnitOf } from '@civ-clone/ui-worker-client/Client/standIns';
 import pluginSets from '../../src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
+import { stepsTried } from './lib/stepsTried';
 import unitWithoutActions from '@civ-clone/ui-worker-client/lib/unitWithoutActions';
 
 const failures: string[] = [];
@@ -80,7 +82,7 @@ const additional = (object: any, key: string): unknown =>
     ?.data(object);
 
 const run = async (): Promise<void> => {
-  // A 60 × 40 square world (the soak's size) of Grassland with a column of Ocean, built before the rules are in, as are the cities, so
+  // A 60 × 40 square world (the soak's size) of Grassland with Ocean and Mountains here and there, built before the rules are in, as are the cities, so
   //  nothing here needs what a whole game sets up.
   class Map extends FillGenerator {
     generate() {
@@ -88,7 +90,11 @@ const run = async (): Promise<void> => {
         new Array(60 * 40)
           .fill(0)
           .map((value, index) =>
-            index % 60 === 5 ? new Ocean() : new Grassland()
+            index % 60 === 5
+              ? new Ocean()
+              : index % 60 === 55
+              ? new Mountains()
+              : new Grassland()
           )
       );
     }
@@ -629,6 +635,42 @@ const run = async (): Promise<void> => {
       pending: 1,
       patched: ['city', 'tiles', 'unit'],
     }
+  );
+
+  // Steps the rules may refuse.
+
+  const isOn = (tile: Tile, Terrain: Function): boolean =>
+      tile.terrain() instanceof Terrain,
+    westOf = (tile: Tile): Tile => tile.getNeighbour('w'),
+    stepOnto = (Terrain: Function, moves: number) => {
+      const to = world
+        .tiles()
+        .find(
+          (tile: Tile) =>
+            isOn(tile, Terrain) &&
+            isOn(westOf(tile), Grassland) &&
+            [tile, westOf(tile)].every(
+              (tile) => defaultGame.units.getByTile(tile).length === 0
+            )
+        )!;
+
+      return stepsTried(Units.Horseman, us, westOf(to), to, moves);
+    };
+
+  expect(
+    'onto Mountains with all its moves, fewer than they cost: always made',
+    stepOnto(Mountains, 2),
+    { certain: [true], made: true, refused: false }
+  );
+  expect('and with some of them spent: not always', stepOnto(Mountains, 1), {
+    certain: [false],
+    made: true,
+    refused: true,
+  });
+  expect(
+    'onto Grassland with the move it costs: always',
+    stepOnto(Grassland, 1),
+    { certain: [true], made: true, refused: false }
   );
 
   // Battle sounds: Civ1's three, by Civ1's test on Civ2's table, as the battle events read them.

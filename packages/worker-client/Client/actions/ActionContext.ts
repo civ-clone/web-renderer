@@ -11,6 +11,8 @@ export type ActionContext = Pick<
   // What is known of each square, which a target tile is found among.
   | 'view'
   | 'patches'
+  // Tells the player an order was refused, and why.
+  | 'notifier'
   // The unit the UI has the actions of (#323), which a unit's action changes.
   | 'actions'
   // Whole, as a city told to choose its own builds hands them to `autoBuild`.
@@ -21,6 +23,7 @@ export type ActionContext = Pick<
   | 'turn'
 > &
   Registries<{
+    availableCityBuildItems: 'entries';
     cities: 'getBy' | 'getByPlayer';
     cityImprovements: 'getByCity';
     playerTreasuries: 'getBy';

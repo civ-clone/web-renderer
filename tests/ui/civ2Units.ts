@@ -90,6 +90,7 @@ const player = {
       _: 'Roman',
       attributes: [{ name: 'colors', value: ['#ffffff', '#000000'] }],
     },
+    world: { width: 40, height: 20, topologyId: 'square' },
   },
   babylonian = { id: 'Player-2', civilization: { _: 'Babylonian' } },
   city = (name: string, originalPlayer = player) =>
@@ -114,6 +115,7 @@ const player = {
   far = square('Tile-far', 9),
   outOfReach = square('Tile-out', 20),
   antium = square('Tile-antium', 12, { city: city('Antium') }),
+  overTheEdge = square('Tile-edge', 39),
   veii = square('Tile-veii', 15, { city: city('Veii') }),
   tiles = [home, near, far, outOfReach, antium, veii],
   value = (value: number) => ({ value }),
@@ -394,6 +396,17 @@ const run = async (): Promise<void> => {
     ['Paradrop', 'Move']
   );
   expect(
+    "the unit's menu: a neighbour it can do nothing to, nothing, as the engine gives no order to go to one (#1235)",
+    [near, overTheEdge].map((tile) =>
+      unitMenuActions(
+        tile,
+        unit({ actions: [action('Fortify')], actionsForNeighbours: {} }),
+        {} as Transport
+      ).actions.map(({ label }) => label)
+    ),
+    [[], []]
+  );
+  expect(
     "the unit's menu: out of reach, only Go to",
     unitMenuActions(outOfReach, paratrooper, {} as Transport).actions.map(
       ({ label }) => label
@@ -425,6 +438,7 @@ const run = async (): Promise<void> => {
     const asked: string[] = [],
       played = playUnitKey('p', paratrooper, {
         apply: () => {},
+        attempt: () => {},
         chooseTarget: (chosen, name) => asked.push(`${chosen.id} ${name}`),
         orderNeighbour: () => null,
         pendingMove: { start: () => {} },

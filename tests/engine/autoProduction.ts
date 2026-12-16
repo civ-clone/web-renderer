@@ -36,6 +36,8 @@ let started = false,
 
 const checks: string[] = [];
 
+const notices: [string, string | null, string][] = [];
+
 const fail = (reason: string, error?: unknown): never => {
   process.stderr.write(
     `FAIL autoProduction: ${reason}\n${
@@ -99,6 +101,15 @@ const transport = {
       return;
     }
 
+    if (channel === 'gameNotification') {
+      const { hierarchy, objects } = JSON.parse(JSON.stringify(data)),
+        { key, data: told } = objects[hierarchy['#ref']];
+
+      if (key.startsWith('City.build-refused.')) {
+        notices.push([key, told.item._, objects[told.city['#ref']]?.name]);
+      }
+    }
+
     if (channel === 'gameDataPatch') {
       patches.push(JSON.parse(JSON.stringify(data)));
     }
@@ -135,6 +146,15 @@ const sentCityBuilds = (): Map<string, any> => {
   visit(patches);
 
   return found;
+};
+
+// What the player was told of an item their city wouldn't take (#2025), since the last was looked at: once, and of what.
+const expectNotice = (key: string, item: string | null): void => {
+  const told = notices.splice(0);
+
+  if (JSON.stringify(told) !== JSON.stringify([[key, item, 'London']])) {
+    fail(`expected to be told ${key} of ${item}, not ${JSON.stringify(told)}`);
+  }
 };
 
 // Sends what the production picker sends, as `CityBuild` while the city builds nothing, `ChangeProduction` otherwise.
@@ -341,7 +361,16 @@ const run = async (): Promise<void> => {
   await send(cityBuild, {
     queue: { op: 'remove', index: 'x', queued: queuedNames() },
   });
+
+  if (notices.length) {
+    fail(
+      `an edit to the queue gave the notices ${notices.map(([key]) => key)}`
+    );
+  }
+
   await send(cityBuild, { queue: { op: 'add', chosen: 'NotAThing' } });
+
+  expectNotice('City.build-refused.unavailable.other', null);
 
   // An invalid position adds nothing, rather than adding at the end.
   for (const index of [1.5, -1, 'x']) {
@@ -395,7 +424,12 @@ const run = async (): Promise<void> => {
 
   await send(cityBuild, { queue: { op: 'add', chosen: granary.item().name } });
   await send(cityBuild, { queue: { op: 'add', chosen: granary.item().name } });
+
+  expectNotice('City.build-refused.queued.city-improvement', 'Granary');
+
   await send(cityBuild, { queue: { op: 'add', chosen: 'Barracks' } });
+
+  expectNotice('City.build-refused.queued.city-improvement', 'Barracks');
 
   if (
     JSON.stringify(queuedNames()) !== JSON.stringify(['Granary']) ||

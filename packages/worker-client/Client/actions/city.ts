@@ -15,6 +15,8 @@ import ChangeSpecialist from '@civ-clone/core-city/PlayerActions/ChangeSpecialis
 import ChangeWorkedTile from '@civ-clone/core-city/PlayerActions/ChangeWorkedTile';
 import CityBuildItem from '@civ-clone/core-city-build/CityBuild';
 import { ActionContext, ActionHandler } from './ActionContext';
+import Notification from '@civ-clone/ui-protocol/Notification';
+import { buildingCompleteKind } from '../notifications/city';
 import City from '@civ-clone/core-city/City';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import { workerRules } from '../../workerRules';
@@ -83,11 +85,20 @@ export const handleRenameCity = async (
   return false;
 };
 
+// Why a city refused an item the player chose: it builds one of it and is building it or has it queued, or it can't build
+//  it (now).
+export type AddRefusal = 'queued' | 'unavailable';
+
 // Applies an edit to what the city builds after its current item (#774). An item added while the city builds nothing
 //  is started instead, taking it off Auto as choosing does. One the city can't build, one it can't queue (an
 //  improvement or a Wonder already built or queued, #949), a position that isn't a whole number, or a `queued` that
-//  isn't the queue as it is now (even on one of two of the same item) changes nothing.
-export const editQueue = (cityBuild: CityBuildItem, edit: QueueEdit): void => {
+//  isn't the queue as it is now (even on one of two of the same item) changes nothing. Returns why an item couldn't be
+//  added (#2025): `queued`, or `unavailable`. Nothing is said of an edit to what's queued already, whose `queued` is
+//  there so a second click sent before the first's update does nothing.
+export const editQueue = (
+  cityBuild: CityBuildItem,
+  edit: QueueEdit
+): AddRefusal | null => {
   const isIndex = (value: unknown): value is number =>
       Number.isInteger(value) && (value as number) >= 0,
     isAt = (index: unknown, queued: unknown): index is number =>
@@ -101,7 +112,7 @@ export const editQueue = (cityBuild: CityBuildItem, edit: QueueEdit): void => {
 
   if (edit.op === 'add') {
     if (edit.index !== undefined && !isIndex(edit.index)) {
-      return;
+      return null;
     }
 
     const [buildItem] = cityBuild
@@ -109,7 +120,7 @@ export const editQueue = (cityBuild: CityBuildItem, edit: QueueEdit): void => {
       .filter((buildItem: BuildItem) => buildItem.item().name === edit.chosen);
 
     if (!buildItem) {
-      return;
+      return 'unavailable';
     }
 
     if (cityBuild.building() === null) {
@@ -118,33 +129,58 @@ export const editQueue = (cityBuild: CityBuildItem, edit: QueueEdit): void => {
       // A choice by hand, as below: off any lock too (#1833).
       cityBuild.setLocked(false);
 
-      return;
+      return null;
     }
 
     if (!cityBuild.canEnqueue(buildItem.item())) {
-      return;
+      return 'queued';
     }
 
     cityBuild.enqueue(buildItem.item(), edit.index);
 
-    return;
+    return null;
   }
 
   if (edit.op === 'remove' && isAt(edit.index, edit.queued)) {
     cityBuild.dequeue(edit.index);
 
-    return;
+    return null;
   }
 
   if (edit.op === 'move' && isAt(edit.index, edit.queued) && isIndex(edit.to)) {
     cityBuild.requeue(edit.index, edit.to);
 
-    return;
+    return null;
   }
 
   if (edit.op === 'clear') {
     cityBuild.clearQueue();
   }
+
+  return null;
+};
+
+// Tells the player the city didn't take the item they chose (#2025): the list they chose it from has closed, and was
+//  worked out when it opened, so what it offered may have been built or queued since.
+const tellRefused = (
+  { availableCityBuildItems, notifier }: ActionContext,
+  cityBuild: CityBuildItem,
+  chosen: unknown,
+  refusal: AddRefusal
+): void => {
+  const Item = availableCityBuildItems
+    .entries()
+    .find((Item): boolean => Item.name === chosen) as Function | undefined;
+
+  notifier.notify(
+    new Notification(
+      `City.build-refused.${refusal}.${buildingCompleteKind(Item?.prototype)}`,
+      {
+        city: cityBuild.city(),
+        item: { _: Item?.name ?? null },
+      }
+    )
+  );
 };
 
 export const handleCityBuild: ActionHandler<
@@ -157,7 +193,12 @@ export const handleCityBuild: ActionHandler<
   ctx.patches.cityBuild(cityBuild);
 
   if (queue && typeof queue === 'object') {
-    editQueue(cityBuild, queue as QueueEdit);
+    const edit = queue as QueueEdit,
+      refusal = editQueue(cityBuild, edit);
+
+    if (refusal !== null && edit.op === 'add') {
+      tellRefused(ctx, cityBuild, edit.chosen, refusal);
+    }
 
     return false;
   }
@@ -211,6 +252,8 @@ export const handleCityBuild: ActionHandler<
 
   if (!buildItem) {
     console.log(`build item not available: ${chosen}`);
+
+    tellRefused(ctx, cityBuild, chosen, 'unavailable');
 
     return false;
   }

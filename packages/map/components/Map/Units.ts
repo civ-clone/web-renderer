@@ -6,6 +6,7 @@ import renderUnit, {
 } from '@civ-clone/ui-assets/lib/renderUnit';
 import { Reach } from '../../lib/projection';
 import unitShown from '../../lib/unitShown';
+import { DrawnAttempt } from '../../lib/MoveAttempt';
 import { drawUnitMarks } from '@civ-clone/ui-client/lib/unitMarks';
 
 export class Units extends Map implements IMap {
@@ -13,6 +14,9 @@ export class Units extends Map implements IMap {
   // Where the active unit has been moved to before the engine has answered (#326). Its data still puts it on the
   //  tile it left.
   #pendingTile: Coordinate | null = null;
+  // The unit trying a step the rules may refuse (#968), the active one or, once it's refused, often not: drawn part of the
+  //  way on the active unit's layer.
+  #attempt: DrawnAttempt | null = null;
 
   protected override drawTile(
     tile: Tile,
@@ -21,9 +25,11 @@ export class Units extends Map implements IMap {
   ): void {
     const activeTile = this.activeTile();
 
-    // The active unit's own layer draws that tile.
+    // The active unit's own layer draws that tile. But for one that's part of the way to another, which leaves the rest
+    //  of its stack behind.
     if (
       activeTile !== null &&
+      !this.#activeAttempts() &&
       activeTile.x === tile.x &&
       activeTile.y === tile.y
     ) {
@@ -172,6 +178,36 @@ export class Units extends Map implements IMap {
     this.#pendingTile = unit === null ? null : pendingTile;
   }
 
+  /** The unit trying a step drawn part of the way from now on, or none. Not drawn yet. */
+  setAttempt(attempt: DrawnAttempt | null): void {
+    this.#attempt = attempt;
+  }
+
+  /**
+   * The unit trying a step, as its data has it now (an update can rebuild it): none once that puts it elsewhere, or it's
+   *  lost.
+   */
+  protected attempt(): DrawnAttempt | null {
+    const attempt = this.#attempt;
+
+    if (attempt === null) {
+      return null;
+    }
+
+    const unit = this.world()
+      .get(attempt.from.x, attempt.from.y)
+      .units.find(({ id }): boolean => id === attempt.unit.id);
+
+    return unit === undefined ? null : { ...attempt, unit };
+  }
+
+  // Whether the active unit is the one trying a step.
+  #activeAttempts(): boolean {
+    const attempting = this.attempt();
+
+    return attempting !== null && attempting.unit.id === this.#activeUnit?.id;
+  }
+
   protected activeUnit(): Unit | null {
     return this.#activeUnit;
   }
@@ -183,20 +219,24 @@ export class Units extends Map implements IMap {
 
   /**
    * The units on `tile` other than the active unit, which is drawn on its own layer: while a move is answered, the
-   * tile it left still lists it.
+   * tile it left still lists it. Nor one trying a step (`attempt`), drawn there too.
    */
   protected otherUnits(tile: Tile): Unit[] {
-    const activeUnit = this.#activeUnit;
+    const active = this.#activeUnit,
+      attempting = this.attempt()?.unit ?? null;
 
-    // Every tile is drawn through here, so the list is only copied for the one that holds the active unit.
-    if (
-      activeUnit === null ||
-      !tile.units.some((unit) => unit.id === activeUnit.id)
-    ) {
+    if (active === null && attempting === null) {
       return tile.units;
     }
 
-    return tile.units.filter((unit) => unit.id !== activeUnit.id);
+    const isElsewhere = ({ id }: Unit): boolean =>
+      (active !== null && id === active.id) ||
+      (attempting !== null && id === attempting.id);
+
+    // Every tile is drawn through here, so the list is only copied for one that holds such a unit.
+    return tile.units.some(isElsewhere)
+      ? tile.units.filter((unit) => !isElsewhere(unit))
+      : tile.units;
   }
 }
 

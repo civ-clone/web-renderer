@@ -1,3 +1,5 @@
+import { Coordinate, Unit } from '@civ-clone/ui-protocol/types';
+import { DrawnAttempt } from '../../lib/MoveAttempt';
 import { IMap } from '../Map';
 import { Rect } from '../../lib/viewport';
 import Units from './Units';
@@ -51,23 +53,64 @@ export class ActiveUnit extends Units implements IMap {
     this.#squares = [];
 
     const activeUnit = this.activeUnit(),
-      activeTile = this.activeTile();
+      activeTile = this.activeTile(),
+      attempt = this.attempt();
+
+    // Refused, a unit trying a step (#968) is often no longer the active one as it settles back.
+    if (attempt !== null && attempt.unit.id !== activeUnit?.id) {
+      this.#drawUnit(attempt.unit, attempt.from, this.#nudge(attempt), false);
+    }
 
     if (activeUnit === null || activeTile === null) {
       return;
     }
 
-    // On the tile it is moving to, while the engine answers the move (#326).
-    const tile = this.world().get(activeTile.x, activeTile.y),
+    // On the tile it is moving to, while the engine answers the move (#326), or part of the way to one it may not reach.
+    this.#drawUnit(
+      activeUnit,
+      activeTile,
+      attempt?.unit.id === activeUnit.id ? this.#nudge(attempt) : null
+    );
+  }
+
+  // How far, in whole px, the unit trying a step is drawn from its tile: the short way, where that's over the world's
+  //  edge. Over a pole too with the map's edges locked there (`wrapPeriod`), as units still cross it.
+  #nudge({ from, to, reach }: DrawnAttempt): [number, number] {
+    const projection = this.projection(),
+      world = this.world(),
+      [left, top] = projection.tileToPixel(0, 0),
+      [right] = projection.tileToPixel(world.width(), 0),
+      [, bottom] = projection.tileToPixel(0, world.height()),
+      [fromX, fromY] = projection.tileToPixel(from.x, from.y),
+      [toX, toY] = projection.tileToPixel(to.x, to.y),
+      short = (distance: number, around: number): number =>
+        distance - Math.round(distance / around) * around;
+
+    return [
+      Math.round(short(toX - fromX, right - left) * reach),
+      Math.round(short(toY - fromY, bottom - top) * reach),
+    ];
+  }
+
+  // Draws `unit` on `at`, or `nudge` px from it, having left its stack there. `marked` for the active unit, whose ring
+  //  goes round it.
+  #drawUnit(
+    unit: Unit,
+    at: Coordinate,
+    nudge: [number, number] | null,
+    marked = true
+  ): void {
+    const tile = this.world().get(at.x, at.y),
+      [nudgeX, nudgeY] = nudge ?? [0, 0],
       { width, height } = this.projection().footprint(),
       reach = this.reach(),
       // Not yet listed on a tile it is moving to, and still listed on its own.
-      stacked = this.otherUnits(tile).length > 0,
+      stacked = nudge === null && this.otherUnits(tile).length > 0,
       // A stack shown by a copy of the unit behind it, or by the unit's colouring alone.
       byCopy = stacked && this.showsStackByCopy(),
       [stackX, stackY] = this.stackOffset(),
       [anchorX, anchorY] = this.anchor(),
-      image = this.renderUnit(activeUnit, stacked),
+      image = this.renderUnit(unit, stacked),
       [imageWidth, imageHeight] = imageSize(image),
       // A missing sprite has no size: the square, then.
       [ringWidth, ringHeight] =
@@ -77,10 +120,12 @@ export class ActiveUnit extends Units implements IMap {
 
     this.placements(tile).forEach(([offsetX, offsetY]) => {
       // Where the sprite goes: the tile's corner, or above it for a sprite taller than the tile.
-      const unitX = offsetX + anchorX,
-        unitY = offsetY + anchorY;
+      const unitX = offsetX + anchorX + nudgeX,
+        unitY = offsetY + anchorY + nudgeY;
 
-      this.#drawRing(offsetX, offsetY, width, height);
+      if (marked) {
+        this.#drawRing(offsetX, offsetY, width, height);
+      }
 
       if (byCopy) {
         this.putImage(image, unitX + stackX, unitY + stackY);
@@ -88,19 +133,25 @@ export class ActiveUnit extends Units implements IMap {
 
       this.putImage(image, unitX, unitY);
 
-      this.drawStatus(activeUnit, offsetX, offsetY);
+      this.drawStatus(unit, offsetX + nudgeX, offsetY + nudgeY);
 
       // The tile's box and as far past it as a unit is drawn: the stacked
       // copy where the tileset moves it, and whatever the projection's
-      // sprites reach.
+      // sprites reach. And as far as it's nudged.
       const drawn = {
-        x: offsetX - reach.left,
-        y: offsetY - reach.top,
-        width: width + reach.left + reach.right,
-        height: height + reach.top + reach.bottom,
+        x: offsetX - reach.left + Math.min(0, nudgeX),
+        y: offsetY - reach.top + Math.min(0, nudgeY),
+        width: width + reach.left + reach.right + Math.abs(nudgeX),
+        height: height + reach.top + reach.bottom + Math.abs(nudgeY),
       };
 
       this.#drawn.push(drawn);
+      this.markDirty(drawn.x, drawn.y, drawn.width, drawn.height);
+
+      if (!marked) {
+        return;
+      }
+
       // Round the stacked copy behind it too, where the tileset moves it out from under the unit.
       const [backX, backY] = byCopy ? [stackX, stackY] : [0, 0],
         left = unitX + Math.min(0, backX),
@@ -118,8 +169,6 @@ export class ActiveUnit extends Units implements IMap {
               height: unitY + Math.max(0, backY) + ringHeight - top,
             }
       );
-
-      this.markDirty(drawn.x, drawn.y, drawn.width, drawn.height);
     });
   }
 

@@ -57,7 +57,9 @@ export type ActiveUnitMap = Pick<
   'setActiveUnit' | 'showActiveUnit'
 > &
   // How it's turned, which the keys that move a unit turn with: the 2D map's own keys where it doesn't say.
-  Partial<Pick<MapRenderer, 'heading'>>;
+  Partial<Pick<MapRenderer, 'heading'>> &
+  // A step the rules may refuse, shown as it's tried (#968): by a map that does.
+  Partial<Pick<MapRenderer, 'attemptAnswered' | 'attemptMove'>>;
 
 export type ActiveUnitControllerDeps = {
   // Once a halted unit's window has closed, chosen or dismissed (#357).
@@ -97,6 +99,9 @@ export class ActiveUnitController {
   #picking = 0;
   #deps: ActiveUnitControllerDeps;
   #lastUnit: Unit | null = null;
+  // A step the rules may refuse, as it was sent (#968), until it's answered. Apart from the pending move, as the unit has
+  //  often no moves left once it is, and the next is made active by the update before the answer.
+  #attempt: { id: string; to: Tile } | null = null;
   // A move drawn before the engine has answered it, and the keys typed
   // while it is (#326).
   #pendingMove: PendingMove<Tile>;
@@ -362,6 +367,24 @@ export class ActiveUnitController {
       this.#unloaded = null;
     }
 
+    if (
+      this.#attempt !== null &&
+      action.name === 'ActiveUnit' &&
+      action.id === this.#attempt.id &&
+      action.target === this.#attempt.to.id
+    ) {
+      const { to } = this.#attempt,
+        unit = this.#deps
+          .data()
+          .player.units.find((unit) => unit.id === action.id);
+
+      // Refused, it's still there and not where it was going. Lost on the way, there's nothing to settle back.
+      this.#attempt = null;
+      this.#deps.map.attemptAnswered?.(
+        unit === undefined || (unit.tile.x === to.x && unit.tile.y === to.y)
+      );
+    }
+
     if (pendingMove.orderAnsweredBy(action)) {
       pendingMove.settleOrder();
 
@@ -507,6 +530,7 @@ export class ActiveUnitController {
     //  kept were for this turn (#543).
     if (waiting) {
       this.#pendingMove.release();
+      this.#endAttempt();
     }
 
     unitQueue.update(actions, waiting);
@@ -651,6 +675,14 @@ export class ActiveUnitController {
     this.render(unit);
   }
 
+  // A step whose answer won't come: the unit is drawn where its data puts it, at once.
+  #endAttempt(): void {
+    if (this.#attempt !== null) {
+      this.#attempt = null;
+      this.#deps.map.attemptAnswered?.(true);
+    }
+  }
+
   /**
    * The next turn is handed over (`turnStarted`): nothing sent before it is answered any more, so no move or order is
    * waited for, and no key kept (#543).
@@ -658,6 +690,8 @@ export class ActiveUnitController {
   turnStarted(): void {
     // A square still being chosen from the turn before is given up: its answer would be for last turn's order.
     this.endChoosingTarget();
+
+    this.#endAttempt();
 
     this.#waiting = false;
     this.#unloaded = null;
@@ -687,6 +721,10 @@ export class ActiveUnitController {
 
     return playUnitKey(key, this.#activeUnit, {
       apply: (unit) => this.apply(unit),
+      attempt: (unit, { to }): void => {
+        this.#attempt = { id: unit.id, to };
+        this.#deps.map.attemptMove?.(unit, to);
+      },
       chooseTarget: (unit, actionName) => this.chooseTarget(unit, actionName),
       orderNeighbour: (unit, actionName) =>
         this.orderNeighbour(unit, actionName),

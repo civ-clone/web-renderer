@@ -33,6 +33,7 @@ import {
 import { IncrementalReconstituter } from '@civ-clone/ui-client/lib/IncrementalReconstituter';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import chooseActiveUnit from '@civ-clone/ui-client/lib/chooseActiveUnit';
+import { DrawnAttempt } from '@civ-clone/ui-map/lib/MoveAttempt';
 import ActiveUnitTiles from '@civ-clone/ui-map/lib/ActiveUnitTiles';
 import PendingMove, { plainMove } from '@civ-clone/ui-client/lib/PendingMove';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
@@ -365,7 +366,9 @@ const place = (
                 direction,
                 [
                   {
-                    _: name,
+                    _: name.replace('?', ''),
+                    // `Move?` is one the rules may refuse (#968).
+                    certain: !name.endsWith('?'),
                     id: `${name}-${id}-${to}`,
                     from: tileRef(x),
                     to: tileRef(to),
@@ -454,6 +457,11 @@ const topology = topologyFor({ width: 10, height: 1 }),
   },
   unitsLayer = layer(TestUnits),
   activeLayer = layer(TestActiveUnit),
+  attempts: string[] = [],
+  lay = (attempt: DrawnAttempt | null): void => {
+    unitsLayer.layer.setAttempt(attempt);
+    activeLayer.layer.setAttempt(attempt);
+  },
   // The map, as the 2D map tells its layers of the active unit and draws them (`MapView2D#setActiveUnit` and
   //  `#showActiveUnit`, which `mapView.ts` checks).
   map = {
@@ -466,6 +474,21 @@ const topology = topologyFor({ width: 10, height: 1 }),
       unitsLayer.layer.setVisible(true);
       activeLayer.layer.render();
       activeLayer.layer.setVisible(true);
+    },
+    // A step the rules may refuse, as the map is told of it, and how the layers draw it (#968).
+    attemptMove: (unit: Unit, to: Coordinate) => {
+      attempts.push(`${unit.id} to ${to.x}`);
+
+      const { x, y } = unit.tile;
+
+      lay({ unit, from: { x, y }, to, reach: 0.25 });
+    },
+    attemptAnswered: (made: boolean) => {
+      attempts.push(made ? 'made' : 'refused');
+
+      if (made) {
+        lay(null);
+      }
     },
   },
   controller = new ActiveUnitController({
@@ -583,7 +606,8 @@ const drawn = ({ calls }: { calls: any[][] }, draw: () => void): string => {
     return calls
       .filter(([name]) => name === 'drawImage')
       .map(([, image, x]) =>
-        x % 32 === 0
+        // Part of the way, for a unit trying a step: a quarter of a tile.
+        x % 8 === 0
           ? `${image.path} ${x / 32}`
           : `${image.path} ${(x + 2) / 32}+`
       )
@@ -1327,6 +1351,176 @@ expect(
 );
 
 unregisterPrompt();
+
+// A step the rules may refuse (#968): sent and waited for as any other, its unit drawn part of the way until it's
+//  answered, never on the tile it may not reach.
+{
+  attempts.splice(0);
+  sentActions.splice(0);
+  unacknowledged.splice(0);
+  place('Militia-1', 3, null);
+  place('Chariot-1', 3, { e: 'Move?' });
+  update('Chariot-1');
+  controller.set(find('Chariot-1'));
+  press('ArrowRight', 'ArrowRight');
+
+  expect(
+    'a step the rules may refuse is sent, the keys after it kept, and the map told',
+    `${sentActions.join()} | ${pendingMove.queued()} | ${attempts.join()}`,
+    'Chariot-1 Move 4 | true | Chariot-1 to 4'
+  );
+  expect(
+    'the unit is drawn a quarter of the way, the rest of its stack left behind',
+    showLayers(),
+    'units: Militia 3; active: Chariot 3.25'
+  );
+
+  // Refused, its moves spent, and the Militia is up before the answer.
+  place('Chariot-1', 3, {});
+  place('Militia-1', 3);
+  respond('Militia-1');
+
+  expect(
+    'refused, the map is told so though another unit is up',
+    `${attempts.join()} | ${current().id}`,
+    'Chariot-1 to 4,refused | Militia-1'
+  );
+  expect(
+    'and draws both as the first settles back, with no ring round it',
+    `${showLayers()} | ${activeLayer.layer.squares().map(({ x }) => x)}`,
+    'units: ; active: Chariot 3.25, Militia 3 | 96'
+  );
+
+  lay(null);
+
+  expect(
+    'and once it has, the Militia on their stack',
+    showLayers(),
+    'units: ; active: Militia 3+, Militia 3'
+  );
+
+  // Made.
+  attempts.splice(0);
+  sentActions.splice(0);
+  place('Chariot-1', 3, { e: 'Move?' });
+  update('Chariot-1');
+  controller.set(find('Chariot-1'));
+  press('ArrowRight');
+  place('Chariot-1', 4);
+  update('Chariot-1');
+
+  expect(
+    'made, it is drawn on its new tile as soon as its data puts it there',
+    showLayers(),
+    'units: Militia 3; active: Chariot 4'
+  );
+
+  acknowledgeOldest();
+
+  expect('and the map told', attempts.join(), 'Chariot-1 to 4,made');
+
+  // The turn ends before the answer.
+  attempts.splice(0);
+  place('Chariot-1', 4, { e: 'Move?' });
+  update('Chariot-1');
+  press('ArrowRight');
+  controller.next([], true);
+  unacknowledged.splice(0);
+
+  expect(
+    'the end of the turn leaves no unit part of the way',
+    attempts.join(),
+    'Chariot-1 to 5,made'
+  );
+
+  // The next turn handed over before the answer.
+  attempts.splice(0);
+  update('Chariot-1');
+  press('ArrowRight');
+  controller.turnStarted();
+  unacknowledged.splice(0);
+
+  expect(
+    'nor does the start of the next',
+    attempts.join(),
+    'Chariot-1 to 5,made'
+  );
+
+  // Over the world's edges: the short way.
+  place('Chariot-1', 9, { w: 'Move' });
+  update('Chariot-1');
+
+  const { layer } = activeLayer,
+    from = { x: 9, y: 0 },
+    // The px a Chariot is drawn at, trying to reach `to`, and what the next draw clears.
+    nudged = (to: Coordinate): number[][] => {
+      lay({ unit: find('Chariot-1'), from, to, reach: 0.25 });
+      activeLayer.calls.splice(0);
+      layer.render();
+
+      const at = activeLayer.calls
+        .filter(([name]) => name === 'drawImage')
+        .map(([, , x, y]) => [x, y]);
+
+      activeLayer.calls.splice(0);
+      layer.render();
+
+      return [
+        ...at,
+        ...activeLayer.calls
+          .filter(([name]) => name === 'clearRect')
+          .map(([, ...rect]) => rect),
+      ];
+    };
+
+  expect(
+    'a step over the seam goes the short way, all of it cleared by the next draw',
+    JSON.stringify(nudged({ x: 0, y: 0 })),
+    '[[296,0],[286,-2,42,34]]'
+  );
+
+  // Over a pole, on a world of 50 rows whose edges the player has locked: units still cross there.
+  const height = world.height,
+    projection = (layer as any).projection();
+
+  world.height = () => 50;
+  (layer as any).projection = () =>
+    new Proxy(projection, {
+      get: (target: any, key) =>
+        key === 'wrapPeriod'
+          ? () => ({ ...target.wrapPeriod(), y: null })
+          : target[key]?.bind?.(target) ?? target[key],
+    });
+
+  expect(
+    'and one over a pole, with the edges of the map locked',
+    JSON.stringify(nudged({ x: 9, y: 49 })),
+    '[[288,-8],[286,-10,34,42]]'
+  );
+
+  delete (layer as any).projection;
+  world.height = height;
+  lay(null);
+
+  // Lost on the way: nothing to settle back.
+  attempts.splice(0);
+  place('Chariot-1', 4, { e: 'Move?' });
+  update('Chariot-1');
+  controller.set(find('Chariot-1'));
+  press('ArrowRight');
+  delete game.objects['Chariot-1'];
+  game.objects['Player-2'].units = game.objects['Player-2'].units.filter(
+    (ref: { '#ref': string }) => ref['#ref'] !== 'Chariot-1'
+  );
+  place('Militia-1', 3);
+  respond('Militia-1');
+
+  expect(
+    'a unit lost on the way has nothing to settle back',
+    attempts.join(),
+    'Chariot-1 to 5,made'
+  );
+}
 
 const limited = new PendingMove();
 

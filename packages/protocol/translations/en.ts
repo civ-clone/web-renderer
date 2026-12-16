@@ -85,6 +85,28 @@ i18next.addResources('en', 'notification', {
   'City.queue-dropped.wonder.title': 'Dropped from the queue',
   'City.queue-dropped.spaceship-part.title': 'Dropped from the queue',
   'City.queue-dropped.other.title': 'Dropped from the queue',
+  // An item the player chose that the city didn't take (#2025), by why and by kind, as completions are: it builds one of
+  //  it and has it under way or queued, or it can't build it now.
+  'City.build-refused.queued.unit.body': `{{- city, cityName}} is already building $t({{item._}}.name, { "defaultValue": "{{item._}}", "ns": "unit" }) or has it queued, so nothing was added.`,
+  'City.build-refused.queued.unit.title': 'Already queued',
+  'City.build-refused.queued.city-improvement.body': `{{- city, cityName}} is already building $t(Improvement.{{item._}}.name, { "defaultValue": "{{item._}}", "ns": "city" }) or has it queued, so nothing was added.`,
+  'City.build-refused.queued.city-improvement.title': 'Already queued',
+  'City.build-refused.queued.wonder.body': `{{- city, cityName}} is already building $t({{item._}}.name, { "defaultValue": "{{item._}}", "ns": "wonder" }) or has it queued, so nothing was added.`,
+  'City.build-refused.queued.wonder.title': 'Already queued',
+  'City.build-refused.queued.spaceship-part.body': `{{- city, cityName}} is already building $t({{item._}}.name, { "defaultValue": "{{item._}}", "ns": "spaceship" }) or has it queued, so nothing was added.`,
+  'City.build-refused.queued.spaceship-part.title': 'Already queued',
+  'City.build-refused.queued.other.body': `{{- city, cityName}} is already building that or has it queued, so nothing was added.`,
+  'City.build-refused.queued.other.title': 'Already queued',
+  'City.build-refused.unavailable.unit.body': `{{- city, cityName}} can't build $t({{item._}}.name, { "defaultValue": "{{item._}}", "ns": "unit" }) now, so nothing was changed.`,
+  'City.build-refused.unavailable.unit.title': 'Not available',
+  'City.build-refused.unavailable.city-improvement.body': `{{- city, cityName}} can't build $t(Improvement.{{item._}}.name, { "defaultValue": "{{item._}}", "ns": "city" }) now, so nothing was changed.`,
+  'City.build-refused.unavailable.city-improvement.title': 'Not available',
+  'City.build-refused.unavailable.wonder.body': `{{- city, cityName}} can't build $t({{item._}}.name, { "defaultValue": "{{item._}}", "ns": "wonder" }) now, so nothing was changed.`,
+  'City.build-refused.unavailable.wonder.title': 'Not available',
+  'City.build-refused.unavailable.spaceship-part.body': `{{- city, cityName}} can't build $t({{item._}}.name, { "defaultValue": "{{item._}}", "ns": "spaceship" }) now, so nothing was changed.`,
+  'City.build-refused.unavailable.spaceship-part.title': 'Not available',
+  'City.build-refused.unavailable.other.body': `{{- city, cityName}} can't build that now, so nothing was changed.`,
+  'City.build-refused.unavailable.other.title': 'Not available',
   // A build paid for and waiting, as rules hold it (#970), by kind: `reason` is what it waits for, in the city screen's
   //  words for a build waiting now, worded by the page from the ids of the rules (`heldNoticeData`).
   'City.building-held.unit.body':
@@ -395,6 +417,9 @@ i18next.addResources('en', 'notification', {
   'Unit.airlift-shot-down.title': 'Airlift shot down!',
   'Unit.airlift-shot-down.unmet.body': `Our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }) was shot down while being airlifted.`,
   'Unit.airlift-shot-down.unmet.title': 'Airlift shot down!',
+  // An order to go somewhere the unit can't get to (#1235).
+  'Unit.no-route.body': `Our $t({{unit._}}.name, { "defaultValue": "{{unit._}}", "ns": "unit" }) can't find a way to that tile from here.`,
+  'Unit.no-route.title': 'No route',
   'Unit.nuclear-stopped.body':
     'A nuclear attack by $t(Generic.civilization-name.nation, { "civilization": "{{player.civilization._}}", "ns": "default" }) was stopped by SDI Defense.',
   'Unit.nuclear-stopped.title': 'Nuclear attack stopped',
