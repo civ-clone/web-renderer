@@ -170,6 +170,7 @@ export class TurnHandover {
     );
 
     this.#sentInitialData = true;
+    this.#context.patches.playerSent();
 
     // What was held for it, unless it is still held for the hand-over.
     if (!this.holdsNotifications()) {

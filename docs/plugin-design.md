@@ -309,6 +309,8 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
     // and a unit's: `ownerOnly: { Unit: ['experience'] }`, as ui-promotions does
     // which of a unit's improvements everyone who sees it is sent, and what changes them where it stands:
     //  `foreign: { Unit: { improvements: (i) => i instanceof Promotion, changedBy: ['promotions:promotion-taken'] } }`
+    // the player's own data, sent again whenever it changes, and the tiles an event changes for a player, as
+    //  ui-strategic-resources does: `playerKeys: ['resources'], tilesChangedBy: [['player:research-complete', shown]]`
   });
   ```
 
@@ -335,6 +337,17 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   (text, finite numbers, booleans, null, and lists and plain objects of them), read when the city's size is (when it's seen, and
   when rules that draw style or walls redraw a rival's city) and copied, never as it is sent. A plugin's field that throws or isn't plain data, or notice handler that throws or hands back
   no notice, fails alone: the field shows what it last did, the notice isn't told, and the error is logged.
+  `playerKeys` (#2112) names keys of the player's own data (an `AdditionalData` on `Player`): each is worked out as a
+  patch goes to them and sent with it if it isn't as it was last sent, as what changes it can be anything, done by
+  anyone (a city taken with the deposit it held). What each of the player's cities is building goes with one that
+  changed, as whether it's held back may turn on it. So keep each small and quick. Another player's stand-in has none of
+  it. `tilesChangedBy` (#2112) is `[event, tiles]` pairs: after the event, `tiles(viewer, ...args)` says which tiles a
+  player is now told something else of, and each they know goes to them again. `viewer.knowsAs(player)` is whether the
+  tiles they're sent say what `player` knows: theirs, or the player's a watcher watches through, who may own nobody;
+  watching several, the first's alone, as with `playerKeys`. What differs from player to player goes in an
+  `AdditionalData` on `PlayerTile`, given that player's own copy of the tile, never one on `Tile`, which would tell
+  everyone the same: a deposit of something they haven't the advance to see isn't sent to them at all. One that fails
+  is logged, and the rest goes on.
   A unit's order is otherwise given only under `ActiveUnit`, so only to an active unit with moves left. `unitOrders`
   (#2088) names a player action about a unit and the order it carries: while the engine offers the player the one for a
   unit of theirs, and that unit the other on its own tile, the page can give it with a choice that's on offer, and the
@@ -433,6 +446,13 @@ Built so far:
   after the rest. `reads` names the unit's fields the mark depends on (`['experience']`), carried inline, so a patch
   changing only them draws the unit again. One that throws, or gives something else, is logged once and left out.
   Marks are registered as the game starts: one registered later shows on a unit as its tile is next drawn.
+- **Tile marks (#2112).** A badge a plugin puts on a tile (a deposit) is `tileMarks` in
+  `@civ-clone/ui-client/lib/tileMarks`: `{order, mark}`, where `mark(tile)` gives `{id, draw}` from what the tile's data
+  carries, or `null`. `draw(context)` draws it in a box one unit across from its top left, as a yield's `drawn` does,
+  and `id` names the look: the 3D map draws each once, so change it with the drawing. Both maps put them in the tile's
+  lower left corner, the next beside it in `order`, as many as fit, whether or not the yields are shown: on the 2D map
+  over the land and the yields and under the units and cities, on the 3D map among the yields' tokens, under the units'
+  markers. One that fails is logged once and left out.
 - **Reports.** Each report's Game menu label, group (`reports` or `reference`) and key is `reportEntries` in
   `@civ-clone/ui-client/lib/reportEntries`; what opens it is `reportOpeners` in `@civ-clone/ui-reports/components/reports`,
   the built-in ones through the interface's `reports` slot. `registerReport(scope, id, {label, group, key, open})` adds

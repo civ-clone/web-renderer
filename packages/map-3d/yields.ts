@@ -8,6 +8,7 @@ import { Yield } from '@civ-clone/ui-protocol/types';
 import { netTileYields } from '@civ-clone/ui-client/lib/yieldMap';
 import type { Topology } from '@civ-clone/ui-client/lib/topologyFor';
 import type { GroundLayout } from './layouts';
+import { TILE_MARK_SIZE } from '@civ-clone/ui-client/lib/tileMarkLook';
 
 /** How much of the circle inside a square a block of tokens takes, so neighbouring blocks don't touch. */
 export const YIELDS_FILL = 0.9;
@@ -36,6 +37,11 @@ const ROW = 2,
   //  digit: so a square with one kind hasn't a token twice the size of its neighbour's with three.
   NARROWEST = ROW * (0.5 + DIGIT_AT[0] + DIGIT / 2) + (ROW - 1) * BETWEEN,
   SHORTEST = 2;
+
+// How many marks a tile has room for, as a square one has on the 2D map; and how big each is, of the circle inside a tile: a row of them
+//  across its middle has its lower corners on the circle.
+const MARKS = Math.floor(1 / TILE_MARK_SIZE),
+  MARK_SIZE = 0.5 / Math.hypot(MARKS / 2, 1);
 
 /** A square's yields, and where they stand: over its middle (`u`, height, `v`) on the land as it's drawn. */
 export type YieldSquare = {
@@ -195,6 +201,29 @@ export const laidYields = (
     ? null
     : { at, size: yieldIconSize(across, down, inner), slots };
 };
+
+/** A mark's name among a mesh's `names`: no yield is called by one. */
+export const markName = (id: string): string => `mark:${id}`;
+
+/**
+ * The marks a game's plugins put on a tile (`tileMarks`), by id, laid out at `at` on a tile `inner` across: each a badge
+ *  in its lower left as the camera sees it, the next beside it, as many as a square tile has on the 2D map. A row of them, the lower half
+ *  of their block, fits in the circle, as the yields' does, so it's on its own tile however the camera's turned.
+ */
+export const laidMarks = (
+  at: LaidYields['at'],
+  ids: readonly string[],
+  inner: number
+): LaidYields => ({
+  at,
+  size: inner * MARK_SIZE,
+  slots: ids.slice(0, MARKS).map((id, index) => ({
+    _: markName(id),
+    right: index + 0.5 - MARKS / 2,
+    up: -0.5,
+    scale: 1,
+  })),
+});
 
 /**
  * Every token and digit of `squares`, laid out already, as the stage draws them: its `names` in order, whichever

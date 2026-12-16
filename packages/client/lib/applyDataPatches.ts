@@ -50,8 +50,8 @@ export type DataPatchCallbacks = {
 
 /**
  * Applies `patches` to `objectMap` in order. An add or update sets the whole id, or with `index` the path inside it,
- * then copies its side-table of objects in. One without a `hierarchy` is skipped whole, side-table included. The
- * worker never removes an id: objects nothing reaches any more are pruned (`pruneObjectMap`).
+ * then copies its side-table of objects in. One without a `hierarchy` is skipped whole, side-table included; at a path,
+ * 0, `false`, an empty string and `null` are values like any other. The worker never removes an id: objects nothing reaches any more are pruned (`pruneObjectMap`).
  */
 export const applyDataPatches = (
   objectMap: ObjectMap,
@@ -60,7 +60,7 @@ export const applyDataPatches = (
 ): void =>
   patches.forEach((patch) =>
     Object.entries(patch).forEach(([key, { index, value }]) => {
-      if (!value!.hierarchy) {
+      if (index ? value!.hierarchy === undefined : !value!.hierarchy) {
         console.error('No hierarchy');
         console.error(value);
 

@@ -11,6 +11,7 @@ import { CityOpener, MapPortal } from './MapPortal';
 import MapRenderer from './MapRenderer';
 import { Size } from './lib/projection';
 import Transport from '@civ-clone/ui-client/Transport';
+import type { TileMarkLook } from '@civ-clone/ui-client/lib/tileMarkLook';
 import World from './components/World';
 import { UnitMarkerMode } from './components/Map/UnitMarker';
 import type { PluginLandmarkLooks } from '@civ-clone/ui-models-builtin/landmarks';
@@ -197,6 +198,10 @@ export type MapView3DDeps = {
   //  across, from its top left, and `version` says which drawing it is. Nothing for a yield with none. `artChanged`
   //  tells of these changing too.
   yieldDrawing?: (name: string) => YieldDrawing | null;
+  // What says how a game's plugins mark a tile (`tileMarks`), in order, each drawn as a yield's drawing is, or `null`
+  //  while none marks any, so the map needn't go through its tiles. Read for every
+  //  tile as any changes. Left out, none.
+  tileMarks?: () => ((tile: Tile) => readonly TileMarkLook[]) | null;
   artChanged?: (changed: () => void) => () => void;
 };
 

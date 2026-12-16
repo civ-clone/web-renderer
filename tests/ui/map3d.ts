@@ -2615,6 +2615,65 @@ chooseMapTileset('square', '');
       1
     );
 
+    // What a plugin marks a tile with (`tileMarks`, #2112): there with the yields hidden, beside them with them shown, and
+    //  the stage draws each as the plugin says.
+    {
+      const draw = (): void => {},
+        seen = given!.world
+          .tiles()
+          .find(({ terrain }) => terrain._ !== 'Unknown')!;
+      let drawingOf: ((name: string) => unknown) | undefined;
+
+      yieldsSet.splice(0);
+
+      const marked = new MapView3D(
+          {
+            ...given!,
+            tileMarks: () => (tile) =>
+              tile.x === seen.x && tile.y === seen.y
+                ? [{ id: 'iron', draw }]
+                : [],
+          },
+          (_, options) => {
+            drawingOf = options.yieldDrawing;
+
+            return fakeStage();
+          }
+        ),
+        namesSet = (): string[][] =>
+          yieldsSet.splice(0).map((mesh) => mesh?.names ?? []);
+
+      marked.flush();
+
+      const hidden = namesSet(),
+        drawn = drawingOf?.('mark:iron') as { draw: unknown } | null;
+
+      marked.toggleYields();
+      marked.flush();
+
+      const shown = namesSet();
+
+      marked.toggleYields();
+      marked.flush();
+
+      const hiddenAgain = namesSet();
+
+      marked.dispose();
+
+      expect(
+        "a plugin's mark on a tile is drawn with the yields hidden or shown",
+        [
+          hidden,
+          drawn?.draw === draw,
+          shown.length,
+          shown[0]?.includes('mark:iron'),
+          (shown[0]?.length ?? 0) > 1,
+          hiddenAgain,
+        ],
+        [[['mark:iron']], true, 1, true, true, [['mark:iron']]]
+      );
+    }
+
     // The page's art changed (an import, or other art chosen): the yields' icons drawn again from it. Listened to only
     //  while there's a map.
     {
@@ -11080,12 +11139,13 @@ chooseMapTileset('square', '');
     );
 
   expect(
-    'map3d.js bundles three.js, its own code, the built-in model set, the emitter, and from the rest only the factory’s name, reduced motion, which unit a square shows, the shared gestures, the yields’ layout, the icons drawn in code, who holds each square (#1975), the city map’s zones (#1976) and which improvements are promotions, none with state of its own',
+    'map3d.js bundles three.js, its own code, the built-in model set, the emitter, and from the rest only the factory’s name, reduced motion, which unit a square shows, the shared gestures, the yields’ layout, the icons drawn in code, who holds each square (#1975), the city map’s zones (#1976), which improvements are promotions and how a tile’s mark looks, none with state of its own',
     others.sort(),
     [
       'packages/client/lib/drawnIcons.ts',
       'packages/client/lib/instanceOf.ts',
       'packages/client/lib/promotions.ts',
+      'packages/client/lib/tileMarkLook.ts',
       'packages/client/lib/yieldMap.ts',
       'packages/map/MapView3DFactory.ts',
       'packages/map/lib/reducedMotion.ts',
