@@ -28,6 +28,7 @@ import {
 } from '@civ-clone/ui-map/lib/mapLayers';
 import { Map as MapLayer } from '@civ-clone/ui-map/components/Map';
 import Transport from '@civ-clone/ui-client/Transport';
+import TileMarks from '@civ-clone/ui-map/components/Map/TileMarks';
 import UnitMarker, {
   UnitMarkerMode,
   unitMarkerMode,
@@ -207,6 +208,8 @@ export class MapView2D implements MapRenderer {
           // Where one player's land meets another's (#1975): drawn only in a game whose cities claim land.
           [null, Borders],
           ['yields', Yields],
+          // What a game's plugins mark the tiles with (`tileMarks`): under the units and cities.
+          [null, TileMarks],
           // A pack whose cities are taller than their tile (Civ2's 64 × 48, #97) has its units drawn over them, so a
           //  unit in a city stands in front of it, as in Civ2; Civ1's box cities are drawn over their units.
           ...((tileset.cities.mode === 'styles'

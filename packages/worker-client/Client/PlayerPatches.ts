@@ -17,6 +17,7 @@ import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import Yield from '@civ-clone/core-yield/Yield';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
+import { instance as cityBuildRegistryInstance } from '@civ-clone/core-city-build/CityBuildRegistry';
 import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
 import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
 import { instance as playerTreasuryRegistryInstance } from '@civ-clone/core-treasury/PlayerTreasuryRegistry';
@@ -26,6 +27,7 @@ import Transport from '@civ-clone/core-data-client/Transport';
 import ActionsState, { diffActions } from './ActionsState';
 import { View } from './View';
 import type UnknownCity from '../UnknownObjects/City';
+import { contributedPlayerKeys, plainData } from '../contributions';
 import {
   actionKey,
   filterToReference,
@@ -78,6 +80,12 @@ export class PlayerPatches {
   #queuedTiles: Set<PlayerTile> = new Set();
   // The tiles a change of government queued, sent only if their yields changed (#488). See `governmentChanged`.
   #governmentTiles: Set<PlayerTile> = new Set();
+  // What the plugins have the player sent of themself, as it was last sent, by key (`Contribution.playerKeys`).
+  #playerKeysSent = new Map<string, string>();
+  // Whether the player has gone whole since, so each goes again (`playerSent`).
+  #playerKeysStale = false;
+  // Those that couldn't be worked out, each said once rather than with every patch: again once it can be.
+  #playerKeysFailed = new Set<string>();
   #transport: Transport<TransportDataMap>;
   // Whose units and cities are own, and what is known of each square, asked for on every use (#613).
   #view: () => View;
@@ -365,6 +373,7 @@ export class PlayerPatches {
   ): void {
     const player = this.#view().primary();
 
+    this.playerSent();
     this.#dataQueue[type](player.id(), () => {
       const standIn = this.#view().payload(true),
         filter = this.#dataFilter(localFilter);
@@ -505,11 +514,89 @@ export class PlayerPatches {
     }
   }
 
+  // The player has gone whole, what the plugins have them sent with it: what was last sent of that on its own says nothing
+  //  of what the frontend holds now, so it goes again with the next patch.
+  playerSent(): void {
+    this.#playerKeysStale = true;
+  }
+
+  // What the plugins have the player sent of themself, where it isn't as it was last sent: whatever is being sent may be
+  //  why, or anything done since the last patch. Where one has changed, what each city is building goes too: whether
+  //  it's held back may turn on it (a resource freed by a unit disbanded elsewhere), and nothing
+  //  else sends them. One that can't be worked out is logged, and the rest are sent.
+  #contributedKeys(): void {
+    const keys = contributedPlayerKeys();
+
+    if (keys.length === 0) {
+      return;
+    }
+
+    const player = this.#view().primary(),
+      provided = additionalDataRegistryInstance.getByType(Player),
+      again = this.#playerKeysStale;
+    let changed = false;
+
+    this.#playerKeysStale = false;
+    keys.forEach((key) => {
+      try {
+        const value = plainData(
+            provided
+              .find((additionalData) => additionalData.key() === key)
+              ?.data(player) ?? null
+          ),
+          sent = `${player.id()} ${JSON.stringify(value)}`,
+          last = this.#playerKeysSent.get(key);
+
+        this.#playerKeysFailed.delete(key);
+
+        if (last === sent && !again) {
+          return;
+        }
+
+        // Not the first time, when the cities' builds go as they are with the player or have gone already.
+        changed ||= last !== undefined && last !== sent;
+
+        this.#playerKeysSent.set(key, sent);
+        this.#dataQueue.update(
+          player.id(),
+          () =>
+            serialisePlayerPart(
+              this.#dataFilter,
+              player,
+              value,
+              filterToReferenceAllExcept()
+            ),
+          key
+        );
+      } catch (error) {
+        // Whatever the page has of it may be out of date by the time it can be.
+        this.#playerKeysSent.delete(key);
+
+        if (!this.#playerKeysFailed.has(key)) {
+          this.#playerKeysFailed.add(key);
+          console.error(`The player's ${key} couldn't be sent:`, error);
+        }
+      }
+    });
+
+    if (changed) {
+      cityRegistryInstance.getByPlayer(player).forEach((city) => {
+        try {
+          this.cityBuild(cityBuildRegistryInstance.getByCity(city));
+        } catch {
+          // One being founded, with no build yet: it goes whole once it has, and mustn't stop the rest of the patch.
+        }
+      });
+    }
+  }
+
   flush(): void {
     if (this.#holdingFlushes) {
       // The queue keeps accumulating, and the listener flushes it all in one go when the action is done.
       return;
     }
+
+    this.#contributedKeys();
 
     // Taken out of the queue before it is built, so it is emptied whether it goes or not: kept, what couldn't be sent
     //  would stop every later patch the same way (#470). A patch queued while these are built (by one of their value

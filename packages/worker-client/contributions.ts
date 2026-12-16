@@ -18,6 +18,7 @@ import type { NotificationTable } from './Client/notifications/NotificationConte
 import Notification from '@civ-clone/ui-protocol/Notification';
 import type UnitImprovement from '@civ-clone/core-unit-improvement/UnitImprovement';
 import UnitAction from '@civ-clone/core-unit/Action';
+import Tile from '@civ-clone/core-world/Tile';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import {
   CivilopediaValues,
@@ -43,6 +44,15 @@ export type ForeignValue =
 export type ForeignViewer = {
   seen(x: number, y: number): boolean;
   owns(player: Player): boolean;
+};
+
+/**
+ * Who is being sent some tiles (`Contribution.tilesChangedBy`): `knowsAs` says whether the copies they're sent are
+ *  `player`'s, so say what that player knows. So they are for the player, and for anyone watching through them: the
+ *  whole map's watcher, who `owns` nobody, and one watching several players, for the first of them alone.
+ */
+export type TileViewer = ForeignViewer & {
+  knowsAs(player: Player): boolean;
 };
 
 /**
@@ -144,7 +154,25 @@ export type Contribution = {
     City?: readonly string[];
     Unit?: readonly string[];
   };
+  /**
+   * What the plugin has the player sent of themself: keys of the player's own data (an `AdditionalData` of the plugin's
+   *  on `Player`), such as what they have of each resource. Compared with what was last sent as each patch goes, and
+   *  sent again if it differs, as what changes it can be anything, done by anyone, with what each of their cities is
+   *  building, which may turn on it. So each should be small, plain and quick to work out. Another player is sent a
+   *  stand-in, which has none of it; and one watching several players is kept up with the first's alone.
+   */
+  playerKeys?: readonly string[];
+  /**
+   * The engine events after which what a player is sent of some tiles has changed, and which tiles those are, for the
+   *  player looking (`viewer`): a deposit an advance of theirs shows, say. Each that they know goes again. What differs
+   *  from player to player goes in an `AdditionalData` on `PlayerTile`, which is given the player's own copy of the
+   *  tile: one on `Tile` is given the tile alone, and sends everyone the same.
+   */
+  tilesChangedBy?: [event: string, tiles: ChangedTiles][];
 };
+
+/** Which tiles have changed for `viewer`, given what the event was raised with. */
+export type ChangedTiles = (viewer: TileViewer, ...args: any[]) => Tile[];
 
 /** One of a plugin's Civilopedia entries. */
 export type CivilopediaItem = {
@@ -335,6 +363,25 @@ export const contribute = (name: string, given: Contribution): void => {
     ownerOnlyUnitKeys = Array.isArray(ownerOnlyUnit)
       ? Array.from(ownerOnlyUnit)
       : [],
+    playerKeys: unknown = given.playerKeys ?? [],
+    ownPlayerKeys = Array.isArray(playerKeys) ? Array.from(playerKeys) : [],
+    tilesChangedBy = [...(given.tilesChangedBy ?? [])].map(
+      (entry): [string, ChangedTiles] => {
+        const [event, tiles] = Array.isArray(entry) ? entry : [];
+
+        if (
+          typeof event !== 'string' ||
+          event === '' ||
+          typeof tiles !== 'function'
+        ) {
+          throw new TypeError(
+            `${name}'s changes to tiles must each be an event and which tiles it changes.`
+          );
+        }
+
+        return [event, tiles];
+      }
+    ),
     civilopedia = given.civilopedia,
     contribution: Contribution = {
       actionHandlers,
@@ -356,6 +403,8 @@ export const contribute = (name: string, given: Contribution): void => {
         City: Object.freeze(ownerOnlyKeys),
         Unit: Object.freeze(ownerOnlyUnitKeys),
       },
+      playerKeys: Object.freeze(ownPlayerKeys),
+      tilesChangedBy,
     },
     others = [...contributed.entries()],
     actions = actionHandlers.map(([action]) => action),
@@ -487,6 +536,13 @@ export const contribute = (name: string, given: Contribution): void => {
       );
     }
   });
+
+  if (
+    !Array.isArray(playerKeys) ||
+    ownPlayerKeys.some((key) => typeof key !== 'string' || key === '')
+  ) {
+    throw new TypeError(`${name} must name what a player is sent of themself.`);
+  }
 
   contributed.set(name, Object.freeze(contribution));
   narrowing = null;
@@ -662,5 +718,35 @@ export const contributedOwnerOnlyCityKeys = (): string[] => [
 export const contributedOwnerOnlyUnitKeys = (): string[] => [
   ...new Set(contributions().flatMap(({ ownerOnly }) => ownerOnly?.Unit ?? [])),
 ];
+
+/** What the plugins have a player sent of themself, by key (`Contribution.playerKeys`). */
+export const contributedPlayerKeys = (): string[] => [
+  ...new Set(contributions().flatMap(({ playerKeys }) => playerKeys ?? [])),
+];
+
+/**
+ * The plugins' events that change what a player is sent of some tiles (`Contribution.tilesChangedBy`). A plugin's failure
+ *  to say which is its own: none go again, and it's logged.
+ */
+export const contributedTileChanges = (): [string, ChangedTiles][] =>
+  [...contributed.entries()].flatMap(([name, { tilesChangedBy }]) =>
+    (tilesChangedBy ?? []).map(([event, tiles]): [string, ChangedTiles] => [
+      event,
+      (viewer, ...args) => {
+        try {
+          return [...tiles(viewer, ...args)].filter(
+            (tile) => tile instanceof Tile
+          );
+        } catch (error) {
+          console.error(
+            `${name} couldn't say which tiles '${event}' changes:`,
+            error
+          );
+
+          return [];
+        }
+      },
+    ])
+  );
 
 export default contribute;

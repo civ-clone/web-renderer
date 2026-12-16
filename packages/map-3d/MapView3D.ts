@@ -28,6 +28,7 @@ import { MapEvent, MapEventUnit } from '@civ-clone/ui-protocol/mapEvents';
 import {
   CityBannerImage,
   MapView3DDeps,
+  YieldDrawing,
 } from '@civ-clone/ui-map/MapView3DFactory';
 import MapPortal3D from './MapPortal3D';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
@@ -136,7 +137,14 @@ import { BorderBand, borderOf, mergedBorders } from './borders';
 import { Territories } from '@civ-clone/ui-map/lib/territory';
 import { BattleLight, battleLight, lightAt, litAgain } from './battleLights';
 import Minimap3D from './minimap/Minimap3D';
-import { LaidYields, innerOf, laidYields, yieldMesh } from './yields';
+import {
+  LaidYields,
+  innerOf,
+  laidMarks,
+  laidYields,
+  markName,
+  yieldMesh,
+} from './yields';
 import { BannerSite, bannerPlaces, bannerShows } from './banners';
 import idleSquares, {
   IDLE_DISTANCE,
@@ -769,6 +777,11 @@ export class MapView3D implements MapRenderer {
   // Whether the yields drawn are out of date (`#showYields`), and which are drawn: every square's (`all`), or those of
   //  the squares worked by the city the mouse rests on or whose screen is open, by key; or none (`null`).
   #yieldsStale = true;
+  // Whether the stage has any of them, or any of the marks a game's plugins put on tiles (`tileMarks`), drawn with them;
+  //  how each mark seen so far is drawn, by its name among the yields'; and what says a tile's.
+  #yieldsPlaced = false;
+  #markDrawings = new Map<string, YieldDrawing>();
+  #marksOf: NonNullable<MapView3DDeps['tileMarks']> = () => null;
   #yieldsDrawn: string | null = null;
   // Each square's yields laid out, by `x,y`, or nothing where it yields nothing, and the yields they're of: kept until
   //  its land changes or it yields something else (its city's figures, which change with the city).
@@ -860,7 +873,9 @@ export class MapView3D implements MapRenderer {
       ground: this.#land.ground(),
       grid: this.#land.layout.topologyId,
       yieldIcon: deps.yieldIcon,
-      yieldDrawing: deps.yieldDrawing,
+      // The marks are drawn as the yields are, each by its own name.
+      yieldDrawing: (name) =>
+        this.#markDrawings.get(name) ?? deps.yieldDrawing?.(name) ?? null,
     });
 
     // After the stage: one that can't be made leaves no minimap behind it.
@@ -921,6 +936,7 @@ export class MapView3D implements MapRenderer {
 
     this.#land.queueAll(...this.#focus());
     // How the unit awaiting orders is marked, and in what colour, as the page says now, before anything's marked.
+    this.#marksOf = deps.tileMarks ?? this.#marksOf;
     this.#markerMode = deps.unitMarker ?? ((): UnitMarkerMode => 'ring');
     this.#mode = this.#markerMode();
     this.#ringColourOf = (): string | undefined =>
@@ -5158,24 +5174,32 @@ export class MapView3D implements MapRenderer {
       drawing =
         only === null ? 'all' : only.size === 0 ? null : [...only].join(' ');
 
-    if (drawing === null) {
-      if (this.#yieldsDrawn !== null) {
-        this.#stage.setYields(null);
-        this.#yieldsDrawn = null;
-      }
-
-      return;
-    }
-
     if (!this.#yieldsStale && this.#yieldsDrawn === drawing) {
       return;
     }
 
-    const squares: LaidYields[] = [],
-      [cityX, cityY] = (this.#workedCity ?? '0,0').split(',').map(Number) as [
-        number,
-        number
-      ],
+    // Last in the mesh, so over the yields, as on the 2D map.
+    const marks = this.#laidMarks(),
+      squares: LaidYields[] = [];
+
+    this.#yieldsStale = false;
+    this.#yieldsDrawn = drawing;
+
+    if (drawing === null) {
+      if (marks.length > 0) {
+        this.#stage.setYields(yieldMesh(marks));
+      } else if (this.#yieldsPlaced) {
+        this.#stage.setYields(null);
+      }
+
+      this.#yieldsPlaced = marks.length > 0;
+
+      return;
+    }
+
+    const [cityX, cityY] = (this.#workedCity ?? '0,0')
+        .split(',')
+        .map(Number) as [number, number],
       hovered =
         only === null || this.#workedCity === null
           ? null
@@ -5218,9 +5242,42 @@ export class MapView3D implements MapRenderer {
       }
     });
 
-    this.#stage.setYields(yieldMesh(squares));
-    this.#yieldsStale = false;
-    this.#yieldsDrawn = drawing;
+    this.#stage.setYields(yieldMesh([...squares, ...marks]));
+    this.#yieldsPlaced = true;
+  }
+
+  // What a game's plugins mark each tile with (`tileMarks`), laid out: always there, whether or not the yields are.
+  //  While none marks any, the tiles aren't gone through: any tile patched brings this here, the yields shown or not.
+  #laidMarks(): LaidYields[] {
+    const marksFor = this.#marksOf();
+
+    if (marksFor === null) {
+      return [];
+    }
+
+    return this.world.tiles().flatMap((tile) => {
+      const looks = marksFor(tile);
+
+      if (looks.length === 0) {
+        return [];
+      }
+
+      looks.forEach(({ id, draw }) => {
+        if (!this.#markDrawings.has(markName(id))) {
+          this.#markDrawings.set(markName(id), { version: id, draw });
+        }
+      });
+
+      const [u, v] = this.#land.layout.centre(tile.x, tile.y);
+
+      return [
+        laidMarks(
+          [u, Math.max(0, this.#land.surfaceAt(u, v)), v],
+          looks.map(({ id }) => id),
+          this.#inner
+        ),
+      ];
+    });
   }
 
   // What's marked on the square `key` now, to tell when it changes.

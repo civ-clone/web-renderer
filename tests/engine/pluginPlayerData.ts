@@ -1,0 +1,373 @@
+// What a plugin has a player sent of themself (`Contribution.playerKeys`) and of the tiles they know
+//  (`tilesChangedBy`), as Strategic resources (#2112) does: a key goes with the next patch whenever it isn't as it was
+//  last sent, once, and again once the player has gone whole; the tiles an event changes go again to a player who knows
+//  them, each as that player may know it; and neither reaches anyone else. What a player's cities are building goes with
+//  a key that has changed, and a key's value can be 0 or nothing.
+
+// Must stay first: seeds `Math.random` before any engine module evaluates.
+import './lib/seed';
+import {
+  clearContributions,
+  contribute,
+} from '@civ-clone/ui-worker-client/contributions';
+import ActionsState from '@civ-clone/ui-worker-client/Client/ActionsState';
+import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
+import Player from '@civ-clone/core-player/Player';
+import PlayerPatches from '@civ-clone/ui-worker-client/Client/PlayerPatches';
+import PlayerTile from '@civ-clone/core-player-world/PlayerTile';
+import Tile from '@civ-clone/core-world/Tile';
+import applyDataPatches from '@civ-clone/ui-client/lib/applyDataPatches';
+import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
+import { instance as cityBuildRegistryInstance } from '@civ-clone/core-city-build/CityBuildRegistry';
+import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
+import { makeDataFilter } from '@civ-clone/ui-worker-client/Client/visibilityFilter';
+import { registerPatchEvents } from '@civ-clone/ui-worker-client/Client/events/patchEvents';
+import { stubView } from './lib/view';
+import { unknownPlayerOf } from '@civ-clone/ui-worker-client/Client/standIns';
+
+const failures: string[] = [];
+let checks = 0,
+  finished = false;
+
+const expect = (description: string, actual: unknown, expected: unknown) => {
+  checks++;
+
+  const [a, e] = [actual, expected].map((value) => JSON.stringify(value));
+
+  if (a !== e) {
+    failures.push(`${description}\n    expected: ${e}\n    actual:   ${a}`);
+  }
+};
+
+// A run that stops before it reports has checked nothing (#473).
+process.on('exit', (code: number): void => {
+  if (code === 0 && !finished) {
+    process.stderr.write(
+      'FAIL pluginPlayerData: stopped before the checks ran\n'
+    );
+    process.exitCode = 1;
+  }
+});
+
+const refused = (given: object): boolean => {
+    try {
+      contribute('@civ-clone/ui-refused', given as any);
+    } catch (error) {
+      return error instanceof TypeError;
+    }
+
+    return false;
+  },
+  us = new Player(),
+  them = new Player(),
+  held = new Map<Player, number>([
+    [us, 1],
+    [them, 7],
+  ]),
+  tile = new Tile(1, 2, {} as any, {} as any),
+  ourTile = new PlayerTile(tile, us),
+  theirTile = new PlayerTile(tile, them),
+  knowing = new Set<Player>();
+
+us.setCivilization({} as any);
+them.setCivilization({} as any);
+// A tile's terrain and yields are no matter here, and need a world.
+[ourTile, theirTile].forEach((playerTile) =>
+  Object.assign(playerTile, {
+    isCoast: () => false,
+    isLand: () => true,
+    isWater: () => false,
+    terrain: () => null,
+    yields: () => [],
+  })
+);
+
+additionalDataRegistryInstance.register(
+  new AdditionalData(Player, 'fixtureHeld', (player: Player) => ({
+    iron: held.get(player),
+  })),
+  new AdditionalData(Player, 'fixtureBroken', () => {
+    throw new Error('broken');
+  }),
+  // The player's own copy, so it can say whose it is.
+  new AdditionalData(PlayerTile, 'fixtureDeposit', (playerTile: PlayerTile) =>
+    knowing.has(playerTile.player()) ? 'iron' : null
+  )
+);
+
+const clientOf = (
+  player: Player,
+  playerTile: PlayerTile | null,
+  // Whom the view owns: the player alone, unless given.
+  owners?: Player[]
+) => {
+  const sent: any[] = [],
+    view = stubView(() => player, {
+      getByTile: (asked: unknown) => (asked === tile ? playerTile : null),
+      get: () => playerTile ?? {},
+    }),
+    patches = new PlayerPatches(
+      { send: (_: string, data: any[]) => sent.push(...data) } as any,
+      makeDataFilter(() => view, new ActionsState()),
+      new ActionsState(),
+      () => view
+    ),
+    listeners = new Map<string, ((...args: any[]) => void)[]>();
+
+  if (owners) {
+    view.owns = (owned) => owners.includes(owned);
+  }
+
+  registerPatchEvents(
+    {
+      on: (event: string, listener: any) =>
+        listeners.set(event, [...(listeners.get(event) ?? []), listener]),
+      off: () => {},
+    } as any,
+    {
+      view,
+      patches,
+      players: { entries: () => [] },
+      cities: {
+        getByTile: () => null,
+        getByPlayer: () => [],
+        entries: () => [],
+      },
+      units: { getByTile: () => [] },
+      automation: { automatedTurn: () => false },
+    } as any
+  );
+
+  return {
+    patches,
+    raise: (event: string, ...args: unknown[]) =>
+      listeners.get(event)?.forEach((listener) => listener(...args)),
+    // Every key of the player's sent on its own, and each deposit sent of a tile, since it was last asked.
+    sent: () => {
+      patches.flush();
+
+      return sent
+        .splice(0)
+        .flatMap((patch) =>
+          Object.entries(patch as Record<string, any>).flatMap(
+            ([id, { index, value }]) =>
+              id === player.id()
+                ? [[index, value.hierarchy]]
+                : Object.values(value?.objects ?? {}).flatMap((object: any) =>
+                    'fixtureDeposit' in object
+                      ? [['deposit', object.fixtureDeposit]]
+                      : []
+                  )
+          )
+        );
+    },
+  };
+};
+
+(() => {
+  expect(
+    'a key that is no name, and a change without its event or its tiles, are refused',
+    [
+      refused({ playerKeys: 'held' }),
+      refused({ playerKeys: [''] }),
+      refused({ tilesChangedBy: [['fixture:shown']] }),
+      refused({ tilesChangedBy: [['', () => []]] }),
+    ],
+    [true, true, true, true]
+  );
+
+  // Before any plugin: nothing of the player goes on its own.
+  expect('with no plugin, no key goes', clientOf(us, ourTile).sent(), []);
+
+  contribute('@civ-clone/ui-fixture', {
+    playerKeys: ['fixtureHeld', 'fixtureBroken'],
+    tilesChangedBy: [
+      [
+        'fixture:shown',
+        (viewer, player: Player) =>
+          viewer.knowsAs(player) && viewer.seen(1, 2) ? [tile] : [],
+      ],
+      // Nothing that isn't a tile is sent, or stops the game.
+      ['fixture:shown', () => [{}, null] as any],
+      [
+        'fixture:shown',
+        () => {
+          throw new Error('broken');
+        },
+      ],
+    ],
+  });
+
+  const { error } = console;
+  let logged = 0;
+
+  console.error = () => logged++;
+
+  try {
+    const ours = clientOf(us, ourTile),
+      theirs = clientOf(them, theirTile),
+      blind = clientOf(us, null),
+      // The whole map's watcher owns nobody, and is sent one player's copies (`worldView`).
+      watcher = clientOf(us, ourTile, []);
+
+    expect(
+      'a key goes with the first patch, though another fails',
+      [ours.sent(), logged > 0],
+      [[['fixtureHeld', { iron: 1 }]], true]
+    );
+    expect('and not again as it is', ours.sent(), []);
+    held.set(us, 2);
+    expect('it goes again once it changes, whatever changed it', ours.sent(), [
+      ['fixtureHeld', { iron: 2 }],
+    ]);
+    ours.patches.playerSent();
+    expect('and once the player has gone whole', ours.sent(), [
+      ['fixtureHeld', { iron: 2 }],
+    ]);
+    expect('each player is sent their own', theirs.sent(), [
+      ['fixtureHeld', { iron: 7 }],
+    ]);
+    expect(
+      'the stand-in another player is sent has none of it',
+      JSON.stringify(
+        (unknownPlayerOf(them) as any).toPlainObject((object: any) => object)
+      ).includes('fixtureHeld'),
+      false
+    );
+
+    blind.sent();
+    watcher.sent();
+    knowing.add(us);
+    [ours, theirs, blind, watcher].forEach((client) =>
+      client.raise('fixture:shown', us)
+    );
+    expect(
+      'the tiles an event changes go again to the player it changes them for, who knows them, and to who watches through them',
+      [ours.sent(), theirs.sent(), blind.sent(), watcher.sent()],
+      [[['deposit', 'iron']], [], [], [['deposit', 'iron']]]
+    );
+    theirs.patches.tile(tile);
+    expect(
+      'and the same tile sent to another says only what they may know',
+      theirs.sent(),
+      [['deposit', null]]
+    );
+
+    // Watching several players, the tiles say what the first of them knows (`unionView`).
+    const several = clientOf(us, ourTile, [us, them]);
+
+    several.sent();
+    several.raise('fixture:shown', them);
+
+    const forTheOther = several.sent();
+
+    several.raise('fixture:shown', us);
+    expect(
+      "watching several, what one but the first learns changes none of the tiles they're sent",
+      [forTheOther, several.sent()],
+      [[], [['deposit', 'iron']]]
+    );
+
+    const before = logged;
+
+    ours.sent();
+    ours.sent();
+    expect("a key that can't be worked out is logged once", logged, before);
+
+    // What a city builds may turn on what its player has: it goes with a change, and not without one.
+    const { getByPlayer } = cityRegistryInstance,
+      { getByCity } = cityBuildRegistryInstance,
+      builds: unknown[] = [],
+      city = {},
+      // Being founded: no build yet, which mustn't stop the rest.
+      founded = {};
+
+    cityRegistryInstance.getByPlayer = () => [founded, city] as any;
+    cityBuildRegistryInstance.getByCity = (of: unknown) => {
+      if (of === founded) {
+        throw new TypeError('no build');
+      }
+
+      return of as any;
+    };
+    ours.patches.cityBuild = (build) => {
+      builds.push(build);
+    };
+
+    const buildsSent = () => {
+      ours.patches.flush();
+
+      return builds.splice(0).length;
+    };
+
+    try {
+      const unchanged = buildsSent(),
+        fresh = clientOf(us, ourTile);
+      let first = 0;
+
+      fresh.patches.cityBuild = () => {
+        first++;
+      };
+      fresh.patches.flush();
+
+      ours.patches.playerSent();
+
+      const whole = buildsSent();
+
+      held.set(us, 3);
+
+      const changed = buildsSent();
+
+      ours.patches.playerSent();
+      held.set(us, 4);
+
+      expect(
+        "each city's build goes as a key changes, the player gone whole or not, and only then: not with the first of it",
+        [unchanged, first, whole, changed, buildsSent(), buildsSent()],
+        [0, 0, 0, 1, 1, 0]
+      );
+    } finally {
+      cityRegistryInstance.getByPlayer = getByPlayer;
+      cityBuildRegistryInstance.getByCity = getByCity;
+    }
+  } finally {
+    console.error = error;
+    clearContributions();
+  }
+
+  const objectMap = { hierarchy: {}, objects: { us: { count: 5 } } } as any;
+
+  expect(
+    'the page takes a key sent as 0, or as nothing, and skips one sent without a value',
+    [0, 3, null, false, '', 4, undefined].map((hierarchy) => {
+      const { error } = console;
+
+      console.error = () => {};
+
+      try {
+        applyDataPatches(
+          objectMap,
+          [
+            { us: { index: 'count', value: { hierarchy, objects: {} } } },
+          ] as any,
+          { changed: () => {} }
+        );
+      } finally {
+        console.error = error;
+      }
+
+      return objectMap.objects.us.count;
+    }),
+    [0, 3, null, false, '', 4, 4]
+  );
+
+  finished = true;
+
+  if (failures.length > 0) {
+    process.stderr.write(`FAIL pluginPlayerData\n${failures.join('\n')}\n`);
+    process.exit(1);
+  }
+
+  process.stdout.write(`PASS pluginPlayerData (${checks} checks)\n`);
+  process.exit(0);
+})();

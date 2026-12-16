@@ -42,7 +42,7 @@ importers:
         version: 0.1.3
       '@civ-clone/base-leonardos-workshop':
         specifier: github:civ-clone/plugin-upgrades#b216f4272309e4fe0de1b700a8636079e941fd96&path:/packages/base-leonardos-workshop
-        version: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/b216f4272309e4fe0de1b700a8636079e941fd96#path:/packages/base-leonardos-workshop(@civ-clone/base-science-advance-automobile@0.1.0)(@civ-clone/base-science-advance-invention@0.1.0)(@civ-clone/base-unit-improvement-veteran@0.2.1(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.36)(@civ-clone/core-yield@0.1.6)))(@civ-clone/base-unit-upgrade@0.2.1)(@civ-clone/base-wonder-leonardosworkshop@0.1.0)(@civ-clone/base-wonder@0.1.4)(@civ-clone/core-city-build@0.1.28)(@civ-clone/core-city@0.1.28)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-requirement@0.1.3)(@civ-clone/core-rule@0.1.13)(@civ-clone/core-science@0.1.11)(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.36)(@civ-clone/core-yield@0.1.6))(@civ-clone/core-unit@0.1.36)
+        version: https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/b216f4272309e4fe0de1b700a8636079e941fd96#path:/packages/base-leonardos-workshop(@civ-clone/base-science-advance-automobile@0.1.0)(@civ-clone/base-science-advance-invention@0.1.0)(@civ-clone/base-unit-improvement-veteran@0.2.1(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.36)(@civ-clone/core-yield@0.1.6)))(@civ-clone/base-unit-upgrade@0.2.2)(@civ-clone/base-wonder-leonardosworkshop@0.1.0)(@civ-clone/base-wonder@0.1.4)(@civ-clone/core-city-build@0.1.28)(@civ-clone/core-city@0.1.28)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-requirement@0.1.3)(@civ-clone/core-rule@0.1.13)(@civ-clone/core-science@0.1.11)(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.36)(@civ-clone/core-yield@0.1.6))(@civ-clone/core-unit@0.1.36)
       '@civ-clone/base-natural-wonder-greatbarrierreef':
         specifier: github:civ-clone/plugin-natural-wonders#8c58959395a5478ee9748123dfad023119c8863e&path:/packages/base-natural-wonder-greatbarrierreef
         version: https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/8c58959395a5478ee9748123dfad023119c8863e#path:/packages/base-natural-wonder-greatbarrierreef(@civ-clone/base-terrain-ocean@0.1.0)(@civ-clone/base-terrain-yield-food@0.1.0)(@civ-clone/base-terrain-yield-production@0.1.0)(@civ-clone/base-terrain-yield-trade@0.1.0)(@civ-clone/core-game@0.1.20)(@civ-clone/core-natural-wonder@https://codeload.github.com/civ-clone/plugin-natural-wonders/tar.gz/8c58959395a5478ee9748123dfad023119c8863e#path:/packages/core-natural-wonder(@civ-clone/base-civilization-barbarian@0.1.1)(@civ-clone/base-global-warming@0.1.0)(@civ-clone/core-data-object@0.1.20)(@civ-clone/core-game@0.1.20)(@civ-clone/core-goody-hut@0.1.7)(@civ-clone/core-player-world@0.1.14)(@civ-clone/core-player@0.1.10)(@civ-clone/core-registry@0.1.6)(@civ-clone/core-rule@0.1.13)(@civ-clone/core-terrain-feature@0.1.5)(@civ-clone/core-terrain@0.1.4)(@civ-clone/core-tile-improvement@0.1.6)(@civ-clone/core-world-generator@0.1.11)(@civ-clone/core-world@0.1.27)(@civ-clone/core-yield@0.1.6))
@@ -2785,8 +2785,8 @@ packages:
   '@civ-clone/base-unit-type-worker@0.1.0':
     resolution: {integrity: sha512-JXbhNicdFLpDZH6CgGgiPD09r4v2uuMtWEPxZL76hSInoCH8TYuzhCGplKMICQpAoAkNIuRQg7+hrOgyW0xkfw==}
 
-  '@civ-clone/base-unit-upgrade@0.2.1':
-    resolution: {integrity: sha512-QlTp/mcF8xGHy0kXU4xyxKn52k2xIdnEiI9SnRfOma5GONn27wDyUMRTQpd2cQEyevtUUeXizWgMq3s8XKy+Cw==}
+  '@civ-clone/base-unit-upgrade@0.2.2':
+    resolution: {integrity: sha512-9v2PXelm0Y7RfIT/dPHlReCjI9IYXxhhoPV24u97m8uMC85VCKQ+v7M3S1w5CULnCMKuU2/PmuFTB11QyS01HQ==}
 
   '@civ-clone/base-unit-veteran-promotion@0.2.0':
     resolution: {integrity: sha512-Gq1LRE2NLHBhW+8VJrDjstOgOA9+m8RZ8TB24gZbFKxXuTxOquAzjWFKxPs0tqOZytConrwLnGjkqbBniqVhgg==}
@@ -5259,12 +5259,12 @@ snapshots:
       '@civ-clone/core-civilization': 0.1.9
       '@civ-clone/core-data-object': 0.1.20
 
-  '@civ-clone/base-leonardos-workshop@https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/b216f4272309e4fe0de1b700a8636079e941fd96#path:/packages/base-leonardos-workshop(@civ-clone/base-science-advance-automobile@0.1.0)(@civ-clone/base-science-advance-invention@0.1.0)(@civ-clone/base-unit-improvement-veteran@0.2.1(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.36)(@civ-clone/core-yield@0.1.6)))(@civ-clone/base-unit-upgrade@0.2.1)(@civ-clone/base-wonder-leonardosworkshop@0.1.0)(@civ-clone/base-wonder@0.1.4)(@civ-clone/core-city-build@0.1.28)(@civ-clone/core-city@0.1.28)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-requirement@0.1.3)(@civ-clone/core-rule@0.1.13)(@civ-clone/core-science@0.1.11)(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.36)(@civ-clone/core-yield@0.1.6))(@civ-clone/core-unit@0.1.36)':
+  '@civ-clone/base-leonardos-workshop@https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/b216f4272309e4fe0de1b700a8636079e941fd96#path:/packages/base-leonardos-workshop(@civ-clone/base-science-advance-automobile@0.1.0)(@civ-clone/base-science-advance-invention@0.1.0)(@civ-clone/base-unit-improvement-veteran@0.2.1(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.36)(@civ-clone/core-yield@0.1.6)))(@civ-clone/base-unit-upgrade@0.2.2)(@civ-clone/base-wonder-leonardosworkshop@0.1.0)(@civ-clone/base-wonder@0.1.4)(@civ-clone/core-city-build@0.1.28)(@civ-clone/core-city@0.1.28)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-requirement@0.1.3)(@civ-clone/core-rule@0.1.13)(@civ-clone/core-science@0.1.11)(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.36)(@civ-clone/core-yield@0.1.6))(@civ-clone/core-unit@0.1.36)':
     dependencies:
       '@civ-clone/base-science-advance-automobile': 0.1.0
       '@civ-clone/base-science-advance-invention': 0.1.0
       '@civ-clone/base-unit-improvement-veteran': 0.2.1(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.36)(@civ-clone/core-yield@0.1.6))
-      '@civ-clone/base-unit-upgrade': 0.2.1
+      '@civ-clone/base-unit-upgrade': 0.2.2
       '@civ-clone/base-wonder': 0.1.4
       '@civ-clone/base-wonder-leonardosworkshop': 0.1.0
       '@civ-clone/core-city': 0.1.28
@@ -7143,7 +7143,7 @@ snapshots:
     dependencies:
       '@civ-clone/base-unit-type-land': 0.1.0
 
-  '@civ-clone/base-unit-upgrade@0.2.1':
+  '@civ-clone/base-unit-upgrade@0.2.2':
     dependencies:
       '@civ-clone/base-unit-role': 0.1.1
       '@civ-clone/base-wonder': 0.1.4
@@ -9441,7 +9441,7 @@ snapshots:
       '@civ-clone/base-unit-type-land': 0.1.0
       '@civ-clone/base-unit-type-naval': 0.1.0
       '@civ-clone/base-unit-type-naval-transport': 0.1.3
-      '@civ-clone/base-unit-upgrade': 0.2.1
+      '@civ-clone/base-unit-upgrade': 0.2.2
       '@civ-clone/base-unit-veteran-promotion': 0.2.0(@civ-clone/core-yield@0.1.6)
       '@civ-clone/base-unit-warrior': 0.1.0
       '@civ-clone/base-unit-yield': 0.1.1
@@ -10105,7 +10105,7 @@ snapshots:
 
   '@civ-clone/leonardos-workshop@https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/b216f4272309e4fe0de1b700a8636079e941fd96#path:/packages/leonardos-workshop(686144be7f2e12398d0dc5599aa76cc6)':
     dependencies:
-      '@civ-clone/base-leonardos-workshop': https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/b216f4272309e4fe0de1b700a8636079e941fd96#path:/packages/base-leonardos-workshop(@civ-clone/base-science-advance-automobile@0.1.0)(@civ-clone/base-science-advance-invention@0.1.0)(@civ-clone/base-unit-improvement-veteran@0.2.1(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.36)(@civ-clone/core-yield@0.1.6)))(@civ-clone/base-unit-upgrade@0.2.1)(@civ-clone/base-wonder-leonardosworkshop@0.1.0)(@civ-clone/base-wonder@0.1.4)(@civ-clone/core-city-build@0.1.28)(@civ-clone/core-city@0.1.28)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-requirement@0.1.3)(@civ-clone/core-rule@0.1.13)(@civ-clone/core-science@0.1.11)(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.36)(@civ-clone/core-yield@0.1.6))(@civ-clone/core-unit@0.1.36)
+      '@civ-clone/base-leonardos-workshop': https://codeload.github.com/civ-clone/plugin-upgrades/tar.gz/b216f4272309e4fe0de1b700a8636079e941fd96#path:/packages/base-leonardos-workshop(@civ-clone/base-science-advance-automobile@0.1.0)(@civ-clone/base-science-advance-invention@0.1.0)(@civ-clone/base-unit-improvement-veteran@0.2.1(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.36)(@civ-clone/core-yield@0.1.6)))(@civ-clone/base-unit-upgrade@0.2.2)(@civ-clone/base-wonder-leonardosworkshop@0.1.0)(@civ-clone/base-wonder@0.1.4)(@civ-clone/core-city-build@0.1.28)(@civ-clone/core-city@0.1.28)(@civ-clone/core-game@0.1.20)(@civ-clone/core-player@0.1.10)(@civ-clone/core-requirement@0.1.3)(@civ-clone/core-rule@0.1.13)(@civ-clone/core-science@0.1.11)(@civ-clone/core-unit-promotion@0.1.2(@civ-clone/core-rule@0.1.13)(@civ-clone/core-unit-improvement@0.1.3)(@civ-clone/core-unit@0.1.36)(@civ-clone/core-yield@0.1.6))(@civ-clone/core-unit@0.1.36)
       '@civ-clone/core-game': 0.1.20
 
   '@civ-clone/library-city@0.1.5':

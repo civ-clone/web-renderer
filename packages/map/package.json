@@ -50,7 +50,8 @@
     "./MapView3DFactory": "./MapView3DFactory.ts",
     "./lib/landmarkLooks": "./lib/landmarkLooks.ts",
     "./lib/improvementLooks": "./lib/improvementLooks.ts",
-    "./lib/naturalWonderLooks": "./lib/naturalWonderLooks.ts"
+    "./lib/naturalWonderLooks": "./lib/naturalWonderLooks.ts",
+    "./components/Map/TileMarks": "./components/Map/TileMarks.ts"
   },
   "peerDependencies": {
     "@civ-clone/core-registry": "^0.1.6",

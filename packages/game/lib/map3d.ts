@@ -51,7 +51,13 @@ import {
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
 import { unitStatus } from '@civ-clone/ui-assets/lib/renderUnit';
 import { hasUnitMarks, unitMarksFor } from '@civ-clone/ui-client/lib/unitMarks';
-import { Unit } from '@civ-clone/ui-protocol/types';
+import { TileMarkLook } from '@civ-clone/ui-client/lib/tileMarkLook';
+import {
+  hasTileMarks,
+  tileMarks,
+  tileMarksFor,
+} from '@civ-clone/ui-client/lib/tileMarks';
+import { Tile, Unit } from '@civ-clone/ui-protocol/types';
 import { yieldDrawing, yieldKinds } from '@civ-clone/ui-assets/lib/yieldKinds';
 import {
   getPreloadedImage,
@@ -557,12 +563,17 @@ export const makeMapView = (
       yieldIcon: yieldIconFrom(tileset),
       // A plugin's yield drawn in code (#1463), drawn again as one's registered or its game is left.
       yieldDrawing,
+      // What the game's plugins mark a tile with, if they mark any.
+      tileMarks: (): ((tile: Tile) => readonly TileMarkLook[]) | null =>
+        hasTileMarks() ? tileMarksFor : null,
       artChanged: (changed: () => void): (() => void) => {
         const stopImages = onPreloadedImagesChanged(changed),
-          stopYields = yieldKinds.onChange(changed);
+          stopYields = yieldKinds.onChange(changed),
+          stopMarks = tileMarks.onChange(changed);
 
         return (): void => {
           stopImages();
+          stopMarks();
           stopYields();
         };
       },
