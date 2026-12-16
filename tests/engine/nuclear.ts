@@ -39,6 +39,7 @@ import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-
 import { instance as tileImprovementRegistryInstance } from '@civ-clone/core-tile-improvement/TileImprovementRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
 import { instance as wonderRegistryInstance } from '@civ-clone/core-wonder/WonderRegistry';
+import { actionHandled, sendAction } from './lib/sendAction';
 
 let humanPlayer: Player | null = null,
   humanClient: DataTransferClient | null = null,
@@ -87,14 +88,12 @@ const playerTileOf = (tile: Tile) => {
 };
 
 const unitAction = (unit: Unit, name: string, target: Tile): Promise<void> =>
-  Promise.resolve(
-    actionHandler!({
-      name: 'ActiveUnit',
-      id: unit.id(),
-      unitAction: name,
-      target: playerTileOf(target).id(),
-    })
-  ).then(settle);
+  sendAction(actionHandler!, {
+    name: 'ActiveUnit',
+    id: unit.id(),
+    unitAction: name,
+    target: playerTileOf(target).id(),
+  }).then(settle);
 
 // The tile `dx`, `dy` from `tile`, wrapping east-west.
 const offset = (tile: Tile, dx: number, dy: number): Tile => {
@@ -425,6 +424,12 @@ const transport = {
     };
   },
   send: (channel: string, data: any): void => {
+    if (channel === 'actionHandled') {
+      actionHandled(data);
+
+      return;
+    }
+
     if (channel === 'gameDataPatch') {
       patches.push(JSON.parse(JSON.stringify(data)));
 

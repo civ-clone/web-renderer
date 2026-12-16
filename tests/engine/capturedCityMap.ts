@@ -37,6 +37,7 @@ import { instance as playerRegistryInstance } from '@civ-clone/core-player/Playe
 import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
 import { unknownPlayerOf } from '@civ-clone/ui-worker-client/Client/standIns';
+import { actionHandled, sendAction } from './lib/sendAction';
 
 let started = false,
   checks = 0,
@@ -126,17 +127,15 @@ const run = async (): Promise<void> => {
     fail('the human player has no Settlers to start with');
   }
 
-  await Promise.resolve(
-    actionHandler!({
-      name: 'ActiveUnit',
-      id: founder.id(),
-      unitAction: 'FoundCity',
-      target: playerWorldRegistryInstance
-        .getByPlayer(humanPlayer!)
-        .getByTile(founder.tile())!
-        .id(),
-    })
-  ).then(settle);
+  await sendAction(actionHandler!, {
+    name: 'ActiveUnit',
+    id: founder.id(),
+    unitAction: 'FoundCity',
+    target: playerWorldRegistryInstance
+      .getByPlayer(humanPlayer!)
+      .getByTile(founder.tile())!
+      .id(),
+  }).then(settle);
 
   const [capital] = cityRegistryInstance.getByPlayer(humanPlayer!);
 
@@ -286,13 +285,11 @@ const run = async (): Promise<void> => {
 
   // Our choice, through the action the page sends, which only a city with nothing to build offers: at our price.
   //  The Production box reads the build's cost; the item carries its own.
-  await Promise.resolve(
-    actionHandler!({
-      name: 'CityBuild',
-      id: takenBuild.id(),
-      chosen: 'Warrior',
-    })
-  ).then(settle);
+  await sendAction(actionHandler!, {
+    name: 'CityBuild',
+    id: takenBuild.id(),
+    chosen: 'Warrior',
+  }).then(settle);
   await flush();
 
   check(
@@ -335,6 +332,12 @@ const transport = {
     };
   },
   send: (channel: string, data: any): void => {
+    if (channel === 'actionHandled') {
+      actionHandled(data);
+
+      return;
+    }
+
     if (channel === 'chooseFromList') {
       const meta = data as ChoiceMeta<any>,
         respond = pendingChoice;

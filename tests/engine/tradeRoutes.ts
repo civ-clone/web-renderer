@@ -37,6 +37,7 @@ import { instance as tradeRouteRegistryInstance } from '@civ-clone/core-city/Tra
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
 import { goods } from '@civ-clone/civ1-unit/Rules/Unit/tradeRouteEstablished';
 import { reconstituteData } from '@civ-clone/core-data-client/reconstituteData';
+import { actionHandled, sendAction } from './lib/sendAction';
 
 let started = false,
   humanPlayer: Player | null = null,
@@ -44,8 +45,6 @@ let started = false,
   helper: SimpleAIClient | null = null,
   actionHandler: ((action: any) => unknown) | null = null,
   pendingChoice: ((value: any) => void) | null = null,
-  // Told of the next action the client has dealt with, while one is being waited for.
-  onActionHandled: ((handled: any) => void) | null = null,
   // The latest `tradeRoutes` the UI has been sent for each city, by its id.
   routesSent: { [id: string]: any } = {},
   // The latest value the UI has been sent for each `BuildProgress`, by its id.
@@ -85,9 +84,6 @@ const collectRoutes = (value: any): void => {
   Object.values(value).forEach(collectRoutes);
 };
 
-// Sends an action as the UI does, and waits for the client to say it has been handled, which it does once the patch with
-//  what the action changed has gone. The `action` channel answers nothing, and an action can take longer than any fixed
-//  wait: one of 50ms missed the patch about 1 run in 20 (#2102).
 const unitAction = (unit: Unit, name: string, target: Tile): Promise<void> => {
   const playerTile = playerWorldRegistryInstance
     .getByPlayer(humanPlayer!)
@@ -97,28 +93,11 @@ const unitAction = (unit: Unit, name: string, target: Tile): Promise<void> => {
     fail(`the player has not seen the tile ${unit.id()} is heading for`);
   }
 
-  return new Promise<void>((resolve) => {
-    const overdue = setTimeout(
-      () => fail(`the client never said it had handled ${name}`),
-      30000
-    );
-
-    onActionHandled = (handled) => {
-      if (handled.id !== unit.id() || handled.unitAction !== name) {
-        return;
-      }
-
-      onActionHandled = null;
-      clearTimeout(overdue);
-      resolve();
-    };
-
-    actionHandler!({
-      name: 'ActiveUnit',
-      id: unit.id(),
-      unitAction: name,
-      target: playerTile!.id(),
-    });
+  return sendAction(actionHandler!, {
+    name: 'ActiveUnit',
+    id: unit.id(),
+    unitAction: name,
+    target: playerTile!.id(),
   }).then(settle);
 };
 
@@ -372,7 +351,7 @@ const transport = {
     }
 
     if (channel === 'actionHandled') {
-      onActionHandled?.(data);
+      actionHandled(data);
 
       return;
     }

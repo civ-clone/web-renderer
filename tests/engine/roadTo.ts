@@ -29,6 +29,7 @@ import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-
 import { instance as strategyNoteRegistryInstance } from '@civ-clone/core-strategy/StrategyNoteRegistry';
 import { instance as tileImprovementRegistryInstance } from '@civ-clone/core-tile-improvement/TileImprovementRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
+import { actionHandled, sendAction } from './lib/sendAction';
 
 // More than the order can take: four squares to build on, each up to a turn to reach and several to build on in rough
 //  terrain.
@@ -113,14 +114,12 @@ const order = async (): Promise<void> => {
   for (const target of candidates) {
     playerWorld.register(target);
 
-    await Promise.resolve(
-      actionHandler!({
-        name: 'ActiveUnit',
-        id: worker.id(),
-        unitAction: 'RoadTo',
-        target: playerWorld.getByTile(target)!.id(),
-      })
-    ).then(settle);
+    await sendAction(actionHandler!, {
+      name: 'ActiveUnit',
+      id: worker.id(),
+      unitAction: 'RoadTo',
+      target: playerWorld.getByTile(target)!.id(),
+    }).then(settle);
 
     const started = note();
 
@@ -214,6 +213,12 @@ const transport = {
     return () => {};
   },
   send: (channel: string, data: any): void => {
+    if (channel === 'actionHandled') {
+      actionHandled(data);
+
+      return;
+    }
+
     if (channel === 'gameDataPatch') {
       // Round-trip, as `postMessage` would.
       patches.push(JSON.parse(JSON.stringify(data)));

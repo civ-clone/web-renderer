@@ -61,6 +61,7 @@ import { instance as playerResearchRegistryInstance } from '@civ-clone/core-scie
 import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
+import { actionHandled, sendAction } from './lib/sendAction';
 
 let humanPlayer: Player | null = null,
   humanClient: DataTransferClient | null = null,
@@ -199,13 +200,11 @@ const holdGrowth = (of: City): void => {
 
 // The player's choice of what `of` builds, as the page sends it.
 const choose = (chosen: string): Promise<unknown> =>
-  Promise.resolve(
-    actionHandler!({
-      name: 'ChangeProduction',
-      id: cityBuildRegistryInstance.getByCity(city!).id(),
-      chosen,
-    })
-  ).then(settle);
+  sendAction(actionHandler!, {
+    name: 'ChangeProduction',
+    id: cityBuildRegistryInstance.getByCity(city!).id(),
+    chosen,
+  }).then(settle);
 
 // Grows at the start of the human's next turn: the food stored is the cost.
 const growNextTurn = (of: City): void => {
@@ -243,17 +242,15 @@ const firstTurn = async (): Promise<void> => {
     fail('the human player has no Settlers to start with');
   }
 
-  await Promise.resolve(
-    actionHandler!({
-      name: 'ActiveUnit',
-      id: founder.id(),
-      unitAction: 'FoundCity',
-      target: playerWorldRegistryInstance
-        .getByPlayer(humanPlayer!)
-        .getByTile(founder.tile())!
-        .id(),
-    })
-  ).then(settle);
+  await sendAction(actionHandler!, {
+    name: 'ActiveUnit',
+    id: founder.id(),
+    unitAction: 'FoundCity',
+    target: playerWorldRegistryInstance
+      .getByPlayer(humanPlayer!)
+      .getByTile(founder.tile())!
+      .id(),
+  }).then(settle);
 
   [city] = cityRegistryInstance.getByPlayer(humanPlayer!);
 
@@ -756,6 +753,12 @@ const transport = {
     };
   },
   send: (channel: string, data: any): void => {
+    if (channel === 'actionHandled') {
+      actionHandled(data);
+
+      return;
+    }
+
     if (channel === 'cityBuildAvailable') {
       buildListSent = data;
 

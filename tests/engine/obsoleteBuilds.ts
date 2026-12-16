@@ -88,6 +88,7 @@ import { instance as playerTreasuryRegistryInstance } from '@civ-clone/core-trea
 import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
 import { instance as wonderRegistryInstance } from '@civ-clone/core-wonder/WonderRegistry';
+import { actionHandled, sendAction } from './lib/sendAction';
 
 const unticked = process.argv.includes('--unticked'),
   // Whether this run's builds are dropped as things happen.
@@ -246,16 +247,14 @@ const knows = (player: Player, Known: typeof Advance): boolean =>
   playerResearchRegistryInstance.getByPlayer(player).completed(Known);
 
 const sell = (city: City, improvementId: string): Promise<void> =>
-  Promise.resolve(
-    actionHandler!({
-      name: 'SellImprovement',
-      id: city.id(),
-      improvement: improvementId,
-      treasury: playerTreasuryRegistryInstance
-        .getByPlayerAndType(humanPlayer!, Gold)
-        .id(),
-    })
-  ).then(flush);
+  sendAction(actionHandler!, {
+    name: 'SellImprovement',
+    id: city.id(),
+    improvement: improvementId,
+    treasury: playerTreasuryRegistryInstance
+      .getByPlayerAndType(humanPlayer!, Gold)
+      .id(),
+  }).then(flush);
 
 // The ids of the rules the Can't build window is given for `Item` in `city`, or `null` while the city can build it.
 const refusedBy = (city: City, Item: { name: string }): string[] | null =>
@@ -281,17 +280,15 @@ const firstTurn = async (): Promise<void> => {
     fail('the human player has no Settlers to start with');
   }
 
-  await Promise.resolve(
-    actionHandler!({
-      name: 'ActiveUnit',
-      id: founder.id(),
-      unitAction: 'FoundCity',
-      target: playerWorldRegistryInstance
-        .getByPlayer(humanPlayer!)
-        .getByTile(founder.tile())!
-        .id(),
-    })
-  ).then(settle);
+  await sendAction(actionHandler!, {
+    name: 'ActiveUnit',
+    id: founder.id(),
+    unitAction: 'FoundCity',
+    target: playerWorldRegistryInstance
+      .getByPlayer(humanPlayer!)
+      .getByTile(founder.tile())!
+      .id(),
+  }).then(settle);
 
   const [capital] = cityRegistryInstance.getByPlayer(humanPlayer!);
 
@@ -602,6 +599,12 @@ const transport = {
     };
   },
   send: (channel: string, data: any): void => {
+    if (channel === 'actionHandled') {
+      actionHandled(data);
+
+      return;
+    }
+
     if (channel === 'chooseFromList') {
       const meta = data as ChoiceMeta<any>,
         respond = pendingChoice;
