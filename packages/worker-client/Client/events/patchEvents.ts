@@ -12,6 +12,7 @@ import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
 import Civilization from '@civ-clone/core-civilization/Civilization';
 import Engine from '@civ-clone/core-engine/Engine';
 import GoodyHut from '@civ-clone/core-goody-hut/GoodyHut';
+import InciteRevolt from '@civ-clone/base-unit-action-incite-revolt/InciteRevolt';
 import JoinCity from '@civ-clone/library-unit/Actions/JoinCity';
 import Player from '@civ-clone/core-player/Player';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
@@ -416,6 +417,29 @@ export const registerPatchEvents = (
     (city: City, player: Player, by: Player | null, destroyed: boolean) => {
       if (ctx.view.owns(player)) {
         ctx.cityNews.of(city).lost = { from: player, by, destroyed };
+      }
+    }
+  );
+
+  // The gold a captured city's loser gave up, told after the capture once the engine call is over (#1612). Its cause
+  //  says whether the city was incited to revolt, which a Civilization II plunder taken later (after a Palace escape)
+  //  still knows.
+  on(
+    'city:plundered',
+    (
+      city: City,
+      captor: Player,
+      loser: Player,
+      amount: number,
+      cause?: unknown
+    ) => {
+      if (ctx.view.owns(captor) || ctx.view.owns(loser)) {
+        ctx.cityNews.of(city).plundered = {
+          captor,
+          loser,
+          amount,
+          incited: cause instanceof InciteRevolt,
+        };
       }
     }
   );

@@ -16,6 +16,7 @@
 // - each new notice has its words in en and en-GB.
 
 // Must stay first: the components read `document` as they load.
+import noticeCategory from '@civ-clone/ui-interface-modern/components/lib/noticeCategory';
 import './lib/dom';
 import plainJson from './lib/plainJson';
 import './lib/interfaces';
@@ -533,6 +534,8 @@ const run = async (): Promise<void> => {
     'City.partisans-against-us',
     'City.plundered',
     'City.plundered-by-us',
+    'City.plundered-by-us-in-revolt',
+    'City.plundered-in-revolt',
     'Unit.upgraded',
     'Wonder.apollo-revealed',
     'Wonder.apollo-revealed.ours',
@@ -557,6 +560,18 @@ const run = async (): Promise<void> => {
       []
     );
   }
+
+  // Gold taken or gained is a gold notice, a revolt's too (#1612).
+  expect(
+    'every plunder notice is tinted as gold',
+    [
+      'City.plundered',
+      'City.plundered-by-us',
+      'City.plundered-by-us-in-revolt',
+      'City.plundered-in-revolt',
+    ].map(noticeCategory),
+    ['gold', 'gold', 'gold', 'gold']
+  );
 
   expect(
     'British spellings where they differ',

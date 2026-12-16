@@ -488,6 +488,17 @@ const expect = (description: string, actual: string, expected: string) => {
         { city: asansol },
         'Asansol has been abandoned as its Settlers set out.',
       ],
+      // #1612
+      [
+        'City.plundered-in-revolt',
+        { city: asansol, amount: 120 },
+        '120 gold was taken from our treasury when Asansol revolted.',
+      ],
+      [
+        'City.plundered-by-us-in-revolt',
+        { city: asansol, amount: 120 },
+        'We took 120 gold from their treasury when Asansol revolted.',
+      ],
       [
         'City.destroyed-by',
         { city: asansol, player: barbarians },

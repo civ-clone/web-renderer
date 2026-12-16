@@ -2,6 +2,7 @@
 //  of `DataTransferClient`: a city lost or starved gets one notice. A loss is told as the engine tells it, once, as
 //  `city:lost` (#627): a size 1 city razed in its capture is one loss, by the capturer. A size 1 city that its own
 //  Settlers remove is said to be abandoned, once, rather than to have built Settlers and then been destroyed (#969).
+//  The gold plundered in a capture is told after the capture, though the engine takes it first (#1612).
 
 import City from '@civ-clone/core-city/City';
 import Notification from '@civ-clone/ui-protocol/Notification';
@@ -17,6 +18,15 @@ export type CityLoss = {
   destroyed: boolean;
 };
 
+// The gold a captured city's loser gave up, as `city:plundered` says, and whether the city was incited to revolt
+//  (#1612).
+export type CityPlunder = {
+  captor: Player;
+  loser: Player;
+  amount: number;
+  incited: boolean;
+};
+
 // What happened to a city during one engine call (#400, #420).
 export type CityNews = {
   // Whose it was when it was first heard of.
@@ -28,6 +38,8 @@ export type CityNews = {
   famineUnitLost: Unit | null;
   // Removed by its own Settlers (#969): the engine says so before the build is announced and the city destroyed.
   abandoned: boolean;
+  // Plundered in its capture, if it was (#1612).
+  plundered: CityPlunder | null;
 };
 
 // A lost city waits beside End Turn, as an improvement going obsolete does (#420). Famine stops play, as in Civ1.
@@ -105,6 +117,27 @@ export const cityNewsNotifications = (
     }
   );
 
+  // The gold plundered, after the capture or revolt it was part of (#1612), told to the captor, or else the loser, in
+  //  words of its own for a city incited to revolt.
+  entries.forEach(([city, { plundered }]) => {
+    if (plundered === null) {
+      return;
+    }
+
+    const { captor, loser, amount, incited } = plundered,
+      kind = incited ? '-in-revolt' : '';
+
+    if (owns(captor)) {
+      notifications.push(
+        new Notification(`City.plundered-by-us${kind}`, { city, amount }, true)
+      );
+    } else if (owns(loser)) {
+      notifications.push(
+        new Notification(`City.plundered${kind}`, { city, amount }, true)
+      );
+    }
+  });
+
   return notifications;
 };
 
@@ -134,6 +167,7 @@ export class CityNewsCollector {
         famine: false,
         famineUnitLost: null,
         abandoned: false,
+        plundered: null,
       });
     }
 

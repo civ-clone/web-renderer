@@ -51,6 +51,7 @@ const us = { name: 'us' } as unknown as Player,
     famine: false,
     famineUnitLost: null,
     abandoned: false,
+    plundered: null,
     ...overrides,
   }),
   // A notification as a list: its key, whether it is a bubble, and its data with each object named.
@@ -242,6 +243,84 @@ const us = { name: 'us' } as unknown as Player,
       ['City.food-storage-exhausted', false, { city: 'Rome' }],
       ['City.destroyed', true, { city: 'Antium' }],
     ]
+  );
+
+  // The gold plundered in a capture, after the capture (#1612), in words of its own for a revolt.
+  const plunder = (incited: boolean, captor: Player = rival, loser = us) => ({
+      captor,
+      loser,
+      amount: 40,
+      incited,
+    }),
+    keysOf = (entry: CityNews, player: Player = us) =>
+      outcome(entry, player).map(([key]) => key);
+
+  expect(
+    'a city captured from us: the capture, then the plunder',
+    keysOf(
+      news({
+        lost: { from: us, by: rival, destroyed: false },
+        plundered: plunder(false),
+      })
+    ),
+    ['City.captured-from-us', 'City.plundered']
+  );
+  expect(
+    'a city of ours incited to revolt: the capture, then the plunder in words of its own',
+    keysOf(
+      news({
+        lost: { from: us, by: rival, destroyed: false },
+        plundered: plunder(true),
+      })
+    ),
+    ['City.captured-from-us', 'City.plundered-in-revolt']
+  );
+  expect(
+    'a city of ours razed in its capture: the destruction, then the plunder',
+    keysOf(
+      news({
+        lost: { from: us, by: rival, destroyed: true },
+        plundered: plunder(false),
+      })
+    ),
+    ['City.destroyed-by', 'City.plundered']
+  );
+  expect(
+    'a city we capture, or incite, tells us of the plunder alone, the capture being told as it happens',
+    [false, true].map((incited) =>
+      keysOf(news({ plundered: plunder(incited, us, rival) }))
+    ),
+    [['City.plundered-by-us'], ['City.plundered-by-us-in-revolt']]
+  );
+  expect(
+    'with its city and amount',
+    cityNewsNotifications(
+      [[city('Rome'), news({ plundered: plunder(false, us, rival) })]],
+      us
+    ).map((notification) => notification.data().amount),
+    [40]
+  );
+  expect(
+    'a plunder between two rivals tells us nothing',
+    keysOf(news({ ours: false, plundered: plunder(false, rival, other) })),
+    []
+  );
+  expect(
+    'the plunders of several cities come after all their other news',
+    cityNewsNotifications(
+      [
+        [
+          city('Rome'),
+          news({
+            lost: { from: us, by: rival, destroyed: false },
+            plundered: plunder(false),
+          }),
+        ],
+        [city('Veii'), news({ famine: true })],
+      ],
+      us
+    ).map((notification) => notification.key()),
+    ['City.captured-from-us', 'City.food-storage-exhausted', 'City.plundered']
   );
 
   // CityNewsCollector
