@@ -588,6 +588,127 @@ expect(
   counted();
 }
 
+// A unit trying a step the rules may refuse (#968): out towards its tile, held there until it's answered, and back if it's
+//  refused, frame by frame.
+
+{
+  const frames: Map<number, () => void> = new Map(),
+    globals = globalThis as any,
+    stubbed = ['requestAnimationFrame', 'cancelAnimationFrame'].map(
+      (name): [string, unknown] => [name, globals[name]]
+    ),
+    now = performance.now;
+  let clock = 1000,
+    lastFrame = 0;
+
+  globals.requestAnimationFrame = (frame: () => void): number => {
+    frames.set(++lastFrame, frame);
+
+    return lastFrame;
+  };
+  globals.cancelAnimationFrame = (id: number) => frames.delete(id);
+  performance.now = () => clock;
+
+  const layers = [mapView.unitsLayer, mapView.activeUnitLayer],
+    originals = layers.map((layer) => layer.setAttempt),
+    trying = { id: 'Unit-9', tile: { x: 7, y: 2 } } as unknown as Unit,
+    reaches: (number | null)[] = [],
+    updated: string[] = [],
+    update = mapView.unitsLayer.update,
+    render = mapView.activeUnitLayer.render,
+    // `ms` on, what the active unit's layer is told, and whether there's more to come.
+    after = (ms: number): [(number | null)[], boolean] => {
+      clock += ms;
+
+      const due = [...frames.values()];
+
+      frames.clear();
+      due.forEach((frame) => frame());
+
+      return [
+        reaches
+          .splice(0)
+          .map((reach) => reach && Math.round(reach * 1000) / 1000),
+        frames.size > 0,
+      ];
+    };
+
+  mapView.activeUnitLayer.setAttempt = (attempt) =>
+    reaches.push(attempt?.reach ?? null);
+  mapView.unitsLayer.setAttempt = () => {};
+  mapView.activeUnitLayer.render = () => {};
+  mapView.unitsLayer.update = (tiles: Tile[]) =>
+    updated.push(...tiles.map(({ id }) => id));
+
+  mapView.attemptMove(trying, { x: 0, y: 2 });
+
+  expect(
+    'a step tried: from its own tile, drawn again without it on the units layer',
+    [after(0), updated.splice(0)],
+    [[[0, 0], true], ['Tile-7-2']]
+  );
+  expect('half way there', after(45), [[0.125], true]);
+  expect('there', after(45), [[0.25], false]);
+  expect('and held until the answer, with nothing drawn', after(500), [
+    [],
+    false,
+  ]);
+
+  mapView.activeUnitLayer.setActiveUnit(activeUnit);
+  mapView.activeUnitLayer.setVisible(true);
+  tick();
+
+  expect(
+    'nor blinked out meanwhile',
+    mapView.activeUnitLayer.isVisible(),
+    true
+  );
+
+  mapView.attemptAnswered(false);
+
+  expect('refused: half way back', after(80), [[0.25, 0.125], true]);
+  expect(
+    'and back on its tile, drawn there again',
+    [after(80), updated.splice(0)],
+    [[[null], false], ['Tile-7-2']]
+  );
+
+  mapView.attemptMove(trying, { x: 0, y: 2 });
+  mapView.attemptAnswered(false);
+  reaches.splice(0);
+
+  expect(
+    'refused at once, it still gets all the way out first',
+    [after(90), after(160)],
+    [
+      [[0.25], true],
+      [[null], false],
+    ]
+  );
+
+  mapView.attemptMove(trying, { x: 0, y: 2 });
+  reaches.splice(0);
+  mapView.attemptAnswered(true);
+
+  expect('made: over at once', after(10), [[null], false]);
+
+  const matchMedia = window.matchMedia;
+
+  (window as any).matchMedia = () => ({ matches: true });
+  mapView.attemptMove(trying, { x: 0, y: 2 });
+
+  expect('none, for a player who asks for less motion', after(10), [[], false]);
+
+  window.matchMedia = matchMedia;
+  performance.now = now;
+  stubbed.forEach(([name, original]) => (globals[name] = original));
+  layers.forEach((layer, i) => (layer.setAttempt = originals[i]!));
+  mapView.unitsLayer.update = update;
+  mapView.activeUnitLayer.render = render;
+  updated.splice(0);
+  counted();
+}
+
 // The blink.
 
 mapView.activeUnitLayer.setActiveUnit(activeUnit);
@@ -1081,7 +1202,32 @@ expect(
   portal.setCovered([]);
 }
 
-mapView.dispose();
+// Left with a unit trying a step (#968): no frame draws it.
+{
+  const globals = globalThis as any,
+    { requestAnimationFrame, cancelAnimationFrame } = globals,
+    frames: Set<number> = new Set();
+
+  globals.requestAnimationFrame = (): number => {
+    frames.add(1);
+
+    return 1;
+  };
+  globals.cancelAnimationFrame = (id: number) => frames.delete(id);
+
+  mapView.attemptMove(
+    { id: 'Unit-9', tile: { x: 7, y: 2 } } as unknown as Unit,
+    { x: 0, y: 2 }
+  );
+
+  const asked = frames.size;
+
+  mapView.dispose();
+
+  expect('dispose leaves no unit on its way', [asked, frames.size], [1, 0]);
+
+  Object.assign(globals, { requestAnimationFrame, cancelAnimationFrame });
+}
 
 expect(
   'dispose stops watching it',

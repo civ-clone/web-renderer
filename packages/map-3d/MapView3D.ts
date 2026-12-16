@@ -3398,6 +3398,16 @@ export class MapView3D implements MapRenderer {
     this.#draw();
   }
 
+  /** A unit stays where it stands until its step is made, when it walks there: nothing to show of one that may not be. */
+  attemptMove(unit: Unit, to: Coordinate): void {
+    void unit;
+    void to;
+  }
+
+  attemptAnswered(made: boolean): void {
+    void made;
+  }
+
   /** While the other players move, no tooltip opens, and any open one goes, as on the 2D map. */
   setWaiting(waiting: boolean): void {
     this.#waiting = waiting;

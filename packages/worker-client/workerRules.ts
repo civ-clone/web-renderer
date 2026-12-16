@@ -94,6 +94,11 @@ export type WorkerRules = {
     score: number,
     level: number
   ) => { rating: number; famousLeader: string | null; title?: string | null };
+  /**
+   * Whether `unit`, short of the `cost` in moves of a step, is certain to make it all the same, whatever the rules' draw
+   *  (#968): asked of the rules' own function, without spending any moves. Certain where the rules don't say.
+   */
+  shortStepCertain?: (unit: Unit, cost: number) => boolean;
   /** Whether `unit` needs fuel, so a loss at the end of a turn was running out of it rather than being lost at sea. */
   needsFuel: (unit: Unit) => boolean;
   /** Every Wonder ever built, standing or lost, in the order the rule set's Wonders report lists them (#971, #992). */

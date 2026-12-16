@@ -51,6 +51,8 @@ export class PendingMove<T extends Destination = Destination, Key = string> {
   // Whether the keys kept behind the order belong to its unit, as behind a move.
   #orderKeysForUnit = false;
   #to: T | null = null;
+  // Whether the move is drawn ahead: not one the rules may refuse (#968).
+  #drawn = true;
   #unitId: string | null = null;
 
   /**
@@ -103,9 +105,14 @@ export class PendingMove<T extends Destination = Destination, Key = string> {
     this.#keys = [];
   }
 
-  /** Where to draw `unitId` while its move is answered, or `null` to draw it where its data puts it. */
+  /**
+   * Where to draw `unitId` while its move is answered, or `null` to draw it where its data puts it: so too for a move the
+   *  rules may refuse, which is waited for as any other.
+   */
   destination(unitId: string | null): T | null {
-    return unitId !== null && unitId === this.#unitId ? this.#to : null;
+    return unitId !== null && unitId === this.#unitId && this.#drawn
+      ? this.#to
+      : null;
   }
 
   /**
@@ -214,10 +221,13 @@ export class PendingMove<T extends Destination = Destination, Key = string> {
 
   /**
    * Draws `unitId` on `to` until the engine answers. The tile it leaves needs nothing kept: the unit's data still
-   * puts it there, and is where it is drawn again if the move is refused.
+   * puts it there, and is where it is drawn again if the move is refused. With `drawn` false, for a move the rules may
+   * refuse (#968), it's waited for, with the keys after it kept, but drawn where it is until then.
    */
-  start(unitId: string, to: T): void {
+  start(unitId: string, to: T, drawn = true): void {
     this.activate(unitId);
+
+    this.#drawn = drawn;
 
     this.#to = to;
   }

@@ -1488,6 +1488,7 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
             _: 'Roman',
             attributes: [{ name: 'colors', value: ['#fff', '#000'] }],
           },
+          world: { width: 40, height: 20, topologyId: 'square' },
         },
         status: { _: 'Active' },
         actions: [

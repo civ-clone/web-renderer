@@ -41,6 +41,7 @@
     "./lib/haltedUnits": "./lib/haltedUnits.ts",
     "./lib/instanceOf": "./lib/instanceOf.ts",
     "./lib/interactionLabels": "./lib/interactionLabels.ts",
+    "./lib/isNeighbour": "./lib/isNeighbour.ts",
     "./lib/lastNewGame": "./lib/lastNewGame.ts",
     "./lib/mainMenu": "./lib/mainMenu.ts",
     "./lib/map3dChoice": "./lib/map3dChoice.ts",

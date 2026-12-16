@@ -17,6 +17,7 @@
 //  imports nothing of Civ1's (the civ2 set's isolation suite checks that none of it loads).
 
 import registerBuildingStyles from './buildingStyles';
+import { shortStep } from '@civ-clone/civ2-unit/registerRules';
 import Sighting from '@civ-clone/base-diplomacy-interaction-contact/Sighting';
 import { temporaryEmbassies } from '@civ-clone/civ2-wonder/lib/diplomacy';
 import { citizenSummary } from '@civ-clone/base-city-happiness/lib/calculateCitizenState';
@@ -226,6 +227,15 @@ export const civ2Rules: WorkerRules = {
     (rules.getById(OWN_POLLUTION_RULE)?.enabled() ?? false)
       ? 'civ2-own'
       : 'civ2',
+  // With all its moves, or no land unit: the rules' own draw, at its worst (#968).
+  shortStepCertain: (unit, cost) =>
+    shortStep.succeeds(
+      unit,
+      unit.moves().value(),
+      unit.movement().value(),
+      cost,
+      () => 1
+    ),
   // A unit that runs out of fuel says so itself (`unit:out-of-fuel`), so nothing lost at sea is a fuel loss.
   needsFuel: (): boolean => false,
   // Standing or lost, in RULES.TXT's order, for the Wonders of the World report.

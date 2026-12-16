@@ -8,7 +8,8 @@ import {
 import { Activate } from '@civ-clone/library-unit/Actions';
 import Unit from '@civ-clone/core-unit/Unit';
 import UnitAction from '@civ-clone/core-unit/Action';
-import { ActionHandler } from './ActionContext';
+import { ActionContext, ActionHandler } from './ActionContext';
+import Notification from '@civ-clone/ui-protocol/Notification';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 
 // The choices an action offers the player, as the rules registered say (`targets`, AdditionalData): none for most.
@@ -19,6 +20,36 @@ export const offeredChoices = (action: UnitAction): unknown[] => {
     targets = data?.data(action);
 
   return Array.isArray(targets) ? targets : [];
+};
+
+// The orders the page offers for any tile past the unit's neighbours without knowing whether there's a way there
+//  (`distantActions`), as that's a path search: the engine's answer is the first anyone hears of it.
+const routeOrders = ['GoTo', 'RoadTo', 'RailroadTo'];
+
+// An order the engine doesn't offer, or for a tile the player doesn't know, is refused. One to go somewhere is told to
+//  the player, who'd otherwise see the unit do nothing (#1235). Any other comes of a stale page or a doubled click, and
+//  is only logged.
+const refuse = (
+  { notifier }: Pick<ActionContext, 'notifier'>,
+  unit: Unit,
+  unitAction: string,
+  why: string
+): false => {
+  console.log(
+    `${unitAction} refused for ${
+      unit.sourceClass().name
+    } (${unit.id()}): ${why}`
+  );
+
+  if (routeOrders.includes(unitAction)) {
+    notifier.notify(
+      new Notification('Unit.no-route', {
+        unit: { _: unit.sourceClass().name },
+      })
+    );
+  }
+
+  return false;
 };
 
 export const handleActiveUnit: ActionHandler<ActiveUnit> = async (
@@ -39,9 +70,7 @@ export const handleActiveUnit: ActionHandler<ActiveUnit> = async (
     [playerTile] = ctx.view.world().filter((tile) => tile.id() === target);
 
   if (!playerTile) {
-    console.log(`tile not found: ${target}`);
-
-    return false;
+    return refuse(ctx, unit, unitAction, `tile not found: ${target}`);
   }
 
   const actions = unit.actions(playerTile.tile()),
@@ -50,9 +79,17 @@ export const handleActiveUnit: ActionHandler<ActiveUnit> = async (
     );
 
   if (filteredActions.length === 0) {
-    console.log(`action not found: ${unitAction}`);
-
-    return false;
+    return refuse(
+      ctx,
+      unit,
+      unitAction,
+      `not on offer at ${playerTile.tile().x()},${playerTile
+        .tile()
+        .y()}, only ${
+        actions.map((action) => action.sourceClass().name).join(', ') ||
+        'nothing'
+      }`
+    );
   }
 
   const [actionToPerform] = filteredActions,

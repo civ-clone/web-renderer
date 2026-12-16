@@ -44,6 +44,8 @@ import { Revolution } from '@civ-clone/library-government/PlayerActions';
 import SellImprovement from '@civ-clone/base-treasury/PlayerActions/SellImprovement';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 import { aircraftRange } from '@civ-clone/civ1-unit/Rules/Player/turnEnd';
+import { shortfallFactor } from '@civ-clone/civ1-unit/Rules/Unit/validateMove';
+import { succeedsShort } from '@civ-clone/base-unit-action-rules/lib/moveShortfall';
 import anarchyTurns from './AdditionalData/anarchyTurns';
 import warming from './AdditionalData/warming';
 import autoBuild from '@civ-clone/civ1-city/lib/autoBuild';
@@ -105,6 +107,9 @@ export const civ1Rules: WorkerRules = {
       famousLeader: leaderIndex === null ? null : FAMOUS_LEADERS[leaderIndex]!,
     };
   },
+  // With at least half the step's cost left (`validateMove`): the rules' own draw, at its worst (#968).
+  shortStepCertain: (unit, cost) =>
+    succeedsShort(unit.moves().value(), cost, shortfallFactor, () => 1),
   needsFuel: (unit) =>
     aircraftRange.some(([UnitType]) => unit instanceof UnitType),
   // Standing or lost, in Civ1's order (#971), for the Wonders of the World report (#992).

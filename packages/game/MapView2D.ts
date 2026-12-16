@@ -20,6 +20,8 @@ import GamePortal from './GamePortal';
 import IntervalHandler from '@civ-clone/ui-client/lib/IntervalHandler';
 import Landscape from '@civ-clone/ui-map/components/Map/Landscape';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
+import MoveAttempt, { DrawnAttempt } from '@civ-clone/ui-map/lib/MoveAttempt';
+import prefersReducedMotion from '@civ-clone/ui-map/lib/reducedMotion';
 import {
   MapLayerPlace,
   withPluginLayers,
@@ -124,6 +126,9 @@ export class MapView2D implements MapRenderer {
   #renders = 0;
   #minimapRedrawnAt = -1;
   #activeUnit: () => Unit | null;
+  // A unit trying a step the rules may refuse (#968), and the frame that draws it next.
+  #attempt: MoveAttempt | null = null;
+  #attemptFrame: number | null = null;
   #measureHandler = (): void => this.measureCovered();
   #resizeHandler = (): void => this.#resize();
   #scrollers: HTMLElement[] = [];
@@ -367,6 +372,7 @@ export class MapView2D implements MapRenderer {
   }
 
   dispose(): void {
+    this.#endAttempt();
     off(window, 'resize', this.#resizeHandler);
     this.#resizeObserver?.disconnect();
     this.#themeObserver?.disconnect();
@@ -464,6 +470,93 @@ export class MapView2D implements MapRenderer {
     this.unitsLayer.setVisible(true);
     this.activeUnitLayer.render();
     this.activeUnitLayer.setVisible(true);
+  }
+
+  attemptMove(unit: Unit, to: Coordinate): void {
+    this.attemptAnswered(true);
+
+    // The unit waits on its tile for a player who has asked for less motion (#856).
+    if (prefersReducedMotion()) {
+      return;
+    }
+
+    this.#attempt = new MoveAttempt(unit, to, performance.now());
+    this.#drawAttempt();
+    this.#redrawAttempted(this.#attempt);
+  }
+
+  attemptAnswered(made: boolean): void {
+    if (this.#attempt === null) {
+      return;
+    }
+
+    if (!made) {
+      this.#attempt.refuse(performance.now());
+
+      // Held there until now, with no frame on its way.
+      if (this.#attemptFrame === null) {
+        this.#drawAttempt();
+      }
+
+      return;
+    }
+
+    this.#endAttempt();
+    this.portal.render();
+  }
+
+  // Draws the unit trying a step as far as it is now, and again each frame until it's over, but for while it's held
+  //  there: the answer waits for any talks the step opens.
+  #drawAttempt(): void {
+    const attempt = this.#attempt,
+      now = performance.now();
+
+    this.#attemptFrame = null;
+
+    if (attempt === null) {
+      return;
+    }
+
+    if (attempt.over(now)) {
+      this.#endAttempt();
+    } else {
+      this.#layAttempt(attempt.drawn(now));
+
+      if (!attempt.held(now)) {
+        this.#attemptFrame = requestAnimationFrame(() => this.#drawAttempt());
+      }
+    }
+
+    this.portal.render();
+  }
+
+  // Lays the unit trying a step on the active unit's layer, and off it again with none.
+  #layAttempt(drawn: DrawnAttempt | null): void {
+    this.unitsLayer.setAttempt(drawn);
+    this.activeUnitLayer.setAttempt(drawn);
+    this.activeUnitLayer.render();
+  }
+
+  // The tile it's trying to leave drawn again on the units' layer, without the unit or with it.
+  #redrawAttempted({ from: { x, y } }: MoveAttempt): void {
+    this.unitsLayer.update([this.world.get(x, y)]);
+  }
+
+  #endAttempt(): void {
+    const attempt = this.#attempt;
+
+    if (this.#attemptFrame !== null) {
+      cancelAnimationFrame(this.#attemptFrame);
+      this.#attemptFrame = null;
+    }
+
+    if (attempt === null) {
+      return;
+    }
+
+    this.#attempt = null;
+    this.#layAttempt(null);
+    this.#redrawAttempted(attempt);
   }
 
   /** While the other players move, the map's tooltips don't open (`GamePortal#setWaiting`). */
@@ -703,8 +796,11 @@ export class MapView2D implements MapRenderer {
 
     this.#mode = mode;
 
+    // Nor blinked out while a unit tries a step, which that layer draws (#968).
     if (blinking) {
-      activeUnitsMap.setVisible(mode === 'ring' || !activeUnitsMap.isVisible());
+      activeUnitsMap.setVisible(
+        mode === 'ring' || this.#attempt !== null || !activeUnitsMap.isVisible()
+      );
     }
 
     // Chosen now: the ring comes or goes without waiting for the map to move.

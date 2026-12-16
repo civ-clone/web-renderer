@@ -68,6 +68,14 @@ export interface MapRenderer {
    */
   setActiveUnit(unit: Unit | null, pendingTile?: Coordinate | null): void;
   /**
+   * Shows `unit`, on its own tile, trying a step to `to` that the rules may refuse (#968): nudged towards it until the
+   *  step is answered (`attemptAnswered`). Apart from the active unit, as a unit refused has often no moves left, and the
+   *  next is active before it's shown settling back. Nothing, for a map that shows a move only once it's made.
+   */
+  attemptMove(unit: Unit, to: Coordinate): void;
+  /** The step tried was made, or refused: then the unit settles back. Nothing, with none tried. */
+  attemptAnswered(made: boolean): void;
+  /**
    * Whether the game is waiting for the next turn: the map's tooltips don't open meanwhile. It still takes clicks and
    *  picks squares; the game decides what comes of them.
    */

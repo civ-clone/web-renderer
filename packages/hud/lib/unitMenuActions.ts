@@ -7,6 +7,7 @@ import {
   withoutDistantOrders,
 } from '@civ-clone/ui-client/lib/unitActions';
 import distantActions from '@civ-clone/ui-client/lib/distantActions';
+import isNeighbour from '@civ-clone/ui-client/lib/isNeighbour';
 import { performWithPrompts } from './unitActionPrompts';
 import Transport from '@civ-clone/ui-client/Transport';
 
@@ -19,7 +20,8 @@ export interface UnitMenuAction {
 
 /**
  * The orders the long press menu offers `unit` for `tile` (#808): its own when it's the unit's square, what it can do
- *  that way when it's a neighbour (and which way that is), and otherwise Go to and the route orders. Nothing, not even
+ *  that way when it's a neighbour (and which way that is, with nothing where it can do nothing), and otherwise Go to and
+ *  the route orders. Nothing, not even
  *  Go to, until the unit's actions have arrived (#323): the menu doesn't open, and the next long press finds them.
  */
 export const unitMenuActions = (
@@ -43,7 +45,13 @@ export const unitMenuActions = (
     actions = withoutDistantOrders(unit, neighbour[1]);
   }
 
-  if (tile !== unit.tile && !actions.length) {
+  // Not for a tile beside it that it can do nothing to (a sea beside a land unit, a zone of control): the engine gives no
+  //  order to go to a neighbour, so it would be refused (#1235).
+  if (
+    tile !== unit.tile &&
+    !actions.length &&
+    !isNeighbour(unit.player.world, unit.tile, tile)
+  ) {
     actions = distantActions(unit, tile);
   }
 

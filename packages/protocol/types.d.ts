@@ -361,6 +361,9 @@ export interface Unit extends EntityInstance {
 }
 
 export interface UnitAction<Types = string> extends EntityInstance<Types> {
+  // Whether a `Move` is certain (#968): `false` where the rules may refuse it once it's tried. Sent of the
+  //  engine's other kinds of move too (`Embark`, say), which the page doesn't draw ahead.
+  certain?: boolean;
   from: Tile;
   // The terrain the action leaves behind, for those that change it (#348).
   result?: string | null;

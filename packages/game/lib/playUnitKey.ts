@@ -31,6 +31,8 @@ export type PlayedKey = 'sent' | 'prompted' | null;
 export type PlayUnitKeyContext = {
   // Makes the unit active again, so the layers draw it on the tile its move is going to.
   apply: (unit: Unit) => void;
+  // Shows the unit trying a step the rules may refuse (#968).
+  attempt: (unit: Unit, move: UnitAction) => void;
   // Asks where a long-range order goes, then sends it there (M2b, `chooseDistantTarget`).
   chooseTarget: (unit: Unit, actionName: string) => void;
   // Gives an order for a square beside the unit (`neighbourOrders`): sent where it's offered for one, or asked which.
@@ -51,6 +53,7 @@ export const playUnitKey = (
   unit: Unit | null,
   {
     apply,
+    attempt,
     chooseTarget,
     orderNeighbour,
     pendingMove,
@@ -154,7 +157,14 @@ export const playUnitKey = (
       target: move.to.id,
     });
 
-    pendingMove.start(unitId, move.to);
+    // But for one the rules may refuse, which is shown as an attempt: drawn there, it would jump back (#968).
+    const certain = move.certain !== false;
+
+    pendingMove.start(unitId, move.to, certain);
+
+    if (!certain) {
+      attempt(unit, move);
+    }
 
     apply(unit);
 

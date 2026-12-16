@@ -4,6 +4,7 @@
 //  for the talks under way, then offers talks with the players met on the way, inside the hold on flushes, in
 //  the same number of microtasks as before the move (#503): counted through `handleAction` and through the client.
 
+import Notification from '@civ-clone/ui-protocol/Notification';
 import { ActiveUnit, InactiveUnit } from '@civ-clone/civ1-unit/PlayerActions';
 import { Activate } from '@civ-clone/civ1-unit/Actions';
 import {
@@ -212,6 +213,8 @@ expect(
 
 // What a ctx needs for the paths that only look at the player's actions.
 const patchesCalls: string[] = [],
+  // What the player was told: each notice's key, and what it's of.
+  notified: [string, unknown][] = [],
   plainContext = (overrides: Partial<ActionContext> = {}): ActionContext =>
     ({
       player: () => player,
@@ -226,6 +229,14 @@ const patchesCalls: string[] = [],
       cityImprovements: { getByCity: () => [] },
       playerTreasuries: { getBy: () => [] },
       rules: {},
+      notifier: {
+        notify: (notice: Notification) =>
+          notified.push([
+            notice.key(),
+            notice.data().unit?._ ?? notice.data().item?._ ?? null,
+          ]),
+      },
+      availableCityBuildItems: { entries: () => [] },
       ...overrides,
     } as any);
 
@@ -699,6 +710,71 @@ const run = async (): Promise<void> => {
   }
 
   expect('a throw rejects', [threw, rejected], [false, 'no actions']);
+
+  // An order the engine refuses (#1235): the player is told of one to go somewhere, which the page offers without knowing
+  //  whether there's a way. Any other comes of a stale page, and is only logged.
+  {
+    const chariot: any = {
+        ...unit,
+        sourceClass: () => ({ name: 'Chariot' }),
+      },
+      square = {
+        id: () => 'player-tile',
+        tile: () => ({ x: () => 3, y: () => 4 }),
+      },
+      refused = async (
+        unitAction: string,
+        target = 'player-tile'
+      ): Promise<unknown> => {
+        player.actions = () => [new ActiveUnit(player, chariot)];
+        notified.length = 0;
+        logged.length = 0;
+
+        await handleAction(
+          plainContext({
+            view: stubView(() => player, {
+              getByTile: () => null,
+              filter: (filter: (tile: any) => boolean) =>
+                [square].filter(filter),
+            }),
+          }),
+          { name: 'ActiveUnit', id: 'unit-1', unitAction, target }
+        );
+
+        return [
+          notified.splice(0),
+          logged.splice(0).map((line) => JSON.parse(line)),
+        ];
+      };
+
+    for (const order of ['GoTo', 'RoadTo', 'RailroadTo']) {
+      expect(
+        `${order} with no way there: told, and logged`,
+        await refused(order),
+        [
+          [['Unit.no-route', 'Chariot']],
+          [
+            `${order} refused for Chariot (unit-1): not on offer at 3,4, only Move, Activate`,
+          ],
+        ]
+      );
+    }
+
+    expect(
+      'and to a tile the player does not know',
+      await refused('GoTo', 'nowhere'),
+      [
+        [['Unit.no-route', 'Chariot']],
+        ['GoTo refused for Chariot (unit-1): tile not found: nowhere'],
+      ]
+    );
+    expect('any other order: only logged', await refused('Fortify'), [
+      [],
+      [
+        'Fortify refused for Chariot (unit-1): not on offer at 3,4, only Move, Activate',
+      ],
+    ]);
+  }
 
   // Renaming a city (#676): looked for by name, for the player's own city, with a name of 1 to 12 letters.
   {
