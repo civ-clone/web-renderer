@@ -290,6 +290,7 @@
     "test:civ2-isolation": "node tools/run-suite.js engine civ2Isolation",
     "test:civ2-worker-rules": "node tools/run-suite.js engine civ2WorkerRules",
     "test:civ2-units-engine": "node tools/run-suite.js engine civ2Units",
+    "test:civ2-marines": "node tools/run-suite.js engine civ2Marines",
     "test:civ2-leonardo": "node tools/run-suite.js engine civ2Leonardo",
     "test:civ2-leonardo-save": "node tools/run-suite.js engine civ2LeonardoSave",
     "test:civ2-cities-engine": "node tools/run-suite.js engine civ2Cities",
