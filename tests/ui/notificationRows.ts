@@ -17,6 +17,7 @@ import Notices from '@civ-clone/ui-hud/components/Notices';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
+import { unitActionPrompts } from '@civ-clone/ui-hud/lib/unitActionPrompts';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
 import i18next from 'i18next';
@@ -236,19 +237,27 @@ const run = async (): Promise<void> => {
   // A notice that gives its unit an order (a promotion to choose, #2069): a row of its own for each unit, which makes the
   //  unit active and gives it the order, rather than opening a window. One whose unit has gone opens its window.
   {
+    // What the worker says one of the player's actions carries (#2088): nothing, of an order no plugin's does.
+    let carried: unknown[] | null = null,
+      visible = true;
+
     const emitted: unknown[][] = [],
       ordersArea = document.createElement('div'),
       orderRows = new NotificationRows(ordersArea, {
         dismiss: () => {},
         portal: {
           emit: (...args: unknown[]) => emitted.push(args),
+          isVisible: () => visible,
+          setCenter: (...args: unknown[]) => centred.push(args),
         } as unknown as Portal,
         transport: {
           ...transport,
+          request: async () => carried,
           send: (...args: unknown[]) => sent.push(args),
         } as unknown as Transport,
       }),
       sent: unknown[] = [],
+      centred: unknown[] = [],
       warrior = {
         id: 'Warrior-1',
         _: 'Warrior',
@@ -364,6 +373,80 @@ const run = async (): Promise<void> => {
     );
 
     document.querySelectorAll('dialog').forEach((dialog) => dialog.remove());
+
+    // Carried by one of the player's actions (#2088): the order's own window, for a sleeping unit with no moves left too,
+    //  which is neither woken nor made active. Shown on the map, if it's out of sight.
+    {
+      const asked: string[] = [],
+        unregister = unitActionPrompts.register('PromoteUnit', {
+          prompt: ({ action, perform, unit }) => {
+            asked.push(`${unit.id} ${action.targets}`);
+            perform({ ...action, choice: 'Combat', targets: [] });
+          },
+        }),
+        asleep = {
+          ...unitOf('Warrior-7', false, 0),
+          tile: { id: 'tile-7', x: 7, y: 8 },
+        };
+
+      carried = [{ _: 'PromoteUnit', id: 'order', targets: ['Combat'] }];
+      visible = false;
+      sent.length = 0;
+      orderRows.build([ordered('notice-o7', asleep)], player);
+      (
+        ordersArea.querySelector('.ui-notification-open') as HTMLButtonElement
+      ).click();
+      await settle();
+
+      expect(
+        "an order one of the player's actions carries opens its own window, and leaves the unit as it was",
+        [
+          asked,
+          emitted,
+          centred,
+          sent,
+          document.querySelectorAll('dialog[open]').length,
+        ],
+        [
+          ['Warrior-7 Combat'],
+          [],
+          [[7, 8]],
+          [
+            [
+              'action',
+              {
+                name: 'CarriedOrder',
+                id: 'Warrior-7',
+                unitAction: 'PromoteUnit',
+                choice: 'Combat',
+              },
+            ],
+          ],
+          0,
+        ]
+      );
+
+      // Taken already: the notice says what it did, and wakes nobody.
+      carried = [];
+      sent.length = 0;
+      orderRows.build(
+        [ordered('notice-o8', unitOf('Warrior-8', false, 1))],
+        player
+      );
+      (
+        ordersArea.querySelector('.ui-notification-open') as HTMLButtonElement
+      ).click();
+      await settle();
+
+      expect(
+        'one no longer offered opens the notice instead',
+        [emitted, sent, document.querySelectorAll('dialog[open]').length],
+        [[], [], 1]
+      );
+
+      document.querySelectorAll('dialog').forEach((dialog) => dialog.remove());
+      unregister();
+    }
 
     // While waiting for the turn the game takes no orders: the notice opens its window, rather than being used up.
     const waitingNotice = ordered('notice-o6', warrior) as any;

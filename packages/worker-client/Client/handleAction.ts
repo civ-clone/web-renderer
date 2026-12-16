@@ -27,6 +27,7 @@ import {
   handleRenameCity,
 } from './actions/city';
 import { ActionContext, ActionHandler } from './actions/ActionContext';
+import handleCarriedOrder from './actions/carriedOrder';
 import handleOpenTalks from './actions/talks';
 import AdjustTradeRates from '@civ-clone/base-player-action-adjust-trade-rates/AdjustTradeRates';
 import ChangeSpecialist from '@civ-clone/core-city/PlayerActions/ChangeSpecialist';
@@ -98,6 +99,11 @@ const dispatchAction = (
   // Talks with another civilization, from the Foreign Advisor (M2d).
   if (name === 'OpenTalks') {
     return handleOpenTalks(ctx, action);
+  }
+
+  // A unit's order that one of the player's actions carries, from a plugin's (#2088).
+  if (name === 'CarriedOrder') {
+    return handleCarriedOrder(ctx, action);
   }
 
   if (name === 'EndTurn') {

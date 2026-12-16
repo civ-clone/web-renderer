@@ -308,6 +308,10 @@ for (const [description, entry] of [
     'leaving the queue once opened off the primary panel',
     { panel: 'secondary', leavesQueueOnceOpened: true },
   ],
+  [
+    'having the turn wait that is no true or false',
+    { panel: 'primary', queue: 5, holdsAutoEndTurn: 'yes' },
+  ],
   ['a component that is no function', { panel: 'secondary', component: 1 }],
 ] as [string, object][]) {
   check(

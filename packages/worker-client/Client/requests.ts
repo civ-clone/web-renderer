@@ -27,13 +27,18 @@ import { builtWonders, wondersEntries, wondersRows } from '../lib/wonders';
 import { civilizationScore as civilizationScoreOf } from '../lib/civilizationScore';
 import { civilizationPowerRows } from '../lib/civilizationPower';
 import { ClientContext, Registries } from './ClientContext';
-import { DataFilter, serialiseUnit } from './visibilityFilter';
+import {
+  DataFilter,
+  serialisePlayerPart,
+  serialiseUnit,
+} from './visibilityFilter';
 import { intelligenceRows } from '../lib/intelligence';
 import { militaryReport } from '../lib/military';
 import { buildListDetails, inBuildListOrder } from '../lib/buildList';
 import { RuleRegistry } from '@civ-clone/core-rule/RuleRegistry';
 import { unavailableBuildItems } from '../lib/civilopedia';
 import { standalone } from './refs';
+import { carriedOrders } from './actions/carriedOrder';
 import answer from '../answer';
 import { workerRules } from '../workerRules';
 
@@ -251,6 +256,19 @@ export const registerRequests = (
       });
 
       ctx.patches.flush();
+    })
+  );
+
+  // An order that one of the player's actions carries for a unit of theirs (#2088), which needn't be active or have moves
+  //  left: for the page to open the order's window from, without making the unit the one it has the actions of.
+  disposers.push(
+    answer(transport, 'carriedOrders', (asked) => {
+      const orders = carriedOrders(ctx.player(), asked?.unit, asked?.order);
+
+      return (
+        orders &&
+        serialisePlayerPart(ctx.dataFilter, ctx.player(), orders, standalone)
+      );
     })
   );
 

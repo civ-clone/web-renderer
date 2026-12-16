@@ -45,6 +45,7 @@ import { openTradeRates } from '@civ-clone/ui-hud/components/Actions/AdjustTrade
 import appElements from '@civ-clone/ui-game/app/elements';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
+import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { setUiPageParts } from '@civ-clone/ui-game/lib/uiPackages';
 import { ObjectMap, PlainObject } from '@civ-clone/core-data-object/DataObject';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
@@ -1093,6 +1094,71 @@ const run = async (): Promise<void> => {
     [endTurnsBeforeAccepted, rateSends() - rateSendsBeforeAccepted],
     [6, 0]
   );
+
+  // An action raised by the player's last order, which has the turn wait for it (`holdsAutoEndTurn`, #2088), as a
+  //  promotion won with a last move is: held until it's taken. One kept from the turn before doesn't hold it.
+  {
+    const unregister = playerActions.register('FixtureRaised', {
+        panel: 'primary',
+        queue: 45,
+        holdsAutoEndTurn: true,
+      }),
+      playerOffered = (mandatory: string, ...raised: string[]): DataPatch => ({
+        'Player-1': {
+          type: 'update',
+          value: {
+            hierarchy: {
+              ...(endTurnMap.objects['Player-1'] as PlainObject),
+              actions: [
+                ref(`${mandatory}-1`),
+                ...raised.map((id) => ref(`FixtureRaised-${id}`)),
+              ],
+              mandatoryActions: [ref(`${mandatory}-1`)],
+            },
+            objects: {
+              [`${mandatory}-1`]: { _: mandatory, id: `${mandatory}-1` },
+              ...Object.fromEntries(
+                raised.map((id) => [
+                  `FixtureRaised-${id}`,
+                  {
+                    _: 'FixtureRaised',
+                    id: `FixtureRaised-${id}`,
+                    value: { id },
+                  },
+                ])
+              ),
+            },
+          },
+        },
+      }),
+      before = endTurns(),
+      ended = (): number => endTurns() - before;
+
+    deliver('gameDataPatch', [playerOffered('FixtureMandatory', 'kept')]);
+    deliver('turnStarted');
+    deliver('gameDataPatch', [playerOffered('FixtureMandatory', 'kept')]);
+    deliver('turnEnded');
+    deliver('gameDataPatch', [
+      update('Turn-1', { _: 'Turn', id: 'Turn-1', value: 40 }),
+    ]);
+    // As the worker has it: what the rivals' turns came to, then the turn.
+    deliver('gameDataPatch', [playerOffered('EndTurn', 'kept', 'won')]);
+    deliver('turnStarted');
+
+    const held = ended();
+
+    deliver('gameDataPatch', [playerOffered('EndTurn', 'kept')]);
+
+    expect(
+      'the turn waits for an action the last order raised, until it is taken, and not for one kept from the turn before',
+      [held, ended()],
+      [0, 1]
+    );
+
+    deliver('actionHandled', { name: 'EndTurn', turnEnded: true });
+    deliver('turnEnded');
+    unregister();
+  }
 
   options.set('autoEndOfTurn', false);
 

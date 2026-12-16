@@ -28,6 +28,9 @@ import { execFileSync } from 'child_process';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 // Its page part, as the generated list imports it; its text comes once i18next is set up, as the page loads it.
 import fixturePage, { opened } from '../engine/fixtures/uiPackage/page';
+import { forgetUnitActionAnswers } from '@civ-clone/ui-hud/lib/unitActionPrompts';
+import { createAction } from '@civ-clone/ui-hud/components/Actions';
+import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { pluginSquareRows } from '@civ-clone/ui-hud/components/Map/squareTooltipRows';
 import {
   kindName,
@@ -135,12 +138,44 @@ const run = async (): Promise<void> => {
           }).map(({ label }) => label)[0] === 'Buy'
       );
 
+      const asked: unknown[] = [];
+
+      createAction(
+        {
+          _: 'FixtureHaloOwed',
+          id: 'FixtureHaloOwed-1',
+          value: { _: 'Warrior', id: 'Warrior-1', tile: { x: 1, y: 2 } },
+        } as any,
+        {} as any,
+        {
+          request: (request: any) => {
+            asked.push([request.channel(), ...request.args()]);
+
+            return new Promise(() => {});
+          },
+        } as any
+      )?.activate();
+      check(
+        `a game with it has its player action, which has the turn wait, and asks for the order it carries (game ${round})`,
+        playerActions.get('FixtureHaloOwed')?.holdsAutoEndTurn === true &&
+          JSON.stringify(asked) ===
+            JSON.stringify([
+              [
+                'carriedOrders',
+                { unit: 'Warrior-1', order: 'FixtureTakeHalo' },
+              ],
+            ])
+      );
+
       scope.dispose();
+      // As the page does as a game is left: never answered, it doesn't keep the next game's from being asked.
+      forgetUnitActionAnswers();
 
       check(
         `leaving the game takes it all out (game ${round})`,
         JSON.stringify(reportEntries.entries()) === before &&
           !reportOpeners.has('fixtureFaith') &&
+          !playerActions.has('FixtureHaloOwed') &&
           reportForKey('F10') === null &&
           pluginSquareRows({ x: 0, y: 0 } as Tile, null).length === 0 &&
           !kindsInOrder().includes('fixtureRelic') &&

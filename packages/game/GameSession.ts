@@ -48,6 +48,7 @@ import unitPanel from '@civ-clone/ui-hud/components/unitPanel';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import { endAllProgress } from '@civ-clone/ui-platform/lib/progress';
 import Dismissals from '@civ-clone/ui-client/lib/dismissals';
+import RaisedActions from '@civ-clone/ui-client/lib/raisedActions';
 import { actionKey } from '@civ-clone/ui-client/lib/nextTurnQueue';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import shouldAutoEndTurn from '@civ-clone/ui-client/lib/autoEndTurn';
@@ -151,6 +152,8 @@ export class GameSession {
   // The map the game is shown on (`MapRenderer`): the 2D map, or the 3D map where it's chosen (`lib/map3d.ts`).
   #mapView!: MapRenderer;
   #dismissals!: Dismissals;
+  // The player's actions raised since they last ended one, which auto end of turn may wait for (#2088).
+  #raisedActions = new RaisedActions();
   #gameMenuItem!: GameMenu;
   #unitDetails!: ReturnType<ReturnType<typeof unitPanel.current>>;
   // The frame a redraw is waiting for, if any: `#scheduleRender` asks for one, and `#render`, a turn starting and
@@ -729,8 +732,13 @@ export class GameSession {
       // Not while the trade rates are being tried out, or their answer is on its way: moving them can clear the disorder
       //  that held the turn, and the figures until the answer are from before them (#1058).
       !tradeRatesSettling() &&
-      shouldAutoEndTurn(data.player, options, gameState.waiting(), (action) =>
-        dismissals.has(actionKey(action), Number(data.turn?.value ?? 0))
+      shouldAutoEndTurn(
+        data.player,
+        options,
+        gameState.waiting(),
+        (action) =>
+          dismissals.has(actionKey(action), Number(data.turn?.value ?? 0)),
+        (action) => this.#raisedActions.has(action)
       )
     ) {
       this.#endTurnSent = true;
@@ -829,6 +837,11 @@ export class GameSession {
       mapView.releaseTiles();
 
       unitController.next(gameState.data().player.actions, gameState.waiting());
+      this.#raisedActions.update(
+        gameState.data().player.actions,
+        this.#turn(),
+        gameState.waiting()
+      );
 
       this.#scheduleRender();
 

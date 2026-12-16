@@ -1,11 +1,12 @@
 import Action from './Action';
 import ActionWindow from '@civ-clone/ui-component-window/ActionWindow';
 import { Notice as NoticeData, noticeOrder } from '../Notices';
-import { PlayerAction } from '@civ-clone/ui-protocol/types';
+import { PlayerAction, Unit } from '@civ-clone/ui-protocol/types';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import { heldNoticeData } from '@civ-clone/ui-client/components/lib/cityBuild';
+import { openCarriedOrder } from '../../lib/carriedOrder';
 import { currentOrderIcons } from '@civ-clone/ui-assets/lib/orderIcons';
 import { s } from '@dom111/element';
 import showCityAction from '../lib/showCityAction';
@@ -53,26 +54,52 @@ export class Notice extends Action {
 
   override activate(): void {
     const notice = this.value() as unknown as NoticeData,
-      { city, dismiss, unit } = notice,
+      { dismiss, unit } = notice,
       order = noticeOrder(notice);
 
     dismiss();
 
-    // A notice that gives its unit an order (a promotion to choose): the unit is made active and given it, rather than
-    //  a window saying so, woken first if it's sleeping or fortified, as choosing it from a stack does
-    //  (`UnitStackChoice`, #482). Only a unit that can still move this turn: the worker takes orders only for those,
-    //  and one without moves left isn't kept active. That one, and a unit that's gone since, have the window.
-    if (order !== null && unit !== null && unit.moves.value > 0) {
+    if (order !== null && unit !== null) {
+      this.complete();
+
+      void this.#giveOrder(unit, order);
+
+      return;
+    }
+
+    this.#openWindow();
+
+    this.complete();
+  }
+
+  // A notice that gives its unit an order (a promotion to choose): the order's own window, rather than one saying so. One
+  //  of the player's actions may carry it (#2088): the unit is then left as it was, whether or not it has moves left.
+  async #giveOrder(unit: Unit, order: string): Promise<void> {
+    const outcome = await openCarriedOrder(unit, order, {
+      portal: this.#portal,
+      transport: this.transport(),
+    });
+
+    // Otherwise the unit is made active and given it, woken first if it's sleeping or fortified, as choosing it from a
+    //  stack does (`UnitStackChoice`, #482). Only a unit that can still move this turn: the worker takes such an order
+    //  only for those, and one without moves left isn't kept active. That one has the window.
+    if (outcome === 'not-carried' && unit.moves.value > 0) {
       if (!unit.active) {
         this.transport().send('action', { name: 'InactiveUnit', id: unit.id });
       }
 
       this.#portal.emit('activate-unit', unit, order);
 
-      this.complete();
-
       return;
     }
+
+    if (outcome === 'not-carried' || outcome === 'not-offered') {
+      this.#openWindow();
+    }
+  }
+
+  #openWindow(): void {
+    const { city } = this.value() as unknown as NoticeData;
 
     new ActionWindow(this.text('title'), this.text('body'), {
       actions: city
@@ -82,8 +109,6 @@ export class Notice extends Action {
           }
         : {},
     });
-
-    this.complete();
   }
 
   override build(): void {

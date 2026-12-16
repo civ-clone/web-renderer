@@ -9,6 +9,8 @@ import shouldAutoEndTurn, {
   AutoEndTurnOptions,
 } from '@civ-clone/ui-client/lib/autoEndTurn';
 import { Player, PlayerAction } from '@civ-clone/ui-protocol/types';
+import RaisedActions from '@civ-clone/ui-client/lib/raisedActions';
+import playerActions from '@civ-clone/ui-client/lib/playerActions';
 
 const failures: string[] = [];
 let checks = 0,
@@ -155,6 +157,128 @@ check(
   check(
     `the options read while waiting (${asked.join()})`,
     asked.join() === 'autoEndOfTurnExceptions'
+  );
+}
+
+// Raised since the player last ended a turn, by an action whose placement has the turn wait for it (#2088): held back
+//  while it's offered. Not by one kept from an earlier turn, or there as the game was loaded, nor by one whose placement
+//  doesn't say so.
+{
+  playerActions.register('FixtureHolds', {
+    panel: 'primary',
+    queue: 45,
+    holdsAutoEndTurn: true,
+  });
+  playerActions.register('FixtureDoesNotHold', { panel: 'primary', queue: 46 });
+
+  const about = (_: string, id: string): PlayerAction =>
+      ({ _, id: `${_}-${Math.random()}`, value: { id } } as any),
+    raised = new RaisedActions(),
+    ends = (
+      turn: number,
+      actions: PlayerAction[],
+      waiting = false
+    ): boolean => {
+      raised.update(actions, turn, waiting);
+
+      return shouldAutoEndTurn(
+        {
+          actions: [...actions, action('EndTurn')],
+          mandatoryActions: [action('EndTurn')],
+        },
+        on,
+        waiting,
+        undefined,
+        (offered) => raised.has(offered)
+      );
+    },
+    kept = () => about('FixtureHolds', 'Warrior-1'),
+    won = () => about('FixtureHolds', 'Warrior-2'),
+    answers = [
+      // The turn's start, then one raised, sent again, and taken.
+      ends(1, [kept()]),
+      ends(1, [kept(), won()]),
+      ends(1, [kept(), won()]),
+      ends(1, [kept()]),
+      // The kept one taken, and raised again by another battle.
+      ends(1, []),
+      ends(1, [kept()]),
+      ends(1, [about('FixtureDoesNotHold', 'Warrior-3')]),
+      // Won and not taken: kept, in the next turn. Another won in a rival's turn holds it, once.
+      ends(1, [won()]),
+      ends(2, [won()]),
+      ends(2, [won(), kept()], true),
+      ends(3, [won(), kept()]),
+      ends(4, [won(), kept()]),
+      // Not sent while waiting, it's still the one kept.
+      ends(4, [], true),
+      ends(5, [won(), kept()]),
+    ];
+
+  check(
+    `an action raised since the last turn ended holds the turn, until it's taken or the next turn (${answers.join()})`,
+    answers.join() ===
+      [
+        true,
+        false,
+        false,
+        true,
+        true,
+        false,
+        true,
+        false,
+        true,
+        false,
+        false,
+        true,
+        false,
+        true,
+      ].join()
+  );
+}
+
+// One action can stand for several, as its placement counts them: raised again by one more, not by one fewer.
+{
+  playerActions.register('FixtureCounted', {
+    panel: 'primary',
+    queue: 47,
+    holdsAutoEndTurn: ({ value }) => (value as any).owed,
+  });
+
+  const raised = new RaisedActions(),
+    ends = (turn: number, owed: number): boolean => {
+      const counted = {
+        _: 'FixtureCounted',
+        id: 'FixtureCounted-1',
+        value: { id: 'Warrior-1', owed },
+      } as any;
+
+      raised.update([counted], turn, false);
+
+      return shouldAutoEndTurn(
+        {
+          actions: [counted, action('EndTurn')],
+          mandatoryActions: [action('EndTurn')],
+        },
+        on,
+        false,
+        undefined,
+        (offered) => raised.has(offered)
+      );
+    },
+    answers = [
+      // Two kept, one of them taken, then one more won: held until none is left, or the next turn.
+      ends(1, 2),
+      ends(1, 1),
+      ends(1, 2),
+      ends(1, 1),
+      ends(2, 1),
+      ends(2, 2),
+    ];
+
+  check(
+    `an action that stands for more than it did is raised again (${answers.join()})`,
+    answers.join() === [true, true, false, false, true, false].join()
   );
 }
 

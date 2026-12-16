@@ -51,6 +51,7 @@
     "./lib/playerActions": "./lib/playerActions.ts",
     "./lib/playerYields": "./lib/playerYields.ts",
     "./lib/promotions": "./lib/promotions.ts",
+    "./lib/raisedActions": "./lib/raisedActions.ts",
     "./lib/relations": "./lib/relations.ts",
     "./lib/releaseDays": "./lib/releaseDays.ts",
     "./lib/reportEntries": "./lib/reportEntries.ts",

@@ -12,7 +12,7 @@ import { ActionHandler } from './ActionContext';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
 
 // The choices an action offers the player, as the rules registered say (`targets`, AdditionalData): none for most.
-const offeredChoices = (action: UnitAction): unknown[] => {
+export const offeredChoices = (action: UnitAction): unknown[] => {
   const data = additionalDataRegistryInstance
       .getByType(action.sourceClass())
       .find((additionalData) => additionalData.key() === 'targets'),
