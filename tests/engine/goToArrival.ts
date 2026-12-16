@@ -50,6 +50,7 @@ import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-
 import { instance as strategyNoteRegistryInstance } from '@civ-clone/core-strategy/StrategyNoteRegistry';
 import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
+import { actionHandled, sendAction } from './lib/sendAction';
 
 // The human's turns to play after the orders: the Bomber lands at the start of the second, and then has to live
 //  through two more turn ends.
@@ -117,14 +118,12 @@ const playerTileOf = (tile: Tile) => {
 };
 
 const unitAction = (unit: Unit, name: string, target: Tile): Promise<void> =>
-  Promise.resolve(
-    actionHandler!({
-      name: 'ActiveUnit',
-      id: unit.id(),
-      unitAction: name,
-      target: playerTileOf(target).id(),
-    })
-  ).then(settle);
+  sendAction(actionHandler!, {
+    name: 'ActiveUnit',
+    id: unit.id(),
+    unitAction: name,
+    target: playerTileOf(target).id(),
+  }).then(settle);
 
 // The tile `dx`, `dy` from `tile`, wrapping east-west and kept off the poles.
 const offset = (tile: Tile, dx: number, dy: number): Tile => {
@@ -709,6 +708,12 @@ const transport = {
     };
   },
   send: (channel: string, data: any): void => {
+    if (channel === 'actionHandled') {
+      actionHandled(data);
+
+      return;
+    }
+
     if (channel === 'gameDataPatch') {
       // Round-trip, as `postMessage` would.
       sent.push({ channel, data: JSON.parse(JSON.stringify(data)) });

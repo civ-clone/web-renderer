@@ -27,6 +27,7 @@ import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
+import { actionHandled, sendAction } from './lib/sendAction';
 
 let started = false,
   humanPlayer: Player | null = null,
@@ -78,14 +79,12 @@ const unitAction = (unit: Unit, name: string): Promise<void> => {
     fail(`the player has not seen the tile ${unit.id()} is on`);
   }
 
-  return Promise.resolve(
-    actionHandler!({
-      name: 'ActiveUnit',
-      id: unit.id(),
-      unitAction: name,
-      target: playerTile!.id(),
-    })
-  ).then(settle);
+  return sendAction(actionHandler!, {
+    name: 'ActiveUnit',
+    id: unit.id(),
+    unitAction: name,
+    target: playerTile!.id(),
+  }).then(settle);
 };
 
 const run = async (): Promise<void> => {
@@ -211,6 +210,12 @@ const transport = {
     };
   },
   send: (channel: string, data: any): void => {
+    if (channel === 'actionHandled') {
+      actionHandled(data);
+
+      return;
+    }
+
     if (channel === 'chooseFromList') {
       const meta = data as ChoiceMeta<any>,
         respond = pendingChoice;

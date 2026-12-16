@@ -27,6 +27,7 @@ import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-
 import { instance as tileImprovementRegistryInstance } from '@civ-clone/core-tile-improvement/TileImprovementRegistry';
 import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
+import { actionHandled, sendAction } from './lib/sendAction';
 
 // Civ1's turns for each job, counting the turn of the order (Rome on 640K, Table 3-2; v474.05).
 const ROAD_ON_GRASSLAND = 2,
@@ -72,14 +73,12 @@ const unitAction = (unit: Unit, name: string): Promise<void> => {
     fail(`the player has not seen the tile ${unit.id()} is on`);
   }
 
-  return Promise.resolve(
-    actionHandler!({
-      name: 'ActiveUnit',
-      id: unit.id(),
-      unitAction: name,
-      target: playerTile!.id(),
-    })
-  ).then(settle);
+  return sendAction(actionHandler!, {
+    name: 'ActiveUnit',
+    id: unit.id(),
+    unitAction: name,
+    target: playerTile!.id(),
+  }).then(settle);
 };
 
 const order = async (): Promise<void> => {
@@ -177,6 +176,12 @@ const transport = {
     };
   },
   send: (channel: string, data: any): void => {
+    if (channel === 'actionHandled') {
+      actionHandled(data);
+
+      return;
+    }
+
     if (channel === 'chooseFromList') {
       const meta = data as ChoiceMeta<any>,
         respond = pendingChoice;

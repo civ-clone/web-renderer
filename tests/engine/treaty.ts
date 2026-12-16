@@ -37,6 +37,7 @@ import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegis
 import { reconstituteData } from '@civ-clone/core-data-client/reconstituteData';
 import { unknownPlayerOf } from '@civ-clone/ui-worker-client/Client/standIns';
 import { instance as workedTileRegistryInstance } from '@civ-clone/core-city/WorkedTileRegistry';
+import { actionHandled, sendAction } from './lib/sendAction';
 
 let started = false,
   humanPlayer: Player | null = null,
@@ -140,14 +141,12 @@ const unitAction = (unit: Unit, name: string, target: Tile): Promise<void> => {
     fail(`${unit.id()} is not offered ${name}`);
   }
 
-  return Promise.resolve(
-    actionHandler!({
-      name: 'ActiveUnit',
-      id: unit.id(),
-      unitAction: name,
-      target: playerTile!.id(),
-    })
-  ).then(settle);
+  return sendAction(actionHandler!, {
+    name: 'ActiveUnit',
+    id: unit.id(),
+    unitAction: name,
+    target: playerTile!.id(),
+  }).then(settle);
 };
 
 const run = async (): Promise<void> => {
@@ -368,6 +367,12 @@ const transport = {
     };
   },
   send: (channel: string, data: any): void => {
+    if (channel === 'actionHandled') {
+      actionHandled(data);
+
+      return;
+    }
+
     if (channel === 'gameDataPatch') {
       patches.push(JSON.parse(JSON.stringify(data)));
 

@@ -52,6 +52,7 @@ import { instance as playerTreasuryRegistryInstance } from '@civ-clone/core-trea
 import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
 import { reconstituteData } from '@civ-clone/core-data-client/reconstituteData';
+import { actionHandled, sendAction } from './lib/sendAction';
 
 let started = false,
   humanPlayer: Player | null = null,
@@ -130,14 +131,12 @@ const unitAction = (unit: Unit, name: string, target: Tile): Promise<void> => {
     fail(`${unit.id()} is not offered ${name}`);
   }
 
-  return Promise.resolve(
-    actionHandler!({
-      name: 'ActiveUnit',
-      id: unit.id(),
-      unitAction: name,
-      target: playerTile!.id(),
-    })
-  ).then(settle);
+  return sendAction(actionHandler!, {
+    name: 'ActiveUnit',
+    id: unit.id(),
+    unitAction: name,
+    target: playerTile!.id(),
+  }).then(settle);
 };
 
 const told = (key: string): any => {
@@ -715,6 +714,12 @@ const transport = {
     };
   },
   send: (channel: string, data: any): void => {
+    if (channel === 'actionHandled') {
+      actionHandled(data);
+
+      return;
+    }
+
     if (channel === 'chooseFromList') {
       const meta = data as ChoiceMeta<any>,
         respond = pendingChoice;

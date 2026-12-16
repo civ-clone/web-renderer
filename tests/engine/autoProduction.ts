@@ -25,6 +25,7 @@ import { instance as clientRegistryInstance } from '@civ-clone/core-client/Clien
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import { instance as playerRegistryInstance } from '@civ-clone/core-player/PlayerRegistry';
 import { instance as playerResearchRegistryInstance } from '@civ-clone/core-science/PlayerResearchRegistry';
+import { actionHandled, sendAction } from './lib/sendAction';
 
 let started = false,
   humanPlayer: Player | null = null,
@@ -71,6 +72,12 @@ const transport = {
     };
   },
   send: (channel: string, data: any): void => {
+    if (channel === 'actionHandled') {
+      actionHandled(data);
+
+      return;
+    }
+
     if (channel === 'chooseFromList') {
       const meta = data as ChoiceMeta<any>,
         respond = pendingChoice;
@@ -134,14 +141,11 @@ const sentCityBuilds = (): Map<string, any> => {
 const send = async (cityBuild: CityBuild, payload: object): Promise<void> => {
   patches = [];
 
-  actionHandler!({
+  await sendAction(actionHandler!, {
     name: cityBuild.building() === null ? 'CityBuild' : 'ChangeProduction',
     id: cityBuild.id(),
     ...payload,
   });
-
-  // `handleAction` is asynchronous and the emitter does not hand its promise back.
-  await wait(100);
 };
 
 const isUnit = (buildItem: BuildItem | null): boolean =>

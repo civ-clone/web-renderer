@@ -60,6 +60,7 @@ import SpendCost from '@civ-clone/core-treasury/SpendCost';
 import { instance as layoutRegistryInstance } from '@civ-clone/core-spaceship/LayoutRegistry';
 import { instance as spaceshipRegistryInstance } from '@civ-clone/core-spaceship/SpaceshipRegistry';
 import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
+import { actionHandled, sendAction } from './lib/sendAction';
 
 let started = false,
   humanPlayer: Player | null = null,
@@ -124,16 +125,14 @@ const saleValueSent = (improvementId: string): number[] | null => {
 };
 
 const sell = (city: City, improvementId: string): Promise<void> =>
-  Promise.resolve(
-    actionHandler!({
-      name: 'SellImprovement',
-      id: city.id(),
-      improvement: improvementId,
-      treasury: playerTreasuryRegistryInstance
-        .getByPlayerAndType(humanPlayer!, Gold)
-        .id(),
-    })
-  ).then(settle);
+  sendAction(actionHandler!, {
+    name: 'SellImprovement',
+    id: city.id(),
+    improvement: improvementId,
+    treasury: playerTreasuryRegistryInstance
+      .getByPlayerAndType(humanPlayer!, Gold)
+      .id(),
+  }).then(settle);
 
 // What the production picker gets when it opens for the city, asked as the page asks (#324).
 const buildList = (city: City): string[] => {
@@ -155,17 +154,15 @@ const run = async (): Promise<void> => {
     fail('the human player has no Settlers to start with');
   }
 
-  await Promise.resolve(
-    actionHandler!({
-      name: 'ActiveUnit',
-      id: founder.id(),
-      unitAction: 'FoundCity',
-      target: playerWorldRegistryInstance
-        .getByPlayer(humanPlayer!)
-        .getByTile(founder.tile())!
-        .id(),
-    })
-  ).then(settle);
+  await sendAction(actionHandler!, {
+    name: 'ActiveUnit',
+    id: founder.id(),
+    unitAction: 'FoundCity',
+    target: playerWorldRegistryInstance
+      .getByPlayer(humanPlayer!)
+      .getByTile(founder.tile())!
+      .id(),
+  }).then(settle);
 
   const [city] = cityRegistryInstance.getByPlayer(humanPlayer!);
 
@@ -322,13 +319,11 @@ const run = async (): Promise<void> => {
     );
   }
 
-  await Promise.resolve(
-    actionHandler!({
-      name: 'CompleteProduction',
-      id: cityBuild.id(),
-      treasury: treasury.id(),
-    })
-  ).then(settle);
+  await sendAction(actionHandler!, {
+    name: 'CompleteProduction',
+    id: cityBuild.id(),
+    treasury: treasury.id(),
+  }).then(settle);
 
   if (treasury.value() !== 40 || cityBuild.progress().value() !== 77) {
     fail(
@@ -367,13 +362,11 @@ const run = async (): Promise<void> => {
     );
   }
 
-  await Promise.resolve(
-    actionHandler!({
-      name: 'CompleteProduction',
-      id: cityBuild.id(),
-      treasury: treasury.id(),
-    })
-  ).then(settle);
+  await sendAction(actionHandler!, {
+    name: 'CompleteProduction',
+    id: cityBuild.id(),
+    treasury: treasury.id(),
+  }).then(settle);
 
   if (treasury.value() !== 40) {
     fail(
@@ -455,9 +448,10 @@ const run = async (): Promise<void> => {
   flush();
   objectsSent = [];
 
-  await Promise.resolve(
-    actionHandler!({ name: 'LaunchSpaceship', id: spaceship.id() })
-  ).then(settle);
+  await sendAction(actionHandler!, {
+    name: 'LaunchSpaceship',
+    id: spaceship.id(),
+  }).then(settle);
 
   if (spaceship.launched() !== turnInstance.value()) {
     fail(
@@ -504,6 +498,12 @@ const transport = {
     };
   },
   send: (channel: string, data: any): void => {
+    if (channel === 'actionHandled') {
+      actionHandled(data);
+
+      return;
+    }
+
     if (channel === 'chooseFromList') {
       const meta = data as ChoiceMeta<any>,
         respond = pendingChoice;

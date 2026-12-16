@@ -31,6 +31,7 @@ import { instance as playerRegistryInstance } from '@civ-clone/core-player/Playe
 import { instance as playerTradeRatesRegistryInstance } from '@civ-clone/core-trade-rate/PlayerTradeRatesRegistry';
 import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
+import { actionHandled, sendAction } from './lib/sendAction';
 
 let started = false,
   humanPlayer: Player | null = null,
@@ -181,17 +182,15 @@ const run = async (): Promise<void> => {
     fail('the human player has no Settlers to start with');
   }
 
-  await Promise.resolve(
-    actionHandler!({
-      name: 'ActiveUnit',
-      id: founder.id(),
-      unitAction: 'FoundCity',
-      target: playerWorldRegistryInstance
-        .getByPlayer(humanPlayer!)
-        .getByTile(founder.tile())!
-        .id(),
-    })
-  ).then(settle);
+  await sendAction(actionHandler!, {
+    name: 'ActiveUnit',
+    id: founder.id(),
+    unitAction: 'FoundCity',
+    target: playerWorldRegistryInstance
+      .getByPlayer(humanPlayer!)
+      .getByTile(founder.tile())!
+      .id(),
+  }).then(settle);
 
   if (cityRegistryInstance.getByPlayer(humanPlayer!).length === 0) {
     fail('the starting Settlers could not found a city');
@@ -264,6 +263,12 @@ const transport = {
     };
   },
   send: (channel: string, data: any): void => {
+    if (channel === 'actionHandled') {
+      actionHandled(data);
+
+      return;
+    }
+
     if (channel === 'chooseFromList') {
       const meta = data as ChoiceMeta<any>,
         respond = pendingChoice;
