@@ -17,6 +17,7 @@ import { currentWorkerRules } from './workerRules';
 import type { NotificationTable } from './Client/notifications/NotificationContext';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import type UnitImprovement from '@civ-clone/core-unit-improvement/UnitImprovement';
+import UnitAction from '@civ-clone/core-unit/Action';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import {
   CivilopediaValues,
@@ -24,6 +25,7 @@ import {
 } from '@civ-clone/ui-protocol/civilopedia';
 
 type PlayerActionType = new (...args: any[]) => PlayerAction;
+type UnitActionType = new (...args: any[]) => UnitAction;
 
 /** A value another player's city can show: plain data, copied as it is read (`plainData`), so it can't change until read again. */
 export type ForeignValue =
@@ -101,6 +103,14 @@ export type Contribution = {
    *  resolves with says whether the player's turn is over: almost always `false`.
    */
   actionHandlers?: [PlayerActionType, ActionHandler<any>][];
+  /**
+   * The plugin's player actions about a unit (each one's value), and the unit's order for its own tile that each carries
+   *  (#2088): `[[PromotionAvailable, PromoteUnit]]`. While the engine offers the player the action for a unit, and the
+   *  unit the order, the page can give it (`openCarriedOrder`, or a notice's `order`) whether or not the unit is active
+   *  or has moves left, and the unit is left as it was: an order is otherwise given only to an active unit with moves.
+   *  The order is matched by its own class, not a subclass of it.
+   */
+  unitOrders?: [PlayerActionType, UnitActionType][];
   /** The plugin's own notices, after the shared ones and the set's, in its own order. */
   notifications?: NotificationTable;
   /**
@@ -154,7 +164,13 @@ const contributed = new Map<string, Contribution>();
 let narrowing: ReadonlyMap<string, ForeignNarrowing> | null = null;
 
 // The actions the client acts on by name before any handler is asked (`dispatchAction` in `Client/handleAction.ts`).
-const byName = ['EndTurn', 'OpenTalks', 'ReassignWorkers', 'RenameCity'];
+const byName = [
+  'CarriedOrder',
+  'EndTurn',
+  'OpenTalks',
+  'ReassignWorkers',
+  'RenameCity',
+];
 
 // Whether a handler for `taken` would be found for an action of class `action` before one for `action` itself:
 //  dispatch takes the first an action is an instance of, and the page names an action by its class's name.
@@ -272,6 +288,24 @@ export const contribute = (name: string, given: Contribution): void => {
         return [action, handler];
       }
     ),
+    unitOrders = [...(given.unitOrders ?? [])].map(
+      (entry): [PlayerActionType, UnitActionType] => {
+        const [action, order] = Array.isArray(entry) ? entry : [];
+
+        if (
+          typeof action !== 'function' ||
+          !(action.prototype instanceof PlayerAction) ||
+          typeof order !== 'function' ||
+          !(order.prototype instanceof UnitAction)
+        ) {
+          throw new TypeError(
+            `${name}'s unit orders must each be a player's action and the unit's action it carries.`
+          );
+        }
+
+        return [action, order];
+      }
+    ),
     notifications = [...(given.notifications ?? [])].map(
       (entry): NotificationTable[number] => {
         const [event, handler] = Array.isArray(entry) ? entry : [];
@@ -304,6 +338,7 @@ export const contribute = (name: string, given: Contribution): void => {
     civilopedia = given.civilopedia,
     contribution: Contribution = {
       actionHandlers,
+      unitOrders,
       notifications,
       ...(civilopedia === undefined ? {} : { civilopedia }),
       foreign: {
@@ -471,6 +506,10 @@ export const contributedActionHandlers = (): [
   PlayerActionType,
   ActionHandler<any>
 ][] => contributions().flatMap(({ actionHandlers }) => actionHandlers ?? []);
+
+/** The plugins' player actions about a unit, and the order each carries (`Contribution.unitOrders`). */
+export const contributedUnitOrders = (): [PlayerActionType, UnitActionType][] =>
+  contributions().flatMap(({ unitOrders }) => unitOrders ?? []);
 
 /**
  * The plugins' own notices. A plugin's failure to tell one is its own: nothing is told, and the engine goes on as if

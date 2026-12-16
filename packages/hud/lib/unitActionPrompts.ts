@@ -24,6 +24,8 @@ type Perform = (action: UnitAction) => void;
  *  has answered it, with the unit's actions as the page holds them then, so a window can open again for what is still
  *  to choose (a promotion for a second level owed, from what is on offer now); or with `null` where they aren't known:
  *  the unit is gone, or the page doesn't hold its actions (only the active unit's are sent, while it has moves left).
+ *  For an order one of the player's actions carries (`openCarriedOrder`), they are that order alone, asked for again, or
+ *  an empty list once it's no longer offered.
  *  An action never answered (not sent after all, as a window after this one was closed, or refused by the page while
  *  a move is under way) resolves with `null` once the turn ends or the game is left, or once the same order is sent
  *  for the unit again. An order the worker refuses is answered with the actions the unit had: a window opening again
@@ -50,6 +52,9 @@ export type UnitActionPromptContext = {
 type AnswerWaiter = {
   id: string;
   unitAction: string;
+  // What the unit can do now, where the page doesn't hold it: an order that a player's action carries (#2088), for a
+  //  unit that needn't be the active one.
+  actionsNow?: () => Promise<UnitAction[] | null>;
   resolve: (actions: UnitAction[] | null) => void;
 };
 
@@ -58,7 +63,8 @@ let answerWaiters: AnswerWaiter[] = [];
 // Waits for the answer to `unitAction` for the unit `id`. A second wait for the same leaves the first unanswered.
 const awaitAnswer = (
   id: string,
-  unitAction: string
+  unitAction: string,
+  actionsNow?: () => Promise<UnitAction[] | null>
 ): Promise<UnitAction[] | null> =>
   new Promise((resolve) => {
     answerWaiters = answerWaiters.filter((waiter) => {
@@ -71,7 +77,7 @@ const awaitAnswer = (
       return !same;
     });
 
-    answerWaiters.push({ id, unitAction, resolve });
+    answerWaiters.push({ id, unitAction, actionsNow, resolve });
   });
 
 /**
@@ -91,21 +97,48 @@ export const unitActionAnswered = (
     return;
   }
 
-  answerWaiters = answerWaiters.filter((waiter) => !answered.includes(waiter));
+  const held = answered.filter(({ actionsNow }) => actionsNow === undefined),
+    asking = answered.filter((waiter) => !held.includes(waiter));
+
+  answerWaiters = answerWaiters.filter((waiter) => !held.includes(waiter));
+
+  // Each still waits while it's asked, so it's told there's no answer if the turn ends first.
+  asking.forEach((waiter) =>
+    waiter.actionsNow!()
+      .catch((error): null => {
+        console.error(`${unitAction}'s unit couldn't be asked about:`, error);
+
+        return null;
+      })
+      .then((now) => {
+        if (answerWaiters.includes(waiter)) {
+          answerWaiters = answerWaiters.filter((other) => other !== waiter);
+          waiter.resolve(now);
+        }
+      })
+  );
 
   const actions =
     unit !== null && unit.actionsForNeighbours !== undefined
       ? unit.actions ?? []
       : null;
 
-  answered.forEach(({ resolve }) =>
+  held.forEach(({ resolve }) =>
     resolve(actions === null ? null : [...actions])
   );
 };
 
+// Counts the times the answers have been forgotten.
+let era = 0;
+
+/** Changes as the answers are forgotten: what was asked before the turn, or the game, ended isn't acted on after it. */
+export const answersEra = (): number => era;
+
 /** Every window still waiting for an answer is told there won't be one (`null`): the turn has ended, or the game. */
 export const forgetUnitActionAnswers = (): void => {
   const waiting = answerWaiters;
+
+  era++;
 
   answerWaiters = [];
   waiting.forEach(({ resolve }) => resolve(null));
@@ -593,7 +626,9 @@ export const performWithPrompts = (
   unit: UnitData,
   action: UnitAction,
   actionsOnTile: UnitAction[],
-  performAsIs: Perform
+  performAsIs: Perform,
+  // How to learn the unit's actions once it's answered, where the page doesn't hold them (`openCarriedOrder`).
+  actionsNow?: () => Promise<UnitAction[] | null>
 ): void => {
   const name = nameOf(action),
     perform = confirmPartialMove(unit, chooseTarget(performAsIs));
@@ -636,7 +671,7 @@ export const performWithPrompts = (
     //  closed sends nothing, and the wait ends with the turn (`forgetUnitActionAnswers`), as it does for an order the
     //  page doesn't send after all.
     const promptPerform: PromptPerform = (chosen) => {
-      const answer = awaitAnswer(unit.id, chosen._);
+      const answer = awaitAnswer(unit.id, chosen._, actionsNow);
 
       confirmPartialMove(unit, chooseTarget(performAsIs))(chosen);
 

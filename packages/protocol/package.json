@@ -7,6 +7,7 @@
   "exports": {
     "./Notification": "./Notification.ts",
     "./Requests/AIClients": "./Requests/AIClients.ts",
+    "./Requests/CarriedOrders": "./Requests/CarriedOrders.ts",
     "./Requests/CheatAdvances": "./Requests/CheatAdvances.ts",
     "./Requests/CheatPlayers": "./Requests/CheatPlayers.ts",
     "./Requests/CheatUnitTypes": "./Requests/CheatUnitTypes.ts",

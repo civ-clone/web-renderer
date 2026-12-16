@@ -266,6 +266,7 @@ const run = async (): Promise<void> => {
         'cityBuildAvailable',
         'cityBuildUnavailable',
         'unitActions',
+        'carriedOrders',
         'intelligence',
         'military',
         'retire',

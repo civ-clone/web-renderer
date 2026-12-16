@@ -108,6 +108,12 @@ declare global {
     cityBuildAvailable: TransportData<ObjectMap, string>;
     // What a city can't build, and the ids of the rules that refuse each item (#183).
     cityBuildUnavailable: TransportData<UnavailableBuildItem[], string>;
+    // A unit's order that one of the player's actions carries (#2088): the reply is standalone, or `null` where no
+    //  plugin's player action carries an order of that name.
+    carriedOrders: TransportData<
+      ObjectMap | null,
+      { unit: string; order: string }
+    >;
     chooseFromList: TransportData<ChoiceMeta<keyof ChoiceMetaDataMap>, string>;
     // The player's Civilization Score (#149).
     civilizationScore: TransportData<CivilizationScore, null>;
@@ -276,6 +282,13 @@ declare global {
     AdjustTradeRates: {
       id: string;
       value: [string, number][];
+    };
+    // A unit's order for its own tile that one of the player's actions carries (#2088), whether or not the unit is active
+    //  or has moves left.
+    CarriedOrder: {
+      id: string;
+      unitAction: string;
+      choice?: string;
     };
     // `chosen` starts that build and takes the city off Auto; `auto` puts the city on Auto, or takes it off and leaves
     //  its build as it is (#194); `lock` locks its production, so it starts the same again once it's finished, taking

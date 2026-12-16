@@ -1,8 +1,10 @@
 import { Player } from '@civ-clone/ui-protocol/types';
+import playerActions from './playerActions';
 
 // Whether `GameSession` ends the turn by itself after an update: the `autoEndOfTurn` option is on, the only thing left
 //  to do is end the turn, and the player has none of the actions named in `autoEndOfTurnExceptions` that they haven't
-//  dismissed this turn (#416). Never while waiting for the other civilizations.
+//  dismissed this turn (#416), nor one that has it wait (`holdsAutoEndTurn`) raised since they last ended one (#2088).
+//  Never while waiting for the other civilizations.
 
 /** The part of `GameOptionsRegistry` this reads. */
 export interface AutoEndTurnOptions {
@@ -13,7 +15,8 @@ export const shouldAutoEndTurn = (
   player: Pick<Player, 'actions' | 'mandatoryActions'>,
   options: AutoEndTurnOptions,
   waiting: boolean,
-  dismissed: (action: Player['actions'][number]) => boolean = () => false
+  dismissed: (action: Player['actions'][number]) => boolean = () => false,
+  raised: (action: Player['actions'][number]) => boolean = () => false
 ): boolean => {
   const autoEndOfTurnExceptions = options.get('autoEndOfTurnExceptions', []);
 
@@ -25,7 +28,9 @@ export const shouldAutoEndTurn = (
     player.mandatoryActions.every((action) => action._ === 'EndTurn') &&
     !player.actions.some(
       (action) =>
-        autoEndOfTurnExceptions.includes(action._) && !dismissed(action)
+        (autoEndOfTurnExceptions.includes(action._) && !dismissed(action)) ||
+        (Boolean(playerActions.get(action._)?.holdsAutoEndTurn) &&
+          raised(action))
     )
   );
 };

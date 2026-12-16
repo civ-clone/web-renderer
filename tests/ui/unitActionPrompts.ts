@@ -22,6 +22,8 @@ import {
   unitActionAnswered,
   unitActionPrompts,
 } from '@civ-clone/ui-hud/lib/unitActionPrompts';
+import openCarriedOrder from '@civ-clone/ui-hud/lib/carriedOrder';
+import { RequestFailed } from '@civ-clone/core-data-client/AbstractTransport';
 import { Unit as UnitData, UnitAction } from '@civ-clone/ui-protocol/types';
 import playUnitKey from '@civ-clone/ui-game/lib/playUnitKey';
 import {
@@ -663,6 +665,172 @@ const latest = () => {
       expect('and is told there is no answer once the turn ends', theft, null);
 
       unregisterAnswered();
+    }
+
+    // An order one of the player's actions carries (#2088, `openCarriedOrder`), for a unit that isn't the active one: what
+    //  the worker says it's offered, asked as it's opened and again once it's answered, as the page doesn't hold it.
+    {
+      type Asked = { unit: string; order: string };
+
+      const tile = { id: 'tile-unit', x: 3, y: 4 },
+        unit = { ...roman(0), tile, moves: { value: 0 } } as any,
+        asked: Asked[] = [],
+        replies: ((orders: UnitAction[] | null) => void)[] = [],
+        failures: ((error: Error) => void)[] = [],
+        sentActions: unknown[] = [],
+        contexts: { targets?: string[]; tiles: boolean }[] = [],
+        answers: (string[] | null)[] = [],
+        settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
+        open = () =>
+          openCarriedOrder(unit, 'CarriedFixture', {
+            portal: { isVisible: () => true, setCenter: () => {} },
+            transport: {
+              request: (request: any) => {
+                asked.push(request.args()[0]);
+
+                return new Promise((resolve, reject) => {
+                  replies.push(resolve);
+                  failures.push(reject);
+                });
+              },
+              send: (channel: string, data: unknown) => sentActions.push(data),
+            } as any,
+          }),
+        order = (...targets: string[]): UnitAction[] => [
+          {
+            _: 'CarriedFixture',
+            targets,
+            // As the worker says them: where, and no more.
+            from: { x: 3, y: 4 },
+            to: { x: 3, y: 4 },
+          } as any,
+        ],
+        answered = { id: unit.id, unitAction: 'CarriedFixture' };
+      let choose: (choice: string) => void = () => {};
+
+      const unregisterCarried = unitActionPrompts.register('CarriedFixture', {
+        prompt: ({ action, perform: given }) => {
+          contexts.push({
+            targets: action.targets,
+            tiles: action.from === tile && action.to === tile,
+          });
+          choose = (choice) =>
+            void given({ ...action, choice, targets: [] }).then((actions) =>
+              answers.push(
+                actions?.flatMap(({ targets }) => targets ?? []) ?? null
+              )
+            );
+        },
+      });
+
+      const opened = open();
+
+      expect(
+        'pressed again at once, it is opened once',
+        await open(),
+        'dropped'
+      );
+
+      replies[0]!(order('Hope', 'Charity'));
+
+      expect(
+        "its window opens with what the worker says is offered, on the unit's own tile",
+        [await opened, asked, contexts],
+        [
+          'opened',
+          [{ unit: 'Diplomat-1', order: 'CarriedFixture' }],
+          [{ targets: ['Hope', 'Charity'], tiles: true }],
+        ]
+      );
+
+      choose('Hope');
+
+      expect('the choice is sent as the carried order', sentActions, [
+        {
+          name: 'CarriedOrder',
+          id: 'Diplomat-1',
+          unitAction: 'CarriedFixture',
+          choice: 'Hope',
+        },
+      ]);
+
+      // Answered with a unit sent without its actions, as it isn't the active one.
+      unitActionAnswered(answered, unit);
+      await settled();
+
+      const asking = [asked.length, [...answers]];
+
+      replies[1]!(order('Charity'));
+      await settled();
+
+      expect(
+        "its answer has the worker asked again, and gives what's offered now",
+        [asking, answers],
+        [[2, []], [['Charity']]]
+      );
+
+      choose('Charity');
+      unitActionAnswered(answered, unit);
+      replies[2]!([]);
+      await settled();
+      choose('Charity');
+      unitActionAnswered(answered, unit);
+      forgetUnitActionAnswers();
+      replies[3]!(order('Charity'));
+      await settled();
+
+      expect(
+        'nothing once none is owed, and no answer where the turn ends before the worker says',
+        answers.slice(1),
+        [[], null]
+      );
+
+      const ended = open();
+
+      forgetUnitActionAnswers();
+      replies[4]!(order('Hope'));
+
+      const none = [await ended],
+        outcomes = [null, []] as (UnitAction[] | null)[];
+
+      for (const outcome of outcomes) {
+        const asking = open();
+
+        replies[replies.length - 1]!(outcome);
+        none.push(await asking);
+      }
+
+      const failed = open();
+
+      failures[failures.length - 1]!(new RequestFailed('carriedOrders', 'No.'));
+      none.push(await failed);
+
+      expect(
+        "no window where the turn ended first, no player's action carries it, it isn't offered, or the worker can't say",
+        [none, contexts.length],
+        [['dropped', 'not-carried', 'not-offered', 'dropped'], 1]
+      );
+
+      unregisterCarried();
+
+      // With no window of its own: the one choice there is is sent, as the worker takes it only by name.
+      sentActions.splice(0);
+
+      const alone = open();
+
+      replies[replies.length - 1]!(order('Hope'));
+
+      expect('sent at once', await alone, 'opened');
+
+      const plain = open();
+
+      replies[replies.length - 1]!([{ ...order()[0]!, targets: undefined }]);
+      await plain;
+      expect(
+        'an order with one choice and no window is sent with it, and one with none without',
+        sentActions.map((sent: any) => sent.choice ?? null),
+        ['Hope', null]
+      );
     }
 
     const sentBefore = sent.length;

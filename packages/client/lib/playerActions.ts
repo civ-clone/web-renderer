@@ -1,3 +1,4 @@
+import { PlayerAction } from '@civ-clone/ui-protocol/types';
 import { Registry } from '@civ-clone/ui-platform/lib/registry';
 
 // The player's actions as the page places them (#166): which panel each goes to, in what order, and where it comes in
@@ -28,6 +29,15 @@ export type PlayerActionPlacement = {
    *  and comes back.
    */
   leavesQueueOnceOpened?: boolean;
+  /**
+   * Whether the turn doesn't end by itself (the `autoEndOfTurn` option) while one raised since the player last ended a
+   *  turn is still offered (#2088): one that isn't mandatory, but that their last order, or a rival's turn, may have
+   *  brought up, with no chance to take it otherwise, as a promotion won with a last move is. They take it, and the
+   *  turn ends, or end the turn themselves. One kept from an earlier turn never has it wait, nor one a loaded game had.
+   *  Where one action can stand for several things to take (the levels a unit is owed), a function says how many, and
+   *  it's raised again when there are more.
+   */
+  holdsAutoEndTurn?: boolean | ((action: PlayerAction) => number);
 };
 
 /** Where the units awaiting orders come in the Next Turn button's queue: before the cities in disorder. */
@@ -38,7 +48,14 @@ const panels = ['primary', 'secondary', 'elsewhere'];
 export const playerActions = new Registry<PlayerActionPlacement>(
   'player action',
   (
-    { panel, priority, queue, opensWhenRaised, leavesQueueOnceOpened },
+    {
+      panel,
+      priority,
+      queue,
+      opensWhenRaised,
+      leavesQueueOnceOpened,
+      holdsAutoEndTurn,
+    },
     name
   ): void => {
     if (!panels.includes(panel)) {
@@ -83,6 +100,18 @@ export const playerActions = new Registry<PlayerActionPlacement>(
         );
       }
     });
+
+    if (
+      holdsAutoEndTurn !== undefined &&
+      typeof holdsAutoEndTurn !== 'boolean' &&
+      typeof holdsAutoEndTurn !== 'function'
+    ) {
+      throw new TypeError(
+        `${name}'s holdsAutoEndTurn must be true, false or a function, not ${String(
+          holdsAutoEndTurn
+        )}.`
+      );
+    }
 
     // The primary panel's actions are reached under the new interface only through the Next Turn button's queue.
     if ((queue !== undefined) !== (panel === 'primary')) {

@@ -1,0 +1,1 @@
+{"version":"0.1.0@9277f10c","date":"2026-12-16T12:46:29.000Z","localChanges":["test: the trade route suite waits for its action to be handled, rather than for a fixed time (closes #2102) (#2104)"],"externalChanges":{}}

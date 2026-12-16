@@ -303,6 +303,8 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
     actionHandlers: [[AdoptReligion, adopt], [ChooseBelief, choose]],
     notifications: [['religion:founded', (ctx, religion) => …]], // as the set's worker rules give theirs
     foreign: { City: { religion: (city) => … } }, // what another player's city shows, by key
+    // a unit's order for its own tile, given whether or not the unit is active or has moves left, while the player is
+    //  offered the action for it: `unitOrders: [[PromotionAvailable, PromoteUnit]]`, as ui-promotions does
     ownerOnly: { City: ['faithPurchase'] }, // the city's own data only its own player is sent
     // and a unit's: `ownerOnly: { Unit: ['experience'] }`, as ui-promotions does
     // which of a unit's improvements everyone who sees it is sent, and what changes them where it stands:
@@ -333,6 +335,10 @@ The aim is that a plugin ships as little worker code as possible, and that no ne
   (text, finite numbers, booleans, null, and lists and plain objects of them), read when the city's size is (when it's seen, and
   when rules that draw style or walls redraw a rival's city) and copied, never as it is sent. A plugin's field that throws or isn't plain data, or notice handler that throws or hands back
   no notice, fails alone: the field shows what it last did, the notice isn't told, and the error is logged.
+  A unit's order is otherwise given only under `ActiveUnit`, so only to an active unit with moves left. `unitOrders`
+  (#2088) names a player action about a unit and the order it carries: while the engine offers the player the one for a
+  unit of theirs, and that unit the other on its own tile, the page can give it with a choice that's on offer, and the
+  unit, asleep, fortified or out of moves, is left as it was. Nothing else is taken (`carriedOrder.ts`).
   These guard against a plugin's mistakes, not against a plugin meant to do harm: a UI package's worker part runs in
   the worker with all the access the worker has, so installing one is trusting it.
   `ui-worker-client` is a peer dependency of a UI package, never its own copy: the contributions live in its module. The handler still finds the action in `player.actions()` first. An action's id is new each time the actions
@@ -383,7 +389,10 @@ Built so far:
   queue read it with nothing else loaded; what draws each is `playerActionComponents` in
   `@civ-clone/ui-hud/components/Actions`. `registerPlayerAction(scope, name, {panel, priority, queue, component})` adds
   both halves in one call. A component that throws, or makes no `Action`, is logged and left out, and the rest of the
-  panel is drawn. The Next Turn button queues only what has a component, and drops one that fails as it's pressed.
+  panel is drawn. The Next Turn button queues only what has a component, and drops one that fails as it's pressed. With
+  `holdsAutoEndTurn`, the turn doesn't end by itself while one raised since the player last ended a turn is still
+  offered (#2088), as their last order, or a rival's turn, may have brought it up. It can be a function of the action, giving
+  how many it stands for (the levels a unit is owed): it's raised again when there are more.
 - **Unit actions.** Each order's key is `unitActionKeys` in `@civ-clone/ui-client/lib/unitActionKeys`, read through
   `keyToActions()` and `keyForAction`; a plugin's order under a key the built-in ones use is tried after them. A key that
   is the game's own (`gameKeys`) or moves a unit is refused. Each order's picture is `unitActionIcons` in
@@ -397,7 +406,9 @@ Built so far:
   order's name: `{prompt}`, given the unit, the action, the tile's other actions and what sends one, `perform`. That
   resolves once the worker has answered, with the unit's actions as they are now (or `null` where the page doesn't
   hold them, the unit is gone, or nothing was answered before the turn ended), so a window can open again for what's
-  still to choose. One that throws sends nothing, and is logged. The orders whose windows are built in ahead of it (an incitement, a nuclear device, a
+  still to choose. One that throws sends nothing, and is logged. An order one of the player's actions carries (`unitOrders`, section 6) is opened the same way by
+  `openCarriedOrder` in `@civ-clone/ui-hud/lib/carriedOrder`, for any of the player's units, without making it active,
+  and by a notice whose data names its `unit` and `order`. The orders whose windows are built in ahead of it (an incitement, a nuclear device, a
   treaty broken, a sneak or undeclared attack, the Senate's `Overruled`) are reserved: registering one is refused.
   An order the engine offers only towards a square beside the unit (Religion's Spread religion, from beside a city) is
   registered in `neighbourOrders` in `@civ-clone/ui-client/lib/unitActions`, by its name, as `true`. It then has a button among the unit's own orders, and its key gives it, for the one square beside the unit
