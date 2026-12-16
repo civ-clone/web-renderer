@@ -224,6 +224,29 @@ const clientOf = (
     expect('and once the player has gone whole', ours.sent(), [
       ['fixtureHeld', { iron: 2 }],
     ]);
+    // The answer to an action that's done goes though another, waiting on talks, holds the rest (#1837).
+    held.set(us, 5);
+
+    const answer = clientOf(us, ourTile);
+
+    answer.sent();
+    held.set(us, 6);
+
+    const whileHeld: unknown[] = [];
+
+    void answer.patches.hold(() => {
+      whileHeld.push(answer.sent());
+      answer.patches.flushNow();
+      whileHeld.push(answer.sent());
+
+      return Promise.resolve();
+    });
+    expect(
+      'it goes with the answer to an action, while another holds what else is sent',
+      whileHeld,
+      [[], [['fixtureHeld', { iron: 6 }]]]
+    );
+    held.set(us, 2);
     expect('each player is sent their own', theirs.sent(), [
       ['fixtureHeld', { iron: 7 }],
     ]);

@@ -401,6 +401,7 @@ const run = async (): Promise<void> => {
     // What the client patches after a battle: a damaged winner, and a promoted unit of ours however whole it is.
     const listeners: { [event: string]: ((...args: any[]) => void)[] } = {},
       patched: string[] = [],
+      carried = new Set<Unit>(),
       dispose = registerPatchEvents(
         {
           on: (event: string, listener: (...args: any[]) => void) =>
@@ -410,11 +411,13 @@ const run = async (): Promise<void> => {
         {
           view,
           players: defaultGame.players,
+          transports: { hasUnit: (unit: Unit) => carried.has(unit) },
           patches: {
             tile: (tile: any) => tile && patched.push(`tile ${tile.id()}`),
             unit: (unit: Unit) => patched.push(`unit ${unit.id()}`),
             city: () => {},
             playerKey: () => {},
+            flush: () => patched.push('flush'),
           },
         } as any
       ),
@@ -457,6 +460,39 @@ const run = async (): Promise<void> => {
       emit('unit:promoted', loser, winner),
       []
     );
+
+    // Who's aboard what changes after `unit:moved`, so the squares of a move by a ship or its cargo go again at the
+    //  next flush (#1966), and no other's.
+    const ship = new Units.Trireme(
+        null,
+        them,
+        world.get(43, 30),
+        defaultGame.rules
+      ),
+      fromId = `tile ${view.tile(world.get(43, 30))!.id()}`,
+      toId = `tile ${view.tile(world.get(42, 30))!.id()}`,
+      move = { from: () => world.get(43, 30), to: () => world.get(42, 30) };
+
+    expect(
+      "a rival's land unit moves: its squares once, then the flush",
+      emit('unit:moved', loser, move),
+      [fromId, toId, 'flush']
+    );
+    expect(
+      'a ship moves: its squares again after the flush',
+      emit('unit:moved', ship, move),
+      [fromId, toId, 'flush', fromId, toId]
+    );
+
+    carried.add(loser);
+
+    expect(
+      'a unit leaving its ship: the same',
+      emit('unit:moved', loser, move),
+      [fromId, toId, 'flush', fromId, toId]
+    );
+
+    carried.delete(loser);
 
     dispose();
   }

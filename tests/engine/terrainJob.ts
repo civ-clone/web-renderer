@@ -5,12 +5,20 @@
 // Settlers on a River square beside it and orders irrigation. Then it ends turns the way the UI does and notes the turn
 // each improvement first appears on. In Civ1 a road on Grassland takes 2 turns and irrigating a River 5, so they're
 // there at the start of the human's turn 1 and 4 turns after the order.
+//
+// A third Settlers clears a Forest, and the page is sent the square as Plains by the hand-over of the turn it's done on
+// (#645): the engine processes `Moved` again as a job is done, so its `unit:moved` sends it.
 
 // Must stay first: it seeds the engine's random source before any engine module evaluates.
 import { config } from './lib/seed';
 import './lib/spawnedClients';
 
-import { Grassland, River } from '@civ-clone/civ1-world/Terrains';
+import {
+  Forest,
+  Grassland,
+  Plains,
+  River,
+} from '@civ-clone/civ1-world/Terrains';
 import { Irrigation, Road } from '@civ-clone/civ1-world/TileImprovements';
 import ChoiceMeta from '@civ-clone/core-client/ChoiceMeta';
 import DataTransferClient from '@civ-clone/ui-worker-client/DataTransferClient';
@@ -43,7 +51,12 @@ let humanPlayer: Player | null = null,
   irrigationTile: Tile | null = null,
   // The turn each improvement was first seen on, at the start of the human's turn.
   roadTurn: number | null = null,
-  irrigationTurn: number | null = null;
+  irrigationTurn: number | null = null,
+  forestTile: Tile | null = null,
+  forestId: string | null = null;
+
+// The terrain of each patch of the Forest's square since it was ordered cleared, as the page is sent it.
+const forestSent: string[] = [];
 
 const fail = (reason: string, error?: unknown): never => {
   process.stderr.write(
@@ -98,10 +111,26 @@ const order = async (): Promise<void> => {
 
   const irrigator = new Settlers(null, humanPlayer!, irrigationTile);
 
+  forestTile = roadTile.getNeighbour('w');
+  forestTile.setTerrain(new Forest());
+
+  const clearer = new Settlers(null, humanPlayer!, forestTile);
+
   orderTurn = turnInstance.value();
 
   await unitAction(roadBuilder, 'BuildRoad');
   await unitAction(irrigator, 'BuildIrrigation');
+
+  await unitAction(clearer, 'ClearForest');
+
+  if (clearer.busy()?.constructor.name !== 'ClearingForest') {
+    fail(`the Settlers isn't clearing the Forest: ${clearer.busy()}`);
+  }
+
+  forestId = playerWorldRegistryInstance
+    .getByPlayer(humanPlayer!)
+    .getByTile(forestTile)!
+    .id();
 
   if (roadBuilder.busy()?.constructor.name !== 'BuildingRoad') {
     fail(`the Settlers isn't building a road: ${roadBuilder.busy()}`);
@@ -115,6 +144,17 @@ const order = async (): Promise<void> => {
 const check = (): boolean => {
   const turn = turnInstance.value();
 
+  if (
+    forestTile!.terrain() instanceof Plains &&
+    forestSent[forestSent.length - 1] !== 'Plains'
+  ) {
+    fail(
+      `the Forest was cleared by turn ${turn}, but the page was last sent it as ${
+        forestSent[forestSent.length - 1] ?? 'nothing'
+      } (#645)`
+    );
+  }
+
   if (roadTurn === null && has(roadTile!, Road)) {
     roadTurn = turn;
   }
@@ -125,6 +165,10 @@ const check = (): boolean => {
 
   if (turn < orderTurn! + IRRIGATE_RIVER) {
     return false;
+  }
+
+  if (!(forestTile!.terrain() instanceof Plains)) {
+    fail(`the Forest wasn't cleared by turn ${turn}`);
   }
 
   if (roadTurn !== orderTurn! + ROAD_ON_GRASSLAND - 1) {
@@ -180,6 +224,20 @@ const transport = {
       actionHandled(data);
 
       return;
+    }
+
+    if (channel === 'gameDataPatch' && forestId !== null) {
+      (data as any[]).forEach((patch) => {
+        const object = patch[forestId!]?.value?.objects?.[forestId!];
+
+        if (object?.terrain) {
+          const terrain = object.terrain['#ref']
+            ? patch[forestId!].value.objects[object.terrain['#ref']]
+            : object.terrain;
+
+          forestSent.push(terrain._);
+        }
+      });
     }
 
     if (channel === 'chooseFromList') {

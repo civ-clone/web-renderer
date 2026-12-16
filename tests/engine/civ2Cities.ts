@@ -36,6 +36,9 @@ import {
 import { Grassland, Ocean } from '@civ-clone/civ2-world/Terrains';
 import { Musketman, Settlers, Warrior } from '@civ-clone/civ2-unit/Units';
 import { defenders as civ2Defenders } from '@civ-clone/civ2-unit/registerRules';
+import PlayerPatches from '@civ-clone/ui-worker-client/Client/PlayerPatches';
+import ActionsState from '@civ-clone/ui-worker-client/Client/ActionsState';
+import { stubView } from './lib/view';
 import Capitalization from '@civ-clone/base-city-improvement-capitalization/Capitalization';
 import City from '@civ-clone/core-city/City';
 import Client from '@civ-clone/core-client/Client';
@@ -418,6 +421,29 @@ const run = async (): Promise<void> => {
     typeof details(Capitalization).goldPerTurn,
     'number'
   );
+
+  // With no capital, a city building the Palace wastes no shields, so a choice of build sends the city's yields too
+  //  (#645).
+  {
+    const sent: string[] = [],
+      patches = new PlayerPatches(
+        {
+          send: (_channel: string, data: any[]) =>
+            data.forEach((patch) => sent.push(...Object.keys(patch))),
+        } as any,
+        ((filter: any) => filter ?? ((object: any) => object)) as any,
+        new ActionsState(),
+        () => stubView(() => us)
+      );
+
+    patches.cityBuild(build);
+    patches.flush();
+
+    expect('a choice of build: the build, and its city', sent, [
+      build.id(),
+      inland.id(),
+    ]);
+  }
 
   build.build(Capitalization);
 

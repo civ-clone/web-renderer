@@ -4366,6 +4366,40 @@ chooseMapTileset('square', '');
     ]
   );
 
+  // A ship sailing into port is drawn with a stronger unit aboard it, though it's bound for land (#1966).
+  const cargo = { ...soldier, aboard: ship.id } as Tile['units'][number];
+
+  repatched([0, 1, [ship, cargo]], [1, 1, []]);
+  stepped(ship, [0, 1], [1, 1]);
+  stepped(cargo, [0, 1], [1, 1]);
+  patch([0, 1, []], [1, 1, [ship, cargo]]);
+  runFrames(3);
+
+  const intoPort = [...walkers.values()].map((marker) => marker.unit?.id);
+
+  runFrames();
+
+  // A rival's isn't said to be aboard once it's in port, which its patch, coming while it still sails in, says.
+  repatched([1, 1, []], [0, 1, [ship, cargo]]);
+  stepped(ship, [0, 1], [1, 1]);
+  stepped(cargo, [0, 1], [1, 1]);
+  patch([0, 1, []], [1, 1, [ship, { ...cargo, aboard: null }]]);
+  runFrames(3);
+
+  const rivalIntoPort = [...walkers.values()].map(({ unit }) => [
+    unit?.id,
+    unit?.count,
+  ]);
+
+  runFrames();
+
+  expect(
+    'a ship sailing into port is drawn, not the stronger unit it carries, though a rival’s is no longer said to be aboard',
+    [(tiles[1 * 4 + 1] as Tile).isWater === true, intoPort, rivalIntoPort],
+    [false, ['Unit-S'], [['Unit-S', 2]]]
+  );
+  repatched([1, 1, []]);
+
   // Out of a city: from where it stood, in front of the buildings, at the height a unit in a city stands at (its stand
   //  over the highest of the land under it, at the square's middle), though the land in front lies a little higher or
   //  lower; to the middle of the square it's bound for.

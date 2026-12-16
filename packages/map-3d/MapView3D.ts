@@ -379,6 +379,9 @@ export class MapView3D implements MapRenderer {
   //  it once it's there.
   #walkingUnits = new Map<string, Unit>();
   #heldFor = new Map<string, Set<string>>();
+  // Those of them that set off aboard something: a rival's isn't said to be aboard once it's in port, though it's still
+  //  sailing in (#1966).
+  #setOffAboard = new Set<string>();
   // What each walker was last drawn as.
   #walkersDrawn = new Map<string, string>();
   // How far each walker's gone, by its id, and where it was last drawn: its figures' legs keep up (`STRIDE`).
@@ -1796,6 +1799,13 @@ export class MapView3D implements MapRenderer {
     const pace = own ? OWN_PACE : RIVALS_PACE;
 
     this.#walkingUnits.set(unit.id, seen);
+
+    if (seen.aboard) {
+      this.#setOffAboard.add(unit.id);
+    } else if (!walking) {
+      this.#setOffAboard.delete(unit.id);
+    }
+
     this.#awaiting.set(unit.id, {
       squares: [`${from.x},${from.y}`, `${to.x},${to.y}`],
       after: this.#queued,
@@ -2150,21 +2160,31 @@ export class MapView3D implements MapRenderer {
     const units = ids.flatMap((id) => {
       const unit = this.#walkingUnits.get(id);
 
-      return unit === undefined ? [] : [unit];
+      if (unit === undefined) {
+        return [];
+      }
+
+      // Aboard until it's there, as it set off, whatever its patch says of it since.
+      return !unit.aboard && this.#setOffAboard.has(id)
+        ? [{ ...unit, aboard: 'set off aboard' }]
+        : [unit];
     });
 
-    return this.#unitsMarker(units);
+    // The ship, not what it carries, wherever it's going: sailing into port or out of it as at sea (#1966). Whoever walks
+    //  with nobody aboard anything is marked as ever.
+    return this.#unitsMarker(units, this.#ringed, true);
   }
 
   // What units on their own are drawn as, as a square's are marked, with no city.
   #unitsMarker(
     units: Unit[],
-    ringed: string | null = this.#ringed
+    ringed: string | null = this.#ringed,
+    // At sea where they are, or are going, so a ship's drawn rather than what it carries (#1962).
+    atSea: boolean = units[0]?.tile?.isWater === true
   ): TileMarker | null {
     return this.#ringedAsChosen(
       markerFor(
-        // At sea where they're going, so a ship's drawn rather than what it carries (#1962).
-        { city: null, units, isWater: units[0]?.tile?.isWater === true },
+        { city: null, units, isWater: atSea },
         ringed,
         this.#unitsShown,
         this.#words,
@@ -2238,6 +2258,7 @@ export class MapView3D implements MapRenderer {
       this.#heldFor.get(unit)?.forEach((key) => squares.add(key));
       this.#heldFor.delete(unit);
       this.#walkingUnits.delete(unit);
+      this.#setOffAboard.delete(unit);
     });
   }
 
