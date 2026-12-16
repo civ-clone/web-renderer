@@ -523,6 +523,22 @@ const check = async (): Promise<void> => {
       [1, [{ class: 'Mysticism', name: 'Mysticism', entry: true }]],
     ]
   );
+  // Barracks go at Gunpowder and again at Combustion, as in Civ1 v474.05 (#1281).
+  expect(
+    'Barracks are lost on discovering Gunpowder, and again on Combustion',
+    entry('Barracks')
+      ?.effects.filter(({ type }) => type === 'lost_on_discovery')
+      .map(({ advance }) => (advance as { class?: string } | undefined)?.class),
+    ['Gunpowder', 'Combustion']
+  );
+  // City Walls keep a city's size when its defender loses, as in Civ1 v474.05 (#1279, #1604).
+  expect(
+    "City Walls keep a city's size when its defender is beaten",
+    entry('CityWalls')
+      ?.effects.filter(({ type }) => type === 'protects_from')
+      .map(({ event, what }) => [event, what]),
+    [['defeat', 'size']]
+  );
   // As in Civ1 v474.05 (#1284, #1286).
   expect(
     'a Colosseum costs 4 gold a turn',

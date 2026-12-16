@@ -127,6 +127,9 @@ i18next.addResources('en', 'default', {
   )}gold`,
   'Civilopedia.effect.converts': 'Turns the city’s {{yield}} into {{into}}',
   'Civilopedia.effect.meltdown': 'Can melt down while the city is in disorder',
+  // Barracks as v474.05 has them (#1281): every one goes, unrefunded, at each discovery, and can be built again.
+  'Civilopedia.effect.lost_on_discovery':
+    'Lost in all your cities, with no refund, when you discover {{advance}}; can be built again',
   'Civilopedia.effect.pays_upkeep_one': `Pays the upkeep of every building that costs {{count}} ${yieldMark(
     'Gold'
   )}gold`,
