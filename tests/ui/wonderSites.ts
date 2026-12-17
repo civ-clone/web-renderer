@@ -3056,12 +3056,15 @@ const hullOf = (points: readonly Point[]): Point[] => {
         );
       }),
       [tops[0], tops[AQUEDUCT_SAMPLES]],
-      tops.every((top, at) => top >= rise[at]! - 0.02),
+      tops.every((top, at) => top >= rise[at]! - 0.005),
       Math.max(
         ...slopes.slice(1).map((slope, at) => Math.abs(slope - slopes[at]!))
       ) < 0.25,
+      // Leaving and arriving as steeply as it's given, with the rise in the way, so it carries straight on.
+      Math.abs(slopes[0]! - 0.1) < 0.05 &&
+        Math.abs(slopes[AQUEDUCT_SAMPLES - 1]! + 0.1) < 0.05,
     ],
-    [true, true, [0.2, 0.25], true, true]
+    [true, true, [0.2, 0.25], true, true, true]
   );
 }
 

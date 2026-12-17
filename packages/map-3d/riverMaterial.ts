@@ -404,7 +404,7 @@ ${shader.fragmentShader
     GLINT.sharpness
   )}) * ${glslNumber(GLINT.strength)} * riverSeaShare * (1.0 - white);
   // Faded out past all of it the sea's, under the sea's water; none of it drawn once it's all but gone.
-  diffuseColor.a = 1.0 - smoothstep(0.0, ${glslNumber(
+  diffuseColor.a *= 1.0 - smoothstep(0.0, ${glslNumber(
     RIVER_WATER.fade
   )}, vToSea - 1.0);
   if (diffuseColor.a < 0.02) discard;

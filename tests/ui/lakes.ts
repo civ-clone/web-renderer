@@ -34,6 +34,7 @@ import {
   riverHidden,
   riverMaterial,
 } from '@civ-clone/ui-map-3d/riverMaterial';
+import { glslNumber } from '@civ-clone/ui-map-3d/terrain/cover';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import generateWorld from '@civ-clone/ui-map-3d/debug/generateWorld';
 
@@ -523,8 +524,14 @@ ids.forEach((topologyId) => {
       // A field's channel from the sea, more than all the sea's under its water, fades out there (#2155), smoothly,
       //  drawn by its pixels' samples.
       compiled.fragmentShader.includes(
-        `diffuseColor.a = 1.0 - smoothstep(0.0, ${RIVER_WATER.fade}, vToSea - 1.0);`
-      ) && river.alphaToCoverage,
+        `diffuseColor.a *= 1.0 - smoothstep(0.0, ${glslNumber(
+          RIVER_WATER.fade
+        )}, vToSea - 1.0);`
+      ) &&
+        compiled.fragmentShader.includes(
+          'if (diffuseColor.a < 0.02) discard;'
+        ) &&
+        river.alphaToCoverage,
       compiled.fragmentShader.includes('riverSeaShare * (1.0 - white)'),
       // Read round it only where the land under it is low enough to count.
       compiled.fragmentShader.includes(

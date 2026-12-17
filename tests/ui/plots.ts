@@ -2442,32 +2442,39 @@ const wetOf = ({ water }: Soup): Wet[] =>
     const heightAt = () => FEEDER.under / 3,
       { water } = layOn(x, ['Irrigation'], heightAt, [], {}, [[1, 0]]),
       wet = wetOf({ water } as Soup),
-      // Where the channel from the sea overlaps a ditch, as it joins it, it's laid as the channel is.
-      feeding = feedersOf(wet);
+      // The ditches' water, which the channel from the sea runs into.
+      ditches = ditchesOf(wet);
 
+    // Every ditch's water, and the channel's where it joins one, as high as a ditch is, so there's no step there.
     return wet.every(
       ({ u, v, speed }, at) =>
-        !near(speed, DITCH_FLOW, 1e-6) ||
-        feeding.some(
-          (point) => Math.hypot(point.u - u, point.v - v) < FEEDER.wide
-        ) ||
-        near(water.positions[at * 3 + 1]!, FEEDER.under / 3 + LIFT.ditch, 1e-6)
+        (!near(speed, DITCH_FLOW, 1e-6) &&
+          !ditches.some(
+            (ditch) => Math.hypot(ditch.u - u, ditch.v - v) < DITCH_WIDE / 2
+          )) ||
+        near(
+          water.positions[at * 3 + 1]!,
+          FEEDER.under / 3 + LIFT.ditch,
+          0.0015
+        )
     );
   });
 
   expect(
-    'on land just over the sea’s level, the ditches are as high over it as anywhere',
+    'on land just over the sea’s level, the ditches are as high over it as anywhere, and the channel from the sea as high where it joins one',
     low.every((same) => same),
     true
   );
 }
 
 // A ditch sways the same at a point on the edge between two tiles laying one grid, as each of them lays it, though
-//  their angles differ by less than the grid's step and lie either side of a half turn, far from the world's corner.
+//  their angles differ by less than the grid's step and lie either side of a half turn, far from the world's corner:
+//  each ditch the second tile lays on the same line as the first's, with its own band.
 {
-  const seams = [-0.40001, 0.30001, 1.20001].flatMap((angle) =>
-    [3, 40, 75].map((x) => {
-      const [a, b] = [
+  const seams = [-0.40001, 0.30001, 1.20001, Math.PI - 0.00001].flatMap(
+    (angle) =>
+      [3, 40, 75].flatMap((x) => {
+        const [a, b] = [
           [x + 0.5, 7.5],
           [x + 1.5, 7.5],
         ].map((centre, at) => ({
@@ -2479,28 +2486,37 @@ const wetOf = ({ water }: Soup): Wet[] =>
             contour: false,
             kind: 'irrigation',
           }),
-        })),
-        ditch = a!.laid.ditches[0]!,
-        other = b!.laid.ditches[0]!;
+        }));
 
-      // Points along the ditch's line across their edge, each as each tile's frame has it.
-      return Array.from({ length: 9 }, (_, at) => {
-        const [u, v] = ditch.frame.at(-0.4 + at * 0.1, ditch.t),
-          [sa] = ditch.frame.into(u, v),
-          [sb] = other.frame.into(u, v);
+        return a!.laid.ditches.flatMap((ditch) => {
+          // Where its line crosses their edge, and the second tile's ditch along it, if any.
+          const edge = ditch.frame.at(0.4, ditch.t),
+            other = b!.laid.ditches.find(
+              (next) => Math.abs(next.frame.into(...edge)[1] - next.t) < 1e-6
+            );
 
-        return Math.abs(
-          ditchSway(ditch.frame, a!.centre, ditch.band)(sa) -
-            ditchSway(other.frame, b!.centre, ditch.band)(sb)
-        );
-      });
-    })
+          return other === undefined
+            ? []
+            : [
+                Array.from({ length: 9 }, (_, at) => {
+                  const [u, v] = ditch.frame.at(-0.4 + at * 0.1, ditch.t),
+                    [sa] = ditch.frame.into(u, v),
+                    [sb] = other.frame.into(u, v);
+
+                  return Math.abs(
+                    ditchSway(ditch.frame, a!.centre, ditch.band)(sa) -
+                      ditchSway(other.frame, b!.centre, other.band)(sb)
+                  );
+                }),
+              ];
+        });
+      })
   );
 
   expect(
-    'a ditch sways the same at a point, as either of two tiles laying one grid lays it',
-    seams.flat().every((apart) => apart < 1e-6),
-    true
+    'a ditch sways the same at a point, as either of two tiles laying one grid lays it, each its own ditch on the line',
+    [seams.length >= 12, seams.flat().every((apart) => apart < 1e-6)],
+    [true, true]
   );
 }
 

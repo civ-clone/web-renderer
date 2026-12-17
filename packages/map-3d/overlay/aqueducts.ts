@@ -273,30 +273,60 @@ export const aqueductTops = (
     ),
     // The line pulled taut over those, from end to end: at each point, the highest of the straight lines between any
     //  two either side of it.
-    taut = short.map((_, at) => {
-      let highest = short[at]!;
+    tautOver = (heights: readonly number[]) =>
+      heights.map((_, at) => {
+        let highest = heights[at]!;
 
-      for (let a = 0; a < at; a++) {
-        for (let b = at + 1; b <= last; b++) {
-          highest = Math.max(
-            highest,
-            short[a]! + ((short[b]! - short[a]!) * (at - a)) / (b - a)
-          );
+        for (let a = 0; a < at; a++) {
+          for (let b = at + 1; b <= last; b++) {
+            highest = Math.max(
+              highest,
+              heights[a]! + ((heights[b]! - heights[a]!) * (at - a)) / (b - a)
+            );
+          }
         }
+
+        return highest;
+      }),
+    taut = tautOver(short);
+
+  // Its corners rounded off, where it leaves its ends and over what lifts it; and eased in from none at each end, as
+  //  flat as it is there, so it leaves and arrives as steeply as the line does (`ease`).
+  const near = Math.max(2, Math.round(last / 5)),
+    ease = (at: number) => {
+      const t = Math.min(1, Math.min(at, last - at) / near);
+
+      return t * t * (3 - 2 * t);
+    },
+    rounded = (heights: readonly number[]) => {
+      let lift = heights;
+
+      for (let pass = 0; pass < 6; pass++) {
+        lift = lift.map((height, at) =>
+          at === 0 || at === last
+            ? 0
+            : (lift[at - 1]! + 2 * height + lift[at + 1]!) / 4
+        );
       }
 
-      return highest;
-    });
+      return lift.map((height, at) => height * ease(at));
+    };
+  let lift = rounded(taut);
 
-  // Its corners rounded off, where it leaves its ends and over what lifts it.
-  let lift = taut;
-
-  for (let pass = 0; pass < 6; pass++) {
-    lift = lift.map((height, at) =>
-      at === 0 || at === last
-        ? 0
-        : (lift[at - 1]! + 2 * height + lift[at + 1]!) / 4
+  // Rounding and easing take some of it off: where that leaves it under `least`, lifted again by what's short, as
+  //  smoothly, a few times over.
+  for (let again = 0; again < 4; again++) {
+    const still = lift.map((height, at) =>
+      at === 0 || at === last ? 0 : Math.max(0, least[at]! - line[at]! - height)
     );
+
+    if (still.every((height) => height < 1e-4)) {
+      break;
+    }
+
+    const more = rounded(tautOver(still.map((height) => height * 1.6)));
+
+    lift = lift.map((height, at) => height + more[at]!);
   }
 
   return line.map((height, at) => height + lift[at]!);

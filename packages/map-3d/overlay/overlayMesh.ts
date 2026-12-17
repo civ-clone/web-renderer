@@ -228,8 +228,8 @@ export type OverlayPlace = {
   // Half the biggest square, with sides along the ground's axes, that fits inside it: where fields are laid.
   inner: number;
   heightAt(u: number, v: number): number;
-  // The land's height as the water reads it (`Land#waterHeightAt`), whose surface is drawn only where that's under 0,
-  //  as it never is beside a point never seen: as `heightAt`, where it's not given.
+  // The land's height as the water reads it (`Land#waterHeightAt`): under 0 where the water's surface is drawn, but 0
+  //  beside a point never seen, so nothing's taken to float there: as `heightAt`, where it's not given.
   waterHeightAt?(u: number, v: number): number;
   // Whether there can be a pool of still water at a point (`ReliefMap#poolsAt`), which a road crosses on a causeway
   //  (`CAUSEWAY`): nowhere, where it's not given.
@@ -1155,36 +1155,39 @@ class Layer {
    */
   waterways(ways: readonly Waterway[]): void {
     const laid = ways
-        .map(({ points, width, speed }) => {
+        .map(({ points, width, speed, ashore = false }) => {
           // Half as wide as it is at each point.
           const halfAt = (at: number) =>
             (typeof width === 'number' ? width : width[at]!) / 2;
 
           // Which way each length runs, a unit long, half as wide as it is at its ends, and how fast it flows; none
           //  where two points are one.
-          return points
-            .slice(1)
-            .map((to, at) => {
-              const from = points[at]!,
-                length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+          return {
+            ashore,
+            lengths: points
+              .slice(1)
+              .map((to, at) => {
+                const from = points[at]!,
+                  length = Math.hypot(to[0] - from[0], to[1] - from[1]);
 
-              return length === 0
-                ? null
-                : ([
-                    (to[0] - from[0]) / length,
-                    (to[1] - from[1]) / length,
-                    from,
-                    to,
-                    length,
-                    halfAt(at),
-                    halfAt(at + 1),
-                    speed,
-                  ] as const);
-            })
-            .filter((length) => length !== null);
+                return length === 0
+                  ? null
+                  : ([
+                      (to[0] - from[0]) / length,
+                      (to[1] - from[1]) / length,
+                      from,
+                      to,
+                      length,
+                      halfAt(at),
+                      halfAt(at + 1),
+                      speed,
+                    ] as const);
+              })
+              .filter((length) => length !== null),
+          };
         })
-        .filter((lengths) => lengths.length > 0),
-      all = laid.flat();
+        .filter(({ lengths }) => lengths.length > 0),
+      all = laid.flatMap(({ lengths }) => lengths);
 
     if (all.length === 0) {
       return;
@@ -1192,7 +1195,7 @@ class Layer {
 
     // Each corner's two sides: across the way in and the way out, mitred, but no further out than twice its width
     //  (where it turns back on itself by more than two thirds of a half turn).
-    const sidesOf = (lengths: (typeof laid)[number]) =>
+    const sidesOf = (lengths: (typeof laid)[number]['lengths']) =>
         Array.from({ length: lengths.length + 1 }, (_, at) => {
           const [iu, iv] = lengths[Math.max(0, at - 1)]!,
             [ou, ov] = lengths[Math.min(lengths.length - 1, at)]!,
@@ -1282,8 +1285,8 @@ class Layer {
       { heightAt, spacing } = this.place,
       // Either side of each way's middle (`lay` winds each to face up), those running on into the sea's water apart.
       piecesOf = (ashore: boolean) =>
-        laid.flatMap((lengths, way) => {
-          if ((ways[way]!.ashore ?? false) !== ashore) {
+        laid.flatMap(({ lengths, ashore: from }) => {
+          if (from !== ashore) {
             return [];
           }
 
@@ -1326,13 +1329,42 @@ class Layer {
       sea: -Infinity,
       ...water,
     });
+    // How much it's as it is by the sea rather than as a ditch is: none where it's over a ditch's water, as it runs
+    //  into it, all of it from `FEEDER.join` off it.
+    const ditchLengths = laid
+        .filter(({ ashore }) => !ashore)
+        .flatMap(({ lengths }) => lengths),
+      seaward = (u: number, v: number) => {
+        const off = ditchLengths.reduce(
+            (least, [du, dv, from, , length, first, last]) => {
+              const along = Math.max(
+                0,
+                Math.min(length, (u - from[0]) * du + (v - from[1]) * dv)
+              );
+
+              return Math.min(
+                least,
+                Math.hypot(u - from[0] - du * along, v - from[1] - dv * along) -
+                  (first + ((last - first) * along) / length)
+              );
+            },
+            Infinity
+          ),
+          t = Math.max(0, Math.min(1, off / FEEDER.join));
+
+        return t * t * (3 - 2 * t);
+      };
+
     lay(this.soup.water, piecesOf(true), on, {
       // Down to the land as that comes down to the sea's level, so it goes under the sea's water where that begins.
       lift: (u, v) =>
-        Math.max(
+        LIFT.ditch +
+        (Math.max(
           0,
           Math.min(LIFT.ditch, (heightAt(u, v) * LIFT.ditch) / FEEDER.under)
-        ),
+        ) -
+          LIFT.ditch) *
+          seaward(u, v),
       // On the land as it is, even under the sea, not raised onto its surface: the sea's water, clear at its edge,
       //  covers it more the deeper it goes, until the rivers' shader hides it.
       sea: -Infinity,
@@ -1340,7 +1372,8 @@ class Layer {
       // And the sea's colour by then; past that, more than all of it, so the rivers' shader fades it out as the land
       //  goes under the sea's water, gone where it's `FEEDER.under` under it (`riverMaterial.ts`).
       toSea: (u, v) =>
-        Math.max(0, Math.min(2, 1 - heightAt(u, v) / FEEDER.under)),
+        Math.max(0, Math.min(2, 1 - heightAt(u, v) / FEEDER.under)) *
+        seaward(u, v),
       ...water,
     });
   }
@@ -3406,12 +3439,15 @@ export const feederOf = (
     }
   }
 
-  return [
+  const course = [
     curve(high),
     ...Array.from({ length: steps + 1 }, (_, at) => at / steps)
       .filter((t) => t > high + 1e-9)
       .map(curve),
   ];
+
+  // None where all there is of it is where it ends.
+  return course.length < 2 ? null : course;
 };
 
 // How steep the land is at a square's middle, rising for a unit across, as `fieldAngle` has it.
@@ -3438,7 +3474,8 @@ export const DITCH_WIDE = 0.016,
   //  half-width, so it meets it with no gap; and how far towards a neighbour that's water, of the way to its middle,
   //  before it's cut back to where it's `under` the sea's level, where the sea hides it; how far along the ditch it
   //  joins from the nearest point of it, of how far off that is; and how strongly it holds to the way it sets off and
-  //  the way it joins the ditch, of the same.
+  //  the way it joins the ditch, of the same; and from the sea, over how far off a ditch it comes back up to a
+  //  ditch's height and colour, so it's the ditch's where it runs into it.
   FEEDER = {
     wide: 0.024,
     flow: 0.5,
@@ -3449,6 +3486,7 @@ export const DITCH_WIDE = 0.016,
     under: 0.03,
     onto: 0.7,
     hold: 1.2,
+    join: 0.08,
   } as const,
   // How far apart the land's cells are, where it's not said, for water laid on it (`Layer#waterways`): none between.
   UNCUT = 1e4,
