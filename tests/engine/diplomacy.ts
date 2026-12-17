@@ -36,9 +36,9 @@ import { readFileSync, writeFileSync } from 'fs';
 import { registerClasses } from '@civ-clone/core-save-game/registerClasses';
 import { registerDiplomacyClasses } from '@civ-clone/ui-worker-client/diplomacy';
 import { save } from '@civ-clone/core-save-game/save';
+import { saveFile } from './lib/saveFile';
 
-const mode = process.argv.includes('--load') ? 'load' : 'save';
-const file = process.argv[process.argv.indexOf(`--${mode}`) + 1];
+const { mode, file } = saveFile();
 const until = 3;
 
 const report: Record<string, unknown> = {};

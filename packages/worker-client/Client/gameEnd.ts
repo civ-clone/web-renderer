@@ -19,6 +19,7 @@ export type GameEndContext = Pick<
   | 'player'
   // Which players are our own.
   | 'view'
+  | 'watching'
   // What the ending window is sent on.
   | 'transport'
   // Whether we have met a player, which says whether the window names the winner.
@@ -128,8 +129,8 @@ export const registerGameEnd = (
   // Our destruction is the game's end. Another civilization's is told in `notifications/player.ts`.
   on('player:defeated', (defeatedPlayer: Player) => {
     // The ending window tells us (`game:over`). After you've kept playing from an earlier ending the game can't end
-    //  again, so the destruction is sent as an ending of its own.
-    if (ctx.view.owns(defeatedPlayer)) {
+    //  again, so the destruction is sent as an ending of its own. Not to a watcher, for whom the game goes on (#1854).
+    if (ctx.view.owns(defeatedPlayer) && !ctx.watching) {
       const gameResult = ctx.gameResults.get();
 
       if (gameResult !== null && gameResult.scoringComplete()) {

@@ -11,7 +11,6 @@ import { NotificationContext, NotificationTable } from './NotificationContext';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
-import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
 
 export const playerNotifications: NotificationTable = [
   [
@@ -67,7 +66,8 @@ export const playerNotifications: NotificationTable = [
   ],
 
   // Another civilization destroyed: our own destruction is the game's end, which the client sends itself. A
-  //  civilization we have not met is neither named nor sent (#59).
+  //  civilization we have not met is neither named nor sent (#59). A watcher is told of one they watched, as the game
+  //  goes on (#1854).
   [
     'player:defeated',
     (
@@ -75,7 +75,7 @@ export const playerNotifications: NotificationTable = [
       defeatedPlayer: Player,
       player: Player | null
     ) => {
-      if (ctx.view.owns(defeatedPlayer)) {
+      if (ctx.view.owns(defeatedPlayer) && !ctx.watching) {
         return null;
       }
 
@@ -119,13 +119,25 @@ export const playerNotifications: NotificationTable = [
 
   // Another civilization's government changes, told only where we have an embassy with it, as v474.05 tells it (civd
   //  `DIPLOMAC.C` `set_government`, #1840): its fall into Anarchy, and the government it comes out to. Not the
-  //  government each civilization is given as the game is set up, before the first turn.
+  //  government each civilization is given as the game is set up, nor those a civil
+  //  war's rebels are given as they split: their first, and then the loser's. Nor one it already had, chosen again
+  //  (#2077).
   [
     'player:government:changed',
-    (ctx: NotificationContext, player: Player, government: Government) =>
-      ctx.view.owns(player) || ctx.turn.value() === 0 || !ctx.hasEmbassy(player)
+    (
+      ctx: NotificationContext,
+      player: Player,
+      government: Government,
+      previous: Government | null
+    ) =>
+      ctx.view.owns(player) ||
+      ctx.turn.value() === 0 ||
+      previous === null ||
+      ctx.isNewcomer(player) ||
+      previous.sourceClass() === government.sourceClass() ||
+      !ctx.hasEmbassy(player)
         ? null
-        : typeNameOf(government.sourceClass()) === 'Anarchy'
+        : ctx.isInterim(government)
         ? new Notification('Player.government-overthrown', { player })
         : new Notification('Player.government-changed', {
             player,

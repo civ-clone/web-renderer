@@ -44,6 +44,11 @@
     }
   }
 
+  // With no empire block to take the spare width, the actions and the game menu still sit at the end.
+  #gameDetails:has(+ #playerDetails[hidden]) {
+    margin-right: auto;
+  }
+
   #gameDetails {
     .year {
       font-family: var(--type-title-family);
@@ -80,6 +85,11 @@
     min-width: 0;
     flex-wrap: wrap;
     row-gap: 0.25em;
+
+    // Nobody's empire to show, while the whole map is watched (#2022).
+    &[hidden] {
+      display: none;
+    }
 
     .nation {
       font-size: 0.95em;

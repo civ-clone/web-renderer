@@ -21,9 +21,10 @@ import Automation from './Client/Automation';
 import { instance as engineInstance } from '@civ-clone/core-engine/Engine';
 import { instance as playerGovernmentRegistryInstance } from '@civ-clone/core-government/PlayerGovernmentRegistry';
 import { instance as additionalDataRegistryInstance } from '@civ-clone/core-data-object/AdditionalDataRegistry';
+import Government from '@civ-clone/core-government/Government';
 import PlayerGovernment from '@civ-clone/core-government/PlayerGovernment';
+import { revolutionTerms } from '@civ-clone/base-government-change/lib/terms';
 import { defaultTopCitiesLimit } from './lib/topCities';
-import { hasEmbassy } from './lib/intelligence';
 import {
   TopCitiesRow,
   CivilizationScore,
@@ -107,9 +108,12 @@ export class DataTransferClient extends Client implements IClient {
       view = givenView ?? playerView(() => this.player(), registries),
       dataFilter = makeDataFilter(() => view, actions),
       notifier = new Notifier(transport, dataFilter, { noticesOnly: readOnly }),
+      // The turn each player who has come into the game since was given a first government (#2077).
+      newcomers = new WeakMap<Player, number>(),
       context = {
         player: () => view.primary(),
         view,
+        watching: readOnly,
         transport,
         actions,
         dataFilter,
@@ -121,22 +125,18 @@ export class DataTransferClient extends Client implements IClient {
           (other: Player) => view.owns(other)
         ),
         hasMet: (other: Player) => view.hasMet(other),
-        // Any of the view's players' embassies: an observer's view can be of several civilizations.
-        hasEmbassy: (other: Player) =>
-          view
-            .owners()
-            .some((owner: Player) =>
-              hasEmbassy(
-                owner,
-                other,
-                registries.interactions,
-                registries.rules
-              )
-            ),
+        hasEmbassy: (other: Player) => view.hasEmbassy(other),
         hasSeen: (tile: Tile) => view.hasSeen(tile),
         unitsOn: (tile: Tile) => registries.units.getByTile(tile),
         government: (player: Player) =>
           playerGovernmentRegistryInstance.getByPlayer(player),
+        isNewcomer: (player: Player): boolean =>
+          newcomers.get(player) === registries.turn.value(),
+        isInterim: (government: Government): boolean => {
+          const terms = revolutionTerms(registries.rules);
+
+          return terms !== null && government instanceof terms.Interim;
+        },
         governmentChoiceDue: (player: Player): boolean => {
           const playerGovernment =
             playerGovernmentRegistryInstance.getByPlayer(player);
@@ -267,6 +267,15 @@ export class DataTransferClient extends Client implements IClient {
       registerGameEnd(engineInstance, this.#context, {
         readOnly: readOnly || remote,
       })
+    );
+
+    on(
+      'player:government:changed',
+      (player: Player, government: Government, previous: Government | null) => {
+        if (previous === null) {
+          newcomers.set(player, registries.turn.value());
+        }
+      }
     );
 
     // A view of nobody's own (the whole map, #613) has nobody to be told: the notices are the primary player's.
@@ -418,6 +427,7 @@ export class DataTransferClient extends Client implements IClient {
         filterToReference(PlayerWorld, PlayerTile, Tile),
         'add'
       );
+      patches.otherMembers();
     }
 
     patches.flush();

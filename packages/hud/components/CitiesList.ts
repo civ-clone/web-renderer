@@ -15,7 +15,7 @@ import DataChanges, {
   instance as dataChanges,
 } from '@civ-clone/ui-client/lib/DataChanges';
 import watchPlayer, {
-  cityRowIds,
+  rowIdsOf,
 } from '@civ-clone/ui-reports/components/lib/watchPlayer';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import { cityName } from '@civ-clone/ui-client/components/lib/city';
@@ -48,19 +48,25 @@ const sortKey = ({ build }: CityRow): number =>
 const turnsShown = (build: BuildOutlook): string =>
   build.hold?.now ? heldText(build.hold) : turnsText(build.turns);
 
-export const cityRows = (player: Player): CityRow[] => {
-  // The engine's own signal, the cities it asks the player to deal with (#274), not a rule worked out here.
+export const cityRows = (
+  player: Player,
+  cities: City[] = player.cities
+): CityRow[] => {
+  // The engine's own signal, the cities it asks the player to deal with (#274), not a rule worked out here. It asks
+  //  nothing of this page for another civilization watched with them (#2022), whose cities say so themselves.
   const disorder = new Set(
     player.actions
       .filter((action) => action._ === 'CivilDisorder')
       .map((action) => (action.value as City).id)
   );
 
-  return player.cities
+  return cities
     .map((city) => ({
       city,
       build: city.build.building ? buildOutlook(city) : null,
-      disorder: disorder.has(city.id),
+      disorder:
+        disorder.has(city.id) ||
+        (city.player.id !== player.id && city.civilDisorderDeclared === true),
       // Short of food, as the city screen's growth counts it: its food after upkeep comes to less than nothing.
       starving: reduceKnownYield(city.yields, 'Food') < 0,
     }))
@@ -103,6 +109,7 @@ const flag = (className: string, label: string): HTMLElement => {
  *  city sent again), so it is drawn again only when a row would read differently (#851).
  */
 export class CitiesList extends Element {
+  #citiesOf: (player: Player) => City[];
   #player: Player;
   #portal: Pick<MapPortal, 'openCity'>;
   // What the list last drew, as `shown` says it.
@@ -114,15 +121,18 @@ export class CitiesList extends Element {
     element: HTMLElement,
     player: Player,
     portal: Pick<MapPortal, 'openCity'>,
-    changes: DataChanges = dataChanges
+    changes: DataChanges = dataChanges,
+    // The player's own, unless a watcher sees several civilizations' (`watchedCities`, #2022).
+    citiesOf: (player: Player) => City[] = (player) => player.cities
   ) {
     super(element);
 
+    this.#citiesOf = citiesOf;
     this.#player = player;
     this.#portal = portal;
     this.#unwatch = watchPlayer(
       player,
-      cityRowIds,
+      (player) => rowIdsOf(citiesOf(player)),
       (player) => {
         this.#player = player;
 
@@ -141,7 +151,7 @@ export class CitiesList extends Element {
           ? (document.activeElement as HTMLElement)
           : null
       )?.dataset.city,
-      rows = cityRows(this.#player),
+      rows = cityRows(this.#player, this.#citiesOf(this.#player)),
       shownNow = shown(rows, this.#showAll);
 
     if (shownNow === this.#shown) {
@@ -260,7 +270,7 @@ export class CitiesList extends Element {
     // The city as the page holds it when the row is clicked: the row can outlast the object it was drawn from.
     button.addEventListener('click', () =>
       this.#portal.openCity(
-        this.#player.cities.find(({ id }) => id === city.id) ?? city
+        this.#citiesOf(this.#player).find(({ id }) => id === city.id) ?? city
       )
     );
 

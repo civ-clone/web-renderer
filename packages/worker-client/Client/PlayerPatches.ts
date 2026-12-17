@@ -190,10 +190,23 @@ export class PlayerPatches {
   //  city in full is several times the size, with all of its yields.
   cityBuild(cityBuild: CityBuildItem): void {
     if (
+      this.#cityBuildAlone(cityBuild) &&
+      // Under rules where a city's yields can depend on what it's building (Civ2's Palace), they can change with the
+      //  choice, so the city goes too (#645).
+      currentWorkerRules()?.cityBuildYields === true
+    ) {
+      this.city(cityBuild.city());
+    }
+  }
+
+  // The build without its city, for what changes nothing of what is being built, only what is said of it. Whether it
+  //  was queued: not if it isn't ours, or already is.
+  #cityBuildAlone(cityBuild: CityBuildItem): boolean {
+    if (
       !this.#view().owns(cityBuild.city().player()) ||
       this.#queued.has(cityBuild.id())
     ) {
-      return;
+      return false;
     }
 
     this.#queued.add(cityBuild.id());
@@ -206,11 +219,7 @@ export class PlayerPatches {
       )
     );
 
-    // Under rules where a city's yields can depend on what it's building (Civ2's Palace), they can change with the
-    //  choice, so the city goes too (#645).
-    if (currentWorkerRules()?.cityBuildYields === true) {
-      this.city(cityBuild.city());
-    }
+    return true;
   }
 
   // The player's own unit in full, for any change to it (#411), once per flush. With its actions if it's the one the UI
@@ -398,6 +407,33 @@ export class PlayerPatches {
     this.actions();
   }
 
+  // The other civilizations of a view of several (#613), each whole but for the map, which is the view's and the page
+  //  has: their cities above all, which it lists (#2022). One patch each: a city sent on its own has its player in it,
+  //  and the whole map's refs with them.
+  otherMembers(): void {
+    const view = this.#view();
+
+    view
+      .owners()
+      .filter((member) => member !== view.primary())
+      .forEach((member) =>
+        this.#dataQueue.add(member.id(), () => {
+          const filter = this.#dataFilter(
+            filterToReference(PlayerWorld, PlayerTile, Tile)
+          );
+
+          // Everyone else watched goes on their own, the first as the view has it (`wholePlayer`). As the founder of a
+          //  city the member holds now, the first would go again as it is, its own map and all, over the one the page
+          //  has, and another with all of their cities.
+          return member.toPlainObject((object: any) =>
+            object instanceof Player && object !== member && view.owns(object)
+              ? referenceObject(object)
+              : filter(object)
+          );
+        })
+      );
+  }
+
   // What an action can change of the player's own as a side effect, a hut's gold or advance, a trade route's bonus, a
   //  bribe, cheaply enough to compare before and after each one (#411).
   playerState(): Map<PlayerResearch | PlayerTreasury, string> {
@@ -533,7 +569,8 @@ export class PlayerPatches {
   // What the plugins have the player sent of themself, where it isn't as it was last sent: whatever is being sent may be
   //  why, or anything done since the last patch. Where one has changed, what each city is building goes too: whether
   //  it's held back may turn on it (a resource freed by a unit disbanded elsewhere), and nothing
-  //  else sends them. One that can't be worked out is logged, and the rest are sent.
+  //  else sends them. Not the cities themselves: the choices haven't changed (#2132). One that can't be worked out is
+  //  logged, and the rest are sent.
   #contributedKeys(): void {
     const keys = contributedPlayerKeys();
 
@@ -592,7 +629,7 @@ export class PlayerPatches {
     if (changed) {
       cityRegistryInstance.getByPlayer(player).forEach((city) => {
         try {
-          this.cityBuild(cityBuildRegistryInstance.getByCity(city));
+          this.#cityBuildAlone(cityBuildRegistryInstance.getByCity(city));
         } catch {
           // One being founded, with no build yet: it goes whole once it has, and mustn't stop the rest of the patch.
         }

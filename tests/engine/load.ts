@@ -58,11 +58,11 @@ import Yield from '@civ-clone/core-yield/Yield';
 import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
 import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
+import { saveFile } from './lib/saveFile';
 
-const mode = process.argv.includes('--load') ? 'load' : 'save';
+const { mode, file } = saveFile();
 // Loads the file as one saved before there were difficulty levels (#173).
 const old = process.argv.includes('--old');
-const file = process.argv[process.argv.indexOf(`--${mode}`) + 1];
 const until = Number(process.env.LOAD_UNTIL ?? 6);
 const then = Number(process.env.LOAD_THEN ?? 8);
 

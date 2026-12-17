@@ -169,6 +169,8 @@ type World = {
   met: unknown[];
   // The players we have an embassy with (#1840).
   embassy: unknown[];
+  // The players who came into the game this turn (#2077).
+  newcomers: unknown[];
   seen: unknown[];
   unitsOn: Record<string, unknown[]>;
   government: unknown;
@@ -184,6 +186,7 @@ let turn = 1;
 const contextOf = ({
     met = [],
     embassy = [],
+    newcomers = [],
     seen = [],
     unitsOn = {},
     government = Anarchy,
@@ -200,6 +203,9 @@ const contextOf = ({
       government: () => ({
         is: (Government: unknown) => Government === government,
       }),
+      isNewcomer: (player: unknown) => newcomers.includes(player),
+      isInterim: (government: { name: string }) =>
+        government.name === Anarchy.name,
       governmentChoiceDue: () => choiceDue,
       cityNews: { abandoned: (city: unknown) => abandoned.includes(city) },
       turn: { value: () => turn },
@@ -1602,18 +1608,26 @@ const contextOf = ({
 
   expect(
     'a rival we have an embassy with falls into Anarchy',
-    player('player:government:changed', [rival, governmentOf(Anarchy)], {
-      met: [rival],
-      embassy: [rival],
-    }),
+    player(
+      'player:government:changed',
+      [rival, governmentOf(Anarchy), governmentOf(Monarchy)],
+      {
+        met: [rival],
+        embassy: [rival],
+      }
+    ),
     ['Player.government-overthrown', false, { player: 'rival' }]
   );
   expect(
     'a rival we have an embassy with comes out of Anarchy',
-    player('player:government:changed', [rival, governmentOf(Monarchy)], {
-      met: [rival],
-      embassy: [rival],
-    }),
+    player(
+      'player:government:changed',
+      [rival, governmentOf(Monarchy), governmentOf(Anarchy)],
+      {
+        met: [rival],
+        embassy: [rival],
+      }
+    ),
     [
       'Player.government-changed',
       false,
@@ -1622,25 +1636,59 @@ const contextOf = ({
   );
   expect(
     "a rival's new government, with no embassy",
-    player('player:government:changed', [rival, governmentOf(Monarchy)], {
-      met: [rival],
-    }),
+    player(
+      'player:government:changed',
+      [rival, governmentOf(Monarchy), governmentOf(Anarchy)],
+      {
+        met: [rival],
+      }
+    ),
     null
   );
   expect(
     'our own new government is no news',
-    player('player:government:changed', [us, governmentOf(Monarchy)], {
-      embassy: [rival],
-    }),
+    player(
+      'player:government:changed',
+      [us, governmentOf(Monarchy), governmentOf(Anarchy)],
+      {
+        embassy: [rival],
+      }
+    ),
+    null
+  );
+
+  expect(
+    'a rival choosing the government it already had, and one given its first as it splits from another, are no news',
+    [governmentOf(Monarchy), null].map((previous) =>
+      player(
+        'player:government:changed',
+        [rival, governmentOf(Monarchy), previous],
+        { met: [rival], embassy: [rival] }
+      )
+    ),
+    [null, null]
+  );
+
+  expect(
+    'nor the government of those it split from, given to a civil war’s rebels after their first',
+    player(
+      'player:government:changed',
+      [rival, governmentOf(Monarchy), governmentOf(Anarchy)],
+      { met: [rival], embassy: [rival], newcomers: [rival] }
+    ),
     null
   );
 
   turn = 0;
   expect(
     'the government a rival is given as the game is set up',
-    player('player:government:changed', [rival, governmentOf(Anarchy)], {
-      embassy: [rival],
-    }),
+    player(
+      'player:government:changed',
+      [rival, governmentOf(Anarchy), governmentOf(Monarchy)],
+      {
+        embassy: [rival],
+      }
+    ),
     null
   );
   turn = 1;

@@ -12,8 +12,10 @@ import './lib/interfaces';
 import { City, GameData, Player } from '@civ-clone/ui-protocol/types';
 import CitiesList from '@civ-clone/ui-hud/components/CitiesList';
 import { DataChanges } from '@civ-clone/ui-client/lib/DataChanges';
+import { ObserverState } from '@civ-clone/ui-protocol/observer';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
+import { watchedCities } from '@civ-clone/ui-hud/lib/watchedCities';
 
 const failures: string[] = [];
 let checks = 0,
@@ -59,6 +61,7 @@ const yieldOf = (name: string, value: number) => ({
       id: `City-${name}`,
       name,
       originalPlayer: { civilization: { _: 'Roman' } },
+      player: { id: 'Player-1' },
       build: {
         id: `CityBuild-${name}`,
         building: item === null ? null : { item: { _: item } },
@@ -325,6 +328,75 @@ const run = async (): Promise<void> => {
       element.querySelector('.name')?.textContent,
       "Rock & Roll's"
     );
+  }
+
+  // Several civilizations watched together (#2022): all of their cities, found on the map.
+  {
+    const of = (owner: string, name: string, more: object = {}): City =>
+        ({
+          ...city(name, 'Warrior', {}),
+          player: { id: owner },
+          ...more,
+        } as unknown as City),
+      roma = of('Player-1', 'Roma'),
+      memphis = of('Player-2', 'Memphis', { civilDisorderDeclared: true }),
+      athens = of('Player-3', 'Athens'),
+      // As a rival's is sent, with no build: a change of view whose data hasn't come yet.
+      unsent = of('Player-2', 'Thebes', { build: undefined }),
+      tiles = [roma, memphis, athens, unsent].map((on) => ({ city: on })),
+      data = {
+        ...player([roma]),
+        world: { tiles: [{ city: null }, ...tiles] },
+      } as unknown as Player,
+      watching = (...playerIds: string[]): ObserverState => ({
+        players: [],
+        view: { kind: 'players', playerIds },
+        paused: false,
+      }),
+      changes = new DataChanges(),
+      element = document.createElement('div');
+    let state: ObserverState | null = watching('Player-1', 'Player-2');
+
+    expect(
+      'watched alone, or not watching, the cities are the player’s own',
+      [watching('Player-1'), { ...state, view: { kind: 'world' } }, null].map(
+        (observer) =>
+          watchedCities(data, observer as ObserverState | null) === data.cities
+      ),
+      [true, true, true]
+    );
+
+    new CitiesList(element, data, portal, changes, (player) =>
+      watchedCities(player, state)
+    );
+
+    const names = () =>
+      rows(element).map((row) => row.replace(/ \| .*turns?/, ''));
+
+    expect('several civilizations watched list all their cities', names(), [
+      'Roma',
+      'Memphis | Civil disorder',
+    ]);
+
+    // One founded since, sent with its tile.
+    const pergamon = of('Player-2', 'Pergamon');
+
+    tiles.push({ city: pergamon });
+    (data.world.tiles as unknown[]).push({ city: pergamon });
+    changes.collect([pergamon.id]);
+    changes.notify({ player: data } as unknown as GameData);
+
+    expect('a city one of them founds joins the list', names(), [
+      'Roma',
+      'Memphis | Civil disorder',
+      'Pergamon',
+    ]);
+
+    state = watching('Player-1');
+    changes.collect(null);
+    changes.notify({ player: data } as unknown as GameData);
+
+    expect('and one watched alone has its own again', names(), ['Roma']);
   }
 
   finished = true;

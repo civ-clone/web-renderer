@@ -6,21 +6,12 @@
 //  named (#59).
 
 import {
-  InteractionRegistry,
-  instance as interactionRegistryInstance,
-} from '@civ-clone/core-diplomacy/InteractionRegistry';
-import {
   Notification,
   NotificationContext,
   NotificationTable,
 } from '@civ-clone/ui-worker-client/workerRules';
-import {
-  RuleRegistry,
-  instance as ruleRegistryInstance,
-} from '@civ-clone/core-rule/RuleRegistry';
 import Player from '@civ-clone/core-player/Player';
 import { TreatyLevel } from '@civ-clone/base-diplomacy/lib/treatyLevel';
-import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
 
 // The news of two other players, for a person with an embassy with either who has met them both.
 const news = (
@@ -28,23 +19,14 @@ const news = (
   key: string,
   player: Player,
   other: Player,
-  dependencies: {
-    interactionRegistry: InteractionRegistry;
-    ruleRegistry: RuleRegistry;
-  },
   extra: object = {}
 ): Notification | null => {
-  const reader = ctx.player();
-
   if (
     ctx.view.owns(player) ||
     ctx.view.owns(other) ||
     !ctx.hasMet(player) ||
     !ctx.hasMet(other) ||
-    !(
-      hasEmbassy(dependencies, reader, player) ||
-      hasEmbassy(dependencies, reader, other)
-    )
+    !(ctx.hasEmbassy(player) || ctx.hasEmbassy(other))
   ) {
     return null;
   }
@@ -69,15 +51,7 @@ const toUs = (
         bubble
       );
 
-export const notifications = (
-  dependencies: {
-    interactionRegistry: InteractionRegistry;
-    ruleRegistry: RuleRegistry;
-  } = {
-    interactionRegistry: interactionRegistryInstance,
-    ruleRegistry: ruleRegistryInstance,
-  }
-): NotificationTable => [
+export const notifications: NotificationTable = [
   [
     'civ2-diplomacy:ceasefire-expired',
     (ctx, computer: Player, person: Player) =>
@@ -161,33 +135,27 @@ export const notifications = (
   [
     'civ2-diplomacy:computers-made-peace',
     (ctx, player: Player, other: Player) =>
-      news(ctx, 'Diplomacy.computers-made-peace', player, other, dependencies),
+      news(ctx, 'Diplomacy.computers-made-peace', player, other),
   ],
   [
     'civ2-diplomacy:computers-went-to-war',
     (ctx, player: Player, other: Player) =>
-      news(ctx, 'Diplomacy.computers-went-to-war', player, other, dependencies),
+      news(ctx, 'Diplomacy.computers-went-to-war', player, other),
   ],
   [
     'civ2-diplomacy:computers-allied',
     (ctx, player: Player, other: Player) =>
-      news(ctx, 'Diplomacy.computers-allied', player, other, dependencies),
+      news(ctx, 'Diplomacy.computers-allied', player, other),
   ],
   [
     'civ2-diplomacy:computers-ended-alliance',
     (ctx, player: Player, other: Player) =>
-      news(
-        ctx,
-        'Diplomacy.computers-ended-alliance',
-        player,
-        other,
-        dependencies
-      ),
+      news(ctx, 'Diplomacy.computers-ended-alliance', player, other),
   ],
   [
     'civ2-diplomacy:contact-lapsed',
     (ctx, player: Player, other: Player) =>
-      news(ctx, 'Diplomacy.contact-lapsed', player, other, dependencies),
+      news(ctx, 'Diplomacy.contact-lapsed', player, other),
   ],
   // The Eiffel Tower's and the Manhattan Project's effect on reputations: ours.
   [

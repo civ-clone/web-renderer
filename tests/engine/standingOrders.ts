@@ -54,9 +54,9 @@ import { instance as tileImprovementRegistryInstance } from '@civ-clone/core-til
 import { instance as turnInstance } from '@civ-clone/core-turn-based-game/Turn';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
 import { actionHandled, sendAction } from './lib/sendAction';
+import { saveFile } from './lib/saveFile';
 
-const mode = process.argv.includes('--load') ? 'load' : 'save';
-const file = process.argv[process.argv.indexOf(`--${mode}`) + 1];
+const { mode, file } = saveFile();
 
 // How long each order has to show itself.
 const TURNS = 20;

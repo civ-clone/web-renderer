@@ -51,7 +51,8 @@
     "./lib/unitActionPrompts": "./lib/unitActionPrompts.ts",
     "./lib/unitLabel": "./lib/unitLabel.ts",
     "./lib/unitMenuActions": "./lib/unitMenuActions.ts",
-    "./lib/unitSummary": "./lib/unitSummary.ts"
+    "./lib/unitSummary": "./lib/unitSummary.ts",
+    "./lib/watchedCities": "./lib/watchedCities.ts"
   },
   "peerDependencies": {
     "@dom111/element": "^0.2.0",
