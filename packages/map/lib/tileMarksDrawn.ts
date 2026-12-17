@@ -1,14 +1,15 @@
 import { hasTileMarks, tileMarksFor } from '@civ-clone/ui-client/lib/tileMarks';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { TileMarkLook } from '@civ-clone/ui-client/lib/tileMarkLook';
+import { tileIconsShown } from '@civ-clone/ui-client/lib/tileIcons';
 import { TilesetDescriptor } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import { hasPreloadedImage } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 
 /** How a tile's marks (`tileMarks`) are drawn on the 2D map. */
 export type TileMarksDrawn = {
   /** The one drawn over the whole tile, as a special is, with its sprite, or null. */
-  sprite: NonNullable<TileMarkLook['sprite']> | null;
-  /** The rest, drawn as badges in the tile's corner. */
+  sprite: { name: string; insteadOf?: readonly string[] } | null;
+  /** Those drawn as badges in the tile's corner: the rest, or every one while the player has the icons shown. */
   badges: readonly TileMarkLook[];
 };
 
@@ -30,19 +31,30 @@ export const tileMarksDrawn = (
 
   const looks = tileMarksFor(tile),
     drawnAsTerrain = tileset.families.terrain.features ?? [],
+    // The first of the look's sprites the pack has.
+    nameOf = ({ sprite }: TileMarkLook): string | undefined =>
+      [sprite?.name ?? []]
+        .flat()
+        .find((name) => hasPreloadedImage(name, tileset)),
     shown = looks.find(
-      ({ sprite }) =>
-        sprite !== undefined &&
+      (look) =>
         !tile.goodyHut &&
-        hasPreloadedImage(sprite.name, tileset) &&
+        nameOf(look) !== undefined &&
         (tile.terrain.features ?? []).every(
-          ({ _ }) => drawnAsTerrain.includes(_) || sprite.insteadOf?.includes(_)
+          ({ _ }) =>
+            drawnAsTerrain.includes(_) || look.sprite?.insteadOf?.includes(_)
         )
     );
 
   return {
-    sprite: shown?.sprite ?? null,
-    badges: looks.filter((look) => look !== shown),
+    sprite:
+      shown === undefined
+        ? null
+        : {
+            name: nameOf(shown)!,
+            insteadOf: shown.sprite?.insteadOf,
+          },
+    badges: tileIconsShown() ? looks : looks.filter((look) => look !== shown),
   };
 };
 

@@ -13,8 +13,9 @@ export type MarkedTile = Tile & { readonly [field: string]: unknown };
  *  the tile's data carries, or `null` for one it doesn't mark. Read whenever the tile is drawn, so it should be cheap.
  *  The maps know nothing of what it means. Each is a small badge in the tile's lower left corner, the next beside it, in
  *  `order`, lowest first, as many as fit across the tile; or, on the 2D map in a pack that has the look's `sprite`, drawn
- *  over the tile as a special is. On the 2D map a badge is over the land and the yields and under the units and cities;
- *  on the city screen's, over those too.
+ *  over the tile as a special is, and on the 3D map, with the look's `special`, as that. One drawn so has its badge as
+ *  well only while the player has the icons shown (`tileIcons`). On the 2D map a badge is over the land and the yields
+ *  and under the units and cities; on the city screen's, over those too.
  *  Register marks as the game starts: one registered later shows on a tile as it's next drawn.
  */
 export type TileMark = {
@@ -74,9 +75,16 @@ export const tileMarksFor = (tile: Tile): TileMarkLook[] =>
             throw new TypeError('it has no id, or nothing to draw it.');
           }
 
+          const names = look.sprite?.name;
+
           if (
             look.sprite !== undefined &&
-            typeof look.sprite?.name !== 'string'
+            typeof names !== 'string' &&
+            !(
+              Array.isArray(names) &&
+              names.length > 0 &&
+              names.every((name) => typeof name === 'string')
+            )
           ) {
             throw new TypeError('its sprite has no name.');
           }

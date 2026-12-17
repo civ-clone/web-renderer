@@ -8930,6 +8930,8 @@ const SPECIAL_REACH: { readonly [shape in SpecialLook['shape']]?: number } = {
   whale: Math.hypot(0.13 + 0.0175, 0.0475),
   // Its base's corner.
   derrick: Math.SQRT1_2 * 0.11,
+  // Its stained ground.
+  seep: 0.115,
   // The palms round its pool and their crowns (their lean's `SPECIAL_LEAN`).
   oasis: 0.09 + 0.055,
   peat: 0.075 + Math.hypot(0.0375, 0.025),
@@ -9492,6 +9494,27 @@ const special = (
             [0.078 * big * f, 0.055 * big, 0.068 * big * f],
             index % 2 === 1 ? detail : look.colour,
             [0, fraction(seed, n * 31 + index + 17) * Math.PI * 2, 0]
+          );
+        }
+      });
+
+      return;
+    }
+    case 'seep': {
+      // The ground it has stained, a pool in the middle, and the rest round it, each smaller than the last.
+      if (inTheSea(layer.ground(...at))) {
+        return;
+      }
+
+      layer.disc(at, 0.115 * f, detail, LIFT.field);
+      layer.disc(at, 0.058 * f, look.colour, LIFT.detail);
+      ring(layer, look.count - 1, at, 0.078 * f, n).forEach(([u, v], index) => {
+        if (!inTheSea(layer.ground(u, v))) {
+          layer.disc(
+            [u, v],
+            (0.03 - index * 0.004) * f,
+            look.colour,
+            LIFT.detail
           );
         }
       });

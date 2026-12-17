@@ -17,6 +17,8 @@ import howToPlayPrompt, {
 } from '@civ-clone/ui-menus/components/howToPlayPrompt';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { keyToActions } from '@civ-clone/ui-client/lib/unitActionKeys';
+import gameKeys from '@civ-clone/ui-client/lib/gameKeys';
+import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 
@@ -241,6 +243,22 @@ const run = async (): Promise<void> => {
     gameKeyRows().filter(([, text]) => text.startsWith('HowToPlay.')),
     []
   );
+
+  {
+    const listsIcons = (): boolean =>
+        gameKeyRows().some(([[key]]) => key === gameKeys.toggleTileIcons),
+      before = listsIcons(),
+      unmark = tileMarks.register('test-mark', { order: 1, mark: () => null }),
+      during = listsIcons();
+
+    unmark();
+
+    expect(
+      'the tiles’ icons’ key is listed only in a game that marks tiles',
+      [before, during, listsIcons()],
+      [false, true, false]
+    );
+  }
 
   // The first-visit line, in a browser that hasn't seen the help (opening it above answered it).
   stored.clear();

@@ -2680,6 +2680,69 @@ chooseMapTileset('square', '');
       );
     }
 
+    // A mark drawn as a special has no badge, but while the player has the icons shown; one drawn no other way always has.
+    {
+      const draw = (): void => {},
+        [seen, other] = given!.world
+          .tiles()
+          .filter(({ terrain }) => terrain._ !== 'Unknown') as [Tile, Tile];
+      let shown = false,
+        listener: (() => void) | null = null;
+
+      yieldsSet.splice(0);
+
+      const marked = new MapView3D(
+          {
+            ...given!,
+            tileMarks: () => (tile) =>
+              tile.x === seen.x && tile.y === seen.y
+                ? [{ id: 'iron', draw, special: 'Iron' }]
+                : tile.x === other.x && tile.y === other.y
+                ? [{ id: 'plain', draw }]
+                : [],
+            tileIcons: {
+              get: () => shown,
+              onChange: (changed) => {
+                listener = changed;
+
+                return () => {
+                  listener = null;
+                };
+              },
+            },
+          },
+          fakeStage
+        ),
+        namesSet = (): string[][] =>
+          yieldsSet.splice(0).map((mesh) => [...(mesh?.names ?? [])].sort()),
+        choose = (choice: boolean): string[][] => {
+          shown = choice;
+          listener!();
+          marked.flush();
+
+          return namesSet();
+        };
+
+      marked.flush();
+
+      const asItComes = namesSet(),
+        chosen = choose(true),
+        hiddenAgain = choose(false);
+
+      marked.dispose();
+
+      expect(
+        'a mark drawn as a special has a badge only with the icons shown, and one that isn’t always has; nothing heard once the map’s gone',
+        [asItComes, chosen, hiddenAgain, listener],
+        [
+          [['mark:plain']],
+          [['mark:iron', 'mark:plain']],
+          [['mark:plain']],
+          null,
+        ]
+      );
+    }
+
     // The page's art changed (an import, or other art chosen): the yields' icons drawn again from it. Listened to only
     //  while there's a map.
     {

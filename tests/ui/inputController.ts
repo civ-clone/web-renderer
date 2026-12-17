@@ -17,6 +17,8 @@ import i18next from 'i18next';
 import InputController from '@civ-clone/ui-game/InputController';
 import gameKeys, { helpCommands } from '@civ-clone/ui-client/lib/gameKeys';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
+import { tileIconsShown } from '@civ-clone/ui-client/lib/tileIcons';
+import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';
 import Transport from '@civ-clone/ui-client/Transport';
 
 const failures: string[] = [];
@@ -542,6 +544,32 @@ const run = async (): Promise<void> => {
     ['centre 3,4', 'wait', 'toggleUnits', 'toggleYields', 'toggleGrid']
   );
   expect('w goes no further', event.defaultPrevented, true);
+
+  // `v`: nothing in a game that marks no tiles; the player's choice changed in one that does, once while it's held.
+  press({ key: 'v' });
+
+  const unmarked = tileIconsShown(),
+    unmark = tileMarks.register('test-mark', { order: 1, mark: () => null });
+
+  press({ key: 'v' });
+  event = new KeyboardEvent('keydown', {
+    bubbles: true,
+    cancelable: true,
+    key: 'v',
+  });
+  Object.defineProperty(event, 'repeat', { value: true });
+  document.dispatchEvent(event);
+
+  const marked = tileIconsShown();
+
+  press({ key: 'v' });
+  unmark();
+
+  expect(
+    'v shows and hides the tiles’ icons, where a plugin marks any, once for a held key',
+    [unmarked, marked, tileIconsShown()],
+    [false, true, false]
+  );
 
   // `g` held down: the player's choice changes once, not for each repeat.
   reset();
@@ -1109,10 +1137,17 @@ const run = async (): Promise<void> => {
   ];
   actionArea.innerHTML = '<div class="action"><button>First</button></div>';
 
+  // The help has the icons' key only where a plugin marks tiles.
+  const unmarkForHelp = tileMarks.register('test-mark', {
+    order: 1,
+    mark: () => null,
+  });
+
   const unbound = helpCommands.flat().filter((command): boolean => {
     const key = gameKeys[command],
       dialogs = document.querySelectorAll('dialog').length,
       zoomed = zooms.length,
+      icons = tileIconsShown(),
       ended = endTurnEvents;
 
     reset();
@@ -1132,6 +1167,7 @@ const run = async (): Promise<void> => {
       sent.length > 0 ||
       calls.length > 0 ||
       zooms.length > zoomed ||
+      tileIconsShown() !== icons ||
       endTurnEvents > ended ||
       document.querySelectorAll('dialog').length > dialogs;
 
@@ -1140,6 +1176,8 @@ const run = async (): Promise<void> => {
 
     return !acted;
   });
+
+  unmarkForHelp();
 
   expect('every key How to play shows is bound', unbound, []);
 

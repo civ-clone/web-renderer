@@ -742,6 +742,9 @@ export class MapView3D implements MapRenderer {
   #modelsArrived = false;
   #stopUnitSize: () => void = (): void => {};
   #stopGrid: () => void = (): void => {};
+  #stopTileIcons: () => void = (): void => {};
+  // Whether a mark drawn as a special has its badge too.
+  #tileIcons: () => boolean = () => false;
   // How much is drawn, as the player chose it (`quality.ts`), and no longer told of it changing in Options.
   #quality: () => Quality = (): Quality => 'high';
   #stopQuality: () => void = (): void => {};
@@ -1008,6 +1011,15 @@ export class MapView3D implements MapRenderer {
         if (size !== this.#unitSize && !this.#disposed) {
           this.#unitSize = size;
           this.#markAll();
+          this.#draw();
+        }
+      }) ?? ((): void => {});
+    // And every mark's badge, or only those of the marks it draws no other way.
+    this.#tileIcons = (): boolean => deps.tileIcons?.get() ?? false;
+    this.#stopTileIcons =
+      deps.tileIcons?.onChange((): void => {
+        if (!this.#disposed) {
+          this.#yieldsStale = true;
           this.#draw();
         }
       }) ?? ((): void => {});
@@ -1443,6 +1455,7 @@ export class MapView3D implements MapRenderer {
 
     this.#stopUnitSize();
     this.#stopGrid();
+    this.#stopTileIcons();
     this.#stopQuality();
     this.#stopColours();
     this.#stopWalksChanged();
@@ -5265,7 +5278,8 @@ export class MapView3D implements MapRenderer {
     this.#yieldsPlaced = true;
   }
 
-  // What a game's plugins mark each tile with (`tileMarks`), laid out: always there, whether or not the yields are.
+  // The badges of what a game's plugins mark each tile with (`tileMarks`), laid out, whether or not the yields are
+  //  shown: every mark's, or only those of the marks drawn as no special, as the player chose (`tileIcons`).
   //  While none marks any, the tiles aren't gone through: any tile patched brings this here, the yields shown or not.
   #laidMarks(): LaidYields[] {
     const marksFor = this.#marksOf();
@@ -5274,8 +5288,12 @@ export class MapView3D implements MapRenderer {
       return [];
     }
 
+    const all = this.#tileIcons();
+
     return this.world.tiles().flatMap((tile) => {
-      const looks = marksFor(tile);
+      const looks = marksFor(tile).filter(
+        ({ special }) => all || special === undefined
+      );
 
       if (looks.length === 0) {
         return [];

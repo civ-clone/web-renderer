@@ -29,6 +29,8 @@ import {
 import { Map as MapLayer } from '@civ-clone/ui-map/components/Map';
 import Transport from '@civ-clone/ui-client/Transport';
 import TileMarks from '@civ-clone/ui-map/components/Map/TileMarks';
+import { onTileIconsChanged } from '@civ-clone/ui-client/lib/tileIcons';
+import { tileMarksFor } from '@civ-clone/ui-client/lib/tileMarks';
 import UnitMarker, {
   UnitMarkerMode,
   unitMarkerMode,
@@ -146,6 +148,7 @@ export class MapView2D implements MapRenderer {
   #tilesetId: string;
   #citiesUnderUnits: boolean;
   #options: MapView2DDeps['options'];
+  #stopTileIcons: () => void;
 
   // Keyed by coordinate: a tile resent several times between two renders
   // only needs building once. A layer redraws a tile by looking its
@@ -235,6 +238,13 @@ export class MapView2D implements MapRenderer {
     this.#citiesUnderUnits = tileset.cities.mode === 'styles';
     this.world = world;
     this.#intervalHandler = intervalHandler;
+    // Every mark's badge, or only those of the marks drawn no other way, as `v` or Options changes it.
+    this.#stopTileIcons = onTileIconsChanged((): void => {
+      portal
+        .getLayer(TileMarks)!
+        .update(world.tiles().filter((tile) => tileMarksFor(tile).length > 0));
+      portal.render();
+    });
     this.portal = portal;
     this.overviewLayer = overviewMap;
     this.yieldsLayer = portal.getLayer(Yields) as Yields;
@@ -375,6 +385,7 @@ export class MapView2D implements MapRenderer {
   }
 
   dispose(): void {
+    this.#stopTileIcons();
     this.#endAttempt();
     off(window, 'resize', this.#resizeHandler);
     this.#resizeObserver?.disconnect();

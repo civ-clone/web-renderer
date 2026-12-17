@@ -6,18 +6,23 @@
  *  same drawing, which the 3D map draws once and puts on every tile that has it.
  *
  * `sprite` is how it looks on the 2D map in a pack that has that sprite (`name`, as the pack names it, such as
- *  `terrain/depositiron`, which the plugin brings through `pluginArt`): over the whole tile, as the pack's specials are,
- *  in place of the badge; the first of a tile's that has one, the rest being badges. `insteadOf` names the specials it
- *  stands in for (the engine's class names, `Iron`), which aren't drawn under it. On a tile with any other, or
- *  a hut, it's the badge, so both can be seen.
+ *  `terrain/depositiron`, which the plugin brings through `pluginArt`; or several, the first the pack has being drawn):
+ *  over the whole tile, as the pack's specials are, in place of the badge, or with it while the player has the icons
+ *  shown (`tileIcons`). Only the first of a tile's marks that has one is drawn so, the rest being badges. `insteadOf`
+ *  names the specials it stands in for (the engine's class names, `Iron`), which aren't drawn under it. On a tile with
+ *  any other, or a hut, it's the badge, so both can be seen.
  *
- * `special` is the special the 3D map draws on the tile with it, besides the badge, as if the tile had that feature (the
- *  engine's class name, `Horse`): for a mark that stands for one its game no longer tells the map of. Left out, none.
+ * `special` is the special the 3D map draws on the tile, as if the tile had that feature (the engine's class name,
+ *  `Horse`), in place of the badge, or with it as a `sprite` is: for a mark that stands for one its game no longer tells
+ *  the map of. Left out, none.
  */
 export type TileMarkLook = {
   id: string;
   draw: (context: CanvasRenderingContext2D) => void;
-  sprite?: { name: string; insteadOf?: readonly string[] };
+  sprite?: {
+    name: string | readonly string[];
+    insteadOf?: readonly string[];
+  };
   special?: string;
 };
 

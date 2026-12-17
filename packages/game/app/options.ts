@@ -65,6 +65,8 @@ export const setOptionDefaults = (): void => {
     // How the 3D map's units move, and whether other players' are shown moving. See `MAP3D_WALKS_OPTION`.
     map3dWalks: 'normal',
     map3dRivalsWalk: true,
+    // Whether every mark a game's plugins put on a tile has its badge. See `TILE_ICONS_OPTION`.
+    tileIcons: false,
     // Whether the 3D map draws its grid's lines. See `MAP3D_GRID_OPTION`.
     map3dGrid: false,
     // How much the 3D map draws. See `MAP3D_QUALITY_OPTION`.

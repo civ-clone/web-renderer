@@ -12,6 +12,8 @@ import Transport from '@civ-clone/ui-client/Transport';
 import { PlayerTradeRates } from '@civ-clone/ui-protocol/types';
 import endTurn from '@civ-clone/ui-client/lib/endTurn';
 import { mappedKeyFromEvent } from '@civ-clone/ui-platform/lib/mappedKey';
+import { hasTileMarks } from '@civ-clone/ui-client/lib/tileMarks';
+import { toggleTileIcons } from '@civ-clone/ui-client/lib/tileIcons';
 import { openTradeRates } from '@civ-clone/ui-hud/components/Actions/AdjustTradeRates';
 
 // A letter as typed with Shift alone deciding its case, so Caps Lock doesn't turn `p` (CleanPollution) into `P`
@@ -330,6 +332,15 @@ export class InputController {
 
     if (key === gameKeys.toggleYields) {
       mapView.toggleYields();
+
+      return;
+    }
+
+    // Nor this, as it's a choice too. Nothing in a game that marks no tiles.
+    if (key === gameKeys.toggleTileIcons) {
+      if (!event.repeat && hasTileMarks()) {
+        toggleTileIcons();
+      }
 
       return;
     }
