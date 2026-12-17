@@ -519,8 +519,8 @@ Built so far:
 - **Tile improvements on the 3D map.** A plugin's tile improvement can stand on its square on the 3D map through
   `improvementLooks` (`packages/map/lib/improvementLooks.ts`), by the engine's class name: the built-in landmark it's
   drawn `like`, or a shape no building has (`IMPROVEMENT_SHAPES`: `Camp`, a hide tent in a fenced yard, and `Derrick`,
-  a steel tower with its engine house), a `scale` (0.5 to 1.5, as a landmark's), and whether it `clears` its ground (no
-  woods, as on fields or a fortress) and `takes` it (no city's houses spread onto it and no Wonder stands there, as with a mine), so
+  a steel tower with its engine house), a `scale` (0.5 to 1.5, as a landmark's), and whether it `clears` its ground (nothing
+  grows there, and its tile's woods keep a glade round it) and `takes` it (no city's houses spread onto it and no Wonder stands there, as with a mine), so
   `{ like: 'Temple', scale: 1, clears: true, takes: true }` for a Holy Site. It's drawn as that landmark is, on a spot of
   its own claimed as a mine's is, clear of the roads and a mine, facing the square's middle, smaller where the square
   hasn't room for all of it (but never below a scale of 0.5); specials, a hut and what grows keep clear of it. It's built in the era of the first city beside its

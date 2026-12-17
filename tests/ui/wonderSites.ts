@@ -49,8 +49,10 @@ import {
 } from '@civ-clone/ui-map-3d/models/modelSet';
 import { DOCKS } from '@civ-clone/ui-map-3d/overlay/docks';
 import {
+  AQUEDUCT_SAMPLES,
   aqueductCourse,
   aqueductRuns,
+  aqueductTops,
 } from '@civ-clone/ui-map-3d/overlay/aqueducts';
 import {
   WALL_STONE as GREAT_WALL_STONE,
@@ -560,8 +562,8 @@ const hullOf = (points: readonly Point[]): Point[] => {
   }
 }
 
-// Where one stands, its ground's cleared: no houses spread onto it, nothing grows, and its neighbours' woods stop at
-//  it.
+// Where one stands, its ground's cleared: no houses spread onto it; but the woods it stands in grow on round
+//  it, with a glade where it is, and nothing grows with it on open ground.
 {
   const grass = { _: 'Grassland', __: ['Grassland'] },
     forest = { _: 'Forest', __: ['Forest'] },
@@ -600,7 +602,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
     [1, true, [[1, 0]]]
   );
   expect(
-    'with one: no houses, nothing growing, no woods, the Wonder; the roads past its corners kept clear',
+    'with one: no houses, the Wonder, the woods round it; the roads past its corners kept clear',
     [
       withOne?.suburbs.length,
       withOne?.vegetation,
@@ -608,10 +610,16 @@ const hullOf = (points: readonly Point[]): Point[] => {
       withOne?.wonder,
       withOne?.paths,
     ],
-    [0, false, [], { name: 'Pyramids', kind: 'land' }, [[0, -1]]]
+    [0, true, [[1, 0]], { name: 'Pyramids', kind: 'land' }, [[0, -1]]]
   );
-  expect('fields stay, giving way to it', fields?.irrigation, 'irrigation');
-  expect('woods beside one don’t run across to it', beside?.woods, []);
+  expect(
+    'fields stay, giving way to it, with nothing else growing',
+    [fields?.irrigation, fields?.vegetation],
+    ['irrigation', false]
+  );
+  expect('woods beside one run across to those round it', beside?.woods, [
+    [1, 0],
+  ]);
 }
 
 // Where on its square a Wonder's placeholder stands (`wonderSiteOn`): a square at (5, 5) on the square grid.
@@ -850,7 +858,9 @@ const hullOf = (points: readonly Point[]): Point[] => {
           wonder: boolean,
           name = 'Pyramids'
         ): {
+          // How many trees are grown, and how many of them on the ground the Wonder keeps.
           grown: number;
+          within: number;
           stone: [number, number][];
           footing: [number, number][];
           top: number;
@@ -876,6 +886,11 @@ const hullOf = (points: readonly Point[]): Point[] => {
               into
             ),
             stone: [number, number][] = [],
+            heights: number[] = [],
+            footing =
+              site === undefined
+                ? []
+                : siteFootprint(site).map(([u, v]): [number, number] => [u, v]),
             look = lookOf(name);
 
           for (let index = 0; index < into.colours.length; index += 3) {
@@ -887,20 +902,22 @@ const hullOf = (points: readonly Point[]): Point[] => {
               )
             ) {
               stone.push([into.positions[index]!, into.positions[index + 2]!]);
+              heights.push(into.positions[index + 1]!);
             }
           }
 
           return {
             grown: grown.length,
+            within:
+              footing.length === 0
+                ? 0
+                : grown.filter(([u, v]) => insideBy(hullOf(footing), [u, v], 0))
+                    .length,
             stone,
             // Its site's corners, as it keeps clear.
-            footing:
-              site === undefined
-                ? []
-                : siteFootprint(site).map(([u, v]): [number, number] => [u, v]),
-            top: Math.max(
-              ...into.positions.filter((_, index) => index % 3 === 1)
-            ),
+            footing,
+            // As tall as its look is, not the trees round it.
+            top: Math.max(...heights),
           };
         };
       {
@@ -1229,14 +1246,15 @@ const hullOf = (points: readonly Point[]): Point[] => {
 
       offsets.forEach((cityAt) => {
         const without = laid(cityAt, false),
-          { grown, stone, footing } = laid(cityAt, true),
+          { grown, within, stone, footing } = laid(cityAt, true),
           [su, sv] = place.toward(cityAt),
           stand: [number, number] = [su, sv + IN_FRONT_OF_CITY],
           way = `${topologyId} city at ${cityAt}`;
 
-        if (without.grown === 0 || grown !== 0) {
+        // The forest it stands in carries on round it, with none of it on its ground.
+        if (grown === 0 || grown >= without.grown || within > 0) {
           faults.push(
-            `${way}: ${without.grown} grown without a Wonder, ${grown} with one`
+            `${way}: ${without.grown} grown without a Wonder, ${grown} with one, ${within} on its ground`
           );
         }
 
@@ -1290,7 +1308,7 @@ const hullOf = (points: readonly Point[]): Point[] => {
   );
 
   expect(
-    'in a forest on every grid, a city beside it each way: nothing grown where a Wonder stands, its placeholder clear of the unit’s stand, ring and bank, of the way into the city, and of the ways to its other neighbours; on open ground off every walk, at least the middle size; across them, the largest, where there’s no room off them',
+    'in a forest on every grid, a city beside it each way: trees round a Wonder, none where it stands, its placeholder clear of the unit’s stand, ring and bank, of the way into the city, and of the ways to its other neighbours; on open ground off every walk, at least the middle size; across them, the largest, where there’s no room off them',
     [...new Set(faults)].slice(0, 6),
     []
   );
@@ -2982,6 +3000,68 @@ const hullOf = (points: readonly Point[]): Point[] => {
       Math.min(...bowed.map(([u, v]) => Math.hypot(u, v))) >= 0.3 - 1e-9,
     ],
     [true, true, true]
+  );
+}
+
+// An aqueduct's run over a bend and a rise is smooth, so its water is one unbroken channel: its course sets off and
+//  arrives the ways the tiles either side give, turning a little at a time, bowed out round the middle or not; and its
+//  channel climbs as they give, over a rise in its way, with no step or sudden change of slope.
+{
+  const turnIn = (points: readonly Point[]) =>
+      points.slice(2).map(([u, v], at) => {
+        const [a, b] = [points[at]!, points[at + 1]!],
+          turn =
+            Math.atan2(v - b[1], u - b[0]) -
+            Math.atan2(b[1] - a[1], b[0] - a[0]);
+
+        return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+      }),
+    way = Math.SQRT1_2,
+    curves = [
+      aqueductCourse([0, 0], [-0.5, 0], [0, -0.5], 0.1, [1, 0], [0, -1]),
+      aqueductCourse(
+        [0, 0],
+        [-0.5, -0.1],
+        [0.5, -0.1],
+        0.3,
+        [way, -way],
+        [1, 0]
+      ),
+    ],
+    rise = Array.from({ length: AQUEDUCT_SAMPLES + 1 }, (_, at) =>
+      Math.abs(at - 16) < 5 ? 0.3 : 0.1
+    ),
+    tops = aqueductTops(rise, 1, 0.2, 0.25, 0.1, -0.1),
+    slopes = tops
+      .slice(1)
+      .map((top, at) => (top - tops[at]!) * AQUEDUCT_SAMPLES);
+
+  expect(
+    'an aqueduct’s course and its channel smooth, carrying on from the tiles either side, over a rise in its way',
+    [
+      curves.every((points) => Math.max(...turnIn(points)) < 0.3),
+      curves.every((points, at) => {
+        const [first, second] = points as unknown as [Point, Point],
+          leaving = [
+            [1, 0],
+            [way, -way],
+          ][at]!,
+          step = Math.hypot(second[0] - first[0], second[1] - first[1]);
+
+        return (
+          ((second[0] - first[0]) * leaving[0]! +
+            (second[1] - first[1]) * leaving[1]!) /
+            step >
+          0.99
+        );
+      }),
+      [tops[0], tops[AQUEDUCT_SAMPLES]],
+      tops.every((top, at) => top >= rise[at]! - 0.02),
+      Math.max(
+        ...slopes.slice(1).map((slope, at) => Math.abs(slope - slopes[at]!))
+      ) < 0.25,
+    ],
+    [true, true, [0.2, 0.25], true, true]
   );
 }
 

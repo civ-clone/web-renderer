@@ -505,13 +505,13 @@ ids.forEach((topologyId) => {
       ),
       // Not drawn where the sea's surface is, by the same texture, even standing a little over it (#1542).
       compiled.fragmentShader.includes(
-        'if (vRiverLand < 0.0 && riverSea.r < 0.0 && riverSea.g <= 0.01) discard;'
+        'if (vRiverLand < 0.0 && riverSea.r < 0.0) discard;'
       ),
       compiled.fragmentShader.includes('vRiverWorld.y <'),
       // All the sea's colour as the land under it comes down to the sea's level near where the sea's surface is drawn,
       //  read round it from the same texture, as well as by its level (#1542).
       compiled.fragmentShader.includes(
-        'riverNearSea += riverThere.g <= 0.01 ? 0.0625 * clamp(-riverThere.r / '
+        'riverNearSea += 0.0625 * clamp(-riverThere.r / '
       ),
       compiled.fragmentShader.includes(
         'float riverSeaShare = max(vToSea, smoothstep(0.0, 0.5, riverNearSea) * (1.0 - smoothstep(0.0, '
@@ -593,19 +593,18 @@ ids.forEach((topologyId) => {
     land = tl;
 
   expect(
-    'a river’s water isn’t drawn over the sea’s surface past a gently shelving coast, standing over land a little under the sea’s level, nor where its level’s under the sea’s; but it is where the sea’s texture, filtered, reads under the sea’s level over land the triangles draw over it, and on land over the sea’s level or never seen',
+    'a river’s water isn’t drawn over the sea’s surface past a gently shelving coast, standing over land a little under the sea’s level, nor where its level’s under the sea’s; but it is where the sea’s texture, filtered, reads under the sea’s level over land the triangles draw over it, and on land over the sea’s level',
     [
       filtered < 0,
       // Over land 0.003 under the sea's level, its water lifted over the sea's: the wedge.
-      riverHidden(-0.003, -0.003, 0),
+      riverHidden(-0.003, -0.003),
       // Over land well under it, its water held at the sea's level.
-      riverHidden(-0.03, -0.03, 0),
+      riverHidden(-0.03, -0.03),
       // The mixed cell: the land's over the sea's level, so its water's drawn.
-      riverHidden(land, filtered, 0),
-      riverHidden(0.01, 0.01, 0),
-      riverHidden(-0.003, -0.003, 64),
+      riverHidden(land, filtered),
+      riverHidden(0.01, 0.01),
     ],
-    [true, true, true, false, false, false]
+    [true, true, true, false, false]
   );
 }
 

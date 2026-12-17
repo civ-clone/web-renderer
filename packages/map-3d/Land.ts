@@ -452,8 +452,8 @@ class Land {
   /**
    * The land's height at a point as the water reads it (`water.ts`): from the same points as `surfaceAt`, each a texel
    *  of its texture, but blended between the four round it, as the texture's filtered, rather than cut into triangles.
-   *  The water's surface is drawn only where this is under 0, and nowhere any of the four is on a square never seen
-   *  (its `UNSEEN`, filtered with the rest): there this is 0, the sea's level, so nothing's taken to float (#1583).
+   *  The water's surface is drawn only where this is under 0; but where any of the four is on a square never seen, this is
+   *  0, the sea's level, so nothing's taken to float under the cloud's edge (#1583).
    */
   waterHeightAt(
     u: number,

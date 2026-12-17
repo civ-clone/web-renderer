@@ -427,14 +427,14 @@ expect(
   ]
 );
 expect(
-  'the cloud reads how much cloud’s over each point as it clears; the sea, whether it’s never been seen',
+  'the cloud reads how much cloud’s over each point as it clears; the sea’s drawn under it, too, so it shows through the cloud’s soft edge',
   [
     /texture2D\(ground, \(point \/ cell \+ 0\.5\) \/ size\)\.b;/.test(
       clouds.mesh.material.fragmentShader
     ),
-    /here\.g > 0\.01/.test(water.mesh.material.fragmentShader),
+    /here\.g >/.test(water.mesh.material.fragmentShader),
   ],
-  [true, true]
+  [true, false]
 );
 
 [wrapping, clouds, wrappingClouds, clearing].forEach((each) => each.dispose());

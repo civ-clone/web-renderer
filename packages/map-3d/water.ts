@@ -5,10 +5,9 @@
 // How deep the water is comes from the land's own heights: each chunk, as it's built, writes its points' heights into a
 //  texture the size of the ground (`Ground`), which the surface reads where it's drawn. The texture repeats as the
 //  world does, so the surface needs no copies: it's one square of water as wide as the camera sees, under the camera.
-//
-// The same texture says which points are on squares never seen: no water is drawn there, and cloud covers them (§4.5),
-//  a soft layer just over the low land round them (a hill or mountain beside them may stand through it), thinning over
-//  a short edge, broken up by noise that repeats as the world does. A square seen once its chunk's been laid clears its
+// The same texture says which points are on squares never seen: the sea runs on there, and cloud covers them (§4.5),
+//  a soft layer just over the low land round them (a hill or mountain beside them may stand through it), thinning
+//  out over the tiles seen beside them, broken up by noise that repeats as the world does. A square seen once its chunk's been laid clears its
 //  cloud over half a second (`Water#clear`), as the cloud has a channel of its own; the water's there at once.
 //
 // At the sea's edge, its foam and the water clear over the land just under it are each a band about as wide however
@@ -427,8 +426,9 @@ void main() {
   //  across its mouth, as its water runs on into the sea's.
   float mouth = clamp(-here.g, 0.0, 1.0);
 
-  // The land is above the water here, or it's never been seen: none to draw.
-  if (depth <= 0.0 || here.g > 0.01) {
+  // The land is above the water here: none to draw. Where it's never been seen too, the sea runs on under the cloud's
+  //  edge, as its floor does (\`UNDER_CLOUD\`), so it doesn't end at a line where the cloud's thin (#1725).
+  if (depth <= 0.0) {
     discard;
   }
 
@@ -543,7 +543,7 @@ export const CLOUD_CLEARING = 0.5;
 export const WHOLE_FROM = 4096;
 
 // What the texture holds of each point, in turn: its height; `UNSEEN` on a square never seen, and otherwise less than
-//  none, by how much of a river's mouth it is (`ChunkMesh#mouth`), as none's drawn where it's never been seen; its
+//  none, by how much of a river's mouth it is (`ChunkMesh#mouth`), as there's none where it's never been seen; its
 //  cloud; and how much of its water is a lake's.
 const HEIGHT = 0,
   NEVER_SEEN = 1,
@@ -552,10 +552,10 @@ const HEIGHT = 0,
   CHANNELS = 4;
 
 /**
- * What the texture holds on a point never seen (`NEVER_SEEN`), where no water's drawn (over 0.01 as it's read): so
+ * What the texture holds on a point never seen (`NEVER_SEEN`): so
  *  much more than a mouth's most (-1) that, filtered between the two, it's still never seen to within a sixtieth of
  *  the way from the seen point, where 1 and 0 used to meet a hundredth of the way along. 1 against -1 would read 0
- *  half way, drawing the sea there without a mouth's.
+ *  half way.
  */
 export const UNSEEN = 64;
 
@@ -578,7 +578,7 @@ export class Water {
   constructor(ground: Ground, sky: Color) {
     this.#ground = ground;
     // Half floats, which every WebGL2 can filter: at sea level, -0.2 to about 1.2, they're good to a thousandth. Four a point:
-    //  its height; whether it's never been seen, which nothing has been yet, where no water's drawn; how much cloud is
+    //  its height; whether it's never been seen, which nothing has been yet; how much cloud is
     //  over it, the same but as it clears; and how much of its water is a lake's (`GroundSample#lake`).
     this.#heights = new Uint16Array(ground.columns * ground.rows * CHANNELS);
     this.#laid = new Uint8Array(ground.columns * ground.rows);
@@ -772,7 +772,7 @@ export class Water {
     );
   }
 
-  /** Whether the ground's point `column` across and `row` down is on a square never seen, where no water's drawn. */
+  /** Whether the ground's point `column` across and `row` down is on a square never seen. */
   unseen(column: number, row: number): boolean {
     return (
       this.#channel(
@@ -856,6 +856,23 @@ export class Water {
 
 export default Water;
 
+/**
+ * The cloud's billows, about how many of each size to a unit: each a whole number of them round the world.
+ */
+const CLOUD_PUFFS = { broad: 1.3, middling: 3.1, fine: 7.3 } as const;
+
+/**
+ * The cloud's edge: how far it spreads over the tiles seen beside it (`reach`, world units), short of where a unit
+ *  stands on them; and how much of the ground round a point has never been seen where there's none of it, and where
+ *  it's whole, each more or less by as much as half of `billows`, as it billows.
+ */
+export const CLOUD_EDGE = {
+  reach: 0.3,
+  none: 0.22,
+  whole: 0.82,
+  billows: 0.45,
+} as const;
+
 const cloudFragmentShader = /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
@@ -901,23 +918,43 @@ void main() {
     discard;
   }
 
-  // Softened over a short edge: how much of the ground round here has never been seen.
-  float unseen = 0.0;
+  // Over what's never been seen as it looks from here: where the line of sight through the cloud comes down to the
+  //  ground, not straight under it, so however low the camera is, it lies over all that's never been seen and no more.
+  vec3 sight = cameraPosition - vWorld;
+  vec2 point = vWorld.xz - sight.xz * vWorld.y / max(sight.y, 0.001);
 
-  for (int i = -1; i <= 1; i++) {
-    for (int j = -1; j <= 1; j++) {
-      unseen += unseenAt(vWorld.xz + vec2(float(i), float(j)) * 0.18);
-    }
+  // Its billows, in three sizes; the largest carries its edge in and out too, so it doesn't follow the tiles'.
+  vec2 broad = max(vec2(1.0), floor(extent * ${glslNumber(
+    CLOUD_PUFFS.broad
+  )} + 0.5)),
+    middling = max(vec2(1.0), floor(extent * ${glslNumber(
+      CLOUD_PUFFS.middling
+    )} + 0.5)),
+    fine = max(vec2(1.0), floor(extent * ${glslNumber(
+      CLOUD_PUFFS.fine
+    )} + 0.5));
+  float billow = noise(vWorld.xz / extent * broad, broad),
+    puff = billow * 0.5 + noise(vWorld.xz / extent * middling, middling) * 0.3 +
+      noise(vWorld.xz / extent * fine, fine) * 0.2;
+
+  // How much of the ground round there has never been seen: there, and on two rings round it, so it thins out smoothly
+  //  over the tiles seen beside it.
+  float unseen = unseenAt(point) * 0.12;
+
+  for (int i = 0; i < 8; i++) {
+    float angle = (float(i) + 0.25) * 0.7853982;
+    vec2 way = vec2(cos(angle), sin(angle)) * ${glslNumber(CLOUD_EDGE.reach)};
+
+    unseen += (unseenAt(point + way) + unseenAt(point + vec2(way.x - way.y, way.x + way.y) * 0.36)) * 0.055;
   }
 
-  unseen /= 9.0;
-
-  vec2 coarse = max(vec2(1.0), floor(extent * 1.4 + 0.5)),
-    fine = max(vec2(1.0), floor(extent * 3.7 + 0.5));
-  float puff =
-      noise(vWorld.xz / extent * coarse, coarse) * 0.6 +
-      noise(vWorld.xz / extent * fine, fine) * 0.4,
-    alpha = smoothstep(0.3, 0.7, unseen + (puff - 0.5) * 0.45);
+  // All of it well short of where the land under it ends (\`UNDER_CLOUD.flatFrom\`), so nothing's given away; and
+  //  none past the rings.
+  float alpha = smoothstep(${glslNumber(CLOUD_EDGE.none)}, ${glslNumber(
+  CLOUD_EDGE.whole
+)}, unseen + (puff - 0.5) * ${glslNumber(
+  CLOUD_EDGE.billows
+)} * smoothstep(0.0, 0.2, unseen) * (1.0 - smoothstep(0.75, 0.95, unseen)));
 
   if (alpha <= 0.0) {
     discard;

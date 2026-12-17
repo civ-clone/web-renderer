@@ -151,41 +151,79 @@ export const aqueductRuns = (
 /** A point on the map, across and down. */
 type Point = readonly [number, number];
 
-/** How many straight lengths an aqueduct's course across a square is drawn as. */
-export const AQUEDUCT_SAMPLES = 12;
+/** How many straight lengths an aqueduct's course across a tile is worked out as. */
+export const AQUEDUCT_SAMPLES = 32;
+
+// The way from `from` to `to`, a unit long.
+const wayOf = (from: Point, to: Point): Point => {
+  const along = [to[0] - from[0], to[1] - from[1]] as const,
+    long = Math.hypot(...along);
+
+  return long === 0 ? [1, 0] : [along[0] / long, along[1] / long];
+};
+
+// Where a curve from `from` to `to` is, `t` of the way along it, setting off the way `leaving` and arriving the way
+//  `arriving`.
+const curveAt = (
+  from: Point,
+  leaving: Point,
+  to: Point,
+  arriving: Point,
+  t: number
+): [number, number] => {
+  const long = Math.hypot(to[0] - from[0], to[1] - from[1]),
+    part = (axis: 0 | 1): number =>
+      (2 * t ** 3 - 3 * t ** 2 + 1) * from[axis] +
+      (t ** 3 - 2 * t ** 2 + t) * long * leaving[axis] +
+      (3 * t ** 2 - 2 * t ** 3) * to[axis] +
+      (t ** 3 - t ** 2) * long * arriving[axis];
+
+  return [part(0), part(1)];
+};
 
 /**
- * An aqueduct's course across a square whose middle is `centre`, as `AQUEDUCT_SAMPLES` + 1 points: from `from` to `to`,
- *  straight where that keeps `clear` of the middle, where a unit stands, else bowed to the side away from the middle as
- *  little as keeps it so, a fiftieth at a time.
+ * An aqueduct's course across a tile whose middle is `centre`, as `AQUEDUCT_SAMPLES` + 1 points: a curve from `from` to
+ *  `to`, setting off the way `leaving` and arriving the way `arriving` (each a unit long), so it carries straight on
+ *  from the next tile's; where they're not given, straight for `to`, and round as evenly as it set off. Where that
+ *  doesn't keep `clear` of the middle, where a unit stands, it's drawn out to the side away from the middle, as little
+ *  as keeps it so, a fiftieth at a time.
  */
 export const aqueductCourse = (
   centre: Point,
   from: Point,
   to: Point,
-  clear: number
+  clear: number,
+  leaving?: Point,
+  arriving?: Point
 ): [number, number][] => {
-  const run: [number, number] = [to[0] - from[0], to[1] - from[1]],
-    span = Math.hypot(...run) || 1,
-    // Square to it, on the side away from the middle: the side the middle isn't, or either where it's on the line.
-    side = Math.sign(
-      (centre[0] - from[0]) * run[1] - (centre[1] - from[1]) * run[0]
-    ),
-    away: [number, number] = [
-      (-(side || 1) * run[1]) / span,
-      ((side || 1) * run[0]) / span,
+  const along = wayOf(from, to),
+    off = leaving ?? along,
+    straight = along[0] * off[0] + along[1] * off[1],
+    // As a ring's arc arrives, where nothing says.
+    on = arriving ?? [
+      2 * straight * along[0] - off[0],
+      2 * straight * along[1] - off[1],
     ],
-    halfway: [number, number] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2],
+    // Square to it, on the side away from the middle: the side the middle isn't, or either where it's on the line.
+    side =
+      Math.sign(
+        (centre[0] - from[0]) * along[1] - (centre[1] - from[1]) * along[0]
+      ) || 1,
+    halfway: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2],
     curve = (bow: number): [number, number][] => {
-      const pull = [halfway[0] + away[0] * bow, halfway[1] + away[1] * bow];
+      const by: Point = [
+        halfway[0] - side * along[1] * bow,
+        halfway[1] + side * along[0] * bow,
+      ];
 
       return Array.from({ length: AQUEDUCT_SAMPLES + 1 }, (_, index) => {
         const t = index / AQUEDUCT_SAMPLES;
 
-        return [
-          (1 - t) ** 2 * from[0] + 2 * (1 - t) * t * pull[0]! + t ** 2 * to[0],
-          (1 - t) ** 2 * from[1] + 2 * (1 - t) * t * pull[1]! + t ** 2 * to[1],
-        ];
+        return bow === 0
+          ? curveAt(from, off, to, on, t)
+          : t <= 0.5
+          ? curveAt(from, off, by, along, t * 2)
+          : curveAt(by, along, to, on, t * 2 - 1);
       });
     },
     nearest = (points: readonly Point[]): number =>
@@ -202,4 +240,64 @@ export const aqueductCourse = (
   }
 
   return curve(1.5);
+};
+
+/**
+ * How high an aqueduct's channel is at each point along its course, a smooth line its water can run along, from
+ *  `from` at one end to `to` at the other, setting off climbing as steeply as `leaving` and arriving as steeply as
+ *  `arriving` (how much it rises for each unit along), so it carries on from the next tile's: over `least`, how high it
+ *  has to be at each point, lifted over it as a taut line is, its corners rounded, with no step or dip.
+ */
+export const aqueductTops = (
+  least: readonly number[],
+  long: number,
+  from: number,
+  to: number,
+  leaving: number,
+  arriving: number
+): number[] => {
+  const last = least.length - 1,
+    line = least.map((_, index) => {
+      const t = index / last;
+
+      return (
+        (2 * t ** 3 - 3 * t ** 2 + 1) * from +
+        (t ** 3 - 2 * t ** 2 + t) * long * leaving +
+        (3 * t ** 2 - 2 * t ** 3) * to +
+        (t ** 3 - t ** 2) * long * arriving
+      );
+    }),
+    // How much it has to be lifted at each point, its ends held where they are.
+    short = line.map((height, index) =>
+      index === 0 || index === last ? 0 : Math.max(0, least[index]! - height)
+    ),
+    // The line pulled taut over those, from end to end: at each point, the highest of the straight lines between any
+    //  two either side of it.
+    taut = short.map((_, at) => {
+      let highest = short[at]!;
+
+      for (let a = 0; a < at; a++) {
+        for (let b = at + 1; b <= last; b++) {
+          highest = Math.max(
+            highest,
+            short[a]! + ((short[b]! - short[a]!) * (at - a)) / (b - a)
+          );
+        }
+      }
+
+      return highest;
+    });
+
+  // Its corners rounded off, where it leaves its ends and over what lifts it.
+  let lift = taut;
+
+  for (let pass = 0; pass < 6; pass++) {
+    lift = lift.map((height, at) =>
+      at === 0 || at === last
+        ? 0
+        : (lift[at - 1]! + 2 * height + lift[at + 1]!) / 4
+    );
+  }
+
+  return line.map((height, at) => height + lift[at]!);
 };

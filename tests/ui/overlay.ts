@@ -493,7 +493,7 @@ const pointsColoured = (mesh: OverlayMesh, css: string) => {
 
 // A game's plugin's tile improvement (`improvementLooks` on the page, `pluginImprovementsOf`): with no look, a square has
 //  the overlay it always had; with one, its overlay has it, in its names' order, in the era of a city beside it or else
-//  ancient, and isn't nothing; one that clears its ground has no woods, and one that takes it no city's houses; and it's
+//  ancient, and isn't nothing; one that clears its ground has a glade in its woods, and one that takes it no city's houses; and it's
 //  laid as the landmark it's like, on a spot of its own, clear of the square's mine, its road and a unit at its middle.
 if (share(3)) {
   const holySite = {
@@ -592,18 +592,30 @@ if (share(3)) {
         return count;
       },
       soupWith = soup(),
-      soupWithout = soup();
+      soupWithout = soup(),
+      // A holy site in a forest: where its trees stand, and how many of them on its ground.
+      wooded = layOverlay(
+        overlayFor(square(['HolySite'], { terrain: 'Forest' }), [])!,
+        at,
+        soup()
+      ),
+      grove = wooded.grown,
+      [hu, hv, holyRoom] = wooded.taken[0]!,
+      inGlade = grove.filter(
+        ([u, v]) => Math.hypot(u - hu, v - hv) < holyRoom
+      ).length;
 
     layOverlay(withIt, at, soupWith);
     layOverlay({ ...withIt, pluginImprovements: undefined }, at, soupWithout);
 
     expect(
-      "a plugin's tile improvement: as before with no look; with one, in its overlay in its names' order, ancient or the era of the city beside it, not nothing; clearing woods and taking ground as its look says; laid on a spot of its own clear of the mine, the road and the middle",
+      "a plugin's tile improvement: as before with no look; with one, in its overlay in its names' order, ancient or the era of the city beside it, not nothing; in a glade in its woods, and taking ground, as its look says; laid on a spot of its own clear of the mine, the road and the middle",
       [
         ...unlooked,
         plain?.pluginImprovements,
         onPlains(['HolySite']).pluginImprovements?.era,
-        woodsOf(square(['HolySite'], { terrain: 'Forest' })),
+        // Its woods grow on round it, with none of their trees on its ground.
+        [grove.length > 3, inGlade],
         woodsOf(square(['Shrine'], { terrain: 'Forest' })) !== null,
         onPlains([]).suburbs.length > 0,
         onPlains(['Shrine']).suburbs.length > 0,
@@ -641,7 +653,7 @@ if (share(3)) {
           era: 'ancient',
         },
         'medieval',
-        null,
+        [true, 0],
         true,
         true,
         true,

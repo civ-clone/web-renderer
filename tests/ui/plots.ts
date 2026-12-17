@@ -56,6 +56,7 @@ import {
   spanAcross,
   spanInside,
 } from '@civ-clone/ui-map-3d/overlay/plots';
+import { ditchWays, swayAt } from '@civ-clone/ui-map-3d/overlay/ditches';
 import { CROPS, CropKind, cropAt } from '@civ-clone/ui-map-3d/overlay/crops';
 import { Color } from 'three';
 import { FIELD_TILE } from '@civ-clone/ui-map-3d/terrain/surfaces';
@@ -1885,7 +1886,7 @@ const wetOf = ({ water }: Soup): Wet[] =>
 }
 
 // With a river down its west side, a channel feeds its ditches from the river: from inside the river's water, to a
-//  ditch's bank, flowing east, away from the river, faster than the ditches; and the ditches flow away from where it
+//  ditch, flowing east, away from the river, faster than the ditches; and the ditches flow away from where it
 //  meets them, most of their water.
 {
   const fed = xs.map((x) => {
@@ -1902,8 +1903,7 @@ const wetOf = ({ water }: Soup): Wet[] =>
       wet = wetOf(layOn(x, ['Irrigation'], flat, [], { rivers: [river] })),
       feeder = feedersOf(wet),
       ditches = ditchesOf(wet),
-      // Down its middle, where it starts, by the river (furthest west, as it flows east), and where it meets a ditch
-      //  (nearest one's middle).
+      // Down its middle, where it starts, by the river (furthest west, as it flows east), and where it meets a ditch.
       middle = feeder.filter(({ deep }) => deep > 1 - 1e-6),
       ditchMiddles = ditches.filter(({ deep }) => deep > 1 - 1e-6),
       start = middle.reduce<Wet | null>(
@@ -1911,18 +1911,27 @@ const wetOf = ({ water }: Soup): Wet[] =>
         null
       ),
       apart = (a: Wet, b: Wet) => Math.hypot(a.u - b.u, a.v - b.v),
-      meets = middle.reduce<Wet | null>(
-        (best, point) =>
-          best === null ||
-          Math.min(...ditchMiddles.map((ditch) => apart(point, ditch))) <
-            Math.min(...ditchMiddles.map((ditch) => apart(best, ditch)))
-            ? point
-            : best,
-        null
-      ),
-      // Each ditch's piece of water, as it's laid uncut: its six points, three across each end.
-      pieces = Array.from({ length: ditches.length / 6 }, (_, at) =>
-        ditches.slice(at * 6, at * 6 + 6)
+      //  Their water's one where they overlap (#1548), so it's the last of it by a ditch's, furthest from its start.
+      meets = middle
+        .filter((point) =>
+          ditchMiddles.some((ditch) => apart(point, ditch) <= FEEDER.wide)
+        )
+        .reduce<Wet | null>(
+          (best, point) =>
+            best === null || apart(point, start!) > apart(best, start!)
+              ? point
+              : best,
+          null
+        ),
+      // How a ditch's point flows, against the way from `from` to it: 1 straight away from there, -1 straight to it.
+      awayFrom = (from: Wet, { u, v, flow }: Wet) =>
+        ((u - from.u) * flow[0] + (v - from.v) * flow[1]) /
+        (Math.hypot(u - from.u, v - from.v) * Math.hypot(...flow)),
+      byMeeting = ditchMiddles.filter(
+        (point) =>
+          meets !== null &&
+          apart(point, meets) > DITCH_WIDE &&
+          apart(point, meets) < DITCH_WIDE * 6
       );
 
     return {
@@ -1936,55 +1945,26 @@ const wetOf = ({ water }: Soup): Wet[] =>
         ditches.some(
           ({ u, v }) => Math.hypot(u - meets.u, v - meets.v) <= FEEDER.wide
         ),
-      east: feeder.every(({ flow }) => flow[0] > 0),
-      // Where it meets a ditch along it, two pieces flow away from there, opposite ways.
-      split:
-        meets !== null &&
-        pieces.some((one) =>
-          pieces.some(
-            (other) =>
-              one !== other &&
-              one[0]!.flow[0] * other[0]!.flow[0] +
-                one[0]!.flow[1] * other[0]!.flow[1] <
-                0 &&
-              [one, other].every((piece) =>
-                piece.some(
-                  (point) =>
-                    point.deep > 1 - 1e-6 &&
-                    apart(point, meets) <= DITCH_WIDE &&
-                    piece.every(
-                      ({ u, v }) =>
-                        (u - point.u) * piece[0]!.flow[0] +
-                          (v - point.v) * piece[0]!.flow[1] >=
-                        -1e-9
-                    )
-                )
-              )
-          )
-        ),
-      // Each piece flows from its end nearer where the channel starts, or from where it meets them, either way.
+      // As it sets off; it turns along the ditch it joins by its end.
+      east: middle
+        .filter(({ u }) => start !== null && u < start.u + 0.1)
+        .every(({ flow }) => flow[0] > 0),
+      // Where it meets a ditch along it, the ditch flows away from there both ways.
+      split: byMeeting.some((one) =>
+        byMeeting.some(
+          (other) =>
+            one.flow[0] * other.flow[0] + one.flow[1] * other.flow[1] < 0
+        )
+      ),
+      // Nothing by there flows back to it.
       away:
-        ditches.length % 6 === 0 &&
-        pieces.every((piece) => {
-          const [du, dv] = piece[0]!.flow,
-            ends = piece
-              .filter(({ deep }) => deep > 1 - 1e-6)
-              .sort((a, b) => a.u * du + a.v * dv - (b.u * du + b.v * dv)),
-            [up, down] = [ends[0]!, ends[ends.length - 1]!];
-
-          return (
-            ends.length === 2 &&
-            piece.every(({ flow }) => near(flow[0], du) && near(flow[1], dv)) &&
-            (start === null ||
-              apart(up, start) <= apart(down, start) ||
-              (meets !== null && apart(up, meets) <= DITCH_WIDE))
-          );
-        }),
+        meets === null ||
+        byMeeting.every((point) => awayFrom(meets, point) > -0.5),
     };
   });
 
   expect(
-    'with a river beside its fields, a channel feeds them from inside its water to a ditch’s bank, flowing away from the river, faster than the ditches, which flow away from it',
+    'with a river beside its fields, a channel feeds them from inside its water to a ditch, flowing away from the river, faster than the ditches, which flow away from it',
     [
       fed.filter(
         ({ feeder, ditches }) => feeder.length > 0 && ditches.length > 0
@@ -2003,8 +1983,43 @@ const wetOf = ({ water }: Soup): Wet[] =>
   );
 }
 
+// Where its channel meets a ditch, the water's as deep whichever of the two a point's laid with, so no seam shows (#1548).
+{
+  const seams = xs.map((x) => {
+    const course = x + 0.15,
+      wet = wetOf(
+        layOn(x, ['Irrigation'], flat, [], {
+          rivers: [
+            {
+              points: [
+                [course, 7],
+                [course, 7.5],
+                [course, 8],
+              ],
+              widths: [RIVER_WIDTH, RIVER_WIDTH, RIVER_WIDTH],
+              levels: [0.15, 0.15, 0.15],
+            },
+          ],
+        })
+      ),
+      ditches = ditchesOf(wet).filter(({ deep }) => deep > 1 - 1e-6),
+      // The channel's bank, where it's over a ditch's middle.
+      over = wet.filter(({ u, v }) =>
+        ditches.some((ditch) => Math.hypot(ditch.u - u, ditch.v - v) < 1e-3)
+      );
+
+    return over.every(({ deep }) => deep > 0.8);
+  });
+
+  expect(
+    'where a channel meets a ditch, its banks are as deep as the ditch they’re over, with no seam between them',
+    seams.every((none) => none),
+    true
+  );
+}
+
 // Beside the sea to the east, its shore 0.85 across the square, a channel feeds its ditches from where it comes
-//  ashore, none of it out on the sea; with the sea there but not said to be, none.
+//  ashore, from just under the sea's edge, so there's no gap between them, none of it further out; with the sea there but not said to be, none.
 {
   const coast = xs.map((x) => {
     const shore = x + 0.85,
@@ -2016,23 +2031,27 @@ const wetOf = ({ water }: Soup): Wet[] =>
 
     return {
       feeder,
-      ashore: feeder.every(({ u }) => u <= shore + FEEDER.wide),
+      // On out until the land's as far under the sea's level as it's drawn, a rise of one for every two across here.
+      ashore: feeder.every(
+        ({ u }) => u <= shore + FEEDER.under * 2 + FEEDER.wide
+      ),
+      under: feeder.some(({ u }) => u > shore + FEEDER.under),
       reaches:
-        feeder.length > 0 &&
-        Math.max(...feeder.map(({ u }) => u)) >= shore - FEEDER.wide,
+        feeder.length > 0 && Math.max(...feeder.map(({ u }) => u)) >= shore,
       unsaid: unsaid.length,
     };
   });
 
   expect(
-    'beside the sea, a channel feeds its fields from the shore, none of it out on the sea; none where the sea isn’t said to be beside it',
+    'beside the sea, a channel feeds its fields from just under the sea’s edge, none of it further out; none where the sea isn’t said to be beside it',
     [
       coast.filter(({ feeder }) => feeder.length > 0).length >= 8,
       coast.every(({ ashore }) => ashore),
       coast.every(({ feeder, reaches }) => feeder.length === 0 || reaches),
+      coast.every(({ feeder, under }) => feeder.length === 0 || under),
       coast.every(({ unsaid }) => unsaid === 0),
     ],
-    [true, true, true, true]
+    [true, true, true, true, true]
   );
 }
 
@@ -2320,6 +2339,77 @@ const wetOf = ({ water }: Soup): Wet[] =>
       results.every(({ own }) => own),
     ],
     [true, true]
+  );
+}
+
+// Ditches wind within their margins, the same on both sides of an edge; one goes round a building in its way, in one
+//  piece, or where there's no room to, stops short of it and carries on past it. The channel's one smooth curve, and
+//  joins the ditch along it.
+{
+  const runs: [number, number][] = [
+      [-0.4, -0.05],
+      [0.05, 0.4],
+    ],
+    blocked = (reach: number) => (a: Point, b: Point) =>
+      [a, b].every(([s, t]) => Math.abs(s) >= 0.05 || Math.abs(t) >= reach),
+    round = ditchWays(runs, () => 0, blocked(0.04)),
+    split = ditchWays(runs, () => 0, blocked(1)),
+    turnsOf = (way: readonly Point[]) =>
+      way.slice(2).map(([u, v], at) => {
+        const [a, b] = [way[at]!, way[at + 1]!],
+          turn = Math.abs(
+            Math.atan2(v - b[1], u - b[0]) -
+              Math.atan2(b[1] - a[1], b[0] - a[0])
+          );
+
+        return Math.min(turn, Math.PI * 2 - turn);
+      }),
+    x = 4,
+    ditch: Point[] = [
+      [x + 0.8, 7.1],
+      [x + 0.8, 7.9],
+    ],
+    feeder = feederOf(
+      {
+        place: {
+          centre: [x + 0.5, 7.5],
+          toward: ([dx, dy]) => [x + 0.5 + dx, 7.5 + dy],
+          radius: 0.5,
+          inner: 0.5,
+          heightAt: flat,
+          seed: 11,
+          latitude: 0.5,
+          outline: squareAt(x, 7),
+          owns: (u, v) => Math.floor(u) === x && Math.floor(v) === 7,
+          around: [],
+          period,
+          rivers: [
+            { points: [[x + 0.1, 7.5]], widths: [RIVER_WIDTH], levels: [0.15] },
+          ],
+        },
+      },
+      [ditch],
+      [],
+      [],
+      []
+    )!,
+    [before, end] = feeder.slice(-2) as unknown as [Point, Point];
+
+  expect(
+    'ditches wind within their margins and go round a building, or stop either side where there’s no room; the channel’s one smooth curve, joining the ditch along it',
+    [
+      Array.from({ length: 400 }, (_, at) => swayAt(at * 0.037, 3.21)).every(
+        (off) => Math.abs(off) + DITCH_WIDE / 2 <= FIELD.margin / 2
+      ),
+      round.length,
+      Math.max(...round[0]!.map(([, t]) => Math.abs(t))) >= 0.04,
+      Math.max(...turnsOf(round[0]!)) < 0.5,
+      split.length,
+      Math.max(...turnsOf(feeder)) < 0.5,
+      near(end[0], x + 0.8, 1e-6),
+      Math.abs(end[1] - before[1]) > Math.abs(end[0] - before[0]) * 3,
+    ],
+    [true, 1, true, true, 2, true, true, true]
   );
 }
 

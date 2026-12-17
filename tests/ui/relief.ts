@@ -377,8 +377,8 @@ ids.forEach((topologyId) => {
   );
 
   // A square never seen: the land seen beside it carries on into it with no step at their edge, in height or colour,
-  //  unless the land seen is under sea level, as the sea's floor is, when it's at sea level; under the cloud from
-  //  `UNDER_CLOUD.within` of land seen, and at sea level from `UNDER_CLOUD.flat`; never under sea level.
+  //  the sea's floor too, so the sea runs on under the cloud's soft edge; under the cloud from `UNDER_CLOUD.within` of
+  //  land seen, and at sea level from `UNDER_CLOUD.flat`.
   const unseen = squares.filter(([x, y]) => unknown(x, y)),
     walls: string[] = [],
     overCloud: string[] = [],
@@ -410,7 +410,7 @@ ids.forEach((topologyId) => {
           return;
         }
 
-        const step = Math.abs(inside.height - Math.max(0, outside.height)),
+        const step = Math.abs(inside.height - outside.height),
           shade = Math.max(
             ...inside.colour.map((value, channel) =>
               Math.abs(value - (outside.colour[channel] ?? 0))
@@ -461,7 +461,6 @@ ids.forEach((topologyId) => {
             from = fromSeen(layout, unknown, x, y, pu, pv);
 
           if (
-            here < 0 ||
             (from >= UNDER_CLOUD.within && here > UNDER_CLOUD.ceiling) ||
             (from >= UNDER_CLOUD.flat && here !== 0)
           ) {
@@ -2168,8 +2167,8 @@ ids.forEach((topologyId) => {
   );
 }
 
-// A square never seen in the sea (#1416): the sea's floor carried on into it is held at sea level, with no water over
-//  it, and is dry (`UNDER_CLOUD.dry`), not wet as the shore is, though all that's seen round it is water; while the
+// A square never seen in the sea (#1416): the sea's floor carried on into it runs on from the sea round it and comes up
+//  towards sea level, never over it, and is dry (`UNDER_CLOUD.dry`), not wet as the shore is, though all that's seen round it is water; while the
 //  floor seen beside it is as wet as can be.
 ids.forEach((topologyId) => {
   const topology = topologyFor({ width, height, topologyId }),
@@ -2199,11 +2198,13 @@ ids.forEach((topologyId) => {
   }
 
   expect(
-    `${topologyId}: a square never seen in the sea is at sea level and dry all over, though its edge has the sea floor's surface; the floor seen beside it is wet`,
+    `${topologyId}: a square never seen in the sea carries the sea's floor on, up towards sea level at its middle, dry all over, though its edge has the sea floor's surface; the floor seen beside it is wet`,
     [
       inside.length > 50,
       inside.every(({ unseen }) => unseen),
-      inside.every(({ height: high }) => high === 0),
+      inside.every(({ height: high }) => high <= 0) &&
+        inside.some(({ height: high }) => high < -0.01) &&
+        atSea.height(cu, cv) > -0.01,
       inside.some(
         ({ surfaces }) => surfaces.reduce((sum, share) => sum + share, 0) > 0.5
       ),
@@ -2215,7 +2216,7 @@ ids.forEach((topologyId) => {
 });
 
 // A swamp's pools (`POOLS`, #1366), on every grid: among grassland, a lone square of swamp, a 3 by 3 block, and a block
-//  built on at its middle. Some of each swamp lies under the water, its water a lake's; its middle's dry, where a unit
+//  built on at its middle. Some of the block lies under the water, its water a lake's, each pool whole; its middle's dry, where a unit
 //  stands; the grassland round it never dips; a square built on has none; and the land doesn't step across any edge.
 ids.forEach((topologyId) => {
   const topology = topologyFor({ width, height, topologyId }),
@@ -2266,6 +2267,27 @@ ids.forEach((topologyId) => {
       .flatMap((y) => [6, 8].map((x) => [x, y] as const))
       .flatMap(([x, y]) => under(over(x, y))),
     built = under(over(7, 6)),
+    // Points just inside the edges of swamp beside grassland that are under water: a pool cut off at its tile's edge.
+    clipped = [
+      [2, 2],
+      ...[5, 6, 7].flatMap((y) => [6, 7, 8].map((x) => [x, y])),
+    ]
+      .flatMap(([x, y]) => {
+        const [cu, cv] = layout.centre(x!, y!),
+          outline = layout.outline(x!, y!);
+
+        return outline.flatMap(([au, av], at) => {
+          const [bu, bv] = outline[(at + 1) % outline.length]!;
+
+          return Array.from({ length: 40 }, (_, step): [number, number] => {
+            const pu = au + ((bu - au) * (step + 0.5)) / 40,
+              pv = av + ((bv - av) * (step + 0.5)) / 40;
+
+            return [pu + (pu - cu) * 1e-6, pv + (pv - cv) * 1e-6];
+          }).filter(([pu, pv]) => !swampAt(...layout.tileAt(pu, pv)!));
+        });
+      })
+      .filter(([u, v]) => pooled.height(u, v) < 0),
     // The same land with no pools, to compare the grassland with.
     dry = (() => {
       const depth = POOLS.depth;
@@ -2412,7 +2434,7 @@ ids.forEach((topologyId) => {
         shore.length > 0,
         shore.some(([u, v]) => coastal.poolsAt(u, v)),
         coastal.poolsAt(...layout.centre(2, 2)),
-        lone.length > 0 && block.length > 0,
+        block.length > 0,
         [...lone, ...block].every(([u, v]) => pooled.poolsAt(u, v)),
       ],
       [true, false, true, true, true]
@@ -2420,10 +2442,11 @@ ids.forEach((topologyId) => {
   }
 
   expect(
-    `${topologyId}: a swamp has pools under the water, a lake's, dry round its middles; the grassland round it never dips; a square built on has none; and no step across an edge`,
+    `${topologyId}: a block of swamp has pools under the water, a lake's, whole, none cut off at its edge, dry round its middles; the grassland round it never dips; a square built on has none; and no step across an edge`,
     [
-      lone.length > 0,
+      // A lone one may have room for none, as they're whole, not cut off at the swamp's edge.
       block.length > lone.length,
+      clipped.length,
       [...lone, ...block].every(([u, v]) => pooled.sample(u, v).lake > 0.5),
       Math.min(...[...lone, ...block].map(([u, v]) => pooled.height(u, v))) <
         -0.02,
@@ -2434,7 +2457,7 @@ ids.forEach((topologyId) => {
       steps,
       seams.slice(0, 3),
     ],
-    [true, true, true, true, true, true, 0, [], []]
+    [true, 0, true, true, true, true, 0, [], []]
   );
 });
 
