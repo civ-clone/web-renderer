@@ -1213,6 +1213,8 @@ if (scenario !== null) {
       ...pluginSets.also.map(({ name }) => name),
       ...pluginSets.ui.flatMap(({ worker }) => (worker ? [worker] : [])),
     ].filter((name) => !civ1.plugins.includes(name)),
+    // What a set has of its own and an add-on brings to the others: Leonardo's Workshop, Civ2's and Upgrades'.
+    sharedWithAddOns = ['@civ-clone/leonardos-workshop'],
     // civ2-enhanced is the civ2-enhanced set's own, as civ1-enhanced is civ1-enhanced's.
     civ2SetOnly = civ2Only.filter(
       (name) => name !== '@civ-clone/civ2-enhanced'
@@ -1293,9 +1295,9 @@ if (scenario !== null) {
     .map(([name]) => name);
 
   expect(
-    "civ.one installs the 31 packages of Religion, Natural Wonders, Promotions, Culture and Upgrades' Leonardo's Workshop from their own repositories",
+    'civ.one installs the 35 packages of Religion, Natural Wonders, Promotions, Culture and Upgrades from their own repositories',
     fromPluginRepositories.length,
-    31
+    35
   );
   expect(
     "a set loads a package from a plugin's repository only where it says so, by name: Civ2's Leonardo's Workshop, which is the Upgrades plugin's",
@@ -1308,14 +1310,14 @@ if (scenario !== null) {
     ]
   );
   expect(
-    "and each it names is from a plugin's repository, one of its plugins, and nothing only an add-on brings: its own package, a package it depends on, its glue or its UI worker",
+    "and each it names is from a plugin's repository, one of its plugins, and, but for Leonardo's Workshop, nothing only an add-on brings: its own package, a package it depends on, its glue or its UI worker",
     pluginSets.sets.flatMap(({ id, plugins }) =>
       fromPluginsOf(id)
         .filter(
           (name) =>
             !fromPluginRepositories.includes(name) ||
             !plugins.includes(name) ||
-            addOnOnly.includes(name) ||
+            (addOnOnly.includes(name) && !sharedWithAddOns.includes(name)) ||
             pluginSets.addOns.some(({ package: own }) => own === name) ||
             pluginSets.also.some(({ name: glue }) => glue === name) ||
             pluginSets.ui.some(({ worker }) => worker === name)
