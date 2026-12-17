@@ -1791,11 +1791,12 @@ Each is looked up by its type name in the model set.
       way), where a point of its course on the square itself comes nearest them; or else from the sea beside it
       (`SquareOverlay#watered`, its neighbours that are sea), from 0.9 of the way to that neighbour's middle, cut back
       to where the land's 0.03 under the sea's level (`FEEDER.under`): it comes down onto the land as that comes down to
-      the sea's level, taking the sea's colour, and runs on under the sea's water, which is clear at its edge and hides
-      it further out, so there's no gap between them. Where a building's in its way it turns the other way along the
-      ditch, less strongly, sets off to one side, or goes straight across to it; none where none of those is clear. The
-      rows give way to it, as to a river. None where there's no water beside the square: a river only on a neighbouring
-      square (its course reaching in), or fields watered only by an irrigated neighbour, aren't fed yet.
+      the sea's level, taking the sea's colour, and runs on under the sea's water, fading out there (`RIVER_WATER.fade`,
+      drawn by its pixels' samples, `alphaToCoverage`) by a third of the way to where it's hidden, so there's no gap
+      between them, and no line of it seen through the clear shallows. Where a building's in its way it turns the other
+      way along the ditch, less strongly, sets off to one side, or goes straight across to it; none where none of those
+      is clear. The rows give way to it, as to a river. None where there's no water beside the square: a river only on a
+      neighbouring square (its course reaching in), or fields watered only by an irrigated neighbour, aren't fed yet.
     - **Their texture** (`overlayMaterial.ts`, `fieldTexture` in `terrain/surfaces.ts`): a plot's rows are textured
       along them, over their colour, as the land's surfaces are over its: 24 furrows across every 0.5
       (`FIELD_FURROWS`, `FIELD_TILE`), lit by their bumps; streaks along the rows, about 0.125 long and four times

@@ -4,6 +4,8 @@
 //  (`deepAt`); the sky's in it, more at a low angle, as in the sea (`water.ts`); and as a mouth comes down to the sea's
 //  level, it's more and more the sea's colour, as each point's `toSea` says (`toSeaAt`), so the two meet without a
 //  seam: or a lake's, at a lake (`terrain/lakes.ts`), as the sea's surface reads it from the land's texture there.
+//  Past all of it the sea's (a `toSea` over 1, as only a field's channel from the sea has, under the sea's water), it
+//  fades out, by as much as it's over 1 (`RIVER_WATER.fade`), so it's gone into the sea's water rather than seen through it to its end.
 //  Where it falls steeply it breaks white, as each point's `foam` says (`foamAt`), in patches rather than a wash,
 //  nearly all white where it falls steepest, and rough there, as broken water's no mirror. It flows: its ripples and
 //  white water carried down its course (`FLOW`, `flowRivers`).
@@ -39,6 +41,9 @@ export const RIVER_WATER = {
   coast: 0.012,
   near: 0.3,
   under: 0.005,
+  // How much more than all the sea's a field's channel from the sea is (`toSea`) where it's faded out: a third of the
+  //  way to where it's hidden, as the shallows are so clear that more of it shows through them.
+  fade: 0.35,
 } as const;
 
 const WATER = RIVER_WATER.deep,
@@ -154,6 +159,8 @@ export const riverMaterial = (
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
+    // Faded by its pixels' samples, where it fades out under the sea, still drawn with what's solid.
+    alphaToCoverage: true,
   });
 
   const flow: FlowUniforms = {
@@ -387,7 +394,7 @@ ${shader.fragmentShader
       RIVER_WATER.under
     )}, 0.0, 1.0);
   }
-  float riverSeaShare = max(vToSea, smoothstep(0.0, 0.5, riverNearSea) * (1.0 - smoothstep(0.0, ${glslNumber(
+  float riverSeaShare = max(min(vToSea, 1.0), smoothstep(0.0, 0.5, riverNearSea) * (1.0 - smoothstep(0.0, ${glslNumber(
     RIVER_WATER.coast
   )}, vRiverLand)));
   outgoingLight = mix(outgoingLight, mix(riverInto, riverSky, skyShare), riverSeaShare * (1.0 - white));
@@ -396,6 +403,11 @@ ${shader.fragmentShader
   outgoingLight += riverSunColour * pow(max(riverHalfway.y, 0.0), ${glslNumber(
     GLINT.sharpness
   )}) * ${glslNumber(GLINT.strength)} * riverSeaShare * (1.0 - white);
+  // Faded out past all of it the sea's, under the sea's water; none of it drawn once it's all but gone.
+  diffuseColor.a = 1.0 - smoothstep(0.0, ${glslNumber(
+    RIVER_WATER.fade
+  )}, vToSea - 1.0);
+  if (diffuseColor.a < 0.02) discard;
   #include <opaque_fragment>`
   )}`;
   };

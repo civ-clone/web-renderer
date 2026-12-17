@@ -1337,9 +1337,10 @@ class Layer {
       //  covers it more the deeper it goes, until the rivers' shader hides it.
       sea: -Infinity,
       under: FEEDER.under,
-      // And the sea's colour by then, so where it's hidden doesn't show.
+      // And the sea's colour by then; past that, more than all of it, so the rivers' shader fades it out as the land
+      //  goes under the sea's water, gone where it's `FEEDER.under` under it (`riverMaterial.ts`).
       toSea: (u, v) =>
-        Math.max(0, Math.min(1, 1 - heightAt(u, v) / FEEDER.under)),
+        Math.max(0, Math.min(2, 1 - heightAt(u, v) / FEEDER.under)),
       ...water,
     });
   }

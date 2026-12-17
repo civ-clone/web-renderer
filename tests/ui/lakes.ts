@@ -29,7 +29,11 @@ import Water, {
   shoreFoam,
 } from '@civ-clone/ui-map-3d/water';
 import { ChunkMesh } from '@civ-clone/ui-map-3d/terrain/chunks';
-import { riverHidden, riverMaterial } from '@civ-clone/ui-map-3d/riverMaterial';
+import {
+  RIVER_WATER,
+  riverHidden,
+  riverMaterial,
+} from '@civ-clone/ui-map-3d/riverMaterial';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import generateWorld from '@civ-clone/ui-map-3d/debug/generateWorld';
 
@@ -514,8 +518,13 @@ ids.forEach((topologyId) => {
         'riverNearSea += 0.0625 * clamp(-riverThere.r / '
       ),
       compiled.fragmentShader.includes(
-        'float riverSeaShare = max(vToSea, smoothstep(0.0, 0.5, riverNearSea) * (1.0 - smoothstep(0.0, '
+        'float riverSeaShare = max(min(vToSea, 1.0), smoothstep(0.0, 0.5, riverNearSea) * (1.0 - smoothstep(0.0, '
       ),
+      // A field's channel from the sea, more than all the sea's under its water, fades out there (#2155), smoothly,
+      //  drawn by its pixels' samples.
+      compiled.fragmentShader.includes(
+        `diffuseColor.a = 1.0 - smoothstep(0.0, ${RIVER_WATER.fade}, vToSea - 1.0);`
+      ) && river.alphaToCoverage,
       compiled.fragmentShader.includes('riverSeaShare * (1.0 - white)'),
       // Read round it only where the land under it is low enough to count.
       compiled.fragmentShader.includes(
@@ -531,6 +540,7 @@ ids.forEach((topologyId) => {
       true,
       true,
       false,
+      true,
       true,
       true,
       true,
