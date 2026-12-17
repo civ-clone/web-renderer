@@ -12,6 +12,24 @@ export interface ConfirmationWindowOptions extends NotificationWindowOptions {
   cancelLabel?: string;
 }
 
+// Enter or Space on one of its buttons presses it, once: a key held from the button that opened the window, which the
+//  browser repeats, does nothing here, so a question isn't answered before it's been read. It's stopped either way, as
+//  the browser would click the button, and the window would close.
+const pressedBy =
+  (press: () => void) =>
+  (event: KeyboardEvent): void => {
+    if (event.key !== 'Enter' && event.key !== ' ') {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (!event.repeat) {
+      press();
+    }
+  };
+
 export class ConfirmationWindow extends NotificationWindow {
   constructor(
     title: string,
@@ -19,26 +37,19 @@ export class ConfirmationWindow extends NotificationWindow {
     onOK: () => void,
     options: ConfirmationWindowOptions = {}
   ) {
-    const confirmationButton = h(
-      button(t(options.okLabel ?? 'Generic.ok'), { variant: 'primary' }),
-      {
-        click: () => {
-          onOK();
+    const confirm = (): void => {
+        onOK();
 
-          this.close();
-        },
-        keydown: (event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            event.stopPropagation();
-
-            onOK();
-
-            this.close();
-          }
-        },
-      }
-    );
+        this.close();
+      },
+      cancel = (): void => this.close(),
+      confirmationButton = h(
+        button(t(options.okLabel ?? 'Generic.ok'), { variant: 'primary' }),
+        {
+          click: confirm,
+          keydown: pressedBy(confirm),
+        }
+      );
 
     super(
       title,
@@ -53,15 +64,8 @@ export class ConfirmationWindow extends NotificationWindow {
               hotkey: 'Escape',
             }),
             {
-              click: () => this.close(),
-              keydown: (event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  event.stopPropagation();
-
-                  this.close();
-                }
-              },
+              click: cancel,
+              keydown: pressedBy(cancel),
             }
           )
         )
