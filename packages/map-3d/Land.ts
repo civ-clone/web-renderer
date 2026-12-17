@@ -27,10 +27,8 @@ import World from '@civ-clone/ui-map/components/World';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { seaFloor } from '@civ-clone/ui-models-builtin/terrain';
 import { PLANT_BASE, PlantKind } from '@civ-clone/ui-models-builtin/vegetation';
-import { naturalWonderLookOf } from '@civ-clone/ui-models-builtin/naturalWonders';
 import overlayFor, {
   CLEARED,
-  NOT_SPECIALS,
   OverlayNeighbour,
   SEA,
   STEEP,
@@ -44,6 +42,7 @@ import overlayFor, {
   takenBy,
   takersOf,
   townSeedOf,
+  specialsOn,
 } from './overlay/overlayFor';
 import overlayMesh, {
   NORMAL_STEP,
@@ -1546,6 +1545,8 @@ class Land {
     return JSON.stringify([
       tile.terrain?._ ?? 'Unknown',
       (tile.terrain?.features ?? []).map(({ _ }) => _),
+      // And the specials its marks stand for (`TileMarkLook#special`).
+      specialsOn(tile),
       tile.isWater === true,
       takersOf(tile),
       tile.goodyHut !== null && tile.goodyHut !== undefined,
@@ -2038,11 +2039,7 @@ class Land {
           hill: terrain === 'Hills',
           river: terrain === 'River' || features.includes('River'),
           // Not a natural wonder, which isn't drawn as a special: it takes the square.
-          special: features.some(
-            (feature) =>
-              !NOT_SPECIALS.includes(feature) &&
-              naturalWonderLookOf(feature) === undefined
-          ),
+          special: specialsOn(tile).length > 0,
         };
       });
   }

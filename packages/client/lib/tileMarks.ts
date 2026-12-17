@@ -93,6 +93,10 @@ export const tileMarksFor = (tile: Tile): TileMarkLook[] =>
             );
           }
 
+          if (look.special !== undefined && typeof look.special !== 'string') {
+            throw new TypeError("its special must be a feature's name.");
+          }
+
           return [look];
         } catch (error) {
           failedOnce(id, error);

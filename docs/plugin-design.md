@@ -456,7 +456,8 @@ Built so far:
   map in a pack that has it (`terrain/depositiron`, which the plugin brings through `pluginArt`), the mark is drawn over
   the whole tile as the pack's specials are, with the land, in place of the specials `insteadOf` names. With a hut or
   any other special on the tile it's the badge, so neither covers the other. The city screen's map shows marks too, its
-  badges over the yields as on the map.
+  badges over the yields as on the map. The 3D map can draw a special's model on the tile as well: `special` names it
+  (`Horse`), as if the tile had that feature, for a mark that stands for one the game keeps from the map.
 - **Reports.** Each report's Game menu label, group (`reports` or `reference`) and key is `reportEntries` in
   `@civ-clone/ui-client/lib/reportEntries`; what opens it is `reportOpeners` in `@civ-clone/ui-reports/components/reports`,
   the built-in ones through the interface's `reports` slot. `registerReport(scope, id, {label, group, key, open})` adds
@@ -515,7 +516,8 @@ Built so far:
   their names' order, so one can move when the city builds another whose name comes before it.
 - **Tile improvements on the 3D map.** A plugin's tile improvement can stand on its square on the 3D map through
   `improvementLooks` (`packages/map/lib/improvementLooks.ts`), by the engine's class name: the built-in landmark it's
-  drawn `like`, a `scale` (0.5 to 1.5, as a landmark's), and whether it `clears` its ground (no woods, as on fields or a
+  drawn `like`, or a shape no building has (`IMPROVEMENT_SHAPES`: `Camp`, a hide tent in a fenced yard, and `Derrick`,
+  a steel tower with its engine house), a `scale` (0.5 to 1.5, as a landmark's), and whether it `clears` its ground (no woods, as on fields or a
   fortress) and `takes` it (no city's houses spread onto it and no Wonder stands there, as with a mine), so
   `{ like: 'Temple', scale: 1, clears: true, takes: true }` for a Holy Site. It's drawn as that landmark is, on a spot of
   its own claimed as a mine's is, clear of the roads and a mine, facing the square's middle, smaller where the square
@@ -608,7 +610,7 @@ Built so far:
   plugin's yield, made content by its own rules with nothing to draw, is named by a translation, with no registry:
   `City.Happiness.reason.<the yield's class name>` in the plugin's `translations/en.ts`, in the `default` namespace,
   with the yield as `reason` to say more from, so `'City.Happiness.reason.PeacefulTeachingsContent': 'Peaceful
-  Teachings'`, or `'… ({{reason.value}})'`. With no key of its own it's the yield's name (`<class name>.name` in
+Teachings'`, or `'… ({{reason.value}})'`. With no key of its own it's the yield's name (`<class name>.name` in
   `yield`), and with neither, its class name as words ("Population unhappiness"), never the class name as it is.
   `happinessReasonLabel` in `@civ-clone/ui-city/components/lib/cityYields` is what both reports call.
 - **Typing.** `GameScope.register` types an entry by its registry (`NoInfer`), so a literal such as `above: 'yields'`
@@ -628,7 +630,9 @@ the yield's icon there:
 import yieldMark from '@civ-clone/ui-protocol/yieldMark';
 
 i18next.addResources('en', 'default', {
-  'Belief.text.TempleChantsBelief': `A Temple makes 2 ${yieldMark('Culture')}culture a turn.`,
+  'Belief.text.TempleChantsBelief': `A Temple makes 2 ${yieldMark(
+    'Culture'
+  )}culture a turn.`,
 });
 ```
 

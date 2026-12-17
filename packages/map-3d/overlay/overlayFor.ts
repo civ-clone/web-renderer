@@ -18,6 +18,7 @@ import type {
   Tile,
 } from '@civ-clone/ui-protocol/types';
 import { improvementLookOf } from '@civ-clone/ui-models-builtin/improvements';
+import type { ImprovementShape } from '@civ-clone/ui-models-builtin/improvements';
 import {
   NaturalWonderShape,
   naturalWonderLookOf,
@@ -236,12 +237,12 @@ export const naturalWonderOf = (
 
 /**
  * A game's plugin's tile improvement the map draws, as the page's `improvementLooks` say: its type name, the built-in
- *  landmark it's drawn as and how much larger, and whether it clears its ground of woods and takes it from a city's
+ *  landmark or shape it's drawn as and how much larger, and whether it clears its ground of woods and takes it from a city's
  *  houses and a Wonder.
  */
 export type PluginImprovement = {
   name: string;
-  like: Landmark;
+  like: Landmark | ImprovementShape;
   scale: number;
   clears: boolean;
   takes: boolean;
@@ -271,6 +272,32 @@ export const UNBUILT = ['Mine', 'Fortress', 'Airbase'];
 
 /** Features drawn otherwise than as a special: Civ2's rivers, which are drawn as rivers (§5.3). */
 export const NOT_SPECIALS = ['River'];
+
+/** The specials a game's plugins' marks on a tile stand for (`TileMarkLook#special`), by the engine's names. */
+export type MarkedSpecials = (tile: Tile) => readonly string[];
+
+let markedSpecials: MarkedSpecials = () => [];
+
+/** Where `specialsOn` finds the specials a tile's marks stand for from now on: the 3D map sets it from the page. */
+export const lookUpMarkedSpecials = (marked: MarkedSpecials): void => {
+  markedSpecials = marked;
+};
+
+/**
+ * What's drawn on `tile` as specials, each once: its features, but for those drawn some other way (`NOT_SPECIALS`) and
+ *  natural wonders, which fill their squares (`naturalWonder`); and those its marks stand for.
+ */
+export const specialsOn = (tile: Pick<Tile, 'terrain'>): string[] =>
+  [
+    ...new Set([
+      ...(tile.terrain?.features ?? []).map(({ _ }) => _),
+      ...markedSpecials(tile as Tile),
+    ]),
+  ].filter(
+    (feature) =>
+      !NOT_SPECIALS.includes(feature) &&
+      naturalWonderLookOf(feature) === undefined
+  );
 
 /**
  * The tradition a player's cities are built in (`BuildingStyle`): their civilization's `buildingStyle` attribute, as
@@ -515,15 +542,10 @@ export const overlayFor = (
       fortress: has(tile, 'Fortress'),
       airbase: has(tile, 'Airbase'),
       pollution: has(tile, 'Pollution'),
-      // Not a natural wonder, which fills its square (`naturalWonder`), nor another feature given a look.
-      specials: (tile.terrain?.features ?? [])
-        .map(({ _ }) => _)
-        .filter(
-          (feature) =>
-            !NOT_SPECIALS.includes(feature) &&
-            naturalWonderLookOf(feature) === undefined
-        )
-        .map((feature): [string, string] => [tile.terrain._, feature]),
+      specials: specialsOn(tile).map((feature): [string, string] => [
+        tile.terrain._,
+        feature,
+      ]),
       hut: tile.goodyHut !== null && tile.goodyHut !== undefined,
       terrain: tile.terrain?._ ?? 'Unknown',
       // Nothing grows where a Wonder stands, or a natural wonder.

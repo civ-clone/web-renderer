@@ -16,6 +16,7 @@ import { cosmic } from '@civ-clone/civ2-rules/data/cosmic';
 import { instance as cityRegistryInstance } from '@civ-clone/core-city/CityRegistry';
 import distance from '@civ-clone/civ2-unit/lib/distance';
 import { pillageable } from '@civ-clone/civ2-unit/Rules/Unit/action';
+import { mayBePillaged } from '@civ-clone/base-unit-action-pillage/lib/mayBePillaged';
 import { instance as playerWorldRegistryInstance } from '@civ-clone/core-player-world/PlayerWorldRegistry';
 import { instance as ruleRegistryInstance } from '@civ-clone/core-rule/RuleRegistry';
 import { instance as unitRegistryInstance } from '@civ-clone/core-unit/UnitRegistry';
@@ -185,7 +186,8 @@ export const actionTargets = (): AdditionalData =>
   );
 
 /**
- * What Pillage can take from its square (civ2-unit's `pillageable`, in the order the square lists them), by type name,
+ * What Pillage can take from its square (civ2-unit's `pillageable`, and what an add-on's `Pillageable` rules say can be,
+ *  in the order the square lists them), by type name,
  *  so the player can choose when there's more than one: the engine pillages the one chosen (base-unit-action-pillage's
  *  `perform(target)`). Sneak Pillage is a Pillage too.
  */
@@ -193,9 +195,7 @@ export const pillageTargets = (): AdditionalData =>
   new AdditionalData(Pillage, 'targets', (action: Pillage): string[] =>
     tileImprovementRegistryInstance
       .getByTile(action.to())
-      .filter((improvement: TileImprovement): boolean =>
-        pillageable(improvement)
-      )
+      .filter(mayBePillaged(ruleRegistryInstance, pillageable))
       .map((improvement: TileImprovement): string =>
         typeNameOf(improvement.sourceClass())
       )

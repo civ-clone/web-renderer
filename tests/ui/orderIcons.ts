@@ -11,8 +11,10 @@ import './lib/artPacks';
 import {
   IconLayer,
   drawUnitActionIcon,
+  improvementIcon,
   orderIconArt,
   unitActionIconLayers,
+  unitActionIcons,
 } from '@civ-clone/ui-assets/lib/unitActionIcon';
 import classicManifest from '@civ-clone/ui-interface-classic/manifest.json';
 import modernManifest from '@civ-clone/ui-interface-modern/manifest.json';
@@ -130,6 +132,17 @@ expect(
   ),
   [['Archer', 'S']]
 );
+// A plugin's own improvement, its order registered as `improvementIcon` says.
+const unregisterQuarry = unitActionIcons.register(
+  'FixtureQuarry',
+  improvementIcon('improvements/quarry')
+);
+expect(
+  "a plugin's order to build an improvement shows its sprite on the same land as a mine's",
+  layersFor('FixtureQuarry'),
+  ['terrain/grassland/base-0', 'improvements/quarry']
+);
+unregisterQuarry();
 expect(
   "the improvements are Civ2's, on Civ2's Grassland, which has no terrain sprite over its base",
   [

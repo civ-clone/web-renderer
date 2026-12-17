@@ -107,6 +107,7 @@ import {
   unitLook,
 } from '@civ-clone/ui-models-builtin/units';
 import { lookUpPluginLandmarks } from '@civ-clone/ui-models-builtin/landmarks';
+import { lookUpMarkedSpecials } from './overlay/overlayFor';
 import { lookUpPluginImprovements } from '@civ-clone/ui-models-builtin/improvements';
 import { lookUpPluginNaturalWonders } from '@civ-clone/ui-models-builtin/naturalWonders';
 import Walks, {
@@ -825,6 +826,11 @@ export class MapView3D implements MapRenderer {
     );
     lookUpPluginNaturalWonders(
       deps.naturalWonderLooks ?? ((): undefined => undefined)
+    );
+    lookUpMarkedSpecials((tile) =>
+      (deps.tileMarks?.()?.(tile) ?? []).flatMap(({ special }) =>
+        special === undefined ? [] : [special]
+      )
     );
     this.world = deps.world;
     this.#land = new Land(deps.world);

@@ -291,6 +291,16 @@ const becomes: UnitActionIcon = ({ action, unit, status, tileset }) => {
   return [base, ...over];
 };
 
+/**
+ * An order's picture for building an improvement: `sprite` (`improvements/mine`, or one a game's plugin brings through
+ *  `pluginArt`) on a neutral tile, as a mine's is. A plugin's order is registered with it:
+ *  `scope.register(unitActionIcons, 'BuildCamp', improvementIcon('improvements/camp'))`.
+ */
+export const improvementIcon =
+  (sprite: string): UnitActionIcon =>
+  ({ tileset }) =>
+    square(tileset, sprite);
+
 const road: UnitActionIcon = ({ tileset }) =>
     square(tileset, ...across(tileset.families.road.sprite)),
   railroad: UnitActionIcon = ({ tileset }) =>

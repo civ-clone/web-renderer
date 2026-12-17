@@ -49,6 +49,7 @@ import overlayFor, {
   OverlayNeighbour,
   RUBBLE_SIZE,
   SquareOverlay,
+  lookUpMarkedSpecials,
   townSeedOf,
   woodsOf,
 } from '@civ-clone/ui-map-3d/overlay/overlayFor';
@@ -732,9 +733,91 @@ if (share(3)) {
       largest,
       Math.hypot(0.16 * 1.5, 0.1 * 1.5) / 2
     );
+
+    // The shapes no building has (`IMPROVEMENT_SHAPES`): each within the room it's claimed, from the ground up, as tall
+    //  as it should be, on a slope too; the same each time, and not a landmark's.
+    lookUpPluginImprovements((type) =>
+      type === 'Camp'
+        ? { like: 'Camp', scale: 1, clears: true, takes: true }
+        : type === 'OilWell'
+        ? { like: 'Derrick', scale: 1, clears: true, takes: true }
+        : undefined
+    );
+
+    expect(
+      'a tile improvement drawn as a camp or a derrick stands on its ground, inside its room, on the flat and on a slope',
+      ['Camp', 'OilWell'].flatMap((name) =>
+        [() => 0.1, (u: number) => 0.1 + u * 0.1].map((height) => {
+          const on = place(17, 3, { height }),
+            laid = soup(),
+            [cu, cv, campRoom] = layOverlay(
+              overlayFor(square([name], { terrain: 'Plains' }), [])!,
+              on,
+              laid
+            ).taken[0]!,
+            points = Array.from(
+              { length: laid.positions.length / 3 },
+              (_, at) => [...laid.positions.slice(at * 3, at * 3 + 3)]
+            ).filter(
+              ([x, , z]) => Math.hypot(x! - cu, z! - cv) < campRoom + 0.02
+            ),
+            over = points.map(([x, y, z]) => y! - on.heightAt(x!, z!));
+
+          return [
+            points.length > 300,
+            points.length * 3 === laid.positions.length,
+            points.every(
+              ([x, , z]) => Math.hypot(x! - cu, z! - cv) < campRoom * 1.05
+            ),
+            Math.min(...over) < 0 && Math.min(...over) > -0.04,
+            Math.max(...over) > 0.08 && Math.max(...over) < 0.32,
+            laid.positions.every(Number.isFinite),
+          ];
+        })
+      ),
+      Array(4).fill(Array(6).fill(true))
+    );
+    expect(
+      'a camp or a derrick stands in its tile’s north-east where there’s room, clear of a mark’s badge in its south-west',
+      ['Camp', 'OilWell'].map((name) =>
+        Array.from({ length: 24 }, (_, at) => place(at * 5 + 1, at + 2)).every(
+          (on) => {
+            const [u, v] = layOverlay(
+              overlayFor(square([name], { terrain: 'Plains' }), [])!,
+              on,
+              soup()
+            ).taken[0]!;
+
+            return u >= on.centre[0] - 1e-9 && v <= on.centre[1] + 1e-9;
+          }
+        )
+      ),
+      [true, true]
+    );
   } finally {
     lookUpPluginImprovements(() => undefined);
   }
+}
+
+// A mark that stands for a special (`TileMarkLook#special`) has it drawn as one on its square, once, with those its land
+//  has; and none once nothing marks any.
+if (share(3)) {
+  const plain = square(['Mine'], { terrain: 'Plains' }),
+    specials = () => overlayFor(plain, [])!.specials;
+
+  lookUpMarkedSpecials(() => ['Horse', 'Horse', 'River']);
+
+  try {
+    expect(
+      'a special a mark stands for is drawn on its square, once, and not what’s drawn some other way',
+      specials(),
+      [['Plains', 'Horse']]
+    );
+  } finally {
+    lookUpMarkedSpecials(() => []);
+  }
+
+  expect('with none marked, its land’s alone', specials(), []);
 }
 
 // A game's plugin's natural wonder (`naturalWonderLooks` on the page, `naturalWonderOf`): with no look, its feature is a

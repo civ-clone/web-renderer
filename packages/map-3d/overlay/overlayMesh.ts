@@ -82,7 +82,13 @@ import {
   pierOf,
 } from './docks';
 import { IN_FRONT_OF_CITY } from '../markers/drawMarker';
-import { FOOTINGS, LANDMARKS, Landmark } from './landmarks';
+import {
+  FOOTINGS,
+  IMPROVEMENT_FOOTINGS,
+  LANDMARKS,
+  Landmark,
+} from './landmarks';
+import type { ImprovementShape } from '@civ-clone/ui-models-builtin/improvements';
 import { LANDMARK_LOOK_SMALLEST } from '@civ-clone/ui-models-builtin/landmarks';
 import disorderPieces, { Roof, plumeClearOf } from './disorder';
 import celebrationPieces from './celebration';
@@ -5531,6 +5537,30 @@ const improvementOut =
     );
 
 /**
+ * A place for a shape of an improvement's own, the most of `rooms` there is, `out` from its tile's middle: tried first
+ *  somewhere in the north-east quarter, then on round by the south. An add-on that builds one is likely to mark its tile
+ *  too, with a badge in the south-west (`laidMarks`), which would cover it.
+ */
+const claimBehind = (
+  layer: Layer,
+  out: (room: number) => number,
+  rooms: readonly number[],
+  dry: (u: number, v: number, room: number) => boolean
+): [number, number, number] | null => {
+  const first = (fraction(layer.place.seed, 17) - 1) * (Math.PI / 2);
+
+  for (const room of rooms) {
+    const found = layer.claimFrom(first, out(room), [room], dry);
+
+    if (found !== null) {
+      return found;
+    }
+  }
+
+  return null;
+};
+
+/**
  * How much smaller than its look a game's plugin's improvement drawn at `scale` may be, largest first, where its square
  *  hasn't the room: never smaller than the smallest a look may be (`LANDMARK_LOOK_SMALLEST`), as a temple's steps, a
  *  fixed size each, would leave its walls inside out.
@@ -5541,7 +5571,7 @@ export const improvementFits = (scale: number): number[] =>
   );
 
 /**
- * A game's plugin's improvements on a square (`PluginImprovements`), each built as the landmark it's like, scaled, in
+ * A game's plugin's improvements on a square (`PluginImprovements`), each built as the landmark or shape it's like, scaled, in
  *  the era its square's given, or drawn by a set's model of it where one has one, fitted to the same site: on the
  *  most room there is for it out of the water, as a hut's ruins are, or else where there's the most, facing the
  *  square's middle, a little smaller where there's not room for all of it.
@@ -5558,26 +5588,22 @@ const pluginImprovements = (layer: Layer, overlay: SquareOverlay): void => {
     plan = planFor(seed, 1, [], [], 0, 0, built.era);
 
   built.looks.forEach(({ name, like, scale }, index) => {
-    const footing = FOOTINGS[like],
+    const footing = { ...FOOTINGS, ...IMPROVEMENT_FOOTINGS }[like],
       width = footing.width * scale,
       depth = footing.depth * scale,
       full = Math.hypot(width, depth) / 2,
       rooms = improvementFits(scale).map((fit) => full * fit),
-      [u, v, room] =
-        layer.claimMost(
-          IMPROVEMENT_SPOT(index)[0],
-          improvementOut(layer.place.radius),
-          rooms,
-          (u, v, room) =>
-            ROUND.every(
-              ([du, dv]) => layer.ground(u + du * room, v + dv * room) >= 0
-            )
-        ) ??
-        layer.claimMost(
-          IMPROVEMENT_SPOT(index)[0],
-          improvementOut(layer.place.radius),
-          rooms
+      out = improvementOut(layer.place.radius),
+      dry = (u: number, v: number, room: number): boolean =>
+        ROUND.every(
+          ([du, dv]) => layer.ground(u + du * room, v + dv * room) >= 0
         ),
+      [u, v, room] =
+        (like === 'Camp' || like === 'Derrick'
+          ? claimBehind(layer, out, rooms, dry)
+          : null) ??
+        layer.claimMost(IMPROVEMENT_SPOT(index)[0], out, rooms, dry) ??
+        layer.claimMost(IMPROVEMENT_SPOT(index)[0], out, rooms),
       fit = room / full,
       site: Site = {
         at: [u, v],
@@ -5590,6 +5616,12 @@ const pluginImprovements = (layer: Layer, overlay: SquareOverlay): void => {
     // A set's model of it, in place of its look, on the same site, as a Wonder's is on its own (`layBoxModel`).
     if (model !== null) {
       layBoxModel(layer, site, model);
+
+      return;
+    }
+
+    if (like === 'Camp' || like === 'Derrick') {
+      SHAPED[like](layer, site);
 
       return;
     }
@@ -5643,6 +5675,251 @@ const layBoxModel = (
   );
   layer.soup.plants.set(model.id, laid);
 };
+
+/** A beam of `css`, `thick` across, from `from` to `to`, each `[u, y, v]`. */
+const beam = (
+  layer: Layer,
+  from: readonly [number, number, number],
+  to: readonly [number, number, number],
+  thick: number,
+  css: string
+): void => {
+  const [du, dy, dv] = [to[0] - from[0], to[1] - from[1], to[2] - from[2]],
+    length = Math.hypot(du, dy, dv);
+
+  layer.solid(
+    box,
+    [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2],
+    [thick, length, thick],
+    css,
+    [Math.acos(dy / length), Math.atan2(du, dv), 0],
+    'YXZ'
+  );
+};
+
+// A camp's hides, its tent's band and its doorway, and its rails; and how tall its fence and its tent stand, of its
+//  yard's width.
+const HIDE = '#c99a5e',
+  HIDE_BAND = '#8e3a26',
+  TENT_DOOR = '#2a1c12',
+  FENCE_RAIL = '#8a6238',
+  FENCE_TALL = 0.16,
+  TENT_TALL = 0.5;
+
+/**
+ * A camp on its site: a hide tent at one end of a yard, its poles crossed over its top and its doorway to the yard,
+ *  and a fence of two rails round the rest, each post on the ground where it is, open at the front.
+ */
+const camp = (layer: Layer, site: Site): void => {
+  const { width, depth, facing } = site,
+    tall = width * FENCE_TALL,
+    thick = width * 0.03,
+    // The tent's middle, its foot's width and its height.
+    wide = Math.min(width * 0.46, depth * 0.8),
+    [tu, tv] = onSite(site, width / 2 - wide / 2, 0),
+    ground = layer.ground(tu, tv),
+    high = width * TENT_TALL,
+    foot = ground - SITE_SINK,
+    top = ground + high;
+
+  layer.solid(
+    cone,
+    [tu, (foot + top) / 2, tv],
+    [wide, top - foot, wide],
+    HIDE,
+    [0, facing, 0]
+  );
+  // A band painted round it, a little proud of its side.
+  layer.solid(
+    cylinder,
+    [tu, ground + high * 0.42, tv],
+    [wide * 0.62, high * 0.06, wide * 0.62],
+    HIDE_BAND,
+    [0, facing, 0]
+  );
+  // Its poles, through its top.
+  [0, 1, 2].forEach((pole) => {
+    const angle = facing + (pole * Math.PI * 2) / 3,
+      out = wide * 0.1;
+
+    beam(
+      layer,
+      [
+        tu - Math.sin(angle) * out,
+        top - high * 0.12,
+        tv - Math.cos(angle) * out,
+      ],
+      [
+        tu + Math.sin(angle) * out,
+        top + high * 0.14,
+        tv + Math.cos(angle) * out,
+      ],
+      thick * 0.7,
+      WOOD
+    );
+  });
+  // Its doorway, leaning back as its side does.
+  const [du, dv] = onSite(site, width / 2 - wide / 2, wide * 0.4);
+
+  layer.solid(
+    prism,
+    [du, ground + high * 0.13, dv],
+    [wide * 0.36, wide * 0.1, high * 0.4],
+    TENT_DOOR,
+    [-Math.PI / 2 - Math.atan2(wide / 2, high), facing, 0],
+    'YXZ'
+  );
+
+  // The fence: from behind the tent round the far end to the front, its posts about a quarter of the yard apart.
+  const left = -width / 2 + thick / 2,
+    right = width / 2 - wide,
+    back = -depth / 2 + thick / 2,
+    front = depth / 2 - thick / 2,
+    middle = (left + right) / 2,
+    posts = (
+      [
+        [right, back],
+        [middle, back],
+        [left, back],
+        [left, (back + front) / 2],
+        [left, front],
+        [middle, front],
+      ] as const
+    ).map(([across, ahead]): [number, number, number] => {
+      const [pu, pv] = onSite(site, across, ahead);
+
+      return [pu, layer.ground(pu, pv), pv];
+    });
+
+  posts.forEach(([pu, py, pv], index) => {
+    layer.solid(
+      box,
+      [pu, py + (tall - SITE_SINK) / 2, pv],
+      [thick, tall + SITE_SINK, thick],
+      WOOD,
+      [0, facing, 0]
+    );
+
+    const next = posts[index + 1];
+
+    if (next !== undefined) {
+      [0.45, 0.85].forEach((share) =>
+        beam(
+          layer,
+          [pu, py + tall * share, pv],
+          [next[0], next[1] + tall * share, next[2]],
+          thick * 0.6,
+          FENCE_RAIL
+        )
+      );
+    }
+  });
+};
+
+// A derrick's steel, its braces', its engine house's walls and roof; how tall it stands, of its site's width; how wide
+//  its tower is at its foot, of its site's depth, and at its top, of that; and how many stages it's braced in.
+const DERRICK_STEEL = '#8b929b',
+  DERRICK_BRACE = '#666d76',
+  ENGINE_WALL = '#a4512c',
+  ENGINE_ROOF = '#7e8388',
+  DERRICK_TALL = 1.9,
+  DERRICK_FOOT = 0.8,
+  DERRICK_TOP = 0.24,
+  DERRICK_STAGES = 4;
+
+/**
+ * An oil well's derrick on its site: a lattice tower of steel on a plank floor, braced in stages, narrowing to the
+ *  block at its top, with what it drills with hung down its middle; and its engine house beside it.
+ */
+const derrick = (layer: Layer, site: Site): void => {
+  const { width, depth, facing } = site,
+    { low, base } = siteGround(layer, site),
+    floor = base + depth * 0.06,
+    wide = depth * DERRICK_FOOT,
+    tall = width * DERRICK_TALL,
+    top = floor + tall,
+    thick = width * 0.045,
+    aside = -width / 2 + depth / 2,
+    [du, dv] = onSite(site, aside, 0),
+    // The tower's four corners `share` of the way up it.
+    corners = (share: number): [number, number, number][] =>
+      (
+        [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ] as const
+      ).map(([across, ahead]) => {
+        const half = (wide / 2) * (1 - share * (1 - DERRICK_TOP)),
+          [cu, cv] = onSite(site, aside + across * half, ahead * half);
+
+        return [cu, floor + tall * share, cv];
+      });
+
+  layer.solid(
+    box,
+    [du, (low + floor) / 2, dv],
+    [depth, floor - low, depth],
+    WOOD,
+    [0, facing, 0]
+  );
+
+  const feet = corners(0),
+    crown = corners(1);
+
+  feet.forEach((corner, index) =>
+    beam(layer, corner, crown[index]!, thick, DERRICK_STEEL)
+  );
+
+  for (let stage = 0; stage < DERRICK_STAGES; stage++) {
+    const below = corners(stage / DERRICK_STAGES),
+      above = corners((stage + 1) / DERRICK_STAGES);
+
+    below.forEach((corner, index) => {
+      const next = (index + 1) % below.length;
+
+      beam(layer, corner, above[next]!, thick * 0.5, DERRICK_BRACE);
+      beam(layer, above[index]!, above[next]!, thick * 0.6, DERRICK_STEEL);
+    });
+  }
+
+  layer.solid(
+    box,
+    [du, top + thick / 2, dv],
+    [wide * 0.4, thick * 1.4, wide * 0.4],
+    IRON,
+    [0, facing, 0]
+  );
+  beam(layer, [du, floor, dv], [du, top, dv], thick * 0.5, IRON);
+
+  // Its engine house, in the room left beside it.
+  const houseWide = (width - depth) * 0.9,
+    houseDeep = depth * 0.62,
+    houseTall = depth * 0.42,
+    [hu, hv] = onSite(site, width / 2 - houseWide / 2, 0);
+
+  layer.solid(
+    box,
+    [hu, (low + base + houseTall) / 2, hv],
+    [houseWide, base + houseTall - low, houseDeep],
+    ENGINE_WALL,
+    [0, facing, 0]
+  );
+  layer.solid(
+    box,
+    [hu, base + houseTall + thick * 0.4, hv],
+    [houseWide * 1.12, thick * 0.8, houseDeep * 1.12],
+    ENGINE_ROOF,
+    [0.12, facing, 0],
+    'YXZ'
+  );
+};
+
+/** How each shape only a tile improvement is drawn as (`IMPROVEMENT_SHAPES`) is built on its site, whatever its era. */
+const SHAPED: {
+  readonly [shape in ImprovementShape]: (layer: Layer, site: Site) => void;
+} = { Camp: camp, Derrick: derrick };
 
 /** An era's look with its storeys `scale` as tall, for a game's plugin's landmark drawn like a built-in one, scaled. */
 const scaledLook = (look: EraLook, scale: number): EraLook =>
