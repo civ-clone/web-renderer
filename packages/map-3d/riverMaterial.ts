@@ -51,10 +51,11 @@ const WATER = RIVER_WATER.deep,
 /**
  * Whether a river's water over land `land` high, as the land's drawn there (`RibbonMesh#land`), is left undrawn, as the
  *  sea's surface is drawn there: the land's `height` as the sea's texture reads it there (`Water`), under the sea's
- *  level, so the sea's surface is drawn; and the land under the water under it too. By the land, not
- *  the water's own height, which is lifted over it (`RIVER_LIFT`) and held at the sea's level, so past a gently
- *  shelving coast it stands over the sea's surface (#1542); and where the texture's filtering reads under the sea's
- *  level over land drawn over it, the sea's hidden under the land, so the water's drawn.
+ *  level, so the sea's surface is drawn; and the land under the water under it too. By the land, not the water's own
+ *  height, which is lifted over it (`RIVER_LIFT`) and held at the sea's level, so past a gently shelving coast it
+ *  stands over the sea's surface (#1542); and where the texture's filtering reads under the sea's level over land drawn
+ *  over it, the sea's hidden under the land, so the water's drawn. The shader reads `height` where the line of sight
+ *  through the water meets the sea's surface, not straight under it; this only says what it does with what it reads.
  */
 export const riverHidden = (land: number, height: number): boolean =>
   land < 0 && height < 0;

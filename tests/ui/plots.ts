@@ -29,6 +29,7 @@ import {
   FALLOW,
   FIELD_COLOURS,
   FEEDER,
+  LIFT,
   OverlayPlace,
   feederOf,
   PLANT_NUMBERS,
@@ -56,7 +57,11 @@ import {
   spanAcross,
   spanInside,
 } from '@civ-clone/ui-map-3d/overlay/plots';
-import { ditchWays, swayAt } from '@civ-clone/ui-map-3d/overlay/ditches';
+import {
+  ditchWays,
+  swayAt,
+  ditchSway,
+} from '@civ-clone/ui-map-3d/overlay/ditches';
 import { CROPS, CropKind, cropAt } from '@civ-clone/ui-map-3d/overlay/crops';
 import { Color } from 'three';
 import { FIELD_TILE } from '@civ-clone/ui-map-3d/terrain/surfaces';
@@ -1911,18 +1916,35 @@ const wetOf = ({ water }: Soup): Wet[] =>
         null
       ),
       apart = (a: Wet, b: Wet) => Math.hypot(a.u - b.u, a.v - b.v),
-      //  Their water's one where they overlap (#1548), so it's the last of it by a ditch's, furthest from its start.
-      meets = middle
+      //  Their water's one where they overlap (#1548), so it's where the ditch's water divides, flowing either way,
+      //  by the channel.
+      divides = ditchMiddles
         .filter((point) =>
-          ditchMiddles.some((ditch) => apart(point, ditch) <= FEEDER.wide)
+          middle.some((feeding) => apart(point, feeding) <= FEEDER.wide)
         )
-        .reduce<Wet | null>(
-          (best, point) =>
-            best === null || apart(point, start!) > apart(best, start!)
-              ? point
-              : best,
+        .flatMap((one) =>
+          ditchMiddles
+            .filter(
+              (other) =>
+                one.flow[0] * other.flow[0] + one.flow[1] * other.flow[1] < 0
+            )
+            .map((other) => ({ one, other, apart: apart(one, other) }))
+        )
+        .reduce<{ one: Wet; other: Wet; apart: number } | null>(
+          (best, pair) =>
+            best === null || pair.apart < best.apart ? pair : best,
           null
         ),
+      meets: Wet | null =
+        divides === null
+          ? null
+          : {
+              u: (divides.one.u + divides.other.u) / 2,
+              v: (divides.one.v + divides.other.v) / 2,
+              flow: [0, 0],
+              speed: 0,
+              deep: 1,
+            },
       // How a ditch's point flows, against the way from `from` to it: 1 straight away from there, -1 straight to it.
       awayFrom = (from: Wet, { u, v, flow }: Wet) =>
         ((u - from.u) * flow[0] + (v - from.v) * flow[1]) /
@@ -2410,6 +2432,75 @@ const wetOf = ({ water }: Soup): Wet[] =>
       Math.abs(end[1] - before[1]) > Math.abs(end[0] - before[0]) * 3,
     ],
     [true, 1, true, true, 2, true, true, true]
+  );
+}
+
+// On land just over the sea's level, ditches are as high over it as anywhere: only the channel from the sea comes down
+//  onto the land into the sea's water.
+{
+  const low = xs.map((x) => {
+    const heightAt = () => FEEDER.under / 3,
+      { water } = layOn(x, ['Irrigation'], heightAt, [], {}, [[1, 0]]),
+      wet = wetOf({ water } as Soup),
+      // Where the channel from the sea overlaps a ditch, as it joins it, it's laid as the channel is.
+      feeding = feedersOf(wet);
+
+    return wet.every(
+      ({ u, v, speed }, at) =>
+        !near(speed, DITCH_FLOW, 1e-6) ||
+        feeding.some(
+          (point) => Math.hypot(point.u - u, point.v - v) < FEEDER.wide
+        ) ||
+        near(water.positions[at * 3 + 1]!, FEEDER.under / 3 + LIFT.ditch, 1e-6)
+    );
+  });
+
+  expect(
+    'on land just over the sea’s level, the ditches are as high over it as anywhere',
+    low.every((same) => same),
+    true
+  );
+}
+
+// A ditch sways the same at a point on the edge between two tiles laying one grid, as each of them lays it, though
+//  their angles differ by less than the grid's step and lie either side of a half turn, far from the world's corner.
+{
+  const seams = [-0.40001, 0.30001, 1.20001].flatMap((angle) =>
+    [3, 40, 75].map((x) => {
+      const [a, b] = [
+          [x + 0.5, 7.5],
+          [x + 1.5, 7.5],
+        ].map((centre, at) => ({
+          centre: centre as [number, number],
+          laid: plotsOf({
+            centre: centre as [number, number],
+            reach: squareAt(x + at, 7),
+            angle: angle + at * 0.00002,
+            contour: false,
+            kind: 'irrigation',
+          }),
+        })),
+        ditch = a!.laid.ditches[0]!,
+        other = b!.laid.ditches[0]!;
+
+      // Points along the ditch's line across their edge, each as each tile's frame has it.
+      return Array.from({ length: 9 }, (_, at) => {
+        const [u, v] = ditch.frame.at(-0.4 + at * 0.1, ditch.t),
+          [sa] = ditch.frame.into(u, v),
+          [sb] = other.frame.into(u, v);
+
+        return Math.abs(
+          ditchSway(ditch.frame, a!.centre, ditch.band)(sa) -
+            ditchSway(other.frame, b!.centre, ditch.band)(sb)
+        );
+      });
+    })
+  );
+
+  expect(
+    'a ditch sways the same at a point, as either of two tiles laying one grid lays it',
+    seams.flat().every((apart) => apart < 1e-6),
+    true
   );
 }
 

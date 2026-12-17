@@ -128,7 +128,7 @@ import {
   lengthOf,
   nearestAlong,
   partOf,
-  swayAt,
+  ditchSway,
   sweep,
 } from './ditches';
 import { CROPS, CROP_GROUNDS, CropKind, cropAt, sownWith } from './crops';
@@ -205,11 +205,14 @@ export type WonderModel = {
   max: readonly [number, number, number];
 };
 
-/** A way water's laid along (`Layer#waterways`): how wide, all along or at each of its points, and how fast it flows. */
+/** A way water's laid along (`Layer#waterways`): how wide, all along or at each point, and how fast it flows. */
 export type Waterway = {
   points: readonly (readonly [number, number])[];
   width: number | readonly number[];
   speed: number;
+  // Whether it runs on into the sea's water at the shore (a feeder from the sea), coming down onto the land as that
+  //  comes down to the sea's level, in the sea's colour; or not, `LIFT.ditch` over the land all along.
+  ashore?: boolean;
 };
 
 /** Where a square is, and what it needs to know of the land round it, to lay its overlay. */
@@ -1217,14 +1220,39 @@ class Layer {
         }),
       // How deep the water is at a point, from none at a bank to 1 down a middle, and how it flows there: the deepest
       //  length's, or where none is (out at a mitre's corner), the nearest's.
+      // Each length's box, out as far past its ends and sides as two and a half times as wide as it is at its widest:
+      //  further than any of its mitres' corners, where it's at least 1.5 under none deep. Every point laid is within
+      //  some length's mitre, so the deepest at it is never one whose box it's out of, which needn't be looked at.
+      boxes = all.map(([, , from, to, , first, last]) => {
+        const pad = Math.max(first, last) * 2.5;
+
+        return [
+          Math.min(from[0], to[0]) - pad,
+          Math.max(from[0], to[0]) + pad,
+          Math.min(from[1], to[1]) - pad,
+          Math.max(from[1], to[1]) + pad,
+        ] as const;
+      }),
+      // The last point asked about, and what it is, as each point's depth and flow are asked about in turn.
+      last = { u: NaN, v: NaN, deep: 0, flow: [0, 0] as [number, number] },
       waterAt = (
         u: number,
         v: number
       ): { deep: number; flow: [number, number] } => {
+        if (u === last.u && v === last.v) {
+          return last;
+        }
+
         let deepest = -Infinity,
           flow: [number, number] = [0, 0];
 
-        all.forEach(([du, dv, from, , length, first, last, speed]) => {
+        all.forEach(([du, dv, from, , length, first, end, speed], at) => {
+          const [u0, u1, v0, v1] = boxes[at]!;
+
+          if (u < u0 || u > u1 || v < v0 || v > v1) {
+            return;
+          }
+
           const along = Math.max(
               0,
               Math.min(length, (u - from[0]) * du + (v - from[1]) * dv)
@@ -1233,7 +1261,7 @@ class Layer {
               u - from[0] - du * along,
               v - from[1] - dv * along
             ),
-            half = Math.max(1e-9, first + ((last - first) * along) / length),
+            half = Math.max(1e-9, first + ((end - first) * along) / length),
             deep = 1 - off / half;
 
           if (deep > deepest) {
@@ -1242,59 +1270,78 @@ class Layer {
           }
         });
 
-        return { deep: Math.max(0, Math.min(1, deepest)), flow };
+        Object.assign(last, {
+          u,
+          v,
+          deep: Math.max(0, Math.min(1, deepest)),
+          flow,
+        });
+
+        return last;
       },
       { heightAt, spacing } = this.place,
-      // Either side of its middle (`lay` winds each to face up).
-      pieces = laid.flatMap((lengths) => {
-        const sides = sidesOf(lengths);
+      // Either side of each way's middle (`lay` winds each to face up), those running on into the sea's water apart.
+      piecesOf = (ashore: boolean) =>
+        laid.flatMap((lengths, way) => {
+          if ((ways[way]!.ashore ?? false) !== ashore) {
+            return [];
+          }
 
-        return lengths.flatMap((_, at): [number, number][][] => {
-          const [left0, right0] = sides[at]!,
-            [left1, right1] = sides[at + 1]!,
-            middle0: [number, number] = [
-              (left0[0] + right0[0]) / 2,
-              (left0[1] + right0[1]) / 2,
-            ],
-            middle1: [number, number] = [
-              (left1[0] + right1[0]) / 2,
-              (left1[1] + right1[1]) / 2,
+          const sides = sidesOf(lengths);
+
+          return lengths.flatMap((_, at): [number, number][][] => {
+            const [left0, right0] = sides[at]!,
+              [left1, right1] = sides[at + 1]!,
+              middle0: [number, number] = [
+                (left0[0] + right0[0]) / 2,
+                (left0[1] + right0[1]) / 2,
+              ],
+              middle1: [number, number] = [
+                (left1[0] + right1[0]) / 2,
+                (left1[1] + right1[1]) / 2,
+              ];
+
+            return [
+              [[...left0], [...left1], middle1, middle0],
+              [middle0, middle1, [...right1], [...right0]],
             ];
-
-          return [
-            [[...left0], [...left1], middle1, middle0],
-            [middle0, middle1, [...right1], [...right0]],
-          ];
-        });
-      });
-
-    lay(
-      this.soup.water,
-      pieces,
-      {
-        at: (u, v) => heightAt(u, v),
+          });
+        }),
+      on = {
+        at: (u: number, v: number) => heightAt(u, v),
         spacingU: spacing?.[0] ?? UNCUT,
         spacingV: spacing?.[1] ?? UNCUT,
       },
-      {
-        // Down to the land as that comes down to the sea's level, so it goes under the sea's water just where that begins.
-        lift: (u, v) =>
-          Math.max(
-            0,
-            Math.min(LIFT.ditch, (heightAt(u, v) * LIFT.ditch) / FEEDER.under)
-          ),
-        // On the land as it is, even under the sea, not raised onto its surface: the sea's water, clear at its edge,
-        //  covers it more the deeper it goes, until the rivers' shader hides it.
-        sea: -Infinity,
-        under: FEEDER.under,
-        // And the sea's colour by then, so where it's hidden doesn't show.
-        toSea: (u, v) =>
-          Math.max(0, Math.min(1, 1 - heightAt(u, v) / FEEDER.under)),
+      // Deep and flowing as the deepest of all the ways at each point, those laid apart too, so where they overlap
+      //  they're alike.
+      water = {
         shade: () => 0,
-        deep: (u, v) => waterAt(u, v).deep,
-        flow: (u, v) => waterAt(u, v).flow,
-      }
-    );
+        deep: (u: number, v: number) => waterAt(u, v).deep,
+        flow: (u: number, v: number) => waterAt(u, v).flow,
+      };
+
+    lay(this.soup.water, piecesOf(false), on, {
+      lift: LIFT.ditch,
+      // On the land as it is, even under the sea, where the rivers' shader hides it, not raised onto its surface.
+      sea: -Infinity,
+      ...water,
+    });
+    lay(this.soup.water, piecesOf(true), on, {
+      // Down to the land as that comes down to the sea's level, so it goes under the sea's water where that begins.
+      lift: (u, v) =>
+        Math.max(
+          0,
+          Math.min(LIFT.ditch, (heightAt(u, v) * LIFT.ditch) / FEEDER.under)
+        ),
+      // On the land as it is, even under the sea, not raised onto its surface: the sea's water, clear at its edge,
+      //  covers it more the deeper it goes, until the rivers' shader hides it.
+      sea: -Infinity,
+      under: FEEDER.under,
+      // And the sea's colour by then, so where it's hidden doesn't show.
+      toSea: (u, v) =>
+        Math.max(0, Math.min(1, 1 - heightAt(u, v) / FEEDER.under)),
+      ...water,
+    });
   }
 
   /**
@@ -2810,14 +2857,12 @@ const fields = (
   // The ditches as they're laid, winding along their margins (`ditchWays`) and round the houses in their way, or
   //  stopping short of those there's no way round: each one's points on the ground. Where a river crosses one, it runs
   //  into the river's water either side.
-  const alongWorld = centre[0] * Math.cos(angle) + centre[1] * Math.sin(angle),
-    acrossWorld = -centre[0] * Math.sin(angle) + centre[1] * Math.cos(angle),
-    // The rivers' channels, drawn in as far as a ditch runs into their water.
+  const // The rivers' channels, drawn in as far as a ditch runs into their water.
     intoRivers = layer.channels.map(
       ([a, b, reach]) =>
         [a, b, Math.max(0, reach * FEEDER.into - GAP)] as [Point, Point, number]
     ),
-    pieces = ditches.flatMap(({ frame, t, span }) => {
+    pieces = ditches.flatMap(({ frame, t, band, span }) => {
       const channels = intoRivers.map(
           ([a, b, reach]) =>
             [frame.into(...a), frame.into(...b), reach] as [
@@ -2835,13 +2880,14 @@ const fields = (
         ([from, to]) =>
           ditchWays(
             rowAround(from, to, t, DITCH_WIDE + WINDING.sway * 2, around),
-            (s) => swayAt(s + alongWorld, t + acrossWorld),
+            ditchSway(frame, centre, band),
             ([as, at], [bs, bt]) => {
               const a: Point = [as, t + at],
                 b: Point = [bs, t + bt];
 
               return (
                 layer.place.owns(...frame.at(...a)) &&
+                layer.place.owns(...frame.at(...b)) &&
                 clearOfHouses(a, b, around, GAP + DITCH_WIDE / 2)
               );
             }
@@ -3062,6 +3108,10 @@ const fields = (
             Math.max(0, Math.min(1, (at / last - 0.5) * 2))
       ),
       speed: FEEDER.flow,
+      // From the sea, where no river runs through the tile (`feederOf`), it runs on into its water.
+      ashore: !(layer.place.rivers ?? []).some(({ points }) =>
+        points.some(([u, v]) => layer.place.owns(u, v))
+      ),
     });
   }
 
@@ -6875,16 +6925,17 @@ const aqueductSlope = (layer: Layer, [u, v]: Point, way: Point): number => {
 
 /**
  * A piece of an aqueduct's run across the tile (`aqueducts.ts`), where its overlay has one: from joint to joint, out
- *  along each edge past the room round a unit, the one beside its city on the edge of its city's tile; or, at its
- *  run's far end, to its river, or a quarter of the way round the middle from where it comes in, on the side away from
- *  its city. It's one smooth curve, straight over each edge, and drawn out round a unit at its middle only where it has
- *  to be (`aqueductCourse`). Its channel is `AQUEDUCT.tall` over the ground at each end of the piece, and as steep there
+ *  along each edge past the room round a unit, the one beside its city on the edge of its city's tile; or, at its run's
+ *  far end, to its river, or a quarter of the way round the middle from where it comes in, on the side away from its
+ *  city. It's one smooth curve, straight over each edge, and drawn out round a unit at its middle only where it has to
+ *  be (`aqueductCourse`). Its channel is `AQUEDUCT.tall` over the ground at each end of the piece, and as steep there
  *  as the land across the edge (`aqueductSlope`), so its pieces meet and carry straight on, and is one smooth line
  *  between them, never less than about half as tall over the ground (`aqueductTops`). Its stone, its lips and the water
- *  between them are laid as one length from end to end, so nothing breaks it, over a row of open arches (`archBay`) that
- *  follow its curve and its slope; where it stands tall, over a row of larger ones under them, down to the ground, as
- *  the Pont du Gard's are. At a spring, a spring house, a stone tower over its channel under a stone pyramid; and where
- *  it ends at a river or with no water in reach, a pier. What's laid after it keeps off it, as off a road.
+ *  between them are laid as one length from end to end, so nothing breaks it, over a row of open arches (`archBay`)
+ *  that follow its curve and its slope; where it stands tall, over a row of larger ones under them, down to the ground,
+ *  as the Pont du Gard's are. At a spring, a spring house, a stone tower over its channel under a stone pyramid; and
+ *  where it ends at a river or with no water in reach, a pier, as where it meets its city's tile, which lays none of
+ *  it. What's laid after it keeps off it, as off a road.
  */
 const aqueduct = (layer: Layer, overlay: SquareOverlay): void => {
   const piece = overlay.aqueduct;
@@ -7085,23 +7136,35 @@ const aqueduct = (layer: Layer, overlay: SquareOverlay): void => {
     AQUEDUCT_WATER
   );
 
-  // A block of stone at its far end, `wide` across, from the ground up to `over` its channel's top there.
-  const heading = Math.atan2(-across[bays]![1], across[bays]![0]),
-    block = (wide: number, over: number): number => {
-      const top = tops[bays]! + over;
+  // A block of stone at an end, its first (`at` 0) or last (`bays`), `wide` across, from the ground up to `over` its
+  //  channel's top there.
+  const headingAt = (at: number) => Math.atan2(-across[at]![1], across[at]![0]),
+    heading = headingAt(bays),
+    block = (wide: number, over: number, at = bays): number => {
+      const top = tops[at]! + over,
+        [u, v] = at === 0 ? from : to;
 
       layer.solid(
         box,
-        [to[0], (feet[bays]! + top) / 2, to[1]],
-        [wide, top - feet[bays]!, wide],
+        [u, (feet[at]! + top) / 2, v],
+        [wide, top - feet[at]!, wide],
         AQUEDUCT_STONE,
-        [0, heading, 0],
+        [0, headingAt(at), 0],
         'XYZ',
-        facade(feet[bays]!)
+        facade(feet[at]!)
       );
 
       return top;
     };
+
+  // Where it meets its city's tile, which lays none of it, a pier closing its channel's end.
+  piece.joins.forEach((offset, index) => {
+    const [u, v] = place.toward(offset);
+
+    if (Math.hypot(u - city[0], v - city[1]) < 1e-6) {
+      block(AQUEDUCT.thick * 1.15, lip, index === 0 ? 0 : bays);
+    }
+  });
 
   // At its run's far end: a spring house, at a spring, its walls over its channel's lips, under a pyramid of stone; a
   //  pier, at a river or where it has no water, as high as its lips.
@@ -11668,11 +11731,12 @@ export const layOverlay = (
 
   pluginImprovements(layer, overlay);
 
-  // Where what stands in woods has a glade of its own (`woods`): its improvements that clear their ground, and a Wonder.
-  const clearing = (overlay.pluginImprovements?.looks ?? []).some(
-      ({ clears }) => clears
-    ),
-    glades = clearing ? layer.taken.slice(improvedFrom) : [];
+  // Where what stands in woods has a glade of its own (`woods`): improvements that clear their ground, and a Wonder.
+  //  Each improvement claims one spot, in its looks' order.
+  const looks = overlay.pluginImprovements?.looks ?? [],
+    glades = layer.taken
+      .slice(improvedFrom)
+      .filter((_, index) => looks[index]?.clears === true);
 
   // A game's plugin's natural wonder, filling as much of its square as there's room for, clear of its roads, the roads
   //  past its corners (laid first here, so), its mine, its piers and a unit at its middle: what's laid after, its
@@ -11867,7 +11931,7 @@ export const layOverlay = (
     overlay.irrigation === null &&
     !overlay.fortress &&
     !overlay.airbase &&
-    (!clearing || growth.canopy !== undefined)
+    (!looks.some(({ clears }) => clears) || growth.canopy !== undefined)
   ) {
     // What floats on its water first, so what grows in the shallows keeps clear of it.
     if (growth.floating !== undefined) {

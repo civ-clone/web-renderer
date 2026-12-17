@@ -34,9 +34,10 @@ export type ImprovementShape = (typeof IMPROVEMENT_SHAPES)[number];
 /**
  * What a game's plugin's tile improvement is drawn as on the 3D map, on its tile: the built-in landmark, or the shape
  *  (`IMPROVEMENT_SHAPES`), it's `like`, drawn as that one is, `scale` its size each way (`LANDMARK_LOOK_SMALLEST` to
- *  `LANDMARK_LOOK_LARGEST`, as a landmark's), and smaller where its square hasn't the room. Where it `clears` its ground,
- *  nothing grows there, and its tile's woods keep a glade round it; where it `takes` it, no city's houses spread onto it and no Wonder stands there, as with a
- *  mine. `{ like: 'Temple', scale: 1, clears: true, takes: true }` for a holy site, say.
+ *  `LANDMARK_LOOK_LARGEST`, as a landmark's), and smaller where its square hasn't the room. Where it `clears` its
+ *  ground, nothing grows there, and its tile's woods keep a glade round it; where it `takes` it, no city's houses
+ *  spread onto it and no Wonder stands there, as with a mine. `{ like: 'Temple', scale: 1, clears: true, takes: true }`
+ *  for a holy site, say.
  */
 export type ImprovementLook = {
   like: Landmark | ImprovementShape;

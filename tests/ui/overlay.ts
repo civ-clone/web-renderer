@@ -600,7 +600,18 @@ if (share(3)) {
         soup()
       ),
       grove = wooded.grown,
-      [hu, hv, holyRoom] = wooded.taken[0]!,
+      // The spot the holy site claims: the one that isn't claimed without it.
+      bare = layOverlay(
+        {
+          ...overlayFor(square(['HolySite'], { terrain: 'Forest' }), [])!,
+          pluginImprovements: undefined,
+        },
+        at,
+        soup()
+      ).taken,
+      [hu, hv, holyRoom] = wooded.taken.find(
+        ([u, v]) => !bare.some(([bu, bv]) => bu === u && bv === v)
+      )!,
       inGlade = grove.filter(
         ([u, v]) => Math.hypot(u - hu, v - hv) < holyRoom
       ).length;

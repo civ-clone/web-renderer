@@ -19,14 +19,15 @@ export const WINDING = {
 } as const;
 
 /**
- * How far off its margin's line a ditch is, `along` the fields' grid from the world's corner and `across` it: the same
- *  for every tile that lays that grid (`sameGrid`), so a ditch carries on across an edge between two.
+ * How far off its margin's line a ditch is, `along` the fields' grid from the world's corner, on the edge of the grid's
+ *  `band`th band: the same for every tile that lays that grid (`sameGrid`), so a ditch carries on across an edge
+ *  between two.
  */
-export const swayAt = (along: number, across: number): number => {
+export const swayAt = (along: number, band: number): number => {
   const [long, short] = WINDING.bends,
     turn = Math.PI * 2,
-    // Each line's bends begin somewhere of its own, the same on both tiles to a thousandth.
-    from = Math.round(across * 1000) * 0.7;
+    // Each band's bends begin somewhere of their own, a golden angle on from the last's.
+    from = band * 2.399963;
 
   return (
     WINDING.sway *
@@ -34,6 +35,22 @@ export const swayAt = (along: number, across: number): number => {
       0.35 * Math.sin((along / short) * turn + from * 1.7))
   );
 };
+
+/**
+ * How far off its line a ditch on the edge of the `band`th band of a tile's fields is, `s` along `frame` (`plotsOf`'s,
+ *  about the tile's middle at `centre`): its sway at that point of the world's grid (`swayAt`).
+ */
+export const ditchSway =
+  (
+    frame: { readonly angle: number },
+    centre: readonly [number, number],
+    band: number
+  ) =>
+  (s: number): number =>
+    swayAt(
+      s + centre[0] * Math.cos(frame.angle) + centre[1] * Math.sin(frame.angle),
+      band
+    );
 
 // From 0 at `from` to 1 at `to`, smoothly.
 const ease = (from: number, to: number, at: number): number => {

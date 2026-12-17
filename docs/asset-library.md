@@ -213,10 +213,9 @@ window's own handling of the file goes, and the music reads the driver through t
     special case for Civ1 once Zoom has moved it.
   - Map art that defaults to `currentTileset()` (`renderUnit`, `getPreloadedImage`) is given the map's set by its
     caller instead.
-- **What's missing:** a set with interface art can leave optional names out. The pixel art has every required name.
-  Since December 2026 it has its own icon for every
-  improvement and Wonder (`city-improvements/*`, `wonders/*`), and the city screen still draws nothing where a set leaves
-  one out.
+- **What's missing:** a set with interface art can leave optional names out. The pixel art has every required name, and
+  its own icon for every improvement and Wonder (`city-improvements/*`, `wonders/*`); the city screen still draws
+  nothing where a set leaves one out.
 - **Changing theme:** its colours change at once, as now. When it changes the interface art too, the page reloads, as
   it does after an import, since windows already open have drawn their icons. During a game (#1118) the game is
   carried over to the new page first. It's saved, handed over as Load Game hands a save over, and loaded again on

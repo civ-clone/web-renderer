@@ -5,10 +5,11 @@
 // How deep the water is comes from the land's own heights: each chunk, as it's built, writes its points' heights into a
 //  texture the size of the ground (`Ground`), which the surface reads where it's drawn. The texture repeats as the
 //  world does, so the surface needs no copies: it's one square of water as wide as the camera sees, under the camera.
-// The same texture says which points are on squares never seen: the sea runs on there, and cloud covers them (§4.5),
-//  a soft layer just over the low land round them (a hill or mountain beside them may stand through it), thinning
-//  out over the tiles seen beside them, broken up by noise that repeats as the world does. A square seen once its chunk's been laid clears its
-//  cloud over half a second (`Water#clear`), as the cloud has a channel of its own; the water's there at once.
+// The same texture says which points are on tiles never seen: the sea runs on there, and cloud covers them (§4.5), a
+//  soft layer just over the low land round them (a hill or mountain beside them may stand through it), thinning out
+//  over the tiles seen beside them, broken up by noise that repeats as the world does. A tile seen once its chunk's
+//  been laid clears its cloud over half a second (`Water#clear`), as the cloud has a channel of its own; the water's
+//  there at once.
 //
 // At the sea's edge, its foam and the water clear over the land just under it are each a band about as wide however
 //  gently the land falls away under the water (`SHORE`, #1508): by about how far from the shore each point is, its
@@ -772,7 +773,7 @@ export class Water {
     );
   }
 
-  /** Whether the ground's point `column` across and `row` down is on a square never seen. */
+  /** Whether the ground's point `column` across and `row` down is on a tile never seen. */
   unseen(column: number, row: number): boolean {
     return (
       this.#channel(

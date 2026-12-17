@@ -518,19 +518,19 @@ Built so far:
   their names' order, so one can move when the city builds another whose name comes before it.
 - **Tile improvements on the 3D map.** A plugin's tile improvement can stand on its square on the 3D map through
   `improvementLooks` (`packages/map/lib/improvementLooks.ts`), by the engine's class name: the built-in landmark it's
-  drawn `like`, or a shape no building has (`IMPROVEMENT_SHAPES`: `Camp`, a hide tent in a fenced yard, and `Derrick`,
-  a steel tower with its engine house), a `scale` (0.5 to 1.5, as a landmark's), and whether it `clears` its ground (nothing
-  grows there, and its tile's woods keep a glade round it) and `takes` it (no city's houses spread onto it and no Wonder stands there, as with a mine), so
-  `{ like: 'Temple', scale: 1, clears: true, takes: true }` for a Holy Site. It's drawn as that landmark is, on a spot of
-  its own claimed as a mine's is, clear of the roads and a mine, facing the square's middle, smaller where the square
-  hasn't room for all of it (but never below a scale of 0.5); specials, a hut and what grows keep clear of it. It's built in the era of the first city beside its
-  square whose owner's age is known, or else ancient, as the map isn't told whose land a square is. An improvement the
-  map draws already (Road, Railroad, Irrigation, Farmland, Mine, Fortress, Airbase, Pollution) can't be given a look.
-  The page hands the registry over as it does `landmarkLooks`, read as each square is laid. On the 2D map the same
-  improvement is drawn from its pack's sprite (`improvements/<name>`, #1884). A hosted set of models can draw it with
-  a model of its own (`names.improvement: { HolySite: '<model id>' }`, docs/3d-renderer.md §10), in place of the look
-  on the same spot; the look is still needed, as it says the room it takes and whether it clears and takes its
-  ground.
+  drawn `like`, or a shape no building has (`IMPROVEMENT_SHAPES`: `Camp`, a hide tent in a fenced yard, and `Derrick`, a
+  steel tower with its engine house), a `scale` (0.5 to 1.5, as a landmark's), and whether it `clears` its ground
+  (nothing grows there, and its tile's woods keep a glade round it) and `takes` it (no city's houses spread onto it and
+  no Wonder stands there, as with a mine), so `{ like: 'Temple', scale: 1, clears: true, takes: true }` for a Holy Site.
+  It's drawn as that landmark is, on a spot of its own claimed as a mine's is, clear of the roads and a mine, facing the
+  square's middle, smaller where the square hasn't room for all of it (but never below a scale of 0.5); specials, a hut
+  and what grows keep clear of it. It's built in the era of the first city beside its square whose owner's age is known,
+  or else ancient, as the map isn't told whose land a square is. An improvement the map draws already (Road, Railroad,
+  Irrigation, Farmland, Mine, Fortress, Airbase, Pollution) can't be given a look. The page hands the registry over as
+  it does `landmarkLooks`, read as each square is laid. On the 2D map the same improvement is drawn from its pack's
+  sprite (`improvements/<name>`, #1884). A hosted set of models can draw it with a model of its own (`names.improvement:
+  { HolySite: '<model id>' }`, docs/3d-renderer.md §10), in place of the look on the same spot; the look is still
+  needed, as it says the room it takes and whether it clears and takes its ground.
 - **Natural wonders.** A plugin's natural wonder is a terrain feature in the engine, as a special is, and it's drawn as
   one through `naturalWonderLooks` (`packages/map/lib/naturalWonderLooks.ts`), by the engine's class name of the
   feature: a `shape` of the land, `peak` (a snow-capped cone: Mount Fuji, Kilimanjaro, Mount Sinai), `volcano` (a

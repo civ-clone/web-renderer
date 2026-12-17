@@ -295,19 +295,19 @@ export const BEND = 0.12;
 
 /**
  * Land never seen beside land seen (#1393): the seen land carries on under the cloud, as it's blended, rather than
- *  dropping to sea level at the edge as a wall, and so does the sea's floor, under its water. What stands over `ceiling` is brought down to it, under the cloud
- *  (`CLOUD_HEIGHT`, 0.18), smoothly from the edge, wholly by `within` from it (in world units), where the cloud's
- *  whole; and from `flatFrom` to `flat` it all comes down to sea level, as land seen nowhere near is. `flat` is under
- *  the nearest a square comes to one not beside it, on any grid (a hex's, 1/√3), so only squares beside land seen
- *  have any.
+ *  dropping to sea level at the edge as a wall, and so does the sea's floor, under its water. What stands over
+ *  `ceiling` is brought down to it, under the cloud (`CLOUD_HEIGHT`, 0.18), smoothly from the edge, wholly by `within`
+ *  from it (in world units), where the cloud's whole; and from `flatFrom` to `flat` it all comes down to sea level, as
+ *  land seen nowhere near is. `flat` is under the nearest a square comes to one not beside it, on any grid (a hex's,
+ *  1/√3), so only squares beside land seen have any.
  */
 export const UNDER_CLOUD = {
   ceiling: 0.14,
   within: 0.3,
   flatFrom: 0.4,
   flat: 0.55,
-  // Carried on at the sea's level or under it, the land's dry, not wet as the shore; as wet as the land seen from this far
-  //  over it, and smoothly between.
+  // Carried on at the sea's level or under it, the land's dry, not wet as the shore; as wet as the land seen from this
+  //  far over it, and smoothly between.
   dry: 0.01,
 } as const;
 
@@ -519,18 +519,18 @@ export const dunesOf = (
 /**
  * A swamp's pools (#1366): a `pools` terrain's land dips as much as `depth` under its own level where noise of about
  *  `cell` across (a second, of `wobble` that, roughening its shores) is over `noise[0]`, all of it from `noise[1]`, so
- *  there's open water, a lake's (`terrain/lakes.ts`), in patches between the reeds. Fewer towards the swamp's edge: none
- *  where `share[0]` or less of the land round it is a `pools` terrain's, by the blend's weights, as at its edge with
- *  any other land, all of it from `share[1]`. Only on a `pools` terrain's own squares seen and not built on
+ *  there's open water, a lake's (`terrain/lakes.ts`), in patches between the reeds. Fewer towards the swamp's edge:
+ *  none where `share[0]` or less of the land round it is a `pools` terrain's, by the blend's weights, as at its edge
+ *  with any other land, all of it from `share[1]`. Only on a `pools` terrain's own squares seen and not built on
  *  (`ReliefSource#builtAt`): none on any other land, nor on one built on, so a city or a fort stands on dry land, nor
  *  on one never seen; rising from none at the edge of any such square beside it to all of it `dry` from it, so there's
- *  no step, and no pool's cut off at its tile's edge. None within `kept[0]` of the middle of a square of water, all of it from `kept[1]`, so a swamp's coast
- *  shelves gently into the sea's water or a lake's, its pools inland. And none within `level[0]` of a square's middle,
- *  all of it from `level[1]`, so a unit's stand (`STAND_REACH`, 0.2) is on dry land, past it by about a step of the
- *  land's mesh (0.125), as its triangles under the stand's rim reach that far. Each of these limits shrinks the pools
- *  towards it, raising the noise they need by up to `shrink`, more than any reaches over `noise[0]`, rather than making them shallower, so
- *  even the smallest has a steep shore, not a scrap of water barely under the surface. Its water's wholly a lake's from
- *  `lake` of a pool, so even its shallowest edge is.
+ *  no step, and no pool's cut off at its tile's edge. None within `kept[0]` of the middle of a square of water, all of
+ *  it from `kept[1]`, so a swamp's coast shelves gently into the sea's water or a lake's, its pools inland. And none
+ *  within `level[0]` of a square's middle, all of it from `level[1]`, so a unit's stand (`STAND_REACH`, 0.2) is on dry
+ *  land, past it by about a step of the land's mesh (0.125), as its triangles under the stand's rim reach that far.
+ *  Each of these limits shrinks the pools towards it, raising the noise they need by up to `shrink`, more than any
+ *  reaches over `noise[0]`, rather than making them shallower, so even the smallest has a steep shore, not a scrap of
+ *  water barely under the surface. Its water's wholly a lake's from `lake` of a pool, so even its shallowest edge is.
  */
 export const POOLS = {
   cell: 0.6,

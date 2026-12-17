@@ -168,10 +168,14 @@ export type Plot = {
   cut?: boolean;
 };
 
-/** A ditch along a margin between plots: along `t` in `frame`, from `s` to `s`. */
+/**
+ * A ditch along a margin between plots: along `t` in `frame`, from `s` to `s`; the edge of the fields' grid's `band`th
+ *  band, which a neighbour laying the same grid numbers alike.
+ */
 export type Ditch = {
   frame: Frame;
   t: number;
+  band: number;
   span: readonly [number, number];
 };
 
@@ -555,7 +559,9 @@ export const plotsOf = ({
           ...sides.map((boxes) => Math.max(...boxes.map((box) => box[1])))
         );
 
-      return to - from >= FIELD.margin ? [{ frame, t, span: [from, to] }] : [];
+      return to - from >= FIELD.margin
+        ? [{ frame, t, band, span: [from, to] }]
+        : [];
     });
 
   return { plots, ditches };

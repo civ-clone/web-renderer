@@ -525,14 +525,16 @@ blended across squares.
   of it from 0.12, so there's open water in patches between the reeds, on a lone square of swamp as well as in a block
   of them. Fewer towards a swamp's edge: none where 0.3 or less of the land round a point is a swamp's by the blend's
   weights, all of them from 0.6. Only on a swamp's own squares, seen and not built on (`ReliefSource#builtAt`: a city,
-  its fields, a fort, a mine, a goody hut), rising from none at the edge of any square beside it that isn't swamp, is built on or was never seen, to all of it 0.25 from it, so the land beside a swamp never dips, even a square of
+  its fields, a fort, a mine, a goody hut), rising from none at the edge of any square beside it that isn't swamp, is
+  built on or was never seen, to all of it 0.25 from it, so the land beside a swamp never dips, even a square of
   grassland closed in by swamp at its corners, and a city stands on dry land, and no pool is cut off at its tile's edge:
-  by 0.1, as it was, a pool wider than that ended there in a straight side. None within 0.9 of the middle of a square
-  of water, all of it from 1.15, so a swamp's coast shelves into the sea as it did, its pools inland. And none within
-  0.28 of a square's middle, all of it from 0.42, so a unit's stand is on dry land, as on hills' shelf. Each limit
-  shrinks the pools towards it, by raising the noise they need, rather than making them shallower, so even the smallest
-  has a steep shore. A swamp tile alone mostly has no room for one; a block of them has pools across its tiles. Its water's a lake's (`GroundSample#lake`, wholly from 0.08 of a pool), so it's drawn in the lakes'
-  colours, still, with their light foam at its shore (§4.4).
+  by 0.1, as it was, a pool wider than that ended there in a straight side. None within 0.9 of the middle of a square of
+  water, all of it from 1.15, so a swamp's coast shelves into the sea as it did, its pools inland. And none within 0.28
+  of a square's middle, all of it from 0.42, so a unit's stand is on dry land, as on hills' shelf. Each limit shrinks
+  the pools towards it, by raising the noise they need, rather than making them shallower, so even the smallest has a
+  steep shore. A swamp tile alone mostly has no room for one; a block of them has pools across its tiles. Its water's a
+  lake's (`GroundSample#lake`, wholly from 0.08 of a pool), so it's drawn in the lakes' colours, still, with their light
+  foam at its shore (§4.4).
 - **An ice sheet** (`ice`, `ICE` in `terrain/relief.ts`, #1366): Arctic and Glacier swell as gently as before, but
   stand raised 0.16 over the land round them as a sheet, as much as the land round a point is an ice sheet's by the
   blend's weights, from none at 0.1 to all of it, so a sheet rises over a neighbouring tundra in a slope of about 30°.
@@ -819,27 +821,28 @@ blended across squares.
 
 - **One sea surface** at height 0, coloured by the depth below it: clear at the shore, deep blue in the ocean.
 - **Effects:**
-  - foam where the water meets the land: a band along the shore, wholly within about 0.02 of it and none past 0.06,
-    and the water clear over the land under it to 0.03, clearer still within 0.001 of the surface (`SHORE`, `shoreFoam` and `shoreClear` in `water.ts`, #1508). How far from the shore is about
-    how deep the water is over how steeply the land falls away under it, read from the land's heights a point either
-    side, taking level land as falling at least 0.02 a unit, so a shelf isn't foamy. By depth alone (foam under 0.01
-    deep, clear under 0.004), both spread over a gently shelving shore: 0.16 to 0.2 of foam off a swamp, against 0.04
-    off a hill. Now 0.035 to 0.045 off either. Where a river runs into the sea or a lake, there's no foam across its
-    mouth, as its water runs on into the sea's, and the foam comes back smoothly past its banks rather than stopping
-    at them: each point of the land has how much of a mouth it is (`mouthAt` in `terrain/ribbons.ts`), all of it across
-    a mouth's water, as much as it's the sea's (`toSeaAt`), falling smoothly to none `MOUTH_REACH` (0.2) past its banks,
-    over more than one of the land's points, an eighth of a unit apart. It's carried to the surface in the channel that
-    says a square's never been seen (`ChunkMesh#mouth`, as less than none), as no mouth's on one. A square
-    never seen is `UNSEEN` (64) there, not 1, so filtered between it and a mouth, the two don't cancel out half way between. Before, the
-    foam stopped at a mouth's banks, a sliver of it over the mouth where the coast ran across it at a slant. Nor is
-    the water clearer over a river's water at its mouth than it ever is (`shoreClear`), so the land just under it
-    doesn't show as a line between the river's water and the sea's, where the foam would hide it along a shore; but a
-    little past its banks it's as clear at the shore as anywhere, by how much of the mouth a point is to the power
-    `SHORE.mouthOpaque` (8), under a twentieth half way to where the foam's all back. Where the land's a little over
-    the sea's level or under it (`COAST_MOUTH`, 0.01), all of each point across any river's water is its mouth's, a
-    mouth's or not, however much its water's the sea's (`WaterAt#across`): a river can meet the sea before its level's
-    come down to the sea's, and the sea's surface is drawn there from a point read between one over it and one under,
-    so half of it would leave the sea there clear, as a line where the river's water ends (#1542);
+  - foam where the water meets the land: a band along the shore, wholly within about 0.02 of it and none past 0.06, and
+    the water clear over the land under it to 0.03, clearer still within 0.001 of the surface (`SHORE`, `shoreFoam` and
+    `shoreClear` in `water.ts`, #1508). How far from the shore is about how deep the water is over how steeply the land
+    falls away under it, read from the land's heights a point either side, taking level land as falling at least 0.02 a
+    unit, so a shelf isn't foamy. By depth alone (foam under 0.01 deep, clear under 0.004), both spread over a gently
+    shelving shore: 0.16 to 0.2 of foam off a swamp, against 0.04 off a hill. Now 0.035 to 0.045 off either. Where a
+    river runs into the sea or a lake, there's no foam across its mouth, as its water runs on into the sea's, and the
+    foam comes back smoothly past its banks rather than stopping at them: each point of the land has how much of a mouth
+    it is (`mouthAt` in `terrain/ribbons.ts`), all of it across a mouth's water, as much as it's the sea's (`toSeaAt`),
+    falling smoothly to none `MOUTH_REACH` (0.2) past its banks, over more than one of the land's points, an eighth of a
+    unit apart. It's carried to the surface in the channel that says a square's never been seen (`ChunkMesh#mouth`, as
+    less than none), as no mouth's on one. A square never seen is `UNSEEN` (64) there, not 1, so filtered between it and
+    a mouth, the two don't cancel out half way between. Before, the foam stopped at a mouth's banks, a sliver of it over
+    the mouth where the coast ran across it at a slant. Nor is the water clearer over a river's water at its mouth than
+    it ever is (`shoreClear`), so the land just under it doesn't show as a line between the river's water and the sea's,
+    where the foam would hide it along a shore; but a little past its banks it's as clear at the shore as anywhere, by
+    how much of the mouth a point is to the power `SHORE.mouthOpaque` (8), under a twentieth half way to where the
+    foam's all back. Where the land's a little over the sea's level or under it (`COAST_MOUTH`, 0.01), all of each point
+    across any river's water is its mouth's, a mouth's or not, however much its water's the sea's (`WaterAt#across`): a
+    river can meet the sea before its level's come down to the sea's, and the sea's surface is drawn there from a point
+    read between one over it and one under, so half of it would leave the sea there clear, as a line where the river's
+    water ends (#1542);
   - waves (#1365, `SEA_WAVES` in `water.ts`): five ridges running across it with the wind (`wind.ts`), each fitted to
     a whole number of times across and down the world, so they meet themselves where it wraps. The two longest
     (about 1.9 and 1.1 units) are swell, only where it's deep (all of it by 0.06); the three shorter (0.47 to 0.11),
@@ -890,8 +893,8 @@ blended across squares.
 
 ### 4.5 What the player hasn't seen
 
-- **Unseen squares** are covered by a cloud layer (a soft volume drawn in the shader) that thins out softly over the tiles
-  seen beside them. A square becoming seen clears its cloud over half a second, or at once under reduced motion.
+- **Unseen tiles** are covered by a cloud layer (a soft volume drawn in the shader) that thins out softly over the
+  tiles seen beside them. A tile becoming seen clears its cloud over half a second, or at once under reduced motion.
   - As built (`water.ts`): the texture the sea reads holds four things for each of the land's points: its height,
     whether it's never been seen, how much cloud is over it, and how much of its water is a
     lake's (§4.4). Whether a chunk's been laid over it yet is kept beside it, as only the CPU reads it. Where a chunk is laid again with a point seen that was laid never seen, its water's there at once, and
@@ -1782,16 +1785,17 @@ Each is looked up by its type name in the model set.
       away from where its water comes from, and the one the feeder meets either way from where it meets it. They're
       laid as one, as deep where two meet as the deeper, so there's no seam where the feeder runs in (#1548).
     - **Their feeder** (`feederOf`): a channel 0.024 wide, flowing at half a river's speed (`FEEDER`), from the water
-      the fields are irrigated from to the nearest ditch (or the nearest of the reach's edge, where there's no ditch): one curve
-      (`sweep`) that sets off straight from the water and turns into the ditch along it, the way most of it runs. From a river through the square, from inside its water (0.8 of the way to its bank, or a pond's shore,
-      that way), where a point of its course on the square itself comes nearest them; or else from the sea beside it
+      the fields are irrigated from to the nearest ditch (or the nearest of the reach's edge, where there's no ditch):
+      one curve (`sweep`) that sets off straight from the water and turns into the ditch along it, the way most of it
+      runs. From a river through the square, from inside its water (0.8 of the way to its bank, or a pond's shore, that
+      way), where a point of its course on the square itself comes nearest them; or else from the sea beside it
       (`SquareOverlay#watered`, its neighbours that are sea), from 0.9 of the way to that neighbour's middle, cut back
       to where the land's 0.03 under the sea's level (`FEEDER.under`): it comes down onto the land as that comes down to
       the sea's level, taking the sea's colour, and runs on under the sea's water, which is clear at its edge and hides
       it further out, so there's no gap between them. Where a building's in its way it turns the other way along the
-      ditch, less strongly, sets off to one side, or goes straight across to it; none where none of those is clear. The rows give way to it, as to a river. None where there's no water beside
-      the square: a river only on a neighbouring square (its course reaching in), or fields watered only by an
-      irrigated neighbour, aren't fed yet.
+      ditch, less strongly, sets off to one side, or goes straight across to it; none where none of those is clear. The
+      rows give way to it, as to a river. None where there's no water beside the square: a river only on a neighbouring
+      square (its course reaching in), or fields watered only by an irrigated neighbour, aren't fed yet.
     - **Their texture** (`overlayMaterial.ts`, `fieldTexture` in `terrain/surfaces.ts`): a plot's rows are textured
       along them, over their colour, as the land's surfaces are over its: 24 furrows across every 0.5
       (`FIELD_FURROWS`, `FIELD_TILE`), lit by their bumps; streaks along the rows, about 0.125 long and four times
@@ -2320,15 +2324,16 @@ Landmark buildings replace ordinary lots near the middle:
     city has. Its footing is the one it's like, scaled each way (`footingOf`), and it's built by that one's code with
     its era's storeys scaled too.
   - A game's plugin's tile improvement can be drawn as one of the kit too (`improvementLooks`, docs/plugin-design.md
-    section 7): a Holy Site as a Temple, say. Its square's overlay carries them (`SquareOverlay#pluginImprovements`, from
-    `pluginImprovementsOf`) in their names' order, with the era they're built in: the first city beside the square
-    whose owner's age is known, or else ancient (`IMPROVEMENT_ERA`). One that `clears` has no plants on its open
-    ground and a glade in its woods, its spot and `GLADE_ROUND` (0.04) round it, with the trees growing on past that, so a
-    forest with a Holy Site still looks like a forest; one that `takes` joins `UNBUILT` (`clearedBy`, `takenBy`, `takersOf`), and a square with one is never empty and has no pond.
-    Each claims a spot as a mine does (`IMPROVEMENT_SPOT`, after the mine, a fortress, an airbase, pollution and the
-    piers, before the specials and the hut), room for its scaled footing's corners, or 0.85 or 0.7 of it where there's
-    no more and that keeps its scale 0.5 or more, as a temple's fixed steps would leave a smaller one inside out, and is built by the kit's code on a site there facing the square's middle. A square with none has the
-    overlay it always had.
+    section 7): a Holy Site as a Temple, say. Its square's overlay carries them (`SquareOverlay#pluginImprovements`,
+    from `pluginImprovementsOf`) in their names' order, with the era they're built in: the first city beside the square
+    whose owner's age is known, or else ancient (`IMPROVEMENT_ERA`). One that `clears` has no plants on its open ground
+    and a glade in its woods, its spot and `GLADE_ROUND` (0.04) round it, with the trees growing on past that, so a
+    forest with a Holy Site still looks like a forest; one that `takes` joins `UNBUILT` (`clearedBy`, `takenBy`,
+    `takersOf`), and a square with one is never empty and has no pond. Each claims a spot as a mine does
+    (`IMPROVEMENT_SPOT`, after the mine, a fortress, an airbase, pollution and the piers, before the specials and the
+    hut), room for its scaled footing's corners, or 0.85 or 0.7 of it where there's no more and that keeps its scale 0.5
+    or more, as a temple's fixed steps would leave a smaller one inside out, and is built by the kit's code on a site
+    there facing the square's middle. A square with none has the overlay it always had.
   - A set of models may draw one with a model of its own (`names.improvement`, §10), the earliest such set's, in place
     of its look: on the same spot, facing the square's middle, fitted to the site its look would stand on as a Wonder's
     model is to its own (`layBoxModel`: as big as fits it across and deep, no taller than `WONDER_TALL` of its width,
@@ -2412,18 +2417,18 @@ Landmark buildings replace ordinary lots near the middle:
     move as the city grows: the land, what's built on it (a mine, a hut, a field's pond), and the Wonders, walls and
     earlier runs it keeps off.
   - Each square's piece runs from joint to joint, out along each edge past the room round a unit (short of the edge's
-    end, on a hex grid), and is bowed sideways round the middle only where it has to be (`aqueductCourse`), as one curve that sets off and
-    arrives square across each edge, so it carries on into the next tile's with no corner between them. At its far
-    end it runs to its river's channel, or a quarter of the way round the middle from where it comes in, on the side
-    away from the city. Its channel is 0.09 over the ground at each joint, so the pieces meet, and climbs between
-    them along a smooth line (`aqueductTops`) as steeply at each joint as the next piece does, lifted as a taut line is
-    over any rise in its way, about half that over the ground at the least: carried on stone over a row of open arches (`archBay`, real
-    geometry, each a pier either side and a round arch between), and, where there's room, over a row of larger ones
-    under them down to the ground, as the Pont du Gard's are. The bays curve and climb with it, rather than standing as straight pieces with a pier
-    filling each bend. Its water runs along its top between two lips, one unbroken channel from its source to its city.
-    At a spring, a spring house: a stone tower over its channel under a stone pyramid; at a river, a pier.
-    Pale stone in every era, in courses (`FACADE.masonry`). What's laid after it keeps off it, as off a road, and it's
-    hidden with the towns.
+    end, on a hex grid), and is bowed sideways round the middle only where it has to be (`aqueductCourse`), as one curve
+    that sets off and arrives square across each edge, so it carries on into the next tile's with no corner between
+    them. At its far end it runs to its river's channel, or a quarter of the way round the middle from where it comes
+    in, on the side away from the city. Its channel is 0.09 over the ground at each joint, so the pieces meet, and
+    climbs between them along a smooth line (`aqueductTops`) as steeply at each joint as the next piece does, lifted as
+    a taut line is over any rise in its way, about half that over the ground at the least: carried on stone over a row
+    of open arches (`archBay`, real geometry, each a pier either side and a round arch between), and, where there's
+    room, over a row of larger ones under them down to the ground, as the Pont du Gard's are. The bays curve and climb
+    with it, rather than standing as straight pieces with a pier filling each bend. Its water runs along its top between
+    two lips, one unbroken channel from its source to its city. At a spring, a spring house: a stone tower over its
+    channel under a stone pyramid; at a river, and where it meets its city's tile, a pier. Pale stone in every era, in
+    courses (`FACADE.masonry`). What's laid after it keeps off it, as off a road, and it's hidden with the towns.
 - **Rivals' cities:** only the landmarks the rules make public (D9): their walls, for now.
 - **The palace:** a capital's palace takes the middle.
   - **As built (4.2, third part;** `overlay/landmarks.ts`, sited by `sprawl.ts`, built by `overlayMesh.ts`'s `palace`):
@@ -2802,7 +2807,8 @@ A Wonder stands on one of its city's squares, near the city, as Civ5 places them
     - a Wonder built that chooses before it: one earlier in the table in its own city, or any in a city with a lower
       seed whose area it shares.
   - **Clearing the ground:** no city's houses spread onto its square, and nothing grows there but the woods it stands
-    in, if it does: they grow on round it, with a glade where it stands, `GLADE_ROUND` past its site. No farm's built there, and fields' rows stop short of it. It's hidden with the towns (`t`).
+    in, if it does: they grow on round it, with a glade where it stands, `GLADE_ROUND` past its site. No farm's built
+    there, and fields' rows stop short of it. It's hidden with the towns (`t`).
   - **Its look** (5.2, `packages/models-builtin/wonderLooks.ts`): each Wonder's own, made by code until a set has a
     model of it, a few plain shapes standing on the land, enough to tell one from another: the Pyramids two pyramids,
     the Hanging Gardens green terraces, the Lighthouse a white tower and its light, the Great Library a hall behind a
