@@ -28,6 +28,7 @@ import ActionsState, { diffActions } from './ActionsState';
 import { View } from './View';
 import type UnknownCity from '../UnknownObjects/City';
 import { contributedPlayerKeys, plainData } from '../contributions';
+import { currentWorkerRules } from '../workerRules';
 import {
   actionKey,
   filterToReference,
@@ -71,9 +72,10 @@ export class PlayerPatches {
   #actions: ActionsState;
   #dataFilter: DataFilter;
   #dataQueue: DataQueue = new DataQueue();
-  // Set while an action is handled, so the several flushes an action causes (the moved unit's tiles, then the player)
-  //  go out as a single patch once it is done (#321). See `hold`.
-  #holdingFlushes = false;
+  // One for each action being handled, so the several flushes an action causes (the moved unit's tiles, then the player)
+  //  go out as a single patch once it is done (#321). Several at once where one waits for another's talks, each let go
+  //  of by its own action alone (#1837). See `hold`.
+  #holds: Set<symbol> = new Set();
   // The ids of the units, cities and parts of the player in the queue, each sent once a flush (#411).
   #queued: Set<string> = new Set();
   // The tiles in the queue, each sent once a flush (#138).
@@ -203,6 +205,12 @@ export class PlayerPatches {
         filterToReference(Player, City, Unit)
       )
     );
+
+    // Under rules where a city's yields can depend on what it's building (Civ2's Palace), they can change with the
+    //  choice, so the city goes too (#645).
+    if (currentWorkerRules()?.cityBuildYields === true) {
+      this.city(cityBuild.city());
+    }
   }
 
   // The player's own unit in full, for any change to it (#411), once per flush. With its actions if it's the one the UI
@@ -505,12 +513,14 @@ export class PlayerPatches {
   // Holds every flush while `fn` runs, as the action listener does while an action is handled, awaited talks and all,
   //  so the queue keeps accumulating and goes in one patch once it is done (#321).
   async hold<T>(fn: () => Promise<T>): Promise<T> {
-    this.#holdingFlushes = true;
+    const hold = Symbol('hold');
+
+    this.#holds.add(hold);
 
     try {
       return await fn();
     } finally {
-      this.#holdingFlushes = false;
+      this.#holds.delete(hold);
     }
   }
 
@@ -590,12 +600,28 @@ export class PlayerPatches {
     }
   }
 
+  /**
+   * Lets go of every hold, as a turn is handed over or played out: whatever an action still waits for, nothing the
+   *  turns after it send is kept back for it.
+   */
+  releaseHolds(): void {
+    this.#holds.clear();
+  }
+
   flush(): void {
-    if (this.#holdingFlushes) {
+    if (this.#holds.size > 0) {
       // The queue keeps accumulating, and the listener flushes it all in one go when the action is done.
       return;
     }
 
+    this.flushNow();
+  }
+
+  /**
+   * Sends what's queued even while another action holds the flushes (#1837), for the answer to an action that's done:
+   *  it goes before the page is told so (`actionHandled`), and the other may be waiting on talks the player has open.
+   */
+  flushNow(): void {
     this.#contributedKeys();
 
     // Taken out of the queue before it is built, so it is emptied whether it goes or not: kept, what couldn't be sent

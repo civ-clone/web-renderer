@@ -61,6 +61,10 @@ export class TurnHandover {
   #heldHalts: { target: string; unit: string }[] = [];
   // The listener of the turn under way, which acts on each `action`, for `dispose`.
   #listener: ((...args: any[]) => Promise<void>) | null = null;
+  // The orders to units being handled, one after another (#1837): settled once the last has been answered, `null` with
+  //  none. An order waits for the talks the one before it began, and would otherwise move its unit as soon as they were
+  //  over, before the one before it had sent its patch, which then held half of each.
+  #orders: Promise<void> | null = null;
   #sentInitialData: boolean = false;
   #startHelp: StartHelp | null = null;
   // Hands what is left of a turn being played by hand to automation's computer player, while there is such a turn.
@@ -255,6 +259,9 @@ export class TurnHandover {
       //  below has no need to queue and send it a second time.
       const playerJustSent = !this.#sentInitialData;
 
+      // An order of the last turn's still under way holds back nothing of this one's (#1837).
+      patches.releaseHolds();
+
       if (playerJustSent) {
         this.sendInitialData();
       }
@@ -324,6 +331,9 @@ export class TurnHandover {
 
         this.#handedOver = false;
 
+        // Nothing the computer player does waits for an order the player left under way (#1837).
+        patches.releaseHolds();
+
         automation.client
           .takeTurn()
           .then(() => {
@@ -338,6 +348,32 @@ export class TurnHandover {
       };
 
       const listener = async (...args: any[]): Promise<void> => {
+        // An order to a unit waits for the one before it to be answered, which is only ever under way still while its
+        //  talks are open.
+        if (!['ActiveUnit', 'CarriedOrder'].includes(args[0]?.name)) {
+          return handle(...args);
+        }
+
+        const before = this.#orders,
+          order =
+            before === null
+              ? handle(...args)
+              : before.then(() => handle(...args)),
+          settled = order.then(
+            () => {},
+            () => {}
+          );
+
+        this.#orders = settled;
+
+        await order;
+
+        if (this.#orders === settled) {
+          this.#orders = null;
+        }
+      };
+
+      const handle = async (...args: any[]): Promise<void> => {
         // What isn't an order at all is not acted on, answered or said to have gone wrong: a page somewhere else
         //  (#162) can send anything, and it is nothing to the game or to its own turn.
         if (
@@ -389,7 +425,7 @@ export class TurnHandover {
 
             this.#handedOver = false;
 
-            patches.flush();
+            patches.flushNow();
 
             acknowledge();
 
@@ -408,7 +444,7 @@ export class TurnHandover {
           patches.playerStateChanged(playerState);
           patches.actions();
 
-          patches.flush();
+          patches.flushNow();
 
           acknowledge();
 
@@ -417,7 +453,7 @@ export class TurnHandover {
           // An `EndTurn` refused, as while talks are open (#491): the UI's auto end of turn waits for its answer before
           //  it sends another (#151), and so looks again only at the next patch, which goes after the answer.
           if (waitedForTalks) {
-            patches.flush();
+            patches.flushNow();
           }
         } catch (e) {
           // Rejected, the turn ended without a word to the UI: no `actionHandled`, so a move drawn ahead never settled,
@@ -446,7 +482,7 @@ export class TurnHandover {
             attempt(() => patches.actions());
           }
 
-          attempt(() => patches.flush());
+          attempt(() => patches.flushNow());
 
           if (!acknowledged) {
             attempt(acknowledge);

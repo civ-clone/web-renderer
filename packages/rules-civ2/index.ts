@@ -154,6 +154,8 @@ export const civ2Rules: WorkerRules = {
     buildItemDetails(cityBuild, Item, rules),
   // Each city sends what its squares yield it (`squareYields`).
   citySquareYields: true,
+  // With no capital, a city building the Palace wastes no shields (civ2-city's `corruption`).
+  cityBuildYields: true,
   // Taken off Auto, it forgets its mode.
   autoBuildStopped: (cityBuild) => {
     setAutoMode(cityBuild, null);

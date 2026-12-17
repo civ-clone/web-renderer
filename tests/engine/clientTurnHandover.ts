@@ -470,6 +470,56 @@ const run = async (): Promise<void> => {
     ]
   );
 
+  // Orders that overlap, one waiting for the talks another began (#1837): the second starts only once the first has been
+  //  answered, so each goes as one patch before its answer, though the first's talks and the second's are both open in
+  //  turn. What isn't a unit's order, sent meanwhile, is answered at once, after a patch of its own.
+  const overlapping = handoverContext.handleAction,
+    over: { [name: string]: () => void } = {};
+
+  handoverContext.handleAction = async (action: any): Promise<boolean> => {
+    const { id } = action;
+
+    record(`${id} starts`);
+
+    if (action.name === 'ActiveUnit') {
+      patches.flush();
+      await new Promise<void>((resolve) => (over[id] = resolve));
+      patches.flush();
+    }
+
+    record(`${id} done`);
+
+    return false;
+  };
+
+  const step = async (act: () => void): Promise<string[]> => {
+    act();
+    await wait(2);
+
+    return events.splice(0).filter((event) => !event.startsWith('patches.'));
+  };
+
+  expect(
+    'orders that overlap are carried out and sent one after another, and another action is answered meanwhile',
+    [
+      await step(() => sendAction({ name: 'ActiveUnit', id: 'A' })),
+      await step(() => sendAction({ name: 'ActiveUnit', id: 'B' })),
+      await step(() => sendAction({ name: 'CityBuild', id: 'city' })),
+      await step(() => over['A']!()),
+      await step(() => sendAction({ name: 'CityBuild', id: 'city' })),
+      await step(() => over['B']!()),
+    ],
+    [
+      ['A starts'],
+      [],
+      ['city starts', 'city done', 'gameDataPatch', 'actionHandled'],
+      ['A done', 'gameDataPatch', 'actionHandled', 'B starts'],
+      ['city starts', 'city done', 'gameDataPatch', 'actionHandled'],
+      ['B done', 'gameDataPatch', 'actionHandled'],
+    ]
+  );
+  handoverContext.handleAction = overlapping;
+
   // A throwing action is answered, the UI is told something went wrong, and the turn goes on (#470).
   const logged = console.error;
 

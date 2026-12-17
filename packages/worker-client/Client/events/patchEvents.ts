@@ -22,6 +22,7 @@ import Tile from '@civ-clone/core-world/Tile';
 import Unit from '@civ-clone/core-unit/Unit';
 import UnitAction from '@civ-clone/core-unit/Action';
 import Yield from '@civ-clone/core-yield/Yield';
+import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import Automation from '../Automation';
 import { CityNewsCollector } from '../cityNews';
 import { ClientContext, Disposer, Registries } from '../ClientContext';
@@ -63,6 +64,8 @@ export type PatchEventsContext = Pick<
     cityNews: Pick<CityNewsCollector, 'of'>;
     // The rubble destroyed cities leave, which breaks down as the turns go (`lib/rubble.ts`): every client's the same.
     rubble?: Pick<Rubble, 'changing'>;
+    // Whether a unit that moved was aboard something: the game's own, unless given.
+    transports?: Pick<typeof defaultGame.transports, 'hasUnit'>;
   };
 
 export const registerPatchEvents = (
@@ -295,7 +298,19 @@ export const registerPatchEvents = (
         ctx.patches.onTiles(action.from(), action.to());
       }
 
+      // Read before the flush, as `unit:moved` is the first thing the engine does with a move: what it changes of who's
+      //  aboard what (landing, taking off, a Carrier picking up aircraft) comes after this, so the squares go again,
+      //  built at the next flush, when it's done (#1966).
+      const boarding =
+        'hasCargo' in unit ||
+        (ctx.transports ?? defaultGame.transports).hasUnit(unit);
+
       ctx.patches.flush();
+
+      if (boarding) {
+        ctx.patches.tile(fromTile);
+        ctx.patches.tile(toTile);
+      }
     });
   });
 
@@ -546,6 +561,8 @@ export const registerPatchEvents = (
 
   // A civil war (base-civil-war, M2e) hands cities and units to the rebels as they are, with no capture and no move:
   //  each city goes again, with the squares around it where its units may stand, and a side that's ours goes in full.
+  //  So do the squares each city works, up to two away: they say which city works them, ours or a rival's stand-in,
+  //  and as it goes on working them nothing else sends them (#645).
   on('player:civil-war', (loser: Player, rebels: Player, cities: City[]) => {
     cities.forEach((city: City) => {
       cityChanged(city, false, true);
@@ -556,6 +573,12 @@ export const registerPatchEvents = (
     });
 
     if ([loser, rebels].some((player) => ctx.view.owns(player))) {
+      cities.forEach((city: City) =>
+        city
+          .tilesWorked()
+          .entries()
+          .forEach((tile: Tile) => ctx.patches.tile(tile))
+      );
       ctx.patches.cities();
       ctx.patches.wholePlayer(
         filterToReferenceAllExcept(Player, PlayerAction, Civilization)

@@ -36,6 +36,7 @@ import { SaveGame } from '@civ-clone/core-save-game/SaveGame';
 import SimpleAIClient from '@civ-clone/simple-ai-client/SimpleAIClient';
 import Tile from '@civ-clone/core-world/Tile';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
+import WorkedTile from '@civ-clone/core-city/WorkedTile';
 import { Warrior } from '@civ-clone/civ1-unit/Units';
 import { defaultGame as g } from '@civ-clone/core-game/defaultGame';
 import {
@@ -353,9 +354,28 @@ const playSave = async (): Promise<void> => {
 
   clientRegistryInstance.register(person);
 
+  // Each of the others works a square two from it, as the person has seen, which no unit and no neighbour's patch
+  //  sends (#645).
+  const farWorked = others.map((city): [City, Tile] => {
+    const tile = city
+      .tiles()
+      .entries()
+      .find(
+        (tile: Tile) =>
+          tile.distanceFrom(city.tile()) >= 2 && !g.workedTiles.getByTile(tile)
+      )!;
+
+    g.playerWorlds.getByPlayer(first).register(tile);
+    g.workedTiles.register(new WorkedTile(tile, city));
+
+    return [city, tile];
+  });
+
   // The page is sent the game as it stands, so that the split reaches it as patches. Nothing is awaited from here
   //  until the page has been read: the turn the first player's computer client had begun would play on.
   person.initialData();
+  // What setting this up queued goes now, so that only the split's own patches can send it again.
+  person.flush();
 
   const sentBefore = sent.patches,
     gold = goldOf(g, first);
@@ -378,6 +398,19 @@ const playSave = async (): Promise<void> => {
           )?.player
         )?.civilization
       )?._,
+    // Whose city the page says works a square, as it says who holds one.
+    shownWorking = (tile: Tile): string | undefined =>
+      held(
+        held(
+          held(
+            held(
+              page.objects[
+                g.playerWorlds.getByPlayer(first).getByTile(tile)!.id()
+              ]
+            )?.workedBy
+          )?.player
+        )?.civilization
+      )?._,
     civilizationOf = (player: Player): string =>
       player.civilization().constructor.name;
 
@@ -387,6 +420,7 @@ const playSave = async (): Promise<void> => {
         .map((city: any) => city['#ref'] ?? city.id)
         .sort(),
       [capital, ...OTHERS.map(cityNamed)].map(shownHolding),
+      farWorked.map(([, tile]) => shownWorking(tile)),
     ],
     gameHas = [
       true,
@@ -397,6 +431,7 @@ const playSave = async (): Promise<void> => {
       [capital, ...OTHERS.map(cityNamed)].map((city) =>
         civilizationOf(city.player())
       ),
+      farWorked.map(([city]) => civilizationOf(city.player())),
     ];
 
   // The capital fell outside the person's turn, so the notice waits for their own: it is handed over, and never
@@ -438,7 +473,7 @@ const playSave = async (): Promise<void> => {
   );
 
   expect(
-    "the person's page is patched: its own cities are the ones it kept, the capital is its captor's, and the rebels, new to the page, hold theirs",
+    "the person's page is patched: its own cities are the ones it kept, the capital is its captor's, and the rebels, new to the page, hold theirs, with the squares each works, two away too",
     pageShows,
     gameHas
   );

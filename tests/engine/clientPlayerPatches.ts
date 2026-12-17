@@ -153,6 +153,83 @@ const sent: [string, unknown][] = [],
 
   sent.splice(0);
 
+  // Two at once (#1837): an order waiting for another's talks holds the flushes itself, and goes on doing so once the
+  //  other is done.
+  let finishFirst = (): void => {},
+    finishSecond = (): void => {};
+
+  const first = patches.hold(
+      () => new Promise<void>((resolve) => (finishFirst = resolve))
+    ),
+    second = patches.hold(
+      () => new Promise<void>((resolve) => (finishSecond = resolve))
+    );
+
+  patches.update('e', patchValue(5));
+  finishFirst();
+  await first;
+  patches.flush();
+
+  expect('the first of two done, the second still holds', sent.length, 0);
+
+  patches.flushNow();
+
+  expect("the first's answer goes though the second holds", sent, [
+    ['gameDataPatch', [patch('e', { value: 5 })]],
+  ]);
+
+  sent.splice(0);
+
+  patches.update('f', patchValue(6));
+  patches.flush();
+
+  expect('and the second holds still', sent.length, 0);
+
+  finishSecond();
+  await second;
+  patches.flush();
+
+  expect('both done, a flush sends', sent, [
+    ['gameDataPatch', [patch('f', { value: 6 })]],
+  ]);
+
+  sent.splice(0);
+
+  // An order still under way as a turn is handed over holds nothing back from then on, nor lets go of a later one's
+  //  hold when it does end.
+  let finishOld = (): void => {},
+    finishNew = (): void => {};
+
+  const old = patches.hold(
+    () => new Promise<void>((resolve) => (finishOld = resolve))
+  );
+
+  patches.releaseHolds();
+  patches.update('g', patchValue(7));
+  patches.flush();
+
+  expect('a hold released by the hand-over holds nothing', sent, [
+    ['gameDataPatch', [patch('g', { value: 7 })]],
+  ]);
+
+  sent.splice(0);
+
+  const later = patches.hold(
+    () => new Promise<void>((resolve) => (finishNew = resolve))
+  );
+
+  finishOld();
+  await old;
+  patches.update('h', patchValue(8));
+  patches.flush();
+
+  expect("an old order's end leaves a later hold alone", sent.length, 0);
+
+  finishNew();
+  await later;
+  patches.flush();
+  sent.splice(0);
+
   // A patch whose value throws as it is built is left out, and the rest go, then and after (#470).
   const logged = console.error;
 
