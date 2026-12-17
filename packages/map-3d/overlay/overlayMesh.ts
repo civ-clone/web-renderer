@@ -8932,6 +8932,8 @@ const SPECIAL_REACH: { readonly [shape in SpecialLook['shape']]?: number } = {
   derrick: Math.SQRT1_2 * 0.11,
   // Its stained ground.
   seep: 0.115,
+  // Its bed of rock, and the tips of those that lean.
+  crystals: 0.115,
   // The palms round its pool and their crowns (their lean's `SPECIAL_LEAN`).
   oasis: 0.09 + 0.055,
   peat: 0.075 + Math.hypot(0.0375, 0.025),
@@ -9501,23 +9503,81 @@ const special = (
       return;
     }
     case 'seep': {
-      // The ground it has stained, a pool in the middle, and the rest round it, each smaller than the last.
+      // The ground it has stained; a pool in the middle, its edge bulging, with a sheen where it wells up; and the rest
+      //  run out from it, each smaller than the last.
       if (inTheSea(layer.ground(...at))) {
         return;
       }
 
-      layer.disc(at, 0.115 * f, detail, LIFT.field);
-      layer.disc(at, 0.058 * f, look.colour, LIFT.detail);
-      ring(layer, look.count - 1, at, 0.078 * f, n).forEach(([u, v], index) => {
+      const lobes = ring(layer, 3, at, 0.034 * f, n + 1),
+        small = ring(layer, look.count, at, 0.088 * f, n);
+
+      lobes.forEach(([u, v]) =>
+        layer.disc([u, v], 0.07 * f, detail, LIFT.field)
+      );
+      lobes.forEach(([u, v], index) =>
+        layer.disc(
+          [u, v],
+          (0.046 - index * 0.007) * f,
+          look.colour,
+          LIFT.detail
+        )
+      );
+      small.forEach(([u, v], index) => {
         if (!inTheSea(layer.ground(u, v))) {
           layer.disc(
             [u, v],
-            (0.03 - index * 0.004) * f,
+            (0.022 - index * 0.004) * f,
             look.colour,
             LIFT.detail
           );
         }
       });
+      layer.solid(
+        sphere,
+        [at[0], layer.ground(...at) + LIFT.detail, at[1]],
+        [0.05 * f, 0.018, 0.04 * f],
+        look.pale ?? look.colour,
+        [0, fraction(seed, n * 31 + 18) * Math.PI * 2, 0]
+      );
+
+      return;
+    }
+    case 'crystals': {
+      // Tall ones out of a bed of rock, the biggest in the middle, the rest leaning out round it, in two shades.
+      const y = layer.ground(...at);
+
+      if (inTheSea(y)) {
+        return;
+      }
+
+      layer.solid(
+        sphere,
+        [at[0], y + 0.012, at[1]],
+        [0.2 * f, 0.05, 0.18 * f],
+        detail,
+        [0, fraction(seed, n * 31 + 17) * Math.PI * 2, 0]
+      );
+      layer.solid(
+        pyramid,
+        [at[0], y + 0.125, at[1]],
+        [0.08 * f, 0.24, 0.08 * f],
+        look.colour,
+        [0, fraction(seed, n * 31 + 18) * Math.PI * 2, 0]
+      );
+      ring(layer, look.count - 1, at, 0.06 * f, n).forEach(
+        ([u, v, angle], index) => {
+          const tall = 0.17 - (index % 3) * 0.03;
+
+          layer.solid(
+            pyramid,
+            [u, y + tall / 2 + 0.01, v],
+            [0.06 * f, tall, 0.06 * f],
+            index % 2 === 1 ? look.colour : look.pale ?? look.colour,
+            [Math.sin(angle) * 0.35, 0, -Math.cos(angle) * 0.35]
+          );
+        }
+      );
 
       return;
     }
