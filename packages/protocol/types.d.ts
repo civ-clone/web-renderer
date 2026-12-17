@@ -409,6 +409,10 @@ export interface Tile extends EntityInstance, Coordinate {
   worldPosition?: Coordinate;
   city: City | null;
   goodyHut: EntityInstance | null;
+  // The player holding the tile, or `null` for no one, under rules where cities claim land (`City.territory`): a rival's
+  //  on any tile you know, whether or not you know the city holding it, so its borders are drawn before it's found.
+  //  Absent under rules without, and where it isn't sent.
+  holder?: Player | null;
   improvements: EntityInstance[];
   isCoast: boolean;
   isLand: boolean;

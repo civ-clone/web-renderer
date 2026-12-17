@@ -6,8 +6,8 @@ import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
 
 /**
  * Who holds each of `tiles` in the world as `world`'s data has it, a player's own view (`City.player.world`, #1976):
- *  by the tile's key (`x,y`), the city whose `territory` takes it in, as the borders are drawn from. A tile no one
- *  holds isn't listed.
+ *  by the tile's key (`x,y`), the city whose `territory` takes it in. A tile no one holds isn't listed, nor one whose
+ *  city the player doesn't know of (`Tile.holder` is all there is to say of it).
  */
 export const tileHolders = (
   world: World,
@@ -18,9 +18,16 @@ export const tileHolders = (
     ),
     topology = topologyFor(world),
     territories = new Territories({
-      get: (x, y) => ({ city: byKey.get(`${x},${y}`)?.city ?? null }),
+      get: (x, y) => {
+        const tile = byKey.get(`${x},${y}`);
+
+        return { city: tile?.city ?? null, holder: tile?.holder };
+      },
       height: () => world.height,
-      tiles: () => world.tiles.filter(({ city }) => city !== null),
+      tiles: () =>
+        world.tiles.filter(
+          ({ city, holder }) => city !== null || holder !== undefined
+        ),
       topology: () => topology,
       width: () => world.width,
     }),

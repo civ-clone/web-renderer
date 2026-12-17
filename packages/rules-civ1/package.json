@@ -15,7 +15,7 @@
     "@civ-clone/base-global-warming": "^0.1.0",
     "@civ-clone/base-player-action-choose-government": "^0.1.0",
     "@civ-clone/base-treasury": "^0.1.2",
-    "@civ-clone/base-unit-action-rules": "^0.1.10",
+    "@civ-clone/base-unit-action-rules": "^0.1.11",
     "@civ-clone/civ1-city": "*",
     "@civ-clone/civ1-city-happiness": "*",
     "@civ-clone/civ1-city-improvement": "*",

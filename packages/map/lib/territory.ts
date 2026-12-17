@@ -1,9 +1,10 @@
 import { City, Coordinate, Player } from '@civ-clone/ui-protocol/types';
 import type { Direction, Topology } from '@civ-clone/ui-client/lib/topologyFor';
 
-// Who holds each square, from the cities that claim land (`City.territory`, #1975), for the borders the 2D and 3D maps
-//  draw where one player's land meets another's or no one's. The map draws what it's given: a square is its player's
-//  whose city lists it, and nothing else decides it. A game without territory has no owners, so nothing is drawn.
+// Who holds each square, for the borders the 2D and 3D maps draw where one player's land meets another's or no one's.
+//  The map draws what it's given: a square is its player's who it says holds it (`Tile.holder`), which shows a rival's
+//  borders before their city is found, or, where it doesn't say, whose city lists it (`City.territory`, #1975), and
+//  nothing else decides it. A game without territory has no owners, so nothing is drawn.
 //
 // Read from the cities on the squares the map is told have changed, as the layers redraw them: a city's square is sent
 //  whenever the city is (`GameState`), captured, destroyed, or a rival's seen again, so what it claimed before and what
@@ -14,7 +15,10 @@ export type TerritoryWorld = {
   get(
     x: number,
     y: number
-  ): { city: Pick<City, 'player' | 'territory'> | null };
+  ): {
+    city: Pick<City, 'player' | 'territory'> | null;
+    holder?: Player | null;
+  };
   height(): number;
   tiles(): readonly Coordinate[];
   topology(): Pick<Topology, 'directions' | 'edgeDirections' | 'neighbour'>;
@@ -135,6 +139,10 @@ export class Territories {
   //  right, and here only the same whatever order the claims came in, so a square redrawn is drawn as the whole map
   //  would be.
   #claimants = new Map<string, string[]>();
+  // By square: the player the square itself says holds it, or `null` for no one, where it says.
+  #holders = new Map<string, Player | null>();
+  // How many of those squares someone holds.
+  #held = 0;
   #seeded = false;
   #world: TerritoryWorld;
 
@@ -144,16 +152,18 @@ export class Territories {
 
   /** Whether any square has an owner. */
   any(): boolean {
-    return this.#claimants.size > 0;
+    return this.#claimants.size > 0 || this.#held > 0;
   }
 
   /** Every square someone holds. */
   owned(): Coordinate[] {
-    return [...this.#claimants.keys()].map((key) => {
-      const [x, y] = key.split(',').map(Number) as [number, number];
+    return [...new Set([...this.#claimants.keys(), ...this.#holders.keys()])]
+      .filter((key) => this.#ownerAt(key) !== null)
+      .map((key) => {
+        const [x, y] = key.split(',').map(Number) as [number, number];
 
-      return { x, y };
-    });
+        return { x, y };
+      });
   }
 
   /** The player holding the square at `x`, `y`, or none. */
@@ -161,24 +171,31 @@ export class Territories {
     return this.#ownerAt(this.#key(x, y));
   }
 
-  /** The square of the city holding the square at `x`, `y`, or none. */
+  /** The square of the city holding the square at `x`, `y`, or none, or none known: its player's (`ownerOf`). */
   holderOf(x: number, y: number): Coordinate | null {
-    const claimants = this.#claimants.get(this.#key(x, y));
+    const key = this.#key(x, y),
+      owner = this.#ownerAt(key),
+      claimant = this.#claimants
+        .get(key)
+        ?.find((city) => this.#claims.get(city)!.player.id === owner?.id);
 
-    if (claimants === undefined) {
+    if (claimant === undefined) {
       return null;
     }
 
-    const [cityX, cityY] = claimants[0]!.split(',').map(Number) as [
-      number,
-      number
-    ];
+    const [cityX, cityY] = claimant.split(',').map(Number) as [number, number];
 
     return { x: cityX, y: cityY };
   }
 
   // The player holding the square by its key, or none.
   #ownerAt(key: string): Player | null {
+    const holder = this.#holders.get(key);
+
+    if (holder !== undefined) {
+      return holder;
+    }
+
     const claimants = this.#claimants.get(key);
 
     return claimants === undefined
@@ -239,8 +256,8 @@ export class Territories {
   }
 
   /**
-   * Reads the cities on `squares` again: the squares whose owner changed, among what each changed city claimed before
-   *  and claims now. The first time, every city in the world is read, wherever it is.
+   * Reads `squares` again, and the cities on them: the squares whose owner changed, among them and what each changed
+   *  city claimed before and claims now. The first time, every square in the world is read.
    */
   update(squares: readonly Coordinate[]): Coordinate[] {
     if (!this.#seeded) {
@@ -260,8 +277,19 @@ export class Territories {
     squares.forEach(({ x, y }) => {
       const key = this.#key(x, y),
         was = this.#claims.get(key),
-        city = this.#world.get(x, y).city,
+        { city, holder } = this.#world.get(x, y),
         territory = city?.territory;
+
+      if (holder !== this.#holders.get(key)) {
+        noting([key]);
+        this.#held += (holder ? 1 : 0) - (this.#holders.get(key) ? 1 : 0);
+
+        if (holder === undefined) {
+          this.#holders.delete(key);
+        } else {
+          this.#holders.set(key, holder);
+        }
+      }
 
       // Nothing claimed here, before or now: a game without territory goes no further.
       if (
@@ -385,12 +413,18 @@ export class Territories {
 export default Territories;
 
 /**
- * The city holding the square at `x`, `y` in `world`, or none: the one whose territory the borders are drawn from, read
+ * The city holding the square at `x`, `y` in `world`, or none, or none known: the one whose territory takes it in, read
  *  afresh from every city in the world, for what asks now and then (a square's tooltip, #1992), not for drawing.
  */
 export const squareHolder = <Holder extends Pick<City, 'player' | 'territory'>>(
   world: Omit<TerritoryWorld, 'get'> & {
-    get(x: number, y: number): { city: Holder | null };
+    get(
+      x: number,
+      y: number
+    ): {
+      city: Holder | null;
+      holder?: Player | null;
+    };
   },
   x: number,
   y: number

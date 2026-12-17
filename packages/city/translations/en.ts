@@ -11,6 +11,7 @@ i18next.addResources('en', 'default', {
   'CitySquares.held.city': 'held by this city',
   'CitySquares.held.none': 'held by no one',
   'CitySquares.held.rival': "held by {{- city}}, a rival's city",
+  'CitySquares.held.rivalUnseen': "held by a rival's city you haven't found",
   'CitySquares.held.sibling': 'held by {{- city}}, another of your cities',
   'CitySquares.free': '{{- square}}, not worked. {{- yields}}',
   'CitySquares.label':
