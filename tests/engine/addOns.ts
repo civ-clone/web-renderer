@@ -1074,6 +1074,21 @@ if (scenario === 'classes') {
         ],
       ]
     );
+    // Who holds each tile is saved and sent only where this is loaded, and listing the add-on doesn't show that it is.
+    expect(
+      'Culture brings core-territory into a game, and no set has it without an add-on',
+      [
+        pluginSets.addOns
+          .find(({ id }) => id === 'culture')
+          ?.plugins.includes('@civ-clone/core-territory'),
+        pluginSets.sets
+          .filter(({ plugins }) =>
+            plugins.includes('@civ-clone/core-territory')
+          )
+          .map(({ id }) => id),
+      ],
+      [true, []]
+    );
     expect(
       'so each of its sets is played as itself',
       pluginSets.sets.map(({ id }) =>
