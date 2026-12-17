@@ -313,8 +313,13 @@ Build first, on the commit being released. `update.sh` copies over the old
 
 ## Previewing a pull request
 
-`.github/workflows/preview.yml` puts a pull request's build at `https://civ.pixolium.co.uk/b/pr-<number>/`, so it can
-be tried from somewhere else before it merges. It has nothing to do with civ.one.
+`.github/workflows/preview.yml` puts a pull request's build at `https://beta.civ.one/b/pr-<number>/`, so it can be
+tried from somewhere else before it merges. It's on a server of its own, and has nothing to do with the deploy to
+civ.one.
+
+[beta.civ.one](https://beta.civ.one) itself is the test site, with the add-ons that civ.one doesn't offer yet. Its older
+address, `civ.pixolium.co.uk`, still serves the same files, but a browser keeps each hostname's saved games and options
+apart. Previews share the test site's, as they're on the same hostname.
 
 - Run it by hand from the Actions tab or with `gh workflow run preview.yml --ref main -f pull_request=<number>`.
   Always from `main`: the `preview` environment, which holds the server's key, refuses any other ref.

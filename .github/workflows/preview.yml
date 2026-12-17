@@ -1,4 +1,4 @@
-# Put a pull request's build at https://civ.pixolium.co.uk/b/pr-<number>/, to try before it merges.
+# Put a pull request's build at https://beta.civ.one/b/pr-<number>/, to try before it merges.
 #
 # Run by hand, always from `main` ("Run workflow", leaving "Use workflow from" on `main`), naming the pull
 # request. Nothing else starts it: no push, and no pull request.
@@ -19,7 +19,7 @@
 #
 # So the most a pull request can do, once approved, is put static files under that one hostname.
 
-name: Preview on civ.pixolium.co.uk
+name: Preview on beta.civ.one
 
 on:
   workflow_dispatch:
@@ -109,7 +109,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: preview
-      url: https://civ.pixolium.co.uk/b/pr-${{ needs.find.outputs.number }}/
+      url: https://beta.civ.one/b/pr-${{ needs.find.outputs.number }}/
 
     # One upload at a time, whichever pull request's: the server takes one at a time too. Never stopped part-way.
     concurrency:
@@ -181,9 +181,10 @@ jobs:
 
           # `--delete` within the pull request's own folder, as the deploy to civ.one does: a build's files are
           #  named by their content, so each preview would otherwise leave the last one's 90 MB beside its own.
-          #  No `-l`: links aren't sent.
+          #  No `-l`: links aren't sent. By the server's older name, as that's the one `PREVIEW_KNOWN_HOSTS` has its
+          #  key under.
           rsync -rtp --delete \
             -e "ssh -F /dev/null -i $RUNNER_TEMP/ssh/key -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/ssh/known_hosts" \
             site/ "civ-deploy@civ.pixolium.co.uk:pr-${NUMBER}/"
 
-          echo "Published to https://civ.pixolium.co.uk/b/pr-${NUMBER}/" >> "$GITHUB_STEP_SUMMARY"
+          echo "Published to https://beta.civ.one/b/pr-${NUMBER}/" >> "$GITHUB_STEP_SUMMARY"
