@@ -1382,7 +1382,10 @@ class Layer {
           Math.min(2, 1 - heightAt(u, v) / FEEDER.under)
         );
 
-        return Math.min(1, share) * seaward(u, v) + Math.max(0, share - 1);
+        const near = seaward(u, v);
+
+        // All the way to 2 where it's cut back, however near a ditch.
+        return share <= 1 ? share * near : near + (share - 1) * (2 - near);
       },
       ...water,
     });
