@@ -2859,6 +2859,8 @@ expect(
     (() => {
       preloadImage('iso-units/units/warriors', 64, 48);
 
+      // In a new colour each time: `renderUnit` keeps what it has drawn until the sprites change, as they do on the page
+      //  whenever a plugin's art comes or goes (`assetStore`).
       const shieldOf = (type: string, colour: string): string[] =>
           isoDraws(() =>
             renderUnit(

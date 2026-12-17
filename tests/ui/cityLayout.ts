@@ -62,7 +62,6 @@ import {
 import TileMarks from '@civ-clone/ui-map/components/Map/TileMarks';
 import { pluginArt } from '@civ-clone/ui-assets/lib/pluginArt';
 import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';
-import Fog from '@civ-clone/ui-map/components/Map/Fog';
 import Yields from '@civ-clone/ui-map/components/Map/Yields';
 import CityMapShade from '@civ-clone/ui-map/components/Map/CityMapShade';
 import yieldMark, { withoutYieldMarks } from '@civ-clone/ui-protocol/yieldMark';
@@ -2464,8 +2463,7 @@ const run = async (): Promise<void> => {
           "a city's map has a game's plugins' marks, and is drawn again as their art arrives, but not with it there already",
           [
             unmarked,
-            layers.indexOf(Fog) < layers.indexOf(TileMarks) &&
-              layers.indexOf(TileMarks) < layers.indexOf(Yields),
+            layers.indexOf(Yields) < layers.indexOf(TileMarks),
             before,
             after,
             builds,
