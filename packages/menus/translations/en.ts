@@ -99,7 +99,7 @@ i18next.addResources('en', 'default', {
   'GameOptions.walks-choice.off': 'Move at once',
   'GameOptions.rivals-walk': "Show other players' units moving on the 3D map",
   'GameOptions.grid-lines': 'Grid lines on the 3D map',
-  'GameOptions.tile-icons': 'Icons on tiles with a resource',
+  'GameOptions.tile-icons': 'Icons over the tiles',
   'GameOptions.colours': 'Colors on the 3D map',
   'GameOptions.colours-choice.filmic': 'Filmic',
   'GameOptions.colours-choice.neutral': 'Neutral',
@@ -399,8 +399,7 @@ i18next.addResources('en', 'default', {
   'HowToPlay.key.zoomIn': 'Zoom in and out',
   'HowToPlay.key.toggleUnits': 'Show or hide the units',
   'HowToPlay.key.toggleYields': 'Show or hide what each square yields',
-  'HowToPlay.key.toggleTileIcons':
-    'Show or hide the icons on tiles with a resource',
+  'HowToPlay.key.toggleTileIcons': 'Show or hide the icons over the tiles',
   'HowToPlay.key.firstAction': 'Go to the turn’s buttons',
   'HowToPlay.key.tradeRates': `Change your ${yieldMark('Gold')}tax, ${yieldMark(
     'Luxuries'

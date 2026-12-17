@@ -971,13 +971,33 @@ if (share(3)) {
   const plain = square(['Mine'], { terrain: 'Plains' }),
     specials = () => overlayFor(plain, [])!.specials;
 
-  lookUpMarkedSpecials(() => ['Horse', 'Horse', 'River']);
+  lookUpMarkedSpecials(() => [
+    { special: 'Horse' },
+    { special: 'Horse' },
+    { special: 'River' },
+  ]);
 
   try {
     expect(
       'a special a mark stands for is drawn on its square, once, and not what’s drawn some other way',
       specials(),
       [['Plains', 'Horse']]
+    );
+
+    const oily = square([], {
+      terrain: 'Desert',
+      features: ['Oil', 'Shield'],
+    });
+
+    lookUpMarkedSpecials(() => [{ special: 'OilSeep', insteadOf: ['Oil'] }]);
+
+    expect(
+      'in place of the special of its square’s it says, and beside the rest',
+      overlayFor(oily, [])!.specials,
+      [
+        ['Desert', 'Shield'],
+        ['Desert', 'OilSeep'],
+      ]
     );
   } finally {
     lookUpMarkedSpecials(() => []);
@@ -2817,7 +2837,7 @@ if (share(1)) {
       return open === null || walled === null || Math.abs(walled - open) > 1e-6;
     }),
     // On a square half land and half sea, east of its middle, on 40 squares each: what's under the sea's level, by
-    //  more than a lump sinks into the land; and how often something's drawn, where its claim's on the land.
+    //  more than a lump sinks into the land; and how often something's drawn, its claim made on the land.
     shore = landKeys.map((key) => {
       let wet = 0,
         shown = 0;
@@ -2870,10 +2890,10 @@ if (share(1)) {
     [[], [], true, 0]
   );
   expect(
-    'on a shore, nothing of a special on land is in the sea, and where its claim’s on the land it’s drawn; on land just under the water’s level it’s still drawn',
+    'on a shore, nothing of a special on land is in the sea, and it’s drawn on every one, its claim on the land; on land just under the water’s level it’s still drawn',
     [
       shore.filter(({ wet }) => wet > 0).map(({ key }) => key),
-      shore.filter(({ shown }) => shown < 10).map(({ key }) => key),
+      shore.filter(({ shown }) => shown < 40).map(({ key }) => key),
       shallow,
     ],
     [[], [], []]

@@ -19,6 +19,12 @@ import { Map as MapLayer } from '@civ-clone/ui-map/components/Map';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import mapLayers from '@civ-clone/ui-map/lib/mapLayers';
 import Units from '@civ-clone/ui-map/components/Map/Units';
+import TileMarks from '@civ-clone/ui-map/components/Map/TileMarks';
+import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';
+import {
+  tileIconsShown,
+  toggleTileIcons,
+} from '@civ-clone/ui-client/lib/tileIcons';
 import Cities from '@civ-clone/ui-map/components/Map/Cities';
 import { unitMarkerMode } from '@civ-clone/ui-map/components/Map/UnitMarker';
 import { playerCityOpener } from '@civ-clone/ui-hud/lib/cityOpeners';
@@ -1309,7 +1315,36 @@ expect(
 
 mapView.toggleYields();
 
+// The tiles' icons shown or hidden (`v`, or Options): the tiles a plugin marks drawn again on their layer, and the map
+//  drawn; nothing heard once the map's gone.
+const iconsRedrawn: { x: number; y: number }[][] = [],
+  marksLayer = withBanners.portal.getLayer(TileMarks)!,
+  // Seen, as a tile never seen has no marks.
+  seen = Object.assign(withBanners.world.tiles()[width + 1]!, {
+    terrain: { _: 'Grassland', features: [] },
+  }),
+  unmarkAll = tileMarks.register('test-icons', {
+    order: 1,
+    mark: ({ x, y }) =>
+      x === seen.x && y === seen.y ? { id: 'test', draw: () => {} } : null,
+  });
+
+marksLayer.update = (tiles) =>
+  void iconsRedrawn.push(tiles.map(({ x, y }) => ({ x, y })));
+toggleTileIcons();
+
+const iconsShown = [tileIconsShown(), iconsRedrawn.splice(0)];
+
 withBanners.dispose();
+toggleTileIcons();
+unmarkAll();
+seen.terrain = { _: 'Unknown', features: [] } as unknown as Tile['terrain'];
+
+expect(
+  'the tiles a plugin marks are drawn again as the icons are shown, and nothing once the map is gone',
+  [iconsShown, tileIconsShown(), iconsRedrawn],
+  [[true, [[{ x: seen.x, y: seen.y }]]], false, []]
+);
 applyInterface('classic', null);
 
 // The order the units and cities are drawn in (#97): Civ1's box cities over their units, as always; a pack whose

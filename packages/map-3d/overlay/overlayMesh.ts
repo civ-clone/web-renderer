@@ -8932,8 +8932,8 @@ const SPECIAL_REACH: { readonly [shape in SpecialLook['shape']]?: number } = {
   derrick: Math.SQRT1_2 * 0.11,
   // Its stained ground.
   seep: 0.115,
-  // Its bed of rock, and the tips of those that lean.
-  crystals: 0.115,
+  // The tips of those that lean out round it, past its bed of rock.
+  crystals: 0.06 + 0.035,
   // The palms round its pool and their crowns (their lean's `SPECIAL_LEAN`).
   oasis: 0.09 + 0.055,
   peat: 0.075 + Math.hypot(0.0375, 0.025),
@@ -11907,10 +11907,17 @@ export const layOverlay = (
       return;
     }
 
-    const [u, v, room] = layer.claimMost(
-      ...SPOTS.special(index),
-      SPECIAL_ROOMS
-    );
+    // On the land, where there's land for it: one that stands on it is drawn nowhere at sea, so on a square by the
+    //  shore it would be lost (a mark's, with no badge, #2112).
+    const atSea = look.shape === 'fish' || look.shape === 'whale',
+      [u, v, room] =
+        (atSea
+          ? null
+          : layer.claimMost(
+              ...SPOTS.special(index),
+              SPECIAL_ROOMS,
+              (u, v) => !inTheSea(layer.ground(u, v))
+            )) ?? layer.claimMost(...SPOTS.special(index), SPECIAL_ROOMS);
 
     special(layer, look, [u, v], room, index + 1, models);
   });

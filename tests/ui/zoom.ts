@@ -28,6 +28,7 @@ import GameOptions, {
   mapRows,
   unitSizeRow,
   gridRows,
+  tileIconRows,
   coloursRows,
   qualityRows,
   walkRows,
@@ -42,6 +43,11 @@ import {
   MAP_OPTION,
 } from '@civ-clone/ui-client/lib/map3dOptions';
 import GamePortal from '@civ-clone/ui-game/GamePortal';
+import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';
+import {
+  TILE_ICONS_OPTION,
+  toggleTileIcons,
+} from '@civ-clone/ui-client/lib/tileIcons';
 import { forgetMap3dHere } from '@civ-clone/ui-client/lib/map3dChoice';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import { scaleOfZoom } from '@civ-clone/ui-map/components/Portal';
@@ -831,6 +837,44 @@ const run = async (): Promise<void> => {
         'normal',
       ]
     );
+
+    // Whether every tile a plugin marks has its icon: only in a game that marks tiles, not as it comes, kept as it's
+    //  chosen, and its tick following `v` until Options is closed.
+    {
+      const before = tileIconRows().length,
+        unmark = tileMarks.register('test-icons', {
+          order: 1,
+          mark: () => null,
+        }),
+        stops: (() => void)[] = [],
+        box = tileIconRows((stop) => void stops.push(stop))[0]?.querySelector(
+          'input'
+        ) as HTMLInputElement,
+        first = [box.type, box.hasAttribute('checked')];
+
+      box.checked = true;
+      box.dispatchEvent(new Event('change'));
+
+      const chosen = options.get(TILE_ICONS_OPTION);
+
+      toggleTileIcons();
+
+      const followed = box.checked;
+
+      stops.forEach((stop) => stop());
+      toggleTileIcons();
+
+      const closed = box.checked;
+
+      options.set(TILE_ICONS_OPTION, false);
+      unmark();
+
+      expect(
+        'Options has whether every marked tile has its icon, in a game that marks tiles only: not at first, kept as chosen, following v while open',
+        [before, first, chosen, followed, closed, tileIconRows().length],
+        [0, ['checkbox', false], true, false, false, 0]
+      );
+    }
 
     // Whether the 3D map draws its grid's lines: only where the 3D map is chosen, not as it comes, and kept as it's chosen.
     const grid = gridRows(true),

@@ -831,8 +831,10 @@ export class MapView3D implements MapRenderer {
       deps.naturalWonderLooks ?? ((): undefined => undefined)
     );
     lookUpMarkedSpecials((tile) =>
-      (deps.tileMarks?.()?.(tile) ?? []).flatMap(({ special }) =>
-        special === undefined ? [] : [special]
+      (deps.tileMarks?.()?.(tile) ?? []).flatMap(({ special, sprite }) =>
+        special === undefined
+          ? []
+          : [{ special, insteadOf: sprite?.insteadOf ?? [] }]
       )
     );
     this.world = deps.world;
