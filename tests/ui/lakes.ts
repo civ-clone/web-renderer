@@ -29,7 +29,12 @@ import Water, {
   shoreFoam,
 } from '@civ-clone/ui-map-3d/water';
 import { ChunkMesh } from '@civ-clone/ui-map-3d/terrain/chunks';
-import { riverHidden, riverMaterial } from '@civ-clone/ui-map-3d/riverMaterial';
+import {
+  RIVER_WATER,
+  riverHidden,
+  riverMaterial,
+} from '@civ-clone/ui-map-3d/riverMaterial';
+import { glslNumber } from '@civ-clone/ui-map-3d/terrain/cover';
 import { TopologyId } from '@civ-clone/ui-protocol/topology';
 import generateWorld from '@civ-clone/ui-map-3d/debug/generateWorld';
 
@@ -505,17 +510,28 @@ ids.forEach((topologyId) => {
       ),
       // Not drawn where the sea's surface is, by the same texture, even standing a little over it (#1542).
       compiled.fragmentShader.includes(
-        'if (vRiverLand < 0.0 && riverSea.r < 0.0 && riverSea.g <= 0.01) discard;'
+        'if (vRiverLand < 0.0 && riverSea.r < 0.0) discard;'
       ),
       compiled.fragmentShader.includes('vRiverWorld.y <'),
       // All the sea's colour as the land under it comes down to the sea's level near where the sea's surface is drawn,
       //  read round it from the same texture, as well as by its level (#1542).
       compiled.fragmentShader.includes(
-        'riverNearSea += riverThere.g <= 0.01 ? 0.0625 * clamp(-riverThere.r / '
+        'riverNearSea += 0.0625 * clamp(-riverThere.r / '
       ),
       compiled.fragmentShader.includes(
-        'float riverSeaShare = max(vToSea, smoothstep(0.0, 0.5, riverNearSea) * (1.0 - smoothstep(0.0, '
+        'float riverSeaShare = max(min(vToSea, 1.0), smoothstep(0.0, 0.5, riverNearSea) * (1.0 - smoothstep(0.0, '
       ),
+      // A field's channel from the sea, more than all the sea's under its water, fades out there (#2155), smoothly,
+      //  drawn by its pixels' samples.
+      compiled.fragmentShader.includes(
+        `diffuseColor.a *= 1.0 - smoothstep(0.0, ${glslNumber(
+          RIVER_WATER.fade
+        )}, vToSea - 1.0);`
+      ) &&
+        compiled.fragmentShader.includes(
+          'if (diffuseColor.a < 0.02) discard;'
+        ) &&
+        river.alphaToCoverage,
       compiled.fragmentShader.includes('riverSeaShare * (1.0 - white)'),
       // Read round it only where the land under it is low enough to count.
       compiled.fragmentShader.includes(
@@ -531,6 +547,7 @@ ids.forEach((topologyId) => {
       true,
       true,
       false,
+      true,
       true,
       true,
       true,
@@ -593,19 +610,18 @@ ids.forEach((topologyId) => {
     land = tl;
 
   expect(
-    'a river’s water isn’t drawn over the sea’s surface past a gently shelving coast, standing over land a little under the sea’s level, nor where its level’s under the sea’s; but it is where the sea’s texture, filtered, reads under the sea’s level over land the triangles draw over it, and on land over the sea’s level or never seen',
+    'a river’s water isn’t drawn over the sea’s surface past a gently shelving coast, standing over land a little under the sea’s level, nor where its level’s under the sea’s; but it is where the sea’s texture, filtered, reads under the sea’s level over land the triangles draw over it, and on land over the sea’s level',
     [
       filtered < 0,
       // Over land 0.003 under the sea's level, its water lifted over the sea's: the wedge.
-      riverHidden(-0.003, -0.003, 0),
+      riverHidden(-0.003, -0.003),
       // Over land well under it, its water held at the sea's level.
-      riverHidden(-0.03, -0.03, 0),
+      riverHidden(-0.03, -0.03),
       // The mixed cell: the land's over the sea's level, so its water's drawn.
-      riverHidden(land, filtered, 0),
-      riverHidden(0.01, 0.01, 0),
-      riverHidden(-0.003, -0.003, 64),
+      riverHidden(land, filtered),
+      riverHidden(0.01, 0.01),
     ],
-    [true, true, true, false, false, false]
+    [true, true, true, false, false]
   );
 }
 

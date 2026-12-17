@@ -4,6 +4,8 @@
 //  (`deepAt`); the sky's in it, more at a low angle, as in the sea (`water.ts`); and as a mouth comes down to the sea's
 //  level, it's more and more the sea's colour, as each point's `toSea` says (`toSeaAt`), so the two meet without a
 //  seam: or a lake's, at a lake (`terrain/lakes.ts`), as the sea's surface reads it from the land's texture there.
+//  Past all of it the sea's (a `toSea` over 1, as only a field's channel from the sea has, under the sea's water), it
+//  fades out, by as much as it's over 1 (`RIVER_WATER.fade`), so it's gone into the sea's water rather than seen through it to its end.
 //  Where it falls steeply it breaks white, as each point's `foam` says (`foamAt`), in patches rather than a wash,
 //  nearly all white where it falls steepest, and rough there, as broken water's no mirror. It flows: its ripples and
 //  white water carried down its course (`FLOW`, `flowRivers`).
@@ -39,6 +41,9 @@ export const RIVER_WATER = {
   coast: 0.012,
   near: 0.3,
   under: 0.005,
+  // How much more than all the sea's a field's channel from the sea is (`toSea`) where it's faded out: a third of the
+  //  way to where it's hidden, as the shallows are so clear that more of it shows through them.
+  fade: 0.35,
 } as const;
 
 const WATER = RIVER_WATER.deep,
@@ -50,17 +55,15 @@ const WATER = RIVER_WATER.deep,
 
 /**
  * Whether a river's water over land `land` high, as the land's drawn there (`RibbonMesh#land`), is left undrawn, as the
- *  sea's surface is drawn there: the land's `height` and `unseen` as the sea's texture reads them there (`Water`), under
- *  the sea's level and seen, so the sea's surface is drawn; and the land under the water under it too. By the land, not
- *  the water's own height, which is lifted over it (`RIVER_LIFT`) and held at the sea's level, so past a gently
- *  shelving coast it stands over the sea's surface (#1542); and where the texture's filtering reads under the sea's
- *  level over land drawn over it, the sea's hidden under the land, so the water's drawn.
+ *  sea's surface is drawn there: the land's `height` as the sea's texture reads it there (`Water`), under the sea's
+ *  level, so the sea's surface is drawn; and the land under the water under it too. By the land, not the water's own
+ *  height, which is lifted over it (`RIVER_LIFT`) and held at the sea's level, so past a gently shelving coast it
+ *  stands over the sea's surface (#1542); and where the texture's filtering reads under the sea's level over land drawn
+ *  over it, the sea's hidden under the land, so the water's drawn. The shader reads `height` where the line of sight
+ *  through the water meets the sea's surface, not straight under it; this only says what it does with what it reads.
  */
-export const riverHidden = (
-  land: number,
-  height: number,
-  unseen: number
-): boolean => land < 0 && height < 0 && unseen <= 0.01;
+export const riverHidden = (land: number, height: number): boolean =>
+  land < 0 && height < 0;
 
 /**
  * How a river's water flows (#1365): its ripples and white water carried down its course, in world units a second
@@ -156,6 +159,8 @@ export const riverMaterial = (
     polygonOffset: true,
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
+    // Faded by its pixels' samples, where it fades out under the sea, still drawn with what's solid.
+    alphaToCoverage: true,
   });
 
   const flow: FlowUniforms = {
@@ -279,13 +284,17 @@ ${shader.fragmentShader
     `#include <clipping_planes_fragment>
   // None where the sea's surface is, where a mouth's water runs on down its channel past the coast: the sea's is there.
   //  Where the sea's surface is drawn, by the texture it's drawn by (\`water.ts\`), the land under it lower than the
-  //  sea's and seen, so no more than a sliver of the land's left between them, where the land's points and the
+  //  sea's, so no more than a sliver of the land's left between them, where the land's points and the
   //  texture's disagree on where the coast is; and where the land under the water's lower than the sea's too, as it's
   //  drawn, not by the water's own height, lifted over it, so it's not left standing over the sea's surface past a
   //  gently shelving coast, a wedge of it with straight edges, but is where the texture's filtering reads under the
-  //  sea's level over land drawn over it (\`riverHidden\`).
-  vec4 riverSea = texture2D(riverLakes, (vRiverWorld.xz / riverCell + 0.5) / riverSize);
-  if (vRiverLand < 0.0 && riverSea.r < 0.0 && riverSea.g <= 0.01) discard;`
+  //  sea's level over land drawn over it (\`riverHidden\`). Read where the line of sight through the water comes down
+  //  to the sea's surface, as that's the sea that would be seen in its place: the water's a little over the sea's, so
+  //  read straight under it, from out at sea the river's bed showed under its end, a dark line across the mouth.
+  vec3 riverSight = cameraPosition - vRiverWorld;
+  vec2 riverBeyond = vRiverWorld.xz - riverSight.xz * max(vRiverWorld.y, 0.0) / max(riverSight.y, 0.001);
+  vec4 riverSea = texture2D(riverLakes, (riverBeyond / riverCell + 0.5) / riverSize);
+  if (vRiverLand < 0.0 && riverSea.r < 0.0) discard;`
   )
   .replace(
     '#include <color_fragment>',
@@ -381,11 +390,11 @@ ${shader.fragmentShader
     )} : ${glslNumber(RIVER_WATER.near / 2)};
     vec4 riverThere = texture2D(riverLakes, ((vRiverWorld.xz + vec2(cos(riverAngle), sin(riverAngle)) * riverOff) /
       riverCell + 0.5) / riverSize);
-    riverNearSea += riverThere.g <= 0.01 ? 0.0625 * clamp(-riverThere.r / ${glslNumber(
+    riverNearSea += 0.0625 * clamp(-riverThere.r / ${glslNumber(
       RIVER_WATER.under
-    )}, 0.0, 1.0) : 0.0;
+    )}, 0.0, 1.0);
   }
-  float riverSeaShare = max(vToSea, smoothstep(0.0, 0.5, riverNearSea) * (1.0 - smoothstep(0.0, ${glslNumber(
+  float riverSeaShare = max(min(vToSea, 1.0), smoothstep(0.0, 0.5, riverNearSea) * (1.0 - smoothstep(0.0, ${glslNumber(
     RIVER_WATER.coast
   )}, vRiverLand)));
   outgoingLight = mix(outgoingLight, mix(riverInto, riverSky, skyShare), riverSeaShare * (1.0 - white));
@@ -394,6 +403,11 @@ ${shader.fragmentShader
   outgoingLight += riverSunColour * pow(max(riverHalfway.y, 0.0), ${glslNumber(
     GLINT.sharpness
   )}) * ${glslNumber(GLINT.strength)} * riverSeaShare * (1.0 - white);
+  // Faded out past all of it the sea's, under the sea's water; none of it drawn once it's all but gone.
+  diffuseColor.a *= 1.0 - smoothstep(0.0, ${glslNumber(
+    RIVER_WATER.fade
+  )}, vToSea - 1.0);
+  if (diffuseColor.a < 0.02) discard;
   #include <opaque_fragment>`
   )}`;
   };

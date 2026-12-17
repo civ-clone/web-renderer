@@ -2970,7 +2970,7 @@ ids.forEach((topologyId) => {
         cutAtEdge += outside < dry.height(pu + du, pv + dv) - 0.02 ? 1 : 0;
         under += inside < 0 ? 1 : 0;
 
-        if (Math.abs(inside - Math.max(0, outside)) > 1e-6) {
+        if (Math.abs(inside - outside) > 1e-6) {
           walls.push(`${corner}@${along}: ${inside} ${outside}`);
         }
       }
@@ -2985,8 +2985,8 @@ ids.forEach((topologyId) => {
 });
 
 // On each grid, a square never seen beside a river's mouth (#1393): a river square of low grassland beside it, and the
-//  sea beside both. The mouth's bed runs on under the sea, and its levels under the low land, but the land carried on
-//  into the square never seen is never under sea level, as no water's drawn over it.
+//  sea beside both. The mouth's bed runs on under the sea, and into the square never seen as it
+//  does beside it, so its water and the sea's run on under the cloud's soft edge with no wall of land between.
 ids.forEach((topologyId) => {
   const topology = topologyFor({ width, height, topologyId }),
     layout = groundLayoutFor({
@@ -3008,7 +3008,8 @@ ids.forEach((topologyId) => {
         .filter((sea) => around.has(key(sea)))
         .map((sea): [[number, number], [number, number]] => [river, sea])
     ),
-    under: string[] = [];
+    steps: string[] = [];
+  let low = 0;
 
   mouths.forEach(([river, sea]) => {
     const terrainAt = (x: number, y: number): string =>
@@ -3028,41 +3029,37 @@ ids.forEach((topologyId) => {
       [cu, cv] = layout.centre(...unseen),
       outline = layout.outline(...unseen);
 
-    outline.forEach(([au, av]) =>
-      [0, 0.02, 0.05, 0.1, 0.2, 0.4].forEach((share) => {
-        const pu = au + (cu - au) * share,
-          pv = av + (cv - av) * share,
-          { height: here, unseen: never } = relief.sample(pu, pv);
-
-        // Only in the square never seen: its corners are its neighbours'.
-        if (never && here < 0) {
-          under.push(`${key(river)} to ${key(sea)} at ${pu},${pv}: ${here}`);
-        }
-      })
-    );
-
     outline.forEach(([au, av], corner) => {
       const [bu, bv] = outline[(corner + 1) % outline.length]!;
 
       for (let step = 0; step < 20; step++) {
-        const pu = au + ((bu - au) * step) / 20,
-          pv = av + ((bv - av) * step) / 20,
-          { height: here, unseen: never } = relief.sample(
-            pu - (pu - cu) * 1e-7,
-            pv - (pv - cv) * 1e-7
-          );
+        const pu = au + ((bu - au) * (step + 0.5)) / 20,
+          pv = av + ((bv - av) * (step + 0.5)) / 20,
+          du = (pu - cu) * 1e-7,
+          dv = (pv - cv) * 1e-7,
+          here = relief.height(pu - du, pv - dv),
+          there = relief.height(pu + du, pv + dv);
 
-        if (never && here < 0) {
-          under.push(`${key(river)} to ${key(sea)} edge ${corner}: ${here}`);
+        low = Math.min(low, here);
+
+        if (Math.abs(here - there) > 1e-6) {
+          steps.push(
+            `${key(river)} to ${key(sea)} ${corner}: ${here} ${there}`
+          );
         }
       }
     });
   });
 
   expect(
-    `${topologyId}: beside a river's mouth, the land carried on into a square never seen is never under sea level`,
-    [mouths.length > 0, under.slice(0, 3)],
-    [true, []]
+    `${topologyId}: beside a river's mouth, its bed and the sea's floor carry on into a tile never seen, under sea level, with no step at their edge`,
+    // On staggered-iso, no edge of it is beside the sea here, only a corner.
+    [
+      mouths.length > 0,
+      steps.slice(0, 3),
+      topologyId === 'staggered-iso' || low < 0,
+    ],
+    [true, [], true]
   );
 });
 

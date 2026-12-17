@@ -295,19 +295,19 @@ export const BEND = 0.12;
 
 /**
  * Land never seen beside land seen (#1393): the seen land carries on under the cloud, as it's blended, rather than
- *  dropping to sea level at the edge as a wall. What stands over `ceiling` is brought down to it, under the cloud
- *  (`CLOUD_HEIGHT`, 0.18), smoothly from the edge, wholly by `within` from it (in world units), where the cloud's
- *  whole; and from `flatFrom` to `flat` it all comes down to sea level, as land seen nowhere near is. `flat` is under
- *  the nearest a square comes to one not beside it, on any grid (a hex's, 1/√3), so only squares beside land seen
- *  have any.
+ *  dropping to sea level at the edge as a wall, and so does the sea's floor, under its water. What stands over
+ *  `ceiling` is brought down to it, under the cloud (`CLOUD_HEIGHT`, 0.18), smoothly from the edge, wholly by `within`
+ *  from it (in world units), where the cloud's whole; and from `flatFrom` to `flat` it all comes down to sea level, as
+ *  land seen nowhere near is. `flat` is under the nearest a square comes to one not beside it, on any grid (a hex's,
+ *  1/√3), so only squares beside land seen have any.
  */
 export const UNDER_CLOUD = {
   ceiling: 0.14,
   within: 0.3,
   flatFrom: 0.4,
   flat: 0.55,
-  // Carried on at the sea's level or under it, it's dry, not wet as the shore; as wet as the land seen from this far
-  //  over it, and smoothly between.
+  // Carried on at the sea's level or under it, the land's dry, not wet as the shore; as wet as the land seen from this
+  //  far over it, and smoothly between.
   dry: 0.01,
 } as const;
 
@@ -519,18 +519,18 @@ export const dunesOf = (
 /**
  * A swamp's pools (#1366): a `pools` terrain's land dips as much as `depth` under its own level where noise of about
  *  `cell` across (a second, of `wobble` that, roughening its shores) is over `noise[0]`, all of it from `noise[1]`, so
- *  there's open water, a lake's (`terrain/lakes.ts`), in patches between the reeds. Fewer towards the swamp's edge: none
- *  where `share[0]` or less of the land round it is a `pools` terrain's, by the blend's weights, as at its edge with
- *  any other land, all of it from `share[1]`. Only on a `pools` terrain's own squares seen and not built on
+ *  there's open water, a lake's (`terrain/lakes.ts`), in patches between the reeds. Fewer towards the swamp's edge:
+ *  none where `share[0]` or less of the land round it is a `pools` terrain's, by the blend's weights, as at its edge
+ *  with any other land, all of it from `share[1]`. Only on a `pools` terrain's own squares seen and not built on
  *  (`ReliefSource#builtAt`): none on any other land, nor on one built on, so a city or a fort stands on dry land, nor
  *  on one never seen; rising from none at the edge of any such square beside it to all of it `dry` from it, so there's
- *  no step. None within `kept[0]` of the middle of a square of water, all of it from `kept[1]`, so a swamp's coast
- *  shelves gently into the sea's water or a lake's, its pools inland. And none within `level[0]` of a square's middle,
- *  all of it from `level[1]`, so a unit's stand (`STAND_REACH`, 0.2) is on dry land, past it by about a step of the
- *  land's mesh (0.125), as its triangles under the stand's rim reach that far. Each of these limits shrinks the pools
- *  towards it, raising the noise they need by up to `shrink`, which none reaches, rather than making them shallower, so
- *  even the smallest has a steep shore, not a scrap of water barely under the surface. Its water's wholly a lake's from
- *  `lake` of a pool, so even its shallowest edge is.
+ *  no step, and no pool's cut off at its tile's edge. None within `kept[0]` of the middle of a square of water, all of
+ *  it from `kept[1]`, so a swamp's coast shelves gently into the sea's water or a lake's, its pools inland. And none
+ *  within `level[0]` of a square's middle, all of it from `level[1]`, so a unit's stand (`STAND_REACH`, 0.2) is on dry
+ *  land, past it by about a step of the land's mesh (0.125), as its triangles under the stand's rim reach that far.
+ *  Each of these limits shrinks the pools towards it, raising the noise they need by up to `shrink`, more than any
+ *  reaches over `noise[0]`, rather than making them shallower, so even the smallest has a steep shore, not a scrap of
+ *  water barely under the surface. Its water's wholly a lake's from `lake` of a pool, so even its shallowest edge is.
  */
 export const POOLS = {
   cell: 0.6,
@@ -539,9 +539,9 @@ export const POOLS = {
   depth: 0.07,
   share: [0.3, 0.6],
   kept: [0.9, 1.15],
-  dry: 0.1,
-  shrink: 1.5,
-  level: [0.3, 0.45],
+  dry: 0.25,
+  shrink: 1,
+  level: [0.28, 0.42],
   lake: 0.08,
 } as const;
 
@@ -2814,7 +2814,8 @@ export const createRelief = ({
 
     // Never seen (`UNDER_CLOUD`): the land seen beside it carries on under the cloud, as it's blended, so there's no
     //  wall at the edge, brought under the cloud where it's whole, and to sea level further off; with no surface
-    //  there, as the cloud's. Never under sea level, as no water's drawn over it.
+    //  there, as the cloud's. The sea's floor carries on under the sea's level too, and the water over it, so there's
+    //  no edge to either where the cloud thins (#1725).
     if (ownSquare.unknown) {
       const under = smooth(0, UNDER_CLOUD.within, fromSeen),
         flat = smooth(UNDER_CLOUD.flatFrom, UNDER_CLOUD.flat, fromSeen),
@@ -2822,11 +2823,8 @@ export const createRelief = ({
 
       return {
         height:
-          Math.max(
-            0,
-            carried * (1 - under) +
-              Math.min(carried, UNDER_CLOUD.ceiling) * under
-          ) *
+          (carried * (1 - under) +
+            Math.min(carried, UNDER_CLOUD.ceiling) * under) *
           (1 - flat),
         colour:
           shades > 0
@@ -2848,8 +2846,8 @@ export const createRelief = ({
               )
             : SURFACES.map(() => 0),
         // As wet as the land seen at their edge, and less under the cloud as its surfaces are. Dry where it's the
-        //  sea's floor carried on, held at sea level (no higher than `UNDER_CLOUD.dry` before that): no water's over
-        //  it, and wet, it's a dark, shining band along the cloud's edge.
+        //  sea's floor carried on (from no higher than `UNDER_CLOUD.dry`): it's under water, but for where it comes up
+        //  to sea level further off, which, wet, would be a dark, shining band along the cloud's edge.
         shore:
           surfaced > 0
             ? (watered / surfaced) *
@@ -2893,10 +2891,9 @@ export const createRelief = ({
   const sample = (u: number, v: number): GroundSample => {
     const land = landAt(u, v);
 
-    // Never seen and at sea level, as all of it is but what's carried on from land seen beside it: as it is, as no
-    //  river cuts it under sea level. Carried on, the rivers there cut it as they cut the land seen, so there's no wall
-    //  at the edge there either.
-    if (land.unseen && land.height <= 0) {
+    // Never seen and at sea level, as all of it is but what's carried on from what's seen beside it: as it is. Carried
+    //  on, the rivers there cut it as they cut the land seen, so there's no wall at the edge there either.
+    if (land.unseen && land.height === 0) {
       return land;
     }
 
@@ -2922,7 +2919,7 @@ export const createRelief = ({
         land.height
       );
 
-      cut = Math.min(cut, land.unseen ? Math.max(0, height) : height);
+      cut = Math.min(cut, height);
       wet = Math.max(wet, wetness);
       sand = Math.max(sand, sandiness);
     });

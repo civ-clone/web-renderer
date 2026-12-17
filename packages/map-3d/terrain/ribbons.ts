@@ -214,8 +214,9 @@ export const cutAlong = (
  *  the land there (`RIVER_LIFT`, a river's water's), but never under `sea` (the sea's level, where its surface is) nor
  *  over `top`, and with `shade` there in `foam` (a river's white water, `foamAt`, unless said), `deep` there in `deep`
  *  (how far into the water it is, all the way unless said), `toSea` there in `toSea` (how much it's the sea's, none
- *  unless said) and `flow` there in `flow` (which way it flows, still unless said). Points in the same place are one
- *  point.
+ *  unless said) and `flow` there in `flow` (which way it flows, still unless said). It's drawn on under the sea's
+ *  water until the land's `under` the sea's level (`RibbonMesh#land`, that much higher than it is), none unless said.
+ *  Points in the same place are one point.
  */
 export const lay = (
   into: RibbonMesh,
@@ -229,14 +230,16 @@ export const lay = (
     deep = () => 1,
     toSea = () => 0,
     flow = () => STILL,
+    under = 0,
   }: {
-    lift?: number;
+    lift?: number | ((u: number, v: number) => number);
     sea?: number;
     top?: (u: number, v: number) => number;
     shade?: (u: number, v: number) => number;
     deep?: (u: number, v: number) => number;
     toSea?: (u: number, v: number) => number;
     flow?: (u: number, v: number) => readonly [number, number];
+    under?: number;
   } = {}
 ): void => {
   const { spacingU, spacingV } = ground,
@@ -250,13 +253,19 @@ export const lay = (
         index = into.positions.length / 3;
         into.positions.push(
           u,
-          Math.min(top(u, v), Math.max(sea, ground.at(u, v) + lift)),
+          Math.min(
+            top(u, v),
+            Math.max(
+              sea,
+              ground.at(u, v) + (typeof lift === 'number' ? lift : lift(u, v))
+            )
+          ),
           v
         );
         into.foam.push(shade(u, v));
         into.deep.push(deep(u, v));
         into.toSea.push(toSea(u, v));
-        into.land.push(ground.at(u, v));
+        into.land.push(ground.at(u, v) + under);
         into.flow.push(...flow(u, v));
         points.set(key, index);
       }

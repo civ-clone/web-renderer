@@ -237,8 +237,8 @@ export const naturalWonderOf = (
 
 /**
  * A game's plugin's tile improvement the map draws, as the page's `improvementLooks` say: its type name, the built-in
- *  landmark or shape it's drawn as and how much larger, and whether it clears its ground of woods and takes it from a city's
- *  houses and a Wonder.
+ *  landmark or shape it's drawn as and how much larger, and whether it clears its ground, all of it but for woods, in
+ *  which it clears a glade, and takes it from a city's houses and a Wonder.
  */
 export type PluginImprovement = {
   name: string;
@@ -370,10 +370,12 @@ export const takersOf = (tile: Pick<Tile, 'improvements'>): string[] => [
 export const takenBy = (tile: Pick<Tile, 'improvements'>): boolean =>
   takersOf(tile).length > 0;
 
-/** Whether `tile`'s ground is cleared of woods: by `CLEARED`, or a game's plugin's that says so (`#clears`). */
+/**
+ * Whether the whole of `tile`'s ground is cleared of woods, by `CLEARED`. A game's plugin's improvement that clears its
+ *  ground (`PluginImprovement#clears`) only clears a glade for itself, so a forest with one still looks like a forest.
+ */
 export const clearedBy = (tile: Pick<Tile, 'improvements'>): boolean =>
-  CLEARED.some((name) => has(tile, name)) ||
-  pluginImprovementsOf(tile).some(({ clears }) => clears);
+  CLEARED.some((name) => has(tile, name));
 
 /** Ground cleared of what grows there: fields, a fortress, an airbase. A pond's not on it either (`Land`). */
 export const CLEARED = ['Irrigation', 'Farmland', 'Fortress', 'Airbase'];
@@ -548,9 +550,9 @@ export const overlayFor = (
       ]),
       hut: tile.goodyHut !== null && tile.goodyHut !== undefined,
       terrain: tile.terrain?._ ?? 'Unknown',
-      // Nothing grows where a Wonder stands, or a natural wonder.
+      // Nothing grows where a natural wonder stands, nor a Wonder, but for woods, which stand round its glade.
       vegetation:
-        wonder === null &&
+        (wonder === null || woodsOf(tile) !== null) &&
         natural === null &&
         growthOf(tile.terrain?._ ?? 'Unknown') !== null,
       woods: [],
@@ -563,7 +565,7 @@ export const overlayFor = (
       ...(wall === null ? {} : { wall }),
       ...(aqueduct === null ? {} : { aqueduct }),
     },
-    own = wonder === null ? woodsOf(tile) : null,
+    own = woodsOf(tile),
     // A game's plugin's improvements on it, built in the era of the city beside it, if one says.
     plugins = pluginImprovementsOf(tile),
     besideCity = neighbours.find(
@@ -751,10 +753,7 @@ export const overlayFor = (
 
   if (own !== null) {
     overlay.woods = neighbours
-      .filter(
-        (neighbour) =>
-          neighbour.wonder !== true && woodsOf(neighbour.tile) === own
-      )
+      .filter((neighbour) => woodsOf(neighbour.tile) === own)
       .map(({ offset }) => offset);
   }
 
