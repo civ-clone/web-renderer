@@ -1036,17 +1036,21 @@ if (scenario === 'classes') {
     // --- civ.one's own build -----------------------------------------------------------------------------------------
 
     expect(
-      'civ.one has Natural Wonders, Promotions and Religion, each offered for every set, with the glue that waits on each',
+      'civ.one has Culture, Natural Wonders, Promotions and Religion, each offered for every set, with the glue that waits on each',
       [
         pluginSets.addOns.map(({ id, sets }) => [id, sets]),
         pluginSets.also.map(({ name, when }) => [name, when]),
       ],
       [
-        ['natural-wonders', 'promotions', 'religion'].map((id) => [
+        ['culture', 'natural-wonders', 'promotions', 'religion'].map((id) => [
           id,
           ['civ1', 'civ1-enhanced', 'civ2', 'civ2-enhanced'],
         ]),
         [
+          [
+            '@civ-clone/culture-religion',
+            ['@civ-clone/culture', '@civ-clone/religion'],
+          ],
           [
             '@civ-clone/natural-wonders-civ1-earth',
             ['@civ-clone/natural-wonders', '@civ-clone/civ1-earth-generator'],
@@ -1069,6 +1073,21 @@ if (scenario === 'classes') {
           ],
         ],
       ]
+    );
+    // Who holds each tile is saved and sent only where this is loaded, and listing the add-on doesn't show that it is.
+    expect(
+      'Culture brings core-territory into a game, and no set has it without an add-on',
+      [
+        pluginSets.addOns
+          .find(({ id }) => id === 'culture')
+          ?.plugins.includes('@civ-clone/core-territory'),
+        pluginSets.sets
+          .filter(({ plugins }) =>
+            plugins.includes('@civ-clone/core-territory')
+          )
+          .map(({ id }) => id),
+      ],
+      [true, []]
     );
     expect(
       'so each of its sets is played as itself',
