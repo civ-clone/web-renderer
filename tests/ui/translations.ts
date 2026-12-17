@@ -1076,6 +1076,44 @@ const expect = (description: string, actual: string, expected: string) => {
     "Choose production in Xi'an"
   );
 
+  // A number keeps its separators beside a value called `unit`, which i18next's own `number` gave to
+  //  `Intl.NumberFormat` as an option, and left the number as it was when it threw.
+  expect(
+    'Diplomat.bribe.body (separators)',
+    withoutYieldMarks(
+      t('Diplomat.bribe.body', {
+        nation: 'Roman',
+        unit: 'Knight',
+        cost: 1260,
+        gold: 12369,
+        lng: 'en',
+      })
+    ),
+    'Roman Knight will desert for 1,260 coins. Our treasury currently contains 12,369 coins.'
+  );
+  i18next.addResources('en', 'default', { 'Test.number': '{{a, number}}' });
+  expect(
+    'number, in a language with an underscore',
+    t('Test.number', { a: 1260, lng: 'en_GB' }),
+    '1,260'
+  );
+  i18next.addResources('en', 'default', {
+    'Test.number-options':
+      '{{a, number(style: percent; maximumFractionDigits: 0)}} {{b, number(signDisplay: exceptZero)}} {{c, number(useGrouping: false)}} {{d, number(minimumFractionDigits: 0; maximumFractionDigits: 2)}}',
+  });
+  expect(
+    'number, with the options the texts use',
+    t('Test.number-options', {
+      a: 0.256,
+      b: 5,
+      c: 1234,
+      d: 1.239,
+      unit: 'Knight',
+      lng: 'en',
+    }),
+    '26% +5 1234 1.24'
+  );
+
   if (failures.length) {
     console.error(`FAIL translations\n  ${failures.join('\n  ')}`);
 
