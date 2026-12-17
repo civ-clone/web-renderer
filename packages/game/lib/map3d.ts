@@ -306,11 +306,13 @@ export const forgetMap3D = (): void => {
 export const yieldIconFrom =
   (tileset: () => TilesetDescriptor) =>
   (name: string): CanvasImageSource | null => {
-    const set = tileset(),
-      word = set.yields?.names[name];
+    const set = tileset();
 
-    if (word !== undefined) {
-      const path = expandName(set.yields!.sprite, { yield: word });
+    if (set.yields !== undefined) {
+      // One the pack has no word for, a game's plugin's, goes by its own name, as on the 2D map.
+      const path = expandName(set.yields.sprite, {
+        yield: set.yields.names[name] ?? name.toLowerCase(),
+      });
 
       if (hasPreloadedImage(path, set)) {
         return getPreloadedImage(path, set);

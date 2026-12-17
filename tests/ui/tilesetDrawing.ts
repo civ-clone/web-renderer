@@ -725,12 +725,24 @@ expect(
       marks(civ1, marked({ deposit: 'iron', features: ['Coal'] })),
       marks(civ1, marked({ deposit: 'iron', goodyHut: true })),
       marks(civ1, marked({ features: ['Iron'] })),
+      // A feature the pack draws as terrain (Civ2's River) is no special, so the sprite is drawn over it.
+      marks(
+        {
+          ...civ1,
+          families: {
+            ...civ1.families,
+            terrain: { ...civ1.families.terrain, features: ['River'] },
+          },
+        },
+        marked({ deposit: 'iron', features: ['River'] })
+      ),
     ],
     [
       [['terrain/depositiron@0,0'], 0],
       [['terrain/coal@0,0'], 1],
       [['map/hut@0,0'], 1],
       [['terrain/iron@0,0'], 0],
+      [['terrain/depositiron@0,0'], 0],
     ]
   );
 
@@ -3112,13 +3124,9 @@ expect(
 
   setSprites(
     new Map(
-      [1, 2].map((n) => [
-        `./assets/land/${word}/v${n}.png`,
-        new FakeImage(
-          `land/${word}/v${n}`,
-          1,
-          1
-        ) as unknown as CanvasImageSource,
+      [`${word}/v1`, `${word}/v2`, 'mark'].map((name) => [
+        `./assets/land/${name}.png`,
+        new FakeImage(`land/${name}`, 1, 1) as unknown as CanvasImageSource,
       ])
     )
   );
@@ -3208,6 +3216,33 @@ expect(
     ],
     [true, true, 3]
   );
+  // A plugin's mark drawn over the tile takes the flavour's place, as a special does.
+  {
+    const unmark = tileMarks.register('test-flavour', {
+        order: 1,
+        mark: () => ({
+          id: 'mark',
+          draw: () => undefined,
+          sprite: { name: 'land/mark' },
+        }),
+      }),
+      marked = full.map(({ at }) => {
+        const [x, y] = at.split(',').map(Number);
+
+        return terrainOf(varied, x!, y!);
+      });
+
+    unmark();
+
+    expect(
+      "a tile a plugin's mark is drawn over has no flavour picture under it",
+      marked.filter((sprites) =>
+        sprites.some((sprite) => /flavour/.test(sprite))
+      ).length,
+      0
+    );
+  }
+
   // On a city's map a square is a copy at the small map's coordinates, carrying where it is in the world.
   const copyOf = (x: number, y: number): string[] => {
     const tile = world.get(x, y),

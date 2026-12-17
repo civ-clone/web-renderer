@@ -454,8 +454,8 @@ Built so far:
   over the land and the yields and under the units and cities, on the 3D map among the yields' tokens, under the units'
   markers. One that fails is logged once and left out. A look may also name a `sprite`, `{name, insteadOf}`: on the 2D
   map in a pack that has it (`terrain/depositiron`, which the plugin brings through `pluginArt`), the mark is drawn over
-  the whole tile as the pack's specials are, with the land, in the city screen too, and in place of the specials
-  `insteadOf` names. With a hut or any other special on the tile it's the badge, so neither covers the other.
+  the whole tile as the pack's specials are, with the land, in place of the specials `insteadOf` names. With a hut or any other special on the tile it's the badge, so neither covers the other. The city screen's map shows
+  marks as the map does.
 - **Reports.** Each report's Game menu label, group (`reports` or `reference`) and key is `reportEntries` in
   `@civ-clone/ui-client/lib/reportEntries`; what opens it is `reportOpeners` in `@civ-clone/ui-reports/components/reports`,
   the built-in ones through the interface's `reports` slot. `registerReport(scope, id, {label, group, key, open})` adds
@@ -496,7 +496,7 @@ Built so far:
   size, never as nothing. `Registry.onChange` is what tells the store. An entry's `anchors` says where things go on its
   sprites, such as the player's shield on a unit in Civ2's pack, `{ 'units/missionary': { shield: { x: 42, y: 12 } } }`:
   without one the unit has no shield there. A plugin's yield icon for Civ2's pack goes by the yield's name in lower
-  case: `icons/small/faith` (10 by 10) on the map, and `city/faith` (14 by 14) in the screens. On the 3D map, a plugin's unit is drawn from
+  case on the map, `icons/small/faith` (10 by 10), and by its `yieldKinds` `icon` in the screens, `city/faith` (14 by 14). On the 3D map, a plugin's unit is drawn from
   the built-in figures' parts it names through `unitLooks` (`packages/map/lib/unitLooks.ts`), which the page hands the 3D map's script, or by its kind. A plugin's tile improvement, one the 2D map doesn't draw by its tileset's own families, is drawn from the pack's sprite
   `improvements/<name>` (its class name in lower case, such as `improvements/holysite`), which the plugin brings the
   same way, a tile's size, as a mine's is: it's drawn at the square, with no anchor. Nothing is drawn on a pack without one.

@@ -241,8 +241,8 @@ export const drawnSpriteImage = (name: string): CanvasImageSource | null => {
 
 /**
  * Where the art has the interface's sprite `name`: the game's own art (`gameInterfaceArt`) when that names it and it
- *  has been imported; otherwise, in such a game, a plugin's brought for it under that name, civ.one's own art (`ownInterfaceArt`) when that has it loaded; and
- *  otherwise the theme's (`interfaceArt`), whether or not it has it.
+ *  has been imported; otherwise, in such a game, one a plugin brings for the set under that name, or civ.one's own art
+ *  (`ownInterfaceArt`) when that has it loaded; and otherwise the theme's (`interfaceArt`), whether or not it has it.
  */
 const artSprite = (name: string): InterfaceSprite => {
   const theme = interfaceArt(),

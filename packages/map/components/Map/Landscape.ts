@@ -492,7 +492,7 @@ export class Landscape extends TerrainAbstract {
       this.drawFamily(terrain, matched, values, offsetX, offsetY);
     }
 
-    // Flavour is left off a square with a special or a hut, which are what a player looks for there.
+    // Flavour is left off a tile with a special, a hut or a plugin's mark, which are what a player looks for there.
     const flavour =
       joined &&
       terrain.flavour !== undefined &&
@@ -500,7 +500,8 @@ export class Landscape extends TerrainAbstract {
       (tile.terrain.features ?? []).every(({ _ }) =>
         terrain.features?.includes(_)
       ) &&
-      squareHash(...this.positionOf(tile), 3) < terrain.flavour.chance
+      squareHash(...this.positionOf(tile), 3) < terrain.flavour.chance &&
+      tileMarksDrawn(tile, this.tileset()).sprite === null
         ? this.pictureOf(tile, name, terrain.flavour, 4, false)
         : 0;
 

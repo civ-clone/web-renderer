@@ -41,7 +41,7 @@ export const spriteAnchors = (tileset: TilesetDescriptor): SpriteAnchors =>
 
 /**
  * Where `anchor` is on `tileset`'s sprite `sprite`, in native px from its top-left corner: the point itself, or the
- * sprite's anchor of that name, the pack's own or, on a sprite a game's plugin brings, the plugin's. `null` when the
+ * sprite's anchor of that name, the pack's own or, where it has none, one a game's plugin gives. `null` when the
  * sprite has no anchor of that name, so that what goes there is left out rather than drawn somewhere it isn't.
  */
 export const resolveAnchor = (

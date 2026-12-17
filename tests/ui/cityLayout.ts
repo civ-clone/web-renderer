@@ -59,6 +59,9 @@ import {
   cityMapUnusable,
   cityTileActions,
 } from '@civ-clone/ui-city/components/lib/cityMapTiles';
+import TileMarks from '@civ-clone/ui-map/components/Map/TileMarks';
+import { pluginArt } from '@civ-clone/ui-assets/lib/pluginArt';
+import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';
 import CityMapShade from '@civ-clone/ui-map/components/Map/CityMapShade';
 import yieldMark, { withoutYieldMarks } from '@civ-clone/ui-protocol/yieldMark';
 import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
@@ -2379,6 +2382,69 @@ const run = async (): Promise<void> => {
         ],
         [0, 21, false, false]
       );
+
+      // What a game's plugins mark the tiles with is on the city's map too, and a plugin's art that arrives after the map
+      //  is drawn has it drawn again, once.
+      {
+        const markScope = new GameScope();
+        let layers: unknown[] = [],
+          arrive: (sprite: CanvasImageSource) => void = () => undefined,
+          builds = 0;
+
+        markScope.register(tileMarks, 'fixtureMark', {
+          order: 1,
+          mark: () => null,
+        });
+        markScope.register(pluginArt, 'fixtureMarkArt', {
+          packs: ['civ2'],
+          sprites: {
+            'terrain/fixturemark': () =>
+              new Promise((resolve) => {
+                arrive = resolve;
+              }),
+          },
+        });
+
+        const mapOf = (): void => {
+          renderMap(isoPortal, held, transport, false, (...args) => {
+            layers = args.slice(4);
+
+            const cityPortal = makeIsoPortal(...args),
+              build = cityPortal.build.bind(cityPortal);
+
+            cityPortal.build = (tiles) => {
+              builds++;
+              build(tiles);
+            };
+
+            return cityPortal;
+          });
+        };
+
+        mapOf();
+
+        const before = builds;
+
+        // Its loader is called once the registry's change has been taken up.
+        await Promise.resolve();
+        arrive(document.createElement('canvas'));
+        await assetStore.pluginArtReady;
+        await Promise.resolve();
+
+        const after = builds;
+
+        mapOf();
+        await assetStore.pluginArtReady;
+        await Promise.resolve();
+
+        expect(
+          "a city's map has a game's plugins' marks, and is drawn again as their art arrives, but not with it there already",
+          [layers.includes(TileMarks), before, after, builds],
+          [true, 1, 2, 3]
+        );
+        markScope.dispose();
+        await assetStore.pluginArtReady;
+      }
 
       const scope = new GameScope(),
         ran: string[] = [];
