@@ -35,12 +35,19 @@ const expect = (description: string, actual: unknown, expected: unknown) => {
 // The footer is put in order once the window has finished building: a tick later.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const press = (target: EventTarget, key: string): KeyboardEvent => {
+const press = (
+    target: EventTarget,
+    key: string,
+    repeat = false
+  ): KeyboardEvent => {
     const event = new KeyboardEvent('keydown', {
       bubbles: true,
       cancelable: true,
       key,
     });
+
+    // Set by hand, as linkedom's events don't take it.
+    Object.defineProperty(event, 'repeat', { value: repeat });
 
     target.dispatchEvent(event);
 
@@ -212,6 +219,43 @@ const run = async (): Promise<void> => {
     );
 
     window.close();
+  }
+
+  // A key held from the button that opened it repeats on the button it focuses: nothing is confirmed unread.
+  for (const mode of ['classic', 'modern'] as const) {
+    applyInterface(mode, null);
+
+    let confirmed = 0;
+
+    const window = new ConfirmationWindow('Retire', 'Sure?', () => confirmed++);
+    await settle();
+
+    const primary = window.element().querySelector('.btn-primary')!,
+      quiet = window.element().querySelector('.btn-quiet')!,
+      held = [
+        press(primary, 'Enter', true),
+        press(primary, ' ', true),
+        press(quiet, 'Enter', true),
+        press(quiet, ' ', true),
+      ];
+
+    expect(
+      `${mode}: a held key neither confirms nor closes a confirmation, nor is left for the browser to click with`,
+      [
+        confirmed,
+        window.element().isConnected,
+        held.every((event) => event.defaultPrevented),
+      ],
+      [0, true, true]
+    );
+
+    press(primary, 'Enter');
+
+    expect(
+      `${mode}: Enter pressed on it confirms once, and closes it`,
+      [confirmed, window.element().isConnected],
+      [1, false]
+    );
   }
 
   {
