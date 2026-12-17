@@ -2888,13 +2888,14 @@ export class MapView3D implements MapRenderer {
 
   // The borders (`borders.ts`, #1975) laid again where they may have moved: on the squares whose owner changed and those
   //  beside them, across an edge or a corner, those taken that may have been seen or lost to sight since (one with no
-  //  band, or one no longer seen), and those whose land changed;
-  //  everywhere, for a world replaced. Then drawn, all as one. A game without territory goes no further than reading
-  //  the cities on the squares taken.
+  //  band, or one no longer seen), and those whose land changed, with those beside them (land further off moves too
+  //  little to see). Not everywhere for a world replaced, as it is each time a square's newly seen: every square seen or
+  //  lost to sight since is among those whose land changed, and laying them all again took most of a second late in a
+  //  game. Then drawn, all as one. A game without territory goes no further than reading the cities on the squares
+  //  taken.
   #bordersChanged(
     squares: readonly (readonly [number, number])[],
-    reshaped: readonly (readonly [number, number])[],
-    replaced: boolean
+    reshaped: readonly (readonly [number, number])[]
   ): void {
     this.#territories ??= new Territories(this.world);
 
@@ -2905,26 +2906,17 @@ export class MapView3D implements MapRenderer {
       return;
     }
 
-    const again = replaced
-      ? [
-          ...territories.owned(),
-          ...[...this.#borderBands.keys()].map((key) => {
-            const [x, y] = key.split(',').map(Number) as [number, number];
-
-            return { x, y };
-          }),
-        ]
-      : [
-          ...territories.around(changed),
-          ...squares
-            .filter(
-              ([x, y]) =>
-                !this.#borderBands.has(`${x},${y}`) ||
-                this.world.get(x, y).terrain._ === 'Unknown'
-            )
-            .map(([x, y]) => ({ x, y })),
-          ...reshaped.map(([x, y]) => ({ x, y })),
-        ];
+    const again = [
+      ...territories.around(changed),
+      ...squares
+        .filter(
+          ([x, y]) =>
+            !this.#borderBands.has(`${x},${y}`) ||
+            this.world.get(x, y).terrain._ === 'Unknown'
+        )
+        .map(([x, y]) => ({ x, y })),
+      ...reshaped.map(([x, y]) => ({ x, y })),
+    ];
 
     if (again.length === 0) {
       return;
@@ -4677,7 +4669,7 @@ export class MapView3D implements MapRenderer {
       }
     });
     this.#yieldsChanged(squares, reshaped);
-    this.#bordersChanged(squares, reshaped, replaced);
+    this.#bordersChanged(squares, reshaped);
 
     // Where the cities stand, worked out again where the land under them may have changed: a world sent again with a
     //  square newly seen says which, as for the yields.
@@ -5084,7 +5076,7 @@ export class MapView3D implements MapRenderer {
 
     this.#yieldsChanged([], reshaped);
     this.#bannersReshaped(reshaped);
-    this.#bordersChanged([], reshaped, false);
+    this.#bordersChanged([], reshaped);
   }
 
   // Where the cities' banners stand, and the land they're hidden behind (`#bannerGround`), read again where the land's

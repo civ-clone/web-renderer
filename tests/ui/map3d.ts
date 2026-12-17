@@ -7232,6 +7232,186 @@ chooseMapTileset('square', '');
     );
   }
 
+  // A square newly seen makes the world's list of tiles longer, as a world replaced is. Only the borders that moved are
+  //  laid again: one far off isn't, as laying them all took most of a second late in a game. Those whose land the square
+  //  moved are, so they come out as a view that starts with it seen lays them; and one held on a square no longer seen,
+  //  though it's not released, is taken away.
+  {
+    const size = 16,
+      owner = {
+        id: 'Player-2',
+        civilization: {
+          attributes: [{ name: 'colors', value: ['#0000ff', '#000000'] }],
+        },
+      },
+      mountain = [8, 8] as const,
+      far = [1, 1] as const,
+      heldAt = (x: number, y: number) =>
+        (x === far[0] && y === far[1]) ||
+        (Math.max(Math.abs(x - mountain[0]), Math.abs(y - mountain[1])) <= 3 &&
+          (x !== mountain[0] || y !== mountain[1])),
+      grown = Array.from({ length: size * size }, (_, index) => {
+        const [x, y] = [index % size, Math.floor(index / size)];
+
+        return {
+          ...tiles[0]!,
+          id: `Grown-${x}-${y}`,
+          x,
+          y,
+          terrain: {
+            _: x === mountain[0] && y === mountain[1] ? 'Mountains' : 'Forest',
+            features: [],
+          },
+          isLand: true,
+          isWater: false,
+          isCoast: false,
+          city: null,
+          goodyHut: null,
+          improvements: [],
+          units: [],
+          yields: [],
+          ...(heldAt(x, y) ? { holder: owner } : {}),
+        } as unknown as Tile;
+      }),
+      seenNext = grown[mountain[1] * size + mountain[0]]!,
+      viewOf = (
+        seen: Tile[],
+        setBorders: (mesh: BorderMesh | null) => void
+      ): MapView3D =>
+        new MapView3D(
+          {
+            activateUnit: () => {},
+            art: {
+              id: () => 'art',
+              nativeTileSize: () => ({ width: 16, height: 16 }),
+              scale: () => 1,
+              zoom: () => 1,
+            },
+            cameraDistance: { get: () => null, set: () => {} },
+            cityOpener: { opens: () => false, open: () => {} },
+            coveredBy: [],
+            lockVerticalEdges: false,
+            mapCanvas: ownCanvas,
+            minimapCanvas: null,
+            playerId: 'Player-1',
+            squares: {
+              click: () => {},
+              prompt: () => ({ close: () => {} }),
+              menu: () => {},
+              menuOnRightClick: () => false,
+              menuOpen: () => false,
+              tooltip: () => false,
+              endTooltip: () => {},
+            },
+            transport,
+            world: new World({
+              id: 'PlayerWorld-2',
+              width: size,
+              height: size,
+              tiles: seen,
+            } as unknown as WorldData),
+          },
+          () => ({ ...fakeStage(), setBorders })
+        ),
+      // Each of the borders' points: where it is, its colour, and how high, in an order of its own.
+      pointsOf = (mesh: BorderMesh | null): number[][] =>
+        Array.from({ length: (mesh?.positions.length ?? 0) / 3 }, (_, at) => [
+          mesh!.positions[at * 3]!,
+          mesh!.positions[at * 3 + 2]!,
+          ...mesh!.colours.slice(at * 4, at * 4 + 4),
+          mesh!.positions[at * 3 + 1]!,
+        ]).sort(
+          (a, b) =>
+            a
+              .map((value, at) => value - b[at]!)
+              .find((difference) => difference !== 0) ?? 0
+        ),
+      // The squares whose outline's been asked for since last cleared, and those asked for by when the borders were
+      //  last given, as laying one asks for its square's.
+      asked = new Set<string>(),
+      laid = { mesh: null as BorderMesh | null, asked: new Set<string>() },
+      fresh = { mesh: null as BorderMesh | null },
+      before = grown.filter((tile) => tile !== seenNext),
+      revealed = viewOf(before, (mesh) => {
+        laid.mesh = mesh;
+        laid.asked = new Set(asked);
+      }),
+      { layout } = revealed.land(),
+      outline = layout.outline;
+
+    Object.assign(layout, {
+      outline: (x: number, y: number) => {
+        asked.add(`${x},${y}`);
+
+        return outline.call(layout, x, y);
+      },
+    });
+
+    const take = (view: MapView3D, tile: Tile): void => {
+      view.queueTile(tile);
+      view.releaseTiles();
+      runFrames();
+    };
+
+    take(revealed, before[0]!);
+
+    const first = pointsOf(laid.mesh),
+      farFirst = laid.asked.has(far.join());
+
+    // Seen, and the same list longer, as a patch has it.
+    asked.clear();
+    before.push(seenNext);
+    revealed.world.setTiles(before, true);
+    take(revealed, seenNext);
+
+    const after = pointsOf(laid.mesh),
+      askedFar = laid.asked.has(far.join()),
+      askedBeside = laid.asked.has(`${mountain[0] + 1},${mountain[1]}`);
+
+    // The far one lost to sight with the whole world sent again, and another square released.
+    const lost = before.filter(({ x, y }) => x !== far[0] || y !== far[1]);
+
+    revealed.world.setTiles(lost, true);
+    take(revealed, lost[0]!);
+
+    const without = pointsOf(laid.mesh),
+      whole = viewOf(grown, (mesh) => void (fresh.mesh = mesh));
+
+    take(whole, grown[0]!);
+
+    const expected = pointsOf(fresh.mesh),
+      // A list of another length matches nowhere.
+      furthest = (from: number[][], to: number[][]): number =>
+        from.length !== to.length
+          ? Infinity
+          : Math.max(
+              ...from.map((point, at) =>
+                Math.max(
+                  ...point.map((value, each) =>
+                    Math.abs(value - to[at]![each]!)
+                  )
+                )
+              )
+            );
+
+    expect(
+      'a mountain newly seen: the borders whose land it moved laid again, as a view that starts with it seen has them, and one far off left as it was; that one taken away once it’s lost to sight',
+      [
+        farFirst,
+        askedFar,
+        askedBeside,
+        furthest(first, expected) > 0.01,
+        furthest(after, expected) < 0.002,
+        without.length < after.length &&
+          without.every(([u]) => u! > far[0] + 1.5),
+      ],
+      [true, false, true, true, true, true]
+    );
+
+    revealed.dispose();
+    whole.dispose();
+  }
+
   // With less motion, a battle on a square the player hasn't seen, and one whose defender the page doesn't have there:
   //  neither lit, as neither would be fought.
   {
