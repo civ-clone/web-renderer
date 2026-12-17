@@ -1355,7 +1355,7 @@ packages:
     resolution: {integrity: sha512-bkiq5FO8oRz3OBUOMwnfbCmymsaxSQL8/kGQsIF4sRw1Et4VkfRKp5EmsicRr/6WyLF7DWjcviUWEUi4J7CRTQ==}
 
   '@civ-clone/base-city-improvement-monument@https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792#path:/packages/base-city-improvement-monument':
-    resolution: {gitHosted: true, integrity: sha512-+id9pVMW2WwgXOQ95cFXw6oFMU2c9O/d4n1BeAwxr0s+x0tnSG0jVMkRm1x93Cse+rwJZqh785Mj2PWvhQr7Og==, tarball: https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792}
+    resolution: {gitHosted: true, path: /packages/base-city-improvement-monument, tarball: https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/core-city-improvement': ^0.1.9
@@ -2834,7 +2834,7 @@ packages:
     resolution: {integrity: sha512-JsUTjvLkZVe3n5nDNUZodhcdkGDbdV1A6Bx7REQYxN0nxGJe1zpmce17/mrDxbNkI1V3iM3vdnqUGfe21mSQ3g==}
 
   '@civ-clone/base-wonder-culture@https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792#path:/packages/base-wonder-culture':
-    resolution: {gitHosted: true, integrity: sha512-+id9pVMW2WwgXOQ95cFXw6oFMU2c9O/d4n1BeAwxr0s+x0tnSG0jVMkRm1x93Cse+rwJZqh785Mj2PWvhQr7Og==, tarball: https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792}
+    resolution: {gitHosted: true, path: /packages/base-wonder-culture, tarball: https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/core-wonder': ^0.1.5
@@ -2918,7 +2918,7 @@ packages:
     resolution: {integrity: sha512-b2FCny6sBnQxqA7FtuuUiyME3hEj/abCck++Gp+5BPCIZu8gKGX9i/HXULWodRxke+7mWlw4oqiwMKzxcEsm3Q==}
 
   '@civ-clone/base-yield-culture@https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792#path:/packages/base-yield-culture':
-    resolution: {gitHosted: true, integrity: sha512-+id9pVMW2WwgXOQ95cFXw6oFMU2c9O/d4n1BeAwxr0s+x0tnSG0jVMkRm1x93Cse+rwJZqh785Mj2PWvhQr7Og==, tarball: https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792}
+    resolution: {gitHosted: true, path: /packages/base-yield-culture, tarball: https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/core-city': ^0.1.27
@@ -3348,7 +3348,7 @@ packages:
     resolution: {integrity: sha512-hH628izE7wofU8vMeSuHhgipevwz7+M5zTNZyPJzTg53fk5Zf10/2IqjFnSby1L1lBB52hllicd5ksEkOWVuPQ==}
 
   '@civ-clone/culture-religion@https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792#path:/packages/culture-religion':
-    resolution: {gitHosted: true, integrity: sha512-+id9pVMW2WwgXOQ95cFXw6oFMU2c9O/d4n1BeAwxr0s+x0tnSG0jVMkRm1x93Cse+rwJZqh785Mj2PWvhQr7Og==, tarball: https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792}
+    resolution: {gitHosted: true, path: /packages/culture-religion, tarball: https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/base-city-improvement-temple': ^0.1.0
@@ -3364,7 +3364,7 @@ packages:
       '@civ-clone/religion': ^0.1.6
 
   '@civ-clone/culture@https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792#path:/packages/culture':
-    resolution: {gitHosted: true, integrity: sha512-+id9pVMW2WwgXOQ95cFXw6oFMU2c9O/d4n1BeAwxr0s+x0tnSG0jVMkRm1x93Cse+rwJZqh785Mj2PWvhQr7Og==, tarball: https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792}
+    resolution: {gitHosted: true, path: /packages/culture, tarball: https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/base-city-improvement-cathedral': ^0.1.0
@@ -3635,7 +3635,7 @@ packages:
     version: 0.1.5
 
   '@civ-clone/ui-culture@https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792#path:/packages/ui-culture':
-    resolution: {gitHosted: true, integrity: sha512-+id9pVMW2WwgXOQ95cFXw6oFMU2c9O/d4n1BeAwxr0s+x0tnSG0jVMkRm1x93Cse+rwJZqh785Mj2PWvhQr7Og==, tarball: https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792}
+    resolution: {gitHosted: true, path: /packages/ui-culture, tarball: https://codeload.github.com/civ-clone/plugin-culture/tar.gz/59096d37bc712acb8a87765b32b0d1b6938ae792}
     version: 0.1.0
     peerDependencies:
       '@civ-clone/base-city-improvement-monument': ^0.1.0
