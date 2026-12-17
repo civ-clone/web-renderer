@@ -2319,7 +2319,8 @@ const run = async (): Promise<void> => {
         }),
         // A rival's city two tiles off, whose territory takes in one tile of the ring, and one of the player's own
         //  that takes in another.
-        [rivalTile, siblingTile] = ring,
+        //  And one a rival holds through a city the player hasn't found, which only the tile says (`Tile.holder`).
+        [rivalTile, siblingTile, unseenTile] = ring,
         rivalCity = cityData('City-Rival', 'Nineveh', {
           player: rival,
           territory: [rivalTile],
@@ -2335,6 +2336,8 @@ const run = async (): Promise<void> => {
               ? { ...tile, city: rivalCity }
               : tile.x === 0 && tile.y === height - 1
               ? { ...tile, city: siblingCity }
+              : tile.x === unseenTile!.x && tile.y === unseenTile!.y
+              ? { ...tile, holder: rival }
               : tile
           ),
         },
@@ -2528,8 +2531,10 @@ const run = async (): Promise<void> => {
         byWorld = new Map(outside.map((button) => [worldOf(button), button])),
         rivalButton = byWorld.get(`${rivalTile!.x},${rivalTile!.y}`)!,
         siblingButton = byWorld.get(`${siblingTile!.x},${siblingTile!.y}`)!,
+        unseenButton = byWorld.get(`${unseenTile!.x},${unseenTile!.y}`)!,
         other = outside.find(
-          (button) => button !== rivalButton && button !== siblingButton
+          (button) =>
+            ![rivalButton, siblingButton, unseenButton].includes(button)
         )!;
 
       expect(
@@ -2549,6 +2554,7 @@ const run = async (): Promise<void> => {
           [
             rivalButton.dataset.holder,
             siblingButton.dataset.holder,
+            unseenButton.dataset.holder,
             other.dataset.holder,
           ],
           rivalButton.title,
@@ -2556,9 +2562,10 @@ const run = async (): Promise<void> => {
           other.title,
           other.getAttribute('aria-label'),
           siblingButton.getAttribute('aria-label'),
+          unseenButton.getAttribute('aria-label'),
         ],
         [
-          ['rival', 'sibling', 'none'],
+          ['rival', 'sibling', 'rivalUnseen', 'none'],
           "Buy for 60 Gold: it's a rival's",
           'disabled',
           'Buy for 50 Gold',
@@ -2568,6 +2575,9 @@ const run = async (): Promise<void> => {
           `${
             siblingButton.getAttribute('aria-label')!.split(',')[0]
           }, held by Kish, another of your cities. Yields nothing. Buy for 50 Gold`,
+          `${
+            unseenButton.getAttribute('aria-label')!.split(',')[0]
+          }, held by a rival's city you haven't found. Yields nothing. Buy for 50 Gold`,
         ]
       );
 

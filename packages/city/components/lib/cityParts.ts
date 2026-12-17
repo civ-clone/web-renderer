@@ -274,13 +274,15 @@ const squareState = (
 
 /**
  * Who holds a tile shown beyond the city's own (#1976), by the city whose territory takes it in: this city, another
- *  of its player's, a rival's, or no one.
+ *  of its player's, a rival's, one of a rival's the player hasn't found (`Tile.holder` alone says so), or no one.
  */
-export type TileHolder = 'city' | 'sibling' | 'rival' | 'none';
+export type TileHolder = 'city' | 'sibling' | 'rival' | 'rivalUnseen' | 'none';
 
-const holderOf = (holder: CityData | null, city: CityData): TileHolder =>
+const holderOf = ({ holder, tile }: BeyondTile, city: CityData): TileHolder =>
   holder === null
-    ? 'none'
+    ? tile.holder && tile.holder.id !== city.player.id
+      ? 'rivalUnseen'
+      : 'none'
     : holder.id === city.id
     ? 'city'
     : holder.player.id === city.player.id
@@ -293,11 +295,13 @@ const HOLDER_TINT: { [holder in TileHolder]: number } = {
   city: 0.4,
   none: 0,
   rival: 0.4,
+  rivalUnseen: 0.4,
   sibling: 0.15,
 };
 
 // What the tiles beyond the city's own are, by their ids: who holds each, the city holding it too where one does.
-type Beyond = Map<string, { holder: CityData | null; tile: PlayerTile }>;
+type BeyondTile = { holder: CityData | null; tile: PlayerTile };
+type Beyond = Map<string, BeyondTile>;
 
 const beyondOf = (city: CityData, tiles: PlayerTile[]): Beyond => {
   const holders =
@@ -314,17 +318,13 @@ const beyondOf = (city: CityData, tiles: PlayerTile[]): Beyond => {
 };
 
 // A tile beyond the city's own in words (#1976): what it is, who holds it, and what it yields.
-const beyondLabel = (
-  tile: PlayerTile,
-  holder: CityData | null,
-  city: CityData
-): string =>
+const beyondLabel = (beyond: BeyondTile, city: CityData): string =>
   plain('CitySquares.beyond', {
-    tile: tileName(tile),
-    held: plain(`CitySquares.held.${holderOf(holder, city)}`, {
-      city: holder?.name ?? '',
+    tile: tileName(beyond.tile),
+    held: plain(`CitySquares.held.${holderOf(beyond, city)}`, {
+      city: beyond.holder?.name ?? '',
     }),
-    yields: yieldWords(tile, city),
+    yields: yieldWords(beyond.tile, city),
   });
 
 // What a tile is, in words: its terrain and its features.
@@ -620,13 +620,13 @@ const squareButtons = <Placed extends { id: string; x: number; y: number }>(
       label = withoutYieldMarks(
         outside === null
           ? squareLabel(tile, city, unusable)
-          : beyondLabel(tile, outside.holder, city)
+          : beyondLabel(outside, city)
       ),
       // One of its own a plugin says it can't work (#1976): a click doesn't work it.
       workable = button.dataset.state !== 'unusable';
 
     if (outside !== null) {
-      button.dataset.holder = holderOf(outside.holder, city);
+      button.dataset.holder = holderOf(outside, city);
     }
 
     // A tile beyond the city's own, or one it can't work, that a click does nothing for, now: still reached by the
@@ -1037,14 +1037,15 @@ export const renderMap = (
     const tints = new Map<string, string>();
 
     localBeyond.forEach((local) => {
-      const { holder } = beyond.get(local.id)!;
+      const held = beyond.get(local.id)!,
+        player = held.holder?.player ?? held.tile.holder ?? null;
 
-      if (holder !== null) {
+      if (player !== null) {
         tints.set(
           `${local.x},${local.y}`,
           withOpacity(
-            playerColours(holder.player)[0]!,
-            HOLDER_TINT[holderOf(holder, city)]
+            playerColours(player)[0]!,
+            HOLDER_TINT[holderOf(held, city)]
           )
         );
       }

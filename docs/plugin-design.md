@@ -554,11 +554,12 @@ Built so far:
 - **Square tooltip rows.** A plugin adds rows to the tooltip over a map square (#1992), such as who holds it, through
   `squareTooltipRows` in `@civ-clone/ui-hud/components/Map/squareTooltipRows`: an `order`, and
   `rows(tile, playerId, context)` giving the rows, each a label and a value (text or a node), for the square as the page
-  last saw it, or none. `context.holder()` is the city whose `territory` takes the square in, the one its borders are
-  drawn from, or none; it's worked out only if asked, once for the tooltip. The rows follow the square's own, on both
-  maps, where the interface has square tooltips (the modern one) and the player hasn't turned them off. A square never
-  seen has no tooltip, so `rows` isn't asked about one. One that fails is logged once, until the entries change, and
-  left out.
+  last saw it, or none. `context.holder()` is the city whose `territory` takes the square in, or none, or none the
+  player knows of; it's worked out only if asked, once for the tooltip. `tile.holder` is the player holding the square,
+  whether or not the player looking knows the city, where the plugin's data sends it, and what the borders are drawn
+  from. The rows follow the square's own, on both maps, where the interface has square tooltips (the modern one) and the
+  player hasn't turned them off. A square never seen has no tooltip, so `rows` isn't asked about one. One that fails is
+  logged once, until the entries change, and left out.
 - **The city map's tiles (#1976).** A plugin has the city screen's map show tiles beyond the city's own, such as
   the ring its borders could still grow into, through `cityMapExtents` in
   `@civ-clone/ui-city/components/lib/cityMapTiles`: an `order`, and `tiles(city)` giving them by where they are in

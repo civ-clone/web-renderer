@@ -7,7 +7,8 @@ export type SquareTooltipRow = [label: TooltipText, value: TooltipText];
 
 /**
  * What a provider can ask about the square, worked out only if it asks: `holder()` is the city whose territory
- *  (`City.territory`) takes in the square, as the page knows the cities, the one its borders are drawn from, or none.
+ *  (`City.territory`) takes in the square, as the page knows the cities, or none. Who holds it, whether or not the
+ *  city is known, is the square's own `holder`.
  */
 export type SquareTooltipContext = {
   holder(): City | null;

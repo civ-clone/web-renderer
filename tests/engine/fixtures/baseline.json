@@ -114,11 +114,11 @@
       "randomCalls": 8600,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1302,
+        "total": 1305,
         "byType": {
           "Action": 14,
           "Action #2": 8,
-          "Action #3": 57,
+          "Action #3": 60,
           "ActionPerformed": 1,
           "Activate": 3,
           "Active": 3,
@@ -432,11 +432,11 @@
       "randomCalls": 8630,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1302,
+        "total": 1305,
         "byType": {
           "Action": 14,
           "Action #2": 8,
-          "Action #3": 57,
+          "Action #3": 60,
           "ActionPerformed": 1,
           "Activate": 3,
           "Active": 3,
@@ -970,11 +970,11 @@
       "randomCalls": 8836,
       "mathRandomCalls": 0,
       "rules": {
-        "total": 1302,
+        "total": 1305,
         "byType": {
           "Action": 14,
           "Action #2": 8,
-          "Action #3": 57,
+          "Action #3": 60,
           "ActionPerformed": 1,
           "Activate": 3,
           "Active": 3,

@@ -166,6 +166,98 @@ const keys = (squares: { x: number; y: number }[]): string[] =>
   expect('no holder without territory', squareHolder(plain, 2, 2), null);
 }
 
+// Who a tile itself says holds it (`Tile.holder`): a rival's borders are drawn with their city not known, what it says
+//  comes before what a city last seen claims, and a tile that says nothing is read from the cities as ever.
+{
+  const { world, at, found } = worldOf('square'),
+    hold = (x: number, y: number, holder: unknown) =>
+      Object.assign(at(x, y), { holder });
+
+  hold(4, 4, blue);
+  hold(5, 4, blue);
+
+  const territories = new Territories(world),
+    first = keys(territories.update([])),
+    unknownCity = [
+      territories.any(),
+      territories.ownerOf(4, 4)?.id,
+      territories.borders(4, 4),
+      territories.holderOf(4, 4),
+      squareHolder(world, 4, 4),
+      keys(territories.owned()),
+    ];
+
+  expect(
+    "a rival's borders are drawn from their tiles, with no city known",
+    [first, unknownCity],
+    [
+      ['4,4', '5,4'],
+      [
+        true,
+        'Player-2',
+        world
+          .topology()
+          .edgeDirections()
+          .filter((way) => way !== 'e'),
+        null,
+        null,
+        ['4,4', '5,4'],
+      ],
+    ]
+  );
+
+  // Grown by a tile, and given up, as each is sent again; the same holder sent again changes nothing.
+  hold(6, 4, blue);
+  hold(5, 4, { ...blue });
+
+  const grown = keys(
+    territories.update([
+      { x: 5, y: 4 },
+      { x: 6, y: 4 },
+    ])
+  );
+
+  hold(6, 4, null);
+
+  expect(
+    'a tile taken, then given up, is what changed',
+    [grown, keys(territories.update([{ x: 6, y: 4 }]))],
+    [['6,4'], ['6,4']]
+  );
+
+  // The city found: it's the holder's. One of another player's that last claimed the tile isn't.
+  found(3, 4, red, [
+    [3, 4],
+    [4, 4],
+  ]);
+  hold(3, 4, red);
+  territories.update([{ x: 3, y: 4 }]);
+
+  const stale = [territories.ownerOf(4, 4)?.id, territories.holderOf(4, 4)];
+
+  found(5, 4, blue, [
+    [5, 4],
+    [4, 4],
+  ]);
+  territories.update([{ x: 5, y: 4 }]);
+
+  expect(
+    "the tile's own word comes before a city's, and the city holding it is its holder's",
+    [stale, territories.holderOf(4, 4), territories.holderOf(3, 4)],
+    [['Player-2', null], { x: 5, y: 4 }, { x: 3, y: 4 }]
+  );
+
+  // All given up: nothing's held.
+  const { world: none, at: where } = worldOf('square'),
+    empty = new Territories(none);
+
+  Object.assign(where(1, 1), { holder: blue });
+  empty.update([]);
+  Object.assign(where(1, 1), { holder: null });
+  empty.update([{ x: 1, y: 1 }]);
+  expect('with the last tile given up, no tile is held', empty.any(), false);
+}
+
 // Two players side by side on each grid: red's city at 2,2 holds it and the square east of it, blue's the square east
 //  of that. A border runs along every edge of red's land but the one between its two squares, and on blue's square
 //  along every edge; none on a square no one holds.
