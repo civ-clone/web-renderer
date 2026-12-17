@@ -13,6 +13,11 @@ export type ReportEntry = {
   group: 'reports' | 'reference';
   /** The key that opens it, as `mappedKey` gives it (`F1`), or none. */
   key?: string;
+  /**
+   * Whether it's of the world rather than of one civilization, as the Wonders of the World is. Any other is one civilization's, and isn't
+   *  offered while the whole map is watched, which is nobody's game.
+   */
+  everyones?: boolean;
 };
 
 const groups = ['reports', 'reference'],
@@ -55,7 +60,8 @@ const groups = ['reports', 'reference'],
 export const reportEntries = new Registry<ReportEntry>(
   'report',
   (entry, id): void => {
-    const { label, group, key } = (entry ?? {}) as Partial<ReportEntry>;
+    const { label, group, key, everyones } = (entry ??
+      {}) as Partial<ReportEntry>;
 
     if (typeof label !== 'string' || label === '') {
       throw new TypeError(`${id}'s label must be a translation key.`);
@@ -67,6 +73,10 @@ export const reportEntries = new Registry<ReportEntry>(
           group
         )}.`
       );
+    }
+
+    if (everyones !== undefined && typeof everyones !== 'boolean') {
+      throw new TypeError(`${id}'s everyones must be true or false.`);
     }
 
     if (key === undefined) {
@@ -112,7 +122,12 @@ export const reportEntries = new Registry<ReportEntry>(
     ['civilizationScore', 'GameMenu.civilization-score'],
   ] as [GameCommand, string][]
 ).forEach(([id, label]) =>
-  reportEntries.register(id, { label, group: 'reports', key: gameKeys[id] })
+  reportEntries.register(id, {
+    label,
+    group: 'reports',
+    key: gameKeys[id],
+    everyones: id === 'wondersReport' || id === 'topCities',
+  })
 );
 
 // Civ1 opened its Civilopedia from the menu alone (#183): its key is ours.
@@ -120,6 +135,7 @@ reportEntries.register('civilopedia', {
   label: 'GameMenu.civilopedia',
   group: 'reference',
   key: gameKeys.civilopedia,
+  everyones: true,
 });
 
 addKeyLister('report', () =>

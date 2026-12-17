@@ -1,5 +1,8 @@
 import { Element, s } from '@dom111/element';
-import { openReport } from '@civ-clone/ui-reports/components/reports';
+import {
+  closeWithView,
+  openReport,
+} from '@civ-clone/ui-reports/components/reports';
 import reportEntries, {
   ReportEntry,
 } from '@civ-clone/ui-client/lib/reportEntries';
@@ -29,6 +32,7 @@ export class GameMenu extends Element {
   #transport: Transport;
   #cheatsEnabled: boolean;
   #cheats: () => GameMenuItem[];
+  #nobodys: () => boolean;
 
   constructor(
     element: HTMLElement,
@@ -44,7 +48,9 @@ export class GameMenu extends Element {
     cheatsEnabled: boolean = false,
     findCity: () => void = (): void => {},
     // The cheat items, while `cheatsEnabled`: the game's debug code brings them, worked out each time the menu opens.
-    cheats: () => GameMenuItem[] = (): GameMenuItem[] => []
+    cheats: () => GameMenuItem[] = (): GameMenuItem[] => [],
+    // Whether the whole map is being watched, which is nobody's game: no civilization's own reports then.
+    nobodys: () => boolean = (): boolean => false
   ) {
     super(element);
 
@@ -56,6 +62,7 @@ export class GameMenu extends Element {
     this.#transport = transport;
     this.#cheatsEnabled = cheatsEnabled;
     this.#cheats = cheats;
+    this.#nobodys = nobodys;
   }
 
   // For the rest of this session: the menu is rebuilt each time it opens, so
@@ -176,7 +183,8 @@ export class GameMenu extends Element {
       reports: GameMenuItem[] = [
         ...this.#registered('reports'),
         // Our spaceship, once there is one (M2e): under Civ2's rules the Launch orb comes only once it can go.
-        ...(this.#getPlayer().spaceship === null ||
+        ...(this.#nobodys() ||
+        this.#getPlayer().spaceship === null ||
         this.#getPlayer().spaceship === undefined
           ? []
           : [
@@ -190,11 +198,13 @@ export class GameMenu extends Element {
                     return;
                   }
 
-                  openSpaceshipWindow(
-                    player.spaceship,
-                    this.#transport,
-                    [...player.actions, ...player.mandatoryActions].some(
-                      ({ _ }) => _ === 'LaunchSpaceship'
+                  closeWithView(
+                    openSpaceshipWindow(
+                      player.spaceship,
+                      this.#transport,
+                      [...player.actions, ...player.mandatoryActions].some(
+                        ({ _ }) => _ === 'LaunchSpaceship'
+                      )
                     )
                   );
                 },
@@ -228,7 +238,10 @@ export class GameMenu extends Element {
   #registered(group: ReportEntry['group']): GameMenuItem[] {
     return reportEntries
       .entries()
-      .filter(([, entry]) => entry.group === group)
+      .filter(
+        ([, { everyones, group: listedIn }]) =>
+          listedIn === group && (everyones === true || !this.#nobodys())
+      )
       .map(([id, { label, key }]) => ({
         label: t(label),
         key: key ?? null,

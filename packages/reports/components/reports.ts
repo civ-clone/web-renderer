@@ -85,8 +85,8 @@ export type ReportContext = {
   transport: Transport;
 };
 
-/** Opens a report. */
-export type ReportOpener = (context: ReportContext) => unknown;
+/** Opens a report, and gives its window, to close when a watcher changes the view, or null where it has none. */
+export type ReportOpener = (context: ReportContext) => Window | null;
 
 /**
  * What opens each report, by its id (#166): `reportEntries` (`@civ-clone/ui-client/lib/reportEntries`) has its name,
@@ -144,6 +144,24 @@ export const reportOpeners = new Registry<ReportOpener>(
   ] as [string, ReportOpener][]
 ).forEach(([id, opener]) => reportOpeners.register(id, opener));
 
+// The open windows that tell of the game as one view has it.
+const viewWindows = new Set<Window>();
+
+/** Has `window`, which tells of the game as the page's view has it, close when a watcher changes the view. */
+export const closeWithView = (window: Window): void => {
+  viewWindows.add(window);
+  window.element().addEventListener('close', () => viewWindows.delete(window), {
+    once: true,
+  });
+};
+
+/**
+ * Closes the windows `closeWithView` was given, as the view changes: many were worked out for the view before, as they
+ *  opened, and would go on telling of it (#2145).
+ */
+export const closeViewWindows = (): void =>
+  [...viewWindows].forEach((window) => window.close());
+
 /**
  * Opens the report `id`, as its key and its menu item do. One that fails to open is logged, and opens nothing: a
  *  plugin's report mustn't stop the key or the menu answering.
@@ -158,7 +176,16 @@ export const openReport = (id: string, context: ReportContext): void => {
   }
 
   try {
-    opener(context);
+    const window = opener(context),
+      entry = reportEntries.get(id);
+
+    // The Civilopedia is the same in every view.
+    if (
+      window instanceof Window &&
+      !(entry?.group === 'reference' && entry.everyones)
+    ) {
+      closeWithView(window);
+    }
   } catch (error) {
     console.error(`The ${id} report couldn't be opened:`, error);
   }

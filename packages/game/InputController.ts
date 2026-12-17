@@ -3,7 +3,9 @@ import { GameData, Unit } from '@civ-clone/ui-protocol/types';
 import { emit, off, on } from '@dom111/element';
 import { t } from 'i18next';
 import { openReport } from '@civ-clone/ui-reports/components/reports';
-import { reportForKey } from '@civ-clone/ui-client/lib/reportEntries';
+import reportEntries, {
+  reportForKey,
+} from '@civ-clone/ui-client/lib/reportEntries';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import MapRenderer from '@civ-clone/ui-map/MapRenderer';
 import Transport from '@civ-clone/ui-client/Transport';
@@ -89,6 +91,8 @@ export type InputControllerDeps = {
     | 'turnBy'
     | 'zoomBy'
   >;
+  // Whether the whole map is being watched, which is nobody's game: no civilization's own reports then.
+  nobodys?: () => boolean;
   notificationBar: { show(text: string): void };
   // The map as the reports (F1 to F8) hold it.
   portal: MapPortal;
@@ -174,12 +178,15 @@ export class InputController {
     const report = reportForKey(key);
 
     if (report !== null && !modalWindow) {
-      openReport(report, {
-        player: data().player,
-        portal: this.#deps.portal,
-        transport,
-      });
+      if (reportEntries.get(report)?.everyones || !this.#deps.nobodys?.()) {
+        openReport(report, {
+          player: data().player,
+          portal: this.#deps.portal,
+          transport,
+        });
+      }
 
+      // Opened or not: F5 would reload the page.
       event.preventDefault();
     }
 
