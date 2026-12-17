@@ -236,11 +236,12 @@ const wrapping = new Water({ ...ground, wrapsV: true }, new Color('#9fb3c4')),
     material.uniforms['extentV']?.value ?? material.uniforms['extent']?.value.y,
     material.uniforms['wrapsV']!.value,
   ],
-  // Each shader leaves out what's past the poles of a world that doesn't wrap over them.
-  stopsAtThePoles = (shader: string): boolean =>
-    /if \(!wrapsV && \(vWorld\.z < 0\.0 \|\| vWorld\.z > extent(V|\.y)\)\) \{\s*discard;/.test(
-      shader
-    );
+  // Each shader leaves out what's past the poles of a world that doesn't wrap over them: by the point it stands over,
+  //  or for the cloud, where the line of sight through it comes down to the ground.
+  stopsAtThePoles = (shader: string, at = 'vWorld\\.z'): boolean =>
+    new RegExp(
+      `if \\(!wrapsV && \\(${at} < 0\\.0 \\|\\| ${at} > extent(V|\\.y)\\)\\) \\{\\s*discard;`
+    ).test(shader);
 
 expect(
   'the sea and the cloud know how far the ground runs down and whether it wraps there, and are drawn only on it where it doesn’t',
@@ -250,7 +251,9 @@ expect(
     uniformsOf(clouds.mesh.material),
     uniformsOf(wrappingClouds.mesh.material),
     stopsAtThePoles(water.mesh.material.fragmentShader),
-    stopsAtThePoles(clouds.mesh.material.fragmentShader),
+    stopsAtThePoles(clouds.mesh.material.fragmentShader, 'point\\.y') &&
+      clouds.mesh.material.fragmentShader.indexOf('vec2 point =') <
+        clouds.mesh.material.fragmentShader.indexOf('point.y < 0.0'),
   ],
   [[4, false], [4, true], [4, false], [4, true], true, true]
 );

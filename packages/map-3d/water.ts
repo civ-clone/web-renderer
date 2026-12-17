@@ -914,15 +914,16 @@ float unseenAt(vec2 point) {
 }
 
 void main() {
-  // Past the poles of a world that doesn't wrap over them: no cloud, as there's nothing to have seen.
-  if (!wrapsV && (vWorld.z < 0.0 || vWorld.z > extent.y)) {
-    discard;
-  }
-
   // Over what's never been seen as it looks from here: where the line of sight through the cloud comes down to the
   //  ground, not straight under it, so however low the camera is, it lies over all that's never been seen and no more.
   vec3 sight = cameraPosition - vWorld;
   vec2 point = vWorld.xz - sight.xz * vWorld.y / max(sight.y, 0.001);
+
+  // Past the poles of a world that doesn't wrap over them, where the line of sight comes down: no cloud, as there's
+  //  nothing to have seen.
+  if (!wrapsV && (point.y < 0.0 || point.y > extent.y)) {
+    discard;
+  }
 
   // Its billows, in three sizes; the largest carries its edge in and out too, so it doesn't follow the tiles'.
   vec2 broad = max(vec2(1.0), floor(extent * ${glslNumber(
