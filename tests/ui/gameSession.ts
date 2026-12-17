@@ -1243,6 +1243,36 @@ const run = async (): Promise<void> => {
     0
   );
 
+  // A civilization watched destroyed (#1854): the worker tells of it, and then changes the view itself.
+  const loss = (): void =>
+      deliver('gameNotification', { bubble: true, key: 'CityLost', data: {} }),
+    state = (players: string[], watched: string): ObserverState => ({
+      players: players.map((id) => ({
+        id,
+        civilization: 'Egyptian',
+        leader: null,
+      })),
+      view: { kind: 'players', playerIds: [watched] },
+      paused: false,
+    });
+
+  loss();
+  // Another has come into the game in their place meanwhile, with the view not yet changed.
+  deliver('observer', state(['Player-2', 'Player-3'], 'Player-1'));
+  deliver('observer', state(['Player-2', 'Player-3'], 'Player-2'));
+  deliver('gameData', makeMap(3));
+
+  expect(
+    'a view changed because the civilization watched is destroyed keeps the news of it',
+    noticesShown(),
+    1
+  );
+
+  deliver('observer', state(['Player-2', 'Player-3'], 'Player-3'));
+  deliver('gameData', makeMap(3));
+
+  expect('and the watcher changing it clears them again', noticesShown(), 0);
+
   // How a city opens (#613): a player's own from the page's data, a watcher's by asking the worker for it, when it is
   //  a civilisation watched's, or any city of the whole map.
   const portalFor = (playerId: string): Portal =>

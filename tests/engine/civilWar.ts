@@ -52,9 +52,9 @@ import { readFileSync, writeFileSync } from 'fs';
 import { registerClasses } from '@civ-clone/core-save-game/registerClasses';
 import { restoreGame } from '@civ-clone/ui-worker-client/loadGame';
 import { save } from '@civ-clone/core-save-game/save';
+import { saveFile } from './lib/saveFile';
 
-const mode = process.argv.includes('--load') ? 'load' : 'save';
-const file = process.argv[process.argv.indexOf(`--${mode}`) + 1]!;
+const { mode, file } = saveFile();
 const name = `civilWar${mode === 'load' ? ' (loaded)' : ''}`;
 
 const OTHERS = ['One', 'Two', 'Three', 'Four'];

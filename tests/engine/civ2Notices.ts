@@ -30,6 +30,7 @@ import { War } from '@civ-clone/library-diplomacy/Declarations';
 import BuildingComplete from '@civ-clone/core-city-build/Rules/BulidingComplete';
 import { ManhattanProject } from '@civ-clone/civ2-wonder/Wonders';
 import { setWorkerRules } from '@civ-clone/ui-worker-client/workerRules';
+import { embassyWith } from '@civ-clone/ui-worker-client/Client/View';
 import { stubView } from './lib/view';
 import UnknownPlayer from '@civ-clone/ui-worker-client/UnknownObjects/Player';
 
@@ -77,11 +78,16 @@ const run = async (): Promise<void> => {
     stranger = player(new Aztec()),
     interactionRegistry = new InteractionRegistry(),
     ruleRegistry = new RuleRegistry(),
-    table = notifications({ interactionRegistry, ruleRegistry }),
+    table = notifications,
     ctx = {
       player: () => us,
       view: stubView(() => us),
       hasMet: (other: Player) => other !== stranger,
+      hasEmbassy: (other: Player) =>
+        embassyWith(us, other, {
+          interactions: interactionRegistry,
+          rules: ruleRegistry,
+        } as any),
     } as unknown as NotificationContext,
     // What the page reads: the notice as sent (other players as the client sends them, by civilization alone),
     //  rebuilt and translated.

@@ -4,7 +4,7 @@ import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
 import Tile from '@civ-clone/core-world/Tile';
 import World from '@civ-clone/core-world/World';
-import { View, ViewDependencies } from './Client/View';
+import { View, ViewDependencies, embassyWith } from './Client/View';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import hasMet from './lib/hasMet';
 import playerStandIn from './lib/playerStandIn';
@@ -51,12 +51,15 @@ const payloads = (
 };
 
 // The other members, each with the view's world in place of its own, so that no member's world goes out twice
-//  (#328); made once each.
+//  (#328), and without their actions, which nobody watching can take; made once each.
 const memberStandIns = (members: Player[], playerWorld: PlayerWorld) => {
   const standIns = new Map<Player, Player>(
     members.map((member) => [
       member,
-      playerStandIn(member, { data: { world: () => playerWorld } }),
+      playerStandIn(member, {
+        data: { world: () => playerWorld },
+        omit: omittedActions,
+      }),
     ])
   );
 
@@ -108,6 +111,9 @@ export const unionView = (
       hasSeen: (tile) => playerWorld.includes(tile),
       hasMet: (other) =>
         members.some((member) => hasMet(member, other, dependencies)),
+      // Any of theirs.
+      hasEmbassy: (other) =>
+        members.some((member) => embassyWith(member, other, dependencies)),
     },
     dispose: () => engine.off('player:visibility-changed', seen),
   };
@@ -145,6 +151,7 @@ export const worldView = (
       member: (player) => player,
       hasSeen: () => true,
       hasMet: () => true,
+      hasEmbassy: () => true,
     },
     dispose: () => {},
   };

@@ -80,7 +80,12 @@ export const makeDataFilter =
 
       // An owner other than the primary goes as the view has it (#613): with the view's world, not its own.
       if (object !== view().primary()) {
-        return view().member(object);
+        const member = view().member(object),
+          filtered = localFilter(member);
+
+        // A caller's own stand-in stands, as a notice's does, which mustn't carry the view's world with it. Not a ref,
+        //  though: the page is sent a member only with what they have, so it may not hold them.
+        return filtered?.['#ref'] === undefined ? filtered : member;
       }
     }
 

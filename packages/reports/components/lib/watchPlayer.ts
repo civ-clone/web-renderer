@@ -1,4 +1,4 @@
-import { GameData, Player } from '@civ-clone/ui-protocol/types';
+import { City, GameData, Player } from '@civ-clone/ui-protocol/types';
 import DataChanges, { instance } from '@civ-clone/ui-client/lib/DataChanges';
 
 /** The ids, besides the player's own, that a window shows of the player. */
@@ -8,9 +8,12 @@ export type PlayerIds = (player: Player) => Iterable<string>;
 export const cityIds: PlayerIds = (player) =>
   player.cities.map((city) => city.id);
 
+/** Each of these cities, its growth and its build. */
+export const rowIdsOf = (cities: City[]): string[] =>
+  cities.flatMap(({ id, build, growth }) => [id, growth.id, build.id]);
+
 /** Each of the player's cities, its growth and its build: a row of the City Status or Trade Report. */
-export const cityRowIds: PlayerIds = (player) =>
-  player.cities.flatMap(({ id, build, growth }) => [id, growth.id, build.id]);
+export const cityRowIds: PlayerIds = (player) => rowIdsOf(player.cities);
 
 /** The player's research and each of its cities. */
 export const researchIds: PlayerIds = (player) => [

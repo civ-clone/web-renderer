@@ -85,9 +85,11 @@ Object.assign(window, {
   clearInterval: () => {},
 });
 
-// Frames run only when the test says so (they never do here).
+// Frames run only when the test says so.
+const frames: ((time: number) => void)[] = [];
+
 Object.assign(globalThis, {
-  requestAnimationFrame: () => 1,
+  requestAnimationFrame: (frame: (time: number) => void) => frames.push(frame),
   cancelAnimationFrame: () => {},
 });
 
@@ -116,7 +118,8 @@ const stored: { [key: string]: string } = {};
 type Handler = (data: any) => void;
 
 const sent: Array<[string, unknown]> = [],
-  receivers: Array<[string, Handler]> = [];
+  receivers: Array<[string, Handler]> = [],
+  requested: string[] = [];
 
 const transport = {
     receive: (name: string, handler: Handler) => {
@@ -125,6 +128,11 @@ const transport = {
       return (): void => {};
     },
     receiveOnce: () => {},
+    request: (request: { constructor: { name: string } }) => {
+      requested.push(request.constructor.name);
+
+      return new Promise(() => {});
+    },
     send: (name: string, data: unknown) => sent.push([name, data]),
   } as unknown as Transport,
   deliver = (name: string, data?: unknown): void =>
@@ -313,6 +321,8 @@ const mount = (): ReturnType<typeof appElements> => {
     <div id="gameDetails"></div>
     <div id="playerDetails"></div>
     <div id="unitInfo"></div>
+    <section class="sidebar-section"><div id="citiesList"></div></section>
+    <section class="sidebar-section"><div id="powerList"></div></section>
   </div>
   <div id="map"><canvas></canvas></div>
   <div id="game-menu"></div>
@@ -328,6 +338,11 @@ const mount = (): ReturnType<typeof appElements> => {
 
 const playerInfo = (): HTMLElement =>
   document.getElementById('playerDetails') as HTMLElement;
+
+const citiesSection = (): HTMLElement =>
+  document
+    .getElementById('citiesList')!
+    .closest('.sidebar-section') as HTMLElement;
 
 const startSession = (observer?: () => ObserverState | null): void => {
   const elements = mount();
@@ -680,7 +695,10 @@ const run = async (): Promise<void> => {
   sent.splice(0);
   historyPushes = 0;
 
-  startSession(() => state());
+  // As the page keeps it: what the worker last sent.
+  let latest = state();
+
+  startSession(() => latest);
 
   const map = document.getElementById('map') as HTMLElement;
 
@@ -718,23 +736,50 @@ const run = async (): Promise<void> => {
   deliver('observer', state({ paused: true, view: world }));
 
   expect(
-    'the whole map redraws the bar and hides the panel',
-    [kind(map), checked(map), playerInfo().hidden],
-    [['world'], [], true]
+    'the whole map redraws the bar and hides the panel and the cities, which are nobody’s',
+    [kind(map), checked(map), playerInfo().hidden, citiesSection().hidden],
+    [['world'], [], true, true]
   );
 
   deliver('observer', state({ paused: true, view: watching('Player-3') }));
 
   expect(
-    "civilizations again show the player's panel",
-    [kind(map), checked(map), playerInfo().hidden],
-    [['players'], ['Player-3'], false]
+    "civilizations again show the player's panel and the cities",
+    [kind(map), checked(map), playerInfo().hidden, citiesSection().hidden],
+    [['players'], ['Player-3'], false, false]
   );
   expect(
     'and is still the one bar',
     map.querySelectorAll('.observer-bar').length,
     1
   );
+
+  // Whose rows are marked in the Power list turns on the view, not on the player it's shaped as or the turn (#2022).
+  const askedForPower = (view: ObserverState['view']): number => {
+    requested.splice(0);
+    latest = state({ paused: true, view });
+    deliver('observer', latest);
+    deliver('gameData', makeMap(1));
+    // The data is rebuilt in one frame, while waiting, and drawn in the next.
+    frames.splice(0).forEach((frame) => frame(0));
+    frames.splice(0).forEach((frame) => frame(0));
+
+    return requested.filter((name) => name === 'CivilizationPower').length;
+  };
+
+  askedForPower(watching('Player-1'));
+
+  expect(
+    'each change of view asks for the Power list again, though the player it is shaped as is the same, and no other data does',
+    [
+      askedForPower(watching('Player-1', 'Player-2')),
+      askedForPower(world),
+      askedForPower(world),
+      askedForPower(watching('Player-1')),
+    ],
+    [1, 1, 0, 1]
+  );
+  deliver('observer', state({ paused: true, view: watching('Player-3') }));
 
   button(map).dispatchEvent(new Event('click'));
 

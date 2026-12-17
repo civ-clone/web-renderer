@@ -15,6 +15,7 @@ import { GameDifficultyRegistry } from '@civ-clone/core-difficulty/GameDifficult
 import { GameResultRegistry } from '@civ-clone/core-turn-based-game/GameResultRegistry';
 import { InteractionRegistry } from '@civ-clone/core-diplomacy/InteractionRegistry';
 import Player from '@civ-clone/core-player/Player';
+import Government from '@civ-clone/core-government/Government';
 import PlayerGovernment from '@civ-clone/core-government/PlayerGovernment';
 import { PlayerRegistry } from '@civ-clone/core-player/PlayerRegistry';
 import { PlayerResearchRegistry } from '@civ-clone/core-science/PlayerResearchRegistry';
@@ -75,6 +76,8 @@ export interface ClientContext extends ClientRegistries {
   player(): Player;
   // Whose units and cities are "own", and what is known of each square (#613). Today the player, and what they know.
   view: View;
+  // Whether it's a watcher's client (#607), whose view is of civilizations nobody here plays.
+  watching: boolean;
   transport: Transport<TransportDataMap>;
   // The player's actions as the frontend was last sent them, and the unit it has the actions of (#411, #323).
   actions: ActionsState;
@@ -101,6 +104,10 @@ export interface ClientContext extends ClientRegistries {
   unitsOn(tile: Tile): Unit[];
   // A player's government.
   government(player: Player): PlayerGovernment;
+  // Whether a government is the one the rules put in while a revolution lasts (Anarchy).
+  isInterim(government: Government): boolean;
+  // Whether a player came into the game this turn: a civil war's rebels, or another civilization in a lost one's place.
+  isNewcomer(player: Player): boolean;
   // Whether a player's new government can be chosen now, as the rules' `anarchyTurns` says (`0`): after a collapse
   //  with the Pyramids, the collapse notice says so (#1018).
   governmentChoiceDue(player: Player): boolean;

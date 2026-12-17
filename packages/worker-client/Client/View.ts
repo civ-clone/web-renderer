@@ -2,11 +2,13 @@
 //  is known of each square. A client is for one player, so its view is `playerView`; an observer's can be of several
 //  civilisations at once, or of the whole map.
 
+import { InteractionRegistry } from '@civ-clone/core-diplomacy/InteractionRegistry';
 import Player from '@civ-clone/core-player/Player';
 import PlayerTile from '@civ-clone/core-player-world/PlayerTile';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Tile from '@civ-clone/core-world/Tile';
 import hasMet, { HasMetDependencies } from '../lib/hasMet';
+import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
 import playerWithoutActions from '../lib/playerWithoutActions';
 
 export type View = {
@@ -28,9 +30,26 @@ export type View = {
   member(player: Player): Player;
   hasSeen(tile: Tile): boolean;
   hasMet(other: Player): boolean;
+  // Whether an embassy with them, held by whoever the view is of, brings news from inside their civilization (#1840).
+  hasEmbassy(other: Player): boolean;
 };
 
 export type ViewDependencies = HasMetDependencies;
+
+// Whether one player has an embassy with another: one established, or one the rules give (`HasEmbassy`).
+export const embassyWith = (
+  holder: Player,
+  host: Player,
+  { interactions, rules }: ViewDependencies
+): boolean =>
+  hasEmbassy(
+    {
+      interactionRegistry: interactions as InteractionRegistry,
+      ruleRegistry: rules,
+    },
+    holder,
+    host
+  );
 
 // The view of a single player, as the client has always had it. The player is asked for on every use, as the client's
 //  player is read wherever it is used.
@@ -53,6 +72,7 @@ export const playerView = (
     member: (other) => other,
     hasSeen: (seen) => Boolean(tile(seen)),
     hasMet: (other) => hasMet(player(), other, dependencies),
+    hasEmbassy: (other) => embassyWith(player(), other, dependencies),
   };
 };
 

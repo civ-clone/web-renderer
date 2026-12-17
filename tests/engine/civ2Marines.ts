@@ -30,6 +30,7 @@ import Player from '@civ-clone/core-player/Player';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import StrategyRegistry from '@civ-clone/core-strategy/StrategyRegistry';
 import Unit from '@civ-clone/core-unit/Unit';
+import { Unload } from '@civ-clone/library-unit/Actions';
 import World from '@civ-clone/core-world/World';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
@@ -173,8 +174,14 @@ const run = async (): Promise<void> => {
     },
     take = (unit: unknown) =>
       strategies.attempt(new ActiveUnit(us, unit as Unit) as any),
-    atCity = () => units.getByTile(target.tile()).length,
+    atCity = () => units.getByTile(target.tile()),
+    // Who fought each battle: its loser and its winner.
+    fought: Unit[] = [],
     standing = () => guards.filter((unit) => !unit.destroyed()).length;
+
+  defaultGame.engine.on('unit:defeated', (loser: Unit, winner: Unit) =>
+    fought.push(loser, winner)
+  );
 
   // At peace.
   const peace = new Peace(us, them, rules);
@@ -205,6 +212,8 @@ const run = async (): Promise<void> => {
   );
 
   const turnsTaken: number[] = [];
+  // What a second go in the same turn won, their moves given back.
+  let again: number | null = null;
 
   for (let turns = 0; turns < 8 && target.player() !== us; turns++) {
     if (turns > 0) {
@@ -222,6 +231,37 @@ const run = async (): Promise<void> => {
 
     turnsTaken.push(before - standing());
 
+    // `Unload` gives everyone aboard their moves back, and wakes them, so only the computer player's own rule stops a
+    //  Marine attacking twice (simple-ai-client's `hasAssaulted`).
+    const survivors = [first, second].filter(
+      (marine) =>
+        !marine.destroyed() &&
+        marine.tile() === (ship as unknown as Unit).tile()
+    );
+
+    if (again === null && survivors.length > 0 && standing() > 0) {
+      const held = standing(),
+        [unload] = (ship as unknown as Unit)
+          .actions()
+          .filter((action) => action instanceof Unload);
+
+      (ship as unknown as Unit).action(unload!);
+
+      expect(
+        'unloading gives them their moves back',
+        survivors.every(
+          (marine) => marine.active() && marine.moves().value() > 0
+        ),
+        true
+      );
+
+      for (const marine of survivors) {
+        await take(marine);
+      }
+
+      again = held - standing();
+    }
+
     await take(ship);
 
     expect(
@@ -236,18 +276,29 @@ const run = async (): Promise<void> => {
     turnsTaken.every((won) => won <= 2),
     true
   );
+  expect('nor another with their moves given back', again, 0);
   expect('the city is theirs no longer', target.player() === us, true);
   expect(
     'its defenders are gone',
-    [atCity() > 0, standing() < 4],
-    [true, true]
+    [
+      atCity().length > 0,
+      atCity().filter((unit) => unit.player() === them).length,
+    ],
+    [true, 0]
   );
   expect(
     'a Marine took it, off the ship',
     [first, second].some((marine) => marine.tile() === target.tile()),
     true
   );
-  expect('the Riflemen fought nobody', rifleman.damage(), 0);
+  expect(
+    'the Marines fought, and the Riflemen nobody',
+    [
+      [first, second].some((marine) => fought.includes(marine)),
+      fought.includes(rifleman),
+    ],
+    [true, false]
+  );
 
   finished = true;
 

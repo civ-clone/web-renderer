@@ -77,6 +77,7 @@ import {
   playerCityOpener,
 } from '@civ-clone/ui-hud/lib/cityOpeners';
 import { ObserverState } from '@civ-clone/ui-protocol/observer';
+import watchedCities from '@civ-clone/ui-hud/lib/watchedCities';
 import {
   followMapArt,
   interfaceArt,
@@ -144,6 +145,8 @@ export class GameSession {
   // What `start`'s phases share (#869), each made by the phase named beside it and read by the ones after it.
   // Watching, not playing (#607): set as `start` begins.
   #observing: boolean = false;
+  // The view about to be sent replaces one of a civilization just destroyed (#1854), not one the watcher left.
+  #keepNotices: boolean = false;
   #sounds: GameSessionDeps['sounds'];
   // `#rebuild`'s.
   #gameState!: GameState;
@@ -561,7 +564,13 @@ export class GameSession {
       ),
       // The sidebar's cities (#700), following them through `dataChanges`, and power (#701, #708), told the turn by the HUD.
       citiesList = citiesListElement
-        ? new CitiesList(citiesListElement, gameState.data().player, portal)
+        ? new CitiesList(
+            citiesListElement,
+            gameState.data().player,
+            portal,
+            undefined,
+            (player) => watchedCities(player, observer())
+          )
         : null,
       powerList = powerListElement
         ? new PowerList(powerListElement, transport)
@@ -627,6 +636,15 @@ export class GameSession {
         secondaryActionArea,
         transport,
         unitActions: unitDetails,
+        viewer: (): string | null => {
+          const view = observer()?.view;
+
+          return view
+            ? view.kind === 'world'
+              ? view.kind
+              : view.playerIds.join()
+            : null;
+        },
         world,
       }),
       findCity = (): void => {
@@ -956,9 +974,12 @@ export class GameSession {
 
     // A whole new game's data, as an observer's change of view sends (#613): every square is drawn again, since
     //  what was unknown may now be known, which no patch has said, and the notices were the old view's.
-    if (this.#observing) {
+    //  Not when a civilization watched was destroyed: the news of that is what the watcher needs to see (#1854).
+    if (this.#observing && !this.#keepNotices) {
       notices.clear();
     }
+
+    this.#keepNotices = false;
 
     gameState
       .data()
@@ -1106,24 +1127,49 @@ export class GameSession {
   //  and replaces the game's data as a load does.
   #showObserverBar(observer: () => ObserverState | null): void {
     const {
-      elements: { mapWrapper, playerInfo },
+      elements: { citiesList, mapWrapper, playerInfo },
       transport,
       transportDisposers,
     } = this.#deps;
 
     if (this.#observing) {
       const observerBar = new ObserverBar(mapWrapper, transport, observer()!),
-        // The whole map is nobody's game (#613): the player's panel would show whoever shapes the payload.
-        showPlayer = (state: ObserverState): void => {
-          playerInfo.hidden = state.view.kind === 'world';
+        citiesSection = citiesList?.closest<HTMLElement>('.sidebar-section'),
+        // The whole map is nobody's game (#613): the player's panel would show whoever shapes the payload, and the
+        //  cities nobody's (#2022).
+        showPlayer = ({ view }: ObserverState): void => {
+          const nobody = view.kind === 'world';
+
+          playerInfo.hidden = nobody;
+
+          if (citiesSection) {
+            citiesSection.hidden = nobody;
+            this.#mapView.measureCovered();
+          }
         };
+      let { view } = observer()!;
 
       showPlayer(observer()!);
       transportDisposers.push(
         transport.receive('observer', (state): void => {
+          const playing = state.players.map(({ id }) => id);
+
+          this.#keepNotices ||=
+            view.kind === 'players' &&
+            view.playerIds.some((id) => !playing.includes(id));
+          view = state.view;
+
           observerBar.update(state);
           showPlayer(state);
-        })
+        }),
+        // The page's own from the next game on.
+        (): void => {
+          playerInfo.hidden = false;
+
+          if (citiesSection) {
+            citiesSection.hidden = false;
+          }
+        }
       );
     }
   }

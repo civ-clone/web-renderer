@@ -28,8 +28,11 @@ import registries from './Client/registries';
 export class Observer {
   #client: DataTransferClient | null = null;
   #choice: ObserverChoice = { kind: 'players', playerIds: [] };
+  #disposed: boolean = false;
   #disposers: (TransportDisposer | (() => void))[] = [];
   #paused: boolean = false;
+  // A player watched is gone, and the view is made again once the engine call under way is over.
+  #renewing: boolean = false;
   #transport: Transport<TransportDataMap>;
   #view: ObserverView | null = null;
   #viewing: Player | null = null;
@@ -55,24 +58,8 @@ export class Observer {
     // A player gone, or one come back (#178): the list to choose from changes, and a view that included the one gone
     //  is made again without them. The barbarians (#169) aren't on the list.
     on('player:defeated', (player: Player): void => {
-      if (
-        this.#choice.kind === 'players' &&
-        this.#choice.playerIds.includes(player.id())
-      ) {
-        const left = this.#choice.playerIds.filter((id) => id !== player.id());
-
-        if (left.length === 0) {
-          this.observeFirst();
-        } else {
-          this.observe({ kind: 'players', playerIds: left });
-        }
-
-        return;
-      }
-
-      // The whole map shaped as the player gone: shaped as another from now on.
-      if (this.#choice.kind === 'world' && player === this.#viewing) {
-        this.observe({ kind: 'world' });
+      if (this.#watches(player)) {
+        this.#watchedGone();
 
         return;
       }
@@ -186,11 +173,68 @@ export class Observer {
   }
 
   dispose(): void {
+    this.#disposed = true;
     this.#client?.dispose();
     this.#client = null;
     this.#view?.dispose();
     this.#view = null;
     this.#disposers.splice(0).forEach((dispose) => dispose());
+  }
+
+  // Whether the view is of `player`, or is the whole map shaped as them.
+  #watches(player: Player): boolean {
+    return this.#choice.kind === 'world'
+      ? player === this.#viewing
+      : this.#choice.playerIds.includes(player.id());
+  }
+
+  // A player watched is defeated, which can come partway through what defeated them: the last city's capture disbands
+  //  the units it supported, and only then says the city is lost (#1854). So the view is made again once the engine
+  //  call is over, and the old one hears the rest of it.
+  #watchedGone(): void {
+    if (this.#renewing) {
+      return;
+    }
+
+    this.#renewing = true;
+
+    queueMicrotask((): void => {
+      this.#renewing = false;
+
+      if (this.#disposed) {
+        return;
+      }
+
+      // As things are now: the page may have chosen another view since.
+      const players = this.#players();
+
+      if (this.#choice.kind === 'world') {
+        if (this.#viewing !== null && !players.includes(this.#viewing)) {
+          this.observe({ kind: 'world' });
+
+          return;
+        }
+      } else {
+        const { playerIds } = this.#choice,
+          left = playerIds.filter((id) =>
+            players.some((player) => player.id() === id)
+          );
+
+        if (left.length === 0) {
+          this.observeFirst();
+
+          return;
+        }
+
+        if (left.length < playerIds.length) {
+          this.observe({ kind: 'players', playerIds: left });
+
+          return;
+        }
+      }
+
+      this.#sendState();
+    });
   }
 
   // The players the game can be seen as: not the barbarians (#169), who are nobody's civilization.

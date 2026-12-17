@@ -188,11 +188,7 @@ export const civ2Rules: WorkerRules = {
   tradeRouteGoods: (holder, partner) => routeGoods(holder, partner),
   // What it tells a person of its diplomacy, and of its Diplomats, Spies and Caravans (M2d part 2), and of the
   //  barbarians, the world and the endgame (M2e).
-  notifications: [
-    ...notifications(),
-    ...espionageNotices(),
-    ...endgameNotices(),
-  ],
+  notifications: [...notifications, ...espionageNotices(), ...endgameNotices()],
   // A treaty's end is told by what ended it (`civ2:war-on`, and civ2-diplomacy's own events), not as each ends; a
   //  delivery, with the research it pays too; a nuclear detonation, which doesn't name a device's planter.
   replacesNotices: [

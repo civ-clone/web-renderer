@@ -10,6 +10,8 @@ export type NotificationContext = Pick<
   | 'player'
   // Which players are our own, whose events are told as ours.
   | 'view'
+  // Whether nobody here plays them: the end of one of them is news, and not the game's end.
+  | 'watching'
   // Whether we have met a player, which says whether a notice may name them (#59).
   | 'hasMet'
   // Whether we have an embassy with a player, which says whether news from inside their civilization reaches us
@@ -21,6 +23,10 @@ export type NotificationContext = Pick<
   | 'unitsOn'
   // A player's government.
   | 'government'
+  // Whether a government is the one between two others, as a revolution lasts.
+  | 'isInterim'
+  // Whether a player came into the game this turn, whose government is no change of it.
+  | 'isNewcomer'
   // Whether a player's new government can be chosen now, which says how its collapse is told (#1018).
   | 'governmentChoiceDue'
   // The turn, which says whether a waiting build was already waiting the turn before (#970).

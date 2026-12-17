@@ -24,6 +24,10 @@ import { makeDataFilter } from '@civ-clone/ui-worker-client/Client/visibilityFil
 import { registerPatchEvents } from '@civ-clone/ui-worker-client/Client/events/patchEvents';
 import { stubView } from './lib/view';
 import { unknownPlayerOf } from '@civ-clone/ui-worker-client/Client/standIns';
+import {
+  currentWorkerRules,
+  setWorkerRules,
+} from '@civ-clone/ui-worker-client/workerRules';
 
 const failures: string[] = [];
 let checks = 0,
@@ -142,6 +146,12 @@ const clientOf = (
     patches,
     raise: (event: string, ...args: unknown[]) =>
       listeners.get(event)?.forEach((listener) => listener(...args)),
+    // The ids of what is sent, since it was last asked.
+    ids: (): string[] => {
+      patches.flush();
+
+      return sent.splice(0).flatMap((patch) => Object.keys(patch));
+    },
     // Every key of the player's sent on its own, and each deposit sent of a tile, since it was last asked.
     sent: () => {
       patches.flush();
@@ -300,10 +310,16 @@ const clientOf = (
     // What a city builds may turn on what its player has: it goes with a change, and not without one.
     const { getByPlayer } = cityRegistryInstance,
       { getByCity } = cityBuildRegistryInstance,
-      builds: unknown[] = [],
-      city = {},
+      city = { player: () => us },
+      build = {
+        id: () => 'CityBuild-fixture',
+        city: () => city,
+        toPlainObject: () => ({ hierarchy: {}, objects: {} }),
+      },
       // Being founded: no build yet, which mustn't stop the rest.
-      founded = {};
+      founded = {},
+      previousRules = currentWorkerRules();
+    let wholeCities = 0;
 
     cityRegistryInstance.getByPlayer = () => [founded, city] as any;
     cityBuildRegistryInstance.getByCity = (of: unknown) => {
@@ -311,27 +327,23 @@ const clientOf = (
         throw new TypeError('no build');
       }
 
-      return of as any;
+      return build as any;
     };
-    ours.patches.cityBuild = (build) => {
-      builds.push(build);
-    };
+    // Rules where a choice of build can change its city's yields (Civ2's): the city goes with a choice, but a change
+    //  of what the player has is no choice (#2132).
+    setWorkerRules({ cityBuildYields: true } as any);
 
-    const buildsSent = () => {
-      ours.patches.flush();
+    const buildsSent = (client = ours) => {
+      client.patches.city = () => {
+        wholeCities++;
+      };
 
-      return builds.splice(0).length;
+      return client.ids().filter((id) => id === build.id()).length;
     };
 
     try {
       const unchanged = buildsSent(),
-        fresh = clientOf(us, ourTile);
-      let first = 0;
-
-      fresh.patches.cityBuild = () => {
-        first++;
-      };
-      fresh.patches.flush();
+        first = buildsSent(clientOf(us, ourTile));
 
       ours.patches.playerSent();
 
@@ -349,7 +361,16 @@ const clientOf = (
         [unchanged, first, whole, changed, buildsSent(), buildsSent()],
         [0, 0, 0, 1, 1, 0]
       );
+      expect('and never the city with it', wholeCities, 0);
+
+      ours.patches.cityBuild(build as any);
+      expect(
+        'which does go with a choice of build, under these rules',
+        [buildsSent(), wholeCities],
+        [1, 1]
+      );
     } finally {
+      setWorkerRules(previousRules as any);
       cityRegistryInstance.getByPlayer = getByPlayer;
       cityBuildRegistryInstance.getByCity = getByCity;
     }

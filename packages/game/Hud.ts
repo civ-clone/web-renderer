@@ -53,6 +53,9 @@ export type HudDeps = {
   transport: Transport;
   // The active unit's actions, as the interface shows them (#860).
   unitActions: Pick<UnitPanel, 'actions'>;
+  // Whose view the page has, while watching (#607): several civilizations' or the whole map's is shaped as one of them,
+  //  so the player alone doesn't say (#2022).
+  viewer?: () => string | null;
   // For the active unit's tile, as the world holds it.
   world: { get(x: number, y: number): Tile };
 };
@@ -187,7 +190,10 @@ export class Hud {
 
     playerDetails.build();
 
-    power?.turn(Number(data.turn?.value ?? 0), data.player.id);
+    power?.turn(
+      Number(data.turn?.value ?? 0),
+      this.#deps.viewer?.() ?? data.player.id
+    );
   }
 }
 
