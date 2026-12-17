@@ -515,7 +515,7 @@ const latest = () => {
     title: 'Bribe',
     body: 'Babylonian Chariot will desert for 120 coins. Our treasury currently contains 300 coins.',
     options: [],
-    buttons: ['Cancel action', 'Bribe unit'],
+    buttons: ['Bribe unit', 'Cancel action'],
   });
 
   press('Bribe unit');

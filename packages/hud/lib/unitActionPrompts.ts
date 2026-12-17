@@ -475,43 +475,50 @@ const inciteWindow = (
 };
 
 // "Babylonian Chariot will desert for 120 coins. Our treasury currently contains 300 coins." (v474.05
-//  `F22_0000_0639`).
+//  `F22_0000_0639`). Enter bribes it and Escape cancels, where the original's list starts at its cancel; with too little
+//  gold there's only Cancel.
 const bribeWindow = (
   action: CostedAction,
   gold: number,
   perform: Perform
 ): void => {
-  const [target] = action.to.units;
-
-  new ActionWindow(
-    t('Diplomat.bribe.title'),
-    t('Diplomat.bribe.body', {
+  const [target] = action.to.units,
+    title = t('Diplomat.bribe.title'),
+    body = t('Diplomat.bribe.body', {
       nation: target ? civilization(target.player, 'name') : '',
       unit: target
         ? t(`${target._}.name`, { defaultValue: target._, ns: 'unit' })
         : '',
       cost: action.cost,
       gold,
-    }),
-    {
+    });
+
+  if (gold < action.cost) {
+    new ActionWindow(title, body, {
       actions: {
         primary: {
           label: t('Diplomat.cancel-action'),
+          cancel: true,
           action: (window) => window.close(),
         },
-        ...(gold >= action.cost
-          ? {
-              bribe: {
-                label: t('Diplomat.bribe.bribe'),
-                action: (window) => {
-                  window.close();
-
-                  perform(action);
-                },
-              },
-            }
-          : {}),
       },
+    });
+
+    return;
+  }
+
+  // Closed before the order is sent, so a window the order opens keeps the focus.
+  const confirmation: ConfirmationWindow = new ConfirmationWindow(
+    title,
+    body,
+    () => {
+      confirmation.close();
+
+      perform(action);
+    },
+    {
+      okLabel: 'Diplomat.bribe.bribe',
+      cancelLabel: 'Diplomat.cancel-action',
     }
   );
 };
