@@ -452,7 +452,10 @@ Built so far:
   and `id` names the look: the 3D map draws each once, so change it with the drawing. Both maps put them in the tile's
   lower left corner, the next beside it in `order`, as many as fit, whether or not the yields are shown: on the 2D map
   over the land and the yields and under the units and cities, on the 3D map among the yields' tokens, under the units'
-  markers. One that fails is logged once and left out.
+  markers. One that fails is logged once and left out. A look may also name a `sprite`, `{name, insteadOf}`: on the 2D
+  map in a pack that has it (`terrain/depositiron`, which the plugin brings through `pluginArt`), the mark is drawn over
+  the whole tile as the pack's specials are, with the land, in the city screen too, and in place of the specials
+  `insteadOf` names. With a hut or any other special on the tile it's the badge, so neither covers the other.
 - **Reports.** Each report's Game menu label, group (`reports` or `reference`) and key is `reportEntries` in
   `@civ-clone/ui-client/lib/reportEntries`; what opens it is `reportOpeners` in `@civ-clone/ui-reports/components/reports`,
   the built-in ones through the interface's `reports` slot. `registerReport(scope, id, {label, group, key, open})` adds
@@ -490,7 +493,10 @@ Built so far:
   name the pack draws it by, such as `units/missionary`. `assetStore` loads them as they're registered and draws them as
   the pack's own, and drops them when the game is left; one that can't be loaded is logged. A unit a pack has no
   picture of, a plugin's or a missing import's, is drawn as a disc in its player's colours with its initial, a tile's
-  size, never as nothing. `Registry.onChange` is what tells the store. On the 3D map, a plugin's unit is drawn from
+  size, never as nothing. `Registry.onChange` is what tells the store. An entry's `anchors` says where things go on its
+  sprites, such as the player's shield on a unit in Civ2's pack, `{ 'units/missionary': { shield: { x: 42, y: 12 } } }`:
+  without one the unit has no shield there. A plugin's yield icon for Civ2's pack goes by the yield's name in lower
+  case: `icons/small/faith` (10 by 10) on the map, and `city/faith` (14 by 14) in the screens. On the 3D map, a plugin's unit is drawn from
   the built-in figures' parts it names through `unitLooks` (`packages/map/lib/unitLooks.ts`), which the page hands the 3D map's script, or by its kind. A plugin's tile improvement, one the 2D map doesn't draw by its tileset's own families, is drawn from the pack's sprite
   `improvements/<name>` (its class name in lower case, such as `improvements/holysite`), which the plugin brings the
   same way, a tile's size, as a mine's is: it's drawn at the square, with no anchor. Nothing is drawn on a pack without one.

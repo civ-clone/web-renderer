@@ -1,15 +1,15 @@
 import { TILE_MARK_SIZE } from '@civ-clone/ui-client/lib/tileMarkLook';
-import {
-  drawTileMark,
-  hasTileMarks,
-  tileMarksFor,
-} from '@civ-clone/ui-client/lib/tileMarks';
 import Map from '../Map';
 import { Tile } from '@civ-clone/ui-protocol/types';
 import { TileArea } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
+import { drawTileMark } from '@civ-clone/ui-client/lib/tileMarks';
 import { innerArea } from './Yields';
+import tileMarksDrawn from '../../lib/tileMarksDrawn';
 
-/** What a game's plugins mark the tiles with (`tileMarks`), each a badge in the lower left of the tile, side by side. */
+/**
+ * What a game's plugins mark the tiles with (`tileMarks`), each a badge in the lower left of the tile, side by side; but
+ *  for one the pack has a sprite for, which is drawn with the land (`Landscape`).
+ */
 export class TileMarks extends Map {
   // The largest box inside the tile's shape, as last worked out, and what for: every tile marked asks for it.
   #area: {
@@ -24,11 +24,7 @@ export class TileMarks extends Map {
     offsetX: number,
     offsetY: number
   ): void {
-    if (!hasTileMarks()) {
-      return;
-    }
-
-    const looks = tileMarksFor(tile);
+    const { badges: looks } = tileMarksDrawn(tile, this.tileset());
 
     if (looks.length === 0) {
       return;

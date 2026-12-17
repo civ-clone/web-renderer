@@ -12,8 +12,8 @@ export type MarkedTile = Tile & { readonly [field: string]: unknown };
  * A mark a game's plugin puts on a tile, on both maps: a deposit, say. `mark` says how it looks for a tile, from what
  *  the tile's data carries, or `null` for one it doesn't mark. Read whenever the tile is drawn, so it should be cheap.
  *  The maps know nothing of what it means. Each is a small badge in the tile's lower left corner, the next beside it, in
- *  `order`, lowest first, as many as fit across the tile. On the 2D map it's over the land and the yields and under the
- *  units and cities. Register marks as the game starts: one registered later shows on a tile as it's next drawn.
+ *  `order`, lowest first, as many as fit across the tile; or, on the 2D map in a pack that has the look's `sprite`, drawn
+ *  over the tile as a special is. On the 2D map a badge is over the land and the yields and under the units and cities. Register marks as the game starts: one registered later shows on a tile as it's next drawn.
  */
 export type TileMark = {
   order: number;
@@ -70,6 +70,13 @@ export const tileMarksFor = (tile: Tile): TileMarkLook[] =>
 
           if (typeof look.id !== 'string' || typeof look.draw !== 'function') {
             throw new TypeError('it has no id, or nothing to draw it.');
+          }
+
+          if (
+            look.sprite !== undefined &&
+            typeof look.sprite?.name !== 'string'
+          ) {
+            throw new TypeError('its sprite has no name.');
           }
 
           return [look];
