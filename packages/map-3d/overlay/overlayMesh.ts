@@ -1357,23 +1357,33 @@ class Layer {
 
     lay(this.soup.water, piecesOf(true), on, {
       // Down to the land as that comes down to the sea's level, so it goes under the sea's water where that begins.
-      lift: (u, v) =>
-        LIFT.ditch +
-        (Math.max(
-          0,
-          Math.min(LIFT.ditch, (heightAt(u, v) * LIFT.ditch) / FEEDER.under)
-        ) -
-          LIFT.ditch) *
-          seaward(u, v),
+      lift: (u, v) => {
+        const height = heightAt(u, v),
+          low = Math.max(
+            0,
+            Math.min(LIFT.ditch, (height * LIFT.ditch) / FEEDER.under)
+          );
+
+        // Up to a ditch's height by a ditch, but only over the sea's level, so it still goes under the sea's water.
+        return height > 0
+          ? LIFT.ditch + (low - LIFT.ditch) * seaward(u, v)
+          : low;
+      },
       // On the land as it is, even under the sea, not raised onto its surface: the sea's water, clear at its edge,
       //  covers it more the deeper it goes, until the rivers' shader hides it.
       sea: -Infinity,
       under: FEEDER.under,
-      // And the sea's colour by then; past that, more than all of it, so the rivers' shader fades it out as the land
-      //  goes under the sea's water, gone where it's `FEEDER.under` under it (`riverMaterial.ts`).
-      toSea: (u, v) =>
-        Math.max(0, Math.min(2, 1 - heightAt(u, v) / FEEDER.under)) *
-        seaward(u, v),
+      // And the sea's colour by then, a ditch's by a ditch; past that, more than all of it, however near a ditch, so
+      //  the rivers' shader fades it out as the land goes under the sea's water, gone where it's `FEEDER.under` under
+      //  it (`riverMaterial.ts`).
+      toSea: (u, v) => {
+        const share = Math.max(
+          0,
+          Math.min(2, 1 - heightAt(u, v) / FEEDER.under)
+        );
+
+        return Math.min(1, share) * seaward(u, v) + Math.max(0, share - 1);
+      },
       ...water,
     });
   }
