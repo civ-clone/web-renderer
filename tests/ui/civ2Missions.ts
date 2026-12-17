@@ -439,12 +439,54 @@ const run = async (): Promise<void> => {
       title: 'Bribe',
       body: 'Babylonian Warrior will desert for 60 coins. Our treasury currently contains 100 coins.',
       options: [],
-      buttons: ['Cancel action', 'Bribe unit'],
+      buttons: ['Bribe unit', 'Cancel action'],
     });
 
     press('Bribe unit');
 
     expect('and sends BribeUnit', sent.splice(0), [['BribeUnit', undefined]]);
+
+    // Enter bribes the unit and Escape doesn't: bribing is the window's default.
+    const key = (target: Element, name: string) =>
+      target.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          bubbles: true,
+          cancelable: true,
+          key: name,
+        })
+      );
+
+    performWithPrompts(spy(100), bribe, [], perform);
+
+    const asked = latest();
+
+    key(asked, 'Escape');
+
+    expect(
+      'Escape cancels the bribe',
+      [asked.isConnected, sent.splice(0)],
+      [false, []]
+    );
+
+    performWithPrompts(spy(100), bribe, [], perform);
+
+    const asking = latest();
+
+    key(asking.querySelector('.btn-primary')!, 'Enter');
+
+    expect(
+      'Enter bribes the unit, once',
+      [asking.isConnected, sent.splice(0)],
+      [false, [['BribeUnit', undefined]]]
+    );
+
+    performWithPrompts(spy(59), bribe, [], perform);
+
+    expect('without the gold, the bribe is only told', shown().buttons, [
+      'Cancel action',
+    ]);
+
+    press('Cancel action');
   }
 
   // The city screen's routes, with what each carries.
