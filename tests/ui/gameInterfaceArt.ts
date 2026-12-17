@@ -45,6 +45,7 @@ import {
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import { mapTileset } from '@civ-clone/ui-assets/lib/tilesets';
 import { groupIcons } from '@civ-clone/ui-assets/lib/groupIcons';
+import { pluginArt } from '@civ-clone/ui-assets/lib/pluginArt';
 import { setSprites } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 
 const failures: string[] = [];
@@ -189,6 +190,31 @@ const run = async (): Promise<void> => {
       civ2Key('wonders/sun-tzu-s-war-academy'),
     ]
   );
+  // A yield of a game's plugin's, which Civ2's has no word for: the plugin's for it, and only a plugin's.
+  {
+    const faith = civ2Key('city/faith'),
+      hosted = './assets/civ1-pixelart/city/faith.png',
+      before = (loaded(faith, hosted), interfaceSpriteKey('city/faith')),
+      drop = pluginArt.register('test-faith', {
+        packs: ['civ2'],
+        sprites: { 'city/faith': async () => ({} as CanvasImageSource) },
+      }),
+      during = interfaceSpriteKey('city/faith'),
+      notYet = (loaded(hosted), interfaceSpriteKey('city/faith'));
+
+    drop();
+
+    expect(
+      "a plugin's icon for Civ2's set is drawn once it's there, and the pixel art's until then",
+      [before, during, notYet],
+      [hosted, faith, hosted]
+    );
+    loaded(
+      civ2Key('people/small/tax-collector'),
+      './assets/civ1-pixelart/city/food.png'
+    );
+  }
+
   expect(
     "a woman specialist is Civ2's one specialist, not the pixel art's woman",
     [

@@ -132,6 +132,15 @@ const run = (): void => {
         throw new Error('broken');
       },
     }),
+    tileMarks.register('test-bad-sprite', {
+      order: 6,
+      mark: () =>
+        ({
+          id: 'bad',
+          draw: () => undefined,
+          sprite: { name: 'terrain/bad', insteadOf: 'Iron' },
+        } as any),
+    }),
     tileMarks.register('test-last', {
       order: 20,
       mark: ({ crowded }) =>
@@ -152,7 +161,7 @@ const run = (): void => {
         errors.length,
         tileMarksFor(tileOf()).length,
       ],
-      [['first', 'iron'], 2, 1, 0]
+      [['first', 'iron'], 2, 2, 0]
     );
     expect(
       'a tile never seen has none',

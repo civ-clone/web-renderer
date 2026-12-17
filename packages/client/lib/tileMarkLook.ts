@@ -4,10 +4,17 @@
  * How a mark looks: `draw` draws it in a box one unit across, from its top left, in code, as a plugin's yields are drawn
  *  (`yieldKinds`' `drawn`), on either map at any size. `id` says which look it is, with its version: the same id is the
  *  same drawing, which the 3D map draws once and puts on every tile that has it.
+ *
+ * `sprite` is how it looks on the 2D map in a pack that has that sprite (`name`, as the pack names it, such as
+ *  `terrain/depositiron`, which the plugin brings through `pluginArt`): over the whole tile, as the pack's specials are,
+ *  in place of the badge; the first of a tile's that has one, the rest being badges. `insteadOf` names the specials it
+ *  stands in for (the engine's class names, `Iron`), which aren't drawn under it. On a tile with any other, or
+ *  a hut, it's the badge, so both can be seen.
  */
 export type TileMarkLook = {
   id: string;
   draw: (context: CanvasRenderingContext2D) => void;
+  sprite?: { name: string; insteadOf?: readonly string[] };
 };
 
 /** How much of a tile’s width a mark takes: half, so one drawn 16 pixels square is drawn pixel for pixel on a 32 pixel tile. */

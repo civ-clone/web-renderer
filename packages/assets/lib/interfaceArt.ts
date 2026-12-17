@@ -1,4 +1,5 @@
 import { TilesetDescriptor, spriteKey } from '../tilesets/TilesetDescriptor';
+import { isPluginSprite } from './pluginArt';
 import {
   installedTilesets,
   interfaceTileset,
@@ -240,8 +241,8 @@ export const drawnSpriteImage = (name: string): CanvasImageSource | null => {
 
 /**
  * Where the art has the interface's sprite `name`: the game's own art (`gameInterfaceArt`) when that names it and it
- *  has been imported; otherwise, in such a game, civ.one's own art (`ownInterfaceArt`) when that has it loaded; and
- *  otherwise the theme's (`interfaceArt`), whether or not it has it.
+ *  has been imported; otherwise, in such a game, one a plugin brings for the set under that name, or civ.one's own art
+ *  (`ownInterfaceArt`) when that has it loaded; and otherwise the theme's (`interfaceArt`), whether or not it has it.
  */
 const artSprite = (name: string): InterfaceSprite => {
   const theme = interfaceArt(),
@@ -256,6 +257,15 @@ const artSprite = (name: string): InterfaceSprite => {
       if (hasPreloadedImage(own, game)) {
         return { tileset: game, key: spriteKey(game, own) };
       }
+    }
+
+    // One the set has no word for that a game's plugin brings for it (`pluginArt`), by the interface's own name.
+    if (
+      !Object.prototype.hasOwnProperty.call(names, name) &&
+      isPluginSprite(game.id, name) &&
+      hasPreloadedImage(name, game)
+    ) {
+      return { tileset: game, key: spriteKey(game, name) };
     }
 
     const own = ownInterfaceArt();

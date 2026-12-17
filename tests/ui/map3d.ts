@@ -640,6 +640,12 @@ chooseMapTileset('square', '');
     ],
     ['pack', 'interface', null]
   );
+  setSprites(new Map([['./pack/yields/faith.png', packFood]]));
+  expect(
+    "and one the pack has no word for, a plugin's, goes by its own name in lower case",
+    [iconOf('Faith') === packFood, iconOf('Culture')],
+    [true, null]
+  );
 
   setSprites(new Map());
 }

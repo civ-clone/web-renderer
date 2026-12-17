@@ -240,14 +240,17 @@ export class Yields extends Map {
 
   /**
    * The map's pack's own icon for `yieldName` when it has one and it is imported, and the interface's when it doesn't;
-   *  or the one drawn in code while those are in use (#1463), in the place and at the size of whichever it would be.
+   *  or the one drawn in code while those are in use (#1463), in the place and at the size of whichever it would be. A
+   *  yield the pack has no word for, a game's plugin's, goes by its own name in lower case: Faith is Civ2's
+   *  `icons/small/faith`, if the plugin brings one for it (`pluginArt`).
    */
   #icon(yieldName: string): Icon {
-    const tileset = this.tileset(),
-      word = tileset.yields?.names[yieldName];
+    const tileset = this.tileset();
 
-    if (word !== undefined) {
-      const own = expandName(tileset.yields!.sprite, { yield: word });
+    if (tileset.yields !== undefined) {
+      const own = expandName(tileset.yields.sprite, {
+        yield: tileset.yields.names[yieldName] ?? yieldName.toLowerCase(),
+      });
 
       if (hasPreloadedImage(own, tileset)) {
         const image = this.getPreloadedImage(own),

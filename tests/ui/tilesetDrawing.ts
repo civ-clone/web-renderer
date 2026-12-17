@@ -40,7 +40,10 @@ import HudUnit, {
 import { mapTileset, setMapGrid } from '@civ-clone/ui-assets/lib/tilesets';
 import Unworkable from '@civ-clone/ui-map/components/Map/Unworkable';
 import projectionFor from '@civ-clone/ui-map/lib/projectionFor';
+import TileMarks from '@civ-clone/ui-map/components/Map/TileMarks';
 import Yields, { innerArea } from '@civ-clone/ui-map/components/Map/Yields';
+import { pluginArt } from '@civ-clone/ui-assets/lib/pluginArt';
+import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';
 import { useDrawnSprites } from '@civ-clone/ui-assets/lib/interfaceArt';
 import isoJson from './fixtures/iso-tileset.json';
 import civ2Json from '@civ-clone/ui-tileset-civ2/civ2.json';
@@ -629,6 +632,123 @@ expect(
     ['spec/deer@0,0'],
   ]
 );
+
+// What a game's plugin marks a tile with (`tileMarks`, #2112) is drawn over the tile in a pack that has the sprite its
+//  look names, with the land and in place of the special it stands in for, and is a badge otherwise: in one layer or the
+//  other, never both or neither, whichever of the mark and the sprite comes first.
+{
+  // `makeWorld` keeps only what it knows, so what the mark reads is put on its tile.
+  const marked = ({
+      deposit,
+      second,
+      ...fields
+    }: {
+      deposit?: string;
+      features?: string[];
+      goodyHut?: boolean;
+      second?: boolean;
+    }): World => {
+      const world = makeWorld(5, 5, { '2,2': { terrain: 'Hills', ...fields } });
+
+      Object.assign(world.get(2, 2), { deposit, second });
+
+      return world;
+    },
+    // A pack whose sprites are its own: the stub's are kept where Civ1's are.
+    elsewhere: TilesetDescriptor = {
+      ...stub,
+      storage: { ...stub.storage, prefix: './assets/elsewhere/' },
+    },
+    plain = marked({}),
+    deposit = marked({ deposit: 'iron' }),
+    layers = (tileset: TilesetDescriptor, world: World): string[] => [
+      ...drawn(Landscape, tileset, world, 2, 2),
+      ...drawn(TileMarks as unknown as typeof Landscape, tileset, world, 2, 2),
+    ],
+    look = {
+      id: 'test-iron',
+      draw: () => void badges.push('badge'),
+      sprite: { name: 'terrain/depositiron', insteadOf: ['Iron'] },
+    },
+    badges: string[] = [],
+    // What the two draw of the mark and the specials, and how many badges.
+    marks = (tileset: TilesetDescriptor, world: World): unknown[] => {
+      badges.length = 0;
+
+      const sprites = layers(tileset, world).filter((sprite) =>
+        /^(terrain\/(deposit|iron|coal|game|doe)|spec\/|map\/hut)/.test(sprite)
+      );
+
+      return [sprites, badges.length];
+    },
+    unmark = tileMarks.register('test-sprite', {
+      order: 1,
+      mark: (tile) => ((tile as any).deposit === undefined ? null : look),
+    }),
+    unmarkSecond = tileMarks.register('test-second', {
+      order: 2,
+      mark: (tile) =>
+        (tile as any).second === undefined ? null : { ...look, id: 'second' },
+    });
+
+  expect(
+    "a plugin's mark before its sprite has loaded: a badge, and no sprite",
+    [marks(civ1, plain), marks(civ1, deposit)],
+    [
+      [[], 0],
+      [[], 1],
+    ]
+  );
+
+  preloadImage('terrain/depositiron', 16, 16);
+
+  expect(
+    'and once it has: the sprite over the tile, and no badge; a pack without it has the badge still',
+    [
+      marks(civ1, plain),
+      marks(civ1, deposit),
+      marks(elsewhere, deposit),
+      marks(civ1, marked({ deposit: 'iron', second: true })),
+    ],
+    [
+      [[], 0],
+      [['terrain/depositiron@0,0'], 0],
+      [[], 1],
+      [['terrain/depositiron@0,0'], 1],
+    ]
+  );
+
+  expect(
+    'in place of the special it stands in for, and a badge beside any other special or a hut',
+    [
+      marks(civ1, marked({ deposit: 'iron', features: ['Iron'] })),
+      marks(civ1, marked({ deposit: 'iron', features: ['Coal'] })),
+      marks(civ1, marked({ deposit: 'iron', goodyHut: true })),
+      marks(civ1, marked({ features: ['Iron'] })),
+      // A feature the pack draws as terrain (Civ2's River) is no special, so the sprite is drawn over it.
+      marks(
+        {
+          ...civ1,
+          families: {
+            ...civ1.families,
+            terrain: { ...civ1.families.terrain, features: ['River'] },
+          },
+        },
+        marked({ deposit: 'iron', features: ['River'] })
+      ),
+    ],
+    [
+      [['terrain/depositiron@0,0'], 0],
+      [['terrain/coal@0,0'], 1],
+      [['map/hut@0,0'], 1],
+      [['terrain/iron@0,0'], 0],
+      [['terrain/depositiron@0,0'], 0],
+    ]
+  );
+
+  unmark();
+  unmarkSecond();
+}
 
 // The tile improvements only some rules have (#388, #1243): Civ1's art has a Fortress; a pack with Civ2's three draws
 //  Farmland in place of the irrigation and lifts a taller Fortress or Airbase by its anchor; a pack without them (the
@@ -2460,6 +2580,17 @@ expect(
       ]
     );
 
+    const faith = [{ _: 'Faith', value: 1 }];
+
+    expect(
+      "Civ2's map: a game's plugin's yield has no icon of its own until the plugin's, by the yield's name",
+      [
+        yieldsDrawn(faith),
+        (preloadImage('civ2/icons/small/faith', 10, 10), yieldsDrawn(faith)),
+      ],
+      [[], ['drawImage(civ2/icons/small/faith,27,11,10,10)']]
+    );
+
     // While yield icons are drawn in code (#1463), a drawing comes before the pack's own, so one screen doesn't show
     //  both kinds: as large as the pack's own, whose place it takes.
     preloadImage('drawn/food', 64, 64);
@@ -2723,6 +2854,45 @@ expect(
     ]
   );
 
+  expect(
+    "a plugin's unit has its shield where the plugin says, until the plugin goes, and the pack's own anchor comes first",
+    (() => {
+      preloadImage('iso-units/units/warriors', 64, 48);
+
+      // In a new colour each time: `renderUnit` keeps what it has drawn until the sprites change, as they do on the page
+      //  whenever a plugin's art comes or goes (`assetStore`).
+      const shieldOf = (type: string, colour: string): string[] =>
+          isoDraws(() =>
+            renderUnit(
+              {
+                _: type,
+                player: isoPlayer([colour]),
+                improvements: [],
+              } as any,
+              isoTileset
+            )
+          ).filter((call) => call.startsWith('drawImage(object')),
+        before = shieldOf('Warriors', '#110000'),
+        drop = pluginArt.register('test-anchors', {
+          packs: ['iso-units'],
+          sprites: {},
+          anchors: {
+            'units/warriors': { shield: { x: 42, y: 12 } },
+            'units/settlers': { shield: { x: 1, y: 1 } },
+          },
+        }),
+        during = [
+          shieldOf('Warriors', '#220000'),
+          shieldOf('Settlers', '#220000'),
+        ];
+
+      drop();
+
+      return [before, during, shieldOf('Warriors', '#330000')];
+    })(),
+    [[], [['drawImage(object,42,12)'], ['drawImage(object,5,3)']], []]
+  );
+
   // Size 8, in the third bucket: a sprite with no anchors yet.
   const bigCity = () =>
     cityAt({ size: 8 }, isoPlayer(['#ff8800', '#884400']), undefined);
@@ -2956,13 +3126,9 @@ expect(
 
   setSprites(
     new Map(
-      [1, 2].map((n) => [
-        `./assets/land/${word}/v${n}.png`,
-        new FakeImage(
-          `land/${word}/v${n}`,
-          1,
-          1
-        ) as unknown as CanvasImageSource,
+      [`${word}/v1`, `${word}/v2`, 'mark'].map((name) => [
+        `./assets/land/${name}.png`,
+        new FakeImage(`land/${name}`, 1, 1) as unknown as CanvasImageSource,
       ])
     )
   );
@@ -3052,6 +3218,33 @@ expect(
     ],
     [true, true, 3]
   );
+  // A plugin's mark drawn over the tile takes the flavour's place, as a special does.
+  {
+    const unmark = tileMarks.register('test-flavour', {
+        order: 1,
+        mark: () => ({
+          id: 'mark',
+          draw: () => undefined,
+          sprite: { name: 'land/mark' },
+        }),
+      }),
+      marked = full.map(({ at }) => {
+        const [x, y] = at.split(',').map(Number);
+
+        return terrainOf(varied, x!, y!);
+      });
+
+    unmark();
+
+    expect(
+      "a tile a plugin's mark is drawn over has no flavour picture under it",
+      marked.filter((sprites) =>
+        sprites.some((sprite) => /flavour/.test(sprite))
+      ).length,
+      0
+    );
+  }
+
   // On a city's map a square is a copy at the small map's coordinates, carrying where it is in the world.
   const copyOf = (x: number, y: number): string[] => {
     const tile = world.get(x, y),

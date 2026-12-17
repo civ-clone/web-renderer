@@ -138,6 +138,7 @@ const run = async (): Promise<void> => {
     for (const bad of [
       { packs: [], sprites: {} },
       { packs: ['civ1'], sprites: { 'units/x': 3 } },
+      { packs: ['civ1'], sprites: {}, anchors: { 'units/x': { shield: 3 } } },
     ]) {
       try {
         scope.register(
@@ -151,8 +152,8 @@ const run = async (): Promise<void> => {
     }
 
     check(
-      'art with no packs, or a sprite that is no image, is refused',
-      refused === 2
+      'art with no packs, a sprite that is no image, or an anchor that is no point, is refused',
+      refused === 3
     );
 
     const missionary = {

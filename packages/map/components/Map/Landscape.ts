@@ -13,6 +13,7 @@ import {
 } from '@civ-clone/ui-assets/tilesets/TilesetDescriptor';
 import TerrainAbstract from './TerrainAbstract';
 import squareHash from '../../lib/squareHash';
+import tileMarksDrawn from '../../lib/tileMarksDrawn';
 import naturalWonderLooks from '../../lib/naturalWonderLooks';
 import { isDrawable } from '@civ-clone/ui-assets/lib/imageSize';
 import {
@@ -491,7 +492,7 @@ export class Landscape extends TerrainAbstract {
       this.drawFamily(terrain, matched, values, offsetX, offsetY);
     }
 
-    // Flavour is left off a square with a special or a hut, which are what a player looks for there.
+    // Flavour is left off a tile with a special, a hut or a plugin's mark, which are what a player looks for there.
     const flavour =
       joined &&
       terrain.flavour !== undefined &&
@@ -499,7 +500,8 @@ export class Landscape extends TerrainAbstract {
       (tile.terrain.features ?? []).every(({ _ }) =>
         terrain.features?.includes(_)
       ) &&
-      squareHash(...this.positionOf(tile), 3) < terrain.flavour.chance
+      squareHash(...this.positionOf(tile), 3) < terrain.flavour.chance &&
+      tileMarksDrawn(tile, this.tileset()).sprite === null
         ? this.pictureOf(tile, name, terrain.flavour, 4, false)
         : 0;
 
@@ -675,9 +677,16 @@ export class Landscape extends TerrainAbstract {
       names,
     } = this.tileset();
 
+    // What a game's plugins mark the tile with that the pack has a sprite for, in place of any special it stands in for;
+    //  other marks are badges over the land (`TileMarks`).
+    const { sprite: mark } = tileMarksDrawn(tile, this.tileset());
+
     tile.terrain.features.forEach((feature) => {
       // A feature drawn as terrain (Civ2's River) is not a special.
-      if (terrain.features?.includes(feature._)) {
+      if (
+        terrain.features?.includes(feature._) ||
+        mark?.insteadOf?.includes(feature._)
+      ) {
         return;
       }
 
@@ -708,6 +717,10 @@ export class Landscape extends TerrainAbstract {
         offsetY + (anchor?.y ?? 0) * this.scale()
       );
     });
+
+    if (mark !== null) {
+      this.drawImage(mark.name, offsetX, offsetY);
+    }
   }
 
   protected renderGoodyHut(tile: Tile, offsetX: number, offsetY: number): void {

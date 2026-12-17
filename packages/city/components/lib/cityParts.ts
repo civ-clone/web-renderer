@@ -18,6 +18,7 @@ import Cities from '@civ-clone/ui-map/components/Map/Cities';
 import Fog from '@civ-clone/ui-map/components/Map/Fog';
 import Landscape from '@civ-clone/ui-map/components/Map/Landscape';
 import Portal from '@civ-clone/ui-map/components/Portal';
+import TileMarks from '@civ-clone/ui-map/components/Map/TileMarks';
 import Transport from '@civ-clone/ui-client/Transport';
 import Units from '@civ-clone/ui-map/components/Map/Units';
 import Unworkable from '@civ-clone/ui-map/components/Map/Unworkable';
@@ -31,7 +32,10 @@ import {
   cityTileActionsFor,
 } from './cityMapTiles';
 import CityMapShade from '@civ-clone/ui-map/components/Map/CityMapShade';
+import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import cityMapLayout from '@civ-clone/ui-map/lib/cityMapLayout';
+import { hasTileMarks } from '@civ-clone/ui-client/lib/tileMarks';
+import { spritesGeneration } from '@civ-clone/ui-assets/lib/getPreloadedImage';
 import tileHolders from '@civ-clone/ui-map/lib/tileHolders';
 import { withOpacity } from '@civ-clone/ui-map/lib/territory';
 import { playerColours } from '@civ-clone/ui-assets/lib/renderUnit';
@@ -978,6 +982,8 @@ export const renderMap = (
       Cities,
       Units,
       Yields,
+      // What a game's plugins mark the tiles with, in a game that has any: over the yields, as on the map.
+      ...(hasTileMarks() ? [TileMarks] : []),
       Unworkable
     );
 
@@ -992,7 +998,6 @@ export const renderMap = (
   portalCanvas.width = width;
 
   cityPortal.setCenter(center.x, center.y);
-  cityPortal.build(drawn);
 
   // Every layer is there, but for a test's portal (`makePortal`), which can leave them out to draw none.
   const layer = <T>(found: T | null, name: string): T | null => {
@@ -1003,17 +1008,24 @@ export const renderMap = (
     return found;
   };
 
-  layer(cityPortal.getLayer(Units), 'Units')?.render(
-    drawn.filter((tile) =>
-      tile.units.some((unit) => unit.player.id !== city.player.id)
-    )
-  );
-  layer(cityPortal.getLayer(Yields), 'Yields')?.render(localTilesWorked);
-
-  const unworkable = layer(cityPortal.getLayer(Unworkable), 'Unworkable');
+  const unworkable = layer(cityPortal.getLayer(Unworkable), 'Unworkable'),
+    shade = shaded
+      ? layer(cityPortal.getLayer(CityMapShade), 'CityMapShade')
+      : null,
+    draw = (): void => {
+      cityPortal.build(drawn);
+      layer(cityPortal.getLayer(Units), 'Units')?.render(
+        drawn.filter((tile) =>
+          tile.units.some((unit) => unit.player.id !== city.player.id)
+        )
+      );
+      layer(cityPortal.getLayer(Yields), 'Yields')?.render(localTilesWorked);
+      unworkable?.render(localTiles);
+      shade?.render(drawn);
+      cityPortal.render();
+    };
 
   unworkable?.setCity(city);
-  unworkable?.render(localTiles);
 
   // The tiles beyond the city's own (#1976), each someone holds tinted as its holder's, and the map shaded in zones:
   //  the city's own tiles, those beyond that a plugin marks, and the rest.
@@ -1022,8 +1034,7 @@ export const renderMap = (
   if (shaded) {
     beyond = beyondOf(city, outside);
 
-    const shade = layer(cityPortal.getLayer(CityMapShade), 'CityMapShade'),
-      tints = new Map<string, string>();
+    const tints = new Map<string, string>();
 
     localBeyond.forEach((local) => {
       const { holder } = beyond.get(local.id)!;
@@ -1047,10 +1058,18 @@ export const renderMap = (
       ),
       tints
     );
-    shade?.render(drawn);
   }
 
-  cityPortal.render();
+  draw();
+
+  // A game's plugins' art that was still loading is drawn once it's here, as it is on the map (`GameSession`).
+  const drawnWith = spritesGeneration();
+
+  void assetStore.pluginArtReady.then((): void => {
+    if (spritesGeneration() !== drawnWith) {
+      draw();
+    }
+  });
 
   const toggle = workSquare(city, transport);
 

@@ -4,6 +4,7 @@ import {
   SpriteAnchors,
   TilesetDescriptor,
 } from '../tilesets/TilesetDescriptor';
+import { pluginAnchor } from './pluginArt';
 
 // The anchors each pack's sprites carry (#97, #152), by tileset id: where on each of Civ2's units its shield goes, and
 //  on each of its cities its flag and size, read from marker pixels in the player's own copy, so they come with the
@@ -40,8 +41,8 @@ export const spriteAnchors = (tileset: TilesetDescriptor): SpriteAnchors =>
 
 /**
  * Where `anchor` is on `tileset`'s sprite `sprite`, in native px from its top-left corner: the point itself, or the
- * sprite's anchor of that name. `null` when the sprite has no anchor of that name, so that what goes there is left out
- * rather than drawn somewhere it isn't.
+ * sprite's anchor of that name, the pack's own or, where it has none, one a game's plugin gives. `null` when the
+ * sprite has no anchor of that name, so that what goes there is left out rather than drawn somewhere it isn't.
  */
 export const resolveAnchor = (
   tileset: TilesetDescriptor,
@@ -49,7 +50,8 @@ export const resolveAnchor = (
   anchor: Anchor
 ): Point | null =>
   typeof anchor === 'string'
-    ? spriteAnchors(tileset)[sprite]?.[anchor] ?? null
+    ? spriteAnchors(tileset)[sprite]?.[anchor] ??
+      pluginAnchor(tileset.id, sprite, anchor)
     : anchor;
 
 export default spriteAnchors;
