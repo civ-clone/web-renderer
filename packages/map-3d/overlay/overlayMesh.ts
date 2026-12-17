@@ -5537,9 +5537,9 @@ const improvementOut =
     );
 
 /**
- * A place for a shape of an improvement's own, the most of `rooms` there is, `out` from its tile's middle: tried first
- *  somewhere in the north-east quarter, then on round by the south. An add-on that builds one is likely to mark its tile
- *  too, with a badge in the south-west (`laidMarks`), which would cover it.
+ * A place for a shape of an improvement's own, the most of `rooms` there is, `out` from its tile's middle: all of
+ *  the north-east quarter first, smaller if need be, then all but the south-west. An add-on that builds one is likely to
+ *  mark its tile too, with a badge that's in the south-west while the map isn't turned (`laidMarks`), and would cover it.
  */
 const claimBehind = (
   layer: Layer,
@@ -5547,13 +5547,25 @@ const claimBehind = (
   rooms: readonly number[],
   dry: (u: number, v: number, room: number) => boolean
 ): [number, number, number] | null => {
-  const first = (fraction(layer.place.seed, 17) - 1) * (Math.PI / 2);
+  const [cu, cv] = layer.place.centre,
+    first = (fraction(layer.place.seed, 17) - 1) * (Math.PI / 2),
+    quarters = [
+      (u: number, v: number): boolean => u >= cu - 1e-9 && v <= cv + 1e-9,
+      (u: number, v: number): boolean => u >= cu - 1e-9 || v <= cv + 1e-9,
+    ];
 
-  for (const room of rooms) {
-    const found = layer.claimFrom(first, out(room), [room], dry);
+  for (const clear of quarters) {
+    for (const room of rooms) {
+      const found = layer.claimFrom(
+        first,
+        out(room),
+        [room],
+        (u, v, taking) => clear(u, v) && dry(u, v, taking)
+      );
 
-    if (found !== null) {
-      return found;
+      if (found !== null) {
+        return found;
+      }
     }
   }
 
@@ -5720,7 +5732,24 @@ const camp = (layer: Layer, site: Site): void => {
     ground = layer.ground(tu, tv),
     high = width * TENT_TALL,
     foot = ground - SITE_SINK,
-    top = ground + high;
+    top = ground + high,
+    // The lowest of the ground under it: on a slope its hide hangs down to that, so it doesn't stand clear of the land.
+    { low } = siteGround(layer, {
+      at: [tu, tv],
+      facing,
+      width: wide,
+      depth: wide,
+    });
+
+  if (low < foot) {
+    layer.solid(
+      cylinder,
+      [tu, (low + foot) / 2, tv],
+      [wide, foot - low, wide],
+      HIDE,
+      [0, facing, 0]
+    );
+  }
 
   layer.solid(
     cone,
