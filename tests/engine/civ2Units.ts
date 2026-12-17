@@ -11,6 +11,8 @@
 
 import './lib/seed';
 import '@civ-clone/ui-worker-client/Game';
+import Pillageable from '@civ-clone/base-unit-action-pillage/Rules/Pillageable';
+import TileImprovement from '@civ-clone/core-tile-improvement/TileImprovement';
 import { Airbase, Mine, Road } from '@civ-clone/civ2-world/TileImprovements';
 import { Grassland, Mountains, Ocean } from '@civ-clone/civ2-world/Terrains';
 import {
@@ -525,6 +527,35 @@ const run = async (): Promise<void> => {
     additional(pillageOf(enemy), 'targets'),
     ['Road', 'Mine', 'Airbase']
   );
+
+  // An add-on's own improvement, which Civ2's list doesn't have: offered once a rule of the add-on's says it can be.
+  class Quarry extends TileImprovement {}
+
+  const quarry = new Quarry(pillaged),
+    quarryRule = new Pillageable(
+      new Criterion(
+        (improvement: TileImprovement) => improvement instanceof Quarry
+      ),
+      new Effect((): boolean => true)
+    );
+
+  defaultGame.tileImprovements.register(quarry);
+
+  const unruled = additional(pillageOf(enemy), 'targets');
+
+  ruleRegistryInstance.register(quarryRule);
+
+  expect(
+    "an add-on's improvement can be pillaged where a rule of its own says so",
+    [unruled, additional(pillageOf(enemy), 'targets')],
+    [
+      ['Road', 'Mine', 'Airbase'],
+      ['Road', 'Mine', 'Airbase', 'Quarry'],
+    ]
+  );
+
+  ruleRegistryInstance.unregister(quarryRule);
+  defaultGame.tileImprovements.unregister(quarry);
 
   const pillagedWith = async (choice: string | undefined) => {
     const unit = fullMoves(

@@ -49,6 +49,7 @@ import overlayFor, {
   OverlayNeighbour,
   RUBBLE_SIZE,
   SquareOverlay,
+  lookUpMarkedSpecials,
   townSeedOf,
   woodsOf,
 } from '@civ-clone/ui-map-3d/overlay/overlayFor';
@@ -732,9 +733,233 @@ if (share(3)) {
       largest,
       Math.hypot(0.16 * 1.5, 0.1 * 1.5) / 2
     );
+
+    // The shapes no building has (`IMPROVEMENT_SHAPES`): each within the room it's claimed, from the ground up, as tall
+    //  as it should be, on a slope too; the same each time, and not a landmark's.
+    lookUpPluginImprovements((type) =>
+      type === 'Camp'
+        ? { like: 'Camp', scale: 1, clears: true, takes: true }
+        : type === 'OilWell'
+        ? { like: 'Derrick', scale: 1, clears: true, takes: true }
+        : undefined
+    );
+
+    expect(
+      'a tile improvement drawn as a camp or a derrick stands on its ground, inside its room, on the flat and on a slope',
+      ['Camp', 'OilWell'].flatMap((name) =>
+        [() => 0.1, (u: number) => 0.1 + u * 0.1].map((height) => {
+          const on = place(17, 3, { height }),
+            laid = soup(),
+            [cu, cv, campRoom] = layOverlay(
+              overlayFor(square([name], { terrain: 'Plains' }), [])!,
+              on,
+              laid
+            ).taken[0]!,
+            points = Array.from(
+              { length: laid.positions.length / 3 },
+              (_, at) => [...laid.positions.slice(at * 3, at * 3 + 3)]
+            ).filter(
+              ([x, , z]) => Math.hypot(x! - cu, z! - cv) < campRoom + 0.02
+            ),
+            over = points.map(([x, y, z]) => y! - on.heightAt(x!, z!));
+
+          return [
+            points.length > 300,
+            points.length * 3 === laid.positions.length,
+            points.every(
+              ([x, , z]) => Math.hypot(x! - cu, z! - cv) < campRoom * 1.05
+            ),
+            Math.min(...over) < 0 && Math.min(...over) > -0.04,
+            Math.max(...over) > 0.08 && Math.max(...over) < 0.32,
+            laid.positions.every(Number.isFinite),
+          ];
+        })
+      ),
+      Array(4).fill(Array(6).fill(true))
+    );
+
+    // At the sizes Strategic resources draws them, on each grid, with nothing else there and with a road each way out.
+    lookUpPluginImprovements((type) =>
+      type === 'Camp'
+        ? { like: 'Camp', scale: 1.5, takes: true }
+        : type === 'OilWell'
+        ? { like: 'Derrick', scale: 1.3, takes: true }
+        : undefined
+    );
+
+    // A tile on each grid, as its land lays it out, on flat ground.
+    const placeOn = (
+      { layout }: Land,
+      x: number,
+      y: number,
+      seed: number
+    ): OverlayPlace => {
+      const centre = layout.centre(x, y),
+        outline = layout.outline(x, y);
+
+      return {
+        ...place(x, y, { height: () => 0.1 }),
+        centre,
+        toward: ([dx, dy]) => layout.centre(x + dx, y + dy),
+        radius: Math.min(
+          ...outline.map(([au, av], index) => {
+            const [bu, bv] = outline[(index + 1) % outline.length]!;
+
+            return (
+              Math.abs(
+                (bu - au) * (av - centre[1]) - (au - centre[0]) * (bv - av)
+              ) / Math.hypot(bu - au, bv - av)
+            );
+          })
+        ),
+        outline,
+        owns: (u, v) => {
+          const [tx, ty] = layout.tileAt(u, v);
+
+          return tx === x && ty === y;
+        },
+        seed,
+      };
+    };
+    const landOn = (topologyId: TopologyId): Land =>
+      new Land(
+        new World({
+          _: 'World',
+          __: ['World', 'DataObject'],
+          id: 'world',
+          width: 16,
+          height: 12,
+          topologyId,
+          tiles: Array.from({ length: 16 * 12 }, (_, index) => ({
+            x: index % 16,
+            y: Math.floor(index / 16),
+            terrain: { _: 'Plains', __: ['Plains'], features: [] },
+            improvements: [],
+            units: [],
+            city: null,
+          })) as never,
+        })
+      );
+    const tentOf = (laid: ReturnType<typeof soup>, css: string): number[][] => {
+      const { r, g, b } = new Color(css);
+
+      return Array.from({ length: laid.positions.length / 3 }, (_, at) => [
+        laid.positions.slice(at * 3, at * 3 + 3),
+        laid.colours.slice(at * 3, at * 3 + 3),
+      ]).flatMap(([at, [lr, lg, lb]]) =>
+        Math.hypot(lr! - r, lg! - g, lb! - b) < 1e-6 ? [at!] : []
+      );
+    };
+
+    const quartersOf = (name: string, roads: OverlayNeighbour[][]): string[] =>
+      (['square', 'staggered-iso', 'hex-odd-r'] as TopologyId[]).flatMap(
+        (topologyId) => {
+          const land = landOn(topologyId);
+
+          return roads.flatMap((beside) =>
+            Array.from({ length: 40 }, (_, at) => {
+              const on = placeOn(land, 5, 4 + (at % 2), at * 7919 + 2),
+                [u, v] = layOverlay(
+                  overlayFor(
+                    square(beside.length > 0 ? [name, 'Road'] : [name], {
+                      terrain: 'Plains',
+                    }),
+                    beside
+                  )!,
+                  on,
+                  soup()
+                ).taken[0]!;
+
+              return `${v <= on.centre[1] + 1e-9 ? 'north' : 'south'}-${
+                u >= on.centre[0] - 1e-9 ? 'east' : 'west'
+              }`;
+            })
+          );
+        }
+      );
+
+    expect(
+      'a camp or a derrick stands in its tile’s north-east where there’s nothing else, and never in its south-west, where a mark’s badge is, for a road',
+      ['Camp', 'OilWell'].map((name) => [
+        [...new Set(quartersOf(name, [[]]))],
+        quartersOf(name, [
+          [neighbour([1, 0], ['Road'])],
+          [neighbour([0, -1], ['Road'])],
+        ]).includes('south-west'),
+      ]),
+      Array(2).fill([['north-east'], false])
+    );
+
+    // A camp's tent on a steep slope: nothing of it starts above the ground under its rim.
+    const hide = '#c99a5e',
+      rims = [0, 0.3, 0.6].map((slope) => {
+        const height = (u: number): number => 0.1 + u * slope,
+          on = place(17, 3, { height }),
+          laid = soup();
+
+        layOverlay(
+          overlayFor(square(['Camp'], { terrain: 'Plains' }), [])!,
+          on,
+          laid
+        );
+
+        // Its points by their colour, the lowest in each of eight ways round its middle, against the land there.
+        const tent = tentOf(laid, hide),
+          middle = [0, 2].map(
+            (axis) =>
+              (Math.min(...tent.map((at) => at[axis]!)) +
+                Math.max(...tent.map((at) => at[axis]!))) /
+              2
+          ),
+          lowest = new Map<number, number>();
+
+        tent.forEach(([x, y, z]) => {
+          if (Math.hypot(x! - middle[0]!, z! - middle[1]!) < 0.04) {
+            return;
+          }
+
+          const way = Math.round(
+            (Math.atan2(z! - middle[1]!, x! - middle[0]!) / Math.PI) * 4
+          );
+
+          lowest.set(
+            way,
+            Math.min(lowest.get(way) ?? Infinity, y! - on.heightAt(x!, z!))
+          );
+        });
+
+        return lowest.size >= 8 && [...lowest.values()].every((y) => y < 0);
+      });
+
+    expect('a camp’s tent meets the ground all round, however steep', rims, [
+      true,
+      true,
+      true,
+    ]);
   } finally {
     lookUpPluginImprovements(() => undefined);
   }
+}
+
+// A mark that stands for a special (`TileMarkLook#special`) has it drawn as one on its square, once, with those its land
+//  has; and none once nothing marks any.
+if (share(3)) {
+  const plain = square(['Mine'], { terrain: 'Plains' }),
+    specials = () => overlayFor(plain, [])!.specials;
+
+  lookUpMarkedSpecials(() => ['Horse', 'Horse', 'River']);
+
+  try {
+    expect(
+      'a special a mark stands for is drawn on its square, once, and not what’s drawn some other way',
+      specials(),
+      [['Plains', 'Horse']]
+    );
+  } finally {
+    lookUpMarkedSpecials(() => []);
+  }
+
+  expect('with none marked, its land’s alone', specials(), []);
 }
 
 // A game's plugin's natural wonder (`naturalWonderLooks` on the page, `naturalWonderOf`): with no look, its feature is a

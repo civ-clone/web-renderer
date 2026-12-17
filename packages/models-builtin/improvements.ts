@@ -1,5 +1,6 @@
 // What a game's plugin's tile improvement is drawn as on the 3D map (docs/3d-renderer.md §7.3): one of the built-in
-//  landmarks (`landmarks.ts`), scaled, standing on its square as a mine does. Here, with the landmarks, so the page's
+//  landmarks (`landmarks.ts`), or a shape of its own (`IMPROVEMENT_SHAPES`), scaled, standing on its tile as a mine
+//  does. Here, with the landmarks, so the page's
 //  registry of them (`improvementLooks` in `@civ-clone/ui-map`) can check what it's given, as `landmarkLooks` does.
 
 import {
@@ -22,14 +23,23 @@ export const IMPROVEMENTS = [
 ] as const;
 
 /**
- * What a game's plugin's tile improvement is drawn as on the 3D map, on its square: the built-in landmark it's `like`,
- *  drawn as that one is, `scale` its size each way (`LANDMARK_LOOK_SMALLEST` to `LANDMARK_LOOK_LARGEST`, as a
- *  landmark's), and smaller where its square hasn't the room. Where it `clears` its ground, no woods grow there, as on
+ * What a tile improvement can be drawn as that no city building is: a `Camp`, a hide tent in a fenced yard; and a
+ *  `Derrick`, a lattice tower over an oil well, its engine house beside it. Not among `LANDMARKS`, whose order and
+ *  number say where a city's stand.
+ */
+export const IMPROVEMENT_SHAPES = ['Camp', 'Derrick'] as const;
+
+export type ImprovementShape = (typeof IMPROVEMENT_SHAPES)[number];
+
+/**
+ * What a game's plugin's tile improvement is drawn as on the 3D map, on its tile: the built-in landmark, or the shape
+ *  (`IMPROVEMENT_SHAPES`), it's `like`, drawn as that one is, `scale` its size each way (`LANDMARK_LOOK_SMALLEST` to
+ *  `LANDMARK_LOOK_LARGEST`, as a landmark's), and smaller where its square hasn't the room. Where it `clears` its ground, no woods grow there, as on
  *  fields or a fortress; where it `takes` it, no city's houses spread onto it and no Wonder stands there, as with a
  *  mine. `{ like: 'Temple', scale: 1, clears: true, takes: true }` for a holy site, say.
  */
 export type ImprovementLook = {
-  like: Landmark;
+  like: Landmark | ImprovementShape;
   scale: number;
   clears?: boolean;
   takes?: boolean;
@@ -38,7 +48,7 @@ export type ImprovementLook = {
 /**
  * Refuses, saying why, a look a game's plugin gives its tile improvement `type` that the map can't draw: one for an
  *  improvement the map draws already; a name that isn't an engine's class name, or that every object has
- *  (`toString`); one like no built-in landmark; a scale out of its range; or `clears` or `takes` that aren't true or
+ *  (`toString`); one like no built-in landmark or shape; a scale out of its range; or `clears` or `takes` that aren't true or
  *  false. The page keeps those it takes (`improvementLooks` in `@civ-clone/ui-map`).
  */
 export const checkImprovementLook = (look: unknown, type: string): void => {
@@ -56,8 +66,14 @@ export const checkImprovementLook = (look: unknown, type: string): void => {
     );
   }
 
-  if (!(LANDMARKS as readonly unknown[]).includes(like)) {
-    throw new TypeError(`${type}'s look needs a landmark the map draws.`);
+  if (
+    !([...LANDMARKS, ...IMPROVEMENT_SHAPES] as readonly unknown[]).includes(
+      like
+    )
+  ) {
+    throw new TypeError(
+      `${type}'s look needs a landmark or a shape the map draws.`
+    );
   }
 
   if (

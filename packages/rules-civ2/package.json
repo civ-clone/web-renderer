@@ -29,7 +29,7 @@
     "@civ-clone/base-unit-action-industrial-sabotage": "^0.1.1",
     "@civ-clone/base-unit-action-investigate-city": "^0.1.1",
     "@civ-clone/base-unit-action-paradrop": "^0.1.0",
-    "@civ-clone/base-unit-action-pillage": "^0.1.7",
+    "@civ-clone/base-unit-action-pillage": "^0.1.9",
     "@civ-clone/base-unit-action-plant-nuclear-device": "^0.1.0",
     "@civ-clone/base-unit-action-poison-water": "^0.1.0",
     "@civ-clone/base-unit-action-steal-technology": "^0.1.0",

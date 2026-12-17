@@ -9,6 +9,7 @@ import {
   LANDMARKS,
   landmarkLookOf,
 } from '@civ-clone/ui-models-builtin/landmarks';
+import type { ImprovementShape } from '@civ-clone/ui-models-builtin/improvements';
 import type { Landmark } from '@civ-clone/ui-models-builtin/landmarks';
 
 // The kit's names live with the built-in models, where the page's registry of plugins' landmarks checks against them.
@@ -91,6 +92,17 @@ export const FOOTINGS: { readonly [landmark in Landmark]: Footing } = {
   Barracks: { width: 0.07, depth: 0.045, heading: -Math.PI / 2, round: 16 },
   Courthouse: { width: 0.05, depth: 0.05, heading: Math.PI / 4, round: 16 },
   Bank: { width: 0.045, depth: 0.045, heading: (Math.PI * 3) / 4, round: 16 },
+};
+
+/**
+ * How much room each shape only a tile improvement is drawn as takes (`IMPROVEMENT_SHAPES`), at a scale of 1, as a
+ *  landmark's footing: a camp's yard, and a derrick's floor with its engine house.
+ */
+export const IMPROVEMENT_FOOTINGS: {
+  readonly [shape in ImprovementShape]: Pick<Footing, 'width' | 'depth'>;
+} = {
+  Camp: { width: 0.2, depth: 0.13 },
+  Derrick: { width: 0.13, depth: 0.08 },
 };
 
 /** A plugin's landmark's footing: that of the landmark it's drawn like, `scale` its size each way, facing as it does. */
