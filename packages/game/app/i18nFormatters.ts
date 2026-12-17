@@ -12,6 +12,47 @@ const entities: { [character: string]: string } = {
   escapeHtml = (value: string): string =>
     value.replace(/[&<>"'\/]/g, (character) => entities[character]!);
 
+// What a text's `number(…)` can ask for. `style` isn't a name any text's value has, but is only taken as one we use.
+const numberOptions = [
+    'maximumFractionDigits',
+    'maximumSignificantDigits',
+    'minimumFractionDigits',
+    'minimumIntegerDigits',
+    'minimumSignificantDigits',
+    'signDisplay',
+    'useGrouping',
+  ],
+  numberStyles = ['decimal', 'percent'],
+  numberFormats = new Map<string, Intl.NumberFormat>();
+
+// One format for each language and set of options, as making one is far slower than using it.
+const numberFormat = (
+  lng: string | undefined,
+  options: { [name: string]: unknown }
+): Intl.NumberFormat => {
+  const asked = Object.fromEntries(
+      [
+        ...numberOptions,
+        ...(numberStyles.includes(options.style as string) ? ['style'] : []),
+      ]
+        .filter((name) => options[name] !== undefined)
+        .map((name) => [name, options[name]])
+    ),
+    key = JSON.stringify([lng, asked]),
+    known = numberFormats.get(key);
+
+  if (known !== undefined) {
+    return known;
+  }
+
+  // A language can come with an underscore (`?lng=en_GB`), which `Intl` doesn't take; i18next's own formatter swaps it.
+  const format = new Intl.NumberFormat(lng?.replace(/_/g, '-'), asked);
+
+  numberFormats.set(key, format);
+
+  return format;
+};
+
 // What `cityName` reads of a city given whole.
 type CityLike = {
   name: string;
@@ -28,6 +69,10 @@ type CityLike = {
 //  the resources rather than calling `t()`, which would reset the interpolation this runs inside. The name it falls
 //  back to is escaped as the call asks, as the nested lookup's `defaultValue` was. Given a whole city, it reads the
 //  name and founder from it.
+//
+// `number` replaces i18next's own, which hands `Intl.NumberFormat` every value the text was given: one called `unit`
+//  ("Knight"), as a text naming a unit and its price has, is an option of its own there, isn't one it knows, and threw,
+//  so the number was left as it was, with no separators. This hands on only the options a text's format can ask for.
 export const addFormatters = (i18nInstance: i18n): void => {
   i18nInstance.services.formatter?.add(
     'capitalise',
@@ -36,6 +81,15 @@ export const addFormatters = (i18nInstance: i18n): void => {
 
       return first.toLocaleUpperCase(lng) + rest.join('');
     }
+  );
+
+  i18nInstance.services.formatter?.add(
+    'number',
+    (
+      value: number,
+      lng: string | undefined,
+      options: { [name: string]: unknown }
+    ): string => numberFormat(lng, options).format(value)
   );
 
   i18nInstance.services.formatter?.add(
