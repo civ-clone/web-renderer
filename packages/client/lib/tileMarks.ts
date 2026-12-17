@@ -13,7 +13,8 @@ export type MarkedTile = Tile & { readonly [field: string]: unknown };
  *  the tile's data carries, or `null` for one it doesn't mark. Read whenever the tile is drawn, so it should be cheap.
  *  The maps know nothing of what it means. Each is a small badge in the tile's lower left corner, the next beside it, in
  *  `order`, lowest first, as many as fit across the tile; or, on the 2D map in a pack that has the look's `sprite`, drawn
- *  over the tile as a special is. On the 2D map a badge is over the land and the yields and under the units and cities.
+ *  over the tile as a special is. On the 2D map a badge is over the land and the yields and under the units and cities;
+ *  on the city screen's, under the yields.
  *  Register marks as the game starts: one registered later shows on a tile as it's next drawn.
  */
 export type TileMark = {

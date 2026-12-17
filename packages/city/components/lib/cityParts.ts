@@ -978,7 +978,8 @@ export const renderMap = (
       },
       Landscape,
       Fog,
-      // What a game's plugins mark the tiles with, as on the map; only in a game that has any.
+      // What a game's plugins mark the tiles with, in a game that has any: under the yields, unlike on the map, as the
+      //  yields are what this one is for.
       ...(hasTileMarks() ? [TileMarks] : []),
       ...(shaded ? [CityMapShade] : []),
       Cities,

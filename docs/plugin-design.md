@@ -455,7 +455,7 @@ Built so far:
   markers. One that fails is logged once and left out. A look may also name a `sprite`, `{name, insteadOf}`: on the 2D
   map in a pack that has it (`terrain/depositiron`, which the plugin brings through `pluginArt`), the mark is drawn over
   the whole tile as the pack's specials are, with the land, in place of the specials `insteadOf` names. With a hut or any other special on the tile it's the badge, so neither covers the other. The city screen's map shows
-  marks as the map does.
+  marks too, its badges under the yields rather than over them.
 - **Reports.** Each report's Game menu label, group (`reports` or `reference`) and key is `reportEntries` in
   `@civ-clone/ui-client/lib/reportEntries`; what opens it is `reportOpeners` in `@civ-clone/ui-reports/components/reports`,
   the built-in ones through the interface's `reports` slot. `registerReport(scope, id, {label, group, key, open})` adds

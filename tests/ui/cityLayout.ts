@@ -62,6 +62,8 @@ import {
 import TileMarks from '@civ-clone/ui-map/components/Map/TileMarks';
 import { pluginArt } from '@civ-clone/ui-assets/lib/pluginArt';
 import { tileMarks } from '@civ-clone/ui-client/lib/tileMarks';
+import Fog from '@civ-clone/ui-map/components/Map/Fog';
+import Yields from '@civ-clone/ui-map/components/Map/Yields';
 import CityMapShade from '@civ-clone/ui-map/components/Map/CityMapShade';
 import yieldMark, { withoutYieldMarks } from '@civ-clone/ui-protocol/yieldMark';
 import topologyFor from '@civ-clone/ui-client/lib/topologyFor';
@@ -2389,7 +2391,16 @@ const run = async (): Promise<void> => {
         const markScope = new GameScope();
         let layers: unknown[] = [],
           arrive: (sprite: CanvasImageSource) => void = () => undefined,
-          builds = 0;
+          builds = 0,
+          drawn: string[] = [];
+
+        renderMap(isoPortal, held, transport, false, (...args) => {
+          layers = args.slice(4);
+
+          return makeIsoPortal(...args);
+        });
+
+        const unmarked = layers.includes(TileMarks);
 
         markScope.register(tileMarks, 'fixtureMark', {
           order: 1,
@@ -2414,7 +2425,17 @@ const run = async (): Promise<void> => {
 
             cityPortal.build = (tiles) => {
               builds++;
+              drawn = ['build'];
               build(tiles);
+            };
+            // The layers drawn apart from the rest, each with the tiles it's given, and the map put together after.
+            cityPortal.getLayer = ((LayerType: { name: string }) => ({
+              render: (tiles: unknown[]) =>
+                drawn.push(`${LayerType.name} ${tiles.length}`),
+              setCity: () => undefined,
+            })) as any;
+            cityPortal.render = () => {
+              drawn.push('render');
             };
 
             return cityPortal;
@@ -2423,7 +2444,8 @@ const run = async (): Promise<void> => {
 
         mapOf();
 
-        const before = builds;
+        const before = builds,
+          first = [...drawn];
 
         // Its loader is called once the registry's change has been taken up.
         await Promise.resolve();
@@ -2431,7 +2453,8 @@ const run = async (): Promise<void> => {
         await assetStore.pluginArtReady;
         await Promise.resolve();
 
-        const after = builds;
+        const after = builds,
+          again = [...drawn];
 
         mapOf();
         await assetStore.pluginArtReady;
@@ -2439,8 +2462,23 @@ const run = async (): Promise<void> => {
 
         expect(
           "a city's map has a game's plugins' marks, and is drawn again as their art arrives, but not with it there already",
-          [layers.includes(TileMarks), before, after, builds],
-          [true, 1, 2, 3]
+          [
+            unmarked,
+            layers.indexOf(Fog) < layers.indexOf(TileMarks) &&
+              layers.indexOf(TileMarks) < layers.indexOf(Yields),
+            before,
+            after,
+            builds,
+          ],
+          [false, true, 1, 2, 3]
+        );
+        expect(
+          'drawn again, it has the same on every layer: the other players’ units, the tiles worked and those it can’t work',
+          [first, again],
+          [
+            ['build', 'Units 0', 'Yields 1', 'Unworkable 21', 'render'],
+            ['build', 'Units 0', 'Yields 1', 'Unworkable 21', 'render'],
+          ]
         );
         markScope.dispose();
         await assetStore.pluginArtReady;
