@@ -54,6 +54,8 @@ export default (scope: GameScope): void => {
     key: 'F10',
     open: (context) => {
       opened.push(context);
+
+      return null;
     },
   });
   // A kind of Civilopedia entry of its own, listed after the units, and its entries' names.

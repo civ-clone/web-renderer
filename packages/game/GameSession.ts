@@ -41,7 +41,10 @@ import Notifications, {
   Notification,
 } from '@civ-clone/ui-hud/components/Notifications';
 import PowerList from '@civ-clone/ui-hud/components/PowerList';
-import { openIntelligenceReport } from '@civ-clone/ui-reports/components/reports';
+import {
+  closeViewWindows,
+  openIntelligenceReport,
+} from '@civ-clone/ui-reports/components/reports';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import Transport from '@civ-clone/ui-client/Transport';
 import unitPanel from '@civ-clone/ui-hud/components/unitPanel';
@@ -145,6 +148,8 @@ export class GameSession {
   // What `start`'s phases share (#869), each made by the phase named beside it and read by the ones after it.
   // Watching, not playing (#607): set as `start` begins.
   #observing: boolean = false;
+  // Whether the whole map is being watched (#613), which is nobody's game.
+  #nobodys = (): boolean => this.#deps.observer?.()?.view.kind === 'world';
   // The view about to be sent replaces one of a civilization just destroyed (#1854), not one the watcher left.
   #keepNotices: boolean = false;
   #sounds: GameSessionDeps['sounds'];
@@ -667,7 +672,8 @@ export class GameSession {
         cheatsEnabled,
         findCity,
         // The cheat items (#863): the debug code's, as the menu can't reach the game's.
-        (): GameMenuItem[] => cheatRows(portal, transport)
+        (): GameMenuItem[] => cheatRows(portal, transport),
+        this.#nobodys
       );
 
     this.#gameMenuItem = gameMenuItem;
@@ -1157,6 +1163,12 @@ export class GameSession {
           this.#keepNotices ||=
             view.kind === 'players' &&
             view.playerIds.some((id) => !playing.includes(id));
+
+          // As the view changes, and not as it's paused, or who is playing changes, under it.
+          if (JSON.stringify(view) !== JSON.stringify(state.view)) {
+            closeViewWindows();
+          }
+
           view = state.view;
 
           observerBar.update(state);
@@ -1322,6 +1334,7 @@ export class GameSession {
       gameMenu: this.#gameMenuItem,
       mapView,
       nextTurn: () => hud.nextTurn(),
+      nobodys: this.#nobodys,
       notificationBar,
       portal: mapView.portal,
       transport,

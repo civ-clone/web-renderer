@@ -77,6 +77,8 @@ const reset = (): void => {
 const tile = { x: 3, y: 4 } as Tile,
   unit = { id: 'unit-1', tile } as unknown as Unit;
 
+let nobodys = false;
+
 let activeUnit: Unit | null = unit,
   waiting = false,
   mandatoryActions: Array<{ _: string }> = [{ _: 'EndTurn' }],
@@ -123,6 +125,7 @@ const controller = new InputController({
     },
   },
   nextTurn: () => nextTurnButton,
+  nobodys: () => nobodys,
   mapView: {
     centre: (centred: Tile): void => {
       calls.push(`centre ${centred.x},${centred.y}`);
@@ -639,6 +642,40 @@ const run = async (): Promise<void> => {
   );
 
   wonders?.remove();
+
+  // The whole map watched, which is nobody's game: a civilization's own report stays shut, its key still the game's.
+  {
+    const open = (key: string) => {
+      reset();
+
+      const pressedKey = press({ code: key, key }),
+        windows = Array.from(document.querySelectorAll('dialog.window'));
+
+      windows.forEach((window) => window.remove());
+
+      return [windows.length, pressedKey.defaultPrevented];
+    };
+
+    nobodys = true;
+
+    expect(
+      'watching the whole map, F9 opens nothing, F5 neither opens nor reloads, and F7 and F8 still open',
+      ['F9', 'F5', 'F7', 'F8'].map(open),
+      [
+        [0, true],
+        [0, true],
+        [1, true],
+        [1, true],
+      ]
+    );
+
+    nobodys = false;
+
+    expect("and F9 opens again with a civilization's view", open('F9'), [
+      1,
+      true,
+    ]);
+  }
 
   // The Civilopedia (`?`, #183): it opens, and `?` again finds the one already open rather than another.
   reset();

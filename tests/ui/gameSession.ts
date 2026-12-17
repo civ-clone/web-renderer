@@ -44,6 +44,7 @@ import { PlayerTradeRates } from '@civ-clone/ui-protocol/types';
 import { openTradeRates } from '@civ-clone/ui-hud/components/Actions/AdjustTradeRates';
 import appElements from '@civ-clone/ui-game/app/elements';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
+import { closeViewWindows } from '@civ-clone/ui-reports/components/reports';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { setUiPageParts } from '@civ-clone/ui-game/lib/uiPackages';
@@ -1173,6 +1174,14 @@ const run = async (): Promise<void> => {
         player: { cities: [], civilization: null },
       } as any).length;
 
+  let watched: ObserverState = {
+    players: [
+      { id: 'Player-1', civilization: 'Egyptian', leader: 'RamessesII' },
+    ],
+    view: { kind: 'players', playerIds: ['Player-1'] },
+    paused: false,
+  };
+
   new GameSession({
     elements,
     transport,
@@ -1185,13 +1194,7 @@ const run = async (): Promise<void> => {
     cheatsEnabled: false,
     setGameStarted: (): void => {},
     transportDisposers: [],
-    observer: () => ({
-      players: [
-        { id: 'Player-1', civilization: 'Egyptian', leader: 'RamessesII' },
-      ],
-      view: { kind: 'players', playerIds: ['Player-1'] },
-      paused: false,
-    }),
+    observer: () => watched,
   }).start(makeMap(1));
 
   deliver('gameNotification', {
@@ -1272,6 +1275,121 @@ const run = async (): Promise<void> => {
   deliver('gameData', makeMap(3));
 
   expect('and the watcher changing it clears them again', noticesShown(), 0);
+
+  // The reports that are one civilization's go with the whole map, which is nobody's game.
+  {
+    const scores = (): number =>
+        document.querySelectorAll('dialog.civilization-score-report').length,
+      pressF9 = (): number => {
+        document.dispatchEvent(
+          Object.assign(new KeyboardEvent('keydown', { key: 'F9' }), {
+            code: 'F9',
+          })
+        );
+
+        return scores();
+      },
+      view = (next: ObserverState['view']): void => {
+        watched = { ...watched, view: next };
+        deliver('observer', watched);
+      };
+
+    // The earlier games' pages listen still, each opening its own.
+    const others = pressF9() - 1;
+
+    view({ kind: 'world' });
+
+    const shut = scores(),
+      refused = pressF9() - others;
+
+    view({ kind: 'players', playerIds: ['Player-1'] });
+    closeViewWindows();
+
+    expect(
+      "a civilization's report closes as the whole map is watched, can't be opened over it, and can again after",
+      [shut, refused, pressF9() - others],
+      [0, 0, 1]
+    );
+
+    closeViewWindows();
+    requested.length = 0;
+
+    // The menu is given the view too: the last button is this game's.
+    const listed = (): boolean => {
+      const buttons = elements.gameMenu.querySelectorAll('button');
+
+      buttons[buttons.length - 1]!.dispatchEvent(
+        new Event('click', { bubbles: true })
+      );
+
+      const items = Array.from(document.querySelectorAll('[role="menuitem"]')),
+        trade = items.some(
+          ({ textContent }) => textContent === 'GameMenu.trade-report'
+        );
+
+      expect(
+        'the menu is open',
+        items.some(
+          ({ textContent }) => textContent === 'GameMenu.wonders-report'
+        ),
+        true
+      );
+      items.forEach((item) => item.remove());
+
+      return trade;
+    };
+
+    const before = listed();
+
+    view({ kind: 'world' });
+
+    expect(
+      "the menu lists a civilization's reports, and not with the whole map watched",
+      [before, listed()],
+      [true, false]
+    );
+
+    document.dispatchEvent(
+      Object.assign(new KeyboardEvent('keydown', { key: 'F7' }), { code: 'F7' })
+    );
+
+    const wonders = (): number =>
+        document.querySelectorAll('dialog.wonders-report').length,
+      openedThere = wonders();
+
+    watched = { ...watched, paused: true };
+    deliver('observer', watched);
+
+    expect(
+      'a report opened over the whole map stays as the game is paused',
+      [openedThere > 0, wonders()],
+      [true, openedThere]
+    );
+
+    view({ kind: 'players', playerIds: ['Player-1'] });
+
+    const left = wonders();
+
+    pressF9();
+
+    const ofOne = scores();
+
+    view({ kind: 'players', playerIds: ['Player-1', 'Player-2'] });
+
+    const ofTwo = scores();
+
+    pressF9();
+    view({ kind: 'players', playerIds: ['Player-2'] });
+
+    expect(
+      'and closes as a civilization is watched instead, as theirs does with another added, or one in place of two',
+      [left, ofOne > 0, ofTwo, scores()],
+      [0, true, 0, 0]
+    );
+
+    requested.length = 0;
+    view({ kind: 'players', playerIds: ['Player-1'] });
+  }
 
   // How a city opens (#613): a player's own from the page's data, a watcher's by asking the worker for it, when it is
   //  a civilisation watched's, or any city of the whole map.

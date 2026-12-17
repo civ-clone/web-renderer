@@ -6,6 +6,7 @@
 
 // Must stay first: the components read `document` as they load.
 import './lib/dom';
+import './lib/interfaces';
 
 import { GameScope, Registry } from '@civ-clone/ui-platform/lib/registry';
 import {
@@ -14,12 +15,14 @@ import {
   registerPlayerAction,
 } from '@civ-clone/ui-hud/components/Actions';
 import Action from '@civ-clone/ui-hud/components/Actions/Action';
+import Window from '@civ-clone/ui-component-window/Window';
 import MapPortal from '@civ-clone/ui-map/MapPortal';
 import reportEntries, {
   reportForKey,
 } from '@civ-clone/ui-client/lib/reportEntries';
 import {
   ReportContext,
+  closeViewWindows,
   openReport,
   registerReport,
   reportOpeners,
@@ -525,11 +528,21 @@ check(
       JSON.stringify([
         [
           'cityStatus',
-          { label: 'GameMenu.city-status', group: 'reports', key: 'F1' },
+          {
+            label: 'GameMenu.city-status',
+            group: 'reports',
+            key: 'F1',
+            everyones: false,
+          },
         ],
         [
           'militaryReport',
-          { label: 'GameMenu.military-report', group: 'reports', key: 'F2' },
+          {
+            label: 'GameMenu.military-report',
+            group: 'reports',
+            key: 'F2',
+            everyones: false,
+          },
         ],
         [
           'intelligenceReport',
@@ -537,35 +550,71 @@ check(
             label: 'GameMenu.intelligence-report',
             group: 'reports',
             key: 'F3',
+            everyones: false,
           },
         ],
         [
           'happinessReport',
-          { label: 'GameMenu.happiness-report', group: 'reports', key: 'F4' },
+          {
+            label: 'GameMenu.happiness-report',
+            group: 'reports',
+            key: 'F4',
+            everyones: false,
+          },
         ],
         [
           'tradeReport',
-          { label: 'GameMenu.trade-report', group: 'reports', key: 'F5' },
+          {
+            label: 'GameMenu.trade-report',
+            group: 'reports',
+            key: 'F5',
+            everyones: false,
+          },
         ],
         [
           'scienceReport',
-          { label: 'GameMenu.science-report', group: 'reports', key: 'F6' },
+          {
+            label: 'GameMenu.science-report',
+            group: 'reports',
+            key: 'F6',
+            everyones: false,
+          },
         ],
         [
           'wondersReport',
-          { label: 'GameMenu.wonders-report', group: 'reports', key: 'F7' },
+          {
+            label: 'GameMenu.wonders-report',
+            group: 'reports',
+            key: 'F7',
+            everyones: true,
+          },
         ],
         [
           'topCities',
-          { label: 'GameMenu.top-cities', group: 'reports', key: 'F8' },
+          {
+            label: 'GameMenu.top-cities',
+            group: 'reports',
+            key: 'F8',
+            everyones: true,
+          },
         ],
         [
           'civilizationScore',
-          { label: 'GameMenu.civilization-score', group: 'reports', key: 'F9' },
+          {
+            label: 'GameMenu.civilization-score',
+            group: 'reports',
+            key: 'F9',
+            everyones: false,
+          },
         ],
         [
           'civilopedia',
-          { label: 'GameMenu.civilopedia', group: 'reference', key: '?' },
+          {
+            label: 'GameMenu.civilopedia',
+            group: 'reference',
+            key: '?',
+            everyones: true,
+          },
         ],
       ])
   );
@@ -602,7 +651,11 @@ check(
     label: 'Fixture.faith',
     group: 'reports',
     key: 'F10',
-    open: (given) => opened.push(given),
+    open: (given) => {
+      opened.push(given);
+
+      return null;
+    },
   });
 
   check(
@@ -615,7 +668,7 @@ check(
     label: 'Fixture.relics',
     group: 'reference',
     key: 'k',
-    open: () => {},
+    open: () => null,
   });
 
   check(
@@ -636,6 +689,7 @@ check(
     ["a group there isn't", { group: 'sidebar' }],
     ['no label', { label: '' }],
     ['an opener that is no function', { open: 1 }],
+    ['everyones that is no yes or no', { everyones: 'yes' }],
   ] as [string, object][]) {
     check(
       `${description} is refused for a report, adding neither half`,
@@ -643,7 +697,7 @@ check(
         registerReport(reportScope, 'fixtureMisplaced', {
           label: 'Fixture.misplaced',
           group: 'reports',
-          open: () => {},
+          open: () => null,
           ...entry,
         } as unknown as Parameters<typeof registerReport>[2])
       ) !== null &&
@@ -659,10 +713,35 @@ check(
         label: 'Fixture.findCity',
         group: 'reports',
         key: '/',
-        open: () => {},
+        open: () => null,
       })
     ) !== null && !reportEntries.has('findCity')
   );
+
+  // A watcher changing the view.
+  const own = new Window('Own', '<p>Own</p>'),
+    all = new Window('All', '<p>All</p>');
+
+  registerReport(reportScope, 'fixtureOwn', {
+    label: 'Fixture.own',
+    group: 'reports',
+    open: () => own,
+  });
+  registerReport(reportScope, 'fixtureAll', {
+    label: 'Fixture.all',
+    group: 'reference',
+    everyones: true,
+    open: () => all,
+  });
+  openReport('fixtureOwn', context);
+  openReport('fixtureAll', context);
+  closeViewWindows();
+
+  check(
+    "a report closes as the view changes, and a reference that's the same in every view stays",
+    !own.element().isConnected && all.element().isConnected
+  );
+  all.close();
 
   registerReport(reportScope, 'fixtureBroken', {
     label: 'Fixture.broken',

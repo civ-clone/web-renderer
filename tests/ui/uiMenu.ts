@@ -21,6 +21,7 @@ import openUnitMenu, {
   squareLine,
 } from '@civ-clone/ui-interface-modern/components/UiUnitMenu';
 import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
+import { closeViewWindows } from '@civ-clone/ui-reports/components/reports';
 import GameMenu from '@civ-clone/ui-menus/components/GameMenu';
 import cheatRows from '@civ-clone/ui-game/debug/cheats';
 import PopupMenu from '@civ-clone/ui-component-popup-menu/PopupMenu';
@@ -1034,8 +1035,14 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
         {
           send: (channel: string, data: unknown) => sent.push([channel, data]),
           request: () => new Promise(() => {}),
-        } as any
+        } as any,
+        false,
+        undefined,
+        undefined,
+        () => nobodys
       );
+
+    let nobodys = false;
 
     gameMenu.build();
 
@@ -1085,6 +1092,31 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
       ),
       ['Civilization Score', 'Spaceship']
     );
+    openMenu()!.close();
+
+    nobodys = true;
+
+    expect(
+      "watching the whole map, only the reports that are everyone's, and no Spaceship",
+      open(),
+      [
+        'Save Game',
+        'Load Game',
+        'Options',
+        'Art and sound',
+        'Wonders of the World',
+        'Top Cities in the World',
+        'Find City',
+        'Civilopedia',
+        'How to play',
+        'Retire',
+        'Quit',
+      ]
+    );
+    openMenu()!.close();
+
+    nobodys = false;
+    open();
 
     choose('Spaceship');
 
@@ -1108,6 +1140,19 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
       'with the action offered, Launch sends it',
       [launchButton()?.disabled ?? 'closed', sent],
       ['closed', [['action', { name: 'LaunchSpaceship', id: 'spaceship-1' }]]]
+    );
+
+    open();
+    choose('Spaceship');
+
+    const shown = document.querySelectorAll('dialog.spaceship').length;
+
+    closeViewWindows();
+
+    expect(
+      'chosen again, it closes as the view changes',
+      [shown, document.querySelectorAll('dialog.spaceship').length],
+      [1, 0]
     );
     document.querySelector('dialog.spaceship')?.remove();
 
