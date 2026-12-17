@@ -2683,9 +2683,13 @@ chooseMapTileset('square', '');
     // A mark drawn as a special has no badge, but while the player has the icons shown; one drawn no other way always has.
     {
       const draw = (): void => {},
-        [seen, other] = given!.world
+        [seen, other, built] = given!.world
           .tiles()
-          .filter(({ terrain }) => terrain._ !== 'Unknown') as [Tile, Tile];
+          .filter(({ terrain, city }) => terrain._ !== 'Unknown' && !city) as [
+          Tile,
+          Tile,
+          Tile
+        ];
       let shown = false,
         listener: (() => void) | null = null;
 
@@ -2699,6 +2703,8 @@ chooseMapTileset('square', '');
                 ? [{ id: 'iron', draw, special: 'Iron' }]
                 : tile.x === other.x && tile.y === other.y
                 ? [{ id: 'plain', draw }]
+                : tile.x === built.x && tile.y === built.y
+                ? [{ id: 'built', draw, special: 'Iron' }]
                 : [],
             tileIcons: {
               get: () => shown,
@@ -2724,20 +2730,24 @@ chooseMapTileset('square', '');
         };
 
       marked.flush();
+      namesSet();
+      // A city on the third, where no special is drawn: its marks laid again, as the option's change does.
+      (built as { city: unknown }).city = { id: 'City-built' };
 
-      const asItComes = namesSet(),
+      const asItComes = choose(false),
         chosen = choose(true),
         hiddenAgain = choose(false);
 
       marked.dispose();
+      (built as { city: unknown }).city = null;
 
       expect(
-        'a mark drawn as a special has a badge only with the icons shown, and one that isn’t always has; nothing heard once the map’s gone',
+        'a mark drawn as a special has a badge only with the icons shown, but under a city, and one that isn’t always has; nothing heard once the map’s gone',
         [asItComes, chosen, hiddenAgain, listener],
         [
-          [['mark:plain']],
-          [['mark:iron', 'mark:plain']],
-          [['mark:plain']],
+          [['mark:built', 'mark:plain']],
+          [['mark:built', 'mark:iron', 'mark:plain']],
+          [['mark:built', 'mark:plain']],
           null,
         ]
       );

@@ -8932,8 +8932,8 @@ const SPECIAL_REACH: { readonly [shape in SpecialLook['shape']]?: number } = {
   derrick: Math.SQRT1_2 * 0.11,
   // Its stained ground.
   seep: 0.115,
-  // The tips of those that lean out round it, past its bed of rock.
-  crystals: 0.06 + 0.035,
+  // Its bed of rock, which the crystals leaning out round it stay within.
+  crystals: 0.1,
   // The palms round its pool and their crowns (their lean's `SPECIAL_LEAN`).
   oasis: 0.09 + 0.055,
   peat: 0.075 + Math.hypot(0.0375, 0.025),

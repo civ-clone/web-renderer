@@ -336,7 +336,8 @@ export class InputController {
       return;
     }
 
-    // Nor this, as it's a choice too. Nothing in a game that marks no tiles.
+    // Not as the key's held either: whether every marked tile has its icon is the player's choice, kept like the grid's
+    //  below. Nothing in a game that marks no tiles.
     if (key === gameKeys.toggleTileIcons) {
       if (!event.repeat && hasTileMarks()) {
         toggleTileIcons();
