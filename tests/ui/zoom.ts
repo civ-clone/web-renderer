@@ -26,6 +26,7 @@ import GameOptionsRegistry, {
 import GameOptions, {
   forgetOptionTab,
   mapRows,
+  soundRows,
 } from '@civ-clone/ui-menus/components/GameOptions';
 import {
   MAP3D_GRID_OPTION,
@@ -1040,6 +1041,33 @@ const run = async (): Promise<void> => {
       'the tick follows the option changed elsewhere while Options is open, and no longer once it’s closed',
       [gridFollowed, gridFollowedBack, gridStops.length, gridClosed],
       [true, false, 1, false]
+    );
+
+    // Sound's tick is Options' own, beside its volume and hint, and follows its option the same way.
+    const soundStops: (() => void)[] = [],
+      soundOpen = soundRows(
+        (stop) => void soundStops.push(stop)
+      )[0]?.querySelector('input') as HTMLInputElement;
+
+    options.set('sound', false);
+
+    const soundFollowed = soundOpen.checked;
+
+    options.set('sound', true);
+
+    const soundFollowedBack = soundOpen.checked;
+
+    soundStops.forEach((stop) => stop());
+    options.set('sound', false);
+
+    const soundClosed = soundOpen.checked;
+
+    options.set('sound', true);
+
+    expect(
+      'Sound’s tick follows its option too, until Options is closed, and is off limits until the driver is found',
+      [soundFollowed, soundFollowedBack, soundClosed, soundOpen.disabled],
+      [false, true, true, true]
     );
 
     // The Options window has it where the 3D map is chosen, and not where it isn't.

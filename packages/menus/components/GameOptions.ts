@@ -126,13 +126,10 @@ export const assetsRow = (inGame: boolean = false): HTMLElement => {
  * Sound and Sound volume (#126): Civilization's music, which needs an imported ASOUND.CVL. Without one they're disabled,
  *  with a hint saying what to import. A change is heard at once.
  */
-export const soundRows = (): HTMLElement[] => {
+export const soundRows = (stopOnClose: StopOnClose): HTMLElement[] => {
   const { max, min, step } = gameOptions.soundVolume,
-    on = s<HTMLInputElement>(
-      `<input type="checkbox" disabled${
-        optionValue('sound') ? ' checked' : ''
-      }>`
-    ),
+    soundRow = flagRow('sound', stopOnClose, soundChanged),
+    on = soundRow.querySelector<HTMLInputElement>('input')!,
     volume = s<HTMLInputElement>(
       `<input type="range" min="${min}" max="${max}" step="${step}" disabled value="${optionValue(
         'soundVolume'
@@ -150,6 +147,7 @@ export const soundRows = (): HTMLElement[] => {
         String((Number(volume.value) - min) / (max - min))
       );
 
+  on.disabled = true;
   fill();
 
   void assetStore
@@ -162,15 +160,7 @@ export const soundRows = (): HTMLElement[] => {
     });
 
   return [
-    s(
-      `<label>${t('GameOptions.sound')}</label>`,
-      h(on, {
-        change: () => {
-          options.set('sound', on.checked);
-          soundChanged();
-        },
-      })
-    ),
+    soundRow,
     s(
       `<label>${t('GameOptions.sound-volume')}</label>`,
       h(volume, {
@@ -444,7 +434,7 @@ export class GameOptions extends Window {
         uiTheme: () => themeRows(inGame),
         colourScheme: () => [choiceRow('colourScheme', applyColourScheme)],
         // Both together, as neither does anything without the sound driver.
-        sound: () => soundRows(),
+        sound: () => soundRows(stopOnClose),
         soundVolume: () => [],
         // Whether the tileset's sprites are imported, and the library, which only Options opens, under either
         //  interface (#749, #1063, #1118). During a game it imports nothing, as an import goes back to the main menu.
