@@ -2,6 +2,7 @@ import {
   ChoiceDescriber,
   ChoiceRow,
 } from '@civ-clone/ui-component-choice-window/ChoiceWindow';
+import { Opened } from '@civ-clone/ui-platform/lib/opened';
 import { defineSlot } from '@civ-clone/ui-platform/lib/interfaceMode';
 
 // A list of plain rows, the classic list or the choice window (#745). Apart from `choices.ts` so that what imports it
@@ -28,11 +29,9 @@ export interface ChoiceListOptions {
 }
 
 /** What the list is to whoever opened it, whichever interface shows it. */
-export interface ChoiceList {
+export interface ChoiceList extends Opened {
   /** Whether it answered itself as it opened, having only one row. */
   autoChosen(): boolean;
-  close(): void;
-  on(event: 'close', listener: () => void): unknown;
 }
 
 type OpenChoice = (
