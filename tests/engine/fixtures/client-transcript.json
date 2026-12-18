@@ -2,7 +2,7 @@
   "turns": 21,
   "sequence": {
     "count": 337,
-    "hash": "8c5b96ac07f0ce6add132ee70ebf071d375f08684e45e2d3bf56d76f91f568bd"
+    "hash": "c401d771686329f45364a3ff41c84e5864d1a75ac1d0e4d1dc0f68003fb6617c"
   },
   "channels": {
     "actionHandled": {
@@ -11,7 +11,7 @@
     },
     "chooseFromList": {
       "count": 15,
-      "hash": "39aa60c21f110a5678b6e6f215c08f9489f30390d3097345c3eac1bc8b3b9ae2"
+      "hash": "9731d8cfcd263fb7f3b22771ae7f036f4d42ba9edb30b19ddc8bf47ca29dbec3"
     },
     "cityBuildAvailable": {
       "count": 2,
@@ -120,10 +120,10 @@
     "mapEvent 625068cb7afe {\"kind\":\"moved\",\"unit\":{\"id\":\"Diplomat-1\",\"type\":\"Diplomat\",\"player\":\"Player-...",
     "chooseFromList eab7b0c5a7ff {\"hierarchy\":{\"#ref\":\"ChoiceMeta-7\"},\"objects\":{\"ChoiceMeta-7\":{\"_\":\"ChoiceMe...",
     "chooseFromList 1ad7f9c939e8 {\"hierarchy\":{\"#ref\":\"ChoiceMeta-9\"},\"objects\":{\"ChoiceMeta-9\":{\"_\":\"ChoiceMe...",
-    "chooseFromList 68c69eb032b1 {\"hierarchy\":{\"#ref\":\"ChoiceMeta-b\"},\"objects\":{\"ChoiceMeta-b\":{\"_\":\"ChoiceMe...",
-    "chooseFromList 9ae04b35108d {\"hierarchy\":{\"#ref\":\"ChoiceMeta-d\"},\"objects\":{\"ChoiceMeta-d\":{\"_\":\"ChoiceMe...",
-    "chooseFromList 66d7ff97fb66 {\"hierarchy\":{\"#ref\":\"ChoiceMeta-f\"},\"objects\":{\"ChoiceMeta-f\":{\"_\":\"ChoiceMe...",
-    "chooseFromList 3d99cf5248f6 {\"hierarchy\":{\"#ref\":\"ChoiceMeta-h\"},\"objects\":{\"ChoiceMeta-h\":{\"_\":\"ChoiceMe...",
+    "chooseFromList 45f3ea2c669b {\"hierarchy\":{\"#ref\":\"ChoiceMeta-b\"},\"objects\":{\"ChoiceMeta-b\":{\"_\":\"ChoiceMe...",
+    "chooseFromList b4df9581ec8f {\"hierarchy\":{\"#ref\":\"ChoiceMeta-d\"},\"objects\":{\"ChoiceMeta-d\":{\"_\":\"ChoiceMe...",
+    "chooseFromList 1f094663e280 {\"hierarchy\":{\"#ref\":\"ChoiceMeta-f\"},\"objects\":{\"ChoiceMeta-f\":{\"_\":\"ChoiceMe...",
+    "chooseFromList e2fab897dfda {\"hierarchy\":{\"#ref\":\"ChoiceMeta-h\"},\"objects\":{\"ChoiceMeta-h\":{\"_\":\"ChoiceMe...",
     "gameDataPatch 4f9318dbf8c9 update Warrior-1, update PlayerTile-34, update PlayerTile-49, update Diplomat-1, update PlayerTile-5d",
     "actionHandled 71b04ff80a5b {\"name\":\"ActiveUnit\",\"id\":\"Diplomat-1\",\"unitAction\":\"GoTo\",\"target\":\"PlayerTi...",
     "unitHalted 8842935aae81 {\"target\":\"PlayerTile-5d\",\"unit\":\"Diplomat-1\"}",
@@ -137,8 +137,8 @@
     "gameDataPatch cb75107d9056 update PlayerTile-4a, update Diplomat-3, update Player-1[units], update Player-1[actions], update Player-1[mandatoryActions]",
     "chooseFromList a785430dbdf1 {\"hierarchy\":{\"#ref\":\"ChoiceMeta-i\"},\"objects\":{\"ChoiceMeta-i\":{\"_\":\"ChoiceMe...",
     "chooseFromList c9e3a7005282 {\"hierarchy\":{\"#ref\":\"ChoiceMeta-k\"},\"objects\":{\"ChoiceMeta-k\":{\"_\":\"ChoiceMe...",
-    "chooseFromList fcdd3a0281ce {\"hierarchy\":{\"#ref\":\"ChoiceMeta-m\"},\"objects\":{\"ChoiceMeta-m\":{\"_\":\"ChoiceMe...",
-    "chooseFromList 9358d28d4877 {\"hierarchy\":{\"#ref\":\"ChoiceMeta-o\"},\"objects\":{\"ChoiceMeta-o\":{\"_\":\"ChoiceMe...",
+    "chooseFromList 690cb7c37147 {\"hierarchy\":{\"#ref\":\"ChoiceMeta-m\"},\"objects\":{\"ChoiceMeta-m\":{\"_\":\"ChoiceMe...",
+    "chooseFromList b1b525e17bb4 {\"hierarchy\":{\"#ref\":\"ChoiceMeta-o\"},\"objects\":{\"ChoiceMeta-o\":{\"_\":\"ChoiceMe...",
     "gameDataPatch a927509d575c update Diplomat-2, update PlayerTile-4a, update PlayerTile-5d, update Diplomat-3, update Player-1[actions], update Player-1[mandatoryActions]",
     "actionHandled 118d04d83ae3 {\"name\":\"ActiveUnit\",\"id\":\"Diplomat-3\",\"unitAction\":\"MeetWithLeader\",\"target\"...",
     "mapEvent 8054e59d2366 {\"kind\":\"moved\",\"unit\":{\"id\":\"Warrior-1\",\"type\":\"Warrior\",\"player\":\"Player-1\"...",
@@ -391,8 +391,8 @@
     "mapEvent 348153efa222 {\"kind\":\"moved\",\"unit\":{\"id\":\"Diplomat-3\",\"type\":\"Diplomat\",\"player\":\"Player-...",
     "chooseFromList 69d3b10d3a27 {\"hierarchy\":{\"#ref\":\"ChoiceMeta-p\"},\"objects\":{\"ChoiceMeta-p\":{\"_\":\"ChoiceMe...",
     "chooseFromList 2513558244c6 {\"hierarchy\":{\"#ref\":\"ChoiceMeta-r\"},\"objects\":{\"ChoiceMeta-r\":{\"_\":\"ChoiceMe...",
-    "chooseFromList 5eaf981aae15 {\"hierarchy\":{\"#ref\":\"ChoiceMeta-t\"},\"objects\":{\"ChoiceMeta-t\":{\"_\":\"ChoiceMe...",
-    "chooseFromList 38405164336a {\"hierarchy\":{\"#ref\":\"ChoiceMeta-v\"},\"objects\":{\"ChoiceMeta-v\":{\"_\":\"ChoiceMe...",
+    "chooseFromList 4acfd2014f07 {\"hierarchy\":{\"#ref\":\"ChoiceMeta-t\"},\"objects\":{\"ChoiceMeta-t\":{\"_\":\"ChoiceMe...",
+    "chooseFromList 3a7e3c59663f {\"hierarchy\":{\"#ref\":\"ChoiceMeta-v\"},\"objects\":{\"ChoiceMeta-v\":{\"_\":\"ChoiceMe...",
     "gameDataPatch fd5af0a5a17f update Warrior-1, update PlayerTile-22, update PlayerTile-36, update Diplomat-3",
     "actionHandled 447264b3d9bc {\"name\":\"ActiveUnit\",\"id\":\"Diplomat-3\",\"unitAction\":\"Move\",\"target\":\"PlayerTi...",
     "mapEvent 9dc2c5f0e492 {\"kind\":\"moved\",\"unit\":{\"id\":\"Diplomat-3\",\"type\":\"Diplomat\",\"player\":\"Player-...",
