@@ -5,7 +5,11 @@ import {
   Unit as UnitData,
   Yield,
 } from '@civ-clone/ui-protocol/types';
-import { mapTileset, shownScale } from '@civ-clone/ui-assets/lib/tilesets';
+import {
+  mapTileset,
+  scaleOfZoom,
+  shownScale,
+} from '@civ-clone/ui-assets/lib/tilesets';
 import {
   CityLayout,
   CityScreenContext,
@@ -603,7 +607,7 @@ const renderCityMap = (
   city: CityData,
   { portal, transport, readOnly }: CityScreenContext
 ): Node => {
-  const scale = portal.scale(),
+  const scale = scaleOfZoom(portal.zoom()),
     map = renderMap(portal, city, transport, readOnly, undefined, scale),
     canvas = (map as HTMLElement).querySelector('canvas'),
     tileset = mapTileset(city.player.world.topologyId);

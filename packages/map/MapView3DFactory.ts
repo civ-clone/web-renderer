@@ -9,7 +9,6 @@
 import { City, Tile, Unit } from '@civ-clone/ui-protocol/types';
 import { CityOpener, MapPortal } from './MapPortal';
 import MapRenderer from './MapRenderer';
-import { Size } from './lib/projection';
 import Transport from '@civ-clone/ui-client/Transport';
 import type { TileMarkLook } from '@civ-clone/ui-client/lib/tileMarkLook';
 import World from '@civ-clone/ui-client/lib/World';
@@ -83,10 +82,9 @@ export type MapView3DDeps = {
   // A unit picked on the map, or in a city screen's units (the portal's `activate-unit`).
   activateUnit: (unit: Unit, order?: string) => void;
   // The 2D map art, read when asked, which the city screen still draws its map with (§2.1): which set it is, which
-  //  changes when the player chooses other art mid-game (#1118), and its sizes.
+  //  changes when the player chooses other art mid-game (#1118), its whole scale and its zoom.
   art: {
     id(): string;
-    nativeTileSize(): Size;
     scale(): number;
     zoom(): number;
   };

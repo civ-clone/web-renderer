@@ -60,7 +60,6 @@ const pending = {
   portal = {
     openCity: (city: City) => opened.push(`city:${city.name}`),
     tileSize: () => ({ width: 16, height: 16 }),
-    nativeTileSize: () => ({ width: 16, height: 16 }),
   } as unknown as Portal,
   player = {
     id: 'Player-1',

@@ -854,21 +854,21 @@ chooseMapTileset('square', '');
 
   // The 2D map, as it would be drawn with the same art and options: the city screen draws its map with that art, so
   //  the 3D map's portal says what the 2D map's does.
-  const sizes = (portal: {
-      zoom(): number;
-      scale(): number;
-      nativeTileSize(): { width: number; height: number };
-    }) => [portal.zoom(), portal.scale(), portal.nativeTileSize()],
-    shown2D = (): unknown[] => {
-      const view2D = new MapView2D(deps2D),
-        shown = sizes(view2D.portal);
+  //  The scale it's handed, which the cities' banners are painted at, is the 2D map's too.
+  const shown2D = (): number[] => {
+    const view2D = new MapView2D(deps2D),
+      shown = [view2D.portal.zoom(), view2D.portal.scale()];
 
-      view2D.dispose();
+    view2D.dispose();
 
-      return shown;
-    };
+    return shown;
+  };
 
-  const view = makeMapView(deps2D) as MapView3D;
+  const view = makeMapView(deps2D) as MapView3D,
+    shown3D = (): unknown[] => [
+      view.portal.zoom(),
+      (given as MapView3DDeps | null)?.art.scale(),
+    ];
 
   expect('the game is drawn on the 3D map', view instanceof MapView3D, true);
   expect(
@@ -877,8 +877,8 @@ chooseMapTileset('square', '');
     [true, 4, 'Tile-2-3']
   );
   expect(
-    'its portal has the 2D map art’s zoom, scale and tile, as the 2D map’s does',
-    sizes(view.portal),
+    'its portal has the 2D map art’s zoom, and it is handed that art’s scale, as the 2D map has them',
+    shown3D(),
     shown2D()
   );
   expect(
@@ -888,7 +888,7 @@ chooseMapTileset('square', '');
       (given as MapView3DDeps | null)?.unitStatus === unitStatus,
     true
   );
-  expect('at the zoom kept', sizes(view.portal)[0], 2.6);
+  expect('at the zoom kept', view.portal.zoom(), 2.6);
 
   // A game's plugin's landmarks (`landmarkLooks`): the page's registry, handed over as a lookup, read as each city is
   //  laid, and gone with the game that registered them.
@@ -972,11 +972,7 @@ chooseMapTileset('square', '');
   // Options keeps the zoom, then tells the portal: read when asked, the new zoom is the city screen's.
   kept[zoomOption(mapTileset('square'))] = 1.4;
 
-  expect(
-    'a zoom chosen since is read when asked',
-    sizes(view.portal),
-    shown2D()
-  );
+  expect('a zoom chosen since is read when asked', shown3D(), shown2D());
   expect(
     'and whether the view stops at the poles is the option’s',
     view.portal.lockVerticalEdges(),
@@ -994,7 +990,7 @@ chooseMapTileset('square', '');
 
   expect(
     'other art chosen is redrawn, once, for the game to draw the panel and windows with it',
-    [view.redrawArt(), view.redrawArt(), sizes(view.portal)],
+    [view.redrawArt(), view.redrawArt(), shown3D()],
     ['redrawn', 'unchanged', shown2D()]
   );
 
@@ -2897,7 +2893,6 @@ chooseMapTileset('square', '');
         activateUnit: () => {},
         art: {
           id: () => 'art',
-          nativeTileSize: () => ({ width: 16, height: 16 }),
           scale: () => 1,
           zoom: () => 1,
         },
@@ -3030,7 +3025,6 @@ chooseMapTileset('square', '');
           activateUnit: () => {},
           art: {
             id: () => 'art',
-            nativeTileSize: () => ({ width: 16, height: 16 }),
             scale: () => 1,
             zoom: () => 1,
           },
@@ -3421,7 +3415,6 @@ chooseMapTileset('square', '');
         activateUnit: () => {},
         art: {
           id: () => 'art',
-          nativeTileSize: () => ({ width: 16, height: 16 }),
           scale: () => 1,
           zoom: () => 1,
         },
@@ -3627,7 +3620,6 @@ chooseMapTileset('square', '');
           activateUnit: () => {},
           art: {
             id: () => 'art',
-            nativeTileSize: () => ({ width: 16, height: 16 }),
             scale: () => 1,
             zoom: () => 1,
           },
@@ -6172,7 +6164,6 @@ chooseMapTileset('square', '');
           activateUnit: () => {},
           art: {
             id: () => 'art',
-            nativeTileSize: () => ({ width: 16, height: 16 }),
             scale: () => 1,
             zoom: () => 1,
           },
@@ -6336,7 +6327,6 @@ chooseMapTileset('square', '');
           activateUnit: () => {},
           art: {
             id: () => 'art',
-            nativeTileSize: () => ({ width: 16, height: 16 }),
             scale: () => 1,
             zoom: () => 1,
           },
@@ -7193,7 +7183,6 @@ chooseMapTileset('square', '');
           activateUnit: () => {},
           art: {
             id: () => 'art',
-            nativeTileSize: () => ({ width: 16, height: 16 }),
             scale: () => 1,
             zoom: () => 1,
           },
@@ -7356,7 +7345,6 @@ chooseMapTileset('square', '');
             activateUnit: () => {},
             art: {
               id: () => 'art',
-              nativeTileSize: () => ({ width: 16, height: 16 }),
               scale: () => 1,
               zoom: () => 1,
             },

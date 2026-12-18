@@ -10,6 +10,10 @@
 //  behaviour itself is `City`'s, checked with the classic layout in `cityWindow`.
 
 // Must stay first: `Window.ts` reads `document.body` as it loads.
+import {
+  chooseMapTileset,
+  installTilesets,
+} from '@civ-clone/ui-assets/lib/tilesets';
 import { document } from './lib/dom';
 import plainJson from './lib/plainJson';
 import './lib/interfaces';
@@ -215,10 +219,8 @@ const emitted: [string, unknown][] = [],
   portal = {
     emit: (event: string, value: unknown) => emitted.push([event, value]),
     setCenter: (x: number, y: number) => centred.push([x, y]),
-    scale: () => 1,
     zoom: () => 1,
     tileSize: () => ({ width: 16, height: 16 }),
-    nativeTileSize: () => ({ width: 16, height: 16 }),
   } as unknown as Portal;
 
 let sent: { name: string; id: string }[] = [];
@@ -2001,10 +2003,8 @@ const run = async (): Promise<void> => {
 
     const isoPortal = {
         ...portal,
-        scale: () => 1,
         zoom: () => 1,
         tileSize: () => ({ width: 64, height: 32 }),
-        nativeTileSize: () => ({ width: 64, height: 32 }),
       } as unknown as Portal,
       width = 10,
       height = 8,
@@ -3198,14 +3198,10 @@ const run = async (): Promise<void> => {
 
   // The city's map at a zoom between two whole scales (#1102): the map is drawn at the one above, shown smaller.
   {
-    const mapOf = (
-        layout: typeof classicCityLayout,
-        scale: number,
-        zoom: number
-      ) => {
+    const mapOf = (layout: typeof classicCityLayout, zoom: number) => {
         const window = new City(
             cityData('City-F', 'Ur'),
-            { ...portal, scale: () => scale, zoom: () => zoom } as Portal,
+            { ...portal, zoom: () => zoom } as Portal,
             transport,
             { layout }
           ),
@@ -3218,15 +3214,15 @@ const run = async (): Promise<void> => {
 
         return found;
       },
-      [width] = mapOf(classicCityLayout, 1, 1),
-      [, shown] = mapOf(modernCityLayout, 1, 1);
+      [width] = mapOf(classicCityLayout, 1),
+      [, shown] = mapOf(modernCityLayout, 1);
 
     expect(
       "the classic screen's map, shown at its own size, is drawn at the zoom down to a whole scale, not the map's scale above it",
       [
-        mapOf(classicCityLayout, 2, 1.4),
-        mapOf(classicCityLayout, 3, 2.5),
-        mapOf(classicCityLayout, 2, 2),
+        mapOf(classicCityLayout, 1.4),
+        mapOf(classicCityLayout, 2.5),
+        mapOf(classicCityLayout, 2),
       ],
       [
         [width, ''],
@@ -3238,9 +3234,9 @@ const run = async (): Promise<void> => {
     expect(
       "the modern screen's is drawn at the map's scale and shown at its zoom (#1224), at least twice its size",
       [
-        mapOf(modernCityLayout, 2, 1.4),
-        mapOf(modernCityLayout, 3, 2.5),
-        mapOf(modernCityLayout, 3, 3),
+        mapOf(modernCityLayout, 1.4),
+        mapOf(modernCityLayout, 2.5),
+        mapOf(modernCityLayout, 3),
       ],
       [
         [width * 2, shown],
@@ -3248,6 +3244,37 @@ const run = async (): Promise<void> => {
         [width * 3, `${width * 3}px`],
       ]
     );
+  }
+
+  // The city's map is drawn with the art for the world's grid as it is then: other art chosen mid-game (#1118), whose
+  //  tiles are another size, has it sized by them.
+  {
+    installTilesets({});
+
+    const tileSizes = ['', 'civ1-pixelart', ''].map((id) => {
+      let given: unknown;
+
+      chooseMapTileset('square', id);
+      renderMap(
+        portal,
+        cityData('City-H', 'Kish'),
+        transport,
+        false,
+        (...args) => {
+          given = args[3]?.tileSize;
+
+          return new Portal(...args);
+        }
+      );
+
+      return given;
+    });
+
+    expect("the city's map has the tiles of the art chosen", tileSizes, [
+      { width: 16, height: 16 },
+      { width: 32, height: 32 },
+      { width: 16, height: 16 },
+    ]);
   }
 
   // A game's plugin's sections (#166): drawn in their column under the modern layout, under the details under the
