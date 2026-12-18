@@ -7,6 +7,7 @@ import Transport from '@civ-clone/ui-client/Transport';
 import FilterableWindow from '@civ-clone/ui-component-window/FilterableWindow';
 import { advanceNames } from '@civ-clone/ui-client/lib/advances';
 import { yieldIcon } from '@civ-clone/ui-city/components/lib/cityYields';
+import { civilizationPlural, leaderName } from '@civ-clone/ui-client/lib/names';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
@@ -18,12 +19,6 @@ import {
 
 // The intelligence report (F3, #58), after v474.05's (`Overlay_14.cs` `F14_0000_1164`): every civilization you've
 //  met, with what an embassy tells you about it.
-
-const plural = (civilization: string): string =>
-  t(`${civilization}.plural`, {
-    defaultValue: civilization,
-    ns: 'civilization',
-  });
 
 const line = (html: string): HTMLElement => s(`<p>${html}</p>`);
 
@@ -37,13 +32,7 @@ const leaderLine = (
       leader:
         leader === null
           ? t('IntelligenceReport.unknown')
-          : titledLeader(
-              t(`Leader.${leader}.name`, {
-                defaultValue: leader,
-                ns: 'civilization',
-              }),
-              title
-            ),
+          : titledLeader(leaderName(leader), title),
       context: traits.length > 0 ? 'traits' : undefined,
       traits: traits
         .map((trait) =>
@@ -118,7 +107,7 @@ const renderDetails = ({
                 civilization === null
                   ? t('Generic.unknown-civilization')
                   : t('IntelligenceReport.the', {
-                      nation: plural(civilization),
+                      nation: civilizationPlural(civilization),
                     }),
             })
           )
@@ -144,7 +133,7 @@ export const renderIntelligenceRow = (
     `<section class="civilization${
       row.details === null ? ' no-embassy' : ''
     }"><h3>${t('IntelligenceReport.subject', {
-      nation: plural(row.civilization),
+      nation: civilizationPlural(row.civilization),
     })}</h3></section>`,
     // What you know of anyone you've met, embassy or not (#419).
     leaderLine(row.leader, row.details?.traits, row.leaderTitle),

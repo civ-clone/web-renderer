@@ -6,6 +6,7 @@ import {
 import Military from '@civ-clone/ui-protocol/Requests/Military';
 import Transport from '@civ-clone/ui-client/Transport';
 import FilterableWindow from '@civ-clone/ui-component-window/FilterableWindow';
+import { unitTypeName } from '@civ-clone/ui-client/lib/names';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
@@ -13,16 +14,13 @@ import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFaile
 // The Military report (F2, #405), after v474.05's Military Advisor: MILITARY STATUS, each type of unit we have or are
 //  building, then MILITARY LOSSES, each type we have lost. Our own only, as the original shows them without the cheat.
 
-const unitName = (unit: string): string =>
-  t(`${unit}.name`, { defaultValue: unit, ns: 'unit' });
-
 const statusRow = ({
   unit,
   stats,
   active,
   inProduction,
 }: MilitaryStatusRow): string =>
-  `<tr><th scope="row">${unitName(unit)}</th><td class="stats">${t(
+  `<tr><th scope="row">${unitTypeName(unit)}</th><td class="stats">${t(
     'MilitaryReport.stats',
     { ...stats }
   )}</td><td class="active">${
@@ -34,7 +32,7 @@ const statusRow = ({
   }</td></tr>`;
 
 const lossRow = ({ unit, lost }: MilitaryLossRow): string =>
-  `<tr><th scope="row">${unitName(unit)}</th><td class="lost">${t(
+  `<tr><th scope="row">${unitTypeName(unit)}</th><td class="lost">${t(
     'MilitaryReport.lost',
     { count: lost }
   )}</td></tr>`;

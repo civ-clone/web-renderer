@@ -11,6 +11,7 @@ import Civilopedia from '@civ-clone/ui-reports/components/Civilopedia';
 import FilterableWindow from '@civ-clone/ui-component-window/FilterableWindow';
 import Military from '@civ-clone/ui-protocol/Requests/Military';
 import Transport from '@civ-clone/ui-client/Transport';
+import { unitTypeName } from '@civ-clone/ui-client/lib/names';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
@@ -21,15 +22,12 @@ import { unitStates } from '@civ-clone/ui-hud/lib/unitLabel';
 import showUnit from '@civ-clone/ui-city/components/showUnit';
 import watchPlayer from '@civ-clone/ui-reports/components/lib/watchPlayer';
 
-const unitName = (unit: string): string =>
-  t(`${unit}.name`, { defaultValue: unit, ns: 'unit' });
-
 const unitColumn = <Row extends { unit: string }>(): ReportColumn<Row> => ({
   key: 'unit',
   heading: t('ReportTable.Military.unit'),
   header: true,
-  cell: ({ unit }) => unitName(unit),
-  sortValue: ({ unit }) => unitName(unit),
+  cell: ({ unit }) => unitTypeName(unit),
+  sortValue: ({ unit }) => unitTypeName(unit),
 });
 
 const statColumn = (
@@ -71,8 +69,8 @@ const unitsColumns = (): ReportColumn<UnitData>[] => [
     key: 'unit',
     heading: t('ReportTable.Military.unit'),
     header: true,
-    cell: (unit) => unitName(unit._),
-    sortValue: (unit) => unitName(unit._),
+    cell: (unit) => unitTypeName(unit._),
+    sortValue: (unit) => unitTypeName(unit._),
   },
   {
     key: 'home',

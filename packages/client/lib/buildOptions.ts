@@ -20,9 +20,9 @@ export interface BuildOption {
   // A unit's numbers.
   stats: BuildItem['stats'] | null;
   cost: number;
-  // How many turns it would take, from the progress it would start with. Nothing to show for one that makes gold, or
-  //  that the city is already waiting on (`hold.now`).
-  turns: number;
+  // How many turns it would take, from the progress it would start with: 0 for never, with no shields to spare. `null` for
+  //  one that makes gold instead, or that the city is already waiting on (`hold.now`), which turns say nothing of.
+  turns: number | null;
   // The gold a turn it makes in place of being completed (Capitalization, M2c), or `null` for anything else.
   goldPerTurn: number | null;
   // What a rule would hold it back for (#970), and the same in words.
@@ -45,15 +45,18 @@ const buildOption = (
     group: buildItem.group ?? null,
     stats: buildItem.stats ?? null,
     cost: buildItem.cost.value,
-    turns: turnsLeft(
-      {
-        ...cityBuild,
-        ...buildItem,
-        progress: { value: offeredProgress(cityBuild, buildItem) },
-      } as unknown as CityBuild,
-      cityBuild.city.yields,
-      'Production'
-    ),
+    turns:
+      buildItem.goldPerTurn !== undefined || hold?.now
+        ? null
+        : turnsLeft(
+            {
+              ...cityBuild,
+              ...buildItem,
+              progress: { value: offeredProgress(cityBuild, buildItem) },
+            } as unknown as CityBuild,
+            cityBuild.city.yields,
+            'Production'
+          ),
     goldPerTurn: buildItem.goldPerTurn ?? null,
     hold: hold === null ? null : { ...hold, text: heldText(hold) },
     loss: changeLoss(cityBuild, buildItem),

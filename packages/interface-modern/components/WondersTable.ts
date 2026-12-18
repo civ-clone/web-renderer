@@ -6,64 +6,42 @@ import Window from '@civ-clone/ui-component-window/Window';
 import Wonders from '@civ-clone/ui-protocol/Requests/Wonders';
 import { WondersRow } from '@civ-clone/ui-protocol/reports';
 import buildingIcon from '@civ-clone/ui-assets/components/lib/buildingIcon';
-import {
-  cityNameText,
-  viewCityText,
-} from '@civ-clone/ui-client/components/lib/city';
+import { viewCityText } from '@civ-clone/ui-client/components/lib/city';
 import { ownCityNamed } from './TopCitiesTable';
+import {
+  reportCityName,
+  reportOwnerName,
+  wonderName,
+} from '@civ-clone/ui-client/lib/names';
+import { nationCell } from './lib/nationCell';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
 
-const wonderName = (wonder: string): string =>
-  t(`${wonder}.name`, { defaultValue: wonder, ns: 'wonder' });
-
 // A lost Wonder has no city: it says so in its place.
 const cityLabel = (row: WondersRow): string =>
-  row.destroyed
-    ? t('WondersReport.destroyed-state')
-    : row.city === null
-    ? t('TopCitiesReport.unknown-city')
-    : cityNameText({
-        name: row.city.name,
-        originalPlayer: { civilization: { _: row.city.civilization } },
-      });
+  row.destroyed ? t('WondersReport.destroyed-state') : reportCityName(row.city);
 
 const ownerLabel = (row: WondersRow): string =>
-  row.destroyed
-    ? ''
-    : row.owner === null
-    ? t('Generic.unknown-civilization')
-    : t(`${row.owner.civilization}.plural`, {
-        defaultValue: row.owner.civilization,
-        ns: 'civilization',
-      });
+  row.destroyed ? '' : reportOwnerName(row.owner);
 
 // The owner's colours and name, as the other tables show a civilization; nothing for a lost Wonder, which has none.
-const owner = (row: WondersRow): HTMLElement | null => {
-  if (row.destroyed) {
-    return null;
-  }
-
-  const swatch = s('<span class="ui-report-swatch" aria-hidden="true"></span>');
-
-  if (row.owner?.colors) {
-    const [primary, secondary] = row.owner.colors;
-
-    swatch.style.setProperty('--owner-primary', primary);
-    swatch.style.setProperty('--owner-secondary', secondary);
-  }
-
-  return s(
-    '<span class="ui-report-nation"></span>',
-    swatch,
-    ownerLabel(row),
-    // Yours, for a screen reader, as the sidebar's Power list says it; the row is marked for the eye.
-    ...(row.own
-      ? [s('<span class="visually-hidden"></span>', ` ${t('ReportTable.you')}`)]
-      : [])
-  );
-};
+const owner = (row: WondersRow): HTMLElement | null =>
+  row.destroyed
+    ? null
+    : nationCell(
+        row.owner?.colors,
+        ownerLabel(row),
+        // Yours, for a screen reader, as the sidebar's Power list says it; the row is marked for the eye.
+        ...(row.own
+          ? [
+              s(
+                '<span class="visually-hidden"></span>',
+                ` ${t('ReportTable.you')}`
+              ),
+            ]
+          : [])
+      );
 
 const wonder = (row: WondersRow): HTMLElement =>
   s(

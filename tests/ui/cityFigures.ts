@@ -1,5 +1,5 @@
-// What the reports say of the cities, as plain data (#2181): the gold each brings in, what its improvements cost and what
-//  each change to its citizens came from. No page is needed: nothing here draws.
+// What the reports say of the cities, as plain data (#2181): the gold each brings in, what its improvements cost what
+//  each change to its citizens came from, and what everything is called. No page is needed: nothing here draws.
 
 import {
   cityGold,
@@ -10,6 +10,15 @@ import {
   happinessCauses,
   happinessStages,
 } from '@civ-clone/ui-client/lib/happinessCauses';
+import {
+  civilizationName,
+  civilizationPlural,
+  leaderName,
+  reportCityName,
+  reportOwnerName,
+  unitTypeName,
+  wonderName,
+} from '@civ-clone/ui-client/lib/names';
 import { City } from '@civ-clone/ui-protocol/types';
 import i18next from 'i18next';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
@@ -176,6 +185,52 @@ const run = async (): Promise<void> => {
     ]
   );
   expect('no stages at all is rules without them', stages([]), null);
+
+  // What the reports call things.
+  i18next.addResources('en', 'civilization', {
+    'Fixture.name': 'Fixturian',
+    'Fixture.plural': 'Fixturians',
+    'Leader.FixtureLeader.name': 'The Fixture',
+  });
+  i18next.addResources('en', 'unit', { 'FixtureUnit.name': 'Fixture unit' });
+  i18next.addResources('en', 'wonder', { 'FixtureWonder.name': 'Fixture’s' });
+  expect(
+    'names come from the translations',
+    [
+      civilizationName('Fixture'),
+      civilizationPlural('Fixture'),
+      leaderName('FixtureLeader'),
+      unitTypeName('FixtureUnit'),
+      wonderName('FixtureWonder'),
+    ],
+    ['Fixturian', 'Fixturians', 'The Fixture', 'Fixture unit', 'Fixture’s']
+  );
+  expect(
+    'and are the engine’s own where there are none',
+    [
+      civilizationName,
+      civilizationPlural,
+      leaderName,
+      unitTypeName,
+      wonderName,
+    ].map((name) => name('Unheard')),
+    ['Unheard', 'Unheard', 'Unheard', 'Unheard', 'Unheard']
+  );
+  expect(
+    'a report’s city and owner, as text, or that they aren’t known',
+    [
+      reportCityName({ name: "O'Brien & <Co>", civilization: 'Fixture' }),
+      reportCityName(null),
+      reportOwnerName({ civilization: 'Fixture' }),
+      reportOwnerName(null),
+    ],
+    [
+      "O'Brien & <Co>",
+      i18next.t('TopCitiesReport.unknown-city'),
+      'Fixturians',
+      i18next.t('Generic.unknown-civilization'),
+    ]
+  );
 
   finished = true;
 

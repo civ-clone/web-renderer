@@ -67,7 +67,7 @@ const run = async (): Promise<void> => {
       progressAfterChange: 5,
       queueable: false,
     }),
-    gold = item('Capitalization', 0, { goldPerTurn: 4 }),
+    gold = item('Capitalization', 0, { goldPerTurn: 4, held: [null] }),
     settlers = item('Settlers', 10, { held: [null] }),
     plain = {
       group: null,
@@ -109,7 +109,19 @@ const run = async (): Promise<void> => {
     [5, 9]
   );
   expect('one that can’t be queued again', templeOption!.queueable, false);
-  expect('the gold one would make', goldOption!.goldPerTurn, 4);
+  expect(
+    'the gold one would make, with no turns to say, and what holds it all the same',
+    [goldOption!.goldPerTurn, goldOption!.turns, goldOption!.hold?.now],
+    [4, null, false]
+  );
+  expect(
+    'one the city makes nothing toward never comes',
+    buildOptions(
+      { ...cityBuild(warrior), city: { yields: [] } } as unknown as CityBuild,
+      [temple]
+    )[0]!.turns,
+    0
+  );
   expect(
     'what the city is building loses nothing',
     buildOptions(cityBuild(temple), [temple])[0]!.loss,
@@ -122,8 +134,10 @@ const run = async (): Promise<void> => {
   );
   expect(
     'and that it’s waiting, once it’s what the city is building and paid for',
-    buildOptions(cityBuild(settlers, { held: [null] }), [settlers])[0]!.hold,
-    { now: true, held: [null], text: 'Waiting' }
+    buildOptions(cityBuild(settlers, { held: [null] }), [settlers]).map(
+      ({ hold, turns }) => [hold, turns]
+    ),
+    [[{ now: true, held: [null], text: 'Waiting' }, null]]
   );
 
   const sent: unknown[] = [],

@@ -4,15 +4,13 @@ import Wonders from '@civ-clone/ui-protocol/Requests/Wonders';
 import { WondersRow } from '@civ-clone/ui-protocol/reports';
 import buildingIcon from '@civ-clone/ui-assets/components/lib/buildingIcon';
 import { cityNameText } from '@civ-clone/ui-client/components/lib/city';
+import { wonderName } from '@civ-clone/ui-client/lib/names';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 import { unlessRequestFailed } from '@civ-clone/ui-client/lib/unlessRequestFailed';
 
 // As text, for a text node: nothing here is HTML.
 const text = { interpolation: { escapeValue: false } };
-
-const wonderName = (wonder: string): string =>
-  t(`${wonder}.name`, { defaultValue: wonder, ns: 'wonder' });
 
 /**
  * One row's sentence, as Civ1 words it: "The Pyramids of Thebes. (Egyptian)", "Hoover Dam in Washington. (American)"

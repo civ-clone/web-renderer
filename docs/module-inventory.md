@@ -100,6 +100,7 @@ Each path below is inside one of the workspace packages under `packages/` (see `
 - `lib/DataChanges.ts`: tells the open windows watching ids that one of them changed, once per render (#344); `watchCity.ts` (in `packages/city/components/lib`) and `watchPlayer.ts` (in `packages/reports/components/lib`) do it for the city screen and the reports.
 - `lib/pruneObjectMap.ts`: drops object-map entries nothing reachable refers to.
 - `lib/unitActions.ts`: asks the worker for the active unit's actions (`unitActions`).
+- `lib/names.ts`: what units, Wonders, civilizations, leaders and a report's cities are called, as text.
 - `lib/buildOptions.ts`: what a city can build, as its list offers it; `components/lib/cityBuild.ts` sends what's chosen.
 - `lib/tradeFigures.ts`, `lib/happinessCauses.ts`: the cities' gold and upkeep, and why their citizens are as they are.
 - `lib/unitCard.ts`: what the active unit's card and its buttons say, as plain data (`movePips`, `unitButtons`).

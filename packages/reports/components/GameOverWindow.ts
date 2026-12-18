@@ -11,6 +11,7 @@ import { allowLeaving } from '@civ-clone/ui-component-window/leaveGuard';
 import { button } from '@civ-clone/ui-component-button/button';
 import { h } from '@civ-clone/ui-widgets/lib/html';
 import { hallOfFameTable, yearLabel } from './HallOfFameWindow';
+import { civilizationPlural, leaderName } from '@civ-clone/ui-client/lib/names';
 import { s } from '@dom111/element';
 import { scoreTable } from './CivilizationScoreReport';
 import { t } from 'i18next';
@@ -18,15 +19,10 @@ import Transport from '@civ-clone/ui-client/Transport';
 import Window from '@civ-clone/ui-component-window/Window';
 
 const people = ({ civilization }: GameOverCivilization): string =>
-  t(`${civilization}.plural`, {
-    defaultValue: civilization,
-    ns: 'civilization',
-  });
+  civilizationPlural(civilization);
 
-const leaderName = ({ leader }: GameOverCivilization): string =>
-  leader === null
-    ? ''
-    : t(`Leader.${leader}.name`, { defaultValue: leader, ns: 'civilization' });
+const leaderLabel = ({ leader }: GameOverCivilization): string =>
+  leader === null ? '' : leaderName(leader);
 
 // The ending's text: who won, if anyone did and you know them. A spaceship landing reads differently for you, for a
 //  civilization you know and for one you don't.
@@ -52,7 +48,7 @@ const endingText = ({
       discovery === null
         ? ''
         : t(`${discovery}.name`, { defaultValue: discovery, ns: 'science' }),
-    leader: leaderName(you),
+    leader: leaderLabel(you),
     nation: people(you),
     winner: winner === null || !winner.known ? '' : people(winner),
     year: yearLabel(year),

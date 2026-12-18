@@ -3,13 +3,8 @@
 //  holding the setup while it switches games (#668).
 
 import { s } from '@dom111/element';
-import { t } from 'i18next';
 
-export const civilizationName = (name: string): string =>
-  t(`${name}.name`, { defaultValue: name, ns: 'civilization' });
-
-export const leaderName = (name: string): string =>
-  t(`Leader.${name}.name`, { defaultValue: name, ns: 'civilization' });
+export { civilizationName, leaderName } from '@civ-clone/ui-client/lib/names';
 
 export const option = (
   value: string,

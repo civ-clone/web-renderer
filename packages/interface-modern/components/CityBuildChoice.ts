@@ -114,7 +114,7 @@ export const buildRow = (
               label: t('ChoiceWindow.Build.cost'),
               value: localeProvider.number(cost),
             },
-            ...(hold?.now
+            ...(turns === null
               ? []
               : [
                   {
