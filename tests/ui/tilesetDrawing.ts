@@ -540,6 +540,41 @@ expect(
   ]
 );
 
+// A coast whose strip hasn't loaded yet is left to be drawn when it has: an empty tile isn't kept in its place.
+expect(
+  'a coast isn’t drawn until its strip has loaded, and is then',
+  (() => {
+    const late: TilesetDescriptor = {
+        ...stub,
+        id: 'late-coast',
+        families: {
+          ...stub.families,
+          coast: {
+            ...stub.families.coast,
+            strip: { sprite: 'ground/late-shore', cell: 16, quarter: 8 },
+          },
+        },
+      },
+      coasts = () =>
+        drawn(
+          Landscape,
+          late,
+          makeWorld(5, 5, {
+            '2,2': { terrain: 'Ocean' },
+            '3,2': { terrain: 'Ocean' },
+          }),
+          2,
+          2
+        ).filter((call) => call.startsWith('drawImage')).length,
+      before = coasts();
+
+    preloadImage('ground/late-shore', 128, 16);
+
+    return [before, coasts()];
+  })(),
+  [0, 1]
+);
+
 // Coast squares are cached by tileset and bitmask for the session, so this is the only check to draw these two (Civ1's
 //  17 and the stub's 136): another drawing either first would leave nothing to look at below.
 madeCanvases.length = 0;
@@ -3335,10 +3370,6 @@ expect(
 
       protected drawImage(path: string): void {
         sprites.push(path);
-      }
-
-      protected filterNeighbours(): string[] {
-        return ['n', 'e', 's', 'w'];
       }
     }
 
