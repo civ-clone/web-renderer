@@ -1,4 +1,4 @@
-import { ActiveUnitMarker, GridMinimap } from '../lib/projectionFor';
+import { ActiveUnitMarker, GridMinimap } from '../lib/overviewFor';
 import { Map as MapLayer } from './Map';
 import Portal from './Portal';
 import { Rect } from '../lib/viewport';
