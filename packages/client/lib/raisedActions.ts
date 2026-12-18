@@ -3,8 +3,8 @@ import { actionKey } from './nextTurnQueue';
 import playerActions from './playerActions';
 
 // The player's actions raised since they last ended a turn (#2088), rather than kept from it: what their own orders have
-//  brought up, or a rival's turn has, such as a promotion for a unit that has just won a battle. `GameSession` tells it
-//  of every update, and asks it as it looks whether to end the turn by itself.
+//  brought up, or a rival's turn has, such as a promotion for a unit that has just won a battle. `GameUpdates` tells it
+//  of every update, and `EndTurnFlow` asks it as it looks whether to end the turn by itself.
 
 // How many `action` stands for, as its placement counts them (`holdsAutoEndTurn`): one, unless it says.
 const countOf = (action: PlayerAction): number => {

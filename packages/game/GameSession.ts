@@ -55,6 +55,7 @@ import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import { beforeEndTurn } from '@civ-clone/ui-client/lib/endTurn';
 import EndTurnFlow from '@civ-clone/ui-client/game/EndTurnFlow';
 import GameFeed from '@civ-clone/ui-client/game/GameFeed';
+import GameUpdates from '@civ-clone/ui-client/game/GameUpdates';
 import GameWaiting from '@civ-clone/ui-client/game/GameWaiting';
 import RenderPump from '@civ-clone/ui-client/game/RenderPump';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
@@ -173,8 +174,6 @@ export class GameSession {
   #endTurnFlow: EndTurnFlow;
   // Why the game takes no orders, and carrying it over to a new page (#2176): made with the session.
   #waiting: GameWaiting;
-  // `#followUpdates`'s.
-  #turnShown: number = 0;
   // The help as the game is played (#1295), for a game of the player's own: made with the interface.
   #tips: GameTips | null = null;
   // `#buildDebugPanel`'s and `#bindKeyboard`'s, kept for `dispose`.
@@ -832,66 +831,30 @@ export class GameSession {
     this.#renderPump.schedule();
   }
 
-  // What follows each rebuild of the game's data, and the first run of it, on the data as it arrived.
+  // What follows each update of the game's data, and what the page does about it (#2176).
   #followUpdates(): void {
     const { notices, transportDisposers } = this.#deps,
       gameState = this.#gameState,
-      mapView = this.#mapView,
-      unitController = this.#unitController!,
-      observing = this.#observing;
+      mapView = this.#mapView;
 
-    // Runs synchronously on every patch during the player's turn, in
-    // this order, after `gameState` has rebuilt the data, pruned the
-    // map and set the world's tiles. All state the input handlers
-    // read synchronously (`unitController`'s active unit, queue and
-    // last unit, the map's active-unit pointers) must stay
-    // here — deferring any of it (tried 2026-07-02) left `activeUnit`
-    // stale for ~1 frame and broke consecutive moves of multi-move
-    // units. Only `render()` is coalesced to one run per frame.
-    // A watcher's notices are the turn's, as a player's are, but no End Turn clears them (#607): a new turn in the
-    //  rebuilt data rolls them, before the render that would show them, and the last turn's stay while the game is
-    //  paused between turns.
-    this.#turnShown = this.#turn();
-
-    const stopFollowing = gameState.onUpdated((): void => {
-      if (observing && this.#turn() !== this.#turnShown) {
-        this.#turnShown = this.#turn();
-
-        notices.rollTurn();
-      }
-
-      mapView.releaseTiles();
-
-      unitController.next(gameState.data().player.actions, gameState.waiting());
-      this.#raisedActions.update(
-        gameState.data().player.actions,
-        this.#turn(),
-        gameState.waiting()
-      );
-
-      this.#scheduleRender();
-
-      this.#tips?.update(
-        gameState.data().player,
-        unitController.active(),
-        this.#turn()
-      );
-
-      // Keys kept while the unit's orders were on their way. Those kept
-      // behind a move or another order wait for its `actionHandled`
-      // (#326, #543).
-      unitController.drain();
-
-      this.#autoEndTurn();
-    });
-
-    // Not a full rebuild: `data` was built from this map above and
-    // nothing has changed in it since, so the incremental rebuild
-    // finds nothing to fill. The rest (the turn, the prune check, the
-    // actions) still runs.
-    gameState.update();
-
-    transportDisposers.push(stopFollowing, (): void => gameState.dispose());
+    transportDisposers.push(
+      new GameUpdates({
+        state: gameState,
+        units: this.#unitController!,
+        raisedActions: this.#raisedActions,
+        endTurn: this.#endTurnFlow,
+        render: this.#renderPump,
+        page: {
+          watchedTurn: (): void => notices.rollTurn(),
+          takeUpTiles: (): void => mapView.releaseTiles(),
+          updated: (player, active, turn): void =>
+            this.#tips?.update(player, active, turn),
+        },
+        turn: (): number => this.#turn(),
+        observing: this.#observing,
+      }).start(),
+      (): void => gameState.dispose()
+    );
   }
 
   // What the worker sends during the game, and what the page does about it (#2176).
