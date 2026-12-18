@@ -3,7 +3,11 @@
 Trading strategic resources ([#2133](https://github.com/civ-clone/web-renderer/issues/2133)) grew into something wider:
 a table where two players each put down what they give, and the deal is made or not as a whole. Everything the talks do
 today becomes a deal too, so there is one way for players to agree anything. An add-on can put its own things on the
-table. None of it is built.
+table.
+
+Steps 1 and 2 of [the order below](#in-what-order) are built: the engine's deals and terms, and the Civilization rules'
+talks on them. [What building them changed](#what-building-it-changed) says where the code differs from the first
+design. The rest is still to come.
 
 ## Where this stands
 
@@ -176,7 +180,8 @@ a player accepts, and only then record the answer:
    filled in with the same advance, or something may have changed while a person was picking. If a check fails, here or
    in step 1, nothing is carried out, and a meeting records `Lapsed` in place of the Accept.
 
-**After a lapse,** the meeting goes on from where it was before the deal was put, and the same deal isn't put again.
+**After a lapse,** what comes next is the rule set's steps' to say. Where none of them has an answer, as under the
+Civilization rules, the meeting ends, so the same deal is never put again.
 
 On the add-on's table, a computer player checks a deal before judging it, and answers one that fails with a plain
 refusal, never a different deal, so a person can't learn from its answer what it lacks. A person whose deal lapses is
@@ -229,6 +234,22 @@ peace they sweeten.
   it.
 - **Every computer player keeps back the gold its next payments need,** for itself or for a seat it is minding, so it
   doesn't break an agreement by spending it.
+
+### What building it changed
+
+- **The rules hear what a deal was put as.** `TermAvailable`, `TermValid`, `TermOrder` and `TermCarriedOut` are given the
+  proposal too (`putAs`, or nothing for a deal nobody put), as the same term can go differently: a Civilization leader's
+  gold for a war is paid from what it has, and its gold for peace isn't checked at all.
+- **`TermPicked`** is a rule for filling in an open term: given the choices, it answers with the one picked. In an
+  exchange of knowledge, it asks the player.
+- **An open term can be optional,** for a gift of the giver's choosing, where nothing is an answer.
+- **The checks every deal needs are built into `core-deal`** rather than being `DealValid` rules: the same thing isn't
+  given twice, and a treaty is on both sides.
+- **A notice is accepted like the rest,** by whoever runs the meeting, rather than being carried out as it is put.
+- **`answer(resolution)`** in `core-diplomacy` is what both places that run a meeting call. It settles the deal, then
+  records the answer (or `Lapsed`), then carries the deal out.
+- **An add-on's `TermValid` can't relax another's,** as they must all agree. A rule set that checks less replaces the
+  term's own rule by its id, as `civ1-diplomacy` does for its own proposals and no others.
 
 ## The kinds of term: `base-deal-term-*`
 
@@ -309,8 +330,8 @@ likely to break something that works.
 - **A computer player may settle a deal differently from how it was put,** as Civilization II's do today: asked for
   gold, one may give an advance; asked to exchange, it may just give. Its answer carries the deal it settled on, and
   that is what is carried out. On the add-on's table it puts a different deal back instead.
-- **Treaties no one accepted,** such as a Senate's, or a peace signed although refused, are deals the rule set carries
-  out itself.
+- **Treaties no one accepted,** such as a Senate's, or a peace signed although refused, are the rule set's to make
+  itself, as a deal or directly.
 - **Declaring war on the other player isn't a deal,** nor is a threat or a greeting. They stay as they are.
 - **Old saves load.** A proposal in a saved meeting has no deal. It is history and is never carried out again, so it
   loads without one, and still answers what it held (whose war, how much tribute) from its saved fields.
@@ -319,16 +340,21 @@ The same class can mean different things under each rule set, so each has its ow
 
 Civilization:
 
-| Today                             | As a deal                                                             | How it is put                        |
-| --------------------------------- | --------------------------------------------------------------------- | ------------------------------------ |
-| `ExchangeKnowledge`               | An advance each way, both open, picked by whoever gets it             | Offer                                |
-| `CancelTreaty`                    | The person ends their peace with that player                          | Request                              |
-| `DemandTribute`                   | Gold or an advance, from the one asked                                | Demand                               |
-| `OfferPeace`                      | Peace on both sides                                                   | Offer                                |
-| `OfferPeaceWithGift`              | Peace on both sides, and the gift from the one offering               | Offer                                |
-| `JoinWar`                         | Peace on both sides, and the person ends their peace with that player | Request                              |
-| `JoinWarWithGift`                 | The same, and the leader's gold                                       | Offer                                |
-| Two computer players making peace | Peace on both sides, and an advance each way if both have one to give | Not put: the rule set carries it out |
+| Today                | As a deal                                                             | How it is put |
+| -------------------- | --------------------------------------------------------------------- | ------------- |
+| `ExchangeKnowledge`  | An advance each way, both open, picked by whoever gets it             | Offer         |
+| `CancelTreaty`       | The person ends their peace with that player                          | Request       |
+| `DemandTribute`      | Gold or an advance, from the one asked                                | Demand        |
+| `OfferPeace`         | Peace on both sides                                                   | Offer         |
+| `OfferPeaceWithGift` | Peace on both sides, and the gift from the one offering               | Offer         |
+| `JoinWar`            | Peace on both sides, and the person ends their peace with that player | Request       |
+| `JoinWarWithGift`    | The same, and the leader's gold                                       | Offer         |
+
+Two computer players making peace, and the peace a Senate signs for its player, aren't put to anyone. The rule set still
+makes those itself, with no deal.
+
+`base-diplomacy`'s `meetingDeals` makes these deals, and `civ1-diplomacy`'s `Rules/Deal/terms` says what the Civilization
+rules do their own way. A game without those kinds of term puts no deals, and its talks go as they did.
 
 Civilization II:
 
@@ -360,9 +386,14 @@ and after without being rewritten; games between computer players from the same 
 before and after; and saves from before load and play on. One rule set at a time, Civilization first, as its talks are
 smaller.
 
+**Civilization's, done:** its 214 tests from before pass, with nothing they expect changed. 18 games between computer players (160 turns, from
+the same seeds, 12 of them under Civilization's talks) had the same meetings, word for word, and ended the same. So did
+6,600 meetings between a computer player and a person set up and answered at random, with what each gained and lost.
+
 **What has to open up.** `civ2-diplomacy`'s menu, answers and agenda are inside one closure, and neither rule set's
-`Step` rules have ids. Both need ids, and Civilization II's agenda and its judgement of peace and war need to be
-reachable from outside the closure. Done as part of this, the add-on then has something to put its table in place of.
+`Step` rules have ids. Both need ids, though Civilization's can wait for step 6, the first thing to need them. Civilization
+II's agenda and its judgement of peace and war need to be reachable from outside the closure. Done as part of this, the
+add-on then has something to put its table in place of.
 
 ## How a computer player judges a deal
 

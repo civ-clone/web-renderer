@@ -585,7 +585,14 @@ export interface DiplomacyAction<Types = 'Action' | 'Terminate'>
 }
 
 export interface Resolution<
-  Types = 'Abstain' | 'Accept' | 'Acknowledge' | 'Decline' | 'Resolution'
+  // `Lapsed` is a deal that was accepted and couldn't be carried out.
+  Types =
+    | 'Abstain'
+    | 'Accept'
+    | 'Acknowledge'
+    | 'Decline'
+    | 'Lapsed'
+    | 'Resolution'
 > extends Interaction<Types> {
   // Who answered, and to whom: a resolution is an action of its own.
   by?: Player;

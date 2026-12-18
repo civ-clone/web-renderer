@@ -915,3 +915,11 @@ The checksums (`3fa76a42 / 64f1d95e / 6b7fc403`), state, DTO and random-call cou
   name keeps it, the others are `<name> #2`, `#3`, in the order they first appear.
 - **Nothing else moves:** the counts are outside the checksum, so every checksum, state hash, DTO hash, total and
   random-call count is as it was (`43e80fad` and `58688990` at turns 10 and 50).
+
+## Accepted change: the Civilization talks put deals (#2133)
+
+- **Rules (1305 → 1324 at every checkpoint):** core-deal and the four base-deal-term-\* packages the talks use add 19:
+  `TermCarriedOut` 5, `TermInRules` 4, and 3 each of `TermChoices`, `TermOrder` and `TermValid`, and `TermPicked` 1.
+- **Nothing else moves:** every checksum, state hash, DTO hash, count and random-call count is as it was.
+- `client-transcript.json` is re-recorded: eight of its messages show a proposal, which now has `about`, `deal`,
+  `manner` and `settled`, and the deal itself. With those taken out again, the first to change hashes as it did before.

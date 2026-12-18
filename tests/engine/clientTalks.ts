@@ -1,7 +1,8 @@
 // Talks with another player (#449), checked with a stub transport, the real `PlayerPatches` and an empty rule registry,
 //  in which every negotiation is over at its first step: gold given or taken in the talks is sent once they are over,
 //  as nothing else would send it (#492), whether the talks end or fail. Then, counted in microtasks (#503), when the
-//  talks a Meet with Leader starts and those the hand-over starts settle for an action that waits for them.
+//  talks a Meet with Leader starts and those the hand-over starts settle for an action that waits for them. Last, a deal
+//  accepted in the talks, and one that can't be carried out (#2133).
 
 import AIClient from '@civ-clone/core-ai-client/AIClient';
 import ActionsState from '@civ-clone/ui-worker-client/Client/ActionsState';
@@ -9,8 +10,19 @@ import { DataFilter } from '@civ-clone/ui-worker-client/Client/visibilityFilter'
 import { Gold } from '@civ-clone/civ1-city/Yields';
 import Player from '@civ-clone/core-player/Player';
 import PlayerPatches from '@civ-clone/ui-worker-client/Client/PlayerPatches';
+import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import Deal from '@civ-clone/core-deal/Deal';
 import Effect from '@civ-clone/core-rule/Effect';
 import Meets from '@civ-clone/library-diplomacy/Rules/Unit/Meets';
+import Initiate from '@civ-clone/core-diplomacy/Negotiation/Initiate';
+import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
+import ProposeDeal from '@civ-clone/core-diplomacy/Negotiation/ProposeDeal';
+import Step from '@civ-clone/core-diplomacy/Rules/Negotiation/Step';
+import Term from '@civ-clone/core-deal/Term';
+import TermCarriedOut from '@civ-clone/core-deal/Rules/TermCarriedOut';
+import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
+import TermValid from '@civ-clone/core-deal/Rules/TermValid';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
@@ -383,6 +395,91 @@ playerResearchRegistryInstance.register(new PlayerResearch(ours));
       'another person met is not talked to, and whoever else was met still is',
       [await meeting.talkToPlayersMet(), who()],
       [[added], ['added']]
+    );
+  }
+
+  // A deal accepted in the talks (#2133): carried out, or, if it can't be by then, recorded as lapsed rather than
+  //  accepted, with nothing given, and the talks end without its being put again.
+  {
+    class Favour extends Term {}
+
+    const held = async (
+      canBeGiven: boolean
+    ): Promise<{ given: number; steps: string[] }> => {
+      const dealRules = new RuleRegistry();
+      let given = 0;
+
+      dealRules.register(
+        new TermInRules(new Effect((): boolean => true)),
+        new TermValid(new Effect((): boolean => canBeGiven)),
+        new TermCarriedOut(
+          new Effect((): void => {
+            given++;
+          })
+        ),
+        new Step(
+          new Criterion(
+            (negotiation: Negotiation): boolean =>
+              negotiation.lastInteraction() instanceof Initiate
+          ),
+          new Effect(
+            (negotiation: Negotiation) =>
+              new ProposeDeal(
+                new Deal(ours, rival, new Favour(rival, ours)),
+                ours,
+                negotiation,
+                {},
+                dealRules
+              )
+          )
+        ),
+        new Step(
+          new Criterion(
+            (negotiation: Negotiation): boolean =>
+              negotiation.lastInteraction() instanceof ProposeDeal
+          ),
+          new Effect(
+            (negotiation: Negotiation) =>
+              new Accept(
+                rival,
+                negotiation.lastInteraction() as ProposeDeal,
+                dealRules
+              )
+          )
+        )
+      );
+
+      const negotiation = await new Talks({
+        player: () => ours,
+        clients: {
+          getByPlayer: () => ({
+            chooseFromList: async (meta: any) => meta.choices()[0].value(),
+          }),
+        },
+        interactions: { register: (): void => {} },
+        patches,
+        rules: dealRules,
+        transport,
+        turn: { value: () => 1 },
+        units: { getByPlayer: () => [], getByTile: () => [] },
+      } as unknown as TalksContext).handleNegotiation(rival);
+
+      return {
+        given,
+        steps: negotiation
+          .interactions()
+          .map((action: object) => action.constructor.name),
+      };
+    };
+
+    expect('a deal accepted is carried out, once', await held(true), {
+      given: 1,
+      steps: ['Initiate', 'ProposeDeal', 'Accept', 'Terminate'],
+    });
+    expect(
+      "a deal accepted that can't be carried out lapses, with nothing given, and isn't put again",
+      await held(false),
+      { given: 0, steps: ['Initiate', 'ProposeDeal', 'Lapsed', 'Terminate'] }
     );
   }
 
