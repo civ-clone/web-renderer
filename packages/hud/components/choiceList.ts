@@ -42,7 +42,8 @@ export interface ListEntries {
 }
 
 export interface ChoiceListOptions {
-  // Over the list: the question, or why it has opened. An empty string is no intro.
+  // Over the list: the question, or why it has opened, as text, which may have yield marks in it (`yieldMark`). An empty
+  //  string is no intro.
   intro?: string | ListLine[] | null;
   // The row chosen as the list opens. By default the first.
   chosen?: string | null;

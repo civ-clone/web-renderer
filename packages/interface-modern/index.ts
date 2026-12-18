@@ -1,7 +1,6 @@
 import CityBanners from './components/CityBanners';
 import CityBuildChoice from './components/CityBuildChoice';
 import CityStatusTable from './components/CityStatusTable';
-import ChoiceWindow from '@civ-clone/ui-component-choice-window/ChoiceWindow';
 import CivilizationScoreTable from './components/CivilizationScoreTable';
 import HappinessTable from './components/HappinessTable';
 import IntelligenceTable from './components/IntelligenceTable';

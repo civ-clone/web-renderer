@@ -18,6 +18,7 @@ import {
   sourcesUnder,
   specifiersOf,
 } from './lib/imports';
+import ts from 'typescript';
 
 const failures: string[] = [];
 let checks = 0;
@@ -121,22 +122,55 @@ expect(
 );
 
 // A list to choose from is data (#2184): each interface draws it, so whoever opens one never brings a window along.
+//  Every type it names is read, so one of the page's (`Node`, `HTMLElement`), which needs no import, is found as well.
 const choiceWindowRoot = join(packagesRoot, 'component-choice-window'),
-  slotImports = specifiersOf(
+  drawnBy = (source: string): string[] => {
+    const found = specifiersOf(source).filter(
+        (imported) =>
+          imported.startsWith(`${scope}component-`) ||
+          imported.startsWith('.') ||
+          imported === '@dom111/element'
+      ),
+      visit = (node: ts.Node): void => {
+        if (
+          ts.isTypeReferenceNode(node) &&
+          /^(Node|Element|DocumentFragment|Event|(HTML|SVG)\w*Element)$/.test(
+            node.typeName.getText()
+          )
+        ) {
+          found.push(node.typeName.getText());
+        }
+
+        ts.forEachChild(node, visit);
+      };
+
+    visit(
+      ts.createSourceFile('source.ts', source, ts.ScriptTarget.Latest, true)
+    );
+
+    return found;
+  };
+
+expect(
+  'what a list to choose from says is data: its slot names no node, and takes nothing that draws',
+  drawnBy(
     readFileSync(
       join(packagesRoot, 'hud', 'components', 'choiceList.ts'),
       'utf8'
     )
-  );
-
-expect(
-  'what a list to choose from says is data: its slot takes nothing from a component, nor the element library',
-  slotImports.filter(
-    (imported) =>
-      imported.startsWith(`${scope}component-`) ||
-      imported === '@dom111/element'
   ),
   []
+);
+
+expect(
+  'the check finds a node in a type, and an import of something that draws',
+  drawnBy(
+    [
+      "import { listLines } from './lib/listLines';",
+      'type Options = { intro?: string | Node | null; draw: () => HTMLElement };',
+    ].join('\n')
+  ),
+  ['./lib/listLines', 'Node', 'HTMLElement']
 );
 
 expect(
