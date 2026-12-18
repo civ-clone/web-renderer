@@ -4,8 +4,9 @@ import {
   PlayerAction,
   Unit,
 } from '@civ-clone/ui-protocol/types';
-import { Notification } from './Notifications';
-import { judgeHeldNotice } from '@civ-clone/ui-client/components/lib/cityBuild';
+import { Notification } from './NotificationQueue';
+import { onEndTurn } from '../lib/endTurn';
+import { judgeHeldNotice } from '../components/lib/cityBuild';
 
 export interface Notice {
   city: City | null;
@@ -45,16 +46,17 @@ export class Notices {
   // The notices whose city has been among the view's own in the data (#970).
   #citySeen = new Set<string>();
 
-  #endTurn = (): void => this.clear();
+  // Stops listening for the turn's end.
+  #stopListening: () => void;
 
   constructor() {
     // A notice that arrives after the turn has ended (during another player's turn) is still there for the next one.
-    document.addEventListener('endturn', this.#endTurn);
+    this.#stopListening = onEndTurn(() => this.clear());
   }
 
   /** Stops listening for the turn's end: the game has gone (#673), and the next one has notices of its own. */
   dispose(): void {
-    document.removeEventListener('endturn', this.#endTurn);
+    this.#stopListening();
 
     this.clear();
   }

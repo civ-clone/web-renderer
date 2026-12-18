@@ -329,6 +329,7 @@
     "test:unit-action-prompts": "node tools/run-suite.js ui unitActionPrompts",
     "test:trade-rates-gate": "node tools/run-suite.js ui tradeRatesGate",
     "test:unit-orders": "node tools/run-suite.js ui unitOrders",
+    "test:turn-notices": "node tools/run-suite.js ui turnNotices",
     "test:trade-rates-window": "node tools/run-suite.js ui tradeRatesWindow",
     "test:spaceship-window": "node tools/run-suite.js ui spaceshipWindow",
     "test:unit-actions": "node tools/run-suite.js ui unitActions",

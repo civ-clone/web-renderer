@@ -28,7 +28,7 @@ import {
 } from '@civ-clone/ui-client/lib/gameHandOver';
 import { isSupportedTopology } from '@civ-clone/ui-map/lib/supportedTopologies';
 import NotificationWindow from '@civ-clone/ui-component-window/NotificationWindow';
-import Notices from '@civ-clone/ui-hud/components/Notices';
+import Notices from '@civ-clone/ui-client/game/Notices';
 import Notifications, {
   Notification,
 } from '@civ-clone/ui-hud/components/Notifications';
@@ -43,7 +43,7 @@ import unitPanel from '@civ-clone/ui-hud/components/unitPanel';
 import { instance as options } from '@civ-clone/ui-platform/GameOptionsRegistry';
 import { endAllProgress } from '@civ-clone/ui-platform/lib/progress';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
-import { beforeEndTurn } from '@civ-clone/ui-client/lib/endTurn';
+import { beforeEndTurn, onEndTurn } from '@civ-clone/ui-client/lib/endTurn';
 import GameCore from '@civ-clone/ui-client/game/GameCore';
 import { instance as dataChanges } from '@civ-clone/ui-client/lib/DataChanges';
 import ActiveUnitController from '@civ-clone/ui-client/game/ActiveUnitController';
@@ -738,11 +738,8 @@ export class GameSession {
     const { transportDisposers } = this.#deps;
 
     // The trade rates window holds its changes until End Turn is answered (#1169).
-    const endTurnListener = (): void => this.#core.endTurn.sentByHand();
-
-    document.addEventListener('endturn', endTurnListener);
-    transportDisposers.push((): void =>
-      document.removeEventListener('endturn', endTurnListener)
+    transportDisposers.push(
+      onEndTurn((): void => this.#core.endTurn.sentByHand())
     );
 
     // The trade rates window sends and holds its rates as this game says.

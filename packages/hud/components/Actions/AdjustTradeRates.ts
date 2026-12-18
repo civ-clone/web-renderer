@@ -20,6 +20,7 @@ import {
 import { h } from '@civ-clone/ui-widgets/lib/html';
 import { yieldIcon } from '@civ-clone/ui-city/components/lib/cityYields';
 import { interfaceSpriteKey } from '@civ-clone/ui-assets/lib/interfaceArt';
+import { onBeforeEndTurn } from '@civ-clone/ui-client/lib/endTurn';
 
 // The key the button's tooltip shows. `-` opens the window too (#662).
 export const tradeRatesKey = '+';
@@ -443,7 +444,7 @@ export const openTradeRates = (
     flush();
   };
 
-  document.addEventListener('beforeendturn', settle);
+  const stopSettling = onBeforeEndTurn(settle);
 
   // Waiting for the turn, the rates and OK are out of reach, and the window says why; Cancel and closing still work.
   const rateRows = window
@@ -525,7 +526,7 @@ export const openTradeRates = (
     },
     // It no longer listens or sends, nor is it the window to bring forward.
     letGo = (): void => {
-      document.removeEventListener('beforeendturn', settle);
+      stopSettling();
 
       if (pending !== null) {
         clearTimeout(pending);

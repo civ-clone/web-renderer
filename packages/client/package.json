@@ -17,6 +17,8 @@
     "./game/ActiveUnitController": "./game/ActiveUnitController.ts",
     "./game/GameCore": "./game/GameCore.ts",
     "./game/GameState": "./game/GameState.ts",
+    "./game/Notices": "./game/Notices.ts",
+    "./game/NotificationQueue": "./game/NotificationQueue.ts",
     "./game/TradeRatesGate": "./game/TradeRatesGate.ts",
     "./game/UnitOrderPrompts": "./game/UnitOrderPrompts.ts",
     "./lib/DataChanges": "./lib/DataChanges.ts",

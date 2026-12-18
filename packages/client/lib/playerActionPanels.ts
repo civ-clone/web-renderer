@@ -14,7 +14,7 @@ const placementOf = (action: PlayerAction) =>
  */
 export const partitionActions = (
   actions: (PlayerAction | null | undefined)[],
-  // A notice's value is a `Notice` (`components/Notices.ts`), which no player action holds: the panels take it as one
+  // A notice's value is a `Notice` (`game/Notices.ts`), which no player action holds: the panels take it as one
   //  all the same, and `Actions/Notice.ts` reads its value back as a `Notice`.
   notices: PlayerAction<unknown>[],
   waiting: boolean

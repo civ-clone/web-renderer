@@ -28,7 +28,7 @@ import {
 import { isReplaceable } from '@civ-clone/ui-client/ReplaceableTransport';
 import { closeAllWindows } from '@civ-clone/ui-component-window/Window';
 import { stopGuarding } from '@civ-clone/ui-component-window/leaveGuard';
-import Notices from '@civ-clone/ui-hud/components/Notices';
+import Notices from '@civ-clone/ui-client/game/Notices';
 import Notifications from '@civ-clone/ui-hud/components/Notifications';
 import HaltedUnits from '@civ-clone/ui-client/lib/haltedUnits';
 import Transport from '@civ-clone/ui-client/Transport';
