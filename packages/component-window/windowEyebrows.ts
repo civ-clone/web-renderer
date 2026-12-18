@@ -23,7 +23,7 @@ const eyebrows: { [windowClass: string]: [kind: string, key: string | null] } =
     'ui-meeting-window': ['diplomacy', null],
   };
 
-/** The key that opens a window with this class, or `null` for none: the Game menu shows it (#808). */
+/** The key that opens a window with this class, or `null` for none, which the Game menu's own (`reportEntries`) must match. */
 export const windowKey = (windowClass: string): string | null =>
   eyebrows[windowClass]?.[1] ?? null;
 

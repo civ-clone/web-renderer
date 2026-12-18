@@ -155,10 +155,18 @@ export const closeWithView = (window: Opened): void => {
 
 /**
  * Closes the windows `closeWithView` was given, as the view changes: many were worked out for the view before, as they
- *  opened, and would go on telling of it (#2145).
+ *  opened, and would go on telling of it (#2145). One that fails to close is logged: a plugin's mustn't keep the others
+ *  open, nor stop the view changing.
  */
 export const closeViewWindows = (): void =>
-  [...viewWindows].forEach((window) => window.close());
+  [...viewWindows].forEach((window) => {
+    try {
+      window.close();
+    } catch (error) {
+      viewWindows.delete(window);
+      console.error("A report couldn't be closed:", error);
+    }
+  });
 
 /**
  * Opens the report `id`, as its key and its menu item do. One that fails to open is logged, and opens nothing: a

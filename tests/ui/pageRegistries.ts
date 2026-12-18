@@ -923,6 +923,34 @@ check(
     later.error.length === 0 && throws(() => closeViewWindows()) === null
   );
 
+  const closed: string[] = [];
+
+  for (const [id, close] of [
+    [
+      'fixtureStuck',
+      () => {
+        throw new Error('stuck');
+      },
+    ],
+    ['fixtureAfter', () => closed.push('after')],
+  ] as [string, () => void][]) {
+    registerReport(reportScope, id, {
+      label: 'Fixture.stuck',
+      group: 'reports',
+      open: () => ({ close, on: () => {} }),
+    });
+    openReport(id, context);
+  }
+
+  const stuck = logged(() => closeViewWindows());
+
+  check(
+    'a report that fails to close is logged once, and the others close',
+    stuck.error.length === 1 &&
+      closed.join() === 'after' &&
+      logged(() => closeViewWindows()).error.length === 0
+  );
+
   registerReport(reportScope, 'fixtureBroken', {
     label: 'Fixture.broken',
     group: 'reports',

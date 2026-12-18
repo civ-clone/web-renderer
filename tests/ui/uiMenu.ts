@@ -1027,7 +1027,7 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
       gameMenu = new GameMenu(
         holder,
         () => player,
-        { save: () => {} },
+        { save: () => sent.push('save') },
         {} as any,
         {
           send: (channel: string, data: unknown) => sent.push([channel, data]),
@@ -1151,6 +1151,55 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
       [1, 0]
     );
     document.querySelector('dialog.spaceship')?.remove();
+
+    // What ends the game or leaves it is asked about first (#2184).
+    const question = () =>
+        document.querySelector(
+          'dialog.confirmationWindow'
+        ) as HTMLElement | null,
+      answer = (label: string) =>
+        Array.from(question()!.querySelectorAll('button'))
+          .find((candidate) => candidate.textContent!.trim().startsWith(label))!
+          .click(),
+      asked = (label: string) => {
+        sent.length = 0;
+        open();
+        choose(label);
+
+        return [
+          question()?.querySelector('p')?.textContent?.split(' ')[0] ?? null,
+          [...sent],
+        ];
+      };
+
+    expect('Save Game saves at once', asked('Save Game'), [null, ['save']]);
+
+    const cancelled = ['Load Game', 'Quit', 'Retire'].map((label) => {
+      const [words, sentBefore] = asked(label);
+
+      answer('Cancel');
+
+      return [words !== null, sentBefore, [...sent], question()];
+    });
+
+    expect(
+      'Load Game, Quit and Retire ask first, and cancelled do nothing',
+      cancelled,
+      [
+        [true, [], [], null],
+        [true, [], [], null],
+        [true, [], [], null],
+      ]
+    );
+
+    asked('Retire');
+    answer('OK');
+
+    expect(
+      'Retire, confirmed, is sent',
+      [sent, question()],
+      [[['retire', null]], null]
+    );
 
     holder.remove();
   }
