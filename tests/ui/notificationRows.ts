@@ -14,6 +14,7 @@ import Dismissals from '@civ-clone/ui-client/lib/dismissals';
 import Hud from '@civ-clone/ui-game/Hud';
 import NotificationRows from '@civ-clone/ui-interface-modern/components/NotificationRows';
 import Notices from '@civ-clone/ui-client/game/Notices';
+import ScreenModel from '@civ-clone/ui-client/game/ScreenModel';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
@@ -703,17 +704,29 @@ const run = async (): Promise<void> => {
       turn: { value: 4 },
       year: { value: -3000 },
     } as unknown as GameData,
-    hud = new Hud({
-      ...(areas as any),
+    model = new ScreenModel({
       changed: () => changed++,
       dismissals,
       turn: () => dataTurn,
       notices: { actions: () => [] } as unknown as Notices,
+      world: { get: () => ({} as any) },
+    }),
+    hud = new Hud({
+      ...(areas as any),
+      dismiss: (action) => model.dismiss(action),
       portal,
       transport,
       unitActions: { actions: () => {} },
-      world: { get: () => ({} as any) },
     }),
+    // The screen as of `turn`.
+    build = (turn: number): void =>
+      hud.build(
+        model.state(
+          { ...data, turn: { value: turn } } as unknown as GameData,
+          null,
+          false
+        )
+      ),
     state = () => [
       areas.actionArea.querySelectorAll('.ui-notification-row').length,
       areas.actionArea.querySelector('.ui-next-turn-label')?.textContent,
@@ -727,11 +740,7 @@ const run = async (): Promise<void> => {
   };
 
   // Turn 5: the dismissal above was for turn 4, so this turn starts with none.
-  hud.build(
-    { ...data, turn: { value: 5 } } as unknown as GameData,
-    null,
-    false
-  );
+  build(5);
 
   expect('the row and the Next Turn button both show the disorder', state(), [
     1,
@@ -746,11 +755,7 @@ const run = async (): Promise<void> => {
 
   expect('dismissing it tells the session', changed, 1);
 
-  hud.build(
-    { ...data, turn: { value: 5 } } as unknown as GameData,
-    null,
-    false
-  );
+  build(5);
 
   expect('and it leaves the rows and the Next Turn queue', state(), [
     0,
@@ -763,11 +768,7 @@ const run = async (): Promise<void> => {
     true
   );
 
-  hud.build(
-    { ...data, turn: { value: 6 } } as unknown as GameData,
-    null,
-    false
-  );
+  build(6);
 
   expect('a new turn brings it back', state(), [1, 'Civil disorder in Ur!']);
 

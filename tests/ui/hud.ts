@@ -19,6 +19,7 @@ import {
 import UnitActions from '@civ-clone/ui-interface-classic/components/UnitActions';
 import Hud from '@civ-clone/ui-game/Hud';
 import Notices from '@civ-clone/ui-client/game/Notices';
+import ScreenModel from '@civ-clone/ui-client/game/ScreenModel';
 import Portal from '@civ-clone/ui-map/components/Portal';
 import Transport from '@civ-clone/ui-client/Transport';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
@@ -114,11 +115,23 @@ const run = async (): Promise<void> => {
   notices.add({ bubble: true, key: 'SomethingHappened', data: {} });
 
   const strip = new UnitActions(unitActionArea, () => {}),
+    model = new ScreenModel({
+      notices,
+      world: {
+        get: (x: number, y: number): Tile => {
+          tilesLookedUp.push(`${x},${y}`);
+
+          return unitTile;
+        },
+      },
+    }),
+    build = (data: GameData, active: Unit | null, waiting: boolean): void =>
+      hud.build(model.state(data, active, waiting)),
     hud = new Hud({
       actionArea,
+      dismiss: (action) => model.dismiss(action),
       gameArea,
       gameInfo,
-      notices,
       playerInfo,
       portal: {} as Portal,
       secondaryActionArea,
@@ -129,13 +142,6 @@ const run = async (): Promise<void> => {
       // The classic strip at the bottom left, as the interface's unit panel fills it (#860).
       unitActions: {
         actions: (unit, tile) => strip.build(unit, tile),
-      },
-      world: {
-        get: (x: number, y: number): Tile => {
-          tilesLookedUp.push(`${x},${y}`);
-
-          return unitTile;
-        },
       },
     });
 
@@ -211,7 +217,7 @@ const run = async (): Promise<void> => {
 
   const first = gameData(1, 30);
 
-  hud.build(first, unit('Settlers-1'), false);
+  build(first, unit('Settlers-1'), false);
 
   await settle();
 
@@ -253,7 +259,7 @@ const run = async (): Promise<void> => {
   // Something else is appended after it, as the map does, and the next build moves it back to the end.
   gameArea.append(document.createElement('div'));
 
-  hud.build(gameData(2, 45), unit('Settlers-1'), true);
+  build(gameData(2, 45), unit('Settlers-1'), true);
 
   await settle();
 
@@ -288,7 +294,7 @@ const run = async (): Promise<void> => {
   // The turn ends: the notices shown in it go with it.
   endTurn({ send: () => {} } as any);
 
-  hud.build(gameData(3, 45), null, false);
+  build(gameData(3, 45), null, false);
 
   await settle();
 

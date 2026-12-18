@@ -140,6 +140,7 @@
     "test:input-controller": "node tools/run-suite.js ui inputController",
     "test:hud": "node tools/run-suite.js ui hud",
     "test:game-screen": "node tools/run-suite.js ui gameScreen",
+    "test:screen-model": "node tools/run-suite.js ui screenModel",
     "test:game-session": "node tools/run-suite.js ui gameSession",
     "test:observer-bar": "node tools/run-suite.js ui observerBar",
     "test:debug-panel": "node tools/run-suite.js ui debugPanel",
