@@ -207,6 +207,51 @@ const main = async (): Promise<void> => {
     );
   }
 
+  // A UI that leaves it all to the gate: its `send` doesn't ask, and its editor closes as the turn ends, as it's told.
+  {
+    const sent: number[] = [],
+      gate = new TradeRatesGate(),
+      send = (rates: Rates): void => {
+        gate.sent(rates);
+        sent.push(rates[0]![1]);
+      },
+      open = (): TradeRatesEditor => {
+        const editor: TradeRatesEditor = {
+          shown: () => true,
+          statusChanged: () => {},
+          resume: () => {},
+          turnEnded: () => gate.closed(editor, high, send),
+        };
+
+        gate.open(editor);
+
+        return editor;
+      };
+
+    open();
+    gate.endingTurn(true);
+    gate.setWaiting(true, true);
+    expect(
+      'rates kept as the turn ends are not sent after it',
+      [sent, gate.settling()],
+      [[], false]
+    );
+
+    gate.closed(open(), low, send);
+    gate.setWaiting(false, true);
+    expect(
+      'nor those left while the others move, then or at the next turn',
+      [sent, gate.settling()],
+      [[], false]
+    );
+
+    const last = open();
+
+    gate.dispose();
+    gate.closed(last, high, send);
+    expect('nor those left once the game has gone', sent, []);
+  }
+
   // Carried over to a new page, and handed back.
   {
     const { edit, gate, send, told } = setup(),

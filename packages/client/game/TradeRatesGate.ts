@@ -1,24 +1,27 @@
 // When the trade rates can be changed, and what happens to a change made when they can't (#2177), drawing nothing.
 //
 // The rates are tried out live (#1058), so they have to keep their place among the other orders. The turn isn't ended
-//  for the player while they're being edited, or while rates sent haven't been answered, as the cities' figures are from
-//  before them. Rates sent while the game waits are lost, and so are those sent behind an End Turn that ends the turn
-//  (#1169). So the editor, whatever the UI draws it as, holds its changes until it's told it can go on:
+//  for the player while they're being edited, or while rates sent haven't been answered, as the cities' figures are
+//  from before them. Rates sent while the game waits are lost, and so are those sent behind an End Turn that ends the
+//  turn (#1169). So the editor, whatever the UI draws it as, holds its changes until it's told it can go on:
 //
-//   const held = gate.takeHeld();       // what an earlier editor left to be sent: start from these, if any
+//   const rates = gate.takeHeld() ?? gate.inFlight() ?? theEngines;  // what it starts from, and Cancel puts back
 //   gate.open(editor);                  // it's shown
 //   if (gate.status() === 'ready') {    // a change: sent...
 //     gate.sent(rates);                 // ...and counted, until it's answered
 //     transport.send(...);
 //   }
 //   gate.closed(editor, rates, send);   // it's gone: `rates` are sent now, once they can be, or not at all
+//
+// An editor that waits a moment before it sends a change sends it at once when End Turn is about to go
+//  (`GameCorePage.beforeEndTurn`), so that it goes ahead of it.
 
 /** Each rate and what it's set to. */
 export type Rates = [string, number][];
 
 /**
- * Whether rates can be sent: `waiting` while the game takes no orders, and `ending-turn` while End Turn is on its way and
- *  not yet answered.
+ * Whether rates can be sent: `waiting` while the game takes no orders, or has gone, and `ending-turn` while End Turn is
+ *  on its way and not yet answered.
  */
 export type TradeRatesStatus = 'ready' | 'waiting' | 'ending-turn';
 
@@ -110,8 +113,8 @@ export class TradeRatesGate {
   }
 
   /**
-   * `editor` has closed, leaving `rates` to be sent, or null for none. `send` sends them: now, or once the game can take
-   *  them, and never if the turn ends first.
+   * `editor` has closed, leaving `rates` to be sent, or null for none. `send` sends them, and counts them (`sent`): now,
+   *  or once End Turn is refused or a hand-over fails. Never if the turn has ended, or ends first.
    */
   closed(
     editor: TradeRatesEditor,
@@ -120,12 +123,12 @@ export class TradeRatesGate {
   ): void {
     this.abandoned(editor);
 
-    if (rates !== null && !this.#disposed) {
+    if (rates !== null) {
       if (this.#carryingOver) {
         this.#held = { rates, send, until: 'handed-back' };
       } else if (this.#endingTurn) {
         this.#held = { rates, send, until: 'turn-goes-on' };
-      } else {
+      } else if (this.status() === 'ready') {
         send(rates);
       }
     }
@@ -219,13 +222,15 @@ export class TradeRatesGate {
     this.#held = null;
     this.#inFlight = null;
     this.#unanswered = 0;
+    this.#carryingOver = false;
+    this.#endingTurn = false;
     this.#waiting = true;
   }
 
   #goOn(reached: Held['until'] | null): void {
     const held = this.#held;
 
-    if (held !== null && held.until === reached) {
+    if (held?.until === reached && this.status() === 'ready') {
       this.#held = null;
       held.send(held.rates);
     }

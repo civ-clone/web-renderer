@@ -32,6 +32,8 @@ export const tradeRatesDelay = 150;
 let gate: TradeRatesGate = new TradeRatesGate();
 
 let open: Window | null = null,
+  // The gate of the game it was opened for.
+  openGate: TradeRatesGate | null = null,
   // Brings the open window up to date with the rates and the empire as they now are (`refreshTradeRates`).
   refreshOpen:
     | ((tradeRates: PlayerTradeRates, player: Player | null) => void)
@@ -72,18 +74,18 @@ export const provideTradeRates = (provided: TradeRatesGate): (() => void) => {
   return (): void => {
     provided.dispose();
 
-    if (gate !== provided) {
-      return;
+    if (openGate === provided) {
+      const shown = open;
+
+      disposeOpen?.();
+      shown?.element().remove();
     }
 
-    const shown = open;
-
-    disposeOpen?.();
-    shown?.element().remove();
-    open = null;
-    refreshOpen = null;
-    latestPlayer = null;
-    gate = new TradeRatesGate();
+    // Another game's by now: the next window is for that one.
+    if (gate === provided) {
+      latestPlayer = null;
+      gate = new TradeRatesGate();
+    }
   };
 };
 
@@ -435,7 +437,8 @@ export const openTradeRates = (
 
   // End Turn is being sent with the window open: what's pending is sent now, ahead of it, which would otherwise leave it
   //  to arrive after the turn had gone. The window stays open: if the turn ends, it closes with the rates kept
-  //  (`closeOpenKept`), and if End Turn is refused, Cancel can still put back the rates it opened with (#1169).
+  //  (`TradeRatesEditor.turnEnded`), and if End Turn is refused, Cancel can still put back the rates it opened with
+  //  (#1169).
   const settle = (): void => {
     flush();
   };
@@ -531,6 +534,7 @@ export const openTradeRates = (
 
       if (open === window) {
         open = null;
+        openGate = null;
         refreshOpen = null;
         disposeOpen = null;
       }
@@ -561,6 +565,7 @@ export const openTradeRates = (
 
   ratesGate.open(editor);
   open = window;
+  openGate = ratesGate;
 
   return window;
 };

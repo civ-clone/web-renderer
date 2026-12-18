@@ -9,6 +9,7 @@ import GameCore, {
   GameCorePorts,
   GameCoreUnits,
 } from '@civ-clone/ui-client/game/GameCore';
+import { Rates } from '@civ-clone/ui-client/game/TradeRatesGate';
 import { ObjectMap } from '@civ-clone/core-data-object/DataObject';
 import { actionKey } from '@civ-clone/ui-client/lib/nextTurnQueue';
 
@@ -155,7 +156,7 @@ const setup = (actions: string[], optional: string[] = []) => {
     units,
     told: (): string[] => log.splice(0),
     // The trade rates being edited, which holds the turn, until what's returned closes them untouched.
-    editRates: (): (() => void) => {
+    editRates: (): ((rates?: Rates) => void) => {
       let shown = true;
       const editor = {
         shown: (): boolean => shown,
@@ -166,9 +167,9 @@ const setup = (actions: string[], optional: string[] = []) => {
 
       core.tradeRates.open(editor);
 
-      return (): void => {
+      return (rates): void => {
         shown = false;
-        core.tradeRates.closed(editor, null, () => {});
+        core.tradeRates.closed(editor, rates ?? null, note('ratesSent'));
       };
     },
     // A frame comes: whatever waits for it runs.
@@ -336,12 +337,12 @@ const gone = async (): Promise<void> => {
   core.start(units);
   told();
   core.dispose();
-  close();
+  close([['Tax', 70]]);
   await Promise.resolve();
   core.render.now();
   core.endTurn.check();
   expect(
-    'once disposed, nothing is drawn, at once or in a frame already asked for, nor the turn ended',
+    'once disposed, nothing is drawn, at once or in a frame already asked for, nor the turn ended or the rates sent',
     [told(), frame()],
     [[], []]
   );

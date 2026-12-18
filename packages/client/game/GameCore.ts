@@ -69,7 +69,7 @@ export class GameCore {
   readonly endTurn: EndTurnFlow;
   readonly render: RenderPump;
   readonly state: GameState;
-  /** When the trade rates can be sent (#2177). One closed untouched brings nothing back, so the turn is looked at then. */
+  /** When the trade rates can be sent (#2177). Closed untouched, they bring no answer, so the turn is looked at then. */
   readonly tradeRates: TradeRatesGate = new TradeRatesGate((): void =>
     this.endTurn.check()
   );
@@ -164,6 +164,7 @@ export class GameCore {
     this.render.dispose();
     this.endTurn.dispose();
     this.waiting.dispose();
+    this.tradeRates.dispose();
   }
 }
 
