@@ -25,17 +25,16 @@ import { cityScreen } from '@civ-clone/ui-city/components/openCity';
 import talksWindows from './components/talksWindows';
 import manifest from './manifest.json';
 import mapMenus from '@civ-clone/ui-menus/components/mapMenus';
-import popupMenus from './components/popupMenus';
+import popupMenus, { popupGameMenu } from './components/popupMenus';
 import {
   InterfaceManifest,
   registerInterface,
 } from '@civ-clone/ui-platform/lib/interfaceMode';
 import { registerTheme } from '@civ-clone/ui-widgets/lib/theme';
 import { reports } from '@civ-clone/ui-reports/components/reports';
+import { s } from '@dom111/element';
 import talks from '@civ-clone/ui-hud/components/talks';
 import titleScreen from '@civ-clone/ui-menus/components/titleScreen';
-import turnControls from '@civ-clone/ui-hud/components/turnControls';
-import unitPanel from '@civ-clone/ui-hud/components/unitPanel';
 import windowChrome from '@civ-clone/ui-component-window/windowChrome';
 import plainChrome from './components/plainChrome';
 
@@ -43,8 +42,36 @@ import plainChrome from './components/plainChrome';
 
 titleScreen.provide('mainMenu', MainMenu);
 
-// The layout both interfaces share.
-gameScreen.provide('classic', gameLayout);
+gameScreen.provide(
+  'classic',
+  gameLayout({
+    // The orbs: a button for each of the player's actions, End Turn among them.
+    turnControls: (actionArea, { portal, transport }) => {
+      const orbs = new Actions(actionArea, portal, transport);
+
+      return {
+        build: ({ primary, player }) => orbs.build(primary, player),
+        nextTurn: () => null,
+        firstAction: () =>
+          actionArea.querySelector('div.action:first-child button'),
+      };
+    },
+    // The unit's details in the sidebar, and its actions in a strip at the map's bottom left.
+    unitPanel: (unitInfo, deps) => {
+      const strip = s('<div id="unit-actions"></div>'),
+        details = new UnitDetails(unitInfo, deps),
+        actions = new UnitActions(strip, deps.unitAction);
+
+      return {
+        strip,
+        update: (unit) => details.update(unit),
+        actions: (unit, tile) => actions.build(unit, tile),
+        dispose: () => {},
+      };
+    },
+    gameMenu: popupGameMenu,
+  })
+);
 
 // The names alone, which neither follow the theme nor cover the yields.
 cityLabels.provide('names', {
@@ -111,31 +138,9 @@ choiceList.provide(
   }
 );
 
-// The unit's details in the sidebar, and its actions in the strip at the bottom left.
-unitPanel.provide('details', ({ unitInfo, unitActionArea }, deps) => {
-  const details = new UnitDetails(unitInfo, deps),
-    actions = new UnitActions(unitActionArea, deps.unitAction);
-
-  return {
-    update: (unit) => details.update(unit),
-    actions: (unit, tile) => actions.build(unit, tile),
-    dispose: () => {},
-  };
-});
-
 talks.provide('windows', talksWindows);
 
 mapMenus.provide('popups', popupMenus);
-
-// The orbs: a button for each of the player's actions, End Turn among them.
-turnControls.provide('orbs', (actionArea, { portal, transport }) => {
-  const orbs = new Actions(actionArea, portal, transport);
-
-  return {
-    build: ({ primary, player }) => orbs.build(primary, player),
-    nextTurn: () => null,
-  };
-});
 
 windowChrome.provide('plain', plainChrome);
 

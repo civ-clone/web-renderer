@@ -32,6 +32,26 @@ export type GameMenuEntry = {
 
 export type GameMenuGroup = 'game' | 'reports' | 'reference' | 'end';
 
+/** A row of the Game menu: what it says, what choosing it does, and for a menu that shows them, its key and warning. */
+export interface GameMenuItem {
+  label: string;
+  action: () => void;
+  /** The key that does the same, as the player presses it (`F1`, `Shift+S`), or nothing. */
+  key?: string | null;
+  /** One that ends the game. */
+  danger?: boolean;
+}
+
+/** What the Game menu offers, worked out as it opens, as the cheats can be turned on mid-game. */
+export type GameMenuRows = {
+  game: GameMenuItem[];
+  reports: GameMenuItem[];
+  reference: GameMenuItem[];
+  cheats: GameMenuItem[];
+  // The rows that end the game.
+  end: GameMenuItem[];
+};
+
 /** How the game stands as the menu opens. */
 export type GameMenuState = {
   /** Whether the whole map is being watched, which is nobody's game: no civilization's own reports then. */

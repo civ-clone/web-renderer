@@ -283,7 +283,7 @@ layers [verified]. The game used a small part of it:
 - **`ActiveUnitController`:**
   - the portal's `setActiveUnit`, `isVisible`, `setCenter` and `render`;
   - the units and active-unit layers' `setActiveUnit`, `update`, `setVisible` and `render`.
-- **The portal, passed on:** the HUD (`Hud` takes `portal` and `world`), the unit panel, the city list, the game menu,
+- **The portal, passed on:** the interface's screen (`GameScreen#start` takes `portal`), with its unit panel and city list, the game menu,
   the cheats and the city openers all hold the game's portal. Between them they call `openCity` and `setCenter`
   (`showCityOnMap.ts`, `CityStatus`, `UnitCard` and the reports, for example).
 - **The city screen:** it draws its own map in 2D, sized from the game portal's `zoom()` and the art for the world's grid

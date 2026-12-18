@@ -43,7 +43,12 @@ import Transport from '@civ-clone/ui-client/Transport';
 import { PlayerTradeRates } from '@civ-clone/ui-protocol/types';
 import { openTradeRates } from '@civ-clone/ui-hud/components/Actions/AdjustTradeRates';
 import appElements from '@civ-clone/ui-game/app/elements';
-import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
+import gameScreen from '@civ-clone/ui-hud/components/gameScreen';
+import {
+  applyInterface,
+  currentInterface,
+  registerInterface,
+} from '@civ-clone/ui-platform/lib/interfaceMode';
 import { closeViewWindows } from '@civ-clone/ui-reports/components/reports';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
@@ -407,9 +412,9 @@ const run = async (): Promise<void> => {
     ]
   );
   expect(
-    "the page's disposers stay first, then the help's (#1295), the render frame's, the state's, one per receiver, the plugins' art's (#1822), the unit panel's, the cities list's (#700), and the map's art's and the hand-over's, and the trade rates window's close (#1058)",
+    "the page's disposers stay first, then the screen's (#2184), the help's (#1295), the render frame's, the state's, one per receiver, the plugins' art's (#1822), and the map's art's and the hand-over's, and the trade rates window's close (#1058)",
     transportDisposers.length,
-    1 + 1 + 3 + 14 + 1 + 1 + 1 + 2 + 1
+    1 + 1 + 3 + 14 + 1 + 1 + 2 + 1
   );
   expect('nothing went wrong starting', errors, []);
   expect('the game has started', gameStarted, true);
@@ -765,6 +770,59 @@ const run = async (): Promise<void> => {
     left.length,
     leftOnce
   );
+
+  // An interface whose screen can't be laid out (#2184): said, with nothing of the game begun.
+  {
+    const manifest = currentInterface(),
+      logged: unknown[] = [],
+      shout = console.error;
+    let begun = false;
+
+    gameScreen.provide('broken', () => {
+      throw new Error('No room for a map.');
+    });
+    registerInterface({
+      ...manifest,
+      id: 'broken',
+      slots: { ...manifest.slots, gameScreen: 'broken' },
+    });
+    applyInterface('broken', null);
+    console.error = (error: unknown): void => void logged.push(error);
+
+    new GameSession({
+      elements,
+      transport,
+      notifications: new Notifications(),
+      notices: new Notices(),
+      haltedUnits: new HaltedUnits(),
+      debugFlags: new DebugFlags(false),
+      notificationBar: new NotificationBar(elements.notificationArea),
+      pendingSave: null,
+      cheatsEnabled: false,
+      setGameStarted: (): void => {
+        begun = true;
+      },
+      transportDisposers: [],
+    }).start(makeMap(1));
+
+    console.error = shout;
+
+    const failure = document.querySelector('dialog.start-failure');
+
+    expect(
+      "a screen that can't be laid out is said, and the game hasn't begun",
+      [
+        failure?.textContent?.includes('No room for a map.'),
+        logged.length,
+        begun,
+        document.querySelectorAll('.welcome').length,
+      ],
+      [true, 1, false, 0]
+    );
+
+    failure?.remove();
+    applyInterface('classic', null);
+  }
 
   // A new game opens on the player's start, once (#705), and a loaded one where it is.
   const mapViewCentre = MapView2D.prototype.centre,

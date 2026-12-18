@@ -134,6 +134,13 @@ export class NextTurn extends Element {
     }
   }
 
+  /** Whether it's what a key was pressed on. */
+  isAt(target: EventTarget | null): boolean {
+    return (
+      target instanceof globalThis.Element && target.matches('.ui-next-turn')
+    );
+  }
+
   /** Whether talks are waiting on the player's answer: Enter presses the button for them even while waiting. */
   hasMeeting(): boolean {
     return this.#meeting !== null;

@@ -22,10 +22,8 @@ export const SLOTS = [
   'reports',
   'choices',
   'choiceList',
-  'unitPanel',
   'talks',
   'mapMenus',
-  'turnControls',
   'windowChrome',
   'orderIcons',
 ] as const;

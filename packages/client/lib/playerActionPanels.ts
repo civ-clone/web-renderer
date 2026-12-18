@@ -3,7 +3,7 @@ import { PlayerAction } from '@civ-clone/ui-protocol/types';
 import playerActions from './playerActions';
 
 // Which of the player's actions go to the primary panel (the end-turn area) and which to the secondary one, as the
-//  player-action registry places them (#166). Pure, so `Hud`'s `build` and the tests share it.
+//  player-action registry places them (#166), for `ScreenModel`.
 
 const placementOf = (action: PlayerAction) =>
   playerActions.get(action._) ?? { panel: 'secondary' as const };

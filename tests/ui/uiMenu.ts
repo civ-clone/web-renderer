@@ -24,6 +24,8 @@ import { Tile, Unit, UnitAction } from '@civ-clone/ui-protocol/types';
 import { closeViewWindows } from '@civ-clone/ui-reports/components/reports';
 import { provideMainMenuReturn } from '@civ-clone/ui-client/lib/mainMenu';
 import GameMenu from '@civ-clone/ui-menus/components/GameMenu';
+import { dropDownGameMenu } from '@civ-clone/ui-interface-modern/components/sharedMenus';
+import { popupGameMenu } from '@civ-clone/ui-interface-classic/components/popupMenus';
 import cheatRows from '@civ-clone/ui-game/debug/cheats';
 import PopupMenu from '@civ-clone/ui-component-popup-menu/PopupMenu';
 import { applyInterface } from '@civ-clone/ui-platform/lib/interfaceMode';
@@ -864,7 +866,6 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
         request: () => new Promise(() => {}),
       } as any,
       gameMenu = new GameMenu(
-        holder,
         () => ({ civilization: { _: 'Roman' } } as any),
         { save: () => {} },
         {} as any,
@@ -875,7 +876,7 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
         () => cheatRows({} as any, transport)
       );
 
-    gameMenu.build();
+    holder.append(dropDownGameMenu(() => gameMenu.rows()));
 
     const button = holder.querySelector('button') as HTMLButtonElement,
       click = (detail: number) => {
@@ -1026,7 +1027,6 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
         mandatoryActions: [],
       },
       gameMenu = new GameMenu(
-        holder,
         () => player,
         { save: () => sent.push('save') },
         {} as any,
@@ -1042,7 +1042,7 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
 
     let nobodys = false;
 
-    gameMenu.build();
+    holder.append(dropDownGameMenu(() => gameMenu.rows()));
 
     const button = holder.querySelector('button') as HTMLButtonElement,
       open = () => {
@@ -1230,14 +1230,13 @@ const menuOf = (options: Partial<UiMenuOptions> = {}, ran: string[] = []) =>
     document.body.append(holder);
 
     const gameMenu = new GameMenu(
-      holder,
       () => ({ civilization: { _: 'Roman' } } as any),
       { save: () => {} },
       {} as any,
       { send: () => {} } as any
     );
 
-    gameMenu.build();
+    holder.append(popupGameMenu(() => gameMenu.rows()));
 
     const button = holder.querySelector('button') as HTMLButtonElement,
       press = () => {
