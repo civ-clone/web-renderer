@@ -22,4 +22,17 @@ export const listLines = (lines: ListLine[]): HTMLElement =>
     })
   );
 
+/** What's over a list: its lines, or text as a paragraph by itself, set as text too, so a name in it is never markup. */
+export const listIntro = (intro: string | ListLine[]): HTMLElement => {
+  if (typeof intro !== 'string') {
+    return listLines(intro);
+  }
+
+  const paragraph = s('<p></p>');
+
+  paragraph.textContent = intro;
+
+  return paragraph;
+};
+
 export default listLines;

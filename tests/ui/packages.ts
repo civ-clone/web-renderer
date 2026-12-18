@@ -122,7 +122,7 @@ expect(
 );
 
 // A list to choose from is data (#2184): each interface draws it, so whoever opens one never brings a window along.
-//  Every type it names is read, so one of the page's (`Node`, `HTMLElement`), which needs no import, is found as well.
+//  The types it refers to are read too, as the page's usual ones (`Node`, `HTMLElement`) need no import.
 const choiceWindowRoot = join(packagesRoot, 'component-choice-window'),
   drawnBy = (source: string): string[] => {
     const found = specifiersOf(source).filter(

@@ -1,6 +1,7 @@
 // The title and body of the window that asks the player to choose from a list the engine sends. Kept free of DOM
 //  imports so it can be tested in Node.
 
+import plainText from '@civ-clone/ui-platform/lib/plainText';
 import { t } from 'i18next';
 
 // A key with no title of its own gets the default title, not the default body (#268).
@@ -10,8 +11,9 @@ export const chooseFromListTitle = (key: string, data: unknown): string =>
     defaultValue: t('ChooseFromList.default.title'),
   });
 
+// Set as text by every interface, so a name in it isn't escaped (#2222).
 export const chooseFromListBody = (key: string, data: unknown): string =>
-  t(`ChooseFromList.${key}.body`, {
+  plainText(`ChooseFromList.${key}.body`, {
     data,
     defaultValue: t('ChooseFromList.default.body'),
   });

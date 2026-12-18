@@ -23,6 +23,7 @@ import { openArrivalWindow } from '@civ-clone/ui-hud/lib/unitActionPrompts';
 import { openUnitSelection } from '@civ-clone/ui-city/components/choices';
 import { assetStore } from '@civ-clone/ui-assets/AssetStore';
 import i18next from 'i18next';
+import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 
 const failures: string[] = [];
@@ -189,6 +190,7 @@ const research = {
 
 const run = async (): Promise<void> => {
   await i18next.init({ ...i18nOptions, lng: 'en' });
+  addFormatters(i18next);
   await import('./lib/strings');
   await import('../../translations/civ1-civilization/en');
   await import('../../translations/civ1-difficulty/en');
@@ -342,13 +344,19 @@ const run = async (): Promise<void> => {
 
   sent.length = 0;
 
+  // Not a name on its founder's list, so one that would be escaped for markup.
+  const renamed = {
+    name: "O'Brien & <b>Sons</b>",
+    originalPlayer: { civilization: { _: 'Roman' } },
+  };
+
   ask(
     'capture-city.steal-advance',
     ['Alphabet', 'Pottery'].map((name) => ({
       id: `advance-${name}`,
       value: { _: name },
     })),
-    { name: 'Rome', originalPlayer: { civilization: { _: 'Roman' } } }
+    renamed
   );
 
   await settle();
@@ -361,6 +369,12 @@ const run = async (): Promise<void> => {
       top().querySelector('.ui-choice-details .entry-name')?.textContent,
     ],
     ['Acquire Alphabet', 'Alphabet']
+  );
+
+  expect(
+    "an advance to take: the city's name as it was given, not as HTML codes (#2222)",
+    top().textContent!.includes(`from ${renamed.name}:`),
+    true
   );
 
   key('Enter');
@@ -656,6 +670,28 @@ const run = async (): Promise<void> => {
       (option) => option.textContent
     ),
     ['Alphabet (4 turns)', 'BronzeWorking (100 turns)']
+  );
+
+  ask(
+    'capture-city.steal-advance',
+    ['Alphabet', 'Pottery'].map((name) => ({
+      id: `advance-${name}`,
+      value: { _: name },
+    })),
+    renamed
+  );
+
+  await settle();
+
+  expect(
+    "classic: the city's name as it was given, not as HTML codes, nor as markup (#2222)",
+    [
+      top().textContent!.includes(`from ${renamed.name}:`),
+      top().querySelector('b') === null,
+      // Right before the list, where its styles keep the gap between them to the paragraph's own.
+      top().querySelector('p + select') !== null,
+    ],
+    [true, true, true]
   );
 
   dispose();
