@@ -473,7 +473,8 @@ component})` adds them all in one call. `activate(action, context)` is what pres
   `@civ-clone/ui-reports/components/reports`, the built-in ones through the interface's `reports` slot.
   `registerReport(scope, id, {label, group, key, open})` adds both. A report is one civilization's, and isn't offered to
   a watcher of the whole map, unless its entry says it's `everyones`, as the Wonders' does. `open` returns the report's
-  window, which closes when a watcher changes the view. The keys and the Game menu read them as they're used, and
+  window, or anything that can be closed and says when it has been (`Opened`, in `@civ-clone/ui-platform/lib/opened`),
+  which closes when a watcher changes the view. The keys and the Game menu read them as they're used, and
   `openReport` logs one that fails to open. A key is checked against every other kind (`keyTaken` in `gameKeys.ts`,
   which each key registry lists its keys to), so a report's key and a unit order's can't clash either way. Not yet: How
   to play lists only the built-in reports' keys, a plugin's window has no eyebrow key.

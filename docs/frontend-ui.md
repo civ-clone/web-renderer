@@ -79,8 +79,9 @@ default (Slate and brass) is the one `app.scss` draws on `:root` with no `data-u
   Next Turn button, and the classic
   reports, main menu, setup window and build list. The `packages` test holds it. The building blocks (`platform`,
   `client`, `assets`, `widgets` and the `component-*` packages) stay shared, as any interface can build on them, and a piece a second interface wants moves to
-  a shared package. Each slot is typed by what its callers need (`Window`, `CityLayout`, `TitleScreen`), so shared
-  code names no interface's pieces.
+  a shared package. Each slot is typed by what its callers need (`Opened`, `CityLayout`, `TitleScreen`), so shared
+  code names no interface's pieces. What a slot opens comes back as an `Opened` (`platform/lib/opened.ts`, #2184), which
+  can be closed and says when it has been, whatever it's made of.
 - **Boundaries:** nothing depends on an interface, an interface doesn't depend on `game`, and only
   `src/js/interfaces.ts`, which `frontend.ts` loads and which lists what civ.one offers, imports one. The first it
   lists is the default (`defaultInterface()`).

@@ -22,6 +22,7 @@ import reportEntries, {
 } from '@civ-clone/ui-client/lib/reportEntries';
 import {
   ReportContext,
+  ReportOpener,
   closeViewWindows,
   openReport,
   registerReport,
@@ -907,6 +908,20 @@ check(
     !own.element().isConnected && all.element().isConnected
   );
   all.close();
+
+  // Given back by a plugin with no types: not a window, and nothing to close.
+  registerReport(reportScope, 'fixtureLater', {
+    label: 'Fixture.later',
+    group: 'reports',
+    open: (() => Promise.resolve(null)) as unknown as ReportOpener,
+  });
+
+  const later = logged(() => openReport('fixtureLater', context));
+
+  check(
+    "an opener that gives back a promise isn't an error, and doesn't stop the view's windows closing",
+    later.error.length === 0 && throws(() => closeViewWindows()) === null
+  );
 
   registerReport(reportScope, 'fixtureBroken', {
     label: 'Fixture.broken',

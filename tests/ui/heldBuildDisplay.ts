@@ -37,6 +37,7 @@ import {
 } from '@civ-clone/ui-client/components/lib/cityBuild';
 import CityStatus from '@civ-clone/ui-interface-classic/components/CityStatus';
 import { cityStatusColumns } from '@civ-clone/ui-interface-modern/components/CityStatusTable';
+import Window from '@civ-clone/ui-component-window/Window';
 import i18next from 'i18next';
 import addFormatters from '@civ-clone/ui-game/app/i18nFormatters';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
@@ -464,7 +465,7 @@ const run = async (): Promise<void> => {
     ) => {
       applyInterface(mode, null);
 
-      const menu = openCityBuild(city.build, items, transport),
+      const menu = openCityBuild(city.build, items, transport) as Window,
         said =
           mode === 'classic'
             ? Array.from(menu.element().querySelectorAll('option')).map(
@@ -580,7 +581,7 @@ const run = async (): Promise<void> => {
   {
     applyInterface('modern', null);
 
-    const menu = openCityBuild(will.build, offered, transport),
+    const menu = openCityBuild(will.build, offered, transport) as Window,
       pane = () =>
         text(
           menu.element().querySelector('.ui-choice-details .ui-choice-note')

@@ -1,10 +1,9 @@
-import Window from '@civ-clone/ui-component-window/Window';
 import {
   BuildItem,
   CityBuild,
   Unit as UnitData,
 } from '@civ-clone/ui-protocol/types';
-import { ActionWindowActions } from '@civ-clone/ui-component-window/ActionWindow';
+import { Opened, OpenedActions } from '@civ-clone/ui-platform/lib/opened';
 import Transport from '@civ-clone/ui-client/Transport';
 import { defineSlot } from '@civ-clone/ui-platform/lib/interfaceMode';
 
@@ -18,13 +17,13 @@ export interface Choices {
     available: BuildItem[],
     transport: Transport,
     onComplete: (hasSelected: boolean) => void,
-    additionalActions: ActionWindowActions
-  ): Window;
+    additionalActions: OpenedActions
+  ): Opened;
   unitSelection(
     units: UnitData[],
     transport: Transport,
     onComplete: (unit: UnitData) => void
-  ): Window;
+  ): Opened;
 }
 
 export const choices = defineSlot<Choices>('choices');
@@ -35,8 +34,8 @@ export const openCityBuild = (
   available: BuildItem[],
   transport: Transport,
   onComplete: (hasSelected: boolean) => void = () => {},
-  additionalActions: ActionWindowActions = {}
-): Window =>
+  additionalActions: OpenedActions = {}
+): Opened =>
   choices
     .current()
     .cityBuild(cityBuild, available, transport, onComplete, additionalActions);
@@ -46,4 +45,4 @@ export const openUnitSelection = (
   units: UnitData[],
   transport: Transport,
   onComplete: (unit: UnitData) => void = () => {}
-): Window => choices.current().unitSelection(units, transport, onComplete);
+): Opened => choices.current().unitSelection(units, transport, onComplete);
